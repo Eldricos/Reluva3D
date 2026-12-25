@@ -43,4 +43,6 @@ MIDI recommends, added up as attenuation in the chip's steps of 0.75 dB.
 
 ## Used by
 
-- `MidiPlayer`, where an engine asks for it. No engine does yet.
+- `MidiPlayer`, where an engine asks for it.
+- **`platformer`**: its games' MIDI music, where no Music Instruments
+  are chosen or they can't be used ([sound.md](../../engines/platformer/systems/sound.md)).

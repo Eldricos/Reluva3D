@@ -29,6 +29,8 @@ const TuningKey kTuningKeys[] = {
     {"air", &Tuning::air, 1, 256},
     {"jump", &Tuning::jump, 1, 512},
     {"jump_hold", &Tuning::jumpHold, 0, 120},
+    {"coyote", &Tuning::coyote, 0, 60},
+    {"jump_buffer", &Tuning::jumpBuffer, 0, 60},
     {"gravity", &Tuning::gravity, 1, 64},
     {"max_fall", &Tuning::maxFall, 1, 256},
     {"pogo", &Tuning::pogo, 1, 512},

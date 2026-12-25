@@ -39,7 +39,9 @@ Cloud Tops the charger. Moon Base is the same at each.
 `goal_count=4`, `goal_name=sky seeds`; `title.mid`, `map.mid`,
 `meadow.mid` and `caves.mid` in `music/`; `story.txt`, `ending.txt` and
 `readme.txt`. It uses the engine's own tiles, sprites and sounds.
-`--empty` writes instead a game.ini and one level, `level1.lvl`.
+`--empty` writes instead a game.ini and one level, `level1.lvl`, with
+`final=1`, so that finishing it wins with the game's `ending.txt` once it
+has one.
 
 ## In Reluva
 

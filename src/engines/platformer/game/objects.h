@@ -4,10 +4,13 @@
 #pragma once
 
 #include "engines/platformer/formats/level.h"
+#include "engines/platformer/formats/project.h"
 
+#include <filesystem>
 #include <functional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace reluva::platformer {
@@ -98,13 +101,55 @@ struct Direction {
 /** Reads one of "left", "right", "up", "down", "up-left" ... "stop"; false for anything else. */
 bool parseDirection(std::string_view name, Direction &out);
 
+/** Something Check finds wrong with a game, which its author would want to know. */
+struct Problem {
+    std::string level; // the level it's in, by its file in levels/; empty: the game's own
+    std::string text;  // a sentence
+    int object = -1;   // the object it's about, by its place in the level's objects; -1: none
+    int x = -1;        // that object's tile; -1 with none
+    int y = -1;
+
+    /** As reluva-tool prints it: its level's file, then the sentence. */
+    std::string line() const { return level.empty() ? text : level + ": " + text; }
+};
+
 /**
  * Problems with a level that the game would play around but that its
  * author would want to know: no start, a link to no object, a level that
- * isn't there, a value a property can't have, two goal items on one tile.
- * Each a sentence; none for a level without any.
+ * isn't there, a value a property can't have, two goal items on one tile,
+ * a door or a holder that nothing in the level opens or fills, an area
+ * with no front tiles to open. None for a level without any; each with
+ * Problem::level empty.
  * @param levelExists Whether a level file of that name is in the game.
  */
-std::vector<std::string> checkLevel(const Level &level, const std::function<bool(const std::string &)> &levelExists);
+std::vector<Problem> checkLevel(const Level &level, const std::function<bool(const std::string &)> &levelExists);
+
+/**
+ * Every level's problems (checkLevel), and the game's as a whole that keep
+ * it from being played or finished as meant: a start level, music or
+ * backdrop that isn't there, more goal items to collect than the levels
+ * have, a game with a world map that nothing wins, a level of a game
+ * without one that leads nowhere and doesn't win, an entrance or a gate
+ * whose level is a map (docs/engines/platformer/systems/objects.md#checking-a-game).
+ * @param levels The game's levels and maps, by file name in levels/.
+ * @param hasFile Whether the game has a file, by its path in the game's
+ *        folder: "levels/caves.lvl", "music/caves.mid", "sky.png".
+ */
+std::vector<Problem> checkGame(const Project &project, const std::vector<std::pair<std::string, Level>> &levels,
+                               const std::function<bool(const std::string &)> &hasFile);
+
+/**
+ * checkGame on a game's folder, as the editor's Check and reluva-tool
+ * check it: each level in levels/ named so the game can use it (.lvl in
+ * any case) read, one that can't be read a problem, and the files named so
+ * that it can't (badlyNamedFiles) problems too.
+ * @param tiles How many tiles the game's tileset has.
+ * @param open A level being edited, checked in place of what its file,
+ *        `openFile`, holds; null for none.
+ * @param levelCount Set to how many levels it found, read or not; null for none.
+ */
+std::vector<Problem> checkGameFolder(const std::filesystem::path &dir, const Project &project, int tiles,
+                                     const std::string &openFile = {}, const Level *open = nullptr,
+                                     int *levelCount = nullptr);
 
 } // namespace reluva::platformer

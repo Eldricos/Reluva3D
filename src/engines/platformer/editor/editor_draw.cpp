@@ -155,7 +155,7 @@ void Editor::drawToolbar() {
     canvas::fill(_screen, 0, 0, kEditorW, kToolbarH, kPanelColour);
     int x = 3;
     const auto add = [&](const std::string &label, bool on, std::function<void()> left) {
-        const int w = canvas::textWidth(label) + 6;
+        const int w = canvas::textWidth(label) + 4;
         button(x, 3, w, label, on, std::move(left));
         x += w + 1;
     };
@@ -166,16 +166,13 @@ void Editor::drawToolbar() {
     const struct {
         const char *label;
         Tool tool;
-    } tools[] = {{"Draw", Tool::kDraw},
-                 {"Box", Tool::kRect},
-                 {"Fill", Tool::kFill},
-                 {"Pick", Tool::kPick},
-                 {"Erase", Tool::kErase}};
+    } tools[] = {{"Draw", Tool::kDraw}, {"Box", Tool::kRect},    {"Fill", Tool::kFill},
+                 {"Pick", Tool::kPick}, {"Erase", Tool::kErase}, {"Select", Tool::kSelect}};
     for (const auto &t : tools)
         add(t.label, _tool == t.tool && _layer != Layer::kObjects, [this, tool = t.tool] {
-            _tool = tool;
             if (_layer == Layer::kObjects)
                 setLayer(Layer::kFront);
+            setTool(tool);
         });
     x += 4;
     add("Grid", _grid, [this] { _grid = !_grid; });
@@ -225,6 +222,8 @@ void Editor::drawMap() {
     canvas::frame(m, ox - 1, oy - 1, _level.width * ts + 2, _level.height * ts + 2, kWhite);
 
     if (_objectsShown || _layer == Layer::kObjects) {
+        // An icon's pixels are within the art's reach of its handle, which is in the object's box.
+        const int reach = _art.reach() * z + 1;
         for (size_t i = 0; i < _level.objects.size(); ++i) {
             const LevelObject &o = _level.objects[i];
             const ObjectSpec *spec = findObjectSpec(o.type);
@@ -233,6 +232,8 @@ void Editor::drawMap() {
             objectSize(o, w, h);
             const int sx = ox + o.x * ts;
             const int sy = oy + o.y * ts;
+            if (sx + w * ts + reach < 0 || sx - reach >= m.w || sy + h * ts + reach < 0 || sy - reach >= m.h)
+                continue;
             int px = 0;
             int py = 0;
             const std::string icon = spec ? objectIcon(o, *spec, px, py) : std::string();
@@ -251,12 +252,12 @@ void Editor::drawMap() {
                                                             : o.type;
                 canvas::shadowText(m, sx + 2, sy + 2, clip(label, w * ts - 2), kWhite);
             }
-            if (_layer == Layer::kObjects && int(i) == _selected)
+            if (_layer == Layer::kObjects && isChosen(int(i)))
                 canvas::frame(m, sx - 1, sy - 1, w * ts + 2, h * ts + 2, kYellow);
         }
-        // What the chosen object is linked to.
-        if (_selected >= 0 && _selected < int(_level.objects.size())) {
-            const LevelObject &o = _level.objects[size_t(_selected)];
+        // What the chosen objects are linked to.
+        for (const int chosen : _chosen) {
+            const LevelObject &o = _level.objects[size_t(chosen)];
             const ObjectSpec *spec = findObjectSpec(o.type);
             int w = 0;
             int h = 0;
@@ -277,15 +278,32 @@ void Editor::drawMap() {
         }
     }
 
+    // The region: shaded, its edge yellow between black lines to show on any tiles, and the objects that go with it.
+    if (_region) {
+        const Region &r = *_region;
+        canvas::shade(m, ox + r.x * ts, oy + r.y * ts, r.w * ts, r.h * ts, kYellow, 48);
+        for (const int i : regionObjects()) {
+            const LevelObject &o = _level.objects[size_t(i)];
+            int w = 0;
+            int h = 0;
+            objectSize(o, w, h);
+            canvas::frame(m, ox + o.x * ts, oy + o.y * ts, w * ts, h * ts, kYellow);
+        }
+        canvas::frame(m, ox + r.x * ts - 2, oy + r.y * ts - 2, r.w * ts + 4, r.h * ts + 4, kBlack);
+        canvas::frame(m, ox + r.x * ts - 1, oy + r.y * ts - 1, r.w * ts + 2, r.h * ts + 2, kYellow);
+        canvas::frame(m, ox + r.x * ts, oy + r.y * ts, r.w * ts, r.h * ts, kBlack);
+    }
+
     // Where a click would go.
     int tx = 0;
     int ty = 0;
     if (toTile(_mouseX, _mouseY, tx, ty)) {
-        if (_layer != Layer::kObjects && (_leftDown || _rightDown) && (_tool == Tool::kRect || _tool == Tool::kPick)) {
+        const bool rect = _layer != Layer::kObjects && (_tool == Tool::kRect || _tool == Tool::kPick);
+        if ((_leftDown || _rightDown) && (_marking || rect)) {
             const int left = std::min(tx, _dragX);
             const int top = std::min(ty, _dragY);
             canvas::frame(m, ox + left * ts, oy + top * ts, (std::abs(tx - _dragX) + 1) * ts,
-                          (std::abs(ty - _dragY) + 1) * ts, _tool == Tool::kPick ? kYellow : kWhite);
+                          (std::abs(ty - _dragY) + 1) * ts, _tool == Tool::kRect && !_marking ? kWhite : kYellow);
         } else if (_layer != Layer::kObjects && _tool == Tool::kDraw) {
             canvas::frame(m, ox + tx * ts, oy + ty * ts, _brushW * ts, _brushH * ts, kWhite);
         } else {
@@ -310,6 +328,8 @@ void Editor::drawPanel() {
         } else {
             drawPalette();
             drawTileInfo(x + 4, kPaletteY + kPaletteRows * kCell + 6, w - 8);
+            if (_tool == Tool::kSelect)
+                drawRegionPanel(x + 4, y + h - 9 * kRowH, w - 8);
         }
         break;
     case Panel::kLevel:
@@ -322,7 +342,7 @@ void Editor::drawPanel() {
         drawOpen(x + 4, y + 4, w - 8, h - 8);
         break;
     case Panel::kCheck:
-        drawCheck(x + 4, y + 4, w - 8);
+        drawCheck(x + 4, y + 4, w - 8, h - 8);
         break;
     }
 }
@@ -373,7 +393,7 @@ void Editor::drawTileInfo(int x, int y, int w) {
         return;
     }
     TileInfo &info = tiles.info[size_t(t)];
-    const auto changed = [this] { _tilesDirty = true; };
+    const auto changing = [this] { edit(Part::kTiles); };
     canvas::text(_screen, x + 2, y + 3, "Solid", kLabelColour);
     const struct {
         const char *label;
@@ -381,9 +401,9 @@ void Editor::drawTileInfo(int x, int y, int w) {
     } sides[] = {{"Top", side::kTop}, {"Bot", side::kBottom}, {"Lft", side::kLeft}, {"Rgt", side::kRight}};
     int bx = x + 40;
     for (const auto &s : sides) {
-        button(bx, y, 30, s.label, (info.solid & s.bit) != 0, [&info, bit = s.bit, changed] {
+        button(bx, y, 30, s.label, (info.solid & s.bit) != 0, [&info, bit = s.bit, changing] {
+            changing();
             info.solid ^= bit;
-            changed();
         });
         bx += 32;
     }
@@ -391,27 +411,27 @@ void Editor::drawTileInfo(int x, int y, int w) {
     const auto cycle = [](int value, int count, int by) { return (value + by + count) % count; };
     y = row(
         x, y, w, "Slope", slopeName(info.slope),
-        [&info, cycle, changed] {
+        [&info, cycle, changing] {
+            changing();
             info.slope = Slope(cycle(int(info.slope), 7, 1));
-            changed();
         },
-        [&info, cycle, changed] {
+        [&info, cycle, changing] {
+            changing();
             info.slope = Slope(cycle(int(info.slope), 7, -1));
-            changed();
         });
     y = row(
         x, y, w, "Kind", tileKindName(info.kind),
-        [&info, cycle, changed] {
+        [&info, cycle, changing] {
+            changing();
             info.kind = TileKind(cycle(int(info.kind), 4, 1));
-            changed();
         },
-        [&info, cycle, changed] {
+        [&info, cycle, changing] {
+            changing();
             info.kind = TileKind(cycle(int(info.kind), 4, -1));
-            changed();
         });
-    y = row(x, y, w, "In Front", info.front ? "Yes" : "No", [&info, changed] {
+    y = row(x, y, w, "In Front", info.front ? "Yes" : "No", [&info, changing] {
+        changing();
         info.front = !info.front;
-        changed();
     });
     // What's typed is taken after this frame: by the tile's number, not its settings' place in memory.
     y = row(x, y, w, "Turns Into", info.animNext < 0 ? "None" : std::to_string(info.animNext), [this, &info, t] {
@@ -422,6 +442,7 @@ void Editor::drawTileInfo(int x, int y, int w) {
                          message("That isn't one of the tiles");
                          return;
                      }
+                     edit(Part::kTiles);
                      // An animation has a time, as tiles.ini needs; no animation has none.
                      TileInfo &set = _art.tiles().info[size_t(t)];
                      set.animNext = n;
@@ -429,7 +450,6 @@ void Editor::drawTileInfo(int x, int y, int w) {
                          set.animTicks = 0;
                      else if (set.animTicks <= 0)
                          set.animTicks = kAnimTicks;
-                     _tilesDirty = true;
                  });
     });
     y = row(x, y, w, "After Ticks", std::to_string(info.animTicks), [this, &info, t] {
@@ -444,8 +464,8 @@ void Editor::drawTileInfo(int x, int y, int w) {
                          message(text::format("A number from 1 to %d", kMaxAnimTicks));
                          return;
                      }
+                     edit(Part::kTiles);
                      _art.tiles().info[size_t(t)].animTicks = n;
-                     _tilesDirty = true;
                  });
     });
     y += 4;
@@ -494,17 +514,22 @@ int Editor::drawObjectTypes(int x, int y, int w) {
 }
 
 void Editor::drawObjectProps(int x, int y, int w) {
-    if (_selected < 0 || _selected >= int(_level.objects.size())) {
+    if (_chosen.size() > 1) {
+        drawChosenProps(x, y, w);
+        return;
+    }
+    if (_chosen.empty()) {
         for (const std::string &line :
              wrapText("Click the level to place the object chosen above, or an object to choose it; drag to move it. "
-                      "Shift and drag sizes an area. Right-click deletes.",
+                      "Shift and drag sizes an area. Right-click deletes. Shift+click chooses more, Shift and a drag "
+                      "from no object boxes them.",
                       w / font::kAdvance)) {
             canvas::text(_screen, x, y, line, kLabelColour);
             y += kRowH;
         }
         return;
     }
-    const int index = _selected;
+    const int index = _chosen.front();
     const LevelObject &o = _level.objects[size_t(index)];
     const ObjectSpec *spec = findObjectSpec(o.type);
     canvas::text(_screen, x, y, clip(spec ? spec->label : o.type, w - 70), kYellow);
@@ -590,6 +615,118 @@ void Editor::drawObjectProps(int x, int y, int w) {
     button(x, y, 60, "Delete", false, [this, index] { deleteObject(index); });
     y += kRowH + 8;
     for (const std::string &line : wrapText(spec->help, w / font::kAdvance)) {
+        canvas::text(_screen, x, y, line, kLabelColour);
+        y += kRowH;
+    }
+}
+
+void Editor::drawChosenProps(int x, int y, int w) {
+    canvas::text(_screen, x, y, text::format("%d Objects", int(_chosen.size())), kYellow);
+    y += kRowH + 2;
+    const std::vector<const PropSpec *> shared = sharedProps();
+    if (shared.empty()) {
+        canvas::text(_screen, x, y, "No property they all take.", kLabelColour);
+        y += kRowH;
+    }
+    for (const PropSpec *prop : shared) {
+        const std::string key = prop->key;
+        // The value they all have, or none when they differ.
+        std::string value = objectProp(_level.objects[size_t(_chosen.front())], key);
+        const bool mixed = std::any_of(_chosen.begin(), _chosen.end(),
+                                       [&](int i) { return objectProp(_level.objects[size_t(i)], key) != value; });
+        if (mixed)
+            value.clear();
+        std::string shown = mixed ? "Mixed" : value;
+        if (!mixed && prop->kind == PropKind::kLink && value.empty())
+            shown = "None";
+        else if (!mixed && value.empty())
+            shown = "-";
+        std::function<void()> left;
+        std::function<void()> right;
+        switch (prop->kind) {
+        case PropKind::kNumber:
+            left = [this, key, value, min = prop->min, max = prop->max, label = std::string(prop->label)] {
+                typeInto(label + text::format(" (%d to %d)", min, max), value,
+                         [this, key, min, max](const std::string &t) {
+                             int n = 0;
+                             if (!parseNumber(t, n, min, max)) {
+                                 message(text::format("A number from %d to %d", min, max));
+                                 return;
+                             }
+                             setChosenProp(key, std::to_string(n));
+                         });
+            };
+            break;
+        case PropKind::kText:
+            left = [this, key, value, label = std::string(prop->label)] {
+                typeInto(label, value, [this, key](const std::string &t) { setChosenProp(key, t); });
+            };
+            break;
+        case PropKind::kChoice:
+        case PropKind::kLevel: {
+            std::vector<std::string> choices;
+            if (prop->kind == PropKind::kChoice)
+                choices.assign(prop->choices.begin(), prop->choices.end());
+            else
+                choices = levelFiles();
+            if (choices.empty())
+                break;
+            const auto at = mixed ? choices.end() : std::find(choices.begin(), choices.end(), value);
+            const int i = at == choices.end() ? -1 : int(at - choices.begin());
+            const int count = int(choices.size());
+            // Mixed, the first click gives them all the first choice, or the right button the last.
+            left = [this, key, choices, i, count] { setChosenProp(key, choices[size_t((i + 1) % count)]); };
+            right = [this, key, choices, i, count] {
+                setChosenProp(key, choices[size_t(i < 0 ? count - 1 : (i - 1 + count) % count)]);
+            };
+            break;
+        }
+        case PropKind::kLink:
+            left = [this, key] {
+                _picking = true;
+                _pickingKey = key;
+                message("Click the object to link them all to; Esc to stop");
+            };
+            right = [this, key] { setChosenProp(key, ""); };
+            break;
+        }
+        y = row(x, y, w, prop->label, shown, left, right);
+    }
+    y += 4;
+    button(x, y, 40, "Copy", false, [this] { copy(); });
+    button(x + 44, y, 40, "Cut", false, [this] { cut(); });
+    button(x + 88, y, 50, "Delete", false, [this] { deleteSelection(); });
+    y += kRowH + 8;
+    for (const std::string &line : wrapText("Set here, a property is set on all of them. A drag moves them together; "
+                                            "Shift+click takes one out.",
+                                            w / font::kAdvance)) {
+        canvas::text(_screen, x, y, line, kLabelColour);
+        y += kRowH;
+    }
+}
+
+void Editor::drawRegionPanel(int x, int y, int w) {
+    canvas::text(_screen, x, y, "Region", kYellow);
+    y += kRowH + 2;
+    if (_region) {
+        canvas::text(_screen, x, y,
+                     text::format("%d x %d tiles at %d, %d", _region->w, _region->h, _region->x, _region->y),
+                     kTextColour);
+        const size_t objects = regionObjects().size();
+        canvas::text(_screen, x, y + kRowH,
+                     std::to_string(objects) + (objects == 1 ? " object goes with it" : " objects go with it"),
+                     kTextColour);
+    } else {
+        canvas::text(_screen, x, y, "Drag over the level to mark one", kLabelColour);
+    }
+    y += 2 * kRowH + 2;
+    button(x, y, 40, "Copy", false, [this] { copy(); });
+    button(x + 43, y, 40, "Cut", false, [this] { cut(); });
+    button(x + 86, y, 40, "Paste", false, [this] { pasteHere(); });
+    button(x + 129, y, 43, "Delete", false, [this] { deleteSelection(); });
+    y += kRowH + 9;
+    for (const std::string &line :
+         wrapText("Clipboard: " + (_clip.width > 0 ? clipText() : std::string("empty")), w / font::kAdvance)) {
         canvas::text(_screen, x, y, line, kLabelColour);
         y += kRowH;
     }
@@ -721,8 +858,8 @@ void Editor::drawGameProps(int x, int y, int w) {
             typeInto(label, _project.*field, [this, field, needed](const std::string &t) {
                 if ((needed && t.empty()) || t == _project.*field)
                     return;
+                edit(Part::kGame);
                 _project.*field = t;
-                _projectDirty = true;
             });
         };
     };
@@ -735,8 +872,8 @@ void Editor::drawGameProps(int x, int y, int w) {
                              message(text::format("A number from %d to %d", min, max));
                              return;
                          }
+                         edit(Part::kGame);
                          *field = n;
-                         _projectDirty = true;
                      });
         };
     };
@@ -749,8 +886,8 @@ void Editor::drawGameProps(int x, int y, int w) {
             const auto at = std::find(choices.begin(), choices.end(), *field);
             const int count = int(choices.size());
             const int i = at == choices.end() ? 0 : int(at - choices.begin());
+            edit(Part::kGame);
             *field = choices[size_t(((i + by) % count + count) % count)];
-            _projectDirty = true;
         };
     };
     Project &p = _project;
@@ -777,26 +914,31 @@ void Editor::drawGameProps(int x, int y, int w) {
         x, y, w, "Map Music", p.mapMusic.empty() ? "None" : p.mapMusic, [mapMusic] { mapMusic(1); },
         [mapMusic] { mapMusic(-1); });
     y = row(x, y, w, "Editor Shown", p.editor ? "Yes" : "No", [this] {
+        edit(Part::kGame);
         _project.editor = !_project.editor;
-        _projectDirty = true;
     });
     y += 4;
-    canvas::text(_screen, x, y, "Player (16ths of a pixel)", kYellow);
+    canvas::text(_screen, x, y, "Player", kYellow);
     y += kRowH + 2;
     Tuning &t = p.tuning;
+    // Speeds, and gravity, in 16ths of a pixel a tick; the rest in ticks.
     const struct {
         const char *label;
         int *field;
         int min;
         int max;
-    } tuning[] = {
-        {"Walk", &t.walk, 1, 256},           {"In the Air", &t.air, 1, 256},     {"Jump", &t.jump, 1, 512},
-        {"Jump Held", &t.jumpHold, 0, 120},  {"Gravity", &t.gravity, 1, 64},     {"Fastest Fall", &t.maxFall, 1, 256},
-        {"Pogo", &t.pogo, 1, 512},           {"Pogo High", &t.pogoHigh, 1, 512}, {"Pogo Held", &t.pogoHold, 0, 120},
-        {"Climb", &t.climb, 1, 256},         {"Slide", &t.slide, 1, 256},        {"Shot Speed", &t.shot, 1, 512},
-        {"Shot Ticks", &t.shotTicks, 1, 600}};
+        bool ticks;
+    } tuning[] = {{"Walk", &t.walk, 1, 256, false},          {"In the Air", &t.air, 1, 256, false},
+                  {"Jump", &t.jump, 1, 512, false},          {"Jump Held", &t.jumpHold, 0, 120, true},
+                  {"Coyote Ticks", &t.coyote, 0, 60, true},  {"Jump Buffer", &t.jumpBuffer, 0, 60, true},
+                  {"Gravity", &t.gravity, 1, 64, false},     {"Fastest Fall", &t.maxFall, 1, 256, false},
+                  {"Pogo", &t.pogo, 1, 512, false},          {"Pogo High", &t.pogoHigh, 1, 512, false},
+                  {"Pogo Held", &t.pogoHold, 0, 120, true},  {"Climb", &t.climb, 1, 256, false},
+                  {"Slide", &t.slide, 1, 256, false},        {"Shot Speed", &t.shot, 1, 512, false},
+                  {"Shot Ticks", &t.shotTicks, 1, 600, true}};
     for (const auto &f : tuning)
-        y = row(x, y, w, f.label, std::to_string(*f.field), number(f.label, f.field, f.min, f.max));
+        y = row(x, y, w, f.label, std::to_string(*f.field) + (f.ticks ? " ticks" : "/16 px"),
+                number(f.label, f.field, f.min, f.max));
     if (_projectDirty)
         canvas::text(_screen, x, y + 4, "Save (Ctrl+S) writes game.ini too.", kLabelColour);
 }
@@ -826,6 +968,7 @@ void Editor::drawOpen(int x, int y, int w, int h) {
     // Those whose names the game can't use too, to say so when clicked.
     const std::vector<std::string> files = allFiles(kLevelsFolder, ".lvl");
     const int shown = (h - (y - kMapTop)) / kRowH;
+    _panelPage = std::max(1, shown);
     _openTop = std::clamp(_openTop, 0, std::max(0, int(files.size()) - shown));
     for (int i = _openTop; i < int(files.size()) && i < _openTop + shown; ++i) {
         const std::string &file = files[size_t(i)];
@@ -835,7 +978,9 @@ void Editor::drawOpen(int x, int y, int w, int h) {
     }
 }
 
-void Editor::drawCheck(int x, int y, int w) {
+void Editor::drawCheck(int x, int y, int w, int h) {
+    // The foot's line says where in the list the panel is, when it doesn't all fit.
+    const int foot = y + h - kRowH;
     canvas::text(_screen, x, y, "Check", kYellow);
     button(x + w - 70, y - 2, 70, "Check Again", false, [this] { checkNow(); });
     y += kRowH + 6;
@@ -843,14 +988,31 @@ void Editor::drawCheck(int x, int y, int w) {
         canvas::text(_screen, x, y, "No problems found.", kTextColour);
         return;
     }
-    for (const std::string &problem : _problems) {
-        for (const std::string &line : wrapText(problem, w / font::kAdvance)) {
-            if (y > kMapTop + kMapH - kRowH)
-                return;
-            canvas::text(_screen, x, y, line, kTextColour);
-            y += kRowH;
+    const int count = int(_problems.size());
+    _checkTop = std::clamp(_checkTop, 0, count - 1);
+    int i = _checkTop;
+    for (; i < count; ++i) {
+        const Problem &problem = _problems[size_t(i)];
+        const bool elsewhere = !problem.level.empty() && problem.level != _file;
+        const std::vector<std::string> lines = wrapText(elsewhere ? problem.line() : problem.text, w / font::kAdvance);
+        // The first shown is drawn as far as it fits, however long.
+        const int ph = std::min(int(lines.size()) * kRowH, foot - y);
+        if (ph < int(lines.size()) * kRowH && i > _checkTop)
+            break;
+        // One with a place in a level, or in another level, goes there when clicked.
+        if (problem.x >= 0 || elsewhere) {
+            if (_mouseX >= x && _mouseY >= y && _mouseX < x + w && _mouseY < y + ph)
+                canvas::fill(_screen, x - 2, y, w + 4, ph, kButtonColour);
+            _buttons.push_back({x, y, w, ph, [this, problem] { goToProblem(problem); }, {}});
         }
-        y += 3;
+        for (size_t n = 0; n < lines.size() && int(n + 1) * kRowH <= ph; ++n)
+            canvas::text(_screen, x, y + int(n) * kRowH + 1, lines[n], kTextColour);
+        y += ph + 3;
+    }
+    _panelPage = std::max(1, i - _checkTop);
+    if (_checkTop > 0 || i < count) {
+        const std::string shown = i - _checkTop > 1 ? text::format("%d-%d", _checkTop + 1, i) : std::to_string(i);
+        canvas::text(_screen, x, foot + 1, text::format("%s of %d: PgUp, PgDn", shown.c_str(), count), kLabelColour);
     }
 }
 
@@ -860,16 +1022,20 @@ void Editor::drawHelp() {
         "middle drags the view; the wheel scrolls (Shift: across,",
         "Ctrl: zoom). Drag across the palette for a brush of",
         "several tiles; Pick then drag takes one from the level.",
+        "Select: drag a region, of both planes and its objects;",
+        "drag inside it to move it. Objects: Shift+click chooses",
+        "more, and Shift and a drag from no object boxes them.",
         "",
         "1 2 3 or Tab   Back, Front, Objects",
-        "D B F P E      Draw, Box, Fill, Pick, Erase",
+        "D B F P E S    Draw, Box, Fill, Pick, Erase, Select",
         "Arrows         Move the view (Shift: further)",
         "+ -            Zoom in and out",
         "G  O           Grid; show the objects or not",
         "Ctrl+Z, Ctrl+Y Undo, redo",
+        "Ctrl+C X V     Copy, cut, paste at the mouse",
         "Ctrl+S         Save the level (and game.ini, tiles.ini)",
         "Ctrl+O         The game's levels",
-        "Delete         Delete the chosen object",
+        "Delete         Delete the region or the chosen objects",
         "F5             Try the level (Shift+F5: from the mouse)",
         "Esc            Back; then leave the editor",
         "",

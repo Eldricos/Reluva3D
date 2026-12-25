@@ -42,7 +42,21 @@ picture refuses the file.
 | `walker0`-`1`, `hopper0`-`1`, `flyer0`-`1`, `charger0`-`1`, `charger.run0`-`1`, `dropper0`-`1`, `guard0`-`1`, `shooter`, `shooter.up`, `shooter.down` | Enemies; `<enemy>.stun` stunned, for all but the guard and the shooter |
 | `dart0`-`1`, `dart.v0`-`1`, `shot0`-`1`, `zap0`-`1`, `stars0`-`2` | Darts across and up or down, the player's shots and their hits, a stunned enemy's stars |
 | `item.100` ... `item.5000`, `item.drop0`-`1`, `item.life`, `item.ammo`, `item.key.<colour>`, `item.goal0`-`1` | Items |
-| `platform`, `fallplat`, `switch.off`/`on`, `holder.empty`, `holder.<colour>`, `checkpoint.off`/`on`, `sign`, `exit`, `teleport0`-`1`, `entrance`, `entrance.done` | Everything else |
+| `platform`, `fallplat`, `switch.off`/`on`, `plate.up`/`down`, `holder.empty`, `holder.empty.<colour>`, `holder.<colour>`, `checkpoint.off`/`on`, `sign`, `exit`, `teleport0`-`1`, `entrance`, `entrance.done` | Everything else |
+
+`<colour>` is `red`, `blue`, `green` or `yellow`. An empty holder is
+`holder.empty.<colour>`, the gem's outline in the engine's own; a game
+with only `holder.empty` has it for every colour. The editor's object
+list shows `holder.empty`. Over a game's own `item.key.<colour>`,
+`holder.empty.<colour>` (or `holder.empty`) and `holder.<colour>`, the
+colour's symbol is drawn, unless Key Symbols is off
+([art.md](../systems/art.md#key-colours)).
+
+A handle can be outside its frame, from -1,024 to 1,024 pixels from the
+frame's top left each way; but the farther any frame's handle is from its
+pixels, the farther outside the view each thing is looked at to see
+whether it's drawn
+([art.md](../systems/art.md#whats-drawn)).
 
 `reluva-tool platformer export-art` writes the engine's own sheet and its
 sprites.ini, with every frame's place.

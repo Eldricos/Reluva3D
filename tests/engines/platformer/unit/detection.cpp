@@ -4,6 +4,7 @@
 // Platformer's unit tests: finding a game of the engine's, as the launcher
 // does, and what it tells the launcher about it.
 
+#include "common/settings.h"
 #include "engines/platformer/formats/project.h"
 #include "engines/platformer/formats/save.h"
 #include "engines/platformer/formats/text_file.h"
@@ -52,7 +53,8 @@ void testFound(const std::filesystem::path &tmp) {
     CHECK(writeNewGame(tmp, "Again", true));
 }
 
-// Saved games the launcher can resume: only those whose level is still in the game.
+// Saved games the launcher can resume: only those whose level is still in the game, each with where it is, its
+// difficulty and its score.
 void testSavedGames(const std::filesystem::path &tmp) {
     const std::filesystem::path dir = tmp / "game";
     CHECK(!writeNewGame(dir, "Saves", true));
@@ -63,15 +65,22 @@ void testSavedGames(const std::filesystem::path &tmp) {
     Progress p;
     p.name = "Before the cave";
     p.level = "level1.lvl";
+    p.place = "Cave Mouth";
+    p.skill = 2;
+    p.score = 1200;
     p.saved = 1700000000;
     std::filesystem::create_directories(saveFile(target.savePath, 2).parent_path());
     CHECK(!writeText(saveFile(target.savePath, 2), writeProgress(p)));
     p.level = "gone.lvl";
     CHECK(!writeText(saveFile(target.savePath, 3), writeProgress(p)));
     CHECK(!writeText(saveFile(target.savePath, 4), "not a saved game"));
+    // One saved before saves named their place, and with no name: by its level's file.
+    CHECK(!writeText(saveFile(target.savePath, 5), "[saved game]\nlevel=level1.lvl\nscore=50\n"));
     const auto saves = engine().savedGames(target);
-    CHECK(saves.size() == 1);
-    CHECK(saves[0].id == "slot2" && saves[0].label == "Before the cave" && saves[0].modified == 1700000000);
+    CHECK(saves.size() == 2);
+    CHECK(saves.size() == 2 && saves[0].id == "slot2" && saves[0].modified == 1700000000);
+    CHECK(saves.size() == 2 && saves[0].label == "Before the cave: Cave Mouth, Hard, score 1200");
+    CHECK(saves.size() == 2 && saves[1].label == "Saved Game: level1.lvl, Normal, score 50");
 }
 
 void testCapabilities() {
@@ -82,6 +91,10 @@ void testCapabilities() {
     CHECK(actions.size() > 10);
     const auto options = engine().options("platformer", {});
     CHECK(options.size() == 1 && options[0].key == "start_in");
+    // The music's instruments, as every engine that plays MIDI has them.
+    const auto engineOptions = engine().engineOptions();
+    CHECK(engineOptions.size() == 1 && engineOptions[0].key == settings::kMidiInstruments);
+    CHECK(!engineOptions.empty() && engineOptions[0].text && engineOptions[0].fileTypes == "sf2;dls");
 }
 
 } // namespace

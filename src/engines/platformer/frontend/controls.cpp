@@ -3,6 +3,9 @@
 
 #include "engines/platformer/frontend/controls.h"
 
+#include <cctype>
+#include <utility>
+
 namespace reluva::platformer {
 
 namespace {
@@ -25,7 +28,87 @@ const Move kMoves[] = {{&Controls::left, "left"},  {&Controls::right, "right"}, 
                        {&Controls::down, "down"},  {&Controls::jump, "jump"},   {&Controls::pogo, "pogo"},
                        {&Controls::shoot, "shoot"}};
 
+// A gamepad's buttons by their pad: tokens, named as the README names them.
+const std::pair<const char *, const char *> kPadNames[] = {
+    {"GamepadFaceDown", "Pad A"},      {"GamepadFaceRight", "Pad B"},     {"GamepadFaceLeft", "Pad X"},
+    {"GamepadFaceUp", "Pad Y"},        {"GamepadBack", "Pad Back"},       {"GamepadGuide", "Pad Guide"},
+    {"GamepadStart", "Pad Start"},     {"GamepadL3", "Left Stick Press"}, {"GamepadR3", "Right Stick Press"},
+    {"GamepadL1", "Left Shoulder"},    {"GamepadR1", "Right Shoulder"},   {"GamepadDpadUp", "D-Pad Up"},
+    {"GamepadDpadDown", "D-Pad Down"}, {"GamepadDpadLeft", "D-Pad Left"}, {"GamepadDpadRight", "D-Pad Right"}};
+
+// The standard axes, 0 to 5, each way: minus, then plus.
+const char *const kAxisNames[] = {"Stick Left",       "Stick Right",       "Stick Up",       "Stick Down",
+                                  "Right Stick Left", "Right Stick Right", "Right Stick Up", "Right Stick Down",
+                                  "Left Trigger",     "Left Trigger",      "Right Trigger",  "Right Trigger"};
+
+// A key's name in words: "LeftCtrl" is "Left Ctrl", "F12" stays.
+std::string spaced(const std::string &name) {
+    std::string out;
+    for (size_t i = 0; i < name.size(); ++i) {
+        const auto c = static_cast<unsigned char>(name[i]);
+        if (i > 0 && std::isupper(c) && std::islower(static_cast<unsigned char>(name[i - 1])))
+            out += ' ';
+        out += name[i];
+    }
+    return out;
+}
+
 } // namespace
+
+std::vector<BoundControl> boundControls(const std::map<std::string, std::string> &settings) {
+    std::vector<BoundControl> out;
+    for (const input::Action &action : controlActions()) {
+        // As input::Resolver reads them: an empty binding of the launcher's is none.
+        const auto set = settings.find(input::bindingKey(action));
+        const std::vector<std::string> tokens =
+            set == settings.end() ? action.defaultBindings : input::bindings(set->second);
+        BoundControl control{action.label, action.context, {}};
+        for (const std::string &token : tokens)
+            if (input::validBinding(token))
+                control.inputs.push_back(inputName(token));
+        out.push_back(std::move(control));
+    }
+    return out;
+}
+
+std::string inputName(const std::string &token) {
+    const size_t colon = token.find(':');
+    if (colon == std::string::npos)
+        return token;
+    std::string family = token.substr(0, colon);
+    const std::string value = token.substr(colon + 1);
+    std::string player;
+    if (family.size() > 1 && family.back() == '2') {
+        family.pop_back();
+        player = "Player 2 ";
+    }
+    if (family == "key") {
+        // A chord's modifiers stay as they are: "Ctrl+Shift+A".
+        const size_t plus = value.rfind('+');
+        return plus == std::string::npos || plus + 1 == value.size()
+                   ? spaced(value)
+                   : value.substr(0, plus + 1) + spaced(value.substr(plus + 1));
+    }
+    if (family == "pad") {
+        for (const auto &[id, name] : kPadNames)
+            if (value == id)
+                return player + name;
+    }
+    if (family == "axis" && value.size() == 2 && value[0] >= '0' && value[0] <= '5' &&
+        (value[1] == '-' || value[1] == '+'))
+        return player + kAxisNames[(value[0] - '0') * 2 + (value[1] == '+' ? 1 : 0)];
+    if (family == "mouse")
+        return value == "left" ? "Left Click" : value == "right" ? "Right Click" : "Middle Click";
+    if (family == "wheel")
+        return value == "up" ? "Wheel Up" : "Wheel Down";
+    if (family == "joybutton")
+        return player + "Joystick Button " + value;
+    if (family == "joyaxis")
+        return player + "Joystick Axis " + value;
+    if (family == "hat" && !value.empty())
+        return player + "Joystick Hat " + char(std::toupper(static_cast<unsigned char>(value[0]))) + value.substr(1);
+    return token;
+}
 
 std::vector<input::Action> controlActions() {
     // The keys are those of the genre's games on a PC: arrows, Ctrl, Alt and Space.

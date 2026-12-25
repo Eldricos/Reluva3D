@@ -9,6 +9,7 @@
 #include "engines/engine.h"
 
 #include "audio/mixer.h"
+#include "audio/sample_synth.h"
 #include "common/fs.h"
 #include "common/settings.h"
 #include "engines/platformer/editor/editor.h"
@@ -47,6 +48,7 @@ public:
         audio::Mixer mixer(_sys.audioRate());
         mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
         const bool audioOut = !audio::startMixerOutput(_sys, mixer);
+        const audio::MidiPlayer::MakeSynth music = audioOut ? instruments() : audio::MidiPlayer::MakeSynth();
         struct AudioStop {
             System &sys;
             bool on;
@@ -60,7 +62,7 @@ public:
         bool editing = setting != _target.settings.end() && setting->second == "editor" && _target.resumeSave.empty();
         for (;;) {
             if (editing) {
-                Editor editor(_sys, _target, audioOut ? &mixer : nullptr);
+                Editor editor(_sys, _target, audioOut ? &mixer : nullptr, music);
                 if (Error err = editor.open())
                     return err;
                 if (editor.run() == Editor::Result::kQuit)
@@ -70,7 +72,7 @@ public:
             }
             if (Error err = _sys.initGraphics(kScreenW, kScreenH, PixelFormat::kRGBA32))
                 return err;
-            Game game(_sys, _target, audioOut ? &mixer : nullptr);
+            Game game(_sys, _target, audioOut ? &mixer : nullptr, music);
             if (Error err = game.open())
                 return err;
             _target.resumeSave.clear();
@@ -81,6 +83,18 @@ public:
     }
 
 private:
+    // What the music plays on: the player's own instruments, or nothing for
+    // the FM synthesizer, which plays too if they can't be used.
+    audio::MidiPlayer::MakeSynth instruments() {
+        audio::MidiPlayer::MakeSynth make;
+        const auto file = _target.settings.find(settings::kMidiInstruments);
+        if (file == _target.settings.end() || file->second.empty())
+            return make;
+        if (const Error e = audio::loadInstruments(file->second, make))
+            _sys.showError("Music Instruments", e.message + "\n\nThe music plays on Reluva's own instruments instead.");
+        return make;
+    }
+
     System &_sys;
     GameTarget _target;
 };
@@ -143,6 +157,17 @@ public:
         return {start};
     }
 
+    std::vector<GameOption> engineOptions() const override {
+        GameOption instruments;
+        instruments.key = settings::kMidiInstruments;
+        instruments.label = "Music Instruments";
+        instruments.tooltip = "A sound font (.sf2) or DLS file of your own for the music to play on. Left empty, "
+                              "Reluva's own instruments, which sound like a sound card of the time.";
+        instruments.text = true;
+        instruments.fileTypes = "sf2;dls";
+        return {instruments};
+    }
+
     GameplayCapabilities gameplayCapabilities(const std::string &) const override {
         GameplayCapabilities caps;
         caps.resume = true;
@@ -181,7 +206,9 @@ public:
                                    std::chrono::system_clock::now().time_since_epoch())
                                    .count();
             }
-            saves.push_back({"slot" + std::to_string(slot), p.name.empty() ? "Saved Game" : p.name, modified});
+            // The launcher shows the date beside it.
+            saves.push_back({"slot" + std::to_string(slot),
+                             (p.name.empty() ? "Saved Game" : p.name) + ": " + progressSummary(p), modified});
         }
         return saves;
     }

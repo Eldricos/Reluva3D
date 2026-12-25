@@ -32,6 +32,8 @@ struct Tuning {
     int air = 2;        // how quickly the speed in the air changes towards walk
     int jump = 56;      // the speed going up, jumping
     int jumpHold = 10;  // the longest the jump keeps that speed while held
+    int coyote = 6;     // after walking off an edge, the ticks in which a jump pressed still jumps; 0: none
+    int jumpBuffer = 6; // the ticks before landing in which a jump pressed in the air jumps on landing; 0: none
     int gravity = 4;    // added to the speed down each tick
     int maxFall = 72;   // the fastest fall
     int pogo = 52;      // a bounce on the pogo stick

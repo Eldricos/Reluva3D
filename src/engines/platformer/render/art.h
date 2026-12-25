@@ -117,6 +117,18 @@ const TileSet &builtinTiles();
 /** The engine's own sprites: every frame the game draws (systems/art.md lists them). */
 const SpriteSheet &builtinSprites();
 
+/** A key colour's symbol's size, in pixels, across and down. */
+constexpr int kKeySymbolSize = 7;
+
+/**
+ * Whether pixel (x, y) of a key colour's symbol is in it: red's is a disc,
+ * blue's a square, green's a triangle and yellow's a diamond, the shapes of
+ * their gems, so that gems, holders and doors are told apart without their
+ * colour (systems/art.md).
+ * @param colour 0-3, in kKeyColorNames' order.
+ */
+bool inKeySymbol(int colour, int x, int y);
+
 /** The colours of the engine's own art: the 16 of the EGA, and a skin tone. */
 Color artColor(char code);
 

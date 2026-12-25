@@ -30,6 +30,11 @@ hasn't been checked by a person playing goes in [UNCONFIRMED.md](UNCONFIRMED.md)
   with ([front-end.md](systems/front-end.md#losing-a-life)).
 - **No score is a high score.** A game ended with a score of 0 doesn't
   go in the table ([front-end.md](systems/front-end.md#high-scores)).
+- **A helped game has no high score.** Options' Lives Never Run Out keeps
+  the game going when its last life is lost, and keeps that game's score
+  out of the table, saying so at its end; Game Speed slows the whole game
+  evenly, and changes no score
+  ([front-end.md](systems/front-end.md#options)).
 
 ## Bugs fixed
 
@@ -58,4 +63,5 @@ Not applicable: there is no original.
   the engine's art, checking a game and drawing a level to a picture
   ([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md#the-tools)).
 - **The launcher's Game Controls, Continue Game, pause and frame cap**
-  work as for any game of Reluva's.
+  work as for any game of Reluva's, and its Music Instruments plays the
+  music on a SoundFont or DLS file ([sound.md](systems/sound.md)).

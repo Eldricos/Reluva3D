@@ -58,6 +58,7 @@ void World::tickPlayer(const Controls &in) {
     }
     const int want = in.left == in.right ? 0 : in.left ? -1 : 1;
     const PlayerState was = p.state;
+    p.stomping = false;
     switch (p.state) {
     case PlayerState::kGround:
         tickGround(in, want);
@@ -88,10 +89,17 @@ void World::tickPlayer(const Controls &in) {
     }
     if (p.state != was)
         p.stateTicks = 0;
+    // A jump kept for later is only for one just off an edge, or for landing.
+    if (p.state != PlayerState::kAir)
+        p.coyote = 0;
+    if (p.state != PlayerState::kAir && p.state != PlayerState::kGround)
+        p.jumpBuffer = 0;
 
-    // The view follows up and down held, standing still.
+    // The view follows up and down held: standing still, on a pole, or from a ledge (down only: up climbs).
     int lookTarget = 0;
-    if (p.state == PlayerState::kGround && want == 0 && in.up != in.down) {
+    const bool still = (p.state == PlayerState::kGround && want == 0) || p.state == PlayerState::kPole ||
+                       p.state == PlayerState::kHang;
+    if (still && in.up != in.down) {
         p.lookTicks = in.up ? std::min(p.lookTicks, 0) - 1 : std::max(p.lookTicks, 0) + 1;
         if (p.lookTicks <= -kLookAfter)
             lookTarget = -kLookUp;
@@ -108,7 +116,7 @@ void World::tickPlayer(const Controls &in) {
     }
     // Last, so that a checkpoint it lights is lit only for a player who lives through the tick.
     if (p.state != PlayerState::kDead && p.state != PlayerState::kDoor)
-        touch();
+        touch(in);
 }
 
 bool World::onLedgeTile() const {
@@ -140,7 +148,10 @@ void World::tickGround(const Controls &in, int want) {
     if (want != 0)
         p.dir = want;
 
-    if (pressed(in.jump, _was.jump)) {
+    // One pressed in the air just before landing counts as pressed here, held or not.
+    const bool jump = pressed(in.jump, _was.jump) || p.jumpBuffer > 0;
+    p.jumpBuffer = 0;
+    if (jump) {
         if (in.down && onLedgeTile()) {
             // Off a platform, ground within the drop is stood on: the drop would end inside it.
             const int ground = p.platform >= 0 ? floorBetween(p.x, kPlayerHalfWidth, p.y, p.y + kDrop) : -1;
@@ -155,12 +166,7 @@ void World::tickGround(const Controls &in, int want) {
             p.state = PlayerState::kAir;
             return;
         }
-        p.vy = -t.jump;
-        p.jumpTicks = t.jumpHold;
-        p.vx = want * t.walk;
-        p.platform = -1;
-        p.state = PlayerState::kAir;
-        sound(Sfx::kJump);
+        startJump(want);
         return;
     }
     if (pressed(in.pogo, _was.pogo)) {
@@ -192,6 +198,7 @@ void World::tickGround(const Controls &in, int want) {
         p.vy = 0;
         p.jumpTicks = 0;
         p.platform = -1;
+        p.coyote = p.stood ? t.coyote : 0;
         p.state = PlayerState::kAir;
         return;
     }
@@ -205,6 +212,19 @@ void World::tickGround(const Controls &in, int want) {
     }
     p.y = floor;
     p.platform = platform;
+    p.stood = true;
+}
+
+void World::startJump(int want) {
+    Player &p = _player;
+    const Tuning &t = _project->tuning;
+    p.vy = -t.jump;
+    p.jumpTicks = t.jumpHold;
+    p.vx = want * t.walk;
+    p.platform = -1;
+    p.coyote = 0;
+    p.state = PlayerState::kAir;
+    sound(Sfx::kJump);
 }
 
 void World::tickAir(const Controls &in, int want) {
@@ -216,6 +236,18 @@ void World::tickAir(const Controls &in, int want) {
         p.state = pogo ? PlayerState::kAir : PlayerState::kPogo;
         p.jumpTicks = 0;
     }
+    // Just off an edge, a jump still jumps; else it's kept a while for landing. Not on the pogo stick, where jump
+    // is for bouncing high.
+    if (p.state == PlayerState::kAir && pressed(in.jump, _was.jump)) {
+        if (p.coyote > 0)
+            startJump(want);
+        else
+            p.jumpBuffer = t.jumpBuffer;
+    } else if (p.jumpBuffer > 0) {
+        --p.jumpBuffer;
+    }
+    if (p.coyote > 0)
+        --p.coyote;
     if (want != 0)
         p.dir = want;
     if (pressed(in.shoot, _was.shoot))
@@ -245,6 +277,8 @@ void World::tickAir(const Controls &in, int want) {
             sound(Sfx::kBump);
         }
     } else {
+        p.stomping = p.state == PlayerState::kPogo && p.vy > 0;
+        p.stompFrom = p.y;
         int platform = -1;
         int floor = floorBetween(p.x, kPlayerHalfWidth, p.y, p.y + p.vy, &platform, p.dropped);
         // Nor does a platform coming up past the feet catch them against a ceiling: they fall past it.
@@ -266,6 +300,7 @@ void World::tickAir(const Controls &in, int want) {
                     sound(Sfx::kLand);
                 p.vy = 0;
                 p.state = PlayerState::kGround;
+                p.stood = true;
             }
             return;
         }
@@ -309,7 +344,9 @@ bool World::tryGrabLedge(int want, int oldTop) {
 
 void World::tickHang(const Controls &in, int want) {
     Player &p = _player;
-    if (in.down || want == -p.dir) {
+    // Down lets go once it's let up, unless it was held long enough to look down: then the player still hangs.
+    const bool tapped = !in.down && p.lookTicks > 0 && p.lookTicks < kLookAfter;
+    if (tapped || want == -p.dir) {
         p.state = PlayerState::kAir;
         p.noGrab = 20;
         return;
@@ -479,10 +516,8 @@ bool World::pressUp() {
             sound(Sfx::kExit);
             return true;
         }
-        if (a.type == ActorType::kSwitch) {
-            a.on = !a.on;
-            sound(Sfx::kSwitch);
-            work(a.target);
+        if (a.type == ActorType::kSwitch && (a.kind & kByUp)) {
+            workSwitch(a);
             return true;
         }
         if (a.type == ActorType::kSign) {
@@ -493,7 +528,7 @@ bool World::pressUp() {
     return false;
 }
 
-void World::touch() {
+void World::touch(const Controls &in) {
     Player &p = _player;
     const Box body = p.box();
     // A little smaller for what hurts, so that a near miss is a miss.
@@ -529,6 +564,11 @@ void World::touch() {
     }
     // Back after a life lost, what moves can't kill for a while; the tiles still can.
     const bool safe = p.safeTicks > 0;
+    // The feet as they were before this tick's fall, so that a fast one can't pass an enemy's top half between two
+    // ticks, nor count as going up once it's bounced off the floor.
+    const bool stomping = p.stomping && p.state == PlayerState::kPogo;
+    const int feetBefore = p.stompFrom;
+    int bounceFrom = -1; // the top of the highest enemy landed on that way
     Actor *reached = nullptr;
     const Box reach = {body.left - 2 * kUnit, body.top, body.right + 2 * kUnit, body.bottom};
     for (Actor &a : _actors) {
@@ -545,8 +585,16 @@ void World::touch() {
         case ActorType::kCharger:
         case ActorType::kDropper:
         case ActorType::kGuard:
-            if (!safe && a.state != kStunned && hurt.overlaps(a.box()) &&
-                !(a.type == ActorType::kDropper && a.state == kHanging)) {
+            if (a.state == kStunned || (a.type == ActorType::kDropper && a.state == kHanging) ||
+                !hurt.overlaps(a.box()))
+                break;
+            if (a.stomp && stomping && feetBefore <= a.y - a.height / 2) {
+                hitEnemy(a);
+                const int top = a.y - a.height;
+                bounceFrom = bounceFrom < 0 ? top : std::min(bounceFrom, top);
+                break;
+            }
+            if (!safe) {
                 kill();
                 return;
             }
@@ -584,6 +632,15 @@ void World::touch() {
         default:
             break;
         }
+    }
+    if (bounceFrom >= 0) {
+        // Off its top, as off the ground; no higher than a ceiling lets them.
+        const Tuning &t = _project->tuning;
+        if (bounceFrom < p.y)
+            moveUp(p.x, p.y, kPlayerHalfWidth, kPlayerHeight, bounceFrom - p.y);
+        p.vy = -(in.jump ? t.pogoHigh : t.pogo);
+        p.jumpTicks = in.jump ? t.pogoHold : 0;
+        sound(Sfx::kPogo);
     }
     // After all else touched, so that it isn't lit on the tick something kills the player: the world kept for it
     // would be one in which they're dying.

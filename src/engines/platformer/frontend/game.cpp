@@ -15,6 +15,8 @@
 #include <algorithm>
 #include <cctype>
 #include <ctime>
+#include <span>
+#include <utility>
 
 namespace reluva::platformer {
 
@@ -41,16 +43,44 @@ enum MenuId {
     kToMap,
     kYes,
     kNo,
+    kControls,
+    kSpeed,
+    kEndless,
+    kKeySymbols,
     kSlot = 100, // + the slot's number
 };
 
-enum MenuKind { kMainMenu = 1, kSkillMenu, kOptionsMenu, kLoadMenu, kSaveMenu, kDiedMenu, kQuitMenu, kEndMenu };
+enum MenuKind {
+    kMainMenu = 1,
+    kSkillMenu,
+    kOptionsMenu,
+    kLoadMenu,
+    kSaveMenu,
+    kDiedMenu,
+    kQuitMenu,
+    kEndMenu,
+    kSaveOverMenu,
+    kLoadOverMenu
+};
 enum NamePurpose { kForSave = 1, kForScore };
 
 constexpr int kCardTicks = 90;
+// A tick of Game::_behind's time: a millisecond adds kTicksPerSecond times the game speed's percent.
+constexpr uint64_t kTickTime = 1000 * 100;
+// Options' Sound and Music, in percent: Off, then quarters.
+constexpr int kVolumes[] = {0, 25, 50, 75, 100};
+constexpr int kOffOn[] = {0, 1};
+// The Controls page's columns: the action's name, then its inputs, to the widest line the screen's window takes.
+constexpr size_t kControlColumn = 17;
+constexpr size_t kControlWidth = 48;
 constexpr int kTextLines = 12;
 constexpr int kTextColumns = 46;
 constexpr size_t kNameLength = 16;
+// The widest menu panel leaves this much of the screen, and its detail lines start this far into it and stop this
+// far short of its right edge.
+constexpr int kMenuMargin = 8;
+constexpr int kDetailLeft = 30;
+constexpr int kDetailRight = 10;
 
 const Color kWhite = {255, 255, 255};
 const Color kYellow = {255, 255, 85};
@@ -77,8 +107,21 @@ std::vector<std::string> wrap(const std::string &text, size_t columns) {
     return lines;
 }
 
-const char *skillName(int skill) {
-    return skill == kEasy ? "Easy" : skill == kHard ? "Hard" : "Normal";
+// An Options item's value after `value`, of `values`: by -1 or 1 (Left or Right) a step down or up, stopping at the
+// ends; by 0 (Enter) a step up, from the last round to the first.
+int stepped(int value, std::span<const int> values, int by) {
+    const int n = int(values.size());
+    const int at = std::min(int(std::ranges::find(values, value) - values.begin()), n - 1);
+    return values[size_t(by == 0 ? (at + 1) % n : std::clamp(at + by, 0, n - 1))];
+}
+
+// A saved game's date, in the player's time: "2026-12-25 14:03"; empty when it isn't known.
+std::string savedDate(int64_t saved) {
+    char text[32] = {};
+    const auto when = std::time_t(saved);
+    if (const std::tm *tm = saved > 0 ? std::localtime(&when) : nullptr)
+        std::strftime(text, sizeof text, "%Y-%m-%d %H:%M", tm);
+    return text;
 }
 
 void centred(Surface &s, int y, const std::string &text, Color c, int scale = 1) {
@@ -104,22 +147,38 @@ void loadPreferences(const std::filesystem::path &savePath, Preferences &out) {
     std::vector<TextSection> sections;
     if (splitSections(text, sections))
         return;
+    // Sound's and music's volumes; the old keys, on or off, count only where there's no volume.
+    std::optional<int> volumes[2];
+    std::optional<int> onOff[2];
     for (const TextSection &section : sections) {
         if (section.name != "preferences")
             continue;
         for (const std::string &line : section.lines) {
             std::string key;
             std::string value;
+            int number = 0;
             if (!keyValue(line, key, value))
                 continue;
-            bool *flag = key == "sound"       ? &out.sound
-                         : key == "music"     ? &out.music
-                         : key == "score_box" ? &out.scoreBox
-                                              : nullptr;
+            const int which = key == "sound" || key == "sound_volume" ? 0 : 1;
+            if ((key == "sound" || key == "music") && (value == "0" || value == "1"))
+                onOff[which] = value == "1" ? 100 : 0;
+            // One between Options' levels is taken as the nearest.
+            if ((key == "sound_volume" || key == "music_volume") && parseNumber(value, number, 0, 100))
+                volumes[which] = (number + 12) / 25 * 25;
+            if (key == "game_speed" && parseNumber(value, number, 0, 100) && std::ranges::count(kGameSpeeds, number))
+                out.speed = number;
+            bool *flag = key == "score_box"       ? &out.scoreBox
+                         : key == "endless_lives" ? &out.endlessLives
+                         : key == "key_symbols"   ? &out.keySymbols
+                                                  : nullptr;
             if (flag && (value == "0" || value == "1"))
                 *flag = value == "1";
         }
     }
+    int *const outs[2] = {&out.soundVolume, &out.musicVolume};
+    for (int i = 0; i < 2; ++i)
+        if (const std::optional<int> v = volumes[i] ? volumes[i] : onOff[i])
+            *outs[i] = *v;
 }
 
 void savePreferences(const std::filesystem::path &savePath, const Preferences &prefs) {
@@ -127,14 +186,17 @@ void savePreferences(const std::filesystem::path &savePath, const Preferences &p
         return;
     std::error_code ec;
     std::filesystem::create_directories(savePath, ec);
-    const std::string text = text::format("[preferences]\nsound=%d\nmusic=%d\nscore_box=%d\n", int(prefs.sound),
-                                          int(prefs.music), int(prefs.scoreBox));
+    const std::string text =
+        text::format("[preferences]\nsound_volume=%d\nmusic_volume=%d\nscore_box=%d\ngame_speed=%d\nendless_lives=%d\n"
+                     "key_symbols=%d\n",
+                     prefs.soundVolume, prefs.musicVolume, int(prefs.scoreBox), prefs.speed, int(prefs.endlessLives),
+                     int(prefs.keySymbols));
     if (const Error e = writeText(savePath / "settings.ini", text))
         log::warning("Platformer: %s", e.message.c_str());
 }
 
-Game::Game(System &sys, const GameTarget &target, audio::Mixer *mixer)
-    : _sys(sys), _target(target), _dir(target.path), _sounds(mixer, target.path) {
+Game::Game(System &sys, const GameTarget &target, audio::Mixer *mixer, audio::MidiPlayer::MakeSynth instruments)
+    : _sys(sys), _target(target), _dir(target.path), _sounds(mixer, target.path, std::move(instruments)) {
     _screen.create(kScreenW, kScreenH, PixelFormat::kRGBA32);
 }
 
@@ -144,8 +206,8 @@ Error Game::open() {
     for (const std::string &problem : _art.load(_dir))
         log::warning("Platformer: %s; the engine's own art is used for it", problem.c_str());
     loadPreferences(_target.savePath, _prefs);
-    _sounds.setSoundOn(_prefs.sound);
-    _sounds.setMusicOn(_prefs.music);
+    applyPreferences();
+    _hasStory = !text::trim(readGameText("story.txt")).empty();
     _input.configure(_target.settings);
     loadScores();
     _sys.setWindowTitle(_project.title);
@@ -200,7 +262,8 @@ bool Game::step() {
     const uint64_t now = _sys.getMillis();
     if (_last == 0)
         _last = now;
-    _behind += (now - _last) * kTicksPerSecond;
+    // The game speed slows the ticks and nothing else, so that the same presses play the same.
+    _behind += (now - _last) * kTicksPerSecond * uint64_t(_prefs.speed);
     _last = now;
     _millis = now;
     _input.frame(_sys, now);
@@ -209,7 +272,7 @@ bool Game::step() {
         return false;
     draw();
     _sys.updateScreen(_screen);
-    if (_behind < 1000)
+    if (_behind < kTickTime)
         _sys.delayMillis(2);
     return true;
 }
@@ -219,8 +282,8 @@ void Game::update() {
     // At most five ticks a frame: after a long wait (the window moved, say), the game goes on from where it was.
     int ticks = 0;
     const bool ticking = _screenNow == Screen::kPlay || _screenNow == Screen::kCard || _screenNow == Screen::kTitle;
-    while (_behind >= 1000 && ticks < 5) {
-        _behind -= 1000;
+    while (_behind >= kTickTime && ticks < 5) {
+        _behind -= kTickTime;
         ++ticks;
         if (!ticking)
             continue;
@@ -229,7 +292,7 @@ void Game::update() {
         else if (_screenNow == Screen::kCard && --_cardTicks <= 0)
             _screenNow = Screen::kPlay;
     }
-    if (_behind >= 5000)
+    if (_behind >= 5 * kTickTime)
         _behind = 0;
 
     switch (_screenNow) {
@@ -315,11 +378,17 @@ void Game::update() {
             }
             _sounds.play(Sfx::kMenuMove);
         };
+        const bool left = _input.pressed(MenuKey::kLeft);
         if (_input.pressed(MenuKey::kUp))
             move(-1);
         else if (_input.pressed(MenuKey::kDown))
             move(1);
-        else if (_input.pressed(MenuKey::kAccept)) {
+        else if ((left || _input.pressed(MenuKey::kRight)) && menu.kind == kOptionsMenu) {
+            if (changeOption(menu.items[size_t(menu.selected)].id, left ? -1 : 1)) {
+                menu = optionsMenu(menu.selected);
+                _sounds.play(Sfx::kMenuMove);
+            }
+        } else if (_input.pressed(MenuKey::kAccept)) {
             const Menu chosen = menu;
             const MenuItem &item = chosen.items[size_t(chosen.selected)];
             if (item.enabled) {
@@ -351,7 +420,9 @@ void Game::openMainMenu() {
     menu.items.push_back({"Load Game", kLoad, !_target.savePath.empty()});
     menu.items.push_back({"Save Game", kSave, _inGame && _world && !_target.savePath.empty()});
     menu.items.push_back({"Options", kOptions});
-    menu.items.push_back({"Story", kStory});
+    menu.items.push_back({"Controls", kControls});
+    if (_hasStory)
+        menu.items.push_back({"Story", kStory});
     menu.items.push_back({"High Scores", kScores});
     if (_project.editor)
         menu.items.push_back({"Level Editor", kEditor});
@@ -368,28 +439,85 @@ void Game::pushMenu(Menu menu) {
     _screenNow = Screen::kMenu;
 }
 
-void Game::choose(const Menu &menu, const MenuItem &item) {
+Game::Menu Game::optionsMenu(int selected) const {
     const auto onOff = [](bool on) { return std::string(on ? "On" : "Off"); };
-    const auto optionsMenu = [&](int selected) {
-        Menu m;
-        m.kind = kOptionsMenu;
-        m.title = "Options";
-        m.items = {{"Sound: " + onOff(_prefs.sound), kSound},
-                   {"Music: " + onOff(_prefs.music), kMusic},
-                   {"Score Box: " + onOff(_prefs.scoreBox), kScoreBox}};
-        m.selected = selected;
-        return m;
-    };
-    const auto slotsMenu = [&](int kind) {
-        Menu m;
-        m.kind = kind;
-        m.title = kind == kLoadMenu ? "Load Game" : "Save Game";
-        for (int slot = 1; slot <= kSaveSlots; ++slot) {
-            const std::string label = slotLabel(slot);
-            m.items.push_back({label.empty() ? "Empty" : label, kSlot + slot, kind == kSaveMenu || !label.empty()});
+    const auto percent = [](int volume) { return volume > 0 ? std::to_string(volume) + "%" : std::string("Off"); };
+    Menu m;
+    m.kind = kOptionsMenu;
+    m.title = "Options";
+    m.items = {{"Sound: " + percent(_prefs.soundVolume), kSound},
+               {"Music: " + percent(_prefs.musicVolume), kMusic},
+               {"Score Box: " + onOff(_prefs.scoreBox), kScoreBox},
+               {"Game Speed: " + std::to_string(_prefs.speed) + "%", kSpeed},
+               {"Lives Never Run Out: " + onOff(_prefs.endlessLives), kEndless},
+               {"Key Symbols: " + onOff(_prefs.keySymbols), kKeySymbols}};
+    m.selected = selected;
+    return m;
+}
+
+bool Game::changeOption(int id, int by) {
+    const Preferences was = _prefs;
+    const auto flag = [&](bool &on) { on = stepped(on ? 1 : 0, kOffOn, by) == 1; };
+    switch (id) {
+    case kSound:
+        _prefs.soundVolume = stepped(_prefs.soundVolume, kVolumes, by);
+        break;
+    case kMusic:
+        _prefs.musicVolume = stepped(_prefs.musicVolume, kVolumes, by);
+        break;
+    case kScoreBox:
+        flag(_prefs.scoreBox);
+        break;
+    case kSpeed:
+        _prefs.speed = stepped(_prefs.speed, kGameSpeeds, by);
+        break;
+    case kEndless:
+        flag(_prefs.endlessLives);
+        break;
+    case kKeySymbols:
+        flag(_prefs.keySymbols);
+        break;
+    default:
+        return false;
+    }
+    if (_prefs == was)
+        return false;
+    applyPreferences();
+    savePreferences(_target.savePath, _prefs);
+    return true;
+}
+
+void Game::applyPreferences() {
+    _sounds.setSoundVolume(_prefs.soundVolume);
+    _sounds.setMusicVolume(_prefs.musicVolume);
+}
+
+Game::Menu Game::slotsMenu(int kind) const {
+    Menu m;
+    m.kind = kind;
+    m.title = kind == kLoadMenu ? "Load Game" : "Save Game";
+    for (int slot = 1; slot <= kSaveSlots; ++slot) {
+        const std::optional<Progress> p = readSlot(slot);
+        if (!p) {
+            m.items.push_back({"Empty", kSlot + slot, kind == kSaveMenu});
+            continue;
         }
-        return m;
-    };
+        const int room = (_screen.w - kMenuMargin - kDetailLeft - kDetailRight) / font::kAdvance;
+        m.items.push_back({p->name.empty() ? "Saved Game" : p->name, kSlot + slot, true, savedDate(p->saved),
+                           progressSummary(*p, size_t(room))});
+    }
+    return m;
+}
+
+void Game::confirm(int kind, const std::string &title) {
+    Menu m;
+    m.kind = kind;
+    m.title = title;
+    m.items = {{"No", kNo}, {"Yes", kYes}};
+    pushMenu(m);
+}
+
+void Game::choose(const Menu &menu, const MenuItem &item) {
     switch (item.id) {
     case kResume:
         _menus.clear();
@@ -420,24 +548,19 @@ void Game::choose(const Menu &menu, const MenuItem &item) {
         break;
     case kSound:
     case kMusic:
-    case kScoreBox: {
-        if (item.id == kSound)
-            _prefs.sound = !_prefs.sound;
-        else if (item.id == kMusic)
-            _prefs.music = !_prefs.music;
-        else
-            _prefs.scoreBox = !_prefs.scoreBox;
-        _sounds.setSoundOn(_prefs.sound);
-        _sounds.setMusicOn(_prefs.music);
-        savePreferences(_target.savePath, _prefs);
-        _menus.back() = optionsMenu(menu.selected);
+    case kScoreBox:
+    case kSpeed:
+    case kEndless:
+    case kKeySymbols:
+        if (changeOption(item.id, 0))
+            _menus.back() = optionsMenu(menu.selected);
         break;
-    }
-    case kStory: {
-        const std::string story = readGameText("story.txt");
-        showText("Story", story.empty() ? "This game has no story.txt." : story);
+    case kControls:
+        showControls();
         break;
-    }
+    case kStory:
+        showText("Story", readGameText("story.txt"));
+        break;
     case kScores:
         _scorePlace = -1;
         _screenNow = Screen::kScores;
@@ -446,32 +569,35 @@ void Game::choose(const Menu &menu, const MenuItem &item) {
         _editor = true;
         _quit = true;
         break;
-    case kEndGame: {
-        Menu m;
-        m.kind = kEndMenu;
-        m.title = "End This Game?";
-        m.items = {{"No", kNo}, {"Yes", kYes}};
-        pushMenu(m);
+    case kEndGame:
+        confirm(kEndMenu, "End This Game?");
         break;
-    }
-    case kQuit: {
-        Menu m;
-        m.kind = kQuitMenu;
-        m.title = "Quit the Game?";
-        m.items = {{"No", kNo}, {"Yes", kYes}};
-        pushMenu(m);
+    case kQuit:
+        confirm(kQuitMenu, "Quit the Game?");
         break;
-    }
     case kYes:
-        if (menu.kind == kQuitMenu) {
+        switch (menu.kind) {
+        case kQuitMenu:
             _quit = true;
-        } else {
+            break;
+        case kSaveOverMenu:
+            // Back to the slots, should the name be left.
+            _menus.pop_back();
+            nameForSave(_askedSlot);
+            break;
+        case kLoadOverMenu:
+            _menus.pop_back();
+            if (!loadSlot(_askedSlot))
+                showMessage("That saved game can't be loaded.");
+            break;
+        default:
             _inGame = false;
             _world.reset();
             _checkpoint.reset();
             _menus.clear();
             _sounds.music(_project.titleMusic);
             openMainMenu();
+            break;
         }
         break;
     case kNo:
@@ -490,17 +616,26 @@ void Game::choose(const Menu &menu, const MenuItem &item) {
     default:
         if (item.id > kSlot) {
             const int slot = item.id - kSlot;
-            if (menu.kind == kLoadMenu) {
-                if (!loadSlot(slot))
-                    showMessage("That saved game can't be loaded.");
-            } else {
-                const std::string current = slotLabel(slot);
-                _nameSlot = slot;
-                typeName("Name the saved game:", current.empty() ? _world->level().name : current, kForSave);
-            }
+            const bool used = readSlot(slot).has_value();
+            _askedSlot = slot;
+            // Asked first, what's there would be lost: the game being played, or the saved game.
+            if (menu.kind == kLoadMenu && _inGame && _world)
+                confirm(kLoadOverMenu, "Load It and End This Game?");
+            else if (menu.kind == kLoadMenu && !loadSlot(slot))
+                showMessage("That saved game can't be loaded.");
+            else if (menu.kind == kSaveMenu && used)
+                confirm(kSaveOverMenu, "Save Over This Saved Game?");
+            else if (menu.kind == kSaveMenu)
+                nameForSave(slot);
         }
         break;
     }
+}
+
+void Game::nameForSave(int slot) {
+    const std::optional<Progress> p = readSlot(slot);
+    _nameSlot = slot;
+    typeName("Name the saved game:", p ? (p->name.empty() ? "Saved Game" : p->name) : _world->level().name, kForSave);
 }
 
 void Game::showMessage(const std::string &text) {
@@ -512,6 +647,39 @@ void Game::showMessage(const std::string &text) {
 void Game::showText(const std::string &title, const std::string &text) {
     _textTitle = title;
     _lines = wrap(text, kTextColumns);
+    _textTop = 0;
+    _screenNow = Screen::kText;
+}
+
+void Game::showControls() {
+    std::vector<std::string> lines;
+    std::string context;
+    for (const BoundControl &control : boundControls(_target.settings)) {
+        if (control.context != context) {
+            if (!context.empty())
+                lines.emplace_back();
+            context = control.context;
+            lines.push_back(context == "play" ? "Playing" : "In the Menus");
+        }
+        // The inputs after the name, as many to a line as fit, then on under them.
+        std::string line = " " + control.label;
+        line.resize(kControlColumn, ' ');
+        std::string inputs;
+        const std::vector<std::string> names =
+            control.inputs.empty() ? std::vector<std::string>{"Not Bound"} : control.inputs;
+        for (size_t i = 0; i < names.size(); ++i) {
+            const std::string name = names[i] + (i + 1 < names.size() ? "," : "");
+            if (!inputs.empty() && kControlColumn + inputs.size() + 1 + name.size() > kControlWidth) {
+                lines.push_back(line + inputs);
+                line.assign(kControlColumn, ' ');
+                inputs.clear();
+            }
+            inputs += (inputs.empty() ? "" : " ") + name;
+        }
+        lines.push_back(line + inputs);
+    }
+    _textTitle = "Controls";
+    _lines = std::move(lines);
     _textTop = 0;
     _screenNow = Screen::kText;
 }
@@ -699,11 +867,16 @@ void Game::levelDone() {
 void Game::died() {
     const World &dead = *_world;
     // A life is lost from those the level, or its checkpoint, began with.
-    const int lives = (_checkpoint ? _checkpoint->carried().lives : _progress.lives) - 1;
-    if (lives <= 0) {
+    int lives = (_checkpoint ? _checkpoint->carried().lives : _progress.lives) - 1;
+    if (lives <= 0 && !_prefs.endlessLives) {
         _progress.lives = 0;
         gameOver(false);
         return;
+    }
+    // Lives Never Run Out keeps the last, and the game's score out of the high scores from now on.
+    if (lives <= 0) {
+        lives = 1;
+        _progress.assisted = true;
     }
     if (_checkpoint)
         _checkpoint->carried().lives = lives;
@@ -760,6 +933,14 @@ void Game::gameOver(bool won) {
     _checkpoint.reset();
     _inGame = false;
     _sounds.music(_project.titleMusic);
+    if (_progress.assisted) {
+        _scorePlace = -1;
+        _menus.clear();
+        showMessage(text::format("%s Lives Never Run Out kept this game going, so its score of %lld isn't put in "
+                                 "the high scores.",
+                                 won ? "Well done!" : "Game over.", static_cast<long long>(_progress.score)));
+        return;
+    }
     _scorePlace = highScorePlace(_scores, _progress.score);
     if (_scorePlace >= 0) {
         typeName(won ? "Well done! Your name for the high scores:" : "Game over. Your name for the high scores:", "",
@@ -774,14 +955,13 @@ void Game::gameOver(bool won) {
     _screenNow = Screen::kScores;
 }
 
-std::string Game::slotLabel(int slot) const {
-    if (_target.savePath.empty())
-        return {};
+std::optional<Progress> Game::readSlot(int slot) const {
     std::string text;
     Progress p;
-    if (!readText(saveFile(_target.savePath, slot), text, 1u << 20) || parseProgress(text, p))
-        return {};
-    return p.name.empty() ? "Saved Game" : p.name;
+    if (_target.savePath.empty() || !readText(saveFile(_target.savePath, slot), text, 1u << 20) ||
+        parseProgress(text, p))
+        return std::nullopt;
+    return p;
 }
 
 bool Game::loadSlot(int slot) {
@@ -809,6 +989,7 @@ bool Game::saveSlot(int slot, const std::string &name) {
     // On the map, from where the player stands; in a level, from its start.
     Progress p = _progress;
     p.name = name;
+    p.place = _world->level().name;
     p.saved = int64_t(std::time(nullptr));
     if (_world->isMap()) {
         p.mapX = _world->player().x / kUnit;
@@ -841,7 +1022,7 @@ void Game::saveScores() {
 void Game::draw() {
     Surface &s = _screen;
     if (_world && _screenNow != Screen::kTitle) {
-        drawWorld(s, *_world, _art, _camera);
+        drawWorld(s, *_world, _art, _camera, _prefs.keySymbols);
         if (_prefs.scoreBox)
             drawScoreBox(s, *_world, _art);
     } else {
@@ -939,10 +1120,17 @@ void Game::drawWindow(const std::string &title, const std::vector<std::string> &
 void Game::drawMenu(const Menu &menu) {
     Surface &s = _screen;
     int columns = int(menu.title.size());
-    for (const MenuItem &item : menu.items)
+    int rows = 0;
+    for (const MenuItem &item : menu.items) {
         columns = std::max(columns, int(item.label.size()) + 3);
-    const int w = std::min(s.w - 8, columns * font::kAdvance + 24);
-    const int h = (int(menu.items.size()) + 2) * font::kLineHeight + 16;
+        if (!item.right.empty())
+            columns = std::max(columns, int(item.label.size() + item.right.size()) + 5);
+        if (!item.detail.empty())
+            columns = std::max(columns, int(font::length(item.detail)) + 4);
+        rows += item.detail.empty() ? 1 : 2;
+    }
+    const int w = std::min(s.w - kMenuMargin, columns * font::kAdvance + 24);
+    const int h = (rows + 2) * font::kLineHeight + 16;
     const int x = (s.w - w) / 2;
     const int y = (s.h - h) / 2;
     canvas::panel(s, x, y, w, h);
@@ -953,9 +1141,27 @@ void Game::drawMenu(const Menu &menu) {
         const bool here = int(i) == menu.selected;
         if (here)
             drawSprite(s, _art, _millis / 200 % 2 ? "item.drop1" : "item.drop0", x + 14, ty + 9);
-        canvas::text(s, x + 24, ty, item.label, !item.enabled ? kDim : here ? kWhite : kGrey);
+        const Color colour = !item.enabled ? kDim : here ? kWhite : kGrey;
+        canvas::text(s, x + 24, ty, item.label, colour);
+        if (!item.right.empty())
+            canvas::text(s, x + w - 10 - canvas::textWidth(item.right), ty, item.right, colour);
         ty += font::kLineHeight;
+        if (!item.detail.empty()) {
+            canvas::text(s, x + kDetailLeft, ty, item.detail, kGrey);
+            ty += font::kLineHeight;
+        }
     }
+}
+
+std::vector<std::string> Game::menuText() const {
+    if (_screenNow != Screen::kMenu || _menus.empty())
+        return {};
+    const Menu &menu = _menus.back();
+    std::vector<std::string> out = {menu.title};
+    for (const MenuItem &item : menu.items)
+        out.push_back(item.label + (item.right.empty() ? "" : "  " + item.right) +
+                      (item.detail.empty() ? "" : "  " + item.detail));
+    return out;
 }
 
 void Game::drawStatus() {

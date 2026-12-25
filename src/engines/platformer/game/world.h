@@ -67,6 +67,7 @@ enum class ActorType : uint8_t {
     kPlatform,
     kFallPlatform,
     kSwitch,
+    kPlate,
     kBridge,
     kDoor,
     kHolder,
@@ -78,6 +79,9 @@ enum class ActorType : uint8_t {
     kGate,
     kTeleport,
 };
+
+/** What works a switch: bits of an ActorType::kSwitch's Actor::kind. */
+enum SwitchBy : uint8_t { kByUp = 1, kByShot = 2 };
 
 /** What an item is: an ActorType::kItem's Actor::kind. */
 enum class ItemKind : uint8_t { kPoints, kDrop, kLife, kAmmo, kKey, kGoal };
@@ -107,24 +111,28 @@ struct Actor {
     int vy = 0;
     int halfWidth = 0;
     int height = 0;
-    int dir = 1; // facing: -1 left, 1 right
-    int state = 0;
-    int timer = 0;
+    int dir = 1;   // facing: -1 left, 1 right
+    int state = 0; // an enemy's EnemyState; a plate's 1 while it holds its target
+    int timer = 0; // a switch's or plate's ticks left before its target switches back
     int health = 1;
-    int kind = -1; // an item's ItemKind; a door's or holder's colour (-1 none)
-    int value = 0; // an item's points, shots or colour; a shooter's or zapper's interval
+    int kind = -1; // an item's ItemKind; a door's or holder's colour (-1 none); a switch's SwitchBy bits
+    int value = 0; // an item's points, shots or colour; a shooter's or zapper's interval; a switch's or plate's ticks
     int homeX = 0; // where it started, for those that go back
     int homeY = 0;
     int dx = 0; // a platform's or shooter's way
     int dy = 0;
     int speed = 0;
-    bool on = true; // a switch, a bridge, a platform moving, a zapper working, a door closed, a map's entrance not done
+    bool on = true; // a switch, a plate pressed, a bridge, a platform moving, a zapper working, a door closed, a
+                    // map's entrance not done
     bool alive = true;
     bool ground = false;
-    std::string id;     // its name, for links
-    std::string target; // the id of what it works
-    std::string text;   // a sign's message; an entrance's or gate's level
-    int areaW = 0;      // a door's, bridge's, gate's or zapper's area, in tiles
+    bool stomp = false;    // an enemy landed on from above on the pogo stick takes it as a shot
+    int holds = 0;         // the timed switches and plates holding a target switched
+    bool heldFrom = false; // a target's `on` before the first of them switched it
+    std::string id;        // its name, for links
+    std::string target;    // the id of what it works
+    std::string text;      // a sign's message; an entrance's or gate's level
+    int areaW = 0;         // a door's, bridge's, gate's or zapper's area, in tiles
     int areaH = 0;
     std::vector<uint16_t> saved; // a bridge's front tiles, while it's gone
 
@@ -153,19 +161,24 @@ struct Player {
     int vy = 0;
     int dir = 1;
     PlayerState state = PlayerState::kGround;
-    int stateTicks = 0; // in this state
-    int jumpTicks = 0;  // left of a jump's (or bounce's) speed kept while it's held
-    int shootTicks = 0; // left of showing the shot
-    int shootDir = 0;   // -1 up, 0 ahead, 1 down
-    int cooldown = 0;   // before the next shot
-    int walkTicks = 0;  // walking, for the frames
-    int lookTicks = 0;  // up held (negative) or down held
-    int look = 0;       // how far the view is moved for it, in pixels
-    int platform = -1;  // the actor stood on, or bounced off on the pogo stick this tick
-    int dropped = -1;   // the platform dropped through, no floor until the player is clear of it
-    int noGrab = 0;     // ticks before a ledge or a pole can be caught again
-    int safeTicks = 0;  // left of kRespawnSafeTicks
-    int ledgeX = 0;     // where it ends up, climbing onto a ledge
+    int stateTicks = 0;    // in this state
+    int jumpTicks = 0;     // left of a jump's (or bounce's) speed kept while it's held
+    int coyote = 0;        // left of Tuning::coyote, walked off an edge
+    bool stood = false;    // on a floor since placed: one placed in the air has no coyote time
+    int jumpBuffer = 0;    // left of Tuning::jumpBuffer, jump pressed in the air
+    int shootTicks = 0;    // left of showing the shot
+    int shootDir = 0;      // -1 up, 0 ahead, 1 down
+    int cooldown = 0;      // before the next shot
+    int walkTicks = 0;     // walking, for the frames
+    int lookTicks = 0;     // up held (negative) or down held
+    int look = 0;          // how far the view is moved for it, in pixels
+    int platform = -1;     // the actor stood on, or bounced off on the pogo stick this tick
+    bool stomping = false; // coming down on the pogo stick this tick, whether or not it bounced off the floor
+    int stompFrom = 0;     // the feet before that fall
+    int dropped = -1;      // the platform dropped through, no floor until the player is clear of it
+    int noGrab = 0;        // ticks before a ledge or a pole can be caught again
+    int safeTicks = 0;     // left of kRespawnSafeTicks
+    int ledgeX = 0;        // where it ends up, climbing onto a ledge
     int ledgeY = 0;
     int fromX = 0; // where it hung from, climbing
     int fromY = 0;
@@ -309,6 +322,7 @@ private:
     // The player: player.cpp.
     void tickPlayer(const Controls &in);
     void tickGround(const Controls &in, int want);
+    void startJump(int want);
     void tickAir(const Controls &in, int want);
     void tickPole(const Controls &in, int want);
     void tickHang(const Controls &in, int want);
@@ -321,7 +335,7 @@ private:
     bool onIce() const;
     void shoot(const Controls &in, bool canShootDown);
     void kill();
-    void touch();
+    void touch(const Controls &in);
     bool pressUp();
     void mapAction();
     bool pressed(bool now, bool was) const { return now && !was; }
@@ -340,6 +354,14 @@ private:
     void addScore(int points, int x, int y);
     void addLife(int64_t count = 1);
     void work(const std::string &target);
+    void hold(const std::string &target);
+    void release(const std::string &target);
+    void workSwitch(Actor &a);
+    void tickSwitch(Actor &a);
+    void tickPlate(Actor &a);
+    bool standsOn(const Actor &plate) const;
+    bool wouldTrap(const std::string &target);
+    void tickTime(int left);
     void setBridge(Actor &a, bool on);
     void openArea(Actor &a);
     void fireDart(const Actor &shooter);

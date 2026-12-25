@@ -9,6 +9,7 @@ reluva_add_engine(platformer
     SOURCES
         platformer.cpp
         audio/sound.cpp
+        editor/edit_history.cpp
         editor/editor.cpp
         editor/editor_draw.cpp
         formats/level.cpp

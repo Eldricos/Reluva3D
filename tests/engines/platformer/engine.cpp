@@ -6,27 +6,26 @@
 // finds it as the launcher does, and plays it through the engine with a
 // script of key presses: the title, a new game, the world map walked to a
 // level's entrance, the level played a little, the game saved from the
-// menu, the editor opened from the menu, a tile drawn and saved, and the
-// game left. Then the saved game is gone on with, as the launcher's Resume
-// does. What happens goes into a record (checksums of screens at given
-// times, the titles, the saved games), compared with
-// tests/engines/platformer/data/engine-record.txt.
+// menu, the editor opened from the menu, a tile drawn, a region selected,
+// copied and pasted, the level saved, and the game left. Then the saved
+// game is gone on with, as the launcher's Resume does. What happens goes
+// into a record (checksums of screens at given times, the titles, the
+// saved games), compared with tests/engines/platformer/data/engine-record.txt.
 //
 // Its other cases try the front end on small games made for each, at
-// frame rates they choose: a saved map spot that's no longer there, a
-// next level or map that can't be read, what blinks, presses shorter
-// than a tick, Try Again after a checkpoint, a level or map gone while
-// it's played, and Enter on a name not yet typed.
+// frame rates they choose; docs/engines/platformer/TESTING.md lists them.
 //
 //   reluva-tests platformer.engine [--update]
 
 #include "common/headless_system.h"
+#include "common/settings.h"
 #include "engines/platformer/formats/level.h"
 #include "engines/platformer/formats/project.h"
 #include "engines/platformer/formats/save.h"
 #include "engines/platformer/formats/text_file.h"
 #include "engines/platformer/frontend/game.h"
 #include "engines/platformer/render/art.h"
+#include "engines/platformer/render/canvas.h"
 #include "engines/platformer/sample/sample_game.h"
 #include "engines/registry.h"
 #include "tests/support/record.h"
@@ -34,6 +33,8 @@
 
 #include <algorithm>
 #include <cstring>
+#include <ctime>
+#include <map>
 #include <filesystem>
 #include <limits>
 #include <set>
@@ -98,6 +99,15 @@ public:
         PlayingSystem::setTextInput(on);
         typing = on;
     }
+};
+
+// The PlayingSystem with sound, for what a player is told of the music's instruments.
+class SoundingSystem : public PlayingSystem {
+public:
+    std::string told;
+
+    Error startAudio(AudioCallback) override { return Error::success(); }
+    void showError(const std::string &, const std::string &text) override { told = text; }
 };
 
 // A script of the player's presses, from a time on.
@@ -245,17 +255,27 @@ void engineTest(const std::filesystem::path &tmp) {
         rec.add("resume.missing", result ? "failed" : "ok");
     }
 
-    // The editor, started from the launcher's option: a tile drawn, saved, and the editor left.
+    // The editor, started from the launcher's option: a tile drawn, a region copied and pasted, saved, and the
+    // editor left.
     {
         PlayingSystem sys;
         Script s(sys);
         s.wait(300).shot();
-        s.click(100, 100).shot();                     // a grass tile drawn
-        s.press('3').click(180, 200).shot();          // the objects: a start placed
-        s.click(395, 10).shot();                      // the level's settings
-        s.click(431, 10).shot();                      // the game's
-        s.click(465, 10).shot();                      // its levels
-        s.click(498, 10).shot();                      // checked
+        s.click(100, 100).shot();            // a grass tile drawn
+        s.press('3').click(180, 200).shot(); // the objects: a start placed
+        s.press('s')                         // a region selected, copied and pasted, its start left out
+            .mouse(EventType::kMouseMove, 60, 80)
+            .mouse(EventType::kMouseDown, 60, 80)
+            .mouse(EventType::kMouseMove, 200, 230)
+            .mouse(EventType::kMouseUp, 200, 230)
+            .press('c', 300, keymod::kCtrl)
+            .mouse(EventType::kMouseMove, 300, 100)
+            .press('v', 300, keymod::kCtrl)
+            .shot();
+        s.click(416, 10).shot();                      // the level's settings
+        s.click(448, 10).shot();                      // the game's
+        s.click(477, 10).shot();                      // its levels
+        s.click(509, 10).shot();                      // checked
         s.press('s', 300, keymod::kCtrl).shot();      // saved
         s.press(key::kF1).shot().press(key::kEscape); // the keys
         s.press(key::kF1 + 4, 1500).shot();           // the level tried
@@ -671,6 +691,244 @@ void testEmptyName(const std::filesystem::path &tmp) {
     CHECK(readText(saveFile(target.savePath, 1), text) && !parseProgress(text, p) && p.name == "Be");
 }
 
+bool has(const std::vector<std::string> &lines, const std::string &text) {
+    return std::ranges::find(lines, text) != lines.end();
+}
+
+// The main menu's Controls lists every action with what it's bound to now, the launcher's bindings or else the
+// defaults, and goes back to the menu; Story is in the menu only for a game with a story.txt.
+void testControlsPage(const std::filesystem::path &tmp) {
+    GameTarget target = writeGame(tmp, {{"one.lvl", flatLevel("One")}});
+    target.settings["binding.play.jump"] = "key:J;pad:GamepadFaceDown";
+    target.settings["binding.play.shoot"] = "";
+    Clocked c(target, 60);
+    c.script.press(key::kReturn); // the main menu
+    c.runScript();
+    const std::vector<std::string> menu = c.game.menuText();
+    CHECK(has(menu, "Controls") && !has(menu, "Story"));
+    c.script.press(key::kDown).press(key::kDown).press(key::kDown).press(key::kReturn); // Load, Options, Controls
+    c.runScript();
+    const std::vector<std::string> &page = c.game.lines();
+    CHECK(has(page, "Playing") && has(page, "In the Menus"));
+    CHECK(has(page, " Jump            J, Pad A"));
+    CHECK(has(page, " Shoot           Not Bound"));
+    CHECK(has(page, " Pogo Stick      Left Alt, X, Pad B"));
+    CHECK(has(page, " Look Up and Use Up Arrow, D-Pad Up, Stick Up"));
+    const auto walk = std::ranges::find(page, " Walk Left       Left Arrow, D-Pad Left,");
+    CHECK(walk != page.end() && walk + 1 != page.end() && walk[1] == "                 Stick Left");
+    for (const std::string &line : page)
+        CHECK(line.size() <= 48);
+    c.script.press(key::kEscape);
+    c.runScript();
+    CHECK(!c.game.menuText().empty() && c.game.menuText()[0] == "Main Menu");
+
+    // In a game, the same menu has it.
+    c.newGame();
+    c.script.press(key::kEscape);
+    c.runScript();
+    CHECK(has(c.game.menuText(), "Controls"));
+
+    CHECK(!writeText(target.path / "story.txt", "Once upon a time."));
+    Clocked story(target, 60);
+    story.script.press(key::kReturn);
+    story.runScript();
+    CHECK(has(story.game.menuText(), "Story"));
+}
+
+// Options' Sound and Music go by quarters with Left and Right, and round with Enter; they set the sounds' volumes and
+// are kept in settings.ini, as Key Symbols is.
+void testVolumeOptions(const std::filesystem::path &tmp) {
+    const GameTarget target = writeGame(tmp, {{"one.lvl", flatLevel("One")}});
+    Clocked c(target, 60);
+    Script &s = c.script;
+    s.press(key::kReturn).press(key::kDown).press(key::kDown).press(key::kReturn); // Options
+    c.runScript();
+    std::vector<std::string> menu = c.game.menuText();
+    CHECK(has(menu, "Sound: 100%") && has(menu, "Music: 100%") && has(menu, "Game Speed: 100%"));
+    CHECK(has(menu, "Lives Never Run Out: Off") && has(menu, "Key Symbols: On"));
+    s.press(key::kLeft);
+    c.runScript();
+    CHECK(has(c.game.menuText(), "Sound: 75%"));
+    for (int i = 0; i < 5; ++i)
+        s.press(key::kLeft);
+    s.press(key::kRight);
+    s.press(key::kDown).press(key::kReturn); // Music, round from 100% to Off
+    c.runScript();
+    menu = c.game.menuText();
+    CHECK(has(menu, "Sound: 25%") && has(menu, "Music: Off"));
+    CHECK(c.game.sounds().soundVolume() == 25 && c.game.sounds().musicVolume() == 0);
+    Preferences saved;
+    loadPreferences(target.savePath, saved);
+    CHECK(saved.soundVolume == 25 && saved.musicVolume == 0);
+    s.press(key::kDown).press(key::kDown).press(key::kDown).press(key::kDown).press(key::kReturn);
+    c.runScript();
+    CHECK(has(c.game.menuText(), "Key Symbols: Off"));
+    loadPreferences(target.savePath, saved);
+    CHECK(!saved.keySymbols);
+
+    // Read again as the game starts.
+    Clocked again(target, 60);
+    CHECK(again.game.preferences().soundVolume == 25 && again.game.sounds().musicVolume() == 0);
+}
+
+// The game speed slows the ticks a second, and nothing else: with right held, the player goes the same way tick by
+// tick, whatever the speed.
+void testGameSpeed(const std::filesystem::path &tmp) {
+    const GameTarget target = writeGame(tmp, {{"one.lvl", flatLevel("One")}});
+    std::vector<int> walked[3];
+    uint64_t ticks[3] = {};
+    for (int i = 0; i < 3; ++i) {
+        Preferences prefs;
+        prefs.speed = kGameSpeeds[i];
+        savePreferences(target.savePath, prefs);
+        // At most a tick a frame, so that each is seen.
+        Clocked c(target, 240);
+        c.newGame();
+        c.runScript();
+        // Past the level's card, which takes longer the slower the game.
+        while (c.stepFrame() && (!c.game.world() || c.game.world()->ticks() == 0)) {}
+        if (!c.game.world())
+            return test::fail("the game's level didn't start");
+        const uint64_t from = c.game.world()->ticks();
+        const int startX = c.game.world()->player().x;
+        c.script.wait(c.sys.millis - c.script.at()).hold(key::kRight, 1000);
+        uint64_t last = from;
+        while (c.next() <= c.script.at() && c.stepFrame()) {
+            for (; c.game.world() && last < c.game.world()->ticks(); ++last)
+                if (c.game.world()->player().x != startX || !walked[i].empty())
+                    walked[i].push_back(c.game.world()->player().x);
+        }
+        ticks[i] = c.game.world() ? c.game.world()->ticks() - from : 0;
+    }
+    // A second's ticks, give or take one for where the presses fall between them.
+    CHECK(ticks[0] >= 41 && ticks[0] <= 43);
+    CHECK(ticks[1] >= 50 && ticks[1] <= 52);
+    CHECK(ticks[2] >= 59 && ticks[2] <= 61);
+    CHECK(walked[0].size() > 30);
+    for (int i = 1; i < 3; ++i)
+        CHECK(
+            std::equal(walked[0].begin(), walked[0].end(), walked[i].begin(), walked[i].end()) ||
+            (walked[i].size() > walked[0].size() && std::equal(walked[0].begin(), walked[0].end(), walked[i].begin())));
+}
+
+// With Lives Never Run Out, the last life is never lost, and a game it kept going is won without a high score,
+// as the screen says.
+void testEndlessLives(const std::filesystem::path &tmp) {
+    // Won at its exit, at the start, with points there; spikes to the right.
+    Level one = flatLevel("One");
+    one.final = true;
+    one.objects.push_back({"exit", 2, 10, 1, 2, {}});
+    one.objects.push_back({"points", 2, 11, 1, 1, {{"value", "100"}}});
+    for (int x = 12; x < 14; ++x)
+        one.setTile(kFrontPlane, x, 11, tile::kSpikes);
+    const GameTarget target = writeGame(tmp, {{"one.lvl", one}});
+    Preferences prefs;
+    prefs.endlessLives = true;
+    savePreferences(target.savePath, prefs);
+    Clocked c(target, 60);
+    Script &s = c.script;
+    c.newGame();
+    c.runScript();
+    const int lives = c.game.progress().lives;
+    for (int life = 0; life < lives + 1; ++life) {
+        s.hold(key::kRight, 2500).wait(2500); // into the spikes, and the death menu
+        c.runScript();
+        CHECK(!c.game.menuText().empty() && c.game.menuText()[1] == "Try Again");
+        CHECK(c.game.progress().lives == std::max(1, lives - 1 - life));
+        CHECK(c.game.progress().assisted == (life >= lives - 1));
+        s.press(key::kReturn, 2000); // Try Again, and the level's card
+    }
+    s.press(key::kUp, 1500).press(key::kReturn); // in at the exit, past the ending
+    c.runScript();
+    CHECK(!c.sys.typing);
+    CHECK(joined(c.game.lines()) == "Well done! Lives Never Run Out kept this game going, so its score of 100 isn't "
+                                    "put in the high scores.");
+    std::string text;
+    CHECK(!readText(target.savePath / "scores.txt", text) || parseHighScores(text).empty());
+}
+
+// The Load and Save menus show each slot's name and date, and where it is, its difficulty and its score; saving over
+// a slot used, and loading over a game being played, ask first.
+void testSaveSlots(const std::filesystem::path &tmp) {
+    const GameTarget target = writeGame(tmp, {{"one.lvl", flatLevel("One")}});
+    Clocked c(target, 60);
+    Script &s = c.script;
+    const auto toSave = [&] {
+        s.press(key::kEscape).press(key::kDown).press(key::kDown).press(key::kDown).press(key::kReturn);
+    };
+    c.newGame();
+    toSave();
+    s.press(key::kReturn).type("First").press(key::kReturn).press(key::kReturn); // slot 1, empty: named at once
+    toSave();
+    c.runScript();
+    std::string text;
+    Progress saved;
+    CHECK(readText(saveFile(target.savePath, 1), text) && !parseProgress(text, saved));
+    CHECK(saved.name == "First" && saved.place == "One");
+    char date[32] = {};
+    const auto when = std::time_t(saved.saved);
+    std::strftime(date, sizeof date, "%Y-%m-%d %H:%M", std::localtime(&when));
+    std::vector<std::string> menu = c.game.menuText();
+    CHECK(menu.size() == 7 && menu[0] == "Save Game");
+    CHECK(menu.size() == 7 && menu[1] == "First  " + std::string(date) + "  One, Normal, score 0");
+    CHECK(menu.size() == 7 && menu[2] == "Empty");
+
+    // Over it: asked, No goes back, Yes names it.
+    s.press(key::kReturn);
+    c.runScript();
+    menu = c.game.menuText();
+    CHECK(menu.size() == 3 && menu[0] == "Save Over This Saved Game?" && menu[1] == "No");
+    s.press(key::kReturn);
+    c.runScript();
+    CHECK(!c.game.menuText().empty() && c.game.menuText()[0] == "Save Game");
+    s.press(key::kReturn).press(key::kDown).press(key::kReturn);
+    c.runScript();
+    CHECK(c.sys.typing);
+    s.type("Second").press(key::kReturn).press(key::kReturn);
+    c.runScript();
+    CHECK(readText(saveFile(target.savePath, 1), text) && !parseProgress(text, saved) && saved.name == "Second");
+
+    // Loading in a game asks; from the title it doesn't.
+    s.press(key::kEscape).press(key::kDown).press(key::kDown).press(key::kReturn).press(key::kReturn);
+    c.runScript();
+    CHECK(!c.game.menuText().empty() && c.game.menuText()[0] == "Load It and End This Game?");
+    s.press(key::kDown).press(key::kReturn, 2000);
+    c.runScript();
+    CHECK(c.game.world() && c.game.menuText().empty());
+    Clocked title(target, 60);
+    title.script.press(key::kReturn).press(key::kDown).press(key::kReturn).press(key::kReturn, 2000);
+    title.runScript();
+    CHECK(title.game.world() && title.game.world()->file() == "one.lvl");
+
+    // A place too long for the panel gives way, so that the difficulty and the score show within it.
+    const GameTarget far = writeGame(tmp / "far", {{"one.lvl", flatLevel("The Long and Winding Caves of Doom")}});
+    Clocked caves(far, 60);
+    caves.newGame();
+    caves.script.press(key::kEscape).press(key::kDown).press(key::kDown).press(key::kDown).press(key::kReturn);
+    caves.script.press(key::kReturn).type("Caves").press(key::kReturn).press(key::kReturn);
+    caves.script.press(key::kEscape).press(key::kDown).press(key::kDown).press(key::kDown).press(key::kReturn);
+    caves.runScript();
+    menu = caves.game.menuText();
+    const std::string detail = "The Long and Winding Cave..., Normal, score 0";
+    CHECK(menu.size() == 7 && menu[1].ends_with("  " + detail));
+    // The widest panel leaves 4 pixels each side, and the line starts 30 in and ends 10 short of its edge.
+    CHECK(canvas::textWidth(detail) <= caves.game.screen().w - 8 - 40);
+    CHECK(canvas::textWidth(detail + "x") > caves.game.screen().w - 8 - 40);
+}
+
+// Instruments that can't be used are said to be, and the game still runs, its music on the FM synthesizer.
+void testInstruments(const std::filesystem::path &tmp) {
+    const GameTarget target = writeGame(tmp, {{"one.lvl", flatLevel("One")}});
+    for (const std::string file : {"", "none.sf2"}) {
+        GameTarget playing = target;
+        playing.settings[settings::kMidiInstruments] = file;
+        SoundingSystem sys;
+        Script(sys).wait(300).quit();
+        CHECK(!findEngine("platformer")->create(sys, playing)->run());
+        CHECK(file.empty() ? sys.told.empty() : sys.told.find(file) != std::string::npos);
+    }
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -684,4 +942,10 @@ static const reluva::test::Suite
                {"try again", [](const std::filesystem::path &tmp) { testTryAgain(tmp); }},
                {"unreadable again", [](const std::filesystem::path &tmp) { testUnreadableAgain(tmp); }},
                {"empty name", [](const std::filesystem::path &tmp) { testEmptyName(tmp); }},
+               {"music instruments", [](const std::filesystem::path &tmp) { testInstruments(tmp); }},
+               {"controls page", [](const std::filesystem::path &tmp) { testControlsPage(tmp); }},
+               {"volume options", [](const std::filesystem::path &tmp) { testVolumeOptions(tmp); }},
+               {"game speed", [](const std::filesystem::path &tmp) { testGameSpeed(tmp); }},
+               {"endless lives", [](const std::filesystem::path &tmp) { testEndlessLives(tmp); }},
+               {"save slots", [](const std::filesystem::path &tmp) { testSaveSlots(tmp); }},
            });

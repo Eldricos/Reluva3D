@@ -26,45 +26,57 @@ the title in it. The engine runs any number of them.
 ## Where it stands
 
 - **Playing:** the title screen, the main menu (new game at three
-  difficulties, six saved games, options, the story, high scores), the
+  difficulties, six saved games with where and when each was saved,
+  options for sound and music levels, the game's speed and a help that
+  keeps the last life, the controls as bound, the story, high scores), the
   world map with level entrances, gates and teleporters, and levels with
   every object type of [objects.md](systems/objects.md). The status
   window, the score box, signs' messages, checkpoints, extra lives, the
   ending, and high scores at the end of a game.
-- **Moving:** walking, jumping higher the longer jump is held, the pogo
-  stick, poles, grabbing ledges, slopes, ice, planks and platforms stood
-  on and dropped through, looking up and down ([physics.md](systems/physics.md)).
+- **Moving:** walking, jumping higher the longer jump is held (just off
+  an edge, or pressed just before landing, too), the pogo stick, poles,
+  grabbing ledges, slopes, ice, planks and platforms stood on and dropped
+  through, looking up and down, and a view that looks ahead and below a
+  fall ([physics.md](systems/physics.md)).
 - **The level editor:** both planes of tiles and the objects, drawn with
-  a pencil, a box or a fill, brushes of several tiles, undo, every
-  object's settings, the level's and game.ini's, the tiles' own, a check
-  for problems, and any level tried at once ([editor.md](systems/editor.md)).
+  a pencil, a box or a fill, brushes of several tiles, regions of both
+  planes and their objects copied, cut, pasted (into another level too)
+  and moved, several objects chosen and set at once, every
+  object's settings, the level's and game.ini's, the tiles' own, undo of
+  each of them, a check for problems, and any level tried at once
+  ([editor.md](systems/editor.md)).
 - **Sound:** sound effects of the engine's own or the game's WAV files,
-  and MIDI music through Reluva's FM synthesiser ([sound.md](systems/sound.md)).
+  and MIDI music through Reluva's FM synthesiser, or a SoundFont or DLS
+  file chosen as the engine's Music Instruments ([sound.md](systems/sound.md)).
 - **Not yet:** see [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#not-yet-as-the-original).
   No game has been played through by a person.
 
 ## Using it
 
+[making-a-game.md](systems/making-a-game.md) walks through making a first game,
+step by step, from an empty folder to one to share.
+
 - **A new game:** `reluva-tool platformer new-game <folder> "<title>"`
   writes the sample game into a new folder (`--empty` for a game.ini and
-  one level only). Add the folder to Reluva's library as any game's.
+  one level only, which wins the game). Add the folder to Reluva's library as any game's.
 - **The editor:** the main menu's Level Editor, or the launcher's game
   option Start In: Level Editor. F1 in the editor lists its keys.
 - **The keys, playing:** arrows to walk and look, Up to use a door, a
   switch or a sign; Ctrl (or Z) to jump, Alt (or X) for the pogo stick,
   Space (or C) to shoot; Enter for the status window, Esc for the menu.
   A gamepad's D-pad, A, B, X and Y do the same. The launcher's Game
-  Controls change any of them.
+  Controls change any of them; the main menu's Controls shows them as
+  they are.
 - **A game's own art and sound:** a game's folder can hold its own
   `tiles.png` and `tiles.ini`, `sprites.png` and `sprites.ini`, sounds
   in `sounds/` and music in `music/`; the engine's own are used for
   what it hasn't ([art.md](systems/art.md)). `reluva-tool platformer
   export-art <folder>` writes the engine's own art out to start from.
 - **Checking a game:** `reluva-tool platformer check <folder>` reads its
-  game.ini, art and every level and says what's wrong with each, as the
-  editor's Check does for the level open, and names the files the game
-  can't use for their names
-  ([objects.md](systems/objects.md#checking-a-level));
+  game.ini, art and every level and says what's wrong with each and with
+  the game as a whole, such as a door nothing opens or a game nothing
+  wins, as the editor's Check does, and names the files the game can't
+  use for their names ([objects.md](systems/objects.md#checking-a-game));
   `reluva-tool platformer render <folder> <level.lvl> <out.png>` draws a
   whole level as it starts, at Hard.
 - **Saved games** are in the game's save folder, `saves/slot1.sav` to
@@ -76,7 +88,7 @@ the title in it. The engine runs any number of them.
 |---|---|
 | This page | The games, where the engine stands, how to use it |
 | [formats/](formats/) | The game's files: [game-ini.md](formats/game-ini.md), [lvl.md](formats/lvl.md), [tiles-ini.md](formats/tiles-ini.md), [sprites-ini.md](formats/sprites-ini.md), [sav.md](formats/sav.md) |
-| [systems/](systems/) | How it plays: [physics.md](systems/physics.md), [objects.md](systems/objects.md), [front-end.md](systems/front-end.md), [editor.md](systems/editor.md), [art.md](systems/art.md), [sound.md](systems/sound.md), [sample-game.md](systems/sample-game.md) |
+| [systems/](systems/) | How it plays: [physics.md](systems/physics.md), [objects.md](systems/objects.md), [front-end.md](systems/front-end.md), [editor.md](systems/editor.md), [art.md](systems/art.md), [sound.md](systems/sound.md), [sample-game.md](systems/sample-game.md), and making a first game, step by step: [making-a-game.md](systems/making-a-game.md) |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | What it doesn't do yet, and what it adds |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been checked by a person playing |
 | [TESTING.md](TESTING.md) | The tests, and what to check by hand |
@@ -86,11 +98,11 @@ the title in it. The engine runs any number of them.
 
 | Path | What |
 |---|---|
-| `platformer.cpp` | The `MetaEngine` (finding a game by its game.ini, saved games, options) and the `Engine`, going between the game and the editor |
+| `platformer.cpp` | The `MetaEngine` (finding a game by its game.ini, saved games, options, Music Instruments) and the `Engine`, going between the game and the editor |
 | `formats/` | The files: `level`, `project` (game.ini), `tileset` (tiles.ini, sprites.ini), `save` (saved games, high scores), `text_file` (what they share) |
 | `game/` | The game's rules: `world` (a level or map being played), `player`, `actors` (everything else in it), `objects` (the object types and their settings) |
-| `frontend/` | `game` (the screens and menus, saves, high scores) and `controls` (the launcher's bindings) |
-| `editor/` | The level editor: `editor` (editing, files, trying a level) and `editor_draw` (its screen) |
+| `frontend/` | `game` (the screens and menus, saves, high scores, Options) and `controls` (the launcher's bindings, and their names for the Controls page) |
+| `editor/` | The level editor: `editor` (editing, files, trying a level), `editor_draw` (its screen) and `edit_history` (undo and redo) |
 | `render/` | `canvas` (drawing into the screen), `art` (the engine's own tiles and sprites, drawn in code), `view` (the camera, the world and the score box) |
 | `audio/` | `sound`: the engine's own sound effects, and playing a game's sounds and music |
 | `sample/` | The sample game: `sample_game` (its levels, game.ini and texts) and `music` (its tunes, written as MIDI files) |

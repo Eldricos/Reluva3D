@@ -17,6 +17,27 @@ namespace reluva::platformer {
 /** The game's controls, for the launcher's Game Controls: playing, and in its menus. */
 std::vector<input::Action> controlActions();
 
+/** A control as the game's Controls page lists it. */
+struct BoundControl {
+    std::string label;               // the action's, as the launcher's Game Controls names it
+    std::string context;             // "play" or "menu"
+    std::vector<std::string> inputs; // what it's bound to now, named for the screen; empty when nothing is
+};
+
+/**
+ * Every control, in controlActions()'s order, with what it's bound to: the
+ * launcher's bindings in `settings`, as ControlInput reads them, else the
+ * defaults.
+ */
+std::vector<BoundControl> boundControls(const std::map<std::string, std::string> &settings);
+
+/**
+ * An input as the Controls page names it: "key:LeftCtrl" is "Left Ctrl",
+ * "pad:GamepadFaceDown" "Pad A", "axis:0-" "Stick Left"; one it doesn't
+ * know is shown as it is.
+ */
+std::string inputName(const std::string &token);
+
 /** What a menu is told to do. */
 enum class MenuKey { kUp, kDown, kLeft, kRight, kAccept, kBack, kCount };
 

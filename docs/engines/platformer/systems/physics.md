@@ -32,8 +32,9 @@ which is what takes them up and down slopes and steps; more than that
 down, and they fall. A wall no more than 6 pixels high is a step, not a
 wall.
 
-Held up or down for a third of a second, standing still, the view moves
-up 64 pixels or down 72, to see what's there.
+Held up or down for a third of a second, standing still or on a pole,
+the view moves up 64 pixels or down 72, to see what's there; hanging from
+a ledge, down does the same ([the view](#the-view)).
 
 A platform carries the player up only while their head has room: lifted
 to a ceiling, they're left under it, and fall once the platform has gone
@@ -45,7 +46,22 @@ A jump starts at `jump` up and, while jump is held, keeps that speed for
 up to `jump_hold` ticks: a tap is a small jump, held a high one. Then
 `gravity` a tick is added, to at most `max_fall`. In the air, left and
 right steer, by `air` a tick; let go, the player slows by 1 a tick. A
-ceiling stops a jump. Down and jump together, on a floor that's solid only
+ceiling stops a jump.
+
+A jump is a new press, not one held from before. Two allowances make it
+forgiving: for `coyote` ticks after walking off an edge, or after the
+floor goes from under the player, a jump pressed still jumps, as from the
+ground, though not after a jump, a drop through a floor, letting go of a
+pole or a ledge, or the pogo stick, nor for a player placed in the air at
+the level's start or a respawn, who hasn't yet stood on a floor; and a jump pressed in the air in the
+last `jump_buffer` ticks before landing (the tick of landing among them)
+jumps on the tick after it lands, held or not, as a press on the ground
+would. Jump held since the last jump never jumps again by itself. With
+down held, a jump kept for landing drops through a plank or platform
+instead, as on the ground; on the pogo stick, jump only makes the bounce
+higher. Each is off at 0.
+
+Down and jump together, on a floor that's solid only
 from the top or on a platform, drop through it, 4 pixels down; off a
 platform with ground nearer than that under it, onto the ground. The
 platform isn't a floor to the player again until they are beside it,
@@ -74,7 +90,8 @@ Falling against a wall whose top is between the player's hands now and
 where they were the tick before, holding towards it, they grab its edge:
 it has to be solid from the top and that side, flat, and have room above
 for them. Up or jump pulls them up, in 24 ticks, first up and then
-across; down or away lets go.
+across; away lets go, and so does down, once it's let up: held for a
+third of a second it looks down instead, and the player still hangs.
 
 ### Shooting
 
@@ -86,8 +103,9 @@ It stops at a wall, and stuns or stops what it hits
 
 ### Hazards
 
-A hazard tile, an enemy that isn't stunned (but a shooter, or a dropper
-still hanging), a dart and a lit zapper beam are fatal to touch
+A hazard tile, an enemy that isn't stunned (but a shooter, a dropper
+still hanging, or one with Pogo Stuns landed on from above on the pogo
+stick), a dart and a lit zapper beam are fatal to touch
 ([objects.md](objects.md#enemies)); the player's body for this is 2
 pixels narrower each side, 3 lower at the head and 1 higher at the feet,
 so that a near miss is one. A hazard tile
@@ -114,6 +132,7 @@ Each is a game's `[player]` in game.ini ([game-ini.md](../formats/game-ini.md#pl
 | `walk` | 24 | 1.5 pixels a tick, 90 a second |
 | `air` | 2 | From still to walking speed in 12 ticks, in the air |
 | `jump`, `jump_hold`, `gravity` | 56, 10, 4 | A held jump about 3½ tiles high, a quick tap about 1½ |
+| `coyote`, `jump_buffer` | 6, 6 | A tenth of a second each, to jump just off an edge and to press it just before landing |
 | `max_fall` | 72 | 4.5 pixels a tick |
 | `pogo`, `pogo_high`, `pogo_hold` | 52, 62, 14 | A bounce about 1¼ tiles high, one with jump held about 5 |
 | `climb`, `slide` | 16, 40 | 1 and 2.5 pixels a tick |
@@ -121,10 +140,23 @@ Each is a game's `[player]` in game.ini ([game-ini.md](../formats/game-ini.md#pl
 
 ### The view
 
-The view keeps the player in its middle fifth across. Up and down it
-settles on them once they stand, a sixth of the way each tick, and moves
-before only to keep them between a fifth from its top and three
-twentieths from its bottom. A level smaller than the view is in its middle.
+Across, the view keeps a point 48 pixels (3 tiles) ahead of the player
+in its middle fifth, so that walking it shows 176 pixels ahead and 144
+behind. Ahead is the way they face, once they have faced it for 24
+ticks: turning back and forth quicker than that leaves the view where it
+is. The point moves round to the other side eased, an eighth of the way
+each tick, 1 to 3 pixels at a time.
+
+Up and down it settles on them once they stand, on the ground, a pole or
+a ledge, a sixth of the way each tick, and moves before only to keep them
+between a fifth from its top and three twentieths from its bottom.
+Falling 2 pixels a tick or faster, that bottom margin grows, eased as
+across, until 4 tiles show below the feet; landed, it shrinks back. Up
+and down held move it on from where it settles ([walking](#walking-and-the-ground)).
+
+All in whole pixels, a step each tick, so that it's the same each time.
+The level's edges stop it, and a level smaller than the view is in its
+middle.
 
 ### The world map
 

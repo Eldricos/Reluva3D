@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <map>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace reluva::platformer {
@@ -34,7 +35,15 @@ public:
     /** Changes what a tile does, for the editor. */
     TileSet &tiles() { return _tiles; }
     /** A sprite frame and the picture it's in: the game's own, else the engine's; null when neither has it. */
-    const SpriteFrame *frame(const std::string &name, const image::Image **image) const;
+    const SpriteFrame *frame(std::string_view name, const image::Image **image) const;
+    /** Whether the game's own sprites.png has the frame. */
+    bool ownFrame(std::string_view name) const { return _sprites.find(name) != nullptr; }
+    /**
+     * The farthest any frame, the game's or the engine's, reaches from its
+     * handle, in pixels: how far outside the view a thing can be and still
+     * show in it.
+     */
+    int reach() const { return _reach; }
     /** A level's backdrop picture, read the first time; null when there's none. */
     const image::Image *backdrop(const std::string &file) const;
     /** Whether the game has its own tiles. */
@@ -49,6 +58,7 @@ public:
 private:
     TileSet _tiles;
     SpriteSheet _sprites; // the game's; the engine's are builtinSprites()
+    int _reach = 0;
     bool _ownTiles = false;
     std::string _tilesProblem;
     std::filesystem::path _dir;
@@ -62,12 +72,16 @@ uint16_t animatedTile(const TileSet &tiles, uint16_t tile, uint64_t ticks);
 void drawTile(Surface &s, const TileSet &tiles, uint16_t tile, int x, int y, int scale = 1);
 
 /** Draws a sprite frame by its handle at (x, y); false when the art hasn't it. */
-bool drawSprite(Surface &s, const Art &art, const std::string &frame, int x, int y, bool flip = false, int scale = 1);
+bool drawSprite(Surface &s, const Art &art, std::string_view frame, int x, int y, bool flip = false, int scale = 1);
 
 /** Where the view of a world is, in pixels; it follows the player as the game's does. */
 struct Camera {
     int x = 0;
     int y = 0;
+    int lead = 0;    // how far ahead of the player it looks across, in pixels, eased towards leadDir's side
+    int leadDir = 1; // the side it looks to: the player's facing, once they have kept to it a while
+    int turned = 0;  // ticks the player has faced away from leadDir
+    int fall = 0;    // how much further below the player it shows, falling fast, in pixels
 
     /**
      * Moves the view on a tick towards the player.
@@ -77,12 +91,17 @@ struct Camera {
 };
 
 /** The sprite frame an actor is drawn with now; empty for one that isn't drawn. */
-std::string actorFrame(const Actor &a, uint64_t ticks);
+std::string_view actorFrame(const Actor &a, uint64_t ticks);
 /** The sprite frame the player is drawn with now; empty when not drawn. */
 std::string playerFrame(const Player &p);
 
-/** Draws the world as the camera sees it into `s`, all of it. */
-void drawWorld(Surface &s, const World &world, const Art &art, const Camera &camera);
+/**
+ * Draws the world as the camera sees it into `s`: what's in the view, and
+ * near enough to it that its sprite reaches in.
+ * @param keySymbols Each key colour's symbol drawn over a game's own key
+ *        gems, holders and doors, which the engine's own art has already.
+ */
+void drawWorld(Surface &s, const World &world, const Art &art, const Camera &camera, bool keySymbols = true);
 
 /** Draws the score box: the score, lives and shots, at the top left. */
 void drawScoreBox(Surface &s, const World &world, const Art &art);

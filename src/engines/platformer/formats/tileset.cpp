@@ -167,7 +167,7 @@ std::string writeTileInfo(const std::vector<TileInfo> &info) {
     return out;
 }
 
-Error parseSpriteFrames(std::string_view text, int width, int height, std::map<std::string, SpriteFrame> &out) {
+Error parseSpriteFrames(std::string_view text, int width, int height, SpriteFrames &out) {
     out.clear();
     std::vector<TextSection> sections;
     if (Error err = splitSections(text, sections))
@@ -194,7 +194,7 @@ Error parseSpriteFrames(std::string_view text, int width, int height, std::map<s
     return Error::success();
 }
 
-std::string writeSpriteFrames(const std::map<std::string, SpriteFrame> &frames) {
+std::string writeSpriteFrames(const SpriteFrames &frames) {
     std::string out = "# Where each sprite frame is in sprites.png (docs/engines/platformer/formats/sprites-ini.md).\n"
                       "[frames]\n";
     for (const auto &[name, f] : frames)

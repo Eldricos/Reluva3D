@@ -57,3 +57,5 @@ drums are moved to channel 10.
 
 - **`simant`**: SimAnt's music, through
   [MMSYSTEM](../x86/win16-multimedia.md).
+- **`platformer`**: its games' music, `.mid` files in their `music/`
+  folders ([sound.md](../../engines/platformer/systems/sound.md)).

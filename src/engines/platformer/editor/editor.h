@@ -8,9 +8,11 @@
 #include "common/types.h"
 #include "engines/engine.h"
 #include "engines/platformer/audio/sound.h"
+#include "engines/platformer/editor/edit_history.h"
 #include "engines/platformer/formats/level.h"
 #include "engines/platformer/formats/project.h"
 #include "engines/platformer/frontend/controls.h"
+#include "engines/platformer/game/objects.h"
 #include "engines/platformer/game/world.h"
 #include "engines/platformer/render/view.h"
 
@@ -41,12 +43,24 @@ public:
     /** What's drawn or placed on: a plane of tiles, or the objects. */
     enum class Layer { kBack, kFront, kObjects };
     /** What a click on the level does to its tiles. */
-    enum class Tool { kDraw, kRect, kFill, kPick, kErase };
+    enum class Tool { kDraw, kRect, kFill, kPick, kErase, kSelect };
+    /** A rectangle of the level's tiles. */
+    struct Region {
+        int x = 0;
+        int y = 0;
+        int w = 0;
+        int h = 0;
+        /** Whether the tile is one of its own. */
+        bool contains(int tx, int ty) const { return tx >= x && ty >= y && tx < x + w && ty < y + h; }
+        /** Equal when every field is. */
+        bool operator==(const Region &) const = default;
+    };
 
     /**
      * @param mixer What its sound goes through; null for none.
+     * @param instruments What a level's music plays on, tried; empty for the FM synthesizer.
      */
-    Editor(System &sys, const GameTarget &target, audio::Mixer *mixer);
+    Editor(System &sys, const GameTarget &target, audio::Mixer *mixer, audio::MidiPlayer::MakeSynth instruments = {});
 
     /** Reads the game and opens its first level; makes one if it has none. */
     Error open();
@@ -57,23 +71,60 @@ public:
 
     /** The level open, as it is now. */
     const Level &level() const { return _level; }
+    /** The game's game.ini, and its tiles with their settings, as they are now. */
+    ///@{
+    const Project &project() const { return _project; }
+    const TileSet &tiles() const { return _art.tiles(); }
+    ///@}
     /** Its file, in the game's levels/. */
     const std::string &file() const { return _file; }
     /** Whether the level, game.ini or the tiles' settings have changes not saved. */
     bool dirty() const { return _dirty || _projectDirty || _tilesDirty; }
+    /** Whether that part has changes not saved. */
+    bool dirty(Part part) const {
+        return part == Part::kLevel ? _dirty : part == Part::kTiles ? _tilesDirty : _projectDirty;
+    }
+    /**
+     * What can be undone and redone. A change is taken into it as a step
+     * by the next change, undo, redo or save, or at the end of a frame
+     * with no mouse button held on the level.
+     */
+    const EditHistory &history() const { return _history; }
     /** Whether a level is being tried out. */
     bool testing() const { return _test.has_value(); }
     /** The screen as last drawn. */
     const Surface &screen() const { return _screen; }
     /** What the status line says now. */
     const std::string &status() const { return _status; }
-    /** What Check found, the last time it looked. */
-    const std::vector<std::string> &problems() const { return _problems; }
+    /** What Check found, the last time it looked: the open level's first. */
+    const std::vector<Problem> &problems() const { return _problems; }
+    /** What's being edited, with what, and the object chosen on the Objects layer; -1 for none, or for several. */
+    ///@{
+    Layer layer() const { return _layer; }
+    Tool tool() const { return _tool; }
+    int selected() const { return _chosen.size() == 1 ? _chosen.front() : -1; }
+    ///@}
+    /** The objects chosen on the Objects layer, by their places in the level's objects, first to last. */
+    const std::vector<int> &chosen() const { return _chosen; }
+    /** The rectangle the Select tool has marked on the planes, if any. */
+    const std::optional<Region> &region() const { return _region; }
+    /**
+     * What Copy or Cut took last, kept when another level is opened: a
+     * level the size of what was taken, its objects at their places in
+     * it; and whether it took the tiles of both planes, or objects alone.
+     */
+    ///@{
+    const Level &clipboard() const { return _clip; }
+    bool clipboardTiles() const { return _clipTiles; }
+    ///@}
+    /** The level's tile at the middle of the view. */
+    std::pair<int, int> middleTile() const;
 
     /** What the mouse and keys do, for the tests too; tile positions are the level's. */
     ///@{
     void setLayer(Layer layer);
-    void setTool(Tool tool) { _tool = tool; }
+    /** Any tool but Select drops the region. */
+    void setTool(Tool tool);
     void setBrush(uint16_t tile);
     void paint(int tx, int ty);
     void fill(int tx, int ty, bool erase = false);
@@ -83,6 +134,40 @@ public:
     void deleteObject(int index);
     /** An empty value, or the type's own, takes the property out. */
     void setProp(int index, const std::string &key, const std::string &value);
+    /** Marks a region from corner to corner, kept within the level, as the Select tool does. */
+    void selectRegion(int x0, int y0, int x1, int y1);
+    /** Chooses the object alone, or with `toggle` adds it to those chosen or takes it out. */
+    void chooseObject(int index, bool toggle = false);
+    /** Adds every object whose tile is in the box, from corner to corner, to those chosen. */
+    void chooseObjects(int x0, int y0, int x1, int y1);
+    /** Drops the region and the objects chosen. */
+    void dropSelection();
+    /** Sets a property on every chosen object whose type takes it, as one change. */
+    void setChosenProp(const std::string &key, const std::string &value);
+    /**
+     * On the Objects layer the chosen objects, on a plane the region's two
+     * planes and the objects that go with it (those whose tile is in it,
+     * or for one pasted or moved, those pasted or moved with it), to the
+     * clipboard.
+     * @return Whether there was anything to take.
+     */
+    ///@{
+    bool copy();
+    bool cut();
+    ///@}
+    /** Deletes the chosen objects, or the region's tiles and objects, as copy() would take them. */
+    void deleteSelection();
+    /**
+     * The clipboard, its top left at the tile; the tiles and objects that
+     * would be past the level's edge, and the objects the level can't
+     * take, are left out, and the status line says so. Its objects are
+     * given new names, and their links to each other follow them. What's
+     * pasted is then the region, or the objects chosen, to be moved into
+     * place; a region moved gives back the tiles it was pasted over, and
+     * takes only the pasted objects.
+     * @return Whether anything was pasted.
+     */
+    bool paste(int tx, int ty);
     void resizeLevel(int w, int h, int dx, int dy);
     void undo();
     void redo();
@@ -138,11 +223,14 @@ private:
     void wheel(const Event &ev);
     void mapClick(int tx, int ty, bool right, bool first);
     void objectClick(int tx, int ty, bool right, bool first);
+    void selectClick(int tx, int ty, bool right, bool first);
+    void dragEnded(int tx, int ty, bool right);
     bool toTile(int sx, int sy, int &tx, int &ty) const;
     int paletteRows() const;
     int paletteCell(int sx, int sy) const;
     void pan(int dx, int dy);
     void zoom(int by);
+    void scrollPanel(int by); // the Open panel's rows or Check's problems; the palette's rows otherwise
 
     // Editing.
     Plane plane() const;
@@ -152,8 +240,22 @@ private:
     void setArea(int index, int w, int h);
     std::string nextId(const std::string &type) const;
     int objectAt(int tx, int ty) const;
-    void edit();      // before each change, for undo
-    void newStroke(); // the mouse held after an undo or redo: its own step
+    std::vector<int> objectsIn(const Region &region) const; // those whose tile is in it
+    bool isChosen(int index) const;
+    // The region's tiles and objects, or the chosen objects, taken hold of at a tile and dragged to another.
+    void beginMove(int tx, int ty);
+    void moveTo(int tx, int ty);
+    void markRegion(std::optional<Region> region); // newly marked: it covers empty tiles, and carries what's in it
+    std::vector<int> regionObjects() const;        // the objects that go with the region
+    void pasteHere();                              // at the mouse; at the view's top left when it isn't over the level
+    std::string clipText() const;
+    // The properties every chosen object takes alike, its name aside.
+    std::vector<const PropSpec *> sharedProps() const;
+    void edit(Part part = Part::kLevel); // before each change, for undo: what it's to
+    void takeStep();                     // the change under way, a step of its own
+    void undone(Parts changed);          // after an undo or a redo
+    bool &dirtyFlag(Part part);
+    void newStroke(); // what a held button does next is a step of its own: after an undo, a paste, a delete
 
     // Files.
     std::filesystem::path levelsDir() const;
@@ -168,8 +270,11 @@ private:
     // Panels, questions and typing.
     void showPanel(Panel panel);
     void checkNow();
+    void goToProblem(const Problem &problem);
+    void showProblem(const Problem &problem);
     void askLeave();
-    void askOpen(const std::string &file);
+    // `then` is done once the level is open.
+    void askOpen(const std::string &file, const std::function<void()> &then = {});
     void askNew(const std::string &file, LevelKind kind);
     void confirm(const std::string &text, std::vector<Choice> choices);
     void choose(size_t index);
@@ -192,10 +297,12 @@ private:
     void drawTileInfo(int x, int y, int w);
     int drawObjectTypes(int x, int y, int w);
     void drawObjectProps(int x, int y, int w);
+    void drawChosenProps(int x, int y, int w); // several chosen
+    void drawRegionPanel(int x, int y, int w);
     void drawLevelProps(int x, int y, int w);
     void drawGameProps(int x, int y, int w);
     void drawOpen(int x, int y, int w, int h);
-    void drawCheck(int x, int y, int w);
+    void drawCheck(int x, int y, int w, int h);
     void drawHelp();
     void drawConfirm();
     void drawStatus();
@@ -222,10 +329,9 @@ private:
     bool _projectDirty = false;
     bool _tilesDirty = false;
     bool _overwriteTiles = false; // the maker said to save over tile files that couldn't be read, once
-    std::vector<Level> _undo;
-    std::vector<Level> _redo;
-    bool _inStroke = false; // a mouse button held on the level
-    bool _strokeSaved = false;
+    EditHistory _history;
+    bool _inStroke = false;    // a mouse button held on the level
+    bool _strokeSaved = false; // the stroke's step is begun, and under way
 
     Layer _layer = Layer::kFront;
     Tool _tool = Tool::kDraw;
@@ -238,22 +344,24 @@ private:
     int _paletteTo = -1;
     int _tileShown = 1; // the tile whose settings are shown
     std::string _placing = "start";
-    int _selected = -1;
-    bool _picking = false; // the next object clicked is the chosen one's link
+    std::vector<int> _chosen; // in order, for binary_search
+    bool _picking = false;    // the next object clicked is the chosen ones' link
     std::string _pickingKey;
     bool _grid = true;
     bool _objectsShown = true;
     int _zoom = 2;
     int _viewX = 0; // the level's pixel at the top left of the view
     int _viewY = 0;
-    int _openTop = 0;
+    int _openTop = 0;   // the Open panel's rows scrolled past
+    int _checkTop = 0;  // Check's problems scrolled past
+    int _panelPage = 1; // the Open panel's rows or Check's problems shown, as last drawn
 
     std::vector<Button> _buttons; // as last drawn
     Field _field;
     bool _help = false;
     std::string _confirmText;
     std::vector<Choice> _choices;
-    std::vector<std::string> _problems;
+    std::vector<Problem> _problems;
     std::string _status;
 
     int _mouseX = 0;
@@ -269,9 +377,26 @@ private:
     int _lastTx = -1;
     int _lastTy = -1;
     int _dragObject = -1;
-    int _grabX = 0; // where in the object it was taken hold of
+    int _grabX = 0; // where in the object it was taken hold of; moving several, the tile
     int _grabY = 0;
     bool _resizing = false;
+    bool _dragged = false; // the mouse has left the tile it went down on
+    int _toggleOnUp = -1;  // Shift pressed on this object: chosen or not once let go, unless an area was sized
+    bool _marking = false; // a rectangle being dragged: the Select tool's, or a box of objects
+    bool _moving = false;  // the region or the chosen objects being dragged
+    Level _moveFrom;       // the level as it was when they were taken hold of
+    std::optional<Region> _moveRegion;
+    std::vector<uint16_t> _moveUnder; // _regionUnder, as it was then
+    std::vector<int> _carried;        // the objects that go with them
+
+    std::optional<Region> _region;
+    // What the region's tiles lie over, a plane after the other, row by row, put back when it's moved off: empty
+    // for empty tiles, as for a region newly marked; for one pasted, the tiles there before; for one moved, those
+    // where it went.
+    std::vector<uint16_t> _regionUnder;
+    std::optional<std::vector<int>> _regionObjects; // the objects it carries, once pasted or moved; else those in it
+    Level _clip;
+    bool _clipTiles = false; // a region's, with both planes; else objects alone
 
     std::optional<World> _test;
     Camera _testCamera;

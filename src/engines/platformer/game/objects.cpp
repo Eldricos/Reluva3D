@@ -3,10 +3,13 @@
 
 #include "engines/platformer/game/objects.h"
 
+#include "common/fs.h"
+#include "common/text.h"
 #include "engines/platformer/formats/text_file.h"
 
 #include <algorithm>
 #include <limits>
+#include <map>
 #include <set>
 #include <utility>
 
@@ -31,6 +34,12 @@ PropSpec colorProp(const char *fallback) {
 }
 PropSpec onProp(const char *fallback) {
     return {"on", "At First", PropKind::kChoice, fallback, {"off", "on"}};
+}
+PropSpec ticksProp() {
+    return {"ticks", "Ticks Back", PropKind::kNumber, "0", {}, 0, 6000};
+}
+PropSpec stompProp() {
+    return {"stomp", "Pogo Stuns", PropKind::kChoice, "off", {"off", "on"}};
 }
 
 std::vector<ObjectSpec> makeSpecs() {
@@ -130,7 +139,7 @@ std::vector<ObjectSpec> makeSpecs() {
          1,
          "walker0",
          "Walks to and fro, turning at walls and edges; a shot stuns it",
-         {facingProp(), {"shots", "Shots to Stun", PropKind::kNumber, "1", {}, 1, 20}, skillProp()}},
+         {facingProp(), {"shots", "Shots to Stun", PropKind::kNumber, "1", {}, 1, 20}, stompProp(), skillProp()}},
         {"hopper",
          "Hopper",
          "Enemies",
@@ -140,7 +149,7 @@ std::vector<ObjectSpec> makeSpecs() {
          1,
          "hopper0",
          "Hops towards the player; a shot stuns it",
-         {facingProp(), {"shots", "Shots to Stun", PropKind::kNumber, "1", {}, 1, 20}, skillProp()}},
+         {facingProp(), {"shots", "Shots to Stun", PropKind::kNumber, "1", {}, 1, 20}, stompProp(), skillProp()}},
         {"flyer",
          "Flyer",
          "Enemies",
@@ -150,7 +159,7 @@ std::vector<ObjectSpec> makeSpecs() {
          1,
          "flyer0",
          "Flies in waves, drifting towards the player; a shot stuns it",
-         {facingProp(), {"shots", "Shots to Stun", PropKind::kNumber, "1", {}, 1, 20}, skillProp()}},
+         {facingProp(), {"shots", "Shots to Stun", PropKind::kNumber, "1", {}, 1, 20}, stompProp(), skillProp()}},
         {"charger",
          "Charger",
          "Enemies",
@@ -160,7 +169,7 @@ std::vector<ObjectSpec> makeSpecs() {
          1,
          "charger0",
          "Walks, and charges at a player it sees ahead; a shot stuns it",
-         {facingProp(), {"shots", "Shots to Stun", PropKind::kNumber, "2", {}, 1, 20}, skillProp()}},
+         {facingProp(), {"shots", "Shots to Stun", PropKind::kNumber, "2", {}, 1, 20}, stompProp(), skillProp()}},
         {"dropper",
          "Dropper",
          "Enemies",
@@ -170,7 +179,7 @@ std::vector<ObjectSpec> makeSpecs() {
          1,
          "dropper0",
          "Clings to a ceiling and drops on a player below; a shot stuns it",
-         {{"shots", "Shots to Stun", PropKind::kNumber, "1", {}, 1, 20}, skillProp()}},
+         {{"shots", "Shots to Stun", PropKind::kNumber, "1", {}, 1, 20}, stompProp(), skillProp()}},
         {"guard",
          "Guard",
          "Enemies",
@@ -236,8 +245,20 @@ std::vector<ObjectSpec> makeSpecs() {
          1,
          1,
          "switch.off",
-         "Up at it switches its target: a bridge, a door, a platform or a zapper",
-         {{"target", "Target", PropKind::kLink, ""}}},
+         "Up at it or a shot, as set, switches its target: a bridge, a door, a platform or a zapper",
+         {{"target", "Target", PropKind::kLink, ""},
+          {"by", "Worked By", PropKind::kChoice, "up", {"up", "shot", "either"}},
+          ticksProp()}},
+        {"plate",
+         "Floor Plate",
+         "Mechanisms",
+         Where::kLevel,
+         false,
+         1,
+         1,
+         "plate.up",
+         "Stood on by the player or a stunned enemy, switches its target; let up, switches it back",
+         {{"target", "Target", PropKind::kLink, ""}, ticksProp()}},
         {"bridge",
          "Bridge",
          "Mechanisms",
@@ -266,7 +287,7 @@ std::vector<ObjectSpec> makeSpecs() {
          1,
          3,
          "",
-         "The front tiles in its area open: touched with a key gem of its colour, or by a switch or a holder",
+         "The front tiles in its area open: touched with a key gem of its colour, or by a switch, a plate or a holder",
          {idProp(), {"color", "Key", PropKind::kChoice, "none", {"none", "red", "blue", "green", "yellow"}}}},
         {"zapper",
          "Zapper Beam",
@@ -327,6 +348,21 @@ bool allowed(const PropSpec &prop, const std::string &value) {
     default:
         return true;
     }
+}
+
+// What's wrong with what a switch, plate or holder works, if anything: one it can't switch, or a door it would
+// switch back, which can't shut again once open.
+std::string switchProblem(const LevelObject &object, const ObjectSpec &spec, const std::string &at,
+                          const std::string &targetType) {
+    const ObjectSpec *target = findObjectSpec(targetType);
+    const std::string label = target ? target->label : targetType;
+    if (targetType != "bridge" && targetType != "door" && targetType != "platform" && targetType != "zapper")
+        return std::string("The ") + spec.label + at + "'s target is a " + label + ", which it can't switch";
+    const bool back = object.type == "plate" || (object.type == "switch" && objectNumber(object, "ticks") > 0);
+    if (back && targetType == "door")
+        return std::string("The ") + spec.label + at +
+               " opens its Door for good: a door can't shut again, but a Bridge's tiles can come back";
+    return {};
 }
 
 } // namespace
@@ -409,50 +445,97 @@ bool parseDirection(std::string_view name, Direction &out) {
     return false;
 }
 
-std::vector<std::string> checkLevel(const Level &level, const std::function<bool(const std::string &)> &levelExists) {
-    std::vector<std::string> problems;
+std::vector<Problem> checkLevel(const Level &level, const std::function<bool(const std::string &)> &levelExists) {
+    std::vector<Problem> problems;
+    const auto add = [&](std::string text, int object = -1) {
+        Problem problem{{}, std::move(text), object};
+        if (object >= 0) {
+            problem.x = level.objects[size_t(object)].x;
+            problem.y = level.objects[size_t(object)].y;
+        }
+        problems.push_back(std::move(problem));
+    };
     std::set<std::string> ids;
+    std::map<std::string, std::string> typeOf; // by id, the first of a name
     std::set<std::pair<int, int>> goals;
+    std::set<std::string> keys;   // the colours of the level's key gems
+    std::set<std::string> worked; // the ids a switch, plate or holder works
     int starts = 0;
-    for (const LevelObject &object : level.objects) {
+    for (size_t i = 0; i < level.objects.size(); ++i) {
+        const LevelObject &object = level.objects[i];
         if (object.type == "start")
             ++starts;
         // A saved game knows a goal item by its tile.
         if (object.type == "goal" && !goals.insert({object.x, object.y}).second)
-            problems.push_back("Two Goal Items are at " + std::to_string(object.x) + "," + std::to_string(object.y) +
-                               ", which saved games can't tell apart");
+            add("Two Goal Items are at " + std::to_string(object.x) + "," + std::to_string(object.y) +
+                    ", which saved games can't tell apart",
+                int(i));
+        if (object.type == "key")
+            keys.insert(objectProp(object, "color"));
+        if (object.type == "switch" || object.type == "plate" || object.type == "holder")
+            worked.insert(object.prop("target"));
         const std::string id = object.prop("id");
         if (!id.empty() && !ids.insert(id).second)
-            problems.push_back("Two objects are named " + id);
+            add("Two objects are named " + id, int(i));
+        typeOf.emplace(id, object.type);
     }
     if (starts == 0)
-        problems.push_back("It has no Player Start");
+        add("It has no Player Start");
     if (starts > 1)
-        problems.push_back("It has more than one Player Start: the first is used");
-    for (const LevelObject &object : level.objects) {
+        add("It has more than one Player Start: the first is used");
+    for (size_t i = 0; i < level.objects.size(); ++i) {
+        const LevelObject &object = level.objects[i];
+        const int index = int(i);
         const ObjectSpec *spec = findObjectSpec(object.type);
         const std::string at = " at " + std::to_string(object.x) + "," + std::to_string(object.y);
         if (!spec) {
-            problems.push_back("The engine has no object called " + object.type + at);
+            add("The engine has no object called " + object.type + at, index);
             continue;
         }
+        const std::string the = std::string("The ") + spec->label + at;
         const bool here =
             spec->where == Where::kBoth || (spec->where == Where::kMap) == (level.kind == LevelKind::kMap);
         if (!here)
-            problems.push_back(std::string("A ") + spec->label + " does nothing in a " +
-                               (level.kind == LevelKind::kMap ? "map" : "level") + at);
+            add(std::string("A ") + spec->label + " does nothing in a " +
+                    (level.kind == LevelKind::kMap ? "map" : "level") + at,
+                index);
         for (const PropSpec &prop : spec->props) {
             const std::string value = object.prop(prop.key);
             if (object.props.count(prop.key) && !allowed(prop, value))
-                problems.push_back(std::string("The ") + spec->label + at + " can't have " + prop.label + " \"" +
-                                   value + "\": the game uses " + objectProp(object, prop.key));
+                add(the + " can't have " + prop.label + " \"" + value + "\": the game uses " +
+                        objectProp(object, prop.key),
+                    index);
             if (prop.kind == PropKind::kLink && !value.empty() && !ids.count(value))
-                problems.push_back(std::string("The ") + spec->label + at + "'s target " + value + " isn't there");
+                add(the + "'s target " + value + " isn't there", index);
             if (prop.kind == PropKind::kLink && value.empty() && object.type != "teleport")
-                problems.push_back(std::string("The ") + spec->label + at + " has no target");
+                add(the + " has no target", index);
+            const auto target = typeOf.find(value);
+            if (prop.kind == PropKind::kLink && object.type != "teleport" && !value.empty() && target != typeOf.end())
+                if (std::string problem = switchProblem(object, *spec, at, target->second); !problem.empty())
+                    add(std::move(problem), index);
             if (prop.kind == PropKind::kLevel && (value.empty() || !levelExists(value)))
-                problems.push_back(std::string("The ") + spec->label + at + "'s level " +
-                                   (value.empty() ? "isn't set" : value + " isn't in the game"));
+                add(the + "'s level " + (value.empty() ? "isn't set" : value + " isn't in the game"), index);
+        }
+        // A door is opened by a key gem of its colour or by what works it; a holder only by a gem.
+        const std::string color = objectProp(object, "color");
+        const bool workedBy = !object.prop("id").empty() && worked.count(object.prop("id"));
+        if (object.type == "door" && !workedBy && color == "none")
+            add(the + " takes no key gem, and no switch, plate or holder opens it", index);
+        else if (object.type == "door" && !workedBy && !keys.count(color))
+            add(the + " takes a " + color + " key gem, but the level has none, and no switch, plate or holder opens it",
+                index);
+        if (object.type == "holder" && !keys.count(color))
+            add(the + " takes a " + color + " key gem, but the level has none", index);
+        if (object.type == "door" || object.type == "bridge" || object.type == "gate") {
+            int w = 0;
+            int h = 0;
+            objectSize(object, w, h);
+            bool tiles = false;
+            for (int y = object.y; y < object.y + h; ++y)
+                for (int x = object.x; x < object.x + w; ++x)
+                    tiles = tiles || level.tile(kFrontPlane, x, y) != 0;
+            if (!tiles)
+                add(the + " has no front tiles in its area to " + (object.type == "bridge" ? "switch" : "open"), index);
         }
     }
     if (level.kind == LevelKind::kLevel) {
@@ -460,10 +543,157 @@ std::vector<std::string> checkLevel(const Level &level, const std::function<bool
         for (const LevelObject &object : level.objects)
             exits = exits || object.type == "exit";
         if (!exits)
-            problems.push_back("It has no Exit Door");
+            add("It has no Exit Door");
     }
     if (!level.next.empty() && !levelExists(level.next))
-        problems.push_back("The next level, " + level.next + ", isn't in the game");
+        add("The next level, " + level.next + ", isn't in the game");
+    return problems;
+}
+
+std::vector<Problem> checkGame(const Project &project, const std::vector<std::pair<std::string, Level>> &levels,
+                               const std::function<bool(const std::string &)> &hasFile) {
+    std::vector<Problem> problems;
+    const auto has = [&](const char *folder, const std::string &file) {
+        return plainFileName(file) && hasFile(folder[0] ? std::string(folder) + "/" + file : file);
+    };
+    const auto levelExists = [&](const std::string &file) { return has(kLevelsFolder, file); };
+    // By their names in lower case, as the game finds a level whatever the case it's named in.
+    std::map<std::string, const Level *> byFile;
+    for (const auto &[file, level] : levels)
+        byFile.emplace(text::toLower(file), &level);
+
+    if (!levelExists(project.start))
+        problems.push_back({{}, "game.ini: the start level, " + project.start + ", isn't in levels/"});
+    for (const auto &[what, file] : {std::pair{"title", &project.titleMusic}, {"map", &project.mapMusic}})
+        if (!file->empty() && !has(kMusicFolder, *file))
+            problems.push_back({{}, std::string("game.ini: the ") + what + " music, " + *file + ", isn't in music/"});
+
+    int goals = 0;
+    bool wins = false;
+    for (const auto &entry : levels) {
+        const std::string &file = entry.first;
+        const Level &level = entry.second;
+        const auto add = [&](std::string text, int object = -1) {
+            Problem problem{file, std::move(text), object};
+            if (object >= 0) {
+                problem.x = level.objects[size_t(object)].x;
+                problem.y = level.objects[size_t(object)].y;
+            }
+            problems.push_back(std::move(problem));
+        };
+        for (Problem &problem : checkLevel(level, levelExists)) {
+            problem.level = file;
+            problems.push_back(std::move(problem));
+        }
+        if (!level.music.empty() && !has(kMusicFolder, level.music))
+            add("Its music, " + level.music + ", isn't in music/");
+        if (!level.backdrop.empty() && !has("", level.backdrop))
+            add("Its backdrop, " + level.backdrop + ", isn't in the game's folder");
+        wins = wins || (level.kind == LevelKind::kLevel && level.final);
+        for (size_t i = 0; i < level.objects.size(); ++i) {
+            const LevelObject &object = level.objects[i];
+            goals += object.type == "goal" ? 1 : 0;
+            if (object.type != "gate")
+                continue;
+            // A map has no exit, so it's never done, and a gate it opens stays shut. An entrance to one is never
+            // marked, which is right for one that goes from map to map.
+            const std::string to = objectProp(object, "level");
+            const auto found = byFile.find(text::toLower(to));
+            if (found != byFile.end() && found->second->kind == LevelKind::kMap)
+                add(std::string("The ") + findObjectSpec(object.type)->label + " at " + std::to_string(object.x) + "," +
+                        std::to_string(object.y) + "'s level, " + to + ", is a world map, which can't be finished",
+                    int(i));
+        }
+    }
+    if (project.goalCount > goals)
+        problems.push_back(
+            {{},
+             text::format("game.ini: goal_count is %d, but the levels have %d Goal Item%s, so collecting them can't "
+                          "win the game",
+                          project.goalCount, goals, goals == 1 ? "" : "s")});
+
+    // What the game reaches from its start: a level's next, a map's entrances. Once on a map, a level finished goes
+    // back to it; without one, a level finished goes on to its next, and with none the game ends.
+    std::set<std::string> reached; // in lower case
+    std::vector<std::string> todo = {project.start};
+    bool map = false;
+    while (!todo.empty()) {
+        const std::string file = text::toLower(todo.back());
+        todo.pop_back();
+        const auto found = byFile.find(file);
+        if (found == byFile.end() || !reached.insert(file).second)
+            continue;
+        const Level &level = *found->second;
+        map = map || level.kind == LevelKind::kMap;
+        if (level.kind == LevelKind::kLevel && !level.next.empty())
+            todo.push_back(level.next);
+        for (const LevelObject &object : level.objects)
+            if (level.kind == LevelKind::kMap && object.type == "entrance")
+                todo.push_back(objectProp(object, "level"));
+    }
+    if (map && project.goalCount == 0 && !wins)
+        problems.push_back({{},
+                            "Nothing wins the game: with a world map, a level finished goes back to it, so a level "
+                            "needs Wins Game, or game.ini a goal_count"});
+    if (!map)
+        for (const auto &[file, level] : levels)
+            if (reached.count(text::toLower(file)) && level.kind == LevelKind::kLevel && level.next.empty() &&
+                !level.final)
+                problems.push_back({file, "It has no Next Level and doesn't win the game, so finishing it ends the "
+                                          "game without ending.txt"});
+    return problems;
+}
+
+std::vector<Problem> checkGameFolder(const std::filesystem::path &dir, const Project &project, int tiles,
+                                     const std::string &openFile, const Level *open, int *levelCount) {
+    std::vector<Problem> problems;
+    for (const std::string &file : badlyNamedFiles(dir))
+        problems.push_back({{}, badFileName(file)});
+    std::vector<std::string> files;
+    const auto levelsDir = fs::findDirectory(dir, kLevelsFolder);
+    std::error_code ec;
+    if (levelsDir)
+        for (const auto &entry : std::filesystem::directory_iterator(*levelsDir, ec)) {
+            const std::string name = entry.path().filename().string();
+            if (entry.is_regular_file(ec) && text::toLower(entry.path().extension().string()) == ".lvl" &&
+                plainFileName(name))
+                files.push_back(name);
+        }
+    // The open level in place of its file, whatever case it was opened in, so that it isn't checked twice.
+    std::string openName = openFile;
+    if (open) {
+        const auto listed = std::find_if(files.begin(), files.end(), [&](const std::string &f) {
+            return text::toLower(f) == text::toLower(openFile);
+        });
+        if (listed == files.end())
+            files.push_back(openFile);
+        else
+            openName = *listed;
+    }
+    std::stable_sort(files.begin(), files.end());
+    if (levelCount)
+        *levelCount = int(files.size());
+    std::vector<std::pair<std::string, Level>> levels;
+    for (const std::string &file : files) {
+        if (open && file == openName) {
+            levels.emplace_back(file, *open);
+            continue;
+        }
+        std::string contents;
+        Level level;
+        if (!readText(*levelsDir / file, contents))
+            problems.push_back({file, "It can't be read"});
+        else if (const Error e = parseLevel(contents, level, tiles))
+            problems.push_back({file, "It can't be read: " + e.message});
+        else
+            levels.emplace_back(file, std::move(level));
+    }
+    const std::string openPath = std::string(kLevelsFolder) + "/" + openFile;
+    const auto hasFile = [&](const std::string &path) {
+        return fs::findFile(dir, path).has_value() || (open && text::toLower(path) == text::toLower(openPath));
+    };
+    for (Problem &problem : checkGame(project, levels, hasFile))
+        problems.push_back(std::move(problem));
     return problems;
 }
 

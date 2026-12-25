@@ -16,13 +16,15 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
+#include <map>
+#include <set>
+#include <string_view>
 #include <utility>
 
 namespace reluva::platformer {
 
 namespace {
 
-constexpr size_t kUndoDepth = 64;
 constexpr int kMinZoom = 1;
 constexpr int kMaxZoom = 4;
 
@@ -37,10 +39,76 @@ bool hasExtension(const std::filesystem::path &file, const char *extension) {
     return ext == extension;
 }
 
+// The type's name with the first number no object of the level's has.
+std::string freeId(const Level &level, const std::string &type, const std::set<std::string> &kept = {}) {
+    for (int n = 1;; ++n) {
+        const std::string id = type + std::to_string(n);
+        if (!kept.count(id) && std::none_of(level.objects.begin(), level.objects.end(),
+                                            [&](const LevelObject &o) { return o.prop("id") == id; }))
+            return id;
+    }
+}
+
+// Each of an object's links that's set, to read or change.
+template<typename Visit>
+void eachLink(LevelObject &o, Visit visit) {
+    const ObjectSpec *spec = findObjectSpec(o.type);
+    if (!spec)
+        return;
+    for (const PropSpec &prop : spec->props)
+        if (const auto link = o.props.find(prop.key); prop.kind == PropKind::kLink && link != o.props.end())
+            visit(link->second);
+}
+
+// Sets a property as the file keeps it: an empty value, or the type's own, left out. Whether it changed.
+bool putProp(LevelObject &o, const std::string &key, const std::string &value) {
+    const ObjectSpec *spec = findObjectSpec(o.type);
+    const PropSpec *prop = spec ? findPropSpec(*spec, key) : nullptr;
+    const bool fallback = value.empty() || (prop && value == prop->fallback);
+    const auto it = o.props.find(key);
+    if (fallback ? it == o.props.end() : (it != o.props.end() && it->second == value))
+        return false;
+    if (fallback)
+        o.props.erase(key);
+    else
+        o.props[key] = value;
+    return true;
+}
+
+// Whether two levels have the same tiles and objects: all a selection changes.
+bool sameTiles(const Level &a, const Level &b) {
+    return a.planes == b.planes && a.objects == b.objects;
+}
+
+// The rectangle around the tiles some of a level's objects cover, and a region if given; one or the other at least.
+Editor::Region boxAround(const Level &level, const std::vector<int> &objects,
+                         const std::optional<Editor::Region> &with) {
+    int left = with ? with->x : level.width;
+    int top = with ? with->y : level.height;
+    int right = with ? with->x + with->w : 0;
+    int bottom = with ? with->y + with->h : 0;
+    for (const int i : objects) {
+        const LevelObject &o = level.objects[size_t(i)];
+        int w = 0;
+        int h = 0;
+        objectSize(o, w, h);
+        left = std::min(left, o.x);
+        top = std::min(top, o.y);
+        right = std::max(right, o.x + w);
+        bottom = std::max(bottom, o.y + h);
+    }
+    return {left, top, right - left, bottom - top};
+}
+
+// "1 object", "3 objects".
+std::string counted(size_t n, const char *one, const char *many) {
+    return std::to_string(n) + " " + (n == 1 ? one : many);
+}
+
 } // namespace
 
-Editor::Editor(System &sys, const GameTarget &target, audio::Mixer *mixer)
-    : _sys(sys), _target(target), _dir(target.path), _sounds(mixer, target.path) {
+Editor::Editor(System &sys, const GameTarget &target, audio::Mixer *mixer, audio::MidiPlayer::MakeSynth instruments)
+    : _sys(sys), _target(target), _dir(target.path), _sounds(mixer, target.path, std::move(instruments)) {
     _screen.create(kEditorW, kEditorH, PixelFormat::kRGBA32);
     _mapSurface.create(kMapW, kMapH, PixelFormat::kRGBA32);
     _testScreen.create(kScreenW, kScreenH, PixelFormat::kRGBA32);
@@ -91,6 +159,9 @@ bool Editor::step() {
         if (_done)
             return false;
     }
+    // A change made by a click, a key or the panel is a step at once; a drag's, once it's let go.
+    if (!_inStroke)
+        takeStep();
     if (_test) {
         testFrame();
     } else {
@@ -164,6 +235,12 @@ void Editor::key(const Event &ev) {
             save();
         else if (ev.key == 'o')
             showPanel(Panel::kOpen);
+        else if (ev.key == 'c')
+            copy();
+        else if (ev.key == 'x')
+            cut();
+        else if (ev.key == 'v')
+            pasteHere();
         return;
     }
     const int step = shift ? 16 * kTileSize : 4 * kTileSize;
@@ -187,11 +264,11 @@ void Editor::key(const Event &ev) {
         pan(0, step);
         break;
     case key::kPageUp:
-        _paletteTop = std::max(0, _paletteTop - kPaletteRows);
+    case key::kPageDown: {
+        const int page = _panel == Panel::kOpen || _panel == Panel::kCheck ? _panelPage : kPaletteRows;
+        scrollPanel(ev.key == key::kPageUp ? -page : page);
         break;
-    case key::kPageDown:
-        _paletteTop = std::min(paletteRows() - 1, _paletteTop + kPaletteRows);
-        break;
+    }
     case key::kTab:
         setLayer(Layer((int(_layer) + 1) % 3));
         break;
@@ -205,19 +282,26 @@ void Editor::key(const Event &ev) {
         setLayer(Layer::kObjects);
         break;
     case 'd':
-        _tool = Tool::kDraw;
+        setTool(Tool::kDraw);
         break;
     case 'b':
-        _tool = Tool::kRect;
+        setTool(Tool::kRect);
         break;
     case 'f':
-        _tool = Tool::kFill;
+        setTool(Tool::kFill);
         break;
     case 'p':
-        _tool = Tool::kPick;
+        setTool(Tool::kPick);
         break;
     case 'e':
-        _tool = Tool::kErase;
+        setTool(Tool::kErase);
+        break;
+    case 's':
+        // A region is of the planes, whichever is edited: from the objects, to the front one.
+        if (_layer == Layer::kObjects)
+            setLayer(Layer::kFront);
+        setTool(Tool::kSelect);
+        message("Drag over the level to select its tiles and objects");
         break;
     case 'g':
         _grid = !_grid;
@@ -234,15 +318,14 @@ void Editor::key(const Event &ev) {
         break;
     case key::kDelete:
     case key::kBackspace:
-        if (_selected >= 0)
-            deleteObject(_selected);
+        deleteSelection();
         break;
     case key::kEscape:
         if (_picking) {
             _picking = false;
             message("");
-        } else if (_selected >= 0) {
-            _selected = -1;
+        } else if (_region || !_chosen.empty()) {
+            dropSelection();
         } else if (_panel != Panel::kPalette) {
             _panel = Panel::kPalette;
         } else {
@@ -298,6 +381,7 @@ void Editor::mouseDown(const Event &ev) {
     _shiftHeld = (ev.mods & keymod::kShift) != 0;
     _inStroke = true;
     _strokeSaved = false;
+    _dragged = false;
     _dragX = tx;
     _dragY = ty;
     _lastTx = tx;
@@ -325,8 +409,16 @@ void Editor::mouseMove(const Event &ev) {
     }
     int tx = 0;
     int ty = 0;
-    if (!(_leftDown || _rightDown) || !toTile(_mouseX, _mouseY, tx, ty))
+    if (!(_leftDown || _rightDown) || !toTile(_mouseX, _mouseY, tx, ty) || (tx == _lastTx && ty == _lastTy))
         return;
+    _dragged = true;
+    // What's moved, or a rectangle marked, goes by the tile the mouse is on alone.
+    if (_moving || _marking) {
+        _lastTx = tx;
+        _lastTy = ty;
+        mapClick(tx, ty, _rightDown, false);
+        return;
+    }
     // Each tile of the line from the last one (Bresenham's), as a quick mouse gives a move for only some
     // of the tiles it passes.
     const int stepX = tx > _lastTx ? 1 : -1;
@@ -371,8 +463,8 @@ void Editor::mouseUp(const Event &ev) {
         _brushW = c1 - c0 + 1;
         _brushH = r1 - r0 + 1;
         _tileShown = from;
-        if (_tool == Tool::kPick || _tool == Tool::kErase)
-            _tool = Tool::kDraw;
+        if (_tool == Tool::kPick || _tool == Tool::kErase || _tool == Tool::kSelect)
+            setTool(Tool::kDraw);
         return;
     }
     if (!_leftDown && !_rightDown)
@@ -382,15 +474,37 @@ void Editor::mouseUp(const Event &ev) {
     int tx = _lastTx;
     int ty = _lastTy;
     toTile(_mouseX, _mouseY, tx, ty);
-    if (_layer != Layer::kObjects) {
+    dragEnded(tx, ty, right);
+    _dragObject = -1;
+    _resizing = false;
+    _inStroke = false;
+}
+
+void Editor::dragEnded(int tx, int ty, bool right) {
+    if (_marking) {
+        if (_layer == Layer::kObjects)
+            chooseObjects(_dragX, _dragY, tx, ty);
+        else if (_tool == Tool::kSelect)
+            selectRegion(_dragX, _dragY, tx, ty);
+    } else if (_moving) {
+        // One of several chosen, clicked and not dragged, is chosen alone.
+        if (!_dragged && _layer == Layer::kObjects && _dragObject >= 0)
+            chooseObject(_dragObject);
+    } else if (_toggleOnUp >= 0) {
+        // Shift and a click chooses or not; Shift and a drag sized an area, which is then the one chosen.
+        if (_dragged && _resizing)
+            chooseObject(_toggleOnUp);
+        else
+            chooseObject(_toggleOnUp, true);
+    } else if (_layer != Layer::kObjects) {
         if (_tool == Tool::kRect)
             rectangle(_dragX, _dragY, tx, ty, right);
         else if (_tool == Tool::kPick)
             pickBrush(_dragX, _dragY, tx, ty);
     }
-    _dragObject = -1;
-    _resizing = false;
-    _inStroke = false;
+    _marking = false;
+    _moving = false;
+    _toggleOnUp = -1;
 }
 
 void Editor::wheel(const Event &ev) {
@@ -399,10 +513,7 @@ void Editor::wheel(const Event &ev) {
     const bool ctrl = (ev.mods & keymod::kCtrl) != 0;
     const bool shift = (ev.mods & keymod::kShift) != 0;
     if (_mouseX >= kPanelX) {
-        if (_panel == Panel::kOpen)
-            _openTop = std::max(0, _openTop - ev.wheelY);
-        else if (_layer != Layer::kObjects && _panel == Panel::kPalette)
-            _paletteTop = std::clamp(_paletteTop - ev.wheelY, 0, std::max(0, paletteRows() - 1));
+        scrollPanel(-ev.wheelY);
         return;
     }
     if (ctrl)
@@ -435,7 +546,28 @@ void Editor::mapClick(int tx, int ty, bool right, bool first) {
     case Tool::kRect:
     case Tool::kPick:
         break; // done when the button is let go
+    case Tool::kSelect:
+        selectClick(tx, ty, right, first);
+        break;
     }
+}
+
+void Editor::selectClick(int tx, int ty, bool right, bool first) {
+    if (!first) {
+        if (_moving)
+            moveTo(tx, ty);
+        return;
+    }
+    if (right) {
+        dropSelection();
+        return;
+    }
+    if (_region && _region->contains(tx, ty)) {
+        beginMove(tx, ty);
+        return;
+    }
+    markRegion(std::nullopt);
+    _marking = true;
 }
 
 void Editor::objectClick(int tx, int ty, bool right, bool first) {
@@ -443,15 +575,17 @@ void Editor::objectClick(int tx, int ty, bool right, bool first) {
         if (!first)
             return;
         const int target = objectAt(tx, ty);
-        if (target < 0 || target == _selected || _selected < 0) {
+        if (target < 0 || _chosen.empty() || isChosen(target)) {
             message("Click the object to link to; Esc to stop");
             return;
         }
+        // A target without a name is given one, in the same step as the link: the click's.
         if (_level.objects[size_t(target)].prop("id").empty())
             setProp(target, "id", nextId(_level.objects[size_t(target)].type));
-        setProp(_selected, _pickingKey, _level.objects[size_t(target)].prop("id"));
+        const std::string id = _level.objects[size_t(target)].prop("id");
+        setChosenProp(_pickingKey, id);
         _picking = false;
-        message("Linked to " + _level.objects[size_t(target)].prop("id"));
+        message("Linked to " + id);
         return;
     }
     if (right) {
@@ -463,28 +597,52 @@ void Editor::objectClick(int tx, int ty, bool right, bool first) {
     }
     if (first) {
         const int found = objectAt(tx, ty);
+        if (_shiftHeld) {
+            // Shift: an object chosen or not once let go, an area sized if dragged; from no object, a box.
+            if (found >= 0) {
+                const ObjectSpec *spec = findObjectSpec(_level.objects[size_t(found)].type);
+                _toggleOnUp = found;
+                _dragObject = found;
+                _resizing = spec && spec->area;
+            } else {
+                _marking = true;
+            }
+            return;
+        }
+        if (found >= 0 && _chosen.size() > 1 && isChosen(found)) {
+            _dragObject = found;
+            beginMove(tx, ty);
+            return;
+        }
         if (found >= 0) {
-            _selected = found;
+            chooseObject(found);
             _dragObject = found;
             const LevelObject &o = _level.objects[size_t(found)];
             const ObjectSpec *spec = findObjectSpec(o.type);
-            _resizing = _shiftHeld && spec && spec->area;
+            _resizing = false;
             _grabX = tx - o.x;
             _grabY = ty - o.y;
             if (spec)
                 message(spec->help);
         } else {
-            _selected = placeObject(_placing, tx, ty);
-            _dragObject = _selected;
+            const int placed = placeObject(_placing, tx, ty);
+            _chosen.clear();
+            if (placed >= 0)
+                _chosen.push_back(placed);
+            _dragObject = placed;
             _resizing = false;
-            if (_selected >= 0) {
-                _grabX = tx - _level.objects[size_t(_selected)].x;
-                _grabY = ty - _level.objects[size_t(_selected)].y;
+            if (placed >= 0) {
+                _grabX = tx - _level.objects[size_t(placed)].x;
+                _grabY = ty - _level.objects[size_t(placed)].y;
             }
         }
         return;
     }
-    if (_dragObject < 0 || _dragObject >= int(_level.objects.size()))
+    if (_moving) {
+        moveTo(tx, ty);
+        return;
+    }
+    if (_dragObject < 0 || _dragObject >= int(_level.objects.size()) || (_toggleOnUp >= 0 && !_resizing))
         return;
     LevelObject o = _level.objects[size_t(_dragObject)];
     int w = 0;
@@ -506,9 +664,18 @@ void Editor::objectClick(int tx, int ty, bool right, bool first) {
 void Editor::setLayer(Layer layer) {
     _layer = layer;
     _picking = false;
+    // The planes have the region, the Objects layer the objects chosen.
     if (layer != Layer::kObjects)
-        _selected = -1;
+        _chosen.clear();
+    else
+        markRegion(std::nullopt);
     _panel = Panel::kPalette;
+}
+
+void Editor::setTool(Tool tool) {
+    _tool = tool;
+    if (tool != Tool::kSelect)
+        markRegion(std::nullopt);
 }
 
 void Editor::setBrush(uint16_t tile) {
@@ -605,7 +772,7 @@ void Editor::pickBrush(int x0, int y0, int x1, int y1) {
     _brushW = right - left + 1;
     _brushH = bottom - top + 1;
     _tileShown = _brush.front();
-    _tool = Tool::kDraw;
+    setTool(Tool::kDraw);
     message(_brushW * _brushH == 1 ? text::format("Picked tile %d", _brush.front())
                                    : text::format("Picked %d x %d tiles", _brushW, _brushH));
 }
@@ -658,29 +825,35 @@ void Editor::deleteObject(int index) {
         return;
     edit();
     _level.objects.erase(_level.objects.begin() + index);
-    if (_selected == index)
-        _selected = -1;
-    else if (_selected > index)
-        --_selected;
+    std::erase(_chosen, index);
+    for (int &i : _chosen)
+        if (i > index)
+            --i;
     _picking = false;
 }
 
 void Editor::setProp(int index, const std::string &key, const std::string &value) {
     if (index < 0 || index >= int(_level.objects.size()))
         return;
-    LevelObject &o = _level.objects[size_t(index)];
-    const ObjectSpec *spec = findObjectSpec(o.type);
-    const PropSpec *prop = spec ? findPropSpec(*spec, key) : nullptr;
-    // A value that's the type's own is left out of the file.
-    const bool fallback = value.empty() || (prop && value == prop->fallback);
-    const auto it = o.props.find(key);
-    if (fallback ? it == o.props.end() : (it != o.props.end() && it->second == value))
+    LevelObject o = _level.objects[size_t(index)];
+    if (!putProp(o, key, value))
         return;
     edit();
-    if (fallback)
-        o.props.erase(key);
-    else
-        o.props[key] = value;
+    _level.objects[size_t(index)] = std::move(o);
+}
+
+void Editor::setChosenProp(const std::string &key, const std::string &value) {
+    std::vector<LevelObject> objects = _level.objects;
+    bool changed = false;
+    for (const int i : _chosen) {
+        const ObjectSpec *spec = findObjectSpec(objects[size_t(i)].type);
+        if (spec && findPropSpec(*spec, key) && putProp(objects[size_t(i)], key, value))
+            changed = true;
+    }
+    if (!changed)
+        return;
+    edit();
+    _level.objects = std::move(objects);
 }
 
 void Editor::setArea(int index, int w, int h) {
@@ -697,12 +870,7 @@ void Editor::setArea(int index, int w, int h) {
 }
 
 std::string Editor::nextId(const std::string &type) const {
-    for (int n = 1;; ++n) {
-        const std::string id = type + std::to_string(n);
-        if (std::none_of(_level.objects.begin(), _level.objects.end(),
-                         [&](const LevelObject &o) { return o.prop("id") == id; }))
-            return id;
-    }
+    return freeId(_level, type);
 }
 
 int Editor::objectAt(int tx, int ty) const {
@@ -717,6 +885,387 @@ int Editor::objectAt(int tx, int ty) const {
     return -1;
 }
 
+std::vector<int> Editor::objectsIn(const Region &region) const {
+    std::vector<int> found;
+    for (size_t i = 0; i < _level.objects.size(); ++i)
+        if (region.contains(_level.objects[i].x, _level.objects[i].y))
+            found.push_back(int(i));
+    return found;
+}
+
+bool Editor::isChosen(int index) const {
+    return std::binary_search(_chosen.begin(), _chosen.end(), index);
+}
+
+void Editor::selectRegion(int x0, int y0, int x1, int y1) {
+    const int left = std::max(0, std::min(x0, x1));
+    const int right = std::min(_level.width - 1, std::max(x0, x1));
+    const int top = std::max(0, std::min(y0, y1));
+    const int bottom = std::min(_level.height - 1, std::max(y0, y1));
+    if (_layer == Layer::kObjects)
+        setLayer(Layer::kFront);
+    setTool(Tool::kSelect);
+    markRegion(std::nullopt);
+    if (left > right || top > bottom)
+        return;
+    markRegion(Region{left, top, right - left + 1, bottom - top + 1});
+    message(text::format("%d x %d tiles, ", _region->w, _region->h) +
+            counted(objectsIn(*_region).size(), "object", "objects") + ": Ctrl+C copies, Ctrl+X cuts, a drag moves");
+}
+
+void Editor::chooseObject(int index, bool toggle) {
+    if (index < 0 || index >= int(_level.objects.size()))
+        return;
+    _picking = false;
+    if (!toggle) {
+        _chosen = {index};
+        return;
+    }
+    if (isChosen(index))
+        std::erase(_chosen, index);
+    else
+        _chosen.insert(std::upper_bound(_chosen.begin(), _chosen.end(), index), index);
+}
+
+void Editor::chooseObjects(int x0, int y0, int x1, int y1) {
+    const Region box = {std::min(x0, x1), std::min(y0, y1), std::abs(x1 - x0) + 1, std::abs(y1 - y0) + 1};
+    for (const int i : objectsIn(box))
+        if (!isChosen(i))
+            chooseObject(i, true);
+    message(counted(_chosen.size(), "object", "objects") + " chosen");
+}
+
+void Editor::dropSelection() {
+    newStroke();
+    markRegion(std::nullopt);
+    _chosen.clear();
+    _picking = false;
+}
+
+void Editor::markRegion(std::optional<Region> region) {
+    _region = region;
+    _regionUnder.clear();
+    _regionObjects.reset();
+}
+
+std::vector<int> Editor::regionObjects() const {
+    return !_region ? std::vector<int>() : _regionObjects ? *_regionObjects : objectsIn(*_region);
+}
+
+void Editor::beginMove(int tx, int ty) {
+    _moving = true;
+    _moveFrom = _level;
+    _grabX = tx;
+    _grabY = ty;
+    if (_layer == Layer::kObjects) {
+        _moveRegion.reset();
+        _carried = _chosen;
+    } else {
+        _moveRegion = _region;
+        _moveUnder = _regionUnder;
+        _carried = regionObjects();
+    }
+}
+
+void Editor::moveTo(int tx, int ty) {
+    const Level &from = _moveFrom;
+    // The box around all that moves, kept in the level; an object outside it already isn't pushed in.
+    const Region box = boxAround(from, _carried, _moveRegion);
+    const int dx = std::clamp(tx - _grabX, std::min(0, -box.x), std::max(0, from.width - box.x - box.w));
+    const int dy = std::clamp(ty - _grabY, std::min(0, -box.y), std::max(0, from.height - box.y - box.h));
+    Level next = from;
+    if (_moveRegion) {
+        // The region's tiles go as a block, its empty ones too, and leave what they lay over.
+        const Region &r = *_moveRegion;
+        const Region to = {r.x + dx, r.y + dy, r.w, r.h};
+        std::vector<uint16_t> under;
+        size_t i = 0;
+        for (int p = 0; p < kPlanes; ++p)
+            for (int y = r.y; y < r.y + r.h; ++y)
+                for (int x = r.x; x < r.x + r.w; ++x, ++i)
+                    next.setTile(Plane(p), x, y, i < _moveUnder.size() ? _moveUnder[i] : 0);
+        for (int p = 0; p < kPlanes; ++p)
+            for (int y = to.y; y < to.y + to.h; ++y)
+                for (int x = to.x; x < to.x + to.w; ++x)
+                    under.push_back(next.tile(Plane(p), x, y));
+        for (int p = 0; p < kPlanes; ++p)
+            for (int y = r.y; y < r.y + r.h; ++y)
+                for (int x = r.x; x < r.x + r.w; ++x)
+                    next.setTile(Plane(p), x + dx, y + dy, from.tile(Plane(p), x, y));
+        _region = to;
+        _regionUnder = std::move(under);
+        _regionObjects = _carried;
+    }
+    for (const int i : _carried) {
+        next.objects[size_t(i)].x += dx;
+        next.objects[size_t(i)].y += dy;
+    }
+    message(text::format("Moved by %d, %d tiles", dx, dy));
+    if (sameTiles(next, _level))
+        return;
+    edit();
+    _level = std::move(next);
+}
+
+std::string Editor::clipText() const {
+    const std::string objects = counted(_clip.objects.size(), "object", "objects");
+    return _clipTiles ? text::format("%d x %d tiles and ", _clip.width, _clip.height) + objects : objects;
+}
+
+bool Editor::copy() {
+    if (_layer == Layer::kObjects) {
+        if (_chosen.empty()) {
+            message("Choose objects to copy: Shift and a click, or Shift and a drag across them");
+            return false;
+        }
+        // Objects alone, in the box around them.
+        const Region box = boxAround(_level, _chosen, std::nullopt);
+        _clip.create(box.w, box.h);
+        for (const int i : _chosen) {
+            LevelObject o = _level.objects[size_t(i)];
+            o.x -= box.x;
+            o.y -= box.y;
+            _clip.objects.push_back(std::move(o));
+        }
+        _clipTiles = false;
+    } else {
+        if (!_region) {
+            message("Select a region to copy: S, then drag over the level");
+            return false;
+        }
+        const Region &r = *_region;
+        _clip.create(r.w, r.h);
+        for (int p = 0; p < kPlanes; ++p)
+            for (int y = 0; y < r.h; ++y)
+                for (int x = 0; x < r.w; ++x)
+                    _clip.setTile(Plane(p), x, y, _level.tile(Plane(p), r.x + x, r.y + y));
+        for (const int i : regionObjects()) {
+            LevelObject o = _level.objects[size_t(i)];
+            o.x -= r.x;
+            o.y -= r.y;
+            _clip.objects.push_back(std::move(o));
+        }
+        _clipTiles = true;
+    }
+    message("Copied " + clipText());
+    return true;
+}
+
+bool Editor::cut() {
+    if (!copy())
+        return false;
+    deleteSelection();
+    message("Cut " + clipText());
+    return true;
+}
+
+void Editor::deleteSelection() {
+    // A step of its own, in a drag too, as undo is.
+    newStroke();
+    if (_layer == Layer::kObjects) {
+        if (_chosen.empty())
+            return;
+        std::vector<LevelObject> kept;
+        for (size_t i = 0; i < _level.objects.size(); ++i)
+            if (!isChosen(int(i)))
+                kept.push_back(_level.objects[i]);
+        edit();
+        newStroke();
+        _level.objects = std::move(kept);
+        message("Deleted " + counted(_chosen.size(), "object", "objects"));
+        _chosen.clear();
+        _picking = false;
+        return;
+    }
+    if (!_region)
+        return;
+    const Region r = *_region;
+    Level next = _level;
+    for (int p = 0; p < kPlanes; ++p)
+        for (int y = r.y; y < r.y + r.h; ++y)
+            for (int x = r.x; x < r.x + r.w; ++x)
+                next.setTile(Plane(p), x, y, 0);
+    std::vector<int> going = regionObjects();
+    std::stable_sort(going.begin(), going.end());
+    std::vector<LevelObject> kept;
+    for (size_t i = 0; i < next.objects.size(); ++i)
+        if (!std::binary_search(going.begin(), going.end(), int(i)))
+            kept.push_back(std::move(next.objects[i]));
+    next.objects = std::move(kept);
+    if (sameTiles(next, _level))
+        return;
+    edit();
+    newStroke();
+    _level = std::move(next);
+    // Emptied, it covers empty tiles, and the objects' places have changed.
+    markRegion(r);
+    message(text::format("Cleared %d x %d tiles", r.w, r.h));
+}
+
+bool Editor::paste(int tx, int ty) {
+    // A step of its own, in a drag too, as undo is.
+    newStroke();
+    if (_clip.width <= 0) {
+        message("Nothing to paste: copy a region (Select, S) or objects first");
+        return false;
+    }
+    Level next = _level;
+    Region pasted = {std::max(0, tx), std::max(0, ty), 0, 0};
+    pasted.w = std::min(next.width, tx + _clip.width) - pasted.x;
+    pasted.h = std::min(next.height, ty + _clip.height) - pasted.y;
+    const bool tilesIn = _clipTiles && pasted.w > 0 && pasted.h > 0;
+    // Kept, so that the paste dragged into place leaves them as they were.
+    std::vector<uint16_t> under;
+    if (tilesIn)
+        for (int p = 0; p < kPlanes; ++p)
+            for (int y = pasted.y; y < pasted.y + pasted.h; ++y)
+                for (int x = pasted.x; x < pasted.x + pasted.w; ++x)
+                    under.push_back(next.tile(Plane(p), x, y));
+    if (tilesIn)
+        for (int p = 0; p < kPlanes; ++p)
+            for (int y = pasted.y; y < pasted.y + pasted.h; ++y)
+                for (int x = pasted.x; x < pasted.x + pasted.w; ++x)
+                    next.setTile(Plane(p), x, y, _clip.tile(Plane(p), x - tx, y - ty));
+    // What can't go in is counted, to be told.
+    int outside = 0;
+    int unplaceable = 0;
+    int starts = 0;
+    int full = 0;
+    const bool map = next.kind == LevelKind::kMap;
+    bool hasStart =
+        std::any_of(next.objects.begin(), next.objects.end(), [](const LevelObject &o) { return o.type == "start"; });
+    std::vector<std::string> names; // the pasted objects' names in the clipboard, first to last
+    const size_t first = next.objects.size();
+    for (LevelObject o : _clip.objects) {
+        o.x += tx;
+        o.y += ty;
+        int w = 0;
+        int h = 0;
+        objectSize(o, w, h);
+        const ObjectSpec *spec = findObjectSpec(o.type);
+        if (o.x < 0 || o.y < 0 || o.x + w > next.width || o.y + h > next.height) {
+            ++outside;
+        } else if (spec && ((spec->where == Where::kLevel && map) || (spec->where == Where::kMap && !map))) {
+            ++unplaceable;
+        } else if (o.type == "start" && hasStart) {
+            ++starts;
+        } else if (next.objects.size() >= size_t(kMaxObjects)) {
+            ++full;
+        } else {
+            hasStart = hasStart || o.type == "start";
+            names.push_back(o.prop("id"));
+            o.props.erase("id");
+            next.objects.push_back(std::move(o));
+        }
+    }
+    // Links among the pasted objects go to each other's copies; to any other object, they stay, and no copy takes
+    // the name they keep, so as not to be worked in its place.
+    const std::set<std::string> pastedNames(names.begin(), names.end());
+    std::set<std::string> kept;
+    for (size_t i = first; i < next.objects.size(); ++i)
+        eachLink(next.objects[i], [&](const std::string &to) {
+            if (!pastedNames.count(to))
+                kept.insert(to);
+        });
+    std::map<std::string, std::string> renamed; // a copied object's name, and its copy's
+    for (size_t i = first; i < next.objects.size(); ++i)
+        if (const std::string &name = names[i - first]; !name.empty()) {
+            next.objects[i].props["id"] = freeId(next, next.objects[i].type, kept);
+            renamed[name] = next.objects[i].props["id"];
+        }
+    for (size_t i = first; i < next.objects.size(); ++i)
+        eachLink(next.objects[i], [&](std::string &to) {
+            if (const auto copy = renamed.find(to); copy != renamed.end())
+                to = copy->second;
+        });
+    const size_t added = next.objects.size() - first;
+    const bool edge = (_clipTiles && (pasted.w < _clip.width || pasted.h < _clip.height)) || outside > 0;
+    std::vector<std::string> left;
+    if (unplaceable > 0)
+        left.push_back(map ? "objects that go in levels" : "objects that go on maps");
+    if (starts > 0)
+        left.push_back("a second Player Start");
+    if (full > 0)
+        left.push_back("objects past the most a level holds");
+    std::string why;
+    for (size_t i = 0; i < left.size(); ++i)
+        why += (i == 0 ? "; left out: " : ", ") + left[i];
+    if (!tilesIn && added == 0) {
+        message("Nothing pasted" + std::string(edge ? ": it would all be past the level's edge" : "") + why);
+        return false;
+    }
+    std::vector<std::string> parts;
+    if (tilesIn)
+        parts.push_back(text::format("%d x %d tiles", pasted.w, pasted.h));
+    if (added > 0)
+        parts.push_back(counted(added, "object", "objects"));
+    std::string said = "Pasted " + parts.front() + (parts.size() > 1 ? " and " + parts.back() : std::string());
+    if (edge)
+        said += ": the rest was past the level's edge";
+    said += why;
+    if (!sameTiles(next, _level)) {
+        edit();
+        newStroke();
+        _level = std::move(next);
+    }
+    // What was pasted is chosen, to be dragged into place.
+    if (_clipTiles) {
+        if (_layer == Layer::kObjects)
+            setLayer(Layer::kFront);
+        setTool(Tool::kSelect);
+        markRegion(tilesIn ? std::optional<Region>(pasted) : std::nullopt);
+        if (tilesIn) {
+            _regionUnder = std::move(under);
+            _regionObjects.emplace();
+            for (size_t i = first; i < _level.objects.size(); ++i)
+                _regionObjects->push_back(int(i));
+        }
+    } else {
+        if (_layer != Layer::kObjects)
+            setLayer(Layer::kObjects);
+        _chosen.clear();
+        for (size_t i = first; i < _level.objects.size(); ++i)
+            _chosen.push_back(int(i));
+    }
+    message(said);
+    return true;
+}
+
+void Editor::pasteHere() {
+    int tx = 0;
+    int ty = 0;
+    if (!toTile(_mouseX, _mouseY, tx, ty)) {
+        // The first whole tile at the view's top left, in the level.
+        tx = std::clamp(floorDiv(_viewX + kTileSize - 1, kTileSize), 0, std::max(0, _level.width - 1));
+        ty = std::clamp(floorDiv(_viewY + kTileSize - 1, kTileSize), 0, std::max(0, _level.height - 1));
+    }
+    paste(tx, ty);
+}
+
+std::vector<const PropSpec *> Editor::sharedProps() const {
+    std::vector<const PropSpec *> shared;
+    if (_chosen.empty())
+        return shared;
+    const ObjectSpec *first = findObjectSpec(_level.objects[size_t(_chosen.front())].type);
+    if (!first)
+        return shared;
+    for (const PropSpec &prop : first->props) {
+        // Each object's name is its own.
+        if (std::string_view(prop.key) == "id")
+            continue;
+        const bool everyOne = std::all_of(_chosen.begin(), _chosen.end(), [&](int i) {
+            const ObjectSpec *spec = findObjectSpec(_level.objects[size_t(i)].type);
+            const PropSpec *same = spec ? findPropSpec(*spec, prop.key) : nullptr;
+            return same && same->kind == prop.kind && same->min == prop.min && same->max == prop.max &&
+                   std::equal(same->choices.begin(), same->choices.end(), prop.choices.begin(), prop.choices.end(),
+                              [](const char *a, const char *b) { return std::string_view(a) == b; });
+        });
+        if (everyOne)
+            shared.push_back(&prop);
+    }
+    return shared;
+}
+
 void Editor::resizeLevel(int w, int h, int dx, int dy) {
     w = std::clamp(w, 1, kMaxLevelSize);
     h = std::clamp(h, 1, kMaxLevelSize);
@@ -724,58 +1273,66 @@ void Editor::resizeLevel(int w, int h, int dx, int dy) {
         return;
     edit();
     _level.resize(w, h, dx, dy);
-    _selected = -1;
-    _picking = false;
+    dropSelection();
     _viewX += dx * kTileSize;
     _viewY += dy * kTileSize;
     message(text::format("The level is %d x %d tiles", w, h));
 }
 
-void Editor::edit() {
+void Editor::edit(Part part) {
+    dirtyFlag(part) = true;
     // A stroke of the mouse is one change to undo, however many tiles it drew.
     if (_inStroke && _strokeSaved)
         return;
     _strokeSaved = _inStroke;
-    _undo.push_back(_level);
-    if (_undo.size() > kUndoDepth)
-        _undo.erase(_undo.begin());
-    _redo.clear();
-    _dirty = true;
+    _history.begin(_level, _art.tiles().info, _project);
+}
+
+bool &Editor::dirtyFlag(Part part) {
+    return part == Part::kLevel ? _dirty : part == Part::kTiles ? _tilesDirty : _projectDirty;
+}
+
+void Editor::takeStep() {
+    // What a held button does after this is a step of its own.
+    _strokeSaved = false;
+    _history.take(_level, _art.tiles().info, _project);
 }
 
 void Editor::undo() {
-    if (_undo.empty()) {
+    const Parts changed = _history.undo(_level, _art.tiles().info, _project);
+    if (changed == 0) {
         message("Nothing to undo");
         return;
     }
-    newStroke();
-    _redo.push_back(std::move(_level));
-    _level = std::move(_undo.back());
-    _undo.pop_back();
-    _dirty = true;
-    _selected = -1;
-    _picking = false;
+    undone(changed);
 }
 
 void Editor::redo() {
-    if (_redo.empty()) {
+    const Parts changed = _history.redo(_level, _art.tiles().info, _project);
+    if (changed == 0) {
         message("Nothing to redo");
         return;
     }
-    newStroke();
-    _undo.push_back(std::move(_level));
-    _level = std::move(_redo.back());
-    _redo.pop_back();
-    _dirty = true;
-    _selected = -1;
-    _picking = false;
+    undone(changed);
+}
+
+void Editor::undone(Parts changed) {
+    // Back as it was saved, a part has nothing to save; anything else has, though it was saved since.
+    for (const Part part : {Part::kLevel, Part::kTiles, Part::kGame})
+        if ((changed & partBit(part)) != 0)
+            dirtyFlag(part) = !_history.isSaved(part);
+    dropSelection();
+    pan(0, 0); // the view kept on a level made smaller
 }
 
 void Editor::newStroke() {
-    // What a held button does after this is a step of its own; an object being dragged may be gone, or another.
+    // What a held button does after this is a step of its own; what's being dragged may be gone, or another.
     _strokeSaved = false;
     _dragObject = -1;
     _resizing = false;
+    _toggleOnUp = -1;
+    _marking = false;
+    _moving = false;
 }
 
 std::filesystem::path Editor::levelsDir() const {
@@ -793,11 +1350,14 @@ std::filesystem::path Editor::levelPath(const std::string &file) const {
 }
 
 bool Editor::save() {
+    // What's saved is marked so in the history, to be back to by undo and redo.
+    takeStep();
     if (const Error e = saveLevel(levelPath(_file), _level)) {
         message("Couldn't save " + _file + ": " + e.message);
         return false;
     }
     _dirty = false;
+    _history.saved(Part::kLevel);
     if (_projectDirty) {
         const auto ini = fs::findFile(_dir, kProjectFile);
         if (const Error e = writeText(ini ? *ini : _dir / kProjectFile, writeProject(_project))) {
@@ -805,6 +1365,7 @@ bool Editor::save() {
             return false;
         }
         _projectDirty = false;
+        _history.saved(Part::kGame);
     }
     if (_tilesDirty && !saveTiles())
         return false;
@@ -841,12 +1402,15 @@ bool Editor::saveTiles() {
     _artProblems = _art.load(_dir);
     std::vector<TileInfo> &info = _art.tiles().info;
     const size_t both = std::min(kept.size(), info.size());
-    if (std::equal(kept.begin(), kept.begin() + std::ptrdiff_t(both), info.begin())) {
+    const bool same = std::equal(kept.begin(), kept.begin() + std::ptrdiff_t(both), info.begin());
+    // The settings stay as they were set, for each tile the picture still has: saved, or to be saved again.
+    std::copy_n(kept.begin(), both, info.begin());
+    _history.retile(info);
+    if (same) {
         _tilesDirty = false;
+        _history.saved(Part::kTiles);
         return true;
     }
-    // The settings stay as they were set, for each tile the picture still has, to be saved again.
-    std::copy_n(kept.begin(), both, info.begin());
     message("tiles.ini doesn't read back as it was set" +
             (_artProblems.empty() ? std::string() : ": " + _artProblems.front()));
     return false;
@@ -892,12 +1456,15 @@ bool Editor::openLevel(const std::string &file) {
         return false;
     }
     _level = std::move(level);
-    _file = file;
+    // As it's named in levels/, which a name in game.ini or a link may give in another case.
+    _file = path.filename().string();
     _dirty = false;
-    _undo.clear();
-    _redo.clear();
-    _selected = -1;
-    _picking = false;
+    // The history is the level's: game.ini's and the tiles' changes not saved stay, to be saved with it.
+    _history.reset(_level, _art.tiles().info, _project);
+    for (const Part part : {Part::kLevel, Part::kTiles, Part::kGame})
+        if (!dirty(part))
+            _history.saved(part);
+    dropSelection(); // the clipboard stays, to be pasted here
     _viewX = _viewY = 0;
     for (const LevelObject &o : _level.objects)
         if (o.type == "start") {
@@ -984,14 +1551,47 @@ void Editor::showPanel(Panel panel) {
 }
 
 void Editor::checkNow() {
-    const std::vector<std::string> files = levelFiles();
-    _problems = checkLevel(_level, [&](const std::string &file) {
-        return std::find(files.begin(), files.end(), file) != files.end() || (_file == file);
-    });
+    _problems = checkGameFolder(_dir, _project, _art.tiles().count(), _file, &_level);
     for (const std::string &problem : _artProblems)
-        _problems.push_back(problem);
-    for (const std::string &file : badlyNamedFiles(_dir))
-        _problems.push_back(badFileName(file));
+        _problems.push_back({{}, problem});
+    // The level being edited first, then the game's own, then each other level's.
+    const auto rank = [this](const Problem &p) {
+        return std::pair(p.level == _file ? 0 : p.level.empty() ? 1 : 2, p.level);
+    };
+    std::stable_sort(_problems.begin(), _problems.end(),
+                     [&](const Problem &a, const Problem &b) { return rank(a) < rank(b); });
+    _checkTop = 0;
+}
+
+void Editor::goToProblem(const Problem &problem) {
+    if (problem.level.empty() || problem.level == _file)
+        showProblem(problem);
+    else
+        askOpen(problem.level, [this, problem] { showProblem(problem); });
+}
+
+void Editor::showProblem(const Problem &problem) {
+    message(problem.text);
+    if (problem.x < 0)
+        return;
+    // Its object, unless the level has changed since it was checked.
+    const bool there = problem.object >= 0 && problem.object < int(_level.objects.size()) &&
+                       _level.objects[size_t(problem.object)].x == problem.x &&
+                       _level.objects[size_t(problem.object)].y == problem.y;
+    int w = 1;
+    int h = 1;
+    if (there)
+        objectSize(_level.objects[size_t(problem.object)], w, h);
+    _viewX = problem.x * kTileSize + w * kTileSize / 2 - kMapW / (2 * _zoom);
+    _viewY = problem.y * kTileSize + h * kTileSize / 2 - kMapH / (2 * _zoom);
+    pan(0, 0);
+    if (!there)
+        return;
+    // Chosen on the Objects layer, Check's panel left open for the next problem.
+    _layer = Layer::kObjects;
+    markRegion(std::nullopt);
+    _picking = false;
+    _chosen = {problem.object};
 }
 
 void Editor::askLeave() {
@@ -1008,18 +1608,22 @@ void Editor::askLeave() {
                                                             {"Stay", [] {}}});
 }
 
-void Editor::askOpen(const std::string &file) {
+void Editor::askOpen(const std::string &file, const std::function<void()> &then) {
+    const auto open = [this, file, then] {
+        if (openLevel(file) && then)
+            then();
+    };
     // A name it can't open is told at once, not after asking about saving.
     if (!_dirty || !plainFileName(file)) {
-        openLevel(file);
+        open();
         return;
     }
     confirm("Save the changes to " + _file + " first?", {{"Save",
-                                                          [this, file] {
+                                                          [this, open] {
                                                               if (save())
-                                                                  openLevel(file);
+                                                                  open();
                                                           }},
-                                                         {"Don't Save", [this, file] { openLevel(file); }},
+                                                         {"Don't Save", open},
                                                          {"Stay", [] {}}});
 }
 
@@ -1076,6 +1680,19 @@ void Editor::pan(int dx, int dy) {
     };
     _viewX = clampView(_viewX + dx, kMapW / _zoom, _level.width * kTileSize);
     _viewY = clampView(_viewY + dy, kMapH / _zoom, _level.height * kTileSize);
+}
+
+void Editor::scrollPanel(int by) {
+    if (_panel == Panel::kOpen)
+        _openTop = std::max(0, _openTop + by); // drawOpen keeps it within the list
+    else if (_panel == Panel::kCheck)
+        _checkTop = std::clamp(_checkTop + by, 0, std::max(0, int(_problems.size()) - 1));
+    else if (_layer != Layer::kObjects && _panel == Panel::kPalette)
+        _paletteTop = std::clamp(_paletteTop + by, 0, std::max(0, paletteRows() - 1));
+}
+
+std::pair<int, int> Editor::middleTile() const {
+    return {floorDiv(_viewX + kMapW / (2 * _zoom), kTileSize), floorDiv(_viewY + kMapH / (2 * _zoom), kTileSize)};
 }
 
 void Editor::zoom(int by) {
@@ -1138,7 +1755,10 @@ void Editor::stopTest(const std::string &why) {
     _test.reset();
     _input.setPlaying(false);
     _sounds.music("");
+    // A button held as the trial began was let go in it: what it was dragging, marking or about to choose is over.
     _leftDown = _rightDown = _middleDown = false;
+    _inStroke = false;
+    newStroke();
     message(why);
 }
 

@@ -42,9 +42,36 @@ int floorDiv(int a, int b) {
     return a >= 0 ? a / b : -((-a + b - 1) / b);
 }
 
+// The view looks this far ahead across, once the player has faced the other way this long.
+constexpr int kLead = 3 * kTileSize;
+constexpr int kLeadTurn = 24;
+// Falling at least this fast (units a tick), the view leads down until this much shows below the feet.
+constexpr int kFastFall = 2 * kUnit;
+constexpr int kFallShows = 4 * kTileSize;
+
+// Whether a timed switch or plate shows off for now: blinking while its time runs, quicker in its last second.
+bool blinkedOff(int timer) {
+    return timer > 0 && timer / (timer <= kTicksPerSecond ? 4 : 15) % 2 == 1;
+}
+
+// The farthest the frames' pixels go from their handles, any way, flipped or not.
+int frameReach(const SpriteFrames &frames) {
+    int reach = 0;
+    for (const auto &[name, f] : frames)
+        reach = std::max(
+            {reach, std::abs(f.handleX), std::abs(f.w - f.handleX), std::abs(f.handleY), std::abs(f.h - f.handleY)});
+    return reach;
+}
+
+// A step of an eased move: an eighth of the way, from 1 to 3 pixels.
+int ease(int value, int target) {
+    const int step = std::clamp(std::abs(target - value) / 8, 1, 3);
+    return value < target ? std::min(value + step, target) : std::max(value - step, target);
+}
+
 } // namespace
 
-Art::Art() : _tiles(builtinTiles()) {
+Art::Art() : _tiles(builtinTiles()), _reach(frameReach(builtinSprites().frames)) {
 }
 
 std::vector<std::string> Art::load(const std::filesystem::path &gameDir) {
@@ -54,6 +81,7 @@ std::vector<std::string> Art::load(const std::filesystem::path &gameDir) {
     _ownTiles = false;
     _tilesProblem.clear();
     _sprites = {};
+    _reach = frameReach(builtinSprites().frames);
     _backdrops.clear();
     std::string problem;
     image::Image tiles;
@@ -90,6 +118,7 @@ std::vector<std::string> Art::load(const std::filesystem::path &gameDir) {
             _sprites.frames.clear();
         } else {
             _sprites.image = std::move(sprites);
+            _reach = std::max(_reach, frameReach(_sprites.frames));
         }
     } else if (!problem.empty()) {
         problems.push_back(problem);
@@ -97,7 +126,7 @@ std::vector<std::string> Art::load(const std::filesystem::path &gameDir) {
     return problems;
 }
 
-const SpriteFrame *Art::frame(const std::string &name, const image::Image **image) const {
+const SpriteFrame *Art::frame(std::string_view name, const image::Image **image) const {
     if (const SpriteFrame *own = _sprites.find(name)) {
         *image = &_sprites.image;
         return own;
@@ -155,7 +184,7 @@ void drawTile(Surface &s, const TileSet &tiles, uint16_t tile, int x, int y, int
                     y, false, scale);
 }
 
-bool drawSprite(Surface &s, const Art &art, const std::string &name, int x, int y, bool flip, int scale) {
+bool drawSprite(Surface &s, const Art &art, std::string_view name, int x, int y, bool flip, int scale) {
     const image::Image *image = nullptr;
     const SpriteFrame *f = art.frame(name, &image);
     if (!f)
@@ -176,19 +205,33 @@ void Camera::follow(const World &world, int viewW, int viewH, bool snap) {
         x = px - viewW / 2;
         y = py - viewH / 2;
     } else {
-        // Across, the player stays in the middle fifth; up and down, the
-        // view settles on them once they stand, and only a big jump or fall
-        // moves it before.
+        // Across, a point ahead of the player stays in the middle fifth; up
+        // and down, the view settles on them once they stand, and only a big
+        // jump or fall moves it before.
         const int left = viewW * 2 / 5;
         const int right = viewW * 3 / 5;
+        // Turning back and forth quicker than kLeadTurn leaves the lead where it is.
+        if (snap || p.dir == leadDir) {
+            turned = 0;
+        } else if (++turned >= kLeadTurn) {
+            leadDir = p.dir;
+            turned = 0;
+        }
+        lead = ease(lead, leadDir * kLead);
+        const bool fast = (p.state == PlayerState::kAir || p.state == PlayerState::kPogo) && p.vy >= kFastFall;
+        fall = ease(fall, fast ? std::max(0, viewH * 17 / 20 - (viewH - kFallShows)) : 0);
         if (snap) {
-            x = px - viewW / 2;
+            leadDir = p.dir;
+            lead = leadDir * kLead;
+            fall = 0;
+            x = px + lead - viewW / 2;
             y = py - viewH * 3 / 5 + p.look;
         }
-        if (px < x + left)
-            x = px - left;
-        if (px > x + right)
-            x = px - right;
+        const int ahead = px + lead;
+        if (ahead < x + left)
+            x = ahead - left;
+        if (ahead > x + right)
+            x = ahead - right;
         const bool standing = p.state == PlayerState::kGround || p.state == PlayerState::kPole ||
                               p.state == PlayerState::kHang || p.state == PlayerState::kClimb;
         if (standing) {
@@ -199,8 +242,9 @@ void Camera::follow(const World &world, int viewW, int viewH, bool snap) {
         const int head = py - pixels(kPlayerHeight);
         if (head < y + viewH / 5)
             y = head - viewH / 5;
-        if (py > y + viewH * 17 / 20)
-            y = py - viewH * 17 / 20;
+        const int bottom = viewH * 17 / 20 - fall;
+        if (py > y + bottom)
+            y = py - bottom;
     }
     const int levelW = level.width * kTileSize;
     const int levelH = level.height * kTileSize;
@@ -208,47 +252,98 @@ void Camera::follow(const World &world, int viewW, int viewH, bool snap) {
     y = levelH <= viewH ? (levelH - viewH) / 2 : std::clamp(y, 0, levelH - viewH);
 }
 
-std::string actorFrame(const Actor &a, uint64_t ticks) {
-    const auto two = [&](const char *base, int every) {
-        return std::string(base) + char('0' + int(ticks / uint64_t(every) % 2));
-    };
+namespace {
+
+// Frames that take turns, by their number.
+using Two = std::array<std::string_view, 2>;
+constexpr Two kDropFrames = {"item.drop0", "item.drop1"};
+constexpr Two kGoalFrames = {"item.goal0", "item.goal1"};
+constexpr Two kShotFrames = {"shot0", "shot1"};
+constexpr Two kDartFrames = {"dart0", "dart1"};
+constexpr Two kDartDownFrames = {"dart.v0", "dart.v1"};
+constexpr Two kWalkerFrames = {"walker0", "walker1"};
+constexpr Two kFlyerFrames = {"flyer0", "flyer1"};
+constexpr Two kChargerFrames = {"charger0", "charger1"};
+constexpr Two kChargingFrames = {"charger.run0", "charger.run1"};
+constexpr Two kGuardFrames = {"guard0", "guard1"};
+constexpr Two kTeleportFrames = {"teleport0", "teleport1"};
+constexpr std::string_view kStarFrames[] = {"stars0", "stars1", "stars2"};
+
+// A frame for each key colour, as "<base><colour>".
+using ByColour = std::array<std::string, kKeyColors>;
+ByColour framesByColour(const char *base) {
+    ByColour out;
+    for (int c = 0; c < kKeyColors; ++c)
+        out[size_t(c)] = std::string(base) + kKeyColorNames[c];
+    return out;
+}
+const ByColour kKeyFrames = framesByColour("item.key.");
+const ByColour kHolderFrames = framesByColour("holder.");
+const ByColour kEmptyHolderFrames = framesByColour("holder.empty.");
+
+std::string_view pointsFrame(int value) {
+    switch (value) {
+    case 100:
+        return "item.100";
+    case 200:
+        return "item.200";
+    case 500:
+        return "item.500";
+    case 1000:
+        return "item.1000";
+    case 2000:
+        return "item.2000";
+    case 5000:
+        return "item.5000";
+    default:
+        return {};
+    }
+}
+
+} // namespace
+
+std::string_view actorFrame(const Actor &a, uint64_t ticks) {
+    const auto two = [&](const Two &frames, int every) { return frames[size_t(ticks / uint64_t(every) % 2)]; };
+    const auto colour = [](int c) { return size_t(std::clamp(c, 0, kKeyColors - 1)); };
     switch (a.type) {
     case ActorType::kItem:
         switch (ItemKind(a.kind)) {
         case ItemKind::kPoints:
-            return "item." + std::to_string(a.value);
+            return pointsFrame(a.value);
         case ItemKind::kDrop:
-            return two("item.drop", 12);
+            return two(kDropFrames, 12);
         case ItemKind::kLife:
             return "item.life";
         case ItemKind::kAmmo:
             return "item.ammo";
         case ItemKind::kKey:
-            return std::string("item.key.") + kKeyColorNames[std::clamp(a.value, 0, kKeyColors - 1)];
+            return kKeyFrames[colour(a.value)];
         case ItemKind::kGoal:
-            return two("item.goal", 15);
+            return two(kGoalFrames, 15);
         }
         return {};
     case ActorType::kShot:
-        return two("shot", 4);
+        return two(kShotFrames, 4);
     case ActorType::kDart:
-        return a.dy != 0 ? two("dart.v", 6) : two("dart", 6);
+        return a.dy != 0 ? two(kDartDownFrames, 6) : two(kDartFrames, 6);
     case ActorType::kZap:
         return a.timer > 5 ? "zap0" : "zap1";
     case ActorType::kWalker:
-        return a.state == kStunned ? "walker.stun" : two("walker", 8);
+        return a.state == kStunned ? "walker.stun" : two(kWalkerFrames, 8);
     case ActorType::kHopper:
         return a.state == kStunned ? "hopper.stun" : a.ground ? "hopper0" : "hopper1";
     case ActorType::kFlyer:
-        return a.state == kStunned ? "flyer.stun" : two("flyer", 6);
+        return a.state == kStunned ? "flyer.stun" : two(kFlyerFrames, 6);
     case ActorType::kCharger:
-        return a.state == kStunned ? "charger.stun" : a.state == kCharging ? two("charger.run", 4) : two("charger", 8);
+        return a.state == kStunned    ? "charger.stun"
+               : a.state == kCharging ? two(kChargingFrames, 4)
+                                      : two(kChargerFrames, 8);
     case ActorType::kDropper:
         return a.state == kStunned                         ? "dropper.stun"
                : a.state == kHanging || a.state == kRising ? "dropper0"
                                                            : "dropper1";
     case ActorType::kGuard:
-        return a.state == kPaused ? "guard0" : two("guard", 8);
+        return a.state == kPaused ? "guard0" : two(kGuardFrames, 8);
     case ActorType::kShooter:
         return a.dy < 0 ? "shooter.up" : a.dy > 0 ? "shooter.down" : "shooter";
     case ActorType::kPlatform:
@@ -256,9 +351,11 @@ std::string actorFrame(const Actor &a, uint64_t ticks) {
     case ActorType::kFallPlatform:
         return "fallplat";
     case ActorType::kSwitch:
-        return a.on ? "switch.on" : "switch.off";
+        return a.on && !blinkedOff(a.timer) ? "switch.on" : "switch.off";
+    case ActorType::kPlate:
+        return a.on || (a.timer > 0 && !blinkedOff(a.timer)) ? "plate.down" : "plate.up";
     case ActorType::kHolder:
-        return a.on ? std::string("holder.") + kKeyColorNames[std::clamp(a.kind, 0, kKeyColors - 1)] : "holder.empty";
+        return a.on ? kHolderFrames[colour(a.kind)] : kEmptyHolderFrames[colour(a.kind)];
     case ActorType::kCheckpoint:
         return a.on ? "checkpoint.on" : "checkpoint.off";
     case ActorType::kSign:
@@ -268,7 +365,7 @@ std::string actorFrame(const Actor &a, uint64_t ticks) {
     case ActorType::kEntrance:
         return a.on ? "entrance" : "entrance.done";
     case ActorType::kTeleport:
-        return two("teleport", 10);
+        return two(kTeleportFrames, 10);
     default:
         return {};
     }
@@ -325,6 +422,7 @@ bool drawnBehind(ActorType type) {
     case ActorType::kCheckpoint:
     case ActorType::kSign:
     case ActorType::kSwitch:
+    case ActorType::kPlate:
     case ActorType::kHolder:
     case ActorType::kEntrance:
     case ActorType::kTeleport:
@@ -364,27 +462,59 @@ void drawBeam(Surface &s, const Box &beam, int camX, int camY, uint64_t ticks) {
     }
 }
 
-void drawActor(Surface &s, const Art &art, const Actor &a, uint64_t ticks, int camX, int camY) {
-    const std::string name = actorFrame(a, ticks);
+// A key colour's symbol centred on (cx, cy), with a black edge, over a game's own art, which may tell its colours
+// apart by nothing else; `hollow` (an empty holder's) its outline alone, as the engine's own empty holders have it.
+void drawKeySymbol(Surface &s, int colour, int cx, int cy, bool hollow) {
+    const Color light = artColor("RBGY"[colour]);
+    const Color black = artColor('k');
+    const auto in = [&](int x, int y) { return inKeySymbol(colour, x, y); };
+    const int left = cx - kKeySymbolSize / 2;
+    const int top = cy - kKeySymbolSize / 2;
+    for (int y = -1; y <= kKeySymbolSize; ++y)
+        for (int x = -1; x <= kKeySymbolSize; ++x) {
+            const bool inner = in(x - 1, y) && in(x + 1, y) && in(x, y - 1) && in(x, y + 1);
+            if (in(x, y))
+                canvas::fill(s, left + x, top + y, 1, 1, hollow && inner ? black : light);
+            else if (in(x - 1, y) || in(x + 1, y) || in(x, y - 1) || in(x, y + 1) || in(x - 1, y - 1) ||
+                     in(x + 1, y - 1) || in(x - 1, y + 1) || in(x + 1, y + 1))
+                canvas::fill(s, left + x, top + y, 1, 1, black);
+        }
+}
+
+void drawActor(Surface &s, const Art &art, const Actor &a, uint64_t ticks, int camX, int camY, bool keySymbols) {
+    std::string_view name = actorFrame(a, ticks);
     if (name.empty())
+        return;
+    // A game with its own empty holder, but none for the colour, has it for every colour.
+    const bool holder = a.type == ActorType::kHolder;
+    if (holder && !a.on && !art.ownFrame(name) && art.ownFrame("holder.empty"))
+        name = "holder.empty";
+    const image::Image *image = nullptr;
+    const SpriteFrame *f = art.frame(name, &image);
+    if (!f)
         return;
     int y = a.y;
     // The small ones are placed by their middle.
     if (a.type == ActorType::kShot || a.type == ActorType::kDart || a.type == ActorType::kZap)
         y -= a.height / 2;
     const bool flip = a.type == ActorType::kShooter ? a.dx < 0 : a.dir < 0;
-    drawSprite(s, art, name, pixels(a.x) - camX, pixels(y) - camY, flip);
+    const int left = pixels(a.x) - camX - (flip ? f->w - f->handleX : f->handleX);
+    const int top = pixels(y) - camY - f->handleY;
+    canvas::picture(s, *image, f->x, f->y, f->w, f->h, left, top, flip);
     if (a.state == kStunned &&
         (a.type == ActorType::kWalker || a.type == ActorType::kHopper || a.type == ActorType::kFlyer ||
-         a.type == ActorType::kCharger || a.type == ActorType::kDropper)) {
-        const std::string stars = "stars" + std::to_string(ticks / 6 % 3);
-        drawSprite(s, art, stars, pixels(a.x) - camX, pixels(a.y - a.height) - camY - 1);
-    }
+         a.type == ActorType::kCharger || a.type == ActorType::kDropper))
+        drawSprite(s, art, kStarFrames[ticks / 6 % 3], pixels(a.x) - camX, pixels(a.y - a.height) - camY - 1);
+    // The engine's own gems and holders have their symbols drawn in.
+    const bool key = a.type == ActorType::kItem && ItemKind(a.kind) == ItemKind::kKey;
+    if (keySymbols && (key || holder) && art.ownFrame(name))
+        drawKeySymbol(s, std::clamp(key ? a.value : a.kind, 0, kKeyColors - 1), left + f->w / 2, top + f->h / 2,
+                      holder && !a.on);
 }
 
 } // namespace
 
-void drawWorld(Surface &s, const World &world, const Art &art, const Camera &camera) {
+void drawWorld(Surface &s, const World &world, const Art &art, const Camera &camera, bool keySymbols) {
     const Level &level = world.level();
     const TileSet &tiles = art.tiles();
     const uint64_t ticks = world.ticks();
@@ -414,16 +544,32 @@ void drawWorld(Surface &s, const World &world, const Art &art, const Camera &cam
     };
     tilesPass(false);
 
+    // Whether a box, in pixels, comes within `margin` of the view.
+    const auto near = [&](int left, int top, int right, int bottom, int margin) {
+        return right + margin >= camera.x && left - margin < camera.x + s.w && bottom + margin >= camera.y &&
+               top - margin < camera.y + s.h;
+    };
+    // Any frame's pixels, and the stars over a stunned one's head, are within reach of its handle, which is
+    // between the actor's feet and the top of its box; a key symbol drawn over one spreads past its middle.
+    const int reach = art.reach() + kKeySymbolSize;
+    const auto inView = [&](const Actor &a) {
+        const int x = pixels(a.x);
+        return near(x, pixels(a.y - a.height) - 1, x, pixels(a.y), reach);
+    };
     const auto &actors = world.actors();
     for (const Actor &a : actors)
-        if (a.alive && drawnBehind(a.type))
-            drawActor(s, art, a, ticks, camera.x, camera.y);
+        if (a.alive && drawnBehind(a.type) && inView(a))
+            drawActor(s, art, a, ticks, camera.x, camera.y, keySymbols);
+    // A beam's zigzag goes a few pixels past its box.
     for (const Actor &a : actors)
-        if (a.alive && a.type == ActorType::kZapper && world.zapperLit(a))
-            drawBeam(s, World::beamBox(a), camera.x, camera.y, ticks);
+        if (a.alive && a.type == ActorType::kZapper && world.zapperLit(a)) {
+            const Box beam = World::beamBox(a);
+            if (near(pixels(beam.left), pixels(beam.top), pixels(beam.right), pixels(beam.bottom), 8))
+                drawBeam(s, beam, camera.x, camera.y, ticks);
+        }
     for (const Actor &a : actors)
-        if (a.alive && !drawnBehind(a.type) && a.type != ActorType::kZap && a.type != ActorType::kPopup)
-            drawActor(s, art, a, ticks, camera.x, camera.y);
+        if (a.alive && !drawnBehind(a.type) && a.type != ActorType::kZap && a.type != ActorType::kPopup && inView(a))
+            drawActor(s, art, a, ticks, camera.x, camera.y, keySymbols);
 
     const Player &p = world.player();
     const std::string frame = playerFrame(p);
@@ -435,11 +581,23 @@ void drawWorld(Surface &s, const World &world, const Art &art, const Camera &cam
     }
 
     tilesPass(true);
+    // A game's own door tiles, which the engine can't see into, have the symbol on each tile while shut.
+    const bool doorSymbols = keySymbols && art.ownTiles();
     for (const Actor &a : actors) {
         if (!a.alive)
             continue;
-        if (a.type == ActorType::kZap)
-            drawActor(s, art, a, ticks, camera.x, camera.y);
+        if (doorSymbols && a.type == ActorType::kDoor && a.on && a.kind >= 0 && a.kind < kKeyColors) {
+            const Box box = a.box();
+            for (int ty = 0; ty < a.areaH; ++ty)
+                for (int tx = 0; tx < a.areaW; ++tx) {
+                    const int x = pixels(box.left) + tx * kTileSize - camera.x + kTileSize / 2;
+                    const int y = pixels(box.top) + ty * kTileSize - camera.y + kTileSize / 2;
+                    if (x > -kTileSize && x < s.w + kTileSize && y > -kTileSize && y < s.h + kTileSize)
+                        drawKeySymbol(s, a.kind, x, y, false);
+                }
+        }
+        if (a.type == ActorType::kZap && inView(a))
+            drawActor(s, art, a, ticks, camera.x, camera.y, keySymbols);
         if (a.type == ActorType::kPopup) {
             const std::string points = std::to_string(a.value);
             canvas::shadowText(s, pixels(a.x) - camera.x - canvas::textWidth(points) / 2, pixels(a.y) - camera.y - 9,

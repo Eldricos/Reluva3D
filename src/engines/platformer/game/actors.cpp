@@ -87,6 +87,8 @@ void World::spawn(const LevelObject &o, int index, const std::set<std::string> &
         a.height = height * kUnit;
         a.homeX = a.x;
         a.homeY = a.y;
+        // Its spec has no stomp: a level's line can't give it one.
+        a.stomp = type != ActorType::kGuard && objectProp(o, "stomp") == "on";
     };
     const std::string &type = o.type;
     if (type == "points") {
@@ -152,6 +154,15 @@ void World::spawn(const LevelObject &o, int index, const std::set<std::string> &
     } else if (type == "switch") {
         a.type = ActorType::kSwitch;
         a.on = false;
+        const std::string by = objectProp(o, "by");
+        a.kind = by == "shot" ? kByShot : by == "either" ? kByUp | kByShot : kByUp;
+        a.value = objectNumber(o, "ticks");
+    } else if (type == "plate") {
+        a.type = ActorType::kPlate;
+        a.halfWidth = 7 * kUnit;
+        a.height = 6 * kUnit;
+        a.on = false;
+        a.value = objectNumber(o, "ticks");
     } else if (type == "bridge") {
         area(ActorType::kBridge);
         for (int ty = o.y; ty < o.y + a.areaH; ++ty)
@@ -229,6 +240,107 @@ void World::work(const std::string &target) {
     }
 }
 
+void World::hold(const std::string &target) {
+    Actor *a = findById(target);
+    // Only the first switches it, so that two plates or timed switches on one target don't undo each other.
+    if (a && a->holds++ == 0) {
+        a->heldFrom = a->on;
+        work(target);
+    }
+}
+
+void World::release(const std::string &target) {
+    Actor *a = findById(target);
+    if (!a || a->holds == 0 || --a->holds > 0 || a->on == a->heldFrom)
+        return;
+    // Back as it was when first held, whatever a plain switch did to it meanwhile; an opened door stays open.
+    if (a->type == ActorType::kBridge)
+        setBridge(*a, a->heldFrom);
+    else if (a->type == ActorType::kPlatform || a->type == ActorType::kZapper)
+        a->on = a->heldFrom;
+}
+
+void World::workSwitch(Actor &a) {
+    sound(Sfx::kSwitch);
+    if (a.value <= 0) {
+        a.on = !a.on;
+        work(a.target);
+        return;
+    }
+    // Timed and on already, its time starts again.
+    a.timer = a.value;
+    if (!a.on) {
+        a.on = true;
+        hold(a.target);
+    }
+}
+
+void World::tickSwitch(Actor &a) {
+    if (a.timer <= 0)
+        return;
+    tickTime(a.timer);
+    if (--a.timer > 0)
+        return;
+    if (wouldTrap(a.target)) {
+        a.timer = 1;
+        return;
+    }
+    a.on = false;
+    sound(Sfx::kSwitch);
+    release(a.target);
+}
+
+void World::tickPlate(Actor &a) {
+    if (standsOn(a)) {
+        if (!a.on) {
+            a.on = true;
+            a.timer = 0;
+            sound(Sfx::kSwitch);
+            // Pressed again before its time ran out, its target is still switched.
+            if (a.state == 0) {
+                a.state = 1;
+                hold(a.target);
+            }
+        }
+        return;
+    }
+    if (a.on) {
+        a.on = false;
+        a.timer = a.value;
+    } else if (a.timer > 0) {
+        tickTime(a.timer);
+        --a.timer;
+    }
+    if (a.state != 0 && a.timer == 0 && !wouldTrap(a.target)) {
+        a.state = 0;
+        sound(Sfx::kSwitch);
+        release(a.target);
+    }
+}
+
+bool World::standsOn(const Actor &plate) const {
+    const Box box = plate.box();
+    if (_player.state == PlayerState::kGround && _player.box().overlaps(box))
+        return true;
+    for (const Actor &e : _actors)
+        if (e.alive && e.state == kStunned && e.ground && isEnemy(e.type) && e.box().overlaps(box))
+            return true;
+    return false;
+}
+
+bool World::wouldTrap(const std::string &target) {
+    // A bridge switched back on doesn't bring its tiles back over the player: it waits till they're clear.
+    const Actor *a = findById(target);
+    return a && a->type == ActorType::kBridge && a->holds == 1 && a->heldFrom && !a->on &&
+           a->box().overlaps(_player.box());
+}
+
+void World::tickTime(int left) {
+    // Each half second, and quicker in the last.
+    if (left % (left <= kTicksPerSecond ? 10 : 30) == 0)
+        sound(Sfx::kTick);
+}
+
 void World::setBridge(Actor &a, bool on) {
     const Box box = a.box();
     const int left = box.left >> 8;
@@ -269,6 +381,12 @@ void World::tickActor(size_t index) {
     case ActorType::kPlatform:
     case ActorType::kFallPlatform:
         tickPlatform(a, int(index));
+        break;
+    case ActorType::kSwitch:
+        tickSwitch(a);
+        break;
+    case ActorType::kPlate:
+        tickPlate(a);
         break;
     default:
         if (isEnemy(a.type))
@@ -487,11 +605,18 @@ void World::tickShot(Actor &a) {
             hit = cy >= ty * kTileUnits + slopeHeight(info.slope, px) * kUnit;
         }
         if (!hit && a.type == ActorType::kShot) {
-            for (Actor &e : _actors)
-                if (e.alive && isEnemy(e.type) && e.box().overlaps(a.box()) && hitEnemy(e)) {
+            for (Actor &e : _actors) {
+                if (!e.alive || !e.box().overlaps(a.box()))
+                    continue;
+                if (e.type == ActorType::kSwitch && (e.kind & kByShot)) {
+                    workSwitch(e);
                     hit = true;
-                    break;
+                } else {
+                    hit = isEnemy(e.type) && hitEnemy(e);
                 }
+                if (hit)
+                    break;
+            }
         }
         if (!hit && (a.y < 0 || a.y - a.height > _level.height * kTileUnits))
             a.alive = false;

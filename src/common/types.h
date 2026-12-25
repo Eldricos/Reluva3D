@@ -43,6 +43,9 @@ struct Color {
     uint8_t r = 0;
     uint8_t g = 0;
     uint8_t b = 0;
+
+    /** Equal when every channel is. */
+    bool operator==(const Color &) const = default;
 };
 
 /** How a Surface's pixels are stored. */

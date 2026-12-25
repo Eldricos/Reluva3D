@@ -13,7 +13,7 @@ game without one. The screen is 320 x 200, scaled to the window.
 ### The title screen
 
 Bands of sky over a strip of ground, or the game's `title.png` where it
-has one; over it the game's title, large, "by" its author, the hero and
+has one, from the screen's top left (320 x 200 fills it); over it the game's title, large, "by" its author, the hero and
 a walker, and "Press a Key", blinking once a second. Game.ini's
 `title_music` plays.
 
@@ -23,10 +23,11 @@ a walker, and "Press a Key", blinking once a second. Game.ini's
 |---|---|
 | Return to Game | Back to the game, while one is going |
 | New Game | Easy, Normal or Hard ([objects.md](objects.md#every-object)) |
-| Load Game | The six saved games, by name |
+| Load Game | The six saved games ([below](#saved-games)) |
 | Save Game | While a game is going: a slot, then a name |
-| Options | Sound, Music and Score Box, each on or off, kept between games |
-| Story | The game's `story.txt` |
+| Options | Sound, music, the score box, the game's speed and its help ([below](#options)) |
+| Controls | What each action is bound to now ([below](#controls)) |
+| Story | The game's `story.txt`; not there for a game without one, or with an empty one |
 | High Scores | The table |
 | Level Editor | The editor ([editor.md](editor.md)), unless game.ini's `editor=0` |
 | End Game | Back to the title, after asking |
@@ -34,6 +35,42 @@ a walker, and "Press a Key", blinking once a second. Game.ini's
 
 Up and down move through it, repeating while held; Enter picks, Esc goes
 back. Esc in play opens it. The item chosen has a drop beside it.
+
+### Options
+
+| Item | Values | What |
+|---|---|---|
+| Sound | Off, 25%, 50%, 75%, 100% | How loud the sound effects are |
+| Music | Off, 25%, 50%, 75%, 100% | How loud the music is; Off stops it |
+| Score Box | On, Off | The score box in play |
+| Game Speed | 100%, 85%, 70% | Ticks a second: 60, 51 or 42 |
+| Lives Never Run Out | Off, On | The last life is kept |
+| Key Symbols | On, Off | Each key colour's symbol over a game's own gems, holders and doors |
+
+Left and Right step an item down or up, stopping at its ends; Enter steps
+it up, and from the last value round to the first. Each change is kept
+at once, in the game's `settings.ini` ([sav.md](../formats/sav.md#settingsini)),
+for the next time it's played.
+
+Game Speed slows the clock, and nothing else: each tick is the same, the
+jumps as high and the timers as many ticks long, so a level plays the
+same tick by tick, only slower.
+
+Lives Never Run Out keeps a life that would end the game: the player goes
+on with one. From then on the game is helped, saved games of it too, and
+its score is kept out of the high scores: at its end, won or lost, a
+message says so, with the score, in place of the name asked for.
+
+Key Symbols is for a game with its own art, whose key gems, holders and
+door tiles may differ by colour alone: red's symbol is a disc, blue's a
+square, green's a triangle and yellow's a diamond, drawn with a black
+edge in the middle of each gem, holder (only its outline while it's
+empty) and tile of a closed door. The engine's own art has the shapes in
+it ([art.md](art.md#key-colours)), and nothing is drawn over it.
+
+Neither the speed nor the help is a launcher option: the game's Options
+set them, while it's being played, and a launcher option would be a
+second place for the same setting, the two able to disagree.
 
 ### Playing
 
@@ -67,9 +104,11 @@ which leaves any game being played.
 ### Finishing
 
 An exit goes back to the map, the level marked done; in a game without a
-map, to the level's `next`. A level with `final=1`, or collecting
-game.ini's `goal_count` goal items, wins: the game's `ending.txt` (or "Well
-done"), then the high scores. So does an exit with no map and no `next`.
+map, to the level's `next`. A level with `final=1` finished, or any level
+finished with game.ini's `goal_count` goal items collected, wins: the game's `ending.txt` (or "Well
+done"), then the high scores. An exit with no map and no `next` wins as
+well, with "Well done" and not `ending.txt`; Check says so
+([objects.md](objects.md#checking-a-game)).
 A map or `next` level that can't be read is no win: a message names it
 ("The level caves.lvl can't be read."), and the game goes back to the
 title.
@@ -83,13 +122,25 @@ takes the name once one is typed; Esc puts "Player".
 ### Saved games
 
 Six slots, each with a name typed as it's saved (the slot's own name
-offered, or for an empty slot the level's or map's, replaced by the first
-key typed; Enter on no name does nothing). Saved on the map, a game goes
-on from there, unless the map has changed since so that the spot is
-outside it or in a wall: then from the map's start. Saved in a level, it
-goes on from the level's start, as the player came into it
-([sav.md](../formats/sav.md)). The launcher's Continue Game lists the
-same saves.
+offered, "Saved Game" for a used slot without one, or for an empty slot
+the name of the level or map played, replaced by the first key typed;
+Enter on no name does nothing). Load Game and Save Game show each used
+slot's name, and the date and time it was saved, and under it the level
+or map it was saved in, its difficulty and score: "Cave Mouth, Hard,
+score 1200". A place too long for the panel is shortened and ended with
+"...", so that the difficulty and the score show. An empty slot is
+"Empty".
+
+Saving into a used slot asks first, "Save Over This Saved Game?", and
+loading while a game is going, "Load It and End This Game?"; No, the
+first offered, or Esc, goes back to the slots.
+
+Saved on the map, a game goes on from there, unless the map has changed
+since so that the spot is outside it or in a wall: then from the map's
+start. Saved in a level, it goes on from the level's start, as the player
+came into it ([sav.md](../formats/sav.md)). The launcher's Continue Game
+lists the same saves, each as its name and the same detail ("Before the
+cave: Cave Mouth, Hard, score 1200"), beside its date.
 
 ### Controls
 
@@ -97,6 +148,12 @@ The keys are the launcher's to change, in two sets: playing (left,
 right, up, down, jump, pogo, shoot, status, menu) and menus (up, down,
 left, right, accept, back). Their defaults are in the engine's README
 ([Using it](../README.md#using-it)).
+
+The main menu's Controls lists them as they're bound now, under "Playing"
+and "In the Menus": each action, then its keys and buttons by name
+("Left Arrow", "Pad A", "Stick Left", "Left Click"), as many to a line as
+fit and the rest under them, or "Not Bound". Up and down read on, as the
+story does.
 
 ## In Reluva
 
@@ -123,4 +180,14 @@ goes by the clock, the same at any frame rate.
   load a map spot that's no longer there, finish a level whose map or
   next level can't be read, step the screens at 30 and at 240 frames a
   second, press keys for less than a tick, lose every life after a
-  checkpoint with Try Again, and press Enter on an empty name.
+  checkpoint with Try Again, and press Enter on an empty name. Others
+  read the Controls page with the launcher's bindings and without, look
+  for Story with and without `story.txt`, step Sound and Music and see
+  the sound player's volumes and `settings.ini` follow (the mixer's
+  follow them in `platformer.unit.formats`), walk the same way tick by tick
+  at each speed with the ticks a second as they should be, lose every
+  life with Lives Never Run Out and see no name asked for, save over a
+  game, answering No and then Yes, load over one, and see a place too
+  long for its slot shortened. The unit tests read `settings.ini` with
+  and without its volume keys, and draw key gems,
+  holders and doors of a game's own art with Key Symbols on and off.

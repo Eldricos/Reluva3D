@@ -31,12 +31,17 @@ One `[saved game]` section:
 | `level` | The level the player is in: going on starts it again |
 | `done` | The levels finished, between commas |
 | `taken` | Goal items collected, each `<level>#<x>,<y>`, the goal's tile, between spaces |
+| `place` | The name of the level or map it was saved in, as the menus and the launcher show it |
+| `assisted` | `1` when Lives Never Run Out has kept the game going, so that its score goes in no high-score table; `0` |
 | `saved` | When, in seconds since 1970, for the launcher's list |
 
 A saved game needs a `map` or a `level`; one with neither, or a value it
-can't have (a number out of its range, or a level named as the game
-doesn't take names, [lvl.md](lvl.md#overview)), isn't one. The name is
-kept to its first 40 characters.
+can't have (a number out of its range, `assisted` other than `0` or `1`,
+or a level named as the game doesn't take names, [lvl.md](lvl.md#overview)),
+isn't one. The name and the place are kept to their first 40 characters,
+as they're written and as they're read, cut between characters, not in
+one. A save without `place` is shown with its level's file name, or its
+map's; one without `assisted` wasn't helped.
 
 ### scores.txt
 
@@ -46,8 +51,22 @@ that can't be read is left out.
 
 ### settings.ini
 
-A `[preferences]` section: `sound`, `music` and `score_box`, each `0` or
-`1`.
+A `[preferences]` section:
+
+| Key | What |
+|---|---|
+| `sound_volume`, `music_volume` | 0, 25, 50, 75 or 100, in percent; 0 is Off |
+| `score_box` | `1` shown, `0` not |
+| `game_speed` | 100, 85 or 70, in percent |
+| `endless_lives` | `1` Lives Never Run Out on, `0` off |
+| `key_symbols` | `1` Key Symbols on, `0` off |
+
+All of them are written each time one changes. A volume between the
+levels is taken as the nearest (from 13 to 37, 25); one out of 0 to 100,
+or a speed or a flag that isn't one of these, leaves the default: the
+volumes 100, the score box and Key Symbols on, the speed 100 and Lives
+Never Run Out off. `sound` and `music`, each `0` or `1`, are read as Off
+and 100% where there's no `sound_volume` or `music_volume`.
 
 ## Behaviour
 
@@ -58,7 +77,8 @@ Saved in a level, it goes on from that level's start with what the player
 had when they came in
 ([front-end.md](../systems/front-end.md#saved-games)). The launcher's
 Continue Game lists a saved game only while its map or level is still in
-the game.
+the game, as its name (or "Saved Game") and, after a colon, its place,
+difficulty and score: "Before the cave: Cave Mouth, Hard, score 1200".
 
 ## In Reluva
 
@@ -72,5 +92,9 @@ written to a new file and then put in place. `savedGames`
 
 - **Where the facts come from:** the engine's own design.
 - **How it was checked:** `platformer.unit.formats` writes and reads back
-  a saved game and the scores; `platformer.unit.detection` lists saves as
-  the launcher does; the engine test saves from the menu and goes on with it.
+  a saved game, with and without `place` and `assisted`, and the scores,
+  and writes settings.ini and reads it back, reads one with the old
+  `sound` and `music`, one with a volume between the levels and one with
+  values it can't have; `platformer.unit.detection` lists saves as the
+  launcher does; the engine test saves from the menu and goes on with it,
+  and sees settings.ini written from Options.

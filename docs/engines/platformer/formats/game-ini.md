@@ -33,7 +33,7 @@ no comment but its own first line.
 | `extra_life` | A life each time the score passes a multiple of this, up to 100000000; 0 for none | 20000 |
 | `drops_for_life` | A life for collecting this many drops, up to 10000; 0 for none | 100 |
 | `ammo` | Shots at the start, 0 to 99 | 5 |
-| `goal_count` | Goal items that win the game once all are collected, up to 1000; 0: the levels win it | 0 |
+| `goal_count` | Goal items that win the game, up to 1000: a level left by its exit with all of them collected wins it; 0: the levels win it | 0 |
 | `goal_name` | What the goal items are called in the status window | goal items |
 | `title_music`, `map_music` | `.mid` files in `music/` for the title screen and the world map | None |
 | `editor` | `0` keeps the Level Editor out of the main menu | `1` |
@@ -54,6 +54,8 @@ in units (a sixteenth of a pixel) and ticks (a sixtieth of a second):
 | `air` | How quickly the speed changes in the air | 2 | 1-256 |
 | `jump` | Speed up, jumping | 56 | 1-512 |
 | `jump_hold` | The longest a held jump keeps that speed, in ticks | 10 | 0-120 |
+| `coyote` | Ticks after walking off an edge in which jump still jumps; 0 for none | 6 | 0-60 |
+| `jump_buffer` | Ticks before landing in which a jump pressed in the air jumps on landing; 0 for none | 6 | 0-60 |
 | `gravity` | Added to the speed down each tick | 4 | 1-64 |
 | `max_fall` | The fastest fall | 72 | 1-256 |
 | `pogo` | A bounce on the pogo stick | 52 | 1-512 |
@@ -65,6 +67,8 @@ in units (a sixteenth of a pixel) and ticks (a sixtieth of a second):
 | `shot_ticks` | The longest a shot flies | 90 | 1-600 |
 
 A value out of its range, or not a number, refuses the file, with its line.
+The editor writes only those whose value isn't the default, and no
+`[player]` when none is.
 
 ## In Reluva
 

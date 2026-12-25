@@ -27,14 +27,26 @@ constexpr int kScreenW = 320;
 constexpr int kScreenH = 200;
 ///@}
 
-/** The player's own choices, kept in the game's save folder. */
+/** The game speeds Options offers, in percent of the ticks a second, slowest first. */
+constexpr int kGameSpeeds[] = {70, 85, 100};
+
+/** The player's own choices (the main menu's Options), kept in the game's save folder. */
 struct Preferences {
-    bool sound = true;
-    bool music = true;
+    int soundVolume = 100; // percent, in steps of 25; 0 is off
+    int musicVolume = 100;
     bool scoreBox = true;
+    int speed = 100;           // one of kGameSpeeds
+    bool endlessLives = false; // Lives Never Run Out: the last life is never lost
+    bool keySymbols = true;    // each key colour's symbol drawn over a game's own gems, holders and doors
+
+    /** Equal when every field is. */
+    bool operator==(const Preferences &) const = default;
 };
 
-/** Reads and writes settings.ini in the save folder: what's missing stays as it is. */
+/**
+ * Reads and writes settings.ini in the save folder: what's missing stays as
+ * it is (docs/engines/platformer/formats/sav.md).
+ */
 ///@{
 void loadPreferences(const std::filesystem::path &savePath, Preferences &out);
 void savePreferences(const std::filesystem::path &savePath, const Preferences &prefs);
@@ -51,8 +63,9 @@ public:
 
     /**
      * @param mixer What its sound goes through; null for none.
+     * @param instruments What its music plays on; empty for the FM synthesizer.
      */
-    Game(System &sys, const GameTarget &target, audio::Mixer *mixer);
+    Game(System &sys, const GameTarget &target, audio::Mixer *mixer, audio::MidiPlayer::MakeSynth instruments = {});
 
     /** Reads the game; with the target's resumeSave, the saved game to go on with. */
     Error open();
@@ -71,6 +84,14 @@ public:
     const Progress &progress() const { return _progress; }
     /** The sounds and music. */
     const SoundPlayer &sounds() const { return _sounds; }
+    /** The player's choices, as Options has them now. */
+    const Preferences &preferences() const { return _prefs; }
+    /**
+     * The menu shown, for the tests: its title, then each item as drawn,
+     * its label, with its date and its details after where it has them;
+     * empty when no menu is.
+     */
+    std::vector<std::string> menuText() const;
 
 private:
     enum class Screen { kTitle, kMenu, kPlay, kStatus, kMessage, kCard, kText, kScores, kNameEntry };
@@ -79,6 +100,8 @@ private:
         std::string label;
         int id = 0;
         bool enabled = true;
+        std::string right = {};  // at the line's right end: a saved game's date
+        std::string detail = {}; // a second line under it: where a saved game is
     };
     struct Menu {
         std::string title;
@@ -98,9 +121,16 @@ private:
     void openMainMenu();
     void pushMenu(Menu menu);
     void choose(const Menu &menu, const MenuItem &item);
+    void confirm(int kind, const std::string &title);
+    Menu optionsMenu(int selected) const;
+    Menu slotsMenu(int kind) const;
+    bool changeOption(int id, int by);
+    void applyPreferences();
     void showMessage(const std::string &text);
     void showText(const std::string &title, const std::string &text);
+    void showControls();
     void typeName(const std::string &prompt, const std::string &start, int purpose);
+    void nameForSave(int slot);
     void finishName();
 
     // Playing.
@@ -120,7 +150,7 @@ private:
     // Saved games and scores.
     bool loadSlot(int slot);
     bool saveSlot(int slot, const std::string &name);
-    std::string slotLabel(int slot) const;
+    std::optional<Progress> readSlot(int slot) const;
     void loadScores();
     void saveScores();
 
@@ -150,9 +180,11 @@ private:
     bool _nameOffered = false; // the name shown is the one offered, not typed
     bool _nameCancelled = false;
     int _nameSlot = 0;
+    int _askedSlot = 0; // the slot a question to load or save over is about
     int _scorePlace = -1;
     std::vector<HighScore> _scores;
     bool _won = false;
+    bool _hasStory = false; // a story.txt with something in it, for the main menu's Story
 
     std::optional<World> _world;
     std::optional<World> _checkpoint;
@@ -162,7 +194,7 @@ private:
     int _cardTicks = 0;
     uint64_t _millis = 0; // the clock as this frame began, for what blinks
     uint64_t _last = 0;
-    uint64_t _behind = 0; // sixtieths of a millisecond not yet ticked
+    uint64_t _behind = 0; // time not yet ticked: a millisecond is kTicksPerSecond times the speed's percent
     bool _quit = false;
     bool _editor = false;
 };

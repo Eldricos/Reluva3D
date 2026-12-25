@@ -19,6 +19,16 @@ bool parseBig(std::string_view text, int64_t &out) {
     return ec == std::errc() && ptr == end && !text.empty() && out >= 0 && out < (int64_t(1) << 50);
 }
 
+// A name or place, as kept: its first 40 characters, cut between characters.
+std::string kept(std::string_view text) {
+    return std::string(text.substr(0, text::utf8PrefixBytes(text, 40)));
+}
+
+bool parseFlag(std::string_view text, bool &out) {
+    out = text == "1";
+    return text == "0" || text == "1";
+}
+
 // Whether it's "<level>#<x>,<y>": a goal item, by its level's file and its tile.
 bool goalItem(std::string_view name) {
     const size_t hash = name.find('#');
@@ -71,7 +81,7 @@ Error parseProgress(std::string_view text, Progress &out) {
             return Error::fail(text::format("line %d: a value is key=value", s.lineNumbers[i]));
         bool good = true;
         if (key == "name")
-            p.name = value.substr(0, 40);
+            p.name = kept(value);
         else if (key == "skill")
             good = parseNumber(value, p.skill, 0, 2);
         else if (key == "score")
@@ -94,6 +104,10 @@ Error parseProgress(std::string_view text, Progress &out) {
             good = parseNumber(value, p.mapY, 0, 1 << 20);
         else if (key == "level")
             good = (p.level = value).empty() || plainFileName(value);
+        else if (key == "place")
+            p.place = kept(value);
+        else if (key == "assisted")
+            good = parseFlag(value, p.assisted);
         else if (key == "done")
             p.done = parseList(value, ',', plainFileName, good);
         else if (key == "taken")
@@ -113,7 +127,7 @@ Error parseProgress(std::string_view text, Progress &out) {
 std::string writeProgress(const Progress &p) {
     std::string out = "# A saved game of a Reluva platformer game (docs/engines/platformer/formats/sav.md).\n"
                       "[saved game]\n";
-    out += "name=" + p.name + "\n";
+    out += "name=" + kept(p.name) + "\n";
     out += text::format("skill=%d\nscore=%lld\nnext_life=%lld\nlives=%d\nammo=%d\ndrops=%d\ngoals=%d\n", p.skill,
                         static_cast<long long>(p.score), static_cast<long long>(p.nextLife), p.lives, p.ammo, p.drops,
                         p.goals);
@@ -121,10 +135,26 @@ std::string writeProgress(const Progress &p) {
         out += text::format("map=%s\nmap_x=%d\nmap_y=%d\n", p.map.c_str(), p.mapX, p.mapY);
     if (!p.level.empty())
         out += "level=" + p.level + "\n";
+    if (!p.place.empty())
+        out += "place=" + kept(p.place) + "\n";
     out += "done=" + writeList(p.done, ',') + "\n";
     out += "taken=" + writeList(p.taken, ' ') + "\n";
-    out += text::format("saved=%lld\n", static_cast<long long>(p.saved));
+    out += text::format("assisted=%d\nsaved=%lld\n", int(p.assisted), static_cast<long long>(p.saved));
     return out;
+}
+
+const char *skillName(int skill) {
+    return skill == 0 ? "Easy" : skill == 2 ? "Hard" : "Normal";
+}
+
+std::string progressSummary(const Progress &p, size_t characters) {
+    std::string place = !p.place.empty() ? p.place : !p.level.empty() ? p.level : p.map;
+    const std::string rest = text::format(", %s, score %lld", skillName(p.skill), static_cast<long long>(p.score));
+    // The place gives way, so that the score, which tells the slots apart, still shows.
+    const size_t room = characters > rest.size() + 3 ? characters - rest.size() : 3;
+    if (characters > 0 && text::utf8PrefixBytes(place, room) < place.size())
+        place = place.substr(0, text::utf8PrefixBytes(place, room - 3)) + "...";
+    return place + rest;
 }
 
 std::filesystem::path saveFile(const std::filesystem::path &savePath, int slot) {

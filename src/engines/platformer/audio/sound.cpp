@@ -14,16 +14,17 @@
 #include "engines/platformer/formats/text_file.h"
 
 #include <algorithm>
+#include <utility>
 #include <vector>
 
 namespace reluva::platformer {
 
 namespace {
 
-const char *const kNames[size_t(Sfx::kCount)] = {"jump",      "land",  "pogo",       "shoot",   "shot-hit", "points",
-                                                 "drop",      "life",  "key",        "ammo",    "goal",     "door",
-                                                 "switch",    "die",   "stun",       "ledge",   "exit",     "menu-move",
-                                                 "menu-pick", "enter", "checkpoint", "no-ammo", "teleport", "bump"};
+const char *const kNames[size_t(Sfx::kCount)] = {
+    "jump",      "land",  "pogo",       "shoot",   "shot-hit", "points", "drop",  "life", "key",
+    "ammo",      "goal",  "door",       "switch",  "die",      "stun",   "ledge", "exit", "menu-move",
+    "menu-pick", "enter", "checkpoint", "no-ammo", "teleport", "bump",   "tick"};
 
 // A stretch of a square wave, its pitch going from `from` to `to` hertz
 // (0: silence) over `ms`.
@@ -85,6 +86,8 @@ std::vector<Tone> tones(Sfx sfx) {
         return {{300, 900, 130}, {600, 1500, 130}, {900, 2000, 140}};
     case Sfx::kBump:
         return {{180, 180, 30}};
+    case Sfx::kTick:
+        return {{2400, 2400, 6}};
     default:
         return {};
     }
@@ -122,7 +125,9 @@ audio::Sound makeBuiltinSound(Sfx sfx, int rate) {
     return sound;
 }
 
-SoundPlayer::SoundPlayer(audio::Mixer *mixer, const std::filesystem::path &gameDir) : _mixer(mixer), _dir(gameDir) {
+SoundPlayer::SoundPlayer(audio::Mixer *mixer, const std::filesystem::path &gameDir,
+                         audio::MidiPlayer::MakeSynth instruments)
+    : _mixer(mixer), _dir(gameDir), _instruments(std::move(instruments)) {
     if (!_mixer)
         return;
     for (size_t i = 0; i < size_t(Sfx::kCount); ++i) {
@@ -138,6 +143,9 @@ SoundPlayer::SoundPlayer(audio::Mixer *mixer, const std::filesystem::path &gameD
         }
         _sounds[i] = std::make_shared<audio::Sound>(makeBuiltinSound(sfx, _mixer->outputRate()));
     }
+    // The game and the editor share a mixer: each sets its volumes as it wants them, not as the other left them.
+    setSoundVolume(_soundVolume);
+    setMusicVolume(_musicVolume);
 }
 
 SoundPlayer::~SoundPlayer() {
@@ -150,7 +158,7 @@ void SoundPlayer::play(Sfx sfx) {
     if (i >= size_t(Sfx::kCount))
         return;
     ++_played[i];
-    if (!_mixer || !_soundOn)
+    if (!_mixer || _soundVolume <= 0)
         return;
     // One of each at a time, as a speaker plays one: a sound again starts it over.
     _mixer->stop(_handles[i]);
@@ -162,13 +170,21 @@ void SoundPlayer::music(const std::string &file) {
     startMusic();
 }
 
-void SoundPlayer::setMusicOn(bool on) {
-    _musicOn = on;
+void SoundPlayer::setSoundVolume(int percent) {
+    _soundVolume = std::clamp(percent, 0, 100);
+    if (_mixer)
+        _mixer->setTypeVolume(audio::SoundType::kEffects, audio::kMaxVolume * _soundVolume / 100);
+}
+
+void SoundPlayer::setMusicVolume(int percent) {
+    _musicVolume = std::clamp(percent, 0, 100);
+    if (_mixer)
+        _mixer->setTypeVolume(audio::SoundType::kMusic, audio::kMaxVolume * _musicVolume / 100);
     startMusic();
 }
 
 void SoundPlayer::startMusic() {
-    const std::string wanted = _musicOn ? _wanted : std::string();
+    const std::string wanted = _musicVolume > 0 ? _wanted : std::string();
     if (wanted == _musicFile)
         return;
     if (_mixer && _musicHandle != audio::kNoSound)
@@ -187,8 +203,10 @@ void SoundPlayer::startMusic() {
     }
     if (!_mixer)
         return;
-    _music = std::make_shared<audio::MidiPlayer>(
-        midi, [](int rate) -> std::unique_ptr<audio::MidiSynth> { return std::make_unique<audio::FMSynth>(rate); });
+    audio::MidiPlayer::MakeSynth synth = _instruments;
+    if (!synth)
+        synth = [](int rate) -> std::unique_ptr<audio::MidiSynth> { return std::make_unique<audio::FMSynth>(rate); };
+    _music = std::make_shared<audio::MidiPlayer>(midi, std::move(synth));
     _music->setLoop(true);
     _musicHandle = _mixer->playOutput(_music, audio::SoundType::kMusic);
 }

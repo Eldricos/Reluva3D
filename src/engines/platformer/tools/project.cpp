@@ -17,7 +17,6 @@
 #include "engines/platformer/render/view.h"
 #include "engines/platformer/sample/sample_game.h"
 
-#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
@@ -94,7 +93,7 @@ bool loadGame(const std::filesystem::path &dir, Project &project) {
     return true;
 }
 
-// Reads every level of a game and says what checkLevel finds wrong with each.
+// Reads a game's art and every level and says what Check finds wrong with them.
 int cmdCheck(int argc, char **argv) {
     if (argc != 3) {
         std::fprintf(stderr, "usage: reluva-tool platformer check <folder>\n");
@@ -110,39 +109,10 @@ int cmdCheck(int argc, char **argv) {
         std::printf("art: %s\n", problem.c_str());
         ++problems;
     }
-    const auto levels = fs::findDirectory(dir, kLevelsFolder);
-    const auto exists = [&](const std::string &file) {
-        return levels && plainFileName(file) && fs::findFile(*levels, file).has_value();
-    };
-    if (!exists(project.start)) {
-        std::printf("game.ini: the start level, %s, isn't in levels/\n", project.start.c_str());
-        ++problems;
-    }
-    for (const std::string &file : badlyNamedFiles(dir)) {
-        std::printf("%s\n", badFileName(file).c_str());
-        ++problems;
-    }
     int count = 0;
-    if (levels) {
-        std::vector<std::filesystem::path> files;
-        std::error_code ec;
-        for (const auto &entry : std::filesystem::directory_iterator(*levels, ec))
-            if (entry.path().extension() == ".lvl")
-                files.push_back(entry.path());
-        std::stable_sort(files.begin(), files.end());
-        for (const auto &file : files) {
-            ++count;
-            Level level;
-            if (const Error e = loadLevel(file, level, art.tiles().count())) {
-                std::printf("%s: %s\n", file.filename().string().c_str(), e.message.c_str());
-                ++problems;
-                continue;
-            }
-            for (const std::string &problem : checkLevel(level, exists)) {
-                std::printf("%s: %s\n", file.filename().string().c_str(), problem.c_str());
-                ++problems;
-            }
-        }
+    for (const Problem &problem : checkGameFolder(dir, project, art.tiles().count(), {}, nullptr, &count)) {
+        std::printf("%s\n", problem.line().c_str());
+        ++problems;
     }
     std::printf("%d levels, %d problems\n", count, problems);
     return problems == 0 ? 0 : 1;
@@ -192,7 +162,9 @@ const Commands kCommands("platformer",
                               "--empty, just a game.ini and one level to start a game of one's own from",
                               cmdNewGame},
                              {"check", "<folder>",
-                              "read a game's game.ini, art and every level, and say what's wrong with them", cmdCheck},
+                              "read a game's game.ini, art and every level, and say what's wrong with them and "
+                              "with the game as a whole, as the editor's Check does",
+                              cmdCheck},
                              {"render", "<folder> <level.lvl> <out.png>",
                               "draw a whole level as it is when it starts, every object in it, to a PNG", cmdRender},
                              {"export-art", "<folder>",

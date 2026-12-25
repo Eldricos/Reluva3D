@@ -4,11 +4,17 @@
 // Platformer's unit tests: its files (docs/engines/platformer/formats/),
 // written and read back, and damaged ones refused rather than half read.
 
+#include "audio/fm_synth.h"
+#include "audio/mixer.h"
+#include "common/stream.h"
+#include "common/text.h"
+#include "engines/platformer/audio/sound.h"
 #include "engines/platformer/formats/level.h"
 #include "engines/platformer/formats/project.h"
 #include "engines/platformer/formats/save.h"
 #include "engines/platformer/formats/text_file.h"
 #include "engines/platformer/formats/tileset.h"
+#include "engines/platformer/frontend/game.h"
 #include "engines/platformer/game/objects.h"
 #include "engines/platformer/render/art.h"
 #include "engines/platformer/sample/music.h"
@@ -17,6 +23,7 @@
 #include "tests/support/test.h"
 
 #include <algorithm>
+#include <set>
 
 using namespace reluva;
 using namespace reluva::platformer;
@@ -37,6 +44,9 @@ Level smallLevel() {
     level.objects.push_back({"start", 1, 1, 1, 1, {}});
     level.objects.push_back({"sign", 2, 1, 1, 1, {{"text", "Two words, \"quoted\" = here"}}});
     level.objects.push_back({"door", 3, 0, 1, 3, {{"color", "red"}, {"id", "d1"}}});
+    level.objects.push_back({"walker", 0, 1, 1, 1, {{"stomp", "on"}}});
+    level.objects.push_back({"switch", 1, 0, 1, 1, {{"target", "d1"}, {"by", "either"}}});
+    level.objects.push_back({"plate", 2, 2, 1, 1, {{"target", "d1"}, {"ticks", "120"}}});
     return level;
 }
 
@@ -140,7 +150,10 @@ void testProject() {
     p.goalName = "stars";
     p.editor = false;
     p.tuning.jump = 70;
+    p.tuning.coyote = 0;
+    p.tuning.jumpBuffer = 12;
     const std::string text = writeProject(p);
+    CHECK(text.find("\ncoyote=0\n") != std::string::npos && text.find("\njump_buffer=12\n") != std::string::npos);
     CHECK(isProjectText(text));
     Project back;
     CHECK(!parseProject(text, back));
@@ -156,6 +169,8 @@ void testProject() {
     CHECK(parseProject("[game]\nengine=platformer\nlives=500\n", back));
     CHECK(parseProject("[game]\nengine=platformer\njunk\n", back));
     CHECK(parseProject("[player]\njump=0\n[game]\nengine=platformer\n", back));
+    CHECK(parseProject("[game]\nengine=platformer\n[player]\ncoyote=61\n", back));
+    CHECK(parseProject("[game]\nengine=platformer\n[player]\njump_buffer=-1\n", back));
 }
 
 void testProgress() {
@@ -167,13 +182,33 @@ void testProgress() {
     p.map = "world.lvl";
     p.mapX = 100;
     p.mapY = 200;
+    p.place = "The Wide World";
     p.done = {"a.lvl", "b.lvl"};
     p.taken = {"a.lvl#3,4", "b.lvl#10,2"};
+    p.assisted = true;
+    p.saved = 1700000000;
     Progress back;
     CHECK(!parseProgress(writeProgress(p), back));
-    CHECK(back.name == p.name && back.skill == p.skill && back.score == p.score && back.lives == p.lives);
-    CHECK(back.map == p.map && back.mapX == 100 && back.mapY == 200);
-    CHECK(back.done == p.done && back.taken == p.taken);
+    CHECK(back == p);
+    CHECK(progressSummary(p) == "The Wide World, Hard, score 123456789012");
+    // Shortened, the place gives way to the difficulty and the score.
+    CHECK(progressSummary(p, 37) == "The Wide..., Hard, score 123456789012");
+    CHECK(progressSummary(p, 40) == "The Wide World, Hard, score 123456789012");
+    CHECK(progressSummary(p, 10) == "..., Hard, score 123456789012");
+    // A name and place are kept to 40 characters, written so as well as read, and cut between characters.
+    p.name = std::string(39, 'n') + "\xC3\xA9\xC3\xA9";
+    p.place = std::string(39, 'p') + "\xC3\xA9" + "\xC3\xA9 and on";
+    const std::string written = writeProgress(p);
+    CHECK(written.find("name=" + std::string(39, 'n') + "\xC3\xA9\n") != std::string::npos);
+    CHECK(written.find("place=" + std::string(39, 'p') + "\xC3\xA9\n") != std::string::npos);
+    CHECK(!parseProgress(written, back));
+    CHECK(back.place == std::string(39, 'p') + "\xC3\xA9" && writeProgress(back) == written);
+    CHECK(!parseProgress("[saved game]\nmap=world.lvl\nplace=" + std::string(39, 'p') + "\xC3\xA9\xC3\xA9\n", back));
+    CHECK(back.place == std::string(39, 'p') + "\xC3\xA9");
+    // A save that names no place is shown by its file; one that doesn't say it was assisted wasn't.
+    CHECK(!parseProgress("[saved game]\nmap=world.lvl\n", back));
+    CHECK(back.place.empty() && !back.assisted && progressSummary(back) == "world.lvl, Normal, score 0");
+    CHECK(parseProgress("[saved game]\nmap=world.lvl\nassisted=2\n", back));
     // A goal item is named by its tile, x and y.
     for (const char *taken : {"a.lvl#3", "a.lvl#3,x", "a.lvl", "../a.lvl#3,4", "a.lvl#-1,4"})
         CHECK(parseProgress(std::string("[saved game]\nlevel=a.lvl\ntaken=") + taken + "\n", back));
@@ -182,6 +217,35 @@ void testProgress() {
     CHECK(parseProgress("[saved game]\nscore=1\n", back)); // nowhere to go on from
     CHECK(parseProgress("garbage", back));
     CHECK(saveFile("/s", 3) == std::filesystem::path("/s") / "saves" / "slot3.sav");
+}
+
+// settings.ini written and read back; `sound` and `music`, on or off, read as 100% or Off where there's no
+// volume; a volume between Options' levels taken as the nearest, and values it can't have left as they were.
+void testPreferences(const std::filesystem::path &tmp) {
+    Preferences prefs;
+    prefs.soundVolume = 25;
+    prefs.musicVolume = 0;
+    prefs.scoreBox = false;
+    prefs.speed = 70;
+    prefs.endlessLives = true;
+    prefs.keySymbols = false;
+    savePreferences(tmp, prefs);
+    Preferences back;
+    loadPreferences(tmp, back);
+    CHECK(back == prefs);
+    const auto read = [&](const std::string &text) {
+        CHECK(!writeText(tmp / "settings.ini", text));
+        Preferences p;
+        loadPreferences(tmp, p);
+        return p;
+    };
+    Preferences old = read("[preferences]\nsound=0\nmusic=1\nscore_box=0\n");
+    CHECK(old.soundVolume == 0 && old.musicVolume == 100 && !old.scoreBox);
+    old = read("[preferences]\nsound_volume=60\nsound=0\nmusic=0\nmusic_volume=10\n");
+    CHECK(old.soundVolume == 50 && old.musicVolume == 0);
+    old = read("[preferences]\nsound_volume=101\ngame_speed=50\nendless_lives=yes\n");
+    CHECK(old == Preferences());
+    CHECK(read("[preferences]\ngame_speed=85\n").speed == 85);
 }
 
 void testHighScores() {
@@ -249,7 +313,7 @@ void testTileInfo() {
 
 void testSpriteFrames() {
     const SpriteSheet &sprites = builtinSprites();
-    std::map<std::string, SpriteFrame> back;
+    SpriteFrames back;
     CHECK(!parseSpriteFrames(writeSpriteFrames(sprites.frames), sprites.image.w, sprites.image.h, back));
     CHECK(back.size() == sprites.frames.size());
     CHECK(back.at("player.stand").w == sprites.frames.at("player.stand").w);
@@ -292,21 +356,19 @@ void testBadFileNames(const std::filesystem::path &tmp) {
     CHECK(badlyNamedFiles(tmp / "none").empty());
 }
 
-// The sample's levels are fine by checkLevel, and its tunes are MIDI files.
+// The sample is fine by Check, each level and the game as a whole, and its tunes are MIDI files.
 void testSample() {
     const auto levels = sampleLevels();
     CHECK(levels.size() == 5);
+    std::set<std::string> files = {"music/title.mid", "music/map.mid", "music/meadow.mid", "music/caves.mid"};
     for (const auto &[file, level] : levels) {
-        const auto problems = checkLevel(level, [&](const std::string &name) {
-            for (const auto &[other, unused] : levels)
-                if (other == name)
-                    return true;
-            return false;
-        });
-        CHECK(problems.empty());
+        files.insert("levels/" + file);
         Level back;
         CHECK(!parseLevel(writeLevel(level), back, builtinTiles().count()));
     }
+    for (const Problem &problem :
+         checkGame(sampleProject(""), levels, [&](const std::string &file) { return files.count(file) > 0; }))
+        reluva::test::fail("the sample: " + problem.line());
     for (const char *tune : {"title", "map", "meadow", "caves"}) {
         std::string error;
         const std::vector<uint8_t> midi = writeMidi(sampleTune(tune), &error);
@@ -318,6 +380,45 @@ void testSample() {
     std::string error;
     writeMidi(bad, &error);
     CHECK(!error.empty());
+}
+
+// A tune plays on the instruments the player chose, made once it's heard; without any, on the FM synthesizer. The
+// sound and music volumes are the mixer's.
+void testMusicInstruments(const std::filesystem::path &tmp) {
+    std::string error;
+    std::filesystem::create_directories(tmp / kMusicFolder);
+    const std::vector<uint8_t> midi = writeMidi(sampleTune("meadow"), &error);
+    CHECK(error.empty() && writeFile(tmp / kMusicFolder / "meadow.mid", midi));
+    const auto heard = [&](const audio::MidiPlayer::MakeSynth &instruments) {
+        audio::Mixer mixer(22050);
+        SoundPlayer sounds(&mixer, tmp, instruments);
+        sounds.music("meadow.mid");
+        std::vector<int16_t> out(size_t(2 * 4096));
+        mixer.mix(out.data(), 4096);
+        return std::any_of(out.begin(), out.end(), [](int16_t v) { return v != 0; });
+    };
+    int made = 0;
+    CHECK(heard([&](int rate) -> std::unique_ptr<audio::MidiSynth> {
+        ++made;
+        return std::make_unique<audio::FMSynth>(rate);
+    }));
+    CHECK(made == 1);
+    CHECK(heard({}));
+
+    // The volumes are the mixer's for effects and music; another player on the same mixer, as the editor after the
+    // game, starts them at full again.
+    audio::Mixer mixer(22050);
+    {
+        SoundPlayer game(&mixer, tmp);
+        game.setSoundVolume(25);
+        game.setMusicVolume(0);
+        CHECK(mixer.typeVolume(audio::SoundType::kEffects) == audio::kMaxVolume / 4);
+        CHECK(mixer.typeVolume(audio::SoundType::kMusic) == 0);
+        CHECK(mixer.typeVolume(audio::SoundType::kSpeech) == audio::kMaxVolume);
+    }
+    SoundPlayer editor(&mixer, tmp);
+    CHECK(mixer.typeVolume(audio::SoundType::kEffects) == audio::kMaxVolume);
+    CHECK(mixer.typeVolume(audio::SoundType::kMusic) == audio::kMaxVolume);
 }
 
 // checkLevel names what the game would play around.
@@ -346,9 +447,253 @@ void testCheckLevel() {
     CHECK(found.size() == 5);
     const auto says = [&](const std::string &text) {
         return std::any_of(found.begin(), found.end(),
-                           [&](const std::string &p) { return p.find(text) != std::string::npos; });
+                           [&](const Problem &p) { return p.text.find(text) != std::string::npos; });
     };
     CHECK(says("-1000") && says("up") && says("21") && says("lots") && says("6,1"));
+
+    // What a switch, plate or holder can't work: a type that isn't switched, and a door switched back.
+    Level targets;
+    targets.create(20, 10);
+    for (int x = 4; x < 9; ++x)
+        targets.setTile(kFrontPlane, x, 1, 1); // for the door's and the bridge's areas to open
+    targets.objects.push_back({"start", 1, 1, 1, 1, {}});
+    targets.objects.push_back({"exit", 2, 1, 1, 1, {}});
+    targets.objects.push_back({"key", 9, 1, 1, 1, {}}); // for the holder
+    targets.objects.push_back({"walker", 3, 1, 1, 1, {{"id", "w1"}}});
+    targets.objects.push_back({"door", 4, 1, 1, 3, {{"id", "d1"}}});
+    targets.objects.push_back({"bridge", 5, 1, 4, 1, {{"id", "b1"}}});
+    targets.objects.push_back({"switch", 10, 1, 1, 1, {{"target", "w1"}}});
+    targets.objects.push_back({"holder", 11, 1, 1, 1, {{"target", "w1"}}});
+    targets.objects.push_back({"switch", 12, 1, 1, 1, {{"target", "d1"}, {"ticks", "60"}}});
+    targets.objects.push_back({"plate", 13, 1, 1, 1, {{"target", "d1"}}});
+    targets.objects.push_back({"switch", 14, 1, 1, 1, {{"target", "d1"}}});
+    targets.objects.push_back({"switch", 15, 1, 1, 1, {{"target", "b1"}, {"ticks", "60"}}});
+    targets.objects.push_back({"plate", 16, 1, 1, 1, {{"target", "b1"}}});
+    const auto wrong = checkLevel(targets, [](const std::string &) { return false; });
+    CHECK(wrong.size() == 4);
+    const auto lists = [&](const std::string &text) {
+        return std::count_if(wrong.begin(), wrong.end(),
+                             [&](const Problem &p) { return p.text.find(text) != std::string::npos; });
+    };
+    CHECK(lists("is a Walker, which it can't switch") == 2);
+    CHECK(lists("The Switch at 12,1 opens its Door for good") == 1);
+    CHECK(lists("The Floor Plate at 13,1 opens its Door for good") == 1);
+}
+
+// A door or a holder that nothing in its level opens or fills, and an area with no front tiles to open.
+void testCheckLocks() {
+    Level level;
+    level.create(30, 10);
+    for (int x = 0; x < 12; ++x)
+        level.setTile(kFrontPlane, x, 5, 1);
+    level.objects.push_back({"start", 1, 4, 1, 1, {}});
+    level.objects.push_back({"exit", 2, 3, 1, 2, {}});
+    level.objects.push_back({"key", 1, 1, 1, 1, {{"color", "blue"}}});
+    level.objects.push_back({"door", 3, 3, 1, 3, {{"color", "blue"}}});
+    level.objects.push_back({"door", 4, 3, 1, 3, {{"color", "red"}}});
+    level.objects.push_back({"door", 5, 3, 1, 3, {}});
+    level.objects.push_back({"door", 6, 3, 1, 3, {{"color", "red"}, {"id", "d4"}}});
+    level.objects.push_back({"switch", 7, 4, 1, 1, {{"target", "d4"}}});
+    level.objects.push_back({"holder", 8, 4, 1, 1, {{"color", "green"}, {"target", "d4"}}});
+    level.objects.push_back({"holder", 9, 4, 1, 1, {{"color", "blue"}, {"target", "d4"}}});
+    level.objects.push_back({"door", 14, 0, 1, 3, {{"color", "blue"}}});
+    level.objects.push_back({"bridge", 16, 1, 3, 1, {{"id", "b1"}}});
+    level.objects.push_back({"switch", 20, 1, 1, 1, {{"target", "b1"}}});
+    const auto found = checkLevel(level, [](const std::string &) { return true; });
+    CHECK(found.size() == 5);
+    const auto about = [&](int object, const std::string &text) {
+        return std::any_of(found.begin(), found.end(), [&](const Problem &p) {
+            return p.object == object && p.x == level.objects[size_t(object)].x &&
+                   p.y == level.objects[size_t(object)].y && p.text.find(text) != std::string::npos;
+        });
+    };
+    CHECK(about(4, "The Door at 4,3 takes a red key gem, but the level has none, and no switch"));
+    CHECK(about(5, "The Door at 5,3 takes no key gem, and no switch, plate or holder opens it"));
+    CHECK(about(8, "The Gem Holder at 8,4 takes a green key gem, but the level has none"));
+    CHECK(about(10, "The Door at 14,0 has no front tiles in its area to open"));
+    CHECK(about(11, "The Bridge at 16,1 has no front tiles in its area to switch"));
+    // A gate's area on a map, the same.
+    Level map;
+    map.kind = LevelKind::kMap;
+    map.create(10, 10);
+    map.setTile(kFrontPlane, 4, 4, 1);
+    map.objects.push_back({"start", 1, 1, 1, 1, {}});
+    map.objects.push_back({"gate", 4, 4, 1, 1, {{"level", "one.lvl"}}});
+    map.objects.push_back({"gate", 6, 4, 2, 1, {{"level", "one.lvl"}}});
+    const auto gates = checkLevel(map, [](const std::string &) { return true; });
+    CHECK(gates.size() == 1 && gates[0].object == 2 && gates[0].text.find("Gate at 6,4 has no front tiles") == 4);
+    // A level's own problems are a level's, unnamed till checkGame names it; those without a place have none.
+    Level bare;
+    bare.create(5, 5);
+    const auto none = checkLevel(bare, [](const std::string &) { return true; });
+    CHECK(none.size() == 2);
+    for (const Problem &p : none)
+        CHECK(p.level.empty() && p.object == -1 && p.x == -1 && p.y == -1 && p.line() == p.text);
+}
+
+// What keeps a game from being played or finished as meant: files that aren't there, goals the levels haven't,
+// nothing that wins it, a level leading nowhere, a map taken for a level.
+void testCheckGame() {
+    Level world;
+    world.kind = LevelKind::kMap;
+    world.create(20, 10);
+    world.music = "gone.mid";
+    world.setTile(kFrontPlane, 8, 3, 1);
+    world.objects.push_back({"start", 1, 1, 1, 1, {}});
+    world.objects.push_back({"entrance", 3, 3, 1, 1, {{"level", "one.lvl"}}});
+    world.objects.push_back({"entrance", 5, 3, 1, 1, {{"level", "other.lvl"}}});
+    world.objects.push_back({"gate", 8, 3, 1, 1, {{"level", "other.lvl"}}});
+    Level one;
+    one.create(10, 5);
+    one.backdrop = "sky.png";
+    one.objects.push_back({"start", 1, 1, 1, 1, {}});
+    one.objects.push_back({"exit", 3, 0, 1, 2, {}});
+    one.objects.push_back({"goal", 5, 1, 1, 1, {}});
+    Level other = world;
+    other.music.clear();
+    other.objects.resize(1);
+    std::vector<std::pair<std::string, Level>> levels = {{"world.lvl", world}, {"one.lvl", one}, {"other.lvl", other}};
+    const std::set<std::string> files = {"levels/world.lvl", "levels/one.lvl", "levels/other.lvl", "music/map.mid"};
+    const auto hasFile = [&](const std::string &file) { return files.count(file) > 0; };
+    Project project;
+    project.start = "world.lvl";
+    project.titleMusic = "title.mid";
+    project.mapMusic = "map.mid";
+    const auto check = [&] { return checkGame(project, levels, hasFile); };
+    const auto lines = [](const std::vector<Problem> &problems) {
+        std::vector<std::string> out;
+        for (const Problem &p : problems)
+            out.push_back(p.line());
+        return out;
+    };
+    auto found = check();
+    CHECK((lines(found) == std::vector<std::string>{
+                               "game.ini: the title music, title.mid, isn't in music/",
+                               "world.lvl: Its music, gone.mid, isn't in music/",
+                               "world.lvl: The Gate at 8,3's level, other.lvl, is a world map, which can't be finished",
+                               "one.lvl: Its backdrop, sky.png, isn't in the game's folder",
+                               "Nothing wins the game: with a world map, a level finished goes back to it, so a level "
+                               "needs Wins Game, or game.ini a goal_count",
+                           }));
+    // The gate's place, to go to; an entrance to a map is none, for it goes from map to map.
+    CHECK(found.size() == 5 && found[2].object == 3 && found[2].x == 8 && found[2].y == 3);
+    // A level that wins it, or goal items, and nothing is said of winning; more goal items than the levels have, and
+    // that's said.
+    levels[1].second.final = true;
+    found = check();
+    CHECK(found.size() == 4 && found.back().text.starts_with("Its backdrop"));
+    levels[1].second.final = false;
+    project.goalCount = 1;
+    CHECK(check().size() == 4);
+    project.goalCount = 2;
+    found = check();
+    CHECK(found.size() == 5 && found.back().line() == "game.ini: goal_count is 2, but the levels have 1 Goal Item, so "
+                                                      "collecting them can't win the game");
+
+    // Two maps, each with an entrance to the other and to a level of its own, one of them winning: nothing to say.
+    Level east = world;
+    east.music.clear();
+    east.setTile(kFrontPlane, 8, 3, 0);
+    east.objects = {{"start", 1, 1, 1, 1, {}},
+                    {"entrance", 3, 3, 1, 1, {{"level", "west.lvl"}}},
+                    {"entrance", 5, 3, 1, 1, {{"level", "near.lvl"}}}};
+    Level west = east;
+    west.objects[1].props["level"] = "east.lvl";
+    west.objects[2].props["level"] = "far.lvl";
+    Level near = one;
+    near.backdrop.clear();
+    Level far = near;
+    far.final = true;
+    const std::vector<std::pair<std::string, Level>> maps = {
+        {"east.lvl", east}, {"west.lvl", west}, {"near.lvl", near}, {"far.lvl", far}};
+    Project travel;
+    travel.start = "east.lvl";
+    const auto all = [](const std::string &file) { return file.starts_with("levels/"); };
+    CHECK(checkGame(travel, maps, all).empty());
+
+    // Without a map, each level the game reaches needs a next or to win it; one not reached isn't asked.
+    Level a = one;
+    a.backdrop.clear();
+    a.next = "b.lvl";
+    Level b = a;
+    b.next.clear();
+    Level c = b;
+    std::vector<std::pair<std::string, Level>> chain = {{"a.lvl", a}, {"b.lvl", b}, {"c.lvl", c}};
+    Project plain;
+    plain.start = "a.lvl";
+    found = checkGame(plain, chain, all);
+    CHECK(found.size() == 1 && found[0].level == "b.lvl" && found[0].x == -1 &&
+          found[0].text.starts_with("It has no Next Level and doesn't win the game"));
+    // The start and a next named in another case than their files, as the game finds them: the same.
+    plain.start = "A.lvl";
+    chain[0].second.next = "B.LVL";
+    found = checkGame(plain, chain, all);
+    CHECK(found.size() == 1 && found[0].level == "b.lvl" &&
+          found[0].text.starts_with("It has no Next Level and doesn't win the game"));
+    travel.start = "EAST.lvl";
+    CHECK(checkGame(travel, maps, all).empty());
+    project.start = "World.lvl";
+    project.goalCount = 0;
+    found = checkGame(project, levels, [&](const std::string &file) { return files.count(text::toLower(file)) > 0; });
+    CHECK(found.size() == 5 && found.back().text.starts_with("Nothing wins the game"));
+    chain[1].second.final = true;
+    CHECK(checkGame(plain, chain, all).empty());
+    plain.start = "a.lvl";
+    // A start that isn't there, and a level's own problems named with its file.
+    plain.start = "none.lvl";
+    chain[2].second.objects.clear();
+    found = checkGame(plain, chain, [&](const std::string &file) { return file != "levels/none.lvl" && all(file); });
+    CHECK((lines(found) == std::vector<std::string>{"game.ini: the start level, none.lvl, isn't in levels/",
+                                                    "c.lvl: It has no Player Start", "c.lvl: It has no Exit Door"}));
+}
+
+// A game's folder checked as the editor and reluva-tool check it: its levels found whatever the case of .lvl, one
+// that can't be read named, a level being edited checked in place of its file.
+void testCheckGameFolder(const std::filesystem::path &tmp) {
+    const std::filesystem::path dir = tmp / "game";
+    std::filesystem::create_directories(dir / kLevelsFolder);
+    Level level;
+    level.create(10, 5);
+    level.objects.push_back({"start", 1, 1, 1, 1, {}});
+    level.next = "new.lvl";
+    CHECK(!saveLevel(dir / kLevelsFolder / "One.LVL", level));
+    CHECK(!writeText(dir / kLevelsFolder / "two.lvl", "[level]\nwidth=lots\n"));
+    CHECK(!saveLevel(dir / kLevelsFolder / "Bad Name.lvl", level));
+    CHECK(!writeText(dir / kLevelsFolder / "notes.txt", ""));
+    Project project;
+    project.start = "One.LVL";
+    int count = 0;
+    auto found = checkGameFolder(dir, project, kMaxTiles, {}, nullptr, &count);
+    const auto has = [&](const std::string &line) {
+        return std::any_of(found.begin(), found.end(), [&](const Problem &p) { return p.line() == line; });
+    };
+    CHECK(count == 2);
+    CHECK(has(badFileName("levels/Bad Name.lvl")));
+    CHECK(std::any_of(found.begin(), found.end(), [](const Problem &p) {
+        return p.level == "two.lvl" && p.text.starts_with("It can't be read: line 2:");
+    }));
+    CHECK(has("One.LVL: It has no Exit Door") && has("One.LVL: The next level, new.lvl, isn't in the game"));
+    CHECK(!has("game.ini: the start level, One.LVL, isn't in levels/"));
+    // A new level being edited, not yet saved, is in the game; the level on disk under its name isn't read.
+    Level edited = level;
+    edited.objects.push_back({"exit", 3, 0, 1, 2, {}});
+    edited.next.clear();
+    edited.final = true;
+    found = checkGameFolder(dir, project, kMaxTiles, "new.lvl", &edited, &count);
+    CHECK(count == 3);
+    CHECK(!has("One.LVL: The next level, new.lvl, isn't in the game"));
+    CHECK(std::none_of(found.begin(), found.end(), [](const Problem &p) { return p.level == "new.lvl"; }));
+    found = checkGameFolder(dir, project, kMaxTiles, "One.LVL", &edited);
+    CHECK(!has("One.LVL: It has no Exit Door"));
+    // Opened by another case of its name, it's still in place of its file, once, by the file's name.
+    Level twice = level;
+    twice.next.clear();
+    found = checkGameFolder(dir, project, kMaxTiles, "one.lvl", &twice, &count);
+    CHECK(count == 2);
+    CHECK(has("One.LVL: It has no Exit Door"));
+    CHECK(std::count_if(found.begin(), found.end(), [](const Problem &p) { return p.text == "It has no Exit Door"; }) ==
+          1);
+    CHECK(checkGameFolder(tmp / "none", project, kMaxTiles).size() == 1);
 }
 
 } // namespace
@@ -362,11 +707,16 @@ static const reluva::test::Suite
                {"unused kept", [](const std::filesystem::path &) { testUnusedKept(); }},
                {"project", [](const std::filesystem::path &) { testProject(); }},
                {"progress", [](const std::filesystem::path &) { testProgress(); }},
+               {"preferences", [](const std::filesystem::path &tmp) { testPreferences(tmp); }},
                {"high scores", [](const std::filesystem::path &) { testHighScores(); }},
                {"tile info", [](const std::filesystem::path &) { testTileInfo(); }},
                {"sprite frames", [](const std::filesystem::path &) { testSpriteFrames(); }},
                {"text file", [](const std::filesystem::path &) { testTextFile(); }},
                {"bad file names", [](const std::filesystem::path &tmp) { testBadFileNames(tmp); }},
                {"sample", [](const std::filesystem::path &) { testSample(); }},
+               {"music instruments", [](const std::filesystem::path &tmp) { testMusicInstruments(tmp); }},
                {"check level", [](const std::filesystem::path &) { testCheckLevel(); }},
+               {"check locks", [](const std::filesystem::path &) { testCheckLocks(); }},
+               {"check game", [](const std::filesystem::path &) { testCheckGame(); }},
+               {"check game folder", [](const std::filesystem::path &tmp) { testCheckGameFolder(tmp); }},
            });

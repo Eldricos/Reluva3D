@@ -1,0 +1,338 @@
+# Platformer: making a first game
+
+> **Status:** done · **Code:** `src/engines/platformer/tools/project.cpp`, `src/engines/platformer/editor/editor.cpp` · **Checked against:** the code only · **Confidence:** Reluva's own
+
+## Overview
+
+A walk through making a small game with the engine, from an empty folder
+to one ready to share: a level with a key gem and its door, a switch and
+a bridge, a second level and a world map, goal items that win the game, a
+story and an ending, a jump of the game's own, and tiles of its own. Each
+step can be tried as soon as it's done, and each points to the page with
+the rest: [editor.md](editor.md) for the editor,
+[objects.md](objects.md) for what can be placed, and the format
+pages for the files.
+
+## How it works
+
+### 1. A new game
+
+```sh
+reluva-tool platformer new-game mygame "My First Game" --empty
+```
+
+makes the folder `mygame`, with a `game.ini` and one level,
+`levels/level1.lvl`: 40 x 15 tiles of sky over a strip of grass, a Player
+Start at the left and an Exit Door at the right. It says:
+
+```text
+A new game written to mygame: add the folder to Reluva to play it, or open its level editor
+```
+
+Without `--empty` it writes the sample game, Skyseed Valley, instead: a
+game to look inside, with every kind of object at work
+([sample-game.md](sample-game.md)). A folder that has a
+`game.ini` already is left as it is.
+
+Given the folder, the launcher's Add Game... lists the game by its
+title, My First Game. Started, it shows its title screen; any key brings up the
+main menu, and its Level Editor opens the editor. The game's option Start
+In: Level Editor, among its settings, starts it in the editor instead. The
+main menu's Controls lists the keys as they're bound; the launcher's Game
+Controls change them ([README.md](../README.md#using-it)).
+
+### 2. Ground, a start and an exit
+
+The editor opens the game's first level. Along the top are Back, Front
+and Objects, for what's edited; the tools Draw, Box, Fill, Pick, Erase
+and Select; Grid, Undo and Redo; and the panels Level, Game, Open and
+Check, then Save, Play and Help. The tiles are on the right, and the
+status line at the foot says what was done, and the place and number of
+the tile under the mouse. F1 lists the keys.
+
+A level has two planes of tiles. The front plane is what the player
+stands on and bumps into; the back plane is scenery, and nothing more:
+ground drawn on it looks like ground, and the player falls through it.
+
+- Front (2) and Draw (D): click a tile on the right, and drag over the
+  level. Grass is tile 1, the second of the top row, and dirt tile 2; the
+  panel under the tiles names the tile clicked. Box (B) draws a rectangle
+  of it, dragged corner to corner, and Fill (F) fills the tiles alike and
+  touching the one clicked. The right button, or Erase (E), erases.
+- Erase a gap of three tiles in the ground, and draw planks (tile 10, the
+  first of the second row) over it, a few tiles up: planks are stood on,
+  and jumped up through from below.
+- Back (1) for what's behind: tree trunks and leaves (38 and 39), caves
+  and walls, drawn with the front plane dimmed over them.
+- The arrows, the wheel and the middle button move the view; + and -
+  zoom.
+
+Objects (3) shows Objects to Place, an icon for each type; those without
+a picture show the first letters of their name (Do for the Door, Br for the
+Bridge). Click one, then the level: an object stands on the bottom of the
+tile clicked. The level has its Player Start (the first icon) and Exit
+Door (the third) already; a level has one Player Start, and placing
+another moves it. A click on an object chooses it and shows its
+properties, a drag moves it, and the right button deletes it. Up at the
+Exit Door leaves the level, finished.
+
+F5, or Play, tries the level: the arrows walk, Ctrl (or Z) jumps, higher
+the longer it's held, Alt (or X) starts the pogo stick, Space (or C)
+shoots, and Up works doors, switches and signs. Losing a life puts the
+player back where they started, or at the last checkpoint touched, and
+lives aren't counted. Esc goes back to the editor. Ctrl+S, or Save,
+saves the level; Ctrl+Z undoes a step, Ctrl+Y redoes it.
+
+A part made once can be copied: Select (S), drag over it, and Ctrl+C
+takes both planes' tiles and the objects in it. Ctrl+V pastes it with its
+top left at the tile under the mouse, and it's then the region, to be
+dragged into place, giving back the tiles it was pasted over. The copy is kept when another level is opened, to be
+pasted there ([editor.md](editor.md#selecting-copying-and-moving)).
+
+### 3. A key gem and its door
+
+A door is front tiles that go when it opens: the tiles are drawn first,
+then the Door object over them.
+
+1. On Front, a column of three red door tiles (27, the eighth of the
+   third row), standing on the ground in the way to the exit.
+2. On Objects, the Door (Do): click the lowest of the three. A door is 1 x
+   3 tiles, standing on the tile clicked, so it covers them.
+3. Its Key: a click goes to the next choice, red; the right button goes
+   back.
+4. A Key Gem before the door, its Colour red as it's placed.
+
+Touching the door with the gem collected, its tiles go. A door can be
+opened by a switch, a floor plate or a Gem Holder instead (its Key left
+none), linked as in [the next step](#4-a-switch-and-a-bridge). Check
+names a door that nothing in its level opens: without the gem, "The Door
+at 20,9 takes a red key gem, but the level has none, and no switch, plate
+or holder opens it".
+
+### 4. A switch and a bridge
+
+A bridge is front tiles that come and go.
+
+1. Erase a pit four tiles across, and put spikes (tile 22) at its foot.
+2. On Front, planks (10) across its top, where the bridge is to be.
+3. On Objects, the Bridge (Br), clicked on the leftmost plank: it's 4 x 1
+   tiles, over them. Its At First is off, so they're gone as the level
+   starts. Shift and a drag from a bridge sizes it, or its Size row, typed
+   as 6x1.
+4. A Switch before the pit. Chosen, click its Target row, then the
+   bridge: the status line says "Linked to bridge1", and a yellow line
+   joins them while the switch is chosen. Whatever a switch works has a
+   name (its Name row), given as it's placed or as it's linked to.
+
+Up at the switch brings the planks. Its Worked By takes up, shot (it can
+then be out of reach) or either. Ticks Back makes it a timed switch: at
+300, the bridge goes again 5 seconds later, while the switch blinks and
+ticks. A Floor Plate in its place works the bridge while the player
+stands on it, or a stunned enemy lies on it, and switches it back as they
+leave, or Ticks Back later. A switch or a plate can also work a door, a
+Moving Platform (stopping and starting it) or a Zapper Beam; a door can't
+shut again, so a timed switch or a plate opens one for good, and Check
+says so ([objects.md](objects.md#mechanisms)).
+
+### 5. A second level and a world map
+
+Open (Ctrl+O) lists the game's levels. Its New Level asks on the status
+line for a file name: level2, then Enter, makes `levels/level2.lvl`, 60 x
+20 tiles of sky and ground with a start and an exit, and opens it. A level
+with changes not saved is asked about first: Save, Don't Save or Stay.
+The Level panel has the level's Name (level2, until it's changed), which
+the game shows as the level starts, and its size, with buttons to add or
+take away rows and columns at each side.
+
+A level whose Wins Game is Yes wins the game as it's finished, whatever
+comes after it, and Level 1's is Yes in a game made with `--empty`.
+Levels can follow one another without a map: Level 1's Next Level
+level2.lvl and its Wins Game No, and Level 2's Wins Game Yes. This game
+has a map instead.
+
+1. Open, New Map, world: `levels/world.lvl`, 40 x 30 tiles of grass
+   edged with trees, with a start. On a map the player walks in eight
+   directions, and the front plane's solid tiles are walls. The map's
+   tiles are 64 to 75, in the last two rows the panel shows: on Back, a
+   path (65); on Front, trees (68), rocks (69) and water (66).
+2. On Objects, a Level Entrance on the path. A click on its Level row
+   gives the first of the game's levels, level1.lvl; each click the next.
+   Another further along, for level2.lvl.
+3. A Gate keeps level 2 shut until level 1 is done: on Front, a wall of
+   trees across the map from edge to edge, between the two entrances,
+   with the map's gate tile (75) in it where it crosses the path; on
+   Objects, the Gate (Ga) on the gate tile, its Opened By level1.lvl. A
+   gate is 1 x 1, and Shift and a drag from it sizes it over more tiles.
+4. Game, the game's own panel: First Level, clicked until it's
+   world.lvl, so that a new game starts on the map.
+5. Open level1.lvl, and in its Level panel set Wins Game to No.
+
+A level finished goes back to the map, its entrance marked done (and not
+played again, unless its Replay is yes) and its gates open. On the map,
+jump on an entrance to go in. Tried in the editor, an entrance says which
+level it would go into, and the map goes on.
+
+### 6. Goal items, a story and an ending
+
+Now nothing wins the game, and Check says so: "Nothing wins the game:
+with a world map, a level finished goes back to it, so a level needs
+Wins Game, or game.ini a goal_count". A level whose Wins Game is Yes does;
+so do goal items:
+
+1. In the Game panel, Goal Count 2, and Goal Name what they're called,
+   as the status window (Enter, while playing) shows them: moon pearls.
+2. A Goal Item in each level.
+
+Leaving a level by its exit with the last of them collected wins the
+game. Each is collected once in a game, and remembered by a saved game.
+Check names a Goal Count more than the levels have: "game.ini:
+goal_count is 3, but the levels have 2 Goal Items, so collecting them
+can't win the game" ([game-ini.md](../formats/game-ini.md#game)).
+
+The story and the ending are text files beside `game.ini`, written in any
+text editor:
+
+- `story.txt` puts Story in the main menu.
+- `ending.txt` is The End, shown once the game is won, before the high
+  scores; without it, the game says "Well done: you have finished My First
+  Game!".
+
+Each line of them is a paragraph, wrapped to 46 columns, 12 lines to a
+page; up and down read on, and an empty line is a gap. The launcher has
+`story.txt` and `readme.txt` under the game's Manual and Documents, as
+Story and Readme ([front-end.md](front-end.md#finishing)).
+
+### 7. The jump
+
+The Game panel's Player rows are game.ini's `[player]`, in units, a
+sixteenth of a pixel (shown "/16 px"), and ticks, 60 a second
+([physics.md](physics.md#jumping)). A row clicked takes a number
+typed, then Enter. F5 tries the level with it at once; Save writes
+game.ini too, its `[player]` with only the numbers that aren't the
+default.
+
+- Jump: the speed a jump starts at.
+- Jump Held: how many ticks a held jump keeps that speed. A tap keeps it
+  for none.
+- Gravity: taken off the speed up each tick, after that.
+
+How high the feet go, in tiles:
+
+| Jump, Jump Held, Gravity | Tapped | Held |
+|---|---|---|
+| 56, 10, 4: the defaults | 1.4 | 3.6 |
+| 56, 14, 4 | 1.4 | 4.5 |
+| 56, 6, 4 | 1.4 | 2.7 |
+| 64, 10, 4 | 1.9 | 4.4 |
+| 48, 10, 4 | 1.0 | 2.9 |
+
+A held jump at the defaults lands on a step 3 tiles high; higher, the
+player can grab its edge and pull up
+([physics.md](physics.md#ledges)), or bounce on the pogo stick.
+
+Coyote Ticks and Jump Buffer, 6 each, make the jump forgiving: jump
+pressed up to 6 ticks after walking off an edge still jumps, and pressed
+up to 6 ticks before landing, jumps as the player lands; 0 turns either
+off. The other rows (Walk, In the Air, Fastest Fall,
+the pogo stick's, Climb, Slide, the shots') are in
+[game-ini.md](../formats/game-ini.md#player). What can be jumped changes
+with them: the levels are to be tried again.
+
+### 8. Tiles of its own
+
+```sh
+reluva-tool platformer export-art mygame
+```
+
+writes the engine's own art into the game's folder, to draw over:
+
+```text
+96 tiles and 101 sprite frames written to mygame
+```
+
+- `tiles.png`, 256 x 96: tiles of 16 x 16 pixels, 16 a row, numbered
+  from 0 at the top left, row by row; tile 0 is always empty. With it, the
+  game uses its own tiles and none of the engine's. Rows added at the
+  foot are more tiles, up to 4096; a pixel with alpha under 128 is clear
+  ([tiles-ini.md](../formats/tiles-ini.md)).
+- `tiles.ini`: what each tile does. A game's `tiles.png` without one has
+  tiles that do nothing: no floor, no wall.
+- `sprites.png` and `sprites.ini`: the player, the enemies and the
+  objects, and where each frame is in the picture
+  ([sprites-ini.md](../formats/sprites-ini.md)). The engine's frames are
+  used for any the game hasn't. Deleted, the two leave the game the
+  engine's sprites; kept, even unchanged, they're its own, and its key
+  gems and holders have each colour's shape drawn over them, unless
+  Options' Key Symbols is off.
+
+Draw over `tiles.png` in any paint program. The editor reads the pictures
+as it opens: Esc, with nothing left to put down, leaves it for the title
+screen, and the main menu's Level Editor opens it again.
+
+What a tile does is set in the editor: right-click it on the right, and
+its settings show under the tiles: Solid from the Top, Bot, Lft and Rgt,
+its Slope, its Kind (pole, hazard, ice), In Front (drawn in front of the
+player), and Turns Into and After Ticks, for a tile that animates. A tile
+with none set is scenery. Only the front plane's tiles do anything. Save
+writes `tiles.ini` with the level. A game without its own `tiles.png`
+gets the engine's written into its folder as its settings are first
+saved, so that the settings have their pictures: from then on its tiles
+are its own ([editor.md](editor.md#tiles)).
+
+### 9. Checking it
+
+Check reads the whole game, the level open and game.ini as they are in
+the editor, saved or not: the open level's problems first, then the
+game's own, then each other level's. A problem about an object, or in
+another level, is a button: clicked, it opens its level (asking about
+changes not saved), shows the object and chooses it, and the panel stays
+open for the next. Check Again looks again. The same from a command line:
+
+```sh
+reluva-tool platformer check mygame
+```
+
+prints a line for each problem, after its level's file where it's in one
+("level1.lvl: The Switch at 24,11 has no target"), then how many levels
+and problems it found, `3 levels, 0 problems` when there are none, and
+exits with 1 if there are any, 0 if not. What each problem means is in
+[objects.md](objects.md#checking-a-game).
+
+Check doesn't play the game: whether a gap can be jumped, or an enemy is
+fair, only playing says. Try each level with F5 at each difficulty (the
+Level panel's Try At), and the game from its title.
+
+### 10. Sharing it
+
+The game is its folder. Saved games, high scores and the player's
+Options are kept in the launcher's save folder for the game, never in the
+game's own ([sav.md](../formats/sav.md#overview)), so the folder can be
+copied or packed as it is, and the player who gets it adds it with Add
+Game.... Before then:
+
+- The Game panel's Editor Shown, No, takes the Level Editor off the main
+  menu (game.ini's `editor=0`); the launcher's Start In still opens it.
+- A `title.png` of 320 x 200 is the title screen's picture, and an
+  `icon.png` the game's icon in the launcher's library.
+- Music is MIDI files in `music/`, chosen in the Level panel's Music and
+  the Game panel's Title Music and Map Music; sounds are WAV files in
+  `sounds/`, each named for the sound it replaces
+  ([sound.md](sound.md)).
+- Check names the files the game can't use for their names
+  ([lvl.md](../formats/lvl.md#overview)).
+
+## In Reluva
+
+`reluva-tool platformer new-game` and `check` are in
+`src/engines/platformer/tools/project.cpp`; the editor is
+`src/engines/platformer/editor/`, its Check `checkGameFolder` in
+`src/engines/platformer/game/objects.cpp`. The steps use only what those
+and the game do; nothing here is done differently.
+
+## Sources and checks
+
+- **Where the facts come from:** the engine's own code, as the pages
+  linked from each step describe it.
+- **How it was checked:** the commands were run as written, on a game
+  made with each step's files; Check's sentences are those it gives for
+  them. The jump heights are `platformer.unit.physics`'s *jump numbers*.

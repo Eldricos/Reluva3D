@@ -5,14 +5,17 @@
 // them (docs/engines/platformer/systems/objects.md). Each level is made
 // here of the engine's own tiles, with the player on a grass floor.
 
+#include "common/stream.h"
 #include "engines/platformer/game/objects.h"
 #include "engines/platformer/game/world.h"
 #include "engines/platformer/render/art.h"
 #include "engines/platformer/render/view.h"
+#include "image/image.h"
 
 #include "tests/support/test.h"
 
 #include <algorithm>
+#include <filesystem>
 #include <optional>
 
 using namespace reluva;
@@ -197,6 +200,238 @@ void testSwitchBridge() {
     Play fall(level);
     fall.run(100, press(&Controls::right));
     CHECK(fall.p().y > 12 * kTileUnits);
+}
+
+// A gap of 4 tiles from column 10 with a bridge over it, off at first, named b1.
+Level bridgeLevel() {
+    Level level = flatLevel();
+    for (int x = 10; x < 14; ++x)
+        for (int y = 12; y < 16; ++y)
+            level.setTile(kFrontPlane, x, y, y == 12 ? tile::kBridge : 0);
+    level.objects.push_back(object("bridge", 10, 12, {{"id", "b1"}}, 4, 1));
+    return level;
+}
+
+bool bridged(const Play &play) {
+    return play.world.level().tile(kFrontPlane, 11, 12) == tile::kBridge;
+}
+
+// A switch worked by Up, by a shot, or by either; one out of reach, by a shot only.
+void testShotSwitch() {
+    for (const char *by : {"up", "shot", "either"}) {
+        const std::string way = by;
+        Level level = bridgeLevel();
+        level.objects.push_back(object("switch", 3, 11, {{"target", "b1"}, {"by", by}}));
+        Play up(level);
+        up.tap(&Controls::up);
+        CHECK(bridged(up) == (way != "shot"));
+
+        // Shot from 5 tiles away.
+        level.objects.back().x = 8;
+        Play shot(level);
+        const int ammo = shot.world.carried().ammo;
+        shot.tap(&Controls::shoot);
+        shot.run(30);
+        CHECK(shot.world.carried().ammo == ammo - 1);
+        CHECK(bridged(shot) == (way != "up"));
+        CHECK(shot.find(ActorType::kSwitch)->on == (way != "up"));
+    }
+    // High on a wall, out of reach: shot from below.
+    Level high = bridgeLevel();
+    high.objects.push_back(object("switch", 3, 7, {{"target", "b1"}, {"by", "shot"}}));
+    Play shot(high);
+    shot.run(1, press(&Controls::up));
+    Controls aim;
+    aim.up = true;
+    aim.shoot = true;
+    shot.run(1, aim);
+    shot.run(30);
+    CHECK(bridged(shot));
+}
+
+// With Ticks Back, a switch's target goes back after that long, the switch blinking and the time ticking; worked
+// again while on, its time starts again.
+void testTimedSwitch() {
+    Level level = bridgeLevel();
+    level.objects.push_back(object("switch", 3, 11, {{"target", "b1"}, {"ticks", "120"}}));
+    Play play(level);
+    play.world.takeSounds();
+    play.run(1, press(&Controls::up)); // worked on this tick
+    CHECK(bridged(play));
+    const Actor &timed = *play.find(ActorType::kSwitch);
+    std::set<std::string> frames;
+    play.run(1);
+    for (int i = 2; i < 120; ++i) {
+        play.run(1);
+        frames.emplace(actorFrame(timed, play.world.ticks()));
+    }
+    CHECK(bridged(play) && timed.on);
+    CHECK(frames.size() == 2);
+    const std::vector<Sfx> sounds = play.world.takeSounds();
+    CHECK(std::count(sounds.begin(), sounds.end(), Sfx::kTick) >= 5);
+    play.run(1);
+    CHECK(!bridged(play) && !timed.on);
+    CHECK(actorFrame(timed, play.world.ticks()) == "switch.off");
+
+    Play again(level);
+    again.tap(&Controls::up);
+    again.run(58);
+    again.tap(&Controls::up);
+    again.run(100);
+    CHECK(bridged(again));
+    again.run(30);
+    CHECK(!bridged(again));
+
+    // Without Ticks Back, it stays.
+    level.objects.back().props.erase("ticks");
+    Play stays(level);
+    stays.tap(&Controls::up);
+    stays.run(1000);
+    CHECK(bridged(stays));
+}
+
+// A wall made of a bridge, on at first, that a timed switch opens: it doesn't shut on the player, but waits till
+// they're out of it.
+void testTimedWall() {
+    Level level = flatLevel();
+    for (int y = 9; y < 12; ++y)
+        level.setTile(kFrontPlane, 8, y, tile::kStone);
+    level.objects.push_back(object("bridge", 8, 9, {{"id", "w1"}, {"on", "on"}}, 1, 3));
+    level.objects.push_back(object("switch", 3, 11, {{"target", "w1"}, {"ticks", "60"}}));
+    Play play(level);
+    play.tap(&Controls::up);
+    CHECK(play.world.level().tile(kFrontPlane, 8, 10) == 0);
+    // Into the opening, and waiting there past its time.
+    for (int i = 0; i < 200 && play.p().x < 8 * kTileUnits + kTileUnits / 2; ++i)
+        play.run(1, press(&Controls::right));
+    play.run(100);
+    CHECK(play.world.level().tile(kFrontPlane, 8, 10) == 0);
+    play.run(30, press(&Controls::right));
+    play.run(1);
+    CHECK(play.world.level().tile(kFrontPlane, 8, 10) == tile::kStone);
+    CHECK(play.p().x > 9 * kTileUnits);
+
+    // A door a timed switch opens stays open.
+    Level doors = flatLevel();
+    for (int y = 9; y < 12; ++y)
+        doors.setTile(kFrontPlane, 8, y, tile::kStone);
+    doors.objects.push_back(object("door", 8, 9, {{"id", "d1"}}, 1, 3));
+    doors.objects.push_back(object("switch", 3, 11, {{"target", "d1"}, {"ticks", "60"}}));
+    Play door(doors);
+    door.tap(&Controls::up);
+    door.run(200);
+    CHECK(door.world.level().tile(kFrontPlane, 8, 10) == 0);
+    CHECK(!door.find(ActorType::kSwitch)->on);
+}
+
+// A floor plate works its target while the player stands on it, or a stunned enemy lies on it, and switches it back
+// when they leave: at once, or with Ticks Back that long after, blinking meanwhile.
+void testPlate() {
+    Level level = bridgeLevel();
+    level.objects.push_back(object("plate", 6, 11, {{"target", "b1"}}));
+    Play play(level);
+    const Actor &plate = *play.find(ActorType::kPlate);
+    CHECK(actorFrame(plate, 0) == "plate.up");
+    for (int i = 0; i < 200 && !plate.on; ++i)
+        play.run(1, press(&Controls::right));
+    CHECK(plate.on && bridged(play));
+    CHECK(actorFrame(plate, play.world.ticks()) == "plate.down");
+    play.run(200);
+    CHECK(plate.on && bridged(play));
+    // Jumped off it, and back.
+    play.run(1, press(&Controls::jump));
+    play.run(2);
+    CHECK(!plate.on && !bridged(play));
+    play.run(60);
+    CHECK(plate.on && bridged(play));
+    play.run(60, press(&Controls::left));
+    CHECK(!plate.on && !bridged(play));
+
+    level.objects.back().props["ticks"] = "90";
+    Play timed(level);
+    const Actor &held = *timed.find(ActorType::kPlate);
+    for (int i = 0; i < 200 && !held.on; ++i)
+        timed.run(1, press(&Controls::right));
+    timed.run(30, press(&Controls::left));
+    CHECK(!held.on && bridged(timed));
+    std::set<std::string> frames;
+    for (int i = 0; i < 40; ++i) {
+        timed.run(1);
+        frames.emplace(actorFrame(held, timed.world.ticks()));
+    }
+    CHECK(frames.size() == 2);
+    CHECK(bridged(timed));
+    timed.run(60);
+    CHECK(!bridged(timed));
+
+    // A walker over it doesn't press it; shot and lying on it, it does, for good.
+    Level stunned = bridgeLevel();
+    stunned.objects.push_back(object("plate", 6, 11, {{"target", "b1"}}));
+    stunned.objects.push_back(object("walker", 6, 11, {{"dir", "left"}}));
+    Play shoot(stunned);
+    shoot.run(1);
+    CHECK(!shoot.find(ActorType::kPlate)->on);
+    shoot.tap(&Controls::shoot);
+    shoot.run(200);
+    CHECK(shoot.find(ActorType::kWalker)->state == kStunned);
+    CHECK(shoot.find(ActorType::kPlate)->on && bridged(shoot));
+    CHECK(shoot.p().x < 5 * kTileUnits);
+}
+
+// Two plates, or a timed switch and a plain one, on one target: one doesn't undo what the other holds, and once the
+// last lets go the target is as it was before the first switched it.
+void testSharedTarget() {
+    Level plates = bridgeLevel();
+    plates.objects.push_back(object("plate", 6, 11, {{"target", "b1"}}));
+    plates.objects.push_back(object("plate", 7, 11, {{"target", "b1"}}));
+    Play both(plates);
+    const Actor *first = &both.world.actors()[0];
+    const Actor *second = &both.world.actors()[0];
+    for (const Actor &a : both.world.actors())
+        if (a.type == ActorType::kPlate)
+            (a.x < 7 * kTileUnits ? first : second) = &a;
+    for (int i = 0; i < 200 && !(first->on && second->on); ++i)
+        both.run(1, press(&Controls::right));
+    CHECK(first->on && second->on && bridged(both));
+    for (int i = 0; i < 200 && first->on; ++i)
+        both.run(1, press(&Controls::right));
+    CHECK(!first->on && second->on && bridged(both));
+    for (int i = 0; i < 200 && second->on; ++i)
+        both.run(1, press(&Controls::right));
+    CHECK(!bridged(both));
+
+    // The timed switch puts the bridge on; the plain one takes it off; the timed one's time running out leaves it
+    // off, as it was before the timed one.
+    Level switches = bridgeLevel();
+    switches.objects.push_back(object("switch", 3, 11, {{"target", "b1"}, {"ticks", "120"}}));
+    switches.objects.push_back(object("switch", 5, 11, {{"target", "b1"}}));
+    Play mixed(switches);
+    mixed.tap(&Controls::up);
+    CHECK(bridged(mixed));
+    for (int i = 0; i < 100 && mixed.p().x < 5 * kTileUnits + kTileUnits / 2; ++i)
+        mixed.run(1, press(&Controls::right));
+    mixed.tap(&Controls::up);
+    CHECK(!bridged(mixed));
+    mixed.run(150);
+    CHECK(!bridged(mixed));
+    // The plain switch again: on, for good.
+    mixed.tap(&Controls::up);
+    mixed.run(150);
+    CHECK(bridged(mixed));
+
+    // Two timed switches: on till the later one's time runs out.
+    Level timed = bridgeLevel();
+    timed.objects.push_back(object("switch", 3, 11, {{"target", "b1"}, {"ticks", "60"}}));
+    timed.objects.push_back(object("switch", 5, 11, {{"target", "b1"}, {"ticks", "120"}}));
+    Play two(timed);
+    two.tap(&Controls::up);
+    for (int i = 0; i < 100 && two.p().x < 5 * kTileUnits + kTileUnits / 2; ++i)
+        two.run(1, press(&Controls::right));
+    two.tap(&Controls::up);
+    two.run(90);
+    CHECK(bridged(two));
+    two.run(40);
+    CHECK(!bridged(two));
 }
 
 // A platform carries who stands on it, and turns at an arrow.
@@ -392,6 +627,106 @@ void testToughEnemies() {
         guard.run(20);
     }
     CHECK(guard.find(ActorType::kGuard)->state != kStunned);
+}
+
+// Puts the player just over an enemy, as `state`, going at `vy`, its feet `feet` units above the enemy's top (below
+// it, negative), and moves on a tick.
+void comeDownOn(Play &play, const Actor &enemy, PlayerState state, int feet, int vy) {
+    Player &p = play.world.player();
+    p.state = state;
+    p.x = enemy.x;
+    p.y = enemy.y - enemy.height - feet;
+    p.vy = vy;
+    p.jumpTicks = 0;
+    play.run(1);
+}
+
+// With Pogo Stuns on, an enemy landed on from above on the pogo stick takes it as a shot, and the player bounces off;
+// otherwise, or from the side or below, or not on the pogo stick, it kills. A guard never takes one.
+void testPogoStomp() {
+    for (const char *type : {"walker", "hopper", "flyer", "charger", "dropper", "guard"}) {
+        Level level = flatLevel();
+        level.objects.push_back(object(type, 12, 11, {{"stomp", "on"}}));
+        Play play(level);
+        const Actor &enemy = play.world.actors().back();
+        CHECK(enemy.stomp == (std::string(type) != "guard"));
+    }
+
+    const auto play = [](const std::string &type, const std::map<std::string, std::string> &props) {
+        Level level = flatLevel();
+        level.objects.push_back(object(type, 12, 11, props));
+        return level;
+    };
+    {
+        Play on(play("walker", {{"stomp", "on"}}));
+        const Actor &walker = *on.find(ActorType::kWalker);
+        comeDownOn(on, walker, PlayerState::kPogo, kUnit, 40);
+        CHECK(on.p().state == PlayerState::kPogo);
+        CHECK(on.p().vy == -on.project.tuning.pogo);
+        CHECK(on.p().y == walker.y - walker.height);
+        CHECK(walker.state == kStunned);
+        on.run(200);
+        CHECK(on.p().state != PlayerState::kDead);
+    }
+    {
+        // Two shots: two bounces, the first of them high with jump held.
+        Play tough(play("charger", {{"stomp", "on"}}));
+        const Actor &charger = *tough.find(ActorType::kCharger);
+        Player &p = tough.world.player();
+        p.state = PlayerState::kPogo;
+        p.x = charger.x;
+        p.y = charger.y - charger.height - kUnit;
+        p.vy = 40;
+        Controls jump;
+        jump.jump = true;
+        tough.run(1, jump);
+        CHECK(tough.p().vy == -tough.project.tuning.pogoHigh);
+        CHECK(charger.state != kStunned && charger.health == 1);
+        comeDownOn(tough, charger, PlayerState::kPogo, kUnit, 40);
+        CHECK(charger.state == kStunned);
+        CHECK(tough.p().state == PlayerState::kPogo);
+    }
+    {
+        // A fall fast enough to reach the floor in the tick: the bounce off the floor doesn't make it one going up.
+        Project fast;
+        fast.tuning.maxFall = 240;
+        Play down(play("walker", {{"stomp", "on"}}), kNormal, {}, fast);
+        const Actor &walker = *down.find(ActorType::kWalker);
+        comeDownOn(down, walker, PlayerState::kPogo, kUnit, 240);
+        CHECK(walker.state == kStunned);
+        CHECK(down.p().state == PlayerState::kPogo);
+    }
+    const auto dies = [&](const std::string &type, const std::map<std::string, std::string> &props, PlayerState state,
+                          int feet, int vy) {
+        Play p(play(type, props));
+        const Actor *enemy = nullptr;
+        for (const Actor &a : p.world.actors())
+            if (a.alive && a.type != ActorType::kItem)
+                enemy = &a;
+        comeDownOn(p, *enemy, state, feet, vy);
+        return p.p().state == PlayerState::kDead;
+    };
+    CHECK(!dies("walker", {{"stomp", "on"}}, PlayerState::kPogo, kUnit, 40));
+    CHECK(!dies("flyer", {{"stomp", "on"}}, PlayerState::kPogo, kUnit, 40));
+    CHECK(dies("walker", {}, PlayerState::kPogo, kUnit, 40));
+    CHECK(dies("walker", {{"stomp", "on"}}, PlayerState::kAir, kUnit, 40));
+    CHECK(dies("guard", {{"stomp", "on"}}, PlayerState::kPogo, kUnit, 40));
+    // The feet below its middle, or going up into it.
+    CHECK(dies("walker", {{"stomp", "on"}}, PlayerState::kPogo, -9 * kUnit, 4));
+    CHECK(dies("walker", {{"stomp", "on"}}, PlayerState::kPogo, -24 * kUnit, -40));
+
+    // Bouncing into the level from above, onto a walker kept between two walls: stunned, and no one hurt.
+    Level boxed = flatLevel();
+    boxed.setTile(kFrontPlane, 11, 11, tile::kStone);
+    boxed.setTile(kFrontPlane, 13, 11, tile::kStone);
+    boxed.objects[0] = {"start", 12, 4, 1, 1, {}};
+    boxed.objects.push_back(object("walker", 12, 11, {{"stomp", "on"}}));
+    Play bounce(boxed);
+    bounce.tap(&Controls::pogo);
+    CHECK(bounce.p().state == PlayerState::kPogo);
+    bounce.run(300);
+    CHECK(bounce.find(ActorType::kWalker)->state == kStunned);
+    CHECK(bounce.p().state == PlayerState::kPogo);
 }
 
 // A hopper waits on the ground, then hops towards the player, each hop a height of its own; and it kills.
@@ -896,6 +1231,153 @@ void testPogo() {
     CHECK(pogo.p().x > 9 * kTileUnits);
 }
 
+// The world drawn as the game's camera sees it at the start.
+std::vector<uint8_t> drawn(const Level &level, const Art &art, bool keySymbols = true) {
+    Play play(level);
+    Surface s;
+    s.create(320, 200, PixelFormat::kRGBA32);
+    Camera camera;
+    camera.follow(play.world, s.w, s.h, true);
+    drawWorld(s, play.world, art, camera, keySymbols);
+    return s.pixels;
+}
+
+// The same, each pixel its brightness alone, as it looks without colour.
+std::vector<int> grey(const std::vector<uint8_t> &rgba) {
+    std::vector<int> out;
+    for (size_t i = 0; i + 3 < rgba.size(); i += 4)
+        out.push_back(rgba[i] * 30 + rgba[i + 1] * 59 + rgba[i + 2] * 11);
+    return out;
+}
+
+// A game's own art in `dir`: a plain picture `w` x `h` filled with one colour, and an ini saying what's in it.
+void writeArt(const std::filesystem::path &dir, const std::string &file, int w, int h, Color c,
+              const std::string &ini) {
+    image::Image img;
+    img.w = w;
+    img.h = h;
+    img.rgba.clear();
+    for (int i = 0; i < w * h; ++i)
+        img.rgba.insert(img.rgba.end(), {c.r, c.g, c.b, 255});
+    std::filesystem::create_directories(dir);
+    CHECK(writeFile(dir / (file + ".png"), image::encodePng(img)));
+    CHECK(writeFile(dir / (file + ".ini"), std::vector<uint8_t>(ini.begin(), ini.end())));
+}
+
+// Each key colour's gem, holder and door has its own shape, told apart without its colour: in the engine's art, and
+// drawn over a game's own art, which may have only colour, unless Key Symbols is off.
+void testKeySymbols(const std::filesystem::path &tmp) {
+    const SpriteSheet &sprites = builtinSprites();
+    const auto mask = [&](const std::string &name, bool bright) {
+        const SpriteFrame *f = sprites.find(name);
+        std::vector<int> out;
+        CHECK(f);
+        if (!f)
+            return out;
+        for (int y = 0; y < f->h; ++y)
+            for (int x = 0; x < f->w; ++x) {
+                const uint8_t *px =
+                    &sprites.image.rgba[(size_t(f->y + y) * size_t(sprites.image.w) + size_t(f->x + x)) * 4];
+                out.push_back(bright ? px[0] * 30 + px[1] * 59 + px[2] * 11 : px[3]);
+            }
+        return out;
+    };
+    for (int a = 0; a < kKeyColors; ++a)
+        for (int b = a + 1; b < kKeyColors; ++b) {
+            const std::string one = kKeyColorNames[a];
+            const std::string two = kKeyColorNames[b];
+            CHECK(mask("item.key." + one, false) != mask("item.key." + two, false));
+            CHECK(mask("holder.empty." + one, true) != mask("holder.empty." + two, true));
+            CHECK(mask("holder." + one, true) != mask("holder." + two, true));
+        }
+    // A door's plate shows its symbol in the door's colour, the rest of it dark.
+    const TileSet &tiles = builtinTiles();
+    for (int c = 0; c < kKeyColors; ++c) {
+        const int t = tile::kDoorRed + c;
+        const int across = tiles.image.w / kTileSize;
+        int wrong = 0;
+        for (int y = 0; y < kKeySymbolSize; ++y)
+            for (int x = 0; x < kKeySymbolSize; ++x) {
+                const size_t px = size_t((t / across) * kTileSize + 4 + y) * size_t(tiles.image.w) +
+                                  size_t((t % across) * kTileSize + 4 + x);
+                const Color colour = {tiles.image.rgba[px * 4], tiles.image.rgba[px * 4 + 1],
+                                      tiles.image.rgba[px * 4 + 2]};
+                const Color dark = artColor('k');
+                const bool lit = colour.r != dark.r || colour.g != dark.g || colour.b != dark.b;
+                wrong += lit != inKeySymbol(c, x, y);
+            }
+        CHECK(wrong == 0);
+    }
+
+    // A level with one key gem, empty holder or door of a colour.
+    const auto with = [](const std::string &type, const std::string &colour) {
+        Level level = flatLevel();
+        if (type == "door") {
+            for (int y = 9; y < 12; ++y)
+                level.setTile(kFrontPlane, 12, y, tile::kBrick);
+            level.objects.push_back(object("door", 12, 9, {{"color", colour}}, 1, 3));
+        } else {
+            level.objects.push_back(object(type, 12, 11, {{"color", colour}}));
+        }
+        return level;
+    };
+    // The engine's own art isn't drawn over.
+    const Art engine;
+    for (const char *type : {"key", "holder", "door"})
+        CHECK(drawn(with(type, "red"), engine, true) == drawn(with(type, "red"), engine, false));
+
+    // A game whose gems are alike but for colour, and whose holder and tiles are one plain picture each.
+    const std::filesystem::path game = tmp / "game";
+    writeArt(game, "sprites", 32, 16, {170, 170, 170},
+             "[frames]\nitem.key.red=0 0 12 12 6 12\nitem.key.blue=0 0 12 12 6 12\nholder.empty=16 0 16 16 8 16\n");
+    writeArt(game, "tiles", 256, 32, {120, 120, 120}, "[tiles]\n");
+    Art own;
+    CHECK(own.load(game).empty());
+    for (const char *type : {"key", "holder", "door"}) {
+        CHECK(drawn(with(type, "red"), own, false) == drawn(with(type, "blue"), own, false));
+        CHECK(grey(drawn(with(type, "red"), own, true)) != grey(drawn(with(type, "blue"), own, true)));
+    }
+    // An open door has no symbol.
+    Level open = with("door", "red");
+    open.objects.back().props["color"] = "none";
+    CHECK(drawn(open, own, true) == drawn(open, own, false));
+}
+
+// What's drawn of what's outside the view, but whose sprite or beam reaches into it, is drawn.
+void testDrawnNearView(const std::filesystem::path &tmp) {
+    // A sign, which is drawn facing left, mirrored: its picture 100 pixels left of where it stands.
+    const std::filesystem::path game = tmp / "game";
+    writeArt(game, "sprites", 16, 16, {255, 0, 255}, "[frames]\nsign=0 0 16 16 -84 16\n");
+    Art art;
+    CHECK(art.load(game).empty());
+    CHECK(art.reach() == 100);
+    Level level = flatLevel();
+    level.create(200, 16);
+    for (int x = 0; x < level.width; ++x)
+        for (int y = 12; y < level.height; ++y)
+            level.setTile(kFrontPlane, x, y, y == 12 ? tile::kGrass : tile::kDirt);
+    level.objects = {{"start", 3, 11, 1, 1, {}}};
+    const std::vector<uint8_t> plain = drawn(level, art);
+    // The view is 20 tiles across from the level's left; the sign's box at 25 is outside it, its picture inside.
+    Level near = level;
+    near.objects.push_back(object("sign", 25, 11));
+    CHECK(drawn(near, art) != plain);
+    Level far = level;
+    far.objects.push_back(object("sign", 150, 11));
+    CHECK(drawn(far, art) == plain);
+
+    // A beam far longer than the view, both its ends outside it.
+    Level tall;
+    tall.create(40, 60);
+    for (int x = 0; x < tall.width; ++x)
+        tall.setTile(kFrontPlane, x, 59, tile::kGrass);
+    tall.objects = {{"start", 3, 30, 1, 1, {}}, object("zapper", 8, 0, {{"on", "off"}}, 1, 59)};
+    const Art engine;
+    const std::vector<uint8_t> off = drawn(tall, engine);
+    tall.objects.back().props["on"] = "on";
+    CHECK(drawn(tall, engine) != off);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -908,12 +1390,18 @@ static const reluva::test::Suite
                {"skill", [](const std::filesystem::path &) { testSkill(); }},
                {"key door", [](const std::filesystem::path &) { testKeyDoor(); }},
                {"switch bridge", [](const std::filesystem::path &) { testSwitchBridge(); }},
+               {"shot switch", [](const std::filesystem::path &) { testShotSwitch(); }},
+               {"timed switch", [](const std::filesystem::path &) { testTimedSwitch(); }},
+               {"timed wall", [](const std::filesystem::path &) { testTimedWall(); }},
+               {"plate", [](const std::filesystem::path &) { testPlate(); }},
+               {"shared target", [](const std::filesystem::path &) { testSharedTarget(); }},
                {"platform", [](const std::filesystem::path &) { testPlatform(); }},
                {"starts off", [](const std::filesystem::path &) { testStartsOff(); }},
                {"platform edges", [](const std::filesystem::path &) { testPlatformEdges(); }},
                {"enemy on platform", [](const std::filesystem::path &) { testEnemyOnPlatform(); }},
                {"enemies", [](const std::filesystem::path &) { testEnemies(); }},
                {"tough enemies", [](const std::filesystem::path &) { testToughEnemies(); }},
+               {"pogo stomp", [](const std::filesystem::path &) { testPogoStomp(); }},
                {"hopper", [](const std::filesystem::path &) { testHopper(); }},
                {"flyer", [](const std::filesystem::path &) { testFlyer(); }},
                {"dropper", [](const std::filesystem::path &) { testDropper(); }},
@@ -931,4 +1419,6 @@ static const reluva::test::Suite
                {"entrance", [](const std::filesystem::path &) { testEntrance(); }},
                {"gate teleport", [](const std::filesystem::path &) { testGateTeleport(); }},
                {"pogo", [](const std::filesystem::path &) { testPogo(); }},
+               {"key symbols", [](const std::filesystem::path &tmp) { testKeySymbols(tmp); }},
+               {"drawn near the view", [](const std::filesystem::path &tmp) { testDrawnNearView(tmp); }},
            });

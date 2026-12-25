@@ -635,6 +635,7 @@ Error writeNewGame(const std::filesystem::path &dir, const std::string &title, b
         level.create(40, 15);
         level.name = "Level 1";
         level.sky = {85, 170, 255};
+        level.final = true; // finished, it wins, with the game's ending.txt once it has one
         for (int x = 0; x < level.width; ++x)
             for (int y = 12; y < level.height; ++y)
                 level.setTile(kFrontPlane, x, y, y == 12 ? tile::kGrass : tile::kDirt);

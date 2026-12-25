@@ -87,8 +87,10 @@ new file and then puts it in place, so a level is never left half
 written. `checkLevel` (`src/engines/platformer/game/objects.cpp`) names
 what a game would play around: no start, a link to no object, an object
 of a map in a level, a level that isn't there, a value a property can't
-have ([objects.md](../systems/objects.md#checking-a-level)).
-`reluva-tool platformer check` runs it on every level of a game, and
+have, a door nothing opens; `checkGame` adds what a level's music,
+backdrop and `next`, and the game as a whole, would get wrong
+([objects.md](../systems/objects.md#checking-a-game)).
+`reluva-tool platformer check` runs them on every level of a game, and
 `reluva-tool platformer render` draws one into a picture.
 
 ## Sources and checks

@@ -35,8 +35,10 @@ struct Progress {
     int mapX = 0;    // the player's feet on it, in pixels
     int mapY = 0;
     std::string level;           // the level being played; empty on the map
+    std::string place;           // the name of the level or map it was saved in, to list it by; empty unknown
     std::set<std::string> done;  // the levels finished
     std::set<std::string> taken; // goal items collected, as "<level>#<x>,<y>", by the goal's tile
+    bool assisted = false;       // a life kept by Lives Never Run Out, so no high score
     int64_t saved = 0;           // Unix seconds (UTC); 0 unknown
 
     /** Equal when every field is. */
@@ -48,6 +50,18 @@ Error parseProgress(std::string_view text, Progress &out);
 
 /** A saved game as parseProgress reads it back. */
 std::string writeProgress(const Progress &progress);
+
+/** A difficulty's name, as the menus show it: "Easy", "Normal" or "Hard". */
+const char *skillName(int skill);
+
+/**
+ * Where a saved game was saved, at what difficulty, and its score, as its
+ * slot and the launcher list it: "Bramble Meadow, Normal, score 1200". The
+ * place is its level's or map's file for a save that doesn't name it.
+ * @param characters The most it may take, its place shortened to fit and
+ *     ended with "..."; 0 for no limit.
+ */
+std::string progressSummary(const Progress &progress, size_t characters = 0);
 
 /** A slot's file in a game's folder of saves; slots count from 1. */
 std::filesystem::path saveFile(const std::filesystem::path &savePath, int slot);

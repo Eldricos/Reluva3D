@@ -11,6 +11,7 @@
 #include "engines/platformer/formats/level.h"
 #include "engines/platformer/game/objects.h"
 
+#include <cstdlib>
 #include <cstring>
 #include <functional>
 #include <initializer_list>
@@ -161,13 +162,28 @@ void slope(Painter &p, Slope s, bool rocky) {
     }
 }
 
-void door(Painter &p, char light, char dark) {
+// A key colour's symbol, 7 pixels square, its top left at (x, y), in one colour; `hollow`, its edge alone.
+void keySymbol(Painter &p, int x, int y, int colour, char code, bool hollow = false) {
+    for (int j = 0; j < kKeySymbolSize; ++j)
+        for (int i = 0; i < kKeySymbolSize; ++i)
+            if (inKeySymbol(colour, i, j) &&
+                !(hollow && inKeySymbol(colour, i - 1, j) && inKeySymbol(colour, i + 1, j) &&
+                  inKeySymbol(colour, i, j - 1) && inKeySymbol(colour, i, j + 1)))
+                p.set(x + i, y + j, code);
+}
+
+// A door of a key colour (-1 for none): bars across a crossbar, and the colour's symbol on a plate in the middle.
+void door(Painter &p, char light, char dark, int colour) {
     p.fill('K');
     for (int x = 1; x < 16; x += 4) {
         p.rect(x, 0, 2, 16, light);
         p.rect(x + 2, 0, 1, 16, dark);
     }
     p.rect(0, 7, 16, 2, dark);
+    if (colour < 0)
+        return;
+    p.rect(3, 3, 9, 9, 'k');
+    keySymbol(p, 4, 4, colour, light);
 }
 
 void drawTiles(image::Image &img) {
@@ -289,16 +305,12 @@ void drawTiles(image::Image &img) {
         return 'C';
     });
     {
-        Painter red = at(tile::kDoorRed);
-        door(red, 'R', 'r');
-        Painter blue = at(tile::kDoorBlue);
-        door(blue, 'B', 'b');
-        Painter green = at(tile::kDoorGreen);
-        door(green, 'G', 'g');
-        Painter yellow = at(tile::kDoorYellow);
-        door(yellow, 'Y', 'y');
+        for (int c = 0; c < kKeyColors; ++c) {
+            Painter p = at(tile::kDoorRed + c);
+            door(p, "RBGY"[c], "rbgy"[c], c);
+        }
         Painter plain = at(tile::kDoorPlain);
-        door(plain, 'W', 'K');
+        door(plain, 'W', 'K', -1);
     }
 
     // Behind.
@@ -987,7 +999,7 @@ void drawEnemies(SheetBuilder &b) {
     }
 }
 
-// A cut gem, `size` pixels across (even), its left half lit.
+// A cut gem, `size` pixels across (even), its left half lit: the yellow key's.
 void gem(Painter &p, int left, int top, int size, char light, char dark) {
     const int half = size / 2;
     const int crown = size / 3;
@@ -999,6 +1011,41 @@ void gem(Painter &p, int left, int top, int size, char light, char dark) {
             if (edge > half - 1)
                 continue;
             const char c = edge == half - 1 ? 'k' : (x == half - 2 && y < crown + 1) ? 'w' : x < half ? light : dark;
+            p.set(left + x, top + y, c);
+        }
+}
+
+// Whether (x, y) is inside the red, blue or green key's gem, `size` pixels across (even): round, square, or a
+// triangle on its base.
+bool inShapedGem(int colour, int size, int x, int y) {
+    if (x < 0 || y < 0 || x >= size || y >= size)
+        return false;
+    const int dx = 2 * x + 1 - size;
+    const int dy = 2 * y + 1 - size;
+    switch (colour) {
+    case 0:
+        return dx * dx + dy * dy <= size * size;
+    case 1:
+        return x > 0 && y > 0 && x < size - 1 && y < size - 1;
+    default:
+        return std::abs(dx) <= 2 * (y / 2) + 1;
+    }
+}
+
+// A key colour's gem, `size` pixels across (8 or 12): its own shape, outlined, its left half lit, as gem()'s.
+void keyGem(Painter &p, int left, int top, int size, int colour) {
+    const char light = "RBGY"[colour];
+    const char dark = "rbgy"[colour];
+    if (colour == 3)
+        return gem(p, left, top, size, light, dark);
+    const int half = size / 2;
+    for (int y = 0; y < size; ++y)
+        for (int x = 0; x < size; ++x) {
+            if (!inShapedGem(colour, size, x, y))
+                continue;
+            const bool edge = !inShapedGem(colour, size, x - 1, y) || !inShapedGem(colour, size, x + 1, y) ||
+                              !inShapedGem(colour, size, x, y - 1) || !inShapedGem(colour, size, x, y + 1);
+            const char c = edge ? 'k' : (x == half - 2 && y < size / 3 + 1) ? 'w' : x < half ? light : dark;
             p.set(left + x, top + y, c);
         }
 }
@@ -1052,7 +1099,7 @@ void drawItems(SheetBuilder &b) {
                "..kGGGGk..", "..kGwGGk..", "..kGGGGk..", "..kGGGGk..", "..kGGGGk..", "..kkkkkk.."});
     for (int c = 0; c < kKeyColors; ++c) {
         Painter p = b.add(std::string("item.key.") + kKeyColorNames[c], 12, 12);
-        gem(p, 0, 0, 12, "RBGY"[c], "rbgy"[c]);
+        keyGem(p, 0, 0, 12, c);
     }
     for (int i = 0; i < 2; ++i) {
         Painter p = b.add("item.goal" + std::to_string(i), 14, 16);
@@ -1085,20 +1132,26 @@ void drawMechanisms(SheetBuilder &b) {
                i ? std::initializer_list<const char *>{"..GG", ".GwG", ".GGG", ".K..", "K...", "K...", "K...", "K..."}
                  : std::initializer_list<const char *>{"RR..", "RwR.", "RRR.", "..K.", "...K", "...K", "...K", "...K"});
     }
-    {
-        Painter p = b.add("holder.empty", 16, 16);
+    const auto holder = [](Painter &p) {
         p.grid(1, 2,
                {"..KKKKKKKKKK..", ".KWWWWWWWWWWK.", "KWWkkkkkkkkWWK", "KWkk......kkWK", "KWk........kWK",
                 "KWk........kWK", "KWk........kWK", "KWkk......kkWK", "KWWkkkkkkkkWWK", ".KWWWWWWWWWWK.",
                 "..KKKKKKKKKK..", ".....KWWK.....", "....KWWWWK....", "...KKKKKKKK..."});
+    };
+    {
+        Painter p = b.add("holder.empty", 16, 16);
+        holder(p);
+    }
+    // Empty, with the outline of the gem it takes; then holding it.
+    for (int c = 0; c < kKeyColors; ++c) {
+        Painter p = b.add(std::string("holder.empty.") + kKeyColorNames[c], 16, 16);
+        holder(p);
+        keySymbol(p, 4, 4, c, "RBGY"[c], true);
     }
     for (int c = 0; c < kKeyColors; ++c) {
         Painter p = b.add(std::string("holder.") + kKeyColorNames[c], 16, 16);
-        p.grid(1, 2,
-               {"..KKKKKKKKKK..", ".KWWWWWWWWWWK.", "KWWkkkkkkkkWWK", "KWkk......kkWK", "KWk........kWK",
-                "KWk........kWK", "KWk........kWK", "KWkk......kkWK", "KWWkkkkkkkkWWK", ".KWWWWWWWWWWK.",
-                "..KKKKKKKKKK..", ".....KWWK.....", "....KWWWWK....", "...KKKKKKKK..."});
-        gem(p, 4, 4, 8, "RBGY"[c], "rbgy"[c]);
+        holder(p);
+        keyGem(p, 4, 4, 8, c);
     }
     for (int i = 0; i < 2; ++i) {
         Painter p = b.add(i ? "checkpoint.on" : "checkpoint.off", 16, 32);
@@ -1165,6 +1218,15 @@ void drawMechanisms(SheetBuilder &b) {
                     "................", "Y......w......Y.", "................", "......w.w.......", "................",
                     "....Y.....Y.....", "...Y.......Y...."});
     }
+    // A floor plate, up and pressed down: same size, so that its base stays put.
+    for (int i = 0; i < 2; ++i) {
+        Painter p = b.add(i ? "plate.down" : "plate.up", 16, 6);
+        if (i)
+            p.grid(2, 2, {"kGGGGGGGGGGk"});
+        else
+            p.grid(2, 0, {"kkkkkkkkkkkk", "kRRwRRRRRRRk", "krrrrrrrrrrk"});
+        p.grid(0, 3, {".KKKKKKKKKKKKKK.", "KWWWWWWWWWWWWWWK", "KKKKKKKKKKKKKKKK"});
+    }
 }
 
 TileSet makeTiles() {
@@ -1189,6 +1251,25 @@ SpriteSheet makeSprites() {
 }
 
 } // namespace
+
+bool inKeySymbol(int colour, int x, int y) {
+    if (x < 0 || y < 0 || x >= kKeySymbolSize || y >= kKeySymbolSize)
+        return false;
+    const int dx = std::abs(x - kKeySymbolSize / 2);
+    const int dy = std::abs(y - kKeySymbolSize / 2);
+    switch (colour) {
+    case 0:
+        return dx * dx + dy * dy <= 10;
+    case 1:
+        return true;
+    case 2:
+        return dx <= (y + 1) / 2;
+    case 3:
+        return dx + dy <= kKeySymbolSize / 2;
+    default:
+        return false;
+    }
+}
 
 Color artColor(char code) {
     switch (code) {

@@ -54,3 +54,5 @@ are added to them. Bank 128 holds the drum kits.
 ## Used by
 
 - **`simant`**, for its music, with the player's own file.
+- **`platformer`**: its games' MIDI music, on a file the player chooses
+  as the engine's Music Instruments ([sound.md](../../engines/platformer/systems/sound.md)).

@@ -17,8 +17,8 @@ defaults.
 An item or an enemy with `skill=normal` is only there at Normal and Hard,
 `skill=hard` at Hard only; the default, `easy`, is there at every
 difficulty. An object stands on the bottom of its tile, in its middle.
-Objects with an `id` can be the `target` of a switch, a holder or a
-teleporter. A property not set takes its default, as does a choice that
+Objects with an `id` can be the `target` of a switch, a floor plate, a
+holder or a teleporter. A property not set takes its default, as does a choice that
 isn't one of its own; a number outside its range is taken as the nearest
 it can be, and one that isn't a number as its default.
 
@@ -54,13 +54,22 @@ the dropper while it hangs isn't either. A shot stuns an enemy
 once it has taken its `shots` (1; a charger's 2): it hops up, falls to
 the ground and stays there, harmless, with stars over it.
 
+With `stomp=on` (Pogo Stuns in the editor; off unless set), the walker,
+hopper, flyer, charger and dropper can be fought on the pogo stick as
+well: coming down on one, the feet above its middle as the tick began,
+counts as one of its shots (a fall that reaches the floor and bounces in
+that tick too), and the player bounces off its top as off
+the ground, higher with jump held. That works while the player is out of
+reach after a lost life too. From the side or below, or not on the pogo
+stick, it kills as ever. The guard and the shooter never take it.
+
 | Type | What | Properties |
 |---|---|---|
-| `walker` | Walks to and fro at 8 units a tick, turning at walls and at edges | `dir`, `shots`, `skill` |
-| `hopper` | Every half to over a second hops towards the player, a random height | `dir`, `shots`, `skill` |
-| `flyer` | Flies to and fro at 10 units a tick, turning at walls, in waves 12 pixels up and down each second and a half; its middle height drifts towards a player within 10 tiles across | `dir`, `shots`, `skill` |
-| `charger` | Walks; a player ahead of it within 8 tiles, at its height, it charges at 4 times the speed for 2 seconds or to a wall | `dir`, `shots` (2), `skill` |
-| `dropper` | Hangs from the top of its tile, harmless; a player below it, within 2 tiles across and 10 down, it drops, waits a second where it lands (on a platform, riding it or falling off it) and climbs back a pixel a tick | `shots`, `skill` |
+| `walker` | Walks to and fro at 8 units a tick, turning at walls and at edges | `dir`, `shots`, `stomp`, `skill` |
+| `hopper` | Every half to over a second hops towards the player, a random height | `dir`, `shots`, `stomp`, `skill` |
+| `flyer` | Flies to and fro at 10 units a tick, turning at walls, in waves 12 pixels up and down each second and a half; its middle height drifts towards a player within 10 tiles across | `dir`, `shots`, `stomp`, `skill` |
+| `charger` | Walks; a player ahead of it within 8 tiles, at its height, it charges at 4 times the speed for 2 seconds or to a wall | `dir`, `shots` (2), `stomp`, `skill` |
+| `dropper` | Hangs from the top of its tile, harmless; a player below it, within 2 tiles across and 10 down, it drops, waits a second where it lands (on a platform, riding it or falling off it) and climbs back a pixel a tick | `shots`, `stomp`, `skill` |
 | `guard` | Walks to and fro; a shot only stops it for 40 ticks | `dir`, `skill` |
 | `shooter` | Fixed, and can't be harmed; fires a dart each `interval` ticks (120) | `dir`: left, right, up or down; `interval`; `skill` |
 
@@ -85,15 +94,39 @@ reaches its own.
 
 | Type | Area | What | Properties |
 |---|---|---|---|
-| `switch` | | Up at it switches its target | `target` |
+| `switch` | | Up at it, or a shot, as `by` says, switches its target; with `ticks` set, its target switches back that many ticks after | `target`, `by`: up, shot or either (up), `ticks` (0: it stays) |
+| `plate` | | A floor plate: while the player stands on it, or a stunned enemy lies on it, its target is switched; once they leave, it switches back, `ticks` later | `target`, `ticks` (0: at once) |
 | `bridge` | 4 x 1 | The front tiles in its area come and go with a switch | `id`, `on`: off or on at first (off) |
 | `holder` | | Takes a key gem of its colour, touched, and works its target, once | `color`, `target` |
-| `door` | 1 x 3 | Its front tiles go when the player touches it with a key gem of its colour, or a switch or holder opens it; `color=none` takes no key | `id`, `color` (none) |
+| `door` | 1 x 3 | Its front tiles go when the player touches it with a key gem of its colour, or a switch, plate or holder opens it; `color=none` takes no key | `id`, `color` (none) |
 | `zapper` | 1 x 4 | A beam along its area (down a tall one, across a wide one), fatal while lit: on for `on_ticks`, off for `off_ticks`, starting `delay` ticks late; a switch turns it off and on, and with `on=off` it starts off | `id`, `on` (on), `on_ticks` (90), `off_ticks` (90), `delay` (0) |
 
-A switch's target can be a bridge, a door, a platform (stopped and
-started) or a zapper. A door or a holder takes one key gem, and each key
-gem is one.
+A switch's, plate's or holder's target can be a bridge, a door, a
+platform (stopped and started) or a zapper. A door or a holder takes one
+key gem, and each key gem is one.
+
+A switch a shot works stops the shot, as a wall does, so one can be put
+out of reach; one only Up works lets shots by. Each time a switch is
+worked it switches its target over, and back the next time. With `ticks`,
+it stays on only that long: it blinks meanwhile, quicker in the last
+second, and a tick sounds each half second, then each sixth; worked again
+while on, its time starts again. A plate counts only the player standing
+on the ground and stunned enemies lying there, not the pogo stick's
+bounces or enemies walking by; with `ticks`, it blinks and ticks the same
+while its time runs, and pressed again meanwhile, its target stays as it
+is.
+
+Switching back undoes what the switch did: a bridge's tiles go or come
+back, a platform or zapper stops or starts again. A timed switch while
+on, and a plate from its press till its time runs out, hold their
+target: only the first of them to hold it switches it, so two on one
+target don't undo each other, and once the last lets go it goes back as
+it was then, whatever a switch without `ticks` did to it meanwhile. A
+bridge doesn't bring
+its tiles back over the player: it waits till they're out of its area,
+so a bridge that starts on, its tiles a wall, makes a timed door. An
+opened door can't shut again, so a timed switch, or a plate, opens one
+for good; Check says so.
 
 ### The world map
 
@@ -103,27 +136,66 @@ gem is one.
 | `gate` | 1 x 1 | Its front tiles go once its level is done | `level` |
 | `teleport` | | Jump on it to go to its target teleporter | `id`, `target` |
 
-### Checking a level
+### Checking a game
 
-The editor's Check, and `reluva-tool platformer check`, say what a game
-would play around: no Player Start or more than one, two objects with one
-name, a type the engine hasn't, an object of a map in a level or of a
-level in a map, a target that isn't there or isn't set, a level that isn't
-in the game (the level's `next` among them), a level with no exit, a
-value a property can't have (and what the game uses instead), two goal
-items on one tile; and the files in `levels/`, `music/` and the game's
-folder named so the game can't use them ([lvl.md](../formats/lvl.md#overview)).
+The editor's Check, and `reluva-tool platformer check`, read the whole
+game: game.ini, and each level in `levels/` named so the game can use it,
+with `.lvl` in any case (the editor checks the level open, and game.ini,
+as they are in it, saved or not). A level is known by its file's name in
+any case, as the game finds it, in game.ini's `start`, a `next` and an
+entrance's `level`. They say what the game would play
+around, and what would keep it from being finished. In a level:
+
+- no Player Start or more than one, two objects with one name, a type
+  the engine hasn't, an object of a map in a level or of a level in a map;
+- a target that isn't there or isn't set, a switch, plate or holder
+  whose target isn't something it can switch, and a timed switch or a
+  plate whose target is a door, which opens for good;
+- a level that isn't in the game (the level's `next` among them), and a
+  level with no exit;
+- a value a property can't have (and what the game uses instead), and
+  two goal items on one tile;
+- a door that nothing in its level opens: no switch, plate or holder
+  works it, and it takes no key (`color=none`) or the level has no key
+  gem of its colour; and a holder of a colour the level has no gem of.
+  Key gems aren't carried from level to level, so only the door's own
+  level counts; a gem counts whatever its difficulty;
+- a door, bridge or gate with no front tiles in its area, which opening
+  or switching leaves as it was;
+- music or a backdrop that isn't in `music/` or the game's folder;
+- a gate whose level is a world map: a map has no exit, so it's never
+  done, and the gate stays shut. An entrance to a map is no problem: it
+  goes from map to map, and is never marked done.
+
+In the game as a whole:
+
+- the start level, or game.ini's title or map music, isn't there;
+- `goal_count` is more than the goal items of all the levels together;
+- in a game with a world map (one reached from the start level, by
+  `next` or a map's entrances), a level finished goes back to the map, so
+  only a level with `final=1` (the editor's Wins Game) or `goal_count`'s
+  goal items win it: with neither, nothing does;
+- in a game without one, each level reached from the start that has no
+  `next` and no `final=1`: finished, it ends the game with "Well done",
+  not `ending.txt` ([front-end.md](front-end.md#finishing));
+- the files in `levels/`, `music/` and the game's folder named so the
+  game can't use them ([lvl.md](../formats/lvl.md#overview)), and a level
+  that can't be read.
 
 ## In Reluva
 
 The types and their properties are `objectSpecs()` (`src/engines/platformer/game/objects.cpp`),
 which the editor's panels are made from; `World::spawn` turns each into
 what moves in play, and `World::tickActor` moves it
-(`src/engines/platformer/game/actors.cpp`).
+(`src/engines/platformer/game/actors.cpp`). Check is `checkLevel` for a
+level, `checkGame` for a game's levels and game.ini, and
+`checkGameFolder` for a game's folder, which the editor and
+`reluva-tool platformer check` both use (`src/engines/platformer/game/objects.cpp`).
 
 ## Sources and checks
 
 - **Where the facts come from:** the engine's own design.
 - **How it was checked:** `platformer.unit.gameplay` checks each type in
   a level built for it; `platformer.unit.formats` checks that the
-  sample's levels pass Check.
+  sample passes Check, and each of Check's problems in a level or a game
+  built to have it.

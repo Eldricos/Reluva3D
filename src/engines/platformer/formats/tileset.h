@@ -7,6 +7,7 @@
 #include "image/image.h"
 
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <string>
 #include <string_view>
@@ -112,16 +113,19 @@ struct SpriteFrame {
     int handleY = 0;
 };
 
+/** Sprite frames by name, found by any string without making one. */
+using SpriteFrames = std::map<std::string, SpriteFrame, std::less<>>;
+
 /**
  * A game's sprites: one picture, and where each named frame is in it
  * (docs/engines/platformer/formats/sprites-ini.md).
  */
 struct SpriteSheet {
     image::Image image;
-    std::map<std::string, SpriteFrame> frames;
+    SpriteFrames frames;
 
     /** The frame of that name; null when there's none. */
-    const SpriteFrame *find(const std::string &name) const {
+    const SpriteFrame *find(std::string_view name) const {
         const auto it = frames.find(name);
         return it == frames.end() ? nullptr : &it->second;
     }
@@ -131,9 +135,9 @@ struct SpriteSheet {
  * Reads sprites.ini: a [frames] section of `<name>=<x> <y> <w> <h>
  * <handle x> <handle y>` lines, each inside a picture of the size given.
  */
-Error parseSpriteFrames(std::string_view text, int width, int height, std::map<std::string, SpriteFrame> &out);
+Error parseSpriteFrames(std::string_view text, int width, int height, SpriteFrames &out);
 
 /** sprites.ini as parseSpriteFrames reads it back. */
-std::string writeSpriteFrames(const std::map<std::string, SpriteFrame> &frames);
+std::string writeSpriteFrames(const SpriteFrames &frames);
 
 } // namespace reluva::platformer

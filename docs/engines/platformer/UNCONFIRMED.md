@@ -21,11 +21,20 @@ None.
 
 - **How it feels to play.** The player's speeds and the jump's and pogo's
   heights ([physics.md](systems/physics.md#the-numbers)) were chosen to
-  clear the gaps and walls their tests set; they haven't been tuned by a
-  person playing through the sample. A game can change every one in its
-  game.ini. Settled by a playthrough by hand ([TESTING.md](TESTING.md#a-playthrough-by-hand)).
+  clear the gaps and walls their tests set, and the jump's allowances
+  (`coyote`, `jump_buffer`) and how far and how quickly the view leads
+  ([physics.md](systems/physics.md#the-view)) were set by judgement;
+  none has been tuned by a person playing through
+  the sample. A game can change the player's numbers in its game.ini,
+  but not the view's. Settled by a playthrough by hand ([TESTING.md](TESTING.md#a-playthrough-by-hand)).
 - **The sample game's difficulty.** Its levels haven't been finished by
   a person at each difficulty ([sample-game.md](systems/sample-game.md)).
+- **Options' steps and the key symbols.** The volumes in quarters, the
+  game speeds of 85% and 70%, and the key colours' shapes were chosen by
+  judgement ([front-end.md](systems/front-end.md#options),
+  [art.md](systems/art.md#key-colours)). Whether 70% is slow enough for
+  a player who needs it, and whether the shapes are told apart at a
+  glance on a game's own art, only players can say.
 
 ## Settled
 
