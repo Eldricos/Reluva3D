@@ -55,6 +55,7 @@ reluva_add_engine(zero
         swbf/files.cpp
         swbf/loading.cpp
         swbf/map_sounds.cpp
+        swbf/mission_script.cpp
         swbf/profile.cpp
         swbf/shell.cpp
         swbf/shell_controls.cpp

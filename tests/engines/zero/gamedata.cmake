@@ -21,7 +21,7 @@
 #            sounds' settings and the maps name looked up (sounds)
 #   fight    every class of soldier put on a map, moved about, and each of its
 #            weapons used (fight)
-#   scripts  every compiled script read (scripts)
+#   scripts  every compiled script read, and every mission set up (scripts)
 #   menus    the menus walked by their own scripts, a way at a time, to the
 #            maps they end at, and by chance (menus)
 #   import   the game imported from its three CDs (import, from the folder

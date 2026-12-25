@@ -99,6 +99,10 @@ float Fighter::zoom() const {
 
 Battle::Battle(ClassBook &book, const CollisionWorld &world, uint32_t seed)
     : _book(book), _world(world), _random(seed) {
+    for (size_t team = 0; team < kTeams; ++team) {
+        _relations[team].fill(Relation::kEnemy);
+        _relations[team][team] = Relation::kFriend;
+    }
 }
 
 int Battle::spawn(const std::string &type, size_t file, int team, const gfx::Vec3 &place, float yaw) {
@@ -124,6 +128,17 @@ int Battle::spawn(const std::string &type, size_t file, int team, const gfx::Vec
     }
     _fighters.push_back(std::move(made));
     return _fighters.back()->id;
+}
+
+void Battle::setRelation(int team, int other, Relation relation) {
+    if (size_t(std::max(team, other)) < kTeams && std::min(team, other) >= 0)
+        _relations[size_t(team)][size_t(other)] = relation;
+}
+
+Relation Battle::relation(int team, int other) const {
+    if (size_t(std::max(team, other)) >= kTeams || std::min(team, other) < 0)
+        return Relation::kNeutral;
+    return _relations[size_t(team)][size_t(other)];
 }
 
 void Battle::remove(int fighter) {
@@ -235,7 +250,7 @@ void Battle::lockOn(Fighter &fighter, float seconds) const {
         for (const auto &each : _fighters) {
             const gfx::Vec3 to = minus(middleOf(each->body), from);
             const float far = length(to);
-            if (each->team == fighter.team || !each->body.alive() || far >= nearest || far <= 0 ||
+            if (!areEnemies(each->team, fighter.team) || !each->body.alive() || far >= nearest || far <= 0 ||
                 dot(to, way) < narrowest * far || _world.ray(from, middleOf(each->body), Stops::kShots))
                 continue;
             nearest = far;
@@ -319,7 +334,7 @@ bool Battle::hurt(Fighter &whom, float amount, const std::array<float, kHealthTy
         return false;
     const Fighter *who = fighter(by);
     // Players aren't hurt by those of their own side whom nobody plays.
-    if (who && who->id != whom.id && who->team == whom.team && whom.player && !who->player)
+    if (who && who->id != whom.id && areFriends(who->team, whom.team) && whom.player && !who->player)
         return false;
     for (Fighter::Carried &carried : whom.weapons)
         if (carried.weapon.shieldOn() && shieldScale > 0)
@@ -459,7 +474,7 @@ void Battle::strike(Fighter &fighter, const WeaponClass &type) {
     gfx::Vec3 at = along(fighter.body.place(), axisOf(fighter.body.frame(), 2), kReach);
     at[1] += 1.2f;
     for (const auto &each : _fighters) {
-        if (each->id == fighter.id || each->team == fighter.team || !each->body.alive())
+        if (each->id == fighter.id || !areEnemies(each->team, fighter.team) || !each->body.alive())
             continue;
         for (const BodyPart &part : each->body.body()) {
             const gfx::Vec3 point = nearestOn(part, at);
@@ -481,7 +496,7 @@ void Battle::repair(const Fighter &fighter, const Release &what) {
     constexpr float kReach = 2.5f;
     const gfx::Vec3 from = fighter.body.eye();
     const std::optional<Met> met = meet(from, along(from, fighter.body.aim(), kReach), fighter.id, false);
-    if (met && met->fighter && met->fighter->team == fighter.team)
+    if (met && met->fighter && areFriends(met->fighter->team, fighter.team))
         met->fighter->body.heal(what.type->repairs[size_t(met->fighter->body.type().healthType)] *
                                 what.type->shotDelay);
 }
@@ -497,7 +512,7 @@ void Battle::lightning(Fighter &fighter, const Release &what, const OrdnanceClas
         for (const auto &each : _fighters) {
             const gfx::Vec3 to = minus(middleOf(each->body), from);
             const float far = length(to);
-            if (each->team == fighter.team || !each->body.alive() || far >= nearest ||
+            if (!areEnemies(each->team, fighter.team) || !each->body.alive() || far >= nearest ||
                 std::find(struck.begin(), struck.end(), each->id) != struck.end())
                 continue;
             if (first) {

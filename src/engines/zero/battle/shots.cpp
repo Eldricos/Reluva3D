@@ -63,7 +63,7 @@ void Battle::updateLying(Shot &shot, float seconds) {
     constexpr float kReach = 1;
     const float reach = mine ? type.triggerRadius : kReach;
     for (const auto &each : _fighters) {
-        if (!each->body.alive() || (mine && each->team == shot.team))
+        if (!each->body.alive() || (mine && areFriends(each->team, shot.team)))
             continue;
         const gfx::Vec3 to = minus(each->body.place(), shot.place);
         if (maths::hypot(to[0], to[2]) > reach || std::abs(to[1]) > each->body.height())

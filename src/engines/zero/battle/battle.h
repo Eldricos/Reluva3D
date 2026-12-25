@@ -5,9 +5,11 @@
 
 #include "engines/zero/battle/classes.h"
 #include "engines/zero/battle/collision_world.h"
+#include "engines/zero/battle/mission.h"
 #include "engines/zero/battle/soldier.h"
 #include "engines/zero/battle/weapon.h"
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -110,6 +112,14 @@ public:
     /** How high the water is; without any, nothing splashes. */
     void setWater(std::optional<float> height) { _water = height; }
 
+    /** How a team takes another; at first each is every other's enemy. */
+    ///@{
+    void setRelation(int team, int other, Relation relation);
+    Relation relation(int team, int other) const;
+    bool areEnemies(int team, int other) const { return relation(team, other) == Relation::kEnemy; }
+    bool areFriends(int team, int other) const { return relation(team, other) == Relation::kFriend; }
+    ///@}
+
     /** Puts a soldier on the map. @return Their number, or -1 where there's no such class. */
     int spawn(const std::string &type, size_t file, int team, const gfx::Vec3 &place, float yaw);
     void remove(int fighter);
@@ -172,6 +182,7 @@ private:
     const CollisionWorld &_world;
     std::mt19937 _random;
     std::optional<float> _water;
+    std::array<std::array<Relation, kTeams>, kTeams> _relations{};
     std::vector<std::unique_ptr<Fighter>> _fighters;
     std::vector<Shot> _shots;
     std::vector<BattleEvent> _events;

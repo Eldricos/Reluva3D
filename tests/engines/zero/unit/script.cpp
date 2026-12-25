@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// Zero's unit tests: the scripts' host.
+// Zero's unit tests: the scripts' host, and what missions' scripts set up.
 
+#include "engines/zero/battle/mission.h"
 #include "engines/zero/script/host.h"
+#include "engines/zero/swbf/mission_script.h"
 
 #include "tests/support/test.h"
 
@@ -84,6 +86,34 @@ void testMerge(const std::filesystem::path &) {
     CHECK(host.global("new").fields["b"].number == 5);
 }
 
+// What a mission's script does, in a few lines of the same functions.
+void testMission(const std::filesystem::path &) {
+    ScriptHost host;
+    MissionSetup setup;
+    swbf::addSetupFunctions(host, setup);
+    CHECK(!host.runText("SetTeamName(1, 'CIS') SetTeamName(2, 'Republic') SetTeamName(3, 'locals') "
+                        "AddUnitClass(1, 'droid', 8) AddUnitClass(1, 'sniper', 2) SetUnitCount(1, 25) "
+                        "SetReinforcementCount(1, 200) SetTeamAsFriend(3, 2) SetTeamAsNeutral(1, 3) "
+                        "AddBleedThreshold(1, 11, 2.25) SetSpawnDelay(10, 0.25) AddDeathRegion('pit') "
+                        "SetEnemyTeamDifficultyHard(3) SetAmbientMusic(1, 0.5, 'mid', 1, 1) "
+                        "SetLowReinforcementsVoiceOver(1, 2, 'low', 0.1, 1) SetMemoryPoolSize('Ant', 3) "
+                        "SetTeamName(99, 'nobody') AddCameraShot(1, 2, 3, 4, 5, 6, 7)"));
+    const TeamSetup &first = setup.teams[1];
+    CHECK(first.side == Side::kCis && setup.teams[2].side == Side::kRepublic && setup.teams[3].side == Side::kLocals);
+    CHECK(first.classes.size() == 2 && first.classes[0].name == "droid" && first.classes[0].most == 8);
+    CHECK(first.units == 25 && first.reinforcements == 200);
+    CHECK(first.relations[1] == Relation::kFriend && first.relations[2] == Relation::kEnemy);
+    CHECK(first.relations[3] == Relation::kNeutral && setup.teams[3].relations[2] == Relation::kFriend);
+    CHECK(first.bleeds.size() == 1 && first.bleeds[0].value == 11 && first.bleeds[0].rate == 2.25f);
+    CHECK(setup.spawnPeriod == 10 && setup.spawnStep == 0.25f);
+    CHECK(setup.deathRegions == std::vector<std::string>{"pit"});
+    CHECK(setup.enemySkill[2] == 3 && setup.playerSkill[2] == 0);
+    CHECK(first.music.size() == 1 && first.music[0].isFraction && first.music[0].stage == 1);
+    CHECK(first.lowVoices[2].sound == "low" && first.lowVoices[2].reinforcements == 0.1f);
+    CHECK(setup.cameras.size() == 1 && setup.cameras[0].turn[0] == 1 && setup.cameras[0].place[2] == 7);
+    CHECK(host.problems().empty());
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("zero.unit.script", {
@@ -92,4 +122,5 @@ static const reluva::test::Suite kSuite("zero.unit.script", {
                                                                 {"calls", testCalls},
                                                                 {"errors", testErrors},
                                                                 {"merge", testMerge},
+                                                                {"mission", testMission},
                                                             });

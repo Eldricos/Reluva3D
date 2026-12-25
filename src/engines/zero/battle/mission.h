@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <map>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace reluva::zero {
+
+/** The teams there can be: 0 is nobody's, 1 and 2 fight, and the rest are locals'. */
+constexpr size_t kTeams = 8;
+
+/** Whose army a team is, by its number in the program (0x4fd340). */
+enum class Side : uint8_t { kNone, kAlliance, kEmpire, kRepublic, kCis, kLocals };
+constexpr size_t kSides = 6;
+
+/** How a team takes another. */
+enum class Relation : int8_t { kEnemy = -1, kNeutral = 0, kFriend = 1 };
+
+/** Music for a part of a battle, or a voice for a moment of it. */
+struct BattleCue {
+    std::string sound;
+    /** From this many reinforcements down; a fraction of the first number where `isFraction`. */
+    float reinforcements = 0;
+    bool isFraction = false;
+    int stage = 0; ///< Music's: a battle only goes on to later ones.
+};
+
+/** What a mission's script says of a team. */
+struct TeamSetup {
+    /** A class of soldiers, and how many the computer has of them at once. */
+    struct UnitClass {
+        std::string name;
+        int most = 0;
+    };
+    /** What's lost a second while the posts held are worth no more than `value`. */
+    struct Bleed {
+        int value = 0;
+        float rate = 0;
+    };
+
+    std::string name; ///< "Republic", which names its side too.
+    std::string icon;
+    Side side = Side::kNone;
+    std::vector<UnitClass> classes;
+    std::string hero;
+    int units = 0;          ///< On the map at once.
+    int reinforcements = 0; ///< To begin with, those on the map among them.
+    float aggressiveness = 1;
+    std::vector<Bleed> bleeds;
+    std::array<Relation, kTeams> relations{}; ///< Itself with it.
+
+    std::vector<BattleCue> music;
+    std::string victoryMusic;
+    std::string defeatMusic;
+    std::string outOfBoundsVoice;
+    std::array<std::string, kTeams> bleedingVoices;              ///< What it hears when each team loses reinforcements.
+    std::array<BattleCue, kTeams> lowVoices;                     ///< And when each has few left.
+    std::vector<std::pair<std::string, std::string>> objectives; ///< Colours, and texts' keys.
+};
+
+/** Where a camera looks from before the player is on the map. */
+struct CameraShot {
+    std::array<float, 4> turn{1, 0, 0, 0}; ///< A quaternion, w first.
+    std::array<float, 3> place{};
+};
+
+/** What a mission's script sets up (docs/engines/zero/games/swbf/systems/battles.md). */
+struct MissionSetup {
+    std::array<TeamSetup, kTeams> teams;
+    int attacker = 0;
+    float spawnPeriod = 15; ///< Seconds between waves of soldiers,
+    float spawnStep = 0.5f; ///< and between the parts of one.
+    float attackerSnipeRange = 140;
+    float defenderSnipeRange = 140;
+    std::vector<std::string> deathRegions;
+    /** Added to how good each side is at each difficulty: easy, medium, hard. */
+    ///@{
+    std::array<int, 3> playerSkill{};
+    std::array<int, 3> enemySkill{};
+    ///@}
+    std::vector<CameraShot> cameras;
+    std::map<std::string, std::string> sounds; ///< For the screens in a battle, by what for.
+    /** What it reads: a file, and after a ";" what of it. */
+    std::vector<std::string> files;
+    std::vector<std::pair<std::string, std::string>> streams; ///< Files and streams in them.
+};
+
+/** The side of a name; kNone for any other. */
+Side sideOf(const std::string &name);
+
+} // namespace reluva::zero
