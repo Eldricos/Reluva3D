@@ -6,9 +6,6 @@
 #include "common/log.h"
 #include "engines/jedi/menus/agent_menu.h"
 #include "engines/jedi/menus/briefing_menu.h"
-#include "engines/jedi/menus/mission_menu.h"
-#include "engines/jedi/world/renderer.h"
-#include "engines/jedi/world/scene.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -23,48 +20,14 @@ constexpr const char *kMissionList = "JEDI.LVL";
 constexpr const char *kBriefingList = "BRIEFING.LST";
 // The scenes before a mission have its number and two noughts.
 constexpr int kScenesToMission = 100;
-
-constexpr const char *kNoMissions = "Missions can't be played in Reluva yet.";
-
-/** A mission as the player sees it. */
-struct MissionPicture {
-    std::vector<uint8_t> pixels; // none if it can't be read
-    PartialPalette colors;
-
-    /** What the original shows behind its menu: the same in greys (0x4ead8). */
-    std::vector<uint8_t> greys() const {
-        constexpr int kBlack = 63; // up to white, 31 entries before it, in every palette of the game
-        std::vector<uint8_t> out;
-        out.reserve(pixels.size());
-        for (const uint8_t pixel : pixels) {
-            const Color &c = colors.colors[pixel];
-            // Of the 6 bits a colour has on the card.
-            out.push_back(uint8_t(kBlack - ((c.r >> 4) + (c.g >> 3) + (c.b >> 4)) / 2));
-        }
-        return out;
-    }
-};
-
-MissionPicture drawStart(const GameFiles &files, const std::string &level, Difficulty difficulty) {
-    MissionPicture picture;
-    Scene scene;
-    if (const Error err = loadScene(files, level, int(difficulty) + 1, scene)) {
-        log::warning("%s", err.message.c_str());
-        return picture;
-    }
-    Surface screen;
-    screen.create(kScreenWidth, kScreenHeight, PixelFormat::kCLUT8);
-    SceneRenderer(scene).draw(cameraAtStart(scene), screen);
-    picture.pixels = std::move(screen.pixels);
-    const auto &colors = scene.palette.colors();
-    picture.colors.colors.assign(colors.begin(), colors.end());
-    return picture;
-}
+// The one after it.
+constexpr int kSceneAfterMission = 50;
+constexpr int kEnding = 1500;
 
 } // namespace
 
-FrontEnd::FrontEnd(System &system, const GameFiles &files, CutScenes &scenes, PlayerFiles &player)
-    : _system(system), _files(files), _scenes(scenes), _player(player), _screen(system, files) {
+FrontEnd::FrontEnd(System &system, const GameFiles &files, CutScenes &scenes, PlayerFiles &player, audio::Mixer *mixer)
+    : _system(system), _files(files), _scenes(scenes), _player(player), _mixer(mixer), _screen(system, files) {
 }
 
 Error FrontEnd::open() {
@@ -98,20 +61,49 @@ void FrontEnd::run() {
         if (!agent)
             return;
         chosen = *agent;
-        if (playMission(_player.agents[chosen]) == Outcome::kLeft)
+        if (playMissions(_player.agents[chosen]) == Outcome::kLeft)
             return;
     }
 }
 
 // 0xe499b lists what a mission is made of.
-FrontEnd::Outcome FrontEnd::playMission(Agent &agent) {
-    if (!playScene(agent.mission() * kScenesToMission))
-        return Outcome::kLeft;
-    const bool accepted = brief(agent);
-    keep(_player.writeAgents());
-    if (_screen.left())
-        return Outcome::kLeft;
-    return accepted ? inMission(agent) : Outcome::kBackToAgents;
+FrontEnd::Outcome FrontEnd::playMissions(Agent &agent) {
+    while (true) {
+        const int mission = agent.mission();
+        if (!playScene(mission * kScenesToMission))
+            return Outcome::kLeft;
+        MissionPlay::Outcome outcome;
+        do {
+            const bool accepted = brief(agent);
+            keep(_player.writeAgents());
+            if (_screen.left())
+                return Outcome::kLeft;
+            if (!accepted)
+                return Outcome::kBackToAgents;
+            outcome = playMission(agent);
+        } while (outcome == MissionPlay::Outcome::kDied);
+        if (outcome == MissionPlay::Outcome::kLeft)
+            return Outcome::kLeft;
+        if (outcome == MissionPlay::Outcome::kGivenUp)
+            return Outcome::kBackToAgents;
+
+        const bool isLast = size_t(mission) >= _missions.size();
+        agent.finishMission();
+        keep(_player.writeAgents());
+        if (!playScene(mission * kScenesToMission + kSceneAfterMission))
+            return Outcome::kLeft;
+        if (isLast)
+            return playScene(kEnding) ? Outcome::kBackToAgents : Outcome::kLeft;
+    }
+}
+
+MissionPlay::Outcome FrontEnd::playMission(const Agent &agent) {
+    const LevelEntry &mission = _missions[size_t(agent.mission()) - 1];
+    MissionPlay play(_system, _files, _screen, _mixer, _player);
+    auto outcome = MissionPlay::Outcome::kGivenUp;
+    if (const Error err = play.run(mission.file, agent.difficulty(), outcome))
+        _system.showError("Star Wars: Dark Forces", mission.title + " can't be played.\n\n" + err.message);
+    return outcome;
 }
 
 // 0x1a32c. Whether the player goes on it: also without a briefing to show.
@@ -135,31 +127,6 @@ bool FrontEnd::brief(Agent &agent) {
     const bool accepted = menu.accept();
     agent.setDifficulty(menu.difficulty());
     return accepted;
-}
-
-// In place of the mission, what can be done in one that works already.
-FrontEnd::Outcome FrontEnd::inMission(const Agent &agent) {
-    const MissionPicture picture = drawStart(_files, _missions[size_t(agent.mission()) - 1].file, agent.difficulty());
-    while (!_screen.left()) {
-        if (!picture.pixels.empty())
-            _screen.useColors(picture.colors);
-        else
-            _screen.useColors();
-        _screen.setBackdrop(picture.pixels);
-        MessageBox(_screen, kNoMissions, nullptr).run();
-        _screen.useColors();
-        _screen.setBackdrop(picture.greys());
-        bool changed = false;
-        const MissionWish wish = MissionMenu(_screen, false).ask(_player.settings, changed);
-        _screen.setBackdrop({});
-        if (changed)
-            keep(_player.writeSettings());
-        if (wish == MissionWish::kAbort)
-            return Outcome::kBackToAgents;
-        if (wish == MissionWish::kQuit)
-            break;
-    }
-    return Outcome::kLeft;
 }
 
 bool FrontEnd::playScene(int number) {

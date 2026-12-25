@@ -3,28 +3,12 @@
 
 #include "engines/jedi/game/film_sounds.h"
 
-#include "common/maths.h"
 #include "engines/jedi/formats/sound.h"
 
 #include <algorithm>
-#include <cmath>
 #include <iterator>
-#include <numbers>
 
 namespace reluva::jedi {
-
-namespace {
-
-constexpr int kMiddle = 64;
-
-// What a side gets of a sound, in sixteenths: 17 steps of volume by 17
-// places from its own side to the other, as in iMUSE's table
-// (IMUSE.ENG 0x186c0).
-int gainOf(int level, int place) {
-    return int(std::lround(level * maths::sin((8 + place) * std::numbers::pi / 32)));
-}
-
-} // namespace
 
 Error FilmSounds::open(const Film &film, const std::vector<const Archive *> &archives) {
     for (const Film::Part &part : film.parts) {
@@ -145,7 +129,7 @@ void FilmSounds::stop(FilmSound &sound) {
         _mixer->stop(playing.handle);
     sound.playing.clear();
     sound.volume.start(audio::kImuseMaxVolume, 0);
-    sound.pan.start(kMiddle, 0);
+    sound.pan.start(kMiddlePan, 0);
 }
 
 // The one that all but a stop is meant for (0x15188 in IMUSE.ENG); null if none plays.
@@ -189,17 +173,8 @@ void FilmSounds::fadePan(FilmSound &sound, int to, int steps) {
         setPan(sound, to);
 }
 
-// The mixer keeps the louder side whole and makes the other quieter by the pan.
 void FilmSounds::send(const Playing &playing) const {
-    const int volume = _allVolume * (playing.volume + 1) >> 7;
-    const int level = playing.volume && volume ? std::min((volume >> 3) + 1, 16) : 0;
-    const int place = (playing.pan >> 3) - 8 + (playing.pan > kMiddle);
-    const int left = gainOf(level, -place);
-    const int right = gainOf(level, place);
-    const int loud = std::max(left, right);
-    _mixer->setVolume(playing.handle, loud * audio::kMaxVolume / 16);
-    const int pan = loud ? audio::kMaxPan * (loud - std::min(left, right)) / loud : 0;
-    _mixer->setPan(playing.handle, right < left ? -pan : pan);
+    setLevels(*_mixer, playing.handle, _allVolume, playing.volume, playing.pan);
 }
 
 } // namespace reluva::jedi

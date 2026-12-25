@@ -19,9 +19,9 @@ namespace reluva::jedi {
 
 namespace {
 
-constexpr const char *kNotYet = "The missions can't be played in Reluva yet, only what comes before them.";
+constexpr const char *kNotYet = "The missions aren't whole in Reluva yet: they can only be walked through.";
 
-/** The game, up to its missions. */
+/** The game. */
 class JediEngine : public Engine {
 public:
     JediEngine(System &system, GameTarget target) : _sys(system), _target(std::move(target)) {}
@@ -50,7 +50,7 @@ private:
             return err;
         PlayerFiles player(_target.path, _target.savePath);
         player.read();
-        FrontEnd frontEnd(_sys, files, scenes, player);
+        FrontEnd frontEnd(_sys, files, scenes, player, mixer);
         if (Error err = frontEnd.open())
             return err;
         frontEnd.run();

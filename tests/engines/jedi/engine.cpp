@@ -3,13 +3,14 @@
 
 // Dark Forces as a whole, without the game's files: a folder made up here,
 // with an opening and menus of its own, and a player who makes an agent and
-// goes up to the first mission, which is seen but can't be played yet. What happens goes
-// in a record (tests/support/record.h), compared with
+// goes through the first mission to the next. What happens goes in a record
+// (tests/support/record.h), compared with
 // tests/engines/jedi/data/engine-record.txt.
 //
 //   reluva-tests jedi.engine [--update]
 
 #include "common/settings.h"
+#include "engines/jedi/game/player_files.h"
 #include "engines/registry.h"
 #include "tests/engines/jedi/films.h"
 #include "tests/engines/jedi/install.h"
@@ -79,7 +80,12 @@ void makeOpening(const std::filesystem::path &dir) {
                                                           "100: logo.lfd logo 10 0 0 1 100\r\n")},
                                  {"CUTMUSE.TXT", bytesOf("SEQUENCE: 1\r\nCUE: one\r\nA 1 A 1\r\n")},
                                  {"ONE.GMD", makeMusic({{0, 0xc0, 0, 0, 0x90, 60, 100, 0x83, 0x60, 0x80, 60, 0}})}};
-    std::ranges::move(makeLevel(), std::back_inserter(files)); // the first mission's
+    // The first mission, which is over in its farther room.
+    MadeUpLevel made;
+    made.machines = "ITEM: SECTOR NAME: far\nSEQ\nCLASS: ELEVATOR MOVE_CEILING\nEVENT_MASK: 4\nSPEED: 0\nSTOP: 8 HOLD\n"
+                    "STOP: 9 COMPLETE\nSEQEND\n";
+    std::ranges::move(makeLevel(made), std::back_inserter(files));
+    std::ranges::move(makeWords(), std::back_inserter(files));
     writeBytes(dir / "DARK.GOB", makeGob(files));
 }
 
@@ -116,7 +122,7 @@ void engineTest(const std::filesystem::path &tmp) {
     CHECK(!run("closed", closed));
 
     // The whole opening, a new agent, the first mission's scene and briefing,
-    // the message there is instead of it, the settings, and back to leave.
+    // the menu over it, the settings, and back to leave.
     target.savePath = tmp / "saves";
     Computer whole;
     whole.wait(3400)
@@ -125,7 +131,7 @@ void engineTest(const std::filesystem::path &tmp) {
         .wait(2000)
         .press({'h', 'o'})
         .look([&] { CHECK(whole.at(60, 190) == test::kFloorPaint); })
-        .press({'o'})
+        .press({key::kEscape})
         .look([&] { CHECK(whole.at(60, 190) == 43); }) // the same in grey
         .press({'c', key::kLeft, 'o', 'a', 'y'})
         .look([&] { CHECK(whole.at(21, 34) == test::kBarColor); })
@@ -150,6 +156,29 @@ void engineTest(const std::filesystem::path &tmp) {
         .look([&] { CHECK(again.at(21, 34) == test::kBarColor && again.at(24, 38) == test::kBarColor); })
         .press({key::kEscape, 'y'});
     CHECK(!run("again", again) && again.idle());
+
+    // Through the mission to the next one's briefing, by another agent: that one is gone.
+    Computer winner;
+    winner.press({key::kEscape})
+        .wait(300)
+        .press({key::kEscape})
+        .wait(300)
+        .type("Winner")
+        .press({key::kReturn, 'b'})
+        .wait(300)
+        .press({key::kEscape, 'o'})
+        .wait(300)
+        .press({key::kUp})
+        .wait(1000)
+        .release({key::kUp})
+        .press({key::kEscape, 'n', 'y'})
+        .wait(300)
+        .look([&] { CHECK(winner.at(0, 0) == 32 && winner.at(200, 21) == 44); })
+        .press({'c'});
+    CHECK(!run("winner", winner) && winner.idle());
+    jedi::PlayerFiles kept(dir, target.savePath);
+    kept.read();
+    CHECK(kept.agents[0].name() == "Winner" && kept.agents[0].mission() == 2 && kept.agents[0].reached() == 2);
 
     // Instruments that can't be used are said to be, and it still plays.
     for (const std::string file : {"", "none.sf2"}) {

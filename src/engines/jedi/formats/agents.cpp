@@ -50,6 +50,14 @@ void Agent::start(std::string_view name) {
     std::fill_n(_bytes.begin() + kDifficulty + 1, kMissions, uint8_t(Difficulty::kMedium));
 }
 
+// 0x1999c, 0x1980d. The last one, too, makes the next one reached.
+void Agent::finishMission() {
+    const int done = mission();
+    _bytes[kDifficulty + size_t(done)] = _bytes[kDifficulty];
+    setReached(std::max(reached(), done + 1));
+    setMission(std::min(done + 1, kMissions));
+}
+
 // 0x90312. What the agent had at each mission stays.
 void Agent::remove() {
     _bytes[0] = 0;

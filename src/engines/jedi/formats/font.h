@@ -24,6 +24,12 @@ struct Font {
     /** The row its letters stand on, in a FONT; 0 in an .fnt, which doesn't say. */
     int baseline = 0;
     int first = 0; // the first glyph's character
+    int gap = 1;   // between two letters
+    /** How wide a blank is, and how far one line is from the next: an .fnt's; 0 in a FONT. */
+    ///@{
+    int blankWidth = 0;
+    int lineGap = 0;
+    ///@}
     std::vector<Glyph> glyphs;
 
     /** A character's glyph, or nullptr if the font has none. */
@@ -31,7 +37,7 @@ struct Font {
         const int i = int(uint8_t(c)) - first;
         return i >= 0 && size_t(i) < glyphs.size() ? &glyphs[size_t(i)] : nullptr;
     }
-    /** How wide a text is, a pixel between its letters. */
+    /** How wide a text is, the gaps between its letters among it. */
     int width(std::string_view text) const;
 };
 

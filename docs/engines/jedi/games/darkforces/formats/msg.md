@@ -26,12 +26,15 @@ it (`0x21f27`), so that it stays as long.
 ## Behaviour
 
 A message on the screen gives way at once to one with as low a number for
-how much it matters, or lower: 0 matters most *(published)*.
+how much it matters, or lower: 0 matters most. With none there, one of up to 9
+is shown. Those of 0 and 1 stay for 8 seconds, and the others for 3 (`0x1b874`).
 
 ## In Reluva
 
 - `parseMessages` (`src/engines/jedi/formats/lists.h`) reads one, and refuses
   a count that isn't what follows.
+- `MissionWords` (`src/engines/jedi/game/mission_play.h`) shows those of a mission
+  ([moving.md](../systems/moving.md#words)).
 - Verify Game Files reads `LOCAL.MSG` so in a release it doesn't know.
 - The data viewer's *Texts* page shows the files in the archives, and
   `reluva-tool jedi formats <install> msg` reads them.

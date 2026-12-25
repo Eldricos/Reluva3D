@@ -67,6 +67,12 @@ extended. The facts themselves are on their pages, each with its source.
   camera's numbers changed, and its picture read back. What had moved since the
   level started was first put where the files have it. The same emulator gave what
   the smaller routines, such as the square root, answer to numbers of our own.
+- **The levels walked in** were compared the same way. From the memory at a mission's
+  start, the emulator ran what the program does in each frame: the player's keys
+  (`0x2ad50`), their moves (`0x2d17c`), and the tasks of the chutes and elevators,
+  with the clock moved on by hand and the enemies taken out. Reluva was given the same
+  keys and the same time. After each frame the player's numbers, every sector's
+  heights, light and vertices, and every switch were compared.
 - **Its music** was compared as the messages the General MIDI driver sends,
   which DOSBox records to a file: note by note, with the instrument, volume
   and pan each had. A driver for FM doesn't show them.
@@ -88,6 +94,7 @@ extended. The facts themselves are on their pages, each with its source.
 | `scenes <game folder> [first]` | Plays the cut scenes without a window or waiting, and says when each came on and what it showed; `--shots <folder> <ms>` for a picture every so often, `--wav <file>` for the sound, `--music <file>` for the notes |
 | `frames <game folder> <level> [<place>]...` | Draws a level from places in it, and tells a checksum of each; `--shots <folder>` for the pictures, `--empty` without what stands in it |
 | `menus <game folder> <action>...` | Does things in the menus without a window, and tells a checksum of what's shown |
+| `play <game folder> <level> <keys>:<frames>...` | Plays a mission without a window, from what the player's hands do, and tells where they are, what's heard and what's said; `--machines` for what moves, `--shots <folder>` for pictures |
 | `page <game folder> <page> [keys...] <out.png>` | Draws a page of the data viewer after some keys |
 
 ## Working files not included

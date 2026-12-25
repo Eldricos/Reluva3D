@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// reluva-tool's Jedi engine command for the menus: does what it's told in
-// them, with no window, and takes pictures.
+// reluva-tool's Jedi engine command for the game with its menus: does what
+// it's told in it, with no window, and takes pictures.
 
 #include "devtools/tool.h"
 #include "engines/jedi/game/cut_scenes.h"
@@ -41,6 +41,8 @@ constexpr const char *kUsage =
     "  actions, done one after another, and at the end the game is left:\n"
     "    key:<name>     a key: a letter, or enter, escape, space, tab, backspace, up, down,\n"
     "                   left, right, pageup or pagedown\n"
+    "    up:<name>      a key let go of, for the missions: until then it's held\n"
+    "    turn:<steps>   the mouse, by its own steps to the right\n"
     "    type:<text>    typing\n"
     "    move:<x>,<y>   the mouse; press and release are its button\n"
     "    joystick       a button of the joystick\n"
@@ -71,12 +73,15 @@ public:
         const std::string verb = action.substr(0, colon);
         const std::string what = colon == std::string::npos ? "" : action.substr(colon + 1);
         Event event;
-        if (verb == "key") {
+        if (verb == "key" || verb == "up") {
             const std::optional<uint32_t> named = keyNamed(what);
             if (!named)
                 return false;
-            event.type = EventType::kKeyDown;
+            event.type = verb == "key" ? EventType::kKeyDown : EventType::kKeyUp;
             event.key = *named;
+        } else if (verb == "turn") {
+            event.type = EventType::kMouseMove;
+            event.moveX = float(std::atof(what.c_str()));
         } else if (verb == "type" && what.size() < sizeof event.text) {
             event.type = EventType::kTextInput;
             std::memcpy(event.text, what.c_str(), what.size() + 1);
@@ -176,7 +181,7 @@ int cmdMenus(int argc, char **argv) {
         place->setMission(mission);
         place->setReached(mission);
     }
-    jedi::FrontEnd game(system, files, scenes, kept);
+    jedi::FrontEnd game(system, files, scenes, kept, nullptr);
     if (!err)
         err = game.open();
     if (err) {

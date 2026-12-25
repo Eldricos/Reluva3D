@@ -29,6 +29,11 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   its steps and turns the joystick on, but leaves the numbers in `JEDI.CFG`
   as they are. Without one, the original turns it off as it starts, and
   Reluva doesn't.
+- **As many sounds play at once as there are.** The original plays 8, or what the
+  installer was told, and leaves out those that matter least.
+- **The mouse's own speed** in the system counts, where DOS had its driver's. The
+  sensitivity in the game changes it as the original's does, as far as is known
+  ([UNCONFIRMED.md](UNCONFIRMED.md#inferred)).
 - **The music's instruments** are Reluva's own, or the player's. The
   original's sound card drivers for FM bring theirs, which can't be copied.
 - **Sounds and music are added up as they are.** The original's sound engine
@@ -45,17 +50,22 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   picture before, and may show or hide something by it. Reluva starts each picture
   clean.
 
+- **A trigger stuck for good.** In the original, one that waits for the elevators'
+  turn to be over ([machinery.md](systems/machinery.md#triggers)), and hears of
+  something more meanwhile, can wait for ever, and no trigger works from then on.
+  Reluva's goes on. It didn't happen in the walks compared.
+
 ## Not yet as the original
 
-- **The missions can't be played.** Where one would start, it's seen from there,
-  standing still, with a message that says so; and then comes the menu that Esc
-  opens in a mission.
-- **What stands in a level is as its files have it.** In the original, some
-  things look otherwise as soon as the level starts: a land mine is replaced by a
-  smaller picture, lights shine, and enemies have moved.
-- **Most of the settings do nothing.** They're kept, but only the cut scenes'
-  two volumes are about something that's there. The launcher's volumes count
-  as well.
+- **Nobody else is in the missions.** The enemies, and what else has a mind of its
+  own, are left out, so what only their deaths or keys do can't be come by: a
+  mission whose end needs it can't be won. There are no weapons, music, status
+  display, map or inventory either. Phases 7 to 9 of [PLAN.md](PLAN.md#phases).
+- **Only keys, cleats and the missions' goals can be taken.** Other items lie where
+  they are, and do nothing.
+- **Some of the settings do nothing:** the screen's size, the details, the gamma
+  correction, the status display, the shield, and the missions' music. The
+  joystick can't be used in a mission, nor can the mouse look up and down.
 - **A *Standard* install isn't found.** The original reads what such an
   install lacks from the CD. The CD's own `DARK` folder is found.
 

@@ -33,13 +33,13 @@ listing is, is in
 - Starting it plays the opening, with its sound and music. Then agents can be
   made and chosen, each mission's cut scene and briefing seen, and the game's
   settings changed.
-- The levels are drawn as in the original, but nothing moves in them yet
-  ([drawing.md](systems/drawing.md)). The data viewer goes about in them.
-- The missions can't be played yet: where one would start, it's seen from there,
-  and the game says so.
+- The missions can be walked through, with their doors, lifts, switches, keys and
+  goals as in the original ([moving.md](systems/moving.md),
+  [machinery.md](systems/machinery.md)), and one that's won leads to the next. The
+  levels are drawn as in the original ([drawing.md](systems/drawing.md)).
+- There are no enemies, weapons, music, map or status display in them yet, and most
+  items do nothing ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#not-yet-as-the-original)).
   The way there, in phases, is in [PLAN.md](PLAN.md).
-- The cut scenes that follow a mission play too, but only in the engine's
-  tools.
 
 ## Using it
 
@@ -69,6 +69,10 @@ edition's folder.
   beside `DARK.EXE`.
 - **In the menus,** the mouse, the arrows and Tab choose, and each button has
   its underlined letter. Enter goes on, and Esc goes back.
+- **In a mission,** the keys are those in `JEDI.CFG`, which the game's installer
+  changes. At first the arrows walk and turn, Shift runs, X jumps, C crouches, Space
+  opens doors and works switches, `,` and `.` step aside, and Page Down and Page Up look
+  up and down. The mouse turns and walks too. Esc opens the menu.
 - **Manual and Documents** offers the digital edition's `Manual.pdf`, and
   `README.TXT`, where they are.
 - **The icon** is one the launcher draws, as a DOS program has none.
@@ -82,6 +86,8 @@ edition's folder.
 | [systems/game-files.md](systems/game-files.md) | The game's files, telling its releases apart, and how the program finds a file |
 | [systems/cut-scenes.md](systems/cut-scenes.md) | How a cut scene plays: time, pictures, cuts, the crawling text, sounds and music |
 | [systems/menus.md](systems/menus.md) | The agent menu, the briefings, the menu in a mission and the settings |
+| [systems/moving.md](systems/moving.md) | How the player walks, jumps and falls, what does harm, and how a mission goes |
+| [systems/machinery.md](systems/machinery.md) | What moves in a level: doors, lifts, switches, conveyors |
 | [systems/drawing.md](systems/drawing.md) | How a level is drawn: walls, floors, skies, light, sprites and models |
 | [formats/](#file-formats) | A page for each kind of file |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |

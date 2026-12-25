@@ -65,10 +65,26 @@ measured then *(from the code)*.
 | 226 | 16 | The joystick's: what does each of 16 other actions |
 | 242 | 16 | The mouse's: the same |
 
-What does an action is 0 for nothing, 1 for across, 2 for up and down, 3 to 6
-for a button, 7 to 10 for one clicked once, 11 to 14 for one clicked twice,
-and 15 and 16 for a joystick's hat, across and up and down. Which 16 actions
-they are belongs with the missions.
+What does an action, on the joystick, is 0 for nothing, 1 for across, 2 for up and
+down, 3 to 6 for a button, 7 to 10 for one clicked once, 11 to 14 for one clicked
+twice, and 15 and 16 for a joystick's hat, across and up and down. On the mouse it's
+0 for nothing, 1 and 2 for where it has gone, across and up and down, 3 and 4 for how
+fast it goes, the same ways, and 5, 6 and 7 for the left, the right and the middle
+button *(from the code)*.
+
+The 16 actions, for either (`0xe630a`) *(from the code)*, with what the mouse has
+for them at first:
+
+| | Action | The mouse | | Action | The mouse |
+|---|---|---|---|---|---|
+| 0 | Turning | 1 | 8 | Centre the view | |
+| 1 | Walking | 4 | 9 | Strafe mode | 7 |
+| 2 | Forward | 6 | 10 | Not known | |
+| 3 | Backward | | 11 | Fire primary | 5 |
+| 4 | Stepping aside, in strafe mode | 3 | 12 | Speed mode | |
+| 5 | Crouch | | 13 | Slow mode | |
+| 6 | Nudge | | 14 | Looking up and down | |
+| 7 | Jump | | 15 | Not known | |
 
 The keyboard's actions, by their place and in `INSTALL.EXE`'s words, with the
 keys they have at first:
@@ -85,7 +101,7 @@ keys they have at first:
 | 7 | Fire secondary | Z | 21 | View up | Page Down |
 | 8 | Strafe right | `.` | 22 | View down | Page Up |
 | 9 | Strafe left | `,` | 23 | Not known | Left |
-| 10, 11 | The same, while strafing *(inferred)* | Right, Left | 24 | Not known | Right |
+| 10, 11 | The same, in strafe mode *(from the code)* | Right, Left | 24 | Not known | Right |
 | 12 | Crouch | C | | | |
 
 ## In Reluva
@@ -96,8 +112,10 @@ keys they have at first:
   menu's goes back as it came.
 - `PlayerFiles` keeps it as it does the agents
   ([darkpilo-cfg.md](darkpilo-cfg.md#in-reluva)).
-- Only the cut scenes' two volumes do anything yet: the others are about the
-  missions.
+- The missions go by the keys, the mouse's sensitivity and buttons, and the
+  sound's volume (`src/engines/jedi/game/mission_controls.h`), and the cut scenes by
+  their two volumes. The rest is kept, and does nothing yet
+  ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md#not-yet-as-the-original)).
 
 ## Sources and checks
 

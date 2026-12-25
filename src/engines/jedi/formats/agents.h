@@ -50,6 +50,8 @@ public:
 
     /** Makes it a new agent, at the first mission. */
     void start(std::string_view name);
+    /** Their mission is done, at their difficulty: they go on to the next, if there is one. */
+    void finishMission();
     /** Makes it nobody again. */
     void remove();
     void setMission(int mission) { setNumber(kMission, mission); }

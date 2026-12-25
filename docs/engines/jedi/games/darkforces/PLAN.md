@@ -95,12 +95,14 @@ its facts on their own pages.
    in all 14 levels are the original's to the pixel, and what differs is
    explained ([how it came out](systems/drawing.md#sources-and-checks)). Each
    mission is seen from its start, and the data viewer goes about in the levels.
-6. **Moving in it** (next): walking, crouching, jumping, climbing and falling;
-   the INF machinery (elevators, triggers, switches, keys, moving and
-   turning walls, conveyors); damage from floors.
-   *Done when* the Secret Base's doors, lifts and switches work and its
-   end can be reached without enemies.
-7. **The first mission:** weapons, projectiles and explosions, pickups,
+6. **Moving in it** (done): walking, crouching, jumping, climbing and falling, and
+   damage from floors ([moving.md](systems/moving.md)); the INF machinery
+   ([machinery.md](systems/machinery.md)). The missions start from the menus, with
+   their words and sounds, and lead on to one another. The Secret Base can be walked
+   to its end without enemies: 5,114 frames, each the same in the original to the last
+   bit, as were random walks in all 14 levels
+   ([how it came out](systems/moving.md#sources-and-checks)).
+7. **The first mission** (next): weapons, projectiles and explosions, pickups,
    the enemies' logics, the HUD, automap, inventory and goals.
    *Done when* a person has played the Secret Base from its briefing to
    the next, at each difficulty.
@@ -149,7 +151,7 @@ choice. The rest are done as the page says.
 | Import, Discs Needed | Both. The *Standard* install leaves the levels, textures, sprites and cut scenes on the CD (9 MB of 67), so such a folder needs its CD, and *Import Game...* copies the CD's `DARK/` |
 | Verify Game Files | Whole files' MD5s, for the known release (done). Of any other, every archive is read to its end, so that one cut short is told (done) |
 | Continue Game | An agent's next mission, once one can be played. The game saves only between missions |
-| The game's own controls | `INSTALL.EXE` sets them, and keeps them in `JEDI.CFG`, whose layout is known ([jedi-cfg.md](formats/jedi-cfg.md#fourth-part-the-controls)): aim for `kSynced`, once the missions use them |
+| The game's own controls | `INSTALL.EXE` sets them, and keeps them in `JEDI.CFG`, whose layout is known ([jedi-cfg.md](formats/jedi-cfg.md#fourth-part-the-controls)): aim for `kSynced`. The missions go by them |
 | Joystick | The original reads one (port `0x201`); a controller stands in for it |
 | Manual pause, frame rate | Offered once phases 7 and 11 have shown them safe; until then the reason is given |
 | Options | *Music Instruments*, as SimAnt has (done) |

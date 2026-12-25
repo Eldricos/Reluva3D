@@ -20,8 +20,9 @@ kind, [font.md](font.md).
 |---|---|---|
 | 0 | 4 | `FNT` and `0x15` |
 | 4 | 1 | Height |
-| 5 | 1 | 1; 0 in `GLOWING.FNT` |
-| 6 | 2 | 514 |
+| 5 | 1 | How far apart the characters are: 1, or 0 in `GLOWING.FNT` *(from the code)* |
+| 6 | 1 | How wide a blank is: 2 *(from the code)* |
+| 7 | 1 | How far apart lines are: 2 *(from the code)* |
 | 8 | 1 | The first character |
 | 9 | 1 | The last |
 | 10 | 22 | 0 |
@@ -40,12 +41,9 @@ them all.
 
 ## Sources and checks
 
-- **Where the facts come from:** the files, and
+- **Where the facts come from:** the files; `DARK.EXE`'s writing of messages
+  (`0x4dc53`); and
   the [Unofficial Specifications](https://bitcores.neocities.org/df_specs/df_specs).
 - **How it was checked:** every file read to its end and looked at in the
   viewer; and `jedi.unit.pictures`, on a font made in the test: whole, cut
   short at each byte, and damaged.
-
-## Open questions
-
-- What the byte after the height and the number after it are.

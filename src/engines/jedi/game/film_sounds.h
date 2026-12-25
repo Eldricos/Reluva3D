@@ -8,6 +8,7 @@
 #include "common/archive.h"
 #include "engines/jedi/formats/film.h"
 #include "engines/jedi/game/film_player.h"
+#include "engines/jedi/game/sound_levels.h"
 
 #include <memory>
 #include <string>
@@ -51,7 +52,7 @@ private:
     struct Playing {
         audio::SoundHandle handle = audio::kNoSound;
         int volume = audio::kImuseMaxVolume;
-        int pan = 64;
+        int pan = kMiddlePan;
     };
     struct FilmSound {
         std::string file;
@@ -60,7 +61,7 @@ private:
         bool lasts = false;           // past the film's end
         std::vector<Playing> playing; // the newest first, some of them over
         audio::ImuseFade volume{audio::kImuseMaxVolume};
-        audio::ImuseFade pan{64};
+        audio::ImuseFade pan{kMiddlePan};
     };
 
     void play(FilmSound &sound);

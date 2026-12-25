@@ -112,8 +112,8 @@ isn't listed gets the list's first *(from the code)*.
 At `0x19c94`, over the picture of the game, which has gone grey: each pixel is
 entry 63 − (r / 4 + g / 2 + b / 4) / 2 of the palette, for its colour's parts from
 0 to 63 (`0x4ead8`), as entries 32 to 63 go from white to black. *Abort
-Mission* gives way to *Next Mission* once the goals are reached *(from the
-code)*. Both, and *Quit to DOS*, ask first. Esc goes back to the game.
+Mission* gives way to *Next Mission* once the goals are reached.
+Both, and *Quit to DOS*, ask first. Esc goes back to the game.
 
 ### Configuration
 
@@ -155,9 +155,7 @@ in cutscene*, with its name.
 ## In Reluva
 
 - `FrontEnd` (`src/engines/jedi/game/front_end.h`) goes from one to the next.
-  In place of a mission it says that none can be played yet, over the mission as
-  it's seen from its start ([drawing.md](drawing.md)), and then shows the menu
-  that Esc opens in one.
+  A mission is `MissionPlay`'s ([moving.md](moving.md#in-reluva)).
 - `Menu` (`src/engines/jedi/menus/menu.h`) is what they share, with a class
   for each: `AgentMenu`, `NameDialog`, `BriefingMenu`, `MissionMenu`,
   `ConfigurationMenu`, `JoystickMenu`, `Question` and `MessageBox`.

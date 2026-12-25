@@ -192,15 +192,9 @@ inline void makeMenus(const std::filesystem::path &dir) {
 class MenuPlayer : public HeadlessSystem {
 public:
     /** Presses keys, one after another. */
-    MenuPlayer &press(std::initializer_list<uint32_t> keys) {
-        for (const uint32_t k : keys) {
-            Event e;
-            e.type = EventType::kKeyDown;
-            e.key = k;
-            add(e);
-        }
-        return *this;
-    }
+    MenuPlayer &press(std::initializer_list<uint32_t> keys) { return keysAre(EventType::kKeyDown, keys); }
+    /** Lets go of them. */
+    MenuPlayer &release(std::initializer_list<uint32_t> keys) { return keysAre(EventType::kKeyUp, keys); }
     MenuPlayer &type(const std::string &text) {
         Event e;
         e.type = EventType::kTextInput;
@@ -267,6 +261,15 @@ private:
         std::function<void()> look;
     };
 
+    MenuPlayer &keysAre(EventType what, std::initializer_list<uint32_t> keys) {
+        for (const uint32_t k : keys) {
+            Event e;
+            e.type = what;
+            e.key = k;
+            add(e);
+        }
+        return *this;
+    }
     void add(const Event &event) {
         _actions.push_back({_time, event, nullptr});
         _time += kPause;

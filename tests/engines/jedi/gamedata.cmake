@@ -23,6 +23,11 @@
 #            at its top and its end among them (jedi menus)
 #   frames   four places in each level: a checksum of what's drawn there,
 #            which was the original's to the pixel (jedi frames)
+#   play     the Secret Base walked from its landing to its end, without
+#            enemies: a checksum of where the player was after each part and
+#            of what was heard and read, which was the original's to the last
+#            bit (jedi play). What the player's hands do is in
+#            tests/engines/jedi/data/secret-base.keys
 #
 # A command that fails fails the step. The records, in
 # tests/engines/jedi/data/gamedata/<release>/<step>.txt, hold only counts,
@@ -68,7 +73,7 @@ elseif(STEP STREQUAL "menus")
         list(APPEND actions shot:briefing${mission} key:pagedown key:pagedown key:pagedown key:pagedown key:pagedown
              key:pagedown key:pagedown shot:end${mission} key:c wait:300 key:down)
     endforeach()
-    list(APPEND actions key:enter wait:300 key:escape wait:300 key:o wait:300 shot:message key:o wait:300 shot:mission
+    list(APPEND actions key:enter wait:300 key:escape wait:300 key:o wait:300 key:escape wait:300 shot:mission
          key:a wait:300 shot:abort key:n key:q wait:300 shot:quit key:n key:c wait:300 shot:settings key:j wait:300
          shot:joystick)
     record_run(menus "joystick +[0-9a-f]+" jedi menus "${game_dir}" --agent First:14 ${actions})
@@ -106,6 +111,11 @@ elseif(STEP STREQUAL "frames")
             ROBOTICS SECBASE SEWERS TALAY TESTBASE)
         record_run(${level} "3 +sector +[0-9]+ +[0-9a-f]+" jedi frames "${game_dir}" ${level} ${${level}})
     endforeach()
+elseif(STEP STREQUAL "play")
+    file(READ "${CMAKE_CURRENT_LIST_DIR}/data/secret-base.keys" keys)
+    string(REGEX REPLACE "[ \n]+" ";" keys "${keys}")
+    list(REMOVE_ITEM keys "")
+    record_run(SECBASE "complete" jedi play "${game_dir}" SECBASE ${keys})
 else()
     message(FATAL_ERROR "Unknown step ${STEP}")
 endif()

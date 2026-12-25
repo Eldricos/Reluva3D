@@ -22,8 +22,8 @@ int Font::width(std::string_view text) const {
     int width = 0;
     for (const char c : text)
         if (const Glyph *glyph = find(c))
-            width += glyph->w + 1;
-    return std::max(width - 1, 0);
+            width += glyph->w + gap;
+    return std::max(width - gap, 0);
 }
 
 Error parseFont(const std::vector<uint8_t> &data, Font &out) {
@@ -31,6 +31,9 @@ Error parseFont(const std::vector<uint8_t> &data, Font &out) {
     if (data.size() < kFontHeaderSize || std::memcmp(data.data(), "FNT\x15", 4) != 0)
         return Error::fail("no FNT header");
     out.height = data[4];
+    out.gap = data[5];
+    out.blankWidth = data[6];
+    out.lineGap = data[7];
     out.first = data[8];
     const int last = data[9];
     if (out.height == 0 || last < out.first)

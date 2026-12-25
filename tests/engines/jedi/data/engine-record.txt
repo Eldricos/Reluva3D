@@ -7,14 +7,18 @@ closed.frames: 32
 closed.millis: 500
 closed.screens: 46cc4e8ad3e31a1d
 run.size: 320 by 200
-run.frames: 134
+run.frames: 133
 run.millis: 8001
-run.screens: 8a3c1f0b0de9ce4a
+run.screens: 6f6aec1c81ec9593
 again.size: 320 by 200
 again.frames: 82
 again.millis: 3003
 again.screens: 0a8a7b0a6af1eba2
+winner.size: 320 by 200
+winner.frames: 186
+winner.millis: 5301
+winner.screens: a721e501af11bf78
 added.size: 320 by 200
-added.frames: 23
+added.frames: 21
 added.millis: 2201
-added.screens: 5d44f72029b8e7da
+added.screens: 6d6a4746a0c60f0c
