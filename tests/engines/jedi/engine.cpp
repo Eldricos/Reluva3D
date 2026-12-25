@@ -3,7 +3,7 @@
 
 // Dark Forces as a whole, without the game's files: a folder made up here,
 // with an opening and menus of its own, and a player who makes an agent and
-// goes up to the first mission, which can't be played yet. What happens goes
+// goes up to the first mission, which is seen but can't be played yet. What happens goes
 // in a record (tests/support/record.h), compared with
 // tests/engines/jedi/data/engine-record.txt.
 //
@@ -13,12 +13,16 @@
 #include "engines/registry.h"
 #include "tests/engines/jedi/films.h"
 #include "tests/engines/jedi/install.h"
+#include "tests/engines/jedi/levels.h"
 #include "tests/engines/jedi/menus.h"
 #include "tests/support/record.h"
 #include "tests/support/test.h"
 
+#include <algorithm>
+#include <iterator>
 #include <string>
 #include <utility>
+#include <vector>
 
 using namespace reluva;
 
@@ -69,13 +73,14 @@ void makeOpening(const std::filesystem::path &dir) {
                                        {"textcraw.DELT", {{3, 0}, {13, 1}, {4, 0, -900, 0, 0}, {5, 0, -9, 0, 0}}}})},
                         {"p.PLTT", ramp},
                         {"textcraw.DELT", makeDelta(0, 0, 298, 440, 0xff)}}));
-    writeBytes(dir / "DARK.GOB",
-               makeGob({{"CUTSCENE.LST", bytesOf("CUT 1.0\r\nCUTS 4\r\n10: logo.lfd logo 10 20 30 1 100\r\n"
-                                                 "20: gearup.lfd gearup 10 30 0 0 100\r\n"
-                                                 "30: ftextcra.lfd text 10 0 0 0 100\r\n"
-                                                 "100: logo.lfd logo 10 0 0 1 100\r\n")},
-                        {"CUTMUSE.TXT", bytesOf("SEQUENCE: 1\r\nCUE: one\r\nA 1 A 1\r\n")},
-                        {"ONE.GMD", makeMusic({{0, 0xc0, 0, 0, 0x90, 60, 100, 0x83, 0x60, 0x80, 60, 0}})}}));
+    std::vector<Packed> files = {{"CUTSCENE.LST", bytesOf("CUT 1.0\r\nCUTS 4\r\n10: logo.lfd logo 10 20 30 1 100\r\n"
+                                                          "20: gearup.lfd gearup 10 30 0 0 100\r\n"
+                                                          "30: ftextcra.lfd text 10 0 0 0 100\r\n"
+                                                          "100: logo.lfd logo 10 0 0 1 100\r\n")},
+                                 {"CUTMUSE.TXT", bytesOf("SEQUENCE: 1\r\nCUE: one\r\nA 1 A 1\r\n")},
+                                 {"ONE.GMD", makeMusic({{0, 0xc0, 0, 0, 0x90, 60, 100, 0x83, 0x60, 0x80, 60, 0}})}};
+    std::ranges::move(makeLevel(), std::back_inserter(files)); // the first mission's
+    writeBytes(dir / "DARK.GOB", makeGob(files));
 }
 
 void engineTest(const std::filesystem::path &tmp) {
@@ -118,7 +123,11 @@ void engineTest(const std::filesystem::path &tmp) {
         .type("Tester")
         .press({key::kReturn, 'b'})
         .wait(2000)
-        .press({'h', 'o', 'o', 'c', key::kLeft, 'o', 'a', 'y'})
+        .press({'h', 'o'})
+        .look([&] { CHECK(whole.at(60, 190) == test::kFloorPaint); })
+        .press({'o'})
+        .look([&] { CHECK(whole.at(60, 190) == 43); }) // the same in grey
+        .press({'c', key::kLeft, 'o', 'a', 'y'})
         .look([&] { CHECK(whole.at(21, 34) == test::kBarColor); })
         .press({'d', 'y'});
     CHECK(!run("run", whole) && whole.idle() && whole.told.empty());

@@ -18,7 +18,7 @@ namespace reluva::jedi {
 /**
  * The game around its missions: the opening, the agents, and each mission's
  * cut scene and briefing (docs/engines/jedi/games/darkforces/systems/menus.md).
- * The missions themselves can't be played yet.
+ * The missions themselves can't be played yet, only seen from where they start.
  */
 class FrontEnd {
 public:
@@ -36,7 +36,7 @@ private:
 
     Outcome playMission(Agent &agent);
     bool brief(Agent &agent);
-    Outcome inMission();
+    Outcome inMission(const Agent &agent);
     bool playScene(int number);
     void keep(const Error &err);
 

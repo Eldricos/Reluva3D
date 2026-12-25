@@ -109,7 +109,9 @@ isn't listed gets the list's first *(from the code)*.
 
 ### The menu in a mission
 
-At `0x19c94`, over the picture of the game, which has gone grey. *Abort
+At `0x19c94`, over the picture of the game, which has gone grey: each pixel is
+entry 63 − (r / 4 + g / 2 + b / 4) / 2 of the palette, for its colour's parts from
+0 to 63 (`0x4ead8`), as entries 32 to 63 go from white to black. *Abort
 Mission* gives way to *Next Mission* once the goals are reached *(from the
 code)*. Both, and *Quit to DOS*, ask first. Esc goes back to the game.
 
@@ -153,8 +155,9 @@ in cutscene*, with its name.
 ## In Reluva
 
 - `FrontEnd` (`src/engines/jedi/game/front_end.h`) goes from one to the next.
-  In place of a mission it says that none can be played yet, and then shows
-  the menu that Esc opens in one, over black.
+  In place of a mission it says that none can be played yet, over the mission as
+  it's seen from its start ([drawing.md](drawing.md)), and then shows the menu
+  that Esc opens in one.
 - `Menu` (`src/engines/jedi/menus/menu.h`) is what they share, with a class
   for each: `AgentMenu`, `NameDialog`, `BriefingMenu`, `MissionMenu`,
   `ConfigurationMenu`, `JoystickMenu`, `Question` and `MessageBox`.
@@ -177,7 +180,7 @@ in cutscene*, with its name.
   |---|---|---|
   | The agent menu, its questions and the name's, with none, one, two, four and 14 agents, and clicks at 11 heights of the list | 64 | All, but for the caret in four, caught at another time, and the order of two agents of one name in one |
   | Every mission's briefing, at its top and its end, and others scrolled part of the way and at another difficulty | 41 | All |
-  | The menu in a mission, its questions, the settings and the joystick | 16 | All, but for the game behind them, and the joystick's row in one, turned off where there was none |
+  | The menu in a mission, its questions, the settings and the joystick | 16 | All, but for the joystick's row in one, turned off where there was none, and the game behind them: that was compared at the start of the third mission, where only the gun and the status bar differ |
   | A message, with the original's own text | 2 | All, but for the screen behind it |
 
   Agents and settings were taken from each to the other

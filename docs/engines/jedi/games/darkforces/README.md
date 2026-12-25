@@ -33,7 +33,10 @@ listing is, is in
 - Starting it plays the opening, with its sound and music. Then agents can be
   made and chosen, each mission's cut scene and briefing seen, and the game's
   settings changed.
-- The missions can't be played yet: where one would start, the game says so.
+- The levels are drawn as in the original, but nothing moves in them yet
+  ([drawing.md](systems/drawing.md)). The data viewer goes about in them.
+- The missions can't be played yet: where one would start, it's seen from there,
+  and the game says so.
   The way there, in phases, is in [PLAN.md](PLAN.md).
 - The cut scenes that follow a mission play too, but only in the engine's
   tools.
@@ -79,6 +82,7 @@ edition's folder.
 | [systems/game-files.md](systems/game-files.md) | The game's files, telling its releases apart, and how the program finds a file |
 | [systems/cut-scenes.md](systems/cut-scenes.md) | How a cut scene plays: time, pictures, cuts, the crawling text, sounds and music |
 | [systems/menus.md](systems/menus.md) | The agent menu, the briefings, the menu in a mission and the settings |
+| [systems/drawing.md](systems/drawing.md) | How a level is drawn: walls, floors, skies, light, sprites and models |
 | [formats/](#file-formats) | A page for each kind of file |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |

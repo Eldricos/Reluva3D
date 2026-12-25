@@ -7,10 +7,13 @@
 #include "engines/jedi/menus/agent_menu.h"
 #include "engines/jedi/menus/briefing_menu.h"
 #include "engines/jedi/menus/mission_menu.h"
+#include "engines/jedi/world/renderer.h"
+#include "engines/jedi/world/scene.h"
 
 #include <algorithm>
 #include <cstdint>
 #include <optional>
+#include <utility>
 
 namespace reluva::jedi {
 
@@ -22,6 +25,41 @@ constexpr const char *kBriefingList = "BRIEFING.LST";
 constexpr int kScenesToMission = 100;
 
 constexpr const char *kNoMissions = "Missions can't be played in Reluva yet.";
+
+/** A mission as the player sees it. */
+struct MissionPicture {
+    std::vector<uint8_t> pixels; // none if it can't be read
+    PartialPalette colors;
+
+    /** What the original shows behind its menu: the same in greys (0x4ead8). */
+    std::vector<uint8_t> greys() const {
+        constexpr int kBlack = 63; // up to white, 31 entries before it, in every palette of the game
+        std::vector<uint8_t> out;
+        out.reserve(pixels.size());
+        for (const uint8_t pixel : pixels) {
+            const Color &c = colors.colors[pixel];
+            // Of the 6 bits a colour has on the card.
+            out.push_back(uint8_t(kBlack - ((c.r >> 4) + (c.g >> 3) + (c.b >> 4)) / 2));
+        }
+        return out;
+    }
+};
+
+MissionPicture drawStart(const GameFiles &files, const std::string &level, Difficulty difficulty) {
+    MissionPicture picture;
+    Scene scene;
+    if (const Error err = loadScene(files, level, int(difficulty) + 1, scene)) {
+        log::warning("%s", err.message.c_str());
+        return picture;
+    }
+    Surface screen;
+    screen.create(kScreenWidth, kScreenHeight, PixelFormat::kCLUT8);
+    SceneRenderer(scene).draw(cameraAtStart(scene), screen);
+    picture.pixels = std::move(screen.pixels);
+    const auto &colors = scene.palette.colors();
+    picture.colors.colors.assign(colors.begin(), colors.end());
+    return picture;
+}
 
 } // namespace
 
@@ -73,7 +111,7 @@ FrontEnd::Outcome FrontEnd::playMission(Agent &agent) {
     keep(_player.writeAgents());
     if (_screen.left())
         return Outcome::kLeft;
-    return accepted ? inMission() : Outcome::kBackToAgents;
+    return accepted ? inMission(agent) : Outcome::kBackToAgents;
 }
 
 // 0x1a32c. Whether the player goes on it: also without a briefing to show.
@@ -100,12 +138,20 @@ bool FrontEnd::brief(Agent &agent) {
 }
 
 // In place of the mission, what can be done in one that works already.
-FrontEnd::Outcome FrontEnd::inMission() {
-    _screen.useColors();
+FrontEnd::Outcome FrontEnd::inMission(const Agent &agent) {
+    const MissionPicture picture = drawStart(_files, _missions[size_t(agent.mission()) - 1].file, agent.difficulty());
     while (!_screen.left()) {
+        if (!picture.pixels.empty())
+            _screen.useColors(picture.colors);
+        else
+            _screen.useColors();
+        _screen.setBackdrop(picture.pixels);
         MessageBox(_screen, kNoMissions, nullptr).run();
+        _screen.useColors();
+        _screen.setBackdrop(picture.greys());
         bool changed = false;
         const MissionWish wish = MissionMenu(_screen, false).ask(_player.settings, changed);
+        _screen.setBackdrop({});
         if (changed)
             keep(_player.writeSettings());
         if (wish == MissionWish::kAbort)

@@ -9,7 +9,7 @@ closed.screens: 46cc4e8ad3e31a1d
 run.size: 320 by 200
 run.frames: 134
 run.millis: 8001
-run.screens: e2bab997559e07b2
+run.screens: 8a3c1f0b0de9ce4a
 again.size: 320 by 200
 again.frames: 82
 again.millis: 3003

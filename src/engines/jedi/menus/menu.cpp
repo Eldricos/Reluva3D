@@ -190,7 +190,7 @@ void Menu::compose(Canvas &canvas) const {
 }
 
 void Menu::show() {
-    _canvas.clear();
+    _canvas.reset(_screen.backdrop());
     compose(_canvas);
     _screen.present(_canvas.pixels());
 }

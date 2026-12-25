@@ -37,12 +37,22 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## Bugs fixed
 
-None yet.
+- **A camera exactly on a wall or a corner.** The original divides by 0 there and
+  stops (`0x52257`, `0x5233c`, `0x538ca`), or draws nothing. Reluva draws what
+  can be seen.
+- **What an earlier picture left behind.** Where a wall's upper and lower parts
+  are both out of the picture, the original keeps the wall's distance from the
+  picture before, and may show or hide something by it. Reluva starts each picture
+  clean.
 
 ## Not yet as the original
 
-- **The missions can't be played.** Where one would start, a message says so,
-  and then comes the menu that Esc opens in a mission, over black.
+- **The missions can't be played.** Where one would start, it's seen from there,
+  standing still, with a message that says so; and then comes the menu that Esc
+  opens in a mission.
+- **What stands in a level is as its files have it.** In the original, some
+  things look otherwise as soon as the level starts: a land mine is replaced by a
+  smaller picture, lights shine, and enemies have moved.
 - **Most of the settings do nothing.** They're kept, but only the cut scenes'
   two volumes are about something that's there. The launcher's volumes count
   as well.

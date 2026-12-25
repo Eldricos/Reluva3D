@@ -43,7 +43,7 @@ protected:
     /** How often the original's menus look at what the player does: six of its display's refreshes. */
     static constexpr uint64_t kFrameMillis = 86;
 
-    /** `under` is what it's shown over: nullptr for a black screen. The pictures have to outlive it. */
+    /** `under` is what it's shown over: nullptr for MenuScreen::backdrop(). The pictures have to outlive it. */
     ///@{
     Menu(MenuScreen &screen, const std::vector<Delta> &pictures, const Menu *under);
     Menu(MenuScreen &screen, MenuPictures pictures, const Menu *under)

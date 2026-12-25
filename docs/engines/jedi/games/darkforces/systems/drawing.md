@@ -168,6 +168,10 @@ polygon's colour (`0x59c98`).
 - `loadScene` (`src/engines/jedi/world/scene.h`) puts a level together from its
   files into a `Scene`, and `SceneRenderer` (`src/engines/jedi/world/renderer.h`)
   draws it from a `Camera`.
+- The game shows each mission from where the player starts, behind its message
+  that missions can't be played yet, and in greys behind the menu
+  ([menus.md](menus.md#in-reluva)).
+- The data viewer's *Views* page goes about in the levels.
 - `reluva-tool jedi frames <install> <level> <place>...` draws one from any
   place, and tells its checksum.
 - Where it knowingly differs is in

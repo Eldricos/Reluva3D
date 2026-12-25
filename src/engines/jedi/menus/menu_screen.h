@@ -17,6 +17,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace reluva::jedi {
@@ -56,7 +57,13 @@ public:
     void write(int x, int y, std::string_view text, uint8_t color);
     /** The same part of another. */
     void copy(const Canvas &from, const Area &area);
-    void clear() { _pixels.assign(_pixels.size(), 0); }
+    /** All of it anew: a picture of its size, or black for an empty one. */
+    void reset(const std::vector<uint8_t> &backdrop) {
+        if (backdrop.size() == _pixels.size())
+            _pixels = backdrop;
+        else
+            _pixels.assign(_pixels.size(), 0);
+    }
 
     const std::vector<uint8_t> &pixels() const { return _pixels; }
 
@@ -101,6 +108,9 @@ public:
     bool left() const { return _left; }
     void leave() { _left = true; }
 
+    /** What's behind every menu from now on, a colour a pixel; empty for black. */
+    void setBackdrop(std::vector<uint8_t> pixels) { _backdrop = std::move(pixels); }
+    const std::vector<uint8_t> &backdrop() const { return _backdrop; }
     /** Shows a menu, if it isn't what's on the screen already. */
     void present(const std::vector<uint8_t> &pixels);
     /** Lets a little time pass. */
@@ -122,6 +132,7 @@ private:
     std::array<uint8_t, size_t(MenuColor::kCount)> _colors{};
     Cursor _pointer;
     std::vector<Message> _keys;
+    std::vector<uint8_t> _backdrop;
     Surface _shown;
     bool _isShown = false;
     bool _left = false;

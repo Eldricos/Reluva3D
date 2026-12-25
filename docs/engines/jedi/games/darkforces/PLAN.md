@@ -89,12 +89,13 @@ its facts on their own pages.
    ([jedi-cfg.md](formats/jedi-cfg.md)). An agent made in Reluva opens in the
    original, and one of the original's in Reluva, and so do the settings. The
    menus and briefings were compared with the original's, pixel by pixel.
-5. **The world drawn** (next): sectors and walls, slopes in height, skies,
-   sprites and 3DO models, light and the colormaps; in software at 320 by
-   200 first, as the original draws it.
-   *Done when* still frames match the original's in chosen places in all
-   14 levels, or what differs is explained.
-6. **Moving in it:** walking, crouching, jumping, climbing and falling;
+5. **The world drawn** (done): sectors and walls, skies, sprites and 3DO
+   models, light and the colormaps, in software at 320 by 200, as the original
+   draws it ([drawing.md](systems/drawing.md)). Pictures from thousands of places
+   in all 14 levels are the original's to the pixel, and what differs is
+   explained ([how it came out](systems/drawing.md#sources-and-checks)). Each
+   mission is seen from its start, and the data viewer goes about in the levels.
+6. **Moving in it** (next): walking, crouching, jumping, climbing and falling;
    the INF machinery (elevators, triggers, switches, keys, moving and
    turning walls, conveyors); damage from floors.
    *Done when* the Secret Base's doors, lifts and switches work and its
@@ -157,8 +158,9 @@ choice. The rest are done as the page says.
 
 - **A copy as it was sold**, for its `DARK.GOB` (14,244,049 bytes, MD5
   `4ea874b38b1272db67b6e04401bd4274`): the CD, its image, or the digital
-  edition, which has the same file. From phase 5 on it's what the levels are checked against, and no release
-  can be called supported until it has been.
+  edition, which has the same file. The levels drawn so far are those of the copy
+  at hand, some of them changed; no release can be called supported until its own
+  have been checked.
 - **A recording of the original played**, or someone who knows it well,
   for phases 7 to 9. DOSBox can be scripted for screens and doors, hardly
   for a fight.
