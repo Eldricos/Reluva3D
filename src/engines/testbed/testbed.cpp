@@ -5,11 +5,13 @@
 // graphics, input, timing, audio) so the backend can be checked without any
 // game data. Esc returns to the launcher, Space toggles a test tone, C
 // switches between the system's pointer and a cursor of the game's own
-// (System::setMouseCursor).
+// (System::setMouseCursor), D shows a DOS game's parts (dos_screen.h).
 
 #include "common/maths.h"
 #include "common/save_replace.h"
 #include "engines/testbed/diagnostics.h"
+#include "engines/testbed/dos_screen.h"
+#include "graphics/cga.h"
 #include "graphics/cursor.h"
 #include "engines/engine.h"
 
@@ -38,7 +40,9 @@ public:
     Error run() override {
         if (Error err = _sys.initGraphics(kWidth, kHeight, PixelFormat::kCLUT8))
             return err;
-        _sys.setWindowTitle("Reluva - Testbed (Esc: back, Space: tone, C: cursor, F1: report, F2: reset, F3: export)");
+        _sys.setWindowTitle(
+            "Reluva - Testbed (Esc: back, Space: tone, C: cursor, D: DOS screen, F1: report, F2: reset, "
+            "F3: export)");
         _screen.create(kWidth, kHeight, PixelFormat::kCLUT8);
 
         const int rate = _sys.audioRate();
@@ -48,6 +52,10 @@ public:
         const Error audioError = _sys.startAudio([this, rate](int16_t *out, int frames) {
             if (frames <= 0)
                 return;
+            if (_dosScreen.load()) {
+                _speaker.read(out, frames, rate);
+                return;
+            }
             const bool on = _toneOn.load() && rate > 0;
             for (int i = 0; i < frames; ++i) {
                 int16_t s = 0;
@@ -87,11 +95,16 @@ public:
                 case EventType::kKeyDown:
                     if (ev.key == key::kEscape)
                         running = false;
+                    else if (ev.key == key::kSpace && !ev.repeat && _dosScreen)
+                        _speaker.play(testbed::dosTune());
                     else if (ev.key == key::kSpace && !ev.repeat)
                         _toneOn = !_toneOn;
                     else if (ev.key == 'c' && !ev.repeat)
                         toggleCursor();
-                    else if (ev.key == key::kF1 && !ev.repeat)
+                    else if (ev.key == 'd' && !ev.repeat) {
+                        if (Error err = toggleDosScreen())
+                            return err;
+                    } else if (ev.key == key::kF1 && !ev.repeat)
                         reportDiagnostics();
                     else if (ev.key == (key::kF1 + 1) && !ev.repeat)
                         resetDiagnostics();
@@ -127,6 +140,16 @@ public:
 
 private:
     using Clock = std::chrono::steady_clock;
+
+    Error toggleDosScreen() {
+        _speaker.stop();
+        _dosScreen = !_dosScreen;
+        if (_dosScreen)
+            _sys.setScreenShape(cga::kShapeWidth, cga::kShapeHeight);
+        else
+            _sys.setScreenShape(0, 0);
+        return _sys.initGraphics(kWidth, kHeight, PixelFormat::kCLUT8);
+    }
 
     void cleanup() {
         if (!_cleanupNeeded)
@@ -364,6 +387,12 @@ private:
     }
 
     void drawFrame(uint64_t t) {
+        if (_dosScreen) {
+            testbed::drawDosScreen(_screen);
+            _sys.setPalette(cga::kColors.data(), 0, int(cga::kColors.size()));
+            drawCrosshair(15);
+            return;
+        }
         // Static plasma pattern in indices 0-254; animation comes purely from
         // palette cycling, the way many games of the era did it.
         if (_plasma.pixels.empty()) {
@@ -390,10 +419,14 @@ private:
         pal[255] = {255, 255, 255};
         _sys.setPalette(pal, 0, 256);
 
-        // Crosshair at the mouse in colour 255, to verify coordinate mapping.
+        drawCrosshair(255);
+    }
+
+    // At the mouse, to verify coordinate mapping.
+    void drawCrosshair(uint8_t color) {
         for (int d = -4; d <= 4; ++d) {
-            putPixel(_mouseX + d, _mouseY, 255);
-            putPixel(_mouseX, _mouseY + d, 255);
+            putPixel(_mouseX + d, _mouseY, color);
+            putPixel(_mouseX, _mouseY + d, color);
         }
     }
 
@@ -412,6 +445,8 @@ private:
     int _mouseY = kHeight / 2;
     bool _customCursor = false;
     std::atomic<bool> _toneOn{false};
+    std::atomic<bool> _dosScreen{false};
+    audio::PCSpeaker _speaker;
     Clock::time_point _wallStart;
     Clock::time_point _lastFrame;
     uint64_t _gameStart = 0;

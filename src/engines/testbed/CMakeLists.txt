@@ -6,4 +6,5 @@
 reluva_add_engine(testbed
     ACCESSOR testbedMetaEngine
     SOURCES
+        dos_screen.cpp
         testbed.cpp)
