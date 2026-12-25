@@ -56,8 +56,10 @@ Laid out as `src/common/` is, a page per component:
   (MOD, S3M, XM, IT); [AIFF sounds](common/audio/aiff.md) and
   [IMA 4:1](common/audio/ima4.md); [ADPCM](common/audio/adpcm.md) and
   [MP3](common/audio/mp3.md) sounds;
-  [the mixer](common/audio/mixer.md)'s filters, reverb and muffling; and
-  [environments](common/audio/environments.md), EAX's reverberating places.
+  [the mixer](common/audio/mixer.md)'s filters, reverb and muffling;
+  [environments](common/audio/environments.md), EAX's reverberating places;
+  and [the OPL chip](common/audio/opl.md), the FM chip as a DOS program
+  writes to it.
 - **[video/](common/video/):** [Bink](common/video/bink.md),
   [Smacker](common/video/smacker.md),
   [SMUSH](common/video/smush.md),

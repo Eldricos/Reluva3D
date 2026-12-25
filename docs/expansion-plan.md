@@ -84,7 +84,7 @@ were low, and the figures here are the corrected ones.
 ### Quick wins
 
 Small, independent and visible. Each is one pull request, and none needs
-another. E1, E6, E7, E9, A1, A2, F1, F3, F4, F5, C1, C2, C3, B2, B3 and G1 are done, and E2
+another. E1, E6, E7, E9, A1, A2, F1, F3, F4, F5, C1, C2, C3, B2, B3, G1 and D8 are done, and E2
 to the AMD-K6; what is left of each is under its section.
 
 | Item | What it gives | Effort |
@@ -100,7 +100,7 @@ to the AMD-K6; what is left of each is under its section.
 | [A2](#a-the-picture-scaling-and-crt-filters) Shader builds | One build over a list of shaders, with the tools' versions pinned and a CI check that the committed headers match | S |
 | [G1](#g-shared-services-and-other-ideas) Launcher rows | Sliders, an Advanced section, rows that say why they're off | S |
 | [F3](#f-xp-era-games-graphics-sound-films-and-installers), [F4](#f-xp-era-games-graphics-sound-films-and-installers), [F5](#f-xp-era-games-graphics-sound-films-and-installers) Sound and skinning | DirectSound 8's missing answers, ACM's MP3, Direct3D's vertex blending | S each |
-| [D8](#d-dos-games) The OPL chip | Nuked OPL3 as a chip with its timers, tested on its own; programs reach it once D3 and D4 are in | S |
+| [D8](#d-dos-games) The OPL chip | Done: Nuked OPL3 as a chip with its timers, tested on its own ([the OPL chip](common/audio/opl.md)); programs reach it once D3 and D4 are in | S |
 
 ### A. The picture: scaling and CRT filters
 
@@ -324,7 +324,9 @@ chooses.
 | D7 | The machine, the `dos` engine, the launcher checklist, and a first game chosen before the phase starts | L | D1 to D6 |
 
 **Phase 2: sound.** D8: the OPL2 and OPL3 as a chip at ports 388h and
-2x0h, with its timers, on Nuked OPL3 (S). D9: the 8237 DMA and the Sound
+2x0h, with its timers, on Nuked OPL3 (S). Done as `OPLChip`
+([the OPL chip](common/audio/opl.md)); left for D4 and D7 are the port
+bus that puts it at those ports and the machine that gives it its time. D9: the 8237 DMA and the Sound
 Blaster DSP (2.0, Pro, Pro 2, 16) with its mixer and `BLASTER` (M). D10:
 the MPU-401's UART into the shared MIDI device
 ([G5](#g-shared-services-and-other-ideas)) (S). D11: the machine's

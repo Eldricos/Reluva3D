@@ -3,7 +3,7 @@
 
 # reluva_audio: the mixer, streams and decoders (WAV, MP3, ADPCM, ...),
 # tracker music (MOD, S3M, XM, IT), DirectMusic's player with its DLS
-# synthesizer, and MIDI on that or on FM.
+# synthesizer, MIDI on that or on FM, and the OPL chip for DOS programs.
 add_library(nuked_opl3 STATIC ${PROJECT_SOURCE_DIR}/third_party/nuked_opl3/opl3.c)
 target_include_directories(nuked_opl3 SYSTEM INTERFACE ${PROJECT_SOURCE_DIR}/third_party/nuked_opl3)
 add_library(reluva_audio STATIC
@@ -25,6 +25,7 @@ add_library(reluva_audio STATIC
     midi_synth.cpp
     mixer.cpp
     mp3.cpp
+    opl_chip.cpp
     prologic.cpp
     sample_synth.cpp
     soundfont.cpp

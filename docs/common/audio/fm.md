@@ -16,7 +16,8 @@ when the player has given no instruments of their own.
   more.
 
 The OPL2's 9 voices, and the OPL3's four-operator voices and drum mode,
-aren't used. A program that writes to the chip itself has no way to.
+aren't used. A program that writes to the chip itself has
+[the OPL chip](opl.md) instead.
 
 ## How it works
 
