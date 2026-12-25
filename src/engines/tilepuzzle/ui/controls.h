@@ -37,6 +37,8 @@ public:
     bool restart() const { return _pressed.count("restart") != 0; }
     bool select() const { return _pressed.count("select") != 0; }
     ///@}
+    /** Whether to go back a move: once as it's pressed, then again and again while it's held. */
+    bool rewind() const { return _rewind; }
     /** The way held, the last one pressed first; kNone if none is. */
     Direction held() const { return _held; }
     /** The way pressed this frame; kNone if none was. */
@@ -45,6 +47,15 @@ public:
     Direction repeated() const { return _repeated; }
 
 private:
+    // When a control held down counts as pressed again.
+    class Repeat {
+    public:
+        bool update(bool pressed, bool held, int ticks);
+
+    private:
+        int _until = 0;
+    };
+
     std::vector<input::Action> _actions;
     input::Resolver _resolver;
     input::ActionEdges _edges;
@@ -52,7 +63,9 @@ private:
     Direction _held = Direction::kNone;
     Direction _pressedWay = Direction::kNone;
     Direction _repeated = Direction::kNone;
-    int _untilRepeat = 0;
+    bool _rewind = false;
+    Repeat _repeatWay;
+    Repeat _repeatRewind;
 };
 
 } // namespace reluva::tilepuzzle

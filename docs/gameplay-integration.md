@@ -1347,7 +1347,7 @@ The titles, and why each is where it is:
 | Ultimate Yahtzee (hosted) | Launcher only | Options → Game Settings holds advice, sound and scoring, no keys (systems/startup.md). No Game Controls, so its controls are fixed |
 | New Worlds | Launcher only | Game Options holds the volumes and the screen size alone; its keys, mouse buttons and wheel turns are fixed, so Game Controls moves them |
 | SimAnt (hosted) | Launcher only | its keys are fixed in its program; Reluva gives it those for what's bound (its systems/controls.md) |
-| Tile Puzzle (Reluva's own) | Launcher only | it has no controls menu; Game Controls moves its seven actions. Its editor's keys are fixed |
+| Tile Puzzle (Reluva's own) | Launcher only | it has no controls menu; Game Controls moves its eight actions. Its editor's keys are fixed |
 
 The testbed diagnostic has no group.
 

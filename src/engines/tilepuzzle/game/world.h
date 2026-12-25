@@ -117,6 +117,9 @@ public:
     int ticksLeft() const { return _limit == 0 ? -1 : _limit - _ticks; }
     ///@}
 
+    /** How many cells the player has set off for: what carries them on ice and rollers doesn't count. */
+    int moves() const { return _moves; }
+
     /** The size in cells. */
     ///@{
     int width() const { return _width; }
@@ -225,6 +228,7 @@ private:
     int _gemsLeft = 0;
     int _limit = 0;
     int _ticks = 0;
+    int _moves = 0;
     uint8_t _toggled = 0; // by the switches, a bit for each link colour
     uint8_t _swapped = 0; // by the switches and the plates together
     Status _status = Status::kPlaying;

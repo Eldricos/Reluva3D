@@ -32,6 +32,20 @@ public:
     };
     /** The runs, in order. */
     const std::vector<Run> &runs() const { return _runs; }
+    /** How long it is. */
+    int ticks() const;
+    /** Leaves only its first `ticks`. */
+    void cut(int ticks);
+
+    /** A place in it, to read it a tick at a time. */
+    struct Place {
+        size_t run = 0;
+        int ticks = 0; // into that run
+    };
+    /** The place that many ticks in. */
+    Place placeOf(int ticks) const;
+    /** What's held at a place, which goes on to the next tick; past the end, nothing. */
+    Direction next(Place &at) const;
 
 private:
     std::vector<Run> _runs;

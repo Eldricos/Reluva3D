@@ -1,0 +1,44 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "engines/tilepuzzle/game/solution.h"
+#include "engines/tilepuzzle/game/world.h"
+
+#include <vector>
+
+namespace reluva::tilepuzzle {
+
+/**
+ * A level being played, that can go back a move at a time. The same moves
+ * always end the same way, so going back is playing it again up to there,
+ * from the last of the copies kept along the way.
+ */
+class Playthrough {
+public:
+    /** The level at its start. */
+    explicit Playthrough(const Level &level);
+
+    /** Goes on by one tick, as World::tick(). */
+    void tick(Direction held);
+    /**
+     * Goes back to where the last move set off, or with no moves left to
+     * the start. False if it's there already.
+     */
+    bool rewind();
+
+    /** The level as it stands. */
+    const World &world() const { return _world; }
+    /** What has been held so far; what was taken back isn't in it. */
+    const Recording &recording() const { return _recording; }
+
+private:
+    World _world;
+    Recording _recording;
+    std::vector<int> _moves;       // the tick each of them set off on
+    std::vector<World> _keyframes; // the first is the start
+    int _interval;                 // ticks from one to the next
+};
+
+} // namespace reluva::tilepuzzle

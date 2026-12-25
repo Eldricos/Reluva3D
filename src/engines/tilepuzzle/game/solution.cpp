@@ -48,16 +48,45 @@ Error Recording::parse(const std::string &text, Recording &out) {
     return Error::success();
 }
 
+int Recording::ticks() const {
+    int total = 0;
+    for (const Run &r : _runs)
+        total += r.ticks;
+    return total;
+}
+
+void Recording::cut(int ticks) {
+    const Place end = placeOf(ticks);
+    if (end.run == _runs.size())
+        return;
+    _runs[end.run].ticks = end.ticks;
+    _runs.resize(end.run + (end.ticks > 0 ? 1 : 0));
+}
+
+Recording::Place Recording::placeOf(int ticks) const {
+    Place at{0, ticks};
+    while (at.run < _runs.size() && at.ticks >= _runs[at.run].ticks)
+        at.ticks -= _runs[at.run++].ticks;
+    return at;
+}
+
+Direction Recording::next(Place &at) const {
+    if (at.run >= _runs.size())
+        return Direction::kNone;
+    const Run &r = _runs[at.run];
+    if (++at.ticks == r.ticks)
+        at = {at.run + 1, 0};
+    return r.held;
+}
+
 Proof prove(const Level &level) {
     Recording moves;
     if (level.solution.empty() || Recording::parse(level.solution, moves))
         return {};
     World world(level);
-    for (const Recording::Run &r : moves.runs())
-        for (int i = 0; i < r.ticks && world.status() == Status::kPlaying; ++i)
-            world.tick(r.held);
-    for (int i = 0; i < kTicksAfter && world.status() == Status::kPlaying; ++i)
-        world.tick(Direction::kNone);
+    Recording::Place at;
+    for (int i = moves.ticks() + kTicksAfter; i > 0 && world.status() == Status::kPlaying; --i)
+        world.tick(moves.next(at));
     return {world.status() == Status::kWon, world.ticks()};
 }
 

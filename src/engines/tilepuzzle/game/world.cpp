@@ -248,11 +248,13 @@ void World::movePlayer(Direction held) {
             _player.facing = held;
             const int x = _player.x + stepX(held);
             const int y = _player.y + stepY(held);
-            if (playerCanGo(held))
+            if (playerCanGo(held)) {
+                ++_moves;
                 playerGoes(held, kWalkTicks);
-            else if (Mover *m = inside(x, y) ? occupant(x, y) : nullptr;
-                     m && m->kind == ThingKind::kKeg && m->left == 0)
+            } else if (Mover *m = inside(x, y) ? occupant(x, y) : nullptr;
+                       m && m->kind == ThingKind::kKeg && m->left == 0) {
                 light(*m);
+            }
         }
     }
     if (_status == Status::kPlaying && _player.left > 0 && --_player.left == 0)

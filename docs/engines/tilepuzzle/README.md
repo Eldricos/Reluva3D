@@ -22,7 +22,7 @@ game id, and each is listed under the title its own file gives.
 The game plays from its title to its last level: walking, boulders, keys and
 doors, water, ice, rollers, gates, teleporters, things to wear, crumbling
 floors, powder kegs, burrows, signs, time limits and six creatures,
-with sound effects. The editor draws, tests and saves levels of up to 128 by
+with sound effects, and going back a move at a time. The editor draws, tests and saves levels of up to 128 by
 128 cells, and says what's wrong with them. What it doesn't do yet is in
 [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#not-yet-as-the-original).
 
@@ -47,6 +47,7 @@ does in [rules.md](systems/rules.md). To draw your own pictures, see
 |---|---|---|
 | Move | Arrows, or W A S D | D-pad or left stick |
 | Select | Enter or Space | Bottom button |
+| Rewind | Backspace or Z | Left shoulder button |
 | Restart the level | R | Top button |
 | Menu or back | Escape | Start |
 
@@ -62,6 +63,7 @@ keys and the mouse are fixed.
 | [formats/level.md](formats/level.md) | A level's file |
 | [formats/tiles.md](formats/tiles.md) | `tiles.png`, a game's own pictures |
 | [systems/rules.md](systems/rules.md) | What every tile, thing and creature does, and when |
+| [systems/play.md](systems/play.md) | Playing a level: going back a move |
 | [systems/editor.md](systems/editor.md) | The level editor, its tools and checks |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | What it doesn't do yet |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been tried yet |
@@ -73,7 +75,7 @@ keys and the mouse are fixed.
 | Path | What |
 |---|---|
 | `tilepuzzle.cpp` | The `MetaEngine`, and the `Engine`: the loop that runs the screens |
-| `game/` | The rules (`world.h`), the tiles (`tiles.h`), recorded solutions, the solver, and the checks on a level |
+| `game/` | The rules (`world.h`), the tiles (`tiles.h`), recorded solutions, going back (`playthrough.h`), the solver, and the checks on a level |
 | `formats/` | Reading and writing levels and games |
 | `render/` | The pictures, the text, and the view of a level |
 | `audio/` | The sound effects |

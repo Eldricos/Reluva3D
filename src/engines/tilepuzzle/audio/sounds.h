@@ -25,8 +25,11 @@ public:
 
     /** Plays what goes with a tick's `happening` bits. */
     void play(uint32_t happened);
-    /** A menu's tick. */
+    /** A menu's tick, and a move taken back. */
+    ///@{
     void tick();
+    void rewind();
+    ///@}
 
 private:
     // The sounds, the first played of several at once first.
@@ -46,6 +49,7 @@ private:
         kSpit,
         kPush,
         kTick,
+        kRewind,
         kCount
     };
     void play(Effect effect);

@@ -6,6 +6,7 @@
 
 #include "engines/tilepuzzle/formats/pack.h"
 #include "engines/tilepuzzle/game/check.h"
+#include "engines/tilepuzzle/game/playthrough.h"
 #include "engines/tilepuzzle/game/solution.h"
 #include "engines/tilepuzzle/game/solver.h"
 #include "tests/engines/tilepuzzle/pictures.h"
@@ -27,6 +28,66 @@ void testRecording() {
     CHECK(!Recording::parse("U2W1L1", read) && read.text() == "U2W1L1");
     for (const char *bad : {"X3", "U", "3U", "U0", "U-3", "U 3", "U99999999999999999999", "U200000L200000"})
         CHECK(Recording::parse(bad, read));
+}
+
+void testReading() {
+    Recording recording;
+    CHECK(!Recording::parse("U2W1L3", recording) && recording.ticks() == 6);
+    std::string all;
+    Recording::Place at;
+    for (int i = 0; i < 8; ++i)
+        all += "URDLW"[size_t(recording.next(at))];
+    CHECK(all == "UUWLLLWW");
+    at = recording.placeOf(3);
+    CHECK(at.run == 2 && at.ticks == 0 && recording.placeOf(6).run == 3);
+    for (const auto &[ticks, left] : {std::pair(9, "U2W1L3"), std::pair(6, "U2W1L3"), std::pair(4, "U2W1L1"),
+                                      std::pair(3, "U2W1"), std::pair(1, "U1"), std::pair(0, "")}) {
+        Recording some = recording;
+        some.cut(ticks);
+        CHECK(some.text() == left);
+    }
+}
+
+void testRewind() {
+    const Level level = levelOf({"############", "#@*.O.~.s=.#", "#..-...|...#", "#.......S.U#", "############"});
+    Playthrough game(level);
+    CHECK(!game.rewind());
+    // Where each move set off, and then back through all of them.
+    std::vector<std::pair<int, uint64_t>> stops;
+    for (const Direction d : {Direction::kRight, Direction::kRight, Direction::kRight, Direction::kLeft,
+                              Direction::kDown, Direction::kUp, Direction::kNone}) {
+        stops.emplace_back(game.world().ticks(), game.world().hash());
+        for (int i = 0; i < kWalkTicks; ++i)
+            game.tick(d);
+    }
+    CHECK(game.world().status() == Status::kPlaying && game.world().moves() == 6);
+    stops.pop_back(); // waiting is no move
+    for (; !stops.empty(); stops.pop_back()) {
+        CHECK(game.rewind() && game.world().ticks() == stops.back().first);
+        CHECK(game.world().hash() == stops.back().second && game.world().moves() == int(stops.size()) - 1);
+        CHECK(game.recording().ticks() == stops.back().first);
+    }
+    CHECK(!game.rewind());
+    // With no move made, it goes back to the start.
+    game.tick(Direction::kNone);
+    CHECK(game.rewind() && game.world().ticks() == 0 && game.recording().text().empty());
+
+    // Out of a lost game, too.
+    Playthrough lost(levelOf({"#####", "#@.~#", "#####"}));
+    for (int i = 0; i < 30; ++i)
+        lost.tick(Direction::kRight);
+    CHECK(lost.world().death() == Death::kDrowned && lost.recording().ticks() == lost.world().ticks());
+    CHECK(lost.rewind() && lost.world().status() == Status::kPlaying && lost.world().player().x == 2);
+
+    // Over a game long enough to thin out what's kept of it.
+    Playthrough longGame(levelOf({"######", "#@...#", "######"}));
+    for (int i = 0; i < 1500; ++i)
+        for (int t = 0; t < 2 * kWalkTicks; ++t)
+            longGame.tick(t < kWalkTicks ? (i % 2 == 0 ? Direction::kRight : Direction::kLeft) : Direction::kNone);
+    for (int i = 1499; i >= 0; --i)
+        if (!longGame.rewind() || longGame.world().ticks() != i * 2 * kWalkTicks ||
+            longGame.world().player().x != 1 + i % 2)
+            return test::fail("the long game went back wrong at move " + std::to_string(i));
 }
 
 void testProof() {
@@ -84,6 +145,8 @@ void testStarterGame() {
 static const reluva::test::Suite kSuite("tilepuzzle.unit.solutions",
                                         {
                                             {"recording", [](const auto &) { testRecording(); }},
+                                            {"reading", [](const auto &) { testReading(); }},
+                                            {"rewind", [](const auto &) { testRewind(); }},
                                             {"proof", [](const auto &) { testProof(); }},
                                             {"solver", [](const auto &) { testSolver(); }},
                                             {"starter game", [](const auto &) { testStarterGame(); }},

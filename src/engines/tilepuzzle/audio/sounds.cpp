@@ -59,6 +59,7 @@ Sounds::Sounds(System &sys, int volume) : _sys(sys), _mixer(sys.audioRate()) {
     set(Effect::kFuse, {{1800, 10}, {kNoise, 120}});
     set(Effect::kBlast, {{60, 20}, {kNoise, 180}, {50, 30}, {kNoise, 90}, {40, 60}});
     set(Effect::kTick, {{660, 12}});
+    set(Effect::kRewind, {{784, 12}, {587, 12}, {440, 12}, {330, 16}});
     _mixer.setMasterVolume(volume);
     (void)audio::startMixerOutput(_sys, _mixer); // without sound, the game still plays
 }
@@ -75,6 +76,10 @@ void Sounds::play(Effect effect) {
 
 void Sounds::tick() {
     play(Effect::kTick);
+}
+
+void Sounds::rewind() {
+    play(Effect::kRewind);
 }
 
 void Sounds::play(uint32_t happened) {

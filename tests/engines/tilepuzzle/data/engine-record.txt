@@ -19,6 +19,7 @@ level.solved: yes
 screen.levels: 320x200 9c5e11356d60cc36
 screen.intro: 320x200 d1f4fbc1cf2f3d22
 screen.paused: 320x200 51938d33186ba09b
+screen.rewound: 320x200 835da367cdd92cb7
 screen.won: 320x200 027300745186f0fb
 screen.levels again: 320x200 0907d93bf02d4fc0
 game.ended: well

@@ -23,9 +23,21 @@ std::vector<input::Action> gameActions() {
         {"left", "Move Left", kContext, {"key:LeftArrow", "key:A", "pad:GamepadDpadLeft", "axis:0-"}},
         {"right", "Move Right", kContext, {"key:RightArrow", "key:D", "pad:GamepadDpadRight", "axis:0+"}},
         {"select", "Select", kContext, {"key:Enter", "key:Space", "pad:GamepadFaceDown"}},
+        {"rewind", "Rewind", kContext, {"key:Backspace", "key:Z", "pad:GamepadL1"}},
         {"restart", "Restart Level", kContext, {"key:R", "pad:GamepadFaceUp"}},
         {"menu", "Menu or Back", kContext, {"key:Escape", "pad:GamepadStart"}},
     };
+}
+
+bool Controls::Repeat::update(bool pressed, bool held, int ticks) {
+    if (pressed) {
+        _until = kFirstRepeat;
+        return true;
+    }
+    if (!held || (_until -= ticks) > 0)
+        return false;
+    _until = kNextRepeat;
+    return true;
 }
 
 Controls::Controls(const std::map<std::string, std::string> &settings) : _actions(gameActions()) {
@@ -64,13 +76,9 @@ void Controls::endFrame(System &sys, int ticks) {
                 _held = d;
     }
 
-    _repeated = _pressedWay;
-    if (_pressedWay != Direction::kNone) {
-        _untilRepeat = kFirstRepeat;
-    } else if (_held != Direction::kNone && (_untilRepeat -= ticks) <= 0) {
-        _repeated = _held;
-        _untilRepeat = kNextRepeat;
-    }
+    _repeated =
+        _repeatWay.update(_pressedWay != Direction::kNone, _held != Direction::kNone, ticks) ? _held : Direction::kNone;
+    _rewind = _repeatRewind.update(_pressed.count("rewind") != 0, _resolver.value("rewind") != 0, ticks);
 }
 
 } // namespace reluva::tilepuzzle

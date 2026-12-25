@@ -15,6 +15,7 @@ reluva_add_engine(tilepuzzle
         formats/pack.cpp
         formats/text_file.cpp
         game/check.cpp
+        game/playthrough.cpp
         game/solution.cpp
         game/solver.cpp
         game/tiles.cpp

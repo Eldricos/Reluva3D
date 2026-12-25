@@ -219,6 +219,9 @@ void engineTest(const std::filesystem::path &tmp) {
         player.press(key::kEscape);
         player.look("paused");
         player.press(key::kEscape);
+        player.press(key::kRight, 400);
+        player.press(key::kBackspace);
+        player.look("rewound");
         player.press(key::kRight, 2000);
         player.look("won");
         // A tap that begins and ends within a frame counts, too.
