@@ -35,18 +35,33 @@ struct WorldObject {
     Properties properties; ///< Those that differ from its class's.
 };
 
+/** A part of a map with a use of its own, which its name tells: "soundspace cave". */
+struct WorldRegion {
+    /** What `size` is of. */
+    enum class Shape : uint8_t { kBox, kSphere, kCylinder };
+    Shape shape = Shape::kBox;
+    std::string name;
+    gfx::Mat4 place{};
+    gfx::Vec3 size{}; ///< Half its size along its own axes, in metres.
+
+    /** The length of `size`, which is a sphere's radius. */
+    float radius() const;
+    /** Whether a point is in it. */
+    bool contains(const gfx::Vec3 &point) const;
+};
+
 /** A "wrld" chunk: the things a map starts with. */
 struct World {
     std::string name;
     std::string terrain; ///< Its "tern", by name.
     std::string sky;     ///< Its "sky_", by name.
     std::vector<WorldObject> objects;
-    size_t regions = 0;
+    std::vector<WorldRegion> regions;
     size_t barriers = 0;
     size_t hints = 0;
 };
 
-/** Reads a "wrld" chunk; its regions, barriers and hints are only counted. */
+/** Reads a "wrld" chunk; its barriers and hints are only counted. */
 Error readWorld(const UcfbChunk &chunk, World &out);
 
 } // namespace reluva::zero

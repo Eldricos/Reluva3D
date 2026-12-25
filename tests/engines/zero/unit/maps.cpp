@@ -84,14 +84,30 @@ void testWorld() {
             join({chunk(tag("INFO"), join({chunk(tag("TYPE"), text("crate")), chunk(tag("NAME"), text("c1")), more})),
                   property("Team", "2")}));
     };
-    const Data good =
-        join({chunk(tag("NAME"), text("town")), chunk(tag("TNAM"), text("sand")), chunk(tag("SNAM"), text("blue")),
-              instance(chunk(tag("XFRM"), place)), chunk(tag("regn"), {}), chunk(tag("regn"), {})});
+    const auto region = [&place](const char *shape, const char *name) {
+        return chunk(tag("regn"),
+                     chunk(tag("INFO"), join({chunk(tag("TYPE"), text(shape)), chunk(tag("NAME"), text(name)),
+                                              chunk(tag("XFRM"), place), chunk(tag("SIZE"), floats({3, 4, 12}))})));
+    };
+    const Data good = join({chunk(tag("NAME"), text("town")), chunk(tag("TNAM"), text("sand")),
+                            chunk(tag("SNAM"), text("blue")), instance(chunk(tag("XFRM"), place)),
+                            region("Box", "soundspace cave"), region("sphere", "soundstream wind 1.0")});
     World world;
     CHECK(!readWorld(as(tag("wrld"), good), world));
     CHECK(world.terrain == std::string("sand"));
     CHECK(world.sky == std::string("blue"));
-    CHECK(world.regions == size_t(2));
+    CHECK(world.regions.size() == 2);
+    if (world.regions.size() != 2)
+        return;
+    const WorldRegion &box = world.regions[0];
+    CHECK(box.name == "soundspace cave" && box.shape == WorldRegion::Shape::kBox);
+    const auto from = [&box](float x, float y, float z) {
+        return gfx::Vec3{box.place[12] + x, box.place[13] + y, box.place[14] + z};
+    };
+    CHECK(box.contains(from(0, 3.9f, 0)) && !box.contains(from(0, 4.1f, 0)));
+    const WorldRegion &ball = world.regions[1];
+    CHECK(ball.shape == WorldRegion::Shape::kSphere && std::abs(ball.radius() - 13) < 0.001f);
+    CHECK(ball.contains(from(12, 0, 0)) && !ball.contains(from(12, 12, 0)));
     CHECK(world.objects.size() == 1);
     if (!(world.objects.size() == 1))
         return;

@@ -3,6 +3,9 @@
 
 #include "engines/zero/formats/worlds.h"
 
+#include "common/fs.h"
+#include "common/maths.h"
+
 namespace reluva::zero {
 
 namespace {
@@ -41,7 +44,55 @@ bool readObject(const UcfbChunk &chunk, WorldObject &out) {
     return !reader.err() && placed && !out.type.empty();
 }
 
+bool readRegion(const UcfbChunk &chunk, WorldRegion &out) {
+    UcfbReader reader(chunk);
+    UcfbChunk c;
+    bool placed = false;
+    while (reader.next(c)) {
+        if (c.tag != tag("INFO"))
+            continue;
+        UcfbReader info(c);
+        UcfbChunk part;
+        while (info.next(part)) {
+            if (part.tag == tag("TYPE")) {
+                const std::string shape = fs::toLower(part.text());
+                out.shape = shape == "sphere"     ? WorldRegion::Shape::kSphere
+                            : shape == "cylinder" ? WorldRegion::Shape::kCylinder
+                                                  : WorldRegion::Shape::kBox;
+            } else if (part.tag == tag("NAME")) {
+                out.name = part.text();
+            } else if (part.tag == tag("XFRM") && part.size >= kTransformSize) {
+                out.place = readTransform(part, 0);
+                placed = true;
+            } else if (part.tag == tag("SIZE") && part.size >= 12) {
+                out.size = {part.f32(0), part.f32(4), part.f32(8)};
+            }
+        }
+        if (info.err())
+            return false;
+    }
+    return !reader.err() && placed;
+}
+
 } // namespace
+
+float WorldRegion::radius() const {
+    return maths::hypot(size[0], size[1], size[2]);
+}
+
+bool WorldRegion::contains(const gfx::Vec3 &point) const {
+    const gfx::Vec3 to{point[0] - place[12], point[1] - place[13], point[2] - place[14]};
+    if (shape == Shape::kSphere)
+        return maths::hypot(to[0], to[1], to[2]) <= radius();
+    const auto along = [&](size_t axis) {
+        return to[0] * place[axis * 4] + to[1] * place[axis * 4 + 1] + to[2] * place[axis * 4 + 2];
+    };
+    if (std::abs(along(1)) >= size[1])
+        return false;
+    if (shape == Shape::kCylinder) // round its second axis, as wide as the others' corner (0x606539)
+        return maths::hypot(along(0), along(2), 0.0f) <= maths::hypot(size[0], size[2], 0.0f);
+    return std::abs(along(0)) < size[0] && std::abs(along(2)) < size[2];
+}
 
 std::string ObjectClass::value(std::string_view property) const {
     const uint32_t hash = hashName(property);
@@ -77,13 +128,16 @@ Error readWorld(const UcfbChunk &chunk, World &out) {
             out.terrain = c.text();
         else if (c.tag == tag("SNAM"))
             out.sky = c.text();
-        else if (c.tag == tag("regn"))
-            ++out.regions;
         else if (c.tag == tag("BARR"))
             ++out.barriers;
         else if (c.tag == tag("Hint"))
             ++out.hints;
-        else if (c.tag == tag("inst")) {
+        else if (c.tag == tag("regn")) {
+            WorldRegion region;
+            if (!readRegion(c, region))
+                return Error::fail(out.name + ": a region in it has no place");
+            out.regions.push_back(std::move(region));
+        } else if (c.tag == tag("inst")) {
             WorldObject object;
             if (!readObject(c, object))
                 return Error::fail(out.name + ": something in it has no place");
