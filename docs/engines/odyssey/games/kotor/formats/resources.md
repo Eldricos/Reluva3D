@@ -416,7 +416,13 @@ With a module loaded from `modules/`, the order is this:
 - A voice named `n` and 15 more characters, the second not `_`, lies two
   folders down: the folders are its characters 2 to 6 and 7 to 12
   (0x5d96c6 to 0x5d9717).
-- Films are opened as `movies/<name>.bik` (0x405459).
+- A film's name with a `.` is a path, opened as it is: no alias and no
+  extension are added (0x405409 to 0x40542f). The path is from the
+  program's working folder, the game's *(inferred)*. The `.` is looked
+  for through the runtime's encrypted pages (0x6f5e20), as `strchr` does
+  *(inferred)*.
+- Any other film is opened as `MOVIES:<name>.bik`, or as `<name>.bik`
+  resolved if the name has a `:` (0x405436 to 0x40547e).
 - The string table is opened as `dialog.tlk` by its path (0x5f502f)
   *(inferred)*.
 

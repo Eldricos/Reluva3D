@@ -580,6 +580,10 @@ std::optional<std::filesystem::path> Resources::streamFile(Stream stream, std::s
 }
 
 std::optional<std::filesystem::path> Resources::movieFile(std::string_view name) const {
+    // A name with a '.' is opened as it is, from the working folder, the
+    // game's (0x405409 to 0x40542f).
+    if (name.find('.') != std::string_view::npos)
+        return Aliases::fileIn(_gameFolder, name);
     const std::string path =
         name.find(':') == std::string_view::npos ? "MOVIES:" + std::string(name) : std::string(name);
     return Aliases::fileIn(_gameFolder, _aliases.resolve(path, kBIKType));

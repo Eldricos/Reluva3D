@@ -249,7 +249,7 @@ read *(inferred)*. `_adx` (0x7358e0) is only a module's
 | Address | What |
 |---|---|
 | 0x5d95e0 | A sound's stream, opened by path, not through the containers. **Checked:** if one is open (+0) and the asked resref doesn't differ from its own (+0x9, 0x406c60 at 0x5d9610), it goes on with that one (0x5d8f40) and makes no path. Else the resref is kept folded (0x405f90) and the type (second argument) at +0x44; then music (fourth argument) `HD0:STREAMMUSIC\%s` (0x743efc); a voice (third) `HD0:STREAMWAVES\%s` (0x7427cc), or, for a name of 16 characters starting `n` or `N` whose second isn't `_`, `HD0:STREAMWAVES\%s\%s\%s` (0x7427e0) with its characters 2 to 6 and 7 to 12 as the folders (0x5d96c6 to 0x5d9717); else `HD0:STREAMSOUNDS\%s` (0x744f34); then resolved with the type (0x5d9779) *(from the code)* |
-| 0x405459 | A film's name without a `:` (0x405436, 0x6f5e20) becomes `MOVIES:%s` (0x7357a0), resolved with type 0x80f, bik (0x405470) *(from the code)* |
+| 0x405459 | A film's name without a `:` (0x405436, 0x6f5e20) becomes `MOVIES:%s` (0x7357a0), resolved with type 0x80f, bik (0x405470) *(from the code)*. **Checked:** a name with a `.` doesn't get there: it's looked for first (0x405409 to 0x40542f), and `jne 0x4054ad` takes the name as the path as it is (0x5e2820), with no alias and no extension, to the open at 0x4054b2 and 0x4054e1 *(from the code)*. 0x6f5e20 is in the encrypted pages, `strchr` by its use *(inferred)*; the path is then from the working folder, the game's *(inferred)* |
 | 0x5f7fd4 | `MOVIES:%s` again *(from the code)*; resolved later *(not traced)* |
 
 The stream paths use HD0:, not the STREAMMUSIC or STREAMWAVES aliases

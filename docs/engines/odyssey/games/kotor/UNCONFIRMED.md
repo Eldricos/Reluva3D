@@ -120,6 +120,10 @@ None yet.
 - **Texture Quality is read as C's `atoi` reads a number**: the
   conversion is in the runtime's encrypted pages
   ([resources.md](formats/resources.md#texture-packs)).
+- **A film named with a `.` is opened by that path from the game's
+  folder**: the test for the `.` is in the runtime's encrypted pages
+  (0x6f5e20), read as `strchr`, and the path is from the working folder
+  ([resources.md](formats/resources.md#opened-by-path)).
 - **Raw textures are R, G, B (and A), with rows from the bottom up**, by
   the fill textures' values and how a portrait and a font come out
   ([tpc.md](formats/tpc.md#pixel-formats)). A screenshot of the original

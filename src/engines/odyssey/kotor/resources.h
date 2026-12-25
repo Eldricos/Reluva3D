@@ -261,8 +261,10 @@ public:
     std::optional<std::filesystem::path> streamFile(Stream stream, std::string_view resref,
                                                     uint16_t type = kWAVType) const;
     /**
-     * A film's file: `MOVIES:<name>.bik`, or the name as a path if it has
-     * a `:` already (0x405459); nullopt if there's none.
+     * A film's file; nullopt if there's none. A name with a `.` is a path
+     * from the game's folder, taken as it is, with no alias and no
+     * extension (0x405409 to 0x40542f). Any other is `MOVIES:<name>.bik`,
+     * or `<name>.bik` resolved if it has a `:` (0x405436 to 0x40547e).
      */
     std::optional<std::filesystem::path> movieFile(std::string_view name) const;
     /** The string table's file, `HD0:DIALOG.tlk` (0x5f502f); nullopt if there's none. */

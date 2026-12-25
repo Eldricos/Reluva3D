@@ -475,6 +475,10 @@ void testStreams(const stdfs::path &tmp) {
     CHECK(!r.streamFile(Stream::kSound, "none"));
     CHECK(r.movieFile("intro") == tmp / "movies" / "Intro.bik");
     CHECK(r.movieFile("HD0:movies\\intro") == tmp / "movies" / "Intro.bik");
+    // A name with a '.' is a path from the game's folder, as it is.
+    CHECK(r.movieFile("movies\\Intro.bik") == tmp / "movies" / "Intro.bik");
+    CHECK(r.movieFile(".\\movies\\intro.BIK") == tmp / "movies" / "Intro.bik");
+    CHECK(!r.movieFile("intro.bik") && !r.movieFile("MOVIES:intro.bik"));
     CHECK(r.talkTableFile() == tmp / "dialog.tlk");
     // The voices' nested folders aren't containers: the folder lists its top.
     CHECK(!r.has("nm03aabcdefgh001", kWAV) && r.has("n_admsaulk_atk01", kWAV));
