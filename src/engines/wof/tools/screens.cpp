@@ -4,26 +4,20 @@
 // reluva-tool's Wheel of Fortune commands that compare Reluva's drawing
 // with the original's memory, as tools/wof-re/screens.py records it.
 
-#include "common/bytes.h"
 #include "common/random.h"
 #include "common/stream.h"
 #include "devtools/tool.h"
 #include "engines/wof/game/screen.h"
 #include "engines/wof/game_data.h"
-#include "graphics/cga.h"
+#include "engines/wof/tools/recording.h"
 #include "graphics/pc_font.h"
-#include "image/image.h"
 
 #include <algorithm>
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
-#include <filesystem>
-#include <fstream>
 #include <map>
-#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -32,8 +26,6 @@ namespace {
 
 using namespace reluva;
 using namespace reluva::tool;
-
-constexpr size_t kFrameSize = 16000;
 
 // The letters as the PC has them in its ROM: 128 characters of 8 bytes.
 int cmdFont(int argc, char **argv) {
@@ -52,83 +44,47 @@ int cmdFont(int argc, char **argv) {
 }
 
 struct Shown {
-    size_t frame = 0;
+    int frame = 0;
     int ticks = 0; // 0 for the last, which has no end
 };
 
 // One of the original's drawing functions as it ran.
-struct Call {
-    std::vector<std::string> words; // its name, then what it was given
-    size_t before = 0;
+struct Call : wof::RecordedLine {
+    int before = 0;
     std::vector<Shown> shown = {};
-
-    std::string text(size_t i) const { return i < words.size() ? words[i] : std::string(); }
-    int number(size_t i) const { return std::atoi(text(i).c_str()); }
 };
 
-std::vector<Call> readCalls(const std::filesystem::path &file) {
+std::vector<Call> readCalls(const wof::Recording &recording) {
     std::vector<Call> calls;
-    std::ifstream in(file);
-    for (std::string line; std::getline(in, line);) {
-        std::vector<std::string> words;
-        for (size_t at = 0; at < line.size();) {
-            const bool quoted = line[at] == '|';
-            const size_t from = at + size_t(quoted);
-            const size_t end = std::min(line.find(quoted ? '|' : ' ', from), line.size());
-            words.push_back(line.substr(from, end - from));
-            at = end + (quoted ? 2 : 1);
-        }
-        if (words.empty())
+    for (const wof::RecordedLine &line : recording.lines()) {
+        if (line.kind() != "<" && line.kind() != ">")
+            calls.push_back({line, 0});
+        else if (calls.empty())
             continue;
-        if (words[0] != "<" && words[0] != ">")
-            calls.push_back({words, 0});
-        else if (words.size() < 2 || calls.empty())
-            continue;
-        else if (words[0] == "<")
-            calls.back().before = size_t(std::atoi(words[1].c_str()));
+        else if (line.kind() == "<")
+            calls.back().before = line.number(1);
         else
-            calls.back().shown.push_back(
-                {size_t(std::atoi(words[1].c_str())), words.size() > 2 ? std::atoi(words[2].c_str()) : 0});
+            calls.back().shown.push_back({line.number(1), line.number(2)});
     }
     return calls;
 }
 
-std::array<std::string, wof::kBoardRows> boardRows(const std::string &all) {
-    std::array<std::string, wof::kBoardRows> rows;
-    for (size_t row = 0; row < rows.size(); ++row) {
-        rows[row] =
-            row * wof::kBoardColumns < all.size() ? all.substr(row * wof::kBoardColumns, wof::kBoardColumns) : "";
-        rows[row].resize(wof::kBoardColumns, ' ');
-    }
-    return rows;
-}
-
-wof::Players readPlayers(const Call &call, size_t at) {
-    wof::Players players;
-    for (wof::Player &player : players) {
-        player = {call.text(at), call.number(at + 1) != 0, call.number(at + 2), call.number(at + 3),
-                  call.number(at + 4)};
-        at += 5;
-    }
-    return players;
-}
-
 // Has Reluva draw the same. False if it doesn't know how.
 bool drawCall(wof::Screen &screen, const Call &call, wof::Steps &steps) {
-    const std::string &name = call.words[0];
+    const std::string &name = call.kind();
     if (name == "board") {
         auto seed = uint32_t(call.number(4));
-        screen.drawBoard(boardRows(call.text(1)), call.text(2), call.number(3), seed);
+        screen.drawBoard(call.board(1), call.text(2), call.number(3), seed);
     } else if (name == "alphabet") {
         screen.drawAlphabet();
     } else if (name == "scores") {
-        screen.drawScores(readPlayers(call, 1));
+        screen.drawScores(call.players(1));
     } else if (name == "score") {
-        screen.drawScore(readPlayers(call, 2), call.number(1));
+        screen.drawScore(call.players(2), call.number(1));
     } else if (name == "free") {
-        screen.drawFreeSpins(readPlayers(call, 2), call.number(1));
+        screen.drawFreeSpins(call.players(2), call.number(1));
     } else if (name == "turn") {
-        screen.drawTurn(readPlayers(call, 2), call.number(1));
+        screen.drawTurn(call.players(2), call.number(1));
     } else if (name == "message") {
         screen.say(call.text(1));
     } else if (name == "messages") {
@@ -161,13 +117,12 @@ bool drawCall(wof::Screen &screen, const Call &call, wof::Steps &steps) {
         if (!letter.empty())
             screen.eraseFromAlphabet(letter[0]);
         if (!letter.empty())
-            steps = screen.reveal(boardRows(call.text(1)), letter, wof::Reveal::kCalled);
+            steps = screen.reveal(call.board(1), letter, wof::Reveal::kCalled);
     } else if (name == "rest" || name == "chosen") {
-        steps = screen.reveal(boardRows(call.text(1)), call.text(2),
-                              name == "rest" ? wof::Reveal::kRest : wof::Reveal::kChosen);
+        steps = screen.reveal(call.board(1), call.text(2), name == "rest" ? wof::Reveal::kRest : wof::Reveal::kChosen);
     } else if (name == "answer") {
         const std::string shown = call.text(2);
-        screen.drawAnswer(boardRows(call.text(1)), [&](int column, int row) {
+        screen.drawAnswer(call.board(1), [&](int column, int row) {
             return shown[size_t(row) * wof::kBoardColumns + size_t(column)] == 'S';
         });
     } else if (name == "type") {
@@ -203,45 +158,28 @@ int cmdScreens(int argc, char **argv) {
         std::fprintf(stderr, "%s: %s\n", argv[2], e.message.c_str());
         return 1;
     }
-    const std::filesystem::path folder = argv[3];
-    std::vector<uint8_t> frames;
-    const std::vector<Call> calls = readCalls(folder / "calls.txt");
-    if (calls.empty() || !readFile(folder / "frames.bin", frames)) {
+    wof::Recording recording;
+    if (!recording.open(argv[3], "calls.txt")) {
         std::fprintf(stderr, "%s: holds no recording\n", argv[3]);
         return 1;
     }
-    const auto frame = [&](size_t number) {
-        Surface out;
-        const size_t at = number * kFrameSize;
-        if (at + kFrameSize <= frames.size())
-            cga::unpack(std::span(frames).subspan(at, kFrameSize), cga::kWidth, cga::kHeight, out);
-        return out;
-    };
-    const auto save = [&](const std::string &name, const Surface &picture) {
-        const auto palette = cga::palette(cga::ColorSet::kGreenRedBrown, true);
-        image::Image out;
-        out.w = picture.w;
-        out.h = picture.h;
-        for (const uint8_t pixel : picture.pixels)
-            out.rgba.insert(out.rgba.end(), {palette[pixel].r, palette[pixel].g, palette[pixel].b, 255});
-        writeFile(folder / name, image::encodePng(out));
-    };
+    const std::vector<Call> calls = readCalls(recording);
 
     wof::Screen screen(data);
     std::map<std::string, Tally> tallies;
     int differing = 0;
     for (const Call &call : calls) {
-        Tally &tally = tallies[call.words[0]];
+        Tally &tally = tallies[call.kind()];
         ++tally.calls;
         // What the game drew since by itself isn't Reluva's to answer for here.
-        const Surface before = frame(call.before);
+        const Surface before = recording.frame(call.before);
         if (before.pixels.empty())
             continue;
         screen.surface().pixels = before.pixels;
 
         wof::Steps steps;
         if (!drawCall(screen, call, steps)) {
-            std::fprintf(stderr, "%s: not known\n", call.words[0].c_str());
+            std::fprintf(stderr, "%s: not known\n", call.kind().c_str());
             continue;
         }
         // Reluva's screens, each as long as it stands; steps that change nothing only add to it.
@@ -267,10 +205,10 @@ int cmdScreens(int argc, char **argv) {
             drawn.clear();
         // The recording's end can cut its last call short.
         if (drawn.size() != call.shown.size() && &call != &calls.back())
-            std::printf("%s: %zu screens, not %zu\n", call.words[0].c_str(), drawn.size(), call.shown.size());
+            std::printf("%s: %zu screens, not %zu\n", call.kind().c_str(), drawn.size(), call.shown.size());
         int longer = 0;
         for (size_t i = 0; i < std::min(drawn.size(), call.shown.size()); ++i) {
-            const Surface theirs = frame(call.shown[i].frame);
+            const Surface theirs = recording.frame(call.shown[i].frame);
             int pixels = 0;
             for (size_t p = 0; p < std::min(theirs.pixels.size(), drawn[i].first.size()); ++p)
                 pixels += theirs.pixels[p] != drawn[i].first[p];
@@ -288,9 +226,9 @@ int cmdScreens(int argc, char **argv) {
             if (differing++ < 4) {
                 Surface ours = theirs;
                 ours.pixels = drawn[i].first;
-                save("ours-" + std::to_string(differing) + ".png", ours);
-                save("theirs-" + std::to_string(differing) + ".png", theirs);
-                std::printf("%s, screen %zu: %d pixels differ (ours-%d.png)\n", call.words[0].c_str(), i, pixels,
+                recording.save("ours-" + std::to_string(differing) + ".png", ours);
+                recording.save("theirs-" + std::to_string(differing) + ".png", theirs);
+                std::printf("%s, screen %zu: %d pixels differ (ours-%d.png)\n", call.kind().c_str(), i, pixels,
                             differing);
             }
         }

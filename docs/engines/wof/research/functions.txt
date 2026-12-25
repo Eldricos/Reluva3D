@@ -108,7 +108,7 @@
 4f15 drawChar
 5141 textWidth
 53db patternRect
-59a3 round
+59a3 fillRound
 5a0b setMode
 5b03 setShape
 6391 getPicture

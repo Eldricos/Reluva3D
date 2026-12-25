@@ -8,7 +8,8 @@ with just enough DOS, BIOS, CGA, timer and speaker for it.
         [--shots <seconds>] [--gap <seconds>] [--clock <hour:minute>]
         [--speed <instructions a second>] [--font <ttf file>]
 
-<keys>  +SPC,F5,A,...    each typed once the game has waited --gap for it
+<keys>  +SPC,F5,A,-,...  each typed once the game has waited --gap for it;
+                         - is nothing typed, for another --gap
         3.5:F1,9:RET     each typed at its time
 Letters and digits are themselves; the rest are named in KEYS.
 
@@ -265,6 +266,7 @@ class Pc:
         """Runs up to one timer interrupt, and gives it to the program."""
         length = (self.divisor or 65536) / TIMER
         self.polled = False
+        self.polls = 0
         self.uc.emu_start(self.get(UC_X86_REG_CS) * 16 + self.get(UC_X86_REG_IP), 0xffff0,
                           count=int(instructions * length))
         self.time += length
@@ -323,7 +325,7 @@ def main(make=Pc, description=__doc__, **defaults):
         elif turns and waited > options.gap and not pc.keys:
             typed = turns.popleft()
             waited = 0.0
-        if typed:
+        if typed and typed != '-':
             pc.keys.append(code(typed))
             pc.note(f'key {typed}')
         try:
