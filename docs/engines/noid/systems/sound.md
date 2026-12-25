@@ -88,6 +88,7 @@ The same can be chosen as the game starts, on its command line.
   goes by its command line.
 - The speaker is as loud beside the AdLib as DOSBox 0.74-3 has it: a tone
   2.8 times a song, on average.
+- `reluva-tool noid play ... --sound out.wav` saves what a game sounds like.
 
 ## Sources and checks
 

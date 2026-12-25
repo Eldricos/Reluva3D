@@ -5,11 +5,13 @@
 // it, on a System with no window whose clock moves only as it waits, so a
 // run is the same on every machine.
 
+#include "audio/mixer.h"
 #include "common/headless_system.h"
 #include "common/stream.h"
 #include "devtools/tool.h"
 #include "engines/noid/game/session.h"
 #include "engines/noid/game_data.h"
+#include "engines/noid/tools/wav.h"
 #include "engines/noid/formats/picture.h"
 #include "image/image.h"
 
@@ -29,6 +31,8 @@ namespace {
 using namespace reluva;
 using namespace reluva::noid;
 
+constexpr int kRate = 44100;
+
 struct KeyName {
     const char *name;
     uint32_t key;
@@ -37,7 +41,8 @@ constexpr KeyName kKeyNames[] = {
     {"left", key::kLeft},     {"right", key::kRight},         {"up", key::kUp},        {"down", key::kDown},
     {"space", key::kSpace},   {"home", key::kHome},           {"pgup", key::kPageUp},  {"end", key::kEnd},
     {"pgdn", key::kPageDown}, {"ins", key::kInsert},          {"enter", key::kReturn}, {"f1", key::kF1},
-    {"esc", key::kEscape},    {"backspace", key::kBackspace}, {"quit", key::kUnknown},
+    {"esc", key::kEscape},    {"backspace", key::kBackspace}, {"f3", key::kF1 + 2},    {"f4", key::kF1 + 3},
+    {"f5", key::kF1 + 4},     {"f6", key::kF1 + 5},           {"f9", key::kF1 + 8},    {"quit", key::kUnknown},
 };
 
 // Its key; those that type something go by what they type.
@@ -66,6 +71,18 @@ public:
     std::vector<Input> inputs;
     std::filesystem::path shots; ///< Where a picture is saved each second; empty for none.
     const Session *session = nullptr;
+    audio::Mixer *mixer = nullptr; ///< What's heard, all of it kept; null to do without.
+    std::vector<int16_t> heard;    ///< Left and right by turns.
+
+    void delayMillis(uint32_t ms) override {
+        HeadlessSystem::delayMillis(ms);
+        if (!mixer)
+            return;
+        const size_t had = heard.size();
+        const size_t all = size_t(getMillis()) * kRate / 1000 * 2;
+        heard.resize(all);
+        mixer->mix(heard.data() + had, int((all - had) / 2));
+    }
 
     void updateScreen(const Surface &s) override {
         HeadlessSystem::updateScreen(s);
@@ -140,6 +157,8 @@ bool parseKey(std::string_view text, std::vector<PlayingSystem::Input> &out) {
 int cmdPlay(int argc, char **argv) {
     PlayingSystem system;
     std::optional<int> floor;
+    std::filesystem::path soundFile;
+    MusicDevice music = MusicDevice::kAdLib;
     bool ok = argc >= 4;
     for (int i = 3; ok && i < argc; ++i) {
         const std::string_view arg = argv[i];
@@ -147,12 +166,16 @@ int cmdPlay(int argc, char **argv) {
             system.shots = argv[++i];
         else if (arg == "--floor" && i + 1 < argc)
             floor = std::clamp(std::atoi(argv[++i]), kStreet, kRoof);
+        else if (arg == "--sound" && i + 1 < argc)
+            soundFile = argv[++i];
+        else if (arg == "--speaker")
+            music = MusicDevice::kSpeaker;
         else
             ok = parseKey(arg, system.inputs);
     }
     if (!ok || system.inputs.empty() || system.inputs.back().event.type != EventType::kQuit) {
         std::fprintf(stderr, "usage: reluva-tool noid play <game folder> <seconds>:<key>... <seconds>:quit "
-                             "[--floor <0-11>] [--shots <folder>]\n"
+                             "[--floor <0-11>] [--shots <folder>] [--sound <WAV file> [--speaker]]\n"
                              "keys:");
         for (const KeyName &k : kKeyNames)
             std::fprintf(stderr, " %s", k.name);
@@ -171,21 +194,32 @@ int cmdPlay(int argc, char **argv) {
     std::error_code ec;
     if (!system.shots.empty())
         std::filesystem::create_directories(system.shots, ec);
-    Session session(console, data, 0);
+    audio::Mixer mixer(kRate);
+    if (!soundFile.empty())
+        system.mixer = &mixer;
+    Session session(console, data, 0, system.mixer, music);
     system.session = &session;
     session.run(floor);
     const Figure &player = session.game().player();
     std::printf("left after %.1f s, on floor %d's storey %d at %d, %d,", double(system.getMillis()) / 1000,
                 session.game().floor(), player.storey, player.x, player.y);
     printStatus(session.game().status());
+    if (!soundFile.empty() && !writeFile(soundFile, toWav(system.heard, kRate, 2))) {
+        std::fprintf(stderr, "can't write %s\n", soundFile.string().c_str());
+        return 1;
+    }
     return 0;
 }
 
 const tool::Commands
     kCommands("noid",
               {
-                  {"play", "<game folder> <seconds>:<key>... <seconds>:quit [--floor <0-11>] [--shots <folder>]",
-                   "play the game with keys pressed at given times, and say how it went", cmdPlay},
+                  {"play",
+                   "<game folder> <seconds>:<key>... <seconds>:quit [--floor <0-11>] [--shots <folder>] "
+                   "[--sound <WAV file> [--speaker]]",
+                   "play the game with keys pressed at given times, and say how it went; what was seen and heard can "
+                   "be saved, with the music on an AdLib or the PC's speaker",
+                   cmdPlay},
               });
 
 } // namespace

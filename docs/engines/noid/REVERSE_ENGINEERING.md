@@ -103,7 +103,7 @@ down when, so the films could be compared as the others were.
 | `check <game folder>` | Reads everything in the files, and lists it with checksums |
 | `files <game folder>` | Lists the files, with the size and CRC-32 of what each packed one holds |
 | `page <game folder> <page> <out.png> [key...]` | Draws a page of the data viewer, after the keys given |
-| `play <game folder> <seconds>:<key>... <seconds>:quit [--floor <0-11>] [--shots <folder>]` | Plays the game with keys at given times, from the title or a given screen, and says when each floor is reached, each pizza lost and the game won |
+| `play <game folder> <seconds>:<key>... <seconds>:quit [--floor <0-11>] [--shots <folder>] [--sound <WAV file> [--speaker]]` | Plays the game with keys at given times, from the title or a given screen, and says when each floor is reached, each pizza lost and the game won. Saves what was seen or heard |
 | `pictures <game folder> <output folder>` | Saves every picture, sprite and floor as a PNG |
 | `sounds <game folder> <output folder>` | Saves every song, tune and speaker sound as a WAV |
 | `unpack <game folder> <output folder>` | Unpacks each packed file, and each part of the music's |

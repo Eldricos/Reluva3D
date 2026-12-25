@@ -10,6 +10,7 @@
 #include "common/zip.h"
 #include "devtools/tool.h"
 #include "engines/noid/game_data.h"
+#include "engines/noid/tools/wav.h"
 #include "image/image.h"
 
 #include <cstdio>
@@ -172,28 +173,6 @@ int cmdPictures(int argc, char **argv) {
     return ok ? 0 : 1;
 }
 
-// A mono 16-bit WAV file.
-Bytes toWav(const std::vector<int16_t> &samples) {
-    MemoryWriteStream out;
-    const uint32_t size = uint32_t(samples.size() * 2);
-    out.writeUint32LE(tagLE('R', 'I', 'F', 'F'));
-    out.writeUint32LE(36 + size);
-    out.writeUint32LE(tagLE('W', 'A', 'V', 'E'));
-    out.writeUint32LE(tagLE('f', 'm', 't', ' '));
-    out.writeUint32LE(16);
-    out.writeUint16LE(1); // PCM
-    out.writeUint16LE(1);
-    out.writeUint32LE(kRate);
-    out.writeUint32LE(kRate * 2);
-    out.writeUint16LE(2);
-    out.writeUint16LE(16);
-    out.writeUint32LE(tagLE('d', 'a', 't', 'a'));
-    out.writeUint32LE(size);
-    for (const int16_t s : samples)
-        out.writeUint16LE(uint16_t(s));
-    return out.data();
-}
-
 std::vector<int16_t> render(audio::Stream &stream) {
     std::vector<int16_t> samples;
     while (!stream.ended()) {
@@ -219,15 +198,16 @@ int cmdSounds(int argc, char **argv) {
     const auto numbered = [&](const char *name, size_t i) { return out / text::format("%s%02zu.wav", name, i + 1); };
     for (size_t i = 0; i < data.songs.size(); ++i) {
         audio::AdLibPlayer player(data.songs[i], data.instruments, kRate);
-        ok &= save(numbered("song", i), toWav(render(player)));
+        ok &= save(numbered("song", i), toWav(render(player), kRate));
     }
     for (size_t i = 0; i < data.tables.tunes.size(); ++i) {
         audio::SpeakerTune tune(data.tables.tunes[i], kRate);
-        ok &= save(numbered("tune", i), toWav(render(tune)));
+        ok &= save(numbered("tune", i), toWav(render(tune), kRate));
     }
     for (const auto &[name, sounds] : {std::pair{"effect", &data.effects}, std::pair{"laugh", &data.laughs}})
         for (size_t i = 0; i < sounds->size(); ++i)
-            ok &= save(numbered(name, i), toWav(audio::speakerSample((*sounds)[i], kSpeakerBitRate, kRate).samples));
+            ok &= save(numbered(name, i),
+                       toWav(audio::speakerSample((*sounds)[i], kSpeakerBitRate, kRate).samples, kRate));
     return ok ? 0 : 1;
 }
 
