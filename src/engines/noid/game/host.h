@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "engines/noid/formats/picture.h"
+#include "engines/noid/game/command.h"
+
+#include <optional>
+
+namespace reluva::noid {
+
+/**
+ * What a game in play needs of the world: keys, and somebody to see to
+ * what stops it for a while. Each of these returns when it's over, and
+ * starts from the game's screen as it is then.
+ */
+class Host {
+public:
+    virtual ~Host() = default;
+
+    /** The next key pressed, if there is one. */
+    virtual std::optional<Command> key() = 0;
+    /** Forgets those not taken yet. */
+    virtual void dropKeys() = 0;
+    /** Waits for a key, and drops the others. */
+    virtual void pause() = 0;
+    /** Plays effect `n` of SOUNDS.SND, from 0. The game stands still for it. */
+    virtual void effect(int n) = 0;
+    /** Shows a box in the middle of the screen until a key is pressed, and takes it away. */
+    virtual void box(const Picture &picture) = 0;
+    /**
+     * Answers the Noid's phone, which goes off after `rounds` more of its
+     * laughter. The player stands at `x`, on the storey whose top is `y`.
+     */
+    virtual void bomb(int x, int y, int rounds) = 0;
+    /** The noise of a Noid Avoider. */
+    virtual void avoider() = 0;
+    /** A pizza is lost, and the Noid laughs, unless a key was pressed; whether it did, and is on the screen. */
+    virtual bool lostPizza() = 0;
+    /** Goes from the screen shown to a floor. */
+    virtual void arrive(const Picture &floor) = 0;
+    virtual void gameOver() = 0;
+};
+
+} // namespace reluva::noid

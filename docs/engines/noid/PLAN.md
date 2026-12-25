@@ -54,13 +54,14 @@ them or from anyone else's.
    [title, credits, fades and status bar](systems/screens.md), and the
    [player walking the whole building](systems/player.md), empty. The
    player moves and is drawn as in films of the original, to the pixel.
-4. **The building's dangers** (next). Noids and what they fire, trap doors,
-   doors, lifts, keys, phones (clue, bonus or bomb), Noid Avoiders, the
-   clock, pizzas lost, Game Over. *Ends with:* playing from the street to
-   floor 28.
-5. **The ending.** Floor 29's computer, the roof with the plane and its
-   water balloons, the last scene and the bonus score. *Ends with:* a game
-   won.
+4. **The building's dangers** (done, 2026-12-25).
+   [Noids and what they fire](systems/noids.md), and
+   [doors, keys, trap doors, phones, the clock, pizzas lost and Game
+   Over](systems/building.md). A run in the game-files test goes from the
+   street to floor 28. There are no lifts: the program has none.
+5. **The ending** (next). Floor 29's computer, floor 30's last door, the
+   roof with its keys, the plane and its water balloons, the last scene and
+   the bonus score. *Ends with:* a game won.
 6. **Sound.** The songs by floor, effects, laughs, the phones' rings, and
    the speaker's tunes for a PC without an AdLib, on the players there are
    since phase 2. *Ends with:* it sounds as the original does in DOSBox.
@@ -107,5 +108,4 @@ test, and a step in the game-files test (`RELUVA_NOID`).
 | 2026-12-25 | EGA first; CGA perhaps later; Hercules not | EGA is what this release is for. The program makes its CGA pictures from the same files as it loads them (`03be:0bd5`; seen in DOSBox), so it can follow cheaply |
 | 2026-12-25 | Unpacking, `.MUS` songs and the PC speaker go in shared code | Other DOS games will need them |
 | 2026-12-25 | Fades and waits as in DOSBox at 3,000 cycles | The game times them by the PC, and gets it wrong on fast ones. There, its milliseconds come out true |
-| 2026-12-25 | Every door open until phase 4 | Shut, they'd end the walk on the first floor: the keys, and the computer that opens the last door, come then |
 | 2026-12-25 | Effects and laughs at the speed the game aims for, not one PC's | It plays them faster the faster the PC is; the aim is one number, and close to a PC of its day |

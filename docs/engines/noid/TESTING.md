@@ -14,7 +14,8 @@ files):
 | `noid.unit.pictures` | Reading pictures, masks and sampled sounds, refusing damaged ones, and drawing |
 | `noid.unit.program` | Reading the program's tables, and refusing ones that make no sense |
 | `noid.unit.game` | The player walking, leaping, climbing and at doors; the score, the status bar and what's drawn |
-| `noid.unit.screens` | The fades, the keyboard and clock, the title, the help and the pause, on a made-up game |
+| `noid.unit.dangers` | Noids coming in, walking, leaping and pouncing; rockets, and how near they have to come; trap doors, keys and doors, each kind of phone, Noid Avoiders, the clock, and Game Over |
+| `noid.unit.screens` | The fades, the keyboard and clock, the title, the help, the pause and what else stops the game, on a made-up game |
 | `noid.unit.pages` | The data viewer's pages, by their keys, and the engine having a viewer |
 
 The songs and the speaker are shared code, tested by
@@ -36,7 +37,7 @@ RELUVA_NOID=/path/to/noid ctest --test-dir build -R '^noid\.gamedata' --output-o
 |---|---|
 | `release` | Recognising the release |
 | `files` | Every file, and the size and CRC-32 of what each packed one holds |
-| `play` | From the title through the whole building to the roof and back to the street, by sent keys, and when each floor is reached |
+| `play` | From the title to floor 28 by sent keys (`data/climb-keys.txt`), through every door that has to be unlocked, and when each floor is reached; and five pizzas lost, to Game Over |
 | `contents` | Every picture, table, song, tune and sound read, with a checksum of each, and of each floor as drawn |
 
 ### What the automated checks don't cover
@@ -44,7 +45,16 @@ RELUVA_NOID=/path/to/noid ctest --test-dir build -R '^noid\.gamedata' --output-o
 - How the launcher shows it, and the data viewer in its window.
 - How the sounds sound.
 - That it plays as the original does. That was compared by hand, with films
-  of DOSBox ([player.md](systems/player.md#sources-and-checks)).
+  of DOSBox ([noids.md](systems/noids.md#sources-and-checks)).
+
+### When the climb goes wrong
+
+The keys in `data/climb-keys.txt` fit one game to the frame: any change in
+how long something lasts, or in what draws a random number, ends the run
+early. If the change is right, the keys have to be found again. They came
+from a search outside the repository: from the state after each frame, try
+every key on a copy of the `Game`, keep the few dozen that got furthest,
+and go on from those.
 
 ## A playthrough by hand
 
@@ -56,6 +66,10 @@ RELUVA_NOID=/path/to/noid ctest --test-dir build -R '^noid\.gamedata' --output-o
 - [ ] On the street: walk, run, jump and roll, with each key.
 - [ ] F1 shows the help, Esc pauses, Alt-X goes back to the launcher.
 - [ ] Walk through a few floors, up and down, and see the score climb.
+- [ ] Take a key and unlock a door. Answer phones until one is a bomb.
+- [ ] Step on a trap door. Let a Noid and a rocket catch you. Use a Noid
+      Avoider with R.
+- [ ] Lose every pizza: Game Over, and the title again.
 - [ ] In `reluva-viewer`, every page: pictures, animations and floors look
       right, and songs, tunes, effects and laughs sound right.
 
@@ -68,4 +82,7 @@ RELUVA_NOID=/path/to/noid ctest --test-dir build -R '^noid\.gamedata' --output-o
 | 2026-12-25 | 1.1 | Linux, in code | Against DOSBox 0.74-3: all 12 screens' pictures, all 13 songs' register writes and all 13 tunes' notes. What was compared, and how closely, is on their pages ([pictures](formats/pictures.md#sources-and-checks), [songs](../../common/audio/adlib-song.md#sources-and-checks), [tunes](../../common/audio/pc-speaker.md#sources-and-checks)) |
 | 2026-12-25 | 1.1 | Linux, on a virtual screen | `reluva-viewer`'s four pages, by sent keys: what they show. Not checked: the sounds by ear, or anything by a person |
 | 2026-12-25 | 1.1 | Linux, in code | Against DOSBox 0.74-3's films: every fade, the title loop, the help box, and the player walking, leaping, climbing and at shut doors ([screens](systems/screens.md#sources-and-checks), [player](systems/player.md#sources-and-checks)) |
+| 2026-12-25 | 1.1 | Linux, in code | Against 20 films of DOSBox 0.74-3, nearly 16 minutes: Noids, rockets, trap doors, keys, doors, each kind of phone, Noid Avoiders, pizzas lost, the clock running out, Game Over ([noids](systems/noids.md#sources-and-checks), [building](systems/building.md#sources-and-checks)) |
 | 2026-12-25 | 1.1 | Linux, on a virtual screen | In Reluva's window, by sent keys: the credits, title and street, 4:3; walking into the building and up to floor 2; Esc; Alt-X back to the launcher. Not checked: F1 there, a controller, full screen, or anything by a person |
+| 2026-12-25 | 1.1 | Linux, on a virtual screen | In Reluva's window, by sent keys: into the building, a Noid Avoider, up to floor 2, the fall back through its trap door, Noids coming in, F1's help and Alt-X. Not checked: the rest there, or anything by a person |
+| 2026-12-25 | 1.1 | Linux, in code | 48 games of 10 minutes with keys at random, from every screen, under the address and undefined-behaviour sanitizers: nothing found |

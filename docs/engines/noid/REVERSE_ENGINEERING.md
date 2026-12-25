@@ -69,9 +69,15 @@ repository, as the game does.
   compared with the table's.
 - **Fades and movement:** films of the game played by sent keys, on copies
   whose random numbers start from a known seed. Every picture in a film was
-  looked for in what Reluva shows for the same keys
+  looked for in what Reluva shows for the same keys, or the other way round
   ([screens.md](systems/screens.md#sources-and-checks),
-  [player.md](systems/player.md#sources-and-checks)).
+  [player.md](systems/player.md#sources-and-checks),
+  [noids.md](systems/noids.md#sources-and-checks)). When exactly a key
+  reached the game isn't known, so each was tried at every frame around its
+  time until what follows matched.
+- **A rocket's hit:** the routine that decides it (`06d2:0a5a`) was run by
+  itself in the Unicorn CPU emulator, on sprites placed at random, and its
+  count compared with Reluva's.
 - **Speed of the sampled sounds:** effect 2, made from its bits at many
   speeds, was looked for in recordings with DOSBox at several speeds; the
   best match gives the speed it played at.
@@ -86,7 +92,7 @@ repository, as the game does.
 | `check <game folder>` | Reads everything in the files, and lists it with checksums |
 | `files <game folder>` | Lists the files, with the size and CRC-32 of what each packed one holds |
 | `page <game folder> <page> <out.png> [key...]` | Draws a page of the data viewer, after the keys given |
-| `play <game folder> <seconds>:<key>... <seconds>:quit [--shots <folder>]` | Plays the game with keys at given times, and says when each floor is reached |
+| `play <game folder> <seconds>:<key>... <seconds>:quit [--floor <0-11>] [--shots <folder>]` | Plays the game with keys at given times, from the title or a given screen, and says when each floor is reached and each pizza lost |
 | `pictures <game folder> <output folder>` | Saves every picture, sprite and floor as a PNG |
 | `sounds <game folder> <output folder>` | Saves every song, tune and speaker sound as a WAV |
 | `unpack <game folder> <output folder>` | Unpacks each packed file, and each part of the music's |

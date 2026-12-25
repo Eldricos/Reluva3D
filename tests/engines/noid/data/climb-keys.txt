@@ -1,0 +1,39 @@
+# From the title of Avoid the Noid to its floor 28, with no pizza lost: keys for
+# `reluva-tool noid play`, found by trying many on the game's own files.
+# The title, and the street
+4.005:space 6.002:space 8.666:right 8.666:right
+# Floors 1 to 3
+21.986:space 24.952:right 25.281:home 25.501:enter 28.137:left 28.137:left
+30.334:space 33.190:enter 35.827:right 35.827:right
+# Floors 4 to 6
+46.208:space 47.965:space 49.503:space 50.272:right 50.492:home 50.712:enter
+53.348:left 53.348:left
+# Floors 7 to 9
+66.695:right 67.134:left 67.244:space 69.661:ins 70.869:right 70.869:right
+72.737:ins 72.956:right 73.066:left 73.176:right 73.286:home 73.506:space
+73.616:right 73.616:right 73.835:left 73.945:left 74.055:left 74.165:right
+74.824:space 76.472:right 76.691:home 76.911:space 77.021:enter 79.657:left
+79.657:left 80.536:space 84.161:left 84.271:enter 85.258:space 91.659:right
+# Floors 10 to 12
+97.783:ins 101.627:right 101.737:enter 102.729:space 106.997:left 107.175:r
+108.035:ins 109.097:ins 110.306:space 113.272:left 113.491:right 113.601:space
+115.908:enter 118.545:right 118.545:right
+# Floors 13 to 15
+127.333:ins 128.541:ins 130.079:right 130.189:left 130.408:space 131.946:space
+133.594:space 135.132:space 136.450:enter 139.087:right 139.087:right
+# Floors 16 to 18
+147.710:right 147.710:right 147.930:left 147.930:left 148.369:space
+150.017:ins 153.422:right 153.862:home 154.191:space 154.301:enter
+156.937:left 156.937:left 158.256:space 159.903:space
+# Floors 19 to 21
+172.371:space 174.129:space 177.425:left 177.534:right 178.194:space
+179.731:left 179.731:left 179.841:right 179.841:right 179.951:space
+181.489:space
+# Floors 22 to 24
+187.091:space 190.716:ins 193.133:ins 194.342:space 196.099:space 197.637:ins
+199.065:space 201.592:left 201.702:ins 202.910:right 202.910:right
+203.020:right 203.789:r 204.649:enter 207.139:right 207.139:right
+# Floors 25 to 27
+215.927:ins 218.344:ins 219.552:space 223.068:space
+# Floor 28
+232.460:quit

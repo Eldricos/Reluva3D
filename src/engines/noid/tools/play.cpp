@@ -18,6 +18,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -33,14 +34,21 @@ struct KeyName {
     uint32_t key;
 };
 constexpr KeyName kKeyNames[] = {
-    {"left", key::kLeft},     {"right", key::kRight},  {"up", key::kUp},        {"down", key::kDown},
-    {"space", key::kSpace},   {"home", key::kHome},    {"pgup", key::kPageUp},  {"end", key::kEnd},
-    {"pgdn", key::kPageDown}, {"ins", key::kInsert},   {"enter", key::kReturn}, {"f1", key::kF1},
-    {"esc", key::kEscape},    {"quit", key::kUnknown},
+    {"left", key::kLeft},     {"right", key::kRight}, {"up", key::kUp},        {"down", key::kDown},
+    {"space", key::kSpace},   {"home", key::kHome},   {"pgup", key::kPageUp},  {"end", key::kEnd},
+    {"pgdn", key::kPageDown}, {"ins", key::kInsert},  {"enter", key::kReturn}, {"r", 'r'},
+    {"f1", key::kF1},         {"esc", key::kEscape},  {"quit", key::kUnknown},
 };
 
+// What the player has, as the status bar shows it.
+void printStatus(const Status &status) {
+    std::printf(" with %d points, %d pizzas, %d Noid Avoiders and %d keys, at %d:%02d\n", status.score, status.lives,
+                status.avoiders, status.keys, status.minutes, status.seconds);
+}
+
 // The System with a player: keys pressed at given times, for an instant
-// each. It says where the player is each time they come to another floor.
+// each. It says how they're doing each time they come to another floor, or
+// lose a pizza.
 class PlayingSystem : public HeadlessSystem {
 public:
     struct Input {
@@ -53,11 +61,8 @@ public:
 
     void updateScreen(const Surface &s) override {
         HeadlessSystem::updateScreen(s);
-        if (session && session->playing() && session->game().floor() != _floor) {
-            _floor = session->game().floor();
-            const Status &status = session->game().status();
-            std::printf("%6.1f s: floor %d, with %d points\n", double(getMillis()) / 1000, _floor, status.score);
-        }
+        if (session)
+            report();
         if (shots.empty() || getMillis() / 1000 == _lastShot)
             return;
         _lastShot = getMillis() / 1000;
@@ -81,9 +86,27 @@ public:
     }
 
 private:
+    void report() {
+        const Game &game = session->game();
+        const bool playing = session->playing();
+        if (playing == _playing && (!playing || (game.floor() == _floor && game.status().lives == _lives)))
+            return;
+        _playing = playing;
+        _floor = game.floor();
+        _lives = game.status().lives;
+        std::printf("%6.1f s: ", double(getMillis()) / 1000);
+        if (playing)
+            std::printf("floor %d,", _floor);
+        else
+            std::printf("game over,");
+        printStatus(game.status());
+    }
+
     size_t _next = 0;
     uint64_t _lastShot = ~uint64_t(0);
-    int _floor = -1;
+    bool _playing = false;
+    int _floor = 0;
+    int _lives = 0;
 };
 
 // A key pressed and let go, from "<seconds>:<key>"; false if it's not one.
@@ -109,17 +132,20 @@ bool parseKey(std::string_view text, std::vector<PlayingSystem::Input> &out) {
 
 int cmdPlay(int argc, char **argv) {
     PlayingSystem system;
+    std::optional<int> floor;
     bool ok = argc >= 4;
     for (int i = 3; ok && i < argc; ++i) {
         const std::string_view arg = argv[i];
         if (arg == "--shots" && i + 1 < argc)
             system.shots = argv[++i];
+        else if (arg == "--floor" && i + 1 < argc)
+            floor = std::clamp(std::atoi(argv[++i]), kStreet, kRoof);
         else
             ok = parseKey(arg, system.inputs);
     }
-    if (!ok || system.inputs.back().event.type != EventType::kQuit) {
+    if (!ok || system.inputs.empty() || system.inputs.back().event.type != EventType::kQuit) {
         std::fprintf(stderr, "usage: reluva-tool noid play <game folder> <seconds>:<key>... <seconds>:quit "
-                             "[--shots <folder>]\n"
+                             "[--floor <0-11>] [--shots <folder>]\n"
                              "keys:");
         for (const KeyName &k : kKeyNames)
             std::fprintf(stderr, " %s", k.name);
@@ -140,18 +166,19 @@ int cmdPlay(int argc, char **argv) {
         std::filesystem::create_directories(system.shots, ec);
     Session session(console, data, 0);
     system.session = &session;
-    session.run();
+    session.run(floor);
     const Figure &player = session.game().player();
-    std::printf("left after %.1f s, on floor %d's storey %d at %d, %d, with %d points\n",
-                double(system.getMillis()) / 1000, session.game().floor(), player.storey, player.x, player.y,
-                session.game().status().score);
+    std::printf("left after %.1f s, on floor %d's storey %d at %d, %d,", double(system.getMillis()) / 1000,
+                session.game().floor(), player.storey, player.x, player.y);
+    printStatus(session.game().status());
     return 0;
 }
 
-const tool::Commands kCommands("noid",
-                               {
-                                   {"play", "<game folder> <seconds>:<key>... <seconds>:quit [--shots <folder>]",
-                                    "play the game with keys pressed at given times, and say how it went", cmdPlay},
-                               });
+const tool::Commands
+    kCommands("noid",
+              {
+                  {"play", "<game folder> <seconds>:<key>... <seconds>:quit [--floor <0-11>] [--shots <folder>]",
+                   "play the game with keys pressed at given times, and say how it went", cmdPlay},
+              });
 
 } // namespace

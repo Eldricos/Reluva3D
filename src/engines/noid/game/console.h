@@ -14,7 +14,6 @@
 #include <cstdint>
 #include <deque>
 #include <optional>
-#include <vector>
 
 namespace reluva {
 class System;
@@ -29,12 +28,18 @@ std::optional<Command> commandOf(uint32_t key, uint16_t mods);
 class Console {
 public:
     explicit Console(System &system) : _sys(system) {}
+    Console(const Console &) = delete;
+    Console &operator=(const Console &) = delete;
 
     /** Sets up the window. */
     Error open();
 
     /** The screen, shown from the next wait on. */
-    Picture &screen() { return _screen; }
+    Picture &screen() { return *_screen; }
+    /** Shows another picture in its place, which has to last until one more is, and is to be drawn on instead. */
+    void show(Picture &picture) { _screen = &picture; }
+    /** Goes back to a screen of its own. */
+    void showOwn() { _screen = &_own; }
 
     /** Lets that much time pass, in microseconds, from the end of the last wait: not from now, so none adds up. */
     void wait(int64_t micros);
@@ -44,8 +49,6 @@ public:
     bool hasKey() const { return !_keys.empty(); }
     /** The next key pressed, waiting for it if need be. */
     Command takeKey();
-    /** All of them. */
-    std::vector<Command> takeKeys();
     void dropKeys() { _keys.clear(); }
 
     /** Whether the player has closed the window or gone back to the launcher. */
@@ -55,12 +58,13 @@ public:
 
 private:
     int64_t now() const;
-    void show();
+    void update();
     void takeEvents();
     void press(Command command);
 
     System &_sys;
-    Picture _screen = Picture::blank(kScreenW, kScreenH);
+    Picture _own = Picture::blank(kScreenW, kScreenH);
+    Picture *_screen = &_own;
     Surface _surface;
     int64_t _time = 0;  ///< When the last wait ended, on the game's clock, in microseconds.
     int64_t _start = 0; ///< When that clock started, on the system's.

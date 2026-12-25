@@ -88,5 +88,7 @@ void drawSprite(Picture &screen, const Sprite &sprite, int x, int y);
  * and another if x is in the second half of its own.
  */
 void copyArea(Picture &screen, const Picture &from, int x, int y, int w, int h);
+/** That part of a screen, to be copied back later; what's off the screen is colour 0. x is rounded down to a multiple of 8. */
+Picture cutPicture(const Picture &screen, int x, int y, int w, int h);
 
 } // namespace reluva::noid

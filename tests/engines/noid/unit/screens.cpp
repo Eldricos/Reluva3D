@@ -44,9 +44,18 @@ void testFades(const std::filesystem::path &) {
     CHECK(Fade(FadeKind::kColumnsOutward, to, random).endsOnKey() && !inward.endsOnKey());
 }
 
+// All the keys waiting.
+std::vector<Command> takeKeys(Console &console) {
+    std::vector<Command> keys;
+    while (console.hasKey())
+        keys.push_back(console.takeKey());
+    return keys;
+}
+
 void testKeys(const std::filesystem::path &) {
     CHECK(commandOf(key::kLeft, 0) == Command::kLeft && commandOf(key::kKp0 + 7, 0) == Command::kJumpLeft);
     CHECK(commandOf('x', keymod::kAlt) == Command::kQuit && commandOf('x', 0) == Command::kOther);
+    CHECK(commandOf('r', 0) == Command::kAvoider && commandOf(key::kKpMinus, 0) == Command::kAvoider);
     CHECK(!commandOf(key::kLShift, 0));
 
     test::NoidPlayer system;
@@ -57,14 +66,14 @@ void testKeys(const std::filesystem::path &) {
     console.wait(50000);
     CHECK(!console.hasKey() && system.getMillis() == 50);
     console.wait(100000);
-    CHECK(console.takeKeys() == (std::vector<Command>{Command::kRight, Command::kJump}));
+    CHECK(takeKeys(console) == (std::vector<Command>{Command::kRight, Command::kJump}));
     // A key held repeats after half a second, 10.9 times a second.
     console.wait(460000);
     CHECK(!console.hasKey());
     console.wait(200000);
-    CHECK(console.takeKeys().size() == 3);
+    CHECK(takeKeys(console).size() == 3);
     console.wait(1000000);
-    const size_t last = console.takeKeys().size();
+    const size_t last = takeKeys(console).size();
     CHECK(last == 3 || last == 4);
     console.wait(1000000);
     CHECK(!console.hasKey());
@@ -81,7 +90,7 @@ void testMostKeys(const std::filesystem::path &) {
     Console console(system);
     CHECK(!console.open());
     console.wait(1500000);
-    CHECK(console.takeKeys().size() == 15);
+    CHECK(takeKeys(console).size() == 15);
     // Leaving ends every wait.
     CHECK(console.takeKey() == Command::kOther && console.left() && system.getMillis() < 2100);
     console.wait(5000000);
@@ -153,13 +162,57 @@ void testPlay(const std::filesystem::path &) {
     CHECK(!console.open());
     Session session(console, data, 1);
     session.run();
-    CHECK(system.getMillis() >= 41000 && system.getMillis() < 41100 && session.playing());
+    CHECK(system.getMillis() >= 41000 && system.getMillis() < 41100 && !session.playing());
     CHECK(session.game().floor() == kStreet && session.game().player().animation == kStanding);
     CHECK(session.game().player().x > 150 && session.game().player().x < 200);
     bool box = false;
     for (const auto &[top, middle] : system.shown())
         box = box || (top == 1 && middle == 6);
     CHECK(box && system.shown().back() == (std::pair<uint8_t, uint8_t>(1, 1)));
+}
+
+// From a floor on, without the title: what stops the game, and for how long.
+void testStops(const std::filesystem::path &) {
+    GameData data = test::makeNoidData();
+    data.tables.floors[1].phones = {{1, 150, PhoneKind::kKey}};
+    data.effects.assign(6, SpeakerSound(2072)); // a second each
+    test::NoidPlayer system;
+    system.press(8000, 'r');
+    system.press(8400, key::kRight); // lost, as the Noid Avoider goes on
+    system.press(10000, key::kReturn);
+    system.press(18000, key::kSpace); // from the box
+    system.press(26000, key::kReturn);
+    system.add(50000, EventType::kQuit);
+    Console console(system);
+    CHECK(!console.open());
+    Session session(console, data, 1);
+    session.run(1);
+    const Status &status = session.game().status();
+    CHECK(status.avoiders == 4 && status.keys == 1 && status.lives == 4 && session.game().floor() == 1);
+    // Its clock stands still in the meantime: 50 seconds would be nearly two of its minutes.
+    CHECK(status.minutes == 29);
+    const auto seen = [&](uint8_t top, uint8_t middle) {
+        return std::ranges::count(system.shown(), std::pair<uint8_t, uint8_t>(top, middle)) > 0;
+    };
+    // The box over the floor, and the Noid laughing at the pizza lost.
+    CHECK(seen(2, 7) && seen(4, 5) && !has(system, 3));
+}
+
+// Once the last pizza is lost there's the box over the floor, and the title again.
+void testGameOver(const std::filesystem::path &) {
+    GameData data = test::makeNoidData();
+    data.tables.floors[2].waves = {{1, false, NoidKind::kWalking, 1, 8}};
+    data.tables.floors[2].mostNoids = 1;
+    test::NoidPlayer system;
+    system.add(200000, EventType::kQuit);
+    Console console(system);
+    CHECK(!console.open());
+    Session session(console, data, 1);
+    session.run(2);
+    CHECK(session.game().status().lives == 0 && has(system, 3));
+    const auto boxes =
+        std::ranges::count_if(system.shown(), [](const auto &c) { return c.first == 3 && c.second == 10; });
+    CHECK(boxes > 0);
 }
 
 void testBorlandDraws(const std::filesystem::path &) {
@@ -186,4 +239,6 @@ static const test::Suite kSuite("noid.unit.screens", {{"fades", testFades},
                                                       {"clock", testClock},
                                                       {"title", testTitle},
                                                       {"play", testPlay},
+                                                      {"stops", testStops},
+                                                      {"Game Over", testGameOver},
                                                       {"same seed", testBorlandDraws}});

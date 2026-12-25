@@ -13,15 +13,23 @@ keys. One screen gives way to another by one of eleven fades.
 
 ### The picture
 
-EGA's 320x200 screen of 16 colours, drawn straight onto the visible page:
-DOSBox's films catch pictures half drawn. A monitor stretched it to 4:3, so
-each pixel is 1.2 times as tall as it's wide.
+EGA's 320x200 screen of 16 colours. A monitor stretched it to 4:3, so each
+pixel is 1.2 times as tall as it's wide.
+
+In play the EGA's memory holds three of them (`03be:0782`): the one shown, a
+hidden one, and a clean one of the floor without anybody. Each frame is
+drawn on the hidden one, which is then shown (`0069:1e76`), and whoever was
+on the other is cleared from it with the clean one. Fades, boxes, a phone's
+scene and anything that changes for good (the status bar, a door, a key, a
+trap door) are drawn on the one shown, so DOSBox's films catch those half
+drawn. What's only drawn on one of the two flickers, as a ringing phone
+does.
 
 ### Time
 
 The game waits for ticks of the BIOS's clock, 18.2 a second. A frame in
 play lasts two ticks from the end of the last wait, 109.85 ms
-(`0069:000b`). Frames after a floor has loaded follow at once until the
+(`0069:000b`), after 16 ms for the EGA to show its other screen. Frames after a floor has loaded follow at once until the
 clock has caught up.
 
 Other waits, in milliseconds, and the fades' are loops of the processor's,
@@ -51,7 +59,7 @@ so far are forgotten, and another 3 seconds wait for one.
 ### The fades
 
 Eleven, in a table at `02ba:0eb8`. One is drawn by `rand() % 11` before
-each: a new floor, a box, the Noid's scene. Each step brings some of the new
+each: a new floor, a box coming and going, the Noid's scene. Each step brings some of the new
 screen's rows or columns; a column is 4 pixels wide.
 
 | Drawn | What comes | Steps | Each |
@@ -79,6 +87,7 @@ is on [the player's page](player.md#keys).
 
 - **F1** shows the help, `HELPSCR.XYZ`, in the middle of the screen
   (`0069:1907`): it comes and goes by a fade, and the game waits for a key.
+  A phone's boxes do the same.
 - **Esc** stops the game until a key is pressed.
 - **Alt-X** leaves the game.
 
@@ -95,6 +104,9 @@ Keys pressed while a floor loads or a box shows are forgotten.
   Noid Avoiders and 3 keys (`07b5:018f`).
 - **Time:** minutes and seconds (`07b5:075b`).
 
+Each part is drawn again by itself as it changes, over the white marks that
+[tell the player's storey](player.md#drawing).
+
 ## In Reluva
 
 - `noid::Session` runs it all, on a `noid::Console`: the PC's screen,
@@ -103,8 +115,8 @@ Keys pressed while a floor loads or a box shows are forgotten.
 - `System::setPixelHeight` gives the window its tall pixels.
 - The fades and waits last what they do in DOSBox at 3,000 cycles, on any
   PC. Loading takes no time, so nothing shows while it's done.
-- The laughs aren't heard yet, the clock stands still, and the other boxes
-  don't come up ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
+- Effects and laughs take as long as they'd be heard, but aren't yet
+  ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
 
 ## Sources and checks
 

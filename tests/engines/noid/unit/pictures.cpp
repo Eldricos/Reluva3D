@@ -120,6 +120,13 @@ void testAreas(const std::filesystem::path &) {
     Picture screen = Picture::blank(32, 2);
     copyArea(screen, from, -9, -5, 41, 100);
     CHECK(screen.pixels == from.pixels);
+
+    // Cut out from a multiple of 8 on, and blank past the sides.
+    for (int x = 0; x < 32; ++x)
+        screen.at(x, 1) = uint8_t(x % 16);
+    CHECK(cutPicture(screen, 9, 1, 3, 1).pixels == (Bytes{8, 9, 10}));
+    CHECK(cutPicture(screen, 30, 1, 10, 2).pixels ==
+          (Bytes{8, 9, 10, 11, 12, 13, 14, 15, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}));
 }
 
 void testSpeakerSounds(const std::filesystem::path &) {

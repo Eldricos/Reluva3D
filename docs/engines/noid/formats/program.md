@@ -59,10 +59,10 @@ The even one of each pair faces right, the odd one left *(confirmed)*.
 | 18, 19 | Turning from it | 22 | A water balloon |
 | 20, 21 | Hit by a water balloon | 23 | Its splash |
 
-What each is was seen in its pictures. Which the program picks when was
-read for all of [the player's](../systems/player.md#animations). Of the
-Noids', it was read for standing, walking and flying (`0069:10d2`), the
-rocket, balloon and plane; the rest is *(inferred)*.
+Which the program picks when was read for all of
+[the player's](../systems/player.md#animations) and
+[the Noids'](../systems/noids.md). All but the plane's and the balloons'
+were seen in play *(confirmed)*.
 
 ### Kinds
 
@@ -102,7 +102,9 @@ rocket, balloon and plane; the rest is *(inferred)*.
   addresses given.
 - **How it was checked:** every picture the tables name exists. Every floor
   was compared with DOSBox's screen ([pictures.md](pictures.md)), which
-  confirms the doors, keys and furniture. Noids were seen to come in, but
-  their chances weren't counted.
+  confirms the doors, keys and furniture. Films of the original in play
+  confirm who comes in, the phones and the trap doors
+  ([noids.md](../systems/noids.md#sources-and-checks),
+  [building.md](../systems/building.md#sources-and-checks)).
 - `noid.unit.program` tests the reader on tables made in code, and the
   `contents` step of `noid.gamedata` reads the game's.

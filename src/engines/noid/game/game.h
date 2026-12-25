@@ -1,107 +1,173 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// The game in play, a frame at a time (docs/engines/noid/systems/player.md).
-// So far the building is empty, and its doors all stand open.
+// The game in play, a frame at a time (docs/engines/noid/systems/). Its
+// parts are in files of their own: player.cpp, noids.cpp, and building.cpp
+// for the doors, phones and keys.
 
 #pragma once
 
 #include "engines/noid/formats/picture.h"
 #include "engines/noid/formats/program.h"
 #include "engines/noid/game/command.h"
+#include "engines/noid/game/figure.h"
+#include "engines/noid/game/host.h"
+#include "engines/noid/game/screens.h"
 #include "engines/noid/game/status_bar.h"
 
-#include <span>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <vector>
 
 namespace reluva::noid {
 
 struct GameData;
 
-/** The player's animations, by their row in the program's table: facing right; the one after faces left. */
-enum PlayerAnimation {
-    kStanding = 0,
-    kRunning = 2,
-    kWalking = 4,
-    kJumping = 6,
-    kRolling = 8,
-    kKnockedDown = 10,
-    kUnlocking = 16,
-    kTurningAway = 18, ///< From a wall with nothing on it to use.
-};
+/** The most Noids and rockets there can be at once. */
+constexpr size_t kMostFigures = 20;
 
-/** Someone in the building: where they are, and what they're doing (56 bytes from DS:78ac). */
-struct Figure {
-    int x = 0; ///< The sprite's left, and y its top.
-    int y = 0;
-    int vx = 0; ///< In pixels a frame, as vy.
-    int vy = 0;
-    int facing = 1; ///< 1 right, -1 left.
-    int storey = 1; ///< 1 to 3 from the bottom.
-    int animation = kStanding;
-    int step = 0;   ///< In the animation, from 1.
-    int sprite = 0; ///< What the step shows.
-    int drop = 0;   ///< How far below the others' tops a lower sprite's is, so that all stand on the floor.
-};
-
-/** A game in play. It knows nothing of keys, clocks or windows. */
+/** A game in play. It knows nothing of keys, clocks or windows, but by its Host. A copy goes its own way. */
 class Game {
 public:
-    /** `data` has to outlast it. */
-    explicit Game(const GameData &data) : _data(data) {}
+    /** `data` has to outlast it. `seed` starts its random numbers. */
+    Game(const GameData &data, uint32_t seed) : _data(data), _random(seed) {}
 
     /** Starts a new game: on the street, or to look at another floor, there. */
-    void start(int floor = kStreet);
+    void start(Host &host, int floor = kStreet);
+    /** Lets a frame pass; false once the game is over. */
+    bool step(Host &host);
 
-    /**
-     * Lets a frame pass, with the keys that came since the last one. True
-     * if the player came to another floor, whose picture is to fade in.
-     */
-    bool step(std::span<const Command> commands);
-
-    /** The floor the player came to last, as it fades in: with nobody on it, and the score as it was. */
-    const Picture &arrival() const { return _arrival; }
-    /** The screen as it is now, or without the player. */
-    Picture picture(bool withPlayer = true) const;
+    /** The screen as the player sees it, which its host may draw on. */
+    ///@{
+    const Picture &screen() const { return _screens.shown(); }
+    Picture &screen() { return _screens.shown(); }
+    ///@}
+    /** The one generator of random numbers, for the fades too. */
+    uint32_t &random() { return _random; }
 
     int floor() const { return _floor; }
     const Status &status() const { return _status; }
     const Figure &player() const { return _player; }
-    /** To put the player somewhere, or shut a door: for the tests, and for looking at things. */
+    const std::array<Noid, kMostFigures> &noids() const { return _noids; }
+    /** What stands on the player's floor, as it is by now: keys taken are gone, and doors unlocked open. */
+    const Floor &here() const { return _floors[size_t(_floor)]; }
+    /** To put things where they're wanted: for the tests, and for looking at them. */
     ///@{
+    Status &status() { return _status; }
     Figure &player() { return _player; }
-    Doors &doors() { return _doors; }
+    std::array<Noid, kMostFigures> &noids() { return _noids; }
+    Floor &here() { return _floors[size_t(_floor)]; }
     ///@}
 
 private:
+    // A door by its place: the storey counts from 0.
+    struct Doorway {
+        bool passing = false; // a Noid is in it, this frame
+        bool held = false;    // it's locked, but shown open for one
+    };
+    using Doorways = std::array<Doorway, kStoreys>;
+
+    // An open trap door, and the floor under it.
+    struct Hole {
+        TrapDoor door;
+        Picture under;
+    };
+
+    // How a phone is ringing (14 bytes from DS:7ade).
+    struct Ringing {
+        bool active = false;
+        bool second = false; // which of its two rings it's at
+        bool moved = true;   // whether it was last drawn ringing
+        int count = 0;       // frames into a ring; below 0, before it
+    };
+
+    // The player's storey once a pizza is lost. Above and below the floor's own are 0 and -1.
+    static constexpr int kLost = -5;
+
     bool indoors() const { return _floor != kStreet && _floor != kRoof; }
+    int storeyY(int storey) const;
+
+    // game.cpp
+    void tick();
+    void leaveFloor(Host &host);
+    void enter(Host &host, bool another);
+    void keep(Figure &figure) const;
+    void lineUp(Figure &figure, bool level) const;
+    void draw();
+    void drawMarks();
+    void showPossessions();
+    void showBox(Host &host, const Picture &picture);
+    void showBox(Host &host, const char *file);
+    void showStep(Figure &figure) const;
+    bool advance(Figure &figure) const;
+    const Animation &stepsOf(const Figure &figure) const;
+    const Sprite *spriteOf(const Figure &figure, int sprite) const;
+
+    // player.cpp
     bool free() const;
     void chain();
-    void obey(Command command);
+    void obey(Host &host, Command command);
     void speedUp(int by);
     void turn(int facing);
-    void leap(PlayerAnimation animation, int facing);
-    void use();
-
+    void leap(FigureAnimation animation, int facing);
+    void use(Host &host);
+    void useAvoider(Host &host);
     void move();
     void stopAtDoor();
     void stand();
-    void animate();
-    void showStep();
+    void animate(Host &host);
+    void land();
 
-    void enter();
-    Picture empty() const;
-    void drawMarks(Picture &screen) const;
+    // noids.cpp
+    Noid *findRoom(int most);
+    void bringNoids();
+    void clearNoids();
+    void remove(Noid &noid);
+    bool fire(const Noid &from);
+    void act(Noid &noid);
+    void pounce(Noid &noid);
+    void hit(Noid &rocket);
+    int overlap(const Figure &rocket);
+    void move(Noid &noid);
+    void stand(Noid &noid) const;
+    void animate(Noid &noid);
+
+    // building.cpp
+    void drawDoors(Picture &screen, Picture &shown);
+    void unlock();
+    void layKeys();
+    void takeKeys();
+    void openTrapDoors();
+    void closeTrapDoors();
+    void drawHoles();
+    void ring();
+    bool answer(Host &host);
+    Picture clue() const;
+    void setOffBomb(Host &host, const Phone &phone, int rounds);
 
     const GameData &_data;
+    uint32_t _random;
+    Screens _screens;
+    Status _status; // its score is the one shown, which climbs to the player's
+    int _score = 0;
+    int _untilSecond = 0; // frames
+    int _code = 0;        // floor 29's access code
     int _floor = kStreet;
     int _highestFloor = 1;
-    Doors _doors;
+    std::array<Floor, kFloors> _floors; // as they are by now
+
     Figure _player;
-    Picture _arrival;
-    Status _status; ///< Its score is the one shown, which climbs to the player's.
-    int _score = 0;
-    bool _jumpNext = false; ///< Straight out of the roll that's under way.
-    bool _rollNext = false; ///< The same out of a jump.
+    bool _jumpNext = false; // straight out of the roll that's under way
+    bool _rollNext = false; // the same out of a jump
+    std::array<Noid, kMostFigures> _noids;
+
+    Doorways _left; // by storey, from the bottom
+    Doorways _right;
+    int _lockPicture = 0; // which of its two the locked door shows next
+    std::vector<Picture> _underKeys;
+    std::vector<Hole> _holes;
+    std::vector<Ringing> _ringing; // one for each of the floor's phones
 };
 
 } // namespace reluva::noid

@@ -12,9 +12,12 @@ reluva_add_engine(noid
         formats/picture.cpp
         formats/program.cpp
         formats/speaker_sounds.cpp
+        game/building.cpp
         game/console.cpp
         game/fade.cpp
         game/game.cpp
+        game/noids.cpp
+        game/player.cpp
         game/session.cpp
         game/status_bar.cpp)
 
@@ -43,6 +46,7 @@ reluva_add_engine_viewers(noid
 set(tests ${PROJECT_SOURCE_DIR}/tests/engines/noid)
 reluva_add_engine_tests(noid
     SOURCES
+        ${tests}/unit/dangers.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/game.cpp
         ${tests}/unit/packed.cpp
@@ -52,7 +56,8 @@ reluva_add_engine_tests(noid
         ${tests}/unit/screens.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.packed unit.pictures unit.program unit.pages unit.game unit.screens engine)
+        unit.detection unit.packed unit.pictures unit.program unit.pages unit.game unit.dangers
+        unit.screens engine)
 
 # Its engine test with the game's own files (docs/engines/noid/TESTING.md).
 reluva_add_gamedata_test(noid

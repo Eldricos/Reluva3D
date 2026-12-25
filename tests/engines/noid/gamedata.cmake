@@ -20,9 +20,12 @@ elseif(STEP STREQUAL "files")
 elseif(STEP STREQUAL "contents")
     record_run(contents "pictures in all" noid check "${game_dir}")
 elseif(STEP STREQUAL "play")
-    # Up to the roof, and from there back to the street.
-    record_run(play "left after" noid play "${game_dir}" 4:space 6:space 10:right 10.3:right 220:right 220.3:right
-        420:quit)
+    # From the title to floor 28, by every door, key and phone needed; and
+    # standing still until the last pizza is lost.
+    file(STRINGS "${CMAKE_CURRENT_LIST_DIR}/data/climb-keys.txt" keys REGEX "^[^#]")
+    string(REPLACE " " ";" keys "${keys}")
+    record_run(play "left after" noid play "${game_dir}" ${keys})
+    record_run(lost "left after" noid play "${game_dir}" --floor 8 140:quit)
 endif()
 
 gamedata_end("${release}" "1.1")

@@ -3,395 +3,288 @@
 
 #include "engines/noid/game/game.h"
 
+#include "common/random.h"
 #include "engines/noid/game_data.h"
 
 #include <algorithm>
-#include <cstdlib>
-#include <utility>
+#include <optional>
 
 namespace reluva::noid {
 
 namespace {
 
-constexpr int kStreetY = 138;
-constexpr int kRoofY = 145;
 constexpr int kStartX = 150;
+constexpr int kStartOverX = 30; // on the same floor, a pizza less
 constexpr int kOutdoorsX = 256; // where the player comes onto the street or the roof
-
-constexpr int kSpeedStep = 4;
-constexpr int kTopSpeed = 8;
-constexpr int kLeapSpeed = 6; // of one from standing still
-constexpr int kJumpSpeed = 9; // up, then down
-
-// By these on either side, Up and Down climb (0525:00eb), and a shut door
-// stops the player (0069:0b3c).
-constexpr int kLeftDoorX = 12;
-constexpr int kRightDoorX = 280;
-// The sides themselves, off the screen, and where the next storey starts.
+// The sides, off the screen, where they come onto another floor.
 constexpr int kLeftEdge = -50;
 constexpr int kRightEdge = 340;
-constexpr int kFromLeftX = -20;
-constexpr int kFromRightX = 320;
-constexpr int kOutdoorsRightEdge = 285;
 
 constexpr int kSpriteH = 31; // the usual height, which lower sprites are lined up with
 constexpr int kNewFloorScore = 150;
+constexpr int kFramesASecond = 4; // of the game's own, which are less than half a second long
+constexpr int kBarTop = 180;
 constexpr uint8_t kWhite = 15;
 
 } // namespace
 
-void Game::start(int floor) {
+void Game::start(Host &host, int floor) {
+    _floors = _data.tables.floors;
     _status = {};
     _score = 0;
+    _untilSecond = kFramesASecond - 1;
     _highestFloor = 1;
     _jumpNext = _rollNext = false;
+    _noids = {};
     _player = {};
     _player.x = kStartX;
     _floor = floor;
     stand();
-    enter();
+    _code = random::borlandRand(_random) % 1000; // 0299:0201
+    enter(host, true);
 }
 
-// What coming to any floor does (0969:0006). Every door stands open until
-// there are keys to open them with.
-void Game::enter() {
-    _doors = {};
+// The steps in the order the game takes them (0069:0494).
+bool Game::step(Host &host) {
+    tick();
+    chain();
+    while (const std::optional<Command> command = host.key())
+        obey(host, *command);
+    bringNoids();
+    for (Noid &noid : _noids) {
+        if (!noid.here)
+            continue;
+        keep(noid);
+        act(noid);
+        if (noid.here)
+            move(noid);
+        if (noid.here)
+            animate(noid);
+        if (noid.here && noid.storey < 1)
+            remove(noid);
+    }
+    keep(_player);
+    move();
+    animate(host);
+    if (_player.storey < 1)
+        leaveFloor(host);
+    if (_status.lives <= 0)
+        return false;
+    draw();
+    return true;
+}
+
+// 07b5:0877. The pizza left when the time is up is the last.
+void Game::tick() {
+    if (_untilSecond > 0) {
+        --_untilSecond;
+        return;
+    }
+    _untilSecond = kFramesASecond - 1;
+    if (_status.seconds > 0) {
+        --_status.seconds;
+    } else if (_status.minutes > 0) {
+        --_status.minutes;
+        _status.seconds = 59;
+    } else {
+        _status.lives = 0;
+        _player.storey = kLost;
+    }
+    _screens.onAll([&](Picture &screen) { drawTime(screen, _data, _status); });
+}
+
+// To another floor, or the start of this one with a pizza less (0069:062e).
+void Game::leaveFloor(Host &host) {
+    Figure &p = _player;
+    const bool lost = p.storey == kLost;
+    if (lost) {
+        if (host.lostPizza())
+            _screens.hidden() = _screens.shown();
+        --_status.lives;
+        p.x = kStartOverX;
+        p.vx = 0;
+        p.facing = 1;
+        p.storey = 1;
+        stand();
+    } else {
+        const bool up = p.storey == 0;
+        _floor += up ? 1 : -1;
+        p.x = up ? kLeftEdge : kRightEdge;
+        p.storey = up ? 1 : kStoreys;
+    }
+    if (indoors()) {
+        p.y = storeyY(p.storey);
+    } else {
+        p.x = kOutdoorsX;
+        if (_floor == kRoof)
+            p.vx = -p.vx;
+        p.facing = -1;
+        stand();
+    }
+    p.drop = 0;
+    clearNoids();
+    if (_status.lives > 0)
+        enter(host, !lost);
+    else
+        host.gameOver();
+}
+
+// Sets out what stands on the floor, and shows it (0969:0006).
+void Game::enter(Host &host, bool another) {
     if (_floor > _highestFloor) {
         _highestFloor = _floor;
         _score += kNewFloorScore;
     }
     _player.step = std::max(_player.step, 1);
-    _arrival = empty();
-}
+    _left = _right = {};
+    _holes.clear();
+    _ringing.assign(here().phones.size(), {});
 
-// The steps in the order the game takes them (0069:0494).
-bool Game::step(std::span<const Command> commands) {
-    chain();
-    for (const Command command : commands)
-        obey(command);
-    move();
-    animate();
-
-    // 0069:0616.
-    Figure &p = _player;
-    const bool up = p.storey == 0;
-    const bool left = up || p.storey < 0;
-    if (left) {
-        _floor += up ? 1 : -1;
-        p.x = up ? kLeftEdge : kRightEdge;
-        p.storey = up ? 1 : kStoreys;
-        if (indoors()) {
-            p.y = _data.tables.storeyY[size_t(p.storey - 1)];
-        } else {
-            p.x = kOutdoorsX;
-            if (_floor == kRoof)
-                p.vx = -p.vx;
-            p.facing = -1;
-            stand();
-        }
-        p.drop = 0;
-        enter();
-    }
-
-    // 0069:0a02.
-    p.y -= p.drop;
-    p.drop = 0;
-    if ((p.animation & ~1) != kJumping && size_t(p.sprite) < _data.player.size())
-        p.drop = kSpriteH - _data.player[size_t(p.sprite)].picture.h;
-    p.y += p.drop;
-
-    // 07b5:0001.
-    const int behind = _score - _status.score;
-    _status.score += std::min(behind, 9) + (behind > 100 ? 53 : 0);
-    return left;
-}
-
-// Whether the player can start something new.
-bool Game::free() const {
-    const int animation = _player.animation;
-    return animation < kJumping || (animation >= kUnlocking && animation <= kTurningAway + 1);
-}
-
-// A jump straight out of a roll, or a roll out of a jump, asked for while
-// it was under way.
-void Game::chain() {
-    Figure &p = _player;
-    if (p.step != 9)
-        return;
-    const int row = p.animation & ~1;
-    const int left = p.facing == 1 ? 0 : 1;
-    if (_jumpNext && row == kRolling) {
-        p.animation = kJumping + left;
-        p.step = 1;
-        p.vy = -kJumpSpeed;
-        _jumpNext = false;
-    } else if (_rollNext && row == kJumping) {
-        p.animation = kRolling + left;
-        p.step = 4;
-        p.vy = 0;
-        _rollNext = false;
-    }
-}
-
-// 0525:00eb.
-void Game::obey(Command command) {
-    // The last key alone counts for these.
-    _jumpNext = _rollNext = false;
-
-    const int animation = _player.animation;
-    const bool jumping = (animation & ~1) == kJumping;
-    const bool rolling = (animation & ~1) == kRolling;
-    const bool byDoor = _player.x < kLeftDoorX || _player.x > kRightDoorX;
-    // The middle storey's stairs go up on the left, the others' on the right.
-    const int upstairs = _player.storey == 2 ? -kSpeedStep : kSpeedStep;
-
-    switch (command) {
-    case Command::kLeft:
-        speedUp(-kSpeedStep);
-        break;
-    case Command::kRight:
-        speedUp(kSpeedStep);
-        break;
-    case Command::kUp:
-        if (free() && byDoor)
-            speedUp(upstairs);
-        else if (free())
-            leap(kJumping, _player.facing);
-        else
-            _jumpNext = rolling;
-        break;
-    case Command::kDown:
-        if (free() && byDoor)
-            speedUp(-upstairs);
-        else if (free())
-            leap(kRolling, _player.facing);
-        else
-            _rollNext = jumping;
-        break;
-    case Command::kJump:
-        if (free())
-            leap(kJumping, _player.facing);
-        else
-            _jumpNext = rolling;
-        break;
-    case Command::kJumpLeft:
-    case Command::kJumpRight: {
-        const int left = command == Command::kJumpLeft ? 1 : 0;
-        if (free())
-            leap(kJumping, left ? -1 : 1);
-        else
-            _jumpNext = animation == kRolling + left;
-        break;
-    }
-    case Command::kRoll:
-        if (free() && (animation & ~1) != kTurningAway)
-            leap(kRolling, _player.facing);
-        else
-            _rollNext = jumping;
-        break;
-    case Command::kRollLeft:
-    case Command::kRollRight: {
-        const int left = command == Command::kRollLeft ? 1 : 0;
-        if (free())
-            leap(kRolling, left ? -1 : 1);
-        else
-            _rollNext = animation == kJumping + left;
-        break;
-    }
-    case Command::kUse:
-        use();
-        break;
-    case Command::kOther:
-    case Command::kHelp:
-    case Command::kPause:
-    case Command::kQuit:
-        break;
-    }
-}
-
-// 0525:000a.
-void Game::speedUp(int by) {
-    Figure &p = _player;
-    if (p.animation >= kJumping && (p.animation & ~1) != kUnlocking)
-        return;
-    const int speed = p.vx + by;
-    p.vx = std::clamp(speed, -kTopSpeed, kTopSpeed);
-    if (p.vx != 0)
-        p.facing = p.vx > 0 ? 1 : -1;
-    // At the top speed already, the animation goes on as it was.
-    if (p.vx == speed)
-        stand();
-}
-
-void Game::turn(int facing) {
-    if (_player.facing != facing)
-        _player.vx = -_player.vx;
-    _player.facing = facing;
-}
-
-void Game::leap(PlayerAnimation animation, int facing) {
-    turn(facing);
-    _player.animation = animation + (facing == 1 ? 0 : 1);
-    _player.step = 0;
-}
-
-// Without doors and phones to use, only the turning away (0069:129b).
-void Game::use() {
-    Figure &p = _player;
-    if (p.vx != 0 || p.animation >= kJumping)
-        return;
-    p.animation = kTurningAway + (p.facing == 1 ? 0 : 1);
-    p.step = 1;
-    showStep();
-}
-
-// 0069:0b3c.
-void Game::move() {
-    Figure &p = _player;
-    p.y += p.vy;
-    const int row = p.animation & ~1;
-    if (p.vx != 0)
-        p.x += p.vx;
-    else if (row == kJumping || row == kRolling)
-        p.x += p.facing * kLeapSpeed;
-    stopAtDoor();
-
-    if (!indoors()) {
-        if (p.x < 0) {
-            p.x = 0;
-            p.vx = p.vy = 0;
-            stand();
-        } else if (p.x > kOutdoorsRightEdge) {
-            // The building's way in, and the roof's way down.
-            p.facing = _floor == kRoof ? -1 : 1;
-            stand();
-            p.storey = _floor == kRoof ? -1 : 0;
-            if (_floor == kRoof)
-                p.vx = -p.vx;
-        }
-        return;
-    }
-    if (p.x >= kLeftEdge && p.x <= kRightEdge)
-        return;
-    // Off the screen, storeys 2 and 3 meet on the left, and 1 and 2 on the
-    // right; the other ways lead to the floors below (-1) and above (0).
-    const bool right = p.x > kRightEdge;
-    if (p.storey == (right ? kStoreys : 1)) {
-        p.x = right ? kRightEdge : kLeftEdge;
-        p.storey = right ? 0 : -1;
+    Picture &screen = _screens.hidden();
+    if (another) {
+        screen = Picture::blank(kScreenW, kScreenH);
+        if (const Picture *p = _data.picture(floorPictureFile(_floor)))
+            copyPicture(screen, *p, 0, 0);
     } else {
-        p.x = right ? kFromRightX : kFromLeftX;
-        p.storey = (right ? 3 : 5) - p.storey;
-        turn(right ? -1 : 1);
+        screen = _screens.clean();
+        for (size_t i = 0; i < _underKeys.size(); ++i)
+            copyPicture(screen, _underKeys[i], here().keys[i].x, here().keys[i].y);
     }
-    stand();
-}
-
-void Game::stopAtDoor() {
-    Figure &p = _player;
-    if (p.vx == 0 && p.animation < kJumping)
-        return;
-    const size_t storey = size_t(p.storey - 1);
-    if (p.facing == -1 ? _doors.shutLeft[storey] && p.x <= kLeftDoorX
-                       : _doors.shutRight[storey] && p.x >= kRightDoorX) {
-        p.x = p.facing == -1 ? kLeftDoorX : kRightDoorX;
-        p.vx = p.vy = 0;
-        stand();
-    }
-}
-
-// Puts the player back on their feet, at the speed they have (0069:10d2).
-void Game::stand() {
-    Figure &p = _player;
-    p.vy = 0;
-    p.drop = 0;
-    if (_floor == kRoof)
-        p.y = kRoofY;
-    else if (_floor == kStreet)
-        p.y = kStreetY;
-    else if (p.storey >= 1)
-        p.y = _data.tables.storeyY[size_t(p.storey - 1)];
-    if (p.vx == 0)
-        p.animation = kStanding;
-    else
-        p.animation = std::abs(p.vx) > kSpeedStep ? kRunning : kWalking;
-    p.animation += p.facing == 1 ? 0 : 1;
-    p.step = 1;
-    showStep();
-    p.step = 0;
-}
-
-// 06d2:000b.
-void Game::animate() {
-    Figure &p = _player;
-    // Sprites of different widths, and some that face left, are moved to
-    // stay where the player is.
-    constexpr int kNudge = 4;
-    if (p.animation == kTurningAway && p.step == 1)
-        p.x -= kNudge;
-
-    ++p.step;
-    const bool ended = size_t(p.step) > _data.tables.player[size_t(p.animation)].size();
-    if (ended)
-        p.step = 1;
-    if (p.step == 1 && (p.animation == kJumping + 1 || p.animation == kRolling + 1))
-        p.x -= kNudge;
-    if ((p.animation & ~1) == kJumping) {
-        if (p.step <= 2)
-            p.vy = -kJumpSpeed;
-        else if (p.step == 7)
-            p.vy = kJumpSpeed;
-        else if (p.step == 3 || p.step == 9)
-            p.vy = 0;
-    }
-    if (ended && p.animation >= kJumping) {
-        if (p.animation == kTurningAway || p.animation == kJumping + 1 || p.animation == kRolling + 1)
-            p.x += kNudge;
-        stand();
-        p.step = 1;
-    }
-    showStep();
-}
-
-void Game::showStep() {
-    const Animation &steps = _data.tables.player[size_t(_player.animation)];
-    const size_t step = size_t(_player.step - 1);
-    _player.sprite = step < steps.size() ? steps[step] : 0;
-}
-
-Picture Game::empty() const {
-    Picture screen = drawFloor(_data, _floor, _doors);
+    layKeys();
+    drawFurniture(screen, _data, _floor);
+    drawDoors(screen, screen);
     drawStatusBar(screen, _data, _status);
-    return screen;
+    _screens.clean() = screen;
+    host.arrive(screen);
+    _screens.shown() = screen;
 }
 
 // 0069:0776.
-Picture Game::picture(bool withPlayer) const {
-    const Picture behind = empty();
-    Picture screen = behind;
-    if (withPlayer && size_t(_player.sprite) < _data.player.size())
-        drawSprite(screen, _data.player[size_t(_player.sprite)], _player.x, _player.y);
+void Game::draw() {
+    openTrapDoors();
+    drawHoles();
+    ring();
+    lineUp(_player, false);
+    for (Noid &noid : _noids)
+        if (noid.here)
+            lineUp(noid, noid.kind == NoidKind::kRocket);
+    takeKeys();
+
+    Picture &screen = _screens.hidden();
+    const auto drawIf = [&](bool rockets) {
+        for (const Noid &noid : _noids)
+            if (noid.here && (noid.kind == NoidKind::kRocket) == rockets)
+                if (const Sprite *sprite = spriteOf(noid, noid.sprite))
+                    drawSprite(screen, *sprite, noid.x, noid.y);
+    };
+    if (const Sprite *sprite = spriteOf(_player, _player.sprite))
+        drawSprite(screen, *sprite, _player.x, _player.y);
+    drawIf(true);
+    drawIf(false);
+    drawHoles();
     drawFurniture(screen, _data, _floor);
-    drawDoors(screen, _data, _floor, _doors);
-    // Nobody shows in the last eight pixels on the sides with stairs.
-    if (indoors())
-        copyArea(screen, behind, 0, 0, 1, kScreenH);
-    if (_floor != kRoof)
-        copyArea(screen, behind, kScreenW - 1, 0, 1, kScreenH);
-    if (indoors())
-        drawMarks(screen);
-    return screen;
+    drawDoors(screen, _screens.shown());
+    drawMarks();
+    _screens.flip();
+
+    // The score shown climbs to the player's (07b5:0001).
+    if (const int behind = _score - _status.score; behind != 0) {
+        _status.score += std::min(behind, 9) + (behind > 100 ? 53 : 0);
+        _screens.onAll([&](Picture &screen) { drawScore(screen, _data, _status); });
+    }
+
+    // The screen hidden now is the one before last. Rid it of those on it (0069:0aab).
+    const auto erase = [&](const Figure::Area &a) {
+        copyArea(_screens.hidden(), _screens.clean(), a.x, a.y, a.w, a.h);
+    };
+    erase(_player.drawn);
+    for (const Noid &noid : _noids)
+        if (noid.here)
+            erase(noid.drawn);
 }
 
-// The white marks on both sides, which tell the player's storey, and move
-// up and down as they climb out of sight (0069:1c1a).
-void Game::drawMarks(Picture &screen) const {
+// Nobody shows in the last eight pixels on the sides with stairs. The white
+// marks there tell the player's storey, and move up and down as they climb
+// out of sight (0069:1c1a).
+void Game::drawMarks() {
+    Picture &screen = _screens.hidden();
+    if (indoors())
+        copyArea(screen, _screens.clean(), 0, 0, 1, kScreenH);
+    if (_floor != kRoof)
+        copyArea(screen, _screens.clean(), kScreenW - 1, 0, 1, kScreenH);
+    if (!indoors())
+        return;
     constexpr int kMarkW = 8;
     const int height = std::max(_player.x - 300, 0) - std::max(-8 - _player.x, 0);
-    const int y = _data.tables.storeyY[size_t(_player.storey - 1)] + 11 - (_player.storey == 2 ? -height : height);
-    for (int row = std::max(y, 0); row < std::min(y + 2, kScreenH); ++row)
-        for (int i = 0; i < kMarkW; ++i)
-            screen.at(i, row) = screen.at(kScreenW - 1 - i, row) = kWhite;
+    const int y = storeyY(_player.storey) + 11 - (_player.storey == 2 ? -height : height);
+    if (y >= 0 && y + 1 < kScreenH)
+        for (const int row : {y, y + 1})
+            for (int i = 0; i < kMarkW; ++i)
+                screen.at(i, row) = screen.at(kScreenW - 1 - i, row) = kWhite;
+    // They show at once.
+    for (const int side : {0, kScreenW - 1})
+        copyArea(_screens.shown(), screen, side, 0, 1, kScreenH);
+}
+
+void Game::showPossessions() {
+    _screens.onAll([&](Picture &screen) { drawPossessions(screen, _data, _status); });
+}
+
+void Game::showBox(Host &host, const Picture &picture) {
+    host.box(picture);
+    _screens.hidden() = _screens.clean(); // 0069:1b7c
+}
+
+void Game::showBox(Host &host, const char *file) {
+    if (const Picture *box = _data.picture(file))
+        showBox(host, *box);
+}
+
+// Where the figure is on the screen shown, to be cleared once that's the
+// hidden one (0069:0a72).
+void Game::keep(Figure &figure) const {
+    const Sprite *sprite = spriteOf(figure, figure.sprite);
+    if (sprite)
+        figure.drawn = {figure.x, figure.y, sprite->picture.w + 4, sprite->picture.h};
+}
+
+// Stands a figure on the floor, whatever its sprite's height, but in a jump
+// or for one that flies `level` (0069:0a02).
+void Game::lineUp(Figure &figure, bool level) const {
+    const Sprite *sprite = spriteOf(figure, figure.sprite);
+    figure.y -= figure.drop;
+    figure.drop = level || figure.is(kJumping) || !sprite ? 0 : kSpriteH - sprite->picture.h;
+    figure.y += figure.drop;
+}
+
+const Animation &Game::stepsOf(const Figure &figure) const {
+    const auto &animations = &figure == &_player ? _data.tables.player : _data.tables.noids;
+    return animations[size_t(figure.animation)];
+}
+
+const Sprite *Game::spriteOf(const Figure &figure, int sprite) const {
+    const std::vector<Sprite> &sprites = &figure == &_player ? _data.player : _data.noids;
+    return size_t(sprite) < sprites.size() ? &sprites[size_t(sprite)] : nullptr;
+}
+
+// 0069:13bc.
+void Game::showStep(Figure &figure) const {
+    const Animation &steps = stepsOf(figure);
+    const size_t step = size_t(figure.step - 1);
+    figure.sprite = step < steps.size() ? steps[step] : 0;
+}
+
+// The next step of the animation; true if it starts again.
+bool Game::advance(Figure &figure) const {
+    ++figure.step;
+    const bool ended = size_t(figure.step) > stepsOf(figure).size();
+    if (ended)
+        figure.step = 1;
+    return ended;
+}
+
+int Game::storeyY(int storey) const {
+    return storey >= 1 && storey <= kStoreys ? _data.tables.storeyY[size_t(storey - 1)] : 0;
 }
 
 } // namespace reluva::noid

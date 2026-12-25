@@ -1,6 +1,6 @@
 # Avoid the Noid: the player and the building
 
-> **Status:** partial · **Code:** `src/engines/noid/game/game.cpp` · **Checked against:** the original in DOSBox, film frame by film frame · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/noid/game/player.cpp`, `game.cpp` · **Checked against:** the original in DOSBox, film frame by film frame · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -15,9 +15,15 @@ twelve, as [elsewhere](../README.md#terms), and a *storey* one of its three.
 
 ### A frame
 
-In this order (`0069:0494`): the clock, the keys, moving, the next step of
-the animation, another screen if the player left this one, drawing, the
-score, then the wait ([screens.md](screens.md#time)).
+In this order (`0069:0494`):
+
+1. The [clock](building.md#the-clock), then the keys.
+2. [Noids coming in](noids.md#coming-in). Then each in turn: what it does
+   about the player, moving, the next step of its animation.
+3. The player moving, and the next step of their animation.
+4. Another screen, if the player left this one, or a pizza lost.
+5. [Trap doors, the phones' rings, keys taken](building.md), then drawing.
+6. The score, then the wait ([screens.md](screens.md#time)).
 
 ### Keys
 
@@ -32,7 +38,8 @@ score, then the wait ([screens.md](screens.md#time)).
 | Home, PageUp | Jump left, jump right |
 | Insert | Roll the way the player faces |
 | End, PageDown | Roll left, roll right |
-| Enter, A | Use the phone or door there |
+| Enter, A | Use the [phone](building.md#phones) or [door](building.md#doors) there |
+| R, minus, equals | Use a [Noid Avoider](noids.md#noid-avoiders) |
 
 - **At a door** is left of 12 or right of 280. The stairs up are on the
   right, but on the middle storey, on the left.
@@ -52,7 +59,8 @@ score, then the wait ([screens.md](screens.md#time)).
 standing moves them 6. A jump rises 9 a frame for two frames and comes down
 as fast from its seventh step to its ninth (`06d2:000b`).
 
-- **Shut doors** stop the player at 12 and at 280.
+- **Shut doors** stop the player at 12 and at 280; at 242 when a Noid has
+  knocked them down to the right.
 - **The street** ends at 0. Past 285 is the building's first screen.
 - **The roof** ends at 0 too, and past 285 leads back down.
 - **Elsewhere** the sides are at -50 and 340, both off the screen:
@@ -82,10 +90,10 @@ is a list of sprites, one a frame; every second row faces left.
 | 4, 5 | Walking |
 | 6, 7 | Jumping, 13 steps |
 | 8, 9 | Rolling, 10 steps |
-| 10, 11 | Knocked down *(from the code)* |
-| 12, 13 | Blown up *(from the code)* |
-| 14, 15 | Falling through a trap door *(from the code)* |
-| 16, 17 | Unlocking a door, 24 steps *(from the code)* |
+| 10, 11 | Knocked down |
+| 12, 13 | Blown up |
+| 14, 15 | Falling through a trap door, steps 6 to 12 over again on the way |
+| 16, 17 | Unlocking a door, 24 steps |
 | 18, 19 | Turning away from a wall, 11 steps |
 | 20, 21 | Hit by a water balloon *(from the code)* |
 
@@ -95,8 +103,8 @@ than the player is.
 
 ### Drawing
 
-`0069:0776`. The player goes behind the furniture and the doors, which are
-drawn again over them. The last 8 pixels on each side with stairs are put
+`0069:0776`. The player goes behind the Noids, the furniture and the doors,
+which are drawn over them. The last 8 pixels on each side with stairs are put
 back as they were, so nobody shows there.
 
 On the building's floors a white mark 8 pixels wide and 2 high at both sides
@@ -106,13 +114,13 @@ beyond 300 and -8 it climbs or sinks a pixel for each they go
 
 ## In Reluva
 
-- `noid::Game` is all of it, a frame at a time, and draws the screen. It
-  knows nothing of windows or time, so a run can be repeated exactly.
+- `noid::Game` is all of it, a frame at a time, and draws the screens; the
+  player is in `player.cpp`. It knows nothing of windows or time, so a run
+  can be repeated exactly.
 - `reluva-tool noid play` plays the game with keys at given times, and saves
   its screens.
-- **Not done yet:** Noids, trap doors, phones, picking up keys and
-  unlocking doors. Until there are keys, every door stands open; a shut one
-  does stop the player in the code's tests.
+- **Not done yet:** being hit by a water balloon ([PLAN.md](../PLAN.md),
+  phase 5).
 
 ## Sources and checks
 
@@ -126,9 +134,10 @@ beyond 300 and -8 it climbs or sinks a pixel for each they go
   pictures over 1,458 frames, on the street, floors 1 to 6, 10 to 12 and 28
   to 30, and the roof. Passed over were the fades' own pictures, and 30 that
   DOSBox caught half drawn, none of which it held for more than two of the
-  film's.
+  film's. Then with everything in the building, as
+  [the Noids'](noids.md#sources-and-checks).
 - `noid.unit.game` tests the rules on made-up data. The `play` step of
-  `noid.gamedata` walks the whole building with the game's.
+  `noid.gamedata` climbs to floor 28 on the game's.
 
 ## Open questions
 

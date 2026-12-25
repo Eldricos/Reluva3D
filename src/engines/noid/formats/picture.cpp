@@ -142,4 +142,13 @@ void copyArea(Picture &screen, const Picture &from, int x, int y, int w, int h) 
             screen.at(col, row) = from.at(col, row);
 }
 
+Picture cutPicture(const Picture &screen, int x, int y, int w, int h) {
+    Picture part = Picture::blank(w, h);
+    const int left = x & ~7;
+    for (int row = std::max(0, -y); row < std::min(h, screen.h - y); ++row)
+        for (int col = std::max(0, -left); col < std::min(w, screen.w - left); ++col)
+            part.at(col, row) = screen.at(left + col, y + row);
+    return part;
+}
+
 } // namespace reluva::noid

@@ -83,6 +83,12 @@ std::optional<Command> commandOf(uint32_t key, uint16_t mods) {
     case key::kKpEnter:
     case 'a':
         return Command::kUse;
+    case 'r':
+    case '-':
+    case '=':
+    case key::kKpMinus:
+    case key::kKpPlus:
+        return Command::kAvoider;
     case key::kF1:
         return Command::kHelp;
     case key::kEscape:
@@ -107,9 +113,9 @@ int64_t Console::now() const {
     return int64_t(_sys.getMillis()) * kMillisecond - _start;
 }
 
-void Console::show() {
+void Console::update() {
     for (int y = 0; y < kScreenH; ++y)
-        std::copy_n(&_screen.pixels[size_t(y) * kScreenW], kScreenW, _surface.row(y));
+        std::copy_n(&_screen->pixels[size_t(y) * kScreenW], kScreenW, _surface.row(y));
     _sys.updateScreen(_surface);
 }
 
@@ -120,7 +126,7 @@ void Console::wait(int64_t micros) {
         _start += behind;
     takeEvents();
     while (!_left && now() < _time) {
-        show();
+        update();
         const int64_t rest = std::min(_time - now(), kShowEvery);
         if (rest > 0)
             _sys.delayMillis(uint32_t((rest + kMillisecond - 1) / kMillisecond));
@@ -143,12 +149,6 @@ Command Console::takeKey() {
     const Command command = _keys.front();
     _keys.pop_front();
     return command;
-}
-
-std::vector<Command> Console::takeKeys() {
-    std::vector<Command> keys(_keys.begin(), _keys.end());
-    _keys.clear();
-    return keys;
 }
 
 void Console::press(Command command) {

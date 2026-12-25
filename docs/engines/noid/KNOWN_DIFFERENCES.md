@@ -20,17 +20,23 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## Bugs fixed
 
-None yet.
+- **A rocket and a player at the very left** (at -3 to -1): the original
+  looks for where they meet in the wrong place in the screen's memory, and
+  leaves black there. Reluva looks where they are
+  (`06d2:0a5a`; [noids.md](systems/noids.md#rockets)).
+- **A rocket and a player partly off the right side:** the original counts
+  on into the next row's left, and so does Reluva; but the original also
+  leaves that part of the screen black until something is drawn there.
 
 ## Not yet as the original
 
-The building can be walked from the street to the roof, but it's empty
+The game can be played from the street to floor 28, but not won
 ([PLAN.md](PLAN.md) has what comes next):
 
-- **No Noids, trap doors or phones.** What stands on a floor is shown, and
-  does nothing.
-- **Every door stands open,** as keys can't be picked up yet.
-- **The clock stands at 30:00,** and no pizza is lost.
+- **Floor 29's computer does nothing,** so the door it opens stays shut, and
+  nobody gets any further. Floor 30's last door does nothing either.
+- **The roof is empty:** no plane, no water balloons, no keys that move, and
+  no last scene.
 - **There's no sound,** nor the keys that choose it (F3 to F6, F9, S).
 - **No joystick** or controller, and the keys can't be changed.
 

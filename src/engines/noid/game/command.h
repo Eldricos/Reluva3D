@@ -18,7 +18,8 @@ enum class Command {
     kRoll,
     kRollLeft,
     kRollRight,
-    kUse, ///< A door or a phone.
+    kUse,     ///< A door or a phone.
+    kAvoider, ///< Rids the floor of Noids, with one of the player's Noid Avoiders.
     kHelp,
     kPause,
     kQuit,

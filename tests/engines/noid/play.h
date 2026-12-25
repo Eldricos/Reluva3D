@@ -1,27 +1,44 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// Data for playing Avoid the Noid with, made up for tests, and someone at
-// the keyboard.
+// Data for playing Avoid the Noid with, made up for tests, someone at the
+// keyboard, and a host for a game without a session.
 
 #pragma once
 
 #include "common/events.h"
 #include "common/headless_system.h"
 #include "engines/noid/game/game.h"
+#include "engines/noid/game/host.h"
 #include "engines/noid/game_data.h"
 
 #include <algorithm>
 #include <cstdint>
+#include <deque>
+#include <initializer_list>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
 namespace reluva::test {
 
-constexpr uint8_t kNoidPlayer = 14;    ///< The colour of all the player's sprites.
-constexpr uint8_t kNoidFurniture = 12; ///< And of the thing on floor 1.
-constexpr int kNoidRollH = 21;         ///< The height of a rolling sprite; the others are 31.
+/** The colours of things in the building. */
+///@{
+constexpr uint8_t kNoidPlayer = 14; ///< All the player's sprites.
+constexpr uint8_t kNoidNoid = 13;   ///< All the Noids'.
+constexpr uint8_t kNoidRocket = 11;
+constexpr uint8_t kNoidFurniture = 12; ///< The thing on floor 1.
+constexpr uint8_t kNoidOpenDoor = 9;
+constexpr uint8_t kNoidShutDoor = 8;
+constexpr uint8_t kNoidKey = 10;
+constexpr uint8_t kNoidHole = 7;
+constexpr uint8_t kNoidPhone = 6;
+constexpr uint8_t kNoidRinging = 5;
+///@}
+constexpr int kNoidRollH = 21; ///< The height of a rolling sprite; the others are 31.
+constexpr int kNoidRocketW = 16;
+constexpr int kNoidRocketH = 6;
 
 /** A building of plain colours: each floor's picture is its number's, and each file's by its place after them. */
 inline noid::GameData makeNoidData() {
@@ -37,31 +54,156 @@ inline noid::GameData makeNoidData() {
     data.pictures.push_back({"NTITLE.XYZ", {plain(kScreenW, kScreenH, 3)}});
     data.pictures.push_back({"BNOID.XYZ", {plain(kScreenW, kScreenH, 4), plain(168, 144, 5)}});
     data.pictures.push_back({"HELPSCR.XYZ", {plain(296, 116, 6)}});
+    data.pictures.push_back({"KEYBOX.XYZ", {plain(200, 60, 7)}});
+    data.pictures.push_back({"BONUS.XYZ", {plain(200, 60, 8)}});
+    data.pictures.push_back({"CLUEBOX.XYZ", {plain(200, 80, 9)}});
+    data.pictures.push_back({"GAMEOVER.XYZ", {plain(200, 60, 10)}});
     PictureFile &font = data.pictures.emplace_back();
     font.name = "FONT.XYZ";
-    for (int digit = 0; digit < 10; ++digit)
-        font.pictures.push_back(plain(16, 13, digit + 1));
+    // The score's digits, then the boxes'.
+    for (int digit = 0; digit < 20; ++digit)
+        font.pictures.push_back(plain(16, 13, digit % 10 + 1));
     PictureFile &background = data.pictures.emplace_back();
     background.name = "BACKGR.XYZ";
     for (int i = 0; i < 26; ++i)
-        background.pictures.push_back(plain(8, 8, i == 13 ? kNoidFurniture : 9));
+        background.pictures.push_back(plain(8, 8, 9));
+    const std::pair<int, uint8_t> colors[] = {{kDoorPictures, kNoidOpenDoor},
+                                              {kDoorPictures + 1, kNoidOpenDoor},
+                                              {kDoorPictures + 2, kNoidShutDoor},
+                                              {kDoorPictures + 3, kNoidShutDoor},
+                                              {kKeyPicture, kNoidKey},
+                                              {kKeyMask, uint8_t(0)},
+                                              {kHolePicture, kNoidHole},
+                                              {13, kNoidFurniture},
+                                              {kPhonePicture, kNoidPhone},
+                                              {kPhoneRingingPicture, kNoidRinging}};
+    for (const auto &[picture, color] : colors)
+        background.pictures[size_t(picture)] = plain(8, 8, color);
 
     // Sprite n is step n of the animations, each after the one before.
     data.tables.storeyY = {145, 86, 27};
     data.tables.doorY = {126, 67, 8};
-    const std::pair<int, int> lengths[] = {{kStanding, 1}, {kRunning, 4},     {kWalking, 4},     {kJumping, 13},
-                                           {kRolling, 10}, {kKnockedDown, 9}, {kTurningAway, 11}};
-    for (const auto &[row, length] : lengths)
-        for (int side = 0; side < 2; ++side)
-            for (int i = 0; i < length; ++i) {
-                data.tables.player[size_t(row + side)].push_back(int(data.player.size()));
-                const int h = row == kRolling ? kNoidRollH : 31;
-                data.player.push_back({plain(24, h, kNoidPlayer), std::vector<uint8_t>(size_t(24 * h))});
-            }
+    using Lengths = std::vector<std::pair<int, int>>;
+    const auto animate = [&](const Lengths &lengths, auto &animations, std::vector<Sprite> &sprites, uint8_t color) {
+        for (const auto &[row, length] : lengths)
+            for (int side = 0; side < 2; ++side)
+                for (int i = 0; i < length; ++i) {
+                    animations[size_t(row + side)].push_back(int(sprites.size()));
+                    const int h = row == kRolling ? kNoidRollH : 31;
+                    sprites.push_back({plain(24, h, color), std::vector<uint8_t>(size_t(24 * h))});
+                }
+    };
+    animate({{kStanding, 1},
+             {kRunning, 4},
+             {kWalking, 4},
+             {kJumping, 13},
+             {kRolling, 10},
+             {kKnockedDown, 12},
+             {kBlownUp, 8},
+             {kFalling, 16},
+             {kUnlocking, 24},
+             {kTurningAway, 11}},
+            data.tables.player, data.player, kNoidPlayer);
+    animate({{kStanding, 1},
+             {kWalking, 6},
+             {kJumping, 13},
+             {kPouncing, 20},
+             {kFiring, 12},
+             {kFlying, 2},
+             {kArmedStanding, 1},
+             {kArmedWalking, 8}},
+            data.tables.noids, data.noids, kNoidNoid);
+    for (const int row : {int(kFlying), kFlying + 1})
+        for (const int sprite : data.tables.noids[size_t(row)])
+            data.noids[size_t(sprite)] = {plain(kNoidRocketW, kNoidRocketH, kNoidRocket),
+                                          std::vector<uint8_t>(size_t(kNoidRocketW * kNoidRocketH))};
     data.tables.floors[1].furniture.push_back({200, 160, 13});
     data.laughs.assign(8, SpeakerSound(207)); // a tenth of a second each
     return data;
 }
+
+/** Plays a game by itself, with no time passing, and writes down what it's asked to do. */
+class NoidHost : public noid::Host {
+public:
+    std::deque<noid::Command> keys; ///< Pressed and not taken yet.
+    std::vector<std::string> done;
+    noid::Picture lastBox;
+    bool laughs = true; ///< Once a pizza is lost.
+
+    /** How often that was done. */
+    int count(const std::string &what) const { return int(std::ranges::count(done, what)); }
+
+    std::optional<noid::Command> key() override {
+        if (keys.empty())
+            return std::nullopt;
+        const noid::Command command = keys.front();
+        keys.pop_front();
+        return command;
+    }
+    void dropKeys() override { keys.clear(); }
+    void pause() override { done.emplace_back("pause"); }
+    void effect(int n) override { done.push_back("effect " + std::to_string(n)); }
+    void box(const noid::Picture &picture) override {
+        done.emplace_back("box");
+        lastBox = picture;
+    }
+    void bomb(int, int, int rounds) override { done.push_back("bomb " + std::to_string(rounds)); }
+    void avoider() override { done.emplace_back("avoider"); }
+    bool lostPizza() override {
+        done.emplace_back("lost");
+        return laughs;
+    }
+    void arrive(const noid::Picture &) override { done.emplace_back("arrive"); }
+    void gameOver() override { done.emplace_back("game over"); }
+};
+
+/** A game in play on the made-up building, from the given floor. */
+struct NoidPlay {
+    explicit NoidPlay(int floor = noid::kStreet) { start(floor); }
+
+    void start(int floor) { game.start(host, floor); }
+    /** Lets a frame pass, with these keys pressed before it. True if it ended on another floor, or this one anew. */
+    bool step(std::initializer_list<noid::Command> commands = {}) {
+        host.keys.assign(commands);
+        const int before = host.count("arrive");
+        over = !game.step(host);
+        return host.count("arrive") != before;
+    }
+    /** Frames until something's true; -1 if it isn't in 400. */
+    template<typename Done>
+    int until(Done done) {
+        for (int i = 1; i <= 400; ++i) {
+            step();
+            if (done())
+                return i;
+        }
+        return -1;
+    }
+    /** Puts someone there, on their feet but for the frame to come. */
+    noid::Noid &put(noid::NoidKind kind, int storey, int x, int vx) {
+        noid::Noid &n = game.noids()[0];
+        n = {};
+        n.here = true;
+        n.kind = kind;
+        n.storey = storey;
+        n.x = x;
+        n.y = data.tables.storeyY[size_t(storey - 1)];
+        n.vx = vx;
+        n.facing = vx < 0 ? -1 : 1;
+        n.animation = n.facingRow(kind == noid::NoidKind::kRocket     ? noid::kFlying
+                                  : kind == noid::NoidKind::kLauncher ? noid::kArmedWalking
+                                                                      : noid::kWalking);
+        n.step = 1;
+        n.sprite = data.tables.noids[size_t(n.animation)][0];
+        return n;
+    }
+
+    noid::GameData data = makeNoidData();
+    NoidHost host;
+    noid::Game game{data, 1};
+    noid::Figure &p = game.player();
+    bool over = false;
+};
 
 /** A System with someone at its keyboard, who does as they were told at given times. */
 class NoidPlayer : public HeadlessSystem {
