@@ -44,4 +44,6 @@ PCM), 4 (16-bit), 6 (A-law) and 7 (mu-law).
 
 ## Used by
 
-- No engine yet; `audio::decodeSound` takes them.
+- [Dark Forces](../../engines/jedi/games/darkforces/formats/voc.md): all of
+  its sounds and speech.
+- `audio::decodeSound` takes them, for any engine.

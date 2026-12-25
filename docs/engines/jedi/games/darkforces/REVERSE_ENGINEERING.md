@@ -37,6 +37,11 @@ extended. The facts themselves are on their pages, each with its source.
   loaded: code from `0x10000`.
 - **The program** was read with a disassembler, once its two parts were
   loaded and relocated as the header says.
+- **A binary file's layout** was worked out by comparing every file of its
+  kind, then checked by reading them all to their ends: a layout isn't
+  taken as known while one is left over or runs short.
+- **A text file's** is in the calls to `sscanf` (`0x8eeb6`) that take its
+  lines apart, whose patterns say what is needed and in which order.
 - **Which file the original opens** is in the list it keeps with `dark -g`
   ([game-files.md](systems/game-files.md#finding-a-file)). Copies differing
   by one file show which of two it takes.
@@ -49,6 +54,9 @@ extended. The facts themselves are on their pages, each with its source.
 | Command | What it does |
 |---|---|
 | `files <game folder>` | Lists every file in the folder, with its size |
+| `list <archive>` | Lists the files in a `.gob` or an `.lfd` |
+| `extract <archive> <name> <out>` | Writes one of them out |
+| `formats <game folder> [kind]` | Reads every file of a game's archives, or of one kind, and says what each is; `-q` for the counts alone, `-hash` for a checksum of each kind |
 
 ## Working files not included
 

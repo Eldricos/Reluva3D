@@ -53,8 +53,8 @@ void testNotTheGame(const std::filesystem::path &tmp) {
 // DOS keeps names in capitals; copying them off a disk may not.
 void testSmallLetters(const std::filesystem::path &tmp) {
     for (const char *name : {"dark.gob", "sounds.gob", "sprites.gob", "textures.gob"})
-        test::writeMadeUp(tmp / name, "GOB\nmade up");
-    test::writeMadeUp(tmp / "dark.exe", "MZ made up");
+        test::writeBytes(tmp / name, test::makeGob({}));
+    test::writeBytes(tmp / "dark.exe", test::bytesOf("MZ made up"));
     CHECK(engine().detect(tmp).size() == 1);
 }
 

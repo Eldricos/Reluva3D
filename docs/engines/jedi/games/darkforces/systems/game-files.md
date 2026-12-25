@@ -1,6 +1,6 @@
 # Dark Forces: the game's files
 
-> **Status:** partial · **Code:** `src/engines/jedi/detection.cpp` · **Checked against:** the original running in DOSBox, and its files · **Confidence:** from the code unless marked
+> **Status:** partial · **Code:** `src/engines/jedi/detection.cpp`, `src/engines/jedi/game_files.cpp` · **Checked against:** the original running in DOSBox, and its files · **Confidence:** from the code unless marked
 
 ## Overview
 
@@ -129,9 +129,12 @@ with changes *(confirmed)*:
 - **Recognised** by `DARK.EXE` and `DARK.GOB`, and checked file by file:
   `src/engines/jedi/detection.cpp`. Neither `CUTSCENE.LST` nor `GEARUP.LFD`
   is asked for.
-- **Finding a file** isn't done yet. It's to be the original's order, so
-  that added files work with no case of their own
-  ([PLAN.md](../PLAN.md#phases)).
+- **Finding a file** is in the original's order, so that added files work
+  with no case of their own: `GameFiles`
+  (`src/engines/jedi/game_files.h`). It looks for the archives themselves
+  that way too, as `0x1dbda` does, so a *Standard* install can take them
+  from the CD. The launcher doesn't yet find such an install, or a CD
+  ([PLAN.md](../PLAN.md#the-launchers-checklist)).
 - **`CD.ID` and `DRIVE.CD`** aren't asked for or read: Reluva has no use
   for the CD's drive.
 
@@ -144,8 +147,8 @@ with changes *(confirmed)*:
   [GOG Database](https://www.gogdb.org/product/1421404433) (its build
   58015249479568168), all read December 2026.
 - **How it was checked:** the original, run in DOSBox with files added and
-  taken out, by its screens and by `DARKOPEN.LST`; and every file of the
-  copy hashed against the listing.
+  taken out, by its screens and by `DARKOPEN.LST`; every file of the copy
+  hashed against the listing; and Reluva's order by `jedi.unit.archives`.
 
 ## Open questions
 
@@ -153,7 +156,9 @@ with changes *(confirmed)*:
   changed copy's levels have changed: a copy as it was sold would settle
   both.
 - The changed copy's levels name 13 textures and sprites that none of its
-  archives has. Whether the original's do too isn't known.
+  archives has (`default.bm` and `default.wax` stand in for them,
+  [lev.md](../formats/lev.md), [o.md](../formats/o.md)). Whether the
+  original's do too isn't known.
 - The program can list more folders for a developer (`voc`, `spr`, `3do`
   and eight more, with a switch on its command line, and those named by
   `JEDIPATH`): not worked out further.
