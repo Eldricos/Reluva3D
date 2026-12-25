@@ -49,9 +49,10 @@ Places are episode 4's (0x915a to 0x97c2); episode 5's code is the same.
 ## In Reluva
 
 `layOutText` gives the pages, their words and pictures in their places, and
-`drawPage` draws one. The page's number isn't drawn, nor are pictures kept
-back for their time: the page is as it is in the end. The data viewer and
-`reluva-tool keen export` show the pages.
+`drawPage` draws one, or its first parts where a picture has a time. [The
+game's help and ending](../systems/galaxy-title.md#help) show them, with their
+number. The data viewer and `reluva-tool keen export` show each page as it is
+in the end, without it.
 
 ## Sources and checks
 

@@ -4,7 +4,7 @@
 #pragma once
 
 // What moves by itself in episode 4: see
-// docs/engines/keen/systems/galaxy-creatures.md.
+// docs/engines/keen/games/keen4/systems/creatures.md.
 
 #include "engines/keen/galaxy/episode.h"
 

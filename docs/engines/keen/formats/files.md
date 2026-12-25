@@ -51,8 +51,8 @@ Unpacked, they hold what their data files can't be read without, or lack
 ### What the games write
 
 Beside their own files, in the folder they run from. The names are in the
-programs. Episodes 1 to 3's were seen written, and have
-[a page](vorticons-saves.md); of 4's and 5's, only `CONFIG`.
+programs. Episodes [1 to 3's](vorticons-saves.md) and
+[4's](galaxy-saves.md) were seen written, and of 5's only `CONFIG`.
 
 | File | Episodes | What |
 |---|---|---|
@@ -60,7 +60,7 @@ programs. Episodes 1 to 3's were seen written, and have
 | `SCORES.CK1` | 1 to 3 | the high scores |
 | `CTLPANEL.CK1` | 1 to 3 | the keys and other settings |
 | `SAVEGAM?.CK4` | 4, 5 | saved games |
-| `CONFIG.CK4` | 4, 5 | the settings *(inferred)* |
+| `CONFIG.CK4` | 4, 5 | the settings and the high scores |
 
 ### Telling the releases apart
 
@@ -106,11 +106,7 @@ text reader. `orderfrm.txt` is an order form of March 2001.
   and those on
   [episodes 1 to 3](https://moddingwiki.shikadi.net/wiki/Commander_Keen_1-3)
   and [4 to 6](https://moddingwiki.shikadi.net/wiki/Commander_Keen_4-6).
-- **How it was checked:** every file is read to its end, by
-  `reluva-tool keen check`. The five originals were seen running from these
-  files in DOSBox. The `keen.keen1.gamedata` to `keen.keen5.gamedata` tests recognise, import,
+- **How it was checked:** every file is read to its end, by `reluva-tool keen
+  check`. The five originals were seen running from these files in DOSBox. The
+  `keen.keen1.gamedata` to `keen.keen5.gamedata` tests recognise, import,
   verify and read each game, and spoil a copy to see each fault named.
-
-## Open questions
-
-- What `CONFIG` holds.

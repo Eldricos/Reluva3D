@@ -38,7 +38,11 @@ Unpacked, a layer has a word for each tile, rows from the top:
 | 2 | the front's tiles, 0 for none, drawn over the back's |
 | 3 | what's there: creatures, things to take, where doors lead |
 
-What the third's numbers mean is for the engine's phases 6 and 7.
+The third's numbers are [what starts
+where](../games/keen4/systems/creatures.md#numbers-in-a-level) in episode 4,
+and where a door or a switch leads; [the
+map's](../games/keen4/systems/map.md#numbers) are its own. Episode 5's come
+with its playing.
 
 ## In Reluva
 
@@ -49,9 +53,9 @@ error. The data viewer draws a level with its third layer's numbers on it
 ## Sources and checks
 
 - **Published:** ModdingWiki's pages on
-  [GAMEMAPS](https://moddingwiki.shikadi.net/wiki/GameMaps_Format) and
-  [Carmack compression](https://moddingwiki.shikadi.net/wiki/Carmack_compression),
-  the packing by repeats.
+  [GAMEMAPS](https://moddingwiki.shikadi.net/wiki/GameMaps_Format) and [Carmack
+  compression](https://moddingwiki.shikadi.net/wiki/Carmack_compression), the
+  packing by repeats.
 - **Checked:** all 35 unpack to just their sizes, and look right drawn
   whole. `keen.unit.galaxy` covers both packings and a made-up file; the
   game-files tests keep a digest of each level.

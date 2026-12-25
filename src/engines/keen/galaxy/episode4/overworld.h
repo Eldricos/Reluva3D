@@ -3,7 +3,7 @@
 
 #pragma once
 
-// Episode 4's map: see docs/engines/keen/systems/galaxy-map.md.
+// Episode 4's map: see docs/engines/keen/games/keen4/systems/map.md.
 
 #include "engines/keen/galaxy/episode.h"
 

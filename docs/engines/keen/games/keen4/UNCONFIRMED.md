@@ -15,20 +15,22 @@ None yet.
 
 ## Inferred
 
-- **`CONFIG.CK4` holds the settings,** by its name in the program. A copy
-  written by the original would settle it
-  ([files.md](../../formats/files.md#what-the-games-write)).
+None.
 
 ## Guessed
 
-None yet.
+None.
 
 ## Settled
 
+- **`CONFIG.CK4` holds the settings and the high scores:** the original wrote
+  one that Reluva reads and writes again the same ([its
+  form](../../formats/galaxy-saves.md#settings)).
 - **The pictures, letters and colours** are the original's: pages of its
   help, taken in DOSBox, match Reluva's pixel for pixel.
-- **The rate and pitch of its sounds** are the original's: a song and two of its
-  sounds, recorded in DOSBox, match ([sounds](../../formats/galaxy-audio.md#sources-and-checks)).
+- **The rate and pitch of its sounds** are the original's: a song and two of
+  its sounds, recorded in DOSBox, match
+  ([sounds](../../formats/galaxy-audio.md#sources-and-checks)).
 - **Which buttons a demo's bits are,** and that its lengths count steps of 3
   ticks: demo 0, played by the original, had the controls its recording gives
   at each of its 812 steps ([demos](../../systems/galaxy-steps.md#demos)).

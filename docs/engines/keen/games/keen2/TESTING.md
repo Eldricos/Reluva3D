@@ -13,7 +13,7 @@ They cover all five games:
 | `keen.unit.detection` | Recognising each game, alone and with others; an unknown release; what Verify Game Files says of missing, changed and cut files |
 | `keen.unit.import` | Importing each game from the CD's folders, with its own files alone |
 | `keen.unit.vorticons` | Episodes 1 to 3's formats, each on small data of its own, then a whole made-up game; every file cut short and changed |
-| `keen.unit.galaxy` | The same for episodes 4 and 5 |
+| `keen.unit.galaxy`, `keen.unit.episode4` | The same for episodes 4 and 5, and how they run |
 | `keen.unit.episode1` | What episodes 1 to 3 share, and episode 1's own, on a small made-up game: random numbers, walls, saves, scores, keys and settings, drawing, windows; walking, jumping, taking things, doors, statues, exits, dying, a creature shot; the map, the title's menu, saving and the game's end |
 | `keen.unit.episode2` | What episode 2 adds: the cities in a saved game and the scores; a weapon's spark and what's left of it, a city lost by dying; its creatures; the earth's end; the ending |
 
@@ -28,7 +28,7 @@ in `common.unit.pc_speaker` and
 `keen.engine` (`tests/engines/keen/engine.cpp`), without the games' files:
 a made-up CD of the five, each imported, recognised, verified and started, and
 the data viewer taken through every page of a made-up game of each. A made-up
-episode 1, 2 and 3 are played: from the title to the map, a saved game and a
+episode 1, 2, 3 and 4 are played: from the title to the map, a saved game and a
 level, then on from the saved game to the high scores. What's shown along the
 way is held to the record (`data/engine-record.txt`).
 

@@ -63,7 +63,7 @@ A command to a line; `#` starts a comment. `keys/` has a few.
 | `press <key>...`, `release <key>...` | Holds keys down, and lets them go |
 | `tap <key>...` | Holds keys for one step |
 | `answer <key>...` | Finishes a step that stops to ask or tell something, with a key for each |
-| `place <column> <row>` | Puts Keen on another tile of the level, with the view around him. Episodes 1 to 3 |
+| `place <column> <row>` | Puts Keen on another tile of the level, with the view around him; in episodes 4 and 5 the view follows by itself |
 | `finish` | Goes on to the end of the demo |
 
 The keys are named in `original.py` (`KEYS`): `ctrl` jumps and `alt` is the
@@ -73,7 +73,7 @@ in 4 and 5.
 ### The same keys in Reluva
 
 `reluva-tool keen record <game's folder> <game id> <keys> <record> <seed>` plays
-the list in Reluva, for `keen1` to `keen3`, and writes the record that
+the list in Reluva, for `keen1` to `keen4`, and writes the record that
 `record.py` does. Give both the same `--seed`, then see where they part:
 
     python3 -I harness/compare.py /tmp/original /tmp/reluva

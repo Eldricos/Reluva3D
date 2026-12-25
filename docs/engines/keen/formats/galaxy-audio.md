@@ -57,8 +57,8 @@ Places are episode 4's.
 - **Songs** (0x18b1e): every write that's due is made, then the clock goes on.
   At the end it goes back to the start and starts over a tick later, whatever
   the last write says to wait.
-- **A quieter setting** lowers a sound's level on AdLib *(from the code)*;
-  Reluva doesn't have it yet.
+- **A quieter setting** lowers a sound to three quarters of its level on AdLib.
+- **A sound** of lower priority than the one that's heard isn't started.
 
 ## In Reluva
 

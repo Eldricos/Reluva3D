@@ -19,7 +19,7 @@ using galaxy::kind::kKeen;
 using galaxy::kind::kScenery;
 using galaxy::kind::kShot;
 
-// Council page's birds: an egg breaks into an eagle and three pieces of shell.
+// Eagles: an egg breaks into one, and three pieces of shell.
 
 constexpr uint16_t kEggLies = 0x2120;
 constexpr uint16_t kEggBroken = 0x213e;

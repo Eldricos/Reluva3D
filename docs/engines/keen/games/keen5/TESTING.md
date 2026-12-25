@@ -14,6 +14,7 @@ They cover all five games:
 | `keen.unit.import` | Importing each game from the CD's folders, with its own files alone |
 | `keen.unit.vorticons` | Episodes 1 to 3's formats, each on small data of its own, then a whole made-up game; every file cut short and changed |
 | `keen.unit.galaxy` | The same for episodes 4 and 5 |
+| `keen.unit.episode4` | How episodes 4 and 5 run, and Keen in episode 4, on a small made-up game: the list of objects, a button, demos, the high scores; walking, walls, jumping, dying; saves cut short and changed, the settings |
 
 The shared code has its own: unpacking the program in `common.unit.lzexe`,
 pictures in `common.unit.ega`, sound in `common.unit.pc_speaker` and
@@ -22,10 +23,11 @@ pictures in `common.unit.ega`, sound in `common.unit.pc_speaker` and
 
 ### The basic engine test
 
-`keen.engine` (`tests/engines/keen/engine.cpp`), without the games' files:
-a made-up CD of the five, each imported, recognised, verified and started,
-and the data viewer taken through every page of a made-up game of each,
-against its record (`data/engine-record.txt`).
+`keen.engine` (`tests/engines/keen/engine.cpp`), without the games' files: a
+made-up CD of the five, each imported, recognised, verified and started, and
+the data viewer taken through every page of a made-up game of each, against its
+record (`data/engine-record.txt`). A made-up episode 4, whose engine this game
+is to share, is played.
 
 ### The game-files test, with your own copy of the game
 

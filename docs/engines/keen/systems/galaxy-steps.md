@@ -1,6 +1,6 @@
 # Commander Keen: how episodes 4 and 5 run
 
-> **Status:** partial · **Code:** `src/engines/keen/galaxy/` (its files only) · **Checked against:** the original running · **Confidence:** from the code unless marked
+> **Status:** partial · **Code:** `src/engines/keen/galaxy/world.cpp`, `level.cpp`, `movement.cpp`, `objects.cpp`, `scene.cpp`, `console.cpp` · **Checked against:** the original running · **Confidence:** confirmed for episode 4, from the code for 5, unless marked
 
 ## Overview
 
@@ -9,9 +9,10 @@ things go farther in a longer one. Objects are run differently: each is in a
 state, a line of the program's own table that says its pictures, how long it
 lasts, how it moves and what comes next.
 
-This page has the clock, the order of a step, objects and their states,
-random numbers, and how the demos are kept in time. What each creature does
-isn't here yet.
+This page has the clock, the order of a step, objects and their states, how the
+map stops them, the picture, random numbers, and how the demos are kept in
+time. [Keen](galaxy-keen.md) has a page, and so have
+[episode 4's creatures](../games/keen4/systems/creatures.md).
 
 ## How it works
 
@@ -43,7 +44,7 @@ says otherwise; those called data are places in its data segment.
   than 5 have, the step is 5 long and the clock is set back, so the rest is
   lost. The step function is called at the end of the screen's refresh.
 - **While a demo is played or recorded, every step is 3 ticks,** whatever
-  the computer's speed *(confirmed)*.
+  the computer's speed.
 
 ### The order of a step
 
@@ -79,7 +80,7 @@ A list, each object 76 bytes. Places are in 256ths of a tile.
 | 0–1 | Kind; 2 is Keen |
 | 2–3 | 0 asleep, 1 awake, 2 always awake, 3 removed when far from the view |
 | 4–5 | 1 when it has to be drawn again |
-| 6–7 | How the map stops it; 2 has its own function |
+| 6–7 | How [the map stops it](#clipping): 0 not at all, 1 by its picture's box, 2 by a box of its kind |
 | 8–9 | How many calls of its think function to leave out |
 | 10–13 | Place across and down |
 | 14–17 | Which way it faces, across and down: −1, 0 or 1 |
@@ -92,7 +93,7 @@ A list, each object 76 bytes. Places are in 256ths of a tile.
 | 42–43 | Its middle, across |
 | 44–53 | The same in tiles |
 | 54–55 | The ground it's on, 0 for none; 25 on something that carries it |
-| 56–61 | What it touches at a side, above, and at the other side *(inferred)* |
+| 56–61 | What stops it on its left, above it and on its right |
 | 62–69 | Its functions' own |
 | 70–71 | Its sprite on the screen |
 | 72–75 | The next object, and the one before |
@@ -131,11 +132,55 @@ A state is 30 bytes in the program's data.
 A step's ticks are spent on the state until it ends, and what's left goes to
 the next one. That one is given one tick less than it lasts if it would end
 too, unless it may be passed over, so its picture is seen. A think function
-may set another state, which starts at 0 ticks *(confirmed)*.
+may set another state, which starts at 0 ticks.
 
 The moves of the whole step are then added up and cut to 239 either way,
 under a tile. An object pressed to the ground is moved down by 16 more than
 it goes across, so it follows a slope, and the map stops it there.
+
+### Clipping
+
+The front layer's first four lists say what stops an object from the top,
+right, bottom and left of a tile ([the tiles'
+table](../formats/galaxy-program.md#the-tiles-table)). A number of 0 is
+nothing. For a top or a bottom the lowest three bits are the slope: how far
+below the tile's top it is at each side, in 256ths of a tile.
+
+| Bits | At the left | At the right |
+|---|---|---|
+| 0 | 256 | 256 |
+| 1 | 0 | 0 |
+| 2 | 0 | 128 |
+| 3 | 128 | 256 |
+| 4 | 0 | 256 |
+| 5 | 128 | 0 |
+| 6 | 256 | 128 |
+| 7 | 256 | 0 |
+
+- **On a slope** the object's middle is what counts. Keen alone is kept on one,
+  or under one, where it ends.
+- **Pressed to the ground** and gone over an edge, an object stays at its
+  height, so that its function can turn it back.
+- **By a box of its kind** an object is tried across first, then down, and is
+  put back where it was if a tile's in the way.
+- **Falling** adds 4 to a speed at every other tick, those with an odd clock,
+  up to 70; what falls slowly gets 3. At the top of a rise the rest of the step
+  is lost (`0x0b085`).
+
+### The picture
+
+- **The view** is 20 tiles by 12.5, and scrolls by 2 pixels across and 1 down.
+  It keeps Keen between 9 and 12 tiles from the left, and on the ground 140
+  pixels from the top. It never shows the map's outer two tiles.
+- **Tiles that move** are changed all over the view when their time is up, each
+  by what the two tables have. Out of view they stand still.
+- **Sprites** are in four layers, drawn one after another. Before the last, the
+  front tiles with the top bit of their sixth number are drawn again, so Keen
+  can go behind them. Sprites of 4 or 2 shifts are seen only at each second or
+  fourth pixel.
+- **The score box** is a sprite at 4 pixels from the corner, and a demo has
+  "DEMO" in its place.
+- **Fading** takes four palettes, 6 of the monitor's pictures each.
 
 ### Random numbers
 
@@ -161,7 +206,7 @@ it always goes the same way.
 
 The keys, a joystick or a demo give a direction across and one down (−1, 0
 or 1), and two buttons, jump and pogo. Shooting is a key of its own, the
-space bar at first *(confirmed)*.
+space bar at first.
 
 In a demo, and when the player chose to shoot with the two buttons, both at
 once shoot instead. The pogo button alone then counts only once it's been
@@ -170,9 +215,16 @@ with it isn't taken for a bounce.
 
 ## In Reluva
 
-Not there yet: phases 6 and 7 of the [plan](../PLAN.md#phases) play these.
-`reluva-tool keen check` tells each demo's level and length in steps. The
-harness that steps an original is in
+Episode 4 plays by it; [phase 7](../PLAN.md#phases) brings 5.
+
+- **States** are read from the player's program. Their functions are written
+  here, and found by the addresses in a state's line; one that isn't known
+  does nothing.
+- **The picture** is drawn whole at each step, where the original draws what
+  changed.
+- `reluva-tool keen check` tells each demo's level and length in steps, and
+  `reluva-tool keen record` plays a list of keys and writes down each step. The
+  harness that does so with an original is in
 [tools/keen-re/](../../../../tools/keen-re/README.md).
 
 ## Sources and checks
@@ -191,5 +243,7 @@ harness that steps an original is in
   the rule gave the state and the ticks spent in it for 50,828 of 51,048
   steps of an object. In 202 of the others a function had set another state,
   and in 18, two creatures' in episode 4, the ticks alone.
+- **Reluva's steps against the original's,** in episode 4: the same in all that
+  [Keen's page](galaxy-keen.md#sources-and-checks) lists.
 - **The same demo twice** gave the same record, for the title's four in
   each episode.

@@ -80,30 +80,35 @@ Each phase ends with something that runs, is tested and is committed.
    Gate: a scripted run of the first level gives the original's record
    step for step; then the game played from start to ending. Runs of every
    level do, and so does a whole game, whose keys a program found.
-5. **Episodes 2 and 3** (done, but for a whole game of each played by a person):
-   what each adds to episode 1's engine. In 2 its
-   [creatures](games/keen2/systems/creatures.md), and
-   [the weapons, cities and endings](games/keen2/systems/weapons.md); in 3 its
+5. **Episodes 2 and 3** (done, but for a whole game of each played by a
+   person): what each adds to episode 1's engine. In 2 its
+   [creatures](games/keen2/systems/creatures.md), and [the weapons, cities and
+   endings](games/keen2/systems/weapons.md); in 3 its
    [creatures](games/keen3/systems/creatures.md),
-   [map](games/keen3/systems/map.md), and
-   [Mortimer's machine and the ending](games/keen3/systems/mortimer.md).
-   Gate: each played from start to ending. A program played both so, and the
-   original went the same way step for step.
-6. **Episode 4** (next): the second engine: its graphics cache, tiles in two
-   layers with moving ones, slopes, poles and ledges, objects run from the
-   program's own table of actions, the control panel, help and story
-   screens, the opening's giant letters, AdLib music and sounds, saving.
-   Gate: the five demos end where the original's do, with the same record;
-   then the game played from start to ending.
-7. **Episode 5:** what it adds to episode 4's.
+   [map](games/keen3/systems/map.md), and [Mortimer's machine and the
+   ending](games/keen3/systems/mortimer.md). Gate: each played from start to
+   ending. A program played both so, and the original went the same way step
+   for step.
+6. **Episode 4** (done, but for a whole game played by a person): the second
+   engine: tiles in two layers with [slopes](systems/galaxy-steps.md#clipping)
+   and moving ones, objects run from the program's own table of
+   [states](systems/galaxy-steps.md#states), [Keen's](systems/galaxy-keen.md)
+   poles and ledges, its [creatures](games/keen4/systems/creatures.md) and
+   [map](games/keen4/systems/map.md), the
+   [menus](systems/galaxy-control-panel.md), the [opening, story, help and
+   ending](systems/galaxy-title.md), music and sounds,
+   [saving](formats/galaxy-saves.md). Gate: the five demos end where the
+   original's do, with the same record; then the game played from start to
+   ending. They do, and a scripted game went the same way in both, step for
+   step.
+7. **Episode 5** (next): what it adds to episode 4's.
    Gate: as episode 4's, with its own five demos.
 8. **The launcher checklist and playthroughs:** every item of the
    [launcher checklist](../../launcher-integration.md#checklist) for each
    of the five games; the engine tests; a whole playthrough of each by a
    person, compared with the original.
 
-Phases 4 and 6 are the big ones. Phase 6 needs nothing from phases 4 and 5,
-so it could come first if episode 4 is wanted sooner.
+Phases 4 and 6 are the big ones.
 
 ### Sources
 
@@ -117,9 +122,9 @@ What [CONTRIBUTING.md](../../../CONTRIBUTING.md) allows, for these games:
   write-up says counts as *(published)* until it's checked against the
   files or the program.
 - **Never read:**
-  - **Episodes 4 to 6's original source,** or anything made from it. A copy
-    was found in 2013 and
-    [wasn't cleared for release](https://forums.duke4.net/topic/6773-commander-keen-source-codes-finally-found)
+  - **Episodes 4 to 6's original source,** or anything made from it. A copy was
+    found in 2013 and [wasn't cleared for
+    release](https://forums.duke4.net/topic/6773-commander-keen-source-codes-finally-found)
     as far as could be found.
   - **The "reconstructed" sources** of episodes 1 to 3 and 4 to 6, and mods
     and ports built on them. They were put together by fans, whose licence
