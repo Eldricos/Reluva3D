@@ -221,7 +221,11 @@ from the debriefings)*:
   (0x100024a8). The station destroyed (300) ends the mission as a
   loss unless the evacuation has begun. The other win is a number
   about the transport (500) with the station standing; by the
-  debriefings, its getting away *(inferred)*. The player's ships all
+  debriefings, its getting away *(inferred)*. Seen as the Lyrans, the
+  transport getting away never won: with the station standing and the
+  Mirak gone it was "Forfeit", with the station captured "Devastating
+  Defeat" ([hosting.md](../systems/hosting.md)) *(seen, not traced)*.
+  The player's ships all
   lost ends it as a loss *(from the code)*.
 - **The Battle of Claw's Edge** (`Uni_9Edge`): the win is sides 3 and
   4 both empty, the six Mirak by the planet and the four to the south,

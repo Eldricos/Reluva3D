@@ -4811,6 +4811,59 @@ disruptors, an ESG and two Ph-2s) and 50 prestige.
     at 7:43, 300 prestige, none lost.
   - Saved by hand after DONE: 21,439 prestige, `Uni_8Massacre` named
     at 400.
+- **Massacre** (`Uni_8Massacre`, written at 1,000) as the Lyrans: won
+  with a Q-ship *(confirmed)*. As with the Hydrans, the Mirak's escort
+  grows with the fleet. The script wins at once only if the first two
+  Mirak are gone before more come.
+  - With the Rage and the Pouncer traded for the L-FF Thunderfang (BPV
+    63), the escort was Death Howl and Stiletto. The station was
+    destroyed, or captured by the Mirak, whether the pilot fought,
+    attacked either one first, or held off. Lost.
+  - The yard's list changes every few thousand frames. Small freighters
+    were offered only at times: an L-FQS by 32,900 and an L-FSPh by
+    70,400, an L-FSDs and an L-FLRG later. The second Lyran station
+    on the map, at (297, 450), had the same list *(seen, not traced)*.
+  - With the L-FSPh Stang (BPV 33) the escort was Foil and Cargo XIV,
+    as the Hydrans' Foil and Cargo IV. Untouched, the station's
+    fighters destroyed both, but the Cargo XIV went after the
+    Evacuation Transport was launched: "Forfeit", 0 prestige, at 10:06.
+    Each time the transport got away with the station captured, it was
+    "Devastating Defeat": "the evacuation transport got away with some
+    key personnel and materials. Unfortunately, the station didn't make
+    it." The Stang's phasers barely hurt the Cargo XIV, which took no
+    hull damage until Foil was gone.
+  - The battle runs to a clock: two more Mirak at (700, -500) some
+    9,200 frames after the start, three Lyran ships at (0, -900) some
+    10,400, and the transport at the station some 11,500 to 12,600.
+    Each came a few hundred frames earlier or later from run to run.
+    The station's health didn't matter (0.96 to 0.99 when the
+    transport came). The Mirak who came later count: the first two
+    gone after them was no win *(seen, not traced)*.
+  - The L-FQS Raker (BPV 51) drew Blade and Cargo XV. Its heavy weapon
+    (weapon 17) fires about every 1,700 frames. The pilot started with
+    the battle fired the first from 53.4, where it did nothing. Blade
+    then went at 49,800, 97 frames after the Mirak reinforcements came.
+  - The steps that won, from the save after The Gates of Hell:
+    - MAP (53, 254) at 10,400, the station hex (297, 280) at 10,700,
+      SHIPYARD at 13,500.
+    - From 14,000, every 2,500 frames to 31,500: the list's down
+      arrow (175, 410) ten times, 120 frames apart.
+    - The L-FQS on the fourth row (175, 262) at 32,950 and BUY
+      (362, 438) at 33,200.
+    - SUPPLY at 33,600 and TRADE IN (196, 248) at 34,000 and 34,400,
+      for the Rage and then the Pouncer.
+    - MISSIONS at 34,800, ACCEPT (544, 203) at 35,200 and READY
+      (598, 501) at 38,200. The battle had begun by 40,550.
+  - The pilot from 43,500, with `-attack Blade -attack 'Cargo XV'`,
+    fired the heavy weapon from 30.1 at 44,348, then from 2.0 at
+    47,288. Blade was gone at 47,825 and the Cargo XV at 49,084.
+    Started at 42,500, 43,000 or 44,000, the pilot didn't finish them
+    in time.
+  - "Astounding Victory!" at 4:59, 300 prestige, none lost: "You
+    handled the situation so quickly that the station didn't even need
+    to launch an evacuation transport."
+  - Saved by hand after DONE: 25,938 prestige, `Uni_9Edge` named at
+    400.
 
 A skirmish is played through DirectPlay, single-player too: starting
 one, the game throws a `TLogicError` naming `fDirectPlayObject` each
