@@ -11,6 +11,7 @@
 #include "engines/jedi/formats/sound.h"
 #include "engines/jedi/formats/sprite.h"
 #include "tests/engines/jedi/fixtures.h"
+#include "tests/engines/jedi/parsers.h"
 #include "tests/support/damage.h"
 #include "tests/support/test.h"
 
@@ -22,16 +23,6 @@ using namespace reluva::jedi;
 using namespace reluva::test;
 
 namespace {
-
-/** Checks that `parse` takes a file whole, refuses it cut short anywhere, and comes to no harm on damaged ones. */
-template<typename Out>
-void checkCutShort(Error (*parse)(const Bytes &, Out &), const Bytes &whole) {
-    Out out;
-    CHECK(!parse(whole, out));
-    for (size_t size = 0; size < whole.size(); ++size)
-        CHECK(parse(Bytes(whole.begin(), whole.begin() + std::ptrdiff_t(size)), out));
-    eachDamaged(whole, 500, [&](const Bytes &data) { (void)parse(data, out); });
-}
 
 /** A picture's rows from the top, each pixel a digit. */
 std::string rows(const Picture &picture) {

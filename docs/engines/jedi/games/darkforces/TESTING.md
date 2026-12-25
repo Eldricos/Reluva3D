@@ -10,15 +10,20 @@
 | Suite | What it checks |
 |---|---|
 | `jedi.unit.archives` | The `.gob` and `.lfd` archives, whole, cut short at each byte and damaged; the order a file is looked for in; archives left on the CD |
+| `jedi.unit.cut_scenes` | Cuts, every way the picture and the colours change; what stays on the screen; a film's frames, commands and crawling text; sounds, their volumes, pans, fades and ends; the music's cues; one scene after another, keys, missing archives and lists that go round; a whole scene heard and seen |
 | `jedi.unit.detection` | Recognising the game, by names in capitals or small letters, with and without the added opening scene's files; not taking the demo, or an install without its levels, for it; its title; Verify Game Files on a whole copy, a damaged one, one with a file missing, and one with an archive cut short |
+| `jedi.unit.films` | Films and music files: each as it should come out, cut short at each byte, and damaged |
 | `jedi.unit.pictures` | Textures, sprites, the cut scenes' pictures, fonts, palettes and sounds: each as it should come out, cut short at each byte, and damaged |
 | `jedi.unit.texts` | How lines and numbers are read; levels, objects, scripts, goals, models, paths, messages and lists: each as it should come out, wrong in ways the game would stop at, and damaged |
 
 ### The basic engine test
 
 `jedi.engine` (`tests/engines/jedi/engine.cpp`), without the game's files:
-a made-up folder is found, and starting the game says it can't be played
-yet, against its record (`data/engine-record.txt`).
+a made-up game is found and started, and plays its opening, made for the
+test, to the end, or until the player leaves; with a `CUTSCENE.LST` added
+beside it; and with an instrument file that isn't there, which the player is
+told of. What it showed and how long it took is compared with its record
+(`data/engine-record.txt`).
 
 ### The game-files test
 
@@ -30,6 +35,7 @@ has it ([DEVELOPMENT.md](../../../../DEVELOPMENT.md#engine-tests)).
 |---|---|
 | `jedi.gamedata.release` | Which release it is |
 | `jedi.gamedata.formats` | Every file of the kinds Reluva reads, in all the archives, read to its end: how many of each kind, and a checksum of what they hold |
+| `jedi.gamedata.scenes` | The cut scenes from the opening on, and then every other in the list, played at once without a window: when each came on, how long it took and what it showed |
 
 There's no record in the repository yet. A record is kept for a release,
 and the copy at hand is of none: its levels are changed. To keep one of a
@@ -47,15 +53,23 @@ copy of your own, outside the repository, name a folder for it in
 
 ## A playthrough by hand
 
-The game can't be played yet. In the launcher, with a real copy:
+Only the opening plays yet. In the launcher, with a real copy:
 
 - **Add Game...** finds "Star Wars: Dark Forces (1.0, English)", or
   "(unknown release)" for a copy with changed levels; and finds the same
   with `CUTSCENE.LST` and `LFD/GEARUP.LFD` as without them.
-- The details panel says *Detection only*, with a generated icon.
+- The details panel says *Detection only*, and that only the opening plays,
+  with a generated icon.
 - **Verify Game Files** passes; with a file taken out, or cut short, it
   names that file.
-- **Play** says the game can't be played yet, and the launcher goes on.
+- **Play** shows the opening with music and sound: the LucasArts logo, the
+  Star Wars logo, the crawling text, the ship over the planet, and the title
+  with its credits; with the added files, Kyle arming himself before the
+  title. Then it says that only the opening plays yet, and the launcher goes
+  on.
+- In the opening, Space or the left mouse button goes to the next scene, and
+  Esc, Enter or the right mouse button ends it.
+- With a sound font set as *Music Instruments*, the music plays on it.
 
 ## Last checked
 
@@ -63,4 +77,6 @@ The game can't be played yet. In the launcher, with a real copy:
 |---|---|---|---|
 | 2026-12-25 | English, with levels a fan has changed | Linux, on a virtual screen | The list above but for *Add Game...*'s own window (`reluva --detect` found the copy with the added files and without), by scripted clicks and screenshots |
 | 2026-12-25 | A stand-in for the English release: the same copy, its `DARK.GOB` padded to the release's size | The same | Found as "(1.0, English)"; Verify Game Files named `DARK.GOB`, whose contents aren't the release's, and no other of the 50 files |
-| 2026-12-25 | English, with levels a fan has changed; and the same without the files added to it | Linux, `reluva-tool` | Every file of the kinds read (`formats`), none refused, 40 `FILM` and 55 `GMD` left; each page of the viewer drawn (`page`) and looked at, on some of its files; `reluva-viewer` run on a virtual screen, its pages turned and a sound played; Verify Game Files' own check on a copy with `SOUNDS.GOB` and `JABBA1.LFD` cut short and `PIT.LFD` taken out, which names the three |
+| 2026-12-25 | English, with levels a fan has changed; and the same without the files added to it | Linux, `reluva-tool` | Every file of the kinds read (`formats`), none refused; each page of the viewer drawn (`page`) and looked at, on some of its files; `reluva-viewer` run on a virtual screen, its pages turned and a sound played; Verify Game Files' own check on a copy with `SOUNDS.GOB` and `JABBA1.LFD` cut short and `PIT.LFD` taken out, which names the three |
+| 2026-12-25 | The same two copies | Linux, on a virtual screen, its sound to a file | The opening played from the game's entry, with the added scene in the one and without it in the other: each scene gone on from with Space, the last ended with Esc, then the message, by scripted keys and screenshots; music and sounds in the file. Not tried with a sound font, nor heard through speakers |
+| 2026-12-25 | The same two copies, and four lists of our own for the scenes of the missions | Linux, `reluva-tool`, against the original in DOSBox | Every cut scene's pictures, notes and sounds ([how it came out](systems/cut-scenes.md#sources-and-checks)); the scenes played under the address and undefined-behaviour sanitizers |

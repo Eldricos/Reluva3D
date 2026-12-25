@@ -7,9 +7,17 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 namespace reluva::jedi {
+
+/** Where a Delta is drawn, other than in its own place. */
+struct DeltaPlacement {
+    int x = 0; // moved so much
+    int y = 0;
+    std::optional<int> mirror; // turned left to right before: column c goes to this less c
+};
 
 /**
  * A picture placed on a 320 by 200 screen, kept as the pieces of rows it
@@ -35,7 +43,7 @@ struct Delta {
     std::vector<uint8_t> pixels; // the palette's colours
 
     /** Draws it over `w` by `h` pixels of 8 bits, clipped to them. */
-    void draw(std::vector<uint8_t> &screen, int w, int h) const;
+    void draw(std::vector<uint8_t> &screen, int w, int h, const DeltaPlacement &at = {}) const;
 };
 
 Error parseDelta(const std::vector<uint8_t> &data, Delta &out);

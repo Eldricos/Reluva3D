@@ -69,4 +69,6 @@ drums are moved to channel 10.
 
 - **`simant`**: SimAnt's music, through
   [MMSYSTEM](../x86/win16-multimedia.md).
-- **`jedi`**: Dark Forces' music, with `readMidiTracks`.
+- **`jedi`**: Dark Forces' music
+  ([gmd.md](../../engines/jedi/games/darkforces/formats/gmd.md)), with
+  `readMidiTracks`.

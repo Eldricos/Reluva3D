@@ -27,8 +27,10 @@ inline Bytes bytesOf(std::string_view text) {
 /** Adds numbers of two or four bytes, the lowest first. */
 ///@{
 inline void put16(Bytes &out, std::initializer_list<int> values) {
-    for (const int v : values)
-        out.insert(out.end(), {uint8_t(v), uint8_t(v >> 8)});
+    for (const int v : values) {
+        out.push_back(uint8_t(v));
+        out.push_back(uint8_t(v >> 8));
+    }
 }
 inline void put32(Bytes &out, std::initializer_list<size_t> values) {
     for (const size_t v : values)

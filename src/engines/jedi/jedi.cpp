@@ -1,20 +1,68 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// The Jedi engine's MetaEngine: what the launcher knows of its games. None
-// can be played yet (docs/engines/jedi/games/darkforces/PLAN.md).
+// The Jedi engine's MetaEngine: what the launcher knows of its games; and
+// the Engine that starts them. Only the opening plays yet
+// (docs/engines/jedi/games/darkforces/PLAN.md).
 
+#include "audio/mixer.h"
+#include "audio/sample_synth.h"
+#include "common/settings.h"
 #include "engines/engine.h"
 #include "engines/jedi/detection.h"
+#include "engines/jedi/game/cut_scenes.h"
+#include "engines/jedi/game_files.h"
 
 namespace reluva::jedi {
 
 namespace {
 
-/** The game, which so far only says it can't be played. */
+constexpr const char *kNotYet = "Only the opening plays in Reluva yet, not the menus or the missions.";
+
+/** The game, which so far is its opening. */
 class JediEngine : public Engine {
 public:
-    Error run() override { return Error::fail("It can't be played yet: so far Reluva only recognises it."); }
+    JediEngine(System &system, GameTarget target) : _sys(system), _target(std::move(target)) {}
+
+    Error run() override {
+        GameFiles files;
+        if (Error err = files.open(_target.path))
+            return err;
+        if (Error err = _sys.initGraphics(kScreenWidth, kScreenHeight, PixelFormat::kCLUT8))
+            return err;
+        _sys.setWindowTitle("Star Wars: Dark Forces");
+        _sys.setMouseCursorVisible(false);
+        audio::Mixer mixer(_sys.audioRate());
+        mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
+        const bool hasSound = !audio::startMixerOutput(_sys, mixer);
+        const Error err = play(files, hasSound ? &mixer : nullptr);
+        if (hasSound)
+            _sys.stopAudio();
+        return err;
+    }
+
+private:
+    Error play(const GameFiles &files, audio::Mixer *mixer) {
+        CutScenes scenes(_sys, files, mixer, mixer ? instruments() : audio::MidiPlayer::MakeSynth());
+        if (Error err = scenes.open())
+            return err;
+        return scenes.play(CutScenes::kOpening) ? Error::fail(kNotYet) : Error::success();
+    }
+
+    // What the music plays on: the player's own instruments, or nothing for
+    // the FM synthesizer, which plays too if they can't be used.
+    audio::MidiPlayer::MakeSynth instruments() {
+        audio::MidiPlayer::MakeSynth make;
+        const auto file = _target.settings.find(settings::kMidiInstruments);
+        if (file == _target.settings.end() || file->second.empty())
+            return make;
+        if (const Error e = audio::loadInstruments(file->second, make))
+            _sys.showError("Music Instruments", e.message + "\n\nThe music plays on Reluva's own instruments instead.");
+        return make;
+    }
+
+    System &_sys;
+    GameTarget _target;
 };
 
 /** The engine as the launcher sees it. */
@@ -49,18 +97,30 @@ public:
         return {{"Manual.pdf", "Manual (PDF)", ""}, {"README.TXT", "Readme", ""}};
     }
 
+    std::vector<GameOption> engineOptions() const override {
+        GameOption instruments{settings::kMidiInstruments,
+                               "Music Instruments",
+                               "A sound font (.sf2) or DLS file of your own for the music to play on. Left empty, "
+                               "Reluva's own instruments, which sound like a sound card of the time.",
+                               true,
+                               {}};
+        instruments.text = true;
+        instruments.fileTypes = "sf2;dls";
+        return {instruments};
+    }
+
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
         if (gameId != kDarkForces)
             return caps;
-        caps.resumeRestriction = "The game can't be played in Reluva yet.";
-        caps.pauseRestriction = "The game can't be played in Reluva yet.";
-        caps.fpsRestriction = "The game can't be played in Reluva yet.";
+        caps.resumeRestriction = kNotYet;
+        caps.pauseRestriction = kNotYet;
+        caps.fpsRestriction = kNotYet;
         return caps;
     }
 
-    std::unique_ptr<Engine> create(System & /*system*/, const GameTarget & /*target*/) const override {
-        return std::make_unique<JediEngine>();
+    std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
+        return std::make_unique<JediEngine>(system, target);
     }
 };
 

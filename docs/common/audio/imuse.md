@@ -106,7 +106,8 @@ to 16, and the bends are worked out for that.
 - **Where the facts come from:** `IMUSE.ENG` and `GMIDI.MDR`, read in a
   disassembler; and Dark Forces' 55 files.
 - **Checked against the original:** its MIDI messages recorded in DOSBox as
-  it played its cut scenes, and compared with those Reluva sends.
+  it played its cut scenes, and compared with those Reluva sends
+  ([Dark Forces' cut scenes](../../engines/jedi/games/darkforces/systems/cut-scenes.md#sources-and-checks)).
 - **Checked** by `common.unit.imuse`: notes, the pedal and bends, jumps and
   hooks, tempos and measures, notes that go on past a jump, notes that give
   way, volumes, fades,
@@ -114,4 +115,5 @@ to 16, and the bends are worked out for that.
 
 ## Used by
 
-- **`jedi`**: the music of Dark Forces' cut scenes.
+- **`jedi`**: the music of
+  [Dark Forces' cut scenes](../../engines/jedi/games/darkforces/systems/cut-scenes.md#music).

@@ -15,6 +15,9 @@
 #   formats  every file of the kinds Reluva reads, in all the game's
 #            archives, read to its end: how many of each kind, and a
 #            checksum of what they hold (jedi formats -hash)
+#   scenes   every cut scene of the game's list, played with no window: when
+#            each came on, for how long, how many pictures it showed, and a
+#            checksum of them, their colours and times (jedi scenes)
 #
 # A command that fails fails the step. The records, in
 # tests/engines/jedi/data/gamedata/<release>/<step>.txt, hold only counts,
@@ -41,6 +44,8 @@ if(STEP STREQUAL "release")
     set(record "${record}release: ${release}\n")
 elseif(STEP STREQUAL "formats")
     record_run(formats "voc  +[0-9]+ files" jedi formats "${game_dir}" -q -hash)
+elseif(STEP STREQUAL "scenes")
+    record_run(scenes "logo +from +[0-9]+ ms" jedi scenes "${game_dir}")
 else()
     message(FATAL_ERROR "Unknown step ${STEP}")
 endif()

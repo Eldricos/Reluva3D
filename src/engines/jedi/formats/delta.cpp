@@ -42,14 +42,16 @@ bool unpackRun(const std::vector<uint8_t> &data, size_t &at, size_t count, std::
 
 } // namespace
 
-void Delta::draw(std::vector<uint8_t> &screen, int w, int h) const {
+void Delta::draw(std::vector<uint8_t> &screen, int w, int h, const DeltaPlacement &at) const {
     for (const Run &run : runs) {
-        if (run.y < 0 || run.y >= h)
+        const int y = run.y + at.y;
+        if (y < 0 || y >= h)
             continue;
-        const int from = std::max(run.x, 0);
-        const int to = std::min(run.x + int(run.count), w);
-        for (int x = from; x < to; ++x)
-            screen[size_t(run.y) * size_t(w) + size_t(x)] = pixels[run.first + size_t(x - run.x)];
+        const int step = at.mirror ? -1 : 1;
+        int x = (at.mirror ? *at.mirror - run.x : run.x) + at.x;
+        for (size_t i = 0; i < run.count; ++i, x += step)
+            if (x >= 0 && x < w)
+                screen[size_t(y) * size_t(w) + size_t(x)] = pixels[run.first + i];
     }
 }
 

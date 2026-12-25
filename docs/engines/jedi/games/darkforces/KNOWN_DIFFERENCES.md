@@ -13,6 +13,14 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   refused,** with the line it's on: a wall to a vertex or a sector, a
   polygon to a corner. The original follows it wherever it leads. None of
   the game's files do it.
+- **A cut scene that can't be played is passed over,** and those after it
+  play. The original ends them all there. It happens only with a
+  `CUTSCENE.LST` of the player's own, or a file that's missing.
+- **The music's instruments** are Reluva's own, or the player's. The
+  original's sound card drivers for FM bring theirs, which can't be copied.
+- **Sounds and music are added up as they are.** The original's sound engine
+  bends loud sums so that they don't go past the card's range, which makes
+  the cut scenes' sounds about four fifths as loud as Reluva's.
 
 ## Bugs fixed
 
@@ -20,8 +28,10 @@ None yet.
 
 ## Not yet as the original
 
-- **The game can't be played.** Reluva recognises it, checks its files and
-  reads most of them; starting it says so and returns to the launcher.
+- **Only the opening plays.** Starting the game plays it, then says that the
+  menus and missions aren't there yet, and returns to the launcher.
+- **The player's volumes** for music and sounds, in `JEDI.CFG`, aren't read.
+  The launcher's are used.
 - **A *Standard* install isn't found.** The original reads what such an
   install lacks from the CD. The CD's own `DARK` folder is found.
 

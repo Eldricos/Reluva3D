@@ -6,10 +6,12 @@
 #include "common/fs.h"
 #include "engines/jedi/formats/bitmap.h"
 #include "engines/jedi/formats/delta.h"
+#include "engines/jedi/formats/film.h"
 #include "engines/jedi/formats/font.h"
 #include "engines/jedi/formats/level.h"
 #include "engines/jedi/formats/lists.h"
 #include "engines/jedi/formats/model.h"
+#include "engines/jedi/formats/music.h"
 #include "engines/jedi/formats/objects.h"
 #include "engines/jedi/formats/palettes.h"
 #include "engines/jedi/formats/sound.h"
@@ -206,6 +208,46 @@ Error describeSound(const Bytes &data, std::string &line, Checksum &sum) {
     std::snprintf(text, sizeof(text), "%d Hz, %.2f s%s", sound.rate, double(sound.frames()) / sound.rate,
                   sound.loopEnd ? ", loops" : "");
     line = text;
+    return Error::success();
+}
+
+Error describeMusic(const Bytes &data, std::string &line, Checksum &sum) {
+    audio::MidiTracks music;
+    if (Error err = parseMusic(data, music))
+        return err;
+    size_t messages = 0;
+    bool cutShort = false;
+    sum.add(music.division);
+    for (const audio::MidiTrack &track : music.tracks) {
+        sum.add(track.ticks);
+        for (const audio::MidiTrack::Event &e : track.events) {
+            for (const int n : {int(e.tick), int(e.status), int(e.data1), int(e.data2)})
+                sum.add(n);
+            sum.add(e.body);
+        }
+        messages += track.events.size();
+        cutShort = cutShort || track.cutShort;
+    }
+    line = some(music.tracks.size(), "track") + ", " + some(messages, "message") + (cutShort ? ", cut short" : "");
+    return Error::success();
+}
+
+Error describeFilm(const Bytes &data, std::string &line, Checksum &sum) {
+    Film film;
+    if (Error err = parseFilm(data, film))
+        return err;
+    sum.add(film.length);
+    for (const Film::Part &part : film.parts) {
+        sum.add(part.file);
+        sum.add(int(part.kind));
+        for (const Film::Command &command : part.commands) {
+            sum.add(command.frame);
+            sum.add(command.code);
+            for (const int value : command.values)
+                sum.add(value);
+        }
+    }
+    line = some(size_t(film.length), "frame") + ", " + some(film.parts.size(), "part");
     return Error::success();
 }
 
@@ -413,7 +455,7 @@ Error describeList(const Bytes &data, std::string &line, Checksum &sum) {
     return Error::success();
 }
 
-Error describeMusic(const Bytes &data, std::string &line, Checksum &sum) {
+Error describeMusicList(const Bytes &data, std::string &line, Checksum &sum) {
     std::vector<MusicSequence> sequences;
     if (Error err = parseMusicSequences(data, sequences))
         return err;
@@ -453,12 +495,14 @@ constexpr Kind kKinds[] = {
     {"msg", describeMessages},
     {"lvl", describeLevelList},
     {"lst", describeList},
-    {"txt", describeMusic},
+    {"txt", describeMusicList},
     {"delt", describeDelta},
     {"anim", describeAnimation},
     {"pltt", describePartialPalette},
     {"font", describeFont<parseMenuFont>},
     {"voic", describeSound},
+    {"film", describeFilm},
+    {"gmd", describeMusic},
 };
 
 const Kind *findKind(std::string_view name) {

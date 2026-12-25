@@ -27,12 +27,14 @@ listing is, is in
 ## Where it stands
 
 - The launcher finds the game, shows its details and checks its files.
-- Its levels, pictures, sprites, models, fonts, sounds and lists are read,
-  and can be looked at in the data viewer (`reluva-viewer`,
-  [DEVELOPMENT.md](../../../../DEVELOPMENT.md#the-data-viewer)). Its films
-  and music aren't yet.
-- Starting it only says it can't be played yet. The way there, in phases,
-  is in [PLAN.md](PLAN.md).
+- Its files are read, and all but films and music can be looked at in the
+  data viewer (`reluva-viewer`,
+  [DEVELOPMENT.md](../../../../DEVELOPMENT.md#the-data-viewer)).
+- Starting it plays the opening, with its sound and music, and then says that
+  the menus and missions aren't there yet. The way there, in phases, is in
+  [PLAN.md](PLAN.md).
+- All of its other cut scenes play too, but only in the engine's tools:
+  the missions are what they belong to.
 
 ## Using it
 
@@ -51,6 +53,11 @@ edition's folder.
 - **Verify Game Files** compares every file of the release it knows, whole.
   Of any other it reads each archive's list to its end, so one that's
   missing or cut short is told, but not one changed inside.
+- **Music Instruments**, in the game's options, takes a sound font or DLS
+  file of your own for the music. Without one it plays on Reluva's own
+  instruments, which sound like a sound card of the time.
+- **In a cut scene,** Space or the left mouse button goes to the next, and
+  Esc, Enter or the right mouse button leaves them all.
 - **Manual and Documents** offers the digital edition's `Manual.pdf`, and
   `README.TXT`, where they are.
 - **The icon** is one the launcher draws, as a DOS program has none.
@@ -62,6 +69,7 @@ edition's folder.
 | This page | The releases, where it stands, how to use it |
 | [PLAN.md](PLAN.md) | The phases, what each must show, and the decisions |
 | [systems/game-files.md](systems/game-files.md) | The game's files, telling its releases apart, and how the program finds a file |
+| [systems/cut-scenes.md](systems/cut-scenes.md) | How a cut scene plays: time, pictures, cuts, the crawling text, sounds and music |
 | [formats/](#file-formats) | A page for each kind of file |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
@@ -76,9 +84,9 @@ edition's folder.
 | Levels | [`.lev`](formats/lev.md), [`.o`](formats/o.md), [`.inf`](formats/inf.md), [`.gol`](formats/gol.md) |
 | Pictures in a level | [`.bm`](formats/bm.md), [`.fme`](formats/fme.md), [`.wax`](formats/wax.md), [`.3do`](formats/3do.md) and how they move, [`.vue`](formats/vue.md) |
 | Colours | [`.pal`](formats/pal.md), [`.cmp`](formats/cmp.md), [`PLTT`](formats/pltt.md) |
-| Cut scenes and menus | [`DELT`](formats/delt.md), [`ANIM`](formats/anim.md), [`FONT`](formats/font.md) |
+| Cut scenes and menus | [`FILM`](formats/film.md), [`DELT`](formats/delt.md), [`ANIM`](formats/anim.md), [`FONT`](formats/font.md) |
 | Characters over the game | [`.fnt`](formats/fnt.md) |
-| Sounds | [`.voc`, `VOIC`](formats/voc.md) |
+| Sounds and music | [`.voc`, `VOIC`](formats/voc.md), [`.gmd`](formats/gmd.md) |
 | Lists and texts | [`JEDI.LVL`](formats/lvl.md), [`CUTSCENE.LST`](formats/cutscene-lst.md), [`BRIEFING.LST`](formats/briefing-lst.md), [`CUTMUSE.TXT`](formats/cutmuse-txt.md), [`.msg`](formats/msg.md) |
 
 ## Terms

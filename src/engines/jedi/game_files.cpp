@@ -5,6 +5,7 @@
 
 #include "common/fs.h"
 
+#include <algorithm>
 #include <map>
 #include <optional>
 #include <string>
@@ -60,6 +61,13 @@ Error GameFiles::open(const std::filesystem::path &install, const Places &places
             return err;
     }
     return Error::success();
+}
+
+const std::filesystem::path *GameFiles::findLfd(std::string_view name) const {
+    const std::string wanted = fs::toLower(name);
+    const auto found = std::ranges::find_if(
+        _lfds, [&](const std::filesystem::path &path) { return fs::toLower(path.filename().string()) == wanted; });
+    return found == _lfds.end() ? nullptr : &*found;
 }
 
 const Archive *GameFiles::find(std::string_view name) const {

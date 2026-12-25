@@ -9,6 +9,15 @@ What Reluva does that hasn't been checked against the running original.
   ([lev.md](formats/lev.md), [o.md](formats/o.md), [inf.md](formats/inf.md),
   [3do.md](formats/3do.md)). It shows once the levels are drawn, in phases
   5 and 6.
+- **`QUARTER.VOC` at half its speed:** what follows from every sound playing
+  at one rate ([voc.md](formats/voc.md#behaviour)). It isn't one of a cut
+  scene's, so it hasn't been heard. It shows in phase 7.
+- **What the cut scenes' files don't use:** the cuts 4 to 11, 15, 16, 18 to
+  20, 24 and 25, and their colours 2 and 5
+  ([cut-scenes.md](systems/cut-scenes.md#cuts)), four signs of the music's
+  cues ([cutmuse-txt.md](formats/cutmuse-txt.md#behaviour)), and iMUSE's hook
+  `0x80` ([imuse.md](../../../../common/audio/imuse.md)). A film or list made
+  for it, played in the original, would settle each.
 - **The search order's place for the archives:** that the GOBs may be on
   the CD ([game-files.md](systems/game-files.md#in-reluva)).
 

@@ -75,16 +75,15 @@ its facts on their own pages.
    `reluva-tool` check and a page in the data viewer.
    Every file of these kinds in the copy at hand is read, 1,936 of them, and
    one cut short is refused wherever its kind has a count or an end to tell
-   by ([formats/](README.md#this-folder)). Of the archives' files, 40 `FILM`
-   and 55 `GMD` are left for phase 3.
-3. **The opening and the cut scenes** (next): `FILM` and the text crawl, with
-   sound and music. The music is MIDI format 2 with iMUSE's own messages in
-   it, both of which `src/audio/midi_file.cpp` leaves out, so the reader
-   grows and an iMUSE player starts here.
-   *Done when* scenes 10 to 42 play with and without the loose
-   `CUTSCENE.LST`, against DOSBox's screens and times, then every other
-   scene in the list.
-4. **The front end:** the agent menu, the briefings, the options, the
+   by ([formats/](README.md#this-folder)).
+3. **The opening and the cut scenes** (done): `FILM` and the text crawl, with
+   sound and music, on an iMUSE player of its own
+   ([cut-scenes.md](systems/cut-scenes.md)). The opening plays with the loose
+   `CUTSCENE.LST` and without, and so does every other scene in the list.
+   Each was compared with the original in DOSBox: its pictures pixel by
+   pixel, its notes, its sounds and its times
+   ([how it came out](systems/cut-scenes.md#sources-and-checks)).
+4. **The front end** (next): the agent menu, the briefings, the options, the
    agents' file (`DARKPILO.CFG`) and settings (`JEDI.CFG`).
    *Done when* an agent made in Reluva opens in the original, and one of
    the original's in Reluva.
@@ -103,7 +102,8 @@ its facts on their own pages.
    *Done when* a person has played the Secret Base from its briefing to
    the next, at each difficulty.
 8. **Music that follows the action:** the `STALK`, `FIGHT` and `BOSS`
-   tunes and the moves between them that their messages ask for.
+   tunes and the moves between them. The tunes' own messages name those
+   moves ([gmd.md](formats/gmd.md)); the player passes them over so far.
    *Done when* the changes come where the original makes them.
 9. **All 14 missions:** what is particular to each (the bosses, the Dark
    Troopers, a mission's own machinery), the endings, the cheats, and
@@ -123,8 +123,9 @@ certain: the levels only name each kind, and how it behaves is all in
 
 ### Shared code
 
-Written in `src/common/` or `src/audio/` with a page in `docs/common/`, as
-other games will want it: **MIDI format 2 and iMUSE's messages.**
+In `src/audio/`, with a page in `docs/common/`, as other games will want them:
+MIDI's format 2 ([midi.md](../../../../common/audio/midi.md)) and iMUSE
+([imuse.md](../../../../common/audio/imuse.md)).
 
 LFD archives and their pictures were in X-Wing and TIE Fighter of the same
 years too *(published)*. Their readers are the engine's own until a second
@@ -148,7 +149,7 @@ choice. The rest are done as the page says.
 | The game's own controls | It has a controls menu, kept in `JEDI.CFG`: aim for `kSynced`, once its layout is known |
 | Joystick | The original reads one (port `0x201`); a controller stands in for it |
 | Manual pause, frame rate | Offered once phases 7 and 11 have shown them safe; until then the reason is given |
-| Options | MIDI instruments (General MIDI or FM), as SimAnt has |
+| Options | *Music Instruments*, as SimAnt has (done) |
 
 ### What's needed
 

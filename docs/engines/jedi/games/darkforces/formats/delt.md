@@ -45,6 +45,8 @@ bytes follow, a pixel each.
 
 - `parseDelta` (`src/engines/jedi/formats/delta.h`) reads one, and
   `Delta::draw` draws it over a screen.
+- The cut scenes draw it moved, and turned over left to right, as their film
+  says ([film.md](film.md)).
 - The data viewer's *Screens* page shows each on the game's screen.
 - `reluva-tool jedi formats <install> delt` reads them all.
 

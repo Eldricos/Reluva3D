@@ -2,4 +2,15 @@
 # Written by `reluva-tests jedi.engine --update`; review its diff before committing.
 detect.empty: 0
 detect.games: 1
-run.frames: 0
+run.size: 320 by 200
+run.frames: 63
+run.millis: 3221
+run.screens: ac62229b7123da49
+closed.size: 320 by 200
+closed.frames: 32
+closed.millis: 500
+closed.screens: 46cc4e8ad3e31a1d
+added.size: 320 by 200
+added.frames: 20
+added.millis: 1786
+added.screens: 41d215e887dc60d9

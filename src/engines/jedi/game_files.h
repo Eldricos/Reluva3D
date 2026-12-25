@@ -39,6 +39,8 @@ public:
     const std::vector<std::unique_ptr<GobArchive>> &gobs() const { return _gobs; }
     /** The .lfd archives there are, by name, each where it would be opened from. */
     const std::vector<std::filesystem::path> &lfds() const { return _lfds; }
+    /** One of them, by its name with ".lfd", or nullptr. */
+    const std::filesystem::path *findLfd(std::string_view name) const;
 
     /** Where a file would be read from, or nullptr. */
     const Archive *find(std::string_view name) const;

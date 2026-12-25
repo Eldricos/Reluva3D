@@ -53,4 +53,5 @@ are added to them. Bank 128 holds the drum kits.
 
 ## Used by
 
-- **`simant`**, for its music, with the player's own file.
+- **`simant`** and **`jedi`** (Dark Forces), for their music, with the player's
+  own file.
