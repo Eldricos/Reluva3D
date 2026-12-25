@@ -200,7 +200,8 @@ int cmdDeal(int argc, char **argv) {
     }
     const cluemd::Board board;
     cluemd::Chance chance(cluemd::Chance::Kind::kOriginal, uint32_t(std::atoi(argv[2])));
-    const cluemd::Match match(board, players, chance);
+    cluemd::Match match(board, players, chance);
+    match.begin(chance);
     const cluemd::Theory &solution = match.solution();
     std::printf("solution: %d %d %d\n", solution.room, solution.suspect, solution.weapon);
     for (int who = 0; who < cluemd::kSuspects; ++who) {

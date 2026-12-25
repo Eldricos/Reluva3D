@@ -16,9 +16,7 @@ Written at 042c:0093, read at 042c:0147.
 | 3,568 | 701 | The memory that the pointer at ds:36fe gives |
 
 The first piece fits 28 bytes and then ten players of 354 bytes, from
-ds:371e *(inferred)*. At 15 in each player is a table of 11 rows of 30
-bytes, one byte for each card, cleared at 06f5:2374: what a computer player
-has noted *(inferred)*.
+ds:371e: [the players' records](../research/program.md#the-data).
 
 ## In Reluva
 
@@ -31,5 +29,6 @@ Not read or written yet: phase 6 of [PLAN.md](../PLAN.md).
 
 ## Open questions
 
-- The fields of the first 28 bytes and of a player.
+- The fields of the first 28 bytes, but for those in
+  [program.md](../research/program.md#the-data).
 - What the 701 bytes are: the game's history *(guessed)*.

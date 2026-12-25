@@ -32,7 +32,7 @@ is relocated, so the program's relocations show every table and its length:
 | ds:15fa | 10 | The suspects |
 | ds:16ad | 13 | The rooms, by name, then the Cloak Room, which has no card |
 | ds:1723 | 8 | The weapons |
-| ds:3310 | 8 | What the computer players say *(inferred)* |
+| ds:3310 | 8 | [What the computer players say](../systems/computers.md#comments) |
 
 The suspects, the rooms and the weapons are in the order of their
 [cards](pictures.md#the-cards).

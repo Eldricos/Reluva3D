@@ -23,7 +23,9 @@ Outcome chooseSuggestion(Desk &desk, Theory &theory);
 /** Asks for a suspect, a room and a weapon, to accuse. */
 Outcome chooseAccusation(Desk &desk, Theory &theory);
 
-/** Has everyone who can answer a suggestion show whose turn it is a card, chosen by hand if they'd rather. */
+/** Lets those who'd rather reply by hand choose the card they show. */
+Outcome chooseReplies(Desk &desk, const Match &match, std::vector<Answer> &answers);
+/** Shows whose turn it is the cards that answer a suggestion. */
 Outcome showAnswers(Desk &desk, Match &match, const std::vector<Answer> &answers);
 
 /** Lets whose turn it is look at one card of someone else's. */

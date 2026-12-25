@@ -66,7 +66,8 @@ void testDeal() {
     // As the original deals it (0392:029c): the solution, the cards in the
     // order they come, who begins, and what they throw.
     Chance original(Chance::Kind::kOriginal, 7);
-    const Match match(board, people({0, 1, 2}), original);
+    Match match(board, people({0, 1, 2}), original);
+    match.begin(original);
     const Theory solution = {11, 16, 23};
     CHECK(match.solution() == solution && match.current == 0);
     CHECK(match.seats[0].cards == std::vector<uint8_t>({21, 26, 6, 25, 9, 13, 10, 17, 14}));
@@ -79,7 +80,8 @@ void testDeal() {
     for (uint32_t seed = 0; seed < 20; ++seed) {
         Chance chance(Chance::Kind::kReluva, seed);
         const std::vector<size_t> playing = seed % 2 ? std::vector<size_t>{1, 4, 5, 9} : std::vector<size_t>{9};
-        const Match dealt(board, people(playing), chance);
+        Match dealt(board, people(playing), chance);
+        dealt.begin(chance);
         std::array<int, kCards> times = {1};
         for (const uint8_t card : {dealt.solution().room, dealt.solution().suspect, dealt.solution().weapon})
             ++times.at(card);
@@ -161,6 +163,7 @@ void testSuggesting() {
     const Board board = line();
     Chance original(Chance::Kind::kOriginal, 7);
     Match match(board, people({0, 1, 2}), original); // testDeal's
+    match.begin(original);
     const Theory theory = {5, 19, 24};
     const std::vector<Answer> answers = match.answers(theory);
     CHECK(answers.size() == 2);

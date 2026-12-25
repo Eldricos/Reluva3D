@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// Clue: Master Detective's MetaEngine. People can play; computers can't yet:
+// Clue: Master Detective's MetaEngine. What it can't do yet:
 // docs/engines/cluemd/PLAN.md.
 
 #include "common/adventure_pointer.h"
@@ -77,7 +77,13 @@ public:
         numbers.tooltip = "What the deal and the dice are drawn from. The original has so few numbers of its own that "
                           "the same people get one of 100 deals in the first game after it's started.";
         numbers.choices = {{kReluvaNumbers, "Reluva's"}, {kOriginalNumbers, "The Original's"}};
-        return {numbers};
+        GameOption levels;
+        levels.key = kComputerLevels;
+        levels.label = "Computer Players' Levels";
+        levels.tooltip = "Comp 1, 2 and 3 play all alike in the original, which never tells its computer players their "
+                         "level. Told, they suggest different things, but win about as often.";
+        levels.choices = {{kOneLevel, "All Alike, as the Original"}, {kThreeLevels, "Different"}};
+        return {numbers, levels};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

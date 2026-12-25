@@ -29,11 +29,13 @@ using test::tap;
 
 namespace {
 
-Players three() {
+// Three play; `others` say what the second and the third are.
+Players three(PlayerKind others = PlayerKind::kHuman) {
     Players players;
-    for (const size_t i : {0, 1, 2})
-        players[i].kind = PlayerKind::kHuman;
+    players[0].kind = PlayerKind::kHuman;
+    players[1].kind = others;
     players[1].name = "Bo";
+    players[2].kind = others;
     return players;
 }
 
@@ -41,12 +43,12 @@ Players three() {
 // cards are 21 26 6 25 9 13 10 17 14, 1 5 2 3 15 19 29 8 18 and 20 7 27 12
 // 30 24 22 4 28.
 struct Table : test::Rig {
-    explicit Table(const std::filesystem::path &tmp)
-        : Rig(tmp), desk(stage, data), match(data.program.board, three(), chance) {}
+    explicit Table(const std::filesystem::path &tmp, PlayerKind others = PlayerKind::kHuman)
+        : Rig(tmp), desk(stage, data), match(data.program.board, three(others), chance) {}
 
     Outcome play(const std::vector<test::Step> &steps) {
         system.steps.insert(system.steps.end(), steps.begin(), steps.end());
-        const Outcome outcome = MatchScreen(desk, match, chance).run();
+        const Outcome outcome = MatchScreen(desk, match, chance, Levels::kOne).run();
         CHECK(system.done());
         return outcome;
     }
@@ -250,10 +252,13 @@ void testNotesAndCards(const std::filesystem::path &tmp) {
 }
 
 void testStoppingBehind(const std::filesystem::path &tmp) {
-    // Ones on both dice.
+    // The first begins, with ones on both dice.
     uint32_t seed = 0;
-    while (Chance(Chance::Kind::kOriginal, seed).dice().total() != 2)
-        ++seed;
+    for (;; ++seed) {
+        Chance chance(Chance::Kind::kOriginal, seed);
+        if (chance.below(kSuspects) >= 2 && chance.dice().total() == 2)
+            break;
+    }
     for (const bool stops : {true, false}) {
         Table table(tmp);
         table.chance = Chance(Chance::Kind::kOriginal, seed);
@@ -276,6 +281,68 @@ void testStoppingBehind(const std::filesystem::path &tmp) {
     }
 }
 
+// A game with two computer players, whose turns come after a first one's of eight steps out of everyone's way.
+struct WithComputers : Table {
+    explicit WithComputers(const std::filesystem::path &tmp) : Table(tmp, PlayerKind::kComputer1) {
+        desk.menus().setTicked(Command::kFastGame, true);
+        match.seats[0].place = 40;
+    }
+    Outcome play(const std::vector<test::Step> &then) {
+        std::vector<test::Step> steps = {tap(key::kReturn), pause(3)};
+        for (int place = 41; place <= 48; ++place)
+            steps.push_back(square(place));
+        steps.insert(steps.end(), {kDone, pause(2), kDone});
+        steps.insert(steps.end(), then.begin(), then.end());
+        return Table::play(steps);
+    }
+};
+
+void testComputers(const std::filesystem::path &tmp) {
+    // They go to the room off 122, suggest, and say who had a card, with the
+    // Play menu closed to them; and nobody is told that it's their turn.
+    WithComputers table(tmp);
+    table.match.seats[1].place = 121;
+    table.match.seats[1].cards.erase(table.match.seats[1].cards.begin()); // the room's, or they'd go elsewhere
+    Outcome outcome = table.play({test::Step(choose(1)), click(200, 170), pause(3), shows("suspect 1 (Bo)"),
+                                  shows("blames suspect"), shows("inside room 0"), shows("using weapon"),
+                                  tap(key::kReturn), shows("of you knows."), tap(key::kReturn), test::leave()});
+    CHECK(outcome == Outcome::kLeave && table.match.seats[1].place == 175);
+    CHECK(table.match.history.size() == 1 && table.match.history[0].who == 1);
+
+    // Called there, they say what they think of it.
+    WithComputers called(tmp);
+    called.match.seats[1].place = 175;
+    called.match.seats[1].called = true;
+    outcome = called.play({pause(3), shows("blames suspect"), tap(key::kReturn), shows("of you knows."),
+                           tap(key::kReturn), shows("remarks \"remark "), tap(key::kReturn), test::leave()});
+    CHECK(outcome == Outcome::kLeave && !called.match.seats[1].called);
+    // Unless Comments is off.
+    WithComputers quiet(tmp);
+    quiet.desk.menus().setTicked(Command::kComments, false);
+    quiet.match.seats[1].place = 175;
+    quiet.match.seats[1].called = true;
+    quiet.match.seats[2].place = 175;
+    quiet.match.seats[2].called = true;
+    outcome = quiet.play({pause(3), shows("blames suspect"), tap(key::kReturn), shows("of you knows."),
+                          tap(key::kReturn), pause(3), shows("suspect 2"), shows("blames suspect"), test::leave()});
+    CHECK(outcome == Outcome::kLeave && quiet.match.history.size() == 2);
+}
+
+void testComputerSnooping(const std::filesystem::path &tmp) {
+    // The one way from 165 is to where they can; only a person is told.
+    for (const bool person : {true, false}) {
+        WithComputers table(tmp);
+        table.match.seats[1].place = 165;
+        std::vector<test::Step> steps = {pause(4)};
+        if (person)
+            steps.insert(steps.end(), {shows("suspect 1 peeks"), shows("at suspect 0."), tap(key::kReturn)});
+        else // whose cards are fewer to know of
+            table.match.seats[0].cards.clear();
+        steps.insert(steps.end(), {pause(1), test::leave()});
+        CHECK(table.play(steps) == Outcome::kLeave && table.match.seats[1].place != 165);
+    }
+}
+
 } // namespace
 
 static const test::Suite kSuite("cluemd.unit.turns", {
@@ -287,4 +354,6 @@ static const test::Suite kSuite("cluemd.unit.turns", {
                                                          {"accusing", testAccusing},
                                                          {"notes and cards", testNotesAndCards},
                                                          {"stopping behind", testStoppingBehind},
+                                                         {"computers", testComputers},
+                                                         {"a computer snooping", testComputerSnooping},
                                                      });

@@ -1,4 +1,4 @@
-# Clue: Master Detective: playing, for people
+# Clue: Master Detective: playing
 
 > **Status:** done · **Code:** `src/engines/cluemd/game/`, `src/engines/cluemd/ui/` · **Checked against:** the original running, and its code · **Confidence:** confirmed unless marked
 
@@ -9,7 +9,8 @@ weapons. The players walk round the house by the dice, suggest who, where and
 with what, and see each other's cards, until one of them accuses rightly.
 Everybody plays at the same computer, in turn.
 
-This page is about people's turns. The computer players aren't worked out yet.
+What the computer players do in their turns is on
+[a page of their own](computers.md).
 
 ## How it works
 
@@ -119,7 +120,8 @@ since their last turn: that's offered before they move. By 0649:0961:
    while the button is held on it. All of them get an `X` in the player's
    notes, even those not looked at.
 4. The suspect is brought to the room, whether anybody plays them or not.
-5. If nobody had a card, an alert says so.
+5. If nobody had a card, an alert says so. After a computer player's
+   suggestion one always comes, with the names of those who had.
 
 ### Snooping
 
@@ -167,6 +169,19 @@ By 0392:0006, with places from ds:0469:
 
 Each suggestion and accusation is kept, with who answered, for *Print Game*
 *(from the code)* (0649:000a). There's room for 100.
+
+### Computer players' turns
+
+The same, with nobody to wait for:
+
+- **No alert** says that it's their turn, but one does say it if they start the
+  game.
+- **The Play menu** is grey but for its tick, which is on.
+- **Their way** counts the dice down, a frame for each step, but no dots show
+  before they walk it (06f5:2672).
+- **What they do,** alerts say: suggesting, accusing, snooping at a person, and
+  [remarks](computers.md#comments). Each waits for *[ Ok ]*.
+- **When one wins,** the ending comes without the alert after it.
 
 ## In Reluva
 

@@ -34,6 +34,12 @@ constexpr const char *kCluemdWrong = "[0][|It is not.][Ok]";
 constexpr const char *kCluemdReplyByHand = "|picks a card.][Ok]";
 constexpr const char *kCluemdNobody = "Not one|";
 constexpr const char *kCluemdPassedCard = "of you knows.][Ok]";
+constexpr const char *kCluemdSnoops = " peeks|at ";
+constexpr const char *kCluemdSuggests = "|blames ";
+constexpr const char *kCluemdInThe = "|inside ";
+constexpr const char *kCluemdWithThe = "|using ";
+constexpr const char *kCluemdAccuses = "|knows: ";
+constexpr const char *kCluemdSaid = "|remarks \"";
 constexpr const char *kCluemdCongratulations = "[0][|Well done|";
 constexpr const char *kCluemdSolved = "|It is indeed.][Ok]";
 inline std::string cluemdMessage(int i) {
@@ -66,10 +72,22 @@ inline std::string cluemdMessage(int i) {
         return kCluemdNobody;
     case 23:
         return kCluemdPassedCard;
+    case 24:
+        return kCluemdSnoops;
+    case 25:
+        return kCluemdSuggests;
+    case 26:
+        return kCluemdInThe;
+    case 27:
+        return kCluemdWithThe;
+    case 28:
+        return kCluemdAccuses;
     case 37:
         return kCluemdCongratulations;
     case 38:
         return kCluemdSolved;
+    case 40:
+        return kCluemdSaid;
     default:
         return "message " + std::to_string(i);
     }

@@ -1,8 +1,8 @@
 # The Clue: Master Detective engine
 
-Plays the DOS game of 1989, rewritten, from the player's copy. People can play
-each other at one computer; the computer can't play yet. It's for this one
-game. Engine id `cluemd`, in `src/engines/cluemd/`.
+Plays the DOS game of 1989, rewritten, from the player's copy: people at one
+computer, computer players, or both. It's for this one game. Engine id
+`cluemd`, in `src/engines/cluemd/`.
 
 It isn't [Clue: Murder at Boddy Mansion](../clue/README.md), the Windows game
 of 1998, which has an engine of its own.
@@ -11,7 +11,7 @@ of 1998, which has an engine of its own.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| Clue: Master Detective | `cluemd` | Virgin Mastertronic (Leisure Genius), 1989 | DOS | English | Playable by 3 to 10 people at one computer; no computer players or saves yet |
+| Clue: Master Detective | `cluemd` | Virgin Mastertronic (Leisure Genius), 1989 | DOS | English | Playable by 3 to 10 people and computer players; no saves yet |
 
 Another release for DOS is taken as *unknown release*, by its files' names.
 The Amiga, Atari ST, Apple II and Commodore 64 versions are other programs,
@@ -25,12 +25,14 @@ which this doesn't run.
   the figures, the font, the text and the board.
 - It starts: the title, the two scenes in the study, the four menus, and
   the choice of who plays which suspect.
-- 3 to 10 people can play it to the end: the dice and the way across the
-  board, the rooms and the secret passages, suggesting, snooping, accusing,
+- 3 to 10 can play it to the end, people or computer players: the dice and
+  the way across the board, the rooms and the secret passages, suggesting, snooping, accusing,
   the notes and the cards, and how the murder was done
   ([playing.md](systems/playing.md)).
-- Computer players, saving, loading and printing aren't done yet: the game
-  says so when they're chosen. There's no sound yet either. What comes next:
+- The computer players play as the original's do, draw for draw
+  ([computers.md](systems/computers.md)).
+- Saving, loading and printing aren't done yet: the game says so when they're
+  chosen. There's no sound yet either. What comes next:
   [PLAN.md](PLAN.md).
 
 ## Using it
@@ -45,11 +47,14 @@ installed to (`\CLUE`), or the floppies' files copied into one folder.
 - **The mouse** does everything, but for typing names. A press, Enter or
   Escape cuts each scene of the opening, a walk into a room and the ending
   short.
-- **To play:** choose who plays by a click under each suspect's card, then
-  *[ Start ]*. Click each step of the way, then the dice to walk it. The Play
+- **To play:** choose who plays by clicks under each suspect's card, a person
+  or *Comp 1* to *3*, then *[ Start ]*. Click each step of the way, then the dice to walk it. The Play
   menu has the notes, the cards and *Accuse*.
 - **Random Numbers,** in the game's options: Reluva's own, or the original's,
   which give the same few games again and again.
+- **Computer Players' Levels,** there too: *Comp 1* to *3* play all alike, as in
+  the original, or differently
+  ([computers.md](systems/computers.md#the-levels)).
 - **A controller** can move the pointer: Game Controls, in the launcher.
 - **To see its files,** run `reluva-viewer` on the folder. Tab goes to the
   next page, Escape leaves, and each page lists its own keys.
@@ -67,6 +72,7 @@ installed to (`\CLUE`), or the floppies' files copied into one folder.
 | [formats/saves.md](formats/saves.md) | The saved game |
 | [systems/interface.md](systems/interface.md) | The opening, the menus, the alerts and the choice of players |
 | [systems/playing.md](systems/playing.md) | The rules, the turns and their screens |
+| [systems/computers.md](systems/computers.md) | The computer players: what they work out, and what they do |
 | [research/](research/README.md) | Working notes: the programs, by address |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
@@ -80,7 +86,7 @@ installed to (`\CLUE`), or the floppies' files copied into one folder.
 | `cluemd.cpp` | The `MetaEngine`, and the `Engine` |
 | `detection.cpp` | Recognising the game, and checking its files |
 | `formats/` | Reading the pictures, the font, the text, the board and the pointers |
-| `game/` | The game from start to end: its rules, its random numbers, its players, and its files, loaded from its folder |
+| `game/` | The game from start to end: its rules, its random numbers, its players, what the computer's know and do, and its files, loaded from its folder |
 | `render/` | The screen, and drawing on it |
 | `ui/` | The pointer and input, the menus, the alerts, and every screen of the game |
 | `pages/` | The data viewer's pages |

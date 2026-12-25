@@ -11,8 +11,10 @@
 #include <array>
 #include <cstdint>
 #include <deque>
+#include <functional>
 #include <map>
 #include <string>
+#include <string_view>
 
 // What the game shows on and hears from
 // (docs/engines/cluemd/systems/interface.md).
@@ -47,6 +49,9 @@ class Stage {
 public:
     /** `system` and `data` have to outlive it; `settings` are GameTarget's. */
     Stage(System &system, const GameData &data, const std::map<std::string, std::string> &settings);
+
+    /** What answers the alerts instead of the player, for tools that play without one. */
+    std::function<int(std::string_view)> answerAlerts;
 
     /** What's shown, from the next show() or next(). */
     Canvas &canvas() { return _canvas; }

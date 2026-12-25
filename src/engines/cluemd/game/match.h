@@ -25,6 +25,7 @@ struct Theory {
     uint8_t suspect = 0;
     uint8_t weapon = 0;
     bool operator==(const Theory &) const = default;
+    std::array<uint8_t, 3> cards() const { return {room, suspect, weapon}; }
     bool names(uint8_t card) const { return card == room || card == suspect || card == weapon; }
 };
 
@@ -51,10 +52,11 @@ struct Seat {
     void mark(uint8_t card, char mark) { notes.at(size_t(card - kFirstRoomCard)) = mark; }
 };
 
-/** A player who can answer a suggestion, and the cards that would. */
+/** A player who can answer a suggestion. */
 struct Answer {
     int who = 0;
-    std::vector<uint8_t> cards;
+    std::vector<uint8_t> cards; ///< Those of theirs that would.
+    uint8_t shown = 0;          ///< The one they do it with: the first, unless they choose another.
 };
 
 /** Something said, for the game's history: a suggestion, or an accusation. */
@@ -68,8 +70,10 @@ struct Said {
 /** One game, from the deal until someone knows. */
 class Match {
 public:
-    /** Deals, and chooses who begins. `board` has to outlive it; someone has to play. */
+    /** Deals. `board` has to outlive it; someone has to play. */
     Match(const Board &board, const Players &players, Chance &chance);
+    /** Chooses who begins. */
+    void begin(Chance &chance);
 
     std::array<Seat, kSuspects> seats;
     int current = 0; ///< Whose turn it is.

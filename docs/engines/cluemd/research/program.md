@@ -50,8 +50,24 @@ For each room, ds:320a has two bytes: its first sound, and how many there
 are to choose from, or 0 for no sound *(from the code)*.
 
 A player's record is 0162 bytes, from ds:371e: flags at 0 (0200 out, 0400 a
-computer, 0100 *Auto Reply*, 0080 brought to a room by a suggestion), the place
-at 2, how many cards at 4, the cards at 6, the notes at 0f, the name at 0159.
+computer, 0100 *Auto Reply*, 0080 brought to a room by a suggestion; bits 13 to
+15 who plays it, 0 to 4; bits 11 and 12 the level that's read but never set),
+the place at 2, how many cards at 4, the cards at 6, the notes at 0f, the name
+at 0159. A computer player's notes are 11 rows of 30 bytes
+([computers.md](../systems/computers.md#what-it-knows)).
+
+Before the players, from ds:3702:
+
+| Address | What |
+|---|---|
+| ds:3702 | Flags: 8000 *Comments*, 4000 *Fast Game*, 2000 the dice are shown, 1000 *SUGGEST*, 0800 *NEXT PLAYER* |
+| ds:3704 | Whose turn it is |
+| ds:3706 | The solution: the room, the suspect, the weapon |
+| ds:3709 | The two dice, then the steps left of the throw |
+| ds:370d, ds:370f | How many steps are chosen, and how many walked |
+
+What the computer players last had to say is at ds:32ae, its weight, and
+ds:32af, who. The levels' three numbers are at ds:182a.
 
 Three lists give the order the printed notes are in: suspects at ds:2f9a,
 weapons at ds:2fa4, rooms at ds:2fac *(inferred)*.

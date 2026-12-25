@@ -1,0 +1,15 @@
+release: Clue: Master Detective (English) (en, dos)
+three: 61a63b307bfdb81b | solved
+ten: 766191545bfd0944 | solved
+levels: 55cdf451250378f2 | solved
+endless: 1f19e102b22ee445 | not solved
+play: 733dfe161d1c12b4
+alert0.png: 862127d597187d14
+alert1.png: d8101285d3276052
+alert2.png: 098b43fbf154e902
+alert3.png: 89866f73f0c3d8cc
+alert4.png: a5d2c2d6cfe4ddb7
+alert5.png: 0692cb6e3cd24de6
+alert6.png: a1bcba3bd875ee0b
+alert7.png: f295c886ab2be8a1
+alert8.png: dd911c25e1a8e9a7

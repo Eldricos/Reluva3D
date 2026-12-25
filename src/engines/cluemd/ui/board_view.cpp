@@ -35,6 +35,10 @@ void BoardView::token(int number, int position) {
 void BoardView::drawDice() {
     piece(kDicePanel, kDiceAt.x, kDiceAt.y);
     piece(kRollingDice + 4, kDiceAt.x + kRollingFrom.x, kDiceAt.y + kRollingFrom.y);
+    drawNumbers();
+}
+
+void BoardView::drawNumbers() {
     const Dice dice = _match.walk.dice();
     piece(kDiceNumber + dice.first, kDiceAt.x + kFirstNumberFrom.x, kDiceAt.y + kFirstNumberFrom.y);
     piece(kDiceNumber + dice.second, kDiceAt.x + kSecondNumberFrom.x, kDiceAt.y + kSecondNumberFrom.y);

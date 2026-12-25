@@ -26,18 +26,19 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## Not yet as the original
 
-- **Computer players:** *[ Start ]* says that only people can play, if one is
-  chosen. What's next: [PLAN.md](PLAN.md).
 - **Saving, loading and printing**, in the menus, say that Reluva can't do
-  them yet. After the ending, the original asks whether to print the game;
+  them yet ([PLAN.md](PLAN.md)). After the ending, the original asks whether to print the game;
   Reluva doesn't yet.
 - **The bell,** the only sound the game makes, isn't there yet. So *Sounds*
-  does nothing, and neither does *Comments*, which is for computer players.
+  does nothing.
 - **The picture's shape.** A monitor of the time stretched the 320 by 200
   pixels over a screen of 4 by 3, so each was a fifth taller than wide.
   Reluva shows them square.
 
 ## Additions outside the game
 
+- *Computer Players' Levels*, in the game's options: *Comp 1*, *2* and *3* play
+  all alike, as in the original, which never tells them their level; or by it
+  ([computers.md](systems/computers.md#the-levels)).
 - *Verify Game Files*: [files.md](formats/files.md#in-reluva).
 - The data viewer, `reluva-viewer` ([README.md](README.md#using-it)).

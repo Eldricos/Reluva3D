@@ -48,9 +48,8 @@ void engineTest(const std::filesystem::path &tmp) {
     target.savePath = tmp / "saves";
 
     // The opening cut short, two suspects given players and a third one's
-    // kind gone all the way round; not enough to start until a third plays,
-    // and not yet with a computer. Then a new game from the menu, a look at
-    // About, and out by Quit.
+    // kind gone all the way round; not enough to start. Then a new game from
+    // the menu, a look at About, and out by Quit.
     const auto play = [&](const std::string &name, std::vector<test::Step> steps) {
         test::PressingSystem sys;
         sys.steps = std::move(steps);
@@ -63,8 +62,7 @@ void engineTest(const std::filesystem::path &tmp) {
     for (const int x : {0, 70, 70, 130, 130, 130, 130, 130})
         steps.push_back(click(x, 75));
     steps.insert(steps.end(),
-                 {click(150, 100), tap(key::kReturn), click(200, 170), click(150, 100),
-                  shows("Reluva's computer players"), tap(key::kReturn), click(84, 3), click(84, 20), tap(key::kReturn),
+                 {click(150, 100), tap(key::kReturn), click(200, 170), click(84, 3), click(84, 20), tap(key::kReturn),
                   click(12, 3), click(12, 20), click(150, 180), click(84, 3), click(84, 50), tap(key::kReturn)});
     play("play", std::move(steps));
     play("closed", {test::leave()});
@@ -97,6 +95,17 @@ void engineTest(const std::filesystem::path &tmp) {
                  {shows("goes first."), tap(key::kReturn), pause(5), click(230, 3), click(230, 36), test::leave()});
     target.settings = {{"seed", "7"}};
     play("reluva-numbers", std::move(steps));
+
+    // Computer players by themselves, one of each level, for a while.
+    steps = {tap(key::kEscape), tap(key::kReturn), tap(key::kReturn), tap(key::kReturn)};
+    for (const int x : {0, 0, 70, 70, 70, 130, 130, 130, 130, 150})
+        steps.push_back(click(x, x == 150 ? 100 : 75));
+    steps.push_back(shows("goes first."));
+    for (int i = 0; i < 10; ++i)
+        steps.insert(steps.end(), {tap(key::kReturn), pause(4)});
+    steps.push_back(test::leave());
+    target.settings = {{"random_numbers", "original"}, {"seed", "7"}, {"computer_levels", "three"}};
+    play("computers", std::move(steps));
 
     // Every page of the viewer, with something chosen on each.
     if (const MetaViewer *viewer = findViewer("cluemd")) {

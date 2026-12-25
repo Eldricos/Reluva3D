@@ -37,7 +37,8 @@ struct Alert {
 
 /**
  * Shows an alert until it's answered, then the screen as it was: a button's
- * number from 1, which Enter makes 1, or 0 for Escape or on leaving.
+ * number from 1, which Enter makes 1, or 0 for Escape or on leaving. If the
+ * stage has someone to answer for the player, nothing is shown.
  */
 int ask(Stage &stage, std::string_view written);
 

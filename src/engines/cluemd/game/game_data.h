@@ -66,11 +66,17 @@ enum class Message : uint8_t {
     kStartsGame = 17,    ///< Follows a player's name.
     kYourTurn = 18,      ///< Follows a player's name.
     kWrong = 19,
-    kReplyByHand = 21, ///< Follows a player's name.
-    kNobody = 22,      ///< Comes before kPassedCard.
-    kPassedCard = 23,
+    kReplyByHand = 21,     ///< Follows a player's name.
+    kNobody = 22,          ///< Comes before kPassedCard.
+    kPassedCard = 23,      ///< So do the names of those who did, in lines of their own.
+    kSnoops = 24,          ///< Comes between two players' names.
+    kSuggests = 25,        ///< Follows a player's name; then come the suspect's,
+    kInThe = 26,           ///< and the room's after this,
+    kWithThe = 27,         ///< and the weapon's after this.
+    kAccuses = 28,         ///< As kSuggests.
     kCongratulations = 37, ///< Comes before a player's name.
     kSolved = 38,          ///< Follows it.
+    kSaid = 40,            ///< Follows a player's name; then comes what they said.
 };
 constexpr size_t kMessages = 45;
 /** The message; loadGame has made sure there is one. */

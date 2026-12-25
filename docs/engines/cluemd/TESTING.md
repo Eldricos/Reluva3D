@@ -10,19 +10,21 @@ files):
 | Suite | What it checks |
 |---|---|
 | `cluemd.unit.canvas` | Letters, frames and boxes in the screen's cells, and off its edges |
+| `cluemd.unit.computers` | The computer players on a small board: what follows from what they know, what they learn from suggestions with none, some or three answers, where they go, what they suggest at both kinds of levels, snooping, and what they say |
 | `cluemd.unit.detection` | Recognising a made-up install, its names in either case; that no other engine takes its folder, nor it the 1998 Clue's; and Verify Game Files naming what's missing, damaged or cut short |
 | `cluemd.unit.match` | The rules without a screen: both kinds of random numbers, a deal the same as the original's, every card dealt once, the way across a small board, who can answer, and whose turn is next |
 | `cluemd.unit.pictures` | The screens, the cards, the figures with each suspect's colours, and the font, for EGA and CGA; files too short, and lines too long |
 | `cluemd.unit.program_data` | The text, the menus, the board, its small pictures and the pointers found in a made-up program; and programs with a wrong byte, refused or read but never crashing |
 | `cluemd.unit.screens` | The alerts, their layout and every way to answer them; the menus and what each command does; the pointer; players chosen and names typed, with keys bound to the pointer too |
-| `cluemd.unit.turns` | Turns on the screen: moving, suggesting, replying by hand, nobody answering, snooping, accusing rightly and wrongly, the notes and the cards, and stopping behind somebody |
+| `cluemd.unit.turns` | Turns on the screen: moving, suggesting, replying by hand, nobody answering, snooping, accusing rightly and wrongly, the notes and the cards, stopping behind somebody, and computer players' turns between people's |
 
 ### The basic engine test
 
 `cluemd.engine` (`tests/engines/cluemd/engine.cpp`), without the game's
 files: a made-up install is found and played by mouse and keyboard, from the
 title to *Quit*, against its record (`data/engine-record.txt`). Then a game is
-played to its solution, by the original's random numbers. Every page of the
+played to its solution, by the original's random numbers, and another between
+computer players for some turns. Every page of the
 data viewer is shown too, with keys and clicks.
 
 ### The game-files test
@@ -37,6 +39,7 @@ RELUVA_CLUEMD=/path/to/clue ctest --test-dir build -R '^cluemd\.gamedata' --outp
 | `data` | Reads every picture for EGA and CGA, the font, the pointers, the board's small pictures, the text and the board, and compares their checksums |
 | `play` | Goes from the title to the choice of players and to *Quit*, and compares a picture of each scene, menu and alert |
 | `game` | Plays a game for three people to its end, by the original's random numbers, and compares 28 pictures of it |
+| `computers` | Plays four games between computer players, by the original's random numbers, and compares all that's said and known in them; and pictures of a fifth, to its end |
 | `viewer` | Draws each of the data viewer's pages |
 
 ### What the automated checks don't cover
@@ -59,8 +62,16 @@ reluva-tool cluemd play /path/to/clue shots wait:16500 click:90,3 move:90,28 sho
 `set:random_numbers=original set:seed=7`, before the steps, gives the deals
 and the dice of the original started at 7 hundredths of a second.
 
-[deal.py](../../../tools/cluemd-re/README.md#running-the-code-emu) compares
-Reluva's deals with those of the original's own code.
+[deal.py and computers.py](../../../tools/cluemd-re/README.md#running-the-code-emu)
+compare Reluva's deals, and whole games between computer players, with those
+of the original's own code.
+
+`reluva-tool cluemd games` plays as many games between computer players as
+asked, by either random numbers, and counts who won and how long they took:
+
+```sh
+reluva-tool cluemd games /path/to/clue 1000 1113330000 fast levels
+```
 
 ## A playthrough by hand
 
@@ -85,6 +96,10 @@ Reluva's deals with those of the original's own code.
 - [ ] Accuse wrongly, then with another player rightly, and see how it was
       done. (With *Random Numbers* set to the original's, play until the
       notes tell.)
+- [ ] Play a game with two computer players: they roll, walk, suggest and say
+      who passed a card, each alert waits for you, and the Play menu is
+      grey until your turn. Options → Comments stops their remarks.
+- [ ] Play one until a computer player accuses: it shows how it was done.
 - [ ] File → Quit goes back to the launcher.
 - [ ] Switch to another window during the title: it's paused until you're
       back.
@@ -99,3 +114,4 @@ Reluva's deals with those of the original's own code.
 | 2026-12-25 | English | Linux, on a virtual screen | The data viewer in its window: Tab, the arrows on the Cards page, and Escape. Every page by `reluva-tool`, looked at. Not checked: the mouse in its window |
 | 2026-12-25 | English | Linux, on a virtual screen | The game in its window, by mouse and keyboard: the opening cut short, a name typed, a menu, *Quit*, and the pause as the window lost the focus. Not checked: a controller, and a real screen |
 | 2026-12-25 | English | Linux, without a window | 16 games for three people, beside the original in DOSBox ([playing.md](systems/playing.md#sources-and-checks)); and 24 games of random clicks and keys with the compiler's memory checks, nothing found. Also in its window, on a virtual screen: a turn with the walk into a room, a suggestion and the notes, and *Quit*. Not checked: a whole game by hand, and *Random Numbers* chosen in the launcher |
+| 2026-12-25 | English | Linux, without a window | 7 games with computer players, beside the original in DOSBox, and 800 whole ones beside its code ([computers.md](systems/computers.md#sources-and-checks)); 13,800 more by `reluva-tool cluemd games`; and 24 games of random clicks and keys with the compiler's memory checks, nothing found. Also in its window, on a virtual screen: some turns with two computer players, and *Quit*. Not checked: a whole game by hand, and *Computer Players' Levels* chosen in the launcher |

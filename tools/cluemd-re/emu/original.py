@@ -37,7 +37,7 @@ class Original:
         self.uc.mem_map(0, 0x110000)
         self.uc.mem_write(LOADED * 16, bytes(image))
 
-    def call(self, segment, offset, *words):
+    def call(self, segment, offset, *words, count=2000000):
         """Calls a far function with 16-bit arguments; what it leaves in AX."""
         stack = struct.pack("<HH", 0, RETURN) + struct.pack("<%dH" % len(words), *words)
         sp = 0xF000 - len(stack)
@@ -50,7 +50,7 @@ class Original:
             (x86.UC_X86_REG_CS, LOADED + segment),
         ):
             self.uc.reg_write(register, value)
-        self.uc.emu_start((LOADED + segment) * 16 + offset, RETURN * 16, count=2000000)
+        self.uc.emu_start((LOADED + segment) * 16 + offset, RETURN * 16, count=count)
         if self.uc.reg_read(x86.UC_X86_REG_CS) != RETURN:
             raise RuntimeError("%04x:%04x didn't return" % (segment, offset))
         return self.uc.reg_read(x86.UC_X86_REG_AX)

@@ -62,15 +62,17 @@ commit or more on `engine/cluemd-new-engine`.
      notes, the cards, the history, being out, the ending.
    - Several people at one computer, each seeing only their own cards.
    - *Fast Game*, and the original's random numbers as an option.
-5. **The computer players** (next).
-   - The three levels, each function checked against the original's own
-     ([How it's checked](#how-its-checked)).
-   - Thousands of whole games played by a `reluva-tool` command.
-6. **The rest.**
+5. **The computer players** (done).
+   - What they work out, where they go, what they suggest and what they say
+     ([computers.md](systems/computers.md)).
+   - The three levels, which the original has but never uses, as an option.
+   - Whole games compared with those of the original's own code, and thousands
+     played by a `reluva-tool` command.
+6. **The rest** (next).
    - Saved games, the original's layout byte for byte.
    - *Print Note* and *Print Game* write a text file, as today's computers
      have no printer port. The game's end asks about it too.
-   - The bell, *Comments* and *Sounds*; the CGA look, and the picture as tall
+   - The bell, and *Sounds*; the CGA look, and the picture as tall
      as a monitor of the time showed it.
 7. **The launcher, and a playthrough.**
    - Whatever is left of [its checklist](#the-launcher), the basic engine
@@ -83,8 +85,8 @@ commit or more on `engine/cluemd-new-engine`.
   `EGACLUE.EXE` in an emulator (Unicorn, as for
   [Clue](../clue/REVERSE_ENGINEERING.md#running-the-code)) and calls one
   of its functions, given the same state and random numbers as Reluva's.
-  The random numbers, the dealing and the ways are checked so, none
-  different. The computer players are to be.
+  The random numbers, the dealing, the ways and whole games between
+  computer players are checked so, none different.
 - **Against the original running**, in DOSBox: screens compared pixel by
   pixel, and timings by its ticks.
 - **By the tests** every engine has, on data the tests make.
@@ -103,7 +105,7 @@ The scripts and what they need stay outside Reluva; players need neither.
 | Game Controls | Done: the pointer, its button, Escape and Enter, by the shared `AdventurePointer` (`src/common/adventure_pointer.h`). Later, an action for each menu command worth a key |
 | The game's own controls | `kLauncherOnly`: it has no controls menu |
 | Import, Discs Needed, Missing Content | None, as said under [Goal](#goal) |
-| Options | *Random Numbers* done; *Graphics* (EGA, CGA) later |
+| Options | *Random Numbers* and *Computer Players' Levels* done; *Graphics* (EGA, CGA) later |
 | Documents | None in this copy |
 | Players | One set of controls: people take turns |
 | Continue Game | Yes, from the saved game |
@@ -122,6 +124,7 @@ for the random numbers.
 | 2026-12-25 | Draw random numbers by `common/random.h`, with the original's as an option and for the checks | With the original's, a player soon meets the same deals again ([program.md](research/program.md#the-random-numbers)) |
 | 2026-12-25 | EGA first; CGA in phase 6 as an option; no Tandy | EGA is the fullest. CGA has drawings of its own, all read already. The Tandy's pictures are EGA's |
 | 2026-12-25 | No importing | The owner's choice: the game came on floppies |
+| 2026-12-25 | The computer players' levels all alike, as in the original, and used by an option (proposed) | The game never tells its computer players their level. Told, *Comp 3* wins no more often than *Comp 1* ([computers.md](systems/computers.md#the-levels)), so there's nothing better to give by default |
 
 ### Approach
 
@@ -138,8 +141,6 @@ if several more DOS games were planned.
 
 ### Risks
 
-- **The computer players** are the largest part and the least known. They
-  come after the game works for people, so they hold nothing else up.
 - **Other pressings** may keep their text and board elsewhere in the
   program. They're looked for by their shape, not by fixed addresses, and a
   program where they aren't found is reported as such.

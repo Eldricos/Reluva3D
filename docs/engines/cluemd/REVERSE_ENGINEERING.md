@@ -42,6 +42,13 @@ No source code of the game, and no other project's reading of it, was used.
   5,000, none different from the rule written down. Then its dealing, and
   where a player may step
   ([playing.md](systems/playing.md#sources-and-checks)).
+- **Whole games between computer players** run in the same emulator, with what
+  draws, waits and makes sounds left out. Every alert is kept, with where
+  everybody is and what each computer player knows. Compared with Reluva's, line
+  by line, the first difference shows what was read wrongly
+  ([computers.md](systems/computers.md#sources-and-checks)). That caught two
+  mistakes: that they work things out before the game starts, and forget what
+  they'd say of it.
 - **The turns** were read from the code, by a script that turns each function
   into plain expressions, then played beside the game. For that, a copy of the
   unpacked program was changed to start its random numbers from a chosen
@@ -71,6 +78,8 @@ No source code of the game, and no other project's reading of it, was used.
 | `page` | Draws one of the data viewer's pages as a PNG |
 | `play` | Plays the game without a window, a step at a time, and keeps its screens as PNGs |
 | `deal` | Prints the original's deal, who begins and their throw, for a hundredth of a second it's started at |
+| `game` | Plays a game between computer players, and prints all that's said, with where everybody is and a checksum of what they know |
+| `games` | Plays many of them, and counts who won and how long they took |
 
 `reluva-tool dos-info` unpacks any of the three programs
 ([dos-programs.md](../../common/dos-programs.md)).

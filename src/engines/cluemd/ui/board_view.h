@@ -22,6 +22,8 @@ public:
     ///@}
 
     void draw();
+    /** Draws what's left of the dice over whatever is there. */
+    void drawNumbers();
     /** The place at a pixel, which may be one of the panels; -1 if there's none. */
     int placeAt(Point pixel) const;
 

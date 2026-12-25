@@ -15,7 +15,10 @@ Match::Match(const Board &board, const Players &players, Chance &chance) : _boar
         seats[i].notes.fill(kNoMark);
     }
     deal(chance);
-    // Whoever is next after a suspect drawn from all ten (04b9:0793).
+}
+
+// Whoever is next after a suspect drawn from all ten (04b9:0793).
+void Match::begin(Chance &chance) {
     current = chance.below(kSuspects);
     next();
 }
@@ -90,12 +93,14 @@ std::vector<Answer> Match::answers(const Theory &theory) const {
     for (int who = 0; who < kSuspects; ++who) {
         if (who == current)
             continue;
-        Answer answer{who, {}};
+        Answer answer{who, {}, 0};
         for (const uint8_t card : seats[size_t(who)].cards)
             if (theory.names(card))
                 answer.cards.push_back(card);
-        if (!answer.cards.empty())
-            out.push_back(std::move(answer));
+        if (answer.cards.empty())
+            continue;
+        answer.shown = answer.cards.front();
+        out.push_back(std::move(answer));
     }
     return out;
 }

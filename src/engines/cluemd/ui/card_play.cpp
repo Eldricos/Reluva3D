@@ -70,21 +70,29 @@ Outcome chooseAccusation(Desk &desk, Theory &theory) {
     return outcome;
 }
 
-// 0649:01a7, then 0392:0781.
+// 0649:01a7.
+Outcome chooseReplies(Desk &desk, const Match &match, std::vector<Answer> &answers) {
+    const GameText &text = desk.data().program.text;
+    for (Answer &answer : answers) {
+        if (match.seats[size_t(answer.who)].autoReply || answer.cards.size() < 2)
+            continue;
+        ask(desk.stage(), "[0][|" + nameOf(text, match, answer.who) + message(text, Message::kReplyByHand));
+        CardTable table(desk, Layout::kTen, answer.cards);
+        table.draw(false);
+        int chosen = 0;
+        if (const Outcome outcome = table.choose(chosen); outcome != Outcome::kGoOn)
+            return outcome;
+        answer.shown = answer.cards[size_t(chosen)];
+    }
+    return Outcome::kGoOn;
+}
+
+// 0392:0781.
 Outcome showAnswers(Desk &desk, Match &match, const std::vector<Answer> &answers) {
     const GameText &text = desk.data().program.text;
     std::vector<uint8_t> shown;
-    for (const Answer &answer : answers) {
-        int chosen = 0;
-        if (!match.seats[size_t(answer.who)].autoReply && answer.cards.size() > 1) {
-            ask(desk.stage(), "[0][|" + nameOf(text, match, answer.who) + message(text, Message::kReplyByHand));
-            CardTable table(desk, Layout::kTen, answer.cards);
-            table.draw(false);
-            if (const Outcome outcome = table.choose(chosen); outcome != Outcome::kGoOn)
-                return outcome;
-        }
-        shown.push_back(answer.cards[size_t(chosen)]);
-    }
+    for (const Answer &answer : answers)
+        shown.push_back(answer.shown);
 
     constexpr int kNameColumns[] = {0, 13, 26}; // ds:04d9
     constexpr int kNameRow = 10;

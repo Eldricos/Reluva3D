@@ -67,6 +67,8 @@ int Alert::buttonAt(Point pixel) const {
 }
 
 int ask(Stage &stage, std::string_view written) {
+    if (stage.answerAlerts)
+        return stage.answerAlerts(written);
     const Alert alert(written);
     const Surface behind = stage.canvas().surface();
     alert.draw(stage.canvas());

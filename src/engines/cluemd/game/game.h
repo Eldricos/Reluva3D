@@ -13,6 +13,9 @@ namespace reluva::cluemd {
 constexpr const char *kRandomNumbers = "random_numbers"; ///< kReluvaNumbers, or kOriginalNumbers.
 constexpr const char *kReluvaNumbers = "reluva";
 constexpr const char *kOriginalNumbers = "original";
+constexpr const char *kComputerLevels = "computer_levels"; ///< kOneLevel, or kThreeLevels.
+constexpr const char *kOneLevel = "one";
+constexpr const char *kThreeLevels = "three";
 constexpr const char *kSeed = "seed"; ///< A number to start them from, for tests; otherwise it's a new one each time.
 ///@}
 

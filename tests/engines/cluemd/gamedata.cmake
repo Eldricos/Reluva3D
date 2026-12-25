@@ -50,11 +50,11 @@ if(STEP STREQUAL "play")
         # Who plays, a name, an introduction, and the questions.
         click:160,100 shot:too-few key:enter click:30,75 click:90,75 click:90,75 click:290,170 click:290,170
         click:290,170 click:90,83 type:Reluva shot:typing key:backspace key:enter shot:chosen click:160,40
-        shot:introduction click:160,116 click:90,3 click:90,20 shot:new-game key:enter click:160,100
-        shot:no-computers key:enter click:90,3 click:90,52 shot:quit key:enter)
+        shot:introduction click:160,116 click:90,3 click:90,20 shot:new-game key:enter
+        click:90,3 click:90,52 shot:quit key:enter)
     record_run(play "" cluemd play "${game_dir}" "${dir}" ${steps})
     foreach(shot title alive dark dead players menu-clue about menu-file menu-options menu-play arrow too-few typing
-            chosen introduction new-game no-computers quit)
+            chosen introduction new-game quit)
         record_file(${shot}.png "${dir}/${shot}.png")
     endforeach()
 endif()
@@ -88,6 +88,32 @@ if(STEP STREQUAL "game")
             suggested your-turn called menu accuse accuse-room accuse-weapon wrong snoop-player snoop-card trail
             notes own-cards murderer murder solved again)
         record_file(${shot}.png "${dir}/${shot}.png")
+    endforeach()
+endif()
+
+# Computer players by themselves, by the original's random numbers: four
+# whole games' alerts, with what each player knows, as the original has them
+# (tools/cluemd-re/emu/computers.py); and one of them on the screen.
+if(STEP STREQUAL "computers")
+    set(record "release: ${release}\n")
+    record_run(three "solved" cluemd game "${game_dir}" 7 1230000000 original)
+    record_run(ten "solved" cluemd game "${game_dir}" 3 1111111111 original quiet fast)
+    record_run(levels "solved" cluemd game "${game_dir}" 12 0321032100 original levels)
+    record_run(endless "solved" cluemd game "${game_dir}" 11 1110000000 original)
+    set(dir "${OUTPUT}/computers")
+    set(steps set:random_numbers=original set:seed=76 key:enter key:enter key:enter key:enter wait:500 click:160,4
+        click:160,60)
+    foreach(x 30 30 90 90 150 150)
+        list(APPEND steps click:${x},75)
+    endforeach()
+    list(APPEND steps click:160,100)
+    set(alerts 0 1 2 3 4 5 6 7 8)
+    foreach(alert ${alerts})
+        list(APPEND steps key:enter wait:6000 shot:alert${alert})
+    endforeach()
+    record_run(play "" cluemd play "${game_dir}" "${dir}" ${steps})
+    foreach(alert ${alerts})
+        record_file(alert${alert}.png "${dir}/alert${alert}.png")
     endforeach()
 endif()
 

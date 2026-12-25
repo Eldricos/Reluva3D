@@ -5,6 +5,7 @@
 
 #include "engines/cluemd/detection.h"
 #include "engines/cluemd/game/chance.h"
+#include "engines/cluemd/game/computers.h"
 #include "engines/cluemd/game/game_data.h"
 #include "engines/cluemd/game/match.h"
 #include "engines/cluemd/game/players.h"
@@ -13,7 +14,6 @@
 #include "engines/cluemd/ui/opening.h"
 #include "engines/cluemd/ui/setup_screen.h"
 
-#include <algorithm>
 #include <charconv>
 #include <cstdint>
 #include <map>
@@ -26,23 +26,16 @@ namespace reluva::cluemd {
 
 namespace {
 
-// Reluva's own, in the game's form.
-constexpr const char *kNoComputersYet = "[0][|Reluva's computer players|can't play yet.|Choose only people.][Ok]";
-
-bool hasComputers(const Players &players) {
-    return std::ranges::any_of(players, [](const Player &player) {
-        return player.kind != PlayerKind::kNeutral && player.kind != PlayerKind::kHuman;
-    });
+std::string setting(const std::map<std::string, std::string> &settings, const char *key) {
+    const auto found = settings.find(key);
+    return found == settings.end() ? std::string() : found->second;
 }
 
 Chance startChance(const std::map<std::string, std::string> &settings) {
-    const auto setting = [&](const char *key) {
-        const auto found = settings.find(key);
-        return found == settings.end() ? std::string() : found->second;
-    };
-    const auto kind = setting(kRandomNumbers) == kOriginalNumbers ? Chance::Kind::kOriginal : Chance::Kind::kReluva;
+    const auto kind =
+        setting(settings, kRandomNumbers) == kOriginalNumbers ? Chance::Kind::kOriginal : Chance::Kind::kReluva;
     uint32_t seed = 0;
-    if (const std::string given = setting(kSeed);
+    if (const std::string given = setting(settings, kSeed);
         std::from_chars(given.data(), given.data() + given.size(), seed).ec != std::errc())
         seed = std::random_device{}();
     return {kind, kind == Chance::Kind::kOriginal ? seed % 100 : seed};
@@ -68,16 +61,13 @@ Error play(System &system, const GameTarget &target) {
     Players players;
     SetupScreen setup(desk, players);
     Chance chance = startChance(target.settings);
+    const Levels levels = setting(target.settings, kComputerLevels) == kThreeLevels ? Levels::kThree : Levels::kOne;
     for (Outcome outcome = Outcome::kNewGame; outcome != Outcome::kLeave;) {
         outcome = setup.run();
         if (outcome != Outcome::kGoOn)
             continue;
-        if (hasComputers(players)) {
-            ask(stage, kNoComputersYet);
-            continue;
-        }
         Match match(data.program.board, players, chance);
-        outcome = MatchScreen(desk, match, chance).run();
+        outcome = MatchScreen(desk, match, chance, levels).run();
     }
     return Error::success();
 }
