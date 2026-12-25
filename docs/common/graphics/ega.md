@@ -31,13 +31,21 @@ driven as a CGA one is: bits 0 to 2 are blue, green and red, bit 4 is
 bright, and the other two do nothing. The standard palette is 0 to 7, then
 18h to 1Fh.
 
+## The pixels' shape
+
+A mode of 320 by 200 filled a 4:3 monitor, so its pixels are 1.2 times as tall
+as they are wide, and a picture made for it looks squat in square ones. An
+engine says so with `System::setPixelHeight` before it asks for its picture;
+where the mouse is stays in the picture's own pixels.
+
 ## Sources and checks
 
 - **Confidence:** published, in IBM's Enhanced Graphics Adapter technical
   reference and many books since; the pictures of five games read so are
   right to the eye.
 - **Checked** by `common.unit.ega`, on small planes and every register
-  value a game is known to use.
+  value a game is known to use; the pixels' shape by
+  `common.unit.sdl_picture`.
 
 ## Used by
 

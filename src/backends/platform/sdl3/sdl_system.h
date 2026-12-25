@@ -172,6 +172,7 @@ public:
     /** Recover after a cancelled native modal dialog; also usable by other platform dialogs. */
     void recoverModalInput();
     void setDisplayOptions(const DisplayOptions &options) override;
+    void setPixelHeight(float height) override { _pixelHeight = height; }
     void setFocusPauseScreen(FocusPauseScreen mode) override { _focusScreen = mode; }
     void setFocusPauseAllowed(bool allowed) override { _focusPauseAllowed = allowed; }
     void setFrameLimitAllowed(bool allowed) override {
@@ -204,6 +205,8 @@ private:
     void release3D();
     // The game's picture, width x height, shown as _display says: scaled
     // into the window (and the window sized, if asked).
+    /** From a height as it's shown to one in the picture's own pixels; as it is in 3D. */
+    float pictureY(float y) const { return _shownH ? y * float(_gameH) / float(_shownH) : y; }
     void applyPresentation(int width, int height);
     // The game's cursor (setMouseCursor) made again for how the picture is
     // scaled now: as the system's pointer, or drawn by us (software).
@@ -299,6 +302,8 @@ private:
     SDL_GPUDevice *_gpu = nullptr; // set when _renderer runs on SDL's GPU API, which 3D needs
     std::unique_ptr<SdlGpuRenderer> _renderer3d;
     SDL_Texture *_gameTexture = nullptr;
+    float _pixelHeight = 1; // as the next initGraphics() takes it
+    int _shownH = 0;        // the picture's height as it's shown, in pixels as wide as its own
     int _gameW = 0;
     int _gameH = 0;
     PixelFormat _gameFormat = PixelFormat::kCLUT8;

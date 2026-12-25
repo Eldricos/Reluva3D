@@ -207,6 +207,15 @@ public:
      */
     virtual void setDisplayOptions(const DisplayOptions &options) { (void)options; }
 
+    /**
+     * How many times as tall as they're wide the picture's pixels are shown,
+     * from the next initGraphics() until the game ends: 1.2 for the 320 x
+     * 200 that a monitor showed as 4:3. The mouse stays in the picture's own
+     * pixels, and a cursor keeps its shape. Backends without a window ignore
+     * it.
+     */
+    virtual void setPixelHeight(float height) { (void)height; }
+
     /** Change the paused display policy at any point, e.g. black for a timed puzzle.
      * The backend defaults to dimmed and resets the policy between games.
      */

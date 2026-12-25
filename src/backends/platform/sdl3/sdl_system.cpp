@@ -177,7 +177,7 @@ Error SdlSystem::init3D(int width, int height, gfx::Renderer3D *&out) {
         SDL_DestroyTexture(_gameTexture);
         _gameTexture = nullptr;
     }
-    _gameW = _gameH = 0;
+    _gameW = _gameH = _shownH = 0;
     auto r = std::make_unique<SdlGpuRenderer>(_gpu, _renderer);
     if (Error err = r->init(width, height))
         return err;
@@ -267,7 +267,8 @@ void SdlSystem::resetForLauncher() {
         SDL_DestroyTexture(_gameTexture);
         _gameTexture = nullptr;
     }
-    _gameW = _gameH = 0;
+    _gameW = _gameH = _shownH = 0;
+    _pixelHeight = 1;
     SDL_SetRenderLogicalPresentation(_renderer, 0, 0, SDL_LOGICAL_PRESENTATION_DISABLED);
     SDL_SetWindowTitle(_window, "Reluva");
 }
@@ -291,7 +292,8 @@ Error SdlSystem::initGraphics(int width, int height, PixelFormat format) {
     for (int i = 0; i < 256; ++i)
         _palette[i] = packRgba(0, 0, 0, 255);
 
-    applyPresentation(width, height);
+    _shownH = int(std::lround(float(height) * _pixelHeight));
+    applyPresentation(width, _shownH);
     return Error::success();
 }
 
@@ -925,9 +927,9 @@ bool SdlSystem::pollEvent(Event &out) {
             }
             out.type = EventType::kMouseMove;
             out.mouseX = static_cast<int>(ev.motion.x);
-            out.mouseY = static_cast<int>(ev.motion.y);
+            out.mouseY = static_cast<int>(pictureY(ev.motion.y));
             out.moveX = ev.motion.xrel;
-            out.moveY = ev.motion.yrel;
+            out.moveY = pictureY(ev.motion.yrel);
             out.mods = deliveredModifiers();
             return true;
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
@@ -940,7 +942,7 @@ bool SdlSystem::pollEvent(Event &out) {
             out.type = ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN ? EventType::kMouseDown : EventType::kMouseUp;
             out.button = translateButton(ev.button.button);
             out.mouseX = static_cast<int>(ev.button.x);
-            out.mouseY = static_cast<int>(ev.button.y);
+            out.mouseY = static_cast<int>(pictureY(ev.button.y));
             out.clicks = ev.button.clicks;
             out.mods = deliveredModifiers();
             return true;

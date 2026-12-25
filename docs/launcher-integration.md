@@ -486,8 +486,10 @@ own ([Mouse, window and sound](gameplay-integration.md#mouse-window-and-sound),
 [Screenshots](gameplay-integration.md#screenshots)).
 
 - **Display:** keep the game's rendering resolution apart from its window;
-  the display settings are applied before `run()`. Check fullscreen,
-  resizing and returning to the launcher.
+  the display settings are applied before `run()`. A game whose monitor
+  showed its pixels taller than wide (320 by 200) says so with
+  `System::setPixelHeight`. Check fullscreen, resizing and returning to the
+  launcher.
 - **Mouse:** `System::setMouseConfinementAllowed(false)` while a menu needs
   a free cursor, true again for play.
 - **Sound:** apply the master volume to the mixer:
