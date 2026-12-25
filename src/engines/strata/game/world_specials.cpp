@@ -32,6 +32,36 @@ Vec2 centre(const Sector &s) {
 
 } // namespace
 
+float specialSpeed(const Special &s) {
+    if (s.speed > 0)
+        return std::min(s.speed, kMaxSpecialSpeed) / float(kTicRate);
+    switch (s.action) {
+    case Action::kDoor:
+    case Action::kDoorOpen:
+    case Action::kDoorClose:
+        return rules::kDoorSpeed;
+    case Action::kLift:
+        return rules::kLiftSpeed;
+    case Action::kFloorRaise:
+    case Action::kFloorLower:
+        return rules::kFloorSpeed;
+    case Action::kCrusher:
+        return rules::kCrusherSpeed;
+    case Action::kScroll:
+        return rules::kScrollSpeed;
+    default:
+        return 0;
+    }
+}
+
+int specialWait(const Special &s) {
+    if (!takesWait(s.action))
+        return 0;
+    if (s.wait > 0)
+        return std::max(1, int(std::min(s.wait, kMaxSpecialWait) * float(kTicRate) + 0.5f));
+    return s.action == Action::kLift ? rules::kLiftWait : rules::kDoorWait;
+}
+
 void World::useLines() {
     const Actor &p = _actors[0];
     const Vec2 dir = direction(p.angle);
@@ -160,10 +190,10 @@ bool World::activate(int wall, int actor, Trigger how, int sideSector) {
     case Action::kDoor:
     case Action::kDoorOpen:
     case Action::kDoorClose:
-        each([&](int s) { did |= startDoor(s, sp.action, actor == 0 && isUse(sp.trigger) && w.tag == 0); });
+        each([&](int s) { did |= startDoor(s, sp, actor == 0 && isUse(sp.trigger) && w.tag == 0); });
         break;
     case Action::kLift:
-        each([&](int s) { did |= startLift(s); });
+        each([&](int s) { did |= startLift(s, sp); });
         break;
     case Action::kFloorRaise:
     case Action::kFloorLower:
@@ -172,7 +202,7 @@ bool World::activate(int wall, int actor, Trigger how, int sideSector) {
             Mover m;
             m.kind = Mover::kFloor;
             m.sector = s;
-            m.speed = rules::kFloorSpeed;
+            m.speed = specialSpeed(sp);
             const bool up = sp.action == Action::kFloorRaise;
             m.target = up ? _level.nextHigherNeighbourFloor(s) : _level.lowestNeighbourFloor(s);
             m.direction = up ? 1 : -1;
@@ -193,7 +223,7 @@ bool World::activate(int wall, int actor, Trigger how, int sideSector) {
             m.low = sec.floorZ + 8;
             m.high = sec.ceilZ;
             m.target = m.low;
-            m.speed = rules::kCrusherSpeed;
+            m.speed = specialSpeed(sp);
             m.direction = -1;
             did |= startMover(m);
         });
@@ -249,7 +279,7 @@ bool World::startMover(const Mover &m) {
     return true;
 }
 
-bool World::startDoor(int sector, Action action, bool manual) {
+bool World::startDoor(int sector, const Special &sp, bool manual) {
     Sector &sec = _level.sectors[size_t(sector)];
     if (const int existing = _ceilMover[size_t(sector)]; existing != kNone) {
         Mover &m = _movers[size_t(existing)];
@@ -276,8 +306,9 @@ bool World::startDoor(int sector, Action action, bool manual) {
     m.ceiling = true;
     m.low = sec.floorZ;
     m.high = std::max(m.low, _level.lowestNeighbourCeiling(sector) - 4);
-    m.speed = rules::kDoorSpeed;
-    switch (action) {
+    m.speed = specialSpeed(sp);
+    m.hold = specialWait(sp);
+    switch (sp.action) {
     case Action::kDoorClose:
         if (sec.ceilZ <= m.low)
             return false;
@@ -304,7 +335,7 @@ bool World::startDoor(int sector, Action action, bool manual) {
     return startMover(m);
 }
 
-bool World::startLift(int sector) {
+bool World::startLift(int sector, const Special &sp) {
     const Sector &sec = _level.sectors[size_t(sector)];
     Mover m;
     m.kind = Mover::kLift;
@@ -312,7 +343,8 @@ bool World::startLift(int sector) {
     m.low = std::min(_level.lowestNeighbourFloor(sector), sec.floorZ);
     m.high = sec.floorZ;
     m.target = m.low;
-    m.speed = rules::kLiftSpeed;
+    m.speed = specialSpeed(sp);
+    m.hold = specialWait(sp);
     m.direction = -1;
     if (m.low >= m.high - 0.5f)
         return false;
@@ -527,7 +559,7 @@ void World::tickMovers() {
         case Mover::kDoor:
             if (m.direction > 0) {
                 m.direction = 0;
-                m.wait = rules::kDoorWait;
+                m.wait = m.hold;
             } else {
                 m.done = true;
             }
@@ -536,7 +568,7 @@ void World::tickMovers() {
             soundAt(Sound::kLiftStop, centre(sec));
             if (m.direction < 0) {
                 m.direction = 0;
-                m.wait = rules::kLiftWait;
+                m.wait = m.hold;
             } else {
                 m.done = true;
             }

@@ -498,10 +498,16 @@ void flipWall(Level &level, int wall) {
 
 void setAction(Special &special, Action action) {
     special.action = action;
-    if (action == Action::kNone || action == Action::kScroll)
-        special = {Trigger::kNone, action};
-    else if (special.trigger == Trigger::kNone)
+    if (action == Action::kNone || action == Action::kScroll) {
+        special.trigger = Trigger::kNone;
+        special.key = KeyColor::kNone;
+    } else if (special.trigger == Trigger::kNone) {
         special.trigger = defaultTrigger(action);
+    }
+    if (!takesSpeed(action))
+        special.speed = 0;
+    if (!takesWait(action))
+        special.wait = 0;
 }
 
 void makeDoor(Level &level, int sector, const TextureSet &textures, int key) {

@@ -62,9 +62,10 @@ A wall's special is chosen as **Ready-made**, from a list of the usual
 ones (a door, a key door, a lift, an exit switch...), or a part at a
 time: what it **Does**, what it's **Set off by** and the **Key** it
 wants, each clicked, or turned with the wheel, through its choices
-([gameplay.md](gameplay.md#specials)). A new action keeps the trigger
-and key, but gives a special that had no trigger the action's own, and a
-scroll none.
+([gameplay.md](gameplay.md#specials)), and its **Speed** and **Wait**,
+typed or turned, where its action has them: typed as 0, the action's
+own. A new action keeps what of these it can use, gives a special that
+had no trigger the action's own, and a scroll none.
 
 PageUp and PageDown move the selected floors by 8 (Shift: by 1; Alt: the
 ceilings); `=` and `-` change their light; `,` and `.` turn things.
@@ -100,7 +101,7 @@ at fault and goes to it.
 | A sector not closed (a vertex with an odd number of its walls) | A missing lower or upper texture on a step |
 | A wall of no length, with no front, or solid without a texture | A key door with no keycard on the map |
 | A teleporter with no destination; a special's tag no sector has | No exit |
-| | A special with no trigger; a walk trigger on a wall nothing can cross; a scroll with a trigger or key |
+| | A special with no trigger; a walk trigger on a wall nothing can cross; a scroll with a trigger or key; a speed or wait its action doesn't use |
 
 ### Undo, saving and testing
 

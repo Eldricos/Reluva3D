@@ -18,6 +18,8 @@
 #include "tests/support/test.h"
 
 #include <algorithm>
+#include <cmath>
+#include <limits>
 #include <memory>
 #include <string>
 #include <vector>
@@ -30,8 +32,8 @@ namespace {
 constexpr float kEast = 0;
 
 // A special, for CHECK, which takes braces' commas for its own.
-Special made(Trigger t, Action a, KeyColor k = KeyColor::kNone) {
-    return {t, a, k};
+Special made(Trigger t, Action a, KeyColor k = KeyColor::kNone, float speed = 0, float wait = 0) {
+    return {t, a, k, speed, wait};
 }
 
 Thing thing(const char *type, float x, float y, int tag = 0) {
@@ -225,6 +227,149 @@ void testKeys(const std::filesystem::path &) {
     }
 }
 
+// What a mover has done, `ticks` after it's set off by using the wall, with the special's speed and wait.
+template<typename Measure>
+float after(Action action, float speed, float wait, int ticks, void (*setUp)(Rooms &), Measure measure) {
+    Rooms r;
+    r.special().special = {Trigger::kUseRepeat, action, KeyColor::kNone, speed, wait};
+    r.special().tag = 1;
+    setUp(r);
+    r.start();
+    r.setOff(Trigger::kUseRepeat);
+    r.run(ticks - 2);
+    return measure(r);
+}
+
+// A wall's own speed moves its doors, lifts, floors and crushers, and scrolls its texture, that fast.
+void testSpeed(const std::filesystem::path &) {
+    auto closed = [](Rooms &r) { r.sector(r.target).ceilZ = 0; };
+    auto ceiling = [](Rooms &r) { return r.sector(r.target).ceilZ; };
+    auto floor = [](Rooms &r) { return r.sector(r.target).floorZ; };
+    // 240 a second is 4 units a tick: open in 31 ticks, where the door's own 2 a tick takes 62.
+    CHECK(after(Action::kDoor, 240, 0, 32, closed, ceiling) == 124);
+    CHECK(after(Action::kDoor, 0, 0, 32, closed, ceiling) < 70);
+    CHECK(after(Action::kDoorOpen, 240, 0, 32, closed, ceiling) == 124);
+    CHECK(after(Action::kDoorClose, 240, 0, 32, [](Rooms &) {}, ceiling) == 0);
+    CHECK(after(Action::kDoorClose, 0, 0, 32, [](Rooms &) {}, ceiling) > 0);
+    auto high = [](Rooms &r) { r.sector(r.target).floorZ = 64; };
+    CHECK(after(Action::kLift, 600, 0, 8, high, floor) == 0);
+    CHECK(after(Action::kLift, 0, 0, 8, high, floor) > 40);
+    auto pit = [](Rooms &r) { r.sector(r.target).floorZ = -64; };
+    CHECK(after(Action::kFloorRaise, 600, 0, 8, pit, floor) == 0);
+    CHECK(after(Action::kFloorRaise, 0, 0, 8, pit, floor) < -50);
+    CHECK(after(Action::kFloorLower, 600, 0, 8, high, floor) == 0);
+    CHECK(after(Action::kCrusher, 120, 0, 12, [](Rooms &) {}, ceiling) < 110);
+    CHECK(after(Action::kCrusher, 0, 0, 12, [](Rooms &) {}, ceiling) > 115);
+
+    // A scroll's speed is in texels a second.
+    for (const float speed : {120.0f, 0.0f}) {
+        Rooms r;
+        Wall &w = r.level.walls[0];
+        w.special = {Trigger::kNone, Action::kScroll, KeyColor::kNone, speed};
+        r.start();
+        r.run(30);
+        CHECK(std::fabs(w.frontSide.offsetX - (speed > 0 ? 60.0f : 18.0f)) < 0.01f);
+    }
+}
+
+// A wall's own wait holds its doors open and its lifts down that long.
+void testWait(const std::filesystem::path &) {
+    auto closed = [](Rooms &r) { r.sector(r.target).ceilZ = 0; };
+    auto ceiling = [](Rooms &r) { return r.sector(r.target).ceilZ; };
+    // Open in 62 ticks, a second's wait and 62 ticks to close; its own wait is 4 seconds.
+    CHECK(after(Action::kDoor, 0, 1, 200, closed, ceiling) == 0);
+    CHECK(after(Action::kDoor, 0, 0, 200, closed, ceiling) == 124);
+    auto high = [](Rooms &r) { r.sector(r.target).floorZ = 64; };
+    auto floor = [](Rooms &r) { return r.sector(r.target).floorZ; };
+    // Down in 26 ticks, half a second and up in 26 more; its own wait is 3 seconds.
+    CHECK(after(Action::kLift, 0, 0.5f, 100, high, floor) == 64);
+    CHECK(after(Action::kLift, 0, 0, 100, high, floor) == 0);
+    // Both together.
+    CHECK(after(Action::kLift, 640, 0.25f, 40, high, floor) == 64);
+}
+
+// A mover saved midway goes on at the speed and wait it started with, whatever its wall has after.
+void testMoverSaved(const std::filesystem::path &) {
+    Rooms a;
+    a.special().special = {Trigger::kUseRepeat, Action::kLift, KeyColor::kNone, 60, 0.5f};
+    a.special().tag = 1;
+    a.sector(a.target).floorZ = 64;
+    Rooms b;
+    b.level = a.level;
+    a.start();
+    b.start();
+    a.setOff(Trigger::kUseRepeat);
+    a.run(70); // down at 64 ticks, waiting until 94
+    CHECK(a.sector(a.target).floorZ == 0);
+    MemoryWriteStream out;
+    Serializer save(nullptr, &out);
+    a.world->sync(save);
+    MemoryReadStream in(out.data());
+    Serializer load(&in, nullptr);
+    b.world->sync(load);
+    CHECK(!load.err());
+    CHECK(b.special().special == a.special().special);
+    b.special().special.speed = 0;
+    b.special().special.wait = 0;
+    for (int i = 0; i < 60; ++i) {
+        a.run(1);
+        b.run(1);
+        CHECK(a.sector(a.target).floorZ == b.sector(b.target).floorZ);
+    }
+    CHECK(b.sector(b.target).floorZ > 0);
+}
+
+// Speeds and waits out of range in a save are refused, a wall's and a mover's alike.
+void testBadSavedPace(const std::filesystem::path &) {
+    const float nan = std::numeric_limits<float>::quiet_NaN();
+    for (const auto &[speed, wait] : std::initializer_list<std::pair<float, float>>{
+             {-1, 0}, {0.5f, 0}, {5000, 0}, {nan, 0}, {0, -1}, {0, 0.001f}, {0, 4000}, {0, nan}}) {
+        Rooms a;
+        a.start();
+        a.level.walls[0].special = {Trigger::kUseOnce, Action::kLift, KeyColor::kNone, speed, wait};
+        MemoryWriteStream out;
+        Serializer save(nullptr, &out);
+        a.world->sync(save);
+        Rooms b;
+        b.start();
+        MemoryReadStream in(out.data());
+        Serializer load(&in, nullptr);
+        b.world->sync(load);
+        CHECK(load.err());
+    }
+
+    // A lift waiting 3333 seconds holds 199980 ticks: found in the save, and made too long or less than none.
+    for (const int32_t bad : {-1, 3600 * kTicRate + 1}) {
+        Rooms a;
+        a.special().special = {Trigger::kUseRepeat, Action::kLift, KeyColor::kNone, 0, 3333};
+        a.special().tag = 1;
+        a.sector(a.target).floorZ = 64;
+        a.start();
+        a.setOff(Trigger::kUseRepeat);
+        MemoryWriteStream out;
+        Serializer save(nullptr, &out);
+        a.world->sync(save);
+        std::vector<uint8_t> bytes = out.data();
+        const uint8_t hold[] = {0x2c, 0x0d, 0x03, 0x00};
+        std::vector<size_t> at;
+        for (size_t i = 0; i + 4 <= bytes.size(); ++i)
+            if (std::equal(hold, hold + 4, bytes.begin() + std::ptrdiff_t(i)))
+                at.push_back(i);
+        CHECK(at.size() == 1);
+        if (at.size() != 1)
+            continue;
+        for (int i = 0; i < 4; ++i)
+            bytes[at[0] + size_t(i)] = uint8_t(uint32_t(bad) >> (8 * i));
+        Rooms b;
+        b.level = a.level;
+        b.start();
+        MemoryReadStream in(std::move(bytes));
+        Serializer load(&in, nullptr);
+        b.world->sync(load);
+        CHECK(load.err());
+    }
+}
+
 // A one-room map with `keys` on its first wall.
 Error readWall(const std::string &keys, Level &out) {
     return parseMap("strata-map 1\nvertex 0 0\nvertex 64 0\nvertex 64 64\nvertex 0 64\n"
@@ -312,6 +457,14 @@ void testNewForm(const std::filesystem::path &) {
     CHECK(level.walls[0].special == made(Trigger::kWalkOnce, Action::kDoor));
     CHECK(!readWall("special=none", level));
     CHECK(!level.walls[0].special);
+    // Its own speed and wait, to their least and most.
+    CHECK(!readWall("special=door speed=240 wait=1.5", level));
+    CHECK(level.walls[0].special == made(Trigger::kUseRepeat, Action::kDoor, KeyColor::kNone, 240, 1.5f));
+    CHECK(writtenAs(level) == "special=door speed=240 wait=1.5");
+    CHECK(!readWall("special=lift speed=1 wait=0.01", level));
+    CHECK(writtenAs(level) == "special=lift speed=1 wait=0.01");
+    CHECK(!readWall("special=lift speed=4096 wait=3600", level));
+    CHECK(writtenAs(level) == "special=lift speed=4096 wait=3600");
     // Every action by its own name, at its own trigger.
     for (int a = 0; a < int(Action::kCount); ++a) {
         CHECK(!readWall(std::string("special=") + actionName(Action(a)), level));
@@ -322,8 +475,11 @@ void testNewForm(const std::filesystem::path &) {
 // Names it doesn't have, and a trigger or key with no special, are refused saying where.
 void testBadSpecials(const std::filesystem::path &) {
     Level level;
-    for (const char *bad : {"special=lift_shoot", "special=lift trigger=fly", "special=door key=green",
-                            "trigger=use_once", "special=none key=red", "special=", "special=lift trigger="}) {
+    for (const char *bad :
+         {"special=lift_shoot", "special=lift trigger=fly", "special=door key=green", "trigger=use_once",
+          "special=none key=red", "special=", "special=lift trigger=", "special=door speed=0", "special=door speed=-5",
+          "special=door speed=0.5", "special=door speed=5000", "special=door speed=fast", "special=door wait=0",
+          "special=door wait=0.001", "special=door wait=4000", "speed=100", "special=none wait=2"}) {
         const Error e = readWall(bad, level);
         CHECK(e);
         if (e && e.message.find("line 7") == std::string::npos)
@@ -404,15 +560,29 @@ void testChecks(const std::filesystem::path &) {
     CHECK(!has(problems, r.wall, "Wall"));
     r.special().flags |= wallflag::kImpassable;
     CHECK(has(checkMap(r.level, r.textures, r.things), r.wall, "nothing can cross it"));
+
+    // A speed or wait its action doesn't use.
+    r.special().flags = 0;
+    r.special().special = {Trigger::kUseOnce, Action::kMessage, KeyColor::kNone, 100};
+    r.level.walls[size_t(solid)].special = {Trigger::kUseOnce, Action::kFloorRaise, KeyColor::kNone, 100, 2};
+    problems = checkMap(r.level, r.textures, r.things);
+    CHECK(has(problems, r.wall, "its action moves nothing"));
+    CHECK(has(problems, solid, "only a door or a lift waits"));
+    CHECK(!has(problems, solid, "moves nothing"));
 }
 
 // The editor's new action keeps the trigger and key it can, and gives one where there was none.
 void testSetAction(const std::filesystem::path &) {
-    Special s{Trigger::kShoot, Action::kDoor, KeyColor::kRed};
+    Special s{Trigger::kShoot, Action::kDoor, KeyColor::kRed, 200, 2};
     edit::setAction(s, Action::kLift);
-    CHECK(s == made(Trigger::kShoot, Action::kLift, KeyColor::kRed));
+    CHECK(s == made(Trigger::kShoot, Action::kLift, KeyColor::kRed, 200, 2));
+    edit::setAction(s, Action::kFloorRaise);
+    CHECK(s == made(Trigger::kShoot, Action::kFloorRaise, KeyColor::kRed, 200));
     edit::setAction(s, Action::kScroll);
-    CHECK(s == made(Trigger::kNone, Action::kScroll));
+    CHECK(s == made(Trigger::kNone, Action::kScroll, KeyColor::kNone, 200));
+    edit::setAction(s, Action::kExit);
+    CHECK(s == made(defaultTrigger(Action::kExit), Action::kExit));
+    edit::setAction(s, Action::kScroll);
     edit::setAction(s, Action::kCrusher);
     CHECK(s == made(defaultTrigger(Action::kCrusher), Action::kCrusher));
     edit::setAction(s, Action::kNone);
@@ -431,6 +601,10 @@ static const reluva::test::Suite
                {"new form", [](const std::filesystem::path &tmp) { testNewForm(tmp); }},
                {"bad specials", [](const std::filesystem::path &tmp) { testBadSpecials(tmp); }},
                {"saved", [](const std::filesystem::path &tmp) { testSaved(tmp); }},
+               {"speed", [](const std::filesystem::path &tmp) { testSpeed(tmp); }},
+               {"wait", [](const std::filesystem::path &tmp) { testWait(tmp); }},
+               {"mover saved", [](const std::filesystem::path &tmp) { testMoverSaved(tmp); }},
+               {"bad saved pace", [](const std::filesystem::path &tmp) { testBadSavedPace(tmp); }},
                {"checks", [](const std::filesystem::path &tmp) { testChecks(tmp); }},
                {"set action", [](const std::filesystem::path &tmp) { testSetAction(tmp); }},
            });

@@ -76,9 +76,10 @@ void removeUnusedVertices(Level &level);
 void flipWall(Level &level, int wall);
 
 /**
- * Gives a special a new action, keeping its trigger and key: but for none
- * or a scroll, which take neither, and for a special that had no trigger,
- * which gets the action's own.
+ * Gives a special a new action, keeping its trigger, key, speed and wait:
+ * but for those the action takes none of (a scroll no trigger or key, a
+ * floor no wait), and for a special that had no trigger, which gets the
+ * action's own.
  */
 void setAction(Special &special, Action action);
 

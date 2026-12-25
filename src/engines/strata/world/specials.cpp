@@ -116,7 +116,7 @@ std::span<const LineSpecial> lineSpecials() {
 
 const LineSpecial *lineSpecialFor(const Special &s) {
     for (const LineSpecial &l : kSpecials)
-        if (l.special() == s)
+        if (l.trigger == s.trigger && l.action == s.action && l.key == s.key)
             return &l;
     return nullptr;
 }
@@ -136,6 +136,26 @@ Trigger defaultTrigger(Action a) {
 
 bool repeats(Trigger t) {
     return t == Trigger::kWalkRepeat || t == Trigger::kUseRepeat || t == Trigger::kShootRepeat;
+}
+
+bool takesSpeed(Action a) {
+    switch (a) {
+    case Action::kDoor:
+    case Action::kDoorOpen:
+    case Action::kDoorClose:
+    case Action::kLift:
+    case Action::kFloorRaise:
+    case Action::kFloorLower:
+    case Action::kCrusher:
+    case Action::kScroll:
+        return true;
+    default:
+        return false;
+    }
+}
+
+bool takesWait(Action a) {
+    return a == Action::kDoor || a == Action::kLift;
 }
 
 const char *triggerName(Trigger t) {

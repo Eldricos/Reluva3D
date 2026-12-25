@@ -10,6 +10,7 @@
 #include "common/fs.h"
 #include "engines/strata/content/sounds.h"
 #include "engines/strata/game/things.h"
+#include "engines/strata/game/world.h"
 #include "engines/strata/world/specials.h"
 
 #include <algorithm>
@@ -417,6 +418,39 @@ void Editor::panelWalls(int &y) {
         field(
             y, "Key", keyLabel(sp.key), [key, k = sp.key] { key(cycle(k, 1)); },
             [key, k = sp.key](int d) { key(cycle(k, d)); });
+    }
+    // Typed as 0 or less, back to the action's own; the wheel goes on from what the first wall has.
+    if (takesSpeed(sp.action)) {
+        auto speed = [each](float v) {
+            each([&](Wall &x) { x.special.speed = v <= 0 ? 0 : std::clamp(v, kMinSpecialSpeed, kMaxSpecialSpeed); });
+        };
+        const float own = specialSpeed({sp.trigger, sp.action}) * float(kTicRate);
+        textField(
+            y, "Speed", sp.speed > 0 ? number(sp.speed) + " a second" : "Own, " + number(own) + " a second",
+            [speed](const std::string &s) {
+                float v = 0;
+                if (parseNumber(s, v))
+                    speed(v);
+            },
+            [speed, from = sp.speed > 0 ? sp.speed : own](int d) {
+                speed(std::max(kMinSpecialSpeed, from + float(d * 8)));
+            });
+    }
+    if (takesWait(sp.action)) {
+        auto wait = [each](float v) {
+            each([&](Wall &x) { x.special.wait = v <= 0 ? 0 : std::clamp(v, kMinSpecialWait, kMaxSpecialWait); });
+        };
+        const float own = float(specialWait({sp.trigger, sp.action})) / float(kTicRate);
+        textField(
+            y, "Wait", sp.wait > 0 ? number(sp.wait) + " seconds" : "Own, " + number(own) + " seconds",
+            [wait](const std::string &s) {
+                float v = 0;
+                if (parseNumber(s, v))
+                    wait(v);
+            },
+            [wait, from = sp.wait > 0 ? sp.wait : own](int d) {
+                wait(std::max(kMinSpecialWait, from + float(d) * 0.5f));
+            });
     }
     textField(
         y, "Tag", std::to_string(w.tag),

@@ -62,6 +62,10 @@ void checkCombinations(const Level &level, std::vector<Problem> &out) {
         } else if (walk && (!w.twoSided() || (w.flags & wallflag::kImpassable))) {
             warn(" is set off by walking over it, but nothing can cross it.");
         }
+        if (sp.speed > 0 && !takesSpeed(sp.action))
+            warn(" has a speed, but its action moves nothing.");
+        if (sp.wait > 0 && !takesWait(sp.action))
+            warn(" has a wait, but only a door or a lift waits.");
     }
 }
 

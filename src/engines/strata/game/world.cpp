@@ -50,7 +50,7 @@ World::World(Level &level, const ThingCatalog &catalog, const TextureSet &textur
     _scrollSpeed.assign(level.walls.size(), 0);
     for (size_t w = 0; w < level.walls.size(); ++w)
         if (level.walls[w].special.action == Action::kScroll)
-            _scrollSpeed[w] = rules::kScrollSpeed;
+            _scrollSpeed[w] = specialSpeed(level.walls[w].special);
 
     _defPlayer = catalog.find("player1");
     _defPuff = catalog.find("puff");
@@ -739,6 +739,8 @@ void syncSpecial(Serializer &s, Special &sp) {
     s.syncAsInt(sp.trigger, 1);
     s.syncAsInt(sp.action, 1);
     s.syncAsInt(sp.key, 1);
+    syncFloat(s, sp.speed);
+    syncFloat(s, sp.wait);
 }
 
 template<typename T, size_t N>
@@ -817,6 +819,7 @@ void World::sync(Serializer &s) {
         syncFloat(s, m.speed);
         s.syncAsInt(m.direction, 1);
         s.syncAsInt(m.wait, 4);
+        s.syncAsInt(m.hold, 4);
         s.syncAsBool(m.done);
     });
     s.syncVector(_switchBacks, [](Serializer &s, SwitchBack &b) {
@@ -927,7 +930,9 @@ bool World::loadedInRange() const {
         if (!in(_floorMover[i], kNone, movers) || !in(_ceilMover[i], kNone, movers))
             return false;
     for (const Mover &m : _movers)
-        if (!in(m.sector, 0, sectors) || !in(int(m.kind), Mover::kDoor, Mover::kCrusher + 1) || !in(m.direction, -1, 2))
+        if (!in(m.sector, 0, sectors) || !in(int(m.kind), Mover::kDoor, Mover::kCrusher + 1) ||
+            !in(m.direction, -1, 2) || !(m.speed > 0 && m.speed <= kMaxSpecialSpeed / float(kTicRate)) ||
+            !in(m.hold, 0, int(kMaxSpecialWait) * kTicRate + 1) || !in(m.wait, -1, m.hold + 1))
             return false;
     for (const SwitchBack &b : _switchBacks)
         if (!in(b.wall, 0, int(_level.walls.size())) || !in(b.sideSector, kNone, sectors))
@@ -935,7 +940,7 @@ bool World::loadedInRange() const {
     for (const Wall &w : _level.walls) {
         const Special &sp = w.special;
         if (!in(int(sp.trigger), 0, int(Trigger::kCount)) || !in(int(sp.action), 0, int(Action::kCount)) ||
-            !in(int(sp.key), 0, int(KeyColor::kCount)))
+            !in(int(sp.key), 0, int(KeyColor::kCount)) || !validSpeed(sp.speed) || !validWait(sp.wait))
             return false;
     }
     for (const Actor &a : _actors) {

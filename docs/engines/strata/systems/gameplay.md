@@ -62,6 +62,19 @@ side.
 | `message` | Shows the map's message with the wall's tag: full-screen, as a terminal does, when used; as a line otherwise |
 | `scroll` | The wall's texture scrolls sideways, from the start: nothing sets it off, and it wants no key |
 
+A wall's own speed and wait, where its map gives them, are used instead
+of its action's:
+
+| Action | Its own speed | Its own wait |
+|---|---|---|
+| `door`, `door_open`, `door_close` | 120 units a second | 4 seconds, for `door` |
+| `lift` | 150 units a second | 3 seconds |
+| `floor_raise`, `floor_lower`, `crusher` | 60 units a second | None |
+| `scroll` | 36 texels a second | None |
+
+What's moving keeps the speed and wait it started with, however the
+wall changes after; others take neither.
+
 Monsters set off two kinds of special: a teleport with a walk trigger,
 by crossing it, and a door with a use trigger that wants no key, by
 coming up to it.

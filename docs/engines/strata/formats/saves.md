@@ -44,9 +44,10 @@ time, the random state, the skill and the totals; each sector's heights,
 light and what's moving it; the names of every texture, then each
 wall's flags, special (its trigger, action and key, a byte each, as
 `Trigger`, `Action` and `KeyColor` in
-`src/engines/strata/world/specials.h` number them), tag and textures, as
-places in that list; the
-movers and the switches due to go back; every actor, by
+`src/engines/strata/world/specials.h` number them, then its speed and
+wait, floats, 0 for its action's own), tag and textures, as places in
+that list; the movers, each with its speed, and its wait in ticks as
+well as what's left of it; the switches due to go back; every actor, by
 its thing's type, with its state, place, speed, health, target and
 timers; and the player's armour, ammunition, weapons, keys, powerups,
 view and counts. The map's shape isn't saved: it's read from its
@@ -76,8 +77,9 @@ failed save leaves the last one as it was. A save of another project is
 left out of the lists; a save whose map has changed shape since, or a
 damaged one, is refused when loaded, saying so, and the game goes on as
 it was: so is one with any number naming a sector, wall, mover, actor,
-state, weapon, trigger, action or key the game doesn't have, or a wall's
-texture past the save's own list of names. A texture named there that the game no longer
+state, weapon, trigger, action or key the game doesn't have, a speed or
+wait out of a map's range or a mover's, or a wall's texture past the
+save's own list of names. A texture named there that the game no longer
 has isn't refused: that wall keeps its map's. Loading starts the save's
 map afresh from its file, then puts back the world; the player's starting inventory is kept so that dying
 starts the map again as it was first entered.

@@ -48,14 +48,39 @@ enum class Action {
 enum class KeyColor { kNone, kRed, kBlue, kYellow, kCount };
 
 /**
+ * The least and most a special's speed may be, in map units a second, and
+ * its wait, in seconds: the least are as written in maps, to three
+ * decimals, so that what's written reads back.
+ */
+///@{
+constexpr float kMinSpecialSpeed = 1;
+constexpr float kMaxSpecialSpeed = 4096;
+constexpr float kMinSpecialWait = 0.01f;
+constexpr float kMaxSpecialWait = 3600;
+///@}
+
+/** Whether a speed or wait is one a special may have: 0 (its action's own), or from the least to the most. */
+///@{
+inline bool validSpeed(float speed) {
+    return speed == 0 || (speed >= kMinSpecialSpeed && speed <= kMaxSpecialSpeed);
+}
+inline bool validWait(float wait) {
+    return wait == 0 || (wait >= kMinSpecialWait && wait <= kMaxSpecialWait);
+}
+///@}
+
+/**
  * What a wall does: how it's set off, what it does then and the key it
- * asks for, in any combination. With tag 0 it works the sector across the
- * wall from whoever sets it off; with a tag, every sector so tagged.
+ * asks for, in any combination, and how fast and how long what it moves
+ * goes. With tag 0 it works the sector across the wall from whoever sets
+ * it off; with a tag, every sector so tagged.
  */
 struct Special {
     Trigger trigger = Trigger::kNone;
     Action action = Action::kNone;
     KeyColor key = KeyColor::kNone;
+    float speed = 0; // map units a second (a scroll's texels a second); 0 for the action's own
+    float wait = 0;  // seconds a door stays open or a lift down; 0 for the action's own
 
     /** Whether it does anything at all. */
     explicit operator bool() const { return action != Action::kNone; }
@@ -73,13 +98,13 @@ struct LineSpecial {
     Action action;
     KeyColor key = KeyColor::kNone;
 
-    /** The special it stands for. */
+    /** The special it stands for, at its action's own speed and wait. */
     Special special() const { return {trigger, action, key}; }
 };
 
 /** Every ready-made special, in the editor's order. */
 std::span<const LineSpecial> lineSpecials();
-/** The ready-made special with these trigger, action and key, or nullptr. */
+/** The ready-made special with the trigger, action and key `s` has, its speed and wait aside; or nullptr. */
 const LineSpecial *lineSpecialFor(const Special &s);
 
 /**
@@ -95,6 +120,12 @@ Trigger defaultTrigger(Action a);
 
 /** Whether a trigger stays after setting its special off, to do it again. */
 bool repeats(Trigger t);
+
+/** Whether an action moves something at a speed (a scroll's texture, a mover), and whether it waits. */
+///@{
+bool takesSpeed(Action a);
+bool takesWait(Action a);
+///@}
 
 /** The names of triggers, actions and keys in map files, and back: nullopt for a name there's none of. */
 ///@{

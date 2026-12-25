@@ -23,6 +23,15 @@ namespace reluva::strata {
 /** Game ticks a second: everything in play moves by these. */
 constexpr int kTicRate = 60;
 
+/**
+ * How fast a special's mover goes, in map units a tick (a scroll, in
+ * texels): its own speed, else its action's; 0 for an action that moves
+ * nothing.
+ */
+float specialSpeed(const Special &s);
+/** How long a special's door stays open or lift down, in ticks: its own wait, else its action's; 0 for others. */
+int specialWait(const Special &s);
+
 /** The skills, from easiest. */
 enum Skill { kTrainee, kEasy, kStandard, kHardened, kRelentless, kSkills };
 
@@ -109,6 +118,7 @@ struct Mover {
     float speed = 1;   // map units a tick
     int direction = 1; // 1 up, -1 down, 0 waiting
     int wait = 0;      // ticks left waiting
+    int hold = 0;      // ticks a door waits open or a lift down, each time
     bool done = false;
 };
 
@@ -307,9 +317,9 @@ private:
     int doorBeyond(int side, int across) const;
     // After sync() has loaded: whether every number used as an index names something there is.
     bool loadedInRange() const;
-    bool startDoor(int sector, Action action, bool manual);
+    bool startDoor(int sector, const Special &sp, bool manual);
     bool startMover(const Mover &m);
-    bool startLift(int sector);
+    bool startLift(int sector, const Special &sp);
     bool teleport(int actor, int tag);
     bool touchesSector(const Actor &a, int sector) const;
     void switchTexture(int wall, int sideSector, bool repeat);
