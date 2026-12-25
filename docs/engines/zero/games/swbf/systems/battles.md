@@ -21,7 +21,8 @@ which says everything by functions of the program's (the table is at
 |---|---|
 | `SetTeamName(team, name)` | Its name, by which its side is known (0x4fd340): Alliance, Empire, Republic, CIS or locals |
 | `AddUnitClass(team, class, most)` | A class of soldier, and how many the computer has of it |
-| `SetHeroClass`, `SetTeamIcon` | |
+| `SetHeroClass(team, class)`, `ActivateBonus(team, "HERO")` | See [Heroes](#heroes) |
+| `SetTeamIcon(team, texture)` | |
 | `SetUnitCount(team, n)` | How many it has on the map at once |
 | `SetReinforcementCount(team, n)` | How many it has in all |
 | `AddBleedThreshold(team, value, rate)` | See [Bleeding](#bleeding) |
@@ -31,6 +32,7 @@ which says everything by functions of the program's (the table is at
 | `AddDeathRegion(name)` | A region that kills whoever is in it |
 | `SetPlayerTeamDifficultyEasy` and its like (0x4267f0) | What's added to how good a side is |
 | `SetAttackerSnipeRange`, `SetDefenderSnipeRange` | |
+| `SetStayInTurrets(1)` (0x4267b0) | The computer's soldiers stay at guns with nobody about, and go any distance for one |
 | `AddCameraShot(w, x, y, z, px, py, pz)` | A view of the map from before the player is on it |
 | `AddMissionObjective(team, colour, text)` | |
 | `SetAmbientMusic(team, count, stream, stage, fraction)` | See [Voices and music](#voices-and-music) |
@@ -106,6 +108,25 @@ second apart where a flag is set, which Reluva takes to be so in every
 battle with the computer *(inferred)*. Within a wave, the first of every post comes at once, the second
 a step later, and so on.
 
+### Heroes
+
+A hero comes to a side by a bonus (0x4f69a0): in every mission while the
+profile has heroes on, and in a few because the script calls
+`ActivateBonus`. The class then joins the side's others with room for one,
+and the first class gets room for one fewer (0x4fd9a0). So one of the
+computer's soldiers is the hero sooner or later, and whoever was comes
+back as the hero again (0x4fd9f0). The player can't choose it
+*(inferred)*. `ActivateBonus`'s other names are bonuses of Galactic
+Conquest.
+
+### The map's bounds
+
+A map's `bnd_` [settings](../formats/worlds.md#settings-sky_-prp_-bnd_) name
+paths, each round open ground that bulges everywhere. Whoever is outside
+all of them, or whose vehicle is, has 10 seconds to come back, then dies
+with the vehicle (0x4eed00). The player hears `SetOutOfBoundsVoiceOver`'s
+voice, and sees [a warning](hud.md). Yavin's two maps have no bounds.
+
 ### The end
 
 A side with no reinforcements left has lost (0x4fcc30). The battle goes on
@@ -145,5 +166,4 @@ own, whoever is on the map *(guessed)*.
 - How an offset from a path's node is chosen for each who comes. Reluva
   takes up to 1.5 metres either way *(guessed)*.
 - How long the dead lie there: Reluva takes 10 seconds *(guessed)*.
-- `SetTeamAggressiveness`, the snipe ranges, vehicles and heroes aren't
-  used yet.
+- `SetTeamAggressiveness` and the snipe ranges aren't used yet.

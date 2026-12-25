@@ -7,6 +7,7 @@
 #include "common/maths.h"
 #include "engines/zero/battle/vectors.h"
 #include "engines/zero/battle/vehicle_class.h"
+#include "engines/zero/formats/config.h"
 #include "engines/zero/formats/models.h"
 #include "engines/zero/render/map_scene.h"
 
@@ -24,15 +25,27 @@ Error Battlefield::load(const Catalog &catalog, size_t file) {
     _posts.clear();
     _bases.clear();
     _paths.clear();
+    _bounds.clear();
     _plan = {};
     _map = {};
     LoadedChunk loaded;
+    std::vector<uint32_t> bounds; // their paths, by hash
     for (const CatalogEntry &entry : catalog.entries()) {
-        constexpr uint32_t kWanted[] = {tag("wrld"), tag("tern"), tag("PATH"), tag("plan")};
+        constexpr uint32_t kWanted[] = {tag("wrld"), tag("tern"), tag("PATH"), tag("plan"), tag("bnd_")};
         if (entry.file != file || std::find(std::begin(kWanted), std::end(kWanted), entry.tag) == std::end(kWanted))
             continue;
         if (Error err = catalog.load(entry, loaded))
             return err;
+        if (entry.tag == tag("bnd_")) {
+            ConfigItem settings;
+            if (Error err = readConfig(loaded.chunk(), settings))
+                return err;
+            for (const ConfigItem &boundary : settings.items)
+                for (const ConfigItem &path : boundary.items)
+                    if (path.name == hashName("Path") && !path.values.empty())
+                        bounds.push_back(path.values[0]);
+            continue;
+        }
         if (entry.tag != tag("tern")) {
             const UcfbChunk chunk = loaded.chunk();
             if (Error err = entry.tag == tag("wrld")   ? readWorld(chunk, _map)
@@ -48,6 +61,10 @@ Error Battlefield::load(const Catalog &catalog, size_t file) {
         if (!terrain.water.empty())
             _water = terrain.water.front().height;
     }
+    for (const uint32_t name : bounds)
+        for (const MapPath &path : _paths)
+            if (hashName(path.name) == name)
+                addBounds(path);
     struct Kind {
         ObjectClass type;
         CollisionModel model;
@@ -85,9 +102,30 @@ void Battlefield::take(CollisionWorld world, World map, std::vector<MapPath> pat
     _water.reset();
     _map = std::move(map);
     _paths = std::move(paths);
+    _bounds.clear();
     _plan = {};
     _posts = std::move(posts);
     _bases.clear();
+}
+
+void Battlefield::addBounds(const MapPath &path) {
+    std::vector<gfx::Vec3> &shape = _bounds.emplace_back();
+    for (const MapPath::Node &node : path.nodes)
+        shape.push_back(node.place);
+}
+
+// (0x4ee450)
+bool Battlefield::isOutside(const gfx::Vec3 &place) const {
+    const auto holds = [&](const std::vector<gfx::Vec3> &shape) {
+        for (size_t i = 0; i < shape.size(); ++i) {
+            const gfx::Vec3 &from = shape[i];
+            const gfx::Vec3 &to = shape[(i + 1) % shape.size()];
+            if ((place[2] - from[2]) * (to[0] - from[0]) - (place[0] - from[0]) * (to[2] - from[2]) > 0)
+                return false;
+        }
+        return true;
+    };
+    return !_bounds.empty() && std::none_of(_bounds.begin(), _bounds.end(), holds);
 }
 
 const WorldRegion *Battlefield::region(const std::string &name) const {

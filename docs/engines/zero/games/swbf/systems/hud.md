@@ -99,6 +99,10 @@ Who killed whom, and which posts were taken or lost (0x534e00), by the texts
 seconds each (0x5129e3). As one goes, the rest move up two lines a second.
 None show while the player chooses a soldier (0x51b81a).
 
+A player outside [the map's bounds](battles.md#the-maps-bounds) sees
+`game.tooltips.leaving_battlefield` in the middle of the screen, red, and
+fading in and out 3.6 times a second (0x5175f0).
+
 ### Names
 
 | What | Text's key |

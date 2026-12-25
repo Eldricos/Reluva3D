@@ -4,6 +4,7 @@
 #include "engines/zero/swbf/battle_hud.h"
 
 #include "common/fs.h"
+#include "common/maths.h"
 #include "common/text.h"
 #include "engines/zero/battle/vectors.h"
 
@@ -493,6 +494,20 @@ void BattleHud::drawSoldier(InterfacePainter &painter, const Fighter &self, int 
 
 void BattleHud::drawMap(InterfacePainter &painter, const BattleMap::Viewer &viewer) {
     painter.add(_map.draw(viewer));
+}
+
+// It comes and goes about half its strength (0x5175f0).
+void BattleHud::drawOutside(InterfacePainter &painter, float seconds) {
+    constexpr float kPace = 22.36f; // the root of 500, in radians a second
+    InterfaceAnchor middle;
+    middle.screenX = middle.screenY = 0.5f;
+    InterfaceColor color = kRed;
+    color[3] = uint8_t(128 + 126 * maths::cos(kPace * seconds));
+    InterfaceText &line =
+        addText(middle, "gamefont_large", _names.text("game.tooltips.leaving_battlefield"), 0, 0, color);
+    line.across = InterfaceText::Across::kCentre;
+    line.down = InterfaceText::Down::kCentre;
+    painter.add(middle);
 }
 
 void BattleHud::drawResult(InterfacePainter &painter, bool won) {

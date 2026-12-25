@@ -131,7 +131,7 @@ void ComputerSoldiers::ride(Fighter &fighter, Mind &mind, float seconds) {
         }
     };
     if (in.type().isBuilding()) {
-        if (mind.idle > kLeftAlone) {
+        if (mind.idle > kLeftAlone && !_conquest.setup().staysInGuns) {
             getOut();
             return;
         }

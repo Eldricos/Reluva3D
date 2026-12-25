@@ -68,6 +68,8 @@ public:
     void drawSoldier(InterfacePainter &painter, const Fighter &self, int character, bool zoomed, bool map);
     /** The map, for this player. */
     void drawMap(InterfacePainter &painter, const BattleMap::Viewer &viewer);
+    /** That the player left the battlefield, for `seconds` now. */
+    void drawOutside(InterfacePainter &painter, float seconds);
     /** Who won, over the middle of the screen. */
     void drawResult(InterfacePainter &painter, bool won);
     const BattleMap &map() const { return _map; }

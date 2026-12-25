@@ -84,7 +84,8 @@ All of this is Reluva's own *(guessed)*, but for how far they go for one
   `AISizeType`, and gets out at a post to take it. The others shoot.
 - Pilots go at an enemy and break off 60 metres before them. Half of them
   land at the post they go to.
-- They leave a gun after 20 seconds with nobody to shoot at.
+- They leave a gun after 20 seconds with nobody to shoot at, but not after
+  `SetStayInTurrets(1)`.
 
 ## In Reluva
 

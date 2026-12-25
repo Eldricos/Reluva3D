@@ -38,6 +38,7 @@ struct TeamSetup {
     struct UnitClass {
         std::string name;
         int most = 0;
+        bool isHero = false; ///< Which no player can choose.
     };
     /** What's lost a second while the posts held are worth no more than `value`. */
     struct Bleed {
@@ -49,12 +50,16 @@ struct TeamSetup {
     std::string icon;
     Side side = Side::kNone;
     std::vector<UnitClass> classes;
-    std::string hero;
+    std::string hero;       ///< Its class; it only comes by bringHero().
+    bool heroComes = false; ///< Whether the mission has it come, whatever the player's options.
     int units = 0;          ///< On the map at once.
     int reinforcements = 0; ///< To begin with, those on the map among them.
     float aggressiveness = 1;
     std::vector<Bleed> bleeds;
     std::array<Relation, kTeams> relations{}; ///< Itself with it.
+
+    /** Has the hero among its soldiers, in the place of one of the first class (0x4fd9a0). */
+    void bringHero();
 
     std::vector<BattleCue> music;
     std::string victoryMusic;
@@ -82,9 +87,10 @@ struct MissionSetup {
     float maxPlayerFlyHeight = 1e6f;
     float minFlyHeight = -1e6f;
     ///@}
-    float spawnPeriod = 15;  ///< Seconds between waves of soldiers,
-    float spawnStep = 0.5f;  ///< and between the parts of one.
-    float vehicleReach = 45; ///< How far the computer's soldiers go for a vehicle, in metres (0x4ab7e0).
+    float spawnPeriod = 15;   ///< Seconds between waves of soldiers,
+    float spawnStep = 0.5f;   ///< and between the parts of one.
+    float vehicleReach = 45;  ///< How far the computer's soldiers go for a vehicle, in metres (0x4ab7e0).
+    bool staysInGuns = false; ///< Whether those at guns stay there with nobody about.
     float attackerSnipeRange = 140;
     float defenderSnipeRange = 140;
     std::vector<std::string> deathRegions;

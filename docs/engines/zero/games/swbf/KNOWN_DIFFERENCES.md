@@ -16,7 +16,7 @@ None yet.
 
 ## Not yet as the original
 
-- **There are no heroes**, and natives do only what soldiers do.
+- **Natives do only what soldiers do.**
 - **Cockpits don't sway** with a walker's steps, and turrets and walkers'
   legs make no sound of their own.
 - **The computer's soldiers follow rules of Reluva's own** where the
@@ -25,8 +25,6 @@ None yet.
   Reluva's own.
 - **The screen to choose a soldier on doesn't show the soldier.**
 - **The statistics lack most of a soldier's own numbers, and the awards.**
-- **Leaving the playing field does nothing.** The bounds are read, but
-  nobody is warned or killed.
 - **The one who died sees the place they died** until they choose again.
 - **Playing with others** isn't there: its menus open, find nobody, and say
   so when a game is started or joined.

@@ -248,12 +248,75 @@ void testEnd(const std::filesystem::path &dir) {
     }
 }
 
+void testHero(const std::filesystem::path &dir) {
+    const Level level(dir);
+    ClassBook book(level.catalog);
+    const Battlefield field = makeField({post("one", -100, 1), post("two", 100, 2)});
+    MissionSetup setup = makeSetup();
+    setup.teams[1].hero = "hero";
+    setup.teams[1].bringHero();
+    setup.teams[1].bringHero();
+    setup.teams[2].bringHero(); // it has none
+    CHECK(setup.teams[1].classes.size() == 3 && setup.teams[1].classes[0].most == 2);
+    CHECK(setup.teams[2].classes.size() == 2);
+    Battle battle(book, field.world(), 1);
+    Conquest conquest(battle, field, setup, 0, 1);
+    run(battle, conquest, 6);
+    const auto hero = std::find_if(conquest.characters().begin(), conquest.characters().end(),
+                                   [](const Character &who) { return who.team == 1 && who.unit == 2; });
+    CHECK(conquest.unitCount(1, 2) == 1);
+    if (hero == conquest.characters().end() || hero->fighter < 0)
+        return;
+    // The one who was is so again.
+    battle.hurt(*battle.fighter(hero->fighter), 1000, kPlain, 0, -1, {0, 0, 1});
+    run(battle, conquest, 15);
+    CHECK(hero->deaths == 1 && hero->fighter >= 0 && hero->unit == 2);
+}
+
+void testBounds(const std::filesystem::path &dir) {
+    const Level level(dir);
+    ClassBook book(level.catalog);
+    Battlefield field = makeField({post("one", -100, 1), post("two", 100, 2)});
+    CHECK(!field.isOutside({1000, 0, 0}));
+    MapPath around;
+    const std::array<std::array<float, 2>, 4> corners{{{-50, -150}, {-50, 150}, {50, 150}, {50, -150}}};
+    for (const auto &[x, z] : corners)
+        around.nodes.push_back({.place = {x, 0, z}});
+    field.addBounds(around);
+    CHECK(!field.isOutside({0, 0, 0}) && !field.isOutside({-49, 50, 149}));
+    CHECK(field.isOutside({-51, 0, 0}) && field.isOutside({0, 0, 151}) && field.isOutside({51, 0, -100}));
+
+    const MissionSetup setup = makeSetup();
+    Battle battle(book, field.world(), 1);
+    Conquest conquest(battle, field, setup, 0, 1);
+    run(battle, conquest, 6);
+    const Character &who = conquest.character(0);
+    const auto put = [&](float x) { battle.fighter(who.fighter)->body.alight({x, 1, 0}, {}); };
+    put(60);
+    const auto events = run(battle, conquest, 1);
+    CHECK(std::count_if(events.begin(), events.end(), [](const ConquestEvent &event) {
+              return event.kind == ConquestEvent::Kind::kOutside && event.character == 0;
+          }) == 1);
+    CHECK(who.outside > 0.9f);
+    // Coming back in time is enough.
+    put(0);
+    run(battle, conquest, 0.1f);
+    CHECK(who.outside == 0);
+    put(60);
+    run(battle, conquest, 9.5f);
+    CHECK(who.fighter >= 0 && who.deaths == 0);
+    run(battle, conquest, 0.7f);
+    CHECK(who.deaths == 1);
+}
+
 const test::Suite kSuite("zero.unit.conquest", {
                                                    {"post", testPost},
                                                    {"waves", testWaves},
                                                    {"changing sides", testChangingSides},
                                                    {"bleeding", testBleeding},
                                                    {"end", testEnd},
+                                                   {"hero", testHero},
+                                                   {"bounds", testBounds},
                                                });
 
 } // namespace

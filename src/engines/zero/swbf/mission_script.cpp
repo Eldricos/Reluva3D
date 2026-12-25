@@ -87,6 +87,10 @@ private:
             team.classes.push_back({args.text(1), int(args.number(2))});
         });
         addTeam("SetHeroClass", [](TeamSetup &team, const ScriptArgs &args) { team.hero = args.text(1); });
+        // The other bonuses are only given in Galactic Conquest, not by a mission's script.
+        addTeam("ActivateBonus", [](TeamSetup &team, const ScriptArgs &args) {
+            team.heroComes = team.heroComes || fs::toLower(args.text(1)) == "hero";
+        });
         addTeam("AddBleedThreshold", [](TeamSetup &team, const ScriptArgs &args) {
             team.bleeds.push_back({int(args.number(1)), args.number(2)});
         });
@@ -116,6 +120,12 @@ private:
                  [](MissionSetup &setup, const ScriptArgs &args) { setup.minFlyHeight = args.number(0); });
         addPlain("SetAIVehicleNotifyRadius",
                  [](MissionSetup &setup, const ScriptArgs &args) { setup.vehicleReach = args.number(0); });
+        addPlain("SetStayInTurrets", [](MissionSetup &setup, const ScriptArgs &args) {
+            constexpr float kAnywhere = 10000; // (0x4267b0)
+            setup.staysInGuns = args.number(0) != 0;
+            if (setup.staysInGuns)
+                setup.vehicleReach = kAnywhere;
+        });
         addPlain("SetSpawnDelay", [](MissionSetup &setup, const ScriptArgs &args) {
             setup.spawnPeriod = std::max(args.number(0), 0.1f);
             setup.spawnStep = std::clamp(args.number(1), 0.01f, setup.spawnPeriod);
@@ -202,6 +212,9 @@ Error readMission(const Catalog &catalog, const std::string &name, MissionSetup 
         return err;
     if (!host.call(kStart))
         return Error::fail(name + ": " + (host.problems().empty() ? "it sets nothing up" : *host.problems().begin()));
+    for (TeamSetup &team : out.teams)
+        if (team.heroComes)
+            team.bringHero();
     for (TeamSetup &team : out.teams)
         std::stable_sort(team.bleeds.begin(), team.bleeds.end(),
                          [](const TeamSetup::Bleed &a, const TeamSetup::Bleed &b) { return a.value < b.value; });

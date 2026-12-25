@@ -27,7 +27,7 @@ public:
     BattleVoices &operator=(const BattleVoices &) = delete;
 
     /** Goes on after the battle has, for a player of `team`; before the sounds' own. */
-    void update(float seconds, int team, const std::vector<ConquestEvent> &news);
+    void update(float seconds, int team, int player, const std::vector<ConquestEvent> &news);
 
 private:
     // What a post sounds like now.

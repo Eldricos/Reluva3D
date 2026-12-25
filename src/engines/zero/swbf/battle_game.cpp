@@ -93,6 +93,9 @@ Error BattleGame::start() {
     _mission.map = fs::toLower(_mission.map);
     if (Error err = readMission(_catalog, _mission.map, _setup))
         return err;
+    if (_shell.state().players[0].heroes)
+        for (const size_t team : {1u, 2u})
+            _setup.teams[team].bringHero();
     const std::string map = _mission.map.substr(0, kMapName);
     const std::vector<size_t> files = mapFiles(_catalog);
     const auto it =
@@ -382,7 +385,7 @@ void BattleGame::step(float seconds) {
     fight.holograms->update(seconds);
     fight.hud->update(seconds, _player, events, news);
     updateSounds(events);
-    fight.voices->update(seconds, _team, news);
+    fight.voices->update(seconds, _team, _player, news);
 }
 
 void BattleGame::updateSounds(const std::vector<BattleEvent> &events) {
@@ -464,6 +467,8 @@ void BattleGame::drawHud() {
     const Fighter *fighter = self();
     if (_stage == Stage::kPlaying && fighter && fighter->body.alive())
         hud.drawSoldier(_painter, *fighter, _player, _firstPerson && fighter->zoom() > 1, !_wholeMap);
+    if (const float outside = _fight->conquest.character(_player).outside; _stage == Stage::kPlaying && outside > 0)
+        hud.drawOutside(_painter, outside);
     hud.drawBattle(_painter, _team);
     if (_stage != Stage::kChoosing)
         hud.drawMessages(_painter);

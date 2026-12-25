@@ -133,7 +133,7 @@ void BattleVoices::playPosts() {
     }
 }
 
-void BattleVoices::update(float seconds, int team, const std::vector<ConquestEvent> &news) {
+void BattleVoices::update(float seconds, int team, int player, const std::vector<ConquestEvent> &news) {
     chooseMusic(team);
     const TeamSetup &own = *_conquest.team(team).setup;
     for (size_t i = 1; i < kTeams && _conquest.winner() == 0; ++i) {
@@ -148,8 +148,11 @@ void BattleVoices::update(float seconds, int team, const std::vector<ConquestEve
             _toldLow[i] = true;
         }
     }
-    for (const ConquestEvent &event : news)
+    for (const ConquestEvent &event : news) {
         tellPost(event, team);
+        if (event.kind == ConquestEvent::Kind::kOutside && event.character == player && !own.outOfBoundsVoice.empty())
+            _sounds.playInTurn(own.outOfBoundsVoice);
+    }
     playPosts();
     _musicPlayer.update(seconds);
 }

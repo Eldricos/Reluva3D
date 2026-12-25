@@ -43,6 +43,10 @@ public:
 
     const CollisionWorld &world() const { return _world; }
     std::optional<float> water() const { return _water; }
+    /** Whether a place is outside all the shapes a battle has to stay in; never without any. */
+    bool isOutside(const gfx::Vec3 &place) const;
+    /** Adds a path as one of those: it goes round open ground, and bulges everywhere. */
+    void addBounds(const MapPath &path);
     /** What's placed on it, by the numbers the world has them under. */
     const std::vector<WorldObject> &objects() const { return _map.objects; }
     /** What kind of thing one of those is in the program, in lower case: "vehiclespawn"; empty if it isn't known. */
@@ -69,6 +73,7 @@ private:
 
     CollisionWorld _world;
     std::optional<float> _water;
+    std::vector<std::vector<gfx::Vec3>> _bounds;
     World _map;
     std::vector<MapPath> _paths;
     RoutePlan _plan;

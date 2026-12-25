@@ -28,6 +28,7 @@ constexpr float kFirstWave = 0.1f;         // (0x4fc7f6)
 constexpr float kEarlyWave = 1;            // after each of the first (0x4fd030)
 constexpr int kEarlyWaves = 3;
 constexpr float kLethal = 1e6f;
+constexpr std::array<float, kHealthTypes> kPlainScales{1, 1, 1, 1, 1};
 constexpr int kNeverOut = std::numeric_limits<int>::max();
 
 // As the settings of posts have them, by Side.
@@ -163,6 +164,13 @@ CommandPost::Change CommandPost::update(float seconds, const std::array<int, kTe
     _taking = 0;
     _taker = sides == 1 ? alone : 0;
     return Change::kLost;
+}
+
+void TeamSetup::bringHero() {
+    if (hero.empty() || classes.empty() || classes.back().isHero)
+        return;
+    --classes.front().most;
+    classes.push_back({.name = hero, .most = 1, .isHero = true});
 }
 
 Conquest::Conquest(Battle &battle, const Battlefield &field, const MissionSetup &setup, size_t file, uint32_t seed)
@@ -303,6 +311,7 @@ void Conquest::update(float seconds, const std::vector<BattleEvent> &events) {
     if (_winner != 0)
         return;
     killInRegions();
+    killOutside(seconds);
     updatePosts(seconds);
     for (int team = 1; team < int(kTeams); ++team)
         if (!_teams[size_t(team)].setup->classes.empty())
@@ -444,11 +453,33 @@ void Conquest::killWorst(int team) {
 void Conquest::killInRegions() {
     if (_deathRegions.empty())
         return;
-    static constexpr std::array<float, kHealthTypes> kScales{1, 1, 1, 1, 1};
     for (const auto &fighter : _battle.fighters())
         for (const WorldRegion *region : _deathRegions)
             if (fighter->body.alive() && region->contains(fighter->body.place()))
-                _battle.hurt(*fighter, kLethal, kScales, 0, -1, {0, -1, 0});
+                _battle.hurt(*fighter, kLethal, kPlainScales, 0, -1, {0, -1, 0});
+}
+
+// With what they're in (0x4eed00).
+void Conquest::killOutside(float seconds) {
+    constexpr float kLongest = 10;
+    for (int i = 0; i < int(_characters.size()); ++i) {
+        Character &who = _characters[size_t(i)];
+        Fighter *fighter = who.fighter < 0 ? nullptr : _battle.fighter(who.fighter);
+        const Vehicle *in = fighter ? _battle.vehicleOf(*fighter) : nullptr;
+        if (!fighter || !_field.isOutside(in ? in->place() : fighter->body.place())) {
+            who.outside = 0;
+            continue;
+        }
+        if (who.outside == 0)
+            tell(ConquestEvent::Kind::kOutside).character = i;
+        who.outside += seconds;
+        if (who.outside < kLongest)
+            continue;
+        if (in)
+            _battle.hurtVehicle(*_battle.vehicle(in->id()), kLethal, kPlainScales, -1);
+        if (fighter->body.alive())
+            _battle.hurt(*fighter, kLethal, kPlainScales, 0, -1, {0, -1, 0});
+    }
 }
 
 // (0x4fcf40)
@@ -468,8 +499,12 @@ void Conquest::updateWaves(float seconds) {
 }
 
 // By how many more of each the computer may have (0x4fd9f0).
-int Conquest::pickUnit(int team) {
+int Conquest::pickUnit(const Character &who) {
+    const int team = who.team;
     const std::vector<TeamSetup::UnitClass> &classes = _teams[size_t(team)].setup->classes;
+    // Whoever was the hero is so again.
+    if (size_t(who.unit) < classes.size() && classes[size_t(who.unit)].isHero)
+        return who.unit;
     std::vector<int> room;
     int total = 0;
     for (int unit = 0; unit < int(classes.size()); ++unit) {
@@ -523,7 +558,7 @@ void Conquest::updateCharacter(float seconds, int number) {
     }
     if (who.wave < 0) {
         if (!who.player)
-            who.unit = pickUnit(who.team);
+            who.unit = pickUnit(who);
         if (!who.player || !canSpawn(who.team, who.post))
             who.post = pickPost(who.team);
         if (who.post < 0)

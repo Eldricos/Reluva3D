@@ -104,7 +104,7 @@ void SpawnScreen::fill() {
         InterfaceObject *window = find(windowOf(i));
         if (!window)
             continue;
-        window->visible = i < int(classes.size());
+        window->visible = i < int(classes.size()) && !classes[size_t(i)].isHero;
         if (!window->visible)
             continue;
         const std::string &type = classes[size_t(i)].name;
@@ -151,7 +151,8 @@ void SpawnScreen::chooseTeam(int team) {
 }
 
 void SpawnScreen::chooseUnit(int unit) {
-    if (unit < 0 || unit >= int(_setup.teams[size_t(_team)].classes.size()) || unit == _unit)
+    const auto &classes = _setup.teams[size_t(_team)].classes;
+    if (unit < 0 || unit >= int(classes.size()) || classes[size_t(unit)].isHero || unit == _unit)
         return;
     _unit = unit;
     _ready = false;

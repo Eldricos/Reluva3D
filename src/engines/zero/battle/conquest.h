@@ -115,6 +115,7 @@ struct Character {
     float wait = 0;    ///< Before they can come back.
     int wave = -1;     ///< The one they come with; -1 before they have a place in it.
     int slot = 0;      ///< Their place in it.
+    float outside = 0; ///< For how long they've been out of the map's bounds, in seconds.
     int kills = 0;
     int teamKills = 0;
     int deaths = 0;
@@ -147,6 +148,7 @@ struct ConquestEvent {
         kPost,    ///< `change` happened to `post`, `team` the one it did or was done to.
         kNoPosts, ///< `team` has no post left, and is counted down.
         kOver,    ///< `team` won.
+        kOutside, ///< `character` went out of the map's bounds.
     };
     Kind kind;
     int character = -1;
@@ -217,8 +219,9 @@ private:
     void takePlace(Character &character);
     void spawn(int number);
     void killInRegions();
+    void killOutside(float seconds);
     void killWorst(int team);
-    int pickUnit(int team);
+    int pickUnit(const Character &who);
     int pickPost(int team);
     void checkOver();
     ConquestEvent &tell(ConquestEvent::Kind kind);

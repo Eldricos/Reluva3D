@@ -41,6 +41,7 @@ struct Tally {
     int captures = 0;
     int lost = 0;
     int spawned = 0;
+    int outside = 0;
 };
 
 struct Rides {
@@ -104,8 +105,16 @@ int cmdBattle(int argc, char **argv) {
     Fixtures fixtures(battle, book, field, conquest, setup, map);
     battle.setFlyHeights(setup.minFlyHeight, setup.maxFlyHeight, setup.maxPlayerFlyHeight);
     ComputerSoldiers minds(battle, field, conquest, skills, seed + 2);
-    std::printf("%s: %zu posts, %zu soldiers\n", mission.c_str(), conquest.posts().size(),
-                conquest.characters().size());
+    for (const PostSetup &post : field.posts())
+        if (field.isOutside(originOf(post.place)))
+            err = Error::fail("the post " + post.name + " is outside the battlefield");
+    if (err) {
+        std::fprintf(stderr, "%s\n", err.message.c_str());
+        return 1;
+    }
+    const bool bounded = field.isOutside({1e5f, 0, 1e5f});
+    std::printf("%s: %zu posts, %zu soldiers, %s\n", mission.c_str(), conquest.posts().size(),
+                conquest.characters().size(), bounded ? "with bounds" : "without bounds");
     std::array<Tally, kTeams> tallies{};
     std::map<std::string, Rides> rides;
     float time = 0;
@@ -127,6 +136,8 @@ int cmdBattle(int argc, char **argv) {
         const std::vector<ConquestEvent> news = conquest.takeEvents();
         minds.update(kStep, events, news);
         for (const ConquestEvent &event : news) {
+            if (event.kind == ConquestEvent::Kind::kOutside)
+                ++tallies[size_t(conquest.character(event.character).team)].outside;
             Tally &tally = tallies[size_t(event.team)];
             tally.spawned += event.kind == ConquestEvent::Kind::kSpawned;
             if (event.kind == ConquestEvent::Kind::kDied) {
@@ -146,9 +157,9 @@ int cmdBattle(int argc, char **argv) {
     report(time, battle, conquest);
     for (int team = 1; team < int(kTeams); ++team)
         if (const Tally &tally = tallies[size_t(team)]; tally.spawned > 0)
-            std::printf("  %s: came %d times, killed %d, died %d times, took %d posts and lost %d\n",
+            std::printf("  %s: came %d times, killed %d, died %d times, took %d posts, lost %d, and left %d times\n",
                         setup.teams[size_t(team)].name.c_str(), tally.spawned, tally.kills, tally.deaths,
-                        tally.captures, tally.lost);
+                        tally.captures, tally.lost, tally.outside);
     for (const auto &[name, tally] : rides)
         std::printf("  %s: got into %d times, broken %d times\n", name.c_str(), tally.entered, tally.broken);
     if (conquest.winner() == 0) {

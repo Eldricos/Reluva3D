@@ -98,6 +98,9 @@ A text's place counts from the end of the first value, so with one value
 the first text is at 4, and with three at 12. A
 `SCOP` chunk holds the settings within the one before it.
 
+Bounds are a `Boundary` for each shape, with a `Path` in it whose value is
+the path's name, hashed (0x4ee630).
+
 ## In Reluva
 
 `readWorld`, `readClass` and `readConfig` read them; `Catalog` finds what
