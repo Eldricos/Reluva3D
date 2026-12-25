@@ -40,13 +40,6 @@ namespace {
 using namespace reluva;
 using namespace reluva::stharbinger;
 
-// Codes not listed here (set, wey, car, dev ...) are printed as they are.
-const std::map<std::string, std::string> kSpeakers = {
-    {"pro", "Bannik"}, {"com", "Computer"}, {"kir", "Kira"},     {"dax", "Dax"},   {"sis", "Sisko"}, {"odo", "Odo"},
-    {"qrk", "Quark"},  {"jan", "Jani"},     {"kar", "Karrig"},   {"hvk", "Havik"}, {"syr", "Syr"},   {"kee", "Keel"},
-    {"yar", "Yarrow"}, {"ras", "Rasmus"},   {"lyk", "Lykotian"}, {"hav", "Havik"},
-};
-
 // The game's text is Latin-1; the files written are UTF-8.
 std::string latin1(std::string_view s) {
     std::string out;
@@ -198,8 +191,9 @@ int cmdDialogue(int argc, char **argv) {
         const std::string c = latin1(raw);
         const std::string conv = latin1(fs::toLower(raw.substr(0, 3)));
         const std::string spk = latin1(fs::toLower(raw.size() > 3 ? raw.substr(3, 3) : ""));
-        const auto known = kSpeakers.find(spk);
-        const std::string who = known != kSpeakers.end() ? known->second : spk;
+        // Codes not known (set, wey, car, dev ...) are printed as they are.
+        const std::string named = speakerName(raw);
+        const std::string who = named.empty() ? spk : named;
         auto it = std::find_if(speakers.begin(), speakers.end(), [&](const auto &e) { return e.first == who; });
         if (it == speakers.end())
             speakers.push_back({who, 1});

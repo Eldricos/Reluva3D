@@ -57,6 +57,13 @@ inline constexpr const char *kQuitText = "Quit the game?";
 inline constexpr const char *kYesNoText = "Right button: yes     Left button: no";
 ///@}
 
+/**
+ * A conversation's line as a subtitle's sound (SubtitleLine::sound): its
+ * dialogue's name and the line's number in it, `com010/4`, as the line's
+ * voice is played by (Resources::loadSpeech).
+ */
+std::string subtitleSound(int dialogue, int line);
+
 /** The longest reply label shown, in bytes: the game cuts the rest (Game::layoutMenu). */
 inline constexpr size_t kLabelBytes = 24;
 
@@ -65,7 +72,9 @@ std::shared_ptr<const TranslationAdapter> translationAdapter();
 
 /**
  * The files of `resources` a translation reads: each dialogue's reply
- * labels (CCR.ALL's entry, as ccr.all/<dialogue>), the menu's lines, the
+ * labels (CCR.ALL's entry, as ccr.all/<dialogue>), its lines and their
+ * clips' names (CCQ.ALL's and CCF.ALL's, as ccq.all/ and ccf.all/<dialogue>),
+ * the menu's lines, the
  * credits and Reluva's own as text files of their English, a line each,
  * and the fonts. `resources` must outlive it.
  */

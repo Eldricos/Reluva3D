@@ -9,6 +9,9 @@
 
 #include <algorithm>
 #include <charconv>
+#include <map>
+#include <set>
+#include <tuple>
 
 namespace reluva {
 
@@ -47,6 +50,19 @@ bool milliseconds(std::string_view cell, uint32_t &out) {
 
 bool isAlnum(char c) {
     return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
+}
+
+using LineKey = std::tuple<std::string, uint32_t, uint32_t>;
+
+LineKey keyOf(const SubtitleLine &line) {
+    return {line.sound, line.from, line.to};
+}
+
+std::map<LineKey, const SubtitleLine *> byKey(const std::vector<SubtitleLine> &lines) {
+    std::map<LineKey, const SubtitleLine *> out;
+    for (const SubtitleLine &line : lines)
+        out.emplace(keyOf(line), &line);
+    return out;
 }
 
 } // namespace
@@ -192,6 +208,76 @@ Error readSubtitles(const Archive &pack, std::vector<SubtitleLine> &out) {
     return parseSubtitleTable({reinterpret_cast<const char *>(bytes.data()), bytes.size()}, kSubtitleTable, out);
 }
 
+std::string subtitleLineName(const SubtitleLine &line) {
+    if (line.from == 0 && line.to == 0)
+        return line.sound;
+    return line.sound + " " + std::to_string(line.from) + "-" + std::to_string(line.to);
+}
+
+std::vector<SubtitleLine> shownSubtitleLines(const std::vector<SubtitleLine> &game,
+                                             const std::vector<SubtitleLine> &pack) {
+    const auto packs = byKey(pack);
+    std::vector<SubtitleLine> out;
+    out.reserve(game.size());
+    for (SubtitleLine line : game) {
+        line.translation.clear();
+        const auto found = packs.find(keyOf(line));
+        if (found != packs.end() && found->second->english == line.english && !found->second->translation.empty()) {
+            line.translation = found->second->translation;
+            if (!found->second->speaker.empty())
+                line.speaker = found->second->speaker;
+        }
+        out.push_back(std::move(line));
+    }
+    std::set<std::string> said;
+    for (const SubtitleLine &line : game)
+        said.insert(line.sound);
+    for (const SubtitleLine &line : pack)
+        if (!said.contains(line.sound))
+            out.push_back(line);
+    return out;
+}
+
+std::vector<SubtitleLine> exportSubtitles(const std::vector<SubtitleLine> &game,
+                                          const std::vector<SubtitleLine> &pack) {
+    std::vector<SubtitleLine> out = pack;
+    std::set<std::string> packed;
+    for (const SubtitleLine &line : pack)
+        packed.insert(line.sound);
+    // A sound the pack has lines for keeps them alone: added beside another span of it, the
+    // game's would make a table that can't be read (one sound said whole and in spans).
+    for (SubtitleLine line : game)
+        if (!packed.contains(line.sound)) {
+            line.translation.clear();
+            out.push_back(std::move(line));
+        }
+    return out;
+}
+
+SubtitleCheck checkSubtitles(const std::vector<SubtitleLine> &pack, const std::vector<SubtitleLine> &game) {
+    SubtitleCheck out;
+    const auto games = byKey(game);
+    const auto packs = byKey(pack);
+    for (const SubtitleLine &line : game) {
+        const auto found = packs.find(keyOf(line));
+        if (found == packs.end() || found->second->translation.empty())
+            out.untranslated.push_back(subtitleLineName(line));
+        else if (found->second->english != line.english)
+            out.outOfDate.push_back(subtitleLineName(line));
+        else
+            ++out.translated;
+    }
+    std::set<std::string> said;
+    for (const SubtitleLine &line : game)
+        said.insert(line.sound);
+    for (const SubtitleLine &line : pack)
+        if (!said.contains(line.sound))
+            out.added.push_back(subtitleLineName(line));
+        else if (!games.contains(keyOf(line)))
+            out.unknown.push_back(subtitleLineName(line));
+    return out;
+}
+
 uint32_t subtitleReadingTime(std::string_view text) {
     size_t letters = 0;
     for (size_t i = 0; i < text.size();) {
@@ -285,6 +371,11 @@ void SubtitleTrack::stopped(uint64_t handle, uint64_t now) {
         }
     }
     forget(now);
+}
+
+void SubtitleTrack::clear() {
+    std::lock_guard lock(_mutex);
+    _playing.clear();
 }
 
 void SubtitleTrack::stopAll(uint64_t now) {

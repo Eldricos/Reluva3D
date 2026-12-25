@@ -170,11 +170,16 @@ A profile's language is a translation pack, its lines shown where the
 game shows its English: the reply menu's labels, the game menu's
 questions, the credits, and Reluva's own two lines, in Windows-1252,
 with letters the fonts lack built of their own
-([translation.md](../../common/translation.md#harbinger)). The spoken
-lines have no subtitles yet, and the menu's buttons are pictures: not
-translated. `reluva-tool stharbinger conversations <game> 1 <pack>`
-plays every conversation with one outside the launcher, and
-`stharbinger shots <game> <out> <pack>` draws its menus and credits.
+([translation.md](../../common/translation.md#harbinger)). The menu's
+buttons are pictures: not translated. The spoken lines, which the game
+never showed, can be shown over it as subtitles, the profile's
+*Subtitles* setting saying: in the pack's words where it has them, else
+in the game's English (its `CCQ` lines,
+[translation.md](../../common/translation.md#subtitles-over-a-game)).
+`reluva-tool stharbinger conversations <game> 1 <pack> [-subtitles
+on|speaker]` plays every conversation with one outside the launcher, and
+`stharbinger shots <game> <out> <pack> [-subtitles on|speaker]` draws its
+menus, credits and a line said with its subtitle.
 
 ### Saved games
 

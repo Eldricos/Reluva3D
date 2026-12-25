@@ -77,6 +77,12 @@ None yet.
   ([README.md](README.md#developer-settings)). The scene viewer and the
   one-video mode are in `reluva-viewer`, not the game
   ([README.md](README.md#the-scene-viewer)).
+* Subtitles of the conversations' spoken lines, which the original never
+  shows: off unless the profile's language holds them or its *Subtitles*
+  setting turns them on, then drawn over the picture in a TrueType font,
+  in the pack's words or the game's English
+  ([translation.md](../../common/translation.md#subtitles-over-a-game)).
+  The game's own picture is unchanged.
 * Saved games and the original's settings file live in the game's own
   folder of Reluva's (`games/<entry>/savegame/` and `games/<entry>/dlas.ds9`)
   instead of the game's install folder. The file format is the original's.

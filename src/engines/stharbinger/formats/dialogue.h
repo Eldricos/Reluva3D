@@ -6,6 +6,7 @@
 #include "engines/stharbinger/formats/script.h"
 
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace reluva::stharbinger {
@@ -21,6 +22,11 @@ const int kNumDialogues = 72;
 const char *getDialogueName(int index);
 /** Index of a dialogue name (ignoring case), or -1. */
 int findDialogue(const std::string &name);
+/**
+ * Who says a line, by its clip's name (<conversation 3><speaker 3><index 2>:
+ * `kdkdax42` is Dax's); empty where the speaker's code isn't known.
+ */
+std::string speakerName(std::string_view clip);
 
 // A dialogue script (CCB.ALL entry):
 //   directive list A, directive list B,

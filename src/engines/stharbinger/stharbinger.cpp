@@ -166,6 +166,8 @@ public:
         options.content = _target.content;
         if (const auto pack = _target.settings.find("translation-pack"); pack != _target.settings.end())
             options.translation = pack->second;
+        if (const auto choice = _target.settings.find("subtitles"); choice != _target.settings.end())
+            options.subtitles = choice->second;
         if (!_target.savePath.empty())
             options.translationFolder = _target.savePath / ".reluva-cache" / "translation";
         if (_target.content) {
@@ -357,7 +359,7 @@ public:
     // Mods are folders of files read over the game's: it has no mods of its
     // own to switch between.
     // A translation's text is written into the game's files.
-    ContentSupport contentSupport() const override { return {true, false, true}; }
+    ContentSupport contentSupport() const override { return {true, false, true, true}; }
     Error translationFiles(const GameTarget &target, const std::vector<std::filesystem::path> &over,
                            std::unique_ptr<Archive> &files,
                            std::shared_ptr<const TranslationAdapter> &adapter) const override {

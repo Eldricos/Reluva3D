@@ -159,7 +159,7 @@ void testEmptyProfile(const stdfs::path &tmp) {
 void testLayout(const stdfs::path &) {
     const MetaEngine *meta = findEngine("stharbinger");
     CHECK(meta != nullptr && meta->contentSupport().overlays && !meta->contentSupport().nativeMods &&
-          meta->contentSupport().translations);
+          meta->contentSupport().translations && meta->contentSupport().subtitles);
     const ContentLayout layout = contentLayoutFor();
     CHECK(layout.game == "Star Trek: Deep Space Nine - Harbinger");
     for (const char *folder : {"ART", "ANIMS", "SOUND", "DIALOGUE", "PHONEMES", "PALETTES", "MOVIES"})

@@ -284,20 +284,10 @@ void testRows() {
 }
 
 // Boxes for the letters, an em apart.
-std::vector<uint8_t> boxFont(const std::vector<uint32_t> &codes) {
-    std::vector<test::TestGlyph> glyphs;
-    for (size_t i = 0; i < codes.size(); i++)
-        glyphs.push_back({{{50, 0}, {50, 700}, {450, 700}, {450, 0}}, {3}, {}, 500});
-    return test::testFont(glyphs, {}, {}, {}, codes, 800, -200);
-}
+using test::boxFont;
 
 std::vector<uint32_t> letters() {
-    std::vector<uint32_t> codes;
-    for (uint32_t c = 'A'; c <= 'Z'; c++)
-        codes.push_back(c);
-    for (uint32_t c = 'a'; c <= 'z'; c++)
-        codes.push_back(c);
-    return codes;
+    return test::asciiLetters();
 }
 
 // Pixels of the box with alpha above `least`.
@@ -424,7 +414,7 @@ void testStart(const std::filesystem::path &tmp) {
 
     // Kept clear of a bar at the bottom, as the engine asks.
     HeadlessSystem barred;
-    auto above = startSubtitles(barred, packFolder, "on", nullptr, 67);
+    auto above = startSubtitles(barred, packFolder, "on", nullptr, {.keepClear = 67});
     CHECK(above && barred.screenOverlay());
     above->started("turn_ms", barred.getMillis(), 2000);
     Surface full;
@@ -443,6 +433,103 @@ void testStart(const std::filesystem::path &tmp) {
     std::ofstream(packFolder / "subtitles.tsv", std::ios::binary) << "sound\n";
     CHECK(!startSubtitles(quiet, packFolder, "on", &log) && !quiet.screenOverlay());
     CHECK(log.size() == 1 && log[0].starts_with("Subtitles: none shown: subtitles.tsv"));
+}
+
+// A game's own lines, with a pack's: shown, brought up to date, checked;
+// and started over the picture on the engine's clock.
+void testGameLines(const std::filesystem::path &tmp) {
+    std::vector<SubtitleLine> game(3);
+    game[0] = {"com010/0", 0, 0, "Computer", "Hello", "", 0};
+    game[1] = {"com010/1", 0, 0, "Bannik", "Yes.", "", 0};
+    game[2] = {"com010/3", 0, 0, "Computer", "Bye", "ignored", 0};
+    const std::vector<SubtitleLine> pack = parsed("com010/3\t\t\tOrdinateur\tBye\tAu revoir\n"
+                                                  "com010/0\t\t\t\tHi\tSalut\n"
+                                                  "com010/1\t0\t400\t\tYes.\t\n"
+                                                  "com010/9\t0\t500\t\tGone\tParti\n");
+    CHECK(pack.size() == 4);
+    CHECK(subtitleLineName(pack[3]) == "com010/9 0-500" && subtitleLineName(game[0]) == "com010/0");
+
+    // The translated, current line the pack's, its speaker too; the rest the game's
+    // English; then the pack's for a sound the game has no words for.
+    const std::vector<SubtitleLine> shown = shownSubtitleLines(game, pack);
+    CHECK(shown.size() == 4);
+    if (shown.size() == 4) {
+        CHECK(shown[0].text() == "Hello" && shown[0].speaker == "Computer" && shown[0].translation.empty());
+        CHECK(shown[1].text() == "Yes." && shown[1].speaker == "Bannik");
+        CHECK(shown[2].text() == "Au revoir" && shown[2].speaker == "Ordinateur" && shown[2].english == "Bye");
+        CHECK(shown[3] == pack[3]);
+    }
+    CHECK(shownSubtitleLines(game, {})[2].text() == "Bye");
+
+    // Brought up to date: the pack's kept as they are, the game's new ones added untranslated.
+    std::vector<SubtitleLine> partial(pack.begin(), pack.begin() + 2);
+    const std::vector<SubtitleLine> exported = exportSubtitles(game, partial);
+    CHECK(exported.size() == 3);
+    if (exported.size() == 3) {
+        CHECK(exported[0] == partial[0] && exported[1] == partial[1]);
+        CHECK(exported[2].sound == "com010/1" && exported[2].english == "Yes." && exported[2].translation.empty());
+    }
+    CHECK(exportSubtitles(game, {}).back().translation.empty());
+    // A sound the pack has in spans keeps them alone, so the table still reads back.
+    const std::vector<SubtitleLine> whole = exportSubtitles(game, pack);
+    CHECK(whole == pack);
+    std::vector<SubtitleLine> reread;
+    CHECK(!parseSubtitleTable(formatSubtitleTable(whole), "subtitles.tsv", reread) && reread == pack);
+
+    const SubtitleCheck check = checkSubtitles(pack, game);
+    CHECK(check.translated == 1);
+    CHECK(check.untranslated == std::vector<std::string>{"com010/1"});
+    CHECK(check.outOfDate == std::vector<std::string>{"com010/0"});
+    CHECK(check.unknown == std::vector<std::string>{"com010/1 0-400"});
+    CHECK(check.added == std::vector<std::string>{"com010/9 0-500"});
+
+    // Started with the game's lines: no pack's lines, so off by the game's way, on when asked.
+    const std::filesystem::path font = tmp / "font";
+    std::filesystem::create_directories(font);
+    const auto bytes = boxFont(letters());
+    std::ofstream(font / "subtitles.ttf", std::ios::binary)
+        .write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size()));
+    HeadlessSystem sys;
+    std::vector<std::string> log;
+    CHECK(!startSubtitles(sys, font, "", &log, {.game = game}) && log.empty() && !sys.screenOverlay());
+    uint64_t clock = 50000;
+    auto track = startSubtitles(sys, font, "on", &log, {.game = game, .clock = [&clock] { return clock; }});
+    CHECK(track && track->size() == 3 && track->has("com010/3"));
+    // "Yes." has a letter the font lacks.
+    CHECK(log.size() == 2 && log[0] == "Subtitles: 3 lines (0 translated), in the pack's subtitles.ttf");
+    // Told by the engine's clock, not the System's.
+    track->started("com010/0", 50000, 2000);
+    Surface over;
+    over.create(320, 240, PixelFormat::kRGBA32);
+    CHECK(sys.screenOverlay() && sys.screenOverlay()(over));
+    clock = 60000;
+    std::fill(over.pixels.begin(), over.pixels.end(), uint8_t(0));
+    CHECK(!sys.screenOverlay()(over));
+    // Cleared: a line up is gone at once.
+    clock = 70000;
+    track->started("com010/1", 70000, 2000);
+    CHECK(track->shown(70000).size() == 1);
+    track->clear();
+    CHECK(track->shown(70000).empty());
+
+    // A pack's lines, with the game's: the pack's translations counted; on by the game's way.
+    std::ofstream(font / "subtitles.tsv", std::ios::binary) << kHeadings << "com010/3\t\t\t\tBye\tAu revoir\n";
+    log.clear();
+    HeadlessSystem packed;
+    auto withPack = startSubtitles(packed, font, "", &log, {.game = game});
+    CHECK(withPack && withPack->size() == 3);
+    CHECK(log.size() == 2 && log[0] == "Subtitles: 3 lines (1 translated), in the pack's subtitles.ttf");
+    // Letters the font lacks, by line.
+    std::vector<std::pair<std::string, std::u32string>> lacking;
+    std::string fontName;
+    ModDirectoryArchive files;
+    CHECK(!files.open(font));
+    std::vector<SubtitleLine> accented = game;
+    accented[1].translation = "Oui \u00e9t\u00e9.";
+    CHECK(!subtitleLettersLacking(&files, accented, true, lacking, fontName));
+    CHECK(fontName == "the pack's subtitles.ttf" && lacking.size() == 1);
+    if (lacking.size() == 1)
+        CHECK(lacking[0].first == "com010/1" && lacking[0].second == U"\u00e9.");
 }
 
 void testProfile(const std::filesystem::path &tmp) {
@@ -475,16 +562,17 @@ void testProfile(const std::filesystem::path &tmp) {
 
 } // namespace
 
-static const reluva::test::Suite kSuite("common.unit.subtitles",
-                                        {
-                                            {"names", [](const std::filesystem::path &) { testNames(); }},
-                                            {"table", [](const std::filesystem::path &) { testTable(); }},
-                                            {"pack", [](const std::filesystem::path &) { testPack(); }},
-                                            {"choice", [](const std::filesystem::path &) { testChoice(); }},
-                                            {"timing", [](const std::filesystem::path &) { testTiming(); }},
-                                            {"rows", [](const std::filesystem::path &) { testRows(); }},
-                                            {"overlay", [](const std::filesystem::path &) { testOverlay(); }},
-                                            {"fonts", [](const std::filesystem::path &tmp) { testFonts(tmp); }},
-                                            {"start", [](const std::filesystem::path &tmp) { testStart(tmp); }},
-                                            {"profile", [](const std::filesystem::path &tmp) { testProfile(tmp); }},
-                                        });
+static const reluva::test::Suite
+    kSuite("common.unit.subtitles", {
+                                        {"names", [](const std::filesystem::path &) { testNames(); }},
+                                        {"table", [](const std::filesystem::path &) { testTable(); }},
+                                        {"pack", [](const std::filesystem::path &) { testPack(); }},
+                                        {"choice", [](const std::filesystem::path &) { testChoice(); }},
+                                        {"timing", [](const std::filesystem::path &) { testTiming(); }},
+                                        {"rows", [](const std::filesystem::path &) { testRows(); }},
+                                        {"overlay", [](const std::filesystem::path &) { testOverlay(); }},
+                                        {"fonts", [](const std::filesystem::path &tmp) { testFonts(tmp); }},
+                                        {"start", [](const std::filesystem::path &tmp) { testStart(tmp); }},
+                                        {"game's lines", [](const std::filesystem::path &tmp) { testGameLines(tmp); }},
+                                        {"profile", [](const std::filesystem::path &tmp) { testProfile(tmp); }},
+                                    });

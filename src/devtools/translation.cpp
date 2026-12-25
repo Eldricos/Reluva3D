@@ -8,10 +8,12 @@
 
 #include "common/archive.h"
 #include "common/mod_directory_archive.h"
+#include "common/subtitles.h"
 #include "common/translation_files.h"
 #include "devtools/tool.h"
 #include "engines/engine.h"
 #include "engines/registry.h"
+#include "graphics/subtitle_overlay.h"
 
 #include <algorithm>
 #include <cctype>
@@ -91,7 +93,7 @@ bool readPack(const stdfs::path &folder, bool mustExist, TranslationPack &out) {
     }
     bool tables = false;
     for (const std::string &name : pack.list())
-        tables |= normalizeArchiveName(name).ends_with(kTranslationTableSuffix);
+        tables |= normalizeArchiveName(name).ends_with(kTranslationTableSuffix); // subtitles.tsv too
     if (!tables && !mustExist)
         return true;
     if (Error e = readTranslationFolder(folder, out)) {
@@ -163,6 +165,31 @@ int cmdTranslationExport(int argc, char **argv) {
             std::fprintf(stderr, "Can't write %s\n", (folder / name).string().c_str());
             return 1;
         }
+    // The spoken lines, where the engine knows them: a pack's own kept as they are.
+    const std::vector<SubtitleLine> spoken = game.adapter->subtitles(*game.files);
+    std::vector<SubtitleLine> packSpoken;
+    if (!spoken.empty()) {
+        if (read.files)
+            if (Error e = readSubtitles(*read.files, packSpoken)) {
+                std::fprintf(stderr, "%s\n", e.message.c_str());
+                return 1;
+            }
+        std::vector<SubtitleLine> said = exportSubtitles(spoken, packSpoken);
+        size_t madeUpSaid = 0;
+        if (madeUp)
+            for (SubtitleLine &line : said)
+                if (line.translation.empty()) {
+                    line.translation = madeUpTranslation(line.english);
+                    madeUpSaid++;
+                }
+        if (!writeText(folder / kSubtitleTable, formatSubtitleTable(said))) {
+            std::fprintf(stderr, "Can't write %s\n", (folder / kSubtitleTable).string().c_str());
+            return 1;
+        }
+        std::printf("subtitles: %zu spoken lines, %zu of them new\n", said.size(), said.size() - packSpoken.size());
+        if (madeUp)
+            std::printf("made up: %zu spoken lines\n", madeUpSaid);
+    }
     if (!manifest && !writeText(folder / "reluva.mod.ini", "[mod]\nschema = 1\nid = " + game.target.gameId + "-" +
                                                                lowered + "\nname = " + game.title + " (" + lowered +
                                                                ")\nversion = 1\ntype = translation\n\n[compatibility]\n"
@@ -292,27 +319,68 @@ int cmdTranslationCheck(int argc, char **argv) {
     for (const auto &line : overflow)
         items.push_back(describe(line.key) + ": " + line.detail);
     list("too long for where it's drawn", items, all);
+    // The spoken lines, shown over the game in the subtitles' font.
+    size_t spokenProblems = 0;
+    std::vector<SubtitleLine> packSpoken;
+    if (Error e = readSubtitles(*read.files, packSpoken)) {
+        std::printf("subtitles: %s\n", e.message.c_str());
+        spokenProblems++;
+    }
+    const std::vector<SubtitleLine> spoken = game.adapter->subtitles(*files);
+    if (!spoken.empty() || !packSpoken.empty()) {
+        if (spoken.empty()) {
+            std::printf("subtitles: %zu lines; the game's own aren't known, so not held up to them\n",
+                        packSpoken.size());
+        } else {
+            const SubtitleCheck said = checkSubtitles(packSpoken, spoken);
+            std::printf("subtitles: %zu of the game's %zu spoken lines translated\n", said.translated, spoken.size());
+            list("subtitles untranslated", said.untranslated, all);
+            list("subtitles out of date (the game's English changed)", said.outOfDate, all);
+            list("subtitles not the game's lines (another span of a sound it has a line for)", said.unknown, all);
+            list("subtitles for sounds the game has no words for (shown as they are)", said.added, all);
+            spokenProblems += said.outOfDate.size() + said.unknown.size();
+        }
+        std::vector<std::pair<std::string, std::u32string>> lacking;
+        std::string fontName;
+        const std::vector<SubtitleLine> shown = spoken.empty() ? packSpoken : shownSubtitleLines(spoken, packSpoken);
+        if (Error e = subtitleLettersLacking(read.files.get(), shown, true, lacking, fontName)) {
+            std::printf("subtitles' font: %s; letters not checked\n", e.message.c_str());
+        } else {
+            std::printf("subtitles' font: %s\n", fontName.c_str());
+            items.clear();
+            for (const auto &[name, letters] : lacking) {
+                std::string text;
+                for (char32_t c : letters)
+                    text += utf8(c);
+                items.push_back(name + ": " + text);
+            }
+            list("subtitles with letters their font can't draw", items, all);
+            spokenProblems += lacking.size();
+        }
+    }
     const size_t problems =
-        check.outOfDate.size() + check.unknown.size() + check.missingLetters.size() + overflow.size();
+        check.outOfDate.size() + check.unknown.size() + check.missingLetters.size() + overflow.size() + spokenProblems;
     std::printf("translation check: %zu problem(s)\n", problems);
     return problems ? 1 : 0;
 }
 
 const tool::Commands kCommands(
-    "", {
-            {"translation-export", "<game folder> <pack folder> [-language <tag>] [-made-up] [-game <id>]",
-             "a translation pack's tables written from the game's text: every line with its English and no "
-             "translation, or a pack brought up to the game, its lines kept and the game's new ones added; a new "
-             "pack's reluva.mod.ini written for the language. -made-up fills each untranslated line with a "
-             "made-up translation, its letters accented and a third longer, for trying the game with one. -game "
-             "names the game where the folder has more than one (clue-uk on Clue's CD)",
-             cmdTranslationExport},
-            {"translation-check", "<game folder> <pack folder> [-over <folder>]... [-list] [-game <id>]",
-             "a translation pack held up to the game: how much is translated, and what is untranslated, out of "
-             "date, not the game's, in letters its font lacks, or too long for where it's "
-             "drawn. -over lays a folder of files over the game's, as an add-on's official layer (a patch); -game "
-             "names the game, as translation-export's does",
-             cmdTranslationCheck},
-        });
+    "",
+    {
+        {"translation-export", "<game folder> <pack folder> [-language <tag>] [-made-up] [-game <id>]",
+         "a translation pack's tables written from the game's text: every line with its English and no "
+         "translation, or a pack brought up to the game, its lines kept and the game's new ones added; its "
+         "subtitles.tsv so too, where the engine knows the game's spoken lines; a new "
+         "pack's reluva.mod.ini written for the language. -made-up fills each untranslated line with a "
+         "made-up translation, its letters accented and a third longer, for trying the game with one. -game "
+         "names the game where the folder has more than one (clue-uk on Clue's CD)",
+         cmdTranslationExport},
+        {"translation-check", "<game folder> <pack folder> [-over <folder>]... [-list] [-game <id>]",
+         "a translation pack held up to the game: how much is translated, and what is untranslated, out of "
+         "date, not the game's, in letters its font lacks, or too long for where it's "
+         "drawn; its subtitles so too, in the subtitles' font. -over lays a folder of files over the game's, as an add-on's official layer (a patch); -game "
+         "names the game, as translation-export's does",
+         cmdTranslationCheck},
+    });
 
 } // namespace

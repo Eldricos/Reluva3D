@@ -22,7 +22,9 @@
 #include <cstdlib>
 #include <filesystem>
 #include <random>
+#include <set>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace {
@@ -44,13 +46,15 @@ bool gameOptions(const char *folder, Options &options) {
 }
 
 // Runs `fn` on the game, reporting a fault in its data as the engine does;
-// with the translation pack in `pack`, if not empty.
+// with the translation pack in `pack`, if not empty, and the subtitles as
+// `subtitles` says (off, on, speaker; empty: the game's way).
 template<class Fn>
-int withGame(const char *folder, Fn fn, const std::filesystem::path &pack = {}) {
+int withGame(const char *folder, Fn fn, const std::filesystem::path &pack = {}, const std::string &subtitles = {}) {
     Options options;
     if (!gameOptions(folder, options))
         return 1;
     options.translation = pack;
+    options.subtitles = subtitles;
     if (!pack.empty())
         options.translationFolder = std::filesystem::temp_directory_path() /
                                     ("reluva-stharbinger-tool-" + std::to_string(std::random_device()())) /
@@ -68,7 +72,7 @@ int withGame(const char *folder, Fn fn, const std::filesystem::path &pack = {}) 
     try {
         Harbinger engine(&platform, options);
         engine.initResources();
-        return fn(engine);
+        return fn(engine, system);
     } catch (const FatalError &e) {
         std::fprintf(stderr, "%s\n", e.what());
         return 1;
@@ -110,32 +114,55 @@ int cmdInfo(int argc, char **argv) {
         std::fprintf(stderr, "usage: reluva-tool stharbinger info <game folder>\n");
         return 2;
     }
-    return withGame(argv[2], [](Harbinger &engine) {
+    return withGame(argv[2], [](Harbinger &engine, HeadlessSystem &) {
         engine.printInfo();
         return 0;
     });
+}
+
+// The arguments but `-subtitles <choice>`, which is taken out into `subtitles`; with no
+// choice after it, "-", which isn't one.
+std::vector<std::string> withoutSubtitles(int argc, char **argv, std::string &subtitles) {
+    std::vector<std::string> out;
+    for (int i = 0; i < argc; i++) {
+        if (std::string_view(argv[i]) == "-subtitles")
+            subtitles = i + 1 < argc ? argv[++i] : "-";
+        else
+            out.emplace_back(argv[i]);
+    }
+    return out;
 }
 
 // Plays every conversation `runs` times, picking replies at random (from
 // seeds 1, 2, ...), as far as each goes without the player: a conversation
 // is stuck if it neither ends nor asks for 200 s of game time. With a
 // translation pack, the labels shown are counted, and those in brackets
-// (a made-up pack's).
+// (a made-up pack's); with subtitles, the lines said, those told to the
+// subtitles, and the lines shown over the picture, and those in brackets.
 int cmdConversations(int argc, char **argv) {
-    if (argc < 3 || argc > 5) {
-        std::fprintf(stderr, "usage: reluva-tool stharbinger conversations <game folder> [runs] [translation pack]\n");
+    std::string subtitles;
+    const std::vector<std::string> args = withoutSubtitles(argc, argv, subtitles);
+    if (args.size() < 3 || args.size() > 5 || !validSubtitleChoice(subtitles)) {
+        std::fprintf(stderr, "usage: reluva-tool stharbinger conversations <game folder> [runs] [translation pack] "
+                             "[-subtitles off|on|speaker]\n");
         return 2;
     }
-    const int runs = argc >= 4 ? std::max(1, std::atoi(argv[3])) : 3;
-    const std::filesystem::path pack = argc == 5 ? argv[4] : "";
+    const int runs = args.size() >= 4 ? std::max(1, std::atoi(args[3].c_str())) : 3;
+    const std::filesystem::path pack = args.size() == 5 ? args[4] : "";
     return withGame(
-        argv[2],
-        [runs, translated = !pack.empty()](Harbinger &engine) {
+        args[2].c_str(),
+        [runs, translated = !pack.empty()](Harbinger &engine, HeadlessSystem &system) {
             int played = 0;
             int stuck = 0;
             int menus = 0;
             int labels = 0;
             int bracketed = 0;
+            int said = 0;
+            int told = 0;
+            std::set<std::string> shown;
+            Surface over;
+            over.create(kScreenWidth, kScreenHeight, PixelFormat::kRGBA32);
+            int drawn = 0;
             for (int seed = 1; seed <= runs; seed++) {
                 std::srand(unsigned(seed));
                 Game game(&engine);
@@ -157,23 +184,40 @@ int cmdConversations(int argc, char **argv) {
                         }
                         game.runSteps(1);
                         steps++;
+                        if (const SubtitleTrack *track = engine.getSubtitles()) {
+                            for (const ShownSubtitle &line : track->shown(game.getMillis()))
+                                shown.insert(line.text);
+                            // Drawn now and then, as the screen is shown.
+                            if (steps % 50 == 0 && system.screenOverlay() && system.screenOverlay()(over))
+                                drawn++;
+                        }
                     }
                     if (game.isConversationActive() && steps - lastMenu >= 10000) {
                         std::printf("%s did not end (run %d)\n", getDialogueName(d), seed);
                         stuck++;
                     }
                 }
+                said += game.getLinesSaid();
+                told += game.getLinesTold();
             }
             std::printf("%d conversations played, %d menus, %d stuck\n", played, menus, stuck);
             if (translated)
                 std::printf("%d labels shown, %d of them in brackets\n", labels, bracketed);
+            if (engine.getSubtitles())
+                std::printf("%d lines said, %d told to the subtitles; %zu lines shown, %zu of them in brackets; "
+                            "drawn over %d pictures\n",
+                            said, told, shown.size(),
+                            size_t(std::count_if(shown.begin(), shown.end(),
+                                                 [](const std::string &l) { return l.starts_with('['); })),
+                            drawn);
             return played > 0 && stuck == 0 ? 0 : 1;
         },
-        pack);
+        pack, subtitles);
 }
 
-// The screen as a PPM, and a checksum of its pixels for a record.
-std::string shot(const Game &game, const std::filesystem::path &file) {
+// The screen as a PPM, and a checksum of its pixels for a record: with
+// what's drawn over it (`over`, the picture's size) where given.
+std::string shot(const Game &game, const std::filesystem::path &file, const Surface *over = nullptr) {
     const Surface &screen = game.getScreen();
     std::string ppm = "P6\n" + std::to_string(screen.w) + " " + std::to_string(screen.h) + "\n255\n";
     uint64_t sum = 1469598103934665603ull;
@@ -183,6 +227,12 @@ std::string shot(const Game &game, const std::filesystem::path &file) {
             sum = (sum ^ index) * 1099511628211ull;
             uint8_t rgb[3];
             game.getPalette().getColor(index, rgb[0], rgb[1], rgb[2]);
+            if (over) {
+                const uint8_t *o = over->row(y) + x * 4;
+                for (int c = 0; c < 3; c++)
+                    rgb[c] = uint8_t((o[c] * o[3] + rgb[c] * (255 - o[3]) + 127) / 255);
+                sum = (sum ^ o[3]) * 1099511628211ull;
+            }
             ppm.append(reinterpret_cast<const char *>(rgb), 3);
         }
     std::FILE *out = std::fopen(file.string().c_str(), "wb");
@@ -199,23 +249,37 @@ std::string shot(const Game &game, const std::filesystem::path &file) {
 // computer's directions), the game menu's question for a new game, and the
 // credits, with a translation pack if given.
 int cmdShots(int argc, char **argv) {
-    if (argc != 4 && argc != 5) {
-        std::fprintf(stderr, "usage: reluva-tool stharbinger shots <game folder> <out folder> [translation pack]\n");
+    std::string subtitles;
+    const std::vector<std::string> args = withoutSubtitles(argc, argv, subtitles);
+    if ((args.size() != 4 && args.size() != 5) || !validSubtitleChoice(subtitles)) {
+        std::fprintf(stderr, "usage: reluva-tool stharbinger shots <game folder> <out folder> [translation pack] "
+                             "[-subtitles off|on|speaker]\n");
         return 2;
     }
-    const std::filesystem::path out = argv[3];
+    const std::filesystem::path out = args[3];
     std::error_code ec;
     std::filesystem::create_directories(out, ec);
     return withGame(
-        argv[2],
-        [&out](Harbinger &engine) {
+        args[2].c_str(),
+        [&out](Harbinger &engine, HeadlessSystem &system) {
             Game game(&engine);
             if (!game.debugTalk("COM010")) {
                 std::fprintf(stderr, "COM010 doesn't start\n");
                 return 1;
             }
-            for (int steps = 0; steps < 20000 && game.getMenuLabels().empty(); steps++)
+            // A line said, a second in, with its subtitle over it.
+            bool line = false;
+            for (int steps = 0; steps < 20000 && game.getMenuLabels().empty(); steps++) {
                 game.runSteps(1);
+                if (!line && engine.getSubtitles() && !engine.getSubtitles()->shown(game.getMillis()).empty()) {
+                    game.runSteps(50);
+                    Surface over;
+                    over.create(kScreenWidth, kScreenHeight, PixelFormat::kRGBA32);
+                    if (system.screenOverlay() && system.screenOverlay()(over))
+                        std::printf("line: %s\n", shot(game, out / "line.ppm", &over).c_str());
+                    line = true;
+                }
+            }
             if (game.getMenuLabels().empty()) {
                 std::fprintf(stderr, "COM010 asks nothing\n");
                 return 1;
@@ -236,7 +300,7 @@ int cmdShots(int argc, char **argv) {
                         menu.isCreditsActive() ? shot(menu, out / "credits.ppm").c_str() : "not shown");
             return 0;
         },
-        argc == 5 ? std::filesystem::path(argv[4]) : std::filesystem::path());
+        args.size() == 5 ? std::filesystem::path(args[4]) : std::filesystem::path(), subtitles);
 }
 
 const Commands kCommands(
@@ -249,13 +313,14 @@ const Commands kCommands(
         {"info", "<game folder>",
          "the scenes (with the backgrounds, animations and sounds found for each), the dialogues and the credits",
          cmdInfo},
-        {"conversations", "<game folder> [runs] [translation pack]",
+        {"conversations", "<game folder> [runs] [translation pack] [-subtitles off|on|speaker]",
          "play every conversation through [runs] times (3), picking replies at random, with a translation pack if "
-         "given; fails if one gets stuck",
+         "given; fails if one gets stuck. With subtitles (on by the game's way where the pack has them), the lines "
+         "said, told to the subtitles and shown are counted",
          cmdConversations},
-        {"shots", "<game folder> <out folder> [translation pack]",
+        {"shots", "<game folder> <out folder> [translation pack] [-subtitles off|on|speaker]",
          "pictures of a conversation's reply menu, the game menu's question and the credits (PPM), and their "
-         "checksums, with a translation pack if given",
+         "checksums, with a translation pack if given; with subtitles, a line said with its subtitle over it",
          cmdShots},
     });
 

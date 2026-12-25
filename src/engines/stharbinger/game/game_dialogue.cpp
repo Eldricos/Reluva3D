@@ -574,6 +574,7 @@ void Game::finishConversation() {
     restoreTempFlags();
     if (_conv.speechHandle != audio::kNoSound && _system->getMixer())
         _system->getMixer()->stop(_conv.speechHandle);
+    stopSubtitle();
     _speedStep = 1;
     int result = _conv.result;
     _conv = Conversation();
@@ -829,6 +830,7 @@ void Game::startSpeech(int line) {
 
     std::vector<uint8_t> data;
     _resources.loadSpeech(line, data);
+    stopSubtitle();
     if (talker) {
         // A talker's line plays only with its lip-sync data (0x24964).
         std::vector<uint8_t> phonemes;
@@ -841,6 +843,12 @@ void Game::startSpeech(int line) {
     }
     if (!data.empty()) {
         _conv.speechEnd = _millis + uint32_t(uint64_t(data.size()) * 1000 / kSampleRate);
+        // Told with no sound device too, so the line is still shown.
+        if (SubtitleTrack *subtitles = _vm->getSubtitles())
+            _conv.subtitle =
+                subtitles->started(subtitleSound(_conv.dialogue, line), _millis, _conv.speechEnd - _millis);
+        ++_linesSaid;
+        _linesTold += _conv.subtitle != 0;
         if (audio::Mixer *mixer = _system->getMixer())
             _conv.speechHandle = mixer->play(
                 std::make_unique<audio::RawStream>(std::move(data), audio::RawStream::Format::kU8, kSampleRate),
@@ -848,6 +856,12 @@ void Game::startSpeech(int line) {
     }
     _conv.pauseEnd = _conv.speechEnd + kLinePauseMillis;
     updateSpeech();
+}
+
+void Game::stopSubtitle() {
+    if (SubtitleTrack *subtitles = _vm->getSubtitles(); subtitles && _conv.subtitle)
+        subtitles->stopped(_conv.subtitle, _millis);
+    _conv.subtitle = 0;
 }
 
 void Game::updateSpeech() {

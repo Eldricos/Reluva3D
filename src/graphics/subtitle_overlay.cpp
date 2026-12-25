@@ -196,24 +196,27 @@ void blendOverlay(Surface &frame, const Surface &over) {
 }
 
 std::shared_ptr<SubtitleTrack> startSubtitles(System &sys, const std::filesystem::path &packFolder,
-                                              std::string_view choice, std::vector<std::string> *log, int keepClear) {
+                                              std::string_view choice, std::vector<std::string> *log,
+                                              const SubtitleStart &start) {
     const auto tell = [&](const std::string &line) {
         if (log)
             log->push_back("Subtitles: " + line);
     };
-    std::vector<SubtitleLine> lines;
+    std::vector<SubtitleLine> packLines;
     ModDirectoryArchive pack;
     if (!packFolder.empty()) {
         if (Error e = pack.open(packFolder)) {
             tell("the pack can't be read: " + e.message);
             return nullptr;
         }
-        if (Error e = readSubtitles(pack, lines)) {
+        if (Error e = readSubtitles(pack, packLines)) {
             tell("none shown: " + e.message);
             return nullptr;
         }
     }
-    const SubtitleMode mode = subtitleChoiceMode(choice, !lines.empty());
+    // The game's own lines, translated where the pack has them; else the pack's.
+    const std::vector<SubtitleLine> lines = start.game.empty() ? packLines : shownSubtitleLines(start.game, packLines);
+    const SubtitleMode mode = subtitleChoiceMode(choice, !packLines.empty());
     if (mode == SubtitleMode::kOff || lines.empty()) {
         if (mode != SubtitleMode::kOff)
             tell("on, but the language has none");
@@ -226,17 +229,25 @@ std::shared_ptr<SubtitleTrack> startSubtitles(System &sys, const std::filesystem
         return nullptr;
     }
     auto track = std::make_shared<SubtitleTrack>(lines);
-    auto overlay = std::make_shared<SubtitleOverlay>(track, mode, [&sys] { return sys.getMillis(); });
+    std::function<uint64_t()> clock = start.clock;
+    if (!clock)
+        clock = [&sys] { return sys.getMillis(); };
+    auto overlay = std::make_shared<SubtitleOverlay>(track, mode, std::move(clock));
     if (Error e = overlay->setFont(std::move(bytes))) {
         tell("none shown: " + fontName + ": " + e.message);
         return nullptr;
     }
-    overlay->setKeepClear(keepClear);
+    overlay->setKeepClear(start.keepClear);
     size_t lacking = 0;
-    for (const SubtitleLine &line : lines)
+    size_t translated = 0;
+    for (const SubtitleLine &line : lines) {
         lacking += !overlay->missingLetters((mode == SubtitleMode::kSpeaker ? line.speaker : "") + line.text()).empty();
-    tell(std::to_string(lines.size()) + " lines" + (mode == SubtitleMode::kSpeaker ? ", with who speaks" : "") +
-         ", in " + fontName);
+        translated += !line.translation.empty();
+    }
+    std::string count = std::to_string(lines.size()) + " lines";
+    if (!start.game.empty())
+        count += " (" + std::to_string(translated) + " translated)";
+    tell(count + (mode == SubtitleMode::kSpeaker ? ", with who speaks" : "") + ", in " + fontName);
     if (lacking)
         tell(std::to_string(lacking) + " lines with letters the font lacks");
     sys.setScreenOverlay([overlay](Surface &over) { return overlay->draw(over); });
@@ -244,10 +255,25 @@ std::shared_ptr<SubtitleTrack> startSubtitles(System &sys, const std::filesystem
 }
 
 std::shared_ptr<SubtitleTrack> startSubtitles(System &sys, const ContentSession &session, std::vector<std::string> *log,
-                                              int keepClear) {
+                                              const SubtitleStart &start) {
     const ContentTranslation *translation = session.translation();
     return startSubtitles(sys, translation ? translation->folder : std::filesystem::path(), session.subtitles(), log,
-                          keepClear);
+                          start);
+}
+
+Error subtitleLettersLacking(const Archive *pack, const std::vector<SubtitleLine> &lines, bool speaker,
+                             std::vector<std::pair<std::string, std::u32string>> &out, std::string &fontName) {
+    out.clear();
+    std::vector<uint8_t> bytes;
+    if (Error e = subtitleFont(pack, bytes, fontName))
+        return e;
+    SubtitleOverlay overlay(nullptr, SubtitleMode::kOn, [] { return uint64_t(0); });
+    if (Error e = overlay.setFont(std::move(bytes)))
+        return Error::fail(fontName + ": " + e.message);
+    for (const SubtitleLine &line : lines)
+        if (std::u32string lacks = overlay.missingLetters((speaker ? line.speaker : "") + line.text()); !lacks.empty())
+            out.emplace_back(subtitleLineName(line), std::move(lacks));
+    return Error::success();
 }
 
 } // namespace reluva

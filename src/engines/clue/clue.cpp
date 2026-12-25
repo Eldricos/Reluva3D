@@ -197,10 +197,11 @@ public:
             std::vector<std::string> told;
             const auto choice = _target.settings.find("subtitles");
             if (_target.content)
-                game.setSubtitles(startSubtitles(_sys, *_target.content, &told, kBar));
+                game.setSubtitles(startSubtitles(_sys, *_target.content, &told, {.keepClear = kBar}));
             else if (pack != _target.settings.end())
                 game.setSubtitles(startSubtitles(_sys, pack->second,
-                                                 choice == _target.settings.end() ? "" : choice->second, &told, kBar));
+                                                 choice == _target.settings.end() ? "" : choice->second, &told,
+                                                 {.keepClear = kBar}));
             for (const std::string &line : told)
                 log::warning("%s", line.c_str());
         }

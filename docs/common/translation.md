@@ -9,7 +9,7 @@ a game come after it works there.
 Status: the first phase (T1 to T7, Orient Express in Latin-script
 languages) accepted by the owner on 2026-12-24; the second (T8 to T14,
 the five other games whose text Reluva draws) on 2026-12-25. The third
-(subtitles over the game) under way: T15 and T16 done.
+(subtitles over the game) under way: T15, T16 and T17 done.
 
 ## What it is
 
@@ -400,8 +400,8 @@ setting, which Reluva doesn't follow (`.int` only).
 
 Harbinger shows its English in three places: the reply menu's labels,
 the game menu's questions, and the credits. Its spoken lines (5,941 on
-file) have no subtitles, so no text of theirs is shown: they wait for
-subtitles over the game, a later phase. The game's text is ASCII; a
+file) had no subtitles: since T17 they are shown over the game, as
+[Subtitles over a game](#subtitles-over-a-game) says. The game's text is ASCII; a
 pack's is written in Windows-1252 (`stharbinger/translation.h`):
 
 | Text | Where the game has it | Key | Table | Font |
@@ -883,10 +883,39 @@ Since T16:
 | Game | What is told | Where |
 |---|---|---|
 | Clue | The butler's 34 lines, by file, with their lengths; stopped when the next starts or the game's sounds stop. Told with no sound device too, so the lines are still shown; not with *Butler Voice* off, as a line is shown with what is heard | `Play::sound`, `Play::stopSounds` |
+| Harbinger (T17) | Each conversation line said with its voice, by its dialogue and line (`com010/4`), with its length; stopped when the next starts or the conversation ends; told by the game's own clock, and with no sound device too | `Game::startSpeech`, `Game::stopSubtitle` |
 
 The tools: `reluva-tool clue game-run <game> -translation <pack>
 [-subtitles off|on|speaker] -shots <folder>` writes its shots with the
 subtitles over them, as a window shows them (`blendOverlay`).
+`reluva-tool stharbinger conversations <game> [runs] [pack] -subtitles
+<choice>` counts the lines said, told and shown; `stharbinger shots ...
+-subtitles <choice>` draws a line said with its subtitle over it.
+
+**A game's own lines.** Where the words are on file, the engine gives
+them in its English (`TranslationAdapter::subtitles`), and
+`startSubtitles` shows them with the pack's (`SubtitleStart::game`,
+`shownSubtitleLines`):
+
+- each of the game's lines in the pack's translation, and with its
+  speaker where it names one, if the pack's line is for the same sound
+  and span and was made from the same English; else in the game's
+  English. An out-of-date line is shown in English, as the text's are;
+- then the pack's lines for sounds the game has no words for (its
+  engine couldn't read them): the pack fills the gap;
+- a pack's line for another span of a sound the game has a line for
+  isn't shown: the game's line is.
+
+So with no pack, *On* shows the game's English; the game's way is on
+only when the pack holds subtitles, as the game had none. The tools
+write and check them with the text: `translation-export` writes
+`subtitles.tsv` of the game's lines, keeping the pack's (`-made-up`
+fills them too); `translation-check` says how many are translated, and
+which are untranslated, out of date, of a span the game hasn't, or for
+sounds the game has no words for, and the lines with letters the
+subtitles' font (the pack's or the system's) lacks. An engine whose clock
+isn't the System's gives its own (`SubtitleStart::clock`), and clears
+the track when its clock starts again (`SubtitleTrack::clear`).
 
 ### The plan
 
@@ -1085,7 +1114,7 @@ The rounds, each tested with synthetic data, then the real game:
     on with who speaks. Its font: the pack's, else the system's
     (Arial on Windows, Helvetica on macOS, DejaVu Sans or Noto Sans on
     Linux), found by name; the check says what letters each lacks.
-17. **T17, Harbinger's spoken lines**: its `CCQ` lines as the
+17. **T17, Harbinger's spoken lines** (done: [above](#subtitles-over-a-game), and below): its `CCQ` lines as the
     English of `subtitles.tsv`, each shown when its voice is played;
     the English shown with no pack, as a setting.
 18. **T18, games with voices and no words on file**: a pack may hold
@@ -1189,6 +1218,44 @@ same as without it. What was found:
   profile's setting, and a game-files step with a record; the shots
   were checked by eye.
 
+**T17, Harbinger's spoken lines** (2026-12-25): the game's lines from
+its files, merged with a pack's, exported and checked, as
+[above](#subtitles-over-a-game); `common.unit.subtitles`' *game's
+lines* case and `stharbinger.unit.game`'s *conversation subtitles* (a
+conversation of four lines made in the test, its English and a pack's
+over it). A line is its dialogue's `CCQ` entry's text without its
+`[label]` and `{notes}` (`Dialogue::getSpokenText`), keyed
+`<dialogue>/<line>` as its voice is read (`DIALOGUE/<name>`'s entry
+of that number); who says it by its clip's name in `CCF`
+(`speakerName`: `kdkdax42` is Dax's), none for the codes not known
+(`set`, `wey`, `car`, `dev`). With the English release (disc 1):
+
+- **5,000 lines**, of the 5,941; 936 are only a label or notes. Five
+  have notes whose braces don't pair: three say the line is now
+  null, and two lose words in them, `rasms010/7` (*The Prophets are the
+  very center ...*, an unclosed `{` where a `(` was meant) and
+  `xmidarc5/3` (*Oh no you don't ... Breaking to pursue ...*); a pack
+  may give those two, as sounds the game has no words for.
+- **Every conversation played once** (`stharbinger conversations <game>
+  1 -subtitles on`, 70 conversations): 1,160 lines said with their
+  voice, 1,158 told, 1,097 different lines shown. The two not told: a
+  door's sound (*{sound of door opening and closing ...}*) and
+  `xmidarc5/3`. With a made-up pack for all 5,000 (`-made-up`), each
+  shown in its brackets; `translation-check` finds none out of date or
+  not the game's, and none with letters DejaVu Sans lacks.
+- **Shots** (`stharbinger shots`): COM010's first line, *Computer...*
+  (Bannik's), a second in, in English with *On*, and *Bannik:
+  [Çőmpůťëř...~~~]* with the made-up pack and *speaker*. The menu's, the
+  question's and the credits' shots are of the game's own picture,
+  without the overlay: with English subtitles on, the same as without
+  them, so telling the lines changes nothing in the game.
+
+Not done in T17: the crew calls of the action sequences (56, no words
+on file) and the movies; the words' own timings in `PHONEMES`, which
+would let a long line be split where it's said, rather than paged
+through; a shared profile's setting; the launcher's progress, which
+counts the text's lines, not the subtitles'.
+
 ### Decisions
 
 | Date | Decision | Why |
@@ -1243,6 +1310,10 @@ same as without it. What was found:
 | 2026-12-25 | A line is up at least a second and 60 ms a letter | About 17 letters a second, near the most readers are asked to keep up with; a short sound's long line would otherwise be gone before it's read |
 | 2026-12-25 | Drawn over the picture by the backend, not into the game's surface | The game's own pictures, and their checksums, stay as they were, a paletted game's too; and the letters are drawn at the picture's size in every game alike |
 | 2026-12-25 | A sound stopped short takes its lines | A skipped line or a scene left shouldn't leave words on screen that are no longer heard |
+| 2026-12-25 | Harbinger's lines keyed by dialogue and line, not by clip | Its clips' names aren't unique (153 are used more than once), and its voice is read by the line's number; `COM02Y` has one clip more than lines |
+| 2026-12-25 | The game's own lines shown with no pack, when asked | Harbinger had no subtitles: off by the game's way, unless the pack holds them; *On* shows its English |
+| 2026-12-25 | A pack's line for a sound the game has no words for is shown | Where the engine can't read the words (Harbinger's two lines in broken notes), a pack fills the gap |
+| 2026-12-25 | Harbinger's subtitles on its own clock | Its tools step the game without the System's clock; the overlay reads the game's milliseconds |
 
 ## Sources and checks
 

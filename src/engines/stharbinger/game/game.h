@@ -125,6 +125,13 @@ public:
      * no scene hosts it or it doesn't start.
      */
     bool debugTalk(const std::string &dialogue);
+    /** For tests: the conversations' lines said with their voice, and those of them told to the subtitles. */
+    ///@{
+    int getLinesSaid() const { return _linesSaid; }
+    int getLinesTold() const { return _linesTold; }
+    ///@}
+    /** The game's clock, in milliseconds: the subtitles are told by it. */
+    uint32_t getMillis() const { return _millis; }
 
 private:
     // Scene state
@@ -287,6 +294,7 @@ private:
         uint32_t speechEnd = 0; // game time when the clip ends
         uint32_t pauseEnd = 0;  // then 250 ms of silence
         audio::SoundHandle speechHandle = audio::kNoSound;
+        uint64_t subtitle = 0; // the line's, told to the subtitles (SubtitleTrack::started)
         Phonemes phonemes;
         int mouth = -1;
         size_t phonemeNode = 0;
@@ -486,6 +494,8 @@ private:
     void registerTalker(int slot, const std::string &code, int mouth, int head);
     void startSpeech(int line);
     void updateSpeech();
+    // Where the line's speech stops: its subtitle with it, where one was told.
+    void stopSubtitle();
     int phonemeFrame(int anim, int code) const;
     void layoutMenu(DialogueState &st);
     void drawMenu(Surface &dst);
@@ -631,6 +641,8 @@ private:
     uint32_t _stepCount = 0;
     uint32_t _nextStepTime = 0;
     uint32_t _millis = 0; // game time, advanced by step()
+    int _linesSaid = 0;
+    int _linesTold = 0;
 
     int _backgroundIndex = -1;
     Surface _background;

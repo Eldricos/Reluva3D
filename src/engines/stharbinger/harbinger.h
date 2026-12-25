@@ -3,10 +3,13 @@
 
 #pragma once
 
+#include "common/subtitles.h"
 #include "engines/stharbinger/formats/resources.h"
 #include "engines/stharbinger/platform.h"
 
+#include <atomic>
 #include <filesystem>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -65,6 +68,8 @@ struct Options {
     // Where a translation's files are written, emptied first; a folder of
     // the system's temporary one if empty.
     std::filesystem::path translationFolder;
+    // The subtitles' setting where the profile has none (the tools'): off, on, speaker.
+    std::string subtitles;
 };
 
 /**
@@ -107,11 +112,22 @@ public:
      */
     void initResources();
 
+    /** The conversations' lines told as they're said; null where no subtitles are shown. */
+    SubtitleTrack *getSubtitles() const { return _subtitles.get(); }
+    /** The game's clock, as the subtitles are told by (Game's milliseconds). */
+    void setSubtitleClock(uint32_t millis) { _subtitleClock->store(millis); }
+
 private:
+    // The subtitles over the picture, from the pack's lines and the game's own.
+    void startSpokenSubtitles();
+
     Platform *_system;
     Options _options;
     Resources _resources;
     std::vector<Scene> _scenes;
+    std::shared_ptr<SubtitleTrack> _subtitles;
+    // Read by the overlay where the picture is shown.
+    std::shared_ptr<std::atomic<uint32_t>> _subtitleClock = std::make_shared<std::atomic<uint32_t>>(0);
 };
 
 } // namespace reluva::stharbinger

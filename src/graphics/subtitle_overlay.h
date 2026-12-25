@@ -13,6 +13,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 // Subtitles drawn over a game's picture (T16), in the pack's font or the
@@ -94,21 +95,40 @@ private:
  */
 void blendOverlay(Surface &frame, const Surface &over);
 
+/** What an engine gives startSubtitles besides the pack. */
+struct SubtitleStart {
+    /** The game's own spoken lines in its English, shown where the pack has none of them (shownSubtitleLines). */
+    std::vector<SubtitleLine> game{};
+    /** The picture's rows at its bottom kept clear (SubtitleOverlay::setKeepClear). */
+    int keepClear = 0;
+    /** The clock the engine tells its sounds by, in milliseconds; empty: the System's. */
+    std::function<uint64_t()> clock{};
+};
+
 /**
  * Subtitles over `sys`'s picture (System::setScreenOverlay) from the pack
- * in `packFolder`, shown as `choice` says (subtitleChoiceMode), in its
- * font or the system's: the track the engine tells its sounds to. Null,
- * and nothing set, where none are shown, the pack can't be read, or no
- * font is found; what is shown, and what isn't and why, is told in `log`.
+ * in `packFolder` and the game's own lines, shown as `choice` says
+ * (subtitleChoiceMode: on by the game's way where the pack has
+ * subtitles), in the pack's font or the system's: the track the engine
+ * tells its sounds to. Null, and nothing set, where none are shown, the
+ * pack can't be read, or no font is found; what is shown, and what isn't
+ * and why, is told in `log`.
  * @param packFolder Empty for no pack.
- * @param keepClear The picture's rows at its bottom kept clear (SubtitleOverlay::setKeepClear).
  */
 std::shared_ptr<SubtitleTrack> startSubtitles(System &sys, const std::filesystem::path &packFolder,
                                               std::string_view choice, std::vector<std::string> *log = nullptr,
-                                              int keepClear = 0);
+                                              const SubtitleStart &start = {});
 
 /** The session's subtitles: its translation's, as its profile's setting says (startSubtitles). */
 std::shared_ptr<SubtitleTrack> startSubtitles(System &sys, const ContentSession &session,
-                                              std::vector<std::string> *log = nullptr, int keepClear = 0);
+                                              std::vector<std::string> *log = nullptr, const SubtitleStart &start = {});
+
+/**
+ * The lines of `lines` with letters the subtitles' font lacks (the pack's
+ * or the system's, subtitleFont), each with those letters, and the font's
+ * name; the speaker counted where `speaker`.
+ */
+Error subtitleLettersLacking(const Archive *pack, const std::vector<SubtitleLine> &lines, bool speaker,
+                             std::vector<std::pair<std::string, std::u32string>> &out, std::string &fontName);
 
 } // namespace reluva

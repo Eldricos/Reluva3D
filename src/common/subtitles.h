@@ -80,6 +80,41 @@ std::string formatSubtitleTable(const std::vector<SubtitleLine> &lines);
 /** A pack's subtitles (kSubtitleTable); none if it has no such table. */
 Error readSubtitles(const Archive &pack, std::vector<SubtitleLine> &out);
 
+/** A line's place, for messages: its sound, and its span where it has one (`com010/4 0-2400`). */
+std::string subtitleLineName(const SubtitleLine &line);
+
+/**
+ * What is shown of a game's own spoken lines with a pack's: each of
+ * `game`'s, its translation and speaker the pack's line's for the same
+ * sound and span where that one was made from the same English and is
+ * translated; else the game's English. Then the pack's lines for sounds
+ * the game has no words for (the engine couldn't read them), as they
+ * are. A pack's line of another span of a sound the game has a line for
+ * isn't shown.
+ */
+std::vector<SubtitleLine> shownSubtitleLines(const std::vector<SubtitleLine> &game,
+                                             const std::vector<SubtitleLine> &pack);
+
+/**
+ * A pack's subtitles brought up to the game's spoken lines: each of
+ * `pack`'s as it is (an out-of-date one is the translator's to update),
+ * then each of `game`'s for a sound it has no line for, untranslated, in
+ * the game's order.
+ */
+std::vector<SubtitleLine> exportSubtitles(const std::vector<SubtitleLine> &game, const std::vector<SubtitleLine> &pack);
+
+/** A pack's subtitles held up to the game's spoken lines (checkSubtitles). */
+struct SubtitleCheck {
+    size_t translated = 0;                 ///< the game's lines the pack translates, up to date
+    std::vector<std::string> untranslated; ///< the game's lines it hasn't, or leaves empty
+    std::vector<std::string> outOfDate;    ///< made from English the game's line no longer has
+    std::vector<std::string> unknown;      ///< a span the game hasn't, of a sound it has a line for
+    std::vector<std::string> added;        ///< for sounds the game has no words for: shown as they are
+};
+
+/** How much of `game`'s lines `pack` translates, and what of it isn't the game's (subtitleLineName each). */
+SubtitleCheck checkSubtitles(const std::vector<SubtitleLine> &pack, const std::vector<SubtitleLine> &game);
+
 /** The least time a line stays up to be read, in milliseconds: a second, and 60 ms a letter. */
 uint32_t subtitleReadingTime(std::string_view text);
 
@@ -119,6 +154,8 @@ public:
     void stopped(uint64_t handle, uint64_t now);
     /** Every sound stopped at `now`, as stopped() is. */
     void stopAll(uint64_t now);
+    /** Every sound forgotten, its lines gone at once: for an engine whose clock starts again. */
+    void clear();
     /** The lines up at `now`, in the order they're said. */
     std::vector<ShownSubtitle> shown(uint64_t now) const;
 

@@ -43,6 +43,10 @@ Game::Game(Harbinger *vm)
             const std::vector<uint8_t> bytes = text->readAll();
             readShownLines({reinterpret_cast<const char *>(bytes.data()), bytes.size()}, _shown);
         }
+    // A new game's clock starts at 0: an earlier one's lines go.
+    if (SubtitleTrack *subtitles = _vm->getSubtitles())
+        subtitles->clear();
+    _vm->setSubtitleClock(0);
 }
 
 std::string Game::say(const std::string &english) const {
@@ -53,6 +57,8 @@ std::string Game::say(const std::string &english) const {
 Game::~Game() {
     if (_system->getMixer())
         _system->getMixer()->stopAll();
+    if (SubtitleTrack *subtitles = _vm->getSubtitles())
+        subtitles->clear();
 }
 
 int Game::run(int startScene) {
@@ -425,6 +431,7 @@ void Game::handleEvent(const InputEvent &event) {
 void Game::step() {
     _stepCount++;
     _millis += kStepMillis;
+    _vm->setSubtitleClock(_millis);
     updateTick();
 
     if (_credits.active) {

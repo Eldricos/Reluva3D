@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/subtitles.h"
 #include "common/translation.h"
 #include "common/types.h"
 
@@ -60,6 +61,12 @@ public:
     }
     /** The font a letter a game's font lacks is drawn from, for messages; empty: none. */
     virtual std::string borrowedFrom() const { return {}; }
+    /**
+     * The game's spoken lines in its English, as `files` has them, for
+     * subtitles over the game (kSubtitleTable); none where the engine
+     * doesn't know them, by default.
+     */
+    virtual std::vector<SubtitleLine> subtitles(const Archive & /*files*/) const { return {}; }
     /** The lines of `applied` too long for where the game draws them, where that's known. */
     virtual std::vector<TranslationOverflow> overlong(const Archive & /*files*/,
                                                       const std::vector<TranslatableText> & /*text*/,

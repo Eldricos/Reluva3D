@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <fstream>
 #include <set>
+#include <utility>
 
 namespace reluva::stharbinger {
 
@@ -23,6 +24,9 @@ namespace {
 namespace stdfs = std::filesystem;
 
 constexpr std::string_view kLabelsPrefix = "ccr.all/";
+// A dialogue's spoken lines and their clips' names, read for subtitles only.
+constexpr std::string_view kLinesPrefix = "ccq.all/";
+constexpr std::string_view kClipsPrefix = "ccf.all/";
 constexpr const char *kMenuFont = "SHORT.FNT";
 constexpr const char *kCreditsFont = "HAN.FNT";
 constexpr const char *kMenuFontFile = "art/short.fnt";
@@ -129,11 +133,16 @@ Error loadFont(const Archive &files, std::string_view file, std::string_view oth
 // holds, and the fonts, over the game's files.
 class TextView : public Archive {
 public:
-    explicit TextView(const Resources &resources)
-        : _search(resources.getSearchSet()), _ccr(LstArchive::open(_search, "CCR")) {
-        if (_ccr)
-            for (uint32_t i = 0; i < _ccr->size() && i < uint32_t(kNumDialogues); i++)
-                _files[normalizeArchiveName(std::string(kLabelsPrefix) + getDialogueName(int(i)))] = i;
+    explicit TextView(const Resources &resources) : _search(resources.getSearchSet()) {
+        for (const auto &[archive, prefix] :
+             {std::pair{"CCR", kLabelsPrefix}, std::pair{"CCQ", kLinesPrefix}, std::pair{"CCF", kClipsPrefix}}) {
+            auto opened = LstArchive::open(_search, archive);
+            if (!opened)
+                continue;
+            for (uint32_t i = 0; i < opened->size() && i < uint32_t(kNumDialogues); i++)
+                _files[normalizeArchiveName(std::string(prefix) + getDialogueName(int(i)))] = {opened.get(), i};
+            _archives.push_back(std::move(opened));
+        }
         _text[normalizeArchiveName(kMenuTextFile)] = linesFile(menuText());
         _text[normalizeArchiveName(kOwnTextFile)] = linesFile(ownText());
         const std::vector<std::string> credits = creditsText(resources.loadCredits());
@@ -160,7 +169,7 @@ public:
     Error read(std::string_view name, std::vector<uint8_t> &out) const override {
         const std::string n = normalizeArchiveName(name);
         if (const auto it = _files.find(n); it != _files.end()) {
-            const auto entry = _ccr->getEntry(it->second);
+            const auto entry = it->second.first->getEntry(it->second.second);
             out.assign(entry->data(), entry->data() + entry->size());
             return Error::success();
         }
@@ -176,8 +185,9 @@ public:
 
 private:
     const SearchSet &_search;
-    std::shared_ptr<LstArchive> _ccr;
-    std::map<std::string, uint32_t> _files;
+    std::vector<std::shared_ptr<LstArchive>> _archives;
+    std::map<std::string, std::pair<const LstArchive *, uint32_t>> _files; // an archive's entry, by its member
+
     std::map<std::string, std::string> _text;
 };
 
@@ -312,6 +322,34 @@ public:
         return Error::success();
     }
 
+    std::vector<SubtitleLine> subtitles(const Archive &files) const override {
+        std::vector<SubtitleLine> out;
+        for (int d = 0; d < kNumDialogues; d++) {
+            const std::string name = normalizeArchiveName(getDialogueName(d));
+            std::vector<uint8_t> lines;
+            std::vector<uint8_t> clips;
+            if (files.read(std::string(kLinesPrefix) + name, lines))
+                continue;
+            Dialogue dialogue;
+            dialogue.text = splitStrings(lines.data(), uint32_t(lines.size()), '\0');
+            if (!files.read(std::string(kClipsPrefix) + name, clips))
+                dialogue.clips = splitStrings(clips.data(), uint32_t(clips.size()), '\n');
+            for (int i = 0; i < int(dialogue.text.size()); i++) {
+                // A line of only a [label] or {notes} says nothing there is words for.
+                const std::string spoken = dialogue.getSpokenText(i);
+                if (spoken.empty())
+                    continue;
+                SubtitleLine line;
+                line.sound = subtitleSound(d, i);
+                line.english = text::windows1252ToUtf8(spoken);
+                if (i < int(dialogue.clips.size()))
+                    line.speaker = speakerName(dialogue.clips[size_t(i)]);
+                out.push_back(std::move(line));
+            }
+        }
+        return out;
+    }
+
     std::vector<TranslationOverflow> overlong(const Archive &files, const std::vector<TranslatableText> &text,
                                               const std::map<TranslationKey, std::string> &applied) const override {
         std::vector<TranslationOverflow> out;
@@ -359,6 +397,10 @@ Error writeFile(const stdfs::path &to, const std::vector<uint8_t> &bytes) {
 }
 
 } // namespace
+
+std::string subtitleSound(int dialogue, int line) {
+    return text::toLower(getDialogueName(dialogue)) + "/" + std::to_string(line);
+}
 
 std::shared_ptr<const TranslationAdapter> translationAdapter() {
     return std::make_shared<Adapter>();
@@ -434,7 +476,7 @@ Error translateFiles(Resources &resources, const ContentSession *session, const 
     }
     // The text files and the fonts, under the names the game reads them by.
     for (const std::string &name : game->list()) {
-        if (name.starts_with(kLabelsPrefix))
+        if (name.starts_with(kLabelsPrefix) || name.starts_with(kLinesPrefix) || name.starts_with(kClipsPrefix))
             continue;
         std::vector<uint8_t> bytes;
         std::vector<uint8_t> original;

@@ -7,6 +7,7 @@
 #include "common/text.h"
 #include "engines/stharbinger/game/game.h"
 #include "engines/stharbinger/translation.h"
+#include "graphics/subtitle_overlay.h"
 
 #include <cstdarg>
 #include <cstdio>
@@ -51,6 +52,21 @@ void Harbinger::initResources() {
     std::string err;
     if (!_resources.loadScenes(_scenes, err))
         fatal("Cannot start Harbinger: %s", err.c_str());
+    startSpokenSubtitles();
+}
+
+void Harbinger::startSpokenSubtitles() {
+    if (!_options.content && _options.translation.empty() && _options.subtitles.empty())
+        return;
+    SubtitleStart start;
+    start.game = translationAdapter()->subtitles(*textFiles(_resources));
+    start.clock = [clock = _subtitleClock] { return uint64_t(clock->load()); };
+    std::vector<std::string> told;
+    System &sys = _system->getSystem();
+    _subtitles = _options.content ? startSubtitles(sys, *_options.content, &told, start)
+                                  : startSubtitles(sys, _options.translation, _options.subtitles, &told, start);
+    for (const std::string &line : told)
+        log::warning("%s", line.c_str());
 }
 
 int Harbinger::findScene(const std::string &nameOrSlot) const {

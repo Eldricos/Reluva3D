@@ -241,6 +241,7 @@ int Game::playVideoFile(const std::string &path) {
         uint32_t now = _system->getMillis();
         while (_video.active && int32_t(now - _nextStepTime) >= 0) {
             _millis += 20;
+            _vm->setSubtitleClock(_millis);
             updateVideo();
             _nextStepTime += 20;
         }

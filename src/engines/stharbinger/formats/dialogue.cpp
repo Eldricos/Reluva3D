@@ -7,6 +7,8 @@
 #include "common/log.h"
 #include "common/text.h"
 
+#include <map>
+
 namespace reluva::stharbinger {
 
 namespace {
@@ -63,6 +65,20 @@ bool readTree(const uint8_t *data, uint32_t size, uint32_t &pos, std::vector<Dia
 }
 
 } // namespace
+
+std::string speakerName(std::string_view clip) {
+    // The speakers' codes as the clip names have them, by the conversations they speak in.
+    static const std::map<std::string, std::string, std::less<>> kSpeakers = {
+        {"pro", "Bannik"}, {"com", "Computer"}, {"kir", "Kira"},     {"dax", "Dax"},
+        {"sis", "Sisko"},  {"odo", "Odo"},      {"qrk", "Quark"},    {"jan", "Jani"},
+        {"kar", "Karrig"}, {"hvk", "Havik"},    {"syr", "Syr"},      {"kee", "Keel"},
+        {"yar", "Yarrow"}, {"ras", "Rasmus"},   {"lyk", "Lykotian"}, {"hav", "Havik"},
+    };
+    if (clip.size() < 6)
+        return {};
+    const auto found = kSpeakers.find(text::toLower(std::string(clip.substr(3, 3))));
+    return found == kSpeakers.end() ? std::string() : found->second;
+}
 
 const char *getDialogueName(int index) {
     return index >= 0 && index < kNumDialogues ? kDialogueNames[index] : "";

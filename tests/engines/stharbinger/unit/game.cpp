@@ -16,9 +16,11 @@
 #include "engines/stharbinger/formats/resources.h"
 #include "engines/stharbinger/formats/script.h"
 #include "engines/stharbinger/game/game.h"
+#include "engines/stharbinger/translation.h"
 #include "tests/common/data/smacker_videos.h"
 #include "tests/engines/stharbinger/fixtures.h"
 #include "tests/support/test.h"
+#include "tests/support/truetype_writer.h"
 
 #include <algorithm>
 #include <fstream>
@@ -27,6 +29,7 @@
 #include <filesystem>
 #include <map>
 #include <string>
+#include <vector>
 
 using namespace reluva;
 using namespace reluva::stharbinger;
@@ -120,10 +123,10 @@ const uint8_t kDlgGotoCmd = 0x32;
 const uint8_t kDlgExitCmd = 0x39;
 const uint8_t kDlgBackCmd = 0x40;
 
-static void testConversation(const std::filesystem::path &tmp) {
-    namespace fs = std::filesystem;
-    fs::path dir = tmp / "conversation";
-
+// A game of one conversation, COM010: the computer says "Hello", the
+// player picks "Yes" or "No", and "Bye", each line `samples` long (22,050
+// a second); a scene that starts it on entry and again from a hotspot.
+static void makeConversationGame(const std::filesystem::path &dir, size_t samples = 2205) {
     // Dialogue COM010 (CCB entry 0).
     ScriptBuilder listA;
     ScriptBuilder listB;
@@ -168,8 +171,8 @@ static void testConversation(const std::filesystem::path &tmp) {
     writeArchive(dir, "CCQ", {std::vector<uint8_t>(ccq.begin(), ccq.end())});
     writeArchive(dir, "CCF", {bytes("comcom00\r\ncompro01\r\ncompro02\r\ncomcom03\r\n")});
     writeArchive(dir, "CCR", {std::vector<uint8_t>{'Y', 'e', 's', 0, 'N', 'o', 0}});
-    // Speech: 100 ms per line; no lip-sync data needed without talkers.
-    std::vector<std::vector<uint8_t>> clips(4, std::vector<uint8_t>(2205, 0x80));
+    // Speech; no lip-sync data needed without talkers.
+    std::vector<std::vector<uint8_t>> clips(4, std::vector<uint8_t>(samples, 0x80));
     writeArchive(dir / "DS9" / "DIALOGUE" / "COM010", "COM010", clips);
     writeArchive(dir / "DS9" / "PHONEMES" / "COM010", "COM010", {{}, {}, {}, {}});
 
@@ -192,6 +195,12 @@ static void testConversation(const std::filesystem::path &tmp) {
     putFile(dir / "DS9.LCC", bytes("S0\r\n"));
     putFile(dir / "DS9.LVM", bytes(std::string("\x02\x00", 2) + std::string("c\0d\0", 4)));
     putFile(dir / "DS9.LDM", bytes(std::string("\x01\x00", 2) + std::string("Com010\0", 7)));
+}
+
+static void testConversation(const std::filesystem::path &tmp) {
+    namespace fs = std::filesystem;
+    fs::path dir = tmp / "conversation";
+    makeConversationGame(dir); // 100 ms a line
     fs::path saves = tmp / "conversation_saves";
     fs::create_directories(saves);
 
@@ -238,6 +247,137 @@ static void testConversation(const std::filesystem::path &tmp) {
     game.runSteps(40);
     CHECK(!game.isConversationActive());
     CHECK((game.getVariable("d")) == (6));
+}
+
+// The lines on screen as the conversation says them: `game`'s clock's.
+static std::vector<std::string> subtitlesUp(const Harbinger &engine, const Game &game) {
+    std::vector<std::string> out;
+    if (const SubtitleTrack *track = engine.getSubtitles())
+        for (const ShownSubtitle &line : track->shown(game.getMillis()))
+            out.push_back(line.speaker + ": " + line.text);
+    return out;
+}
+
+static void testConversationSubtitles(const std::filesystem::path &tmp) {
+    namespace fs = std::filesystem;
+    const fs::path dir = tmp / "game";
+    makeConversationGame(dir, 22050); // a second a line
+    // A pack's: "Bye" translated, "Hello" made from other English, a line for a sound the game has no words for.
+    const fs::path pack = tmp / "pack";
+    fs::create_directories(pack);
+    putFile(pack / "subtitles.tsv", bytes("sound\tfrom\tto\tspeaker\tenglish\ttranslation\n"
+                                          "com010/3\t\t\tOrdinateur\tBye\tAu revoir\n"
+                                          "com010/0\t\t\t\tHi\tSalut\n"
+                                          "com010/9\t\t\t\tGone\tParti\n"));
+    putFile(pack / "subtitles.ttf", test::boxFont(test::asciiLetters()));
+
+    // The game's own lines, from its CCQ and CCF: who says each by its clip.
+    {
+        Resources resources;
+        resources.addGamePath(dir.string());
+        const auto lines = translationAdapter()->subtitles(*textFiles(resources));
+        CHECK(lines.size() == 4);
+        if (lines.size() == 4) {
+            CHECK(lines[0].sound == "com010/0" && lines[0].english == "Hello" && lines[0].speaker == "Computer");
+            CHECK(lines[1].sound == "com010/1" && lines[1].english == "Yes." && lines[1].speaker == "Bannik");
+            CHECK(lines[3].sound == "com010/3" && lines[3].english == "Bye" && lines[3].translation.empty());
+        }
+    }
+
+    NullSystem system;
+    Platform platform(system, nullptr, {});
+    Options options = optionsFor(dir);
+    options.translation = pack;
+    options.translationFolder = tmp / "translation";
+    options.subtitles = "speaker";
+    Harbinger engine(&platform, options);
+    engine.initResources();
+    // The game's four, and the pack's for a sound the game has no words for.
+    CHECK(engine.getSubtitles() != nullptr && engine.getSubtitles()->size() == 5);
+    CHECK(system.screenOverlay() != nullptr);
+    uint32_t left = 0;
+    {
+        Game game(&engine);
+        game.start(0);
+        // The computer's line, in English: the pack's was made from other words.
+        CHECK(subtitlesUp(engine, game) == std::vector<std::string>{"Computer: Hello"});
+        Surface over;
+        over.create(kScreenWidth, kScreenHeight, PixelFormat::kRGBA32);
+        CHECK(system.screenOverlay() && system.screenOverlay()(over));
+        // The line, then a quarter of a second's pause: the menu, the line gone, and not
+        // drawn: the overlay goes by the game's clock.
+        game.runSteps(70);
+        CHECK(game.getMenuLabels().size() == 2 && subtitlesUp(engine, game).empty());
+        CHECK(!system.screenOverlay()(over));
+        game.pickMenuEntry(0);
+        game.runSteps(1);
+        CHECK(subtitlesUp(engine, game) == std::vector<std::string>{"Bannik: Yes."});
+        game.runSteps(70);
+        // The pack's translation, and its speaker's name.
+        const std::vector<std::string> up = subtitlesUp(engine, game);
+        CHECK(!up.empty() && up.back() == "Ordinateur: Au revoir");
+        game.runSteps(100);
+        CHECK(!game.isConversationActive());
+        CHECK(game.getLinesSaid() == 3 && game.getLinesTold() == 3);
+        // Its reading time over, nothing is left up.
+        game.runSteps(200);
+        CHECK(subtitlesUp(engine, game).empty());
+
+        // Talked to again, the game left while its line is said.
+        game.click(5, 5);
+        game.runSteps(1);
+        CHECK(game.isConversationActive() && !subtitlesUp(engine, game).empty());
+        left = game.getMillis();
+    }
+    // A new game's clock starts again: the last one's line is gone, not shown when its time comes.
+    {
+        Game again(&engine);
+        CHECK(again.getMillis() == 0 && engine.getSubtitles()->shown(left).empty());
+    }
+
+    // None asked for: no track, no overlay; the lines still said.
+    NullSystem quiet;
+    Platform quietPlatform(quiet, nullptr, {});
+    Harbinger plain(&quietPlatform, optionsFor(dir));
+    plain.initResources();
+    CHECK(plain.getSubtitles() == nullptr && !quiet.screenOverlay());
+    Game game(&plain);
+    game.start(0);
+    game.runSteps(20);
+    CHECK(game.getLinesSaid() == 1 && game.getLinesTold() == 0);
+
+    // Off, with the pack: none.
+    Options off = options;
+    off.subtitles = "off";
+    off.translationFolder = tmp / "translation-off";
+    NullSystem offSystem;
+    Platform offPlatform(offSystem, nullptr, {});
+    Harbinger offEngine(&offPlatform, off);
+    offEngine.initResources();
+    CHECK(offEngine.getSubtitles() == nullptr && !offSystem.screenOverlay());
+
+    // The game's way, with a pack of none: off; on, the game's English.
+    const fs::path fontOnly = tmp / "font-only";
+    fs::create_directories(fontOnly);
+    putFile(fontOnly / "menu.tsv", bytes(std::string("file\tkey\tcolumn\tenglish\ttranslation\ntext/menu.txt\t") +
+                                         kNewGameText + "\t\t" + kNewGameText + "\tNouvelle partie ?\n"));
+    putFile(fontOnly / "subtitles.ttf", test::boxFont(test::asciiLetters()));
+    for (const char *choice : {"", "on"}) {
+        Options way = optionsFor(dir);
+        way.translation = fontOnly;
+        way.translationFolder = tmp / (std::string("translation-way") + choice);
+        way.subtitles = choice;
+        NullSystem waySystem;
+        Platform wayPlatform(waySystem, nullptr, {});
+        Harbinger wayEngine(&wayPlatform, way);
+        wayEngine.initResources();
+        CHECK((wayEngine.getSubtitles() != nullptr) == (std::string(choice) == "on"));
+        if (wayEngine.getSubtitles()) {
+            Game spoken(&wayEngine);
+            spoken.start(0);
+            CHECK(subtitlesUp(wayEngine, spoken) == std::vector<std::string>{"Computer: Hello"});
+        }
+    }
 }
 
 static void testVideosAndCursors(const std::filesystem::path &tmp) {
@@ -877,6 +1017,7 @@ static const reluva::test::Suite
            {
                {"script interpreter", [](const std::filesystem::path &tmp) { testScriptInterpreter(tmp); }},
                {"conversation", [](const std::filesystem::path &tmp) { testConversation(tmp); }},
+               {"conversation subtitles", [](const std::filesystem::path &tmp) { testConversationSubtitles(tmp); }},
                {"videos and cursors", [](const std::filesystem::path &tmp) { testVideosAndCursors(tmp); }},
                {"arcade sequences", [](const std::filesystem::path &tmp) { testArcadeSequences(tmp); }},
                {"menu save and load", [](const std::filesystem::path &tmp) { testMenuSaveAndLoad(tmp); }},

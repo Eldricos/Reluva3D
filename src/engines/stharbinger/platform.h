@@ -81,6 +81,9 @@ public:
     /** Waits, as the System does. */
     void delayMillis(uint32_t ms);
 
+    /** The System, for what is drawn over the game's picture. */
+    System &getSystem() { return _system; }
+
     /** The mixer, or nullptr without sound. */
     audio::Mixer *getMixer() { return _mixer; }
 

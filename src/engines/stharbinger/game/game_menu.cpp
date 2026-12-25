@@ -96,6 +96,7 @@ void Game::openMenu(bool first) {
     }
     if (_system->getMixer() && _conv.speechHandle != audio::kNoSound)
         _system->getMixer()->stop(_conv.speechHandle);
+    stopSubtitle();
     scanSaves();
     selectSave(_lastSave);
     drawMenuScreen();

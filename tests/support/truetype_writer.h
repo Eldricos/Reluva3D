@@ -172,4 +172,22 @@ inline std::vector<uint8_t> testFont(const std::vector<TestGlyph> &glyphs, const
     return font;
 }
 
+/** A font of a box for each of `codes`, half an em wide. */
+inline std::vector<uint8_t> boxFont(const std::vector<uint32_t> &codes) {
+    std::vector<TestGlyph> glyphs;
+    for (size_t i = 0; i < codes.size(); i++)
+        glyphs.push_back({{{50, 0}, {50, 700}, {450, 700}, {450, 0}}, {3}, {}, 500});
+    return testFont(glyphs, {}, {}, {}, codes, 800, -200);
+}
+
+/** A to Z and a to z. */
+inline std::vector<uint32_t> asciiLetters() {
+    std::vector<uint32_t> codes;
+    for (uint32_t c = 'A'; c <= 'Z'; c++)
+        codes.push_back(c);
+    for (uint32_t c = 'a'; c <= 'z'; c++)
+        codes.push_back(c);
+    return codes;
+}
+
 } // namespace reluva::test
