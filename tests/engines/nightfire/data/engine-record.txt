@@ -1,0 +1,3 @@
+# The record of nightfire.engine (tests/engines/nightfire/engine.cpp).
+# Written by `reluva-tests nightfire.engine --update`; review its diff before committing.
+detect.games: 0
