@@ -48,7 +48,8 @@ Laid out as `src/common/` is, a page per component:
   [Creative Voice files](common/audio/voc.md); [MIDI](common/audio/midi.md)
   on [an FM chip](common/audio/fm.md) or a
   [SoundFont](common/audio/soundfont.md);
-  [AdLib songs](common/audio/adlib-song.md);
+  [AdLib songs](common/audio/adlib-song.md) and
+  [the PC speaker](common/audio/pc-speaker.md);
   [DirectMusic](common/audio/directmusic.md)
   music, played on [DLS](common/audio/dls.md) instruments by a
   synthesizer of Reluva's own; [MIDI music](common/audio/general-midi.md)
