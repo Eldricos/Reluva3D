@@ -110,31 +110,10 @@ void addMissionFunctions(ScriptHost &host, ShellState &state) {
         return {};
     });
     addAnswer(host, "ScriptCB_GetPausingViewport", 0);
-    addAnswer(host, "ScriptCB_GetShellActive", 1);
-    addAnswer(host, "ScriptCB_IsInShell", 1);
-    // What a battle takes from the menus: for when there are battles.
-    for (const char *name : {"ScriptCB_DoConsoleCmd",
-                             "ScriptCB_PlayerSuicide",
-                             "ScriptCB_QuitFromStats",
-                             "ScriptCB_QuitToShell",
-                             "ScriptCB_RestartMission",
-                             "ScriptCB_SetAIDifficulty",
-                             "ScriptCB_SetSunlight",
-                             "ScriptCB_Unpause",
-                             "ScriptCB_ClientGotStats",
-                             "ScriptCB_GetAwardStats",
-                             "ScriptCB_GetPersonalStats",
-                             "ScriptCB_GetTeamstats",
-                             "ScriptCB_PersonalStatsSetTitles",
-                             "ScriptCB_SetTeamStatsSortMode",
-                             "ScriptCB_TeamStatsSetTitles",
-                             "ScriptCB_TeamStatsValidatePos",
-                             "ScriptCB_SetMetagameTeams",
-                             "ScriptCB_MetagameSetBonus",
-                             "ScriptCB_SetHistoricalRulesOn",
-                             "ScriptCB_SetCanSwitchSides",
-                             "ScriptCB_SetDCMap",
-                             "ScriptCB_LaunchDemo"})
+    // What nothing here answers to: a test's, a galactic conquest's or another player's.
+    for (const char *name : {"ScriptCB_DoConsoleCmd", "ScriptCB_SetAIDifficulty", "ScriptCB_SetSunlight",
+                             "ScriptCB_SetMetagameTeams", "ScriptCB_MetagameSetBonus", "ScriptCB_SetHistoricalRulesOn",
+                             "ScriptCB_SetCanSwitchSides", "ScriptCB_SetDCMap", "ScriptCB_LaunchDemo"})
         addAnswer(host, name, {});
 }
 

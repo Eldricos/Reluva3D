@@ -110,9 +110,9 @@ SecuROM's `CmdLineExt` library inside.
 | CD import | ISO 9660, InstallShield 7, three discs in one plan | Nothing |
 | Films | Bink, and reading them out of `shell.mvs` | Nothing |
 | 3D drawing | `gfx3d.h`: textures, blending, stencil, lights, fixed draw states, and draws of several textures with light and fog of their own | The kinds of shading not drawn yet ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md)) |
-| Scripts | Lua 4.0.1, and the menus' functions | The missions' functions |
+| Scripts | Lua 4.0.1, and the menus' and missions' functions | Nothing |
 | Network | `net.h`, `meeting.h`, `crypto.h` | A session protocol for 32 players |
-| World | Nothing shared | Terrain, collision, skeletal animation, AI, vehicles |
+| World | Terrain, collision, skeletal animation, soldiers and the computer's | Vehicles, turrets, heroes and natives |
 
 ## Phases
 
@@ -154,10 +154,11 @@ committed. `nab1` is the map to begin with: it has the fewest models.
    collision, moving, jumping, crouching, prone and rolling, the cameras,
    first-person models, weapons, shots, explosions, damage. Gate: each
    class of each side spawned and fought with on `nab1`.
-9. **A battle** (next): the mission scripts' functions, command posts,
-   reinforcements, spawning, the HUD and map, computer soldiers on the
-   map's own paths and hints. Gate: Instant Action on `nab1` won and lost.
-10. **Every map:** walkers, hovercraft, flyers, turrets, droids, heroes,
+9. **A battle** (done but for the comparison, and hearing it): the mission
+   scripts' functions, command posts, reinforcements, spawning, the HUD and
+   map, computer soldiers on the map's own paths and hints. Gate: Instant
+   Action on `nab1` won and lost.
+10. **Every map** (next): walkers, hovercraft, flyers, turrets, droids, heroes,
     natives, and each map's own features. Gate: every mission script runs
     to a win and a loss.
 11. **The whole single-player game:** both campaigns, Galactic Conquest,

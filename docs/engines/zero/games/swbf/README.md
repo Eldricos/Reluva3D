@@ -12,13 +12,15 @@ Game id `swbf`, on the [Zero engine](../../README.md). Its own code is in
 
 ## Where it stands
 
-Its maps can't be played yet, but in the [data viewer](#the-data-viewer) a
-soldier of any class can be put on one, to move about and fight others.
-Started, it shows the logos and then the menus, run by the game's own
-scripts: profiles, options, both campaigns, Galactic Conquest and Instant
-Action, up to a map's loading screen. From there it goes back to the menus
-and says so. Playing with others isn't there yet either. It's imported from
-its CDs and its files checked. The plan is in [PLAN.md](PLAN.md).
+*Naboo: Plains* can be played in Instant Action, on foot, against and beside
+the computer's soldiers: from the menus, through choosing a side, class and
+command post, to victory or defeat, the statistics, and the menus again. The
+menus and missions are run by the game's own scripts.
+
+The other maps open too, but without their vehicles, turrets, heroes and
+natives. In a test between the computer's soldiers, some weren't fought to
+an end. Playing with others isn't there. The game is imported from its CDs
+and its files checked. The plan is in [PLAN.md](PLAN.md).
 
 ## Using it
 
@@ -82,6 +84,7 @@ PageUp and PageDown go by 10, Home and End to the ends.
 | [systems/computer-soldiers.md](systems/computer-soldiers.md) | Where the computer's soldiers go, whom they see, how they fight |
 | [systems/drawing.md](systems/drawing.md) | How a map is drawn: light, shading, near and far |
 | [systems/interface.md](systems/interface.md) | The menus: objects, texts, screens, keys, and what the scripts ask for |
+| [systems/hud.md](systems/hud.md) | A battle's screens: choosing a soldier, health and weapons, the map, messages, the statistics |
 | [systems/loading.md](systems/loading.md) | The loading screen |
 | [systems/plants.md](systems/plants.md) | Grass, bushes and trees' crowns |
 | [systems/soldiers.md](systems/soldiers.md) | How soldiers move, and what they're hit as |

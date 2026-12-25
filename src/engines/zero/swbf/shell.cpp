@@ -17,6 +17,8 @@ namespace {
 
 constexpr const char *kShellFile = "shell/eng/shell.lvl";
 constexpr const char *kFirstScript = "shell_interface";
+constexpr const char *kBattleFile = "common.lvl";
+constexpr const char *kBattleScript = "game_interface";
 constexpr float kLoudest = 10; // of a volume the player sets
 constexpr float kCursorSize = 32;
 
@@ -56,12 +58,15 @@ size_t fileNumber(const Catalog &catalog, const std::string &wanted) {
 
 } // namespace
 
-Shell::Shell(gfx::Renderer3D &renderer, audio::Mixer &mixer, const Catalog &catalog, ShellState state)
-    : _renderer(renderer), _catalog(catalog), _file(fileNumber(catalog, kShellFile)), _fonts(catalog, _file),
+Shell::Shell(gfx::Renderer3D &renderer, audio::Mixer &mixer, const Catalog &catalog, ShellState state, Place place)
+    : _renderer(renderer), _catalog(catalog), _place(place),
+      _file(fileNumber(catalog, place == Place::kMenus ? kShellFile : kBattleFile)), _fonts(catalog, _file),
       _assets(renderer, catalog), _painter(renderer, _assets, catalog, _file), _sounds(mixer), _films(renderer, mixer),
       _state(std::move(state)) {
     _state.width = float(kShellWidth);
     _state.height = float(kShellHeight);
+    _state.battle = {};
+    _state.battle.on = place == Place::kBattle;
     // Those of the state before are the same.
     _state.texts.clear();
     for (const CatalogEntry &entry : catalog.entries()) {
@@ -141,6 +146,7 @@ void Shell::addFunctions() {
     addOptionFunctions(_host, _state);
     addControlFunctions(_host, _state);
     addMissionFunctions(_host, _state);
+    addBattleFunctions(_host, _state, _screens);
     addNetworkFunctions(_host, _state);
     addMediaFunctions(_host, _state, _sounds, _films);
     _host.add("ScriptCB_DoFile", [this](const ScriptArgs &args) -> ScriptResults {
@@ -167,9 +173,15 @@ void Shell::addFunctions() {
 }
 
 Error Shell::start() {
-    if (!doFile(kFirstScript))
+    const char *script = _place == Place::kMenus ? kFirstScript : kBattleScript;
+    // The menus' scripts read their sounds themselves; a battle's take them to be there.
+    if (_place == Place::kBattle)
+        readDataFile("sound\\shell.lvl");
+    // Without it they offer what's for the game's makers (0x55b8a5, 0x55db89).
+    _host.setGlobal("gFinalBuild", 1);
+    if (!doFile(script))
         return Error::fail("The menus' scripts didn't run: " +
-                           (problems().empty() ? std::string(kFirstScript) + " isn't there" : *problems().begin()));
+                           (problems().empty() ? std::string(script) + " isn't there" : *problems().begin()));
     return Error::success();
 }
 
@@ -179,7 +191,6 @@ void Shell::handle(const Event &event) {
         if (down && code != kNoControl)
             _state.pressed.push_back(code);
     };
-    const auto mouseControl = [](int button) { return ControlCode((kMouseButtonControl + button + 1) << 8); };
     switch (event.type) {
     case EventType::kKeyDown:
         if (event.repeat)
@@ -214,7 +225,7 @@ void Shell::handle(const Event &event) {
             break;
         const bool down = event.type == EventType::kMouseDown;
         const int button = event.button == MouseButton::kLeft ? 0 : event.button == MouseButton::kRight ? 1 : 2;
-        hold(mouseControl(button), down);
+        hold(controlOfButton(event.button), down);
         constexpr MenuInput kButtons[] = {MenuInput::kAccept, MenuInput::kMisc, MenuInput::kLeftTrigger};
         if (down)
             _screens.press(kButtons[button]);
@@ -225,7 +236,7 @@ void Shell::handle(const Event &event) {
             const MenuInput way = event.wheelY > 0 ? MenuInput::kUp : MenuInput::kDown;
             _screens.press(way);
             _screens.release(way);
-            _wheel = ControlCode((kMouseWheelControl + (event.wheelY > 0 ? 0 : 1) + 1) << 8);
+            _wheel = controlOfWheel(event.wheelY > 0);
             hold(_wheel, true);
         }
         break;
@@ -250,6 +261,12 @@ void Shell::update(float seconds) {
 
 Error Shell::draw() {
     _renderer.beginFrame(gfx::identity(), {}, {0, 0, 0});
+    const Error err = drawOver();
+    _renderer.endFrame(nullptr);
+    return err;
+}
+
+Error Shell::drawOver() {
     _painter.begin();
     _films.draw(_painter);
     for (const InterfaceObject *object : _screens.shown())
@@ -259,9 +276,7 @@ Error Shell::draw() {
         const auto y = float(_state.pointer[1]);
         _painter.addPicture("mousecursor", {x, y, x + kCursorSize, y + kCursorSize}, {255, 255, 255, 255});
     }
-    const Error err = _painter.end();
-    _renderer.endFrame(nullptr);
-    return err;
+    return _painter.end();
 }
 
 } // namespace reluva::zero::swbf

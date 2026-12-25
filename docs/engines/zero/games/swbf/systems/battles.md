@@ -126,8 +126,13 @@ By 0x500130:
 ## In Reluva
 
 `Conquest` has the rules, and is told what happened in the `Battle`. The
-scripts write a `MissionSetup`. `reluva-tool zero battle` fights a mission
-out as fast as it goes.
+scripts write a `MissionSetup`. `BattleVoices` plays the music and voices,
+and what a post sounds as it's taken: its class names all of them. What the
+player sees is in [hud.md](hud.md). `reluva-tool zero battle` fights a
+mission out as fast as it goes.
+
+A player who changes sides is one more on the other, and one fewer on their
+own, whoever is on the map *(guessed)*.
 
 ## Sources and checks
 

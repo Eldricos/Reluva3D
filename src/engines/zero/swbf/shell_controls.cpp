@@ -229,6 +229,15 @@ ControlCode controlOfKey(uint32_t key) {
     return it == std::end(kKeyNames) ? kNoControl : it->code;
 }
 
+ControlCode controlOfButton(MouseButton button) {
+    const int number = button == MouseButton::kLeft ? 0 : button == MouseButton::kRight ? 1 : 2;
+    return ControlCode((kMouseButtonControl + number + 1) << 8);
+}
+
+ControlCode controlOfWheel(bool up) {
+    return ControlCode((kMouseWheelControl + (up ? 0 : 1) + 1) << 8);
+}
+
 void addControlFunctions(ScriptHost &host, ShellState &state) {
     host.add("ScriptCB_GetControlMode", [&state](const ScriptArgs &) -> ScriptResults { return {state.controlMode}; });
     host.add("ScriptCB_SetControlMode", [&state](const ScriptArgs &args) -> ScriptResults {

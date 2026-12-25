@@ -1348,8 +1348,8 @@ The titles, and why each is where it is:
 | New Worlds | Launcher only | Game Options holds the volumes and the screen size alone; its keys, mouse buttons and wheel turns are fixed, so Game Controls moves them |
 | SimAnt (hosted) | Launcher only | its keys are fixed in its program; Reluva gives it those for what's bound (its systems/controls.md) |
 
-The testbed diagnostic, and Star Wars Battlefront, which can't be played
-yet, have no group.
+The testbed diagnostic has no group, nor has Star Wars Battlefront, whose
+keys are set in its own Options and haven't been reviewed.
 
 A *Launcher only* game without Game Controls (LEGO Island, Ultimate
 Yahtzee) shows "None: its controls are fixed" in the details panel, not

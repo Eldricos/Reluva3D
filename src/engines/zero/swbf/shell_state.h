@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include "common/events.h"
 #include "engines/zero/interface/screens.h"
 #include "engines/zero/media/film_player.h"
 #include "engines/zero/media/sound_player.h"
@@ -31,6 +32,30 @@ struct Mission {
     std::string map;                  ///< Its script's name: "nab1c".
     int side = 0;                     ///< The player's; 0 to choose there.
     std::array<std::string, 2> teams; ///< Their names' keys, if not the map's own.
+};
+
+/** What the screens in a battle ask of it, and show of it. */
+struct ShellBattle {
+    /** How one of the soldiers has done. */
+    struct Row {
+        std::u16string name;
+        int team = 0;
+        bool player = false;
+        int kills = 0;
+        int deaths = 0;
+        int captures = 0;
+    };
+    /** Whether there is one: the screens are the menus' otherwise. */
+    bool on = false;
+    /** What the player asked for, until it's done. */
+    ///@{
+    bool resuming = false;
+    bool dying = false;
+    bool restarting = false;
+    bool leaving = false;
+    ///@}
+    std::vector<Row> rows;
+    std::array<std::string, 2> icons; ///< The sides' models.
 };
 
 /** The menus' state behind the scripts. */
@@ -70,6 +95,7 @@ struct ShellState {
     bool battleKnown = false;
     bool battleWon = false;
     bool conquestRules = false;
+    ShellBattle battle;
 
     int error = 0; ///< The last that went wrong; 0 for nothing.
     std::u16string errorText;
@@ -101,6 +127,8 @@ void addOptionFunctions(ScriptHost &host, ShellState &state);
 void addControlFunctions(ScriptHost &host, ShellState &state);
 /** Adds functions about the missions chosen. */
 void addMissionFunctions(ScriptHost &host, ShellState &state);
+/** Adds functions the screens in a battle call (docs/engines/zero/games/swbf/systems/hud.md). */
+void addBattleFunctions(ScriptHost &host, ShellState &state, InterfaceScreens &screens);
 /** Adds functions about playing with others, which can't be done yet. */
 void addNetworkFunctions(ScriptHost &host, ShellState &state);
 /** Adds functions about sounds and films. */
@@ -110,5 +138,10 @@ void addMediaFunctions(ScriptHost &host, ShellState &state, SoundPlayer &sounds,
 void addAnswer(ScriptHost &host, const char *name, const ScriptValue &answer);
 /** A key's code (common/events.h) as the game's code for it; kNoControl without one. */
 ControlCode controlOfKey(uint32_t key);
+/** The same of the mouse's buttons, and of its wheel turned up or down. */
+///@{
+ControlCode controlOfButton(MouseButton button);
+ControlCode controlOfWheel(bool up);
+///@}
 
 } // namespace reluva::zero::swbf

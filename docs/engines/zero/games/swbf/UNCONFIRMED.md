@@ -25,6 +25,10 @@ No picture of the original has been compared with Reluva's yet.
   ([battle-drawing.md](systems/battle-drawing.md),
   [animation.md](systems/animation.md), [effects.md](formats/effects.md)).
 
+- **The rules of a battle** ([battles.md](systems/battles.md)), and **what
+  its screens show and where** ([hud.md](systems/hud.md)). A recording of
+  one battle on `nab1` would settle most of both.
+
 ## Seen running, not traced in the code
 
 None yet.
@@ -61,8 +65,19 @@ None yet.
 - **The posture button folds a droideka up**
   ([soldiers.md](systems/soldiers.md#droidekas)).
 
+- **A battle's first waves come a second apart**
+  ([battles.md](systems/battles.md#waves)).
+- **`HoloRotateRate` is in turns a second** ([hud.md](systems/hud.md)).
+
 ## Guessed
 
+- **After a death it's 4 seconds** until the player can choose again.
+- **How far the mouse turns a soldier** at each speed.
+- **When enemies show on the map.**
+- **Soldiers come up to 1.5 metres from a path's node.**
+- **The dead lie there for 10 seconds.**
+- **The computer's soldiers look about them each 0.3 seconds.**
+- **A player who changes sides is one more there.**
 - **The posture button counts as held after 0.35 seconds.**
 - **What `BallMoveSpeed` and its like add up to** for a rolling droideka.
 

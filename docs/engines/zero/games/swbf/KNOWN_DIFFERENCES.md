@@ -16,12 +16,24 @@ None yet.
 
 ## Not yet as the original
 
-- **Maps can't be played yet.** After the loading screen it's back to the
-  menus, with a note. What comes when is in [PLAN.md](PLAN.md#phases).
+- **There are no vehicles, turrets, heroes, natives or droids** on the maps,
+  so only `nab1`, which has the fewest of them, has been played. The screen
+  to choose a soldier on says *None* for vehicles. What comes when is in
+  [PLAN.md](PLAN.md#phases).
+- **The computer's soldiers follow rules of Reluva's own** where the
+  original's haven't been read ([computer-soldiers.md](systems/computer-soldiers.md)).
+- **Enemies show on the map for a second after they shoot**, by a rule of
+  Reluva's own.
+- **The screen to choose a soldier on doesn't show the soldier.**
+- **The statistics lack most of a soldier's own numbers, and the awards.**
+- **Leaving the playing field does nothing.** The bounds are read, but
+  nobody is warned or killed.
+- **The one who died sees the place they died** until they choose again.
 - **Playing with others** isn't there: its menus open, find nobody, and say
   so when a game is started or joined.
-- **The options of the picture, controls and game are kept but change
-  nothing**, until there's a map to play. Those of the sound do.
+- **Of the options, those of the sound, the keys and mouse buttons, the
+  mouse's speed and direction, the difficulty and the view do something.**
+  Those of the picture, joysticks and aiming are kept but change nothing.
 - **The data viewer's maps lack a few things the game draws:** the scene
   mirrored in water and bent below it (the game's own plainest water is
   drawn instead), Kamino's waves and foam (its sea is flat), bumps on the ground, decals, the two

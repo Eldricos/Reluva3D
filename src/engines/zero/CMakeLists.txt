@@ -54,13 +54,19 @@ reluva_add_engine(zero
         render/soldier_animator.cpp
         render/sprite_batch.cpp
         script/host.cpp
+        swbf/battle_game.cpp
+        swbf/battle_hud.cpp
+        swbf/battle_map.cpp
+        swbf/battle_voices.cpp
         swbf/detection.cpp
         swbf/files.cpp
         swbf/loading.cpp
         swbf/map_sounds.cpp
         swbf/mission_script.cpp
+        swbf/post_holograms.cpp
         swbf/profile.cpp
         swbf/shell.cpp
+        swbf/shell_battle.cpp
         swbf/shell_controls.cpp
         swbf/shell_media.cpp
         swbf/shell_missions.cpp
@@ -68,6 +74,7 @@ reluva_add_engine(zero
         swbf/shell_options.cpp
         swbf/shell_saves.cpp
         swbf/shell_text.cpp
+        swbf/spawn_screen.cpp
         zero.cpp)
 target_link_libraries(reluva_engine_zero PRIVATE reluva_lua)
 
@@ -108,6 +115,7 @@ reluva_add_engine_tests(zero
         ${tests}/unit/conquest.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/effects.cpp
+        ${tests}/unit/hud.cpp
         ${tests}/unit/import.cpp
         ${tests}/unit/interface.cpp
         ${tests}/unit/maps.cpp
@@ -122,7 +130,7 @@ reluva_add_engine_tests(zero
         ${tests}/engine.cpp
     TOPICS
         unit.battle unit.catalog unit.collision unit.computers unit.conquest
-        unit.detection unit.effects unit.import unit.interface unit.maps unit.models unit.names unit.packs
+        unit.detection unit.effects unit.hud unit.import unit.interface unit.maps unit.models unit.names unit.packs
         unit.script unit.shell unit.sounds unit.textures unit.ucfb engine)
 
 # Its test with the game's own files (tests/engines/zero/gamedata.cmake):

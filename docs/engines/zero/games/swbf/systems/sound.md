@@ -123,9 +123,11 @@ nothing echoes.
 - `SoundSettings` reads what sounds are; `SoundPlayer` plays them; and
   `sound_space.h` has the sums for places. They're mixed for two
   loudspeakers.
-- `MusicPlayer` and the graphs' inputs are there and tested, but nothing
-  uses them yet: they come with [battles](../PLAN.md#phases), as do the
-  triggers.
+- `MusicPlayer` plays a battle's music, as `BattleVoices` asks
+  ([battles.md](battles.md#voices-and-music)).
+- The graphs' inputs are there and tested, but nothing uses them yet: they
+  come with vehicles, as do the triggers with their map
+  ([PLAN.md](../PLAN.md#phases)).
 - `MapSounds` plays what a map has by itself. The data viewer's maps can be
   heard. Where a map has several places for one stream, the loudest play,
   as many as the stream is open for *(inferred)*.
