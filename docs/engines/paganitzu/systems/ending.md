@@ -7,7 +7,7 @@
 A part's ending follows room 20: still pictures and scenes that move, with the
 text typed out as it's told. Part 1's takes nearly five minutes and Part 2's a
 little over three, and no key shortens either. Part 3's is a program of its own,
-of about twelve minutes. Part 2 has another such scene after room 10, of about
+of about sixteen minutes. Part 2 has another such scene after room 10, of about
 six minutes. Addresses are in 1.01's `paga1.001`, segment `0755`, Part 2's
 `paga2.001`, segment `0746`, or Part 3's `paga3.018`; messages are given by
 their [numbers](../formats/messages.md).
@@ -143,6 +143,7 @@ In `paga3.018`, segment `0000`, and from the spirit on `08dd`.
 | `08dd:2783` | Devasco leaps at it, and both are gone | |
 | `08dd:2a89` | Al, Maria and the skull | 615 to 684 |
 | `08dd:35c9` | `SUNSET1` | 687 to 711 |
+| `7ae0` in `paga3.001` | "The End", from `FINALSP`, and below it three pages, each until a key | 714, 724, 747 |
 
 - **Text** is typed a letter a tick, and taken away alike. Where a picture is
   behind it, it comes at once, outlined.
@@ -150,7 +151,7 @@ In `paga3.018`, segment `0000`, and from the spirit on `08dd`.
   nor anything in the fight.
 - **People** are cut out with masks: the screen is OR'd with the mask, and then
   XOR'd with the picture, whose colours are opposites for that.
-- **It asks nothing** at its end, and goes on to the
+- **Its last pages** are shown by the title's program, which goes on to the
   [high scores](score-and-lives.md#the-high-scores).
 
 On CGA it's told otherwise, in still pictures (`P3CGA`..., in `.009`) with
@@ -188,12 +189,11 @@ and the speaker.
   picture that stays for a tick is in Reluva's, but for one in each, taken in
   the middle of a letter's drawing. See [Part 2's
   TESTING.md](../games/paganitzu2/TESTING.md#against-the-original).
-- **Part 3's** was filmed as far as the pit that draws the spirit in, message
-  588, and compared alike:
-  of 2,261 pictures that stay for a tick, 2,245 are in Reluva's. The others are
-  three pages that a key cut short at another moment, and steps in the middle of
-  a change. The rest of it was read *(from the code)*
-  ([Part 3's TESTING.md](../games/paganitzu3/TESTING.md#against-the-original)).
+- **Part 3's** was filmed whole, in two parts that share a minute, and compared
+  alike: of 4,228 pictures that stay for a tick, 4,194 are in Reluva's. The
+  others are three pages that a key cut short at another moment, steps in the
+  middle of a change, and the two fires, whose flicker goes by the clock ([Part
+  3's TESTING.md](../games/paganitzu3/TESTING.md#against-the-original)).
 - **The sounds** were only read. *(from the code)*
 
 ## Open questions

@@ -8,8 +8,6 @@ What the files show, and how sure each fact is, is on their own pages
 
 - **The sounds** ([sounds](../../systems/sounds.md)): their notes and
   timing haven't been compared with the original's, nor when each is played.
-- **The end of the ending** ([the ending](../../systems/ending.md#part-3s)):
-  what follows message 588, from the pit on.
 - **The joystick** ([Al](../../systems/al.md#which-way)): which way counts
   first, and its button.
 - **Two arrows held at once** ([Al](../../systems/al.md#which-way)): the

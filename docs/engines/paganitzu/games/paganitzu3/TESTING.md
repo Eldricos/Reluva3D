@@ -49,13 +49,14 @@ picture of it that stays for some frames among Reluva's:
 | Film | Pictures | The same | The others |
 |---|---|---|---|
 | The ending, its first 738 seconds | 2,261 | 2,245 | Three pages that a key cut short at another moment, and steps in the middle of a change |
+| The ending, its last 300 seconds | 1,967 | 1,949 | The two fires, whose flicker goes by the clock |
 | The story | 27 | 23 | Taken in the middle of drawing |
 
-The ending after that, from the pit on, was read from the code and only looked
-at in Reluva. The title, its pages, the scores and a name typed were compared
-too, or where they stand still. What differs is the gleam, which comes by
-chance, moments of a change, and the
-[letters of a name](KNOWN_DIFFERENCES.md#by-choice).
+The two films overlap by a minute, and the pages after "The End" were filmed
+once more, one after another. The title, its pages, the scores and a name typed
+were compared too, or where they stand still. What differs is the gleam, which
+comes by chance, moments of a change, and the [letters of a
+name](KNOWN_DIFFERENCES.md#by-choice).
 
 **The whole game.** A script searched each room for a way through, by the rules
 alone, and wrote it down as keys
@@ -85,7 +86,7 @@ for its creatures and rooms, and with a copy of this part:
   which comes and goes in the rooms after.
 - [ ] In room 20 the walls move, and once the way out is open there's a second
   half.
-- [ ] After room 20 the ending plays, some twelve minutes of it, and the high
+- [ ] After room 20 the ending plays, some sixteen minutes of it, and the high
   scores follow.
 
 ## Last checked

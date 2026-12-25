@@ -44,7 +44,7 @@ paganitzu3.played: 23773 ms, 91999d1ae38b8dcf
 paganitzu3.warped: 59080 ms, 1117237df3262cbc
 paganitzu3.saved.2: File 2: room 1, 30 points
 paganitzu3.saved.3: File 3: room 14, 5519 points
-paganitzu3.won: 869560 ms, 5fc75162a480a976, ended by itself
+paganitzu3.won: 978650 ms, 87693530d48dcab4, ended by itself
 paganitzu3.score.5555: PPPPPPPPPPPPP
 paganitzu3.score.5519: AA
 paganitzu3.score.4444: QQQQQQQQQQQQQQ

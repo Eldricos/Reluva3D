@@ -442,9 +442,10 @@ void playPart3(test::Record &rec, const MetaEngine &engine, GameTarget target) {
     addSaves(rec, engine, target);
     target.resumeSave = "3";
 
-    // The key that each of its two pages waits for ends any that's only read for a while too.
+    // The key that two of its pages wait for ends any that's only read for a while too. Three wait at its end.
     std::vector<Press> ending(22, {'x', kTap, 30'000});
-    ending.push_back(thenWait(200'000));
+    ending.push_back(thenWait(300'000));
+    ending.insert(ending.end(), 3, {'x', kTap, 3000});
     win(rec, target, "689", ending, "P3_HIGH.SCO");
 }
 

@@ -190,7 +190,7 @@ elseif(STEP STREQUAL "run")
         record_run(other-world "the end" paganitzu run "${game_dir}" "${saves}" 2
                    1000 =room13 +Left 200 -Left 1000 =turns 5000 =other F6 1000 =back 5000 =room13again
                    F1 ${code_starts} +8 100 -8 100 +2 100 -2 100 +0 100 -0 2000 ${blocks} F6 3000 =again)
-        # Room 3: quit, and another game won by a code, with its ending, two of whose pages wait for a key.
+        # Room 3: quit, and another game won by a code, with its ending, some of whose pages wait for a key.
         read_keys("part3-keys.txt" keys)
         play_to(1220 3)
         set(ending "")
@@ -203,7 +203,8 @@ elseif(STEP STREQUAL "run")
         endforeach()
         watch(after ending-after 10000 300000)
         record_run(won "the end" paganitzu run "${game_dir}" "${saves}" 3
-                   1000 =room3 ${quits} ${wins} ${ending} ${after} 2000 =title Escape 500 Escape)
+                   1000 =room3 ${quits} ${wins} ${ending} ${after}
+                   Enter 2000 =thanks Enter 2000 =goodbye Enter 4000 =title Escape 500 Escape)
     endif()
     file(READ "${saves}/P${part}_HIGH.SCO" scores)
     string(REGEX REPLACE "[\r\n]+" "," scores "${scores}")

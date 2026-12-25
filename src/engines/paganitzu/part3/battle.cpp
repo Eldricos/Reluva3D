@@ -256,7 +256,13 @@ void Battle::pitOpens() {
     takeSpiritAway();
     for (Point at(200, 139); at.x >= 158; at.x -= 3, at.y -= 2)
         hoverTo(at);
-    for (int y = 107; y <= 133; y += 2)
+    // For as long as the next pictures take to load, it's seen above the pit.
+    _spiritAt = {154, 105};
+    _behindSpirit = _screen.grab({154, 105, 179, 126});
+    figure(_screen, _spirits[0], _spiritMasks[0], {156, 105});
+    _console.delay(1);
+    takeSpiritAway();
+    for (int y = 113; y <= 133; y += 2)
         hoverTo({154, y});
 }
 
@@ -292,6 +298,7 @@ void Battle::devascoLeaps() {
     }
     burn(3);
     _screen.picture(behind, {kSpiritsWords.left, kSpiritsWords.top});
+    _screen.picture(_leaps.back(), kDevascoAt); // an edge of him was in the picture put back
     burn(2);
     omigosh(3);
 }

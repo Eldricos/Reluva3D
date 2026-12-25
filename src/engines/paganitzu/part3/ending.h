@@ -12,7 +12,7 @@
 namespace reluva::paganitzu::part3 {
 
 /**
- * What the player sees once Part 3 is won, up to the last fight, which is
+ * What the player sees once Part 3 is won, but for the last fight, which is
  * Battle's (docs/engines/paganitzu/systems/ending.md#part-3s). The scene
  * must outlive it.
  */
@@ -34,6 +34,8 @@ private:
     void theWeek();
     void atNight();
     void backInTime();
+    /** After the fight: "The End", and three pages that each wait for a key. */
+    void theEnd();
 
     /** Al, seen from behind, comes in from the left before the page's picture, to the last place left of `end`. */
     void alWalksIn(int end);

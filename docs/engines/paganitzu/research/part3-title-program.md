@@ -30,6 +30,7 @@ Its procedures:
 | `5bd8` | Shows a message by its number |
 | `5d2e` | Waits some seconds |
 | `5d74` | Asks for the joystick to be held still, and takes its limits |
+| `7ae0` | The end's last pages, before the scores |
 
 ## The ending, `paga3.018`
 
