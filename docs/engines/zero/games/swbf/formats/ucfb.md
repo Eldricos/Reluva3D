@@ -68,7 +68,7 @@ what the nested levels hold:
 |---|---|---|
 | `tex_` | 2,255 | A [picture](textures.md) |
 | `modl`, `skel`, `gmod` | 1,213, 899, 831 | A [model](models.md), its skeleton, and which of its models is drawn at which distance *(inferred)* |
-| `coll`, `prim` | 653, 279 | Collision: a mesh in a tree, and simple shapes *(inferred)* |
+| `coll`, `prim` | 653, 279 | [Collision](collision.md): a mesh, and simple shapes |
 | `entc`, `expc`, `wpnc`, `ordc` | 750, 25, 12, 10 | [Classes](classes.md) |
 | `fx__` | 205 | An effect |
 | `scr_` | 107 | A [script](scripts.md) |

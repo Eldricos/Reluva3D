@@ -1,0 +1,136 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "engines/zero/battle/battlefield.h"
+
+#include "common/fs.h"
+#include "common/maths.h"
+#include "engines/zero/battle/vectors.h"
+#include "engines/zero/formats/models.h"
+#include "engines/zero/render/map_scene.h"
+
+#include <algorithm>
+#include <cmath>
+#include <map>
+#include <numbers>
+
+namespace reluva::zero {
+
+CollisionModel loadCollision(const Catalog &catalog, const std::string &model, size_t file) {
+    CollisionModel out;
+    LoadedChunk loaded;
+    if (const CatalogEntry *entry = catalog.find(tag("coll"), model, file); entry && !catalog.load(*entry, loaded)) {
+        CollisionMesh mesh;
+        if (!readCollisionMesh(loaded.chunk(), mesh))
+            out.meshes.push_back(std::move(mesh));
+    }
+    if (const CatalogEntry *entry = catalog.find(tag("prim"), model, file); entry && !catalog.load(*entry, loaded)) {
+        std::string name;
+        if (readCollisionShapes(loaded.chunk(), name, out.shapes))
+            out.shapes.clear();
+    }
+    if (out.shapes.empty())
+        return out;
+    Skeleton skeleton;
+    if (const CatalogEntry *entry = catalog.find(tag("skel"), model, file); entry && !catalog.load(*entry, loaded))
+        if (readSkeleton(loaded.chunk(), skeleton))
+            skeleton = {};
+    placeShapes(out.shapes, skeleton);
+    return out;
+}
+
+Error Battlefield::load(const Catalog &catalog, size_t file) {
+    _world.clear();
+    _water.reset();
+    _posts.clear();
+    World map;
+    LoadedChunk loaded;
+    for (const CatalogEntry &entry : catalog.entries()) {
+        if (entry.file != file || (entry.tag != tag("wrld") && entry.tag != tag("tern")))
+            continue;
+        if (Error err = catalog.load(entry, loaded))
+            return err;
+        if (entry.tag == tag("wrld")) {
+            if (Error err = readWorld(loaded.chunk(), map))
+                return err;
+            continue;
+        }
+        Terrain terrain;
+        if (Error err = readTerrain(loaded.chunk(), terrain))
+            return err;
+        _world.addGround(terrain);
+        if (!terrain.water.empty())
+            _water = terrain.water.front().height;
+    }
+    struct Kind {
+        ObjectClass type;
+        CollisionModel model;
+    };
+    std::map<std::string, Kind> kinds;
+    _objects = std::move(map.objects);
+    for (size_t i = 0; i < _objects.size(); ++i) {
+        const WorldObject &object = _objects[i];
+        const auto [it, added] = kinds.try_emplace(object.type);
+        Kind &kind = it->second;
+        if (added) {
+            const CatalogEntry *entry = catalog.find(tag("entc"), object.type, file);
+            if (entry && !catalog.load(*entry, loaded) && readClass(loaded.chunk(), kind.type))
+                kind.type = {};
+            if (const std::string geometry = geometryOf(object, kind.type); !geometry.empty())
+                kind.model = loadCollision(catalog, geometry, file);
+        }
+        if (fs::toLower(kind.type.base) == "commandpost")
+            _posts.push_back(originOf(object.place));
+        _world.addObject(kind.model, kind.type, object.place, int(i));
+    }
+    _world.finish();
+    return Error::success();
+}
+
+std::optional<gfx::Vec3> Battlefield::groundAt(const gfx::Vec3 &place) const {
+    constexpr float kFlat = 0.97f;
+    constexpr float kDepth = 0.5f;
+    const std::optional<RayHit> below =
+        _world.ray({place[0], place[1] + 4, place[2]}, {place[0], place[1] - 10, place[2]}, Stops::kSoldiers);
+    if (!below || below->normal[1] < kFlat || (_water && below->point[1] < *_water - kDepth))
+        return std::nullopt;
+    for (const float up : {0.7f, 1.4f})
+        if (!_world.ball(plus(below->point, {0, up, 0}), 0.6f, Stops::kSoldiers).empty())
+            return std::nullopt;
+    return below->point;
+}
+
+std::optional<StartPlace> Battlefield::openGround(const gfx::Vec3 &near, float ahead) const {
+    constexpr int kWays = 16;
+    constexpr float kTurn = 2 * std::numbers::pi_v<float> / kWays;
+    constexpr float kFurthest = 60;
+    constexpr float kStep = 3;
+    for (float out = kStep; out < kFurthest; out += kStep)
+        for (int way = 0; way < kWays; ++way) {
+            const float at = float(way) * kTurn;
+            const std::optional<gfx::Vec3> from = groundAt(plus(near, {maths::sin(at) * out, 0, maths::cos(at) * out}));
+            if (!from)
+                continue;
+            for (int facing = 0; facing < kWays; ++facing) {
+                const float yaw = float(facing) * kTurn;
+                const gfx::Vec3 forward{maths::sin(yaw), 0, maths::cos(yaw)};
+                bool open = true;
+                for (float far = 1; open && far <= ahead; far += 1) {
+                    const std::optional<gfx::Vec3> there = groundAt(along(*from, forward, far));
+                    open = there && std::abs((*there)[1] - (*from)[1]) < 0.5f;
+                }
+                if (open)
+                    return StartPlace{*from, yaw};
+            }
+        }
+    return std::nullopt;
+}
+
+std::optional<StartPlace> Battlefield::start(float ahead) const {
+    for (const gfx::Vec3 &post : _posts)
+        if (std::optional<StartPlace> found = openGround(post, ahead))
+            return found;
+    return std::nullopt;
+}
+
+} // namespace reluva::zero

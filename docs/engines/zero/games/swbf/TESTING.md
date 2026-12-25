@@ -10,6 +10,7 @@
 | Suite | What it checks |
 |---|---|
 | `zero.unit.catalog` | What files hold, listed by kind and name, and which of two with one name is found |
+| `zero.unit.collision` | Collision meshes and shapes read; what lines and balls meet; which shapes stop what |
 | `zero.unit.detection` | The engine is registered, and takes no empty folder for a game |
 | `zero.unit.import` | Import from copies and images of three made-up CDs, all at once or one by one, and from an install; what's missing; Verify Game Files |
 | `zero.unit.interface` | The menus' objects: a text's lines and place, orders, where the mouse is on a turned one, flashy texts; screens, popups and what's called of them |

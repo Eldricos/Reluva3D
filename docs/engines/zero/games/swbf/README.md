@@ -64,12 +64,14 @@ PageUp and PageDown go by 10, Home and End to the ends.
 | [formats/texts.md](formats/texts.md) | Texts by language, and fonts |
 | [formats/models.md](formats/models.md) | Models, their skeletons and materials |
 | [formats/animations.md](formats/animations.md) | Animations |
+| [formats/collision.md](formats/collision.md) | What models are bumped into as |
 | [formats/terrain.md](formats/terrain.md) | A map's ground, water and plants |
 | [formats/sky.md](formats/sky.md) | A map's light, fog and far distance |
 | [formats/water.md](formats/water.md) | How a map's water looks |
 | [formats/worlds.md](formats/worlds.md) | What's placed in a map, and the layout of settings |
 | [formats/sounds.md](formats/sounds.md) | Sample banks, streams, and what the settings say of sounds |
 | [formats/movies.md](formats/movies.md) | The films' file |
+| [systems/collision.md](systems/collision.md) | What stops soldiers and shots |
 | [systems/drawing.md](systems/drawing.md) | How a map is drawn: light, shading, near and far |
 | [systems/interface.md](systems/interface.md) | The menus: objects, texts, screens, keys, and what the scripts ask for |
 | [systems/loading.md](systems/loading.md) | The loading screen |

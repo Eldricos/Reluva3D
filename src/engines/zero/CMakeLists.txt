@@ -6,8 +6,11 @@
 reluva_add_engine(zero
     ACCESSOR zeroMetaEngine
     SOURCES
+        battle/battlefield.cpp
+        battle/collision_world.cpp
         formats/animations.cpp
         formats/catalog.cpp
+        formats/collision.cpp
         formats/config.cpp
         formats/foliage.cpp
         formats/models.cpp
@@ -77,6 +80,7 @@ set(tests ${PROJECT_SOURCE_DIR}/tests/engines/zero)
 reluva_add_engine_tests(zero
     SOURCES
         ${tests}/unit/catalog.cpp
+        ${tests}/unit/collision.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/import.cpp
         ${tests}/unit/interface.cpp
@@ -91,7 +95,7 @@ reluva_add_engine_tests(zero
         ${tests}/unit/ucfb.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.catalog unit.detection unit.import unit.interface unit.maps unit.models unit.names unit.packs
+        unit.catalog unit.collision unit.detection unit.import unit.interface unit.maps unit.models unit.names unit.packs
         unit.script unit.shell unit.sounds unit.textures unit.ucfb engine)
 
 # Its test with the game's own files (tests/engines/zero/gamedata.cmake):
