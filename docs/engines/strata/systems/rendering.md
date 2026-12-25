@@ -87,9 +87,9 @@ their ticks take no turning.
 
 A jump is drawn at once, not swept to: the map's start, a loaded game,
 the player put somewhere (the editor's test play from its view), and a
-tick that teleports the player, after which everything is drawn as that
-tick left it until the next, what the mouse turned and looked in it
-too.
+teleport (a tick's, or one that Kill Every Monster sets off), after
+which everything is drawn as the teleport left it until the next tick,
+what the mouse turned and looked in the last one too.
 
 Only the picture moves so: the world's rules see only the world's own
 state, the sectors' own heights among it, so a map plays out the same at

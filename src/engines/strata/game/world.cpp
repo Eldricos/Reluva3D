@@ -728,7 +728,11 @@ void World::killAll() {
         }
     }
     message(std::to_string(killed) + " monsters killed.");
+    const Vec2 from = _actors[0].prevPos;
     fireDeaths();
+    // A killed wall's teleport, between ticks, jumps the view as one in a tick does.
+    if (_actors[0].prevPos != from)
+        keepPrevious();
 }
 
 namespace {

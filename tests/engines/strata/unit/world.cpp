@@ -542,6 +542,32 @@ void testViewMouseTeleport(const std::filesystem::path &) {
     }
 }
 
+// A killed wall's teleport set off by Kill Every Monster, between ticks, is drawn at once, as one in a tick is: not
+// swept from the old room's eye and facing, nor turned by the mouse's last tick again.
+void testViewKilledTeleport(const std::filesystem::path &) {
+    Play p({512, 256}, 64, {thing("player1", 64, 0), thing("grunt", 300, 180, 5), thing("teleport_dest", 640, 90, 5)});
+    Sector &far = p.level.sectors[size_t(p.sectorAt(640, 64))];
+    far.floorZ = -200;
+    far.ceilZ = -100;
+    p.level.walls[0].special = {Trigger::kKilled, Action::kTeleport};
+    p.level.walls[0].tag = 5;
+    p.start(kStandard);
+    TickInput in;
+    in.turn = 0.01f;
+    in.look = 0.01f;
+    p.run(5, in);
+    p.world->killAll();
+    CHECK(length(p.world->player().pos - Vec2{640, 64}) < 1);
+    CHECK(still(*p.world));
+    const MouseView mouse{in.turn, in.look, 0, 0};
+    for (const float frac : {0.0f, 0.5f, 1.0f}) {
+        const Camera cam = playerCamera(*p.world, frac, mouse);
+        CHECK(nearly(cam.z, p.world->viewZ()));
+        CHECK(sameWay(cam.angle, kNorth));
+        CHECK(nearly(cam.pitch, p.world->playerState().pitch));
+    }
+}
+
 // An opening door is drawn halfway up between ticks, just as the map would be drawn with it there; its height
 // the tick left it to play by; and drawn from where a loaded game had it, not swept to.
 void testPlanesBetweenTicks(const std::filesystem::path &) {
@@ -976,6 +1002,7 @@ static const reluva::test::Suite
                {"view jumps", [](const std::filesystem::path &tmp) { testViewJumps(tmp); }},
                {"view mouse flick", [](const std::filesystem::path &tmp) { testViewMouseFlick(tmp); }},
                {"view mouse teleport", [](const std::filesystem::path &tmp) { testViewMouseTeleport(tmp); }},
+               {"view killed teleport", [](const std::filesystem::path &tmp) { testViewKilledTeleport(tmp); }},
                {"planes between ticks", [](const std::filesystem::path &tmp) { testPlanesBetweenTicks(tmp); }},
                {"weapons in data", [](const std::filesystem::path &tmp) { testWeaponsInData(tmp); }},
                {"new thing in play", [](const std::filesystem::path &tmp) { testNewThingInPlay(tmp); }},
