@@ -75,6 +75,8 @@ extended. The facts themselves are on their pages, each with its source.
   and where those keep the numbers leads to what draws with them. The
   shaders were read as Direct3D's documented bytecode, with throwaway
   Python, and the numbers they work with followed back to the program.
+- **Effects, cameras and animations** were found the same way, from the
+  hashes of their settings and the names in the program's data.
 - **The menus** were worked out from the scripts, with a throwaway
   disassembler of Lua 4's bytecode, and from the functions they call: the
   program has a table of their names and code (0x6d4aa0). A missing or
@@ -97,7 +99,8 @@ extended. The facts themselves are on their pages, each with its source.
 | `reluva-tool zero chunks <file> [depth]` | lists a file's chunks, and those in them |
 | `reluva-tool zero check <file or folder>` | reads every chunk, and counts them by kind |
 | `reluva-tool zero properties <file or folder> [unnamed]` | lists the classes' properties, with their names, or those without one |
-| `reluva-tool zero open <folder>` | opens every texture, font, text, model, animation, sky and map, and lists what they name that isn't there |
+| `reluva-tool zero open <folder>` | opens every texture, font, text, model, animation, sky, effect and map, and lists what they name that isn't there |
+| `reluva-tool zero fight <install> [map] [class]` | puts each class of soldier on a map, moves it about, and uses its weapons on an enemy |
 | `reluva-tool zero sounds <install>` | decodes every sample and stream, and looks up what the settings and maps name |
 | `reluva-tool zero packs <file>` | lists a file's banks of sounds, streams and films |
 | `reluva-tool zero extract <file> <pack> <item> <out>` | writes one of them out as WAV or Bink |

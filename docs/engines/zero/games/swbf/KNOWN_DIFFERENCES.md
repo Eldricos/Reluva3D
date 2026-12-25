@@ -27,8 +27,15 @@ None yet.
   drawn instead), Kamino's waves and foam (its sea is flat), bumps on the ground, decals, the two
   shadings `Refraction` and `Detail`, trees as flat pictures far off, falling leaves,
   birds that fly up, and ships passing overhead.
-- **Shadows and effects aren't drawn.** Those of soldiers, vehicles and
-  weapons come with them; a map as it starts has only its weather.
+- **Of effects, those of soldiers and their weapons are drawn**, and not a
+  map's own or its weather. Particles with the blending `BLUR` are left
+  out. Explosions leave no marks, and soldiers no footprints.
+- **Soldiers' shots start from a fixed place by their posture**, not from
+  the weapon as it's drawn, so that a battle doesn't depend on drawing.
+- **Nothing helps a player aim**, and the droid some send off isn't there.
+- **What stands on a map can't be damaged or mended.**
+- **Going down a slope or a step, feet stay on the ground**, by a rule of
+  Reluva's own.
 
 - **Nothing echoes.** The original's reverb needs EAX hardware; without it
   it has none either.

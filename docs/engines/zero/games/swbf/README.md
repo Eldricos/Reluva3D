@@ -12,12 +12,13 @@ Game id `swbf`, on the [Zero engine](../../README.md). Its own code is in
 
 ## Where it stands
 
-Its maps can't be played yet. Started, it shows the logos and then the
-menus, run by the game's own scripts: profiles, options, both campaigns,
-Galactic Conquest and Instant Action, up to a map's loading screen. From
-there it goes back to the menus and says so. Playing with others isn't there
-yet either. It's imported from its CDs and its files checked, and they're
-shown in the [data viewer](#the-data-viewer). The plan is in [PLAN.md](PLAN.md).
+Its maps can't be played yet, but in the [data viewer](#the-data-viewer) a
+soldier of any class can be put on one, to move about and fight others.
+Started, it shows the logos and then the menus, run by the game's own
+scripts: profiles, options, both campaigns, Galactic Conquest and Instant
+Action, up to a map's loading screen. From there it goes back to the menus
+and says so. Playing with others isn't there yet either. It's imported from
+its CDs and its files checked. The plan is in [PLAN.md](PLAN.md).
 
 ## Using it
 
@@ -45,6 +46,7 @@ PageUp and PageDown go by 10, Home and End to the ends.
 | Page | Shows | Keys |
 |---|---|---|
 | Maps | A map as it starts: ground, water, sky, what grows and what's placed in it | Drag to look, W/A/S/D, E and Q to move, Shift faster; G, O, V, U, K, F hide the ground, objects, plants, water, sky, fog; M its own sounds on or off; R the start, I the info |
+| Battle | A soldier of any class on a map, against four of the other side | The mouse looks, W/A/S/D move, Space jumps, C tapped crouches and held lies down; left button or F shoots, right or G uses the other weapon, middle or Z held zooms, R reloads, Q, E and the wheel change weapons; V the first or third person, H the others shoot back, N and B the next map and the last, M the sounds on or off, I the info |
 | Models | A model, with its bones and animations | Drag to turn, wheel or +/- to zoom, R resets; B bones, C and V the animation, Space pauses, I the info |
 | Textures | A picture | A alpha, F the format, U and D the mip level, N the face or slice |
 | Fonts | A font's characters | P its pictures |
@@ -65,12 +67,15 @@ PageUp and PageDown go by 10, Home and End to the ends.
 | [formats/models.md](formats/models.md) | Models, their skeletons and materials |
 | [formats/animations.md](formats/animations.md) | Animations |
 | [formats/collision.md](formats/collision.md) | What models are bumped into as |
+| [formats/effects.md](formats/effects.md) | Smoke, sparks, explosions and trails |
 | [formats/terrain.md](formats/terrain.md) | A map's ground, water and plants |
 | [formats/sky.md](formats/sky.md) | A map's light, fog and far distance |
 | [formats/water.md](formats/water.md) | How a map's water looks |
 | [formats/worlds.md](formats/worlds.md) | What's placed in a map, and the layout of settings |
 | [formats/sounds.md](formats/sounds.md) | Sample banks, streams, and what the settings say of sounds |
 | [formats/movies.md](formats/movies.md) | The films' file |
+| [systems/animation.md](systems/animation.md) | Which animations soldiers show, and how they're mixed |
+| [systems/battle-drawing.md](systems/battle-drawing.md) | The cameras, the first person's arms, shots, flashes, blades and shadows |
 | [systems/collision.md](systems/collision.md) | What stops soldiers and shots |
 | [systems/drawing.md](systems/drawing.md) | How a map is drawn: light, shading, near and far |
 | [systems/interface.md](systems/interface.md) | The menus: objects, texts, screens, keys, and what the scripts ask for |

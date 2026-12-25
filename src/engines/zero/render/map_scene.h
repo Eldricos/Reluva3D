@@ -12,6 +12,7 @@
 #include "engines/zero/render/plant_patch.h"
 
 #include <array>
+#include <functional>
 #include <map>
 #include <string>
 #include <vector>
@@ -54,10 +55,19 @@ public:
     /** Loads the map of a file, letting the last one go. */
     Error load(size_t file);
     /** Draws it, in the frame begun, as seen from `eye`, `seconds` after some start. */
-    void draw(const gfx::Vec3 &eye, const Facing &facing, const Shown &shown, float seconds);
+    void draw(const gfx::Vec3 &eye, const Facing &facing, const Shown &shown, float seconds) {
+        draw(eye, facing, shown, seconds, {});
+    }
+    /** Something to draw with it: first with what's solid, then with what's seen through. */
+    using Others = std::function<void(const Light &, Pass)>;
+    void draw(const gfx::Vec3 &eye, const Facing &facing, const Shown &shown, float seconds, const Others &others);
+    /** Up to four lights that shine on it for the next draws. */
+    void setLamps(const std::vector<gfx::VertexLight> &lamps);
     /** Lets it go. */
     void clear();
 
+    /** Its models and textures, for others on it. */
+    Assets &assets() { return _assets; }
     /** Its world, as read. */
     const World &world() const { return _world; }
     /** How many of its objects have a model. */
@@ -142,6 +152,7 @@ private:
     gfx::Renderer3D &_renderer;
     const Catalog &_catalog;
     Assets _assets;
+    std::vector<gfx::VertexLight> _lamps;
     World _world;
     Sky _sky;
     std::vector<Object> _objects;

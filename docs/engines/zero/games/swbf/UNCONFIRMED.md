@@ -21,6 +21,9 @@ No picture of the original has been compared with Reluva's yet.
 - **How soldiers move, and how weapons shoot and hurt**
   ([soldiers.md](systems/soldiers.md), [weapons.md](systems/weapons.md)).
   Playing both side by side would settle most of it.
+- **How soldiers, shots and effects look**
+  ([battle-drawing.md](systems/battle-drawing.md),
+  [animation.md](systems/animation.md), [effects.md](formats/effects.md)).
 
 ## Seen running, not traced in the code
 
@@ -63,7 +66,10 @@ None yet.
 - **The posture button counts as held after 0.35 seconds.**
 - **What `BallMoveSpeed` and its like add up to** for a rolling droideka.
 
-- **Animations play at 30 frames a second** in the data viewer.
+- **Animations play at 30 frames a second.**
+- **How long one animation mixes into the next**, and that a foot sounds
+  when it becomes the lower one ([animation.md](systems/animation.md)).
+- **How solid a droideka's shield looks.**
 - **How sharp the sun's glint on water is.**
 - **How a text's glow in the menus is drawn.**
 - **The menus' models turn as at 30 frames a second.**

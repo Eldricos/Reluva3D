@@ -29,6 +29,9 @@ struct Light {
     float fadeNear = 0; ///< From here to fadeFar things fade out.
     float fadeFar = 0;  ///< 0: they never do.
     float seconds = 0;  ///< For what moves by itself.
+    /** What shines for a moment nearby: shots, explosions. */
+    std::array<gfx::VertexLight, 4> lamps{};
+    int lampCount = 0;
 
     /** All of it for a draw. */
     gfx::Shading shading() const;
@@ -71,6 +74,13 @@ public:
     gfx::TextureId texture(const std::string &name, size_t file);
     /** A model by name; null if it's missing or can't be read. */
     DrawnModel *model(const std::string &name, size_t file);
+    /**
+     * The same not shared, for something that bends by itself, with
+     * `texture` where the model has "override_texture". Its maker releases it.
+     */
+    std::unique_ptr<DrawnModel> ownModel(const std::string &name, size_t file, const std::string &texture = {});
+    /** Frees the meshes of one that isn't shared. */
+    void release(const DrawnModel &model);
     /** The model's copy for the distance, or without one, the model itself. */
     const DrawnModel *farModel(const std::string &name, size_t file);
     /**
@@ -99,6 +109,8 @@ public:
     void clear();
 
 private:
+    std::unique_ptr<DrawnModel> make(const std::string &name, const CatalogEntry &from, const std::string &replacement);
+
     gfx::Renderer3D &_renderer;
     const Catalog &_catalog;
     std::map<const CatalogEntry *, gfx::TextureId> _textures;

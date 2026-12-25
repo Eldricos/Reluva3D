@@ -3,6 +3,7 @@
 
 #include "engines/zero/render/assets.h"
 
+#include "common/fs.h"
 #include "engines/zero/formats/textures.h"
 
 #include <algorithm>
@@ -15,6 +16,8 @@ namespace {
 
 // A model's copy for the distance has the skeleton of the model it's of.
 const std::string kFarSuffix = "LOWD";
+// The texture classes name another in place of (0x48c1df).
+const std::string kReplaced = "override_texture";
 
 gfx::Vec3 turned(const gfx::Mat4 &m, const gfx::Vec3 &v) {
     gfx::Vec3 out{};
@@ -142,6 +145,8 @@ gfx::Shading Light::shading() const {
     out.showFrom = showFrom;
     out.fadeNear = fadeNear;
     out.fadeFar = fadeFar;
+    out.lights = lamps;
+    out.lightCount = lampCount;
     return out;
 }
 
@@ -179,8 +184,29 @@ DrawnModel *Assets::model(const std::string &name, size_t file) {
         return nullptr;
     }
     const auto [it, added] = _models.try_emplace(entry);
-    if (!added)
-        return it->second.get();
+    if (added)
+        it->second = make(name, *entry, {});
+    return it->second.get();
+}
+
+std::unique_ptr<DrawnModel> Assets::ownModel(const std::string &name, size_t file, const std::string &texture) {
+    const CatalogEntry *entry = _catalog.find(tag("modl"), name, file);
+    if (!entry) {
+        _problems.insert("no model " + name);
+        return nullptr;
+    }
+    return make(name, *entry, texture);
+}
+
+void Assets::release(const DrawnModel &model) {
+    for (const DrawnModel::Part &part : model.parts)
+        if (part.mesh)
+            _renderer.destroyMesh(part.mesh);
+}
+
+std::unique_ptr<DrawnModel> Assets::make(const std::string &name, const CatalogEntry &from,
+                                         const std::string &replacement) {
+    const CatalogEntry *entry = &from;
     auto out = std::make_unique<DrawnModel>();
     LoadedChunk loaded;
     Error err = _catalog.load(*entry, loaded);
@@ -207,7 +233,8 @@ DrawnModel *Assets::model(const std::string &name, size_t file) {
         DrawnModel::Part part;
         part.bone = segment.boneMap.empty() ? out->skeleton.find(segment.bone) : -1;
         part.count = uint32_t(segment.indices.size());
-        part.texture = texture(segment.textures[0], entry->file);
+        const bool replaced = !replacement.empty() && fs::toLower(segment.textures[0]) == kReplaced;
+        part.texture = texture(replaced ? replacement : segment.textures[0], entry->file);
         if (segment.material == "Bump")
             part.bump = texture(segment.textures[1], entry->file);
         std::vector<gfx::Vertex> vertices;
@@ -233,8 +260,7 @@ DrawnModel *Assets::model(const std::string &name, size_t file) {
         }
         out->radius = std::max(0.01f, std::sqrt(square));
     }
-    it->second = std::move(out);
-    return it->second.get();
+    return out;
 }
 
 const DrawnModel *Assets::farModel(const std::string &name, size_t file) {
@@ -349,9 +375,7 @@ Error Assets::bend(DrawnModel &model, const std::vector<gfx::Mat4> &pose) {
 void Assets::clear() {
     for (const auto &[entry, model] : _models)
         if (model)
-            for (const DrawnModel::Part &part : model->parts)
-                if (part.mesh)
-                    _renderer.destroyMesh(part.mesh);
+            release(*model);
     for (const auto &[entry, id] : _textures)
         if (id)
             _renderer.destroyTexture(id);

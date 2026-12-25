@@ -136,6 +136,7 @@ public:
         ViewerContext ctx{_sys, screen, _target.description, catalog, *dir, mixer};
         std::vector<std::unique_ptr<Page>> pages;
         pages.push_back(std::make_unique<MapPage>(ctx));
+        pages.push_back(std::make_unique<BattlePage>(ctx));
         pages.push_back(std::make_unique<ModelPage>(ctx));
         pages.push_back(std::make_unique<TexturePage>(ctx));
         pages.push_back(std::make_unique<FontPage>(ctx));

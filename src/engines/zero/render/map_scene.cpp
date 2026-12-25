@@ -561,7 +561,12 @@ void MapScene::drawPlants(const gfx::Vec3 &eye, const Facing &facing, const Ligh
     }
 }
 
-void MapScene::draw(const gfx::Vec3 &eye, const Facing &facing, const Shown &shown, float seconds) {
+void MapScene::setLamps(const std::vector<gfx::VertexLight> &lamps) {
+    _lamps = lamps;
+}
+
+void MapScene::draw(const gfx::Vec3 &eye, const Facing &facing, const Shown &shown, float seconds,
+                    const Others &others) {
     if (shown.sky)
         for (const Dome &dome : _domes) {
             gfx::Mat4 place = gfx::identity();
@@ -596,16 +601,23 @@ void MapScene::draw(const gfx::Vec3 &eye, const Facing &facing, const Shown &sho
         near.fogNear = _sky.nearFade;
         near.fogFar = _sky.nearEnd;
     }
+    for (const gfx::VertexLight &lamp : _lamps)
+        if (size_t(near.lampCount) < near.lamps.size())
+            near.lamps[size_t(near.lampCount++)] = lamp;
     if (shown.ground)
         drawGround(near);
     if (shown.objects)
         drawObjects(eye, facing, near, 0, _sky.nearEnd, Pass::kOpaque);
+    if (others)
+        others(near, Pass::kOpaque);
     if (shown.plants)
         drawPlants(eye, facing, near);
     if (shown.water)
         drawSea(near);
     if (shown.objects)
         drawObjects(eye, facing, near, 0, _sky.nearEnd, Pass::kTranslucent);
+    if (others)
+        others(near, Pass::kTranslucent);
 }
 
 void MapScene::clear() {

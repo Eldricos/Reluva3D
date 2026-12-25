@@ -42,10 +42,13 @@ reluva_add_engine(zero
         media/sound_settings.cpp
         media/sound_space.cpp
         render/assets.cpp
+        render/battle_scene.cpp
+        render/battle_sprites.cpp
         render/map_scene.cpp
         render/particles.cpp
         render/plant_patch.cpp
         render/soldier_animator.cpp
+        render/sprite_batch.cpp
         script/host.cpp
         swbf/detection.cpp
         swbf/files.cpp
@@ -79,6 +82,7 @@ reluva_add_engine_tools(zero
 reluva_add_engine_viewers(zero
     ACCESSOR zeroMetaViewer
     SOURCES
+        pages/battle_page.cpp
         pages/flat_pages.cpp
         pages/map_page.cpp
         pages/model_page.cpp

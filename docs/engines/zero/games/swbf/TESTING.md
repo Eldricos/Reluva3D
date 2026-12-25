@@ -13,6 +13,7 @@
 | `zero.unit.catalog` | What files hold, listed by kind and name, and which of two with one name is found |
 | `zero.unit.collision` | Collision meshes and shapes read; what lines and balls meet; which shapes stop what |
 | `zero.unit.detection` | The engine is registered, and takes no empty folder for a game |
+| `zero.unit.effects` | Effects read; their particles given off, moved, changed and over; shields and lightning; what bodies sound like on which ground; poses mixed |
 | `zero.unit.import` | Import from copies and images of three made-up CDs, all at once or one by one, and from an install; what's missing; Verify Game Files |
 | `zero.unit.interface` | The menus' objects: a text's lines and place, orders, where the mouse is on a turned one, flashy texts; screens, popups and what's called of them |
 | `zero.unit.maps` | Settings, skies, classes, worlds, what grows, patches of grass and leaves, how water looks, and ground with its textures' shares, holes, water, heights and coarse copy |
@@ -45,10 +46,10 @@ RELUVA_SWBF=<install> RELUVA_SWBF_CDS=<folder of the CDs> ctest --test-dir build
 |---|---|
 | `release` | What the game is taken for |
 | `files` | Every data file is the original's, and every chunk reads: 141 files, 890,423 chunks |
-| `open` | Every texture, font, text, model, animation, sky and map opens; what they name that isn't there: 14 textures |
-| `sounds` | Every sample (1,560) and piece of a stream (1,270) decodes, as long as it should be; what the settings and maps name is looked up, and every sound a map has by itself is there |
+| `open` | Every texture, font, text, model, animation, sky, effect and map opens; every effect goes on till it's over; what they name that isn't there: 14 textures |
+| `sounds` | Every sample (1,560) and piece of a stream (1,270) decodes, as long as it should be; what the settings and maps name is looked up, and every sound a map has by itself, or for soldiers on its ground, is there |
 | `scripts` | Lua reads all 151 scripts |
-| `fight` | Every class of soldier put on `nab1`, moved every way it can, and each of its weapons used on an enemy, a wound or whoever else it's for |
+| `fight` | Every class of soldier put on `nab1`, moved every way it can with its animations, and each of its weapons used on an enemy, a wound or whoever else it's for |
 | `menus` | The menus walked without a window: a player made; Instant Action, a campaign and Galactic Conquest up to the map they start; the options; multiplayer; and 400 clicks and keys by chance. No script may stop with an error |
 | `import` | The game imported from the CDs (`RELUVA_SWBF_CDS`: their images, or a folder each), every file compared with the install's |
 
@@ -61,7 +62,11 @@ and the data viewer's pictures have to be judged by eye and ear.
 
 ## A playthrough by hand
 
-There are no maps to play yet. For the menus:
+There are no maps to play yet. For soldiers, there's the data viewer's
+[Battle page](README.md#the-data-viewer): each class moves, shoots with each
+weapon and is shot at (H), in the first and the third person (V), with sound.
+
+For the menus:
 
 1. Start it: the logos, the legal text, then the profiles over a film.
 2. *Create*, type a name, Enter, and choose a difficulty: the main menu.
@@ -86,3 +91,4 @@ and stream, and on *Maps* a map's own sounds are heard as you fly about, on
 | 24 December 2026 | English 1.0 | Linux, on a virtual display (Xvfb, a software GPU) | The data viewer: every map, the fonts, English texts, and some of the textures, models and animations; `nab1` flown through |
 | 25 December 2026 | English 1.0 | Linux, on a virtual display (Xvfb, a software GPU), without hearing it | The menus from the logos to the loading screen for `bes2` and back, the game options, Galactic Conquest's maps |
 | 25 December 2026 | English 1.0 | Linux, on a virtual display (Xvfb, a software GPU), without hearing it | The data viewer's Sounds page and `bes1`'s wind, their output recorded and not silent |
+| 25 December 2026 | English 1.0 | Linux, on a virtual display (Xvfb, a software GPU), without hearing it | The data viewer's Battle page: the 26 classes that fight on `nab1` or are its heroes, each moving and shooting in both views |

@@ -150,11 +150,11 @@ committed. `nab1` is the map to begin with: it has the fewest models.
    3D sound, music and voices, and what a map has to sound by itself. What
    a battle asks for (its music, its triggers, engines) comes with it, in
    phases 8 to 10. Gate: every sample and stream decodes.
-8. **A soldier on a map** (next): collision, moving, jumping, crouching, prone
-   and rolling, the cameras, first-person models, weapons, shots,
-   explosions, damage. Gate: each class of each side spawned and fought
-   with on `nab1`.
-9. **A battle:** the mission scripts' functions, command posts,
+8. **A soldier on a map** (done but for the comparison, and hearing it):
+   collision, moving, jumping, crouching, prone and rolling, the cameras,
+   first-person models, weapons, shots, explosions, damage. Gate: each
+   class of each side spawned and fought with on `nab1`.
+9. **A battle** (next): the mission scripts' functions, command posts,
    reinforcements, spawning, the HUD and map, computer soldiers on the
    map's own paths and hints. Gate: Instant Action on `nab1` won and lost.
 10. **Every map:** walkers, hovercraft, flyers, turrets, droids, heroes,

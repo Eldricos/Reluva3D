@@ -18,7 +18,7 @@ Star Wars Battlefront II (2005) is said to use the engine too
 
 It recognises Star Wars Battlefront, imports it from its three CDs and
 checks its files. The data viewer shows its pictures, texts, models,
-animations and maps. Started, it runs the game's menus by their own
+animations and maps, and puts soldiers on a map to fight. Started, it runs the game's menus by their own
 scripts, up to a map's loading screen. The plan is in [games/swbf/PLAN.md](games/swbf/PLAN.md).
 
 ## Using it
@@ -44,10 +44,11 @@ moves up to this folder once another game is found to share it.
 | `swbf/` | Star Wars Battlefront: recognising, importing and checking it, its files' sizes and MD5s; its menus' functions (`shell*`), profiles, loading screen, and what sounds in a map |
 | `metadata/` | What the launcher says of each game |
 | `formats/` | The `ucfb` container, what's in it, and a catalog of it all |
+| `battle/` | Soldiers, their weapons and shots, what stops them, and where they're seen from; no drawing or sound |
 | `script/` | Runs the game's Lua scripts |
 | `interface/` | The menus' objects and screens, and drawing them |
-| `media/` | Sounds, music and films by the game's names for them |
-| `render/` | Textures and models uploaded and drawn, and a whole map |
+| `media/` | Sounds, music and films by the game's names for them, and a battle's sounds |
+| `render/` | Textures and models uploaded and drawn, a whole map, and a battle on it |
 | `pages/` | The data viewer's pages |
 | `tools/` | `reluva-tool zero` commands (`reluva-tool help zero` lists them) |
 

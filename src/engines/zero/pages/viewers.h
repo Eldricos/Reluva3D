@@ -13,6 +13,14 @@
 //           Shift to go faster; G, O, V, U, K and F show or hide the ground,
 //           objects, plants, water, sky and fog; M turns its own sounds on
 //           or off; R goes back to the start, I shows or hides the info.
+// Battle:   a soldier of any class on a map, against four of the other side.
+//           The mouse looks, W/A/S/D move, Space jumps, C tapped crouches
+//           and held lies down; the left button or F shoots, the right or G
+//           uses the other weapon, the middle or Z held zooms, R reloads,
+//           Q, E and the wheel change weapons; V goes between the
+//           soldier's eyes and behind their back, H has the others shoot
+//           back, N and B go to the next map and the last; M turns the
+//           sounds on or off, I shows or hides the info.
 // Models:   every model in 3D. Drag to turn, wheel or +/- to zoom, R resets
 //           the view, B shows or hides the bones, I the info. C and V pick
 //           the animation, among those made for its bones; Space pauses.
@@ -23,12 +31,17 @@
 // Sounds:   every bank of samples and every stream. Up/Down pick and play a
 //           sound, Space plays or stops it.
 
+#include "engines/zero/battle/battle.h"
+#include "engines/zero/battle/battlefield.h"
+#include "engines/zero/battle/soldier_camera.h"
 #include "engines/zero/formats/animations.h"
 #include "engines/zero/formats/catalog.h"
 #include "engines/zero/formats/packs.h"
 #include "engines/zero/formats/texts.h"
 #include "engines/zero/formats/textures.h"
+#include "engines/zero/media/battle_sounds.h"
 #include "engines/zero/media/sound_player.h"
+#include "engines/zero/render/battle_scene.h"
 #include "engines/zero/render/map_scene.h"
 #include "engines/zero/swbf/map_sounds.h"
 
@@ -40,6 +53,8 @@
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <random>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -136,6 +151,75 @@ private:
     uint64_t _lastMs = 0;
     float _seconds = 0; // what moves by itself has been shown for
     uint32_t _keys = 0; // the moving keys held, a bit each
+};
+
+/** Every class of soldier, to be played on a map (keys in the comment at the top). */
+class BattlePage : public Page {
+public:
+    /** Lists the classes. */
+    explicit BattlePage(ViewerContext &ctx);
+    ~BattlePage() override { deactivate(); }
+    size_t count() const override { return _maps.empty() ? 0 : _classes.size(); }
+    void activate() override;
+    void deactivate() override;
+    void handleEvent(const Event &ev) override;
+    void update(uint64_t nowMs) override;
+    /** Shows a class on a map, if there are such; once activated, if it isn't yet. */
+    void pick(const std::string &type, const std::string &map);
+    /** How the fight stands, a line each. */
+    std::vector<std::string> report() const;
+    /** What of it could not be shown. */
+    std::set<std::string> problems() const;
+
+private:
+    struct Entry {
+        std::string name;
+        size_t file = 0;
+    };
+    /** The battle, and what has to go before it does. */
+    struct Fight {
+        explicit Fight(const Catalog &catalog) : book(catalog) {}
+        ClassBook book;
+        std::unique_ptr<Battle> battle;
+        std::unique_ptr<BattleScene> scene;
+        std::unique_ptr<BattleSounds> sounds;
+        SoldierCamera camera;
+        int self = -1;
+        std::vector<int> enemies;
+        float deadFor = 0;
+    };
+
+    void show() override;
+    void loadMap();
+    void startFight();
+    void leaveFight();
+    void press(uint32_t key, bool down);
+    void control(float seconds);
+    void controlEnemies(float seconds);
+    void step(float seconds);
+    void drawBattle();
+    void drawInfo();
+
+    std::vector<Entry> _classes;
+    std::vector<size_t> _maps;
+    size_t _map = 0;
+    gfx::Renderer3D *_renderer = nullptr;
+    std::unique_ptr<MapScene> _scene;
+    Battlefield _field;
+    std::unique_ptr<SoundPlayer> _player;
+    std::unique_ptr<Fight> _fight;
+    Controls _held;
+    uint32_t _keys = 0; // the moving keys held, a bit each
+    bool _firstPerson = false;
+    bool _enemiesShoot = false;
+    bool _showInfo = true;
+    int _deaths = 0;
+    int _kills = 0;
+    std::mt19937 _random{1}; // the camera's shaking
+    Surface _overlay;
+    std::string _error;
+    uint64_t _lastMs = 0;
+    float _seconds = 0;
 };
 
 /** Every model, with its animations (keys in the comment at the top). */

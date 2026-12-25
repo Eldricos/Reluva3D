@@ -5,7 +5,8 @@
 ## Overview
 
 Smoke, sparks, explosions, trails and the like: 189 of the files' `fx__`
-chunks. The other 18 say how a [map's water](water.md) looks.
+chunks. The other 18 say how a [map's water](water.md) looks. When an effect
+is shown is in [battle-drawing.md](../systems/battle-drawing.md).
 
 ## Layout
 
