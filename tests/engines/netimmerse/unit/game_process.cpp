@@ -4,10 +4,11 @@
 // LEGO Alpha Team's process without the game's files: the display modes
 // it's offered (docs/common/x86/windows.md, Display modes), and the one its
 // Game.txt keeps offered with them, so the game can set it again at its
-// start whatever is offered then; and the launcher's row that asks for
-// more.
+// start whatever is offered then; the machine the program is told of; and
+// the launcher's rows.
 
 #include "emulation/x86/display_modes.h"
+#include "engines/hosted_machine.h"
 #include "engines/netimmerse/alphateam/game_process.h"
 #include "engines/registry.h"
 #include "tests/support/test.h"
@@ -101,6 +102,29 @@ void testOption() {
     CHECK(options[0].key == "display_modes" && options[0].choices.size() == 2);
     CHECK(options[0].choices[0].first == "game" && options[0].choices[1].first == "more");
     CHECK(engine->options("other", {}).empty());
+    // The machine's, for every game the engine runs, all of them hosted.
+    const std::vector<GameOption> machine = engine->engineOptions();
+    const std::vector<GameOption> shared = hostedMachineOptions(TimeStampCount::kByClock);
+    CHECK(machine.size() == shared.size());
+    for (size_t i = 0; i < machine.size() && i < shared.size(); ++i)
+        CHECK(machine[i].key == shared[i].key && machine[i].tooltip == shared[i].tooltip);
+}
+
+// Unasked, the processor, clock, version and loader the program has always
+// had; asked, the settings', the loader chosen as the process is made.
+void testMachine(const std::filesystem::path &tmp) {
+    GameProcess plain(tmp / "game", kMemoryMb);
+    CHECK(!plain.cpu().cpuProfile && plain.process().cpuMhz() == 1000 && !plain.process().windowsVersion());
+    CHECK(plain.process().loader() == x86::Win32Process::Loader{});
+    const HostedMachine asked =
+        hostedMachine({{"cpu", "pentium-mmx"}, {"windows_version", "98"}, {"display_modes", "more"}});
+    GameProcess told(tmp / "game", kMemoryMb, {}, asked);
+    CHECK(told.cpu().cpuProfile == x86::findCpuProfile("pentium-mmx") && told.process().cpuMhz() == 200);
+    CHECK(told.process().windowsVersion() == x86::findWindowsVersion("98"));
+    CHECK(told.process().loader() == x86::Win32Process::windows9xLoader());
+    // A clock alone: only the time stamp counter's.
+    GameProcess clocked(tmp / "game", kMemoryMb, {}, hostedMachine({{"cpu_mhz", "450"}}));
+    CHECK(!clocked.cpu().cpuProfile && clocked.process().cpuMhz() == 450 && !clocked.process().windowsVersion());
 }
 
 } // namespace
@@ -108,5 +132,6 @@ void testOption() {
 static const test::Suite kSuite("netimmerse.unit.game_process",
                                 {
                                     {"the mode Game.txt keeps", testSavedMode},
-                                    {"the launcher's row", [](const std::filesystem::path &) { testOption(); }},
+                                    {"the machine", testMachine},
+                                    {"the launcher's rows", [](const std::filesystem::path &) { testOption(); }},
                                 });

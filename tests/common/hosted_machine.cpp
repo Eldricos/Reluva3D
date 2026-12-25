@@ -1,0 +1,146 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// The machine a hosted game is told of, as the launcher offers it and a
+// game's settings ask for it (src/engines/hosted_machine.h): the rows, each
+// first with Reluva's usual; the settings read back, anything they don't
+// take as the default; and a tool's arguments for them.
+
+#include "engines/hosted_machine.h"
+#include "tests/support/test.h"
+
+#include <filesystem>
+#include <map>
+#include <string>
+#include <vector>
+
+using namespace reluva;
+
+namespace {
+
+using Settings = std::map<std::string, std::string>;
+
+// Unset, set to the rows' defaults, or to what they don't take: what
+// Reluva has always told the program.
+void testDefaults() {
+    CHECK(hostedMachine({}) == HostedMachine{});
+    Settings defaults;
+    for (const GameOption &row : hostedMachineOptions(TimeStampCount::kByClock))
+        defaults[row.key] = row.text ? std::string() : row.choices.front().first;
+    CHECK(defaults.size() == 3 && hostedMachine(defaults) == HostedMachine{});
+    CHECK(hostedMachine({{"cpu", "legacy"}, {"cpu_mhz", ""}, {"windows_version", "legacy"}}) == HostedMachine{});
+    // Ids are exact: another case, a space, a processor or Windows not offered.
+    for (const char *unknown : {"", "Pentium", "pentium ", "pentium-4", "athlon", "xp", "98"})
+        CHECK(!hostedMachine({{"cpu", unknown}}).cpu);
+    for (const char *unknown : {"", "XP", " xp", "vista", "7", "pentium"})
+        CHECK(!hostedMachine({{"windows_version", unknown}}).windows);
+}
+
+void testClock() {
+    CHECK(hostedMachineMhz("200") == 200);
+    CHECK(hostedMachineMhz(" 300\t") == 300);
+    CHECK(hostedMachineMhz("1") == HostedMachine::kLowestMhz);
+    CHECK(hostedMachineMhz("4000") == HostedMachine::kHighestMhz);
+    for (const char *bad : {"", " ", "0", "4001", "-200", "+200", "200 MHz", "200MHz", "2e2", "0x100", "two hundred",
+                            "1.5", "99999999999", "4294967496"})
+        if (hostedMachineMhz(bad) != 0)
+            test::fail(std::string("\"") + bad + "\" reads as " + std::to_string(hostedMachineMhz(bad)) + " MHz");
+    CHECK(hostedMachine({{"cpu_mhz", "233"}}).cpuMhz == 233);
+    CHECK(hostedMachine({{"cpu_mhz", "fast"}}).cpuMhz == 0);
+}
+
+// Each choice offered reads back as what it names, and the other settings
+// keep to theirs.
+void testRows() {
+    const std::vector<GameOption> rows = hostedMachineOptions(TimeStampCount::kByClock);
+    CHECK(rows.size() == 3);
+    if (rows.size() != 3)
+        return;
+    const GameOption &cpu = rows[0];
+    const GameOption &mhz = rows[1];
+    const GameOption &windows = rows[2];
+    CHECK(cpu.key == settings::kCpu && cpu.label == "Processor" && !cpu.text);
+    CHECK(mhz.key == settings::kCpuMhz && mhz.label == "Processor Clock (MHz)" && mhz.text && mhz.choices.empty());
+    CHECK(windows.key == settings::kWindowsVersion && windows.label == "Windows Version" && !windows.text);
+    CHECK(cpu.choices.size() == x86::cpuProfiles().size() + 1);
+    CHECK(windows.choices.size() == x86::windowsVersions().size() + 1);
+    CHECK(cpu.choices.front() == (std::pair<std::string, std::string>{"legacy", "Reluva's Usual"}));
+    CHECK(windows.choices.front() == (std::pair<std::string, std::string>{"legacy", "Reluva's Usual"}));
+    for (size_t i = 1; i < cpu.choices.size() && i <= x86::cpuProfiles().size(); ++i) {
+        const x86::CpuProfile &profile = x86::cpuProfiles()[i - 1];
+        CHECK(cpu.choices[i].first == profile.id);
+        const HostedMachine read = hostedMachine({{"cpu", cpu.choices[i].first}});
+        CHECK(read.cpu == &profile && read.cpuMhz == 0 && !read.windows);
+    }
+    CHECK(cpu.choices[2].second == "Pentium MMX (200 MHz)");
+    CHECK(cpu.choices.back().second == "AMD-K6 (233 MHz)");
+    for (size_t i = 1; i < windows.choices.size() && i <= x86::windowsVersions().size(); ++i) {
+        const x86::WindowsVersion &version = x86::windowsVersions()[i - 1];
+        CHECK(windows.choices[i] ==
+              (std::pair<std::string, std::string>{std::string(version.id), std::string(version.name)}));
+        const HostedMachine read = hostedMachine({{"windows_version", windows.choices[i].first}});
+        CHECK(read.windows == &version && !read.cpu && read.cpuMhz == 0);
+    }
+    const HostedMachine all = hostedMachine({{"cpu", "k6"}, {"cpu_mhz", "300"}, {"windows_version", "98se"}});
+    CHECK(all.cpu == x86::findCpuProfile("k6") && all.cpuMhz == 300 && all.windows == x86::findWindowsVersion("98se"));
+}
+
+// The keys, labels and choices are the same for either count, so every
+// engine offers the same rows; the tooltips say what the clock reaches.
+void testCounts() {
+    const std::vector<GameOption> clock = hostedMachineOptions(TimeStampCount::kByClock);
+    const std::vector<GameOption> instructions = hostedMachineOptions(TimeStampCount::kByInstructions);
+    CHECK(clock.size() == instructions.size());
+    for (size_t i = 0; i < clock.size() && i < instructions.size(); ++i) {
+        CHECK(clock[i].key == instructions[i].key && clock[i].label == instructions[i].label);
+        CHECK(clock[i].choices == instructions[i].choices && clock[i].text == instructions[i].text);
+        for (const GameOption *row : {&clock[i], &instructions[i]})
+            if (row->tooltip.find("hasn't been tried") == std::string::npos)
+                test::fail(row->label + "'s tooltip doesn't say it's untried");
+    }
+    if (clock.size() == 3 && instructions.size() == 3) {
+        CHECK(clock[1].tooltip.find("RDTSC") != std::string::npos);
+        CHECK(instructions[1].tooltip.find("counts the instructions run") != std::string::npos);
+        CHECK(clock[0].tooltip != instructions[0].tooltip && clock[1].tooltip != instructions[1].tooltip);
+        CHECK(clock[2].tooltip == instructions[2].tooltip);
+    }
+}
+
+// A tool's -cpu, -mhz and -windows, from the argument before the value.
+void testArguments() {
+    auto take = [](std::vector<std::string> words, HostedMachine &machine, std::string &error, int &at) {
+        std::vector<char *> argv;
+        for (std::string &w : words)
+            argv.push_back(w.data());
+        at = 0;
+        error.clear();
+        return hostedMachineArgument(int(argv.size()), argv.data(), at, machine, error);
+    };
+    HostedMachine machine;
+    std::string error;
+    int at = 0;
+    CHECK(take({"-cpu", "k6"}, machine, error, at) && error.empty() && at == 1);
+    CHECK(machine.cpu == x86::findCpuProfile("k6"));
+    CHECK(take({"-mhz", "350"}, machine, error, at) && error.empty() && machine.cpuMhz == 350);
+    CHECK(take({"-windows", "nt4sp6"}, machine, error, at) && error.empty());
+    CHECK(machine.windows == x86::findWindowsVersion("nt4sp6") && machine.cpu == x86::findCpuProfile("k6"));
+    CHECK(take({"-cpu", "legacy"}, machine, error, at) && error.empty() && !machine.cpu);
+    CHECK(take({"-windows", "legacy"}, machine, error, at) && error.empty() && !machine.windows);
+    // A value it doesn't take says what it takes.
+    CHECK(take({"-cpu", "486"}, machine, error, at) && error.find("pentium-mmx") != std::string::npos &&
+          error.find("486") != std::string::npos);
+    CHECK(take({"-windows", "vista"}, machine, error, at) && error.find("98se") != std::string::npos);
+    CHECK(take({"-mhz", "0"}, machine, error, at) && error.find("1 to 4000") != std::string::npos);
+    CHECK(take({"-mhz"}, machine, error, at) && !error.empty() && at == 0);
+    // Not one of them: nothing taken.
+    CHECK(!take({"-memory", "64"}, machine, error, at) && error.empty() && at == 0);
+}
+
+} // namespace
+
+static const test::Suite kSuite("common.unit.hosted_machine",
+                                {{"defaults", [](const std::filesystem::path &) { testDefaults(); }},
+                                 {"the clock", [](const std::filesystem::path &) { testClock(); }},
+                                 {"the rows", [](const std::filesystem::path &) { testRows(); }},
+                                 {"either count", [](const std::filesystem::path &) { testCounts(); }},
+                                 {"a tool's arguments", [](const std::filesystem::path &) { testArguments(); }}});

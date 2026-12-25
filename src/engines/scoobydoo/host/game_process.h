@@ -9,6 +9,7 @@
 #include "emulation/x86/mciwnd.h"
 #include "emulation/x86/media_libraries.h"
 #include "emulation/x86/win32.h"
+#include "engines/hosted_machine.h"
 
 #include <cstdint>
 #include <filesystem>
@@ -31,8 +32,12 @@ public:
      * until load().
      * @param saveDir Where what the program writes goes, and is read back
      *        from first; empty, it can write nothing.
+     * @param machine The processor and Windows the program is told of.
      */
-    explicit GameProcess(std::filesystem::path gameDir, std::filesystem::path saveDir = {}, uint32_t memoryMb = 256);
+    explicit GameProcess(std::filesystem::path gameDir, std::filesystem::path saveDir = {},
+                         uint32_t memoryMb = kMemoryMb, const HostedMachine &machine = {});
+    /** The program's memory the player gives it, in MB. */
+    static constexpr uint32_t kMemoryMb = 256;
 
     /** Reads and loads Scooby.exe from the game folder. */
     Error load();

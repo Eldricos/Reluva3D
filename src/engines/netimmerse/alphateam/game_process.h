@@ -9,6 +9,7 @@
 #include "emulation/x86/directx/directx.h"
 #include "emulation/x86/media_libraries.h"
 #include "emulation/x86/win32.h"
+#include "engines/hosted_machine.h"
 
 #include <cstdint>
 #include <filesystem>
@@ -36,8 +37,10 @@ public:
      * stand-ins; nothing is loaded until load().
      * @param memoryMb The program's memory, in MB (the archives are mapped into it).
      * @param modes The display modes its Options screen can choose from.
+     * @param hosted The processor and Windows the program is told of.
      */
-    GameProcess(std::filesystem::path gameDir, uint32_t memoryMb = kMemoryMb, x86::DisplayModeChoice modes = {});
+    GameProcess(std::filesystem::path gameDir, uint32_t memoryMb = kMemoryMb, x86::DisplayModeChoice modes = {},
+                const HostedMachine &hosted = {});
     /** The program's memory the player gives it, in MB. */
     static constexpr uint32_t kMemoryMb = 1024;
 

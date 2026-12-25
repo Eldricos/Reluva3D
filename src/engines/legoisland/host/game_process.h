@@ -10,6 +10,7 @@
 #include "emulation/x86/joystick.h"
 #include "emulation/x86/media_libraries.h"
 #include "emulation/x86/win32.h"
+#include "engines/hosted_machine.h"
 
 #include <cstdint>
 #include <filesystem>
@@ -36,14 +37,18 @@ public:
     static constexpr const char *kInstallFolderShort = "C:\\PROGRA~1\\LEGOIS~1\\";
     ///@}
 
+    /** The program's memory the player gives it, in MB. */
+    static constexpr uint32_t kMemoryMb = 512;
+
     /**
      * Sets up the process: its files (the install folder and the CD's
      * drive both the game folder, which an import fills with both), the
      * registry as the installer leaves it, and the DirectDraw,
      * DirectSound and DirectInput stand-ins. Nothing is loaded until
      * load().
+     * @param machine The processor and Windows the program is told of.
      */
-    GameProcess(std::filesystem::path gameDir, uint32_t memoryMb = 512);
+    GameProcess(std::filesystem::path gameDir, uint32_t memoryMb = kMemoryMb, const HostedMachine &machine = {});
 
     /**
      * Where what the program writes in its install folder goes, and is

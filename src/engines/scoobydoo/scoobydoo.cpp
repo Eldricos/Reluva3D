@@ -9,6 +9,7 @@
 #include "common/developer.h"
 #include "common/settings.h"
 #include "engines/engine.h"
+#include "engines/hosted_machine.h"
 #include "engines/scoobydoo/detection.h"
 #include "engines/scoobydoo/host/controls.h"
 #include "engines/scoobydoo/host/player.h"
@@ -75,6 +76,7 @@ public:
 private:
     Error play() {
         Player player(_target.path, _target.savePath, _audioOut ? _mixer.get() : nullptr);
+        player.setMachine(hostedMachine(_target.settings));
         Controls controls(_target.settings, [&player](const Event &ev) { player.input(ev); });
         player.start();
         // The launcher's pause holds the program too: its own threads would
@@ -231,6 +233,9 @@ public:
               {"SUSPECT_JOSEPH", "Joseph"},
               {"SUSPECT_TURNBUCKLES", "The Turnbuckles"}}},
         };
+        // GameProcess has RDTSC count by the program's clock.
+        for (GameOption &machine : hostedMachineOptions(TimeStampCount::kByClock))
+            options.push_back(std::move(machine));
         // Developer settings: not part of the game, for studying it; not
         // in release builds.
         if (kDeveloperKeys)

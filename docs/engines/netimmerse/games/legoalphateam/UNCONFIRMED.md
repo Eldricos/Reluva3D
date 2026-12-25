@@ -69,6 +69,13 @@ would confirm it. Known differences are in
   sizes it wasn't made for. To confirm: set it to more, then check the
   Options screen's list, and play a mission at a widescreen size
   ([systems/options.md](systems/options.md#in-reluva)).
+- **The machine** (Processor, Processor Clock (MHz) and Windows
+  Version): `DDCaps::CalcProcSpeed` measures the clock asked for, so
+  below 250 million cycles a second the game would recommend less
+  detail. Not tried: any of them in the game. To confirm: a clock of
+  200 and of 300, then the advanced options it recommends; each
+  processor and release of Windows into a mission
+  ([systems/options.md](systems/options.md#in-reluva)).
 
 - **3D Sound** follows A3D's documented distance model, Doppler shift and
   cones; the volumes, pans and pitches haven't been compared by ear with

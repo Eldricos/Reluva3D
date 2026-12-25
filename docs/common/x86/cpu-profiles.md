@@ -241,9 +241,38 @@ more of the processor first:
 
 ## Used by
 
-No engine sets a profile yet: each host's program is told what it is
-without one. The Need for Speed host has its own `GetSystemInfo` and
-`IsProcessorFeaturePresent`, and counts `RDTSC` at its own 300 MHz
-(`src/engines/nfs/host/game_host.cpp`; why, in
-[NFS III's plan](../../engines/nfs/games/nfs3/PLAN.md)), which
-`setCpuProfile` doesn't change.
+The launcher offers a profile and a clock, the *Processor* and
+*Processor Clock (MHz)* settings (`cpu` and `cpu_mhz`), for the games
+whose hosts run their whole program on Reluva's own Windows stand-ins
+([launcher-integration.md](../../launcher-integration.md#options),
+`src/engines/hosted_machine.h`). Each host gives them to `setCpuProfile`
+as soon as it makes the process, and leaves the call out where neither
+is set, so unset nothing changes. How each game plays under a profile,
+or at another clock, hasn't been tried.
+
+- **`legoisland`**, **`netimmerse`** (LEGO Alpha Team) and **`scoobydoo`**
+  (Jinx at the Sphinx) count `RDTSC` by the process's clock
+  ([`timeStampFromClock`](#the-clock)): the clock sets how fast it
+  counts, profile or none, and with a profile the registry's `~MHz` too
+  ([LEGO Island](../../engines/legoisland/systems/running.md#in-reluva),
+  [LEGO Alpha Team](../../engines/netimmerse/games/legoalphateam/systems/options.md#in-reluva),
+  [Jinx at the Sphinx](../../engines/scoobydoo/games/jinx/systems/running.md#playing-it)).
+  Alpha Team times the processor by it
+  ([camera.md](../../engines/netimmerse/games/legoalphateam/systems/camera.md)),
+  so its recommended detail follows the clock *(inferred)*; whether LEGO
+  Island and Jinx at the Sphinx read `RDTSC`, `CPUID` or the registry's
+  key at all hasn't been looked into.
+- **`sith`** (Jedi Knight and Mysteries of the Sith) leaves `RDTSC`
+  counting the instructions run: the clock reaches only the registry's
+  `~MHz`, and without a profile it changes nothing
+  ([hosting.md](../../engines/sith/games/jk/systems/hosting.md#in-reluva)).
+- **Not offered:** the Need for Speed host has its own `GetSystemInfo`
+  and `IsProcessorFeaturePresent`, and counts `RDTSC` at its own 300 MHz
+  (`src/engines/nfs/host/game_host.cpp`; why, in
+  [NFS III's plan](../../engines/nfs/games/nfs3/PLAN.md)), none of which
+  `setCpuProfile` changes, so a profile would reach only `CPUID`.
+  Ultimate Yahtzee's host answers `GetVersion` and `GetVersionExA`
+  itself ([windows.md](windows.md#what-doesnt-follow-the-version)) and
+  is offered neither setting, though a profile would reach its `CPUID`
+  and `GetSystemInfo`. The engines whose own code plays the game, with
+  only some of its DLLs hosted (`idtech3`, `awe`), don't offer it either.

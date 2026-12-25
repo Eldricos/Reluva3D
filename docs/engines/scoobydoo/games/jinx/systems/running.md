@@ -173,6 +173,8 @@ stands in for yet and reports the program's message boxes. `-files` lists
 the files opened, `-log` the stand-ins called, and `-shots <folder>`
 saves the frames drawn on the window. When the run fails, it says where,
 which stand-ins were called last, and what each thread is doing.
+`-cpu <id>`, `-mhz <n>` and `-windows <id>` tell it of another machine,
+as the launcher's settings do ([below](#playing-it)), in `play` too.
 
 Every function the program imports has a stand-in. With the CD's files,
 the run gets through start-up and plays the three logos. It then draws
@@ -211,6 +213,19 @@ on a thread of its own, as its message loop never hands back control.
   `Scooby.ini`'s, and in developer builds *Developer: Start At* as its
   starting scene ([below](#scoobyini-and-the-sound-screen)). The
   volumes are the game's own Sound screen's, kept with each player.
+- **The machine.** The launcher's *Processor*, *Processor Clock (MHz)*
+  and *Windows Version* (`cpu`, `cpu_mhz`, `windows_version`) are what
+  the program is told it runs on: a
+  [processor profile](../../../../../common/x86/cpu-profiles.md), the
+  clock in whole MHz, 1 to 4000, and a
+  [release of Windows](../../../../../common/x86/windows.md#windows-versions),
+  given to the process as `GameProcess` makes it, before the program
+  loads. Unset, it's told Reluva's usual: a processor of no profile at
+  1000 MHz and Windows XP's numbers. Its `RDTSC` counts by the
+  process's clock (`timeStampFromClock`), so the clock is how fast it
+  counts, profile or none. Whether the program reads `RDTSC`, `CPUID`,
+  the registry's processor or its Windows version at all hasn't been
+  looked into, and it hasn't been played under any but Reluva's usual.
 - **Colours.** The program asks for 640 by 480 at 32 bits
   (`ChangeDisplaySettingsA`, 0x428930, with smaller ones after it,
   0x4288b6 to 0x428958), and draws with a palette only when the desktop

@@ -243,6 +243,11 @@ as *Missing Content*. *Network Play* and pausing are as for Jedi Knight
 leaves out ([../jk/systems/hosting.md](../jk/systems/hosting.md), step
 25).
 
+*Processor*, *Processor Clock (MHz)* and *Windows Version* tell
+`JKM.EXE` of the machine it runs on, as for Jedi Knight: the clock
+reaches only the registry's processor speed, and none has been tried in
+the game ([../jk/systems/hosting.md](../jk/systems/hosting.md#in-reluva)).
+
 ## This folder
 
 | Page | What's in it |

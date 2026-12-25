@@ -80,6 +80,9 @@ out to be in each new mystery, chosen at random by default, as the
 game does; developer builds add **Developer: Start At**, to start past
 the logos. Both are the game's own `Scooby.ini` choices
 ([systems/running.md](systems/running.md#scoobyini-and-the-sound-screen)).
+**Processor**, **Processor Clock (MHz)** and **Windows Version** are the
+machine the program is told it runs on, Reluva's usual unless set, and
+untried in the game ([systems/running.md](systems/running.md#playing-it)).
 The volumes are the game's Sound screen's, kept with each player.
 `reluva-tool scoobydoo save-dump <file.sav>` shows a player's save
 ([formats/sav.md](formats/sav.md)).

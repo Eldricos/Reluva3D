@@ -102,9 +102,13 @@ What the launcher offers for the game, item by item
   known, so none is offered.
 - **Options:** Screen Resolutions (`display_modes`): the resolutions
   of the game's time, or more, to the desktop's
-  ([systems/options.md](systems/options.md#in-reluva)). The game's
-  other choices are on its own Options screen, kept in `Game.txt` with
-  the saves.
+  ([systems/options.md](systems/options.md#in-reluva)). Processor,
+  Processor Clock (MHz) and Windows Version (`cpu`, `cpu_mhz`,
+  `windows_version`), for all the engine's games: the machine the
+  program is told of, Reluva's usual unless set, untried in the game
+  ([the same page](systems/options.md#in-reluva)). The game's other
+  choices are on its own Options screen, kept in `Game.txt` with the
+  saves.
 - **Saves:** `Game.txt` is written to the game's save folder, never the
   install ([systems/saves.md](systems/saves.md)), so Backup and Restore
   take it.

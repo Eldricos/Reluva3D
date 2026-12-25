@@ -35,10 +35,17 @@ Error readFile(const std::filesystem::path &path, std::vector<uint8_t> &out) {
 
 } // namespace
 
-GameProcess::GameProcess(std::filesystem::path gameDir, uint32_t memoryMb, x86::DisplayModeChoice modes)
+GameProcess::GameProcess(std::filesystem::path gameDir, uint32_t memoryMb, x86::DisplayModeChoice modes,
+                         const HostedMachine &hosted)
     : _dir(std::move(gameDir)) {
     _cpu = std::make_unique<x86::Cpu>(memoryMb << 20);
     _process = std::make_unique<x86::Win32Process>(*_cpu, kProgram, true, true);
+    // At once: the version picks how modules are loaded. Unasked, neither
+    // is called, and the program is told what it always was.
+    if (hosted.cpu || hosted.cpuMhz)
+        _process->setCpuProfile(hosted.cpu, hosted.cpuMhz);
+    if (hosted.windows)
+        _process->setWindowsVersion(hosted.windows);
     _process->setProgram(kProgram, kInstallFolder);
     _process->timeStampFromClock();
     // Its files: the install folder is the game folder; the CD's label is

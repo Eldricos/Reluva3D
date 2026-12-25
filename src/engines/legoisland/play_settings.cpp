@@ -43,6 +43,7 @@ PlaySettings playSettings(const std::map<std::string, std::string> &settings) {
         out.joystick = true;
         out.registry.emplace_back("UseJoystick", "YES");
     }
+    out.machine = hostedMachine(settings);
     return out;
 }
 

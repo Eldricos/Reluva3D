@@ -134,7 +134,7 @@ std::string Player::takeOutput() {
 }
 
 void Player::work() {
-    GameProcess game(_folders, _saveFolder, _commandLine);
+    GameProcess game(_folders, _saveFolder, _commandLine, _machine);
     game.directPlay().network = _network;
     if (_wideWidth)
         game.useWidescreen(_wideWidth, _keepScenes);

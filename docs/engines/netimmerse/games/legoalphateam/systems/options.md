@@ -59,10 +59,27 @@ start once the setting was turned off or the window was on a smaller
 screen. A mode outside those bounds, typed into `Game.txt`, is still
 refused; what the game does then hasn't been tried.
 
+The machine the program is told of: the engine's **Processor**,
+**Processor Clock (MHz)** and **Windows Version** settings (`cpu`,
+`cpu_mhz` and `windows_version`), for all its games, which are this one:
+a [processor profile](../../../../../common/x86/cpu-profiles.md), the
+clock in whole MHz, 1 to 4000, and a
+[release of Windows](../../../../../common/x86/windows.md#windows-versions).
+Unset, it's told Reluva's usual: a processor of no profile at 1000 MHz and
+Windows XP's numbers. `GameProcess` gives them to the process as it's
+made, before anything loads. Its `RDTSC` counts by the process's clock,
+so the clock is what `DDCaps::CalcProcSpeed` measures
+([camera.md](camera.md#how-it-works)), and below its 250 and 350 million
+cycles a second it would recommend less detail *(inferred)*. `at-run
+-cpu <id> -mhz <n> -windows <id>` does the same, and `at-sweep` gives
+them to each mission's run.
+
 Not tried in the game:
 
 - whether the Options screen lists all the modes more offers;
-- how it lays out its screens and its view at sizes it wasn't made for.
+- how it lays out its screens and its view at sizes it wasn't made for;
+- how it plays under any processor, clock or release of Windows but
+  Reluva's usual.
 
 ## Sources and checks
 
@@ -71,3 +88,6 @@ Not tried in the game:
   same through each library, are checked by `common.unit.display_modes`,
   and the mode `Game.txt` keeps offered with them by
   `netimmerse.unit.game_process`; the game with them hasn't been run.
+  The machine's settings read back are checked by
+  `common.unit.hosted_machine`, and the process told of them by
+  `netimmerse.unit.game_process`; the game under them hasn't been run.

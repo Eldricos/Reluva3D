@@ -43,7 +43,8 @@ std::string where(GameProcess &game, uint32_t a) {
 int cmdRun(int argc, char **argv) {
     if (argc < 3) {
         std::fprintf(stderr, "usage: reluva-tool scoobydoo run <game folder> [-log] [-files] [-limit instructions] "
-                             "[-trace count] [-calls count] [-save folder] [-shots folder] [-every frames]\n");
+                             "[-trace count] [-calls count] [-save folder] [-shots folder] [-every frames] "
+                             "[-cpu ID] [-mhz N] [-windows ID]\n");
         return 2;
     }
     std::setvbuf(stdout, nullptr, _IOLBF, 1 << 16);
@@ -55,9 +56,17 @@ int cmdRun(int argc, char **argv) {
     std::string saveDir;
     std::string shotsDir;
     uint64_t every = 25;
+    // -cpu, -mhz and -windows: the machine the program is told of, as the
+    // cpu, cpu_mhz and windows_version settings give it.
+    HostedMachine machine;
     for (int a = 3; a < argc; ++a) {
         const std::string arg = argv[a];
-        if (arg == "-log")
+        if (std::string error; hostedMachineArgument(argc, argv, a, machine, error)) {
+            if (!error.empty()) {
+                std::fprintf(stderr, "%s\n", error.c_str());
+                return 2;
+            }
+        } else if (arg == "-log")
             log = true;
         else if (arg == "-files")
             files = true;
@@ -75,7 +84,7 @@ int cmdRun(int argc, char **argv) {
             every = std::max<uint64_t>(1, std::strtoull(argv[++a], nullptr, 0));
     }
 
-    GameProcess game(argv[2], saveDir);
+    GameProcess game(argv[2], saveDir, GameProcess::kMemoryMb, machine);
     x86::Cpu &cpu = game.cpu();
     x86::Win32Process &process = game.process();
     cpu.setInstructionLimit(limit);

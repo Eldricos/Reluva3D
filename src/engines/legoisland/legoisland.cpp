@@ -9,6 +9,7 @@
 #include "common/fs.h"
 #include "common/settings.h"
 #include "engines/engine.h"
+#include "engines/hosted_machine.h"
 #include "engines/legoisland/detection.h"
 #include "engines/legoisland/host/player.h"
 #include "engines/legoisland/play_settings.h"
@@ -56,6 +57,7 @@ private:
         player.setTurningByTime(settings.turningByTime);
         player.setJoystick(settings.joystick);
         player.setGpu(settings.gpu);
+        player.setMachine(settings.machine);
         for (const auto &[name, value] : settings.registry)
             player.setSetting(name, value);
         player.start();
@@ -246,28 +248,33 @@ public:
             c.defaultOn = on;
             return c;
         };
-        return {turning,
-                o,
-                choice("drawing", "3D Drawn By",
-                       "Who draws the game's 3D: the GPU, or the processor, by the same rules (the same "
-                       "pictures but for a little rounding). Without a GPU, the processor draws it.",
-                       {{"gpu", "The GPU"}, {"processor", "The Processor"}}),
-                choice("device", "3D Device",
-                       "The setup's 3D device. Hardware smooths the game's textures; software, the setup's "
-                       "RGB Emulation, draws them unsmoothed.",
-                       {{"hardware", "Hardware"}, {"software", "Software (RGB Emulation)"}}),
-                choice("islandquality", "Island Model Quality",
-                       "The setup's Island Model Quality: High draws the island's detailed model, its roads "
-                       "marked; Fast, the plain one. Lowest is what the setup chose on machines with under 12 MB.",
-                       {{"2", "High"}, {"1", "Fast"}, {"0", "Lowest"}}),
-                choice("islandtexture", "Island Texture Quality", "The setup's Island Texture Quality.",
-                       {{"1", "High"}, {"0", "Fast"}}),
-                flag("music", "Music", "The game's music.", true),
-                flag("sound3d", "3D Sound", "Sounds placed around the player, as the setup's 3D Sound.", true),
-                flag("drawcursor", "The Game's Own Cursor",
-                     "The game draws its own pointer, as the setup's Draw Cursor.", false),
-                flag("usejoystick", "Use a Joystick",
-                     "The first joystick or game controller connected steers, as the setup's Use Joystick.", false)};
+        std::vector<GameOption> options = {
+            turning,
+            o,
+            choice("drawing", "3D Drawn By",
+                   "Who draws the game's 3D: the GPU, or the processor, by the same rules (the same "
+                   "pictures but for a little rounding). Without a GPU, the processor draws it.",
+                   {{"gpu", "The GPU"}, {"processor", "The Processor"}}),
+            choice("device", "3D Device",
+                   "The setup's 3D device. Hardware smooths the game's textures; software, the setup's "
+                   "RGB Emulation, draws them unsmoothed.",
+                   {{"hardware", "Hardware"}, {"software", "Software (RGB Emulation)"}}),
+            choice("islandquality", "Island Model Quality",
+                   "The setup's Island Model Quality: High draws the island's detailed model, its roads "
+                   "marked; Fast, the plain one. Lowest is what the setup chose on machines with under 12 MB.",
+                   {{"2", "High"}, {"1", "Fast"}, {"0", "Lowest"}}),
+            choice("islandtexture", "Island Texture Quality", "The setup's Island Texture Quality.",
+                   {{"1", "High"}, {"0", "Fast"}}),
+            flag("music", "Music", "The game's music.", true),
+            flag("sound3d", "3D Sound", "Sounds placed around the player, as the setup's 3D Sound.", true),
+            flag("drawcursor", "The Game's Own Cursor", "The game draws its own pointer, as the setup's Draw Cursor.",
+                 false),
+            flag("usejoystick", "Use a Joystick",
+                 "The first joystick or game controller connected steers, as the setup's Use Joystick.", false)};
+        // GameProcess has RDTSC count by the program's clock.
+        for (GameOption &machine : hostedMachineOptions(TimeStampCount::kByClock))
+            options.push_back(std::move(machine));
+        return options;
     }
 
     std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {

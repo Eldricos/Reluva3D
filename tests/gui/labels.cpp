@@ -5,6 +5,7 @@
 // settings, rather than its own drawing code, are in Title Case
 // (gui/title_case.h); tools/check-labels.py checks the drawing code's.
 
+#include "engines/hosted_machine.h"
 #include "engines/registry.h"
 #include "gui/game_metadata.h"
 #include "gui/launcher_parts.h"
@@ -160,6 +161,41 @@ void testDrivingGames(const std::filesystem::path &) {
         }
 }
 
+// The machine's rows (engines/hosted_machine.h) where a game's engine hosts
+// it on Reluva's Windows, and nowhere else; each as the shared one, but for
+// its tooltip, which says what the host's RDTSC lets the clock reach.
+void testHostedMachine(const std::filesystem::path &tmp) {
+    const std::set<std::string> hosts = {"legoisland", "netimmerse", "scoobydoo", "sith"};
+    const std::vector<GameOption> shared = hostedMachineOptions(TimeStampCount::kByClock);
+    std::set<std::string> offering;
+    for (const auto &[engineId, gameId] : metadata::games()) {
+        const MetaEngine *engine = findEngine(engineId);
+        if (!engine)
+            continue;
+        std::vector<GameOption> rows = engine->engineOptions();
+        for (GameOption &row : engine->options(gameId, tmp))
+            rows.push_back(std::move(row));
+        size_t found = 0;
+        for (const GameOption &row : rows)
+            for (const GameOption &own : shared)
+                if (row.key == own.key) {
+                    ++found;
+                    if (row.label != own.label || row.text != own.text || row.choices != own.choices)
+                        test::fail(engineId + "/" + gameId + ": " + row.key + " isn't the shared row");
+                }
+        if (found == shared.size())
+            offering.insert(engineId);
+        else if (found)
+            test::fail(engineId + "/" + gameId + ": some of the machine's rows, not all");
+    }
+    for (const std::string &engineId : hosts)
+        if (findEngine(engineId) && !offering.count(engineId))
+            test::fail(engineId + " doesn't offer the machine's rows");
+    for (const std::string &engineId : offering)
+        if (!hosts.count(engineId))
+            test::fail(engineId + " offers the machine's rows; add it to the hosts here and to its docs");
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("gui.unit.labels", {
@@ -170,4 +206,5 @@ static const reluva::test::Suite kSuite("gui.unit.labels", {
                                                                {"controller labels", testControllerLabels},
                                                                {"controller settings shown", testControllerScope},
                                                                {"driving games", testDrivingGames},
+                                                               {"the hosted machine", testHostedMachine},
                                                            });

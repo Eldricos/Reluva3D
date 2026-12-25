@@ -50,7 +50,7 @@ void addAbsentDevices(x86::Win32Process &process) {
 } // namespace
 
 GameProcess::GameProcess(const GameFolders &folders, const std::filesystem::path &saveFolder,
-                         const std::string &commandLine)
+                         const std::string &commandLine, const HostedMachine &machine)
     : _folders(folders), _game(folders.game ? *folders.game : games().front()),
       _registryKey(std::string("HKEY_LOCAL_MACHINE\\") + _game.registryKey),
       _cpu(std::make_unique<x86::Cpu>(256u << 20)) {
@@ -58,6 +58,12 @@ GameProcess::GameProcess(const GameFolders &folders, const std::filesystem::path
     std::filesystem::create_directories(saveFolder, ec);
     _process = std::make_unique<x86::Win32Process>(*_cpu, _game.program, true, true);
     x86::Win32Process &p = *_process;
+    // At once: the version picks how modules are loaded. Unasked, neither
+    // is called, and the program is told what it always was.
+    if (machine.cpu || machine.cpuMhz)
+        p.setCpuProfile(machine.cpu, machine.cpuMhz);
+    if (machine.windows)
+        p.setWindowsVersion(machine.windows);
     p.setProgram(_game.program, "C:\\");
     p.setCommandLine(_game.program + std::string(commandLine.empty() ? "" : " ") + commandLine);
     p.addDrive({'C', folders.install, saveFolder, 3, "JEDI", 0x12345678});

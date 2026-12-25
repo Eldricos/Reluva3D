@@ -52,7 +52,7 @@ int cmdRun(int argc, char **argv) {
         std::fprintf(
             stderr,
             "usage: reluva-tool legoisland run <game folder> [-log] [-files] [-limit instructions] "
-            "[-trace count] [-calls count] [-memory MB] [-save folder] [-shots folder] [-every frames] [-at address]... [-watch address,bytes] [-click frame@x,y]... [-drag frame@x,y:x,y,frames]... [-key frame@key,frames]... [-fixed-clock instructions-per-ms] [-until frame] [-speed frames] [-present-late] [-gpu] [-turn-by-frame] [-set setting=value]...\n");
+            "[-trace count] [-calls count] [-memory MB] [-save folder] [-shots folder] [-every frames] [-at address]... [-watch address,bytes] [-click frame@x,y]... [-drag frame@x,y:x,y,frames]... [-key frame@key,frames]... [-fixed-clock instructions-per-ms] [-until frame] [-speed frames] [-present-late] [-gpu] [-turn-by-frame] [-set setting=value]... [-cpu ID] [-mhz N] [-windows ID]\n");
         return 2;
     }
     // A line at a time: a long run is often stopped, and what it said so far is wanted.
@@ -128,9 +128,17 @@ int cmdRun(int argc, char **argv) {
     // -set: an engine setting, as the launcher's (playSettings), for trying
     // each: those of the registry, the joystick, turning and who draws.
     std::map<std::string, std::string> settings;
+    // -cpu, -mhz and -windows: the machine the program is told of, as the
+    // cpu, cpu_mhz and windows_version settings give it.
+    HostedMachine machine;
     for (int a = 3; a < argc; ++a) {
         const std::string arg = argv[a];
-        if (arg == "-log")
+        if (std::string error; hostedMachineArgument(argc, argv, a, machine, error)) {
+            if (!error.empty()) {
+                std::fprintf(stderr, "%s\n", error.c_str());
+                return 2;
+            }
+        } else if (arg == "-log")
             log = true;
         else if (arg == "-files")
             files = true;
@@ -204,7 +212,7 @@ int cmdRun(int argc, char **argv) {
     if (settings.count("drawing"))
         gpu = played.gpu;
 
-    GameProcess game(argv[2], memoryMb);
+    GameProcess game(argv[2], memoryMb, machine);
     game.directX().presentLate = presentLate;
     game.setTurningByTime(!turnByFrame);
     if (gpu) {

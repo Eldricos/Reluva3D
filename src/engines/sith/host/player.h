@@ -9,6 +9,7 @@
 #include "emulation/x86/directx/directx.h"
 #include "emulation/x86/dplay.h"
 #include "emulation/x86/joystick.h"
+#include "engines/hosted_machine.h"
 #include "engines/sith/folders.h"
 
 #include <array>
@@ -80,6 +81,8 @@ public:
      * on, else by the game's own renderer; 0 for none. Before start().
      */
     void setWidescreen(int width) { _wideWidth = width; }
+    /** The processor and Windows the program is told of (GameProcess's). Before start(). */
+    void setMachine(const HostedMachine &machine) { _machine = machine; }
     /** Starts the game's thread, which loads and runs the program; call once. */
     void start();
     /** Request acknowledged suspension or release it. Only for offline sessions. */
@@ -135,6 +138,7 @@ private:
     GameFolders _folders;
     std::filesystem::path _saveFolder;
     std::string _commandLine;
+    HostedMachine _machine;
     audio::Mixer *_mixer;
     x86::DirectPlay::Network _network;
     GameProcess *_game = nullptr; // the game thread's, while it runs

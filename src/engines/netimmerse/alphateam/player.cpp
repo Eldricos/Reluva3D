@@ -11,8 +11,9 @@
 namespace reluva::netimmerse::alphateam {
 
 Player::Player(std::filesystem::path gameDir, std::filesystem::path saveDir, audio::Mixer *mixer,
-               x86::DisplayModeChoice modes)
-    : _dir(std::move(gameDir)), _saveDir(std::move(saveDir)), _mixer(mixer), _modes(std::move(modes)) {
+               x86::DisplayModeChoice modes, const HostedMachine &machine)
+    : _dir(std::move(gameDir)), _saveDir(std::move(saveDir)), _mixer(mixer), _modes(std::move(modes)),
+      _machine(machine) {
 }
 
 Player::~Player() {
@@ -82,7 +83,7 @@ std::string Player::takeOutput() {
 }
 
 void Player::work() {
-    GameProcess game(_dir, GameProcess::kMemoryMb, _modes);
+    GameProcess game(_dir, GameProcess::kMemoryMb, _modes, _machine);
     game.setSaveFolder(_saveDir);
     game.a3d().mixer = _mixer;
     x86::Win32Process &process = game.process();

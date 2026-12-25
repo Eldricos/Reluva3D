@@ -13,6 +13,7 @@
 #include "emulation/x86/joystick.h"
 #include "emulation/x86/media_libraries.h"
 #include "emulation/x86/win32.h"
+#include "engines/hosted_machine.h"
 #include "engines/sith/folders.h"
 
 #include <atomic>
@@ -41,9 +42,12 @@ public:
      *        first; the settings it keeps in the registry are kept there too
      *        (registry.txt).
      * @param commandLine Its arguments after the program's name, if any.
+     * @param machine The processor and Windows the program is told of.
+     *        Its RDTSC counts the instructions run, so the clock reaches
+     *        only what Windows says of the processor.
      */
     GameProcess(const GameFolders &folders, const std::filesystem::path &saveFolder,
-                const std::string &commandLine = {});
+                const std::string &commandLine = {}, const HostedMachine &machine = {});
     ~GameProcess();
 
     /**

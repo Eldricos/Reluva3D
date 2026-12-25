@@ -61,9 +61,16 @@ std::optional<std::string> under(const std::string &path, const std::string &pre
 
 } // namespace
 
-GameProcess::GameProcess(std::filesystem::path gameDir, uint32_t memoryMb) : _dir(std::move(gameDir)) {
+GameProcess::GameProcess(std::filesystem::path gameDir, uint32_t memoryMb, const HostedMachine &machine)
+    : _dir(std::move(gameDir)) {
     _cpu = std::make_unique<x86::Cpu>(memoryMb << 20);
     _process = std::make_unique<x86::Win32Process>(*_cpu, kProgram, true, true);
+    // At once: the version picks how modules are loaded. Unasked, neither
+    // is called, and the program is told what it always was.
+    if (machine.cpu || machine.cpuMhz)
+        _process->setCpuProfile(machine.cpu, machine.cpuMhz);
+    if (machine.windows)
+        _process->setWindowsVersion(machine.windows);
     // Its streamer's threads wait on each other (mutexes, semaphores), so
     // each runs on a host thread of its own.
     _process->useHostThreads();

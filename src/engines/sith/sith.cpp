@@ -13,6 +13,7 @@
 #include "common/native_key_translation.h"
 #include "engines/sith/controls.h"
 #include "engines/engine.h"
+#include "engines/hosted_machine.h"
 #include "engines/sith/folders.h"
 #include "engines/sith/formats/gob.h"
 #include "engines/sith/games.h"
@@ -240,6 +241,7 @@ private:
             everyFrame = true;
         }
         player.setPacing(framesPerSecond, everyFrame);
+        player.setMachine(hostedMachine(_target.settings));
         player.start();
         const auto networkSetting = _target.settings.find("network");
         const bool offline = networkSetting != _target.settings.end() && networkSetting->second == "off";
@@ -549,7 +551,11 @@ public:
                           "focus, as a game on the network can't wait. Off: no multiplayer, and Pause/Break or "
                           "leaving the window pauses it.";
         network.choices = {{"on", "On"}, {"off", "Off (Local Pause Available)"}};
-        return {joystick, drawing, size, smoothing, rate, widescreen, levels, network};
+        std::vector<GameOption> options = {joystick, drawing, size, smoothing, rate, widescreen, levels, network};
+        // GameProcess leaves RDTSC counting the instructions run.
+        for (GameOption &machine : hostedMachineOptions(TimeStampCount::kByInstructions))
+            options.push_back(std::move(machine));
+        return options;
     }
 
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {

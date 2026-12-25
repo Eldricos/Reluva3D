@@ -12,6 +12,7 @@
 //       runs many missions at once (an at-run each), solved or not
 
 #include "common/fs.h"
+#include "engines/hosted_machine.h"
 #include "engines/netimmerse/alphateam/game_process.h"
 #include "engines/netimmerse/formats/pac_archive.h"
 #include "devtools/tool.h"
@@ -232,7 +233,7 @@ int cmdAtSweep(int argc, char **argv) {
         std::fprintf(
             stderr,
             "usage: reluva-tool netimmerse at-sweep <game folder> <out folder> [-jobs n] [-quit frame] [-shots] "
-            "[-solved] [mission...]\n");
+            "[-solved] [-cpu ID] [-mhz N] [-windows ID] [mission...]\n");
         return 2;
     }
     const std::filesystem::path game = argv[2];
@@ -242,9 +243,18 @@ int cmdAtSweep(int argc, char **argv) {
     bool shots = false;
     bool solved = false;
     std::vector<std::string> missions;
+    // -cpu, -mhz and -windows, checked here and given to each at-run.
+    std::string machineArgs;
+    reluva::HostedMachine machine;
     for (int a = 4; a < argc; ++a) {
         const std::string arg = argv[a];
-        if (arg == "-jobs" && a + 1 < argc)
+        if (std::string error; reluva::hostedMachineArgument(argc, argv, a, machine, error)) {
+            if (!error.empty()) {
+                std::fprintf(stderr, "%s\n", error.c_str());
+                return 2;
+            }
+            machineArgs += " " + arg + " \"" + argv[a] + "\"";
+        } else if (arg == "-jobs" && a + 1 < argc)
             jobs = unsigned(std::max(1, std::atoi(argv[++a])));
         else if (arg == "-quit" && a + 1 < argc)
             quit = std::atoi(argv[++a]);
@@ -291,7 +301,7 @@ int cmdAtSweep(int argc, char **argv) {
                 g << "##  Game.txt\r\n\r\nP0Space  " << m << "\r\nP0Time  1793119257\r\n\r\n##  End\r\n";
             }
             std::string cmd = quoted(reluva::tool::programPath()) + " netimmerse at-run " + quoted(game) + " " + route +
-                              " -quit " + std::to_string(quit) + " -save " + quoted(dir / "save");
+                              " -quit " + std::to_string(quit) + " -save " + quoted(dir / "save") + machineArgs;
             if (solved)
                 cmd += " -solved " + m + " -until-advance";
             if (shots) {
@@ -352,7 +362,7 @@ int cmdAtRun(int argc, char **argv) {
             "[-memory MB] [-log] [-files] [-save folder] [-from frame] [-profile from-to] [-profile-addresses] [-present-late] [-shots folder] [-every frames] [-click frame[@x,y]]... [-move frame@dx,dy]... "
             "[-key frame@vk]... [-quit frame] [-fixed-clock] [-clock-rate frame@n] [-watch dll!export]... [-point frame@x,y]... "
             "[-calls frame@dll!export] [-dump frame@address,bytes]... [-solved space] [-until-advance] "
-            "[-moremodes] [-desktop WIDTHxHEIGHT]\n");
+            "[-moremodes] [-desktop WIDTHxHEIGHT] [-cpu ID] [-mhz N] [-windows ID]\n");
         return 2;
     }
     bool verbose = false;
@@ -404,6 +414,9 @@ int cmdAtRun(int argc, char **argv) {
     // -moremodes: the display modes of later monitors too, to 1920x1200 or
     // to -desktop's size (x86::moreDisplayModes).
     reluva::x86::DisplayModeChoice modes;
+    // -cpu, -mhz and -windows: the machine the program is told of, as the
+    // cpu, cpu_mhz and windows_version settings give it.
+    reluva::HostedMachine machine;
     bool log = false;
     std::string shots;
     // -profile from-to: where the program is, sampled every millisecond
@@ -471,7 +484,12 @@ int cmdAtRun(int argc, char **argv) {
     std::vector<StepAction> stepActions;
     for (int a = 3; a < argc; ++a) {
         const std::string arg = argv[a];
-        if (arg == "-v")
+        if (std::string error; reluva::hostedMachineArgument(argc, argv, a, machine, error)) {
+            if (!error.empty()) {
+                std::fprintf(stderr, "%s\n", error.c_str());
+                return 2;
+            }
+        } else if (arg == "-v")
             verbose = true;
         else if (arg == "-log")
             log = true;
@@ -599,7 +617,7 @@ int cmdAtRun(int argc, char **argv) {
     }
     using reluva::netimmerse::alphateam::GameProcess;
     using reluva::x86::Cpu;
-    GameProcess game(argv[2], std::min<uint32_t>(memoryMb, 3072), modes);
+    GameProcess game(argv[2], std::min<uint32_t>(memoryMb, 3072), modes, machine);
     Cpu &cpu = game.cpu();
     if (!saveDir.empty())
         game.setSaveFolder(saveDir);

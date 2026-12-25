@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "engines/hosted_machine.h"
+
 #include <map>
 #include <string>
 #include <utility>
@@ -41,6 +43,7 @@ struct PlaySettings {
     // (GameProcess::setSetting): only those set, the rest left at the
     // program's own defaults (but for the island's model, GameProcess's).
     std::vector<std::pair<std::string, std::string>> registry;
+    HostedMachine machine; // the processor and Windows the program is told of
 };
 
 /** The game's PlaySettings from its settings (GameTarget::settings). */

@@ -20,6 +20,7 @@
 #include "emulation/x86/directx/directx.h"
 #include "emulation/x86/dplay.h"
 #include "emulation/x86/win32.h"
+#include "engines/hosted_machine.h"
 #include "engines/sith/folders.h"
 #include "engines/sith/games.h"
 #include "engines/sith/host/game_process.h"
@@ -111,7 +112,8 @@ int cmdHost(int argc, char **argv) {
             "usage: reluva-tool sith host <install> [-seconds N] [-args \"...\"] [-png file] "
             "[-files] [-calls] [-d3d] [-net] [-join address] [-keys \"s:key,...\"] [-skim] [-cheat word] "
             "[-pad \"s:control=value,...\"] [-close seconds] [-frames N folder] [-peek address] [-wav file] "
-            "[-write folder] [-gpu folder] [-gpuplay folder] [-gpuscale N] [-gpuaa N] [-fps N] [-everyframe] [-wide width]\n");
+            "[-write folder] [-gpu folder] [-gpuplay folder] [-gpuscale N] [-gpuaa N] [-fps N] [-everyframe] [-wide width] "
+            "[-cpu ID] [-mhz N] [-windows ID]\n");
         return 2;
     }
     const std::filesystem::path install = argv[2];
@@ -140,9 +142,17 @@ int cmdHost(int argc, char **argv) {
     double framesPerSecond = 0; // the most frames a second shown; 0: as fast as they come
     bool everyFrame = false;
     int wideWidth = 0; // widescreen, the mode this wide
+    // -cpu, -mhz and -windows: the machine the program is told of, as the
+    // cpu, cpu_mhz and windows_version settings give it.
+    reluva::HostedMachine machine;
     for (int i = 3; i < argc; ++i) {
         const std::string a = argv[i];
-        if (a == "-seconds" && i + 1 < argc)
+        if (std::string error; reluva::hostedMachineArgument(argc, argv, i, machine, error)) {
+            if (!error.empty()) {
+                std::fprintf(stderr, "%s\n", error.c_str());
+                return 2;
+            }
+        } else if (a == "-seconds" && i + 1 < argc)
             seconds = std::atof(argv[++i]);
         else if (a == "-args" && i + 1 < argc)
             args = argv[++i];
@@ -196,7 +206,7 @@ int cmdHost(int argc, char **argv) {
         return 1;
     }
     const sith::GameFolders folders = sith::findFolders(install, {});
-    sith::GameProcess game(folders, writable, args);
+    sith::GameProcess game(folders, writable, args, machine);
     x86::Cpu &cpu = game.cpu();
     x86::Win32Process &process = game.process();
     x86::DirectX &directX = game.directX();

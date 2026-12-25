@@ -5,6 +5,7 @@
 
 #include "common/events.h"
 #include "emulation/x86/pause_gate.h"
+#include "engines/hosted_machine.h"
 
 #include <chrono>
 #include <cstdint>
@@ -60,6 +61,8 @@ public:
      * (0x461fcf). Before start().
      */
     void setFixedClock(uint64_t instructionsPerMs) { _instructionsPerMs = instructionsPerMs; }
+    /** The processor and Windows the program is told of (GameProcess's). Before start(). */
+    void setMachine(const HostedMachine &machine) { _machine = machine; }
     /**
      * Called on the game's thread each time it is about to take the input
      * queued, with the program's milliseconds and the picture: input given
@@ -127,6 +130,7 @@ private:
     audio::Mixer *_mixer;
     std::function<void(GameProcess &)> _setup;
     uint64_t _instructionsPerMs = 0;
+    HostedMachine _machine;
     std::function<bool(uint32_t, const std::vector<uint32_t> &)> _onTurn;
     GameProcess *_game = nullptr;       // the game thread's, while it runs
     std::map<uint32_t, Drawn> _windows; // the game thread's

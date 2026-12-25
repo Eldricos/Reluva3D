@@ -12,6 +12,7 @@
 // reluva-viewer.
 
 #include "engines/engine.h"
+#include "engines/hosted_machine.h"
 #include "engines/netimmerse/alphateam/player.h"
 #include "engines/netimmerse/formats/pac_archive.h"
 #include "engines/netimmerse/pointer_input.h"
@@ -112,7 +113,7 @@ private:
         if (int w = 0, h = 0, bits = 0; modes.more && _sys.desktopMode(w, h, bits))
             modes.desktop = x86::DisplayMode{w, h, bits};
         netimmerse::alphateam::Player player(_target.path, _target.savePath, _audioOut ? _mixer.get() : nullptr,
-                                             std::move(modes));
+                                             std::move(modes), hostedMachine(_target.settings));
         netimmerse::PointerInput<netimmerse::alphateam::Player> input(_target.settings);
         player.start();
         struct PauseHandshakeScope {
@@ -439,6 +440,11 @@ public:
         modes.choices = {{"game", "As the Game Had"}, {"more", "More, to the Desktop's"}};
         return {modes};
     }
+
+    // The machine its program is told of. Every game the engine runs is
+    // hosted (LEGO Alpha Team); GameProcess has RDTSC count by the
+    // program's clock, as the game times the processor by it.
+    std::vector<GameOption> engineOptions() const override { return hostedMachineOptions(TimeStampCount::kByClock); }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
         return std::make_unique<NetImmerseEngine>(system, target);

@@ -85,7 +85,11 @@ page.
 **In the launcher:** its details, icon (from `ISLE.EXE`), window title,
 its readme (`README.HLP`) under *Manual and Documents*, and Verify Game
 Files, which reads the world database and the CD's scripts, and for 1.0
-asks for all 26 of them. Continue Game, manual pause and the shared
+asks for all 26 of them. Its settings are the setup's choices, turning
+and the frame rate, and the machine the program is told of: *Processor*,
+*Processor Clock (MHz)* and *Windows Version*, Reluva's usual unless
+set, and untried in the game
+([systems/running.md](systems/running.md#in-reluva)). Continue Game, manual pause and the shared
 frame cap aren't offered yet,
 each with its reason in the details panel
 ([gameplay-integration.md](../../gameplay-integration.md#lego-island-and-ultimate-yahtzee-in-the-launcher)).

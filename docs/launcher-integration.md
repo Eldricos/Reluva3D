@@ -56,7 +56,8 @@ doesn't say it already.
   `planImport`, `addToImport` and `addons`, for a game with an installer,
   a CD to copy, a patch or an expansion. Without them, none is offered.
 - [ ] [Options](#options): `options` and `engineOptions`, where the game or
-  its engine has choices to offer.
+  its engine has choices to offer; the machine's (`hostedMachineOptions`)
+  where its host runs the game's program on Reluva's Windows.
 - [ ] [Documents](#documents): `documents`, where a manual or readme is
   known.
 - [ ] [Players and driving devices](#players-and-driving-devices):
@@ -253,6 +254,21 @@ the CD, not broken, and how to get it.
   `MediaLibraries::Machine::displayModes` the desktop's mode
   (`System::desktopMode`) with it, as LEGO Alpha Team's does
   ([display modes](common/x86/windows.md#display-modes)).
+- An engine whose host runs the game's whole program on Reluva's Windows
+  stand-ins offers the machine's rows in its `engineOptions`:
+  `hostedMachineOptions` (`src/engines/hosted_machine.h`) gives
+  *Processor* (`settings::kCpu`), *Processor Clock (MHz)*
+  (`settings::kCpuMhz`, typed in) and *Windows Version*
+  (`settings::kWindowsVersion`), each first with Reluva's usual, and
+  their tooltips say what the clock reaches by how the host's `RDTSC`
+  counts (`TimeStampCount`). The engine reads them with `hostedMachine`
+  and gives them to `setCpuProfile` and `setWindowsVersion` as soon as
+  it makes the process, leaving each call out where it's unset; its tool
+  takes them as `-cpu`, `-mhz` and `-windows` (`hostedMachineArgument`).
+  LEGO Island, LEGO Alpha Team, Scooby-Doo and Sith offer them, and
+  `gui.unit.labels` checks that those, and only those, have the shared
+  rows ([processor profiles](common/x86/cpu-profiles.md#used-by),
+  [Windows versions](common/x86/windows.md#windows-versions)).
 - The engine reads every setting from `GameTarget::settings`, already
   merged: the game's, then the engine's, then every game's.
 

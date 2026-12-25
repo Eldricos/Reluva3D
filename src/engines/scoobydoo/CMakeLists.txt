@@ -64,6 +64,7 @@ reluva_add_engine_tests(scoobydoo
         ${tests}/unit/epac.cpp
         ${tests}/unit/films.cpp
         ${tests}/unit/import.cpp
+        ${tests}/unit/machine.cpp
         ${tests}/unit/mmfw.cpp
         ${tests}/unit/pictures.cpp
         ${tests}/unit/progress.cpp
@@ -71,7 +72,7 @@ reluva_add_engine_tests(scoobydoo
         ${tests}/unit/scripts.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.animation unit.controls unit.detection unit.epac unit.films unit.import unit.mmfw unit.pictures unit.progress unit.saves unit.scripts engine)
+        unit.animation unit.controls unit.detection unit.epac unit.films unit.import unit.machine unit.mmfw unit.pictures unit.progress unit.saves unit.scripts engine)
 
 # Its engine test with the game's own files (docs/DEVELOPMENT.md, Engine
 # tests): RELUVA_JINX=<an import of Jinx at the Sphinx>.

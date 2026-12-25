@@ -1,0 +1,173 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// The machine a game hosted on Reluva's Windows is told it runs on: the
+// launcher's rows for the cpu, cpu_mhz and windows_version settings
+// (common/settings.h), the same in every engine that offers them, and what
+// a game's settings ask of them (docs/launcher-integration.md#options).
+
+#pragma once
+
+#include "common/settings.h"
+#include "emulation/x86/cpu_profile.h"
+#include "emulation/x86/windows_version.h"
+#include "engines/engine.h"
+
+#include <charconv>
+#include <cstdint>
+#include <map>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <vector>
+
+namespace reluva {
+
+/**
+ * The processor, its clock and the release of Windows a hosted program is
+ * told of, for Win32Process::setCpuProfile and setWindowsVersion. Each
+ * default is what Reluva has always told it, and a host leaves those calls
+ * out for it.
+ */
+struct HostedMachine {
+    /** The clocks the cpu_mhz setting takes, in whole MHz. */
+    ///@{
+    static constexpr uint32_t kLowestMhz = 1;
+    // Below 4295 MHz the count's low 32 bits take over a second to wrap, as
+    // a program timing a second with them alone needs.
+    static constexpr uint32_t kHighestMhz = 4000;
+    ///@}
+
+    const x86::CpuProfile *cpu = nullptr;         // null: the processor Reluva has always reported
+    uint32_t cpuMhz = 0;                          // 0: the profile's own clock, or 1000 without one
+    const x86::WindowsVersion *windows = nullptr; // null: Windows XP's numbers, as Reluva has always given them
+    bool operator==(const HostedMachine &) const = default;
+};
+
+/** How a host's RDTSC counts, which decides what the clock reaches. */
+enum class TimeStampCount {
+    kByClock,        // Win32Process::timeStampFromClock: so many a millisecond of the program's clock
+    kByInstructions, // the instructions run, whatever the clock: only the registry's ~MHz follows it
+};
+
+/**
+ * The cpu_mhz setting's clock in `value`, surrounding spaces aside.
+ * @return 0, the default, unless it's a whole number of MHz in the range HostedMachine gives.
+ */
+inline uint32_t hostedMachineMhz(std::string_view value) {
+    while (!value.empty() && (value.front() == ' ' || value.front() == '\t'))
+        value.remove_prefix(1);
+    while (!value.empty() && (value.back() == ' ' || value.back() == '\t'))
+        value.remove_suffix(1);
+    uint32_t mhz = 0;
+    const auto [end, error] = std::from_chars(value.data(), value.data() + value.size(), mhz);
+    if (value.empty() || error != std::errc() || end != value.data() + value.size() ||
+        mhz < HostedMachine::kLowestMhz || mhz > HostedMachine::kHighestMhz)
+        return 0;
+    return mhz;
+}
+
+/** What a game's settings (GameTarget::settings) ask of the machine; a value it doesn't take is the default. */
+inline HostedMachine hostedMachine(const std::map<std::string, std::string> &settings) {
+    auto value = [&](const char *key) {
+        const auto it = settings.find(key);
+        return it == settings.end() ? std::string_view() : std::string_view(it->second);
+    };
+    HostedMachine machine;
+    machine.cpu = x86::findCpuProfile(value(settings::kCpu));
+    machine.cpuMhz = hostedMachineMhz(value(settings::kCpuMhz));
+    machine.windows = x86::findWindowsVersion(value(settings::kWindowsVersion));
+    return machine;
+}
+
+/**
+ * The launcher's rows for the machine, for MetaEngine::engineOptions: the
+ * processor, its clock (a line typed in) and the release of Windows, each
+ * first with Reluva's usual. Their tooltips say what `count` lets the
+ * clock reach.
+ */
+inline std::vector<GameOption> hostedMachineOptions(TimeStampCount count) {
+    const bool byClock = count == TimeStampCount::kByClock;
+    GameOption cpu;
+    cpu.key = settings::kCpu;
+    cpu.label = "Processor";
+    cpu.tooltip = std::string("The processor the game is told it runs on: what its CPUID instruction answers, what "
+                              "Windows says of it, and the clock ") +
+                  (byClock ? "its time stamp counter (RDTSC) counts at" : "Windows gives it") +
+                  ", the processor's own unless Processor Clock gives another. Each is reported with only the "
+                  "features Reluva's processor runs. Reluva's Usual is what Reluva has always reported" +
+                  (byClock ? ", at 1000 MHz" : "") + ". How the game plays with any other hasn't been tried.";
+    cpu.choices = {{std::string(x86::kLegacyCpu), "Reluva's Usual"}};
+    for (const x86::CpuProfile &profile : x86::cpuProfiles())
+        cpu.choices.emplace_back(profile.id, std::string(profile.name) + " (" + std::to_string(profile.mhz) + " MHz)");
+    GameOption mhz;
+    mhz.key = settings::kCpuMhz;
+    mhz.label = "Processor Clock (MHz)";
+    mhz.text = true;
+    const std::string range =
+        std::to_string(HostedMachine::kLowestMhz) + " to " + std::to_string(HostedMachine::kHighestMhz);
+    mhz.tooltip =
+        byClock ? "The clock the processor runs at, in whole MHz, " + range +
+                      ": how fast its time stamp counter (RDTSC) counts, by which games measure its speed, and, with "
+                      "a Processor chosen, the clock Windows gives it. Empty: the Processor's own, or 1000 with "
+                      "Reluva's Usual. How the game plays at another hasn't been tried."
+                : "The clock Windows gives the Processor chosen, in whole MHz, " + range +
+                      "; empty, its own. With Reluva's Usual it changes nothing. This game's time stamp counter "
+                      "(RDTSC) counts the instructions run, whatever the clock. How the game plays at another "
+                      "hasn't been tried.";
+    GameOption windows;
+    windows.key = settings::kWindowsVersion;
+    windows.label = "Windows Version";
+    windows.tooltip = "The release of Windows the game is told it runs on: what GetVersion, GetVersionEx and "
+                      "VerifyVersionInfo answer, and how a program's thread storage (TLS) is set up, Windows 95 to "
+                      "Me's way or NT's. The rest of Reluva's Windows is the same under every one. Reluva's Usual "
+                      "is Windows XP's numbers, as Reluva has always given them. How the game plays with any other "
+                      "hasn't been tried.";
+    windows.choices = {{std::string(x86::kLegacyWindows), "Reluva's Usual"}};
+    for (const x86::WindowsVersion &version : x86::windowsVersions())
+        windows.choices.emplace_back(version.id, version.name);
+    return {cpu, mhz, windows};
+}
+
+/**
+ * Takes a tool's -cpu ID, -mhz N or -windows ID, at `argv[a]`, into
+ * `machine`, as the settings would give it, moving `a` onto its value.
+ * @return False if `argv[a]` is none of them. True if it is, with `error`
+ *         set if its value is missing or one the setting doesn't take.
+ */
+inline bool hostedMachineArgument(int argc, char **argv, int &a, HostedMachine &machine, std::string &error) {
+    const std::string arg = argv[a];
+    if (arg != "-cpu" && arg != "-mhz" && arg != "-windows")
+        return false;
+    if (a + 1 >= argc) {
+        error = arg + ": needs a value";
+        return true;
+    }
+    const std::string value = argv[++a];
+    std::string known;
+    if (arg == "-cpu") {
+        machine.cpu = x86::findCpuProfile(value);
+        if (machine.cpu || value == x86::kLegacyCpu)
+            return true;
+        known = std::string(x86::kLegacyCpu);
+        for (const x86::CpuProfile &profile : x86::cpuProfiles())
+            known += ", " + std::string(profile.id);
+    } else if (arg == "-windows") {
+        machine.windows = x86::findWindowsVersion(value);
+        if (machine.windows || value == x86::kLegacyWindows)
+            return true;
+        known = std::string(x86::kLegacyWindows);
+        for (const x86::WindowsVersion &version : x86::windowsVersions())
+            known += ", " + std::string(version.id);
+    } else {
+        machine.cpuMhz = hostedMachineMhz(value);
+        if (machine.cpuMhz)
+            return true;
+        known = "whole MHz, " + std::to_string(HostedMachine::kLowestMhz) + " to " +
+                std::to_string(HostedMachine::kHighestMhz);
+    }
+    error = arg + ": " + known + "; not " + value;
+    return true;
+}
+
+} // namespace reluva

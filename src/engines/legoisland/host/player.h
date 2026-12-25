@@ -5,6 +5,7 @@
 
 #include "common/events.h"
 #include "emulation/x86/joystick.h"
+#include "engines/hosted_machine.h"
 
 #include <array>
 #include <chrono>
@@ -70,6 +71,8 @@ public:
     void setGpu(bool on) { _gpu = on; }
     /** At most so many frames a second (0: as many as it draws); before start. */
     void setFrameRate(int framesPerSecond) { _pacer.setRate(framesPerSecond); }
+    /** The processor and Windows the program is told of (GameProcess's); before start. */
+    void setMachine(const HostedMachine &machine) { _machine = machine; }
     /** Starts the game's thread, which loads and runs the program; call once. */
     void start();
     /**
@@ -114,6 +117,7 @@ private:
     bool _gpu = false;
     bool _turningByTime = true;
     std::vector<std::pair<std::string, std::string>> _settings;
+    HostedMachine _machine;
     FramePacer _pacer;            // the game thread's
     GameProcess *_game = nullptr; // the game thread's, while it runs
     std::thread _thread;

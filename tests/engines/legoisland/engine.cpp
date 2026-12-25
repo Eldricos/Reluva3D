@@ -111,12 +111,34 @@ void found(const MetaEngine &engine, const std::filesystem::path &tmp, Record &r
     }
 }
 
+// The machine as its ids and clock, "" where it's Reluva's usual.
+std::string describe(const HostedMachine &m) {
+    if (m == HostedMachine{})
+        return "";
+    return std::string(m.cpu ? m.cpu->id : "legacy") + " " + std::to_string(m.cpuMhz) + " MHz, Windows " +
+           std::string(m.windows ? m.windows->id : "legacy");
+}
+
 std::string describe(const PlaySettings &s) {
     std::string out = std::to_string(s.frameRate) + (s.turningByTime ? " time" : " frame") +
                       (s.joystick ? " joystick" : " -") + (s.gpu ? " gpu" : "");
     for (const auto &[name, value] : s.registry)
         out += ", " + name + "=" + value;
+    if (const std::string machine = describe(s.machine); !machine.empty())
+        out += ", machine " + machine;
     return out;
+}
+
+// What the process was told of: its profile and clock, its version, and
+// the loader the version chose.
+std::string machineOf(x86::Win32Process &p) {
+    const x86::CpuProfile *cpu = p.cpu().cpuProfile;
+    const x86::WindowsVersion *windows = p.windowsVersion();
+    const std::string loader = p.loader() == x86::Win32Process::Loader{}            ? "Reluva's"
+                               : p.loader() == x86::Win32Process::windows9xLoader() ? "95 to Me's"
+                                                                                    : "NT's";
+    return std::string(cpu ? cpu->id : "legacy") + " at " + std::to_string(p.cpuMhz()) + " MHz, Windows " +
+           std::string(windows ? windows->id : "legacy") + ", " + loader + " loader";
 }
 
 void options(const MetaEngine &engine, Record &rec) {
@@ -127,7 +149,10 @@ void options(const MetaEngine &engine, Record &rec) {
     std::map<std::string, std::string> defaults;
     for (const GameOption &o : options) {
         std::string line = o.label;
-        if (o.choices.empty()) {
+        if (o.text) {
+            line += " [text]";
+            defaults[o.key] = "";
+        } else if (o.choices.empty()) {
             line += o.defaultOn ? " [on]" : " [off]";
             defaults[o.key] = o.defaultOn ? "1" : "0";
         } else {
@@ -159,6 +184,10 @@ void options(const MetaEngine &engine, Record &rec) {
                                                        {"usejoystick", "1"}})));
     rec.add("settings.unreadable", describe(playSettings({{"framerate", "fast"}, {"turning", "sideways"}})));
     rec.add("settings.negative", describe(playSettings({{"framerate", "-30"}})));
+    rec.add("settings.machine",
+            describe(playSettings({{"cpu", "pentium-ii"}, {"cpu_mhz", "300"}, {"windows_version", "98se"}})));
+    rec.add("settings.machine.unreadable",
+            describe(playSettings({{"cpu", "pentium-4"}, {"cpu_mhz", "300 MHz"}, {"windows_version", "vista"}})));
 }
 
 void pacing(Record &rec) {
@@ -216,6 +245,13 @@ void process(const std::filesystem::path &tmp, Record &rec) {
     rec.add("process.turning", game.turningByTime() ? "by time" : "by frame");
     GameProcess none(tmp / "empty", 16);
     rec.add("process.load.empty", withoutDir(none.load().message, tmp));
+    // Unasked, what the program has always been told; asked, what the
+    // settings say, its loader chosen before anything loads.
+    rec.add("process.machine", machineOf(game.process()));
+    GameProcess machined(install, 16,
+                         playSettings({{"cpu", "k6"}, {"cpu_mhz", "350"}, {"windows_version", "me"}}).machine);
+    rec.add("process.machine.set", machineOf(machined.process()));
+    rec.add("process.machine.set.load", withoutDir(machined.load().message, tmp));
 }
 
 void play(const MetaEngine &engine, const std::filesystem::path &tmp, Record &rec) {

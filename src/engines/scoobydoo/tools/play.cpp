@@ -198,7 +198,7 @@ int cmdPlay(int argc, char **argv) {
             "usage: reluva-tool scoobydoo play <game folder> [-save folder] [-log file] [-wav file] [-for seconds] "
             "[-shot seconds file.tga] [-move seconds x y] [-click seconds x y] [-drag seconds x1 y1 x2 y2] [-type seconds text] "
             "[-key seconds return|escape|backspace] [-commands file] [-ini Key=VALUE] "
-            "[-fixed-clock instructions-per-ms] [-watch address]...\n");
+            "[-fixed-clock instructions-per-ms] [-watch address]... [-cpu ID] [-mhz N] [-windows ID]\n");
         return 2;
     }
     std::string saveDir;
@@ -210,10 +210,18 @@ int cmdPlay(int argc, char **argv) {
     uint64_t instructionsPerMs = 0;
     Preferences preferences;
     std::vector<Step> steps;
+    // -cpu, -mhz and -windows: the machine the program is told of, as the
+    // cpu, cpu_mhz and windows_version settings give it.
+    HostedMachine machine;
     const std::vector<std::string> args(argv, argv + argc);
     for (int a = 3; a < argc; ++a) {
         const std::string arg = argv[a];
-        if (arg == "-save" && a + 1 < argc) {
+        if (std::string error; hostedMachineArgument(argc, argv, a, machine, error)) {
+            if (!error.empty()) {
+                std::fprintf(stderr, "%s\n", error.c_str());
+                return 2;
+            }
+        } else if (arg == "-save" && a + 1 < argc) {
             saveDir = argv[++a];
         } else if (arg == "-log" && a + 1 < argc) {
             logFile = argv[++a];
@@ -271,6 +279,7 @@ int cmdPlay(int argc, char **argv) {
     // done on the game's thread as it takes input, so that the run
     // repeats: without the sound, which is mixed by the host's clock.
     Player player(argv[2], saveDir, instructionsPerMs ? nullptr : &mixer);
+    player.setMachine(machine);
     std::atomic<uint32_t> programMs{0};
     if (instructionsPerMs) {
         player.setFixedClock(instructionsPerMs);

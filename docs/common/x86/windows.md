@@ -984,7 +984,18 @@ The NT releases are the editions for a desktop: NT 4.0 Workstation,
   themselves (Windows 95's and 98's numbers of their own), and a version
   doesn't change those.
 
-No engine gives a version yet.
+The launcher offers a version as the *Windows Version* setting
+(`windows_version`) for the games whose hosts run their whole program on
+these stand-ins: LEGO Island (`legoisland`), LEGO Alpha Team
+(`netimmerse`), Jinx at the Sphinx (`scoobydoo`), and Jedi Knight and
+Mysteries of the Sith (`sith`)
+([launcher-integration.md](../../launcher-integration.md#options),
+`src/engines/hosted_machine.h`). Each host gives it to
+`setWindowsVersion` as soon as it makes the process, before any module
+is loaded, so the version's loader holds for all of them, and leaves the
+call out where it's unset. How each game plays under any version hasn't
+been tried. Yahtzee and NFS aren't offered it, as their own answers
+above would stay as they are.
 
 [MS-RPRN]: https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-rprn/
 [osversioninfoa]: https://learn.microsoft.com/en-us/windows/win32/api/winnt/ns-winnt-osversioninfoa

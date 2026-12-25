@@ -157,7 +157,7 @@ bool Player::finished(bool &ended, std::string &error) {
 }
 
 void Player::work() {
-    GameProcess game(_dir, _saveDir);
+    GameProcess game(_dir, _saveDir, GameProcess::kMemoryMb, _machine);
     x86::Win32Process &process = game.process();
     game.movies().mixer = _mixer;
     _picture.assign(size_t(kWidth) * kHeight, 0);

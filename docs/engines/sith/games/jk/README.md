@@ -191,6 +191,17 @@ Player*, any level of any episode to start from, and *Advanced* in
 *Setup*'s display settings ([systems/hosting.md](systems/hosting.md),
 step 25). Mysteries of the Sith's is the same.
 
+*Processor*, *Processor Clock (MHz)* and *Windows Version* are the
+machine the program is told it runs on, Reluva's usual (its own
+processor at 1000 MHz, Windows XP's numbers) unless set: a processor's
+`CPUID` and Windows' answers about it, and a release's version numbers
+and the way its modules and thread storage are set up. The game's
+`RDTSC` counts the instructions it runs, whatever the clock, so the
+clock reaches only the registry's processor speed (`~MHz`), and only
+with a processor chosen. None has been tried in the game
+([systems/hosting.md](systems/hosting.md#in-reluva)). Mysteries of the
+Sith's are the same.
+
 The data viewer is `reluva-viewer` (`reluva-viewer <its name in the
 launcher>`, or `reluva-viewer <the install>`). Tab moves between its
 pages, Esc leaves it, and on each page Left/Right step through the files

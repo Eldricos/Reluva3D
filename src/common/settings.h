@@ -255,6 +255,15 @@ constexpr const char *kRememberGameWindow = "remember_game_window";
 // choose from them (x86::MediaLibraries::Machine::displayModes):
 constexpr const char *kDisplayModes = "display_modes"; // "game" (default): those of its time;
                                                        // "more": later monitors' too, to the desktop's
+// The machine a hosted game is told it runs on, for the engines that host
+// it on Reluva's Windows (engines/hosted_machine.h): the processor
+// (x86::CpuProfile), its clock, and the release of Windows
+// (x86::WindowsVersion). A value not listed here is the default's.
+constexpr const char *kCpu = "cpu";        // "legacy" (default): what Reluva has always said; a profile's id
+constexpr const char *kCpuMhz = "cpu_mhz"; // "" (default): the profile's own clock, or 1000 without one;
+                                           // else whole MHz, 1..4000
+constexpr const char *kWindowsVersion = "windows_version"; // "legacy" (default): Windows XP's numbers, as
+                                                           // Reluva has always given them; a version's id
 // Sound (applied by each engine to its Mixer):
 constexpr const char *kMasterVolume = "master_volume"; // percent, 0..200 (default 100)
 // A sound font (.sf2) or DLS file MIDI music plays on, for the engines that

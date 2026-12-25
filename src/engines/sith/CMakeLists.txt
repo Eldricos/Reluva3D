@@ -72,11 +72,12 @@ reluva_add_engine_tests(sith
         ${tests}/unit/gob.cpp
         ${tests}/unit/import.cpp
         ${tests}/unit/levels.cpp
+        ${tests}/unit/machine.cpp
         ${tests}/unit/models.cpp
         ${tests}/unit/render.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.action_keys unit.controls unit.detection unit.folders unit.formats unit.gob unit.import unit.levels unit.models unit.render engine)
+        unit.action_keys unit.controls unit.detection unit.folders unit.formats unit.gob unit.import unit.levels unit.machine unit.models unit.render engine)
 
 # Its engine test with the game's own files (see docs/DEVELOPMENT.md,
 # Engine tests, and tests/engines/sith/gamedata.cmake).

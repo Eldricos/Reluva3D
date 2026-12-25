@@ -93,7 +93,7 @@ FramePacer::Clock::time_point FramePacer::next(Clock::time_point now) {
 }
 
 void Player::work() {
-    GameProcess game(_dir);
+    GameProcess game(_dir, GameProcess::kMemoryMb, _machine);
     game.setTurningByTime(_turningByTime);
     if (!_saveDir.empty())
         game.setSaveFolder(_saveDir);

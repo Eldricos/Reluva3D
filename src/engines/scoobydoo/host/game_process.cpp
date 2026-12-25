@@ -23,10 +23,17 @@ constexpr uint32_t kCdDrive = 5;    // DRIVE_CDROM
 
 } // namespace
 
-GameProcess::GameProcess(std::filesystem::path gameDir, std::filesystem::path saveDir, uint32_t memoryMb)
+GameProcess::GameProcess(std::filesystem::path gameDir, std::filesystem::path saveDir, uint32_t memoryMb,
+                         const HostedMachine &machine)
     : _dir(std::move(gameDir)) {
     _cpu = std::make_unique<x86::Cpu>(memoryMb << 20);
     _process = std::make_unique<x86::Win32Process>(*_cpu, kProgram, true, true);
+    // At once: the version picks how modules are loaded. Unasked, neither
+    // is called, and the program is told what it always was.
+    if (machine.cpu || machine.cpuMhz)
+        _process->setCpuProfile(machine.cpu, machine.cpuMhz);
+    if (machine.windows)
+        _process->setWindowsVersion(machine.windows);
     // It makes threads (an event thread, a movie player's) that wait on
     // each other.
     _process->useHostThreads();

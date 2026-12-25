@@ -674,6 +674,21 @@ where the player points on it, within the game's window
   menu).
 - **Keys** go both to the window's messages, which the menus read, and to
   DirectInput, which play reads.
+- **The machine:** the launcher's *Processor*, *Processor Clock (MHz)*
+  and *Windows Version* (`cpu`, `cpu_mhz`, `windows_version`) are what
+  the program is told it runs on: a
+  [processor profile](../../../../../common/x86/cpu-profiles.md), the
+  clock in whole MHz, 1 to 4000, and a
+  [release of Windows](../../../../../common/x86/windows.md#windows-versions),
+  given to the process as `GameProcess` makes it, before the program
+  and `SMACKW32.DLL` load. Unset, it's told Reluva's usual:
+  a processor of no profile at 1000 MHz and Windows XP's numbers. Its `RDTSC`
+  counts the instructions run, whatever the clock, so the clock reaches
+  only the registry's `CentralProcessor\0` `~MHz`, which there is only
+  with a profile.
+  Whether the game reads `RDTSC`, `CPUID`, that key or its Windows
+  version at all hasn't been looked into, and it hasn't been played
+  under any but Reluva's usual. Mysteries of the Sith's are the same.
 
 `reluva-tool sith host <install>` runs the same process without a
 window, for up to `-seconds` seconds, and says what it opened, wrote to
@@ -709,8 +724,10 @@ last 40 in order, `-keys "<seconds>:<key>,..."` presses keys at those
 moments (letters, digits, `esc`, `enter`, `space`, `tab`, the arrows, and
 `click<x>x<y>` for the mouse's left button on the screen), `-wav`
 saves what the sound card played, `-write`
-names the folder for what it writes, and `-peek <address>` prints a word
-of the program's memory at the end.
+names the folder for what it writes, `-peek <address>` prints a word
+of the program's memory at the end, and `-cpu <id>`, `-mhz <n>` and
+`-windows <id>` tell it of another machine, as the launcher's settings
+do (above).
 `-keys "8:esc,11:k,11.4:y,11.8:l,12.2:e,13:enter"` goes through the crawl
 and the first player's name to the main menu;
 `,16:click318x188,19:click294x108,25:esc` after it starts a new game and
