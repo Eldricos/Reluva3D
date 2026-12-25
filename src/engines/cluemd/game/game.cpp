@@ -48,6 +48,8 @@ Error play(System &system, const GameTarget &target) {
     GameData data;
     if (Error err = loadGame(target.path, display, data))
         return err;
+    if (setting(target.settings, kPictureShape) != kSquarePixels)
+        system.setPictureShape(4, 3); // as its monitors were
     if (Error err = system.initGraphics(kScreenW, kScreenH, PixelFormat::kCLUT8))
         return err;
     const std::span<const Color> colours = palette(display);

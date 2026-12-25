@@ -19,6 +19,9 @@ constexpr const char *kThreeLevels = "three";
 constexpr const char *kGraphics = "graphics"; ///< kEgaGraphics, or kCgaGraphics.
 constexpr const char *kEgaGraphics = "ega";
 constexpr const char *kCgaGraphics = "cga";
+constexpr const char *kPictureShape = "picture_shape"; ///< kMonitorShape, or kSquarePixels.
+constexpr const char *kMonitorShape = "monitor";
+constexpr const char *kSquarePixels = "square";
 constexpr const char *kSeed = "seed"; ///< A number to start them from, for tests; otherwise it's a new one each time.
 ///@}
 

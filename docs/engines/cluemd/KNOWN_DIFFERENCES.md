@@ -36,14 +36,14 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## Not yet as the original
 
-- **The picture's shape.** A monitor of the time stretched the 320 by 200
-  pixels over a screen of 4 by 3, so each was a fifth taller than wide.
-  Reluva shows them square.
+Nothing known.
 
 ## Additions outside the game
 
 - *Computer Players' Levels*, in the game's options: *Comp 1*, *2* and *3* play
   all alike, as in the original, which never tells them their level; or by it
   ([computers.md](systems/computers.md#the-levels)).
+- *Picture Shape*, there too: as the monitors of the time showed it, or with
+  square pixels.
 - *Verify Game Files*: [files.md](formats/files.md#in-reluva).
 - The data viewer, `reluva-viewer` ([README.md](README.md#using-it)).

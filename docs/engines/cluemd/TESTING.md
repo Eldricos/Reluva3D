@@ -108,6 +108,8 @@ reluva-tool cluemd games /path/to/clue 1000 1113330000 fast levels
       and goes on just where it was. Load another from the File menu.
 - [ ] Set *Graphics* to CGA in the launcher: the game has four colours, from the
       title on.
+- [ ] In a window of 4 by 3 the picture fills it. Set *Picture Shape* to square
+      pixels in the launcher: it has borders above and below.
 - [ ] File → Quit goes back to the launcher.
 - [ ] Switch to another window during the title: it's paused until you're
       back.
@@ -123,3 +125,4 @@ reluva-tool cluemd games /path/to/clue 1000 1113330000 fast levels
 | 2026-12-25 | English | Linux, on a virtual screen | The game in its window, by mouse and keyboard: the opening cut short, a name typed, a menu, *Quit*, and the pause as the window lost the focus. Not checked: a controller, and a real screen |
 | 2026-12-25 | English | Linux, without a window | 16 games for three people, beside the original in DOSBox ([playing.md](systems/playing.md#sources-and-checks)); and 24 games of random clicks and keys with the compiler's memory checks, nothing found. Also in its window, on a virtual screen: a turn with the walk into a room, a suggestion and the notes, and *Quit*. Not checked: a whole game by hand, and *Random Numbers* chosen in the launcher |
 | 2026-12-25 | English | Linux, without a window | 7 games with computer players, beside the original in DOSBox, and 800 whole ones beside its code ([computers.md](systems/computers.md#sources-and-checks)); 13,800 more by `reluva-tool cluemd games`; and 24 games of random clicks and keys with the compiler's memory checks, nothing found. Also in its window, on a virtual screen: some turns with two computer players, and *Quit*. Not checked: a whole game by hand, and *Computer Players' Levels* chosen in the launcher |
+| 2026-12-25 | English | Linux, without a window | Saved games beside the original in DOSBox ([saves.md](formats/saves.md#sources-and-checks)); the notes and the history beside its code ([printing.md](systems/printing.md#sources-and-checks)); 35 screens beside the CGA program ([interface.md](systems/interface.md#sources-and-checks)); and 27 games of random clicks and keys with the compiler's memory checks, half of them on CGA, saving, loading and printing too: nothing found. Also in its window, on a virtual screen, once 4:3 on EGA and once with square pixels on CGA: a turn, a game saved, loaded, and *Quit*. Not checked: the bell heard, a whole game by hand, and *Graphics* and *Picture Shape* chosen in the launcher |

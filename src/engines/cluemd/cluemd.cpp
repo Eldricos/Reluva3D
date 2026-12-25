@@ -82,6 +82,12 @@ public:
         graphics.label = "Graphics";
         graphics.tooltip = "The game has two sets of pictures, for the two graphics cards most PCs had in 1989.";
         graphics.choices = {{kEgaGraphics, "EGA, 16 Colours"}, {kCgaGraphics, "CGA, 4 Colours"}};
+        GameOption shape;
+        shape.key = kPictureShape;
+        shape.label = "Picture Shape";
+        shape.tooltip = "The monitors of 1989 stretched the game's 320 by 200 pixels over a screen of 4 by 3, so each "
+                        "was a fifth taller than wide.";
+        shape.choices = {{kMonitorShape, "4:3, as on a 1989 Monitor"}, {kSquarePixels, "Square Pixels"}};
         GameOption numbers;
         numbers.key = kRandomNumbers;
         numbers.label = "Random Numbers";
@@ -94,7 +100,7 @@ public:
         levels.tooltip = "Comp 1, 2 and 3 play all alike in the original, which never tells its computer players their "
                          "level. Told, they suggest different things, but win about as often.";
         levels.choices = {{kOneLevel, "All Alike, as the Original"}, {kThreeLevels, "Different"}};
-        return {graphics, numbers, levels};
+        return {graphics, shape, numbers, levels};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

@@ -68,7 +68,7 @@ commit or more on `engine/cluemd-new-engine`.
    - The three levels, which the original has but never uses, as an option.
    - Whole games compared with those of the original's own code, and thousands
      played by a `reluva-tool` command.
-6. **The rest** (next).
+6. **The rest** (done).
    - Saved games, the original's layout byte for byte, and *Continue Game*
      (done, [saves.md](formats/saves.md)).
    - *Print Note* and *Print Game* write a text file, as today's computers
@@ -76,8 +76,9 @@ commit or more on `engine/cluemd-new-engine`.
      [printing.md](systems/printing.md)).
    - The bell, and *Sounds* (done, [interface.md](systems/interface.md#the-bell)).
    - The CGA look, as an option (done, [interface.md](systems/interface.md#cga)).
-   - The picture as tall as a monitor of the time showed it.
-7. **The launcher, and a playthrough.**
+   - The picture as tall as a monitor of the time showed it, or with square
+     pixels, as an option (done).
+7. **The launcher, and a playthrough** (next).
    - Whatever is left of [its checklist](#the-launcher), the basic engine
      test and the game-files test in full.
    - A game by hand to each ending, recorded in the game's testing page.
@@ -108,7 +109,7 @@ The scripts and what they need stay outside Reluva; players need neither.
 | Game Controls | Done: the pointer, its button, Escape and Enter, by the shared `AdventurePointer` (`src/common/adventure_pointer.h`). Later, an action for each menu command worth a key |
 | The game's own controls | `kLauncherOnly`: it has no controls menu |
 | Import, Discs Needed, Missing Content | None, as said under [Goal](#goal) |
-| Options | *Graphics*, *Random Numbers* and *Computer Players' Levels* done |
+| Options | *Graphics*, *Picture Shape*, *Random Numbers* and *Computer Players' Levels* done |
 | Documents | None in this copy |
 | Players | One set of controls: people take turns |
 | Continue Game | Done: from any saved game |

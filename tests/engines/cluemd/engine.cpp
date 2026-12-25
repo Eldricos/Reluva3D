@@ -102,6 +102,18 @@ void engineTest(const std::filesystem::path &tmp) {
     play("cga", std::move(steps));
     target.settings.erase("graphics");
 
+    // The picture's shape is asked for before the first screen.
+    const auto shapeWith = [&](const std::string &setting) {
+        GameTarget other = target;
+        other.settings["picture_shape"] = setting;
+        test::PressingSystem system;
+        system.steps = {test::leave()};
+        CHECK(!engine->create(system, other)->run());
+        return system.pictureShape();
+    };
+    CHECK(shapeWith("") == std::pair(4, 3) && shapeWith("monitor") == std::pair(4, 3));
+    CHECK(shapeWith("square") == std::pair(0, 0));
+
     // One saved, gone on with from the launcher, and one that isn't there.
     steps = begun;
     steps.insert(steps.end(), {tap(key::kReturn), pause(5), click(4, 28), click(84, 3), click(84, 28), click(110, 132),

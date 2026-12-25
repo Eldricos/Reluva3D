@@ -11,10 +11,14 @@ does everything, but for typing names.
 
 ## How it works
 
-The screen is EGA's 320 by 200 in 16 colours. All but the pictures is in
-cells of 8 by 8 pixels, 40 to a row and 25 rows, written in `CHARSET`'s
-letters, with black behind each. Columns and rows are counted from 0. What's
-different on CGA is [below](#cga).
+The screen is EGA's 320 by 200 in 16 colours. A monitor of the time stretched
+it over all of its screen, 4 by 3, so each pixel was a fifth taller than wide
+*(inferred)*. The artists seem to have drawn for square ones: the board's
+fountain is round only then, 31 pixels each way *(inferred)*.
+
+All but the pictures is in cells of 8 by 8 pixels, 40 to a row and 25 rows,
+written in `CHARSET`'s letters, with black behind each. Columns and rows are
+counted from 0. What's different on CGA is [below](#cga).
 
 ### The opening
 
@@ -172,6 +176,8 @@ numbers.
 - **The menus and what they do,** `MenuBar` and `Desk`; **the alerts,**
   `ask` in `ui/alert.h`; **the screens,** `ui/opening.h` and
   `ui/setup_screen.h`; **the box to save and load,** `ui/save_dialog.h`.
+- **The picture's shape** is 4 by 3, as players saw it, or with square pixels:
+  *Picture Shape*, one of the game's options.
 - **CGA's look** is an option of the game's, *Graphics*. `Canvas` turns EGA's colour
   numbers into CGA's, so the screens needn't know which it is.
 - **By command:** `reluva-tool cluemd play` plays it without a window, a

@@ -22,6 +22,11 @@ None yet.
   ([program-data.md](formats/program-data.md#in-reluva)). Another release
   would settle whether its own are the same.
 
+- **The picture's shape** on a monitor of 1989: 4 by 3, the shape of its whole
+  screen ([interface.md](systems/interface.md#how-it-works)). The player could
+  turn its knobs, and the game has nothing that says. A photograph of the game
+  on such a monitor would settle it.
+
 ## Guessed
 
 - **How the bell sounds:** a square wave of 896 Hz for half a second
