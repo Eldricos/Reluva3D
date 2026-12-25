@@ -17,42 +17,15 @@ explained.
 
 ### What the files show
 
-The files themselves are in [their own pages](README.md#this-folder). What
-follows is what the program shows of the rules, from a first look. Each
-fact moves to its own page, with its source, as its phase is done.
-Addresses are in `menu.exe`, from the start of its code. Confidence: from
-the code unless marked.
+The files themselves are in [their own pages](README.md#this-folder), and so
+are the game's rules. The game's own code is the first 32 KB of `menu.exe`
+(`0x02f9` to `0x830c`), and has been read whole
+([addresses.md](research/addresses.md)); the rest is a graphics library and
+C's runtime.
 
-- **The game's own code** is the first 32 KB of `menu.exe` (`0x02f9` to
-  `0x830c`); the rest is a graphics library and C's runtime.
-- **A typed answer gets several tries** (`0x7b04`): as it is, with pairs of
-  letters respelt from a table, with single letters exchanged, with doubled
-  letters made one, with neighbours swapped, and without punctuation. The
-  order decides which answer wins, oddities included: `POLITCS` counts as
-  a question's answer about litter, not its one about politics.
-  *(confirmed)*
-- **The rounds:** four, the third for double points and the fourth for
-  triple (`0x1a1e`).
-- **The question sets** are drawn from those `flags.ff` doesn't mark as
-  used (`0x2dae`). A number from 1 to 46, or to 30 for Fast Money, is drawn,
-  and the search starts at the one after it. In one game in three the set's
-  fifth question takes the first's place (`0x3215`): seen in the running
-  game too, and not on the published page.
-- **The computer's family,** on its turn in a round, gives an answer three
-  times in five: any one that isn't on the board yet, whatever its points
-  (`0x2099`). How it plays a face-off isn't read yet. It never plays Fast
-  Money, and makes an excuse instead (`0x27ef`).
-- **Random numbers** are a 16-bit formula of Lattice C's, seeded from the
-  PC's clock just before most draws (`0xbc73`).
-- **Time** is a 64 Hz clock the game sets itself (`0x793a`), not the
-  processor's speed. A family has 30 seconds for an answer in a round.
-  *(confirmed)*
-- **Sound** is the PC speaker's, played on that clock (`0x7a4b`).
-- **Text** is 9 pixels to a character, and 4 to a space, whatever the
-  font's own widths are (`0x5edd`).
-- **Two words on the command line:** `off` starts it without sound, and
-  `mono` changes the colours of its text and three strips of the board. F1
-  turns the sound on and off.
+What's still to be written up is where things are on the screen, with the
+screens, in phases 5 and 6. Text, for one, is 9 pixels to a character and 4
+to a space, whatever the font's own widths are (`0x5edd`). *(from the code)*
 
 ### What Reluva has, and what's missing
 
@@ -86,11 +59,13 @@ Each phase ends with something that runs, is tested and is committed.
    their own. *Gate:* every file reads to its end, and each picture matches
    the original's screen. How it was met:
    [TESTING.md](TESTING.md#against-the-originals-own-code).
-3. **The program, read to the end** (next): every routine of the game's 32 KB
+3. **The program, read to the end** (done): every routine of the game's 32 KB
    named, in `research/`; the rules written up in `systems/`: face-offs,
    passing and stealing, strikes, scoring, the computer's family, Fast
    Money, champions. *Gate:* no rule left that phase 4 would have to guess.
-4. **The rules, without a screen:** the answer matcher, the choice of
+   How it was met: a model of the rules plays whole games as the original's
+   own program does ([TESTING.md](TESTING.md#against-the-originals-own-code)).
+4. **The rules, without a screen** (next): the answer matcher, the choice of
    questions, random numbers, scoring and the computer's family. *Gate:*
    the matcher agrees with the original's own (see
    [Checking against the original](#checking-against-the-original)) on
@@ -106,12 +81,12 @@ Each phase ends with something that runs, is tested and is committed.
 
 ### Checking against the original
 
-- **The matcher is checked by the original's own code.** A script loads
-  the player's `menu.exe` into a bare 16-bit processor and calls the
-  matcher with any answer: thousands of calls a second, with no DOS. What
-  it said of `POLITCS` was then seen in the game itself. The rebuilt
-  matcher will be run beside it over all 760 questions, with every answer
-  misspelt in each way the matcher forgives, and in ways it doesn't.
+- **The rules are checked by the original's own code.** A script loads the
+  player's `menu.exe` into a bare 16-bit processor, with no DOS and no
+  screen, and calls the matcher with any answer, or plays whole games. The
+  pages' rules, as a model in Python, have been held against it so. The
+  engine's own will be too: its matcher over all 760 questions, with every
+  answer misspelt in each way the matcher forgives, and in ways it doesn't.
 - **The original runs here,** in DOSBox without a window, with scripted
   keys and screenshots. DOSBox is only a tool for looking; none of its
   code is read or used.
@@ -140,10 +115,6 @@ Each phase ends with something that runs, is tested and is committed.
 
 - **The matcher's oddities.** A cleaner one would be easy to write, and
   wrong. The check against the original's code is what guards this.
-- **The face-off and Fast Money are only partly known.** The face-off's
-  routine is the largest, 6 KB (`0x5f4e`), and has only been looked at from
-  outside; Fast Money (`0x231f`) hasn't been seen running yet. Both are
-  read in phase 3 before any of either is written.
 - **Only one release is at hand.** Another's `menu.exe` would likely have
   its tables at other addresses, and be refused until they're found.
 
@@ -163,3 +134,4 @@ files' hashes are in `src/engines/familyfeud/familyfeud.cpp`.
 | December 2026 | Text, tunes and tables read from `menu.exe` | The repository may hold none of a game's own |
 | December 2026 | The matcher before the screens | It's the part most easily got wrong, and can be checked whole without them |
 | December 2026 | A `menu.exe` that isn't the known release's isn't searched for its tables | With no other release at hand, a search couldn't be tested. The tables are read where the known one has them, and checked, so another's is refused rather than misread |
+| December 2026 | Every answer starts covered, in every game | The one bug found that can hang the original: marks left from the game before ([questions.md](systems/questions.md#marks-left-from-an-earlier-game)). Nobody would want it kept |

@@ -32,8 +32,7 @@ All of it at `0x2dae`, as a set is chosen:
   after it, and goes round until one has a set that isn't asked.
 - **When every set has been asked,** all of that kind are set to 0 again.
 
-The whole of how a set is drawn will be written up with the rules
-([PLAN.md](../PLAN.md#phases)).
+The whole of how a set is drawn: [questions.md](../systems/questions.md).
 
 ## In Reluva
 
@@ -48,6 +47,6 @@ The whole of how a set is drawn will be written up with the rules
   ModdingWiki's page ([listed](../REVERSE_ENGINEERING.md#sources)) agrees
   on the layout.
 - **How it was checked:** a file with one of the rounds' sets left made the
-  game ask it, in DOSBox. Fast Money hasn't been seen running.
+  game ask it, in DOSBox, and so did one with one of Fast Money's.
   `familyfeud.unit.player_files` writes one and reads it back, whole and
   damaged.

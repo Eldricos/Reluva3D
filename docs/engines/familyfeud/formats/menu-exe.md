@@ -98,7 +98,7 @@ nine of them copies of these to the byte.
 | 0x58e | Pointers to 18 texts of four letters: the same for pairs of letters |
 
 A pointer to an empty text ends each of the last two. The answer matcher
-uses them (`0x7b04`).
+uses them ([answers.md](../systems/answers.md#the-tries)).
 
 ## In Reluva
 

@@ -32,10 +32,14 @@ An answer is a pattern that a typed one is held against:
 
 - a capital is itself, and **a small letter** any one letter;
 - **`~`** parts two wordings, either of which will do;
-- **`+`** begins words that are enough by themselves.
+- **`+`** begins words that are enough by themselves;
+- **a space at the start** means the whole of what's typed has to fit.
 
-How the game holds one against the other is still to be written up
-([PLAN.md](../PLAN.md#what-the-files-show)).
+How the game holds one against the other:
+[answers.md](../systems/answers.md).
+
+Every question's answers are in falling order of points. Half of them have
+two with the same.
 
 ## Behaviour
 

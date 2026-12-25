@@ -44,10 +44,25 @@ the game's files is compared with what `reluva-tool familyfeud` does.
 | Fonts | `0x84d5` | Every character of both fonts | The same |
 | Champions | `0x47d2` | 19 files: the one at hand, and odd ones made up | The same |
 
-The rest is compared with the running game: three screenshots from DOSBox,
+The rules aren't in Reluva yet, so what's compared for them is a model of
+[their pages](README.md#this-folder), written for this and not in the
+repository:
+
+| What | The original's routine | Compared | Result |
+|---|---|---|---|
+| Whether an answer counts | `0x7b04` | 28,560 answers over all 760 questions, right, wrong and misspelt in every way it forgives: which one it is, and what's left of what was typed | The same |
+| Typing | `0x411a`, `0x439d` | 480 answers, with and without a clock, keys at random | The same |
+| Whole games | `0x02f9` | 900 sittings of one or two games, for one family and for two, with sound and without, with lists of champions and `flags.ff` files new, used up, cut short and missing, and with question files missing: 615,514 steps, and the files written | The same. In four of them the original hangs ([why](systems/questions.md#marks-left-from-an-earlier-game)), and the model does at the same step |
+
+The pictures are compared with the running game: three screenshots from DOSBox,
 of the title and of each family at its desk, are the same as the pictures
 laid out in their places, in all 103,296 pixels that a picture covers,
 colours included.
+
+One game of two families was played to its end in DOSBox, by scripted keys,
+with its questions chosen through `flags.ff`. Its scores, worked out before
+from the question files and the rules, came as expected: 92, 95, 194 and 282
+in the rounds, 251 in Fast Money, and $10,914 in the champions' list.
 
 ### What the automated checks don't cover
 
@@ -78,3 +93,4 @@ With the tools:
 |---|---|---|---|
 | 2026-12-25 | ShareData, 1987 | Linux, on a virtual screen | The list above, in the launcher, by scripted clicks and screenshots: the played copy, one without the two files play writes, and one with `qs7.ff` taken out and `logo.cut` cut short |
 | 2026-12-25 | ShareData, 1987 | Linux | The files against [the original's own code](#against-the-originals-own-code), and the list for the tools, the viewer on a virtual screen |
+| 2026-12-25 | ShareData, 1987 | Linux, the original in DOSBox | The pages' rules against [the original's own code](#against-the-originals-own-code), and one whole game of two families |

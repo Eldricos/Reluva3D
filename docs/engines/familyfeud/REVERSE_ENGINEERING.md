@@ -1,9 +1,7 @@
 # Family Feud: how it was worked out
 
 How the facts in these pages were found, so they can be checked again or
-extended. The facts themselves are on their pages, each with its source;
-the rules', whose pages aren't written yet, are in
-[PLAN.md](PLAN.md#what-the-files-show).
+extended. The facts themselves are on their pages, each with its source.
 
 ## Ground rules
 
@@ -36,13 +34,20 @@ read, and none is to be.
 
 - **Addresses** in these pages are in `menu.exe`, from the start of its
   code: 0x200 less than the place in the file.
-- **The program** was read with a disassembler. It isn't packed.
+- **The program** was read with a disassembler. It isn't packed. All of the
+  game's own code has been read ([addresses.md](research/addresses.md)).
 - **Single routines** were run by themselves, on a bare 16-bit processor
   ([Unicorn](https://www.unicorn-engine.org/)) with no DOS: the player's
   `menu.exe` is loaded, a routine is called with its arguments, and what
   it leaves in memory is read. Its calls to DOS to open and read files are
   answered from the game's folder. What was compared so is in
   [TESTING.md](TESTING.md#against-the-originals-own-code).
+- **Whole games** were played by the original's program in the same way, from
+  its start to its end, with what draws, waits and plays sound left out. A
+  script gave the keys, the answers and the clock's count for the random
+  numbers, and gave the same to a model of the rules, written from these
+  pages. Each noted what it did: every wait, tune, answer opened, change
+  of score and picture asked for, and the files written.
 - **What a game writes** was seen by comparing two folders the original had
   been played in with an untouched copy: only `flags.ff` had changed, as
   neither game got as far as its champions.
@@ -65,6 +70,6 @@ read, and none is to be.
 
 ## Working files not included
 
-The disassembly, the scripts that run the original's routines, and the
-screenshots. Any disassembler makes the first again from a copy of
+The disassembly, the scripts that run the original's routines, the model of
+the rules, and the screenshots. Any disassembler makes the first again from a copy of
 `menu.exe`.
