@@ -33,7 +33,9 @@ C++ library have pages of their own ([directx.md](directx.md),
   - the standard handles, whose output is passed on.
 
   An import nothing stands in for is bound to a function that fails the
-  run, naming it. Threads and windows aren't there yet.
+  run, naming it. Threads and windows are in the parts below, and what
+  the loader does with a module's thread-local storage in
+  [the thread's block](#the-threads-block-and-static-tls).
 - **`win32_files.cpp`: files.** The program's Windows paths become paths on
   this machine through `mapPath`, which the engine provides. These are
   stood in for:
@@ -410,8 +412,11 @@ block; only the one holding the turn runs, and the processor's context
 `useHostThreads` puts their stand-ins in place: threads, events, mutexes
 (a named one is found again by `CreateMutexA` and `OpenMutexA`; no other
 program runs, so a name the program hasn't made isn't there), semaphores,
-critical sections, the waits, thread-local storage (the TLS array at the
-block's 0xE10, as Windows 95's), `Sleep`, `ExitProcess`, and the
+critical sections, the waits, thread-local storage (`TlsAlloc`'s slots at
+the block's 0xE10, which by default the block's 0x2C points at too, a
+layout of Reluva's own: see
+[the thread's block](#the-threads-block-and-static-tls)), `Sleep`,
+`ExitProcess`, and the
 multimedia timer (`timeSetEvent`), whose callbacks run on one timer
 thread of time-critical priority, as WINMM's do. `run` runs an
 executable's entry point on the main thread until it ends the process.
@@ -431,6 +436,10 @@ executable's entry point on the main thread until it ends the process.
   `setCommandLine`);
 - zero-filled sections are left as zeros whatever raw size the file
   gives them (Watcom's linker gives one);
+- a module's thread-local storage directory is read (`PeImage::tls`), but
+  by default nothing is done with it: its index, its blocks, its TLS
+  callbacks and `DllMain`'s thread notifications are the
+  [loader's](#the-threads-block-and-static-tls), under NT's or 95's;
 - resources can be read (`findResource` in `src/common/pe.cpp`: the
   version information, for one);
 - `VirtualProtect` succeeds (every page is readable and writable);
@@ -438,6 +447,164 @@ executable's entry point on the main thread until it ends the process.
   exports' names: `src/emulation/x86/glide/glide2_x86.h` serves 3dfx's
   `glide2x.dll` so, reading the structures its arguments point at from
   guest memory ([the Glide stand-in](../graphics/glide.md)).
+
+### The thread's block and static TLS
+
+FS holds the running thread's block, the thread environment block (TEB),
+whose 0x30 points at the process's (PEB): the PE/COFF specification's
+[TLS steps][pe-tls] read the block through FS, and winternl.h's
+[TEB][teb] and [PEB][peb] give the fields named below. What the loader
+does with a module's TLS directory, and whom it tells of threads, is a
+`Win32Process::Loader`:
+
+- **`Loader{}`, the default**, is what Reluva has always done, which the
+  engine tests' records rest on: the directory is read and nothing is
+  done with it, no callback runs, and `DllMain` is told only of the
+  process's start, with `lpvReserved` 0.
+- **`Win32Process::ntLoader()`** is Windows NT's as far as Microsoft
+  documents it, every part below on, with 1088 TLS indexes.
+- **`Win32Process::windows9xLoader()`** is Windows 95 to Me's: static TLS
+  for the modules not loaded by `LoadLibraryA`, as the specification says
+  of Windows before Vista. Microsoft's pages don't say whether 95 to Me
+  did the rest (the callbacks, `DllMain` told of threads, `lpvReserved`,
+  more than 64 indexes, a last error for each thread), so it's left as
+  `Loader{}` has it *(guessed)*.
+- **`setWindowsVersion`** gives NT's for an NT version, 95's for 95 to Me,
+  and `Loader{}` for null. 2000's and XP's have 1088 indexes
+  *(inferred)*, and NT 4.0's 64 *(guessed)*: the pages give 1088 as the
+  most a process has without saying since which version.
+- **`setLoader(loader)`** gives one of the engine's own. Both are for
+  before the first module is loaded: after one, `setLoader` returns false
+  and changes nothing, and a version changes its answers but not the
+  loader, as the modules loaded already would be wrong for another. Given
+  before, a loader takes no memory, adds no function, and writes only
+  the 0x2C of the blocks there are, where its value differs.
+
+The blocks, with what each loader puts there:
+
+| Offset | Field | `Loader{}` | Under the loader's switch | Source |
+|---|---|---|---|---|
+| TEB 0x00 | the exception handlers' chain | 0xFFFFFFFF (none) | the same | unpublished: winternl.h's `TEB` keeps 0x00 to 0x2F reserved *(guessed)* |
+| TEB 0x04, 0x08 | the stack's top and bottom | the thread's | the same | unpublished *(guessed)* |
+| TEB 0x18 | the block's own address | the block's | the same | unpublished *(guessed)* |
+| TEB 0x20, 0x24 | the process's id and the thread's | 0x100; 0x104, then 4 more for each thread | the same | unpublished *(guessed)* |
+| TEB 0x2C | the TLS array | 0 without host threads; with them, each block's 0xE10, but 0 on threads that take turns | `staticTls`: the thread's array of blocks, one for each module with TLS; 0 until there's one | the specification's step 2, for x86 |
+| TEB 0x30 | `ProcessEnvironmentBlock` | the PEB | the same | `TEB` |
+| TEB 0x34 | the last error | not kept there | not kept there | unpublished, not written |
+| TEB 0xE10 | `TlsSlots[64]` | `TlsAlloc`'s slots: the host thread's, and for threads that take turns the host thread's that runs them | `tlsSlots`: the running thread's, those that take turns too | `TEB` |
+| TEB 0xF94 | `TlsExpansionSlots` | 0 | `tlsSlots`: an array for indexes 64 to 1087, made at a thread's first `TlsSetValue` of one | `TEB` |
+| PEB 0x08 | the EXE's handle | 0x400000 | the same | unpublished: `PEB`'s `Reserved3[1]` *(guessed)* |
+
+winternl.h's page warns that both structures "may be altered" in later
+versions of Windows; the offsets are 32-bit Windows'. No page of
+Microsoft's gives the fields marked unpublished; Reluva writes them as
+it always has.
+
+- **The directory** (`PeImage::tls`, `src/common/pe.cpp`), in PE32 and
+  PE32+: the template's start and end, the index's address, the
+  callbacks' list (up to 64 read), the zero fill, and the alignment that
+  bits 23:20 of its characteristics give as `IMAGE_SCN_ALIGN_*` do, 1 to
+  8192 bytes. `reluva-tool pe-info` prints it.
+  - The template is from its start up to its end, the end one past its
+    last byte *(inferred)*. The specification calls Raw Data End VA "the
+    address of the last byte of the TLS", but its zero fill is "beyond the
+    initialized data delimited by" the two, and the linkers' templates
+    read for this page are whole words from start to end: 4 bytes in a
+    32-bit DLL of MinGW's linker (binutils 2.36), 8 in a 64-bit EXE of
+    Visual C++ 14.0's, where "the last byte" would make them 5 and 9.
+- **Static TLS** (`staticTls`):
+  - After a module is relocated, its directory is read from its memory,
+    so its addresses are this load's. It's given the next index, from 0 in
+    the order loaded, written where Address of Index says.
+  - Each thread there is gets a block of it: the template copied from the
+    module's memory as it is then, then the zero fill's zeros, on the
+    directory's alignment and at least 16 bytes'. A thread made later gets
+    its blocks so too, as the specification says "the system copies all
+    of this data each time a thread is created".
+  - A thread's array has room for 64 modules; a 65th with TLS fails to
+    load, a limit of Reluva's own. A host thread's blocks are given back
+    when it's reaped; a thread that takes turns keeps its own, as it
+    keeps its stack.
+  - For a DLL that `LoadLibraryA` loads (`dynamicTls`), under NT's
+    loader, every thread there is gets a block too, as Vista's loader
+    does: before Vista, the specification says, static TLS was
+    "unreliable" in a DLL loaded so. That's Reluva's choice, as a program
+    then reads a block of its own rather than another module's. Under
+    95's, such a DLL's index is left as the file has it.
+- **TLS callbacks** (`tlsCallbacks`): each is called with the module's
+  base, the reason and 0, in the list's order, the list read from memory
+  as it is at each call, so one a callback adds is called too.
+  - The process's start (1): a DLL's in `attach`, before its `DllMain`;
+    the EXE's in `start` and `run`, before its entry point. A callback
+    that faults fails the start-up, naming its address.
+  - A thread's start (2), in the thread before its function, and its end
+    (3), after its function returns or it calls `ExitThread`: none for a
+    thread `TerminateThread` ends, nor for one still running when the
+    process ends, as `DllMain`'s page says for it. The threads told of are
+    `CreateThread`'s (and `_beginthreadex`'s, which calls it),
+    `_beginthread`'s turns, and the multimedia timer's thread, which runs
+    the program's callbacks as WINMM's own thread does; not the threads
+    of Reluva's own devices (the multimedia devices', MCI's), a choice of
+    Reluva's.
+  - The order at a thread's start: each module in the order attached
+    (the DLLs, then the EXE), its callbacks, then its `DllMain`; at its
+    end the other way round, the last attached first, `DllMain` then its
+    callbacks. Neither order, nor the callbacks' against `DllMain`, nor
+    the EXE's against the DLLs', is published: they're Reluva's choice. A
+    fault in one at a thread's start or end ends the process, naming it,
+    or for a thread that takes turns ends the thread, as a fault in its
+    function does.
+  - `DLL_PROCESS_DETACH` isn't sent, at `ExitProcess` or `FreeLibrary`,
+    to callbacks or `DllMain`: it would need the other threads stopped
+    first, and is left out.
+- **`DllMain` told of threads** (`threadNotifications`): of the threads
+  made after it was attached, in each thread, as its [page][dllmain]
+  says; one running before is told of its end, not its start, and the
+  main thread of neither. What it returns then is ignored, as the page
+  says.
+  - `DisableThreadLibraryCalls` stops them for a module, and fails (0) for
+    a module with static TLS or a handle that's no module, as
+    [its page][disablethreadlibrarycalls] says; it sets no error, as the
+    page names none. With `Loader{}` it returns 1 for any handle.
+  - One host thread at a time runs a module's start-up, callbacks or
+    thread notifications; another waits, as the page says "access to the
+    entry point is serialized by the system on a process-wide basis".
+- **`lpvReserved`** (`staticLoadReserved`): `DllMain`'s page gives "NULL
+  for dynamic loads and non-NULL for static loads", naming no value, and
+  Reluva gives 1 for a DLL not loaded by `LoadLibraryA` *(guessed)* and 0
+  for one that is.
+- **`TlsAlloc` and the slots** (`tlsSlots`), with host threads, whose
+  stand-ins they are:
+  - `TlsAlloc` gives the indexes up to the loader's count (1088 under NT
+    5, the most the [Thread Local Storage][tls] page gives a process),
+    and clears the index's slot in every thread, as
+    [its page][tlsalloc] says; an index from 64 is cleared only where a
+    thread has its expansion array.
+  - `TlsGetValue` and `TlsSetValue` use the running thread's block (FS).
+    `TlsGetValue` clears the last error when it succeeds, as
+    [its page][tlsgetvalue] says, and reads 0 for an index from 64 that
+    the thread hasn't set.
+  - Their failures set errors the pages don't name: `TlsAlloc` with none
+    left `ERROR_NO_MORE_ITEMS` (259); an index past the count, or
+    `TlsFree` of one not given, `ERROR_INVALID_PARAMETER` (87); no room
+    for an expansion array `ERROR_NOT_ENOUGH_MEMORY` (8) *(guessed)*.
+  - With `Loader{}`: 64 indexes; the slots are the host thread's, and
+    for threads that take turns the host thread's that runs them;
+    `TlsAlloc` leaves the slots as they were; and failures set no error.
+- **The last error** (`perThreadLastError`): each thread has its own, as
+  [`GetLastError`'s page][getlasterror] says, those that take turns too;
+  it's kept outside the program's memory, not at the block's 0x34. With
+  `Loader{}` there is one for the process.
+
+[pe-tls]: https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#the-tls-section
+[teb]: https://learn.microsoft.com/en-us/windows/win32/api/winternl/ns-winternl-teb
+[peb]: https://learn.microsoft.com/en-us/windows/win32/api/winternl/ns-winternl-peb
+[dllmain]: https://learn.microsoft.com/en-us/windows/win32/dlls/dllmain
+[disablethreadlibrarycalls]: https://learn.microsoft.com/en-us/windows/win32/api/libloaderapi/nf-libloaderapi-disablethreadlibrarycalls
+[tls]: https://learn.microsoft.com/en-us/windows/win32/procthread/thread-local-storage
+[tlsalloc]: https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-tlsalloc
+[tlsgetvalue]: https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-tlsgetvalue
+[getlasterror]: https://learn.microsoft.com/en-us/windows/win32/api/errhandlingapi/nf-errhandlingapi-getlasterror
 
 ### Display modes
 
@@ -561,7 +728,9 @@ What a program is told of the Windows it runs on:
   `setWindowsVersion` adds no function and takes no memory. A version
   given after a runtime is added rewrites those five variables in place,
   and null after a version puts back the values above; nothing else of
-  the program's is written.
+  the program's is written, but for the thread blocks' 0x2C where the
+  version's [loader](#the-threads-block-and-static-tls), which it sets
+  before the first module is loaded, has another value there.
 - **Under a version:**
   - `GetVersion` gives the version's packed form, as in
     [the table](#the-versions);
@@ -817,6 +986,13 @@ always at its end). Calling one names it as missing.
   `VerSetConditionMask`, its print system protocol, Windows Installer's
   property values and .NET's `PlatformID`; for 95 to Me, its Knowledge
   Base and Win32 reference of the time, read in archived copies.
+- **[The thread's block and static TLS](#the-threads-block-and-static-tls)**
+  are from the PE/COFF specification's `.tls` section, winternl.h's `TEB`
+  and `PEB` as Microsoft's pages give them, and the pages for `DllMain`,
+  `DisableThreadLibraryCalls`, Thread Local Storage, `TlsAlloc`,
+  `TlsGetValue`, `TlsSetValue`, `TlsFree` and `GetLastError`. The
+  templates' ends were read with `pe-info` from images other linkers
+  made. What they don't give is marked there.
 - **Visual C++ .NET's runtimes** are from Microsoft's C run-time library
   reference. Which names each DLL exports was checked against mingw-w64's
   lists of them (`msvcr70.def.in`, `msvcr71.def.in`). The type
@@ -914,6 +1090,29 @@ always at its end). Calling one names it as missing.
   again, and that setting one adds no function and takes no memory, the
   next function provided having the address it would have had, and with
   none every call leaving memory as it did.
+- `tests/common/windows_tls.cpp` (`common.unit.windows_tls`) checks the
+  [loader](#the-threads-block-and-static-tls) on small images it makes,
+  with a template, an index and callbacks, and code that reads its block
+  by the specification's steps. First the directory read, in PE32 and
+  PE32+, none without one or cut short. Then `Loader{}`, as the records
+  were made: the index's word left as the file has it, 0x2C 0 without
+  host threads and the block's 0xE10 with, no callback, the next block
+  where it would be without the directory, `DllMain` told of the process
+  alone with `lpvReserved` 0, `DisableThreadLibraryCalls` 1, one last
+  error, and `TlsAlloc`'s first index and its slots kept. Then the
+  choosing: each loader and version before the first module, adding
+  nothing, and neither after one. Then NT's: two modules' indexes and
+  blocks, read by the code in the interpreter, through the cache and in
+  the Jit's code; a thread's own copy of the template as it was when the
+  thread was made, on host threads and on threads that take turns; a
+  module put elsewhere than it asks; the callbacks' and `DllMain`'s order
+  at the process's start and a thread's, and at its end by returning, by
+  `ExitThread` and none by `TerminateThread`; a callback added by one,
+  and one that faults; `DisableThreadLibraryCalls`; `lpvReserved`; a DLL
+  `LoadLibraryA` loads while a thread runs; 1088 indexes, an index given
+  again reading 0 in every thread, the errors; each thread's last error.
+  Last, 95's: static TLS without callbacks, and none for `LoadLibraryA`'s
+  DLL.
 - `tests/common/msvcr7.cpp` (`common.unit.msvcr7`) checks both of Visual
   C++ .NET's runtimes: each under its own name and with its own state;
   arguments; `longjmp`, in machine code; casts to

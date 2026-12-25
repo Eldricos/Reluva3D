@@ -58,6 +58,18 @@ int cmdPeInfo(int argc, char **argv) {
                 pe.relocationCount ? " (can load at another address)" : " (fixed address)", pe.hasTls ? "yes" : "no");
     for (const std::string &o : pe.otherDirectories)
         std::printf("; %s", o.c_str());
+    if (pe.tls) {
+        const reluva::PeImage::Tls &t = *pe.tls;
+        std::printf("\nTLS template 0x%llx-0x%llx (%llu bytes), zero fill %u, alignment %u, index at 0x%llx, "
+                    "callbacks at 0x%llx:",
+                    static_cast<unsigned long long>(t.start), static_cast<unsigned long long>(t.end),
+                    static_cast<unsigned long long>(t.end - t.start), t.zeroFill, t.alignment(),
+                    static_cast<unsigned long long>(t.index), static_cast<unsigned long long>(t.callbacks));
+        for (uint64_t f : t.callbackList)
+            std::printf(" 0x%llx", static_cast<unsigned long long>(f));
+        if (t.callbackList.empty())
+            std::printf(" none");
+    }
     std::printf("\n\nsections:\n");
     for (const auto &sec : pe.sections)
         std::printf("  %-8s rva 0x%06x size 0x%06x file 0x%06x+0x%06x %s%s%s%s\n", sec.name.c_str(), sec.virtualAddress,

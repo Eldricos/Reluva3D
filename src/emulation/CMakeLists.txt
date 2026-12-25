@@ -75,6 +75,7 @@ add_library(reluva_emulation STATIC
     x86/win32_registry.cpp
     x86/win32_system.cpp
     x86/win32_threads.cpp
+    x86/win32_tls.cpp
     x86/win32_user.cpp
     x86/win32_midi.cpp
     x86/win32_mmio.cpp

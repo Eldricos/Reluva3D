@@ -172,14 +172,61 @@ public:
     /**
      * Calls its DllMain for DLL_PROCESS_ATTACH: fails (saying why) if it
      * faulted or said no. A module without an entry point needs none.
+     * Under a loader() with tlsCallbacks, its TLS callbacks are called
+     * first, and a fault in one fails it too.
      */
     Error attach(const Module &module);
     /**
      * Runs an EXE's entry point (its C runtime's start-up, which calls
      * WinMain), returning what it returns; fails if it faults, or ends the
-     * process (exitCode then holds the code it gave).
+     * process (exitCode then holds the code it gave). Under a loader() with
+     * tlsCallbacks, its TLS callbacks are called first.
      */
     Error start(const Module &exe, uint32_t &exitCode);
+
+    /**
+     * What the loader does beyond mapping a module and binding its imports,
+     * and what each thread's block (FS) holds
+     * (docs/common/x86/windows.md#the-threads-block-and-static-tls). Every
+     * part is off in Loader{}, the way Reluva has always loaded programs,
+     * which the engine tests' records rest on. The parts are independent.
+     */
+    struct Loader {
+        // A module's TLS directory, for those load() loads but through
+        // LoadLibraryA: its index written, a block made from its template
+        // for each thread, and each thread's TLS array at its block's 0x2C.
+        bool staticTls = false;
+        // The same for a DLL that LoadLibraryA loads, as Vista's loader does.
+        bool dynamicTls = false;
+        // The TLS callbacks, for the process's start and each thread's start and end.
+        bool tlsCallbacks = false;
+        // DllMain told of each thread's start and end, unless DisableThreadLibraryCalls stops it.
+        bool threadNotifications = false;
+        // DllMain's lpvReserved non-null for a DLL not loaded by LoadLibraryA.
+        bool staticLoadReserved = false;
+        // TlsAlloc clears the index's slot in every thread; TlsGetValue and
+        // TlsSetValue use the running thread's block (FS); failures set the last error.
+        bool tlsSlots = false;
+        // Each thread its own last error.
+        bool perThreadLastError = false;
+        // How many indexes TlsAlloc gives, 64 to 1088: those from 64 in the
+        // TlsExpansionSlots array at the block's 0xF94.
+        uint32_t tlsIndexes = 64;
+        bool operator==(const Loader &) const = default;
+    };
+    /** Windows NT's, as far as Microsoft documents it, with Vista's TLS for DLLs LoadLibraryA loads; 1088 indexes. */
+    static Loader ntLoader();
+    /** Windows 95 to Me's, as far as Microsoft documents it: static TLS, not for DLLs LoadLibraryA loads. */
+    static Loader windows9xLoader();
+    /**
+     * Has modules loaded as `loader` says. It's for before the first is
+     * loaded, as those loaded already would be wrong for it;
+     * setWindowsVersion() gives its version's loader the same way.
+     * @return False, changing nothing, once a module has been loaded.
+     */
+    bool setLoader(const Loader &loader);
+    /** The loader setLoader() gave; Loader{} if none. */
+    const Loader &loader() const { return _loader; }
     /** The module of that name (ignoring case, and ".dll" if it has no extension), or null. */
     const Module *module(const std::string &name) const;
     /** The module loaded at `base`, or null. */
@@ -335,8 +382,10 @@ public:
      * Windows XP's, which the engine tests' records rest on
      * (docs/common/x86/windows.md#windows-versions). It adds no function
      * and takes no memory; a version, or null after one, rewrites only
-     * those variables. It's for before the program runs; the version must
-     * outlive the process.
+     * those variables. Before the first module is loaded it also sets the
+     * loader (setLoader()): ntLoader() for NT, windows9xLoader() for 95 to
+     * Me, Loader{} for null; after, the loader stays as it was. It's for
+     * before the program runs; the version must outlive the process.
      */
     void setWindowsVersion(const WindowsVersion *version);
     /** The version setWindowsVersion() gave; null for the answer Reluva has always given. */
@@ -559,14 +608,20 @@ public:
         // Notified when its turn comes (one each, so a change of thread
         // wakes only the host thread whose turn it is).
         std::condition_variable turn;
+        uint32_t lastError = 0; // its own while another runs (Loader::perThreadLastError)
+        bool notifies = false;  // the modules are told of its start and end
     };
     /**
      * A thread running `body` (which calls into the emulated code), with a
      * stack and information block of its own; suspended if asked. Threads
      * that have finished give back their memory here.
      * @param name For logs.
+     * @param notifies Whether the modules are told of its start and end
+     *        (its TLS callbacks and DllMain, under a loader() that has
+     *        them): for the program's threads, not those a stand-in runs.
      */
-    std::shared_ptr<Thread> createThread(std::function<uint32_t()> body, bool suspended, std::string name);
+    std::shared_ptr<Thread> createThread(std::function<uint32_t()> body, bool suspended, std::string name,
+                                         bool notifies = false);
     /** Takes one from the thread's suspend count. */
     void resumeThread(Thread &t);
     /** The thread running, or null if none runs on a host thread. */
@@ -965,6 +1020,8 @@ private:
         Cpu::Context context;
         uint32_t wakeAt = 0; // in milliseconds()
         bool finished = false;
+        uint32_t lastError = 0; // as Thread's
+        bool detached = false;  // its end told to the modules already
     };
     std::vector<TurnThread> _turnThreads;
     int _current = -1;          // the thread running (-1: the main one)
@@ -1300,6 +1357,57 @@ private:
     uint32_t runTimers();
     uint32_t _nextThreadId = 0x104;
     std::vector<bool> _tlsUsed = std::vector<bool>(64);
+
+    // The loader (win32_tls.cpp).
+    Loader _loader;
+    bool _dynamicLoad = false; // LoadLibraryA's load and start-up under way
+    struct TlsModule {
+        const Module *module = nullptr;
+        uint32_t start = 0; // the template, relocated
+        uint32_t size = 0;
+        uint32_t zeroFill = 0;
+        uint32_t alignment = 16;
+    };
+    std::vector<TlsModule> _tlsModules; // by TLS index, in load order
+    struct ThreadTls {
+        uint32_t array = 0;           // TEB+0x2C's, a block for each TLS index
+        std::vector<uint32_t> blocks; // by TLS index
+        uint32_t expansion = 0;       // TEB+0xF94's, TlsAlloc's slots from 64
+    };
+    std::map<uint32_t, ThreadTls> _threadTls; // by thread block
+    // Those told of threads' starts and ends, in the order they were
+    // started: the DLLs attached, then the EXE, whose entry point isn't a DllMain.
+    struct Attached {
+        const Module *module = nullptr;
+        bool dllMain = false;
+    };
+    std::vector<Attached> _attached;
+    std::set<uint32_t> _threadCallsOff; // DisableThreadLibraryCalls' modules
+    uint32_t _loaderOwner = 0;          // the host thread in a module's start-up or end, by id
+    int _loaderDepth = 0;
+    uint32_t _threadStarts = 0; // the native a turn thread starts at, to tell the modules
+    // A module's TLS index and each thread's block of it, as it's loaded.
+    Error setUpTls(const Module &m);
+    // The blocks of every TLS module for a thread that hasn't them; false
+    // if there's no room.
+    bool giveTlsBlocks(uint32_t tib);
+    void freeTls(uint32_t tib);
+    // What a thread's block holds at 0x2C under the loader.
+    uint32_t tlsPointer(uint32_t tib) const;
+    // The address of a thread's slot for a TlsAlloc index; 0 if it has none
+    // (an expansion slot not made yet, unless `make`).
+    uint32_t tlsSlot(uint32_t tib, uint32_t index, bool make);
+    // The live threads' blocks: the main thread's first.
+    std::vector<uint32_t> threadBlocks() const;
+    // A module's TLS callbacks, in the list's order, as the list is when each is called.
+    Error tlsCallbacks(const Module &m, uint32_t reason);
+    void noteAttached(const Module &m, bool dllMain);
+    // The running thread's start (2) or end (3), told to the modules attached.
+    Error notifyThread(uint32_t reason);
+    // One host thread at a time in the modules' start-ups and ends, as
+    // Windows serializes them; false if the process is ending.
+    bool enterLoader();
+    void leaveLoader();
 };
 
 } // namespace reluva::x86

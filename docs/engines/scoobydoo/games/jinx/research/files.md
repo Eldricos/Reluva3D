@@ -54,6 +54,11 @@ and no string in it names them.
 - PE, i386, 5 sections (`.text`, `.rdata`, `.data`, `.tls`, `.rsrc`),
   image base `0x400000`, entry `0x46b211`, linked 2001-09-19 20:49:44.
   Microsoft C++ (RTTI type names `.?AV...@@`).
+- Its `.tls` section is, by its name, static thread-local storage
+  *(inferred)*. Reluva runs the game with its default loader, which the
+  tests' records of it are made with: that leaves a TLS directory as the
+  file has it, no index written, no block made, no callback run
+  ([the thread's block](../../../../../common/x86/windows.md#the-threads-block-and-static-tls)).
 - Imports: KERNEL32 (106 functions), USER32 (72), GDI32 (21), MSVFW32
   (`DrawDibOpen`, `DrawDibDraw`, `DrawDibClose`, `DrawDibSetPalette`,
   `MCIWndRegisterClass`), WINMM (`timeGetTime`). ADVAPI32, SHELL32,

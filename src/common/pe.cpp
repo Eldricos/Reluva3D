@@ -37,6 +37,11 @@ const char *const kDirectories[16] = {"export", "import",       "resource",  "ex
 
 } // namespace
 
+uint32_t PeImage::Tls::alignment() const {
+    const uint32_t n = (characteristics >> 20) & 0xf;
+    return n >= 1 && n <= 14 ? 1u << (n - 1) : 0;
+}
+
 int64_t PeImage::fileOffset(uint32_t rva) const {
     if (rva < headersSize)
         return rva;
@@ -189,6 +194,34 @@ Error parsePe(const std::vector<uint8_t> &file, PeImage &out) {
         }
     }
     out.hasTls = dir(9).first != 0;
+    // Thread-local storage: four VAs (eight bytes each in PE32+), the zero
+    // fill's size and the characteristics; the callbacks' list ends in 0.
+    if (const auto [rva, size] = dir(9); rva && at(rva) >= 0) {
+        (void)size;
+        const auto t = size_t(at(rva));
+        const size_t word = out.pe32Plus ? 8 : 4;
+        const auto va = [&](size_t p) { return out.pe32Plus ? r.u64(p) : r.u32(p); };
+        if (r.ok(t, 4 * word + 8)) {
+            PeImage::Tls tls;
+            tls.directoryRva = rva;
+            tls.start = va(t);
+            tls.end = va(t + word);
+            tls.index = va(t + 2 * word);
+            tls.callbacks = va(t + 3 * word);
+            tls.zeroFill = r.u32(t + 4 * word);
+            tls.characteristics = r.u32(t + 4 * word + 4);
+            const uint64_t list = tls.callbacks - out.imageBase;
+            if (tls.callbacks >= out.imageBase && list < 0x100000000ull)
+                if (const int64_t l = at(uint32_t(list)); l >= 0)
+                    for (size_t k = 0; k < 64 && r.ok(size_t(l) + k * word, word); ++k) {
+                        const uint64_t f = va(size_t(l) + k * word);
+                        if (!f)
+                            break;
+                        tls.callbackList.push_back(f);
+                    }
+            out.tls = std::move(tls);
+        }
+    }
     out.resourceRva = dir(2).first;
     out.resourceSize = dir(2).second;
     for (int i = 0; i < int(dirCount); ++i)

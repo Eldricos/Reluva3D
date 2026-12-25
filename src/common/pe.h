@@ -7,6 +7,7 @@
 
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -71,11 +72,30 @@ struct PeImage {
 
     uint32_t relocationCount = 0;      // base relocations (to load it at another address)
     std::vector<uint32_t> relocations; // the RVAs of the 32-bit ones (HIGHLOW), which are all a PE32 has
-    bool hasTls = false;               // thread-local storage callbacks
+    bool hasTls = false;               // a thread-local storage directory is named (tls: its contents)
     // the resource directory
     uint32_t resourceRva = 0;
     uint32_t resourceSize = 0;
     std::vector<std::string> otherDirectories; // data directories present besides those above
+
+    /**
+     * The thread-local storage directory (the specification's ".tls
+     * Section"), as the file has it: its addresses are VAs for the image
+     * at imageBase, which the loader relocates.
+     */
+    struct Tls {
+        uint32_t directoryRva = 0;
+        uint64_t start = 0;     // Raw Data Start VA: the template each thread's block starts as a copy of
+        uint64_t end = 0;       // Raw Data End VA: where the template ends (windows.md has why it's one past)
+        uint64_t index = 0;     // Address of Index: where the loader writes the module's TLS index
+        uint64_t callbacks = 0; // Address of Callbacks: a list of VAs, ending in 0
+        uint32_t zeroFill = 0;  // bytes of zeros after the template
+        uint32_t characteristics = 0;
+        std::vector<uint64_t> callbackList; // the list's VAs, as the file has them; at most 64
+        /** The block's alignment, in bytes, by bits 23:20 as IMAGE_SCN_ALIGN_* gives it; 0 if they give none. */
+        uint32_t alignment() const;
+    };
+    std::optional<Tls> tls; // none without a directory, or if it isn't all in the file
 
     /** The file offset of an RVA, or -1 if it's in no section's file data. */
     int64_t fileOffset(uint32_t rva) const;

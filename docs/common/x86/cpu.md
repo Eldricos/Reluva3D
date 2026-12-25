@@ -17,7 +17,8 @@ for the cache's blocks is [jit.md](jit.md). 16-bit code runs on
   instructions), the Pentium Pro's `CMOVcc`, `CPUID` (it reports a
   Pentium, or a [profile's](cpu-profiles.md) processor; see below) and
   the FS segment
-  (Windows' thread information block). The segment registers hold their
+  (Windows' thread information block, which
+  [the thread's block](windows.md#the-threads-block-and-static-tls) lays out). The segment registers hold their
   selectors and are pushed, popped and moved, but the model is flat. Its memory is one flat arena from
   address 0 whose first page faults, so null pointers are caught. Faults
   (bad memory, division by zero, an instruction not implemented) end the

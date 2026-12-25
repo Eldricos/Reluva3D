@@ -13,6 +13,7 @@
 #include <cctype>
 #include <chrono>
 #include <cstring>
+#include <utility>
 #include <vector>
 
 namespace reluva::x86 {
@@ -270,6 +271,22 @@ uint32_t Win32Process::startThread(uint32_t start, uint32_t arg) {
     t.context.reg[Cpu::ESP] = top - 16 - 8;
     _cpu.write32(top - 16 - 8, _threadReturn); // its function returns to the end of the thread
     _cpu.write32(top - 16 - 4, arg);
+    if (_loader.tlsCallbacks || _loader.threadNotifications) {
+        // It starts at a native that tells the modules, in the thread,
+        // and returns into its function.
+        if (!_threadStarts)
+            _threadStarts = _cpu.addNative("thread starts", [this](Cpu &c) {
+                if (Error e = notifyThread(2)) // DLL_THREAD_ATTACH
+                    c.abort(e.message);
+                return 0u;
+            });
+        t.context.eip = _threadStarts;
+        t.context.reg[Cpu::ESP] = top - 16 - 12;
+        _cpu.write32(top - 16 - 12, start);
+    }
+    // With no room for its blocks it still runs: what reads them faults, naming where.
+    if (_loader.staticTls)
+        giveTlsBlocks(tib);
     t.context.fpu.control = 0x027f;
     t.wakeAt = milliseconds();
     _turnThreads.push_back(t);
@@ -283,12 +300,19 @@ void Win32Process::runThreads() {
         if (_turnThreads[i].finished || int32_t(milliseconds() - _turnThreads[i].wakeAt) < 0)
             continue;
         const Cpu::Context main = _cpu.context();
+        const uint32_t mainError = _lastError;
+        if (_loader.perThreadLastError)
+            _lastError = _turnThreads[i].lastError;
         _current = int(i);
         _cpu.setContext(_turnThreads[i].context);
         const Error e = _cpu.resume();
         _turnThreads[i].context = _cpu.context();
         _current = -1;
         _cpu.setContext(main);
+        if (_loader.perThreadLastError) {
+            _turnThreads[i].lastError = _lastError;
+            _lastError = mainError;
+        }
         if (e) {
             _turnThreads[i].finished = true;
             if (output)
@@ -303,6 +327,11 @@ void Win32Process::threadSleep(uint32_t ms) {
 }
 
 void Win32Process::threadEnd() {
+    if ((_loader.tlsCallbacks || _loader.threadNotifications) && !_turnThreads[size_t(_current)].detached) {
+        _turnThreads[size_t(_current)].detached = true;
+        if (Error e = notifyThread(3)) // DLL_THREAD_DETACH
+            _cpu.abort(e.message);
+    }
     _turnThreads[size_t(_current)].finished = true;
     _cpu.yield();
 }
@@ -363,9 +392,13 @@ const Win32Process::Module *Win32Process::loadFromDisk(const std::string &name) 
     std::fclose(f);
     const Module *m = nullptr;
     const std::string fileName = path.substr(path.rfind('\\') + 1);
-    if (load(fileName, bytes, m) || !m)
+    const bool wasDynamic = std::exchange(_dynamicLoad, true);
+    const Error loaded = load(fileName, bytes, m);
+    Error e = loaded || !m ? Error::success() : attach(*m);
+    _dynamicLoad = wasDynamic;
+    if (loaded || !m)
         return nullptr;
-    if (Error e = attach(*m)) {
+    if (e) {
         if (output)
             output("LoadLibraryA: " + e.message + "\n");
         return nullptr;
@@ -452,6 +485,11 @@ void Win32Process::setWindowsVersion(const WindowsVersion *version) {
     if (version == _windowsVersion)
         return;
     _windowsVersion = version;
+    // The loader of NT 4.0's time had TLS_MINIMUM_AVAILABLE's 64 indexes alone (windows.md).
+    Loader loader = !version ? Loader{} : version->nt() ? ntLoader() : windows9xLoader();
+    if (version && version->nt() && version->major < 5)
+        loader.tlsIndexes = 64;
+    setLoader(loader);
     for (const std::function<void()> &update : _windowsFollowers)
         update();
 }
@@ -644,6 +682,10 @@ Error Win32Process::load(const std::string &name, const std::vector<uint8_t> &fi
             if (f.iatRva + 4 <= size)
                 _cpu.write32(base + f.iatRva, bind(dll.name, f.name, f.ordinal));
     m->entry = pe.entryPoint ? base + pe.entryPoint : 0;
+    if (Error e = setUpTls(*m); e) {
+        _arena->free(base);
+        return e;
+    }
     _modules.push_back(std::move(m));
     out = _modules.back().get();
     if (moduleLoaded)
@@ -669,7 +711,10 @@ Error Win32Process::start(const Module &exe, uint32_t &exitCode) {
         suspensionCheckpoint();
         return true;
     });
-    const Error e = _cpu.call(exe.entry, {}, exitCode);
+    Error e = tlsCallbacks(exe, 1); // DLL_PROCESS_ATTACH
+    noteAttached(exe, false);
+    if (!e)
+        e = _cpu.call(exe.entry, {}, exitCode);
     _cpu.setSlice(0, nullptr);
     closeSuspension();
     if (e)
@@ -678,14 +723,27 @@ Error Win32Process::start(const Module &exe, uint32_t &exitCode) {
 }
 
 Error Win32Process::attach(const Module &m) {
-    if (!m.entry)
+    if (!enterLoader())
+        return Error::fail(m.name + "'s start-up didn't run: the process is ending");
+    const Error e = [&] {
+        if (Error callbacks = tlsCallbacks(m, 1 /* DLL_PROCESS_ATTACH */))
+            return Error::fail(m.name + "'s start-up failed: " + callbacks.message);
+        if (!m.entry) {
+            noteAttached(m, false);
+            return Error::success();
+        }
+        // lpvReserved: null for LoadLibrary's loads, else not (any value: what isn't is unpublished).
+        const uint32_t reserved = _loader.staticLoadReserved && !_dynamicLoad ? 1 : 0;
+        uint32_t result = 0;
+        if (Error call = _cpu.call(m.entry, {m.base, 1 /* DLL_PROCESS_ATTACH */, reserved}, result); call)
+            return Error::fail(m.name + "'s start-up failed: " + call.message);
+        if (!result)
+            return Error::fail(m.name + "'s start-up refused to load");
+        noteAttached(m, true);
         return Error::success();
-    uint32_t result = 0;
-    if (Error e = _cpu.call(m.entry, {m.base, 1 /* DLL_PROCESS_ATTACH */, 0}, result); e)
-        return Error::fail(m.name + "'s start-up failed: " + e.message);
-    if (!result)
-        return Error::fail(m.name + "'s start-up refused to load");
-    return Error::success();
+    }();
+    leaveLoader();
+    return e;
 }
 
 // KERNEL32's stand-ins.
@@ -996,7 +1054,25 @@ void Win32Process::addStandIns() {
         return 0u;
     });
     stdcall(k, "FreeLibrary", 1, [](Cpu &) { return 1u; });
-    stdcall(k, "DisableThreadLibraryCalls", 1, [](Cpu &) { return 1u; });
+    // DisableThreadLibraryCalls: under the loader's notifications, it
+    // fails for a module with static TLS and a handle that's none.
+    stdcall(k, "DisableThreadLibraryCalls", 1, [this](Cpu &c) {
+        if (!_loader.threadNotifications)
+            return 1u;
+        const uint32_t handle = c.arg(0);
+        const Module *m = moduleAt(handle);
+        if (!m) {
+            const uint32_t i = (handle - kKernel32Handle) / 0x1000;
+            return handle >= kKernel32Handle && (handle - kKernel32Handle) % 0x1000 == 0 && i <= _standInDlls.size()
+                       ? 1u
+                       : 0u;
+        }
+        for (const TlsModule &t : _tlsModules)
+            if (t.module == m)
+                return 0u;
+        _threadCallsOff.insert(handle);
+        return 1u;
+    });
     stdcall(k, "GetCurrentProcess", 0, [](Cpu &) { return 0xffffffffu; });
     stdcall(k, "GetCurrentProcessId", 0, [](Cpu &) { return 0x100u; });
     // OpenProcess(access, inherit, id): the program's own process is the

@@ -53,7 +53,8 @@ void Win32Process::useHostThreads() {
     if (_hostThreads)
         return;
     _hostThreads = true;
-    _cpu.write32(_tib + 0x2c, _tib + 0xe10); // the TLS array (as Windows 95's)
+    if (!_loader.staticTls)
+        _cpu.write32(_tib + 0x2c, _tib + 0xe10); // the TlsAlloc slots, as the TLS array (Reluva's own layout)
     addThreadStandIns();
 }
 
@@ -67,7 +68,8 @@ uint32_t Win32Process::allocTib(uint32_t stackTop, uint32_t stackBottom, uint32_
     _cpu.write32(tib + 0x18, tib);
     _cpu.write32(tib + 0x20, 0x100); // process id
     _cpu.write32(tib + 0x24, id);
-    _cpu.write32(tib + 0x2c, tib + 0xe10); // the TLS array (as Windows 95's)
+    if (!_loader.staticTls)
+        _cpu.write32(tib + 0x2c, tib + 0xe10); // the TlsAlloc slots, as the TLS array (Reluva's own layout)
     _cpu.write32(tib + 0x30, _peb);
     return tib;
 }
@@ -90,13 +92,14 @@ bool Win32Process::setHostEvent(uint32_t handle) {
 }
 
 std::shared_ptr<Win32Process::Thread> Win32Process::createThread(std::function<uint32_t()> body, bool suspended,
-                                                                 std::string name) {
+                                                                 std::string name, bool notifies) {
     // Threads that have ended give back their host thread and memory.
     for (auto it = _threads.begin(); it != _threads.end();) {
         Thread &old = **it;
         if (old.finished && old.host.joinable()) {
             old.host.join();
             _arena->free(old.stackTop - kThreadStack);
+            freeTls(old.tib);
             _arena->free(old.tib);
             it = _threads.erase(it);
         } else {
@@ -108,18 +111,26 @@ std::shared_ptr<Win32Process::Thread> Win32Process::createThread(std::function<u
     t->name = std::move(name);
     t->body = std::move(body);
     t->suspendCount = suspended ? 1 : 0;
+    t->notifies = notifies;
     const uint32_t stack = _arena->alloc(kThreadStack, 0x10000);
     t->stackTop = stack + kThreadStack;
     t->tib = allocTib(t->stackTop, stack, t->id);
     t->context.reg[Cpu::ESP] = t->stackTop - 16;
     t->context.fsBase = t->tib;
     t->context.sreg = _cpu.sreg;
+    if (_loader.staticTls && !giveTlsBlocks(t->tib)) {
+        freeTls(t->tib);
+        _arena->free(stack);
+        _arena->free(t->tib);
+        return nullptr;
+    }
     try {
         _threads.push_back(t);
         t->host = std::thread([this, t] { runThread(t); });
     } catch (...) {
         if (!_threads.empty() && _threads.back() == t)
             _threads.pop_back();
+        freeTls(t->tib);
         _arena->free(stack);
         _arena->free(t->tib);
         return nullptr;
@@ -136,12 +147,31 @@ void Win32Process::runThread(std::shared_ptr<Thread> t) {
     std::unique_lock<std::mutex> lock(_mutex);
     t->turn.wait(lock, [&] { return _running == t.get(); });
     _cpu.loadContext(t->context);
+    if (_loader.perThreadLastError)
+        _lastError = t->lastError;
     t->started = true;
     uint32_t code = 0;
     if (!_exiting && !t->terminate) {
         lock.unlock();
         try {
-            code = t->body();
+            // The modules are told in the thread: of its start, and of its
+            // end unless it was terminated, the process is ending, or it
+            // faulted (which ends the process), as DllMain's page has it.
+            auto told = [this, &t](uint32_t reason) {
+                if (_exiting || t->terminate)
+                    return false;
+                if (Error e = notifyThread(reason)) {
+                    _failure = "thread " + std::to_string(t->id) + ": " + e.message;
+                    _exiting = true;
+                    return false;
+                }
+                return true;
+            };
+            const bool tells = t->notifies && (_loader.tlsCallbacks || _loader.threadNotifications);
+            if (!tells || told(2)) // DLL_THREAD_ATTACH
+                code = t->body();
+            if (tells)
+                told(3); // DLL_THREAD_DETACH
         } catch (...) {
             _failure = "Unexpected host exception in guest thread.";
             _exiting = true;
@@ -212,6 +242,8 @@ bool Win32Process::schedule(std::unique_lock<std::mutex> &lock) {
         return true;
     if (!self->finished)
         self->context = _cpu.saveContext();
+    if (_loader.perThreadLastError)
+        self->lastError = _lastError;
     self->instructions += _cpu.executed() - _turnStart;
     _turnStart = _cpu.executed();
     _running = next;
@@ -220,6 +252,8 @@ bool Win32Process::schedule(std::unique_lock<std::mutex> &lock) {
         return false;
     self->turn.wait(lock, [&] { return _running == self; });
     _cpu.loadContext(self->context);
+    if (_loader.perThreadLastError)
+        _lastError = self->lastError;
     return true;
 }
 
@@ -301,10 +335,14 @@ void Win32Process::exitAll(std::unique_lock<std::mutex> &lock) {
         t->suspendCount = 0;
         Thread *self = _running;
         self->context = _cpu.saveContext();
+        if (_loader.perThreadLastError)
+            self->lastError = _lastError;
         _running = t.get();
         t->turn.notify_one();
         self->turn.wait(lock, [&] { return _running == self; });
         _cpu.loadContext(self->context);
+        if (_loader.perThreadLastError)
+            _lastError = self->lastError;
     }
 }
 
@@ -330,7 +368,10 @@ Error Win32Process::run(const Module &exe, uint32_t &exitCode) {
     });
     _cpu.stopMessage = "the process is ending";
     uint32_t result = 0;
-    Error e = _cpu.call(exe.entry, {}, result);
+    Error e = tlsCallbacks(exe, 1); // DLL_PROCESS_ATTACH
+    noteAttached(exe, false);
+    if (!e)
+        e = _cpu.call(exe.entry, {}, result);
     {
         std::unique_lock<std::mutex> lock(_mutex);
         const bool ended = _exiting;
@@ -439,7 +480,7 @@ void Win32Process::addThreadStandIns() {
                 }
                 return result;
             },
-            (c.arg(4) & 4) != 0, "thread");
+            (c.arg(4) & 4) != 0, "thread", true);
         if (!t) {
             _lastError = 8; // ERROR_NOT_ENOUGH_MEMORY
             return 0u;
@@ -805,29 +846,60 @@ void Win32Process::addThreadStandIns() {
         return 0u;
     });
 
-    // Thread-local storage: 64 slots in each thread's information block.
+    // Thread-local storage: 64 slots in each thread's information block;
+    // under the loader's tlsSlots, up to 1088 (those from 64 in an array of
+    // the block's), cleared in every thread when the index is given, and the
+    // errors set (their codes guessed: the pages name none).
+    constexpr uint32_t kInvalidParameter = 87;
     auto tib = [this]() { return _running ? _running->tib : _tib; };
-    stdcall(k, "TlsAlloc", 0, [this](Cpu &) {
+    stdcall(k, "TlsAlloc", 0, [this](Cpu &c) {
         for (size_t i = 0; i < _tlsUsed.size(); ++i)
             if (!_tlsUsed[i]) {
                 _tlsUsed[i] = true;
+                if (_loader.tlsSlots)
+                    for (uint32_t block : threadBlocks())
+                        if (const uint32_t slot = tlsSlot(block, uint32_t(i), false))
+                            c.write32(slot, 0);
                 return uint32_t(i);
             }
+        if (_loader.tlsSlots)
+            _lastError = 259; // ERROR_NO_MORE_ITEMS
         return 0xffffffffu;
     });
     stdcall(k, "TlsFree", 1, [this](Cpu &c) {
-        if (c.arg(0) >= _tlsUsed.size())
+        if (c.arg(0) >= _tlsUsed.size() || (_loader.tlsSlots && !_tlsUsed[c.arg(0)])) {
+            if (_loader.tlsSlots)
+                _lastError = kInvalidParameter;
             return 0u;
+        }
         _tlsUsed[c.arg(0)] = false;
         return 1u;
     });
     stdcall(k, "TlsGetValue", 1, [this, tib](Cpu &c) {
+        if (_loader.tlsSlots) {
+            if (c.arg(0) >= _tlsUsed.size()) {
+                _lastError = kInvalidParameter;
+                return 0u;
+            }
+            _lastError = 0;
+            const uint32_t slot = tlsSlot(c.fsBase, c.arg(0), false);
+            return slot ? c.read32(slot) : 0u;
+        }
         if (c.arg(0) >= 64)
             return 0u;
         _lastError = 0;
         return c.read32(tib() + 0xe10 + 4 * c.arg(0));
     });
-    stdcall(k, "TlsSetValue", 2, [tib](Cpu &c) {
+    stdcall(k, "TlsSetValue", 2, [this, tib](Cpu &c) {
+        if (_loader.tlsSlots) {
+            const uint32_t slot = c.arg(0) < _tlsUsed.size() ? tlsSlot(c.fsBase, c.arg(0), true) : 0;
+            if (!slot) {
+                _lastError = c.arg(0) < _tlsUsed.size() ? 8u : kInvalidParameter; // ERROR_NOT_ENOUGH_MEMORY
+                return 0u;
+            }
+            c.write32(slot, c.arg(1));
+            return 1u;
+        }
         if (c.arg(0) >= 64)
             return 0u;
         c.write32(tib() + 0xe10 + 4 * c.arg(0), c.arg(1));
@@ -848,7 +920,8 @@ void Win32Process::addThreadStandIns() {
         const uint32_t id = _nextTimer++;
         _timers[id] = t;
         if (!_timerThread) {
-            _timerThread = createThread([this] { return runTimers(); }, false, "timer");
+            // WINMM's thread is one of the program's own, the modules told of it.
+            _timerThread = createThread([this] { return runTimers(); }, false, "timer", true);
             if (!_timerThread) {
                 _timers.erase(id);
                 return 0u;
