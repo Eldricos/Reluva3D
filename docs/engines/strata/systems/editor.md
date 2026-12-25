@@ -70,6 +70,36 @@ splits the wall under it in the others. Delete deletes what's selected:
 a vertex between two walls joins them; a sector inside another becomes a
 solid pillar of the outer one's wall texture.
 
+### Copying and pasting sectors
+
+Ctrl+Shift+C, in Sectors mode, copies the selected sectors with their
+walls, their corners and the things standing in them; Ctrl+Shift+V
+pastes them at the mouse (at the middle of the view when the mouse is
+off the map), and selects them. They're moved by whole grid steps, so
+what was on the grid stays on it. This is apart from Ctrl+C and Ctrl+V,
+which copy settings ([The panel](#the-panel)).
+
+A paste is joined to what it touches as a drop is
+([Joining what's dropped](#joining-whats-dropped)), and its walls that
+lie over a sector open onto it, as a sector drawn there would: a crate
+pasted in a room is a platform in it. One that would cross a wall, or
+cover a wall or a whole sector, is refused, saying why.
+
+- **What's copied:** an opening onto a sector not copied becomes a solid
+  wall, keeping the side facing the copy, with the *new sector* walls'
+  texture where that side has none. Its other side's textures (a door's
+  face, seen from the room it opens onto) aren't kept: a door pasted on
+  its own keeps its special, but needs **Door** again for its face.
+- **Tags:** a tag a copied sector has gets a number no tag in the map
+  has, and the copied walls naming it follow, so a copied lift or door
+  with its switch works by itself, not with the one it was copied from;
+  so does a copied teleport destination's tag, with the teleporters
+  naming it. A tag naming a sector that wasn't copied is kept: a copied
+  switch works what it worked.
+- **Messages:** a copied terminal or message wall shows the same text:
+  the map's message with that text, or a message added at the end. One
+  naming no message shows none.
+
 ### The panel
 
 What's selected, to change: a vertex's place; a wall's sides and

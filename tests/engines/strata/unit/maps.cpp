@@ -346,6 +346,131 @@ void testJoining(const std::filesystem::path &) {
     CHECK(over.walls.size() == 8 && over.sectors.size() == 2);
 }
 
+// Copied sectors keep their walls, things and messages, an opening onto what isn't copied made solid; pasted,
+// they join what they touch, their own tags renumbered and the others kept; a paste that would cross or cover
+// what's there is refused, and one inside a room opens onto it.
+void testCopyPaste(const std::filesystem::path &) {
+    Kit k;
+    std::string error;
+    const int wall = k.textures.find("SUPPORT");
+    Level level;
+    const int a = edit::drawRectangle(level, {0, 0}, {256, 256}, k.style(), error);
+    const int lift = edit::drawRectangle(level, {64, 64}, {128, 128}, k.style(64), error);
+    const int b = edit::drawRectangle(level, {256, 64}, {384, 192}, k.style(), error);
+    edit::makeLift(level, lift, k.textures);
+    const int liftTag = level.sectors[size_t(lift)].tag;
+    level.sectors[size_t(b)].tag = 7;
+    level.info.messages = {"one", "two"};
+    for (Wall &w : level.walls) {
+        // A switch on A's west wall raising B; a teleporter in A's opening onto B.
+        if (level.start(w).x == 0 && level.end(w).x == 0) {
+            w.special = lineSpecialId("floor_raise_switch");
+            w.tag = 7;
+        }
+        if (w.twoSided() && level.start(w).x == 256) {
+            w.special = lineSpecialId("teleport");
+            w.tag = 3;
+        }
+    }
+    level.things.push_back({"player1", {32, 32}, 0, thingflag::kAllSkills, 0});
+    level.things.push_back({"terminal", {200, 200}, 0, thingflag::kAllSkills, 2});
+    level.things.push_back({"teleport_dest", {32, 200}, 0, thingflag::kAllSkills, 3});
+    level.things.push_back({"grunt", {320, 128}, 0, thingflag::kAllSkills, 0});
+    level.rebuild();
+
+    const Level copy = edit::copySectors(level, {lift, a}, k.things, wall);
+    CHECK(copy.sectors.size() == 2 && copy.walls.size() == 10 && copy.vertices.size() == 10);
+    CHECK(countTwoSided(copy) == 4);
+    CHECK(copy.things.size() == 3);
+    CHECK(copy.info.messages == std::vector<std::string>({"two"}));
+    for (const Thing &t : copy.things)
+        if (t.type == "terminal")
+            CHECK(t.tag == 1);
+    int solid = 0;
+    for (const Wall &w : copy.walls)
+        if (copy.start(w).x == 256 && copy.end(w).x == 256 && std::min(copy.start(w).y, copy.end(w).y) == 64) {
+            ++solid;
+            CHECK(!w.twoSided() && w.front == 0 && w.frontSide.middle == wall);
+            CHECK(w.special == lineSpecialId("teleport") && w.tag == 3);
+        }
+    CHECK(solid == 1);
+    CHECK(facesRight(copy));
+
+    // Pasted north of A: back to back with A's north wall, an opening; the lift and its walls get a tag of their
+    // own, as does the teleport destination with its teleporter; the switch still raises B; the terminal shows
+    // the map's "two".
+    const size_t walls = level.walls.size();
+    const int openings = countTwoSided(level);
+    edit::Joined joined;
+    const std::vector<int> made = edit::pasteSectors(level, copy, {0, 256}, k.things, error, &joined);
+    CHECK(made == std::vector<int>({3, 4}));
+    CHECK(joined.openings == 1 && joined.vertices == 2);
+    CHECK(level.walls.size() == walls + 9 && countTwoSided(level) == openings + 5);
+    CHECK(level.info.messages.size() == 2);
+    const int newLift = level.sectorAt({96, 352});
+    CHECK(newLift == 4 && level.sectors[size_t(newLift)].tag != liftTag && level.sectors[size_t(newLift)].tag > 7);
+    std::vector<int> switches;
+    std::vector<int> teleporters;
+    for (const Wall &w : level.walls) {
+        if (w.special == lineSpecialId("lift"))
+            CHECK(w.tag == level.sectors[size_t(w.front == a || w.back == a ? lift : newLift)].tag);
+        if (w.special == lineSpecialId("floor_raise_switch"))
+            switches.push_back(w.tag);
+        if (w.special == lineSpecialId("teleport"))
+            teleporters.push_back(w.tag);
+    }
+    CHECK(switches == std::vector<int>({7, 7}));
+    CHECK(teleporters.size() == 2 && teleporters[0] == 3 && teleporters[1] != 3);
+    int destinations = 0;
+    for (const Thing &t : level.things) {
+        if (t.type == "terminal")
+            CHECK(t.tag == 2);
+        if (t.type == "teleport_dest" && t.pos.y > 256) {
+            CHECK(teleporters.size() == 2 && t.tag == teleporters[1]);
+            ++destinations;
+        }
+    }
+    CHECK(destinations == 1 && level.things.size() == 7);
+    CHECK(facesRight(level));
+
+    // Into another map: the message is added there.
+    Level other;
+    CHECK(edit::pasteSectors(other, copy, {1000, 1000}, k.things, error).size() == 2);
+    CHECK(other.info.messages == std::vector<std::string>({"two"}));
+
+    // Refused, the map as it was: over A's walls, around a room, on top of one, and nothing.
+    const std::string before = writeMap(level, k.textures);
+    error.clear();
+    CHECK(edit::pasteSectors(level, copy, {100, 30}, k.things, error).empty());
+    CHECK(error.find("cross") != std::string::npos);
+    Level big;
+    edit::drawRectangle(big, {0, 0}, {1024, 1024}, k.style(), error);
+    CHECK(edit::pasteSectors(level, big, {-512, -512}, k.things, error).empty());
+    CHECK(error.find("cover a wall") != std::string::npos);
+    Level same;
+    edit::drawRectangle(same, {0, 0}, {128, 128}, k.style(), error);
+    CHECK(edit::pasteSectors(level, same, {256, 64}, k.things, error).empty());
+    CHECK(error.find("cover a sector") != std::string::npos);
+    CHECK(edit::pasteSectors(level, Level(), {0, 0}, k.things, error).empty());
+    CHECK(writeMap(level, k.textures) == before);
+
+    // A crate pasted in a room opens onto it all round; against the room's wall, that wall is the crate's.
+    Level crate;
+    edit::drawRectangle(crate, {0, 0}, {32, 32}, k.style(32), error);
+    Level room;
+    edit::drawRectangle(room, {0, 0}, {256, 256}, k.style(), error);
+    const std::vector<int> in = edit::pasteSectors(room, crate, {100, 100}, k.things, error);
+    CHECK(in == std::vector<int>({1}) && countTwoSided(room) == 4);
+    CHECK(room.sectorAt({116, 116}) == 1 && room.sectorAt({50, 50}) == 0);
+    for (const Wall &w : room.walls)
+        if (w.twoSided())
+            CHECK(w.sideFacing(0).lower == k.textures.find("TECH"));
+    const std::vector<int> against = edit::pasteSectors(room, crate, {224, 0}, k.things, error);
+    CHECK(against == std::vector<int>({2}) && countTwoSided(room) == 4 + 2);
+    CHECK(room.sectorAt({240, 16}) == 2 && room.sectorAt({200, 16}) == 0);
+    CHECK(facesRight(room));
+}
+
 // Removing a message renumbers what shows the ones after it; what showed it shows none.
 void testRemoveMessage(const std::filesystem::path &) {
     Kit k;
@@ -559,6 +684,7 @@ static const reluva::test::Suite
                {"drag to the edge", [](const std::filesystem::path &tmp) { testDragToEdge(tmp); }},
                {"many walls", [](const std::filesystem::path &tmp) { testManyWalls(tmp); }},
                {"joining", [](const std::filesystem::path &tmp) { testJoining(tmp); }},
+               {"copy and paste", [](const std::filesystem::path &tmp) { testCopyPaste(tmp); }},
                {"remove message", [](const std::filesystem::path &tmp) { testRemoveMessage(tmp); }},
                {"things.ini", [](const std::filesystem::path &tmp) { testThingsIni(tmp); }},
                {"project file", [](const std::filesystem::path &tmp) { testProjectFile(tmp); }},

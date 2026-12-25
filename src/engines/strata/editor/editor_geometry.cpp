@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// The editor's joining of what's dropped to what it touches
+// The editor's joining of what's dropped to what it touches, and its
+// copying and pasting of sectors with their walls and things
 // (docs/engines/strata/systems/editor.md).
 
 #include "engines/strata/editor/editor.h"
 
+#include <cmath>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace reluva::strata {
@@ -29,6 +32,10 @@ std::string joinedText(const edit::Joined &j) {
     return out;
 }
 
+std::string count(size_t n, const char *one, const char *many) {
+    return std::to_string(n) + " " + (n == 1 ? one : many);
+}
+
 } // namespace
 
 void Editor::joinDropped(const std::vector<int> &vertices) {
@@ -39,6 +46,69 @@ void Editor::joinDropped(const std::vector<int> &vertices) {
     if (_mode != Mode::kSectors || !joined.goneSectors.empty())
         _selection.clear();
     status("Joined: " + joinedText(joined) + ".");
+}
+
+bool Editor::geometryKey(uint32_t k) {
+    switch (k) {
+    case 'c':
+        copyGeometry();
+        return true;
+    case 'v':
+        pasteGeometry();
+        return true;
+    default:
+        return false;
+    }
+}
+
+void Editor::copyGeometry() {
+    if (_mode != Mode::kSectors || _selection.empty()) {
+        status("Select sectors, in Sectors mode, to copy them with their walls and things.");
+        return;
+    }
+    _geometry =
+        edit::copySectors(_level, std::vector<int>(_selection.begin(), _selection.end()), _content.things, _style.wall);
+    status("Copied " + count(_geometry.sectors.size(), "sector", "sectors") + " and " +
+           count(_geometry.things.size(), "thing", "things") + ": Ctrl+Shift+V pastes them at the mouse.");
+}
+
+void Editor::pasteGeometry() {
+    if (_geometry.sectors.empty()) {
+        status("Copy sectors first: select them and press Ctrl+Shift+C.");
+        return;
+    }
+    // Off the map view, the mouse is over the panel or the bars: its point of the map is out of sight.
+    pasteGeometryAt(inMapView(int(_mouseX), int(_mouseY)) ? _cursor : _centre);
+}
+
+void Editor::pasteGeometryAt(Vec2 at) {
+    Box box;
+    for (const Vec2 &v : _geometry.vertices)
+        box.add(v);
+    for (const Thing &t : _geometry.things)
+        box.add(t.pos);
+    // By whole grid steps, so what was on the grid stays on it.
+    const auto grid = [this](Vec2 p) {
+        const float g = _snap ? float(_grid) : 1.0f;
+        return Vec2{std::round(p.x / g) * g, std::round(p.y / g) * g};
+    };
+    const Vec2 offset = clampMove(box, grid(at) - grid((box.min + box.max) * 0.5f));
+    std::string error;
+    edit::Joined joined;
+    // Pasted on a copy, so that one refused leaves the undo and redo steps as they were.
+    Level next = _level;
+    const std::vector<int> made = edit::pasteSectors(next, _geometry, offset, _content.things, error, &joined);
+    if (made.empty()) {
+        status("Can't paste there: " + error);
+        return;
+    }
+    change();
+    _level = std::move(next);
+    setMode(Mode::kSectors);
+    changed();
+    _selection = std::set<int>(made.begin(), made.end());
+    status("Pasted " + count(made.size(), "sector", "sectors") +
+           (joined.any() ? "; joined: " + joinedText(joined) + "." : "."));
 }
 
 } // namespace reluva::strata

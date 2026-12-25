@@ -101,6 +101,33 @@ struct Joined {
  */
 Joined joinMoved(Level &level, const std::vector<int> &moved);
 
+/**
+ * Sectors of `level` as a map of their own, to paste: their walls and
+ * vertices, the things standing in them, and the messages those things
+ * and walls show, numbered from 1 in the map's order. An opening onto a
+ * sector not copied becomes a solid wall, keeping the side facing the
+ * copy, with `wall` as its texture where that side has none.
+ */
+Level copySectors(const Level &level, const std::vector<int> &sectors, const ThingCatalog &things, int wall);
+
+/**
+ * Puts `piece` (copySectors()'s, or a prefab's) into `level`, moved by
+ * `offset`, and joins it to what it touches (joinMoved()). Its solid
+ * walls that lie over a sector open onto it, as a sector drawn there
+ * would. A sector tag in the piece, and a teleport destination's, gets a
+ * number no tag in `level` has, and the piece's walls that name it
+ * follow, so a copied lift or teleporter works by itself; other tags are
+ * kept, so a copied switch still works what it worked. A terminal or
+ * message wall shows the same text: the map's message with that text,
+ * else one added.
+ * @param joined If not null, what the join did.
+ * @return The new sectors, lowest first; none, `level` left as it was,
+ *         with why in `error`, if the piece has no sectors, or would
+ *         cross a wall or cover a wall or a sector.
+ */
+std::vector<int> pasteSectors(Level &level, const Level &piece, Vec2 offset, const ThingCatalog &things,
+                              std::string &error, Joined *joined = nullptr);
+
 /** Turns an opening round, so its front is its back. Nothing for a solid wall. */
 void flipWall(Level &level, int wall);
 

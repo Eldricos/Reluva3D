@@ -160,8 +160,12 @@ private:
     void confirm(const std::string &text, std::function<void()> yes, std::function<void()> no);
     void startTyping(const std::string &label, const std::string &text, std::function<void(const std::string &)> apply);
 
-    // editor_geometry.cpp: joining what's dropped to what it touches.
+    // editor_geometry.cpp: joining what's dropped to what it touches, and copying and pasting sectors.
     void joinDropped(const std::vector<int> &vertices);
+    bool geometryKey(uint32_t k); // Ctrl+Shift and `k`, if it's one of these
+    void copyGeometry();
+    void pasteGeometry();
+    void pasteGeometryAt(Vec2 at);
 
     // editor_draw.cpp: the map from above, and in 3D.
     void drawMap();
@@ -230,6 +234,9 @@ private:
         Thing thingValue;
         int texture = kNone;
     } _clip;
+
+    // Sectors copied with their walls and things (Ctrl+Shift+C), kept apart from the settings copied.
+    Level _geometry;
 
     std::vector<Problem> _problems;
     std::string _status;

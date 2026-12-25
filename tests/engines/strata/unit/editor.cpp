@@ -10,6 +10,7 @@
 #include "engines/strata/app/canvas.h"
 #include "engines/strata/app/content.h"
 #include "engines/strata/editor/editor.h"
+#include "engines/strata/formats/map_file.h"
 #include "engines/strata/project.h"
 #include "engines/strata/render/renderer.h"
 #include "engines/strata/starter/demo.h"
@@ -237,6 +238,56 @@ void testJoinOnDrop(const std::filesystem::path &tmp) {
     CHECK(!k.hasVertex({-32, 32}) && !k.hasVertex({-96, 32}));
 }
 
+// Ctrl+Shift+C copies the room drawn south of the hall, and Ctrl+Shift+V pastes it at the mouse, west of it,
+// opening onto it, selected; one undo takes it away. The settings Ctrl+C and Ctrl+V copy are another matter.
+void testCopyPasteKeys(const std::filesystem::path &tmp) {
+    Kit k(tmp);
+    const Level &level = k.editor->level();
+    const uint16_t both = keymod::kCtrl | keymod::kShift;
+    const size_t sectors = level.sectors.size();
+    k.key('v', both); // nothing copied yet
+    CHECK(level.sectors.size() == sectors);
+    k.key('r');
+    k.mouse(EventType::kMouseMove, {32, -160});
+    k.mouse(EventType::kMouseDown, {32, -160});
+    k.mouse(EventType::kMouseMove, {160, -64});
+    k.mouse(EventType::kMouseUp, {160, -64});
+    k.key('3');
+    const int room = level.sectorAt({96, -112});
+    CHECK(room == int(sectors));
+    k.key('c', both);
+    const int openings = countTwoSided(level);
+    // Ctrl+V pastes settings, of which none were copied.
+    const std::string before = writeMap(level, k.content.textures);
+    k.key('v', keymod::kCtrl);
+    CHECK(writeMap(level, k.content.textures) == before);
+
+    k.mouse(EventType::kMouseMove, {-32, -128});
+    k.key('v', both);
+    CHECK(level.sectors.size() == sectors + 2);
+    const int pasted = level.sectorAt({-32, -112});
+    CHECK(pasted == int(sectors) + 1);
+    CHECK(k.hasVertex({-96, -160}) && k.hasVertex({-96, -64}));
+    CHECK(countTwoSided(level) == openings + 1);
+    bool found = false;
+    for (const Wall &w : level.walls)
+        found |= (w.front == room && w.back == pasted) || (w.front == pasted && w.back == room);
+    CHECK(found);
+    // Selected alone: PageUp raises its floor, not the room's.
+    k.key(key::kPageUp);
+    CHECK(level.sectors[size_t(pasted)].floorZ == 8 && level.sectors[size_t(room)].floorZ == 0);
+    // A paste refused, over the room itself, leaves what's to redo.
+    k.key('z', keymod::kCtrl);
+    k.mouse(EventType::kMouseMove, {96, -112});
+    k.key('v', both);
+    CHECK(level.sectors.size() == sectors + 2);
+    k.key('y', keymod::kCtrl);
+    CHECK(level.sectors[size_t(pasted)].floorZ == 8);
+    k.key('z', keymod::kCtrl);
+    k.key('z', keymod::kCtrl);
+    CHECK(level.sectors.size() == sectors + 1 && countTwoSided(level) == openings);
+}
+
 // A wall the renderer shows says which sector it's seen from, as floors and ceilings do.
 void testWallPick(const std::filesystem::path &) {
     Palette palette;
@@ -271,4 +322,5 @@ static const reluva::test::Suite
                {"picks after a change", [](const std::filesystem::path &tmp) { testPicksAfterChange(tmp); }},
                {"wall pick", [](const std::filesystem::path &tmp) { testWallPick(tmp); }},
                {"join on drop", [](const std::filesystem::path &tmp) { testJoinOnDrop(tmp); }},
+               {"copy and paste sectors", [](const std::filesystem::path &tmp) { testCopyPasteKeys(tmp); }},
            });

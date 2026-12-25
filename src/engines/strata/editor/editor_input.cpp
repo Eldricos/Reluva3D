@@ -494,6 +494,8 @@ void Editor::mouseMove(const Event &e) {
 void Editor::keyDown(const Event &e) {
     const uint32_t k = e.key;
     const float pan = 64 / _zoom;
+    if (ctrl(e) && shift(e) && geometryKey(k))
+        return;
     if (ctrl(e)) {
         switch (k) {
         case 'z':
