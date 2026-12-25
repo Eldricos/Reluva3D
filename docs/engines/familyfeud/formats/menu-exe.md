@@ -1,6 +1,6 @@
 # Family Feud: the program's data (`menu.exe`)
 
-> **Status:** partial · **Code:** `src/engines/familyfeud/formats/program.h` · **Checked on:** the one release at hand · **Confidence:** from the code unless marked
+> **Status:** decoded · **Code:** `src/engines/familyfeud/formats/program.h` · **Checked on:** the one release at hand · **Confidence:** from the code unless marked
 
 ## Overview
 
@@ -10,8 +10,7 @@ for: where its pictures are, its tunes, and some of its words. Reluva reads
 these from the player's copy as it starts, as they can't be in the
 repository.
 
-Only what the engine reads is described here. The messages of Fast Money and
-of what follows it aren't read yet ([PLAN.md](../PLAN.md#phases)).
+Only what the engine reads is described here.
 
 ## Layout
 
@@ -118,6 +117,13 @@ end with a 0.
 | 0xa6b, 0xa80 | Play or pass, in two lines | `0x1c2f` |
 | 0xa96, 0xaa0 | What the computer chose | `0x1e69` |
 | 0x25a7 | Used already | `0x5666` |
+| 0x643, 0x658, 0x66e, 0x683 | Who hasn't won, its points, who goes on, and to what | `0x1360` |
+| 0xe56, 0xe63 | Which member plays first, and which now | `0x231f` |
+| 0xe6e | What comes before the computer's family's name in its excuse | `0x27ef` |
+| 0xe82, 0xe99, 0xe73, 0xeb6 | The first excuse; the third of these follows the name | `0x27ef` |
+| 0xee3, 0xed4, 0xf00; 0xf2a, 0xf19, 0xf44 | The second and the third; the middle one follows the name | `0x289b` |
+| 0x25c3, 0x25e2, 0x25f6 | The $10,000, the total with it, and the total without | `0x573c` |
+| 0x698 | Another game | `0x1658` |
 
 ## In Reluva
 

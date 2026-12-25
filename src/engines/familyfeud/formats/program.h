@@ -112,7 +112,28 @@ enum class Message {
     kPlayOrPassKeys,
     kWillPlay, // what the computer's family chooses
     kWillPass,
-    kUsed, // an answer that's open already
+    kUsed,      // an answer that's open already
+    kDidNotWin, // after the family's name, with fewer points
+    kPointsWon, // those points follow
+    kGetReady,  // after the other's
+    kForFastMoney,
+    kPlaysFirst, // after a member's name
+    kPlaysNow,
+    kExcusesFamily, // before the computer's family's name in an excuse, whose lines follow
+    kLottery,
+    kLotteryWon,
+    kLotteryFamily, // after the name, as the next two that are the family's
+    kLotteryEnd,
+    kBirth,
+    kBirthFamily,
+    kBirthEnd,
+    kTax,
+    kTaxFamily,
+    kTaxEnd,
+    kBigMoney,
+    kGrandTotal, // the total follows on the next line, in both
+    kTotal,
+    kPlayAgain,
     kCount
 };
 

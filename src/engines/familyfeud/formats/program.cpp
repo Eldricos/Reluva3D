@@ -79,6 +79,12 @@ constexpr std::array<size_t, size_t(Message::kCount)> kMessages = {
     0xA6B,  0xA80,                                                 // (0x1c2f)
     0xA96,  0xAA0,                                                 // (0x1e69)
     0x25A7,                                                        // (0x5666)
+    0x643,  0x658,  0x66E,  0x683,                                 // (0x1360)
+    0xE56,  0xE63,                                                 // (0x231f)
+    0xE6E,  0xE82,  0xE99,  0xE73,  0xEB6,                         // (0x27ef)
+    0xEE3,  0xED4,  0xF00,  0xF2A,  0xF19,  0xF44,                 // (0x289b)
+    0x25C3, 0x25E2, 0x25F6,                                        // (0x573c)
+    0x698,                                                         // (0x1658)
 };
 
 /** The program's data, read where a table says; what's past the end is 0, and noted. */

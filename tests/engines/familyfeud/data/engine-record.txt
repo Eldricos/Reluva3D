@@ -8,5 +8,5 @@ run.screens: 494 d48556d5f969c57d
 run.titles: Family Feud (unknown release)
 viewer.result: ok
 viewer.frames: 23
-viewer.screens: 23 b9a404be30849b5d
+viewer.screens: 23 d15984f24f8b7479
 viewer.titles: Family Feud: Pictures / Family Feud: Questions / Family Feud: Fonts / Family Feud: Tunes / Family Feud: Words / Family Feud: Pictures
