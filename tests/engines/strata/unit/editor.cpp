@@ -18,6 +18,8 @@
 #include "tests/support/test.h"
 
 #include <algorithm>
+#include <cstdio>
+#include <fstream>
 #include <memory>
 #include <vector>
 
@@ -288,6 +290,88 @@ void testCopyPasteKeys(const std::filesystem::path &tmp) {
     CHECK(level.sectors.size() == sectors + 1 && countTwoSided(level) == openings);
 }
 
+// The Prefabs popup at 1280 by 800: its row to save what's copied, and its list's rows.
+constexpr int kPrefabX = 400;
+constexpr int kSaveRowY = 139;
+int prefabRowY(int n) {
+    return 233 + 26 * n;
+}
+
+// The room drawn south of the hall, copied, saved as a prefab from the Prefabs popup, and again over it once
+// asked; then inserted at the middle of the view: refused there, as it would cross the courtyard's wall, but
+// copied to paste at the mouse, and inserted once the view is over open ground. A damaged prefab, and one
+// gone since the list was drawn, are refused with a message, the map left as it was.
+void testPrefabPopup(const std::filesystem::path &tmp) {
+    Kit k(tmp);
+    const Level &level = k.editor->level();
+    const uint16_t both = keymod::kCtrl | keymod::kShift;
+    k.key('r');
+    k.mouse(EventType::kMouseMove, {32, -160});
+    k.mouse(EventType::kMouseDown, {32, -160});
+    k.mouse(EventType::kMouseMove, {160, -64});
+    k.mouse(EventType::kMouseUp, {160, -64});
+    k.key('3');
+    k.key('c', both);
+    const auto folder = tmp / "game" / "prefabs";
+    const auto typeName = [&k](const char *name) {
+        k.click(kPrefabX, kSaveRowY);
+        Event e;
+        e.type = EventType::kTextInput;
+        std::snprintf(e.text, sizeof e.text, "%s", name);
+        k.send(e);
+        k.key(key::kReturn);
+    };
+    k.key('p', both);
+    typeName("bad name");
+    CHECK(!std::filesystem::exists(folder));
+    typeName("crate");
+    CHECK(std::filesystem::is_regular_file(folder / "crate.smap"));
+    CHECK(k.editor->statusText() == "Saved the prefab crate.");
+    std::filesystem::remove(folder / "crate.smap");
+    std::ofstream(folder / "crate.smap") << "mine";
+    typeName("crate");
+    k.click(560, 417); // Yes, replace it
+    CHECK(k.editor->statusText() == "Saved the prefab crate.");
+    Level back;
+    CHECK(!loadPrefab(folder / "crate.smap", k.content.textures, back) && back.sectors.size() == 1);
+    k.key(key::kEscape);
+
+    const size_t sectors = level.sectors.size();
+    const std::string before = writeMap(level, k.content.textures);
+    k.key('p', both);
+    k.click(kPrefabX, prefabRowY(0));
+    CHECK(k.editor->statusText().find("Can't paste there") != std::string::npos);
+    CHECK(k.editor->statusText().find("Ctrl+Shift+V") != std::string::npos);
+    CHECK(writeMap(level, k.content.textures) == before);
+    k.mouse(EventType::kMouseMove, {-32, -128});
+    k.key('v', both);
+    CHECK(level.sectors.size() == sectors + 1 && level.sectorAt({-32, -112}) == int(sectors));
+    for (int i = 0; i < 8; ++i)
+        k.key(key::kLeft);
+    k.key('p', both);
+    k.click(kPrefabX, prefabRowY(0));
+    CHECK(level.sectors.size() == sectors + 2 && level.sectorAt({-192, 368}) == int(sectors) + 1);
+
+    // Listed first, a broken one; then one deleted once the list is drawn.
+    std::ofstream(folder / "broken.smap") << "strata-map 1\nwall 0 1\n";
+    const std::string now = writeMap(level, k.content.textures);
+    k.key('p', both);
+    k.click(kPrefabX, prefabRowY(0));
+    CHECK(k.editor->statusText().find("Can't insert broken: broken.smap, line 2") != std::string::npos);
+    Event e;
+    e.button = MouseButton::kLeft;
+    e.mouseX = kPrefabX;
+    e.mouseY = prefabRowY(1);
+    e.clicks = 1;
+    e.type = EventType::kMouseMove;
+    k.send(e);
+    std::filesystem::remove(folder / "crate.smap");
+    e.type = EventType::kMouseDown;
+    k.editor->event(e);
+    CHECK(k.editor->statusText().find("Can't insert crate: crate.smap: can't be opened") != std::string::npos);
+    CHECK(writeMap(level, k.content.textures) == now);
+}
+
 // A wall the renderer shows says which sector it's seen from, as floors and ceilings do.
 void testWallPick(const std::filesystem::path &) {
     Palette palette;
@@ -323,4 +407,5 @@ static const reluva::test::Suite
                {"wall pick", [](const std::filesystem::path &tmp) { testWallPick(tmp); }},
                {"join on drop", [](const std::filesystem::path &tmp) { testJoinOnDrop(tmp); }},
                {"copy and paste sectors", [](const std::filesystem::path &tmp) { testCopyPasteKeys(tmp); }},
+               {"prefabs", [](const std::filesystem::path &tmp) { testPrefabPopup(tmp); }},
            });

@@ -100,6 +100,20 @@ cover a wall or a whole sector, is refused, saying why.
   the map's message with that text, or a message added at the end. One
   naming no message shows none.
 
+### Prefabs
+
+Ctrl+Shift+P opens the project's prefabs: sectors saved to insert in any
+of its maps, each a map file in its `prefabs/` folder
+([smap.md](../formats/smap.md#prefabs)). Its first row saves what's
+copied (Ctrl+Shift+C) as a prefab, by a name of letters, digits, `_` and
+`-`, asking before it replaces one. Clicking a prefab inserts it at the
+middle of the view as a paste is, selected to be dragged where it goes;
+where it can't go, the status line says why, and Ctrl+Shift+V pastes it
+at the mouse instead. A prefab that doesn't read, or has nothing to
+insert, is refused with the reason, the map left as it was. A prefab
+isn't changed by inserting it: to change one, insert it, change it, copy
+it and save it again by its name.
+
 ### The panel
 
 What's selected, to change: a vertex's place; a wall's sides and
@@ -160,8 +174,9 @@ editor as it was. Quitting with the map unsaved asks first.
 `Editor` (`src/engines/strata/editor/editor.cpp`, with its drawing in
 `src/engines/strata/editor/editor_draw.cpp`, its input in
 `src/engines/strata/editor/editor_input.cpp`, its panel and popups in
-`src/engines/strata/editor/editor_panel.cpp`, and joining what's dropped
-in `src/engines/strata/editor/editor_geometry.cpp`); the operations on maps,
+`src/engines/strata/editor/editor_panel.cpp`, and joining what's dropped,
+copying and pasting sectors and prefabs in
+`src/engines/strata/editor/editor_geometry.cpp`); the operations on maps,
 which the tests use too, in `src/engines/strata/editor/edit_ops.cpp`, and
 the checks in `src/engines/strata/editor/checks.cpp`.
 `reluva-tool strata check` runs the checks on every map of a project,

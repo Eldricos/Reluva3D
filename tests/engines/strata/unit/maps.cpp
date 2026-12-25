@@ -471,6 +471,52 @@ void testCopyPaste(const std::filesystem::path &) {
     CHECK(facesRight(room));
 }
 
+// A prefab is a map file in the project's prefabs folder, read back as saved; one damaged, missing, or with
+// nothing to insert is refused, naming the file and what's wrong.
+void testPrefabs(const std::filesystem::path &tmp) {
+    Kit k;
+    std::string error;
+    Level level;
+    edit::drawRectangle(level, {0, 0}, {128, 128}, k.style(), error);
+    const int crate = edit::drawRectangle(level, {32, 32}, {64, 64}, k.style(32), error);
+    level.things.push_back({"crate", {48, 48}, 0, thingflag::kAllSkills, 0});
+    level.rebuild();
+    const Level piece = edit::copySectors(level, {crate}, k.things, k.textures.find("TECH"));
+
+    Project project;
+    project.dir = tmp / "game";
+    const auto folder = project.folder(kPrefabsFolder);
+    std::filesystem::create_directories(folder);
+    CHECK(project.prefabs().empty());
+    CHECK(!saveMap(project.prefabFile("crate"), piece, k.textures));
+    write(folder / "Broken.smap", "strata-map 1\nvertex 0 0\nwall 0 1\n");
+    write(folder / "empty.smap", "strata-map 1\nvertex 0 0\n");
+    write(folder / "bare.smap", "strata-map 1\nsector floor=0 ceiling=128 floortex=- ceiltex=- light=1\n");
+    write(folder / "far.smap", writeMap(piece, k.textures) + "thing crate 99999 0 angle=0\n");
+    write(folder / "not a name.smap", writeMap(piece, k.textures));
+    write(folder / "notes.txt", "not a prefab");
+    CHECK(project.prefabs() == std::vector<std::string>({"Broken", "bare", "crate", "empty", "far"}));
+    CHECK(project.prefabFile("CRATE") == folder / "crate.smap");
+
+    Level back;
+    CHECK(!loadPrefab(project.prefabFile("crate"), k.textures, back));
+    CHECK(writeMap(back, k.textures) == writeMap(piece, k.textures));
+    CHECK(back.sectors.size() == 1 && back.things.size() == 1);
+
+    const auto refused = [&](const char *name, const char *why) {
+        Level out;
+        out.vertices.push_back({1, 1});
+        const Error e = loadPrefab(project.prefabFile(name), k.textures, out);
+        CHECK(e && e.message.find(why) != std::string::npos);
+        CHECK(out.vertices.empty() && out.walls.empty() && out.sectors.empty());
+    };
+    refused("broken", "Broken.smap, line 3");
+    refused("empty", "has no sectors");
+    refused("bare", "sector 0 has no walls");
+    refused("far", "thing 1 is further from 0");
+    refused("missing", "missing.smap: can't be opened");
+}
+
 // Removing a message renumbers what shows the ones after it; what showed it shows none.
 void testRemoveMessage(const std::filesystem::path &) {
     Kit k;
@@ -685,6 +731,7 @@ static const reluva::test::Suite
                {"many walls", [](const std::filesystem::path &tmp) { testManyWalls(tmp); }},
                {"joining", [](const std::filesystem::path &tmp) { testJoining(tmp); }},
                {"copy and paste", [](const std::filesystem::path &tmp) { testCopyPaste(tmp); }},
+               {"prefabs", [](const std::filesystem::path &tmp) { testPrefabs(tmp); }},
                {"remove message", [](const std::filesystem::path &tmp) { testRemoveMessage(tmp); }},
                {"things.ini", [](const std::filesystem::path &tmp) { testThingsIni(tmp); }},
                {"project file", [](const std::filesystem::path &tmp) { testProjectFile(tmp); }},

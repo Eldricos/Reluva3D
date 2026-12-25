@@ -13,6 +13,7 @@ launcher's **Add Game** finds a project by its `strata.ini`.
 |---|---|
 | `strata.ini` | The game's title and episodes (below) |
 | `maps/` | The maps, one `.smap` file each ([smap.md](smap.md)) |
+| `prefabs/` | The editor's prefabs: a few sectors each, in `.smap` files, to insert in maps ([smap.md](smap.md#prefabs)) |
 | `textures/` | PNG, TGA or BMP pictures for walls, floors and ceilings, named by their file's name ([content.md](../systems/content.md#textures)) |
 | `sprites/` | Pictures in place of the built-in monsters', items' and weapons' frames, by the frame's name |
 | `sounds/` | WAV, OGG, FLAC, MP3 or VOC sounds in place of the built-in ones, by the sound's name |

@@ -23,6 +23,8 @@ constexpr const char *kSpritesFolder = "sprites";
 constexpr const char *kSoundsFolder = "sounds";
 constexpr const char *kMusicFolder = "music";
 ///@}
+/** The folder of a project's prefabs, sectors to insert in maps (docs/engines/strata/formats/smap.md#prefabs). */
+constexpr const char *kPrefabsFolder = "prefabs";
 /** The file in a project's folder that changes the things' numbers (docs/engines/strata/formats/things.md). */
 constexpr const char *kThingsFile = "things.ini";
 
@@ -61,6 +63,10 @@ struct Project {
     std::vector<std::string> maps() const;
     /** The file of the map named `name`. */
     std::filesystem::path mapFile(const std::string &name) const;
+    /** The names of the prefabs in its prefabs/ folder, sorted. */
+    std::vector<std::string> prefabs() const;
+    /** The file of the prefab named `name`, matched in any case as maps are. */
+    std::filesystem::path prefabFile(const std::string &name) const;
     /** One of its folders. */
     std::filesystem::path folder(const char *name) const { return dir / name; }
 };

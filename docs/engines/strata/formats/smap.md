@@ -107,6 +107,19 @@ engine doesn't know is skipped, so that a map from a later version
 still reads; a typo in a key's name is skipped the same way, without a
 word.
 
+### Prefabs
+
+A prefab, in a project's `prefabs/` folder, is a map file holding a few
+sectors to insert in maps: a crate, a pillar, a door with its frame
+([editor.md](../systems/editor.md#prefabs)). It's written and read as a
+map is, its `title` its name; its messages are those its terminals and
+message walls show. Its places are where they were copied from, the
+editor moving them to where it's inserted. One with no sectors, with a
+sector no wall bounds, or with a thing further from 0 than a corner may
+be (32768) is refused, as is one that doesn't read, naming the file and
+what's wrong. The game doesn't read prefabs, and Verify Game Files and
+the checks pass them by.
+
 ## In Reluva
 
 `parseMap` and `writeMap` (`src/engines/strata/formats/map_file.cpp`) read
@@ -116,7 +129,8 @@ map as it was. A map that doesn't read is refused with the line at
 fault. The editor saves a map with errors too, as work in progress, and
 says how many its checks found ([editor.md](../systems/editor.md#checks)). `reluva-tool strata check`
 lists a project's problems, map by map, and `reluva-tool strata plan`
-draws a map from above.
+draws a map from above. `loadPrefab` reads a prefab, and
+`Project::prefabs` lists them (`src/engines/strata/project.cpp`).
 
 ## Sources and checks
 
