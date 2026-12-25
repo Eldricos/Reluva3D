@@ -544,4 +544,67 @@ void Editor::alignSelected(bool back, bool matchY) {
     status("Lined the texture up across " + several(lined, "more wall") + ".");
 }
 
+void Editor::replaceTexture(int from, bool inSelection) {
+    if (from == kNone) {
+        chooseTexture(
+            [this, inSelection](int tex) {
+                if (tex == kNone)
+                    status("(none) can't be replaced: choose a texture.");
+                else
+                    replaceTexture(tex, inSelection);
+            },
+            _mode == Mode::kSectors, "Replace which texture?");
+        return;
+    }
+    const std::string name = _content.textures.name(from);
+    chooseTexture(
+        [this, from, inSelection, name](int to) {
+            if (to == kNone || to == from) {
+                status(to == kNone ? "A texture can't be replaced with (none)." : "That's the same texture.");
+                return;
+            }
+            edit::TextureScope scope;
+            if (inSelection) {
+                scope.wholeMap = false;
+                if (_mode == Mode::kWalls)
+                    scope.walls = _selection;
+                else if (_mode == Mode::kSectors)
+                    scope.sectors = _selection;
+            }
+            change();
+            const edit::Replaced r = edit::replaceTexture(_level, from, to, scope);
+            const std::string where = inSelection ? " in the selection." : ".";
+            if (r.walls + r.sectors == 0) {
+                _undo.pop_back();
+                status("No " + name + " to replace" + where);
+                return;
+            }
+            changed();
+            status("Replaced " + name + " with " + _content.textures.name(to) + " on " +
+                   several(size_t(r.walls), "wall") + " and " + several(size_t(r.sectors), "sector") + where);
+        },
+        _mode == Mode::kSectors, "Replace " + name + " with");
+}
+
+void Editor::selectUsing(bool sectors) {
+    chooseTexture(
+        [this, sectors](int tex) {
+            if (tex == kNone) {
+                status("Choose a texture: (none) selects nothing.");
+                return;
+            }
+            const std::vector<int> found = sectors ? edit::sectorsUsing(_level, tex) : edit::wallsUsing(_level, tex);
+            const std::string name = _content.textures.name(tex);
+            if (found.empty()) {
+                status(std::string(sectors ? "No sector has " : "No wall has ") + name + ".");
+                return;
+            }
+            setMode(sectors ? Mode::kSectors : Mode::kWalls);
+            _selection = std::set<int>(found.begin(), found.end());
+            status(several(found.size(), sectors ? "sector" : "wall") + (found.size() == 1 ? " has " : " have ") +
+                   name + ".");
+        },
+        sectors, sectors ? "Select the sectors with" : "Select the walls with");
+}
+
 } // namespace reluva::strata

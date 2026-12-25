@@ -510,6 +510,46 @@ void testAlignAcross(const std::filesystem::path &) {
     CHECK(!edit::shownPart(rooms, {south, true}));
 }
 
+// Replacing a texture: none for one, or one for none, is refused; a sector's walls are the sides facing it.
+void testReplaceTexture(const std::filesystem::path &) {
+    Kit k;
+    int a = kNone;
+    int b = kNone;
+    Level level = twoRooms(k, a, b);
+    const int tech = k.textures.find("TECH");
+    const int brick = k.textures.find("BRICK");
+    const int metal = k.textures.find("METAL");
+    const int tile = k.textures.find("FLOOR_TILE");
+    const int opening = wallFrom(level, {200, 0}, {200, 120});
+    const auto same = [](edit::Replaced r, int walls, int sectors) { return r.walls == walls && r.sectors == sectors; };
+    const std::string before = writeMap(level, k.textures);
+    CHECK(same(edit::replaceTexture(level, kNone, brick, {}), 0, 0));
+    CHECK(same(edit::replaceTexture(level, tech, kNone, {}), 0, 0));
+    CHECK(same(edit::replaceTexture(level, tech, tech, {}), 0, 0));
+    CHECK(writeMap(level, k.textures) == before);
+
+    edit::TextureScope second;
+    second.wholeMap = false;
+    second.sectors = {b};
+    CHECK(same(edit::replaceTexture(level, metal, brick, second), 1, 0));
+    CHECK(level.walls[size_t(opening)].backSide.upper == brick);
+    CHECK(same(edit::replaceTexture(level, tech, brick, second), 3, 0));
+    CHECK(same(edit::replaceTexture(level, tile, brick, second), 0, 1));
+    CHECK(level.sectors[size_t(a)].floorTex == tile);
+    CHECK(same(edit::replaceTexture(level, tech, brick, {}), 3, 0));
+    CHECK(edit::wallsUsing(level, tech).empty());
+    CHECK(edit::wallsUsing(level, brick).size() == 7);
+    CHECK(edit::sectorsUsing(level, brick) == std::vector<int>{b});
+    CHECK(edit::sectorsUsing(level, tile) == std::vector<int>{a});
+    CHECK(edit::wallsUsing(level, kNone).empty());
+
+    edit::TextureScope walls;
+    walls.wholeMap = false;
+    walls.walls = {opening};
+    CHECK(same(edit::replaceTexture(level, k.textures.find("STEP"), tech, walls), 1, 0));
+    CHECK(level.walls[size_t(opening)].frontSide.lower == tech);
+}
+
 // Pasting a wall's look part by part: a solid wall keeps a texture, an opening its upper and lower and its back;
 // pasting everything takes its special, tag and flags too. A sector's look is its floor and ceiling.
 void testPasteLook(const std::filesystem::path &) {
@@ -593,5 +633,6 @@ static const reluva::test::Suite
                {"things.ini", [](const std::filesystem::path &tmp) { testThingsIni(tmp); }},
                {"project file", [](const std::filesystem::path &tmp) { testProjectFile(tmp); }},
                {"align across", [](const std::filesystem::path &tmp) { testAlignAcross(tmp); }},
+               {"replace texture", [](const std::filesystem::path &tmp) { testReplaceTexture(tmp); }},
                {"paste the look", [](const std::filesystem::path &tmp) { testPasteLook(tmp); }},
            });

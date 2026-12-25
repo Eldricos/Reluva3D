@@ -56,7 +56,10 @@ tag (**New tag** picks one no sector has), and **Door**, keyed doors and
 thing's type (from a list with a preview of its sprite), facing, skills,
 ambush flag and tag, and a terminal's message. A change to several
 selected at once changes each. Textures are chosen from a grid of them
-all, which a typed filter narrows.
+all, which a typed filter narrows. With nothing selected, the panel shows
+the map's counts, the tools for
+[replacing and finding textures](#replacing-and-finding-textures), and
+the settings new sectors and things are made with.
 
 PageUp and PageDown move the selected floors by 8 (Shift: by 1; Alt: the
 ceilings); `=` and `-` change their light; `,` and `.` turn things.
@@ -133,6 +136,26 @@ doorway included, and the texture isn't carried on across it; textures
 aren't scaled, so a texel is always a map unit. A part with no texture
 lines nothing up, and the editor says so.
 
+### Replacing and finding textures
+
+- **Replace a texture** (**Replace texture** with a selection) puts one
+  texture for another, chosen in turn: on the walls' upper, middle and
+  lower parts and on the floors and ceilings. From the panel with
+  nothing selected, and with R in 3D on the surface under the mouse,
+  it's across the map; on the walls panel, only on the walls selected,
+  both sides; on the sectors panel, only on the sectors selected, their
+  floors and ceilings and the sides of walls facing them. It's one step
+  of undo, and the status line says how many walls and sectors it
+  changed.
+- **Select walls**, **Select sectors** and **Select by texture** select
+  every wall with a texture chosen on any part of a side, or every sector
+  with it on its floor or ceiling, and say how many.
+
+Both look at a wall's parts whether the map shows them or not, so a
+texture left on a solid wall's upper part is replaced and found too.
+(none) can't be replaced nor put in a texture's place, and selects
+nothing: the editor says so and changes nothing.
+
 ### The map's and the project's settings
 
 **Map** (H): the map's title, music, sky, next map, secret next map, par
@@ -147,8 +170,9 @@ around; a click picks the wall part, floor, ceiling or thing under the
 mouse, and the panel shows it. In 3D, PageUp and PageDown move the floor
 or ceiling under the mouse, the arrows shift a wall's texture, T chooses
 its texture, U unpegs it, L (Shift+L) lines it up across the walls it
-runs on to, Ctrl+C and Ctrl+V copy and paste a surface's texture, and
-Enter plays from the camera. Tab or Escape goes back to the map.
+runs on to, R replaces it across the map, Ctrl+C and Ctrl+V copy and
+paste a surface's texture, and Enter plays from the camera. Tab or
+Escape goes back to the map.
 
 ### Checks
 
@@ -179,7 +203,7 @@ editor as it was. Quitting with the map unsaved asks first.
 `src/engines/strata/editor/editor_input.cpp` and its panel and popups in
 `src/engines/strata/editor/editor_panel.cpp`); the operations on maps,
 which the tests use too, in `src/engines/strata/editor/edit_ops.cpp` and,
-for textures (lining up, and pasting the look),
+for textures (lining up, replacing, finding and pasting the look),
 `src/engines/strata/editor/texture_ops.cpp`, and the checks in
 `src/engines/strata/editor/checks.cpp`.
 `reluva-tool strata check` runs the checks on every map of a project,
@@ -190,8 +214,9 @@ exiting with 1 if a map doesn't read or has an error.
 - **Where the facts come from:** Strata's own code; the editor is its
   own.
 - **How it was checked:** `strata.unit.maps` draws, deletes and checks
-  maps with the editor's operations, and lines up and pastes textures
-  with them; `strata.unit.editor` pastes settings and lines textures up
-  with the keys and the panel; `strata.engine` draws a room in the
-  editor with the mouse and saves it; `reluva-tool strata tour` pictures
-  the editor in 2D and 3D ([TESTING.md](../TESTING.md#automated-checks)).
+  maps with the editor's operations, and lines up, replaces and pastes
+  textures with them; `strata.unit.editor` pastes settings, lines up and
+  replaces textures and selects by them with the keys and the panel;
+  `strata.engine` draws a room in the editor with the mouse and saves
+  it; `reluva-tool strata tour` pictures the editor in 2D and 3D
+  ([TESTING.md](../TESTING.md#automated-checks)).

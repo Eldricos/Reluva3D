@@ -20,7 +20,9 @@
 #include "tests/support/test.h"
 
 #include <algorithm>
+#include <cstring>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -231,6 +233,16 @@ std::vector<int> clearWalls(const Level &level) {
     return clear;
 }
 
+// A texture chosen from the popup: its name typed to narrow the list to it, then its picture, the first after
+// "(none)", clicked.
+void chooseTexture(Kit &k, const char *name) {
+    Event e;
+    e.type = EventType::kTextInput;
+    std::strncpy(e.text, name, sizeof e.text - 1);
+    k.send(e);
+    k.click(334, 182);
+}
+
 std::string mapText(Kit &k) {
     return writeMap(k.editor->level(), k.content.textures);
 }
@@ -390,6 +402,86 @@ void testAlignPanel(const std::filesystem::path &tmp) {
     CHECK(mapText(k) == before);
 }
 
+// R in 3D replaces the texture under the mouse across the map with one chosen, in one step undone.
+void testReplace3D(const std::filesystem::path &tmp) {
+    Kit k(tmp);
+    const std::string before = mapText(k);
+    const Level original = k.editor->level();
+    std::set<int> used;
+    for (const Wall &w : original.walls)
+        for (const Side &side : {w.frontSide, w.backSide})
+            used.insert({side.upper, side.middle, side.lower});
+    const int marble = k.content.textures.find("MARBLE");
+    CHECK(edit::wallsUsing(original, marble).empty());
+    k.key(key::kTab);
+    Event e;
+    e.type = EventType::kMouseMove;
+    e.mouseX = 470;
+    e.mouseY = 400;
+    k.send(e);
+    k.key('r');
+    chooseTexture(k, "MARBLE");
+    const Level &now = k.editor->level();
+    int gone = kNone;
+    for (int t : used)
+        if (t != kNone && edit::wallsUsing(now, t).empty() && edit::sectorsUsing(now, t).empty())
+            gone = t;
+    CHECK(gone != kNone);
+    CHECK(edit::wallsUsing(now, marble) == edit::wallsUsing(original, gone));
+    k.key('z', keymod::kCtrl);
+    CHECK(mapText(k) == before);
+}
+
+// The panel, with nothing selected: Replace a texture, choosing the one and then the other; Select walls with a
+// texture chosen, seen by what a paste then changes. The buttons are where the panel puts them at 1280 by 800.
+void testReplacePanel(const std::filesystem::path &tmp) {
+    Kit k(tmp);
+    const Level original = k.editor->level();
+    const std::vector<int> clear = clearWalls(original);
+    int one = kNone;
+    int other = kNone;
+    for (int i : clear)
+        if (!original.walls[size_t(i)].twoSided()) {
+            if (one == kNone)
+                one = i;
+            else if (original.walls[size_t(i)].frontSide.middle != original.walls[size_t(one)].frontSide.middle)
+                other = i;
+        }
+    CHECK(one != kNone && other != kNone);
+    if (one == kNone || other == kNone)
+        return;
+    const int texture = original.walls[size_t(one)].frontSide.middle;
+    const std::string name = k.content.textures.name(texture);
+    const std::vector<int> using_ = edit::wallsUsing(original, texture);
+
+    k.click(1100, 227);
+    chooseTexture(k, name.c_str());
+    chooseTexture(k, "MARBLE");
+    CHECK(edit::wallsUsing(k.editor->level(), texture).empty());
+    CHECK(edit::wallsUsing(k.editor->level(), k.content.textures.find("MARBLE")) == using_);
+    k.key('z', keymod::kCtrl);
+
+    k.key('2');
+    clickWall(k, other);
+    k.key('c', keymod::kCtrl);
+    k.key(key::kEscape);
+    k.click(1028, 259);
+    chooseTexture(k, name.c_str());
+    k.key('v', keymod::kCtrl);
+    std::vector<int> changed;
+    for (size_t i = 0; i < original.walls.size(); ++i) {
+        const Wall &was = original.walls[i];
+        const Wall &is = k.editor->level().walls[i];
+        if (was.frontSide.middle != is.frontSide.middle || was.frontSide.upper != is.frontSide.upper ||
+            was.frontSide.lower != is.frontSide.lower || was.frontSide.offsetX != is.frontSide.offsetX ||
+            was.backSide.upper != is.backSide.upper || was.backSide.lower != is.backSide.lower)
+            changed.push_back(int(i));
+    }
+    CHECK(!changed.empty());
+    CHECK(std::includes(using_.begin(), using_.end(), changed.begin(), changed.end()));
+    CHECK(edit::wallsUsing(k.editor->level(), texture).size() < using_.size());
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -402,4 +494,6 @@ static const reluva::test::Suite
                {"settings paste", [](const std::filesystem::path &tmp) { testSettingsPaste(tmp); }},
                {"align in 3D", [](const std::filesystem::path &tmp) { testAlign3D(tmp); }},
                {"align on the panel", [](const std::filesystem::path &tmp) { testAlignPanel(tmp); }},
+               {"replace in 3D", [](const std::filesystem::path &tmp) { testReplace3D(tmp); }},
+               {"replace and select on the panel", [](const std::filesystem::path &tmp) { testReplacePanel(tmp); }},
            });

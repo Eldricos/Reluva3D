@@ -50,6 +50,32 @@ std::optional<Part> shownPart(const Level &level, SideRef side);
 std::vector<SideRef> alignAcross(Level &level, SideRef from, Part part, const TextureSet &textures, bool matchY,
                                  const std::set<int> &only = {});
 
+/** What a replace covers: the whole map, or only some of its walls and sectors. */
+struct TextureScope {
+    bool wholeMap = true;
+    std::set<int> walls;   // both their sides
+    std::set<int> sectors; // their floors and ceilings, and the sides of walls facing them
+};
+
+/** How many walls and sectors a replace changed. */
+struct Replaced {
+    int walls = 0;
+    int sectors = 0;
+};
+
+/**
+ * Puts texture `to` wherever `from` is in `scope`: on the upper, middle
+ * and lower parts of walls' sides, and on sectors' floors and ceilings.
+ * @return Nothing changed if either is kNone, or they're the same.
+ */
+Replaced replaceTexture(Level &level, int from, int to, const TextureScope &scope);
+
+/** The walls with `texture` on a part of a side, and the sectors with it on their floor or ceiling. */
+///@{
+std::vector<int> wallsUsing(const Level &level, int texture);
+std::vector<int> sectorsUsing(const Level &level, int texture);
+///@}
+
 /**
  * Pastes a wall's look onto another, part by part: its sides' textures
  * and offsets, as they fit the other's kind. A solid wall's texture goes

@@ -849,6 +849,21 @@ void Editor::key3D(const Event &e) {
                                                : edit::Part::kMiddle,
                       shift(e));
         return;
+    case 'r':
+        if (p.kind != Pick::kSprite) {
+            const Wall *w = wall ? &_level.walls[size_t(p.index)] : nullptr;
+            const Side *side = w ? (p.backSide ? &w->backSide : &w->frontSide) : nullptr;
+            const int tex = p.kind == Pick::kFloor     ? _level.sectors[size_t(p.index)].floorTex
+                            : p.kind == Pick::kCeiling ? _level.sectors[size_t(p.index)].ceilTex
+                            : p.kind == Pick::kUpper   ? side->upper
+                            : p.kind == Pick::kLower   ? side->lower
+                                                       : side->middle;
+            if (tex == kNone)
+                status("There's no texture there to replace.");
+            else
+                replaceTexture(tex, false);
+        }
+        return;
     case 'u':
         if (wall) {
             change();

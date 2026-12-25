@@ -205,6 +205,68 @@ std::vector<SideRef> alignAcross(Level &level, SideRef from, Part part, const Te
     return reached;
 }
 
+Replaced replaceTexture(Level &level, int from, int to, const TextureScope &scope) {
+    Replaced count;
+    if (from == kNone || to == kNone || from == to)
+        return count;
+    const auto swap = [from, to](Side &side) {
+        bool any = false;
+        for (Part p : {Part::kUpper, Part::kMiddle, Part::kLower})
+            if (int &t = partOf(side, p); t == from) {
+                t = to;
+                any = true;
+            }
+        return any;
+    };
+    for (size_t i = 0; i < level.walls.size(); ++i) {
+        Wall &w = level.walls[i];
+        const bool whole = scope.wholeMap || scope.walls.contains(int(i));
+        bool any = false;
+        if (whole || scope.sectors.contains(w.front))
+            any |= swap(w.frontSide);
+        if (hasBack(w) && (whole || scope.sectors.contains(w.back)))
+            any |= swap(w.backSide);
+        count.walls += any ? 1 : 0;
+    }
+    for (size_t i = 0; i < level.sectors.size(); ++i) {
+        if (!scope.wholeMap && !scope.sectors.contains(int(i)))
+            continue;
+        Sector &s = level.sectors[i];
+        const bool any = s.floorTex == from || s.ceilTex == from;
+        if (s.floorTex == from)
+            s.floorTex = to;
+        if (s.ceilTex == from)
+            s.ceilTex = to;
+        count.sectors += any ? 1 : 0;
+    }
+    return count;
+}
+
+std::vector<int> wallsUsing(const Level &level, int texture) {
+    std::vector<int> found;
+    if (texture == kNone)
+        return found;
+    const auto has = [texture](const Side &s) {
+        return s.upper == texture || s.middle == texture || s.lower == texture;
+    };
+    for (size_t i = 0; i < level.walls.size(); ++i) {
+        const Wall &w = level.walls[i];
+        if (has(w.frontSide) || (hasBack(w) && has(w.backSide)))
+            found.push_back(int(i));
+    }
+    return found;
+}
+
+std::vector<int> sectorsUsing(const Level &level, int texture) {
+    std::vector<int> found;
+    if (texture == kNone)
+        return found;
+    for (size_t i = 0; i < level.sectors.size(); ++i)
+        if (level.sectors[i].floorTex == texture || level.sectors[i].ceilTex == texture)
+            found.push_back(int(i));
+    return found;
+}
+
 void pasteWall(Wall &to, const Wall &from, bool everything) {
     const auto unlessNone = [](int &part, int texture) {
         if (texture != kNone)

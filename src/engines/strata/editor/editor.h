@@ -116,9 +116,11 @@ private:
     edit::SectorStyle styleAt(Vec2 p) const;
     void copyProperties();
     void pasteProperties(bool everything); // the look (textures, a thing's kind), or every setting
-    // Textures lined up from a side, or across the walls selected.
+    // Textures lined up from a side or across the walls selected, replaced in the map or the selection, and found.
     void alignFrom(edit::SideRef side, edit::Part part, bool matchY);
     void alignSelected(bool back, bool matchY);
+    void replaceTexture(int from, bool inSelection); // kNone: the one to replace chosen first
+    void selectUsing(bool sectors);
 
     // editor_input.cpp: the mouse and the keys.
     void mouseDown(const Event &e);
@@ -157,7 +159,7 @@ private:
     void toggle(int &y, const std::string &label, bool on, std::function<void()> flip);
     void buttonRow(int &y, const std::vector<std::pair<std::string, std::function<void()>>> &buttons);
     bool button(int x, int y, int w, int h, const std::string &label, std::function<void()> click, bool on = false);
-    void chooseTexture(std::function<void(int)> then, bool flats);
+    void chooseTexture(std::function<void(int)> then, bool flats, std::string title = {});
     void chooseThing(std::function<void(const std::string &)> then);
     void chooseSpecial(std::function<void(int)> then);
     void openMapInfo(); // the Map popup, its messages scrolled to the top
@@ -248,6 +250,7 @@ private:
     std::set<int> _panelFor;
     Mode _panelMode = Mode::kVertices;
     bool _flatsOnly = false;
+    std::string _textureTitle; // the texture popup's, if not the usual
     std::function<void(int)> _onTexture;
     std::function<void(const std::string &)> _onThing;
     std::function<void(int)> _onSpecial;
