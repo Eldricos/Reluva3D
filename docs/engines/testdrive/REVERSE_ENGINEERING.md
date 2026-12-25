@@ -20,8 +20,8 @@ extended. The facts themselves are on their pages, each with its source.
   `0xc9a0`, as `DS:0x2b71`.
 - **The original running** in DOSBox 0.74-3, as an EGA computer: the
   intro, the cars' pages, and driving until the engine blew.
-- **The original's driving and its drawing running alone** in an emulator
-  (see Methods).
+- **The original's driving and its drawing running alone** in an emulator,
+  and all the rest of it too (see Methods).
 - **Published:** [DOS Days' page on the game](https://dosdays.co.uk/topics/Games/game_td.php),
   for the disks' files, their sizes and dates, the keys, and how the disk
   check works. What was read on the packing is on
@@ -44,8 +44,8 @@ extended. The facts themselves are on their pages, each with its source.
   first worked out with: the program unpacks to the same bytes, and the
   shapes, the roads' lengths and the tunes' notes are as many. Every
   exported picture was looked at.
-- **The driving and its pictures** were read from the program's code,
-  written anew, and compared with the original's.
+- **The driving, its pictures and the screens around it** were read from the
+  program's code, written anew, and compared with the original's.
 
 ### The driving, compared
 
@@ -99,6 +99,30 @@ With the same tools, `compare.py -pictures`:
   car in the obstacle's place, or the Corvette's digits over 199 miles an
   hour. The wheel is turned only as far as the driving lets it.
 
+### The screens, compared
+
+With the same tools' `screens.py`:
+
+- The whole program runs from its own start in an emulator, with a little of
+  DOS under it for its files and its keys, and the made-up EGA. Its clock is
+  moved on by its waits alone, and a drive is left out: it's given how it
+  ended, how far it went and in how many steps.
+- Reluva goes through its screens by the same script. Every picture that
+  comes on the screen, the tick it comes at, the car, stage and cars left of
+  each drive that's started, and the `SCORES` that's written have to be the
+  same.
+- The three changes of picture that the original doesn't wait for
+  ([screens.md](systems/screens.md#the-originals-own-mistakes)) are made to
+  wait, as they do in Reluva.
+- **With no keys,** 90 seconds from the start, through a demonstration:
+  1,116 pictures, no differences.
+- **A made-up player** types this and that wherever a key's asked for, over
+  score tables made up too, for 400 seconds each time: 60 runs, with 51,763
+  pictures and 195 drives, no differences. Between them they went through all
+  of the original's code for these screens (`0x10` to `0x1db3`) but for its
+  messages when a file can't be read or written, the disk check, and a few
+  branches that nothing, or only a rare key, comes to.
+
 ## The tools
 
 `reluva-tool help testdrive` lists the engine's commands
@@ -111,8 +135,9 @@ With the same tools, `compare.py -pictures`:
 | `drive` | Drives by a script, and prints every number of the state after each of its lines; with `pictures`, also a checksum of the screen |
 | `drive-picture` | Drives by a script, and writes the screen after one of its lines as a PNG |
 | `drive-run` | Has four made-up drivers take every car over every stage: how each went, and a checksum of its numbers. Given a folder, it writes their scripts there |
-| `play-run` | Plays the game in each car, by a made-up driver's keys, from the first stage to wherever it ends: how it went, and a checksum of every picture shown |
-| `export` | Writes every picture as a PNG, and the cars, the roads, the tunes and the scores as text |
+| `play-run` | Plays the game in each car, by a made-up driver's keys, from the intro to the score table: how it went, and a checksum of every picture shown |
+| `screens` | Goes through the screens by a script of keys and of how the drives end, and prints when each picture comes, with its checksum; given a folder, it writes them there as PNGs |
+| `export` | Writes every picture as a PNG, and the cars, the roads, the words, the tunes and the scores as text |
 | `viewer-run` | Runs the data viewer without a window, over every page, and gives a checksum of its screens; `-shots` writes them as PNGs |
 
 `reluva-viewer` on the game's folder shows its data

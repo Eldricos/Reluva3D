@@ -1,8 +1,7 @@
 # Test Drive: unconfirmed items
 
-What Reluva does that hasn't been checked against the running original.
-While only its driving can be played, this also lists what its pages say that
-the engine will rest on.
+What Reluva does that hasn't been checked against the running original, and
+what its pages say that the rest of the engine will rest on.
 
 ## Read from the code, not seen running
 
@@ -16,8 +15,9 @@ the engine will rest on.
   ([road-drawing.md](systems/road-drawing.md#after-a-wreck)): as long as the
   computer takes to draw it seven times. A recording from a computer of
   the time would.
-- How the picture on a car's page moves, and drives off
-  ([car-text.md](formats/car-text.md)). A recording of the page would.
+- How long the changes of picture took at the gas station and after the last
+  car ([screens.md](systems/screens.md#the-originals-own-mistakes)): as long
+  as the computer took to draw them. The same recording would.
 - Ctrl-S and Ctrl-Q for the sound ([controls.md](systems/controls.md)).
   Trying them would.
 
@@ -45,4 +45,6 @@ None yet.
 | 2026-12-25 | O has the joystick move the gear lever itself ([controls.md](systems/controls.md)) | The same |
 | 2026-12-25 | The roads' slopes, and what signs stand where ([road-drawing.md](systems/road-drawing.md)) | The original's drawing, run alone, gives the same pictures as Reluva's at each of 339,995 steps |
 | 2026-12-25 | D keeps the gear lever in sight ([dashboard.md](systems/dashboard.md#the-gear-lever)) | The same |
+| 2026-12-25 | How the picture on a car's page moves, and drives off ([screens.md](systems/screens.md#a-car-driving-off)) | The original, run in an emulator, shows the same pictures at the same ticks as Reluva |
+| 2026-12-25 | The screens around the driving, the points and the names ([screens.md](systems/screens.md)) | The same, over 60 runs by a made-up player |
 | 2026-12-25 | The speed's high byte is miles an hour ([driving.md](systems/driving.md#numbers)) | The Corvette's digits show it as it is |

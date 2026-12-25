@@ -19,10 +19,17 @@ Entry at `0xa50c`, stack `14a5:0800`, 47 relocations.
 
 | Address | What |
 |---|---|
+| `0x0010` | The way round: the intro `0x010e`, the scores `0x012d`, a game `0x0163`, the question before leaving `0x01de` |
 | `0x0243` | Reads `CARS.TXT` |
-| `0x0d75` | Reads a car's `.SS` |
+| `0x02bf` | The same car again, or another |
+| `0x037a` | The intro: the publisher `0x03f4`, the car `0x051b`, the title `0x0792`, the keys `0x092c` |
+| `0x098c` | Choosing a car; the demonstration's from `0x09ce`, a page `0x0ab2` |
+| `0x0d75` | Reads a car's `.SS`, and has it drive off its page |
+| `0x1030` | A game: before each stage, and from `0x1139` after it; to black after the last car from `0x11f4` |
 | `0x10d9` | Reads the car's `.BIN` to `DS:0x268f`, 1,238 bytes asked for |
-| `0x1370` | Reads `SCORES`; `0x1630` writes it |
+| `0x125d` | A stage's points |
+| `0x12db` | The scores: read by `0x1369`, written by `0x162e`; the name `0x1482`, the table `0x16d7`, the credits `0x186e` |
+| `0x1993` | The gas station; what's said `0x1b36`, coming up `0x1d20` |
 | `0x1dc0` | A drive: its pictures loaded (`0x4792`), the stage set up, the dashboard drawn, and the loop |
 | `0x1e22`-`0x1e69` | The driving's drawing loop |
 | `0x1ec0` | After a wreck; `0x1eda` *Game Over*; `0x1f7b` waits for a key other than a direction |
@@ -58,6 +65,11 @@ Entry at `0xa50c`, stack `14a5:0800`, 47 relocations.
 | `0x4d96` | Sets the screen's mode |
 | `0x5c24` | A key or the joystick, as a direction |
 | `0x5d47` | Pause |
+| `0x67dd` | Waits for a key; `0x6846` the last one typed, `0x6852` and `0x68f4` what it is, `0x6939` drops them |
+| `0x7894` | Starts a wait; `0x7881` sees it out, `0x95b0` and `0x6c3b` until a key |
+| `0x768b` | A step of one picture turning into another |
+| `0x91cf` | Moves some rows of the screen up or down |
+| `0x92a8` | Types a letter of a name; `0x942f` inserts one |
 | `0x6a1f` | The timer's interrupt: tunes; its commands' table at `0x6b42` |
 | `0x5d95` | How much of a shape the window leaves; `0x4f25`, `0x8442` shift what its left edge cuts |
 | `0x6d1c`, `0x6cbe` | Copy a shape to the screen; `0x7a37`, `0x7a5f` and `0x4df1` OR it, `0x7c3b`, `0x7c63` and `0x8308` AND it, `0x7e7c` and `0x8058` XOR it |
@@ -78,7 +90,8 @@ Entry at `0xa50c`, stack `14a5:0800`, 47 relocations.
 | `DS:0x88` | How many cars; `DS:0x78f2` their names |
 | `DS:0xcc` | The palette, 16 bytes |
 | `DS:0xde` | The argument the program has to be started with |
-| `DS:0x2a8`, `DS:0x2b2` | Five words each, a stage's good and slow times? (98, 134, 131, 123, 153 and 250, 233, 291, 333, 375) |
+| `DS:0x29e`, `DS:0x2a8` | Five words each: a stage's millions of points, and its seconds to beat |
+| `DS:0x2b2` | Five more, 250, 233, 291, 333 and 375: the stage's is copied to `DS:0x7f40` (`0x1065`), which nothing reads |
 | `DS:0x8be` | The gear lever is shown (D) |
 | `DS:0x906` | Place on the road: a pointer to its stretch; `DS:0x912` how far into it, of 90 |
 | `DS:0x90a`, `DS:0x90c` | Heading, and where the car points |
@@ -124,4 +137,6 @@ Entry at `0xa50c`, stack `14a5:0800`, 47 relocations.
 | `DS:0x66e8` | The joystick is on; `DS:0x66e9` it has been calibrated? |
 | `DS:0x78e6` | Cars left, 5 at first |
 | `DS:0x7b16` | Stage, 0 to 4 |
-| `DS:0x80a4` | Time driven, in steps |
+| `DS:0x78ec` | Stretches driven, and then the average speed |
+| `DS:0x8098` | The game's points, 32 bits |
+| `DS:0x80a4` | Time driven, in steps, and then in seconds |

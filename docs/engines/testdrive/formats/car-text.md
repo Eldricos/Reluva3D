@@ -27,12 +27,10 @@ Read at `0x0d75`:
 | 4 | The window's, as it comes down and shows the driver |
 
 A tick is a hundredth of a second. The window's next picture comes every 30
-(`0x0f68`). Once the car drives off, every 6 ticks (`0x0f38`):
-
-- it moves by a sixteenth of its speed, in pixels, till it has gone 320;
-- its speed goes up by 10;
-- its rear wheel shows the picture of its distance's remainder by 3, and
-  its front wheel that of a fifth of the distance, rounded up (`0x0eca`).
+(`0x0f68`), and once they've all been, the car's next place every 6
+(`0x0f38`). How it moves is in
+[screens.md](../systems/screens.md#a-car-driving-off). A wheel's picture is
+the remainder, by how many it has, of a number that the distance gives.
 
 ## In Reluva
 
@@ -40,13 +38,15 @@ A tick is a hundredth of a second. The window's next picture comes every 30
 files by it. A line that couldn't start a DOS file's name is passed over,
 which the original doesn't check. `readPageAnimation` reads an `.SS`, and
 refuses one with fewer pictures than it says, or than three for a wheel.
-The data viewer's page for cars shows a car's page with its window and
-wheels moving (P), though not the car driving off.
+`CarPages` (`src/engines/testdrive/game/car_pages.cpp`) shows the page and
+has the car drive off. The data viewer's page for cars shows it too, its
+window and wheels moving (P), but not driving off.
 
 ## Sources and checks
 
 - **Where the facts come from:** the files, and the program where it reads
   them.
 - **How it was checked:** every name in the `.SS` files is a shape in the
-  car's `SB.PES`. How it moves hasn't been timed against the running
-  original.
+  car's `SB.PES`. How it moves was compared with the original's
+  ([REVERSE_ENGINEERING.md](../REVERSE_ENGINEERING.md#the-screens-compared))
+  *(confirmed)*.

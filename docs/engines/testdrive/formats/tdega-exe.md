@@ -1,12 +1,12 @@
 # Test Drive: the program (`TDEGA.EXE`)
 
-> **Status:** partial · **Code:** `src/engines/testdrive/formats/program.cpp` · **Checked on:** 1.1's EGA disk · **Confidence:** from the code unless marked
+> **Status:** partial · **Code:** `src/engines/testdrive/formats/program.cpp`, `program_texts.cpp` · **Checked on:** 1.1's EGA disk · **Confidence:** from the code unless marked
 
 ## Overview
 
 The EGA game's program, 66,517 bytes, written in Microsoft C and
 assembler. The five stages' roads are in it, not in files of their own, and
-so are the letters, the colours and the notes.
+so are the words, the letters, the colours and the notes.
 
 `TD.EXE` asks which screen the computer has, and starts it with an
 argument it looks for (`DS:0xde`): started alone, it leaves at once.
@@ -97,6 +97,21 @@ for each line.
 At `DS:0x1ff7` for the first four stages, and at `DS:0x2019` for the last
 (`0x34d9`, `0x34fd`), each ended by a 0.
 
+### The words
+
+Every line of text the game shows, but for those that are pictures, each
+ended by a 0 in the data segment. Its place, and the row it goes on, are in
+the code that draws it:
+
+- **In the middle of a row** (`0x9507`): the questions, the headings, the
+  credits and what's said at the road's end.
+- **By a table** of three places each: the remarks at the gas station, in
+  two lines for each of five speeds, and the warnings (`0x1b36`).
+- **With numbers,** for C's `sprintf` to fill in (`%d`, `%2d`, `%02d` and
+  `%ld`): the average, the time and the points.
+
+What each is for is in [screens.md](../systems/screens.md).
+
 ### The colours
 
 16 bytes at `DS:0xcc`, one for each of the screen's colours, and a 17th for
@@ -126,9 +141,9 @@ known.
 ## In Reluva
 
 Its start and size tell the release. `readProgram` finds the roads, their
-kinds, the letters, the colours, the notes, the random numbers and what's
-drawn along the road by what they look like, not by these addresses, so that
-an unknown release reads too:
+kinds, the words, the letters, the colours, the notes, the random numbers
+and what's drawn along the road by what they look like, not by these
+addresses, so that an unknown release reads too:
 
 - **the roads** are five strings of bytes under 110, one after another,
   with a table after them of where each starts, which also tells where the
@@ -138,14 +153,14 @@ an unknown release reads too:
   different, and a black border, that aren't the EGA's usual ones;
 - **the notes** are a 0, and at least 71 numbers that each fall by a
   semitone;
-- **the random numbers, the marks, the cracks and the texts** are where the
+- **the random numbers, the marks, the cracks and the words** are where the
   code that uses them says, which is found by its instructions.
 
 A folder whose program doesn't have all of them isn't taken for the game.
 None of it is in Reluva: it's read from the player's copy each time. The
 data viewer has pages for the roads and for the letters and colours, and
-`reluva-tool testdrive export` writes the roads as a table. The disk check
-isn't there.
+`reluva-tool testdrive export` writes the roads as a table, and the words.
+The disk check isn't there.
 
 ## Sources and checks
 

@@ -12,7 +12,7 @@ Every picture in the game: 18 files, each a packed set of named shapes.
 | `XROADA.PES` | The road's signs, cliffs, rocks and oil; the ticket, the dealership and *Game Over* |
 | `XROADB.PES`, `XROADC.PES` | The other cars on the road, by size, and the police car |
 | `GAS.PES` | The gas station, and its owners' signs |
-| `SLOGO.PES`, `LLOGO.PES` | The five cars from behind, small and large |
+| `SLOGO.PES`, `LLOGO.PES` | The five cars from behind, small and large, for the score table |
 | `<car>.PES` | A car from inside: its dashboard, roof, wheel, gear lever, mirror and radar detector |
 | `<car>SB.PES` | A car's page in the choice of cars, and its animation |
 
@@ -104,8 +104,8 @@ Verify Game Files reads every one. The data viewer's first page shows each
 shape at its place; `reluva-tool testdrive check` counts them, and
 `reluva-tool testdrive export` writes them as PNGs. `Canvas`
 (`src/engines/testdrive/game/canvas.cpp`) draws them in each of the ways
-above; what the original gets wrong at the view's left edge is in
-[road-drawing.md](../systems/road-drawing.md#the-originals-own-mistakes).
+above; what the original gets wrong at the left edge, in all but copying,
+is in [road-drawing.md](../systems/road-drawing.md#the-originals-own-mistakes).
 
 ## Sources and checks
 

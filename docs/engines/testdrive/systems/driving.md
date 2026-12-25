@@ -230,9 +230,9 @@ sound. Its numbers are the original's at every step, with these differences
   keys at the same steps are the same drive, however fast it's drawn.
 - After a wreck within sight of the road's end, the end is found again.
 
-`Journey` plays it: a tick each hundredth of a second, the five stages one
-after another, in the first car of `CARS.TXT` as there's no choosing one
-yet. Ticks that come late are made up for, up to a fifth of a second.
+`PlayerDriver` has the player drive a stage, a tick each hundredth of a
+second, for the game around it ([screens.md](screens.md)). Ticks that come
+late are made up for, up to a fifth of a second.
 `reluva-tool testdrive drive` drives by a script, and `reluva-tool testdrive
 drive-run` has made-up drivers take every car over every stage. The sines and the drag are worked
 out, not read from the program; the random numbers and the roads are read

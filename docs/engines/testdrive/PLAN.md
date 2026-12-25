@@ -57,18 +57,18 @@ game's window, by keys. The whole screen is the original's after every step,
 of every car over every stage
 ([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md#the-pictures-compared)).
 
-### 5. The game around it (next)
+### 5. The game around it (done)
 
-- The intro, the cars' pages, the gas station and its remarks, the score
-  table, credits, the demonstration, and the ways between them. Until
-  then the first car is driven, and one stage follows another.
-- Scores kept in Reluva's own folder for the game, starting from the
-  player's `SCORES` if there is one; the file in the install is never
-  written.
+The intro, the cars' pages, the gas station and its remarks, the score
+table, credits, the demonstration, and the ways between them
+([screens.md](systems/screens.md)): a game can be played from the intro to
+the score table. The scores are kept in Reluva's own folder for the game,
+starting from the player's `SCORES` if there is one, which is never written.
+Every picture comes at the same tick as the original's, over 60 runs by a
+made-up player
+([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md#the-screens-compared)).
 
-Done when: a game can be played from the intro to the score table.
-
-### 6. Sound
+### 6. Sound (next)
 
 - The speaker's square wave, stepped 100 times a second: the four tunes,
   the engine, skids and the rest ([sound.md](systems/sound.md)). In the
@@ -85,7 +85,7 @@ The checklist's items, as they stand for this game:
 |---|---|
 | Details, title, Verify Game Files, tests | Done |
 | Icon | Done: the program has none, so the generated one |
-| Saves | Phase 5: the scores, in Reluva's folder |
+| Saves | Done: the scores, in Reluva's folder |
 | Import | Not offered: the floppies' files are played from the folder they're in ([Decisions](#decisions)) |
 | Discs Needed, Missing content | Don't apply: nothing is left on a disk |
 | Patches and expansions, documents | None known |

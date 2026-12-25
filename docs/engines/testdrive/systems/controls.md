@@ -1,6 +1,6 @@
 # Test Drive: controls
 
-> **Status:** partial · **Code:** `src/engines/testdrive/game/driving_keys.cpp`, `journey.cpp` · **Checked against:** the code only · **Confidence:** from the code unless marked
+> **Status:** partial · **Code:** `src/engines/testdrive/game/driving_keys.cpp`, `player_driver.cpp`, `display.cpp` · **Checked against:** the code only · **Confidence:** from the code unless marked
 
 ## Overview
 
@@ -32,6 +32,21 @@ the number pad steers only with Num Lock off. In the demonstration any key
 leaves. Any other key does nothing, but for
 [a mistake in neutral](driving.md#the-originals-own-mistakes).
 
+### On the other screens
+
+| Key | What it does |
+|---|---|
+| Up, Down | The next car and the one before; one of two answers |
+| Enter | Takes it |
+| Esc | Asks whether to leave the game: Y does |
+| Any other | Goes on |
+| Letters, Left, Right, Backspace, Insert, Delete | A name for the score table |
+| Ctrl-J, Ctrl-K, Ctrl-P, Ctrl-Q, Ctrl-S | As while driving |
+
+What each screen does with them is in [screens.md](screens.md).
+
+### The joystick
+
 With O on, the joystick's button and direction take the lever from one of
 16 places to the next, by the car's own list
 ([car-bin.md](../formats/car-bin.md)).
@@ -46,19 +61,23 @@ times a second. With no key typed, it reads the joystick.
 
 ## In Reluva
 
-`DrivingKeys` makes a step's `Controls` of the keyboard. All the keys above
-work but those for the sound and the joystick, which aren't there yet, and
-these differ ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)):
+`DrivingKeys` makes a step's `Controls` of the keyboard, and `Display` gives
+the other screens their keys. All the keys above work but those for the
+sound and the joystick, which aren't there yet, and these differ
+([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)):
 
 - **The directions,** by the arrows, the keys round them and the number pad
   whatever Num Lock says, count for as long as they're held, and two at
   once. One let go before the next step counts for that step.
 - **A gear key** counts once each time it's pressed, for one step, as one
   typed does. The direction held with it counts again from the next.
+- **A direction held since before a drive** counts in it, once the keyboard
+  repeats it.
 - **Any other key** goes to the driving as the original would have it, for
   the mistake in neutral.
 - **P** pauses, and any key goes on.
-- **Esc** leaves the game, as there are no menus to go back to yet.
+- **On the other screens** the number pad's arrows, Insert and Delete are those
+  keys whatever Num Lock says; in a name it types its digits.
 
 ## Sources and checks
 

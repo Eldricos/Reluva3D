@@ -11,6 +11,12 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 - **Keys count while they're held,** and two directions at once. The
   original had the keyboard's own repeat, one key at a time:
   [controls.md](systems/controls.md#in-reluva).
+- **The scores** are written to Reluva's folder for the game. The install's
+  `SCORES` is only read, for the first ones; without it the table is empty,
+  where the original stops: [scores.md](formats/scores.md#in-reluva).
+- **Keys typed just before a stage** do nothing, but for a direction that's
+  still held. In the original the last is the drive's first:
+  [screens.md](systems/screens.md#in-reluva).
 - **A picture a step,** 12.5 a second. The original drew as fast as the
   computer could, though nothing moves between two steps. The windscreen
   breaks in 7 steps: [road-drawing.md](systems/road-drawing.md#in-reluva).
@@ -20,6 +26,12 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## Bugs fixed
 
+- **Three changes of picture,** to black and to the gas station, and to black
+  after the last car, take the time that the original sets for them but
+  doesn't wait for: [screens.md](systems/screens.md#the-originals-own-mistakes).
+  The screens' other mistakes are kept.
+- **Letters typed quickly in a name** all count. The original loses all but
+  the last of those typed between two looks at the keyboard.
 - **A car wrecked within sight of the road's end** finds the end with the
   next car. In the original it misses it, and drives on into the next
   stage's road: [driving.md](systems/driving.md#the-originals-own-mistakes).
@@ -33,13 +45,12 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## Not yet as the original
 
-- Only the driving is there: five stages in the first car of `CARS.TXT`, one
-  straight after another. There's no intro, choice of cars, gas station,
-  scores, demonstration or sound, and no joystick.
+- There's no sound, and no joystick.
 - Pixels are shown square. On the screens of the time, 320×200 filled one
   4 wide by 3 high, so everything looked a fifth taller.
 
 ## Additions outside the game
 
+- Closing the game while a name's being typed keeps the score.
 - Verify Game Files, which names each file that's missing or damaged. The
   original checks only the scores.

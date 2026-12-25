@@ -4,8 +4,9 @@
 
 ## Overview
 
-The eight best scores, as text the program reads and writes (`0x1370`,
-`0x1630`). It's played without if it isn't there *(from the code)*.
+The eight best scores, as text the program reads and writes (`0x1369`,
+`0x162e`). Without the file it says so, and stops at the score table
+(`0x143d`) *(from the code)*.
 
 ## Layout
 
@@ -13,7 +14,7 @@ Two lines to a score, ended by CR LF:
 
 | Line | What |
 |---|---|
-| 1 | The player's name, padded to 20; the car's, the same; the score as a number |
+| 1 | The player's name, padded to 20; the car's, as `CARS.TXT` has it, the same; the score as a number |
 | 2 | A checksum of the first line, in hexadecimal |
 
 The checksum (`0x8d8c`) is 8 bits, starting from the score's place in the
@@ -22,13 +23,22 @@ it's XORed with the byte, then shifted right 8 times, XORed with `0xb8`
 each time a 1 comes off. A score whose checksum is wrong is passed over
 *(from the code)*.
 
+All eight are written each time, best first. A place with no score has a
+name and a car of spaces, and 0.
+
 ## In Reluva
 
 `readScores` reads them, passing over those whose checksum is wrong, as the
-original does. The data viewer's last page shows them, and
-`reluva-tool testdrive export` writes them as text. Nothing writes the file.
+original does, and `writeScores` writes them. The game's own file is only
+read, for the first scores there are. They're then kept in a file of the
+same name and form in Reluva's folder for the game, which is replaced whole,
+so that Backup and Restore takes it. Without either, the table is empty. The
+data viewer's last page shows the scores, and `reluva-tool testdrive export`
+writes them as text.
 
 ## Sources and checks
 
 - **Where the facts come from:** the program, and the file.
-- **How it was checked:** the checksum is right for all eight scores.
+- **How it was checked:** the checksum is right for all eight scores. What
+  Reluva writes was compared with what the original does, byte for byte
+  ([REVERSE_ENGINEERING.md](../REVERSE_ENGINEERING.md#the-screens-compared)).

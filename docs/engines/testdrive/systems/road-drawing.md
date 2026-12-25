@@ -1,6 +1,6 @@
 # Test Drive: drawing the road
 
-> **Status:** done · **Code:** `src/engines/testdrive/game/{canvas,road_sight,road_picture,driving_screen,journey}.cpp` · **Checked against:** the original's drawing run alone, picture by picture · **Confidence:** confirmed unless marked
+> **Status:** done · **Code:** `src/engines/testdrive/game/{canvas,road_sight,road_picture,driving_screen,player_driver}.cpp` · **Checked against:** the original's drawing run alone, picture by picture · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -158,7 +158,7 @@ another the drive is over (`0x38eb`).
 | `RoadSight` | Where the road is, ahead or behind |
 | `RoadPicture` | The view and the mirror |
 | `DrivingScreen` | The whole screen: the view, the [dashboard](dashboard.md), the cracks, *Game Over* and the dealership |
-| `Journey` | The stages one after another, with the clock, the keys and the waits |
+| `PlayerDriver` | A stage, with the clock, the keys and the waits |
 
 What it draws is the original's, pixel for pixel, with these differences
 ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)):
