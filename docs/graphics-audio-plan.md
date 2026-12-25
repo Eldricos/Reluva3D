@@ -21,7 +21,8 @@ libraries it was written for, whichever of them it chose. "Done" is:
 The years covered are 1995 to 1999, by a library's release. DirectX 8
 (2000), OpenAL, EAX 3 and later, and Voodoo 4 and 5 are outside them. So
 are DOS programs' libraries (`glide2x.ovl`, VESA), as the emulator runs
-32-bit Windows code.
+32-bit Windows code. DirectX 8 and 9, OpenAL, EAX 3 and 4, and DOS are
+planned in [expansion-plan.md](expansion-plan.md).
 
 This is about games hosted in the emulator. Engines rewritten from
 scratch draw through `src/graphics/gfx3d.h` and play through `src/audio/`,

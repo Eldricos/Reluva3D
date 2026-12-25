@@ -1,0 +1,681 @@
+# DOS games, XP-era games and the picture: plan
+
+## Goal
+
+Reluva runs the programs of Windows 3.1 to early XP games today, and some
+DOS and later games through engines of its own. This plan takes it in
+three directions at once:
+
+- **DOS games**, from the real-mode games of the late 1980s to the 32-bit
+  DOS-extender games of 1993 to 1997, run by their own programs.
+- **Windows games up to about 2005**: SSE processors, Direct3D 8 and 9,
+  DirectSound 8, the installers and films of the time.
+- **The picture, for every game**: more scaling choices, CRT and other
+  vintage filters, a choice of graphics API and 3D card per game (Glide's
+  "Voodoo look" among them), higher rendering resolution that keeps the
+  HUD sharp, and anti-aliasing.
+
+"Done" is, for each track in [Phases](#phases), its last phase committed
+with its tests and its page in `docs/common/`, and for DOS and XP-era
+games, at least one game of each kind playing from the launcher through
+the [launcher integration checklist](launcher-integration.md#checklist).
+
+It carries on from the [Windows 95 and 98 plan](graphics-audio-plan.md),
+which stopped at DirectX 7 and left DOS out, and the
+[Windows 3.1 plan](win31-media.md).
+
+### What there is
+
+Read from the source in December 2026.
+
+| Area | There now | Missing |
+|---|---|---|
+| DOS | No DOS emulator: [Harbinger](engines/stharbinger/README.md) is a reimplementation. Pieces to reuse: two LE readers in `src/engines/stharbinger/`, the 16-bit processor (`src/emulation/x86/cpu16.cpp`, protected mode only), interrupt 21h's file functions for Win16 (`src/emulation/x86/win16_files.cpp`), Nuked OPL3 (behind the FM MIDI synthesizer only, `src/audio/fm_synth.cpp`), the General MIDI synthesizer, VOC, CUE and ISO 9660 readers, CD audio | Real mode, DPMI, BIOS, PC devices (PIC, PIT, keyboard controller, DMA), VGA and VESA, Sound Blaster, MPU-401, MSCDEX |
+| The processor ([cpu.md](common/x86/cpu.md)) | 32-bit integer instructions with CMOV, the x87 with FCOMI and FCMOV, MMX; a JIT on x86-64 Windows and Linux; about 135 million instructions a second interpreted in NFS III, 200 to 500 million with the JIT in Jedi Knight's start-up | SSE, SSE2, 3DNow!, FXSAVE, and CMPXCHG8B, which CPUID says is there (`src/emulation/x86/cpu.cpp`, `case 0xa2`): a program that believes it ends the run. CPUID reports the Pentium MMX's family and model, without MMX unless an engine asks (NFS III's host can) |
+| Windows ([windows.md](common/x86/windows.md)) | Most of KERNEL32, USER32 and GDI32, the registry, COM, exceptions, the Visual C++ 6 and 7 runtimes, Winsock; XP-era calls opt-in (`src/emulation/x86/win32_xp.cpp`); the version XP RTM by default (NFS III and Yahtzee answer 98 and 95 with stand-ins of their own) | A generic host: each of the seven hosting engines writes its own process and player. Static TLS, VERSION.dll for every host (NFS III has its own), MSVCR80 and MSVCP71, OLEAUT32, overlapped I/O on files (serial ports' reads have it), TrueType text in GDI |
+| Direct3D ([directx.md](common/x86/directx.md)) | 1 to 7, and 8 with vertex and pixel shaders 1.x interpreted on the processor, drawn by a software rasterizer or compute kernels, at the game's own resolution | Direct3D 8 offered to any game (only a test calls `DirectX::provideDirect3D8`; `MediaLibraries::Machine` has no switch for it), Direct3D 9, multisampling |
+| Glide ([glide.md](common/graphics/glide.md)) | Glide 2.1, 2 and 3 on five boards, with the Voodoo's 16-bit pixels, dither and filtering, in software and on the GPU | The Voodoo2 and 3's video output filter (`Pipeline::outputFilter` in `src/graphics/glide/pipeline.h` is never set), higher resolution, FSAA; only NFS offers it, with its board in `reluva.ini` only |
+| Presentation | SDL's renderer on SDL_GPU (Vulkan or Metal): letterboxed or whole multiples, sharp or smooth, window 1x to 8x (the launcher offers 4x) | Any post-processing stage; aspect correction; stretch, fill, crop; "Sharp" doesn't reach 3D frames, which are always drawn smoothed (`src/backends/graphics/sdl3/sdl_gpu.cpp` sets no scale mode on them). A Windows PC without Vulkan has no GPU device at all, so no 3D (`src/backends/platform/sdl3/sdl_system.cpp`) |
+| Higher resolution and anti-aliasing | Only in engines that do it themselves: render scale in Sith and NFS (their 2D enlarged on the processor), multisampling in Sith and AWE; Jedi Knight's Direct3D scenes replayed on the GPU at 1x to 4x (`src/engines/sith/render/scene_gpu.h`) | Anything shared: every hosted Direct3D, OpenGL and Glide game draws at its own resolution |
+| Choosing the graphics API | NFS's own `renderer` choice; nothing shared | A per-game choice for hosted games, card profiles |
+| Sound | DirectSound 1 to 7 with 3D, EAX 2, A3D, WINMM, MIDI, ACM's PCM and ADPCM; DirectSound 8 opt-in, refusing effects | OpenAL, EAX 3 and 4, DirectSound 8's effects, ACM's MP3; music, effects and speech volumes for every game; a player's choice of MIDI synthesizer for every game (SimAnt alone has one: `midi_instruments`, a SoundFont or DLS file) |
+| Films and installers | Bink, Smacker, Cinepak, Indeo 5, AVI, QuickTime; ZIP, InstallShield's .Z archives and 7 cabinets (`src/common/installshield.cpp`), Wise, Setup Factory, COMPRESS.EXE's SZDD and KWAJ (with MSZIP), ISO 9660 and CUE sheets | MPEG-1 and 2, WMV, Indeo 3 and 4; Microsoft cabinets, InstallShield 5, 6 and 8 to 12, Windows Installer, other disc images |
+
+### What can't be promised
+
+- **Speed limits the XP years more than any library does.** Minimum specs
+  of 2003 to 2005 (a 1 to 1.5 GHz Pentium III, Athlon or Pentium 4) run
+  roughly 0.7 to 1.5 billion instructions a second. With the JIT work in
+  [E](#e-xp-era-games-the-processor-and-windows), 0.8 to 1.5 billion is
+  plausible on a fast desktop *(inferred)*: enough for games whose minimum
+  is around a 1 GHz Pentium III, if their heavy work is in stand-ins that
+  run at the host's speed (Direct3D, mixing, codecs). CPU-heavy games of
+  2004 and 2005 would need a new JIT (register allocation, flags left out
+  where unread), which isn't planned. macOS and ARM run the interpreter
+  until an AArch64 JIT exists.
+- **The true Voodoo look comes only from a game's own Glide renderer.**
+  For any other renderer it's an approximation, as
+  [C](#c-choosing-the-graphics-api-and-the-voodoo-look) says.
+- **A DOS game draws into video memory itself**, so higher rendering
+  resolution and anti-aliasing can't apply to it. It gets scaling, aspect
+  correction and filters.
+- **What a game reads back stays at its own resolution**: render-to-texture
+  effects, back-buffer copies, the processor's own drawing. Higher
+  resolution degrades there, but never breaks the game.
+- **Copy protection** (SafeDisc 2 and 3, SecuROM, StarForce, DOS key
+  disks) isn't run. A game's record names a build without it.
+
+## Phases
+
+Each item is a pull request or more of its own, one topic each
+([COMMIT_STANDARD.md](COMMIT_STANDARD.md#pull-requests)), ending as the
+Windows 95 plan's do: tests that call the interface as a program would,
+its page in `docs/common/` with sources and confidence, the checks of
+[AGENTS.md](../AGENTS.md#before-you-finish) passing, and the games already
+supported looking and sounding as before, their records unchanged or each
+change explained. New behaviour starts off (or as today, under a "legacy"
+profile), so no recorded run moves until a game opts in.
+
+Effort is a guess: **S** a few days, **M** one to two weeks, **L** a month
+or more, **XL** several months. "Needs" names the items that come first.
+Every item's effort was checked against the code; most first estimates
+were low, and the figures here are the corrected ones.
+
+### Quick wins
+
+Small, independent and visible. Each is one pull request, and none needs
+another.
+
+| Item | What it gives | Effort |
+|---|---|---|
+| [E1](#e-xp-era-games-the-processor-and-windows) CMPXCHG8B | Fixes a live bug: CPUID reports it, and running it ends the run | S |
+| [A1](#a-the-picture-scaling-and-crt-filters) Pixels and Fit | "Sharp" reaching 3D frames, a Nearest choice, stretch and fill, window sizes to 8x | S |
+| [F1](#f-xp-era-games-graphics-sound-films-and-installers) An XP-era PC | Direct3D 8, DirectInput 8 and DirectSound 8 offered through `MediaLibraries::Machine`, and `reluva-tool media-needs` checking with them (it reports Direct3D 8 games as missing `Direct3DCreate8` today) | S |
+| [C1](#c-choosing-the-graphics-api-and-the-voodoo-look) Voodoo video filter | The Voodoo2 and 3's output smoothing of the dither, asked for by `GR_VIDEO_SMOOTHING` | S |
+| [C2](#c-choosing-the-graphics-api-and-the-voodoo-look), [C3](#c-choosing-the-graphics-api-and-the-voodoo-look) Glide for players | The board (with SLI), forced filtering, LOD bias, dither and gamma in the launcher; one Glide set-up for every host, on the GPU | S each |
+| [B2](#b-higher-resolution-and-anti-aliasing) Any-size overlay | The HUD drawn at its own size over a larger 3D picture, so Sith and NFS stop enlarging it on the processor | S |
+| [B3](#b-higher-resolution-and-anti-aliasing) More display modes | Widescreen and higher modes offered to hosted games: the cheapest higher resolution of all, for games that already support it, with their own HUD layout | S |
+| [E2](#e-xp-era-games-the-processor-and-windows), [E6](#e-xp-era-games-the-processor-and-windows), [E7](#e-xp-era-games-the-processor-and-windows), [E9](#e-xp-era-games-the-processor-and-windows) Machine identity | CPU profiles, a Windows version profile, VERSION.dll, static TLS | S each |
+| [A2](#a-the-picture-scaling-and-crt-filters) Shader builds | `build.sh` over a list of shaders, with the tools' versions pinned and a CI check that the committed headers match | S |
+| [G1](#g-shared-services-and-other-ideas) Launcher rows | Sliders, an Advanced section, rows that say why they're off | S |
+| [F3](#f-xp-era-games-graphics-sound-films-and-installers), [F4](#f-xp-era-games-graphics-sound-films-and-installers), [F5](#f-xp-era-games-graphics-sound-films-and-installers) Sound and skinning | DirectSound 8's missing answers, ACM's MP3, Direct3D's vertex blending | S each |
+| [D8](#d-dos-games) The OPL chip | Nuked OPL3 as a chip with its timers, tested on its own; programs reach it once D3 and D4 are in | S |
+
+### A. The picture: scaling and CRT filters
+
+One presentation stage draws every game's picture: 2D frames, 3D frames
+and the frames of hosted games (which reach `updateScreen` as pictures
+already). The HUD is part of the picture it filters; the launcher isn't.
+It replaces SDL's logical presentation for games with a layout of its own
+(the draw rectangle, the window size, mouse and cursor mapping, all from
+one calculation), and draws through custom fragment shaders on SDL's
+renderer (`SDL_GPURenderState`, in the SDL 3.4 the build pins). A
+renderer without a GPU device (SDL picks Direct3D 11 on a Windows PC with
+no Vulkan) gets a basic tier from SDL's blend modes; a choice the tier
+can't do falls back and says so.
+
+| Item | What | Effort | Needs |
+|---|---|---|---|
+| A1 | "Pixels" (sharp, nearest, smooth) for 3D frames and the overlay too; Fit (letterbox, stretch, fill); window size to 8x in the launcher; the old `smooth` key moved to `pixels` once, at every level, by library maintenance | S | |
+| A2 | Shader builds from a list, the tools' versions pinned and recorded in the headers, a CI check that the headers match their sources; one shared helper for making GPU shaders | S | |
+| A3 | The presentation stage, in two PRs: (a) the layout, SDL-free and unit-tested (aspect correction: auto, square or 4:3 from a table of the modes a 4:3 tube showed and a new `System::setDisplayAspect`; whole multiples per axis or vertically only; overscan crop; zoom), with mouse and cursor mapping; (b) a presenter in `src/backends/platform/sdl3/` taking over every place a game picture is drawn | L | A1 |
+| A4 | The 3D frame and an overlay of any size composed into one picture | S | A3, B2 |
+| A5 | One table of in-game shortcuts with one on-screen toast, used by every track (filters, pixels, speed, recording); the screenshot key matched with its exact modifiers, which it isn't today | S | A3 |
+| A6 | The GPU post stage: sharp (area) and soft scaling, scanlines whose beam widens with brightness, and gamma-correct brightness and contrast: the one place GPU picture adjustments are made | M | A2, A3 |
+| A7 | The basic tier: blend-mode scanlines, mask and vignette; sharp-bilinear by a whole-multiple prescale | S | A3 |
+| A8 | Screenshots as shown or as the game drew them | S | A3 |
+| A9 | The CRT model: aperture grille, slot and shadow masks; curvature and rounded corners, with the mouse mapped through the same warp; vignette; convergence; VGA's double-scanned lines; presets (PC monitor, television, arcade, LCD). Two PRs: masks and presets, then curvature | L | A6 |
+| A10 | Glow: bloom and halation | M | A6 |
+| A11 | Passes on the source picture: composite colour bleed, phosphor persistence, interlace; and the slot renderer looks go in ([C9](#c-choosing-the-graphics-api-and-the-voodoo-look)), told by one `System` call that a frame is already "looked" | M | A6 |
+| A12 | Display filter profiles edited with sliders, as controller profiles are, with a live preview on the testbed's 320x200 pattern | M | A9, G1 |
+| A13 | 8-bit frames expanded through their palette on the GPU rather than the processor | S | A6 |
+| A14 | Black-frame insertion on 120 Hz and faster displays (experimental), the presenter's presents pacing the game | M | A3, G4 |
+
+Settings, every game, layered as today: `fit`, `integer_scaling` (with a
+new `vertical`), `pixels`, `window_scale` (to 8 and `auto`), `aspect`,
+`overscan`, `zoom`, `display_filter` and its profiles, `brightness`,
+`contrast`, `screenshot_content`, `motion_clarity`.
+
+Limits:
+
+- A mask needs output pixels: at 1080p a 3-pixel triad gives about 640
+  across, a television's; a late-1990s monitor's 0.25 mm pitch needs 4K.
+  Below 2 pixels a triad, the mask is left out.
+- Scanlines need about 2.5 output pixels per line of the game. An XP-era
+  1024x768 frame on a 1080p display can't show them; the presets fall
+  back to mask, curvature and glow, and the toast says so.
+- The full filter needs SDL's GPU renderer, Vulkan or Metal. Windows PCs
+  without Vulkan get the basic tier until Direct3D 12 shaders are built
+  ([Shared rules](#shared-rules)).
+- Persistence and interlace on a 60 Hz panel are a style, not a CRT's
+  motion; only A14 comes near that.
+- 70 Hz VGA games judder on a 60 Hz display, unless it runs at 70 Hz or
+  has variable refresh ([G4](#g-shared-services-and-other-ideas)).
+
+Sources: published descriptions of CRT optics (the beam's spot, mask
+geometry, faceplate curvature, phosphor decay; NTSC's bandwidths from
+SMPTE 170M). Preset values are Reluva's own, and the page says no
+libretro, crt-royale or ReShade shader was used.
+
+### B. Higher resolution and anti-aliasing
+
+One rule for every kind of game: the game's resolution is its *logical
+size*, the size of its coordinates, its layout and anything it reads
+back. Extra detail (the render scale) and samples (multisampling or
+supersampling) live below it, and anything read back is resolved to it.
+The HUD keeps its layout: an overlay of any size for engines on
+`gfx::Renderer3D`, and for hosted games, what the processor drew patched
+into the large picture as whole-pixel blocks.
+
+There are three kinds of games:
+
+1. **Engines drawing through `gfx::Renderer3D`** (`src/graphics/gfx3d.h`):
+   the render scale is inside the GPU renderer, so they need no code of
+   their own.
+2. **Hosted Direct3D and OpenGL**: the compute rasterizer
+   (`src/emulation/x86/directx/gpu_raster.cpp`) draws its targets at K
+   times their size. Generalising Jedi Knight's scene replay for every game
+   was weighed and set aside: it covers only games that never read back.
+   Direct3D 8 and 9's rules on what a program may lock make real
+   multisampling safe there too, once they draw on the GPU's own pipeline
+   ([F22](#f-xp-era-games-graphics-sound-films-and-installers)).
+3. **Hosted Glide**: a renderer drawing a scaled copy beside the
+   native one, so the frame buffer a game reads is exact.
+
+| Item | What | Effort | Needs |
+|---|---|---|---|
+| B1 | `GraphicsCapabilities` on `MetaEngine` and one set of graphics keys (a capability-gated Graphics page), with multisampling 2, 4 or 8 and texture quality (forced trilinear, anisotropy, LOD bias, applied in `draw.frag` as Metal's samplers have no bias) for every Renderer3D engine | M | the [key register](#shared-rules) |
+| B2 | Renderer3D's overlay of any size; Sith and NFS stop enlarging theirs | S | |
+| B3 | One list of display modes, with more, widescreen and the desktop's own (from `System::desktopMode`), offered per game through `EnumDisplaySettings`, DirectDraw and Direct3D 8 | S | |
+| B4 | `System` keeps the picture's size apart from its logical size | S | A3 |
+| B5 | Render scale inside the GPU renderer, 1x to 4x or "as the window", for every Renderer3D engine; Sith and NFS move onto it | M | B1, B2, B4 |
+| B6 | The compute rasterizer's GPU copies keyed by their guest memory block, so they follow a flip, with rows brought back by a set rather than one range | M | |
+| B7 | Supersampling and render scale on the compute rasterizer, resolved at every read, staged: colour only; then depth and the processor's patches; then every fallback | L to XL | B6 |
+| B8 | Hosted Direct3D and OpenGL frames presented at their detail, the gamma ramp applied in the post stage | L | B7, A6 |
+| B9 | Games' own anti-aliasing requests (Direct3D 8's multisample types, Direct3D 6 and 7's full-scene anti-aliasing) answered by supersampling | S | B7 |
+| B10 | Glide at higher resolution and with ordered-grid supersampling, the board the game sees unchanged | L | C3 |
+| B11 | Glide's rotated-grid FSAA, like the Voodoo5's, with sample positions of Reluva's own | M | B10 |
+| B12 | Texture overrides on the Direct3D and OpenGL rasterizers: LOD bias (S), true trilinear (M), per-pixel LOD on the GPU (M) | S to M | |
+| B13 | Morphological anti-aliasing of Renderer3D frames before the HUD, written from Reshetov's 2009 MLAA paper and Jimenez et al.'s 2012 SMAA paper, the papers' text only | L | B5 |
+| B14 | A mask of what the processor drew, so B13 and the filters leave a hosted game's HUD alone | M | B7, B13 |
+| B15 | Later, each when a game needs it: Direct3D lines and points on the GPU kernel; 32-bit colour inside 16-bit targets (opt-in, not authentic); sharp 2D quads under a render scale (a heuristic); one GPU device for compute and presentation (L); OpenGL's multisample extensions | S to L | B7 |
+
+Settings: `renderscale`, `antialiasing` (`off`, `2`, `4`, the values Sith
+stores, and a new `8`, which Sith reads as 4 until B5 moves it) with
+supersampling under a key of its own,
+`texturefilter` (NFS's key), `anisotropy`, `lod_bias`, `post_antialiasing`,
+`hud_scaling` (following `pixels` unless set), `display_modes`.
+
+Limits:
+
+- Games drawn by the processor can't be scaled: the software rasterizer,
+  8-bit and Ramp Direct3D, DirectDraw-only and GDI games. Hosted
+  Direct3D's GPU path is used only by LEGO Island today.
+- What the processor draws (locked surfaces, GDI text, Glide's frame
+  buffer writes) is enlarged by whole pixels.
+- A HUD drawn as Direct3D quads scales with the scene, and may soften.
+- Real multisampling is only where the GPU's own pipeline draws; compute
+  paths supersample, at K² the cost, capped by a pixel budget.
+
+Sources: Microsoft's DirectX SDK documentation for what may be locked and
+read; 3dfx's documents for Glide; the two papers for B13.
+
+### C. Choosing the graphics API, and the Voodoo look
+
+Four separate questions, each with its own shared key:
+
+1. **API**: which renderer the game's own program uses (`renderer`:
+   `auto`, `software`, `direct3d`, `glide`, `opengl`, keeping NFS's key and
+   values, and engine extras like NFS's native THRASH).
+2. **Card**: what Reluva presents to it (`glideboard` for the 3dfx board,
+   `display_card` for the DirectDraw and Direct3D card).
+3. **Drawing**: where Reluva rasterizes (`drawing`: `gpu` or `processor`,
+   LEGO Island's values; Sith's `software` is moved to `processor` once, by
+   library maintenance).
+4. **Look**: what the card's output does (`glide_video_filter`, the other
+   `glide_` keys, `d3d_dither`, `frame_look`). The CRT filter comes after.
+
+The game still chooses its renderer. Reluva can only present a machine
+(which libraries and devices exist) and, where a game must be told, write
+its own setting: a registry value, an INI answer, a command line, or which
+program to start, each fact from the game's files.
+
+| Item | What | Effort | Needs |
+|---|---|---|---|
+| C1 | The Voodoo2, Banshee and Voodoo3 video output filter, at the board's native resolution, before any scaling; off by default. The registers that define it are cited from 3dfx's specifications first; where they don't give the kernel, it's Reluva's reading, marked so | S | |
+| C2 | Glide's overrides for players, at Glide's state choke points: the board as a choice list (with SLI), forced filtering, LOD bias, dither, gamma. NFS's held `grTexFilterMode` becomes one of them | S | |
+| C3 | One Glide card set-up for every host, the hosted Voodoo on the GPU, made lazily at the first `grSstWinOpen` | S | |
+| C4 | The renderers a program offers, found from what it imports and names, as a section of the compatibility scan ([E13](#e-xp-era-games-the-processor-and-windows)) | S | E13 |
+| C5 | The shared "Graphics API / 3D card" choice for hosted games, offered only where a game's record says it has more than one; NFS and LEGO Island moved onto it with their records unchanged | L | C3, C4, B1 |
+| C6 | Direct3D's own 16-bit look: `D3DRENDERSTATE_DITHERENABLE` as an ordered dither into 16-bit targets, the same on the processor's paths and the GPU's | M | |
+| C7 | Direct3D card profiles: identity, caps, texture limits and video memory. 3dfx's cards from 3dfx's documents; others only once a datasheet, or a DirectX Caps Viewer dump from an owned card, is recorded. A test of every caps answer's bytes comes first, so "generic" stays today's | L | B3 |
+| C8 | The board's video filter on hosted 16-bit frames (Direct3D on a "Voodoo3", say) | S | C1 |
+| C9 | An approximate Voodoo look for 32-bit hosted frames and native engines: 5:6:5 with the Voodoo's ordered dither, then the video filter, as a pass in A11's slot | M | A11, C1 |
+| C10 | MiniGL's identity (`3dfxgl.dll`: its strings, pixel formats, texture limit) and its 16-bit look | M | |
+| C11 | OpenGL drawn by the Glide pipeline, for exact Voodoo pixels from MiniGL games, if those games prove worth it | L | C10 |
+| C12 | A Voodoo Graphics or Voodoo2 as a second DirectDraw device with a Direct3D driver of its own, only for a named game that needs it | L | C7 |
+| C13 | DOS Glide (`glide2x.ovl`) on the same card; a register-level Voodoo for DOS games that link Glide in is XL, and has no allowed source yet | M | D7 |
+
+Settings: `renderer`, `glideboard`, `display_card`, `drawing`,
+`glide_video_filter`, `glide_texture_filter`, `glide_lod_bias`,
+`glide_dither`, `glide_gamma`, `d3d_dither`, `frame_look`, `minigl_colour`.
+
+Limits:
+
+- A real Voodoo dithers each write before blending, so layers of
+  translucency build up grain. C9 quantizes once, at the end: close, not
+  the same. Only a game's own Glide renderer gives the real thing.
+- Card profiles copy documented caps and limits, not drivers' quirks or
+  speed.
+- Showing a game a Voodoo can wake Glide paths no game has used yet
+  (`glide.dll` has never run a game).
+- Not covered: the Voodoo4 and 5's 32-bit Glide, and the card makers' own
+  APIs ([the Windows 95 plan](graphics-audio-plan.md#9-wing-dci-and-the-card-makers-libraries-done)).
+
+Sources: 3dfx's Glide manuals and the Voodoo, Voodoo2, Banshee and Voodoo3
+specifications (the Glide stand-in's sources already); Microsoft's
+DirectX SDK documentation. The usual descriptions of the video filter
+come from emulators and wrappers this project may not use.
+
+### D. DOS games
+
+Three ways were weighed:
+
+1. **A DOS extender's services answered by Reluva, on the 32-bit
+   processor and its JIT**: the game's LE image loaded by Reluva, its
+   DPMI, DOS and BIOS calls answered by natives, the PC's devices modelled.
+   It covers the zero-based flat programs of Watcom with DOS/4GW,
+   PMODE/W and DOS32A (about 15 to 25% of DOS titles, but most of 1994 to
+   1997's *(guessed)*), and DJGPP's later.
+2. **Real mode on the 16-bit processor**, with Reluva's own DOS kernel:
+   the VGA games of 1987 to 1993 (about 35 to 40%) and the EGA, CGA and
+   Tandy games before them (about 25 to 30%) *(guessed)*.
+3. **A whole PC, running a real DOS and the real extenders**: set aside.
+   It's for the rest (booters, protected discs, compressed extenders,
+   perhaps 5 to 10%), and costs the most.
+
+The first comes first, as it gets a game playing soonest, on the fastest
+processor; the second reuses its devices. A classifier
+([D2](#d-dos-games)) run on a player's own library replaces the guesses
+with counts.
+
+The pieces: LE, MZ and COFF readers in `src/common/`; opt-in hooks on the
+32-bit processor (interrupts, ports, `HLT`, segment bases, a live first
+page), off for Windows programs; the PC's devices in a new
+`emulation/pc` folder (a clock with an event queue, the port bus, the
+8259A pair, the 8254, the 8042, CMOS, the 8237, VGA, VESA, Sound Blaster,
+OPL, MPU-401, game port, 16550, speaker); DOS's services in a new
+`emulation/dos` folder (files, interrupt 21h, DPMI, BIOS, mouse, MSCDEX,
+IPX); and a `dos` engine with a table of games' records, found by their
+files' signatures, plus an experimental record for a program a player
+chooses.
+
+**Phase 1: the first DOS game playing, without sound.**
+
+| Item | What | Effort | Needs |
+|---|---|---|---|
+| D1 | One LE and LX reader and loader in `src/common/`, moved from Harbinger's two (`src/engines/stharbinger/tools/exe.cpp`, `src/engines/stharbinger/formats/resources.cpp`), their output on `DEEP.EXE` unchanged; compressed images refused, naming the packer; an `le-info` command for reluva-tool | M | |
+| D2 | A classifier of DOS programs (real mode, which extender, which format), to count a library | S | D1 |
+| D3 | The 32-bit processor's DOS hooks: `INT n` and `IRET`, `IN` and `OUT`, `CLI` and `STI`, `HLT`, segment bases (blocks with a non-zero base interpreted), the first page live. The cache's run loop gets a way out after a time slice, which it hasn't now | M to L | |
+| D4 | The PC's devices: the clock and scheduler (fixed rate for tests, or the wall clock), the port bus, both 8259As, the 8254, the 8042 with port 61h, CMOS | M | |
+| D5 | DOS for 32-bit programs, in two PRs: a register-free file layer moved out of `src/emulation/x86/win16_files.cpp` (Win16 then uses it) and interrupt 21h; then a DPMI 0.9 subset (interrupt 31h), BIOS services and the BIOS data area, interrupt handlers on a stack of the host's as DPMI hosts use | L | D3 |
+| D6 | VGA's mode 13h, its DAC and retrace; VBE 2.0's 8-bit modes, linear and banked; the 4:3 aspect told to the presenter ([A3](#a-the-picture-scaling-and-crt-filters)), square until it lands | M | D4 |
+| D7 | The machine, the `dos` engine, the launcher checklist, and a first game chosen before the phase starts | L | D1 to D6 |
+
+**Phase 2: sound.** D8: the OPL2 and OPL3 as a chip at ports 388h and
+2x0h, with its timers, on Nuked OPL3 (S). D9: the 8237 DMA and the Sound
+Blaster DSP (2.0, Pro, Pro 2, 16) with its mixer and `BLASTER` (M). D10:
+the MPU-401's UART into the shared MIDI device
+([G5](#g-shared-services-and-other-ideas)) (S). D11: the machine's
+settings (S).
+
+**Phase 3: the rest of a 1990s PC.** D12: the mouse (interrupt 33h), the
+game port and interrupt 15h's 84h (S). D13: text mode, with CP437 fonts
+drawn by Reluva (box-drawing characters generated so lines join) (M). D14:
+MSCDEX and CD drives with Red Book audio, on the shared file layer
+([G13](#g-shared-services-and-other-ideas)) (M). D15: VBE's direct-colour
+modes, page flipping and protected-mode interface (S). D16: starting
+32-bit child programs, DPMI exceptions, crash reports (S). D17: "Add Other
+DOS Program (Experimental)", with a tool that drafts a game's record (M),
+under the one policy for unlisted programs ([Decisions](#decisions)).
+
+**Phase 4.** D18: DJGPP's COFF programs (M). D19: planar VGA, Mode X and
+EGA modes on the 32-bit processor, by catching stores and interpreting
+while the latches matter (L). D20: IPX over UDP and a null-modem over TCP,
+moved once out of NFS (`src/engines/nfs/host/`) into shared network code
+(M).
+
+**Phase 5: real mode.** D21: real mode on the 16-bit processor (the
+interrupt table, IRQs, `HLT`, `INS` and `OUTS`, A20) (M). D22: MZ and COM
+loading and the real-mode DOS kernel (M). D23: the real-mode machine on
+the same devices, with the PC speaker (M). D24: EMS 4.0 and XMS 3.0 (M).
+D25: EGA and VGA planes, CGA, Tandy and PCjr, the SN76489, on the 16-bit
+processor (L). D26: real-mode callbacks for 32-bit programs (M).
+
+**Phase 6, each by a game that needs it.** D27: 16-bit protected-mode
+extenders (L). D28: the Gravis UltraSound with the player's own patches
+(L). D29: saving the whole machine, for Continue Game (L: Nuked OPL3's
+state holds pointers, and the code caches are dropped and rebuilt). D30:
+DOS Glide ([C13](#c-choosing-the-graphics-api-and-the-voodoo-look)). D31:
+Phar Lap's `.EXP` and PE programs under DOS extenders (M).
+
+Settings: `dos_cpu_speed` (8088 to Pentium, or `max`), `dos_idle`,
+`dos_sound_card`, `dos_memory`, `dos_svga`, `dos_mouse`, `dos_joystick`,
+`dos_cd`, `dos_ipx`, `dos_serial`; MIDI through G5's shared device and
+`midi_instruments`; `aspect` from [A](#a-the-picture-scaling-and-crt-filters).
+
+Tests: DOS programs built from Reluva's own sources (LE, COFF and MZ test
+images, made by a script and committed, as
+`tests/common/x86/build_testdll.sh` makes the x86 tests' DLL), which
+start, call each service and end; the devices' timing against their datasheets.
+
+Limits:
+
+- No real BIOS or DOS: programs that jump into ROM, checksum it, walk
+  DOS's internals or boot from a floppy won't run. There's no
+  `COMMAND.COM`: a batch file is read only for the program it starts.
+- Timing is by instructions, not cycles, so early games' timing loops
+  may run off.
+- Changes of palette or registers part-way down a frame aren't shown.
+- MT-32 music plays as an approximation in General MIDI, or on the
+  player's own MT-32 by MIDI passthrough
+  ([G10](#g-shared-services-and-other-ideas)). There's no public account
+  of its synthesis to write one from.
+- The PC's RDTSC and CPUID follow its clock and a CPU profile
+  ([E2](#e-xp-era-games-the-processor-and-windows)); keyboards other than
+  the US layout are to be added to the BIOS's keyboard handler.
+
+Sources: Intel's SDM and the 8259A, 8254 and 8237A datasheets; Ralf
+Brown's Interrupt List (already used for Win16); the DPMI 0.9
+specification; IBM's description of the LX format; VESA's VBE 2.0 and 3.0
+specifications; IBM's VGA technical reference; Creative's Sound Blaster
+hardware programming guide; Yamaha's OPL2 and OPL3 datasheets; Roland's
+MPU-401 technical reference. Not DOSBox, PCem or 86Box.
+
+### E. XP-era games: the processor and Windows
+
+The machine becomes data: a CPU profile (vendor, model, brand string,
+feature bits, clock rate), a Windows version, and a system profile (memory,
+address space, stacks, environment, registry). A "legacy" profile answers
+as today, bit for bit; a named profile is offered only when every feature
+it reports is implemented, and a test runs one instruction for each.
+
+**Phase 1: identity and the cheap Windows gaps.**
+
+| Item | What | Effort |
+|---|---|---|
+| E1 | CMPXCHG8B, and a test that every feature CPUID reports runs | S |
+| E2 | CPU profiles: CPUID, `IsProcessorFeaturePresent`, `GetSystemInfo`, the processor's registry key, RDTSC by its clock rate; Pentium MMX to Athlon 64 | S |
+| E3 | A program's own faults through its exception handlers, opt-in per game, with the x87 in `CONTEXT` and vectored handlers; interrupts 2Ah to 2Eh as Windows treats them | M |
+| E4 | The cache's blocks carrying on across prefixes and 0F instructions (prefixes only while every segment base is zero, for [D3](#d-dos-games)) | M |
+| E5 | Counters of where the emulated instructions go, per game | S |
+| E6 | A Windows version profile, 95 to XP SP2, feeding `GetVersionEx`, `VerifyVersionInfo` and the runtimes | S |
+| E7 | VERSION.dll for every hosted game | S |
+| E8 | The registry's system defaults, `.reg` files read and written, the registry kept between runs, the environment block | M |
+| E9 | Static TLS, TLS callbacks, NT's thread block | S |
+| E10 | Memory as a game expects: reported RAM, large reservations, 2 GB of address space, stack sizes; the emulated memory sized by the profile and committed as it's used on Windows, where it's all committed up front now | M |
+| E11 | Stand-ins found by `GetProcAddress`, forwarders, ordinals, a budget of natives | S |
+
+**Phase 2: one host for every hosted game.**
+
+| Item | What | Effort |
+|---|---|---|
+| E12 | `Win32Process::loadProgram`: an EXE and all its DLLs | S |
+| E13 | One compatibility scan, the `windows-needs` command for reluva-tool: every import, interface, instruction set and renderer, with a verdict. It grows from `src/emulation/x86/media_needs.cpp`, and C4's renderers are a section of it | S |
+| E14 | One runner, `x86::HostedProgram`, for the program thread, input, pause and frames each hosting engine writes for itself today | M |
+| E15 | A `windows` engine driven by per-game records (its files' signatures, CPU and Windows profiles, settings, what it needs), for games with no engine-specific work | L |
+| E16 | SIMD in the disassembler, and a scan of which instructions a program uses | M |
+
+**Phase 3: SSE.** E17: SSE in the interpreter, with XMM registers and
+MXCSR in the processor, the thread context and `CONTEXT`, and FXSAVE (L).
+E18: XMM state across threads and handlers, and the runtimes' control
+words (S). E19: SSE2 and a subset of SSE3 (L). E20: 3DNow!, its extensions
+and AMD's MMX additions (S). E21: the JIT's breadth: more instructions
+native, return prediction, direct links, inline caches, in several PRs
+(L). Rounding to nearest uses the host's IEEE arithmetic, which gives the
+same result everywhere; directed rounding, DAZ, FTZ and x86's NaN rules
+are written out.
+
+**Phase 4: the rest of XP.** E22: overlapped I/O and APCs (S). E23:
+waitable timers, timer queues, completion ports, fibers (M). E24: the
+Visual C++ 2003 and 2005 runtimes and activation contexts (M; L for 2005
+games, as `msvcp80.dll` comes inside `vcredist_x86.exe`, which needs
+[F10](#f-xp-era-games-graphics-sound-films-and-installers) and F17). E25:
+OLEAUT32 and `OleLoadPicture` (M). E26: COM servers from the game's own
+DLLs (S). E27: TrueType text in GDI, on the TrueType rasterizer there is
+(M). E28: running other programs: launchers, restarts, `ShellExecute`
+(M). E29: raw input (S). E30 and E31: SIMD in the cache's handlers (M)
+and native in the JIT (L), the host's MXCSR flags kept apart from the
+guest's. E32: the first 2003 to 2005 game, on a record (L).
+
+**Phase 5.** E33: a game's hot functions run as natives, when their bytes
+match (S). E34: the x86-64 JIT on macOS, and a measurement under Rosetta 2
+(M). E35: an AArch64 JIT (XL). E36: guest threads run in parallel
+(deferred: games of the time mostly use one). E37: Unicode windows and
+text (L).
+
+Settings: `cpu`, `cpu_mhz`, `windows_version`, `memory`; `program` and
+`arguments` for records; `program_faults` and `exact_simd` for developers.
+
+Sources: Intel's SDM; AMD's 3DNow! technology manual; Microsoft's Win32
+documentation, the PE/COFF specification and its open specifications.
+
+### F. XP-era games: graphics, sound, films and installers
+
+By how often games of 2001 to 2005 need each *(guessed, to be counted with
+the scan on owned discs)*: DirectSound 8 with 3D and EAX 2 (most often
+through Miles or FMOD, which run as the game's own code); Direct3D 8, then
+9 (most games from 2003); DirectInput 8; Bink through the game's own
+`binkw32.dll`; InstallShield 5 to 12 and Windows Installer setups with
+Microsoft cabinets; MPEG-1 and WMV films through DirectShow; then EAX 3
+and 4, OpenAL, DirectSound's effects, DirectMusic 8 and other codecs.
+
+Direct3D keeps one core: Direct3D 9 is built on Direct3D 8's device, as 8
+is on 7's. One shader decoder for shader models 1 to 3 feeds the
+processor's interpreter (the reference), the compute kernel (1.x only),
+and a translator to SPIR-V and Metal for a new back end on the GPU's own
+pipeline. D3DX is never stood in for: it's linked into the game, or comes
+from the game's own DirectX installer.
+
+**Phase 1.**
+
+| Item | What | Effort |
+|---|---|---|
+| F1 | An "XP-era PC": `MediaLibraries::Machine` switches for Direct3D 8, DirectInput 8 and DirectSound 8, off by default, and a preset turning them on with DirectShow, DirectMusic and the larger mode list; `reluva-tool media-needs` checks with them, and knows `dinput8.dll` | S |
+| F2 | Direct3D 8's gaps: swap chains and `ProcessVertices`, which end the run, and clip planes, which are taken but don't clip; modes and video memory from [B3](#b-higher-resolution-and-anti-aliasing) | M |
+| F3 | Vertex blending (skinning) in Direct3D 7 and 8's fixed function | S |
+| F4 | DirectSound 8's missing answers: device IDs, speaker set-up, more channels, float and 24-bit buffers | S |
+| F5 | ACM's MPEG Layer-3 decoder, the wave mapper through ACM, MP3 in WAV and AVI | S |
+
+**Phase 2.** F6: a benchmark of the Direct3D back ends, before choosing
+one (S). F7: fast A8R8G8B8 and 15-bit render targets on the processor and
+the kernel, as X8R8G8B8 and 5:6:5 have already (M). F8: pixel shaders 1.x, `BLENDOP` and cube maps in the
+compute kernel (L). F9: volume textures (M). F10: Microsoft cabinets
+(MSZIP, LZX) and compressed `.x` files (M). F11: InstallShield cabinets 5,
+6 and 8 to 12 (M). F12: disc images of the time (CloneCD, MDS, NRG, raw
+BIN, cue sheets with WAVE tracks, UDF) as sources for the shared file
+layer (M). F13: DirectInput 8's action mapping (M). F14: a check that
+Miles, FMOD, Creative's OpenAL router and `binkw32.dll` run on emulated
+DirectSound (S).
+
+**Phase 3.** F15: Direct3D 9, first stage: `d3d9.dll` on the Direct3D 8
+core, fixed function and shader model 1.x, a DirectX 8-class card (L).
+F16: D3DX9 from the game's own DirectX installer, behind a setting off
+until maintainers decide (S). F17: Windows Installer packages, on a
+compound-file reader (L). F18: DirectShow on for XP-era games, with MPEG-1
+system and video streams, MP2 sound and MCI's `mpegvideo` (L). F19:
+`amstream.dll` (M). F20: DirectSound 8's effects, I3DL2 reverb first,
+from their documented parameters (M). F21: `EAX.DLL` and EAX 3 and 4,
+their identifiers found by watching games call them (M).
+
+**Phase 4: the GPU's own pipeline.** F22: a GPU raster back end for
+Direct3D 8 and 9, fixed function first (XL). F23: shader models 2.0 and
+2.x: the decoder, the processor's reference, DirectX 9 caps (L). F24: the
+translator to SPIR-V and Metal (L). F25: an OpenAL 1.1 stand-in with EAX 2
+(L). F26: DirectShow graphs programs build themselves (L). F27: Video for
+Windows codecs from the game's own files (M).
+
+**Phase 5.** F28: shader model 3.0 (L). F29: ASF, WMV9 (VC-1) and the
+player's own Windows Media decoders (XL). F30: MPEG-2 with AC-3 (L). F31:
+DirectMusic 8 (L). F32: XInput 1.1 to 1.3 (S). F33: GSM 6.10 (S). F34:
+LZMA and Inno Setup, then 7z, NSIS and bzip2 (L). F35: other AVI codecs:
+Indeo 4 on the Indeo 5 code, Indeo 3, TrueMotion, MPEG-4 part 2 (L).
+
+Settings: `directx_runtime`, `d3d_caps` (`dx7` to `dx9c`), `video_memory`,
+`speakers`, `dsound_effects`, `eax`, `openal` (`game`, `reluva`, `off`),
+`directshow`, `codec_drivers`, `xinput`; where Reluva draws is
+[C](#c-choosing-the-graphics-api-and-the-voodoo-look)'s `drawing`.
+
+Limits:
+
+- This track is wasted without [E](#e-xp-era-games-the-processor-and-windows)'s
+  SSE and speed work: most 2003 to 2005 programs, and middleware built
+  for SSE, fault or crawl however complete Direct3D 9 is.
+- Shader model 2 and later don't run usefully on the processor or the
+  compute kernel; their speed needs F22 to F24.
+- The GPU pipeline's pictures differ slightly between vendors, so its
+  tests have tolerances; the software path stays the reference.
+- DirectSound's effects and EAX's reverbs have their documented
+  parameters and Reluva's own sound.
+- WMV7 and 8, WMA, TrueSpeech, Quantum, MS-MPEG4, Indeo 3 and 4, and
+  TrueMotion have no maker's specification; InstallShield's later
+  cabinets, NRG, MDS and CCD are worked out from owned discs.
+
+Sources: Microsoft's DirectX 8 and 9 SDK documentation; ISO/IEC 11172,
+13818 and 14496-2; SMPTE 421M for VC-1; Microsoft's published ASF, CAB and
+compound-file (MS-CFB) specifications; Creative's EFX guide for EAX's
+meanings.
+
+### G. Shared services, and other ideas
+
+| Item | What | Effort |
+|---|---|---|
+| G1 | `GameOption` gets a slider range, an Advanced flag, a requirement (drawn off, with its reason) and tooltips per choice | S |
+| G2 | One audio start for every engine (31 places start the mixer by hand now), with music, effects and speech volumes and surround for every game. Harbinger's rows of those names become the shared ones; Generations' keys of the same names (where its menu starts) are renamed first | M |
+| G3 | A sweep of the docs that no longer match the code (`docs/common/x86/cpu.md` omits CMOV and FCOMI; the Windows 95 plan says DirectX 8 is out, though Direct3D 8 is in) | S |
+| G4 | Frame pacing at VGA's 70.086 Hz and other rational rates, and "as the display"; adaptive vsync only where SDL accepts it, which its GPU renderer doesn't | S |
+| G5 | One MIDI device for every hosted API, and the player's choice of synthesizer: Reluva's General MIDI set, the OPL3, a SoundFont or DLS file (the `midi_instruments` key SimAnt offers now, for every game; Windows' own `gm.dls`, if the player has it), or a port | M |
+| G6 | Resampling quality, including interpolated DirectSound mixing (nearest-sample today, `src/emulation/x86/directx/dsound.cpp`) | M |
+| G7 | Picture adjustments on the processor's paths (the palette of 8-bit frames, the basic tier) and colour-vision filters | M |
+| G8 | Slow motion and fast-forward for hosted games, by a clock with a rate and SDL's audio frequency ratio | M |
+| G9 | Recording the game's picture and sound to AVI, uncompressed, then MJPEG | M |
+| G10 | MIDI passthrough to the host's devices and synthesizers (ALSA, CoreMIDI, WinMM), for players with a real MT-32 or SC-55 | M |
+| G11 | Sound-card profiles and a "vintage" output character | S |
+| G12 | Internet play for hosted DirectPlay games through the meeting server | M |
+| G13 | A small file layer for drives backed by disc images, used by Windows' drives, MSCDEX and F12 | L |
+| G14 | One import path, with every installer and image as an archive, before F10, F11, F17 and F34 | M |
+| G15 | A benchmark of the emulator's speed on each platform | S |
+| G16 | An MT-32 to General MIDI map, from the MT-32 owner's manual's timbre and rhythm lists | S |
+| G17 | Binaural 3D sound on headphones for DirectSound 3D and A3D, from a model, as no measured set's licence is confirmed | M |
+| G18 | A launcher "Will it run?" panel for unlisted Windows games, from E13's scan, once E15 exists | S |
+
+Set aside, with why:
+
+- **Save states for hosted games.** Their threads are host threads stopped
+  inside Reluva's stand-ins, whose C++ state can't be saved. Continue Game
+  and the games' own saves stay the answer. Rewind and rollback network
+  play fall with it.
+- **Achievements, and reading game text aloud**: not Reluva's to add
+  across engines.
+- **Loading libretro or ReShade shader presets, or building in DOSBox,
+  86Box, Munt or Wine**: their code can't be used
+  ([CONTRIBUTING.md](../CONTRIBUTING.md#not-allowed)).
+
+### Shared rules
+
+What the review of the designs found that no single track owns:
+
+- **One register of setting keys**: each key's name, values and levels,
+  in `src/common/settings.h`, and a test that fails when two launcher
+  rows use one key with different values. Keys already stored keep their
+  names and values: `renderscale`, `antialiasing` (Sith reads it with
+  `atoi`, so `msaa4` would turn its multisampling off), `texturefilter`,
+  `renderer`, `drawing`, `glideboard`, `music_volume`, `effects_volume`,
+  `speech_volume`, NFS's `surround` and SimAnt's `midi_instruments`.
+  Renames go through library maintenance once, at every level (`smooth`
+  to `pixels`, Sith's `drawing=software` to `processor`).
+- **One owner each**: the presentation stage (A3); the overlay's contract
+  (B2); launcher rows (G1); shortcuts and the toast (A5); GPU picture
+  adjustments (A6); shader builds (A2); Glide's overrides (C2); the
+  compatibility scan (E13); the MIDI device (G5); the network links moved
+  out of NFS (D20); disc images (G13); archives (G14); XInput (F32); the
+  machine's profile (E15's records, which the other presets fill).
+- **The order of colour**, written down once: the engine's own gamma, then
+  DirectX's or Glide's gamma ramp, then the card's look (C1, C6, C9), then
+  brightness, contrast and colour vision, then the CRT filter's gamma.
+  Nothing is applied twice.
+- **One GPU memory budget** across the presenter's targets, render scale
+  times samples, the compute rasterizer's scaled copies and Glide's scaled
+  renderer, with device loss handled.
+- **Direct3D 12 on Windows.** The GPU device takes Vulkan or Metal shaders
+  only, so a Windows PC without Vulkan has no 3D, no post stage and no
+  compute rasterizer, and CI's Windows job has no Vulkan driver, so none
+  of this is tested there. DXIL shaders (with DXC in the toolchain) are a
+  track of their own.
+- **Checks**: render checks for the presenter's frames (the testbed's
+  8-bit pattern, RGBA frames), a scheduled Metal run (it's started by hand
+  now), and a frame-time gate for the post passes on a low-end GPU.
+
+### Order
+
+```text
+quick wins ─┬─ A1 ── A3 presenter ─┬─ A6 post stage ─┬─ A9 CRT ── A12 profiles
+            │                      │                 └─ A11 ── C9 approximate look
+            │                      └─ B1, B4 ── B5 render scale (Renderer3D) ── B13 post AA
+            ├─ B2, B3 ── B6 ── B7 compute supersampling ── B8 hosted detail
+            ├─ C1, C2, C3, C4 (after E13), B1 ── C5 API choice ── C7 card profiles
+            ├─ E1, E2, E6 ── E12 ── E14 ── E15 generic host ── E17 SSE ── E32 first XP-era game
+            │                                                     └─ F15 Direct3D 9 ── F22 GPU pipeline
+            ├─ F1 ── F2 ── F8
+            ├─ D1 ── D3, D4, D5, D6 ── D7 first DOS game ── D8, D9 sound ── D21 real mode
+            └─ G1, G13, G14 (before the Graphics page, DOS CDs and installers)
+```
+
+The picture (A) comes first: every game gains from it, DOS games need its
+aspect correction, and B, C and the filters build on it. Machine identity
+(E phase 1) and the XP-era PC (F1) are cheap and unblock the generic host,
+which every later XP-era game uses. DOS starts with D1, which changes
+nothing for any game.
+
+### Risks
+
+- **Nothing to check against.** Most XP-era and DOS work has no game in
+  Reluva yet. Each track's first game is chosen before its phase starts,
+  and its pages stay *published* until one runs.
+- **Duplicated work.** About twenty items were first planned twice under
+  other names; [Shared rules](#shared-rules) names one owner for each.
+- **Policy.** Several items wait on maintainers' decisions
+  ([Decisions](#decisions)).
+- **The test suite's time.** New systems get suites of their own, as
+  `tests/common/windows.cpp` is large already.
+
+## Decisions
+
+| Date | Decision | Why |
+|---|---|---|
+| December 2026 | Extend to DOS, and to Windows games up to about 2005 (DirectX 8 and 9) | The Windows 95 plan stopped at DirectX 7 and left DOS out; Direct3D 8 is already there, and most of what DOS needs is devices and services, not a new processor |
+| December 2026 | DOS through a DOS extender's services answered by Reluva first, real mode second, no whole-PC emulation | It gets the 1994 to 1997 games running soonest, on the 32-bit processor's JIT; real mode reuses its devices; a whole PC costs most for the fewest games |
+| December 2026 | One presentation stage on SDL 3.4's custom fragment shaders, with a basic tier for other renderers | It needs no second GPU device and keeps the launcher out of the filters; a CPU filter was too slow, and filtering inside the 3D renderer would miss 2D and hosted frames |
+| December 2026 | Render scale for hosted Direct3D inside the compute rasterizer, not by replaying scenes as Jedi Knight's engine does | It works for games that read back; the replay keeps its place in Sith |
+| December 2026 | Keep the setting keys already stored | Changing their values breaks players' settings and engines' parsing |
+| December 2026 | The game chooses its renderer; Reluva presents a machine and, where needed, writes the game's own setting | A game knows only what its PC has; forcing a renderer it doesn't expect stops it |
+| December 2026 | Card profiles only from documents or owned cards' caps | Plausible-looking caps would be guesses presented as facts |
+| December 2026 | XP-era games through a generic host with a record per game, not "run any EXE" for players | Each game is still detected, documented and tested, as the launcher checklist asks |
+| December 2026 | No save states for hosted games | Their state is spread across host threads and Reluva's stand-ins, and can't be saved reliably |
+| December 2026 | MT-32 by a map to General MIDI and passthrough to the player's own device; no synthesis of its own | There's no public description of its synthesis, and Munt's code can't be used |
+| December 2026 | D3DX never stood in for | It's large, the game ships it, and it runs as the game's own code |
+
+### Waiting for a decision
+
+- Running Microsoft's redistributables from the player's own disc:
+  `d3dx9_*.dll`, `msvcp80.dll`, Windows Media's decoders.
+- Taking in permissively licensed code: pl_mpeg (MIT), MojoShader (zlib),
+  the LZMA SDK (public domain).
+- Reading Inno Setup's source as documentation of its format, and
+  FFmpeg's as a reference for codecs with no specification, as for
+  [Indeo 5](common/video/indeo5.md).
+- The ASF specification's licence, and the VC-1 and MPEG patents.
+- Unlisted programs: a developer's tool only, or offered to players as
+  experimental (D17, E15, G18 differ now).
+- The CP437 font: drawn by Reluva, or GNU Unifont.
+- Naming a preset after a product ("Trinitron" is a trademark).

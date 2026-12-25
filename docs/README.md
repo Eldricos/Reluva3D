@@ -9,6 +9,7 @@ requirements, building, running and contributing. The rest is here.
 | [ci-optimization.md](ci-optimization.md) | CI optimization plan and benchmark results |
 | [graphics-audio-plan.md](graphics-audio-plan.md) | Plan for the graphics and sound systems of Windows 95 and 98 games: what there is, what's missing, and in what order |
 | [win31-media.md](win31-media.md) | Windows 3.1 graphics and audio: what Reluva has, what's missing, and the plan to add it |
+| [expansion-plan.md](expansion-plan.md) | Plan for DOS games, Windows games up to 2005, and the picture for every game: scaling, CRT filters, the graphics API and 3D card, higher resolution, anti-aliasing |
 | [ADDING_AN_ENGINE.md](ADDING_AN_ENGINE.md) | Starting a new engine from the template, and taking it to a game that runs |
 | [CODING_GUIDE.md](CODING_GUIDE.md) | How Reluva's code is written: names, braces, spacing, comments |
 | [DOCUMENTATION_STANDARD.md](DOCUMENTATION_STANDARD.md) | How the docs are laid out, named and written |
