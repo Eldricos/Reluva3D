@@ -245,6 +245,50 @@ void testJoinOnDrop(const std::filesystem::path &tmp) {
     CHECK(!k.hasVertex({-32, 32}) && !k.hasVertex({-96, 32}));
 }
 
+// In Things mode a thing is dragged, and one undo puts it back; dropped outside every sector, which Insert
+// refuses too, the drag is put back at once, leaving what there was to redo. A sector dragged takes what stands in it.
+void testDragThings(const std::filesystem::path &tmp) {
+    Kit k(tmp);
+    const Level &level = k.editor->level();
+    const auto clipAt = [&](Vec2 p) {
+        for (const Thing &t : level.things)
+            if (t.type == "clip" && t.pos == p)
+                return true;
+        return false;
+    };
+    const auto drag = [&](Vec2 from, Vec2 to) {
+        k.mouse(EventType::kMouseMove, from);
+        k.mouse(EventType::kMouseDown, from);
+        k.mouse(EventType::kMouseMove, (from + to) * 0.5f);
+        k.mouse(EventType::kMouseMove, to);
+        k.mouse(EventType::kMouseUp, to);
+    };
+    CHECK(clipAt({300, 300}));
+    k.key('4');
+    drag({300, 300}, {300, 236});
+    CHECK(clipAt({300, 236}) && !clipAt({300, 300}));
+    k.key('z', keymod::kCtrl);
+    CHECK(clipAt({300, 300}));
+
+    CHECK(level.sectorAt({-196, 300}) == kNone);
+    drag({300, 300}, {-196, 300});
+    CHECK(clipAt({300, 300}));
+    for (const Thing &t : level.things)
+        CHECK(level.sectorAt(t.pos) != kNone);
+    // It left the undone drag to redo.
+    k.key('y', keymod::kCtrl);
+    CHECK(clipAt({300, 236}));
+    k.key('z', keymod::kCtrl);
+
+    // The hall, with the player's start in it, dragged 128 to the right.
+    const Vec2 start = level.things[0].pos;
+    const int hall = level.sectorAt(start);
+    k.key('3');
+    drag({100, 100}, {228, 100});
+    CHECK((level.things[0].pos == start + Vec2{128, 0}));
+    CHECK(level.sectorAt(level.things[0].pos) == hall);
+}
+
 // Ctrl+Shift+C copies the room drawn south of the hall, and Ctrl+Shift+V pastes it at the mouse, west of it,
 // opening onto it, selected; one undo takes it away. The settings Ctrl+C and Ctrl+V copy are another matter.
 void testCopyPasteKeys(const std::filesystem::path &tmp) {
@@ -1038,6 +1082,7 @@ static const reluva::test::Suite
                {"replace in 3D", [](const std::filesystem::path &tmp) { testReplace3D(tmp); }},
                {"replace and select on the panel", [](const std::filesystem::path &tmp) { testReplacePanel(tmp); }},
                {"join on drop", [](const std::filesystem::path &tmp) { testJoinOnDrop(tmp); }},
+               {"drag things", [](const std::filesystem::path &tmp) { testDragThings(tmp); }},
                {"copy and paste sectors", [](const std::filesystem::path &tmp) { testCopyPasteKeys(tmp); }},
                {"prefabs", [](const std::filesystem::path &tmp) { testPrefabPopup(tmp); }},
                {"special fields where taken", [](const std::filesystem::path &tmp) { testSpecialFields(tmp); }},

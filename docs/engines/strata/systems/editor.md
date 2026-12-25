@@ -34,7 +34,8 @@ zooms.
 
 Whatever is dragged, in any mode, is joined to what it touches where
 it's dropped, in the same undo step as the drag (things dragged in
-Things mode join nothing):
+Things mode join nothing, and, as Insert has it, go inside a sector: one
+dropped outside every sector puts the drag back):
 
 - A corner dropped within half a unit of another becomes that one.
 - A wall is split where a dropped corner lies on it, and a dropped wall

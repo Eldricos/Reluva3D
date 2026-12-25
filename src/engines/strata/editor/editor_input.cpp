@@ -446,6 +446,17 @@ void Editor::mouseUp(const Event &e) {
         unchange(); // startDrag's, for a move that didn't happen
         return;
     }
+    // A thing goes inside a sector, as Insert has it: dropped outside every one, the drag is put back. Things moved
+    // with their sectors stay inside them.
+    if (d.vertices.empty())
+        for (const int t : d.things)
+            if (_level.sectorAt(_level.things[size_t(t)].pos) == kNone) {
+                for (size_t i = 0; i < d.things.size(); ++i)
+                    _level.things[size_t(d.things[i])].pos = d.thingFrom[i];
+                unchange();
+                status("Things go inside a sector: put back.");
+                return;
+            }
     joinDropped(d.vertices);
     changed();
 }
