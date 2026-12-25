@@ -6,6 +6,7 @@
 #include "common/frame_pacer.h"
 
 #include "common/system.h"
+#include "common/screen_shape.h"
 #include "common/settings.h"
 
 #include <SDL3/SDL.h>
@@ -138,6 +139,7 @@ public:
     bool quitRequested() const { return _quitRequested; }
 
     // System's.
+    void setScreenShape(int width, int height) override;
     Error initGraphics(int width, int height, PixelFormat format) override;
     void setPalette(const Color *colors, int start, int count) override;
     void updateScreen(const Surface &surface) override;
@@ -202,14 +204,13 @@ private:
     static constexpr int kAudioRate = 44100;
     static void SDLCALL audioThunk(void *userdata, SDL_AudioStream *stream, int additional, int total);
     void release3D();
-    // The game's picture, width x height, shown as _display says: scaled
-    // into the window (and the window sized, if asked).
-    void applyPresentation(int width, int height);
+    // The game's picture shown as _display says: scaled into the window
+    // (and the window sized, if asked).
+    void applyPresentation(ShownSize shown);
     // The game's cursor (setMouseCursor) made again for how the picture is
     // scaled now: as the system's pointer, or drawn by us (software).
     void refreshCursor();
     void releaseCursor();
-    // The software cursor drawn at the mouse, in the picture's coordinates.
     void drawSoftwareCursor();
     void drawFocusOverlay();
     void updateGameWindowTitle();
@@ -302,14 +303,21 @@ private:
     int _gameW = 0;
     int _gameH = 0;
     PixelFormat _gameFormat = PixelFormat::kCLUT8;
+    int _shapeW = 0; // setScreenShape's, for the next initGraphics
+    int _shapeH = 0;
+    ShownSize _shown;    // the game's picture, 2D or 3D, in square pixels
+    float _stretchX = 1; // those to each of its own
+    float _stretchY = 1;
     uint32_t _palette[256] = {};          // RGBA32, byte order R,G,B,A
     std::vector<uint32_t> _convertBuffer; // CLUT8 -> RGBA32 staging
     bool _quitRequested = false;
 
     std::optional<Cursor> _cursor;    // the game's, as it gave it
     SDL_Cursor *_sdlCursor = nullptr; // it as the system's pointer
-    float _sdlCursorScale = 0;        // the scale _sdlCursor was made at
-    bool _softwareCursor = false;     // drawn by us instead (_cursorTexture)
+    // the scale _sdlCursor was made at
+    float _sdlCursorScaleX = 0;
+    float _sdlCursorScaleY = 0;
+    bool _softwareCursor = false; // drawn by us instead (_cursorTexture)
     SDL_Texture *_cursorTexture = nullptr;
     bool _cursorVisible = true; // setMouseCursorVisible
     bool _mouseInside = false;  // the mouse is over the window

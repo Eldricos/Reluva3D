@@ -482,7 +482,8 @@ own ([Mouse, window and sound](gameplay-integration.md#mouse-window-and-sound),
 
 - **Display:** keep the game's rendering resolution apart from its window;
   the display settings are applied before `run()`. Check fullscreen,
-  resizing and returning to the launcher.
+  resizing and returning to the launcher. A DOS game's 320x200 needs
+  `System::setScreenShape` ([screen-shape.md](common/graphics/screen-shape.md)).
 - **Mouse:** `System::setMouseConfinementAllowed(false)` while a menu needs
   a free cursor, true again for play.
 - **Sound:** apply the master volume to the mixer:

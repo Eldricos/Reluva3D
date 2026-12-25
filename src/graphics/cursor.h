@@ -58,6 +58,8 @@ Cursor fromSurface(const Surface &surface, const Color *palette, int transparent
  * An empty cursor, or a factor not above 0, gives the cursor as it is.
  */
 Cursor scaled(const Cursor &c, float factor, bool smooth = false);
+/** The same with a factor for each way, for a picture that's stretched. */
+Cursor scaled(const Cursor &c, float across, float down, bool smooth);
 
 /**
  * Draws the cursor onto an RGBA32 surface with its hotspot at (x, y),

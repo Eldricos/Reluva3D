@@ -192,7 +192,8 @@ Error SdlSystem::init3D(int width, int height, gfx::Renderer3D *&out) {
             recordPresentedFrame();
         }
     });
-    applyPresentation(width, height);
+    _stretchX = _stretchY = 1;
+    applyPresentation({width, height});
     out = _renderer3d.get();
     return Error::success();
 }
@@ -268,8 +269,15 @@ void SdlSystem::resetForLauncher() {
         _gameTexture = nullptr;
     }
     _gameW = _gameH = 0;
+    _shapeW = _shapeH = 0;
+    _stretchX = _stretchY = 1;
     SDL_SetRenderLogicalPresentation(_renderer, 0, 0, SDL_LOGICAL_PRESENTATION_DISABLED);
     SDL_SetWindowTitle(_window, "Reluva");
+}
+
+void SdlSystem::setScreenShape(int width, int height) {
+    _shapeW = width;
+    _shapeH = height;
 }
 
 Error SdlSystem::initGraphics(int width, int height, PixelFormat format) {
@@ -291,11 +299,16 @@ Error SdlSystem::initGraphics(int width, int height, PixelFormat format) {
     for (int i = 0; i < 256; ++i)
         _palette[i] = packRgba(0, 0, 0, 255);
 
-    applyPresentation(width, height);
+    const ShownSize shown = shownSize(width, height, _shapeW, _shapeH);
+    _stretchX = float(shown.width) / float(width);
+    _stretchY = float(shown.height) / float(height);
+    applyPresentation(shown);
     return Error::success();
 }
 
-void SdlSystem::applyPresentation(int width, int height) {
+void SdlSystem::applyPresentation(ShownSize shown) {
+    _shown = shown;
+    const auto [width, height] = shown;
     // The window as a multiple of the game's size, when asked and it fits
     // on the screen (not in full screen, nor when the player maximised it).
     const Uint64 flags = SDL_GetWindowFlags(_window);
@@ -837,8 +850,19 @@ bool SdlSystem::pollEvent(Event &out) {
             if (window && window != _window)
                 continue;
         }
-        if (_renderer)
+        if (_renderer) {
             SDL_ConvertEventToRenderCoordinates(_renderer, &ev);
+            // From the picture as it's shown to the game's own pixels.
+            if (ev.type == SDL_EVENT_MOUSE_MOTION) {
+                ev.motion.x /= _stretchX;
+                ev.motion.y /= _stretchY;
+                ev.motion.xrel /= _stretchX;
+                ev.motion.yrel /= _stretchY;
+            } else if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN || ev.type == SDL_EVENT_MOUSE_BUTTON_UP) {
+                ev.button.x /= _stretchX;
+                ev.button.y /= _stretchY;
+            }
+        }
         out = Event{};
         // FocusLost is a release boundary for engines. Do not forward
         // gameplay input queued while unfocused, even without auto-pause.
@@ -883,7 +907,7 @@ bool SdlSystem::pollEvent(Event &out) {
             // Alt+Enter toggles fullscreen.
             if (fresh && ev.key.key == SDLK_RETURN && (deliveredModifiers() & keymod::kAlt)) {
                 bool fs = SDL_GetWindowFlags(_window) & SDL_WINDOW_FULLSCREEN;
-                applyFullscreen(!fs, _gameW, _gameH);
+                applyFullscreen(!fs, _shown.width, _shown.height);
                 updateGameWindowTitle();
                 _altInShortcut = true;
                 continue;
@@ -1111,7 +1135,7 @@ void SdlSystem::setMouseCursor(const Cursor *cursor) {
         return; // games often set the same one again
     _cursor = *cursor;
     // A new picture: made again, whatever the scale.
-    _sdlCursorScale = 0;
+    _sdlCursorScaleX = _sdlCursorScaleY = 0;
     if (_cursorTexture) {
         SDL_DestroyTexture(_cursorTexture);
         _cursorTexture = nullptr;
@@ -1125,7 +1149,7 @@ void SdlSystem::releaseCursor() {
         SDL_DestroyCursor(_sdlCursor);
         _sdlCursor = nullptr;
     }
-    _sdlCursorScale = 0;
+    _sdlCursorScaleX = _sdlCursorScaleY = 0;
     if (_cursorTexture) {
         SDL_DestroyTexture(_cursorTexture);
         _cursorTexture = nullptr;
@@ -1150,21 +1174,22 @@ void SdlSystem::refreshCursor() {
     float density = SDL_GetWindowPixelDensity(_window);
     if (!(density > 0))
         density = 1;
-    const float pointScale = pixelScale / density;
+    const float scaleX = pixelScale * _stretchX;
+    const float scaleY = pixelScale * _stretchY;
 
     // RELUVA_SOFTWARE_CURSOR=1 draws it ourselves, to try that path.
     const char *forced = SDL_getenv("RELUVA_SOFTWARE_CURSOR");
     const bool software = forced && *forced && std::strcmp(forced, "0") != 0;
     if (!software) {
-        if (_sdlCursor && _sdlCursorScale == pixelScale)
+        if (_sdlCursor && _sdlCursorScaleX == scaleX && _sdlCursorScaleY == scaleY)
             return;
-        const Cursor points = cursor::scaled(*_cursor, pointScale, _display.smooth);
+        const Cursor points = cursor::scaled(*_cursor, scaleX / density, scaleY / density, _display.smooth);
         SDL_Surface *surface = SDL_CreateSurfaceFrom(points.w, points.h, SDL_PIXELFORMAT_RGBA32,
                                                      const_cast<uint8_t *>(points.rgba.data()), points.w * 4);
         Cursor pixels;
         SDL_Surface *dense = nullptr;
         if (surface && density != 1) {
-            pixels = cursor::scaled(*_cursor, pixelScale, _display.smooth);
+            pixels = cursor::scaled(*_cursor, scaleX, scaleY, _display.smooth);
             dense = SDL_CreateSurfaceFrom(pixels.w, pixels.h, SDL_PIXELFORMAT_RGBA32, pixels.rgba.data(), pixels.w * 4);
             if (dense)
                 SDL_AddSurfaceAlternateImage(surface, dense);
@@ -1179,7 +1204,8 @@ void SdlSystem::refreshCursor() {
             if (_sdlCursor)
                 SDL_DestroyCursor(_sdlCursor);
             _sdlCursor = made;
-            _sdlCursorScale = pixelScale;
+            _sdlCursorScaleX = scaleX;
+            _sdlCursorScaleY = scaleY;
             if (_cursorTexture) {
                 SDL_DestroyTexture(_cursorTexture);
                 _cursorTexture = nullptr;
@@ -1195,7 +1221,7 @@ void SdlSystem::refreshCursor() {
         SDL_SetCursor(SDL_GetDefaultCursor());
         SDL_DestroyCursor(_sdlCursor);
         _sdlCursor = nullptr;
-        _sdlCursorScale = 0;
+        _sdlCursorScaleX = _sdlCursorScaleY = 0;
     }
     if (!_cursorTexture) {
         _cursorTexture =
@@ -1216,8 +1242,9 @@ void SdlSystem::refreshCursor() {
 void SdlSystem::drawSoftwareCursor() {
     if (!_softwareCursor || !_cursorTexture || !_cursor || !_cursorVisible || !_mouseInside || _relativeMouse)
         return;
-    const SDL_FRect dst{std::floor(_mouseX) - float(_cursor->hotX), std::floor(_mouseY) - float(_cursor->hotY),
-                        float(_cursor->w), float(_cursor->h)};
+    const SDL_FRect dst{(std::floor(_mouseX) - float(_cursor->hotX)) * _stretchX,
+                        (std::floor(_mouseY) - float(_cursor->hotY)) * _stretchY, float(_cursor->w) * _stretchX,
+                        float(_cursor->h) * _stretchY};
     SDL_RenderTexture(_renderer, _cursorTexture, nullptr, &dst);
 }
 

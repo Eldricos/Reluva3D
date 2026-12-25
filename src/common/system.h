@@ -65,6 +65,14 @@ public:
 
     // Graphics.
 
+    /**
+     * The shape of the screen the game's picture filled, where its pixels
+     * weren't square: 4, 3 for a DOS game's 320x200. The next
+     * initGraphics()'s picture is stretched to it, and the mouse is still
+     * given in the picture's pixels. 0, 0, as each game starts, is square
+     * pixels. Backends without a window ignore it.
+     */
+    virtual void setScreenShape(int width, int height) { (void)width, (void)height; }
     /** Sets up a game framebuffer of the given size, which is scaled to the window. */
     virtual Error initGraphics(int width, int height, PixelFormat format) = 0;
     /** Sets `count` colours of a kCLUT8 framebuffer's palette, from index `start`. */

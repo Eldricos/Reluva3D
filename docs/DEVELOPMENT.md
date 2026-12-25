@@ -594,7 +594,9 @@ renderer and compares them with the reference frames there:
   for high-density screens.
 - **Where a system can't show it** (too large, say), the backend draws it
   over the picture itself. `RELUVA_SOFTWARE_CURSOR=1` forces that, to try
-  it. The testbed shows both: press C in it.
+  it. The testbed shows both: press C in it. In a picture whose pixels
+  aren't square ([screen-shape.md](common/graphics/screen-shape.md)), it's
+  stretched as the picture is.
 
 ## Floating point
 
