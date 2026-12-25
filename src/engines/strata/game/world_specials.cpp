@@ -158,6 +158,10 @@ bool World::activate(int wall, int actor, Trigger how, int sideSector) {
     const Special &sp = w.special;
     if (!sp)
         return false;
+    // Dying starts the map again, so nothing goes off for a dead player: not its body sliding over a walk
+    // trigger, a shot of its still flying, or a killed wall's monsters dying after it.
+    if (actor == 0 && _actors[0].health <= 0)
+        return false;
     if (actor != 0) {
         const bool door = sp.action == Action::kDoor && sp.key == KeyColor::kNone && isUse(sp.trigger);
         const bool teleporter = sp.action == Action::kTeleport && !isUse(sp.trigger) && how != Trigger::kShoot;

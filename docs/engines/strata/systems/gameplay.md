@@ -79,7 +79,10 @@ wall changes after; others take neither.
 
 Monsters set off two kinds of special: a teleport with a walk trigger,
 by crossing it, and a door with a use trigger that wants no key, by
-coming up to it.
+coming up to it. While the player lies dead no other special goes off,
+as dying starts the map again: not a walk exit or teleport the body
+slides over, a shoot wall hit by a shot of the player's still in
+flight, or a killed wall ([below](#when-tagged-monsters-die)).
 
 A closing door that meets something opens again, and a rising lift goes
 back down; a floor waits until it can move; a crusher holds, hurting
@@ -98,7 +101,9 @@ died in, after everything has moved; what it sets off can kill more, a
 teleport's telefrag, and their walls go off in the same tick. It goes
 off once, and is used up even if it did nothing then, such as a floor
 already down, as its monsters can't die again. It asks for no key, as
-the player needn't be the killer.
+the player needn't be the killer. A death while the player lies dead
+sets nothing off, as dying starts the map again: a killed exit doesn't
+end the map won, nor a teleport move the body.
 
 A killed wall with tag 0, or with a tag no monster on the skill played
 has, never goes off: the editor's checks say so. A saved game keeps

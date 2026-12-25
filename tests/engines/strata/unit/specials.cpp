@@ -551,6 +551,86 @@ void testKilledLast(const std::filesystem::path &) {
     CHECK(!d.armed());
 }
 
+// Dying starts the map again, so a death while the player lies dead sets nothing off: a killed exit doesn't
+// end the map, nor a killed teleport move the body.
+void testKilledPlayerDead(const std::filesystem::path &) {
+    for (const Action action : {Action::kExit, Action::kTeleport}) {
+        KillRooms r({{448, 64}});
+        r.level.walls[size_t(r.killed)].special = {Trigger::kKilled, action};
+        r.level.things.push_back(thing("teleport_dest", 448, 32, 1));
+        r.sector(r.level.sectorAt({64, 64})).damage = 1000;
+        r.Rooms::start();
+        for (int i = 0; i < 5 * kTicRate && r.world->player().health > 0; ++i)
+            r.run(1);
+        CHECK(r.world->player().health <= 0);
+        const Vec2 at = r.world->player().pos;
+        r.world->killAll();
+        r.run(30);
+        CHECK(allDead(*r.world, 1));
+        if (r.world->exit() != Exit::kNone)
+            test::fail("a killed exit ended the map with the player dead");
+        if (length(r.world->player().pos - at) > 1)
+            test::fail("a killed teleport moved the dead player");
+    }
+}
+
+// Nothing else goes off for a dead player either: not its body sliding over a walk exit or teleport, nor a
+// bolt fired as it died hitting a shoot exit. Alive, the same slide and bolt set them off.
+void testDeadPlayer(const std::filesystem::path &) {
+    auto make = [](Rooms &r, int weapon) {
+        r.sector(r.level.sectorAt({64, 64})).damage = 1000;
+        Inventory inv;
+        inv.health = 1;
+        inv.weapons.fill(true);
+        inv.ammo.fill(50);
+        inv.weapon = weapon;
+        r.world = std::make_unique<World>(r.level, r.things, r.textures, kStandard, inv, 1234);
+        r.world->god = true;
+    };
+    for (const Action action : {Action::kExit, Action::kTeleport})
+        for (const bool dead : {false, true}) {
+            Rooms r;
+            r.special().special = {Trigger::kWalkOnce, action};
+            r.special().tag = 1;
+            r.level.things.push_back(thing("teleport_dest", 448, 64, 1));
+            make(r, kPistol);
+            r.world->placePlayer({20, 64}, kEast);
+            TickInput in;
+            in.forward = 1;
+            in.run = true;
+            for (int i = 0; i < kTicRate && r.world->player().pos.x < 80; ++i)
+                r.world->tick(in);
+            r.world->god = !dead;
+            r.run(1);
+            CHECK((r.world->player().health <= 0) == dead);
+            CHECK(r.world->player().pos.x < 128);
+            r.run(2 * kTicRate);
+            const bool sent = r.world->player().pos.x > 384;
+            if (!sent)
+                CHECK(r.world->player().pos.x > 136);
+            if ((r.world->exit() != Exit::kNone || sent) != !dead)
+                test::fail(std::string("walk ") + actionName(action) +
+                           (dead ? " went off for the sliding body" : " didn't go off for the player"));
+        }
+    for (const bool dead : {false, true}) {
+        Rooms r;
+        r.special().special = {Trigger::kShoot, Action::kExit};
+        // Low enough beyond that the bolt hits the wall, as one through the opening sets nothing off.
+        r.sector(r.level.sectorAt({192, 64})).ceilZ = 16;
+        make(r, kPlasmaGun);
+        r.world->god = !dead;
+        r.world->placePlayer({20, 64}, kEast);
+        TickInput in;
+        in.fire = true;
+        r.run(1, in);
+        CHECK((r.world->player().health <= 0) == dead);
+        CHECK(r.world->exit() == Exit::kNone);
+        r.run(60);
+        if ((r.world->exit() != Exit::kNone) != !dead)
+            test::fail(dead ? "a bolt ended the map after the player died" : "a bolt didn't end the map");
+    }
+}
+
 // With no monster tagged so, at the skill played, a killed wall never goes off; nor for another tag's.
 void testKilledNever(const std::filesystem::path &) {
     {
@@ -894,6 +974,8 @@ static const reluva::test::Suite
                {"killed pairing", [](const std::filesystem::path &tmp) { testKilledPairing(tmp); }},
                {"killed causes", [](const std::filesystem::path &tmp) { testKilledCauses(tmp); }},
                {"killed last", [](const std::filesystem::path &tmp) { testKilledLast(tmp); }},
+               {"killed player dead", [](const std::filesystem::path &tmp) { testKilledPlayerDead(tmp); }},
+               {"dead player", [](const std::filesystem::path &tmp) { testDeadPlayer(tmp); }},
                {"killed never", [](const std::filesystem::path &tmp) { testKilledNever(tmp); }},
                {"killed saved", [](const std::filesystem::path &tmp) { testKilledSaved(tmp); }},
                {"bad saved pace", [](const std::filesystem::path &tmp) { testBadSavedPace(tmp); }},
