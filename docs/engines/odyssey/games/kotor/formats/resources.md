@@ -210,8 +210,8 @@ instruction that stores the number and the string's place in the data:
 - **Case:** the key's, the modules' and `lips/`' resrefs are all in lower
   case. 9,170 of the texture packs' 11,453 and 153 of `rims/`' 1,936 have
   capitals, and all 153 in `rims/` are the same name and type as one in
-  the key, in other case (`FX_droid01`, `fx_droid01`). That suggests the
-  game matches names with case ignored *(inferred)*.
+  the key, in other case (`FX_droid01`, `fx_droid01`). The program
+  matches them with case ignored ([matching](#matching)).
 - **Uniqueness:** no archive holds two resources with the same name and
   type, even with case ignored. Across the archives there are 58,118
   names and types; 8,281 are in more than one archive, `module` (IFO) in
@@ -233,9 +233,8 @@ instruction that stores the number and the string's place in the data:
   with case ignored: the folders' names are in lower case, and 13,162 of
   the files' have capitals (13,159 are all capitals). 13,179 of the
   [string table](tlk.md#the-sounds)'s sounds are nested voices, named by
-  resref alone. The program's data holds `HD0:STREAMWAVES\%s\%s\%s`
-  (0x7427e0) *(from the code)*. So the game finds the folders from the
-  name *(inferred)*.
+  resref alone. The program finds the folders from the name
+  ([opened by path](#opened-by-path)).
 - Every loose file's name is 16 characters at most, but for
   `streammusic/al_nt_dunwindlite.wav`, 17, which is beside a
   16-character `al_nt_dunwinlite.wav`.
@@ -244,7 +243,7 @@ instruction that stores the number and the string's place in the data:
   `nwn.ini` does in Torlack's notes *(published)*. The program's data
   holds these names and others, each with a folder, `LIPS` with `.\lips`
   and `RIMS` with `.\rims` among them (0x7459bc to 0x745d90)
-  *(from the code)*. They're its defaults *(inferred)*.
+  *(from the code)*. They're its defaults ([aliases](#aliases)).
 - `chitin.key` and `dialog.tlk` are in the install's folder.
 
 ## Behaviour
@@ -280,7 +279,7 @@ With a module loaded from `modules/`, the order is this:
 | 4 | ERF-kind, with flag 2: the module's MOD or a save's SAV, `lips/localization.mod`, `lips/<module>_loc.mod`, `players.erf` (none in the install), `swpc_tex_gui.erf`, then the world's texture pack |
 | 5 | `chitin.key` |
 
-- `Override/` isn't the first folder asked: six folders added after it
+- `Override/` isn't the first folder asked: seven folders added after it
   come before it (0x5f4cc1 to 0x5f4f78). In the install they share no
   resref and type with `Override/` *(confirmed)*.
 - So `Override/`'s textures win over the packs, `global.rim` wins over
@@ -331,9 +330,9 @@ With a module loaded from `modules/`, the order is this:
   else `<name>.rim` (0x40e659).
 - An ERF-kind archive or a RIM of no resources doesn't load (0x40f621,
   0x40f8c6), nor does a key of no BIF and no resource (0x40fb02 to
-  0x40fb0e). Nine of the install's lip-sync MODs, `danm14ae_loc.mod`
-  among them, hold no resource *(confirmed)*. So those modules add no
-  lip-sync archive of their own.
+  0x40fb0e). Nine modules' `<module>_loc.mod`, `danm14ae_loc.mod` among
+  them, hold no resource (14 of `lips/` in all) *(confirmed)*. So those
+  modules add no lip-sync archive of their own.
 
 ### Aliases
 
@@ -363,6 +362,9 @@ With a module loaded from `modules/`, the order is this:
   `texpacks.2da`. The row's `Texture` names the world's pack and its
   `Gui` the interface's, both in `TexturePacks/` (0x5edaf0). The
   install's 2 takes `swpc_tex_tpa` *(confirmed)*.
+- The value is made a number by 0x5e2200, which hands it to the C
+  runtime in its encrypted pages (0x6f5827). So it's read as C's `atoi`
+  reads one *(inferred)*, and a number too big wraps round *(guessed)*.
 - With no `Texture Quality`, or one of 4 or more, the game takes row 0,
   `swpc_tex_tpc` (0x5f5165).
 - A value under 4, negative ones too, gives its low byte as the row
@@ -470,7 +472,8 @@ With a module loaded from `modules/`, the order is this:
   the order. A RIM's signature is checked, which the program doesn't do.
   A file that's there but doesn't read is listed in `problems()`. A
   module whose archive doesn't read isn't loaded, where the program
-  goes on to look in `currentgame/`.
+  goes on to look in `currentgame/`. An install without `chitin.key`
+  isn't opened, where the program goes on without it (0x5f4dfb).
 - Not yet: saved games (`GAMEINPROGRESS:`, a SAV) and the menus' RIMs
   (`mainmenu.rim`, `chargen.rim`).
 - `reluva-tool odyssey resources <game folder> [-ini <file>|none]

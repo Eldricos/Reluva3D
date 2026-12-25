@@ -37,8 +37,10 @@ that gives *(from the code, put together)*:
 | 4 | ERFs, flag 2: `MODULES:<m>` (a MOD) or `CURRENTGAME:<m>` (a save's SAV), `LIPS:localization`, `LIPS:<m>_loc`, `HD0:players` (none in the install), the interface's pack, the world's pack | 0x409770 or 0x409933, 0x4c3e2a, 0x4c3e05, 0x4c3c69; 0x5edd5f, 0x5edd10 |
 | 5 | Key `HD0:CHITIN` | 0x5f4dfb |
 
-**Checked:** Override isn't the first folder. Six folders added after it
-come before it, and `TEMPCLIENT:` after it *(from the code)*. In the
+**Checked:** Override isn't the first folder. **Checked:** seven folders
+added after it come before it (ERRORTEX:, RIMS:, SERVERVAULT:,
+PORTRAITS:, HD0:MOVIES, HD0:STREAMWAVES, HD0:STREAMMUSIC), and
+`TEMPCLIENT:` after it *(from the code)*. In the
 install they share no resref and type with `Override/` (its 75 files are
 all TPC; the others hold RIM, BIK and WAV files) *(from the files)*.
 
@@ -105,8 +107,8 @@ BIFs, no two of one resref and type, case folded *(from the files)*.
 | 0x406430 | A file's resref: up to its first `.` (0x5e2af0), at most 16 characters, folded (0x406060); none for a `.` at the start, and it's skipped *(from the code)*. `al_nt_dunwindlite.wav` would be `al_nt_dunwindlit` *(inferred)* |
 | 0x40f220 | An ERF-kind file: tries `<name>.nwm` (0x80e), `.mod` (0x7db), `.sav` (0x809), `.erf` (0x270d), `.hak` (0x80d), in that order, opened `rb` (0x735590); wants `ERF ` for an erf (0x40f5c9), `HAK ` for a hak (0x40f5ed), `MOD ` for the rest (0x40f60c), and `V1.0` (0x40f613), and more than 0 entries; table 1.2 × entries (0x736248); 0x18-byte key entries, each resref folded (0x405fe0) *(from the code)* |
 | 0x40f7f0 | A RIM: its file object (method table 0x736200) opens `<name>.rsv` (0xbc1, 0x40e659), else `<name>.rim` (0xbba, 0x40e70c), and reads it whole into memory (0x40e760, 0x40e79e); more than 0 entries; table 1.2 × entries; 0x20-byte entries, each resref folded (0x405fe0) *(from the code)*. No `RIM ` signature is compared there *(from the code)* |
-| 0x40f9e0 | **Checked, new:** a key: `<name>.key` (0x270f), wants `KEY ` and `V1  ` and BIFs ≠ 0. For each BIF an object of 0x38 bytes (0x40ece0, method table 0x736170), drives word at +0xc, size at +0x10, named the key's alias + `:` (0x736260) + the BIF's file name up to its `.`; if drives ≠ 1 and no such bif is found (0x40d060, 0x270e), `CD0:` (0x736258) + the name. The BIF is opened and its table read while the key loads (method +0x3c, 0x40d730, at 0x40fe2b): `BIFF`, `V1  `, count × 16 bytes. Each key entry (16 + 2 + 4 bytes) is folded (0x405fe0), its id & 0x3fffffff, and inserted through 0x40e7f0: the first of two equal ones stays *(from the code)*. Every BIF in the install's key has drives 1 *(from the files)* |
-| 0x5e34a0 → 0x5e8460 | Opens `<alias>:<rest>` with a type: the path is resolved (below) with the type's extension *(from the code; not re-checked)* |
+| 0x40f9e0 | **Checked, new:** a key: `<name>.key` (0x270f), wants `KEY ` and `V1  `, and **checked:** BIFs or entries ≠ 0 (0x40fb02 to 0x40fb0e). For each BIF an object of 0x38 bytes (0x40ece0, method table 0x736170), drives word at +0xc, size at +0x10, named the key's alias + `:` (0x736260) + the BIF's file name up to its `.`; if drives ≠ 1 and no such bif is found (0x40d060, 0x270e), `CD0:` (0x736258) + the name. The BIF is opened and its table read while the key loads (method +0x3c, 0x40d730, at 0x40fe2b): `BIFF`, `V1  `, count × 16 bytes. Each key entry (16 + 2 + 4 bytes) is folded (0x405fe0), its id & 0x3fffffff, and inserted through 0x40e7f0: the first of two equal ones stays *(from the code)*. Every BIF in the install's key has drives 1 *(from the files)* |
+| 0x5e34a0 → 0x5e8460 | Opens `<alias>:<rest>` with a type: the path is resolved as [Aliases](#aliases) gives it, with the type's extension *(from the code; not re-checked)* |
 
 ## Aliases
 
