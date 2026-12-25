@@ -136,6 +136,10 @@ public:
      *        recorded with).
      */
     explicit Win32Process(Cpu &cpu, std::string exeName = "host.exe", bool loadsExe = false, bool stackAtTop = false);
+    /** Writes the processor's counts to the log, under the program's name, if it's counting (Cpu::setCounting). */
+    ~Win32Process();
+    Win32Process(const Win32Process &) = delete;
+    Win32Process &operator=(const Win32Process &) = delete;
     /** The processor, and the memory the process hands out. */
     ///@{
     Cpu &cpu() { return _cpu; }

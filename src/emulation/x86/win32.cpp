@@ -12,6 +12,7 @@
 #include <map>
 #include <cctype>
 #include <chrono>
+#include <cstdio>
 #include <cstring>
 #include <utility>
 #include <vector>
@@ -243,6 +244,12 @@ Win32Process::Win32Process(Cpu &cpu, std::string exeName, bool loadsExe, bool st
         return 0u;
     });
     addStandIns();
+}
+
+// The program's end, for most hosts: one place for every game's counts.
+Win32Process::~Win32Process() {
+    if (_cpu.counting())
+        std::fputs(_cpu.countsReport(_exeName).c_str(), stderr);
 }
 
 // Threads.

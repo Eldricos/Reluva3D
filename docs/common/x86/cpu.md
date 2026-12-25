@@ -206,6 +206,72 @@ must jump between, as the Pentium's manual asks: a block's bytes are
 checked when it starts, so a block that writes into itself runs on as it
 was decoded (the test of it in `common.unit.x86_more` has the jump).
 
+### Counting where the instructions go
+
+For choosing what to make faster by what a game runs: set the
+environment variable `RELUVA_COUNT=1` (anything but `0`) and the Cpu
+counts from when it's made; or a host or tool calls
+`Cpu::setCounting(true)`, which starts from zero, and reads
+`Cpu::counts()`. It's off unless asked for. When a `Win32Process`
+ends (`~Win32Process`, where every hosted game's process ends), a
+counting Cpu's report (`Cpu::countsReport`) goes to the console and
+the log, headed by the program's name:
+
+```text
+x86 counts for host.exe: 471057 instructions
+  as native code (JIT) 470104 (99.8%), by the cache's loop 953 (0.2%), one at a time 0 (0.0%), stopped at 0
+  in the cache from their bytes 1022 (0.2%), 72 of them ending their block
+  blocks decoded 126: ended by a jump, call or return 87, by an instruction from its bytes 6, full 33; made native code 114
+  from their bytes, the most run (runs, ending their block):
+    f7 /3                   446            0
+    9e                       48           48
+  native functions called 3 times, the most:
+    KERNEL32.dll!GetVersion                             1
+```
+
+(the test DLL's, cut short). What's counted:
+
+- **Each path's instructions,** which add up to `executed()`'s rise:
+  one at a time (`step`: the cache off, a `trace` or a watch set), by
+  the cache's loop over a block's handlers, as native code (what's
+  left: the Jit's code counts blocks itself, and isn't changed for
+  this), and those counted where a run stopped but not run
+  (`requestStop`, the instruction limit). A fault part way through a
+  block takes back from the loop's count what it takes back from
+  `executed()`.
+- **The instructions the cache runs from their bytes** (`Cpu::execute`,
+  through either path), and of them those that end their block, by
+  their prefixes and opcode: `66 0f a4`; `f7 /6`, ModRM's reg field
+  for the opcodes it picks the instruction of; `d9 fa`, an x87
+  instruction on registers with its whole ModRM. The most run first,
+  ties by their bytes. Those ending their block are what
+  [E4](../../expansion-plan.md#e-xp-era-games-the-processor-and-windows)
+  would carry blocks on across.
+- **The blocks decoded,** by what ended them (a jump, call or return;
+  an instruction run from its bytes; none, full at 16 instructions or
+  past 48 bytes), and those made native code. These count decoding, not
+  runs.
+- **Calls to each native function,** by the name `addNative` gave it,
+  from when counting began (`Cpu` counts them always), the most called
+  first.
+
+The counts are only written, never read by a run, so a run is the same
+with them as without, to the byte and the instruction. Off, each path
+checks a pointer: once a block in the loop, once an instruction in
+`step`, once in the handler that runs an instruction from its bytes;
+the Jit's code not at all. On GCC's build, a loop of 7 instructions
+(two of them run from their bytes) ran as fast as before, within 1%,
+in the loop and as native code (eight runs of each, by their medians);
+one at a time, the build's layout moved it more than the check did,
+from 6% slower to 9% faster from one build to the next. On, the loop
+ran a quarter slower and the native code a third: each instruction
+from its bytes is looked up by its opcode in a hash table.
+
+Left out: time in each native (calls only); how often each block
+runs, or each instruction the Jit calls a handler for rather than
+making it (the Jit's code would have to count them); and the 16-bit
+processor of Windows 3.1's games (`Cpu16`).
+
 ## Sources and checks
 
 - **Where the facts come from:** Intel's published instruction set
@@ -232,6 +298,13 @@ was decoded (the test of it in `common.unit.x86_more` has the jump).
   from Intel's reference: the saturation edges, shifts past the width,
   packs and unpacks, the memory forms, the aliasing with the x87, the
   thread context, and CPUID's MMX bit.
+- `tests/common/cpu_counts.cpp` (`common.unit.cpu_counts`) checks each
+  path's exact count for straight-line code, a loop (its body made
+  native code on its second run: 24 of its 33 instructions), a full
+  block, a stop at the limit and a fault; the instructions run from
+  their bytes by opcode, ending their block or not; the natives' calls
+  from when counting began; and that runs on every path, counting or
+  not, leave the same registers, flags, memory and count.
 - `tests/common/cpu_profiles.cpp` (`common.unit.cpu_profiles`) pins
   CPUID's leaves without a profile, interpreted, in the cache and in its
   native code, and checks each profile's

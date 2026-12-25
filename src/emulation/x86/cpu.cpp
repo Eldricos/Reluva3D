@@ -84,6 +84,8 @@ Cpu::Cpu(uint32_t memorySize, uint32_t maxNatives)
                 size_t(_maxNatives) * kNativeStride + kNativeStride);
     if (std::getenv("RELUVA_NO_JIT")) // the interpreter's loop alone, to compare
         jitOn = false;
+    if (const char *count = std::getenv("RELUVA_COUNT"); count && *count && std::strcmp(count, "0") != 0)
+        setCounting(true);
 }
 
 Cpu::~Cpu() = default;
@@ -208,6 +210,8 @@ bool Cpu::events() {
     }
     if (_limit && _executed + 1 > _limitAt) {
         ++_executed; // counted, as the instruction a limit stops at always was
+        if (_tally)
+            ++_tally->stopped;
         fault("instruction limit reached");
     }
     return sliced;
@@ -824,8 +828,13 @@ void Cpu::step() {
     if (_executed + 1 > eventsAt()) [[unlikely]]
         events();
     ++_executed;
-    if (_stop.load(std::memory_order_relaxed))
+    if (_stop.load(std::memory_order_relaxed)) {
+        if (_tally)
+            ++_tally->stopped;
         fault("stopped");
+    }
+    if (_tally) [[unlikely]]
+        ++_tally->stepped;
     execute();
     if (transferTrace)
         transferTrace(*this, _instructionStart);

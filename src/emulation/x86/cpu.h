@@ -349,6 +349,56 @@ public:
     std::function<void(Cpu &cpu, const std::string &name)> nativeTrace;
     /** The instructions run so far. */
     uint64_t executed() const { return _executed; }
+
+    /**
+     * Where the instructions went since setCounting(true), for choosing
+     * what to make faster (docs/common/x86/cpu.md#counting-where-the-instructions-go).
+     * The counts are only written: nothing in a run reads them.
+     */
+    struct Counts {
+        /** An instruction the cache runs from its bytes, by its prefixes and opcode. */
+        struct Opcode {
+            // "66 0f a4", "f7 /6" (ModRM's reg field), "d9 fa" (an x87 one's whole ModRM, on registers)
+            std::string bytes;
+            uint64_t runs = 0;
+            uint64_t ending = 0; // of them, those ending their block
+        };
+        uint64_t executed = 0; // executed()'s rise: the sum of the next four
+        uint64_t stepped = 0;  // one at a time (step): the cache off, a trace or a watch set
+        uint64_t looped = 0;   // by the cache's loop over a block's handlers
+        uint64_t jitted = 0;   // in the cache's blocks as native code (jit.h)
+        uint64_t stopped = 0;  // counted where a run stopped (requestStop, the instruction limit) but not run
+        // Of those looped and jitted, those run from their bytes (Cpu::execute), and
+        // of them those that ended their block; by opcode, the most run first.
+        uint64_t fromBytes = 0;
+        uint64_t fromBytesEnding = 0;
+        std::vector<Opcode> opcodes;
+        // The blocks decoded, by their last instruction: one that goes
+        // elsewhere, one run from its bytes that may, or none (the block full).
+        uint64_t blocksByJump = 0;
+        uint64_t blocksByFromBytes = 0;
+        uint64_t blocksFull = 0;
+        uint64_t blocksCompiled = 0; // made native code
+        // Calls to each native function by name, the most called first
+        // (ties in addNative()'s order), and their sum.
+        std::vector<std::pair<std::string, uint64_t>> natives;
+        uint64_t nativeCalls = 0;
+    };
+    /**
+     * Starts counting from zero, or stops and forgets the counts. Off unless
+     * asked for, or the environment variable RELUVA_COUNT is set (not to 0)
+     * when the Cpu is made.
+     */
+    void setCounting(bool on);
+    bool counting() const { return _tally != nullptr; }
+    /** The counts so far; all zero when not counting. */
+    Counts counts() const;
+    /**
+     * counts() as text, for the log: what each path ran, the `top` opcodes
+     * run from their bytes and natives called most. Empty when not counting.
+     * @param program What ran, to head it ("nfs3.exe").
+     */
+    std::string countsReport(std::string_view program, size_t top = 20) const;
     /**
      * The thread running, for switching between the program's threads: its
      * registers, flags, x87 unit and FS base only.
@@ -671,6 +721,24 @@ private:
         uint32_t start = 0;
     } _counting;
     void uncountBlock(); // takes back the count of its instructions not run
+    // What counts() gives, kept while counting; the JIT's count is what's
+    // left of executed()'s rise, its code counting blocks as it goes.
+    struct Tally {
+        uint64_t executedAt = 0; // _executed when counting began
+        uint64_t stepped = 0;
+        uint64_t looped = 0;
+        uint64_t stopped = 0;
+        bool inLoop = false; // a block in the loop, counted whole: uncountBlock takes back from looped
+        // By prefixes and opcode (fromBytesKey): runs, and those ending their block.
+        std::unordered_map<uint64_t, std::pair<uint64_t, uint64_t>> fromBytes;
+        uint64_t blocksByJump = 0;
+        uint64_t blocksByFromBytes = 0;
+        uint64_t blocksFull = 0;
+        uint64_t blocksCompiled = 0;
+        std::vector<uint64_t> nativeCallsAt; // each native's calls when counting began
+    };
+    std::unique_ptr<Tally> _tally;
+    void countFromBytes(bool ends); // the instruction at eip, about to run from its bytes in a block
     int _depth = 0;
     std::string _abort;
     bool _yield = false;

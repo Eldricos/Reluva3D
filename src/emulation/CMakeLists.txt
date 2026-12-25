@@ -42,6 +42,7 @@ add_library(reluva_emulation STATIC
     x86/win16_user.cpp
     x86/win16_windows.cpp
     x86/cpu_cache.cpp
+    x86/cpu_counts.cpp
     x86/disasm.cpp
     x86/dplay.cpp
     x86/format.cpp

@@ -681,4 +681,6 @@ from `common/random.h` ([random.md](common/random.md)).
   After updating, use **Project > Delete Cache and Reconfigure** so the
   new flags are picked up. `RELUVA_NO_JIT=1` (an environment variable,
   set as above under IDEs) turns the x86 emulator's native code off, to
-  tell a JIT problem from another.
+  tell a JIT problem from another. `RELUVA_COUNT=1` has it count where
+  a hosted game's instructions go, and write that to the log as the game
+  ends ([cpu.md](common/x86/cpu.md#counting-where-the-instructions-go)).

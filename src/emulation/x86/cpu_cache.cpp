@@ -85,7 +85,11 @@ struct CachedOps {
     }
     RELUVA_FORCE_INLINE static void next(Cpu &c, const Cached &e) { c.eip += e.length; }
 
-    static void legacy(Cpu &c, const Cached &) { c.execute(); }
+    static void legacy(Cpu &c, const Cached &e) {
+        if (c._tally) [[unlikely]]
+            c.countFromBytes(e.ends);
+        c.execute();
+    }
 
     // Cpu::alu and Cpu::condition, for one operation each.
     template<int Op, int S>
@@ -538,6 +542,8 @@ void Cpu::runCached(uint32_t returnAddress, uint32_t nativeStart) {
             if (_executed + 1 > end)
                 events();
             ++_executed;
+            if (_tally)
+                ++_tally->stopped;
             fault("stopped");
         }
         const uint32_t pair = slotOf(eip);
@@ -616,6 +622,8 @@ void Cpu::runCached(uint32_t returnAddress, uint32_t nativeStart) {
                     continue;
                 }
             }
+            if (_tally) [[unlikely]]
+                _tally->looped += b.count, _tally->inLoop = true;
             for (;; ++e) {
                 _instructionStart = eip;
                 e->run(*this, *e);
@@ -623,6 +631,8 @@ void Cpu::runCached(uint32_t returnAddress, uint32_t nativeStart) {
                     break;
             }
             _counting.ops = nullptr;
+            if (_tally) [[unlikely]]
+                _tally->inLoop = false;
         } else {
             bool sliced = false;
             for (;; ++e) {
@@ -637,6 +647,8 @@ void Cpu::runCached(uint32_t returnAddress, uint32_t nativeStart) {
                         break;
                 }
                 ++_executed;
+                if (_tally) [[unlikely]]
+                    ++_tally->looped;
                 e->run(*this, *e);
                 if (e == last)
                     break;
@@ -796,6 +808,8 @@ void Cpu::compileBlock(Block &b) {
     }
     b.jit = code;
     b.jitGeneration = code ? _jit->generation() : 0;
+    if (_tally && code)
+        ++_tally->blocksCompiled;
 }
 
 void Cpu::renewCodeEpoch() {
@@ -849,6 +863,10 @@ void Cpu::uncountBlock() {
     while (i < count - 1 && at != _instructionStart)
         at += ops[i++].length;
     _executed -= uint64_t(count - 1 - i);
+    if (_tally && _tally->inLoop) {
+        _tally->looped -= uint64_t(count - 1 - i);
+        _tally->inLoop = false;
+    }
 }
 
 // Makes the block that starts at `at`: its instructions up to the first
@@ -873,6 +891,8 @@ void Cpu::build(Block &b, uint32_t at) {
     b.bytes = uint8_t(bytes);
     // Where it goes next, when that's known.
     const Cached &last = b.ops[b.count - 1];
+    if (_tally)
+        ++(!last.ends ? _tally->blocksFull : last.length ? _tally->blocksByJump : _tally->blocksByFromBytes);
     b.next[0] = b.next[1] = 0xffffffffu;
     if (!last.ends) {
         b.next[0] = at + bytes; // full: straight on
