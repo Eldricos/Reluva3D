@@ -6,7 +6,12 @@
 reluva_add_engine(wof
     ACCESSOR wofMetaEngine
     SOURCES
-        wof.cpp)
+        wof.cpp
+        game_data.cpp
+        formats/champions.cpp
+        formats/pictures.cpp
+        formats/program.cpp
+        formats/puzzles.cpp)
 
 # Its reluva-tool commands (reluva-tool help wof lists them).
 reluva_add_engine_tools(wof
@@ -19,10 +24,12 @@ reluva_add_engine_tools(wof
 set(tests ${PROJECT_SOURCE_DIR}/tests/engines/wof)
 reluva_add_engine_tests(wof
     SOURCES
+        ${tests}/install.cpp
         ${tests}/unit/detection.cpp
+        ${tests}/unit/formats.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection engine)
+        unit.detection unit.formats engine)
 
 # Its engine test with the game's own files, when it has one (see
 # docs/DEVELOPMENT.md, Engine tests):

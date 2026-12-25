@@ -46,11 +46,17 @@ void testVerify(const std::filesystem::path &tmp) {
     test::checkVerifyGameFiles("wof", "wof", tmp / "game", "GIRL.DAT", "MENU.EXE", "WHEELS.DAT");
     // A puzzle file has to hold as many puzzles as it says.
     test::makeWof(tmp / "puzzles");
-    std::filesystem::resize_file(tmp / "puzzles" / "ANSWERS.DAT", 200 + 3 * 52);
+    std::filesystem::resize_file(tmp / "puzzles" / "ANSWERS.DAT", 200 + 7 * 52);
     const Error cut = engine().verifyGameFiles("wof", tmp / "puzzles");
     CHECK(cut && cut.message.find("ANSWERS.DAT") != std::string::npos);
     std::filesystem::resize_file(tmp / "puzzles" / "ANSWERS.DAT", 1);
     CHECK(engine().verifyGameFiles("wof", tmp / "puzzles"));
+    // As many, but one with a letter the board can't show.
+    test::Bytes puzzles = test::wofPuzzles();
+    puzzles[300] ^= 0x80;
+    test::writeBytes(tmp / "puzzles" / "ANSWERS.DAT", puzzles);
+    const Error damaged = engine().verifyGameFiles("wof", tmp / "puzzles");
+    CHECK(damaged && damaged.message.find("damaged puzzle") != std::string::npos);
 }
 
 // The game runs from any folder, so there's nothing to import.

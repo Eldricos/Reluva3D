@@ -4,10 +4,13 @@
 // Wheel of Fortune's MetaEngine: recognising the game and checking its
 // files. It can't be played yet (docs/engines/wof/PLAN.md).
 
-#include "common/bytes.h"
+#include "common/fs.h"
+#include "common/mz.h"
 #include "common/stream.h"
 #include "common/verify.h"
 #include "engines/engine.h"
+#include "engines/wof/formats/program.h"
+#include "engines/wof/formats/puzzles.h"
 
 namespace reluva::wof {
 
@@ -59,20 +62,26 @@ bool knownProgram(const std::filesystem::path &dir) {
 
 std::string testProgram(const std::filesystem::path &file) {
     std::vector<uint8_t> bytes;
-    if (!readFile(file, bytes) || bytes.size() < 2 || bytes[0] != 'M' || bytes[1] != 'Z')
-        return "isn't a DOS program";
+    MzImage program;
+    if (!readFile(file, bytes) || parseMz(bytes, program))
+        return "isn't a DOS program, or is cut short";
     return {};
 }
 
-// Whole when it holds the puzzles it says it does (docs/engines/wof/formats/answers.md).
+// Whole when it holds the puzzles it says it does, and, if the program that
+// has the key to them can be read, each has only what the board can show.
 std::string testPuzzles(const std::filesystem::path &file) {
-    constexpr size_t kFirstPuzzle = 200;
-    constexpr size_t kPuzzleBytes = 52;
     std::vector<uint8_t> bytes;
     if (!readFile(file, bytes))
         return "can't be read";
-    if (bytes.size() < kFirstPuzzle || bytes.size() != kFirstPuzzle + kPuzzleBytes * readLE16(bytes.data()))
+    Puzzles puzzles;
+    if (puzzles.parse(std::move(bytes)))
         return "doesn't hold as many puzzles as it says (cut short or damaged)";
+    const auto beside = fs::findFile(file.parent_path(), kProgram);
+    Program program;
+    if (beside && readFile(*beside, bytes) && !readProgram(bytes, program) &&
+        puzzles.firstDamaged(program.rowKeys) >= 0)
+        return "has a damaged puzzle";
     return {};
 }
 
