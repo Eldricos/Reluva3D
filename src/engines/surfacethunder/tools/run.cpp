@@ -67,7 +67,7 @@ int cmdRun(int argc, char **argv) {
             stderr,
             "usage: reluva-tool surfacethunder run <game folder> [-log] [-log-from frame] [-files] [-limit instructions] "
             "[-calls count] [-memory MB] [-save folder] [-shots folder] [-every frames] [-shots-from frame] "
-            "[-click|-press|-release|-move frame@x,y]... [-key frame@key,frames]... [-pad frame@x,y,buttons,frames]... [-dump frame@address,size,file]... [-watch frame@address,size[,frames]]... [-sail|-sail-back frame@x,z/x,z...] [-aim from,to]... [-fixed-clock instructions-per-ms] "
+            "[-click|-press|-release|-move frame@x,y]... [-key frame@key,frames]... [-pad frame@x,y,buttons,frames]... [-dump frame@address,size,file]... [-watch frame@address,size[,frames]]... [-sail|-sail-back frame@x,z/x,z...] [-aim|-aim-ships from,to]... [-fixed-clock instructions-per-ms] "
             "[-until frame] [-limit-from frame@instructions] [-one-draw-thread] [-args \"...\"]\n");
         return 2;
     }
@@ -171,6 +171,7 @@ int cmdRun(int argc, char **argv) {
     struct AimSpan {
         uint64_t from;
         uint64_t to;
+        bool ships; // -aim-ships: at ships and submarines as well
     };
     std::vector<AimSpan> aims;
     uint64_t aimPressed[4] = {}; // the frame each of A, D, W and S went down, 0 while up
@@ -259,11 +260,11 @@ int cmdRun(int argc, char **argv) {
                     ++p;
                 }
             }
-        } else if (arg == "-aim" && a + 1 < argc) {
+        } else if ((arg == "-aim" || arg == "-aim-ships") && a + 1 < argc) {
             unsigned long long from = 0;
             unsigned long long to = 0;
             if (std::sscanf(argv[++a], "%llu,%llu", &from, &to) == 2)
-                aims.push_back({from, to});
+                aims.push_back({from, to, arg == "-aim-ships"});
         } else if (arg == "-watch" && a + 1 < argc) {
             unsigned long long frame = 0;
             unsigned address = 0;
@@ -395,8 +396,10 @@ int cmdRun(int argc, char **argv) {
     // Targets are the second table's entries (0xc3f4e8, 0x100 each: flags at
     // +0, x and z at +0x1c, health at +0x4c): those flagged 0x1000, turrets,
     // towers and radars, less those also flagged 0x4000, crates, mines and
-    // flags. A shell hits the first thing along its flight, so a target is
-    // in reach within 2 of the line out to where the shells fall.
+    // flags. And the first table's ships and submarines: flagged 1 but not
+    // 0x800000, which every iceberg, gate, building and aircraft has, nor 2,
+    // which triggers have. A shell hits the first thing along its flight, so
+    // a target is in reach within 2 of the line out to where the shells fall.
     static constexpr const char *kAimKeys[4] = {"a", "d", "w", "s"};
     auto aimLetGo = [&] {
         for (int k = 0; k < 4; ++k) {
@@ -408,7 +411,7 @@ int cmdRun(int argc, char **argv) {
             }
         }
     };
-    auto aim = [&] {
+    auto aim = [&](bool ships) {
         static constexpr float kTurn[4] = {90, -90, 0, 180};
         static constexpr float kReach[4] = {8.5f, 8.5f, 6.5f, 6.5f};
         const uint32_t player = playerObject();
@@ -422,14 +425,21 @@ int cmdRun(int argc, char **argv) {
             const float ax = std::cos(angle);
             const float az = std::sin(angle);
             bool reach = false;
-            for (uint32_t e = 0xc3f4e8; e < 0xc3f4e8 + 210 * 0x100 && !reach; e += 0x100) {
-                const uint32_t flags = cpu.read32(e);
-                if (!(flags & 0x1000) || (flags & 0x4000) || std::bit_cast<float>(cpu.read32(e + 0x4c)) <= 0)
-                    continue;
+            auto inReach = [&](uint32_t e) {
+                if (std::bit_cast<float>(cpu.read32(e + 0x4c)) <= 0)
+                    return false;
                 const float dx = std::bit_cast<float>(cpu.read32(e + 0x1c)) - x;
                 const float dz = std::bit_cast<float>(cpu.read32(e + 0x20)) - z;
                 const float along = dx * ax + dz * az;
-                reach = along > 1 && along < kReach[k] && std::fabs(dz * ax - dx * az) < 2;
+                return along > 1 && along < kReach[k] && std::fabs(dz * ax - dx * az) < 2;
+            };
+            for (uint32_t e = 0xc3f4e8; e < 0xc3f4e8 + 210 * 0x100 && !reach; e += 0x100) {
+                const uint32_t flags = cpu.read32(e);
+                reach = (flags & 0x1000) && !(flags & 0x4000) && inReach(e);
+            }
+            for (uint32_t e = 0xc104e8; ships && e < 0xc104e8 + 256 * 0x2f0 && !reach; e += 0x2f0) {
+                const uint32_t flags = cpu.read32(e);
+                reach = e != player && (flags & 1) && !(flags & 0x800002) && inReach(e);
             }
             uint32_t vk = 0;
             uint32_t scan = 0;
@@ -515,7 +525,7 @@ int cmdRun(int argc, char **argv) {
         aimLetGo();
         for (const AimSpan &span : aims)
             if (frames >= span.from && frames <= span.to) {
-                aim();
+                aim(span.ships);
                 break;
             }
         for (KeyPress &k : keys)

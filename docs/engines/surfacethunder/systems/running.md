@@ -1584,6 +1584,10 @@ each of its threads was doing.
   side's line, out to 8.5 abeam or 6.5 ahead or astern, as the shells
   fall at 8 and 6 and hit the first thing in their way. The keys
   follow the ship's heading, read as `-sail` reads it.
+- `-aim-ships <from>,<to>`: as `-aim`, and at ships and submarines as
+  well: first-table entries flagged 1 but not 0x800000 or 2. Every
+  iceberg, gate, building and aircraft in the eighteenth mission's table
+  has 0x800000, and its trigger boxes have 2 *(inferred)*.
 - `-limit-from <frame>@<instructions>`: the run stopped so many
   instructions after a frame, saying where the program was: for one
   that has stopped showing frames.
