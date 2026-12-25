@@ -259,7 +259,7 @@ one selects what's at fault and goes to it.
 
 | Error: the map can't be played right | Warning: likely a mistake |
 |---|---|
-| No player start | More than one player start; a thing on no skill |
+| No player start | More than one player start; a thing on no skill; a thing `things.ini` makes from a place, which does nothing |
 | A thing of no kind Strata has, or outside the map | A thing stuck in a wall or too big for its sector |
 | A sector with no walls, or whose floor is above its ceiling | A terminal's message missing |
 | A sector not closed (a vertex with an odd number of its walls) | A missing lower or upper texture on a step; a sector with no floor or ceiling texture |
@@ -304,8 +304,9 @@ though its floors are within a step of each other; with a sill too high
 to climb as well, it's a window, which the player can't reach to try.
 A step is found by walking the map from the first player start: up 24 at
 most, down any height, through openings 56 high, and by teleporters to
-their destinations. A sector reached across no opening but one too high
-to climb, which the player fits, is said once, at the first such wall.
+the first destination with their tag, as play takes them. A sector
+reached across no opening but one too high to climb, which the player
+fits, is said once, at the first such wall.
 Jumps aren't counted, so a ledge meant to be jumped onto is warned of.
 Openings that are impassable are left out, as are those with a door,
 lift, floor or crusher special and no tag, and those of a sector such a

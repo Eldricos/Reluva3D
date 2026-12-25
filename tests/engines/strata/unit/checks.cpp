@@ -357,6 +357,49 @@ void testHeights(const std::filesystem::path &) {
     }
 }
 
+// The player starts at the first player1, and a teleporter goes to the first teleport_dest with its tag, as
+// play has them; what things.ini makes from those does nothing, and is said to.
+void testPlaces(const std::filesystem::path &tmp) {
+    Kit k;
+    std::ofstream(tmp / "things.ini") << "[pad]\nbase=teleport_dest\n[start_b]\nbase=player1\n";
+    CHECK(k.things.applyOverrides(tmp / "things.ini").empty());
+    const auto high = [](const std::vector<Problem> &p) {
+        return count(p, "nothing else leads up to it", S::kWarning);
+    };
+    std::string error;
+    Level ledge = k.room();
+    CHECK(edit::drawRectangle(ledge, {192, 64}, {240, 192}, k.style(32), error) != kNone);
+    const int pad = edit::drawRectangle(ledge, {16, 16}, {48, 48}, k.style(), error);
+    CHECK(pad != kNone);
+    for (int wi : ledge.sectors[size_t(pad)].walls) {
+        ledge.walls[size_t(wi)].special = *specialNamed("teleport");
+        ledge.walls[size_t(wi)].tag = 1;
+    }
+    ledge.rebuild();
+
+    Level made = ledge;
+    made.things = {{"start_b", {128, 128}, 0, thingflag::kAllSkills, 0},
+                   {"pad", {216, 128}, 0, thingflag::kAllSkills, 1}};
+    const auto nothing = k.check(made);
+    CHECK(count(nothing, "The map has no player start", S::kError) == 1);
+    CHECK(count(nothing, "teleports to tag 1, but no Teleport Destination has it", S::kError) == 4);
+    CHECK(count(nothing, "is made from a place, but play goes by player1 and teleport_dest", S::kWarning) == 2);
+
+    // The walk starts at the player1 after a start_b on the ledge.
+    Level start = ledge;
+    start.things.insert(start.things.begin(), {"start_b", {216, 128}, 0, thingflag::kAllSkills, 0});
+    start.things.push_back({"teleport_dest", {100, 200}, 0, thingflag::kAllSkills, 1});
+    const auto second = k.check(start);
+    CHECK(high(second) == 1);
+    CHECK(count(second, "player starts", S::kWarning) == 0);
+
+    // The ledge's teleport_dest comes after one in the room.
+    Level destination = ledge;
+    destination.things.push_back({"teleport_dest", {100, 200}, 0, thingflag::kAllSkills, 1});
+    destination.things.push_back({"teleport_dest", {216, 128}, 0, thingflag::kAllSkills, 1});
+    CHECK(high(k.check(destination)) == 1);
+}
+
 // A wall with a sector behind it but none in front, which map files refuse: that's all that's said of it, as
 // the heights leave it out (run under valgrind to see they read no sector -1).
 void testNoFront(const std::filesystem::path &) {
@@ -622,4 +665,5 @@ static const reluva::test::Suite
                                      {"made frames", [](const std::filesystem::path &tmp) { testMadeFrames(tmp); }},
                                      {"big map", [](const std::filesystem::path &tmp) { testBigMap(tmp); }},
                                      {"no front", [](const std::filesystem::path &tmp) { testNoFront(tmp); }},
+                                     {"places", [](const std::filesystem::path &tmp) { testPlaces(tmp); }},
                                  });

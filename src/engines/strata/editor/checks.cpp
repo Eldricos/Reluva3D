@@ -290,7 +290,7 @@ bool isDoor(Action a) {
 // up, as a player walking from the start finds them. Doors, lifts and the like are one or the other
 // until they move, so the openings of a sector a special moves, and a wall whose special moves the
 // sector across it, are left out, and count as a way through.
-void checkHeights(const Level &level, const ThingCatalog &things, std::vector<Problem> &out) {
+void checkHeights(const Level &level, std::vector<Problem> &out) {
     // A wall with a side in no sector is said to be wrong elsewhere, and leads nowhere.
     const auto valid = [&](int s) { return s >= 0 && size_t(s) < level.sectors.size(); };
     const auto between = [&](const Wall &w) {
@@ -353,20 +353,16 @@ void checkHeights(const Level &level, const ThingCatalog &things, std::vector<Pr
     // Where the player can walk to from the first start, stepping up kStepHeight at most and down any
     // height, through openings the player fits, past what specials move, and by teleporters.
     int start = kNone;
-    for (const Thing &t : level.things) {
-        const int def = things.find(t.type);
-        if (def != kNone && things[def].kind == ThingKind::kPlayerStart) {
+    for (const Thing &t : level.things)
+        if (t.type == "player1") {
             start = level.sectorAt(t.pos);
             break;
         }
-    }
-    std::map<int, std::vector<int>> destinations;
-    for (const Thing &t : level.things) {
-        const int def = things.find(t.type);
-        if (def != kNone && things[def].kind == ThingKind::kTeleportDest)
-            if (const int s = level.sectorAt(t.pos); s != kNone)
-                destinations[t.tag].push_back(s);
-    }
+    // A teleporter goes to the first destination with its tag, and nowhere if that's outside the map.
+    std::map<int, int> destinations;
+    for (const Thing &t : level.things)
+        if (t.type == "teleport_dest")
+            destinations.try_emplace(t.tag, level.sectorAt(t.pos));
     const auto walkable = [&](size_t i, int from, int to) {
         const Wall &w = level.walls[i];
         if (!between(w) || (w.flags & wallflag::kImpassable))
@@ -402,8 +398,8 @@ void checkHeights(const Level &level, const ThingCatalog &things, std::vector<Pr
             const Wall &w = level.walls[size_t(wi)];
             const Special &sp = w.special;
             if (sp && sp.action == Action::kTeleport)
-                for (int d : destinations[w.tag])
-                    reach(d);
+                if (const auto d = destinations.find(w.tag); d != destinations.end() && d->second != kNone)
+                    reach(d->second);
             // One that goes off once is used up the first time it moves something.
             if (worksAcross(w) && (repeats(sp.trigger) || !setOff[size_t(wi)]) && shifts(sp.action, w.other(s))) {
                 setOff[size_t(wi)] = true;
@@ -642,10 +638,16 @@ std::vector<Problem> checkMap(const Level &level, const TextureSet &textures, co
             continue;
         }
         const ThingDef &d = things[def];
-        if (d.kind == ThingKind::kPlayerStart)
+        // Play starts the player and teleports by these types, whatever things.ini makes from them.
+        const bool start = t.type == "player1";
+        if (start)
             ++starts;
-        if (d.kind == ThingKind::kTeleportDest)
+        if (t.type == "teleport_dest")
             teleportTags.insert(t.tag);
+        else if (!start && (d.kind == ThingKind::kPlayerStart || d.kind == ThingKind::kTeleportDest))
+            add(S::kWarning, W::kThing, int(i), t.pos,
+                "Thing " + std::to_string(i) + " (" + d.label +
+                    ") is made from a place, but play goes by player1 and teleport_dest themselves: it does nothing.");
         if (d.kind == ThingKind::kPickup && d.pickup == Pickup::kKey)
             keysPlaced.insert(d.sub);
         if (!(t.flags & thingflag::kAllSkills))
@@ -657,7 +659,7 @@ std::vector<Problem> checkMap(const Level &level, const TextureSet &textures, co
                 "Thing " + std::to_string(i) + " (" + d.label + ") is outside the map.");
             continue;
         }
-        if (d.kind == ThingKind::kMonster || d.kind == ThingKind::kPlayerStart) {
+        if (d.kind == ThingKind::kMonster || start) {
             const Sector &s = level.sectors[size_t(sector)];
             if (s.ceilZ - s.floorZ < d.height)
                 add(S::kWarning, W::kThing, int(i), t.pos,
@@ -777,7 +779,7 @@ std::vector<Problem> checkMap(const Level &level, const TextureSet &textures, co
         add(S::kWarning, W::kMap, kNone, {}, "The map has no exit, so " + level.info.next + " is never reached.");
 
     checkGeometry(level, out);
-    checkHeights(level, things, out);
+    checkHeights(level, out);
     checkNames(level, textures, project, out);
     checkCombinations(level, out);
     checkKilled(level, things, out);
