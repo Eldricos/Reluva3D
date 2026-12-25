@@ -26,6 +26,15 @@ bool directionFromWord(std::string_view word, Direction &out) {
     return false;
 }
 
+bool colorFromWord(std::string_view word, int &out) {
+    for (int c = 0; c < kLinkColors; ++c)
+        if (kLinkWords[size_t(c)] == word) {
+            out = c;
+            return true;
+        }
+    return false;
+}
+
 bool colorFromLetter(char letter, int &out) {
     for (int c = 0; c < kLinkColors; ++c)
         if (kLinkWords[size_t(c)][0] == letter) {
@@ -56,16 +65,19 @@ Error readCreature(const LineReader &in, const std::vector<std::string_view> &wo
     int x = 0;
     int y = 0;
     Direction facing;
-    if (words.size() != 4 || !parseNumber(words[1], x) || !parseNumber(words[2], y) ||
+    if (words.size() < 4 || words.size() > 5 || !parseNumber(words[1], x) || !parseNumber(words[2], y) ||
         !directionFromWord(words[3], facing))
         return in.fail("a creature is written as <name> <column> <row> <up, right, down or left>");
+    int color = 0;
+    if (words.size() == 5 && (!isLinked(kind) || !colorFromWord(words[4], color)))
+        return in.fail("only a golem has a colour, one of red, blue, green, yellow, purple and cyan");
     if (!level.inside(x, y))
         return in.fail("the creature is outside the level");
     if (level.thing(x, y).kind != ThingKind::kNone)
         return in.fail("the creature is on another thing");
     if (kind == ThingKind::kSnake && stepX(facing) == 0)
         return in.fail("a snake looks left or right");
-    level.setThing(x, y, {kind, facing});
+    level.setThing(x, y, {kind, facing, uint8_t(color)});
     return Error::success();
 }
 
@@ -86,6 +98,12 @@ void Level::setGround(int x, int y, Ground ground, int linkColor) {
     _colors[i] = isLinked(ground) ? uint8_t(linkColor) : uint8_t(0);
     if (ground != Ground::kSign)
         _messages.erase(i);
+}
+
+void Level::setThing(int x, int y, Thing thing) {
+    if (!isLinked(thing.kind))
+        thing.linkColor = 0;
+    _things[index(x, y)] = thing;
 }
 
 std::string Level::message(int x, int y) const {
@@ -279,7 +297,8 @@ std::string writeLevel(const Level &level) {
             things += info(isCreature(t.kind) ? ThingKind::kNone : t.kind).code;
             if (isCreature(t.kind))
                 creatures += std::string(info(t.kind).word) + " " + std::to_string(x) + " " + std::to_string(y) + " " +
-                             std::string(kDirectionWords[size_t(t.facing)]) + "\n";
+                             std::string(kDirectionWords[size_t(t.facing)]) +
+                             (isLinked(t.kind) ? std::string(" ") + kLinkWords[t.linkColor] : "") + "\n";
         }
         out += '\n';
         colors += '\n';

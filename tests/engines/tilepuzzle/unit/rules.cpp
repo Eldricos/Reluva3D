@@ -307,6 +307,93 @@ void testKegs() {
     CHECK(venom.movers()[1].rest > 0 && venom.status() == Status::kPlaying);
 }
 
+void testBurrows() {
+    // Beetles come out of one and go into the other.
+    Level level = levelOf({"########", "#m....m#", "########", "#@.....#", "########"});
+    level.setThing(1, 1, {ThingKind::kBeetle, kRight});
+    World world(level);
+    CHECK(world.movers().empty());
+    world.tick(Direction::kNone);
+    CHECK(world.movers().size() == 1 && world.movers()[0].x == 2 && world.movers()[0].fromX == 1);
+    hold(world, Direction::kNone, 5 * kBeetleTicks);
+    CHECK(world.movers()[0].gone);
+    hold(world, Direction::kNone, kBurrowTicks);
+    CHECK(world.movers().size() == 1 && !world.movers()[0].gone); // in the first one's place
+    walk(world, kUp);
+    CHECK(playerAt(world, 1, 3));
+
+    // Shut, it lets nothing out or in; a switch opens it, and the first is there at once.
+    level = levelOf({"#######", "#w...s#", "###.###", "#E..w.#", "#@#####", "#######"});
+    level.setThing(1, 1, {ThingKind::kSpider, kRight});
+    World shut(level);
+    hold(shut, Direction::kNone, kBurrowTicks);
+    CHECK(shut.movers().size() == 1 && !shut.movers()[0].gone);
+    level = levelOf({"#######", "#w....#", "#@s...#", "#######"});
+    level.setThing(1, 1, {ThingKind::kSpider, kRight});
+    World opened(level);
+    hold(opened, Direction::kNone, kBurrowTicks);
+    CHECK(opened.movers().empty());
+    walk(opened, kRight);
+    CHECK(opened.movers().size() == 1);
+
+    // It can't be walked into, and waits while its way out is blocked.
+    level = levelOf({"######", "#m...#", "#....#", "######"});
+    level.setThing(1, 1, {ThingKind::kMummy, kRight});
+    level.setThing(2, 1, {ThingKind::kBoulder, Direction::kNone});
+    level.setThing(1, 2, {ThingKind::kPlayer, Direction::kNone});
+    World blocked(level);
+    walk(blocked, kUp);
+    CHECK(playerAt(blocked, 1, 2) && blocked.status() == Status::kPlaying);
+    CHECK(blocked.movers().size() == 1);
+    // Whoever stands in front of it is caught.
+    level.setThing(2, 1, {});
+    level.setThing(1, 2, {});
+    level.setThing(2, 1, {ThingKind::kPlayer, Direction::kNone});
+    World front(level);
+    front.tick(Direction::kNone);
+    CHECK(front.death() == Death::kCaught);
+}
+
+void testGolem() {
+    Level level = levelOf({"########", "#s@....#", "####M..#", "########"});
+    World world(level);
+    const Mover &golem = world.movers()[0];
+    hold(world, Direction::kNone, 50);
+    CHECK(golem.x == 4);
+    walk(world, kLeft);
+    CHECK(world.worked(0));
+    hold(world, Direction::kNone, kGolemTicks);
+    CHECK(golem.x == 5);
+    hold(world, Direction::kNone, 2 * kGolemTicks);
+    CHECK(golem.x == 5 && golem.facing == kLeft); // it has been to the wall, and turned back
+    walk(world, kRight);                          // off the switch, which does nothing
+    walk(world, kLeft);
+    CHECK(!world.worked(0));
+    hold(world, Direction::kNone, 2 * kGolemTicks);
+    const int stopped = golem.x;
+    hold(world, Direction::kNone, 3 * kGolemTicks);
+    CHECK(golem.x == stopped && golem.left == 0);
+
+    // A statue is a wall; one of another colour stays one.
+    level = levelOf({"######", "#s@M.#", "######"});
+    level.setThing(3, 1, {ThingKind::kGolem, kRight, 2});
+    World wall(level);
+    walk(wall, kRight, 2);
+    CHECK(playerAt(wall, 2, 1) && wall.status() == Status::kPlaying);
+    walk(wall, kLeft);
+    walk(wall, kRight, 2);
+    CHECK(playerAt(wall, 2, 1) && wall.status() == Status::kPlaying);
+
+    // Awake, it catches as any creature does. Asleep, it holds a plate down.
+    World awake(levelOf({"######", "#s@.M#", "######"}));
+    walk(awake, kLeft);
+    hold(awake, Direction::kNone, 4 * kGolemTicks);
+    CHECK(awake.death() == Death::kCaught);
+    level = levelOf({"######", "#@|..#", "#..p.#", "######"});
+    level.setThing(3, 2, {ThingKind::kGolem, kRight, 1});
+    CHECK(World(level).gateOpen(2, 1));
+}
+
 void testLinkColors() {
     Level level = levelOf({"########", "#@sOp.|#", "#....||#", "########"});
     level.setGround(2, 1, Ground::kSwitch, 1);
@@ -452,6 +539,8 @@ static const reluva::test::Suite kSuite("tilepuzzle.unit.rules",
                                             {"crumbling", [](const auto &) { testCrumbling(); }},
                                             {"one way", [](const auto &) { testOneWay(); }},
                                             {"kegs", [](const auto &) { testKegs(); }},
+                                            {"burrows", [](const auto &) { testBurrows(); }},
+                                            {"golem", [](const auto &) { testGolem(); }},
                                             {"link colours", [](const auto &) { testLinkColors(); }},
                                             {"sign", [](const auto &) { testSign(); }},
                                             {"time limit", [](const auto &) { testTimeLimit(); }},

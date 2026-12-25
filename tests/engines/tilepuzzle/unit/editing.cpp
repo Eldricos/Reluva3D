@@ -192,7 +192,7 @@ void testChecks() {
     CHECK(finds(levelOf({"#####", "#@rX#", "#####"}), "Red Door: there's no key", false));
     CHECK(finds(levelOf({"#####", "#@BX#", "#####"}), "Blue Key: there's no door", false));
     CHECK(finds(levelOf({"#####", "#@|X#", "#####"}), "Red gate: no switch or plate", false));
-    CHECK(finds(levelOf({"#####", "#@sX#", "#####"}), "Red switch or plate: no gate", false));
+    CHECK(finds(levelOf({"#####", "#@sX#", "#####"}), "Red switch or plate: it works nothing", false));
     Level colors = levelOf({"######", "#@s|X#", "######"});
     CHECK(checkLevel(colors).empty());
     colors.setGround(3, 1, Ground::kGateShut, 1);
@@ -205,6 +205,11 @@ void testChecks() {
     CHECK(finds(levelOf({"#####", "#@+X#", "#####"}), "walled off", true));
     CHECK(finds(levelOf({"#####", "#@+X#", "#####"}), "no powder keg", false));
     CHECK(finds(levelOf({"#####", "#@tX#", "#####"}), "Red teleporter", false));
+    CHECK(finds(levelOf({"#####", "#@XM#", "#####"}), "Red golem: no switch", false));
+    CHECK(finds(levelOf({"#####", "#@Xw#", "#####"}), "Red burrow: no switch", false));
+    CHECK(checkLevel(levelOf({"#####", "#@Xm#", "#####"})).empty());
+    CHECK(checkLevel(levelOf({"######", "#@XsM#", "######"})).empty());
+    CHECK(finds(levelOf({"######", "#@mX##", "######"}), "walled off", true));
     Level sign = levelOf({"#####", "#@?X#", "#####"});
     CHECK(finds(sign, "no hint", false));
     sign.setMessage(2, 1, "Go on");

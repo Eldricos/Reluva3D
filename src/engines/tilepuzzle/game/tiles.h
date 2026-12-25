@@ -65,6 +65,8 @@ enum class Ground : uint8_t {
     kSwitch,
     kPlate,
     kTeleporter,
+    kBurrowShut,
+    kBurrowOpen,
     kSign,
     kExit,
     kCount
@@ -89,13 +91,14 @@ enum class ThingKind : uint8_t {
     kBeetle,
     kSnake,
     kMummy,
+    kGolem,
     kCount
 };
 
 /** How many colours of key and door there are. */
 constexpr int kKeyColors = 4;
 
-/** How many colours link gates to their switches and plates, and teleporters: the keys' four, purple and cyan. */
+/** How many colours link switches and plates to what they work, and teleporters: the keys' four, purple and cyan. */
 constexpr int kLinkColors = 6;
 /** A link colour as level files (its first letter in their grid) and the editor name it. */
 ///@{
@@ -103,10 +106,11 @@ extern const std::array<const char *, kLinkColors> kLinkWords;
 extern const std::array<const char *, kLinkColors> kLinkNames;
 ///@}
 
-/** A thing in its cell; only creatures use the facing. */
+/** A thing in its cell; only creatures use the facing. A creature in a burrow is what comes out of it. */
 struct Thing {
     ThingKind kind = ThingKind::kNone;
     Direction facing = Direction::kNone;
+    uint8_t linkColor = 0; // of a linked one
     /** Equal when both are. */
     bool operator==(const Thing &) const = default;
 };
@@ -163,10 +167,19 @@ constexpr Direction oneWayDirection(Ground ground) {
                ? Direction(int(ground) - int(Ground::kOneWayUp))
                : Direction::kNone;
 }
-/** Whether it works with what has the same link colour. */
-constexpr bool isLinked(Ground ground) {
-    return ground >= Ground::kGateShut && ground <= Ground::kTeleporter;
+/** Whether it's a hole in the wall for creatures. */
+constexpr bool isBurrow(Ground ground) {
+    return ground == Ground::kBurrowShut || ground == Ground::kBurrowOpen;
 }
+/** Whether it works with what has the same link colour. */
+///@{
+constexpr bool isLinked(Ground ground) {
+    return ground >= Ground::kGateShut && ground <= Ground::kBurrowOpen;
+}
+constexpr bool isLinked(ThingKind kind) {
+    return kind == ThingKind::kGolem;
+}
+///@}
 /** The colour (0 to kKeyColors - 1) of a door or a key; -1 for anything else. */
 ///@{
 constexpr int doorColor(Ground ground) {

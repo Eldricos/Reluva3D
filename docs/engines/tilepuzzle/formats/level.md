@@ -73,11 +73,11 @@ solution: R50
 | `,` | Sand | `=` | Ice |
 | `+` | Cracked wall | `n` `)` `u` `(` | One-way doors: up, right, down, left |
 | `-` | Crumbling floor | `t` | Teleporter |
-| `_` | Pit | | |
+| `_` | Pit | `w` `m` | Burrow, shut or open at the start |
 
 ### The link colours
 
-Gates, switches, plates and teleporters have a
+Gates, burrows, switches, plates and teleporters have a
 [link colour](../systems/rules.md#link-colours).
 The `colors:` grid has its first letter in their cells: `r` red, `b` blue, `g`
 green, `y` yellow, `p` purple or `c` cyan. Every other cell has a `.`; so may
@@ -96,8 +96,11 @@ a linked one, which is then red. A level with nothing linked has no such grid.
 | `K` | A powder keg |
 
 Creatures face a way, so each has a line of its own after the grids:
-`spider`, `scorpion`, `beetle`, `snake` or `mummy`, then its column and row,
-then `up`, `right`, `down` or `left`. A snake faces only left or right.
+`spider`, `scorpion`, `beetle`, `snake`, `mummy` or `golem`, then its column
+and row, then `up`, `right`, `down` or `left`. A snake faces only left or
+right. A golem's line ends with its link colour, as a word: `golem 4 5 up
+purple`; without one, it's red. A creature in a burrow's cell is what comes
+out of it.
 
 ### The solution
 

@@ -285,7 +285,8 @@ private:
         }
         _stroke = Stroke::kPaint;
         const Thing there = level().thing(c.x, c.y);
-        if (_tool == Tool::kDraw && _brush.isThing && isCreature(there.kind) && there.kind == _brush.thing.kind)
+        if (_tool == Tool::kDraw && _brush.isThing && isCreature(there.kind) && there.kind == _brush.thing.kind &&
+            there.linkColor == _brush.thing.linkColor)
             _edit.turn(c.x, c.y);
         else
             _edit.paint(c.x, c.y, _brush);
@@ -297,12 +298,10 @@ private:
                 return setBrush({false, Ground(i), {}, _brush.linkColor});
         for (int i = 0; i < int(ThingKind::kCount); ++i)
             if (paletteCell(kThingsTop, i).contains(_mouse))
-                return setBrush({true, {}, defaultThing(ThingKind(i))});
+                return setBrush({true, {}, defaultThing(ThingKind(i)), _brush.linkColor});
         for (int i = 0; i < kLinkColors; ++i)
-            if (colorArea(i).contains(_mouse)) {
-                _brush.linkColor = i;
-                return;
-            }
+            if (colorArea(i).contains(_mouse))
+                return setColor(i);
         for (int i = 0; i < int(Tool::kCount); ++i)
             if (toolArea(i).contains(_mouse))
                 return setTool(Tool(i));
@@ -368,11 +367,18 @@ private:
 
     // Tools
 
+    void setColor(int color) {
+        _brush.linkColor = color;
+        if (isLinked(_brush.thing.kind))
+            _brush.thing.linkColor = uint8_t(color);
+    }
+
     // The link colour stays as it was, unless the brush has one of its own.
     void setBrush(const Brush &brush) {
-        const int color = !brush.isThing && isLinked(brush.ground) ? brush.linkColor : _brush.linkColor;
+        const bool linked = brush.isThing ? isLinked(brush.thing.kind) : isLinked(brush.ground);
+        const int color = linked ? brush.linkColor : _brush.linkColor;
         _brush = brush;
-        _brush.linkColor = color;
+        setColor(color);
         if (_tool == Tool::kPick || _tool == Tool::kCopy || _tool == Tool::kPaste)
             _tool = Tool::kDraw;
     }
@@ -385,7 +391,7 @@ private:
 
     void pickUp(Point c) {
         const Thing t = level().thing(c.x, c.y);
-        setBrush(t.kind != ThingKind::kNone ? Brush{true, {}, t}
+        setBrush(t.kind != ThingKind::kNone ? Brush{true, {}, t, t.linkColor}
                                             : Brush{false, level().ground(c.x, c.y), {}, level().linkColor(c.x, c.y)});
     }
 
@@ -444,7 +450,7 @@ private:
             return;
         default:
             if (ev.key >= '1' && ev.key < uint32_t('1' + kLinkColors))
-                _brush.linkColor = int(ev.key - '1');
+                setColor(int(ev.key - '1'));
             for (size_t i = 0; i < std::size(kTools); ++i)
                 if (kTools[i].key == ev.key)
                     setTool(Tool(i));
@@ -584,8 +590,9 @@ private:
             return;
         // What a click would touch.
         Point a = cellAt(_mouse);
-        if (level().inside(a.x, a.y) && isLinked(level().ground(a.x, a.y)))
-            drawLinks(out, level().linkColor(a.x, a.y));
+        for (int color = 0; color < kLinkColors; ++color)
+            if (level().inside(a.x, a.y) && hasColor(a.x, a.y, color))
+                drawLinks(out, color);
         Point b = a;
         if (_stroke == Stroke::kSelect)
             a = _from;
@@ -598,6 +605,12 @@ private:
         draw::frameRect(out, r.left, r.top, r.width(), r.height(), ega::kWhite);
     }
 
+    bool hasColor(int x, int y, int color) const {
+        const Thing t = level().thing(x, y);
+        return (isLinked(level().ground(x, y)) && level().linkColor(x, y) == color) ||
+               (isLinked(t.kind) && t.linkColor == color);
+    }
+
     // Frames everything of a link colour that's in view.
     void drawLinks(Surface &out, int color) const {
         const Point origin = view().origin;
@@ -605,7 +618,7 @@ private:
             for (int x = 0; x < level().width(); ++x) {
                 const Rect r(origin.x + x * kTileSize, origin.y + y * kTileSize, origin.x + (x + 1) * kTileSize,
                              origin.y + (y + 1) * kTileSize);
-                if (isLinked(level().ground(x, y)) && level().linkColor(x, y) == color && kMap.contains(r.left, r.top))
+                if (hasColor(x, y, color) && kMap.contains(r.left, r.top))
                     draw::frameRect(out, r.left, r.top, r.width(), r.height(), linkBright(color));
             }
     }
@@ -636,10 +649,7 @@ private:
         for (int i = 0; i < int(Ground::kCount); ++i) {
             const Rect r = paletteCell(kGroundsTop, i);
             cell(r, !_brush.isThing && _brush.ground == Ground(i));
-            if (isLinked(Ground(i)))
-                ctx.art.drawLinked(out, Art::groundTile(Ground(i)), _brush.linkColor, r.left + 1, r.top + 1);
-            else
-                ctx.art.draw(out, Art::groundTile(Ground(i)), r.left + 1, r.top + 1);
+            ctx.art.drawGround(out, Ground(i), _brush.linkColor, r.left + 1, r.top + 1);
             if (r.contains(_mouse))
                 about = &info(Ground(i));
         }
@@ -647,11 +657,12 @@ private:
             const Rect r = paletteCell(kThingsTop, i);
             const bool chosen = _brush.isThing && _brush.thing.kind == ThingKind(i);
             cell(r, chosen);
+            Thing thing = chosen ? _brush.thing : defaultThing(ThingKind(i));
+            thing.linkColor = uint8_t(_brush.linkColor);
             if (i == 0)
                 text::draw(out, r.left + 7, r.top + 5, "x", ega::kLightRed);
             else
-                ctx.art.draw(out, Art::thingTile(chosen ? _brush.thing : defaultThing(ThingKind(i))), r.left + 1,
-                             r.top + 1);
+                ctx.art.drawThing(out, thing, r.left + 1, r.top + 1);
             if (r.contains(_mouse))
                 about = &info(ThingKind(i));
         }
@@ -717,7 +728,8 @@ private:
                 where += std::string(kLinkNames[size_t(level().linkColor(c.x, c.y))]) + " ";
             where += info(g).name;
             if (t.kind != ThingKind::kNone)
-                where += std::string(", ") + info(t.kind).name;
+                where += std::string(", ") + (isLinked(t.kind) ? std::string(kLinkNames[t.linkColor]) + " " : "") +
+                         info(t.kind).name;
         }
         text::draw(out, out.w - 5 - text::width(where), top + 3, where, ega::kBlack);
         const int room = out.w - 20 - text::width(where);

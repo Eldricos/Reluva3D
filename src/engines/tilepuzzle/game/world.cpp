@@ -16,6 +16,29 @@ uint64_t mixed(uint64_t h, uint64_t v) {
     return h ^ (h >> 29);
 }
 
+Mover placed(Thing thing, int x, int y) {
+    Mover m;
+    m.kind = thing.kind;
+    m.facing = thing.facing;
+    m.linkColor = thing.linkColor;
+    m.x = m.fromX = int16_t(x);
+    m.y = m.fromY = int16_t(y);
+    return m;
+}
+
+int stepTicks(ThingKind creature) {
+    switch (creature) {
+    case ThingKind::kBeetle:
+        return kBeetleTicks;
+    case ThingKind::kMummy:
+        return kMummyTicks;
+    case ThingKind::kGolem:
+        return kGolemTicks;
+    default:
+        return kSpiderTicks;
+    }
+}
+
 } // namespace
 
 World::World(const Level &level)
@@ -36,16 +59,14 @@ World::World(const Level &level)
             if (_ground[i] == Ground::kTeleporter && level.leadsTo(x, y, toX, toY))
                 _teleports.emplace_back(i, index(toX, toY));
             const Thing t = level.thing(x, y);
-            Mover m;
-            m.kind = t.kind;
-            m.facing = t.facing;
-            m.x = m.fromX = int16_t(x);
-            m.y = m.fromY = int16_t(y);
+            Mover m = placed(t, x, y);
             if (t.kind == ThingKind::kPlayer) {
                 m.facing = Direction::kDown;
                 _player = m;
             } else if (isItem(t.kind)) {
                 _items[i] = t.kind;
+            } else if (isBurrow(_ground[i]) && isCreature(t.kind) && t.kind != ThingKind::kSnake) {
+                _burrows.push_back({i, t});
             } else if (t.kind != ThingKind::kNone) {
                 _movers.push_back(m);
                 _occupants[i] = uint16_t(_movers.size());
@@ -101,7 +122,7 @@ bool World::boulderCanGo(const Mover &boulder, Direction d) const {
         return gateOpen(x, y);
     if (const Direction way = oneWayDirection(g); way != Direction::kNone)
         return way == d;
-    return !isWall(g) && doorColor(g) < 0 && g != Ground::kSign && g != Ground::kExit;
+    return !isWall(g) && !isBurrow(g) && doorColor(g) < 0 && g != Ground::kSign && g != Ground::kExit;
 }
 
 bool World::playerCanGo(Direction d) const {
@@ -110,7 +131,7 @@ bool World::playerCanGo(Direction d) const {
     if (!inside(x, y))
         return false;
     const Ground g = ground(x, y);
-    if (isWall(g) || (g == Ground::kExit && !exitOpen()))
+    if (isWall(g) || isBurrow(g) || (g == Ground::kExit && !exitOpen()))
         return false;
     if ((g == Ground::kGateShut || g == Ground::kGateOpen) && !gateOpen(x, y))
         return false;
@@ -121,7 +142,9 @@ bool World::playerCanGo(Direction d) const {
     const Mover *m = occupant(x, y);
     if (m && isPushed(m->kind))
         return m->left == 0 && boulderCanGo(*m, d);
-    return true; // a creature doesn't stop the player: walking into it is their mistake
+    if (m && isStatue(*m))
+        return false;
+    return true; // any other creature doesn't stop the player: walking into it is their mistake
 }
 
 bool World::creatureCanGo(const Mover &creature, Direction d) const {
@@ -138,6 +161,8 @@ bool World::creatureCanGo(const Mover &creature, Direction d) const {
         return true;
     case Ground::kGateShut:
     case Ground::kGateOpen:
+    case Ground::kBurrowShut:
+    case Ground::kBurrowOpen:
         return gateOpen(x, y);
     case Ground::kOneWayUp:
     case Ground::kOneWayRight:
@@ -157,7 +182,7 @@ bool World::venomPasses(int x, int y, Direction d) const {
         return gateOpen(x, y);
     if (const Direction way = oneWayDirection(g); way != Direction::kNone)
         return way == d;
-    return !isWall(g) && doorColor(g) < 0 && g != Ground::kSign && g != Ground::kExit;
+    return !isWall(g) && !isBurrow(g) && doorColor(g) < 0 && g != Ground::kSign && g != Ground::kExit;
 }
 
 bool World::ready() const {
@@ -208,6 +233,8 @@ void World::tick(Direction held) {
     if (_status == Status::kPlaying)
         moveVenom();
     updateGates();
+    if (_status == Status::kPlaying)
+        updateBurrows();
     if (_limit > 0 && _ticks >= _limit)
         die(Death::kTime);
 }
@@ -398,18 +425,17 @@ void World::remove(Mover &mover) {
 
 void World::moveCreature(Mover &creature) {
     if (creature.left == 0) {
+        if (isStatue(creature))
+            return;
         std::array<Direction, 4> tries{Direction::kNone, Direction::kNone, Direction::kNone, Direction::kNone};
-        int ticks = kSpiderTicks;
         const Direction f = creature.facing;
         if (creature.kind == ThingKind::kSpider) {
             tries = {turned(f, 3), f, turned(f, 1), turned(f, 2)};
         } else if (creature.kind == ThingKind::kScorpion) {
             tries = {turned(f, 1), f, turned(f, 3), turned(f, 2)};
-        } else if (creature.kind == ThingKind::kBeetle) {
-            ticks = kBeetleTicks;
+        } else if (creature.kind == ThingKind::kBeetle || creature.kind == ThingKind::kGolem) {
             tries = {f, turned(f, 2), Direction::kNone, Direction::kNone};
         } else {
-            ticks = kMummyTicks;
             const int dx = _player.x - creature.x;
             const int dy = _player.y - creature.y;
             const Direction across = dx > 0 ? Direction::kRight : dx < 0 ? Direction::kLeft : Direction::kNone;
@@ -421,12 +447,17 @@ void World::moveCreature(Mover &creature) {
                                       [&](Direction d) { return d != Direction::kNone && creatureCanGo(creature, d); });
         if (way == tries.end())
             return;
-        setOff(creature, *way, ticks);
+        setOff(creature, *way, stepTicks(creature.kind));
         if (playerAt(creature.x, creature.y))
             die(Death::kCaught);
     }
-    if (--creature.left == 0 && ground(creature.x, creature.y) == Ground::kSwitch)
+    if (--creature.left > 0)
+        return;
+    const Ground g = ground(creature.x, creature.y);
+    if (g == Ground::kSwitch)
         toggle(index(creature.x, creature.y));
+    else if (isBurrow(g))
+        remove(creature);
 }
 
 void World::watch(Mover &snake) {
@@ -484,13 +515,43 @@ void World::updateGates() {
     _happened |= happening::kGates;
 }
 
+void World::updateBurrows() {
+    for (Burrow &b : _burrows) {
+        const int x = int(b.cell % size_t(_width));
+        const int y = int(b.cell / size_t(_width));
+        if (!gateOpen(x, y)) {
+            b.wait = 0;
+            continue;
+        }
+        if (b.wait > 0) {
+            --b.wait;
+            continue;
+        }
+        const Mover made = placed(b.creature, x, y);
+        if (occupant(x, y) || !creatureCanGo(made, made.facing))
+            continue;
+        // In the place of one that's gone, or a long game would fill up with them.
+        auto m = std::find_if(_movers.begin(), _movers.end(), [](const Mover &other) { return other.gone; });
+        if (m == _movers.end())
+            m = _movers.insert(m, made);
+        else
+            *m = made;
+        _occupants[b.cell] = uint16_t(m - _movers.begin() + 1);
+        setOff(*m, made.facing, stepTicks(made.kind));
+        b.wait = kBurrowTicks;
+        if (playerAt(m->x, m->y))
+            die(Death::kCaught);
+    }
+}
+
 uint64_t World::hash() const {
     uint64_t h = 0xcbf29ce484222325ull;
     for (size_t i = 0; i < _ground.size(); ++i)
         h = mixed(h, uint64_t(_ground[i]) << 8 | uint64_t(_items[i]));
     const auto one = [this](const Mover &m, bool facing) {
         uint64_t v = mixed(uint64_t(m.kind) + 1, index(m.x, m.y));
-        v = mixed(v, uint64_t(m.left) << 16 | uint64_t(m.rest) << 8 | uint64_t(facing ? m.facing : Direction::kNone));
+        v = mixed(v, uint64_t(m.linkColor) << 24 | uint64_t(m.left) << 16 | uint64_t(m.rest) << 8 |
+                         uint64_t(facing ? m.facing : Direction::kNone));
         return mixed(v, 0x9e3779b97f4a7c15ull);
     };
     // Added up, so that two boulders that changed places count as the same.
@@ -504,6 +565,8 @@ uint64_t World::hash() const {
     h = mixed(h, one(_player, ground(_player.x, _player.y) == Ground::kIce));
     for (int k : _keys)
         h = mixed(h, uint64_t(k));
+    for (const Burrow &b : _burrows)
+        h = mixed(h, b.wait);
     return mixed(h, uint64_t(int64_t(_gemsLeft)) << 16 | uint64_t(_worn) << 8 | uint64_t(_toggled));
 }
 

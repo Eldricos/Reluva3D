@@ -228,12 +228,28 @@ Art::Art() {
     set(Tile::kBlast1, readHalf(pic::kBlast1Half));
     set(Tile::kBlast2, readHalf(pic::kBlast2Half));
 
+    set(Tile::kBurrowOpen, readHalf(pic::kBurrowOpenHalf));
+    set(Tile::kBurrowShut, readHalf(pic::kBurrowShutHalf));
+    const TilePixels golem = read(pic::kGolemRight);
+    set(Tile::kGolemUp, readHalf(pic::kGolemUpHalf));
+    set(Tile::kGolemRight, golem);
+    set(Tile::kGolemDown, readHalf(pic::kGolemDownHalf));
+    set(Tile::kGolemLeft, mirrored(golem));
+    // Its lights out: the eyes, and the stone in its chest.
+    for (int d = 0; d < 4; ++d) {
+        TilePixels statue = _tiles[size_t(Tile::kGolemUp) + size_t(d)];
+        std::replace(statue.begin(), statue.end(), ega::kYellow, ega::kBlack);
+        std::replace(statue.begin(), statue.end(), ega::kPink, ega::kMagenta);
+        set(Tile(int(Tile::kStatueUp) + d), statue);
+    }
+
     const auto outline = [this](Tile first, Tile last) {
         for (int t = int(first); t <= int(last); ++t)
             _tiles[size_t(t)] = outlined(_tiles[size_t(t)]);
     };
     outline(Tile::kGem1, Tile::kMummy2);
     outline(Tile::kSpikedBoots, Tile::kKegLit2);
+    outline(Tile::kGolemUp, Tile::kStatueLeft);
 }
 
 Error Art::loadSheet(const std::filesystem::path &file) {
@@ -320,6 +336,20 @@ void Art::drawRolling(Surface &out, Direction way, int shift, int x, int y) cons
         }
 }
 
+void Art::drawGround(Surface &out, Ground ground, int linkColor, int x, int y) const {
+    if (isLinked(ground))
+        drawLinked(out, groundTile(ground), linkColor, x, y);
+    else
+        draw(out, groundTile(ground), x, y);
+}
+
+void Art::drawThing(Surface &out, Thing thing, int x, int y) const {
+    if (isLinked(thing.kind))
+        drawLinked(out, thingTile(thing), thing.linkColor, x, y);
+    else
+        draw(out, thingTile(thing), x, y);
+}
+
 Tile Art::thingTile(Thing thing) {
     const int facing = thing.facing == Direction::kNone ? 0 : int(thing.facing);
     switch (thing.kind) {
@@ -350,6 +380,8 @@ Tile Art::thingTile(Thing thing) {
         return thing.facing == Direction::kLeft ? Tile::kSnakeLeft : Tile::kSnakeRight;
     case ThingKind::kMummy:
         return Tile::kMummy1;
+    case ThingKind::kGolem:
+        return Tile(int(Tile::kStatueUp) + facing);
     default:
         return Tile::kPlayerDown1;
     }
@@ -364,7 +396,7 @@ Tile Art::groundTile(Ground ground) {
         Tile::kRollerDown, Tile::kRollerLeft,  Tile::kOneWayUp, Tile::kOneWayRight,   Tile::kOneWayDown,
         Tile::kOneWayLeft, Tile::kDoorRed,     Tile::kDoorBlue, Tile::kDoorGreen,     Tile::kDoorYellow,
         Tile::kGateShut,   Tile::kGateOpen,    Tile::kSwitch,   Tile::kPlate,         Tile::kTeleporter1,
-        Tile::kSign,       Tile::kExitShut,
+        Tile::kBurrowShut, Tile::kBurrowOpen,  Tile::kSign,     Tile::kExitShut,
     };
     static_assert(std::size(kTiles) == size_t(Ground::kCount));
     return kTiles[size_t(ground)];

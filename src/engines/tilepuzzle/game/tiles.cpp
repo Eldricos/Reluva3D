@@ -36,9 +36,12 @@ constexpr TileInfo kGrounds[] = {
     {'y', nullptr, "Yellow Door", "Opens with a yellow key, and uses it up."},
     {'|', nullptr, "Gate, Shut", "Opens and shuts with the switches and plates of its colour."},
     {'/', nullptr, "Gate, Open", "Starts open. The switches and plates of its colour shut it."},
-    {'s', nullptr, "Switch", "Swaps the gates of its colour each time something steps on it."},
-    {'p', nullptr, "Pressure Plate", "Swaps the gates of its colour while something rests on it."},
+    {'s', nullptr, "Switch", "Works what has its colour each time something steps on it: gates, burrows and golems."},
+    {'p', nullptr, "Pressure Plate",
+     "Works what has its colour while something rests on it: gates, burrows and golems."},
     {'t', nullptr, "Teleporter", "Takes you and boulders to the next one of its colour."},
+    {'w', nullptr, "Burrow, Shut", "Opens and shuts as a gate does. Put a creature in it to be let out."},
+    {'m', nullptr, "Burrow, Open", "Lets out the creature put in it, again and again. Those that go in are gone."},
     {'?', nullptr, "Sign", "Shows its message while you stand on it: the level's hint, if it has none."},
     {'X', nullptr, "Exit", "Opens once you have the gems. Reach it to win."},
 };
@@ -63,6 +66,7 @@ constexpr TileInfo kThings[] = {
     {0, "beetle", "Beetle", "Walks straight, and turns back when stopped."},
     {0, "snake", "Snake", "Spits along its row when it sees you."},
     {0, "mummy", "Mummy", "Comes after you, at half your speed."},
+    {0, "golem", "Golem", "Marches while its colour is worked, and turns back when stopped. Else it's a statue."},
 };
 static_assert(std::size(kThings) == size_t(ThingKind::kCount));
 

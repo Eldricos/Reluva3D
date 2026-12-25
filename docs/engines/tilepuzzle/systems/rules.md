@@ -21,14 +21,17 @@ the next, and is in the new cell from the moment it sets off.
 | Sliding on ice, or carried by rollers | 5 |
 | Beetle | 10 |
 | Spider, scorpion | 14 |
-| Mummy | 20 |
+| Mummy, golem | 20 |
 | Venom | 4 |
 | A snake, between one spit and the next | 90 |
+| A burrow, between one creature and the next | 180 |
 | A keg, from lighting to its blast | 90 |
 | A keg caught in another's blast | 6 |
 
 The player moves first in a tick, then boulders and creatures from the
-level's top left to its bottom right, then venom, then the gates.
+level's top left to its bottom right, then venom, then the gates, then what
+comes out of burrows. A creature out of a burrow moves in the place of one
+that's gone, or after all the others.
 
 ### Ground
 
@@ -46,6 +49,7 @@ level's top left to its bottom right, then venom, then the gates.
 | Door | With a key of its colour, which is used up | No | No | No |
 | Gate | While open | While open | While open | While open |
 | Switch, plate | Yes | Yes | Yes | Yes |
+| Burrow | No | No | While open: it goes in, and is gone | No |
 | Teleporter | Taken to another | Taken to another | No | Yes |
 | Sign | Yes, and reads it | No | No | No |
 | Exit | Once it's open | No | No | No |
@@ -62,14 +66,19 @@ level's top left to its bottom right, then venom, then the gates.
 
 ### Link colours
 
-Gates, switches, plates and teleporters each have one of six colours: red,
-blue, green, yellow, purple or cyan. They work only with what has the same
-colour.
+Gates, burrows, golems, switches, plates and teleporters each have one of six
+colours: red, blue, green, yellow, purple or cyan. They work only with what has
+the same colour.
 
-- **A switch** swaps the gates of its colour, open ones shut and shut ones
-  open, each time the player, a boulder or a creature steps on it.
-- **A plate** swaps them for as long as something rests on it. Two held plates
+- **A switch** swaps the gates and burrows of its colour, open ones shut and
+  shut ones open, and wakes its golems or puts them to sleep, each time the
+  player, a boulder or a creature steps on it.
+- **A plate** does the same for as long as something rests on it. Two held plates
   of a colour are the same as one.
+- **A burrow** is a hole in the wall. While it's open, the creature the level
+  has in it comes out the way it faces, at once and then every 180 ticks, or
+  as soon as its way is clear. Creatures that walk into an open burrow are
+  gone. One with nothing in it only takes them in.
 - **A teleporter** takes the player or a boulder to the next of its colour,
   counted line by line from the top left, and the last to the first: so two
   lead to each other. Whatever comes out stands there until it steps off or is
@@ -101,10 +110,12 @@ Keys and doors have colours of their own, which link nothing.
 | Scorpion | Keeps the wall on its right: tries right, ahead, left, then back |
 | Beetle | Goes ahead, and turns back when stopped |
 | Mummy | Comes towards the player, first along the longer way across or down, else along the other; it doesn't look for a way round |
+| Golem | While its colour is worked, goes ahead and turns back when stopped; else it stands as a statue, once it has finished its step |
 | Snake | Stays, and spits when the player is on its row, the way it faces, with nothing solid between |
 
 Touching a creature or venom ends the level, from the moment either sets off
-into the other's cell. Boulders and kegs stop creatures, so one can be used to
+into the other's cell. A golem at rest harms nobody: it's a wall, and holds
+down a plate it stands on. Boulders and kegs stop creatures, so one can be used to
 shut a creature in or to hide from a snake.
 
 ### The end

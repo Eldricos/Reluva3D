@@ -34,6 +34,7 @@ void testLevelRoundTrip() {
         level.setThing(1 + i, 2, defaultThing(ThingKind(i)));
     for (int c = 0; c < kLinkColors; ++c)
         level.setGround(40 + c, 1, Ground::kPlate, c);
+    level.setThing(40, 2, {ThingKind::kGolem, Direction::kLeft, 4});
     level.setGround(50, 1, Ground::kSign);
     level.setGround(51, 1, Ground::kSign);
     level.setMessage(50, 1, "  gems: 3 of them, // and more ");
@@ -59,6 +60,9 @@ void testCells() {
     Level level(6, 5);
     level.setGround(2, 2, Ground::kFloor, 3);
     CHECK(level == Level(6, 5));
+    level.setThing(2, 2, {ThingKind::kBeetle, Direction::kUp, 3});
+    CHECK(level.thing(2, 2) == Thing({ThingKind::kBeetle, Direction::kUp}));
+    level.setThing(2, 2, {});
     level.setMessage(2, 2, "nowhere to be read");
     CHECK(level == Level(6, 5));
     level.setGround(2, 2, Ground::kSign);
@@ -109,6 +113,10 @@ void testLevelErrors() {
     CHECK(levelError(whole + "spider 1 1 up\nbeetle 1 1 up\n").ends_with("on another thing"));
     CHECK(levelError(whole + "snake 1 1 up\n").ends_with("a snake looks left or right"));
     CHECK(levelError(whole + "spider 1 1\n").starts_with("line 11: a creature is written"));
+
+    CHECK(levelError(whole + "golem 1 1 up cyan\n").empty());
+    CHECK(levelError(whole + "golem 1 1 up pink\n").starts_with("line 11: only a golem has a colour"));
+    CHECK(levelError(whole + "spider 1 1 up red\n").starts_with("line 11: only a golem has a colour"));
 
     const std::string linked = start + "size: 4 3\nground:\n####\n#s?#\n####\n";
     const std::string rest = "things:\n....\n....\n....\n";
@@ -201,7 +209,7 @@ void testDetection(const fs::path &tmp) {
 void testTiles(const fs::path &tmp) {
     const Art art;
     image::Image sheet = art.sheet();
-    CHECK(sheet.w == 256 && sheet.h == 80);
+    CHECK(sheet.w == 256 && sheet.h == 96);
     const auto write = [&] {
         const std::vector<uint8_t> png = image::encodePng(sheet);
         std::ofstream(tmp / kTilesFile, std::ios::binary)

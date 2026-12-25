@@ -44,9 +44,9 @@ public:
     Ground ground(int x, int y) const { return _ground[index(x, y)]; }
     void setGround(int x, int y, Ground ground, int linkColor = 0);
     Thing thing(int x, int y) const { return _things[index(x, y)]; }
-    void setThing(int x, int y, Thing thing) { _things[index(x, y)] = thing; }
+    void setThing(int x, int y, Thing thing);
     ///@}
-    /** The link colour (0 to kLinkColors - 1) of a cell's ground; 0 if it isn't a linked one. */
+    /** The link colour (0 to kLinkColors - 1) of a cell's ground; 0 if it isn't a linked one. A thing has its own. */
     int linkColor(int x, int y) const { return _colors[index(x, y)]; }
     /** A sign's own message, empty if it has none; and what it says, which is then the hint. */
     ///@{

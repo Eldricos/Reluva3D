@@ -22,7 +22,7 @@ std::vector<bool> reachable(const Level &level) {
         if (!level.inside(x, y))
             return;
         const Ground g = level.ground(x, y);
-        if (isWall(g) && !(g == Ground::kCrackedWall && kegs))
+        if (isBurrow(g) || (isWall(g) && !(g == Ground::kCrackedWall && kegs)))
             return;
         if (const Direction way = oneWayDirection(g); d != Direction::kNone && way != Direction::kNone && way != d)
             return;
@@ -54,8 +54,12 @@ std::vector<bool> reachable(const Level &level) {
 std::vector<Problem> checkLevel(const Level &level) {
     std::vector<Problem> problems;
     std::array<int, size_t(Ground::kCount)> grounds{};
-    std::array<bool, kLinkColors> gates{};
     std::array<bool, kLinkColors> controls{};
+    // What does nothing, or does nothing else, until it's worked.
+    std::array<bool, kLinkColors> gates{};
+    std::array<bool, kLinkColors> burrows{};
+    std::array<bool, kLinkColors> golems{};
+    std::array<bool, kLinkColors> openBurrows{};
     std::array<int, kLinkColors> teleporters{};
     bool silent = false; // a sign with nothing to say
     const std::vector<bool> reach = reachable(level);
@@ -73,8 +77,14 @@ std::vector<Problem> checkLevel(const Level &level) {
                 gates[size_t(level.linkColor(x, y))] = true;
             else if (g == Ground::kSwitch || g == Ground::kPlate)
                 controls[size_t(level.linkColor(x, y))] = true;
+            else if (g == Ground::kBurrowShut)
+                burrows[size_t(level.linkColor(x, y))] = true;
+            else if (g == Ground::kBurrowOpen)
+                openBurrows[size_t(level.linkColor(x, y))] = true;
             else if (g == Ground::kTeleporter)
                 ++teleporters[size_t(level.linkColor(x, y))];
+            if (kind == ThingKind::kGolem)
+                golems[level.thing(x, y).linkColor] = true;
             silent |= g == Ground::kSign && level.signText(x, y).empty();
             exitInReach |= in && g == Ground::kExit;
             if (kind == ThingKind::kGem)
@@ -111,10 +121,12 @@ std::vector<Problem> checkLevel(const Level &level) {
     }
     for (size_t c = 0; c < size_t(kLinkColors); ++c) {
         const std::string color = kLinkNames[c];
-        if (gates[c] && !controls[c])
-            problems.push_back({color + " gate: no switch or plate has its colour."});
-        else if (controls[c] && !gates[c])
-            problems.push_back({color + " switch or plate: no gate has its colour."});
+        for (const auto &[there, what] :
+             {std::pair(gates[c], " gate"), std::pair(burrows[c], " burrow"), std::pair(golems[c], " golem")})
+            if (there && !controls[c])
+                problems.push_back({color + what + ": no switch or plate has its colour."});
+        if (controls[c] && !gates[c] && !burrows[c] && !golems[c] && !openBurrows[c])
+            problems.push_back({color + " switch or plate: it works nothing, for want of its colour."});
         if (teleporters[c] == 1)
             problems.push_back({color + " teleporter: there's no other of its colour to go to."});
     }

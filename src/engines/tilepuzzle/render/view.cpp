@@ -30,13 +30,6 @@ bool second(int clock, int ticks) {
     return clock / ticks % 2 != 0;
 }
 
-void drawGroundTile(Surface &out, const Art &art, Ground ground, Tile tile, int linkColor, int px, int py) {
-    if (isLinked(ground))
-        art.drawLinked(out, tile, linkColor, px, py);
-    else
-        art.draw(out, tile, px, py);
-}
-
 void drawGround(Surface &out, const Art &art, const World &world, int x, int y, int px, int py, int clock) {
     const Ground g = world.ground(x, y);
     if (const Direction way = rollerDirection(g); way != Direction::kNone) {
@@ -50,13 +43,18 @@ void drawGround(Surface &out, const Art &art, const World &world, int x, int y, 
         tile = Tile::kTorch2;
     else if (g == Ground::kGateShut || g == Ground::kGateOpen)
         tile = world.gateOpen(x, y) ? Tile::kGateOpen : Tile::kGateShut;
+    else if (isBurrow(g))
+        tile = world.gateOpen(x, y) ? Tile::kBurrowOpen : Tile::kBurrowShut;
     else if (g == Ground::kPlate && world.pressed(x, y))
         tile = Tile::kPlateDown;
     else if (g == Ground::kTeleporter && second(clock, 15))
         tile = Tile::kTeleporter2;
     else if (g == Ground::kExit && world.exitOpen())
         tile = Tile::kExitOpen;
-    drawGroundTile(out, art, g, tile, world.linkColor(x, y), px, py);
+    if (isLinked(g))
+        art.drawLinked(out, tile, world.linkColor(x, y), px, py);
+    else
+        art.draw(out, tile, px, py);
 }
 
 Tile playerTile(const World &world) {
@@ -116,6 +114,13 @@ void drawWorld(Surface &out, const Art &art, const World &world, const View &vie
     for (const Mover &m : world.movers()) {
         if (m.gone)
             continue;
+        if (m.kind == ThingKind::kGolem) {
+            const Tile first = m.left > 0 || world.worked(m.linkColor) ? Tile::kGolemUp : Tile::kStatueUp;
+            const Point at = placeOf(m);
+            art.drawLinked(out, Tile(int(first) + int(m.facing)), m.linkColor, view.origin.x + at.x,
+                           view.origin.y + at.y);
+            continue;
+        }
         Tile tile = Art::thingTile({m.kind, m.facing});
         if (m.kind == ThingKind::kSpider && second(clock, 7))
             tile = Tile::kSpider2;
@@ -137,10 +142,9 @@ void drawWorld(Surface &out, const Art &art, const World &world, const View &vie
 
 void drawLevel(Surface &out, const Art &art, const Level &level, const View &view) {
     eachCell(view, level.width(), level.height(), [&](int x, int y, int px, int py) {
-        const Ground g = level.ground(x, y);
-        drawGroundTile(out, art, g, Art::groundTile(g), level.linkColor(x, y), px, py);
+        art.drawGround(out, level.ground(x, y), level.linkColor(x, y), px, py);
         if (const Thing t = level.thing(x, y); t.kind != ThingKind::kNone)
-            art.draw(out, Art::thingTile(t), px, py);
+            art.drawThing(out, t, px, py);
     });
 }
 

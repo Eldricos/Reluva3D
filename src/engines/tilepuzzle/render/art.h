@@ -116,6 +116,8 @@ enum class Tile : uint8_t {
     kOneWayLeft,
     kTeleporter1,
     kTeleporter2,
+    kBurrowShut,
+    kBurrowOpen,
     kSpikedBoots,
     kFlippers,
     kHeavyBoots,
@@ -124,6 +126,14 @@ enum class Tile : uint8_t {
     kKegLit2,
     kBlast1,
     kBlast2,
+    kGolemUp,
+    kGolemRight,
+    kGolemDown,
+    kGolemLeft,
+    kStatueUp,
+    kStatueRight,
+    kStatueDown,
+    kStatueLeft,
     kCount
 };
 
@@ -157,6 +167,12 @@ public:
     void drawLinked(Surface &out, Tile tile, int linkColor, int x, int y) const;
     /** Draws a roller's tile turned on by `shift` pixels the way it goes. */
     void drawRolling(Surface &out, Direction way, int shift, int x, int y) const;
+
+    /** Draws what a level has in a cell, in its link colour if it's linked. */
+    ///@{
+    void drawGround(Surface &out, Ground ground, int linkColor, int x, int y) const;
+    void drawThing(Surface &out, Thing thing, int x, int y) const;
+    ///@}
 
     /** The picture of a thing as a level has it (the player facing down); the thing isn't kNone. */
     static Tile thingTile(Thing thing);

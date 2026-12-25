@@ -23,10 +23,13 @@ constexpr int kSlideTicks = 5;
 constexpr int kSpiderTicks = 14;
 constexpr int kBeetleTicks = 10;
 constexpr int kMummyTicks = 20;
+constexpr int kGolemTicks = 20;
 constexpr int kVenomTicks = 4;
 ///@}
 /** The ticks from one of a snake's spits to its next. */
 constexpr int kSnakeRestTicks = 90;
+/** The ticks from one creature out of a burrow to the next. */
+constexpr int kBurrowTicks = 180;
 /** The ticks from lighting a keg to its blast; for one caught in another's; and that a blast is seen. */
 ///@{
 constexpr int kFuseTicks = 90;
@@ -80,6 +83,7 @@ struct Mover {
     int16_t y = 0;
     int16_t fromX = 0;
     int16_t fromY = 0;
+    uint8_t linkColor = 0; // a golem's
 };
 
 /**
@@ -120,15 +124,18 @@ public:
     ///@}
     /** Whether there's a cell there. */
     bool inside(int x, int y) const { return x >= 0 && y >= 0 && x < _width && y < _height; }
-    /** What's in a cell now, which has to be inside; a gate stays as the level has it (gateOpen). */
+    /** What's in a cell now, which has to be inside; gates and burrows stay as the level has them (gateOpen). */
     ///@{
     Ground ground(int x, int y) const { return _ground[index(x, y)]; }
     ThingKind item(int x, int y) const { return _items[index(x, y)]; }
     ///@}
-    /** Whether the gate in that cell is open now. */
+    /** Whether the gate or burrow in that cell is open now. */
     bool gateOpen(int x, int y) const {
-        return (ground(x, y) == Ground::kGateOpen) != ((_swapped >> linkColor(x, y) & 1) != 0);
+        const Ground g = ground(x, y);
+        return (g == Ground::kGateOpen || g == Ground::kBurrowOpen) != worked(linkColor(x, y));
     }
+    /** Whether switches and plates have a link colour worked now: its gates swapped, its golems awake. */
+    bool worked(int linkColor) const { return (_swapped >> linkColor & 1) != 0; }
     /** The link colour of a cell's ground (Level::linkColor). */
     int linkColor(int x, int y) const { return _colors[index(x, y)]; }
     /** Where a teleporter leads (Level::leadsTo). */
@@ -159,6 +166,15 @@ public:
 
 private:
     size_t index(int x, int y) const { return size_t(y) * size_t(_width) + size_t(x); }
+    // A burrow with a creature to let out.
+    struct Burrow {
+        size_t cell = 0;
+        Thing creature;
+        uint8_t wait = 0; // ticks until the next one
+    };
+
+    // A golem at rest, which harms nobody.
+    bool isStatue(const Mover &m) const { return m.kind == ThingKind::kGolem && m.left == 0 && !worked(m.linkColor); }
     // The boulder or creature in a cell, or null.
     Mover *occupant(int x, int y);
     const Mover *occupant(int x, int y) const;
@@ -188,6 +204,7 @@ private:
     // Something has stepped on a switch.
     void toggle(size_t cell) { _toggled ^= uint8_t(1 << _colors[cell]); }
     void updateGates();
+    void updateBurrows();
     void die(Death death);
 
     int _width;
@@ -198,6 +215,7 @@ private:
     std::vector<uint16_t> _occupants; // a mover's index + 1; 0 for none
     std::vector<size_t> _plates;
     std::vector<std::pair<size_t, size_t>> _teleports; // each teleporter's cell, and that it leads to
+    std::vector<Burrow> _burrows;
     std::vector<Mover> _movers;
     std::vector<Mover> _venom;
     std::vector<Blast> _blasts;
