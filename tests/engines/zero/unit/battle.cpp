@@ -4,6 +4,7 @@
 // Zero's unit tests: soldiers, weapons and battles, on data made here.
 
 #include "engines/zero/battle/battle.h"
+#include "engines/zero/battle/soldier_camera.h"
 #include "engines/zero/battle/vectors.h"
 
 #include "tests/engines/zero/unit/chunks.h"
@@ -340,6 +341,33 @@ void testClasses() {
     near(falloff(4, 2, 4), 0);
 }
 
+void testCamera() {
+    const CollisionWorld world = makeWorld();
+    SoldierClass type;
+    type.firstPersonFov = 1.2f;
+    type.thirdPersonFov = 1;
+    CameraView &view = type.views[size_t(Posture::kStand)][0];
+    view.centre = {0, 1.8f, 0};
+    view.offset = {0, 0, 3.5f};
+    view.tilt = 0;
+    const auto settle = [&](const gfx::Vec3 &place, float yaw, bool firstPerson) {
+        const Fighter fighter{0, 0, false, Soldier(type, place, yaw), {}, {-1, -1}, {}, {}};
+        SoldierCamera camera;
+        camera.update(0.1f, fighter, world, firstPerson);
+        return camera;
+    };
+    // Behind them, by most of the way.
+    const SoldierCamera behind = settle({0, 0, 0}, 0, false);
+    near(behind.eye()[2], -3.5f * 0.95f, 0.05f);
+    near(behind.eye()[1], 1.8f, 0.1f);
+    near(behind.fov(), 1);
+    // Their back to the wall, it's on their side of that.
+    CHECK(settle({0, 0, 18}, 3.14159f, false).eye()[2] < 20);
+    const SoldierCamera own = settle({0, 0, 0}, 0, true);
+    near(own.eye()[1], Soldier(type, {0, 0, 0}, 0).eye()[1]);
+    near(own.fov(), 1.2f);
+}
+
 const test::Suite kSuite("zero.unit.battle", {
 
                                                  {"soldier", [](const auto &) { testSoldier(); }},
@@ -347,6 +375,7 @@ const test::Suite kSuite("zero.unit.battle", {
                                                  {"jet", [](const auto &) { testJet(); }},
                                                  {"weapon", [](const auto &) { testWeapon(); }},
                                                  {"classes", [](const auto &) { testClasses(); }},
+                                                 {"camera", [](const auto &) { testCamera(); }},
                                                  {"battle", testBattle},
                                              });
 

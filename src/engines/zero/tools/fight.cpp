@@ -11,6 +11,7 @@
 #include "engines/zero/battle/battlefield.h"
 #include "engines/zero/battle/vectors.h"
 #include "engines/zero/render/map_scene.h"
+#include "engines/zero/render/soldier_animator.h"
 #include "engines/zero/swbf/files.h"
 
 #include <algorithm>
@@ -43,8 +44,10 @@ const char *nameOf(SoldierState state) {
 /** One class's turn on the map. */
 class Trial {
 public:
-    Trial(ClassBook &book, const Battlefield &field, const StartPlace &start)
-        : _book(book), _field(field), _start(start) {}
+    /** `bones` are the class's model's. */
+    Trial(ClassBook &book, const AnimationBook &animations, const Skeleton &bones, const Battlefield &field,
+          const StartPlace &start)
+        : _book(book), _animations(animations), _bones(bones), _field(field), _start(start) {}
 
     /** Whether it moved as it should. */
     bool move(const SoldierClass &type);
@@ -66,11 +69,17 @@ private:
     bool use(const SoldierClass &type, size_t weapon);
     std::string enemyOf(const SoldierClass &type) const;
     Fighter &self() { return *_battle->fighter(_self); }
+    // How high the head is over the ground, by the pose.
+    float headHeight() const;
 
     ClassBook &_book;
+    const AnimationBook &_animations;
+    const Skeleton &_bones;
     const Battlefield &_field;
     StartPlace _start;
     std::unique_ptr<Battle> _battle;
+    std::unique_ptr<SoldierAnimator> _animator;
+    int _steps = 0;
     int _self = -1;
 };
 
@@ -78,6 +87,13 @@ void Trial::begin(const SoldierClass &type) {
     _battle = std::make_unique<Battle>(_book, _field.world(), kSeed);
     _battle->setWater(_field.water());
     _self = _battle->spawn(type.name, type.file, 1, _start.place, _start.yaw);
+    _animator = std::make_unique<SoldierAnimator>(_animations, _bones);
+    _steps = 0;
+}
+
+float Trial::headHeight() const {
+    const int head = _bones.find("bone_head");
+    return head >= 0 && size_t(head) < _animator->pose().size() ? _animator->pose()[size_t(head)][13] : 0;
 }
 
 void Trial::run(float seconds, const std::function<void(Controls &)> &hold) {
@@ -86,6 +102,8 @@ void Trial::run(float seconds, const std::function<void(Controls &)> &hold) {
         if (hold)
             hold(self().controls);
         _battle->update(kStep);
+        _animator->update(kStep, self().body, self().shown());
+        _steps += _animator->step() != SoldierAnimator::Step::kNone;
     }
 }
 
@@ -94,7 +112,9 @@ bool Trial::move(const SoldierClass &type) {
     run(1, {});
     const gfx::Vec3 from = self().body.place();
     const bool stood = self().body.onGround() && self().body.state() == SoldierState::kStand;
+    const float standing = headHeight();
     run(1, [](Controls &controls) { controls.forward = 1; });
+    const int steps = _steps;
     const float ran = length(minus(self().body.place(), from));
     run(1, {});
     const float left = length(self().body.velocity());
@@ -133,14 +153,19 @@ bool Trial::move(const SoldierClass &type) {
     run(0.1f, [](Controls &controls) { controls.posture = true; });
     run(0.6f, {});
     const SoldierState low = self().body.state();
+    const float crouching = headHeight();
     run(0.6f, [](Controls &controls) { controls.posture = true; });
-    run(0.6f, {});
+    run(2, {});
     const SoldierState lowest = self().body.state();
+    const float lying = headHeight();
     run(0.1f, [](Controls &controls) { controls.jump = true; });
     run(1, {});
     const SoldierState up = self().body.state();
     std::printf(" goes %s, %s, %s,", nameOf(low), nameOf(lowest), nameOf(up));
     right = right && low == SoldierState::kCrouch && lowest == SoldierState::kProne && up == SoldierState::kStand;
+
+    std::printf(" the head at %.1f, %.1f and %.1f m, %d steps in the second,", standing, crouching, lying, steps);
+    right = right && standing > crouching && crouching > lying && steps > 1;
 
     const gfx::Vec3 rollFrom = self().body.place();
     run(0.1f, [](Controls &controls) { controls.strafe = 1; });
@@ -315,7 +340,18 @@ int cmdFight(int argc, char **argv) {
             continue;
         ++count;
         std::printf("%s, %.0f health\n", type.name.c_str(), soldier->maxHealth);
-        Trial trial(book, field, *start);
+        const CatalogEntry *bones = catalog.find(tag("skel"), soldier->geometry, soldier->file);
+        Skeleton skeleton;
+        if (!bones || catalog.load(*bones, loaded) || readSkeleton(loaded.chunk(), skeleton)) {
+            std::printf("  no bones: %s\n", soldier->geometry.c_str());
+            ++wrong;
+            continue;
+        }
+        AnimationBook animations(catalog);
+        animations.addPeople(entry.file);
+        if (!soldier->animations.empty())
+            animations.add(soldier->animations, soldier->file);
+        Trial trial(book, animations, skeleton, field, *start);
         const bool moved = trial.move(*soldier);
         const bool fought = trial.fight(*soldier);
         wrong += moved && fought ? 0 : 1;

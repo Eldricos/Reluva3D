@@ -87,6 +87,7 @@ of its bones, and plays them at 30 frames a second, which is a guess.
 
 ## Open questions
 
-- The animations' names, and which a class plays when.
+- Many animations' names. Those of soldiers are in
+  [animation.md](../systems/animation.md).
 - How fast they play, and an animation's first field.
 - What `zaf_` is for.

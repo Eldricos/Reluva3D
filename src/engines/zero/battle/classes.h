@@ -46,6 +46,9 @@ struct SoldierClass {
     size_t file = 0; ///< The catalog's, where what it names is looked for first.
     Kind kind = Kind::kSoldier;
     std::string geometry;
+    std::string texture;     ///< In place of its model's first; empty without one.
+    std::string animations;  ///< A droideka's set of them.
+    float rootScale = 1;     ///< Of how far its animations move its middle.
     std::string firstPerson; ///< The arms seen from the soldier's own eyes; empty without any.
     float firstPersonFov = 1.2217305f;
     float thirdPersonFov = 1.134464f;                       ///< Radians, both.
@@ -81,6 +84,9 @@ struct SoldierClass {
     std::string hurtSound;
     std::string deathSound;
     std::string stepSound;
+    std::string engineSound;  ///< Of a jet pack, or a droideka.
+    std::string turnOnSound;  ///< The same, starting; or a droideka's folding,
+    std::string turnOffSound; ///< and unfolding.
 };
 
 /** What a weapon does. */
@@ -156,6 +162,9 @@ struct WeaponClass {
 
     std::string flash; ///< "small_muzzle_flash"; empty without one.
     std::array<float, 4> flashColor{1, 1, 1, 1};
+    std::array<float, 4> flashLight{};
+    float flashLightRadius = 0;
+    float flashLightLength = 0;
     std::string flashEffect;
     std::string discharge;
 
@@ -168,6 +177,9 @@ struct WeaponClass {
     std::string overheatSound;
     std::string cooledSound;
     std::string hitSound;
+    std::string swingSound;
+    /** As who holds it jumps, lands, rolls, crouches, stands up and goes prone. */
+    std::array<std::string, 6> moveSounds;
 
     /**
      * What it's like held longer: each a copy with what differs, from a
@@ -213,6 +225,7 @@ struct OrdnanceClass {
     std::string triggerExplosion; ///< A mine's.
     std::string deathExplosion;   ///< When it's shot itself.
     std::string trail;
+    std::string effect;                       ///< Around it as it flies.
     std::array<std::string, 6> impactEffects; ///< By ImpactOn.
     std::string expireEffect;
 

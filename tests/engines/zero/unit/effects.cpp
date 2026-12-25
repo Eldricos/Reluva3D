@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// Zero's unit tests: effects and their particles.
+// Zero's unit tests: effects and their particles, and poses between two animations.
 
+#include "engines/zero/battle/vectors.h"
 #include "engines/zero/formats/effects.h"
 #include "engines/zero/render/particles.h"
+#include "engines/zero/render/soldier_animator.h"
 
 #include "tests/engines/zero/unit/chunks.h"
 #include "tests/support/test.h"
@@ -146,11 +148,25 @@ void testStages() {
     near(green[2], 0);
 }
 
+void testBlend() {
+    std::vector<gfx::Mat4> pose{gfx::identity()};
+    // A quarter round y, and up.
+    const gfx::Mat4 other = frameOf({0, 0, -1}, {0, 1, 0}, {1, 0, 0}, {0, 2, 0});
+    blendInto(pose, {other}, 0.5f);
+    near(pose[0][13], 1);
+    near(pose[0][0], std::sqrt(0.5f));
+    near(pose[0][2], -std::sqrt(0.5f));
+    near(length(axisOf(pose[0], 2)), 1);
+    blendInto(pose, {other}, 1);
+    near(pose[0][8], 1);
+}
+
 const test::Suite kSuite("zero.unit.effects", {
                                                   {"particles", [](const auto &) { testParticles(); }},
                                                   {"endless", [](const auto &) { testEndless(); }},
                                                   {"others", [](const auto &) { testOthers(); }},
                                                   {"stages", [](const auto &) { testStages(); }},
+                                                  {"blend", [](const auto &) { testBlend(); }},
                                               });
 
 } // namespace

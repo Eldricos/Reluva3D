@@ -12,6 +12,7 @@ reluva_add_engine(zero
         battle/collision_world.cpp
         battle/shots.cpp
         battle/soldier.cpp
+        battle/soldier_camera.cpp
         battle/weapon.cpp
         formats/animations.cpp
         formats/catalog.cpp
@@ -42,6 +43,7 @@ reluva_add_engine(zero
         render/map_scene.cpp
         render/particles.cpp
         render/plant_patch.cpp
+        render/soldier_animator.cpp
         script/host.cpp
         swbf/detection.cpp
         swbf/files.cpp

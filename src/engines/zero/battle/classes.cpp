@@ -7,7 +7,9 @@
 #include "common/maths.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdlib>
+#include <sstream>
 #include <type_traits>
 #include <utility>
 
@@ -124,6 +126,11 @@ void takeSwing(const std::string &value, WeaponClass &out) {
         out.swingLength = times[0];
     if (times.size() > 1)
         out.swingTime = times[1];
+    std::istringstream words(value);
+    std::string word;
+    while (words >> word)
+        if (!std::isdigit(uint8_t(word[0])))
+            out.swingSound = word;
 }
 
 // How a weapon looks and sounds.
@@ -146,6 +153,15 @@ void takeWeaponLook(uint32_t property, const std::string &value, WeaponClass &ou
         break;
     case hashName("FlashColor"):
         out.flashColor = color(value);
+        break;
+    case hashName("FlashLightColor"):
+        out.flashLight = color(value);
+        break;
+    case hashName("FlashLightRadius"):
+        out.flashLightRadius = number(value);
+        break;
+    case hashName("FlashLightDuration"):
+        out.flashLightLength = number(value);
         break;
     case hashName("MuzzleFlashEffect"):
         out.flashEffect = value;
@@ -182,6 +198,24 @@ void takeWeaponLook(uint32_t property, const std::string &value, WeaponClass &ou
         break;
     case hashName("HitSound"):
         out.hitSound = firstWord(value);
+        break;
+    case hashName("JumpSound"):
+        out.moveSounds[0] = firstWord(value);
+        break;
+    case hashName("LandSound"):
+        out.moveSounds[1] = firstWord(value);
+        break;
+    case hashName("RollSound"):
+        out.moveSounds[2] = firstWord(value);
+        break;
+    case hashName("SquatSound"):
+        out.moveSounds[3] = firstWord(value);
+        break;
+    case hashName("StandSound"):
+        out.moveSounds[4] = firstWord(value);
+        break;
+    case hashName("ProneSound"):
+        out.moveSounds[5] = firstWord(value);
         break;
     default:
         break;
@@ -424,6 +458,9 @@ void takeOrdnanceLook(uint32_t property, const std::string &value, OrdnanceClass
     case hashName("GeometryName"):
         out.geometry = value;
         break;
+    case hashName("OrdnanceEffect"):
+        out.effect = value;
+        break;
     case hashName("TrailEffect"):
         out.trail = value;
         break;
@@ -648,6 +685,24 @@ void takeSoldierLook(uint32_t property, const std::string &value, SoldierClass &
     switch (property) {
     case hashName("GeometryName"):
         out.geometry = value;
+        break;
+    case hashName("SkeletonRootScale"):
+        out.rootScale = number(value);
+        break;
+    case hashName("OverrideTexture"):
+        out.texture = value;
+        break;
+    case hashName("AnimationName"):
+        out.animations = value;
+        break;
+    case hashName("EngineSound"):
+        out.engineSound = value;
+        break;
+    case hashName("TurnOnSound"):
+        out.turnOnSound = value;
+        break;
+    case hashName("TurnOffSound"):
+        out.turnOffSound = value;
         break;
     case hashName("FirstPerson"): // its level's place, then the model
         out.firstPerson = value.substr(value.find(';') + 1);
