@@ -3,6 +3,7 @@
 
 #include "engines/age/render/car_actor.h"
 
+#include "common/log.h"
 #include "common/maths.h"
 #include "engines/age/formats/tune.h"
 
@@ -41,8 +42,9 @@ Error CarActor::load(gfx::Renderer3D &renderer, TextureCache &textures, const Se
     paintJobs = std::max(1u, pkg.paintJobs);
     paintJob %= paintJobs;
     auto isWheel = [](const std::string &part) { return part.rfind("WHL", 0) == 0; };
-    buildModelMesh(renderer, textures, files, file, pkg, "H", paintJob, false, _body,
-                   [&](const std::string &part) { return !isWheel(part); });
+    if (Error err = buildModelMesh(renderer, textures, files, file, pkg, "H", paintJob, false, _body,
+                                   [&](const std::string &part) { return !isWheel(part); }))
+        return err;
     _clean.clear();
     _damaged.clear();
     for (const ModelDraw &d : _body.draws) {
@@ -52,13 +54,15 @@ Error CarActor::load(gfx::Renderer3D &renderer, TextureCache &textures, const Se
     }
     for (int i = 0; i < 4; ++i) {
         const std::string name = "WHL" + std::to_string(i);
-        buildModelMesh(
-            renderer, textures, files, file, pkg, "H", paintJob, false, _wheels[size_t(i)],
-            [&](const std::string &part) { return part == name; }, false);
+        if (Error err = buildModelMesh(
+                renderer, textures, files, file, pkg, "H", paintJob, false, _wheels[size_t(i)],
+                [&](const std::string &part) { return part == name; }, false))
+            return err;
     }
     auto lamp = [&](const char *part, ModelMesh &out) {
-        buildModelMesh(renderer, textures, files, file, pkg, "", paintJob, true, out,
-                       [&](const std::string &p) { return p == part; });
+        log::warnIfFailed(buildModelMesh(renderer, textures, files, file, pkg, "", paintJob, true, out,
+                                         [&](const std::string &p) { return p == part; }),
+                          part);
     };
     lamp("HLIGHT", _head);
     lamp("TLIGHT", _tail);

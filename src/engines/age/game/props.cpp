@@ -3,6 +3,7 @@
 
 #include "engines/age/game/props.h"
 
+#include "common/log.h"
 #include "common/maths.h"
 #include "common/random.h"
 #include "engines/age/formats/bound.h"
@@ -221,11 +222,11 @@ void Props::load(const SearchSet &files, const std::string &map, const std::stri
     std::vector<uint8_t> data;
     std::vector<PathsetPath> paths;
     if (!files.read("city/" + map + "/props.pathset", data))
-        readPathset(data, paths);
+        log::warnIfFailed(readPathset(data, paths), "the city's props");
     // A race's own: its barricades, a lesson's cars and ramps.
     if (!variant.empty() && !files.read("race/" + map + "/" + variant + ".pathset", data)) {
         std::vector<PathsetPath> race;
-        readPathset(data, race);
+        log::warnIfFailed(readPathset(data, race), "the race's props");
         paths.insert(paths.end(), race.begin(), race.end());
     }
     for (const PropPlacement &p : placeProps(paths)) {

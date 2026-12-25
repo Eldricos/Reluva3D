@@ -5,6 +5,7 @@
 
 #include "common/fs.h"
 
+#include "common/log.h"
 #include "common/maths.h"
 #include "engines/age/formats/pathset.h"
 #include "engines/age/formats/tune.h"
@@ -162,7 +163,7 @@ Error CityScene::load(const std::string &map) {
     // The road markings (city/<map>/decals.pathset).
     if (!_files.read("city/" + map + "/decals.pathset", data)) {
         std::vector<PathsetPath> decals;
-        readPathset(data, decals);
+        log::warnIfFailed(readPathset(data, decals), "the road's markings");
         addCityDecals(decals, _mesh);
     }
     std::vector<uint32_t> indices;
@@ -356,8 +357,9 @@ void CityScene::setLighting(int index) {
     const std::string file = "geometry/" + _sky + ".pkg";
     if (!_sky.empty() && !_files.read(file, pkgData) && !readPkg(pkgData, pkg)) {
         const auto levels = modelLevels(pkg);
-        buildModelMesh(_renderer, *_textures, _files, file, pkg, levels.empty() ? "" : levels.front(),
-                       pkg.paintJobs ? uint32_t(_lighting) % pkg.paintJobs : 0, false, _skyMesh);
+        log::warnIfFailed(buildModelMesh(_renderer, *_textures, _files, file, pkg, levels.empty() ? "" : levels.front(),
+                                         pkg.paintJobs ? uint32_t(_lighting) % pkg.paintJobs : 0, false, _skyMesh),
+                          "no sky");
     }
 }
 
@@ -573,7 +575,7 @@ void CityScene::rebuildIndices() {
         _batches.push_back(out);
     }
     _blocksDrawn = size_t(std::count(drawn.begin(), drawn.end(), true));
-    _renderer.setMeshIndices(_cityMesh, indices);
+    log::warnIfFailed(_renderer.setMeshIndices(_cityMesh, indices), "the city's blocks");
 }
 
 void CityScene::drawBeacons(const FlareDrawer &flares, const Vec3 &eye) const {

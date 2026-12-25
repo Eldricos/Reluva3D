@@ -7,6 +7,7 @@
 // the game's menus (front_end.h; a menu of its own without them). The
 // rules as Reluva plays them are in docs/engines/age/games/mm2/systems/races.md.
 
+#include "common/log.h"
 #include "common/maths.h"
 #include "engines/age/ui/screen.h"
 
@@ -311,7 +312,8 @@ void RaceScreen::deactivate() {
 void RaceScreen::activate() {
     if (Error err = _ctx.sys.init3D(kFrameW, kFrameH, _renderer)) {
         _renderer = nullptr;
-        _ctx.sys.initGraphics(_ctx.screen.w, _ctx.screen.h, PixelFormat::kRGBA32);
+        log::warnIfFailed(_ctx.sys.initGraphics(_ctx.screen.w, _ctx.screen.h, PixelFormat::kRGBA32),
+                          "nor a flat picture");
         clear(16, 18, 24);
         text(4, 4, "The race screen needs 3D rendering, which isn't available:", {255, 120, 120});
         text(4, 4 + font::kLineHeight, err.message);
@@ -321,9 +323,9 @@ void RaceScreen::activate() {
     _scene = std::make_unique<CityScene>(*_renderer, _ctx.files);
     _overlay.create(kFrameW, kFrameH, PixelFormat::kRGBA32);
     applySoundOptions(loadOptions(_ctx.savePath), _ctx.mixer);
-    _strings.load(_ctx.files);
-    _roster.load(_ctx.savePath);
-    _record.load(_ctx.savePath, _roster.driver().file);
+    log::warnIfFailed(_strings.load(_ctx.files), "the game's words aren't read");
+    log::warnIfFailed(_roster.load(_ctx.savePath), "the drivers aren't read");
+    log::warnIfFailed(_record.load(_ctx.savePath, _roster.driver().file), "the driver's record isn't read");
     _level = _roster.driver().professional ? 1 : 0;
     _front = std::make_unique<FrontEnd>(_ctx.files, _cities, _cars, _strings, _record);
     if (!_front->loaded())
@@ -383,7 +385,7 @@ void RaceScreen::loadCity() {
     _raceIndex = std::min(_raceIndex, std::max(0, int(_raceNames.size()) - 1));
     // Show where the chosen race starts.
     if (!_raceNames.empty())
-        loadRace(_ctx.files, map, kKinds[_kind], _raceIndex, _race);
+        log::warnIfFailed(loadRace(_ctx.files, map, kKinds[_kind], _raceIndex, _race), "the race isn't read");
 }
 
 bool RaceScreen::takesKey(const Event &ev) const {
@@ -414,7 +416,7 @@ bool RaceScreen::carIsOpen(int car) const {
 
 void RaceScreen::switchDriver() {
     // Another driver: their record, their level.
-    _record.load(_ctx.savePath, _roster.driver().file);
+    log::warnIfFailed(_record.load(_ctx.savePath, _roster.driver().file), "the driver's record isn't read");
     _level = _roster.driver().professional ? 1 : 0;
     if (_front) {
         _front->choice().professional = _roster.driver().professional;
@@ -558,7 +560,7 @@ void RaceScreen::startRace() {
     std::vector<uint8_t> data;
     if (!_ctx.files.read(raceAiMapName(map, _race.kind, _raceIndex, _level == 1), data) ||
         !_ctx.files.read(raceAiMapName(map, _race.kind, _raceIndex, false), data))
-        parseAiMap(std::string(data.begin(), data.end()), ai);
+        log::warnIfFailed(parseAiMap(std::string(data.begin(), data.end()), ai), "the race's aimap");
 
     // Opponents: as many as the race has paths for, in the cars its aimap
     // gives them (else others of the player's list).
@@ -628,8 +630,9 @@ void RaceScreen::startRace() {
     _engine.stop();
     _sounds.stop();
     if (_ctx.mixer) {
-        _engine.start(*_ctx.mixer, _ctx.files, _cars[size_t(_car)].base);
-        _sounds.start(*_ctx.mixer, _ctx.files, _cars[size_t(_car)].base, set.weather == 3);
+        log::warnIfFailed(_engine.start(*_ctx.mixer, _ctx.files, _cars[size_t(_car)].base), "no engine sound");
+        log::warnIfFailed(_sounds.start(*_ctx.mixer, _ctx.files, _cars[size_t(_car)].base, set.weather == 3),
+                          "some of the car's sounds");
         // The race music: a tune picked by the race (aud/dmusic).
         // A cruise's, one of the cruising tunes.
         if (Error err = _music.start(_ctx.files, *_ctx.mixer, !cruising(),
@@ -663,7 +666,7 @@ void RaceScreen::startRace() {
     if (!_replaying && !_netGame) {
         // The last race run (Quick Race's), kept.
         _record.setLastRace(map, _race.kind, _raceIndex);
-        _record.save();
+        log::warnIfFailed(_record.save(), "the driver's record isn't saved");
     }
     if (!_replaying) {
         // Recorded as it's driven, from here.
@@ -1141,7 +1144,8 @@ void RaceScreen::handleEvent(const Event &ev) {
                 _raceNames = raceNames(_ctx.files, map, kKinds[_kind]);
                 _raceIndex = std::min(_raceIndex, std::max(0, int(_raceNames.size()) - 1));
                 if (!_raceNames.empty())
-                    loadRace(_ctx.files, map, kKinds[_kind], _raceIndex, _race);
+                    log::warnIfFailed(loadRace(_ctx.files, map, kKinds[_kind], _raceIndex, _race),
+                                      "the race isn't read");
             }
         } else if (ev.key == key::kReturn || ev.key == key::kKpEnter) {
             startRace();

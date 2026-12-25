@@ -7,6 +7,7 @@
 // with the texture/RESULT_* buttons); and the menus' music (UI.sgt) and
 // voices (aud/aud22/UI*.wav). See docs/engines/age/games/mm2/systems/menus.md.
 
+#include "common/log.h"
 #include "engines/age/ui/screen.h"
 
 #include "audio/decode.h"
@@ -83,7 +84,7 @@ void RaceScreen::menuSounds() {
     if (!_front || !_ctx.mixer)
         return;
     if (!_music.playingMenu())
-        _music.startMenu(_ctx.files, *_ctx.mixer);
+        log::warnIfFailed(_music.startMenu(_ctx.files, *_ctx.mixer), "no tune in the menus");
     const std::string focus = _netMenus ? std::string() : _front->focusedWidget();
     if (focus != _lastFocus) {
         _lastFocus = focus;

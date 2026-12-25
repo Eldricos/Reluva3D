@@ -8,6 +8,7 @@
 // "Great job! You can stop on a dime!") along race/sf/accel0waypoints.csv.
 // See docs/engines/age/games/mm2/systems/cruise-and-stunt.md.
 
+#include "common/log.h"
 #include "common/maths.h"
 #include "engines/age/ui/screen.h"
 
@@ -78,7 +79,8 @@ void RaceScreen::startCruise() {
         return;
     }
     std::vector<Waypoint> places;
-    loadGoldPoints(_ctx.files, _cities[size_t(_city)].map, places);
+    log::warnIfFailed(loadGoldPoints(_ctx.files, _cities[size_t(_city)].map, places),
+                      "the cruise starts where the page does");
     Waypoint start{_scene->start, -_scene->startYaw * 180 / kPi, 0};
     if (!places.empty())
         start = places[size_t(_car * 7 + _level) % places.size()];
