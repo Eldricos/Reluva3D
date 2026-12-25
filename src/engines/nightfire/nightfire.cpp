@@ -92,10 +92,7 @@ public:
     const char *name() const override { return "James Bond 007: Nightfire"; }
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
-        auto found = detectFromTable(id(), kVariants, dir);
-        if (found.empty())
-            found = detectFromTable(id(), kFallback, dir);
-        return found;
+        return detectRelease(folderLookup(dir));
     }
 
     GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path &dir) const override {
@@ -111,8 +108,8 @@ public:
         return title;
     }
 
-    // The installed game, and CD 2's mission movies for an install that
-    // left them there (import.h).
+    // The installed game or CD 1, and CD 2's mission movies for a plan
+    // without them (import.h).
     std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {
         return nightfire::planImport(*this, source);
     }
@@ -166,6 +163,13 @@ public:
 };
 
 } // namespace
+
+std::vector<DetectedGame> detectRelease(const FileLookup &files) {
+    auto found = detectFromTable("nightfire", kVariants, files);
+    if (found.empty())
+        found = detectFromTable("nightfire", kFallback, files);
+    return found;
+}
 
 } // namespace reluva::nightfire
 

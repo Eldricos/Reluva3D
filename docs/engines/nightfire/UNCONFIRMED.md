@@ -24,6 +24,14 @@ None yet.
 
 ## Inferred
 
+- **Disc 1's layout.** It comes from one image of disc 1. The folders the
+  import reads, `Nightfire/` and `Support/EA Support/`, and `setup.exe`
+  beside them are taken to be the pressed disc's, as the 75 files of its
+  `Nightfire/` and the 8 of its `Support/EA Support/` are byte for byte a
+  retail 1.0 install's. The import from CD 1 rests on it: the game from
+  `Nightfire/` and the readme from `Support/EA Support/`
+  ([systems/game-files.md](systems/game-files.md#cd-1)). Settled by
+  another copy of disc 1, or the disc itself.
 - **An install that left the mission movies on CD 2.** The readme's
   minimum disc space, 675 MB, is too little for the 35 movies, 629 MB,
   beside the rest of a full install, 569 MB; no such install has been

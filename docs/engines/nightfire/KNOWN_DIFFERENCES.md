@@ -15,6 +15,12 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   are missing, where the original would ask for CD 2
   ([systems/game-files.md](systems/game-files.md#cd-2),
   [PLAN.md](PLAN.md#decisions)).
+- **No setup.** Import Game takes the game from CD 1 without running its
+  setup: CD 1's `Nightfire/` folder is the install's own files, and the
+  readme is copied where the setup puts it. So a copy from CD 1 has no
+  `Bond.exe`, which only the setup holds and Reluva never runs, and the
+  library shows `engine.dll`'s icon for it
+  ([systems/game-files.md](systems/game-files.md#cd-1)).
 
 ## Bugs fixed
 
@@ -47,12 +53,11 @@ Nightfire doesn't have in Reluva, and why:
   release, and are to be run as the player's own copy, with no claim.
   Verify Game Files checks their files by name alone, and their modules
   aren't read ([systems/game-files.md](systems/game-files.md#recognising-it)).
-- **Disc 1:** what it holds, and how, isn't recorded on these pages, and
-  Reluva doesn't run its setup. Install the game with its own setup,
-  then add or import that folder.
-- **CD 2's image as an `.mds` and `.mdf`:** Reluva doesn't read that pair
-  yet, so the import doesn't take it, from its folder or as the file. A
-  copy of CD 2's files, an `.iso` or a cue sheet is taken instead.
+- **Either CD's image as an `.mds` and `.mdf`:** Reluva doesn't read
+  that pair yet, so the import doesn't take it, from its folder or as the
+  file. A copy of the CD's files, an `.iso` or a cue sheet is taken
+  instead: disc 1 is imported from any of those, as disc 2 is
+  ([systems/game-files.md](systems/game-files.md#importing-it)).
 - **Patches:** the import offers none; the 1.1 patch hasn't been seen.
 - **Saves from the original on Windows** aren't imported: the game keeps
   them in the user's local application data, not in its install

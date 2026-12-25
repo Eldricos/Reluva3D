@@ -18,32 +18,36 @@ Releases are recognised by the files in `kVariants`
 ## Where it stands
 
 It recognises the game in the folder it was installed to, imports it
-from there and CD 2, says what an install lacks of CD 2's movies, checks
-its files and offers its readme. It doesn't run the game yet: Run shows
-an empty screen until Escape. What comes next, and the decisions it
-rests on, are in [PLAN.md](PLAN.md).
+from there or from its two CDs, says how many of CD 2's movies a copy
+lacks, checks its files and offers its readme. It doesn't run the game
+yet: Run shows an empty screen until Escape. What comes next, and the
+decisions it rests on, are in [PLAN.md](PLAN.md).
 
 ## Using it
 
-Install the game with its own setup, then add the folder it was installed
-to (the one with `Bond.exe`), or import it from there. What each file is,
-and what Reluva does with it, is in
-[systems/game-files.md](systems/game-files.md).
+Import the game from its two CDs, each as a copy of its files or as an
+`.iso` or cue sheet of it, without running its setup; or install it with
+its own setup, then add the folder it was installed to (the one with
+`Bond.exe`), or import it from there. What each file is, and what Reluva
+does with it, is in [systems/game-files.md](systems/game-files.md).
 
+- **CD 1** holds the game but the mission movies, in its `Nightfire/`
+  folder. Import Game takes only that folder and the readme from it, so
+  nothing else a copy of the disc may hold is copied.
 - **CD 2's movies.** CD 2 holds only the 35 mission movies, in
   `Nightfire/bond/movies/`. An install without them is added all the
   same, and Missing Content, under Installation in its details, says how
-  many are missing. Import Game copies the install with them: add CD 2
-  with *Add CD 2 or Installed Game...*, as a copy of its files or as an
-  `.iso` or cue sheet of it, or keep it in the folder the import starts
-  from, beside the install.
-- **What the import leaves out:** SafeDisc's four files, the installer's
-  uninstaller and its log (`UNWISE.EXE`, `INSTALL.LOG`), and `EA Support/`
-  but for its `readme.txt`, which Manual and Documents offers as Readme.
+  many are missing. Import Game copies the game with them: add CD 2 with
+  *Add CD 2...*, or keep it in the folder the import starts from, beside
+  CD 1 or the install.
+- **What the import leaves out:** of an install, SafeDisc's four files,
+  the installer's uninstaller and its log (`UNWISE.EXE`, `INSTALL.LOG`),
+  and `EA Support/` but for its `readme.txt`, which Manual and Documents
+  offers as Readme; of CD 1, all but its `Nightfire/` and that readme.
 - **Saves** from the original on Windows aren't in the install, and
   aren't imported: the game keeps them in the user's local application
   data ([systems/game-files.md](systems/game-files.md#where-the-game-writes)).
-- **Not read:** disc 1, and images as `.mds` and `.mdf`
+- **Not read:** images as `.mds` and `.mdf`, of either CD
   ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#not-supported)).
 
 ## This folder
@@ -53,7 +57,7 @@ and what Reluva does with it, is in
 | This page | The game, where the engine stands, how to use it |
 | [PLAN.md](PLAN.md) | The plan, its phases, and the decisions taken |
 | `formats/` | A page per file format, as it's worked out |
-| [systems/](systems/) | How the game behaves: [game-files.md](systems/game-files.md) (what the install and CD 2 hold, what Reluva needs and copies, and where the game writes) |
+| [systems/](systems/) | How the game behaves: [game-files.md](systems/game-files.md) (what the install and the two CDs hold, what Reluva needs and copies, and where the game writes) |
 | [research/](research/README.md) | Working notes from the files and the plain modules' code: the modules and how the game starts, the archive, the maps, the other formats, the imports, the discs and the install |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original, and what it doesn't support |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
@@ -65,7 +69,7 @@ and what Reluva does with it, is in
 | Path | What |
 |---|---|
 | `nightfire.cpp` | The `MetaEngine` (name, detection table, the library's details, making an `Engine`) and the `Engine` |
-| `import.cpp` | Import Game: the install and CD 2's movies, and what an install without them lacks |
+| `import.cpp` | Import Game: the install or CD 1, CD 2's movies, and what a copy without them lacks |
 | `metadata/` | What the launcher says of the game, each fact with its source |
 | `tools/` | `reluva-tool nightfire` commands (`reluva-tool help nightfire` lists them) |
 

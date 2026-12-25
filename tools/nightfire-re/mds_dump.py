@@ -10,7 +10,7 @@ file's bytes. The layout follows a public description of the format (the
 comments in src/mds.rs of the iso9660-forensic crate, version 0.4.0, MIT,
 which restate libmirage's image-mds, GPL-2.0-or-later), read in December
 2026 only as a guide, and is checked on James Bond 007: Nightfire's two
-descriptors: their lead-outs are their sessions' ends, and disc 2's
+descriptors: their lead-outs are their sessions' ends, and each disc's
 track length times its sector size is its image's size. Only the
 descriptor is read; BCA and DPM data, where there is any, are reported by
 offset and never read. Only standard-library Python 3.8+ is needed.

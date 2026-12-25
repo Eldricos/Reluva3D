@@ -2185,8 +2185,9 @@ and the games that still need one, are in
     among the game's files, run from the CD or an install. It names
     `reluva-tool cue-rip`.
   - **James Bond 007: Nightfire:** an install may leave the 35 mission
-    movies on CD 2 ([game-files.md](engines/nightfire/systems/game-files.md#in-the-launcher)).
-    Missing when any of them isn't in the install's `bond/movies`, by
+    movies on CD 2, and CD 1 doesn't have them
+    ([game-files.md](engines/nightfire/systems/game-files.md#in-the-launcher)).
+    Missing when any of them isn't in the game's `bond/movies`, by
     name in any case. It says how many, and to copy them from the CD or
     import again with CD 2. Tested by nightfire.unit.import's "missing
     content".
@@ -2267,7 +2268,8 @@ be recorded where an install has it, not guessed.
     CD has the first two at its top, which its import copies too.
   - **James Bond 007: Nightfire:** `EA Support/readme.txt`, which the
     setup installs and the import keeps at the same path, by a listing
-    of a retail 1.0 install
+    of a retail 1.0 install; an import from CD 1 takes it from the CD's
+    `Support/EA Support/`
     ([game-files.md](engines/nightfire/systems/game-files.md#the-install)).
     The rest of `EA Support/` is EA's, not the game's, and isn't copied.
 - **Not added, and why:**
@@ -2319,10 +2321,12 @@ into a mixed-case install makes one folder, not two, and drops the CD's
   is incomplete (Reluva doesn't install the game); an install alone
   isn't, as it plays silent, but its note asks for the CD.
 - **James Bond 007: Nightfire:** the install but SafeDisc's, Wise's and
-  EA's files (its readme kept); from CD 2, its mission movies into
-  `bond/movies/`. Without the install the plan is incomplete; one
-  without all the mission movies says how many are missing. Its button
-  is *Add CD 2 or Installed Game...*
+  EA's files (its readme kept); from CD 1, a copy of its files or an
+  image, its `Nightfire/` folder and `Support/EA Support/readme.txt`
+  alone; from CD 2, its mission movies into `bond/movies/`.
+  Without the install or CD 1 the plan is incomplete; one without all
+  the mission movies says how many are missing. Its buttons are
+  *Add CD 1 or Installed Game...* and *Add CD 2...*
   ([game-files.md](engines/nightfire/systems/game-files.md#importing-it)).
 - **Not added: The Fallen.** Which of its files are on the CD only, and
   where, isn't recorded, so there's nothing to copy that wouldn't be a
@@ -2337,8 +2341,8 @@ into a mixed-case install makes one folder, not two, and drops the CD's
   botf.unit.detection's "import", and nightfire.unit.import: each with
   made-up files, from the install and the CD apart and together, then
   imported and found again. Only Nightfire's has been tried on a real
-  CD's files: planned from disc 2's image, and from a copy of its files
-  ([TESTING.md](engines/nightfire/TESTING.md#last-checked)).
+  CD's files: planned from images of both its discs, and from copies of
+  their files ([TESTING.md](engines/nightfire/TESTING.md#last-checked)).
 
 ## Patches and versions
 

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // James Bond 007: Nightfire's unit tests: importing the game from the
-// folder it was installed to and CD 2, what an install lacking CD 2's
+// folder it was installed to, CD 1 and CD 2, what an install lacking CD 2's
 // movies says, and its readme, on made-up files.
 
 #include "common/fs.h"
@@ -54,6 +54,43 @@ void makeCd2(const std::filesystem::path &dir) {
         touch(dir / "Nightfire/bond/movies" / movie);
 }
 
+// A copy of CD 1's files: the game but the mission movies below Nightfire
+// (the four key files, a DLL, a front-end movie and a music track), and
+// beside it what the import leaves: the setup and its DLL, SafeDisc's
+// marks, autorun.inf and its icon, Support's programs beside the readme,
+// and another folder, with a Bond.exe in it.
+void makeCd1(const std::filesystem::path &dir) {
+    for (const char *name : {"setup.exe", "wisemutx.dll", "00000001.TMP", "autorun.inf", "bond.ico",
+                             "Support/ShFolder.Exe", "Support/DirectX81b/dxsetup.exe", "Support/EA Support/readme.txt",
+                             "Support/EA Support/go_ez.exe", "Extra/Bond.exe"})
+        touch(dir / name);
+    for (const char *name : {"engine.dll", "GUI.dll", "bond/dlls/game.dll", "bond/cl_dlls/client.dll",
+                             "bond/assets.007", "bond/movies/EA_logo.avi", "bond/sound/music/mission/gui/menu.ogg"})
+        touch(dir / "Nightfire" / name);
+}
+
+// Most of makeCd1's files on CD 1's image: by 8.3 names in capitals, and
+// in its Joliet tree by their long ones, as a disc has them.
+std::vector<test::IsoEntry> cd1Files() {
+    return {{"00000001.TMP", {9}, "00000001.TMP"},
+            {"AUTORUN.INF", {8}, "autorun.inf"},
+            {"SETUP.EXE", {7}, "setup.exe"},
+            {"EXTRA/BOND.EXE", {6}, "Extra/Bond.exe"},
+            {"SUPPORT/SHFOLDER.EXE", {5}, "Support/ShFolder.Exe"},
+            {"SUPPORT/EA_SUP~1/README.TXT", {4, 4}, "Support/EA Support/readme.txt"},
+            {"SUPPORT/EA_SUP~1/GO_EZ.EXE", {3}, "Support/EA Support/go_ez.exe"},
+            {"NIGHTF~1/ENGINE.DLL", {1, 2}, "Nightfire/engine.dll"},
+            {"NIGHTF~1/GUI.DLL", {1}, "Nightfire/GUI.dll"},
+            {"NIGHTF~1/BOND/ASSETS.007", {1, 2, 3, 4}, "Nightfire/bond/assets.007"},
+            {"NIGHTF~1/BOND/DLLS/GAME.DLL", {2}, "Nightfire/bond/dlls/game.dll"},
+            {"NIGHTF~1/BOND/CL_DLLS/CLIENT.DLL", {3}, "Nightfire/bond/cl_dlls/client.dll"},
+            {"NIGHTF~1/BOND/MOVIES/EA_LOGO.AVI", {5}, "Nightfire/bond/movies/EA_logo.avi"}};
+}
+
+std::vector<uint8_t> cd1Image() {
+    return test::makeIsoImage(cd1Files(), "TESTCD1", false, test::IsoNames::kJoliet);
+}
+
 // CD 2's image with three of its movies and its top files: by 8.3 names
 // in capitals, and in its Joliet tree by their long ones, as a disc has them.
 std::vector<uint8_t> cd2Image() {
@@ -93,7 +130,7 @@ void testFromInstall(const std::filesystem::path &tmp) {
     CHECK(plan.game.engineId == "nightfire" && plan.game.gameId == "nightfire" &&
           plan.game.description == "James Bond 007: Nightfire (unknown release)");
     CHECK(plan.incomplete.empty() && plan.notes.size() == 1 && noted(plan, "everything the game has"));
-    CHECK(plan.addFolderLabel == "Add CD 2 or Installed Game..." && plan.addPatchLabel.empty());
+    CHECK(plan.addFolderLabel.empty() && plan.addPatchLabel.empty());
     // The four key files, Bond.exe, GUI.dll, the readme and 36 movies.
     CHECK(plan.files.size() == 7 + 36);
     for (const char *kept : {"engine.dll", "Bond.exe", "bond/assets.007", "EA Support/readme.txt",
@@ -119,6 +156,7 @@ void testWithCd2(const std::filesystem::path &tmp) {
         return;
     ImportPlan &plan = plans[0];
     CHECK(plan.incomplete.empty() && plan.notes.size() == 1 && noted(plan, "The mission movies aren't here"));
+    CHECK(plan.addFolderLabel == "Add CD 2...");
     std::string message;
     CHECK(engine().addToImport(plan, tmp / "cd2", message));
     CHECK(plan.files.size() == 7 + 36 && plan.incomplete.empty() && noted(plan, "everything the game has"));
@@ -175,8 +213,9 @@ void testWithoutInstall(const std::filesystem::path &tmp) {
     if (plans.size() != 1)
         return;
     ImportPlan &plan = plans[0];
-    CHECK(plan.incomplete == "Add the installed game's folder (the one with Bond.exe) to import it.");
-    CHECK(plan.notes.size() == 1 && noted(plan, "install it with its own setup"));
+    CHECK(plan.incomplete == "Add CD 1, or the folder the game was installed to: CD 2 holds only the mission movies.");
+    CHECK(plan.notes.size() == 1 && noted(plan, "The game itself isn't here"));
+    CHECK(plan.addFolderLabel == "Add CD 1 or Installed Game...");
     CHECK(plan.files.size() == 35 && fileOf(plan, "bond/movies/m1_intro.avi"));
     CHECK(plan.game.description == "James Bond 007: Nightfire" && plan.game.language == "en");
     makeInstall(tmp / "install", true);
@@ -186,25 +225,168 @@ void testWithoutInstall(const std::filesystem::path &tmp) {
     CHECK(plan.game.description == "James Bond 007: Nightfire (unknown release)");
 }
 
-// The notes claim no more than the plan holds: a plan with the game's
-// engine.dll but nothing of its bond folder, as when that folder can't be
-// read, says so rather than asking for the install.
+// A copy of CD 1's files: its Nightfire folder and the readme, nothing
+// else of the disc; the game but the mission movies, which the notes say to
+// add CD 2 for.
+void testFromCd1(const std::filesystem::path &tmp) {
+    makeCd1(tmp / "cd1");
+    std::vector<ImportPlan> plans = engine().planImport(tmp / "cd1");
+    CHECK(plans.size() == 1);
+    if (plans.size() != 1)
+        return;
+    const ImportPlan &plan = plans[0];
+    CHECK(plan.game.description == "James Bond 007: Nightfire (unknown release)");
+    CHECK(plan.files.size() == 7 + 1);
+    for (const char *kept : {"engine.dll", "GUI.dll", "bond/assets.007", "bond/movies/EA_logo.avi",
+                             "bond/sound/music/mission/gui/menu.ogg", "EA Support/readme.txt"})
+        CHECK(fileOf(plan, kept));
+    for (const ImportPlan::File &f : plan.files)
+        CHECK(f.to.find("Bond.exe") == std::string::npos && f.to.find("Support/") != 0 &&
+              f.to.find("setup") == std::string::npos);
+    CHECK(plan.incomplete.empty() && plan.notes.size() == 1 && noted(plan, "The mission movies aren't here"));
+    CHECK(noted(plan, "Add CD 2 too") && plan.addFolderLabel == "Add CD 2...");
+    CHECK(!runImport(plan, tmp / "game", {}));
+    CHECK(engine().detect(tmp / "game").size() == 1 && fs::findFile(tmp / "game", "EA Support/readme.txt"));
+    CHECK(engine().missingContent("nightfire", tmp / "game").find("Its mission movies are on the game's CD 2") == 0);
+    CHECK(!fs::findFile(tmp / "game", "Extra/Bond.exe") && !fs::findFile(tmp / "game", "Bond.exe"));
+
+    // From the folder the copy is in, CD 1 found the same.
+    std::filesystem::remove_all(tmp / "game");
+    plans = engine().planImport(tmp);
+    CHECK(plans.size() == 1 && plans[0].files.size() == 7 + 1 && fileOf(plans[0], "EA Support/readme.txt"));
+}
+
+// CD 1's image, as the file and beside CD 2's: its Nightfire folder and the
+// readme taken off it by their long names, and nothing else, though it has
+// a movie.
+void testWithCd1Image(const std::filesystem::path &tmp) {
+    test::writeFile(tmp / "images/cd1.iso", cd1Image());
+    std::vector<ImportPlan> plans = engine().planImport(tmp / "images/cd1.iso");
+    CHECK(plans.size() == 1);
+    if (plans.size() != 1)
+        return;
+    CHECK(plans[0].files.size() == 6 + 1 && plans[0].incomplete.empty());
+    CHECK(plans[0].game.description == "James Bond 007: Nightfire (unknown release)");
+    const ImportPlan::File *readme = fileOf(plans[0], "EA Support/readme.txt");
+    CHECK(readme && readme->disc && readme->size == 2);
+    for (const char *kept : {"engine.dll", "GUI.dll", "bond/assets.007", "bond/dlls/game.dll",
+                             "bond/cl_dlls/client.dll", "bond/movies/EA_logo.avi"})
+        CHECK(fileOf(plans[0], kept) && fileOf(plans[0], kept)->disc);
+    for (const char *left : {"setup.exe", "autorun.inf", "00000001.TMP", "Bond.exe", "Extra/Bond.exe", "ShFolder.Exe",
+                             "EA Support/go_ez.exe"})
+        CHECK(!fileOf(plans[0], left));
+    CHECK(noted(plans[0], "The mission movies aren't here"));
+    CHECK(!runImport(plans[0], tmp / "game", {}));
+    CHECK(engine().detect(tmp / "game").size() == 1 && fs::findFile(tmp / "game", "EA Support/readme.txt"));
+    std::ifstream in(tmp / "game/bond/assets.007", std::ios::binary);
+    std::vector<char> bytes{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    CHECK(bytes == std::vector<char>({1, 2, 3, 4}));
+
+    // Beside CD 2's image: the game and three movies.
+    test::writeFile(tmp / "images/cd2.iso", cd2Image());
+    plans = engine().planImport(tmp / "images");
+    CHECK(plans.size() == 1 && plans[0].files.size() == 7 + 3 && fileOf(plans[0], "bond/movies/m1_intro.avi"));
+    CHECK(plans.size() == 1 && noted(plans[0], "32 of the 35 mission movies aren't here"));
+}
+
+// CD 1 and CD 2 side by side: everything the game has.
+void testCd1AndCd2(const std::filesystem::path &tmp) {
+    makeCd1(tmp / "cd1");
+    makeCd2(tmp / "cd2");
+    const std::vector<ImportPlan> plans = engine().planImport(tmp);
+    CHECK(plans.size() == 1);
+    if (plans.size() != 1)
+        return;
+    const ImportPlan &plan = plans[0];
+    CHECK(plan.files.size() == 7 + 1 + 35 && plan.incomplete.empty() && plan.notes.size() == 1);
+    CHECK(noted(plan, "everything the game has") && plan.addFolderLabel.empty());
+    CHECK(fileOf(plan, "bond/movies/m9_outro.avi") && fileOf(plan, "bond/movies/EA_logo.avi"));
+    CHECK(!runImport(plan, tmp / "game", {}));
+    CHECK(engine().detect(tmp / "game").size() == 1 && engine().missingContent("nightfire", tmp / "game").empty());
+}
+
+// CD 1 added to CD 2's plan, CD 2 to CD 1's, and either added again refused.
+void testAddingCds(const std::filesystem::path &tmp) {
+    makeCd1(tmp / "cd1");
+    makeCd2(tmp / "cd2");
+    std::string message;
+    std::vector<ImportPlan> plans = engine().planImport(tmp / "cd2");
+    CHECK(plans.size() == 1 && !plans[0].incomplete.empty());
+    CHECK(plans.size() == 1 && engine().addToImport(plans[0], tmp / "cd1", message));
+    CHECK(plans.size() == 1 && plans[0].incomplete.empty() && plans[0].files.size() == 35 + 7 + 1);
+    CHECK(plans.size() == 1 && plans[0].game.description == "James Bond 007: Nightfire (unknown release)");
+    CHECK(plans.size() == 1 && noted(plans[0], "everything the game has") && plans[0].addFolderLabel.empty());
+    CHECK(plans.size() == 1 && !engine().addToImport(plans[0], tmp / "cd1", message) &&
+          message == "its files are being copied already");
+
+    plans = engine().planImport(tmp / "cd1");
+    CHECK(plans.size() == 1 && engine().addToImport(plans[0], tmp / "cd2", message));
+    CHECK(plans.size() == 1 && plans[0].files.size() == 7 + 1 + 35 && noted(plans[0], "everything the game has"));
+    CHECK(plans.size() == 1 && !engine().addToImport(plans[0], tmp / "cd2", message) &&
+          message == "its files are being copied already");
+    CHECK(plans.size() == 1 && !engine().addToImport(plans[0], tmp / "cd1", message));
+
+    // CD 1's image added to CD 2's plan, then again.
+    test::writeFile(tmp / "image/cd1.iso", cd1Image());
+    plans = engine().planImport(tmp / "cd2");
+    CHECK(plans.size() == 1 && engine().addToImport(plans[0], tmp / "image/cd1.iso", message));
+    CHECK(plans.size() == 1 && plans[0].incomplete.empty() && fileOf(plans[0], "bond/movies/EA_logo.avi"));
+    CHECK(plans.size() == 1 && !engine().addToImport(plans[0], tmp / "image", message));
+}
+
+// An image shaped like CD 1 but without engine.dll is neither CD: its
+// front-end movies don't make it CD 2, so nothing is taken off it, alone
+// or beside the install.
+void testNotQuiteCd1(const std::filesystem::path &tmp) {
+    std::vector<test::IsoEntry> files = cd1Files();
+    std::erase_if(files, [](const test::IsoEntry &f) { return f.longPath == "Nightfire/engine.dll"; });
+    files.push_back({"NIGHTF~1/BOND/MOVIES/NF_INTRO.AVI", {6}, "Nightfire/bond/movies/NF_Intro.avi"});
+    test::writeFile(tmp / "image/cd1.iso", test::makeIsoImage(files, "TESTCD1", false, test::IsoNames::kJoliet));
+    CHECK(engine().planImport(tmp / "image").empty());
+    makeInstall(tmp / "install", true);
+    const std::vector<ImportPlan> plans = engine().planImport(tmp);
+    CHECK(plans.size() == 1 && plans[0].files.size() == 7 + 1 && !fileOf(plans[0], "bond/movies/NF_Intro.avi"));
+}
+
+// The release is the first part's to bring the game: an install added to
+// CD 1's plan adds its files, but leaves the plan's release as it was.
+void testFirstPartsRelease(const std::filesystem::path &tmp) {
+    makeCd1(tmp / "cd1");
+    makeInstall(tmp / "install", true);
+    std::vector<ImportPlan> plans = engine().planImport(tmp / "cd1");
+    CHECK(plans.size() == 1);
+    if (plans.size() != 1)
+        return;
+    plans[0].game.description = "CD 1's release";
+    std::string message;
+    CHECK(engine().addToImport(plans[0], tmp / "install", message) && fileOf(plans[0], "Bond.exe"));
+    CHECK(plans[0].game.description == "CD 1's release");
+}
+
+// What the notes claim the plan has, it has: a disc's movies folder with
+// none of the mission movies isn't said to give them, and a plan with the
+// game's engine.dll but nothing of its bond folder, as when that folder
+// can't be read, says so rather than asking for the game.
 void testNotesClaimNoMore(const std::filesystem::path &tmp) {
+    touch(tmp / "disc/Nightfire/bond/movies/EA_logo.avi");
+    std::vector<ImportPlan> plans = engine().planImport(tmp / "disc");
+    CHECK(plans.size() == 1 && plans[0].files.size() == 1 && noted(plans[0], "The game itself isn't here. Add CD 1"));
+    CHECK(plans.size() == 1 && plans[0].incomplete == "Add CD 1, or the folder the game was installed to.");
+
     makeInstall(tmp / "install", true);
     makeCd2(tmp / "cd2");
-    std::vector<ImportPlan> plans = engine().planImport(tmp / "install");
+    plans = engine().planImport(tmp / "install");
     CHECK(plans.size() == 1);
     if (plans.size() != 1)
         return;
     std::erase_if(plans[0].files, [](const ImportPlan::File &f) { return f.to.starts_with("bond/"); });
     std::string message;
     CHECK(engine().addToImport(plans[0], tmp / "cd2", message) && plans[0].notes.size() == 1);
-    CHECK(noted(plans[0], "The game's bond folder couldn't be read") &&
-          !noted(plans[0], "The installed game isn't here"));
+    CHECK(noted(plans[0], "The game's bond folder couldn't be read") && !noted(plans[0], "The game itself isn't here"));
     CHECK(plans[0].incomplete == "The game's bond folder, which holds most of it, couldn't be read.");
 }
 
-// Another game's folder isn't either part, and nothing is planned from it.
+// Another game's folder isn't any part, and nothing is planned from it.
 void testUnrelated(const std::filesystem::path &tmp) {
     for (const char *name : {"engine.dll", "trek.exe", "movies/intro.avi", "bond/movies/m1_intro.avi"})
         touch(tmp / "other" / name);
@@ -213,7 +395,7 @@ void testUnrelated(const std::filesystem::path &tmp) {
     std::vector<ImportPlan> plans = engine().planImport(tmp / "install");
     std::string message;
     CHECK(plans.size() == 1 && !engine().addToImport(plans[0], tmp / "other", message) &&
-          message == "not James Bond 007: Nightfire's CD 2, nor the folder it was installed to");
+          message == "not James Bond 007: Nightfire's CD 1 or CD 2, nor the folder it was installed to");
     CHECK(!engine().addToImport(plans[0], tmp / "install", message) && message == "its files are being copied already");
 }
 
@@ -239,7 +421,7 @@ void testMissingContent(const std::filesystem::path &tmp) {
     const std::string one = engine().missingContent("nightfire", tmp);
     CHECK(one.find("1 of its 35 mission movies is on the game's CD 2, and Reluva doesn't find it in") == 0);
     const std::vector<ImportPlan> plans = engine().planImport(tmp);
-    CHECK(plans.size() == 1 && noted(plans[0], "1 of the 35 mission movies isn't here. Add CD 2 too"));
+    CHECK(plans.size() == 1 && noted(plans[0], "1 of the 35 mission movies isn't here: it's only on CD 2"));
     std::filesystem::remove_all(tmp / "bond/movies");
     const std::string missing = engine().missingContent("nightfire", tmp);
     CHECK(missing.find("Its mission movies are") == 0 && missing.find("Nightfire/bond/movies") != std::string::npos);
@@ -289,6 +471,12 @@ static const reluva::test::Suite kSuite("nightfire.unit.import",
                                             {"with CD 2's image", testWithCd2Image},
                                             {"beside an install named Nightfire", testBesideInstall},
                                             {"without the install", testWithoutInstall},
+                                            {"from CD 1", testFromCd1},
+                                            {"with CD 1's image", testWithCd1Image},
+                                            {"CD 1 and CD 2", testCd1AndCd2},
+                                            {"adding CD 1 and CD 2", testAddingCds},
+                                            {"an image nearly CD 1's", testNotQuiteCd1},
+                                            {"the first part's release", testFirstPartsRelease},
                                             {"notes claiming no more than the plan has", testNotesClaimNoMore},
                                             {"unrelated folders", testUnrelated},
                                             {"mds and mdf", testMdsImage},

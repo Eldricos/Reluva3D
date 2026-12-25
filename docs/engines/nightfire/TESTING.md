@@ -11,7 +11,7 @@ files):
 | Suite | What it checks |
 |---|---|
 | `nightfire.unit.detection` | Recognising the game's releases: the engine registered; nothing in an empty folder; the four key files with made-up contents found as an unknown release, not as 1.0; nothing found with any one of the four left out, `Bond.exe` there; nothing found a folder down, or with `bond/`'s files laid out at the top; names in any letter case, folders' too; its icon candidates, `Bond.exe` then `engine.dll`, and none for another game |
-| `nightfire.unit.import` | Import Game from an install (the files kept and left out, the readme kept, the copy recognised again); with a copy of CD 2's files; with an image of CD 2 built in the test, with 8.3 names in its primary tree and the long ones in its Joliet tree, as the disc has (its movies taken by their long names, its bytes read off it, an install's own spelling of its movies folder kept, the image given as the file); an install named `Nightfire` beside CD 2's image; CD 2 alone incomplete, then completed by the install; the notes claiming no more than the plan holds (a plan with `engine.dll` but nothing of `bond/` saying the game's `bond` folder couldn't be read); unrelated folders and a part added twice refused; an `.mds` and `.mdf` pair not taken; Missing Content with none, one (said in the singular, as in the plan's note) and all of the mission movies missing; a path that isn't there, beside an install or inside it, planned as nothing, and refused when added to CD 2's plan; the readme in an added and an imported install; the files the import leaves out |
+| `nightfire.unit.import` | Import Game from an install (the files kept and left out, the readme kept, the copy recognised again); with a copy of CD 2's files; with an image of CD 2 built in the test, with 8.3 names in its primary tree and the long ones in its Joliet tree, as the disc has (its movies taken by their long names, its bytes read off it, an install's own spelling of its movies folder kept, the image given as the file); an install named `Nightfire` beside CD 2's image; CD 2 alone incomplete, then completed by the install; a copy of CD 1's files, from it and from the folder it's in (only its `Nightfire/` and the readme planned, not the setup, `Support/`'s other files, the autorun and SafeDisc files or any other folder; the mission movies noted; the copy recognised again, with its readme); an image of CD 1 built the same way, as the file and beside CD 2's (the same taken off it); an image shaped like CD 1's but without `engine.dll` taken for neither CD, so its front-end movie isn't planned beside an install; CD 1 and CD 2 together complete; CD 1 and its image each added to CD 2's plan, and CD 2 to CD 1's, and either added twice refused; the release the first part's, an install added to CD 1's plan leaving it as it was; the notes claiming no more than the plan holds (a disc's movies folder with no mission movie not said to hold CD 2's, and a plan with `engine.dll` but nothing of `bond/` saying the game's `bond` folder couldn't be read); unrelated folders and a part added twice refused; an `.mds` and `.mdf` pair not taken; Missing Content with none, one (said in the singular, as in the plan's note) and all of the mission movies missing; a path that isn't there, beside an install or inside it, planned as nothing, and refused when added to CD 2's plan; the readme in an added and an imported install; the files the import leaves out |
 
 ### The basic engine test
 
@@ -42,12 +42,13 @@ Not yet.
 - The game itself: Reluva doesn't run it yet.
 - The launcher's panels as a player sees them, with a real install:
   Missing Content's line, Manual and Documents, the icon.
-- Importing from disc 2's own image, rather than one built in the test,
-  and from a real install: checked by hand ([Last checked](#last-checked)).
+- Importing from the discs' own images, rather than ones built in the
+  test, and from a real install: checked by hand
+  ([Last checked](#last-checked)).
 
 ## A playthrough by hand
 
-With a retail install, and CD 2 or its image:
+With a retail install, both CDs or their images:
 
 1. Add the folder the game was installed to: it's listed as James Bond
    007: Nightfire, version 1.0, English, with `Bond.exe`'s icon.
@@ -59,10 +60,15 @@ With a retail install, and CD 2 or its image:
    files, `UNWISE.EXE`, `INSTALL.LOG` and `EA Support/` but its readme.
    The imported copy is listed as the 1.0 release.
 5. A copy of the install with its mission movies taken out: Missing
-   Content says all 35 are missing. Import it with CD 2 added (*Add CD 2
-   or Installed Game...*, its files or an `.iso` of it): the imported
-   copy has them, and no Missing Content.
-6. Run: an empty screen; Escape returns to the launcher.
+   Content says all 35 are missing. Import it with CD 2 added (*Add
+   CD 2...*, its files or an `.iso` of it): the imported copy has them,
+   and no Missing Content.
+6. Import Game from CD 1 (its files or an `.iso` of it): the plan is
+   CD 1's `Nightfire/` and the readme alone, noting the mission movies;
+   add CD 2 and import. The imported copy is listed as the 1.0 release,
+   with `engine.dll`'s icon, Readme under Manual and Documents, and no
+   Missing Content.
+7. Run: an empty screen; Escape returns to the launcher.
 
 ## Last checked
 
@@ -71,3 +77,4 @@ With a retail install, and CD 2 or its image:
 | 2026-12-25 | English 1.0 | Linux | Detection on a retail 1.0 install: `reluva --hash` gave the four files' signatures in detection, and `reluva --detect` found the 1.0 release, opening only those four files; nothing was found in disc 2's files or in the folder the install is in |
 | 2026-12-25 | English 1.0 | Linux | The library's details on a retail 1.0 install, through Reluva's own code: the name with version 1.0 and English; Verify Game Files passing on it, and failing on disc 2's files and an empty folder, naming the four files; the icon read from `Bond.exe` (32×32) and from `engine.dll` (48×48) |
 | 2026-12-25 | English 1.0 | Linux | Import planned from a retail 1.0 install, alone and with its mission movies taken out, then with disc 2's files and with its image read as an `.iso`: SafeDisc's, Wise's and EA's files left out but the readme, the 35 movies added, byte for byte from the image; Missing Content and the readme on both installs |
+| 2026-12-25 | English 1.0 | Linux | Import planned from a copy of disc 1's files and from an image of it read as an `.iso`, each as the 1.0 release: alone, 76 files (the 75 of its `Nightfire/` and the readme) with the mission movies noted; with disc 2's files or its image, 111, the 35 movies added; disc 2 alone with disc 1 added, the same 111; disc 1 added again, and to the install's plan, refused as copied already |

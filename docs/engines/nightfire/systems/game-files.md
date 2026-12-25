@@ -1,12 +1,12 @@
 # James Bond 007: Nightfire: the game's files
 
-> **Status:** partial · **Code:** `src/engines/nightfire/nightfire.cpp`, `src/engines/nightfire/import.cpp` · **Checked against:** a retail 1.0 install, disc 2's image, and the game's plain modules · **Confidence:** the files confirmed; what they do and what the game writes from the code unless marked
+> **Status:** partial · **Code:** `src/engines/nightfire/nightfire.cpp`, `src/engines/nightfire/import.cpp` · **Checked against:** a retail 1.0 install, an image of each disc, and the game's plain modules · **Confidence:** the files confirmed; what they do and what the game writes from the code unless marked
 
 ## Overview
 
-What the installed game and its CD 2 hold, which of those files Reluva
-needs, leaves alone or copies, and where the game writes once it runs:
-its saves and settings outside the install, its logs inside it.
+What the installed game and its two CDs hold, which of those files
+Reluva needs, leaves alone or copies, and where the game writes once it
+runs: its saves and settings outside the install, its logs inside it.
 
 ## How it works
 
@@ -89,8 +89,32 @@ they're in neither *(inferred)*.
 
 ### CD 1
 
-Disc 1 holds the setup and, by the readme, DirectX 8.1b's installer.
-What else it holds, and how, isn't recorded on these pages.
+An image of disc 1 is a plain data CD like disc 2's: one Mode 1 track
+of 2,048-byte sectors, with ISO 9660 and Joliet file systems. That the
+folders the import reads (`Nightfire/`, `Support/EA Support/`) and
+`setup.exe` beside them are the pressed disc's is inferred, as their
+files match a retail 1.0 install's
+([UNCONFIRMED.md](../UNCONFIRMED.md#inferred)). It holds all of the game
+but the mission movies, loose, in the install's own layout below a
+`Nightfire` folder, beside the setup and the programs it offers:
+
+| Folder | Files | Bytes | What |
+|---|---:|---:|---|
+| `Nightfire/` | 75 | 564,342,790 | The game: the program's modules and the game's two DLLs, `gamespy.ico`, `bond/assets.007`, the 6 front-end movies and the 49 music tracks |
+| `Support/` | 20 | 35,094,232 | GameSpy Arcade's installer and a Microsoft redistributable, by their names, and an icon; DirectX 8.1b's setup (9 files); and `EA Support/` (8 files) |
+| The top | 6 | 27,384,630 | `setup.exe`, the Wise setup, and its `wisemutx.dll`; SafeDisc's `00000001.TMP` and `00000002.TMP`; `autorun.inf` and `bond.ico` |
+
+- **`Nightfire/` is the install's:** each of its 75 files is byte for
+  byte the file at the same path in a retail 1.0 install *(confirmed)*.
+  So the release is told from them as from an install.
+- **`Support/EA Support/`** is the install's `EA Support/`, its 8 files
+  byte for byte, the readme among them *(confirmed)*.
+- **What the install has that `Nightfire/` lacks:** `Bond.exe` and
+  SafeDisc's four files, which the setup installs *(inferred)*; the
+  uninstaller and its log, which the setup writes; `EA Support/`, from
+  `Support/`; and the 35 mission movies, which are on CD 2.
+- **The two CDs together** hold everything Reluva needs, without the
+  setup: CD 1's `Nightfire/` and readme, and CD 2's movies.
 
 ### Where the game writes
 
@@ -173,9 +197,10 @@ through the same routine.
   signature of it, and an official patch's launcher may differ from
   1.0's. A folder without it is still
   found; one without any of the four isn't.
-- **Not found:** the game a folder further down, `bond/`'s files laid
-  out at the top, and CD 2 or a copy of it. Names match in any letter
-  case, folders' too.
+- **Not found:** the game a folder further down (so not CD 1's top,
+  though its `Nightfire/` is found, as an install without `Bond.exe`
+  is), `bond/`'s files laid out at the top, and CD 2 or a copy of it.
+  Names match in any letter case, folders' too.
 - **Its icon** is `Bond.exe`'s, from its resource section, which
   SafeDisc leaves plain; engine.dll's serves a copy without `Bond.exe`.
 
@@ -186,27 +211,50 @@ of its own:
 
 - **Where it looks:** the folder chosen (or a file's folder), the
   folders directly in it, then the `.iso` and cue-sheet images in any of
-  them. So the install and CD 2 can sit side by side.
+  them, for a part no folder gave. So the install or CD 1, and CD 2, can
+  sit side by side. A path that isn't there gives nothing, even beside
+  the install or inside it.
 - **The install** is a folder Reluva recognises. It's copied whole
   except SafeDisc's four files, `UNWISE.EXE`, `INSTALL.LOG`, and
   everything in `EA Support/` but its `readme.txt`, which stays at the
-  same path. The unused DLLs and `msvcrt.dll` are copied too. A second install adds
-  only the files the first lacks, and the release is the first's.
+  same path. The unused DLLs and `msvcrt.dll` are copied too. A second
+  install, or CD 1 beside it, adds only the files the first lacks, and
+  the release is the first's.
+- **CD 1:**
+  - **Found** as a folder whose `Nightfire/` Reluva recognises as the
+    game, with `setup.exe` or `Support/EA Support/readme.txt` beside it,
+    which tells it from the folder an install named `Nightfire` is in;
+    or as an image whose `Nightfire/` holds the game, read by its Joliet
+    names. Its `Nightfire/` chosen on its own is taken as an install,
+    without the readme.
+  - **Taken:** only the game's folder and the readme. Everything below
+    `Nightfire/`, at the same path (an image's files by their sectors),
+    and `Support/EA Support/readme.txt` as `EA Support/readme.txt`, where
+    Manual and Documents finds it.
+  - **Left:** everything else a copy of the disc may hold: the setup and
+    its DLL, the rest of `Support/`, the autorun and SafeDisc files, and
+    any other folder.
+  - **The release** is detection's, on a copy of the files and on an
+    image alike, whose files' first 5,000 bytes are read off it. With no
+    `Bond.exe`, the library's icon is `engine.dll`'s.
 - **CD 2,** as a copy of its files or as an image read by its Joliet
   names, gives each mission movie the plan lacks, into `bond/movies/`
   spelled as the install spells it. Its SafeDisc, autorun and icon files
-  are left. The folder an install named `Nightfire` sits in isn't taken
-  for CD 2: its `Nightfire/bond/` has the archive beside the movies.
-- **Without the install** the plan is incomplete, and says to install
-  the game with its own setup and add that folder: Reluva doesn't install
-  from the CDs. When the install is found but nothing of its `bond/`
+  are left. Neither CD 1 nor the folder an install named `Nightfire`
+  sits in is taken for CD 2: their `Nightfire/bond/` has the archive
+  beside the movies.
+- **Without the install or CD 1** the plan is incomplete, and says to
+  add one; it says it holds CD 2's mission movies only when it holds
+  some. When the install or CD 1 is found but nothing of its `bond/`
   could be read (`engine.dll` is in the plan, the archive isn't), the
   plan says the game's `bond` folder couldn't be read, rather than
-  asking for the install again, and is incomplete.
-  *Add CD 2 or Installed Game...* adds the other part; anything that is
-  neither is refused, and so is a part already in the plan.
-- **An `.mds` and `.mdf` pair** isn't taken, from its folder or as the
-  file: Reluva reads `.iso` and cue-sheet images only
+  asking for the game again, and is incomplete. A plan without all the
+  mission movies says how many are missing, and that they're on CD 2.
+  *Add CD 1 or Installed Game...*, or *Add CD 2...*, adds the part the
+  plan lacks, and a complete plan offers neither; anything that is none
+  of the three is refused, and so is a part already in the plan.
+- **An `.mds` and `.mdf` pair,** of either CD, isn't taken, from its
+  folder or as the file: Reluva reads `.iso` and cue-sheet images only
   ([cd-images.md](../../../common/cd-images.md)).
 - **Saves** aren't brought, as the install holds none.
 
@@ -234,7 +282,8 @@ folder Reluva keeps for the game ([PLAN.md](../PLAN.md#phases)).
 
 - **Where the facts come from:**
   - listings, sizes and hashes of a retail 1.0 install's files and of
-    disc 2's image, and a walk of every entry of the install's archive;
+    an image of each disc, and a walk of every entry of the install's
+    archive;
   - the readme, `EA Support/readme.txt`;
   - engine.dll's, game.dll's and RenderD3D.dll's code, at the addresses
     given (at the modules' preferred bases), and every module's import
@@ -246,10 +295,14 @@ folder Reluva keeps for the game ([PLAN.md](../PLAN.md#phases)).
   - `reluva --hash` gives the table's hashes, and `reluva --detect`
     recognises the install as the 1.0 release, opening only its four
     files;
-  - disc 2's movies were compared byte for byte with the install's;
+  - disc 2's movies, and disc 1's `Nightfire/` and `EA Support/`, were
+    compared byte for byte with the install's;
   - `reluva-tool import` planned the install alone, a copy without its
     mission movies, and that copy with disc 2's files and with its image
-    read as an `.iso`, whose 35 movies came out byte for byte;
+    read as an `.iso`, whose 35 movies came out byte for byte; then a
+    copy of disc 1's files, and its image read as an `.iso`, alone and
+    with disc 2's files or image: the 75 files of its `Nightfire/` and
+    the readme, as the 1.0 release, and with disc 2 its 35 movies;
   - `nightfire.unit.detection`, `nightfire.unit.import` and
     `nightfire.engine` test the rules in [In Reluva](#in-reluva) on
     made-up files ([TESTING.md](../TESTING.md)).
@@ -262,4 +315,3 @@ folder Reluva keeps for the game ([PLAN.md](../PLAN.md#phases)).
   for CD 2.
 - When game.dll rebuilds a node graph, and what makes RenderD3D.dll
   write `hwinfo.txt`.
-- What disc 1 holds, and how.

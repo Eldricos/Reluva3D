@@ -8,8 +8,8 @@ are written, each with its source. How the notes were made is in
 made their counts are in
 [tools/nightfire-re/](../../../../tools/nightfire-re/README.md).
 
-They come from a retail 1.0 English install, disc 2's image and both
-discs' descriptors: the plain modules read in their disassembly, and every
+They come from a retail 1.0 English install, an image of each disc and
+both discs' descriptors: the plain modules read in their disassembly, and every
 file of each kind surveyed. **Nothing of the game has been run**: no
 module, no installer, under Reluva or Windows. The notes rest on no more
 of `Bond.exe`, which SafeDisc wraps, than its PE headers, its icon, its
@@ -50,4 +50,4 @@ engine's source.
 | [bsp.md](bsp.md) | The BSP version 42 maps: header, lumps and records, the lightmap size rule, visibility, the entity lump, and what the maps name |
 | [formats.md](formats.md) | Every other format: models (what is known), PNG, sprites, materials and shaders, sounds and lip-sync marks, music, the text files, node graphs and waypoints, movies |
 | [emulator-imports.md](emulator-imports.md) | Every import checked against Reluva's x86 stand-ins, and what else the game needs of the emulator |
-| [discs-and-install.md](discs-and-install.md) | The install's parts, the signatures, the discs' descriptors and disc 2's file system, later releases |
+| [discs-and-install.md](discs-and-install.md) | The install's parts, the signatures, the discs' descriptors and file systems, later releases |

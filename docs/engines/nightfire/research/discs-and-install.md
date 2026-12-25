@@ -3,7 +3,7 @@
 > **Working notes**, kept as they were written; not a reference page. See
 > [README.md](README.md).
 
-From a retail 1.0 English install, disc 2's image and both discs'
+From a retail 1.0 English install, an image of each disc and both discs'
 descriptors, with `signatures.py`, `mds_dump.py` and `iso_list.py`.
 SafeDisc's files are known here by name, size and hash only.
 
@@ -65,18 +65,20 @@ SafeDisc's files, by name, size and hash only:
 | `00000000.256` | `daf536cb743ec015882397ea4097996b` | 921,656 | `4218a976da3b14459281df262a594ed6` |
 | disc 2's `00000001.TMP` | `2199535d195008f719ede4b714910f54` | 2,048 | the same |
 | disc 2's `00000002.TMP` | `6bf95a48f366bdf8af3a198c7b723c77` | 317,440 | `9d08683dfdf718e66583c7dfa474b855` |
+| disc 1's `00000001.TMP` | `a45c09ec68f3beb199f7edb72cabb912` | 2,048 | the same |
+| disc 1's `00000002.TMP` | `6bf95a48f366bdf8af3a198c7b723c77` | 317,440 | `9d08683dfdf718e66583c7dfa474b855`, disc 2's |
 
 ## The discs' descriptors
 
-Both discs came as Alcohol 120% descriptors (`.mds`, 496 bytes each);
-disc 2 also as its image. The layout follows a public description of the
+Both discs came as Alcohol 120% descriptors (`.mds`, 496 bytes each),
+each with its image. The layout follows a public description of the
 format, the comments in `src/mds.rs` of the iso9660-forensic crate,
 version 0.4.0 (MIT), which restate libmirage's image-mds
 (GPL-2.0-or-later); it was read in December 2026, only as a guide
 ([REVERSE_ENGINEERING.md](../REVERSE_ENGINEERING.md#sources)), and
 checked on both files: each lead-out converts to its session's end, and
-disc 2's track length × 2048 is its image's size exactly *(confirmed for
-these two)*.
+each disc's track length × 2048 is its image's size exactly *(confirmed
+for these two)*.
 
 Disc 2's descriptor, as an example:
 
@@ -101,8 +103,7 @@ Disc 1's descriptor has the same values except its lengths, which are
 its image's. So each image is one Mode 1 data track of bare 2048-byte
 sectors from byte 0: in effect an ISO. Neither descriptor keeps
 subchannel, DPM or BCA data, so nothing of SafeDisc's physical marks is
-in them, and they can't identify the retail disc *(inferred)*. Disc 1's
-image wasn't available, so its file system is unknown.
+in them, and they can't identify the retail disc *(inferred)*.
 
 ## Disc 2's file system
 
@@ -128,10 +129,39 @@ The disc mirrors the install's own folders, so setup copies the movies
 straight off it *(inferred)*; `Bond.exe`'s strings point to it asking for
 disc 2 when they aren't installed (see [modules.md](modules.md)).
 
-**What disc 1 must hold** *(inferred, from sizes)*: setup, DirectX 8.1 and
-every installed file disc 2 lacks, 568,789,417 bytes. The mission movies
-(629 MB) can't fit on one CD beside them, so an install that left them on
-the disc needs disc 2 to play them.
+## Disc 1's file system
+
+From an image of disc 1. As on disc 2, the primary volume descriptor is
+at sectors 16 and 17, Joliet at 18 and the terminator at 19. The folders
+the import reads (`Nightfire/`, `Support/EA Support/`) and `setup.exe`
+beside them are taken to be the pressed disc's, as their files match a
+retail 1.0 install's *(inferred)*.
+
+| Folder | Files | Bytes |
+|---|---:|---:|
+| `Nightfire/`: the 16 loose modules and `gamespy.ico`, the two game DLLs, `bond/assets.007`, 6 front-end movies, 49 music tracks | 75 | 564,342,790 |
+| `Support/`: 3 loose files, `DirectX81b/` (9), `EA Support/` (8) | 20 | 35,094,232 |
+| The top: `setup.exe`, `wisemutx.dll`, the two `.TMP` files, `autorun.inf`, `bond.ico` | 6 | 27,384,630 |
+
+- **`Nightfire/`** is the install's own layout: each of its 75 files is
+  byte for byte the install's file at the same path *(confirmed, every
+  file's MD5)*. It has no `Bond.exe`, no SafeDisc file, no uninstaller
+  or log, no `EA Support/` and no mission movie.
+- **`Support/EA Support/`** has the install's 8 files, byte for byte; the
+  readme's MD5 is `1eed5b35c0e4df7d3f4e092d5585ebe8`, as above
+  *(confirmed)*.
+- **`setup.exe`** (27,020,803 bytes) is the Wise setup, beside Wise's
+  `wisemutx.dll` (40,960 bytes), and installs `Bond.exe` and SafeDisc's
+  four files, which the install has and the disc's game folder doesn't
+  *(inferred)*.
+- **The `.TMP` files** are SafeDisc's, as on disc 2 (above):
+  `00000002.TMP` is disc 2's, byte for byte, and `00000001.TMP` differs.
+  `autorun.inf` is 117 bytes, and `bond.ico` is disc 2's.
+
+So disc 1's `Nightfire/` and readme, with disc 2's movies, make every
+file Reluva needs without running the setup. The mission movies (629 MB)
+couldn't fit on disc 1 beside the rest, so an install that left them on
+disc 2 needs disc 2 to play them.
 
 ## Later releases
 

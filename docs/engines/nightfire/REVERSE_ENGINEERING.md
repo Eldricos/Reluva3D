@@ -13,8 +13,8 @@ extended. The facts themselves are on their pages, each with its source.
 
 ## Sources
 
-- **The game's files:** a retail 1.0 English install, disc 2's image, and
-  both discs' Alcohol 120% descriptors. Disc 1's image wasn't available.
+- **The game's files:** a retail 1.0 English install, an image of each
+  disc, and both discs' Alcohol 120% descriptors.
   Nothing else is used for research, checksums or tests: no cracked,
   no-CD or rebuilt `Bond.exe`, no unofficial patch, no community rebuild of
   the modules. Only the official patch 1.1 may join it, once a player
@@ -84,9 +84,9 @@ extended. The facts themselves are on their pages, each with its source.
 - **The original running:** not used yet. SafeDisc 2 won't run on current
   Windows, so recordings need an older machine or a Windows XP virtual
   machine where it still does.
-- **Privacy:** these pages say "a retail 1.0 install" and "disc 2's image";
-  they never name the owner's files, storage or account, and never quote
-  the installer's log.
+- **Privacy:** these pages say "a retail 1.0 install", "an image of disc
+  1" and "disc 2's image"; they never name the owner's files, storage or
+  account, and never quote the installer's log.
 
 ## Methods
 
