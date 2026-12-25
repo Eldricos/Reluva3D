@@ -7,6 +7,7 @@
 #include "common/system.h"
 #include "engines/cluemd/formats/program_data.h"
 #include "engines/cluemd/render/canvas.h"
+#include "engines/cluemd/ui/bell.h"
 
 #include <array>
 #include <cstdint>
@@ -44,7 +45,7 @@ constexpr uint64_t frames(int count) {
     return uint64_t(count) * 1000 / 60;
 }
 
-/** The game's screen with the pointer over it, and the player's mouse, keyboard and controller. */
+/** The game's screen with the pointer over it, its bell, and the player's mouse, keyboard and controller. */
 class Stage {
 public:
     /** `system` and `data` have to outlive it; `settings` are GameTarget's. */
@@ -86,6 +87,8 @@ public:
     void setPointerShown(bool shown) { _pointerShown = shown; }
     /** Its other shape. */
     void changePointer() { _shape = _shape == kArrow ? kMagnifyingGlass : kArrow; }
+    /** Rings the computer's bell. The game goes on meanwhile. */
+    void ring() { _bell.ring(); }
     /** Whether letters are typed, rather than keys pressed. */
     void setTyping(bool typing);
 
@@ -94,6 +97,7 @@ private:
 
     System &_system;
     const std::array<Surface, kPointerShapes> &_pointers;
+    Bell _bell;
     input::AdventurePointer _source;
     bool _keysBound = false;
     std::deque<Input> _inputs;

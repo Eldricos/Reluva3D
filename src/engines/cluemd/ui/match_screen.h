@@ -48,7 +48,7 @@ private:
     Outcome answer(const Theory &theory);
     Outcome accuse();
     /** Shows that something can't be chosen. */
-    Outcome refuse() { return _view.flash(4); }
+    Outcome refuse();
     Outcome waitForDone();
     /** Whether they'd rather stop behind whoever is in the way of the last step. */
     bool stopsBehind();

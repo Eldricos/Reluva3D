@@ -24,7 +24,12 @@ None yet.
 
 ## Guessed
 
-None yet.
+- **How the bell sounds:** a square wave of 896 Hz for half a second
+  ([interface.md](systems/interface.md#the-bell)). The computer's own program
+  makes it, not the game. 896 Hz is what
+  [notes on the PC's timer](https://ic.unicamp.br/~celio/mc404s2-03/8253timer.html)
+  have the speaker at; no source we can use gives the length. DOSBox 0.74-3
+  makes no sound for it. A recording of a PC of the time would settle both.
 
 ## Settled
 

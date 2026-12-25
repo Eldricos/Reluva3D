@@ -82,9 +82,10 @@ weapons at ds:2fa4, rooms at ds:2fac *(inferred)*.
 - **Time:** the PC's 18.2 ticks a second, counted at 0ca8:067d into
   0f01:00e4 *(from the code)*.
 - **Sound:** DOS's bell, by int 21h with AH 2 and DL 7. Nothing in the code
-  makes any other *(from the code)*.
-- **The printer**, by int 17h, for *Print Note* and *Print Game* *(from the
-  code)*.
+  makes any other *(from the code)*
+  ([interface.md](../systems/interface.md#the-bell)).
+- **The printer**, by int 17h, for *Print Note* and *Print Game*
+  ([printing.md](../systems/printing.md)).
 - **No copy protection** was met in play or seen in the programs' text.
 
 ## The random numbers

@@ -71,6 +71,18 @@ What each does, from 00a4:0162:
 | | Pointer | Changes the pointer's shape |
 | Play | Accuse, Show Notes, Show Cards, Auto Reply | For a player's turn ([playing.md](playing.md#accusing)) |
 
+### The bell
+
+The only sound the game makes (0119:0032): the computer's bell, by DOS (int 21h
+with AH 2 and DL 7), when something on the board that can't be chosen is
+clicked in a game. That's while the way is chosen, and while it's offered to
+suggest (04b9:0c72, 04b9:0cd0, 04b9:0e1d, 04b9:114f). The program asks for
+other sounds too, by number, but this version has none of them. *Sounds*
+turns it off.
+
+It's the computer's own program that makes the tone, so it can differ from one
+to another. The game waits for it to end.
+
 ### The alerts
 
 Written as `[icon][line|line][button|button]`, as in GEM, though the icon

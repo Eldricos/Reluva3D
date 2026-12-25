@@ -36,7 +36,9 @@ which this doesn't run.
   Reluva its ([saves.md](formats/saves.md)).
 - *Print Note* and *Print Game* write text files
   ([printing.md](systems/printing.md)).
-- There's no sound yet. What comes next: [PLAN.md](PLAN.md).
+- The computer's bell, the only sound there is, rings when something that
+  can't be chosen is clicked.
+- What comes next: [PLAN.md](PLAN.md).
 
 ## Using it
 

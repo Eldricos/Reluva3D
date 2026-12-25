@@ -68,7 +68,8 @@ The player clicks each step of the way, then the dice, to walk it:
 - **Anybody can be passed,** but not stopped on. So the last step can't be to a
   square with somebody on it (04b9:0453), nor can the way end there. In a room
   there's space for all.
-- **Any other click** on the board only makes the token flash.
+- **Any other click** on the board only makes the token flash, after the
+  [bell](interface.md#the-bell).
 - **Walking** takes 12 or 13 frames a step, and leaves smaller dots behind.
 
 What ends or stops it:

@@ -4,7 +4,8 @@
 #pragma once
 
 // A made-up player for tests: a System that gives one step at each look, an
-// event or a look at the screen, and events to give it.
+// event or a look at the screen, and keeps what's played to be heard; and
+// events to give it.
 
 #include "common/events.h"
 #include "common/headless_system.h"
@@ -79,10 +80,27 @@ public:
         }
         return true;
     }
+    Error startAudio(AudioCallback callback) override {
+        _audio = std::move(callback);
+        return Error::success();
+    }
+    void stopAudio() override { _audio = nullptr; }
+    /** What's played in the next so many milliseconds, on the left. */
+    std::vector<int16_t> hear(int ms) const {
+        std::vector<int16_t> left;
+        if (!_audio)
+            return left;
+        std::vector<int16_t> both(size_t(audioRate()) * size_t(ms) / 1000 * 2);
+        _audio(both.data(), int(both.size() / 2));
+        for (size_t i = 0; i < both.size(); i += 2)
+            left.push_back(both[i]);
+        return left;
+    }
     /** Whether every step was taken, if only in part. */
     bool done() const { return _next + (_part ? 1 : 0) == steps.size(); }
 
 private:
+    AudioCallback _audio;
     Surface _shown;
     size_t _next = 0;
     size_t _part = 0; // of the next step's events

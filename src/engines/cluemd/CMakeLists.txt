@@ -22,6 +22,7 @@ reluva_add_engine(cluemd
         game/walk.cpp
         render/canvas.cpp
         ui/alert.cpp
+        ui/bell.cpp
         ui/board_view.cpp
         ui/card_play.cpp
         ui/card_table.cpp

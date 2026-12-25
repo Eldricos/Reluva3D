@@ -122,6 +122,32 @@ void testMoving(const std::filesystem::path &tmp) {
     CHECK(table.match.seats[0].place == 129 && table.match.current == 1 && table.match.history.empty());
 }
 
+// The bell, for what can't be chosen, while Sounds is ticked.
+void testBell(const std::filesystem::path &tmp) {
+    Table table(tmp);
+    const auto rings = [&](bool wanted) {
+        return test::Step([&table, wanted](const Surface &) {
+            const std::vector<int16_t> heard = table.system.hear(1000);
+            int waves = 0;
+            for (size_t i = 1; i < heard.size(); ++i)
+                waves += heard[i - 1] <= 0 && heard[i] > 0;
+            std::printf("%zu %d %d\n", heard.size(), waves, heard.empty() ? 0 : heard[100]);
+            CHECK(!heard.empty() && (wanted ? waves > 440 && waves < 456 : waves == 0)); // half a second of 896 Hz
+        });
+    };
+    const auto tick = [&](bool sounds) {
+        return test::Step(
+            [&table, sounds](const Surface &) { table.desk.menus().setTicked(Command::kSounds, sounds); });
+    };
+    table.play({tap(key::kReturn), pause(5), square(120), rings(false), square(130), rings(true), pause(1),
+                rings(false), tick(false), square(130), rings(false), pause(1), tick(true), square(130), rings(true),
+                test::leave()});
+
+    test::Rig quiet(tmp, {{"master_volume", "0"}});
+    quiet.stage.ring();
+    CHECK(std::ranges::count(quiet.system.hear(100), 0) == 2205);
+}
+
 void testSuggesting(const std::filesystem::path &tmp) {
     Table table(tmp);
     table.match.seats[0].place = 122;
@@ -353,6 +379,7 @@ static const test::Suite kSuite("cluemd.unit.turns", {
                                                          {"nobody answers", testNobodyAnswers},
                                                          {"snooping", testSnooping},
                                                          {"accusing", testAccusing},
+                                                         {"bell", testBell},
                                                          {"notes and cards", testNotesAndCards},
                                                          {"stopping behind", testStoppingBehind},
                                                          {"computers", testComputers},

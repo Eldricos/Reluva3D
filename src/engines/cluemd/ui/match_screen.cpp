@@ -173,6 +173,13 @@ Outcome MatchScreen::chooseWay() {
     }
 }
 
+// The original's bell holds it up: the token flashes only once it's over.
+Outcome MatchScreen::refuse() {
+    if (_desk.menus().ticked(Command::kSounds))
+        _desk.stage().ring();
+    return _view.flash(4);
+}
+
 Outcome MatchScreen::walkOn() {
     Walk &walk = _match.walk;
     while (walk.pending()) {

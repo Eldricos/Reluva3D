@@ -74,8 +74,8 @@ commit or more on `engine/cluemd-new-engine`.
    - *Print Note* and *Print Game* write a text file, as today's computers
      have no printer port. The game's end asks about it too (done,
      [printing.md](systems/printing.md)).
-   - The bell, and *Sounds*; the CGA look, and the picture as tall
-     as a monitor of the time showed it.
+   - The bell, and *Sounds* (done, [interface.md](systems/interface.md#the-bell)).
+   - The CGA look, and the picture as tall as a monitor of the time showed it.
 7. **The launcher, and a playthrough.**
    - Whatever is left of [its checklist](#the-launcher), the basic engine
      test and the game-files test in full.
