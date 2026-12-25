@@ -39,7 +39,7 @@ Error readWiseInstaller(const std::filesystem::path &file, std::vector<WiseStrea
         return Error::fail("Couldn't read " + file.string());
     // A Windows program (MZ, then PE), its sections' end the start of
     // what's appended; the program Wise's (it names its WiseMain).
-    const uint32_t pe = le32(d, 0x3c);
+    const size_t pe = le32(d, 0x3c);
     if (d.size() < 64 || d[0] != 'M' || d[1] != 'Z' || pe + 24 > d.size() || std::memcmp(&d[pe], "PE\0\0", 4) != 0)
         return Error::fail(file.filename().string() + " isn't a Windows program");
     const size_t sections = size_t(d[pe + 6] | d[pe + 7] << 8);

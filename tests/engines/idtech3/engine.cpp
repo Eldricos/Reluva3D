@@ -320,7 +320,7 @@ void play(const SearchSet &set, Record &rec) {
     rec.add("play.player",
             std::to_string(int(where[0])) + " " + std::to_string(int(where[1])) + " " + std::to_string(int(where[2])));
     std::string announced = "no";
-    for (const std::string &c : client.serverCommands())
+    for (const std::string &c : client.serverCommands().texts())
         if (c.find("entered the game") != std::string::npos)
             announced = "yes";
     rec.add("play.announced", announced);

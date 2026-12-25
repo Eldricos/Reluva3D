@@ -219,7 +219,7 @@ void Win32Process::addRegistryStandIns() {
         if (!k || !c.valid(c.arg(4), c.arg(5)))
             return kErrorInvalidHandle;
         const std::string name = c.arg(1) ? c.string(c.arg(1)) : std::string();
-        const uint8_t *p = c.memory().data() + c.arg(4);
+        const uint8_t *p = c.bytes() + c.arg(4);
         const std::string path = k->path;
         setRegistryValue(path, name, c.arg(3), std::vector<uint8_t>(p, p + c.arg(5)));
         if (registryWritten)

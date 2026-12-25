@@ -262,6 +262,9 @@ using namespace rm;
 
 Direct3DRM::~Direct3DRM() {
     _s->closing = true;
+    // Those the program attached to one another would hold each other for good.
+    for (const auto &interpolator : _s->every<Interpolator>())
+        interpolator->attached.clear();
 }
 
 Direct3DRM::Direct3DRM(Win32Process &process, DirectX &directX) : _s(std::make_unique<State>(process, directX)) {

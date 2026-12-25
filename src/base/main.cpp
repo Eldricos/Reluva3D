@@ -296,7 +296,11 @@ int main(int argc, char **argv) {
         Error err;
         {
             PresenceScope activity{presence};
-            err = engine->run();
+            try {
+                err = engine->run();
+            } catch (const std::exception &e) { // so the settings are saved, and the launcher says why
+                err = Error::fail(std::string("The game stopped: ") + e.what());
+            }
         }
         // Remember successful automatic selections without turning them into
         // explicit assignments. An absent device still permits fallback.

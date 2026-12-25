@@ -306,7 +306,10 @@ static void testCgameHost(const std::filesystem::path &tmp) {
     CHECK(!cgame.call(28, {2}, r) && r == 12 * 1000 + 2);
     CHECK(cgame.snapshotRequests().size() == 2 && cgame.snapshotRequests()[1].first == 1);
     // Server commands, split into words.
-    cgame.setServerCommands({"print \"Reluva entered the game\n\"", "cs 544 \"n\\Reluva\""});
+    ef::ServerCommands commands;
+    commands.push("print \"Reluva entered the game\n\"");
+    commands.push("cs 544 \"n\\Reluva\"");
+    cgame.setServerCommands(commands);
     CHECK(!cgame.call(29, {1, 1}, r) && r == 2000 + 'R');
     CHECK(!cgame.call(29, {2, 0}, r) && r == 3000 + 'c');
     CHECK(!cgame.call(29, {3, 0}, r) && r == -1);

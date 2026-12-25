@@ -300,7 +300,7 @@ Error decodeFilmSound(const FilmInfo &info, const std::vector<uint8_t> &bytes, c
         const uint32_t size = be32(bytes, c.at);
         const uint32_t track = be32(bytes, c.at + 4);
         const auto frame = int32_t(be32(bytes, c.at + 8));
-        if (track >= count || 12 + size > c.size)
+        if (track >= count || size > c.size - 12)
             return Error::fail("The film's sound chunk is for no track, or cut short");
         if (open[track] < 0) {
             if (frame < 0 || size_t(frame) >= times.size())

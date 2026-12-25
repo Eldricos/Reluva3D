@@ -76,7 +76,7 @@ struct PlaySound::State {
     static std::vector<uint8_t> bytes(Cpu &c, uint32_t at, uint32_t size) {
         if (!at || !c.valid(at, size))
             return {};
-        const uint8_t *from = c.memory().data() + at;
+        const uint8_t *from = c.bytes() + at;
         return {from, from + size};
     }
 

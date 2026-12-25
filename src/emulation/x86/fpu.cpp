@@ -15,6 +15,10 @@
 #include <cstring>
 #include <limits>
 
+#if defined(__x86_64__) || defined(_M_X64)
+#include <emmintrin.h>
+#endif
+
 namespace reluva::x86 {
 
 namespace {
@@ -165,6 +169,35 @@ int64_t toInteger(double v, int bits) {
 }
 
 } // namespace
+
+int64_t Cpu::fpuInteger(int bits) {
+    const double v = st(0);
+#if defined(__x86_64__) || defined(_M_X64)
+    // As the host converts: INT64_MIN for what doesn't fit 64 bits.
+    const __m128d value = _mm_set_sd(v);
+    const unsigned mode = (fpu.control >> 10) & 3u;
+    int64_t i = mode == 0 ? _mm_cvtsd_si64(value) : _mm_cvttsd_si64(value);
+    if (i != INT64_MIN) {
+        if (mode == 1 && double(i) > v)
+            --i; // down
+        else if (mode == 2 && double(i) < v)
+            ++i; // up
+    }
+    if (bits < 64) {
+        const int64_t limit = int64_t(1) << (bits - 1);
+        if (i < -limit || i >= limit)
+            return -limit;
+    }
+    return i;
+#else
+    return toInteger(roundByMode(v, fpu.control), bits);
+#endif
+}
+
+int64_t Cpu::fpuInteger64() {
+    const bool exact = ((fpu.exactValid >> fpu.top) & 1) && double(fpu.exact[fpu.top]) == st(0);
+    return exact ? fpu.exact[fpu.top] : fpuInteger(64);
+}
 
 void Cpu::x87(uint8_t op) {
     decodeModrm();
@@ -332,10 +365,10 @@ void Cpu::x87(uint8_t op) {
                 fpuPop();
                 return;
             case 2:
-                store(a, uint32_t(toInteger(roundByMode(st(0), fpu.control), 32)), 4);
+                store(a, uint32_t(fpuInteger(32)), 4);
                 return;
             case 3:
-                store(a, uint32_t(toInteger(roundByMode(st(0), fpu.control), 32)), 4);
+                store(a, uint32_t(fpuInteger(32)), 4);
                 fpuPop();
                 return;
             case 5: { // FLD m80: the mantissa kept whole, for MMX
@@ -430,10 +463,10 @@ void Cpu::x87(uint8_t op) {
                 fpuPop();
                 return;
             case 2:
-                store16(toInteger(roundByMode(st(0), fpu.control), 16));
+                store16(fpuInteger(16));
                 return;
             case 3:
-                store16(toInteger(roundByMode(st(0), fpu.control), 16));
+                store16(fpuInteger(16));
                 fpuPop();
                 return;
             case 5: { // FILD m64: exactly, besides the double
@@ -443,13 +476,10 @@ void Cpu::x87(uint8_t op) {
                 fpu.exactValid |= uint8_t(1u << fpu.top);
                 return;
             }
-            case 7: { // FISTP m64: the exact integer if st(0) still is it
-                const bool exact = ((fpu.exactValid >> fpu.top) & 1) && double(fpu.exact[fpu.top]) == st(0);
-                store64(exact ? uint64_t(fpu.exact[fpu.top])
-                              : uint64_t(toInteger(roundByMode(st(0), fpu.control), 64)));
+            case 7: // FISTP m64
+                store64(uint64_t(fpuInteger64()));
                 fpuPop();
                 return;
-            }
             }
             break;
         }

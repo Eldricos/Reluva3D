@@ -12,7 +12,9 @@
 #include "common/zip.h"
 
 #include <algorithm>
+#include <filesystem>
 #include <fstream>
+#include <system_error>
 
 namespace reluva {
 
@@ -23,6 +25,7 @@ constexpr size_t kCommonHeader = 0x14;      // a header's and every volume's
 constexpr size_t kFileEntry = 0x57;
 constexpr size_t kGroupSlots = 71; // the cab descriptor's table of group lists
 constexpr uint64_t kChunk = 0x8000;
+constexpr uint64_t kMostDeflated = 1032; // times smaller deflate can make anything
 
 struct Bytes {
     const std::vector<uint8_t> &d;
@@ -244,10 +247,13 @@ Error extractInstallShieldFile(const InstallShieldCabinet &cabinet, size_t index
     if (!pieces(cabinet, index, parts, missing))
         return Error::fail(named.path + " needs " + cabinet.volumeName(int(missing)));
     std::vector<uint8_t> packed;
-    packed.reserve(size_t(f.packedSize));
     for (const Piece &p : parts) {
         std::ifstream in(cabinet.volumes[p.volume].path, std::ios::binary);
         const size_t at = packed.size();
+        std::error_code ec;
+        if (const uint64_t held = std::filesystem::file_size(cabinet.volumes[p.volume].path, ec);
+            ec || p.size > held || p.offset > held - p.size)
+            return Error::fail("Couldn't read " + named.path + " from " + cabinet.volumes[p.volume].path.string());
         packed.resize(at + size_t(p.size));
         if (!in.seekg(std::streamoff(p.offset)) ||
             !in.read(reinterpret_cast<char *>(packed.data() + at), std::streamsize(p.size)))
@@ -258,7 +264,7 @@ Error extractInstallShieldFile(const InstallShieldCabinet &cabinet, size_t index
     } else {
         // Chunks of 32 KiB unpacked (the last the rest), each a 16-bit
         // length and a deflate stream of its own.
-        out.reserve(size_t(f.size));
+        out.reserve(size_t(std::min<uint64_t>(f.size, uint64_t(packed.size()) * kMostDeflated)));
         std::vector<uint8_t> chunk;
         for (size_t at = 0; at < packed.size();) {
             const size_t length = at + 2 <= packed.size() ? packed[at] | size_t(packed[at + 1]) << 8 : 0;

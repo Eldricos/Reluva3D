@@ -269,7 +269,7 @@ void Crt7::addFiles() {
         std::fseek(f, 0, SEEK_CUR); // between writing and reading
         const uint32_t count = cpu.arg(2);
         if (!descriptors[cpu.arg(0)].isText)
-            return uint32_t(std::fread(s->ptr(cpu.arg(1)), 1, count, f));
+            return uint32_t(std::fread(s->writing(cpu.arg(1), count), 1, count, f));
         uint32_t n = 0;
         for (int ch; n < count && (ch = std::fgetc(f)) != EOF; ++n) {
             if (ch == '\r') {
@@ -287,7 +287,7 @@ void Crt7::addFiles() {
         const uint32_t count = cpu.arg(2);
         if (!cpu.valid(cpu.arg(1), count))
             return kCrtEof;
-        std::string out(s->ptr(cpu.arg(1)), count);
+        std::string out(s->reading(cpu.arg(1)), count);
         if (cpu.arg(0) < 3 && !descriptors[cpu.arg(0)].handle)
             return s->output(s->iob + kCrtFileSize * cpu.arg(0), out) ? count : kCrtEof;
         std::FILE *f = hostOf(cpu.arg(0));

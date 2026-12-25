@@ -13,9 +13,14 @@
 #include "tests/common/com_program.h"
 #include "tests/support/test.h"
 
+#include <algorithm>
+#include <array>
+#include <bit>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
+#include <iterator>
+#include <random>
 #include <string>
 #include <vector>
 
@@ -222,6 +227,132 @@ void testClipLists() {
     CHECK(d.call(clipper, "SetClipList", {0, 0}) == 0);
     d.fill(surface, 0x001f);
     CHECK(d.at(surface, 12, 3) == 0x001f);
+}
+
+// Copies between the formats, stretched, keyed and past the edges: each
+// pixel worked out by itself here.
+void testCopies() {
+    struct Format {
+        uint32_t flags; // 0x20 palettized, 0x40 RGB, 1 alpha
+        uint32_t bits;
+        std::array<uint32_t, 4> masks; // r, g, b, a
+    };
+    const Format formats[] = {{0x60, 8, {}},
+                              {0x40, 16, {0xf800, 0x07e0, 0x001f, 0}},
+                              {0x41, 16, {0x7c00, 0x03e0, 0x001f, 0x8000}},
+                              {0x40, 24, {0xff0000, 0xff00, 0xff, 0}},
+                              {0x41, 32, {0xff0000, 0xff00, 0xff, 0xff000000u}}};
+    constexpr int kWidth = 24;
+    constexpr int kHeight = 18;
+    Display d;
+    std::array<uint32_t, 256> palette{};
+    const uint32_t entries = d.memory(1024);
+    for (uint32_t i = 0; i < 256; ++i) {
+        const uint32_t r = i * 7 & 255;
+        const uint32_t g = i * 31 & 255;
+        const uint32_t b = i ^ 0x5a;
+        palette[i] = 0xff000000u | r << 16 | g << 8 | b;
+        d.cpu.write32(entries + 4 * i, r | g << 8 | b << 16);
+    }
+    CHECK(d.call(d.dd, "CreatePalette", {0x44, entries, d.out, 0}) == 0);
+    const uint32_t colours = d.cpu.read32(d.out);
+
+    struct Made {
+        uint32_t surface = 0;
+        uint32_t memory = 0;
+        uint32_t pitch = 0;
+    };
+    const auto make = [&](const Format &f) {
+        const uint32_t desc = d.description(0x1000, 0x840, kWidth, kHeight);
+        const uint32_t values[8] = {32, f.flags, 0, f.bits, f.masks[0], f.masks[1], f.masks[2], f.masks[3]};
+        for (uint32_t i = 0; i < 8; ++i)
+            d.cpu.write32(desc + 72 + 4 * i, values[i]);
+        Made m;
+        m.surface = d.made(desc);
+        if (f.bits == 8)
+            CHECK(d.call(m.surface, "SetPalette", {colours}) == 0);
+        const uint32_t locked = d.description(0, 0, 0, 0);
+        CHECK(d.call(m.surface, "Lock", {0, locked, 1, 0}) == 0 && d.call(m.surface, "Unlock", {0}) == 0);
+        m.memory = d.cpu.read32(locked + 36), m.pitch = d.cpu.read32(locked + 16);
+        return m;
+    };
+    const auto pixel = [&](const Made &m, const Format &f, int x, int y) {
+        const uint32_t v = d.cpu.read32(m.memory + uint32_t(y) * m.pitch + uint32_t(x) * f.bits / 8);
+        return f.bits == 32 ? v : v & ((1u << f.bits) - 1);
+    };
+    const auto colour = [&](uint32_t v, const Format &f) { // as 0xAARRGGBB
+        if (f.bits == 8)
+            return palette[v];
+        uint32_t argb = f.masks[3] ? 0 : 0xff000000u;
+        for (size_t i = 0; i < 4; ++i)
+            if (const uint32_t mask = f.masks[i]) {
+                const uint32_t most = mask >> std::countr_zero(mask);
+                const uint32_t part = (v & mask) >> std::countr_zero(mask);
+                argb |= ((part * 255 + most / 2) / most) << (i == 3 ? 24 : 16 - 8 * i);
+            }
+        return argb;
+    };
+    const auto value = [&](uint32_t argb, const Format &f) {
+        uint32_t v = 0;
+        for (size_t i = 0; i < 4; ++i)
+            if (const uint32_t mask = f.masks[i]) {
+                const uint32_t part = argb >> (i == 3 ? 24 : 16 - 8 * i) & 255;
+                v |= (part >> (8 - std::popcount(mask))) << std::countr_zero(mask);
+            }
+        return f.bits == 8 ? argb & 255 : v;
+    };
+    std::mt19937 random(7);
+    const auto between = [&](int low, int high) { return low + int(random() % uint32_t(high - low + 1)); };
+    const uint32_t fx = d.memory(100);
+    d.cpu.write32(fx, 100);
+    bool right = true;
+    for (size_t from = 0; from < std::size(formats); ++from)
+        for (size_t to = 0; to < std::size(formats); ++to) {
+            const Format &f = formats[from];
+            const Format &t = formats[to];
+            const Made source = make(f);
+            const Made target = make(t);
+            for (int y = 0; y < kHeight; ++y)
+                for (uint32_t i = 0; i < source.pitch; ++i)
+                    d.cpu.write8(source.memory + uint32_t(y) * source.pitch + i, uint8_t(random()));
+            for (int n = 0; n < 12; ++n) {
+                const int sl = between(0, kWidth - 2);
+                const int st = between(0, kHeight - 2);
+                const int sr = between(sl + 1, kWidth);
+                const int sb = between(st + 1, kHeight);
+                const int tl = between(0, kWidth - 2);
+                const int tt = between(0, kHeight - 2);
+                const bool stretched = n % 3 != 0;
+                const int tr = stretched ? between(tl + 1, kWidth) : std::min(tl + sr - sl, kWidth);
+                const int tb = stretched ? between(tt + 1, kHeight) : std::min(tt + sb - st, kHeight);
+                const bool keyed = n % 2 != 0;
+                const uint32_t key = pixel(source, f, sl, st);
+                const uint32_t last = key + (keyed ? 0x1000 : 0);
+                d.cpu.write32(fx + 92, key);
+                d.cpu.write32(fx + 96, last);
+                std::vector<uint32_t> expected;
+                for (int y = 0; y < kHeight; ++y)
+                    for (int x = 0; x < kWidth; ++x) {
+                        uint32_t v = pixel(target, t, x, y);
+                        if (x >= tl && x < tr && y >= tt && y < tb) {
+                            const int sx = sl + int((x - tl + 0.5) * (double(sr - sl) / (tr - tl)));
+                            const int sy = st + int((y - tt + 0.5) * (double(sb - st) / (tb - tt)));
+                            const uint32_t s = pixel(source, f, sx, sy);
+                            if (!keyed || s < key || s > last)
+                                v = from == to ? s : value(colour(s, f), t);
+                        }
+                        expected.push_back(v);
+                    }
+                CHECK(d.call(target.surface, "Blt",
+                             {d.rectangle(uint32_t(tl), uint32_t(tt), uint32_t(tr), uint32_t(tb)), source.surface,
+                              d.rectangle(uint32_t(sl), uint32_t(st), uint32_t(sr), uint32_t(sb)),
+                              keyed ? 0x10000u : 0u, fx}) == 0);
+                for (int y = 0; y < kHeight; ++y)
+                    for (int x = 0; x < kWidth; ++x)
+                        right = right && pixel(target, t, x, y) == expected[size_t(y * kWidth + x)];
+            }
+        }
+    CHECK(right);
 }
 
 void testOverlaysAndModes() {
@@ -498,6 +629,7 @@ static const test::Suite
                {"memory", [](const std::filesystem::path &) { testMemory(); }},
                {"private data", [](const std::filesystem::path &) { testPrivateData(); }},
                {"clip lists", [](const std::filesystem::path &) { testClipLists(); }},
+               {"copies", [](const std::filesystem::path &) { testCopies(); }},
                {"overlays and modes", [](const std::filesystem::path &) { testOverlaysAndModes(); }},
                {"clip planes", [](const std::filesystem::path &) { testClipPlanes(); }},
                {"picking", [](const std::filesystem::path &) { testPicking(); }},

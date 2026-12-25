@@ -335,18 +335,6 @@ void Win32Process::addSystemStandIns() {
     };
     stdcall(k, "GetLocaleInfoA", 4, [localeInfo](Cpu &thread) { return localeInfo(thread, false); });
     stdcall(k, "GetLocaleInfoW", 4, [localeInfo](Cpu &thread) { return localeInfo(thread, true); });
-    stdcall(k, "GetLocalTime", 1, [this](Cpu &c) {
-        const uint32_t address = c.arg(0);
-        if (c.valid(address, 16)) {
-            const SystemTime time = systemTime(localTime(date()));
-            const uint16_t fields[] = {
-                uint16_t(time.year), uint16_t(time.month),  uint16_t(time.dayOfWeek), uint16_t(time.day),
-                uint16_t(time.hour), uint16_t(time.minute), uint16_t(time.second),    0};
-            for (uint32_t i = 0; i < 8; ++i)
-                c.write16(address + i * 2, fields[i]);
-        }
-        return 0u;
-    });
 
     // A Pentium II-class single processor, 4 KB pages.
     stdcall(k, "GetSystemInfo", 1, [](Cpu &c) {
@@ -576,7 +564,7 @@ void Win32Process::addSystemStandIns() {
         if (!c.valid(c.arg(1), count))
             return 0u;
         if (output)
-            output(std::string(reinterpret_cast<const char *>(c.memory().data() + c.arg(1)), count));
+            output(std::string(reinterpret_cast<const char *>(c.bytes() + c.arg(1)), count));
         if (c.arg(3) && c.valid(c.arg(3), 4))
             c.write32(c.arg(3), count);
         return 1u;

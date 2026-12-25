@@ -4,6 +4,7 @@
 #pragma once
 
 #include "engines/idtech3/eliteforce/game_host.h"
+#include "engines/idtech3/eliteforce/server_commands.h"
 #include "engines/idtech3/wire/message.h"
 #include "engines/idtech3/wire/netchan.h"
 
@@ -134,11 +135,8 @@ public:
     }
     /** Snapshots that came since the last call, oldest first. */
     std::vector<GameHost::Snapshot> takeSnapshots() { return std::move(_newSnapshots); }
-    /**
-     * The commands the server sent, by sequence from 1 (those before the
-     * game state's are empty).
-     */
-    const std::vector<std::string> &serverCommands() const { return _serverCommands; }
+    /** The commands the server sent, those after the game state's. */
+    const ServerCommands &serverCommands() const { return _serverCommands; }
     /**
      * The time to show the level at, following the server's clock as
      * the original's client does (a little behind the newest snapshot).
@@ -192,9 +190,9 @@ private:
     int32_t _gamestateMessage = 0;
     int32_t _checksumFeed = 0;
     bool _newGamestate = false;
-    std::vector<std::string> _serverCommands;
-    std::string _bigConfigstring;       // one coming in pieces (bcs0, bcs1, bcs2)
-    int32_t _serverCommandSequence = 0; // the last received
+    ServerCommands _serverCommands;
+    std::string _bigConfigstring; // one coming in pieces (bcs0, bcs1, bcs2)
+    void setConfigstring(int32_t index, std::string text);
     struct Snap {
         bool valid = false;
         int32_t message = 0;

@@ -25,6 +25,11 @@ public:
     int expr() {
         if (failed())
             return -1;
+        if (_depth >= kMostNested) {
+            fail("its expressions are nested too deeply");
+            return -1;
+        }
+        const Nested nested(_depth);
         const uint32_t start = _mem;
         const uint8_t t = u8();
         const int index = int(_code.exprs.size());
@@ -210,6 +215,17 @@ public:
     }
 
 private:
+    static constexpr int kMostNested = 256; // expressions in one another
+    struct Nested {
+        explicit Nested(int &depth) : _depth(depth) { ++_depth; }
+        ~Nested() { --_depth; }
+        Nested(const Nested &) = delete;
+        Nested &operator=(const Nested &) = delete;
+
+    private:
+        int &_depth;
+    };
+
     uint8_t u8() {
         _mem += 1;
         return _r.u8();
@@ -242,6 +258,7 @@ private:
     Reader &_r;
     Code &_code;
     uint32_t _mem = 0;
+    int _depth = 0;
     std::string _error;
 };
 
@@ -267,6 +284,8 @@ bool isScriptClass(std::string_view className) {
     return c == "const" || c == "enum" || c == "struct" || c == "function" || c == "state" || c == "class" ||
            (c.size() > 8 && c.compare(c.size() - 8, 8, "property") == 0);
 }
+
+constexpr int32_t kMostElements = 1 << 16; // of an array: UnrealScript's own are up to 2048
 
 Error readScriptObject(const Package &package, int index, ScriptObject &out) {
     out = {};
@@ -314,6 +333,8 @@ Error readScriptObject(const Package &package, int index, ScriptObject &out) {
     if (cls.size() > 8 && cls.compare(cls.size() - 8, 8, "property") == 0) {
         out.kind = ScriptObject::Kind::kProperty;
         out.arrayDim = r.i32();
+        if (out.arrayDim > kMostElements)
+            return Error::fail(what + ": an array of " + std::to_string(out.arrayDim));
         out.propertyFlags = r.u32();
         out.category = r.index();
         if (out.propertyFlags & propflag::kNet)

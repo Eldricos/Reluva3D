@@ -645,6 +645,35 @@ void testNetSealed() {
     CHECK(!bob->closed() && bob->settings().laps == 5);
 }
 
+// A full session with long names and much said: no datagram is larger than
+// a meeting server passes on, and what was said last still comes.
+void testNetLobbyFits() {
+    auto network = net::LoopbackNetwork::create();
+    std::vector<std::pair<net::Address, std::vector<uint8_t>>> wire;
+    std::vector<std::unique_ptr<NetSession>> all;
+    all.push_back(NetSession::host(std::make_unique<TapSocket>(network->open(kNetPort), wire), "Host", NetSettings{}));
+    for (int i = 1; i < int(kMaxNetPlayers); ++i)
+        all.push_back(NetSession::join(std::make_unique<TapSocket>(network->open(0), wire), {0x7f000001, kNetPort},
+                                       std::string(60, char('a' + i))));
+    uint64_t t = 1000;
+    auto run = [&](int ms) {
+        for (int i = 0; i < ms / 10; ++i) {
+            t += 10;
+            for (const auto &session : all)
+                session->update(t);
+        }
+    };
+    run(1000);
+    CHECK(all[0]->players().size() == kMaxNetPlayers);
+    for (int n = 0; n < 12; ++n) {
+        all[size_t(n) % all.size()]->say(std::string(119, 'x') + char('a' + n));
+        run(600);
+    }
+    for (const auto &session : all)
+        CHECK(!session->closed() && !session->chat().empty() && session->chat().back().text.back() == 'a' + 11);
+    CHECK(std::all_of(wire.begin(), wire.end(), [](const auto &sent) { return sent.second.size() <= 1400; }));
+}
+
 // Players' routers that pass nothing between them: only the meeting
 // server reaches either.
 static bool walledOff(const net::Address &from, const net::Address &to, size_t) {
@@ -729,6 +758,7 @@ static const reluva::test::Suite
                {"net session more", [](const std::filesystem::path &) { testNetSessionMore(); }},
                {"bots outlive the host", [](const std::filesystem::path &) { testNetBotsOutliveHost(); }},
                {"sealed", [](const std::filesystem::path &) { testNetSealed(); }},
+               {"a full lobby fits a datagram", [](const std::filesystem::path &) { testNetLobbyFits(); }},
                {"through a meeting server", [](const std::filesystem::path &) { testNetThroughMeetingServer(); }},
                {"gold game", [](const std::filesystem::path &) { testGoldGame(); }},
            });

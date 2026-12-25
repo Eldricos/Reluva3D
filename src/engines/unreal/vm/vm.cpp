@@ -15,6 +15,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <memory>
+#include <utility>
 
 namespace reluva::unreal {
 
@@ -23,30 +25,40 @@ namespace {
 // Field lists let go of, kept for the next struct value (most are a
 // vector's or rotator's three); at most so many.
 constexpr size_t kKeptFieldLists = 4096;
-std::vector<std::vector<Value> *> &keptFieldLists() {
-    thread_local std::vector<std::vector<Value> *> lists;
-    return lists;
+// Whether the thread's kept lists are gone: what's let go of after them isn't kept.
+bool &keptFieldListsOver() {
+    thread_local bool over = false;
+    return over;
+}
+struct KeptFieldLists {
+    std::vector<std::unique_ptr<std::vector<Value>>> lists;
+    ~KeptFieldLists() { keptFieldListsOver() = true; }
+};
+KeptFieldLists &keptFieldLists() {
+    thread_local KeptFieldLists kept;
+    return kept;
 }
 
 } // namespace
 
 std::vector<Value> *Fields::take() {
-    std::vector<std::vector<Value> *> &kept = keptFieldLists();
-    if (kept.empty())
+    if (keptFieldListsOver())
         return new std::vector<Value>();
-    std::vector<Value> *v = kept.back();
-    kept.pop_back();
+    auto &lists = keptFieldLists().lists;
+    if (lists.empty())
+        return new std::vector<Value>();
+    std::vector<Value> *v = lists.back().release();
+    lists.pop_back();
     return v;
 }
 
 void Fields::release() {
     _v->clear();
-    std::vector<std::vector<Value> *> &kept = keptFieldLists();
-    if (kept.size() < kKeptFieldLists && _v->capacity() <= 16)
-        kept.push_back(_v);
-    else
-        delete _v;
-    _v = nullptr;
+    std::unique_ptr<std::vector<Value>> list(std::exchange(_v, nullptr));
+    if (keptFieldListsOver() || list->capacity() > 16)
+        return;
+    if (auto &lists = keptFieldLists().lists; lists.size() < kKeptFieldLists)
+        lists.push_back(std::move(list));
 }
 
 namespace {
@@ -343,6 +355,14 @@ VmClass *Vm::classAt(const Package &package, int exportIndex) {
     return s && s->kind == VmStruct::Kind::kClass ? static_cast<VmClass *>(s) : nullptr;
 }
 
+// Whether `s` is `from`, or comes from it: a damaged package's could go round.
+static bool derives(const VmStruct *s, const VmStruct *from) {
+    for (; s; s = s->super)
+        if (s == from)
+            return true;
+    return false;
+}
+
 VmStruct *Vm::structAt(const Package &package, int exportIndex) {
     const auto key = std::make_pair(&package, exportIndex);
     if (auto it = _structs.find(key); it != _structs.end())
@@ -371,8 +391,9 @@ VmStruct *Vm::structAt(const Package &package, int exportIndex) {
             _structs.emplace(key, std::move(owned));
             if (e.superRef) {
                 const ObjectRef sup = _packages.resolve(package, e.superRef);
-                if (sup)
-                    st->super = structAt(*sup.package, sup.exportIndex);
+                VmStruct *above = sup ? structAt(*sup.package, sup.exportIndex) : nullptr;
+                if (!derives(above, st))
+                    st->super = above;
                 if (st->super) {
                     st->properties = st->super->properties;
                     st->slots = st->super->slots;
@@ -386,7 +407,7 @@ VmStruct *Vm::structAt(const Package &package, int exportIndex) {
         }
         // Up the outers to the class, then look again.
         int32_t outer = e.package;
-        for (int guard = 0; guard < 16 && outer > 0; ++guard) {
+        for (int guard = 0; guard < 16 && outer > 0 && size_t(outer) <= package.exports().size(); ++guard) {
             const Export &o = package.exports()[size_t(outer - 1)];
             if (o.classRef == 0) {
                 classAt(package, outer - 1);
@@ -419,6 +440,8 @@ VmStruct *Vm::structAt(const Package &package, int exportIndex) {
     if (e.superRef) {
         const ObjectRef sup = _packages.resolve(package, e.superRef);
         VmClass *parent = sup ? classAt(*sup.package, sup.exportIndex) : nullptr;
+        if (derives(parent, c))
+            parent = nullptr;
         c->super = parent;
         if (parent) {
             if (c->configName.empty())
@@ -1172,7 +1195,7 @@ VmState *Vm::loadState(const Package &package, int index, VmClass *owner) {
     if (e.superRef) {
         const ObjectRef sup = _packages.resolve(package, e.superRef);
         VmStruct *s = sup ? structAt(*sup.package, sup.exportIndex) : nullptr;
-        if (s && s->kind == VmStruct::Kind::kState)
+        if (s && s->kind == VmStruct::Kind::kState && !derives(s, st))
             st->super = s;
     }
     loadStruct(*st, so);
@@ -2003,7 +2026,10 @@ public:
                                 ") in " + where(f));
                 return temp(f, base ? *base : Value());
             }
-            return base + index;
+            // What stands for an array that isn't there (None's) is a value alone.
+            if (index && base && f.temps && !f.temps->empty() && base == &f.temps->back())
+                return temp(f, *base);
+            return base ? base + index : nullptr;
         }
         case kStructMember: {
             Value *base = ref(f, arg(x, 0), ctx);

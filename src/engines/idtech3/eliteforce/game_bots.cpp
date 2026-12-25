@@ -200,7 +200,9 @@ void GameHost::runQueuedConsoleCommands() {
     // engine's own commands, and the rest back to the game as a console
     // command (addbot...), as the original does with commands it doesn't
     // know.
-    while (_consoleCommandsRun < _consoleCommands.size()) {
+    // A setting that runs itself (vstr) goes on at the next frame.
+    constexpr int kMostAtOnce = 1000;
+    for (int n = 0; n < kMostAtOnce && _consoleCommandsRun < _consoleCommands.size(); ++n) {
         const std::string text = _consoleCommands[_consoleCommandsRun++];
         for (const std::string &command : splitCommands(text)) {
             if (command.empty())

@@ -117,6 +117,11 @@ struct Emitter {
         u8(uint8_t(0x83 | r << 3));
         u32(uint32_t(disp));
     }
+    // op [rbx + index*8 + disp32], with ModRM's reg field `r`.
+    void rbxIndexed(uint8_t op, int r, int index, size_t disp) {
+        u8(op), u8(uint8_t(0x84 | r << 3)), u8(uint8_t(0xc3 | index << 3));
+        u32(uint32_t(disp));
+    }
     // A rel32 jump or call's offset, written later.
     uint8_t *rel32() {
         uint8_t *p = at;
@@ -266,11 +271,7 @@ Jit::Jit(const Layout &layout) : _layout(layout), _index(size_t(layout.blockMask
         w.rbx({0x4c, 0x89}, 0, L.executed);                               // mov [executed], r8
         w.u8(0x48), w.u8(0xb9), w.u64(reinterpret_cast<uint64_t>(_base)); // mov rcx, buffer
         w.u8(0x4c), w.u8(0x01), w.u8(0xc9);                               // add rcx, r9: the code
-        // The block counted: its entries (the code's header), count, start.
-        w.u8(0x4c), w.u8(0x8b), w.u8(0x41), w.u8(0xf0); // mov r8, [rcx - 16]
-        w.rbx({0x4c, 0x89}, 0, L.countingOps);          // mov [counting ops], r8
-        w.rbx({0x44, 0x89}, 3, L.countingCount);        // mov [counting count], r11d
-        w.rbx({0x89}, kEax, L.countingStart);           // mov [counting start], eax
+        w.rbx({0x48, 0x89}, kEcx, L.countingCode);                        // mov [counting code], rcx
         // A link that missed (r10): it goes here from now, in this epoch.
         w.u8(0x4d), w.u8(0x85), w.u8(0xd2);          // test r10, r10
         w.u8(0x74), w.u8(13);                        // jz past
@@ -328,7 +329,7 @@ Jit::~Jit() {
 const uint8_t *Jit::compile(const Op *ops, int count, uint32_t end, const void *entries, size_t entrySize) {
     if (!_base)
         return nullptr;
-    const size_t most = size_t(count) * 320 + 256;
+    const size_t most = size_t(count) * 320 + 512;
     const size_t data = (size_t(count) * entrySize + 15) / 16 * 16 + 2 * sizeof(Link);
     if (_used + most > _size || _dataUsed + data > _data.size())
         return nullptr;
@@ -341,11 +342,9 @@ const uint8_t *Jit::compile(const Op *ops, int count, uint32_t end, const void *
     _dataUsed += data;
     // The header, then the code.
     uint8_t *header = _base + _used;
-    const uint64_t copiesAt = reinterpret_cast<uint64_t>(copies);
-    const uint64_t counted = uint64_t(uint32_t(count));
-    std::memcpy(header, &copiesAt, 8);
-    std::memcpy(header + 8, &counted, 8);
-    uint8_t *code = header + 16;
+    const Header counted{copies, uint32_t(count), ops[0].start};
+    std::memcpy(header, &counted, sizeof counted);
+    uint8_t *code = header + sizeof counted;
     Emitter w{code};
     auto regAt = [&](int r) { return L.reg + 4 * size_t(r); };
     // A register of `size` bytes' place: AL..BL the low bytes, AH..BH the next.
@@ -353,12 +352,16 @@ const uint8_t *Jit::compile(const Op *ops, int count, uint32_t end, const void *
     auto loadReg = [&](int dst, int r, int size) { // dst <- the register (zero-extended)
         if (size == 4)
             w.rbx({0x8b}, dst, regAt(r));
+        else if (size == 2)
+            w.rbx({0x0f, 0xb7}, dst, regAt(r));
         else
             w.rbx({0x0f, 0xb6}, dst, reg8At(r));
     };
     auto storeReg = [&](int r, int src, int size) { // the register <- src
         if (size == 4)
             w.rbx({0x89}, src, regAt(r));
+        else if (size == 2)
+            w.rbx({0x66, 0x89}, src, regAt(r));
         else
             w.rbx({0x88}, src, reg8At(r)); // src's low byte: al, cl or dl
     };
@@ -404,8 +407,8 @@ const uint8_t *Jit::compile(const Op *ops, int count, uint32_t end, const void *
         check(o, size, 0);
         if (size == 4)
             w.u8(0x41), w.u8(0x8b), w.u8(uint8_t(0x04 | dst << 3)), w.u8(0x04); // mov dst, [r12 + rax]
-        else
-            w.u8(0x41), w.u8(0x0f), w.u8(0xb6), w.u8(uint8_t(0x04 | dst << 3)), w.u8(0x04); // movzx
+        else                                                                    // movzx dst, byte or word [r12 + rax]
+            w.u8(0x41), w.u8(0x0f), w.u8(size == 2 ? 0xb7 : 0xb6), w.u8(uint8_t(0x04 | dst << 3)), w.u8(0x04);
     };
     auto store = [&](const Op &o, int src, int size) { // memory at eax <- src (ecx is taken)
         check(o, size, kWriting);
@@ -416,7 +419,9 @@ const uint8_t *Jit::compile(const Op *ops, int count, uint32_t end, const void *
         w.u8(0x0f), w.u8(0x85);
         uint8_t *from = w.rel32();
         marks[nMarks++] = {from, w.at};
-        if (size == 4)
+        if (size == 2)
+            w.u8(0x66);
+        if (size != 1)
             w.u8(0x41), w.u8(0x89), w.u8(uint8_t(0x04 | src << 3)), w.u8(0x04); // mov [r12 + rax], src
         else
             w.u8(0x41), w.u8(0x88), w.u8(uint8_t(0x04 | src << 3)), w.u8(0x04);
@@ -425,9 +430,9 @@ const uint8_t *Jit::compile(const Op *ops, int count, uint32_t end, const void *
         w.u8(0xc7), w.u8(0x83), w.u32(uint32_t(disp)), w.u32(v);
     };
     // Whether the flags an instruction sets are read: by a later one in the
-    // block before one sets them all (moves and the like leave them), or
-    // after the block. INC and DEC keep CF, so they read it; ADC and SBB
-    // read it; a handler may read any.
+    // block before one sets them all (moves and the like leave them, IMUL
+    // sets only CF and OF), or after the block. INC and DEC keep CF, so
+    // they read it; ADC and SBB read it; a handler may read any.
     auto flagsRead = [&](int i) {
         for (int j = i + 1; j < count; ++j) {
             const Op &n = ops[j];
@@ -436,12 +441,18 @@ const uint8_t *Jit::compile(const Op *ops, int count, uint32_t end, const void *
             case Kind::kMovRmReg:
             case Kind::kMovRmImm:
             case Kind::kMovRegImm:
+            case Kind::kMovExtend:
             case Kind::kLea:
             case Kind::kPushReg:
             case Kind::kPushImm:
+            case Kind::kPushRm:
             case Kind::kPopReg:
+            case Kind::kLeave:
+            case Kind::kCdq:
+            case Kind::kNop:
+            case Kind::kImul:
+            case Kind::kMulWide:
             case Kind::kFLoad:
-            case Kind::kFLoadInt:
             case Kind::kFLoadSt:
             case Kind::kFStore:
             case Kind::kFStoreSt:
@@ -451,8 +462,16 @@ const uint8_t *Jit::compile(const Op *ops, int count, uint32_t end, const void *
             case Kind::kFxch:
             case Kind::kFCom:
             case Kind::kFnstswAx:
+            case Kind::kFSign:
+            case Kind::kFConstant:
+            case Kind::kFldcw:
+            case Kind::kFnstcw:
                 continue;
-            case Kind::kAlu: // all but ADC and SBB (CF in) and INC and DEC (CF kept) set them all
+            case Kind::kDoubleShift:
+                return false;
+            case Kind::kAlu: // all but ADC and SBB (CF in), INC and DEC (CF kept) and NOT set them all
+                if (n.alu == 15)
+                    continue;
                 return n.alu == 2 || n.alu == 3 || n.alu == 9 || n.alu == 10;
             default:
                 return true;
@@ -464,24 +483,70 @@ const uint8_t *Jit::compile(const Op *ops, int count, uint32_t end, const void *
     auto loadR8 = [&](int r, int size) {
         if (size == 4)
             w.rbx({0x44, 0x8b}, 0, regAt(r));
+        else if (size == 2)
+            w.rbx({0x44, 0x0f, 0xb7}, 0, regAt(r));
         else
             w.rbx({0x44, 0x0f, 0xb6}, 0, reg8At(r));
     };
+    auto loadR8Rm = [&](const Op &o, int size) { // r8d <- r/m (zero-extended)
+        if (!o.mem) {
+            loadR8(o.rm, size);
+            return;
+        }
+        address(o);
+        check(o, size, 0);
+        if (size == 4)
+            w.u8(0x45), w.u8(0x8b), w.u8(0x04), w.u8(0x04); // mov r8d, [r12 + rax]
+        else                                                // movzx r8d, byte or word [r12 + rax]
+            w.u8(0x45), w.u8(0x0f), w.u8(size == 2 ? 0xb7 : 0xb6), w.u8(0x04), w.u8(0x04);
+    };
     // The flags the host's last operation set, into eflags: those in
-    // `take` of LAHF's (SF ZF AF PF CF), OF if `of`, the rest of `clear`
-    // cleared. eax and ecx go.
-    auto mergeFlags = [&](uint32_t take, uint32_t clear) {
-        w.u8(0x41), w.u8(0x0f), w.u8(0x90), w.u8(0xc1); // seto r9b
-        w.u8(0x9f);                                     // lahf
-        w.u8(0x0f), w.u8(0xb6), w.u8(0xcc);             // movzx ecx, ah
-        w.u8(0x81), w.u8(0xe1), w.u32(take);            // and ecx, take
-        w.u8(0x45), w.u8(0x0f), w.u8(0xb6), w.u8(0xc9); // movzx r9d, r9b
-        w.u8(0x41), w.u8(0xc1), w.u8(0xe1), w.u8(11);   // shl r9d, 11
-        w.u8(0x44), w.u8(0x09), w.u8(0xc9);             // or ecx, r9d
-        w.rbx({0x8b}, kEax, L.eflags);                  // mov eax, [eflags]
-        w.u8(0x25), w.u32(~clear);                      // and eax, ~clear
-        w.u8(0x09), w.u8(0xc8);                         // or eax, ecx
-        w.rbx({0x89}, kEax, L.eflags);                  // mov [eflags], eax
+    // `take` of LAHF's (SF ZF AF PF CF), OF too unless it's known to be
+    // clear (`of` false), the rest of `clear` cleared. eax is eflags after;
+    // ecx goes.
+    auto mergeFlags = [&](uint32_t take, uint32_t clear, bool of = true) {
+        if (of)
+            w.u8(0x41), w.u8(0x0f), w.u8(0x90), w.u8(0xc1); // seto r9b
+        w.u8(0x9f);                                         // lahf
+        w.u8(0x0f), w.u8(0xb6), w.u8(0xcc);                 // movzx ecx, ah
+        w.u8(0x81), w.u8(0xe1), w.u32(take);                // and ecx, take
+        if (of) {
+            w.u8(0x45), w.u8(0x0f), w.u8(0xb6), w.u8(0xc9); // movzx r9d, r9b
+            w.u8(0x41), w.u8(0xc1), w.u8(0xe1), w.u8(11);   // shl r9d, 11
+            w.u8(0x44), w.u8(0x09), w.u8(0xc9);             // or ecx, r9d
+        }
+        w.rbx({0x8b}, kEax, L.eflags); // mov eax, [eflags]
+        w.u8(0x25), w.u32(~clear);     // and eax, ~clear
+        w.u8(0x09), w.u8(0xc8);        // or eax, ecx
+        w.rbx({0x89}, kEax, L.eflags); // mov [eflags], eax
+    };
+    // A multiplication's: CF and OF set if it overflowed (the host's OF), or cleared.
+    auto mergeOverflow = [&] {
+        w.u8(0x41), w.u8(0x0f), w.u8(0x90), w.u8(0xc1);   // seto r9b
+        w.u8(0x45), w.u8(0x0f), w.u8(0xb6), w.u8(0xc9);   // movzx r9d, r9b
+        w.u8(0x45), w.u8(0x69), w.u8(0xc9), w.u32(0x801); // imul r9d, r9d, OF CF
+        w.rbx({0x81}, 4, L.eflags), w.u32(~0x801u);       // and dword [eflags], ~(OF CF)
+        w.rbx({0x44, 0x09}, 1, L.eflags);                 // or [eflags], r9d
+    };
+    // The host's ZF clear if condition `cc` (its low bit, which turns it
+    // over, apart) holds of eflags, in eax already if `loaded`. ecx goes.
+    auto testCondition = [&](int cc, bool loaded) {
+        if (!loaded)
+            w.rbx({0x8b}, kEax, L.eflags); // mov eax, [eflags]
+        static constexpr uint32_t kMask[6] = {0x800, 0x1, 0x40, 0x41, 0x80, 0x4};
+        const int c = cc >> 1;
+        if (c < 6) {
+            w.u8(0xa9), w.u32(kMask[c]); // test eax, mask
+            return;
+        }
+        w.u8(0x89), w.u8(0xc1);          // mov ecx, eax
+        w.u8(0xc1), w.u8(0xe9), w.u8(4); // shr ecx, 4: OF to SF's place
+        w.u8(0x31), w.u8(0xc1);          // xor ecx, eax: SF != OF
+        if (c == 7) {
+            w.u8(0xd1), w.u8(0xe0); // shl eax, 1: ZF to SF's place
+            w.u8(0x09), w.u8(0xc1); // or ecx, eax
+        }
+        w.u8(0xf7), w.u8(0xc1), w.u32(0x80); // test ecx, 0x80
     };
     auto pushValue = [&](const Op &o) { // Cpu::push of edx: ESP down, then the store
         w.rbx({0x8b}, kEax, regAt(4));
@@ -519,9 +584,17 @@ const uint8_t *Jit::compile(const Op *ops, int count, uint32_t end, const void *
         round();
     };
     // xmm `x` <- the memory operand as a double (Cpu's loadReal: a double
-    // as two 32-bit loads, or a float widened).
+    // as two 32-bit loads, or a float widened; or its loadInt).
     auto loadRealTo = [&](const Op &o, int x) {
         address(o);
+        if (o.form == 1) {
+            load(o, kEdx, o.size);
+            if (o.size == 2)
+                w.u8(0x0f), w.u8(0xbf), w.u8(0xd2);                           // movsx edx, dx
+            w.u8(0x0f), w.u8(0x57), w.u8(uint8_t(0xc0 | x << 3 | x));         // xorps xmm(x), xmm(x)
+            w.u8(0xf2), w.u8(0x0f), w.u8(0x2a), w.u8(uint8_t(0xc2 | x << 3)); // cvtsi2sd xmm(x), edx
+            return;
+        }
         load(o, kEdx, 4);
         w.u8(0x66), w.u8(0x0f), w.u8(0x6e), w.u8(uint8_t(0xc2 | x << 3)); // movd xmm(x), edx
         if (o.size == 8) {
@@ -550,15 +623,18 @@ const uint8_t *Jit::compile(const Op *ops, int count, uint32_t end, const void *
         w.u8(0x83), w.u8(0xe1), w.u8(7);
         w.rbx({0x88}, kEcx, L.fpuTop);
     };
-    bool eipSet = false; // by the last: a handler sets it
+    bool eipSet = false;     // by the last: a handler sets it, and the start
+    bool flagsInEax = false; // by the one before
     for (int i = 0; i < count; ++i) {
         const Op &o = ops[i];
+        const bool flagsLoaded = flagsInEax;
+        flagsInEax = false;
         eipSet = false;
         switch (o.kind) {
         case Kind::kAlu: {
             const int size = o.size;
             const bool test = o.alu == 8;
-            const bool incDec = o.alu >= 9;
+            const bool incDec = o.alu == 9 || o.alu == 10;
             const bool writes = o.alu != 7 && !test;
             const bool memA = o.mem && (o.form == 0 || o.form == 3);
             // The first operand into edx (its address kept in r10d), the
@@ -573,20 +649,11 @@ const uint8_t *Jit::compile(const Op *ops, int count, uint32_t end, const void *
                 loadReg(kEdx, o.form == 1 ? o.reg : o.rm, size);
             if (o.form == 0)
                 loadR8(o.reg, size);
-            else if (o.form == 1) {
-                if (o.mem) {
-                    address(o);
-                    check(o, size, 0);
-                    if (size == 4)
-                        w.u8(0x45), w.u8(0x8b), w.u8(0x04), w.u8(0x04); // mov r8d, [r12 + rax]
-                    else
-                        w.u8(0x45), w.u8(0x0f), w.u8(0xb6), w.u8(0x04), w.u8(0x04); // movzx r8d, byte [r12 + rax]
-                } else
-                    loadR8(o.rm, size);
-            }
+            else if (o.form == 1)
+                loadR8Rm(o, size);
             if (o.alu == 2 || o.alu == 3)
                 w.rbx({0x0f, 0xba}, 4, L.eflags), w.u8(0); // bt dword [eflags], 0: CF in
-            if (o.alu >= 11) {
+            if (o.alu >= 11 && o.alu <= 13) {
                 // Cpu::shift's SHL, SHR and SAR by 1 to 31: CF, ZF, SF and PF
                 // the host's; AF cleared; OF as shift has it, SF ^ CF (SHL),
                 // the value's top bit before (SHR), clear (SAR).
@@ -614,6 +681,7 @@ const uint8_t *Jit::compile(const Op *ops, int count, uint32_t end, const void *
                     w.u8(0x25), w.u32(~0x8d5u);
                     w.u8(0x09), w.u8(0xc8);
                     w.rbx({0x89}, kEax, L.eflags);
+                    flagsInEax = !memA;
                 }
                 if (memA) {
                     w.u8(0x44), w.u8(0x89), w.u8(0xd0); // mov eax, r10d
@@ -622,28 +690,36 @@ const uint8_t *Jit::compile(const Op *ops, int count, uint32_t end, const void *
                     storeReg(o.rm, kEdx, 4);
                 break;
             }
+            const uint8_t wide = size == 1 ? 0 : 1; // the opcodes' low bit
+            if (size == 2)
+                w.u8(0x66); // dx, r8w
             if (incDec) {
-                w.u8(size == 4 ? 0xff : 0xfe), w.u8(o.alu == 9 ? 0xc2 : 0xca); // inc/dec edx or dl
+                w.u8(uint8_t(0xfe | wide)), w.u8(o.alu == 9 ? 0xc2 : 0xca); // inc/dec edx or dl
+            } else if (o.alu >= 14) {
+                w.u8(uint8_t(0xf6 | wide)), w.u8(o.alu == 14 ? 0xda : 0xd2); // neg/not edx or dl
             } else if (o.form >= 2) {
                 if (test)
-                    w.u8(size == 4 ? 0xf7 : 0xf6), w.u8(0xc2); // test edx, imm
+                    w.u8(uint8_t(0xf6 | wide)), w.u8(0xc2); // test edx, imm
                 else
-                    w.u8(size == 4 ? 0x81 : 0x80), w.u8(uint8_t(0xc2 | o.alu << 3)); // op edx, imm
+                    w.u8(uint8_t(0x80 | wide)), w.u8(uint8_t(0xc2 | o.alu << 3)); // op edx, imm
                 if (size == 4)
                     w.u32(o.imm);
                 else
                     w.u8(uint8_t(o.imm));
+                if (size == 2)
+                    w.u8(uint8_t(o.imm >> 8));
             } else {
                 const uint8_t op = test ? 0x84 : uint8_t(o.alu << 3);
-                w.u8(0x44), w.u8(uint8_t(op | (size == 4 ? 1 : 0))), w.u8(0xc2); // op edx, r8d (dl, r8b)
+                w.u8(0x44), w.u8(uint8_t(op | wide)), w.u8(0xc2); // op edx, r8d (dl, r8b)
             }
-            if (flagsRead(i)) {
+            if (o.alu != 15 && flagsRead(i)) {
                 if (incDec)
                     mergeFlags(0xd4, 0x8d4); // CF kept
                 else if (o.alu == 1 || o.alu == 4 || o.alu == 6 || test)
-                    mergeFlags(0xc5, 0x8d5); // AF cleared, as the interpreter has it
+                    mergeFlags(0xc4, 0x8d5, false); // AF cleared, as the interpreter has it
                 else
                     mergeFlags(0xd5, 0x8d5);
+                flagsInEax = !(writes && memA);
             }
             if (writes) {
                 if (memA) {
@@ -656,12 +732,6 @@ const uint8_t *Jit::compile(const Op *ops, int count, uint32_t end, const void *
         }
         case Kind::kFLoad:
             loadRealTo(o, 0);
-            push();
-            break;
-        case Kind::kFLoadInt:
-            address(o);
-            load(o, kEdx, 4);
-            w.u8(0xf2), w.u8(0x0f), w.u8(0x2a), w.u8(0xc2); // cvtsi2sd xmm0, edx
             push();
             break;
         case Kind::kFLoadSt:
@@ -729,8 +799,33 @@ const uint8_t *Jit::compile(const Op *ops, int count, uint32_t end, const void *
             w.u8(0x81), w.u8(0xe2), w.u32(~0x4700u);        // and edx, ~(C3 C2 C1 C0)
             w.u8(0x09), w.u8(0xc2);                         // or edx, eax
             w.rbx({0x66, 0x89}, kEdx, L.fpuStatus);         // mov [status], dx
-            if (o.cc)
+            for (int n = 0; n < o.cc; ++n)
                 st0Index(), pop();
+            break;
+        case Kind::kFSign:
+            st0Index();
+            w.u8(0x48), w.rbxIndexed(0x8b, kEdx, kEcx, L.fpuRegs);                   // mov rdx, [st(0)]
+            w.u8(0x48), w.u8(0x0f), w.u8(0xba), w.u8(o.alu ? 0xf2 : 0xfa), w.u8(63); // btr/btc rdx, 63
+            w.u8(0x48), w.rbxIndexed(0x89, kEdx, kEcx, L.fpuRegs);                   // mov [st(0)], rdx
+            break;
+        case Kind::kFConstant:
+            if (o.alu) {
+                w.u8(0xb8), w.u32(0x3ff00000);                              // mov eax, 1.0's top half
+                w.u8(0x66), w.u8(0x0f), w.u8(0x6e), w.u8(0xc0);             // movd xmm0, eax
+                w.u8(0x66), w.u8(0x0f), w.u8(0x73), w.u8(0xf0), w.u8(0x20); // psllq xmm0, 32
+            } else
+                w.u8(0x0f), w.u8(0x57), w.u8(0xc0); // xorps xmm0, xmm0
+            push();
+            break;
+        case Kind::kFldcw:
+            address(o);
+            load(o, kEdx, 2);
+            w.rbx({0x66, 0x89}, kEdx, L.fpuControl);
+            break;
+        case Kind::kFnstcw:
+            w.rbx({0x0f, 0xb7}, kEdx, L.fpuControl); // movzx edx, word [control]
+            address(o);
+            store(o, kEdx, 2);
             break;
         case Kind::kFnstswAx:
             // AX <- (status & ~(7 << 11)) | top << 11.
@@ -751,43 +846,23 @@ const uint8_t *Jit::compile(const Op *ops, int count, uint32_t end, const void *
                 pop();
             break;
         }
-        case Kind::kJcc: {
-            // condition<cc> on eflags: test it, then eip one way or the other.
-            w.rbx({0x8b}, kEax, L.eflags); // mov eax, [eflags]
-            static constexpr uint32_t kMask[6] = {0x800, 0x1, 0x40, 0x41, 0x80, 0x4};
-            const int c = o.cc >> 1;
-            if (c < 6) {
-                w.u8(0xa9), w.u32(kMask[c]); // test eax, mask
-            } else {
-                w.u8(0x89), w.u8(0xc1);          // mov ecx, eax
-                w.u8(0xc1), w.u8(0xe9), w.u8(4); // shr ecx, 4: OF to SF's place
-                w.u8(0x31), w.u8(0xc1);          // xor ecx, eax: SF != OF
-                if (c == 7) {
-                    w.u8(0xd1), w.u8(0xe0); // shl eax, 1: ZF to SF's place
-                    w.u8(0x09), w.u8(0xc1); // or ecx, eax
-                }
-                w.u8(0xf7), w.u8(0xc1), w.u32(0x80); // test ecx, 0x80
-            }
-            const uint32_t after = o.start + o.length;
-            w.u8(0xba), w.u32(after);                                           // mov edx, after
-            w.u8(0x41), w.u8(0xb8), w.u32(after + o.imm);                       // mov r8d, target
-            w.u8(0x41), w.u8(0x0f), w.u8((o.cc & 1) ? 0x44 : 0x45), w.u8(0xd0); // cmovz/cmovnz edx, r8d
-            w.rbx({0x89}, kEdx, L.eip);
-            storeImm32(L.start, o.start);
-            eipSet = true;
+        case Kind::kJcc: // the rest where the block goes on, below
+            testCondition(o.cc, flagsLoaded);
             break;
-        }
+        case Kind::kSetcc:
+            testCondition(o.cc, flagsLoaded);
+            w.u8(0x0f), w.u8((o.cc & 1) ? 0x94 : 0x95), w.u8(0xc2); // setz/setnz dl
+            if (o.mem) {
+                address(o);
+                store(o, kEdx, 1);
+            } else
+                storeReg(o.rm, kEdx, 1);
+            break;
         case Kind::kJmp:
-            storeImm32(L.eip, o.start + o.length + o.imm);
-            storeImm32(L.start, o.start);
-            eipSet = true;
             break;
         case Kind::kCallRel:
             w.u8(0xba), w.u32(o.start + o.length); // the return address
             pushValue(o);
-            storeImm32(L.eip, o.start + o.length + o.imm);
-            storeImm32(L.start, o.start);
-            eipSet = true;
             break;
         case Kind::kJmpRm:
         case Kind::kCallRm:
@@ -839,6 +914,98 @@ const uint8_t *Jit::compile(const Op *ops, int count, uint32_t end, const void *
             } else
                 storeReg(o.rm, kEdx, o.size);
             break;
+        case Kind::kMovExtend:
+            if (o.mem) {
+                address(o);
+                load(o, kEdx, o.size);
+            } else
+                loadReg(kEdx, o.rm, o.size);
+            if (o.alu)
+                w.u8(0x0f), w.u8(o.size == 2 ? 0xbf : 0xbe), w.u8(0xd2); // movsx edx, dl or dx
+            storeReg(o.reg, kEdx, o.cc);
+            break;
+        case Kind::kImul:
+            loadR8Rm(o, o.size);
+            if (o.form == 3) {
+                if (o.size == 2)
+                    w.u8(0x66);
+                w.u8(0x41), w.u8(0x69), w.u8(0xd0), w.u8(uint8_t(o.imm)),
+                    w.u8(uint8_t(o.imm >> 8)); // imul edx, r8d, imm
+                if (o.size == 4)
+                    w.u8(uint8_t(o.imm >> 16)), w.u8(uint8_t(o.imm >> 24));
+            } else {
+                loadReg(kEdx, o.reg, o.size);
+                if (o.size == 2)
+                    w.u8(0x66);
+                w.u8(0x41), w.u8(0x0f), w.u8(0xaf), w.u8(0xd0); // imul edx, r8d
+            }
+            if (flagsRead(i))
+                mergeOverflow();
+            storeReg(o.reg, kEdx, o.size);
+            break;
+        case Kind::kMulWide:
+            loadR8Rm(o, 4);
+            loadReg(kEax, 0, 4);
+            w.u8(0x41), w.u8(0xf7), w.u8(o.cc ? 0xe8 : 0xe0); // imul/mul r8d
+            if (flagsRead(i))
+                mergeOverflow();
+            storeReg(0, kEax, 4);
+            storeReg(2, kEdx, 4);
+            break;
+        case Kind::kDoubleShift:
+            if (o.mem) {
+                address(o);
+                load(o, kEdx, 4);
+                w.u8(0x41), w.u8(0x89), w.u8(0xc2); // mov r10d, eax
+            } else
+                loadReg(kEdx, o.rm, 4);
+            loadR8(o.reg, 4);
+            w.u8(0x41), w.u8(0x89), w.u8(0xd3);                                                 // mov r11d, edx
+            w.u8(0x44), w.u8(0x0f), w.u8(o.cc ? 0xac : 0xa4), w.u8(0xc2), w.u8(uint8_t(o.imm)); // shld/shrd edx, r8d
+            if (flagsRead(i)) {
+                // CF, ZF, SF and PF the host's; AF cleared; OF set if the sign
+                // changed, as Cpu::doubleShift has it.
+                w.u8(0x9f);                                   // lahf
+                w.u8(0x0f), w.u8(0xb6), w.u8(0xcc);           // movzx ecx, ah
+                w.u8(0x81), w.u8(0xe1), w.u32(0xc5);          // and ecx, SF ZF PF CF
+                w.u8(0x41), w.u8(0x31), w.u8(0xd3);           // xor r11d, edx
+                w.u8(0x41), w.u8(0xc1), w.u8(0xeb), w.u8(31); // shr r11d, 31
+                w.u8(0x41), w.u8(0xc1), w.u8(0xe3), w.u8(11); // shl r11d, 11
+                w.u8(0x44), w.u8(0x09), w.u8(0xd9);           // or ecx, r11d
+                w.rbx({0x8b}, kEax, L.eflags);
+                w.u8(0x25), w.u32(~0x8d5u);
+                w.u8(0x09), w.u8(0xc8);
+                w.rbx({0x89}, kEax, L.eflags);
+            }
+            if (o.mem) {
+                w.u8(0x44), w.u8(0x89), w.u8(0xd0); // mov eax, r10d
+                store(o, kEdx, 4);
+            } else
+                storeReg(o.rm, kEdx, 4);
+            break;
+        case Kind::kNop:
+            break;
+        case Kind::kCdq:
+            loadReg(kEax, 0, 4);
+            w.u8(0x99); // cdq
+            storeReg(2, kEdx, 4);
+            break;
+        case Kind::kPushRm:
+            if (o.mem) {
+                address(o);
+                load(o, kEdx, 4);
+            } else
+                loadReg(kEdx, o.rm, 4);
+            pushValue(o);
+            break;
+        case Kind::kLeave:
+            // As the handler: ESP first, then Cpu::pop.
+            loadReg(kEax, 5, 4);
+            storeReg(4, kEax, 4);
+            load(o, kEdx, 4);
+            w.rbx({0x83}, 0, regAt(4)), w.u8(4); // add dword [esp], 4
+            storeReg(5, kEdx, 4);
+            break;
         case Kind::kMovRegImm:
             storeImm32(regAt(o.rm), o.imm);
             break;
@@ -853,10 +1020,7 @@ const uint8_t *Jit::compile(const Op *ops, int count, uint32_t end, const void *
                 loadReg(kEdx, o.rm, 4);
             else
                 w.u8(0xba), w.u32(o.imm);
-            w.rbx({0x8b}, kEax, regAt(4));   // mov eax, [esp]
-            w.u8(0x83), w.u8(0xe8), w.u8(4); // sub eax, 4
-            w.rbx({0x89}, kEax, regAt(4));   // mov [esp], eax
-            store(o, kEdx, 4);
+            pushValue(o);
             break;
         case Kind::kPopReg:
             // Cpu::pop: the load, then ESP up, then the register.
@@ -875,15 +1039,13 @@ const uint8_t *Jit::compile(const Op *ops, int count, uint32_t end, const void *
             break;
         }
     }
-    if (!eipSet) { // the last instruction made here: where it goes on, and its start
-        storeImm32(L.eip, end);
-        storeImm32(L.start, ops[count - 1].start);
-    }
     // On to the next block: straight to its code by a link where its address
     // is known (the code the dispatch last found for it there, if the
     // code epoch hasn't moved since: none of the code's bytes written),
-    // else by the dispatch. (Jumps within the buffer: unwinding from the
-    // call before doesn't take them for an epilogue.)
+    // else by the dispatch, which reads eip: stored only then, and the last
+    // instruction's start with it. (Jumps within the buffer: unwinding from
+    // the call before doesn't take them for an epilogue.)
+    const Op &last = ops[count - 1];
     auto link = [&](Link *l, uint32_t target) {
         w.u8(0x48), w.u8(0xb8), w.u64(reinterpret_cast<uint64_t>(l)); // mov rax, link
         w.rbx({0x8b}, kEcx, L.epoch);                                 // mov ecx, [codeEpoch]
@@ -895,35 +1057,30 @@ const uint8_t *Jit::compile(const Op *ops, int count, uint32_t end, const void *
         uint8_t *miss2 = w.rel32();                     // jne miss
         w.u8(0x48), w.u8(0x8b), w.u8(0x50), w.u8(8);    // mov rdx, [rax + 8]: the code
         w.u8(0x44), w.u8(0x8b), w.u8(0x42), w.u8(0xf8); // mov r8d, [rdx - 8]: its count
-        w.u8(0x44), w.u8(0x89), w.u8(0xc1);             // mov ecx, r8d
         w.rbx({0x4c, 0x03}, 0, L.executed);             // add r8, [executed]
         w.rbx({0x4c, 0x3b}, 0, L.runEnd);               // cmp r8, [end]
         w.u8(0x0f), w.u8(0x87);
-        uint8_t *miss3 = w.rel32();                     // ja miss
-        w.rbx({0x4c, 0x89}, 0, L.executed);             // mov [executed], r8
-        w.u8(0x4c), w.u8(0x8b), w.u8(0x42), w.u8(0xf0); // mov r8, [rdx - 16]: its entries
-        w.rbx({0x4c, 0x89}, 0, L.countingOps);
-        w.rbx({0x89}, kEcx, L.countingCount);
-        storeImm32(L.countingStart, target);
-        w.u8(0xff), w.u8(0xe2); // jmp rdx
+        uint8_t *miss3 = w.rel32();                // ja miss
+        w.rbx({0x4c, 0x89}, 0, L.executed);        // mov [executed], r8
+        w.rbx({0x48, 0x89}, kEdx, L.countingCode); // mov [counting code], rdx
+        w.u8(0xff), w.u8(0xe2);                    // jmp rdx
         Emitter::patch(miss1, w.at), Emitter::patch(miss2, w.at), Emitter::patch(miss3, w.at);
+        storeImm32(L.eip, target);
+        storeImm32(L.start, last.start);
         w.u8(0x49), w.u8(0x89), w.u8(0xc2);               // mov r10, rax: to fill
         w.u8(0xe9), Emitter::patch(w.rel32(), _dispatch); // jmp dispatch
     };
-    const Op &last = ops[count - 1];
-    if (!eipSet) {
-        link(&links[0], end);
-    } else if (last.kind == Kind::kJmp || last.kind == Kind::kCallRel) {
-        link(&links[0], last.start + last.length + last.imm);
-    } else if (last.kind == Kind::kJcc) {
-        const uint32_t after = last.start + last.length;
-        const uint32_t taken = after + last.imm;
-        w.u8(0x81), w.u8(0xfa), w.u32(taken); // cmp edx, taken (eip, as the condition made it)
-        w.u8(0x0f), w.u8(0x84);
-        uint8_t *toTaken = w.rel32(); // je taken
+    const uint32_t after = last.start + last.length;
+    if (last.kind == Kind::kJcc) {
+        w.u8(0x0f), w.u8((last.cc & 1) ? 0x84 : 0x85); // jz/jnz taken (testCondition)
+        uint8_t *taken = w.rel32();
         link(&links[0], after);
-        Emitter::patch(toTaken, w.at);
-        link(&links[1], taken);
+        Emitter::patch(taken, w.at);
+        link(&links[1], after + last.imm);
+    } else if (last.kind == Kind::kJmp || last.kind == Kind::kCallRel) {
+        link(&links[0], after + last.imm);
+    } else if (!eipSet) {
+        link(&links[0], end);
     } else {
         w.u8(0x45), w.u8(0x31), w.u8(0xd2); // xor r10d, r10d: no link
         w.u8(0xe9);

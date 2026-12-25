@@ -25,6 +25,9 @@ namespace reluva {
 
 using namespace launcher_parts;
 
+// How long after every game's been looked for they're looked for again.
+constexpr std::chrono::seconds kAvailabilityEvery(10);
+
 Launcher::Launcher(SdlSystem &system, Config &config, LauncherPurpose purpose)
     : _sys(system), _config(config), _purpose(purpose) {
     IMGUI_CHECKVERSION();
@@ -236,9 +239,12 @@ std::optional<GameTarget> Launcher::run() {
         if (_columnVisible["install_size"] && !_sizeThread.joinable() && !_importRunning &&
             std::chrono::steady_clock::now() >= _nextSizeScan)
             startSizeScan();
-        if (!_importRunning && !_maintenanceRunning && !_moveRunning &&
-            std::chrono::steady_clock::now() >= _nextAvailabilityCheck)
-            refreshAvailability();
+        if (!_importRunning && !_maintenanceRunning && !_moveRunning) {
+            if (_nextAvailabilityCheck == std::chrono::steady_clock::time_point{}) // something changed
+                refreshAvailability();
+            else if (std::chrono::steady_clock::now() >= _nextAvailabilityCheck)
+                refreshNextAvailability();
+        }
 
         ImGui_ImplSDLRenderer3_NewFrame();
         ImGui_ImplSDL3_NewFrame();
@@ -1281,36 +1287,54 @@ void Launcher::refreshAvailability() {
     _missingContent.clear();
     _columnTitles.clear();
     _columnLanguages.clear();
-    for (const auto &name : _config.targets()) {
-        const auto *meta = findEngine(_config.get(name, "engine"));
-        bool found = false;
-        std::error_code ec;
-        const auto path = _config.get(name, "path");
-        if (meta && std::filesystem::is_directory(path, ec))
-            for (const auto &game : meta->detect(path))
-                if (game.gameId == _config.get(name, "gameid")) {
-                    found = true;
-                    _columnLanguages[name] = game.language;
-                    break;
-                }
-        _available[name] = found;
-        if (meta) {
-            GameTitleInfo title = meta->titleInfo(_config.get(name, "gameid"), path);
-            // Without its files only the name still holds, for the list.
-            _columnTitles[name] = found ? title : GameTitleInfo{title.name, "", "", ""};
-        }
-        if (found && meta) {
-            _addons[name] = meta->addons(_config.get(name, "gameid"), path);
-            if (auto missing = meta->missingContent(_config.get(name, "gameid"), path); !missing.empty())
-                _missingContent[name] = std::move(missing);
-        }
-        if (found) {
-            auto it = _gameIcons.find(name);
-            if (it != _gameIcons.end() && !it->second)
-                _gameIcons.erase(it);
-        }
+    for (const auto &name : _config.targets())
+        refreshAvailability(name);
+    _nextToRefresh = 0;
+    _nextAvailabilityCheck = std::chrono::steady_clock::now() + kAvailabilityEvery;
+}
+
+void Launcher::refreshNextAvailability() {
+    const auto targets = _config.targets();
+    if (_nextToRefresh < targets.size())
+        refreshAvailability(targets[_nextToRefresh++]);
+    if (_nextToRefresh >= targets.size()) {
+        _nextToRefresh = 0;
+        _nextAvailabilityCheck = std::chrono::steady_clock::now() + kAvailabilityEvery;
     }
-    _nextAvailabilityCheck = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+}
+
+void Launcher::refreshAvailability(const std::string &name) {
+    _addons.erase(name);
+    _missingContent.erase(name);
+    _columnTitles.erase(name);
+    _columnLanguages.erase(name);
+    const auto *meta = findEngine(_config.get(name, "engine"));
+    bool found = false;
+    std::error_code ec;
+    const auto path = _config.get(name, "path");
+    if (meta && std::filesystem::is_directory(path, ec))
+        for (const auto &game : meta->detect(path))
+            if (game.gameId == _config.get(name, "gameid")) {
+                found = true;
+                _columnLanguages[name] = game.language;
+                break;
+            }
+    _available[name] = found;
+    if (meta) {
+        GameTitleInfo title = meta->titleInfo(_config.get(name, "gameid"), path);
+        // Without its files only the name still holds, for the list.
+        _columnTitles[name] = found ? title : GameTitleInfo{title.name, "", "", ""};
+    }
+    if (found && meta) {
+        _addons[name] = meta->addons(_config.get(name, "gameid"), path);
+        if (auto missing = meta->missingContent(_config.get(name, "gameid"), path); !missing.empty())
+            _missingContent[name] = std::move(missing);
+    }
+    if (found) {
+        auto it = _gameIcons.find(name);
+        if (it != _gameIcons.end() && !it->second)
+            _gameIcons.erase(it);
+    }
 }
 
 std::string Launcher::listLabel(const std::string &name) {

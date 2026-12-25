@@ -188,6 +188,8 @@ Error readMesh(Reader &r, const WdbLod &lod, WdbMesh &out) {
 }
 
 Error readLods(Reader &r, uint32_t count, std::vector<WdbLod> &out) {
+    if (!r.fits(size_t(count) * 8)) // its flags and a count at least each
+        return r.error("more LODs than the file has");
     out.resize(count);
     for (WdbLod &lod : out) {
         lod.flags = r.u32();

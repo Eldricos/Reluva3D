@@ -150,7 +150,7 @@ std::optional<uint32_t> Resource8::invoke(std::string_view m, DirectX::State &s,
         const uint32_t size = c.arg(3);
         if (!c.valid(c.arg(2), size))
             return kD3DErrInvalidCall;
-        const uint8_t *at = c.memory().data() + c.arg(2);
+        const uint8_t *at = c.bytes() + c.arg(2);
         privateData[ComHost::guid(c, c.arg(1))].assign(at, at + size);
         return kDDOk;
     }

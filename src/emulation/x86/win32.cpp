@@ -128,8 +128,7 @@ uint32_t Arena::alloc(uint32_t size, uint32_t align) {
         if (aligned - start + size < length)
             addFree(aligned + size, length - (aligned - start) - size);
         _used[aligned] = size;
-        std::memset(_cpu.memory().data() + aligned, 0, size);
-        _cpu.noteWrite(aligned, size);
+        std::memset(_cpu.toWrite(aligned, size), 0, size);
         return aligned;
     }
     return 0;
@@ -151,8 +150,7 @@ bool Arena::claim(uint32_t address, uint32_t size) {
     if (address + size < start + length)
         addFree(address + size, start + length - address - size);
     _used[address] = size;
-    std::memset(_cpu.memory().data() + address, 0, size);
-    _cpu.noteWrite(address, size);
+    std::memset(_cpu.toWrite(address, size), 0, size);
     return true;
 }
 
@@ -343,8 +341,7 @@ const Win32Process::Module *Win32Process::loadFromDisk(const std::string &name) 
     std::string path = name;
     if (path.find('\\') == std::string::npos && path.find(':') == std::string::npos)
         path = _programFolder + path;
-    else
-        path = fullPath(path);
+    path = fullPath(path);
     if (path.find('.', path.rfind('\\') + 1) == std::string::npos) // no extension: .DLL is meant
         path += ".dll";
     const auto file = mapPath(path, false);
@@ -570,7 +567,7 @@ Error Win32Process::load(const std::string &name, const std::vector<uint8_t> &fi
     const uint32_t delta = base - uint32_t(pe.imageBase);
     if (delta)
         for (uint32_t rva : pe.relocations)
-            if (rva + 4 <= size) {
+            if (uint64_t(rva) + 4 <= size) {
                 uint32_t v;
                 std::memcpy(&v, image + rva, 4);
                 v += delta;
@@ -578,7 +575,7 @@ Error Win32Process::load(const std::string &name, const std::vector<uint8_t> &fi
             }
     for (const PeImage::ImportedDll &dll : pe.imports)
         for (const PeImage::Import &f : dll.functions)
-            if (f.iatRva + 4 <= size)
+            if (uint64_t(f.iatRva) + 4 <= size)
                 _cpu.write32(base + f.iatRva, bind(dll.name, f.name, f.ordinal));
     m->entry = pe.entryPoint ? base + pe.entryPoint : 0;
     _modules.push_back(std::move(m));
@@ -692,7 +689,7 @@ void Win32Process::addStandIns() {
         const uint32_t p = _arena->alloc(size);
         if (!p)
             return 0u;
-        std::memmove(c.memory().data() + p, c.memory().data() + old, oldSize);
+        std::memmove(c.toWrite(p, oldSize), c.bytes() + old, oldSize);
         _arena->free(old);
         return p;
     });
@@ -728,7 +725,7 @@ void Win32Process::addStandIns() {
         }
         const uint32_t replacement = _arena->alloc(size);
         if (replacement) {
-            std::memcpy(c.memory().data() + replacement, c.memory().data() + address, oldSize);
+            std::memcpy(c.toWrite(replacement, oldSize), c.bytes() + address, oldSize);
             _arena->free(address);
         }
         return replacement;
@@ -1036,9 +1033,9 @@ void Win32Process::addStandIns() {
         if (!c.valid(buffer, size))
             return 0u;
         if (handle == kStdHandles + 1 || handle == kStdHandles + 2)
-            say(std::string(reinterpret_cast<const char *>(c.memory().data() + buffer), size));
+            say(std::string(reinterpret_cast<const char *>(c.bytes() + buffer), size));
         else if (OpenFile *f = file(handle))
-            if (std::fwrite(c.memory().data() + buffer, 1, size, f->file) != size)
+            if (std::fwrite(c.bytes() + buffer, 1, size, f->file) != size)
                 return 0u;
         if (written)
             c.write32(written, size);
@@ -1113,27 +1110,6 @@ void Win32Process::addStandIns() {
         for (int32_t i = 0; i < n; ++i)
             c.write16(c.arg(3) + 2 * uint32_t(i), ctype(c.read16(c.arg(1) + 2 * uint32_t(i))));
         return 1u;
-    });
-    stdcall(k, "CompareStringA", 6, [](Cpu &c) {
-        const auto read = [&c](uint32_t address, uint32_t count) -> std::optional<std::string> {
-            if (int32_t(count) == -1)
-                return c.valid(address, 1) ? std::optional(c.string(address)) : std::nullopt;
-            if (int32_t(count) <= 0 || !c.valid(address, count))
-                return std::nullopt;
-            return std::string(reinterpret_cast<const char *>(c.memory().data() + address), count);
-        };
-        auto first = read(c.arg(2), c.arg(3));
-        auto second = read(c.arg(4), c.arg(5));
-        if (!first || !second)
-            return 0u;
-        if (c.arg(1) & 1) {
-            for (std::string *value : {&*first, &*second})
-                for (char &ch : *value)
-                    if (ch >= 'A' && ch <= 'Z')
-                        ch = char(ch - 'A' + 'a');
-        }
-        const int order = first->compare(*second);
-        return order < 0 ? 1u : (order > 0 ? 3u : 2u);
     });
     // LCMapString(locale, flags, source, length, out, outLength): case only.
     auto mapCase = [](uint32_t flags, uint32_t ch) -> uint32_t {

@@ -40,6 +40,7 @@ struct Url {
     uint32_t ip = 0;
     uint16_t port = 80;
     std::string path = "/";
+    bool operator==(const Url &) const = default;
 };
 /** "http://a.b.c.d[:port][/path]" (routers give their addresses). */
 bool parseUrl(const std::string &text, Url &out);
