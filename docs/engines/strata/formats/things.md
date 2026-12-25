@@ -8,8 +8,8 @@ Everything on a map that isn't a wall or a sector is a *thing*: the
 player's start, monsters, items, weapons, keys, decorations, terminals
 and teleport destinations. Their kinds are the engine's own; a map names
 them by type ([smap.md](smap.md#things)), and a project changes their
-numbers and words in its `things.ini`. The editor's **Things** list
-shows each by its label, in its category.
+numbers and words in its `things.ini`, and makes new things from them.
+The editor's **Things** list shows each by its label, in its category.
 
 ## Layout
 
@@ -44,6 +44,11 @@ stays as it is:
 | `melee_min`, `melee_max` | A close attack's damage | 0 to 10000, the least no more than the most |
 | `splash` | A projectile's or barrel's splash radius | 0 to 1024 |
 | `amount` | What an item gives: health, armour, ammunition, or a powerup's ticks | 0 to 1000000 |
+| `sight_sound`, `pain_sound`, `death_sound` | A monster's sound as it wakes, as it flinches, and as it dies (a projectile's as it bursts, a barrel's as it explodes); `-` for none | A sound's name ([content.md](../systems/content.md#sounds)), in any case |
+| `flags` | What it is: `solid` (blocks movement), `shootable` (takes damage), `flying` (no gravity), `hanging` (placed at the ceiling), `countkill`, `countitem` (counted on the tally), `noblood` (sparks when hit), `shadow` (nearly invisible, and shots at it go wide), `boss` (no blast damage from its own kind). Names between commas set its flags to those; names each after `+` or `-` add to or take from its own; `none` for none | Not for `player1` or `teleport_dest` |
+| `category` | Its heading in the editor's **Things** list; empty, it isn't in the list | |
+| `editor_frame` | The frame the editor shows it by | A frame's name, of letters, digits and `_` |
+| `active_sound`, `attack_sound` | A monster's sound now and then as it hunts, and as it strikes or shoots (one firing projectiles is heard by its projectile's, which is heard as it's fired); `-` for none | A sound's name |
 
 ```ini
 [grunt]
@@ -56,21 +61,220 @@ amount=30
 message=Picked up a field kit.
 ```
 
+### New things
+
+A section naming no thing there is makes one, from the thing its `base`
+names: one of Strata's own, or one another section makes, before or
+after it in the file. It starts as its base is in the project (the
+base's own section applied), with its name as its label and copies of
+its base's states, and then the rest of its section changes it as any
+thing's would. Its name, the type a map gives it, is of lower-case
+letters, digits and `_`.
+
+| Key | What | Range |
+|---|---|---|
+| `base` | The thing it's made from | A thing's type |
+| `frames` | Renames the copies' frames: `frames=GUARD` changes the start of every frame that starts as its base's first frame does up to its first `_` or digit (`GRUNT` of `GRUNT_STAND`), so `GRUNT_WALK1` is `GUARD_WALK1`; `frames=KEY_RED:GEM` changes `KEY_RED` instead, so `KEY_RED2` is `GEM2`. Only a frame that starts with the part as a whole word, followed by `_`, a digit or nothing, is changed: the explosion a rocket shares with the barrel (`BOOM1`) isn't | A frame's name, or two with `:` between |
+| `kind` | What it is in play and in the editor: `monster`, `item`, `decoration` or `terminal` | A new thing made from one of those |
+
+The new frames' pictures are the project's, in `sprites/` by their names
+([content.md](../systems/content.md#sprites)); until there's one, a frame
+is drawn as the engine's missing-picture sign. The editor lists the new
+things with Strata's, maps place them by type, and the editor's checks
+and `reluva-tool strata check` know them.
+
+```ini
+[guard]
+base=grunt
+frames=GUARD
+label=Guard (pistol)
+health=40
+sight_sound=guard_halt
+
+[dead_guard]
+base=dead_grunt
+frames=GUARD
+```
+
+### States
+
+A thing's *states* are its animation: runs of steps, each a picture
+shown for a time, perhaps doing something as it begins. A thing has up
+to six runs: `spawn` (as it's placed; a monster waits in it), `see`
+(a monster chasing), `melee` (its close attack), `missile` (its attack
+from afar), `pain` (flinching) and `death`. A key named as a run gives
+the thing that run, Strata's own things as well as new ones: steps
+between commas, each a frame's name, the ticks it shows (1 to 3600, or
+-1 for ever), then perhaps what it does as it begins and `bright` (drawn
+at full brightness, as a muzzle flash). After the last step, perhaps
+where the run goes on to: `loop` (its first step), `stop` (the thing
+goes; or, after a step of -1 ticks, stays as it is), or another of its
+runs by name; with none, `stop`. `-` takes a run away: without `melee`,
+`missile` or `pain` a monster doesn't attack close, attack from afar or
+flinch; without `death` a thing vanishes as it dies.
+
+| Does | What |
+|---|---|
+| `look` | Waits for the player, and wakes into `see` on seeing or hearing them |
+| `chase` | Goes after its target, attacking when it can |
+| `face` | Turns to its target |
+| `melee` | Hits its target, if near, for `melee_min` to `melee_max` |
+| `shoot` | Its hit-scan attack at its target: `pellets` shots of `damage_min` to `damage_max`, spread by `spread` |
+| `missile` | Fires its `projectile` at its target |
+| `scream` | Its `death_sound` |
+| `fall` | No longer solid or shootable: a corpse |
+| `explode` | Damage round it, `splash` its reach and the most it does |
+| `pain` | Its `pain_sound` |
+
+```ini
+[guard]
+base=grunt
+frames=GUARD
+see=GUARD_RUN1 4 chase, GUARD_RUN2 4 chase, GUARD_RUN3 4 chase, loop
+missile=GUARD_AIM 10 face, GUARD_FIRE 6 shoot bright, GUARD_AIM 6, see
+```
+
+A run given replaces the one there was wherever the thing went to it:
+at the end of its other runs (the grunt's `missile` and `pain` go on to
+its `see`), and as another run that was the same one (the brute's
+`melee` is its `missile`, so a new `missile` is its `melee` too; one
+taken away leaves `melee` as it was). A thing of Strata's own given a
+run first gets copies of its states, so another that shared them keeps
+those it had: the stalker has the crawler's, a corpse its monster's
+last. A run's frames are as it names them, not renamed by `frames`.
+Given a `spawn` and no `editor_frame`, the editor shows the thing by the
+new `spawn`'s first frame.
+
+What a step does happens as the step begins, and can begin another run
+at once: a `look` that sees the player begins `see`, a `chase` with no
+one to chase begins `spawn`. So a step can lead back to itself as it
+begins; Strata's own do once at most, a `chase` that lost its target
+waking again into the same `chase`. A step begins inside itself only
+once: the second time, a `chase` in a `spawn` run with no one in sight,
+or a `look` in a `see` run, waits out its ticks instead of beginning
+itself without end.
+
+### Weapons
+
+A `[weapon:<name>]` section changes one of the player's weapons:
+`fist`, `pistol`, `scattergun`, `autorifle`, `plasma_gun` or
+`launcher`. Any of these keys; what isn't given stays as it is:
+
+| Key | What | Range |
+|---|---|---|
+| `label` | The name on the status bar | |
+| `ammo` | What it uses: `bullets`, `shells`, `cells`, `rockets`, or `none` | |
+| `per_shot` | Ammunition a shot uses | 0 to 1000 |
+| `cooldown` | Ticks between shots | 1 to 3600 |
+| `frames` | Its pictures over the view: when idle, firing, and after firing (while the cooldown is above 6 ticks). Two names: the first is shown after firing too; one: all three | Frames' names, of letters, digits and `_` |
+| `damage_min`, `damage_max` | Each pellet's damage, or the blow's | 0 to 10000, the least no more than the most |
+| `pellets` | Shots fired at once | 1 to 64 |
+| `spread` | Radians each pellet may stray, either way | 0 to 1 |
+| `refire_spread`, `refire_shots` | Radians more for each shot fired with the trigger held down, counting up to that many shots | 0 to 1, 0 to 64 |
+| `steady_first` | 1: the first shot of a burst goes where it's aimed, whatever the spread | 0 or 1 |
+| `projectile` | A projectile fired for each pellet, rather than a hit-scan shot; `-` for none | A projectile's type |
+| `sound` | Its sound as it fires (the fists': as a blow lands); `-` for none | A sound's name ([content.md](../systems/content.md#sounds)) |
+| `flash` | Ticks of muzzle flash | 0 to 60 |
+| `berserk` | How many times as hard the fists hit with adrenaline | 1 to 100 |
+
+Strata's own:
+
+| Weapon | `ammo`, `per_shot` | `cooldown` | Damage | `pellets` | `spread` | `refire_spread`, `refire_shots` | `steady_first` | `projectile` | `sound` | `flash` |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `fist` | `none`, 0 | 24 | 2 to 18, `berserk` 8 | | | | | | `punch` | 0 |
+| `pistol` | `bullets`, 1 | 22 | 5 to 15 | 1 | 0 | 0.04, 1 | 1 | | `pistol` | 6 |
+| `scattergun` | `shells`, 1 | 52 | 5 to 15 | 7 | 0.09 | 0, 0 | 0 | | `shotgun` | 8 |
+| `autorifle` | `bullets`, 1 | 7 | 5 to 15 | 1 | 0 | 0.015, 4 | 0 | | `rifle` | 4 |
+| `plasma_gun` | `cells`, 1 | 6 | `plasma`'s | 1 | 0 | 0, 0 | 0 | `plasma` | | 4 |
+| `launcher` | `rockets`, 1 | 36 | `rocket`'s | 1 | 0 | 0, 0 | 0 | `rocket` | | 8 |
+
+```ini
+[weapon:scattergun]
+pellets=9
+spread=0.12
+cooldown=60
+
+[weapon:pistol]
+label=Revolver
+frames=REVOLVER REVOLVER_FIRE
+```
+
 ## Behaviour
 
-A section naming no thing, a key that isn't one, a value that isn't
-a number where one is wanted or is out of its range, and a `drop` or
-`projectile` naming no such thing, is left out with a warning; so are
-both ends of a damage range whose least is more than its most. The
-warnings are counted on the title screen and listed in the editor's map
-info. Saved games keep things by type, so a project that changes its
-`things.ini` still loads its saves.
+The file is read line by line, in its order: `[name]` begins a
+section, `key=value` sets something in it, and lines starting `#` or `;`
+are comments. A section named twice is read as one. A section naming no
+thing and giving no `base`, a key that isn't one, a value that isn't a
+number where one is wanted or is out of its range, a `drop` or
+`projectile` naming no such thing, a sound no file or built-in sound
+has, a setting before any section, and a line that is neither, is left
+out with a warning naming the file and the line (`things.ini line 4:
+[grunt] damage_min: 1e20 is outside 0 to 10000`); so are both ends of a
+damage range whose least is more than its most. The warnings are counted
+on the title screen and listed in the editor's map info. Saved games
+keep things by type, and each one's state as a place in its own run of
+states ([saves.md](saves.md#the-world)), so a project that changes its
+`things.ini`, or makes new things before one, still loads its saves; a
+save whose thing has fewer states now than its place is refused.
+
+A section that would make a new thing but has no `base`, a new thing's
+name of other characters, a `base` naming no thing, and things made from
+each other in a ring (`[a] base=b`, `[b] base=a`), make nothing, with a
+warning; so does a thing made from one of those. In a section of
+Strata's own things, `base`, `frames` and `kind` are left out with a
+warning, as are `flags` for `player1` and `teleport_dest`, and a `kind`
+for a new thing made from a projectile, an effect or a place: those
+keep theirs. Anything else wrong in a new thing's section is left out as
+in any other, the thing still made.
+
+A run that can't be read is left out with a warning: a step that isn't
+a frame's name and its ticks, then perhaps one of the table's and
+`bright`; ticks out of their range; an ending that isn't `loop`, `stop`
+or a run's name; more than 64 steps. So is one that would leave the
+thing stuck: `spawn` taken away, or `see` from a thing that has one, a
+run going on to one the thing won't have, and a `look` in a thing that
+won't have a `see` (it would vanish as it woke); leaving one out may
+leave out another that went on to it. The player start's and the
+teleport destination's states stay as they are.
+
+Not supported: runs of other names, and going on into the middle of a
+run; changing one step of a run without giving the whole run; things a
+step does beyond the table's (playing a sound of its
+choosing, making a thing, changing a number); a new item giving
+something no built-in item gives (it gives what its base does,
+`amount` changing how much); a new player start or teleport
+destination; and renaming the frames of Strata's own things, whose
+pictures are replaced by putting ones of the same names in `sprites/`.
+
+A weapon fires its pellets one after another: for each, if it has any
+spread (`spread` or `refire_spread`), a random number for its angle,
+even when the spread comes to 0 on that shot (the autorifle's first),
+but not on the first shot of a burst when it's `steady_first`; then,
+for a hit-scan shot, one for its damage. A blow takes one for its
+damage. A weapon that fires a projectile does the projectile's damage,
+which its own section sets (`[plasma]`, `[rocket]`): its
+`damage_min` and `damage_max` are kept but unused until its
+`projectile` is `-`. The fists have no `pellets`, `spread`,
+`refire_spread`, `refire_shots`, `steady_first` or `projectile`, and
+only they have `berserk`: each is left out with a warning, as is a
+section naming no weapon. The status bar's count of ammunition turns
+red below five shots' worth.
+
+Not supported: weapons of a project's own, or more slots; which slot is
+the fists and which key chooses each (1 to 6); the order a weapon is
+chosen when the one in hand runs dry (the plasma gun, the autorifle,
+the scattergun, the pistol, the fists, never the launcher); and a
+weapon's reach, which is the map's for a shot and a short arm's for a
+blow.
 
 ## In Reluva
 
 `ThingCatalog` (`src/engines/strata/game/things.cpp`) holds the built-in
-things, their frames and their states; `ThingCatalog::applyOverrides`
-reads `things.ini`. Each thing's frames are drawn by the engine
+things, their frames and their states, and the weapons
+(`WeaponDef`); `ThingCatalog::applyOverrides` reads `things.ini`, and
+`World::fireWeapon` (`src/engines/strata/game/world.cpp`) fires a
+weapon by its numbers, and `World::setState` begins a step, once at most
+inside itself. Each thing's frames are drawn by the engine
 ([content.md](../systems/content.md#sprites)) until the project's
 `sprites/` has one of the same name.
 

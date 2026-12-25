@@ -5,6 +5,7 @@
 
 #include "common/types.h"
 
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <string>
@@ -33,15 +34,18 @@ enum class Act : uint8_t {
 
 /** A step of a thing's animation: its picture, how long it shows, what it does, and what comes after. */
 struct State {
-    const char *frame;
+    std::string frame;
     int tics; // game ticks (1/60 s); -1 for ever
     Act act;
     int next;    // the state after; -1: the thing goes
     bool bright; // drawn at full brightness
 };
 
-/** Every sound the game makes. */
-enum class Sound : uint8_t {
+/**
+ * Every sound the game makes: Strata's own, then from kCount on a
+ * project's new ones, numbered as the SoundBank names them.
+ */
+enum class Sound : uint16_t {
     kNone,
     kPistol,
     kShotgun,
@@ -85,7 +89,7 @@ enum class Sound : uint8_t {
     kCount
 };
 
-/** A sound's name, for a project's sounds/ folder (pistol.wav) and the docs. */
+/** A built-in sound's name, for a project's sounds/ folder (pistol.wav) and the docs; "" for kNone. */
 const char *soundName(Sound s);
 
 /** What a pickup gives. */
@@ -139,6 +143,10 @@ struct ThingDef {
     int missile = -1;
     int pain = -1;
     int death = -1;
+    // The run of states its own go through: every state it can be in is in it, so a save keeps a state as a place
+    // in it. Another kind's may share it (a stalker's is a crawler's).
+    int firstState = 0;
+    int stateCount = 0;
     Sound sightSound = Sound::kNone;
     Sound painSound = Sound::kNone;
     Sound deathSound = Sound::kNone;
@@ -161,9 +169,40 @@ struct ThingDef {
     std::string editorFrame; // the picture the editor shows
 };
 
+/** The player's weapons, by slot (keys 1 to 6). */
+enum Weapon { kFist, kPistol, kScattergun, kRifle, kPlasmaGun, kLauncher, kWeapons };
+
+/**
+ * The weapon in a slot: what it fires and how. The slots, and which
+ * weapon is the fists, are Strata's own; the rest a project's things.ini
+ * can change, in [weapon:`<name>`] sections.
+ */
+struct WeaponDef {
+    std::string name;  // in things.ini
+    std::string label; // on the status bar
+    int ammo = -1;     // an AmmoType, -1 for none
+    int perShot = 1;
+    int cooldown = 1;                  // ticks between shots
+    std::array<std::string, 3> frames; // idle, firing, then while the cooldown is above 6 ticks
+    bool melee = false;                // a blow at arm's reach, not a shot: the fists
+    int pellets = 1;
+    int damageMin = 0; // each pellet's, or the blow's; a projectile does its own
+    int damageMax = 0;
+    float spread = 0;           // radians either way, of every pellet
+    float refireSpread = 0;     // radians more for each shot fired with the trigger held,
+    int refireShots = 0;        // counting up to this many
+    bool steadyFirst = false;   // the first shot of a burst goes where it's aimed, whatever the spread
+    std::string projectile;     // a thing fired for each pellet, rather than a hit-scan shot
+    Sound sound = Sound::kNone; // as it fires; a blow's as it lands
+    int flash = 0;              // ticks of muzzle flash
+    int berserk = 1;            // a blow's damage times this, with adrenaline
+};
+
 /**
  * Every kind of thing, with its states: Strata's own, with what a
- * project's things.ini changes (docs/engines/strata/formats/things.md).
+ * project's things.ini changes and adds
+ * (docs/engines/strata/formats/things.md). The states, and their frames'
+ * names, live as long as the catalog.
  */
 class ThingCatalog {
 public:
@@ -172,10 +211,15 @@ public:
 
     /**
      * Applies a things.ini: [name] sections, each changing a thing's
-     * health, speed, radius, height, damage and the like.
-     * @return Lines about what couldn't be used, empty when all was.
+     * health, speed, radius, height, damage and the like, or making a new
+     * thing from another (`base=`).
+     * @param sounds Every sound's name by its number (SoundBank::names()),
+     *     for the settings that name one; empty for Strata's own only.
+     * @return Lines about what couldn't be used, each naming the file and
+     *     its line, empty when all was.
      */
-    std::vector<std::string> applyOverrides(const std::filesystem::path &file);
+    std::vector<std::string> applyOverrides(const std::filesystem::path &file,
+                                            const std::vector<std::string> &sounds = {});
 
     /** The kinds of thing, and their states. */
     ///@{
@@ -186,25 +230,18 @@ public:
     int find(std::string_view name) const;
     /** A kind by index. */
     const ThingDef &operator[](int i) const { return _defs[size_t(i)]; }
+    /** The weapon in a slot, 0 to kWeapons - 1. */
+    const WeaponDef &weapon(int slot) const { return _weapons[size_t(slot)]; }
 
 private:
+    // Finds the run of states a kind's go through.
+    void measureStates(ThingDef &d) const;
+    // Gives a kind copies of its states, of its own at the end, the frames starting `from` renamed to start `to`.
+    void copyStates(ThingDef &d, const std::string &from, const std::string &to);
+
     std::vector<ThingDef> _defs;
     std::vector<State> _states;
+    std::array<WeaponDef, kWeapons> _weapons;
 };
-
-/** The player's weapons, by slot (keys 1 to 7). */
-enum Weapon { kFist, kPistol, kScattergun, kRifle, kPlasmaGun, kLauncher, kWeapons };
-
-/** A weapon's facts. */
-struct WeaponDef {
-    const char *name;
-    int ammo; // an AmmoType, -1 for none
-    int perShot;
-    int cooldown;          // ticks between shots
-    const char *frames[3]; // idle, firing, after firing
-};
-
-/** The weapon in a slot. */
-const WeaponDef &weaponDef(int weapon);
 
 } // namespace reluva::strata

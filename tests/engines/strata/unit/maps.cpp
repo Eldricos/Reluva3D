@@ -6,6 +6,7 @@
 // things.ini and strata.ini read, checked and written back.
 
 #include "engines/strata/content/palette.h"
+#include "engines/strata/content/sounds.h"
 #include "engines/strata/content/textures.h"
 #include "engines/strata/editor/checks.h"
 #include "engines/strata/editor/edit_ops.h"
@@ -539,13 +540,19 @@ void testRemoveMessage(const std::filesystem::path &) {
     CHECK(level.walls[0].tag == 2);
 }
 
-// things.ini: what's out of range, the wrong way round or naming nothing is left as it was, with a warning.
+// Whether one of `warnings` starts with `start`.
+bool warned(const std::vector<std::string> &warnings, const std::string &start) {
+    return std::any_of(warnings.begin(), warnings.end(), [&](const std::string &w) { return w.rfind(start, 0) == 0; });
+}
+
+// things.ini: what's out of range, the wrong way round or naming nothing is left as it was, with a warning
+// naming its line.
 void testThingsIni(const std::filesystem::path &tmp) {
     ThingCatalog things;
     const ThingDef grunt = things[things.find("grunt")];
     const ThingDef brute = things[things.find("brute")];
-    write(tmp / "things.ini", "[grunt]\nhealth=40\ndamage_min=1e20\npellets=nan\nspeed=inf\nradius=-3\n"
-                              "drop=no_such_thing\nprojectile=medkit\n"
+    write(tmp / "things.ini", "speed=2\n[grunt]\nhealth=40\ndamage_min=1e20\npellets=nan\nspeed=inf\nradius=-3\n"
+                              "drop=no_such_thing\nprojectile=medkit\njust words\n"
                               "[brute]\ndamage_min=50\ndamage_max=40\nmelee_min=9\nmelee_max=8\n");
     const auto warnings = things.applyOverrides(tmp / "things.ini");
     const ThingDef &g = things[things.find("grunt")];
@@ -559,7 +566,312 @@ void testThingsIni(const std::filesystem::path &tmp) {
     CHECK(g.projectile == grunt.projectile);
     CHECK(b.damageMin == brute.damageMin && b.damageMax == brute.damageMax);
     CHECK(b.meleeMin == brute.meleeMin && b.meleeMax == brute.meleeMax);
-    CHECK(warnings.size() == 8);
+    CHECK(warnings.size() == 10);
+    CHECK(warned(warnings, "things.ini line 1: "));
+    CHECK(warned(warnings, "things.ini line 4: [grunt] damage_min: 1e20 is outside 0 to 10000"));
+    CHECK(warned(warnings, "things.ini line 9: [grunt] projectile: "));
+    CHECK(warned(warnings, "things.ini line 10: "));
+    CHECK(warned(warnings, "things.ini line 13: [brute] damage_min: "));
+    CHECK(warned(warnings, "things.ini line 15: [brute] melee_min: "));
+}
+
+// things.ini's weapon sections: what a weapon can't have, or no weapon has, is left as it was, with a warning.
+void testWeaponsIni(const std::filesystem::path &tmp) {
+    ThingCatalog things;
+    const WeaponDef fist = things.weapon(kFist);
+    const WeaponDef pistol = things.weapon(kPistol);
+    write(tmp / "things.ini", "[weapon:sword]\ndamage_min=1\n"
+                              "[weapon:fist]\npellets=3\nprojectile=rocket\nberserk=4\n"
+                              "[weapon:pistol]\nberserk=2\nammo=gold\nframes=A B C D\nsound=no_such_sound\n"
+                              "projectile=medkit\nspread=2\nsteady_first=2\ncooldown=0\n"
+                              "damage_min=20\ndamage_max=10\nframes=BAD-NAME\n");
+    const auto warnings = things.applyOverrides(tmp / "things.ini");
+    CHECK(warned(warnings, "things.ini line 1: no weapon called [weapon:sword]"));
+    CHECK(warned(warnings, "things.ini line 4: [weapon:fist] pellets: "));
+    CHECK(warned(warnings, "things.ini line 5: [weapon:fist] projectile: "));
+    CHECK(warned(warnings, "things.ini line 8: [weapon:pistol] berserk: "));
+    CHECK(warned(warnings, "things.ini line 17: [weapon:pistol] damage_min: more than damage_max"));
+    CHECK(warnings.size() == 13);
+    const WeaponDef &f = things.weapon(kFist);
+    CHECK(f.pellets == fist.pellets && f.projectile.empty() && f.berserk == 4);
+    const WeaponDef &w = things.weapon(kPistol);
+    CHECK(w.berserk == pistol.berserk && w.ammo == pistol.ammo && w.frames == pistol.frames);
+    CHECK(w.sound == pistol.sound && w.projectile == pistol.projectile && w.spread == pistol.spread);
+    CHECK(w.steadyFirst == pistol.steadyFirst && w.cooldown == pistol.cooldown);
+    CHECK(w.damageMin == pistol.damageMin && w.damageMax == pistol.damageMax);
+}
+
+// A WAV of `samples` 16-bit samples of silence, at 22050 a second.
+std::string wav(uint32_t samples) {
+    std::string w(44 + samples * 2, '\0');
+    const auto le = [&](size_t at, uint32_t v, int bytes) {
+        for (int i = 0; i < bytes; ++i)
+            w[at + size_t(i)] = char((v >> (8 * i)) & 0xff);
+    };
+    w.replace(0, 4, "RIFF");
+    le(4, uint32_t(w.size()) - 8, 4);
+    w.replace(8, 8, "WAVEfmt ");
+    le(16, 16, 4);
+    le(20, 1, 2); // PCM
+    le(22, 1, 2); // mono
+    le(24, 22050, 4);
+    le(28, 44100, 4);
+    le(32, 2, 2);
+    le(34, 16, 2);
+    w.replace(36, 4, "data");
+    le(40, samples * 2, 4);
+    return w;
+}
+
+// A sound file named as none of Strata's is a new sound, which things.ini gives a thing or a weapon by name.
+void testSoundsByName(const std::filesystem::path &tmp) {
+    const auto dir = tmp / "sounds";
+    std::filesystem::create_directories(dir);
+    write(dir / "Growl.wav", wav(300));
+    write(dir / "pistol.wav", wav(200));
+    write(dir / "zap.ogg", "not a sound");
+    write(dir / "notes.txt", "not a sound either");
+    SoundBank bank;
+    std::vector<std::string> warnings;
+    bank.loadFolder(dir, warnings);
+    const std::vector<std::string> &names = bank.names();
+    const size_t first = size_t(Sound::kCount);
+    CHECK(names.size() == first + 2);
+    CHECK(names.size() > first + 1 && names[first] == "growl" && names[first + 1] == "zap");
+    CHECK(names == soundNames(dir));
+    CHECK(warnings.size() == 1); // zap.ogg can't be read: a new sound, silent
+    const Sound growl = Sound(first);
+    const Sound zap = Sound(first + 1);
+    CHECK(bank.get(growl)->samples.size() == 300);
+    CHECK(bank.get(Sound::kPistol)->samples.size() == 200);
+    CHECK(bank.get(zap) == bank.get(Sound::kNone));
+    CHECK(bank.get(Sound(first + 2)) == bank.get(Sound::kNone));
+
+    write(tmp / "things.ini", "[grunt]\nsight_sound=GROWL\npain_sound=-\ndeath_sound=no_such_sound\n"
+                              "loud_sound=pistol\n[weapon:pistol]\nsound=zap\n");
+    ThingCatalog things;
+    const ThingDef before = things[things.find("grunt")];
+    const auto problems = things.applyOverrides(tmp / "things.ini", names);
+    const ThingDef &grunt = things[things.find("grunt")];
+    CHECK(grunt.sightSound == growl);
+    CHECK(grunt.painSound == Sound::kNone);
+    CHECK(grunt.deathSound == before.deathSound);
+    CHECK(things.weapon(kPistol).sound == zap);
+    CHECK(problems.size() == 2);
+    CHECK(warned(problems, "things.ini line 4: [grunt] death_sound: no sound called no_such_sound"));
+    CHECK(warned(problems, "things.ini line 5: [grunt] loud_sound: no such setting"));
+    // Without the project's names, only Strata's own sounds are known.
+    ThingCatalog plain;
+    CHECK(plain.applyOverrides(tmp / "things.ini").size() == 4);
+}
+
+// things.ini makes new things from others: their states copied with frames renamed, made in the order their
+// bases need whatever the file's, and with the settings only a new thing may have.
+void testNewThings(const std::filesystem::path &tmp) {
+    write(tmp / "things.ini", "[captain]\nbase=guard\nlabel=Captain\n"
+                              "[guard]\nbase=grunt\nframes=GUARD\nhealth=45\nflags=+shadow,-countkill\n"
+                              "category=Guards\nsight_sound=human_pain\neditor_frame=guard_aim\n"
+                              "[grunt]\ndrop=gem\n"
+                              "[dead_guard]\nbase=dead_grunt\nframes=GUARD\n"
+                              "[gem]\nbase=key_red\nframes=KEY_RED:GEM\nkind=decoration\nflags=solid\n"
+                              "[orb]\nbase=plasma\nframes=ORB\n"
+                              "[drone]\nprojectile=orb\n[weapon:plasma_gun]\nprojectile=orb\n");
+    ThingCatalog things;
+    const ThingDef grunt = things[things.find("grunt")];
+    CHECK(things.applyOverrides(tmp / "things.ini").empty());
+    CHECK(things.find("guard") >= 0 && things.find("captain") >= 0 && things.find("gem") >= 0);
+    if (things.find("guard") < 0 || things.find("captain") < 0 || things.find("gem") < 0 || things.find("orb") < 0)
+        return;
+    const ThingDef &guard = things[things.find("guard")];
+    const auto &states = things.states();
+    CHECK(guard.kind == ThingKind::kMonster && guard.health == 45 && guard.label == "guard");
+    CHECK(guard.flags == ((grunt.flags | defflag::kShadow) & ~defflag::kCountKill));
+    CHECK(guard.category == "Guards" && guard.editorFrame == "GUARD_AIM");
+    CHECK(guard.sightSound == Sound::kHumanPain && guard.deathSound == grunt.deathSound);
+    CHECK(guard.damageMin == grunt.damageMin && guard.drop == "gem"); // as its base is in this project
+    CHECK(guard.stateCount == grunt.stateCount && guard.firstState != grunt.firstState);
+    for (int i = 0; i < guard.stateCount; ++i) {
+        const State &mine = states[size_t(guard.firstState + i)];
+        const State &its = states[size_t(grunt.firstState + i)];
+        CHECK(mine.frame == "GUARD" + its.frame.substr(5));
+        CHECK(mine.tics == its.tics && mine.act == its.act);
+        CHECK(mine.next == (its.next < 0 ? its.next : its.next - grunt.firstState + guard.firstState));
+    }
+    CHECK(guard.see - guard.firstState == grunt.see - grunt.firstState);
+
+    const ThingDef &captain = things[things.find("captain")];
+    CHECK(captain.label == "Captain" && captain.health == 45 && captain.firstState != guard.firstState);
+    CHECK(states[size_t(captain.spawn)].frame == "GUARD_STAND");
+    CHECK(states[size_t(things[things.find("dead_guard")].spawn)].frame == "GUARD_DEAD");
+    const ThingDef &gem = things[things.find("gem")];
+    CHECK(gem.kind == ThingKind::kDecoration && gem.flags == defflag::kSolid && gem.editorFrame == "GEM");
+    CHECK(states[size_t(gem.spawn)].frame == "GEM" && states[size_t(states[size_t(gem.spawn)].next)].frame == "GEM2");
+    CHECK(things[things.find("orb")].kind == ThingKind::kProjectile);
+    CHECK(states[size_t(things[things.find("orb")].spawn)].frame == "ORB1");
+    CHECK(things[things.find("drone")].projectile == "orb" && things.weapon(kPlasmaGun).projectile == "orb");
+
+    // A map may hold them, and the editor's checks know them.
+    Kit k;
+    Level level;
+    std::string error;
+    CHECK(edit::drawRectangle(level, {0, 0}, {256, 256}, k.style(), error) != kNone);
+    level.things.push_back({"player1", {64, 64}, 0, thingflag::kAllSkills, 0});
+    level.things.push_back({"guard", {128, 128}, 0, thingflag::kAllSkills, 0});
+    level.rebuild();
+    Level back;
+    CHECK(!parseMap(writeMap(level, k.textures), k.textures, back));
+    CHECK(back.things.size() == 2 && back.things[1].type == "guard");
+    back.rebuild();
+    for (const Problem &p : checkMap(back, k.textures, things))
+        CHECK(p.text.find("isn't a kind of thing") == std::string::npos);
+    bool unknown = false;
+    for (const Problem &p : checkMap(back, k.textures, k.things))
+        unknown = unknown || p.text.find("isn't a kind of thing") != std::string::npos;
+    CHECK(unknown);
+}
+
+// What a new thing can't be made from, or can't have, is left out with a warning naming its line.
+void testNewThingsRefused(const std::filesystem::path &tmp) {
+    write(tmp / "things.ini", "[nobase]\nhealth=3\n"                                                     // 1-2
+                              "[Bad Name]\nbase=grunt\n"                                                 // 3-4
+                              "[a]\nbase=b\n[b]\nbase=a\n"                                               // 5-8
+                              "[c]\nbase=a\n[d]\nbase=nothing\n"                                         // 9-12
+                              "[e]\nbase=grunt\nframes=bad-name\nflags=+shadow,solid\nkind=projectile\n" // 13-17
+                              "editor_frame=a b\n"                                                       // 18
+                              "[f]\nbase=rocket\nkind=monster\n"                                         // 19-21
+                              "[grunt]\nbase=crawler\nframes=X\nkind=decoration\nflags=+nothing\n"       // 22-26
+                              "[player1]\nflags=solid\n");                                               // 27-28
+    ThingCatalog things;
+    const ThingDef grunt = things[things.find("grunt")];
+    const auto warnings = things.applyOverrides(tmp / "things.ini");
+    CHECK(warned(warnings, "things.ini line 1: no thing called [nobase]"));
+    CHECK(warned(warnings, "things.ini line 3: [Bad Name]: "));
+    CHECK(warned(warnings, "things.ini line 6: [a] base: made from itself: a from b from a"));
+    CHECK(warned(warnings, "things.ini line 8: [b] base: made from itself: b from a from b"));
+    CHECK(warned(warnings, "things.ini line 10: [c] base: a can't be made"));
+    CHECK(warned(warnings, "things.ini line 12: [d] base: no thing called nothing"));
+    CHECK(warned(warnings, "things.ini line 15: [e] frames: "));
+    CHECK(warned(warnings, "things.ini line 16: [e] flags: "));
+    CHECK(warned(warnings, "things.ini line 17: [e] kind: "));
+    CHECK(warned(warnings, "things.ini line 18: [e] editor_frame: "));
+    CHECK(warned(warnings, "things.ini line 21: [f] kind: "));
+    CHECK(warned(warnings, "things.ini line 23: [grunt] base: "));
+    CHECK(warned(warnings, "things.ini line 24: [grunt] frames: "));
+    CHECK(warned(warnings, "things.ini line 25: [grunt] kind: "));
+    CHECK(warned(warnings, "things.ini line 26: [grunt] flags: "));
+    CHECK(warned(warnings, "things.ini line 28: [player1] flags: "));
+    CHECK(warnings.size() == 16);
+    for (const char *never : {"nobase", "Bad Name", "a", "b", "c", "d"})
+        CHECK(things.find(never) < 0);
+    // What's wrong in a new thing's section leaves it made, as its base.
+    CHECK(things.find("e") >= 0 && things.find("f") >= 0);
+    if (things.find("e") >= 0) {
+        const ThingDef &e = things[things.find("e")];
+        CHECK(e.kind == grunt.kind && e.flags == grunt.flags && e.editorFrame == grunt.editorFrame);
+        CHECK(things.states()[size_t(e.spawn)].frame == "GRUNT_STAND");
+    }
+    const ThingDef &now = things[things.find("grunt")];
+    CHECK(now.kind == grunt.kind && now.flags == grunt.flags && now.spawn == grunt.spawn);
+    CHECK(things[things.find("player1")].flags == ThingCatalog()[things.find("player1")].flags);
+}
+
+// The states along a run: the run's first, then each it goes on to until one it's been at or the end.
+std::vector<const State *> along(const ThingCatalog &things, int run) {
+    std::vector<const State *> out;
+    std::vector<int> seen;
+    for (int st = run; st >= 0 && std::find(seen.begin(), seen.end(), st) == seen.end();
+         st = things.states()[size_t(st)].next) {
+        seen.push_back(st);
+        out.push_back(&things.states()[size_t(st)]);
+    }
+    return out;
+}
+
+// things.ini gives a thing runs of states of its own, new things and Strata's: each goes where its last says,
+// and what went to a run replaced goes to the new one.
+void testStatesInData(const std::filesystem::path &tmp) {
+    write(tmp / "things.ini", "[guard]\nbase=grunt\nframes=GUARD\n"
+                              "see=guard_run1 4 chase, GUARD_RUN2 4 chase bright, loop\n"
+                              "pain=GUARD_OUCH 3 pain, see\n"
+                              "melee=GUARD_KICK 6 face, GUARD_KICK2 6 melee, missile\n"
+                              "[grunt]\ndeath=GRUNT_POP 5 scream, GRUNT_GONE 5 fall, GRUNT_GONE -1\n"
+                              "[brute]\nmissile=BRUTE_AIM 10 face, BRUTE_FIRE 6 missile bright, see\n"
+                              "[blinker]\nbase=lamp\nspawn=BLINK_ON 10 bright, BLINK_OFF 10, loop\n"
+                              "[drone]\npain=-\n");
+    ThingCatalog things;
+    const ThingCatalog plain;
+    CHECK(things.applyOverrides(tmp / "things.ini").empty());
+    const auto &states = things.states();
+    const ThingDef &guard = things[things.find("guard")];
+    const auto see = along(things, guard.see);
+    CHECK(see.size() == 2 && see[0]->frame == "GUARD_RUN1" && see[1]->frame == "GUARD_RUN2");
+    CHECK(see.size() == 2 && see[0]->tics == 4 && see[0]->act == Act::kChase && !see[0]->bright && see[1]->bright);
+    CHECK(states[size_t(guard.see + 1)].next == guard.see);
+    const auto pain = along(things, guard.pain);
+    CHECK(pain.size() == 3 && pain[0]->frame == "GUARD_OUCH" && pain[0]->act == Act::kPain && pain[1] == see[0]);
+    const auto melee = along(things, guard.melee);
+    CHECK(melee.size() >= 3 && melee[1]->act == Act::kMelee && melee[2] == &states[size_t(guard.missile)]);
+    // The copied missile run, which went on to the grunt's see, goes on to the guard's new one.
+    const auto missile = along(things, guard.missile);
+    CHECK(missile.size() == 5 && missile[0]->frame == "GUARD_AIM" && missile[3] == see[0]);
+    for (int run : {guard.spawn, guard.see, guard.melee, guard.missile, guard.pain, guard.death})
+        for (const State *st : along(things, run))
+            CHECK(st >= &states[size_t(guard.firstState)] && st < &states[size_t(guard.firstState + guard.stateCount)]);
+
+    // Strata's grunt gets a death of its own; its corpse, which shared its states, keeps the one it had.
+    const auto death = along(things, things[things.find("grunt")].death);
+    CHECK(death.size() == 3 && death[2]->tics == -1 && death[2]->next == kNone && death[1]->act == Act::kFall);
+    CHECK(states[size_t(things[things.find("dead_grunt")].spawn)].frame == "GRUNT_DEAD");
+    // The brute's close attack was its missile: it's the new one too.
+    const ThingDef &brute = things[things.find("brute")];
+    CHECK(brute.melee == brute.missile && states[size_t(brute.missile)].frame == "BRUTE_AIM");
+    CHECK(states[size_t(brute.missile)].tics == 10 && brute.missile != plain[plain.find("brute")].missile);
+    const ThingDef &blinker = things[things.find("blinker")];
+    CHECK(blinker.editorFrame == "BLINK_ON" && along(things, blinker.spawn).size() == 2);
+    CHECK(things[things.find("drone")].pain == kNone);
+}
+
+// A run of states that can't be read, or would leave its thing stuck, is left out with a warning naming its line.
+void testStatesInDataRefused(const std::filesystem::path &tmp) {
+    write(tmp / "things.ini", "[x]\nbase=grunt\n"                                // 1-2
+                              "see=-\nspawn=-\n"                                 // 3-4
+                              "pain=GRUNT_A 5 dance\n"                           // 5
+                              "melee=GRUNT_A five\n"                             // 6
+                              "missile=GRUNT_A 0\n"                              // 7
+                              "death=GRUNT_A 5, nowhere\n"                       // 8
+                              "pain=, see\n"                                     // 9
+                              "melee=GRUNT_A 5 face face\n"                      // 10
+                              "[y]\nbase=lamp\nspawn=Y 5 look, loop\n"           // 11-13
+                              "[z]\nbase=lamp\nspawn=Z 5, Z2 5, pain\n"          // 14-16
+                              "[w]\nbase=lamp\npain=W 5, see\nspawn=W 5, pain\n" // 17-20
+                              "[v]\nbase=lamp\nsee=-\nspawn=V 5 bright bright\n" // 21-24
+                              "[player1]\nspawn=P 5\n");                         // 25-26
+    ThingCatalog things;
+    const auto warnings = things.applyOverrides(tmp / "things.ini");
+    CHECK(warned(warnings, "things.ini line 3: [x] see: a thing can't be without its see run"));
+    CHECK(warned(warnings, "things.ini line 4: [x] spawn: "));
+    CHECK(warned(warnings, "things.ini line 5: [x] pain: dance "));
+    CHECK(warned(warnings, "things.ini line 6: [x] melee: five "));
+    CHECK(warned(warnings, "things.ini line 7: [x] missile: 0 "));
+    CHECK(warned(warnings, "things.ini line 8: [x] death: nowhere "));
+    CHECK(warned(warnings, "things.ini line 9: [x] pain: "));
+    CHECK(warned(warnings, "things.ini line 10: [x] melee: face: a step does one thing"));
+    CHECK(warned(warnings, "things.ini line 13: [y] spawn: look "));
+    CHECK(warned(warnings, "things.ini line 16: [z] spawn: goes on to a pain run "));
+    // The lamp has no see run, so w's pain can't go on to one; then its spawn can't go on to that pain.
+    CHECK(warned(warnings, "things.ini line 19: [w] pain: goes on to a see run "));
+    CHECK(warned(warnings, "things.ini line 20: [w] spawn: goes on to a pain run "));
+    CHECK(warned(warnings, "things.ini line 24: [v] spawn: bright twice"));
+    CHECK(warned(warnings, "things.ini line 26: [player1] spawn: a place's states stay as they are"));
+    CHECK(warnings.size() == 14);
+    const ThingDef &grunt = things[things.find("grunt")];
+    for (const char *name : {"x", "y", "z", "w", "v"}) {
+        const ThingDef &d = things[things.find(name)];
+        const ThingDef &base = name[0] == 'x' ? grunt : things[things.find("lamp")];
+        CHECK(d.stateCount == base.stateCount);
+        CHECK(things.states()[size_t(d.spawn)].frame == things.states()[size_t(base.spawn)].frame);
+        CHECK(d.pain - d.firstState == base.pain - base.firstState || (d.pain < 0 && base.pain < 0));
+    }
 }
 
 // strata.ini: a lone episode's own title and keys Strata doesn't know survive a save, and a start
@@ -968,6 +1280,12 @@ static const reluva::test::Suite
                {"copy and paste", [](const std::filesystem::path &tmp) { testCopyPaste(tmp); }},
                {"prefabs", [](const std::filesystem::path &tmp) { testPrefabs(tmp); }},
                {"remove message", [](const std::filesystem::path &tmp) { testRemoveMessage(tmp); }},
+               {"new things", [](const std::filesystem::path &tmp) { testNewThings(tmp); }},
+               {"new things refused", [](const std::filesystem::path &tmp) { testNewThingsRefused(tmp); }},
+               {"states in data", [](const std::filesystem::path &tmp) { testStatesInData(tmp); }},
+               {"states in data refused", [](const std::filesystem::path &tmp) { testStatesInDataRefused(tmp); }},
+               {"sounds by name", [](const std::filesystem::path &tmp) { testSoundsByName(tmp); }},
+               {"weapons in things.ini", [](const std::filesystem::path &tmp) { testWeaponsIni(tmp); }},
                {"things.ini", [](const std::filesystem::path &tmp) { testThingsIni(tmp); }},
                {"project file", [](const std::filesystem::path &tmp) { testProjectFile(tmp); }},
                {"align across", [](const std::filesystem::path &tmp) { testAlignAcross(tmp); }},

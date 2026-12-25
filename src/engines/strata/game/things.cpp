@@ -3,17 +3,24 @@
 
 #include "engines/strata/game/things.h"
 
-#include "common/config.h"
+#include "common/text.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdlib>
+#include <cstring>
+#include <fstream>
 #include <initializer_list>
+#include <iterator>
 #include <utility>
 
 namespace reluva::strata {
 
 namespace {
+
+// What a section about a weapon begins with: [weapon:pistol].
+constexpr const char *kWeaponSection = "weapon:";
 
 // Where a run of states goes after its last.
 constexpr int kLoop = -2; // back to its first
@@ -53,14 +60,678 @@ constexpr std::array kSoundNames = {
 };
 static_assert(kSoundNames.size() == size_t(Sound::kCount));
 
-constexpr WeaponDef kWeaponDefs[kWeapons] = {
-    {"fist", -1, 0, 24, {"FIST", "FIST_HIT", "FIST"}},
-    {"pistol", kBullets, 1, 22, {"PISTOL", "PISTOL_FIRE", "PISTOL"}},
-    {"scattergun", kShells, 1, 52, {"SCATTER", "SCATTER_FIRE", "SCATTER_PUMP"}},
-    {"autorifle", kBullets, 1, 7, {"RIFLE", "RIFLE_FIRE", "RIFLE"}},
-    {"plasma_gun", kCells, 1, 6, {"PLASMAGUN", "PLASMAGUN_FIRE", "PLASMAGUN"}},
-    {"launcher", kRockets, 1, 36, {"LAUNCHER", "LAUNCHER_FIRE", "LAUNCHER"}},
+WeaponDef makeWeapon(const char *name, const char *label, int ammo, int cooldown, const char *idle, const char *fire,
+                     const char *after) {
+    WeaponDef w;
+    w.name = name;
+    w.label = label;
+    w.ammo = ammo;
+    w.cooldown = cooldown;
+    w.frames = {idle, fire, after};
+    return w;
+}
+
+// Strata's own arsenal. A weapon with any spread takes a random number for each pellet's angle, even when its
+// spread is 0 on that shot (the autorifle's first), unless it's steady on the first shot (the pistol's).
+std::array<WeaponDef, kWeapons> builtInWeapons() {
+    std::array<WeaponDef, kWeapons> w;
+    w[kFist] = makeWeapon("fist", "Fists", -1, 24, "FIST", "FIST_HIT", "FIST");
+    w[kFist].perShot = 0;
+    w[kFist].melee = true;
+    w[kFist].damageMin = 2;
+    w[kFist].damageMax = 18;
+    w[kFist].sound = Sound::kPunch;
+    w[kFist].berserk = 8;
+
+    w[kPistol] = makeWeapon("pistol", "Pistol", kBullets, 22, "PISTOL", "PISTOL_FIRE", "PISTOL");
+    w[kPistol].damageMin = 5;
+    w[kPistol].damageMax = 15;
+    w[kPistol].refireSpread = 0.04f;
+    w[kPistol].refireShots = 1;
+    w[kPistol].steadyFirst = true;
+    w[kPistol].sound = Sound::kPistol;
+    w[kPistol].flash = 6;
+
+    w[kScattergun] = makeWeapon("scattergun", "Scattergun", kShells, 52, "SCATTER", "SCATTER_FIRE", "SCATTER_PUMP");
+    w[kScattergun].pellets = 7;
+    w[kScattergun].damageMin = 5;
+    w[kScattergun].damageMax = 15;
+    w[kScattergun].spread = 0.09f;
+    w[kScattergun].sound = Sound::kShotgun;
+    w[kScattergun].flash = 8;
+
+    w[kRifle] = makeWeapon("autorifle", "Autorifle", kBullets, 7, "RIFLE", "RIFLE_FIRE", "RIFLE");
+    w[kRifle].damageMin = 5;
+    w[kRifle].damageMax = 15;
+    w[kRifle].refireSpread = 0.015f;
+    w[kRifle].refireShots = 4;
+    w[kRifle].sound = Sound::kRifle;
+    w[kRifle].flash = 4;
+
+    w[kPlasmaGun] = makeWeapon("plasma_gun", "Plasma Gun", kCells, 6, "PLASMAGUN", "PLASMAGUN_FIRE", "PLASMAGUN");
+    w[kPlasmaGun].projectile = "plasma";
+    w[kPlasmaGun].flash = 4;
+
+    w[kLauncher] = makeWeapon("launcher", "Launcher", kRockets, 36, "LAUNCHER", "LAUNCHER_FIRE", "LAUNCHER");
+    w[kLauncher].projectile = "rocket";
+    w[kLauncher].flash = 8;
+    return w;
+}
+
+// A things.ini as written: its sections in their order, and the line of each value, for warnings that say where.
+struct IniValue {
+    std::string key;
+    std::string value;
+    int line = 0;
 };
+
+struct IniSection {
+    std::string name;
+    int line = 0;
+    std::vector<IniValue> values;
+};
+
+// What isn't a section or a setting gets a warning, as does a setting before any section; a section named
+// twice is one, its values in the order they come.
+Error readIni(const std::filesystem::path &file, std::vector<IniSection> &out, std::vector<std::string> &warnings) {
+    std::ifstream in(file, std::ios::binary);
+    if (!in)
+        return Error::fail("can't be read");
+    const std::string where = file.filename().string() + " line ";
+    std::string text;
+    int number = 0;
+    IniSection *section = nullptr;
+    while (std::getline(in, text)) {
+        ++number;
+        const std::string line = text::trim(text);
+        if (line.empty() || line[0] == '#' || line[0] == ';')
+            continue;
+        if (line.front() == '[' && line.back() == ']') {
+            const std::string name = text::trim(line.substr(1, line.size() - 2));
+            const auto same = std::find_if(out.begin(), out.end(), [&](const IniSection &s) { return s.name == name; });
+            if (same != out.end()) {
+                section = &*same;
+            } else {
+                out.push_back({name, number, {}});
+                section = &out.back();
+            }
+            continue;
+        }
+        const size_t eq = line.find('=');
+        if (eq == std::string::npos)
+            warnings.push_back(where + std::to_string(number) + ": not a [section] or a key=value");
+        else if (!section)
+            warnings.push_back(where + std::to_string(number) + ": a setting before any [section]");
+        else
+            section->values.push_back({text::trim(line.substr(0, eq)), text::trim(line.substr(eq + 1)), number});
+    }
+    return Error::success();
+}
+
+// One setting of a section, read as a number or a word, with warnings that name the file, line, section and key.
+class Setting {
+public:
+    Setting(const IniValue &v, const std::string &file, const std::string &section, std::vector<std::string> &warnings)
+        : _v(v), _where(file + " line " + std::to_string(v.line) + ": [" + section + "] " + v.key + ": "),
+          _warnings(warnings) {}
+
+    void warn(const std::string &what) const { _warnings.push_back(_where + what); }
+
+    // A finite number from `low` to `high` sets the field; anything else is a warning, the field left as it was.
+    bool toFloat(float &field, float low, float high) const {
+        float number = 0;
+        if (!readNumber(number))
+            return false;
+        if (number < low || number > high) {
+            warn(_v.value + " is outside " + text::format("%g", double(low)) + " to " +
+                 text::format("%g", double(high)));
+            return false;
+        }
+        field = number;
+        return true;
+    }
+    bool toInt(int &field, int low, int high) const {
+        float number = 0;
+        if (!toFloat(number, float(low), float(high)))
+            return false;
+        field = int(number);
+        return true;
+    }
+    bool toFlag(bool &field) const {
+        if (_v.value != "0" && _v.value != "1") {
+            warn(_v.value + " isn't 0 or 1");
+            return false;
+        }
+        field = _v.value == "1";
+        return true;
+    }
+
+private:
+    bool readNumber(float &number) const {
+        char *end = nullptr;
+        number = std::strtof(_v.value.c_str(), &end);
+        if (end != _v.value.c_str() && *end == '\0' && std::isfinite(number))
+            return true;
+        warn("not something that can be set to \"" + _v.value + "\"");
+        return false;
+    }
+
+    const IniValue &_v;
+    std::string _where;
+    std::vector<std::string> &_warnings;
+};
+
+// What a section's settings are read against, and where what's wrong with them goes.
+struct Reading {
+    const ThingCatalog &catalog;
+    std::string file; // its name
+    std::vector<std::string> sounds;
+    std::vector<std::string> &warnings;
+    // The new things this file makes, with their kinds, for settings that name one before it's made.
+    std::vector<std::pair<std::string, ThingKind>> coming;
+
+    ThingKind kindOf(const std::string &name, bool &found) const {
+        const int i = catalog.find(name);
+        found = i >= 0;
+        if (found)
+            return catalog[i].kind;
+        for (const auto &[n, kind] : coming)
+            if (n == name) {
+                found = true;
+                return kind;
+            }
+        return ThingKind::kDecoration;
+    }
+    bool isThing(const std::string &name) const {
+        bool found = false;
+        kindOf(name, found);
+        return found;
+    }
+    bool isProjectile(const std::string &name) const {
+        bool found = false;
+        return kindOf(name, found) == ThingKind::kProjectile && found;
+    }
+};
+
+struct FlagName {
+    const char *name;
+    uint32_t bit;
+};
+
+constexpr FlagName kFlagNames[] = {
+    {"solid", defflag::kSolid},     {"shootable", defflag::kShootable}, {"flying", defflag::kFlying},
+    {"hanging", defflag::kHanging}, {"countkill", defflag::kCountKill}, {"countitem", defflag::kCountItem},
+    {"noblood", defflag::kNoBlood}, {"shadow", defflag::kShadow},       {"boss", defflag::kBoss},
+};
+
+// A flags= value: names that set the flags, or names each after + or - that add to or take from `flags`.
+bool parseThingFlags(const std::string &value, uint32_t &flags) {
+    std::vector<std::string> words;
+    for (std::string &w : text::split(value, ','))
+        for (std::string &part : text::split(text::trim(w), ' '))
+            if (!part.empty())
+                words.push_back(part);
+    if (words.empty())
+        return false;
+    if (words.size() == 1 && words[0] == "none") {
+        flags = 0;
+        return true;
+    }
+    const bool changes = words[0][0] == '+' || words[0][0] == '-';
+    uint32_t out = changes ? flags : 0;
+    for (const std::string &w : words) {
+        const bool sign = w[0] == '+' || w[0] == '-';
+        if (sign != changes)
+            return false;
+        const std::string name = sign ? w.substr(1) : w;
+        const auto f = std::find_if(std::begin(kFlagNames), std::end(kFlagNames),
+                                    [&](const FlagName &n) { return name == n.name; });
+        if (f == std::end(kFlagNames))
+            return false;
+        if (w[0] == '-')
+            out &= ~f->bit;
+        else
+            out |= f->bit;
+    }
+    flags = out;
+    return true;
+}
+
+// The kinds a new thing may be made, from one of them.
+constexpr std::pair<const char *, ThingKind> kKindNames[] = {
+    {"monster", ThingKind::kMonster},
+    {"item", ThingKind::kPickup},
+    {"decoration", ThingKind::kDecoration},
+    {"terminal", ThingKind::kTerminal},
+};
+
+bool changeableKind(ThingKind kind) {
+    return std::any_of(std::begin(kKindNames), std::end(kKindNames), [&](const auto &k) { return k.second == kind; });
+}
+
+// A new thing's name, as maps write it: lower-case letters, digits and '_'.
+bool thingNamed(std::string_view name) {
+    return !name.empty() && std::all_of(name.begin(), name.end(), [](char c) {
+        return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_';
+    });
+}
+
+// What frames=<to> renames by default: the base's first frame up to its first '_' or digit (GRUNT of GRUNT_STAND).
+std::string frameStem(const std::string &frame) {
+    size_t n = 0;
+    while (n < frame.size() && frame[n] != '_' && !(frame[n] >= '0' && frame[n] <= '9'))
+        ++n;
+    return frame.substr(0, n);
+}
+
+// A frame renamed if it starts with `from` as a word: GRUNT_WALK1 and GRUNT2, not GRUNTS.
+std::string renamed(const std::string &frame, const std::string &from, const std::string &to) {
+    if (from.empty() || frame.compare(0, from.size(), from) != 0)
+        return frame;
+    if (frame.size() > from.size() && frame[from.size()] != '_' &&
+        !(frame[from.size()] >= '0' && frame[from.size()] <= '9'))
+        return frame;
+    return to + frame.substr(from.size());
+}
+
+// A sound by its name, in any case; kNone's empty name isn't one.
+bool soundNamed(const Reading &r, std::string_view value, Sound &sound) {
+    const std::string name = text::toLower(value);
+    for (size_t i = 1; i < r.sounds.size(); ++i)
+        if (name == r.sounds[i]) {
+            sound = Sound(i);
+            return true;
+        }
+    return false;
+}
+
+// A frame's name as the sprites have it: in capitals, of letters, digits and '_' (a picture's file name).
+bool frameNamed(std::string_view value, std::string &frame) {
+    std::string name = text::toUpper(value);
+    if (name.empty() || !std::all_of(name.begin(), name.end(), [](char c) {
+            return (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_';
+        }))
+        return false;
+    frame = std::move(name);
+    return true;
+}
+
+constexpr std::array kAmmoNames = {"bullets", "shells", "cells", "rockets"};
+static_assert(kAmmoNames.size() == size_t(kAmmoTypes));
+
+// A thing's runs of states, as things.ini names them.
+constexpr const char *kRunNames[] = {"spawn", "see", "melee", "missile", "pain", "death"};
+constexpr int ThingDef::*kRuns[] = {&ThingDef::spawn,   &ThingDef::see,  &ThingDef::melee,
+                                    &ThingDef::missile, &ThingDef::pain, &ThingDef::death};
+constexpr int kRunCount = int(std::size(kRuns));
+
+constexpr std::pair<const char *, Act> kActNames[] = {
+    {"look", Act::kLook},       {"chase", Act::kChase},     {"face", Act::kFace},     {"melee", Act::kMelee},
+    {"shoot", Act::kShoot},     {"missile", Act::kMissile}, {"scream", Act::kScream}, {"fall", Act::kFall},
+    {"explode", Act::kExplode}, {"pain", Act::kPain},
+};
+
+// A run of states things.ini gives a thing: its steps, and where the last goes on to.
+struct RunSetting {
+    const IniValue *setting = nullptr;
+    int run = 0;          // in kRuns
+    bool removed = false; // "-": the thing has none
+    std::vector<State> steps;
+    int then = kStop; // kLoop, kStop, or a run, in kRuns
+};
+
+// A run's steps, "FRAME TICS [act] [bright]" between commas, perhaps ending with loop, stop or a run's name.
+bool parseRun(const std::string &value, RunSetting &out, std::string &problem) {
+    if (value == "-") {
+        out.removed = true;
+        return true;
+    }
+    const std::vector<std::string> items = text::split(value, ',');
+    for (size_t i = 0; i < items.size(); ++i) {
+        std::vector<std::string> words;
+        for (const std::string &w : text::split(text::trim(items[i]), ' '))
+            if (!w.empty())
+                words.push_back(w);
+        if (words.size() == 1 && i + 1 == items.size() && i > 0) {
+            const auto run = std::find(std::begin(kRunNames), std::end(kRunNames), words[0]);
+            if (words[0] == "loop")
+                out.then = kLoop;
+            else if (words[0] == "stop")
+                out.then = kStop;
+            else if (run != std::end(kRunNames))
+                out.then = int(run - std::begin(kRunNames));
+            else
+                problem = words[0] + " isn't loop, stop or a run's name";
+            return problem.empty();
+        }
+        State st{"", 0, Act::kNone, 0, false};
+        char *end = nullptr;
+        const long tics = words.size() >= 2 ? std::strtol(words[1].c_str(), &end, 10) : 0;
+        if (words.size() < 2 || words.size() > 4 || !frameNamed(words[0], st.frame)) {
+            problem = "\"" + text::trim(items[i]) + "\" isn't a frame's name and its ticks, then perhaps what it does";
+            return false;
+        }
+        if (*end != '\0' || (tics != -1 && (tics < 1 || tics > 3600))) {
+            problem = words[1] + " isn't -1 (for ever) or ticks from 1 to 3600";
+            return false;
+        }
+        st.tics = int(tics);
+        bool acted = false;
+        for (size_t w = 2; w < words.size(); ++w) {
+            const auto act = std::find_if(std::begin(kActNames), std::end(kActNames),
+                                          [&](const auto &a) { return words[w] == a.first; });
+            if (words[w] == "bright" && !st.bright) {
+                st.bright = true;
+            } else if (act != std::end(kActNames) && !acted) {
+                st.act = act->second;
+                acted = true;
+            } else {
+                problem = words[w] + (acted && act != std::end(kActNames) ? ": a step does one thing"
+                                      : words[w] == "bright"              ? " twice"
+                                                                          : " isn't something a step does, or bright");
+                return false;
+            }
+        }
+        out.steps.push_back(std::move(st));
+    }
+    if (out.steps.size() > 64)
+        problem = "more than 64 steps";
+    return problem.empty();
+}
+
+// Leaves out the runs that would leave the thing without its spawn or see run, go on to a run it won't have,
+// or wait for the player with no see run to wake into; dropping one can make another such, so until none is.
+void checkRuns(const ThingDef &d, std::vector<RunSetting> &runs, const std::string &file, const std::string &section,
+               std::vector<std::string> &warnings) {
+    for (bool dropped = true; dropped;) {
+        dropped = false;
+        std::array<bool, kRunCount> has{};
+        for (int k = 0; k < kRunCount; ++k)
+            has[size_t(k)] = d.*kRuns[k] >= 0;
+        for (const RunSetting &rs : runs)
+            has[size_t(rs.run)] = !rs.removed;
+        for (auto it = runs.begin(); it != runs.end(); ++it) {
+            std::string problem;
+            if (it->removed && (it->run == 0 || (it->run == 1 && d.see >= 0)))
+                problem = "a thing can't be without its " + std::string(kRunNames[it->run]) + " run";
+            else if (it->then >= 0 && !has[size_t(it->then)])
+                problem = "goes on to a " + std::string(kRunNames[it->then]) + " run it won't have";
+            else if (!has[1] && std::any_of(it->steps.begin(), it->steps.end(),
+                                            [](const State &st) { return st.act == Act::kLook; }))
+                problem = "look wakes into the see run, which it won't have";
+            if (!problem.empty()) {
+                Setting(*it->setting, file, section, warnings).warn(problem);
+                runs.erase(it);
+                dropped = true;
+                break;
+            }
+        }
+    }
+}
+
+// A section's settings for a thing: Strata's own, or a new one (`made`) whose base= and frames= are already used.
+// The runs of states it gives are checked and left in `runs`, for the catalog to make.
+void applyThing(const Reading &r, ThingDef &d, const IniSection &section, bool made, std::vector<RunSetting> &runs) {
+    bool editorFrame = false;
+    const ThingDef before = d;
+    const bool place = d.kind == ThingKind::kPlayerStart || d.kind == ThingKind::kTeleportDest;
+    // Where each range's ends were last set, for a warning about the pair.
+    int damageLine = section.line;
+    int meleeLine = section.line;
+    for (const IniValue &v : section.values) {
+        Setting set(v, r.file, section.name, r.warnings);
+        const std::string &key = v.key;
+        const std::string &value = v.value;
+        if (key == "damage_min" || key == "damage_max")
+            damageLine = v.line;
+        if (key == "melee_min" || key == "melee_max")
+            meleeLine = v.line;
+        if (key == "base" || key == "frames") {
+            if (!made)
+                set.warn("[" + section.name + "] is one of Strata's own; " + key + "= is for a new thing");
+        } else if (key == "label") {
+            d.label = value;
+        } else if (key == "message") {
+            d.message = value;
+        } else if (key == "category") {
+            d.category = value;
+        } else if (std::find(std::begin(kRunNames), std::end(kRunNames), key) != std::end(kRunNames)) {
+            if (place) {
+                set.warn("a place's states stay as they are");
+                continue;
+            }
+            RunSetting rs;
+            rs.setting = &v;
+            rs.run = int(std::find(std::begin(kRunNames), std::end(kRunNames), key) - std::begin(kRunNames));
+            std::string problem;
+            if (!parseRun(value, rs, problem)) {
+                set.warn(problem);
+                continue;
+            }
+            std::erase_if(runs, [&](const RunSetting &o) { return o.run == rs.run; });
+            runs.push_back(std::move(rs));
+        } else if (key == "editor_frame") {
+            editorFrame = true;
+            if (!frameNamed(value, d.editorFrame))
+                set.warn(value + " isn't a frame's name");
+        } else if (key == "flags") {
+            if (place)
+                set.warn("a place's flags stay as they are");
+            else if (!parseThingFlags(value, d.flags))
+                set.warn(value + " isn't a list of flags, or of flags each after + or -");
+        } else if (key == "kind") {
+            const auto k = std::find_if(std::begin(kKindNames), std::end(kKindNames),
+                                        [&](const auto &n) { return value == n.first; });
+            if (!made)
+                set.warn("only a new thing's kind can be changed");
+            else if (!changeableKind(d.kind))
+                set.warn("a projectile's, an effect's or a place's kind stays as it is");
+            else if (k == std::end(kKindNames))
+                set.warn(value + " isn't monster, item, decoration or terminal");
+            else
+                d.kind = k->second;
+        } else if (key == "drop") {
+            if (value == "-")
+                d.drop.clear();
+            else if (r.isThing(value))
+                d.drop = value;
+            else
+                set.warn("no thing called " + value);
+        } else if (key == "projectile") {
+            if (r.isProjectile(value))
+                d.projectile = value;
+            else
+                set.warn(value + " isn't a projectile");
+        } else if (key.size() > 6 && key.compare(key.size() - 6, 6, "_sound") == 0) {
+            Sound *sound = key == "sight_sound"    ? &d.sightSound
+                           : key == "pain_sound"   ? &d.painSound
+                           : key == "death_sound"  ? &d.deathSound
+                           : key == "active_sound" ? &d.activeSound
+                           : key == "attack_sound" ? &d.attackSound
+                                                   : nullptr;
+            if (!sound)
+                set.warn("no such setting");
+            else if (value == "-")
+                *sound = Sound::kNone;
+            else if (!soundNamed(r, value, *sound))
+                set.warn("no sound called " + value);
+        } else if (key == "health") {
+            set.toInt(d.health, 1, 1000000);
+        } else if (key == "speed") {
+            set.toFloat(d.speed, 0, 64);
+        } else if (key == "radius") {
+            set.toFloat(d.radius, 1, 256);
+        } else if (key == "height") {
+            set.toFloat(d.height, 1, 512);
+        } else if (key == "pain_chance") {
+            set.toInt(d.painChance, 0, 256);
+        } else if (key == "pellets") {
+            set.toInt(d.pellets, 0, 64);
+        } else if (key == "damage_min") {
+            set.toInt(d.damageMin, 0, 10000);
+        } else if (key == "damage_max") {
+            set.toInt(d.damageMax, 0, 10000);
+        } else if (key == "melee_min") {
+            set.toInt(d.meleeMin, 0, 10000);
+        } else if (key == "melee_max") {
+            set.toInt(d.meleeMax, 0, 10000);
+        } else if (key == "splash") {
+            set.toInt(d.splash, 0, 1024);
+        } else if (key == "amount") {
+            set.toInt(d.amount, 0, 1000000);
+        } else {
+            set.warn("no such setting");
+        }
+    }
+    checkRuns(d, runs, r.file, section.name, r.warnings);
+    // The editor shows a thing by its first frame unless it's told otherwise.
+    for (const RunSetting &rs : runs)
+        if (rs.run == 0 && !editorFrame)
+            d.editorFrame = rs.steps.front().frame;
+    // A range the wrong way round would draw nonsense: both ends stay as they were.
+    if (d.damageMin > d.damageMax) {
+        Setting({"damage_min", "", damageLine}, r.file, section.name, r.warnings).warn("more than damage_max");
+        d.damageMin = before.damageMin;
+        d.damageMax = before.damageMax;
+    }
+    if (d.meleeMin > d.meleeMax) {
+        Setting({"melee_min", "", meleeLine}, r.file, section.name, r.warnings).warn("more than melee_max");
+        d.meleeMin = before.meleeMin;
+        d.meleeMax = before.meleeMax;
+    }
+}
+
+// A [weapon:<name>] section's settings.
+void applyWeapon(const Reading &r, WeaponDef &w, const IniSection &section) {
+    const ThingCatalog &catalog = r.catalog;
+    const WeaponDef before = w;
+    int damageLine = section.line;
+    for (const IniValue &v : section.values) {
+        Setting set(v, r.file, section.name, r.warnings);
+        const std::string &key = v.key;
+        const std::string &value = v.value;
+        // What the fists' blow doesn't have, and what only it has.
+        const bool shotOnly = key == "pellets" || key == "spread" || key == "refire_spread" || key == "refire_shots" ||
+                              key == "steady_first" || key == "projectile";
+        if (shotOnly && w.melee) {
+            set.warn("the fists strike rather than shoot");
+            continue;
+        }
+        if (key == "berserk" && !w.melee) {
+            set.warn("only the fists' blows are stronger with adrenaline");
+            continue;
+        }
+        if (key == "damage_min" || key == "damage_max")
+            damageLine = v.line;
+        if (key == "label") {
+            w.label = value;
+        } else if (key == "ammo") {
+            const auto it = std::find(kAmmoNames.begin(), kAmmoNames.end(), value);
+            if (value == "none")
+                w.ammo = -1;
+            else if (it != kAmmoNames.end())
+                w.ammo = int(it - kAmmoNames.begin());
+            else
+                set.warn(value + " isn't bullets, shells, cells, rockets or none");
+        } else if (key == "per_shot") {
+            set.toInt(w.perShot, 0, 1000);
+        } else if (key == "cooldown") {
+            set.toInt(w.cooldown, 1, 3600);
+        } else if (key == "frames") {
+            std::vector<std::string> names;
+            for (const std::string &word : text::split(value, ' '))
+                if (!word.empty())
+                    names.push_back(word);
+            std::array<std::string, 3> frames;
+            bool good = !names.empty() && names.size() <= 3;
+            for (size_t i = 0; i < 3 && good; ++i)
+                good = frameNamed(names[std::min(i, names.size() - 1)], frames[i]);
+            // Two names: the first is shown after firing too.
+            if (good && names.size() == 2)
+                frames[2] = frames[0];
+            if (good)
+                w.frames = frames;
+            else
+                set.warn(value + " isn't one to three frames' names");
+        } else if (key == "pellets") {
+            set.toInt(w.pellets, 1, 64);
+        } else if (key == "damage_min") {
+            set.toInt(w.damageMin, 0, 10000);
+        } else if (key == "damage_max") {
+            set.toInt(w.damageMax, 0, 10000);
+        } else if (key == "spread") {
+            set.toFloat(w.spread, 0, 1);
+        } else if (key == "refire_spread") {
+            set.toFloat(w.refireSpread, 0, 1);
+        } else if (key == "refire_shots") {
+            set.toInt(w.refireShots, 0, 64);
+        } else if (key == "steady_first") {
+            set.toFlag(w.steadyFirst);
+        } else if (key == "projectile") {
+            const int p = catalog.find(value);
+            if (value == "-")
+                w.projectile.clear();
+            else if (p >= 0 && catalog[p].kind == ThingKind::kProjectile)
+                w.projectile = value;
+            else
+                set.warn(value + " isn't a projectile");
+        } else if (key == "sound") {
+            if (value == "-")
+                w.sound = Sound::kNone;
+            else if (!soundNamed(r, value, w.sound))
+                set.warn("no sound called " + value);
+        } else if (key == "flash") {
+            set.toInt(w.flash, 0, 60);
+        } else if (key == "berserk") {
+            set.toInt(w.berserk, 1, 100);
+        } else {
+            set.warn("no such setting");
+        }
+    }
+    if (w.damageMin > w.damageMax) {
+        Setting({"damage_min", "", damageLine}, r.file, section.name, r.warnings).warn("more than damage_max");
+        w.damageMin = before.damageMin;
+        w.damageMax = before.damageMax;
+    }
+}
+
+// Makes a thing's runs of states from things.ini at the end of `states`. A run replaced is replaced wherever
+// the thing went to it: from the ends of its other runs, and as another run that was the same (the brute's
+// melee is its missile).
+void buildRuns(ThingDef &d, const std::vector<RunSetting> &runs, std::vector<State> &states) {
+    std::array<int, kRunCount> old{};
+    std::array<int, kRunCount> made{};
+    for (int k = 0; k < kRunCount; ++k)
+        old[size_t(k)] = made[size_t(k)] = d.*kRuns[k];
+    for (const RunSetting &rs : runs) {
+        made[size_t(rs.run)] = rs.removed ? -1 : int(states.size());
+        for (const State &st : rs.steps) {
+            states.push_back(st);
+            states.back().next = int(states.size());
+        }
+    }
+    for (const RunSetting &rs : runs) {
+        if (rs.removed)
+            continue;
+        const int first = made[size_t(rs.run)];
+        State &last = states[size_t(first) + rs.steps.size() - 1];
+        last.next = rs.then == kLoop ? first : rs.then == kStop ? kStop : made[size_t(rs.then)];
+    }
+    for (const RunSetting &rs : runs) {
+        const int was = old[size_t(rs.run)];
+        if (rs.removed || was < 0)
+            continue;
+        for (int i = d.firstState; i < d.firstState + d.stateCount; ++i)
+            if (states[size_t(i)].next == was)
+                states[size_t(i)].next = made[size_t(rs.run)];
+        for (int k = 0; k < kRunCount; ++k)
+            if (old[size_t(k)] == was &&
+                std::none_of(runs.begin(), runs.end(), [&](const RunSetting &o) { return o.run == k; }))
+                made[size_t(k)] = made[size_t(rs.run)];
+    }
+    for (int k = 0; k < kRunCount; ++k)
+        d.*kRuns[k] = made[size_t(k)];
+}
 
 ThingDef makeDef(std::string name, std::string label, std::string category, ThingKind kind, float radius,
                  float height) {
@@ -77,14 +748,10 @@ ThingDef makeDef(std::string name, std::string label, std::string category, Thin
 } // namespace
 
 const char *soundName(Sound s) {
-    return kSoundNames[size_t(s)];
+    return size_t(s) < kSoundNames.size() ? kSoundNames[size_t(s)] : "";
 }
 
-const WeaponDef &weaponDef(int weapon) {
-    return kWeaponDefs[weapon];
-}
-
-ThingCatalog::ThingCatalog() {
+ThingCatalog::ThingCatalog() : _weapons(builtInWeapons()) {
     StateBuilder b(_states);
     auto add = [&](ThingDef d) -> ThingDef & {
         if (d.editorFrame.empty() && d.spawn >= 0)
@@ -441,6 +1108,51 @@ ThingCatalog::ThingCatalog() {
         d.spawn = s;
         add(d);
     }
+    for (ThingDef &d : _defs)
+        measureStates(d);
+}
+
+void ThingCatalog::measureStates(ThingDef &d) const {
+    std::vector<int> todo;
+    for (const int run : {d.spawn, d.see, d.melee, d.missile, d.pain, d.death})
+        if (run >= 0)
+            todo.push_back(run);
+    std::vector<bool> seen(_states.size());
+    int low = int(_states.size());
+    int high = -1;
+    while (!todo.empty()) {
+        const int st = todo.back();
+        todo.pop_back();
+        if (seen[size_t(st)])
+            continue;
+        seen[size_t(st)] = true;
+        low = std::min(low, st);
+        high = std::max(high, st);
+        if (_states[size_t(st)].next >= 0)
+            todo.push_back(_states[size_t(st)].next);
+    }
+    d.firstState = high >= 0 ? low : 0;
+    d.stateCount = high >= 0 ? high - low + 1 : 0;
+}
+
+void ThingCatalog::copyStates(ThingDef &d, const std::string &from, const std::string &to) {
+    const int first = d.firstState;
+    const int count = d.stateCount;
+    const int at = int(_states.size());
+    // Within the run, a state goes on to its copy; one not on the kind's way that went beyond it stops.
+    const auto moved = [&](int st) { return st >= first && st < first + count ? st - first + at : kStop; };
+    for (int i = 0; i < count; ++i) {
+        State st = _states[size_t(first + i)];
+        st.frame = renamed(st.frame, from, to);
+        if (st.next >= 0)
+            st.next = moved(st.next);
+        _states.push_back(std::move(st));
+    }
+    for (int *run : {&d.spawn, &d.see, &d.melee, &d.missile, &d.pain, &d.death})
+        if (*run >= 0)
+            *run = moved(*run);
+    d.firstState = at;
+    d.editorFrame = renamed(d.editorFrame, from, to);
 }
 
 int ThingCatalog::find(std::string_view name) const {
@@ -450,100 +1162,139 @@ int ThingCatalog::find(std::string_view name) const {
     return -1;
 }
 
-std::vector<std::string> ThingCatalog::applyOverrides(const std::filesystem::path &file) {
+std::vector<std::string> ThingCatalog::applyOverrides(const std::filesystem::path &file,
+                                                      const std::vector<std::string> &sounds) {
     std::vector<std::string> warnings;
-    Config ini;
-    if (const Error e = ini.load(file)) {
+    std::vector<IniSection> ini;
+    if (const Error e = readIni(file, ini, warnings)) {
         warnings.push_back(file.filename().string() + ": " + e.message);
         return warnings;
     }
-    for (const std::string &section : ini.targets()) {
-        const int i = find(section);
-        if (i < 0) {
-            warnings.push_back(file.filename().string() + ": no thing called [" + section + "]");
+    const std::string fileName = file.filename().string();
+    Reading r{*this, fileName, sounds, warnings, {}};
+    if (r.sounds.empty())
+        r.sounds.assign(kSoundNames.begin(), kSoundNames.end());
+    const auto warn = [&](int line, const std::string &what) {
+        warnings.push_back(fileName + " line " + std::to_string(line) + ": " + what);
+    };
+    const auto isWeapon = [](const IniSection &section) { return section.name.rfind(kWeaponSection, 0) == 0; };
+    const auto lastValue = [](const IniSection &section, const char *key) -> const IniValue * {
+        const IniValue *found = nullptr;
+        for (const IniValue &v : section.values)
+            if (v.key == key)
+                found = &v;
+        return found;
+    };
+
+    // A thing's section, and the runs of states it gives: a thing of Strata's own first gets states of its own
+    // to change, so that another sharing its states (the stalker a crawler's) keeps them.
+    const auto applyRuns = [&](const Reading &with, ThingDef &d, const IniSection &section, bool made) {
+        std::vector<RunSetting> runs;
+        applyThing(with, d, section, made, runs);
+        if (runs.empty())
+            return;
+        if (!made)
+            copyStates(d, "", "");
+        buildRuns(d, runs, _states);
+        measureStates(d);
+    };
+
+    // Sections naming no thing there is make new ones, each from its base.
+    struct Fresh {
+        const IniSection *section;
+        const IniValue *base;
+        bool ready = false;
+    };
+    std::vector<Fresh> fresh;
+    for (const IniSection &section : ini) {
+        if (isWeapon(section) || find(section.name) >= 0)
             continue;
-        }
-        ThingDef &d = _defs[size_t(i)];
-        const ThingDef before = d;
-        const std::string where = "[" + section + "] ";
-        for (const auto &[key, value] : ini.values(section)) {
-            char *end = nullptr;
-            const float number = std::strtof(value.c_str(), &end);
-            const bool isNumber = end != value.c_str() && *end == '\0' && std::isfinite(number);
-            // A number in its range, or a warning and the setting left as it was.
-            const auto inRange = [&](float low, float high) {
-                if (number >= low && number <= high)
-                    return true;
-                warnings.push_back(where + key + ": " + value + " is outside " + std::to_string(int(low)) + " to " +
-                                   std::to_string(int(high)));
-                return false;
-            };
-            const auto setInt = [&](int &field, int low, int high) {
-                if (inRange(float(low), float(high)))
-                    field = int(number);
-            };
-            const auto setFloat = [&](float &field, float low, float high) {
-                if (inRange(low, high))
-                    field = number;
-            };
-            if (key == "label") {
-                d.label = value;
-            } else if (key == "message") {
-                d.message = value;
-            } else if (key == "drop") {
-                if (value == "-")
-                    d.drop.clear();
-                else if (find(value) >= 0)
-                    d.drop = value;
-                else
-                    warnings.push_back(where + "drop: no thing called " + value);
-            } else if (key == "projectile") {
-                const int p = find(value);
-                if (p >= 0 && _defs[size_t(p)].kind == ThingKind::kProjectile)
-                    d.projectile = value;
-                else
-                    warnings.push_back(where + "projectile: " + value + " isn't a projectile");
-            } else if (!isNumber) {
-                warnings.push_back(where + key + ": not something that can be set to \"" + value + "\"");
-            } else if (key == "health") {
-                setInt(d.health, 1, 1000000);
-            } else if (key == "speed") {
-                setFloat(d.speed, 0, 64);
-            } else if (key == "radius") {
-                setFloat(d.radius, 1, 256);
-            } else if (key == "height") {
-                setFloat(d.height, 1, 512);
-            } else if (key == "pain_chance") {
-                setInt(d.painChance, 0, 256);
-            } else if (key == "pellets") {
-                setInt(d.pellets, 0, 64);
-            } else if (key == "damage_min") {
-                setInt(d.damageMin, 0, 10000);
-            } else if (key == "damage_max") {
-                setInt(d.damageMax, 0, 10000);
-            } else if (key == "melee_min") {
-                setInt(d.meleeMin, 0, 10000);
-            } else if (key == "melee_max") {
-                setInt(d.meleeMax, 0, 10000);
-            } else if (key == "splash") {
-                setInt(d.splash, 0, 1024);
-            } else if (key == "amount") {
-                setInt(d.amount, 0, 1000000);
-            } else {
-                warnings.push_back(where + key + ": no such setting");
+        const IniValue *base = lastValue(section, "base");
+        if (!base)
+            warn(section.line, "no thing called [" + section.name + "]; a new thing needs base= to start from");
+        else if (!thingNamed(section.name))
+            warn(section.line, "[" + section.name + "]: a new thing's name is of lower-case letters, digits and _");
+        else
+            fresh.push_back({&section, base});
+    }
+    const auto freshNamed = [&](const std::string &name) {
+        return std::find_if(fresh.begin(), fresh.end(), [&](const Fresh &f) { return f.section->name == name; });
+    };
+    // Each after its base, so one may be made from another made here, whatever their order in the file.
+    std::vector<const Fresh *> order;
+    for (bool more = true; more;) {
+        more = false;
+        for (Fresh &f : fresh) {
+            const auto base = freshNamed(f.base->value);
+            if (!f.ready && (find(f.base->value) >= 0 || (base != fresh.end() && base->ready))) {
+                f.ready = more = true;
+                order.push_back(&f);
             }
         }
-        // A range the wrong way round would draw nonsense: both ends stay as they were.
-        if (d.damageMin > d.damageMax) {
-            warnings.push_back(where + "damage_min is more than damage_max");
-            d.damageMin = before.damageMin;
-            d.damageMax = before.damageMax;
+    }
+    for (const Fresh &f : fresh) {
+        if (f.ready)
+            continue;
+        // Made from nothing there is, or from itself by way of others; or from one that can't be made itself.
+        Setting set(*f.base, fileName, f.section->name, warnings);
+        auto b = freshNamed(f.base->value);
+        if (b == fresh.end()) {
+            set.warn("no thing called " + f.base->value);
+            continue;
         }
-        if (d.meleeMin > d.meleeMax) {
-            warnings.push_back(where + "melee_min is more than melee_max");
-            d.meleeMin = before.meleeMin;
-            d.meleeMax = before.meleeMax;
+        std::string path = f.section->name;
+        bool loop = false;
+        for (size_t steps = 0; b != fresh.end() && steps <= fresh.size() && !loop; ++steps) {
+            path += " from " + b->section->name;
+            loop = b->section->name == f.section->name;
+            b = freshNamed(b->base->value);
         }
+        set.warn(loop ? "made from itself: " + path : f.base->value + " can't be made");
+    }
+    for (const Fresh *f : order) {
+        // Kinds can't change to or from a projectile's, so the base's says whether it's one.
+        bool found = false;
+        r.coming.emplace_back(f->section->name, r.kindOf(f->base->value, found));
+    }
+
+    for (const IniSection &section : ini)
+        if (!isWeapon(section) && find(section.name) >= 0)
+            applyRuns(r, _defs[size_t(find(section.name))], section, false);
+    for (const Fresh *f : order) {
+        const IniSection &section = *f->section;
+        ThingDef d = _defs[size_t(find(f->base->value))];
+        d.name = section.name;
+        d.label = section.name;
+        std::string from;
+        std::string to;
+        if (const IniValue *frames = lastValue(section, "frames")) {
+            const Setting set(*frames, fileName, section.name, warnings);
+            const size_t colon = frames->value.find(':');
+            const bool named = colon == std::string::npos ? frameNamed(frames->value, to)
+                                                          : frameNamed(frames->value.substr(0, colon), from) &&
+                                                                frameNamed(frames->value.substr(colon + 1), to);
+            if (colon == std::string::npos && named && d.spawn >= 0)
+                from = frameStem(_states[size_t(d.spawn)].frame);
+            if (!named)
+                set.warn(frames->value + " isn't a frame's name, or two with : between");
+            else if (from.empty())
+                set.warn(f->base->value + "'s frames have no name to change: give the part to change, as OLD:NEW");
+        }
+        copyStates(d, from, to);
+        _defs.push_back(std::move(d));
+        applyRuns(r, _defs.back(), section, true);
+    }
+
+    for (const IniSection &section : ini) {
+        if (!isWeapon(section))
+            continue;
+        const std::string_view name = std::string_view(section.name).substr(std::strlen(kWeaponSection));
+        const auto w =
+            std::find_if(_weapons.begin(), _weapons.end(), [&](const WeaponDef &d) { return d.name == name; });
+        if (w == _weapons.end())
+            warn(section.line, "no weapon called [" + section.name + "]");
+        else
+            applyWeapon(r, *w, section);
     }
     return warnings;
 }

@@ -66,14 +66,14 @@ void drawWeapon(Frame &frame, const World &world, const SpriteSet &sprites, cons
     const Actor &p = world.player();
     if (p.health <= 0)
         return;
-    const WeaponDef &w = weaponDef(ps.weapon);
-    const bool firing = ps.flashTics > 0 || (ps.weapon == kFist && ps.cooldown > weaponDef(kFist).cooldown - 10);
-    const char *name = w.frames[0];
+    const WeaponDef &w = world.catalog().weapon(ps.weapon);
+    const bool firing = ps.flashTics > 0 || (w.melee && ps.cooldown > w.cooldown - 10);
+    const std::string *name = &w.frames[0];
     if (firing)
-        name = w.frames[1];
-    else if (ps.cooldown > 6 && ps.weapon == kScattergun)
-        name = w.frames[2];
-    const SpriteFrame &f = sprites.get(name);
+        name = &w.frames[1];
+    else if (ps.cooldown > 6)
+        name = &w.frames[2];
+    const SpriteFrame &f = sprites.get(*name);
     const float scale = float(frame.h) / 200.0f;
 
     // Swaying with the walk; lowered while switching.

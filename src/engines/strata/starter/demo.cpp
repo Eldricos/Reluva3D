@@ -451,7 +451,7 @@ strata.ini   the game's title, author and episodes
 maps/        the maps, as .smap text files the editor reads and writes
 textures/    PNG pictures to use on walls, floors and ceilings, by name
 sprites/     PNG pictures replacing the built-in monsters and items
-sounds/      WAV or OGG sounds replacing the built-in ones
+sounds/      WAV or OGG sounds replacing the built-in ones, or new ones
 music/       MIDI, tracker modules or recordings a map can play
 things.ini   changes to the built-in monsters, weapons and items
 

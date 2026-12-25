@@ -21,7 +21,8 @@ namespace reluva::strata {
 namespace {
 
 constexpr char kMagic[8] = {'S', 'T', 'R', 'A', 'T', 'A', 'S', 'V'};
-constexpr uint32_t kVersion = 3; // 2: wall textures by name; 3: wall specials as trigger, action and key
+constexpr uint32_t kVersion = 4; // 2: wall textures by name; 3: wall specials as trigger, action and key; 4: actors'
+                                 // states as places in their things
 constexpr const char *kExtension = ".ssav";
 
 void syncHeader(Serializer &s, SaveHeader &h) {

@@ -23,6 +23,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <fstream>
 #include <memory>
 #include <vector>
 
@@ -127,6 +128,13 @@ void arm(const Play &p) {
     TickInput in;
     in.weapon = kLauncher;
     p.run(kTicRate, in);
+}
+
+// The catalog changed by a things.ini of `text`, and the world started again with it.
+void retune(Play &p, const std::filesystem::path &tmp, const std::string &text) {
+    std::ofstream(tmp / "things.ini", std::ios::binary) << text;
+    CHECK(p.things.applyOverrides(tmp / "things.ini").empty());
+    p.start(kStandard);
 }
 
 const Actor *find(const Play &p, const char *type) {
@@ -545,6 +553,130 @@ void testPlanesBetweenTicks(const std::filesystem::path &) {
     CHECK(planes[size_t(door)].ceilZ == to);
 }
 
+// things.ini's weapon sections change what a weapon does, from the next shot.
+void testWeaponsInData(const std::filesystem::path &tmp) {
+    // The pistol made a heavy gun firing shells: one shot kills a grunt.
+    Play p({512}, 0, {thing("player1", 64, 0), thing("grunt", 300, 180)});
+    retune(p, tmp,
+           "[weapon:pistol]\ndamage_min=100\ndamage_max=100\nammo=shells\nper_shot=2\ncooldown=3\nsound=bolt\n"
+           "label=Hand Cannon\nframes=CANNON CANNON_FIRE\n");
+    p.world->giveAll();
+    const PlayerState &ps = p.world->playerState();
+    const int bullets = ps.ammo[kBullets];
+    const int shells = ps.ammo[kShells];
+    TickInput fire;
+    fire.fire = true;
+    p.world->takeSounds();
+    p.run(1, fire);
+    const auto sounds = p.world->takeSounds();
+    CHECK(std::any_of(sounds.begin(), sounds.end(), [](const SoundEvent &e) { return e.sound == Sound::kBolt; }));
+    CHECK(ps.cooldown == 3);
+    p.run(10);
+    CHECK(ps.kills == 1);
+    CHECK(ps.ammo[kBullets] == bullets);
+    CHECK(ps.ammo[kShells] == shells - 2);
+    const WeaponDef &w = p.things.weapon(kPistol);
+    CHECK(w.label == "Hand Cannon");
+    CHECK(w.frames[0] == "CANNON" && w.frames[1] == "CANNON_FIRE" && w.frames[2] == "CANNON");
+
+    // Firing rockets instead of bullets, three at a time.
+    Play r({512}, 0, {thing("player1", 64, 0)});
+    retune(r, tmp, "[weapon:pistol]\nprojectile=rocket\npellets=3\nspread=0.2\n");
+    r.run(1, fire);
+    int rockets = 0;
+    for (const Actor &a : r.world->actors())
+        rockets += !(a.flags & actorflag::kRemoved) && r.things[a.def].name == "rocket" ? 1 : 0;
+    CHECK(rockets == 3);
+
+    // A launcher needing no ammunition is still picked up, giving none.
+    Play l({512}, 0, {thing("player1", 64, 0), thing("launcher", 100, 0)});
+    retune(l, tmp, "[weapon:launcher]\nammo=none\n");
+    const auto ammo = l.world->playerState().ammo;
+    l.walk(20);
+    CHECK(l.world->playerState().weapons[kLauncher]);
+    CHECK(l.world->playerState().ammo == ammo);
+}
+
+// A thing things.ini makes from a grunt plays as one, in frames and states of its own, and isn't counted when
+// its flags say so.
+void testNewThingInPlay(const std::filesystem::path &tmp) {
+    Play p({512}, 0, {thing("player1", 64, 0), thing("guard", 300, 180)});
+    retune(p, tmp, "[guard]\nbase=grunt\nframes=GUARD\nflags=-countkill\nhealth=500\n");
+    const Actor *guard = find(p, "guard");
+    CHECK(guard != nullptr);
+    if (!guard)
+        return;
+    const ThingDef &d = p.things[guard->def];
+    CHECK(guard->health == 500);
+    CHECK(p.world->totalKills() == 0);
+    p.world->god = true;
+    bool fired = false;
+    bool own = true;
+    for (int i = 0; i < kTicRate * 4; ++i) {
+        p.run(1);
+        const std::string &frame = p.things.states()[size_t(guard->state)].frame;
+        fired = fired || frame == "GUARD_FIRE";
+        own = own && frame.rfind("GUARD_", 0) == 0 && guard->state >= d.firstState &&
+              guard->state < d.firstState + d.stateCount;
+    }
+    CHECK(guard->target == 0);
+    CHECK(fired);
+    CHECK(own);
+}
+
+// A guard given a see run of its own in things.ini chases in it, and a save made then goes on as the world saved.
+void testStatesInPlay(const std::filesystem::path &tmp) {
+    const std::initializer_list<Thing> placed = {thing("player1", 64, 0), thing("guard", 400, 180)};
+    const std::string ini = "[guard]\nbase=grunt\nframes=GUARD\nsee=GUARD_RUN1 3 chase, GUARD_RUN2 3 chase, loop\n";
+    Play a({512}, 0, placed);
+    retune(a, tmp, ini);
+    a.world->god = true;
+    const Actor *guard = find(a, "guard");
+    CHECK(guard != nullptr);
+    if (!guard)
+        return;
+    bool ran = false;
+    for (int i = 0; i < kTicRate * 2; ++i) {
+        a.run(1);
+        ran = ran || a.things.states()[size_t(guard->state)].frame.rfind("GUARD_RUN", 0) == 0;
+    }
+    CHECK(ran);
+    MemoryWriteStream out;
+    Serializer save(nullptr, &out);
+    a.world->sync(save);
+
+    Play b({512}, 0, placed);
+    retune(b, tmp, ini);
+    MemoryReadStream in(out.data());
+    Serializer load(&in, nullptr);
+    b.world->sync(load);
+    CHECK(!load.err());
+    a.run(100);
+    b.run(100);
+    const Actor *other = find(b, "guard");
+    CHECK(other != nullptr && other->state == guard->state && length(other->pos - guard->pos) < 0.001f);
+}
+
+// A run that leads back to itself as it begins doesn't begin itself without end: a chase in a spawn run with no
+// one in sight to chase, and a look in a see run that sees the player, each waits out its step instead.
+void testStatesComingBack(const std::filesystem::path &tmp) {
+    Play p({256, 256}, 64, {thing("player1", 64, 0), thing("sleeper", 450, 0), thing("watcher", 200, 180)});
+    retune(p, tmp, "[sleeper]\nbase=grunt\nspawn=SLEEP 5 chase, loop\n[watcher]\nbase=grunt\nsee=WATCH 3 look, loop\n");
+    p.world->god = true;
+    const Actor *sleeper = find(p, "sleeper");
+    const Actor *watcher = find(p, "watcher");
+    CHECK(sleeper && watcher);
+    if (!sleeper || !watcher)
+        return;
+    bool watched = false;
+    for (int i = 0; i < 40; ++i) {
+        p.run(1);
+        CHECK(p.things.states()[size_t(sleeper->state)].frame == "SLEEP");
+        watched = watched || p.things.states()[size_t(watcher->state)].frame == "WATCH";
+    }
+    CHECK(watched);
+}
+
 // A terminal is read in reach, and not through a wall.
 void testTerminal(const std::filesystem::path &) {
     Play near({128}, 0, {thing("player1", 64, 0), thing("terminal", 110, 180, 1)});
@@ -637,6 +769,46 @@ void testSaveTexturesByName(const std::filesystem::path &) {
     CHECK(b.level.walls[0].frontSide.middle == there);
 }
 
+// A save keeps an actor's state as a place in its thing's states: a project whose things.ini makes another thing
+// first, so the states are numbered otherwise, loads it right, and one whose thing has fewer states refuses it.
+void testSaveStatesByThing(const std::filesystem::path &tmp) {
+    const std::initializer_list<Thing> placed = {thing("player1", 64, 0), thing("guard", 300, 180)};
+    Play a({512}, 0, placed);
+    retune(a, tmp, "[guard]\nbase=grunt\nframes=GUARD\n");
+    a.world->god = true;
+    a.run(kTicRate * 2);
+    const Actor *saved = find(a, "guard");
+    CHECK(saved != nullptr);
+    if (!saved)
+        return;
+    const int place = saved->state - a.things[saved->def].firstState;
+    CHECK(place > 0);
+    MemoryWriteStream out;
+    Serializer save(nullptr, &out);
+    a.world->sync(save);
+
+    Play b({512}, 0, placed);
+    retune(b, tmp, "[alpha]\nbase=crawler\n[guard]\nbase=grunt\nframes=GUARD\n");
+    MemoryReadStream in(out.data());
+    Serializer load(&in, nullptr);
+    b.world->sync(load);
+    CHECK(!load.err());
+    const Actor *loaded = find(b, "guard");
+    CHECK(loaded != nullptr);
+    if (loaded) {
+        CHECK(loaded->state != saved->state);
+        CHECK(loaded->state - b.things[loaded->def].firstState == place);
+        CHECK(b.things.states()[size_t(loaded->state)].frame == a.things.states()[size_t(saved->state)].frame);
+    }
+
+    Play c({512}, 0, placed);
+    retune(c, tmp, "[guard]\nbase=lamp\n");
+    MemoryReadStream again(out.data());
+    Serializer refuse(&again, nullptr);
+    c.world->sync(refuse);
+    CHECK(refuse.err());
+}
+
 // A save damaged anywhere is refused or loads into a world that plays on; never more than that.
 void testDamagedSaves(const std::filesystem::path &) {
     Play a("map01");
@@ -702,10 +874,15 @@ static const reluva::test::Suite
                {"view between ticks", [](const std::filesystem::path &tmp) { testViewBetweenTicks(tmp); }},
                {"view jumps", [](const std::filesystem::path &tmp) { testViewJumps(tmp); }},
                {"planes between ticks", [](const std::filesystem::path &tmp) { testPlanesBetweenTicks(tmp); }},
+               {"weapons in data", [](const std::filesystem::path &tmp) { testWeaponsInData(tmp); }},
+               {"new thing in play", [](const std::filesystem::path &tmp) { testNewThingInPlay(tmp); }},
+               {"states in play", [](const std::filesystem::path &tmp) { testStatesInPlay(tmp); }},
+               {"states coming back", [](const std::filesystem::path &tmp) { testStatesComingBack(tmp); }},
                {"terminal", [](const std::filesystem::path &tmp) { testTerminal(tmp); }},
                {"skills", [](const std::filesystem::path &tmp) { testSkills(tmp); }},
                {"save goes on", [](const std::filesystem::path &tmp) { testSaveGoesOn(tmp); }},
                {"save of another map", [](const std::filesystem::path &tmp) { testSaveOfAnotherMap(tmp); }},
                {"save textures by name", [](const std::filesystem::path &tmp) { testSaveTexturesByName(tmp); }},
+               {"save states by thing", [](const std::filesystem::path &tmp) { testSaveStatesByThing(tmp); }},
                {"damaged saves", [](const std::filesystem::path &tmp) { testDamagedSaves(tmp); }},
            });

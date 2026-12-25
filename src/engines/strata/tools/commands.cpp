@@ -10,6 +10,7 @@
 #include "engines/registry.h"
 #include "engines/strata/content/paint.h"
 #include "engines/strata/content/palette.h"
+#include "engines/strata/content/sounds.h"
 #include "engines/strata/content/sprites.h"
 #include "engines/strata/content/textures.h"
 #include "engines/strata/editor/checks.h"

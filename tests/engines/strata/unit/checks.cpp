@@ -23,6 +23,8 @@
 #include <algorithm>
 #include <chrono>
 #include <fstream>
+#include <set>
+#include <string>
 #include <utility>
 
 using namespace reluva;
@@ -415,6 +417,33 @@ void testTool(const std::filesystem::path &tmp) {
     CHECK(report.lines.empty());
 }
 
+// A thing things.ini makes with frames of its own, which sprites/ doesn't have: each frame said once, by the
+// thing, and none of the thing it was made from.
+void testMadeFrames(const std::filesystem::path &tmp) {
+    const std::filesystem::path dir = tmp / "game";
+    CHECK(!writeStarterProject(dir, false));
+    std::ofstream(dir / "things.ini") << "[guard]\nbase=grunt\nframes=GUARD\nlabel=Guard\n";
+    CheckReport report;
+    CHECK(!checkAll(dir.string(), report));
+    int guard = 0;
+    for (const std::string &line : report.lines) {
+        CHECK(line.find("Frame GRUNT") == std::string::npos);
+        if (line.rfind("error: Frame GUARD_", 0) == 0 && line.find("shown by Guard,") != std::string::npos)
+            ++guard;
+    }
+    Content content;
+    Project project;
+    CHECK(!Project::load(dir, project));
+    content.load(project);
+    std::set<std::string> frames;
+    const ThingDef &d = content.things[content.things.find("guard")];
+    for (int first : {d.spawn, d.see, d.melee, d.missile, d.pain, d.death})
+        for (int s = first, n = 0; s >= 0 && n < 64; s = content.things.states()[size_t(s)].next, ++n)
+            frames.insert(content.things.states()[size_t(s)].frame);
+    CHECK(guard > 0 && size_t(guard) == frames.size());
+    CHECK(report.errors == guard);
+}
+
 // A map of n by n square rooms `size` across, each open onto the next, but for every seventh, which is a
 // pillar: built straight, as drawing so many with the editor's operations would take minutes.
 Level gridMap(const Kit &k, int n, float size) {
@@ -486,5 +515,6 @@ static const reluva::test::Suite
                                      {"project", [](const std::filesystem::path &tmp) { testProject(tmp); }},
                                      {"in the project", [](const std::filesystem::path &tmp) { testInProject(tmp); }},
                                      {"tool", [](const std::filesystem::path &tmp) { testTool(tmp); }},
+                                     {"made frames", [](const std::filesystem::path &tmp) { testMadeFrames(tmp); }},
                                      {"big map", [](const std::filesystem::path &tmp) { testBigMap(tmp); }},
                                  });

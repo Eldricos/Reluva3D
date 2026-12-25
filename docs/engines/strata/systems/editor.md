@@ -277,9 +277,11 @@ A name that names nothing is an error, as a thing Strata doesn't
 know is: it's never meant, and play makes do without it (a
 warning pattern, the first sky, silence, the episode's end). Maps and
 music files are found in any case, as play finds them. A music file
-that's there but can't be played isn't found by the checks. Today every
-frame comes with Strata, as its things and weapons are its own, but the
-check keeps that so as the project's things change.
+that's there but can't be played isn't found by the checks. Every frame
+of Strata's own things and weapons comes with it; the frames that can be
+missing are those `things.ini` gives a thing it makes or a weapon
+([things.md](../formats/things.md)), when `sprites/` has no picture of
+that name.
 
 The shapes are checked as the editor joins them: points within 0.5 of
 each other are in the same place, and a vertex within 0.5 of a wall is

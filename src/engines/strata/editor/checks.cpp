@@ -752,12 +752,12 @@ std::vector<Problem> checkFrames(const ThingCatalog &things, const std::function
             std::set<int> seen;
             for (int s = first; s >= 0 && size_t(s) < states.size() && seen.insert(s).second;
                  s = states[size_t(s)].next)
-                frame(states[size_t(s)].frame ? states[size_t(s)].frame : "", d.label);
+                frame(states[size_t(s)].frame, d.label);
         }
     }
     for (int w = 0; w < kWeapons; ++w)
-        for (const char *f : weaponDef(w).frames)
-            frame(f, std::string("the ") + weaponDef(w).name);
+        for (const std::string &f : things.weapon(w).frames)
+            frame(f, "the " + things.weapon(w).name);
     return out;
 }
 

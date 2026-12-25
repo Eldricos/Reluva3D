@@ -19,7 +19,7 @@ bytes, a float its 4 bytes as IEEE 754, a flag 1 byte.
 | Offset | Size | Field |
 |---|---|---|
 | 0 | 8 | `STRATASV` |
-| 8 | 4 | The format's version: 3 (1 kept wall textures by their numbers; 2 a wall's special by its number in a table) |
+| 8 | 4 | The format's version: 4 (1 kept wall textures by their numbers; 2 a wall's special by its number in a table; 3 actors' states by their numbers in the engine's list) |
 | 12 | | The header (below) |
 | | | The inventory the player started the map with: health, armour, ammunition, weapons, keys, the weapon in hand |
 | | | The world |
@@ -54,11 +54,13 @@ view and counts. The map's shape isn't saved: it's read from its
 `.smap`, and each part's count is saved to check it's the same map.
 Textures are kept by name because their numbers depend on what the
 project's `textures/` holds and on the order maps were read in; a
-texture gone since leaves that wall as its map has it. Actors' states
-are numbers in the engine's own list, which only a new version of the
-format changes. A wall set off when its tagged monsters die needs nothing
-more: it goes off within the tick they die in, so a save has the deaths
-and the used-up special, or neither.
+texture gone since leaves that wall as its map has it. An actor's
+state is kept as a place in its thing's own run of states, from 0,
+because the states' numbers in the engine's list depend on the new
+things the project's `things.ini` makes before it
+([things.md](things.md#new-things)). A wall set off when its tagged
+monsters die needs nothing more: it goes off within the tick they die
+in, so a save has the deaths and the used-up special, or neither.
 
 ### `options.ini`
 
@@ -79,8 +81,10 @@ failed save leaves the last one as it was. A save of another project is
 left out of the lists; a save whose map has changed shape since, or a
 damaged one, is refused when loaded, saying so, and the game goes on as
 it was: so is one with any number naming a sector, wall, mover, actor,
-state, weapon, trigger, action or key the game doesn't have, a speed or
-wait out of a map's range or a mover's, or a wall's texture past the
+state, weapon, trigger, action or key the game doesn't have (a state
+past its thing's run among them, as when `things.ini` has since made the
+thing from one with fewer), a speed or wait out of a map's range or a
+mover's, or a wall's texture past the
 save's own list of names. A texture named there that the game no longer
 has isn't refused: that wall keeps its map's. Loading starts the save's
 map afresh from its file, then puts back the world; the player's starting inventory is kept so that dying
@@ -104,6 +108,8 @@ slot's label, map and time ([interface.md](../systems/interface.md#menus)).
 - **How it was checked:** `strata.unit.world` saves a world in the middle
   of a fight, loads it into a new one and plays both on, checking they
   stay the same tick for tick, refuses a save of another map, loads one
-whose textures were numbered otherwise, and refuses damaged ones;
+  whose textures were numbered otherwise, loads one whose `things.ini`
+  makes another thing first and refuses one whose thing has fewer states
+  now, and refuses damaged ones;
   `strata.engine` quicksaves and continues from it
   ([TESTING.md](../TESTING.md#automated-checks)).
