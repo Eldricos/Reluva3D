@@ -12,7 +12,10 @@ namespace reluva::cluemd {
 
 namespace {
 
-constexpr uint32_t kFrameMs = 10;
+constexpr uint32_t kFrameMs = 10; // so there are no more than cluemd.cpp's maximumSafeFps
+
+// A wait that starts later than this after the last has nothing to do with it.
+constexpr uint64_t kNextWaitMs = 100;
 
 // Where the pointer can go, and where it starts (0ca8:0525).
 constexpr Rect kReach = {6, 4, 311, 189};
@@ -41,6 +44,10 @@ void Stage::show() {
     _system.updateScreen(_frame);
 }
 
+uint64_t Stage::in(uint64_t ms) const {
+    return (now() - _overAt < kNextWaitMs ? _overAt : now()) + ms;
+}
+
 Input Stage::next(uint64_t until) {
     for (;;) {
         Event event;
@@ -52,12 +59,17 @@ Input Stage::next(uint64_t until) {
             const Input input = _inputs.front();
             if (input.kind != Input::Kind::kLeave)
                 _inputs.pop_front();
-            if (input.kind == Input::Kind::kPress || input.kind == Input::Kind::kRelease)
-                _down = input.kind == Input::Kind::kPress;
+            if (input.kind == Input::Kind::kPress)
+                _down = true;
+            if (input.kind == Input::Kind::kRelease || input.kind == Input::Kind::kLetGo)
+                _down = false;
+            _overAt = 0;
             return input;
         }
-        if (now() >= until)
+        if (now() >= until) {
+            _overAt = until;
             return {};
+        }
         show();
         _system.delayMillis(kFrameMs);
     }
@@ -65,7 +77,7 @@ Input Stage::next(uint64_t until) {
 
 Stage::Held Stage::hold(uint64_t ms) {
     using enum Input::Kind;
-    const uint64_t until = now() + ms;
+    const uint64_t until = in(ms);
     for (;;) {
         const Input input = next(until);
         if (input.kind == kLeave)
@@ -100,8 +112,17 @@ void Stage::take(const Event &event) {
     case EventType::kMouseUp:
         if (event.button != MouseButton::kLeft)
             break;
+        // What's let go of because the window lost the focus comes after that.
+        if (!_focused) {
+            _inputs.push_back({kLetGo});
+            break;
+        }
         point();
         _inputs.push_back({event.type == EventType::kMouseDown ? kPress : kRelease});
+        break;
+    case EventType::kFocusLost:
+    case EventType::kFocusGained:
+        _focused = event.type == EventType::kFocusGained;
         break;
     case EventType::kKeyDown:
         _inputs.push_back({kKey, event.key == key::kKpEnter ? key::kReturn : event.key});

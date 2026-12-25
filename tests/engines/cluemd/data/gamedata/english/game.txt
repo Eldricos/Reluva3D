@@ -25,7 +25,7 @@ trail.png: 6ebac4a4f54ca1e3
 notes.png: 0e931bae4995f018
 own-cards.png: 4f11ae58f1d8e078
 murderer.png: 02d138c14fabddce
-murder.png: df0c19d70862d927
+murder.png: c02c874fec51d0ea
 solved.png: 110b4fc70026b686
 print.png: 6535da78654c6f15
 printed.png: bb4eb03edf0704a2

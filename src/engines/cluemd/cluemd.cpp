@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// Clue: Master Detective's MetaEngine. What it can't do yet:
-// docs/engines/cluemd/PLAN.md.
+// Clue: Master Detective's MetaEngine.
 
 #include "common/adventure_pointer.h"
 #include "engines/cluemd/detection.h"
@@ -16,8 +15,6 @@
 namespace reluva::cluemd {
 
 namespace {
-
-constexpr const char *kNotYet = "Reluva can't do this for this game yet.";
 
 /** The game, running. */
 class CluemdEngine : public Engine {
@@ -62,8 +59,9 @@ public:
         caps.actionBindings = true;
         caps.joystickEventMode = JoystickEventMode::kRaw;
         caps.resume = true;
-        caps.pauseRestriction = kNotYet;
-        caps.fpsRestriction = kNotYet;
+        caps.manualPause = true;
+        caps.minimumSafeFps = 30;
+        caps.maximumSafeFps = 100; // Stage's own rate
         return caps;
     }
 

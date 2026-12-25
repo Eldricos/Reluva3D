@@ -34,6 +34,7 @@ struct Input {
         kRelease, ///< It came up.
         kKey,     ///< `key` went down, or repeats.
         kLetter,  ///< `letter` was typed, while Stage::setTyping is on.
+        kLetGo,   ///< The button is up, but the player let go of it nowhere: the window lost the focus.
         kCommand, ///< `command` was given without its menu.
         kLeave,   ///< The window was closed, or the player wants the launcher back.
     };
@@ -65,6 +66,12 @@ public:
     /** The clock, in milliseconds. */
     uint64_t now() const { return _system.getMillis(); }
     static constexpr uint64_t kForever = UINT64_MAX;
+    /**
+     * When so many milliseconds will be over. Straight after another wait
+     * they count from when that one should have ended, so that a row of them
+     * takes as long at any frame rate.
+     */
+    uint64_t in(uint64_t ms) const;
     /**
      * Shows the canvas until the player does something, or until the clock
      * says `until`: then the kind is kNone. After kLeave there's only that.
@@ -110,7 +117,9 @@ private:
     PointerShape _shape = kMagnifyingGlass;
     bool _pointerShown = false;
     bool _typing = false;
-    bool _down = false; // the button, as of the last input given
+    bool _down = false;   // the button, as of the last input given
+    bool _focused = true; // the window, as of the last event taken
+    uint64_t _overAt = 0; // when the last wait that ran out should have
 };
 
 } // namespace reluva::cluemd

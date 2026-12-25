@@ -178,6 +178,11 @@ numbers.
   does, where a menu can be opened and while the item can be chosen. Two have a
   controller's button to start with, none a key: the original's keys do
   nothing.
+- **When the window loses the focus** with the button held, it's let go of
+  nowhere: a card shown is hidden again, and no menu opens.
+- **Waits** one after another, a walk's steps for instance, each count from
+  when the last should have ended (`Stage::in`). So they take as long at any
+  frame rate.
 - **The menus and what they do,** `MenuBar` and `Desk`; **the alerts,**
   `ask` in `ui/alert.h`; **the screens,** `ui/opening.h` and
   `ui/setup_screen.h`; **the box to save and load,** `ui/save_dialog.h`.

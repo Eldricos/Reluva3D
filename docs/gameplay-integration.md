@@ -1729,6 +1729,8 @@ show explanations for unavailable shared FPS caps instead of adding a
 second limiter. Harbinger's 50 FPS boundary is now selectable. New Worlds
 allows 30–60: play moves in fixed 50 ms ticks, the camera too, whatever
 the frame rate. The original default timing and network restrictions remain.
+Clue: Master Detective allows 30–100: all it shows is timed by the clock, and
+waits in a row don't add up a frame's length each.
 
 Compiled game metadata is now parsed by a shared validator. Duplicate keys,
 malformed sections and missing required descriptive fields are rejected.
@@ -1779,7 +1781,7 @@ remains open.
 | AWE (Orient Express) | Yes | Outside active puzzles | 30–60 |
 | BOTF | No | Implemented menus only | 30–60 |
 | Clue / Cluedo | Yes | Local sessions | 30–60 |
-| Clue: Master Detective | Yes | Not yet | Not yet |
+| Clue: Master Detective | Yes | Everywhere | 30–100 |
 | id Tech 3 (Elite Force) | Yes | Start and single-player pages | 60–120 |
 | NetImmerse (Alpha Team) | No | Cooperative guest pause | Native 60 Hz |
 | New Worlds | No (the game has no saves) | Local gameplay | 30–60 |

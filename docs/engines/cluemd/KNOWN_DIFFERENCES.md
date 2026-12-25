@@ -45,5 +45,7 @@ Nothing known.
   ([computers.md](systems/computers.md#the-levels)).
 - *Picture Shape*, there too: as the monitors of the time showed it, or with
   square pixels.
+- Pausing, as another window is used, or by Pause/Break with *Manual Pause* on:
+  the game stops where it is, a walk too.
 - *Verify Game Files*: [files.md](formats/files.md#in-reluva).
 - The data viewer, `reluva-viewer` ([README.md](README.md#using-it)).

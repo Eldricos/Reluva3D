@@ -4,6 +4,7 @@
 // Clue: Master Detective's alerts, menus, pointer and choice of players, on
 // a made-up install whose letters can be read back off the screen.
 
+#include "common/headless_system.h"
 #include "engines/cluemd/game/game_data.h"
 #include "engines/cluemd/ui/alert.h"
 #include "engines/cluemd/ui/desk.h"
@@ -22,6 +23,7 @@
 using namespace reluva;
 using namespace reluva::cluemd;
 using test::click;
+using test::focus;
 using test::mouse;
 using test::pause;
 using test::press;
@@ -268,6 +270,54 @@ void testShortcuts(const std::filesystem::path &tmp) {
     CHECK(played == std::vector{Command::kShowNotes});
 }
 
+// The button held as the window loses the focus: let go of, but nowhere.
+void testFocus(const std::filesystem::path &tmp) {
+    Rig rig(tmp);
+    Desk desk(rig.stage, rig.data);
+    const test::Step noMenu = {[](const Surface &shown) { CHECK(read(shown, 1, 2, 6) != "Item 0"); }};
+    rig.system.steps = {
+        click(12, 3), reads(1, 2, "Item 0"), click(200, 100), press(12, 3), focus(false), focus(true), pause(1),
+        noMenu,       release(12, 3),        noMenu,          press(20, 20)};
+    while (!rig.system.done())
+        CHECK(desk.wait() == Outcome::kGoOn);
+
+    rig.system.steps.push_back(focus(false));
+    rig.stage.waitForRelease();
+    CHECK(rig.system.done());
+}
+
+// A display that shows a picture every so many milliseconds.
+struct SlowSystem : HeadlessSystem {
+    uint32_t every = 0;
+    void updateScreen(const Surface &screen) override {
+        HeadlessSystem::updateScreen(screen);
+        delayMillis(every);
+    }
+};
+
+// Waits one after the other take as long however many pictures are shown.
+void testFrameRate(const std::filesystem::path &tmp) {
+    test::makeCluemd(tmp);
+    GameData data;
+    CHECK(!loadGame(tmp, Display::kEga, data));
+    for (const uint32_t every : {0, 6, 23}) { // with Stage's own 10
+        SlowSystem system;
+        system.every = every;
+        Stage stage(system, data, {});
+        system.delayMillis(5000);
+        const uint64_t start = system.getMillis();
+        for (int i = 0; i < 60; ++i)
+            CHECK(stage.hold(frames(8)) == Stage::Held::kOver);
+        const uint64_t took = system.getMillis() - start;
+        CHECK(took >= 60 * frames(8) && took <= 60 * frames(8) + 40);
+        // One after some time without any is as long as it says.
+        system.delayMillis(1000);
+        const uint64_t later = system.getMillis();
+        stage.hold(500);
+        CHECK(system.getMillis() >= later + 500);
+    }
+}
+
 } // namespace
 
 static const test::Suite kSuite("cluemd.unit.screens",
@@ -281,4 +331,6 @@ static const test::Suite kSuite("cluemd.unit.screens",
                                     {"names", testNames},
                                     {"bound keys", testBoundKeys},
                                     {"shortcuts", testShortcuts},
+                                    {"focus", testFocus},
+                                    {"frame rate", testFrameRate},
                                 });

@@ -35,7 +35,7 @@ Outcome Desk::wait() {
 }
 
 Outcome Desk::hold(uint64_t ms) {
-    const uint64_t until = _stage.now() + ms;
+    const uint64_t until = _stage.in(ms);
     for (;;) {
         const Input input = _stage.next(until);
         if (input.kind == Input::Kind::kLeave)
