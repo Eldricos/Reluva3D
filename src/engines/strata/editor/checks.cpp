@@ -296,9 +296,11 @@ void checkHeights(const Level &level, std::vector<Problem> &out) {
     const auto between = [&](const Wall &w) {
         return w.twoSided() && w.front != w.back && valid(w.front) && valid(w.back);
     };
+    // Checked, so a wall let through with a side in no sector throws, as strata.unit.checks' "no front" sees,
+    // rather than reading past the sectors unseen.
     const auto gap = [&](const Wall &w) {
-        const Sector &f = level.sectors[size_t(w.front)];
-        const Sector &b = level.sectors[size_t(w.back)];
+        const Sector &f = level.sectors.at(size_t(w.front));
+        const Sector &b = level.sectors.at(size_t(w.back));
         return std::min(f.ceilZ, b.ceilZ) - std::max(f.floorZ, b.floorZ);
     };
     std::vector<bool> moving(level.walls.size(), false);
@@ -419,7 +421,8 @@ void checkHeights(const Level &level, std::vector<Problem> &out) {
         if (!opening(i))
             continue;
         const Wall &w = level.walls[i];
-        const float step = std::fabs(level.sectors[size_t(w.front)].floorZ - level.sectors[size_t(w.back)].floorZ);
+        const float step =
+            std::fabs(level.sectors.at(size_t(w.front)).floorZ - level.sectors.at(size_t(w.back)).floorZ);
         // With a step too high as well, it's a window: the player can't reach it to try.
         if (gap(w) < rules::kPlayerHeight && step <= rules::kStepHeight)
             out.push_back({Problem::Severity::kWarning, Problem::Where::kWall, int(i), middle(level, w),

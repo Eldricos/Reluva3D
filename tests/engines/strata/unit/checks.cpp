@@ -25,6 +25,7 @@
 #include <chrono>
 #include <fstream>
 #include <set>
+#include <stdexcept>
 #include <string>
 #include <utility>
 
@@ -401,7 +402,7 @@ void testPlaces(const std::filesystem::path &tmp) {
 }
 
 // A wall with a sector behind it but none in front, which map files refuse: that's all that's said of it, as
-// the heights leave it out (run under valgrind to see they read no sector -1).
+// the heights leave it out (had they not, their checked reads of sector -1 would throw).
 void testNoFront(const std::filesystem::path &) {
     Kit k;
     Level level = k.room();
@@ -414,7 +415,13 @@ void testNoFront(const std::filesystem::path &) {
     w.back = 0;
     level.walls.push_back(w);
     level.rebuild();
-    const auto problems = k.check(level);
+    std::vector<Problem> problems;
+    try {
+        problems = k.check(level);
+    } catch (const std::out_of_range &) {
+        test::fail("the checks read a sector a wall has none of");
+        return;
+    }
     CHECK(count(problems, "Wall 4 has no sector in front of it", S::kError) == 1);
     CHECK(count(problems, "isn't closed", S::kError) == 1);
     CHECK(problems.size() == 2);
