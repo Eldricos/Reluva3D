@@ -62,7 +62,7 @@ int Variety::pick(Chance &chance, int count, int but) {
     return which;
 }
 
-Case::Case(const GameData &data, const Places &places, Chance &chance, Varieties &varieties)
+Case::Case(const GameData &data, Places &places, Chance &chance, Varieties &varieties)
     : _data(data), _places(places), _chance(chance), _varieties(varieties) {
 }
 
@@ -101,15 +101,12 @@ std::string Case::any(const TextList &list) {
 
 // By 0560:12f9 and 02fb:0008.
 Error Case::begin(int rank, int solved) {
-    _rank = rank;
     _here = _scene = _hideout = (_chance.upTo(kPlaces - 1) + 1) % kPlaces;
     _last = -1;
     Place scene;
     if (Error err = readPlace(_data.file(DataFile::kPlaces), _scene, scene))
         return err;
-    const Dated &treasure = scene.treasures.at(size_t(_chance.upTo(int(scene.treasures.size()) - 1)));
-    _theftYear = _year = treasure.year;
-
+    const int treasure = _chance.upTo(int(scene.treasures.size()) - 1);
     _moves = rank + kExtraMoves;
     _moved = 0;
     _warrant.reset();
@@ -119,17 +116,71 @@ Error Case::begin(int rank, int solved) {
         _thief = kLeader;
     else
         _thief = _varieties.thieves.pick(_chance, kSuspects, rank == kLeadersRank ? -1 : kLeader);
+    setStart(rank, scene, treasure);
+    _year = _tripYear = _theftYear;
+    return Error::success();
+}
 
+void Case::setStart(int rank, const Place &scene, int treasure) {
+    _rank = rank;
+    _treasure = treasure;
+    _theftYear = scene.treasures.at(size_t(treasure)).year;
     const TextList &pronouns = _phrases.pronouns[size_t(suspect(_thief).traits[0] - 1) % 2];
     for (int i = 0; i < kThiefPronouns; ++i)
         _names[uint8_t(kThiefPronoun + i)] = nth(pronouns.strings, i);
     const Program &program = _data.program();
     _names[kThiefName] = program.text(TextGroup::kSuspects, _thief);
-    const std::string &country = scene.country;
-    const std::string &theUSA = program.text(Text::kTheUSA);
-    _names[kSceneName] = theUSA.ends_with(' ' + country) ? theUSA : country;
-    _names[kTreasureName] = treasure.words;
+    _names[kSceneName] = program.withArticle(scene.country);
+    _names[kTreasureName] = scene.treasures.at(size_t(treasure)).words;
+}
+
+// By 0560:1327.
+Error Case::resume(int rank, const SavedCase &saved) {
+    Place scene;
+    if (Error err = readPlace(_data.file(DataFile::kPlaces), saved.scene, scene))
+        return err;
+    if (size_t(saved.treasure) >= scene.treasures.size())
+        return Error::fail("The saved case has a treasure there isn't");
+    for (size_t i = 0; i < saved.evidence.size(); ++i)
+        if (saved.evidence[i] > _phrases.evidence[i].count)
+            return Error::fail("The saved case has evidence that there can't be");
+
+    _hours = saved.hours;
+    _thief = saved.thief;
+    _varieties.thieves.take(_thief);
+    _warrant = saved.warrant ? std::optional(saved.warrant - 1) : std::nullopt;
+    _evidence = saved.evidence;
+    _told.setPicked(saved.told);
+    _moves = saved.moves;
+    _moved = saved.moved;
+    _here = saved.here;
+    _scene = saved.scene;
+    _hideout = saved.hideout;
+    _last = saved.last;
+    _henchmanComes = onTrail() && _moved > 1;
+    _places.rejoin(saved.joins);
+    setStart(rank, scene, saved.treasure);
+    // The original forgets which year the thief went to, and takes the agent's, till something points there again.
+    _year = _tripYear = saved.year;
     return Error::success();
+}
+
+// By 0349:07cb.
+SavedCase Case::save() const {
+    return {.hours = _hours,
+            .thief = _thief,
+            .moves = _moves,
+            .moved = _moved,
+            .warrant = _warrant ? *_warrant + 1 : 0,
+            .treasure = _treasure,
+            .year = _tripYear,
+            .evidence = _evidence,
+            .told = _told.picked(),
+            .here = _here,
+            .scene = _scene,
+            .hideout = _hideout,
+            .last = _last,
+            .joins = _places.joins()};
 }
 
 // By 0560:1568.
@@ -140,10 +191,13 @@ void Case::allotHours() {
 
 // By 0560:167d.
 int Case::yearAt(int place) {
-    if (place == _hideout)
-        return _year;
-    const auto [first, more] = kEraYears.at(size_t(_places[place].era));
-    return first + _chance.upTo(more);
+    if (place == _hideout) {
+        _tripYear = _year;
+    } else {
+        const auto [first, more] = kEraYears.at(size_t(_places[place].era));
+        _tripYear = first + _chance.upTo(more);
+    }
+    return _tripYear;
 }
 
 int Case::tripHours() {

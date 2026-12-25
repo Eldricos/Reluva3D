@@ -5,6 +5,7 @@
 
 #include "engines/carmen/formats/place.h"
 #include "engines/carmen/formats/program.h"
+#include "engines/carmen/formats/saved_case.h"
 #include "engines/carmen/formats/text.h"
 #include "engines/carmen/game/chance.h"
 #include "engines/carmen/game/places.h"
@@ -29,12 +30,20 @@ public:
      * @param but One not to pick, if there's any other left.
      */
     int pick(Chance &chance, int count, int but = -1);
+    /** Has one be taken as picked. */
+    void take(int which) { _picked = uint16_t(_picked | 1U << which); }
     /** Has one be picked again as if it hadn't been. */
     void putBack(int which) { _picked = uint16_t(_picked & ~(1U << which)); }
     void clear() { _picked = 0; }
 
+    /** Which have been picked, a bit for each. */
+    ///@{
+    uint16_t picked() const { return _picked; }
+    void setPicked(uint16_t picked) { _picked = picked; }
+    ///@}
+
 private:
-    uint16_t _picked = 0; // a bit for each
+    uint16_t _picked = 0;
 };
 
 /** What a run of the game goes round, from one case to the next. */
@@ -67,7 +76,7 @@ struct Clue {
  */
 class Case {
 public:
-    Case(const GameData &data, const Places &places, Chance &chance, Varieties &varieties);
+    Case(const GameData &data, Places &places, Chance &chance, Varieties &varieties);
 
     /** Reads the phrases that every case is made with. */
     Error open();
@@ -76,6 +85,9 @@ public:
 
     /** Chooses where something has been stolen, what, and by whom. @param solved How many cases the agent has solved. */
     Error begin(int rank, int solved);
+    /** Has it as it was saved, or as it is if that can't be. The places are joined as they were then. */
+    Error resume(int rank, const SavedCase &saved);
+    SavedCase save() const;
     /** Chooses how many hours there are. */
     void allotHours();
     /** What the program's texts call the thief, the treasure and where it was, by their numbers. */
@@ -91,8 +103,10 @@ public:
     const std::vector<int> &ways() const { return _places.from(_here); }
     /** Its era, palette and country only. */
     const Place &place(int which) const { return _places[which]; }
-    /** Which year the agent gets to if they go to a place: the thief's, or any of the place's own time. */
+    /** Has the agent go to a place, and gives the year they get to: the thief's, or any of the place's own time. */
     int yearAt(int place);
+    /** The year they're in. */
+    int year() const { return _tripYear; }
     /** Chooses how long the trip takes. */
     int tripHours();
     /** Has the agent be at a place, and the thief go on to the next if that's where they were. */
@@ -171,6 +185,8 @@ private:
     };
 
     std::string any(const TextList &list);
+    /** Has what's true of the case from its start to its end, by the scene, the treasure and the thief. */
+    void setStart(int rank, const Place &scene, int treasure);
     /** Has a source point to where the thief has gone. */
     Error pointOn(Source source, Clue &clue);
     /** The last warning and the last accomplice, not to be picked again at once. */
@@ -183,7 +199,7 @@ private:
     void warn(Source source, Clue &clue, Warned &last);
 
     const GameData &_data;
-    const Places &_places;
+    Places &_places;
     Chance &_chance;
     Varieties &_varieties;
     Phrases _phrases;
@@ -194,8 +210,10 @@ private:
     int _thief = 0;
     std::optional<int> _warrant;
     std::array<int, kTraits> _evidence{};
-    Variety _told; // which of the thief's traits have been
+    Variety _told;     // which of the thief's traits have been
+    int _treasure = 0; // which of the scene's
     int _theftYear = 0;
+    int _tripYear = 0; // which the last trip went to
 
     // The trail.
     int _moves = 0; // how many the thief makes in all

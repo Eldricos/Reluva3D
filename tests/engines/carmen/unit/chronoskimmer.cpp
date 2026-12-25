@@ -7,16 +7,9 @@
 
 #include "engines/carmen/game/chronoskimmer.h"
 
-#include "engines/carmen/game/investigation.h"
-#include "engines/carmen/tools/player.h"
-#include "graphics/draw.h"
-#include "tests/engines/carmen/install.h"
+#include "tests/engines/carmen/at_work.h"
 #include "tests/support/test.h"
 
-#include <algorithm>
-#include <deque>
-#include <functional>
-#include <map>
 #include <optional>
 #include <set>
 #include <string>
@@ -27,188 +20,25 @@ using namespace reluva::carmen;
 
 namespace {
 
-constexpr int kToday = 2001;
 constexpr uint16_t kWonTune = 12060;
 constexpr uint16_t kLostTune = 12040;
 constexpr uint16_t kAlarm = 10900;
 
-// Of a menu's small buttons, the ones it starts with.
-enum { kBack, kFirst, kSecond, kThird, kYes = 5 };
+using enum AtWork::Small;
 
-struct Fixture {
-    GameData data;
-    Player player;
-    Agency agency{{}};
-    std::map<std::string, std::string> settings;
-    std::optional<Screen> screen;
-    std::optional<Sounds> sounds;
-    std::optional<Windows> windows;
-    Chance chance;
-    Places places;
-    Varieties varieties;
-    std::optional<Dashboard> dashboard;
-    std::optional<Case> theCase;
-    std::set<uint16_t> heard;
-
-    using Step = std::function<void()>;
-    std::deque<Step> steps; // what the player still does, each when the game waits for it
-    uint64_t now = 0;
-
-    explicit Fixture(const std::filesystem::path &tmp, int rank = 0, int cases = 0, int seed = 5)
-        : chance(uint32_t(seed)) {
-        CHECK(!data.open({test::makeCarmen(tmp / "game", true)}, tmp / "game"));
-        const Agent agent{"Ada", uint8_t(rank), uint8_t(cases), 0};
-        CHECK(!agency.hire(agent));
-        agency.signIn(agent);
-        screen.emplace(player, data, settings);
-        CHECK(!screen->open());
-        sounds.emplace(player, data, settings);
-        windows.emplace(*screen, *sounds);
-        CHECK(!places.open(data.file(DataFile::kPlaces), chance));
-        dashboard.emplace(*screen, *sounds, chance, *windows);
-        theCase.emplace(data, places, chance, varieties);
-        CHECK(!theCase->open());
-        next();
-        listen();
-    }
-
-    // Goes on with the steps, and leaves if the game still waits after them.
-    void next() {
-        player.whenStill([this](uint64_t when) {
-            now = when;
-            if (steps.empty())
-                return player.leave(now);
-            const Step step = std::move(steps.front());
-            steps.pop_front();
-            step();
-            next();
-        });
-    }
-    void listen() {
-        for (const uint16_t id : sounds->playing())
-            heard.insert(id);
-        player.at(player.getMillis() + 40, [this] { listen(); });
-    }
-
-    Fixture &then(Step step) {
-        steps.push_back(std::move(step));
-        return *this;
-    }
-    // Has a step do some more before those after it.
-    void first(const std::function<void()> &more) {
-        std::deque<Step> later;
-        std::swap(later, steps);
-        more();
-        std::ranges::move(later, std::back_inserter(steps));
-    }
-
-    Fixture &small(int button) {
-        return then([this, button] { player.click(now, 175, button ? 40 + 16 * (button - 1) : 131); });
-    }
-    Fixture &large(int button) {
-        return then([this, button] { player.click(now, 176 + 38 * button, 179); });
-    }
-    Fixture &key(uint32_t key) {
-        return then([this, key] { player.press(now, key); });
-    }
-    // The mouse out of the way of what's looked at.
-    Fixture &away() {
-        return then([this] { player.move(now, 319, 199); });
-    }
-    Fixture &goOn(int times) {
-        for (int i = 0; i < times; ++i)
-            small(kBack);
-        return *this;
-    }
-
-    // The Chief's alert and the hours, then the trip there.
-    Fixture &begin() { return goOn(4); }
-    Fixture &travel(const std::function<int()> &where) {
-        return large(kTravel).then([this, where] {
-            first([&] { small(1 + int(std::ranges::find(theCase->ways(), where()) - theCase->ways().begin())); });
-        });
-    }
-    // Follows the thief to the end of the trail.
-    Fixture &follow() {
-        return then([this] {
-            if (!theCase->cornered())
-                first([&] { travel([this] { return theCase->hideout(); }).follow(); });
-            else
-                CHECK(theCase->hours() > 0);
-        });
-    }
-    // Finds them there, which takes a first search.
-    Fixture &find() {
-        return large(kSearch).small(1 + kWitness).goOn(1).then([this] {
-            first([&] { large(kSearch).small(1 + (theCase->finds(kInformant) ? kInformant : kScanner)); });
-        });
-    }
-    // Enters what's true of a suspect.
-    Fixture &enter(const std::function<int()> &whom) {
-        return large(kData).small(kFirst).then([this, whom] {
-            first([&] {
-                for (int trait = 0; trait < kTraits; ++trait) {
-                    const int most = trait ? 4 : 2;
-                    const int presses =
-                        theCase->suspect(whom()).traits[size_t(trait)] - theCase->evidence(trait) + most + 1;
-                    for (int i = 0; i < presses % (most + 1); ++i)
-                        small(1 + trait);
-                }
-                goOn(1);
-            });
-        });
-    }
-    Fixture &wasteTime() {
-        return then([this] {
-            if (theCase->hours())
-                first([&] { travel([this] { return theCase->ways().front(); }).wasteTime(); });
-        });
-    }
-
-    // Doesn't want another case.
-    Fixture &noMore() { return goOn(3); }
-
-    // Does a case with the steps, which have to be as many as it takes; gives nothing if the game was left.
-    std::optional<Next> work() {
-        try {
-            const Next after = Investigation(*dashboard, *theCase, agency, kToday).run();
-            CHECK(steps.empty());
-            return after;
-        } catch (const Ending &ending) {
-            CHECK(!ending.why);
-            return {};
-        }
-    }
-    int cases() const { return agency.agents().at(0).cases; }
-    int shown(int x, int y) const { return *draw::at(player.screen(), x, y); }
-    // Whether the thief's among those of the next cases, which are all of the others for a beginner.
-    bool comesBack() {
-        const int thief = theCase->thief();
-        bool back = false;
-        for (int i = 0; i < kSuspects - 2; ++i) {
-            CHECK(!theCase->begin(0, 0));
-            back = back || theCase->thief() == thief;
-        }
-        return back;
-    }
-};
+using Fixture = AtWork;
 
 void testWon(const std::filesystem::path &tmp) {
-    struct Career {
-        int rank;
-        int cases;
-        bool leader; // whether it's theirs to catch, who needs no words about a prison
-    };
-    for (const auto &[rank, cases, leader] :
-         std::vector<Career>{{0, 0, false}, {2, 9, false}, {6, 9, false}, {5, 49, true}}) {
-        Fixture f(tmp, rank, cases, 5 + rank);
+    // The leader needs no words about a prison.
+    for (const bool leader : {false, true}) {
+        Fixture f(tmp, leader ? 5 : 2, leader ? 49 : 9);
         const auto thief = [&] { return f.theCase->thief(); };
         f.begin().enter(thief).then([&] { CHECK(f.theCase->warrant() == thief()); }).follow().find();
         f.then([&] { CHECK(f.sounds->playing().empty() && f.dashboard->names().at(kTreasureName) == "a crown"); });
         // What the robot says, then the Chief; the treasure's name begins a sentence by then.
         f.goOn(3).then([&] { CHECK(f.dashboard->names().at(kTreasureName) == "A crown"); });
-        f.goOn(leader ? 2 : 3).noMore();
-        CHECK(f.work() == Next::kHome && f.cases() == cases + 1 && (f.theCase->thief() == 0) == leader);
+        f.goOn(leader ? 5 : 3).noMore();
+        CHECK(f.work() == Next::kHome && (f.theCase->thief() == 0) == leader);
         CHECK(!f.comesBack());
         CHECK(f.heard.contains(kWonTune) && !f.heard.contains(kLostTune) && f.sounds->playing().empty());
     }
@@ -272,7 +102,8 @@ void testMenus(const std::filesystem::path &tmp) {
     // The dossiers of two suspects on the fourth page, and back to its menu.
     f.large(kData).small(kSecond).small(kYes).small(kYes).small(kYes).small(kThird).small(kBack).small(4).small(kBack);
     f.small(kBack).small(kBack).away().then([&] { CHECK(look() == place); });
-    // A case can't be saved, and one can stay after all.
+    // Where a case can't be saved it goes on, as it does if the agent stays after all.
+    f.then([&] { std::filesystem::create_directories(tmp / "saves" / "SAVEGAME.DAT.new"); });
     f.large(kAbort).small(kFirst).small(kBack).small(kThird).small(kBack).small(kBack).away();
     f.then([&] { CHECK(look() == place && f.theCase->hours() == hours && f.now - still < 600000); });
     f.large(kAbort).small(kThird).small(kYes);
@@ -377,7 +208,7 @@ void testNowhere(const std::filesystem::path &tmp) {
 
 void testOpening(const std::filesystem::path &tmp) {
     Fixture f(tmp);
-    Chronoskimmer machine(*f.screen, *f.sounds, *f.windows, f.chance, f.places, f.agency, 1066);
+    Chronoskimmer machine(*f.screen, *f.sounds, *f.windows, f.chance, f.places, f.agency, 1066, true);
     const uint64_t from = f.player.getMillis();
     int shownYear = 0;
     std::set<uint16_t> opening;
@@ -385,7 +216,7 @@ void testOpening(const std::filesystem::path &tmp) {
     f.player.at(from + 9000, [&] { opening = f.heard; });
     int first = 0;
     f.then([&] {
-        first = int(f.now - from - Player::kStill);
+        first = int(f.now - from - AtWork::kThinking);
         // The lid takes 2.5 s to go up, the screen 2.5 s to come over the works, and three checks 3 s each.
         CHECK(first > 18000 && first < 22000);
         CHECK(f.shown(160, 25) == 5 * 16 + 4 && f.shown(152, 23) != 5 * 16 + 4);
@@ -406,7 +237,7 @@ void testOpening(const std::filesystem::path &tmp) {
     // It has checked itself for this run of the game.
     const uint64_t again = f.player.getMillis();
     int second = 0;
-    f.then([&] { second = int(f.now - again - Player::kStill); });
+    f.then([&] { second = int(f.now - again - AtWork::kThinking); });
     CHECK(useAndQuit() && second < first - 9000);
 }
 

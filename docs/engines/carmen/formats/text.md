@@ -61,9 +61,9 @@ In `CAR4.DAT`:
 | 8010 to 8045 | 2 to 22 each | Phrases the [clues](../systems/case.md#what-there-is-to-find-out) are made with, and the scanner's; the thief's pronouns (8040, 8041) |
 | 9000 to 9004 | 2, then 4 each | The suspects' traits: sex, hair, eyes, favourite artist, favourite author |
 | 9005 | 6 | What the evidence computer calls the traits, from the second on |
-| 9010 | 3 | What the Chronoskimmer says as a saved case goes on *(from the code)* |
+| 9010 | 3 | The good wishes for an agent who [goes on with a saved case](../systems/chronoskimmer.md#going-on-with-a-saved-case) |
 | 9015 | 16 | The suspects' dossiers |
-| 9020 | 24 | The answers to the encyclopedia question |
+| 9020 | 24 | The answers to the [encyclopedia question](../systems/career.md#the-test), in the order of [its pages](program.md#the-encyclopedias-pages) |
 
 In `COUNTRY.DAT`, each place has five ([places.md](places.md)).
 

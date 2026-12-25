@@ -129,6 +129,14 @@ Error Program::open(const std::filesystem::path &file, const ProgramLayout &layo
     if (cases.size() < promotions.size() || !std::ranges::is_sorted(cases.first(promotions.size())) || !cases[0])
         return Error::fail("The ranks aren't where they should be in the game's program");
     std::ranges::copy(cases.first(promotions.size()), promotions.begin());
+    std::array<uint16_t, kQuestions> pages{};
+    const auto numbers = from(layout.pages);
+    if (numbers.size() < pages.size() * 2)
+        return Error::fail("The encyclopedia's pages are outside the game's program");
+    for (size_t i = 0; i < pages.size(); ++i)
+        pages[i] = readLE16(&numbers[i * 2]);
+    if (!pages[0] || !std::ranges::is_sorted(pages))
+        return Error::fail("The encyclopedia's pages aren't where they should be in the game's program");
     std::vector<Suspect> suspects;
     if (Error err = readSuspects(from(layout.suspects), suspects))
         return err;
@@ -167,6 +175,7 @@ Error Program::open(const std::filesystem::path &file, const ProgramLayout &layo
     _scenes = std::move(scenes);
     _beep = std::move(beep);
     _promotions = promotions;
+    _pages = pages;
     _suspects = std::move(suspects);
     _hours = hours;
     _texts = std::move(texts);
@@ -195,6 +204,11 @@ const std::vector<std::string> &Program::texts(TextGroup group) const {
     static const std::vector<std::string> kNone;
     const auto found = _textGroups.find(group);
     return found == _textGroups.end() ? kNone : found->second;
+}
+
+const std::string &Program::withArticle(const std::string &country) const {
+    const std::string &theUSA = text(Text::kTheUSA);
+    return theUSA.ends_with(' ' + country) ? theUSA : country;
 }
 
 const std::vector<std::string> &Program::menu(Menu id, int page) const {

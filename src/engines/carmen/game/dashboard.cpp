@@ -286,6 +286,11 @@ void Dashboard::say(std::string_view text, Along across, Along down) {
     write(text, across, down);
 }
 
+void Dashboard::tell(std::string_view text) {
+    say(text);
+    waitToContinue();
+}
+
 void Dashboard::write(std::string_view text, Along across, Along down) {
     clearPanel();
     carmen::write(_screen.canvas(), _screen.font(), _screen.data().writeOut(text, _names), kPanel, across, down,

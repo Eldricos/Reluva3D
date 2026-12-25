@@ -4,6 +4,7 @@
 #pragma once
 
 #include "engines/carmen/formats/agents.h"
+#include "engines/carmen/formats/saved_case.h"
 
 #include <filesystem>
 #include <optional>
@@ -35,15 +36,27 @@ public:
     const Agent *find(std::string_view name) const;
 
     /**
-     * Takes on an agent, lets one go, or has the one signed in have solved
-     * one more case, and writes the roster. If it can't be written, the
-     * error says so to the player; it's done all the same.
+     * Takes on an agent, lets one go, or has the one signed in be as given,
+     * and writes the roster. If it can't be written, the error says so to
+     * the player; it's done all the same.
      */
     ///@{
     Error hire(const Agent &agent);
     Error dismiss(size_t place);
-    Error addCase();
+    Error update(const Agent &agent);
     ///@}
+
+    /** The same for the Hall of Fame: puts the agent signed in on it, in place of its first name if it's full. */
+    Error honor();
+    /** Takes the agent signed in off the roster, and signs them out. */
+    Error retire();
+
+    /** Keeps a case for the agent signed in, till they go on with it or have another. An error is for the log alone. */
+    Error saveCase(const SavedCase &saved);
+    /** Reads the case that's kept for them. */
+    Error loadCase(SavedCase &out) const;
+    /** Lets go of it, and writes the roster. */
+    Error dropCase();
 
     /** Whose turn it is to play, if anyone has signed in. */
     ///@{
@@ -54,6 +67,7 @@ public:
 
 private:
     Error writeRoster() const;
+    Error write(const char *file, const std::vector<uint8_t> &bytes) const;
 
     std::filesystem::path _folder;
     std::vector<Agent> _agents;

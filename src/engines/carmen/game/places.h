@@ -8,15 +8,10 @@
 
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace reluva::carmen {
-
-/** From how many of the others each place can be reached, at most. */
-constexpr int kMostJoins = 4;
-
-/** For each place those that can be reached from it, by their numbers, in the order the chart has them. */
-using Joins = std::vector<std::vector<int>>;
 
 /**
  * Joins the places at random, as a run of the game begins: each with four
@@ -35,6 +30,9 @@ public:
     /** Its era, palette and country only. */
     const Place &operator[](int place) const { return _headers.at(size_t(place)); }
     const std::vector<int> &from(int place) const { return _joins.at(size_t(place)); }
+    const Joins &joins() const { return _joins; }
+    /** Joins them as a saved case has them, for the rest of the run. */
+    void rejoin(Joins joins) { _joins = std::move(joins); }
 
 private:
     std::vector<Place> _headers;

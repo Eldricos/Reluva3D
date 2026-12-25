@@ -153,7 +153,7 @@ void Windows::press(const Rect &area, const std::string &label) {
 
 // By 0857:0627. All it draws is flipped, so that drawing it again takes it off, even where a letter's tail goes below
 // the area.
-std::string Windows::type(const Rect &area, int most) {
+std::string Windows::type(const Rect &area, int most, int margin) {
     constexpr int kBlinkTicks = 6;
     constexpr char kCursor = '_';
     constexpr char kFirstLetter = 0x20;
@@ -161,7 +161,7 @@ std::string Windows::type(const Rect &area, int most) {
 
     Canvas &canvas = _screen.canvas();
     const Font &font = _screen.font();
-    int x = area.left;
+    int x = area.left + margin;
     const int y = area.top + (area.height() - font.ascent - font.descent + 1) / 2; // by 0857:0860
     const auto width = [&](char letter) { return lineWidth(font, {&letter, 1}); };
     const auto flip = [&](char letter) {

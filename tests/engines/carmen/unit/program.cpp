@@ -75,6 +75,7 @@ void testProgram(const std::filesystem::path &tmp) {
     CHECK(program.text(TextGroup::kFloors, 2) == "AB" && program.text(TextGroup::kSuspects, 15) == "Hugo Mann");
     CHECK(program.text(TextGroup::kFloors, 4).empty() && program.text(TextGroup::kFloors, -1).empty());
     CHECK(program.beep() == test::makeBeep(10) && program.promotions()[6] == 80);
+    CHECK(program.pages()[0] == 10 && program.pages()[23] == 240);
     CHECK(program.scene(carmen::Scene::kLab).at(0).steps.size() == 5);
     CHECK(program.scene(carmen::Scene::kLounge).at(2).steps.size() == 4);
     CHECK(program.menu(carmen::Menu::kSearch).size() == 4 && program.menu(carmen::Menu::kSearch)[3] == "AAAA");
@@ -116,6 +117,11 @@ void testProgram(const std::filesystem::path &tmp) {
     CHECK(program.open(tmp / carmen::kProgram, wrong));
     wrong = release.program;
     wrong.promotions = wrong.texts[carmen::Text::kAbout]; // letters, not in order
+    CHECK(program.open(tmp / carmen::kProgram, wrong));
+    wrong = release.program;
+    wrong.pages = wrong.texts[carmen::Text::kAbout];
+    CHECK(program.open(tmp / carmen::kProgram, wrong));
+    wrong.pages = 0xffff;
     CHECK(program.open(tmp / carmen::kProgram, wrong));
     wrong = release.program;
     wrong.textGroups[TextGroup::kFloors].at = 0x100;

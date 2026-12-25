@@ -60,12 +60,23 @@ public:
         whenStill([this, step](uint64_t now) { note(now, step); });
     }
 
+    // Goes on to the test for a new rank, and answers it; the screen goes in the record before that and after it.
+    void answer(const std::string &word, const std::string &step) {
+        whenStill([this, word, step](uint64_t now) {
+            click(now, 175, 131);
+            note(now + 2500, step + ".asked");
+            type(now + 3000, word);
+            note(now + 4500, step + ".typed");
+            press(now + 5000, key::kReturn);
+        });
+    }
+
 private:
     test::Record &_record;
 };
 
 // Which way the thief has gone, and who they are, is by the seed: whatever changes what's drawn at random before a case
-// changes what wins it.
+// changes what wins it, and which word the test for a new rank is after.
 void playCases(RecordedPlayer &player) {
     // Four messages, the thief's traits for a warrant, three trips after them, and them found by the second search. The
     // robot has two things to say, and the Chief four.
@@ -74,15 +85,18 @@ void playCases(RecordedPlayer &player) {
     player.buttons("T", "won.chart");
     player.buttons("4 T3 T3 S20", "won.warned");
     player.buttons("S1", "won.caught");
-    player.buttons("00 0000", "won.congratulated");
+    player.buttons("00 000", "won.congratulated");
+    player.answer("AAAAAAA", "won.test");
+    player.buttons("", "won.promoted");
+    player.buttons("000", "won.over");
     // The same without a warrant.
-    player.buttons("5 0000 T2", "unnamed.second");
-    player.buttons("T1 T4 S10 S3", "unnamed.caught");
+    player.buttons("5 0000 T4", "unnamed.second");
+    player.buttons("T1 T3 T4 S20 S1", "unnamed.caught");
     player.buttons("00 00", "unnamed.gone");
     player.buttons("0", "unnamed.over");
     // With one for somebody else.
     player.buttons("5 0000 D1 1 2 3 4 5 0", "wrong.warrant");
-    player.buttons("T4 T2 T2 S10 S3", "wrong.caught");
+    player.buttons("T1 T2 T3 T3 S10 S2", "wrong.caught");
     player.buttons("00 00", "wrong.gone");
     player.buttons("0", "wrong.over");
     // With all the hours spent on trips; then no more cases.
@@ -163,7 +177,7 @@ void playThrough(const carmen::GameData &data, const std::filesystem::path &save
     hash.bytes(roster);
     rec.add("roster", hash.hex());
     carmen::Agency later(saves);
-    CHECK(!later.open() && later.agents().size() == 1 && later.agents()[0].cases == 1);
+    CHECK(!later.open() && later.agents().size() == 1 && later.agents()[0].cases == 1 && later.agents()[0].rank == 1);
     rec.add("left", std::to_string(player.getMillis() / 100) + " tenths of a second");
 }
 

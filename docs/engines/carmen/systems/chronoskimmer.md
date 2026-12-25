@@ -1,6 +1,6 @@
 # Carmen Sandiego: the Chronoskimmer
 
-> **Status:** partial · **Code:** `src/engines/carmen/game/chronoskimmer.cpp`, `src/engines/carmen/game/dashboard.cpp`, `src/engines/carmen/game/investigation.cpp`, `src/engines/carmen/game/search.cpp`, `src/engines/carmen/game/evidence.cpp`, `src/engines/carmen/game/capture_robot.cpp` · **Checked against:** the original, version 1.1, in DOSBox · **Confidence:** confirmed unless marked
+> **Status:** done · **Code:** `src/engines/carmen/game/chronoskimmer.cpp`, `src/engines/carmen/game/dashboard.cpp`, `src/engines/carmen/game/investigation.cpp`, `src/engines/carmen/game/search.cpp`, `src/engines/carmen/game/evidence.cpp`, `src/engines/carmen/game/capture_robot.cpp` · **Checked against:** the original, version 1.1, in DOSBox · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -135,9 +135,23 @@ The menu has the witness, the informant and the scanner.
 ### Abort
 
 By 0560:04a8, it can save the case, get another, or end the program, which
-it asks about first. For another case the machine leaps to a year from 0 to
-2,500 (0560:2169), where there's nothing in the view but a hundred stars,
-and the Chief has a word about wasting time.
+it asks about first.
+
+- **Saving** (0560:050d) blinks the lamps twice with their beeps, and says so
+  for 144 ticks. Then the machine goes home. If the case can't be written,
+  the panel says that, and it's back to the menu.
+- **For another case** the machine leaps to a year from 0 to 2,500
+  (0560:2169), where there's nothing in the view but a hundred stars, and
+  the Chief has a word about wasting time.
+
+### Going on with a saved case
+
+By 0560:1272. An agent who has one is asked in place of the alert, with the
+machine at Acme. For the saved one, the lamps blink twice. Then come four
+texts: a word of welcome, as the hours run up; what was stolen; whom there's
+a warrant for, or that there's none; and good wishes for the place, one of
+three at random (text 9010). The trip there counts down like a case's first.
+If the case can't be read, the panel says so, and the Chief has a new one.
 
 ### The end of a case
 
@@ -154,7 +168,9 @@ By 0166:04f7:
    that part of the view, and the robot flies up and away (0166:104e). **If
    not,** it flies off, and the thief runs away. With no hours left there's
    only the message.
-4. **The view is back,** and the Chief asks whether the player wants
+4. **What it does for the agent** comes next, if it's won: a new rank, or a
+   word about it ([career.md](career.md)).
+5. **The view is back,** and the Chief asks whether the player wants
    another case. If not, there are two more texts, and the machine goes
    home in a trip like any other.
 
@@ -166,9 +182,6 @@ By 0166:04f7:
 `readDossiers` and `CaptureRobot` for its parts, by the rules in
 [`Case`](case.md).
 
-Not done yet: saving a case, which says that it couldn't be saved; a
-promotion's texts; and the leader's end.
-
 ## Sources and checks
 
 - **Where the facts come from:** `CARMEN.EXE` at the addresses above.
@@ -176,9 +189,10 @@ promotion's texts; and the leader's end.
   ([case.md](case.md#sources-and-checks)), 893 photographs were compared
   with Reluva's screens, played with the same presses. 795 are
   equal to one of them, pixel for pixel and colour for colour. Of the other
-  98, 81 are of a promotion's question, which isn't there yet, and 17 were
-  taken while the original was drawing: a menu half gone, a text half
-  written, a lamp's last rows.
+  98, 81 are of a promotion's question, which wasn't there yet and has been
+  compared [since](career.md#sources-and-checks), and 17 were taken while the
+  original was drawing: a menu half gone, a text half written, a lamp's last
+  rows.
 - **Its sounds** go by the code. Their order and lengths were the same on
   the speaker, as far as the pictures' times show, but no recording of
   them was compared.

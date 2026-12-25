@@ -5,6 +5,7 @@
 
 #include "engines/carmen/game/agency.h"
 #include "engines/carmen/game/chance.h"
+#include "engines/carmen/game/career.h"
 #include "engines/carmen/game/chronoskimmer.h"
 #include "engines/carmen/game/lift.h"
 #include "engines/carmen/game/places.h"
@@ -67,7 +68,9 @@ Error play(System &sys, const GameData &data, Sounds &sounds, const Session &ses
         Windows windows(screen, sounds);
         Rooms rooms(screen, sounds, windows, chance, agency);
         Lift lift(screen, sounds, windows, chance, rooms);
-        Chronoskimmer chronoskimmer(screen, sounds, windows, chance, places, agency, session.year);
+        const auto answers = session.settings.find(kEncyclopediaAnswers);
+        const bool showAnswer = answers == session.settings.end() || answers->second != "0";
+        Chronoskimmer chronoskimmer(screen, sounds, windows, chance, places, agency, session.year, showAnswer);
         lift.hall();
         while (lift.ride()) {
             chronoskimmer.use();

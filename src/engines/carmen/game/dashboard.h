@@ -109,7 +109,9 @@ public:
     void clearPanel();
     /** Writes a text on it, and no more than that, after its lamps have blinked. */
     void say(std::string_view text, Along across = Along::kStart, Along down = Along::kStart);
-    /** The same at once. */
+    /** Says something till the player goes on. */
+    void tell(std::string_view text);
+    /** Writes one at once. */
     void write(std::string_view text, Along across = Along::kStart, Along down = Along::kStart);
     /** Says something in the middle of it, and waits for so many ticks. */
     void announce(Text text, int ticks = 0);
@@ -152,6 +154,8 @@ public:
     void waitToContinue();
     /** The same, but a large button is taken too, and given. */
     int waitForAny(const std::string &words);
+    /** Has the player type something on a white line of it. @see Windows::type() */
+    std::string type(const Rect &area, int most, int margin) { return _windows.type(area, most, margin); }
     /** Has the player answer a question with one of two buttons. */
     bool ask(Text yes, Text no);
 

@@ -1,8 +1,7 @@
 # Carmen Sandiego: unconfirmed items
 
 What hasn't been checked against the running original. Reluva's code rests
-on all of these but the saved case, the promotions, and Covox's and Tandy's
-instruments.
+on all of these but Covox's and Tandy's instruments.
 
 ## Read from the code, not seen running
 
@@ -23,20 +22,18 @@ instruments.
   Chronoskimmer,** when each plays, and the four rates of the one that has
   none ([systems/sound.md](systems/sound.md#what-plays-when)). So are those
   of a case. Recordings of each would settle them.
-- **Cases at the higher ranks:** their hours, how many clues there are to
-  draw from, the leader's last case, and the commendation for every tenth
-  case at the highest ([systems/case.md](systems/case.md)). Ranks 0 and 1
-  were played. An agent of each rank in a made-up roster would settle them.
+- **How many clues** there are to draw from at the higher ranks, and that the
+  50th case is always the leader's
+  ([systems/case.md](systems/case.md#the-start)). A case was won at every
+  rank, but as soon as it began, and the leader's was set in memory. An agent
+  of each rank in a made-up roster would settle them.
+- **The rarer ends of a career:** a 50th case solved without the leader, and
+  the alarm after five wrong answers to the test
+  ([systems/career.md](systems/career.md)). Playing each would settle it.
 - **The agent who's signed in** can't be struck off the roster
   ([systems/building.md](systems/building.md#the-rosters-window)), and one
   hired to a higher floor by the developers' shortcut is sent away if floor
   2 has no agents. Trying each would settle it.
-- **A saved case.** Playing one, saving it, and comparing the files would
-  settle it ([formats/saves.md](formats/saves.md)).
-- **The ranks:** a promotion at 1, 6, 15, 25, 35, 50 and 80 cases. A new
-  agent started near one, as
-  [REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md#the-developers-shortcuts)
-  says, would settle each.
 - **Which instruments Covox and Tandy use**
   ([formats/sounds.md](formats/sounds.md#the-instruments)).
 
@@ -59,6 +56,11 @@ instruments.
 
 ## Settled
 
+- **The ranks,** when each comes and what's said, and the hours of its cases,
+  by a run of the original with a case won at each
+  ([systems/career.md](systems/career.md#sources-and-checks)).
+- **A saved case,** by one the original wrote, and went on with
+  ([formats/saves.md](formats/saves.md#sources-and-checks)).
 - **Banks of colours:** the colours of the title, the hall and the lift, by
   photographs that keep the original's own colour numbers
   ([formats/pictures.md](formats/pictures.md#behaviour)).

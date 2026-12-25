@@ -147,6 +147,37 @@ enum class Text {
     kRest,
     kStudy,
     kGoodbye,
+
+    // Saving a case, and going on with it.
+    kCaseSaved,
+    kCaseKept,   ///< Asks whether to go on with it.
+    kNewCase,    ///< Its buttons.
+    kResumeCase, ///< @copydoc kNewCase
+    kRetrieving,
+    kCaseLost,
+    kWelcomeBack,
+    kTheftBefore, ///< A year is put in.
+    kHasWarrant,  ///< A name is put in.
+    kNeedsWarrant,
+    kGoodWishes, ///< One of the texts 9010, an article and a country are put in.
+
+    // A new rank.
+    kOneMoreTest,
+    kEncyclopedia, ///< Asks for the word on a page, whose number is put in.
+    kFirstPromotion,
+    kPromotion,
+    kThirdFloor, ///< Where the agent's next desk is, then who's there.
+    kAtThirdFloor,
+    kFourthFloor, ///< @copydoc kThirdFloor
+    kAtFourthFloor,
+    kFifthFloor, ///< @copydoc kThirdFloor
+    kAtFifthFloor,
+    kLeaderCaught,
+    kTopRank,
+    kIntoFame,
+    kWatchOut,
+    kRetiring,
+    kFarewell,
 };
 
 /** Texts that go together, one for each of what they're about. */
@@ -191,6 +222,7 @@ enum class Menu { kSearch, kData, kAbort, kDossiers };
 
 constexpr int kSuspects = 16;
 constexpr int kMostHours = 99; // that a case can have, as the clock has two figures
+constexpr int kQuestions = 24; // of the encyclopedia that there's a question about
 constexpr int kTraits = 5;     // what's known of a suspect: sex, hair, eyes, favourite artist and author
 
 /** A suspect, whose name is in TextGroup::kSuspects. */
@@ -234,6 +266,7 @@ struct ProgramLayout {
     uint16_t titleGlow = 0;
     std::map<Scene, std::vector<uint16_t>> scenes;
     uint16_t promotions = 0;
+    uint16_t pages = 0; // of the encyclopedia
     uint16_t suspects = 0;
     uint16_t hours = 0;       // the middle of each rank's
     uint16_t hoursSpread = 0; // and how far from it they go
@@ -263,6 +296,8 @@ public:
     const std::vector<uint8_t> &beep() const { return _beep; }
     /** How many cases an agent has solved when each rank ends, from the first. */
     const std::array<uint8_t, kRanks> &promotions() const { return _promotions; }
+    /** The pages of the encyclopedia that the game asks about. */
+    const std::array<uint16_t, kQuestions> &pages() const { return _pages; }
     /** All suspects, in the order of their names. */
     const std::vector<Suspect> &suspects() const { return _suspects; }
     /** How many hours an agent of that rank can be given. */
@@ -273,6 +308,8 @@ public:
     const std::string &text(TextGroup group, int i) const;
     /** All of a group's. */
     const std::vector<std::string> &texts(TextGroup group) const;
+    /** A country's name, with an article if it needs one. */
+    const std::string &withArticle(const std::string &country) const;
     /** What a menu's buttons say, on one of its pages. */
     const std::vector<std::string> &menu(Menu id, int page = 0) const;
 
@@ -284,6 +321,7 @@ private:
     std::map<Scene, std::vector<Animation>> _scenes;
     std::vector<uint8_t> _beep;
     std::array<uint8_t, kRanks> _promotions{};
+    std::array<uint16_t, kQuestions> _pages{};
     std::vector<Suspect> _suspects;
     std::array<Hours, kRanks> _hours{};
     std::map<Text, std::string> _texts;

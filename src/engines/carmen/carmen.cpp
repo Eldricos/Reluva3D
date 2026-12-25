@@ -6,6 +6,7 @@
 
 #include "engines/carmen/audio/sounds.h"
 #include "engines/carmen/detection.h"
+#include "engines/carmen/game/career.h"
 #include "engines/carmen/game/game.h"
 #include "engines/carmen/game_data.h"
 #include "engines/carmen/ui/controls.h"
@@ -84,6 +85,14 @@ public:
              false,
              {{kSoundBlasterWord, "Sound Blaster"}, {kAdLibWord, "AdLib"}, {kSpeakerWord, "PC Speaker"}},
              false,
+             {}},
+            {kEncyclopediaAnswers,
+             "Show Encyclopedia Answers",
+             "A new rank comes with a question on the encyclopedia the game was sold with, and five wrong answers end "
+             "the game. The answer is shown below the question; turn this off to look it up in the book.",
+             true,
+             {},
+             false,
              {}}};
     }
 
@@ -95,7 +104,8 @@ public:
         // Controls takes SDL's joystick events as they come, and polls the pads.
         caps.joystickEventMode = JoystickEventMode::kRaw;
         caps.nativeControls = NativeControls::kLauncherOnly;
-        caps.resumeRestriction = "Its cases can't be played in Reluva yet, so there are none to go on with.";
+        caps.resumeRestriction =
+            "A saved case belongs to an agent, who goes on with it after signing in at their desk.";
         caps.pauseRestriction = "Leaving the window pauses the game; Pause/Break hasn't been checked with it yet.";
         caps.fpsRestriction =
             "It draws only when its picture changes, by its own clock, so a cap would change nothing.";

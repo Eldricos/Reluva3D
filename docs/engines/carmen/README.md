@@ -9,7 +9,7 @@ way. Engine id `carmen`, in `src/engines/carmen/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| Where in Time is Carmen Sandiego | `carmentime` | Brøderbund, 1989 | DOS | "IBM Version 1.1", English, copyright 1989 and 1990 | Cases can be played from the first alert to the arrest or the failure, and count for the agent. There are no promotions yet, and a case can't be saved |
+| Where in Time is Carmen Sandiego | `carmentime` | Brøderbund, 1989 | DOS | "IBM Version 1.1", English, copyright 1989 and 1990 | A whole career can be played, from the first case to the last, and a case saved and gone on with. A person hasn't yet played it through |
 
 ## Where it stands
 
@@ -23,12 +23,12 @@ rides to every floor, and into the [rooms](systems/building.md) behind its
 doors. An agent signs Personnel's form, or signs in at their floor's desk,
 is kept on the roster from one time to the next, and gets a
 [Chronoskimmer](systems/chronoskimmer.md). On it they play
-[cases](systems/case.md), as many as they like, won or lost. What's missing
-is a career: promotions, the last case with the Hall of Fame, and saving a
-case. Every screen compared so far is the
-original's to the pixel, and its [sounds and tunes](systems/sound.md) are
-the original's, as a Sound Blaster, an AdLib or the PC's speaker plays
-them. What comes next is in [PLAN.md](PLAN.md).
+[cases](systems/case.md), as many as they like, won or lost, and can save one
+and go on with it. By those they win they have [a career](systems/career.md),
+through its seven ranks and the Hall of Fame to their retirement. Every
+screen compared so far is the original's to the pixel, and its [sounds and
+tunes](systems/sound.md) are the original's, as a Sound Blaster, an AdLib or
+the PC's speaker plays them. What comes next is in [PLAN.md](PLAN.md).
 
 ## Using it
 
@@ -52,6 +52,7 @@ In the launcher's *Game Settings*:
 | Option | What it does |
 |---|---|
 | *Sound Device* | What the sounds and tunes play on: Sound Blaster (at first), with digitised sounds; AdLib, with the PC speaker's sounds and the same tunes; or PC Speaker, for all of them |
+| *Show Encyclopedia Answers* | On (at first), the answer is shown below the question on the game's encyclopedia that comes with a new rank. Off, it's to be looked up in the book, as in the original; five wrong answers end the game, and the case doesn't count ([systems/career.md](systems/career.md#the-test)) |
 
 ### Controls
 
@@ -77,10 +78,14 @@ A name is typed on the keyboard, whatever its keys do otherwise.
 
 ### Saves
 
-The agents are kept as the original keeps them, in the player's saves folder
-for the game ([formats/saves.md](formats/saves.md)). To go on with agents
-of the original, copy its `DETECTIV.DAT` and `HALLFAME.DAT` there. Their
-saved cases can't be played yet.
+The agents and their cases are kept as the original keeps them, in the
+player's saves folder for the game ([formats/saves.md](formats/saves.md)). To
+go on with agents of the original, copy its `DETECTIV.DAT`, `HALLFAME.DAT`
+and `SAVEGAME.DAT` there.
+
+An agent has one saved case at most: *Abort*, then *Save Case*. They're asked
+about it when they next sign in, and going on with it, or not wanting it,
+uses it up. Leaving the game in any other way gives the case up.
 
 ## The data viewer
 
@@ -120,6 +125,7 @@ played, as the game gives it one of four speeds
 | [systems/building.md](systems/building.md) | The rooms: Personnel, the desks, the roster, the Lab, the Lounge and the Hall of Fame |
 | [systems/chronoskimmer.md](systems/chronoskimmer.md) | The Chronoskimmer: how it opens, its menus, trips, and the end of a case |
 | [systems/case.md](systems/case.md) | A case's rules: the joins between the places, the trail, clues, evidence, hours |
+| [systems/career.md](systems/career.md) | A career: the ranks, the encyclopedia question, the Hall of Fame, and retiring |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
 | [TESTING.md](TESTING.md) | The tests, and what to check by hand |
@@ -134,7 +140,7 @@ played, as the game gives it one of four speeds
 | `game_data.cpp` | The game's files opened together: what each resource is, and the colours of each picture |
 | `formats/` | Readers: the program and what's in it (the font, the pointer, texts, animations), the resource files, pictures and palettes, texts, places, sounds; and the agents' files, which it writes too |
 | `audio/` | The sounds and tunes as each device plays them, and AdLib's driver |
-| `game/` | The game as it's played: the screen and its time, the title, the lift, the rooms, the agents and their roster, the Chronoskimmer and its parts, a case's rules, animations, chance |
+| `game/` | The game as it's played: the screen and its time, the title, the lift, the rooms, the agents and their roster, the Chronoskimmer and its parts, a case's rules, what comes of solving one, animations, chance |
 | `render/` | Drawing: pictures and text on a canvas |
 | `ui/` | The controls, the windows and the speech bubbles |
 | `pages/` | The data viewer's pages |

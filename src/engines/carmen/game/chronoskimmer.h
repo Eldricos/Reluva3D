@@ -20,9 +20,9 @@ namespace reluva::carmen {
  */
 class Chronoskimmer {
 public:
-    /** @param year Today's. */
-    Chronoskimmer(Screen &screen, Sounds &sounds, Windows &windows, Chance &chance, const Places &places,
-                  Agency &agency, int year);
+    /** @param year Today's. @param showAnswer Whether the test for a new rank shows its answer. */
+    Chronoskimmer(Screen &screen, Sounds &sounds, Windows &windows, Chance &chance, Places &places, Agency &agency,
+                  int year, bool showAnswer);
 
     /** Opens it for the agent who has signed in, and has them solve cases till they go home. */
     void use();
@@ -41,9 +41,10 @@ private:
     Sounds &_sounds;
     Windows &_windows;
     Chance &_chance;
-    const Places &_places;
+    Places &_places;
     Agency &_agency;
     int _year;
+    bool _showAnswer;
     Varieties _varieties;
     bool _checked = false;
 };

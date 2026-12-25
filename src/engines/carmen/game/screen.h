@@ -127,6 +127,7 @@ public:
 
     /** Shows the pointer or not, and gives whether it was. */
     bool showPointer(bool shown);
+    bool pointerShown() const { return _pointerShown; }
     Point pointer() const { return _controls.pointer(); }
     void movePointer(Point to) { _controls.movePointer(to); }
 

@@ -45,19 +45,23 @@ won.warrant: 81bf6c227985b7e9
 won.chart: 08d5089347df687f
 won.warned: 168bb34a6a5148e2
 won.caught: 0b3ecf604fdb7660
-won.congratulated: dfd0dcc29054b4b7
-unnamed.second: 1cb2963c5c2236c2
-unnamed.caught: 4129617146c232e0
-unnamed.gone: 89eea90950f58560
-unnamed.over: cafb7f4e7f6c06d7
-wrong.warrant: 6fdb6259ec094f69
-wrong.caught: dcfea4cc2f56c100
-wrong.gone: 7b57c94dcfa507f8
-wrong.over: 680b1a9f9da5c037
-late.last: 91ec81b2074a5462
-late.over: 9b0ebf470f7047f8
-home: 063ab1d7e0760fe9
+won.congratulated: 790d891bb64c1625
+won.test.asked: 9bc2a211797838ad
+won.test.typed: 92d16e16d99c328c
+won.promoted: 37db34bd18827714
+won.over: dfd0dcc29054b4b7
+unnamed.second: e06b7cc3affc1c62
+unnamed.caught: cf3e184ae2563100
+unnamed.gone: ff42559910527980
+unnamed.over: adce9a0db82e7c47
+wrong.warrant: 9f34ded2de8301c9
+wrong.caught: 5856bd3f22d6df80
+wrong.gone: 860a5b133fbffd58
+wrong.over: 2cc9af681d0d8067
+late.last: 7cdaddf8e44d6a02
+late.over: a390e2992bf246b8
+home: 3d6a0bf83ce9dca9
 lift.again: 60521113e3d4d293
 lift.leave: ecddbc05fbd78e1c
-roster: 8efd5968af4c7e61
-left: 16130 tenths of a second
+roster: cf0f9904fb0c6c5c
+left: 17086 tenths of a second

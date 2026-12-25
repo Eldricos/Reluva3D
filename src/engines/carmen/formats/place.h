@@ -21,6 +21,12 @@ constexpr uint16_t placeId(int index) {
     return uint16_t(1000 + index * 100);
 }
 
+/** From how many of the others each place can be reached, at most. */
+constexpr int kMostJoins = 4;
+
+/** For each place those that can be reached from it, by their numbers, in the order the chart has them. */
+using Joins = std::vector<std::vector<int>>;
+
 /** Words that go with a year, still to be written out. */
 struct Dated {
     int year = 0;

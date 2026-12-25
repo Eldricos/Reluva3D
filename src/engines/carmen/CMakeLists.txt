@@ -18,11 +18,13 @@ reluva_add_engine(carmen
         formats/place.cpp
         formats/program.cpp
         formats/resources.cpp
+        formats/saved_case.cpp
         formats/sound.cpp
         formats/text.cpp
         game/agency.cpp
         game/animate.cpp
         game/capture_robot.cpp
+        game/career.cpp
         game/case.cpp
         game/chronoskimmer.cpp
         game/dashboard.cpp
@@ -57,6 +59,7 @@ reluva_add_engine_viewers(carmen
 # Its reluva-tool commands (reluva-tool help carmen lists them).
 reluva_add_engine_tools(carmen
     SOURCES
+        tools/career.cpp
         tools/files.cpp
         tools/keys.cpp
         tools/pages.cpp
@@ -72,6 +75,7 @@ set(tests ${PROJECT_SOURCE_DIR}/tests/engines/carmen)
 reluva_add_engine_tests(carmen
     SOURCES
         ${tests}/unit/agents.cpp
+        ${tests}/unit/career.cpp
         ${tests}/unit/cases.cpp
         ${tests}/unit/chronoskimmer.cpp
         ${tests}/unit/controls.cpp
@@ -83,15 +87,16 @@ reluva_add_engine_tests(carmen
         ${tests}/unit/program.cpp
         ${tests}/unit/resources.cpp
         ${tests}/unit/rooms.cpp
+        ${tests}/unit/saved_cases.cpp
         ${tests}/unit/screen.cpp
         ${tests}/unit/sounds.cpp
         ${tests}/unit/tunes.cpp
         ${tests}/unit/windows.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.agents unit.cases unit.chronoskimmer unit.controls unit.detection
+        unit.agents unit.career unit.cases unit.chronoskimmer unit.controls unit.detection
         unit.drawing unit.pages unit.pictures unit.playing unit.program
-        unit.resources unit.rooms unit.screen unit.sounds unit.tunes
+        unit.resources unit.rooms unit.saved_cases unit.screen unit.sounds unit.tunes
         unit.windows
         engine)
 
@@ -100,4 +105,4 @@ reluva_add_gamedata_test(carmen
     GAME carmentime
     ENV RELUVA_CARMEN
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release program resources viewer sound play building case)
+    STEPS release program resources viewer sound play building case saving career)

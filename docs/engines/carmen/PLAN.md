@@ -34,8 +34,7 @@ Worked out in phase 1, each on its page:
 
 ### How a game goes
 
-Seen in the original, from a new agent to the end of a case; the
-promotions are from the program's texts and code.
+Seen in the original, from a new agent to the last rank.
 
 1. The title over a moving starfield, with credits, then Acme's building
    at night, and the lift: a lobby, a basement and floors 2 to 5
@@ -113,11 +112,13 @@ Each phase ends with something that runs, is tested and is committed.
    computer, dossiers and warrants; the Capture Robot.
    *Gate:* a case won, and one lost for each reason there is, by a
    [scripted test](TESTING.md#the-game-files-test) and by hand.
-8. **A career** (next). Ranks and how many cases each takes, promotion letters,
-   the encyclopedia question, time off, the last case and its ending, the
-   Hall of Fame; saving a case and going on with it. *Gate:* an agent
-   taken from the first rank to the last.
-9. **The launcher checklist and a playthrough.** Each item of the
+8. **A career** (done). [Ranks](systems/career.md) and how many cases each
+   takes, promotion letters, the encyclopedia question, the leader's case,
+   the Hall of Fame and retiring; [saving a case and going on with
+   it](systems/case.md#saving-a-case-and-going-on-with-it).
+   *Gate:* an agent taken from the first rank to the last, by a
+   [scripted test](TESTING.md#the-game-files-test).
+9. **The launcher checklist and a playthrough** (next). Each item of the
    [launcher checklist](../../launcher-integration.md#checklist), as
    below; the engine test on a small made-up game; the game-files test
    (`RELUVA_CARMEN`); a whole career by a person, compared with the
@@ -134,11 +135,11 @@ and Covox sound; and other releases, as copies are found.
 | Game details, name, icon | `carmentime`'s metadata record, each fact with its source. A DOS program has no icon, so the generated one, unless the game is found to hold a picture that suits *(guessed)*. Done, but for its compatibility, which goes with what works |
 | Import, Discs Needed, Missing content | None: Add Game on the folder is enough. A folder without a file the game needs isn't taken for the game: *Discs Needed*, which would name the file, needs an import to go on to |
 | Verify Game Files | Done: sizes and hashes, to the last byte, of the nine files the game reads. The three it writes aren't looked at: Reluva will keep its own in the saves folder |
-| Saves | Roster, done, Hall of Fame and cases under `GameTarget::savePath`; the game's folder is never written to |
+| Saves | Done: the roster, the Hall of Fame and the cases under `GameTarget::savePath`; the game's folder is never written to |
 | Controls | Done: the original's keys, the pointer, choosing and going back, each an action for any input. The original has no controls menu: `kLauncherOnly` |
-| Options | *Sound Device*, done, and what is decided for the encyclopedia question. Not *MIDI Instruments*: General MIDI's would be the wrong ones |
+| Options | Done: *Sound Device* and *Show Encyclopedia Answers*. Not *MIDI Instruments*: General MIDI's would be the wrong ones |
 | Documents | None in the files |
-| Continue Game | Each agent's saved case, listed by name, if resuming can start past the lift; otherwise its reason |
+| Continue Game | Its reason, done: a saved case belongs to an agent, who goes on with it after signing in. Phase 9 looks at whether it can be listed by the agent's name instead |
 | Manual pause, frame rate | Decided in phase 9. The game's clock counts actions and not seconds, as far as seen, so a pause should be safe |
 
 ### Risks
@@ -146,16 +147,9 @@ and Covox sound; and other releases, as copies are found.
 - **Only one release has been seen.** The program's texts are at offsets
   that hold for this one only. Each other version needs its copy and its
   own offsets, and isn't recognised until then.
-- **The higher ranks haven't been seen.** What differs there is from the
-  code. The developers' [shortcuts](REVERSE_ENGINEERING.md#the-developers-shortcuts)
-  make the original quicker to compare with: they show each clue's country
-  and era, and start an agent near a promotion.
 - **Timing.** The original has been seen only in DOSBox, whose speed is a
   setting. All that has been traced so far waits for the timer; what waits
   only for the processor or the disk has no one right speed.
-- **The encyclopedia question** asks for a word on a page of the book
-  sold with the game. The program ends after five wrong answers, so a
-  player without the book can't be promoted. See Decisions.
 - **The year at Acme is the computer's own** (it showed 2026), and cases
   are drawn at random. Tests fix both, by the `year=` and the seed of
   `reluva-tool carmen play`.
@@ -171,4 +165,4 @@ and Covox sound; and other releases, as copies are found.
 | December 2026 | Texts, tables and font read from the player's `CARMEN.EXE` | They're the game's own content, which the repository can't hold ([CONTRIBUTING.md](../../../CONTRIBUTING.md)) |
 | December 2026 | Saves in the original's formats, in the player's saves folder | A roster can go between the original and Reluva, and Backup and Restore takes it. Agents already in a copy's folder aren't taken over without the player asking |
 | December 2026 | Facts from the game's files, its program and watching it run; articles only for the metadata. No other project's code is read | [CONTRIBUTING.md](../../../CONTRIBUTING.md) |
-| December 2026 | **Open:** the encyclopedia question. Asked as in the original, with its answer shown below it unless the player turns that off (proposed); left out; or exactly as it was | It's a scene in the game, but also its copy check, and Reluva leaves out other games' CD checks ([Birth of the Federation](../botf/KNOWN_DIFFERENCES.md), [New Worlds](../newworlds/KNOWN_DIFFERENCES.md)). To be settled before phase 8 |
+| December 2026 | The encyclopedia question is asked as in the original, with its answer shown below it unless the player turns that off | It's a scene in the game, but also its copy check: five wrong answers end the program. Few copies still come with the book, and Reluva leaves out other games' CD checks ([Birth of the Federation](../botf/KNOWN_DIFFERENCES.md), [New Worlds](../newworlds/KNOWN_DIFFERENCES.md)). Who has the book can still use it |

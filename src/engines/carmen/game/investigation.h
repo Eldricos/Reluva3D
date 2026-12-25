@@ -19,18 +19,26 @@ enum class Next { kCase, kHome };
 /** A case as an agent works on it in the Chronoskimmer, from the Chief's alert to what the Chief says at its end. */
 class Investigation {
 public:
-    /** @param year Today's. */
-    Investigation(Dashboard &dashboard, Case &theCase, Agency &agency, int year);
+    /** @param year Today's. @param showAnswer Whether the test for a new rank shows its answer. */
+    Investigation(Dashboard &dashboard, Case &theCase, Agency &agency, int year, bool showAnswer);
 
     Next run();
 
 private:
-    /** Tells of the theft, and takes the agent to where it was. */
+    /** Goes on with the case the agent has saved, if they want to, or gives them a new one. */
     void start();
-    /** Has the panel say something till the player goes on. */
-    void tell(const std::string &words);
-    /** Takes the agent to a place. @param first Whether that's to where the theft was, with more ado. */
-    void jump(int place, bool first);
+    /** Has the panel's texts say who and what the case is about. */
+    void nameAll();
+    /** Asks whether to go on with the saved case, and does; gives whether that has been done. */
+    bool resume();
+    /** Says what the case was, and takes the agent back to where they were. */
+    void welcomeBack();
+    /** Tells of the theft, and takes the agent to where it was. */
+    void alert();
+    /** A trip to the scene of the theft, back to where a case was saved, or on from there. */
+    enum class Trip { kFirst, kBack, kNext };
+    /** Takes the agent to a place. */
+    void jump(int place, Trip trip);
     /** Counts from five to one. */
     void countDown();
 
@@ -40,6 +48,8 @@ private:
     int chooseSource();
     int chooseData();
     int chooseToStop();
+    /** Saves the case, and goes home; gives whether it could be saved. */
+    bool save();
     /** Goes back to what the panel says of the place. */
     int goBack(int button);
 
@@ -63,6 +73,7 @@ private:
     Case &_case;
     Agency &_agency;
     int _year;
+    bool _showAnswer;
     std::optional<Next> _next; // once the case is over
     int _current = kSearch;    // the large button that the arrow keys start from
 

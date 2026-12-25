@@ -50,9 +50,10 @@ public:
      * Has the player type something on a white line.
      * @param area The line; it's white again afterwards.
      * @param most How many characters there can be, if so many fit.
+     * @param margin How far into the line they start.
      * @return Nothing, too, if they gave it up.
      */
-    std::string type(const Rect &area, int most);
+    std::string type(const Rect &area, int most, int margin = 0);
     /** Shows "Press any key to continue" in a box, and waits for one. */
     void pressAnyKey(const Rect &area);
 

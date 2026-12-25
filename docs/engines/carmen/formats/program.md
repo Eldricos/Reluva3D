@@ -141,15 +141,20 @@ files, for [what can't be done](../systems/sound.md#the-programs-own-beep).
 ### The ranks
 
 At DS:3b8, seven bytes: how many cases an agent has solved when they go up
-from each rank: 1, 6, 15, 25, 35, 50 and 80 (0166:0975) *(from the code)*.
+from each rank: 1, 6, 15, 25, 35, 50 and 80 (0166:0975).
 The ranks' names are text 8003 ([text.md](text.md#where-the-texts-are)).
+
+### The encyclopedia's pages
+
+At DS:1048, 24 numbers of two bytes: the pages that [the
+test](../systems/career.md#the-test) for a new rank asks about (0166:189d),
+in the order of their words in text 9020.
 
 ### The hours
 
 At DS:2e84, seven bytes, the middle of the hours a case can have at each
 rank, and at DS:2e8c seven more, how many more or fewer it can be: 34 and 6,
 34 and 8, 39 and 7, 44 and 6, 48 and 5, 52 and 4, 55 and 3 (0560:1568).
-Those of ranks 2 to 6 haven't been seen in a case *(from the code)*.
 
 ### Animations
 

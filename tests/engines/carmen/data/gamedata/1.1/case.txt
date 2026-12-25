@@ -1,4 +1,4 @@
-run: f9e4ec01fbb269f4 | 4296 screens, 1775.2 seconds, checksum ac1fb077bc50444e
+run: c7d4d42c5a28612e | 4356 screens, 1814.6 seconds, checksum 776a81e959e3e0cd
 hours.png: 4f703064489e771f
 scene.png: 48a49301f4528ca6
 evidence.png: d737e4e9f5a7955a
@@ -8,17 +8,22 @@ caught.png: 27f9690188cc0e56
 solved.png: 54a5bb43670eaee9
 returned.png: b8022ed3265dc853
 prison.png: 4313c85c0ae798a5
-record.png: ad5753341a10083d
+test.png: 998aedb7c3cfb836
+question.png: 4f5971e69c2a3951
+answer.png: a04f263c4407685a
+promoted.png: f4570fd01f2ff7e8
+floor.png: b4c4e6e560f11ac7
+office.png: 24d3d5e9f488aaab
 next.png: 16637795a4a6b455
-captured.png: 3cdbb2650b41d5e9
-unnamed.png: 192836d68ce62874
-careful.png: d20a6143fb595a32
-trailed.png: 7f2e52d9c5e68c2b
-wrong.png: 14840018d9d42ec1
-escaped.png: db7286e553ab5527
-late.png: c1eddb55c640a8e7
-unsolved.png: c0ae78bfe33b83a9
-study.png: 4c94d5969f8cf3b8
-goodbye.png: 4c86dce7f194a048
+captured.png: 3e5e6eb1a5255592
+unnamed.png: a0042796eb76d4b6
+careful.png: de406bedbb7ecc4c
+trailed.png: bb68f9e95c93c28b
+wrong.png: 7e1c3b3c0c942f0f
+escaped.png: 427e2496c2d14890
+late.png: c8b16d578463f813
+unsolved.png: a1c25b40c1d1aa70
+study.png: a4dfb379ccf0e17e
+goodbye.png: 5d3951e9e9cf03f8
 lift.png: 7c5fb757696af06c
-DETECTIV.DAT: cf6beb23486d91a9
+DETECTIV.DAT: 93061c29fd3b50ec

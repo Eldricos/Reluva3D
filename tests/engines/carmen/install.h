@@ -212,6 +212,7 @@ inline carmen::Release makeCarmen(const std::filesystem::path &dir, bool playabl
                                         {Scene::kWarrant, {0x4b0}},
                                         {Scene::kArrest, std::vector<uint16_t>(10, 0x4b0)}},
                              .promotions = 0x520,
+                             .pages = 0x540,
                              .suspects = 0x230,
                              .hours = 0x528,
                              .hoursSpread = 0x530,
@@ -241,8 +242,10 @@ inline carmen::Release makeCarmen(const std::filesystem::path &dir, bool playabl
     place(0x520, {1, 6, 15, 25, 35, 50, 80});
     place(0x528, {40, 41, 42, 43, 44, 45, 46});
     place(0x530, {2, 2, 2, 2, 2, 2, 2});
+    for (int i = 0; i < carmen::kQuestions; ++i)
+        place(0x540 + size_t(i) * 2, {uint8_t(10 * (i + 1)), 0});
     // A text's length tells which it is, as the font has no more than two letters to show.
-    uint16_t next = 0x540;
+    uint16_t next = 0x570;
     for (const auto &[id, words] : std::map<Text, std::string>{{Text::kCopyright, "AAAAA"},
                                                                {Text::kWhere, "AAAA"},
                                                                {Text::kLeave, "AAA"},
@@ -298,13 +301,18 @@ inline carmen::Release makeCarmen(const std::filesystem::path &dir, bool playabl
                                                                {Text::kFromTheChief, "BB\r\r"},
                                                                {Text::kReturned, "\xff\x0a BA %d"},
                                                                {Text::kWrongWarrant, "BAB %s"},
-                                                               {Text::kOnYourRecord, "AB \xff\x07 \xff\x06"}}) {
+                                                               {Text::kOnYourRecord, "AB \xff\x07 \xff\x06"},
+                                                               {Text::kTheftBefore, "AB \xff\x0a %d"},
+                                                               {Text::kHasWarrant, "BBA %s"},
+                                                               {Text::kGoodWishes, "BB %s %s%s"},
+                                                               {Text::kEncyclopedia, "AAB %d"},
+                                                               {Text::kPromotion, "BAB \xff\x07"}}) {
         release.program.texts[id] = next;
         place(next, textBytes(words));
         next = uint16_t(next + words.size() + 1);
     }
     // The rest of what a case says, which is all by the program's own order.
-    for (int i = int(Text::kSystemCheck); i <= int(Text::kGoodbye); ++i) {
+    for (int i = int(Text::kSystemCheck); i <= int(Text::kFarewell); ++i) {
         const auto id = Text(i);
         if (release.program.texts.contains(id))
             continue;
@@ -433,6 +441,12 @@ inline carmen::Release makeCarmen(const std::filesystem::path &dir, bool playabl
         for (int i = 1; i < 5; ++i)
             list(9000 + i, {"A", "B", "AA", "BB"});
         list(9005, {"AAAA", "A", "B", "AB", "BA", "BAB"});
+        list(9010, {"BA", "ABA"});
+        // The encyclopedia's words: which it is, by how many letters there are.
+        CarmenBytes words = {carmen::kQuestions};
+        for (int i = 0; i < carmen::kQuestions; ++i)
+            words = joined({words, textBytes(std::string(size_t(i % 12 + 1), i < 12 ? 'A' : 'B'))});
+        main[9020] = words;
         main[9015] = joined({{16}, textBytes("A\0B\0A\0B\0A\0B\0A\0B\0A\0B\0A\0B\0A\0B\0A\0B"s)});
         bubble[65476] = {7, 1};
         for (int i = 0; i < 7; ++i)

@@ -30,10 +30,10 @@ constexpr int kCheckTicks = 216;
 
 } // namespace
 
-Chronoskimmer::Chronoskimmer(Screen &screen, Sounds &sounds, Windows &windows, Chance &chance, const Places &places,
-                             Agency &agency, int year)
+Chronoskimmer::Chronoskimmer(Screen &screen, Sounds &sounds, Windows &windows, Chance &chance, Places &places,
+                             Agency &agency, int year, bool showAnswer)
     : _screen(screen), _sounds(sounds), _windows(windows), _chance(chance), _places(places), _agency(agency),
-      _year(std::max(year, kFirstYear)) {
+      _year(std::max(year, kFirstYear)), _showAnswer(showAnswer) {
 }
 
 void Chronoskimmer::use() {
@@ -45,7 +45,7 @@ void Chronoskimmer::use() {
     Case theCase(_screen.data(), _places, _chance, _varieties);
     if (Error err = theCase.open())
         throw Ending{err};
-    while (Investigation(dashboard, theCase, _agency, _year).run() != Next::kHome) {}
+    while (Investigation(dashboard, theCase, _agency, _year, _showAnswer).run() != Next::kHome) {}
 }
 
 void Chronoskimmer::open(Dashboard &dashboard) {

@@ -85,6 +85,18 @@ void testAgency(const std::filesystem::path &tmp) {
     std::vector<uint8_t> bytes;
     CHECK(readFile(folder / kRosterFile, bytes) && bytes == writeRoster(later.agents()));
 
+    // Changed, honoured, and gone.
+    later.signIn(*later.find("cy"));
+    CHECK(!later.update({"cy", 5, 49, 0}) && later.find("cy")->cases == 49 && later.current()->rank == 5);
+    CHECK(!later.honor() && later.fame() == std::vector<std::string>({"Wendy", "cy"}));
+    CHECK(!later.retire() && !later.current() && !later.find("cy"));
+    // The first of the Hall of Fame makes room.
+    later.signIn(*later.find("ada"));
+    for (int i = 2; i <= kMostAgents; ++i)
+        CHECK(!later.honor());
+    CHECK(later.fame().size() == size_t(kMostAgents) && later.fame()[0] == "cy" && later.fame()[23] == "ada");
+    CHECK(readFile(folder / kFameFile, bytes) && bytes == writeFame(later.fame()));
+
     for (int i = 0; !later.full(); ++i)
         CHECK(!later.hire({"X" + std::to_string(i), 0, 0, 0}));
     CHECK(later.agents().size() == size_t(kMostAgents));

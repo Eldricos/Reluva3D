@@ -1,6 +1,6 @@
 # Carmen Sandiego: a case
 
-> **Status:** partial · **Code:** `src/engines/carmen/game/case.cpp`, `src/engines/carmen/game/places.cpp` · **Checked against:** nine runs of the original, version 1.1, played in DOSBox · **Confidence:** confirmed unless marked
+> **Status:** done · **Code:** `src/engines/carmen/game/case.cpp`, `src/engines/carmen/game/places.cpp` · **Checked against:** runs of the original, version 1.1, played in DOSBox · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -58,8 +58,7 @@ By 0560:12f3 and 02fb:0008, in this order:
    cases always gets the leader *(from the code)*.
 4. **The hours,** once the player has read the alert (0560:1568). They're
    drawn evenly from a [range](../formats/program.md#the-hours) for the
-   agent's rank. Those of ranks 2 to 6 haven't been seen in a case *(from
-   the code)*:
+   agent's rank:
 
 | Rank | 0 | 1 | 2 | 3 | 4 | 5 | 6 |
 |---|---|---|---|---|---|---|---|
@@ -153,11 +152,25 @@ By 0166:04f7:
 | No hours are left | Lost, as soon as what the agent is doing is over. A trip that takes the last of them leaves none to search with |
 | The agent gives it up | Another case comes, with nothing said of this one |
 
-Unless it's won, the thief can come up again before the others have.
+Unless it's won, the thief can come up again before the others have. What a
+solved case does for the agent is on [a career's page](career.md).
 
-An agent of the highest rank is commended for every tenth case *(from the
-code)*. What a solved case does for the others is a career's
-([PLAN.md](../PLAN.md#phases)).
+### Saving a case, and going on with it
+
+By 0560:050d. A case is [written](../formats/saves.md#a-saved-case) in the
+first place no agent has, with the joins between the places. An agent who
+has one is asked about it when they next sign in (0560:1272):
+
+- **If they want it,** it's as it was left, but for three things. What the
+  witness, the informant and the scanner know is drawn again. A henchman
+  turns up again at a place where one had. And the trip back to where the
+  agent was takes no hours, and goes to the same year.
+- **If they want a new case,** the saved one is gone.
+- **Either way** the agent has none from then on, and the roster is written
+  at once. So a case can be gone on with only once, unless it's saved again.
+
+The joins stay those of the saved case for the rest of that run of the
+game.
 
 ## In Reluva
 
@@ -166,7 +179,9 @@ code)*. What a solved case does for the others is a career's
 in the original. From the same random number they draw what the original
 does, if they're called in its order.
 
-Not done yet: a new rank, with its letter and question, and saving a case.
+A saved case with something in it there can't be, such as a place joined to
+itself, is taken for one that can't be read
+([formats/saves.md](../formats/saves.md#in-reluva)).
 
 ## Sources and checks
 
@@ -180,6 +195,15 @@ Not done yet: a new rank, with its letter and question, and saving a case.
   the same random number. At the 221 points where the original's memory was
   read, the hours, the places of the agent and the thief, and the random
   number were the same, and so were all 48 places' joins.
-- `carmen.unit.cases` checks the rules at every rank, and
-  `carmen.gamedata.case` plays a case won and one lost in each way
+- **The hours of ranks 2 to 6** were the same in a run with a case at each
+  ([career.md](career.md#sources-and-checks)).
+- **Saving** was compared in four more runs: a case saved on its third trip,
+  and that one gone on with, given up for a new one, and cut short so that it
+  couldn't be read. The random number and the places were the same all along.
+  Of 158 photographs, 149 are equal to one of Reluva's screens; the other
+  nine were taken while the original was drawing, or as a run began or ended.
+- `carmen.unit.cases` checks the rules at every rank, `carmen.unit.career`
+  has cases saved, gone on with, given up and damaged,
+  `carmen.gamedata.case` plays a case won and one lost in each way, and
+  `carmen.gamedata.saving` one that's saved and gone on with
   ([TESTING.md](../TESTING.md)).

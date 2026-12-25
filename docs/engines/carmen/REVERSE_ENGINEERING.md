@@ -44,8 +44,8 @@ folder.
   segment in order loses its place where there's data between the
   functions, so a function is best disassembled from its own start.
 - **The original** was run in DOSBox 0.74, as a VGA computer: from the
-  title, through signing up an agent, to cases won and lost in every way.
-  The promotions and the ending haven't been seen yet.
+  title, through signing up an agent, to cases won and lost in every way,
+  one won at every rank, and one saved and gone on with.
 - **The rules of a case** were read from the code a function at a time,
   each written out as short steps with the library's functions by name.
   Then the original was played by a script, which read its memory in DOSBox

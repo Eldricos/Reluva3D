@@ -5,8 +5,10 @@
 
 #include "engines/carmen/game/investigation.h"
 
+#include "common/log.h"
 #include "engines/carmen/game/animate.h"
 #include "engines/carmen/game/capture_robot.h"
+#include "engines/carmen/game/career.h"
 #include "engines/carmen/game/evidence.h"
 #include "engines/carmen/game/search.h"
 
@@ -62,14 +64,12 @@ constexpr uint16_t kLostTune = 12040;
 constexpr int kLeader = 0;
 constexpr int kWoman = 2;
 
-// An agent of the highest rank is commended after so many cases, again and again.
-constexpr int kHighestRank = 6;
-constexpr int kCommended = 10;
+constexpr uint16_t kWishes = 9010; // for an agent who's back
 
 } // namespace
 
-Investigation::Investigation(Dashboard &dashboard, Case &theCase, Agency &agency, int year)
-    : _dashboard(dashboard), _case(theCase), _agency(agency), _year(year),
+Investigation::Investigation(Dashboard &dashboard, Case &theCase, Agency &agency, int year, bool showAnswer)
+    : _dashboard(dashboard), _case(theCase), _agency(agency), _year(year), _showAnswer(showAnswer),
       _ray(dashboard.screen().load(DataFile::kInterface, kRaySet)) {
 }
 
@@ -93,22 +93,81 @@ Next Investigation::run() {
     return *_next;
 }
 
-// By 0560:12f3 and 0560:14f8.
 void Investigation::start() {
+    if (_agency.current()->saved && resume())
+        return;
     const Agent &agent = *_agency.current();
-    Screen &screen = _dashboard.screen();
     if (Error err = _case.begin(agent.rank, agent.cases))
         throw Ending{err};
+    nameAll();
+    alert();
+}
+
+void Investigation::nameAll() {
+    const Agent &agent = *_agency.current();
+    const GameData &data = _dashboard.screen().data();
     Names &names = _dashboard.names();
     names = _case.names();
-    names[kTreasureName] = screen.data().writeOut(names[kTreasureName]);
+    names[kTreasureName] = data.writeOut(names[kTreasureName]);
     names[kAgentName] = agent.name;
-    names[kAgentRank] = screen.data().rankName(agent.rank);
+    names[kAgentRank] = data.rankName(agent.rank);
+}
 
+// By 0560:1272.
+bool Investigation::resume() {
+    _dashboard.say(_dashboard.text(Text::kCaseKept));
+    const bool wanted = _dashboard.ask(Text::kResumeCase, Text::kNewCase);
+    bool resumed = false;
+    if (wanted) {
+        _dashboard.announce(Text::kRetrieving);
+        _dashboard.blink();
+        _dashboard.blink();
+        SavedCase saved;
+        Error err = _agency.loadCase(saved);
+        if (!err)
+            err = _case.resume(_agency.current()->rank, saved);
+        resumed = !err;
+        if (err) {
+            log::warning("%s: %s", kCasesFile, err.message.c_str());
+            _dashboard.tell(_dashboard.text(Text::kCaseLost));
+        }
+    }
+    if (Error err = _agency.dropCase())
+        _dashboard.warn(err);
+    if (resumed) {
+        nameAll();
+        welcomeBack();
+    }
+    return resumed;
+}
+
+// By 0560:13b7.
+void Investigation::welcomeBack() {
+    _dashboard.say(_dashboard.text(Text::kWelcomeBack));
+    _dashboard.countHours(_case.hours());
+    _dashboard.waitToContinue();
+    _dashboard.tell(fillIn(_dashboard.text(Text::kTheftBefore), {std::to_string(_case.theftYear())}));
+    const Program &program = _dashboard.program();
+    if (const std::optional<int> warrant = _case.warrant())
+        _dashboard.tell(fillIn(program.text(Text::kHasWarrant), {program.text(TextGroup::kSuspects, *warrant)}));
+    else
+        _dashboard.tell(program.text(Text::kNeedsWarrant));
+    TextList wishes;
+    if (Error err = _dashboard.screen().data().loadTexts(kWishes, wishes))
+        throw Ending{err};
+    const std::string &wish = wishes.strings.at(size_t(_dashboard.chance().upTo(wishes.count - 1)));
+    const std::string &country = _case.place(_case.here()).country;
+    _dashboard.tell(fillIn(program.text(Text::kGoodWishes), {wish, "", program.withArticle(country)}));
+    jump(_case.here(), Trip::kBack);
+}
+
+// By 0560:14f8.
+void Investigation::alert() {
+    Screen &screen = _dashboard.screen();
     const std::string year = std::to_string(_case.theftYear());
-    tell(_dashboard.text(Text::kCrimeAlert));
-    tell(fillIn(_dashboard.text(Text::kTheft), {year}));
-    tell(_dashboard.text(Text::kSomeoneSeen));
+    _dashboard.tell(_dashboard.text(Text::kCrimeAlert));
+    _dashboard.tell(fillIn(_dashboard.text(Text::kTheft), {year}));
+    _dashboard.tell(_dashboard.text(Text::kSomeoneSeen));
     _case.allotHours();
     _dashboard.say(fillIn(_dashboard.text(Text::kHoursGiven), {std::to_string(_case.hours())}));
     _dashboard.countHours(_case.hours());
@@ -119,20 +178,16 @@ void Investigation::start() {
         _dashboard.say(words);
         screen.wait(kReadTicks);
     }
-    jump(_case.scene(), true);
-}
-
-void Investigation::tell(const std::string &words) {
-    _dashboard.say(words);
-    _dashboard.waitToContinue();
+    jump(_case.scene(), Trip::kFirst);
 }
 
 // By 0560:166a.
-void Investigation::jump(int place, bool first) {
+void Investigation::jump(int place, Trip trip) {
+    const bool first = trip != Trip::kNext; // of those since the agent sat down to the case
     Screen &screen = _dashboard.screen();
     const uint16_t id = placeId(place);
     const std::string &country = _case.place(place).country;
-    const int year = first ? _case.theftYear() : _case.yearAt(place);
+    const int year = first ? _case.year() : _case.yearAt(place);
     _dashboard.turnOff(kTravel);
     _dashboard.rollYear(year);
     if (first)
@@ -153,7 +208,8 @@ void Investigation::jump(int place, bool first) {
         _dashboard.announce(Text::kWarpSequencing, kWarpTicks);
     _dashboard.write(_dashboard.text(Text::kLaunch), Along::kCenter, Along::kCenter);
     _dashboard.leap(country);
-    spend(_dashboard, _case, _case.tripHours());
+    if (trip != Trip::kBack)
+        spend(_dashboard, _case, _case.tripHours());
     _dashboard.say(_description);
     _case.arrive(place);
     if (Error err = _case.findClues())
@@ -236,7 +292,7 @@ int Investigation::chooseTrip() {
             return goBack(kTravel);
         if (choice.small <= int(ways.size())) {
             closeChart();
-            jump(ways[size_t(choice.small) - 1], false);
+            jump(ways[size_t(choice.small) - 1], Trip::kNext);
             return kNoButton;
         }
     }
@@ -299,10 +355,8 @@ int Investigation::chooseToStop() {
         case 0:
             return goBack(kAbort);
         case kSave:
-            // Cases can't be saved yet (docs/engines/carmen/PLAN.md), so it says what it does when that fails.
-            _dashboard.announce(Text::kSaveCase);
-            _dashboard.blink();
-            _dashboard.blink();
+            if (save())
+                return kNoButton;
             _dashboard.write(_dashboard.text(Text::kCaseNotSaved));
             _dashboard.waitToContinue();
             break;
@@ -320,6 +374,22 @@ int Investigation::chooseToStop() {
         }
         _dashboard.showMenu(Menu::kAbort);
     }
+}
+
+// By 0560:050d.
+bool Investigation::save() {
+    constexpr int kSavedTicks = 144;
+    _dashboard.announce(Text::kSaveCase);
+    _dashboard.blink();
+    _dashboard.blink();
+    if (Error err = _agency.saveCase(_case.save())) {
+        log::warning("%s: %s", kCasesFile, err.message.c_str());
+        return false;
+    }
+    _dashboard.write(_dashboard.text(Text::kCaseSaved));
+    _dashboard.screen().wait(kSavedTicks);
+    goHome();
+    return true;
 }
 
 // By 0560:0ef7.
@@ -399,7 +469,7 @@ void Investigation::drift() {
     _dashboard.announce(Text::kLaunch);
     _dashboard.leap(_dashboard.text(Text::kNowhere));
     _dashboard.clearPanel();
-    tell(_dashboard.text(Text::kWastingTime));
+    _dashboard.tell(_dashboard.text(Text::kWastingTime));
     _dashboard.clearPanel();
     _next = Next::kCase;
 }
@@ -433,12 +503,14 @@ void Investigation::end(bool caught) {
     screen.wait(kMessageTicks);
     _dashboard.sounds().stop();
     const bool won = caught && _case.warrant() == _case.thief();
-    if (won)
+    if (won) {
         congratulate(*robot);
-    else
+        if (!reward(_dashboard, _agency, _case.thief() == kLeader, _showAnswer))
+            return goHome();
+    } else {
         commiserate(robot);
-    if (!won)
         _case.letGo();
+    }
     _dashboard.restoreView();
 
     _dashboard.say(_dashboard.text(Text::kNextCase));
@@ -449,8 +521,8 @@ void Investigation::end(bool caught) {
         _next = Next::kCase;
         return;
     }
-    tell(_dashboard.text(won ? Text::kGoodWork : Text::kStudy));
-    tell(_dashboard.text(won ? Text::kRest : Text::kGoodbye));
+    _dashboard.tell(_dashboard.text(won ? Text::kGoodWork : Text::kStudy));
+    _dashboard.tell(_dashboard.text(won ? Text::kRest : Text::kGoodbye));
     goHome();
 }
 
@@ -461,28 +533,21 @@ void Investigation::congratulate(CaptureRobot &robot) {
     std::string &treasure = _dashboard.names()[kTreasureName]; // begins the next sentence
     if (!treasure.empty() && treasure[0] >= 'a' && treasure[0] <= 'z')
         treasure[0] = char(treasure[0] - 'a' + 'A');
-    tell(fillIn(_dashboard.text(Text::kReturned), {std::to_string(_case.theftYear())}));
+    _dashboard.tell(fillIn(_dashboard.text(Text::kReturned), {std::to_string(_case.theftYear())}));
     if (_case.thief() != kLeader)
-        tell(_dashboard.text(Text::kPrison));
+        _dashboard.tell(_dashboard.text(Text::kPrison));
     robot.takeAway();
-
-    // By 0166:07f0, but for a new rank, which none can get yet (docs/engines/carmen/PLAN.md).
-    if (Error err = _agency.addCase())
-        _dashboard.warn(err);
-    const Agent &agent = *_agency.current();
-    const bool commended = agent.rank == kHighestRank && agent.cases % kCommended == 0;
-    tell(_dashboard.text(commended ? Text::kCommendation : Text::kOnYourRecord));
 }
 
 void Investigation::commiserate(std::optional<CaptureRobot> &robot) {
     const std::string start = _dashboard.text(Text::kFromTheChief);
     if (!robot) {
-        tell(start + _dashboard.text(Text::kOutOfTime));
-        tell(_dashboard.text(Text::kUnsolved));
+        _dashboard.tell(start + _dashboard.text(Text::kOutOfTime));
+        _dashboard.tell(_dashboard.text(Text::kUnsolved));
         return;
     }
     const std::optional<int> warrant = _case.warrant();
-    tell(start + _dashboard.text(warrant ? Text::kTrailed : Text::kCaptured));
+    _dashboard.tell(start + _dashboard.text(warrant ? Text::kTrailed : Text::kCaptured));
     if (warrant)
         _dashboard.say(
             fillIn(_dashboard.text(Text::kWrongWarrant), {_dashboard.program().text(TextGroup::kSuspects, *warrant)}));

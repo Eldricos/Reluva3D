@@ -1,0 +1,13 @@
+first: 3c57ff8d8411851a | 785 screens, 340.3 seconds, checksum 4834188aca7905be
+SAVEGAME.DAT: 2a457b1dc8d9616b
+second: 3c5b21d4d763f6b2 | 890 screens, 316.5 seconds, checksum 0ca9f2cabe8a5efc
+abort.png: f730a12f2c5a976b
+saved.png: 3dd0b8b15c3762b6
+resume.png: fa696d05e3580ef3
+retrieving.png: ab87e83029d6181b
+before.png: d76fd2a6287488f6
+warrant.png: 3b1ff4fc37447de6
+back.png: 69db305b9368263f
+chart.png: a68d043f05c36acc
+caught.png: 162030e55a3ae952
+DETECTIV.DAT: dcc846e6bf092709

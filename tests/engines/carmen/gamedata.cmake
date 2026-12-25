@@ -6,6 +6,50 @@
 include("${HELPERS}")
 gamedata_begin("the one holding CARMEN.EXE")
 
+# From the title to the Chronoskimmer, for a new agent and for one on the roster.
+set(hired
+        2000:key=return 12000:click=252,120 21000:click=255,151 31300:click=146,95
+        32620:key=return 33900:key=return "35200:type=newton ada" 36500:key=return
+        37800:key=return 39100:key=return 41100:key=return 42400:key=return)
+set(back 2000:key=return 12000:click=252,120 21000:click=255,151 31300:click=212,71 32600:key=return 33900:key=return
+    36500:click=180,52 38500:key=return 40500:key=return)
+
+# Turns a script into the steps of "carmen play", and the names of the
+# pictures it takes. The numbers are the small buttons beside the
+# Chronoskimmer's panel, from the bottom one, and the letters its large ones;
+# "=" is before which of the encyclopedia's words is typed, and each other word
+# is the name of a picture.
+macro(play_script)
+    set(button_0 175,131)
+    set(button_1 175,40)
+    set(button_2 175,56)
+    set(button_3 175,72)
+    set(button_4 175,88)
+    set(button_5 175,104)
+    set(button_T 176,179)
+    set(button_S 214,179)
+    set(button_D 252,179)
+    set(button_A 290,179)
+    set(steps "")
+    set(shots "")
+    foreach(word IN ITEMS ${ARGN})
+        if(word MATCHES "^=(.*)$")
+            # Once the last button brings the question, its cursor blinks, so the screen's never still.
+            list(APPEND steps then+3000:shot=question "then+3500:text=9020,${CMAKE_MATCH_1}" then+6000:shot=answer
+                then+6500:key=return)
+            list(APPEND shots question answer)
+        elseif(word MATCHES "^[0-5TSDA]+$")
+            string(REGEX MATCHALL "." buttons "${word}")
+            foreach(button IN LISTS buttons)
+                list(APPEND steps "still:click=${button_${button}}")
+            endforeach()
+        else()
+            list(APPEND steps "still:shot=${word}")
+            list(APPEND shots "${word}")
+        endif()
+    endforeach()
+endmacro()
+
 run_tool(detected detect "${game_dir}")
 string(REGEX MATCH "carmen/carmentime: ([^\n]*\\(([0-9.]+)\\)[^\n]*)\n" found "${detected}")
 if(NOT found)
@@ -113,50 +157,53 @@ elseif(STEP STREQUAL "building")
 elseif(STEP STREQUAL "case")
     # A new agent's first four cases: one won, one with the thief found but
     # nobody named in a warrant, one with somebody else named, and one with
-    # all the hours spent on trips. The numbers are the small buttons beside
-    # the Chronoskimmer's panel, from the bottom one, and the letters its
-    # large ones; each word between them is the name of a picture taken then.
+    # all the hours spent on trips. The first one won comes with the test for a
+    # new rank.
     set(dir "${OUTPUT}/${STEP}")
     file(REMOVE_RECURSE "${dir}")
     file(MAKE_DIRECTORY "${dir}")
     set(script
         000 hours 0 scene D1 11 22 3333 4 5555 evidence 0 T chart 3 T2 T2 S1 warned 0 S2 caught
-        00 solved 0 returned 0 prison 0 record 0 next 5
-        0000 T3 T1 T4 S10 S2 00 captured 0 unnamed 0 careful 0 5
-        0000 D1 11 2 33 44 5 0 T3 T1 T4 S10 S3 00 trailed 0 wrong 0 escaped 0 5
-        0000 T1 T1 T1 T1 T1 T1 T1 T1 T1 T1 T1 late 0 unsolved 0 0 study 0 goodbye)
-    set(button_0 175,131)
-    set(button_1 175,40)
-    set(button_2 175,56)
-    set(button_3 175,72)
-    set(button_4 175,88)
-    set(button_5 175,104)
-    set(button_T 176,179)
-    set(button_S 214,179)
-    set(button_D 252,179)
-    set(steps "")
-    set(shots "")
-    foreach(word IN LISTS script)
-        if(word MATCHES "^[0-5TSDA]+$")
-            string(REGEX MATCHALL "." buttons "${word}")
-            foreach(button IN LISTS buttons)
-                list(APPEND steps "still:click=${button_${button}}")
-            endforeach()
-        else()
-            list(APPEND steps "still:shot=${word}")
-            list(APPEND shots "${word}")
-        endif()
-    endforeach()
+        00 solved 0 returned 0 prison 0 test 0 =21 promoted 0 floor 0 office 0 next 5
+        0000 T1 T3 T3 T4 S10 S3 00 captured 0 unnamed 0 careful 0 5
+        0000 D1 11 2 33 44 5 0 T1 T1 T4 T1 S20 S1 00 trailed 0 wrong 0 escaped 0 5
+        0000 T1 T1 T1 T1 T1 T1 T1 T1 T1 late 0 unsolved 0 0 study 0 goodbye)
+    play_script(${script})
     # The lift comes some time after the last of the Chief's words, and is never still.
     record_run(run "checksum" carmen play "${game_dir}" "${dir}" 7 "saves=${dir}/saves" year=1995
-        2000:key=return 12000:click=252,120 21000:click=255,151 31300:click=146,95
-        32620:key=return 33900:key=return "35200:type=newton ada" 36500:key=return
-        37800:key=return 39100:key=return 41100:key=return 42400:key=return
-        ${steps} still+40000:shot=lift still+41000:leave still:click=${button_0})
+        ${hired}
+        ${steps} still:click=${button_0} then+24000:shot=lift then+25000:leave)
     foreach(shot IN LISTS shots ITEMS lift)
         record_file(${shot}.png "${dir}/${shot}.png")
     endforeach()
     record_file(DETECTIV.DAT "${dir}/saves/DETECTIV.DAT")
+elseif(STEP STREQUAL "saving")
+    # A case saved after its first trip, and gone on with to its end by the
+    # agent, who signs in at their desk after the game's been started again.
+    set(dir "${OUTPUT}/${STEP}")
+    file(REMOVE_RECURSE "${dir}")
+    file(MAKE_DIRECTORY "${dir}")
+    play_script(0000 D1 11 22 3333 4 5555 0 T3 A abort 1)
+    record_run(first "checksum" carmen play "${game_dir}" "${dir}" 7 "saves=${dir}/saves" year=1995
+        ${hired} ${steps} then+2000:shot=saved then+25000:leave)
+    record_file(SAVEGAME.DAT "${dir}/saves/SAVEGAME.DAT")
+    set(first_shots ${shots} saved)
+    play_script(resume 5 retrieving 0 before 0 warrant 0 back 0 T chart 2 T2 S10 S3 caught)
+    record_run(second "checksum" carmen play "${game_dir}" "${dir}" 7 "saves=${dir}/saves" year=1995
+        ${back} ${steps} still:leave)
+    foreach(shot IN LISTS first_shots shots)
+        record_file(${shot}.png "${dir}/${shot}.png")
+    endforeach()
+    record_file(DETECTIV.DAT "${dir}/saves/DETECTIV.DAT")
+elseif(STEP STREQUAL "career")
+    # From an agent's first case to their retirement, each case solved.
+    set(dir "${OUTPUT}/${STEP}")
+    file(REMOVE_RECURSE "${dir}")
+    file(MAKE_DIRECTORY "${dir}")
+    record_run(career "" carmen career "${game_dir}" "${dir}" 7)
+    foreach(file DETECTIV.DAT HALLFAME.DAT)
+        record_file(${file} "${dir}/${file}")
+    endforeach()
 endif()
 
 gamedata_end("${release}" "${version}")
