@@ -18,6 +18,7 @@
 
 #include <array>
 #include <cstdint>
+#include <deque>
 #include <functional>
 #include <map>
 #include <memory>
@@ -281,7 +282,8 @@ public:
     const std::set<int32_t> &linked() const { return _serverWorld.linked(); }
     /**
      * The files the game code and its bots have read since the level
-     * started (the map is handed over, not read), by name.
+     * started (the map is handed over, not read), by name (as
+     * normalizeArchiveName() gives it).
      */
     const std::set<std::string> &filesRead() const { return _filesRead; }
     /**
@@ -305,8 +307,10 @@ public:
     const std::vector<std::pair<int32_t, std::string>> &drops() const { return _drops; }
     /** Entity `number`'s state (its first 204 bytes); empty if there's none. */
     std::vector<uint8_t> entityState(int32_t number);
-    /** Commands the game ran (SendConsoleCommand), in order. */
-    const std::vector<std::string> &consoleCommands() const { return _consoleCommands; }
+    /** Commands the game asked for (SendConsoleCommand) that are still to run, in order. */
+    const std::deque<std::string> &consoleCommands() const { return _consoleCommands; }
+    /** Told each of them as it's run. */
+    std::function<void(const std::string &)> consoleCommandRun;
 
     std::function<void(const std::string &)> print;
     /** The last of what the game has printed (4 to 8 KB), whether or not `print` is set. */
@@ -334,7 +338,11 @@ private:
     // The bot library's calls (game_bots.cpp).
     int32_t botCall(Qvm &vm, int number, const int32_t *args);
     Error runBotFrame();
+    // A frame without the commands it queues.
+    Error runLevel();
     Error runQueuedConsoleCommands();
+    // Each command in `text`, dropped if too much is waiting.
+    void queueConsoleCommands(const std::string &text);
     // `handled`: whether it's one of the engine's own commands.
     Error engineCommand(const std::vector<std::string> &words, bool &handled);
     Error reloadGame();
@@ -374,7 +382,8 @@ private:
     std::string _levelMaxClients;
     int _snapshotsMade = 0;
     std::map<int32_t, std::string> _configstrings;
-    std::vector<std::string> _consoleCommands;
+    std::deque<std::string> _consoleCommands; // one each
+    size_t _consoleWaiting = 0;               // characters in them
     std::map<int32_t, std::string> _userinfo;
     std::map<int32_t, UserCommand> _commands;
     std::vector<std::pair<int32_t, std::string>> _serverCommands;
@@ -395,7 +404,6 @@ private:
     std::vector<Entity> _bspEntities;
     std::map<int, std::vector<std::vector<uint8_t>>> _goalStacks; // per goal state, its goals' bytes
     std::map<int, std::vector<std::vector<int32_t>>> _botCallSamples;
-    size_t _consoleCommandsRun = 0;
 };
 
 } // namespace reluva::idtech3::eliteforce

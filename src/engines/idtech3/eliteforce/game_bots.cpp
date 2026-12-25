@@ -177,6 +177,10 @@ constexpr int32_t kWeaponInfoSize = 552; // weaponinfo_t: strings of 80
 constexpr int32_t kInventorySize = 256;  // the bots' inventory counts
 constexpr int32_t kMatchSize = 328;      // bot_match_t: text, type, subtype, 8 x (offset byte, length)
 
+bool isClient(int32_t number) {
+    return number >= 0 && number < botlib::BotLibrary::kMaxClients;
+}
+
 } // namespace
 
 Error GameHost::serverCommand(const std::string &text, bool *handled) {
@@ -201,21 +205,38 @@ Error GameHost::runQueuedConsoleCommands() {
     // engine's own commands, and the rest back to the game as a console
     // command (addbot...), as the original does with commands it doesn't
     // know.
-    // A setting that runs itself (vstr) goes on at the next frame.
+    // A setting that runs itself (vstr), or a level that restarts itself as
+    // it starts, goes on at the next frame.
     constexpr int kMostAtOnce = 1000;
-    for (int n = 0; n < kMostAtOnce && _consoleCommandsRun < _consoleCommands.size(); ++n) {
-        const std::string text = _consoleCommands[_consoleCommandsRun++];
-        for (const std::string &command : splitCommands(text)) {
-            if (command.empty())
-                continue;
-            bool handled = false;
-            if (Error err = serverCommand(command, &handled))
-                return err;
-            if (!handled && print)
-                print("(console command not run: " + command + ")\n");
-        }
+    const int restarts = _restarts;
+    for (int n = 0; n < kMostAtOnce && _restarts == restarts && !_consoleCommands.empty(); ++n) {
+        const std::string command = std::move(_consoleCommands.front());
+        _consoleCommands.pop_front();
+        _consoleWaiting -= command.size();
+        if (consoleCommandRun)
+            consoleCommandRun(command);
+        bool handled = false;
+        if (Error err = serverCommand(command, &handled))
+            return err;
+        if (!handled && print)
+            print("(console command not run: " + command + ")\n");
     }
     return Error::success();
+}
+
+void GameHost::queueConsoleCommands(const std::string &text) {
+    constexpr size_t kMostWaiting = 16384; // characters, as the original's
+    if (_consoleWaiting + text.size() > kMostWaiting) {
+        if (print)
+            print("(console commands dropped: too many are waiting)\n");
+        return;
+    }
+    for (std::string &command : splitCommands(text)) {
+        if (command.empty())
+            continue;
+        _consoleWaiting += command.size();
+        _consoleCommands.push_back(std::move(command));
+    }
 }
 
 std::vector<int32_t> GameHost::botSnapshotEntities(int32_t clientNum) {
@@ -254,9 +275,11 @@ Error GameHost::runBotFrame() {
 
 int32_t GameHost::botCall(Qvm &vm, int number, const int32_t *a) {
     auto &samples = _botCallSamples[number];
-    if (samples.size() < 3)
+    if (samples.size() < 3) {
         samples.emplace_back(a, a + 6);
-    auto str = [&](int i, size_t max = 1024) { return vm.string(a[i], max); };
+        vm.spendKept(6 * sizeof(int32_t));
+    }
+    auto str = [&](int i, size_t max = 1024) { return vm.keptString(a[i], max); };
     auto flt = [&](int i) { return Qvm::asFloat(a[i]); };
     auto vec = [&](int32_t address) { return readVec(address); };
     auto fail = [&]() {
@@ -367,7 +390,8 @@ int32_t GameHost::botCall(Qvm &vm, int number, const int32_t *a) {
         b.readFile = [this](const std::string &path, std::vector<uint8_t> &data) {
             if (_files.read(path, data))
                 return false;
-            _filesRead.insert(path);
+            _filesRead.insert(normalizeArchiveName(path));
+            _vm.spend(8 * data.size()); // read as a script, each byte takes about 8 instructions' time
             return true;
         };
         b.clientCommand = [this](int client, const std::string &text) {
@@ -456,6 +480,8 @@ int32_t GameHost::botCall(Qvm &vm, int number, const int32_t *a) {
         return it->second[size_t(a[1])];
     }
     case kGetConsoleMessage: { // (client, buffer, size) -> whether there was one
+        if (!isClient(a[0]))
+            return 0;
         size_t &read = _botMessagesRead[a[0]];
         while (read < _serverCommands.size()) {
             const auto &[to, text] = _serverCommands[read++];
@@ -467,7 +493,7 @@ int32_t GameHost::botCall(Qvm &vm, int number, const int32_t *a) {
         return 0;
     }
     case kLibUserCommand: { // (client, usercmd_t*): the bot's command for this frame
-        if (!vm.valid(a[1], kUserCommandSize))
+        if (!isClient(a[0]) || !vm.valid(a[1], kUserCommandSize))
             return 0;
         UserCommand cmd;
         cmd.serverTime = vm.readInt(a[1]);

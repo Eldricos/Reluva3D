@@ -203,7 +203,11 @@ The library's calls are numbered by range:
 - **303–318, the map.** Entity info, the area of a point, routes, BSP
   entity keys, predicting a move.
 - **401–427, the elementary actions.** Attack, move, look, and so on.
-- **500–572, the AI.** Characters, chat, goals, movement and weapons.
+- **500–572, the AI.** Characters, chat, goals, movement and weapons. Each
+  of these has 64 handles, one for a client, from 1; with all in use the
+  library answers 0. The library's shutdown (201) frees them all: at a
+  level's end the game doesn't free its bots' own (from the GPL Quake III
+  Arena source, `be_ai_goal.c`, `be_ai_move.c`, `be_interface.c`).
 
 200–211, 303–318 and 500–572 are Quake III's numbers. The game's own
 calls confirm them: what each passes, such as travel flags `0x11C0FBE`
@@ -378,6 +382,13 @@ loads. Reluva's cvar store does the same (`CvarStore::applyLatched`,
 called as the Holomatch and single player servers start a level);
 map_restart with a new game type or player count waiting changes level
 instead of restarting in place.
+
+Of the commands the game queues (`SendConsoleCommand`) or a `vstr` adds,
+at most 16,384 characters wait to be run, and what doesn't fit is dropped.
+None run in the frames that settle a map_restart (both from the GPL
+source, `cmd.c` and `sv_ccmds.c`). Reluva then leaves those still waiting
+to the next frame, so that a level that restarts itself as it starts can't
+hold one up.
 
 A match ends with the server game running `vstr nextmap` (ExitLevel,
 1.2's qagame instruction 3400) once every human player has pressed fire

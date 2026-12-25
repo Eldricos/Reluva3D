@@ -19,6 +19,8 @@ namespace reluva::idtech3 {
 
 class Qvm;
 
+constexpr size_t kSoundNoted = 256; // about what's kept of a sound a program starts
+
 // What every game module's system calls have in common, whatever their
 // numbers in a given game: reading files by handle, and the memory and
 // math helpers. See docs/engines/idtech3/formats/qvm.md.

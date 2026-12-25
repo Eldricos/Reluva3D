@@ -31,7 +31,6 @@ constexpr uint64_t kTimeoutMs = 200000; // cl_timeout
 constexpr int kMaxPackets = 43;         // Elite Force's cl_maxpackets
 constexpr size_t kMaxPacketCommands = 32;
 constexpr int32_t kMaxConfigstrings = 1024;
-constexpr size_t kMaxBigString = 1 << 16; // of one in pieces: many times the most a game state holds
 
 } // namespace
 

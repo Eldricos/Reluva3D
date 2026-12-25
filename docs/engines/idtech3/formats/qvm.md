@@ -103,13 +103,19 @@ game that works. A loop of slow system calls takes longer to be stopped:
 half a minute or so for one listing files, and longer for the slowest that
 count only as 256 (the bots' routes, say). The original has no such limit.
 
+What the engine keeps for the program (text handed over, such as a command
+for a player; pictures and entities to draw; files left open) counts as 16
+for each byte, and as much as 64 bytes more for each thing kept
+(`Qvm::spendKept()`). So a loop of those is stopped once the engine keeps
+some 60 MB, not when the computer is out of memory.
+
 Whatever part of the server's game is stopped, the level ends with the
 error: its frame, a console command typed or queued by the game itself, or
 a player joining, leaving or timing out over the network.
 
 The heaviest call seen in Elite Force's Holomatch (December 2026: 1.2 and
-the Expansion Pack, all 33 maps with six bots) counts 60 million, the
-server's game loading a level; in play, the heaviest frame counts under 2.
+the Expansion Pack, all 33 maps with six bots) counts 88 million, the
+server's game loading a level; in play, the heaviest frame counts 11.
 
 The tables `switch` statements jump through are found when a program is
 loaded (the compiler's pattern: `CONST 2, LSH, CONST base, ADD, LOAD4,

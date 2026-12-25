@@ -374,11 +374,11 @@ static void testQvmLimit(const std::filesystem::path &tmp) {
 
 // A program that does each command's part of `commands`, then gives 0.
 static std::vector<uint8_t>
-commandProgram(const std::vector<std::pair<int32_t, std::function<void(QvmAsm &)>>> &commands) {
+commandProgram(const std::vector<std::pair<int32_t, std::function<void(QvmAsm &)>>> &commands, int32_t memory = 4096) {
     using namespace qvmop;
     constexpr int32_t kFrame = 64;
     QvmAsm a;
-    a.bss = 4096;
+    a.bss = memory;
     a.add(kEnter, kFrame);
     for (const auto &[command, part] : commands) {
         a.add(kLocal, kFrame + 8), a.add(kLoad4), a.add(kConst, command);
@@ -391,12 +391,17 @@ commandProgram(const std::vector<std::pair<int32_t, std::function<void(QvmAsm &)
     return a.build();
 }
 
-// A system call with these arguments, its result dropped.
+// A system call with these arguments, its result dropped; and the same over and over.
 static void systemCall(QvmAsm &a, int32_t number, const std::vector<int32_t> &args) {
     using namespace qvmop;
     for (size_t i = 0; i < args.size(); ++i)
         a.add(kConst, args[i]), a.add(kArg, 8 + 4 * int32_t(i));
     a.add(kConst, -1 - number), a.add(kCall), a.add(kPop);
+}
+static void endlessCalls(QvmAsm &a, int32_t number, const std::vector<int32_t> &args) {
+    const int loop = int(a.code.size());
+    systemCall(a, number, args);
+    a.add(qvmop::kConst, loop), a.add(qvmop::kJump);
 }
 
 static void endlessLoop(QvmAsm &a) {
@@ -420,6 +425,9 @@ static void testHostsKeepLimit(const std::filesystem::path &tmp) {
     constexpr int32_t kUserCommand = 211; // BotUserCommand
     constexpr int32_t kCommand = 407;     // EA_Command
     constexpr int32_t kSendConsoleCommand = 14;
+    constexpr int32_t kLocateGameData = 15;
+    constexpr int32_t kSendServerCommand = 17;
+    constexpr int32_t kLinkEntity = 30;
     constexpr int32_t kCommandText = 64;
     using Commands = std::vector<std::pair<int32_t, std::function<void(QvmAsm &)>>>;
     auto addBot = [&](QvmAsm &a) { systemCall(a, kSetup, {}), systemCall(a, kAllocate, {}); };
@@ -463,7 +471,7 @@ static void testHostsKeepLimit(const std::filesystem::path &tmp) {
     Error err;
     for (int i = 0; i < 100 && !err; ++i)
         err = game->runFrame();
-    CHECK(stoppedAtLimit(err) && game->consoleCommands().size() == 1);
+    CHECK(stoppedAtLimit(err) && game->consoleCommands().empty());
 
     // The engine's own commands that run the game's code.
     start({{ef::GameHost::kShutdown, endlessLoop}});
@@ -482,10 +490,130 @@ static void testHostsKeepLimit(const std::filesystem::path &tmp) {
            {kAddBot, addBot}});
     CHECK(!game->call(kAddBot, {}, ignored) && bool(game->runFrame()));
 
+    // What the engine keeps for the program counts by its size: sent to
+    // the players over and over, a long command stops it sooner than a
+    // short one, and neither has taken more than a 16th of the limit in
+    // bytes.
+    constexpr uint64_t kLimit = 10'000'000;
+    size_t queued[2] = {};
+    for (const size_t length : {1, 1000}) {
+        start({{ef::GameHost::kConsoleCommand,
+                [&](QvmAsm &a) { endlessCalls(a, kSendServerCommand, {-1, kCommandText}); }}});
+        game->vm().writeString(kCommandText, std::string(length, 'a'), 1024);
+        game->vm().setInstructionLimit(kLimit);
+        CHECK(stoppedAtLimit(game->serverCommand("nothing much")));
+        const size_t n = game->serverCommands().size();
+        CHECK(n > 100 && n * (length + sizeof(std::string)) < kLimit / 16);
+        queued[length > 1] = n;
+    }
+    CHECK(queued[1] * 8 < queued[0]);
+
+    // Only so many of its console commands wait to be run, whether it
+    // queues them over and over or a variable's text runs itself.
+    const auto waiting = [&] {
+        size_t characters = 0;
+        for (const std::string &c : game->consoleCommands())
+            characters += c.size();
+        return characters;
+    };
+    start(
+        {{ef::GameHost::kConsoleCommand, [&](QvmAsm &a) { endlessCalls(a, kSendConsoleCommand, {0, kCommandText}); }}});
+    game->vm().setInstructionLimit(kLimit);
+    CHECK(stoppedAtLimit(game->serverCommand("nothing much")) && waiting() > 1000 && waiting() <= 16384);
+    start({});
+    std::string itself = "vstr itself";
+    for (int i = 0; i < 100; ++i)
+        itself += ";vstr itself";
+    cvars.set("itself", itself);
+    CHECK(!game->serverCommand("vstr itself"));
+    for (int i = 0; i < 3; ++i)
+        CHECK(!game->runFrame() && waiting() > 1000 && waiting() <= 16384);
+    // A level that restarts itself as it starts does so once a frame.
+    start({{ef::GameHost::kInit, [&](QvmAsm &a) {
+                const std::string text = "map_restart 0";
+                for (size_t c = 0; c < text.size(); ++c)
+                    a.add(qvmop::kConst, kCommandText + int32_t(c)), a.add(qvmop::kConst, text[c]),
+                        a.add(qvmop::kStore1);
+                queueCommand(a);
+            }}});
+    const int restarts = game->restarts();
+    CHECK(!game->runFrame() && game->restarts() == restarts + 1 && !game->consoleCommands().empty());
+
+    // Entities and clients the original has no room for are ignored.
+    start({{ef::GameHost::kConsoleCommand, [&](QvmAsm &a) {
+                systemCall(a, kLocateGameData, {0, 1 << 20, 4, 0, 0});
+                systemCall(a, kLinkEntity, {4 * 1023});
+                systemCall(a, kLinkEntity, {4 * 1024});
+            }}});
+    CHECK(!game->serverCommand("nothing much") && game->linked() == std::set<int32_t>{1023});
+
     ef::CgameHost cgame(set, cvars);
     ef::UiHost ui(set, cvars);
     CHECK(ef::GameHost(set, cvars).vm().instructionLimit() == Qvm::kCallLimit &&
           cgame.vm().instructionLimit() == Qvm::kCallLimit && ui.vm().instructionLimit() == Qvm::kCallLimit);
+    std::filesystem::remove_all(tmp);
+}
+
+// The client game's and the menus' pictures and entities count as what's kept too.
+static void testDrawnCountsTowardsLimit(const std::filesystem::path &tmp) {
+    namespace ef = eliteforce;
+    constexpr int32_t kDraw = 98;
+    constexpr int32_t kGetServerCommand = 53;
+    constexpr int32_t kArgv = 8;
+    constexpr uint64_t kLimit = 10'000'000;
+    struct Kept {
+        int32_t systemCall;
+        std::vector<int32_t> args;
+        size_t bytes; // of each, at the least
+    };
+    auto stops = [&](ef::CgameHost &cgame, const Kept &kept) {
+        Qvm &vm = cgame.vm();
+        CHECK(!vm.load(commandProgram({{kDraw, [&](QvmAsm &a) { endlessCalls(a, kept.systemCall, kept.args); }}})));
+        vm.setInstructionLimit(kLimit);
+        int32_t ignored = 0;
+        CHECK(stoppedAtLimit(vm.call(kDraw, {}, ignored)));
+        const size_t n = cgame.pictures().size() + cgame.scene().entities.size() + cgame.scene().polys.size() +
+                         cgame.scene().lights.size() + cgame.scene().views.size();
+        CHECK(n > 100 && n * kept.bytes < kLimit / 16);
+    };
+    std::filesystem::remove_all(tmp);
+    test::writeFile(tmp / "BaseEF" / "pak0.pk3", test::buildZip({{"vm/cgame.qvm", commandProgram({}), {}}}));
+    SearchSet set;
+    std::vector<std::string> warnings;
+    CHECK(!mountGameDir(set, tmp, "BaseEF", 0, warnings));
+    const Kept cases[] = {
+        {46, {0, 0, 0, 0, 0, 0, 0, 0, 1}, sizeof(Picture)}, // R_DrawStretchPic
+        {41, {64}, sizeof(SceneEntity) + kRefEntityKept},   // R_AddRefEntityToScene
+        {42, {1, 4, 64}, sizeof(Scene::Poly) + 4 * 24},     // R_AddPolyToScene
+        {43, {64, 0, 0, 0, 0}, sizeof(Scene::Light)},       // R_AddLightToScene
+        {44, {64}, sizeof(View) + kRefdefSize},             // R_RenderScene
+    };
+    for (const Kept &kept : cases) {
+        CvarStore cvars;
+        ef::CgameHost cgame(set, cvars);
+        CHECK(!cgame.load());
+        stops(cgame, kept);
+    }
+
+    // A configstring the server sends in endless pieces is cut short.
+    CvarStore cvars;
+    ef::CgameHost cgame(set, cvars);
+    CHECK(!cgame.load());
+    ef::ServerCommands commands;
+    commands.push("bcs1 5 " + std::string(1000, 'a'));
+    commands.push("bcs2 5 b");
+    cgame.setServerCommands(commands);
+    CHECK(!cgame.vm().load(commandProgram({{kDraw,
+                                            [](QvmAsm &a) {
+                                                for (int i = 0; i < 100; ++i)
+                                                    systemCall(a, kGetServerCommand, {1});
+                                                systemCall(a, kGetServerCommand, {2});
+                                                systemCall(a, kArgv, {2, 64, 100'000});
+                                            }}},
+                                          1 << 18)));
+    int32_t ignored = 0;
+    CHECK(!cgame.vm().call(kDraw, {}, ignored));
+    CHECK(cgame.vm().string(64, 100'000) == std::string(ef::kMaxBigString, 'a'));
     std::filesystem::remove_all(tmp);
 }
 
@@ -602,13 +730,14 @@ static void testJumpTableGuard() {
     CHECK(!vm.call(32, {99}, r) && r == 0);
 }
 
-static const reluva::test::Suite
-    kSuite("idtech3.unit.qvm",
-           {
-               {"qvm", [](const std::filesystem::path &) { testQvm(); }},
-               {"limit", [](const std::filesystem::path &tmp) { testQvmLimit(tmp); }},
-               {"hosts keep the limit", [](const std::filesystem::path &tmp) { testHostsKeepLimit(tmp); }},
-               {"compiled qvm", [](const std::filesystem::path &) { testCompiledQvm(); }},
-               {"jump table guard", [](const std::filesystem::path &) { testJumpTableGuard(); }},
-               {"cvars", [](const std::filesystem::path &) { testCvars(); }},
-           });
+static const reluva::test::Suite kSuite(
+    "idtech3.unit.qvm",
+    {
+        {"qvm", [](const std::filesystem::path &) { testQvm(); }},
+        {"limit", [](const std::filesystem::path &tmp) { testQvmLimit(tmp); }},
+        {"hosts keep the limit", [](const std::filesystem::path &tmp) { testHostsKeepLimit(tmp); }},
+        {"drawn counts towards the limit", [](const std::filesystem::path &tmp) { testDrawnCountsTowardsLimit(tmp); }},
+        {"compiled qvm", [](const std::filesystem::path &) { testCompiledQvm(); }},
+        {"jump table guard", [](const std::filesystem::path &) { testJumpTableGuard(); }},
+        {"cvars", [](const std::filesystem::path &) { testCvars(); }},
+    });

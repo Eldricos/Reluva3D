@@ -91,10 +91,15 @@ int32_t VmFiles::open(Qvm &vm, int32_t pathAddress, int32_t handleAddress, int32
     uint32_t handle = 0;
     const int32_t length =
         _open.open(vm.string(pathAddress, 256), mode, handleAddress && vm.valid(handleAddress, 4), false, handle);
-    if (handle)
+    const auto size = size_t(std::max(length, 0));
+    if (handle) {
         vm.writeInt(handleAddress, int32_t(handle));
-    // Opened, the whole file has been read and unpacked: about an instruction's time a byte.
-    vm.spend(uint64_t(std::max(length, 0)));
+        vm.spendKept(size); // until it's closed
+    }
+    // Finding it takes about a thousand instructions' time. Opened, the
+    // whole file has been read and unpacked: about an instruction's a byte.
+    constexpr size_t kFindWork = 1000;
+    vm.spend(kFindWork + size);
     return length;
 }
 

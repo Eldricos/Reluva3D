@@ -295,6 +295,8 @@ int cmdGameRun(int argc, char **argv) {
     game.print = [](const std::string &text) {
         std::printf("game: %s%s", text.c_str(), text.empty() || text.back() != '\n' ? "\n" : "");
     };
+    std::vector<std::string> commandsRun;
+    game.consoleCommandRun = [&](const std::string &command) { commandsRun.push_back(command); };
     if (traceCalls)
         game.trace = [](int number, const int32_t *a) {
             std::printf("  syscall %3d (%d, %d, %d, %d)\n", number, a[0], a[1], a[2], a[3]);
@@ -533,7 +535,7 @@ int cmdGameRun(int argc, char **argv) {
         std::string shown = text.size() > 100 ? text.substr(0, 100) + "..." : text;
         std::printf("  configstring %4d: %s\n", index, shown.c_str());
     }
-    for (const std::string &c : game.consoleCommands())
+    for (const std::string &c : commandsRun)
         std::printf("console command: %s\n", c.c_str());
     if (!addBots.empty() || !game.botClients().empty()) {
         // The bots: where each started and is now, and the bot library's

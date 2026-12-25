@@ -89,12 +89,11 @@ int32_t Qvm::fromFloat(float value) {
 }
 
 std::string Qvm::string(int32_t address, size_t max) const {
-    std::string s;
     if (!valid(address, 0))
-        return s;
-    for (size_t i = size_t(address); i < _data.size() && s.size() < max && _data[i]; ++i)
-        s += char(_data[i]);
-    return s;
+        return {};
+    const auto from = _data.begin() + address;
+    const auto to = from + int64_t(std::min(max, _data.size() - size_t(address)));
+    return {from, std::find(from, to, 0)};
 }
 
 int32_t Qvm::readInt(int32_t address) const {

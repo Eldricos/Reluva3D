@@ -52,6 +52,13 @@ public:
      * read). checkWrite() does for what's written.
      */
     void spend(uint64_t instructions) { _allowed -= std::min(_allowed, instructions); }
+    /**
+     * From a system call: counts `bytes` the engine keeps for the program
+     * (a command queued, a picture to draw), so that a call can't fill the
+     * computer's memory before it reaches the limit: it can have about
+     * 60 MB kept.
+     */
+    void spendKept(size_t bytes) { spend((uint64_t(bytes) + kKeptOverhead) * kKeptByteWork); }
 
     /**
      * Calls vmMain(command, args...); fails on any fault in the program
@@ -102,6 +109,12 @@ public:
      * `max` bytes); empty if the address is outside memory.
      */
     std::string string(int32_t address, size_t max = 4096) const;
+    /** string(), for a system call that may keep the text: counted as spendKept() does. */
+    std::string keptString(int32_t address, size_t max) {
+        std::string text = string(address, max);
+        spendKept(text.size());
+        return text;
+    }
     /**
      * A word of memory; reading outside it gives 0, and writing outside it
      * or over a jump table writes nothing (the latter aborting the run, as
@@ -146,6 +159,9 @@ public:
     ///@}
 
 private:
+    static constexpr uint64_t kKeptByteWork = 16; // instructions each byte kept counts as
+    static constexpr uint64_t kKeptOverhead = 64; // bytes more for whatever holds each thing kept
+
     Error run(int32_t &result, int32_t entry = 0);
 
     std::vector<Instruction> _code;
