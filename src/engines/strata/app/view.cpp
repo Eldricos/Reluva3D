@@ -11,16 +11,18 @@
 
 namespace reluva::strata {
 
-Camera playerCamera(const World &world, float frac) {
+Camera playerCamera(const World &world, float frac, const MouseView &mouse) {
     const Actor &p = world.player();
     const PlayerState &ps = world.playerState();
     Camera cam;
     cam.pos = p.prevPos + (p.pos - p.prevPos) * frac;
-    const float dz = p.z - p.prevZ;
-    // The eye from the interpolated feet: viewZ() is the last tick's eye.
-    cam.z = world.viewZ() - dz * (1 - frac);
-    cam.angle = p.angle;
-    cam.pitch = ps.pitch;
+    // The whole eye between ticks, not the feet alone: its bob and its easing after a step move smoothly too.
+    cam.z = ps.prevViewZ + (world.viewZ() - ps.prevViewZ) * frac;
+    // The mouse's motion that the last tick took was already drawn before it did, so only the rest moves on.
+    const float turned = wrapAngle(p.angle - ps.prevAngle) * frac + mouse.tickedTurn * (1 - frac);
+    cam.angle = ps.prevAngle + turned + mouse.pendingTurn;
+    const float looked = (ps.pitch - ps.prevPitch) * frac + mouse.tickedLook * (1 - frac);
+    cam.pitch = std::clamp(ps.prevPitch + looked + mouse.pendingLook, -rules::kMaxPitch, rules::kMaxPitch);
     cam.sector = p.sector;
     return cam;
 }
@@ -46,6 +48,16 @@ void worldSprites(const World &world, const SpriteSet &sprites, float frac, std:
         s.id = uint32_t(i);
         s.bright = st.bright;
         out.push_back(s);
+    }
+}
+
+void drawnPlanes(const World &world, float frac, std::vector<PlaneHeights> &out) {
+    const std::vector<Sector> &sectors = world.level().sectors;
+    out.resize(sectors.size());
+    for (size_t i = 0; i < sectors.size(); ++i) {
+        const float floorFrom = world.prevFloorZ(int(i));
+        const float ceilFrom = world.prevCeilZ(int(i));
+        out[i] = {floorFrom + (sectors[i].floorZ - floorFrom) * frac, ceilFrom + (sectors[i].ceilZ - ceilFrom) * frac};
     }
 }
 

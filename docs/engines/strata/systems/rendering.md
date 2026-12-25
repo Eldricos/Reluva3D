@@ -58,6 +58,44 @@ strobe or glow ([gameplay.md](gameplay.md#sectors)).
 The view's pitch moves the horizon up or down the picture, up to 45% of
 its height either way, so that verticals stay vertical.
 
+### Between ticks
+
+The world moves 60 ticks a second ([gameplay.md](gameplay.md#how-it-works)),
+and each frame is drawn between what the last tick began with and what
+it left, by how far the clock has gone towards the next tick: the
+player's place, eye, angle and pitch, each thing's place and height, and
+each sector's floor and ceiling move smoothly at any frame rate. The view
+is so drawn up to a tick (1/60 s) behind the world, all of it by the same
+clock, so what rides a lift stays on it. The angle goes the short way
+round, past west as anywhere else. The eye moves as a whole, not only
+the feet under it, so its bob and its easing back after a step or a
+landing are smooth too. A plane that something moves at once within a
+tick is drawn moving over that tick.
+
+The mouse is the one exception to that clock: it turns the view, and
+looks up and down, as it moves, not a tick later. Its motion that no
+tick has taken yet is added to the drawn angle and pitch (the pitch
+still stopping at 45%), and once a tick takes it, it's drawn whole, not
+eased in again, so the view doesn't step back. This is for the feel of
+the mouse, which would otherwise answer a tick late. It's no guess: the
+next tick turns the player by exactly that motion, whereas where the
+player will be a tick from now can't be known before the tick is played
+(a wall, a step, a lift). So turning with the mouse is drawn up to a
+tick ahead of the place; turning with the keys or a pad, like everything
+else, is drawn between ticks. A dead player's view doesn't follow the mouse, as
+their ticks take no turning.
+
+A jump is drawn at once, not swept to: the map's start, a loaded game,
+the player put somewhere (the editor's test play from its view), and a
+tick that teleports the player, after which everything is drawn as that
+tick left it until the next.
+
+Only the picture moves so: the world's rules see only the world's own
+state, the sectors' own heights among it, so a map plays out the same at
+any frame rate. The automap keeps to the sectors' own heights too: it
+shows only whether two sides' heights differ, which a tick's difference
+can't be seen in.
+
 ### Picking
 
 For the editor's 3D view, the renderer can keep what each pixel shows
@@ -70,6 +108,15 @@ click selects it ([editor.md](editor.md#the-3d-view)).
 `Frame` of palette indices; the game turns it into the window's colours
 at its *Detail* (640 by 400, 320 by 200 or the whole window), with the
 palette's tints for damage, pickups, the hazard suit and the shield.
+`playerCamera`, `worldSprites` and `drawnPlanes`
+(`src/engines/strata/app/view.cpp`) place the view, the things and the
+planes between ticks, from the previous state the `World` keeps for
+drawing (and never saves), and `Game::camera`
+(`src/engines/strata/app/game.cpp`) adds the mouse's motion not yet
+ticked; `Renderer::render` draws the planes at the
+heights it's given, and at the level's own when none are given (the
+editor's 3D view, `reluva-tool strata render`) or not one for each
+sector.
 `reluva-tool strata render` draws a map's view to a PNG.
 
 ## Sources and checks

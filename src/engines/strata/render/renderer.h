@@ -38,6 +38,12 @@ struct Camera {
     int sector = kNone; // where it probably is, to find it faster
 };
 
+/** A sector's floor and ceiling heights as they're drawn, which between ticks aren't quite its own. */
+struct PlaneHeights {
+    float floorZ = 0;
+    float ceilZ = 0;
+};
+
 /** A picture standing upright in the world, always facing the view: a monster, an item. */
 struct SpriteFrame {
     int w = 0;
@@ -93,9 +99,11 @@ public:
      * Draws `level` from `camera` into `out` (its size is the picture's),
      * the sprites among it. `tick` (1/60 s) animates textures and the sky's
      * texture is the map's. The walls drawn are added to `seen` when given.
+     * @param planes The heights to draw each sector's floor and ceiling at,
+     *     by sector; the level's own when empty, or not one for each sector.
      */
     void render(const Level &level, const Camera &camera, std::span<const SpriteInstance> sprites, uint32_t tick,
-                Frame &out, std::vector<int> *seen = nullptr);
+                Frame &out, std::vector<int> *seen = nullptr, std::span<const PlaneHeights> planes = {});
 
     /** What pixel (x, y) of the last frame shows (when `picking` was on). */
     Pick pick(int x, int y) const;
@@ -145,7 +153,8 @@ private:
     const Level *_level = nullptr;
     std::vector<float> _depth;
     std::vector<uint32_t> _pick;
-    std::vector<int> _skyColumn; // the sky texture's column for each screen column
+    std::vector<int> _skyColumn;       // the sky texture's column for each screen column
+    std::vector<PlaneHeights> _planes; // by sector, as this frame draws them
     std::vector<Masked> _masked;
     std::vector<uint8_t> _seenWalls;
     std::vector<int> *_seen = nullptr;

@@ -145,6 +145,10 @@ struct PlayerState {
     float bob = 0;         // the view's and weapon's sway
     float bobPhase = 0;
     float pitch = 0;
+    // The view as the last tick began, drawn moving on to the current one: never saved.
+    float prevAngle = 0; // the actor's
+    float prevPitch = 0;
+    float prevViewZ = 0;   // World::viewZ()'s
     float floorDamage = 0; // health still to lose to a damaging floor, under 1
     bool useHeld = false;
     bool jumpHeld = false;
@@ -202,6 +206,11 @@ public:
     const PlayerState &playerState() const { return _player; }
     /** The player's eye height on the map. */
     float viewZ() const;
+    /** A sector's floor and ceiling as the last tick began: drawn moving on to the sector's own. */
+    ///@{
+    float prevFloorZ(int sector) const { return _prevFloorZ[size_t(sector)]; }
+    float prevCeilZ(int sector) const { return _prevCeilZ[size_t(sector)]; }
+    ///@}
     /** The ticks played. */
     uint32_t time() const { return _time; }
     int skill() const { return _skill; }
@@ -262,6 +271,9 @@ private:
     void tickProjectile(int actor);
     void tickSectors();
     void tickMovers();
+    // What drawing between ticks moves from, made what is now: as a tick begins, and after a jump (the start,
+    // a load, a teleport, the player put somewhere), so the jump isn't drawn as a sweep.
+    void keepPrevious();
 
     // Movement.
     bool tryMove(int actor, Vec2 to, bool monster);
@@ -344,6 +356,8 @@ private:
     std::vector<int> _dimLight;      // the light its effect falls to
     std::vector<int> _noise;         // by sector: when the player's shot was last heard there (time + 1)
     std::vector<float> _scrollSpeed; // by wall
+    std::vector<float> _prevFloorZ;  // by sector, for drawing only: never saved
+    std::vector<float> _prevCeilZ;
     struct SwitchBack {
         int wall;
         int sideSector;

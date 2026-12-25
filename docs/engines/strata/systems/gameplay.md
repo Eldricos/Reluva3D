@@ -12,7 +12,8 @@ and powerups don't. Dying starts the map again as it was entered.
 ## How it works
 
 The world moves 60 ticks a second, whatever the frame rate, and the view
-is drawn between ticks. Every random draw comes from the world's own
+is drawn between ticks ([rendering.md](rendering.md#between-ticks)).
+Every random draw comes from the world's own
 seeded generator, which saved games keep, so a game played the same way
 plays out the same.
 

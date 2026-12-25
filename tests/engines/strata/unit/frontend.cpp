@@ -3,7 +3,8 @@
 
 // Strata's front end: menus clicked with the mouse, the options the
 // launcher and the game's own Options menu both set, the tally's pace at
-// any frame rate, and the ending.
+// any frame rate, the ending, the view following the mouse between
+// ticks, and the world's ticks the same at any frame rate.
 
 #include "common/headless_system.h"
 #include "engines/strata/app/audio_out.h"
@@ -12,15 +13,18 @@
 #include "engines/strata/app/controls.h"
 #include "engines/strata/app/game.h"
 #include "engines/strata/app/menu.h"
+#include "engines/strata/game/world_rules.h"
 #include "engines/strata/project.h"
 #include "engines/strata/starter/demo.h"
 
 #include "tests/support/test.h"
 
+#include <cmath>
 #include <cstdlib>
 #include <map>
 #include <memory>
 #include <string>
+#include <vector>
 
 using namespace reluva;
 using namespace reluva::strata;
@@ -138,10 +142,19 @@ struct Run {
         }
     }
 
-    void key(EventType type) const {
+    void key(EventType type, uint32_t which = key::kReturn) const {
         Event e;
         e.type = type;
-        e.key = key::kReturn;
+        e.key = which;
+        game->event(e);
+    }
+
+    // The mouse moved, in its own units: left and up are negative.
+    void mouse(float x, float y) const {
+        Event e;
+        e.type = EventType::kMouseMove;
+        e.moveX = x;
+        e.moveY = y;
         game->event(e);
     }
 
@@ -202,6 +215,106 @@ void testFinale(const std::filesystem::path &tmp) {
     CHECK(r.game->playing());
 }
 
+bool nearly(float a, float b) {
+    return std::fabs(a - b) < 1e-4f;
+}
+
+bool sameWay(float a, float b) {
+    return std::fabs(wrapAngle(a - b)) < 1e-4f;
+}
+
+// The view turns and looks with the mouse as it moves, before a tick takes the motion, the world only as it does;
+// that tick moves the view no further; and a dead player's view doesn't follow the mouse.
+void testMouseView(const std::filesystem::path &tmp) {
+    Run r(tmp, 240, false);
+    r.frames(300);
+    World &world = *r.game->world();
+    world.god = true;
+    const float angle = world.player().angle;
+    const float pitch = world.playerState().pitch;
+    const Camera before = r.game->camera();
+    CHECK(sameWay(before.angle, angle));
+    r.mouse(-40, -30);
+    r.game->update(r.sys.getMillis()); // no time gone, so no tick
+    CHECK(world.player().angle == angle);
+    CHECK(world.playerState().pitch == pitch);
+    const Camera shown = r.game->camera();
+    CHECK(sameWay(shown.angle, angle + 40 * 0.0025f));
+    CHECK(nearly(shown.pitch, pitch + 30 * 0.0016f));
+    for (const uint32_t at = world.time(); world.time() < at + 3;) {
+        r.sys.delayMillis(1);
+        r.game->update(r.sys.getMillis());
+        CHECK(sameWay(r.game->camera().angle, shown.angle));
+        CHECK(nearly(r.game->camera().pitch, shown.pitch));
+    }
+    CHECK(sameWay(world.player().angle, shown.angle));
+    CHECK(nearly(world.playerState().pitch, shown.pitch));
+
+    // Looked up past the most there is: the view stops there, as the world does.
+    r.mouse(0, -1000);
+    r.game->update(r.sys.getMillis());
+    CHECK(nearly(r.game->camera().pitch, rules::kMaxPitch));
+    r.frames(20);
+    CHECK(nearly(world.playerState().pitch, rules::kMaxPitch));
+    CHECK(nearly(r.game->camera().pitch, rules::kMaxPitch));
+
+    // Killed by their own rockets, fired at the closed door ahead.
+    world.god = false;
+    world.giveAll();
+    world.placePlayer({480, 192}, 0);
+    TickInput fire;
+    fire.weapon = kLauncher;
+    for (int i = 0; i < 2000 && world.player().health > 0; ++i) {
+        world.tick(fire);
+        fire.weapon = -1;
+        fire.fire = i > kTicRate && i % 30 == 0;
+    }
+    CHECK(world.player().health <= 0);
+    const Camera dead = r.game->camera();
+    r.mouse(-40, -30);
+    r.game->update(r.sys.getMillis());
+    CHECK(r.game->camera().angle == dead.angle);
+    CHECK(r.game->camera().pitch == dead.pitch);
+}
+
+// What decides play, a tick at a time: every actor, the player's view and every sector.
+std::vector<float> fingerprint(const World &world) {
+    std::vector<float> f;
+    for (const Actor &a : world.actors())
+        f.insert(f.end(), {a.pos.x, a.pos.y, a.z, a.angle, float(a.state), float(a.health), float(a.flags)});
+    const PlayerState &ps = world.playerState();
+    f.insert(f.end(), {ps.pitch, ps.viewHeight, ps.bob, ps.bobPhase});
+    for (const Sector &s : world.level().sectors)
+        f.insert(f.end(), {s.floorZ, s.ceilZ, float(s.light)});
+    return f;
+}
+
+// The same keys held, the world's ticks are the same drawn at 30 frames a second as at 240.
+void testFrameRate(const std::filesystem::path &tmp) {
+    std::map<uint32_t, std::vector<float>> ticks[2];
+    for (int run = 0; run < 2; ++run) {
+        const int fps = run == 0 ? 30 : 240;
+        Run r(tmp, fps, false);
+        r.game->update(r.sys.getMillis()); // in play: keys held from here count
+        for (const uint32_t k : {key::kUp, key::kLeft, key::kPageUp})
+            r.key(EventType::kKeyDown, k);
+        for (const uint64_t end = r.sys.getMillis() + 1500; r.sys.getMillis() < end;) {
+            r.sys.delayMillis(1000 / uint32_t(fps));
+            r.game->update(r.sys.getMillis());
+            r.game->draw(r.screen);
+            ticks[run][r.game->world()->time()] = fingerprint(*r.game->world());
+        }
+    }
+    int compared = 0;
+    for (const auto &[time, state] : ticks[0])
+        if (const auto other = ticks[1].find(time); other != ticks[1].end()) {
+            CHECK(other->second == state);
+            ++compared;
+        }
+    CHECK(compared > 40);
+    CHECK(ticks[0].rbegin()->second != ticks[0].begin()->second); // it moved
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -211,4 +324,6 @@ static const reluva::test::Suite
                {"launcher options", [](const std::filesystem::path &tmp) { testLauncherOptions(tmp); }},
                {"tally pace", [](const std::filesystem::path &tmp) { testTallyPace(tmp); }},
                {"finale", [](const std::filesystem::path &tmp) { testFinale(tmp); }},
+               {"mouse view", [](const std::filesystem::path &tmp) { testMouseView(tmp); }},
+               {"frame rate", [](const std::filesystem::path &tmp) { testFrameRate(tmp); }},
            });
