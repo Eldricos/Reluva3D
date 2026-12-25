@@ -20,14 +20,31 @@ reluva_add_engine(keen
         galaxy/maps.cpp
         galaxy/program.cpp
         galaxy/text.cpp
+        vorticons/common_keys.cpp
+        vorticons/console.cpp
         vorticons/data.cpp
+        vorticons/episode1_creatures.cpp
+        vorticons/game.cpp
         vorticons/graphics.cpp
+        vorticons/keys.cpp
         vorticons/level.cpp
         vorticons/lzw.cpp
+        vorticons/movement.cpp
+        vorticons/page.cpp
         vorticons/program.cpp
+        vorticons/progress.cpp
+        vorticons/random.cpp
+        vorticons/saves.cpp
+        vorticons/scene.cpp
+        vorticons/scores.cpp
         vorticons/screen.cpp
         vorticons/sounds.cpp
-        vorticons/text.cpp)
+        vorticons/text.cpp
+        vorticons/windows.cpp
+        vorticons/world.cpp
+        vorticons/world_keen.cpp
+        vorticons/world_shots.cpp
+        vorticons/world_tiles.cpp)
 
 # Its data viewer, in reluva-viewer.
 reluva_add_engine_viewers(keen

@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+// What every part of episode 1 works with.
+
+#include "engines/keen/vorticons/console.h"
+#include "engines/keen/vorticons/data.h"
+#include "engines/keen/vorticons/page.h"
+#include "engines/keen/vorticons/progress.h"
+#include "engines/keen/vorticons/random.h"
+#include "engines/keen/vorticons/scene.h"
+#include "engines/keen/vorticons/scores.h"
+#include "engines/keen/vorticons/windows.h"
+
+#include <cstdint>
+#include <filesystem>
+
+namespace reluva::keen::vorticons {
+
+/** The game as it stands, whichever part of it is running. */
+struct Game {
+    /** @param savePath May be empty: then nothing is kept. */
+    Game(const Data &gameData, Console &gameConsole, const Random &start, std::filesystem::path gamePath,
+         std::filesystem::path savePath)
+        : data(gameData), console(gameConsole), random(start), dir(std::move(gamePath)), saves(std::move(savePath)),
+          scene(gameData.graphics, gameData.program.tiles()), windows(gameData.graphics.glyphs, page, gameConsole) {}
+
+    /** A level by its number; an empty one if there's none. */
+    const Level &level(int number) const;
+    /** A new player's progress. */
+    void startNew();
+    /** A picture that has the monitor to itself, by its name. */
+    void showScreen(const std::string &name);
+
+    const Data &data;
+    Console &console;
+    Random random;
+    std::filesystem::path dir;   ///< The game's own, which is only read.
+    std::filesystem::path saves; ///< The folder for everything it writes.
+
+    /** How long the title's and the map's tiles that move take for a picture, as Scene::draw has it. */
+    static constexpr int kTilePace = 3;
+
+    Page page;
+    Scene scene;
+    Windows windows;
+
+    Progress progress;
+    int32_t lastExtraLife = 0; ///< The score at which there was one.
+    bool god = false;          ///< Nothing kills Keen.
+    bool toTitle = false;      ///< The player has asked to leave for the title.
+};
+
+} // namespace reluva::keen::vorticons
