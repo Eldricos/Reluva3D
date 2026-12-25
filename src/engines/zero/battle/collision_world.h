@@ -17,8 +17,8 @@ namespace reluva::zero {
 class Catalog;
 struct Skeleton;
 
-/** The kinds of things a class can stop, a bit each. */
-enum class Stops : uint8_t { kSoldiers = 1, kShots = 2, kVehicles = 4, kAll = 7 };
+/** The kinds of things a class can stop, a bit each. All but cables, which only hold on to what says so. */
+enum class Stops : uint8_t { kSoldiers = 1, kShots = 2, kVehicles = 4, kCables = 8, kAll = 7 };
 
 /** What a model is bumped into as. */
 struct CollisionModel {

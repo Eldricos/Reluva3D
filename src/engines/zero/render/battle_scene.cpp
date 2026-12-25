@@ -366,7 +366,13 @@ void BattleScene::drawShield(const Actor &actor, const Fighter &fighter, const L
     _shields.draw(*effect->shield, weapon->type().file, place, actor.shield, light, false);
 }
 
-void BattleScene::drawShot(const Shot &shot, const BattleView &view, const Light &light, Pass pass) {
+void BattleScene::drawShot(const Battle &battle, const Shot &shot, const BattleView &view, const Light &light,
+                           Pass pass) {
+    if (shot.type->kind == OrdnanceKind::kCable) {
+        if (pass == Pass::kTranslucent)
+            addCable(battle, shot, view.eye);
+        return;
+    }
     if (shot.type->kind == OrdnanceKind::kBolt) {
         if (pass == Pass::kTranslucent)
             addBolt(shot, view.eye);
@@ -406,7 +412,7 @@ void BattleScene::draw(const Battle &battle, const BattleView &view, const Light
                          onBone(*actor.model, actor.animator->pose(), "hp_weapons", fighter->body.frame()), view.eye);
     }
     for (const Shot &shot : battle.shots())
-        drawShot(shot, view, light, pass);
+        drawShot(battle, shot, view, light, pass);
     if (pass != Pass::kTranslucent)
         return;
     addFlashes(battle, view, false);

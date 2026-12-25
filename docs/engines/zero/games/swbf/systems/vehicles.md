@@ -148,6 +148,27 @@ it names, then goes back to rest for `IdleDelay` seconds. One with
 The program can also have one grab and kill whoever is there; the only one
 on a map has no settings for that.
 
+### Tow cables
+
+The snowspeeder's rear seat shoots a cable (`towcable`, 0x4df090–0x4e1580).
+
+- It flies straight, for `InitialCableLength` metres at most. It holds on
+  only to shapes that a class names in `TowCableCollision`: an AT-AT's legs.
+  It does no harm by hitting.
+- While it holds, the seat can't shoot another. When the cable from the
+  last leg to the speeder crosses another leg, it holds on there too.
+- It's let go once there's more than `CableLength` between the last leg and
+  the speeder, or when either is gone, with the weapon's `DetatchSound`.
+- With 13 holds, three times round four legs, it's wound up: it leaves the
+  speeder, and hurts the walker by `MaxDamage` at each step of the game.
+  Reluva takes 30 steps a second *(guessed)*, which brings an AT-AT down in
+  20 seconds.
+
+Each `TowCableCollision` also has three numbers, by which the program tells
+which way round a leg the cable may go (0x496560). Reluva takes any way,
+and doesn't show a cable falling after it's let go. The computer's pilots
+don't know to fly round a walker.
+
 ### Fambaas
 
 Two beasts come for the Gungans in Naboo's historical battle, as posts that

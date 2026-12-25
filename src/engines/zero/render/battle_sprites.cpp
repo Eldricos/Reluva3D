@@ -54,6 +54,27 @@ void BattleScene::addBolt(const Shot &shot, const gfx::Vec3 &eye) {
     _sprites.add(sprite);
 }
 
+// From what tows it, or its other end once it's wound up, about the legs it holds on to.
+void BattleScene::addCable(const Battle &battle, const Shot &shot, const gfx::Vec3 &eye) {
+    Sprite sprite;
+    sprite.blend = SpriteBlend::kNormal;
+    sprite.setColor({0.15f, 0.15f, 0.15f, 1});
+    const Vehicle *source = shot.from < 0 ? nullptr : battle.vehicle(shot.from);
+    const Vehicle *walker = shot.stuckTo < 0 ? nullptr : battle.vehicle(shot.stuckTo);
+    std::vector<gfx::Vec3> points;
+    if (walker)
+        for (const gfx::Vec3 &coil : shot.coils)
+            points.push_back(gfx::transformPoint(walker->frame(), coil));
+    else
+        points.push_back(shot.place);
+    if (source)
+        points.push_back(source->place());
+    for (size_t i = 1; i < points.size(); ++i) {
+        sprite.setLine(points[i - 1], points[i], shot.type->laserWidth, eye);
+        _sprites.add(sprite);
+    }
+}
+
 void BattleScene::addFlashes(const Battle &battle, const BattleView &view, bool arms) {
     for (const Flash &flash : _flashes) {
         const auto actor = _actors.find(flash.fighter);

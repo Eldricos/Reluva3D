@@ -54,9 +54,11 @@ WeaponKind weaponKindOf(const std::string &base) {
         const char *name;
         WeaponKind kind;
     } kKinds[] = {
-        {"cannon", WeaponKind::kCannon},       {"grenade", WeaponKind::kGrenade},   {"catapult", WeaponKind::kGrenade},
-        {"dispenser", WeaponKind::kDispenser}, {"launcher", WeaponKind::kLauncher}, {"repair", WeaponKind::kRepair},
-        {"melee", WeaponKind::kMelee},         {"shield", WeaponKind::kShield},     {"remote", WeaponKind::kRemote},
+        {"cannon", WeaponKind::kCannon},     {"grenade", WeaponKind::kGrenade},
+        {"catapult", WeaponKind::kGrenade},  {"dispenser", WeaponKind::kDispenser},
+        {"launcher", WeaponKind::kLauncher}, {"repair", WeaponKind::kRepair},
+        {"melee", WeaponKind::kMelee},       {"shield", WeaponKind::kShield},
+        {"remote", WeaponKind::kRemote},     {"towcableweapon", WeaponKind::kCannon},
     };
     for (const auto &known : kKinds)
         if (fs::toLower(base) == known.name)
@@ -136,6 +138,9 @@ void takeWeaponLook(uint32_t property, const std::string &value, WeaponClass &ou
         break;
     case hashName("ReloadSound"):
         out.reloadSound = firstWord(value);
+        break;
+    case hashName("DetatchSound"):
+        out.detachSound = firstWord(value);
         break;
     case hashName("WeaponChangeSound"):
         out.changeSound = firstWord(value);
@@ -391,6 +396,7 @@ OrdnanceKind ordnanceKindOf(const std::string &base) {
         {"grenade", OrdnanceKind::kShell},       {"sticky", OrdnanceKind::kSticky},
         {"mine", OrdnanceKind::kMine},           {"powerupitem", OrdnanceKind::kPowerup},
         {"emitterordnance", OrdnanceKind::kArc}, {"droid", OrdnanceKind::kDroid},
+        {"towcable", OrdnanceKind::kCable},
     };
     for (const auto &known : kKinds)
         if (fs::toLower(base) == known.name)
@@ -479,6 +485,12 @@ void takeOrdnanceLook(uint32_t property, const std::string &value, OrdnanceClass
         break;
     case hashName("OrdnanceSound"):
         out.sound = firstWord(value);
+        break;
+    case hashName("CableLength"):
+        out.cableLength = number(value);
+        break;
+    case hashName("InitialCableLength"):
+        out.cableReach = number(value);
         break;
     case hashName("CollisionSound"):
         out.impactSound = firstWord(value);

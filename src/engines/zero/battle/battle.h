@@ -71,6 +71,8 @@ struct Shot {
     bool resting = false;
     int stuckTo = -1; ///< A fighter or a vehicle; it moves with them.
     gfx::Vec3 stuckAt{};
+    const WeaponClass *weapon = nullptr; ///< What shot it.
+    std::vector<gfx::Vec3> coils;        ///< Where a cable holds on, in the walker's space, the first one first.
     bool gone = false;
 };
 
@@ -263,6 +265,7 @@ private:
     void blowUp(Vehicle &vehicle);
     void rebuild(Vehicle &vehicle, float amount);
     void crush(Vehicle &trap);
+    bool hasCable(int vehicle) const;
     void updateDome(Vehicle &vehicle) const;
     void tellWeapon(const Fighter &fighter, Weapon &weapon, const gfx::Vec3 &place);
     void updateFighter(Fighter &fighter, float seconds);
@@ -277,6 +280,8 @@ private:
 
     void updateShot(Shot &shot, float seconds);
     void updateLying(Shot &shot, float seconds);
+    void updateCable(Shot &shot, float seconds);
+    void wind(Shot &cable, Vehicle &walker, const gfx::Vec3 &tail);
     void steer(Shot &shot, float seconds) const;
     void fly(Shot &shot, float seconds);
     void bounce(Shot &shot, const Met &met);

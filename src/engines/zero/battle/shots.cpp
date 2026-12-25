@@ -29,6 +29,10 @@ bool falls(const OrdnanceClass &type) {
 
 void Battle::updateShot(Shot &shot, float seconds) {
     const OrdnanceClass &type = *shot.type;
+    if (type.kind == OrdnanceKind::kCable) {
+        updateCable(shot, seconds);
+        return;
+    }
     // It goes no further than its life lasts.
     const float left = type.life > 0 ? type.life - shot.age : seconds;
     const float part = std::min(seconds, left);
@@ -48,6 +52,74 @@ void Battle::updateShot(Shot &shot, float seconds) {
         updateLying(shot, seconds);
     if (!shot.gone && type.life > 0 && shot.age >= type.life)
         expire(shot);
+}
+
+// Flies, then holds on to a walker, winds about its legs as whoever shot it
+// goes round, and wears it down once it's wound up (0x4e0cd2).
+void Battle::updateCable(Shot &shot, float seconds) {
+    const OrdnanceClass &type = *shot.type;
+    const Vehicle *source = shot.from < 0 ? nullptr : vehicle(shot.from);
+    const auto lose = [&] {
+        BattleEvent &told = tell(BattleEvent::Kind::kExpire, shot.place);
+        told.ordnance = &type;
+        told.weapon = shot.weapon;
+        shot.gone = true;
+    };
+    if (shot.from >= 0 && (!source || !source->alive())) {
+        lose();
+        return;
+    }
+    if (shot.stuckTo < 0) {
+        const gfx::Vec3 to = along(shot.place, shot.velocity, seconds);
+        const std::optional<Met> met = meet(shot.place, to, shot.owner, shot.from, true);
+        for (const auto &each : _vehicles)
+            if (const std::optional<RayHit> hit = each->ray(shot.place, to, Stops::kCables);
+                hit && each->id() != shot.from && each->alive() && (!met || hit->fraction <= met->fraction + 0.05f)) {
+                shot.stuckTo = each->id();
+                shot.place = hit->point;
+                shot.coils = {gfx::transformPoint(undone(each->frame()), hit->point)};
+                BattleEvent &told = tell(BattleEvent::Kind::kImpact, hit->point);
+                told.ordnance = &type;
+                told.on = ImpactOn::kRigid;
+                told.normal = hit->normal;
+                told.vehicle = each->id();
+                return;
+            }
+        shot.place = to;
+        if (met || !source || length(minus(to, source->place())) > type.cableReach)
+            lose();
+        return;
+    }
+    Vehicle *walker = vehicle(shot.stuckTo);
+    if (!walker || !walker->alive()) {
+        lose();
+        return;
+    }
+    shot.place = gfx::transformPoint(walker->frame(), shot.coils.back());
+    if (source) {
+        wind(shot, *walker, source->place());
+        if (length(minus(source->place(), shot.place)) > type.cableLength)
+            lose();
+        return;
+    }
+    constexpr float kSteps = 30; // a second, each of which hurts it
+    hurtVehicle(*walker, type.damage * kSteps * seconds, type.scales, shot.owner);
+}
+
+// Where the cable crosses another leg than the last it holds on there too.
+void Battle::wind(Shot &cable, Vehicle &walker, const gfx::Vec3 &tail) {
+    constexpr size_t kWound = 13; // (0x4e1153)
+    constexpr float kLeg = 2.5f;  // metres, that are still the same one
+    const std::optional<RayHit> hit = walker.ray(tail, cable.place, Stops::kCables);
+    if (!hit)
+        return;
+    const gfx::Vec3 off = minus(hit->point, cable.place);
+    if (maths::hypot(off[0], off[2]) < kLeg)
+        return;
+    cable.place = along(hit->point, hit->normal, 0.1f);
+    cable.coils.push_back(gfx::transformPoint(undone(walker.frame()), cable.place));
+    if (cable.coils.size() >= kWound)
+        cable.from = -1;
 }
 
 // (0x47d440, 0x4f9d20)

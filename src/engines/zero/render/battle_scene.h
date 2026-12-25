@@ -126,10 +126,11 @@ private:
     void updateShots(const Battle &battle);
     void follow(int &effect, bool on, const std::string &name, size_t file, const gfx::Mat4 &place);
     void startEffect(const std::string &name, size_t file, const gfx::Vec3 &place, const gfx::Vec3 &up);
-    void drawShot(const Shot &shot, const BattleView &view, const Light &light, Pass pass);
+    void drawShot(const Battle &battle, const Shot &shot, const BattleView &view, const Light &light, Pass pass);
     void drawWeapon(const Actor &actor, const Fighter &fighter, const Light &light, Pass pass);
     void drawShield(const Actor &actor, const Fighter &fighter, const Light &light);
     void addShadow(const Fighter &fighter);
+    void addCable(const Battle &battle, const Shot &shot, const gfx::Vec3 &eye);
     void addBolt(const Shot &shot, const gfx::Vec3 &eye);
     void addFlashes(const Battle &battle, const BattleView &view, bool arms);
     void addBlade(const WeaponClass &weapon, const DrawnModel &hilt, const gfx::Mat4 &place, const gfx::Vec3 &eye);

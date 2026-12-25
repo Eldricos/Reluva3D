@@ -205,7 +205,9 @@ std::vector<uint8_t> shapeStops(const ObjectClass &type, const std::vector<Colli
                 mask |= bit;
     }
     for (const auto &[name, value] : type.properties)
-        if (name == hashName("VehicleCollisionOnly"))
+        if (name == hashName("TowCableCollision"))
+            named(value.substr(0, value.find(' ')), uint8_t(Stops::kCables));
+        else if (name == hashName("VehicleCollisionOnly"))
             for (size_t i = 0; i < shapes.size(); ++i)
                 if (hashName(shapes[i].name) == hashName(value))
                     out[i] = uint8_t(Stops::kVehicles);

@@ -4,6 +4,7 @@
 // Zero's unit tests: vehicles, fixed guns, and what else a map puts in a battle.
 
 #include "engines/zero/battle/fixtures.h"
+#include "engines/zero/battle/vectors.h"
 
 #include "tests/engines/zero/unit/chunks.h"
 #include "tests/support/test.h"
@@ -27,12 +28,14 @@ gfx::Mat4 at(float x, float y, float z) {
     return {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1};
 }
 
-// A ball of 2 metres for a model, a metre up.
-Data ballFor(const std::string &model) {
-    const Data place = floats({1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0});
-    return chunk(tag("prim"), join({chunk(tag("INFO"), text(model)), chunk(tag("NAME"), text("p_body")),
-                                    chunk(tag("PRNT"), text("root")), chunk(tag("XFRM"), place),
-                                    chunk(tag("DATA"), join({u32s({0}), floats({2, 2, 2})}))}));
+// Balls of 2 metres for a model, a metre up, by name and how far to the left.
+Data ballsFor(const std::string &model, const std::vector<std::pair<std::string, float>> &balls = {{"p_body", 0.0f}}) {
+    Data all = chunk(tag("INFO"), text(model));
+    for (const auto &[name, x] : balls)
+        all = join({all, chunk(tag("NAME"), text(name)), chunk(tag("PRNT"), text("root")),
+                    chunk(tag("XFRM"), floats({1, 0, 0, 0, 1, 0, 0, 0, 1, x, 1, 0})),
+                    chunk(tag("DATA"), join({u32s({0}), floats({2, 2, 2})}))});
+    return chunk(tag("prim"), all);
 }
 
 struct Level {
@@ -44,7 +47,7 @@ struct Level {
         tank.insert(tank.end(), gun.begin(), gun.end());
         const Data all = chunk(
             tag("ucfb"),
-            join({classOf(tag("entc"), "soldier", "man", {{"MaxHealth", "100"}}), ballFor("tank"),
+            join({classOf(tag("entc"), "soldier", "man", {{"MaxHealth", "100"}}), ballsFor("tank"),
                   classOf(tag("entc"), "hover", "tank", tank),
                   classOf(tag("entc"), "hover", "bike",
                           {{"GeometryName", "tank"},
@@ -91,6 +94,26 @@ struct Level {
                            {"BUILDINGSECTION", "TURRET1"},
                            {"AutoFire", "1"},
                            {"WeaponName", "feed"}}),
+                  ballsFor("legs", {{"p_left", 5.0f}, {"p_right", -5.0f}}),
+                  classOf(tag("entc"), "walker", "strider",
+                          {{"GeometryName", "legs"},
+                           {"MaxHealth", "300"},
+                           {"TowCableCollision", "p_left 0.5 0 1"},
+                           {"TowCableCollision", "p_right -0.5 0 1"}}),
+                  classOf(tag("entc"), "hover", "tug",
+                          {{"GeometryName", "tank"},
+                           {"MaxHealth", "500"},
+                           {"ForwardSpeed", "20"},
+                           {"Acceleration", "20"},
+                           {"SetAltitude", "0.5"},
+                           {"PitchLimits", "-20 20"},
+                           {"YawLimits", "0 0"},
+                           {"WeaponName", "winch"},
+                           {"WeaponAmmo", "5"}}),
+                  classOf(tag("wpnc"), "towcableweapon", "winch", {{"OrdnanceName", "cable"}, {"ShotDelay", "0.2"}}),
+                  classOf(
+                      tag("ordc"), "towcable", "cable",
+                      {{"Velocity", "250"}, {"CableLength", "40"}, {"InitialCableLength", "60"}, {"MaxDamage", "50"}}),
                   classOf(tag("wpnc"), "shield", "dome", {{"ShieldRadius", "60 30"}}),
                   classOf(tag("wpnc"), "repair", "feed", {{"LockOnRange", "50"}}),
                   classOf(tag("wpnc"), "cannon", "gun", {{"OrdnanceName", "bolt"}, {"ShotDelay", "0.2"}}),
@@ -253,6 +276,38 @@ void testDome(const std::filesystem::path &dir) {
     CHECK(battle.vehicle(keeper)->alive() && !battle.vehicle(keeper)->dome);
 }
 
+// One tank and a walker of two legs, ten metres apart across the way.
+void testCable(const std::filesystem::path &dir) {
+    const Level level(dir);
+    Battle &battle = *level.battle;
+    const int strider = battle.addVehicle("strider", 0, 2, at(5, 0, 25));
+    const int tug = battle.addVehicle("tug", 0, 1, at(0, 0, 0));
+    Fighter &man = *battle.fighter(battle.spawn("man", 0, 1, {3, 0, 0}, 0));
+    level.run(0.3f);
+    CHECK(battle.enter(man, tug));
+    const auto fire = [&] {
+        man.controls = {};
+        man.controls.fire = true;
+        level.run(0.3f);
+        man.controls = {};
+    };
+    fire();
+    CHECK(battle.shots().size() == 1);
+    CHECK(battle.shots()[0].stuckTo == strider && battle.shots()[0].coils.size() == 1);
+
+    // It can't shoot another, and hurts nothing yet.
+    fire();
+    CHECK(battle.shots().size() == 1);
+    CHECK(battle.vehicle(strider)->health() == 300);
+
+    // Too far off it's let go.
+    man.controls.forward = -1;
+    for (int i = 0; i < 40 && !battle.shots().empty(); ++i)
+        level.run(0.5f);
+    CHECK(battle.shots().empty());
+    CHECK(length(minus(battle.vehicle(tug)->place(), battle.vehicle(strider)->place())) > 39);
+}
+
 // Ten frames of nothing, by a name.
 Animation still(const char *name) {
     Animation out;
@@ -331,6 +386,7 @@ const test::Suite kSuite("zero.unit.vehicles", {
                                                    {"flight", testFlight},
                                                    {"recharge", testRecharge},
                                                    {"dome", testDome},
+                                                   {"cable", testCable},
                                                    {"trap", testTrap},
                                                    {"spawns", testSpawns},
                                                    {"moving-post", testMovingPost},

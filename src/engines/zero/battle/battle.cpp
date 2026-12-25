@@ -533,6 +533,7 @@ void Battle::launch(const Source &source, const Release &what, const OrdnanceCla
     Shot shot;
     shot.id = _nextShot++;
     shot.type = &type;
+    shot.weapon = &weapon;
     shot.owner = fighter.id;
     shot.from = fighter.vehicle;
     shot.team = fighter.team;

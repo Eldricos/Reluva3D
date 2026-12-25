@@ -210,6 +210,9 @@ void BattleSounds::take(const Battle &battle, const BattleEvent &event) {
     case Kind::kBounce:
         play(event.ordnance ? event.ordnance->bounceSound : std::string(), event.place);
         break;
+    case Kind::kExpire:
+        play(event.weapon ? event.weapon->detachSound : std::string(), event.place);
+        break;
     case Kind::kExplosion:
         play(event.explosion ? event.explosion->sound : std::string(), event.place);
         break;

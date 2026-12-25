@@ -263,6 +263,7 @@ void Battle::updateRider(Fighter &fighter, float seconds) {
                 break;
             }
     }
+    const bool tows = hasCable(in.id());
     const gfx::Vec3 at = aimedAt(fighter);
     in.aim(seat, seconds, fighter.controls, at);
     for (size_t i = 0; i < seat.guns.size(); ++i) {
@@ -270,7 +271,8 @@ void Battle::updateRider(Fighter &fighter, float seconds) {
         const size_t channel = size_t(gun.type->channel);
         const bool held = seat.held[channel] == int(i);
         const bool pressed = channel == 0 ? fighter.controls.fire : fighter.controls.fireOther;
-        const Weapon::Hold hold{.pressed = held && pressed, .reload = held && channel == 0 && fighter.controls.reload};
+        const Weapon::Hold hold{.pressed = held && pressed && !tows,
+                                .reload = held && channel == 0 && fighter.controls.reload};
         const Vehicle::Muzzle muzzle = in.muzzleOf(seat, gun, at);
         for (const Release &what : gun.weapon.update(seconds, hold)) {
             const Vehicle::Muzzle from = in.muzzleOf(seat, gun, at);
@@ -323,6 +325,12 @@ void Battle::updateVehicle(Vehicle &what, float seconds) {
             rider->controls.turn = 0;
             rider->controls.look = 0;
         }
+}
+
+bool Battle::hasCable(int vehicle) const {
+    return std::any_of(_shots.begin(), _shots.end(), [&](const Shot &each) {
+        return each.type->kind == OrdnanceKind::kCable && each.from == vehicle && !each.gone;
+    });
 }
 
 // A trap kills all that's near and big enough (0x494052).

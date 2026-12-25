@@ -188,6 +188,7 @@ struct WeaponClass {
     std::string emptySound;
     std::string reloadSound;
     std::string changeSound;
+    std::string detachSound; ///< Of a cable let go of.
     std::string chargeSound;
     std::string overheatSound;
     std::string cooledSound;
@@ -223,6 +224,7 @@ enum class OrdnanceKind : uint8_t {
     kPowerup, ///< Lies there until someone takes it.
     kArc,     ///< Lightning, from one target to the next.
     kDroid,
+    kCable, ///< Holds on to a walker's legs.
 };
 
 /** A class of what weapons shoot, throw or drop. */
@@ -280,6 +282,8 @@ struct OrdnanceClass {
 
     std::string sound; ///< While it flies.
     std::string impactSound;
+    float cableLength = 45; ///< The most of a cable there is between two ends, in metres (0x4df058),
+    float cableReach = 50;  ///< and how far it flies.
     std::string bounceSound;
 };
 
