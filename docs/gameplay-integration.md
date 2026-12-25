@@ -1973,7 +1973,7 @@ CODING_GUIDE.md asks.
   `launcher_parts.h`. What can be tested without a window lives outside
   `Launcher`: `library_view.h` (search, filters, favourites, collections,
   order) and `library_maintenance.h` (backup, restore, shortcuts,
-  reports, locate, scan).
+  reports, locate, scan, create).
 
 ### Decisions
 

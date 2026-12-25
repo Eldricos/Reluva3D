@@ -716,6 +716,52 @@ Error importLibrary(Config &config, const fs::path &source, size_t &added, size_
     }
     return Error::success();
 }
+std::string folderNameFor(const std::string &title) {
+    constexpr size_t kLongest = 48; // well within every system's limit for a path
+    std::string name;
+    for (char c : title) {
+        if (c >= 'A' && c <= 'Z')
+            c = char(c - 'A' + 'a');
+        const bool kept = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
+        // "Don't" is one word.
+        if (c == '\'' || (!kept && (name.empty() || name.back() == '-')))
+            continue;
+        name += kept ? c : '-';
+    }
+    name.resize(std::min(name.size(), kLongest));
+    while (name.ends_with('-'))
+        name.pop_back();
+    if (name.empty())
+        return "new-game";
+    return safeTarget(name) ? name : name + "-game";
+}
+
+Error createGame(const MetaEngine &engine, const fs::path &dir, const std::string &title, DetectedGame &made) {
+    std::error_code ec;
+    const bool there = fs::exists(dir, ec);
+    if (ec || (there && (!fs::is_directory(dir, ec) || !fs::is_empty(dir, ec) || ec)))
+        return Error::fail(dir.string() + " isn't an empty folder");
+    if (!there && (!fs::create_directories(dir, ec) || ec))
+        return Error::fail("Can't make the folder " + dir.string() + (ec ? ": " + ec.message() : std::string()));
+    Error err = engine.makeNewGame(dir, title);
+    if (!err) {
+        const std::vector<DetectedGame> found = engine.detect(dir);
+        if (found.size() == 1) {
+            made = found.front();
+            return Error::success();
+        }
+        err = Error::fail("The new game isn't found in " + dir.string());
+    }
+    // The folder was empty, so all that's in it is the game that failed.
+    for (const auto &entry : fs::directory_iterator(dir, ec)) {
+        std::error_code ignored;
+        fs::remove_all(entry.path(), ignored);
+    }
+    if (!there)
+        fs::remove(dir, ec);
+    return err;
+}
+
 std::string duplicateTarget(const Config &config, const DetectedGame &game, const std::string &path) {
     for (const auto &name : config.targets())
         if (config.get(name, "engine") == game.engineId && config.get(name, "gameid") == game.gameId &&

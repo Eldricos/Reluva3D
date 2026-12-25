@@ -55,6 +55,9 @@ doesn't say it already.
 - [ ] [Import, patches and expansions](#import-patches-and-expansions):
   `planImport`, `addToImport` and `addons`, for a game with an installer,
   a CD to copy, a patch or an expansion. Without them, none is offered.
+- [ ] [Making new games](#making-new-games): `newGameNote` and `makeNewGame`,
+  for an engine whose games can be made in Reluva. Without them, *Create
+  Game* doesn't offer the engine.
 - [ ] [Options](#options): `options` and `engineOptions`, where the game or
   its engine has choices to offer.
 - [ ] [Documents](#documents): `documents`, where a manual or readme is
@@ -229,6 +232,26 @@ the CD, not broken, and how to get it.
   Discs that complete the base game are not expansions.
 - An import or patch that fails or is stopped puts the game back as it
   was; that is the launcher's, not the engine's.
+
+### Making new games
+
+*Create Game...* asks for a title and a library folder, and has the engine
+make a new game there. The button shows only when an engine built in can.
+
+- `newGameNote()`: what a new game starts as, and how to go on from there
+  (where its editor is), for the person making it. A text here is what
+  offers the engine.
+- `makeNewGame(dir, title)`: makes it, in a folder that's empty or not there
+  yet. It has to be found by `detect` at once, pass Verify Game Files, and
+  start. `title` is whatever was typed: up to 63 bytes, any characters.
+- The folder's name comes from the title (`maintenance::folderNameFor`), and
+  what a failure leaves behind is deleted: that is the launcher's, not the
+  engine's.
+- The folder isn't marked as Reluva's own, as an import's is, so *Remove...*
+  only ever takes the game off the list: what's in it is the player's work.
+- Tested by *engines* in `gui.unit.library_create`, for every engine that
+  offers it.
+- Offered now: Tile Puzzle.
 
 ### Options
 

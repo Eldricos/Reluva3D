@@ -82,6 +82,8 @@ void drawGameDetails(const Config &config, const std::string &target, bool avail
 std::string languageName(const std::string &code);
 /** A size in bytes, in the largest binary unit that keeps it at 1 or more. */
 std::string sizeLabel(uint64_t bytes);
+/** Whether an engine's games can be made in Reluva (MetaEngine::newGameNote). */
+bool canCreateGames();
 /** A folder in `root` for a game imported into it: `gameId`, or `gameId`-2, -3... when that's taken. */
 std::filesystem::path freeGameFolder(const std::filesystem::path &root, const std::string &gameId);
 

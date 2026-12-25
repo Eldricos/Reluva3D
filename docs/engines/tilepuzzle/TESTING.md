@@ -43,7 +43,8 @@ None: there are no original files. The starter game is checked by
    next one is picked. Play it again: watch the best run, then race it.
 4. In *The Temple*, walk to each side: the view follows, and stops at the
    level's edges.
-5. In the editor, make a new level (F3, N), draw a room, put in a creature
+5. Make a game with *Create Game...* in the launcher, and start it. In the
+   editor, make a new level (F3, N), draw a room, put in a creature
    and turn it, undo and redo, and copy a piece of it. Let F8 look for a
    solution, in this level and in *The Lower Halls*.
 6. Play it with F5 and win: the line at the bottom says that it can be
@@ -59,3 +60,4 @@ None: there are no original files. The starter game is checked by
 |---|---|---|---|
 | 24 December 2026 | The starter game | Linux, without a display | The title, the list of levels, playing, pausing, and the editor with each of its dialogs, in pictures taken by a script |
 | 25 December 2026 | The starter game | Linux, without a display | The new pieces, signs, going back, medals, watching and racing the best run, and *The Lower Halls*, in pictures taken by a script |
+| 25 December 2026 | The starter game, a new game | Linux, on a virtual display | *Create Game...* in the launcher, starting the new game and opening its editor; and, in pictures taken by a script, the list of problems, watching a solution and one that breaks, and F8's three endings |

@@ -155,6 +155,13 @@ public:
 
     std::vector<std::string> iconCandidates(const std::string & /*gameId*/) const override { return {"icon.png"}; }
 
+    std::string newGameNote() const override {
+        return "A new game has one empty level. Start it and choose Level Editor to build it; F1 there shows the keys.";
+    }
+    Error makeNewGame(const std::filesystem::path &dir, const std::string &title) const override {
+        return createPack(dir, title);
+    }
+
     GameplayCapabilities gameplayCapabilities(const std::string & /*gameId*/) const override {
         GameplayCapabilities caps;
         caps.actionBindings = true;

@@ -135,6 +135,10 @@ private:
     GameTarget launchTarget(const std::string &name);
     void offerImport(std::vector<ImportPlan> plans, const std::string &source);
     void drawImport();
+    // Create Game: opens it, draws it, and makes the game asked for.
+    void offerNewGame();
+    void drawNewGame();
+    void createNewGame();
     void drawMaintenance();
     void handleMaintenancePick(const std::string &path);
     enum class Pick;
@@ -374,13 +378,23 @@ private:
         kImportLibrary,
         kAddLibraryFolder,
         kDiscForAdd,
-        kSettingFile
+        kSettingFile,
+        kNewGameFolder
     } _pickFor = Pick::kAddGame;
     std::string _pickedGameTarget; // the game the folder or file being picked is for
     std::string _pickedSetting;    // kSettingFile: the setting's key, in the section _pickedGameTarget
     void pickSettingFile(const std::string &section, const GameOption &option);
     void pickPatch(Pick purpose);
     void pickExpansion(Pick purpose); // a folder: an expansion's CD or install
+
+    // The game Create Game is asking about: none when it isn't open.
+    struct NewGame {
+        const MetaEngine *engine = nullptr;
+        std::array<char, 64> title{};
+        std::filesystem::path library; // the folder its own goes in
+        std::string problem;           // why it couldn't be made
+    };
+    std::optional<NewGame> _newGame;
 
     // Importing: what was found and where it goes; then the copying, on a
     // thread of its own, and how it ended.

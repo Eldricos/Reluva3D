@@ -731,7 +731,8 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     // window makes the action group taller than the available sidebar.
     const float sidebarHeight = ImGui::GetContentRegionAvail().y;
     const float actionRow = ImGui::GetFrameHeightWithSpacing();
-    const float actionHeight = layout::actionHeight(sidebarHeight, actionRow, viewing ? 14.0f : 12.0f);
+    const float actionRows = (viewing ? 14.0f : 12.0f) + (canCreateGames() ? 1.0f : 0.0f);
+    const float actionHeight = layout::actionHeight(sidebarHeight, actionRow, actionRows);
     ImGui::BeginChild("game_actions", ImVec2(0, actionHeight), ImGuiChildFlags_None);
     const ImVec2 bsize(-1, 0);
     const bool haveSelection = _config.hasSection(_selected) && _selected != Config::kGlobalSection;
@@ -794,6 +795,12 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("Copy a game's files from its CD or an install into a folder of Reluva's,\n"
                           "only those Reluva needs; nothing is installed");
+    if (canCreateGames()) {
+        if (ImGui::Button("Create Game...", bsize))
+            offerNewGame();
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Make a game of your own, with its engine's editor");
+    }
     if (ImGui::Button("Scan for Games...", bsize))
         pickMaintenance(Pick::kScanGames);
     ImGui::EndDisabled();
@@ -881,6 +888,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     drawResumePicker(launch, busy);
     drawDiscsNeeded();
     drawImport();
+    drawNewGame();
     drawSettingsWindow();
     drawColumnSettings();
     drawCollectionsWindow();
@@ -1066,7 +1074,7 @@ void Launcher::forgetFolderFacts(const std::string &target) {
 
 bool Launcher::libraryBusy() const {
     return _importRunning || _maintenanceRunning || _moveRunning || _portableMigrationRunning || _pickState->pending ||
-           _importPlan.has_value() || _discsNeeded.has_value();
+           _importPlan.has_value() || _discsNeeded.has_value() || _newGame.has_value();
 }
 
 void Launcher::handlePickedFolder() {
@@ -1140,6 +1148,11 @@ void Launcher::handlePickedFolder() {
         // A folder of the game's own inside the one chosen.
         if (_importPlan)
             _importDest = std::filesystem::path(*folder) / _importDest.filename();
+        return;
+    }
+    if (_pickFor == Pick::kNewGameFolder) {
+        if (_newGame)
+            _newGame->library = *folder;
         return;
     }
     if (_pickFor == Pick::kImportSource) {

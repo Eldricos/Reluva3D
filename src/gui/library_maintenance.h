@@ -115,6 +115,19 @@ Error exportLibrary(const Config &config, const std::filesystem::path &destinati
 /** Merge new library entries without overwriting existing targets. */
 Error importLibrary(Config &config, const std::filesystem::path &source, size_t &added, size_t &skipped);
 
+/**
+ * A folder's name for a game with this title, safe on every system: small
+ * letters, digits and hyphens. "new-game" when nothing of it can be kept.
+ */
+std::string folderNameFor(const std::string &title);
+/**
+ * Makes a new game of an engine's (MetaEngine::makeNewGame) in `dir`, which
+ * must be empty or not there yet, and finds it there. A failure leaves
+ * nothing behind.
+ */
+Error createGame(const MetaEngine &engine, const std::filesystem::path &dir, const std::string &title,
+                 DetectedGame &made);
+
 /** The target that already has `game` in the folder `path`, or "" if none has. */
 std::string duplicateTarget(const Config &config, const DetectedGame &game, const std::string &path);
 

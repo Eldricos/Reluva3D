@@ -33,12 +33,10 @@ moves, and replays and a ghost of the best run. The editor draws, tests and save
 folder of your own (its editor changes the files it's started from), then
 use **Add Game** in the launcher on the copy.
 
-**To make a game,** make its folder, add it in the launcher the same way,
-and pick *Level Editor* on its title screen:
-
-```sh
-reluva-tool tilepuzzle new <folder> "My Game"
-```
+**To make a game,** use *Create Game...* in the launcher, start the new game,
+and pick *Level Editor* on its title screen.
+`reluva-tool tilepuzzle new <folder> "My Game"` makes one too, to be added in
+the launcher the same way.
 
 How the editor works is in [editor.md](systems/editor.md), what every tile
 does in [rules.md](systems/rules.md). To draw your own pictures, see

@@ -229,6 +229,8 @@ render check and troubleshooting.
   game's patches and expansions as they're copied. If the source offers
   more than one supported language for the game, **Language** lets you
   pick the edition to import.
+- **Create Game...** makes a new game of your own, for an engine that has an
+  editor: [Tile Puzzle](docs/engines/tilepuzzle/README.md).
 - **Start** (or a double-click) plays the selected game. Settings for the
   selected game, where an engine has them, are shown below the buttons.
 - **Keys** in the list: Enter starts the selected game, Delete asks
@@ -350,7 +352,8 @@ In it:
   every game, each engine's games, and each game).
 - **`games/<name>/`:** each game's own files: its settings, saved games,
   screenshots and downloads.
-- **`library/`:** games copied by *Import Game...*.
+- **`library/`:** games copied by *Import Game...*, and those you make with
+  *Create Game...*.
 - **`reluva.log`:** Reluva's messages (errors, warnings, what an engine
   reports), also written to the console; the run before's is kept as
   `reluva-previous.log`. Send it with a problem report.

@@ -26,7 +26,6 @@ What the engine doesn't do yet:
   or creature, nor its own colours: all it draws is in the 16 of
   [the palette](formats/tiles.md#the-palette).
 - There's no saving in the middle of a level.
-- A new game's folder is made with `reluva-tool`, not from the launcher.
 
 ## Additions outside the game
 

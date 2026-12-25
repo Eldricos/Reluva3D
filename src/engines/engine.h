@@ -230,6 +230,20 @@ public:
         message = "not a file Reluva can use for this game";
         return false;
     }
+    /**
+     * For an engine whose games can be made in Reluva: what a new one
+     * starts as and how to go on from there, in a sentence or two for the
+     * person making it. The launcher offers Create Game then; empty when
+     * there's no making games.
+     */
+    virtual std::string newGameNote() const { return {}; }
+    /**
+     * Makes a new game called `title` in `dir`, which is empty or not there
+     * yet: one that detect() finds, ready to be played and gone on with.
+     */
+    virtual Error makeNewGame(const std::filesystem::path & /*dir*/, const std::string & /*title*/) const {
+        return Error::fail("This engine's games can't be made in Reluva");
+    }
     /** Declare only capabilities verified for this game and its supported modes. */
     virtual GameplayCapabilities gameplayCapabilities(const std::string &gameId) const {
         (void)gameId;

@@ -242,11 +242,13 @@ reluva_add_tests(devtools
 reluva_add_tests(gui
     SOURCES ${PROJECT_SOURCE_DIR}/tests/gui/binding_capture.cpp
         ${PROJECT_SOURCE_DIR}/tests/gui/labels.cpp
+        ${PROJECT_SOURCE_DIR}/tests/gui/library_create.cpp
         ${PROJECT_SOURCE_DIR}/tests/gui/library_maintenance.cpp
         ${PROJECT_SOURCE_DIR}/tests/gui/library_move.cpp
         ${PROJECT_SOURCE_DIR}/tests/gui/library_scan.cpp
         ${PROJECT_SOURCE_DIR}/tests/gui/library_view.cpp
-    TOPICS unit.binding_capture unit.labels unit.library_maintenance unit.library_move unit.library_scan unit.library_view)
+    TOPICS unit.binding_capture unit.labels unit.library_create unit.library_maintenance unit.library_move
+        unit.library_scan unit.library_view)
 reluva_finish_tests()
 if(RELUVA_BUILD_TESTS)
     target_link_libraries(reluva-tests PRIVATE reluva_test_runs reluva_gui)

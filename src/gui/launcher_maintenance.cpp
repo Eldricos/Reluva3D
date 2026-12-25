@@ -6,6 +6,7 @@
 #include "backends/platform/sdl3/sdl_system.h"
 #include "common/developer.h"
 #include "common/log.h"
+#include "common/text.h"
 #include "engines/registry.h"
 #include "gui/desktop_integration.h"
 #include "gui/library_layout.h"
@@ -491,6 +492,12 @@ std::filesystem::path freeGameFolder(const std::filesystem::path &root, const st
     for (int n = 2; std::filesystem::exists(dest, ec); ++n)
         dest = root / (gameId + "-" + std::to_string(n));
     return dest;
+}
+
+bool canCreateGames() {
+    const auto &engines = allEngines();
+    return std::any_of(engines.begin(), engines.end(),
+                       [](const MetaEngine *engine) { return !engine->newGameNote().empty(); });
 }
 
 } // namespace launcher_parts
@@ -1501,6 +1508,92 @@ void Launcher::drawImport() {
         }
     }
     ImGui::EndPopup();
+}
+
+void Launcher::offerNewGame() {
+    NewGame game;
+    game.library = _defaultLibrary.empty() ? _libraryDir : std::filesystem::path(_defaultLibrary);
+    for (const MetaEngine *engine : allEngines())
+        if (!game.engine && !engine->newGameNote().empty())
+            game.engine = engine;
+    _newGame = std::move(game);
+}
+
+void Launcher::drawNewGame() {
+    if (!_newGame)
+        return;
+    if (!ImGui::IsPopupOpen("Create Game"))
+        ImGui::OpenPopup("Create Game");
+    ImGui::SetNextWindowSize(ImVec2(ImGui::GetMainViewport()->WorkSize.x * 0.6f, 0));
+    if (!ImGui::BeginPopupModal("Create Game", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        return;
+    NewGame &game = *_newGame;
+    ImGui::BeginDisabled(_pickState->pending);
+    ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * 0.8f);
+    if (ImGui::BeginCombo("Kind of Game", game.engine->name())) {
+        for (const MetaEngine *engine : allEngines())
+            if (!engine->newGameNote().empty() && ImGui::Selectable(engine->name(), engine == game.engine))
+                game.engine = engine;
+        ImGui::EndCombo();
+    }
+    if (ImGui::IsWindowAppearing())
+        ImGui::SetKeyboardFocusHere();
+    bool create = ImGui::InputTextWithHint("Title", "What the game is called", game.title.data(), game.title.size(),
+                                           ImGuiInputTextFlags_EnterReturnsTrue);
+    if (ImGui::BeginCombo("Library Folder", game.library.string().c_str())) {
+        for (const auto &folder : _libraryFolders)
+            if (ImGui::Selectable(folder.c_str(), maintenance::sameFolder(folder, game.library)))
+                game.library = folder;
+        ImGui::EndCombo();
+    }
+    ImGui::PopItemWidth();
+    ImGui::Spacing();
+    const std::string title = text::trim(game.title.data());
+    ImGui::TextDisabled("Its folder:");
+    ImGui::TextWrapped("%s", freeGameFolder(game.library, maintenance::folderNameFor(title)).string().c_str());
+    ImGui::Spacing();
+    ImGui::TextWrapped("%s", game.engine->newGameNote().c_str());
+    if (!game.problem.empty()) {
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.5f, 0.4f, 1));
+        ImGui::TextWrapped("%s", game.problem.c_str());
+        ImGui::PopStyleColor();
+    }
+    ImGui::Spacing();
+    ImGui::BeginDisabled(title.empty());
+    create |= ImGui::Button("Create");
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    if (ImGui::Button("Change Folder..."))
+        openFolderDialog(Pick::kNewGameFolder);
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    const bool cancel = ImGui::Button("Cancel");
+    if (create && !title.empty())
+        createNewGame();
+    if (cancel)
+        _newGame.reset();
+    if (!_newGame)
+        ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
+}
+
+void Launcher::createNewGame() {
+    const MetaEngine &engine = *_newGame->engine;
+    const std::string title = text::trim(_newGame->title.data());
+    const std::filesystem::path dir = freeGameFolder(_newGame->library, maintenance::folderNameFor(title));
+    DetectedGame made;
+    if (Error err = maintenance::createGame(engine, dir, title, made)) {
+        _newGame->problem = err.message;
+        return;
+    }
+    // It isn't marked as Reluva's own folder: what's in it will be the
+    // player's work, which removing the game must never delete.
+    addGame(made, dir.string());
+    if (maintenance::sameFolder(_config.get(_selected, "path"), dir))
+        _status = "Created " + title + ". " + engine.newGameNote();
+    else
+        _status += ". The new game is in " + dir.string() + ": add it with Add Game.";
+    _newGame.reset();
 }
 
 void Launcher::startImport() {
