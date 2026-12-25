@@ -161,7 +161,9 @@ its shots there.
     environment animation and other detail (`MakeRecs`) above 250 and
     350 million cycles a second. Counting instructions, which don't move
     during a Sleep, it would find nearly nothing, so our RDTSC reads a
-    1 GHz counter going by the process's clock (`Cpu::timeStamp`).
+    counter going by the process's clock (`Cpu::timeStamp`), at 1 GHz
+    unless the *Processor* or *Processor Clock (MHz)* setting gives
+    another ([options](options.md#in-reluva)).
   - "We did it!" offers Next Mission, Instant Replay! and Return to HQ, and
     the game saves on its own: `HighSpace  M1010` (the furthest mission
     any Adventure has finished, which Single Missions now offers) and

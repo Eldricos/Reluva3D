@@ -54,9 +54,11 @@ hardware.
   relies on `Flip` waiting for the display. Ours paces flips to a 60 Hz
   display whatever the real one runs at.
 - **The processor's speed** as the game measures it
-  (`DDCaps::CalcProcSpeed`, RDTSC across a `Sleep`) reads as 1 GHz, so it
-  recommends full detail (shadows, environment animation) where a period
-  machine might not.
+  (`DDCaps::CalcProcSpeed`, RDTSC across a `Sleep`) reads as the clock
+  the *Processor* and *Processor Clock (MHz)* settings give, 1 GHz unless
+  either is set ([options](systems/options.md#in-reluva)), so by default
+  it recommends full detail (shadows, environment animation) where a
+  period machine might not.
 
 ### Starting and leaving
 
