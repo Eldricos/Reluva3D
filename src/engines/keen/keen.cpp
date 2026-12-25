@@ -78,7 +78,7 @@ public:
         }
         try {
             vorticons::play(game, slot);
-        } catch (const vorticons::GameLeft &) {
+        } catch (const GameLeft &) {
             return Error::success();
         }
     }
@@ -179,7 +179,7 @@ public:
     std::vector<SavedGameInfo> savedGames(const GameTarget &target) const override { return listSaves(target); }
 
     std::vector<InputAction> inputActions(const std::string &gameId) const override {
-        return playedEpisode(gameId) ? vorticons::controlActions() : std::vector<InputAction>{};
+        return playedEpisode(gameId) ? actionsOf(vorticons::controlKeys()) : std::vector<InputAction>{};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

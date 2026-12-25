@@ -34,6 +34,7 @@ namespace {
 
 using namespace reluva;
 using namespace reluva::keen::vorticons;
+using reluva::keen::GameLeft;
 using reluva::keen::keyNamed;
 
 // Where each episode's program has what an object or a thing does, which is
@@ -448,8 +449,8 @@ int cmdRecord(int argc, char **argv) {
     PlayedSystem system;
     // The game's own keys, as in the original, and not the launcher's.
     std::map<std::string, std::string> settings;
-    for (const input::Action &action : controlActions())
-        if (!actionKey(action.id))
+    for (const auto &[action, scanCode] : controlKeys())
+        if (!scanCode)
             settings["binding." + action.context + "." + action.id] = "";
     Console console(system, settings, data.sounds, [](bool) { return true; });
     Game game(data, console, Random(data.program.randomTables(), uint8_t(seed)), argv[2], {});

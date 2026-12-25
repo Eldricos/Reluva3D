@@ -10,6 +10,7 @@ reluva_add_engine(keen
         dos_screen.cpp
         files.cpp
         keen.cpp
+        keyboard.cpp
         picture.cpp
         releases.cpp
         rlew.cpp

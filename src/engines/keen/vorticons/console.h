@@ -8,8 +8,8 @@
 // docs/engines/keen/systems/vorticons-steps.md.
 
 #include "audio/mixer.h"
-#include "common/input_actions.h"
 #include "common/system.h"
+#include "engines/keen/keyboard.h"
 #include "engines/keen/vorticons/page.h"
 #include "engines/keen/vorticons/sounds.h"
 
@@ -19,13 +19,9 @@
 #include <map>
 #include <memory>
 #include <string>
-#include <string_view>
 #include <vector>
 
 namespace reluva::keen::vorticons {
-
-/** Thrown when the player leaves the game, wherever it waits; the engine's run() catches it. */
-struct GameLeft {};
 
 /** What the player wants, as the keys or a joystick have it. */
 struct Controls {
@@ -41,36 +37,6 @@ struct Controls {
     /** -1 for any direction upwards, 1 for any downwards; else 0. */
     int upOrDown() const { return direction == 7 || direction <= 1 ? -1 : direction >= 3 && direction <= 5 ? 1 : 0; }
 };
-
-/** A PC keyboard's numbers for its keys (its scan codes), those that the games ask for. */
-namespace scan {
-constexpr uint8_t kEscape = 0x01;
-constexpr uint8_t kBackspace = 0x0e;
-constexpr uint8_t kTab = 0x0f;
-constexpr uint8_t kT = 0x14;
-constexpr uint8_t kO = 0x18;
-constexpr uint8_t kEnter = 0x1c;
-constexpr uint8_t kCtrl = 0x1d;
-constexpr uint8_t kD = 0x20;
-constexpr uint8_t kG = 0x22;
-constexpr uint8_t kLeftShift = 0x2a;
-constexpr uint8_t kC = 0x2e;
-constexpr uint8_t kAlt = 0x38;
-constexpr uint8_t kSpace = 0x39;
-constexpr uint8_t kF1 = 0x3b;
-constexpr uint8_t kF2 = 0x3c;
-constexpr uint8_t kF3 = 0x3d;
-constexpr uint8_t kF4 = 0x3e;
-constexpr uint8_t kF5 = 0x3f;
-constexpr uint8_t kHome = 0x47;
-constexpr uint8_t kUp = 0x48;
-constexpr uint8_t kPageUp = 0x49;
-constexpr uint8_t kLeft = 0x4b;
-constexpr uint8_t kRight = 0x4d;
-constexpr uint8_t kEnd = 0x4f;
-constexpr uint8_t kDown = 0x50;
-constexpr uint8_t kPageDown = 0x51;
-} // namespace scan
 
 /** What the monitor makes of the colours. */
 enum class Light {
@@ -130,17 +96,17 @@ public:
     /** The player's controls now. */
     Controls controls();
     /** Whether a key is down, until clearKeys(). */
-    bool held(uint8_t scanCode) const { return _held[scanCode]; }
+    bool held(uint8_t scanCode) const { return _keyboard.held(scanCode); }
     /** The last key pressed, 0 after clearKeys(). */
-    uint8_t lastKey() const { return _last & 0x7f; }
+    uint8_t lastKey() const { return _keyboard.last(); }
     /** The character of a key pressed and not yet taken, 1 for one without, or 0 if there's none. */
-    char keyWaiting() const;
+    char keyWaiting() const { return _keyboard.waiting(); }
     /** Takes it. */
-    void takeKey() { _last &= 0x7f; }
+    void takeKey() { _keyboard.take(); }
     /** While the player types, a key is only its own, whatever the launcher has it do. */
-    void setTyping(bool on) { _typing = on; }
+    void setTyping(bool on) { _keyboard.setTyping(on); }
     /** Forgets every key. */
-    void clearKeys();
+    void clearKeys() { _keyboard.clear(); }
     /** What the player chose in the game's own window, besides the launcher's controls. */
     ///@{
     const KeyChoice &keyChoice() const { return _choice; }
@@ -185,36 +151,14 @@ public:
 
 private:
     uint64_t ticksNow() const;
-    void waitUntil(uint64_t ms);
-    void poll();
-    void keyEvent(const Event &event);
-    void press(uint8_t scanCode, bool down);
-    /** @param typed Whether a key has just been typed, which then isn't an action's. */
-    void readActions(bool typed);
-    void readPads();
-    bool acting(std::string_view action) const;
 
     System &_sys;
-    std::function<bool(bool)> _quit;
+    Keyboard _keyboard;
     std::function<int()> _pace;
 
     uint64_t _clockStart = 0; // the ticks at which the game's clock was 0
     uint32_t _lastStep = 0;
 
-    input::Resolver _resolver;
-    std::vector<std::string> _bound; // every input that's bound to an action
-    /** One of the launcher's controls, as it was when an input last changed. */
-    struct ActionState {
-        std::string id;
-        uint8_t scanCode; // the key it presses, or 0
-        bool down = false;
-    };
-    std::vector<ActionState> _actions;
-    std::array<bool, 2> _hasPad = {};
-    uint64_t _nextPads = 0; // when they're read again, in milliseconds
-    std::array<bool, 128> _held = {};
-    uint8_t _last = 0; // the scan code, with 0x80 until it's taken
-    bool _typing = false;
     KeyChoice _choice = kDefaultKeys;
 
     // The sound playing, by the time: the same whether anything is heard or not.
@@ -236,20 +180,6 @@ private:
 };
 
 /** The launcher's Game Controls for episodes 1 to 3 (keys.cpp). */
-std::vector<input::Action> controlActions();
-
-/** The key that an action of theirs presses; 0 for a direction or a button. */
-uint8_t actionKey(const std::string &action);
-
-/** A key's scan code by its number in events; 0 for one that an old keyboard hasn't got. */
-uint8_t scanCode(uint32_t key);
-
-/** What the games' own table has for a key: its character in lower case, 1 for a key without, or 0. */
-char keyCharacter(uint8_t scanCode);
-
-/** A letter as a capital; anything else as it is. */
-constexpr char upperCase(char c) {
-    return c >= 'a' && c <= 'z' ? char(c - 'a' + 'A') : c;
-}
+std::vector<ControlKey> controlKeys();
 
 } // namespace reluva::keen::vorticons
