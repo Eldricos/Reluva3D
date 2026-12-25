@@ -15,7 +15,8 @@ for the cache's blocks is [jit.md](jit.md). 16-bit code runs on
   instructions, `XADD`, `CMPXCHG` and the Pentium's `CMPXCHG8B` (a `lock`
   prefix is taken and changes nothing: threads switch only between
   instructions), the Pentium Pro's `CMOVcc`, `CPUID` (it reports a
-  Pentium; see below) and the FS segment
+  Pentium, or a [profile's](cpu-profiles.md) processor; see below) and
+  the FS segment
   (Windows' thread information block). The segment registers hold their
   selectors and are pushed, popped and moved, but the model is flat. Its memory is one flat arena from
   address 0 whose first page faults, so null pointers are caught. Faults
@@ -73,7 +74,11 @@ for the cache's blocks is [jit.md](jit.md). 16-bit code runs on
   stamp counter and CMPXCHG8B. It doesn't report CMOV, which that
   Pentium hadn't, though the processor runs it. It reports MMX (EDX bit 23) only when
   `Cpu::reportMmx` is set (off by default), so programs keep their
-  non-MMX paths unless asked.
+  non-MMX paths unless asked. It gives every leaf but 0 as leaf 1, `ECX`
+  not read. With `Cpu::cpuProfile` set it reports that processor
+  instead, `reportMmx` not looked at
+  ([the profiles](cpu-profiles.md)). In the cache's blocks, it's the
+  interpreter's code that runs it.
 - **The first page** faults, but a program that reads low memory to tell
   Windows 95 from NT can be let do so (`Cpu::readableFirstPage`), as
   Windows 95 and 98 allow: its reads give 0, its writes still fault. A
@@ -127,7 +132,8 @@ They also cover the FS and operand-size (66) prefixes. Everything else
 runs from its bytes as before (`Cpu::execute`). Those that can't go
 elsewhere and whose length is plain (the other x87 instructions, NOT,
 NEG, MUL, DIV and IDIV, REP string operations) do so without ending their
-block. RDTSC ends its block, as it reads the instruction count (below).
+block. RDTSC ends its block, as it reads the instruction count
+(`Cpu::timeStamp`, unless a host counts by the clock: [windows.md](windows.md#the-processor)).
 
 The processor's memory is one block from the system, `Cpu::Memory`: a
 `std::vector` with `PageAllocator`, which takes it from `mmap` or
@@ -225,6 +231,10 @@ was decoded (the test of it in `common.unit.x86_more` has the jump).
   from Intel's reference: the saturation edges, shifts past the width,
   packs and unpacks, the memory forms, the aliasing with the x87, the
   thread context, and CPUID's MMX bit.
+- `tests/common/cpu_profiles.cpp` (`common.unit.cpu_profiles`) pins
+  CPUID's leaves without a profile, interpreted, in the cache and in its
+  native code, and checks each profile's
+  ([cpu-profiles.md](cpu-profiles.md#sources-and-checks)).
 
 ## Used by
 

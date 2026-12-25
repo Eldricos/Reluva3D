@@ -8,6 +8,7 @@
 // (Win32Process::trackEvent). Host threads (win32_threads.cpp) put
 // stand-ins of their own in place of these.
 
+#include "emulation/x86/cpu_profile.h"
 #include "emulation/x86/win32.h"
 
 #include <algorithm>
@@ -348,7 +349,10 @@ void Win32Process::addSystemStandIns() {
         return 0u;
     });
 
-    // A Pentium II-class single processor, 4 KB pages.
+    // One processor, 4 KB pages. Without a profile its level is 6 (the
+    // Pentium Pro's and II's family) whatever CPUID says; with one, it's its
+    // family and the revision its model and stepping, as Microsoft's
+    // SYSTEM_INFO page has a 586's (docs/common/x86/cpu-profiles.md).
     stdcall(k, "GetSystemInfo", 1, [](Cpu &c) {
         const uint32_t p = c.arg(0);
         if (!c.valid(p, 36))
@@ -361,7 +365,12 @@ void Win32Process::addSystemStandIns() {
         c.write32(p + 20, 1);          // dwNumberOfProcessors
         c.write32(p + 24, 586);        // dwProcessorType: PROCESSOR_INTEL_PENTIUM
         c.write32(p + 28, 0x10000);    // dwAllocationGranularity
-        c.write16(p + 32, 6);          // wProcessorLevel
+        if (const CpuProfile *cpu = c.cpuProfile) {
+            c.write16(p + 32, uint16_t(cpu->family()));                       // wProcessorLevel
+            c.write16(p + 34, uint16_t(cpu->model() << 8 | cpu->stepping())); // wProcessorRevision
+        } else {
+            c.write16(p + 32, 6);
+        }
         return 0u;
     });
     // 256 MB of memory, as much free as the process's memory has.

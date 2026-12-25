@@ -1,0 +1,249 @@
+# The x86 processor's profiles
+
+## What it is
+
+`src/emulation/x86/cpu_profile.{h,cpp}`: processors of the time a hosted
+program can be told it runs on. Each `x86::CpuProfile` holds the leaves
+its `CPUID` answers, cut down to the features Reluva's
+[processor](cpu.md) runs, and the clock it's taken to run at.
+`x86::cpuProfiles()` lists them in the order a list offers them, and
+`x86::findCpuProfile(id)` finds one by the `cpu` setting's value; it
+finds none for `legacy` (`x86::kLegacyCpu`) or an id no profile has.
+
+`Win32Process::setCpuProfile(profile, mhz)` gives the program one: it
+sets `Cpu::cpuProfile`, which `CPUID`, `GetSystemInfo` and
+`IsProcessorFeaturePresent` read when they run, writes the registry's
+key for the processor, and sets the clock
+[`timeStampFromClock`](windows.md#the-processor)
+counts at: the profile's, or `mhz` where that isn't 0.
+
+**Without a profile** (`legacy`, the default) every answer is the one
+Reluva has always given: `CPUID` as [cpu.md](cpu.md#what-reluva-supports)
+has it, `GetSystemInfo` and `IsProcessorFeaturePresent` as
+[windows.md](windows.md) has them, no key for the processor, and
+`timeStampFromClock` at 1000 MHz. Records of the engine tests hash guest
+memory, native addresses and instruction counts, so that's kept exactly:
+`setCpuProfile` adds no native function, takes no memory, and writes none
+of the program's. With a null profile, `mhz` sets only the clock
+`timeStampFromClock` counts at.
+
+## What Reluva supports
+
+### The profiles
+
+| `id` | Name | Vendor | Family, model, stepping | Clock (MHz) | Leaf 1's EDX | More leaves | Confidence |
+|---|---|---|---|---|---|---|---|
+| `pentium` | Pentium | GenuineIntel | 5, 2, 12 (0x52c: stepping cC0) | 133 | 0x00000111: FPU, TSC, CX8 | none | published |
+| `pentium-mmx` | Pentium MMX | GenuineIntel | 5, 4, 3 (0x543: stepping xB1) | 200 | 0x00800111: and MMX | none | published |
+| `pentium-pro` | Pentium Pro | GenuineIntel | 6, 1, 9 (0x619: stepping sB1, 256 KB of L2) | 200 | 0x00008111: FPU, TSC, CX8, CMOV | leaf 2 | published |
+| `pentium-ii` | Pentium II | GenuineIntel | 6, 3, 4 (0x634: model 3, stepping C1, 512 KB of L2) | 266 | 0x00808111: and MMX | leaf 2 | published |
+| `k6` | AMD-K6 | AuthenticAMD | 5, 6, 2 (0x562) | 233 | 0x00800111: FPU, TSC, CX8, MMX | 0x80000000 to 0x80000005 | published; the stepping guessed |
+
+- **Signatures and clocks.** Each family and model is in AP-485's Table 3
+  and each stepping in the specification update for its part: Intel's
+  242480-041 lists the Pentium's cC0 at 133 MHz and the Pentium MMX's xB1
+  at 166, 200 and 233; 242689-035 the Pentium Pro's sB1 at 180 and 200, with
+  256 KB of L2 among others; 243337-022 the Pentium II's C1 (model 3) at
+  233, 266 and 300. AMD's Table 23 gives the K6's signature as 0x56X,
+  its data sheet (20695H) the X as the stepping, and neither a value:
+  2 is a guess *(guessed)*. The data sheet's model 6 parts run at 166,
+  200 and 233 MHz. Which listed clock each profile takes is Reluva's
+  choice.
+- **`pentium-mmx`** answers leaves 0 and 1 as the default does with
+  `Cpu::reportMmx`, the signature included. The default answers every
+  other leaf as leaf 1; the profile answers them by
+  [Intel's rule](#leaves-it-hasnt).
+- **Leaf 2** of the Pentium Pro and Pentium II are AP-485's Tables 8 and
+  9, its examples for exactly those parts: EAX 0x03020101 (one pass,
+  then TLB descriptors 01h, 02h and 03h), EBX and ECX 0, EDX 0x06040a42
+  (TLB 04h, an 8 KB instruction cache 06h, an 8 KB data cache 0Ah, 256 KB
+  of L2 42h) and 0x0c040843 (16 KB caches 0Ch and 08h, 512 KB of L2 43h).
+- **The K6's extended leaves** are AMD's Table 23, model 6: 0x80000000
+  gives 0x80000005; 0x80000001 the signature 0x66X (the same stepping)
+  and the extended features; 0x80000002 to 0x80000004 the name, "AMD-K6tm
+  w/ multimedia extensions"; 0x80000005 EBX 0x02800140, ECX and EDX
+  0x20020220, the L1 caches and TLBs. Its EAX, reserved, is 0.
+- **Reserved registers** are 0: leaf 1's EBX and ECX on every profile,
+  and the K6's reserved ones. AMD's rev. 3.13 says its reserved bits read
+  as zero; AP-485 calls Intel's "Intel reserved" and gives no value
+  *(guessed)*.
+- **`ECX` isn't read:** no leaf of these processors has subleaves.
+  `Cpu::reportMmx` isn't looked at under a profile.
+
+### Leaves it hasn't
+
+- **Intel's**, before the Pentium 4, take bit 31 of `EAX` as clear, and
+  give a leaf above the highest basic one that one's data (Intel SDM
+  vol. 1, 21.1.3). So 0x80000000 is answered as leaf 0: its `EAX` (1 or
+  2) says there are no extended leaves, and AP-485's rule that bit 31 of
+  `EAX` is clear beyond the highest leaf holds. Leaf 3, or 0x80000004, is
+  the Pentium's leaf 1 and the Pentium Pro's leaf 2.
+- **AMD's** give zero in all four registers: AMD 20734 rev. 3.13, 2.1,
+  which says so for a leaf above the highest standard or extended one.
+  So the K6's leaf 2 (leaf 0 gives 1) and 0x80000006 (which Table 23
+  calls undefined on model 6) are zero.
+
+### Only the features that run
+
+A profile reports only what Reluva's processor runs, `kImplementedFeatures`:
+
+- **FPU** (bit 0): the x87 unit;
+- **TSC** (bit 4): `RDTSC`;
+- **CX8** (bit 8): `CMPXCHG8B`;
+- **CMOV** (bit 15): `CMOVcc`, and with the FPU's bit `FCMOVcc` and
+  `FCOMI`, as AP-485's Table 5 defines it;
+- **MMX** (bit 23): the Pentium MMX's instructions.
+
+Intel's SDM places each where the profiles have it: `RDTSC` and
+`CMPXCHG8B` from the Pentium on, MMX in the Pentium with MMX technology
+and the Pentium II, `CMOVcc` and `FCMOVcc` in the P6 family (the Pentium
+Pro and II). The K6's are AMD's Table 23 values, 0x008001bf in leaf 1 and
+0x008005bf in 0x80000001, less what's left out.
+
+Left out are the bits a real part reports for what this processor hasn't:
+
+- what an operating system uses (Table 5's VME, DE, PSE, MSR, PAE, MCE,
+  APIC, MTRR, PGE, MCA, PAT, PSE-36), which no Windows program can use
+  itself, and whose instructions (`RDMSR`, `WRMSR`) aren't implemented;
+- SEP, `SYSENTER`: the Pentium Pro reports it but AP-485 (3.5) says it
+  isn't to be used on that model, and it isn't implemented;
+- the K6's SYSCALL (its extended bit 10);
+- FXSR, `FXSAVE`: the SDM has it come with the Pentium II family, and
+  AP-485 added the bit to Table 5 in the revision that added the Pentium
+  II's model 5. Whether model 3 reports it isn't known here; if it does,
+  it's left out too *(inferred)*.
+
+The Intel documents read give the bits' meanings, not each part's leaf
+1 value, so which of these each Intel part reports isn't listed here. A test runs
+an instruction for every bit each profile reports
+([checks](#sources-and-checks)).
+
+### What Windows says
+
+- **`GetSystemInfo`** (and `GetNativeSystemInfo`, the same function):
+  `wProcessorLevel` is the family and `wProcessorRevision` the model in
+  its high byte and the stepping in its low one, as Microsoft's
+  `SYSTEM_INFO` page has it for an "Intel Pentium, Cyrix, or NextGen
+  586". That the Pentium Pro's, the Pentium II's and the K6's take the
+  same form *(inferred)*: the page's other forms are the 386's and the
+  486's, made before `CPUID`. The page says the level is "defined by the
+  CPU vendor"; that's the family `CPUID` gives *(inferred)*.
+  `dwProcessorType` stays 586, `PROCESSOR_INTEL_PENTIUM`, the page's only
+  value for x86 processors after the 486 *(inferred)*. The rest is as
+  without a profile. Without one, the level is 6 and the revision 0.
+- **`IsProcessorFeaturePresent`** (Windows XP's calls, `provideXpCalls`),
+  by Microsoft's `PF_` values:
+  - 1, the x87 emulated: the FPU bit clear;
+  - 2, `CMPXCHG8B`: CX8; 3, MMX; 8, `RDTSC`: TSC;
+  - 6, SSE (bit 25), 7, 3DNow! (extended bit 31), 10, SSE2 (bit 26): no
+    profile has them yet;
+  - 0, the Pentium's floating-point precision erratum: 0, as the x87
+    here divides correctly; 9 (PAE) and 12 (data execution prevention)
+    are the system's, and 0; anything else 0.
+
+  The default gives 1 for 2 and 8, `reportMmx` for 3, and 0 for the rest,
+  which is what a profile with the default's bits gives.
+- **The registry.** `HKEY_LOCAL_MACHINE\HARDWARE\DESCRIPTION\System\CentralProcessor\0`
+  holds, with a profile:
+  - `~MHz`, a `REG_DWORD`: the clock, the one asked for if one was;
+  - `VendorIdentifier`: leaf 0's vendor, "GenuineIntel";
+  - `Identifier`: "x86 Family 6 Model 3 Stepping 4";
+  - `ProcessorNameString`: the `CPUID` name, only for a profile that has
+    one (the K6).
+
+  Microsoft documents `HARDWARE\DESCRIPTION` as where the hardware
+  recognizer's data on the processors goes, made again at each start.
+  The values' names and forms aren't on a Microsoft page found: they're
+  those of the exports Windows users post on Microsoft's Q&A, where a
+  64-bit Windows writes "Intel64 Family 6 Model 42 Stepping 7"; "x86" for
+  32-bit Windows is Microsoft's name for that architecture in
+  `SYSTEM_INFO` *(guessed)*. The key's other values (`FeatureSet`,
+  `Configuration Data`, the microcode's `Update Signature`) aren't
+  written. Windows 95 to Me may keep it otherwise; that's for the Windows
+  version profile. Without a profile, there's no `HARDWARE` key at all.
+- **What doesn't follow the profile:** `QueryPerformanceFrequency`
+  (1,000,000) and its counter, `GlobalMemoryStatus`, and Direct3D's
+  devices, which list the same under any profile
+  (`src/emulation/x86/directx/d3d5.cpp`). `IsProcessorFeaturePresent`
+  is one of Windows XP's calls: a process without them hasn't got it,
+  profile or none.
+
+### The clock
+
+[`timeStampFromClock`](windows.md#the-processor)
+counts `cpuMhz()` × 1000 a millisecond: the profile's clock, the one
+asked for, or 1000 without either. It reads the clock each time `RDTSC`
+runs, so it and `setCpuProfile` can come in either order. Without
+`timeStampFromClock`, `RDTSC` counts the instructions run, profile or
+none. The SDM has the P6 family's counter go up once a processor clock
+(vol. 3B, 20.17), which a count by milliseconds stands in for; AP-485
+asks programs to measure the clock that way, not to assume one from the
+family.
+
+### Processors not offered yet
+
+A profile is offered only when everything it reports runs. These need
+more of the processor first:
+
+| Processor | Needs |
+|---|---|
+| Pentium II models 5 and 6, Celeron | `FXSAVE` and `FXRSTOR` (FXSR) *(inferred)* |
+| Pentium III | SSE (SDM vol. 1, 2.1), and FXSR *(inferred)* |
+| Pentium 4 | SSE2 (SDM vol. 1, 2.1), besides the Pentium III's |
+| AMD-K6-2, K6-III | 3DNow! (extended bit 31): AMD's Table 23 |
+| Athlon, Duron | 3DNow! and its extensions, AMD's MMX additions (extended bits 31, 30, 22); FXSR from model 2: AMD's Table 22 |
+| Athlon 64 | SSE, SSE2 and FXSR, besides the Athlon's *(inferred)* |
+
+## Sources and checks
+
+- **Where the facts come from:**
+  - Intel's *AP-485: Intel Processor Identification and the CPUID
+    Instruction*, order 241618, revisions -011 (December 1998: Tables 3,
+    5, 8 and 9, section 3.5) and -036 (August 2009);
+  - Intel's *Software Developer's Manual*, 253665-093US (vol. 1: 2.1,
+    21.1.3, 10.5, chapter 9's MMX), 253666-093US (vol. 2A: `CPUID`,
+    `CMOVcc`, `CMPXCHG8B`, `FCMOVcc`) and the combined volumes (vol. 3A
+    2.8.9 and vol. 3B 20.17 on `RDTSC`);
+  - Intel's specification updates: the Pentium's (242480-041), the
+    Pentium Pro's (242689-035), the Pentium II's (243337-022);
+  - AMD's *AMD Processor Recognition*, 20734 revision R (June 2000:
+    Tables 22 and 23) and 3.13 (December 2005: 2.1), and the AMD-K6's
+    data sheet (20695H/0, March 1998);
+  - Microsoft's pages on `SYSTEM_INFO`, `IsProcessorFeaturePresent`, and
+    Windows Server 2003's `HARDWARE\DESCRIPTION`, on learn.microsoft.com.
+- **How it's checked:** `tests/common/cpu_profiles.cpp`
+  (`common.unit.cpu_profiles`):
+  - **The default, pinned:** `CPUID`'s leaves 0, 1 to 4, 0x80000000,
+    0x80000001, 0x80000004 and 0xffffffff with three values of `ECX`,
+    with and without `reportMmx`, interpreted, by the cache and by its
+    native code, each counted as one instruction; `GetSystemInfo`'s 36
+    bytes; `IsProcessorFeaturePresent` 0 to 24 with and without MMX; no
+    `HARDWARE` key; `RDTSC` counting instructions, and
+    `timeStampFromClock`'s count at 0, 5 and 6 ms, within a millisecond,
+    held at its end, and past 32 bits.
+  - **Each profile:** its list and ids; every leaf, typed from the
+    sources, with `ECX` and `reportMmx` set either way; the leaves it
+    hasn't; its vendor, identifier and name; that it reports only
+    `kImplementedFeatures`, and an instruction run for each bit it
+    reports (`FLD1`, `RDTSC`, `CMPXCHG8B`, `CMOVE` with `FCMOVB` and
+    `FCOMI`, `PADDB` with `EMMS`), as the default's are in
+    `common.unit.x86`; `GetSystemInfo`, `GetNativeSystemInfo`,
+    `IsProcessorFeaturePresent` and the registry's values as the program
+    reads them.
+  - **The clock:** `RDTSC` at the profile's clock and at one asked for,
+    with `setCpuProfile` before and after `timeStampFromClock`; a clock
+    with no profile.
+  - **Nothing added:** with `setCpuProfile` (a profile or none), the
+    next function provided gets the address it would have without, before
+    and after Windows XP's calls; the memory free and every byte of
+    memory are the same.
+- **Confidence:** published unless marked.
+
+## Used by
+
+No engine sets a profile yet: each host's program is told what it is
+without one. The Need for Speed host has its own `GetSystemInfo` and
+`IsProcessorFeaturePresent`, and counts `RDTSC` at its own 300 MHz
+(`src/engines/nfs/host/game_host.cpp`; why, in
+[NFS III's plan](../../engines/nfs/games/nfs3/PLAN.md)), which
+`setCpuProfile` doesn't change.

@@ -4,6 +4,7 @@
 #include "emulation/x86/cpu.h"
 
 #include "common/log.h"
+#include "emulation/x86/cpu_profile.h"
 #include "emulation/x86/jit.h"
 
 #include <algorithm>
@@ -639,9 +640,15 @@ void Cpu::twoByte() {
         reg[EDX] = uint32_t(t >> 32);
         return;
     }
-    case 0xa2: { // CPUID: a Pentium with an FPU, a time stamp counter and CMPXCHG8B (and MMX if reportMmx)
+    case 0xa2: { // CPUID: the profile's, or a Pentium with an FPU, a time stamp counter and CMPXCHG8B
         const uint32_t leaf = reg[EAX];
-        if (leaf == 0) {
+        if (cpuProfile) {
+            const CpuidLeaf r = cpuProfile->cpuid(leaf);
+            reg[EAX] = r.eax;
+            reg[EBX] = r.ebx;
+            reg[ECX] = r.ecx;
+            reg[EDX] = r.edx;
+        } else if (leaf == 0) {
             reg[EAX] = 1;
             reg[EBX] = 0x756e6547; // "GenuineIntel"
             reg[EDX] = 0x49656e69;

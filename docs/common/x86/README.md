@@ -13,6 +13,7 @@ documentation. It's all in `src/emulation/x86/`.
 | Page | What it covers |
 |---|---|
 | [cpu.md](cpu.md) | The processor: the integer instructions, the x87 unit, native functions, and the decoded-instruction cache |
+| [cpu-profiles.md](cpu-profiles.md) | The processors a program can be told it runs on, from the Pentium to the AMD-K6: `CPUID`, `GetSystemInfo`, the registry and `RDTSC`'s clock |
 | [cpu16.md](cpu16.md) | A 16-bit processor with segments, for Windows 3.1's own programs |
 | [ne-loader.md](ne-loader.md) | Loading Windows 3.1's own programs and DLLs for it |
 | [win16.md](win16.md) | Windows 3.1 for its own programs: `KERNEL` and DOS |

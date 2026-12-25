@@ -73,8 +73,9 @@ C++ library have pages of their own ([directx.md](directx.md),
   `VirtualLock` and `VirtualProtect` need nothing, as every page is
   readable and writable and stays in memory. `GlobalSize` gives a
   block's size.
-- **`win32_system.cpp`: the system.** System information (one Pentium
-  II-class processor, 256 MB), the performance counter (microseconds),
+- **`win32_system.cpp`: the system.** System information (one processor,
+  a Pentium II's family unless a [profile](#the-processor) says
+  otherwise; 256 MB), the performance counter (microseconds),
   `MulDiv`, the computer's name, `GetDateFormatA`/`GetTimeFormatA` with
   English (United States) pictures, and `GetProfileStringA`: WIN.INI
   holds nothing, so each key reads as its default. The time and the time zone are the
@@ -311,7 +312,8 @@ C++ library have pages of their own ([directx.md](directx.md),
   engine is to make where C:'s writes go; `GetShortPathNameA` gives the
   path back as it is.
 - **`win32_registry.cpp`: the registry and COM.** An in-memory registry,
-  seeded with the installed locales. The engine can add an installer's
+  seeded with the installed locales, and with the processor's key under
+  a [profile](#the-processor). The engine can add an installer's
   values and hear of the program's writes. `RegDeleteKeyA` deletes a key
   and its values as Windows NT does, not one with keys under it
   (`ERROR_ACCESS_DENIED`); the engine isn't told of a deletion.
@@ -502,6 +504,27 @@ The modes a program is offered when it lists them to choose one:
     ([running it](../../engines/legoisland/systems/running.md#how-far-it-gets));
   - the Need for Speed games have a DirectDraw of their own.
 
+### The processor
+
+What a program is told of the processor it runs on:
+
+- **`setCpuProfile(profile, mhz)`** tells it it runs on one of the
+  [processor's profiles](cpu-profiles.md): `CPUID`, `GetSystemInfo`,
+  `IsProcessorFeaturePresent` and the registry's
+  `HARDWARE\DESCRIPTION\System\CentralProcessor\0` say what that one
+  says. Without one, they say what they always have, and there's no
+  such key. It adds no function, takes no memory, and writes none of the
+  program's, so the engine tests' records are the same without a
+  profile.
+- **`timeStampFromClock`**: `RDTSC` counts as a processor at `cpuMhz()`
+  would by the process's clock (`milliseconds`): within a millisecond, by
+  the instructions run, up to the next millisecond's count. That's 1000
+  MHz, the profile's clock, or the one `setCpuProfile` was given. Without
+  it, `RDTSC` counts the instructions run. Programs time the counter
+  across a `Sleep` to measure the processor (LEGO Alpha Team's
+  `DDCaps::CalcProcSpeed`); LEGO Island, Alpha Team and Scooby-Doo's
+  hosts ask for it.
+
 ### Windows XP's calls (`provideXpCalls`)
 
 Programs of Windows XP's early years, and Visual C++ 7 to 9's C runtimes,
@@ -520,7 +543,8 @@ the engine tests' records hold stay as they are. No engine asks for it yet.
   `HeapSetInformation`, `InitializeCriticalSectionAndSpinCount`,
   `InterlockedCompareExchange` and the singly linked lists,
   `EncodePointer` (which changes nothing), `IsProcessorFeaturePresent` (as
-  `CPUID` says: no SSE), `GetSystemTimeAsFileTime`. `FlsAlloc` isn't
+  `CPUID` says, a [profile's](#the-processor) or not: no SSE),
+  `GetSystemTimeAsFileTime`. `FlsAlloc` isn't
   there, as Windows XP hasn't got it (it came with Vista); a runtime asks
   for it by name and uses `TlsAlloc` instead, which needs host threads.
 - **The system:** `GetVersionExW` and `VerifyVersionInfo` (Windows XP

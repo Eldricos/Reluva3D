@@ -66,6 +66,7 @@ struct PageAllocator {
 using Memory = std::vector<uint8_t, PageAllocator<uint8_t>>;
 
 class Jit;
+struct CpuProfile;
 
 /**
  * A 32-bit x86 processor, interpreted (written from Intel's published
@@ -321,6 +322,9 @@ public:
     // either way. Off by default: programs then take their non-MMX paths.
     // The MMX instructions run either way.
     bool reportMmx = false;
+    // The processor CPUID reports in place of that Pentium (cpu_profile.h),
+    // reportMmx then not looked at; null for the Pentium. Not owned.
+    const CpuProfile *cpuProfile = nullptr;
     // Called when an instruction stores into [watchStart, watchEnd); for
     // finding what changes memory (a debugging aid; instructions run one
     // at a time while it's set).

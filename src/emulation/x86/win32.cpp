@@ -4,6 +4,7 @@
 #include "emulation/x86/win32.h"
 
 #include "common/text.h"
+#include "emulation/x86/cpu_profile.h"
 
 #include <algorithm>
 #include <map>
@@ -408,20 +409,41 @@ void Win32Process::setProgramArea(uint32_t base, uint32_t size) {
 }
 
 void Win32Process::timeStampFromClock() {
-    // The time stamp counter of a 1 GHz processor, going by the process's
-    // clock: programs measure the processor's speed with it across a Sleep
-    // (LEGO Alpha Team's DDCaps::CalcProcSpeed), which counting
-    // instructions would make nearly nothing. Within a millisecond it moves
-    // on by the instructions run, up to the next millisecond's reading.
+    // The time stamp counter of a processor at _cpuMhz (1 GHz unless a
+    // profile says otherwise), going by the process's clock: programs
+    // measure the processor's speed with it across a Sleep (LEGO Alpha
+    // Team's DDCaps::CalcProcSpeed), which counting instructions would make
+    // nearly nothing. Within a millisecond it moves on by the instructions
+    // run, up to the next millisecond's reading. The clock is read here, so
+    // setCpuProfile may come before or after.
     _cpu.timeStamp = [this] {
-        const uint64_t at = uint64_t(milliseconds()) * 1000000;
+        const uint64_t perMs = uint64_t(_cpuMhz) * 1000;
+        const uint64_t at = uint64_t(milliseconds()) * perMs;
         if (at > _timeStampAt)
             _timeStampAt = at;
         else
-            _timeStampAt = std::min(_timeStampAt + 1 + (_cpu.executed() - _timeStampExecuted), at + 999999);
+            _timeStampAt = std::min(_timeStampAt + 1 + (_cpu.executed() - _timeStampExecuted), at + perMs - 1);
         _timeStampExecuted = _cpu.executed();
         return _timeStampAt;
     };
+}
+
+void Win32Process::setCpuProfile(const CpuProfile *profile, uint32_t mhz) {
+    _cpu.cpuProfile = profile;
+    _cpuMhz = mhz ? mhz : profile ? profile->mhz : 1000;
+    if (!profile)
+        return;
+    // As Windows NT keeps it (docs/common/x86/cpu-profiles.md): the
+    // registry is the process's own, not its memory.
+    const std::string key = "HKEY_LOCAL_MACHINE\\HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0";
+    std::vector<uint8_t> clock(4);
+    for (int i = 0; i < 4; ++i)
+        clock[i] = uint8_t(_cpuMhz >> (8 * i));
+    setRegistryValue(key, "~MHz", 4, std::move(clock)); // REG_DWORD
+    setRegistryString(key, "VendorIdentifier", profile->vendor());
+    setRegistryString(key, "Identifier", profile->identifier());
+    if (const std::string name = profile->nameString(); !name.empty())
+        setRegistryString(key, "ProcessorNameString", name);
 }
 
 uint32_t Win32Process::provide(const std::string &dll, const std::string &function, Cpu::Native fn) {

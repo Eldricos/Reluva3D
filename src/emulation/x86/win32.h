@@ -307,10 +307,24 @@ public:
      */
     void setProgramArea(uint32_t base, uint32_t size);
     /**
-     * Has RDTSC read a 1 GHz processor's count by the process's clock
-     * (milliseconds), not the instructions run (Cpu::timeStamp's default).
+     * Has RDTSC read the count of a processor at cpuMhz() by the process's
+     * clock (milliseconds), not the instructions run (Cpu::timeStamp's
+     * default).
      */
     void timeStampFromClock();
+    /**
+     * Has the program told it runs on `profile` (cpu_profile.h): CPUID,
+     * GetSystemInfo, IsProcessorFeaturePresent and the registry's
+     * `HARDWARE\DESCRIPTION\System\CentralProcessor\0` key say so, and
+     * timeStampFromClock()'s count runs at its clock, or at `mhz` if that
+     * isn't 0. Null keeps what they say without one, and `mhz` then sets
+     * only the count's clock (0: 1000). It adds no function, takes no
+     * memory and writes none of the program's, so it's for any time
+     * before the program runs, once; the profile must outlive the process.
+     */
+    void setCpuProfile(const CpuProfile *profile, uint32_t mhz = 0);
+    /** The clock timeStampFromClock()'s count runs at, in MHz: 1000 unless setCpuProfile() gave another. */
+    uint32_t cpuMhz() const { return _cpuMhz; }
     /** The program's folder and file name, as setProgram() gave them. */
     ///@{
     const std::string &programFolder() const { return _programFolder; }
@@ -1176,6 +1190,7 @@ private:
     // RDTSC's last reading, and the instructions then
     uint64_t _timeStampAt = 0;
     uint64_t _timeStampExecuted = 0;
+    uint32_t _cpuMhz = 1000; // timeStampFromClock's, read at each RDTSC
     struct Event {
         bool manualReset = false;
         bool set = false;

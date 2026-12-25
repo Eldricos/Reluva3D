@@ -8,6 +8,7 @@
 // its narrow twin's stand-in, called with the text in code page 1252, so
 // both do the same whichever stand-ins the engine has put in place.
 
+#include "emulation/x86/cpu_profile.h"
 #include "emulation/x86/wide_text.h"
 #include "emulation/x86/win32.h"
 
@@ -133,6 +134,31 @@ std::vector<std::string> withProfileValue(std::vector<std::string> lines, const 
         lines.insert(end, *key + "=" + *value);
     }
     return lines;
+}
+
+// IsProcessorFeaturePresent's answer under a profile, from its CPUID bits
+// (the PF_ values are Microsoft's). The precision erratum is the Pentium's
+// division flaw, which the x87 here hasn't; PAE and data execution
+// prevention are the system's, and off.
+bool processorFeature(const CpuProfile &cpu, uint32_t feature) {
+    switch (feature) {
+    case 1: // PF_FLOATING_POINT_EMULATED
+        return !(cpu.features() & kCpuidFpu);
+    case 2: // PF_COMPARE_EXCHANGE_DOUBLE
+        return cpu.features() & kCpuidCx8;
+    case 3: // PF_MMX_INSTRUCTIONS_AVAILABLE
+        return cpu.features() & kCpuidMmx;
+    case 6: // PF_XMMI_INSTRUCTIONS_AVAILABLE: SSE, leaf 1's EDX bit 25
+        return cpu.features() & 1u << 25;
+    case 7: // PF_3DNOW_INSTRUCTIONS_AVAILABLE: AMD's extended EDX bit 31
+        return cpu.extendedFeatures() & 1u << 31;
+    case 8: // PF_RDTSC_INSTRUCTION_AVAILABLE
+        return cpu.features() & kCpuidTsc;
+    case 10: // PF_XMMI64_INSTRUCTIONS_AVAILABLE: SSE2, leaf 1's EDX bit 26
+        return cpu.features() & 1u << 26;
+    default:
+        return false;
+    }
 }
 
 } // namespace
@@ -330,9 +356,11 @@ void Win32Process::addXpProcessCalls() {
     addWide("USER32.dll", "LoadString", "--on");
     addWide(k, "CreateProcess", "ss-----s--");
     addMissing(k, "IsDebuggerPresent", 0, no);
-    // The processor is as CPUID gives it (cpu.cpp): with CMPXCHG8B and
-    // RDTSC, MMX if reported, and no SSE.
+    // The processor is as CPUID gives it (cpu.cpp): without a profile,
+    // with CMPXCHG8B and RDTSC, MMX if reported, and no SSE.
     addMissing(k, "IsProcessorFeaturePresent", 1, [](Cpu &c) {
+        if (c.cpuProfile)
+            return processorFeature(*c.cpuProfile, c.arg(0)) ? 1u : 0u;
         switch (c.arg(0)) {
         case 2: // PF_COMPARE_EXCHANGE_DOUBLE
         case 8: // PF_RDTSC_INSTRUCTION_AVAILABLE
