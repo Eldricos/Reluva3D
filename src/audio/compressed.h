@@ -13,15 +13,16 @@ namespace reluva::audio {
 
 /**
  * An Ogg Vorbis file, decoded with stb_vorbis (third_party/stb) to 16-bit
- * samples. Fails if it isn't one, or can't be decoded.
+ * samples. Fails if it isn't one, can't be decoded or has more than
+ * `mostFrames`.
  */
-Error decodeVorbis(const std::vector<uint8_t> &data, Sound &out);
+Error decodeVorbis(const std::vector<uint8_t> &data, Sound &out, size_t mostFrames = kAnyLength);
 
 /**
  * A FLAC file, decoded with dr_flac (third_party/dr_flac) to 16-bit
- * samples, deeper ones cut down. Fails if it isn't one, or can't be
- * decoded.
+ * samples, deeper ones cut down. Fails if it isn't one, can't be decoded
+ * or has more than `mostFrames`.
  */
-Error decodeFlac(const std::vector<uint8_t> &data, Sound &out);
+Error decodeFlac(const std::vector<uint8_t> &data, Sound &out, size_t mostFrames = kAnyLength);
 
 } // namespace reluva::audio

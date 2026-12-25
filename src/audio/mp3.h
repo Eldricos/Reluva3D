@@ -14,9 +14,9 @@ namespace reluva::audio {
 /**
  * An MP3 file (MPEG-1, 2 or 2.5, layers I-III), decoded with minimp3
  * (third_party/minimp3). An ID3v2 tag at the start is skipped. Fails if the
- * data holds no MP3 frames, or if the sample rate or channel count changes
- * partway.
+ * data holds no MP3 frames or more than `mostFrames` of sound, or if the
+ * sample rate or channel count changes partway.
  */
-Error decodeMp3(const std::vector<uint8_t> &data, Sound &out);
+Error decodeMp3(const std::vector<uint8_t> &data, Sound &out, size_t mostFrames = kAnyLength);
 
 } // namespace reluva::audio

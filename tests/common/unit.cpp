@@ -372,6 +372,7 @@ static void testMp3() {
     Sound t;
     CHECK(!decodeSound(tagged, t) && t.samples == s.samples);
     CHECK(bool(decodeMp3(std::vector<uint8_t>(100, 0), t))); // no frames
+    CHECK(!decodeSound(tone, t, s.frames()) && decodeSound(tone, t, s.frames() - 1).message == kTooLong);
     test::eachDamaged(tone, 500, [&t](const std::vector<uint8_t> &damaged) { (void)decodeSound(damaged, t); });
 }
 
@@ -469,8 +470,11 @@ static void testVorbisAndFlac() {
     const std::vector<uint8_t> junk(100, 7);
     CHECK(bool(decodeVorbis(junk, t)) && bool(decodeFlac(junk, t)));
 
-    for (const std::vector<uint8_t> *file : {&ogg, &flac})
+    for (const auto &[file, whole] : {std::pair(&ogg, &v), std::pair(&flac, &f)}) {
+        CHECK(!decodeSound(*file, t, whole->frames()) && t.samples == whole->samples);
+        CHECK(decodeSound(*file, t, whole->frames() - 1).message == kTooLong);
         test::eachDamaged(*file, 1000, [&t](const std::vector<uint8_t> &damaged) { (void)decodeSound(damaged, t); });
+    }
     // Comments said to be so many that a list of them, in bytes, wouldn't fit in 32 bits.
     std::vector<uint8_t> crowded = ogg;
     constexpr uint8_t kComments[] = {3, 'v', 'o', 'r', 'b', 'i', 's'};
@@ -483,6 +487,10 @@ static void testVorbisAndFlac() {
     VorbisParts parts{1, 16, 0x88, false, std::vector<std::vector<uint8_t>>(20, std::vector<uint8_t>(52, 0x56))};
     (void)decodeVorbis(vorbisOf(parts), t);
     CHECK(t.samples.size() < 100000);
+    // Silence in blocks of 8192, 8192, 256 and 8192: a packet gives a quarter of its own and of the one before.
+    parts = {1, 1, 0xd8, false, {{0b01110}, {0b00110}, {0b00000}, {0b01010}}};
+    CHECK(!decodeVorbis(vorbisOf(parts), t));
+    CHECK(t.frames() == 4096 + 2 * (2048 + 64) && t.samples == std::vector<int16_t>(t.frames()));
     // More values to a code than are left of 16 channels' blocks of 64: the last code's were read past their end.
     parts = {16, 1, 0x66, true, std::vector<std::vector<uint8_t>>(4, {0b11111100, 0b00000011, 0, 0, 0b11111100, 255})};
     CHECK(!decodeVorbis(vorbisOf(parts), t) && t.channels == 16);

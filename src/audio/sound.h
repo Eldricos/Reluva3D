@@ -27,6 +27,14 @@ struct Sound {
     size_t frames() const { return channels ? samples.size() / size_t(channels) : 0; }
 };
 
+/**
+ * For a decoder's most frames: as many as there are. A limit is for files
+ * from anyone: a small one can hold hours of silence.
+ */
+constexpr size_t kAnyLength = SIZE_MAX;
+/** What a decoder says of a sound with more. */
+constexpr const char *kTooLong = "it's too long";
+
 /** Sound::format for MP3 sources (not a WAV tag in use: those are 16-bit). */
 constexpr int kFormatMp3 = 0x10055;
 /** Sound::format for Ogg Vorbis and FLAC sources (compressed.h). */

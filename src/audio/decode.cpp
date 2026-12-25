@@ -13,18 +13,31 @@
 
 namespace reluva::audio {
 
-Error decodeSound(const std::vector<uint8_t> &data, Sound &out) {
+namespace {
+
+// Those whose size is much their file's, so that it can be looked at after.
+bool decodePlain(const std::vector<uint8_t> &data, Sound &out, Error &err) {
     if (data.size() >= 12 && std::memcmp(data.data(), "RIFF", 4) == 0 && std::memcmp(data.data() + 8, "WAVE", 4) == 0)
-        return decodeWav(data, out);
-    if (isVoc(data))
-        return decodeVoc(data, out);
-    if (isAiff(data))
-        return decodeAiff(data, out);
+        err = decodeWav(data, out);
+    else if (isVoc(data))
+        err = decodeVoc(data, out);
+    else if (isAiff(data))
+        err = decodeAiff(data, out);
+    else
+        return false;
+    return true;
+}
+
+} // namespace
+
+Error decodeSound(const std::vector<uint8_t> &data, Sound &out, size_t mostFrames) {
+    if (Error err; decodePlain(data, out, err))
+        return !err && out.frames() > mostFrames ? Error::fail(kTooLong) : err;
     if (data.size() >= 4 && std::memcmp(data.data(), "OggS", 4) == 0)
-        return decodeVorbis(data, out);
+        return decodeVorbis(data, out, mostFrames);
     if (data.size() >= 4 && std::memcmp(data.data(), "fLaC", 4) == 0)
-        return decodeFlac(data, out);
-    return decodeMp3(data, out);
+        return decodeFlac(data, out, mostFrames);
+    return decodeMp3(data, out, mostFrames);
 }
 
 const char *formatName(int format) {

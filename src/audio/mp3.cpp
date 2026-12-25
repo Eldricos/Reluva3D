@@ -10,7 +10,7 @@
 
 namespace reluva::audio {
 
-Error decodeMp3(const std::vector<uint8_t> &data, Sound &out) {
+Error decodeMp3(const std::vector<uint8_t> &data, Sound &out, size_t mostFrames) {
     out = Sound{};
     out.format = kFormatMp3;
     size_t at = 0;
@@ -42,6 +42,8 @@ Error decodeMp3(const std::vector<uint8_t> &data, Sound &out) {
                                std::to_string(out.channels) + " channel(s) to " + std::to_string(info.hz) + " Hz, " +
                                std::to_string(info.channels));
         }
+        if (out.frames() + size_t(samples) > mostFrames)
+            return Error::fail(kTooLong);
         out.samples.insert(out.samples.end(), pcm, pcm + size_t(samples) * size_t(info.channels));
     }
     if (out.channels == 0)
