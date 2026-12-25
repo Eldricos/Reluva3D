@@ -6,6 +6,7 @@
 // file to reluva_add_engine_tools in the engine's CMakeLists.txt.
 
 #include "devtools/tool.h"
+#include "engines/odyssey/kotor/detection.h"
 
 #include <cstdio>
 #include <filesystem>
@@ -13,7 +14,9 @@
 
 namespace {
 
+using namespace reluva;
 using namespace reluva::tool;
+namespace kotor = reluva::odyssey::kotor;
 
 // Every file in a game's folder, with its size: where to start.
 int cmdFiles(int argc, char **argv) {
@@ -34,9 +37,27 @@ int cmdFiles(int argc, char **argv) {
     return 0;
 }
 
+// Verify Game Files as the launcher runs it: what's missing or damaged, or
+// that the install is whole.
+int cmdVerify(int argc, char **argv) {
+    if (argc < 3) {
+        std::fprintf(stderr, "usage: reluva-tool odyssey verify <game folder>\n");
+        return 2;
+    }
+    if (Error err = kotor::verifyGameFiles(argv[2])) {
+        std::printf("%s\n", err.message.c_str());
+        return 1;
+    }
+    std::printf("every file the game needs is there and whole\n");
+    return 0;
+}
+
 const Commands kCommands("odyssey",
                          {
                              {"files", "<game folder>", "list every file in a game's folder, with its size", cmdFiles},
+                             {"verify", "<game folder>",
+                              "check every file Knights of the Old Republic needs, as Verify Game Files does",
+                              cmdVerify},
                          });
 
 } // namespace

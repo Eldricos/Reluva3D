@@ -1,2 +1,1 @@
-release: US 1.0
-chitin.key: 46e33d68320eb3e9aa28cccc5258a23b
+release: Star Wars: Knights of the Old Republic (en, windows)

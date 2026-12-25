@@ -275,6 +275,7 @@ void testMetadata(const fs::path &) {
                                                             {"newworlds", "newworlds"},
                                                             {"nfs", "nfs2se"},
                                                             {"nfs", "nfs3"},
+                                                            {"odyssey", "kotor"},
                                                             {"phoenixvr", "shmummy"},
                                                             {"scoobydoo", "jinx"},
                                                             {"simant", "simant"},
@@ -351,6 +352,7 @@ const std::vector<KnownGame> &everyGame() {
         {"clue", "clue-uk", "Cluedo: Murder at Blackwell Grange"},
         {"nfs", "nfs2se", "Need for Speed II SE"},
         {"nfs", "nfs3", "Need for Speed III: Hot Pursuit"},
+        {"odyssey", "kotor", "Star Wars: Knights of the Old Republic"},
         {"newworlds", "newworlds", "Star Trek: New Worlds"},
         {"legoisland", "legoisland", "LEGO Island"},
         {"yahtzee", "yahtzee", "Ultimate Yahtzee"},
@@ -406,6 +408,8 @@ void testNativeControlsGroups(const fs::path &) {
         // Game Options holds the volumes and the screen size, no keys.
         {"newworlds", "newworlds", Group::kLauncherOnly},
         {"ishell", "crystalkey", Group::kLauncherOnly},
+        // Can't be played yet: its controls haven't been looked at.
+        {"odyssey", "kotor", Group::kUnreviewed},
         // A diagnostic: nothing to say of the game's own.
         {"testbed", "testbed", Group::kUnreviewed},
     };
@@ -472,6 +476,7 @@ void testDocuments(const fs::path &tmp) {
                                                             {"netimmerse", "legoalphateam"},
                                                             {"nfs", "nfs2se"},
                                                             {"nfs", "nfs3"},
+                                                            {"odyssey", "kotor"},
                                                             {"phoenixvr", "shmummy"},
                                                             {"simant", "simant"},
                                                             {"ishell", "crystalkey"},

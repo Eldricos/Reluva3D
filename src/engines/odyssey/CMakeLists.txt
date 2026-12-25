@@ -16,8 +16,10 @@ reluva_add_engine(odyssey
         formats/talk_table.cpp
         formats/two_da.cpp
         kotor/aliases.cpp
+        kotor/detection.cpp
         kotor/game_folder.cpp
         kotor/game_ini.cpp
+        kotor/import.cpp
         kotor/resources.cpp)
 
 # Its reluva-tool commands (reluva-tool help odyssey lists them).
@@ -52,4 +54,4 @@ reluva_add_gamedata_test(odyssey
     GAME kotor
     ENV RELUVA_KOTOR
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release archives formats resources)
+    STEPS release archives formats resources verify import)

@@ -6,13 +6,11 @@
 # src/engines/odyssey/CMakeLists.txt. See docs/DEVELOPMENT.md (Engine
 # tests) and docs/engines/odyssey/games/kotor/TESTING.md.
 #
-# The game's install comes from RELUVA_KOTOR; without it the step is
-# skipped. The launcher's entry for the game will do too once the engine
-# recognises the game, in phase 3: until then the launcher can't add it.
+# The game's install comes from RELUVA_KOTOR, or else the launcher's entry
+# for the game; without either the step is skipped.
 #
 # Each step runs reluva-tool on the install:
-#   release    what the release is, by chitin.key's MD5: the engine doesn't
-#              detect the game yet
+#   release    what the release is (detect)
 #   archives   every resource of every archive read, each archive's as a
 #              checksum (odyssey archives -hash)
 #   formats    every GFF, 2DA and talk table decoded, the GFFs written back,
@@ -26,43 +24,41 @@
 #              Texture Quality=2, as the shipped one has. Every alias takes
 #              the program's default, which names the same folder as the
 #              shipped one's, in other case.
+#   verify     Verify Game Files, as the launcher runs it (odyssey verify)
+#   import     the game imported from its four CDs' files (import, from
+#              the folder RELUVA_KOTOR_CDS names), each file compared with
+#              the install's
 #
 # A command that fails fails the step. The records, in
 # tests/engines/odyssey/data/gamedata/<release>/<step>.txt, hold only
 # counts, names of the game's files and checksums. Records so far: us-1.0
 # (the US retail release, made on Linux).
 #
-# Environment: RELUVA_KOTOR, the install; and those of the shared helpers
+# Environment: RELUVA_KOTOR, the install; RELUVA_KOTOR_CDS, a folder of
+# the CDs' files, each CD in a folder of its own (the import step); and
+# those of the shared helpers
 # (cmake/ReluvaGamedata.cmake): RELUVA_GAMEDATA_UPDATE=1,
 # RELUVA_GAMEDATA_RECORDS.
 
 include("${HELPERS}")
 gamedata_begin("the one holding chitin.key and swkotor.exe")
 
-# The release, by its key's MD5, which the records' folder is named after.
-set(key "")
-file(GLOB children "${game_dir}/*")
-foreach(child IN LISTS children)
-    get_filename_component(leaf "${child}" NAME)
-    string(TOLOWER "${leaf}" leaf)
-    if(leaf STREQUAL "chitin.key" AND NOT IS_DIRECTORY "${child}")
-        set(key "${child}")
-    endif()
-endforeach()
-if(key STREQUAL "")
-    message(FATAL_ERROR "${game_dir} has no chitin.key: it isn't KotOR's install")
+# What the release is: the records' folder is named after it.
+run_tool(detected detect "${game_dir}")
+string(REGEX MATCH "odyssey/kotor: ([^\n]*)" found "${detected}")
+if(NOT found)
+    message(FATAL_ERROR "Knights of the Old Republic isn't found in ${game_dir}:\n${detected}")
 endif()
-file(MD5 "${key}" key_md5)
-if(key_md5 STREQUAL "46e33d68320eb3e9aa28cccc5258a23b")
-    set(release "US 1.0")
+set(release "${CMAKE_MATCH_1}")
+if(release STREQUAL "Star Wars: Knights of the Old Republic (en, windows)")
     set(slug "us-1.0")
 else()
-    message(FATAL_ERROR "chitin.key's MD5 is ${key_md5}, a release the records don't know. Add it in "
+    message(FATAL_ERROR "${release} is a release the records don't know. Add it in "
                         "tests/engines/odyssey/gamedata.cmake, and its records with RELUVA_GAMEDATA_UPDATE=1.")
 endif()
 
 if(STEP STREQUAL "release")
-    set(record "${record}release: ${release}\nchitin.key: ${key_md5}\n")
+    set(record "${record}release: ${release}\n")
 elseif(STEP STREQUAL "archives")
     record_run(archives "problems" odyssey archives "${game_dir}" -hash)
 elseif(STEP STREQUAL "formats")
@@ -75,6 +71,61 @@ elseif(STEP STREQUAL "resources")
     string(REPLACE "\n" " " shown "${shown}")
     set(record "${record}ini: the step's own, ${shown}\n")
     record_run(resources "problems" odyssey resources "${game_dir}" -ini "${ini}" -modules -hash)
+elseif(STEP STREQUAL "verify")
+    record_run(verify "whole" odyssey verify "${game_dir}")
+elseif(STEP STREQUAL "import")
+    # From the CDs' files (RELUVA_KOTOR_CDS: a folder holding the four,
+    # each in a folder of its own), the CD with data1.hdr planned and the
+    # others added, as the launcher's "Add Other Disc..." does.
+    set(cds "$ENV{RELUVA_KOTOR_CDS}")
+    if(cds STREQUAL "")
+        message("SKIPPED: set RELUVA_KOTOR_CDS to a folder holding the game's four CDs' files to run this step")
+        return()
+    endif()
+    file(REAL_PATH "${cds}" cds)
+    file(GLOB discs LIST_DIRECTORIES true "${cds}/*")
+    set(first "")
+    set(others "")
+    foreach(disc IN LISTS discs)
+        file(GLOB header "${disc}/[Dd][Aa][Tt][Aa]1.[Hh][Dd][Rr]")
+        if(header AND first STREQUAL "")
+            set(first "${disc}")
+        elseif(IS_DIRECTORY "${disc}")
+            list(APPEND others -patch "${disc}")
+        endif()
+    endforeach()
+    if(first STREQUAL "")
+        message(FATAL_ERROR "No CD with data1.hdr in ${cds}")
+    endif()
+    set(into "${OUTPUT}/import")
+    file(REMOVE_RECURSE "${into}")
+    run_tool(out import "${first}" "${into}" ${others})
+    string(REPLACE "${cds}" "<cds>" out "${out}")
+    string(REPLACE "${into}" "<into>" out "${out}")
+    string(REGEX MATCH "[0-9]+ files, [0-9.]+ MB" size "${out}")
+    string(SHA256 sum "${out}")
+    string(SUBSTRING "${sum}" 0 16 sum)
+    set(record "${record}import: ${sum} | ${size}\n")
+    # Each file as the game's own setup installed it, by its name as setup
+    # gave it: the install was made by it, so the names' case is the same.
+    file(GLOB_RECURSE imported RELATIVE "${into}" "${into}/*")
+    list(LENGTH imported count)
+    set(same 0)
+    foreach(name IN LISTS imported)
+        if(EXISTS "${game_dir}/${name}")
+            file(MD5 "${into}/${name}" a)
+            file(MD5 "${game_dir}/${name}" b)
+            if(a STREQUAL b)
+                math(EXPR same "${same} + 1")
+            else()
+                set(record "${record}different from the install: ${name}\n")
+            endif()
+        else()
+            set(record "${record}not in the install: ${name}\n")
+        endif()
+    endforeach()
+    set(record "${record}the same as the install: ${same} of ${count} files\n")
+    file(REMOVE_RECURSE "${into}")
 else()
     message(FATAL_ERROR "Unknown step ${STEP}")
 endif()
