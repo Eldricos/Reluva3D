@@ -456,7 +456,8 @@ void GameHost::addModem() {
             const auto e = m->events.front();
             m->events.pop_front();
             uint32_t ignored = 0;
-            c.call(m->callback, {e[0], e[1], m->instance, e[2], e[3], e[4]}, ignored);
+            (void)c.call(m->callback, {e[0], e[1], m->instance, e[2], e[3], e[4]},
+                         ignored); // its fault ends the outer call
         }
     };
     _tapiDeliver = deliver;

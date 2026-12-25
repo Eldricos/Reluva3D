@@ -3,6 +3,7 @@
 
 #include "engines/age/render/dashboard.h"
 
+#include "common/log.h"
 #include "common/maths.h"
 #include "engines/age/render/car_actor.h"
 #include "engines/age/formats/tune.h"
@@ -71,7 +72,7 @@ bool Dashboard::load(const SearchSet &files, ModelCache &models, TextureCache &t
         std::vector<uint8_t> data;
         out = Mtx{};
         if (!files.read("geometry/" + _model + "_" + part + ".mtx", data))
-            readMtx(data, out);
+            log::warnIfFailed(readMtx(data, out), part);
     };
     mtx("speed_needle", _speed);
     mtx("tach_needle", _tach);

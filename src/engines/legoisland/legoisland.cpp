@@ -7,6 +7,7 @@
 
 #include "audio/mixer.h"
 #include "common/fs.h"
+#include "common/log.h"
 #include "common/settings.h"
 #include "engines/engine.h"
 #include "engines/legoisland/detection.h"
@@ -73,7 +74,7 @@ private:
         int width = 640;
         int height = 480;
         auto screen = [&] {
-            _sys.initGraphics(width, height, PixelFormat::kRGBA32);
+            log::warnIfFailed(_sys.initGraphics(width, height, PixelFormat::kRGBA32), "no picture");
             _screen.create(width, height, PixelFormat::kRGBA32);
         };
         screen();

@@ -339,7 +339,8 @@ int cmdPortalCheck(int argc, char **argv) {
                 if (const q3::ShaderDef *def = shaders.find(bsp.shaders[size_t(s.shader)].name); def && def->portal)
                     ++portalSurfaces[def->name];
         std::vector<q3::Entity> entities;
-        q3::parseEntities(bsp.entities, entities);
+        if (reluva::Error err = q3::parseEntities(bsp.entities, entities))
+            std::printf("%s: %s\n", name.c_str(), err.message.c_str());
         std::vector<const q3::Entity *> portalEntities;
         for (const q3::Entity &e : entities)
             if (e.classname().rfind("misc_portal", 0) == 0)

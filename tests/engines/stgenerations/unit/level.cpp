@@ -7,6 +7,7 @@
 
 #include "common/maths.h"
 #include "tests/engines/stgenerations/support.h"
+#include "tests/support/damage.h"
 
 #include <algorithm>
 #include <cmath>
@@ -288,6 +289,17 @@ static void levelSkySizeWhenTheHeaderDoesNotFit() {
     CHECK(level.loadSky(image));
     CHECK_EQUAL(image.w, 128);
     CHECK_EQUAL(image.h, 32);
+
+    // A turn is four views, once round this sky: however many there have been, it's the same.
+    LevelRenderer renderer(level);
+    auto top = [&](double turns) {
+        Canvas view;
+        view.create(32, 40, Canvas::kClut8);
+        renderer.render({0.2, 1, 0.25, turns * 2 * 3.14159265358979323846, 0}, view, 0);
+        const auto *pixels = static_cast<const uint8_t *>(view.getPixels());
+        return std::vector<uint8_t>(pixels, pixels + view.w);
+    };
+    CHECK(top(0.1) != top(0.2) && top(0.1) == top(1e8 + 0.1) && top(0.1) == top(-1e8 + 0.1));
 }
 
 static void levelRendererDrawsFloorWallAndSky() {
@@ -1357,6 +1369,171 @@ static void missionFlow() {
     CHECK(mission.getMissingNatives().empty());
 }
 
+namespace {
+
+std::vector<uint8_t> save(Mission &mission) {
+    MemoryWriteStream out;
+    Serializer s(nullptr, &out);
+    mission.sync(s);
+    CHECK(!s.err());
+    return out.data();
+}
+
+} // namespace
+
+static void missionRefusesDamagedSaves() {
+    const uint16_t P = kOpPush;
+    // On entering its state, an object starts a timer, a lift, a slow loss
+    // of health and a pool, makes a flat safe and takes a parent.
+    std::vector<uint16_t> program = {1,    0xE001, 0x8000, kEventEnterState, 0xFFFF, kOpPushSelf,
+                                     0x31, P,      100,    kOpPushSelf,      0x32};
+    for (int i = 0; i < 8; i++)
+        program.insert(program.end(), {kOpPush32, 0, 4});
+    program.insert(program.end(), {P, 2, P, 0xC001, 0x5E, P, 300, 0x88, P, 0xC001, P, 0xC003, P, 0xC003, 0xCD, P, 1, P,
+                                   0xC001, 0xED, P, 0xE002, 0xB1, kOpEnd, 0x3000, 0x2000,
+                                   // The parent.
+                                   2, 0xE002, 0x8000, Mission::kEventTimer, 0xFFFF, P, 1, P, 0, kOpSetGlobal, kOpEnd,
+                                   0x3000, 0x2000, 0x1000});
+    MemoryReadStream scriptStream(makeScriptFile(program));
+    ScriptFile script;
+    CHECK(script.load(scriptStream));
+    LevelBuilder builder;
+    builder.addFloor(0, 0, 40, 40, 0);
+    writeLE16(&builder.flats[0][0x14], 1);
+    builder.addFloor(0, 0, 40, 40, 1, 1, 1, LevelFile::kFlagPassThrough);
+    writeLE16(&builder.flats[1][0x14], 3);
+    builder.addWall(20, 0, 20, 40, 0, 12, 0, 1, 5);
+    builder.addBillboard(7, 10, 10, 0, LevelFile::kFlagVisible, 1);
+    writeLE32(&builder.billboards[0][0x54], 2 << 16); // radius
+    builder.addActor(1, 30, 30, 0, Actors::kModeWander, 0);
+    LevelFile level;
+    CHECK(loadLevel(level, builder.build()));
+    LevelRenderer renderer(level);
+    Walker walker(level);
+    Actors actors(level, walker, loadTestSprites);
+    Mission mission(level, script, renderer, walker, &actors);
+    walker.place(10, 10, 0);
+    mission.start();
+    CHECK(mission.getMissingNatives().empty());
+    const double radii[5] = {1, 50, 60, 5, 6};
+    actors.setProximity(1, 0, radii);
+    Hud &hud = mission.getHud();
+    hud.showPanel(0xE001, 0, 0, 10, 10);
+    hud.animatePanel(0xE001, 0, 3, 0, 100);
+    hud.setMarker(0xA001, Hud::kMarkerLife, 0);
+    hud.setEffect(0, 255, 0, 0, 50, 1000, 1000, 1000, 0);
+    mission.update(200);
+    const std::vector<uint8_t> sound = save(mission);
+
+    // Whether a save loads; if it does, the mission has to go on.
+    Canvas view;
+    view.create(32, 16, Canvas::kClut8);
+    int loads = 0;
+    auto plays = [&](const std::vector<uint8_t> &bytes) {
+        MemoryReadStream in(bytes);
+        Serializer s(&in, nullptr);
+        mission.sync(s);
+        if (s.err())
+            return false;
+        for (int i = 0; i < 3; i++) {
+            walker.move(0.5, 0, 0.1);
+            mission.update(100);
+        }
+        std::vector<SpriteDraw> sprites;
+        actors.getSprites(walker.getX(), walker.getY(), walker.getActiveZones(), sprites);
+        uint8_t r;
+        uint8_t g;
+        uint8_t b;
+        CHECK(std::abs(hud.getEffectWeight(0, r, g, b)) <= 32768 * 128 / 100 + 1);
+        for (const auto &marker : hud.getMarkers())
+            CHECK(int(marker.second.kind) >= Hud::kMarkerLife && int(marker.second.kind) <= Hud::kMarkerTrilithium);
+        // Drawing takes longest, and the rest is the same each time.
+        if (++loads % 16 == 0)
+            renderer.render({walker.getX(), walker.getY(), walker.getEye(), 0, 0}, view, mission.getTime());
+        return true;
+    };
+    CHECK(plays(sound));
+
+    // What adds up as the game is played has no end: how far an actor has
+    // walked, 34 bytes after its home, and how far the player has turned.
+    std::vector<uint8_t> home(16);
+    stgtest::writeDouble(home, 0, 30);
+    stgtest::writeDouble(home, 8, 30);
+    const auto found = std::find_end(sound.begin(), sound.end(), home.begin(), home.end());
+    CHECK(found != sound.end() && readLE32(&found[18]) == (uint32_t)Actors::kModeWander);
+    for (size_t at : {size_t(found - sound.begin()) + 34, sound.size() - 4 - 8}) {
+        std::vector<uint8_t> longPlayed = sound;
+        stgtest::writeDouble(longPlayed, at, 1e6);
+        CHECK(plays(longPlayed));
+    }
+
+    // Its last numbers: the wall touched, the floor stood on and the
+    // billboard walked into, then 14 bytes. There are one, two and one.
+    for (int field = 0; field < 3; field++) {
+        for (uint32_t bad : {2u, 0x40000000u, 0x80000000u, 0xFFFFFFFEu}) {
+            std::vector<uint8_t> damaged = sound;
+            writeLE32(&damaged[damaged.size() - 26 + field * 4], bad);
+            CHECK(!plays(damaged));
+        }
+    }
+
+    // Every number in turn, wherever it starts: doubles that aren't numbers too.
+    const std::vector<uint8_t> nothing(16);
+    for (size_t at = 0; at + 4 <= sound.size(); at++) {
+        // Not all through the scripts' array, which any words will do for.
+        if (at >= 8 && at + 8 <= sound.size() && std::equal(nothing.begin(), nothing.end(), sound.begin() + at - 8) &&
+            at % 64)
+            continue;
+        for (uint32_t bad : {0u, 0x7FFFFFFFu, 0x80000000u, 0x40000000u}) {
+            std::vector<uint8_t> damaged = sound;
+            writeLE32(&damaged[at], bad);
+            plays(damaged);
+        }
+    }
+    reluva::test::eachDamaged(sound, 1000, plays);
+    for (size_t size = 0; size < sound.size(); size += 7)
+        CHECK(!plays(std::vector<uint8_t>(sound.begin(), sound.begin() + size)));
+
+    // The sound one is as good as ever: all but the seed at its end comes back.
+    MemoryReadStream in(sound);
+    Serializer s(&in, nullptr);
+    mission.sync(s);
+    CHECK(!s.err());
+    CHECK(std::equal(sound.begin(), sound.end() - 4, save(mission).begin()));
+}
+
+static void missionHardFalls() {
+    const uint16_t P = kOpPush32;
+    // SET_FALL_DAMAGE multiplies a landing's speed by 65536 here, either way.
+    for (uint16_t sign : {0, 0xFFFF}) {
+        std::vector<uint16_t> program = {
+            1,    0xE001, 0x8000, kEventEnterState, 0xFFFF, P,     1, 0, P, uint16_t(sign | 1),
+            sign, 0xEE,   kOpEnd, 0x3000,           0x2000, 0x1000};
+        MemoryReadStream scriptStream(makeScriptFile(program));
+        ScriptFile script;
+        CHECK(script.load(scriptStream));
+        LevelBuilder builder;
+        builder.addFloor(0, 0, 40, 40, 0);
+        LevelFile level;
+        CHECK(loadLevel(level, builder.build()));
+        LevelRenderer renderer(level);
+        Walker walker(level);
+        Mission mission(level, script, renderer, walker, nullptr);
+        walker.place(10, 10, 0);
+        mission.start();
+        CHECK(mission.getMissingNatives().empty());
+        mission.damagePlayer(0, 10, 1); // or it couldn't heal
+        const int health = mission.getHealth();
+        CHECK(health > 1);
+        walker.jump(13.9);
+        do {
+            walker.move(0, 0, 0.033);
+            mission.update(33);
+        } while (walker.isAirborne());
+        CHECK_EQUAL((int)mission.getHealth(), sign ? health : 1);
+    }
+}
+
 static void missionPlayerSettings() {
     const uint16_t P = kOpPush;
     // verid1's start-up settings: a cutscene freeze (speed 0, the rest
@@ -1646,6 +1823,8 @@ static const reluva::test::Suite kSuite(
         {"projectiles fly and hit", [](const std::filesystem::path &) { projectilesFlyAndHit(); }},
         {"mission punch", [](const std::filesystem::path &) { missionPunch(); }},
         {"mission flow", [](const std::filesystem::path &) { missionFlow(); }},
+        {"mission refuses damaged saves", [](const std::filesystem::path &) { missionRefusesDamagedSaves(); }},
+        {"mission hard falls", [](const std::filesystem::path &) { missionHardFalls(); }},
         {"mission player settings", [](const std::filesystem::path &) { missionPlayerSettings(); }},
         {"movers open and close", [](const std::filesystem::path &) { moversOpenAndClose(); }},
         {"walker fits a gap its width", [](const std::filesystem::path &) { walkerFitsAGapItsWidth(); }},

@@ -3,6 +3,7 @@
 
 #include "engines/awe/ui/page.h"
 
+#include "common/log.h"
 #include "engines/awe/games.h"
 
 #include "audio/mixer.h"
@@ -154,7 +155,7 @@ std::string shorten(const std::string &s, size_t max) {
 }
 
 void Page::begin2D() {
-    _ctx.sys.initGraphics(frameW(), frameH(), PixelFormat::kRGBA32);
+    log::warnIfFailed(_ctx.sys.initGraphics(frameW(), frameH(), PixelFormat::kRGBA32), "no flat picture");
     _ctx.sys.setMouseCursorVisible(true);
 }
 

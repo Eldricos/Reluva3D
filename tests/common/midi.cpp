@@ -183,7 +183,7 @@ void testMidiFile() {
     CHECK(readMidi(midi(0, 100, {{0, 0x90, 0x90, 60}}), file));   // and by another
     CHECK(readMidi(midi(0, 100, {{0, 0xff, 1, 0x7f, 0}}), file)); // a text longer than the track
     for (size_t size = 0; size < data.size(); ++size)
-        readMidi(std::span(data).first(size), file);
+        (void)readMidi(std::span(data).first(size), file); // read or refused
 
     // The same tune for both sorts of synthesizer.
     const Bytes both = {0, 0x90, 60, 100, 0, 0x99, 36, 100, 0, 0x9c, 60, 100, 0, 0x9f, 36, 100};
@@ -413,7 +413,7 @@ void testSoundFont() {
     CHECK(measure(synth, 1000).level == 0);
     for (size_t size = 0; size < data.size(); ++size) {
         DlsCollection cut;
-        readInstruments({data.begin(), data.begin() + ptrdiff_t(size)}, cut);
+        (void)readInstruments({data.begin(), data.begin() + ptrdiff_t(size)}, cut); // read or refused
     }
 }
 

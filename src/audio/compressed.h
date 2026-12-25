@@ -13,7 +13,8 @@ namespace reluva::audio {
 
 /**
  * An Ogg Vorbis file, decoded with stb_vorbis (third_party/stb) to 16-bit
- * samples. Fails if it isn't one, or can't be decoded.
+ * samples. A damaged one is decoded as far as it can be read; fails if it
+ * isn't one, or no sound in it can be.
  */
 Error decodeVorbis(const std::vector<uint8_t> &data, Sound &out);
 

@@ -140,11 +140,15 @@ Error uploadMesh(gfx::Renderer3D &renderer, const Mesh &mesh, GpuMesh &out, Mesh
     MeshTopology topology;
     if (Error err = buildMeshTopology(mesh, topology))
         return err;
-    return uploadMesh(renderer, mesh, topology, out, turn, yawQuarters);
+    std::vector<const Vec3f *> frames;
+    for (int32_t f = 0; f < mesh.animFrames; ++f)
+        frames.push_back(mesh.verts.data() + size_t(f) * size_t(mesh.frameVerts));
+    return uploadMesh(renderer, mesh, topology, frames, out, turn, yawQuarters);
 }
 
-Error uploadMesh(gfx::Renderer3D &renderer, const Mesh &mesh, const MeshTopology &topology, GpuMesh &out, MeshTurn turn,
-                 int yawQuarters) {
+Error uploadMesh(gfx::Renderer3D &renderer, const Mesh &mesh, const MeshTopology &topology,
+                 const std::vector<const Vec3f *> &frames, GpuMesh &out, MeshTurn turn, int yawQuarters,
+                 gfx::MeshId reuse) {
     out = GpuMesh{};
     // The mesh's own placement: less Origin, scaled by Scale, turned by RotOrigin.
     auto place = [&](const Vec3f &v) { return placeMeshVertex(mesh, v, turn, yawQuarters); };
@@ -152,7 +156,7 @@ Error uploadMesh(gfx::Renderer3D &renderer, const Mesh &mesh, const MeshTopology
     const auto &indices = topology.indices;
     out.batches = topology.batches;
     out.frameVertices = int32_t(corners.size());
-    out.frames = mesh.animFrames;
+    out.frames = int32_t(frames.size());
     std::vector<gfx::Vertex> vertices;
     vertices.reserve(size_t(out.frameVertices) * size_t(out.frames));
     std::vector<Vec3f> positions(size_t(mesh.frameVerts));
@@ -162,9 +166,9 @@ Error uploadMesh(gfx::Renderer3D &renderer, const Mesh &mesh, const MeshTopology
     // triangles count alike, not by size), from the winding alone,
     // (p1 - p0) x (p2 - p0) in the mesh's placed space. No turn of the
     // import changes which way that points (they're all proper turns).
-    for (int32_t f = 0; f < mesh.animFrames; ++f) {
-        for (int32_t v = 0; v < mesh.frameVerts; ++v)
-            positions[size_t(v)] = place(mesh.verts[size_t(f) * size_t(mesh.frameVerts) + size_t(v)]);
+    for (const Vec3f *frame : frames) {
+        for (size_t v = 0; v < positions.size(); ++v)
+            positions[v] = place(frame[v]);
         std::fill(normals.begin(), normals.end(), Vec3f{});
         for (const MeshTri &t : mesh.tris) {
             const Vec3f &a = positions[size_t(t.vertex[0])];
@@ -189,7 +193,7 @@ Error uploadMesh(gfx::Renderer3D &renderer, const Mesh &mesh, const MeshTopology
             gv.color[0] = gv.color[1] = gv.color[2] = gv.color[3] = 255;
             vertices.push_back(gv);
         }
-        if (f == 0) {
+        if (frame == frames.front()) {
             Vec3f lo{1e30f, 1e30f, 1e30f};
             Vec3f hi{-1e30f, -1e30f, -1e30f};
             for (const Vec3f &p : positions)
@@ -202,6 +206,13 @@ Error uploadMesh(gfx::Renderer3D &renderer, const Mesh &mesh, const MeshTopology
             const Vec3f half = sub(hi, out.center);
             out.radius = std::max(1.0f, std::sqrt(half[0] * half[0] + half[1] * half[1] + half[2] * half[2]));
         }
+    }
+    if (reuse) {
+        if (!renderer.setMeshVertices(reuse, vertices)) {
+            out.mesh = reuse;
+            return Error::success();
+        }
+        renderer.destroyMesh(reuse);
     }
     return renderer.createMesh(vertices, indices, out.mesh);
 }
@@ -259,6 +270,70 @@ MeshPose poseAtFraction(const Mesh &mesh, const MeshAnimSeq *anim, float fractio
     p.next = f + 1 < anim->numFrames ? p.frame + 1 : loop ? anim->startFrame : p.frame;
     p.lerp = p.next == p.frame ? 0 : t - whole;
     return p;
+}
+
+Error MeshFrames::open(const Mesh &mesh) {
+    if (mesh.animFrames <= 0)
+        return Error::fail("the mesh has no frames");
+    return buildMeshTopology(mesh, _topology);
+}
+
+Error MeshFrames::at(gfx::Renderer3D &renderer, Mesh &mesh, MeshPose &pose, std::vector<GpuMesh> &spent, GpuMesh &out,
+                     MeshTurn turn, int yawQuarters) {
+    const int32_t last = std::max(0, mesh.animFrames - 1);
+    const int32_t frame = std::clamp(pose.frame, 0, last);
+    const int32_t next = std::clamp(pose.next, 0, last);
+    const int32_t first = frame / kLot * kLot;
+    const int32_t end = std::min(first + kLot, last);
+    if (next < first || next > end) {
+        if (Error err =
+                uploadMesh(renderer, mesh, _topology, {mesh.frame(frame), mesh.frame(next)}, out, turn, yawQuarters))
+            return err;
+        spent.push_back(out);
+        pose.frame = 0;
+        pose.next = 1;
+        return Error::success();
+    }
+    GpuMesh &lot = _lots[first / kLot];
+    if (lot.frames < end - first + 1) {
+        if (lot.mesh)
+            spent.push_back(lot); // short, from before the mesh got more frames: this frame may have drawn it
+        lot = {};
+        std::vector<const Vec3f *> frames;
+        for (int32_t f = first; f <= end; ++f)
+            frames.push_back(mesh.frame(f));
+        if (Error err = uploadMesh(renderer, mesh, _topology, frames, lot, turn, yawQuarters)) {
+            lot = {};
+            return err;
+        }
+    }
+    out = lot;
+    pose.frame = frame - first;
+    pose.next = next - first;
+    return Error::success();
+}
+
+Error MeshFrames::posed(gfx::Renderer3D &renderer, const Mesh &mesh, const Vec3f *vertices, GpuMesh &out, MeshTurn turn,
+                        int yawQuarters) {
+    if (_posedUsed == _posed.size())
+        _posed.push_back(0);
+    gfx::MeshId &kept = _posed[_posedUsed];
+    const Error err = uploadMesh(renderer, mesh, _topology, {vertices}, out, turn, yawQuarters, kept);
+    kept = out.mesh;
+    _posedUsed += !err;
+    return err;
+}
+
+void MeshFrames::clear(gfx::Renderer3D &renderer) {
+    for (const gfx::MeshId id : _posed)
+        if (id)
+            renderer.destroyMesh(id);
+    _posed.clear();
+    _posedUsed = 0;
+    for (const auto &[first, lot] : _lots)
+        if (lot.mesh)
+            renderer.destroyMesh(lot.mesh);
+    _lots.clear();
 }
 
 void drawMesh(gfx::Renderer3D &renderer, const GpuMesh &mesh, const gfx::Mat4 &placement, const MeshPose &pose,

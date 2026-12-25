@@ -11,6 +11,7 @@
 // beside the game (video/movie.h). Its data viewer is in pages/, for
 // reluva-viewer.
 
+#include "common/log.h"
 #include "engines/engine.h"
 #include "engines/netimmerse/alphateam/player.h"
 #include "engines/netimmerse/formats/pac_archive.h"
@@ -126,7 +127,7 @@ private:
         int width = 640;
         int height = 480;
         auto screen = [&] {
-            _sys.initGraphics(width, height, PixelFormat::kRGBA32);
+            log::warnIfFailed(_sys.initGraphics(width, height, PixelFormat::kRGBA32), "no picture");
             _screen.create(width, height, PixelFormat::kRGBA32);
             _sys.setMouseCursorVisible(false);
             _sys.setRelativeMouse(true);

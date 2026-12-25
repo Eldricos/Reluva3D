@@ -69,7 +69,7 @@ GameHost::GameHost(const SearchSet &files, CvarStore &cvars)
     : _files(files), _cvars(cvars), _vmFiles(files),
       _serverWorld([this](int32_t n, EntityShape &out) { return entityShape(n, out); }) {
     _vm.setSystemCall([this](Qvm &vm, int number, const int32_t *args) { return systemCall(vm, number, args); });
-    _vmFiles.setOnRead([this](const std::string &name) { _filesRead.insert(name); });
+    _vmFiles.setOnRead([this](const std::string &name) { _filesRead.insert(normalizeArchiveName(name)); });
 }
 
 bool GameHost::entityShape(int32_t n, EntityShape &out) {
@@ -169,14 +169,19 @@ Error GameHost::runFrame() {
     if (_restartTime && _levelTime >= _restartTime)
         if (Error err = restartLevel())
             return err;
+    if (Error err = runLevel())
+        return err;
+    return runQueuedConsoleCommands();
+}
+
+Error GameHost::runLevel() {
     _levelTime += kFrameMs;
     // The bots think first (and send their commands), then the level runs.
-    runBotFrame();
+    if (Error err = runBotFrame())
+        return err;
     int32_t ignored = 0;
     Error err = call(kRunFrame, {_levelTime}, ignored);
     updateInfoConfigstrings();
-    if (!err)
-        runQueuedConsoleCommands();
     return err;
 }
 
@@ -192,12 +197,21 @@ Error GameHost::connectClient(int32_t clientNum, const std::string &userinfo, st
     refused.clear();
     _userinfo[clientNum] = userinfo;
     _clientsInUse.insert(clientNum);
+    _dropped.erase(clientNum); // whoever had the slot before
     int32_t reason = 0;
     if (Error err = call(kClientConnect, {clientNum, 1, 0}, reason)) // first time, not a bot
         return err;
     if (reason)
         refused = _vm.string(reason, 1024);
+    if (!refused.empty())
+        freeSlot(clientNum);
     return Error::success();
+}
+
+void GameHost::freeSlot(int32_t clientNum) {
+    _clientsInUse.erase(clientNum);
+    _userinfo.erase(clientNum);
+    _commands.erase(clientNum);
 }
 
 Error GameHost::reloadGame() {
@@ -241,7 +255,8 @@ Error GameHost::restartLevel() {
     // map_restart, as the original: a variable that needs the level loaded
     // again (the game type, the number of players) makes it a full change
     // to the same map; otherwise the game code restarts in place, a few
-    // frames settle it, and every player and bot is back in the game.
+    // frames settle it (without its console commands, one of which may be
+    // another map_restart), and every player and bot is back in the game.
     _restartTime = 0;
     if (_cvars.pending("g_gametype") != _levelGametype || _cvars.pending("sv_maxclients") != _levelMaxClients) {
         _requestedMap = _mapName;
@@ -259,7 +274,7 @@ Error GameHost::restartLevel() {
         return err;
     updateInfoConfigstrings();
     for (int i = 0; i < 3; ++i)
-        if (Error err = runFrame())
+        if (Error err = runLevel())
             return err;
     const std::set<int32_t> clients = _clientsInUse;
     if (Error err = reconnectClients(clients, true))
@@ -319,11 +334,12 @@ Error GameHost::changeLevel(const std::string &mapName, std::shared_ptr<const Bs
     return Error::success();
 }
 
-bool GameHost::engineCommand(const std::vector<std::string> &w) {
+Error GameHost::engineCommand(const std::vector<std::string> &w, bool &handled) {
     // The original engine's own console commands that the game runs
     // (SendConsoleCommand) or a player types at the server.
+    handled = !w.empty();
     if (w.empty())
-        return false;
+        return Error::success();
     std::string verb = w[0];
     for (char &ch : verb)
         ch = char(std::tolower(static_cast<unsigned char>(ch)));
@@ -333,16 +349,13 @@ bool GameHost::engineCommand(const std::vector<std::string> &w) {
         // the client game to count down.
         const int delay = w.size() > 1 ? std::atoi(w[1].c_str()) : 5;
         if (_restartTime)
-            return true;
+            return Error::success();
         if (delay > 0 && !_cvars.integer("g_doWarmup")) {
             _restartTime = _levelTime + delay * 1000;
             _configstrings[5] = std::to_string(_restartTime);
-            return true;
+            return Error::success();
         }
-        if (Error err = restartLevel())
-            if (print)
-                print("map_restart: " + err.message + "\n");
-        return true;
+        return restartLevel();
     }
     if (verb == "map" || verb == "devmap" || verb == "spmap" || verb == "spdevmap") {
         if (w.size() > 1) {
@@ -350,18 +363,18 @@ bool GameHost::engineCommand(const std::vector<std::string> &w) {
             _killBots = applyMapCommand(_cvars, verb);
             _cvars.set("nextmap", "map_restart 0", true);
         }
-        return true;
+        return Error::success();
     }
     if (verb == "vstr") {
         // A variable's text run as commands (the game's nextmap).
         if (w.size() > 1)
-            _consoleCommands.push_back(_cvars.string(w[1]));
-        return true;
+            queueConsoleCommands(_cvars.string(w[1]));
+        return Error::success();
     }
     if (verb == "kick" || verb == "clientkick") {
         // By number (clientkick, or kick with a number), or by name.
         if (w.size() < 2)
-            return true;
+            return Error::success();
         int32_t target = -1;
         const std::string &who = w[1];
         if (verb == "clientkick" || (!who.empty() && std::isdigit(static_cast<unsigned char>(who[0]))))
@@ -373,29 +386,31 @@ bool GameHost::engineCommand(const std::vector<std::string> &w) {
                     target = c;
             }
         if (target < 0 || !_clientsInUse.count(target))
-            return true;
-        if (_botClients.count(target)) {
-            disconnectClient(target);
-        } else {
-            // Players: the network server sends them off and disconnects them.
-            _dropped[target] = "was kicked";
-            _drops.emplace_back(target, "was kicked");
+            return Error::success();
+        // The one playing on the server, whom a vote may name (stvoyHM.exe 0x42e927).
+        if (_reserved.count(target)) {
+            if (print)
+                print("Can not kick host player\n");
+            return Error::success();
         }
-        return true;
+        if (_botClients.count(target))
+            return disconnectClient(target);
+        // Players: the network server sends them off and disconnects them.
+        _dropped[target] = "was kicked";
+        _drops.emplace_back(target, "was kicked");
+        return Error::success();
     }
-    if (verb == "set" || verb == "seta" || verb == "sets" || verb == "setu") {
-        if (w.size() > 2)
-            _cvars.set(w[1], w[2]);
-        return true;
-    }
+    if (setCommand(w, _cvars))
+        return Error::success();
     if (verb == "wait")
-        return true;
+        return Error::success();
     // A variable's name and a value sets it, as the original's console.
     if (w.size() == 2 && _cvars.find(w[0])) {
         _cvars.set(w[0], w[1]);
-        return true;
+        return Error::success();
     }
-    return false;
+    handled = false;
+    return Error::success();
 }
 
 Error GameHost::userinfoChanged(int32_t clientNum, const std::string &userinfo) {
@@ -414,9 +429,7 @@ std::vector<uint8_t> GameHost::entityState(int32_t number) {
 Error GameHost::disconnectClient(int32_t clientNum) {
     int32_t ignored = 0;
     Error err = call(kClientDisconnect, {clientNum}, ignored);
-    _clientsInUse.erase(clientNum);
-    _userinfo.erase(clientNum);
-    _commands.erase(clientNum);
+    freeSlot(clientNum);
     return err;
 }
 
@@ -605,7 +618,7 @@ GameHost::Snapshot GameHost::snapshot(int32_t clientNum) {
 
 void GameHost::linkEntity(int32_t address) {
     const int32_t n = entityNumber(address);
-    if (n < 0)
+    if (n < 0 || n >= botlib::BotLibrary::kMaxEntities)
         return;
     EntityShape shape;
     if (!entityShape(n, shape) || !_vm.checkWrite(address, _layout.sharedEnd)) {
@@ -761,7 +774,7 @@ int32_t GameHost::systemCall(Qvm &vm, int number, const int32_t *a) {
     if (trace)
         trace(number, a);
     _callCounts.add(number);
-    auto str = [&](int i, size_t max = 1024) { return vm.string(a[i], max); };
+    auto str = [&](int i, size_t max = 1024) { return vm.keptString(a[i], max); };
     int32_t result = 0;
     if (commonSystemCall(vm, number, a, result))
         return result;
@@ -814,7 +827,7 @@ int32_t GameHost::systemCall(Qvm &vm, int number, const int32_t *a) {
     case kFsGetFileList:
         return _vmFiles.list(vm, a[0], a[1], a[2], a[3]);
     case kSendConsoleCommand:
-        _consoleCommands.push_back(str(1, 4096));
+        queueConsoleCommands(str(1, 4096));
         return 0;
     case kLocateGameData:
         _gameData = {a[0], a[1], a[2], a[3], a[4]};

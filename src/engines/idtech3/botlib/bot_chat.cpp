@@ -5,7 +5,9 @@
 
 #include "engines/idtech3/botlib/bot_chat.h"
 
+#include "common/archive.h"
 #include "common/random.h"
+#include "common/text.h"
 
 #include <algorithm>
 #include <cctype>
@@ -363,6 +365,8 @@ int BotChat::allocState() {
             _states[i] = std::make_unique<State>();
             return int(i) + 1;
         }
+    if (_states.size() >= kMostStates)
+        return 0;
     _states.push_back(std::make_unique<State>());
     return int(_states.size());
 }
@@ -372,13 +376,17 @@ void BotChat::freeState(int handle) {
         _states[size_t(handle) - 1].reset();
 }
 
+void BotChat::clearStates() {
+    _states.clear();
+}
+
 bool BotChat::loadChatFile(int handle, const BotScript::Loader &load, const std::string &file,
                            const std::string &name) {
     State *cs = state(handle);
     if (!cs)
         return false;
     // Each file's chat read once, shared by the bots using it.
-    const std::string key = file + "|" + name;
+    const std::string key = normalizeArchiveName(file) + "|" + text::toLower(name);
     for (const auto &[k, chat] : _chatFiles)
         if (k == key) {
             cs->chat = chat;

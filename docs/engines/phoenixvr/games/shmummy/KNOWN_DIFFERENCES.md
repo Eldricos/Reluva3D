@@ -7,6 +7,9 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 - **Saved games in Reluva's folder for the game**, as for its other
   games, not `C:\TMOTM\data\` ([saves.md](systems/saves.md#in-reluva)).
+- **A damaged saved game is refused**, the game going on as it was,
+  where the original is known to check only its header
+  ([saves.md](systems/saves.md#in-reluva)).
 - **60 steps a second, on any display**, the rate the original was
   recorded at, where its steps were as fast as it drew, and so as fast
   as the display refreshed ([panorama.md](systems/panorama.md#how-fast-it-steps)).

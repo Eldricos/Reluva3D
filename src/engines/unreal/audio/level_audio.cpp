@@ -3,6 +3,7 @@
 
 #include "engines/unreal/audio/level_audio.h"
 
+#include "audio/mp3.h"
 #include "common/maths.h"
 #include "engines/unreal/formats/sound.h"
 
@@ -196,6 +197,35 @@ std::shared_ptr<const audio::Sound> LevelAudio::load(const ObjectRef &ref) {
         it = _sounds.emplace(key, std::move(loaded)).first;
     }
     return it->second;
+}
+
+LevelAudio::Track LevelAudio::track(const ObjectRef &ref, bool loop, float startSeconds) {
+    if (!ref)
+        return {};
+    const auto key = std::make_pair(ref.package, ref.exportIndex);
+    auto it = _mp3s.find(key);
+    if (it == _mp3s.end()) {
+        std::vector<uint8_t> data;
+        std::shared_ptr<const std::vector<uint8_t>> read;
+        if (!readStreamedFile(_packages, *ref.package, ref.exportIndex, data))
+            read = std::make_shared<const std::vector<uint8_t>>(std::move(data));
+        it = _mp3s.emplace(key, std::move(read)).first;
+    }
+    if (!it->second)
+        return {load(ref), nullptr};
+    std::shared_ptr<audio::Mp3Stream> stream;
+    if (audio::Mp3Stream::open(it->second, loop, double(startSeconds), stream))
+        return {};
+    return {nullptr, std::move(stream)};
+}
+
+audio::SoundHandle LevelAudio::start(Track track, audio::SoundType type, int volume, bool loop, float startSeconds) {
+    if (track.stream)
+        return _mixer.play(std::move(track.stream), type, volume);
+    const audio::SoundHandle handle = _mixer.play(track.sound, type, volume, 0, loop);
+    if (startSeconds > 0)
+        _mixer.seek(handle, double(startSeconds) * track.sound->rate);
+    return handle;
 }
 
 // The audio driver's: (1 - distance / radius) x volume in hundredths,
@@ -445,7 +475,7 @@ void LevelAudio::update(LevelPlay &play, const Vec3f &listener, const Rotator &f
         if (it == _ambient.end()) {
             if (!inRange(a.at, a.radius) || (a.music && musicOn))
                 continue;
-            auto sound = load(a.sound);
+            Track sound = track(a.sound, true, 0);
             if (!sound || !makeRoom(a.music ? a.volume : priority(a.at, a.radius, a.volume)))
                 continue;
             Ambient am;
@@ -455,7 +485,7 @@ void LevelAudio::update(LevelPlay &play, const Vec3f &listener, const Rotator &f
             if (a.music)
                 am.fade = 0, am.fadeRate = 1 / kMusicFade;
             am.handle =
-                _mixer.play(sound, a.streamed ? audio::SoundType::kMusic : audio::SoundType::kEffects, 0, 0, true);
+                start(std::move(sound), a.streamed ? audio::SoundType::kMusic : audio::SoundType::kEffects, 0, true, 0);
             if (am.handle == audio::kNoSound)
                 continue;
             it = _ambient.emplace(_ambient.end(), a.actor, am);
@@ -513,7 +543,7 @@ void LevelAudio::update(LevelPlay &play, const Vec3f &listener, const Rotator &f
         _music = audio::kNoSound;
         _musicSound = wanted;
         if (wanted && wanted->package && wanted->exportIndex >= 0)
-            if (auto sound = load({wanted->package, wanted->exportIndex})) {
+            if (Track sound = track({wanted->package, wanted->exportIndex}, false, m.startSeconds)) {
                 // Ambient music gives way.
                 for (auto &[actor, am] : _ambient)
                     if (am.music)
@@ -522,10 +552,8 @@ void LevelAudio::update(LevelPlay &play, const Vec3f &listener, const Rotator &f
                 _musicVolume = m.serial ? m.volume : 2.0f;
                 const float loud =
                     _musicStreamed ? streamLoudness(_musicVolume) : float(std::min(100, int(_musicVolume * 100))) / 127;
-                _music = _mixer.play(sound, _musicStreamed ? audio::SoundType::kMusic : audio::SoundType::kEffects,
-                                     volumeOf(loud));
-                if (m.startSeconds > 0)
-                    _mixer.seek(_music, double(m.startSeconds) * sound->rate);
+                _music = start(std::move(sound), _musicStreamed ? audio::SoundType::kMusic : audio::SoundType::kEffects,
+                               volumeOf(loud), false, m.startSeconds);
             }
     } else if (_music != audio::kNoSound && !_mixer.isPlaying(_music)) {
         _music = audio::kNoSound;

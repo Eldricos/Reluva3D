@@ -363,7 +363,6 @@ Error Game::endTurn() {
     if (_phase != Phase::kSuggested && _phase != Phase::kMoved && !canEndTurn())
         return Error::fail("the turn can't end yet");
     _broughtIn[size_t(_turn)] = false;
-    // (A saved game can have nobody left to go on to.)
     for (int n = 0; n < kSuspectCount; ++n) {
         _turn = (_turn + 1) % kSuspectCount;
         if (_seats[size_t(_turn)].playing && !_seats[size_t(_turn)].out)
@@ -408,8 +407,9 @@ void Rng::save(std::ostream &out) const {
 bool Rng::load(std::istream &in) {
     uint32_t s = 0;
     uint64_t n = 0;
-    // A game draws a few hundred numbers; far more is a damaged file.
-    if (!(in >> s >> n) || n > 100000000)
+    // Even a long game draws only thousands; far more is a damaged file,
+    // and would take long to skip.
+    if (!(in >> s >> n) || n > 10000000)
         return false;
     seed(s);
     _gen.discard(n);
@@ -445,9 +445,13 @@ Error Game::load(std::istream &in, const Board &board) {
     if (!(in >> tag >> version) || tag != "game" || version != 2)
         return Error::fail("not a saved game of this kind");
     const auto valid = [](int v, int lo, int hi) { return v >= lo && v < hi; };
+    const auto plays = [&](int s) { return valid(s, 0, kSuspectCount) && _seats[size_t(s)].playing; };
+    const auto exists = [&](const Accusation &a) {
+        return valid(a.suspect, 0, kSuspectCount) && valid(a.weapon, 0, kWeaponCount) && valid(a.room, 0, kRoomCount);
+    };
     for (Seat &seat : _seats) {
         size_t n = 0;
-        if (!(in >> seat.playing >> seat.out >> n) || n > size_t(kCardCount))
+        if (!(in >> seat.playing >> seat.out >> n) || n > size_t(seat.playing ? kCardCount : 0))
             return Error::fail("a saved game's seats are damaged");
         seat.hand.assign(n, 0);
         for (int &c : seat.hand)
@@ -457,8 +461,10 @@ Error Game::load(std::istream &in, const Board &board) {
     for (int s = 0; s < kSuspectCount; ++s) {
         Place &p = _places[size_t(s)];
         bool brought = false;
+        // (A level needn't start a suspect in a corridor.)
         if (!(in >> p.square.x >> p.square.y >> p.room >> brought >> _suggestedIn[size_t(s)]) ||
-            !valid(p.room, kNoRoom, kRoomCount))
+            !valid(p.room, kNoRoom, kRoomCount) || !valid(_suggestedIn[size_t(s)], kNoRoom, kRoomCount) ||
+            (!p.inRoom() && !board.isCorridor(p.square) && p.square != board.start(s)))
             return Error::fail("a saved game's places are damaged");
         _broughtIn[size_t(s)] = brought;
     }
@@ -467,15 +473,30 @@ Error Game::load(std::istream &in, const Board &board) {
     if (!(in >> _solution.suspect >> _solution.weapon >> _solution.room >> _noDieRoll >> _turn >> phase >> _roll >>
           _moves >> _startRoom >> _enteredRoom >> _suggestedThisTurn >> _suggestion.suspect >> _suggestion.weapon >>
           _suggestion.room >> _disprover >> _shown >> _winner >> passed) ||
-        !valid(_turn, 0, kSuspectCount) || !valid(phase, 0, int(Phase::kOver) + 1) || passed > size_t(kSuspectCount) ||
-        !valid(_solution.suspect, 0, kSuspectCount) || !valid(_solution.weapon, 0, kWeaponCount) ||
-        !valid(_solution.room, 0, kRoomCount))
+        !exists(_solution) || !plays(_turn) || !valid(phase, 0, int(Phase::kOver) + 1) || !valid(_roll, 0, 7) ||
+        !valid(_moves, 0, kMovesPerTurn + 1) || !valid(_startRoom, kNoRoom, kRoomCount) || !exists(_suggestion) ||
+        (_disprover != -1 && !plays(_disprover)) || !valid(_shown, -1, kCardCount) || passed > size_t(kSuspectCount))
         return Error::fail("a saved game's turn is damaged");
     _phase = Phase(phase);
     _passed.assign(passed, 0);
     for (int &p : _passed)
-        if (!(in >> p))
+        if (!(in >> p) || !plays(p))
             return Error::fail("a saved game's turn is damaged");
+    // A move without a die's number would never end, nor a suggestion that
+    // its disprover has no card for.
+    if ((_phase == Phase::kMoving && (_noDieRoll || _roll == 0)) ||
+        (_phase == Phase::kDisprove && (_disprover < 0 || disproving().empty())) ||
+        (_phase != Phase::kOver && _seats[size_t(_turn)].out) ||
+        (_winner != -1 && (_phase != Phase::kOver || _winner != _turn)))
+        return Error::fail("a saved game's turn is damaged");
+    // The case file has three of the cards, and the players the rest.
+    std::array<int, kCardCount> dealt{};
+    for (const Seat &seat : _seats)
+        for (int c : seat.hand)
+            ++dealt[size_t(c)];
+    for (int c = 0; c < kCardCount; ++c)
+        if (dealt[size_t(c)] != (_solution.has(c) ? 0 : 1))
+            return Error::fail("a saved game's cards are damaged");
     if (!_rng.load(in))
         return Error::fail("a saved game's die is damaged");
     _board = &board;

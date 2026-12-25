@@ -139,5 +139,13 @@ std::vector<std::string> splitCommand(std::string_view line);
  * semicolons outside quotes, // comments left out; empty ones aren't kept.
  */
 std::vector<std::string> splitCommands(std::string_view text);
+/**
+ * Runs a command's words if they're set, seta (kept between runs), sets
+ * (in the server info) or setu (in the player's user info): a name and
+ * a value, the rest of the line, its unquoted words joined. Without a
+ * value nothing is set.
+ * @return Whether they were.
+ */
+bool setCommand(const std::vector<std::string> &words, CvarStore &cvars);
 
 } // namespace reluva::idtech3

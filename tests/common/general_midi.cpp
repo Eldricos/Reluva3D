@@ -216,7 +216,7 @@ void testFiles() {
     cut.resize(cut.size() - 5);
     CHECK(!readMidiFile(cut, s) && s.events.size() == 7);
     for (size_t size = 0; size < plain.size(); ++size)
-        readMidiFile({plain.begin(), plain.begin() + long(size)}, s);
+        (void)readMidiFile({plain.begin(), plain.begin() + long(size)}, s); // read or refused
     CHECK(bool(readMidiFile({1, 2, 3}, s)) && bool(readMidiFile(midiFile(1, 0, kTracks), s)));
     CHECK(bool(readMidiFile(midiFile(1, 96, {}), s)));
 }
