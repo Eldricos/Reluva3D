@@ -2193,6 +2193,9 @@ and the games that still need one, are in
     Mysteries of the Sith's own (Jedi Knight's CD 2 isn't its music).
     It says which, and to import again from an image or put the ripped
     tracks there. Tested by sith.unit.folders' "missing music".
+  - **The Tile Puzzle engine's games:** a tune the game's list names
+    ([pack.md](engines/tilepuzzle/formats/pack.md)). Missing when it isn't
+    in the folder. It names up to four.
   - **Ultimate Yahtzee:** the movies and every mode but Classic read the
     CD's files, found beside the game (`YAHTZEE.ID` above or in its
     folder). Missing when they aren't, as after an import from the SETUP
@@ -2206,7 +2209,8 @@ and the games that still need one, are in
   say what it lacks.
 - **Tested** by botf.unit.archives' "missing content" (both missing,
   then the music alone, then found through `CDPATH`), clue.unit.detection's
-  "missing music" (missing, then a ripped track), and
+  "missing music" (missing, then a ripped track),
+  tilepuzzle.unit.audio's "a game's tunes" (missing, then there), and
   yahtzee.unit.detection's "missing content" (an install alone, then
   with `YAHTZEE.ID` beside it). The panel was checked rendered, with a
   made-up minimum install of Birth of the Federation.

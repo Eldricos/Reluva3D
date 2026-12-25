@@ -6,6 +6,8 @@
 #include "engines/tilepuzzle/formats/level.h"
 #include "graphics/draw.h"
 
+#include <string>
+#include <utility>
 #include <vector>
 
 namespace reluva::tilepuzzle {
@@ -33,11 +35,14 @@ struct Clip {
  */
 class LevelEdit {
 public:
-    /** Edits a copy of the level. */
-    explicit LevelEdit(const Level &level) : _level(level) {}
+    /** Edits a copy of the level, and which tune it has (Pack::Entry::music). */
+    explicit LevelEdit(const Level &level, std::string music = {}) : _now{level, std::move(music)} {}
 
-    /** The level as it is now. */
-    const Level &level() const { return _level; }
+    /** The level and its tune as they are now. */
+    ///@{
+    const Level &level() const { return _now.level; }
+    const std::string &music() const { return _now.music; }
+    ///@}
 
     /** Starts a stroke; goes back to its start, for a shape still being dragged out; and ends it. */
     ///@{
@@ -78,17 +83,25 @@ public:
     void resize(int width, int height);
     /** Moves everything by one cell; what goes over the edge comes back on the other side. */
     void shift(Direction d);
-    /** Changes its title, hint and the rest. */
+    /** Changes its title, hint and the rest; and its tune. */
+    ///@{
     void setDetails(const std::string &title, const std::string &hint, int gemsNeeded, int timeLimit,
                     const MedalMoves &medals);
+    void setMusic(const std::string &file) { _now.music = file; }
+    ///@}
     /** Keeps the moves that beat it: not a stroke, so undoing a change leaves them. */
-    void setSolution(const std::string &solution) { _level.solution = solution; }
+    void setSolution(const std::string &solution) { _now.level.solution = solution; }
 
 private:
-    Level _level;
-    Level _before; // the stroke's start
-    std::vector<Level> _undo;
-    std::vector<Level> _redo;
+    struct State {
+        Level level;
+        std::string music;
+        bool operator==(const State &) const = default;
+    };
+    State _now;
+    State _before; // the stroke's start
+    std::vector<State> _undo;
+    std::vector<State> _redo;
 };
 
 } // namespace reluva::tilepuzzle

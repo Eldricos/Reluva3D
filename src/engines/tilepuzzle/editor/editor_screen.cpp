@@ -56,6 +56,9 @@ constexpr ToolInfo kTools[] = {{"Draw", 'b'}, {"Line", 'l'}, {"Rect", 'r'}, {"Bo
                                {"Fill", 'f'}, {"Pick", 'i'}, {"Copy", 'c'}, {"Paste", 'v'}};
 static_assert(std::size(kTools) == size_t(Tool::kCount));
 
+constexpr const char *kTuneHelp =
+    "A tune from the game's folder: a .mid, .ogg, .mp3, .flac or .wav file. It's heard as you pick it.";
+
 constexpr const char *kButtons[] = {"F1 Help",  "F2 Setup", "F3 Levels", "F4 Check", "F5 Play",
                                     "F7 Watch", "F8 Solve", "Undo",      "Redo",     "Save"};
 
@@ -117,7 +120,8 @@ uint8_t miniColor(Ground ground, Thing thing) {
 class EditorScreen : public Screen {
 public:
     explicit EditorScreen(const Context &ctx)
-        : _saved(ctx.pack), _index(ctx.progress.next(ctx.pack)), _edit(ctx.pack.levels[_index].level) {
+        : _saved(ctx.pack), _index(ctx.progress.next(ctx.pack)),
+          _edit(ctx.pack.levels[_index].level, ctx.pack.levels[_index].music) {
         lookAtPlayer();
         review(ctx);
     }
@@ -127,9 +131,9 @@ public:
 
     bool unsaved(const Context &ctx) const override {
         const auto same = [](const Pack::Entry &a, const Pack::Entry &b) {
-            return a.file == b.file && a.level == b.level;
+            return a.file == b.file && a.level == b.level && a.music == b.music;
         };
-        return ctx.pack.title != _saved.title || ctx.pack.author != _saved.author ||
+        return ctx.pack.title != _saved.title || ctx.pack.author != _saved.author || ctx.pack.music != _saved.music ||
                !std::equal(ctx.pack.levels.begin(), ctx.pack.levels.end(), _saved.levels.begin(), _saved.levels.end(),
                            same);
     }
@@ -189,6 +193,7 @@ private:
     // Puts what's been edited back into the game, and looks it over.
     void keep(Context &ctx) {
         ctx.pack.levels[_index].level = _edit.level();
+        ctx.pack.levels[_index].music = _edit.music();
         review(ctx);
     }
 
@@ -214,7 +219,7 @@ private:
 
     void open(Context &ctx, size_t index) {
         _index = std::min(index, ctx.pack.levels.size() - 1);
-        _edit = LevelEdit(ctx.pack.levels[_index].level);
+        _edit = LevelEdit(ctx.pack.levels[_index].level, ctx.pack.levels[_index].music);
         _stroke = Stroke::kNone;
         _listing = false;
         lookAtPlayer();
@@ -620,14 +625,19 @@ private:
             LevelEdit moved(played);
             moved.paint(c.x, c.y, {true, {}, {ThingKind::kPlayer, Direction::kNone}});
             // Moves from another place prove nothing about the level.
-            return ctx.push(makeTestScreen(moved.level(), nullptr));
+            return play(ctx, moved.level(), nullptr);
         }
         if (level().count(ThingKind::kPlayer) != 1)
             return say("Put a player in the level first.");
-        ctx.push(makeTestScreen(played, [this](const std::string &solution) {
+        play(ctx, played, [this](const std::string &solution) {
             _solution = solution;
             _solutionNews = "Beaten: your moves are kept as the level's solution. Ctrl+S saves it.";
-        }));
+        });
+    }
+
+    void play(Context &ctx, const Level &played, std::function<void(const std::string &)> won) const {
+        ctx.sounds.reload();
+        ctx.push(makeTestScreen(played, ctx.pack.levelTune(_index), std::move(won)));
     }
 
     void solveLevel(Context &ctx) {
@@ -668,16 +678,19 @@ private:
             {"Level's title", l.title, "Shown as the level starts."},
             {"Hint", l.hint, "What the level's signs say, but for those with a message of their own."},
             {"Gems to open", l.gemsNeeded < 0 ? "" : std::to_string(l.gemsNeeded),
-             "How many gems open the exit. Empty: every one in the level.", true},
-            {"Time limit", l.timeLimit == 0 ? "" : std::to_string(l.timeLimit), "In seconds. Empty: none.", true},
+             "How many gems open the exit. Empty: every one in the level.", Field::Kind::kNumber},
+            {"Time limit", l.timeLimit == 0 ? "" : std::to_string(l.timeLimit), "In seconds. Empty: none.",
+             Field::Kind::kNumber},
             {"Medals", l.medals.gold == 0 ? "" : medalText(l.medals),
              "The most moves for gold, silver and bronze: 30 36 45. Empty: from its solution."},
             {"Width", std::to_string(l.width()), "In cells, 3 to 128. They come or go at the right, inside its wall.",
-             true},
+             Field::Kind::kNumber},
             {"Height", std::to_string(l.height()),
-             "In cells, 3 to 128. They come or go at the bottom, inside its wall.", true},
+             "In cells, 3 to 128. They come or go at the bottom, inside its wall.", Field::Kind::kNumber},
+            {"Music", ctx.pack.levels[_index].music, kTuneHelp, Field::Kind::kTune, "the game's", ctx.pack.titleTune()},
             {"Game's title", ctx.pack.title, "Shown on the title screen and in the launcher."},
             {"Author", ctx.pack.author, "Shown on the title screen."},
+            {"Game's music", ctx.pack.music, kTuneHelp, Field::Kind::kTune, "none"},
         };
         return makeForm("Setup", std::move(fields), [this](Context &c, const std::vector<Field> &f) -> std::string {
             int gems = -1;
@@ -693,10 +706,12 @@ private:
             if (!parseNumber(f[5].text, w) || !parseNumber(f[6].text, h) || std::min(w, h) < kMinLevelSize ||
                 std::max(w, h) > kMaxLevelSize)
                 return "The width and height are 3 to 128.";
-            c.pack.title = f[7].text;
-            c.pack.author = f[8].text;
+            c.pack.title = f[8].text;
+            c.pack.author = f[9].text;
+            c.pack.music = f[10].text;
             change(c, [&](LevelEdit &edit) {
                 edit.setDetails(f[0].text, f[1].text, gems, time, medals);
+                edit.setMusic(f[7].text);
                 edit.resize(w, h);
             });
             return {};

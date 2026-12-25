@@ -21,7 +21,6 @@ None: there's no original to have them.
 
 What the engine doesn't do yet:
 
-- There's no music, and a game can't bring its own sounds.
 - A game can bring its own pictures for the tiles, but not new kinds of tile
   or creature, nor its own colours: all it draws is in the 16 of
   [the palette](formats/tiles.md#the-palette).
@@ -30,5 +29,6 @@ What the engine doesn't do yet:
 ## Additions outside the game
 
 - `reluva-tool tilepuzzle` makes a game, checks its levels, searches for a
-  solution and draws levels as pictures
+  solution, draws levels as pictures, and writes out the engine's pictures and
+  sounds
   ([editor.md](systems/editor.md#in-reluva)).

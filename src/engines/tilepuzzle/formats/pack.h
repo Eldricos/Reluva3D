@@ -17,6 +17,8 @@ namespace reluva::tilepuzzle {
 constexpr const char *kPackFile = "game.pack";
 constexpr const char *kTilesFile = "tiles.png";
 ///@}
+/** What stands for silence where a tune's file would be. */
+constexpr const char *kNoMusic = "none";
 
 /**
  * A game made with the engine: a folder with a list of levels, in the
@@ -26,19 +28,31 @@ constexpr const char *kTilesFile = "tiles.png";
 struct Pack {
     /** A level and the file it's in. */
     struct Entry {
-        std::string file; // relative to the folder, '/' between its parts
+        std::string file; // as staysInFolder has it, like every file named here
         Level level;
+        std::string music; // a tune's file or kNoMusic; empty: the game's
     };
 
     std::filesystem::path folder;
     std::string title;
     std::string author;
+    std::string music; // of the title and the menus, as a level's
     std::vector<Entry> levels;
 
     /** Reads the folder's game and all its levels; an error names the file. */
     static Error load(const std::filesystem::path &folder, Pack &out);
     /** Reads only the title: empty if the folder holds no game. */
     static std::string readTitle(const std::filesystem::path &folder);
+    /**
+     * The files the folder's game names that aren't there, of those it can be
+     * played without: the first 100, among its first 1000.
+     */
+    static std::vector<std::string> missingFiles(const std::filesystem::path &folder);
+    /** The file of the tune heard on the title screen, and in a level; empty for silence. */
+    ///@{
+    std::string titleTune() const;
+    std::string levelTune(size_t index) const;
+    ///@}
     /** Writes the list of levels, but not the levels. */
     Error saveList() const;
     /** Writes one level's file. */

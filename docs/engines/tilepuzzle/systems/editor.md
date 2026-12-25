@@ -46,9 +46,14 @@ the levels, to add, copy, move and take away.
 
 ### Setting a level up
 
-F2 holds its title, hint, gems, time limit, [medals](play.md#medals) and size, and the game's title and
-author. When the size changes, cells come or go at the right and the bottom,
+F2 holds its title, hint, gems, time limit, [medals](play.md#medals), size and
+music, and the game's title, author and music. When the size changes, cells come or go at the right and the bottom,
 and a wall along those edges stays at the edge.
+
+*Music* picks among the [tunes](../formats/sounds.md#tunes) in the game's
+folder, with Left and Right; each is heard while it's picked. A tune put in the
+folder since is there as soon as the window is gone back to, and one changed
+since is heard as it is now.
 
 ### Playing it
 
@@ -120,9 +125,9 @@ lists them all over the level, and shows where the first one is; F4 again, or
 a click on a problem, goes on to the next place. The list stays while they're
 put right, and Escape closes it.
 
-Those in red make the level impossible: no player or several, no
-exit, or the exit or its gems walled off. The rest may be meant. That none is found doesn't prove a level can be beaten: only its
-solution does.
+Those in red make the level impossible: no player or several, no exit, or the
+exit or its gems walled off. The rest may be meant. That none is found doesn't
+prove a level can be beaten: only its solution does.
 
 ### Saving
 
@@ -145,10 +150,11 @@ same checks, and more for making games outside the editor, are in
 | Command | What it does |
 |---|---|
 | `reluva-tool tilepuzzle new <folder> [title]` | Makes a new game with one empty level |
-| `reluva-tool tilepuzzle check <game folder>` | Looks for mistakes in every level, and plays its solution |
+| `reluva-tool tilepuzzle check <game folder>` | Looks for mistakes in every level, plays its solution, and reads the game's tunes and sounds |
 | `reluva-tool tilepuzzle solve <level file> [most positions] [--write]` | Searches for a solution, and keeps it with `--write`. For small levels: a large one has too many positions |
 | `reluva-tool tilepuzzle render <game folder> <output folder>` | Draws each level as a PNG |
 | `reluva-tool tilepuzzle tiles <out.png>` | Writes the engine's pictures, to start [a game's own](../formats/tiles.md) |
+| `reluva-tool tilepuzzle sounds <game folder>` | Writes the engine's sounds, to start [a game's own](../formats/sounds.md#sounds) |
 
 ## Sources and checks
 

@@ -47,4 +47,5 @@ MIDI recommends, added up as attenuation in the chip's steps of 0.75 dB.
 
 ## Used by
 
-- `MidiPlayer`, where an engine asks for it. No engine does yet.
+- **`tilepuzzle`**, through `MidiPlayer`, unless the player has picked
+  instruments of their own.

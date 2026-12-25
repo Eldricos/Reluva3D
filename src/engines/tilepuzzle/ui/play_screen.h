@@ -15,8 +15,10 @@ namespace reluva::tilepuzzle {
 std::unique_ptr<Screen> makePlayScreen(const Context &ctx, size_t index);
 /**
  * Plays a level for the editor, and goes back to it.
- * @param won Given the moves that beat it, each time it's beaten.
+ * @param tune As Screen::tune has it.
+ * @param won  Given the moves that beat it, each time it's beaten.
  */
-std::unique_ptr<Screen> makeTestScreen(const Level &level, std::function<void(const std::string &solution)> won);
+std::unique_ptr<Screen> makeTestScreen(const Level &level, std::string tune,
+                                       std::function<void(const std::string &solution)> won);
 
 } // namespace reluva::tilepuzzle

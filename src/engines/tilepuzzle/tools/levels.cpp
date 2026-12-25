@@ -4,6 +4,9 @@
 // reluva-tool's Tile Puzzle commands, for making games outside the editor.
 
 #include "devtools/tool.h"
+#include "engines/tilepuzzle/audio/music.h"
+#include "engines/tilepuzzle/audio/sounds.h"
+#include "engines/tilepuzzle/formats/game_files.h"
 #include "engines/tilepuzzle/formats/pack.h"
 #include "engines/tilepuzzle/formats/text_file.h"
 #include "engines/tilepuzzle/game/check.h"
@@ -17,7 +20,9 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <set>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -62,6 +67,25 @@ int cmdNew(int argc, char **argv) {
     return 0;
 }
 
+// What's wrong with the files a game can be played without.
+std::vector<std::string> sideProblems(const Pack &pack) {
+    std::vector<std::string> problems;
+    std::set<std::string> tunes{pack.titleTune()};
+    for (size_t i = 0; i < pack.levels.size(); ++i)
+        tunes.insert(pack.levelTune(i));
+    tunes.erase("");
+    for (const std::string &file : tunes) {
+        Tune tune;
+        if (!isThere(pack.folder, file))
+            problems.push_back(file + ": it isn't there");
+        else if (Error err = loadTune(pathOf(pack.folder, file), tune))
+            problems.push_back(file + ": " + err.message);
+    }
+    for (std::string &problem : Sounds::problems(pack.folder))
+        problems.push_back(std::move(problem));
+    return problems;
+}
+
 int cmdCheck(int argc, char **argv) {
     if (argc < 3)
         return usage("check <game folder>");
@@ -84,8 +108,11 @@ int cmdCheck(int argc, char **argv) {
             std::printf("    %s%s%s\n", p.fatal ? "can't be won: " : "", p.text.c_str(), where.c_str());
         }
     }
+    const std::vector<std::string> beside = sideProblems(pack);
+    for (const std::string &problem : beside)
+        std::printf("%s\n", problem.c_str());
     std::printf("%zu levels, %d without a solution that works\n", pack.levels.size(), bad);
-    return bad ? 1 : 0;
+    return bad || !beside.empty() ? 1 : 0;
 }
 
 int cmdRender(int argc, char **argv) {
@@ -153,13 +180,25 @@ int cmdSolve(int argc, char **argv) {
     return 0;
 }
 
+int cmdSounds(int argc, char **argv) {
+    if (argc < 3)
+        return usage("sounds <game folder>");
+    int written = 0;
+    if (Error err = Sounds::writeOwn(argv[2], written))
+        return failed(argv[2], err.message);
+    std::printf("%d written to %s\n", written, (std::filesystem::path(argv[2]) / kSoundsFolder).string().c_str());
+    return 0;
+}
+
 const tool::Commands kCommands(
     "tilepuzzle",
     {
         {"new", "<folder> [title]", "make a new game with one empty level", cmdNew},
-        {"check", "<game folder>", "look for mistakes in a game's levels, and play each one's solution", cmdCheck},
+        {"check", "<game folder>", "look for mistakes in a game's files, and play each level's solution", cmdCheck},
         {"render", "<game folder> <output folder>", "draw each of a game's levels as a PNG", cmdRender},
         {"tiles", "<out.png>", "write the engine's tiles as a sheet, to draw a game's own tiles.png from", cmdTiles},
+        {"sounds", "<game folder>", "write the engine's sounds into a game's folder as WAV files, to be changed there",
+         cmdSounds},
         {"solve", "<level file> [most positions] [--write]",
          "search for a small level's solution, and keep it in the file with --write", cmdSolve},
     });

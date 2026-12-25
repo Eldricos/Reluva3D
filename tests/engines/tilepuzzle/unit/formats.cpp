@@ -166,7 +166,7 @@ void testPack(const fs::path &tmp) {
     CHECK(pack.levels.size() == 1 && pack.levels[0].level == startingLevel());
     const std::string file = pack.freeFileName();
     CHECK(file != pack.levels[0].file);
-    pack.levels.push_back({file, Level(5, 4)});
+    pack.levels.push_back({file, Level(5, 4), {}});
     pack.author = "Me";
     CHECK(!pack.saveLevel(1) && !pack.saveList());
     Pack again;
@@ -185,6 +185,7 @@ void testPack(const fs::path &tmp) {
         CHECK(listError(start + "level: " + outside + "\n").ends_with("has to be in the game's folder"));
     CHECK(listError(start + "level: missing.txt\n") == "missing.txt: can't be read");
     CHECK(listError(start + "level: " + file + "\nlevel: " + file + "\n").ends_with("listed twice"));
+    CHECK(listError(start + "level: a.txt\nlevel: A.txt\n").ends_with("A.txt is listed twice"));
 }
 
 void testDetection(const fs::path &tmp) {
@@ -206,7 +207,7 @@ void testDetection(const fs::path &tmp) {
     CHECK(!createPack(tmp / "broken", "Broken"));
     Pack pack;
     CHECK(!Pack::load(tmp / "broken", pack));
-    pack.levels.push_back({pack.freeFileName(), startingLevel()});
+    pack.levels.push_back({pack.freeFileName(), startingLevel(), {}});
     CHECK(!pack.saveLevel(1) && !pack.saveList());
     test::checkVerifyGameFiles("tilepuzzle", "tilepuzzle", tmp / "broken", pack.levels[0].file);
 }
@@ -263,7 +264,7 @@ void testProgress(const fs::path &tmp) {
     const std::string late = "W60R30";
     const std::string round = "D10R30U10";
     Pack pack;
-    pack.levels = {{"a.txt", level}, {"with a space.txt", level}, {"c.txt", level}};
+    pack.levels = {{"a.txt", level, {}}, {"with a space.txt", level, {}}, {"c.txt", level, {}}};
     Progress progress(tmp / "saves");
     CHECK(progress.next(pack) == 0 && progress.best("a.txt").ticks == -1 && progress.best("a.txt").moves == -1);
     CHECK(!progress.won("a.txt", level, late) && !progress.won("a.txt", level, round));

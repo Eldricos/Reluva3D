@@ -77,12 +77,15 @@ const char *deathText(Death death) {
 class PlayScreen : public Screen {
 public:
     // With no index, a test of `level` for the editor.
-    PlayScreen(const Level &level, std::optional<size_t> index, Progress::Best best,
+    PlayScreen(const Level &level, std::string tune, std::optional<size_t> index, Progress::Best best,
                std::function<void(const std::string &)> won)
-        : _level(level), _index(index), _onWon(std::move(won)), _medals(index ? medalMoves(level) : MedalMoves{}),
-          _best(std::move(best)), _game(level), _state(index ? State::kIntro : State::kPlaying) {
+        : _level(level), _tune(std::move(tune)), _index(index), _onWon(std::move(won)),
+          _medals(index ? medalMoves(level) : MedalMoves{}), _best(std::move(best)), _game(level),
+          _state(index ? State::kIntro : State::kPlaying) {
         checkBestRun();
     }
+
+    std::optional<std::string> tune(const Context &) const override { return _tune; }
 
     void event(Context &ctx, const Event &event) override {
         const bool click = event.type == EventType::kMouseDown && event.button == MouseButton::kLeft;
@@ -430,6 +433,7 @@ private:
     const World &shown() const { return _state == State::kWatching ? _replay->world() : _game.world(); }
 
     const Level _level;
+    const std::string _tune;
     const std::optional<size_t> _index;
     const std::function<void(const std::string &)> _onWon;
     const MedalMoves _medals;
@@ -454,11 +458,12 @@ private:
 
 std::unique_ptr<Screen> makePlayScreen(const Context &ctx, size_t index) {
     const Pack::Entry &e = ctx.pack.levels[index];
-    return std::make_unique<PlayScreen>(e.level, index, ctx.progress.best(e.file), nullptr);
+    return std::make_unique<PlayScreen>(e.level, ctx.pack.levelTune(index), index, ctx.progress.best(e.file), nullptr);
 }
 
-std::unique_ptr<Screen> makeTestScreen(const Level &level, std::function<void(const std::string &)> won) {
-    return std::make_unique<PlayScreen>(level, std::nullopt, Progress::Best{}, std::move(won));
+std::unique_ptr<Screen> makeTestScreen(const Level &level, std::string tune,
+                                       std::function<void(const std::string &)> won) {
+    return std::make_unique<PlayScreen>(level, std::move(tune), std::nullopt, Progress::Best{}, std::move(won));
 }
 
 } // namespace reluva::tilepuzzle

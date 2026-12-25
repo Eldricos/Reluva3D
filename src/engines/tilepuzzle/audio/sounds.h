@@ -5,24 +5,32 @@
 
 #include "audio/mixer.h"
 #include "audio/sound.h"
-#include "common/system.h"
+#include "common/types.h"
 
 #include <array>
 #include <cstdint>
+#include <filesystem>
 #include <memory>
+#include <string>
+#include <vector>
 
 namespace reluva::tilepuzzle {
 
-/** The game's sounds: square waves made as it starts, as a PC's speaker had them. */
+/** The folder in a game's own with the sounds it has instead of the engine's. */
+constexpr const char *kSoundsFolder = "sounds";
+
+/**
+ * The game's sounds: square waves, as a PC's speaker had them, but for
+ * those the game has files of its own for, named as
+ * docs/engines/tilepuzzle/formats/sounds.md says.
+ */
 class Sounds {
 public:
-    /** Starts the output, `volume` as Mixer::setMasterVolume takes it; without one the game is silent. */
-    Sounds(System &sys, int volume);
-    /** Stops the output. */
-    ~Sounds();
-    Sounds(const Sounds &) = delete;
-    Sounds &operator=(const Sounds &) = delete;
+    /** Plays through `mixer`, which has to outlive it. */
+    Sounds(audio::Mixer &mixer, std::filesystem::path folder);
 
+    /** Reads the game's own sounds again: their files may have changed. */
+    void reload();
     /** Plays what goes with a tick's `happening` bits. */
     void play(uint32_t happened);
     /** A menu's tick, and a move taken back. */
@@ -30,6 +38,15 @@ public:
     void tick();
     void rewind();
     ///@}
+
+    /**
+     * Writes the engine's own sounds into a game's folder as WAV files, to
+     * be changed, but for those the game has already.
+     * @param written How many were.
+     */
+    static Error writeOwn(const std::filesystem::path &folder, int &written);
+    /** What's wrong with a game's own sounds, a line each: files that are no sound of the game's, or can't be used. */
+    static std::vector<std::string> problems(const std::filesystem::path &folder);
 
 private:
     // The sounds, the first played of several at once first.
@@ -52,11 +69,14 @@ private:
         kRewind,
         kCount
     };
+    using Effects = std::array<std::shared_ptr<const audio::Sound>, size_t(Effect::kCount)>;
+    static const Effects &engineEffects();
+    static Effects ownEffects(const std::filesystem::path &folder, std::vector<std::string> *problems);
     void play(Effect effect);
 
-    System &_sys;
-    audio::Mixer _mixer;
-    std::array<std::shared_ptr<const audio::Sound>, size_t(Effect::kCount)> _effects;
+    audio::Mixer &_mixer;
+    std::filesystem::path _folder;
+    Effects _effects;
     audio::SoundHandle _playing = audio::kNoSound;
 };
 

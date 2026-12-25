@@ -102,6 +102,8 @@ private:
 
 class LevelScreen : public Screen {
 public:
+    std::optional<std::string> tune(const Context &ctx) const override { return ctx.pack.titleTune(); }
+
     void shown(Context &ctx) override {
         if (_medals.empty())
             for (const Pack::Entry &e : ctx.pack.levels)
@@ -161,6 +163,8 @@ private:
 class TitleScreen : public Screen {
 public:
     TitleScreen() { _menu.setCount(int(std::size(kItems))); }
+
+    std::optional<std::string> tune(const Context &ctx) const override { return ctx.pack.titleTune(); }
 
     void event(Context &ctx, const Event &event) override {
         if (_menu.event(event))

@@ -24,8 +24,8 @@ programs play goes to [General MIDI instruments](general-midi.md) instead.
 Left out: format 2, system exclusive messages, texts and lyrics, key and
 channel pressure, and the Roland GS and Yamaha XG extensions but for banks.
 
-There's no setting for a player's own instrument file yet: it comes with
-the first game that plays MIDI.
+A player's own instruments are a setting an engine can offer
+([soundfont.md](soundfont.md)).
 
 ## How it works
 
@@ -66,3 +66,4 @@ drums are moved to channel 10.
 
 - **`simant`**: SimAnt's music, through
   [MMSYSTEM](../x86/win16-multimedia.md).
+- **`tilepuzzle`**: a game's [tunes](../../engines/tilepuzzle/formats/sounds.md#tunes).

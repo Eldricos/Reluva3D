@@ -7,12 +7,14 @@ reluva_add_engine(tilepuzzle
     ACCESSOR tilepuzzleMetaEngine
     SOURCES
         tilepuzzle.cpp
+        audio/music.cpp
         audio/sounds.cpp
         editor/dialogs.cpp
         editor/editor_screen.cpp
         editor/level_edit.cpp
         editor/solution_screen.cpp
         editor/solver_screen.cpp
+        formats/game_files.cpp
         formats/level.cpp
         formats/pack.cpp
         formats/text_file.cpp
@@ -43,10 +45,11 @@ reluva_add_engine_tools(tilepuzzle
 set(tests ${PROJECT_SOURCE_DIR}/tests/engines/tilepuzzle)
 reluva_add_engine_tests(tilepuzzle
     SOURCES
+        ${tests}/unit/audio.cpp
         ${tests}/unit/editing.cpp
         ${tests}/unit/formats.cpp
         ${tests}/unit/rules.cpp
         ${tests}/unit/solutions.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.editing unit.formats unit.rules unit.solutions engine)
+        unit.audio unit.editing unit.formats unit.rules unit.solutions engine)

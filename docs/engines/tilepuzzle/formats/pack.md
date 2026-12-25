@@ -14,6 +14,8 @@ be changed in any text editor.
 | `levels/` | The [levels](level.md), where the editor puts new ones |
 | `tiles.png` | The game's [own pictures](tiles.md), if it has any |
 | `icon.png` | Its icon in the launcher, if it has one |
+| `sounds/` | Its [own sounds](sounds.md#sounds), if it has any |
+| `music/` | Its [tunes](sounds.md#tunes), or wherever else in the folder they're kept |
 
 ## Layout
 
@@ -24,8 +26,10 @@ editor doesn't keep those lines when it saves.
 tilepuzzle pack 1
 title: The Sunken Temple
 author: The Reluva contributors
+music: music/title.mid
 level: levels/01-first-steps.txt
 level: levels/02-stepping-stones.txt
+music: music/halls.mid
 ```
 
 | Line | What |
@@ -33,13 +37,27 @@ level: levels/02-stepping-stones.txt
 | `tilepuzzle pack 1` | Has to be the first line |
 | `title:` | The game's title, on its title screen and in the launcher |
 | `author:` | Who made it, on its title screen; may be empty |
-| `level:` | A level's file, from the folder, with `/` between its parts. At least one; none twice; never outside the folder |
+| `level:` | A level's file, from the folder, with `/` between its parts. At least one |
+| `music:` | A [tune](#music): the game's before the first level, else that of the level above it |
+
+No level may be named twice. No file may be outside the folder, be more than
+five folders deep, nor have a name longer than 250 bytes, its folders' names
+among them. The case of a name's letters doesn't matter, unless the folders on
+the way to it hold more than 2000 files.
+
+### Music
+
+The game's tune plays on its title, in its lists, and in every level without a
+tune of its own. `music: none` stands for silence: under a level, it has no
+tune though the game has one.
 
 ## Behaviour
 
 - A player's progress goes by a level's file name, so moving a level in the
   list keeps it, and renaming its file loses it.
 - A level taken off the list in the editor keeps its file.
+- Tunes and sounds that are missing or broken don't stop the game
+  ([sounds.md](sounds.md#behaviour)); levels do.
 
 ## In Reluva
 

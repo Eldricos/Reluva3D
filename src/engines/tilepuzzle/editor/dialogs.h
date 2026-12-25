@@ -7,6 +7,7 @@
 
 #include <functional>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -18,12 +19,42 @@ constexpr int kEditorWidth = 640;
 constexpr int kEditorHeight = 480;
 ///@}
 
-/** A line of a form: its name, what's typed in it, and what it's for. */
+/**
+ * The key that opened a screen, and that may still be held down: neither its
+ * repeats nor the letters they type are meant for the screen.
+ */
+class OpeningKey {
+public:
+    /** The screen has just come up. */
+    void reset() { *this = OpeningKey(); }
+    /** Whether an event is that key's; the screen gives it every one. */
+    bool sent(const Event &ev) {
+        if (ev.type == EventType::kKeyDown) {
+            if (!ev.repeat)
+                _pressed.insert(ev.key);
+            _held = !_pressed.contains(ev.key);
+        } else if (ev.type == EventType::kKeyUp) {
+            _held = false;
+        }
+        return _held && (ev.type == EventType::kKeyDown || ev.type == EventType::kTextInput);
+    }
+
+private:
+    std::set<uint32_t> _pressed; // since it came up
+    bool _held = false;
+};
+
+/** A line of a form: its name, what's in it, and what it's for. */
 struct Field {
+    /** What it takes: anything typed, digits alone, or a tune picked from the game's folder (Pack::Entry::music). */
+    enum class Kind { kText, kNumber, kTune };
     std::string label;
     std::string text;
     std::string help;
-    bool number = false; // digits only
+    Kind kind = Kind::kText;
+    // For a tune: what having none of its own is called, and what's heard then.
+    std::string unset{};
+    std::string unsetTune{};
 };
 /** A form over the editor; `done` gets the fields when it's accepted, and returns what's wrong with them, if anything. */
 std::unique_ptr<Screen> makeForm(std::string title, std::vector<Field> fields,

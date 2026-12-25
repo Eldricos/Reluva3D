@@ -3,6 +3,9 @@
 
 #include "engines/tilepuzzle/editor/dialogs.h"
 
+#include "common/text.h"
+#include "engines/tilepuzzle/formats/game_files.h"
+#include "engines/tilepuzzle/game/world.h"
 #include "engines/tilepuzzle/render/text.h"
 
 #include <algorithm>
@@ -30,24 +33,46 @@ public:
          std::function<std::string(Context &, const std::vector<Field> &)> done)
         : _title(std::move(title)), _fields(std::move(fields)), _done(std::move(done)) {}
 
-    void shown(Context &ctx) override { ctx.sys.setTextInput(true); }
+    void shown(Context &ctx) override {
+        ctx.sys.setTextInput(true);
+        _opening.reset();
+        look(ctx);
+    }
+
+    void update(Context &, const Controls &, int ticks) override { _rested += ticks; }
+
+    // A tune is heard as it's picked, but not each one passed on the way: a recording takes a moment to read.
+    std::optional<std::string> tune(const Context &) const override {
+        const Field &field = _fields[_at];
+        if (field.kind != Field::Kind::kTune || field.text == kNoMusic)
+            return std::string();
+        if (_rested < kTicksPerSecond / 3)
+            return std::nullopt;
+        return field.text.empty() ? field.unsetTune : field.text;
+    }
 
     void event(Context &ctx, const Event &ev) override {
-        std::string &text = _fields[_at].text;
-        if (clicked(ev)) {
+        if (_opening.sent(ev))
+            return;
+        if (ev.type == EventType::kFocusGained) {
+            // What's been put right or changed meanwhile is heard as it is now.
+            ctx.music.refresh();
+            look(ctx);
+        } else if (clicked(ev)) {
             for (size_t i = 0; i < _fields.size(); ++i)
-                if (box(i).contains(ev.mouseX, ev.mouseY))
+                if (const Rect r = box(i); r.contains(ev.mouseX, ev.mouseY)) {
                     _at = i;
+                    if (ev.mouseX < r.left + kArrowWidth || ev.mouseX >= r.right - kArrowWidth)
+                        pick(ev.mouseX < r.left + kArrowWidth ? -1 : 1);
+                }
         } else if (ev.type == EventType::kTextInput) {
-            for (const char *c = ev.text; *c; ++c)
-                if (uint8_t(*c) >= ' ' && text.size() < kLongest && (!_fields[_at].number || (*c >= '0' && *c <= '9')))
-                    text += *c;
+            type(ev.text);
         } else if (ev.type == EventType::kKeyDown) {
             key(ctx, ev);
         }
     }
 
-    void draw(const Context &, Surface &out) const override {
+    void draw(const Context &ctx, Surface &out) const override {
         draw::fill(out, ega::kBlack);
         text::panel(out, {24, 24, out.w - 24, out.h - 24}, ega::kBlue, ega::kLightCyan);
         text::draw(out, 44, 40, _title, ega::kYellow, 2);
@@ -57,6 +82,10 @@ public:
             text::draw(out, 44, r.top + 4, _fields[i].label, here ? ega::kWhite : ega::kLightCyan);
             draw::fillRect(out, r.left, r.top, r.width(), r.height(), ega::kBlack);
             draw::frameRect(out, r.left, r.top, r.width(), r.height(), here ? ega::kYellow : ega::kCyan);
+            if (_fields[i].kind == Field::Kind::kTune) {
+                drawPicked(out, i);
+                continue;
+            }
             // The end of a long line, where typing goes.
             std::string shown = _fields[i].text;
             while (text::width(shown) > r.width() - 16)
@@ -65,14 +94,74 @@ public:
             if (here)
                 draw::fillRect(out, r.left + 5 + text::width(shown), r.top + 3, 2, 11, ega::kYellow);
         }
-        text::draw(out, 44, out.h - 74, _problem.empty() ? _fields[_at].help : _problem,
-                   _problem.empty() ? ega::kGrey : ega::kLightRed);
-        text::draw(out, 44, out.h - 50, "Enter: keep     Tab or arrows: next     Esc: back without changing",
+        const bool picked = _fields[_at].kind == Field::Kind::kTune;
+        std::string problem = _problem;
+        if (picked && _rested >= kTicksPerSecond / 3 && problem.empty() && !ctx.music.problem().empty())
+            problem = "It can't be played: " + ctx.music.problem() + ".";
+        const std::vector<std::string> said =
+            text::wrapped(problem.empty() ? _fields[_at].help : problem, kHelpColumns);
+        for (size_t i = 0; i < std::min(said.size(), kHelpRows); ++i)
+            text::draw(out, 44, out.h - 78 + int(i) * text::kLineHeight, said[i],
+                       problem.empty() ? ega::kGrey : ega::kLightRed);
+        text::draw(out, 44, out.h - 50,
+                   picked ? "Enter: keep     Left, Right: pick     Tab, Up, Down: next     Esc: back without changing"
+                          : "Enter: keep     Tab, Up, Down: next     Esc: back without changing",
                    ega::kLightGreen);
     }
 
 private:
     static constexpr size_t kLongest = 400;
+    static constexpr int kArrowWidth = 16; // at the ends of a box to pick in
+    static constexpr int kHelpColumns = 92;
+    static constexpr size_t kHelpRows = 2;
+
+    // Finds what there is to pick from: the folder may have more in it by now.
+    void look(const Context &ctx) { _tunes = filesIn(ctx.pack.folder, tuneEndings(), kSoundsFolder); }
+
+    // Whether a file is the one of that name, as the game finds it: the case doesn't matter.
+    static auto isNamed(const std::string &name) {
+        return [&name](const std::string &file) { return reluva::text::equalsIgnoreCase(file, name); };
+    }
+
+    void type(const char *typed) {
+        Field &field = _fields[_at];
+        if (field.kind == Field::Kind::kTune)
+            return;
+        const bool number = field.kind == Field::Kind::kNumber;
+        for (const char *c = typed; *c; ++c)
+            if (uint8_t(*c) >= ' ' && field.text.size() < kLongest && (!number || (*c >= '0' && *c <= '9')))
+                field.text += *c;
+    }
+
+    // Goes on to the next tune, or back: none of its own, silence, then the folder's.
+    void pick(int by) {
+        Field &field = _fields[_at];
+        if (field.kind != Field::Kind::kTune)
+            return;
+        std::vector<std::string> choices = {"", kNoMusic};
+        choices.insert(choices.end(), _tunes.begin(), _tunes.end());
+        const auto at = std::find_if(choices.begin(), choices.end(), isNamed(field.text));
+        // From one that's gone, to the ends of the list.
+        const int from = at != choices.end() ? int(at - choices.begin()) : by > 0 ? -1 : 0;
+        const int count = int(choices.size());
+        field.text = choices[size_t((from + by + count) % count)];
+        _rested = 0;
+    }
+
+    void drawPicked(Surface &out, size_t i) const {
+        const Field &field = _fields[i];
+        const Rect r = box(i);
+        const bool gone = !field.text.empty() && field.text != kNoMusic &&
+                          std::none_of(_tunes.begin(), _tunes.end(), isNamed(field.text));
+        const std::string shown = field.text.empty()       ? field.unset
+                                  : field.text == kNoMusic ? "silence"
+                                                           : field.text + (gone ? " (missing)" : "");
+        const uint8_t color = gone ? ega::kLightRed : field.text.empty() ? ega::kGrey : ega::kWhite;
+        text::draw(out, r.left + kArrowWidth, r.top + 4, text::fitted(shown, r.width() - 2 * kArrowWidth), color);
+        const uint8_t arrows = i == _at ? ega::kYellow : ega::kCyan;
+        text::draw(out, r.left + 5, r.top + 4, "<", arrows);
+        text::draw(out, r.right - 11, r.top + 4, ">", arrows);
+    }
 
     static Rect box(size_t i) {
         const int top = 74 + int(i) * 28;
@@ -87,6 +176,7 @@ private:
     void key(Context &ctx, const Event &ev) {
         std::string &text = _fields[_at].text;
         const size_t count = _fields.size();
+        const bool typed = _fields[_at].kind != Field::Kind::kTune;
         const bool back = ev.key == key::kUp || (ev.key == key::kTab && (ev.mods & keymod::kShift));
         if (ev.key == key::kEscape) {
             leave(ctx);
@@ -98,7 +188,9 @@ private:
             _at = (_at + count - 1) % count;
         } else if (ev.key == key::kDown || ev.key == key::kTab) {
             _at = (_at + 1) % count;
-        } else if (ev.key == key::kBackspace) {
+        } else if (ev.key == key::kLeft || ev.key == key::kRight) {
+            pick(ev.key == key::kLeft ? -1 : 1);
+        } else if (ev.key == key::kBackspace && typed) {
             // A whole character, of however many bytes.
             while (!text.empty() && (uint8_t(text.back()) & 0xc0) == 0x80)
                 text.pop_back();
@@ -111,7 +203,10 @@ private:
     std::vector<Field> _fields;
     std::function<std::string(Context &, const std::vector<Field> &)> _done;
     std::string _problem;
+    OpeningKey _opening;
     size_t _at = 0;
+    std::vector<std::string> _tunes; // in the game's folder
+    int _rested = 0;                 // ticks since a tune was picked
 };
 
 class Question : public Dialog {
@@ -128,7 +223,8 @@ public:
                         answer(ctx);
                     return;
                 }
-        if (ev.type != EventType::kKeyDown)
+        // An answer is a key of its own, not the last one still held.
+        if (ev.type != EventType::kKeyDown || ev.repeat)
             return;
         if (ev.key == key::kEscape)
             ctx.pop();
@@ -242,7 +338,8 @@ private:
                 std::swap(levels[_at], levels[size_t(to)]);
             pick(to, levels.size());
         } else if (ev.key == 'n' || ev.key == 'd') {
-            Pack::Entry made{ctx.pack.freeFileName(), ev.key == 'd' ? levels[_at].level : startingLevel()};
+            Pack::Entry made{ctx.pack.freeFileName(), ev.key == 'd' ? levels[_at].level : startingLevel(),
+                             ev.key == 'd' ? levels[_at].music : ""};
             if (ev.key == 'd')
                 made.level.title += " (copy)";
             levels.insert(levels.begin() + std::ptrdiff_t(_at) + 1, std::move(made));

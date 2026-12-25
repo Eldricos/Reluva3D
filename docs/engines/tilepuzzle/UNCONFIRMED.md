@@ -7,8 +7,8 @@ been tried yet.
 
 - **A controller:** its buttons go through the launcher's shared controls,
   but nobody has played with one yet.
-- **How the sound effects sound:** they are made and mixed, but nobody has
-  listened to them.
+- **How the music and the sound effects sound:** they are played and mixed,
+  and measured as numbers, but nobody has listened to them.
 
 ## Seen running, not traced in the code
 

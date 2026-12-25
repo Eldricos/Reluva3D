@@ -5,10 +5,10 @@ engine's ideas came from.
 
 ## Ground rules
 
-- **All of it is new:** the code, the rules, the pictures, the sounds and
-  the levels.
+- **All of it is new:** the code, the rules, the pictures, the sounds, the
+  music and the levels.
 - **Nothing of another game's is in it,** and nothing should be added: no
-  levels, pictures or sounds taken or traced from one.
+  levels, pictures, music or sounds taken or traced from one.
 - See [CONTRIBUTING.md](../../../CONTRIBUTING.md) for what may and may not
   be used.
 

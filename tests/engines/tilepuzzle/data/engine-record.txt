@@ -2,7 +2,7 @@
 # Written by `reluva-tests tilepuzzle.engine --update`; review its diff before committing.
 screen.title: 320x200 ec3dd51887ee7f4b
 screen.editor: 640x480 a9f97af76df64578
-screen.setup: 640x480 cabad72bede5caad
+screen.setup: 640x480 10761cc53347f9d7
 screen.drawn: 640x480 b24a4a364fd1e8b7
 screen.found: 640x480 772579677038d776
 screen.found and watched: 640x480 71cff5f5bc797b22

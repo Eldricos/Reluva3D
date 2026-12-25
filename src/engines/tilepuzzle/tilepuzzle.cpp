@@ -19,6 +19,8 @@ namespace {
 
 constexpr const char *kGameId = "tilepuzzle";
 constexpr const char *kName = "Tile Puzzle";
+constexpr const char *kMusicVolume = "music_volume";
+constexpr size_t kMostNamed = 4; // of the files that are missing
 // After a long wait (a window being dragged), the game doesn't rush to catch up.
 constexpr uint64_t kMostTicks = 8;
 
@@ -37,8 +39,19 @@ public:
         if (std::filesystem::exists(tiles, ec))
             if (Error err = art.loadSheet(tiles))
                 return err;
-        Sounds sounds(_sys, settings::volume(_target.settings, settings::kMasterVolume));
-        Context ctx{std::move(pack), std::move(art), Progress(_target.savePath), sounds, _sys, {}, 0};
+        audio::Mixer mixer(_sys.audioRate());
+        mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
+        const int musicVolume = settings::volume(_target.settings, kMusicVolume);
+        mixer.setTypeVolume(audio::SoundType::kMusic, musicVolume);
+        // Without an output, the game is silent but plays.
+        const bool heard = !audio::startMixerOutput(_sys, mixer);
+        struct AudioOff { // stops the output before the mixer goes
+            System &sys;
+            ~AudioOff() { sys.stopAudio(); }
+        } audioOff{_sys};
+        Sounds sounds(mixer, _target.path);
+        Music music(_sys, heard && musicVolume > 0 ? &mixer : nullptr, _target.path, instruments());
+        Context ctx{std::move(pack), std::move(art), Progress(_target.savePath), sounds, music, _sys, {}, 0};
         _sys.setWindowTitle("Reluva - " + ctx.pack.title);
         _screens.push_back(makeTitleScreen());
         _screens.back()->shown(ctx);
@@ -80,6 +93,9 @@ public:
                 break;
             if (Error err = show(ctx))
                 return err;
+            // Once the screen is there: a long recording takes a moment to read.
+            if (const std::optional<std::string> tune = _screens.back()->tune(ctx))
+                music.play(*tune);
             _sys.delayMillis(1);
         }
         return Error::success();
@@ -87,6 +103,11 @@ public:
 
 private:
     uint64_t clock() const { return _sys.getMillis() * uint64_t(kTicksPerSecond) / 1000; }
+
+    std::filesystem::path instruments() const {
+        const auto file = _target.settings.find(settings::kMidiInstruments);
+        return file == _target.settings.end() ? "" : file->second;
+    }
 
     // Takes away and adds the screens asked for, if any.
     bool change(Context &ctx) {
@@ -148,6 +169,19 @@ public:
         return std::filesystem::exists(dir / kTilesFile, ec) ? art.loadSheet(dir / kTilesFile) : Error::success();
     }
 
+    std::string missingContent(const std::string & /*gameId*/, const std::filesystem::path &dir) const override {
+        const std::vector<std::string> missing = Pack::missingFiles(dir);
+        if (missing.empty())
+            return {};
+        std::string names;
+        for (size_t i = 0; i < std::min(missing.size(), kMostNamed); ++i)
+            names += (i ? ", " : "") + missing[i];
+        if (missing.size() > kMostNamed)
+            names += " and " + std::to_string(missing.size() - kMostNamed) + " more";
+        return "The game names files that aren't in its folder, and is played without them: " + names +
+               ". Put them there to have them.";
+    }
+
     GameTitleInfo titleInfo(const std::string & /*gameId*/, const std::filesystem::path &dir) const override {
         const std::string title = Pack::readTitle(dir);
         return {title.empty() ? kName : title, "", "", ""};
@@ -160,6 +194,25 @@ public:
     }
     Error makeNewGame(const std::filesystem::path &dir, const std::string &title) const override {
         return createPack(dir, title);
+    }
+
+    std::vector<GameOption> engineOptions() const override {
+        GameOption volume;
+        volume.key = kMusicVolume;
+        volume.label = "Music Volume";
+        volume.tooltip = "The music, beside the sounds.";
+        volume.choices = {{"100", "100%"}};
+        for (int percent = 0; percent <= 200; percent += 10)
+            if (percent != 100)
+                volume.choices.push_back({std::to_string(percent), std::to_string(percent) + "%"});
+        GameOption instruments;
+        instruments.key = settings::kMidiInstruments;
+        instruments.label = "Music Instruments";
+        instruments.tooltip = "A sound font (.sf2) or DLS file of your own for a game's MIDI music to play on. Left "
+                              "empty, Reluva's own instruments, which sound like a sound card of the time.";
+        instruments.text = true;
+        instruments.fileTypes = "sf2;dls";
+        return {std::move(volume), std::move(instruments)};
     }
 
     GameplayCapabilities gameplayCapabilities(const std::string & /*gameId*/) const override {

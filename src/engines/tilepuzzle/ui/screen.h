@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/system.h"
+#include "engines/tilepuzzle/audio/music.h"
 #include "engines/tilepuzzle/audio/sounds.h"
 #include "engines/tilepuzzle/formats/pack.h"
 #include "engines/tilepuzzle/render/art.h"
@@ -11,6 +12,8 @@
 #include "engines/tilepuzzle/ui/progress.h"
 
 #include <memory>
+#include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -24,6 +27,7 @@ struct Context {
     Art art;
     Progress progress;
     Sounds &sounds;
+    Music &music;
     System &sys;
 
     /** Puts a screen over the one that asks, or takes that one away: done once it returns. */
@@ -45,6 +49,8 @@ public:
     virtual int width() const { return 320; }
     virtual int height() const { return 200; }
     ///@}
+    /** The file of the tune heard while it's on top, empty for silence; nullopt for what's playing to go on. */
+    virtual std::optional<std::string> tune(const Context & /*ctx*/) const { return std::string(); }
     /** Whether leaving the program now would lose something. */
     virtual bool unsaved(const Context & /*ctx*/) const { return false; }
     /** It's on top now: new, or what was over it has gone. */
