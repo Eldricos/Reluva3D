@@ -47,9 +47,9 @@ with care.
 |---|---|
 | `reluva-tool strata new <folder> [empty]` | Makes a project: the demo, or one room to start from; not in a folder that has one |
 | `reluva-tool strata check <project folder\|demo>` | Lists the project's problems and every map's; exits 1 if any map doesn't read or there's an error |
-| `reluva-tool strata plan <project folder\|demo> <map> <out.png>` | Draws a map from above: walls, openings, specials and things |
+| `reluva-tool strata plan <project folder\|demo> <map> <out.png> [pixels a unit]` | Draws a map from above: walls, openings, specials and things, at 1/64 to 16 pixels a unit (0.5 unless given), no more than 8192 pixels each way |
 | `reluva-tool strata render <project folder\|demo> <map> <out.png>` | Draws a map's view from its player start, or from a place given |
-| `reluva-tool strata sprites <out.png>` | Draws every built-in sprite on one sheet |
+| `reluva-tool strata sprites <out.png> [scale]` | Draws every built-in sprite on one sheet, scaled 1 to 5 times (2 unless given) |
 | `reluva-tool strata tour <project folder> <out folder>` | Plays a project through its title, a map and the editor, without a window, and saves pictures |
 
 ## Working files not included

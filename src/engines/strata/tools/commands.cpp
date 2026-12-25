@@ -29,6 +29,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -142,12 +143,19 @@ int cmdSprites(int argc, char **argv) {
         std::fprintf(stderr, "usage: reluva-tool strata sprites <out.png> [scale]\n");
         return 2;
     }
-    const int scale = argc > 3 ? std::max(1, std::atoi(argv[3])) : 2;
+    constexpr int kCell = 128;
+    constexpr int kColumns = 12;
+    // No wider than render draws.
+    constexpr int kMaxScale = kMaxRenderSize / (kCell * kColumns);
+    const std::optional<float> read = argc > 3 ? readNumber(argv[3], 1, kMaxScale, true) : 2.0f;
+    if (!read) {
+        std::fprintf(stderr, "the scale is a whole number from 1 to %d\n", kMaxScale);
+        return 2;
+    }
+    const int scale = int(*read);
     Palette palette;
     SpriteSet sprites(palette);
     const std::vector<std::string> names = sprites.names();
-    constexpr int kCell = 128;
-    constexpr int kColumns = 12;
     const int rows = int(names.size() + kColumns - 1) / kColumns;
     Frame sheet;
     sheet.create(kCell * kColumns * scale, (kCell + 12) * rows * scale, rampIndex(kTeal, 4));
@@ -194,14 +202,25 @@ int cmdPlan(int argc, char **argv) {
         std::fprintf(stderr, "usage: reluva-tool strata plan <project folder|demo> <map> <out.png> [pixels a unit]\n");
         return 2;
     }
+    const std::optional<float> read = argc > 5 ? readNumber(argv[5], 1.0f / 64, 16, false) : 0.5f;
+    if (!read) {
+        std::fprintf(stderr, "pixels a unit is a number from 1/64 (0.015625) to 16\n");
+        return 2;
+    }
+    const float scale = *read;
     Palette palette;
     TextureSet textures(palette);
     Level level;
     if (!loadNamedMap(argv[2], argv[3], textures, level))
         return 1;
-    const float scale = argc > 5 ? float(std::atof(argv[5])) : 0.5f;
     const Box &b = level.bounds();
     const int margin = 16;
+    if ((b.max.x - b.min.x) * scale + margin * 2 > kMaxRenderSize ||
+        (b.max.y - b.min.y) * scale + margin * 2 > kMaxRenderSize) {
+        std::fprintf(stderr, "at %g pixels a unit the plan would be wider or taller than %d pixels\n", double(scale),
+                     kMaxRenderSize);
+        return 2;
+    }
     Frame f;
     f.create(int((b.max.x - b.min.x) * scale) + margin * 2, int((b.max.y - b.min.y) * scale) + margin * 2,
              rampIndex(Ramp::kGray, 2));

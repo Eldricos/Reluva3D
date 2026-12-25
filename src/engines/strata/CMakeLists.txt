@@ -47,6 +47,15 @@ reluva_add_engine(strata
 reluva_add_engine_tools(strata
     SOURCES
         tools/commands.cpp)
+# Those that draw pictures, run as reluva-tool on the demo (tests/engines/strata/tools.cmake).
+if(RELUVA_BUILD_TESTS)
+    add_test(NAME strata.tools
+        COMMAND ${CMAKE_COMMAND}
+            -DTOOL=$<TARGET_FILE:reluva-tool>
+            -DOUT=${PROJECT_BINARY_DIR}/strata-tools
+            -P ${PROJECT_SOURCE_DIR}/tests/engines/strata/tools.cmake)
+    set_tests_properties(strata.tools PROPERTIES LABELS "strata;unit")
+endif()
 
 # Its tests (tests/engines/strata/), in reluva-tests: the unit tests by
 # topic, and the engine test, without game files (its record in

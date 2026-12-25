@@ -18,6 +18,19 @@ namespace reluva::strata {
 /** The widest and tallest picture `reluva-tool strata render` draws: a frame this size is 64 MB. */
 constexpr int kMaxRenderSize = 8192;
 
+/**
+ * A tool's number: `text` read in full, finite, from `low` to `high`, and
+ * whole if `whole` says so.
+ * @return none for anything else
+ */
+inline std::optional<float> readNumber(const std::string &text, float low, float high, bool whole) {
+    char *end = nullptr;
+    const float f = std::strtof(text.c_str(), &end);
+    if (text.empty() || *end != '\0' || !std::isfinite(f) || f < low || f > high || (whole && f != std::floor(f)))
+        return std::nullopt;
+    return f;
+}
+
 /** What `reluva-tool strata render` is asked for after its project, map and file. */
 struct RenderArguments {
     std::optional<Camera> from; ///< where it's seen from, its sector not yet found; else the player start

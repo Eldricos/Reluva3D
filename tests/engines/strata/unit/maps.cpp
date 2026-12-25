@@ -1788,8 +1788,8 @@ void testPasteLook(const std::filesystem::path &) {
     CHECK(s.floorZ == 16 && s.ceilZ == 160 && s.tag == 4 && s.ceilTex != kNone);
 }
 
-// reluva-tool strata render's place and size: read in full, or refused, which the command answers with its
-// usage rather than drawing from a place no map has or into a frame it can't make.
+// reluva-tool strata render's place and size, and plan's and sprites' scales: read in full, or refused, which
+// the command answers with its usage rather than drawing from a place no map has or into a frame it can't make.
 void testRenderArguments(const std::filesystem::path &) {
     RenderArguments a;
     CHECK(readRenderArguments({}, a) && !a.from && a.width == 640 && a.height == 400);
@@ -1817,6 +1817,14 @@ void testRenderArguments(const std::filesystem::path &) {
         if (readRenderArguments(args, b) || b.width != 7)
             test::fail("render took " + std::to_string(args.size()) + " arguments it should refuse, " + args[0]);
     }
+    // plan's and sprites' scales.
+    CHECK(readNumber("0.5", 1.0f / 64, 16, false) == 0.5f);
+    CHECK(readNumber("16", 1.0f / 64, 16, false) == 16.0f);
+    CHECK(readNumber("4", 1, 5, true) == 4.0f);
+    for (const char *text : {"", "0", "17", "-1", "nan", "inf", "1e9", "2x"})
+        if (readNumber(text, 1.0f / 64, 16, false))
+            test::fail(std::string("a scale of \"") + text + "\" was taken");
+    CHECK(!readNumber("1.5", 1, 5, true));
 }
 
 } // namespace
