@@ -17,6 +17,7 @@ add_custom_command(OUTPUT ${embedded_fonts}
 add_library(reluva_graphics STATIC
     ${embedded_fonts}
     area.cpp
+    cga.cpp
     cursor.cpp
     draw.cpp
     font.cpp
@@ -25,6 +26,7 @@ add_library(reluva_graphics STATIC
     halftone.cpp
     help_viewer.cpp
     palette.cpp
+    pc_font.cpp
     shapes.cpp
     standard_fonts.cpp
     system_palette.cpp
