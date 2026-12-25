@@ -1,53 +1,44 @@
 # The Star Trek: Legacy engine
 
-<!-- One or two sentences: what the engine runs, and whether it's meant for
-one game or a family of games (then see docs/DOCUMENTATION_STANDARD.md,
-for its games/ folders). -->
-Engine id `stlegacy`, in `src/engines/stlegacy/`.
+For *Star Trek: Legacy* (Mad Doc Software, Bethesda Softworks, 2006), a
+real-time strategy game of fleets in space, and for that one game: its
+program is Mad Doc's own. Engine id `stlegacy`, in `src/engines/stlegacy/`.
 
 ## Games
 
-<!-- A row per game. Releases are recognised by the files in `kVariants`
-(src/engines/stlegacy/stlegacy.cpp), made with `reluva --hash <files...>`. -->
-
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| | | | | | Not yet recognised |
+| Star Trek: Legacy | `stlegacy` | Bethesda Softworks, 2006 | Windows, one DVD | None yet: English 1.0, 1.1 and 1.2 to come | Not yet recognised |
+
+The Xbox 360 version is another program, which this won't run.
 
 ## Where it stands
 
-<!-- What works now, in a few lines, kept up to date. Plans, phases and
-dated progress go in PLAN.md (docs/templates/plan.md), not here. -->
 Started from the template: it recognises nothing yet, and shows an empty
-screen.
+screen. The first look at the game's files is done, and the plan made
+from it ([PLAN.md](PLAN.md)): detection and import from the DVD come
+next.
 
 ## Using it
 
-<!-- What a player needs: which folder to add (or import from a CD), any
-settings, the keys. On an engine for a family of games, where each game's
-README says this, a line pointing to them. -->
+Nothing yet: the game isn't recognised.
 
 ## This folder
 
 | Page | What's in it |
 |---|---|
-| This page | The games, where the engine stands, how to use it |
-| `formats/` | A page per file format, as it's worked out |
-| `systems/` | A page per part of how the game behaves (scripts, dialogue, saves, AI...) |
-| `research/` | Working notes: address maps, raw findings, notes on recordings |
+| This page | The game, where the engine stands, how to use it |
+| [PLAN.md](PLAN.md) | The goal, the phases and the decisions |
+| [research/](research/README.md) | Working notes of the first look at the game's files: the program, the missions, the data, graphics, sound and movies, the disc and install, published sources |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
 | [TESTING.md](TESTING.md) | The tests, and what to check by hand |
 | [REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md) | How it was worked out, and the tools |
 
-<!-- Link each folder once it has pages, and list its pages. The layout is
-described in docs/DOCUMENTATION_STANDARD.md; page templates are in
-docs/templates/. -->
+Pages in `formats/` and `systems/` come as the code that relies on them
+is written.
 
 ## Code
-
-<!-- Where things are in src/engines/stlegacy/. Keep files by topic in
-subfolders as it grows (the game's formats, its pages, its game logic). -->
 
 | Path | What |
 |---|---|
@@ -64,9 +55,14 @@ subfolders as it grows (the game's formats, its pages, its game logic). -->
 
 ## Terms
 
-<!-- Words of the engine's own (its formats, its parts, the original's
-names for them) that its pages use without explaining: a line each, in a
-few words, with a link to the page that says more. Delete this section if
-there are none. -->
-
-- **<term>:** <what it is, in a few words>.
+- **Mad3D:** Mad Doc's 3D engine and its model files (`.m3d`)
+  ([graphics.md](research/graphics.md#models)).
+- **ODF:** an object definition, a text file of keys that defines a ship,
+  weapon or other object; packed into `db.pak`
+  ([data-files.md](research/data-files.md)).
+- **DSL and DRL:** a mission's script (`*S.dsl`) and its rules
+  (`*R.drl`), each a Windows DLL ([missions.md](research/missions.md)).
+- **`ScriptInterface`:** the C++ object through which the mission DLLs
+  call the game ([missions.md](research/missions.md)).
+- **SOL:** a map file (`.sol`)
+  ([missions.md](research/missions.md#maps)).

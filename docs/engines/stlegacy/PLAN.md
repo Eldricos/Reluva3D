@@ -1,0 +1,290 @@
+# Star Trek: Legacy: plan
+
+## Goal
+
+The English PC retail release (Mad Doc Software, Bethesda Softworks,
+December 2006, one DVD), version 1.0 and its official patches 1.1 and
+1.2, imported from the DVD or added as an installed folder, and played
+from its own files: the intro movies, the main menu and its screens, the
+campaign's 15 missions in its three eras, skirmish against the computer
+(deathmatch and planet capture), co-op wave, the saves and profiles the
+game keeps, the options, and multiplayer between copies of Reluva. The
+Xbox 360 version isn't a goal.
+
+### What the files show
+
+From a first look at the DVD's image and an install made from it, read
+and never run. The details, each with its source and confidence, are in
+[research/](research/README.md); each fact moves to its page in
+`formats/` or `systems/` as the code that relies on it is written.
+
+- **The program is Mad Doc's own, grown from Star Trek: Armada II.**
+  `Legacy.exe` is 3.6 MB, built with Visual C++ 7.1: 2.8 MB of code,
+  14,000 to 17,600 functions by how they are counted, and 890 C++
+  classes. It isn't packed or
+  protected and has no disc check. Its arithmetic is x87 only, with no
+  SSE ([program.md](research/program.md)).
+- **It draws with Direct3D 9 and HLSL effects compiled as it loads.**
+  The game compiles each of its 36 effect sources (`.fx`) with D3DX when
+  it loads them. The `.fxo` files beside them are Xbox 360 binaries
+  *(inferred)*, which it opens and sets aside. The PC's effects use
+  shader models 1.1 to 2.0 (`ps_2_b` at most: the 3.0 code is the
+  Xbox's), cube and volume textures, stencil, a copy of the screen, and
+  render targets for bloom, glow and motion blur. 16 of them can also
+  draw with no shaders, by a technique they share; 11 go down to shader
+  model 1.1, and 9 need 2.0. For each effect the program picks the best
+  technique the card can run within the player's Graphics Detail
+  ([graphics.md](research/graphics.md#effects)).
+- **The missions are native code.** Each is a pair of DLLs: a script
+  (`*S.dsl`) and its rules (`*R.drl`), 19 pairs in all. The scripts
+  import only KERNEL32, the rules KERNEL32 and their script. They reach
+  the game only through C++ objects it hands them: a 420-entry
+  `ScriptInterface`, of which they use 224 entries, and seven small
+  classes with 18 more ([missions.md](research/missions.md)).
+- **The game's objects are data.** 1,670 text object definitions (ODF,
+  from Battlezone and Armada) are packed into `db.pak`, which wins over the
+  loose files. The game also parses C-like headers at run time
+  (`RTS_CFG.h`, the AI's `.aip` and `.frm`), plus `config.cfg`, XML for
+  the interface and its strings, and CSV sound tables
+  ([data-files.md](research/data-files.md)).
+- **The models are Mad3D (`.m3d`), descended from Armada's SOD.** There
+  are 1,203 files in versions 1.0 to 2.06 under three magics. A reader of
+  ours reads 1,192 of them to their end; the rest are 8 older than the
+  game accepts and 3 copies of one file that the game itself misreads
+  ([graphics.md](research/graphics.md#models)).
+- **Maps are `.sol` files of tagged binary records** (66 maps). Every
+  map's mission class is an empty one: the logic is all in the DLLs
+  ([missions.md](research/missions.md#maps)).
+- **Reluva already decodes most of the media**: 7,794 WAV files (16-bit
+  PCM), 40 Ogg Vorbis tracks, 37 Bink movies (revision `i`, 1280 x 720),
+  TGA pictures and cursors. Nothing shared yet reads its 3,307 DDS
+  textures (DXT1, DXT3, DXT5 and 32-bit; 29 volumes, 4 cubes)
+  ([sound-and-movies.md](research/sound-and-movies.md),
+  [graphics.md](research/graphics.md#textures)).
+- **Sound and input are DirectX 8 era**: DirectSound with its 3D buffers
+  (no EAX, no Doppler) and DirectInput 8 for keys, mouse and pad. The
+  game never uses XInput.
+- **Multiplayer is lockstep**, with a synchronised random generator and
+  checksums of the game's state, in the game's own `NetworkManager.dll`.
+  That DLL talks to GameSpy (shut down in 2014) and DirectPlay 8 with
+  DirectPlay Voice ([program.md](research/program.md#networking)).
+- **The DVD is an InstallShield 11 setup over Windows Installer.** The
+  files are in a Microsoft cabinet spanning two volumes, compressed with
+  MSZIP and named by the MSI's keys. The setup copies all 14,529 files
+  (3.4 GB), so nothing is left on the disc. The install supplied for this
+  work equals a fresh install of the DVD, byte for byte
+  ([disc-and-install.md](research/disc-and-install.md)).
+- **There are three releases.** The patches 1.1 (December 2006) and 1.2
+  (February 2007) replace `Legacy.exe` and some interface files; 1.2 also
+  replaces `NetworkManager.dll` and the five full-screen effects. The
+  executable's version resource never changes, so releases are told
+  apart by size and hash
+  ([disc-and-install.md](research/disc-and-install.md#releases)). No
+  patch changes the missions, and each program has the same 420-entry
+  `ScriptInterface` and asks the missions for the same version, so one
+  mission host should serve all three *(inferred)*.
+- **Players save between missions, not in them**: an autosave, the
+  campaign's state and profiles, in `My Documents\STLSave`; the save
+  button in a mission shows only with a setting that is off by default
+  and not in `config.cfg` ([missions.md](research/missions.md)).
+  Multiplayer games can be saved too. No save file is at hand, and the
+  formats aren't worked out.
+
+## Phases
+
+Each phase ends with something that runs, is tested and is committed.
+Shared code goes on `common/...` branches and pull requests of its own
+([COMMIT_STANDARD.md](../../COMMIT_STANDARD.md)), each with its page in
+`docs/common/` and unit tests on data made in code.
+
+1. **The engine's start** (in progress): the template, these pages, the
+   first look's notes in [research/](research/README.md), and the
+   engine's row in the main README.
+2. **Detection** (next): `kVariants` for 1.0, 1.1 and 1.2, keyed on
+   `Legacy.exe`, `NetworkManager.dll` and `db.pak`
+   ([signatures](research/disc-and-install.md#releases)), for *Add Game...*
+   on an installed folder; a folder that isn't one of them is still found,
+   as an unknown release, and warned of. *Import Game...* from an
+   installed folder copies it, `DirectX/` left out
+   (`addFolderToImport`).
+3. **Probes**, cheap, to size what each [way](#two-ways-to-play-it) needs
+   before the large shared work:
+   - `reluva-tool media-needs` learns the libraries it doesn't know yet
+     (Direct3D 9, D3DX9, DirectInput 8, DirectPlay 8, MSVCP71 and
+     `binkw32.dll`), and to ask the loader what it leaves unbound with the
+     process set up as a host sets it up
+     (`src/emulation/x86/media_needs.cpp`). Of `Legacy.exe` it names only
+     DirectSound, Windows multimedia and Video for Windows today.
+   - One mission's pair of DLLs (`STL13S.dsl`, `STL13R.drl`) loaded in the
+     interpreter against a `ScriptInterface` that logs each call: the
+     version handshake, the rules registering, the script's start up to
+     its first call into the game.
+   - `Legacy.exe` and `NetworkManager.dll` loaded and run up to the first
+     call nothing stands in for: MSVCP71's, as `NetworkManager.dll`
+     starts *(from the code)*.
+   - A list for a person with Windows and a Direct3D 9 card of what to
+     record on the original: screenshots and videos of each effect, saves,
+     and the program's own sync log if it can be switched on.
+4. **The hosted spike and [the gate](#the-gate)**: `Legacy.exe` in the
+   x86 interpreter, with Windows stood in for as far as it asks. That
+   means MSVCP71, built as Reluva's own DLL as MSVCP60 is
+   ([msvcp60.md](../../common/x86/msvcp60.md)); about 20 Windows and C
+   runtime calls not there yet
+   ([program.md](research/program.md#what-the-x86-emulator-covers)); and
+   the ten functions of `binkw32.dll` it calls, answered by Reluva's Bink
+   decoder. It also needs D3DX9's texture functions, on a shared DDS
+   reader (2D, cube and volume; DXT1, DXT3, DXT5 and 32-bit; mipmaps)
+   with the emulator's DXT block decoder moved beside it, and a Direct3D 9
+   device that only records what it is asked to draw. Its effects are read for their parameters and techniques,
+   with no shader code yet. A new command of `reluva-tool stlegacy`,
+   `run`, says how far it gets and how fast.
+5. **Readers and the data viewer**, as far as the way chosen needs them,
+   and for the viewer either way. Shared: an XML reader. The engine's
+   own: `db.pak` and ODF (includes, first key wins, the pak over loose
+   files), the C-like headers, `config.cfg`, the CSV tables, `.spr`
+   sprite tables, `.sol` maps, and M3D models (versions 1.4 to 2.06 and
+   the chunk files). Then `reluva-tool stlegacy` commands that list and
+   check every file of each kind, and viewer pages: models (their node
+   tree, LODs and hardpoints), textures, sprites and fonts, sounds and
+   music, movies, ODFs and maps. Each unsupported case is documented and
+   tested.
+6. **Import from the DVD and the patches**. Shared readers: compound
+   files (OLE), Windows Installer tables (`File`, `Component`,
+   `Directory`, `Media`, `MsiFileHash`), and Microsoft cabinets, sets
+   across volumes included, with MSZIP on the existing `inflateMore`
+   (the DVD's) and a new LZX decoder (the patches'). Each patch is an
+   InstallShield 11 launcher whose packed files hold an MSI with its
+   cabinet inside, so the launcher's files need a reader too. With them,
+   *Import Game...* from the DVD (a drive, a folder or the ISO) into one
+   folder, a cabinet's folders unpacked in order straight to disk; the patches as `addToImport`, reported as
+   `addons`; *Verify Game Files* from `MsiFileHash`.
+7. **The renderer**, needed either way: `gfx::Renderer3D`
+   (`src/graphics/gfx3d.h`) extended, as a shared decision of its own
+   beside [graphics-audio-plan.md](../../graphics-audio-plan.md). It
+   needs several textures a draw, tangent frames, compressed, cube and
+   volume textures, render targets and full-screen passes, and shader
+   programs an engine provides. Then the game's 36 effects, written again
+   as Reluva's own shaders from what the shipped HLSL computes: first the
+   techniques the lowest Graphics Detail picks, then the rest, and the
+   effects 1.2 replaces in their 1.2 form as well.
+8. **The game**, by the way the gate chose:
+   - **B, hosted:** the Direct3D 9 stand-in drawing through phase 7. Its
+     sound goes through DirectSound 3D on the mixer, and its input comes
+     from DirectInput 8 keys, mouse and pad. Its saves go in the player's
+     save folder (`My Documents\STLSave`), with its settings
+     (`myconfig.cfg`, read by a bare name from a folder not yet traced) and
+     the registry's `ProductLanguage`.
+   - **A, native:** the engine written natively: objects from ODF, ship
+     systems, weapons, AI, the camera, the shell and HUD from XML. The
+     mission DLLs run hosted through a native `ScriptInterface`, as
+     Elite Force's game DLLs are
+     ([single-player.md](../idtech3/games/stvef/systems/single-player.md)).
+
+   Gate either way: campaign mission 1 (`STL12`) played to its end.
+9. **The whole game**: every mission, skirmish mode and shell screen; the
+   autosave, the campaign's state and the profiles, and multiplayer
+   saves; the options; the game's own controls and the launcher's.
+10. **Multiplayer** between copies of Reluva over Reluva's own protocol
+    and meeting server (`src/common/meeting.h`). GameSpy and DirectPlay 8
+    aren't spoken. How (a stand-in for `NetworkManager.dll`'s `Lobby`
+    interface, or for DirectPlay 8 under it) is decided then.
+11. **The launcher checklist and a playthrough**: every item of the
+    [checklist](../../launcher-integration.md#checklist); the basic engine
+    test on a small made-up install; the game-files test with a scripted
+    route; the whole campaign played by a person and compared with
+    recordings of the original.
+
+### Two ways to play it
+
+| | A: a native engine, the missions hosted | B: the retail program hosted |
+|---|---|---|
+| What runs | Reluva's own engine; the 38 mission DLLs in the x86 interpreter | `Legacy.exe`, `NetworkManager.dll` and the mission DLLs in the x86 interpreter |
+| What Reluva writes | The whole engine, from reverse engineering about 2.6 MB of compiled C++, a third of it interface and renderer; the 242 entry points the missions call | Stand-ins: Direct3D 9, the part of D3DX9 it uses (23 functions, effects among them), MSVCP71 (145 functions over both files), DirectPlay 8 for network play, `binkw32.dll`'s ten functions, and about 20 Windows calls not there yet |
+| Shared with other games | The renderer's extensions | All the stand-ins: every Direct3D 9 game of the time needs them |
+| Speed | Native | Unknown: the reason for the gate. The game asks for a 2.66 GHz Pentium 4 |
+| Plays as the original | As far as the reverse engineering is right | By construction, its rules, AI, interface, saves and lockstep included |
+| Either way | Detection and import (phases 2 and 6), the probes (phase 3), the readers and viewer (phase 5), the effects rewritten as Reluva's shaders (phase 7) | |
+
+LEGO Island's plan judged a native rewrite of 1.1 MB of compiled C++ to
+take years ([PLAN.md](../legoisland/PLAN.md#decisions)). This program is
+more than twice that, so B is the way to try first. A stays open behind
+the gate, and every phase but 4 and 8 serves both.
+
+### The gate
+
+After phase 4, B is chosen when, with the recording device and the JIT
+on a four-core machine of today:
+
+- the program reaches the main menu and keeps up a smooth 60 frames a
+  second there;
+- it loads `STL12` and the busiest skirmish map, eight fleets, and runs
+  them at 30 frames a second or more, with the time its own code takes
+  measured apart from the stand-ins';
+- the stand-ins it asked for on the way are listed, and none is a
+  project larger than the Direct3D 9 device itself.
+
+Otherwise A, with phase 3's mission host grown into the one the
+missions run on.
+
+### Risks
+
+- **Speed under the interpreter (B).** Nothing as recent as 2006 has been
+  hosted. The JIT runs small x87 loops at about a billion instructions a
+  second ([jit.md](../../common/x86/jit.md)), but a game gains less than
+  its loops do. The program starts five threads (movies, input, the
+  campaign list, a scheduler and streamed sound), and the emulator's
+  threads take turns on one processor.
+- **Direct3D 9 and D3DX effects (B).** The device, its resources and
+  states are wide, though much follows Direct3D 8's stand-in. Effects
+  arrive as HLSL source. Reluva won't compile HLSL: the stand-in reads
+  each effect's declarations and passes, and maps each shader to one of
+  Reluva's own, checked against the source's hash.
+- **The size of a native engine (A).** It is the whole game: the
+  interface alone is about half a megabyte of code, and the simulation
+  (the game's cycle and the order things update in, ships' systems,
+  weapons, the AI, the cameras) isn't traced yet. Single player seems to
+  run on the same orders and rounds as network play *(inferred)*. The
+  program's own sync log and replays could check a native engine against
+  the hosted one, if they work in the retail build *(seen, not traced)*.
+- **The effects' look.** They are rewritten by hand, so screenshots of
+  the original on a Direct3D 9 card are needed to compare them.
+- **Determinism for network play (A).** Lockstep needs the original's x87
+  arithmetic and its sync random generator exactly. B gets both by
+  construction.
+- **The original has to be seen running**: a Windows machine with a
+  Direct3D 9 card, or recordings. Without them, timings, camera feel and
+  the effects stay in [UNCONFIRMED.md](UNCONFIRMED.md). The saves, too,
+  need files made by the original.
+
+### Open questions
+
+- **Bethesda's Legacy Mission Editor** (2007) holds the C++ headers the
+  missions were built against, among them the `ScriptInterface` class,
+  and the missions' own sources. Its licence allows only personal,
+  non-commercial use with the game, and keeps it Bethesda's, so it is
+  left unread, as Raven's Elite Force source is
+  ([Decisions](#decisions)). Whether its headers could ever be read as
+  published documentation of the interface, as Microsoft's SDK headers
+  are for DirectX, is for the project's owner to decide
+  ([public-sources.md](research/public-sources.md#the-mission-editor)).
+- **The tutorial**: `ui/tutorial.xml` and a tutorial mode in the program
+  exist, but what drives them isn't traced.
+- **The German edition and the Direct2Drive download** aren't at hand.
+  Their signatures, and whether the patches fit them, are unknown.
+- **What 1.1 and 1.2 change in the program** is known by function, not
+  yet by behaviour, beyond their notes and the damaged parts
+  ([program.md](research/program.md#what-the-patches-change)).
+
+## Decisions
+
+| Date | Decision | Why |
+|---|---|---|
+| December 2026 | An engine for this one game, `stlegacy` | Mad3D and the program are Mad Doc's own. Armada II ran on Activision's Storm3D, and Empire Earth II's Mad3D is another program *(published)*. If a game turns out to share this one's program, the engine moves to the family layout ([DOCUMENTATION_STANDARD.md](../../DOCUMENTATION_STANDARD.md#engines-for-a-family-of-games-and-for-one)) |
+| December 2026 | Detection and cheap probes first, then a hosted spike with a gate between hosting the program (B) and a native engine (A); the readers, the DVD's import and the renderer after it | As Need for Speed III and Jedi Knight: hosting plays as the original by construction ([Two ways to play it](#two-ways-to-play-it)). The probes and the gate settle the way before weeks of shared work, and import from an installed folder works today |
+| December 2026 | The missions are never rewritten: their DLLs run in the x86 interpreter in either way | 773 rules, 825 actions and 18,484 calls into the game, from about 750 KB of code. Rewriting them would put the game's mission logic in the repository, and user-made missions would stop working |
+| December 2026 | Reluva stands in for the Microsoft DLLs installed beside the game (`d3dx9_27.dll`, `msvcp71.dll`, `msvcr71.dll`) and for `binkw32.dll`; none of them runs | As LEGO Island's plan decided: Reluva stands in for DirectX itself, from Microsoft's published documentation. Bink is decoded by Reluva's own code |
+| December 2026 | The game's HLSL effect sources are read for what each effect computes, as the game's own files; Reluva's shaders are written anew | [CONTRIBUTING.md](../../../CONTRIBUTING.md) allows the game's own data files; the effects' code stays in the player's copy |
+| December 2026 | The stau project's write-up and code of Armada's SOD models (MIT licence) may be read as a guide to the format's family; every fact is checked against Legacy's own M3D files and no code is taken | A published description of an ancestor format, as the community's write-ups are for LEGO Island |
+| December 2026 | Bethesda's Legacy Mission Editor isn't read: neither its headers nor its missions' sources. Before this was decided, its file listing, its licence, one project file and a count of the keywords in two of its sources were looked at; nothing from inside it is used | Its licence allows only personal, non-commercial use with the game. Elite Force's plan treats Raven's published game source, whose licence also restricts it, like the leaked source [CONTRIBUTING.md](../../../CONTRIBUTING.md) warns about ([PLAN.md](../idtech3/PLAN.md#game-code-open-questions)). The mission DLLs run as they are, so the interface is worked out from the program and the DLLs |
+| December 2026 | Addresses in these pages are 1.0's, the DVD's, unless a release is named. Reluva plays as the release it is given, with that release's data; where one must be chosen (a native engine's defaults, the tests), it is 1.2, and each way 1.0 differs is listed. A network game is between players of one release | The three programs are one source tree built three times, with the same mission interface; about 90 of some 17,600 functions differ ([program.md](research/program.md#what-the-patches-change)). 1.2 is the last, and fixed network play's losses of sync, the cameras and the mouse's lag *(published)*. But 1.1 also stopped damaged parts being hidden, which modders report as nacelles no longer breaking off *(published)*, so taking 1.2 alone would drop something players of 1.0 see |
+| December 2026 | The official patches 1.1 and 1.2 are recognised and imported from the player's own copies; none is in the repository | No game file is committed ([COMMIT_STANDARD.md](../../COMMIT_STANDARD.md#what-a-commit-holds)) |
