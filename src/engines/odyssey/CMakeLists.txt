@@ -20,6 +20,7 @@ reluva_add_engine(odyssey
 reluva_add_engine_tools(odyssey
     SOURCES
         tools/archives.cpp
+        tools/checks.cpp
         tools/files.cpp
         tools/gff.cpp
         tools/tables.cpp)

@@ -4,13 +4,13 @@
 // reluva-tool's Odyssey commands for the archives: the key and its BIFs,
 // ERF and RIM.
 
-#include "common/fs.h"
 #include "common/md5.h"
 #include "devtools/tool.h"
 #include "engines/odyssey/formats/erf_archive.h"
 #include "engines/odyssey/formats/key.h"
 #include "engines/odyssey/formats/resource_type.h"
 #include "engines/odyssey/formats/rim_archive.h"
+#include "engines/odyssey/tools/checks.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -32,6 +32,8 @@ using reluva::Error;
 using reluva::Md5;
 namespace odyssey = reluva::odyssey;
 namespace stdfs = std::filesystem;
+using reluva::odyssey::tools::InstallArchive;
+using reluva::odyssey::tools::installArchives;
 
 // The kinds of archive, by their first four bytes.
 enum class Kind { kUnknown, kKey, kBIF, kERF, kRIM };
@@ -231,22 +233,6 @@ private:
     unsigned _problems = 0;
 };
 
-// The files of a folder of the install with an extension, in the order
-// Windows lists them.
-std::vector<stdfs::path> filesIn(const stdfs::path &root, const char *folder, const char *extension) {
-    std::vector<stdfs::path> files;
-    const std::optional<stdfs::path> dir = reluva::fs::findDirectory(root, folder);
-    std::error_code ec;
-    if (dir)
-        for (const auto &entry : stdfs::directory_iterator(*dir, ec))
-            if (entry.is_regular_file() && reluva::fs::toLower(entry.path().extension().string()) == extension)
-                files.push_back(entry.path());
-    std::stable_sort(files.begin(), files.end(), [](const stdfs::path &a, const stdfs::path &b) {
-        return reluva::fs::windowsNameLess(a.filename().string(), b.filename().string());
-    });
-    return files;
-}
-
 int cmdArchives(int argc, char **argv) {
     const bool hash = argc == 4 && std::strcmp(argv[3], "-hash") == 0;
     if (argc < 3 || argc > 4 || (argc == 4 && !hash)) {
@@ -255,18 +241,22 @@ int cmdArchives(int argc, char **argv) {
     }
     const stdfs::path root = argv[2];
     ArchivesCheck check(root, hash);
-    if (std::optional<stdfs::path> key = reluva::fs::findFile(root, "chitin.key"))
-        check.key(*key);
-    else
+    const std::vector<InstallArchive> archives = installArchives(root);
+    if (archives.empty() || archives[0].kind != InstallArchive::Kind::kKey)
         check.problem(std::string(argv[2]) + " has no chitin.key");
-    for (const stdfs::path &p : filesIn(root, "TexturePacks", ".erf"))
-        check.archive<odyssey::ERFArchive>(p);
-    for (const stdfs::path &p : filesIn(root, "lips", ".mod"))
-        check.archive<odyssey::ERFArchive>(p);
-    for (const stdfs::path &p : filesIn(root, "modules", ".rim"))
-        check.archive<odyssey::RIMArchive>(p);
-    for (const stdfs::path &p : filesIn(root, "rims", ".rim"))
-        check.archive<odyssey::RIMArchive>(p);
+    for (const InstallArchive &a : archives) {
+        switch (a.kind) {
+        case InstallArchive::Kind::kKey:
+            check.key(a.path);
+            break;
+        case InstallArchive::Kind::kERF:
+            check.archive<odyssey::ERFArchive>(a.path);
+            break;
+        case InstallArchive::Kind::kRIM:
+            check.archive<odyssey::RIMArchive>(a.path);
+            break;
+        }
+    }
     return check.report() ? 0 : 1;
 }
 
