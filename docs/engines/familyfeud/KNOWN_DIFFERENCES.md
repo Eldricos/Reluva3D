@@ -5,7 +5,16 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## By choice
 
-None yet.
+- **Only the sound's key switches the sound.** In the original any key that
+  makes no character does, an arrow or F2 too, where it waits for a key
+  ([screens.md](systems/screens.md#keys)). In Reluva those count as any other
+  key.
+- **Keys that make no visible letter aren't typed.** The original takes Tab,
+  Esc and a letter with Ctrl into a name or an answer, where they can't be seen.
+- **A held key counts once,** but for letters, Backspace and moving through
+  the champions. In the original it goes on filling the keyboard's buffer.
+- **Where the files are written:** with Reluva's saves, not in the game's
+  folder.
 
 ## Bugs fixed
 
@@ -23,8 +32,9 @@ The original's oddities are kept ([PLAN.md](PLAN.md#decisions)), but for:
 
 ## Not yet as the original
 
-- **The game can't be played.** Reluva reads its files and has its rules,
-  but no screens or sound; starting it says so and returns to the launcher.
+- **There's no Fast Money.** After the fourth round the board stays till a key
+  is pressed, and another game begins. So there are no winnings, and nobody
+  joins the champions or leaves them.
 
 ## Additions outside the game
 

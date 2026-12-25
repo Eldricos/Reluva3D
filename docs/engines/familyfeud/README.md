@@ -1,14 +1,14 @@
 # The Family Feud engine
 
-Recognises Family Feud, ShareData's 1987 DOS game of the television show,
-and is to play it, written anew. It's for this one game. Engine id
+Plays Family Feud, ShareData's 1987 DOS game of the television show, written
+anew: so far its four rounds. It's for this one game. Engine id
 `familyfeud`, in `src/engines/familyfeud/`.
 
 ## Games
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| Family Feud | `familyfeud` | ShareData, 1987 | DOS | One, English; its program gives no version | Every file read, and the rules done; can't be played yet |
+| Family Feud | `familyfeud` | ShareData, 1987 | DOS | One, English; its program gives no version | The four rounds can be played; not yet Fast Money and what follows it |
 
 Another release for DOS is taken as *unknown release*, by its files' names.
 The Apple II and Commodore 64 versions are other programs, and later Family
@@ -20,13 +20,17 @@ Feud games are other games: this runs none of them.
 - **Every file is read:** questions, pictures, fonts, champions, the
   questions asked, and the tunes and tables in the program. The data viewer
   shows them.
+- **The four rounds can be played,** against the computer's family or by two
+  families, with every picture, wait and tune in its place: the credits and
+  title, names and returning champions, the face-offs, the board, strikes and
+  steals.
 - **The rules are done:** which answers count, the rounds, the computer's
   family, Fast Money and the champions. Whole games come out as the
   original's own program plays them
   ([TESTING.md](TESTING.md#against-the-originals-own-code)).
-- **There's no screen or sound** to play them with.
-- Starting it only says it can't be played yet. The way there, in phases, is
-  in [PLAN.md](PLAN.md).
+- **Fast Money, the winnings and the champions' screen** have no screens yet:
+  after the fourth round another game begins, and nobody joins the
+  champions. The way there is in [PLAN.md](PLAN.md).
 
 ## Using it
 
@@ -46,6 +50,23 @@ files into one folder first, if they aren't in one.
   questions, fonts, tunes and words, a page each: Tab goes to the next.
 - **The icon** is one the launcher draws, as a DOS program has none.
 
+**In the game,** names and answers are typed, and Return ends them. The other
+keys can be changed in Game Controls:
+
+| Keys | What they do |
+|---|---|
+| Space | Rings in, against the computer |
+| A, L | Family 1, or family 2, rings in |
+| 1, 2 | One family or two; play or pass |
+| Y, N | Whether a family is a returning champion |
+| Up, Down, Return, Esc | Go through the champions, pick one, or none |
+| F1 | Turns the sound on or off |
+
+**Settings** has two options for it: its sound, and drawing it for a
+monochrome screen. What it keeps, the champions and the questions asked, is
+with Reluva's saves; the first time, it's taken from the game's folder, which
+is never written to.
+
 ## This folder
 
 | Page | What's in it |
@@ -53,7 +74,7 @@ files into one folder first, if they aren't in one.
 | This page | The game, where the engine stands, how to use it |
 | [PLAN.md](PLAN.md) | The phases, what each must show, and the decisions |
 | [formats/](formats/) | A page for each kind of file: [questions](formats/ff.md), [pictures](formats/cut.md), [the program's data](formats/menu-exe.md), [the champions](formats/champs-lst.md) and [the questions asked](formats/flags-ff.md). The fonts are [a shared format](../../common/graphics/esi-fonts.md) |
-| [systems/](systems/) | The rules: [the four rounds](systems/rounds.md), [whether an answer counts](systems/answers.md), [Fast Money](systems/fast-money.md), [names and champions](systems/champions.md), [which questions are asked](systems/questions.md), [time and sound](systems/time-and-sound.md), [the screens](systems/screens.md) |
+| [systems/](systems/) | How it plays: [the four rounds](systems/rounds.md), [whether an answer counts](systems/answers.md), [Fast Money](systems/fast-money.md), [names and champions](systems/champions.md), [which questions are asked](systems/questions.md), [time and sound](systems/time-and-sound.md), [the screens](systems/screens.md) |
 | [research/](research/README.md) | Working notes: the addresses of the game's routines and variables |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
@@ -64,10 +85,14 @@ files into one folder first, if they aren't in one.
 
 | Path | What |
 |---|---|
-| `familyfeud.cpp` | The `MetaEngine` (detection, checking files) and the `Engine` |
+| `familyfeud.cpp` | The `MetaEngine` (detection, checking files, options) and the `Engine` |
+| `platform.h` | `Platform`: the game's clock, keys, picture and tunes on Reluva's window and mixer |
+| `record_files.h` | `RecordFiles`: where the champions and the questions asked are kept |
 | `formats/` | A reader for each kind of file, and for the tables and tunes in `menu.exe` |
 | `game_data.h` | `GameData`: a game's folder opened, with everything the engine draws from |
 | `game/` | The rules, without a screen: `Game` is a whole game, `Round` and `FastMoney` its parts, `Matcher` whether an answer counts |
+| `render/` | `Screen`: everything drawn, at its place |
+| `ui/` | What the player goes through: `Show`, the names, the rounds, the families' moves, and the controls |
 | `pages/` | The data viewer's pages |
 | `metadata/` | The game's details in the launcher |
 | `tools/` | `reluva-tool familyfeud` commands (`reluva-tool help familyfeud` lists them) |

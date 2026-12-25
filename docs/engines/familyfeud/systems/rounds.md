@@ -1,6 +1,6 @@
 # Family Feud: the four rounds
 
-> **Status:** partial · **Code:** `src/engines/familyfeud/game/round.h`, `src/engines/familyfeud/game/computer.h`, `src/engines/familyfeud/game/game.h` · **Checked against:** the original's own code, in whole games · **Confidence:** confirmed unless marked
+> **Status:** done · **Code:** `src/engines/familyfeud/game/round.h`, `src/engines/familyfeud/game/computer.h`, `src/engines/familyfeud/game/game.h` · **Checked against:** the original's own code, in whole games · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -126,8 +126,8 @@ have the same, it's family 1** (`0x137f`).
   computer's family does, each number drawn when the original draws it.
 - **`Game`** plays the four rounds and keeps the scores.
 - **`reluva-tool familyfeud play`** plays whole games by a script.
-- **Missing:** everything seen and heard, and the waits
-  ([PLAN.md](../PLAN.md#phases)).
+- What's seen and heard of a round is in [screens.md](screens.md) and
+  [time-and-sound.md](time-and-sound.md).
 
 ## Sources and checks
 

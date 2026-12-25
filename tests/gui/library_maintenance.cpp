@@ -408,8 +408,8 @@ void testNativeControlsGroups(const fs::path &) {
         // Game Options holds the volumes and the screen size, no keys.
         {"newworlds", "newworlds", Group::kLauncherOnly},
         {"ishell", "crystalkey", Group::kLauncherOnly},
-        // Can't be played yet.
-        {"familyfeud", "familyfeud", Group::kUnreviewed},
+        // No menu for its keys, nor for anything.
+        {"familyfeud", "familyfeud", Group::kLauncherOnly},
         // A diagnostic: nothing to say of the game's own.
         {"testbed", "testbed", Group::kUnreviewed},
     };

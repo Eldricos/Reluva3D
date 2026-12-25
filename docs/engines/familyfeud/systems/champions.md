@@ -55,8 +55,10 @@ another. It starts from the names again.
 - **`recordWinner()`** puts the winner in the list and takes the loser out.
 - Winnings are added up in 32 bits, as in the original, so that a list
   edited by hand can't do harm.
-- **Missing:** the screens, and writing `champs.lst` as the list changes
-  ([PLAN.md](../PLAN.md#phases)).
+- **`RecordFiles`** reads `champs.lst` and `flags.ff` from the player's saves,
+  or from the game's folder the first time, which stays as it is.
+- **Missing:** the champions' screen after a game, and writing `champs.lst` as
+  the list changes ([PLAN.md](../PLAN.md#phases)).
 
 ## Sources and checks
 

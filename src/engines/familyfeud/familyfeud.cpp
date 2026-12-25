@@ -1,14 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// Family Feud's MetaEngine: the releases it recognises and the files each
-// needs. The game can't be played yet (docs/engines/familyfeud/PLAN.md).
+// Family Feud's MetaEngine: the releases it recognises, the files each
+// needs, what the player can set, and the game run with them.
 
+#include "audio/mixer.h"
+#include "common/settings.h"
 #include "common/stream.h"
 #include "common/verify.h"
 #include "engines/engine.h"
 #include "engines/familyfeud/formats/program.h"
 #include "engines/familyfeud/formats/questions.h"
+#include "engines/familyfeud/game_data.h"
+#include "engines/familyfeud/platform.h"
+#include "engines/familyfeud/record_files.h"
+#include "engines/familyfeud/ui/controls.h"
+#include "engines/familyfeud/ui/show.h"
 #include "graphics/esi_font.h"
 
 namespace reluva::familyfeud {
@@ -18,6 +25,8 @@ namespace {
 constexpr const char *kGameId = "familyfeud";
 constexpr const char *kRelease = "Family Feud (ShareData, 1987)";
 constexpr const char *kProgram = "menu.exe";
+constexpr const char *kSound = "sound";
+constexpr const char *kMono = "mono";
 
 const FileSignature kReleaseProgram = {kProgram, "4d1bd4a92d89ae1e06db7969eb90ebc5", 69372};
 
@@ -94,10 +103,51 @@ bool isListed(const std::filesystem::path &dir) {
     return !detectFromTable(kGameId, kVariants, dir).empty();
 }
 
-/** The game, which so far only says it can't be played. */
+/** The game, running until the player leaves. */
 class FamilyfeudEngine : public Engine {
 public:
-    Error run() override { return Error::fail("It can't be played yet: so far Reluva only reads its files."); }
+    FamilyfeudEngine(System &system, const GameTarget &target) : _sys(system), _target(target) {}
+
+    Error run() override {
+        GameData data;
+        if (Error err = data.open(_target.path))
+            return err;
+        if (Error err = _sys.initGraphics(kFrameWidth, kFrameHeight, PixelFormat::kRGBA32))
+            return err;
+        _sys.setWindowTitle(_target.description);
+
+        audio::Mixer mixer(_sys.audioRate());
+        mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
+        const bool hasSound = !audio::startMixerOutput(_sys, mixer);
+
+        const RecordFiles files(_target.path, _target.savePath);
+        Records records = files.load();
+        const ShowOptions options{isOn(kSound, true), isOn(kMono, false)};
+        Error err;
+        {
+            Platform platform(_sys, hasSound ? &mixer : nullptr, data.program(), _target.settings,
+                              [this](bool toLauncher) { return confirmLeaving(toLauncher); });
+            err = Show(platform, data, options, records, [&] { files.saveAsked(records); }).run();
+        }
+        if (hasSound)
+            _sys.stopAudio();
+        return err;
+    }
+
+private:
+    bool isOn(const char *key, bool unset) const {
+        const auto setting = _target.settings.find(key);
+        return setting == _target.settings.end() ? unset : setting->second != "0";
+    }
+
+    bool confirmLeaving(bool toLauncher) {
+        return _sys.confirmQuit(_target.description + " is still running, and a game isn't saved.\n\n" +
+                                    (toLauncher ? "Return to the launcher anyway?" : "Quit anyway?"),
+                                toLauncher);
+    }
+
+    System &_sys;
+    GameTarget _target;
 };
 
 /** The engine as the launcher sees it. */
@@ -147,13 +197,34 @@ public:
         if (gameId != kGameId)
             return caps;
         caps.resumeRestriction = "The game has no saved games: it keeps only its champions.";
-        caps.pauseRestriction = "The game can't be played in Reluva yet.";
-        caps.fpsRestriction = "The game can't be played in Reluva yet.";
+        caps.actionBindings = true;
+        caps.nativeControls = NativeControls::kLauncherOnly; // the game has no menu for them
+        caps.manualPause = true;
+        caps.maximumSafeFps = 240;
         return caps;
     }
 
-    std::unique_ptr<Engine> create(System & /*system*/, const GameTarget & /*target*/) const override {
-        return std::make_unique<FamilyfeudEngine>();
+    std::vector<GameOption> engineOptions() const override {
+        GameOption sound;
+        sound.key = kSound;
+        sound.label = "Sound";
+        sound.tooltip = "Whether the game starts with its sound on. In the game a key switches it: F1, unless it's "
+                        "changed in Game Controls.";
+        GameOption mono;
+        mono.key = kMono;
+        mono.label = "Drawn for a Monochrome Screen";
+        mono.tooltip = "The board's covers and the families' names in black, which show better without colours: what "
+                       "starting the game with MONO does.";
+        mono.defaultOn = false;
+        return {sound, mono};
+    }
+
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        return gameId == kGameId ? playActions() : std::vector<InputAction>{};
+    }
+
+    std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
+        return std::make_unique<FamilyfeudEngine>(system, target);
     }
 };
 

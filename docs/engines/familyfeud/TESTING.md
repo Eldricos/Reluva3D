@@ -17,6 +17,8 @@ files):
 | `familyfeud.unit.screen` | Boxes, letters, the board and its windows, crosses and marks, families, names on the desk and the face-off: each in its place, and what puts it back |
 | `familyfeud.unit.round_screens` | Whole rounds by a scripted player: what's heard in turn and who gets the points, for a cleared board, a steal, families in turn, answers used and too late, double and triple; and against the computer, whatever the clock says |
 | `familyfeud.unit.show` | Names and champions, taken ones too; one game after another; sound off, and switched on; leaving at any moment |
+| `familyfeud.unit.controls` | The game's keys from the player's, as bound; typing; keys pressed too soon, held, or on a controller |
+| `familyfeud.unit.platform` | The clock and waits, tunes that loop, stop and take each other's place, what a pause shows, asking before leaving, and the 4:3 frame |
 | `familyfeud.unit.record_files` | Which folder the champions and the questions asked are read from and written to |
 | `familyfeud.unit.program` | The tables, tunes and words in a made-up `menu.exe`; each table spoilt is told by name; damage |
 | `familyfeud.unit.game_data` | A made-up folder opened whole, the people going on from one file to the next, and each file missing or cut short |
@@ -30,9 +32,10 @@ The fonts are shared: `common.unit.esi_font`.
 ### The basic engine test
 
 `familyfeud.engine` (`tests/engines/familyfeud/engine.cpp`), without the
-game's files: a made-up folder is found, starting the game says it can't be
-played yet, and the data viewer goes through all its pages, against its
-record (`data/engine-record.txt`).
+game's files: a made-up folder is found, two families play a whole game's four
+rounds in it by timed keys and start another, and the data viewer goes
+through all its pages. Every screen is held against its record
+(`data/engine-record.txt`).
 
 ### The game-files test
 
@@ -66,7 +69,7 @@ key or tune it's shown for:
 
 | What | The original's routine | Compared | Result |
 |---|---|---|---|
-| Games up to the fourth round's end | `0x02f9` | 508 games, for one family and for two, with sound and without, drawn for colours and for monochrome, with lists of champions and `flags.ff` files as above; answers right, wrong, used, late and misspelt; every one of the 92 sets of the rounds' questions: 2,530,241 pictures | The same, to the pixel |
+| Games up to the fourth round's end | `0x02f9` | 600 games, for one family and for two, with sound and without, drawn for colours and for monochrome, with lists of champions and `flags.ff` files as above; answers right, wrong, used, late and misspelt; every one of the 92 sets of the rounds' questions: 2,997,220 pictures | The same, to the pixel |
 
 The waits and tunes of what Reluva has no screens for yet were compared for a
 model of [the rules' pages](README.md#this-folder), written
@@ -96,14 +99,29 @@ in the rounds, 251 in Fast Money, and $10,914 in the champions' list.
 
 ## A playthrough by hand
 
-The game can't be played yet. In the launcher, with a real copy:
+In the launcher, with a real copy:
 
 - **Add Game…** finds *Family Feud (ShareData, 1987)*, in a folder that's
   been played in and in one without `champs.lst` and `flags.ff`.
-- The details panel says *Detection only*, with a generated icon.
+- The details panel says *Partial*, with a generated icon.
 - **Verify Game Files** passes; with a question file taken out, and a
   picture cut short, it names both.
-- **Play** says the game can't be played yet, and the launcher goes on.
+- **Play** shows the credits, and the title with its tune.
+
+Then in the game, once alone and once as two families:
+
+- Names are typed, with letters taken back; with a list of champions, one is
+  picked from it by the arrows and Return.
+- Ringing in with Space, or `A` and `L`; a right answer opens on the board
+  with its tune, and a wrong one brings a cross.
+- On the board the clock counts 30 seconds, one tune a second; three strikes
+  give the others their chance.
+- F1 turns the sound off and on.
+- Pause/Break, once turned on in Settings, stops the clock and the tune. The
+  picture is black against the clock, and dimmed where there's no limit. So
+  does losing the focus.
+- Ctrl+F5 and closing the window ask first, paused or not.
+- After the fourth round, a key starts another game with other questions.
 
 With the tools:
 
@@ -115,7 +133,8 @@ With the tools:
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 2026-12-25 | ShareData, 1987 | Linux, on a virtual screen | The game's beginnings, by scripted keys and screenshots: names, face-offs alone and as two families, families in turn, the clock's seconds by the sound written to a file, pausing against the clock and without one, and leaving; with frame caps of 30 and 240, and VSync on and off. Not yet: losing the focus, a real display and speakers, a whole game by a person |
 | 2026-12-25 | ShareData, 1987 | Linux, on a virtual screen | The list above, in the launcher, by scripted clicks and screenshots: the played copy, one without the two files play writes, and one with `qs7.ff` taken out and `logo.cut` cut short |
 | 2026-12-25 | ShareData, 1987 | Linux | The files against [the original's own code](#against-the-originals-own-code), and the list for the tools, the viewer on a virtual screen |
-| 2026-12-25 | ShareData, 1987 | Linux | Reluva's rules against [the original's own code](#against-the-originals-own-code) |
+| 2026-12-25 | ShareData, 1987 | Linux | Reluva's rules against [the original's own code](#against-the-originals-own-code), and every picture of its four rounds |
 | 2026-12-25 | ShareData, 1987 | Linux, the original in DOSBox | The pages' rules against [the original's own code](#against-the-originals-own-code), and one whole game of two families |

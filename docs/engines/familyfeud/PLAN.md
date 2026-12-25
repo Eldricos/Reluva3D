@@ -70,11 +70,12 @@ Each phase ends with something that runs, is tested and is committed.
    and the champions. *Gate:* the matcher agrees with the original's own on
    every question. How it was met, and whole games too:
    [TESTING.md](TESTING.md#against-the-originals-own-code).
-5. **The rounds played** (next): the title, family names, face-offs, the board,
+5. **The rounds played** (done): the title, family names, face-offs, the board,
    the families, the clock, strikes, and the PC speaker. *Gate:* the same
    questions and keys give the same screens and scores as the original,
-   for one family and for two.
-6. **The whole game:** the screens of Fast Money, the winnings and the
+   for one family and for two. How it was met: every picture, wait and tune
+   of whole games ([TESTING.md](TESTING.md#against-the-originals-own-code)).
+6. **The whole game** (next): the screens of Fast Money, the winnings and the
    champions, their files written, and playing again.
    *Gate:* played from title to ending both ways.
 7. **The launcher checklist and playthroughs:** the game-files test, and a
@@ -85,8 +86,8 @@ Each phase ends with something that runs, is tested and is committed.
 - **The rules are checked by the original's own code.** A script loads the
   player's `menu.exe` into a bare 16-bit processor, with no DOS and no
   screen, and calls the matcher with any answer, or plays whole games. The
-  engine's rules are held against it with `reluva-tool familyfeud match`
-  and `play` ([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md#the-tools)).
+  engine is held against it with `reluva-tool familyfeud match`, `play` and
+  `watch` ([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md#the-tools)).
 - **The original runs here,** in DOSBox without a window, with scripted
   keys and screenshots. DOSBox is only a tool for looking; none of its
   code is read or used.
@@ -104,12 +105,12 @@ Each phase ends with something that runs, is tested and is committed.
 | Name, metadata, verify | As every game. The ESRB began in 1994, so the rating stays blank |
 | Icon | A DOS program has none: the generated one |
 | Saves and backups | `champs.lst` and `flags.ff`, kept under the save path. The first run starts from the game folder's, and never writes to them |
-| Remapping controls | The sound key, Return and Esc. Names and answers are typed, so letters stay letters. The game has no controls menu |
+| Remapping controls | Every key the game asks for by itself. Names and answers are typed, so there letters stay letters. The game has no controls menu |
 | Players | One set of controls: two families take turns at one keyboard |
 | Continue Game | Not offered: the original can't save a game under way |
-| Options | Sound, and `mono`'s text colours, in place of the command line's words |
-| Pause | Offered if phase 5 finds it safe, with the picture black, so that a question can't be thought over with the clock stopped |
-| Frame rate | To be decided in phase 5: the 64 Hz clock should make any rate safe *(inferred)* |
+| Options | Sound, and `mono`'s drawing, in place of the command line's words |
+| Pause | Offered. The picture is black where a question could be thought over with the clock stopped |
+| Frame rate | A cap from 30 to 240: the game goes by its clock, not by what's shown |
 
 ### Risks
 
@@ -134,4 +135,5 @@ files' hashes are in `src/engines/familyfeud/familyfeud.cpp`.
 | December 2026 | Text, tunes and tables read from `menu.exe` | The repository may hold none of a game's own |
 | December 2026 | The matcher before the screens | It's the part most easily got wrong, and can be checked whole without them |
 | December 2026 | A `menu.exe` that isn't the known release's isn't searched for its tables | With no other release at hand, a search couldn't be tested. The tables are read where the known one has them, and checked, so another's is refused rather than misread |
+| December 2026 | The picture stretched to 4:3 | A CGA monitor's shape, which the pictures were drawn for. Without it everybody is squat |
 | December 2026 | Every answer starts covered, in every game | The one bug found that can hang the original: marks left from the game before ([questions.md](systems/questions.md#marks-left-from-an-earlier-game)). Nobody would want it kept |

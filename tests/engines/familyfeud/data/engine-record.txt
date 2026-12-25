@@ -2,8 +2,11 @@
 # Written by `reluva-tests familyfeud.engine --update`; review its diff before committing.
 detect.empty: 0
 detect.games: 1
-run.frames: 0
+run.result: ok
+run.seconds: 422
+run.screens: 494 d48556d5f969c57d
+run.titles: Family Feud (unknown release)
 viewer.result: ok
 viewer.frames: 23
-viewer.screens: 23 c21471cc062e5927
+viewer.screens: 23 b9a404be30849b5d
 viewer.titles: Family Feud: Pictures / Family Feud: Questions / Family Feud: Fonts / Family Feud: Tunes / Family Feud: Words / Family Feud: Pictures

@@ -97,12 +97,20 @@ cut at the last space up to the 38th (`0x5b16`).
   **`RoundScreens`** are the game's screens in their order, and **`Show`**
   goes from the credits through one game after another.
 - **`Host`** is all they know of the world: showing a picture for a time,
-  keys, tunes and the clock. `reluva-tool familyfeud watch` has one, whose
-  keys and clock are a script's.
-- **Missing:** the window, keys and sound to play them with, and the screens
-  of Fast Money, the winnings and the champions' list at the end
-  ([PLAN.md](../PLAN.md#phases)). After the fourth round the board stays till
-  a key is pressed, and another game begins.
+  keys, tunes and the clock. **`Platform`** is the one the player has, on
+  Reluva's window and mixer. `reluva-tool familyfeud watch` has another,
+  whose keys and clock are a script's.
+- **The picture fills a 4:3 screen,** as it did a CGA monitor: every five
+  rows make twelve in a frame of 640 by 480, the rows between two mixed.
+- **Controls** are in Game Controls, by what the game waits for: the sound's
+  key, ringing in, choices, the champions' list, and a line's Return and
+  Backspace. Names and answers are typed as ever. A key is taken for what's
+  asked when the game comes to it, so one may be bound to several things.
+- **Differences:** which keys switch the sound
+  ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md#by-choice)).
+- **Missing:** the screens of Fast Money, the winnings and the champions'
+  list at the end ([PLAN.md](../PLAN.md#phases)). After the fourth round the
+  board stays till a key is pressed, and another game begins.
 
 ## Sources and checks
 
@@ -110,6 +118,8 @@ cut at the last space up to the 38th (`0x5b16`).
 - **How it was checked:** the original's program and Reluva played the same
   games, both drawing, and each picture shown was compared to the pixel
   ([how](../TESTING.md#against-the-originals-own-code)).
+- **The screen's shape** is the CGA monitor's, not something the program
+  says. *(inferred)*
 
 ## Open questions
 

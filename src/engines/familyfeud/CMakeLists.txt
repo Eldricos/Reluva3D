@@ -8,6 +8,7 @@ reluva_add_engine(familyfeud
     SOURCES
         familyfeud.cpp
         game_data.cpp
+        platform.cpp
         record_files.cpp
         formats/pictures.cpp
         formats/player_files.cpp
@@ -21,6 +22,7 @@ reluva_add_engine(familyfeud
         game/round.cpp
         game/typed_line.cpp
         render/screen.cpp
+        ui/controls.cpp
         ui/family_moves.cpp
         ui/family_names.cpp
         ui/round_screens.cpp
@@ -48,10 +50,12 @@ set(tests ${PROJECT_SOURCE_DIR}/tests/engines/familyfeud)
 reluva_add_engine_tests(familyfeud
     SOURCES
         ${tests}/unit/answers.cpp
+        ${tests}/unit/controls.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/game.cpp
         ${tests}/unit/game_data.cpp
         ${tests}/unit/pictures.cpp
+        ${tests}/unit/platform.cpp
         ${tests}/unit/player_files.cpp
         ${tests}/unit/program.cpp
         ${tests}/unit/question_choice.cpp
@@ -63,7 +67,7 @@ reluva_add_engine_tests(familyfeud
         ${tests}/unit/show.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.answers unit.detection unit.game unit.game_data unit.pictures
+        unit.answers unit.controls unit.detection unit.game unit.game_data unit.pictures unit.platform
         unit.player_files unit.program unit.question_choice unit.questions unit.record_files unit.round_screens
         unit.rounds unit.screen unit.show engine)
 
