@@ -4,7 +4,9 @@
 // Recorded solutions and the search for them; and the starter game, each of
 // whose levels has to be one that can be beaten.
 
+#include "engines/tilepuzzle/editor/level_edit.h"
 #include "engines/tilepuzzle/formats/pack.h"
+#include "engines/tilepuzzle/game/breakage.h"
 #include "engines/tilepuzzle/game/check.h"
 #include "engines/tilepuzzle/game/medals.h"
 #include "engines/tilepuzzle/game/playthrough.h"
@@ -139,6 +141,86 @@ void testReplay() {
     CHECK(playerPath(level, "").size() == 1 && playerPath(level, "nonsense").size() == 1);
 }
 
+void testReel() {
+    Level level = levelOf({"########", "#@....X#", "########"});
+    const std::string run = "R20W5R30";
+    Reel reel(level, run);
+    CHECK(reel.world().ticks() == 0 && reel.length() == proveRun(level, run).ticks);
+    CHECK(reel.moves() == std::vector<int>({0, 10, 25, 35, 45}));
+    // Every place is the same, whichever way it's come to.
+    std::vector<uint64_t> hashes;
+    for (int i = 0; i <= reel.length(); ++i) {
+        reel.go(i);
+        hashes.push_back(reel.world().hash());
+    }
+    CHECK(reel.world().status() == Status::kWon);
+    for (int i = reel.length(); i >= 0; i -= 7) {
+        reel.go(i);
+        CHECK(reel.world().ticks() == i && reel.world().hash() == hashes[size_t(i)]);
+    }
+    reel.go(1000);
+    CHECK(reel.world().ticks() == reel.length());
+    reel.go(-1);
+    CHECK(reel.world().ticks() == 0);
+
+    // One that doesn't win ends where the player stands; one that dies, there.
+    CHECK(Reel(level, "R15").length() == 20);
+    CHECK(Reel(level, "W40").length() == 40);
+    CHECK(Reel(level, "").length() == 0 && Reel(level, "nonsense").length() == 0);
+    level.setGround(3, 1, Ground::kWater);
+    CHECK(Reel(level, run).length() == 20);
+}
+
+void testBreakage() {
+    using Kind = Breakage::Kind;
+    Level worked = levelOf({"########", "#@.*..X#", "#......#", "########"});
+    worked.solution = "R50";
+    const auto broken = [&worked](const Level &level, bool known = true) {
+        return findBreakage(level, worked.solution, known ? &worked : nullptr);
+    };
+    CHECK(prove(worked).solved && broken(worked).kind == Kind::kNone && breakageText(broken(worked)).empty());
+
+    Level level = worked;
+    level.setGround(5, 1, Ground::kWall);
+    Breakage b = broken(level);
+    CHECK(b.kind == Kind::kBlocked && b.move == 4 && b.ticks == 30 && b.cell == Cell({5, 1}));
+    CHECK(breakageText(b) == "At move 4 the player can't go on.");
+    // Without the level as it was, all that shows is where it ends.
+    b = broken(level, false);
+    CHECK(b.kind == Kind::kUnfinished && b.move == 3 && b.ticks == 30 && b.cell == Cell({4, 1}));
+    CHECK(breakageText(b) == "After its last move, the player isn't at the exit.");
+
+    level = worked;
+    level.setThing(3, 2, defaultThing(ThingKind::kGem));
+    b = broken(level);
+    CHECK(b.kind == Kind::kExitShut && b.move == 5 && b.cell == Cell({6, 1}) && b.gems == 1);
+    CHECK(breakageText(b) == "At move 5 the exit is shut: 1 gem is still to be found.");
+
+    level = worked;
+    level.setGround(4, 1, Ground::kWater);
+    b = broken(level);
+    CHECK(b.kind == Kind::kDied && b.move == 3 && b.cell == Cell({4, 1}));
+    CHECK(breakageText(b) == "At move 3 the player drowns.");
+
+    level = worked;
+    level.setGround(4, 1, Ground::kRollerDown);
+    b = broken(level);
+    CHECK(b.kind == Kind::kElsewhere && b.move == 3 && b.cell == Cell({4, 2}));
+
+    // The whole level moved over by a cell still goes the same way.
+    LevelEdit moved(worked);
+    moved.resize(9, 5);
+    moved.shift(Direction::kDown);
+    moved.shift(Direction::kRight);
+    CHECK(prove(moved.level()).solved);
+    moved.paint(5, 2, {false, Ground::kWall, {}, 0});
+    b = broken(moved.level());
+    CHECK(b.kind == Kind::kBlocked && b.cell == Cell({5, 2}));
+
+    worked.solution = "nonsense";
+    CHECK(broken(worked).kind == Kind::kNone);
+}
+
 void testSolver() {
     const auto beaten = [](Level level) {
         const SolverResult result = solve(level, 50000);
@@ -185,6 +267,8 @@ static const reluva::test::Suite kSuite("tilepuzzle.unit.solutions",
                                             {"proof", [](const auto &) { testProof(); }},
                                             {"medals", [](const auto &) { testMedals(); }},
                                             {"replay", [](const auto &) { testReplay(); }},
+                                            {"reel", [](const auto &) { testReel(); }},
+                                            {"breakage", [](const auto &) { testBreakage(); }},
                                             {"solver", [](const auto &) { testSolver(); }},
                                             {"starter game", [](const auto &) { testStarterGame(); }},
                                         });

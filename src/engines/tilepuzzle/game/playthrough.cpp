@@ -3,6 +3,8 @@
 
 #include "engines/tilepuzzle/game/playthrough.h"
 
+#include <algorithm>
+
 namespace reluva::tilepuzzle {
 
 namespace {
@@ -57,6 +59,43 @@ bool Playthrough::rewind() {
 
 Replay::Replay(const Level &level, const std::string &run) : _world(level) {
     (void)Recording::parse(run, _run); // one that can't be read is an empty one
+}
+
+Reel::Reel(const Level &level, const std::string &run) : _world(level) {
+    (void)Recording::parse(run, _run); // one that can't be read is an empty one
+    const World start = _world;
+    const Proof proof = proveRun(level, run);
+    const int held = _run.ticks();
+    // A win can be a while after the last move; without one, it's over once the player stands.
+    const auto over = [&] {
+        return _world.status() != Status::kPlaying || _world.ticks() >= held + kTicksAfter ||
+               (!proof.solved && _world.ticks() >= held && _world.ready());
+    };
+    _interval = std::max(kFirstInterval, (held + kTicksAfter) / int(kMostKeyframes) + 1);
+    Recording::Place at;
+    while (!over()) {
+        if (_world.ticks() % _interval == 0)
+            _keyframes.push_back(_world);
+        const int moves = _world.moves();
+        _world.tick(_run.next(at));
+        if (_world.moves() > moves)
+            _moves.push_back(_world.ticks() - 1);
+    }
+    if (_keyframes.empty())
+        _keyframes.push_back(start);
+    _length = _world.ticks();
+    _world = start;
+}
+
+void Reel::go(int ticks) {
+    ticks = std::clamp(ticks, 0, _length);
+    const World &from = _keyframes[std::min(size_t(ticks / _interval), _keyframes.size() - 1)];
+    // Going on a little is the usual way, while it's played.
+    if (_world.ticks() > ticks || _world.ticks() < from.ticks())
+        _world = from;
+    Recording::Place at = _run.placeOf(_world.ticks());
+    while (_world.ticks() < ticks)
+        _world.tick(_run.next(at));
 }
 
 std::vector<Mover> playerPath(const Level &level, const std::string &run) {

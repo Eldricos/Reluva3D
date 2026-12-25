@@ -56,11 +56,41 @@ F5 plays the level from its start. Winning keeps the moves as the level's
 [solution](../formats/level.md#the-solution). F6 plays it from the cell under
 the mouse, to try one part of it; that keeps nothing.
 
+### Watching the solution
+
+F7 plays the level's solution, without playing it oneself:
+
+| Key | What it does |
+|---|---|
+| Space | Stop, and go on |
+| Left, Right | A move back, a move on |
+| Up, Down | Faster, slower: from a quarter of the speed to eight times |
+| Home, End | To the start, to the end |
+| B | To where it goes wrong |
+| Escape | Back to the editor |
+
+A click on the line at the bottom goes to that place in it.
+
+When a change to the level breaks its solution, the editor says so, and at
+which move. F7 then opens there, with the cell framed. It's one of these:
+
+- the player can't go into a cell that could be entered before;
+- the exit is shut, with gems still to be found;
+- the player comes to another cell than before: over ice, a roller or a
+  teleporter;
+- the player dies;
+- every move is made, but the exit isn't reached.
+
+The first three need the level as it was when the solution last worked. The
+editor remembers that until it's left, so a solution that was broken already
+when the editor was opened only shows how it ends.
+
 ### What's checked
 
 After each change the level is looked over, and its solution is played again:
 
-- no player, or no exit;
+- no player, or several, or no exit;
+- a solution that [doesn't work any more](#watching-the-solution);
 - the exit, or gems it needs, walled off from the player;
 - doors without a key, keys without a door;
 - gates, shut burrows and golems without a switch or plate of their colour, and
@@ -75,8 +105,8 @@ lists them all over the level, and shows where the first one is; F4 again, or
 a click on a problem, goes on to the next place. The list stays while they're
 put right, and Escape closes it.
 
-Those in red make the level impossible: the first two. The rest may
-be meant. That none is found doesn't prove a level can be beaten: only its
+Those in red make the level impossible: no player or several, no
+exit, or the exit or its gems walled off. The rest may be meant. That none is found doesn't prove a level can be beaten: only its
 solution does.
 
 ### Saving
@@ -86,7 +116,12 @@ Escape and closing the window ask first if something isn't saved.
 
 ## In Reluva
 
-`LevelEdit` holds a level with its undo steps, apart from the screen. The
+`LevelEdit` holds a level with its undo steps, apart from the screen.
+`Reel` (`src/engines/tilepuzzle/game/playthrough.h`) goes to any place in a
+recording, from copies of the level kept along it. `findBreakage`
+(`src/engines/tilepuzzle/game/breakage.h`) plays the solution on the level
+and on the last one it worked on side by side, up to the first tick they
+differ. The
 same checks, and more for making games outside the editor, are in
 `reluva-tool`:
 
@@ -101,5 +136,7 @@ same checks, and more for making games outside the editor, are in
 ## Sources and checks
 
 - **Where the facts come from:** the editor is this engine's own.
-- **How it was checked:** `tilepuzzle.unit.editing` tries each change, and
-  `tilepuzzle.engine` draws, beats and saves a level by mouse and keys.
+- **How it was checked:** `tilepuzzle.unit.editing` tries each change,
+  `tilepuzzle.unit.solutions` breaks a solution in each of those ways, and
+  `tilepuzzle.engine` draws, beats, watches, breaks and saves a level by mouse
+  and keys.

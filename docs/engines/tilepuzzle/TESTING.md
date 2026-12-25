@@ -12,7 +12,7 @@
 | `tilepuzzle.unit.rules` | Each rule on [rules.md](systems/rules.md), in a small level of its own |
 | `tilepuzzle.unit.formats` | Levels, games, tiles and progress written and read back, what's said of files with mistakes, damaged files, finding and verifying a game |
 | `tilepuzzle.unit.editing` | The editor's changes to a level, undoing them, and what it finds wrong with one |
-| `tilepuzzle.unit.solutions` | Recorded solutions, going back a move at a time, replays, medals, the solver, and that every level of the starter game can be beaten |
+| `tilepuzzle.unit.solutions` | Recorded solutions, going back a move at a time, replays, where a change breaks a solution, medals, the solver, and that every level of the starter game can be beaten |
 
 ### The basic engine test
 
@@ -46,7 +46,8 @@ None: there are no original files. The starter game is checked by
 5. In the editor, make a new level (F3, N), draw a room, put in a creature
    and turn it, undo and redo, and copy a piece of it.
 6. Play it with F5 and win: the line at the bottom says that it can be
-   beaten. Change something in the way: it says the solution doesn't work.
+   beaten. Watch it with F7. Change something in the way: it says at which
+   move the solution goes wrong, and F7 shows it. F4 lists what else is wrong.
 7. Press Escape without saving: it asks first. Close the window instead: so
    does that.
 8. With a controller, play a level from the title to its end.

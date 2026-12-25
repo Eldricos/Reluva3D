@@ -76,7 +76,7 @@ keys and the mouse are fixed.
 | Path | What |
 |---|---|
 | `tilepuzzle.cpp` | The `MetaEngine`, and the `Engine`: the loop that runs the screens |
-| `game/` | The rules (`world.h`), the tiles (`tiles.h`), recorded solutions, going back and replays (`playthrough.h`), medals, the solver, and the checks on a level |
+| `game/` | The rules (`world.h`), the tiles (`tiles.h`), recorded solutions, going back and replays (`playthrough.h`), where a solution breaks (`breakage.h`), medals, the solver, and the checks on a level |
 | `formats/` | Reading and writing levels and games |
 | `render/` | The pictures, the text, and the view of a level |
 | `audio/` | The sound effects |

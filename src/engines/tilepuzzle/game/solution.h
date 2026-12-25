@@ -6,6 +6,7 @@
 #include "common/types.h"
 #include "engines/tilepuzzle/formats/level.h"
 #include "engines/tilepuzzle/game/tiles.h"
+#include "engines/tilepuzzle/game/world.h"
 
 #include <string>
 #include <vector>
@@ -57,7 +58,9 @@ struct Proof {
     int ticks = 0;
     int moves = 0;
 };
-/** Plays a recording through on a level, to the end and a few seconds on. */
+/** How long a game goes on once its recording has ended: its last move may still be under way, or ice carrying the player. */
+constexpr int kTicksAfter = 10 * kTicksPerSecond;
+/** Plays a recording through on a level, to the end and kTicksAfter on. */
 Proof proveRun(const Level &level, const std::string &run);
 /** The same with the level's own solution. */
 Proof prove(const Level &level);

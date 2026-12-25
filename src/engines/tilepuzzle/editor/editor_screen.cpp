@@ -5,7 +5,9 @@
 
 #include "engines/tilepuzzle/editor/dialogs.h"
 #include "engines/tilepuzzle/editor/level_edit.h"
+#include "engines/tilepuzzle/editor/solution_screen.h"
 #include "engines/tilepuzzle/formats/text_file.h"
+#include "engines/tilepuzzle/game/breakage.h"
 #include "engines/tilepuzzle/game/check.h"
 #include "engines/tilepuzzle/game/solution.h"
 #include "engines/tilepuzzle/render/text.h"
@@ -14,6 +16,7 @@
 
 #include <algorithm>
 #include <iterator>
+#include <map>
 #include <string>
 #include <utility>
 #include <vector>
@@ -52,7 +55,8 @@ constexpr ToolInfo kTools[] = {{"Draw", 'b'}, {"Line", 'l'}, {"Rect", 'r'}, {"Bo
                                {"Fill", 'f'}, {"Pick", 'i'}, {"Copy", 'c'}, {"Paste", 'v'}};
 static_assert(std::size(kTools) == size_t(Tool::kCount));
 
-constexpr const char *kButtons[] = {"F1 Help", "F2 Setup", "F3 Levels", "F4 Check", "F5 Play", "Undo", "Redo", "Save"};
+constexpr const char *kButtons[] = {"F1 Help",  "F2 Setup", "F3 Levels", "F4 Check", "F5 Play",
+                                    "F7 Watch", "Undo",     "Redo",      "Save"};
 
 Rect paletteCell(int top, int i) {
     const int x = kPanelLeft + 8 + i % kPaletteColumns * kCell;
@@ -114,7 +118,7 @@ public:
     explicit EditorScreen(const Context &ctx)
         : _saved(ctx.pack), _index(ctx.progress.next(ctx.pack)), _edit(ctx.pack.levels[_index].level) {
         lookAtPlayer();
-        review();
+        review(ctx);
     }
 
     int width() const override { return kEditorWidth; }
@@ -184,12 +188,20 @@ private:
     // Puts what's been edited back into the game, and looks it over.
     void keep(Context &ctx) {
         ctx.pack.levels[_index].level = _edit.level();
-        review();
+        review(ctx);
     }
 
-    void review() {
+    void review(const Context &ctx) {
         _problems = checkLevel(level());
         _proof = prove(level());
+        Level &worked = _worked[ctx.pack.levels[_index].file];
+        if (_proof.solved)
+            worked = level();
+        _breakage = findBreakage(level(), level().solution, worked.solution == level().solution ? &worked : nullptr);
+        if (_breakage.kind != Breakage::Kind::kNone)
+            _problems.insert(
+                std::find_if(_problems.begin(), _problems.end(), [](const Problem &p) { return !p.fatal; }),
+                {"The solution doesn't work any more. " + breakageText(_breakage), false, {_breakage.cell}});
         if (_problems.empty())
             _listing = false;
         else
@@ -205,7 +217,7 @@ private:
         _stroke = Stroke::kNone;
         _listing = false;
         lookAtPlayer();
-        review();
+        review(ctx);
         say({});
     }
 
@@ -470,7 +482,8 @@ private:
 
     void button(Context &ctx, int i) {
         Event ev;
-        constexpr uint32_t kKeys[] = {key::kF1, key::kF1 + 1, key::kF1 + 2, key::kF1 + 3, key::kF1 + 4, 'z', 'y', 's'};
+        constexpr uint32_t kKeys[] = {key::kF1,     key::kF1 + 1, key::kF1 + 2, key::kF1 + 3, key::kF1 + 4,
+                                      key::kF1 + 6, 'z',          'y',          's'};
         static_assert(std::size(kKeys) == std::size(kButtons));
         ev.key = kKeys[i];
         ev.mods = ev.key < 128 ? keymod::kCtrl : uint16_t(0);
@@ -515,6 +528,10 @@ private:
             return test(ctx, false);
         case key::kF1 + 5:
             return test(ctx, true);
+        case key::kF1 + 6:
+            if (level().solution.empty())
+                return say("There's no solution to watch yet: beat the level first, with F5.");
+            return ctx.push(makeSolutionScreen(level(), level().solution, _breakage));
         case key::kPageUp:
             return open(ctx, _index > 0 ? _index - 1 : 0);
         case key::kPageDown:
@@ -866,8 +883,7 @@ private:
             text = "Can be beaten: its solution takes " + movesText(_proof.moves) + ", " + timeText(_proof.ticks) + ".";
             color = ega::kGreen;
         } else if (text.empty()) {
-            text = level().solution.empty() ? "Not beaten yet: play it with F5."
-                                            : "Its solution doesn't work any more: play it again with F5.";
+            text = "Not beaten yet: play it with F5.";
             color = ega::kDarkGrey;
         }
         text::draw(out, 5, top + 3, text::fitted(text, room), color);
@@ -882,6 +898,9 @@ private:
     size_t _problem = 0; // the one picked in the list,
     size_t _place = 0;   // and which of its cells is shown
     Proof _proof;
+    Breakage _breakage;
+    // Each level as it last was when its solution beat it, by its file.
+    std::map<std::string, Level> _worked;
     std::string _message;
     std::string _solution; // from a test, until the next update
     Brush _brush;

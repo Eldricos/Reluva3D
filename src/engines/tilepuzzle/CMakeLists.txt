@@ -11,9 +11,11 @@ reluva_add_engine(tilepuzzle
         editor/dialogs.cpp
         editor/editor_screen.cpp
         editor/level_edit.cpp
+        editor/solution_screen.cpp
         formats/level.cpp
         formats/pack.cpp
         formats/text_file.cpp
+        game/breakage.cpp
         game/check.cpp
         game/medals.cpp
         game/playthrough.cpp

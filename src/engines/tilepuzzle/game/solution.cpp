@@ -13,8 +13,6 @@ namespace {
 
 constexpr std::string_view kLetters = "URDLW"; // in Direction's order
 constexpr int kLongest = 3600 * kTicksPerSecond;
-// The last move may still be under way, or ice carrying the player on.
-constexpr int kTicksAfter = 10 * kTicksPerSecond;
 
 } // namespace
 

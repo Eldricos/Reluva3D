@@ -58,6 +58,30 @@ private:
     Recording::Place _at;
 };
 
+/** A recording on a level, to be looked at from any place in it, whether it beats the level or not. */
+class Reel {
+public:
+    /** Plays it through once, and stops at the start. */
+    Reel(const Level &level, const std::string &run);
+
+    /** How many ticks it takes, to where the game is over or nothing more will happen. */
+    int length() const { return _length; }
+    /** Where each move sets off, in ticks. */
+    const std::vector<int> &moves() const { return _moves; }
+    /** Goes to that many ticks from the start, or as near as there is. */
+    void go(int ticks);
+    /** The level as it stands there; its happened() is the last tick's only after going on by one. */
+    const World &world() const { return _world; }
+
+private:
+    World _world;
+    Recording _run;
+    std::vector<int> _moves;
+    std::vector<World> _keyframes; // the first is the start
+    int _interval = 0;             // ticks from one to the next
+    int _length = 0;
+};
+
 /** Where a recording has the player after each tick, the start first: what a ghost follows. */
 std::vector<Mover> playerPath(const Level &level, const std::string &run);
 

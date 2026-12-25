@@ -196,6 +196,26 @@ void engineTest(const std::filesystem::path &tmp) {
         player.look("problems");
         player.press(key::kEscape);
         player.press('z', 40, keymod::kCtrl);
+        // Watched to its end, a move at a time and from a place on the line.
+        player.press(key::kF1 + 6, 500);
+        player.press(key::kSpace);
+        player.look("watched");
+        player.press(key::kRight);
+        player.look("a move on");
+        player.click(400, 450);
+        player.press(key::kLeft);
+        player.look("back by the mouse");
+        player.press(key::kEnd);
+        player.look("watched to the end");
+        player.press(key::kEscape);
+        // With a wall in its way, it stops where that is.
+        player.click(swatch(Ground::kWall).x, swatch(Ground::kWall).y);
+        player.click(cell(7, 2).x, cell(7, 2).y);
+        player.look("solution broken");
+        player.press(key::kF1 + 6);
+        player.look("where it breaks");
+        player.press(key::kEscape);
+        player.press('z', 40, keymod::kCtrl);
         player.press('s', 40, keymod::kCtrl);
         // Escape leaves the editor, but not the title behind it.
         player.press(key::kEscape);
