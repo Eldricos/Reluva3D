@@ -16,6 +16,7 @@ reluva_add_engine(wof
 # Its reluva-tool commands (reluva-tool help wof lists them).
 reluva_add_engine_tools(wof
     SOURCES
+        tools/data.cpp
         tools/files.cpp)
 
 # Its tests (tests/engines/wof/), in reluva-tests: the unit tests by
