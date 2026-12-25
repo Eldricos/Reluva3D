@@ -63,8 +63,14 @@ public:
     Colors colorsOf(const Resource &picture) const;
     /** A set's pictures, each a pixel to a byte, and its colours: none if they're the program's. */
     Error loadSet(DataFile file, uint16_t id, std::vector<Picture> &pictures, std::optional<Colors> &colors) const;
+    /** A picture, a pixel to a byte. */
+    Error loadPicture(DataFile file, uint16_t id, Picture &picture) const;
+    /** A list of texts, each still to be written out. */
+    Error loadTexts(uint16_t id, TextList &texts) const;
     /** A text in full, with the game's dictionary (carmen::writeOut). */
     std::string writeOut(std::string_view text, const Names &names = {}) const;
+    /** What an agent's rank is called. */
+    std::string rankName(int rank) const { return writeOut(_ranks.strings.at(size_t(rank))); }
 
 private:
     Error listResources();
@@ -73,6 +79,7 @@ private:
     std::array<ResourceFile, kDataFiles> _files;
     std::vector<Resource> _resources;
     TextList _dictionary;
+    TextList _ranks;
     std::vector<Colors> _peopleColors; // Acme's staff's, one each, then the suspects'
     std::vector<Colors> _objectColors; // the places' objects'
 };

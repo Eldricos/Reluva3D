@@ -24,13 +24,16 @@ constexpr uint64_t kFirstRepeat = 500;
 constexpr uint64_t kNextRepeat = 92;
 
 // The actions that give an input each.
-constexpr std::array<std::pair<const char *, Input>, 11> kDigital = {{{"choose", Input::kChoose},
+constexpr std::array<std::pair<const char *, Input>, 14> kDigital = {{{"choose", Input::kChoose},
                                                                       {"cancel", Input::kCancel},
                                                                       {"button_left", Input::kLeft},
                                                                       {"button_right", Input::kRight},
                                                                       {"button_up", Input::kUp},
                                                                       {"button_down", Input::kDown},
                                                                       {"next_button", Input::kNext},
+                                                                      {"page_up", Input::kPageUp},
+                                                                      {"page_down", Input::kPageDown},
+                                                                      {"delete", Input::kDelete},
                                                                       {"keyboard_mode", Input::kMode},
                                                                       {"version", Input::kVersion},
                                                                       {"sound", Input::kSound},
@@ -38,7 +41,7 @@ constexpr std::array<std::pair<const char *, Input>, 11> kDigital = {{{"choose",
 
 // The mouse's buttons don't, so what chooses doesn't either, whatever it's bound to.
 bool repeats(Input input) {
-    return input >= Input::kLeft && input <= Input::kNext;
+    return input >= Input::kLeft && input <= Input::kPageDown;
 }
 
 bool isModifier(uint32_t key) {
@@ -48,7 +51,7 @@ bool isModifier(uint32_t key) {
 } // namespace
 
 std::vector<input::Action> playActions() {
-    // By 0857:0930 and 0349:0006; the mouse's buttons are Enter and Esc by 0857:2e35.
+    // By 0857:0930, 0349:0006 and, for the roster, 0349:0aeb; the mouse's buttons are Enter and Esc by 0857:2e35.
     return {
         {"pointer_left", "Pointer Left", kContext, {"axis:0-"}, true},
         {"pointer_right", "Pointer Right", kContext, {"axis:0+"}, true},
@@ -61,6 +64,9 @@ std::vector<input::Action> playActions() {
         {"button_up", "Button Above", kContext, {"key:UpArrow", "key:Keypad8", "pad:GamepadDpadUp"}},
         {"button_down", "Button Below", kContext, {"key:DownArrow", "key:Keypad2", "pad:GamepadDpadDown"}},
         {"next_button", "Next Button", kContext, {"key:Space", "pad:GamepadR1"}},
+        {"page_up", "Roster's Page Before", kContext, {"key:PageUp", "key:Keypad9"}},
+        {"page_down", "Roster's Next Page", kContext, {"key:PageDown", "key:Keypad3"}},
+        {"delete", "Delete from the Roster", kContext, {"key:Delete", "key:KeypadDecimal"}},
         {"keyboard_mode", "Mouse or Keyboard Mode", kContext, {"key:Tab"}},
         {"version", "Show the Version", kContext, {"key:Ctrl+V"}},
         {"sound", "Sound On or Off", kContext, {"key:Ctrl+S"}},
@@ -98,9 +104,11 @@ void Controls::gather(System &sys) {
     Event ev;
     while (sys.pollEvent(ev)) {
         const size_t before = _inputs.size();
+        if (_typing && typing(ev))
+            continue;
         event(ev);
         sample(now); // each event by itself, so that a press let go of at once isn't missed
-        if (ev.type == EventType::kKeyDown && !ev.repeat && !isModifier(ev.key) && _inputs.size() == before)
+        if (!_typing && ev.type == EventType::kKeyDown && !ev.repeat && !isModifier(ev.key) && _inputs.size() == before)
             _inputs.push_back(Input::kOther);
     }
     for (int player = 0; player < 2; ++player) {
@@ -115,6 +123,38 @@ void Controls::gather(System &sys) {
     sample(now);
     _last = now;
     _resolver.beginFrame();
+}
+
+void Controls::type(bool on) {
+    _typing = on;
+    _typed.clear();
+}
+
+// Takes what types, and gives whether it did.
+bool Controls::typing(const Event &ev) {
+    constexpr uint32_t kFirstLetter = 0x20;
+    constexpr uint32_t kLastLetter = 0x7e;
+    if (ev.type == EventType::kTextInput) {
+        _typed += ev.text;
+        return true;
+    }
+    if (ev.type != EventType::kKeyDown)
+        return false;
+    switch (ev.key) {
+    case key::kBackspace:
+    case key::kDelete:
+        _typed += '\b';
+        return true;
+    case key::kReturn:
+    case key::kKpEnter:
+    case key::kEscape:
+        if (!ev.repeat)
+            _typed += ev.key == key::kEscape ? '\x1b' : '\r';
+        return true;
+    default:
+        // A letter's own event follows; with Ctrl it types nothing, and may be a control.
+        return ev.key >= kFirstLetter && ev.key <= kLastLetter && !(ev.mods & (keymod::kCtrl | keymod::kAlt));
+    }
 }
 
 void Controls::event(const Event &ev) {

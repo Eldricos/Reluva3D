@@ -6,6 +6,7 @@
 #include "common/types.h"
 
 #include <cstdint>
+#include <initializer_list>
 #include <map>
 #include <span>
 #include <string>
@@ -30,5 +31,8 @@ using Names = std::map<uint8_t, std::string>;
  * which can be shortened too. One that isn't there is left out.
  */
 std::string writeOut(std::string_view text, const TextList &dictionary, const Names &names = {});
+
+/** A text of the program's with words put in, in order, where it has "%s" or "%d". */
+std::string fillIn(std::string_view text, std::initializer_list<std::string_view> words);
 
 } // namespace reluva::carmen

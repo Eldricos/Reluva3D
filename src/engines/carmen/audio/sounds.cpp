@@ -43,18 +43,20 @@ Sounds::~Sounds() {
         _sys.stopAudio();
 }
 
-void Sounds::play(uint16_t id) {
+void Sounds::play(uint16_t id, int rate) {
     // The original looks first in the file it opened last (0000:0d13 and 0857:b21d).
     const bool digital = digitised();
     const bool tunes = _device != SoundDevice::kSpeaker;
     std::span<const uint8_t> data;
     Error err;
-    if (tunes && !(data = _data.file(DataFile::kTunes).get(id)).empty())
+    if (id == kBeep)
+        err = playSpeaker(id, _data.program().beep());
+    else if (tunes && !(data = _data.file(DataFile::kTunes).get(id)).empty())
         err = playTune(id, data);
     else if (digital && !(data = _data.file(DataFile::kDigitised2).get(id)).empty())
-        err = playDigitised(id, data);
+        err = playDigitised(id, data, rate);
     else if (digital && !(data = _data.file(DataFile::kDigitised1).get(id)).empty())
-        err = playDigitised(id, data);
+        err = playDigitised(id, data, rate);
     else
         err = playSpeaker(id, _data.file(DataFile::kSpeaker).get(id));
     if (err)
@@ -79,10 +81,12 @@ Error Sounds::playSpeaker(uint16_t id, std::span<const uint8_t> data) {
 }
 
 // By 0857:8bca.
-Error Sounds::playDigitised(uint16_t id, std::span<const uint8_t> data) {
+Error Sounds::playDigitised(uint16_t id, std::span<const uint8_t> data, int rate) {
     DigitisedSound sound;
     if (Error err = readDigitisedSound(data, sound))
         return err;
+    if (rate)
+        sound.sound.rate = rate;
     if (!sound.sound.rate)
         return Error::fail("It doesn't say how fast it goes");
     sound.sound.rate = soundBlasterRate(sound.sound.rate);

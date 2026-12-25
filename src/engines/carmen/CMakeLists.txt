@@ -30,6 +30,7 @@ reluva_add_engine(carmen
         render/canvas.cpp
         render/lettering.cpp
         ui/controls.cpp
+        ui/window.cpp
         ui/windows.cpp)
 
 # Its data viewer (reluva-viewer).

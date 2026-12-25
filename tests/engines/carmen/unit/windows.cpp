@@ -78,6 +78,13 @@ void testChoosing(const std::filesystem::path &tmp) {
     f.player.press(f.now() + 100, key::kSpace);
     f.player.press(f.now() + 200, key::kReturn);
     CHECK(f.windows->choose(kButtons, 2) == 0);
+
+    // Only the first two can be chosen, but the keys go to the third too; a click on nothing beeps.
+    f.player.click(f.now() + 100, 60, 60);
+    f.player.at(f.now() + 150, [&] { CHECK(f.sounds->playing() == std::vector<uint16_t>{kBeep}); });
+    f.player.press(f.now() + 300, key::kReturn);
+    f.player.click(f.now() + 500, 35, 12);
+    CHECK(f.windows->choose(kButtons, 0, 2) == 1);
     CHECK(f.untouched());
 }
 
@@ -114,6 +121,46 @@ void testSoundKey(const std::filesystem::path &tmp) {
     f.player.press(800, 'x');
     f.player.press(1000, key::kEscape);
     CHECK(f.windows->choose(kButtons, 0) == -1 && f.sounds->on() && f.now() < 1100 && f.untouched());
+}
+
+void testTyping(const std::filesystem::path &tmp) {
+    Fixture f(tmp);
+    constexpr Rect kLine{100, 50, 130, 60};
+    f.screen->canvas().fill(kLine, 15);
+    const auto typed = [&](const std::string &words, uint32_t end, int most = 19) {
+        f.player.type(f.now() + 100, words);
+        f.player.press(f.now() + 200 + Player::kTyped * words.size(), end);
+        std::string got = f.windows->type(kLine, most);
+        // The line is left empty.
+        for (int x = kLine.left; x < kLine.right; ++x)
+            for (int y = kLine.top; y < kLine.bottom; ++y)
+                CHECK(f.screen->canvas().at(x, y) == 15);
+        return got;
+    };
+    CHECK(typed("AB", key::kReturn) == "AB" && typed("AB", key::kEscape).empty() && typed("", key::kReturn).empty());
+    // Spaces, and what's bound to something else in the game, are typed too.
+    CHECK(typed("xA v", key::kReturn) == "xA v");
+    CHECK(typed("AAAAAA", key::kReturn, 3) == "AAA");
+    // Seven of 'A', four wide each, would leave two of the line's 30; none can touch its end.
+    CHECK(typed("AAAAAAAAA", key::kReturn) == "AAAAAAA");
+    CHECK(f.screen->canvas().at(99, 50) == 7);
+
+    // Taken back, one after another, and past the first.
+    const uint64_t from = f.now();
+    f.player.type(from + 100, "ABA");
+    f.player.press(from + 500, key::kBackspace);
+    f.player.press(from + 600, key::kDelete);
+    f.player.at(from + 650, [&] { CHECK(f.shown(100, 51) == 0 && f.shown(104, 51) == 15); });
+    f.player.press(from + 700, key::kBackspace);
+    f.player.press(from + 800, key::kBackspace);
+    f.player.at(from + 850, [&] { CHECK(f.sounds->playing() == std::vector<uint16_t>{kBeep}); });
+    f.player.type(from + 1000, "B");
+    f.player.click(from + 1200, 1, 1); // as Enter is
+    CHECK(f.windows->type(kLine, 19) == "B");
+    // The keys work the game again.
+    f.player.press(f.now() + 100, key::kSpace);
+    f.player.press(f.now() + 200, key::kReturn);
+    CHECK(f.windows->choose(kButtons, 0) == 0);
 }
 
 void testQuestions(const std::filesystem::path &tmp) {
@@ -185,6 +232,7 @@ void testBubbles(const std::filesystem::path &tmp) {
 static const test::Suite kSuite("carmen.unit.windows", {{"choosing", testChoosing},
                                                         {"modes", testModes},
                                                         {"sound key", testSoundKey},
+                                                        {"typing", testTyping},
                                                         {"questions", testQuestions},
                                                         {"messages", testMessages},
                                                         {"bubbles", testBubbles}});

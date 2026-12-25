@@ -19,6 +19,7 @@ constexpr uint16_t kLastStaff = 75;
 constexpr uint16_t kPeoplePalettes = 800;
 constexpr uint16_t kObjectPalettes = 6500;
 constexpr uint16_t kDictionaryId = 7001;
+constexpr uint16_t kRankNames = 8003;
 
 // Of the people's palettes, the one in every suspect's record (DS:1154).
 constexpr size_t kSuspectsPalette = 5;
@@ -98,6 +99,10 @@ Error GameData::open(const std::vector<Release> &releases, const std::filesystem
     const ResourceFile &main = file(DataFile::kInterface);
     if (Error err = readTexts(main.get(kDictionaryId), _dictionary))
         return inFile(DataFile::kInterface, err);
+    if (Error err = loadTexts(kRankNames, _ranks))
+        return err;
+    if (_ranks.strings.size() < size_t(kRanks))
+        return Error::fail("CAR4.DAT: it lacks some of the ranks' names");
     if (Error err = readPalettes(main.get(kPeoplePalettes), _peopleColors))
         return inFile(DataFile::kInterface, err);
     if (Error err = readPalettes(main.get(kObjectPalettes), _objectColors))
@@ -169,9 +174,21 @@ Error GameData::loadSet(DataFile file, uint16_t id, std::vector<Picture> &pictur
         return inFile(file, err);
     pictures.assign(size_t(set.count), {});
     for (size_t i = 0; i < pictures.size(); ++i)
-        if (Error err = readPicture(this->file(file).get(uint16_t(id + 1 + i)), pictures[i]))
-            return inFile(file, err);
+        if (Error err = loadPicture(file, uint16_t(id + 1 + i), pictures[i]))
+            return err;
     colors = set.colors;
+    return Error::success();
+}
+
+Error GameData::loadPicture(DataFile file, uint16_t id, Picture &picture) const {
+    if (Error err = readPicture(this->file(file).get(id), picture))
+        return inFile(file, err);
+    return Error::success();
+}
+
+Error GameData::loadTexts(uint16_t id, TextList &texts) const {
+    if (Error err = readTexts(file(DataFile::kInterface).get(id), texts))
+        return inFile(DataFile::kInterface, err);
     return Error::success();
 }
 

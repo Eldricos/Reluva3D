@@ -28,11 +28,14 @@ its count.
 | 128 to 254 | string 256 - byte of the dictionary, counting from 1 |
 | 255, then n | string n of a table in the program's memory (DS:59ec), which it fills in as it goes, and which is itself read this way *(from the code)* |
 
-The strings of that table *(from the code)*; the texts use 2, 3, 4 and 11:
+The strings of that table *(from the code)*; the files' texts use 2, 3, 4 and
+11, and the program's 6 and 7:
 
 | n | What | Filled in at |
 |---|---|---|
 | 1 to 5 | the thief's "he" at a sentence's start, "he", "his", "him" and "man", or the same for a woman: texts 8040 and 8041 | 02fb:0088 |
+| 6 | the agent's name | 07cf:0120, 0444:0ef6 |
+| 7 | the agent's rank | 0444:0f0b |
 | 8 | the thief's name | 02fb:005a |
 | 11 | a country's name | 0560:16c8 |
 
@@ -51,8 +54,9 @@ In `CAR4.DAT`:
 
 | Ids | Strings | What |
 |---|---|---|
-| 7050 to 7053 | 3 each | What is said in the Lounge |
-| 8003 to 8045 | 2 to 22 each | Phrases the clues are made with, and the scanner's; the thief's pronouns (8040, 8041) |
+| 7050 to 7053 | 3 each | What is said in the Lab, and in the Lounge for each thing its machine does |
+| 8003 | 7 | The ranks, from the lowest |
+| 8004 to 8045 | 2 to 22 each | Phrases the clues are made with, and the scanner's; the thief's pronouns (8040, 8041) |
 | 9000 to 9004 | 2, then 4 each | The suspects' traits: sex, hair, eyes, favourite artist, favourite author |
 | 9005 | 6 | Labels |
 | 9010 | 3 | Ends of sentences about going to a place *(inferred)* |

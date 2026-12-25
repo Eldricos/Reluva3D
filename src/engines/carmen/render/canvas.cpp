@@ -33,6 +33,16 @@ void Canvas::frame(const Rect &area, uint8_t color) {
     fill({area.right - 1, area.top, area.right, area.bottom}, color);
 }
 
+void Canvas::flip(const Rect &area, uint8_t color) {
+    plot(area.left, area.top, area.width(), area.height(),
+         [&](int column, int row) { return at(area.left + column, area.top + row) ^ color; });
+}
+
+void Canvas::flipLetter(int x, int y, const Font::Character &letter, uint8_t color) {
+    plot(x, y, letter.width, letter.height,
+         [&](int column, int row) { return letter.pixel(column, row) ? at(x + column, y + row) ^ color : -1; });
+}
+
 void Canvas::picture(int x, int y, const Picture &picture) {
     plot(x, y, picture.width, picture.height, [&](int column, int row) { return int(picture.pixel(column, row)); });
 }

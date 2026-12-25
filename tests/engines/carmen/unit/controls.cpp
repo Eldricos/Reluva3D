@@ -78,6 +78,9 @@ void testKeys() {
     CHECK(pressed({}, key::kSpace) == Inputs({Input::kNext}) && pressed({}, key::kTab) == Inputs({Input::kMode}));
     CHECK(pressed({}, 'v', keymod::kCtrl) == Inputs({Input::kVersion}));
     CHECK(pressed({}, 'q', keymod::kCtrl) == Inputs({Input::kQuit}));
+    CHECK(pressed({}, key::kPageUp) == Inputs({Input::kPageUp}));
+    CHECK(pressed({}, key::kPageDown) == Inputs({Input::kPageDown}));
+    CHECK(pressed({}, key::kDelete) == Inputs({Input::kDelete}));
     // One bound to nothing is still a key.
     CHECK(pressed({}, 'x') == Inputs({Input::kOther}) && pressed({}, key::kLShift).empty());
     CHECK(pressed({}, 'v') == Inputs({Input::kOther}));
@@ -85,6 +88,28 @@ void testKeys() {
     const Settings changed = {{"binding.play.choose", "key:X"}, {"binding.play.button_up", "key:Enter"}};
     CHECK(pressed(changed, 'x') == Inputs({Input::kChoose}));
     CHECK(pressed(changed, key::kReturn) == Inputs({Input::kUp}));
+}
+
+void testTyping() {
+    Player player;
+    Controls controls({});
+    controls.type(true);
+    player.type(0, "Hi x!");
+    player.press(600, key::kBackspace);
+    player.press(700, key::kReturn);
+    player.press(800, key::kEscape);
+    player.press(900, 'q', keymod::kCtrl);
+    // None of them is an input; Ctrl+Q is still the way out.
+    CHECK(played(player, controls, 1000) == Inputs({Input::kQuit}) && controls.typed() == "Hi x!\b\r\x1b");
+    CHECK(controls.typed().empty());
+    player.click(1000, 1, 1);
+    CHECK(played(player, controls, 100) == Inputs({Input::kChoose}));
+    player.type(1200, "x");
+    played(player, controls, 200);
+    controls.type(false);
+    CHECK(controls.typed().empty());
+    player.press(1400, 'x');
+    CHECK(played(player, controls, 200) == Inputs({Input::kOther}) && controls.typed().empty());
 }
 
 void testRepeats() {
@@ -169,6 +194,7 @@ void testLeaving() {
 static const test::Suite kSuite("carmen.unit.controls",
                                 {{"actions", [](const std::filesystem::path &) { testActions(); }},
                                  {"keys", [](const std::filesystem::path &) { testKeys(); }},
+                                 {"typing", [](const std::filesystem::path &) { testTyping(); }},
                                  {"repeats", [](const std::filesystem::path &) { testRepeats(); }},
                                  {"pointer", [](const std::filesystem::path &) { testPointer(); }},
                                  {"controller", [](const std::filesystem::path &) { testController(); }},

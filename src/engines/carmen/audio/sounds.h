@@ -32,6 +32,9 @@ constexpr const char *kAdLibWord = "adlib";
 constexpr const char *kSpeakerWord = "stdsnd";
 ///@}
 
+/** The one sound that's in the program: for what the player can't do. No other has this id. */
+constexpr uint16_t kBeep = 1;
+
 /**
  * The game's sounds and tunes, as the original plays them on each device
  * (docs/engines/carmen/systems/sound.md). How long each lasts goes by the
@@ -48,8 +51,11 @@ public:
     /** Whether digitised sounds are played: the game has other sounds for some things if they aren't. */
     bool digitised() const { return _device == SoundDevice::kSoundBlaster; }
 
-    /** Plays a sound, in the version for the device, instead of those that can't go on with it. */
-    void play(uint16_t id);
+    /**
+     * Plays a sound, in the version for the device, instead of those that can't go on with it.
+     * @param rate How many samples a second, if it's digitised and that isn't what it says itself.
+     */
+    void play(uint16_t id, int rate = 0);
     /** Stops all there are. */
     void stop();
     /** The ids of those playing. */
@@ -72,7 +78,7 @@ private:
     };
 
     Error playSpeaker(uint16_t id, std::span<const uint8_t> data);
-    Error playDigitised(uint16_t id, std::span<const uint8_t> data);
+    Error playDigitised(uint16_t id, std::span<const uint8_t> data, int rate);
     Error playTune(uint16_t id, std::span<const uint8_t> data);
     bool isPlaying(Kind kind) const;
     void stop(Kind kind);

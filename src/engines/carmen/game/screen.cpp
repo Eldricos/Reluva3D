@@ -90,6 +90,17 @@ PictureBank Screen::load(DataFile file, uint16_t set, int bank) {
     std::optional<Colors> colors;
     if (Error err = _data.loadSet(file, set, pictures, colors))
         throw Ending{err};
+    return bankOf(std::move(pictures), colors, bank);
+}
+
+PictureBank Screen::loadOne(DataFile file, uint16_t picture, int bank) {
+    std::vector<Picture> pictures(1);
+    if (Error err = _data.loadPicture(file, picture, pictures[0]))
+        throw Ending{err};
+    return bankOf(std::move(pictures), _data.colorsOf({file, picture, ResourceKind::kPicture, 0}), bank);
+}
+
+PictureBank Screen::bankOf(std::vector<Picture> pictures, const std::optional<Colors> &colors, int bank) {
     if (!colors)
         return {*this, 0, std::move(pictures)};
     if (!bank) {
@@ -131,6 +142,11 @@ Input Screen::poll() {
         _sys.delayMillis(uint32_t((nextTick * kMillisPerTick + kClock - 1) / kClock - millis));
     }
     return input;
+}
+
+void Screen::type(bool on) {
+    _sys.setTextInput(on);
+    _controls.type(on);
 }
 
 void Screen::reveal(const Canvas &to) {

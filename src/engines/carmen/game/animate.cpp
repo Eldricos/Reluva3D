@@ -15,6 +15,18 @@ namespace reluva::carmen {
 namespace {
 
 constexpr size_t kSprites = 5;
+constexpr uint8_t kNoPicture = 255;
+
+// What a step for a sound says instead of which.
+constexpr uint8_t kStopSounds = 255;
+constexpr uint8_t kWaitForSounds = 254;
+
+// The sounds that steps give by number, from the 11th on: those of the lab and the lounge (0000:0f12).
+constexpr size_t kFirstSound = 11;
+constexpr std::array<uint16_t, 7> kSounds = {10950, 10150, 10051, 10052, 10050, 10252, 10024};
+// The lab's bang is another if it can't be digitised.
+constexpr uint16_t kBang = 10252;
+constexpr uint16_t kSpeakerBang = 10800;
 
 struct Sprite {
     bool shown = false;
@@ -38,8 +50,8 @@ Rect joined(const Rect &a, const Rect &b) {
 
 class Player {
 public:
-    Player(Screen &screen, const Animation &animation, const PictureBank &pictures)
-        : _screen(screen), _animation(animation), _pictures(pictures), _background(screen.canvas()),
+    Player(Screen &screen, Sounds &sounds, const Animation &animation, const PictureBank &pictures)
+        : _screen(screen), _sounds(sounds), _animation(animation), _pictures(pictures), _background(screen.canvas()),
           _drawn(animation.area) {
         if (animation.background)
             _background.fill(animation.area, uint8_t(animation.background - 1));
@@ -50,10 +62,12 @@ public:
 
 private:
     void step(const Animation::Step &step);
+    void sound(uint8_t which, bool wait);
     void frame(int ticks);
     void draw(Sprite &sprite);
 
     Screen &_screen;
+    Sounds &_sounds;
     const Animation &_animation;
     const PictureBank &_pictures;
     Canvas _background;
@@ -92,6 +106,9 @@ void Player::step(const Animation::Step &step) {
     case Op::kShowAll:
         _drawn = _animation.area;
         return;
+    case Op::kSound:
+        sound(args[0], args[1]);
+        return;
     default:
         break;
     }
@@ -100,7 +117,7 @@ void Player::step(const Animation::Step &step) {
     Sprite &sprite = _sprites[args[0]];
     switch (step.op) {
     case Op::kFrames:
-        sprite.shown = true;
+        sprite.shown = args[1] != kNoPicture;
         sprite.first = sprite.next = args[1];
         sprite.last = args[2];
         sprite.speedX = sprite.speedY = 0;
@@ -122,6 +139,19 @@ void Player::step(const Animation::Step &step) {
     default:
         break;
     }
+}
+
+void Player::sound(uint8_t which, bool wait) {
+    if (which == kStopSounds) {
+        _sounds.stop();
+        return;
+    }
+    if (which >= kFirstSound && which < kFirstSound + kSounds.size()) {
+        const uint16_t id = kSounds[which - kFirstSound];
+        _sounds.play(id == kBang && !_sounds.digitised() ? kSpeakerBang : id);
+    }
+    if (wait || which == kWaitForSounds)
+        waitForSounds(_screen, _sounds);
 }
 
 void Player::frame(int ticks) {
@@ -162,8 +192,14 @@ void Player::draw(Sprite &sprite) {
 
 } // namespace
 
-void animate(Screen &screen, const Animation &animation, const PictureBank &pictures) {
-    Player(screen, animation, pictures).play();
+void waitForSounds(Screen &screen, Sounds &sounds) {
+    while (!sounds.playing().empty())
+        if (screen.poll() != Input::kNone)
+            sounds.stop();
+}
+
+void animate(Screen &screen, Sounds &sounds, const Animation &animation, const PictureBank &pictures) {
+    Player(screen, sounds, animation, pictures).play();
 }
 
 } // namespace reluva::carmen

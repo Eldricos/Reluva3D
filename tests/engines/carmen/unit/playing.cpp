@@ -99,12 +99,15 @@ void testSpeaker(const std::filesystem::path &tmp) {
     // One without notes only stops the one there was, and an unknown one nothing.
     f.sounds->play(kLooped);
     f.loudest(5000);
-    f.sounds->play(1);
+    f.sounds->play(2);
     CHECK(f.playing({kLooped}));
     f.sounds->play(kMoving);
     CHECK(f.playing({}));
     f.loudest(50);
     CHECK(f.loudest(100) == 0);
+    // The program's own.
+    f.sounds->play(kBeep);
+    CHECK(f.playing({kBeep}) && f.loudest(150) > 5000 && f.playing({}));
 }
 
 void testOff(const std::filesystem::path &tmp) {

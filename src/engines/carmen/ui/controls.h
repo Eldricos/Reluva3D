@@ -12,6 +12,7 @@
 #include <deque>
 #include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace reluva::carmen {
@@ -26,6 +27,9 @@ enum class Input {
     kUp,
     kDown,
     kNext, ///< Moves the pointer to the next button of all there are.
+    kPageUp,
+    kPageDown,
+    kDelete,
     kMode, ///< Goes between the mouse and the keyboard.
     kVersion,
     kSound, ///< Turns the sound on or off.
@@ -53,6 +57,15 @@ public:
     /** Whether the player has closed the window, or gone back to the launcher. */
     bool leaving() const { return _leaving; }
 
+    /** Has the keys type from now on, or give inputs again. While they type, only the mouse and controllers give any. */
+    void type(bool on);
+    /**
+     * What has been typed since the last call: characters, and '\b' for a
+     * key that takes one back, '\r' for one that ends it, and '\x1b' for
+     * the one that gives it up.
+     */
+    std::string typed() { return std::exchange(_typed, {}); }
+
     /** Where the pointer is, on the game's screen. */
     ///@{
     Point pointer() const { return {int(_x), int(_y)}; }
@@ -63,6 +76,7 @@ private:
     static constexpr size_t kInputs = size_t(Input::kOther);
 
     void event(const Event &ev);
+    bool typing(const Event &ev);
     void steer(float seconds);
     void sample(uint64_t now);
 
@@ -72,6 +86,8 @@ private:
     std::array<bool, kInputs> _held{};
     std::array<uint64_t, kInputs> _repeatAt{}; // in milliseconds, for those that repeat while held
     uint64_t _last = 0;                        // when gather() was last called
+    bool _typing = false;
+    std::string _typed;
     bool _leaving = false;
     float _x;
     float _y;

@@ -126,8 +126,11 @@ inline CarmenBytes makePointer() {
     return out.data();
 }
 
-/** A sprite that goes through four pictures, nine ticks each, at the lower left of an area at (8, 58). */
-inline CarmenBytes makeAnimation() {
+/**
+ * A sprite that goes through four pictures, nine ticks each, at the lower left of an area at (8, 58).
+ * @param sound Played before that, and waited for, by the number a step gives it; 0 for none.
+ */
+inline CarmenBytes makeAnimation(int sound = 0) {
     using Op = carmen::Animation::Op;
     MemoryWriteStream out;
     for (const int edge : {58, 8, 117, 312}) // top, left, bottom, right
@@ -138,6 +141,8 @@ inline CarmenBytes makeAnimation() {
     };
     out.writeByte(2); // see-through
     out.writeByte(0); // over what's on the screen
+    if (sound)
+        step(Op::kSound, uint8_t(sound), 1, 0);
     step(Op::kFrames, 0, 0, 3);
     step(Op::kX, 0, 0, 0);
     step(Op::kY, 0, 0, 0);
@@ -180,17 +185,24 @@ inline CarmenBytes makeRecording(int hundredths, bool repeats = false) {
 inline carmen::Release makeCarmen(const std::filesystem::path &dir, bool playable = false) {
     using namespace std::string_literals;
     using carmen::Text;
+    using carmen::TextGroup;
     std::filesystem::create_directories(dir);
     carmen::Release release{"test",
                             "en",
                             {},
                             {.dataSegment = 2,
                              .pointerSegment = 0x42,
+                             .beepSegment = 0x52,
+                             .beep = 8,
                              .font = 0x10,
                              .palette = 0xa0,
                              .titleGlow = 0x180,
                              .titleAnimation = 0x1d0,
-                             .texts = {{Text::kAbout, 0x60}}}};
+                             .labAnimation = 0x480,
+                             .loungeAnimations = {0x4b0, 0x4b0, 0x4b0},
+                             .promotions = 0x520,
+                             .texts = {{Text::kAbout, 0x60}},
+                             .textGroups = {}}};
     MzImage program;
     program.memory.resize(0x2000);
     const auto place = [&](size_t offset, const CarmenBytes &bytes) {
@@ -205,8 +217,12 @@ inline carmen::Release makeCarmen(const std::filesystem::path &dir, bool playabl
     place(0x180, glow);
     place(0x1d0, makeAnimation());
     place(0x400, makePointer());
+    place(0x480, makeAnimation(12));
+    place(0x4b0, makeAnimation());
+    place(0x508, makeBeep(10));
+    place(0x520, {1, 6, 15, 25, 35, 50, 80});
     // A text's length tells which it is, as the font has no more than two letters to show.
-    uint16_t next = 0x240;
+    uint16_t next = 0x540;
     for (const auto &[id, words] : std::map<Text, std::string>{{Text::kCopyright, "AAAAA"},
                                                                {Text::kWhere, "AAAA"},
                                                                {Text::kLeave, "AAA"},
@@ -216,10 +232,66 @@ inline carmen::Release makeCarmen(const std::filesystem::path &dir, bool playabl
                                                                {Text::kMouseMode, "B"},
                                                                {Text::kKeyboardMode, "BB"},
                                                                {Text::kSoundOn, "BA"},
-                                                               {Text::kSoundOff, "BAA"}}) {
+                                                               {Text::kSoundOff, "BAA"},
+                                                               {Text::kWelcome, "AAB"},
+                                                               {Text::kNoOpenings, "ABA"},
+                                                               {Text::kAssignments, "ABB"},
+                                                               {Text::kEnterName, "BAB"},
+                                                               {Text::kCriminal, "BBA"},
+                                                               {Text::kRetired, "BBAA"},
+                                                               {Text::kOnFile, "A%s B%s A%s"},
+                                                               {Text::kDownTheHall, "BB"},
+                                                               {Text::kOnFloor, "A%sA"},
+                                                               {Text::kHired, "BBAB"},
+                                                               {Text::kCheckIn, "BB\xff\x06"},
+                                                               {Text::kFormHeading, "A\rAA"},
+                                                               {Text::kForm, "BBB BBB\r\r"},
+                                                               {Text::kCrook, "Nick Nack"},
+                                                               {Text::kOtherCrook, "Bud Getter"},
+                                                               {Text::kShortcut, "dev"},
+                                                               {Text::kNotOnRoster, "ABAB"},
+                                                               {Text::kApplicants, "BABA"},
+                                                               {Text::kCheckInByKeys, "ABBA"},
+                                                               {Text::kCheckInByMouse, "BAAB"},
+                                                               {Text::kNewAgent, "AABB"},
+                                                               {Text::kDutyRoster, "%s BA"},
+                                                               {Text::kFameEmpty, "AAAAB"},
+                                                               {Text::kRosterTitle, "AAABB"},
+                                                               {Text::kRosterPage, " A%dA"},
+                                                               {Text::kNameColumn, "AB"},
+                                                               {Text::kRankColumn, "BA"},
+                                                               {Text::kCasesColumn, "AA"},
+                                                               {Text::kFloorColumn, "BB"},
+                                                               {Text::kHasCase, " A"},
+                                                               {Text::kNoAgents, "AABBA"},
+                                                               {Text::kHome, "ABABA"}}) {
         release.program.texts[id] = next;
         place(next, textBytes(words));
         next = uint16_t(next + words.size() + 1);
+    }
+    std::vector<std::string> suspects(16, "Somebody");
+    suspects.back() = "Hugo Mann";
+    for (const auto &[id, all] : std::map<TextGroup, std::vector<std::string>>{
+             {TextGroup::kFloors, {"A", "B", "AB", "BA"}},
+             {TextGroup::kNobodyHere, {"BBBA", "BBBAA", "BBBAB", "BBBBA"}},
+             {TextGroup::kGreetings, {"AAAB", "AAABA", "AAABB", "AABAA"}},
+             {TextGroup::kChronoskimmer,
+              {"A\xff\x07\xff\x06", "B\xff\x07\xff\x06", "AA\xff\x07\xff\x06", "BB\xff\x07\xff\x06"}},
+             {TextGroup::kFloorAgents, {"AAA", "BBB", "ABA", "BAB"}},
+             {TextGroup::kRosterButtons, {"A", "B", "AA", "AB"}},
+             {TextGroup::kSuspects, suspects}}) {
+        // Every other word of the suspects' is something else.
+        const int step = id == TextGroup::kSuspects ? 4 : 2;
+        CarmenBytes table(all.size() * size_t(step));
+        for (size_t i = 0; i < all.size(); ++i) {
+            table[i * size_t(step)] = uint8_t(next);
+            table[i * size_t(step) + 1] = uint8_t(next >> 8);
+            place(next, textBytes(all[i]));
+            next = uint16_t(next + all[i].size() + 1);
+        }
+        release.program.textGroups[id] = {next, int(all.size()), step};
+        place(next, table);
+        next = uint16_t(next + table.size());
     }
 
     const auto write = [&](const std::string &name, const CarmenBytes &bytes) {
@@ -251,7 +323,7 @@ inline carmen::Release makeCarmen(const std::filesystem::path &dir, bool playabl
                        textBytes("Look\xfd at\xfe"
                                  "door.")})},
         // Long enough for damage past what detection looks at.
-        {8003, joined({{1}, textBytes(std::string(6000, 'z'))})},
+        {8003, joined({{7}, textBytes("A\0B\0AB\0BA\0BB\0AAB"s), textBytes(std::string(6000, 'z'))})},
     };
     std::map<uint16_t, CarmenBytes> bubble = {{65476, {1, 1}}, {65477, makePicture()}};
     if (playable) {
@@ -260,9 +332,19 @@ inline carmen::Release makeCarmen(const std::filesystem::path &dir, bool playabl
         addPictureSet(main, 40, 5, 4, 5); // its letters, growing, and the credits
         addPictureSet(main, 65, 1);       // the building
         addPictureSet(main, 80, 17);      // the hall
-        addPictureSet(main, 100, 19);     // the lift
+        addPictureSet(main, 100, 20);     // the lift
         for (int floor = 0; floor < 6; ++floor)
             addPictureSet(main, uint16_t(140 + 5 * floor), floor < 2 ? 4 : 1);
+        for (uint16_t id = 71; id <= 75; ++id) // Acme's staff
+            main[id] = makeBlock(id - 70);
+        addPictureSet(main, 200, 4); // the lab, the lounge and the Hall of Fame
+        addPictureSet(main, 220, 4);
+        addPictureSet(main, 240, 1);
+        for (uint16_t id = 7050; id <= 7053; ++id)
+            main[id] = joined({{2}, textBytes(std::string(size_t(id - 7049), 'B')), textBytes("AAAA")});
+        addPictureSet(main, 67, 1); // the Chronoskimmer
+        addPictureSet(main, 300, 34, 6, 9);
+        addPictureSet(main, 350, 4);
         bubble[65476] = {7, 1};
         for (int i = 0; i < 7; ++i)
             bubble[uint16_t(65477 + i)] = makeBlock(i + 1);
@@ -302,6 +384,11 @@ inline carmen::Release makeCarmen(const std::filesystem::path &dir, bool playabl
         speaker[10250] = makeBeep(50);
         speaker[10225] = {0, 100, 0, 0x12, 0}; // the lift on its way
         speaker[13000] = makeBeep(200);        // the title's tune, which lasts as long as the title or longer
+        for (const int id : {10150, 10260, 10261, 10262, 10263, 10300})
+            speaker[uint16_t(id)] = makeBeep(5);
+        speaker[10302] = {0x80, 100, 0, 0xb8, 0x01, 5, 0x12, 0};
+        tunes[12020] = makeTune(4);
+        digitised[10260] = makeRecording(5);
         digitised[10010] = makeRecording(30);
         digitised[10200] = makeRecording(80);
         digitised[10225] = makeRecording(10, true);

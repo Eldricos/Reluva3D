@@ -54,4 +54,20 @@ std::string writeOut(std::string_view text, const TextList &dictionary, const Na
     return out;
 }
 
+std::string fillIn(std::string_view text, std::initializer_list<std::string_view> words) {
+    std::string out;
+    auto next = words.begin();
+    for (size_t i = 0; i < text.size(); ++i) {
+        const std::string_view here = text.substr(i, 2);
+        if (here != "%s" && here != "%d") {
+            out += text[i];
+            continue;
+        }
+        if (next != words.end())
+            out += *next++;
+        ++i;
+    }
+    return out;
+}
+
 } // namespace reluva::carmen

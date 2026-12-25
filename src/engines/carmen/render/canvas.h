@@ -37,6 +37,8 @@ public:
     void fill(const Rect &area, uint8_t color);
     /** An outline a pixel wide, just inside `area`. */
     void frame(const Rect &area, uint8_t color);
+    /** Combines each pixel with a colour by exclusive or, so that a second time puts it back. */
+    void flip(const Rect &area, uint8_t color);
 
     /** Each with its top left at (x, y). */
     ///@{
@@ -48,6 +50,8 @@ public:
     void shape(int x, int y, const Picture &shape, uint8_t color);
     void letter(int x, int y, const Font::Character &letter, uint8_t color);
     ///@}
+    /** A letter by flip(). */
+    void flipLetter(int x, int y, const Font::Character &letter, uint8_t color);
 
     /** Copies `area` from the same place on another. */
     void copy(const Canvas &from, const Rect &area);

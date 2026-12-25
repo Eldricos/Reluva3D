@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -47,6 +48,18 @@ public:
         event.type = EventType::kKeyUp;
         at(millis + kHeld, event);
     }
+    /** Words typed, a character every kTyped milliseconds. */
+    void type(uint64_t millis, std::string_view words) {
+        for (const char letter : words) {
+            press(millis, uint8_t(letter >= 'A' && letter <= 'Z' ? letter - 'A' + 'a' : letter));
+            Event event;
+            event.type = EventType::kTextInput;
+            event.text[0] = letter;
+            at(millis, event);
+            millis += kTyped;
+        }
+    }
+    static constexpr uint64_t kTyped = 100;
     /** The mouse moved to a place on the screen. */
     void move(uint64_t millis, int x, int y) {
         Event event;

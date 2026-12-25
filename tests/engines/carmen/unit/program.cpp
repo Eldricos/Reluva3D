@@ -71,6 +71,12 @@ void testProgram(const std::filesystem::path &tmp) {
     CHECK(program.titleGlow()[25].r == carmen::vgaColor(25, 0, 0).r && program.titleGlow()[25].g == 0);
     CHECK(program.titleAnimation().steps.size() == 4);
 
+    using carmen::TextGroup;
+    CHECK(program.text(TextGroup::kFloors, 2) == "AB" && program.text(TextGroup::kSuspects, 15) == "Hugo Mann");
+    CHECK(program.text(TextGroup::kFloors, 4).empty() && program.text(TextGroup::kFloors, -1).empty());
+    CHECK(program.beep() == test::makeBeep(10) && program.promotions()[6] == 80);
+    CHECK(program.labAnimation().steps.size() == 5 && program.loungeAnimations()[2].steps.size() == 4);
+
     CHECK(program.open(tmp / "NONE.EXE", release.program));
     CHECK(program.open(tmp / "CAR4.DAT", release.program));
     // Another release's places.
@@ -85,6 +91,18 @@ void testProgram(const std::filesystem::path &tmp) {
     CHECK(program.open(tmp / carmen::kProgram, wrong));
     wrong = release.program;
     wrong.titleAnimation = 0xffff;
+    CHECK(program.open(tmp / carmen::kProgram, wrong));
+    wrong = release.program;
+    wrong.labAnimation = 0xffff;
+    CHECK(program.open(tmp / carmen::kProgram, wrong));
+    wrong = release.program;
+    wrong.beep = 0x200;
+    CHECK(program.open(tmp / carmen::kProgram, wrong));
+    wrong = release.program;
+    wrong.promotions = wrong.texts[carmen::Text::kAbout]; // letters, not in order
+    CHECK(program.open(tmp / carmen::kProgram, wrong));
+    wrong = release.program;
+    wrong.textGroups[TextGroup::kFloors].at = 0x100;
     CHECK(program.open(tmp / carmen::kProgram, wrong));
     for (const uint16_t place : {0x100, 0xffff}) { // nothing written, past the end
         wrong = release.program;

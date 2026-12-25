@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -88,6 +89,8 @@ public:
      * program's.
      */
     PictureBank load(DataFile file, uint16_t set, int bank = 0);
+    /** The same for one picture that isn't in a set. */
+    PictureBank loadOne(DataFile file, uint16_t picture, int bank);
 
     // Time, in ticks.
 
@@ -110,6 +113,11 @@ public:
      */
     Input poll();
 
+    /** Has the keys type (Controls::type), or work the game again. */
+    void type(bool on);
+    /** What has been typed since it was last asked for (Controls::typed). */
+    std::string typed() { return _controls.typed(); }
+
     /** Changes the picture to another, a fifth of its rows at a time. */
     void reveal(const Canvas &to);
 
@@ -124,6 +132,7 @@ private:
     friend class PictureBank;
 
     uint64_t now() const;
+    PictureBank bankOf(std::vector<Picture> pictures, const std::optional<Colors> &colors, int bank);
     void present();
     void drawPointer();
 
@@ -140,6 +149,18 @@ private:
     Surface _frame;
     Surface _shown;
     std::array<Color, 256> _shownColors{};
+};
+
+/** Has the keys type, till this goes. */
+class Typing {
+public:
+    explicit Typing(Screen &screen) : _screen(screen) { _screen.type(true); }
+    ~Typing() { _screen.type(false); }
+    Typing(const Typing &) = delete;
+    Typing &operator=(const Typing &) = delete;
+
+private:
+    Screen &_screen;
 };
 
 /** Has something done while the game waits, till this goes. */

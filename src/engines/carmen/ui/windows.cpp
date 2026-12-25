@@ -4,6 +4,7 @@
 #include "engines/carmen/ui/windows.h"
 
 #include "engines/carmen/render/lettering.h"
+#include "engines/carmen/ui/window.h"
 
 #include <algorithm>
 #include <array>
@@ -27,61 +28,18 @@ constexpr int kMessageTicks = 216;
 constexpr std::array<Button, 2> kYesNo = {{{{100, 102, 140, 114}, 1, 1, 0, 0}, {{180, 102, 220, 114}, 0, 0, 1, 1}}};
 constexpr int kNo = 1;
 constexpr int kPressTicks = 12;
-constexpr uint8_t kButtonShape = 0x86; // the button itself is a character of the game's font
 
 constexpr uint16_t kBubbleSet = 65476;
 
-Rect moved(Rect area, int right, int down) {
-    area.translate(right, down);
-    return area;
-}
-
-Rect grown(const Rect &area, int across, int down) {
-    return {area.left - across, area.top - down, area.right + across, area.bottom + down};
-}
-
 } // namespace
-
-// By 0857:0eea and 0857:100d, with the style at DS:42de.
-class Windows::Window {
-public:
-    explicit Window(Screen &screen) : _screen(screen), _under(screen.canvas()) {
-        Canvas &canvas = screen.canvas();
-        const Rect &in = kInside;
-        canvas.fill({kOutside.left, kOutside.top, kOutside.right - kShadowRight, kOutside.bottom - kShadowDown},
-                    kBlack);
-        canvas.fill({kOutside.right - kShadowRight, in.top, kOutside.right, kOutside.bottom}, kShadow);
-        canvas.fill({in.left, kOutside.bottom - kShadowDown, kOutside.right, kOutside.bottom}, kShadow);
-        // A white band, a pixel in from the edge.
-        const Rect band = grown(in, kMargin - 1, kMargin - 1);
-        canvas.fill({band.left, band.top, in.left, band.bottom}, kWhite);
-        canvas.fill({in.right, band.top, band.right, band.bottom}, kWhite);
-        canvas.fill({in.left, band.top, in.right, in.top}, kWhite);
-        canvas.fill({in.left, in.bottom, in.right, band.bottom}, kWhite);
-    }
-    ~Window() { _screen.canvas().copy(_under, kOutside); }
-    Window(const Window &) = delete;
-    Window &operator=(const Window &) = delete;
-
-private:
-    static constexpr int kMargin = 4;
-    static constexpr int kShadowDown = 3;
-    static constexpr int kShadowRight = 4;
-    static constexpr Rect kOutside{kInside.left - kMargin, kInside.top - kMargin,
-                                   kInside.right + kMargin + kShadowRight, kInside.bottom + kMargin + kShadowDown};
-
-    Screen &_screen;
-    Canvas _under;
-};
 
 Windows::Windows(Screen &screen, Sounds &sounds)
     : _screen(screen), _sounds(sounds), _bubble(screen.load(DataFile::kBubbles, kBubbleSet)) {
 }
 
 // By 0857:0d6d: the middle of a large one; low and to the right in a small one, so that the pointer doesn't hide it.
-void Windows::pointAt(const Button &button) {
+void Windows::pointAt(const Rect &area) {
     constexpr int kLarge = 30;
-    const Rect &area = button.area;
     if (area.width() > kLarge || area.height() > kLarge)
         _screen.movePointer({(area.left + area.right) / 2, (area.top + area.bottom) / 2});
     else
@@ -89,7 +47,8 @@ void Windows::pointAt(const Button &button) {
 }
 
 // By 0857:0930 and, for the keys that work wherever there's something to choose, 0349:0006.
-int Windows::choose(std::span<const Button> buttons, int current) {
+int Windows::choose(std::span<const Button> buttons, int current, int count) {
+    const auto live = buttons.first(count < 0 ? buttons.size() : size_t(count));
     struct Shown {
         Screen &screen;
         bool before;
@@ -97,7 +56,7 @@ int Windows::choose(std::span<const Button> buttons, int current) {
     } const shown{_screen, _screen.showPointer(true)};
 
     if (_keyboard)
-        pointAt(buttons[size_t(current)]);
+        pointAt(buttons[size_t(current)].area);
     for (;;) {
         const Input input = _screen.idle();
         const Button &at = buttons[size_t(current)];
@@ -105,9 +64,10 @@ int Windows::choose(std::span<const Button> buttons, int current) {
         switch (input) {
         case Input::kChoose: {
             const auto found =
-                std::ranges::find_if(buttons, [&](const Button &b) { return b.area.contains(_screen.pointer()); });
-            if (found != buttons.end())
-                return int(found - buttons.begin());
+                std::ranges::find_if(live, [&](const Button &b) { return b.area.contains(_screen.pointer()); });
+            if (found != live.end())
+                return int(found - live.begin());
+            _sounds.play(kBeep);
             break;
         }
         case Input::kCancel:
@@ -125,7 +85,7 @@ int Windows::choose(std::span<const Button> buttons, int current) {
             next = at.down;
             break;
         case Input::kNext:
-            next = (current + 1) % int(buttons.size());
+            next = current + 1 < int(live.size()) ? current + 1 : 0;
             break;
         case Input::kMode:
             changeMode();
@@ -145,7 +105,7 @@ int Windows::choose(std::span<const Button> buttons, int current) {
         // With the mouse away from it, the first press only brings the pointer to the button it's at.
         if (_keyboard || at.area.contains(_screen.pointer()))
             current = next;
-        pointAt(buttons[size_t(current)]);
+        pointAt(buttons[size_t(current)].area);
     }
 }
 
@@ -158,7 +118,7 @@ void Windows::changeMode() {
 void Windows::message(const std::string &text) {
     const bool pointer = _screen.showPointer(false);
     {
-        const Window window(_screen);
+        const Window window(_screen.canvas(), kInside);
         const WhileWaiting still(_screen, {});
         write(_screen.canvas(), _screen.font(), text, grown(kInside, -2, -1), Along::kCenter, Along::kCenter, kWhite);
         const uint64_t end = _screen.after(kMessageTicks);
@@ -169,36 +129,88 @@ void Windows::message(const std::string &text) {
 
 // By 0857:334f.
 bool Windows::ask(const std::string &question) {
-    const Window window(_screen);
+    const Window window(_screen.canvas(), kInside);
     write(_screen.canvas(), _screen.font(), question, grown(kInside, -2, -4), Along::kCenter, Along::kStart, kWhite);
     const Program &program = _screen.data().program();
     const std::array<std::string, 2> labels = {program.text(Text::kYes), program.text(Text::kNo)};
     for (size_t i = 0; i < labels.size(); ++i)
-        drawButton(kYesNo[i].area, labels[i], false);
+        drawButton(_screen.canvas(), _screen.font(), kYesNo[i].area, labels[i], false);
     const Point before = _screen.pointer();
     const int chosen = choose(kYesNo, kNo);
     if (chosen >= 0)
-        for (const bool pressed : {true, false}) {
-            drawButton(kYesNo[size_t(chosen)].area, labels[size_t(chosen)], pressed);
-            _screen.wait(kPressTicks);
-        }
+        press(kYesNo[size_t(chosen)].area, labels[size_t(chosen)]);
     if (_keyboard)
         _screen.movePointer(before);
     return chosen == 0;
 }
 
-// By 0857:3440.
-void Windows::drawButton(const Rect &area, const std::string &label, bool pressed) {
-    Canvas &canvas = _screen.canvas();
-    const Rect at = moved(area, pressed, pressed);
-    if (pressed)
-        canvas.fill(area, kBlack);
-    if (const Font::Character *shape = _screen.font().find(kButtonShape)) {
-        if (!pressed)
-            canvas.letter(area.left + 1, area.top + 1, *shape, kShadow);
-        canvas.letter(at.left, at.top, *shape, kWhite);
+void Windows::press(const Rect &area, const std::string &label) {
+    for (const bool pressed : {true, false}) {
+        drawButton(_screen.canvas(), _screen.font(), area, label, pressed);
+        _screen.wait(kPressTicks);
     }
-    write(canvas, _screen.font(), label, at, Along::kCenter, Along::kCenter, pressed ? kRed : kBlack);
+}
+
+// By 0857:0627. All it draws is flipped, so that drawing it again takes it off, even where a letter's tail goes below
+// the area.
+std::string Windows::type(const Rect &area, int most) {
+    constexpr int kBlinkTicks = 6;
+    constexpr char kCursor = '_';
+    constexpr char kFirstLetter = 0x20;
+    constexpr char kLastLetter = 0x7e;
+
+    Canvas &canvas = _screen.canvas();
+    const Font &font = _screen.font();
+    int x = area.left;
+    const int y = area.top + (area.height() - font.ascent - font.descent + 1) / 2; // by 0857:0860
+    const auto width = [&](char letter) { return lineWidth(font, {&letter, 1}); };
+    const auto flip = [&](char letter) {
+        if (const Font::Character *character = font.find(uint8_t(letter)))
+            canvas.flipLetter(x, y, *character, kWhite);
+    };
+
+    const Typing typing(_screen);
+    std::string words;
+    std::string keys; // typed, and still to be dealt with
+    bool cursor = false;
+    for (;;) {
+        flip(kCursor);
+        cursor = !cursor;
+        const uint64_t next = _screen.after(kBlinkTicks);
+        while (keys.empty() && !_screen.over(next)) {
+            const Input input = _screen.idle();
+            keys = _screen.typed();
+            if (input == Input::kChoose || input == Input::kCancel)
+                keys += input == Input::kChoose ? '\r' : '\x1b';
+        }
+        if (keys.empty())
+            continue;
+        const char key = keys[0];
+        keys.erase(0, 1);
+        if (key == '\r' || key == '\x1b') {
+            canvas.fill(area, kWhite);
+            return key == '\r' ? words : "";
+        }
+        if (!cursor)
+            flip(kCursor);
+        cursor = true;
+        if (key == '\b' && !words.empty()) {
+            flip(kCursor);
+            x -= width(words.back());
+            flip(words.back());
+            words.pop_back();
+            flip(kCursor);
+        } else if (key >= kFirstLetter && key <= kLastLetter && int(words.size()) < most &&
+                   x + width(key) + width(kCursor) < area.right) {
+            flip(kCursor);
+            flip(key);
+            x += width(key);
+            words += key;
+            flip(kCursor);
+        } else {
+            _sounds.play(kBeep);
+        }
+    }
 }
 
 // By 0857:0bbf.

@@ -189,6 +189,7 @@ void testAnimation(const std::filesystem::path &tmp) {
     Player player;
     Screen screen(player, data, {});
     CHECK(!screen.open());
+    Sounds sounds(player, data, {});
     const PictureBank pictures = screen.load(DataFile::kInterface, 40);
     screen.canvas().fill(kWholeScreen, 7);
 
@@ -198,7 +199,7 @@ void testAnimation(const std::filesystem::path &tmp) {
     const auto shownAfter = [&](std::vector<Animation::Step> steps) {
         script.steps = std::move(steps);
         screen.canvas().fill(kWholeScreen, 7);
-        animate(screen, script, pictures);
+        animate(screen, sounds, script, pictures);
         return screen.canvas();
     };
     const uint8_t first = pictures[0].pixel(0, 0);
@@ -228,6 +229,30 @@ void testAnimation(const std::filesystem::path &tmp) {
                       {Op::kPlay, {1, 1}},
                       {Op::kWait, {3, 0}}});
     CHECK(end.at(100, 139) == 3 && end.at(139, 100) == 9 && end.at(140, 100) == 7);
+    // Told to show no picture, a sprite is gone.
+    script.background = 0;
+    end = shownAfter({{Op::kFrames, {0, 0, 0}},
+                      {Op::kY, {0, 0, 0}},
+                      {Op::kPlay, {1, 1}},
+                      {Op::kFrames, {0, 255, 255}},
+                      {Op::kPlay, {1, 1}}});
+    CHECK(std::ranges::all_of(end.surface().pixels, [](uint8_t pixel) { return pixel == 7; }));
+
+    // One sound waited for, 50 ms long, and another that goes on till it's told to stop.
+    uint64_t start = player.getMillis();
+    shownAfter({{Op::kSound, {12, 1}}});
+    CHECK(player.getMillis() - start >= 40 && player.getMillis() - start < 80 && sounds.playing().empty());
+    sounds.play(10005);
+    shownAfter({{Op::kSound, {99, 0}}, {Op::kPlay, {1, 9}}});
+    CHECK(sounds.playing().size() == 1);
+    shownAfter({{Op::kSound, {255, 0}}});
+    CHECK(sounds.playing().empty());
+    // Whatever the player does stops one that's waited for.
+    start = player.getMillis();
+    sounds.play(10005);
+    player.press(start + 100, 'x');
+    shownAfter({{Op::kSound, {254, 0}}});
+    CHECK(player.getMillis() - start < 200);
 }
 
 } // namespace

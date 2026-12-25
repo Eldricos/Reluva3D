@@ -42,8 +42,8 @@ bytes. At four bits a pixel, the left pixel is in a byte's high bits.
 
 **The shapes**, at one bit a pixel, are `CAR4.DAT`'s 45 (the credits), 52
 to 56 and 307 to 309. For VGA they're unpacked to 0 or 255 a pixel
-(0857:a19f), so they have no colour of their own: the game gives them one
-*(inferred)*.
+(0857:a19f), so they have no colour of their own: the game gives them one. The names on
+the Chronoskimmer's buttons, 307 to 309, are black *(confirmed)*.
 
 ### The packings
 
@@ -107,7 +107,7 @@ that follow:
 | A place's picture (+ 2) | the place's (+ 1) |
 | The object of a place (+ 3) | one of the five in `CAR4.DAT`'s 6500, by the place's number (0166:166f) |
 | The suspects, in `DOSSIERS.DAT` | the last of the six in `CAR4.DAT`'s 800 (02fb:00a0) |
-| Acme's staff, `CAR4.DAT`'s 71 to 75 | the first five of 800, one each (07cf:0011, 0444:102e) |
+| Acme's staff, `CAR4.DAT`'s 71 to 75 | the first five of 800, one each (07cf:0011, 0444:102e) *(confirmed)* |
 
 ## Behaviour
 

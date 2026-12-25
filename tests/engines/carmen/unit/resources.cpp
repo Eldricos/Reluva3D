@@ -70,6 +70,10 @@ void testTexts() {
     // A name in a name, and one that holds itself, which ends.
     CHECK(writeOut("\xff\x01", dictionary, {{1, "<\xff\x02>"}, {2, "x"}}) == "<x>");
     CHECK(writeOut("\xff\x01", dictionary, {{1, "o\xff\x01"}}).size() < 20);
+
+    CHECK(fillIn("%s of %s, %d", {"one", "two", "3"}) == "one of two, 3" &&
+          fillIn("50% of %s%", {"it"}) == "50% of it%");
+    CHECK(fillIn("%s%s", {"one"}) == "one" && fillIn("", {"one"}).empty());
 }
 
 void testPlaces(const std::filesystem::path &tmp) {
