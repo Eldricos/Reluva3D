@@ -1,0 +1,4 @@
+end1a-1: cda3341f452ba2c9 | Alliance won
+end1a-2: 192008fb3a6a5a3f | Empire won
+end1a_h-1: f1b71f5916874e41 | Alliance won
+end1a_h-2: 6d46221053ef3bcd | Empire won

@@ -1,0 +1,4 @@
+kam1c-1: bacd6f2b390f56af | CIS won
+kam1c-2: 2d40e337797ffb6a | Republic won
+kam1c_h-1: f80ee7b2d9cba350 | CIS won
+kam1c_h-2: 1cc74b8f8140b819 | Republic won

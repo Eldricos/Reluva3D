@@ -19,7 +19,7 @@
 | `zero.unit.hud` | What a battle's screens are given: keys held by a profile, colours, soldiers' names, the map's posts under the mouse, the statistics |
 | `zero.unit.import` | Import from copies and images of three made-up CDs, all at once or one by one, and from an install; what's missing; Verify Game Files |
 | `zero.unit.interface` | The menus' objects: a text's lines and place, orders, where the mouse is on a turned one, flashy texts; screens, popups and what's called of them |
-| `zero.unit.maps` | Settings, skies, classes, worlds, what grows, patches of grass and leaves, how water looks, and ground with its textures' shares, holes, water, heights and coarse copy |
+| `zero.unit.maps` | Settings, skies, classes, worlds, what grows, patches of grass and leaves, how water looks, and ground with its textures' shares, holes, water, heights and coarse copy; what's in the air, and when a storm's lightning strikes |
 | `zero.unit.models` | Models that bend and that don't, skeletons, animations and their hash |
 | `zero.unit.names` | Each property name is there once and found by its hash, with its source |
 | `zero.unit.packs` | Banks and streams read and decoded, one sample under two names, and a sound played by name |
@@ -53,7 +53,7 @@ RELUVA_SWBF=<install> RELUVA_SWBF_CDS=<folder of the CDs> ctest --test-dir build
 | `open` | Every texture, font, text, model, animation, sky, effect and map opens; every effect goes on till it's over; what they name that isn't there: 14 textures |
 | `sounds` | Every sample (1,560) and piece of a stream (1,270) decodes, as long as it should be; what the settings and maps name is looked up, and every sound a map has by itself, or for soldiers on its ground, is there |
 | `scripts` | Lua reads all 151 scripts, and all 44 missions' set their battles up |
-| `battles-<planet>` | Every one of the 44 missions, by planet, fought to its end between the computer's soldiers, vehicles and guns, twice: each side wins when its soldiers are the good ones and mend as they go |
+| `battles-<planet>` | Every one of the 44 missions, by planet, fought to its end between the computer's soldiers, vehicles and guns, twice: each side wins when its soldiers are the good ones and mend as they go, with what they ride, and the others' vehicles wear out |
 | `won`, `lost` | `nab1c` played through the game's own screens without a window, by a player who chooses a soldier each time and stands still: won with the better soldiers and lost with the worse, up to leaving the statistics, with no error in a script |
 | `fight` | Every class of soldier put on `nab1`, moved every way it can with its animations, and each of its weapons used on an enemy, a wound or whoever else it's for |
 | `drive` | Every class of vehicle and fixed gun on a plain: driven, turned, flown up and landed, and each gun shot; that each does what its settings say |
@@ -93,6 +93,16 @@ For a battle, *Instant Action* on *Naboo: Plains*:
 4. Escape: *Respawn*, *Options* and *Quit*. Everything stands still.
 5. Fight to the end: the result, its music, the statistics, the menus.
 
+For what other maps have:
+
+1. `hot1`, for the Rebels: into a snowspeeder (E), shoot the cable at an
+   AT-AT and fly round its legs until it falls.
+2. `hot1`, for the Empire: drive an AT-AT to the shield generator.
+3. `end1`: a speeder bike, an AT-ST, and the Ewoks' log traps.
+4. `kam1`: rain, thunder, and lightning in the sky.
+5. `bes1`: an X-wing up, round and landed again.
+6. `tat2`: a hero, on whichever side has one, not to be killed by shots.
+
 The launcher's windows for importing the
 game and checking its files haven't been tried by hand either.
 
@@ -110,3 +120,4 @@ and stream, and on *Maps* a map's own sounds are heard as you fly about, on
 | 25 December 2026 | English 1.0 | Linux, on a virtual display (Xvfb, a software GPU), without hearing it | The data viewer's Sounds page and `bes1`'s wind, their output recorded and not silent |
 | 25 December 2026 | English 1.0 | Linux, on a virtual display (Xvfb, a software GPU), without hearing it | The data viewer's Battle page: the 26 classes that fight on `nab1` or are its heroes, each moving and shooting in both views |
 | 25 December 2026 | English 1.0 | Linux, on a virtual display (Xvfb, a software GPU), without hearing it | From the menus into a battle on `nab1`, both sides: choosing, walking, both views, both maps, pausing, quitting to the menus. The result and statistics were seen in a test program that draws the same battle |
+| 25 December 2026 | English 1.0 | Linux, on a virtual display (Xvfb, a software GPU), without hearing it | In a test program that draws the same battle: vehicles of every kind driven on their maps, an AT-AT brought down with a cable, rain, snow, dust, rays of light, lightning, torches and smoke |

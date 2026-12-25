@@ -1,0 +1,4 @@
+geo1r-1: 2258f2e817014c27 | Republic won
+geo1r-2: 21658e37beef5905 | CIS won
+geo1r_h-1: 145105048b18575d | Republic won
+geo1r_h-2: 0bcf0fcd4a1497d8 | CIS won

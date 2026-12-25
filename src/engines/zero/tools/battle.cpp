@@ -30,7 +30,9 @@ namespace {
 
 namespace stdfs = std::filesystem;
 
-constexpr float kMends = 0.08f; // of their health a second, for who is helped
+constexpr float kMends = 0.3f;  // of their health a second, for who is helped
+constexpr float kWears = 0.15f; // of its health a second, what the others ride,
+constexpr float kWorn = 0.02f;  // down to so much
 constexpr float kStep = 1.0f / 30;
 constexpr float kLongest = 40 * 60;
 constexpr float kReport = 60;
@@ -97,7 +99,8 @@ int cmdBattle(int argc, char **argv) {
     Battle battle(book, field.world(), seed);
     battle.setWater(field.water());
     Conquest conquest(battle, field, setup, map, seed + 1);
-    // The one helped shoots much better than the other, and mends as it goes.
+    // The one helped shoots much better than the other, and mends as it goes,
+    // with what it rides; what the other rides wears out.
     std::array<int, kTeams> skills = skillsOf(setup, Difficulty::kMedium, 1);
     if (helped == 1 || helped == 2) {
         skills.fill(1);
@@ -122,8 +125,18 @@ int cmdBattle(int argc, char **argv) {
     for (float next = 0; time < kLongest && conquest.winner() == 0; time += kStep) {
         battle.update(kStep);
         for (const auto &fighter : battle.fighters())
-            if (helped != 0 && fighter->team == helped && fighter->body.health() > 0)
-                fighter->body.heal(kMends * fighter->body.type().maxHealth * kStep);
+            if (helped != 0 && fighter->body.health() > 0) {
+                Vehicle *ridden = battle.vehicle(fighter->vehicle);
+                const bool rides = ridden && ridden->alive();
+                if (fighter->team == helped) {
+                    fighter->body.heal(kMends * fighter->body.type().maxHealth * kStep);
+                    if (rides)
+                        ridden->heal(kMends * ridden->type().maxHealth * kStep);
+                } else if (rides && ridden->health() > kWorn * ridden->type().maxHealth) {
+                    // Never broken by that alone.
+                    ridden->hurt(kWears * ridden->type().maxHealth * kStep);
+                }
+            }
         const std::vector<BattleEvent> events = battle.takeEvents();
         conquest.update(kStep, events);
         fixtures.update(kStep);

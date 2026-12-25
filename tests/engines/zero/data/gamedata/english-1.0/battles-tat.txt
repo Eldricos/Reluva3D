@@ -1,0 +1,12 @@
+tat1i-1: 4aed452fdf82a4f5 | Empire won
+tat1i-2: 3d38132d8e724725 | Alliance won
+tat1i_h-1: cf41a0a1fde884aa | Empire won
+tat1i_h-2: 930de6a566868ec6 | Alliance won
+tat1r-1: 5ea21af01911149a | Republic won
+tat1r-2: 5018fe1481c78a90 | CIS won
+tat2i-1: 0d6cc9792fbdd756 | Empire won
+tat2i-2: 0f7f3accbc54471b | Alliance won
+tat2i_h-1: ce15bcb54e06baf8 | Empire won
+tat2i_h-2: 88a12040c6de2b3a | Alliance won
+tat2r-1: fba36e12d4a8c892 | Republic won
+tat2r-2: 31c913953c8bb4e3 | CIS won
