@@ -39,7 +39,8 @@ does with it, is in [systems/game-files.md](systems/game-files.md).
   same, and Missing Content, under Installation in its details, says how
   many are missing. Import Game copies the game with them: add CD 2 with
   *Add CD 2...*, or keep it in the folder the import starts from, beside
-  CD 1 or the install.
+  CD 1 or the install. Of a copy of CD 2's files, its `Nightfire/`, or
+  its `Nightfire/bond/` or `Nightfire/bond/movies/`, may be chosen too.
 - **What the import leaves out:** of an install, SafeDisc's four files,
   the installer's uninstaller and its log (`UNWISE.EXE`, `INSTALL.LOG`),
   and `EA Support/` but for its `readme.txt`, which Manual and Documents

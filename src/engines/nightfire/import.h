@@ -16,7 +16,8 @@ namespace reluva::nightfire {
  * The import of the game from `source`, or the folder holding it when it's
  * a file: the folder it was installed to, CD 1 and CD 2 (each a copy of its
  * files, or an .iso or cue sheet of it), in `source` or the folders
- * directly in it. The install is copied but for its copy
+ * directly in it, and CD 2 above `source` too when it's a copy's own
+ * Nightfire folder or one in that. The install is copied but for its copy
  * protection's, installer's and EA's support files; CD 1 gives its
  * Nightfire folder and the readme, and nothing else of the disc; CD 2 adds
  * the mission movies the plan lacks. Empty if none is there; with neither

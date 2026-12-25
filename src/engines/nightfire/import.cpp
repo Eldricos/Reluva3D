@@ -91,6 +91,29 @@ std::optional<stdfs::path> cd2MoviesIn(const stdfs::path &dir) {
     return std::nullopt;
 }
 
+// CD 2's movies folder, when `dir` is the Nightfire, Nightfire/bond or
+// Nightfire/bond/movies folder of a copy of its files (in any case): the
+// player may choose any of them for the disc.
+std::optional<stdfs::path> cd2MoviesAbove(const stdfs::path &dir) {
+    const char *const inside[] = {"nightfire", "bond", "movies"};
+    std::error_code ec;
+    stdfs::path from = stdfs::absolute(dir, ec).lexically_normal();
+    if (!from.has_filename()) // a trailing slash
+        from = from.parent_path();
+    for (size_t depth = 1; depth <= std::size(inside); ++depth) {
+        stdfs::path up = from;
+        bool named = true;
+        for (size_t i = depth; i-- > 0 && named;) {
+            named = fs::toLower(up.filename().string()) == inside[i];
+            up = up.parent_path();
+        }
+        if (named)
+            if (const auto movies = cd2MoviesIn(up))
+                return movies;
+    }
+    return std::nullopt;
+}
+
 // Detection's view of the files in an image's Nightfire folder: each one's
 // size, and the MD5 of its first bytes read off the image, so CD 1's image
 // is told to be 1.0 as a copy of its files is.
@@ -123,9 +146,9 @@ bool isCd2(const IsoImage &disc) {
 
 // `source` (its folder, if it's a file), then the folders directly in it,
 // then the disc images in any of them, for a part no folder gave: the
-// player may keep the install or CD 1, and CD 2, side by side. Only
-// images Reluva reads are looked at (a cue sheet, an .iso), so an .mds
-// and .mdf pair isn't taken.
+// player may keep the install or CD 1, and CD 2, side by side. CD 2 is
+// looked for above a folder inside it too. Only images Reluva reads are
+// looked at (a cue sheet, an .iso), so an .mds and .mdf pair isn't taken.
 Parts findParts(const MetaEngine &engine, const stdfs::path &source) {
     Parts parts;
     std::error_code ec;
@@ -157,6 +180,9 @@ Parts findParts(const MetaEngine &engine, const stdfs::path &source) {
             if (const auto movies = cd2MoviesIn(folder))
                 parts.cd2Movies = *movies;
     }
+    if (parts.cd2Movies.empty() && stdfs::is_directory(top, ec))
+        if (const auto movies = cd2MoviesAbove(top))
+            parts.cd2Movies = *movies;
     for (size_t i = 0; i < folders.size() && !(parts.gameFound() && parts.moviesFound()); ++i)
         for (const stdfs::path &file : discImagesIn(folders[i])) {
             auto disc = std::make_shared<IsoImage>();

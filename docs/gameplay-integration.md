@@ -2323,7 +2323,8 @@ into a mixed-case install makes one folder, not two, and drops the CD's
 - **James Bond 007: Nightfire:** the install but SafeDisc's, Wise's and
   EA's files (its readme kept); from CD 1, a copy of its files or an
   image, its `Nightfire/` folder and `Support/EA Support/readme.txt`
-  alone; from CD 2, its mission movies into `bond/movies/`.
+  alone; from CD 2, its mission movies into `bond/movies/`, also when
+  the folder chosen is the disc's own `Nightfire/` or a folder in it.
   Without the install or CD 1 the plan is incomplete; one without all
   the mission movies says how many are missing. Its buttons are
   *Add CD 1 or Installed Game...* and *Add CD 2...*

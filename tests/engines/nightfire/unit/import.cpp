@@ -334,6 +334,42 @@ void testAddingCds(const std::filesystem::path &tmp) {
     CHECK(plans.size() == 1 && !engine().addToImport(plans[0], tmp / "image", message));
 }
 
+// CD 2's own Nightfire, Nightfire/bond or Nightfire/bond/movies folder,
+// chosen for the disc in any case, or with the trailing separator a
+// shell's completion leaves: CD 2 all the same, alone and added to the
+// install's plan. Another folder in CD 2's copy isn't, even a bond folder
+// at its top, as each name must match at its own depth; nor is a folder
+// of another game's laid out alike.
+void testInsideCd2(const std::filesystem::path &tmp) {
+    makeCd2(tmp / "cd2");
+    touch(tmp / "cd2/Extra/readme.txt");
+    touch(tmp / "cd2/bond/readme.txt");
+    for (const char *movie : {"m1_intro.avi", "m9_outro.avi"})
+        touch(tmp / "caps/NIGHTFIRE/BOND/MOVIES" / movie);
+    makeInstall(tmp / "install", true);
+    for (const char *inside : {"cd2/Nightfire", "cd2/Nightfire/bond", "cd2/Nightfire/bond/movies",
+                               "cd2/Nightfire/bond/movies/", "caps/NIGHTFIRE", "caps/NIGHTFIRE/BOND/MOVIES"}) {
+        const size_t movies = std::string(inside).starts_with("cd2") ? 35 : 2;
+        std::vector<ImportPlan> plans = engine().planImport(tmp / inside);
+        CHECK(plans.size() == 1 && plans[0].files.size() == movies && !plans[0].incomplete.empty());
+        plans = engine().planImport(tmp / "install");
+        std::string message;
+        CHECK(plans.size() == 1 && engine().addToImport(plans[0], tmp / inside, message));
+        CHECK(plans.size() == 1 && plans[0].files.size() == 7 + 1 + movies &&
+              fileOf(plans[0], "bond/movies/m9_outro.avi"));
+    }
+    for (const char *other : {"cd2/Extra", "cd2/bond"}) {
+        CHECK(engine().planImport(tmp / other).empty());
+        std::vector<ImportPlan> plans = engine().planImport(tmp / "install");
+        std::string message;
+        CHECK(plans.size() == 1 && !engine().addToImport(plans[0], tmp / other, message) &&
+              message == "not James Bond 007: Nightfire's CD 1 or CD 2, nor the folder it was installed to");
+        CHECK(plans.size() == 1 && plans[0].files.size() == 7 + 1);
+    }
+    touch(tmp / "other/bond/movies/m1_intro.avi");
+    CHECK(engine().planImport(tmp / "other/bond/movies").empty());
+}
+
 // An image shaped like CD 1 but without engine.dll is neither CD: its
 // front-end movies don't make it CD 2, so nothing is taken off it, alone
 // or beside the install.
@@ -427,12 +463,16 @@ void testMissingContent(const std::filesystem::path &tmp) {
     CHECK(missing.find("Its mission movies are") == 0 && missing.find("Nightfire/bond/movies") != std::string::npos);
 }
 
-// A path that isn't there is no part, though the install sits beside it,
-// or would hold it: nothing is planned, and CD 2's plan gets nothing.
+// A path that isn't there is no part, though the install sits beside it
+// or would hold it, or it's CD 2's own Nightfire folder in another case:
+// nothing is planned, and CD 2's plan gets nothing.
 void testMissingPath(const std::filesystem::path &tmp) {
     makeInstall(tmp / "install", true);
     makeCd2(tmp / "cd2");
     CHECK(engine().planImport(tmp / "missing").empty() && engine().planImport(tmp / "install/missing").empty());
+    // On a file system that doesn't tell cases apart, it's there.
+    if (!std::filesystem::exists(tmp / "cd2/NIGHTFIRE"))
+        CHECK(engine().planImport(tmp / "cd2/NIGHTFIRE").empty());
     std::vector<ImportPlan> plans = engine().planImport(tmp / "cd2");
     std::string message;
     CHECK(plans.size() == 1 && !engine().addToImport(plans[0], tmp / "missing", message));
@@ -475,6 +515,7 @@ static const reluva::test::Suite kSuite("nightfire.unit.import",
                                             {"with CD 1's image", testWithCd1Image},
                                             {"CD 1 and CD 2", testCd1AndCd2},
                                             {"adding CD 1 and CD 2", testAddingCds},
+                                            {"a folder inside CD 2", testInsideCd2},
                                             {"an image nearly CD 1's", testNotQuiteCd1},
                                             {"the first part's release", testFirstPartsRelease},
                                             {"notes claiming no more than the plan has", testNotesClaimNoMore},

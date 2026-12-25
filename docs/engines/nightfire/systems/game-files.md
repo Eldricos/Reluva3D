@@ -242,7 +242,10 @@ of its own:
   spelled as the install spells it. Its SafeDisc, autorun and icon files
   are left. Neither CD 1 nor the folder an install named `Nightfire`
   sits in is taken for CD 2: their `Nightfire/bond/` has the archive
-  beside the movies.
+  beside the movies. The folder chosen may be one inside a copy of CD 2,
+  its `Nightfire`, `Nightfire/bond` or `Nightfire/bond/movies` (in any
+  letter case): the copy it's in is then checked as CD 2 by the same
+  rule, so an install named `Nightfire`, or its `bond/`, still isn't.
 - **Without the install or CD 1** the plan is incomplete, and says to
   add one; it says it holds CD 2's mission movies only when it holds
   some. When the install or CD 1 is found but nothing of its `bond/`
@@ -302,7 +305,11 @@ folder Reluva keeps for the game ([PLAN.md](../PLAN.md#phases)).
     read as an `.iso`, whose 35 movies came out byte for byte; then a
     copy of disc 1's files, and its image read as an `.iso`, alone and
     with disc 2's files or image: the 75 files of its `Nightfire/` and
-    the readme, as the 1.0 release, and with disc 2 its 35 movies;
+    the readme, as the 1.0 release, and with disc 2 its 35 movies; then
+    disc 2's files chosen from inside, as their `Nightfire/`,
+    `Nightfire/bond/` and `Nightfire/bond/movies/`, alone and added to
+    disc 1's copy; and a path that isn't there, beside the install and
+    inside it, which found nothing;
   - `nightfire.unit.detection`, `nightfire.unit.import` and
     `nightfire.engine` test the rules in [In Reluva](#in-reluva) on
     made-up files ([TESTING.md](../TESTING.md)).
