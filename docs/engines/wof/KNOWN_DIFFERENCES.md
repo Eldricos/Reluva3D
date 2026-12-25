@@ -3,27 +3,21 @@
 Where Reluva knowingly differs from the original game. What may differ but
 hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
-<!-- Each item: what the original does, what Reluva does, and why, with a
-link to the page that has the details. Say whether a setting gives back
-the original's way. -->
-
 ## By choice
 
-<!-- Deliberate: conveniences, and what the original can't do on today's
-systems (a CD check, a mode the hardware no longer has). -->
-None yet.
+None yet. Those decided on for when it's built are in
+[PLAN.md](PLAN.md#decisions).
 
 ## Bugs fixed
 
-<!-- The original's own bugs that Reluva doesn't reproduce. -->
 None yet.
 
 ## Not yet as the original
 
-<!-- Known gaps: behaviour not done yet, or done differently for now. -->
-None yet.
+- **It can't be played.** Reluva only recognises the game and checks its
+  files.
 
 ## Additions outside the game
 
-<!-- What Reluva adds around the game: viewers, tools, settings. -->
-None yet.
+- Verify Game Files, which checks the files against the 1987 release's. The
+  puzzles, which the game writes to, are checked by their number only.
