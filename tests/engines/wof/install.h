@@ -6,7 +6,10 @@
 // A Wheel of Fortune folder made up for tests: files as the game's are laid
 // out (docs/engines/wof/formats/), with contents of our own.
 
+#include "engines/wof/game/flow.h"
+
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <string>
@@ -34,5 +37,8 @@ void writeBytes(const std::filesystem::path &path, const Bytes &bytes);
 
 /** Makes the folder, with the six files the game needs. */
 void makeWof(const std::filesystem::path &dir);
+
+/** Writes what's heard: . ! x * T for a tick, a ding, a turn lost, a round solved and the title, - for silence. */
+wof::Sounds soundsTo(std::string &heard);
 
 } // namespace reluva::test

@@ -42,6 +42,10 @@ void Hostess::keepBehind(const Surface &screen, const Rect &part) {
     copyPart(_behind, screen, inside);
 }
 
+void Hostess::goAway(Surface &screen) const {
+    copyPart(screen, _behind, Rect(0, 0, _behind.w, _behind.h));
+}
+
 void Hostess::draw(Surface &screen, HostessPose pose, int place) {
     const HostessPicture &picture = _pictures[size_t(pose)];
     Rect now(place * kStep, kTop, place * kStep + picture.picture.w, kTop + picture.picture.h);

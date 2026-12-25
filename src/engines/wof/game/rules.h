@@ -3,14 +3,17 @@
 
 #pragma once
 
-// The rules of a round: the letters, the scores and the turns. Nothing here
+// The rules: the letters, the scores, the turns, and who wins. Nothing here
 // draws, waits or is random (docs/engines/wof/systems/playing.md).
 
+#include "engines/wof/formats/champions.h"
 #include "engines/wof/formats/puzzles.h"
 #include "engines/wof/game/player.h"
 
 #include <array>
+#include <optional>
 #include <string>
+#include <vector>
 
 namespace reluva::wof {
 
@@ -22,18 +25,14 @@ constexpr int kLeastWin = 200;
 /** Whether a letter is A, E, I, O or U, which are bought. */
 bool isVowel(char letter);
 
-/** One round, from its first turn until it's solved. */
-class Round {
+/** A puzzle, and which of its letters have been called. */
+class Letters {
 public:
     /** A puzzle's rows, 13 characters each. */
     using Rows = std::array<std::string, kBoardRows>;
 
-    /**
-     * Puts the players' scores for the round to nothing.
-     * @param players The three seats, which must outlive the round.
-     * @param first Whose turn is the first, from 0.
-     */
-    Round(Rows rows, Players &players, int first);
+    /** With none called yet. */
+    explicit Letters(Rows rows);
 
     /** The puzzle. */
     const Rows &rows() const { return _rows; }
@@ -52,6 +51,27 @@ public:
     int hiddenPercent() const { return _letters ? 100 * hidden() / _letters : 0; }
     ///@}
 
+    /** Calls or buys a letter that's uncalled(). @return How many squares have it. */
+    int call(char letter);
+
+private:
+    Rows _rows;
+    std::string _uncalled = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    int _consonants = 0;
+    int _vowels = 0;
+    int _letters = 0;
+};
+
+/** One of the three rounds, from its first turn until it's solved. */
+class Round : public Letters {
+public:
+    /**
+     * Puts the players' scores for the round to nothing.
+     * @param players The three seats, which must outlive the round.
+     * @param first Whose turn is the first, from 0.
+     */
+    Round(Rows rows, Players &players, int first);
+
     /** Whose turn it is. */
     ///@{
     int current() const { return _current; }
@@ -61,8 +81,8 @@ public:
 
     /** What can be chosen in a turn; solving always can. */
     ///@{
-    bool canSpin() const { return _consonants > 0; }
-    bool canBuyVowel() const { return _vowels > 0 && player().score >= kVowelPrice; }
+    bool canSpin() const { return consonantsLeft() > 0; }
+    bool canBuyVowel() const { return vowelsLeft() > 0 && player().score >= kVowelPrice; }
     ///@}
 
     /** What happens to the player whose turn it is. */
@@ -76,8 +96,6 @@ public:
     void earn(int sum, int count) { mine().score += sum * count; }
     ///@}
 
-    /** Calls or buys a letter that's uncalled(). @return How many squares have it. */
-    int call(char letter);
     /** The turn goes to the next seat. */
     void passTurn() { _current = (_current + 1) % int(_players.size()); }
     /** The player has solved it: their score for the round is added to their total. */
@@ -88,14 +106,29 @@ public:
 private:
     Player &mine() { return _players[size_t(_current)]; }
 
-    Rows _rows;
     Players &_players;
-    std::string _uncalled = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-    int _consonants = 0;
-    int _vowels = 0;
-    int _letters = 0;
     int _current = 0;
     bool _solved = false;
 };
+
+/** The bonus round's prizes. */
+///@{
+constexpr int kPrizes = 4;
+/** What each is worth, in dollars (0x31e0). */
+constexpr std::array<int, kPrizes> kPrizeWorth = {8000, 10500, 9750, 11200};
+///@}
+/** The letters given in the bonus round before its vowel. */
+constexpr int kBonusConsonants = 5;
+
+/** Who plays the bonus round: the seat whose total is more than both others', if there is one. */
+std::optional<int> winnerOf(const Players &players);
+
+/** A person has won a game: their total goes with what they won before. */
+Champion champion(const Player &player);
+/**
+ * Puts a champion in the list, before anyone who has won as much.
+ * @return Whether there was a place for them; if not, it's left as it was.
+ */
+bool addChampion(std::vector<Champion> &list, Champion champion);
 
 } // namespace reluva::wof

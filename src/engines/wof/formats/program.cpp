@@ -147,6 +147,20 @@ std::string Program::text(size_t offset) const {
     return {from, std::find(from, data.end(), uint8_t(0))};
 }
 
+std::string Program::text(size_t offset, std::initializer_list<std::string> values) const {
+    std::string words = text(offset);
+    size_t at = 0;
+    for (const std::string &value : values) {
+        at = words.find('%', at);
+        const size_t end = at == std::string::npos ? at : words.find_first_of("cds", at);
+        if (end == std::string::npos)
+            break;
+        words.replace(at, end + 1 - at, value);
+        at += value.size();
+    }
+    return words;
+}
+
 std::vector<std::pair<size_t, std::string>> Program::texts() const {
     constexpr size_t kShortest = 2; // of a number's bytes, some look like a letter
     std::vector<std::pair<size_t, std::string>> found;

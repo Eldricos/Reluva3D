@@ -53,6 +53,12 @@ void fillRound(Surface &surface, int x, int y, int radius, Ink ink) {
     }
 }
 
+void turnOver(Surface &surface, const Rect &part) {
+    for (int y = part.top; y < part.bottom; ++y)
+        for (int x = part.left; x < part.right; ++x)
+            *draw::at(surface, x, y) ^= kYellow;
+}
+
 void write(Surface &surface, int x, int y, std::string_view text, Ink ink, Spacing spacing) {
     for (const char c : text) {
         pc_font::draw(surface, x, y - kBaseline, std::string_view(&c, 1), ink);

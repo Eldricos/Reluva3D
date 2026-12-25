@@ -8,6 +8,7 @@
 // clipped to them.
 
 #include "common/types.h"
+#include "graphics/draw.h"
 
 #include <cstdint>
 #include <string_view>
@@ -25,6 +26,9 @@ enum Spacing : int { kNarrowSpaces = 6, kWideSpaces = 8 };
  * each side, and about five sixths of that up and down.
  */
 void fillRound(Surface &surface, int x, int y, int radius, Ink ink);
+
+/** Turns the colours of a part over, black for yellow and green for red; the same again turns them back. */
+void turnOver(Surface &surface, const Rect &part);
 
 /**
  * Writes in the PC's letters.

@@ -81,6 +81,8 @@ public:
     ///@}
     /** The same across the whole of the screen's foot. */
     void sayAtFoot(std::string_view first, std::string_view second);
+    /** Blacks out what was said. */
+    void clearSaid();
     /** The letter chosen, inside the brackets of the question for a vowel or for a consonant. */
     void answerQuestion(char letter, bool vowelAsked);
     /** Shows a choice as taken by turning its colours over; the same again turns them back. */
@@ -106,9 +108,17 @@ public:
 
     /**
      * The hostess shows letters: she goes from column to column, away from
-     * her side, and leaves by the nearer.
+     * her side, and leaves by the nearer. It can be cut short after each letter.
      */
     Steps reveal(const std::array<std::string, kBoardRows> &rows, std::string_view letters, Reveal how);
+
+    /** She leaves the board from where she last stopped, if a reveal() was cut short. */
+    Steps leaveBoard();
+
+    /** The box over the board that asks whether to leave. */
+    void askToLeave();
+    /** The board as it was, but without the hostess until she's next drawn. */
+    void restoreBoard() { _hostess.goAway(_surface); }
 
     /**
      * The puzzle as text, for the player to fill in what's hidden.
@@ -129,7 +139,6 @@ public:
 
 private:
     void light(int column, int row);
-    void turnOver(const Rect &part);
     void drawLetter(int column, int row, char letter);
     void walk(Steps &steps, int from, int to);
     void leave(Steps &steps, int from);

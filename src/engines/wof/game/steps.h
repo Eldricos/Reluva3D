@@ -21,6 +21,7 @@ struct Step {
     std::function<void()> draw;
     int ticks = 0;                              // the timer's, 64 to a second
     std::optional<TuneId> sound = std::nullopt; // starts as it's drawn
+    bool mayEnd = false;                        // whether the steps can be cut short once it's over
 };
 using Steps = std::vector<Step>;
 
@@ -36,12 +37,18 @@ public:
     /** `play` is given each sound as its step comes; none leaves them out. */
     explicit StepPlayer(std::function<void(TuneId)> play = {}) : _play(std::move(play)) {}
 
-    /** Starts `steps` at tick `at`, in place of what was playing. Nothing is drawn before update(). */
-    void start(Steps steps, uint64_t at);
+    /**
+     * Starts `steps` at tick `at`, in place of what was playing. Nothing is
+     * drawn before update().
+     * @param isCut Asked where they can be cut short, if they are to be.
+     */
+    void start(Steps steps, uint64_t at, std::function<bool()> isCut = {});
     /** Leaves out the steps still to come. */
     void stop() { _steps.clear(); }
     /** Draws the steps whose time has come by tick `now`. */
     void update(uint64_t now);
+    /** Whether they were cut short. */
+    bool wasCut() const { return _cut; }
     /** Whether the last step still stands, or some are to come. */
     bool playing() const { return !_steps.empty(); }
     /** The tick the last step stood until, once it's no longer playing(). */
@@ -49,6 +56,8 @@ public:
 
 private:
     std::function<void(TuneId)> _play;
+    std::function<bool()> _isCut;
+    bool _cut = false;
     Steps _steps;
     size_t _next = 0;
     uint64_t _at = 0; // the next step's tick, or the end's

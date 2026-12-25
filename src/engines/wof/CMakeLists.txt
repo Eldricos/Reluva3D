@@ -15,11 +15,13 @@ reluva_add_engine(wof
         formats/puzzles.cpp
         game/answer.cpp
         game/computer.cpp
+        game/flow.cpp
         game/hostess.cpp
         game/round_play.cpp
         game/rules.cpp
         game/screen.cpp
         game/shapes.cpp
+        game/solving.cpp
         game/steps.cpp)
 
 # Its reluva-tool commands (reluva-tool help wof lists them).
@@ -28,7 +30,6 @@ reluva_add_engine_tools(wof
         tools/data.cpp
         tools/files.cpp
         tools/recording.cpp
-        tools/rounds.cpp
         tools/screens.cpp)
 
 # Its data viewer, in reluva-viewer (pages/viewer.cpp).

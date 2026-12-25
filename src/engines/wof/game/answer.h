@@ -22,8 +22,8 @@ public:
         int row = 0;
     };
 
-    /** Nothing typed yet, for what's hidden in `round`. */
-    explicit Answer(const Round &round);
+    /** Nothing typed yet, for what's hidden of `letters`. */
+    explicit Answer(const Letters &letters);
 
     /** The gaps in the order they're filled in, along the rows. */
     const std::vector<Gap> &gaps() const { return _gaps; }

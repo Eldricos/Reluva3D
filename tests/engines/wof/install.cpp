@@ -62,6 +62,10 @@ Bytes wofProgram() {
     text("LAP ALL");
     next = 0x702;
     text("WHO");
+    next = 0x8b2;
+    text("  SORRY, %s");
+    next = 0x8d0;
+    text("A TOTAL OF $%ld");
     next = 0xbdc;
     text("NO %c");
 
@@ -132,6 +136,10 @@ void makeWof(const std::filesystem::path &dir) {
     writeBytes(dir / "CHAMPS.DAT", wofPictures(1, 320, 32));
     writeBytes(dir / "GIRL.DAT", wofHostess());
     writeBytes(dir / "ANSWERS.DAT", wofPuzzles());
+}
+
+wof::Sounds soundsTo(std::string &heard) {
+    return {[&heard](wof::TuneId id) { heard += ".!x*?T"[size_t(id)]; }, [&heard] { heard += '-'; }};
 }
 
 } // namespace reluva::test

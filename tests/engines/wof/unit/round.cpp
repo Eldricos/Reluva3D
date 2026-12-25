@@ -7,6 +7,7 @@
 
 #include "common/events.h"
 #include "engines/wof/game/round_play.h"
+#include "engines/wof/game/stage.h"
 #include "tests/engines/wof/install.h"
 #include "tests/support/test.h"
 
@@ -18,8 +19,6 @@ using namespace reluva::wof;
 
 namespace {
 
-using Question = RoundPlay::Question;
-
 const Puzzle kPuzzle = {0, {"   TOTTER    ", "             ", "   IT'S      ", "             "}};
 constexpr uint32_t kF1 = key::kF1;
 constexpr uint32_t kF3 = key::kF1 + 2;
@@ -27,33 +26,29 @@ constexpr uint32_t kF5 = key::kF1 + 4;
 
 // The game, a clock and a keyboard.
 struct Table {
-    explicit Table(const GameData &given, std::array<bool, 3> computers = {false, false, false})
-        : data(given), screen(given), play(screen, given.program, chance,
-                                           {[this](TuneId id) {
-                                                sounds += id == TuneId::kTick       ? '.'
-                                                          : id == TuneId::kDing     ? '!'
-                                                          : id == TuneId::kTurnLost ? 'x'
-                                                          : id == TuneId::kSolved   ? '*'
-                                                                                    : '?';
-                                            },
-                                            [this] { sounds += '-'; }}) {
+    explicit Table(const GameData &data, std::array<bool, 3> computers = {false, false, false})
+        : stage(data, test::soundsTo(sounds)), players(stage.players), play(stage) {
         for (size_t seat = 0; seat < players.size(); ++seat)
             players[seat] = {std::string(1, char('A' + seat)), computers[seat]};
     }
 
-    void start(int number = 0) { play.start(kPuzzle, number, players, now); }
-    void press(uint32_t key) { play.handleKey(key, now); }
+    void start(int number = 0) {
+        over = false;
+        stage.flow.begin(now, [this, number] { play.start(kPuzzle, number, [this] { over = true; }); });
+    }
+    void press(uint32_t key) { stage.flow.handleKey(key, now); }
     void type(const std::string &letters) {
         for (const char letter : letters)
             press(uint32_t(letter));
     }
-    void pass(uint64_t ms) { play.update(now += ms); }
+    void pass(uint64_t ms) { stage.flow.update(now += ms); }
+    Question question() const { return stage.flow.question(); }
     // Until something is asked, or the round is over. The time it took, in ticks.
     uint64_t waitForQuestion() {
         const uint64_t from = msToTicks(now);
-        for (int i = 0; i < 100000 && play.question() == Question::kNone && !play.over(); ++i)
+        for (int i = 0; i < 100000 && question() == Question::kNone && !over; ++i)
             pass(5);
-        CHECK(play.question() != Question::kNone || play.over());
+        CHECK(question() != Question::kNone || over);
         return msToTicks(now) - from;
     }
     // From its first screen to the first turn.
@@ -62,19 +57,19 @@ struct Table {
         press(key::kSpace);
         waitForQuestion();
     }
-    int wedge() const { return data.program.wheels[0][size_t(wedgeAt(screen.wheel()))]; }
+    int wedge() const { return stage.data.program.wheels[0][size_t(wedgeAt(stage.screen.wheel()))]; }
+    const Surface &shown() const { return stage.screen.surface(); }
 
-    const GameData &data;
-    Screen screen;
-    Chance chance;
     std::string sounds;
-    Players players;
+    Stage stage;
+    Players &players;
     RoundPlay play;
+    bool over = false;
     uint64_t now = 1000;
 };
 
-struct Stage {
-    explicit Stage(const std::filesystem::path &folder) {
+struct Files {
+    explicit Files(const std::filesystem::path &folder) {
         test::makeWof(folder);
         CHECK(!data.open(folder));
     }
@@ -85,7 +80,7 @@ struct Stage {
             table.pass(16);
             table.press(kF1);
             table.waitForQuestion();
-            if (table.play.question() == Question::kConsonant)
+            if (table.question() == Question::kConsonant)
                 return;
         }
         test::fail("no spin comes to a sum");
@@ -94,27 +89,23 @@ struct Stage {
 };
 
 void testStart(const std::filesystem::path &tmp) {
-    const Stage stage(tmp / "game");
-    Table table(stage.data);
-    // Nothing happens before there's a round.
-    table.press(kF1);
-    table.pass(1000);
-    CHECK(table.sounds.empty());
+    const Files files(tmp / "game");
+    Table table(files.data);
     table.start(1);
-    CHECK(table.play.question() == Question::kStart);
+    CHECK(table.question() == Question::kStart);
     table.pass(60000);
-    CHECK(table.play.question() == Question::kStart && table.sounds.empty());
+    CHECK(table.question() == Question::kStart && table.sounds.empty());
     table.press('q');
-    CHECK(table.play.question() == Question::kNone && table.sounds == "-");
+    CHECK(table.question() == Question::kNone && table.sounds == "-");
     // Too early for this one.
     table.press(kF5);
-    CHECK(table.waitForQuestion() == 64 && table.play.question() == Question::kMove);
+    CHECK(table.waitForQuestion() == 64 && table.question() == Question::kMove);
     CHECK(table.play.round().current() == 1);
 }
 
 void testWheel(const std::filesystem::path &tmp) {
-    const Stage stage(tmp / "game");
-    Table table(stage.data);
+    const Files files(tmp / "game");
+    Table table(files.data);
     table.begin();
     // One spin alone can't come to every wedge.
     std::set<int> seen;
@@ -124,7 +115,7 @@ void testWheel(const std::filesystem::path &tmp) {
         player.score = 100;
         player.freeSpins = 0;
         table.pass(uint64_t(spin) * 7);
-        CHECK(table.play.question() == Question::kMove);
+        CHECK(table.question() == Question::kMove);
         table.sounds.clear();
         table.press(kF1);
         table.waitForQuestion();
@@ -140,8 +131,8 @@ void testWheel(const std::filesystem::path &tmp) {
         else if (wedge == kFreeSpin)
             CHECK(player.freeSpins == 1 && goesOn && last == '!');
         else
-            CHECK(goesOn && table.play.question() == Question::kConsonant && last == '.');
-        if (table.play.question() == Question::kConsonant) {
+            CHECK(goesOn && table.question() == Question::kConsonant && last == '.');
+        if (table.question() == Question::kConsonant) {
             table.press('e');
             table.waitForQuestion();
         }
@@ -150,22 +141,22 @@ void testWheel(const std::filesystem::path &tmp) {
 }
 
 void testConsonant(const std::filesystem::path &tmp) {
-    const Stage stage(tmp / "game");
-    Table table(stage.data);
-    stage.spinToSum(table);
+    const Files files(tmp / "game");
+    Table table(files.data);
+    files.spinToSum(table);
     const int sum = table.wedge();
     table.press('5');
     table.press(kF1);
-    CHECK(table.play.question() == Question::kConsonant);
+    CHECK(table.question() == Question::kConsonant);
     table.press('t');
     table.waitForQuestion();
     // Four of them, and the turn goes on.
     CHECK(table.players[0].score == sum * 4 && table.play.round().current() == 0);
-    CHECK(table.play.question() == Question::kMove && !table.play.round().isUncalled('T'));
+    CHECK(table.question() == Question::kMove && !table.play.round().isUncalled('T'));
 
     // One that was called, one that isn't there, and a vowel: each costs the turn, and nothing else.
     for (const char letter : {'t', 'z', 'e'}) {
-        while (table.play.question() != Question::kConsonant) {
+        while (table.question() != Question::kConsonant) {
             table.press(kF1);
             table.waitForQuestion();
         }
@@ -179,17 +170,17 @@ void testConsonant(const std::filesystem::path &tmp) {
 }
 
 void testVowel(const std::filesystem::path &tmp) {
-    const Stage stage(tmp / "game");
-    Table table(stage.data);
+    const Files files(tmp / "game");
+    Table table(files.data);
     table.begin();
     table.press(kF3);
-    CHECK(table.play.question() == Question::kMove); // it costs more than nothing
+    CHECK(table.question() == Question::kMove); // it costs more than nothing
     table.players[0].score = 600;
     table.press(kF3);
-    CHECK(table.waitForQuestion() == 32 && table.play.question() == Question::kVowel);
+    CHECK(table.waitForQuestion() == 32 && table.question() == Question::kVowel);
     CHECK(table.players[0].score == 350);
     table.press('t');
-    CHECK(table.play.question() == Question::kVowel); // only a vowel will do
+    CHECK(table.question() == Question::kVowel); // only a vowel will do
     table.press('i');
     table.waitForQuestion();
     CHECK(table.play.round().current() == 0 && table.players[0].score == 350);
@@ -202,32 +193,32 @@ void testVowel(const std::filesystem::path &tmp) {
 }
 
 void testTime(const std::filesystem::path &tmp) {
-    const Stage stage(tmp / "game");
-    Table table(stage.data);
+    const Files files(tmp / "game");
+    Table table(files.data);
     table.begin();
     table.sounds.clear();
     const uint64_t from = table.now;
     table.pass(9900);
-    CHECK(table.sounds == "........." && table.play.question() == Question::kMove);
+    CHECK(table.sounds == "........." && table.question() == Question::kMove);
     table.pass(200);
-    CHECK(table.sounds == "..........x" && table.play.question() == Question::kNone);
+    CHECK(table.sounds == "..........x" && table.question() == Question::kNone);
     table.waitForQuestion();
     CHECK(msToTicks(table.now - from) == 640 + 200 && table.play.round().current() == 1);
 
     // Looked at late, it has all happened, and at the same times.
-    Table late(stage.data);
+    Table late(files.data);
     late.begin();
     late.now = table.now;
-    late.play.update(late.now);
-    CHECK(late.play.round().current() == 1 && late.screen.surface().pixels == table.screen.surface().pixels);
+    late.pass(0);
+    CHECK(late.play.round().current() == 1 && late.shown().pixels == table.shown().pixels);
 }
 
 void testSolve(const std::filesystem::path &tmp) {
-    const Stage stage(tmp / "game");
-    Table table(stage.data);
+    const Files files(tmp / "game");
+    Table table(files.data);
     table.begin();
     table.press(kF5);
-    CHECK(table.waitForQuestion() == 128 && table.play.question() == Question::kAnswer);
+    CHECK(table.waitForQuestion() == 128 && table.question() == Question::kAnswer);
     table.type("totterits");
     table.press(key::kBackspace);
     table.press(key::kReturn);
@@ -243,37 +234,37 @@ void testSolve(const std::filesystem::path &tmp) {
     table.press('s');
     table.press(key::kReturn);
     table.waitForQuestion();
-    CHECK(table.play.over() && table.play.round().solved() && table.players[1].total == 200);
+    CHECK(table.over && table.play.round().solved() && table.players[1].total == 200);
     CHECK(table.sounds.substr(table.sounds.size() - 2) == "*-");
-    const Surface last = table.screen.surface();
+    const Surface last = table.shown();
     table.press(kF1);
     table.pass(60000);
-    CHECK(table.screen.surface().pixels == last.pixels && table.play.over());
+    CHECK(table.shown().pixels == last.pixels && table.over);
 
     // Half a minute to do it in.
     table.begin();
     table.press(kF5);
     table.waitForQuestion();
     table.pass(29900);
-    CHECK(table.play.question() == Question::kAnswer);
+    CHECK(table.question() == Question::kAnswer);
     table.pass(200);
-    CHECK(table.play.question() == Question::kNone && table.sounds.back() == 'x');
+    CHECK(table.question() == Question::kNone && table.sounds.back() == 'x');
     table.waitForQuestion();
     CHECK(table.play.round().current() == 1);
 }
 
 void testFreeSpin(const std::filesystem::path &tmp) {
-    const Stage stage(tmp / "game");
-    Table table(stage.data);
+    const Files files(tmp / "game");
+    Table table(files.data);
     table.begin();
     table.players[0].freeSpins = 1;
     table.pass(10100);
     table.waitForQuestion();
-    CHECK(table.play.question() == Question::kFreeSpin && table.play.round().current() == 0);
+    CHECK(table.question() == Question::kFreeSpin && table.play.round().current() == 0);
     // It waits as long as it takes.
     table.press('x');
     table.pass(100000);
-    CHECK(table.play.question() == Question::kFreeSpin);
+    CHECK(table.question() == Question::kFreeSpin);
     table.press('n');
     table.waitForQuestion();
     CHECK(table.players[0].freeSpins == 1 && table.play.round().current() == 1);
@@ -284,20 +275,20 @@ void testFreeSpin(const std::filesystem::path &tmp) {
     table.press('y');
     table.waitForQuestion();
     CHECK(table.players[1].freeSpins == 0 && table.play.round().current() == 1);
-    CHECK(table.play.question() == Question::kMove);
+    CHECK(table.question() == Question::kMove);
 }
 
 void testLeft(const std::filesystem::path &tmp) {
-    const Stage stage(tmp / "game");
-    Table table(stage.data);
-    stage.spinToSum(table);
+    const Files files(tmp / "game");
+    Table table(files.data);
+    files.spinToSum(table);
     for (const char letter : {'r', 's'}) {
         table.press(uint32_t(letter));
         table.waitForQuestion();
         // Whoever's turn it is, until the first player has a sum again.
-        while (table.play.question() != Question::kConsonant || table.play.round().current()) {
+        while (table.question() != Question::kConsonant || table.play.round().current()) {
             table.players[size_t(table.play.round().current())].freeSpins = 0;
-            table.press(table.play.question() == Question::kMove ? kF1 : 'e');
+            table.press(table.question() == Question::kMove ? kF1 : 'e');
             table.waitForQuestion();
         }
     }
@@ -306,36 +297,36 @@ void testLeft(const std::filesystem::path &tmp) {
     table.press('t');
     table.sounds.clear();
     table.waitForQuestion();
-    CHECK(table.sounds.ends_with("!!!!!") && table.play.question() == Question::kMove);
+    CHECK(table.sounds.ends_with("!!!!!") && table.question() == Question::kMove);
     table.press(kF1);
-    CHECK(table.play.question() == Question::kMove);
+    CHECK(table.question() == Question::kMove);
     // Who can't pay for one has only the answer to give.
     table.pass(10100);
-    CHECK(table.waitForQuestion() > 200 && table.play.question() == Question::kAnswer);
+    CHECK(table.waitForQuestion() > 200 && table.question() == Question::kAnswer);
     CHECK(table.play.round().current() == 1);
 }
 
 void testComputer(const std::filesystem::path &tmp) {
-    const Stage stage(tmp / "game");
+    const Files files(tmp / "game");
     // It plays by itself, and the same however often it's looked at.
     std::string sounds;
     std::vector<uint8_t> last;
     Players players;
     for (const uint64_t every : {uint64_t(5), uint64_t(3700)}) {
-        Table table(stage.data, {true, true, true});
+        Table table(files.data, {true, true, true});
         table.start(2);
         table.press(key::kSpace);
-        for (int i = 0; i < 500000 && !table.play.over(); ++i)
+        for (int i = 0; i < 500000 && !table.over; ++i)
             table.pass(every);
-        CHECK(table.play.over() && table.play.round().solved());
+        CHECK(table.over && table.play.round().solved());
         const int winner = table.play.round().current();
         CHECK(table.players[size_t(winner)].total >= kLeastWin);
         if (sounds.empty()) {
             sounds = table.sounds;
-            last = table.screen.surface().pixels;
+            last = table.shown().pixels;
             players = table.players;
         }
-        CHECK(table.sounds == sounds && table.screen.surface().pixels == last);
+        CHECK(table.sounds == sounds && table.shown().pixels == last);
         for (size_t seat = 0; seat < players.size(); ++seat)
             CHECK(table.players[seat].total == players[seat].total);
     }

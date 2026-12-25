@@ -21,8 +21,8 @@ namespace {
 
 const std::array<std::string, kBoardRows> kRows = {"   A         ", "         A   ", "   A-B'     ", "             "};
 
-struct Stage {
-    explicit Stage(const std::filesystem::path &folder) {
+struct Files {
+    explicit Files(const std::filesystem::path &folder) {
         test::makeWof(folder);
         CHECK(!data.open(folder));
     }
@@ -90,8 +90,8 @@ void testWrite() {
 }
 
 void testBoard(const std::filesystem::path &tmp) {
-    const Stage stage(tmp / "game");
-    Screen screen(stage.data);
+    const Files files(tmp / "game");
+    Screen screen(files.data);
     drawBoard(screen);
     // Hidden, shown from the start, and empty.
     CHECK(pixelAt(screen, 56 + 3 * 16, 28) == kYellow && pixelAt(screen, 56 + 3 * 16 + 6, 34) == kRed);
@@ -126,8 +126,8 @@ void testBoard(const std::filesystem::path &tmp) {
 }
 
 void testReveal(const std::filesystem::path &tmp) {
-    const Stage stage(tmp / "game");
-    Screen screen(stage.data);
+    const Files files(tmp / "game");
+    Screen screen(files.data);
     drawBoard(screen);
     const Steps called = screen.reveal(kRows, "A", Reveal::kCalled);
     // From the left: the two in column 3, for one walk of 19 steps, then column 9's after 25 more;
@@ -176,20 +176,20 @@ void testSpin(const std::filesystem::path &tmp) {
     }
     CHECK(spinTicks(0) == 3 && spinTicks(kSpinSteps - 1) == 14 && ticks == 501);
 
-    const Stage stage(tmp / "game");
-    Screen screen(stage.data);
+    const Files files(tmp / "game");
+    Screen screen(files.data);
     drawBoard(screen);
     screen.drawChecks();
     CHECK(pixelAt(screen, 0, 120) == kRed && pixelAt(screen, 1, 120) == kGreen && pixelAt(screen, 1, 121) == kRed);
     screen.introduceWheel(1);
-    CHECK(pixelAt(screen, 71, 195) == 0 && pixelAt(screen, 72, 122) == stage.data.wedges[1][0].pixels[0]);
+    CHECK(pixelAt(screen, 71, 195) == 0 && pixelAt(screen, 72, 122) == files.data.wedges[1][0].pixels[0]);
     const Surface before = screen.surface();
     Steps steps = screen.spin(1, 1);
     CHECK(steps.size() == size_t(kSpinSteps) && steps[0].sound == TuneId::kTick && !steps.back().sound);
     CHECK(ticksOf(steps) == ticks - spinTicks(0));
     run(steps);
     CHECK(screen.wheel() == 48 - 71 % 48 && pixelAt(screen, 0, 124) == screen.wheel() % 4);
-    CHECK(pixelAt(screen, 72, 122) == stage.data.wedges[1][size_t(wedgeAt(screen.wheel()))].pixels[0]);
+    CHECK(pixelAt(screen, 72, 122) == files.data.wedges[1][size_t(wedgeAt(screen.wheel()))].pixels[0]);
     // The next goes on from there, and she's as she was.
     run(screen.spin(1, 24));
     CHECK(screen.wheel() == 25);
@@ -198,8 +198,8 @@ void testSpin(const std::filesystem::path &tmp) {
 }
 
 void testScores(const std::filesystem::path &tmp) {
-    const Stage stage(tmp / "game");
-    Screen screen(stage.data);
+    const Files files(tmp / "game");
+    Screen screen(files.data);
     Players players = {Player{"ANN", false, 1200, 0, 2}, Player{"BO", false, 0, 34567, 0}, Player{"CY", true, 5, 1, 0}};
     screen.drawScores(players);
     const Surface before = screen.surface();
@@ -230,8 +230,8 @@ void testScores(const std::filesystem::path &tmp) {
 }
 
 void testWords(const std::filesystem::path &tmp) {
-    const Stage stage(tmp / "game");
-    Screen screen(stage.data);
+    const Files files(tmp / "game");
+    Screen screen(files.data);
     screen.say("ONE LINE");
     CHECK(pixelAt(screen, 96, 177) == kYellow && pixelAt(screen, 306, 196) == kYellow);
     CHECK(pixelAt(screen, 307, 196) == kBlack && pixelAt(screen, 96, 197) == kBlack);
@@ -269,9 +269,30 @@ void testWords(const std::filesystem::path &tmp) {
     CHECK(pixelAt(screen, 0, 179) == kYellow && pixelAt(screen, 319, 199) == kYellow);
 }
 
+void testLeaving(const std::filesystem::path &tmp) {
+    const Files files(tmp / "game");
+    Screen screen(files.data);
+    drawBoard(screen);
+    const Surface before = screen.surface();
+    screen.askToLeave();
+    CHECK(pixelAt(screen, 56, 28) == kYellow && pixelAt(screen, 261, 86) == kYellow);
+    CHECK(pixelAt(screen, 262, 86) == *draw::at(before, 262, 86));
+    // The board comes back without the hostess, who's drawn again as she moves.
+    screen.restoreBoard();
+    const Surface empty = screen.surface();
+    CHECK(empty.pixels != before.pixels);
+    for (int y = 0; y < before.h; ++y)
+        CHECK(std::equal(before.row(y) + 40, before.row(y) + before.w, empty.row(y) + 40));
+    // She leaves by the side she's on.
+    const Steps steps = screen.leaveBoard();
+    CHECK(ticksOf(steps) == 16);
+    run(steps);
+    CHECK(screen.surface().pixels == before.pixels);
+}
+
 void testAnswer(const std::filesystem::path &tmp) {
-    const Stage stage(tmp / "game");
-    Screen screen(stage.data);
+    const Files files(tmp / "game");
+    Screen screen(files.data);
     screen.drawAnswer(kRows, [](int column, int row) { return column != 9 || row != 1; });
     const Surface before = screen.surface();
     CHECK(pixelAt(screen, 96, 120) == kGreen && pixelAt(screen, 295, 120) == kBlack);
@@ -330,4 +351,5 @@ static const test::Suite kSuite("wof.unit.screen", {{"rounds", [](const std::fil
                                                     {"scores", testScores},
                                                     {"words", testWords},
                                                     {"solving", testAnswer},
+                                                    {"leaving", testLeaving},
                                                     {"steps", [](const std::filesystem::path &) { testSteps(); }}});

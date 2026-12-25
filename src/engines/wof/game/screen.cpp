@@ -22,6 +22,9 @@ constexpr size_t kTableHead = 0x6f6;
 constexpr size_t kTableColumns = 0x702;
 constexpr size_t kTimeWord = 0x8ef;
 constexpr size_t kWheelWord = 0x9f6;
+constexpr size_t kExitWords = 0x929;
+constexpr size_t kGoOnWords = 0x93a;
+constexpr size_t kAnyOtherKey = 0x94f;
 const std::array<std::vector<size_t>, kRounds> kWheelLines = {{
     {0xa0b, 0xa1e, 0xa2c, 0xa3a},
     {0xa47, 0xa5a, 0xa68},
@@ -220,6 +223,10 @@ void Screen::sayAtFoot(std::string_view first, std::string_view second) {
     write(_surface, 2, 197, second, kBlack, kWideSpaces);
 }
 
+void Screen::clearSaid() {
+    draw::fillRect(_surface, 96, 177, 211, 20, kBlack);
+}
+
 void Screen::answerQuestion(char letter, bool vowelAsked) {
     // The two questions' brackets are a letter apart (0x0452, 0x0969).
     write(_surface, vowelAsked ? 214 : 222, 190, std::string_view(&letter, 1), kBlack, kWideSpaces);
@@ -234,17 +241,11 @@ void Screen::mark(Choice choice) {
         {208, 187, 218, 197},
         {248, 187, 258, 197},
     }};
-    turnOver(kPlaces[size_t(choice) - 1]);
+    turnOver(_surface, kPlaces[size_t(choice) - 1]);
 }
 
 void Screen::markTotal(int player) {
-    turnOver({196, rowTop(player), 245, rowTop(player) + kBarHeight});
-}
-
-void Screen::turnOver(const Rect &part) {
-    for (int y = part.top; y < part.bottom; ++y)
-        for (int x = part.left; x < part.right; ++x)
-            *draw::at(_surface, x, y) ^= 3;
+    turnOver(_surface, {196, rowTop(player), 245, rowTop(player) + kBarHeight});
 }
 
 // The seconds left (0x2d34, 0x2da5).
@@ -340,6 +341,20 @@ void Screen::leave(Steps &steps, int from) {
     steps.push_back({[this] { _hostess.stand(_surface); }});
 }
 
+Steps Screen::leaveBoard() {
+    Steps steps;
+    leave(steps, _hostess.place());
+    return steps;
+}
+
+// End was pressed (0x2f7e).
+void Screen::askToLeave() {
+    draw::fillRect(_surface, 56, 28, 206, 59, kYellow);
+    write(_surface, 60, 50, word(kExitWords), kBlack, kNarrowSpaces);
+    write(_surface, 60, 64, word(kGoOnWords), kBlack, kNarrowSpaces);
+    write(_surface, 70, 72, word(kAnyOtherKey), kBlack, kNarrowSpaces);
+}
+
 Steps Screen::reveal(const std::array<std::string, kBoardRows> &rows, std::string_view letters, Reveal how) {
     Steps steps;
     const bool fromLeft = _hostess.place() == Hostess::kLeft;
@@ -380,7 +395,7 @@ Steps Screen::reveal(const std::array<std::string, kBoardRows> &rows, std::strin
                                  const Point at = square(column, row);
                                  _hostess.keepBehind(_surface, {at.x, at.y, at.x + kSquare - 1, at.y + kSquare - 1});
                              },
-                             64 - turning});
+                             64 - turning, std::nullopt, true});
         }
     }
     if (found || how != Reveal::kCalled)

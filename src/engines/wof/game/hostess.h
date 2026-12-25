@@ -47,6 +47,9 @@ public:
     /** Takes a part of the screen, where she isn't, as what's behind her now. */
     void keepBehind(const Surface &screen, const Rect &part);
 
+    /** Takes her off the screen, with anything else that's been drawn there, until she's next drawn. */
+    void goAway(Surface &screen) const;
+
     /** Draws her with her left at `place`, in steps of 4 pixels, in place of where she was. */
     void draw(Surface &screen, HostessPose pose, int place);
     /** Draws her with an arm out to the board, on the side she's on. */

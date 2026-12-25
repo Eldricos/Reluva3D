@@ -16,15 +16,18 @@ uint64_t ticksToMs(uint64_t ticks) {
     return (counts + audio::PCSpeaker::kClock - 1) / audio::PCSpeaker::kClock;
 }
 
-void StepPlayer::start(Steps steps, uint64_t at) {
+void StepPlayer::start(Steps steps, uint64_t at, std::function<bool()> isCut) {
     _steps = std::move(steps);
+    _isCut = std::move(isCut);
+    _cut = false;
     _next = 0;
     _at = at;
 }
 
 void StepPlayer::update(uint64_t now) {
     while (playing() && now >= _at) {
-        if (_next == _steps.size())
+        _cut = _next && _steps[_next - 1].mayEnd && _isCut && _isCut();
+        if (_cut || _next == _steps.size())
             return stop();
         const Step &step = _steps[_next++];
         step.draw();

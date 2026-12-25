@@ -13,6 +13,7 @@
 #include <set>
 #include <string>
 #include <utility>
+#include <vector>
 
 using namespace reluva;
 using namespace reluva::wof;
@@ -120,6 +121,34 @@ void testChance() {
     CHECK(chance.seed == 1 && chance.between(0, 100) == 41);
 }
 
+void testWinner() {
+    Players players;
+    CHECK(!winnerOf(players));
+    players[1].total = 200;
+    CHECK(winnerOf(players) == 1);
+    // Two with the most are a tie, but not two with less.
+    players[2].total = 200;
+    CHECK(!winnerOf(players));
+    players[0].total = 300;
+    CHECK(winnerOf(players) == 0);
+}
+
+void testChampions() {
+    const Champion back = champion(Player{"ANN", false, 0, 8600, 0, 2, 1400});
+    CHECK(back.name == "ANN" && back.visits == 3 && back.winnings == 10000);
+
+    std::vector<Champion> list;
+    CHECK(addChampion(list, {"BO", 1, 500}) && addChampion(list, {"CY", 1, 700}) && addChampion(list, {"DEE", 1, 500}));
+    // Before the one with as much.
+    CHECK(list[0].name == "CY" && list[1].name == "DEE" && list[2].name == "BO");
+    while (list.size() < kChampions)
+        CHECK(addChampion(list, {"E", 1, 600}));
+    CHECK(!addChampion(list, {"F", 1, 499}) && list.size() == kChampions && list.back().name == "BO");
+    // With as much as the last, they take their place.
+    CHECK(addChampion(list, {"G", 1, 500}) && list.size() == kChampions && list.back().name == "DEE");
+    CHECK(list[kChampions - 2].name == "G");
+}
+
 Program letterOrders() {
     Program program;
     program.vowels = "EAIOU";
@@ -224,6 +253,8 @@ static const test::Suite
            {{"letters", [](const std::filesystem::path &) { testLetters(); }},
             {"scores", [](const std::filesystem::path &) { testScores(); }},
             {"the answer", [](const std::filesystem::path &) { testAnswer(); }},
+            {"who wins", [](const std::filesystem::path &) { testWinner(); }},
+            {"champions", [](const std::filesystem::path &) { testChampions(); }},
             {"random numbers", [](const std::filesystem::path &) { testChance(); }},
             {"the computer's moves", [](const std::filesystem::path &) { testComputerMoves(); }},
             {"the computer's letters", [](const std::filesystem::path &) { testComputerLetters(); }}});

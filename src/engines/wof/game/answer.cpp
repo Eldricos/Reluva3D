@@ -5,13 +5,13 @@
 
 namespace reluva::wof {
 
-Answer::Answer(const Round &round) {
+Answer::Answer(const Letters &letters) {
     for (int row = 0; row < kBoardRows; ++row) {
         for (int column = 0; column < kBoardColumns; ++column) {
-            if (round.isShown(column, row))
+            if (letters.isShown(column, row))
                 continue;
             _gaps.push_back({column, row});
-            _letters += round.rows()[size_t(row)][size_t(column)];
+            _letters += letters.rows()[size_t(row)][size_t(column)];
         }
     }
 }

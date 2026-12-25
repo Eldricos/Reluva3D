@@ -13,6 +13,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 #include <span>
 #include <string>
 #include <utility>
@@ -77,6 +78,8 @@ struct Program {
     const Tune &tune(TuneId id) const { return tunes[size_t(id)]; }
     /** The text at an offset in `data`, up to its 0; empty outside it. */
     std::string text(size_t offset) const;
+    /** The same with `values` where it has a %c, %d, %ld or %s, in order. */
+    std::string text(size_t offset, std::initializer_list<std::string> values) const;
     /** Every text of the game's in `data`, with its offset. */
     std::vector<std::pair<size_t, std::string>> texts() const;
 };
