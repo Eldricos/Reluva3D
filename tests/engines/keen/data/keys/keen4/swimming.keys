@@ -1,0 +1,199 @@
+# The map's water: refused without the wetsuit, then swum in and out of with it, by keys chosen
+# at random; the original and Reluva go the same way with them.
+wait 5
+place 45 41
+press down
+wait 6
+answer enter enter
+release down
+wait 3
+place 52 54
+press left
+wait 6
+answer enter enter
+release left
+wait 3
+place 29 63
+wait 1
+tap ctrl
+wait 12
+place 68 24
+wait 46
+answer enter enter enter enter enter enter enter enter enter enter
+wait 43
+place 45 41
+ticks 4
+press down
+wait 16
+release down
+wait 1
+press left up
+wait 6
+release left up
+wait 1
+press right down
+wait 12
+release right down
+wait 3
+press left up
+wait 12
+release left up
+wait 3
+press up
+wait 20
+release up
+wait 1
+place 55 54
+ticks 3
+press down
+wait 21
+release down
+wait 4
+press right down
+wait 8
+release right down
+wait 2
+press right
+wait 9
+release right
+wait 2
+press up
+wait 5
+release up
+wait 2
+press up
+wait 22
+release up
+wait 4
+place 48 53
+ticks 3
+press right
+wait 16
+release right
+wait 4
+press left
+wait 8
+release left
+wait 1
+press right down
+wait 5
+release right down
+wait 1
+press down
+wait 11
+release down
+wait 3
+press left
+wait 16
+release left
+wait 4
+place 48 54
+ticks 3
+press right
+wait 21
+release right
+wait 2
+press up
+wait 10
+release up
+wait 3
+press up
+wait 7
+release up
+wait 1
+press right down
+wait 10
+release right down
+wait 3
+press left
+wait 28
+release left
+wait 4
+place 45 41
+ticks 4
+press down
+wait 24
+release down
+wait 4
+press left up
+wait 9
+release left up
+wait 1
+press right
+wait 9
+release right
+wait 1
+press left
+wait 10
+release left
+wait 1
+press up
+wait 18
+release up
+wait 3
+place 48 54
+ticks 5
+press right
+wait 15
+release right
+wait 3
+press right down
+wait 4
+release right down
+wait 3
+press left
+wait 8
+release left
+wait 4
+press left up
+wait 8
+release left up
+wait 2
+press left
+wait 26
+release left
+wait 2
+place 55 54
+ticks 3
+press down
+wait 6
+release down
+wait 2
+press right
+wait 5
+release right
+wait 1
+press up
+wait 9
+release up
+wait 2
+press up
+wait 12
+release up
+wait 2
+press up
+wait 18
+release up
+wait 1
+place 53 44
+ticks 3
+press up
+wait 24
+release up
+wait 1
+press left up
+wait 4
+release left up
+wait 4
+press left up
+wait 7
+release left up
+wait 2
+press up
+wait 5
+release up
+wait 4
+press down
+wait 27
+release down
+wait 4

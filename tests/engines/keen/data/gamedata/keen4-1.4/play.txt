@@ -23,3 +23,4 @@ level16: 43 steps, 87ef25319c410628caae092dade5ee55
 level17: 202 steps, a8dd68a6ab90709bbc34433048f29905
 map: 654 steps, d4edf79d902a4d625cba0182569744b9
 over: the game ended, 44 steps, c3ec69799c6ba5e623ffa8e328c3dfcb
+swimming: 737 steps, 2c89805357d4d3a043c89d88ab9b90b5
