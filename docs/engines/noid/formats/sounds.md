@@ -29,8 +29,7 @@ bit a sample, the highest bit of each byte first.
 
 ## Behaviour
 
-- **Which is heard:** screen n has song or tune n of 0 to 12 (`095b:0031`).
-  The title has the street's, the last scene the 13th *(from the code)*.
+- **Which is heard,** and when, is on [the sound's page](../systems/sound.md#music).
 - **A song** starts over a tick after its end.
 - **A tune** does too, and that tick is silent, as the end's own divisor is
   0 (`0cc8:016f`).
@@ -44,16 +43,16 @@ bit a sample, the highest bit of each byte first.
   sixth: DOSBox played effect 2 at about 16,800 bits a second set to 1,500
   cycles, 18,500 at 3,000 and 18,900 at 9,000 *(confirmed)*.
 
-| Effect | When | Confidence |
-|---|---|---|
-| 1 | The player is knocked down | from the code (`06d2:000b`) |
-| 2, 3 | Blown up, and as the smoke clears | from the code |
-| 4 | The phone's bomb, first | from the code (`086a:05e1`) |
-| 5 | Falling through a trap door | from the code |
-| 6 | A water balloon bursts | from the code |
+| Effect | When |
+|---|---|
+| 1 | The player is knocked down (`06d2:000b`) |
+| 2, 3 | Blown up, and as the smoke clears |
+| 4 | The phone's bomb, first (`086a:05e1`) |
+| 5 | Falling through a trap door |
+| 6 | A water balloon bursts |
 
 The laughs go in pairs, a mouth open and shut, when the Noid has caught the
-player (`02ba:0c36`) and on the phone *(from the code)*.
+player (`02ba:0c36`) and on the phone.
 
 ## In Reluva
 
@@ -61,6 +60,7 @@ player (`02ba:0c36`) and on the phone *(from the code)*.
   saves them.
 - The sampled ones play at 16,576 bits a second, the speed the game aims
   for.
+- In play, `noid::GameSound` plays them all ([sound.md](../systems/sound.md)).
 
 ## Sources and checks
 
@@ -71,6 +71,7 @@ player (`02ba:0c36`) and on the phone *(from the code)*.
   the songs write ([adlib-song.md](../../../common/audio/adlib-song.md#sources-and-checks)),
   and every note of the tunes
   ([pc-speaker.md](../../../common/audio/pc-speaker.md#sources-and-checks)).
-  Effect 2 was found in the recordings bit for bit, by its shape.
+  Each effect, and all eight laughs in their order, were found by their
+  shape in recordings of the game played, at the moments given here.
 - `noid.unit.pictures` tests the reader of the sampled sounds, and the
   `contents` step of `noid.gamedata` reads the game's.

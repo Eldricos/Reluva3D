@@ -4,6 +4,8 @@
 #include "engines/noid/game/console.h"
 
 #include "common/system.h"
+#include "engines/noid/game/game_sound.h"
+#include "engines/noid/game/pc_clock.h"
 
 #include <algorithm>
 #include <utility>
@@ -14,11 +16,6 @@ namespace {
 
 constexpr int64_t kMillisecond = 1000;
 constexpr int64_t kSecond = 1000000;
-
-// The PC's clock ticks each time its timer, at 1,193,182 Hz, has counted
-// 65,536: 18.2 times a second.
-constexpr int64_t kTimerHz = 1193182;
-constexpr int64_t kTimerCount = 65536;
 
 // A held key's repeats, as an AT's keyboard is set when it's switched on:
 // after half a second, 10.9 a second.
@@ -31,15 +28,6 @@ constexpr size_t kMostKeys = 15; // the BIOS keeps no more
 constexpr int64_t kShowEvery = 15 * kMillisecond;
 // Later than this, the time lost is let go rather than caught up with.
 constexpr int64_t kMostBehind = 250 * kMillisecond;
-
-int64_t tickAt(int64_t micros) {
-    return micros * kTimerHz / (kTimerCount * kSecond);
-}
-
-// When that tick comes, rounded up.
-int64_t timeOf(int64_t tick) {
-    return (tick * kTimerCount * kSecond + kTimerHz - 1) / kTimerHz;
-}
 
 } // namespace
 
@@ -93,6 +81,17 @@ std::optional<Command> commandOf(uint32_t key, uint16_t mods) {
         return Command::kHelp;
     case key::kEscape:
         return Command::kPause;
+    case key::kF1 + 2:
+        return Command::kMusic;
+    case key::kF1 + 3:
+        return Command::kTones;
+    case key::kF1 + 4:
+        return Command::kClipTunes;
+    case key::kF1 + 5:
+        return Command::kSamples;
+    case key::kF1 + 8:
+    case 's':
+        return Command::kAllSound;
     default:
         return Command::kOther;
     }
@@ -120,6 +119,8 @@ void Console::update() {
 }
 
 void Console::wait(int64_t micros) {
+    if (_sound)
+        _sound->pass(micros);
     _time += micros;
     const int64_t behind = now() - _time;
     if (behind > kMostBehind)
@@ -135,10 +136,10 @@ void Console::wait(int64_t micros) {
 }
 
 void Console::waitTicks(int ticks) {
-    const int64_t until = timeOf(_tick + ticks);
+    const int64_t until = timeOfTick(_tick + ticks);
     if (until > _time)
         wait(until - _time);
-    _tick = tickAt(_time);
+    _tick = ticksBy(_time);
 }
 
 KeyPress Console::takeKey() {

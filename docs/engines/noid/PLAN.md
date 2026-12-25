@@ -63,10 +63,11 @@ them or from anyone else's.
    out](systems/building.md#floor-29s-computer), and
    [the plane with its water balloons](systems/noids.md#the-plane-and-its-water-balloons).
    The run in the game-files test now wins a game.
-6. **Sound** (next). The songs by floor, effects, laughs, the phones' rings, and
-   the speaker's tunes for a PC without an AdLib, on the players there are
-   since phase 2. *Ends with:* it sounds as the original does in DOSBox.
-7. **The launcher.** The whole
+6. **Sound** (done, 2026-12-25). [The songs by floor, the effects, laughs
+   and tones, and the speaker's tunes for a PC without an
+   AdLib](systems/sound.md), at the pitches and times recorded from the
+   original.
+7. **The launcher** (next). The whole
    [checklist](../../launcher-integration.md#checklist); see
    [Launcher](#launcher).
 8. **Checked against the original.** The same run in Reluva and DOSBox,
@@ -86,7 +87,7 @@ test, and a step in the game-files test (`RELUVA_NOID`).
 | Frame rate | Not offered: the game steps 9.1 times a second (`fpsRestriction`) |
 | Manual pause | Offered, once checked with the music; the game's own (Esc) stays |
 | Game Controls | Every action, on key, mouse or controller. No controls menu of its own, so `kLauncherOnly` |
-| Options | Music on AdLib or the speaker, and the program's own switches worth keeping (its `SYZYGY` cheats as a developer setting) |
+| Options | Music on AdLib or the speaker (done), and the program's own switches worth keeping (its `SYZYGY` cheats as a developer setting) |
 | Documents | None known |
 
 ### Risks

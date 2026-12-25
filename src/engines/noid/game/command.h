@@ -22,6 +22,12 @@ enum class Command {
     kAvoider, ///< Rids the floor of Noids, with one of the player's Noid Avoiders.
     kHelp,
     kPause,
+    // What's heard, on and off:
+    kMusic,
+    kTones,     ///< The speaker's, but for a tune's.
+    kClipTunes, ///< Whether a tune's notes are cut short.
+    kSamples,   ///< The sampled sounds: effects and laughs.
+    kAllSound,  ///< Music, tones and samples.
     kQuit,
 };
 

@@ -16,6 +16,7 @@ reluva_add_engine(noid
         game/console.cpp
         game/fade.cpp
         game/game.cpp
+        game/game_sound.cpp
         game/noids.cpp
         game/player.cpp
         game/session.cpp
@@ -55,10 +56,11 @@ reluva_add_engine_tests(noid
         ${tests}/unit/pictures.cpp
         ${tests}/unit/program.cpp
         ${tests}/unit/screens.cpp
+        ${tests}/unit/sound.cpp
         ${tests}/engine.cpp
     TOPICS
         unit.detection unit.packed unit.pictures unit.program unit.pages unit.game unit.dangers unit.ending
-        unit.screens engine)
+        unit.screens unit.sound engine)
 
 # Its engine test with the game's own files (docs/engines/noid/TESTING.md).
 reluva_add_gamedata_test(noid

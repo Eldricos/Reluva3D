@@ -89,6 +89,7 @@ is on [the player's page](player.md#keys).
   (`0069:1907`): it comes and goes by a fade, and the game waits for a key.
   A phone's boxes do the same.
 - **Esc** stops the game until a key is pressed.
+- **F3 to F6, F9 and S** turn [the sound](sound.md#the-keys) on and off.
 - **Alt-X** leaves the game.
 
 Keys pressed while a floor loads are forgotten. The first pressed as a box
@@ -127,8 +128,7 @@ Each part is drawn again by itself as it changes, over the white marks that
 - The fades and waits last what they do in DOSBox at 3,000 cycles, on any
   PC. Loading takes no time, so nothing shows while it's done.
 - On the keypad, the digits type a figure with Num Lock or without.
-- Effects and laughs take as long as they'd be heard, but aren't yet
-  ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
+- What's heard with each screen is on [the sound's page](sound.md).
 
 ## Sources and checks
 

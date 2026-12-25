@@ -21,6 +21,8 @@ class System;
 
 namespace reluva::noid {
 
+class GameSound;
+
 /** What a key asks of the game; nothing for one its PC gives a program no sign of. */
 std::optional<Command> commandOf(uint32_t key, uint16_t mods);
 
@@ -47,6 +49,9 @@ public:
     /** Goes back to a screen of its own. */
     void showOwn() { _screen = &_own; }
 
+    /** What's told of each wait as it begins, which has to outlast them; null for nothing. */
+    void setSound(GameSound *sound) { _sound = sound; }
+
     /** Lets that much time pass, in microseconds, from the end of the last wait: not from now, so none adds up. */
     void wait(int64_t micros);
     /** The same until that many ticks of the PC's clock after this last returned, which is at once if they're over. */
@@ -71,6 +76,7 @@ private:
     System &_sys;
     Picture _own = Picture::blank(kScreenW, kScreenH);
     Picture *_screen = &_own;
+    GameSound *_sound = nullptr;
     Surface _surface;
     int64_t _time = 0;  ///< When the last wait ended, on the game's clock, in microseconds.
     int64_t _start = 0; ///< When that clock started, on the system's.

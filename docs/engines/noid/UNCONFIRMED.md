@@ -4,9 +4,8 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Read from the code, not seen running
 
-- **What each effect is for,** but for effect 2, which was heard
-  ([sounds.md](formats/sounds.md#behaviour)). The game stands still as long
-  as each lasts when it's played, as the films show. Hearing the others would
+- **F6, and how long the game waits in place of a sampled sound**
+  ([sound.md](systems/sound.md#the-keys)). A film with only those off would
   settle it.
 - **AdLib drums, bends and songs without percussion.** This game's songs
   have none, so only other games' could settle it
@@ -14,7 +13,11 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Seen running, not traced in the code
 
-None yet.
+- **How fast a stopped song's notes die away.** In DOSBox 0.74-3 they take
+  about twice as long as in Reluva. The game writes the same to the card's
+  chip in both, so it's the two emulated chips that differ; Reluva's,
+  [Nuked OPL3](../../common/audio/fm.md), is worked out from the real one's
+  die. A recording of a real AdLib would settle it.
 
 ## Inferred
 
@@ -38,6 +41,9 @@ None yet.
 
 ## Settled
 
+- **What each sampled effect is for** (2026-12-25): heard in films of the
+  original, each where the code plays it
+  ([sounds.md](formats/sounds.md#behaviour)).
 - **How often Noids come in** (2026-12-25): in films of the original with a
   known seed, the same Noids come at the same frames as in Reluva
   ([noids.md](systems/noids.md#sources-and-checks)).

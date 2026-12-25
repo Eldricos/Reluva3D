@@ -109,9 +109,9 @@ private:
     void enter(Host &host, bool another);
     void keep(Figure &figure) const;
     void lineUp(Figure &figure, bool level) const;
-    void draw();
+    void draw(Host &host);
     void drawMarks();
-    void climbScore();
+    void climbScore(Host &host);
     void showPossessions();
     void showBox(Host &host, const Picture &picture);
     void showBox(Host &host, const char *file);
@@ -151,10 +151,10 @@ private:
     void animate(Host &host, Noid &noid);
 
     // building.cpp
-    void drawDoors(Picture &screen, Picture &shown);
-    void unlock();
+    void drawDoors(Host &host, Picture &screen, Picture &shown);
+    void unlock(Host &host);
     bool lockedByCode(bool left, int storey) const;
-    void drawLock(Picture &shown);
+    void drawLock(Host &host, Picture &shown);
     Picture underKey(const Key &key);
     void drawKey(Picture &screen, const Key &key) const;
     void layKeys();
@@ -163,7 +163,7 @@ private:
     void openTrapDoors();
     void closeTrapDoors();
     void drawHoles();
-    void ring();
+    void ring(Host &host);
     bool answer(Host &host);
     Picture clue() const;
     void useComputer(Host &host);
@@ -176,7 +176,8 @@ private:
     Screens _screens;
     Status _status; // its score is the one shown, which climbs to the player's
     int _score = 0;
-    int _untilSecond = 0; // frames
+    bool _climbing = false; // it was behind in the last frame
+    int _untilSecond = 0;   // frames
     int _code = 0;
     int _floor = kStreet;
     int _highestFloor = 1;

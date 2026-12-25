@@ -148,8 +148,7 @@ void Game::obey(Host &host, Command command) {
     case Command::kPause:
         host.pause();
         break;
-    case Command::kOther:
-    case Command::kQuit:
+    default: // somebody else's
         break;
     }
 }
@@ -326,7 +325,7 @@ void Game::animate(Host &host) {
     if (p.animation == kTurningAway && p.step == 1)
         p.x -= kNudge;
     if (p.is(kUnlocking) && p.step == 18)
-        unlock();
+        unlock(host);
     if (p.is(kKnockedDown) && p.step == 1)
         host.effect(kKnockedDownEffect);
     if (p.is(kFalling) && p.step == 5)

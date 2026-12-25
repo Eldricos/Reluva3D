@@ -2,9 +2,11 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Avoid the Noid's MetaEngine: its releases, its files, and what the
-// launcher shows of it. It can't be played yet (docs/engines/noid/PLAN.md).
+// launcher shows of it.
 
+#include "audio/mixer.h"
 #include "common/bytes.h"
+#include "common/settings.h"
 #include "common/stream.h"
 #include "common/system.h"
 #include "common/verify.h"
@@ -27,6 +29,11 @@ constexpr const char *kGameId = "noid";
 constexpr const char *kProgram = "NOID.EXE";
 constexpr const char *kMusic = "MDIDF.BIN";
 constexpr int64_t kProgramSize = 106292; // version 1.1's
+
+// What plays the music, by its setting.
+constexpr const char *kMusicDevice = "music_device";
+constexpr const char *kOnAdLib = "adlib";
+constexpr const char *kOnSpeaker = "speaker";
 
 // By the program alone, so that a copy with other files missing is still
 // known, and Verify Game Files can name them.
@@ -109,7 +116,16 @@ public:
         Console console(_sys);
         if (Error e = console.open())
             return e;
-        Session(console, data, uint16_t(_sys.getMillis())).run();
+        audio::Mixer mixer(_sys.audioRate());
+        mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
+        const bool heard = !audio::startMixerOutput(_sys, mixer);
+        const auto device = _target.settings.find(kMusicDevice);
+        const bool onSpeaker = device != _target.settings.end() && device->second == kOnSpeaker;
+        Session(console, data, uint16_t(_sys.getMillis()), heard ? &mixer : nullptr,
+                onSpeaker ? MusicDevice::kSpeaker : MusicDevice::kAdLib)
+            .run();
+        if (heard)
+            _sys.stopAudio();
         return Error::success();
     }
 
@@ -154,6 +170,16 @@ public:
             return {};
         const bool known = !detectFromTable(id(), kVariants, dir).empty();
         return {"Avoid the Noid", "", known ? "1.1" : "", known ? "English" : ""};
+    }
+
+    std::vector<GameOption> engineOptions() const override {
+        return {{kMusicDevice,
+                 "Music Played On",
+                 "An AdLib card, or the PC's own speaker as on a PC without one. The game had both.",
+                 true,
+                 {{kOnAdLib, "AdLib"}, {kOnSpeaker, "PC Speaker"}},
+                 false,
+                 {}}};
     }
 
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {

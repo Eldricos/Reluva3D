@@ -25,6 +25,7 @@ constexpr int kTrapDoorW = 21; // where one gives way under the player
 
 constexpr int kLockFrames = 28; // from the right code to an open lock
 constexpr int kLockScore = 2500;
+constexpr int kLockPitch = 275; // Hz for each frame left
 constexpr int kDoorW = 16;
 constexpr int kDoorH = 53;
 
@@ -64,7 +65,7 @@ Ring ringOf(PhoneKind kind, bool second) {
 
 // A locked door is shown open while a Noid is in it, though it stops the
 // player all the same (068b:0001).
-void Game::drawDoors(Picture &screen, Picture &shown) {
+void Game::drawDoors(Host &host, Picture &screen, Picture &shown) {
     for (const bool left : {true, false}) {
         const auto &shut = left ? here().doors.shutLeft : here().doors.shutRight;
         for (size_t i = 0; i < size_t(kStoreys); ++i) {
@@ -84,7 +85,7 @@ void Game::drawDoors(Picture &screen, Picture &shown) {
                 drawTo(shown, picture);
             }
             if (lockedByCode(left, int(i) + 1))
-                drawLock(shown);
+                drawLock(host, shown);
             else
                 drawTo(screen, picture);
         }
@@ -95,15 +96,20 @@ bool Game::lockedByCode(bool left, int storey) const {
     return _lock.locked && left && _floor == kLockedDoorFloor && storey == kLockedDoorStorey;
 }
 
-// Its light flashes until it's open. Then it's a door like the others, still
-// shut (068b:01d8).
-void Game::drawLock(Picture &shown) {
+// Its light flashes until it's open, with a falling tone as it opens. Then
+// it's a door like the others, still shut (068b:01d8).
+void Game::drawLock(Host &host, Picture &shown) {
     const int y = _data.tables.doorY[size_t(kLockedDoorStorey - 1)];
     if (const Picture *p = _data.picture("BACKGR.XYZ", kLockedDoorPicture + _lock.picture))
         copyPicture(shown, *p, kDoorLeftX, y);
     _lock.picture ^= 1;
-    if (_lock.opening == 0 || --_lock.opening > 0)
+    if (_lock.opening == 0)
         return;
+    if (--_lock.opening > 0) {
+        host.tone(_lock.opening * kLockPitch);
+        return;
+    }
+    host.quiet();
     _lock.locked = false;
     _score += kLockScore;
     for (Picture *screen : {&shown, &_screens.hidden()})
@@ -111,13 +117,13 @@ void Game::drawLock(Picture &shown) {
 }
 
 // 068b:03ad.
-void Game::unlock() {
+void Game::unlock(Host &host) {
     Doors &doors = here().doors;
     (_player.facing == 1 ? doors.shutRight : doors.shutLeft)[size_t(_player.storey - 1)] = false;
     --_status.keys;
-    drawDoors(_screens.hidden(), _screens.shown());
-    drawDoors(_screens.clean(), _screens.shown());
-    drawDoors(_screens.shown(), _screens.shown());
+    drawDoors(host, _screens.hidden(), _screens.shown());
+    drawDoors(host, _screens.clean(), _screens.shown());
+    drawDoors(host, _screens.shown(), _screens.shown());
     showPossessions();
 }
 
@@ -229,7 +235,7 @@ void Game::drawHoles() {
 
 // The phones on the player's storey, which finish their ring once they've
 // left it (086a:000a).
-void Game::ring() {
+void Game::ring(Host &host) {
     for (size_t i = 0; i < here().phones.size(); ++i) {
         const Phone &phone = here().phones[i];
         Ringing &r = _ringing[i];
@@ -244,8 +250,10 @@ void Game::ring() {
             r.second = !r.second;
             r.count = -ring.pause;
             r.active = false;
+            host.quiet();
         } else if (r.count >= 0) {
             r.moved = !r.moved;
+            host.tone(1500 + int(phone.kind) * 100 + (r.moved ? 1000 : 0)); // 095b:0000
             picture = r.moved ? kPhoneRingingPicture : kPhonePicture;
         } else {
             continue;
@@ -365,9 +373,10 @@ void Game::win(Host &host) {
         _untilSecond = 0;
         _score += kSecondScore;
         tick();
-        climbScore();
+        climbScore(host);
         host.count();
     }
+    host.quiet();
     _screens.hidden() = _screens.clean() = _screens.shown();
     _status.lives = 0;
     _player.storey = kLost;

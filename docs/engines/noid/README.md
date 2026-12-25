@@ -1,15 +1,15 @@
 # The Avoid the Noid engine
 
 For Avoid the Noid, the pizza delivery game of 1989 for DOS, and no other
-game. It can be played from its title to its end, so far without sound. It
-runs on code of Reluva's own, not its own program.
+game. It can be played from its title to its end, with its sound. It runs on
+code of Reluva's own, not its own program.
 Engine id `noid`, in `src/engines/noid/`.
 
 ## Games
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| Avoid the Noid | `noid` | ShareData, 1989 | DOS | 1.1, EGA, English | Playable from the title to the end, without sound |
+| Avoid the Noid | `noid` | ShareData, 1989 | DOS | 1.1, EGA, English | Playable from the title to the end |
 
 Another release for DOS is taken as *unknown release*, by its files' names.
 A version 1.0 is listed by PixelatedArcade, and a box for CGA and Hercules
@@ -26,9 +26,9 @@ by Eli's Software Encyclopedia; neither has been seen here. The Commodore
 - **Starting it** shows the credits, the title and the Noid, then the game:
   the street, the building with its Noids, rockets, trap doors, keys, doors
   and phones, floor 29's computer, the roof with its plane, and the last
-  door. Sound is still to come
-  ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#not-yet-as-the-original)), and
-  what [PLAN.md](PLAN.md) has after it.
+  door, with the music on an AdLib or the PC's speaker.
+- **Still to come** is what [PLAN.md](PLAN.md) has next: the launcher's
+  controls, pause and other settings.
 
 ## Using it
 
@@ -40,7 +40,12 @@ copy the disk's files into a folder.
 arrows to walk and climb, **Space** to jump, **Insert** to roll, **Enter**
 to unlock a door or answer a phone, **R** to use a Noid Avoider, **F1** for
 its help, **Esc** to pause and **Alt-X** to leave. Floor 29's computer takes
-its code by the digits and **Enter**.
+its code by the digits and **Enter**. **S** turns all the sound off and on,
+**F3** the music and **F4** the tones
+([the others](systems/sound.md#the-keys)).
+
+**Music Played On,** in the game's settings, chooses an AdLib card or the
+PC's own speaker, which the game had other tunes for.
 
 **The data viewer** opens in `reluva-viewer`, not in the game: from its
 list, or as `reluva-viewer <folder>`. **Tab** switches between its pages:
@@ -71,6 +76,7 @@ list, or as `reluva-viewer <folder>`. **Tab** switches between its pages:
 | [systems/player.md](systems/player.md) | How the player moves, and from floor to floor |
 | [systems/noids.md](systems/noids.md) | The Noids, their rockets, their plane and Noid Avoiders |
 | [systems/building.md](systems/building.md) | Doors, keys, trap doors, phones, the computer, the clock, and a game's end, lost or won |
+| [systems/sound.md](systems/sound.md) | What's heard when: music, tones, sampled sounds, and the keys for them |
 | [PLAN.md](PLAN.md) | What's to be done, in what order, and what was decided |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
@@ -95,6 +101,7 @@ list, or as `reluva-viewer <folder>`. **Tab** switches between its pages:
 | `game/fade.cpp` | The fades |
 | `game/console.cpp` | The PC's screen, clock and keyboard, on Reluva's `System` |
 | `game/session.cpp` | From the title to leaving, on those |
+| `game/game_sound.cpp` | The AdLib and the PC's speaker, on Reluva's mixer |
 | `pages/` | The data viewer's pages (in `reluva-viewer`) |
 | `tools/` | `reluva-tool noid` commands (`reluva-tool help noid` lists them) |
 

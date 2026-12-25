@@ -142,8 +142,8 @@ low on the screen for up to 10 seconds, and then the title.
 - `noid::Game` does it, in `building.cpp`, and the clock and Game Over in
   `game.cpp`. Its `Host` shows what stops the game: `noid::Session` has the
   boxes, typing the code, the bomb's scene, the last door's and the waits.
-- **Not done yet:** the song as the last door opens
-  ([PLAN.md](../PLAN.md), phase 6).
+- What the phones, the lock and the last scene sound like is on
+  [the sound's page](sound.md).
 
 ## Sources and checks
 

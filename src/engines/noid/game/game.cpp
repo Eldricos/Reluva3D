@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <optional>
+#include <utility>
 
 namespace reluva::noid {
 
@@ -34,6 +35,7 @@ void Game::start(Host &host, int floor) {
     _floors = _data.tables.floors;
     _status = {};
     _score = 0;
+    _climbing = false;
     _untilSecond = kFramesASecond - 1;
     _highestFloor = 1;
     _jumpNext = _rollNext = false;
@@ -80,7 +82,7 @@ bool Game::step(Host &host) {
         leaveFloor(host);
     if (_status.lives <= 0)
         return false;
-    draw();
+    draw(host);
     return true;
 }
 
@@ -164,19 +166,19 @@ void Game::enter(Host &host, bool another) {
     }
     layKeys();
     drawFurniture(screen, _data, _floor);
-    drawDoors(screen, screen);
+    drawDoors(host, screen, screen);
     drawStatusBar(screen, _data, _status);
     drawScore(screen, _data, _status);
     _screens.clean() = screen;
-    host.arrive(screen);
+    host.arrive(screen, another ? std::optional(floorSong(_floor)) : std::nullopt);
     _screens.shown() = screen;
 }
 
 // 0069:0776.
-void Game::draw() {
+void Game::draw(Host &host) {
     openTrapDoors();
     drawHoles();
-    ring();
+    ring(host);
     lineUp(_player, false);
     for (Noid &noid : _noids)
         if (noid.here)
@@ -196,11 +198,11 @@ void Game::draw() {
     drawIf(false);
     drawHoles();
     drawFurniture(screen, _data, _floor);
-    drawDoors(screen, _screens.shown());
+    drawDoors(host, screen, _screens.shown());
     drawMarks();
     _screens.flip();
 
-    climbScore();
+    climbScore(host);
 
     // The screen hidden now is the one before last. Rid it of those on it (0069:0aab).
     const auto erase = [&](const Figure::Area &a) {
@@ -212,11 +214,16 @@ void Game::draw() {
             erase(noid.drawn);
 }
 
-// The score shown climbs to the player's (07b5:0001).
-void Game::climbScore() {
+// The score shown climbs to the player's, with a tone each time (07b5:0001).
+void Game::climbScore(Host &host) {
     const int behind = _score - _status.score;
-    if (behind == 0)
+    const bool climbed = std::exchange(_climbing, behind != 0);
+    if (behind == 0) {
+        if (climbed)
+            host.quiet();
         return;
+    }
+    host.tone(2700 + _status.score % 8 * 200);
     _status.score += std::min(behind, 9) + (behind > 100 ? 53 : 0);
     _screens.onAll([&](Picture &screen) { drawScore(screen, _data, _status); });
 }

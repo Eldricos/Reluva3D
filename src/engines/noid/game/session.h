@@ -10,6 +10,7 @@
 #include "engines/noid/game/console.h"
 #include "engines/noid/game/fade.h"
 #include "engines/noid/game/game.h"
+#include "engines/noid/game/game_sound.h"
 #include "engines/noid/game/host.h"
 
 #include <cstddef>
@@ -24,9 +25,15 @@ struct GameData;
 /** Runs the game on a console. */
 class Session : private Host {
 public:
-    /** Both have to outlast it. `seed` starts the game's random numbers, as the time of day did. */
-    Session(Console &console, const GameData &data, uint16_t seed)
-        : _console(console), _data(data), _game(data, seed) {}
+    /**
+     * All have to outlast it. `seed` starts the game's random numbers, as
+     * the time of day did. Without a mixer there's no sound.
+     */
+    Session(Console &console, const GameData &data, uint16_t seed, audio::Mixer *mixer = nullptr,
+            MusicDevice music = MusicDevice::kAdLib);
+    ~Session() override;
+    Session(const Session &) = delete;
+    Session &operator=(const Session &) = delete;
 
     /** Plays until the player leaves; if `floor` is given, without a title, from there. */
     void run(std::optional<int> floor = std::nullopt);
@@ -45,13 +52,15 @@ private:
     std::optional<Command> key() override;
     void dropKeys() override { _console.dropKeys(); }
     void pause() override;
+    void tone(int pitch) override { _sound.tone(pitch); }
+    void quiet() override { _sound.quiet(); }
     void effect(int n) override;
     void box(const Picture &picture) override;
     std::optional<int> accessCode(const Picture &picture) override;
     void bomb(int x, int y, int rounds) override;
     void avoider() override;
     bool lostPizza() override;
-    void arrive(const Picture &floor) override;
+    void arrive(const Picture &floor, std::optional<int> song) override;
     void deliver(const Picture &scene) override;
     void count() override;
     void gameOver(bool won) override;
@@ -67,6 +76,7 @@ private:
     Console &_console;
     const GameData &_data;
     Game _game;
+    GameSound _sound;
     bool _playing = false;
 };
 

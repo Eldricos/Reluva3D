@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include "audio/mixer.h"
 #include "common/events.h"
 #include "common/headless_system.h"
 #include "engines/noid/game/game.h"
@@ -149,6 +150,8 @@ public:
     std::optional<int> typed; ///< At the computer.
     int seconds = 0;          ///< Counted at the end.
     bool laughs = true;       ///< Once a pizza is lost.
+    int pitch = 0;            ///< The tone there is; 0 for none.
+    int song = -1;            ///< The last floor's that came with one.
 
     /** How often that was done. */
     int count(const std::string &what) const { return int(std::ranges::count(done, what)); }
@@ -162,6 +165,8 @@ public:
     }
     void dropKeys() override { keys.clear(); }
     void pause() override { done.emplace_back("pause"); }
+    void tone(int hz) override { pitch = hz; }
+    void quiet() override { pitch = 0; }
     void effect(int n) override { done.push_back("effect " + std::to_string(n)); }
     void box(const noid::Picture &picture) override {
         done.emplace_back("box");
@@ -173,7 +178,11 @@ public:
         done.emplace_back("lost");
         return laughs;
     }
-    void arrive(const noid::Picture &) override { done.emplace_back("arrive"); }
+    void arrive(const noid::Picture &, std::optional<int> n) override {
+        done.emplace_back("arrive");
+        if (n)
+            song = *n;
+    }
     std::optional<int> accessCode(const noid::Picture &) override {
         done.emplace_back("computer");
         return typed;
@@ -236,6 +245,18 @@ struct NoidPlay {
 /** A System with someone at its keyboard, who does as they were told at given times. */
 class NoidPlayer : public HeadlessSystem {
 public:
+    audio::Mixer *mixer = nullptr; ///< What's heard, all of it kept; null to do without.
+    std::vector<int16_t> heard;    ///< Left and right by turns.
+
+    void delayMillis(uint32_t ms) override {
+        HeadlessSystem::delayMillis(ms);
+        if (!mixer)
+            return;
+        const size_t had = heard.size();
+        heard.resize(size_t(getMillis()) * size_t(mixer->outputRate()) / 1000 * 2);
+        mixer->mix(heard.data() + had, int((heard.size() - had) / 2));
+    }
+
     /** Presses a key at `at` milliseconds, and lets it go after `held`. */
     void press(uint64_t at, uint32_t key, uint64_t held = 1) {
         add(at, EventType::kKeyDown, key);

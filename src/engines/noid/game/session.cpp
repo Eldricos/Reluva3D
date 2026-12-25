@@ -46,6 +46,15 @@ int middleY(const Picture &picture) {
 
 } // namespace
 
+Session::Session(Console &console, const GameData &data, uint16_t seed, audio::Mixer *mixer, MusicDevice music)
+    : _console(console), _data(data), _game(data, seed), _sound(mixer, data, music) {
+    _console.setSound(&_sound);
+}
+
+Session::~Session() {
+    _console.setSound(nullptr);
+}
+
 void Session::run(std::optional<int> floor) {
     if (floor)
         play(*floor);
@@ -86,6 +95,8 @@ bool Session::waitForKey(int seconds) {
 // Shows the credits, the title and the Noid over and over, until a key is
 // pressed at one of the last two (02ba:09e6). It's left for run().
 void Session::showTitle() {
+    if (_sound.musicOn())
+        _sound.play(kStreet);
     _console.screen() = Picture::blank(kScreenW, kScreenH);
     while (!_console.left()) {
         credits();
@@ -116,6 +127,7 @@ bool Session::title() {
 
 // 02ba:0c36. Keys pressed during the laughter are lost.
 void Session::laugh() {
+    _sound.quiet();
     const Picture quiet = fullScreen(_data.picture(kLaughFile, 0));
     Picture laughing = quiet;
     if (const Picture *p = _data.picture(kLaughFile, 1))
@@ -125,6 +137,7 @@ void Session::laugh() {
         _console.screen() = i % 2 ? laughing : quiet;
         hear(_data.laughs, i);
     }
+    _sound.quiet();
     _console.wait(kSecond / 2);
     _console.dropKeys();
 }
@@ -147,20 +160,22 @@ std::optional<Command> Session::key() {
     const Command command = _console.takeKey().command;
     if (command == Command::kQuit)
         _console.leave();
+    _sound.obey(command);
     return command;
 }
 
 void Session::pause() {
+    _sound.quiet();
+    _sound.holdMusic();
     _console.takeKey();
     _console.dropKeys();
+    _sound.resumeMusic();
     _console.waitTicks(kFrameTicks);
 }
 
-// Nothing is heard yet, but it takes as long as if it were
-// (docs/engines/noid/PLAN.md, phase 6).
 void Session::hear(const std::vector<SpeakerSound> &sounds, size_t n) {
-    const size_t bits = n < sounds.size() ? sounds[n].size() * 8 : 0;
-    _console.wait(int64_t(double(bits) * double(kSecond) / kSpeakerBitRate));
+    if (n < sounds.size())
+        _console.wait(_sound.sample(sounds[n]));
 }
 
 void Session::effect(int n) {
@@ -171,6 +186,7 @@ void Session::effect(int n) {
 // It stays until `wait` is over (0069:1907).
 template<typename Wait>
 void Session::showBox(const Picture &picture, int x, int y, Wait wait) {
+    _sound.quiet();
     _console.show(_game.screen());
     const Picture under = _console.screen();
     Picture over = under;
@@ -238,6 +254,8 @@ std::optional<int> Session::typeCode() {
 // The hand that takes the phone, and beside it the face of who's calling
 // (086a:05e1).
 void Session::bomb(int x, int y, int rounds) {
+    if (_sound.tonesOn())
+        _sound.quiet();
     constexpr int kFaceY = 50;
     const int faceX = x >= kScreenW / 2 ? 28 : 168;
     _console.show(_game.screen());
@@ -288,17 +306,20 @@ void Session::bomb(int x, int y, int rounds) {
     _console.waitTicks(9);
 }
 
-// 0069:1de8. A new note each hundredth of a second.
+// 0069:1de8. A new tone each hundredth of a second.
 void Session::avoider() {
     _console.show(_game.screen());
     for (int i = 0; i < 75; ++i) {
-        random::borlandRand(_game.random());
+        if (_sound.tonesOn())
+            _sound.tone(random::borlandRand(_game.random()) % 50 * 80);
         _console.wait(10 * kMillisecond);
     }
+    _sound.quiet();
 }
 
 bool Session::lostPizza() {
     _console.show(_game.screen());
+    _sound.holdMusic();
     _console.wait(kSecond);
     const bool laughs = !_console.hasKey();
     if (laughs)
@@ -307,8 +328,12 @@ bool Session::lostPizza() {
     return laughs;
 }
 
-void Session::arrive(const Picture &floor) {
+void Session::arrive(const Picture &floor, std::optional<int> song) {
     _console.show(_game.screen());
+    _sound.quiet();
+    if (song)
+        _sound.play(*song);
+    _sound.resumeMusic();
     fadeTo(floor);
     _console.dropKeys();
 }
@@ -324,6 +349,8 @@ void Session::deliver(const Picture &scene) {
             copyPicture(_console.screen(), *p, kDoorX, kDoorY);
         _console.waitTicks(kTicks[i]);
     }
+    if (_sound.musicOn())
+        _sound.play(kSongs - 1);
     fadeTo(scene);
 }
 

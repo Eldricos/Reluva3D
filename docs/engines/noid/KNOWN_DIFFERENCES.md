@@ -14,6 +14,10 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   faster PC the original's waits run short, and its fades are a quarter
   slower
   ([screens.md](systems/screens.md#time)).
+- **The AdLib or the speaker is a setting,** where the original looks for a
+  card, or goes by its command line. The rest of that command line, which
+  starts it with some of the sound off, isn't offered: the keys do the same
+  ([sound.md](systems/sound.md#the-keys)).
 - **Loading takes no time.** The original shows the title while it starts,
   and stops for up to a few seconds after the fade to each floor.
 - **Alt-X goes back to the launcher,** where the original goes back to DOS.
@@ -36,7 +40,6 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 The game can be played from its title to its end
 ([PLAN.md](PLAN.md) has what comes next):
 
-- **There's no sound,** nor the keys that choose it (F3 to F6, F9, S).
 - **No joystick** or controller, and the keys can't be changed.
 
 ## Additions outside the game

@@ -75,6 +75,10 @@ repository, as the game does.
   [noids.md](systems/noids.md#sources-and-checks)). When exactly a key
   reached the game isn't known, so each was tried at every frame around its
   time until what follows matched.
+- **Sound in play:** the same films, with what DOSBox played. The pictures
+  gave the time of each frame, and then the runs of steady pitch in both
+  were lined up. Sampled sounds were found by their shape
+  ([sound.md](systems/sound.md#sources-and-checks)).
 - **A rocket's hit:** the routine that decides it (`06d2:0a5a`) was run by
   itself in the Unicorn CPU emulator, on sprites placed at random, and its
   count compared with Reluva's.

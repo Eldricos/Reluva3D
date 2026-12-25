@@ -17,6 +17,7 @@ files):
 | `noid.unit.dangers` | Noids coming in, walking, leaping and pouncing; rockets, and how near they have to come; trap doors, keys and doors, each kind of phone, Noid Avoiders, the clock, and Game Over |
 | `noid.unit.ending` | The computer, with the right code and a wrong one; the last door's locks and winning; the roof's keys, its plane and its water balloons |
 | `noid.unit.screens` | The fades, the keyboard and clock, the title, the help, the pause and what else stops the game, typing the access code, and from the last door to the title, on a made-up game |
+| `noid.unit.sound` | Tones, sampled sounds and tunes on one speaker, songs on the AdLib, the keys that turn them off, what the rules ask for, and which song when |
 | `noid.unit.pages` | The data viewer's pages, by their keys, and the engine having a viewer |
 
 The songs and the speaker are shared code, tested by
@@ -44,9 +45,9 @@ RELUVA_NOID=/path/to/noid ctest --test-dir build -R '^noid\.gamedata' --output-o
 ### What the automated checks don't cover
 
 - How the launcher shows it, and the data viewer in its window.
-- How the sounds sound.
-- That it plays as the original does. That was compared by hand, with films
-  of DOSBox ([noids.md](systems/noids.md#sources-and-checks)).
+- That it plays and sounds as the original does. That was compared by hand,
+  with films of DOSBox ([noids.md](systems/noids.md#sources-and-checks),
+  [sound.md](systems/sound.md#sources-and-checks)).
 
 ### When the climb goes wrong
 
@@ -66,6 +67,9 @@ and go on from those.
       again, until a key.
 - [ ] On the street: walk, run, jump and roll, with each key.
 - [ ] F1 shows the help, Esc pauses, Alt-X goes back to the launcher.
+- [ ] Hear another song on each screen, the score climb, the phones ring and
+      the Noid laugh. Esc stops the music, and S all of it. The same with
+      *Music Played On* set to the PC's speaker.
 - [ ] Walk through a few floors, up and down, and see the score climb.
 - [ ] Take a key and unlock a door. Answer phones until one is a bomb.
 - [ ] Step on a trap door. Let a Noid and a rocket catch you. Use a Noid
@@ -94,3 +98,5 @@ and go on from those.
 | 2026-12-25 | 1.1 | Linux, in code | 48 games of 10 minutes with keys at random, from every screen, under the address and undefined-behaviour sanitizers: nothing found |
 | 2026-12-25 | 1.1 | Linux, in code | Against three more films of DOSBox 0.74-3, over 3 minutes: the computer, the roof with its keys, plane and water balloons, the last door, the last scene and its count ([building](systems/building.md#sources-and-checks), [noids](systems/noids.md#sources-and-checks)) |
 | 2026-12-25 | 1.1 | Linux, in code | 48 more such games, most from floors 28 to 30 and the roof, with keys and the access code handed out now and then; 9 of them won: nothing found |
+| 2026-12-25 | 1.1 | Linux, in code | Against 14 films of DOSBox 0.74-3 with their sound, over 8 minutes: tones, tunes, songs, effects and laughs, and F3, F4, F5, S and Esc ([sound](systems/sound.md#sources-and-checks)). Not checked: F6, or anything by ear |
+| 2026-12-25 | 1.1 | Linux, in code | 24 games of 5 minutes with keys at random and sound on, half on each device, under the same sanitizers: nothing found |
