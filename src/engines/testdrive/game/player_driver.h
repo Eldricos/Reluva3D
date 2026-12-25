@@ -6,20 +6,20 @@
 // A stage as it's played, by the player or as the demonstration. See
 // docs/engines/testdrive/systems/driving.md.
 
-#include "common/events.h"
 #include "common/types.h"
 #include "engines/testdrive/game/display.h"
 #include "engines/testdrive/game/driving.h"
 #include "engines/testdrive/game/driving_keys.h"
 #include "engines/testdrive/game/driving_screen.h"
 #include "engines/testdrive/game/game.h"
+#include "engines/testdrive/game/player_input.h"
 #include "engines/testdrive/game_data.h"
 
 #include <cstdint>
 
 namespace reluva::testdrive {
 
-/** Drives the stages by the player's keys. */
+/** Drives the stages by what the player does. */
 class PlayerDriver : public StageDriver {
 public:
     /** `display` and `data` have to outlive this. */
@@ -37,7 +37,8 @@ private:
     bool waitForTick();
     bool waitForStep();
     bool waitForKey();
-    void takeKey(const Event &event);
+    void takeInput(const Input &input);
+    Controls controls();
     void setPaused(bool isPaused);
 
     Display &_display;

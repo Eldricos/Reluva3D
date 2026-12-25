@@ -144,11 +144,12 @@ void testControllerScope(const std::filesystem::path &) {
     CHECK(scope.players == 1 && !scope.driving);
 }
 
-// The games that use pedals and a shifter say so: NFS and Midtown Madness 2,
-// and the testbed, which shows two players' devices to check them. Two
+// The games that use pedals and a shifter say so: NFS, Midtown Madness 2 and
+// Test Drive, and the testbed, which shows two players' devices to check them. Two
 // players: the testbed, and NFS III's split screen.
 void testDrivingGames(const std::filesystem::path &) {
-    const std::set<std::string> driving = {"age/mm2", "nfs/nfs2se", "nfs/nfs3", "testbed/testbed"};
+    const std::set<std::string> driving = {"age/mm2", "nfs/nfs2se", "nfs/nfs3", "testbed/testbed",
+                                           "testdrive/testdrive"};
     const std::set<std::string> twoPlayers = {"nfs/nfs3", "testbed/testbed"};
     for (const auto &[engineId, gameId] : metadata::games())
         if (const MetaEngine *engine = findEngine(engineId)) {

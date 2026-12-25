@@ -3,6 +3,9 @@
 
 #include "engines/testdrive/game/player_driver.h"
 
+#include <cstdlib>
+#include <optional>
+
 namespace reluva::testdrive {
 
 PlayerDriver::PlayerDriver(Display &display, const GameData &data)
@@ -16,6 +19,7 @@ Error PlayerDriver::drive(const StageStart &start, StageEnd &end) {
     if (Error err = _screen.start(start.car, _driving.state()))
         return err;
     _keys.releaseAll();
+    _display.input().setPlace(PlayerInput::Place::kDriving);
     setPaused(false);
     Sound &sound = _display.sound();
     sound.cut();
@@ -30,6 +34,7 @@ Error PlayerDriver::drive(const StageStart &start, StageEnd &end) {
         _screen.drawNote();
         waitForKey();
     }
+    _display.input().setPlace(PlayerInput::Place::kScreens);
     const DrivingState &state = _driving.state();
     end.stretches = state.place - Driving::kStart;
     end.steps = state.time;
@@ -45,7 +50,7 @@ StageEnd::Way PlayerDriver::driveOn() {
     while (waitForTick()) {
         while (_isPaused && waitForTick())
             ;
-        const bool isStep = _driving.tick(_keys.controls());
+        const bool isStep = _driving.tick(controls());
         _display.sound().follow(state);
         if (!isStep)
             continue;
@@ -85,6 +90,7 @@ bool PlayerDriver::changeCar() {
     _display.sound().startDriving(_driving.state());
     show();
     _keys.endStep();
+    _display.input().resetGear();
     setPaused(false);
     return !_display.isClosed();
 }
@@ -97,16 +103,14 @@ void PlayerDriver::show() {
 bool PlayerDriver::waitForTick() {
     if (!_display.waitForTick())
         return false;
-    Event event;
-    while (_display.nextEvent(event)) {
-        if (event.type == EventType::kFocusLost)
+    Input input;
+    while (_display.nextInput(input)) {
+        if (input.event.type == EventType::kFocusLost)
             _keys.releaseAll();
-        else if (event.type == EventType::kKeyUp)
-            _keys.release(event.key);
-        else if (event.type == EventType::kKeyDown && event.repeat)
-            _keys.repeat(event.key);
-        else if (event.type == EventType::kKeyDown)
-            takeKey(event);
+        else if (input.change == Input::Change::kReleased)
+            _keys.release(input.act);
+        else if (input.change == Input::Change::kPressed)
+            takeInput(input);
     }
     return !_display.isClosed();
 }
@@ -130,21 +134,41 @@ bool PlayerDriver::waitForKey() {
 
 // Any key ends a pause (0x5d47), and one that's typed does nothing else,
 // but for the sound's, which don't end it.
-void PlayerDriver::takeKey(const Event &event) {
-    if (event.key >= key::kLShift)
+void PlayerDriver::takeInput(const Input &input) {
+    if (input.act == Act::kNone && (input.event.type != EventType::kKeyDown || input.event.key >= key::kLShift))
         return;
-    const bool isSound = _display.takeSoundKey(event);
+    const bool isSound = _display.takeSound(input);
     if (isSound && _isPaused)
         return;
-    const bool isTyped = DrivingKeys::isTyped(event.key);
+    const bool isTyped = DrivingKeys::isTyped(input);
     _isKeyTyped = _isKeyTyped || (isTyped && !isSound);
-    if (!_isPaused && event.key == 'p') {
+    if (!_isPaused && input.act == Act::kPause) {
         setPaused(true);
         return;
     }
     if (!_isPaused || !isTyped)
-        _keys.press(event.key, (event.mods & keymod::kCtrl) != 0);
+        _keys.press(input);
     setPaused(false);
+}
+
+// A wheel is followed by steering to where it is, as far as the original's
+// steps go: by 230 to where the road goes, and by 115 past it.
+Controls PlayerDriver::controls() {
+    constexpr int kFurthest = 3776;
+    constexpr int kNear = 58; // half a step, so that it settles
+    const DrivingState &state = _driving.state();
+    if (state.demonstration)
+        return _keys.controls();
+    PlayerInput &input = _display.input();
+    int turn = 0;
+    if (const std::optional<float> wheel = input.wheel()) {
+        const int right = int(*wheel * float(kFurthest)) + state.steering; // it's below 0 to the right
+        turn = std::abs(right) < kNear ? 0 : right > 0 ? 1 : -1;
+    }
+    Controls controls = _keys.controls(turn);
+    controls.joystick = input.hasController();
+    controls.gear = input.gear(_driving.gears(), state.gear);
+    return controls;
 }
 
 void PlayerDriver::setPaused(bool isPaused) {

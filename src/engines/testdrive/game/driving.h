@@ -13,6 +13,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 
 namespace reluva::testdrive {
 
@@ -27,6 +28,8 @@ struct Controls {
     bool showLever = false;   ///< Has the gear lever stay in sight, or stops that.
     /** A key typed that does nothing here, as DOS gives it. In neutral it can still matter: see letClutchUp. */
     uint16_t strayKey = 0;
+    /** The gear a shifter is in, 0 for neutral, which the lever goes straight to. The original knew of none. */
+    std::optional<int> gear = {};
 };
 
 /** How a drive stands. */
@@ -153,6 +156,8 @@ public:
     /** One tick. The controls count only at a step, for which it returns true. A wrecked car's do nothing. */
     bool tick(const Controls &controls);
 
+    /** How many the car has, without neutral. */
+    int gears() const { return _car->gears; }
     const DrivingState &state() const { return _s; }
     /** Goes on from `state`, whose stage and places on the road have to be the program's. */
     void setState(const DrivingState &state) { _s = state; }
@@ -165,6 +170,8 @@ private:
     // The controls, the lever and the engine (driving.cpp).
     void work(const Controls &controls);
     void switchLever();
+    uint8_t leverPlaceInGear() const;
+    bool shiftTo(int gear);
     void letClutchUp(uint16_t strayKey);
     void moveLeverFrom(int direction, bool joystick);
     void steer(int way);

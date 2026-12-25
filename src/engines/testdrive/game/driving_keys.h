@@ -3,46 +3,46 @@
 
 #pragma once
 
-// The keyboard while driving: docs/engines/testdrive/systems/controls.md.
+// The player's controls while driving: docs/engines/testdrive/systems/controls.md.
 
 #include "engines/testdrive/game/driving.h"
+#include "engines/testdrive/game/player_input.h"
 
-#include <cstdint>
 #include <vector>
 
 namespace reluva::testdrive {
 
 /**
- * Makes a step's Controls of the keys. The original learns only of keys
- * typed; here a direction counts for as long as it's held, and any other
- * key for one step.
+ * Makes a step's Controls of what the player does. The original learns only
+ * of keys typed; here a direction counts for as long as it's held, as does
+ * the button that moves the gear lever, and anything else for one step.
  */
 class DrivingKeys {
 public:
-    /** A key (common/events.h) goes down, or up. A letter with Ctrl is one that does nothing here. */
-    ///@{
-    void press(uint32_t key, bool withControl = false);
-    void release(uint32_t key);
-    ///@}
-    /** A key is still down: this counts only for a direction held since before the drive. */
-    void repeat(uint32_t key);
-    /** All go up, and what was pressed is forgotten. */
+    /** An act begins, or a key with none goes down. A letter with Ctrl is one that does nothing here. */
+    void press(const Input &input);
+    /** An act ends. */
+    void release(Act act);
+    /** All end, and what was pressed is forgotten. */
     void releaseAll();
 
-    /** For the next step. A key counts even if it's gone up again since the last one. */
-    Controls controls() const;
+    /**
+     * For the next step. What was pressed counts even if it's over since the last one.
+     * @param turn Which way a wheel is to steer, right 1 and left -1, if nothing else does.
+     */
+    Controls controls(int turn = 0) const;
     /** That step is done. */
     void endStep();
 
     /** Whether the original would take it for a key typed, other than a direction. */
-    static bool isTyped(uint32_t key);
+    static bool isTyped(const Input &input);
 
 private:
-    int direction() const;
+    int direction(int turn) const;
 
-    std::vector<uint32_t> _held;  ///< The directions that are down.
-    std::vector<uint32_t> _count; ///< Those, and any that have been since the last step.
-    Controls _typed;              ///< By the last other key since then.
+    std::vector<Act> _held;  ///< The directions, and the lever's button, that are down.
+    std::vector<Act> _count; ///< Those, and any that have been since the last step.
+    Controls _typed;         ///< By the last other key since then.
 };
 
 } // namespace reluva::testdrive

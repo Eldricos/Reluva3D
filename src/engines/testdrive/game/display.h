@@ -3,7 +3,7 @@
 
 #pragma once
 
-// The game's window, the clock it goes by and the keys typed in it:
+// The game's window, the clock it goes by and what the player does in it:
 // docs/engines/testdrive/systems/screens.md.
 
 #include "audio/pc_speaker.h"
@@ -11,12 +11,15 @@
 #include "common/system.h"
 #include "common/types.h"
 #include "engines/testdrive/game/canvas.h"
+#include "engines/testdrive/game/player_input.h"
 #include "engines/testdrive/game/sound.h"
 #include "engines/testdrive/game_data.h"
 
 #include <cstdint>
 #include <deque>
 #include <functional>
+#include <map>
+#include <string>
 
 namespace reluva::testdrive {
 
@@ -28,6 +31,7 @@ constexpr DosKey kNone = 0;
 constexpr DosKey kBackspace = 0x08;
 constexpr DosKey kEnter = 0x0d;
 constexpr DosKey kEscape = 0x1b;
+constexpr DosKey kOther = 0x4700; ///< Home, which does what any key does.
 constexpr DosKey kUp = 0x4800;
 constexpr DosKey kLeft = 0x4b00;
 constexpr DosKey kRight = 0x4d00;
@@ -53,8 +57,12 @@ public:
     /** Is given what the speaker is, once a tick. */
     using Speaker = std::function<void(const audio::SpeakerTone &)>;
 
-    /** `system` and `data` have to outlive this. */
-    Display(System &system, const GameData &data, Speaker speaker = {});
+    /**
+     * `system` and `data` have to outlive this.
+     * @param settings The game's, for its controls.
+     */
+    Display(System &system, const GameData &data, Speaker speaker = {},
+            const std::map<std::string, std::string> &settings = {});
 
     /** Opens the window. */
     Error open();
@@ -62,6 +70,7 @@ public:
 
     Canvas &screen() { return _screen; }
     Sound &sound() { return _sound; }
+    PlayerInput &input() { return _input; }
 
     /** Starts a wait of so many ticks, 100 a second, in place of the one there was. */
     void startWait(int ticks) { _waitEnd = _tick + uint64_t(ticks); }
@@ -77,16 +86,17 @@ public:
     /** Whether keys come by the letters they make, as for typing a name, and none is lost to the next. */
     void setTyping(bool isTyping);
 
-    /** For a drive, which has its own way with keys: waits for the next tick. False once the game is closed. */
+    /** For a drive, which has its own way with input: waits for the next tick. False once the game is closed. */
     bool waitForTick();
-    /** The next thing that's happened, but for the game's closing; false if there's none. */
-    bool nextEvent(Event &event);
-    /** Ctrl-S and Ctrl-Q turn the sound on and off, everywhere. Whether it was one of them. */
-    bool takeSoundKey(const Event &event);
+    /** The next thing the player has done, but for closing the game; false if there's none. */
+    bool nextInput(Input &input);
+    /** Turns the sound on or off, if that's what it's for. Whether it was. */
+    bool takeSound(const Input &input);
 
 private:
     void takeKeys();
-    void takeKey(const Event &event);
+    void takeInput(const Input &input);
+    DosKey keyOf(const Input &input) const;
     void show();
 
     System &_system;
@@ -94,11 +104,13 @@ private:
     Canvas _screen;
     Sound _sound;
     Speaker _speaker;
+    PlayerInput _input;
     Surface _picture; ///< What's shown.
     uint64_t _tick = 0;
     uint64_t _start = 0;   ///< When the first tick was, by the system's clock.
     uint64_t _shownAt = 0; ///< The tick it was last shown at.
     uint64_t _waitEnd = 0;
+    uint64_t _polledAt = 0; ///< The tick the controllers were last looked at.
     std::deque<DosKey> _keys;
     bool _isTyping = false;
     bool _isPaused = false;

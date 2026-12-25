@@ -46,9 +46,8 @@ DosKey keyWithoutLetter(uint32_t key) {
     constexpr uint32_t kFunctions = 10; // DOS had no more
     if (key >= key::kF1 && key < key::kF1 + kFunctions)
         return DosKey(kFirstFunction + ((key - key::kF1) << 8));
-    constexpr DosKey kHome = 0x4700;
     if (key == key::kHome || key == key::kEnd || key == key::kPageUp || key == key::kPageDown)
-        return kHome;
+        return doskey::kOther;
     return doskey::kNone;
 }
 
@@ -69,8 +68,10 @@ DosKey dosKey(const Event &event, bool isTyping) {
 
 } // namespace
 
-Display::Display(System &system, const GameData &data, Speaker speaker)
-    : _system(system), _data(data), _screen(kWidth, kHeight), _sound(data), _speaker(std::move(speaker)) {
+Display::Display(System &system, const GameData &data, Speaker speaker,
+                 const std::map<std::string, std::string> &settings)
+    : _system(system), _data(data), _screen(kWidth, kHeight), _sound(data), _speaker(std::move(speaker)),
+      _input(settings) {
 }
 
 Error Display::open() {
@@ -132,6 +133,7 @@ void Display::dropKeys() {
 
 void Display::setTyping(bool isTyping) {
     _isTyping = isTyping;
+    _input.setTyping(isTyping);
     _system.setTextInput(isTyping);
 }
 
@@ -166,22 +168,34 @@ void Display::show() {
     _shownAt = _tick;
 }
 
-bool Display::nextEvent(Event &event) {
-    if (_isClosed || !_system.pollEvent(event))
-        return false;
-    _isClosed = event.type == EventType::kQuit || event.type == EventType::kReturnToLauncher;
-    return !_isClosed;
+bool Display::nextInput(Input &input) {
+    while (!_isClosed) {
+        if (_input.next(input))
+            return true;
+        Event event;
+        if (_system.pollEvent(event)) {
+            _isClosed = event.type == EventType::kQuit || event.type == EventType::kReturnToLauncher;
+            _input.take(event);
+        } else if (_polledAt != _tick) {
+            _polledAt = _tick;
+            GamepadState pad;
+            _input.poll(_system.readGamepad(pad) ? &pad : nullptr);
+        } else {
+            return false;
+        }
+    }
+    return false;
 }
 
 void Display::takeKeys() {
-    Event event;
-    while (nextEvent(event)) {
-        if (event.type == EventType::kKeyDown) {
-            takeKey(event);
-        } else if (event.type == EventType::kTextInput && _isTyping) {
-            for (const char *letter = event.text; *letter != 0; ++letter)
+    Input input;
+    while (nextInput(input)) {
+        if (input.event.type == EventType::kTextInput && _isTyping) {
+            for (const char *letter = input.event.text; *letter != 0; ++letter)
                 if (uint8_t(*letter) >= key::kSpace && uint8_t(*letter) < key::kDelete)
                     _keys.push_back(DosKey(*letter));
+        } else if (input.change != Input::Change::kReleased) {
+            takeInput(input);
         }
     }
     if (!_isPaused)
@@ -189,31 +203,59 @@ void Display::takeKeys() {
     // By 0x68df: time goes on meanwhile, so a wait is over sooner.
     _sound.setPaused(true);
     while (_isPaused && waitForTick())
-        while (nextEvent(event))
-            if (event.type == EventType::kKeyDown && !takeSoundKey(event) && dosKey(event, false) != doskey::kNone)
+        while (nextInput(input))
+            if (input.change == Input::Change::kPressed && !takeSound(input) &&
+                (input.act == Act::kPause || keyOf(input) != doskey::kNone))
                 _isPaused = false;
     _sound.setPaused(false);
 }
 
 // By 0x6852, which acts on some of the control keys itself. Ctrl+P is a
-// pause until the next key; Ctrl+J and Ctrl+K are for the joystick.
-void Display::takeKey(const Event &event) {
-    constexpr DosKey kPause = 0x10;
+// pause until the next key; Ctrl+J and Ctrl+K were for the joystick.
+void Display::takeInput(const Input &input) {
     constexpr DosKey kJoystick = 0x0a;
     constexpr DosKey kKeyboard = 0x0b;
-    if (takeSoundKey(event))
+    if (takeSound(input))
         return;
-    const DosKey key = dosKey(event, _isTyping);
-    if (key == kPause)
-        _isPaused = true;
-    else if (key != doskey::kNone && key != kJoystick && key != kKeyboard)
+    if (input.act == Act::kPause) {
+        _isPaused = _isPaused || input.change == Input::Change::kPressed;
+        return;
+    }
+    const DosKey key = keyOf(input);
+    if (key != doskey::kNone && key != kJoystick && key != kKeyboard)
         _keys.push_back(key);
 }
 
-bool Display::takeSoundKey(const Event &event) {
-    if ((event.mods & keymod::kCtrl) == 0 || (event.key != 's' && event.key != 'q'))
+DosKey Display::keyOf(const Input &input) const {
+    switch (input.act) {
+    case Act::kUp:
+        return doskey::kUp;
+    case Act::kDown:
+        return doskey::kDown;
+    case Act::kLeft:
+        return doskey::kLeft;
+    case Act::kRight:
+        return doskey::kRight;
+    case Act::kSelect:
+        return doskey::kEnter;
+    case Act::kBack:
+        return doskey::kEscape;
+    case Act::kYes:
+        return _isTyping ? doskey::kNone : DosKey('y');
+    case Act::kOther:
+        return doskey::kOther;
+    case Act::kNone:
+        return input.event.type == EventType::kKeyDown ? dosKey(input.event, _isTyping) : doskey::kNone;
+    default:
+        return doskey::kNone;
+    }
+}
+
+bool Display::takeSound(const Input &input) {
+    if (input.act != Act::kSoundOn && input.act != Act::kSoundOff)
         return false;
-    _sound.setOn(event.key == 's');
+    if (input.change == Input::Change::kPressed)
+        _sound.setOn(input.act == Act::kSoundOn);
     return true;
 }
 

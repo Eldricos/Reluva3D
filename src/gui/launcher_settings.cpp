@@ -333,7 +333,7 @@ void Launcher::drawControllerSettings(const std::string &section, const std::str
                 drawSetting(section, engineId, auxiliary);
             }
             if (ImGui::TreeNode(labels.transmission.c_str())) {
-                if (player != 0 || (engineId != "age" && engineId != "nfs"))
+                if (player != 0 || (engineId != "age" && engineId != "nfs" && engineId != "testdrive"))
                     ImGui::TextWrapped(
                         "Shared profile only: this player/engine does not yet consume transmission settings.");
                 GameOption mode{settings::kTransmissionMode[player],

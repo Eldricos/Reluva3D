@@ -28,6 +28,7 @@ reluva_add_engine(testdrive
         game/leaving_car.cpp
         game/name_entry.cpp
         game/player_driver.cpp
+        game/player_input.cpp
         game/road_picture.cpp
         game/road_sight.cpp
         game/score_screens.cpp
@@ -66,13 +67,14 @@ reluva_add_engine_tests(testdrive
         ${tests}/unit/drawing.cpp
         ${tests}/unit/driving.cpp
         ${tests}/unit/formats.cpp
+        ${tests}/unit/input.cpp
         ${tests}/unit/playing.cpp
         ${tests}/unit/program.cpp
         ${tests}/unit/screens.cpp
         ${tests}/unit/sound.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.drawing unit.driving unit.formats unit.playing unit.program unit.screens unit.sound
+        unit.detection unit.drawing unit.driving unit.formats unit.input unit.playing unit.program unit.screens unit.sound
         engine)
 
 # Its engine test with the game's own files (docs/engines/testdrive/TESTING.md).

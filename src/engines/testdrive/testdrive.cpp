@@ -13,10 +13,13 @@
 #include "engines/testdrive/game/display.h"
 #include "engines/testdrive/game/game.h"
 #include "engines/testdrive/game/player_driver.h"
+#include "engines/testdrive/game/player_input.h"
 #include "engines/testdrive/game_data.h"
 #include "engines/testdrive/game_files.h"
 
+#include <map>
 #include <memory>
+#include <string>
 
 namespace reluva::testdrive {
 
@@ -52,7 +55,7 @@ const std::vector<GameVariant> kFallback = {
 class TestdriveEngine : public Engine {
 public:
     TestdriveEngine(System &system, const GameTarget &target)
-        : _system(system), _dir(target.path), _saves(target.savePath),
+        : _system(system), _dir(target.path), _saves(target.savePath), _settings(target.settings),
           _volume(settings::volume(target.settings, settings::kMasterVolume)) {}
 
     Error run() override {
@@ -65,7 +68,7 @@ public:
         mixer.setMasterVolume(_volume);
         mixer.playOutput(speaker, audio::SoundType::kEffects);
         const bool isHeard = !audio::startMixerOutput(_system, mixer);
-        Display display(_system, data, [&](const audio::SpeakerTone &tone) { speaker->step(tone); });
+        Display display(_system, data, [&](const audio::SpeakerTone &tone) { speaker->step(tone); }, _settings);
         PlayerDriver driver(display, data);
         const Error err = Game(display, data, driver, _saves).run();
         if (isHeard)
@@ -77,6 +80,7 @@ private:
     System &_system;
     std::filesystem::path _dir;
     std::filesystem::path _saves; ///< Where the scores are kept.
+    std::map<std::string, std::string> _settings;
     int _volume;
 };
 
@@ -121,9 +125,17 @@ public:
         if (gameId != kGameId)
             return caps;
         caps.resumeRestriction = "The game has no saved games.";
-        caps.pauseRestriction = "Not offered yet. The game's own P key pauses it.";
         caps.fpsRestriction = "The game draws 12.5 pictures a second, as many as its driving has steps.";
+        caps.actionBindings = true;
+        caps.nativeControls = NativeControls::kLauncherOnly;
+        caps.joystickEventMode = JoystickEventMode::kRaw;
+        caps.manualPause = true;
+        caps.drivingControls = true;
         return caps;
+    }
+
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        return gameId == kGameId ? PlayerInput::actions() : std::vector<InputAction>{};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

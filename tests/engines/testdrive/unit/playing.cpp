@@ -9,6 +9,7 @@
 #include "engines/testdrive/game/driving_keys.h"
 #include "engines/testdrive/game/game.h"
 #include "engines/testdrive/game/player_driver.h"
+#include "engines/testdrive/game/player_input.h"
 #include "engines/testdrive/game_data.h"
 #include "tests/engines/testdrive/install.h"
 #include "tests/support/test.h"
@@ -28,14 +29,41 @@ using namespace reluva::testdrive;
 
 namespace {
 
-void testDirections() {
+/** Keys as they go down and up, and what a step's controls are of them. */
+struct Keyboard {
+    Keyboard() { input.setPlace(PlayerInput::Place::kDriving); }
+    void send(EventType type, uint32_t key, bool isRepeat = false) {
+        Event event{type};
+        event.key = key;
+        event.repeat = isRepeat;
+        input.take(event);
+        Input next;
+        while (input.next(next)) {
+            isTyped = DrivingKeys::isTyped(next);
+            if (next.change == Input::Change::kPressed)
+                keys.press(next);
+            else if (next.change == Input::Change::kReleased)
+                keys.release(next.act);
+        }
+    }
+    void press(uint32_t key) { send(EventType::kKeyDown, key); }
+    void repeat(uint32_t key) { send(EventType::kKeyDown, key, true); }
+    void release(uint32_t key) { send(EventType::kKeyUp, key); }
+
+    PlayerInput input;
     DrivingKeys keys;
+    bool isTyped = false; ///< Whether the last was a key typed.
+};
+
+void testDirections() {
+    Keyboard board;
+    DrivingKeys &keys = board.keys;
     CHECK(keys.controls().direction == 0 && !keys.controls().button);
     const auto together = [](std::initializer_list<uint32_t> held) {
-        DrivingKeys all;
+        Keyboard all;
         for (const uint32_t key : held)
             all.press(key);
-        return all.controls().direction;
+        return all.keys.controls().direction;
     };
     CHECK(together({key::kUp}) == 1 && together({key::kUp, key::kRight}) == 2 && together({key::kRight}) == 3);
     CHECK(together({key::kDown, key::kRight}) == 4 && together({key::kDown}) == 5);
@@ -44,52 +72,67 @@ void testDirections() {
     CHECK(together({key::kHome}) == 8 && together({key::kPageUp}) == 2 && together({key::kPageDown}) == 4);
     CHECK(together({key::kEnd}) == 6 && together({key::kKp0 + 9}) == 2 && together({key::kKp0 + 5}) == 0);
     // It counts while it's held, and once if it wasn't at any step.
-    keys.press(key::kUp);
+    board.press(key::kUp);
     keys.endStep();
     CHECK(keys.controls().direction == 1);
-    keys.release(key::kUp);
+    board.release(key::kUp);
     CHECK(keys.controls().direction == 1);
     keys.endStep();
     CHECK(keys.controls().direction == 0);
-    keys.press(key::kDown);
+    board.press(key::kDown);
     keys.releaseAll();
     CHECK(keys.controls().direction == 0);
-    // One held since before the drive is heard of by its repeats.
-    keys.repeat('a');
-    CHECK(!keys.controls().button);
-    keys.repeat(key::kUp);
-    keys.repeat(key::kUp);
-    keys.release(key::kUp);
+    // Two keys for the same: it's over once both are up.
+    board.press(key::kUp);
+    board.press(key::kKp0 + 8);
+    board.release(key::kUp);
+    keys.endStep();
+    CHECK(keys.controls().direction == 1);
+    board.release(key::kKp0 + 8);
     keys.endStep();
     CHECK(keys.controls().direction == 0);
-    keys.repeat(key::kUp);
+    // One held since before the drive is heard of by its repeats.
+    board.repeat('a');
+    CHECK(!keys.controls().button);
+    board.repeat(key::kUp);
+    board.repeat(key::kUp);
+    board.release(key::kUp);
+    keys.endStep();
+    CHECK(keys.controls().direction == 0);
+    board.repeat(key::kUp);
     CHECK(keys.controls().direction == 1);
 }
 
 void testOtherKeys() {
-    DrivingKeys keys;
+    Keyboard board;
+    DrivingKeys &keys = board.keys;
     const auto typed = [&](uint32_t key) {
-        keys.press(key);
+        board.press(key);
         const Controls controls = keys.controls();
         keys.endStep();
         return controls;
     };
     // A gear key counts for one step, and for that one the throttle doesn't.
-    keys.press(key::kUp);
+    board.press(key::kUp);
     CHECK(typed('z').direction == 5);
     CHECK(keys.controls().direction == 1 && !keys.controls().button);
     keys.releaseAll();
     CHECK(typed('a').button && typed('a').direction == 1 && typed('a').strayKey == 0);
+    // The numbers do as the pad's directions, but that a gear up or down is only that.
     for (const auto &[key, direction] :
-         {std::pair('8', 1), {'9', 2}, {'6', 3}, {'3', 4}, {'2', 5}, {'1', 6}, {'4', 7}, {'7', 8}, {'5', 0}})
+         {std::pair('7', 1), {'8', 1}, {'9', 1}, {'4', 7}, {'5', 0}, {'6', 3}, {'1', 5}, {'2', 5}, {'3', 5}})
         CHECK(typed(uint32_t(key)).direction == direction && typed(uint32_t(key)).button);
     CHECK(typed('d').showLever && typed('o').switchLever && !typed('o').showLever && typed(key::kEscape).leave);
     // What does nothing goes on as DOS has it, by where it is on the keyboard.
     CHECK(typed('q').strayKey == 0x1071 && typed(key::kReturn).strayKey == 0x1c0d);
     CHECK(typed(key::kSpace).strayKey == 0x3920 && typed('/').strayKey == 0x352f && typed('-').strayKey == 0x0c2d);
     CHECK(typed(key::kF1).strayKey == 0 && typed(key::kKpEnter).strayKey == 0);
-    CHECK(DrivingKeys::isTyped('q') && DrivingKeys::isTyped(key::kKpEnter) && !DrivingKeys::isTyped(key::kF1));
-    CHECK(!DrivingKeys::isTyped(key::kUp) && !DrivingKeys::isTyped(key::kKp0) && !DrivingKeys::isTyped(key::kLShift));
+    const auto counts = [&](uint32_t key) {
+        board.press(key);
+        return board.isTyped;
+    };
+    CHECK(counts('q') && counts('a') && counts(key::kKpEnter) && !counts(key::kF1));
+    CHECK(!counts(key::kUp) && !counts(key::kKp0) && !counts(key::kLShift));
 }
 
 /** Asks what to do each time a picture is shown; closes the game after more of them than any test needs. */

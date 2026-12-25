@@ -170,12 +170,29 @@ uint8_t Driving::nextRandom() {
 // By 0x3bcb: the lever's place is the first with the gear it's in, or the last of all.
 void Driving::switchLever() {
     _s.leverByPlace = !_s.leverByPlace;
-    if (!_s.leverByPlace)
-        return;
-    _s.leverPlace = 1;
-    if (_s.gear != 0)
-        _s.leverPlace = uint8_t(std::min(size_t(std::ranges::find(_car->gearAt, _s.gear) - _car->gearAt.begin()),
-                                         CarFigures::kLeverPlaces - 1));
+    if (_s.leverByPlace)
+        _s.leverPlace = leverPlaceInGear();
+}
+
+uint8_t Driving::leverPlaceInGear() const {
+    if (_s.gear == 0)
+        return 1;
+    return uint8_t(std::min(size_t(std::ranges::find(_car->gearAt, _s.gear) - _car->gearAt.begin()),
+                            CarFigures::kLeverPlaces - 1));
+}
+
+// Ours. The lever can turn back on its way, as a shifter goes through
+// neutral from one gear to another. Returns whether there was a change.
+bool Driving::shiftTo(int gear) {
+    if (gear == _s.gear || gear < 0 || gear > _car->gears || _s.outcome != Outcome::kDriving || _s.demonstration)
+        return false;
+    _s.gear = gear;
+    _s.leverPlace = leverPlaceInGear();
+    _s.leverTo = _car->leverInGear[size_t(gear)];
+    _s.leverMoving = true;
+    _s.clutchDown = true;
+    _s.leverInSightFor = kLeverInSight;
+    return true;
 }
 
 // By 0x3c10 to 0x3d7d.
@@ -198,7 +215,9 @@ void Driving::work(const Controls &controls) {
 
     int wheel = 0;
     int pedal = 0;
-    if (button) {
+    if (controls.gear && shiftTo(*controls.gear)) {
+        _s.leverHeld = false;
+    } else if (button) {
         _s.clutchDown = true;
         _s.leverMoved = true;
         _s.leverInSightFor = kLeverInSight;

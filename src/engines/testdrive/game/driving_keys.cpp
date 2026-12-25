@@ -7,49 +7,11 @@
 
 #include <algorithm>
 #include <array>
-#include <optional>
 #include <string_view>
 
 namespace reluva::testdrive {
 
 namespace {
-
-/** Which way a key steers and drives. */
-struct Way {
-    int right; ///< Or left, below 0.
-    int forwards;
-};
-
-std::optional<Way> wayOf(uint32_t key) {
-    switch (key) {
-    case key::kUp:
-    case key::kKp0 + 8:
-        return Way{0, 1};
-    case key::kPageUp:
-    case key::kKp0 + 9:
-        return Way{1, 1};
-    case key::kRight:
-    case key::kKp0 + 6:
-        return Way{1, 0};
-    case key::kPageDown:
-    case key::kKp0 + 3:
-        return Way{1, -1};
-    case key::kDown:
-    case key::kKp0 + 2:
-        return Way{0, -1};
-    case key::kEnd:
-    case key::kKp0 + 1:
-        return Way{-1, -1};
-    case key::kLeft:
-    case key::kKp0 + 4:
-        return Way{-1, 0};
-    case key::kHome:
-    case key::kKp0 + 7:
-        return Way{-1, 1};
-    default:
-        return {};
-    }
-}
 
 // What DOS says of a key without Shift, for those the game has no use for:
 // where it is on an American keyboard, and its letter.
@@ -75,46 +37,56 @@ uint16_t dosKey(uint32_t key) {
 
 } // namespace
 
-void DrivingKeys::press(uint32_t key, bool withControl) {
+void DrivingKeys::press(const Input &input) {
     constexpr std::array kDigitDirections = {0, 6, 5, 4, 7, 0, 3, 8, 1, 2}; // DS:0x63c4
     constexpr int kUpAGear = 1;
     constexpr int kDownAGear = 5;
-    if (wayOf(key)) {
-        _held.push_back(key);
-        _count.push_back(key);
+    if (isDirection(input.act) || input.act == Act::kGearLever) {
+        std::erase(_held, input.act);
+        _held.push_back(input.act);
+        _count.push_back(input.act);
         return;
     }
-    if (!isTyped(key))
+    if (!isTyped(input))
         return;
+    const uint32_t key = input.event.key;
+    const bool withControl = (input.event.mods & keymod::kCtrl) != 0;
     _typed = {};
-    if (withControl && key >= 'a' && key <= 'z') {
-        constexpr uint16_t kControl = 0xff1f;
-        _typed.strayKey = dosKey(key) & kControl;
-        return;
-    }
-    if (key == key::kEscape)
-        _typed.leave = true;
-    else if (key == 'a')
+    switch (input.act) {
+    case Act::kGearUp:
         _typed = {.direction = kUpAGear, .button = true};
-    else if (key == 'z')
+        return;
+    case Act::kGearDown:
         _typed = {.direction = kDownAGear, .button = true};
-    else if (key >= '0' && key <= '9')
-        _typed = {.direction = kDigitDirections[key - '0'], .button = true};
-    else if (key == 'd')
+        return;
+    case Act::kLeave:
+        _typed.leave = true;
+        break;
+    case Act::kShowLever:
         _typed.showLever = true;
-    else if (key == 'o')
+        break;
+    case Act::kSwitchLever:
         _typed.switchLever = true;
-    if (!_typed.button && key < key::kDelete)
+        break;
+    case Act::kNone:
+        // The numbers that aren't a gear up or down push the lever sideways, or only the clutch.
+        if (!withControl && key >= '0' && key <= '9') {
+            _typed = {.direction = kDigitDirections[key - '0'], .button = true};
+            return;
+        }
+        break;
+    default:
+        break;
+    }
+    if (key < key::kDelete)
         _typed.strayKey = dosKey(key);
+    constexpr uint16_t kControl = 0xff1f;
+    if (withControl && key >= 'a' && key <= 'z')
+        _typed.strayKey &= kControl;
 }
 
-void DrivingKeys::repeat(uint32_t key) {
-    if (wayOf(key) && std::ranges::find(_held, key) == _held.end())
-        press(key);
-}
-
-void DrivingKeys::release(uint32_t key) {
-    std::erase(_held, key);
+void DrivingKeys::release(Act act) {
+    std::erase(_held, act);
 }
 
 void DrivingKeys::releaseAll() {
@@ -122,10 +94,12 @@ void DrivingKeys::releaseAll() {
     endStep();
 }
 
-Controls DrivingKeys::controls() const {
+Controls DrivingKeys::controls(int turn) const {
     Controls controls = _typed;
-    if (!controls.button)
-        controls.direction = direction();
+    if (controls.button)
+        return controls;
+    controls.button = std::ranges::find(_count, Act::kGearLever) != _count.end();
+    controls.direction = direction(controls.button ? 0 : turn);
     return controls;
 }
 
@@ -134,20 +108,20 @@ void DrivingKeys::endStep() {
     _typed = {};
 }
 
-bool DrivingKeys::isTyped(uint32_t key) {
-    return (key != key::kUnknown && key < key::kDelete) || (key >= key::kKpEnter && key <= key::kKpDivide);
+bool DrivingKeys::isTyped(const Input &input) {
+    if (input.act != Act::kNone)
+        return !isDirection(input.act);
+    const uint32_t key = input.event.key;
+    return input.event.type == EventType::kKeyDown &&
+           ((key != key::kUnknown && key < key::kDelete) || (key >= key::kKpEnter && key <= key::kKpDivide));
 }
 
-int DrivingKeys::direction() const {
+int DrivingKeys::direction(int turn) const {
     constexpr int kDirections[3][3] = {{6, 5, 4}, {7, 0, 3}, {8, 1, 2}};
-    int right = 0;
-    int forwards = 0;
-    for (const uint32_t key : _count)
-        if (const std::optional<Way> way = wayOf(key)) {
-            right += way->right;
-            forwards += way->forwards;
-        }
-    return kDirections[std::clamp(forwards, -1, 1) + 1][std::clamp(right, -1, 1) + 1];
+    const auto counts = [&](Act act) { return std::ranges::find(_count, act) != _count.end() ? 1 : 0; };
+    const int right = counts(Act::kSteerRight) - counts(Act::kSteerLeft);
+    const int forwards = counts(Act::kAccelerate) - counts(Act::kBrake);
+    return kDirections[forwards + 1][(right != 0 ? right : turn) + 1];
 }
 
 } // namespace reluva::testdrive
