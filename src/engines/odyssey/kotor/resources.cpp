@@ -458,8 +458,8 @@ void Resources::setTextureQuality(int quality) {
         return;
     // The world's pack first, so the interface's is asked before it
     // (0x5edd10, 0x5edd5f).
-    setPack(1, "TEXTUREPACKS:" + _texturePacks->cell(size_t(row), "Texture"));
-    setPack(2, "TEXTUREPACKS:" + _texturePacks->cell(size_t(row), "Gui"));
+    setPack(1, "TEXTUREPACKS:" + std::string(_texturePacks->cell(size_t(row), "Texture")));
+    setPack(2, "TEXTUREPACKS:" + std::string(_texturePacks->cell(size_t(row), "Gui")));
 }
 
 void Resources::setPack(size_t slot, const std::string &name) {

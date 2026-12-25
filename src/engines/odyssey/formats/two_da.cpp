@@ -16,9 +16,14 @@ namespace {
 
 constexpr size_t kSignatureSize = 8; // "2DA V2.b" or "2DA V2.0"
 
-// A few bytes of a text table can ask for far more cells than that, as a row
-// cut short takes the default for the rest. The game's largest has 40,720.
+// A row whose quote is left open runs on into the lines after it, so a few
+// bytes of a text table can give far more cells than that (0x4146a6). The
+// game's largest has 40,720.
 constexpr size_t kMostTextCells = size_t(1) << 24;
+
+// The place of a text table's cell that a row leaves out before its last
+// word, which takes the default.
+constexpr size_t kDefaultCell = SIZE_MAX;
 
 bool isLineEnd(uint8_t c) {
     return c == '\n' || c == '\r';
@@ -78,9 +83,10 @@ public:
     // for an opening quote, so a quote left open takes a byte past the count:
     // the line end, where the count is a line's. Tabs are passed over past the
     // count too, which then wraps round, as the program's does. False when
-    // there's no word.
-    bool word(Cursor &c, std::string &out) const {
-        out.clear();
+    // there's no word. `out` points into the data, where the word's bytes
+    // lie in a row.
+    bool word(Cursor &c, std::string_view &out) const {
+        out = {};
         if (c.left == 0)
             return false;
         size_t p = c.at;
@@ -95,21 +101,23 @@ public:
         size_t taken = 0;
         if (byteAt(p) == '"') {
             ++p;
+            const size_t start = std::min(p, _size);
             while (taken < c.left && byteAt(p) != 0 && byteAt(p) != '"') {
-                out += char(_data[p]);
                 ++p;
                 ++taken;
             }
+            out = view(start, taken);
             if (byteAt(p) == '"') {
                 ++p;
                 ++taken;
             }
         } else {
+            const size_t start = std::min(p, _size);
             while (taken < c.left && byteAt(p) != 0 && !isBlank(byteAt(p)) && !isLineEnd(byteAt(p))) {
-                out += char(_data[p]);
                 ++p;
                 ++taken;
             }
+            out = view(start, taken);
         }
         c.at = std::min(p, _size);
         c.left -= taken;
@@ -122,6 +130,9 @@ public:
 
 private:
     uint8_t byteAt(size_t p) const { return p < _size ? _data[p] : 0; }
+    std::string_view view(size_t at, size_t size) const {
+        return std::string_view(reinterpret_cast<const char *>(_data) + at, size);
+    }
 
     const uint8_t *_data;
     size_t _size;
@@ -148,7 +159,9 @@ void TwoDA::clear() {
     _partedByNuls = false;
     _columns.clear();
     _rowLabels.clear();
+    _text.clear();
     _cells.clear();
+    _rowStarts.clear();
     _default.clear();
     _stringsField = 0;
     _stringsBytes = 0;
@@ -192,24 +205,25 @@ Error TwoDA::parseTables(const uint8_t *data, size_t size) {
     // line holds past the default's value cuts as much off the table's end.
     const size_t firstLine = text.lineLength(c);
     Cursor line{c.at, firstLine};
-    std::string word;
+    std::string_view word;
     text.word(line, word);
-    word = text::toUpper(word);
-    const bool defaultLine = word == "DEFAULT:" || word == "DEFAULT";
-    if (word == "DEFAULT:") {
+    const std::string first = text::toUpper(word);
+    const bool defaultLine = first == "DEFAULT:" || first == "DEFAULT";
+    if (first == "DEFAULT:") {
         if (_binary)
             return Error::fail("its first column label is DEFAULT:, which the program takes for a default's line");
-        text.word(line, _default);
+        text.word(line, word);
+        _default = word;
         c.at = line.at;
         c.left -= firstLine;
-    } else if (word == "DEFAULT") {
+    } else if (first == "DEFAULT") {
         // With the colon apart, the line is read again as the column labels
         // (0x4141b5).
         text.word(line, word);
         if (word == ":")
             text.word(line, word);
         else if (word.starts_with(':'))
-            word.erase(0, 1);
+            word.remove_prefix(1);
         _default = word;
         c.left -= firstLine;
     }
@@ -268,17 +282,22 @@ Error TwoDA::parseBinary(const uint8_t *data, size_t size, size_t p, size_t colu
     // so it's kept only to be checked.
     _stringsField = readLE16(data + p);
     p += 2;
-    const char *strings = reinterpret_cast<const char *>(data + p);
+    // The strings are held once: a cell's text can be any tail of them,
+    // and many cells can share one.
     _stringsBytes = size - p;
+    _text.assign(reinterpret_cast<const char *>(data + p), _stringsBytes);
     _cells.reserve(size_t(cells));
     for (size_t i = 0; i < cells; ++i) {
         const size_t at = readLE16(offsets + 2 * i);
-        const void *nul = at < _stringsBytes ? std::memchr(strings + at, 0, _stringsBytes - at) : nullptr;
-        if (!nul)
+        const size_t nul = at < _stringsBytes ? _text.find('\0', at) : std::string::npos;
+        if (nul == std::string::npos)
             return Error::fail("row " + std::to_string(i / _columns.size()) + ", column " +
                                _columns[i % _columns.size()] + ": its text runs past the end");
-        _cells.emplace_back(strings + at, static_cast<const char *>(nul) - (strings + at));
+        _cells.push_back({at, nul - at});
     }
+    _rowStarts.reserve(size_t(rows) + 1);
+    for (size_t r = 0; r <= rows; ++r)
+        _rowStarts.push_back(r * _columns.size());
     return Error::success();
 }
 
@@ -289,7 +308,7 @@ Error TwoDA::parseText(const uint8_t *data, size_t size, size_t at, size_t left,
     Cursor c{at, left};
     // The labels are taken to the first place with no word, on what's left
     // rather than the line (0x4143f9): a quote left open runs on.
-    std::string word;
+    std::string_view word;
     while (text.word(c, word)) {
         text.clamp(c);
         _columns.push_back(text::toLower(word));
@@ -314,21 +333,36 @@ Error TwoDA::parseText(const uint8_t *data, size_t size, size_t at, size_t left,
     if (uint64_t(rows) * columns > kMostTextCells)
         return Error::fail(std::to_string(rows) + " rows of " + std::to_string(columns) +
                            " columns come to more than " + std::to_string(kMostTextCells) + " cells");
+    _text.assign(reinterpret_cast<const char *>(data), size);
     _rowLabels.reserve(rows);
-    _cells.reserve(rows * columns);
+    _rowStarts.reserve(rows + 1);
+    _rowStarts.push_back(0);
     while (c.left != 0) {
         const size_t length = text.lineLength(c);
         Cursor row = c;
         text.word(row, word);
         _rowLabels.push_back(text::toLower(word));
         // Words past the last column are left out; a row cut short takes the
-        // default for the rest (0x41468a).
+        // default for the rest (0x41468a), which is held once, in _default.
+        // A word can follow a missing one: a NUL where a word would start
+        // gives none, and the next word passes over it.
+        size_t missing = 0;
         for (size_t i = 0; i < columns; ++i) {
-            if (!text.word(row, word))
-                _cells.push_back(_default);
+            const Cursor before = row;
+            if (!text.word(row, word)) {
+                if (row.at == before.at && row.left == before.left)
+                    break; // it reads the same from here: no word follows
+                ++missing;
+                continue;
+            }
+            _cells.insert(_cells.end(), missing, Span{kDefaultCell, 0});
+            missing = 0;
+            if (word == "****")
+                _cells.push_back({});
             else
-                _cells.push_back(word == "****" ? std::string() : word);
+                _cells.push_back({size_t(word.data() - reinterpret_cast<const char *>(data)), word.size()});
         }
+        _rowStarts.push_back(_cells.size());
         c.at += length;
         c.left -= length;
         text.skipLines(c);
@@ -350,15 +384,22 @@ int TwoDA::rowIndex(std::string_view label) const {
     return -1;
 }
 
-const std::string &TwoDA::cell(size_t row, size_t column) const {
+std::string_view TwoDA::cell(size_t row, size_t column) const {
     if (row >= rows() || column >= _columns.size())
         return _default;
-    return _cells[row * _columns.size() + column];
+    const size_t index = _rowStarts[row] + column;
+    if (index >= _rowStarts[row + 1] || _cells[index].at == kDefaultCell)
+        return _default;
+    return std::string_view(_text).substr(_cells[index].at, _cells[index].size);
 }
 
-const std::string &TwoDA::cell(size_t row, std::string_view column) const {
+std::string_view TwoDA::cell(size_t row, std::string_view column) const {
     const int index = columnIndex(column);
-    return index < 0 ? _default : cell(row, size_t(index));
+    return index < 0 ? std::string_view(_default) : cell(row, size_t(index));
+}
+
+size_t TwoDA::cellBytes() const {
+    return _text.capacity() + _cells.capacity() * sizeof(Span) + _rowStarts.capacity() * sizeof(size_t);
 }
 
 } // namespace reluva::odyssey

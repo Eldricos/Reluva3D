@@ -208,6 +208,14 @@ this form, so none of it has been checked on the files.
   past the table's end, with a quote left open, Reluva stops at the end.
   It's been tried only on tables made in the unit tests, and on the
   game's turned into text by a throwaway writer, as the game has none.
+- A cell is held as where its text lies, not as a copy. A binary table's
+  strings are held once, however many cells read them or their tails. A
+  text table's bytes are held once, and its default: a row cut short
+  holds nothing for the cells it leaves out. So what a table holds for
+  its cells, which `cellBytes()` gives, is a few times its size. A text
+  table whose quotes are left open can hold more, as each row they run on
+  holds a place for every word it reads, up to the 16,777,216 cells the
+  reader takes.
 - It rejects, saying why: a file with neither signature; a binary table
   whose labels the program would count otherwise than they're laid out,
   or whose first label is `DEFAULT:`; no column labels as the program
@@ -215,7 +223,7 @@ this form, so none of it has been checked on the files.
   a cell's text that run past the end, which the program doesn't check; a
   text table whose quoted label runs past its line into more labels than
   were counted; a text table of more than 16,777,216 cells, which a few
-  bytes can ask for, as a row cut short takes the default for the rest.
+  bytes can ask for, and fill when quotes left open run its rows on.
 - `reluva-tool odyssey 2da <file>` prints a table as text, tab-separated:
   the column labels, then each row's label and cells, with a cell's
   tabs, line ends and backslashes escaped.
@@ -236,8 +244,10 @@ this form, so none of it has been checked on the files.
   which the game-files test records.
 - `odyssey.unit.tables` (`tests/engines/odyssey/unit/tables.cpp`) builds
   tables of both forms, those parted by NULs and with words for row
-  labels among them, reads them, and checks each reject and each of the
-  text form's turns above.
+  labels among them, and reads them. It checks that a text table asking
+  for many defaults, and a binary one whose cells read tails of one
+  string, hold a few times their size, and it checks each reject and each
+  of the text form's turns above.
 
 ## Sources and checks
 

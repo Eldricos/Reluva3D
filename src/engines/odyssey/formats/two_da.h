@@ -59,11 +59,12 @@ public:
 
     /**
      * A cell's text, by its column's index or label: "" for an empty cell,
-     * and the table's default for a row or column it doesn't have.
+     * and the table's default for a row or column it doesn't have. It points
+     * into the table, so is good until the table is read again or goes.
      */
     ///@{
-    const std::string &cell(size_t row, size_t column) const;
-    const std::string &cell(size_t row, std::string_view column) const;
+    std::string_view cell(size_t row, size_t column) const;
+    std::string_view cell(size_t row, std::string_view column) const;
     ///@}
 
     /**
@@ -84,7 +85,19 @@ public:
     size_t stringsBytes() const { return _stringsBytes; }
     ///@}
 
+    /**
+     * The bytes it holds for its cells: their text once, and each one's place
+     * in it. A text row cut short holds nothing for the cells it leaves out.
+     */
+    size_t cellBytes() const;
+
 private:
+    // Where a cell's text lies in _text.
+    struct Span {
+        size_t at = 0;
+        size_t size = 0;
+    };
+
     Error parseTables(const uint8_t *data, size_t size);
     Error parseBinary(const uint8_t *data, size_t size, size_t p, size_t columns);
     Error parseText(const uint8_t *data, size_t size, size_t at, size_t left, size_t columns);
@@ -94,7 +107,9 @@ private:
     bool _partedByNuls = false;
     std::vector<std::string> _columns;
     std::vector<std::string> _rowLabels;
-    std::vector<std::string> _cells; // row by row
+    std::string _text;              // the binary form's strings, or the text form's bytes
+    std::vector<Span> _cells;       // row by row; a text row's to its last word
+    std::vector<size_t> _rowStarts; // each row's first cell in _cells, and after them the end
     std::string _default;
     size_t _stringsField = 0;
     size_t _stringsBytes = 0;

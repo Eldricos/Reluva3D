@@ -173,6 +173,51 @@ void testBinaryLabels() {
     CHECK(blank.columns() == std::vector<std::string>({" a", "b"}) && blank.cell(0, "b") == "y");
 }
 
+// Each cell is held as its place in the table's text, which is held once,
+// so what a table holds is in proportion to its bytes however many cells
+// it asks for.
+void testHeldOnce() {
+    // 512 rows that hold only their labels, of 512 columns, take a long
+    // default each: held once, not once a cell.
+    std::string text = "2DA V2.0\nDEFAULT: " + std::string(100, 'd') + "\n";
+    for (int i = 0; i < 512; ++i)
+        text += "a ";
+    for (int i = 0; i < 512; ++i)
+        text += "\n" + std::to_string(i);
+    const Bytes defaults = bytesOf(text);
+    TwoDA t;
+    CHECK(!t.parse(defaults));
+    CHECK(t.rows() == 512 && t.columns().size() == 512);
+    CHECK(t.cell(511, 511) == std::string(100, 'd'));
+    CHECK(t.cell(0, 0).data() == t.defaultValue().data() && t.cell(511, 511).data() == t.defaultValue().data());
+    // It holds its bytes once, and where each row's cells start.
+    CHECK(t.cellBytes() < 4 * defaults.size());
+
+    // A row's word, then a missing one past two NULs, then a word: the
+    // missing one is the default too.
+    TwoDA gap;
+    CHECK(!gap.parse(bytesOf(std::string_view("2DA V2.0\nDEFAULT: d\nA B C\n0 x\0\0z\n", 33))));
+    CHECK(gap.cell(0, 0) == "x" && gap.cell(0, 1) == "d" && gap.cell(0, 2) == "z");
+
+    // A binary table's cells read 2,000 tails of one string of 10,000 bytes,
+    // held once.
+    Bytes tails = binaryTable({"a", "b"}, std::vector<std::string>(1000, "r"),
+                              std::vector<std::vector<std::string>>(1000, {"x", "x"}));
+    const size_t offsets = tails.size() - 2 - 2 - 2 * 2000;
+    for (size_t i = 0; i < 2000; ++i)
+        writeLE16(&tails[offsets + 2 * i], uint16_t(i));
+    tails.resize(tails.size() - 2);
+    tails.insert(tails.end(), 10000, 's');
+    tails.push_back(0);
+    TwoDA b;
+    CHECK(!b.parse(tails));
+    CHECK(b.cell(0, 0).size() == 10000 && b.cell(999, 1).size() == 10000 - 1999);
+    CHECK(b.cell(0, 1).data() == b.cell(0, 0).data() + 1);
+    // The strings once, and each cell's place, a few times the 2 bytes it
+    // takes in the file.
+    CHECK(b.cellBytes() < 8 * tails.size());
+}
+
 // The text form as BioWare's document and the program have it.
 void testText() {
     TwoDA t;
@@ -455,6 +500,7 @@ static const reluva::test::Suite
                {"binary 2da labels", [](const std::filesystem::path &) { testBinaryLabels(); }},
                {"text 2da", [](const std::filesystem::path &) { testText(); }},
                {"text 2da quirks", [](const std::filesystem::path &) { testTextQuirks(); }},
+               {"2da cells held once", [](const std::filesystem::path &) { testHeldOnce(); }},
                {"2da rejects", [](const std::filesystem::path &) { testRejects(); }},
                {"2da file", [](const std::filesystem::path &tmp) { testOpen(tmp); }},
                {"talk table", [](const std::filesystem::path &) { testTalkTable(); }},
