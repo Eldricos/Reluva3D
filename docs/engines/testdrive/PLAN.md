@@ -98,14 +98,19 @@ The checklist's items, as they stand for this game:
 Done when: each item is done or its reason written. Checking them by hand,
 with real devices, is part of the next.
 
-### 8. Checking (next)
+### 8. Checking (partial)
 
-- The controls by hand: Game Controls, a pad, and a wheel and a shifter if
-  there's one to try.
-- A playthrough by a person of all five stages, and a drive in each car.
-- [TESTING.md](TESTING.md), [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md)
-  and [UNCONFIRMED.md](UNCONFIRMED.md) brought up to date, and the row in
-  the main README.
+Done, by keys and clicks sent to the program in its window, on a virtual
+screen ([TESTING.md](TESTING.md#last-checked)): all five stages from the
+intro to the dealership, a drive in each car, a name in the score table,
+Game Controls, and the launcher's pause when its window loses focus. The
+docs and the row in the main README say what stands.
+
+Left, for a person:
+
+- A playthrough of all five stages, by the
+  [list](TESTING.md#a-playthrough-by-hand), listening to the sound.
+- A real pad, and a wheel, pedals and a shifter if there are any to try.
 
 ## Decisions
 

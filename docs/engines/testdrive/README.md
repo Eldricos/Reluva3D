@@ -8,7 +8,7 @@ game. Engine id `testdrive`, in `src/engines/testdrive/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| Test Drive | `testdrive` | Accolade, 1987 | DOS | 1.1, English, the EGA disk | It can be played from the intro to the score table, by the keyboard, a pad or a wheel, with its sound |
+| Test Drive | `testdrive` | Accolade, 1987 | DOS | 1.1, English, the EGA disk | Playable: from the intro to the dealership and the score table, in each car, by the keyboard, a pad or a wheel, with its sound. No playthrough by a person recorded |
 
 Another release for EGA is taken as *unknown release*, if its files' names
 are there and its program has the game's roads, words, letters, colours, notes and random numbers
