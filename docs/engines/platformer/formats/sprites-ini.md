@@ -58,6 +58,12 @@ pixels, the farther outside the view each thing is looked at to see
 whether it's drawn
 ([art.md](../systems/art.md#whats-drawn)).
 
+A frame with a name the engine never draws is read, but never shown;
+Check names it, with the name meant when one is a letter or two from it
+([objects.md](../systems/objects.md#checking-a-game)), and the editor's
+Art panel shows each frame, the game's and the engine's
+([editor.md](../systems/editor.md#the-art-panel)).
+
 `reluva-tool platformer export-art` writes the engine's own sheet and its
 sprites.ini, with every frame's place.
 

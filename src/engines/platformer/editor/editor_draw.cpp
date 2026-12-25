@@ -9,10 +9,13 @@
 #include "engines/platformer/formats/text_file.h"
 #include "engines/platformer/frontend/game.h"
 #include "engines/platformer/game/objects.h"
+#include "engines/platformer/render/art.h"
 #include "engines/platformer/render/canvas.h"
 #include "graphics/font.h"
 
 #include <algorithm>
+#include <cctype>
+#include <set>
 
 namespace reluva::platformer {
 
@@ -143,12 +146,14 @@ void Editor::draw() {
     drawToolbar();
     drawPanel();
     drawStatus();
-    if (_help || !_choices.empty())
+    if (_help || !_choices.empty() || (_field.active && _field.box))
         _buttons.clear(); // only the box over the rest can be clicked
     if (_help)
         drawHelp();
     else if (!_choices.empty())
         drawConfirm();
+    else if (_field.active && _field.box)
+        drawTextBox();
 }
 
 void Editor::drawToolbar() {
@@ -175,7 +180,7 @@ void Editor::drawToolbar() {
             setTool(tool);
         });
     x += 4;
-    add("Grid", _grid, [this] { _grid = !_grid; });
+    add("View", _panel == Panel::kView, [this] { showPanel(Panel::kView); });
     add("Undo", false, [this] { undo(); });
     add("Redo", false, [this] { redo(); });
     x += 4;
@@ -186,34 +191,43 @@ void Editor::drawToolbar() {
     add("Save", false, [this] { save(); });
     add("Play", false, [this] { playtest(false); });
     add("Help", _help, [this] { _help = true; });
+    add("Art", _panel == Panel::kArt, [this] { showPanel(Panel::kArt); });
 }
 
 void Editor::drawMap() {
     Surface &m = _mapSurface;
     const TileSet &tiles = _art.tiles();
-    const int z = _zoom;
-    const int ts = kTileSize * z;
-    const int ox = -_viewX * z;
-    const int oy = -_viewY * z;
+    // Zoomed in, tiles and sprites are drawn `z` times the size; zoomed out, `shrink` times smaller.
+    const int z = zoomIn();
+    const int shrink = zoomOut();
+    const int ts = toScreen(kTileSize);
+    const int ox = toScreen(-_viewX);
+    const int oy = toScreen(-_viewY);
     const uint64_t ticks = _sys.getMillis() * kTicksPerSecond / 1000;
     canvas::fill(m, 0, 0, m.w, m.h, kBackground);
     canvas::fill(m, ox, oy, _level.width * ts, _level.height * ts, _level.sky);
+    if (_backdropShown && !_level.backdrops.empty())
+        drawBackdrop(ox, oy, ts);
     const int x0 = std::max(0, _viewX / kTileSize - 1);
     const int y0 = std::max(0, _viewY / kTileSize - 1);
-    const int x1 = std::min(_level.width, (_viewX + kMapW / z) / kTileSize + 2);
-    const int y1 = std::min(_level.height, (_viewY + kMapH / z) / kTileSize + 2);
-    for (int p = 0; p < kPlanes; ++p)
+    const int x1 = std::min(_level.width, (_viewX + viewW()) / kTileSize + 2);
+    const int y1 = std::min(_level.height, (_viewY + viewH()) / kTileSize + 2);
+    for (int p = 0; p < kPlanes; ++p) {
+        if (!(p == kBackPlane ? _backShown : _frontShown))
+            continue;
         for (int y = y0; y < y1; ++y)
             for (int x = x0; x < x1; ++x) {
                 const uint16_t t = _level.tile(Plane(p), x, y);
                 if (t == 0)
                     continue;
-                drawTile(m, tiles, animatedTile(tiles, t, ticks), ox + x * ts, oy + y * ts, z);
+                drawTile(m, tiles, animatedTile(tiles, t, ticks), ox + x * ts, oy + y * ts, z, shrink);
                 // The plane not being drawn on is dimmed, to tell the two apart.
                 if (p == kFrontPlane && _layer == Layer::kBack)
                     canvas::shade(m, ox + x * ts, oy + y * ts, ts, ts, kBlack, 140);
             }
-    if (_grid && z >= 2)
+    }
+    // Zoomed out, a tile's edges would hide it.
+    if (_grid && ts >= kTileSize)
         for (int y = y0; y < y1; ++y)
             for (int x = x0; x < x1; ++x) {
                 canvas::shade(m, ox + x * ts, oy + y * ts, ts, 1, kBlack, 50);
@@ -223,7 +237,7 @@ void Editor::drawMap() {
 
     if (_objectsShown || _layer == Layer::kObjects) {
         // An icon's pixels are within the art's reach of its handle, which is in the object's box.
-        const int reach = _art.reach() * z + 1;
+        const int reach = toScreen(_art.reach()) + 1;
         for (size_t i = 0; i < _level.objects.size(); ++i) {
             const LevelObject &o = _level.objects[i];
             const ObjectSpec *spec = findObjectSpec(o.type);
@@ -238,10 +252,11 @@ void Editor::drawMap() {
             int py = 0;
             const std::string icon = spec ? objectIcon(o, *spec, px, py) : std::string();
             const bool flip = spec && findPropSpec(*spec, "dir") && objectProp(o, "dir") == "left";
-            if (!icon.empty() && drawSprite(m, _art, icon, ox + px * z, oy + py * z, flip, z)) {
-                if (!objectAtSkill(o, kNormal))
+            if (!icon.empty() && drawSprite(m, _art, icon, ox + toScreen(px), oy + toScreen(py), flip, z, shrink)) {
+                // Not zoomed out, where they'd be too small to read.
+                if (ts >= kTileSize && !objectAtSkill(o, kNormal))
                     canvas::text(m, sx + 1, sy + 1, "H", kRed);
-                else if (!objectAtSkill(o, kEasy))
+                else if (ts >= kTileSize && !objectAtSkill(o, kEasy))
                     canvas::text(m, sx + 1, sy + 1, "N", kYellow);
             } else {
                 const Color c = areaColour(o);
@@ -250,7 +265,8 @@ void Editor::drawMap() {
                 const std::string label = o.type == "arrow" ? arrowGlyph(objectProp(o, "dir"))
                                           : spec            ? spec->label
                                                             : o.type;
-                canvas::shadowText(m, sx + 2, sy + 2, clip(label, w * ts - 2), kWhite);
+                if (ts >= kTileSize)
+                    canvas::shadowText(m, sx + 2, sy + 2, clip(label, w * ts - 2), kWhite);
             }
             if (_layer == Layer::kObjects && isChosen(int(i)))
                 canvas::frame(m, sx - 1, sy - 1, w * ts + 2, h * ts + 2, kYellow);
@@ -297,7 +313,7 @@ void Editor::drawMap() {
     // Where a click would go.
     int tx = 0;
     int ty = 0;
-    if (toTile(_mouseX, _mouseY, tx, ty)) {
+    if (toTile(_mouseX, _mouseY, tx, ty) && !_rulerOn) {
         const bool rect = _layer != Layer::kObjects && (_tool == Tool::kRect || _tool == Tool::kPick);
         if ((_leftDown || _rightDown) && (_marking || rect)) {
             const int left = std::min(tx, _dragX);
@@ -310,8 +326,134 @@ void Editor::drawMap() {
             canvas::frame(m, ox + tx * ts, oy + ty * ts, ts, ts, kWhite);
         }
     }
+    drawOverlays(ox, oy);
     for (int y = 0; y < kMapH; ++y)
         std::copy_n(m.row(y), size_t(kMapW) * 4, _screen.row(kMapTop + y));
+    drawMinimap();
+}
+
+void Editor::drawBackdrop(int ox, int oy, int ts) {
+    // The layers as the game draws them, on a screen the view's size in the level's pixels, then scaled to the view;
+    // drawn again only when the view or the level's settings change.
+    const int w = viewW();
+    const int h = viewH();
+    const int sky = (_level.sky.r << 16) | (_level.sky.g << 8) | _level.sky.b;
+    auto key = std::make_tuple(_viewX, _viewY, _zoom, _level.height, sky, _level.backdrops);
+    if (!_backdropFor || *_backdropFor != key) {
+        if (_backdropSurface.w != w || _backdropSurface.h != h)
+            _backdropSurface.create(w, h, PixelFormat::kRGBA32);
+        canvas::fill(_backdropSurface, 0, 0, w, h, _level.sky);
+        Camera camera;
+        camera.x = _viewX;
+        camera.y = _viewY;
+        drawBackdrops(_backdropSurface, _art, _level, camera);
+        _backdropFor = std::move(key);
+    }
+    // Only over the level, as the game's view never shows past it.
+    Surface &m = _mapSurface;
+    const int left = std::max(0, ox);
+    const int top = std::max(0, oy);
+    const int right = std::min(m.w, ox + _level.width * ts);
+    const int bottom = std::min(m.h, oy + _level.height * ts);
+    for (int y = top; y < bottom; ++y) {
+        const int by = std::clamp(toLevel(y), 0, h - 1);
+        const uint32_t *from = reinterpret_cast<const uint32_t *>(_backdropSurface.row(by));
+        uint32_t *to = reinterpret_cast<uint32_t *>(m.row(y));
+        for (int x = left; x < right; ++x)
+            to[x] = from[std::clamp(toLevel(x), 0, w - 1)];
+    }
+}
+
+void Editor::drawOverlays(int ox, int oy) {
+    Surface &m = _mapSurface;
+    int tx = 0;
+    int ty = 0;
+    const bool over = toTile(_mouseX, _mouseY, tx, ty);
+    // A world unit's place in the view.
+    const auto sx = [&](int units) { return ox + toScreen(units / kUnit); };
+    const auto sy = [&](int units) { return oy + toScreen(units / kUnit); };
+    if (_reachShown && _level.kind == LevelKind::kLevel) {
+        const auto key = std::make_tuple(tx, ty, _revision);
+        if (over && _level.inside(tx, ty) && (!_reachFor || *_reachFor != key)) {
+            _reachPaths = reachPaths(_level, _art.tiles(), _project, tx, ty);
+            _reachFor = key;
+        }
+        const Color colours[] = {kYellow, {85, 255, 85}, {255, 85, 255}};
+        for (const ReachPath &path : _reachPaths) {
+            const Color c = colours[int(path.move)];
+            // A dot each tick at the middle of the body; the body's box where it's highest and where it ends.
+            size_t top = 0;
+            for (size_t i = 0; i < path.feet.size(); ++i) {
+                const auto [x, y] = path.feet[i];
+                canvas::fill(m, sx(x) - 1, sy(y - kPlayerHeight / 2) - 1, 2, 2, c);
+                if (y < path.feet[top].second)
+                    top = i;
+            }
+            for (const size_t i : {top, path.feet.size() - 1}) {
+                const auto [x, y] = path.feet[i];
+                canvas::frame(m, sx(x - kPlayerHalfWidth), sy(y - kPlayerHeight),
+                              toScreen(2 * kPlayerHalfWidth / kUnit), toScreen(kPlayerHeight / kUnit),
+                              path.died && i + 1 == path.feet.size() ? kRed : c);
+            }
+        }
+    }
+    if (_rulerLine) {
+        const Region &r = *_rulerLine;
+        const int ts = toScreen(kTileSize);
+        const int x0 = ox + r.x * ts + ts / 2;
+        const int y0 = oy + r.y * ts + ts / 2;
+        const int x1 = x0 + r.w * ts;
+        const int y1 = y0 + r.h * ts;
+        canvas::line(m, x0 + 1, y0 + 1, x1 + 1, y1 + 1, kBlack);
+        canvas::line(m, x0, y0, x1, y1, kWhite);
+        canvas::frame(m, ox + r.x * ts, oy + r.y * ts, ts, ts, kYellow);
+        canvas::frame(m, ox + (r.x + r.w) * ts, oy + (r.y + r.h) * ts, ts, ts, kYellow);
+    }
+    if (_frame) {
+        // The game's screen, both its shapes, its middle at the mouse, or at the view's when the mouse is elsewhere.
+        const int cx = over ? _viewX + toLevel(_mouseX) : _viewX + viewW() / 2;
+        const int cy = over ? _viewY + toLevel(_mouseY - kMapTop) : _viewY + viewH() / 2;
+        const struct {
+            int w;
+            Color c;
+        } shapes[] = {{kWideScreenW, {85, 170, 255}}, {kScreenW, kWhite}};
+        for (const auto &shape : shapes) {
+            const int x = ox + toScreen(cx - shape.w / 2);
+            const int y = oy + toScreen(cy - kScreenH / 2);
+            canvas::frame(m, x - 1, y - 1, toScreen(shape.w) + 2, toScreen(kScreenH) + 2, kBlack);
+            canvas::frame(m, x, y, toScreen(shape.w), toScreen(kScreenH), shape.c);
+        }
+    }
+}
+
+void Editor::drawMinimap() {
+    const std::optional<Region> box = minimapBox();
+    if (!box)
+        return;
+    const Region &b = *box;
+    canvas::frame(_screen, b.x - 1, b.y - 1, b.w + 2, b.h + 2, kWhite);
+    // A tile for each pixel: the front plane's where it has one, else the back's, else the sky.
+    for (int y = 0; y < b.h; ++y) {
+        const int ty = y * _level.height / b.h;
+        for (int x = 0; x < b.w; ++x) {
+            const int tx = x * _level.width / b.w;
+            uint16_t t = _frontShown ? _level.tile(kFrontPlane, tx, ty) : uint16_t(0);
+            if (t == 0 && _backShown)
+                t = _level.tile(kBackPlane, tx, ty);
+            const Color c = t > 0 && t < _tileColours.size() ? _tileColours[t] : _level.sky;
+            canvas::fill(_screen, b.x + x, b.y + y, 1, 1, c);
+        }
+    }
+    for (const LevelObject &o : _level.objects)
+        if (o.type == "start" || o.type == "exit")
+            canvas::fill(_screen, b.x + o.x * b.w / _level.width, b.y + o.y * b.h / _level.height, 2, 2,
+                         o.type == "start" ? kWhite : kYellow);
+    // The view, kept within the minimap.
+    const int vx = std::clamp(_viewX * b.w / (_level.width * kTileSize), 0, b.w - 1);
+    const int vy = std::clamp(_viewY * b.h / (_level.height * kTileSize), 0, b.h - 1);
+    const int vw = std::max(2, std::min(b.w - vx, viewW() * b.w / (_level.width * kTileSize)));
+    const int vh = std::max(2, std::min(b.h - vy, viewH() * b.h / (_level.height * kTileSize)));
+    canvas::frame(_screen, b.x + vx, b.y + vy, vw, vh, kYellow);
 }
 
 void Editor::drawPanel() {
@@ -343,6 +485,12 @@ void Editor::drawPanel() {
         break;
     case Panel::kCheck:
         drawCheck(x + 4, y + 4, w - 8, h - 8);
+        break;
+    case Panel::kView:
+        drawView(x + 4, y + 4, w - 8);
+        break;
+    case Panel::kArt:
+        drawArt(x + 4, y + 4, w - 8, h - 8);
         break;
     }
 }
@@ -578,8 +726,8 @@ void Editor::drawObjectProps(int x, int y, int w) {
             };
             break;
         case PropKind::kText:
-            left = [this, index, key, value, label = std::string(prop.label)] {
-                typeInto(label, value, [this, index, key](const std::string &t) { setProp(index, key, t); });
+            left = [this, index, key, value, label = std::string(prop.label), box = prop.lines] {
+                typeInto(label, value, [this, index, key](const std::string &t) { setProp(index, key, t); }, box);
             };
             break;
         case PropKind::kChoice:
@@ -660,8 +808,8 @@ void Editor::drawChosenProps(int x, int y, int w) {
             };
             break;
         case PropKind::kText:
-            left = [this, key, value, label = std::string(prop->label)] {
-                typeInto(label, value, [this, key](const std::string &t) { setChosenProp(key, t); });
+            left = [this, key, value, label = std::string(prop->label), box = prop->lines] {
+                typeInto(label, value, [this, key](const std::string &t) { setChosenProp(key, t); }, box);
             };
             break;
         case PropKind::kChoice:
@@ -1112,6 +1260,14 @@ void Editor::drawOpen(int x, int y, int w, int h) {
                 saveAs(t);
         });
     });
+    y += kRowH + 6;
+    // For the level right-clicked in the list, else the one open.
+    const std::string chosen = fileChosen();
+    canvas::text(_screen, x, y, clip("For " + chosen + ":", w), kLabelColour);
+    y += kRowH;
+    button(x, y, 54, "Rename", false, [this, chosen] { askRename(chosen); });
+    button(x + 58, y, 58, "Duplicate", false, [this, chosen] { askDuplicate(chosen); });
+    button(x + 120, y, 52, "Delete", false, [this, chosen] { askDelete(chosen); });
     y += kRowH + 8;
     // Those whose names the game can't use too, to say so when clicked.
     const std::vector<std::string> files = allFiles(kLevelsFolder, ".lvl");
@@ -1122,7 +1278,14 @@ void Editor::drawOpen(int x, int y, int w, int h) {
         const std::string &file = files[size_t(i)];
         const bool here = file == _file;
         const std::string mark = !plainFileName(file) ? "(bad name)" : file == _project.start ? "first" : "";
-        y = row(x, y, w, file, here ? "(open)" : mark, [this, file] { askOpen(file); });
+        if (file == chosen)
+            canvas::fill(_screen, x, y, 2, kRowH, kYellow);
+        y = row(
+            x, y, w, file, here ? "(open)" : mark, [this, file] { askOpen(file); },
+            [this, file] {
+                _fileChosen = file;
+                message("Rename, Duplicate and Delete are for " + file + " now");
+            });
     }
 }
 
@@ -1164,6 +1327,192 @@ void Editor::drawCheck(int x, int y, int w, int h) {
     }
 }
 
+void Editor::drawView(int x, int y, int w) {
+    canvas::text(_screen, x, y, "The View", kYellow);
+    y += kRowH + 2;
+    y = row(x, y, w, "Zoom", text::format("%d%%  + -", zoomPercent()), [this] { zoomBy(1); }, [this] { zoomBy(-1); });
+    const struct {
+        const char *label;
+        Shown what;
+        const char *key;
+    } toggles[] = {{"Grid", Shown::kGrid, "G"},
+                   {"Back Plane", Shown::kBack, "Shift+1"},
+                   {"Front Plane", Shown::kFront, "Shift+2"},
+                   {"Objects", Shown::kObjects, "O"},
+                   {"Backdrop", Shown::kBackdrop, "K"},
+                   {"Minimap", Shown::kMinimap, "N"},
+                   {"Screen Frame", Shown::kFrame, "V"},
+                   {"Reach", Shown::kReach, "R"},
+                   {"Ruler", Shown::kRuler, "M"}};
+    for (const auto &t : toggles) {
+        const bool on = shown(t.what);
+        y = row(x, y, w, t.label, std::string(on ? "Shown  " : "Hidden  ") + t.key,
+                [this, what = t.what, on] { show(what, !on); });
+    }
+    y += 6;
+    for (const std::string &line :
+         wrapText("Screen Frame: the game's 320 x 200 screen (white) and widescreen's 356 x 200 (blue), at the mouse. "
+                  "Reach plays the game's own physics from the tile under the mouse, its objects left out, for two "
+                  "seconds each way: jump held (yellow), tapped (green), the pogo stick bouncing high (pink), a box "
+                  "where each is highest and ends, red where the player dies. Ruler: a drag measures in tiles, "
+                  "editing nothing.",
+                  w / font::kAdvance)) {
+        canvas::text(_screen, x, y, line, kLabelColour);
+        y += kRowH;
+    }
+}
+
+namespace {
+
+// A sprite frame, or an animation's frames, for the Art panel: its frames' names, in order.
+struct FrameGroup {
+    std::string label;
+    std::vector<std::string> frames;
+};
+
+// The engine's frames and the game's, an animation's together: frames named as one with a digit at the end, from 0
+// ("walker0", "walker1"), but not those whose names end in a number ("item.100").
+std::vector<FrameGroup> frameGroups(const Art &art) {
+    std::set<std::string> names;
+    for (const auto &[name, f] : builtinSprites().frames)
+        names.insert(name);
+    for (const auto &[name, f] : art.ownFrames())
+        names.insert(name);
+    std::vector<FrameGroup> groups;
+    std::set<std::string> grouped;
+    for (const std::string &name : names) {
+        if (grouped.count(name))
+            continue;
+        const std::string stem = name.substr(0, name.size() - 1);
+        const bool first = name.size() > 1 && name.back() == '0' && !std::isdigit(uint8_t(stem.back()));
+        FrameGroup group{name, {name}};
+        for (int n = 1; first && n <= 9 && names.count(stem + std::to_string(n)); ++n) {
+            group.frames.push_back(stem + std::to_string(n));
+            grouped.insert(group.frames.back());
+            group.label = stem + text::format("0-%d", n);
+        }
+        groups.push_back(std::move(group));
+    }
+    return groups;
+}
+
+} // namespace
+
+void Editor::drawArt(int x, int y, int w, int h) {
+    const int foot = y + h;
+    canvas::text(_screen, x, y, "Art and Sound", kYellow);
+    y += kRowH + 2;
+    const char *const pages[] = {"Sprite Frames", "Sounds", "Music"};
+    y = row(
+        x, y, w, "Show", pages[_artPage],
+        [this] {
+            _artPage = (_artPage + 1) % 3;
+            _artTop = 0;
+        },
+        [this] {
+            _artPage = (_artPage + 2) % 3;
+            _artTop = 0;
+        });
+    y += 2;
+    // The rows of a list, a panel's worth from _artTop.
+    const auto list = [&](int count, const std::function<void(int, int)> &draw) {
+        const int shown = std::max(1, (foot - y) / kRowH);
+        _panelPage = shown;
+        _artTop = std::clamp(_artTop, 0, std::max(0, count - shown));
+        for (int i = _artTop; i < count && i < _artTop + shown; ++i) {
+            draw(i, y);
+            y += kRowH;
+        }
+    };
+    if (_artPage == 0) {
+        const std::vector<FrameGroup> groups = frameGroups(_art);
+        int own = 0;
+        for (const auto &[name, f] : builtinSprites().frames)
+            own += _art.ownFrame(name) ? 1 : 0;
+        const size_t unknown = _art.unknownFrames().size();
+        canvas::text(_screen, x, y,
+                     text::format("%d of %d the game's own", own, int(builtinSprites().frames.size())) +
+                         (unknown > 0 ? text::format(", %d unused", int(unknown)) : std::string()),
+                     unknown > 0 ? kRed : kLabelColour);
+        y += kRowH + 2;
+        auto chosen = std::find_if(groups.begin(), groups.end(),
+                                   [this](const FrameGroup &g) { return g.frames.front() == _artFrame; });
+        if (chosen == groups.end())
+            chosen = groups.begin();
+        if (chosen != groups.end()) {
+            // The frame at twice its size where it fits, its handle a red cross, an animation's frames in turn.
+            const FrameGroup &g = *chosen;
+            const uint64_t ticks = _sys.getMillis() * kTicksPerSecond / 1000;
+            const std::string &name = g.frames[size_t(ticks / 10 % g.frames.size())];
+            const image::Image *image = nullptr;
+            const SpriteFrame *f = _art.frame(name, &image);
+            constexpr int kBoxH = 76;
+            canvas::fill(_screen, x, y, w, kBoxH, kBlack);
+            if (f) {
+                const int scale = f->w * 2 <= w - 8 && f->h * 2 <= kBoxH - 8 ? 2 : 1;
+                const int hx = x + w / 2 - (f->w / 2 - f->handleX) * scale;
+                const int hy = y + kBoxH / 2 - (f->h / 2 - f->handleY) * scale;
+                drawSprite(_screen, _art, name, hx, hy, false, scale);
+                canvas::fill(_screen, hx - 3, hy, 7, 1, kRed);
+                canvas::fill(_screen, hx, hy - 3, 1, 7, kRed);
+            }
+            y += kBoxH + 2;
+            const bool own = _art.ownFrame(name);
+            const bool drawn = builtinSprites().find(name) != nullptr;
+            canvas::text(_screen, x, y, clip(name, w), kTextColour);
+            y += kRowH;
+            canvas::text(_screen, x, y,
+                         !drawn ? "The game's; the engine never draws it"
+                         : own  ? "The game's own"
+                                : "The engine's",
+                         drawn ? kLabelColour : kRed);
+            y += kRowH;
+            if (f)
+                canvas::text(_screen, x, y, text::format("%d x %d, handle %d, %d", f->w, f->h, f->handleX, f->handleY),
+                             kLabelColour);
+            y += kRowH + 3;
+        }
+        list(int(groups.size()), [&](int i, int ry) {
+            const FrameGroup &g = groups[size_t(i)];
+            const bool drawn = builtinSprites().find(g.frames.front()) != nullptr;
+            const bool own = _art.ownFrame(g.frames.front());
+            if (&g == &*chosen)
+                canvas::fill(_screen, x, ry, 2, kRowH, kYellow);
+            row(x, ry, w, g.label,
+                !drawn ? "Unused"
+                : own  ? "The game's"
+                       : "The engine's",
+                [this, first = g.frames.front()] { _artFrame = first; });
+        });
+    } else if (_artPage == 1) {
+        int own = 0;
+        for (int i = 0; i < int(Sfx::kCount); ++i)
+            own += hasOwnSound(_dir, Sfx(i)) ? 1 : 0;
+        canvas::text(_screen, x, y, text::format("%d of %d the game's own; click plays", own, int(Sfx::kCount)),
+                     kLabelColour);
+        y += kRowH + 2;
+        list(int(Sfx::kCount), [&](int i, int ry) {
+            const Sfx sfx = Sfx(i);
+            row(x, ry, w, sfxName(sfx), hasOwnSound(_dir, sfx) ? "The game's" : "The engine's", [this, sfx] {
+                _sounds.play(sfx);
+                message(std::string("Played ") + sfxName(sfx));
+            });
+        });
+    } else {
+        const std::vector<std::string> music = gameFiles(kMusicFolder, ".mid");
+        canvas::text(_screen, x, y, music.empty() ? "No music in music/" : "Click plays, or stops", kLabelColour);
+        y += kRowH + 2;
+        list(int(music.size()), [&](int i, int ry) {
+            const std::string &file = music[size_t(i)];
+            const bool playing = _sounds.playing() == file;
+            row(x, ry, w, file, playing ? "Playing" : "", [this, file, playing] {
+                _sounds.music(playing ? "" : file);
+                message(playing ? "Stopped " + file : "Playing " + file);
+            });
+        });
+    }
+}
+
 void Editor::drawHelp() {
     const std::vector<std::string> lines = {
         "Mouse: left draws or places, right erases or deletes,",
@@ -1177,8 +1526,11 @@ void Editor::drawHelp() {
         "1 2 3 or Tab   Back, Front, Objects",
         "D B F P E S    Draw, Box, Fill, Pick, Erase, Select",
         "Arrows         Move the view (Shift: further)",
-        "+ -            Zoom in and out",
-        "G  O           Grid; show the objects or not",
+        "+ -            Zoom in and out, 25% to 400%",
+        "G  O  K        Grid; show the objects; the backdrop",
+        "Shift+1, 2     Show the back plane, the front plane",
+        "N  V           Minimap; the game's screen at the mouse",
+        "R  M           Reach from the mouse; the ruler",
         "Ctrl+Z, Ctrl+Y Undo, redo",
         "Ctrl+C X V     Copy, cut, paste at the mouse",
         "Ctrl+S         Save the level (and game.ini, tiles.ini)",
@@ -1201,25 +1553,102 @@ void Editor::drawHelp() {
 }
 
 void Editor::drawConfirm() {
-    const int w = std::max(240, canvas::textWidth(_confirmText) + 24);
-    const int h = 56;
+    // A long question, or one of several lines, wrapped to the screen.
+    const std::vector<std::string> lines = wrapText(_confirmText, (kEditorW - 64) / font::kAdvance);
+    int widest = 0;
+    for (const std::string &line : lines)
+        widest = std::max(widest, canvas::textWidth(line));
+    const int w = std::max(240, widest + 24);
+    const int h = 45 + int(lines.size()) * kRowH;
     const int x = (kEditorW - w) / 2;
     const int y = (kEditorH - h) / 2;
     canvas::panel(_screen, x, y, w, h);
-    canvas::text(_screen, x + (w - canvas::textWidth(_confirmText)) / 2, y + 10, _confirmText, kWhite);
+    for (size_t i = 0; i < lines.size(); ++i)
+        canvas::text(_screen, x + (w - canvas::textWidth(lines[i])) / 2, y + 10 + int(i) * kRowH, lines[i], kWhite);
     int bx = x + (w - int(_choices.size()) * 74 + 4) / 2;
     for (size_t i = 0; i < _choices.size(); ++i) {
-        button(bx, y + 30, 70, _choices[i].first, false, [this, i] { choose(i); });
+        button(bx, y + h - 26, 70, _choices[i].first, false, [this, i] { choose(i); });
         bx += 74;
     }
+}
+
+void Editor::drawTextBox() {
+    // Over the level and the panel: the text as typed on the left, and as the game will show it on the right.
+    const int x = 4;
+    const int y = kMapTop + 2;
+    const int w = kEditorW - 8;
+    const int h = kMapH - 4;
+    canvas::panel(_screen, x, y, w, h);
+    const TextEdit &t = _field.edit;
+    canvas::text(_screen, x + 8, y + 6, clip(_field.label, kBoxColumns * font::kAdvance), kYellow);
+    canvas::text(_screen, x + 8, y + h - kRowH - 4,
+                 text::format("%d of %d characters. Enter: new line; Ctrl+Enter: done; Esc: cancel",
+                              int(t.text().size()), int(kMaxTyped)),
+                 kLabelColour);
+    // The lines typed, scrolled to keep the cursor in sight.
+    const int textX = x + 8;
+    const int textY = y + 6 + 2 * kRowH;
+    const int rows = (h - 5 * kRowH) / kRowH;
+    const std::vector<size_t> starts = t.lineStarts(kBoxColumns);
+    int line = 0;
+    int column = 0;
+    t.cursorAt(kBoxColumns, line, column);
+    _field.top = std::clamp(_field.top, std::max(0, line - rows + 1), line);
+    canvas::fill(_screen, textX - 3, textY - 2, kBoxColumns * font::kAdvance + 6, rows * kRowH + 3, kBlack);
+    for (int i = _field.top; i < int(starts.size()) && i < _field.top + rows; ++i) {
+        const size_t from = starts[size_t(i)];
+        const size_t to = size_t(i) + 1 < starts.size() ? starts[size_t(i) + 1] : t.text().size();
+        std::string shown = t.text().substr(from, to - from);
+        if (!shown.empty() && shown.back() == '\n')
+            shown.pop_back();
+        const int ly = textY + (i - _field.top) * kRowH;
+        canvas::text(_screen, textX, ly, shown, kWhite);
+        // A line that ends in a line break says so, faintly.
+        if (to > from && t.text()[to - 1] == '\n')
+            canvas::text(_screen, textX + int(shown.size()) * font::kAdvance, ly, "~", kLabelColour);
+    }
+    if (_sys.getMillis() / 400 % 2 == 0)
+        canvas::fill(_screen, textX + column * font::kAdvance - 1, textY + (line - _field.top) * kRowH - 1, 1, kRowH,
+                     kYellow);
+    if (int(starts.size()) > rows)
+        canvas::text(_screen, textX, textY + rows * kRowH + 2,
+                     text::format("Lines %d-%d of %d", _field.top + 1, std::min(int(starts.size()), _field.top + rows),
+                                  int(starts.size())),
+                     kLabelColour);
+    // As the game shows it: wrapped at its columns, the page the cursor is on, as its window draws it.
+    const int previewX = textX + kBoxColumns * font::kAdvance + 16;
+    const std::vector<std::string> wrapped = wrapWords(t.text(), kMessageColumns);
+    const int before = int(wrapWords(t.text().substr(0, t.cursor()) + "x", kMessageColumns).size());
+    const int page = std::clamp((before - 1) / kMessageLines, 0, messagePages(wrapped.size()) - 1);
+    canvas::text(_screen, previewX, y + 6,
+                 text::format("As a sign shows it: page %d of %d", page + 1, messagePages(wrapped.size())), kYellow);
+    const std::vector<std::string> shown = messagePage(wrapped, page);
+    const int pw = kMessageColumns * font::kAdvance + 20;
+    const int ph = int(shown.size()) * font::kLineHeight + 16;
+    canvas::panel(_screen, previewX - 4, textY - 2, pw, ph);
+    for (size_t i = 0; i < shown.size(); ++i)
+        canvas::text(_screen, previewX + 6, textY + 7 + int(i) * font::kLineHeight, shown[i], kWhite);
 }
 
 void Editor::drawStatus() {
     const int y = kEditorH - kStatusH;
     canvas::fill(_screen, 0, y, kEditorW, kStatusH, kPanelColour);
-    if (_field.active) {
-        const std::string text = _field.label + ": " + _field.text + (_sys.getMillis() / 400 % 2 ? "_" : " ");
-        canvas::text(_screen, 4, y + 2, clip(text, kEditorW - 8), kYellow);
+    if (_field.active && !_field.box) {
+        // The text scrolled to keep the cursor in sight, '~' at an end where there's more.
+        const std::string label = _field.label + ": ";
+        const int columns = std::max(4, (kEditorW - 8) / font::kAdvance - int(label.size()) - 1);
+        const std::string &text = _field.edit.text();
+        const int cursor = int(_field.edit.cursor());
+        _field.top = std::clamp(_field.top, std::max(0, cursor - columns + 2), std::max(0, cursor - 1));
+        std::string shown = text.substr(size_t(_field.top), size_t(columns));
+        if (_field.top > 0)
+            shown[0] = '~';
+        if (_field.top + columns < int(text.size()))
+            shown.back() = '~';
+        const int tx = canvas::text(_screen, 4, y + 2, label, kYellow);
+        canvas::text(_screen, tx, y + 2, shown, kTextColour);
+        if (_sys.getMillis() / 400 % 2 == 0)
+            canvas::fill(_screen, tx + (cursor - _field.top) * font::kAdvance - 1, y + 1, 1, kStatusH - 2, kYellow);
         return;
     }
     std::string right = _file + (dirty() ? "*" : "");
@@ -1238,8 +1667,8 @@ void Editor::drawTest() {
     drawScoreBox(s, *_test, _art);
     drawBossBar(s, *_test, _testCamera);
     if (!_testMessage.empty()) {
-        const std::vector<std::string> lines = wrapText(_testMessage, 40);
-        const int w = 40 * font::kAdvance + 20;
+        const std::vector<std::string> lines = messagePage(wrapWords(_testMessage, kMessageColumns), _testPage);
+        const int w = kMessageColumns * font::kAdvance + 20;
         const int h = int(lines.size()) * font::kLineHeight + 16;
         const int x = (s.w - w) / 2;
         const int y = (s.h - h) / 2;

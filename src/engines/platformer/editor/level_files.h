@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "engines/platformer/formats/level.h"
+#include "engines/platformer/formats/project.h"
+#include "engines/platformer/formats/save.h"
+
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace reluva::platformer {
+
+/**
+ * Whether two names are of one level's file: the same but for the case of
+ * their letters, as the game finds files.
+ */
+bool sameLevelFile(std::string_view a, std::string_view b);
+
+/**
+ * Where a level names a level file `file`, each as a short phrase: "next",
+ * "Entrance at 4, 5: Level", "Gate at 9, 2: Also Needs". In order, next first.
+ */
+std::vector<std::string> levelNamesIn(const Level &level, std::string_view file);
+
+/**
+ * Changes each name of the level file `from` to `to` in a level (its next,
+ * and its objects' levels and Also Needs), in game.ini (its start), or in
+ * a saved game (its map and level, the levels done and the goal items
+ * taken in it).
+ * @return How many names were changed.
+ */
+///@{
+int renameLevelIn(Level &level, std::string_view from, const std::string &to);
+int renameLevelIn(Project &project, std::string_view from, const std::string &to);
+int renameLevelIn(Progress &progress, std::string_view from, const std::string &to);
+///@}
+
+/**
+ * Changes each link in a level to the object named `from` (a switch's,
+ * plate's, holder's, teleporter's or enemy's Target) to `to`.
+ * @return How many were changed.
+ */
+int renameLinksIn(Level &level, std::string_view from, const std::string &to);
+
+/** Changes each of a level's exits that leads to `level` and arrives at `from` to arrive at `to`; how many. */
+int renameArrivalsIn(Level &level, std::string_view toLevel, std::string_view from, const std::string &to);
+
+} // namespace reluva::platformer

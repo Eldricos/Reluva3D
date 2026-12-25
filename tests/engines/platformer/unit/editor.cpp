@@ -4,7 +4,6 @@
 // Platformer's unit tests: the level editor's editing, as its mouse and
 // keys do it, on a new game's first level (docs/engines/platformer/systems/editor.md).
 
-#include "common/headless_system.h"
 #include "common/stream.h"
 #include "engines/platformer/editor/editor.h"
 #include "engines/platformer/formats/text_file.h"
@@ -14,6 +13,7 @@
 #include "engines/platformer/sample/sample_game.h"
 #include "image/image.h"
 
+#include "tests/engines/platformer/unit/editing.h"
 #include "tests/support/test.h"
 
 #include <algorithm>
@@ -23,65 +23,9 @@
 
 using namespace reluva;
 using namespace reluva::platformer;
+using namespace reluva::platformer::editing;
 
 namespace {
-
-// The headless System, with events to give.
-class QueueSystem : public HeadlessSystem {
-public:
-    std::deque<Event> events;
-    bool pollEvent(Event &ev) override {
-        if (events.empty())
-            return false;
-        ev = events.front();
-        events.pop_front();
-        return true;
-    }
-    void key(uint32_t k, uint16_t mods = 0) {
-        Event ev;
-        ev.type = EventType::kKeyDown;
-        ev.key = k;
-        ev.mods = mods;
-        events.push_back(ev);
-        ev.type = EventType::kKeyUp;
-        events.push_back(ev);
-    }
-    void mouse(EventType type, int x, int y, MouseButton button = MouseButton::kLeft, uint16_t mods = 0) {
-        Event ev;
-        ev.type = type;
-        ev.mouseX = x;
-        ev.mouseY = y;
-        ev.button = button;
-        ev.mods = mods;
-        events.push_back(ev);
-    }
-    void click(int x, int y, MouseButton button = MouseButton::kLeft, uint16_t mods = 0) {
-        mouse(EventType::kMouseMove, x, y);
-        mouse(EventType::kMouseDown, x, y, button, mods);
-        mouse(EventType::kMouseUp, x, y, button, mods);
-    }
-    void drag(int x0, int y0, int x1, int y1, uint16_t mods = 0) {
-        mouse(EventType::kMouseMove, x0, y0);
-        mouse(EventType::kMouseDown, x0, y0, MouseButton::kLeft, mods);
-        mouse(EventType::kMouseMove, x1, y1);
-        mouse(EventType::kMouseUp, x1, y1, MouseButton::kLeft, mods);
-    }
-    void wheel(int x, int y, int by) {
-        mouse(EventType::kMouseMove, x, y);
-        Event ev;
-        ev.type = EventType::kMouseWheel;
-        ev.mouseX = x;
-        ev.mouseY = y;
-        ev.wheelY = by;
-        events.push_back(ev);
-    }
-    void type(const std::string &text) {
-        Event ev;
-        ev.type = EventType::kTextInput;
-        text.copy(ev.text, sizeof(ev.text) - 1);
-        events.push_back(ev);
-    }
-};
 
 // Where the editor's screen is clicked: a tile of the zoomed level is 32 of its pixels each way.
 constexpr int kZoomedTile = 32;
@@ -103,28 +47,6 @@ std::vector<std::pair<int, int>> changedTiles(const Level &a, const Level &b, Pl
                 tiles.push_back({x, y});
     return tiles;
 }
-
-struct Editing {
-    QueueSystem sys;
-    GameTarget target;
-    std::unique_ptr<Editor> editor;
-
-    // A new game; with `made`, the one an Editing before it made, opened afresh.
-    explicit Editing(const std::filesystem::path &tmp, bool made = false) {
-        target.path = tmp / "game";
-        target.savePath = tmp / "saves";
-        if (!made)
-            CHECK(!writeNewGame(target.path, "Edits", true));
-        editor = std::make_unique<Editor>(sys, target, nullptr);
-        CHECK(!editor->open());
-    }
-    Editor &ed() const { return *editor; }
-    const Level &level() const { return editor->level(); }
-    int count(const std::string &type) const {
-        return int(std::count_if(level().objects.begin(), level().objects.end(),
-                                 [&](const LevelObject &o) { return o.type == type; }));
-    }
-};
 
 void testOpens(const std::filesystem::path &tmp) {
     Editing e(tmp);
@@ -633,7 +555,7 @@ void testPickers(const std::filesystem::path &tmp) {
     // Open lists the level whose name the game can't use, and says why when it's clicked.
     e.sys.click(kOpenButtonX, kToolbarY);
     CHECK(ed.step());
-    e.sys.click(kPanelRowX, 61);
+    e.sys.click(kPanelRowX, 89);
     CHECK(ed.step());
     CHECK(ed.file() == "map2.lvl");
     CHECK(ed.status().find("Level 2.lvl can't be used") != std::string::npos);
@@ -649,7 +571,7 @@ void testPickers(const std::filesystem::path &tmp) {
     CHECK(says("levels/Level 2.lvl can't be used"));
     CHECK(says("music/Forest Theme.mid can't be used"));
     CHECK(says("Sky Picture.png can't be used"));
-    CHECK(!says("theme.mid can't") && !says("sky.png can't") && !says("level3.lvl can't"));
+    CHECK(!says("theme.mid can't be used") && !says("sky.png can't") && !says("level3.lvl can't"));
 }
 
 // Saved, what the engine doesn't know in a level and in game.ini is still there.

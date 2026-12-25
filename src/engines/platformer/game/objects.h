@@ -35,6 +35,7 @@ struct PropSpec {
     int min = 0;
     int max = 0;
     bool optional = false; // a kLevel that can be left unset
+    bool lines = false;    // a kText of several lines, typed in a box: a sign's message
 };
 
 /** Where an object type can be placed. */

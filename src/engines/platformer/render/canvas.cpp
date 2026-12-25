@@ -89,14 +89,16 @@ void line(Surface &s, int x0, int y0, int x1, int y1, Color c) {
     }
 }
 
-void picture(Surface &s, const image::Image &img, int sx, int sy, int w, int h, int x, int y, bool flip, int scale) {
-    if (s.format != PixelFormat::kRGBA32 || scale < 1)
+void picture(Surface &s, const image::Image &img, int sx, int sy, int w, int h, int x, int y, bool flip, int scale,
+             int shrink) {
+    if (s.format != PixelFormat::kRGBA32 || scale < 1 || shrink < 1)
         return;
-    for (int py = 0; py < h; ++py) {
+    // Shrunk, a pixel of each `shrink` x `shrink` is drawn, at x + px / shrink.
+    for (int py = 0; py < h; py += shrink) {
         const int iy = sy + py;
         if (iy < 0 || iy >= img.h)
             continue;
-        for (int px = 0; px < w; ++px) {
+        for (int px = 0; px < w; px += shrink) {
             const int ix = sx + (flip ? w - 1 - px : px);
             if (ix < 0 || ix >= img.w)
                 continue;
@@ -104,7 +106,9 @@ void picture(Surface &s, const image::Image &img, int sx, int sy, int w, int h, 
             if (src[3] < 128)
                 continue;
             const Color c = {src[0], src[1], src[2]};
-            if (scale == 1)
+            if (shrink > 1)
+                put(s, x + px / shrink, y + py / shrink, c);
+            else if (scale == 1)
                 put(s, x + px, y + py, c);
             else
                 fill(s, x + px * scale, y + py * scale, scale, scale, c);

@@ -1125,6 +1125,34 @@ void testWidescreen(const std::filesystem::path &tmp) {
     CHECK(std::memcmp(floor, sky, 3) != 0);
 }
 
+// A sign's message taller than the screen is shown a page at a time, a key for each, the level waiting till the last.
+void testLongSign(const std::filesystem::path &tmp) {
+    Level one = flatLevel("One");
+    std::string text;
+    for (int i = 1; i <= 20; ++i)
+        text += "Line " + std::to_string(i) + (i < 20 ? "\n" : "");
+    one.objects.push_back({"sign", 2, 11, 1, 1, {{"text", text}}});
+    const GameTarget target = writeGame(tmp, {{"one.lvl", one}});
+    Clocked c(target, 60);
+    c.newGame();
+    c.script.press(key::kUp, 300);
+    c.runScript();
+    CHECK(c.game.lines().size() == 20 && c.game.lines().back() == "Line 20");
+    CHECK(messagePages(c.game.lines().size()) == 2);
+    CHECK(c.game.world() != nullptr);
+    if (!c.game.world())
+        return;
+    const uint64_t ticks = c.game.world()->ticks();
+    const std::vector<uint8_t> first = c.game.screen().pixels;
+    c.script.press(key::kReturn, 300);
+    c.runScript();
+    CHECK(c.game.world()->ticks() == ticks);
+    CHECK(c.game.screen().pixels != first);
+    c.script.press(key::kReturn, 300);
+    c.runScript();
+    CHECK(c.game.world()->ticks() > ticks);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -1150,4 +1178,5 @@ static const reluva::test::Suite
                {"level done", [](const std::filesystem::path &tmp) { testLevelDone(tmp); }},
                {"fades", [](const std::filesystem::path &tmp) { testFades(tmp); }},
                {"exit ways", [](const std::filesystem::path &tmp) { testExitWays(tmp); }},
+               {"long sign", [](const std::filesystem::path &tmp) { testLongSign(tmp); }},
            });

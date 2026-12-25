@@ -7,6 +7,8 @@
 #include "common/log.h"
 #include "common/stream.h"
 #include "common/text.h"
+#include "engines/platformer/editor/level_files.h"
+#include "engines/platformer/formats/save.h"
 #include "engines/platformer/formats/text_file.h"
 #include "engines/platformer/frontend/game.h"
 #include "engines/platformer/game/objects.h"
@@ -25,8 +27,9 @@ namespace reluva::platformer {
 
 namespace {
 
-constexpr int kMinZoom = 1;
-constexpr int kMaxZoom = 4;
+// The zooms, as the screen's pixels to the level's, from the smallest.
+constexpr std::pair<int, int> kZooms[] = {{1, 4}, {1, 2}, {1, 1}, {2, 1}, {3, 1}, {4, 1}};
+constexpr int kZoomCount = int(std::size(kZooms));
 
 int floorDiv(int a, int b) {
     return a >= 0 ? a / b : -((-a + b - 1) / b);
@@ -100,6 +103,21 @@ Editor::Region boxAround(const Level &level, const std::vector<int> &objects,
     return {left, top, right - left, bottom - top};
 }
 
+// The ruler's measure: across and up or down in tiles, and the straight line's length to a tenth.
+std::string rulerText(const Editor::Region &line) {
+    const int across = std::abs(line.w);
+    const int down = line.h;
+    // The square root of the length squared in hundredths, rounded: tenths of a tile.
+    const int64_t squared = 100 * (int64_t(across) * across + int64_t(down) * down);
+    int64_t tenths = 0;
+    while ((tenths + 1) * (tenths + 1) <= squared)
+        ++tenths;
+    if (squared - tenths * tenths > tenths)
+        ++tenths;
+    return text::format("Ruler: %d across, %d %s, %lld.%lld tiles straight", across, std::abs(down),
+                        down < 0 ? "up" : "down", (long long)(tenths / 10), (long long)(tenths % 10));
+}
+
 // "1 object", "3 objects".
 std::string counted(size_t n, const char *one, const char *many) {
     return std::to_string(n) + " " + (n == 1 ? one : many);
@@ -120,6 +138,7 @@ Error Editor::open() {
     _artProblems = _art.load(_dir);
     for (const std::string &problem : _artProblems)
         log::warning("Platformer: %s; the engine's own art is used for it", problem.c_str());
+    computeTileColours();
     _input.configure(_target.settings);
     if (const Error e = _sys.initGraphics(kEditorW, kEditorH, PixelFormat::kRGBA32))
         return e;
@@ -162,6 +181,9 @@ bool Editor::step() {
     // A change made by a click, a key or the panel is a step at once; a drag's, once it's let go.
     if (!_inStroke)
         takeStep();
+    // The Art panel's music plays only while it's open.
+    if (!_test && _panel != Panel::kArt && !_sounds.playing().empty())
+        _sounds.music("");
     if (_test) {
         testFrame();
     } else {
@@ -191,9 +213,7 @@ void Editor::handle(const Event &ev) {
         break;
     case EventType::kTextInput:
         if (_field.active)
-            for (const char *c = ev.text; *c; ++c)
-                if (uint8_t(*c) >= 32 && uint8_t(*c) < 127 && _field.text.size() < 200)
-                    _field.text += *c;
+            _field.edit.insert(ev.text);
         break;
     default:
         break;
@@ -204,17 +224,7 @@ void Editor::key(const Event &ev) {
     const bool ctrl = (ev.mods & keymod::kCtrl) != 0;
     const bool shift = (ev.mods & keymod::kShift) != 0;
     if (_field.active) {
-        if (ev.key == key::kBackspace && !_field.text.empty()) {
-            _field.text.pop_back();
-        } else if (ev.key == key::kReturn || ev.key == key::kKpEnter) {
-            const auto commit = _field.commit;
-            const std::string text = text::trim(_field.text);
-            endField();
-            commit(text);
-        } else if (ev.key == key::kEscape) {
-            endField();
-            message("");
-        }
+        fieldKey(ev);
         return;
     }
     if (_help) {
@@ -265,7 +275,8 @@ void Editor::key(const Event &ev) {
         break;
     case key::kPageUp:
     case key::kPageDown: {
-        const int page = _panel == Panel::kOpen || _panel == Panel::kCheck ? _panelPage : kPaletteRows;
+        const int page =
+            _panel == Panel::kOpen || _panel == Panel::kCheck || _panel == Panel::kArt ? _panelPage : kPaletteRows;
         scrollPanel(ev.key == key::kPageUp ? -page : page);
         break;
     }
@@ -273,10 +284,16 @@ void Editor::key(const Event &ev) {
         setLayer(Layer((int(_layer) + 1) % 3));
         break;
     case '1':
-        setLayer(Layer::kBack);
+        if (shift)
+            show(Shown::kBack, !_backShown);
+        else
+            setLayer(Layer::kBack);
         break;
     case '2':
-        setLayer(Layer::kFront);
+        if (shift)
+            show(Shown::kFront, !_frontShown);
+        else
+            setLayer(Layer::kFront);
         break;
     case '3':
         setLayer(Layer::kObjects);
@@ -304,17 +321,32 @@ void Editor::key(const Event &ev) {
         message("Drag over the level to select its tiles and objects");
         break;
     case 'g':
-        _grid = !_grid;
+        show(Shown::kGrid, !_grid);
         break;
     case 'o':
-        _objectsShown = !_objectsShown;
+        show(Shown::kObjects, !_objectsShown);
+        break;
+    case 'k':
+        show(Shown::kBackdrop, !_backdropShown);
+        break;
+    case 'n':
+        show(Shown::kMinimap, !_minimap);
+        break;
+    case 'v':
+        show(Shown::kFrame, !_frame);
+        break;
+    case 'r':
+        show(Shown::kReach, !_reachShown);
+        break;
+    case 'm':
+        show(Shown::kRuler, !_rulerOn);
         break;
     case '=':
     case '+':
-        zoom(1);
+        zoomBy(1);
         break;
     case '-':
-        zoom(-1);
+        zoomBy(-1);
         break;
     case key::kDelete:
     case key::kBackspace:
@@ -324,6 +356,8 @@ void Editor::key(const Event &ev) {
         if (_picking) {
             _picking = false;
             message("");
+        } else if (_rulerOn) {
+            show(Shown::kRuler, false);
         } else if (_region || !_chosen.empty()) {
             dropSelection();
         } else if (_panel != Panel::kPalette) {
@@ -363,6 +397,11 @@ void Editor::mouseDown(const Event &ev) {
         _middleDown = true;
         return;
     }
+    if (const auto box = minimapBox(); box && !right && box->contains(_mouseX, _mouseY)) {
+        _minimapDrag = true;
+        minimapTo(_mouseX, _mouseY);
+        return;
+    }
     const int cell = paletteCell(_mouseX, _mouseY);
     if (cell >= 0) {
         if (right) {
@@ -377,6 +416,16 @@ void Editor::mouseDown(const Event &ev) {
     int ty = 0;
     if (!toTile(_mouseX, _mouseY, tx, ty))
         return;
+    // The ruler measures, editing nothing; the right button takes it away.
+    if (_rulerOn) {
+        _measuring = !right;
+        if (right)
+            _rulerLine.reset();
+        else
+            _rulerLine = Region{tx, ty, 0, 0};
+        message(right ? "Drag over the level to measure; M or Esc puts the ruler away" : rulerText(*_rulerLine));
+        return;
+    }
     (right ? _rightDown : _leftDown) = true;
     _shiftHeld = (ev.mods & keymod::kShift) != 0;
     _inStroke = true;
@@ -395,11 +444,12 @@ void Editor::mouseMove(const Event &ev) {
     _mouseX = ev.mouseX;
     _mouseY = ev.mouseY;
     if (_middleDown) {
-        _panRestX -= dx;
-        _panRestY -= dy;
-        pan(_panRestX / _zoom, _panRestY / _zoom);
-        _panRestX %= _zoom;
-        _panRestY %= _zoom;
+        // In the level's pixels times zoomIn(), so that a slow drag zoomed in moves the view in the end.
+        _panRestX -= dx * zoomOut();
+        _panRestY -= dy * zoomOut();
+        pan(_panRestX / zoomIn(), _panRestY / zoomIn());
+        _panRestX %= zoomIn();
+        _panRestY %= zoomIn();
         return;
     }
     if (_paletteFrom >= 0) {
@@ -407,8 +457,20 @@ void Editor::mouseMove(const Event &ev) {
             _paletteTo = cell;
         return;
     }
+    if (_minimapDrag) {
+        minimapTo(_mouseX, _mouseY);
+        return;
+    }
     int tx = 0;
     int ty = 0;
+    if (_measuring) {
+        if (toTile(_mouseX, _mouseY, tx, ty) && _rulerLine) {
+            _rulerLine->w = tx - _rulerLine->x;
+            _rulerLine->h = ty - _rulerLine->y;
+            message(rulerText(*_rulerLine));
+        }
+        return;
+    }
     if (!(_leftDown || _rightDown) || !toTile(_mouseX, _mouseY, tx, ty) || (tx == _lastTx && ty == _lastTy))
         return;
     _dragged = true;
@@ -445,6 +507,10 @@ void Editor::mouseUp(const Event &ev) {
     _mouseY = ev.mouseY;
     if (ev.button == MouseButton::kMiddle) {
         _middleDown = false;
+        return;
+    }
+    if (_minimapDrag || _measuring) {
+        _minimapDrag = _measuring = false;
         return;
     }
     if (_paletteFrom >= 0) {
@@ -517,7 +583,7 @@ void Editor::wheel(const Event &ev) {
         return;
     }
     if (ctrl)
-        zoom(ev.wheelY > 0 ? 1 : -1);
+        zoomBy(ev.wheelY > 0 ? 1 : -1);
     else if (shift)
         pan(-ev.wheelY * 3 * kTileSize, 0);
     else
@@ -835,11 +901,66 @@ void Editor::deleteObject(int index) {
 void Editor::setProp(int index, const std::string &key, const std::string &value) {
     if (index < 0 || index >= int(_level.objects.size()))
         return;
+    const bool naming = key == "id";
+    const std::string was = _level.objects[size_t(index)].prop("id");
+    // Two of one name would leave a link to it working either.
+    if (naming && !value.empty() && value != was &&
+        std::any_of(_level.objects.begin(), _level.objects.end(),
+                    [&](const LevelObject &other) { return other.prop("id") == value; })) {
+        message("Another object here is named " + value);
+        return;
+    }
     LevelObject o = _level.objects[size_t(index)];
     if (!putProp(o, key, value))
         return;
     edit();
     _level.objects[size_t(index)] = std::move(o);
+    // A name changed, the links to it follow it, in the same step; one taken away leaves them for Check to show.
+    if (naming && !was.empty() && !value.empty())
+        renameLinks(was, value);
+}
+
+void Editor::renameLinks(const std::string &from, const std::string &to) {
+    const int links = renameLinksIn(_level, from, to);
+    message(links == 0 ? "Renamed " + from + " to " + to
+                       : text::format("Renamed %s to %s, and the %s to it", from.c_str(), to.c_str(),
+                                      counted(size_t(links), "link", "links").c_str()));
+    if (_level.kind == LevelKind::kMap)
+        askArrivals(from, to);
+}
+
+void Editor::askArrivals(const std::string &from, const std::string &to) {
+    // Exits in other levels arriving at it here, by its name: changed in their files, so only when asked.
+    std::vector<std::pair<std::filesystem::path, Level>> changed;
+    int exits = 0;
+    for (const std::string &file : levelFiles()) {
+        if (sameLevelFile(file, _file))
+            continue;
+        Level level;
+        if (loadLevel(levelPath(file), level, _art.tiles().count()))
+            continue;
+        if (const int n = renameArrivalsIn(level, _file, from, to); n > 0) {
+            exits += n;
+            changed.push_back({levelPath(file), std::move(level)});
+        }
+    }
+    if (changed.empty())
+        return;
+    const std::string said = _status;
+    confirm(text::format("%s in %s arrive%s at %s. Change them to arrive at %s too? Their files are saved at once.",
+                         exits == 1 ? "An exit" : (std::to_string(exits) + " exits").c_str(),
+                         counted(changed.size(), "other level", "other levels").c_str(), exits == 1 ? "s" : "",
+                         from.c_str(), to.c_str()),
+            {{"Change Them",
+              [this, changed, said] {
+                  for (const auto &[path, level] : changed)
+                      if (const Error e = saveLevel(path, level)) {
+                          message("Couldn't save " + path.filename().string() + ": " + e.message);
+                          return;
+                      }
+                  message(said + "; the exits elsewhere arrive at it too");
+              }},
+             {"Leave Them", [this, said] { message(said + "; exits elsewhere still arrive at the old name"); }}});
 }
 
 void Editor::setChosenProp(const std::string &key, const std::string &value) {
@@ -1281,6 +1402,7 @@ void Editor::resizeLevel(int w, int h, int dx, int dy) {
 
 void Editor::edit(Part part) {
     dirtyFlag(part) = true;
+    ++_revision;
     // A stroke of the mouse is one change to undo, however many tiles it drew.
     if (_inStroke && _strokeSaved)
         return;
@@ -1317,6 +1439,7 @@ void Editor::redo() {
 }
 
 void Editor::undone(Parts changed) {
+    ++_revision;
     // Back as it was saved, a part has nothing to save; anything else has, though it was saved since.
     for (const Part part : {Part::kLevel, Part::kTiles, Part::kGame})
         if ((changed & partBit(part)) != 0)
@@ -1406,6 +1529,8 @@ bool Editor::saveTiles() {
     // The settings stay as they were set, for each tile the picture still has: saved, or to be saved again.
     std::copy_n(kept.begin(), both, info.begin());
     _history.retile(info);
+    ++_revision;
+    computeTileColours();
     if (same) {
         _tilesDirty = false;
         _history.saved(Part::kTiles);
@@ -1459,6 +1584,9 @@ bool Editor::openLevel(const std::string &file) {
     // As it's named in levels/, which a name in game.ini or a link may give in another case.
     _file = path.filename().string();
     _dirty = false;
+    ++_revision;
+    _fileChosen.clear();
+    _rulerLine.reset();
     // The history is the level's: game.ini's and the tiles' changes not saved stay, to be saved with it.
     _history.reset(_level, _art.tiles().info, _project);
     for (const Part part : {Part::kLevel, Part::kTiles, Part::kGame})
@@ -1468,8 +1596,8 @@ bool Editor::openLevel(const std::string &file) {
     _viewX = _viewY = 0;
     for (const LevelObject &o : _level.objects)
         if (o.type == "start") {
-            _viewX = o.x * kTileSize - kMapW / (2 * _zoom);
-            _viewY = o.y * kTileSize - kMapH / (2 * _zoom);
+            _viewX = o.x * kTileSize - viewW() / 2;
+            _viewY = o.y * kTileSize - viewH() / 2;
             break;
         }
     pan(0, 0);
@@ -1482,19 +1610,26 @@ bool Editor::openLevel(const std::string &file) {
     return true;
 }
 
-bool Editor::newLevel(const std::string &name, LevelKind kind) {
-    std::string file = name;
+std::string Editor::newFileName(const std::string &typed) {
+    std::string file = typed;
     if (!hasExtension(file, ".lvl"))
         file += ".lvl";
     if (!plainFileName(file)) {
         message("A level's file name is letters, numbers, - and _");
-        return false;
+        return {};
     }
     std::error_code ec;
     if (std::filesystem::exists(levelPath(file), ec)) {
         message(file + " is already a level of this game's");
-        return false;
+        return {};
     }
+    return file;
+}
+
+bool Editor::newLevel(const std::string &name, LevelKind kind) {
+    const std::string file = newFileName(name);
+    if (file.empty())
+        return false;
     Level level;
     level.name = std::filesystem::path(file).stem().string();
     level.kind = kind;
@@ -1527,20 +1662,224 @@ bool Editor::newLevel(const std::string &name, LevelKind kind) {
 }
 
 bool Editor::saveAs(const std::string &name) {
-    std::string file = name;
-    if (!hasExtension(file, ".lvl"))
-        file += ".lvl";
-    if (!plainFileName(file)) {
-        message("A level's file name is letters, numbers, - and _");
+    const std::string file = newFileName(name);
+    if (file.empty())
+        return false;
+    _file = file;
+    return save();
+}
+
+std::vector<std::string> Editor::levelReferences(const std::string &file) const {
+    std::vector<std::string> found;
+    if (sameLevelFile(_project.start, file))
+        found.push_back(std::string(kProjectFile) + ": First Level");
+    for (const std::string &other : allFiles(kLevelsFolder, ".lvl")) {
+        Level read;
+        const Level *level = &_level;
+        if (!sameLevelFile(other, _file)) {
+            if (loadLevel(levelsDir() / other, read, _art.tiles().count()))
+                continue;
+            level = &read;
+        }
+        for (const std::string &what : levelNamesIn(*level, file))
+            found.push_back(other + ": " + what);
+    }
+    return found;
+}
+
+bool Editor::renameLevel(const std::string &from, const std::string &typed) {
+    if (_dirty || _projectDirty) {
+        message("Save the changes first: renaming changes the game's files");
         return false;
     }
     std::error_code ec;
-    if (std::filesystem::exists(levelPath(file), ec)) {
-        message(file + " is already a level of this game's");
+    const std::filesystem::path oldPath = levelPath(from);
+    if (!plainFileName(from) || !std::filesystem::exists(oldPath, ec)) {
+        message(from + " isn't in levels/");
         return false;
     }
-    _file = file;
-    return save();
+    const std::string to = newFileName(typed);
+    if (to.empty())
+        return false;
+    // Each level's names of it changed, the level renamed among them; one that can't be read can't be.
+    std::vector<std::pair<std::filesystem::path, Level>> changed;
+    std::vector<std::string> unreadable;
+    int names = 0;
+    int levels = 0;
+    for (const std::string &file : allFiles(kLevelsFolder, ".lvl")) {
+        const bool renamed = sameLevelFile(file, oldPath.filename().string());
+        Level level;
+        if (loadLevel(levelsDir() / file, level, _art.tiles().count())) {
+            if (!renamed)
+                unreadable.push_back(file);
+            continue;
+        }
+        const int n = renameLevelIn(level, from, to);
+        names += n;
+        levels += n > 0 ? 1 : 0;
+        if (n > 0)
+            changed.push_back({renamed ? levelsDir() / to : levelsDir() / file, std::move(level)});
+    }
+    std::filesystem::rename(oldPath, levelsDir() / to, ec);
+    if (ec) {
+        message("Couldn't rename " + from + ": " + ec.message());
+        return false;
+    }
+    for (const auto &[path, level] : changed)
+        if (const Error e = saveLevel(path, level)) {
+            message("Couldn't save " + path.filename().string() + ": " + e.message);
+            return false;
+        }
+    Project project = _project;
+    if (const int n = renameLevelIn(project, from, to); n > 0) {
+        const auto ini = fs::findFile(_dir, kProjectFile);
+        if (const Error e = writeText(ini ? *ini : _dir / kProjectFile, writeProject(project))) {
+            message("Couldn't save game.ini: " + e.message);
+            return false;
+        }
+        _project = project;
+        names += n;
+    }
+    int saves = 0;
+    for (int slot = 1; slot <= kSaveSlots; ++slot) {
+        const std::filesystem::path file = saveFile(_target.savePath, slot);
+        std::string text;
+        Progress progress;
+        if (!readText(file, text) || parseProgress(text, progress) || renameLevelIn(progress, from, to) == 0)
+            continue;
+        if (!writeText(file, writeProgress(progress)))
+            ++saves;
+    }
+    // The level open is read again, as it may name it, or be it; the view stays where it was.
+    const int viewX = _viewX;
+    const int viewY = _viewY;
+    const Layer layer = _layer;
+    openLevel(sameLevelFile(_file, from) ? to : _file);
+    _viewX = viewX;
+    _viewY = viewY;
+    _layer = layer;
+    pan(0, 0);
+    std::string said = text::format("Renamed %s to %s; %s to it changed", from.c_str(), to.c_str(),
+                                    counted(size_t(names), "name", "names").c_str());
+    if (levels > 0 || saves > 0)
+        said += ", in " + counted(size_t(levels), "level", "levels") +
+                (sameLevelFile(_project.start, to) ? ", game.ini" : "") + " and " +
+                counted(size_t(saves), "saved game", "saved games");
+    if (!unreadable.empty())
+        said += "; " + unreadable.front() + (unreadable.size() > 1 ? " and others" : "") + " couldn't be read";
+    message(said);
+    return true;
+}
+
+bool Editor::duplicateLevel(const std::string &from, const std::string &typed) {
+    if (_dirty && sameLevelFile(from, _file)) {
+        message("Save the changes first: the copy is of the level as saved");
+        return false;
+    }
+    std::error_code ec;
+    const std::filesystem::path path = levelPath(from);
+    if (!plainFileName(from) || !std::filesystem::exists(path, ec)) {
+        message(from + " isn't in levels/");
+        return false;
+    }
+    const std::string to = newFileName(typed);
+    if (to.empty())
+        return false;
+    if (!std::filesystem::copy_file(path, levelsDir() / to, ec)) {
+        message("Couldn't copy " + from + ": " + ec.message());
+        return false;
+    }
+    message("Copied " + from + " to " + to + "; nothing names the copy yet");
+    return true;
+}
+
+bool Editor::deleteLevel(const std::string &file) {
+    if (sameLevelFile(file, _project.start)) {
+        message("The first level can't be deleted: game.ini starts the game in it");
+        return false;
+    }
+    std::error_code ec;
+    const std::filesystem::path path = levelPath(file);
+    if (!std::filesystem::exists(path, ec) || !std::filesystem::remove(path, ec)) {
+        message("Couldn't delete " + file + (ec ? ": " + ec.message() : std::string()));
+        return false;
+    }
+    const size_t left = levelReferences(file).size();
+    if (sameLevelFile(file, _file)) {
+        // Its changes went with it: the first level opened in its place.
+        _dirty = false;
+        if (!openLevel(_project.start)) {
+            const std::vector<std::string> files = levelFiles();
+            if ((files.empty() || !openLevel(files.front())) && !newLevel("level1.lvl", LevelKind::kLevel))
+                return true;
+        }
+    }
+    _fileChosen.clear();
+    message("Deleted " + file +
+            (left == 0 ? std::string()
+                       : "; " + counted(left, "place still names", "places still name") + " it, for Check to show"));
+    return true;
+}
+
+bool Editor::unsavedFirst(const std::function<void()> &then) {
+    if (!_dirty && !_projectDirty) {
+        then();
+        return true;
+    }
+    confirm("This changes the game's files: save the changes first?", {{"Save",
+                                                                        [this, then] {
+                                                                            if (save())
+                                                                                then();
+                                                                        }},
+                                                                       {"Stay", [] {}}});
+    return false;
+}
+
+void Editor::askRename(const std::string &file) {
+    unsavedFirst([this, file] {
+        typeInto("New file name for " + file, std::filesystem::path(file).stem().string(),
+                 [this, file](const std::string &typed) {
+                     const std::string to = newFileName(typed);
+                     if (to.empty())
+                         return;
+                     const std::vector<std::string> refs = levelReferences(file);
+                     std::string text = "Rename " + file + " to " + to + "?";
+                     if (!refs.empty())
+                         text += " " + counted(refs.size(), "place names", "places name") + " it, changed with it";
+                     text += "; saved games in it follow it.";
+                     confirm(text, {{"Rename", [this, file, to] { renameLevel(file, to); }}, {"Cancel", [] {}}});
+                 });
+    });
+}
+
+void Editor::askDuplicate(const std::string &file) {
+    const auto copy = [this, file] {
+        typeInto("Copy " + file + " as", "", [this, file](const std::string &typed) {
+            if (!typed.empty())
+                duplicateLevel(file, typed);
+        });
+    };
+    if (_dirty && sameLevelFile(file, _file))
+        unsavedFirst(copy);
+    else
+        copy();
+}
+
+void Editor::askDelete(const std::string &file) {
+    if (sameLevelFile(file, _project.start)) {
+        message("The first level can't be deleted: game.ini starts the game in it");
+        return;
+    }
+    const std::vector<std::string> refs = levelReferences(file);
+    std::string text = "Delete " + file + " for good? It can't be undone.";
+    if (!refs.empty()) {
+        text += "\nStill naming it:";
+        for (size_t i = 0; i < refs.size() && i < 6; ++i)
+            text += "\n" + refs[i];
+        if (refs.size() > 6)
+            text += text::format("\nand %d more", int(refs.size() - 6));
+    }
+    confirm(text, {{"Delete", [this, file] { deleteLevel(file); }}, {"Cancel", [] {}}});
 }
 
 void Editor::showPanel(Panel panel) {
@@ -1548,11 +1887,14 @@ void Editor::showPanel(Panel panel) {
     if (_panel == Panel::kCheck)
         checkNow();
     _openTop = 0;
+    _artTop = 0;
 }
 
 void Editor::checkNow() {
     _problems = checkGameFolder(_dir, _project, _art.tiles().count(), _file, &_level);
     for (const std::string &problem : _artProblems)
+        _problems.push_back({{}, problem});
+    for (const std::string &problem : mediaProblems(_dir, _art))
         _problems.push_back({{}, problem});
     // The level being edited first, then the game's own, then each other level's.
     const auto rank = [this](const Problem &p) {
@@ -1582,8 +1924,8 @@ void Editor::showProblem(const Problem &problem) {
     int h = 1;
     if (there)
         objectSize(_level.objects[size_t(problem.object)], w, h);
-    _viewX = problem.x * kTileSize + w * kTileSize / 2 - kMapW / (2 * _zoom);
-    _viewY = problem.y * kTileSize + h * kTileSize / 2 - kMapH / (2 * _zoom);
+    _viewX = problem.x * kTileSize + w * kTileSize / 2 - viewW() / 2;
+    _viewY = problem.y * kTileSize + h * kTileSize / 2 - viewH() / 2;
     pan(0, 0);
     if (!there)
         return;
@@ -1654,18 +1996,88 @@ void Editor::choose(size_t index) {
     action();
 }
 
+bool Editor::answer(const std::string &choice) {
+    for (size_t i = 0; i < _choices.size(); ++i)
+        if (_choices[i].first == choice) {
+            choose(i);
+            return true;
+        }
+    return false;
+}
+
 void Editor::leave(Result result) {
     _result = result;
     _done = true;
 }
 
 void Editor::typeInto(const std::string &label, const std::string &text,
-                      std::function<void(const std::string &)> commit) {
+                      std::function<void(const std::string &)> commit, bool box) {
     _field.label = label;
-    _field.text = text;
+    _field.edit = TextEdit(text, box);
     _field.commit = std::move(commit);
     _field.active = true;
+    _field.box = box;
+    _field.top = 0;
     _sys.setTextInput(true);
+    if (box)
+        message("Enter starts a new line; Ctrl+Enter takes the text, Esc leaves it as it was");
+}
+
+void Editor::fieldKey(const Event &ev) {
+    TextEdit &t = _field.edit;
+    // A field on the status line is one line, however long.
+    const int columns = _field.box ? kBoxColumns : int(kMaxTyped) + 1;
+    const bool ctrl = (ev.mods & keymod::kCtrl) != 0;
+    switch (ev.key) {
+    case key::kReturn:
+    case key::kKpEnter:
+        if (_field.box && !ctrl) {
+            t.insert("\n");
+        } else {
+            const auto commit = _field.commit;
+            const std::string text = text::trim(t.text());
+            endField();
+            message("");
+            commit(text);
+        }
+        break;
+    case key::kEscape:
+        endField();
+        message("");
+        break;
+    case key::kBackspace:
+        t.backspace();
+        break;
+    case key::kDelete:
+        t.erase();
+        break;
+    case key::kLeft:
+        t.left();
+        break;
+    case key::kRight:
+        t.right();
+        break;
+    case key::kHome:
+        if (ctrl)
+            t.start();
+        else
+            t.home(columns);
+        break;
+    case key::kEnd:
+        if (ctrl)
+            t.end();
+        else
+            t.lineEnd(columns);
+        break;
+    case key::kUp:
+        t.up(columns);
+        break;
+    case key::kDown:
+        t.down(columns);
+        break;
+    default:
+        break;
+    }
 }
 
 void Editor::endField() {
@@ -1678,8 +2090,8 @@ void Editor::pan(int dx, int dy) {
     const auto clampView = [](int at, int view, int size) {
         return size <= view ? (size - view) / 2 : std::clamp(at, 0, size - view);
     };
-    _viewX = clampView(_viewX + dx, kMapW / _zoom, _level.width * kTileSize);
-    _viewY = clampView(_viewY + dy, kMapH / _zoom, _level.height * kTileSize);
+    _viewX = clampView(_viewX + dx, viewW(), _level.width * kTileSize);
+    _viewY = clampView(_viewY + dy, viewH(), _level.height * kTileSize);
 }
 
 void Editor::scrollPanel(int by) {
@@ -1687,32 +2099,192 @@ void Editor::scrollPanel(int by) {
         _openTop = std::max(0, _openTop + by); // drawOpen keeps it within the list
     else if (_panel == Panel::kCheck)
         _checkTop = std::clamp(_checkTop + by, 0, std::max(0, int(_problems.size()) - 1));
+    else if (_panel == Panel::kArt)
+        _artTop = std::max(0, _artTop + by); // drawArt keeps it within the list
     else if (_layer != Layer::kObjects && _panel == Panel::kPalette)
         _paletteTop = std::clamp(_paletteTop + by, 0, std::max(0, paletteRows() - 1));
 }
 
 std::pair<int, int> Editor::middleTile() const {
-    return {floorDiv(_viewX + kMapW / (2 * _zoom), kTileSize), floorDiv(_viewY + kMapH / (2 * _zoom), kTileSize)};
+    return {floorDiv(_viewX + viewW() / 2, kTileSize), floorDiv(_viewY + viewH() / 2, kTileSize)};
 }
 
-void Editor::zoom(int by) {
-    const int to = std::clamp(_zoom + by, kMinZoom, kMaxZoom);
+int Editor::zoomPercent() const {
+    return 100 * zoomIn() / zoomOut();
+}
+
+int Editor::zoomIn() const {
+    return kZooms[_zoom].first;
+}
+
+int Editor::zoomOut() const {
+    return kZooms[_zoom].second;
+}
+
+int Editor::toScreen(int levelPixels) const {
+    return floorDiv(levelPixels * zoomIn(), zoomOut());
+}
+
+int Editor::toLevel(int screenPixels) const {
+    return floorDiv(screenPixels * zoomOut(), zoomIn());
+}
+
+int Editor::viewW() const {
+    return kMapW * zoomOut() / zoomIn();
+}
+
+int Editor::viewH() const {
+    return kMapH * zoomOut() / zoomIn();
+}
+
+void Editor::zoomBy(int by) {
+    const int to = std::clamp(_zoom + by, 0, kZoomCount - 1);
     if (to == _zoom)
         return;
     // The middle of the view stays where it is.
-    const int cx = _viewX + kMapW / (2 * _zoom);
-    const int cy = _viewY + kMapH / (2 * _zoom);
+    const int cx = _viewX + viewW() / 2;
+    const int cy = _viewY + viewH() / 2;
     _zoom = to;
-    _viewX = cx - kMapW / (2 * _zoom);
-    _viewY = cy - kMapH / (2 * _zoom);
+    _viewX = cx - viewW() / 2;
+    _viewY = cy - viewH() / 2;
+    _panRestX = _panRestY = 0;
     pan(0, 0);
+    message(text::format("Zoomed to %d%%", zoomPercent()));
+}
+
+bool Editor::shown(Shown what) const {
+    switch (what) {
+    case Shown::kGrid:
+        return _grid;
+    case Shown::kBack:
+        return _backShown;
+    case Shown::kFront:
+        return _frontShown;
+    case Shown::kObjects:
+        return _objectsShown;
+    case Shown::kBackdrop:
+        return _backdropShown;
+    case Shown::kMinimap:
+        return _minimap;
+    case Shown::kFrame:
+        return _frame;
+    case Shown::kReach:
+        return _reachShown;
+    case Shown::kRuler:
+        return _rulerOn;
+    }
+    return false;
+}
+
+void Editor::show(Shown what, bool on) {
+    const auto said = [this, on](const char *what, const char *key) {
+        message(std::string(what) + (on ? " shown" : " hidden") + " (" + key + ")");
+    };
+    switch (what) {
+    case Shown::kGrid:
+        _grid = on;
+        said("The grid", "G");
+        break;
+    case Shown::kBack:
+        _backShown = on;
+        said("The back plane", "Shift+1");
+        break;
+    case Shown::kFront:
+        _frontShown = on;
+        said("The front plane", "Shift+2");
+        break;
+    case Shown::kObjects:
+        _objectsShown = on;
+        said("The objects", "O");
+        break;
+    case Shown::kBackdrop:
+        _backdropShown = on;
+        said("The backdrop", "K");
+        break;
+    case Shown::kMinimap:
+        _minimap = on;
+        message(on ? "The minimap: click or drag on it to move the view (N hides it)" : "The minimap hidden (N)");
+        break;
+    case Shown::kFrame:
+        _frame = on;
+        message(on ? "The game's screen at the mouse: 320 x 200 white, widescreen's 356 x 200 blue (V hides it)"
+                   : "The screen's frame hidden (V)");
+        break;
+    case Shown::kReach:
+        _reachShown = on;
+        _reachFor.reset();
+        _reachPaths.clear();
+        message(!on                              ? "Reach hidden (R)"
+                : _level.kind == LevelKind::kMap ? "A world map has no jumps to show"
+                                                 : "Reach: where the player gets to from the tile under the mouse, "
+                                                   "jumping held (yellow), tapped (green), on the pogo (pink)");
+        break;
+    case Shown::kRuler:
+        _rulerOn = on;
+        _measuring = false;
+        _rulerLine.reset();
+        message(on ? "Drag over the level to measure; M or Esc puts the ruler away" : "The ruler put away");
+        break;
+    }
+}
+
+std::optional<Editor::Region> Editor::minimapBox() const {
+    if (!_minimap || _level.width <= 0 || _level.height <= 0)
+        return std::nullopt;
+    // Up to 4 pixels a tile, in the corner, as big as fits there in the level's shape.
+    constexpr int kMostW = 150;
+    constexpr int kMostH = 110;
+    int w = std::min(kMostW, _level.width * 4);
+    int h = std::max(1, _level.height * w / _level.width);
+    if (h > kMostH) {
+        h = kMostH;
+        w = std::max(1, _level.width * h / _level.height);
+    }
+    return Region{kMapW - w - 4, kMapTop + kMapH - h - 4, w, h};
+}
+
+void Editor::minimapTo(int sx, int sy) {
+    const std::optional<Region> box = minimapBox();
+    if (!box)
+        return;
+    const int x = std::clamp(sx - box->x, 0, box->w - 1);
+    const int y = std::clamp(sy - box->y, 0, box->h - 1);
+    _viewX = (x * 2 + 1) * _level.width * kTileSize / (2 * box->w) - viewW() / 2;
+    _viewY = (y * 2 + 1) * _level.height * kTileSize / (2 * box->h) - viewH() / 2;
+    pan(0, 0);
+}
+
+void Editor::computeTileColours() {
+    // Each tile's colour, its pixels' that show, mixed: what it is on the minimap.
+    const TileSet &tiles = _art.tiles();
+    const int across = std::max(1, tiles.image.w / kTileSize);
+    _tileColours.assign(size_t(tiles.count()), Color{0, 0, 0});
+    for (int t = 1; t < tiles.count(); ++t) {
+        int64_t sum[3] = {};
+        int64_t n = 0;
+        for (int y = 0; y < kTileSize; ++y)
+            for (int x = 0; x < kTileSize; ++x) {
+                const int ix = (t % across) * kTileSize + x;
+                const int iy = (t / across) * kTileSize + y;
+                if (ix >= tiles.image.w || iy >= tiles.image.h)
+                    continue;
+                const uint8_t *p = tiles.image.pixel(ix, iy);
+                if (p[3] < 128)
+                    continue;
+                for (int c = 0; c < 3; ++c)
+                    sum[c] += p[c];
+                ++n;
+            }
+        if (n > 0)
+            _tileColours[size_t(t)] = {uint8_t(sum[0] / n), uint8_t(sum[1] / n), uint8_t(sum[2] / n)};
+    }
 }
 
 bool Editor::toTile(int sx, int sy, int &tx, int &ty) const {
     if (sx < 0 || sx >= kMapW || sy < kMapTop || sy >= kMapTop + kMapH)
         return false;
-    tx = floorDiv(_viewX + sx / _zoom, kTileSize);
-    ty = floorDiv(_viewY + (sy - kMapTop) / _zoom, kTileSize);
+    tx = floorDiv(_viewX + toLevel(sx), kTileSize);
+    ty = floorDiv(_viewY + toLevel(sy - kMapTop), kTileSize);
     return true;
 }
 
@@ -1748,6 +2320,7 @@ void Editor::playtest(bool fromMouse) {
     _testLast = 0;
     _testBehind = 0;
     _testMessage.clear();
+    _testPage = 0;
     _sounds.music(!_level.music.empty() ? _level.music : _level.kind == LevelKind::kMap ? _project.mapMusic : "");
 }
 
@@ -1770,7 +2343,13 @@ void Editor::testEvent(const Event &ev) {
     if (!_testMessage.empty()) {
         if ((ev.type == EventType::kKeyDown && !ev.repeat) || ev.type == EventType::kMouseDown ||
             ev.type == EventType::kJoyButtonDown) {
-            _testMessage.clear();
+            // A long message a page at a time, as the game shows it.
+            if (_testPage + 1 < messagePages(wrapWords(_testMessage, kMessageColumns).size())) {
+                ++_testPage;
+            } else {
+                _testMessage.clear();
+                _testPage = 0;
+            }
             _input.clear();
         }
         return;
@@ -1796,6 +2375,7 @@ void Editor::testFrame() {
         world.takeCheckpoint();
         _testCamera.follow(world, _testScreen.w, _testScreen.h, false);
         _testMessage = world.takeMessage();
+        _testPage = 0;
         if (world.outcome() == Outcome::kDied) {
             world.respawn();
             _testCamera.follow(world, _testScreen.w, _testScreen.h, true);

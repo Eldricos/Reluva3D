@@ -10,10 +10,12 @@
 #include "common/fs.h"
 #include "common/log.h"
 #include "common/stream.h"
+#include "common/text.h"
 #include "engines/platformer/formats/project.h"
 #include "engines/platformer/formats/text_file.h"
 
 #include <algorithm>
+#include <iterator>
 #include <utility>
 #include <vector>
 
@@ -107,6 +109,61 @@ std::vector<Tone> tones(Sfx sfx) {
 
 const char *sfxName(Sfx sfx) {
     return size_t(sfx) < size_t(Sfx::kCount) ? kNames[size_t(sfx)] : "";
+}
+
+bool hasOwnSound(const std::filesystem::path &gameDir, Sfx sfx) {
+    return fs::findFile(gameDir, std::string(kSoundsFolder) + "/" + sfxName(sfx) + ".wav").has_value();
+}
+
+std::vector<std::string> soundFileProblems(const std::filesystem::path &gameDir) {
+    std::vector<std::string> problems;
+    const std::vector<std::string> names(std::begin(kNames), std::end(kNames));
+    // A folder's files, sorted, as `folder/name`.
+    const auto files = [&gameDir](const char *folder) {
+        std::vector<std::filesystem::path> found;
+        const auto dir = fs::findDirectory(gameDir, folder);
+        std::error_code ec;
+        if (dir)
+            for (const auto &entry : std::filesystem::directory_iterator(*dir, ec))
+                if (entry.is_regular_file(ec) && entry.path().filename().string()[0] != '.')
+                    found.push_back(entry.path());
+        std::stable_sort(found.begin(), found.end());
+        return found;
+    };
+    for (const std::filesystem::path &file : files(kSoundsFolder)) {
+        const std::string shown = std::string(kSoundsFolder) + "/" + file.filename().string();
+        if (text::toLower(file.extension().string()) != ".wav") {
+            problems.push_back(shown + " isn't a .wav file, the only kind of sound the engine plays");
+            continue;
+        }
+        const std::string stem = text::toLower(file.stem().string());
+        if (std::find(names.begin(), names.end(), stem) == names.end()) {
+            const std::string near = nearestName(stem, names);
+            problems.push_back(shown + " isn't named as one of the engine's sounds, so it's never played" +
+                               (near.empty() ? std::string() : " (" + near + ".wav?)"));
+            continue;
+        }
+        std::vector<uint8_t> bytes;
+        audio::Sound sound;
+        if (!readFile(file, bytes))
+            problems.push_back(shown + " can't be read, so the engine's own sound is played");
+        else if (const Error e = audio::decodeSound(bytes, sound))
+            problems.push_back(shown + " can't be played (" + e.message + "), so the engine's own sound is");
+    }
+    for (const std::filesystem::path &file : files(kMusicFolder)) {
+        const std::string shown = std::string(kMusicFolder) + "/" + file.filename().string();
+        if (text::toLower(file.extension().string()) != ".mid") {
+            problems.push_back(shown + " isn't a MIDI file (.mid), the only kind of music the engine plays");
+            continue;
+        }
+        std::vector<uint8_t> bytes;
+        audio::MidiFile midi;
+        if (!readFile(file, bytes))
+            problems.push_back(shown + " can't be read");
+        else if (const Error e = audio::readMidi(bytes, midi))
+            problems.push_back(shown + " can't be read as MIDI: " + e.message);
+    }
+    return problems;
 }
 
 audio::Sound makeBuiltinSound(Sfx sfx, int rate) {

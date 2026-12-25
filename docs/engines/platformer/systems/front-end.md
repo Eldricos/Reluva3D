@@ -116,8 +116,11 @@ half. The score box at the top left shows the score, lives and shots,
 unless Options turns it off. Enter shows the status window: the level, the
 score and the next extra life, lives, shots, drops, key gems and the goal
 items with game.ini's `goal_name`, the level's secret areas found ("Secrets
-1 of 3", in a level with any), and the difficulty. A sign's message
-waits for a key. An enemy with a health bar
+1 of 3", in a level with any), and the difficulty. A sign's message is
+shown in a window, its words wrapped at 40 characters (a word longer than
+that broken), with its line breaks kept; one of more than 14 lines is
+shown 14 at a time, "(1 of 2: a key reads on)" under each but the last,
+a key for the next page, and the level waits till the last is read. An enemy with a health bar
 ([objects.md](objects.md#enemies)) in view shows it across the top.
 
 On a world map, standing on a level's entrance shows the level's name in

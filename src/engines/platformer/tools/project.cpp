@@ -109,11 +109,25 @@ int cmdCheck(int argc, char **argv) {
         std::printf("art: %s\n", problem.c_str());
         ++problems;
     }
+    for (const std::string &problem : mediaProblems(dir, art)) {
+        std::printf("art: %s\n", problem.c_str());
+        ++problems;
+    }
     int count = 0;
     for (const Problem &problem : checkGameFolder(dir, project, art.tiles().count(), {}, nullptr, &count)) {
         std::printf("%s\n", problem.line().c_str());
         ++problems;
     }
+    // Which of the art and sound are the game's own, which the engine's.
+    int ownSounds = 0;
+    for (int i = 0; i < int(Sfx::kCount); ++i)
+        ownSounds += hasOwnSound(dir, Sfx(i)) ? 1 : 0;
+    const int frames = int(builtinSprites().frames.size());
+    int ownFrames = 0;
+    for (const auto &[name, f] : builtinSprites().frames)
+        ownFrames += art.ownFrame(name) ? 1 : 0;
+    std::printf("art: %d of %d sprite frames and %d of %d sounds the game's own, the rest the engine's; tiles %s\n",
+                ownFrames, frames, ownSounds, int(Sfx::kCount), art.ownTiles() ? "the game's own" : "the engine's");
     std::printf("%d levels, %d problems\n", count, problems);
     return problems == 0 ? 0 : 1;
 }

@@ -32,6 +32,14 @@ A WAV can be any Reluva's sound decoder reads (`src/audio/decode.h`); one
 it can't is logged, and the engine's played instead. Each sound plays one
 at a time, as a speaker would: made again, it starts over.
 
+Check ([objects.md](objects.md#checking-a-game)) names a file in
+`sounds/` the engine never plays: one that isn't a `.wav` (the only kind
+it looks for), one not named as a sound, with the name meant when one is
+a letter or two from it ("jumps.wav ... (jump.wav?)"), and one it can't
+read; and in `music/`, a file that isn't a `.mid` or can't be read as
+MIDI. The editor's Art panel plays each sound and tune
+([editor.md](editor.md#the-art-panel)).
+
 ### Music
 
 `.mid` files in the game's `music/`, standard MIDI files of type 0 or 1,

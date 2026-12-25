@@ -37,7 +37,7 @@ it can be, and one that isn't a number as its default.
 | `start` | Both | Where the player starts; one in each level and map | |
 | `checkpoint` | Level | Touched, it lights up, unless the player dies that tick; losing a life after, the player comes back at it, with the level as it was when it was touched, and a moment out of reach ([physics.md](physics.md#hazards)) | |
 | `exit` | Level | Up at it leaves the level, finished; where to after is the map, or the level's `next`, unless it says ([front-end.md](front-end.md#finishing)) | `to` (Leads To: a level or map in place of the map or `next`; unset), `arrive` (Arrive At: the `id` of an object on the map it goes back to, where the player is put), `mark` (Marks Done: a name kept with the levels finished, for gates) |
-| `sign` | Both | Up at it (on a map, jump) shows its message | `text` (Hello!) |
+| `sign` | Both | Up at it (on a map, jump) shows its message, a page at a time ([front-end.md](front-end.md#playing)) | `text` (Message: Hello!; up to 4096 characters, line breaks kept, typed in the editor's box) |
 
 ### Items
 
@@ -238,7 +238,17 @@ In the game as a whole:
   ([front-end.md](front-end.md#finishing));
 - the files in `levels/`, `music/` and the game's folder named so the
   game can't use them ([lvl.md](../formats/lvl.md#overview)), and a level
-  that can't be read.
+  that can't be read;
+- the art and sounds the engine passes over: a frame in sprites.ini the
+  engine never draws ([sprites-ini.md](../formats/sprites-ini.md)), a file
+  in `sounds/` that isn't a `.wav`, isn't named as one of the engine's
+  sounds or can't be played ([sound.md](sound.md)), and a file in
+  `music/` that isn't a `.mid` or can't be read as MIDI. A name one or two
+  letters from one the engine knows, and nearer it than any other, is
+  given: "(jump.wav?)".
+
+`reluva-tool platformer check` says after them how many sprite frames and
+sounds are the game's own, of how many the engine has.
 
 ## In Reluva
 
@@ -248,7 +258,9 @@ what moves in play, and `World::tickActor` moves it
 (`src/engines/platformer/game/actors.cpp`). Check is `checkLevel` for a
 level, `checkGame` for a game's levels and game.ini, and
 `checkGameFolder` for a game's folder, which the editor and
-`reluva-tool platformer check` both use (`src/engines/platformer/game/objects.cpp`).
+`reluva-tool platformer check` both use (`src/engines/platformer/game/objects.cpp`),
+with `mediaProblems` for the art and sounds
+(`src/engines/platformer/render/view.cpp`, `src/engines/platformer/audio/sound.cpp`).
 
 ## Sources and checks
 

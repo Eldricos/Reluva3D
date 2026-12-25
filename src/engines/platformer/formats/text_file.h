@@ -66,6 +66,13 @@ bool splitWords(std::string_view line, std::vector<std::string> &out);
 /** A value as splitWords reads it back: quoted when it has to be. */
 std::string quoteWord(std::string_view value);
 
+/**
+ * The one of `names` nearest to `name`, for a "did you mean": within
+ * `most` letters changed, added or taken out, and nearer than any other;
+ * empty when none is.
+ */
+std::string nearestName(std::string_view name, const std::vector<std::string> &names, int most = 2);
+
 /** A whole number from `min` to `max`; false for anything else. */
 bool parseNumber(std::string_view text, int &out, int min, int max);
 

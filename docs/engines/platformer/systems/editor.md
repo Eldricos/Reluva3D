@@ -1,6 +1,6 @@
 # Platformer: the level editor
 
-> **Status:** done · **Code:** `src/engines/platformer/editor/editor.cpp`, `src/engines/platformer/editor/editor_draw.cpp`, `src/engines/platformer/editor/edit_history.cpp` · **Checked against:** the code only · **Confidence:** Reluva's own
+> **Status:** done · **Code:** `src/engines/platformer/editor/editor.cpp`, `src/engines/platformer/editor/editor_draw.cpp`, `src/engines/platformer/editor/edit_history.cpp`, `src/engines/platformer/editor/reach.cpp`, `src/engines/platformer/editor/text_edit.cpp`, `src/engines/platformer/editor/level_files.cpp` · **Checked against:** the code only · **Confidence:** Reluva's own
 
 ## Overview
 
@@ -34,13 +34,47 @@ which Draw, Box and Fill repeat (with Select, Pick or Erase, it goes back
 to Draw). PgUp and PgDn scroll it, or the panel
 shown, Open's or Check's.
 
-The back plane can be edited with the front one dimmed over it. Grid (G)
-shows the tiles' edges, zoomed in; O hides or shows the objects on the
-planes of tiles; + and -, or Ctrl and the wheel, zoom from 1 to 4 times;
-the arrows (with Shift, further), the wheel (with Shift, across) or the
-middle button dragged move the view. Esc puts down what's under way (a
-target being picked, the region or the objects chosen, a panel), and with
-nothing left, asks to leave.
+The back plane can be edited with the front one dimmed over it. The
+arrows (with Shift, further), the wheel (with Shift, across) or the
+middle button dragged move the view. Esc puts down what's under way (the
+ruler, a target being picked, the region or the objects chosen, a
+panel), and with nothing left, asks to leave.
+
+### Seeing the level
+
+The toolbar's View opens a panel of what the view shows, each also a key:
+
+| Row | Key | What |
+|---|---|---|
+| Zoom | + and -, or Ctrl and the wheel | 25%, 50%, 100%, 200% (the editor's start), 300% or 400%. Zoomed out, the tiles are drawn a pixel in two or four, the objects' names and the grid left out; a click or a drag still works the tile under the mouse |
+| Grid | G | The tiles' edges, at 100% and over |
+| Back Plane, Front Plane | Shift+1, Shift+2 | Each plane hidden or shown; the layer edited stays as it was |
+| Objects | O | The objects, on the planes of tiles |
+| Backdrop | K | The level's backdrop layers behind its tiles, as play draws them for a screen the size of the view, at the view's place ([lvl.md](../formats/lvl.md#backdrops)) |
+| Minimap | N | The whole level, at most 150 x 110 pixels and 4 a tile, at the view's foot on the right, each tile its colour, the view a white frame. A click or a drag on it moves the view there, and edits nothing |
+| Screen Frame | V | The game's screen, 320 x 200 in white and widescreen's 356 x 200 in blue, its middle at the mouse (or the view's, with the mouse elsewhere) |
+| Reach | R | Where the player can get from the tile under the mouse ([below](#reach-and-the-ruler)) |
+| Ruler | M | A drag measures in tiles ([below](#reach-and-the-ruler)) |
+
+#### Reach and the ruler
+
+Reach runs the game's own `World`, with game.ini's numbers for the
+player, at Normal, from the tile under the mouse: the player put there
+falls first, to stand, and then for two seconds each way (left and
+right) jumps with the jump held, jumps with it tapped, and bounces high
+on the pogo stick (yellow, green and pink dots at the middle of the
+body, a tick apart). Each path has a box where it's highest and one
+where it ends, red when it ends in a death (a hazard, or a fall off the
+level). The level's objects are left out, so that a
+path is the tiles alone: a spring, a platform or an enemy isn't in it.
+The paths are worked out again once the mouse goes to another tile or
+the level changes; on a map, or where the player put there never comes
+to stand, there are none.
+
+The ruler (M) measures: a drag from one tile to another draws a line
+between their middles, and the status line says how far, "Ruler: 3
+across, 4 up, 5.0 tiles straight". Ruling, a click edits nothing; the
+right button takes the line away, and Esc or M puts the ruler away.
 
 ### Objects
 
@@ -48,11 +82,37 @@ On the Objects layer the panel lists the types a level (or a map) can
 have, with their icons ([objects.md](objects.md)). One chosen, a click
 places it; a click on an object selects it, a drag moves it, Shift and
 a drag resizes an area, the right button or Delete removes it. The panel
-then shows its properties, by kind: numbers and text typed, choices
+then shows its properties, by kind: numbers and text typed ([typing](#typing)), choices
 clicked through (the right button goes back), a level chosen from the
 game's, and a target picked by clicking the object it's to work, which
 is given a name if it hasn't one. A placed type that is named gets a
 new name of its own. A level has one Player Start: placing another moves it.
+
+An object's name changed (its Name row) is refused if another object in
+the level has it; otherwise every target in the level that named it
+names it anew, in the same step, and the status line says how many. On
+a world map, the Exit Doors in other levels that arrive at an entrance
+or a start by its name (Arrive At, with Leads To empty or this map)
+are counted, and the editor asks whether to change them too (Change
+Them or Leave Them); changed, those levels are written at once, and
+undo takes back only the map's own change.
+
+#### Typing
+
+A number or a line of text is typed on the status line: the arrows,
+Home and End move the cursor, Backspace and Delete take a character
+before or after it, Enter takes it and Esc leaves it as it was. Text
+longer than the line scrolls with the cursor, and a line break shows as
+`~`.
+
+A Sign's message is typed in a box over the level and the panel: 48
+characters a line, scrolled to keep the cursor in sight. Enter starts a
+new line; Ctrl+Enter takes the text; Esc leaves it. Up and Down move a
+line, Home and End to its ends, Ctrl+Home and Ctrl+End to the text's.
+Under it, the box shows the message as the game's message window does,
+wrapped at 40 characters, page by page of 14 lines
+([front-end.md](front-end.md#playing)). A text has up to 4096
+characters; spaces at its ends are trimmed.
 
 Shift and a click on an object adds it to those chosen, or takes it out
 (Shift and a drag still sizes an area); Shift and a drag from where
@@ -131,9 +191,10 @@ a step of its own to undo.
 |---|---|
 | Level | The level's file, name, kind, width and height (with buttons to add or take away rows and columns at each side), music, sky colour, backdrop, next level and whether it wins the game, a level's par in seconds, its backdrop layers ([below](#backdrop-layers)), and the difficulty to try it at |
 | Game | Game.ini: title, author, first level, lives, extra life, drops for a life, shots, goal count and name, title and map music, whether the main menu has the editor, then a page of settings chosen by its Settings row: the player's numbers (Player); the conveyors', springs' and water's (Tiles), each shown with its unit, speeds in 16ths of a pixel a tick, the rest in ticks; each difficulty's extra lives and shots, enemy speed, shots to stun and dart interval (Easy, Normal, Hard); and the level's end's bonuses (Bonuses) ([game-ini.md](../formats/game-ini.md)) |
-| Open | The game's levels, to open (Ctrl+O), and New Level, New Map, Save As |
-| Check | What's wrong with the game: each level, the level open as it is, game.ini as it is, the art, and the files whose names the game can't use ([objects.md](objects.md#checking-a-game)) |
+| Open | The game's levels, to open (Ctrl+O), and New Level, New Map, Save As; Rename, Duplicate and Delete for the level right-clicked, or the one open ([below](#renaming-duplicating-and-deleting-levels)) |
+| Check | What's wrong with the game: each level, the level open as it is, game.ini as it is, the art and sounds, and the files whose names the game can't use ([objects.md](objects.md#checking-a-game)) |
 | Help | The keys (F1) |
+| Art | The game's sprite frames, its sounds and its music ([below](#the-art-panel)) |
 
 The music, backdrop and level pickers, in the panels and an object's
 properties, offer only files named as the game takes them (and None
@@ -152,6 +213,45 @@ clicked, it opens its level (asking first about changes not saved, as
 Open does), puts the object in the middle of the view, chosen on the
 Objects layer, and says the problem on the status line. The panel stays
 open for the next; closing it shows the object's properties.
+
+#### Renaming, duplicating and deleting levels
+
+In the Open panel, a level right-clicked is the one its Rename,
+Duplicate and Delete are for, said in yellow; at first it's the level
+open. Each asks first, and the level open with changes not saved, or
+game.ini or the tiles' settings changed, asks to save them first (Save
+or Stay), as none of these can be undone.
+
+- **Rename** takes a new name, typed (`.lvl` added), not one a level
+  has, and asks again, saying how many places name the level. Renamed,
+  every name of it in the game follows: game.ini's first level, each
+  level's next level, entrances' and gates' levels, a gate's Also Needs,
+  and an Exit Door's Leads To; and in each saved game, its level, map,
+  the levels done and the items taken. Each level changed is written,
+  and the level open is opened again, under its new name if it was the
+  one.
+- **Duplicate** copies the file, as saved, under a new name typed; the
+  copy isn't named anywhere.
+- **Delete** lists up to six of the places that name the level (and
+  how many more), and asks to delete it for good. Game.ini's first
+  level can't be deleted. What named it is left as it was, for Check to
+  find. The level open deleted, the first level is opened.
+
+### The Art panel
+
+The Art panel has three pages, chosen by its Show row:
+
+- **Sprite Frames**: each frame the engine draws and each the game's
+  sprites.ini names, an animation's frames (named alike, numbered from
+  0) together. The one clicked is shown at twice its size where it
+  fits, an animation moving through its frames six times a second,
+  with its handle as a red cross, its size and whose it is: the game's
+  own, the engine's, or the game's and never drawn
+  ([sprites-ini.md](../formats/sprites-ini.md)).
+- **Sounds**: each of the engine's sounds, the game's own or the
+  engine's; a click plays it.
+- **Music**: the files in `music/`; a click plays one, again stops it.
+  The music stops when the panel closes.
 
 ### Tiles
 
@@ -235,6 +335,10 @@ map goes on.
 `Editor` (`src/engines/platformer/editor/editor.cpp`, the screen in
 `src/engines/platformer/editor/editor_draw.cpp`) edits a `Level` in memory
 and writes it with `saveLevel`; trying a level runs the game's own `World`.
+`reachPaths` (`src/engines/platformer/editor/reach.cpp`) runs a copy of
+the `World` for each path; `TextEdit` (`text_edit.cpp`) is the text
+being typed with its cursor; `level_files.cpp` finds and changes the
+names of a level in levels, game.ini and saved games.
 `EditHistory` (`src/engines/platformer/editor/edit_history.cpp`) is undo
 and redo. The editor tells it before each change; it keeps a copy of the
 level, the tiles' settings and game.ini as the last step left them, and
@@ -248,5 +352,10 @@ the next step.
 - **Where the facts come from:** the engine's own design.
 - **How it was checked:** `platformer.unit.editor` drives each tool and
   panel through the editor's own calls, a tile's new kinds, the par and
-  the Game panel's pages among them; the engine test clicks and types
-  through it, saves and tries a level (`platformer.engine`).
+  the Game panel's pages among them; `platformer.unit.levelfiles`
+  renames, duplicates and deletes levels and renames objects, through
+  the calls and the Open panel; `platformer.unit.editortools` the zoom,
+  the planes hidden, the backdrop, the minimap, the screen frame, Reach
+  (its heights the physics tests' jumps), the ruler, typing in the box
+  and on the status line, and the Art panel; the engine test clicks and
+  types through it, saves and tries a level (`platformer.engine`).

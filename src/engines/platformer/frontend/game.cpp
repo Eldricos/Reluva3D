@@ -94,16 +94,24 @@ const Color kYellow = {255, 255, 85};
 const Color kGrey = {170, 170, 170};
 const Color kDim = {85, 85, 255};
 
-std::vector<std::string> wrap(const std::string &text, size_t columns) {
+} // namespace
+
+std::vector<std::string> wrapWords(const std::string &text, size_t columns) {
+    columns = std::max<size_t>(columns, 1);
     std::vector<std::string> lines;
     for (const std::string &paragraph : text::split(text, '\n')) {
         std::string line;
-        for (const std::string &word : text::split(paragraph, ' ')) {
+        for (std::string word : text::split(paragraph, ' ')) {
             if (word.empty())
                 continue;
             if (!line.empty() && line.size() + 1 + word.size() > columns) {
                 lines.push_back(line);
                 line.clear();
+            }
+            // One too long for any line fills lines of its own, its last part going on as a word.
+            while (line.empty() && word.size() > columns) {
+                lines.push_back(word.substr(0, columns));
+                word.erase(0, columns);
             }
             line += (line.empty() ? "" : " ") + word;
         }
@@ -113,6 +121,22 @@ std::vector<std::string> wrap(const std::string &text, size_t columns) {
         lines.pop_back();
     return lines;
 }
+
+int messagePages(size_t lines) {
+    return std::max(1, int((lines + kMessageLines - 1) / kMessageLines));
+}
+
+std::vector<std::string> messagePage(const std::vector<std::string> &lines, int page) {
+    const size_t from = size_t(std::max(0, page)) * kMessageLines;
+    std::vector<std::string> shown;
+    for (size_t i = from; i < lines.size() && i < from + kMessageLines; ++i)
+        shown.push_back(lines[i]);
+    if (page + 1 < messagePages(lines.size()))
+        shown.push_back(text::format("(%d of %d: a key reads on)", page + 1, messagePages(lines.size())));
+    return shown;
+}
+
+namespace {
 
 // An Options item's value after `value`, of `values`: by -1 or 1 (Left or Right) a step down or up, stopping at the
 // ends; by 0 (Enter) a step up, from the last round to the first.
@@ -343,6 +367,10 @@ void Game::update() {
     case Screen::kMessage:
         if (_input.anyPressed()) {
             _input.clear();
+            if (_screenNow == Screen::kMessage && _messagePage + 1 < messagePages(_lines.size())) {
+                ++_messagePage;
+                break;
+            }
             if (!_menus.empty())
                 _screenNow = Screen::kMenu;
             else
@@ -672,14 +700,15 @@ void Game::nameForSave(int slot) {
 }
 
 void Game::showMessage(const std::string &text) {
-    _lines = wrap(text, 40);
+    _lines = wrapWords(text, kMessageColumns);
+    _messagePage = 0;
     _screenNow = Screen::kMessage;
     _input.clear();
 }
 
 void Game::showText(const std::string &title, const std::string &text) {
     _textTitle = title;
-    _lines = wrap(text, kTextColumns);
+    _lines = wrapWords(text, kTextColumns);
     _textTop = 0;
     _screenNow = Screen::kText;
 }
@@ -1122,7 +1151,7 @@ void Game::draw() {
         drawStatus();
         break;
     case Screen::kMessage:
-        drawWindow("", _lines, 0);
+        drawWindow("", messagePage(_lines, _messagePage), 0);
         break;
     case Screen::kCard:
         drawWindow("", {"Entering", _world ? _world->level().name : ""}, 0);
@@ -1170,7 +1199,7 @@ void Game::drawTitle() {
             canvas::picture(s, *picture, (picture->w - w) / 2, 0, w, std::min(picture->h, s.h), (s.w - w) / 2, 0);
         }
     }
-    const std::vector<std::string> title = wrap(_project.title, 17);
+    const std::vector<std::string> title = wrapWords(_project.title, 17);
     int y = 30;
     for (const std::string &line : title) {
         centred(s, y, line, kYellow, 3);

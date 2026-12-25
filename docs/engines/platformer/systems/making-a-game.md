@@ -255,7 +255,8 @@ up to 6 ticks before landing, jumps as the player lands; 0 turns either
 off. The other rows (Walk, In the Air, Fastest Fall,
 the pogo stick's, Climb, Slide, the shots') are in
 [game-ini.md](../formats/game-ini.md#player). What can be jumped changes
-with them: the levels are to be tried again.
+with them: the levels are to be tried again, and Reach
+([editor.md](editor.md#reach-and-the-ruler)) shows the new paths at once.
 
 ### 8. Tiles of its own
 
@@ -312,13 +313,19 @@ reluva-tool platformer check mygame
 ```
 
 prints a line for each problem, after its level's file where it's in one
-("level1.lvl: The Switch at 24,11 has no target"), then how many levels
+("level1.lvl: The Switch at 24,11 has no target", "art: ..." for the
+pictures and sounds), then how many sprite frames and sounds are the
+game's own (`art: 0 of 101 sprite frames and 0 of 30 sounds the game's
+own, the rest the engine's; tiles the engine's`), and how many levels
 and problems it found, `3 levels, 0 problems` when there are none, and
 exits with 1 if there are any, 0 if not. What each problem means is in
 [objects.md](objects.md#checking-a-game).
 
-Check doesn't play the game: whether a gap can be jumped, or an enemy is
-fair, only playing says. Try each level with F5 at each difficulty (the
+Check doesn't play the game: whether an enemy is fair, only playing
+says. Whether a gap can be jumped, the View panel's Reach (R) shows
+before playing: the paths a jump, held or tapped, and the pogo stick
+take from the tile under the mouse, with the game's own numbers, the
+level's objects left out ([editor.md](editor.md#reach-and-the-ruler)). Try each level with F5 at each difficulty (the
 Level panel's Try At), and the game from its title.
 
 ### 10. Sharing it
@@ -342,7 +349,12 @@ Game.... Before then:
   `sounds/`, each named for the sound it replaces
   ([sound.md](sound.md)).
 - Check names the files the game can't use for their names
-  ([lvl.md](../formats/lvl.md#overview)).
+  ([lvl.md](../formats/lvl.md#overview)), and the sprite frames, sounds
+  and music the engine passes over: a frame it never draws, a sound
+  misnamed or not a `.wav`, music that isn't MIDI
+  ([objects.md](objects.md#checking-a-game)).
+- The editor's Art panel shows each sprite frame, an animation moving,
+  and plays each sound and tune ([editor.md](editor.md#the-art-panel)).
 
 ## In Reluva
 

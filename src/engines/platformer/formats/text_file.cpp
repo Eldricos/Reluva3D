@@ -6,6 +6,7 @@
 #include "common/save_replace.h"
 #include "common/text.h"
 
+#include <algorithm>
 #include <charconv>
 #include <fstream>
 #include <span>
@@ -121,6 +122,39 @@ std::string quoteWord(std::string_view value) {
             out += c;
     }
     return out + "\"";
+}
+
+std::string nearestName(std::string_view name, const std::vector<std::string> &names, int most) {
+    // Levenshtein distance, a row at a time.
+    const auto distance = [](std::string_view a, std::string_view b) {
+        std::vector<int> row(b.size() + 1);
+        for (size_t j = 0; j <= b.size(); ++j)
+            row[j] = int(j);
+        for (size_t i = 1; i <= a.size(); ++i) {
+            int diagonal = row[0];
+            row[0] = int(i);
+            for (size_t j = 1; j <= b.size(); ++j) {
+                const int above = row[j];
+                row[j] = std::min({row[j] + 1, row[j - 1] + 1, diagonal + (a[i - 1] == b[j - 1] ? 0 : 1)});
+                diagonal = above;
+            }
+        }
+        return row[b.size()];
+    };
+    std::string best;
+    int bestDistance = most + 1;
+    bool tied = false;
+    for (const std::string &candidate : names) {
+        const int d = distance(name, candidate);
+        if (d < bestDistance) {
+            best = candidate;
+            bestDistance = d;
+            tied = false;
+        } else if (d == bestDistance) {
+            tied = true;
+        }
+    }
+    return tied ? std::string() : best;
 }
 
 bool parseNumber(std::string_view text, int &out, int min, int max) {

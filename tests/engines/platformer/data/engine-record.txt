@@ -25,16 +25,16 @@ resume.result: ok
 resume.shot0: 05f8507613547658
 resume.missing: failed
 editor.result: ok
-editor.shot0: 9a160823857e3d7a
-editor.shot1: 3736dbfc3c101a34
-editor.shot2: a0a6822cd1345586
-editor.shot3: f8924df9d0c3f5b5
-editor.shot4: 51f45eb1324f1f4f
-editor.shot5: 1531c31dd13f809a
-editor.shot6: 6ce726dd5aee48ab
-editor.shot7: 0e5e8c7ed1672269
-editor.shot8: 3d1ca4efbb719be4
-editor.shot9: 07728b737a955e11
+editor.shot0: 9c2e115d13fefa02
+editor.shot1: 869ea4a18d02187c
+editor.shot2: 44f75089a66bb606
+editor.shot3: bd88e4f1c88c2345
+editor.shot4: a58953f410e0ef3b
+editor.shot5: 2ab19bab0a3a861a
+editor.shot6: 60cd7526479f4f97
+editor.shot7: b86a10344b4e3009
+editor.shot8: 259a0819fcb77504
+editor.shot9: ca42d4d6fd96ed90
 editor.shot10: 74d8476a404c7f7a
 editor.title: Skyseed Valley - Level Editor
 editor.saved: readable

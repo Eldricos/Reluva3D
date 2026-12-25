@@ -126,6 +126,34 @@ std::vector<std::string> Art::load(const std::filesystem::path &gameDir) {
     return problems;
 }
 
+std::vector<std::string> Art::unknownFrames() const {
+    std::vector<std::string> unknown;
+    for (const auto &[name, f] : _sprites.frames)
+        if (!builtinSprites().find(name))
+            unknown.push_back(name);
+    return unknown;
+}
+
+std::vector<std::string> Art::frameProblems() const {
+    std::vector<std::string> names;
+    for (const auto &[name, f] : builtinSprites().frames)
+        names.push_back(name);
+    std::vector<std::string> problems;
+    for (const std::string &name : unknownFrames()) {
+        const std::string near = nearestName(name, names);
+        problems.push_back("sprites.ini's frame " + name + " isn't one the engine draws, so it's never shown" +
+                           (near.empty() ? std::string() : " (" + near + "?)"));
+    }
+    return problems;
+}
+
+std::vector<std::string> mediaProblems(const std::filesystem::path &gameDir, const Art &art) {
+    std::vector<std::string> problems = art.frameProblems();
+    for (std::string &problem : soundFileProblems(gameDir))
+        problems.push_back(std::move(problem));
+    return problems;
+}
+
 const SpriteFrame *Art::frame(std::string_view name, const image::Image **image) const {
     if (const SpriteFrame *own = _sprites.find(name)) {
         *image = &_sprites.image;
@@ -176,21 +204,22 @@ uint16_t animatedTile(const TileSet &tiles, uint16_t tile, uint64_t ticks) {
     }
 }
 
-void drawTile(Surface &s, const TileSet &tiles, uint16_t tile, int x, int y, int scale) {
+void drawTile(Surface &s, const TileSet &tiles, uint16_t tile, int x, int y, int scale, int shrink) {
     if (tile == 0 || tile >= tiles.count())
         return;
     const int across = std::max(1, tiles.image.w / kTileSize);
     canvas::picture(s, tiles.image, (tile % across) * kTileSize, (tile / across) * kTileSize, kTileSize, kTileSize, x,
-                    y, false, scale);
+                    y, false, scale, shrink);
 }
 
-bool drawSprite(Surface &s, const Art &art, std::string_view name, int x, int y, bool flip, int scale) {
+bool drawSprite(Surface &s, const Art &art, std::string_view name, int x, int y, bool flip, int scale, int shrink) {
     const image::Image *image = nullptr;
     const SpriteFrame *f = art.frame(name, &image);
     if (!f)
         return false;
     const int hx = flip ? f->w - f->handleX : f->handleX;
-    canvas::picture(s, *image, f->x, f->y, f->w, f->h, x - hx * scale, y - f->handleY * scale, flip, scale);
+    canvas::picture(s, *image, f->x, f->y, f->w, f->h, x - hx * scale / shrink, y - f->handleY * scale / shrink, flip,
+                    scale, shrink);
     return true;
 }
 
@@ -538,13 +567,17 @@ void drawBackdrop(Surface &s, const Art &art, const Backdrop &b, const Camera &c
 
 } // namespace
 
+void drawBackdrops(Surface &s, const Art &art, const Level &level, const Camera &camera) {
+    for (const Backdrop &b : level.backdrops)
+        drawBackdrop(s, art, b, camera, level.height * kTileSize);
+}
+
 void drawWorld(Surface &s, const World &world, const Art &art, const Camera &camera, bool keySymbols) {
     const Level &level = world.level();
     const TileSet &tiles = art.tiles();
     const uint64_t ticks = world.ticks();
     canvas::fill(s, 0, 0, s.w, s.h, level.sky);
-    for (const Backdrop &b : level.backdrops)
-        drawBackdrop(s, art, b, camera, level.height * kTileSize);
+    drawBackdrops(s, art, level, camera);
     const int tx0 = floorDiv(camera.x, kTileSize);
     const int ty0 = floorDiv(camera.y, kTileSize);
     const int tx1 = floorDiv(camera.x + s.w - 1, kTileSize);

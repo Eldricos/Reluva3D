@@ -66,7 +66,12 @@ Not applicable: there is no original.
 ## Additions outside the game
 
 - **The level editor** in the engine, with trying any level at once
-  ([editor.md](systems/editor.md)).
+  ([editor.md](systems/editor.md)). Its Reach leaves the level's objects
+  out (springs, platforms, enemies), and its backdrop is drawn for one
+  screen the size of the view, its camera at the view's top left: a
+  layer slower than the tiles is where play has it for a screen there,
+  and drifts from that across the view
+  ([editor.md](systems/editor.md#seeing-the-level)).
 - **`reluva-tool platformer` commands:** making a new game, writing out
   the engine's art, checking a game and drawing a level to a picture
   ([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md#the-tools)).

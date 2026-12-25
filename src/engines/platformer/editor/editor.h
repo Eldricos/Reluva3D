@@ -9,6 +9,8 @@
 #include "engines/engine.h"
 #include "engines/platformer/audio/sound.h"
 #include "engines/platformer/editor/edit_history.h"
+#include "engines/platformer/editor/reach.h"
+#include "engines/platformer/editor/text_edit.h"
 #include "engines/platformer/formats/level.h"
 #include "engines/platformer/formats/project.h"
 #include "engines/platformer/frontend/controls.h"
@@ -19,6 +21,7 @@
 #include <filesystem>
 #include <functional>
 #include <optional>
+#include <tuple>
 #include <string>
 #include <utility>
 #include <vector>
@@ -119,6 +122,38 @@ public:
     ///@}
     /** The level's tile at the middle of the view. */
     std::pair<int, int> middleTile() const;
+    /** How much the view is zoomed, in percent: 25, 50, 100, 200, 300 or 400. */
+    int zoomPercent() const;
+    /** Where the view's top left is, in the level's pixels. */
+    std::pair<int, int> viewAt() const { return {_viewX, _viewY}; }
+
+    /** What the view shows, each turned on and off by its key and the View panel. */
+    enum class Shown {
+        kGrid,     // G: the tiles' edges, at 100% and up
+        kBack,     // Shift+1: the back plane
+        kFront,    // Shift+2: the front plane
+        kObjects,  // O: the objects, on the planes' layers
+        kBackdrop, // K: the level's backdrop layers, behind its tiles
+        kMinimap,  // N: the whole level, small, at the view's foot
+        kFrame,    // V: the game's screen, both its shapes, at the mouse
+        kReach,    // R: where the player can get to from the tile under the mouse
+        kRuler,    // M: a drag on the level measures instead of editing
+    };
+    /** Whether the view shows it, and turning it on or off. */
+    ///@{
+    bool shown(Shown what) const;
+    void show(Shown what, bool on);
+    ///@}
+    /**
+     * The ways the Reach overlay shows from the tile under the mouse, as
+     * last worked out (reachPaths): kept till the tile, the level, its
+     * tiles' settings or game.ini change.
+     */
+    const std::vector<ReachPath> &reach() const { return _reachPaths; }
+    /** The Ruler's two ends, in tiles, once a drag has measured. */
+    const std::optional<Region> &ruler() const { return _rulerLine; }
+    /** The text being typed, its cursor and its kind, while a field is open; null when none is. */
+    const TextEdit *typing() const { return _field.active ? &_field.edit : nullptr; }
 
     /** What the mouse and keys do, for the tests too; tile positions are the level's. */
     ///@{
@@ -177,10 +212,34 @@ public:
     void playtest(bool fromMouse);
     /** The game's levels and maps whose names it can use, as levels/ has them. */
     std::vector<std::string> levelFiles() const;
+    /**
+     * Gives a level a new file name, and every name of it in the game the
+     * new one: game.ini's start, levels' next, entrances', gates' and
+     * exits' levels, gates' Also Needs, and the saved games' places, done
+     * levels and goal items. The open level and game.ini must have no
+     * changes not saved.
+     * @return Whether it was done; the status line says why not.
+     */
+    bool renameLevel(const std::string &from, const std::string &to);
+    /** Copies a level to a new file, as it's saved, and stays in the level open. */
+    bool duplicateLevel(const std::string &from, const std::string &to);
+    /** Deletes a level's file, but not the first level's; what names it is left as it is, for Check to show. */
+    bool deleteLevel(const std::string &file);
+    /** The places in the game that name a level, as "<file>: <what>", game.ini's first. */
+    std::vector<std::string> levelReferences(const std::string &file) const;
+    /** The level the Open panel's Rename, Duplicate and Delete are for: the one right-clicked, else the open one. */
+    const std::string &fileChosen() const { return _fileChosen.empty() ? _file : _fileChosen; }
+    /** The question asked in the box over the rest, waiting for a choice; empty when none is. */
+    const std::string &question() const { return _choices.empty() ? kNoQuestion : _confirmText; }
+    /** Takes the question's choice with that label, as its button does. @return Whether it has one. */
+    bool answer(const std::string &choice);
+    /** The sounds and music, for the tests. */
+    const SoundPlayer &sounds() const { return _sounds; }
     ///@}
 
 private:
-    enum class Panel { kPalette, kLevel, kGame, kOpen, kCheck };
+    static inline const std::string kNoQuestion;
+    enum class Panel { kPalette, kLevel, kGame, kOpen, kCheck, kView, kArt };
     using Choice = std::pair<std::string, std::function<void()>>;
     struct Button {
         int x;
@@ -192,9 +251,11 @@ private:
     };
     struct Field {
         std::function<void(const std::string &)> commit;
-        std::string text;
+        TextEdit edit;
         std::string label;
         bool active = false;
+        bool box = false; // a long text, typed in a box over the level
+        int top = 0;      // the box's lines, or the status line's characters, scrolled past
     };
 
     // The screen's parts, in its pixels.
@@ -213,6 +274,7 @@ private:
     static constexpr int kTypeW = 19; // an object type's button
     static constexpr int kTypeH = 25;
     static constexpr int kTypeColumns = 9;
+    static constexpr int kBoxColumns = 48; // the long text box's lines, as typed
 
     // Input.
     void handle(const Event &ev);
@@ -229,7 +291,18 @@ private:
     int paletteRows() const;
     int paletteCell(int sx, int sy) const;
     void pan(int dx, int dy);
-    void zoom(int by);
+    void zoomBy(int by);
+    // The zoom as the screen's pixels to the level's, and what's shown at it.
+    int zoomOut() const;
+    int zoomIn() const;
+    int toScreen(int levelPixels) const;
+    int toLevel(int screenPixels) const;
+    int viewW() const; // in the level's pixels
+    int viewH() const;
+    // The minimap: its place on the screen, or nothing when it isn't shown; and the view moved to a point of it.
+    std::optional<Region> minimapBox() const;
+    void minimapTo(int sx, int sy);
+    void computeTileColours();
     void scrollPanel(int by); // the Open panel's rows or Check's problems; the palette's rows otherwise
 
     // Editing.
@@ -251,9 +324,11 @@ private:
     std::string clipText() const;
     // The properties every chosen object takes alike, its name aside.
     std::vector<const PropSpec *> sharedProps() const;
-    void edit(Part part = Part::kLevel); // before each change, for undo: what it's to
-    void takeStep();                     // the change under way, a step of its own
-    void undone(Parts changed);          // after an undo or a redo
+    void edit(Part part = Part::kLevel);                              // before each change, for undo: what it's to
+    void renameLinks(const std::string &from, const std::string &to); // the links in the level to an object renamed
+    void askArrivals(const std::string &from, const std::string &to); // and the exits elsewhere that arrive at it
+    void takeStep();                                                  // the change under way, a step of its own
+    void undone(Parts changed);                                       // after an undo or a redo
     bool &dirtyFlag(Part part);
     void newStroke(); // what a held button does next is a step of its own: after an undo, a paste, a delete
 
@@ -266,6 +341,13 @@ private:
     std::vector<std::string> gameFiles(const char *folder, const char *extension) const;
     bool saveTiles();
     bool saveAs(const std::string &file);
+    // A level's file name as typed, with .lvl, if the game can use it; empty, said on the status line, if not.
+    std::string newFileName(const std::string &typed);
+    // The Open panel's Rename, Duplicate and Delete, asking first: about changes not saved, then what they'll do.
+    bool unsavedFirst(const std::function<void()> &then);
+    void askRename(const std::string &file);
+    void askDuplicate(const std::string &file);
+    void askDelete(const std::string &file);
 
     // Panels, questions and typing.
     void showPanel(Panel panel);
@@ -279,7 +361,10 @@ private:
     void confirm(const std::string &text, std::vector<Choice> choices);
     void choose(size_t index);
     void leave(Result result);
-    void typeInto(const std::string &label, const std::string &text, std::function<void(const std::string &)> commit);
+    // `box`: a long text, of several lines.
+    void typeInto(const std::string &label, const std::string &text, std::function<void(const std::string &)> commit,
+                  bool box = false);
+    void fieldKey(const Event &ev);
     void endField();
     void message(const std::string &text) { _status = text; }
 
@@ -304,6 +389,12 @@ private:
     void drawGameProps(int x, int y, int w);
     void drawOpen(int x, int y, int w, int h);
     void drawCheck(int x, int y, int w, int h);
+    void drawView(int x, int y, int w);
+    void drawArt(int x, int y, int w, int h);
+    void drawBackdrop(int ox, int oy, int ts);
+    void drawMinimap();
+    void drawOverlays(int ox, int oy); // the screen frame, the reach and the ruler
+    void drawTextBox();
     void drawHelp();
     void drawConfirm();
     void drawStatus();
@@ -322,7 +413,11 @@ private:
     SoundPlayer _sounds;
     ControlInput _input;
     Surface _screen;
-    Surface _mapSurface; // the level's part of the screen, drawn clipped to it
+    Surface _mapSurface;      // the level's part of the screen, drawn clipped to it
+    Surface _backdropSurface; // the backdrop layers behind the view, in the level's pixels, as last drawn
+    // The view, zoom, level's height, sky and layers they're for.
+    std::optional<std::tuple<int, int, int, int, int, std::vector<Backdrop>>> _backdropFor;
+    std::vector<Color> _tileColours; // each tile's, for the minimap
 
     Level _level;
     std::string _file;
@@ -350,8 +445,25 @@ private:
     std::string _pickingKey;
     bool _grid = true;
     bool _objectsShown = true;
-    int _zoom = 2;
-    int _viewX = 0; // the level's pixel at the top left of the view
+    bool _backShown = true;
+    bool _frontShown = true;
+    bool _backdropShown = true;
+    bool _minimap = false;
+    bool _frame = false;
+    bool _reachShown = false;
+    bool _rulerOn = false;
+    int _zoom = 3;          // of the zooms in editor.cpp, from the smallest: 200%
+    uint64_t _revision = 0; // counted up with each change, undo and level opened, for what's worked out from them
+    std::optional<std::tuple<int, int, uint64_t>> _reachFor; // the tile and revision _reachPaths are for
+    std::vector<ReachPath> _reachPaths;
+    std::optional<Region> _rulerLine; // from (x, y) to (x + w, y + h), in tiles
+    bool _measuring = false;
+    bool _minimapDrag = false;
+    std::string _fileChosen; // the Open panel's, for Rename, Duplicate and Delete; empty: the open level
+    int _artPage = 0;        // the Art panel's: sprite frames, sounds, music
+    int _artTop = 0;         // its list's rows scrolled past
+    std::string _artFrame;   // the frame, or the first of the animation, it shows
+    int _viewX = 0;          // the level's pixel at the top left of the view
     int _viewY = 0;
     int _openTop = 0;   // the Open panel's rows scrolled past
     int _checkTop = 0;  // Check's problems scrolled past
@@ -403,6 +515,7 @@ private:
     Camera _testCamera;
     Surface _testScreen;
     std::string _testMessage;
+    int _testPage = 0; // the message's page shown
     int _testSkill = 1;
     int _backdrop = 0; // the backdrop layer the Level panel shows, by its place in Level::backdrops
     int _gamePage = 0; // which of the Game panel's settings show: the player's, the tiles', each Skill's, the bonuses

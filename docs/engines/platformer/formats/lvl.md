@@ -92,7 +92,10 @@ one the game's tileset has.
 A line for each object, in the order they were placed: its type, the
 tile of its top left, its size in tiles where it has an area (a door, a
 bridge), then its properties as `key=value`, a value with spaces or `=`
-in "double quotes" with `\"`, `\\` and `\n` in them.
+in "double quotes" with `\"`, `\\` and `\n` in them. A value is at
+most 4096 characters once its escapes are read (`\n` is one, a line
+break); a longer one makes the line unreadable. A sign's message keeps
+its line breaks this way, and the editor's text box types no more.
 
 ```ini
 [objects]

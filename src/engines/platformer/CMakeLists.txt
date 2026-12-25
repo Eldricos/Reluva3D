@@ -12,6 +12,9 @@ reluva_add_engine(platformer
         editor/edit_history.cpp
         editor/editor.cpp
         editor/editor_draw.cpp
+        editor/level_files.cpp
+        editor/reach.cpp
+        editor/text_edit.cpp
         formats/level.cpp
         formats/project.cpp
         formats/save.cpp
@@ -42,11 +45,13 @@ reluva_add_engine_tests(platformer
     SOURCES
         ${tests}/unit/detection.cpp
         ${tests}/unit/editor.cpp
+        ${tests}/unit/editortools.cpp
         ${tests}/unit/formats.cpp
+        ${tests}/unit/levelfiles.cpp
         ${tests}/unit/gameplay.cpp
         ${tests}/unit/physics.cpp
         ${tests}/unit/view.cpp
         ${tests}/unit/worldmap.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.editor unit.formats unit.gameplay unit.physics unit.view unit.worldmap engine)
+        unit.detection unit.editor unit.editortools unit.formats unit.levelfiles unit.gameplay unit.physics unit.view unit.worldmap engine)

@@ -41,6 +41,28 @@ constexpr const char *kWideScreenShape = "wide";
 /** How wide the game's picture is for the target's Screen Shape: kScreenW or kWideScreenW. */
 int screenWidth(const GameTarget &target);
 
+/** A message, a sign's or the game's own, as it's shown: so many columns wide, so many lines to a page. */
+///@{
+constexpr int kMessageColumns = 40;
+constexpr int kMessageLines = 14;
+///@}
+
+/**
+ * Text broken into lines of at most `columns` between words, its own
+ * line breaks kept, spaces run together; a word longer than a line is
+ * broken across lines. Blank lines at the end are left out.
+ */
+std::vector<std::string> wrapWords(const std::string &text, size_t columns);
+
+/** How many pages a message of so many lines (wrapWords at kMessageColumns) takes. */
+int messagePages(size_t lines);
+
+/**
+ * A page of a message's lines, as the game shows it: kMessageLines of
+ * them, and on each page but the last a line saying there's more.
+ */
+std::vector<std::string> messagePage(const std::vector<std::string> &lines, int page);
+
 /** The game speeds Options offers, in percent of the ticks a second, slowest first. */
 constexpr int kGameSpeeds[] = {70, 85, 100};
 
@@ -190,6 +212,7 @@ private:
     Screen _screenNow = Screen::kTitle;
     std::vector<Menu> _menus;
     std::vector<std::string> _lines; // a message's or a text's, wrapped
+    int _messagePage = 0;            // the message's page shown
     std::string _textTitle;
     int _textTop = 0;
     Pending _pending = Pending::kNone;

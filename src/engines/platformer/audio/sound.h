@@ -11,6 +11,7 @@
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace reluva::platformer {
 
@@ -51,6 +52,17 @@ enum class Sfx {
 
 /** A sound's name: its file's in a game's sounds/ folder, without ".wav". */
 const char *sfxName(Sfx sfx);
+
+/** Whether a game has its own sound for `sfx`, sounds/<name>.wav, in any case, readable or not. */
+bool hasOwnSound(const std::filesystem::path &gameDir, Sfx sfx);
+
+/**
+ * What in a game's sounds/ and music/ folders the engine passes over, a
+ * sentence each, for Check: a sound file not named as a sound
+ * (with the name it's nearest, if one is near), one that isn't a WAV or
+ * that can't be played, music that isn't MIDI or can't be read as it.
+ */
+std::vector<std::string> soundFileProblems(const std::filesystem::path &gameDir);
 
 /**
  * The engine's own sound for `sfx`: square waves stepped and swept in

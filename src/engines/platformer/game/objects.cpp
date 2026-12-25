@@ -100,7 +100,7 @@ std::vector<ObjectSpec> makeSpecs() {
          1,
          "sign",
          "Up at it shows its message",
-         {{"text", "Message", PropKind::kText, "Hello!"}}},
+         {{"text", "Message", PropKind::kText, "Hello!", {}, 0, 0, false, true}}},
 
         {"points",
          "Points",

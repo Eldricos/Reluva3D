@@ -51,7 +51,11 @@ the title in it. The engine runs any number of them.
   planes and their objects copied, cut, pasted (into another level too)
   and moved, several objects chosen and set at once, every
   object's settings, the level's and game.ini's, the tiles' own, undo of
-  each of them, a check for problems, and any level tried at once
+  each of them, a check for problems, and any level tried at once; zoom
+  from 25% to 400%, a minimap, planes hidden, the backdrop and the
+  game's screen shown, where a jump reaches and a ruler; long messages
+  typed in a box; levels renamed, copied and deleted, every name of them
+  following; and the game's sprite frames and sounds shown and played
   ([editor.md](systems/editor.md)).
 - **Sound:** sound effects of the engine's own or the game's WAV files,
   and MIDI music through Reluva's FM synthesiser, or a SoundFont or DLS
@@ -87,7 +91,8 @@ step by step, from an empty folder to one to share.
   game.ini, art and every level and says what's wrong with each and with
   the game as a whole, such as a door nothing opens or a game nothing
   wins, as the editor's Check does, and names the files the game can't
-  use for their names ([objects.md](systems/objects.md#checking-a-game));
+  use for their names and the frames, sounds and music the engine passes
+  over ([objects.md](systems/objects.md#checking-a-game));
   `reluva-tool platformer render <folder> <level.lvl> <out.png>` draws a
   whole level as it starts, at Hard.
 - **Saved games** are in the game's save folder, `saves/slot1.sav` to
@@ -113,7 +118,7 @@ step by step, from an empty folder to one to share.
 | `formats/` | The files: `level`, `project` (game.ini), `tileset` (tiles.ini, sprites.ini), `save` (saved games, high scores), `text_file` (what they share) |
 | `game/` | The game's rules: `world` (a level or map being played), `player`, `actors` (everything else in it), `objects` (the object types and their settings) |
 | `frontend/` | `game` (the screens and menus, saves, high scores, Options) and `controls` (the launcher's bindings, and their names for the Controls page) |
-| `editor/` | The level editor: `editor` (editing, files, trying a level), `editor_draw` (its screen) and `edit_history` (undo and redo) |
+| `editor/` | The level editor: `editor` (editing, files, trying a level), `editor_draw` (its screen), `edit_history` (undo and redo), `reach` (where a jump goes, by the game's physics), `text_edit` (text typed, with a cursor) and `level_files` (a level's names in the game, renamed) |
 | `render/` | `canvas` (drawing into the screen), `art` (the engine's own tiles and sprites, drawn in code), `view` (the camera, the world and its backdrop layers, and the score box) |
 | `audio/` | `sound`: the engine's own sound effects, and playing a game's sounds and music |
 | `sample/` | The sample game: `sample_game` (its levels, game.ini and texts) and `music` (its tunes, written as MIDI files) |

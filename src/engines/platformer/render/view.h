@@ -38,6 +38,15 @@ public:
     const SpriteFrame *frame(std::string_view name, const image::Image **image) const;
     /** Whether the game's own sprites.png has the frame. */
     bool ownFrame(std::string_view name) const { return _sprites.find(name) != nullptr; }
+    /** The game's own frames, as its sprites.ini names them. */
+    const SpriteFrames &ownFrames() const { return _sprites.frames; }
+    /**
+     * The game's own frames whose names the engine never draws (those its
+     * own art hasn't): misspelt, they leave the engine's frame in their place.
+     */
+    std::vector<std::string> unknownFrames() const;
+    /** Each of unknownFrames() as a sentence for Check, with the engine's frame it's nearest, if one is near. */
+    std::vector<std::string> frameProblems() const;
     /**
      * The farthest any frame, the game's or the engine's, reaches from its
      * handle, in pixels: how far outside the view a thing can be and still
@@ -65,14 +74,24 @@ private:
     mutable std::map<std::string, image::Image> _backdrops;
 };
 
+/**
+ * What of a game's art and sound the engine passes over, as Check says:
+ * Art::frameProblems(), then soundFileProblems().
+ */
+std::vector<std::string> mediaProblems(const std::filesystem::path &gameDir, const Art &art);
+
 /** The tile a tile is shown as at a time, after its animation (TileInfo::animNext). */
 uint16_t animatedTile(const TileSet &tiles, uint16_t tile, uint64_t ticks);
 
-/** Draws one tile with its top left at (x, y); `scale` pixels to the tileset's each. */
-void drawTile(Surface &s, const TileSet &tiles, uint16_t tile, int x, int y, int scale = 1);
+/**
+ * Draws one tile with its top left at (x, y); `scale` pixels to the
+ * tileset's each, or with a scale of 1, `shrink` times smaller.
+ */
+void drawTile(Surface &s, const TileSet &tiles, uint16_t tile, int x, int y, int scale = 1, int shrink = 1);
 
-/** Draws a sprite frame by its handle at (x, y); false when the art hasn't it. */
-bool drawSprite(Surface &s, const Art &art, std::string_view frame, int x, int y, bool flip = false, int scale = 1);
+/** Draws a sprite frame by its handle at (x, y), scaled or shrunk as drawTile; false when the art hasn't it. */
+bool drawSprite(Surface &s, const Art &art, std::string_view frame, int x, int y, bool flip = false, int scale = 1,
+                int shrink = 1);
 
 /** Where the view of a world is, in pixels; it follows the player as the game's does. */
 struct Camera {
@@ -102,6 +121,12 @@ std::string playerFrame(const Player &p);
  *        gems, holders and doors, which the engine's own art has already.
  */
 void drawWorld(Surface &s, const World &world, const Art &art, const Camera &camera, bool keySymbols = true);
+
+/**
+ * Draws a level's backdrop layers, farthest first, over what's in `s`, as
+ * the camera sees them on a screen the size of `s`.
+ */
+void drawBackdrops(Surface &s, const Art &art, const Level &level, const Camera &camera);
 
 /** Draws the score box: the score, lives and shots, at the top left. */
 void drawScoreBox(Surface &s, const World &world, const Art &art);
