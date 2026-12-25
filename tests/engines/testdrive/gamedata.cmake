@@ -9,9 +9,9 @@
 #            checksum of the screens shown (viewer-run)
 #   driving  every car over every stage by made-up drivers: how each went,
 #            with a checksum of the driving's numbers (drive-run)
-#   playing  the game played by keys in each car, from the first stage to
-#            the last: how it went, with a checksum of every picture shown
-#            (play-run)
+#   playing  the game played by keys in each car, from the intro to the
+#            score table: how it went, with a checksum of every picture
+#            shown (play-run)
 # SCORES is in none, as it's the player's own.
 include("${HELPERS}")
 gamedata_begin("the one holding TDEGA.EXE")
@@ -32,7 +32,7 @@ elseif(STEP STREQUAL "viewer")
 elseif(STEP STREQUAL "driving")
     record_run(drive-run "stages driven" testdrive drive-run "${game_dir}")
 elseif(STEP STREQUAL "playing")
-    record_run(play-run "cars driven" testdrive play-run "${game_dir}")
+    record_run(play-run "games played" testdrive play-run "${game_dir}")
 endif()
 
 gamedata_end("${release}" "1.1-ega")

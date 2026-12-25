@@ -135,6 +135,7 @@ struct DrivingState {
 class Driving {
 public:
     static constexpr int kStretch = 90; ///< How long a stretch of road is: at 1 mile an hour, 90 steps.
+    static constexpr int kStart = 45;   ///< The stretch a stage starts at.
     static constexpr int kTicksPerStep = 8;
     static constexpr int kAhead = 40; ///< How far ahead, in stretches, things on the road come into play.
 
@@ -144,6 +145,8 @@ public:
     /** Puts a car (which has to outlive the stage) at the start of a stage, from 0. A demonstration drives itself. */
     void startStage(const CarFigures &car, size_t stage, bool demonstration = false);
 
+    /** How many cars there are yet, with the one that's driven. */
+    void setCarsLeft(int cars) { _s.carsLeft = cars; }
     /** After a wreck: another car where the last one was. False if there are none left. */
     bool nextCar();
 

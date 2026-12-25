@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// Test Drive as it's played: its keys, and its stages one after another,
-// in an install made up here.
+// Test Drive's stages as a player drives them: the keys, and how a stage
+// ends, in an install made up here.
 
 #include "common/headless_system.h"
+#include "engines/testdrive/game/display.h"
 #include "engines/testdrive/game/driving_keys.h"
-#include "engines/testdrive/game/journey.h"
+#include "engines/testdrive/game/game.h"
+#include "engines/testdrive/game/player_driver.h"
 #include "engines/testdrive/game_data.h"
 #include "tests/engines/testdrive/install.h"
 #include "tests/support/test.h"
@@ -52,6 +54,16 @@ void testDirections() {
     keys.press(key::kDown);
     keys.releaseAll();
     CHECK(keys.controls().direction == 0);
+    // One held since before the drive is heard of by its repeats.
+    keys.repeat('a');
+    CHECK(!keys.controls().button);
+    keys.repeat(key::kUp);
+    keys.repeat(key::kUp);
+    keys.release(key::kUp);
+    keys.endStep();
+    CHECK(keys.controls().direction == 0);
+    keys.repeat(key::kUp);
+    CHECK(keys.controls().direction == 1);
 }
 
 void testOtherKeys() {
@@ -139,22 +151,30 @@ GameData makeGame(const std::filesystem::path &dir, bool hasBend) {
     return data;
 }
 
+/** One stage driven, and how it ended. */
+struct Drive {
+    Drive(PlayingSystem &system, const GameData &data) : display(system, data), driver(display, data) {}
+    Error run(const StageStart &start) {
+        const Error err = display.open();
+        return err ? err : driver.drive(start, end);
+    }
+
+    Display display;
+    PlayerDriver driver;
+    StageEnd end;
+};
+
 void testStages(const std::filesystem::path &tmp) {
     const GameData data = makeGame(tmp, false);
-    for (const size_t car : {size_t(0), size_t(1)}) {
-        const Journey *journey = nullptr;
+    constexpr size_t kLast = Program::kStages - 1;
+    for (const auto &[car, stage] : {std::pair(size_t(0), size_t(0)), {size_t(1), kLast}}) {
+        const DrivingState *state = nullptr;
         int stopped = 0;
-        int stages = 0;
-        int place = 0;
         PlayingSystem system([&](PlayingSystem &player) {
-            const DrivingState &state = journey->state();
-            stages += state.place < place || place == 0 ? 1 : 0;
-            place = state.place;
-            const bool isStopped = state.outcome == Outcome::kRoadEnd && state.speed == 0;
-            stopped = isStopped ? stopped + 1 : 0;
+            stopped += state->outcome == Outcome::kRoadEnd && state->speed == 0 ? 1 : 0;
             if (player.frames() == 1)
                 player.add(EventType::kKeyDown, key::kUp);
-            if (wantsGear(state))
+            if (wantsGear(*state))
                 player.type('a');
             // At the dealership, whose picture and whose note each wait for a key other than a direction.
             if (stopped == 10 || stopped == 30)
@@ -162,43 +182,63 @@ void testStages(const std::filesystem::path &tmp) {
             else if (stopped > 1)
                 player.type(key::kUp);
         });
-        Journey game(system, data, car);
-        journey = &game;
-        CHECK(!game.run());
-        CHECK(stages == int(Program::kStages) && stopped >= 30 && stopped < 40);
-        CHECK(system.width() == 320 && system.height() == 200 && !system.cursorVisible());
-        // 12.5 pictures a second.
-        CHECK(std::abs(int(system.getMillis()) - system.frames() * 80) < 1000);
+        Drive drive(system, data);
+        state = &drive.driver.state();
+        CHECK(!drive.run({car, stage, false, 3}));
+        CHECK(drive.end.way == StageEnd::Way::kDone && drive.end.carsLeft == 3);
+        CHECK(drive.end.stretches > 40 && drive.end.stretches < 60 && drive.end.steps > 60);
+        CHECK(stage == kLast ? stopped >= 30 && stopped < 40 : stopped <= 1);
+        // 12.5 pictures a second, though one that stays is shown 4 times.
+        CHECK(std::abs(int(system.getMillis()) - drive.end.steps * 80) < 10000);
     }
+}
+
+void testDemonstration(const std::filesystem::path &tmp) {
+    GameData data = makeGame(tmp, false);
+    for (auto &road : data.program.roads)
+        road.assign(3000, 0);
+    const auto drive = [&](int typedAt) {
+        PlayingSystem system([&](PlayingSystem &player) {
+            if (player.frames() == typedAt)
+                player.type(key::kSpace);
+        });
+        Drive drive(system, data);
+        CHECK(!drive.run({0, 0, true, 5}));
+        CHECK(drive.end.way == StageEnd::Way::kLeft);
+        return int(system.getMillis());
+    };
+    // 720 steps, counted once it's off.
+    const int whole = drive(0);
+    CHECK(whole > 720 * 80 && whole < 740 * 80);
+    CHECK(drive(50) < 7000);
 }
 
 void testWrecks(const std::filesystem::path &tmp) {
     const GameData data = makeGame(tmp, true);
-    const Journey *journey = nullptr;
+    const DrivingState *state = nullptr;
     int wrecks = 0;
     int shownWrecked = 0;
     PlayingSystem system([&](PlayingSystem &player) {
-        const DrivingState &state = journey->state();
-        const bool isWrecked = state.outcome == Outcome::kWrecked;
+        const bool isWrecked = state->outcome == Outcome::kWrecked;
         wrecks += isWrecked && shownWrecked == 0 ? 1 : 0;
         shownWrecked = isWrecked ? shownWrecked + 1 : 0;
         if (player.frames() == 1)
             player.add(EventType::kKeyDown, key::kUp);
-        if (wantsGear(state))
+        if (wantsGear(*state))
             player.type('a');
         // P is as good as any key here, and doesn't pause the next car.
         if (shownWrecked == 20)
             player.type('p');
     });
-    Journey game(system, data, 1);
-    journey = &game;
-    CHECK(!game.run());
-    CHECK(wrecks == 5 && shownWrecked >= 20 && game.state().carsLeft == 0);
+    Drive drive(system, data);
+    state = &drive.driver.state();
+    CHECK(!drive.run({1, 0, false, 2}));
+    CHECK(drive.end.way == StageEnd::Way::kGameOver && wrecks == 2 && shownWrecked >= 20 && drive.end.carsLeft == 0);
 }
 
 void testPause(const std::filesystem::path &tmp) {
     const GameData data = makeGame(tmp, false);
-    const Journey *journey = nullptr;
+    const DrivingState *state = nullptr;
     unsigned ticksAt = 0;
     std::vector<uint8_t> pausedAt;
     PlayingSystem system([&](PlayingSystem &player) {
@@ -207,33 +247,33 @@ void testPause(const std::filesystem::path &tmp) {
             player.type('p');
             break;
         case 12:
-            ticksAt = journey->state().ticks;
+            ticksAt = state->ticks;
             pausedAt = player.last;
             break;
-        case 50:
-            CHECK(journey->state().ticks == ticksAt && player.last == pausedAt);
+        case 30:
+            CHECK(state->ticks == ticksAt && player.last == pausedAt);
             // It ends the pause, and does nothing else.
             player.type(key::kEscape);
             break;
-        case 60:
-            CHECK(journey->state().ticks > ticksAt);
+        case 40:
+            CHECK(state->ticks > ticksAt);
             player.add(EventType::kKeyDown, key::kUp);
             break;
-        case 70:
-            CHECK(journey->state().revs > 800);
+        case 43: // before the engine's had too much
+            CHECK(state->revs > 800);
             player.add(EventType::kFocusLost);
             break;
-        case 80:
+        case 55:
             player.type(key::kEscape);
             break;
         default:
             break;
         }
     });
-    Journey game(system, data, 0);
-    journey = &game;
-    CHECK(!game.run());
-    CHECK(game.state().outcome == Outcome::kLeft && system.frames() < 84);
+    Drive drive(system, data);
+    state = &drive.driver.state();
+    CHECK(!drive.run({0, 0, false, 5}));
+    CHECK(drive.end.way == StageEnd::Way::kLeft && state->outcome == Outcome::kLeft && system.frames() < 60);
 }
 
 // What it draws is told from what it has: a file without one of the shapes says so.
@@ -243,7 +283,7 @@ void testNoPicture(const std::filesystem::path &tmp) {
         if (pictures.file == "XROADB.PES")
             pictures.shapes.pop_back();
     PlayingSystem system([](PlayingSystem &) {});
-    CHECK(Journey(system, data, 0).run().message == "XROADB.PES has no picture \"sd4m\"");
+    CHECK(Drive(system, data).run({}).message == "XROADB.PES has no picture \"sd4m\"");
 }
 
 } // namespace
@@ -252,6 +292,7 @@ static const test::Suite kSuite("testdrive.unit.playing",
                                 {{"directions", [](const std::filesystem::path &) { testDirections(); }},
                                  {"other keys", [](const std::filesystem::path &) { testOtherKeys(); }},
                                  {"stages", [](const std::filesystem::path &tmp) { testStages(tmp); }},
+                                 {"demonstration", [](const std::filesystem::path &tmp) { testDemonstration(tmp); }},
                                  {"wrecks", [](const std::filesystem::path &tmp) { testWrecks(tmp); }},
                                  {"pause", [](const std::filesystem::path &tmp) { testPause(tmp); }},
                                  {"no picture", [](const std::filesystem::path &tmp) { testNoPicture(tmp); }}});

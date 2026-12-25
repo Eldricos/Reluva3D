@@ -128,15 +128,6 @@ bool isPoliceThere(const DrivingState &state) {
 
 } // namespace
 
-const Shape *ShapeFinder::find(const std::string &file, const std::string &name) {
-    static const Shape kNothing;
-    if (const Shape *shape = _data.shape(file, name))
-        return shape;
-    if (_missing.empty())
-        _missing = file + " has no picture \"" + name + "\"";
-    return &kNothing;
-}
-
 RoadPicture::RoadPicture(const GameData &data)
     : _data(data), _canvas(kWidth, kBottom + 1, kLineColor), _ahead(data.program, RoadSight::Way::kAhead),
       _behind(data.program, RoadSight::Way::kBehind) {
@@ -476,7 +467,6 @@ void RoadPicture::drawMirrorThings(const DrivingState &state) {
 // By 0x349d: the mirror's frame, and what's said over the view.
 void RoadPicture::drawFrame(const DrivingState &state) {
     constexpr int kTextRow = 80;
-    constexpr int kLetter = 8;
     constexpr uint8_t kTextColor = 3;
     _canvas.openWindow();
     _canvas.drawInPlace(*_mirror, Canvas::Way::kAnd);
@@ -487,8 +477,7 @@ void RoadPicture::drawFrame(const DrivingState &state) {
     const Program &program = _data.program;
     const std::string &text =
         state.stage + 1 < Program::kStages ? program.texts.toGasStation : program.texts.toDealership;
-    const int start = (kWidth - int(text.size()) * kLetter) / 2;
-    _canvas.drawText(program, text, {start - start % kLetter, kTextRow}, kTextColor, kNoPlanes);
+    _canvas.drawCentred(program, text, kTextRow, kTextColor, kNoPlanes);
 }
 
 } // namespace reluva::testdrive

@@ -62,7 +62,6 @@ Driving::Driving(const Program &program) : _program(program) {
 
 // By 0x1f4e.
 void Driving::startStage(const CarFigures &car, size_t stage, bool demonstration) {
-    constexpr int kStart = 45;
     _car = &car;
     _s.stage = stage;
     _s.demonstration = demonstration;

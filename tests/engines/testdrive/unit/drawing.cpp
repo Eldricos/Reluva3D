@@ -98,19 +98,20 @@ void testPlanes() {
 // What the window's left edge cuts is drawn wrongly, as in the original.
 void testLeftEdge() {
     const Shape shape = rowShape(join({Pixels(8, 1), Pixels(8, 2)}));
-    const auto drawnAt = [&](int x) {
+    const auto drawnAt = [&](int x, Way way = Way::kOr) {
         Canvas canvas(32, 1);
         canvas.setWindow({8, 0, 16, 1});
-        canvas.draw(shape, {x, 0}, Way::kCopy);
+        canvas.draw(shape, {x, 0}, way);
         return canvas.pixels();
     };
     CHECK(drawnAt(8) == join({Pixels(8, 0), Pixels(8, 1), Pixels(16, 0)}));
     // Past the window's right edge.
     CHECK(drawnAt(6) == join({Pixels(8, 0), Pixels(6, 1), Pixels(8, 2), Pixels(10, 0)}));
     CHECK(drawnAt(0) == join({Pixels(8, 0), Pixels(8, 2), Pixels(16, 0)}));
-    // Up to 3 pixels from a multiple of 8, the part that's cut off comes over the rest.
+    // Up to 3 pixels from a multiple of 8, the part that's cut off comes over the rest, but not if it's copied.
     CHECK(drawnAt(1) == join({Pixels(9, 0), Pixels(7, 3), {2}, Pixels(15, 0)}));
     CHECK(drawnAt(3) == join({Pixels(11, 0), Pixels(5, 3), Pixels(3, 2), Pixels(13, 0)}));
+    CHECK(drawnAt(3, Way::kCopy) == join({Pixels(8, 0), Pixels(3, 1), Pixels(8, 2), Pixels(13, 0)}));
     CHECK(drawnAt(4) == join({Pixels(8, 0), Pixels(4, 1), Pixels(8, 2), Pixels(12, 0)}));
     // Not at all with 7 pixels left.
     CHECK(drawnAt(-1) == Pixels(32, 0));
@@ -195,6 +196,57 @@ void testRoad() {
     CHECK(ends.ahead.slices[39].y < up.ahead.slices[39].y || ends.ahead.end < up.ahead.end);
 }
 
+// What the screens but the road's do with the picture.
+void testMoves() {
+    Canvas canvas(8, 3);
+    for (int y = 0; y < 3; ++y)
+        canvas.fill({0, y, 8, y + 1}, uint8_t(y + 1));
+    const auto rows = [&] { return Pixels({canvas.pixels()[0], canvas.pixels()[8], canvas.pixels()[16]}); };
+    canvas.moveUp(0, 3);
+    CHECK(rows() == Pixels({2, 3, 3}));
+    canvas.moveDown(0, 2);
+    CHECK(rows() == Pixels({2, 2, 3}));
+    Canvas other(8, 1);
+    other.fill(9);
+    canvas.copyRow(other, 0, 1);
+    CHECK(rows() == Pixels({2, 9, 3}));
+    canvas.invert({0, 1, 8, 3});
+    CHECK(rows() == Pixels({2, 6, 12}));
+    // The window cuts what's filled, but not what's cleared.
+    canvas.setWindow({0, 1, 8, 2});
+    canvas.fill(5);
+    CHECK(rows() == Pixels({2, 5, 12}));
+    canvas.clear();
+    CHECK(rows() == Pixels({0, 0, 0}));
+}
+
+// Each pixel changes in one of the steps, an eighth of them in each.
+void testDissolve() {
+    constexpr int kWidth = 320;
+    constexpr int kHeight = 200;
+    Canvas canvas(kWidth, kHeight);
+    Canvas to(kWidth, kHeight);
+    to.fill(7);
+    for (int step = 0; step < 8; ++step) {
+        CHECK(std::ranges::count(canvas.pixels(), 7) == ptrdiff_t(kWidth) * kHeight / 8 * step);
+        canvas.dissolveTo(to, step);
+    }
+    CHECK(canvas.pixels() == to.pixels());
+}
+
+void testTextPlaces() {
+    Program program;
+    program.letters['l'].fill(0x80);
+    Canvas canvas(32, 8);
+    canvas.setWindow({0, 0, 8, 8});
+    canvas.drawText(program, "l", {15, 0}, 3, 1);
+    CHECK(canvas.pixels()[7] == 0 && canvas.pixels()[8] == 3 && canvas.pixels()[9] == 1 && canvas.pixels()[16] == 0);
+    canvas.clear();
+    // The middle of three letters would be 4 pixels on.
+    canvas.drawCentred(program, "lll", 0, 3, 0);
+    CHECK(canvas.pixels()[0] == 3 && canvas.pixels()[16] == 3 && canvas.pixels()[24] == 0);
+}
+
 } // namespace
 
 static const test::Suite kSuite("testdrive.unit.drawing",
@@ -204,4 +256,7 @@ static const test::Suite kSuite("testdrive.unit.drawing",
                                  {"left edge", [](const std::filesystem::path &) { testLeftEdge(); }},
                                  {"lines", [](const std::filesystem::path &) { testLines(); }},
                                  {"text", [](const std::filesystem::path &) { testText(); }},
+                                 {"text's places", [](const std::filesystem::path &) { testTextPlaces(); }},
+                                 {"moves", [](const std::filesystem::path &) { testMoves(); }},
+                                 {"dissolve", [](const std::filesystem::path &) { testDissolve(); }},
                                  {"road", [](const std::filesystem::path &) { testRoad(); }}});

@@ -23,15 +23,17 @@ using namespace reluva;
 
 namespace {
 
-// Presses a key each time the viewer looks for one, having drawn since the
-// last; a checksum of the screens drawn.
+// Presses a key each time one is looked for, having drawn since the last,
+// and so long after it; a checksum of the screens drawn.
 class PressingSystem : public HeadlessSystem {
 public:
-    explicit PressingSystem(std::vector<uint32_t> keys) : _keys(std::move(keys)) {}
+    explicit PressingSystem(std::vector<uint32_t> keys, uint64_t millisBetween = 0)
+        : _keys(std::move(keys)), _millisBetween(millisBetween) {}
 
     bool pollEvent(Event &ev) override {
-        if (frames() <= int(_next) || _next > _keys.size())
+        if (frames() <= int(_next) || _next > _keys.size() || getMillis() < _pressedAt + _millisBetween)
             return false;
+        _pressedAt = getMillis();
         // The last leaves, if Esc before it didn't.
         ev = Event{_next < _keys.size() ? EventType::kKeyDown : EventType::kReturnToLauncher};
         if (_next < _keys.size())
@@ -50,10 +52,12 @@ public:
         std::snprintf(text, sizeof text, "%d %016llx", frames(), static_cast<unsigned long long>(_hash));
         return text;
     }
-    bool leftByEsc() const { return _next == _keys.size(); }
+    bool leftByKey() const { return _next == _keys.size(); }
 
 private:
     std::vector<uint32_t> _keys;
+    uint64_t _millisBetween;
+    uint64_t _pressedAt = 0;
     size_t _next = 0;
     uint64_t _hash = 0xcbf29ce484222325ull;
 };
@@ -90,7 +94,7 @@ void viewerTest(const GameTarget &target, test::Record &rec) {
                            key::kEscape});
     const Error err = viewer->create(system, target)->run();
     rec.add("viewer.result", err ? "error: " + err.message : std::string("ok"));
-    rec.add("viewer.left", system.leftByEsc() ? "by Esc" : "by nothing");
+    rec.add("viewer.left", system.leftByKey() ? "by Esc" : "by nothing");
     rec.add("viewer.screens", system.screens());
 
     std::filesystem::remove(target.path / "BETA.SS");
@@ -113,11 +117,12 @@ void engineTest(const std::filesystem::path &tmp) {
     target.gameId = "testdrive";
     target.path = dir;
     target.savePath = tmp / "saves";
-    // Off in first gear, and out of the game by Esc a moment later.
-    PressingSystem system({key::kUp, 'a', key::kEscape});
+    // Out of the intro, off in the first car, into gear, and by Esc back to the intro and out of the game.
+    PressingSystem system({key::kSpace, key::kReturn, 'a', key::kEscape, key::kEscape, 'y'}, 10000);
     const Error err = engine->create(system, target)->run();
     rec.add("run", err ? "error: " + err.message : std::string("ok"));
     rec.add("run.title", system.title());
+    rec.add("run.left", system.leftByKey() ? "by a key" : "by nothing");
     rec.add("run.screens", system.screens());
     viewerTest(target, rec);
     rec.check(RELUVA_SOURCE_DIR "/tests/engines/testdrive/data/engine-record.txt", "testdrive.engine",

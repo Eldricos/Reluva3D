@@ -2,12 +2,14 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Test Drive's MetaEngine (the releases it recognises, checking their
-// files) and its Engine, which so far has the driving alone.
+// files) and its Engine.
 
 #include "common/verify.h"
 #include "engines/engine.h"
 #include "engines/testdrive/formats/program.h"
-#include "engines/testdrive/game/journey.h"
+#include "engines/testdrive/game/display.h"
+#include "engines/testdrive/game/game.h"
+#include "engines/testdrive/game/player_driver.h"
 #include "engines/testdrive/game_data.h"
 #include "engines/testdrive/game_files.h"
 
@@ -41,23 +43,26 @@ const std::vector<GameVariant> kFallback = {
      {{kProgram, "", -1}, {kCarList, "", -1}, {kTitlePictures, "", -1}, {kTunes, "", -1}}},
 };
 
-/** The game, which so far is its five stages in the first of its cars. */
+/** The game, from its intro on. */
 class TestdriveEngine : public Engine {
 public:
-    TestdriveEngine(System &system, std::filesystem::path dir) : _system(system), _dir(std::move(dir)) {}
+    TestdriveEngine(System &system, const GameTarget &target)
+        : _system(system), _dir(target.path), _saves(target.savePath) {}
 
     Error run() override {
-        constexpr size_t kFirstCar = 0;
         GameData data;
         if (Error err = data.open(_dir))
             return err;
         _system.setWindowTitle(kTitle);
-        return Journey(_system, data, kFirstCar).run();
+        Display display(_system, data);
+        PlayerDriver driver(display, data);
+        return Game(display, data, driver, _saves).run();
     }
 
 private:
     System &_system;
     std::filesystem::path _dir;
+    std::filesystem::path _saves; ///< Where the scores are kept.
 };
 
 /** The engine as the launcher sees it. */
@@ -107,7 +112,7 @@ public:
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
-        return std::make_unique<TestdriveEngine>(system, target.path);
+        return std::make_unique<TestdriveEngine>(system, target);
     }
 };
 

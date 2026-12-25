@@ -103,6 +103,11 @@ void DrivingKeys::press(uint32_t key) {
         _typed.strayKey = dosKey(key);
 }
 
+void DrivingKeys::repeat(uint32_t key) {
+    if (wayOf(key) && std::ranges::find(_held, key) == _held.end())
+        press(key);
+}
+
 void DrivingKeys::release(uint32_t key) {
     std::erase(_held, key);
 }

@@ -19,11 +19,13 @@ namespace reluva::testdrive {
  */
 class DrivingKeys {
 public:
-    /** A key (common/events.h) goes down, but for its repeats, or up. */
+    /** A key (common/events.h) goes down, or up. */
     ///@{
     void press(uint32_t key);
     void release(uint32_t key);
     ///@}
+    /** A key is still down: this counts only for a direction held since before the drive. */
+    void repeat(uint32_t key);
     /** All go up, and what was pressed is forgotten. */
     void releaseAll();
 
