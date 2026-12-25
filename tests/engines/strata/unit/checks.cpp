@@ -273,6 +273,26 @@ void testHeights(const std::filesystem::path &) {
     CHECK(high(k.check(teleport)) == 0);
 }
 
+// A wall with a sector behind it but none in front, which map files refuse: that's all that's said of it, as
+// the heights leave it out (run under valgrind to see they read no sector -1).
+void testNoFront(const std::filesystem::path &) {
+    Kit k;
+    Level level = k.room();
+    const int v = int(level.vertices.size());
+    level.vertices.push_back({64, 64});
+    level.vertices.push_back({192, 64});
+    Wall w;
+    w.v1 = v;
+    w.v2 = v + 1;
+    w.back = 0;
+    level.walls.push_back(w);
+    level.rebuild();
+    const auto problems = k.check(level);
+    CHECK(count(problems, "Wall 4 has no sector in front of it", S::kError) == 1);
+    CHECK(count(problems, "isn't closed", S::kError) == 1);
+    CHECK(problems.size() == 2);
+}
+
 // Names that name nothing are errors: a texture no file provides, the sky, and in a project, the maps an exit
 // goes to and the music. A secret exit with nowhere of its own to go, or a secret next map no exit goes to,
 // is a warning.
@@ -517,4 +537,5 @@ static const reluva::test::Suite
                                      {"tool", [](const std::filesystem::path &tmp) { testTool(tmp); }},
                                      {"made frames", [](const std::filesystem::path &tmp) { testMadeFrames(tmp); }},
                                      {"big map", [](const std::filesystem::path &tmp) { testBigMap(tmp); }},
+                                     {"no front", [](const std::filesystem::path &tmp) { testNoFront(tmp); }},
                                  });

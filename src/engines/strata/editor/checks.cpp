@@ -287,6 +287,11 @@ bool moves(Action a) {
 // until they move, so an opening onto a sector a special moves, or with a special that moves the
 // sector across it, is left out, and counts as a way through.
 void checkHeights(const Level &level, const ThingCatalog &things, std::vector<Problem> &out) {
+    // A wall with a side in no sector is said to be wrong elsewhere, and leads nowhere.
+    const auto valid = [&](int s) { return s >= 0 && size_t(s) < level.sectors.size(); };
+    const auto between = [&](const Wall &w) {
+        return w.twoSided() && w.front != w.back && valid(w.front) && valid(w.back);
+    };
     std::vector<bool> moving(level.walls.size(), false);
     std::set<int> tags;
     for (size_t i = 0; i < level.walls.size(); ++i) {
@@ -301,14 +306,14 @@ void checkHeights(const Level &level, const ThingCatalog &things, std::vector<Pr
     }
     for (size_t i = 0; i < level.walls.size(); ++i) {
         const Wall &w = level.walls[i];
-        if (w.twoSided() && w.front != w.back &&
+        if (between(w) &&
             (tags.contains(level.sectors[size_t(w.front)].tag) || tags.contains(level.sectors[size_t(w.back)].tag)))
             moving[i] = true;
     }
     // The openings anything but a special's moving could let the player through.
     const auto opening = [&](size_t i) {
         const Wall &w = level.walls[i];
-        return w.twoSided() && w.front != w.back && !(w.flags & wallflag::kImpassable) && !moving[i];
+        return between(w) && !(w.flags & wallflag::kImpassable) && !moving[i];
     };
     const auto gap = [&](const Wall &w) {
         const Sector &f = level.sectors[size_t(w.front)];
@@ -358,7 +363,7 @@ void checkHeights(const Level &level, const ThingCatalog &things, std::vector<Pr
     };
     const auto walkable = [&](size_t i, int from, int to) {
         const Wall &w = level.walls[i];
-        if (!w.twoSided() || w.front == w.back || (w.flags & wallflag::kImpassable))
+        if (!between(w) || (w.flags & wallflag::kImpassable))
             return false;
         return moving[i] ||
                (gap(w) >= rules::kPlayerHeight &&
