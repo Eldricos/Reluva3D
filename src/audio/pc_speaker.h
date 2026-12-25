@@ -43,6 +43,41 @@ private:
     double _rest = 0;
 };
 
+/**
+ * The speaker as a program drives it while it runs: the two bits of port
+ * 0x61 it hangs on, and the timer chip's counter for it.
+ */
+class PcSpeaker {
+public:
+    /** At `rate` samples a second, left alone at first. */
+    explicit PcSpeaker(int rate);
+
+    /** Whether the counter runs, and whether what it puts out reaches the speaker. When it stands, that's high. */
+    void setPort(bool counts, bool heard);
+    /** Whether either is so. */
+    bool on() const { return _counts || _heard; }
+    /** What the counter counts from (kPcTimerRate / the tone's pitch). It starts over. */
+    void setDivisor(uint16_t divisor);
+
+    /** Lets that much time pass, in the timer's clocks, and adds the samples it makes to `out`. */
+    void pass(double clocks, std::vector<int16_t> &out);
+    /** The same, with the speaker held out or let back whatever the port says. */
+    void hold(bool pushed, double clocks, std::vector<int16_t> &out);
+
+private:
+    template<typename Pushed>
+    void make(double clocks, std::vector<int16_t> &out, Pushed pushed);
+
+    SpeakerCone _cone;
+    double _step;       // clocks a sample lasts,
+    double _left;       // how many the present one still does,
+    double _pushed = 0; // and for how many the speaker has been out in it
+    bool _counts = false;
+    bool _heard = false;
+    double _divisor = 65536;
+    double _count = 0; // clocks since a period of the tone's began
+};
+
 /** A tune on the speaker, a note at a time. */
 class SpeakerTune : public Stream {
 public:

@@ -35,6 +35,52 @@ int16_t SpeakerCone::move(double pushed) {
     return int16_t(std::lround(at * 2 * kLevel));
 }
 
+PcSpeaker::PcSpeaker(int rate) : _cone(rate), _step(kPcTimerRate / std::max(rate, 1)), _left(_step) {
+}
+
+void PcSpeaker::setPort(bool counts, bool heard) {
+    _counts = counts;
+    _heard = heard;
+}
+
+void PcSpeaker::setDivisor(uint16_t divisor) {
+    _divisor = divisor ? divisor : kClocksPerTick; // the counter goes round once for 0
+    _count = 0;
+}
+
+// `pushed` tells for how many of the next so many clocks the speaker is out.
+template<typename Pushed>
+void PcSpeaker::make(double clocks, std::vector<int16_t> &out, Pushed pushed) {
+    while (clocks > 0) {
+        const bool ends = clocks >= _left;
+        const double part = ends ? _left : clocks;
+        _pushed += pushed(part);
+        clocks -= part;
+        _left -= part;
+        if (ends) {
+            out.push_back(_cone.move(_pushed / _step));
+            _left = _step;
+            _pushed = 0;
+        }
+    }
+}
+
+void PcSpeaker::pass(double clocks, std::vector<int16_t> &out) {
+    make(clocks, out, [this](double part) {
+        if (!_counts)
+            return _heard ? part : 0;
+        const double from = _count;
+        _count += part;
+        const double held = heldOut(_count, _divisor) - heldOut(from, _divisor);
+        _count -= std::floor(_count / _divisor) * _divisor;
+        return _heard ? held : 0;
+    });
+}
+
+void PcSpeaker::hold(bool pushed, double clocks, std::vector<int16_t> &out) {
+    make(clocks, out, [pushed](double part) { return pushed ? part : 0; });
+}
+
 SpeakerTune::SpeakerTune(std::vector<SpeakerNote> notes, int rate, int loops)
     : _notes(std::move(notes)), _cone(rate), _rate(std::max(rate, 1)), _loops(loops) {
     std::erase_if(_notes, [](const SpeakerNote &n) { return n.ticks == 0; });

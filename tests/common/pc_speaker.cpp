@@ -82,6 +82,47 @@ void testSample(const std::filesystem::path &) {
     CHECK(speakerSample({}, 16000, kRate).samples.empty() && speakerSample(bits, 0, kRate).samples.empty());
 }
 
+// By a program that works the port and the timer itself.
+void testDriven(const std::filesystem::path &) {
+    PcSpeaker speaker(kRate);
+    std::vector<int16_t> sound;
+    const auto pass = [&](double seconds) {
+        sound.clear();
+        speaker.pass(seconds * kPcTimerRate, sound);
+        return rises(sound, 0, sound.size());
+    };
+    CHECK(!speaker.on() && pass(0.5) == 0 && loudest(sound, 0, sound.size()) == 0);
+    CHECK(std::abs(int(sound.size()) - kRate / 2) <= 1);
+    speaker.setDivisor(1193);
+    speaker.setPort(true, true);
+    CHECK(speaker.on() && std::abs(pass(1) - 1000) <= 2 && loudest(sound, 0, sound.size()) > 10000);
+    // Another pitch at once, however short each stretch of time is.
+    speaker.setDivisor(597);
+    int periods = 0;
+    size_t samples = 0;
+    std::vector<int16_t> all;
+    for (int i = 0; i < 1000; ++i)
+        speaker.pass(kPcTimerRate / 1000, all);
+    periods = rises(all, 0, all.size());
+    samples = all.size();
+    CHECK(std::abs(periods - 1999) <= 2 && std::abs(int(samples) - kRate) <= 1);
+    // The counter alone isn't heard, nor is one that stands, but for the push.
+    speaker.setPort(true, false);
+    pass(0.2);
+    CHECK(speaker.on() && pass(0.2) == 0);
+    speaker.setPort(false, true);
+    CHECK(speaker.on() && pass(0.2) == 0 && sound[2] > 10000 && loudest(sound, sound.size() / 2, sound.size()) < 100);
+    speaker.setPort(false, false);
+    pass(0.2);
+    CHECK(!speaker.on() && loudest(sound, sound.size() / 2, sound.size()) < 100);
+    // Held out and let back by the program, 500 times a second.
+    sound.clear();
+    for (int i = 0; i < 1000; ++i)
+        speaker.hold(i % 2 == 0, kPcTimerRate / 1000, sound);
+    CHECK(std::abs(rises(sound, 0, sound.size()) - 500) <= 1);
+}
+
 } // namespace
 
-static const test::Suite kSuite("common.unit.pc_speaker", {{"tune", testTune}, {"sample", testSample}});
+static const test::Suite kSuite("common.unit.pc_speaker",
+                                {{"tune", testTune}, {"sample", testSample}, {"driven", testDriven}});
