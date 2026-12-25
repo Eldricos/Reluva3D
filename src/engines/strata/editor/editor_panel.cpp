@@ -1042,7 +1042,7 @@ void Editor::drawPopup() {
             {"Double-click, Insert", "A thing (Things mode), or a vertex on a wall"},
             {"Delete", "Delete what's selected"},
             {"Drag and drop", "What's dropped joins what it touches"},
-            {"Ctrl+Shift+C, Ctrl+Shift+V", "Copy the sectors selected, paste them at the mouse"},
+            {"Ctrl+Shift+C, Ctrl+Shift+V", "Copy the sectors selected, paste them at the mouse on the map"},
             {"Ctrl+Shift+P", "Prefabs: save what's copied as one, insert one"},
             {"Right-drag, arrows, wheel", "Pan and zoom"},
             {"G, [ and ]", "Snap to the grid on or off, the grid finer or coarser"},

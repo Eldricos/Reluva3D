@@ -77,7 +77,10 @@ walls, their corners and the things standing in them; Ctrl+Shift+V
 pastes them at the mouse (at the middle of the view when the mouse is
 off the map), and selects them. They're moved by whole grid steps, so
 what was on the grid stays on it. This is apart from Ctrl+C and Ctrl+V,
-which copy settings ([The panel](#the-panel)).
+which copy settings ([The panel](#the-panel)). In 3D, Ctrl+Shift+C
+copies the sectors selected too, as a floor or ceiling clicked selects
+its sector; the mouse isn't on the map there, so Ctrl+Shift+V and
+Ctrl+Shift+P say to go back to the map view, and change nothing.
 
 A paste is joined to what it touches as a drop is
 ([Joining what's dropped](#joining-whats-dropped)), and its walls that
@@ -257,8 +260,8 @@ mouse, and the panel shows it. In 3D, PageUp and PageDown move the floor
 or ceiling under the mouse, the arrows shift a wall's texture, T chooses
 its texture, U unpegs it, L (Shift+L) lines it up across the walls it
 runs on to, R replaces it across the map, Ctrl+C and Ctrl+V copy and
-paste a surface's texture, and Enter plays from the camera. Tab or
-Escape goes back to the map.
+paste a surface's texture, Ctrl+Shift+C copies the sectors selected,
+and Enter plays from the camera. Tab or Escape goes back to the map.
 
 ### Checks
 

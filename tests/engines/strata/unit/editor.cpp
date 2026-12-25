@@ -779,6 +779,34 @@ void testMissingTexture(const std::filesystem::path &tmp) {
     CHECK(k.editor->level().walls[size_t(one)].frontSide.middle == k.content.textures.find("MARBLE"));
 }
 
+// In 3D, Ctrl+Shift+C copies the sectors selected, as in the map view, and Ctrl+Shift+V and Ctrl+Shift+P, which
+// paste where the mouse is on the map, say to go back to it: none copies or pastes settings.
+void testCopyPaste3D(const std::filesystem::path &tmp) {
+    Kit k(tmp);
+    const uint16_t both = keymod::kCtrl | keymod::kShift;
+    const std::string before = mapText(k);
+    k.key(key::kTab);
+    // A wall clicked, then a floor, which selects its sector in Sectors mode.
+    k.click(470, 400);
+    k.key('c', both);
+    CHECK(k.editor->statusText().rfind("Select sectors, in Sectors mode", 0) == 0);
+    k.click(470, 650);
+    k.key('c', both);
+    CHECK(k.editor->statusText().rfind("Copied 1 sector and ", 0) == 0);
+    k.click(470, 400);
+    for (const uint32_t letter : {'v', 'p'}) {
+        k.key(letter, both);
+        CHECK(k.editor->statusText() ==
+              "Sectors and prefabs are pasted in the map view, at the mouse: Tab back to it.");
+    }
+    CHECK(mapText(k) == before);
+    // Ctrl+Shift+Z is still redo.
+    k.key('z', keymod::kCtrl);
+    CHECK(k.editor->statusText() == "Nothing to undo.");
+    k.key('z', both);
+    CHECK(k.editor->statusText() == "Nothing to redo.");
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -798,4 +826,5 @@ static const reluva::test::Suite
                {"prefabs", [](const std::filesystem::path &tmp) { testPrefabPopup(tmp); }},
                {"refused keeps redo", [](const std::filesystem::path &tmp) { testRefusedKeepsRedo(tmp); }},
                {"missing texture", [](const std::filesystem::path &tmp) { testMissingTexture(tmp); }},
+               {"copy and paste in 3D", [](const std::filesystem::path &tmp) { testCopyPaste3D(tmp); }},
            });
