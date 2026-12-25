@@ -16,7 +16,14 @@ Reluva runs the game, but nobody has played it to the end of a mission.
   ([running.md](systems/running.md#drawing)). Whether it plays the
   same at each rate isn't known; its use of the clock would settle it.
 
+- **The keyboard steers with a controller connected** in Reluva, where the
+  readme says it doesn't ([controls.md](systems/controls.md)). A run on
+  Windows with one would show whether the emulator differs, or the readme.
+
 ## Inferred
+
+- **A controller connected after the start isn't noticed.** The game was
+  only seen looking for one as it starts.
 
 - **No CD check**: none in the program's strings, and the trial ran without
   a CD. A run of every mission would settle it.

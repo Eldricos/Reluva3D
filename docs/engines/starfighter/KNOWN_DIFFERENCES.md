@@ -6,7 +6,9 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 ## By choice
 
 - **The original's launcher** (`Starfighter.exe`) and controller set-up
-  (`Mapper.exe`) aren't run: Reluva's own launcher starts the game.
+  (`Mapper.exe`) aren't run: Reluva's own launcher starts the game, and its
+  *Game Controls* changes the keys and buttons
+  ([controls.md](systems/controls.md)).
 - **3D drawn by the GPU** differs from the processor's drawing by rounding
   ([directx.md](../../common/x86/directx.md#drawing-on-the-gpu)). Which is
   nearer to a graphics card of the time isn't known.
@@ -19,9 +21,13 @@ None yet.
 ## Not yet as the original
 
 - **The sizes it can draw at** are 640 by 480, 800 by 600 and 1024 by 768.
-- **The keys and buttons can't be changed.** The original's launcher does
-  it; Reluva has the installer's own ([PLAN.md](PLAN.md#phases)).
+- **Rolling, boosting and braking by a stick or trigger** are all or
+  nothing. The original's set-up could give each an axis (`AxisRoll`,
+  `AxisBoostBrake`); how the game numbers those isn't known.
 
 ## Additions outside the game
 
-None yet.
+- **More inputs for an action:** several at once, the mouse's wheel, a key
+  with Ctrl, Shift or Alt, and a direction of a stick or the mouse.
+- **Pause/Break** stops the game anywhere, where it's turned on in Game
+  Settings.

@@ -102,8 +102,7 @@ What it needed, most of it shared code of use to other games:
 3. **The first playable game** (built, December 2026; to be played by a
    person): Reluva's window and sound, keyboard, mouse and joystick, the
    save folder, the size to draw at, and the settings the game writes
-   itself ([running.md](systems/running.md)). The installer's other choices,
-   its keys and buttons, come with phase 6's controls.
+   itself ([running.md](systems/running.md)).
    *Done when* a person has flown mission 1 to its end, heard its music,
    effects and speech, saved, quit, and gone on into mission 2.
 4. **Files and the data viewer** (done, December 2026): packfiles, pictures, text and sounds,
@@ -123,11 +122,12 @@ What it needed, most of it shared code of use to other games:
    ([running.md](systems/running.md#drawing)), and matches the processor's
    drawing. It matches, but for rounding; what's left is a run on a
    graphics card ([TESTING.md](TESTING.md#a-playthrough-by-hand)).
-6. **The launcher's checklist**
+6. **The launcher's checklist** (done, December 2026)
    ([docs/launcher-integration.md](../../launcher-integration.md#checklist)):
    metadata, icon, controls, saves, options, documents, pause, files
    verified; and the game-files test's runs of the program.
-   *Done when* each item is done or explained.
+   *Done when* each item is done or explained. They are, in
+   [README.md](README.md#in-the-launcher).
 7. **Enhanced graphics:** larger pictures, smoothing, then widescreen, with
    the instruments and the Flash menus kept in shape. Whether the game's
    timing allows more than 30 frames a second is looked at here, not
@@ -140,7 +140,7 @@ What it needed, most of it shared code of use to other games:
 
 The largest risks are drawing speed above 640 by 480 on machines whose
 graphics card can't be used, faults in Direct3D 8 that only later missions
-show, and controls, which the trial hardly touched.
+show, and a real controller, which nobody has flown with yet.
 
 ## Decisions
 

@@ -52,8 +52,9 @@ More is in [research/first-survey.md](research/first-survey.md).
 an `.iso`), or an install, or a folder holding one of these. An install can
 also be added as it is: the folder with `Game` in it.
 
-Settings has the size the game draws at, and whether it's offered the
-controller: with one connected, the game doesn't steer by the keyboard.
+Settings has the size the game draws at, who draws its 3D, and whether it's
+given the controller. *Game Controls* has its 20 controls
+([systems/controls.md](systems/controls.md)).
 
 ```bash
 reluva-tool import <CD, image or folder> <destination>
@@ -62,7 +63,21 @@ reluva-tool starfighter pak <packfile>...
 reluva-tool starfighter read <game folder>
 reluva-tool starfighter page <game folder> <page> <out.png>
 reluva-tool starfighter host <game folder> -seconds 30 -shots <folder>
+reluva-tool starfighter play <game folder> <folder for its saves>
 ```
+
+### In the launcher
+
+The [checklist](../../launcher-integration.md#checklist) is done, but for
+these, left out because:
+
+| Item | Why |
+|---|---|
+| Continue Game | The game loads its saves from its own menu, and no way to start in one is known |
+| Frame rate | Whether it plays the same at every rate isn't known ([UNCONFIRMED.md](UNCONFIRMED.md)) |
+| Discs needed, missing content | The installer copies everything; it runs without the CD |
+| Patches and expansions | None was found in a web search, December 2026. The import takes the CD or an install |
+| Players and driving devices | One player, and no driving |
 
 ### The data viewer
 
@@ -92,6 +107,7 @@ times.
 | [PLAN.md](PLAN.md) | How the game will be brought to Reluva, and the trial behind the choice |
 | [systems/game-files.md](systems/game-files.md) | The CD's and the install's files, telling releases apart, importing |
 | [systems/running.md](systems/running.md) | How the retail program is run, its registry, how far it gets |
+| [systems/controls.md](systems/controls.md) | Its keys, mouse and controller, and changing them |
 | [formats/pak.md](formats/pak.md) | The packfiles, and what's in them |
 | [formats/mdl.md](formats/mdl.md), [msh.md](formats/msh.md), [mtl.md](formats/mtl.md), [ani.md](formats/ani.md) | Models: their parts, meshes, materials and animations |
 | [formats/c3po.md](formats/c3po.md) | The kinds of object and weapon |
@@ -118,8 +134,9 @@ In `src/engines/starfighter/`:
 | `game/game_data.cpp`, `game/model_set.cpp` | The game's files by name; a model put together |
 | `pages/` | The data viewer |
 | `host/player.cpp` | The program on a thread of its own, its input and frames |
+| `host/controls.cpp`, `host/control_maps.cpp` | The player's controls, and telling flight from menus |
 | `host/game_process.cpp`, `host/registry.cpp` | The retail program in the x86 emulator |
-| `src/engines/starfighter/tools/files.cpp`, `src/engines/starfighter/tools/data.cpp`, `src/engines/starfighter/tools/host.cpp` | The `reluva-tool` commands |
+| `src/engines/starfighter/tools/files.cpp`, `src/engines/starfighter/tools/data.cpp`, `src/engines/starfighter/tools/host.cpp`, `src/engines/starfighter/tools/play.cpp` | The `reluva-tool` commands |
 
 ## Tests
 

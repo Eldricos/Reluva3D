@@ -48,13 +48,10 @@ renderer it used.
 
 ### Input
 
-- The program reads the keyboard, the mouse and one controller through
-  DirectInput 8. The keys are in its readme (`Install/readme.txt`), and
-  match `progkey_…`.
-- In flight the mouse steers too, and its left button fires.
-- With a controller connected as it starts, it no longer steers by the
-  keyboard, as its readme says.
-- Esc pauses a mission, with *Continue*, *Restart* and *Quit*.
+The program reads the keyboard, the mouse and one controller through
+DirectInput 8: [controls.md](controls.md). Esc pauses a mission, with
+*Continue*, *Restart* and *Quit*; the menu takes a key once it has opened,
+about a second later.
 
 ### Leaving
 
@@ -106,6 +103,7 @@ without the click.
 | `src/engines/starfighter/host/player.cpp` | The process on a thread of its own: input to it, frames from it, pausing, stopping |
 | `src/engines/starfighter/starfighter.cpp` | The window, the sound, the settings |
 | `src/engines/starfighter/tools/host.cpp` | The `host` command: timed keys, pictures, sound to a file, speed |
+| `src/engines/starfighter/tools/play.cpp` | The `play` command: into mission 1 and paused, as from the launcher, with what happens checked |
 
 - What the program keeps in the registry goes to `registry.txt` in the save
   folder, beside `Game/Save Games`. The installer's values are written afresh
@@ -114,9 +112,10 @@ without the click.
   there's no GPU. `reluva-tool starfighter host` draws on the processor
   unless given `-gpu`.
 - At most 60 frames a second are shown, as the game waited for the display.
-- Losing focus stops the program's threads and its clock.
-- The first controller is offered to the game, unless *Game Controller* is
-  *Left Out*. One connected later isn't noticed *(inferred)*.
+- Losing focus, or Pause/Break where it's turned on, stops the program's
+  threads and its clock.
+- The first controller is given to the game, unless *Game Controller* is
+  *Left Out* ([controls.md](controls.md#in-reluva)).
 - The program sees a display of 1024 by 768, or larger if it's to draw
   larger, whatever the player's.
 - The sizes it can draw at are the emulator's: 640 by 480, 800 by 600 and
@@ -158,7 +157,9 @@ without the click.
   with real key presses and mouse movement and no sound device: a game made
   and saved, loaded by a second run, and mission 1 begun; steering and
   firing with the mouse; the pause menu; the program stopped while focus
-  was away; leaving by the game's menu, and by closing the window.
+  was away; leaving by the game's menu, and by closing the window. The
+  program stopped in a mission by Pause/Break, going on by it, and left
+  while stopped.
 - **Tests:** `starfighter.unit.host`, on a made-up program and libraries:
   the order and places they load in, the exit code, the registry.
   `starfighter.unit.player`: a program that ends, pauses, and is stopped

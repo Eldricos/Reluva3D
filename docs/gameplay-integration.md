@@ -1347,6 +1347,7 @@ The titles, and why each is where it is:
 | LEGO Island (hosted) | Launcher only | it reads the arrows and the mouse as they are; its setup (CONFIG.EXE) only turns the joystick on or off, an engine option here. No Game Controls, so its controls are fixed |
 | Ultimate Yahtzee (hosted) | Launcher only | Options → Game Settings holds advice, sound and scoring, no keys (systems/startup.md). No Game Controls, so its controls are fixed |
 | SimAnt (hosted) | Launcher only | its keys are fixed in its program; Reluva gives it those for what's bound (its systems/controls.md) |
+| Star Wars: Starfighter (hosted) | Launcher only | its Options have none; its set-up program's keys, in the registry, are written from Reluva's bindings (its systems/controls.md) |
 
 New Worlds is viewer-only and the testbed diagnostic: neither has a group.
 
@@ -1780,6 +1781,7 @@ remains open.
 | Generations | Yes | Local gameplay | Native cadence |
 | Harbinger | Yes | Local gameplay | 50–60 |
 | SimAnt (hosted) | No | Everywhere | Its program's pace |
+| Star Wars: Starfighter (hosted) | No | Everywhere | Its program's pace |
 | Unreal (The Fallen) | Yes | Local gameplay | 60–120 |
 | Testbed | No | Diagnostic | 15–360 |
 

@@ -262,7 +262,8 @@ viewer, or says where the game shows the document itself. Tested by
 - Offered now: Midtown Madness 2, both Agatha Christie games, Birth of the
   Federation, Elite Force, Jedi Knight, LEGO Alpha Team, LEGO Island,
   Mysteries of the Sith, Need for Speed III, New Worlds, SimAnt, Star Trek:
-  Generations, Harbinger, The Fallen and Ultimate Yahtzee. What other
+  Generations, Star Wars: Starfighter, Harbinger, The Fallen and Ultimate
+  Yahtzee. What other
   games ship and why it isn't offered is in
   [Manuals](gameplay-integration.md#manuals-the-games-ship).
 
@@ -353,8 +354,9 @@ A hosted game (its own program, run in the emulator) reads its keys
 itself, so the engine sends it the key it expects when the player uses the
 input they chose. `input::NativeKeyTranslation` does this for keys only:
 mouse and controller inputs need the engine to send the key as well, as
-Jedi Knight and Mysteries of the Sith do (`sith::ActionKeys`), and Need
-for Speed III (`nfs3::KeyActions`).
+Jedi Knight and Mysteries of the Sith do (`sith::ActionKeys`), Need for
+Speed III (`nfs3::KeyActions`) and Star Wars: Starfighter
+(`starfighter::Controls`).
 
 **Known gaps**, still to be brought up to this:
 

@@ -4,6 +4,7 @@
 
 | Test | What it checks |
 |---|---|
+| `starfighter.unit.controls` | The player's bindings made the game's keys, sticks and mouse, in flight and not in menus; which map is in force, on a made-up library |
 | `starfighter.unit.detection` | An unknown release found by its files' names; other folders left alone |
 | `starfighter.unit.host` | A made-up program and its libraries loaded in order and in their places, and run; leaving by `exit`; the registry's values |
 | `starfighter.unit.import` | A made-up CD, its image and an install imported; a CD preferred to an install; a copy with files missing refused; another game's cabinet left alone |
@@ -13,15 +14,22 @@
 | `starfighter.unit.player` | Made-up programs run on the player's thread: ending, failing, paused, stopped; the registry kept between runs |
 | `starfighter.unit.texts` | Class files, missions, settings, catalogs and fonts, and damaged ones refused |
 | `starfighter.engine` | A made-up image imported, recognised and verified; starting it, and an empty folder, says why it can't run |
-| `starfighter.gamedata.*` | With the game's files: the release, every file against the release's MD5s, the three packfiles, every file in them and in `Streams` read to its end, and an import |
+| `starfighter.gamedata.*` | With the game's files: the release, every file against the release's MD5s, the three packfiles, every file in them and in `Streams` read to its end, an import, and the game played (below) |
 
 The game-files steps take the install's folder from `RELUVA_STARFIGHTER`;
 `import` also needs `RELUVA_STARFIGHTER_CD`, the folder with the CD or its
 image. They skip without them.
 
 The stand-ins the game needed are tested with the emulator
-([windows.md](../../common/x86/windows.md#sources-and-checks)). Planned,
-with the phases of [PLAN.md](PLAN.md#phases): the retail program run to the menus and through mission 1's start.
+([windows.md](../../common/x86/windows.md#sources-and-checks)).
+
+`starfighter.gamedata.play` runs the retail program as the launcher does,
+without a window or sound, by `reluva-tool starfighter play`. It goes
+through the logos and menus, names a new game, and flies in mission 1. There
+it pauses by a mouse button bound to it, goes on by the pause menu, and is
+stopped and let go on as when focus is lost. Its record is what happened
+and the save files written. It takes a minute on the machine below, and
+gives up after five.
 
 ### What the automated checks don't cover
 
@@ -37,6 +45,10 @@ None yet. For phase 3 ([PLAN.md](PLAN.md#phases)), in Reluva's window:
 - [ ] Fly mission 1 to its end, by keyboard; then again by controller, and
   by mouse. Its music, effects and speech are heard.
 - [ ] Lose focus in flight, and come back: the game and its sound go on.
+  The same with Pause/Break, turned on in Game Settings.
+- [ ] In *Game Controls*, move fire to another key and to a controller's
+  trigger, and turn the nose's directions over; fly with them. The menus
+  still work by keyboard and controller.
 - [ ] Save, quit from the game's menu, start again, load, and go on into
   mission 2.
 
@@ -80,3 +92,4 @@ A second run with the same `-write` folder finds the save.
 | December 2026 | English (US) 1.0 | Linux, a made-up display, no loudspeaker | Reluva itself, by scripted keys and mouse ([running.md](systems/running.md#sources-and-checks)) |
 | December 2026 | English (US) 1.0 | Linux, no window or loudspeaker | Every file read, and pages of the data viewer drawn and looked at, by `reluva-tool starfighter read` and `page`; its own window opened on a made-up display, no keys pressed |
 | December 2026 | English (US) 1.0 | Linux, no window, Mesa's software Vulkan | The GPU's drawing at 1024 by 768 by `reluva-tool starfighter host -gpu`, in the menus and missions, looked at and compared with the processor's ([running.md](systems/running.md#sources-and-checks)) |
+| December 2026 | English (US) 1.0 | Linux, no window; and a made-up display; no loudspeaker | Controls changed and used, and pausing, by `reluva-tool starfighter play` and in Reluva's window ([controls.md](systems/controls.md#sources-and-checks)) |
