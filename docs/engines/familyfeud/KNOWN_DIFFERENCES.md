@@ -32,9 +32,7 @@ The original's oddities are kept ([PLAN.md](PLAN.md#decisions)), but for:
 
 ## Not yet as the original
 
-- **There's no Fast Money.** After the fourth round the board stays till a key
-  is pressed, and another game begins. So there are no winnings, and nobody
-  joins the champions or leaves them.
+None known.
 
 ## Additions outside the game
 

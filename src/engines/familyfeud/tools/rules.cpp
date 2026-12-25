@@ -91,7 +91,8 @@ public:
             playRound();
         while (_game.nextRound());
 
-        check(_game.startFastMoney());
+        check(_game.drawFastMoney());
+        _game.startFastMoney();
         if (_game.family(_game.leader()).computer)
             std::printf("excuse %d\n", _game.excuse() + 1);
         else
@@ -225,10 +226,7 @@ int cmdPlay(int argc, char **argv) {
     ScriptedGame game(data, script, records);
     while (!script.atEnd())
         game.play();
-    for (const Champion &champion : records.champions)
-        std::printf("champion %d %s\n", champion.winnings, champion.name.c_str());
-    const std::vector<uint8_t> asked = writeQuestionFlags(records.asked);
-    std::printf("asked %s\n", std::string(asked.begin(), asked.end()).c_str());
+    printRecords(records);
     return 0;
 }
 

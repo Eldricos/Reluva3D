@@ -3,11 +3,15 @@
 
 #pragma once
 
+#include "engines/familyfeud/game/game.h"
+
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace reluva::familyfeud {
 
@@ -15,6 +19,14 @@ namespace reluva::familyfeud {
 [[noreturn]] inline void stop(const std::string &why) {
     std::fprintf(stderr, "%s\n", why.c_str());
     std::exit(1);
+}
+
+/** Prints the champions and the sets of questions asked, as a script's games have left them. */
+inline void printRecords(const Records &records) {
+    for (const Champion &champion : records.champions)
+        std::printf("champion %d %s\n", champion.winnings, champion.name.c_str());
+    const std::vector<uint8_t> asked = writeQuestionFlags(records.asked);
+    std::printf("asked %s\n", std::string(asked.begin(), asked.end()).c_str());
 }
 
 /** What the players do and the clock says, a line each: a word, and what goes with it. */

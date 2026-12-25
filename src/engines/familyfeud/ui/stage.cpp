@@ -7,12 +7,16 @@
 
 namespace reluva::familyfeud {
 
-Key Stage::key(Asked asked) {
+Key Stage::key(Asked asked, std::optional<TuneId> music) {
     while (true) {
         const Key key = rawKey(asked);
         if (key != kSoundKey || left())
             return key;
         _sound = !_sound;
+        if (music && _sound)
+            play(*music);
+        else if (music)
+            _host.silence();
     }
 }
 
@@ -21,26 +25,45 @@ void Stage::dropKeys() {
         continue;
 }
 
-void Stage::waitForAnyKey() {
+void Stage::waitForAnyKey(std::optional<TuneId> music) {
     screen.writeSmall(message(Message::kAnyKey), Ink::kYellow, 1, 200);
     dropKeys();
-    (void)key(Asked::kAnything);
+    (void)key(Asked::kAnything, music);
 }
 
-char Stage::choose(const std::string &keys, int x, int y, int shownFor) {
+char Stage::choose(const std::string &keys, int x, int y, int shownFor, std::optional<TuneId> music) {
     screen.cursor(x, y);
     char chosen = 0;
     do {
-        const Key pressed = key(Asked::kChoice);
+        const Key pressed = key(Asked::kChoice, music);
         if (left())
             return keys.front();
         chosen = pressed < 128 ? text::toUpper(std::string(1, char(pressed)))[0] : '\0';
     } while (keys.find(chosen) == std::string::npos);
-    play(TuneId::kKey);
+    if (!music)
+        play(TuneId::kKey);
     screen.cursor(x, y, Ink::kBlack);
     screen.letter(chosen, Ink::kYellow, x, y);
     wait(shownFor);
     return chosen;
+}
+
+// On two lines if it's long, cut at a space (0x5b16).
+void Stage::ask(const Question &question) {
+    constexpr size_t kLine = 37;
+    const std::string asked = _program.openers()[size_t(question.opener)] + question.text;
+    const size_t cut = asked.size() > kLine ? asked.rfind(' ', kLine) : std::string::npos;
+    screen.write(asked.substr(0, cut), Ink::kYellow, 1, 186);
+    if (cut != std::string::npos)
+        screen.write(asked.substr(cut + 1), Ink::kYellow, 1, 196);
+}
+
+// (0x5666)
+void Stage::sayUsed() {
+    clearQuestion();
+    screen.write(message(Message::kUsed), Ink::kYellow, 1, 196);
+    wait(36);
+    screen.clearLine(1, 211, 196);
 }
 
 // Two routines in the original, the same but for the clock (0x411a, 0x439d).

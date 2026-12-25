@@ -35,6 +35,14 @@ void testRecordFiles(const std::filesystem::path &tmp) {
     CHECK(files.load().asked.rounds[3][1] == 1);
     CHECK(files.load().champions.size() == 1);
 
+    // Nor do its champions come back once the last has lost.
+    records.champions = {{"NEW", 20000}, {"SMITH", 10000}};
+    files.saveChampions(records);
+    CHECK(files.load().champions.size() == 2 && files.load().champions[0].name == "NEW");
+    records.champions.clear();
+    files.saveChampions(records);
+    CHECK(files.load().champions.empty() && files.load().asked.rounds[3][1] == 1);
+
     // Nowhere to write them is no reason not to play.
     RecordFiles(game, {}).saveAsked(records);
     writeFile(tmp / "file", {1});

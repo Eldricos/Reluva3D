@@ -99,23 +99,27 @@ bool Game::nextRound() {
     return true;
 }
 
-Error Game::startFastMoney() {
-    if (const Error err = drawQuestions(_source, true, _random, _records.asked, _questions))
-        return err;
+Error Game::drawFastMoney() {
+    return drawQuestions(_source, true, _random, _records.asked, _questions);
+}
+
+void Game::startFastMoney() {
     if (_families[size_t(leader())].computer)
         _excuse = _random.next(kExcuses);
     else
         _fastMoney.emplace(_questions, _matcher, _random);
-    return Error::success();
 }
 
 // (0x5aca)
+int32_t Game::wonToday() const {
+    const int32_t rounds = _families[size_t(leader())].score;
+    if (!_fastMoney)
+        return rounds;
+    return sum(rounds, _fastMoney->points() + (_fastMoney->won() ? kFastMoneyPrize : 0));
+}
+
 int32_t Game::winnings() const {
-    const Family &family = _families[size_t(leader())];
-    int32_t today = family.score;
-    if (_fastMoney)
-        today = sum(today, _fastMoney->points() + (_fastMoney->won() ? kFastMoneyPrize : 0));
-    return sum(today, family.wonBefore);
+    return sum(wonToday(), _families[size_t(leader())].wonBefore);
 }
 
 std::optional<size_t> Game::finish() {

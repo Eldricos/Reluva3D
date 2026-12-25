@@ -1,13 +1,14 @@
 # Family Feud: the screens
 
-> **Status:** partial · **Code:** `src/engines/familyfeud/render/screen.h`, `src/engines/familyfeud/ui/` · **Checked against:** the original's own code, picture by picture · **Confidence:** confirmed unless marked
+> **Status:** done · **Code:** `src/engines/familyfeud/render/screen.h`, `src/engines/familyfeud/ui/` · **Checked against:** the original's own code, picture by picture · **Confidence:** confirmed unless marked
 
 ## Overview
 
-What's on the screen from the credits to the end of the fourth round, in
+What's on the screen from the credits to the question for another game, in
 which order, and how the game takes keys. What the families may do is in
-[rounds.md](rounds.md) and [champions.md](champions.md), and how long
-everything lasts in [time-and-sound.md](time-and-sound.md).
+[rounds.md](rounds.md), [fast-money.md](fast-money.md) and
+[champions.md](champions.md), and how long everything lasts in
+[time-and-sound.md](time-and-sound.md).
 
 ## How it works
 
@@ -34,8 +35,19 @@ text's height is that of the row its letters stand on.
    answers, the round's number, and a key to go on; the member who faces off,
    by name; the face-off; and the board, with a family at its desk under it.
 
-After the last round the original goes on to
-[Fast Money](fast-money.md).
+4. **After the last round** (`0x1360`): the board, covered for Fast Money,
+   with who hasn't won and its points, and who goes on; and a key.
+5. **Fast Money** (`0x231f`), if a player's family does. For each of its two
+   members: who plays, on a screen of its own; the member at a small desk,
+   the first at the left and the second at the right; five questions, typed
+   one after another; and then the five answers, opened on the board.
+   **Or an excuse** (`0x27ef`), if it's the computer's family: three or four
+   lines, and a key.
+6. **The total** (`0x573c`), after Fast Money: a banner in place of the
+   member, one for the $10,000 and another without it, what the family has
+   won in this game, and a key.
+7. **The champions** (`0x539c`): their list, the winner's line on red, and
+   whether to play again. An empty list leaves only the question.
 
 ### The board
 
@@ -52,6 +64,11 @@ been over it.
 | Crosses | One in the middle; two, one on either side of it; or three |
 | Strikes | A small crossed box each under the board, from the right (`0x56c0`) |
 | The clock | Under the board at the left, from 0:30 down to 0:00 |
+
+In Fast Money five places are covered in either column, the left one for the
+member who plays first. The pot's window has the two's points together. The
+first member's answers are covered again while the second plays, and opened
+once more beside the second's, one by one.
 
 A computer's family that fails to steal gets a strike's mark besides its
 cross. A player's doesn't.
@@ -70,6 +87,16 @@ After each answer of a face-off the board shows, with the answer opened or a
 cross, and then the two who face off again. They don't come back when both
 were wrong; nor against the computer, when the player's top answer follows
 its wrong one, where the board stays (`0x67af`).
+
+**In Fast Money** the member stands behind the small desk, the mother and the
+sister 8 rows higher than behind the family's (`0x3c17`). Two of the
+original's slips show there:
+
+- As the second member plays, the family's name is put in the middle by the
+  length of the first family's name, whichever family it is (`0x264f`). A
+  longer one runs under the desk.
+- The first member's points, opened again, stand where two digits would,
+  even a single one (`0x2c86`).
 
 ### A question
 
@@ -94,8 +121,9 @@ cut at the last space up to the 38th (`0x5b16`).
 
 - **`Screen`** draws, at the original's places. **`Stage`** adds waits,
   tunes, choices and typing to it; **`askFamilies()`** and
-  **`RoundScreens`** are the game's screens in their order, and **`Show`**
-  goes from the credits through one game after another.
+  **`RoundScreens`**, **`FastMoneyScreens`** and **`Ending`** are the game's
+  screens in their order, and **`Show`** goes from the credits through one
+  game after another.
 - **`Host`** is all they know of the world: showing a picture for a time,
   keys, tunes and the clock. **`Platform`** is the one the player has, on
   Reluva's window and mixer. `reluva-tool familyfeud watch` has another,
@@ -108,9 +136,8 @@ cut at the last space up to the 38th (`0x5b16`).
   asked when the game comes to it, so one may be bound to several things.
 - **Differences:** which keys switch the sound
   ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md#by-choice)).
-- **Missing:** the screens of Fast Money, the winnings and the champions'
-  list at the end ([PLAN.md](../PLAN.md#phases)). After the fourth round the
-  board stays till a key is pressed, and another game begins.
+- **Wanting no other game** ends the engine's run, which goes back to the
+  launcher if the game was started there.
 
 ## Sources and checks
 

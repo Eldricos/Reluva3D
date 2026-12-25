@@ -52,8 +52,8 @@ size_t recordWinner(std::vector<Champion> &champions, const Champion &winner, st
  * it. Families are counted from 0.
  *
  * The steps, in order: start(), setPlayers(), the names; round() till it's
- * over, endRound() and nextRound(), four times; startFastMoney(), its
- * fastMoney() or excuse(), and finish().
+ * over, endRound() and nextRound(), four times; drawFastMoney() and
+ * startFastMoney(), its fastMoney() or excuse(), and finish().
  */
 class Game {
 public:
@@ -88,14 +88,19 @@ public:
     /** Who has more points: the first family if they've the same. */
     int leader() const { return _families[0].score >= _families[1].score ? 0 : 1; }
     /** Draws Fast Money's questions, for whoever plays it: `records` has changed. */
-    Error startFastMoney();
+    Error drawFastMoney();
+    /** Draws who plays it; or which of its excuses the computer's family makes, if that's the leader. */
+    void startFastMoney();
     /** Fast Money, if the leader is a player's family. */
     FastMoney &fastMoney() { return *_fastMoney; }
-    /** Which of its excuses the computer's family makes for not playing it, from 0. */
+    /** The excuse, from 0. */
     int excuse() const { return _excuse; }
 
-    /** What the leader wins, with what it won before. */
+    /** What the leader wins in this game, in dollars; and with what it won before. */
+    ///@{
+    int32_t wonToday() const;
     int32_t winnings() const;
+    ///@}
     /**
      * Puts the result in the records.
      * @return The winner's place among the champions; nothing for the computer's family, which has none.

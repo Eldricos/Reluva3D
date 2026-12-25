@@ -23,16 +23,14 @@ are the game's rules. The game's own code is the first 32 KB of `menu.exe`
 ([addresses.md](research/addresses.md)); the rest is a graphics library and
 C's runtime.
 
-What's still to be written up is where things are on the screen, with the
-screens, in phases 5 and 6. Text, for one, is 9 pixels to a character and 4
-to a space, whatever the font's own widths are (`0x5edd`). *(from the code)*
+Where things are on the screen is in [screens.md](systems/screens.md).
 
 ### What Reluva has, and what's missing
 
 | Needed | Where it stands |
 |---|---|
 | 8-bit drawing, palettes, the mixer, streams, typed text, input actions | In `src/graphics/`, `src/audio/` and `src/common/` |
-| PC speaker sound | Missing. Shared code: the `engine/paganitzu-start` branch plans it too, so whichever comes second uses the first's |
+| PC speaker sound | In `src/audio/` ([pc-speaker.md](../../common/audio/pc-speaker.md)) |
 | `.esi` fonts | In `src/graphics/`, as [the format](../../common/graphics/esi-fonts.md) isn't this game's alone |
 | `.ff`, `.cut`, `champs.lst`, `flags.ff`, `menu.exe`'s tables | In the engine ([formats/](README.md#this-folder)) |
 
@@ -75,10 +73,12 @@ Each phase ends with something that runs, is tested and is committed.
    questions and keys give the same screens and scores as the original,
    for one family and for two. How it was met: every picture, wait and tune
    of whole games ([TESTING.md](TESTING.md#against-the-originals-own-code)).
-6. **The whole game** (next): the screens of Fast Money, the winnings and the
+6. **The whole game** (done): the screens of Fast Money, the winnings and the
    champions, their files written, and playing again.
-   *Gate:* played from title to ending both ways.
-7. **The launcher checklist and playthroughs:** the game-files test, and a
+   *Gate:* played from title to ending both ways. How it was met: every
+   picture, wait and tune of whole sittings, and three games in the real
+   window by scripted keys ([TESTING.md](TESTING.md#against-the-originals-own-code)).
+7. **The launcher checklist and playthroughs** (next): the game-files test, and a
    whole game of each kind by a person.
 
 ### Checking against the original

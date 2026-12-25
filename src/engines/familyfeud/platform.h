@@ -48,6 +48,10 @@ public:
     Key key(const Surface &picture, Asked asked) override;
     std::optional<Key> pressed(const Surface &picture, Asked asked) override;
     void play(TuneId tune) override;
+    void silence() override {
+        if (_mixer)
+            _mixer->stop(_playing);
+    }
     void startClock() override;
     void stopClock() override {
         _startedAt.reset();

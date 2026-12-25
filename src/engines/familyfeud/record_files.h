@@ -5,8 +5,10 @@
 
 #include "engines/familyfeud/game/game.h"
 
+#include <cstdint>
 #include <filesystem>
 #include <utility>
+#include <vector>
 
 namespace reluva::familyfeud {
 
@@ -23,10 +25,15 @@ public:
 
     /** What's kept so far; none of what's in neither folder. */
     Records load() const;
-    /** Writes the questions asked. That it couldn't is only logged, as the game can go on. */
+    /** Writes one of the two. That it couldn't is only logged, as the game can go on. */
+    ///@{
     void saveAsked(const Records &records) const;
+    void saveChampions(const Records &records) const;
+    ///@}
 
 private:
+    void write(const char *name, const std::vector<uint8_t> &bytes) const;
+
     std::filesystem::path _gameFolder;
     std::filesystem::path _saveFolder;
 };

@@ -48,6 +48,7 @@ public:
         return pressed == 0 ? std::nullopt : pressed;
     }
     void play(TuneId tune) override { say(std::string("tune ") + Program::tuneName(tune)); }
+    void silence() override { say("silence"); }
     void startClock() override { say("clock starts"); }
     void stopClock() override { say("clock stops"); }
     uint16_t ticks() const override {
@@ -107,7 +108,8 @@ int cmdWatch(int argc, char **argv) {
         Records records = RecordFiles(arguments[0], {}).load();
         Script script(arguments[1]);
         ScriptedHost host(script, arguments.size() == 3 ? arguments[2] : "");
-        err = Show(host, data, options, records, [] {}).run();
+        err = Show(host, data, options, records, RecordFiles(arguments[0], {})).run();
+        printRecords(records);
     }
     if (err)
         std::fprintf(stderr, "%s\n", err.message.c_str());

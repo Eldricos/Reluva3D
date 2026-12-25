@@ -7,16 +7,9 @@
 
 namespace reluva::familyfeud {
 
-namespace {
-
-constexpr int kAnswerLine = 176;
-
-} // namespace
-
 RoundScreens::RoundScreens(Stage &stage, Game &game, Random &random)
     : _stage(stage), _screen(stage.screen), _game(game), _round(game.round()), _computer(random), _random(random),
-      _matcher(stage.program().pairSwaps(), stage.program().letterSwaps()),
-      _question(stage.program().openers()[size_t(_round.question().opener)] + _round.question().text) {
+      _matcher(stage.program().pairSwaps(), stage.program().letterSwaps()) {
 }
 
 // (0x0461)
@@ -84,20 +77,11 @@ void RoundScreens::writeWorth(int x) {
                       10);
 }
 
-// On two lines if it's long, cut at a space (0x5b16).
-void RoundScreens::askQuestion() {
-    constexpr size_t kLine = 37;
-    const size_t cut = _question.size() > kLine ? _question.rfind(' ', kLine) : std::string::npos;
-    _screen.write(_question.substr(0, cut), Ink::kYellow, 1, 186);
-    if (cut != std::string::npos)
-        _screen.write(_question.substr(cut + 1), Ink::kYellow, 1, 196);
-}
-
 // (0x5f4e)
 void RoundScreens::faceOff() {
     podium();
     _stage.dropKeys();
-    askQuestion();
+    _stage.ask(_round.question());
     const int rang = ringer();
     if (_stage.left())
         return;
@@ -107,7 +91,7 @@ void RoundScreens::faceOff() {
     _stage.wait(18);
     answerAtPodium(true);
     if (_round.stage() == Round::Stage::kFaceOff && !_stage.left()) {
-        askQuestion();
+        _stage.ask(_round.question());
         answerAtPodium(false);
     }
 }
@@ -254,7 +238,7 @@ void RoundScreens::takeTurn() {
     const int family = _round.family();
     clearMember();
     _screen.deskName(name(family));
-    askQuestion();
+    _stage.ask(_round.question());
     if (together) {
         turnTogether(_stage, family);
     } else {
@@ -298,7 +282,7 @@ void RoundScreens::takeTurn() {
     _screen.putBoardBack();
 }
 
-// Till it's one that isn't open already, or none (0x5666).
+// Till it's one that isn't open already, or none.
 std::optional<size_t> RoundScreens::typedAnswer(int *seconds) {
     while (true) {
         TypedLine line;
@@ -309,11 +293,8 @@ std::optional<size_t> RoundScreens::typedAnswer(int *seconds) {
         const auto given = _matcher.find(_round.question().answers, line);
         if (!given || !_round.isOpen(*given))
             return given;
-        _stage.clearQuestion();
-        _screen.write(_stage.message(Message::kUsed), Ink::kYellow, 1, 196);
-        _stage.wait(36);
-        _screen.clearLine(1, 211, 196);
-        askQuestion();
+        _stage.sayUsed();
+        _stage.ask(_round.question());
     }
 }
 

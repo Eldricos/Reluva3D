@@ -127,7 +127,7 @@ public:
         {
             Platform platform(_sys, hasSound ? &mixer : nullptr, data.program(), _target.settings,
                               [this](bool toLauncher) { return confirmLeaving(toLauncher); });
-            err = Show(platform, data, options, records, [&] { files.saveAsked(records); }).run();
+            err = Show(platform, data, options, records, files).run();
         }
         if (hasSound)
             _sys.stopAudio();

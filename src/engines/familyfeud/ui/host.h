@@ -52,6 +52,8 @@ public:
 
     /** Sounds a tune in place of any other. */
     virtual void play(TuneId tune) = 0;
+    /** Stops the one that sounds. */
+    virtual void silence() = 0;
 
     /**
      * The game's clock: 64 ticks a second from startClock(), and otherwise

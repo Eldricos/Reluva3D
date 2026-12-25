@@ -72,8 +72,7 @@ uint64_t Platform::count() const {
 void Platform::startClock() {
     _startedAt = _sys.getMillis();
     _waitEnd.reset();
-    if (_mixer)
-        _mixer->stop(_playing);
+    silence();
 }
 
 void Platform::wait(const Surface &picture, int sixteenths) {

@@ -1,6 +1,6 @@
 # Family Feud: typing an answer, and whether it counts
 
-> **Status:** partial · **Code:** `src/engines/familyfeud/game/typed_line.h`, `src/engines/familyfeud/game/matcher.h` · **Checked against:** the original's own code · **Confidence:** confirmed unless marked
+> **Status:** done · **Code:** `src/engines/familyfeud/game/typed_line.h`, `src/engines/familyfeud/game/matcher.h` · **Checked against:** the original's own code · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -107,8 +107,8 @@ All are kept, as which answers count is the game:
   included. Its letters to exchange come from the player's `menu.exe`.
 - **`reluva-tool familyfeud match`** tells which answer a typed one counts
   as.
-- **Missing:** the keyboard, the line on the screen and the clock
-  ([PLAN.md](../PLAN.md#phases)).
+- **`Stage`** asks for it: the keys, the line on the screen and the seconds
+  left ([screens.md](screens.md)).
 
 ## Sources and checks
 

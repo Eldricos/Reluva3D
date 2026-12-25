@@ -7,9 +7,7 @@
 #include "common/log.h"
 #include "common/stream.h"
 
-#include <cstdint>
 #include <system_error>
-#include <vector>
 
 namespace reluva::familyfeud {
 
@@ -33,12 +31,21 @@ Records RecordFiles::load() const {
 }
 
 void RecordFiles::saveAsked(const Records &records) const {
+    write(kAskedFile, writeQuestionFlags(records.asked));
+}
+
+// An empty list is written too, or the game's folder's would come back.
+void RecordFiles::saveChampions(const Records &records) const {
+    write(kChampionsFile, writeChampions(records.champions));
+}
+
+void RecordFiles::write(const char *name, const std::vector<uint8_t> &bytes) const {
     if (_saveFolder.empty())
         return;
     std::error_code ec;
     std::filesystem::create_directories(_saveFolder, ec);
-    if (!writeFile(_saveFolder / kAskedFile, writeQuestionFlags(records.asked)))
-        log::warning("familyfeud: %s can't be written", kAskedFile);
+    if (!writeFile(_saveFolder / name, bytes))
+        log::warning("familyfeud: %s can't be written", name);
 }
 
 } // namespace reluva::familyfeud

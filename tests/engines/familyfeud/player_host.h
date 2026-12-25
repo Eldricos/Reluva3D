@@ -74,11 +74,13 @@ public:
         if (!left())
             tunes.push_back(tune);
     }
+    void silence() override { ++silenced; }
     void startClock() override { clockRuns = true; }
     void stopClock() override { clockRuns = false; }
     uint16_t ticks() const override { return clock; }
 
     std::vector<familyfeud::TuneId> tunes;
+    int silenced = 0;
     int waited = 0; // sixteenths of a second
     bool clockRuns = false;
     uint16_t clock = 0;

@@ -1,6 +1,6 @@
 # Family Feud: names and champions
 
-> **Status:** partial · **Code:** `src/engines/familyfeud/game/game.h`, `src/engines/familyfeud/formats/player_files.h` · **Checked against:** the original's own code, in whole games · **Confidence:** confirmed unless marked
+> **Status:** done · **Code:** `src/engines/familyfeud/game/game.h`, `src/engines/familyfeud/formats/player_files.h` · **Checked against:** the original's own code, in whole games · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -56,9 +56,9 @@ another. It starts from the names again.
 - Winnings are added up in 32 bits, as in the original, so that a list
   edited by hand can't do harm.
 - **`RecordFiles`** reads `champs.lst` and `flags.ff` from the player's saves,
-  or from the game's folder the first time, which stays as it is.
-- **Missing:** the champions' screen after a game, and writing `champs.lst` as
-  the list changes ([PLAN.md](../PLAN.md#phases)).
+  or from the game's folder the first time, which stays as it is. It writes
+  them when the original does. A list left empty is written as an empty
+  file, so that the game folder's doesn't come back.
 
 ## Sources and checks
 

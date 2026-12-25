@@ -7,8 +7,7 @@ Every routine of the game's own code, `0x02f9` to `0x830c`, has been read.
 The names are ours: the program has none. "Compared" says how a routine was
 held against a rebuilt one: **files** (the formats' readers and pictures),
 **games** (whole games), **answers** (the matcher and the typing), **screens**
-(whole games up to the fourth round's end, every picture), or not at
-all ([TESTING.md](../TESTING.md#against-the-originals-own-code)).
+(whole games, every picture), or not at all ([TESTING.md](../TESTING.md#against-the-originals-own-code)).
 
 ## The game's routines
 
@@ -30,11 +29,11 @@ all ([TESTING.md](../TESTING.md#against-the-originals-own-code)).
 
 | Address | What | Compared |
 |---|---|---|
-| `0x231f` | Fast Money. Argument: the family | games |
-| `0x29c1` | Shows and scores the answers of the first or the second | games |
+| `0x231f` | Fast Money. Argument: the family | games, screens |
+| `0x29c1` | Shows and scores the answers of the first or the second | games, screens |
 | `0x5aca` | Adds Fast Money's winnings to the round scores' | games |
-| `0x573c` | The total won, and its banner | games |
-| `0x27ef` | The computer's excuse | games |
+| `0x573c` | The total won, and its banner | games, screens |
+| `0x27ef` | The computer's excuse | games, screens |
 
 ### Names and champions
 
@@ -44,7 +43,7 @@ all ([TESTING.md](../TESTING.md#against-the-originals-own-code)).
 | `0x500b` | The winner put into the list, a champion that lost taken out, and the file written | games |
 | `0x5215` | A champion that lost to the computer taken out, and the file written | games |
 | `0x5305` | The list put in order | games |
-| `0x539c` | The champions' screen. Argument: which one is marked, 20 for none | games |
+| `0x539c` | The champions' screen. Argument: which one is marked, 20 for none | games, screens |
 
 ### Answers
 
@@ -104,8 +103,8 @@ all ([TESTING.md](../TESTING.md#against-the-originals-own-code)).
 | `0x54a4` | The credits | screens |
 
 In Fast Money's second half a test meant to put one-digit points further to
-the right looks at the wrong thing, so all are put at the same place
-(`0x2ce3`). Not seen running.
+the right looks at the wrong thing (`0x2c86`), so all of the first member's
+are put at the same place.
 
 ## The library's routines it calls
 

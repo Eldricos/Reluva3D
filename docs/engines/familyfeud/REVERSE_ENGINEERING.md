@@ -71,7 +71,7 @@ read, and none is to be.
 | `match <game folder> qs\|fq <number> <question, 1-10>` | For each line typed, prints the place of the answer it counts as, or 0, and how it's left spelt |
 | `play <game folder> <script>` | Plays whole games by the rules, without a screen, and prints what comes of each step |
 
-| `watch <game folder> <script> [<folder for pictures>] [--off] [--mono]` | Shows whole games without a window, and prints each step: a wait or a key with the picture's CRC-32, a tune, the clock started or stopped. With a folder, each picture is written there, named by its step |
+| `watch <game folder> <script> [<folder for pictures>] [--off] [--mono]` | Shows whole games without a window, and prints each step: a wait or a key with the picture's CRC-32, a tune or its end, the clock started or stopped; and at the end the champions and the questions asked. With a folder, each picture is written there, named by its step |
 
 ### A script for `play`
 

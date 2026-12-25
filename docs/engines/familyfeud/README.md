@@ -1,14 +1,14 @@
 # The Family Feud engine
 
 Plays Family Feud, ShareData's 1987 DOS game of the television show, written
-anew: so far its four rounds. It's for this one game. Engine id
+anew, from the credits to the champions. It's for this one game. Engine id
 `familyfeud`, in `src/engines/familyfeud/`.
 
 ## Games
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| Family Feud | `familyfeud` | ShareData, 1987 | DOS | One, English; its program gives no version | The four rounds can be played; not yet Fast Money and what follows it |
+| Family Feud | `familyfeud` | ShareData, 1987 | DOS | One, English; its program gives no version | The whole game can be played; no person has yet played one through |
 
 Another release for DOS is taken as *unknown release*, by its files' names.
 The Apple II and Commodore 64 versions are other programs, and later Family
@@ -20,17 +20,16 @@ Feud games are other games: this runs none of them.
 - **Every file is read:** questions, pictures, fonts, champions, the
   questions asked, and the tunes and tables in the program. The data viewer
   shows them.
-- **The four rounds can be played,** against the computer's family or by two
-  families, with every picture, wait and tune in its place: the credits and
-  title, names and returning champions, the face-offs, the board, strikes and
-  steals.
-- **The rules are done:** which answers count, the rounds, the computer's
-  family, Fast Money and the champions. Whole games come out as the
-  original's own program plays them
+- **The whole game can be played,** against the computer's family or by two
+  families: the credits and title, names and returning champions, the four
+  rounds with their face-offs, strikes and steals, Fast Money, the winnings,
+  the champions, and another game.
+- **It's the original's, picture for picture:** every picture, wait and tune
+  of whole games, and every rule in them, was compared with what the
+  original's own program does
   ([TESTING.md](TESTING.md#against-the-originals-own-code)).
-- **Fast Money, the winnings and the champions' screen** have no screens yet:
-  after the fourth round another game begins, and nobody joins the
-  champions. The way there is in [PLAN.md](PLAN.md).
+- **Still to come** are a test with the game's own files, and whole games
+  played by a person ([PLAN.md](PLAN.md#phases)).
 
 ## Using it
 

@@ -12,6 +12,7 @@
 // data viewer, as reluva-viewer runs it: every page, moved about in by keys.
 
 #include "common/headless_system.h"
+#include "engines/familyfeud/formats/player_files.h"
 #include "engines/familyfeud/formats/questions.h"
 #include "engines/registry.h"
 #include "engines/viewer_registry.h"
@@ -112,7 +113,7 @@ private:
     char _text = 0; // of the key that's down, still to come
 };
 
-/** Four rounds for two families, by turns well and badly played, and a key for another game. */
+/** A whole game for two families, its rounds by turns well and badly played, and the start of another. */
 std::string gameKeys() {
     const std::string later(24, '.'); // six seconds
     std::string keys = later + later + later + "2.....ada\r.........bob\r........";
@@ -122,7 +123,15 @@ std::string gameKeys() {
         // Two strikes, one of them the clock's, and the rest of the board.
         keys += "third\r" + later + "none\r" + later + std::string(32 * 4, '.') + later + "second\r" + later + later;
     }
-    return keys + " " + later;
+    // Fast Money: the first member's five answers and then the second's, each
+    // time one repeated and one too late, the total, and the champions.
+    keys += " " + later;
+    for (const char *answer : {"first\r", "second\r"}) {
+        for (int i = 0; i < 4; ++i)
+            keys += std::string(i == 1 ? "first\r............" : "") + answer + "....";
+        keys += std::string(17 * 4, '.') + later + later + later + later;
+    }
+    return keys + " " + later + "y" + later;
 }
 
 void playTest(const GameTarget &target, const MetaEngine &engine, test::Record &rec) {
@@ -133,9 +142,14 @@ void playTest(const GameTarget &target, const MetaEngine &engine, test::Record &
     rec.add("run.screens", std::to_string(system.shown) + " " + system.screens.hex());
     rec.add("run.titles", system.titles);
     std::vector<uint8_t> asked;
-    // The second game's questions are only drawn once all four rounds are over.
-    CHECK(readFile(target.savePath / "flags.ff", asked) && std::ranges::count(asked, uint8_t('1')) == 2);
-    CHECK(!std::filesystem::exists(target.path / "flags.ff"));
+    std::vector<uint8_t> champions;
+    // Two games' rounds and one's Fast Money, as a game's questions are drawn when it starts.
+    CHECK(readFile(target.savePath / "flags.ff", asked) && std::ranges::count(asked, uint8_t('1')) == 3);
+    CHECK(readFile(target.savePath / "champs.lst", champions));
+    for (const familyfeud::Champion &champion : familyfeud::readChampions(champions))
+        rec.add("run.champion", champion.name + " " + std::to_string(champion.winnings));
+    for (const char *written : {"flags.ff", "champs.lst"})
+        CHECK(!std::filesystem::exists(target.path / written));
 }
 
 void viewerTest(const GameTarget &target, test::Record &rec) {
@@ -166,9 +180,10 @@ void engineTest(const std::filesystem::path &tmp) {
     rec.add("detect.empty", static_cast<int64_t>(engine->detect(dir).size()));
     test::makeFamilyFeud(dir);
     // Which questions are asked is by the time of day, so all are alike.
-    for (int i = 1; i <= familyfeud::kRoundFiles; ++i)
-        writeFile(dir / familyfeud::questionFileName(false, i),
-                  test::makeQuestions(std::vector<test::MadeUpQuestion>(10, test::tenQuestions(1)[1])));
+    for (const bool fastMoney : {false, true})
+        for (int i = 1; i <= (fastMoney ? familyfeud::kFastMoneyFiles : familyfeud::kRoundFiles); ++i)
+            writeFile(dir / familyfeud::questionFileName(fastMoney, i),
+                      test::makeQuestions(std::vector<test::MadeUpQuestion>(10, test::tenQuestions(1)[1])));
     const auto found = engine->detect(dir);
     rec.add("detect.games", static_cast<int64_t>(found.size()));
     if (found.empty())

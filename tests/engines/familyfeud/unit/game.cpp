@@ -109,7 +109,8 @@ void testAgainstComputer(const std::filesystem::path & /*tmp*/) {
     table.playRounds({0, 1, 1, 0});
     CHECK(table.game.family(0).score == 45 + 135 && table.game.family(1).score == 45 + 90);
     table.chance.next({{1, 5}, {2, 5}});
-    CHECK(!table.game.startFastMoney() && table.game.leader() == 0);
+    CHECK(!table.game.drawFastMoney() && table.game.leader() == 0);
+    table.game.startFastMoney();
     FastMoney &fastMoney = table.game.fastMoney();
     for (const char *text : {"FIRST", "OTHER"}) {
         for (int i = 0; i < 5; ++i)
@@ -131,7 +132,9 @@ void testComputerWins(const std::filesystem::path & /*tmp*/) {
     table.chance.next({{1, 5}});
     CHECK(table.game.setChampion(0, 0) && table.game.family(0).wonBefore == 900);
     table.playRounds({1, 1, 1, 0});
-    CHECK(!table.game.startFastMoney() && table.game.leader() == 1 && table.game.excuse() < 3);
+    CHECK(!table.game.drawFastMoney());
+    table.game.startFastMoney();
+    CHECK(table.game.leader() == 1 && table.game.excuse() < 3);
     // A returning champion that loses is a champion no more.
     CHECK(!table.game.finish() && table.records.champions.size() == 1);
     CHECK(table.records.champions[0].name == "BAKERS" && table.chance.spent());
@@ -147,8 +150,9 @@ void testTwoFamilies(const std::filesystem::path & /*tmp*/) {
     table.playRounds({0, 0, 0, 1});
     CHECK(table.game.family(0).score == 180);
     table.chance.next({{0, 5}, {1, 5}});
-    CHECK(!table.game.startFastMoney() && table.game.leader() == 0);
-    CHECK(table.game.winnings() == 500 + 180);
+    CHECK(!table.game.drawFastMoney() && table.game.leader() == 0);
+    table.game.startFastMoney();
+    CHECK(table.game.wonToday() == 180 && table.game.winnings() == 500 + 180);
     CHECK(table.game.finish() == size_t(0) && table.records.champions.size() == 2);
     CHECK(table.records.champions[0].name == "BAKERS" && table.records.champions[0].winnings == 680);
 

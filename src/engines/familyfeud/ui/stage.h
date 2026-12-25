@@ -14,6 +14,8 @@
 
 namespace reluva::familyfeud {
 
+constexpr int kAnswerLine = 176; // where an answer is typed
+
 /** How a game is started: what the original's command line says. */
 struct ShowOptions {
     bool sound = true;
@@ -49,8 +51,11 @@ public:
         _host.startClock();
     }
 
-    /** The next key; the one that switches the sound does so, and isn't given. */
-    Key key(Asked asked);
+    /**
+     * The next key; the one that switches the sound does so, and isn't given.
+     * @param music What sounds meanwhile, if that key is to stop it, or to start it again.
+     */
+    Key key(Asked asked, std::optional<TuneId> music = std::nullopt);
     /** The next key, or one pressed already, the one for the sound like any other. */
     ///@{
     Key rawKey(Asked asked) { return _host.key(screen.picture(), asked); }
@@ -59,9 +64,12 @@ public:
     /** Forgets the keys pressed so far. */
     void dropKeys();
     /** Writes that any key goes on, and waits for one. */
-    void waitForAnyKey();
-    /** Waits for one of `keys`, capitals, at the cursor, and shows it for some sixteenths. */
-    char choose(const std::string &keys, int x, int y, int shownFor);
+    void waitForAnyKey(std::optional<TuneId> music = std::nullopt);
+    /**
+     * Waits for one of `keys`, capitals, at the cursor, and shows it for some
+     * sixteenths. It's heard too, unless there's music.
+     */
+    char choose(const std::string &keys, int x, int y, int shownFor, std::optional<TuneId> music = std::nullopt);
 
     /**
      * Has a line typed at the left of the screen, standing at `y`, till Return.
@@ -74,6 +82,10 @@ public:
     void writeCentred(const std::string &text, Ink ink, int y, int middle = 160) {
         screen.write(text, ink, middle - int(text.size()) * 9 / 2, y);
     }
+    /** Asks a question, at the bottom. */
+    void ask(const Question &question);
+    /** Says there that an answer has been given before. */
+    void sayUsed();
     void clearClock() { screen.clearLine(18, 52, 85); }
     /** Clears the two lines a question takes, at the bottom. */
     void clearQuestion() {

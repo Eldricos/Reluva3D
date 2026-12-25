@@ -3,6 +3,7 @@
 
 #include "engines/familyfeud/ui/show.h"
 
+#include "engines/familyfeud/ui/ending.h"
 #include "engines/familyfeud/ui/family_names.h"
 #include "engines/familyfeud/ui/round_screens.h"
 
@@ -10,8 +11,8 @@
 
 namespace reluva::familyfeud {
 
-Show::Show(Host &host, const GameData &data, const ShowOptions &options, Records &records, std::function<void()> asked)
-    : _stage(host, data, options), _host(host), _data(data), _records(records), _asked(std::move(asked)),
+Show::Show(Host &host, const GameData &data, const ShowOptions &options, Records &records, const RecordFiles &files)
+    : _stage(host, data, options), _host(host), _data(data), _records(records), _files(files),
       _random([&host] { return host.ticks(); }) {
 }
 
@@ -19,16 +20,23 @@ Show::Show(Host &host, const GameData &data, const ShowOptions &options, Records
 Error Show::run() {
     credits();
     bool first = true;
-    while (!_stage.left()) {
+    bool another = true;
+    while (another && !_stage.left()) {
         Game game(
             [this](bool fastMoney, int number, QuestionFile &out) { return _data.questions(fastMoney, number, out); },
             _data.program(), _random, _records);
         if (const Error err = game.start())
             return err;
-        _asked();
+        _files.saveAsked(_records);
         if (std::exchange(first, false))
             title();
-        play(game);
+        playRounds(game);
+        if (_stage.left())
+            break;
+        Ending ending(_stage, game, _records, _files);
+        if (const Error err = ending.play())
+            return err;
+        another = ending.another();
         _host.stopClock();
     }
     return Error::success();
@@ -59,7 +67,7 @@ void Show::title() {
     _host.stopClock();
 }
 
-void Show::play(Game &game) {
+void Show::playRounds(Game &game) {
     _stage.screen.clear();
     _host.startClock();
     askFamilies(_stage, game, _records.champions);
@@ -68,10 +76,6 @@ void Show::play(Game &game) {
             return;
         RoundScreens(_stage, game, _random).play();
     } while (game.nextRound());
-    // Fast Money comes next, which has no screens yet: the last board stays
-    // till a key is pressed, and another game begins.
-    _stage.dropKeys();
-    (void)_stage.key(Asked::kAnything);
 }
 
 } // namespace reluva::familyfeud

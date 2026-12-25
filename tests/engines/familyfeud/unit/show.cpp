@@ -70,9 +70,9 @@ void testChampions(const std::filesystem::path &tmp) {
     CHECK(alone.ask() == 1 && alone.game->family(1).computer && !alone.game->family(1).name.empty());
 }
 
-/** A whole game's keys, for two families: the first clears every board. */
-void playGame(test::PlayerHost &host) {
-    host.press(Asked::kChoice, "2");
+/** A whole game's keys, for two families: the first clears every board, and wins the big prize. */
+void playGame(test::PlayerHost &host, const std::string &families, bool another) {
+    host.press(Asked::kChoice, families);
     host.type("ADA");
     host.type("BOB");
     for (int round = 0; round < kRounds; ++round) {
@@ -83,62 +83,80 @@ void playGame(test::PlayerHost &host) {
         host.type("SECOND");
         host.type("THIRD");
     }
-    host.press(Asked::kAnything, " ");
+    host.press(Asked::kAnything, "  ");
+    for (const char *answer : {"FIRST", "SECOND"})
+        for (int i = 0; i < kQuestionsPerSet; ++i)
+            host.type(answer);
+    host.press(Asked::kChoice, another ? "Y" : "N");
 }
 
 /** What's run, with the player at it. */
 struct Run {
-    explicit Run(const std::filesystem::path &tmp) {
+    explicit Run(const std::filesystem::path &tmp) : files(tmp / "game", tmp / "saves") {
+        std::filesystem::remove_all(tmp);
         test::makeFamilyFeud(tmp / "game");
         CHECK(!data.open(tmp / "game"));
     }
-    Error run(const ShowOptions &options = {}) {
-        Records records;
-        return Show(host, data, options, records, [this] { ++asked; }).run();
+    Error run(const ShowOptions &options = {}) { return Show(host, data, options, records, files).run(); }
+    /** How many sets of the rounds' questions, or of Fast Money's, have been asked. */
+    int asked(bool fastMoney) const {
+        const QuestionFlags flags = files.load().asked;
+        int sets = 0;
+        for (const auto &file : fastMoney ? flags.fastMoney : flags.rounds)
+            sets += file[0] + file[1];
+        return sets;
     }
+
     test::PlayerHost host;
     GameData data;
-    int asked = 0;
+    Records records;
+    RecordFiles files;
 };
 
 void testShow(const std::filesystem::path &tmp) {
-    Run two(tmp);
-    playGame(two.host);
-    playGame(two.host);
-    CHECK(!two.run());
-    // The title once, and a third game's questions drawn before the player leaves.
-    CHECK(two.host.tunes.front() == TuneId::kTitle && std::ranges::count(two.host.tunes, TuneId::kTitle) == 1);
-    CHECK(two.asked == 3 && std::ranges::count(two.host.tunes, TuneId::kFaceOff) == 2 * kRounds);
-
-    // Leaving at any time ends it there and then.
-    const int steps = two.host.shown;
+    int steps = 0;
+    {
+        // The second game asks each family whether it's a champion, as there are some by then.
+        Run two(tmp / "two");
+        playGame(two.host, "2", true);
+        playGame(two.host, "2nn", false);
+        CHECK(!two.run() && !two.host.left() && !two.host.clockRuns);
+        CHECK(two.host.tunes.front() == TuneId::kTitle && std::ranges::count(two.host.tunes, TuneId::kTitle) == 1);
+        CHECK(std::ranges::count(two.host.tunes, TuneId::kFaceOff) == 2 * kRounds);
+        CHECK(two.asked(false) == 2 && two.asked(true) == 2 && two.files.load().champions.size() == 2);
+        steps = two.host.shown;
+    }
+    // Leaving at any time ends it there and then; the first half of them is the first game.
     for (int i = 0; i < 24; ++i) {
-        Run early(tmp);
-        playGame(early.host);
+        Run early(tmp / "early");
+        playGame(early.host, "2", true);
         early.host.leaveAfter(steps / 2 * i / 24);
         CHECK(!early.run() && early.host.shown == steps / 2 * i / 24);
     }
 
+    Run none(tmp / "none");
     for (int i = 1; i <= kRoundFiles; ++i)
-        std::filesystem::remove(tmp / "game" / questionFileName(false, i));
-    Run none(tmp);
-    for (int i = 1; i <= kRoundFiles; ++i)
-        std::filesystem::remove(tmp / "game" / questionFileName(false, i));
+        std::filesystem::remove(tmp / "none" / "game" / questionFileName(false, i));
     CHECK(none.run());
+    Run noFastMoney(tmp / "no fast money");
+    for (int i = 1; i <= kFastMoneyFiles; ++i)
+        std::filesystem::remove(tmp / "no fast money" / "game" / questionFileName(true, i));
+    playGame(noFastMoney.host, "2", false);
+    CHECK(noFastMoney.run() && noFastMoney.asked(false) == 1);
 }
 
 void testSound(const std::filesystem::path &tmp) {
-    Run quiet(tmp);
-    playGame(quiet.host);
+    Run quiet(tmp / "quiet");
+    playGame(quiet.host, "2", false);
     CHECK(!quiet.run({.sound = false}));
     CHECK(quiet.host.tunes.empty());
 
-    Run later(tmp);
+    Run later(tmp / "later");
     later.host.press(Asked::kChoice, {kSoundKey});
-    playGame(later.host);
+    playGame(later.host, "2", false);
     CHECK(!later.run({.sound = false}));
     CHECK(later.host.tunes.front() == TuneId::kKey);
-    CHECK(later.host.waited > quiet.host.waited - 200);
+    CHECK(later.host.waited == quiet.host.waited);
 }
 
 } // namespace

@@ -180,14 +180,21 @@ void testTunes(const std::filesystem::path & /*tmp*/) {
     CHECK(table.loudest(100) > 0);
     table.loudest(22050);
     CHECK(table.loudest(1000) == 0);
-    table.host().play(TuneId::kTheme);
-    table.host().startClock();
-    table.loudest(100);
-    CHECK(table.loudest(1000) == 0);
+    for (const bool byClock : {true, false}) {
+        table.host().play(TuneId::kTheme);
+        CHECK(table.loudest(100) > 0);
+        if (byClock)
+            table.host().startClock();
+        else
+            table.host().silence();
+        table.loudest(100);
+        CHECK(table.loudest(1000) == 0);
+    }
 
     Platform silent(table.system, nullptr, table.program, {}, [](bool) { return true; });
     silent.play(TuneId::kTheme);
     silent.startClock();
+    silent.silence();
 }
 
 // The picture fills a 4:3 screen: every five rows make twelve.

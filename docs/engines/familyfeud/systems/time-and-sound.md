@@ -1,6 +1,6 @@
 # Family Feud: time and sound
 
-> **Status:** partial · **Code:** `src/engines/familyfeud/platform.h`, `src/engines/familyfeud/ui/stage.h` · **Checked against:** the original's own code, for the waits and tunes · **Confidence:** confirmed unless marked
+> **Status:** done · **Code:** `src/engines/familyfeud/platform.h`, `src/engines/familyfeud/ui/stage.h` · **Checked against:** the original's own code, for the waits and tunes · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -85,14 +85,11 @@ champions: there F1 stops it, or starts it again.
 - **A pause** stops the clock, the waits and the sound. The picture is black
   while time goes on or two families race to ring, so that nobody can think a
   question over; where the game waits for a key without a limit it's dimmed.
-- **Missing:** the waits and tunes of Fast Money and after it
-  ([PLAN.md](../PLAN.md#phases)).
 
 ## Sources and checks
 
 - **Where the facts come from:** `menu.exe`, at the addresses given.
 - **How it was checked:** in whole games played by the original's own
   program and a model of these rules, every wait and tune in its order
-  ([how](../TESTING.md#against-the-originals-own-code)). Those up to the
-  fourth round's end were then compared with Reluva's too. The clock's 64
-  ticks were timed in the running game.
+  ([how](../TESTING.md#against-the-originals-own-code)), and then with
+  Reluva's. The clock's 64 ticks were timed in the running game.

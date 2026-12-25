@@ -14,8 +14,9 @@ files):
 | `familyfeud.unit.questions` | Question files: what's read, how much of a long line is kept, and what's refused; damaged and cut at every length |
 | `familyfeud.unit.player_files` | `champs.lst` and `flags.ff`, read and written, with the odd ones the original's reader was tried on |
 | `familyfeud.unit.pictures` | The order of a picture's rows and pixels, its bounds, and that the pictures placed by the code fill their files |
-| `familyfeud.unit.screen` | Boxes, letters, the board and its windows, crosses and marks, families, names on the desk and the face-off: each in its place, and what puts it back |
+| `familyfeud.unit.screen` | Boxes, letters, the board and its windows, crosses and marks, families, names on the desk, the face-off, Fast Money's board and players, and the banners: each in its place, and what puts it back |
 | `familyfeud.unit.round_screens` | Whole rounds by a scripted player: what's heard in turn and who gets the points, for a cleared board, a steal, families in turn, answers used and too late, double and triple; and against the computer, whatever the clock says |
+| `familyfeud.unit.ending` | What follows the rounds by a scripted player: Fast Money with and without the big prize, an answer used and one too late; the computer's three excuses; the champions and their file, with a champion returning, and lost to the computer; the sound's key where a tune goes on; leaving |
 | `familyfeud.unit.show` | Names and champions, taken ones too; one game after another; sound off, and switched on; leaving at any moment |
 | `familyfeud.unit.controls` | The game's keys from the player's, as bound; typing; keys pressed too soon, held, or on a controller |
 | `familyfeud.unit.platform` | The clock and waits, tunes that loop, stop and take each other's place, what a pause shows, asking before leaving, and the 4:3 frame |
@@ -32,8 +33,8 @@ The fonts are shared: `common.unit.esi_font`.
 ### The basic engine test
 
 `familyfeud.engine` (`tests/engines/familyfeud/engine.cpp`), without the
-game's files: a made-up folder is found, two families play a whole game's four
-rounds in it by timed keys and start another, and the data viewer goes
+game's files: a made-up folder is found, two families play a whole game in it
+by timed keys, win Fast Money's big prize and start another, and the data viewer goes
 through all its pages. Every screen is held against its record
 (`data/engine-record.txt`).
 
@@ -70,10 +71,10 @@ key or tune it's shown for:
 | What | The original's routine | Compared | Result |
 |---|---|---|---|
 | Games up to the fourth round's end | `0x02f9` | 600 games, for one family and for two, with sound and without, drawn for colours and for monochrome, with lists of champions and `flags.ff` files as above; answers right, wrong, used, late and misspelt; every one of the 92 sets of the rounds' questions: 2,997,220 pictures | The same, to the pixel |
+| Sittings to the end | `0x02f9` | 274 sittings of one or two games, as above, on through Fast Money with the big prize and without, the three excuses, the total, the champions and the question for another game; each of Fast Money's 60 sets drawn: 2,572,199 pictures, and the champions and questions asked at the end | The same, to the pixel |
 
-The waits and tunes of what Reluva has no screens for yet were compared for a
-model of [the rules' pages](README.md#this-folder), written
-for this and not in the repository:
+[The rules' pages](README.md#this-folder) were compared as well, by a model
+made from them, which isn't in the repository:
 
 | What | The original's routine | Compared | Result |
 |---|---|---|---|
@@ -121,7 +122,14 @@ Then in the game, once alone and once as two families:
   picture is black against the clock, and dimmed where there's no limit. So
   does losing the focus.
 - Ctrl+F5 and closing the window ask first, paused or not.
-- After the fourth round, a key starts another game with other questions.
+- After the fourth round comes Fast Money: two members with five questions
+  each and 15 seconds for each, none of the first's answers taken twice, and
+  the answers opened one by one. Against the computer, its family's excuse if
+  that has won.
+- The total is shown with the banner, and the family joins the champions. They
+  are there again the next time the game is started.
+- `Y` starts another game with other questions, and `N` goes back to the
+  launcher, or ends Reluva if it was started with the game.
 
 With the tools:
 
@@ -133,8 +141,9 @@ With the tools:
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 2026-12-25 | ShareData, 1987 | Linux, on a virtual screen | Three whole games by scripted keys, with questions made up and Reluva started with the game: two families, and one family that wins and one that loses against the computer. Fast Money with the big prize, a pause in it, F1 with the music, the champions written with the saves and offered in the next game, `Y` and `N` |
 | 2026-12-25 | ShareData, 1987 | Linux, on a virtual screen | The game's beginnings, by scripted keys and screenshots: names, face-offs alone and as two families, families in turn, the clock's seconds by the sound written to a file, pausing against the clock and without one, and leaving; with frame caps of 30 and 240, and VSync on and off. Not yet: losing the focus, a real display and speakers, a whole game by a person |
 | 2026-12-25 | ShareData, 1987 | Linux, on a virtual screen | The list above, in the launcher, by scripted clicks and screenshots: the played copy, one without the two files play writes, and one with `qs7.ff` taken out and `logo.cut` cut short |
 | 2026-12-25 | ShareData, 1987 | Linux | The files against [the original's own code](#against-the-originals-own-code), and the list for the tools, the viewer on a virtual screen |
-| 2026-12-25 | ShareData, 1987 | Linux | Reluva's rules against [the original's own code](#against-the-originals-own-code), and every picture of its four rounds |
+| 2026-12-25 | ShareData, 1987 | Linux | Reluva's rules against [the original's own code](#against-the-originals-own-code), and every picture of whole games |
 | 2026-12-25 | ShareData, 1987 | Linux, the original in DOSBox | The pages' rules against [the original's own code](#against-the-originals-own-code), and one whole game of two families |

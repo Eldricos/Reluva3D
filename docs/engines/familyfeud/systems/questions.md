@@ -1,6 +1,6 @@
 # Family Feud: which questions are asked
 
-> **Status:** partial · **Code:** `src/engines/familyfeud/game/question_choice.h`, `src/engines/familyfeud/game/random.h` · **Checked against:** the original's own code · **Confidence:** confirmed unless marked
+> **Status:** done · **Code:** `src/engines/familyfeud/game/question_choice.h`, `src/engines/familyfeud/game/random.h` · **Checked against:** the original's own code · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -97,8 +97,8 @@ each round.
 - **Every answer starts covered:** marks left from an earlier game aren't
   kept ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md#bugs-fixed)).
 - **A question file that can't be read** is passed over like a missing one.
-- **Missing:** the clock itself, and writing `flags.ff` as a set is chosen
-  ([PLAN.md](../PLAN.md#phases)).
+- **`RecordFiles`** writes `flags.ff` as a set is chosen, in the player's
+  saves ([champions.md](champions.md#in-reluva)).
 
 ## Sources and checks
 

@@ -37,6 +37,7 @@ public:
     int player() const { return _player; }
     /** The question asked, or whose answer is shown next, from 0. */
     size_t question() const { return _question; }
+    const Question &asked() const { return _questions[_question]; }
     ///@}
     /** Which member of the family one of the two is, from 0. */
     int member(int player) const { return _members[size_t(player)]; }

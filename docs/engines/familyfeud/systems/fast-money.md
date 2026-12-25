@@ -1,6 +1,6 @@
 # Family Feud: Fast Money
 
-> **Status:** partial · **Code:** `src/engines/familyfeud/game/fast_money.h`, `src/engines/familyfeud/game/game.h` · **Checked against:** the original's own code, in whole games · **Confidence:** confirmed unless marked
+> **Status:** done · **Code:** `src/engines/familyfeud/game/fast_money.h`, `src/engines/familyfeud/game/game.h` · **Checked against:** the original's own code, in whole games · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -48,8 +48,8 @@ on top. A returning champion's earlier winnings are added to that
   them one by one. As in the original, an answer is matched again when it's
   shown, by then perhaps respelt.
 - **`Game`** adds up what the family wins, and draws the computer's excuse.
-- **Missing:** the screen and the 15 seconds
-  ([PLAN.md](../PLAN.md#phases)).
+- What's seen and heard of it is in [screens.md](screens.md) and
+  [time-and-sound.md](time-and-sound.md).
 
 ## Sources and checks
 

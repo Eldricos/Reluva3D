@@ -30,7 +30,6 @@ public:
 private:
     void introduce();
     void podium();
-    void askQuestion();
     void faceOff();
     int ringer();
     void answerAtPodium(bool first);
@@ -60,7 +59,6 @@ private:
     ComputerFamily _computer;
     Random &_random;
     Matcher _matcher;
-    std::string _question; // as it's asked, its opening among it
 };
 
 } // namespace reluva::familyfeud
