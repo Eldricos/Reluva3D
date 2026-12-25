@@ -677,6 +677,26 @@ void testSoundsByName(const std::filesystem::path &tmp) {
     CHECK(plain.applyOverrides(tmp / "things.ini").size() == 4);
 }
 
+// Files of one sound's name: the first of WAV, OGG, FLAC, MP3 and VOC that can be read is the sound, and with
+// none, a sound of Strata's own stays as it is.
+void testSoundFiles(const std::filesystem::path &tmp) {
+    const auto dir = tmp / "sounds";
+    std::filesystem::create_directories(dir);
+    write(dir / "growl.wav", "not a sound");
+    write(dir / "growl.ogg", wav(300)); // read by what it holds, not by its ending
+    write(dir / "growl.flac", wav(100));
+    write(dir / "pistol.wav", "not a sound either");
+    const SoundBank plain;
+    SoundBank bank;
+    std::vector<std::string> warnings;
+    bank.loadFolder(dir, warnings);
+    CHECK(bank.names().size() == size_t(Sound::kCount) + 1);
+    CHECK(warnings.size() == 2 && warned(warnings, "growl.wav: ") && warned(warnings, "pistol.wav: "));
+    CHECK(bank.get(Sound(size_t(Sound::kCount)))->samples.size() == 300);
+    CHECK(bank.get(Sound::kPistol) != bank.get(Sound::kNone));
+    CHECK(bank.get(Sound::kPistol)->samples == plain.get(Sound::kPistol)->samples);
+}
+
 // things.ini makes new things from others: their states copied with frames renamed, made in the order their
 // bases need whatever the file's, and with the settings only a new thing may have.
 void testNewThings(const std::filesystem::path &tmp) {
@@ -1343,6 +1363,7 @@ static const reluva::test::Suite
                {"refused editor frame", [](const std::filesystem::path &tmp) { testRefusedEditorFrame(tmp); }},
                {"states in data refused", [](const std::filesystem::path &tmp) { testStatesInDataRefused(tmp); }},
                {"sounds by name", [](const std::filesystem::path &tmp) { testSoundsByName(tmp); }},
+               {"sound files", [](const std::filesystem::path &tmp) { testSoundFiles(tmp); }},
                {"weapons in things.ini", [](const std::filesystem::path &tmp) { testWeaponsIni(tmp); }},
                {"things.ini", [](const std::filesystem::path &tmp) { testThingsIni(tmp); }},
                {"thing spread", [](const std::filesystem::path &tmp) { testThingSpread(tmp); }},
