@@ -75,6 +75,8 @@ void Game::updateMouseMode() {
         _relativeMouse = relative;
         _sys.setRelativeMouse(relative);
         _sys.setMouseCursorVisible(!relative);
+        // Play turns the view by the mouse; the menus' pointer is free to leave the window.
+        _sys.setMouseConfinementAllowed(relative);
     }
 }
 

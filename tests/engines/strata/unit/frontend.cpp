@@ -478,6 +478,25 @@ void testResumeFromPause(const std::filesystem::path &tmp) {
     CHECK(wrapAngle(resumed.angle - before.angle) >= 0);
 }
 
+// The window holds the pointer in play, which the mouse turns, and lets it go in the menus.
+void testMouseHeld(const std::filesystem::path &tmp) {
+    Run r(tmp, 60, false);
+    r.frames(100);
+    CHECK(r.game->playing() && r.sys.mouseConfinementAllowed());
+    r.key(EventType::kKeyDown, key::kEscape);
+    r.frames(20);
+    r.key(EventType::kKeyUp, key::kEscape);
+    r.frames(100);
+    CHECK(!r.game->playing());
+    if (r.sys.mouseConfinementAllowed())
+        test::fail("the pause menu kept the pointer in the window");
+    r.key(EventType::kKeyDown, key::kEscape);
+    r.frames(20);
+    r.key(EventType::kKeyUp, key::kEscape);
+    r.frames(100);
+    CHECK(r.game->playing() && r.sys.mouseConfinementAllowed());
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -494,4 +513,5 @@ static const reluva::test::Suite
                {"mouse look from top", [](const std::filesystem::path &tmp) { testMouseLookFromTop(tmp); }},
                {"mouse into pause", [](const std::filesystem::path &tmp) { testMouseIntoPause(tmp); }},
                {"resume from pause", [](const std::filesystem::path &tmp) { testResumeFromPause(tmp); }},
+               {"mouse held in play", [](const std::filesystem::path &tmp) { testMouseHeld(tmp); }},
            });

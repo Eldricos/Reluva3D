@@ -69,7 +69,9 @@ them all. F9 plays the map from its player start, Shift+F9 from where the
 title, readme, Verify Game Files (every map read, every episode's first
 map there), Continue Game, Game Controls and Game Options. Manual pause
 and the frame cap aren't offered, each with its reason in the details
-panel.
+panel. With the launcher's mouse confinement on, the window holds the
+pointer only in play and while the right button looks around in the
+editor's 3D view; the menus and the rest of the editor let it go.
 
 ## This folder
 

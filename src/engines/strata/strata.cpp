@@ -70,6 +70,7 @@ public:
             }
         } else if (setting(kStartSetting) == "editor") {
             openEditor(editor, project, "");
+            editor.resume();
             inEditor = true;
         } else {
             game.showTitle();
@@ -144,6 +145,8 @@ public:
         }
         audio.stop(_sys);
         _sys.setRelativeMouse(false);
+        // As the launcher had it.
+        _sys.setMouseConfinementAllowed(true);
         return Error::success();
     }
 

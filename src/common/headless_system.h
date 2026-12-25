@@ -27,6 +27,7 @@ public:
     void updateScreen(const Surface &) override { ++_frames; }
     void setWindowTitle(const std::string &title) override { _title = title; }
     void setMouseCursorVisible(bool visible) override { _cursorVisible = visible; }
+    void setMouseConfinementAllowed(bool allowed) override { _confinementAllowed = allowed; }
     void setMouseCursor(const Cursor *cursor) override {
         _cursor = cursor ? *cursor : Cursor{};
         ++_cursorChanges;
@@ -56,6 +57,8 @@ public:
     bool cursorVisible() const { return _cursorVisible; }
     int cursorChanges() const { return _cursorChanges; }
     ///@}
+    /** The last setMouseConfinementAllowed()'s: whether the window may hold the pointer. */
+    bool mouseConfinementAllowed() const { return _confinementAllowed; }
 
 private:
     int _width = 0;
@@ -66,6 +69,7 @@ private:
     Cursor _cursor;
     bool _cursorVisible = true;
     int _cursorChanges = 0;
+    bool _confinementAllowed = true;
 };
 
 } // namespace reluva

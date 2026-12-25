@@ -1001,6 +1001,28 @@ void testCopyPaste3D(const std::filesystem::path &tmp) {
     CHECK(k.editor->statusText() == "Nothing to redo.");
 }
 
+// The editor's pointer is free to leave the window, but for the right button held to look around in 3D.
+void testMouseHeld(const std::filesystem::path &tmp) {
+    Kit k(tmp);
+    k.editor->resume();
+    CHECK(!k.sys.mouseConfinementAllowed());
+    k.key(key::kTab);
+    Event e;
+    e.button = MouseButton::kRight;
+    e.mouseX = 640;
+    e.mouseY = 400;
+    e.type = EventType::kMouseDown;
+    k.send(e);
+    CHECK(k.sys.mouseConfinementAllowed());
+    e.type = EventType::kMouseUp;
+    k.send(e);
+    if (k.sys.mouseConfinementAllowed())
+        test::fail("the 3D view kept the pointer after looking around");
+    k.send({.type = EventType::kMouseDown, .button = MouseButton::kRight});
+    k.key(key::kEscape);
+    CHECK(!k.sys.mouseConfinementAllowed());
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -1024,4 +1046,5 @@ static const reluva::test::Suite
                {"steps keep redo", [](const std::filesystem::path &tmp) { testStepsKeepRedo(tmp); }},
                {"missing texture", [](const std::filesystem::path &tmp) { testMissingTexture(tmp); }},
                {"copy and paste in 3D", [](const std::filesystem::path &tmp) { testCopyPaste3D(tmp); }},
+               {"mouse held to look", [](const std::filesystem::path &tmp) { testMouseHeld(tmp); }},
            });

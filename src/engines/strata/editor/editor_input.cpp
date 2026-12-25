@@ -318,6 +318,7 @@ void Editor::mouseDown(const Event &e) {
             _looking = true;
             _sys.setRelativeMouse(true);
             _sys.setMouseCursorVisible(false);
+            _sys.setMouseConfinementAllowed(true);
         } else if (e.button == MouseButton::kLeft) {
             _picked = _pick;
             // The panel shows what was clicked, as if picked from above.
@@ -408,6 +409,7 @@ void Editor::mouseUp(const Event &e) {
         _looking = false;
         _sys.setRelativeMouse(false);
         _sys.setMouseCursorVisible(true);
+        _sys.setMouseConfinementAllowed(false);
         return;
     }
     if (e.button == MouseButton::kRight || e.button == MouseButton::kMiddle) {
@@ -734,6 +736,7 @@ void Editor::key3D(const Event &e) {
         _looking = false;
         _sys.setRelativeMouse(false);
         _sys.setMouseCursorVisible(true);
+        _sys.setMouseConfinementAllowed(false);
         for (bool &held : _keys3D)
             held = false;
         _centre = _camera.pos;

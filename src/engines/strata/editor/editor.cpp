@@ -405,6 +405,8 @@ void Editor::resume() {
     _looking = false;
     _sys.setRelativeMouse(false);
     _sys.setMouseCursorVisible(true);
+    // The window holds the pointer only while the right button looks around in 3D.
+    _sys.setMouseConfinementAllowed(false);
     for (bool &k : _keys3D)
         k = false;
     _lastMillis = 0;
