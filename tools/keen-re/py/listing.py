@@ -23,6 +23,8 @@ _NUMBER = re.compile(r"0x[0-9a-f]+")
 # Farther than this from its jump, a word after a switch isn't one of its cases.
 _SWITCH_REACH = 0x3000
 _SWITCH_CASES = 200
+# The number of cases is checked within so many bytes before the jump.
+_SWITCH_CHECK = 24
 
 
 class Program:
@@ -104,7 +106,8 @@ class Listing:
             found = next(self._disassembler.disasm(p.image[at:at + 16], offset, 1), None)
             if found is None:
                 return
-            name, operands = found.mnemonic, re.sub(r"^0xffff([0-9a-f]{4})$", r"0x\1", found.op_str)
+            # Where a call or a jump goes wraps round in the segment.
+            name, operands = found.mnemonic, re.sub(r"^0x(?:ffff|1)([0-9a-f]{4})$", r"0x\1", found.op_str)
             self.code[at] = (segment, name, operands)
             near = int(operands, 16) if _NUMBER.fullmatch(operands) else None
             if name == "lcall" and "," in operands:
@@ -129,11 +132,19 @@ class Listing:
         table = re.fullmatch(r"word ptr cs:\[bx \+ (0x[0-9a-f]+)\]", operands)
         if not table:
             return
-        for i in range(_SWITCH_CASES):
+        for i in range(self._cases(segment * 16 + offset)):
             case = self.program.word(segment * 16 + int(table.group(1), 16) + 2 * i)
             if abs(case - offset) > _SWITCH_REACH or segment * 16 + case >= self.program.code[segment]:
                 return
             self._waiting.append((segment, case))
+
+    def _cases(self, jump):
+        """How many cases the switch at a jump has at most, by the check before it."""
+        for at in range(jump - 1, jump - _SWITCH_CHECK, -1):
+            _, name, operands = self.code.get(at, (0, "", ""))
+            if name == "cmp" and operands.startswith("bx, "):
+                return int(operands[4:], 0) + 1
+        return _SWITCH_CASES
 
     def body(self, function):
         """A function's instructions in order: each one's place, name and operands."""
