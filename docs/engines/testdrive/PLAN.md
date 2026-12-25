@@ -48,21 +48,20 @@ That check stays a developer's tool, run on their own copy: the emulator
 isn't part of Reluva, and no output that would reproduce the game is
 committed.
 
-### 4. The road, drawn (next)
+### 4. The road, drawn (done)
 
-- The road's curves and slopes, cliffs, signs, oncoming and slower
-  traffic, the police car, potholes, the mirror, the dashboard with its needles or
-  digits, the wheel, the gear lever, the cracked windscreen.
-- Compared with pictures taken from the original at the same step.
+The view through the windscreen and in the mirror, wrecks and the
+dealership ([road-drawing.md](systems/road-drawing.md)), and the dashboard
+([dashboard.md](systems/dashboard.md)). The five stages can be driven in the
+game's window, by keys. The whole screen is the original's after every step,
+of every car over every stage
+([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md#the-pictures-compared)).
 
-Done when: a stage can be driven from start to end, and chosen moments
-match the original's screen.
+### 5. The game around it (next)
 
-### 5. The game around it
-
-- The intro, the cars' pages, the gas station and its remarks, tickets,
-  the dealership, the score table, credits, the demonstration, and the
-  ways between them.
+- The intro, the cars' pages, the gas station and its remarks, the score
+  table, credits, the demonstration, and the ways between them. Until
+  then the first car is driven, and one stage follows another.
 - Scores kept in Reluva's own folder for the game, starting from the
   player's `SCORES` if there is one; the file in the install is never
   written.
@@ -114,4 +113,5 @@ Done when: each item is done or its reason written, and checked by hand.
 | December 2026 | The engine is `testdrive`, laid out for one game | Test Drive is the only game asked for. The name still fits if Test Drive II joins it, and [the docs](../../DOCUMENTATION_STANDARD.md#engines-for-a-family-of-games-and-for-one) say how an engine moves to the layout for several |
 | December 2026 | EGA only | It's the best-looking version, and the only one in the files. CGA and Hercules need `TDCGA.EXE` and its pictures |
 | December 2026 | Keys count while they're held | The original had only the keyboard's repeat, with its wait after the first press. A known difference, by choice |
+| December 2026 | The original's mistakes in drawing are kept, where a drive comes to them and they show something | The pictures can then be compared whole, pixel by pixel. Two that draw rubbish aren't ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md)) |
 | December 2026 | The driving stays at 12.5 steps a second | Changing it would change the game. Showing smooth movement between steps can be an option later, off by default |

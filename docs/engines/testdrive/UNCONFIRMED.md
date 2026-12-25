@@ -1,7 +1,7 @@
 # Test Drive: unconfirmed items
 
 What Reluva does that hasn't been checked against the running original.
-While the game can't be played, this also lists what its pages say that
+While only its driving can be played, this also lists what its pages say that
 the engine will rest on.
 
 ## Read from the code, not seen running
@@ -12,13 +12,14 @@ the engine will rest on.
 - That potholes, oil, gravel and rocks do nothing
   ([driving.md](systems/driving.md#potholes-and-the-like)). Driving over
   one in the running original would.
-- The roads' slopes, and what scenery stands where
-  ([tdega-exe.md](formats/tdega-exe.md#the-roads)). Drawing a stage and
-  comparing it with the original's would.
+- How long the windscreen takes to break
+  ([road-drawing.md](systems/road-drawing.md#after-a-wreck)): as long as the
+  computer takes to draw it seven times. A recording from a computer of
+  the time would.
 - How the picture on a car's page moves, and drives off
   ([car-text.md](formats/car-text.md)). A recording of the page would.
-- Ctrl-S and Ctrl-Q for the sound, and D for showing the gear lever
-  ([controls.md](systems/controls.md)). Trying them would.
+- Ctrl-S and Ctrl-Q for the sound ([controls.md](systems/controls.md)).
+  Trying them would.
 
 ## Seen running, not traced in the code
 
@@ -42,4 +43,6 @@ None yet.
 | 2026-12-25 | The mirror's shape is an outline, seen through where it's 15 ([pes.md](formats/pes.md#ways-of-drawing)) | The program's drawing, and all 447 pixels of its frame the same on the original's screen |
 | 2026-12-25 | How the car drives, and how the traffic and the police decide ([driving.md](systems/driving.md)) | The original's code, run alone, gives the same numbers as Reluva's at each of 582,123 steps |
 | 2026-12-25 | O has the joystick move the gear lever itself ([controls.md](systems/controls.md)) | The same |
+| 2026-12-25 | The roads' slopes, and what signs stand where ([road-drawing.md](systems/road-drawing.md)) | The original's drawing, run alone, gives the same pictures as Reluva's at each of 339,995 steps |
+| 2026-12-25 | D keeps the gear lever in sight ([dashboard.md](systems/dashboard.md#the-gear-lever)) | The same |
 | 2026-12-25 | The speed's high byte is miles an hour ([driving.md](systems/driving.md#numbers)) | The Corvette's digits show it as it is |

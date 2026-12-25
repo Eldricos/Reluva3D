@@ -39,7 +39,7 @@ the rest.
 |---|---|---|
 | 0 | 4 | Size, all of it |
 | 4 | 2 | How many shapes, *n* |
-| 6 | 4*n* | Their names, four letters each; shorter ones end in spaces or a 0 |
+| 6 | 4*n* | Their names, four letters each; shorter ones end in spaces, or at a 0, whatever comes after it: the Corvette's digits do |
 | 6 + 4*n* | 4*n* | Where each starts, from the end of this table |
 
 ### A shape
@@ -78,8 +78,9 @@ shapes *(confirmed)*. There are 23 ways in use, these among them:
 | Way | From | What it does |
 |---|---|---|
 | Copy | `0x6d1c`, `0x6cbe` | What was there is gone |
-| AND | `0x7c3b`, `0x8308` | Keeps what was there where the shape is 1 in every plane, colour 15 |
-| OR | `0x7a37`, `0x4df1` | Adds the shape's bits to what was there |
+| AND | `0x7c3b`, `0x7c63`, `0x8308` | Keeps what was there where the shape is 1 in every plane, colour 15 |
+| OR | `0x7a37`, `0x7a5f`, `0x4df1` | Adds the shape's bits to what was there |
+| XOR | `0x7e7c`, `0x8058` | Turns over the bits that the shape has: drawn twice, it's gone again |
 
 A shape that moves over a picture comes with an outline: 15 all round, and
 black where the shape goes. The outline is drawn by AND, then the shape
@@ -101,8 +102,10 @@ screens of the time. Colours 0 and 8 are both black.
 that doesn't match its checksum, or holds a shape larger than the screen.
 Verify Game Files reads every one. The data viewer's first page shows each
 shape at its place; `reluva-tool testdrive check` counts them, and
-`reluva-tool testdrive export` writes them as PNGs. The game itself doesn't
-draw them yet.
+`reluva-tool testdrive export` writes them as PNGs. `Canvas`
+(`src/engines/testdrive/game/canvas.cpp`) draws them in each of the ways
+above; what the original gets wrong at the view's left edge is in
+[road-drawing.md](../systems/road-drawing.md#the-originals-own-mistakes).
 
 ## Sources and checks
 

@@ -57,11 +57,13 @@ others its low six bits (`0x467d`):
 | Value | What |
 |---|---|
 | 1 | A radar trap, 40 stretches further on |
-| 5, 6, 7 | The sign for a speed limit of 30, 50 or 60 miles an hour |
+| 5, 6, 7 | The sign for a speed limit of 30, 55 or 65 miles an hour |
 | `0x10` to `0x14` | An oncoming car, one of five |
 | `0x18` to `0x1c` | A car going our way, one of five |
 | `0x20` to `0x23` | On the road: oil, a pothole, gravel or a rock, by their pictures |
-| 2 to 4, 8 to `0x0e`, `0x85` to `0x8e` | Only the drawing uses them |
+| 2, 3, 4, 8 | A sign that only the drawing uses: a bend to the right, one to the left, a winding road, a gas station in a mile (`0x2a54`) |
+| `0x82` to `0x88` | The same signs as 2 to 8, on the left of the road. The roads have the three limits so, each next to the one on the right that counts |
+| 9 to `0x0e`, `0x8e` | Nothing is drawn for them; the roads have only 13 and 14 |
 
 The top two bits are how seldom a radar trap or a car is there: always, or
 three, two or one times in four. For what lies on the road, which is always
@@ -75,6 +77,25 @@ Letters of 8 by 8 pixels, a byte a row, the leftmost pixel in the top bit:
 has where each is, by ASCII from 0, the first 32 being none. The brackets,
 the backslash and `^` are symbols of the game's own instead. They're drawn
 at `0x4bd0`, in the colours set at `0x6c85`.
+
+### The marks on the cliff
+
+16 pairs of bytes at `DS:0x203e`, for one stretch each, over and over
+(`0x29ff`): a kind, 0 to 5, or more for none, and how far up it is
+([road-drawing.md](../systems/road-drawing.md#whats-on-the-road-and-beside-it)).
+
+### The cracks
+
+How the windscreen breaks, in seven moments (`0x3986`): seven bytes at
+`DS:0x2532`, how many lines each adds, and seven words at `DS:0x2539`, where
+each one's points are. A point is two bytes, across in twos and down. The
+first moment's are a middle and where its lines go out to, the others' two
+for each line.
+
+### What's said at the road's end
+
+At `DS:0x1ff7` for the first four stages, and at `DS:0x2019` for the last
+(`0x34d9`, `0x34fd`), each ended by a 0.
 
 ### The colours
 
@@ -105,9 +126,9 @@ known.
 ## In Reluva
 
 Its start and size tell the release. `readProgram` finds the roads, their
-kinds, the letters, the colours, the notes and the random numbers by what
-they look like, not by these addresses, so that an unknown release reads
-too:
+kinds, the letters, the colours, the notes, the random numbers and what's
+drawn along the road by what they look like, not by these addresses, so that
+an unknown release reads too:
 
 - **the roads** are five strings of bytes under 110, one after another,
   with a table after them of where each starts, which also tells where the
@@ -117,8 +138,8 @@ too:
   different, and a black border, that aren't the EGA's usual ones;
 - **the notes** are a 0, and at least 71 numbers that each fall by a
   semitone;
-- **the random numbers** are where the code that takes one says, which is
-  found by its instructions.
+- **the random numbers, the marks, the cracks and the texts** are where the
+  code that uses them says, which is found by its instructions.
 
 A folder whose program doesn't have all of them isn't taken for the game.
 None of it is in Reluva: it's read from the player's copy each time. The
@@ -138,5 +159,5 @@ isn't there.
 ## Open questions
 
 - What a kind's first byte is for.
-- What the drawing shows for the values that only it uses. Of `0x85`,
-  `0x86` and `0x87` there are as many in the roads as of 5, 6 and 7.
+- What 13, 14 and `0x8e` were for: 13 is on two stretches, and each of the
+  others on three.

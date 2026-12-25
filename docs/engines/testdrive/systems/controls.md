@@ -1,6 +1,6 @@
 # Test Drive: controls
 
-> **Status:** not started · **Code:** none yet · **Checked against:** the code only · **Confidence:** from the code unless marked
+> **Status:** partial · **Code:** `src/engines/testdrive/game/driving_keys.cpp`, `journey.cpp` · **Checked against:** the code only · **Confidence:** from the code unless marked
 
 ## Overview
 
@@ -46,9 +46,19 @@ times a second. With no key typed, it reads the joystick.
 
 ## In Reluva
 
-The driving takes them as `Controls`: a direction, the button, and the
-rest. No key or stick gives them yet, as the game can't be played. Keys are
-to count for as long as they're held.
+`DrivingKeys` makes a step's `Controls` of the keyboard. All the keys above
+work but those for the sound and the joystick, which aren't there yet, and
+these differ ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)):
+
+- **The directions,** by the arrows, the keys round them and the number pad
+  whatever Num Lock says, count for as long as they're held, and two at
+  once. One let go before the next step counts for that step.
+- **A gear key** counts once each time it's pressed, for one step, as one
+  typed does. The direction held with it counts again from the next.
+- **Any other key** goes to the driving as the original would have it, for
+  the mistake in neutral.
+- **P** pauses, and any key goes on.
+- **Esc** leaves the game, as there are no menus to go back to yet.
 
 ## Sources and checks
 

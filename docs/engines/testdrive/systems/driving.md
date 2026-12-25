@@ -119,14 +119,14 @@ the right, and is wrecked.
 
 ### Speed limits
 
-A sign sets the limit from there on: 30, 50 or 60 miles an hour. A stage
+A sign sets the limit from there on: 30, 55 or 65 miles an hour, by its picture. A stage
 starts at 30. It sets two things:
 
 | Limit | Traffic's speed (`DS:0xa1b`) | Radar's (`DS:0xa15`) |
 |---|---|---|
 | 30 | 25 | 35 |
-| 50 | 50 | 65 |
-| 60 | 60 | 75 |
+| 55 | 50 | 65 |
+| 65 | 60 | 75 |
 
 ### Traffic
 
@@ -221,17 +221,20 @@ Besides those described with what they affect:
 
 ## In Reluva
 
-`Driving` does all of this, but for the picture and the sound. Its numbers
-are the original's at every step, with these differences
+`Driving` does all of this, but for the picture
+([road-drawing.md](road-drawing.md), [dashboard.md](dashboard.md)) and the
+sound. Its numbers are the original's at every step, with these differences
 ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)):
 
 - One random number is taken a step for the drawing, so that the same
   keys at the same steps are the same drive, however fast it's drawn.
 - After a wreck within sight of the road's end, the end is found again.
 
-It isn't in the game yet, which can't be played: `reluva-tool testdrive
-drive` drives by a script, and `reluva-tool testdrive drive-run` has made-up
-drivers take every car over every stage. The sines and the drag are worked
+`Journey` plays it: a tick each hundredth of a second, the five stages one
+after another, in the first car of `CARS.TXT` as there's no choosing one
+yet. Ticks that come late are made up for, up to a fifth of a second.
+`reluva-tool testdrive drive` drives by a script, and `reluva-tool testdrive
+drive-run` has made-up drivers take every car over every stage. The sines and the drag are worked
 out, not read from the program; the random numbers and the roads are read
 from the player's copy.
 

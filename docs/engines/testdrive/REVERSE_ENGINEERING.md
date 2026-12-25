@@ -20,7 +20,8 @@ extended. The facts themselves are on their pages, each with its source.
   `0xc9a0`, as `DS:0x2b71`.
 - **The original running** in DOSBox 0.74-3, as an EGA computer: the
   intro, the cars' pages, and driving until the engine blew.
-- **The original's driving running alone** in an emulator (see Methods).
+- **The original's driving and its drawing running alone** in an emulator
+  (see Methods).
 - **Published:** [DOS Days' page on the game](https://dosdays.co.uk/topics/Games/game_td.php),
   for the disks' files, their sizes and dates, the keys, and how the disk
   check works. What was read on the packing is on
@@ -43,8 +44,8 @@ extended. The facts themselves are on their pages, each with its source.
   first worked out with: the program unpacks to the same bytes, and the
   shapes, the roads' lengths and the tunes' notes are as many. Every
   exported picture was looked at.
-- **The driving** was read from its code, written anew, and compared with
-  the original's.
+- **The driving and its pictures** were read from the program's code,
+  written anew, and compared with the original's.
 
 ### The driving, compared
 
@@ -77,6 +78,27 @@ of the game:
   thing, change only what's drawn or heard, or need what no road or car
   has.
 
+### The pictures, compared
+
+With the same tools, `compare.py -pictures`:
+
+- The original's whole loop (`0x1e22`) goes round once after each step, with
+  its shapes loaded by its own code from the game's files. The screen is
+  then its 320×200 pixels of 16 colours, and Reluva's has to be the same,
+  each one.
+- Two things stand in for the computer: a plain piece of memory for the
+  screen, with the program's own routines for one, or a made-up EGA with
+  its planes, latches and registers (`-ega`), which is slower. Both
+  give the same pictures.
+- **The drives** are the same 100 as for the numbers, with every wreck's
+  seven moments, *Game Over* and the dealership: 333,031 steps, no
+  differences.
+- **Made-up states,** a few steps from each, for what the drives seldom
+  bring into sight: 6,964 steps, no differences, but for 97
+  pictures left out, in which the original draws shapes that aren't meant: a
+  car in the obstacle's place, or the Corvette's digits over 199 miles an
+  hour. The wheel is turned only as far as the driving lets it.
+
 ## The tools
 
 `reluva-tool help testdrive` lists the engine's commands
@@ -86,8 +108,10 @@ of the game:
 |---|---|
 | `files` | Lists a game folder's files, with their sizes |
 | `check` | Reads every file, and says how much is in each, with a checksum of what was read |
-| `drive` | Drives by a script, and prints every number of the state after each of its lines |
+| `drive` | Drives by a script, and prints every number of the state after each of its lines; with `pictures`, also a checksum of the screen |
+| `drive-picture` | Drives by a script, and writes the screen after one of its lines as a PNG |
 | `drive-run` | Has four made-up drivers take every car over every stage: how each went, and a checksum of its numbers. Given a folder, it writes their scripts there |
+| `play-run` | Plays the game in each car, by a made-up driver's keys, from the first stage to wherever it ends: how it went, and a checksum of every picture shown |
 | `export` | Writes every picture as a PNG, and the cars, the roads, the tunes and the scores as text |
 | `viewer-run` | Runs the data viewer without a window, over every page, and gives a checksum of its screens; `-shots` writes them as PNGs |
 

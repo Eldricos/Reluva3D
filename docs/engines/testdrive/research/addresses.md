@@ -23,12 +23,25 @@ Entry at `0xa50c`, stack `14a5:0800`, 47 relocations.
 | `0x0d75` | Reads a car's `.SS` |
 | `0x10d9` | Reads the car's `.BIN` to `DS:0x268f`, 1,238 bytes asked for |
 | `0x1370` | Reads `SCORES`; `0x1630` writes it |
+| `0x1dc0` | A drive: its pictures loaded (`0x4792`), the stage set up, the dashboard drawn, and the loop |
 | `0x1e22`-`0x1e69` | The driving's drawing loop |
-| `0x1ec0` | After a wreck |
+| `0x1ec0` | After a wreck; `0x1eda` *Game Over*; `0x1f7b` waits for a key other than a direction |
 | `0x1f4e`, `0x1f93` | Set up a stage; a car at its place |
 | `0x2013` | Copies the driving's state for drawing |
+| `0x2054` | Where the road ahead is; a stretch's row from `0x2421`, its edges from `0x2206`, the rows between from `0x22da` |
+| `0x2478` | The same for the mirror |
+| `0x28c5` | What's on the road and beside it: the cliff's marks from `0x29e7`, signs `0x2a54`, the police `0x2b9e`, obstacles `0x2c57`, cars at the road's end `0x2d00` |
+| `0x2dee` | The ground's rows; `0x3306` the mirror's |
+| `0x2edc` | The sky and the cliff |
+| `0x2f7a` | What's in the mirror; `0x33fb` its sky and cliff |
+| `0x349d` | The mirror's frame, the ticket, the road's end's text |
 | `0x351a` | Draws or clears the gear lever |
-| `0x3653` | The mark on the steering wheel; from `0x36e0` the needles, from `0x37dd` the Corvette's digits |
+| `0x35c6` | The radar detector; from `0x3615` the wheel, from `0x3655` the mark on it, from `0x36e0` the needles, from `0x37dd` the Corvette's bars and digits, `0x38cd` one of those |
+| `0x38eb` | The dealership and its note |
+| `0x392c` | The windscreen breaks |
+| `0x39eb`, `0x3a18` | A sine; the sine of a ratio's angle |
+| `0x3a37` | An edge of the road, row by row |
+| `0x3ac2`, `0x3ace` | Draw on the screen; in the view's picture. `0x3af7` copies that to the screen |
 | `0x3b1f` | The driving's tick; its simulation from `0x3bea` |
 | `0x3bb4` | D and O while driving |
 | `0x3c10` | Clutch, lever, wheel, pedals; the wheel from `0x3d7d`, the lever from `0x3de5`, the engine from `0x3eaa` |
@@ -46,8 +59,10 @@ Entry at `0xa50c`, stack `14a5:0800`, 47 relocations.
 | `0x5c24` | A key or the joystick, as a direction |
 | `0x5d47` | Pause |
 | `0x6a1f` | The timer's interrupt: tunes; its commands' table at `0x6b42` |
-| `0x6d1c`, `0x6cbe` | Copy a shape to the screen; `0x7a37` and `0x4df1` OR it, `0x7c3b` and `0x8308` AND it |
+| `0x5d95` | How much of a shape the window leaves; `0x4f25`, `0x8442` shift what its left edge cuts |
+| `0x6d1c`, `0x6cbe` | Copy a shape to the screen; `0x7a37`, `0x7a5f` and `0x4df1` OR it, `0x7c3b`, `0x7c63` and `0x8308` AND it, `0x7e7c` and `0x8058` XOR it |
 | `0x6eab` | Which planes a shape's are; `0x6f16` those of 0, `0x6f6a` those of 1 |
+| `0x85d5` | A line |
 | `0x8baf` | The driving's random numbers |
 | `0x8d8c` | The score lines' checksum |
 | `0x8dc7` | The disk check |
@@ -83,9 +98,20 @@ Entry at `0xa50c`, stack `14a5:0800`, 47 relocations.
 | `DS:0xa46` | How far over the police car is as it goes round a car |
 | `DS:0xa77` | The clutch is down |
 | `DS:0xa78` | Gear |
+| `DS:0xa7d` | Where the gear lever is on the screen |
 | `DS:0xac5` | The air's drag, by the speed |
+| `DS:0x91f` | For how many pictures yet the lever is in sight; `DS:0x922`, `DS:0x923` it has moved, the instruments have |
+| `DS:0x938` | The drive has ended at the dealership |
+| `DS:0x1383`, `DS:0x13e7` | The car's shapes; the Corvette's others |
+| `DS:0x143d`, `DS:0x1437` | How large something is at a stretch; the lowest row that a hill leaves |
+| `DS:0x1445` | The wheel is turned left 0, straight 1, right 2 |
+| `DS:0x19bb` | The stretch where the cliff hides the road |
+| `DS:0x1ff7`, `DS:0x2019` | What's said at a road's end |
+| `DS:0x203e` | The marks on the cliff |
 | `DS:0x2077` | The engine's note, by its revs |
 | `DS:0x2297` | Sines, for whole degrees up to 76 |
+| `DS:0x22f2`, `DS:0x2420`, `DS:0x24d6` | 15 times the sine for whole degrees up to 90; 46,080 times it from 45; 256 times the tangent from 45 |
+| `DS:0x2532`, `DS:0x2539` | The cracks: how many at each moment, and where each one's points are |
 | `DS:0x2b71` | The kinds of road |
 | `DS:0x6361` | Where each stage's road starts |
 | `DS:0x637c` | The EGA's usual palette |

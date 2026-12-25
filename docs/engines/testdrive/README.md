@@ -8,7 +8,7 @@ game. Engine id `testdrive`, in `src/engines/testdrive/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| Test Drive | `testdrive` | Accolade, 1987 | DOS | 1.1, English, the EGA disk | Recognised, its files read and checked, and its driving written; not playable yet |
+| Test Drive | `testdrive` | Accolade, 1987 | DOS | 1.1, English, the EGA disk | Its five stages can be driven; no menus or sound yet |
 
 Another release for EGA is taken as *unknown release*, if its files' names
 are there and its program has the game's roads, letters, colours, notes and random numbers
@@ -40,9 +40,13 @@ are past those bytes)*.
   files.
 - Every file the game has is read, and the data viewer shows what's in it
   ([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md#the-tools)).
-- Its driving is there, with the original's numbers at every step
-  ([driving.md](systems/driving.md)), but no picture or sound of it yet.
-- Starting it says that it can't be played yet.
+- Starting it drives the five stages one after another, in the first car of
+  `CARS.TXT`, to the dealership or *Game Over*, with the original's numbers
+  and pictures at every step ([driving.md](systems/driving.md),
+  [road-drawing.md](systems/road-drawing.md)). The keys are in
+  [controls.md](systems/controls.md).
+- What's round the driving isn't there yet: the intro, the choice of cars,
+  the gas stations, the scores, the sound, and the joystick.
 
 The plan is in [PLAN.md](PLAN.md).
 
@@ -64,6 +68,8 @@ that asks which screen the computer has, isn't needed, and nor is `SCORES`.
 | [formats/tdsnd-snd.md](formats/tdsnd-snd.md) | `TDSND.SND`: the tunes |
 | [formats/scores.md](formats/scores.md) | `SCORES`: the score table |
 | [systems/driving.md](systems/driving.md) | The driving: the car, the road, the traffic and the police |
+| [systems/road-drawing.md](systems/road-drawing.md) | The view through the windscreen and in the mirror, wrecks, and the dealership |
+| [systems/dashboard.md](systems/dashboard.md) | The car from inside: needles, digits, wheel, gear lever, radar detector |
 | [systems/controls.md](systems/controls.md) | The keys and the joystick |
 | [systems/sound.md](systems/sound.md) | The speaker: tunes and the engine's note |
 | [research/addresses.md](research/addresses.md) | Where things are in `TDEGA.EXE` |
@@ -81,7 +87,7 @@ that asks which screen the computer has, isn't needed, and nor is `SCORES`.
 | `game_files.cpp` | The files the game needs, and whether each is whole |
 | `game_data.cpp` | All of them, read |
 | `formats/` | A reader for each kind of file |
-| `game/` | The driving, without a picture |
+| `game/` | The driving (`driving.cpp`, `traffic.cpp`), its picture (`driving_screen.cpp` and what it's made of), its keys, and `journey.cpp`, which plays it |
 | `pages/` | The data viewer |
 | `metadata/` | The details the launcher shows |
 | `tools/` | `reluva-tool testdrive` commands (`reluva-tool help testdrive` lists them) |
