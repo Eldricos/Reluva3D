@@ -178,8 +178,8 @@ carries on from one to the next without a seam: on the walls panel, for
 each side, from the selected wall; in 3D, L, from the wall part under
 the mouse. **Across and up**, and Shift+L, also line up the heights of
 the texture's rows. It's one step of undo, and the status line says how
-many walls it lined up. The side started from keeps its offsets; from
-it:
+many walls it lined up; lining nothing up is no step, and leaves what
+there is to redo. The side started from keeps its offsets; from it:
 
 - **The way a texture runs.** A texel is a map unit along a wall, and a
   side's texture runs from its start, `fx` (`bx`) texels in, to its end
@@ -227,7 +227,8 @@ lines nothing up, and the editor says so.
   both sides; on the sectors panel, only on the sectors selected, their
   floors and ceilings and the sides of walls facing them. It's one step
   of undo, and the status line says how many walls and sectors it
-  changed.
+  changed; finding nothing to replace is no step, and leaves what there
+  is to redo.
 - **Select walls**, **Select sectors** and **Select by texture** select
   every wall with a texture chosen on any part of a side, or every sector
   with it on its floor or ceiling, and say how many.
