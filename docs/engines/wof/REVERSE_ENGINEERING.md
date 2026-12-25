@@ -35,6 +35,9 @@ extended. The facts themselves are on their pages, each with its source.
   DOS, the BIOS, the CGA, the timer and the speaker for this one program.
   A whole game by three people was played on it, to a won bonus round and
   a saved champion, and shorter ones with the computer's players.
+- **Its screen was recorded** as each drawing function ran, with what the
+  function was given, and Reluva made to draw the same
+  ([screen.md](systems/screen.md#sources-and-checks)).
 - **What it can't show:** text is in another font, as a PC's letters are in
   its ROM; the speaker is logged, not heard; drawing is as fast as the
   processor's speed is set, not as a real PC's memory allows.
@@ -54,9 +57,11 @@ extended. The facts themselves are on their pages, each with its source.
 | `champions` | Lists the champions |
 | `pictures` | Saves the wheel, wedges, hostess and heading as PNG files |
 | `tune` | Saves a tune as a WAVE file, as the PC's speaker plays it |
+| `font` | Saves Reluva's letters as a PC's ROM has its own, for the scripts |
+| `screens` | Has Reluva draw what a script recorded, and compares each screen and its time |
 
-What the last two save, and what the others print, is the game's: keep it out
-of the repository.
+But for `font`'s, what they save and print is the game's: keep it out of the
+repository.
 
 The research scripts are in
 [tools/wof-re/](../../../tools/wof-re/README.md): they unpack, disassemble
@@ -67,3 +72,4 @@ and run the program.
 - **The unpacked program:** `tools/wof-re/program.py` makes it.
 - **Its disassembly:** `tools/wof-re/disasm.py`.
 - **Pictures and logs of it running:** `tools/wof-re/pc.py`.
+- **Its screens as it draws them:** `tools/wof-re/screens.py`.

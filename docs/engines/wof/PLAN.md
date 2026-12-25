@@ -34,10 +34,11 @@ Each ends with something that runs, with its tests and docs.
    `reluva-tool`, and data viewer pages for the wheel, wedges, hostess,
    tunes, puzzles and champions. Text, tunes and tables are read from the
    player's `MENU.EXE`, never copied into our source.
-4. **The screen** (next). The board, letters, hostess, wheel and score table, drawn
-   natively and compared pixel by pixel with the original's memory, text
-   apart.
-5. **The rules.** Turns, spinning, vowels, solving, free spins, bankruptcy,
+4. **The screen** (done). The board, letters, hostess, wheel and score
+   table, drawn natively and compared pixel by pixel with the original's
+   memory: text too, with our letters in its ROM's place. The data viewer
+   has a page of it at work.
+5. **The rules** (next). Turns, spinning, vowels, solving, free spins, bankruptcy,
    scores and the computer's players, kept apart from the drawing so they
    can be tested without the game's files. `random::msvcRand` already
    gives the same numbers as the game's generator (`0x9c23`).
@@ -73,10 +74,6 @@ All agreed on 2026-12-25, with the plan.
 
 ### Risks
 
-- **Matching the drawing exactly.** The board's arches are ellipses and
-  fills from the graphics library, whose rounding has to be worked out from
-  its code. Comparing with the original's memory will show any
-  difference.
 - **Other releases.** The addresses hold for this `MENU.EXE` only. Another
   build would be found as an unknown release, and couldn't be played until
   its own addresses are added.

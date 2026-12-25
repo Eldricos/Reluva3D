@@ -5,6 +5,11 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## By choice
 
+- **The letters** are Reluva's own, in the style of a PC's
+  ([pc-font.md](../../common/graphics/pc-font.md)): the original shows those
+  in the PC's ROM.
+- **Drawing takes no time.** The original draws as fast as its PC can, visibly
+  slowly on one of 1987; every wait it times is kept.
 - **`CLIST.DAT`** written by Reluva has zeros where the original leaves
   pieces of older names ([clist.md](formats/clist.md)). Neither reads them.
 

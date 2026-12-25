@@ -1,6 +1,6 @@
 # Wheel of Fortune: the screen
 
-> **Status:** not started · **Checked against:** pictures of the running original, and the code · **Confidence:** from the code unless marked
+> **Status:** partial · **Checked against:** the running original's screen memory, pixel by pixel, and the code · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -13,8 +13,7 @@ Places are in pixels from the top left. Times are in ticks, 64 to a second.
 
 ### Colours
 
-The CGA's mode 4, with its palette 0 in the bright colours (`0x13c9`)
-*(confirmed)*:
+The CGA's mode 4, with its palette 0 in the bright colours (`0x13c9`):
 
 | Number | Colour |
 |---|---|
@@ -30,56 +29,140 @@ text at the same 320x200)*.
 ### Letters
 
 - They're drawn dot by dot from the PC's own 8x8 letters, at `F000:FA6E` in
-  its BIOS (`0x843c`). They aren't in the game's files *(confirmed: none
-  show without them)*.
-- The place given for a letter is its left column and its last row
-  *(inferred)*.
+  its BIOS (`0x843c`). They aren't in the game's files: none show without
+  them.
+- The place given for a letter is its left column and the row its capitals
+  stand on, the seventh of its eight.
+- Each letter is 8 pixels from the last. After a space it's 6 in most
+  texts, and 8 in the rest (`0x4ec2`).
 
 ### The board
 
 `0x1003`:
 
 - 4 rows of 13 squares, 16 pixels apart across and 15 down, the first at
-  (56, 28), each 12x12 inside.
-- An empty square has 15 dots at random places, the same in every one. One with a
-  letter still hidden is light red; once shown it's yellow with a black
-  letter.
-- Two overlapping yellow ovals frame it, drawn by the graphics library.
+  (56, 28), each 13x13 with its edge.
+- An empty square is a green edge with 14 green dots inside. Their places
+  are random, the column then the row, each 2 to 10; the same in every
+  square. It's laid over the ovals by OR, so the ones that reach them are
+  mixed with yellow.
+- One with a letter still hidden is light red with a yellow edge; once shown
+  it's yellow with a black letter, 3 in and 9 down. `-` and `'` are shown
+  from the start.
+- Two rings frame it, about (99, 56) and (217, 56): a yellow oval 68 pixels
+  to each side, and in it a black one of 48. Black joins them inside, 93x62
+  at (106, 26). Under them are a yellow band, from row 97 to 101, and black
+  to the foot.
+- `ROUND` and its number are at the top left, in the three rounds alone.
 - The letters not yet called are in a line under it, from A at (1, 110), 8
   apart, with the category at (220, 110). A letter called is blacked out.
 
+### Ovals
+
+The graphics library's (`0x7e73`), round on a 4:3 screen. In whole
+numbers, in thousandths of a pixel:
+
+1. From the widest row out, a row at a time. After each, the row's number
+   times 1,500 is divided by its half width, as a whole number, and taken off
+   the width. The next row's half width is that, rounded to a pixel.
+2. Once the part taken off would be 1,500 or more, a column at a time
+   inwards. After each, the column's number less one, times 666, is divided
+   by the row it's on, and added to the height.
+3. Each pair of rows is filled as far as the first of the columns on it.
+
+1,500 and 666 are the screen's shape, 6 to 4 and 4 to 6 (`0x5b03`).
+
 ### The hostess
 
-Her [pictures](../formats/pictures.md) are placed in steps of 4 pixels
-(`0x283d`). She stands at the board's left, 8 pixels in, or at its right.
+Her [pictures](../formats/pictures.md) are placed in steps of 4 pixels, with
+their top at row 34 (`0x283d`). At the board's left she stands at step 2; at
+its right at step 72, or 66 with an arm out to the board, as that picture
+starts further left. What's behind her is kept from the screen's top 100
+rows.
 
-- **Showing a letter** (`0x1500`): she starts from the side she's on and goes
-  along the columns, each from the top row down. At each place the letter
-  is: the square turns yellow with a ding, and 16 ticks later she walks
-  there, 8 ticks for each 4 pixels. She turns it, the letter shows, and 64
-  ticks after she got there she goes on.
-- Then she walks off on the side she was going to, so she changes sides with
-  each letter that's there.
-- **As the wheel spins** she claps, changing every 16 ticks.
+**Showing letters** (`0x1500` for one called, `0x1cda` for the rest):
 
-### The rest
+1. She goes along the columns away from the side she's on, each from the top
+   row down.
+2. At each place the letter is, the square turns yellow with a ding, and 16
+   ticks later she walks there, 8 ticks for each step. Walking to the right
+   she stops at step 8 and 4 more for each column, to the left at 17 and
+   the same.
+3. She turns to it: 16 ticks from the left, 32 from the right. Then the letter
+   shows, and 64 ticks after she turned she goes on.
+4. She leaves by the nearer side: left from a step below 37, right from
+   any other (`0x274d`). There she faces the front for 8 ticks, then holds an
+   arm out to the board.
+5. After a called letter, there or not, 32 ticks more.
 
-| What | Where |
-|---|---|
-| The wheel | 72x72 at (0, 124) |
-| The wedge at the pointer | 20x75 at (72, 122) |
-| The scores: name, round and total | Rows 10 apart, the first at 147 |
-| Free spins | A figure at the right of the score |
-| Seconds left | Above the scores, at (115, 120) |
-| Messages, two lines at most | A box of 210x19 at (96, 177) |
+In the bonus round, for the player's six letters, the ding comes first and
+the square lights 16 ticks later. The letters left at a round's end
+come without a ding or that wait.
+
+**As the wheel spins** she claps: two pictures of her arms, 21 rows down, in
+turn. They change with the first picture of the wheel after 16 ticks.
+
+### The wheel
+
+- The wheel is 72x72 at (0, 124), and the wedge at the pointer 20x75 at
+  (72, 122). Behind them is a pattern of red and green dots in turn, 94
+  wide, from row 120.
+- **Before a round** it's shown with what's on it in words (`0x3539`):
+  always the first picture, wherever the last spin ended.
+- **A spin** (`0x0bd4`) goes through 72 steps from one of the first 25, at
+  random. Each turns the wheel by one of its 48 pictures, with a tick of
+  sound. The wedge changes with every second one.
+- Step *n* stands for 24^((*n* + 50) / 143) ticks, rounded down
+  (`0x2432`): 3 at first, 14 at the end.
+
+### The scores
+
+`0x1722`. Each player has a row, 9 high and 10 apart, the first at 147:
+
+| What | Where | Colours |
+|---|---|---|
+| Name, and `*` if the computer's | 99 wide, at 96 | Green on red; red on green in their turn |
+| This round | 49 wide, at 196 | Black on yellow |
+| Total | 49 wide, at 246 | Black on green |
+| Free spins | 9 wide, at 297 | Yellow on red; black if none |
+
+Amounts end 4 pixels before their box does, and none is shown for 0. The
+winner's total blinks by turning its colours over.
+
+### Messages and time
+
+- **Messages** are in a yellow box of 211x20 at (96, 177), in one line or
+  two (`0x1a3d`, `0x1a78`). A choice taken there, as `F1` or `Y`, has its
+  colours turned over (`0x2ac4`).
+- **The seconds left** are above the scores, at (115, 120) (`0x2d34`).
+
+### Solving
+
+`0x2e59`: the puzzle as text, over the scores, on green of 199x56 at
+(96, 120). Its letters are 9 apart across and 10 down from (137, 135), with
+`_` for each one hidden. A `*` marks the one to type next; Backspace goes
+back to the one before and empties it (`0x3034`).
+
+### Still to be written up
+
+The title, the players' names, the bonus round's own parts and the
+champions list: each with the phase that builds it
+([PLAN.md](../PLAN.md#phases)).
 
 ## In Reluva
 
-Not done yet. What it needs from the rest of Reluva is there:
-[the colours](../../../common/graphics/cga.md),
-[the letters](../../../common/graphics/pc-font.md), which are Reluva's own
-and so differ from the PC's, and
-[the 4:3 shape](../../../common/graphics/screen-shape.md).
+- `src/engines/wof/game/screen.cpp` draws each part and knows none of the
+  rules. `shapes.cpp` has the ovals and the letters, `hostess.cpp` the
+  hostess and what's behind her.
+- What takes time is made as a list of steps, each a picture, its ticks and a
+  sound; `steps.cpp` plays one by the clock. So the same drawing serves the
+  game, the data viewer and the tests.
+- Nothing is played with it yet. The data viewer's Screen page shows it at
+  work.
+- The letters are [Reluva's own](../../../common/graphics/pc-font.md), and so
+  differ from the PC's. The colours are
+  [cga.md](../../../common/graphics/cga.md)'s, shown in
+  [the 4:3 shape](../../../common/graphics/screen-shape.md).
 
 ## Sources and checks
 
@@ -88,11 +171,17 @@ and so differ from the PC's, and
   [Color Graphics Adapter](https://en.wikipedia.org/wiki/Color_Graphics_Adapter),
   read December 2026, which gives 1:1.2 for the 40-column text mode's
   320x200.
-- **How it was checked:** pictures of a whole game in the original, run by
-  `tools/wof-re/pc.py`, show the board, the hostess and the rest as said.
-  Its letters there were from another font.
+- **How it was checked:** `tools/wof-re/screens.py` recorded ten runs of the
+  original, with Reluva's letters in the PC's ROM's place: a whole game by
+  three people, and nine parts of games. For each of its drawing functions
+  it kept what it was given, and every screen until it ended.
+  `reluva-tool wof screens` had Reluva draw the same: of 11,125 screens, in
+  1,820 drawings, none has a pixel that differs.
+- **The times** are the same to a tick, for each screen and for each whole
+  walk or spin.
+- **What the runs didn't show:** a player with more than one free spin, and
+  the bonus round's six letters more than once.
 
 ## Open questions
 
-- How the graphics library rounds the ovals and their filling. It's to be
-  worked out when they're drawn, and compared with the original's memory.
+None.

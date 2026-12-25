@@ -46,18 +46,18 @@ size. The sizes and offsets are in the program, at `0x456` in its data
 
 | Pictures | Pixels | What |
 |---|---|---|
-| 0 | 24x63 | Turning at the board's right |
+| 0 | 24x63 | Facing the front at the board's right, her arms down |
 | 1, 2 | 24x63 | Walking left |
 | 3 to 6 | 24x63 | Turning a letter in each of the four rows, from the right |
-| 7, 8 | 24x21 | Clapping at the right: her middle only |
-| 9 | 24x63 | Turning at the board's left |
+| 7, 8 | 24x21 | Clapping at the right: her middle only, with her hands together and apart |
+| 9 | 24x63 | Facing the front at the board's left |
 | 10, 11 | 24x63 | Walking right |
 | 12 to 15 | 24x63 | Turning a letter in each row, from the left |
 | 16, 17 | 24x21 | Clapping at the left |
-| 18, 19 | 40x63 | Standing at the right, and at the left |
+| 18, 19 | 40x63 | Standing at the right, and at the left, an arm out to the board |
 
-What she's doing in 7, 8, 16 and 17 is *(inferred)* from their being shown
-in turn while the wheel spins.
+The clapping ones are shown in turn while the wheel spins
+([screen.md](../systems/screen.md#the-hostess)).
 
 ## Behaviour
 
@@ -75,7 +75,7 @@ in turn while the wheel spins.
   [cga.md](../../../common/graphics/cga.md)'s code, and draws the hostess
   through her mask. `src/engines/wof/game_data.cpp` sorts them by round and
   number.
-- `reluva-tool wof pictures` saves them, and the data viewer's Wheel,
+- `reluva-tool wof pictures` saves them, and the data viewer's Screen, Wheel,
   Hostess and Champions pages show them.
 
 ## Sources and checks

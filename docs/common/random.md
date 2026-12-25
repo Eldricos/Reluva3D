@@ -44,5 +44,5 @@ right.
 ## Used by
 
 The AGE, AWE, id Tech 3, Unreal, Birth of the Federation, Star Trek:
-Harbinger and Scooby-Doo engines, and DirectMusic. Clue, Star Trek:
+Harbinger, Scooby-Doo and Wheel of Fortune engines, and DirectMusic. Clue, Star Trek:
 Generations and others have generators of their own, the same everywhere too.

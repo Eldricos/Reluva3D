@@ -17,6 +17,8 @@ release*. ShareData's later editions haven't been looked at.
 - The game is recognised, and Verify Game Files checks it.
 - All its files are read, and the [data viewer](#the-data-viewer) shows what
   they hold.
+- The screen it's played on is drawn, the same as the original's to the pixel
+  but for its letters. The data viewer has it with a puzzle to try.
 - Starting it says that it can't be played yet.
 - How the original works is written up, most of it from its code, in
   [formats/](#this-folder) and [systems/](#this-folder). What's next is in
@@ -41,6 +43,7 @@ game's. Tab goes to the next page, Esc leaves.
 
 | Page | What | Keys |
 |---|---|---|
+| Screen | A puzzle on the game's own screen, to see its parts at work; there are no turns, and the scores are made up | A letter: call it; Space: spin; Enter: show the rest; Left/Right: the puzzle; Up/Down: the wheel's round |
 | Wheel | Each round's wheel, the wedge at its pointer, and the program's list of them | Left/Right: turn it; Up/Down: the round; Space: turn it by itself |
 | Hostess | Her 20 pictures, through their masks | Left/Right: the one named; B: what's behind them; M: the masks |
 | Tunes | The tunes and effects, a bar for each note | Up/Down: the tune; Space or Enter: play or stop |
@@ -59,7 +62,7 @@ game's. Tab goes to the next page, Esc leaves.
 | [systems/playing.md](systems/playing.md) | The rules: turns, the wheel, letters, solving, the bonus round; random numbers and keys |
 | [systems/computer-players.md](systems/computer-players.md) | How the computer plays |
 | [systems/champions.md](systems/champions.md) | Who's kept in the champions list |
-| [systems/screen.md](systems/screen.md) | Colours, the board, the hostess, and where the rest goes |
+| [systems/screen.md](systems/screen.md) | Colours, letters, the board, the hostess, the wheel, the scores and messages |
 | [systems/sound.md](systems/sound.md) | The tunes, the effects and the timer |
 | [research/](research/README.md) | The program's functions, by address |
 | [PLAN.md](PLAN.md) | The phases to build it, and what was decided |
@@ -75,6 +78,7 @@ game's. Tab goes to the next page, Esc leaves.
 | `wof.cpp` | The `MetaEngine`: recognising the game, checking its files |
 | `game_data.cpp` | Everything read from the game's folder |
 | `formats/` | The readers: the program, the pictures, the puzzles, the champions |
+| `game/` | The game's screen: the board, the hostess, the wheel, the scores and messages |
 | `pages/` | The data viewer's pages |
 | `metadata/` | The game's details, for the launcher |
 | `tools/` | `reluva-tool wof` commands (`reluva-tool help wof` lists them) |

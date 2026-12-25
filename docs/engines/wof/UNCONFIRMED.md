@@ -25,10 +25,7 @@ None.
 
 ## Inferred
 
-- **That the hostess claps** while the wheel spins: two pictures shown in
-  turn ([pictures.md](formats/pictures.md#girldat)).
-- **That a letter's place is its last row**
-  ([screen.md](systems/screen.md#letters)).
+None.
 
 ## Guessed
 
@@ -36,4 +33,6 @@ None.
 
 ## Settled
 
-None yet.
+- **The hostess claps** while the wheel spins, and **a letter's place is the
+  row its capitals stand on**: compared with the original's screen, December
+  2026 ([screen.md](systems/screen.md#sources-and-checks)).
