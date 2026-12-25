@@ -33,11 +33,12 @@ Each phase ends with something that runs, is tested and is committed.
    Content for the mission movies, and the readme; these pages
    ([systems/game-files.md](systems/game-files.md),
    [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md),
-   [UNCONFIRMED.md](UNCONFIRMED.md), [TESTING.md](TESTING.md)). Still to
-   come: the research notes, how the facts were found
-   ([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md)) and the survey
-   scripts. Done when Add Game finds an install, Import copies it, Verify
-   names a missing file, and every check of the repository passes.
+   [UNCONFIRMED.md](UNCONFIRMED.md), [TESTING.md](TESTING.md)); the survey
+   scripts ([tools/nightfire-re/](../../../tools/nightfire-re/README.md)).
+   Still to come: the research notes and how the facts were found
+   ([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md)). Done when Add Game
+   finds an install, Import copies it, Verify names a missing file, and
+   every check of the repository passes.
 2. **The archive** (next): a reader for `bond/assets.007` (names in any
    case, its directory's MD5 checked) with the loose files of `bond/`
    above it, a page for its format, tests on archives made in code (a
