@@ -74,5 +74,6 @@ The order a player meets the rest in is in
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
-| 2026-12-25 | 1.1 | Linux, on a virtual screen | In Reluva's launcher, by sent clicks: Add Game on the game's folder, and on one without a file, which isn't taken; its name, drawn icon and details; Start, which says it can't be played yet; Verify Game Files whole, and with one file away and one changed near its middle, both named. Not by a person |
+| 2026-12-25 | 1.1 | Linux, on a virtual screen | In Reluva's launcher, by sent clicks: Add Game on the game's folder, and on one without a file, which isn't taken; its name, drawn icon and details; Start, which then said it couldn't be played yet; Verify Game Files whole, and with one file away and one changed near its middle, both named. Not by a person |
 | 2026-12-25 | 1.1 | Linux, on a virtual screen | The data viewer, by sent keys: each page shown, moved through and left, and a speaker sound started, with no sound output to hear it on. Every picture looked at, as `carmen extract` writes them. Not by a person |
+| 2026-12-25 | 1.1 | Linux, on a virtual screen | The game started from the launcher, by sent clicks and keys: the title to its name, the hall, a ride to the lobby and the lab by mouse and to the lounge by arrow key, Tab, the street door with No and then Yes, and back to the launcher; Game Controls' list. Not with a controller, and not by a person |
