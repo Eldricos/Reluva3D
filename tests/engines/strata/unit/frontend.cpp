@@ -426,6 +426,42 @@ void testMouseIntoPause(const std::filesystem::path &tmp) {
     CHECK(sameWay(world.player().angle, again));
 }
 
+// Walking and turning with the keys, paused late in a tick and resumed: the view goes on from where the pause held
+// it, not back towards the last tick's start.
+void testResumeFromPause(const std::filesystem::path &tmp) {
+    Run r(tmp, 144, false);
+    r.game->update(r.sys.getMillis());
+    r.key(EventType::kKeyDown, key::kUp);
+    r.key(EventType::kKeyDown, key::kLeft);
+    r.frames(500);
+    World &world = *r.game->world();
+    world.god = true;
+    untilTick(r);
+    r.sys.delayMillis(14); // nearly the next tick
+    r.game->update(r.sys.getMillis());
+    const Vec2 along = world.player().pos - world.player().prevPos;
+    CHECK(length(along) > 1);
+    const Camera before = r.game->camera();
+    r.key(EventType::kKeyDown, key::kEscape);
+    r.sys.delayMillis(7);
+    r.game->update(r.sys.getMillis());
+    CHECK(!r.game->playing());
+    r.key(EventType::kKeyUp, key::kEscape);
+    r.sys.delayMillis(7);
+    r.game->update(r.sys.getMillis());
+    r.key(EventType::kKeyDown, key::kEscape);
+    r.sys.delayMillis(7);
+    r.game->update(r.sys.getMillis());
+    r.key(EventType::kKeyUp, key::kEscape);
+    CHECK(sameWay(r.game->camera().angle, before.angle));
+    r.sys.delayMillis(7);
+    r.game->update(r.sys.getMillis());
+    CHECK(r.game->playing());
+    const Camera resumed = r.game->camera();
+    CHECK(dot(resumed.pos - before.pos, along) >= 0);
+    CHECK(wrapAngle(resumed.angle - before.angle) >= 0);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -440,4 +476,5 @@ static const reluva::test::Suite
                {"mouse through teleport", [](const std::filesystem::path &tmp) { testMouseThroughTeleport(tmp); }},
                {"mouse look from top", [](const std::filesystem::path &tmp) { testMouseLookFromTop(tmp); }},
                {"mouse into pause", [](const std::filesystem::path &tmp) { testMouseIntoPause(tmp); }},
+               {"resume from pause", [](const std::filesystem::path &tmp) { testResumeFromPause(tmp); }},
            });

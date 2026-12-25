@@ -115,8 +115,8 @@ void Game::update(uint64_t millis) {
     _input.controller(0, _sys.readGamepad(0, pad) ? &pad : nullptr);
 
     if (!_menus.empty()) {
-        // The world holds still under a menu.
-        _ticksDue = 0;
+        // The world holds still under a menu, and the time towards its next tick with it: a view drawn so far
+        // between ticks goes on from there, not back to the last tick's start.
         Sound s = Sound::kNone;
         if (pressed("menu_up") && _menus.move(-1))
             s = Sound::kMenu;

@@ -70,7 +70,9 @@ clock, so what rides a lift stays on it. The angle goes the short way
 round, past west as anywhere else. The eye moves as a whole, not only
 the feet under it, so its bob and its easing back after a step or a
 landing are smooth too. A plane that something moves at once within a
-tick is drawn moving over that tick.
+tick is drawn moving over that tick. A menu holds that clock still with
+the world, so on resuming the view goes on from where the menu stopped
+it, not back towards the last tick's start.
 
 The mouse is the one exception to that clock: it turns the view, and
 looks up and down, as it moves, not a tick later. Its motion that no
