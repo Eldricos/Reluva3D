@@ -16,7 +16,7 @@ files):
 | `cluemd.unit.pictures` | The screens, the cards, the figures with each suspect's colours, and the font, for EGA and CGA; files too short, and lines too long |
 | `cluemd.unit.program_data` | The text, the menus, the board, its small pictures and the pointers found in a made-up program, EGA's and CGA's; and programs with a wrong byte, refused or read but never crashing |
 | `cluemd.unit.saves` | A saved game's layout, there and back, and with each byte changed: refused or read, but never crashing; names, the folder and what else may be in it; the box to choose from; and each part of a turn gone on with |
-| `cluemd.unit.screens` | The alerts, their layout and every way to answer them; the menus and what each command does, by its own key too; the pointer; players chosen and names typed, with keys bound to the pointer too |
+| `cluemd.unit.screens` | The alerts, their layout and every way to answer them; the menus and what each command does, by its own key too; the pointer; the button held as the window loses the focus; players chosen and names typed, with keys bound to the pointer too; and waits that take as long at 100, 60 and 30 pictures a second |
 | `cluemd.unit.turns` | Turns on the screen: moving, suggesting, replying by hand, nobody answering, snooping, accusing rightly and wrongly, the notes and the cards, by keys of their own too, stopping behind somebody, computer players' turns between people's, and the dice on CGA |
 
 ### The basic engine test
@@ -49,7 +49,8 @@ RELUVA_CLUEMD=/path/to/clue ctest --test-dir build -R '^cluemd\.gamedata' --outp
 ### What the automated checks don't cover
 
 - The windows: how the game's entry, icon and details look in the launcher,
-  and how the game and the viewer's pages do on a screen.
+  how its settings and Game Controls do there, and how the game and the
+  viewer's pages do on a screen.
 - A real controller.
 
 ### Against the original
@@ -83,6 +84,8 @@ reluva-tool cluemd games /path/to/clue 1000 1113330000 fast levels
       game is offered for it.
 - [ ] Verify Game Files says that nothing is wrong.
 - [ ] Rename `CARDS.EGA`: Verify Game Files names it.
+- [ ] Move the folder elsewhere: the game's entry is grey, and *Locate Game*
+      brings it back with its settings.
 - [ ] Open the folder in `reluva-viewer`: Tab goes through six pages, and
       each does what its bottom line says. A click on the Board page chooses
       the place there.
@@ -110,11 +113,21 @@ reluva-tool cluemd games /path/to/clue 1000 1113330000 fast levels
       title on.
 - [ ] In a window of 4 by 3 the picture fills it. Set *Picture Shape* to square
       pixels in the launcher: it has borders above and below.
-- [ ] File → Quit goes back to the launcher.
+- [ ] File → Quit goes back to the launcher, which then shows when and how long
+      the game was played.
 - [ ] Switch to another window during the title: it's paused until you're
       back.
+- [ ] Turn *Manual Pause* on in the launcher. Pause/Break stops a walk halfway,
+      and again lets it go on from there. Hold the button on a menu's title,
+      pause, let go: no menu opens. Paused, the window can be closed.
+- [ ] Give *Show Notes* a key in Game Controls, *Accuse* another, and *Save Game* a
+      mouse button or the wheel. Each works on the board, and does nothing
+      while the Play menu is grey, or over an alert.
+- [ ] Set *Maximum FPS* to 30, then to none: a walk into a room takes as long.
+- [ ] *Reset Settings*: every option of the game's is as it was at first.
 - [ ] With a controller: move the pointer, open a menu, choose a name to type
-      and leave it, all without the mouse and the keyboard.
+      and leave it, see the notes and the cards, all without the mouse and
+      the keyboard.
 
 ## Last checked
 
@@ -126,3 +139,4 @@ reluva-tool cluemd games /path/to/clue 1000 1113330000 fast levels
 | 2026-12-25 | English | Linux, without a window | 16 games for three people, beside the original in DOSBox ([playing.md](systems/playing.md#sources-and-checks)); and 24 games of random clicks and keys with the compiler's memory checks, nothing found. Also in its window, on a virtual screen: a turn with the walk into a room, a suggestion and the notes, and *Quit*. Not checked: a whole game by hand, and *Random Numbers* chosen in the launcher |
 | 2026-12-25 | English | Linux, without a window | 7 games with computer players, beside the original in DOSBox, and 800 whole ones beside its code ([computers.md](systems/computers.md#sources-and-checks)); 13,800 more by `reluva-tool cluemd games`; and 24 games of random clicks and keys with the compiler's memory checks, nothing found. Also in its window, on a virtual screen: some turns with two computer players, and *Quit*. Not checked: a whole game by hand, and *Computer Players' Levels* chosen in the launcher |
 | 2026-12-25 | English | Linux, without a window | Saved games beside the original in DOSBox ([saves.md](formats/saves.md#sources-and-checks)); the notes and the history beside its code ([printing.md](systems/printing.md#sources-and-checks)); 35 screens beside the CGA program ([interface.md](systems/interface.md#sources-and-checks)); and 27 games of random clicks and keys with the compiler's memory checks, half of them on CGA, saving, loading and printing too: nothing found. Also in its window, on a virtual screen, once 4:3 on EGA and once with square pixels on CGA: a turn, a game saved, loaded, and *Quit*. Not checked: the bell heard, a whole game by hand, and *Graphics* and *Picture Shape* chosen in the launcher |
+| 2026-12-25 | English | Linux, in the launcher on a virtual screen, by an AI tool | All of the list above but the controller. Adding the game was with a stand-in for the system's folder picker. A walk of 7 steps and into the room took 6.4 seconds at 30, 60 and as many pictures a second as it could. Three whole games: one between three people, with a snoop, a secret passage, a wrong accusation and a right one; one where all three accused wrongly; and one that a computer player won after 36 suggestions. Also, without a window, 12 games of random clicks, keys, menu commands by key and changes of focus, at three frame rates, with the compiler's memory checks: nothing found. Not checked: a real screen, a real controller, the bell heard, 100 pictures a second, and a whole game played by a person |

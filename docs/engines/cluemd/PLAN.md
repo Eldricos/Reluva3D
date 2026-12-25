@@ -78,10 +78,11 @@ commit or more on `engine/cluemd-new-engine`.
    - The CGA look, as an option (done, [interface.md](systems/interface.md#cga)).
    - The picture as tall as a monitor of the time showed it, or with square
      pixels, as an option (done).
-7. **The launcher, and a playthrough** (next).
-   - Whatever is left of [its checklist](#the-launcher), the basic engine
-     test and the game-files test in full.
-   - A game by hand to each ending, recorded in the game's testing page.
+7. **The launcher, and a playthrough** (done).
+   - The rest of [its checklist](#the-launcher): manual pause, a limit to the
+     frame rate, and the menus' commands in Game Controls.
+   - Whole games in the launcher, to each ending
+     ([TESTING.md](TESTING.md#last-checked)).
 
 ### How it's checked
 
@@ -113,7 +114,8 @@ The scripts and what they need stay outside Reluva; players need neither.
 | Documents | None in this copy |
 | Players | One set of controls: people take turns |
 | Continue Game | Done: from any saved game |
-| Manual pause, frame rate | Both expected, as the game is timed by its clock; offered once checked |
+| Manual pause | Done: everywhere, as all the game's waits are by its clock, which stops |
+| Frame rate | Done: 30 to 100 a second. It draws no more than 100, and takes as long at any |
 
 ## Decisions
 

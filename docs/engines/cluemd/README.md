@@ -41,7 +41,8 @@ which this doesn't run.
 - It can look as it did on EGA, or on CGA
   ([interface.md](systems/interface.md#cga)), and is as tall as a monitor of
   the time showed it.
-- What comes next: [PLAN.md](PLAN.md).
+- Everything in its [plan](PLAN.md) is done. What nobody has tried yet, such
+  as a real controller: [TESTING.md](TESTING.md#last-checked).
 
 ## Using it
 
@@ -58,9 +59,9 @@ installed to (`\CLUE`), or the floppies' files copied into one folder.
 - **To play:** choose who plays by clicks under each suspect's card, a person
   or *Comp 1* to *3*, then *[ Start ]*. Click each step of the way, then the dice to walk it. The Play
   menu has the notes, the cards and *Accuse*.
-- **To save:** File → Save Game. Click the name to type another, so as to
-  have more than one. One from the original, copied into the game's folder
-  under Reluva's saved games, is listed with the rest.
+- **To save:** File → Save Game. To have more than one, click the name, rub it
+  out with Backspace and type another. One from the original, copied into the
+  game's folder under Reluva's saved games, is listed with the rest.
 - **To print:** Options → Print Note, or Print Game. The files are in `printed`,
   in the folder that *Open Save Folder* opens.
 - **Graphics,** in the game's options: EGA's 16 colours, or the game's other
@@ -76,6 +77,8 @@ installed to (`\CLUE`), or the floppies' files copied into one folder.
   pointer, and for *Show Notes*, *Show Cards*, *Accuse*, *Save Game* and
   *Load Game* without their menus. A controller's upper and left face
   buttons show the notes and the cards to start with.
+- **To pause:** Pause/Break, anywhere in the game, with *Manual Pause* on in its
+  settings in the launcher.
 - **To see its files,** run `reluva-viewer` on the folder. Tab goes to the
   next page, Escape leaves, and each page lists its own keys.
 - **No manual** came with the copy looked at, so none is offered.

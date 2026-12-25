@@ -1,7 +1,6 @@
 # Clue: Master Detective: unconfirmed items
 
-What Reluva does that hasn't been checked against the running original. What's
-not sure about the parts Reluva doesn't do yet is marked on their own pages.
+What Reluva does that hasn't been checked against the running original.
 
 ## Read from the code, not seen running
 
