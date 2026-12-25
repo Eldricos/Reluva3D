@@ -5,10 +5,9 @@
 // wheel, the hostess, the tunes, the puzzles and the champions. Tab goes to
 // the next page, Esc leaves; each page's file has its other keys.
 
-#include "audio/mixer.h"
-#include "common/settings.h"
 #include "common/system.h"
 #include "engines/viewer.h"
+#include "engines/wof/output.h"
 #include "engines/wof/pages/pages.h"
 #include "graphics/cga.h"
 #include "graphics/pc_font.h"
@@ -46,22 +45,11 @@ public:
     Error run() override {
         if (Error e = _data.open(_target.path))
             return e;
-        _sys.setScreenShape(cga::kShapeWidth, cga::kShapeHeight);
-        if (Error e = _sys.initGraphics(cga::kWidth, cga::kHeight, PixelFormat::kCLUT8))
+        wof::Output output(_sys, _target.settings);
+        if (Error e = output.open())
             return e;
-        const auto palette = cga::palette(cga::ColorSet::kGreenRedBrown, true);
-        _sys.setPalette(palette.data(), 0, int(palette.size()));
         _screen.create(cga::kWidth, cga::kHeight, PixelFormat::kCLUT8);
-
-        audio::Mixer mixer(_sys.audioRate());
-        mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
-        const auto speaker = std::make_shared<audio::PCSpeaker>();
-        mixer.playOutput(speaker, audio::SoundType::kEffects);
-        const bool audioOut = !audio::startMixerOutput(_sys, mixer);
-        const Error result = show(*speaker);
-        if (audioOut)
-            _sys.stopAudio();
-        return result;
+        return show(output.speaker());
     }
 
 private:

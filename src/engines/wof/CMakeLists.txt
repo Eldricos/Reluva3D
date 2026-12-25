@@ -8,6 +8,7 @@ reluva_add_engine(wof
     SOURCES
         wof.cpp
         game_data.cpp
+        output.cpp
         formats/champions.cpp
         formats/pictures.cpp
         formats/program.cpp
