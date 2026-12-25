@@ -30,6 +30,8 @@ Thumbs.db
 
 # Local config and game data (never commit game files)
 *.ini
+# ...but the launcher's details of each game are the repository's own
+!/src/engines/*/metadata/*.ini
 games/
 # ...but an engine's docs keep a folder per game (docs/README.md)
 !/docs/engines/*/games/
