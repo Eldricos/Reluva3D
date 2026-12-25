@@ -51,6 +51,7 @@ reluva_add_engine_tools(testdrive
         tools/driving.cpp
         tools/files.cpp
         tools/playing.cpp
+        tools/screens.cpp
         tools/viewer.cpp)
 
 # Its tests (tests/engines/testdrive/), in reluva-tests: the unit tests by

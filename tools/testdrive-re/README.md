@@ -1,9 +1,10 @@
 # Test Drive reverse-engineering tools
 
-The working tools that compare Reluva's driving and its pictures with the
-original's, kept so that
-[driving.md](../../docs/engines/testdrive/systems/driving.md) and
-[road-drawing.md](../../docs/engines/testdrive/systems/road-drawing.md) can be
+The working tools that compare Reluva's driving, its pictures and the
+screens around it with the original's, kept so that
+[driving.md](../../docs/engines/testdrive/systems/driving.md),
+[road-drawing.md](../../docs/engines/testdrive/systems/road-drawing.md) and
+[screens.md](../../docs/engines/testdrive/systems/screens.md) can be
 checked again. How they were used:
 [REVERSE_ENGINEERING.md](../../docs/engines/testdrive/REVERSE_ENGINEERING.md#the-driving-compared).
 
@@ -16,7 +17,8 @@ the repository.
 
 - Python 3 with `unicorn` (`pip install unicorn`).
 - The game's folder, `TDEGA.EXE`, `CARS.TXT` and the cars' `.BIN` files in
-  it, and for the pictures the cars' and the road's `.PES`.
+  it; for the pictures the cars' and the road's `.PES`, and for the screens
+  all of it.
 - `reluva-tool`, built.
 - Run the Python with `-I`.
 
@@ -27,6 +29,9 @@ the repository.
 | `original.py` | `TDEGA.EXE` unpacked and loaded into Unicorn: a stage set up by its own code, then its driving's tick (`0x3b1f`) called over and over, its keyboard answered for; and with `Screen`, its drawing once after each step, on plain memory or on a made-up EGA. `compare.py` builds on it. |
 | `compare.py <reluva-tool> <game folder> <script>...` | Drives by scripts in both, and compares every number after every step. |
 | `compare.py <reluva-tool> <game folder> -random <how many> [seed]` | Puts both in made-up states instead, and takes a few steps from each. |
+| `whole.py` | The whole program run from its own start but for its driving, with a little of DOS, the keys and the made-up EGA under it. `screens.py` builds on it. |
+| `screens.py <reluva-tool> <game folder> -random <how many> [seed]` | Has a made-up player go through the screens in both, for 400 seconds each time, and compares every picture and the tick it comes at, the drives that are started and the scores that are written. |
+| `screens.py <reluva-tool> <game folder> <script>...` | The same by scripts. |
 | `compare.py -pictures ...` | Either, and compares the whole screen after every step too; `-ega` in its place does it on the made-up EGA. |
 
 For example, from the repository's root, every car over every stage:
@@ -42,3 +47,9 @@ says only which numbers differ, or that the picture does, and at which line
 of the script. `reluva-tool testdrive drive` prints Reluva's numbers at every
 line, and `drive-picture` writes its screen at one. What a
 script can say is at `follow` in `src/engines/testdrive/tools/driving.cpp`.
+
+One of `screens.py`'s runs takes about 10 seconds. It says which picture
+differs first and at which tick, leaves that run's script in the system's
+temporary folder, and names at the end the original's code that was never
+reached. `reluva-tool testdrive screens` follows such a script, and writes
+its pictures.
