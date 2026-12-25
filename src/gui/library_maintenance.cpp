@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "gui/library_maintenance.h"
+#include "common/fs.h"
 #include "common/stream.h"
 #include "common/text.h"
 #include "common/winwrite.h"
@@ -430,22 +431,7 @@ Error openUrlFor(const fs::path &path) {
     const auto absolute = fs::absolute(path, ec);
     if (ec)
         return failure("Cannot resolve path", path, ec);
-    const auto utf8 = absolute.generic_u8string();
-    std::string url = "file://";
-    if (!utf8.empty() && utf8.front() != '/')
-        url += '/';
-    constexpr char kHex[] = "0123456789ABCDEF";
-    for (unsigned char c : utf8) {
-        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '/' || c == ':' ||
-            c == '-' || c == '_' || c == '.' || c == '~')
-            url += static_cast<char>(c);
-        else {
-            url += '%';
-            url += kHex[c >> 4];
-            url += kHex[c & 15];
-        }
-    }
-    return SDL_OpenURL(url.c_str()) ? Error::success() : Error::fail(SDL_GetError());
+    return SDL_OpenURL(reluva::fs::fileUrl(absolute).c_str()) ? Error::success() : Error::fail(SDL_GetError());
 }
 
 } // namespace

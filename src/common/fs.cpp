@@ -158,4 +158,34 @@ std::optional<std::string> md5File(const stdfs::path &file, uint64_t maxBytes) {
     return md5.hexDigest();
 }
 
+stdfs::path fromUtf8(std::string_view utf8) {
+    return stdfs::path(std::u8string(utf8.begin(), utf8.end()));
+}
+
+std::string toUtf8(const stdfs::path &path) {
+    const std::u8string u = path.u8string();
+    return std::string(u.begin(), u.end());
+}
+
+std::string fileUrl(const stdfs::path &path) {
+    const std::u8string utf8 = path.generic_u8string();
+    std::string url = "file://";
+    if (!utf8.empty() && utf8.front() != u8'/') // a Windows drive
+        url += '/';
+    constexpr std::string_view kPlain = "/:-_.~";
+    constexpr char kHex[] = "0123456789ABCDEF";
+    for (const char8_t byte : utf8) {
+        const char c = char(byte);
+        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+            kPlain.find(c) != std::string_view::npos) {
+            url += c;
+        } else {
+            url += '%';
+            url += kHex[uint8_t(byte) >> 4];
+            url += kHex[uint8_t(byte) & 15];
+        }
+    }
+    return url;
+}
+
 } // namespace reluva::fs

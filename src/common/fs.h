@@ -59,4 +59,16 @@ std::string normalizeDosPath(std::string_view path);
  */
 std::optional<std::string> md5File(const stdfs::path &file, uint64_t maxBytes);
 
+/**
+ * A path from UTF-8 text, and as it: a name keeps its characters whatever
+ * the system's code page, as a path's plain strings don't on Windows.
+ */
+///@{
+stdfs::path fromUtf8(std::string_view utf8);
+std::string toUtf8(const stdfs::path &path);
+///@}
+
+/** An absolute path as a "file://" URL, for the program the system opens it with. */
+std::string fileUrl(const stdfs::path &path);
+
 } // namespace reluva::fs

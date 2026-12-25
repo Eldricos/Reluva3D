@@ -119,6 +119,14 @@ static void testFsAndDetection(const std::filesystem::path &tmp) {
     CHECK(!fs::findFile(tmp, "data/missing.dat"));
     CHECK(fs::md5File(*found, kDetectionHashBytes) == "900150983cd24fb0d6963f7d28e17f72");
 
+    // A name in Cyrillic and with a space, as text, as a file and as a link.
+    const std::string name = "\xd0\x9d\xd0\xbe\xd1\x87\xd1\x8c 1.mid";
+    { std::ofstream(tmp / fs::fromUtf8(name)) << "abc"; }
+    CHECK(fs::findFile(tmp, name) && fs::toUtf8(fs::fromUtf8(name)) == name);
+    CHECK(fs::fileUrl(fs::fromUtf8("/a/" + name)) == "file:///a/%D0%9D%D0%BE%D1%87%D1%8C%201.mid");
+    CHECK(fs::fileUrl("/a-b_c.d~e") == "file:///a-b_c.d~e");
+    CHECK(fs::fileUrl("C:/games") == "file:///C:/games");
+
     std::vector<GameVariant> table = {
         {"good", "Good", "en", "windows", {{"DATA/game.dat", "900150983cd24fb0d6963f7d28e17f72", 3}}},
         {"badsize", "Bad size", "en", "windows", {{"data/game.dat", "", 4}}},
