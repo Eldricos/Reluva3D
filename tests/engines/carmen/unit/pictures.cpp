@@ -38,7 +38,7 @@ void testPackings() {
             CHECK(readPicture(std::span(same[i]).first(size), read));
         test::eachDamaged(same[i], 2000, [](const std::vector<uint8_t> &damaged) {
             Picture any;
-            readPicture(damaged, any);
+            (void)readPicture(damaged, any); // either will do, as long as it ends
         });
     }
 

@@ -105,7 +105,7 @@ void testDamage() {
                           if (!readSpeakerSound(damaged, speaker))
                               playOnSpeaker(speaker, 8000);
                           DigitisedSound digitised;
-                          readDigitisedSound(damaged, digitised);
+                          (void)readDigitisedSound(damaged, digitised); // either will do, as long as it ends
                       });
 }
 

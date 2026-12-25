@@ -114,7 +114,7 @@ void testTrouble(const std::filesystem::path &tmp) {
     // Where a folder can't be made, they're there till the game ends.
     writeFile(tmp / "file", {0});
     Agency nowhere(tmp / "file" / "saves");
-    nowhere.open();
+    CHECK(!nowhere.open());
     CHECK(nowhere.hire({"Ada", 0, 0, 0}) && nowhere.find("ada"));
     // With no folder at all, nobody has asked for them to be kept.
     Agency none({});

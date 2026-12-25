@@ -40,7 +40,7 @@ void testContainer() {
     CHECK(read.parse(bad));
     test::eachDamaged(file, 2000, [](const std::vector<uint8_t> &damaged) {
         ResourceFile any;
-        any.parse(damaged);
+        (void)any.parse(damaged); // either will do, as long as it ends
     });
 }
 
