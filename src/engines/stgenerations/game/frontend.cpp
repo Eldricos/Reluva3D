@@ -493,11 +493,19 @@ void Generations::handleMenuEvent(const Event &event) {
         runCampaign();
         break;
     case OptionsMenu::kLoad: {
+        const bool overBridge = _menuOverBridge;
         closeMenu(false);
         Error err = loadGameState(_menu->getSlot());
         if (err) {
             log::warning("%s", err.message.c_str());
-            openMenu(_playingMission);
+            _system->system().showError("The saved game can't be loaded", err.message);
+            // The bridge comes back as a loaded one does, the story where it was.
+            if (overBridge) {
+                _bridge->afterLoad();
+                _bridge->bridgeCommand("showstellar", {});
+                setBridgeMode(true);
+            }
+            openMenu(_playingMission || overBridge);
         }
         break;
     }

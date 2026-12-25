@@ -8,8 +8,8 @@
 
 #include "common/maths.h"
 #include "engines/stgenerations/debug.h"
-#include "common/serializer.h"
 #include "engines/stgenerations/formats/opcodes.h"
+#include "engines/stgenerations/game/savedvalue.h"
 
 namespace reluva::stgenerations {
 
@@ -22,6 +22,8 @@ const double kFixed = 65536.0;
 const int kArraySize = 4096;
 // Most timer firings handled for one timer in one update, after a long pause.
 const int kMaxTimerCatchUp = 4;
+// The most power levels of any kind of item (ATTACH_ITEM_BEHAVIOUR).
+const int kMaxItemLevel = 18;
 
 double fromFixed(int32_t v) {
     return v / kFixed;
@@ -181,6 +183,7 @@ void Mission::runPush(uint32_t ms) {
 }
 
 void Mission::sync(Serializer &s) {
+    const int lastFlat = (int)_level.getSectors().size() - 1;
     _vm->sync(s);
     _level.syncState(s);
     {
@@ -211,7 +214,7 @@ void Mission::sync(Serializer &s) {
         uint16_t id = s.isSaving() ? timer->first : 0;
         Timer t = s.isSaving() ? timer->second : Timer();
         s.syncAsUint16(id);
-        s.syncAsUint32(t.period);
+        syncRange(s, t.period, 1, UINT32_MAX);
         s.syncAsUint32(t.due);
         if (s.isLoading())
             _timers[id] = t;
@@ -220,6 +223,8 @@ void Mission::sync(Serializer &s) {
     }
     s.syncVector(_listeners, [](Serializer &ser, uint16_t &v) { ser.syncAsUint16(v); });
     s.syncVector(_array, [](Serializer &ser, int16_t &v) { ser.syncAsSint16(v); });
+    if (_array.size() != kArraySize)
+        s.fail();
 
     count = (uint32_t)_items.size();
     s.syncAsUint32(count);
@@ -233,10 +238,11 @@ void Mission::sync(Serializer &s) {
         s.syncAsSint16(it.kind);
         s.syncAsSint16(it.b);
         s.syncAsSint16(it.c);
-        s.syncAsSint32(it.charge);
-        s.syncAsSint32(it.maxCharge);
-        s.syncAsSint32(it.level);
-        s.syncAsSint32(it.maxLevel);
+        // The gauge multiplies the charge by its 59 ticks.
+        syncRange(s, it.charge, 0, INT32_MAX / 64);
+        syncRange(s, it.maxCharge, INT16_MIN, UINT16_MAX);
+        syncRange(s, it.level, 0, kMaxItemLevel);
+        syncRange(s, it.maxLevel, 0, kMaxItemLevel);
         s.syncAsSint32(it.setting);
         if (s.isLoading())
             _items[id] = it;
@@ -245,6 +251,8 @@ void Mission::sync(Serializer &s) {
     }
     // Shot damages follow the weapons' power levels.
     s.syncCount((uint32_t)_projectiles->getTypeCount());
+    if (s.err())
+        return;
     for (int type = 0; type < _projectiles->getTypeCount() && !s.err(); type++) {
         int16_t damage = _projectiles->getType(type).damage;
         s.syncAsSint16(damage);
@@ -267,39 +275,32 @@ void Mission::sync(Serializer &s) {
     s.syncAsInt(_transitionSound);
     s.syncAsInt(_transitionVolume);
     s.syncAsInt(_transitionStyle);
-    s.syncAsDouble(_motion.speed);
-    s.syncAsInt(_motion.turnRate);
-    s.syncAsInt(_motion.lookRate);
-    s.syncAsDouble(_motion.accel);
-    s.syncAsInt(_motion.turnAccel);
-    s.syncAsInt(_motion.lookAccel);
-    s.syncAsDouble(_motion.jump);
+    syncWithin(s, _motion.speed);
+    syncRange(s, _motion.turnRate, INT16_MIN, INT16_MAX);
+    syncRange(s, _motion.lookRate, INT16_MIN, INT16_MAX);
+    syncWithin(s, _motion.accel);
+    syncRange(s, _motion.turnAccel, INT16_MIN, INT16_MAX);
+    syncRange(s, _motion.lookAccel, INT16_MIN, INT16_MAX);
+    syncWithin(s, _motion.jump);
     s.syncAsUint16(_controls);
-    s.syncAsDouble(_fallMultiplier);
-    s.syncAsDouble(_fallDivisor);
+    syncWithin(s, _fallMultiplier, INT32_MAX);
+    syncWithin(s, _fallDivisor);
     if (s.version() == 0 || s.version() >= kLowGravitySaveVersion)
         s.syncAsBool(_lowGravity);
     else if (s.isLoading())
         _lowGravity = _walker.getGravity() == 0;
     if (s.version() == 0 || s.version() >= kLowGravitySaveVersion) {
-        uint32_t count = (uint32_t)_safeFlats.size();
-        s.syncAsUint32(count);
         std::vector<uint16_t> ids(_safeFlats.begin(), _safeFlats.end());
-        ids.resize(count);
-        for (uint16_t &id : ids)
-            s.syncAsUint16(id);
+        s.syncVector(ids, [](Serializer &ser, uint16_t &id) { ser.syncAsUint16(id); });
         if (s.isLoading())
             _safeFlats = std::set<uint16_t>(ids.begin(), ids.end());
-        uint32_t pools = (uint32_t)_pools.size();
-        s.syncAsUint32(pools);
-        _pools.resize(pools);
-        for (Pool &pool : _pools) {
-            s.syncAsUint16(pool.below);
-            s.syncAsUint16(pool.above);
-            s.syncAsUint16(pool.bottom);
-        }
+        s.syncVector(_pools, [](Serializer &ser, Pool &pool) {
+            ser.syncAsUint16(pool.below);
+            ser.syncAsUint16(pool.above);
+            ser.syncAsUint16(pool.bottom);
+        });
         s.syncAsInt(_waterState);
-        s.syncAsInt(_passingFlat);
+        syncRange(s, _passingFlat, -1, lastFlat);
         if (s.isLoading()) {
             _flatMark.clear();
             _poolSurface.clear();
@@ -308,33 +309,33 @@ void Mission::sync(Serializer &s) {
         }
     }
     s.syncAsBool(_push.active);
-    s.syncAsDouble(_push.x);
-    s.syncAsDouble(_push.y);
-    s.syncAsDouble(_push.strength);
+    syncWithin(s, _push.x);
+    syncWithin(s, _push.y);
+    syncWithin(s, _push.strength);
     s.syncAsUint32(_push.ramp);
     s.syncAsUint32(_push.hold);
     s.syncAsUint32(_push.end);
     s.syncAsUint32(_push.elapsed);
     s.syncAsBool(_transition.teleport);
     s.syncAsBool(_transition.moved);
-    s.syncAsDouble(_transition.x);
-    s.syncAsDouble(_transition.y);
-    s.syncAsDouble(_transition.z);
+    syncWithin(s, _transition.x);
+    syncWithin(s, _transition.y);
+    syncWithin(s, _transition.z);
     s.syncAsSint16(_transition.heading);
     for (uint8_t &c : _transitionColour)
         s.syncAsByte(c);
-    s.syncAsUint32(_environmentPeriod);
-    s.syncAsUint32(_environmentElapsed);
+    syncRange(s, _environmentPeriod, 0, UINT16_MAX);
+    syncRange(s, _environmentElapsed, 0, UINT16_MAX);
     s.syncAsUint16(_environmentSource);
     s.syncAsUint16(_wornItem);
     s.syncAsUint16(_gaugeItem);
-    s.syncAsInt(_spin);
+    syncRange(s, _spin, INT16_MIN, INT16_MAX);
     s.syncString(_viewOverlay.image);
     s.syncAsInt(_viewOverlay.mode);
     s.syncVector(_outcomes, [](Serializer &ser, int32_t &v) { ser.syncAsSint32(v); });
     s.syncAsUint16(_engaged);
-    s.syncAsDouble(_engagedX);
-    s.syncAsDouble(_engagedY);
+    syncWithin(s, _engagedX);
+    syncWithin(s, _engagedY);
     uint32_t lifts = (uint32_t)_lifts.size();
     s.syncAsUint32(lifts);
     if (s.isLoading())
@@ -345,7 +346,7 @@ void Mission::sync(Serializer &s) {
         Lift l = s.isSaving() ? lift->second : Lift();
         s.syncAsUint16(id);
         s.syncAsUint16(l.flat);
-        s.syncAsInt(l.count);
+        syncRange(s, l.count, 0, (int)std::size(l.heights));
         for (int32_t &h : l.heights)
             s.syncAsSint32(h);
         if (s.isLoading())
@@ -365,11 +366,11 @@ void Mission::sync(Serializer &s) {
     s.syncAsInt(_punch.hitVolume);
     s.syncAsSint16(_health);
     s.syncAsSint16(_maxHealth);
-    s.syncAsInt(_touchedWall);
-    s.syncAsInt(_standingFlat);
-    s.syncAsInt(_billboard);
+    syncRange(s, _touchedWall, -1, (int)_level.getWalls().size() - 1);
+    syncRange(s, _standingFlat, -1, lastFlat);
+    syncRange(s, _billboard, -1, (int)_level.getBillboards().size() - 1);
     s.syncAsUint16(_touchedActor);
-    s.syncAsDouble(_currentYaw);
+    syncWithin(s, _currentYaw, kMostAddedUp);
     uint32_t seed = _random.getSeed();
     s.syncAsUint32(seed);
 
@@ -443,9 +444,8 @@ void Mission::update(uint32_t ms) {
             uint16_t id = flat >= 0 && flats[flat].objectId ? (uint16_t)(flats[flat].objectId | kTypeFlat) : 0;
             if (speed <= 0 || _fallDivisor <= 0 || (id && _safeFlats.count(id)))
                 return;
-            int damage = (int)(speed * _fallMultiplier / _fallDivisor);
-            if (damage > 0)
-                damagePlayer(id, (int16_t)damage, 1);
+            // A script can make it more than the damage's 16 bits hold, or less than none.
+            damagePlayer(id, (int16_t)std::clamp<double>(speed * _fallMultiplier / _fallDivisor, 0, INT16_MAX), 1);
         };
         double landing = _walker.takeLanding();
         hurt(landing, _walker.getLandingFloor());

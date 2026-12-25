@@ -290,6 +290,8 @@ protected:
     void saveSettings();
     /** Runs the story until a mission, combat or the bridge takes over, or the game ends. */
     void runCampaign();
+    /** Saves or loads where the story is: the campaign, and the bridge if there is one. */
+    void syncStory(Serializer &s);
     /** Starts the away mission of a game class (Location::type); false if it isn't installed. */
     bool startCampaignMission(int type);
     /** The campaign's mission is over: on to whatever comes next. */

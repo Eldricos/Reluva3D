@@ -3,10 +3,11 @@
 
 #include "engines/stgenerations/game/campaign.h"
 
+#include <algorithm>
 #include <cstdlib>
 
 #include "engines/stgenerations/debug.h"
-#include "common/serializer.h"
+#include "engines/stgenerations/game/savedvalue.h"
 
 namespace reluva::stgenerations {
 
@@ -394,7 +395,7 @@ void Campaign::sync(Serializer &s) {
     _line = line;
     s.syncAsBool(_running);
     s.syncAsInt(_mission);
-    s.syncAsInt(_combat);
+    syncRange(s, _combat, 0, INT16_MAX);
     s.syncString(_wonSection);
     s.syncString(_lostSection);
     syncSet<int>(s, _flags, syncInt);
@@ -410,8 +411,19 @@ void Campaign::sync(Serializer &s) {
     s.syncAsBool(_clue);
     s.syncString(_onTransport);
     s.syncString(_onTactical);
-    s.syncAsDouble(_deadline);
-    if (s.isLoading() && _running && !_sections.count(_section))
+    syncWithin(s, _deadline, kMostAddedUp);
+    if (!s.isLoading())
+        return;
+    if (_running && !_sections.count(_section))
+        s.fail();
+    // A place in the script is one of its section's lines, or its end.
+    auto isPlace = [this](const std::string &section, int64_t line) {
+        auto it = _sections.find(section);
+        return line >= 0 && line <= (it == _sections.end() ? 0 : (int64_t)it->second.size());
+    };
+    if (!isPlace(_section, (int64_t)_line) ||
+        !std::all_of(_stack.begin(), _stack.end(),
+                     [&](const std::pair<std::string, int> &place) { return isPlace(place.first, place.second); }))
         s.fail();
 }
 
