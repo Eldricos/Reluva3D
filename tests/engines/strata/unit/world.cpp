@@ -505,6 +505,23 @@ void testViewJumps(const std::filesystem::path &) {
     CHECK(loaded.pos == saved.pos && loaded.z == saved.z && sameWay(loaded.angle, saved.angle));
 }
 
+// A tick that takes a mouse turn of more than half a turn, a quick flick: the view, shown turned before the tick,
+// stays turned until the next, not swept round the other way.
+void testViewMouseFlick(const std::filesystem::path &) {
+    Play p({1024}, 0, {thing("player1", 512, 90)});
+    TickInput in;
+    in.turn = 4;
+    p.run(1, in);
+    const MouseView mouse{4, 0, 0, 0};
+    for (const float frac : {0.0f, 0.25f, 0.5f, 0.75f, 1.0f})
+        CHECK(sameWay(playerCamera(*p.world, frac, mouse).angle, p.world->player().angle));
+    // Turned by the keys too, only theirs is eased in.
+    in.turn = 4.05f;
+    p.run(1, in);
+    for (const float frac : {0.0f, 0.5f, 1.0f})
+        CHECK(sameWay(playerCamera(*p.world, frac, mouse).angle, p.world->player().angle - 0.05f * (1 - frac)));
+}
+
 // An opening door is drawn halfway up between ticks, just as the map would be drawn with it there; its height
 // the tick left it to play by; and drawn from where a loaded game had it, not swept to.
 void testPlanesBetweenTicks(const std::filesystem::path &) {
@@ -937,6 +954,7 @@ static const reluva::test::Suite
                {"knockback", [](const std::filesystem::path &tmp) { testKnockback(tmp); }},
                {"view between ticks", [](const std::filesystem::path &tmp) { testViewBetweenTicks(tmp); }},
                {"view jumps", [](const std::filesystem::path &tmp) { testViewJumps(tmp); }},
+               {"view mouse flick", [](const std::filesystem::path &tmp) { testViewMouseFlick(tmp); }},
                {"planes between ticks", [](const std::filesystem::path &tmp) { testPlanesBetweenTicks(tmp); }},
                {"weapons in data", [](const std::filesystem::path &tmp) { testWeaponsInData(tmp); }},
                {"new thing in play", [](const std::filesystem::path &tmp) { testNewThingInPlay(tmp); }},

@@ -18,8 +18,9 @@ Camera playerCamera(const World &world, float frac, const MouseView &mouse) {
     cam.pos = p.prevPos + (p.pos - p.prevPos) * frac;
     // The whole eye between ticks, not the feet alone: its bob and its easing after a step move smoothly too.
     cam.z = ps.prevViewZ + (world.viewZ() - ps.prevViewZ) * frac;
-    // The mouse's motion that the last tick took was already drawn before it did, so only the rest moves on.
-    const float turned = wrapAngle(p.angle - ps.prevAngle) * frac + mouse.tickedTurn * (1 - frac);
+    // The mouse's motion that the last tick took was already drawn before it did, so only the rest moves on, the
+    // short way round: the mouse's own may be more than half a turn.
+    const float turned = mouse.tickedTurn + wrapAngle(p.angle - ps.prevAngle - mouse.tickedTurn) * frac;
     cam.angle = ps.prevAngle + turned + mouse.pendingTurn;
     const float looked = (ps.pitch - ps.prevPitch) * frac + mouse.tickedLook * (1 - frac);
     cam.pitch = std::clamp(ps.prevPitch + looked + mouse.pendingLook, -rules::kMaxPitch, rules::kMaxPitch);
