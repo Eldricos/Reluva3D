@@ -13,23 +13,49 @@ extended. The facts themselves are on their pages, each with its source.
 
 ## Sources
 
-<!-- Which were used, and for what: the game's files (which release), the
-executables (which, and with what tools), the original running
-(recordings, a virtual machine), published write-ups. -->
+- **The game's files:** a copy of the 1987 release that had been played,
+  with three games' puzzles used and two champions. Beside the game's
+  files it had two of its owner's: `A`, a listing of the disk, and
+  `START.BAT`, which runs `MENU.EXE`.
+- **The program running,** on a stand-in for a PC written for this
+  (`tools/wof-re/pc.py`).
+- **No other source code** was used. Published pages gave only the game's
+  publisher, year and kind. One names Softie as its developer; the title
+  screen credits Timely Publications, Inc., which the launcher shows.
 
 ## Methods
 
-<!-- How each source was read, and how the results were checked. -->
+- **The program was unpacked and disassembled** by following its code from
+  its start. Its 86 functions between the C library's were read, and given
+  names of ours
+  ([functions.txt](research/functions.txt)).
+- **The data files were compared with the code that reads them,** every
+  record of them.
+- **It was run with keys from a script.** The stand-in has just enough of
+  DOS, the BIOS, the CGA, the timer and the speaker for this one program.
+  A whole game by three people was played on it, to a won bonus round and
+  a saved champion, and shorter ones with the computer's players.
+- **What it can't show:** text is in another font, as a PC's letters are in
+  its ROM; the speaker is logged, not heard; drawing is as fast as the
+  processor's speed is set, not as a real PC's memory allows.
+- **The puzzle picked first** was found by running a copy with none marked
+  as used, twice, with the clock, the speed and the players changed.
 
 ## The tools
 
 `reluva-tool help wof` lists the engine's commands
 (`src/engines/wof/tools/`).
 
-<!-- A table: command, what it does. Research scripts that aren't part of
-Reluva go in tools/wof-re/, with a README. -->
+| Command | What it does |
+|---|---|
+| `files` | Lists a game folder's files, with their sizes |
+
+The research scripts are in
+[tools/wof-re/](../../../tools/wof-re/README.md): they unpack, disassemble
+and run the program.
 
 ## Working files not included
 
-<!-- What the notes mention but the repository leaves out (disassembly
-dumps, extracted assets), and how to make each again from your own copy. -->
+- **The unpacked program:** `tools/wof-re/program.py` makes it.
+- **Its disassembly:** `tools/wof-re/disasm.py`.
+- **Pictures and logs of it running:** `tools/wof-re/pc.py`.

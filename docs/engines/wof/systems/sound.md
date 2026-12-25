@@ -1,0 +1,52 @@
+# Wheel of Fortune: sound and time
+
+> **Status:** not started · **Checked against:** what the running original told its speaker, and the code · **Confidence:** from the code unless marked
+
+## Overview
+
+Two tunes and three effects on the PC's speaker, one note at a time. The
+timer that plays them also counts the game's time.
+
+## How it works
+
+### The timer
+
+The program sets the PC's timer to a divisor of 18,643 (`0x4b44`)
+*(confirmed)*: 1,193,182 / 18,643, or 64 ticks a second. On each (`0x4cbb`)
+it adds one to a count, which every wait in the game is measured by, and
+goes on with the tune.
+
+It's stopped while files are read as a round starts, and while the players
+are asked for: nothing plays then. As it stops, the program works out the
+time that passed and sets DOS's clock right.
+
+### A tune
+
+Pairs of 16-bit numbers, in the program's data:
+
+1. **The pitch,** as a divisor of 1,193,182 Hz for the speaker's square
+   wave; 0 is silence.
+2. **The length** in ticks. 0 ends the tune, and `0xffff` starts it again.
+
+Only one plays at a time: starting another ends the first.
+
+| Offset | Notes | Ticks | Repeats | What |
+|---|---|---|---|---|
+| `0x0d7e` | 1 | 2 | No | A tick: each step of the wheel, each second of the clock |
+| `0x0d86` | 2 | 7 | No | A ding: a letter found |
+| `0x0d92` | 3 | 34 | No | A turn lost |
+| `0x0da2` | 45 | 542 | Yes | Solved |
+| `0x0e5a` | 77 | 588 | Yes | A third tune. Nothing in the program plays it |
+| `0x0f92` | 122 | 1,610 | Yes | The title |
+
+## In Reluva
+
+Not done yet.
+
+## Sources and checks
+
+- **Where the facts come from:** the program's code and data, at the
+  addresses given.
+- **How it was checked:** what a whole game in the original told the timer
+  and the speaker was logged by `tools/wof-re/pc.py`. It was read, not
+  heard.
