@@ -39,7 +39,7 @@ game, the maze map and the yellow ball, the ruby, the treasury, the
 final clue and the culprit's unmasking: played to its end at the
 easiest, middle and hardest levels. A save loads, back to the
 room it was made in ([systems/running.md](systems/running.md)). A wrong accusation
-has been tried too. Ewan and the jester have been the culprit; the other three not yet. The plan is in [PLAN.md](PLAN.md).
+has been tried too. Ewan, the jester and Brad have each been the culprit; Maria and the wizard not yet. The plan is in [PLAN.md](PLAN.md).
 
 ## Using it
 

@@ -25,7 +25,7 @@ Each phase ends with something that runs, is tested and is committed.
    solved, and a save loads. Its sound is recorded, checked against
    the game's files, and sounds right. It has been played
    through to its ending and credits at all three levels. A wrong accusation ends it too. With the jester
-   the culprit, too. Next: Maria, Brad and the wizard.
+   and Brad the culprit, too. Next: Maria and the wizard.
 4. **The launcher's checklist**: every item of
    [launcher-integration.md](../../launcher-integration.md#checklist)
    done or explained.
