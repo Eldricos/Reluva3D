@@ -1,0 +1,3 @@
+# The record of odyssey.engine (tests/engines/odyssey/engine.cpp).
+# Written by `reluva-tests odyssey.engine --update`; review its diff before committing.
+detect.games: 0

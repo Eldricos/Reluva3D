@@ -30,8 +30,8 @@ is left on the CDs.
 | `modules/` | 117 areas, each a pair of RIM archives: one with the area, its objects and the module's details, the other with its scripts, templates and conversations |
 | `lips/` | Each area's lip-sync, in MOD archives |
 | `rims/` | What every area shares, the main menu's and character creation's |
-| `TexturePacks/` | The textures, in four ERF archives: the interface's, and the world's at three sizes for 128, 64 and 32 MB cards, which the Texture Quality option chooses between |
-| `Override/` | 75 textures, the player's female heads, that take the place of the packs' |
+| `TexturePacks/` | The textures, in four ERF archives: the interface's, and three of the world's for 128, 64 and 32 MB cards, most textures halving in width from one to the next. The Texture Quality option chooses between the three *(inferred)* |
+| `Override/` | 75 textures, the player's female heads, under names the world packs have too |
 | `movies/` | 63 Bink films, about 30 minutes |
 | `streamwaves/`, `streammusic/`, `streamsounds/` | 13,799 voice lines; 119 pieces of music and ambient loops; 970 sounds, mostly the characters' battle cries, hits and deaths |
 | `docs/` | The manual (PDF), the readme, a troubleshooting guide and the licence |
@@ -40,81 +40,90 @@ is left on the CDs.
 ### What the survey found
 
 Each reader below was run over every file of its kind, and read each to
-its end, except where a bullet says otherwise.
+its end. Each fact is on its page, where it was checked again over every
+file; this is a summary.
 
 - **The containers are simple and published.** The key, the BIF and ERF
   archives, the GFF structures and the string table are as BioWare's
   documents for its Aurora engine, which Odyssey grew from, describe
   them *(published)*. RIM archives, and the binary form of the 2DA
   tables, which BioWare documents only as text, were worked out from the
-  files. 78,004 resources are in the key and the archives, and 75 more
-  lie loose in Override.
+  files. 78,004 resources are in the key and the archives, and 15,026
+  more lie loose in Override, the stream folders and the films' folder ([key.md](formats/key.md),
+  [erf.md](formats/erf.md), [rim.md](formats/rim.md),
+  [resources.md](formats/resources.md), [tlk.md](formats/tlk.md)).
 - **Areas, their objects and conversations are GFF data**: 11,136
   structures (areas, their objects, creatures, items, doors, placeables,
   triggers, conversations, journals, factions, paths, the menus'
   layouts), all of one version. They use two field types BioWare's
-  documents don't have, of 3 and 4 floats.
+  documents don't have, of 3 and 4 floats ([gff.md](formats/gff.md)).
 - **The rules are tables**: 209 binary 2DA tables (classes, feats,
   skills, Force powers, items, appearances, combat animations, pazaak
   decks, experience, the key bindings, the tutorial's windows, which
   areas are saved). 13 of them, in both global archives, part their
-  headings with NULs instead of tabs.
+  headings with NULs instead of tabs ([2da.md](formats/2da.md)).
 - **Much of the game's logic is scripts**: 13,137 compiled NCS scripts,
   which decode from their first instruction to their last. The game's
   own `nwscript.nss` declares the 772 routines they call into the
   program, with its constants and four structures; the scripts call 465
   of them. 1,774 sources ship beside them, 1,754 of them for compiled
-  scripts.
+  scripts ([ncs.md](formats/ncs.md)).
 - **Conversations** are 1,167 DLG trees, their voices MP3 files and their
-  lip-sync 18,206 LIP files.
+  lip-sync 18,206 LIP files ([lip.md](formats/lip.md)); each creature's
+  cries are a sound set ([ssf.md](formats/ssf.md)), and random names
+  come from letter tables ([ltr.md](formats/ltr.md)).
 - **The interface** is 84 `.gui` layouts, some in versions for 640x480
   to 1600x1200, all 4:3; its fonts are textures with glyph tables.
 - **Textures** are 11,527 TPC files (DXT1, DXT5 and raw, with mipmaps;
   189 cube maps; 121 animated sheets) and 5,601 TGA pictures, 5,586 of
   them lightmaps. TXI text with many of them says how they're drawn:
-  bump maps, environment maps, water, blending, flipbooks.
+  bump maps, environment maps, water, blending, flipbooks
+  ([tpc.md](formats/tpc.md), [txi.md](formats/txi.md)).
 - **Models** are 3,071 binary MDL files with their vertices in MDX:
   meshes, skinned meshes, dangling meshes, walkmeshes, lightsaber
   blades, lights, emitters and references; 7,137 animations, many shared
-  through 47 supermodels. Every model's tree was walked; the headers of
-  the kinds beyond plain meshes are still to be mapped.
+  through 43 supermodels. Every model's tree was walked, and every
+  kind's header mapped as far as the files show
+  ([mdl.md](formats/mdl.md)).
 - **Walkmeshes** are 1,554 BWM files, for areas, doors and placeables,
-  with their AABB trees, adjacency and edges. Rooms are placed by 124
-  LYT layouts and seen through 112 VIS lists.
+  with their AABB trees, adjacency and edges ([bwm.md](formats/bwm.md)).
+  Rooms are placed by 124 LYT layouts and seen through 112 VIS lists
+  ([lyt.md](formats/lyt.md), [vis.md](formats/vis.md)).
 - **Sound:** the 13,799 voices and 68 of the 119 pieces of music are MP3
   behind a WAV header that claims 8-bit PCM and no data. The other 51
   pieces and the 970 streamed sounds are WAV (PCM, or IMA ADPCM for 47
-  pieces) behind 470 bytes that read as MP3 frames. The archives' sounds
-  are plain PCM or IMA ADPCM WAV. Only the headers and first frames were
-  read.
+  pieces) behind 470 bytes that are three MP3 frames. The archives'
+  sounds are plain PCM or IMA ADPCM WAV ([sounds.md](formats/sounds.md)).
 - **Films** are Bink revision `i`, 640 wide, 62 of them with one stereo
   DCT track: what [Reluva's decoder](../../../../common/video/bink.md)
-  reads. Only their headers were read; the decoder hasn't been tried on
-  them yet.
+  reads. Their headers, frame indexes and audio packets were read
+  ([movies.md](formats/movies.md)); the decoder hasn't been tried on them
+  yet.
 - **There's no network play.**
 
 ### The program and its copy protection
 
 `swkotor.exe` is wrapped by SecuROM: two sections with random names
 (`.wmfgm`, `.bheo`), the entry point in the first, and SecuROM's
-libraries, four drivers (two for Windows NT, two for Windows 9x) and a
-reader of CD sectors inside them. Redump lists SecuROM 4.87.02.0030 on
+libraries, two drivers (one for Windows NT, one for Windows 9x, each
+stored twice) and a reader of CD sectors inside them. Redump lists SecuROM 4.87.02.0030 on
 the Play Disc *(published)*.
 
 - **The game's own code is readable as it is in the file.** Its 3.4 MB
   of code (`.text`) has the entropy of ordinary code but for five pages
   (20 KB, 0.6%), which are encrypted and hold the C runtime's commonest
   functions *(inferred)*. Strings, tables and the C++ classes' tables of
-  methods are plain. The game's own classes have no RTTI; 35 diagnostic
-  strings name 19 of them, and the layers inherited from Neverwinter
-  Nights show.
+  methods are plain. The game's own classes have no RTTI; 42 strings
+  name 19 of them, and the layers inherited from Neverwinter Nights
+  show.
 - **Most of its calls to Windows and its libraries go through the
   protection:** none by a direct call through the program's own import
   table, 1,544 through 35 slots that the wrapper fills as it runs, and
   91 through three dispatchers in `.wmfgm`. What each calls has to be
-  worked out from the code around it. Another 538 calls and 20 jumps
+  worked out from the code around it. Another 538 loads and 34 jumps
   still take their address from the program's own table, and say what
-  they call: 102 of its 344 imports, mostly OpenGL.
+  they call: 101 of its 344 imports, 54 of them OpenGL
+  ([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md#the-program)).
 - **It isn't bypassed.** The code is read as it lies in the file. The
   program isn't unpacked, patched or run past its check. No copy with
   the protection removed is used, as Midtown Madness 2's
@@ -138,7 +147,7 @@ is InstallShield 6.31 (InstallScript): five cabinet volumes over the
 four discs, three files split between discs, and one game group, all of
 it installed. Disc 1 is the Play Disc, which SecuROM's check asks for;
 the troubleshooting guide says the game doesn't read the CD as it plays.
-Disc 4 also holds DirectX 9.0b.
+Disc 4 also holds DirectX 9.0b ([files.md](formats/files.md)).
 
 Reluva reads the images' ISO 9660 and Joliet trees
 ([cd-images.md](../../../../common/cd-images.md)). Its InstallShield
@@ -160,8 +169,9 @@ matching the install's MD5.
   key and BIF, ERF, GFF, the string table, localised strings, 2DA,
   conversations, creatures, items, areas, doors and placeables,
   triggers, waypoints, encounters, stores, sounds, factions, journals,
-  sound sets); Torlack's notes on the BIF, the key, ERF, NCS and
-  Neverwinter Nights' models; the xoreos and OpenKotOR wikis; the NWN
+  sound sets, palettes); Torlack's notes on the BIF, the key, ERF, NCS and
+  Neverwinter Nights' models; "mdl info", a write-up of this game's
+  models; the xoreos and OpenKotOR wikis; the NWN
   Lexicon, for what the routines KotOR shares with Neverwinter Nights do;
   MultimediaWiki, for Bink; published guides to the game's rules.
 - **Tools run as checks**, on the user's files, never read: xoreos-tools
@@ -204,28 +214,27 @@ Each phase ends with something that runs, is tested, documented and
 committed. The Endar Spire (`end_m01aa`), where the game begins, is the
 area to begin with.
 
-1. **The engine's start** (next): the template (engine `odyssey`,
-   "Odyssey"), in the family layout with this game as `kotor`, its code
-   apart in a `kotor` folder; the engine's README and the game's other
-   standard pages, without which `tools/check-docs.py` stops on this
-   folder; the row in the main README's table; the survey's facts on
-   their own pages. Gate: it builds, its tests pass and
-   `tools/check-docs.py` finds nothing.
-2. **Archives, tables and strings:** the key and BIF, ERF, MOD and SAV,
-   RIM; the resource types; GFF read and written; 2DA; the string table;
+1. **The engine's start** (done): the template (engine `odyssey`,
+   "Odyssey"), in the family layout with this game as `kotor`, marked
+   as an engine for several games; the engine's README and the game's
+   other standard pages; the row in the main README's table; the
+   survey's facts on [their own pages](README.md#this-folder). Gate: it
+   builds, its tests pass and `tools/check-docs.py` finds nothing.
+2. **Archives, tables and strings** (next): the key and BIF, ERF and
+   MOD, RIM; the resource types; GFF read and written; 2DA; the string table;
    the game's order of search between Override, the area's archives, the
    global ones, the world texture pack that Texture Quality picks
    (`texpacks.2da`), the interface's pack and the key, found in the
    program; and commands that check every file, and dump a GFF or a
    table. Gate: every resource and every GFF read, their counts the
    first steps of the game-files test (`RELUVA_KOTOR`).
-3. **Detection and import:** the 1.0 release recognised by its program,
-   key and string table, and others (the 1.03 patch, the digital
-   releases) found as unknown releases; the details, icon and title; the
-   engine marked as one for several games; the 1.03 patch named as one
-   Reluva can't add yet; the manual and readme as documents; import from
-   the four CDs or their images, with the shared InstallShield
-   additions; Verify Game Files. Gate: an import from the discs' files
+3. **Detection and import**, the game's first code in its `kotor`
+   folder: the 1.0 release recognised by its program, key and string
+   table, and others (the 1.03 patch, the digital releases) found as
+   unknown releases; the details, icon and title; the 1.03 patch named
+   as one Reluva can't add yet; the manual and readme as documents;
+   import from the four CDs or their images, with the shared
+   InstallShield additions; Verify Game Files. Gate: an import from the discs' files
    matches the install, file for file; from the images too, once the
    Battlefront branch's reader is merged.
 4. **Pictures, models and areas in the data viewer:** TPC, TGA and TXI,
@@ -346,15 +355,15 @@ is to hand; then Knights of the Old Republic II, and Jade Empire.
 
 | Date | Decision | Why |
 |---|---|---|
-| December 2026 | One engine, `odyssey`, in the family layout, with this game as `kotor` | Odyssey is the engine's published name, and Knights of the Old Republic II uses it too (Wikipedia) *(published)*; most sources say Jade Empire does |
+| December 2026 | One engine, `odyssey`, in the family layout, with this game as `kotor` | Odyssey is the engine's published name, and Knights of the Old Republic II uses it too (Wikipedia); most sources say Jade Empire does *(published)* |
 | December 2026 | The game's code in a `kotor` folder of the engine's, not `games/kotor` | `games/` folders are ignored by git outside `docs/` |
-| December 2026 | The containers and tables (the key and BIF, ERF, RIM, GFF, 2DA, the string table) read by the engine's own code; their pages, like every other, in this game's folder until another game's files are checked | BioWare documents most of them for Aurora, which Odyssey grew from *(published)*, so the code is the family's; but they were checked on this game's files alone, and the standard keeps such pages in the game's folder |
+| December 2026 | The containers and tables (the key and BIF, ERF, RIM, GFF, 2DA, the string table) read by the engine's own code; their pages, like every other, in this game's folder until another game's files are checked | BioWare documents most of them for Aurora, which Odyssey grew from *(published)*. So the code is the family's; but they were checked on this game's files alone, and the standard keeps such pages in the game's folder |
 | December 2026 | Reimplement the game natively, rather than host its program | Hosting would mean running or defeating SecuROM. To draw as on the cards BioWare supported, it would also need NVIDIA's or ATI's programmable extensions, which the emulator lacks; without them the game takes a plain path that may never have shipped *(guessed)*. And it asks for a 1 GHz processor (its readme), several times what any hosted game has *(inferred)*. The rules' tables, the scripts, the conversations and the menus' layouts are data, so a native engine has much to go on |
 | December 2026 | Read the program only as it lies in its file | See [the program](#the-program-and-its-copy-protection) |
-| December 2026 | A digital release with no copy protection (GOG's; Steam's if it has no wrapper of its own) may be recognised and its program read too, once a copy is to hand; it isn't hosted | GOG's calls are probably not hidden *(inferred)*, and whether Steam's are isn't known, so it may say more than the retail program; but hosting it would serve only that release, and the native engine plays every release from its files |
+| December 2026 | A digital release with no copy protection (GOG's; Steam's if it has no wrapper of its own) may be recognised and its program read too, once a copy is to hand; it isn't hosted | GOG's calls are probably not hidden *(inferred)*. Whether Steam's are isn't known. So it may say more than the retail program; but hosting it would serve only that release, and the native engine plays every release from its files |
 | December 2026 | Run the game's own scripts, with no rule of theirs rewritten in C++; the NCS machine is Reluva's own | They hold the game's rules; every other NCS machine is another project's code, which isn't used, and the sources shipped beside the scripts check Reluva's |
 | December 2026 | Saves in the game's own format | A save made by the original can then be loaded to check a state, as The Fallen's are |
 | December 2026 | No CD check | The Play Disc check is SecuROM's; the game reads nothing else from the CDs |
 | December 2026 | `launcher.exe`, `swconfig.exe` and `swupdate.exe` aren't run; `swkotor.ini` is kept in the save folder | As LEGO Island's `CONFIG.EXE`; the patcher would change the user's files; what the game writes goes under the save folder, so Backup and Restore takes it |
-| December 2026 | Full screen and V-Sync are the launcher's, written into `swkotor.ini` as the game starts. The window is the launcher's too, and the game's own resolution sets only the size it draws at. The launcher's master volume goes on the mixer, over the game's four volumes; the game's own options change the rest | The display and sound settings are the backend's for every game ([launcher integration](../../../../launcher-integration.md#display-mouse-sound-and-screenshots)); `swkotor.ini` has no master volume of its own; `KNOWN_DIFFERENCES.md` says which of the game's options differ |
+| December 2026 | Full screen and V-Sync are the launcher's, written into `swkotor.ini` as the game starts. The window is the launcher's too, and the game's own resolution sets only the size it draws at. The launcher's master volume goes on the mixer, over the game's four volumes; the game's own options change the rest | The display and sound settings are the backend's for every game ([launcher integration](../../../../launcher-integration.md#display-mouse-sound-and-screenshots)); `swkotor.ini` has no master volume of its own; `KNOWN_DIFFERENCES.md` will say which of the game's options differ |
 | December 2026 | Sources as [Sources that may be used](#sources-that-may-be-used) says; none of the decompilations, nor any reimplementation's code | CONTRIBUTING.md, and the Jedi Knight and LEGO Island decisions on decompilations |
