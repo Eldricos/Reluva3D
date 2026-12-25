@@ -4,7 +4,7 @@
 // The Windows a program is told it runs on
 // (docs/common/x86/windows.md#windows-versions): GetVersion, GetVersionEx,
 // VerifyVersionInfo and the C runtimes' variables. Without a version each
-// answers as Reluva always has, which the engine tests' records rest on:
+// gives the default's answer, which the engine tests' records rest on:
 // those answers are pinned here first, byte for byte.
 //
 //   reluva-tests common.unit.windows_version
@@ -14,6 +14,7 @@
 #include "emulation/x86/wide_text.h"
 #include "emulation/x86/win32.h"
 #include "emulation/x86/windows_version.h"
+#include "tests/support/record.h"
 #include "tests/support/test.h"
 
 #include <cstdint>
@@ -21,6 +22,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <vector>
 
 using namespace reluva;
@@ -45,6 +47,8 @@ constexpr uint32_t kProduct = 0x80;
 constexpr uint32_t kEqual = 1;
 constexpr uint32_t kGreater = 2;
 constexpr uint32_t kGreaterEqual = 3;
+constexpr uint32_t kLess = 4;
+constexpr uint32_t kLessEqual = 5;
 constexpr uint32_t kAnd = 6;
 constexpr uint32_t kOr = 7;
 
@@ -187,6 +191,38 @@ void testLegacyXpCalls() {
     CHECK(m.verify(version, atLeast, 5, 2, 0, 0, 0, 0, 0, 0) == 0 && m.lastError() == 1150);
     CHECK(m.verify(version, atLeast, 4, 90, 0, 0, 0, 0, 0, 0) == 1);
     CHECK(m.verify(version, atLeast, 6, 0, 0, 0, 0, 0, 0, 0) == 0);
+    const uint64_t below = m.conditions(version, kLess);
+    CHECK(m.verify(version, below, 5, 2, 0, 0, 0, 0, 0, 0) == 1);
+    CHECK(m.verify(version, below, 6, 0, 0, 0, 0, 0, 0, 0) == 1);
+    CHECK(m.verify(version, below, 5, 1, 0, 0, 0, 0, 0, 0) == 0);
+    CHECK(m.verify(version, below, 4, 90, 0, 0, 0, 0, 0, 0) == 0);
+    const uint64_t atMost = m.conditions(version, kLessEqual);
+    CHECK(m.verify(version, atMost, 5, 1, 0, 0, 0, 0, 0, 0) == 1);
+    CHECK(m.verify(version, atMost, 6, 0, 0, 0, 0, 0, 0, 0) == 1);
+    CHECK(m.verify(version, atMost, 5, 0, 0, 0, 0, 0, 0, 0) == 0);
+    // A condition on the major version that orders stands for the minor's
+    // and the service pack's (VerifyVersionInfo's page): greater than 5
+    // with a minor version at most 1 is greater than 5.1, and at most 0
+    // greater than 5.0.
+    const uint64_t greaterAtMost = m.conditions(kMajor, kGreater) | m.conditions(kMinor, kLessEqual);
+    CHECK(m.verify(version, greaterAtMost, 5, 1, 0, 0, 0, 0, 0, 0) == 0);
+    CHECK(m.verify(version, greaterAtMost, 5, 0, 0, 0, 0, 0, 0, 0) == 1);
+    CHECK(m.verify(version, greaterAtMost, 4, 90, 0, 0, 0, 0, 0, 0) == 1);
+    const uint64_t atMostAtLeast =
+        m.conditions(kMajor, kLessEqual) | m.conditions(kMinor | kServicePackMajor, kGreaterEqual);
+    CHECK(m.verify(version | kServicePackMajor, atMostAtLeast, 5, 2, 0, 0, 0, 0, 0, 0) == 1);
+    CHECK(m.verify(version | kServicePackMajor, atMostAtLeast, 5, 1, 0, 0, 1, 0, 0, 0) == 1);
+    CHECK(m.verify(version | kServicePackMajor, atMostAtLeast, 5, 0, 0, 0, 0, 0, 0, 0) == 0);
+    // Its VER_EQUAL leaves theirs: the page's range, 5 with a minor version
+    // greater than 0, then 5 with one at most 1.
+    const uint64_t sameAbove = m.conditions(kMajor, kEqual) | m.conditions(kMinor, kGreater);
+    const uint64_t sameAtMost = m.conditions(kMajor, kEqual) | m.conditions(kMinor, kLessEqual);
+    CHECK(m.verify(version, sameAbove, 5, 0, 0, 0, 0, 0, 0, 0) == 1);
+    CHECK(m.verify(version, sameAtMost, 5, 1, 0, 0, 0, 0, 0, 0) == 1);
+    CHECK(m.verify(version, sameAbove, 5, 1, 0, 0, 0, 0, 0, 0) == 0);
+    // A greater minor version ends the test, as the page's 5.2 is at least
+    // 5.1 SP1: 5.1 SP0 is at least 5.0 SP1.
+    CHECK(m.verify(version | kServicePackMajor, atLeast, 5, 0, 0, 0, 1, 0, 0, 0) == 1);
     // XP, but with a service pack asked for: there's none.
     CHECK(m.verify(version | kServicePackMajor, atLeast, 5, 1, 0, 0, 1, 0, 0, 0) == 0);
     CHECK(m.verify(version | kServicePackMajor, atLeast, 5, 1, 0, 0, 0, 0, 0, 0) == 1);
@@ -399,6 +435,27 @@ void testEachVersion() {
         const bool xp = e.major == 5 && e.minor == 1;
         CHECK(m.verify(numbers, atLeast, 5, 1, 0, 0, 0, 0, 0, 0) == (xp ? 1u : 0u));
         CHECK(m.verify(numbers, atLeast, 5, 1, 0, 0, 2, 0, 0, 0) == (e.id == "xpsp2" ? 1u : 0u));
+        // VerifyVersionInfo's page: a major version's condition that orders
+        // stands for the minor's and the service pack's, so greater than 5
+        // with a minor version at most 1 is greater than 5.1, less than 5
+        // with one at least 1 is less than 5.1, and at least 5 with the
+        // rest at most 5.1 SP1 is at least 5.1 SP1; its VER_EQUAL leaves
+        // theirs, for the page's range of 5.0 to 5.1.
+        const auto mixed = [&](uint32_t major, uint32_t rest) {
+            return m.conditions(kMajor, major) | m.conditions(kMinor | kServicePackMajor, rest);
+        };
+        const auto ours = std::tuple(e.major, e.minor);
+        const uint32_t two = kMajor | kMinor;
+        CHECK(m.verify(two, mixed(kGreater, kLessEqual), 5, 1, 0, 0, 0, 0, 0, 0) ==
+              (ours > std::tuple(5u, 1u) ? 1u : 0u));
+        CHECK(m.verify(two, mixed(kLess, kGreaterEqual), 5, 1, 0, 0, 0, 0, 0, 0) ==
+              (ours < std::tuple(5u, 1u) ? 1u : 0u));
+        CHECK(m.verify(two | kServicePackMajor, mixed(kGreaterEqual, kLessEqual), 5, 1, 0, 0, 1, 0, 0, 0) ==
+              (std::tuple(e.major, e.minor, uint32_t(e.servicePackMajor)) >= std::tuple(5u, 1u, 1u) ? 1u : 0u));
+        CHECK(m.verify(two, mixed(kEqual, kGreater), 5, 0, 0, 0, 0, 0, 0, 0) ==
+              (e.major == 5 && e.minor > 0 ? 1u : 0u));
+        CHECK(m.verify(two, mixed(kEqual, kLessEqual), 5, 1, 0, 0, 0, 0, 0, 0) ==
+              (e.major == 5 && e.minor <= 1 ? 1u : 0u));
         // The suites: all of its own, or one of them, and none it hasn't.
         const uint64_t all = m.conditions(kSuite, kAnd);
         const uint64_t any = m.conditions(kSuite, kOr);
@@ -472,8 +529,9 @@ void testBackToLegacy() {
 
 // Setting a version, or none, adds no function, takes no memory and writes
 // none of the program's: the next function provided has the address it
-// would have had, and memory is byte for byte the same. Without one, the
-// calls leave memory as they always have.
+// would have had, and memory is byte for byte the same. Without one, what
+// the calls leave is pinned: the free memory, the addresses and a hash of
+// every byte, the values the engine tests' records were made with.
 void testAddsNothing() {
     auto probe = [](Machine &m) { return m.process.provide("PROBE.dll", "Probe", [](Cpu &) { return 0u; }); };
     // The calls a program makes of the version, as a C runtime and a game would.
@@ -493,6 +551,9 @@ void testAddsNothing() {
     const uint32_t afterXp = probe(plain);
     use(plain);
     const uint32_t afterUse = probe(plain);
+    CHECK(free == 12439504 && first == 0xff1ba0 && afterXp == 0xff2cb0 && afterUse == 0xff49e0);
+    CHECK(plain.process.memory().freeBytes() == 12435328);
+    CHECK(test::Hash().bytes(plain.cpu.memory().data(), plain.cpu.memory().size()).hex() == "8e13c42daba35060");
     std::vector<const x86::WindowsVersion *> all = {nullptr};
     for (const x86::WindowsVersion &v : x86::windowsVersions())
         all.push_back(&v);
@@ -505,8 +566,6 @@ void testAddsNothing() {
         CHECK(probe(m) == afterXp);
         use(m);
         CHECK(probe(m) == afterUse);
-        if (!v)
-            CHECK(m.cpu.memory() == plain.cpu.memory());
     }
     // A version set before anything else leaves memory as it was.
     for (const x86::WindowsVersion *v : all) {

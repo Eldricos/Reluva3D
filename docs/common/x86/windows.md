@@ -806,7 +806,7 @@ What a program is told of the processor it runs on:
   [processor's profiles](cpu-profiles.md): `CPUID`, `GetSystemInfo`,
   `IsProcessorFeaturePresent` and the registry's
   `HARDWARE\DESCRIPTION\System\CentralProcessor\0` say what that one
-  says. Without one, they say what they always have, and there's no
+  says. Without one, they give the default's answers, and there's no
   such key. It adds no function, takes no memory, and writes none of the
   program's, so the engine tests' records are the same without a
   profile.
@@ -830,11 +830,12 @@ What a program is told of the Windows it runs on:
   [runtimes'](#visual-c-nets-runtimes-msvcr70-and-msvcr71) `_osplatform`,
   `_osver`, `_winmajor`, `_winminor` and `_winver` say what it says.
   `x86::windowsVersions()` lists them oldest first, and
-  `x86::findWindowsVersion(id)` finds one by the `windows_version`
-  setting's value; it finds none for `legacy` (`x86::kLegacyWindows`) or
+  `x86::findWindowsVersion(id)` finds one by the
+  [`windows_version`](../../launcher-integration.md#options) setting's
+  value; it finds none for `legacy` (`x86::kLegacyWindows`) or
   an id no version has. `WindowsVersion::nt()` says whether one is of
   Windows NT's line.
-- **Without one** (`legacy`, the default) each answers as it always has,
+- **Without one** (`legacy`, the default) each gives the answer below,
   which the engine tests' records rest on, as a static C runtime picks
   its heap by the version:
   - `GetVersion` gives 0x0a280105: Windows XP, 5.1, build 2600;
@@ -956,7 +957,14 @@ The NT releases are the editions for a desktop: NT 4.0 Workstation,
 - **`VerifyVersionInfo`'s rules** (the order of the comparisons,
   `VER_AND` and `VER_OR`, `ERROR_OLD_WIN_VERSION`) are
   [its own page's][verifyversioninfoa] and
-  [`VerSetConditionMask`'s][versetconditionmask].
+  [`VerSetConditionMask`'s][versetconditionmask]. So is a condition on
+  the major version standing for those on the minor version and the
+  service pack: the page's major version greater than 5 with a minor
+  version at most 1 is tested as a minor version greater than 1. That a
+  major version's `VER_EQUAL` leaves theirs as they are is
+  *(inferred)*: the page's range example, a major version of 5 with a
+  minor version greater than 0, then of 5 with one at most 1, needs it,
+  though the rule names no exception.
 - **The runtimes' variables** were in Visual C++'s runtimes up to 2005:
   Microsoft's ["Breaking Changes (CRT)"][crt2008] for Visual C++ 2008
   lists them as removed, with `GetVersion` and `GetVersionEx` to use
@@ -1230,16 +1238,20 @@ always at its end). Calling one names it as missing.
   checks the [Windows versions](#windows-versions). First the answers
   without one, byte for byte: `GetVersion`; `GetVersionExA`'s 156 bytes
   over a filled block at sizes 147, 148, 156 and 400; `GetVersionExW` at
-  each size; `VerifyVersionInfoA` and `W` for each type of comparison;
-  the runtimes' variables. Then each version's, typed from the sources:
-  the packed form against the numbers; both structures in both forms,
-  and the sizes refused; `VerifyVersionInfo` with its own version, a
-  later service pack and minor version, XP or later, XP SP2 or later,
-  and the suites; the runtimes' variables with the version given before
+  each size; `VerifyVersionInfoA` with each of the seven conditions and
+  with the major version's standing for the rest, and `W`'s service
+  pack; the runtimes' variables. Then each version's, typed from the
+  sources: the packed form against the numbers; both structures in both
+  forms, and the sizes refused; `VerifyVersionInfo` with its own
+  version, a later service pack and minor version, XP or later, XP SP2
+  or later, the page's examples of the major version's condition, and
+  the suites; the runtimes' variables with the version given before
   them and after. Last, that null after a version gives the old answers
   again, and that setting one adds no function and takes no memory, the
-  next function provided having the address it would have had, and with
-  none every call leaving memory as it did.
+  next function provided having the address it would have had; and,
+  with none, what the calls leave, pinned: the memory free, the next
+  functions' addresses and a hash of every byte of memory, the values
+  the engine tests' records were made with.
 - `tests/common/windows_tls.cpp` (`common.unit.windows_tls`) checks the
   [loader](#the-threads-block-and-static-tls) on small images it makes,
   with a template, an index and callbacks, and code that reads its block

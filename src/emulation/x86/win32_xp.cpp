@@ -280,9 +280,10 @@ void Win32Process::addXpProcessCalls() {
     });
     // VerifyVersionInfo(OSVERSIONINFOEX*, types, mask): the major and minor
     // versions and the service pack's are compared as one number's digits,
-    // each looked at only where those before it are equal. Without a
-    // version, the numbers are GetVersionExA's, so an engine's own is
-    // followed, and there's no service pack, no suite and a workstation.
+    // each looked at only where those before it are equal, by the major
+    // version's condition where it orders (windows.md). Without a version,
+    // the numbers are GetVersionExA's, so an engine's own is followed, and
+    // there's no service pack, no suite and a workstation.
     const auto verify = [this](Cpu &c, uint32_t servicePackAt) {
         const uint32_t info = c.arg(0);
         if (!c.valid(info, servicePackAt + 8)) {
@@ -327,11 +328,13 @@ void Win32Process::addXpProcessCalls() {
             {5, actual.servicePackMajor, c.read16(info + servicePackAt)},
             {4, actual.servicePackMinor, c.read16(info + servicePackAt + 2)},
         };
+        const uint32_t major = condition(1);
+        const bool majorOrders = (types & 2) && major >= kGreater && major <= kLessEqual;
         bool fits = true;
         for (const Field &field : version) {
             if (!(types & (1u << field.type)))
                 continue;
-            fits = holds(condition(field.type), field.actual, field.wanted);
+            fits = holds(majorOrders ? major : condition(field.type), field.actual, field.wanted);
             if (field.actual != field.wanted)
                 break;
         }

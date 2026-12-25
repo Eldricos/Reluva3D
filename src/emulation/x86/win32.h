@@ -378,8 +378,8 @@ public:
      * Has the program told it runs on `version` (windows_version.h):
      * GetVersion, GetVersionExA and W, VerifyVersionInfoA and W, and
      * MSVCR70's and MSVCR71's variables say so, whether those runtimes are
-     * added before or after. Null is the answer Reluva has always given,
-     * Windows XP's, which the engine tests' records rest on
+     * added before or after. Null gives the default's answers, Windows
+     * XP's, which the engine tests' records rest on
      * (docs/common/x86/windows.md#windows-versions). It adds no function
      * and takes no memory; a version, or null after one, rewrites only
      * those variables. Before the first module is loaded it also sets the
@@ -388,7 +388,7 @@ public:
      * before the program runs; the version must outlive the process.
      */
     void setWindowsVersion(const WindowsVersion *version);
-    /** The version setWindowsVersion() gave; null for the answer Reluva has always given. */
+    /** The version setWindowsVersion() gave; null for the default's answers. */
     const WindowsVersion *windowsVersion() const { return _windowsVersion; }
     /**
      * Has `update` called each time setWindowsVersion() changes the

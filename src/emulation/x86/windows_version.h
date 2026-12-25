@@ -14,7 +14,7 @@
 
 namespace reluva::x86 {
 
-/** The windows_version setting's value for the answer Reluva has always given, which no version describes. */
+/** The windows_version setting's value for no version: the default's answers, Windows XP's, which no version describes. */
 inline constexpr std::string_view kLegacyWindows = "legacy";
 
 /** dwPlatformId's values. */
