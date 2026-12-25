@@ -3,11 +3,15 @@
 
 #include "engines/cluemd/ui/desk.h"
 
+#include "engines/cluemd/ui/save_dialog.h"
+
 #include <string>
+#include <utility>
 
 namespace reluva::cluemd {
 
-Desk::Desk(Stage &stage, const GameData &data) : _stage(stage), _data(data), _menus(data.program.text.menus) {
+Desk::Desk(Stage &stage, const GameData &data, std::filesystem::path saves)
+    : _stage(stage), _data(data), _menus(data.program.text.menus), _saves(std::move(saves)) {
     _menus.setTicked(Command::kComments, true);
     _menus.setTicked(Command::kSounds, true);
 }
@@ -56,6 +60,11 @@ Outcome Desk::choose(Command command) {
         return showAbout();
     case Command::kNewGame:
         return ask(_stage, message(text, Message::kNewGame)) == 1 ? Outcome::kNewGame : Outcome::kGoOn;
+    case Command::kSaveGame:
+        askToSave();
+        break;
+    case Command::kLoadGame:
+        return askToLoad();
     case Command::kQuit:
         return ask(_stage, message(text, Message::kReallyQuit)) == 1 ? Outcome::kLeave : Outcome::kGoOn;
     case Command::kComments:
@@ -82,6 +91,40 @@ Outcome Desk::choose(Command command) {
 
 void Desk::sayNotYet() {
     ask(_stage, "[0][|Reluva can't do this yet.][Ok]");
+}
+
+Error Desk::load(const std::string &name) {
+    if (Error err = loadSavedGame(_saves, name, _data.program.board, _loaded))
+        return err;
+    _saveName = name;
+    _menus.setTicked(Command::kComments, _loaded.comments);
+    _menus.setTicked(Command::kFastGame, _loaded.fast);
+    return Error::success();
+}
+
+// 042c:0093.
+void Desk::askToSave() {
+    const GameText &text = _data.program.text;
+    if (!chooseSave(_stage, text, message(text, Message::kSaveGame), saveNames(_saves, _data.program.board), _saveName))
+        return;
+    SavedGame game;
+    game.comments = _menus.ticked(Command::kComments);
+    game.fast = _menus.ticked(Command::kFastGame);
+    if (_state)
+        _state(game);
+    if (storeSavedGame(_saves, _saveName, game))
+        ask(_stage, "[0][|" + _saveName + "|couldn't be saved.][Ok]");
+}
+
+// 042c:0147.
+Outcome Desk::askToLoad() {
+    const GameText &text = _data.program.text;
+    if (!chooseSave(_stage, text, message(text, Message::kLoadGame), saveNames(_saves, _data.program.board), _saveName))
+        return Outcome::kGoOn;
+    if (!load(_saveName))
+        return Outcome::kLoaded;
+    ask(_stage, "[0][|" + _saveName + "|isn't there, or isn't|a saved game.][Ok]");
+    return Outcome::kGoOn;
 }
 
 // About's own screen (011f:010c), with the menus still working in it.

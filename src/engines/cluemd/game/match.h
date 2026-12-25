@@ -72,6 +72,8 @@ class Match {
 public:
     /** Deals. `board` has to outlive it; someone has to play. */
     Match(const Board &board, const Players &players, Chance &chance);
+    /** One already dealt, whose public part is still to be filled in. */
+    Match(const Board &board, const Theory &solution) : _board(&board), _solution(solution) {}
     /** Chooses who begins. */
     void begin(Chance &chance);
 
@@ -118,7 +120,7 @@ private:
     /** Whether the next step could be to a place, if that's next to them. */
     bool open(int place) const;
 
-    const Board &_board;
+    const Board *_board;
     Theory _solution;
 };
 

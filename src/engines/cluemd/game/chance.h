@@ -8,6 +8,9 @@
 
 namespace reluva::cluemd {
 
+/** The most a die shows. */
+constexpr int kDie = 6;
+
 /** What two dice show, or what's left of it to move by. */
 struct Dice {
     int first = 0;

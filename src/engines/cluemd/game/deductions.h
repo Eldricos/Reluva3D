@@ -33,6 +33,9 @@ public:
     /** What they know as the game starts: their own cards, and who has none. */
     void begin(const Match &match, int who);
 
+    /** What they knew, when a saved game goes on. */
+    void remember(int holder, uint8_t card, Known known) { _known[size_t(holder)][card] = known; }
+
     Known of(int holder, uint8_t card) const { return _known[size_t(holder)][card]; }
     bool solution(uint8_t card) const { return of(kSolution, card) == Known::kHas; }
     /** A card of the solution from `first` on, of `count`; 0 if it isn't known. */

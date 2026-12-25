@@ -6,6 +6,7 @@
 #include "engines/cluemd/game/chance.h"
 #include "engines/cluemd/game/computers.h"
 #include "engines/cluemd/game/match.h"
+#include "engines/cluemd/game/saved_game.h"
 #include "engines/cluemd/ui/board_view.h"
 #include "engines/cluemd/ui/desk.h"
 
@@ -23,12 +24,17 @@ public:
     MatchScreen &operator=(const MatchScreen &) = delete;
 
     /** Plays until the murder is solved, or nobody is left to (kGoOn), or the player wants something else. */
+    ///@{
     Outcome run();
+    /** The same, for a match that was saved: `game` is it. */
+    Outcome resume(const SavedGame &game);
+    ///@}
 
     /** What the computer players know, for tools to look at. */
     const Computers &computers() const { return _computers; }
 
 private:
+    Outcome playOn();
     Outcome turn();
     Outcome move();
     /** Lets the player choose the way on, until they're done. */
@@ -73,6 +79,7 @@ private:
     Computers _computers;
     const GameText &_text;
     BoardView _view;
+    TurnPart _part = TurnPart::kAll; ///< What's left of this turn, should it be saved now.
 };
 
 } // namespace reluva::cluemd

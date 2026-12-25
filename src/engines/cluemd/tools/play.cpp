@@ -151,7 +151,8 @@ bool addStep(std::deque<SteppedSystem::Step> &steps, const std::filesystem::path
 int cmdPlay(int argc, char **argv) {
     if (argc < 4) {
         std::fprintf(stderr, "usage: reluva-tool cluemd play <game folder> <output folder> [step...]\n"
-                             "  first: set:key=value, one of the game's settings\n"
+                             "  first: set:key=value, one of the game's settings; saves:folder, where it saves games;\n"
+                             "         resume:name, one of those to go on with\n"
                              "  steps: move:x,y press:x,y release: click:x,y key:enter|escape|backspace type:text\n"
                              "         wait:milliseconds, and shot:name, the screen as a PNG in the output folder\n");
         return 2;
@@ -164,10 +165,19 @@ int cmdPlay(int argc, char **argv) {
     target.gameId = "cluemd";
     target.path = argv[2];
     int first = 4;
-    for (; first < argc && std::strncmp(argv[first], "set:", 4) == 0; ++first) {
-        const std::string setting = argv[first] + 4;
-        const size_t equals = std::min(setting.find('='), setting.size() - 1);
-        target.settings[setting.substr(0, equals)] = setting.substr(equals + 1);
+    for (; first < argc; ++first) {
+        const std::string word = argv[first];
+        const std::string rest = word.substr(std::min(word.find(':') + 1, word.size()));
+        if (word.starts_with("saves:")) {
+            target.savePath = rest;
+        } else if (word.starts_with("resume:")) {
+            target.resumeSave = rest;
+        } else if (word.starts_with("set:") && rest.find('=') != std::string::npos) {
+            const size_t equals = rest.find('=');
+            target.settings[rest.substr(0, equals)] = rest.substr(equals + 1);
+        } else {
+            break;
+        }
     }
     for (int i = first; i < argc; ++i)
         if (!addStep(system.steps, folder, argv[i])) {

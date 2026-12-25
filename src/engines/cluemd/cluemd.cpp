@@ -7,6 +7,7 @@
 #include "common/adventure_pointer.h"
 #include "engines/cluemd/detection.h"
 #include "engines/cluemd/game/game.h"
+#include "engines/cluemd/game/save_files.h"
 #include "engines/engine.h"
 
 #include <utility>
@@ -59,10 +60,15 @@ public:
         caps.nativeControls = NativeControls::kLauncherOnly;
         caps.actionBindings = true;
         caps.joystickEventMode = JoystickEventMode::kRaw;
-        caps.resumeRestriction = kNotYet;
+        caps.resume = true;
         caps.pauseRestriction = kNotYet;
         caps.fpsRestriction = kNotYet;
         return caps;
+    }
+
+    std::vector<SavedGameInfo> savedGames(const GameTarget &target) const override {
+        return target.gameId == kGameId ? describeSavedGames(target.path, target.savePath)
+                                        : std::vector<SavedGameInfo>{};
     }
 
     std::vector<InputAction> inputActions(const std::string &gameId) const override {

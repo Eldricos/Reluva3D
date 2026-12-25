@@ -4,8 +4,14 @@
 #include "engines/cluemd/game/walk.h"
 
 #include <algorithm>
+#include <utility>
 
 namespace reluva::cluemd {
+
+Walk::Walk(std::vector<uint8_t> places, size_t walked, Dice dice)
+    : _places(std::move(places)), _walked(walked), _dice(dice),
+      _steps(dice.total() + int(_places.size() - 1 - walked)) {
+}
 
 void Walk::begin(uint8_t place, Dice dice) {
     _places = {place};
@@ -31,7 +37,7 @@ void Walk::add(uint8_t place) {
 
 void Walk::takeBack() {
     _places.pop_back();
-    ++(_dice.second == 6 ? _dice.first : _dice.second);
+    ++(_dice.second == kDie ? _dice.first : _dice.second);
 }
 
 uint8_t Walk::step() {

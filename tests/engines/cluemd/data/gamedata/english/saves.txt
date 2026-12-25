@@ -1,0 +1,15 @@
+release: Clue: Master Detective (English) (en, dos)
+play: 84b628a42a5972d5
+CLUEGAME.CLU: 00508ddfcd8591da
+saved.CLU: 40fe49848c74cd90
+CLUEGAME.TWO: 91ffbd0accbf191b
+saved.TWO: 8ca65926982d623b
+resume: ac1733635417c046
+save.png: b860fafe6c6d6611
+saved.png: 0a61c9bde9b394e5
+offered.png: 47b28223da06ef75
+suggest.png: c8af05d054244498
+load.png: 630cced6f3095ea5
+chosen.png: 4baa3c1388947ec8
+next.png: 0a61c9bde9b394e5
+your-turn.png: cd91d4873f27defd

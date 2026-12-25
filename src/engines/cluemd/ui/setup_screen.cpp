@@ -45,12 +45,13 @@ int kindRow(int suspect) {
 Outcome SetupScreen::run() {
     for (const Command command : {Command::kAccuse, Command::kShowNotes, Command::kShowCards, Command::kAutoReply})
         _desk.menus().setEnabled(command, false);
+    _desk.setState([this](SavedGame &game) { game.players = _players; });
     draw();
-    for (;;) {
-        const Outcome outcome = _desk.wait();
-        if (outcome != Outcome::kGoOn || press())
-            return outcome;
-    }
+    Outcome outcome = _desk.wait();
+    while (outcome == Outcome::kGoOn && !press())
+        outcome = _desk.wait();
+    _desk.setState(nullptr);
+    return outcome;
 }
 
 void SetupScreen::draw() {

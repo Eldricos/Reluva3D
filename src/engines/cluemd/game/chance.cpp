@@ -23,10 +23,10 @@ int Chance::below(int n) {
 Dice Chance::dice() {
     if (_kind == Kind::kOriginal) { // both from one number (05fb:000f)
         const uint8_t drawn = original();
-        return {(drawn >> 3) % 6 + 1, drawn % 6 + 1};
+        return {(drawn >> 3) % kDie + 1, drawn % kDie + 1};
     }
-    const int first = below(6) + 1;
-    const int second = below(6) + 1;
+    const int first = below(kDie) + 1;
+    const int second = below(kDie) + 1;
     return {first, second};
 }
 

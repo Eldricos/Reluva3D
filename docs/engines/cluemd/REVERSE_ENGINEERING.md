@@ -79,6 +79,7 @@ No source code of the game, and no other project's reading of it, was used.
 | `play` | Plays the game without a window, a step at a time, and keeps its screens as PNGs |
 | `deal` | Prints the original's deal, who begins and their throw, for a hundredth of a second it's started at |
 | `game` | Plays a game between computer players, and prints all that's said, with where everybody is and a checksum of what they know |
+| `saved` | Prints what a saved game holds, the original's or Reluva's, and whether Reluva would write the same |
 | `games` | Plays many of them, and counts who won and how long they took |
 
 `reluva-tool dos-info` unpacks any of the three programs

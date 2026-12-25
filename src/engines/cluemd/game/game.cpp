@@ -8,7 +8,7 @@
 #include "engines/cluemd/game/computers.h"
 #include "engines/cluemd/game/game_data.h"
 #include "engines/cluemd/game/match.h"
-#include "engines/cluemd/game/players.h"
+#include "engines/cluemd/game/saved_game.h"
 #include "engines/cluemd/ui/desk.h"
 #include "engines/cluemd/ui/match_screen.h"
 #include "engines/cluemd/ui/opening.h"
@@ -55,19 +55,31 @@ Error play(System &system, const GameTarget &target) {
     system.setMouseCursorVisible(false);
 
     Stage stage(system, data, target.settings);
-    showOpening(stage, data.pictures);
+    Desk desk(stage, data, target.savePath);
+    SavedGame game; // to go on with: its match, if there's one, or the choice of players
+    if (target.resumeSave.empty()) {
+        showOpening(stage, data.pictures);
+    } else {
+        if (Error err = desk.load(target.resumeSave))
+            return err;
+        game = desk.takeLoaded();
+    }
     stage.setPointerShown(true);
-    Desk desk(stage, data);
-    Players players;
-    SetupScreen setup(desk, players);
     Chance chance = startChance(target.settings);
     const Levels levels = setting(target.settings, kComputerLevels) == kThreeLevels ? Levels::kThree : Levels::kOne;
-    for (Outcome outcome = Outcome::kNewGame; outcome != Outcome::kLeave;) {
-        outcome = setup.run();
-        if (outcome != Outcome::kGoOn)
-            continue;
-        Match match(data.program.board, players, chance);
-        outcome = MatchScreen(desk, match, chance, levels).run();
+    for (Outcome outcome = Outcome::kGoOn; outcome != Outcome::kLeave;) {
+        if (game.match) {
+            outcome = MatchScreen(desk, *game.match, chance, levels).resume(game);
+        } else {
+            outcome = SetupScreen(desk, game.players).run();
+            if (outcome == Outcome::kGoOn) {
+                Match match(data.program.board, game.players, chance);
+                outcome = MatchScreen(desk, match, chance, levels).run();
+            }
+        }
+        game.match.reset();
+        if (outcome == Outcome::kLoaded)
+            game = desk.takeLoaded();
     }
     return Error::success();
 }

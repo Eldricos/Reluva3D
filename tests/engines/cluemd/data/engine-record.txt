@@ -14,6 +14,16 @@ game.title: Clue: Master Detective
 reluva-numbers.result: ok
 reluva-numbers.screens: 31 b7022ec2d26ded34
 reluva-numbers.title: Clue: Master Detective
+saving.result: ok
+saving.screens: 33 6edacef63fc93fa3
+saving.title: Clue: Master Detective
+saved: CLUEGAME.CLU: suspect 2 to move
+resumed.result: ok
+resumed.screens: 3 010b0ddbc7d90ceb
+resumed.title: Clue: Master Detective
+resumed-gone.result: error: There's no saved game GONE.CLU
+resumed-gone.screens: 0 cbf29ce484222325
+resumed-gone.title: Clue: Master Detective
 computers.result: ok
 computers.screens: 220 92d615bfc637b279
 computers.title: Clue: Master Detective

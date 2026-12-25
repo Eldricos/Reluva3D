@@ -69,7 +69,8 @@ commit or more on `engine/cluemd-new-engine`.
    - Whole games compared with those of the original's own code, and thousands
      played by a `reluva-tool` command.
 6. **The rest** (next).
-   - Saved games, the original's layout byte for byte.
+   - Saved games, the original's layout byte for byte, and *Continue Game*
+     (done, [saves.md](formats/saves.md)).
    - *Print Note* and *Print Game* write a text file, as today's computers
      have no printer port. The game's end asks about it too.
    - The bell, and *Sounds*; the CGA look, and the picture as tall
@@ -101,14 +102,14 @@ The scripts and what they need stay outside Reluva; players need neither.
 | Icon | DOS programs have none, so a generated one |
 | Name | *Clue: Master Detective* |
 | Verify Game Files | Done: by each file's hash, or in an unknown release by reading each to its end |
-| Saves | `CLUEGAME.CLU` under `GameTarget::savePath` |
+| Saves | Done: under `GameTarget::savePath`, by names the player chooses |
 | Game Controls | Done: the pointer, its button, Escape and Enter, by the shared `AdventurePointer` (`src/common/adventure_pointer.h`). Later, an action for each menu command worth a key |
 | The game's own controls | `kLauncherOnly`: it has no controls menu |
 | Import, Discs Needed, Missing Content | None, as said under [Goal](#goal) |
 | Options | *Random Numbers* and *Computer Players' Levels* done; *Graphics* (EGA, CGA) later |
 | Documents | None in this copy |
 | Players | One set of controls: people take turns |
-| Continue Game | Yes, from the saved game |
+| Continue Game | Done: from any saved game |
 | Manual pause, frame rate | Both expected, as the game is timed by its clock; offered once checked |
 
 ## Decisions

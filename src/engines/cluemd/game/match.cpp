@@ -7,7 +7,7 @@
 
 namespace reluva::cluemd {
 
-Match::Match(const Board &board, const Players &players, Chance &chance) : _board(board) {
+Match::Match(const Board &board, const Players &players, Chance &chance) : _board(&board) {
     for (size_t i = 0; i < seats.size(); ++i) {
         seats[i].kind = players[i].kind;
         seats[i].name = players[i].name;
@@ -61,7 +61,7 @@ bool Match::open(int place) const {
 Match::Choice Match::choice(int place) const {
     if (place == walk.last())
         return walk.pending() ? Choice::kBack : Choice::kNotThere;
-    const std::vector<uint8_t> &ways = _board.places[walk.last()].ways;
+    const std::vector<uint8_t> &ways = _board->places[walk.last()].ways;
     if (std::ranges::find(ways, place) == ways.end() || !open(place))
         return Choice::kNotThere;
     return walk.dice().total() ? Choice::kStep : Choice::kNothing;
@@ -69,12 +69,12 @@ Match::Choice Match::choice(int place) const {
 
 // 04b9:053a, as is inTheWay().
 bool Match::stuck() const {
-    return std::ranges::none_of(_board.places[seat().place].ways, [this](int place) { return open(place); });
+    return std::ranges::none_of(_board->places[seat().place].ways, [this](int place) { return open(place); });
 }
 
 int Match::inTheWay() const {
     if (walk.dice().total() == 1)
-        for (const int place : _board.places[seat().place].ways)
+        for (const int place : _board->places[seat().place].ways)
             if (const int who = Board::isRoom(place) ? -1 : standingAt(place); who >= 0)
                 return who;
     return -1;

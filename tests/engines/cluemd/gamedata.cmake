@@ -91,6 +91,33 @@ if(STEP STREQUAL "game")
     endforeach()
 endif()
 
+# The game above saved on the way, and gone on with after the program is
+# started anew; the original writes the same file but for what's unused in it.
+if(STEP STREQUAL "saves")
+    set(record "release: ${release}\n")
+    set(dir "${OUTPUT}/saves")
+    file(REMOVE_RECURSE "${dir}")
+    set(steps
+        "saves:${dir}/games" set:random_numbers=original set:seed=7
+        key:enter key:enter key:enter key:enter wait:500 click:30,75 click:90,75 click:150,75
+        click:150,83 type:Akn key:enter click:160,100 key:enter wait:4200
+        click:156,76 click:156,68 click:164,68 click:172,68 click:180,68 click:188,68 click:188,36 click:292,40
+        wait:9500 click:90,3 click:90,28 shot:save click:120,132
+        click:292,168 click:100,44 click:100,140 click:144,108 click:90,3 click:90,28 click:120,124
+        key:backspace key:backspace key:backspace type:TWO key:enter click:120,132 shot:saved)
+    record_run(play "" cluemd play "${game_dir}" "${dir}" ${steps})
+    foreach(save CLU TWO)
+        record_file(CLUEGAME.${save} "${dir}/games/CLUEGAME.${save}")
+        record_run(saved.${save} "^turn" cluemd saved "${game_dir}" "${dir}/games/CLUEGAME.${save}")
+    endforeach()
+    record_run(resume "" cluemd play "${game_dir}" "${dir}" "saves:${dir}/games" resume:CLUEGAME.CLU
+        wait:500 shot:offered click:292,168 shot:suggest click:90,3 click:90,36 shot:load click:120,116 click:120,108
+        shot:chosen click:120,132 shot:next click:292,40 shot:your-turn)
+    foreach(shot save saved offered suggest load chosen next your-turn)
+        record_file(${shot}.png "${dir}/${shot}.png")
+    endforeach()
+endif()
+
 # Computer players by themselves, by the original's random numbers: four
 # whole games' alerts, with what each player knows, as the original has them
 # (tools/cluemd-re/emu/computers.py); and one of them on the screen.

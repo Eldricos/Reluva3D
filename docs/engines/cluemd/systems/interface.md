@@ -88,6 +88,24 @@ isn't used. Laid out and answered by 0b90:016e, in colour 7:
 So pressing the top of Miss Scarlet's card shows her introduction for only as
 long as the button is held: *[Ok]* comes up under the pointer.
 
+### Saving and loading
+
+A box over the screen (0152:067e), of 14 columns and 7 rows inside its
+frame. From the top: *Save Game* or *Load Game*; the drive; an empty row or
+three of what's in the folder, with a `<` beside the middle one; the name; and
+*[OK]  [Cancel]*.
+
+When the button goes down on:
+
+| Where | What happens |
+|---|---|
+| The first or the third of the three rows | The list goes back or on by one |
+| The middle one | It's the name, or the folder to look in |
+| The name | It's typed: up to 12 characters, after what's there. Enter ends it, and Escape has it as it was *(from the code)* |
+| The drive | It's typed *(from the code)* |
+
+A name of 12 characters that's shortened keeps the `_` where its last was.
+
 ### The frames
 
 `CHARSET` has them in eights: the top left corner, then round to the left
@@ -122,7 +140,7 @@ where the next goes, and dots fill the rest.
   be bound in Game Controls.
 - **The menus and what they do,** `MenuBar` and `Desk`; **the alerts,**
   `ask` in `ui/alert.h`; **the screens,** `ui/opening.h` and
-  `ui/setup_screen.h`.
+  `ui/setup_screen.h`; **the box to save and load,** `ui/save_dialog.h`.
 - **By command:** `reluva-tool cluemd play` plays it without a window, a
   step at a time, and keeps pictures of its screens.
 - **Different here:**

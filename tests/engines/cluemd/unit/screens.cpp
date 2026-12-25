@@ -124,7 +124,7 @@ void testDesk(const std::filesystem::path &tmp) {
           desk.menus().ticked(Command::kFastGame));
 
     // What Reluva can't do yet is said, and About is a screen with the menus still on it.
-    choose(2, 2);
+    choose(3, 1);
     then({tap(key::kReturn)});
     choose(1, 1);
     then({reads(1, 2, "about 0"), reads(1, 20, "about 18"), reads(15, 22, test::kCluemdExit), click(100, 180)});

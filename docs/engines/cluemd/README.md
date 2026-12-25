@@ -11,7 +11,7 @@ of 1998, which has an engine of its own.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| Clue: Master Detective | `cluemd` | Virgin Mastertronic (Leisure Genius), 1989 | DOS | English | Playable by 3 to 10 people and computer players; no saves yet |
+| Clue: Master Detective | `cluemd` | Virgin Mastertronic (Leisure Genius), 1989 | DOS | English | Playable by 3 to 10 people and computer players, with saved games |
 
 Another release for DOS is taken as *unknown release*, by its files' names.
 The Amiga, Atari ST, Apple II and Commodore 64 versions are other programs,
@@ -31,8 +31,11 @@ which this doesn't run.
   ([playing.md](systems/playing.md)).
 - The computer players play as the original's do, draw for draw
   ([computers.md](systems/computers.md)).
-- Saving, loading and printing aren't done yet: the game says so when they're
-  chosen. There's no sound yet either. What comes next:
+- A game can be saved and gone on with, from the File menu or by *Continue
+  Game* in the launcher. The original can load Reluva's saved games, and
+  Reluva its ([saves.md](formats/saves.md)).
+- Printing isn't done yet: the game says so when it's chosen. There's no
+  sound yet either. What comes next:
   [PLAN.md](PLAN.md).
 
 ## Using it
@@ -50,6 +53,9 @@ installed to (`\CLUE`), or the floppies' files copied into one folder.
 - **To play:** choose who plays by clicks under each suspect's card, a person
   or *Comp 1* to *3*, then *[ Start ]*. Click each step of the way, then the dice to walk it. The Play
   menu has the notes, the cards and *Accuse*.
+- **To save:** File → Save Game. Click the name to type another, so as to
+  have more than one. One from the original, copied into the game's folder
+  under Reluva's saved games, is listed with the rest.
 - **Random Numbers,** in the game's options: Reluva's own, or the original's,
   which give the same few games again and again.
 - **Computer Players' Levels,** there too: *Comp 1* to *3* play all alike, as in

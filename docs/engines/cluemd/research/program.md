@@ -60,11 +60,14 @@ Before the players, from ds:3702:
 
 | Address | What |
 |---|---|
-| ds:3702 | Flags: 8000 *Comments*, 4000 *Fast Game*, 2000 the dice are shown, 1000 *SUGGEST*, 0800 *NEXT PLAYER* |
+| ds:3702 | Flags: 8000 *Comments*, 4000 *Fast Game*, 2000 the dice are shown, 1000 *SUGGEST*, 0800 *NEXT PLAYER*, 0400 a game is being played |
 | ds:3704 | Whose turn it is |
 | ds:3706 | The solution: the room, the suspect, the weapon |
 | ds:3709 | The two dice, then the steps left of the throw |
 | ds:370d, ds:370f | How many steps are chosen, and how many walked |
+| ds:3711 | The way: where the turn began, then each step |
+
+This and the players are what a [saved game](../formats/saves.md) starts with.
 
 What the computer players last had to say is at ds:32ae, its weight, and
 ds:32af, who. The levels' three numbers are at ds:182a.

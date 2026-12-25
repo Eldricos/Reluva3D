@@ -58,7 +58,7 @@ struct Table {
         computers.learn(theory, match.answers(theory));
         computers.think();
     }
-    const Deductions &known(int who) const { return computers.knownTo(who); }
+    const Deductions &known(int who) const { return computers.knowledge()[size_t(who)]; }
 
     Chance chance{Chance::Kind::kOriginal, 7};
     Board board;
@@ -138,9 +138,9 @@ void testLearning() {
     computers.learn(
         theory,
         {{0, {theory.room}, theory.room}, {1, {theory.suspect}, theory.suspect}, {2, {theory.weapon}, theory.weapon}});
-    CHECK(computers.knownTo(0).of(1, theory.weapon) == Known::kNothing);
-    CHECK(computers.knownTo(0).of(3, theory.weapon) == Known::kHasNot);
-    CHECK(computers.knownTo(0).of(kSolution, theory.suspect) == Known::kHasNot);
+    CHECK(computers.knowledge()[0].of(1, theory.weapon) == Known::kNothing);
+    CHECK(computers.knowledge()[0].of(3, theory.weapon) == Known::kHasNot);
+    CHECK(computers.knowledge()[0].of(kSolution, theory.suspect) == Known::kHasNot);
 }
 
 void testGoing() {

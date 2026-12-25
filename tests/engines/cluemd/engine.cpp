@@ -96,6 +96,20 @@ void engineTest(const std::filesystem::path &tmp) {
     target.settings = {{"seed", "7"}};
     play("reluva-numbers", std::move(steps));
 
+    // One saved, gone on with from the launcher, and one that isn't there.
+    steps = begun;
+    steps.insert(steps.end(), {tap(key::kReturn), pause(5), click(4, 28), click(84, 3), click(84, 28), click(110, 132),
+                               test::leave()});
+    play("saving", std::move(steps));
+    for (const SavedGameInfo &save : engine->savedGames(target)) {
+        rec.add("saved", save.label);
+        target.resumeSave = save.id;
+    }
+    play("resumed", {pause(1), click(124, 84), pause(4), test::leave()});
+    target.resumeSave = "GONE.CLU";
+    play("resumed-gone", {});
+    target.resumeSave.clear();
+
     // Computer players by themselves, one of each level, for a while.
     steps = {tap(key::kEscape), tap(key::kReturn), tap(key::kReturn), tap(key::kReturn)};
     for (const int x : {0, 0, 70, 70, 70, 130, 130, 130, 130, 150})

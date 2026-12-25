@@ -16,6 +16,8 @@ reluva_add_engine(cluemd
         game/game.cpp
         game/game_data.cpp
         game/match.cpp
+        game/save_files.cpp
+        game/saved_game.cpp
         game/walk.cpp
         render/canvas.cpp
         ui/alert.cpp
@@ -27,6 +29,7 @@ reluva_add_engine(cluemd
         ui/menu_bar.cpp
         ui/notes_screen.cpp
         ui/opening.cpp
+        ui/save_dialog.cpp
         ui/room_view.cpp
         ui/setup_screen.cpp
         ui/stage.cpp)
@@ -37,7 +40,8 @@ reluva_add_engine_tools(cluemd
         tools/data.cpp
         tools/files.cpp
         tools/games.cpp
-        tools/play.cpp)
+        tools/play.cpp
+        tools/saves.cpp)
 
 # Its data viewer, in reluva-viewer (pages/viewer.cpp).
 reluva_add_engine_viewers(cluemd
@@ -61,16 +65,17 @@ reluva_add_engine_tests(cluemd
         ${tests}/unit/match.cpp
         ${tests}/unit/pictures.cpp
         ${tests}/unit/program_data.cpp
+        ${tests}/unit/saves.cpp
         ${tests}/unit/screens.cpp
         ${tests}/unit/turns.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.canvas unit.computers unit.detection unit.match unit.pictures unit.program_data unit.screens
-        unit.turns engine)
+        unit.canvas unit.computers unit.detection unit.match unit.pictures unit.program_data unit.saves
+        unit.screens unit.turns engine)
 
 # Its engine test with the game's own files (docs/engines/cluemd/TESTING.md).
 reluva_add_gamedata_test(cluemd
     GAME cluemd
     ENV RELUVA_CLUEMD
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release data play game computers viewer)
+    STEPS release data play game saves computers viewer)

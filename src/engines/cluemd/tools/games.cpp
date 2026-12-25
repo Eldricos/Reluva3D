@@ -117,7 +117,7 @@ void print(std::string_view written, const Match &match, const Computers &comput
             continue;
         for (int holder = 0; holder < Deductions::kHolders; ++holder)
             for (int card = kFirstRoomCard; card < kCards; ++card)
-                known.push_back(uint8_t(computers.knownTo(who).of(holder, uint8_t(card))));
+                known.push_back(uint8_t(computers.knowledge()[size_t(who)].of(holder, uint8_t(card))));
     }
     const Dice dice = match.walk.dice();
     std::printf("%.*s | %d, %d %d, %s, %08x\n", int(written.size()), written.data(), match.current, dice.first,

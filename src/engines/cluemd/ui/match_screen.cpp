@@ -32,10 +32,18 @@ MatchScreen::MatchScreen(Desk &desk, Match &match, Chance &chance, Levels levels
     : _desk(desk), _match(match), _chance(chance), _computers(desk.data().program.board, match, chance, levels),
       _text(desk.data().program.text), _view(desk, match) {
     _desk.setPlay([this](Command command) { return play(command); });
+    _desk.setState([this](SavedGame &game) {
+        for (size_t i = 0; i < game.players.size(); ++i)
+            game.players[i] = {_match.seats[i].kind, _match.seats[i].name};
+        game.match = _match;
+        game.part = _part;
+        game.known = _computers.knowledge();
+    });
 }
 
 MatchScreen::~MatchScreen() {
     _desk.setPlay(nullptr);
+    _desk.setState(nullptr);
 }
 
 Outcome MatchScreen::run() {
@@ -44,6 +52,19 @@ Outcome MatchScreen::run() {
     _match.begin(_chance);
     _view.draw();
     sayOf(_match.current, Message::kStartsGame);
+    return playOn();
+}
+
+Outcome MatchScreen::resume(const SavedGame &game) {
+    updateComments();
+    _computers.resume(game.known);
+    _part = game.part;
+    _view.showDice = _part != TurnPart::kDone;
+    _view.draw();
+    return playOn();
+}
+
+Outcome MatchScreen::playOn() {
     for (;;) {
         const Outcome outcome = turn();
         if (outcome == Outcome::kSolved) {
@@ -53,6 +74,7 @@ Outcome MatchScreen::run() {
         if (outcome != Outcome::kGoOn || _match.over())
             return outcome;
         _match.next();
+        _part = TurnPart::kAll;
         _view.draw();
         if (!computersTurn())
             sayOf(_match.current, Message::kYourTurn);
@@ -62,6 +84,8 @@ Outcome MatchScreen::run() {
 Outcome MatchScreen::turn() {
     for (const Command command : kPlayCommands)
         _desk.menus().setEnabled(command, !computersTurn());
+    if (_match.seat().out) // only in a game that was saved so
+        _desk.menus().setEnabled(Command::kAccuse, false);
     _desk.menus().setTicked(Command::kAutoReply, _match.seat().autoReply);
     if (computersTurn()) {
         const Outcome outcome = move();
@@ -72,7 +96,7 @@ Outcome MatchScreen::turn() {
         _match.walk.end();
         _desk.menus().setEnabled(Command::kAccuse, false);
     };
-    Outcome outcome = move();
+    Outcome outcome = _part == TurnPart::kDone ? Outcome::kGoOn : move();
     if (outcome == Outcome::kWrong) {
         putOut();
         outcome = Outcome::kGoOn;
@@ -89,10 +113,21 @@ Outcome MatchScreen::turn() {
 
 Outcome MatchScreen::move() {
     Walk &walk = _match.walk;
-    walk.begin(_match.seat().place, _chance.dice());
-    Outcome outcome = _view.roll();
-    if (outcome == Outcome::kGoOn)
-        outcome = _view.flash(fast() ? 2 : 7);
+    Outcome outcome = Outcome::kGoOn;
+    if (_part == TurnPart::kAll) {
+        _part = TurnPart::kMoving;
+        walk.begin(_match.seat().place, _chance.dice());
+        outcome = _view.roll();
+        if (outcome == Outcome::kGoOn)
+            outcome = _view.flash(fast() ? 2 : 7);
+    } else if (computersTurn()) { // who plans anew
+        while (walk.pending())
+            walk.takeBack();
+    } else if (_part == TurnPart::kSuggesting) {
+        outcome = offerSuggestion(!walk.walked());
+        if (outcome == Outcome::kGoOn)
+            outcome = walkOn();
+    }
     while (outcome == Outcome::kGoOn && walk.steps()) {
         if (std::exchange(_match.seat().called, false)) {
             outcome = offerSuggestion(true);
@@ -161,6 +196,8 @@ Outcome MatchScreen::walkOn() {
         }
         if (!Board::isRoom(place) || place == Board::kCloakRoom)
             continue;
+        if (!computersTurn())
+            _part = TurnPart::kSuggesting;
         if (!fast()) {
             showEntrance(_desk, _match.current, place, from);
             if (kDrawsSound[place - Board::kFirstRoom])
@@ -181,6 +218,7 @@ Outcome MatchScreen::offerSuggestion(bool called) {
     if (computersTurn())
         return computerSuggests(called);
     Outcome outcome = Outcome::kGoOn;
+    _part = TurnPart::kSuggesting;
     _view.showSuggest = true;
     _view.draw();
     while (outcome == Outcome::kGoOn) {
@@ -200,6 +238,7 @@ Outcome MatchScreen::offerSuggestion(bool called) {
         if (place >= 0)
             outcome = refuse();
     }
+    _part = TurnPart::kMoving;
     _view.showSuggest = false;
     return outcome;
 }
@@ -264,6 +303,7 @@ Outcome MatchScreen::accuse() {
 }
 
 Outcome MatchScreen::waitForDone() {
+    _part = TurnPart::kDone;
     _view.showDice = false;
     _view.showSuggest = false;
     _view.showDone = true;

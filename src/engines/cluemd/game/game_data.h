@@ -59,7 +59,10 @@ enum class Message : uint8_t {
     kReallyQuit = 2,
     kAccuse = 3,
     kExit = 4,
+    kOkCancel = 5,
     kStart = 7,
+    kSaveGame = 11,
+    kLoadGame = 13,
     kTooFewPlayers = 14,
     kStopBehind = 15,    ///< Follows a player's name; another's comes after it.
     kStopBehindEnd = 16, ///< Follows that.

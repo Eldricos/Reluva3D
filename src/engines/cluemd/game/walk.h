@@ -17,6 +17,10 @@ namespace reluva::cluemd {
  */
 class Walk {
 public:
+    Walk() = default;
+    /** One already begun: its places, how many of them walked to, and what the dice have left. */
+    Walk(std::vector<uint8_t> places, size_t walked, Dice dice);
+
     /** From where they are, with what the dice show. */
     void begin(uint8_t place, Dice dice);
     /** No more steps this turn, and nothing to show of those there were. */

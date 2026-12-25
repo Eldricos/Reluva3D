@@ -40,6 +40,11 @@ public:
 
     /** Has them all look at their own cards, before anyone begins. */
     void begin();
+    /** What each of them knows, by suspect; for the others, nothing. */
+    using Knowledge = std::array<Deductions, kSuspects>;
+    const Knowledge &knowledge() const { return _known; }
+    /** Begins with what they knew instead, when a saved game goes on. */
+    void resume(const Knowledge &known) { _known = known; }
 
     /**
      * Lets them all learn from a suggestion and its answers. Whose turn it is
@@ -78,8 +83,6 @@ public:
     /** If anyone has; or, given who, only if they have. */
     std::optional<Comment> takeComment(int who = -1);
 
-    const Deductions &knownTo(int who) const { return _known[size_t(who)]; }
-
 private:
     /** What a card is to whose turn it is; the higher, the more they know of it. */
     enum class Worth : uint8_t { kNothingKnown, kOpen, kAnothers, kOwn, kSolution };
@@ -105,7 +108,7 @@ private:
     const Match &_match;
     Chance &_chance;
     Levels _levels;
-    std::array<Deductions, kSuspects> _known;
+    Knowledge _known;
     Deductions::News _news = Deductions::News::kNone;
     int _newsFrom = 0;
 };

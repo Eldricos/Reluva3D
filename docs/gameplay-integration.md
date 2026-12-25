@@ -1776,6 +1776,7 @@ remains open.
 | AWE (Orient Express) | Yes | Outside active puzzles | 30–60 |
 | BOTF | No | Implemented menus only | 30–60 |
 | Clue / Cluedo | Yes | Local sessions | 30–60 |
+| Clue: Master Detective | Yes | Not yet | Not yet |
 | id Tech 3 (Elite Force) | Yes | Start and single-player pages | 60–120 |
 | NetImmerse (Alpha Team) | No | Cooperative guest pause | Native 60 Hz |
 | New Worlds | No (the game has no saves) | Local gameplay | 30–60 |
