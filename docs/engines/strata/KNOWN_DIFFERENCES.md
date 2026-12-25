@@ -1,0 +1,53 @@
+# Strata: known differences from the original
+
+Strata has no original: it's an engine of Reluva's own, in the style of
+the early first-person shooters, not a copy of any of them. This page
+says what it leaves out of what such games had, what it does its own
+way, and what Reluva adds around it. What hasn't been tried by hand is in
+[UNCONFIRMED.md](UNCONFIRMED.md).
+
+## By choice
+
+- **Its own maps, textures, monsters and sounds.** Strata reads no other
+  game's files and draws on none of their looks: its maps are its own
+  text format ([smap.md](formats/smap.md)), and everything it shows or
+  plays is made by its own code ([content.md](systems/content.md)).
+- **Mouse look.** The view looks up and down, as later games of the kind
+  did, by moving the horizon, so walls stay upright
+  ([rendering.md](systems/rendering.md#looking-up-and-down)). *Mouse Look*
+  off, with *Autoaim* on, plays as the earliest ones did.
+- **Jumping.** Space jumps about 43 units, which no map needs: the demo is
+  made to be played without it.
+- **A larger window.** The game draws its menus and status bar at
+  1280 by 800, and the 3D view at 640 by 400 (*High*), 320 by 200 (*Low*)
+  or the full window.
+- **Saving anywhere, and an autosave** at the start of every map.
+- **The level editor is part of the engine**, as it was in none of the
+  games of the time, and plays the map being edited without leaving it.
+
+## Bugs fixed
+
+None: there's no original to have them.
+
+## Not yet as the original
+
+What games of the kind had that Strata doesn't:
+
+- **No network or split-screen play.** One player only.
+- **No demo recordings.** The world is deterministic, every random draw
+  from its own seeded state, so recordings could be added; the saved
+  game test shows a loaded world goes on as the one saved
+  ([TESTING.md](TESTING.md#unit-tests)).
+- **No sloped floors, and no rooms over rooms.** A place on a map is in
+  one sector, with one floor and one ceiling.
+- **No swimming:** water and slime are floors that can hurt.
+- **The launcher's pause and frame cap aren't offered**; Escape pauses the
+  game in its menu.
+
+## Additions outside the game
+
+- `reluva-tool strata` commands to make projects, check and draw maps,
+  render views and play a project through without a window
+  ([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md#the-tools)).
+- The launcher's details, icon, readme, Verify Game Files, Continue Game,
+  Game Controls and Game Options ([README.md](README.md#using-it)).

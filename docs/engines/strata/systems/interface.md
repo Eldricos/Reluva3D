@@ -1,0 +1,98 @@
+# Strata: menus, the status bar and the automap
+
+> **Status:** done · **Code:** `src/engines/strata/app/` · **Checked against:** pictures from `reluva-tool strata tour`, and the engine test · **Confidence:** from the code unless marked
+
+## Overview
+
+What the player sees around the 3D view: the title screen and its
+menus, the status bar, messages, the automap, terminals, the tally after
+each map and the ending. All of it is drawn at the window's 1280 by 800,
+in Reluva's own fonts, over the 3D view drawn at its *Detail*.
+
+## How it works
+
+### Menus
+
+The title screen shows the first map turning slowly behind the menu:
+
+- **New Game**: the episode, if there's more than one, then the skill
+  ([gameplay.md](gameplay.md#skills)).
+- **Continue**: the newest save.
+- **Load Game**: the eight slots, the quicksave and the map-start
+  autosave, each with its map's title, skill and time played.
+- **Options** (below), **Level Editor** ([editor.md](editor.md)) and
+  **Quit**.
+
+Escape in play pauses the game and opens **Resume**, **Save Game**,
+**Load Game**, **Options**, **Restart the Map**, **Cheats** and **Quit
+to the Title**; when playing from the editor, **Back to the Editor**
+instead of loading and quitting. The cheats are **Invulnerable**,
+**Walk Through Walls**, **Every Weapon and Key**, **Kill Every
+Monster** and **Reveal the Map**.
+
+**Options:** *Detail* (Low, High, Full), *Field of View* (60 to 120
+degrees), *Mouse Speed*, *Mouse Look*, *Invert Mouse*, *Always Run*,
+*Autoaim*, *Crosshair*, *Frames a Second*, *Effects Volume* and *Music
+Volume*, kept in the save folder's `options.ini`
+([saves.md](../formats/saves.md#optionsini)).
+
+Menus answer the keys, the mouse (pointing and clicking, the wheel) and
+a gamepad.
+
+### The status bar
+
+The bar along the bottom shows health, armour, the weapon in hand and
+its ammunition, which of the six weapons are carried, the keycards, and
+every kind of ammunition against what can be carried. Over the view: a
+crosshair, messages for a few seconds, the time left on powerups, and
+the screen tinted red when hurt, gold on a pickup, green in the hazard
+suit and pale blue with the shield, blinking in a powerup's last four
+seconds.
+
+### The automap
+
+Tab shows the map from above over the view, north up and centred on the
+player: the walls they've seen, coloured by what they are (solid, steps,
+doors, keyed doors in their colour, teleporters, secrets shown as solid
+walls), the player as an arrow, and the kills, items, secrets and time.
+With the map scanner, the walls not yet seen show grey. The zoom keys
+change its scale.
+
+### Terminals
+
+Using a terminal shows its message, by its tag, on a panel over the view:
+`|` breaks a line, `||` a paragraph. Using again, or moving away, puts it
+down.
+
+### The tally and the ending
+
+After an exit, the tally shows a line at a time the kills, items and secrets as
+shares of the map's totals, and the time against the par; use or fire
+goes on. After an episode's last map, its ending plays to `@victory`.
+
+### Controls
+
+Every control is an action the launcher's **Game Controls** can bind to
+any key, mouse button, mouse movement, wheel or gamepad input. A gamepad
+is ready to play: the left stick moves and steps aside, the right one
+turns and looks, the right trigger fires, X uses, A jumps, the bumpers
+change weapons, Back is the automap and Start the menu.
+
+## In Reluva
+
+`Game` (`src/engines/strata/app/game.cpp` and
+`src/engines/strata/app/game_draw.cpp`) runs the title, play, the tally
+and the ending; `MenuStack` (`src/engines/strata/app/menu.cpp`) the menus;
+`Canvas` (`src/engines/strata/app/canvas.cpp`) draws text, shapes and
+pictures; the controls and options are in
+`src/engines/strata/app/controls.cpp`, and the saves in
+`src/engines/strata/app/saves.cpp` ([saves.md](../formats/saves.md)).
+
+## Sources and checks
+
+- **Where the facts come from:** Strata's own code; the layout is its
+  own.
+- **How it was checked:** by looking at `reluva-tool strata tour`'s
+  pictures of the title, a map, the automap and the menu; the engine
+  test plays through the menus into a map
+  ([TESTING.md](../TESTING.md#the-basic-engine-test)).

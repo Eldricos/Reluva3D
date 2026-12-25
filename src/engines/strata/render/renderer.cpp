@@ -1,0 +1,404 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "engines/strata/render/renderer.h"
+
+#include "common/maths.h"
+
+#include <algorithm>
+#include <cmath>
+#include <numeric>
+
+namespace reluva::strata {
+
+namespace {
+
+constexpr float kFar = 1e30f;
+constexpr float kNearest = 0.25f; // map units: nearer walls are drawn as if this near
+constexpr int kMaxPortals = 256;  // sectors one column's ray may cross
+
+// The first row whose centre is at or below `y`.
+int rowAt(float y) {
+    if (y < -1e6f)
+        return -1000000;
+    if (y > 1e6f)
+        return 1000000;
+    return int(std::ceil(y - 0.5f));
+}
+
+uint32_t pickValue(Pick::Kind kind, int index, bool back) {
+    return uint32_t(kind) << 28 | uint32_t(index) << 1 | (back ? 1u : 0u);
+}
+
+} // namespace
+
+int Renderer::lightLevel(int light, float depth) const {
+    float f = float(light) / 255;
+    if (fade > 0)
+        f *= 1.25f * fade / (fade + std::max(depth, 0.0f));
+    return std::clamp(int(f * (kLightLevels - 1) + 0.5f), 0, kLightLevels - 1);
+}
+
+void Renderer::render(const Level &level, const Camera &camera, std::span<const SpriteInstance> sprites, uint32_t tick,
+                      Frame &out, std::vector<int> *seen) {
+    _level = &level;
+    _out = &out;
+    _cam = camera;
+    _tick = tick;
+    _seen = seen;
+    const int w = out.w;
+    const int h = out.h;
+    std::fill(out.px.begin(), out.px.end(), rampIndex(kGray, 1));
+    _depth.assign(size_t(w) * size_t(h), kFar);
+    if (picking)
+        _pick.assign(size_t(w) * size_t(h), 0);
+    _forward = direction(camera.angle);
+    _right = {_forward.y, -_forward.x};
+    _focal = float(w) / 2 / float(maths::tan(radians(std::clamp(fov, 30.0f, 150.0f)) / 2));
+    _horizon = float(h) / 2 + camera.pitch * float(h);
+    _skyTex = _textures.find(level.info.sky);
+    if (_skyTex == kNone || _textures[_skyTex].missing)
+        _skyTex = _textures.find("SKY1");
+    _skyColumn.resize(size_t(w));
+    if (_skyTex != kNone) {
+        const int sw = _textures[_skyTex].width;
+        for (int x = 0; x < w; ++x) {
+            const float a = camera.angle - float(maths::atan((float(x) + 0.5f - float(w) / 2) / _focal));
+            _skyColumn[size_t(x)] = int(std::floor(-a / (2 * kPi) * float(sw))) & (sw - 1);
+        }
+    }
+    _seenWalls.assign(level.walls.size(), 0);
+    _cam.sector = level.sectorAt(camera.pos, camera.sector);
+    if (_cam.sector != kNone)
+        for (int x = 0; x < w; ++x)
+            column(level, x);
+
+    std::vector<size_t> order(sprites.size());
+    std::iota(order.begin(), order.end(), size_t(0));
+    std::vector<float> depths(sprites.size());
+    for (size_t i = 0; i < sprites.size(); ++i)
+        depths[i] = dot(sprites[i].pos - camera.pos, _forward);
+    std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) { return depths[a] > depths[b]; });
+    if (_cam.sector != kNone)
+        for (size_t i : order)
+            drawSprite(sprites[i]);
+
+    if (seen)
+        for (size_t i = 0; i < _seenWalls.size(); ++i)
+            if (_seenWalls[i])
+                seen->push_back(int(i));
+}
+
+void Renderer::column(const Level &level, int x) {
+    const int h = _out->h;
+    const Vec2 dir = _forward + _right * ((float(x) + 0.5f - float(_out->w) / 2) / _focal);
+    int s = _cam.sector;
+    float entry = 0;
+    int from = kNone;
+    int top = 0;
+    int bottom = h;
+    _masked.clear();
+    for (int portals = 0; portals < kMaxPortals; ++portals) {
+        const Sector &sec = level.sectors[size_t(s)];
+        int best = kNone;
+        float bestT = kFar;
+        float bestU = 0;
+        for (int wi : sec.walls) {
+            if (wi == from)
+                continue;
+            const Wall &w = level.walls[size_t(wi)];
+            if (w.front == w.back)
+                continue;
+            float t;
+            float u;
+            if (raySegment(_cam.pos, dir, level.start(w), level.end(w), t, u) && t > entry + 1e-4f && t < bestT) {
+                best = wi;
+                bestT = t;
+                bestU = u;
+            }
+        }
+        if (best == kNone)
+            break;
+
+        // A wall within the sector, with it on both sides: only a grate or a window shows.
+        for (int wi : sec.walls) {
+            const Wall &w = level.walls[size_t(wi)];
+            float t;
+            float u;
+            if (w.front != w.back || w.frontSide.middle == kNone ||
+                !raySegment(_cam.pos, dir, level.start(w), level.end(w), t, u) || t <= entry || t >= bestT)
+                continue;
+            const Texture &tex = _textures[w.frontSide.middle];
+            const float len = length(level.end(w) - level.start(w));
+            const int texU = int(std::floor(u * len + w.frontSide.offsetX));
+            const float topZ = std::min(sec.ceilZ, sec.floorZ + float(tex.height)) - w.frontSide.offsetY;
+            _masked.push_back({x, std::max(t, kNearest), w.frontSide.middle, texU, topZ, 0, 0, top, bottom,
+                               lightLevel(sec.light, t), pickValue(Pick::kMiddle, wi, false)});
+        }
+
+        const float t = std::max(bestT, kNearest);
+        const Wall &w = level.walls[size_t(best)];
+        const int other = w.other(s);
+        _seenWalls[size_t(best)] = 1;
+        _dir = dir;
+
+        const bool sky = sec.ceilTex == _textures.sky();
+        const int ceilEnd = std::clamp(rowAt(project(sec.ceilZ, t)), top, bottom);
+        if (ceilEnd > top) {
+            if (sky)
+                drawSky(x, top, ceilEnd, pickValue(Pick::kCeiling, s, false));
+            else
+                drawPlane(x, top, ceilEnd, sec.ceilZ, sec.ceilTex, sec.light, pickValue(Pick::kCeiling, s, false));
+        }
+        const int floorStart = std::clamp(rowAt(project(sec.floorZ, t)), top, bottom);
+        if (floorStart < bottom)
+            drawPlane(x, floorStart, bottom, sec.floorZ, sec.floorTex, sec.light, pickValue(Pick::kFloor, s, false));
+        top = std::max(top, ceilEnd);
+        bottom = std::min(bottom, floorStart);
+
+        const bool back = s == w.back && w.back != w.front;
+        const Side &side = back ? w.backSide : w.frontSide;
+        const Vec2 a = level.start(w);
+        const Vec2 b = level.end(w);
+        const float len = length(b - a);
+        const int texU = int(std::floor((back ? 1 - bestU : bestU) * len + side.offsetX));
+        int lightAt = lightLevel(sec.light, t);
+        if (fakeContrast)
+            lightAt += std::fabs(b.x - a.x) > std::fabs(b.y - a.y) ? 1 : -1;
+        lightAt = std::clamp(lightAt, 0, kLightLevels - 1);
+
+        if (other == kNone) {
+            if (top < bottom && side.middle != kNone) {
+                const Texture &tex = _textures[side.middle];
+                const float topZ = (w.flags & wallflag::kLowerUnpegged) ? sec.floorZ + float(tex.height) : sec.ceilZ;
+                drawWall(x, top, bottom, tex, texU, topZ - side.offsetY, t, lightAt,
+                         pickValue(Pick::kMiddle, best, back));
+            } else if (top < bottom && picking) {
+                for (int y = top; y < bottom; ++y)
+                    _pick[size_t(y) * size_t(_out->w) + size_t(x)] = pickValue(Pick::kMiddle, best, back);
+            }
+            break;
+        }
+
+        const Sector &o = level.sectors[size_t(other)];
+        const bool otherSky = o.ceilTex == _textures.sky();
+        if (o.ceilZ < sec.ceilZ) {
+            const int upEnd = std::clamp(rowAt(project(o.ceilZ, t)), top, bottom);
+            if (upEnd > top) {
+                if (sky && otherSky) {
+                    drawSky(x, top, upEnd, pickValue(Pick::kCeiling, s, false));
+                } else if (side.upper != kNone) {
+                    const Texture &tex = _textures[side.upper];
+                    const float topZ = (w.flags & wallflag::kUpperUnpegged) ? sec.ceilZ : o.ceilZ + float(tex.height);
+                    drawWall(x, top, upEnd, tex, texU, topZ - side.offsetY, t, lightAt,
+                             pickValue(Pick::kUpper, best, back));
+                } else if (picking) {
+                    for (int y = top; y < upEnd; ++y)
+                        _pick[size_t(y) * size_t(_out->w) + size_t(x)] = pickValue(Pick::kUpper, best, back);
+                }
+            }
+            top = std::max(top, upEnd);
+        }
+        if (o.floorZ > sec.floorZ) {
+            const int lowStart = std::clamp(rowAt(project(o.floorZ, t)), top, bottom);
+            if (lowStart < bottom) {
+                if (side.lower != kNone) {
+                    const Texture &tex = _textures[side.lower];
+                    const float topZ = (w.flags & wallflag::kLowerUnpegged) ? sec.ceilZ : o.floorZ;
+                    drawWall(x, lowStart, bottom, tex, texU, topZ - side.offsetY, t, lightAt,
+                             pickValue(Pick::kLower, best, back));
+                } else if (picking) {
+                    for (int y = lowStart; y < bottom; ++y)
+                        _pick[size_t(y) * size_t(_out->w) + size_t(x)] = pickValue(Pick::kLower, best, back);
+                }
+            }
+            bottom = std::min(bottom, lowStart);
+        }
+        if (side.middle != kNone && top < bottom) {
+            const Texture &tex = _textures[side.middle];
+            const float openTop = std::min(sec.ceilZ, o.ceilZ);
+            const float openBottom = std::max(sec.floorZ, o.floorZ);
+            const float topZ =
+                ((w.flags & wallflag::kLowerUnpegged) ? openBottom + float(tex.height) : openTop) - side.offsetY;
+            _masked.push_back({x, t, side.middle, texU, topZ, openTop, openBottom, top, bottom, lightAt,
+                               pickValue(Pick::kMiddle, best, back)});
+        }
+        if (top >= bottom)
+            break;
+        from = best;
+        entry = bestT;
+        s = other;
+    }
+    for (auto it = _masked.rbegin(); it != _masked.rend(); ++it)
+        drawMasked(*it);
+}
+
+void Renderer::drawWall(int x, int y0, int y1, const Texture &tex, int u, float topZ, float depth, int level,
+                        uint32_t pickId) {
+    const uint8_t *column = tex.pixels(_tick) + size_t((u & (tex.width - 1)) * tex.height);
+    const uint8_t *shade = _palette.shade(level);
+    const int mask = tex.height - 1;
+    const int w = _out->w;
+    // The texture's row at each pixel's centre, in 1/65536ths of a texel.
+    const float step = depth / _focal;
+    const float v0 = topZ - (_cam.z - (float(y0) + 0.5f - _horizon) * step);
+    int64_t v = int64_t(std::floor(double(v0) * 65536));
+    const int64_t dv = int64_t(double(step) * 65536);
+    uint8_t *px = _out->px.data() + size_t(y0) * size_t(w) + size_t(x);
+    float *zb = _depth.data() + size_t(y0) * size_t(w) + size_t(x);
+    for (int y = y0; y < y1; ++y) {
+        *px = shade[column[int(v >> 16) & mask]];
+        *zb = depth;
+        if (picking)
+            _pick[size_t(y) * size_t(w) + size_t(x)] = pickId;
+        px += w;
+        zb += w;
+        v += dv;
+    }
+}
+
+void Renderer::drawPlane(int x, int y0, int y1, float planeZ, int texIndex, int light, uint32_t pickId) {
+    if (texIndex == kNone)
+        return;
+    const Texture &tex = _textures[texIndex];
+    const uint8_t *pixels = tex.pixels(_tick);
+    const int wmask = tex.width - 1;
+    const int hmask = tex.height - 1;
+    const int w = _out->w;
+    const float height = _cam.z - planeZ;
+    for (int y = y0; y < y1; ++y) {
+        const float dy = float(y) + 0.5f - _horizon;
+        if (dy == 0)
+            continue;
+        const float d = height * _focal / dy;
+        if (d <= 0)
+            continue;
+        const Vec2 p = _cam.pos + _dir * d;
+        const int u = int(std::floor(p.x)) & wmask;
+        const int v = int(std::floor(-p.y)) & hmask;
+        const size_t at = size_t(y) * size_t(w) + size_t(x);
+        _out->px[at] = _palette.shade(lightLevel(light, d))[pixels[size_t(u * tex.height + v)]];
+        _depth[at] = d;
+        if (picking)
+            _pick[at] = pickId;
+    }
+}
+
+void Renderer::drawSky(int x, int y0, int y1, uint32_t pickId) {
+    const int w = _out->w;
+    if (_skyTex == kNone) {
+        for (int y = y0; y < y1; ++y)
+            _out->px[size_t(y) * size_t(w) + size_t(x)] = rampIndex(kBlue, 8);
+        return;
+    }
+    const Texture &tex = _textures[_skyTex];
+    const uint8_t *column = tex.pixels(_tick) + size_t(_skyColumn[size_t(x)] * tex.height);
+    // The texture's lowest rows at the horizon, its top a little over two
+    // thirds of the picture above it.
+    const float scale = float(tex.height) / (float(_out->h) * 0.7f);
+    const float atHorizon = float(tex.height) - 8;
+    for (int y = y0; y < y1; ++y) {
+        const int v = std::clamp(int(atHorizon + (float(y) + 0.5f - _horizon) * scale), 0, tex.height - 1);
+        const size_t at = size_t(y) * size_t(w) + size_t(x);
+        _out->px[at] = column[v];
+        if (picking)
+            _pick[at] = pickId;
+    }
+}
+
+void Renderer::drawMasked(const Masked &m) {
+    const Texture &tex = _textures[m.tex];
+    const uint8_t *column = tex.pixels(_tick) + size_t((m.texColumn & (tex.width - 1)) * tex.height);
+    const uint8_t *shade = _palette.shade(m.light);
+    const int w = _out->w;
+    const float step = m.depth / _focal;
+    for (int y = m.top; y < m.bottom; ++y) {
+        const float z = _cam.z - (float(y) + 0.5f - _horizon) * step;
+        const int v = int(std::floor(m.topZ - z));
+        if (v < 0 || v >= tex.height)
+            continue;
+        const uint8_t c = column[v];
+        const size_t at = size_t(y) * size_t(w) + size_t(m.x);
+        if (c == kTransparent || m.depth >= _depth[at])
+            continue;
+        _out->px[at] = shade[c];
+        _depth[at] = m.depth;
+        if (picking)
+            _pick[at] = m.pickId;
+    }
+}
+
+void Renderer::drawSprite(const SpriteInstance &s) {
+    if (!s.frame || s.frame->w == 0 || s.frame->h == 0)
+        return;
+    const SpriteFrame &f = *s.frame;
+    const Vec2 rel = s.pos - _cam.pos;
+    const float depth = dot(rel, _forward);
+    if (depth < 2)
+        return;
+    const int w = _out->w;
+    const int h = _out->h;
+    const float lateral = dot(rel, _right);
+    const float perTexel = _focal / depth * s.scale;
+    const float cx = float(w) / 2 + lateral * _focal / depth;
+    const float x0 = cx - float(f.originX) * perTexel;
+    const float x1 = x0 + float(f.w) * perTexel;
+    const float yTop = project(s.z + float(f.originY) * s.scale, depth);
+    const float y1 = yTop + float(f.h) * perTexel;
+    const int cStart = std::max(0, rowAt(x0));
+    const int cEnd = std::min(w, rowAt(x1));
+    const int rStart = std::max(0, rowAt(yTop));
+    const int rEnd = std::min(h, rowAt(y1));
+    if (cStart >= cEnd || rStart >= rEnd)
+        return;
+    const int light = s.sector == kNone ? 160 : _level->sectors[size_t(s.sector)].light;
+    const int level = f.fullbright || s.bright ? kLightLevels - 1 : lightLevel(light, depth);
+    const uint8_t *shade = _palette.shade(level);
+    const uint8_t *dark = _palette.shade(std::max(0, level - 10));
+    for (int col = cStart; col < cEnd; ++col) {
+        int tx = std::clamp(int((float(col) + 0.5f - x0) / perTexel), 0, f.w - 1);
+        if (s.flip)
+            tx = f.w - 1 - tx;
+        const uint8_t *texels = f.px.data() + size_t(tx * f.h);
+        for (int row = rStart; row < rEnd; ++row) {
+            const int ty = std::clamp(int((float(row) + 0.5f - yTop) / perTexel), 0, f.h - 1);
+            const uint8_t c = texels[ty];
+            const size_t at = size_t(row) * size_t(w) + size_t(col);
+            if (c == kTransparent || depth >= _depth[at])
+                continue;
+            if (s.shadow) {
+                // Every other pixel, the picture behind darkened: a shimmer.
+                if (((row + col + int(_tick)) & 3) == 0)
+                    _out->px[at] = dark[_out->px[at]];
+            } else {
+                _out->px[at] = shade[c];
+            }
+            if (picking)
+                _pick[at] = pickValue(Pick::kSprite, int(s.id), false);
+        }
+    }
+}
+
+Pick Renderer::pick(int x, int y) const {
+    Pick p;
+    if (!_out || x < 0 || y < 0 || x >= _out->w || y >= _out->h || _pick.empty())
+        return p;
+    const size_t at = size_t(y) * size_t(_out->w) + size_t(x);
+    const uint32_t v = _pick[at];
+    p.kind = Pick::Kind(v >> 28);
+    p.index = p.kind == Pick::kNothing ? kNone : int((v & 0x0fffffffu) >> 1);
+    p.backSide = (v & 1) != 0;
+    p.depth = _depth[at];
+    if (p.kind == Pick::kFloor || p.kind == Pick::kCeiling)
+        p.sector = p.index;
+    return p;
+}
+
+Vec2 Renderer::pointAt(int x, float depth) const {
+    if (!_out)
+        return _cam.pos;
+    const Vec2 dir = _forward + _right * ((float(x) + 0.5f - float(_out->w) / 2) / _focal);
+    return _cam.pos + dir * depth;
+}
+
+} // namespace reluva::strata

@@ -1,0 +1,360 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "engines/strata/content/textures.h"
+#include "engines/strata/game/things.h"
+#include "engines/strata/world/level.h"
+#include "engines/strata/world/specials.h"
+
+#include <array>
+#include <cstdint>
+#include <deque>
+#include <string>
+#include <vector>
+
+namespace reluva {
+class Serializer;
+} // namespace reluva
+
+namespace reluva::strata {
+
+/** Game ticks a second: everything in play moves by these. */
+constexpr int kTicRate = 60;
+
+/** The skills, from easiest. */
+enum Skill { kTrainee, kEasy, kStandard, kHardened, kRelentless, kSkills };
+
+/** A skill's name in the menus. */
+const char *skillName(int skill);
+
+/** Strata's own random numbers: a generator for random:: whose state goes in saves. */
+struct Rng {
+    uint32_t state = 0x2545f491;
+    static constexpr uint32_t min() { return 0; }
+    static constexpr uint32_t max() { return 0xffffffffu; }
+    uint32_t operator()() {
+        // xorshift32: small enough to save as one number.
+        state ^= state << 13;
+        state ^= state >> 17;
+        state ^= state << 5;
+        return state;
+    }
+};
+
+/** What the player does in one tick, from the keys, mouse and pad. */
+struct TickInput {
+    float forward = 0; // -1 (back) to 1, at running speed when `run`
+    float strafe = 0;  // -1 (left) to 1
+    float turn = 0;    // radians, counter-clockwise
+    float look = 0;    // pitch, in heights of the picture, up positive
+    bool run = false;
+    bool fire = false;
+    bool use = false; // held; acts as it's pressed
+    bool jump = false;
+    int weapon = -1;     // a weapon slot chosen, -1 for none
+    int cycle = 0;       // -1 the weapon before, 1 the weapon after
+    bool centre = false; // the view level again
+};
+
+/** Bits of Actor::flags. */
+namespace actorflag {
+constexpr uint32_t kRemoved = 1 << 0; // a free slot
+constexpr uint32_t kCorpse = 1 << 1;  // dead: no longer solid or shootable
+constexpr uint32_t kAmbush = 1 << 2;  // deaf until it sees the player
+constexpr uint32_t kDropped = 1 << 3; // left by a monster: worth half
+constexpr uint32_t kJustHit = 1 << 4; // attack back as soon as it can
+constexpr uint32_t kOnFloor = 1 << 5; // standing (not falling or jumping)
+constexpr uint32_t kCountedKill = 1 << 6;
+constexpr uint32_t kCountedItem = 1 << 7;
+constexpr uint32_t kJustAttacked = 1 << 8; // a monster moves before it attacks again
+} // namespace actorflag
+
+/** A thing in play: the player, a monster, an item, a projectile. */
+struct Actor {
+    int def = 0; // in the ThingCatalog
+    int state = 0;
+    int tics = 0;
+    Vec2 pos;
+    Vec2 prevPos; // last tick's, to draw between ticks
+    Vec2 vel;     // map units a tick
+    float z = 0;  // its feet
+    float prevZ = 0;
+    float velZ = 0;
+    float angle = 0;  // radians
+    float floorZ = 0; // the highest floor and lowest ceiling under it
+    float ceilZ = 0;
+    int sector = kNone;
+    int health = 0;
+    uint32_t flags = 0;
+    int target = kNone; // an actor
+    int owner = kNone;  // whoever fired a projectile
+    int reaction = 0;   // ticks before a monster may first attack
+    int moveDir = 0;    // 0-7, east counter-clockwise; 8 for none
+    int moveCount = 0;
+    int threshold = 0; // ticks to keep after a monster that hurt it
+    int tag = 0;       // the map thing's
+};
+
+/** A floor or ceiling going up or down. */
+struct Mover {
+    enum Kind { kDoor, kDoorOpen, kDoorClose, kLift, kFloor, kCrusher };
+    Kind kind = kDoor;
+    int sector = kNone;
+    bool ceiling = false; // which plane it moves
+    float target = 0;     // where it's going
+    float low = 0;        // a door's, lift's or crusher's two ends
+    float high = 0;
+    float speed = 1;   // map units a tick
+    int direction = 1; // 1 up, -1 down, 0 waiting
+    int wait = 0;      // ticks left waiting
+    bool done = false;
+};
+
+/** A sound to play: where, and from what (for moving it with the thing). */
+struct SoundEvent {
+    Sound sound = Sound::kNone;
+    Vec2 pos;
+    int actor = kNone;  // kNone for the world's (doors, lifts)
+    bool local = false; // the player's own: heard as if at the ear
+};
+
+/** The player's state beside their actor's. */
+struct PlayerState {
+    int armor = 0;
+    int armorClass = 0; // 1 absorbs a third, 2 half
+    std::array<int, kAmmoTypes> ammo{};
+    std::array<int, kAmmoTypes> maxAmmo{};
+    std::array<bool, kWeapons> weapons{};
+    std::array<bool, 3> keys{}; // red, blue, yellow
+    bool backpack = false;
+    int weapon = kPistol;
+    int pendingWeapon = -1; // being switched to
+    int switchTics = 0;     // lowering then raising
+    int cooldown = 0;       // ticks before the weapon fires again
+    int flashTics = 0;      // the muzzle flash
+    int refire = 0;         // shots held without a break: each a little wilder
+    int suitTics = 0;
+    int shieldTics = 0;
+    bool berserk = false;
+    bool scanner = false;
+    int damageFlash = 0;   // a red tint, falling a tick at a time
+    int bonusFlash = 0;    // a gold tint
+    float viewHeight = 41; // the eye above the feet
+    float bob = 0;         // the view's and weapon's sway
+    float bobPhase = 0;
+    float pitch = 0;
+    float floorDamage = 0; // health still to lose to a damaging floor, under 1
+    bool useHeld = false;
+    bool jumpHeld = false;
+    int deadTics = 0;
+    int attacker = kNone; // whoever killed them, to face
+    int kills = 0;
+    int items = 0;
+    int secrets = 0;
+    std::string message;
+    int messageTics = 0;
+    int terminal = 0; // a terminal's message shown full-screen, 0 for none
+};
+
+/** The parts of the player's state carried from map to map. */
+struct Inventory {
+    int health = 100;
+    int armor = 0;
+    int armorClass = 0;
+    std::array<int, kAmmoTypes> ammo{50, 0, 0, 0};
+    std::array<int, kAmmoTypes> maxAmmo{200, 50, 300, 50};
+    std::array<bool, kWeapons> weapons{true, true, false, false, false, false};
+    bool backpack = false;
+    int weapon = kPistol;
+};
+
+/** How a map ended. */
+enum class Exit { kNone, kNormal, kSecret };
+
+/**
+ * One map in play: its actors, its moving floors and ceilings, its
+ * lights, and the rules that move them, a tick at a time
+ * (docs/engines/strata/systems/gameplay.md).
+ */
+class World {
+public:
+    /**
+     * Starts `level` (which it changes as it plays: keep a copy to start
+     * it again) at `skill`, with the player carrying `inventory`.
+     */
+    World(Level &level, const ThingCatalog &catalog, const TextureSet &textures, int skill, const Inventory &inventory,
+          uint32_t seed);
+
+    /** One tick of play. */
+    void tick(const TickInput &input);
+
+    /** The map. */
+    ///@{
+    Level &level() { return _level; }
+    const Level &level() const { return _level; }
+    ///@}
+    const ThingCatalog &catalog() const { return _catalog; }
+    /** The actors: index 0 is the player. Removed ones are kept as free slots, so indices hold. */
+    const std::deque<Actor> &actors() const { return _actors; }
+    const Actor &player() const { return _actors[0]; }
+    const PlayerState &playerState() const { return _player; }
+    /** The player's eye height on the map. */
+    float viewZ() const;
+    /** The ticks played. */
+    uint32_t time() const { return _time; }
+    int skill() const { return _skill; }
+    /** The totals the player's kills, items and secrets are out of. */
+    ///@{
+    int totalKills() const { return _totalKills; }
+    int totalItems() const { return _totalItems; }
+    int totalSecrets() const { return _totalSecrets; }
+    ///@}
+    /** How the map ended, kNone while it plays. */
+    Exit exit() const { return _exit; }
+    /** Whether the player has died and pressed to go on: start the map again. */
+    bool restartRequested() const { return _restart; }
+    /** The player's state to carry to the next map. */
+    Inventory inventory() const;
+    /** The sounds made since the last call, which it clears. */
+    std::vector<SoundEvent> takeSounds();
+    /** Shows a line of text to the player for a few seconds. */
+    void message(std::string text);
+    /** Puts the player somewhere at once: the editor's test play from its view. */
+    void placePlayer(Vec2 pos, float angle);
+    /** Cheats, from the console: invulnerable, every weapon and key, through walls. */
+    ///@{
+    bool god = false;
+    bool noclip = false;
+    void giveAll();
+    void killAll();
+    void revealMap() { _player.scanner = true; }
+    ///@}
+    /** Monsters wake only on seeing the player, not on hearing shots (for tests). */
+    bool deafMonsters = false;
+    /** The player's shots aim up or down at a monster in line, whatever the view's pitch. */
+    bool autoaim = true;
+
+    /** Reads or writes everything a saved game keeps (the map's shapes come from its file). */
+    void sync(Serializer &s);
+
+private:
+    struct Trace {
+        Vec2 pos;
+        float z = 0;
+        float distance = 0;
+        int actor = kNone; // what was hit, or a wall
+        int wall = kNone;
+        bool sky = false;      // went into the sky: no puff
+        int shootWall = kNone; // the first wall crossed or hit with a special shooting sets off
+        int shootSide = kNone; // the sector it was shot from
+    };
+
+    int spawn(int def, Vec2 pos, float z, float angle);
+    void remove(int actor);
+    bool setState(int actor, int state);
+    void runAct(int actor, Act act);
+    void tickActor(int actor);
+    void tickPlayer(const TickInput &input);
+    void tickWeapon(const TickInput &input);
+    void fireWeapon();
+    void tickProjectile(int actor);
+    void tickSectors();
+    void tickMovers();
+
+    // Movement.
+    bool tryMove(int actor, Vec2 to, bool monster);
+    bool positionFits(int actor, Vec2 pos, float &floorZ, float &ceilZ, bool monster) const;
+    bool wallBlocks(const Actor &a, const Wall &w, bool monster) const;
+    void heightsAt(const Actor &a, Vec2 pos, float &floorZ, float &ceilZ) const;
+    void moveActor(int actor);
+    void crossWalls(int actor, Vec2 from, Vec2 to);
+    void zMovement(int actor);
+    bool fitsAfterSectorMove(int sector, bool ceiling, float newHeight, bool crush);
+
+    // Monsters.
+    bool lookForPlayer(int actor, bool allAround);
+    void chase(int actor);
+    bool tryWalk(int actor);
+    void newChaseDir(int actor);
+    bool checkMeleeRange(int actor) const;
+    bool checkMissileRange(int actor);
+    void faceTarget(int actor);
+    void noiseAlert(int emitter);
+    void tryOpenDoor(int actor);
+
+    // Combat.
+    bool sight(const Actor &from, const Actor &to) const;
+    bool sightLine(Vec2 a, float za, Vec2 b, float zb) const;
+    Trace trace(int shooter, Vec2 from, float z, float angle, float slope, float range) const;
+    float aimSlope(int shooter, float angle, float range, int &victim) const;
+    void hitscan(int shooter, float angle, float slope, float range, int damage);
+    void damage(int target, int inflictor, int source, int amount);
+    void kill(int target, int source);
+    void splash(int center, int source, int radius, int amount);
+    int fireProjectile(int shooter, const std::string &projectile, float angle, float slope);
+    void explodeProjectile(int actor);
+
+    // Specials.
+    void useLines();
+    bool activate(int wall, int actor, Trigger how, int sideSector);
+    bool startDoor(int sector, Action action, bool manual);
+    bool startMover(const Mover &m);
+    bool startLift(int sector);
+    bool teleport(int actor, int tag);
+    bool touchesSector(const Actor &a, int sector) const;
+    void switchTexture(int wall, int sideSector, bool repeat);
+    void touchPickups();
+    bool givePickup(const Actor &item);
+    void enterSector(int sector);
+
+    void sound(Sound s, int actor);
+    void soundAt(Sound s, Vec2 pos);
+    void bestWeapon();
+    bool hasAmmoFor(int weapon) const;
+
+    template<typename Fn>
+    void eachTagged(int tag, Fn fn) {
+        for (size_t s = 0; s < _level.sectors.size(); ++s)
+            if (_level.sectors[s].tag == tag)
+                fn(int(s));
+    }
+
+    Level &_level;
+    const ThingCatalog &_catalog;
+    const TextureSet &_textures;
+    int _skill;
+    Rng _rng;
+    uint32_t _time = 0;
+    std::deque<Actor> _actors; // a deque, so an Actor & holds while spawning adds more
+    PlayerState _player;
+    std::vector<Mover> _movers;
+    std::vector<int> _floorMover; // by sector: a mover's index, or kNone
+    std::vector<int> _ceilMover;
+    std::vector<int> _baseLight;     // each sector's light before its effect
+    std::vector<int> _dimLight;      // the light its effect falls to
+    std::vector<int> _noise;         // by sector: when the player's shot was last heard there (time + 1)
+    std::vector<float> _scrollSpeed; // by wall
+    struct SwitchBack {
+        int wall;
+        int sideSector;
+        int ticks;
+    };
+    std::vector<SwitchBack> _switchBacks;
+    std::vector<SoundEvent> _sounds;
+    std::vector<int> _near;            // scratch for wallsNear
+    mutable std::vector<int> _scratch; // the same, for the const traces
+    int _teleports = 0;                // counted, so a move that set off a teleport stops there
+    int _totalKills = 0;
+    int _totalItems = 0;
+    int _totalSecrets = 0;
+    Exit _exit = Exit::kNone;
+    bool _restart = false;
+    int _defPlayer = 0;
+    int _defPuff = 0;
+    int _defBlood = 0;
+    int _defFog = 0;
+};
+
+} // namespace reluva::strata

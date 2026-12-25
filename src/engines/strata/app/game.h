@@ -1,0 +1,160 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "common/input_actions.h"
+#include "common/system.h"
+#include "engines/engine.h"
+#include "engines/strata/app/audio_out.h"
+#include "engines/strata/app/canvas.h"
+#include "engines/strata/app/content.h"
+#include "engines/strata/app/controls.h"
+#include "engines/strata/app/menu.h"
+#include "engines/strata/game/world.h"
+#include "engines/strata/render/renderer.h"
+
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace reluva::strata {
+
+/**
+ * The game as the player sees it: the title and its menus, a map in
+ * play with its HUD and automap, the tally after each map, saving and
+ * loading. The engine gives it events, then has it catch up with the
+ * clock and draw, every frame.
+ */
+class Game {
+public:
+    /** What the game wants of the engine. */
+    enum class Request { kNone, kQuit, kEditor };
+
+    Game(System &sys, Content &content, const GameTarget &target, AudioOut &audio, Canvas &canvas);
+
+    void event(const Event &e);
+    /** Plays the ticks due by `millis` (System::getMillis()). */
+    void update(uint64_t millis);
+    void draw(Surface &screen);
+
+    Request request() const { return _request; }
+    void clearRequest() { _request = Request::kNone; }
+
+    /** Shows the title and its menu. */
+    void showTitle();
+    /** Back from the editor: the mouse and the controls set again as the game has them. */
+    void resume();
+    /**
+     * Plays a map from the editor: `level` as it is now, from its player
+     * start or from `from`. Its menu offers the way back.
+     */
+    void testPlay(const Level &level, const std::string &mapName, std::optional<Camera> from, int skill);
+    /** Whether it's playing from the editor. */
+    bool testing() const { return _testing; }
+    /**
+     * Loads saved game `id` (the launcher's Continue Game).
+     * @return Why it couldn't be, its menu showing the title.
+     */
+    Error loadGame(const std::string &id);
+    /** Starts a new game: an episode at a skill. */
+    Error newGame(int episode, int skill);
+    /** Whether a map is in play (not the title, a tally or a menu over it). */
+    bool playing() const;
+    /** The world in play, if one is (for tests). */
+    World *world() { return _world.get(); }
+
+private:
+    enum class Mode { kTitle, kPlaying, kTally, kFinale };
+
+    Error startMap(const std::string &name, const Inventory &inventory, bool autosave);
+    void tickPlay();
+    TickInput readInput();
+    void endMap();
+    void leaveTally();
+    void saveGame(const std::string &id);
+    void openPauseMenu();
+    void openTitleMenu();
+    void openOptions();
+    void openSkillMenu(int episode);
+    void openSaveMenu(bool saving);
+    void openCheats();
+    void showMessage(const std::string &title, const std::string &text);
+    void updateMouseMode();
+    void playSounds();
+    void setContext();
+    bool pressed(const char *action);
+
+    void drawView(Surface &screen);
+    void drawHud();
+    void drawAutomap();
+    void drawTerminal();
+    void drawTally();
+    void drawFinale();
+    void drawTitle(Surface &screen);
+
+    System &_sys;
+    Content &_content;
+    GameTarget _target;
+    AudioOut &_audio;
+    Canvas &_canvas;
+    Options _options;
+    input::Resolver _input;
+    std::vector<input::Action> _actions;
+    std::map<std::string, bool> _held; // each action's state last frame, to tell a press
+    bool _contextIsPlay = false;
+    bool _relativeMouse = false;
+    float _keyTurn = 0; // what the keys turned and looked this frame, which go on every tick
+    float _keyLook = 0;
+
+    Mode _mode = Mode::kTitle;
+    MenuStack _menus;
+    Request _request = Request::kNone;
+    Renderer _renderer;
+    Frame _frame;
+    std::vector<SpriteInstance> _sprites;
+    std::vector<int> _seen;
+
+    std::unique_ptr<Level> _level; // the map in play, changed by it
+    std::unique_ptr<World> _world;
+    std::string _mapName;
+    int _episode = 0;
+    int _skill = kStandard;
+    Inventory _startInventory;
+    bool _testing = false;
+    Level _testLevel; // the editor's map, to start it again
+    std::optional<Camera> _testFrom;
+
+    std::unique_ptr<Level> _titleLevel; // shown behind the title menu
+    float _titleAngle = 0;
+
+    uint64_t _lastMillis = 0;
+    double _ticksDue = 0;
+    float _frac = 0;
+    uint32_t _frameTick = 0; // for the title's and menus' own animation
+    bool _automap = false;
+    float _mapZoom = 0.35f; // screen pixels a map unit, on an 800-high screen
+    int _fpsFrames = 0;
+    uint64_t _fpsSince = 0;
+    int _fps = 0;
+
+    struct Tally {
+        std::string title;
+        std::string next;
+        std::string nextTitle;
+        int kills = 0;
+        int totalKills = 0;
+        int items = 0;
+        int totalItems = 0;
+        int secrets = 0;
+        int totalSecrets = 0;
+        uint32_t ticks = 0;
+        int par = 0;
+        uint32_t shownSince = 0;
+        Inventory inventory;
+    };
+    Tally _tally;
+};
+
+} // namespace reluva::strata

@@ -1,0 +1,19 @@
+# The record of strata.engine (tests/engines/strata/engine.cpp).
+# Written by `reluva-tests strata.engine --update`; review its diff before committing.
+detect.empty: 0
+detect.games: 1
+detect.title: Outpost Strata
+verify: ok
+saves.before: 0
+play.run: ok
+play.size: 1280x800
+play.title: Reluva - Outpost Strata
+play.frames: 250
+saves.after: 2
+saves.first: quick
+resume.quick: ok
+resume.missing: refused
+editor.run: ok
+editor.drawn: 1
+editor.after_new_run: 1
+verify.after: ok

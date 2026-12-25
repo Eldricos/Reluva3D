@@ -1,0 +1,153 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "engines/strata/content/palette.h"
+#include "engines/strata/content/textures.h"
+#include "engines/strata/world/level.h"
+
+#include <cstdint>
+#include <span>
+#include <vector>
+
+namespace reluva::strata {
+
+/** A picture in palette indices, row by row: what the renderer draws into. */
+struct Frame {
+    int w = 0;
+    int h = 0;
+    std::vector<uint8_t> px;
+
+    /** Sizes it, every pixel `fill`. */
+    void create(int width, int height, uint8_t fill = 0) {
+        w = width;
+        h = height;
+        px.assign(size_t(width) * size_t(height), fill);
+    }
+    /** Row `y`'s first pixel. */
+    uint8_t *row(int y) { return px.data() + size_t(y) * size_t(w); }
+};
+
+/** Where the view is from. */
+struct Camera {
+    Vec2 pos;
+    float z = 41;       // the eye's height on the map
+    float angle = 0;    // radians, 0 east, counter-clockwise
+    float pitch = 0;    // how far the horizon is moved down the picture, in heights of the picture (-1 to 1)
+    int sector = kNone; // where it probably is, to find it faster
+};
+
+/** A picture standing upright in the world, always facing the view: a monster, an item. */
+struct SpriteFrame {
+    int w = 0;
+    int h = 0;
+    int originX = 0;         // the column standing on the thing's place
+    int originY = 0;         // the row at the thing's feet, from the top
+    std::vector<uint8_t> px; // column by column; kTransparent where there's nothing
+    bool fullbright = false; // lighting leaves it as it is (fire, lamps)
+};
+
+/** A sprite placed in the world, to draw. */
+struct SpriteInstance {
+    Vec2 pos;
+    float z = 0; // its feet's height
+    const SpriteFrame *frame = nullptr;
+    float scale = 1;     // map units a texel
+    int sector = kNone;  // whose light it's in
+    bool shadow = false; // drawn as a ripple of darkness, barely seen
+    bool flip = false;   // mirrored left to right
+    bool bright = false; // drawn at full brightness, whatever the light (a muzzle flash)
+    uint32_t id = 0;     // the caller's, given back by pick()
+};
+
+/** What a pixel of the last frame shows, for the editor to point at things. */
+struct Pick {
+    enum Kind { kNothing, kUpper, kMiddle, kLower, kFloor, kCeiling, kSprite };
+    Kind kind = kNothing;
+    int index = kNone;     // the wall's or sector's index, or the sprite's id
+    bool backSide = false; // a wall seen from its back sector
+    int sector = kNone;    // the sector it was seen from
+    float depth = 0;       // its distance ahead of the view
+};
+
+/**
+ * Strata's renderer: the map drawn into a Frame column by column, each
+ * column's ray followed from sector to sector through their openings,
+ * with lighting by the palette's colour maps (docs/engines/strata/systems/rendering.md).
+ */
+class Renderer {
+public:
+    Renderer(const Palette &palette, const TextureSet &textures) : _palette(palette), _textures(textures) {}
+
+    /** The field of view across the picture, in degrees (60-120). */
+    float fov = 90;
+    /** Walls running east-west drawn a little lighter, north-south a little darker, for contrast. */
+    bool fakeContrast = true;
+    /** Whether pick() works: keeps what each pixel shows (the editor's 3D view). */
+    bool picking = false;
+    /** How many map units it takes for light to fall by half; 0: no fading. */
+    float fade = 1400;
+
+    /**
+     * Draws `level` from `camera` into `out` (its size is the picture's),
+     * the sprites among it. `tick` (1/60 s) animates textures and the sky's
+     * texture is the map's. The walls drawn are added to `seen` when given.
+     */
+    void render(const Level &level, const Camera &camera, std::span<const SpriteInstance> sprites, uint32_t tick,
+                Frame &out, std::vector<int> *seen = nullptr);
+
+    /** What pixel (x, y) of the last frame shows (when `picking` was on). */
+    Pick pick(int x, int y) const;
+    /** The point on the map the centre of pixel (x, y) looks at, `depth` ahead. */
+    Vec2 pointAt(int x, float depth) const;
+
+    /** The palette index of a light level for a sector light (0-255) seen `depth` away. */
+    int lightLevel(int light, float depth) const;
+
+private:
+    struct Masked {
+        int x;
+        float depth;
+        int tex;
+        int texColumn;
+        float topZ; // the texture's top row's height
+        float clipTop;
+        float clipBottom;
+        int top;
+        int bottom;
+        int light;
+        uint32_t pickId;
+    };
+
+    void column(const Level &level, int x);
+    void drawWall(int x, int y0, int y1, const Texture &tex, int u, float topZ, float depth, int level,
+                  uint32_t pickId);
+    void drawPlane(int x, int y0, int y1, float planeZ, int tex, int light, uint32_t pickId);
+    void drawSky(int x, int y0, int y1, uint32_t pickId);
+    void drawMasked(const Masked &m);
+    void drawSprite(const SpriteInstance &s);
+    float project(float z, float depth) const { return _horizon - (z - _cam.z) * _focal / depth; }
+
+    const Palette &_palette;
+    const TextureSet &_textures;
+
+    Camera _cam;
+    Vec2 _forward;
+    Vec2 _right;
+    Vec2 _dir; // the column's ray: _forward plus some of _right
+    float _focal = 1;
+    float _horizon = 0;
+    uint32_t _tick = 0;
+    int _skyTex = kNone;
+    Frame *_out = nullptr;
+    const Level *_level = nullptr;
+    std::vector<float> _depth;
+    std::vector<uint32_t> _pick;
+    std::vector<int> _skyColumn; // the sky texture's column for each screen column
+    std::vector<Masked> _masked;
+    std::vector<uint8_t> _seenWalls;
+    std::vector<int> *_seen = nullptr;
+};
+
+} // namespace reluva::strata

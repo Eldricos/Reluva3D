@@ -1,0 +1,658 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// The game's flow: the title, starting and ending maps, the controls
+// read into each tick, the menus, saving and loading. What it draws is
+// in game_draw.cpp.
+
+#include "engines/strata/app/game.h"
+
+#include "engines/strata/app/saves.h"
+#include "engines/strata/formats/map_file.h"
+
+#include <algorithm>
+#include <cstdio>
+
+namespace reluva::strata {
+
+namespace {
+
+constexpr const char *kOptionsFile = "options.ini";
+constexpr const char *kTitleMusic = "@drift";
+
+std::string clock(uint32_t ticks) {
+    const uint32_t seconds = ticks / kTicRate;
+    char buf[32];
+    std::snprintf(buf, sizeof buf, "%u:%02u", seconds / 60, seconds % 60);
+    return buf;
+}
+
+std::string onOff(bool on) {
+    return on ? "On" : "Off";
+}
+
+} // namespace
+
+Game::Game(System &sys, Content &content, const GameTarget &target, AudioOut &audio, Canvas &canvas)
+    : _sys(sys), _content(content), _target(target), _audio(audio), _canvas(canvas),
+      _renderer(content.palette, content.textures) {
+    _options.load(target.settings, target.savePath / kOptionsFile);
+    _audio.setVolumes(_options.effectsVolume, _options.musicVolume);
+    _actions = controls();
+    _input.configure(_actions, target.settings);
+    _input.setContext(kMenuContext);
+    for (const input::Action &a : _actions)
+        _held[a.id] = false;
+}
+
+bool Game::playing() const {
+    return _mode == Mode::kPlaying && _menus.empty() && _world;
+}
+
+bool Game::pressed(const char *action) {
+    const bool now = _input.value(action) > 0.5f;
+    bool &was = _held[action];
+    const bool press = now && !was;
+    was = now;
+    return press;
+}
+
+void Game::setContext() {
+    const bool play = playing();
+    if (_contextIsPlay != play) {
+        _contextIsPlay = play;
+        _input.setContext(play ? kPlayContext : kMenuContext);
+        for (auto &[id, held] : _held)
+            held = true; // nothing held into the new context counts as a press
+    }
+}
+
+void Game::updateMouseMode() {
+    const bool relative = playing();
+    if (relative != _relativeMouse) {
+        _relativeMouse = relative;
+        _sys.setRelativeMouse(relative);
+        _sys.setMouseCursorVisible(!relative);
+    }
+}
+
+void Game::event(const Event &e) {
+    _input.event(e);
+    if (!_menus.empty()) {
+        if (e.type == EventType::kMouseMove && _menus.hover(e.mouseX, e.mouseY))
+            _audio.playLocal(_content.sounds, Sound::kMenu);
+        if (e.type == EventType::kMouseDown && e.button == MouseButton::kLeft && _menus.click(e.mouseX, e.mouseY))
+            _audio.playLocal(_content.sounds, Sound::kMenuChoose);
+        if (e.type == EventType::kMouseWheel && _menus.move(e.wheelY > 0 ? -1 : 1))
+            _audio.playLocal(_content.sounds, Sound::kMenu);
+        return;
+    }
+    const bool click = e.type == EventType::kMouseDown || (e.type == EventType::kKeyDown && !e.repeat);
+    if (click && _mode == Mode::kTally && _frameTick - _tally.shownSince > 30)
+        leaveTally();
+    else if (click && _mode == Mode::kFinale && _frameTick > 60)
+        showTitle();
+}
+
+void Game::update(uint64_t millis) {
+    if (_lastMillis == 0 || millis < _lastMillis)
+        _lastMillis = millis;
+    const uint64_t elapsed = std::min<uint64_t>(millis - _lastMillis, 250);
+    _lastMillis = millis;
+    ++_frameTick;
+    ++_fpsFrames;
+    if (millis - _fpsSince >= 1000) {
+        _fps = _fpsFrames;
+        _fpsFrames = 0;
+        _fpsSince = millis;
+    }
+    setContext();
+    updateMouseMode();
+    GamepadState pad;
+    _input.controller(0, _sys.readGamepad(0, pad) ? &pad : nullptr);
+
+    if (!_menus.empty()) {
+        // The world holds still under a menu.
+        _ticksDue = 0;
+        Sound s = Sound::kNone;
+        if (pressed("menu_up") && _menus.move(-1))
+            s = Sound::kMenu;
+        if (pressed("menu_down") && _menus.move(1))
+            s = Sound::kMenu;
+        if (pressed("menu_left") && _menus.adjust(-1))
+            s = Sound::kMenu;
+        if (pressed("menu_right") && _menus.adjust(1))
+            s = Sound::kMenu;
+        if (pressed("menu_select") && _menus.choose())
+            s = Sound::kMenuChoose;
+        if (pressed("menu_back") && _menus.back())
+            s = Sound::kMenuChoose;
+        _audio.playLocal(_content.sounds, s);
+        _titleAngle += float(elapsed) * 0.00012f;
+        _input.beginFrame();
+        return;
+    }
+
+    switch (_mode) {
+    case Mode::kTitle:
+        openTitleMenu();
+        break;
+    case Mode::kTally:
+    case Mode::kFinale: {
+        const bool go = pressed("menu_select") || pressed("menu_back");
+        if (go && _mode == Mode::kTally && _frameTick - _tally.shownSince > 30)
+            leaveTally();
+        else if (go && _mode == Mode::kFinale)
+            showTitle();
+        break;
+    }
+    case Mode::kPlaying: {
+        if (pressed("pause_menu")) {
+            openPauseMenu();
+            break;
+        }
+        if (pressed("automap"))
+            _automap = !_automap;
+        if (_input.value("map_zoom_in") > 0.5f)
+            _mapZoom = std::min(4.0f, _mapZoom * (1 + float(elapsed) * 0.002f));
+        if (_input.value("map_zoom_out") > 0.5f)
+            _mapZoom = std::max(0.04f, _mapZoom / (1 + float(elapsed) * 0.002f));
+        if (pressed("quicksave"))
+            saveGame(kQuickSave);
+        if (pressed("quickload")) {
+            if (Error e = loadGame(kQuickSave))
+                _world->message(e.message);
+            break;
+        }
+        _ticksDue += double(elapsed) * kTicRate / 1000.0;
+        if (_ticksDue < 1) {
+            // Nothing read: the mouse's motion and the presses wait for the next tick.
+            _frac = float(_ticksDue);
+            return;
+        }
+        TickInput in = readInput();
+        int ran = 0;
+        while (_ticksDue >= 1 && ran < 8 && _mode == Mode::kPlaying && _world) {
+            _world->tick(in);
+            // The mouse's motion and the presses count once; the keys held, every tick.
+            in.turn = _keyTurn;
+            in.look = _keyLook;
+            in.weapon = -1;
+            in.cycle = 0;
+            in.centre = false;
+            _ticksDue -= 1;
+            ++ran;
+            playSounds();
+            tickPlay();
+        }
+        _ticksDue = std::min(_ticksDue, 1.0);
+        _frac = float(_ticksDue);
+        break;
+    }
+    }
+    _input.beginFrame();
+}
+
+TickInput Game::readInput() {
+    TickInput in;
+    const bool runHeld = _input.value("run") > 0.5f;
+    in.run = _options.alwaysRun != runHeld;
+    in.forward = std::clamp(_input.value("forward") - _input.value("back"), -1.0f, 1.0f);
+    in.strafe = std::clamp(_input.value("strafe_right") - _input.value("strafe_left"), -1.0f, 1.0f);
+    _keyTurn = (_input.value("turn_left") - _input.value("turn_right")) * (in.run ? 0.06f : 0.04f);
+    _keyLook = (_input.value("look_up") - _input.value("look_down")) * 0.012f;
+    const float sens = float(_options.sensitivity) / 5.0f;
+    in.turn = _keyTurn - _input.value("mouse_turn") * 0.0025f * sens;
+    in.look = _keyLook;
+    if (_options.mouseLook)
+        in.look -= _input.value("mouse_look") * 0.0016f * sens * (_options.invertMouse ? -1.0f : 1.0f);
+    in.fire = _input.value("fire") > 0.5f;
+    in.use = _input.value("use") > 0.5f;
+    in.jump = _input.value("jump") > 0.5f;
+    in.centre = pressed("center_view");
+    for (int w = 0; w < kWeapons; ++w)
+        if (pressed(("weapon_" + std::to_string(w + 1)).c_str()))
+            in.weapon = w;
+    if (pressed("next_weapon"))
+        in.cycle = 1;
+    if (pressed("prev_weapon"))
+        in.cycle = -1;
+    return in;
+}
+
+void Game::tickPlay() {
+    if (!_world)
+        return;
+    if (_world->restartRequested()) {
+        if (_testing) {
+            testPlay(_testLevel, _mapName, _testFrom, _skill);
+        } else if (Error e = startMap(_mapName, _startInventory, false)) {
+            showMessage("Can't start the map again", e.message);
+        }
+        return;
+    }
+    if (_world->exit() != Exit::kNone)
+        endMap();
+}
+
+void Game::playSounds() {
+    if (!_world)
+        return;
+    const Actor &p = _world->player();
+    for (const SoundEvent &e : _world->takeSounds())
+        _audio.play(_content.sounds, e, p.pos, p.angle);
+}
+
+Error Game::startMap(const std::string &name, const Inventory &inventory, bool autosave) {
+    auto level = std::make_unique<Level>();
+    if (Error e = loadMap(_content.project.mapFile(name), _content.textures, *level))
+        return e;
+    auto world = std::make_unique<World>(*level, _content.things, _content.textures, _skill, inventory,
+                                         uint32_t(_sys.getMillis()) * 2654435761u + 1);
+    world->autoaim = _options.autoaim;
+    _level = std::move(level);
+    _world = std::move(world);
+    _mapName = name;
+    _startInventory = inventory;
+    _mode = Mode::kPlaying;
+    _menus.clear();
+    _automap = false;
+    _ticksDue = 0;
+    _audio.stopEffects();
+    _audio.music(_content.project, _level->info.music);
+    _world->message(_level->info.title.empty() ? name : _level->info.title);
+    if (autosave && !_testing)
+        saveGame(kAutoSave);
+    return Error::success();
+}
+
+Error Game::newGame(int episode, int skill) {
+    if (_content.project.episodes.empty())
+        return Error::fail("the project has no episodes");
+    _episode = std::clamp(episode, 0, int(_content.project.episodes.size()) - 1);
+    _skill = std::clamp(skill, 0, kSkills - 1);
+    _testing = false;
+    return startMap(_content.project.episodes[size_t(_episode)].start, Inventory(), true);
+}
+
+void Game::testPlay(const Level &level, const std::string &mapName, std::optional<Camera> from, int skill) {
+    _testing = true;
+    _testLevel = level;
+    _testFrom = from;
+    _skill = skill;
+    _mapName = mapName;
+    _level = std::make_unique<Level>(level);
+    _world = std::make_unique<World>(*_level, _content.things, _content.textures, _skill, Inventory(),
+                                     uint32_t(_sys.getMillis()) * 2654435761u + 1);
+    _world->autoaim = _options.autoaim;
+    if (from)
+        _world->placePlayer(from->pos, from->angle);
+    _startInventory = Inventory();
+    _mode = Mode::kPlaying;
+    _menus.clear();
+    _automap = false;
+    _ticksDue = 0;
+    _audio.stopEffects();
+    _audio.music(_content.project, _level->info.music);
+    _world->message("Testing " + mapName + ": Escape for the menu, and the way back to the editor.");
+}
+
+void Game::endMap() {
+    if (_testing) {
+        _request = Request::kEditor;
+        return;
+    }
+    const PlayerState &ps = _world->playerState();
+    Tally t;
+    t.title = _level->info.title.empty() ? _mapName : _level->info.title;
+    t.next = _world->exit() == Exit::kSecret && !_level->info.secretNext.empty() ? _level->info.secretNext
+                                                                                 : _level->info.next;
+    t.kills = ps.kills;
+    t.totalKills = _world->totalKills();
+    t.items = ps.items;
+    t.totalItems = _world->totalItems();
+    t.secrets = ps.secrets;
+    t.totalSecrets = _world->totalSecrets();
+    t.ticks = _world->time();
+    t.par = _level->info.par;
+    t.shownSince = _frameTick;
+    t.inventory = _world->inventory();
+    if (!t.next.empty()) {
+        Level next;
+        if (!loadMap(_content.project.mapFile(t.next), _content.textures, next))
+            t.nextTitle = next.info.title.empty() ? t.next : next.info.title;
+        else
+            t.next.clear();
+    }
+    _tally = t;
+    _mode = Mode::kTally;
+    _audio.stopEffects();
+    _audio.music(_content.project, "@victory");
+}
+
+void Game::leaveTally() {
+    if (_tally.next.empty()) {
+        _mode = Mode::kFinale;
+        _frameTick = 0;
+        _world.reset();
+        _level.reset();
+        return;
+    }
+    if (Error e = startMap(_tally.next, _tally.inventory, true)) {
+        showTitle();
+        showMessage("Can't start the next map", e.message);
+    }
+}
+
+void Game::saveGame(const std::string &id) {
+    if (!_world || _testing)
+        return;
+    if (_world->player().health <= 0) {
+        _world->message("You can't save while dead.");
+        return;
+    }
+    SaveHeader h;
+    h.mapTitle = _level->info.title.empty() ? _mapName : _level->info.title;
+    h.label = h.mapTitle + ", " + skillName(_skill) + ", " + clock(_world->time());
+    h.map = _mapName;
+    h.project = _content.project.title;
+    h.skill = _skill;
+    h.episode = _episode;
+    h.ticks = _world->time();
+    if (Error e = writeSave(_target.savePath, id, h, _startInventory, *_world))
+        _world->message("Not saved: " + e.message);
+    else if (id != kAutoSave)
+        _world->message(id == kQuickSave ? "Quicksaved." : "Game saved.");
+}
+
+Error Game::loadGame(const std::string &id) {
+    if (!validSaveId(id))
+        return Error::fail("there's no saved game " + id);
+    const auto file = saveFile(_target.savePath, id);
+    SaveHeader h;
+    if (Error e = readSaveHeader(file, h))
+        return e;
+    if (h.project != _content.project.title)
+        return Error::fail("that game was saved in another project, " + h.project);
+    auto level = std::make_unique<Level>();
+    if (Error e = loadMap(_content.project.mapFile(h.map), _content.textures, *level))
+        return e;
+    auto world = std::make_unique<World>(*level, _content.things, _content.textures, h.skill, Inventory(), 1);
+    Inventory start;
+    if (Error e = readSave(file, h, start, *world))
+        return e;
+    world->autoaim = _options.autoaim;
+    _level = std::move(level);
+    _world = std::move(world);
+    _mapName = h.map;
+    _skill = h.skill;
+    _episode = std::clamp(h.episode, 0, std::max(0, int(_content.project.episodes.size()) - 1));
+    _startInventory = start;
+    _testing = false;
+    _mode = Mode::kPlaying;
+    _menus.clear();
+    _automap = false;
+    _ticksDue = 0;
+    _audio.stopEffects();
+    _audio.music(_content.project, _level->info.music);
+    _world->message("Loaded: " + h.label);
+    return Error::success();
+}
+
+void Game::showTitle() {
+    _mode = Mode::kTitle;
+    _world.reset();
+    _level.reset();
+    _testing = false;
+    _menus.clear();
+    if (!_titleLevel && !_content.project.episodes.empty()) {
+        auto level = std::make_unique<Level>();
+        if (!loadMap(_content.project.mapFile(_content.project.episodes[0].start), _content.textures, *level))
+            _titleLevel = std::move(level);
+    }
+    _audio.stopEffects();
+    _audio.music(_content.project, kTitleMusic);
+    openTitleMenu();
+}
+
+void Game::resume() {
+    // The opposite of what's wanted, so the next update sets it.
+    _relativeMouse = !playing();
+    _contextIsPlay = !playing();
+    _lastMillis = 0;
+    _sys.setTextInput(false);
+}
+
+void Game::showMessage(const std::string &title, const std::string &text) {
+    Menu m;
+    m.title = title;
+    m.footer = text;
+    m.items.push_back({"OK", [this] { _menus.pop(); }, {}, {}, true});
+    _menus.push(std::move(m));
+}
+
+void Game::openTitleMenu() {
+    if (!_menus.empty())
+        return;
+    const auto saves = listSaves(_target.savePath, _content.project.title);
+    Menu m;
+    m.closable = false; // the title is the screen's, above it
+    m.items.push_back(
+        {"New Game",
+         [this] {
+             if (_content.project.episodes.size() <= 1) {
+                 openSkillMenu(0);
+                 return;
+             }
+             Menu e;
+             e.title = "Which Episode?";
+             for (size_t i = 0; i < _content.project.episodes.size(); ++i)
+                 e.items.push_back(
+                     {_content.project.episodes[i].title, [this, i] { openSkillMenu(int(i)); }, {}, {}, true});
+             _menus.push(std::move(e));
+         },
+         {},
+         {},
+         true});
+    m.items.push_back({"Continue",
+                       [this, saves] {
+                           if (saves.empty())
+                               return;
+                           if (Error e = loadGame(saves[0].id))
+                               showMessage("Can't continue", e.message);
+                       },
+                       {},
+                       {},
+                       !saves.empty()});
+    m.items.push_back({"Load Game", [this] { openSaveMenu(false); }, {}, {}, !saves.empty()});
+    m.items.push_back({"Options", [this] { openOptions(); }, {}, {}, true});
+    m.items.push_back({"Level Editor", [this] { _request = Request::kEditor; }, {}, {}, true});
+    m.items.push_back({"Quit", [this] { _request = Request::kQuit; }, {}, {}, true});
+    if (!_content.project.author.empty())
+        m.footer = "By " + _content.project.author +
+                   (_content.project.version.empty() ? "" : " - version " + _content.project.version);
+    _menus.push(std::move(m));
+}
+
+void Game::openSkillMenu(int episode) {
+    Menu m;
+    m.title = "How Hard?";
+    for (int s = 0; s < kSkills; ++s)
+        m.items.push_back({skillName(s),
+                           [this, episode, s] {
+                               if (Error e = newGame(episode, s))
+                                   showMessage("Can't start the game", e.message);
+                           },
+                           {},
+                           {},
+                           true});
+    m.selected = kStandard;
+    m.footer = "Trainee halves the damage you take and doubles the ammo you find; Relentless's monsters are faster "
+               "and quicker to shoot.";
+    _menus.push(std::move(m));
+}
+
+void Game::openPauseMenu() {
+    Menu m;
+    m.title = _testing ? "Testing " + _mapName : "Paused";
+    m.items.push_back({"Resume", [this] { _menus.pop(); }, {}, {}, true});
+    if (_testing)
+        m.items.push_back({"Back to the Editor", [this] { _request = Request::kEditor; }, {}, {}, true});
+    m.items.push_back(
+        {"Save Game", [this] { openSaveMenu(true); }, {}, {}, !_testing && _world && _world->player().health > 0});
+    m.items.push_back({"Load Game", [this] { openSaveMenu(false); }, {}, {}, !_testing});
+    m.items.push_back({"Options", [this] { openOptions(); }, {}, {}, true});
+    m.items.push_back({"Restart the Map",
+                       [this] {
+                           if (_testing) {
+                               testPlay(_testLevel, _mapName, _testFrom, _skill);
+                           } else if (Error e = startMap(_mapName, _startInventory, false)) {
+                               showMessage("Can't restart", e.message);
+                           }
+                       },
+                       {},
+                       {},
+                       true});
+    m.items.push_back({"Cheats", [this] { openCheats(); }, {}, {}, true});
+    if (!_testing)
+        m.items.push_back({"Quit to the Title", [this] { showTitle(); }, {}, {}, true});
+    _menus.push(std::move(m));
+}
+
+void Game::openCheats() {
+    Menu m;
+    m.title = "Cheats";
+    m.items.push_back({"Invulnerable",
+                       {},
+                       [this] { return onOff(_world && _world->god); },
+                       [this](int) {
+                           if (_world)
+                               _world->god = !_world->god;
+                       },
+                       true});
+    m.items.push_back({"Walk Through Walls",
+                       {},
+                       [this] { return onOff(_world && _world->noclip); },
+                       [this](int) {
+                           if (_world)
+                               _world->noclip = !_world->noclip;
+                       },
+                       true});
+    m.items.push_back({"Every Weapon and Key",
+                       [this] {
+                           if (_world)
+                               _world->giveAll();
+                           _menus.clear();
+                       },
+                       {},
+                       {},
+                       true});
+    m.items.push_back({"Kill Every Monster",
+                       [this] {
+                           if (_world)
+                               _world->killAll();
+                           _menus.clear();
+                       },
+                       {},
+                       {},
+                       true});
+    m.items.push_back({"Reveal the Map",
+                       [this] {
+                           if (_world)
+                               _world->revealMap();
+                           _menus.clear();
+                       },
+                       {},
+                       {},
+                       true});
+    _menus.push(std::move(m));
+}
+
+void Game::openSaveMenu(bool saving) {
+    Menu m;
+    m.title = saving ? "Save Game" : "Load Game";
+    std::vector<std::string> ids;
+    for (int i = 1; i <= kSaveSlots; ++i)
+        ids.push_back("slot" + std::to_string(i));
+    if (!saving) {
+        ids.emplace_back(kQuickSave);
+        ids.emplace_back(kAutoSave);
+    }
+    for (const std::string &id : ids) {
+        SaveHeader h;
+        const bool there = !readSaveHeader(saveFile(_target.savePath, id), h) && h.project == _content.project.title;
+        std::string label = id == kQuickSave ? "Quicksave" : id == kAutoSave ? "Map start" : "Slot " + id.substr(4);
+        label += ": " + (there ? h.label : std::string("empty"));
+        if (!saving && !there && (id == kQuickSave || id == kAutoSave))
+            continue;
+        m.items.push_back({label,
+                           [this, id, saving] {
+                               if (saving) {
+                                   saveGame(id);
+                                   _menus.clear();
+                               } else if (Error e = loadGame(id)) {
+                                   showMessage("Can't load", e.message);
+                               }
+                           },
+                           {},
+                           {},
+                           saving || there});
+    }
+    _menus.push(std::move(m));
+}
+
+void Game::openOptions() {
+    Menu m;
+    m.title = "Options";
+    auto changed = [this] {
+        _options.save(_target.savePath / kOptionsFile);
+        _audio.setVolumes(_options.effectsVolume, _options.musicVolume);
+        if (_world)
+            _world->autoaim = _options.autoaim;
+    };
+    auto toggle = [&](const char *label, bool &flag) {
+        m.items.push_back({label,
+                           {},
+                           [&flag] { return onOff(flag); },
+                           [&flag, changed](int) {
+                               flag = !flag;
+                               changed();
+                           },
+                           true});
+    };
+    auto number = [&](const char *label, int &value, int low, int high, int step, const char *unit) {
+        m.items.push_back({label,
+                           {},
+                           [&value, unit] { return std::to_string(value) + unit; },
+                           [&value, low, high, step, changed](int d) {
+                               value = std::clamp(value + d * step, low, high);
+                               changed();
+                           },
+                           true});
+    };
+    m.items.push_back({"Detail",
+                       {},
+                       [this] {
+                           const char *names[] = {"Low", "High", "Full"};
+                           return std::string(names[_options.detail]);
+                       },
+                       [this, changed](int d) {
+                           _options.detail = (_options.detail + d + 3) % 3;
+                           changed();
+                       },
+                       true});
+    number("Field of View", _options.fov, 60, 120, 5, " degrees");
+    number("Mouse Speed", _options.sensitivity, 1, 10, 1, "");
+    toggle("Mouse Look", _options.mouseLook);
+    toggle("Invert Mouse", _options.invertMouse);
+    toggle("Always Run", _options.alwaysRun);
+    toggle("Autoaim", _options.autoaim);
+    toggle("Crosshair", _options.crosshair);
+    toggle("Frames a Second", _options.showFps);
+    number("Effects Volume", _options.effectsVolume, 0, 100, 10, "%");
+    number("Music Volume", _options.musicVolume, 0, 100, 10, "%");
+    m.footer = "Left and right change a setting. The controls themselves are set in the launcher's Game Controls.";
+    _menus.push(std::move(m));
+}
+
+} // namespace reluva::strata

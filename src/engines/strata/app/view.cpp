@@ -1,0 +1,109 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "engines/strata/app/view.h"
+
+#include "common/maths.h"
+#include "engines/strata/game/world_rules.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace reluva::strata {
+
+Camera playerCamera(const World &world, float frac) {
+    const Actor &p = world.player();
+    const PlayerState &ps = world.playerState();
+    Camera cam;
+    cam.pos = p.prevPos + (p.pos - p.prevPos) * frac;
+    const float dz = p.z - p.prevZ;
+    // The eye from the interpolated feet: viewZ() is the last tick's eye.
+    cam.z = world.viewZ() - dz * (1 - frac);
+    cam.angle = p.angle;
+    cam.pitch = ps.pitch;
+    cam.sector = p.sector;
+    return cam;
+}
+
+void worldSprites(const World &world, const SpriteSet &sprites, float frac, std::vector<SpriteInstance> &out) {
+    out.clear();
+    const auto &actors = world.actors();
+    const ThingCatalog &catalog = world.catalog();
+    for (size_t i = 1; i < actors.size(); ++i) {
+        const Actor &a = actors[i];
+        if (a.flags & actorflag::kRemoved)
+            continue;
+        const ThingDef &d = catalog[a.def];
+        if (d.kind == ThingKind::kPlayerStart || d.kind == ThingKind::kTeleportDest)
+            continue;
+        const State &st = catalog.states()[size_t(a.state)];
+        SpriteInstance s;
+        s.pos = a.prevPos + (a.pos - a.prevPos) * frac;
+        s.z = a.prevZ + (a.z - a.prevZ) * frac;
+        s.frame = &sprites.get(st.frame);
+        s.sector = a.sector;
+        s.shadow = (d.flags & defflag::kShadow) && !(a.flags & actorflag::kCorpse);
+        s.id = uint32_t(i);
+        s.bright = st.bright;
+        out.push_back(s);
+    }
+}
+
+void drawWeapon(Frame &frame, const World &world, const SpriteSet &sprites, const Palette &palette, float frac) {
+    const PlayerState &ps = world.playerState();
+    const Actor &p = world.player();
+    if (p.health <= 0)
+        return;
+    const WeaponDef &w = weaponDef(ps.weapon);
+    const bool firing = ps.flashTics > 0 || (ps.weapon == kFist && ps.cooldown > weaponDef(kFist).cooldown - 10);
+    const char *name = w.frames[0];
+    if (firing)
+        name = w.frames[1];
+    else if (ps.cooldown > 6 && ps.weapon == kScattergun)
+        name = w.frames[2];
+    const SpriteFrame &f = sprites.get(name);
+    const float scale = float(frame.h) / 200.0f;
+
+    // Swaying with the walk; lowered while switching.
+    const float phase = ps.bobPhase + 2 * kPi / 34 * frac;
+    const float sway = ps.bob * 2.2f;
+    float dx = maths::cos(phase) * sway;
+    float dy = std::fabs(maths::sin(phase)) * sway;
+    if (ps.switchTics > 0) {
+        const int half = rules::kSwitchTics / 2;
+        const float lowered = ps.switchTics > half ? float(rules::kSwitchTics - ps.switchTics) / float(half)
+                                                   : float(ps.switchTics) / float(half);
+        dy += lowered * 110;
+    }
+    if (firing && ps.weapon != kFist)
+        dy += 3;
+
+    int level = kLightLevels - 1;
+    if (p.sector != kNone)
+        level = std::clamp(world.level().sectors[size_t(p.sector)].light * kLightLevels / 256 + 2, 0, kLightLevels - 1);
+    if (firing && ps.weapon != kFist)
+        level = kLightLevels - 1;
+    const uint8_t *shade = palette.shade(level);
+
+    const float x0 = float(frame.w) / 2 + dx * scale - float(f.originX) * scale;
+    const float y0 = float(frame.h) + (dy + 4) * scale - float(f.originY) * scale;
+    const int cStart = std::max(0, int(x0));
+    const int cEnd = std::min(frame.w, int(x0 + float(f.w) * scale) + 1);
+    const int rStart = std::max(0, int(y0));
+    const int rEnd = std::min(frame.h, int(y0 + float(f.h) * scale) + 1);
+    for (int col = cStart; col < cEnd; ++col) {
+        const int tx = int((float(col) + 0.5f - x0) / scale);
+        if (tx < 0 || tx >= f.w)
+            continue;
+        for (int row = rStart; row < rEnd; ++row) {
+            const int ty = int((float(row) + 0.5f - y0) / scale);
+            if (ty < 0 || ty >= f.h)
+                continue;
+            const uint8_t c = f.px[size_t(tx * f.h + ty)];
+            if (c != kTransparent)
+                frame.row(row)[col] = shade[c];
+        }
+    }
+}
+
+} // namespace reluva::strata

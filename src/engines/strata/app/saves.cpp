@@ -1,0 +1,168 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// Saved games: a header to list them by, then the World's state
+// (docs/engines/strata/formats/saves.md).
+
+#include "engines/strata/app/saves.h"
+
+#include "common/save_replace.h"
+#include "common/serializer.h"
+#include "common/stream.h"
+
+#include <algorithm>
+#include <chrono>
+#include <cstring>
+#include <fstream>
+#include <iterator>
+
+namespace reluva::strata {
+
+namespace {
+
+constexpr char kMagic[8] = {'S', 'T', 'R', 'A', 'T', 'A', 'S', 'V'};
+constexpr uint32_t kVersion = 1;
+constexpr const char *kExtension = ".ssav";
+
+void syncHeader(Serializer &s, SaveHeader &h) {
+    s.syncString(h.label);
+    s.syncString(h.map);
+    s.syncString(h.mapTitle);
+    s.syncString(h.project);
+    s.syncAsInt(h.skill, 1);
+    s.syncAsInt(h.episode, 2);
+    s.syncAsUint32(h.ticks);
+    s.syncAsInt(h.written, 8);
+}
+
+void syncInventory(Serializer &s, Inventory &inv) {
+    s.syncAsInt(inv.health, 4);
+    s.syncAsInt(inv.armor, 4);
+    s.syncAsInt(inv.armorClass, 1);
+    for (int &a : inv.ammo)
+        s.syncAsInt(a, 4);
+    for (int &a : inv.maxAmmo)
+        s.syncAsInt(a, 4);
+    for (size_t i = 0; i < inv.weapons.size(); ++i) {
+        bool b = inv.weapons[i];
+        s.syncAsBool(b);
+        inv.weapons[i] = b;
+    }
+    s.syncAsBool(inv.backpack);
+    s.syncAsInt(inv.weapon, 1);
+    if (s.isLoading() && (inv.weapon < 0 || inv.weapon >= kWeapons))
+        s.fail();
+}
+
+Error open(const std::filesystem::path &file, std::vector<uint8_t> &data) {
+    std::ifstream in(file, std::ios::binary);
+    if (!in)
+        return Error::fail("can't open " + file.filename().string());
+    data.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    if (data.size() < sizeof kMagic + 4 || std::memcmp(data.data(), kMagic, sizeof kMagic) != 0)
+        return Error::fail(file.filename().string() + " isn't a Strata saved game");
+    return Error::success();
+}
+
+} // namespace
+
+bool validSaveId(const std::string &id) {
+    if (id == kQuickSave || id == kAutoSave)
+        return true;
+    return id.size() == 5 && id.starts_with("slot") && id[4] >= '1' && id[4] < char('1' + kSaveSlots);
+}
+
+std::filesystem::path saveFile(const std::filesystem::path &saveDir, const std::string &id) {
+    return saveDir / (id + kExtension);
+}
+
+Error writeSave(const std::filesystem::path &saveDir, const std::string &id, const SaveHeader &header,
+                const Inventory &start, World &world) {
+    if (!validSaveId(id))
+        return Error::fail("no save slot called " + id);
+    MemoryWriteStream out;
+    out.write(kMagic, sizeof kMagic);
+    out.writeUint32LE(kVersion);
+    Serializer s(nullptr, &out);
+    s.setVersion(kVersion);
+    SaveHeader h = header;
+    h.written =
+        std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+    syncHeader(s, h);
+    Inventory inv = start;
+    syncInventory(s, inv);
+    world.sync(s);
+    if (!replaceSaveFile(saveFile(saveDir, id), out.data()))
+        return Error::fail("couldn't write the save in " + saveDir.string());
+    return Error::success();
+}
+
+Error readSaveHeader(const std::filesystem::path &file, SaveHeader &out) {
+    std::vector<uint8_t> data;
+    if (Error e = open(file, data))
+        return e;
+    MemoryReadStream in(std::move(data));
+    uint8_t magic[sizeof kMagic];
+    in.read(magic, sizeof magic);
+    Serializer s(&in, nullptr);
+    uint32_t version = 0;
+    s.syncAsUint32(version);
+    if (version != kVersion)
+        return Error::fail(file.filename().string() + " was saved by a version of Strata this one can't read");
+    s.setVersion(version);
+    syncHeader(s, out);
+    if (s.err())
+        return Error::fail(file.filename().string() + " is damaged");
+    return Error::success();
+}
+
+Error readSave(const std::filesystem::path &file, SaveHeader &header, Inventory &start, World &world) {
+    std::vector<uint8_t> data;
+    if (Error e = open(file, data))
+        return e;
+    MemoryReadStream in(std::move(data));
+    uint8_t magic[sizeof kMagic];
+    in.read(magic, sizeof magic);
+    Serializer s(&in, nullptr);
+    uint32_t version = 0;
+    s.syncAsUint32(version);
+    if (version != kVersion)
+        return Error::fail(file.filename().string() + " was saved by a version of Strata this one can't read");
+    s.setVersion(version);
+    syncHeader(s, header);
+    syncInventory(s, start);
+    world.sync(s);
+    if (s.err())
+        return Error::fail(file.filename().string() + " is damaged, or was saved with the map since changed");
+    return Error::success();
+}
+
+std::vector<SavedGameInfo> listSaves(const std::filesystem::path &saveDir, const std::string &project) {
+    std::vector<SavedGameInfo> out;
+    std::vector<std::string> ids;
+    for (int i = 1; i <= kSaveSlots; ++i)
+        ids.push_back("slot" + std::to_string(i));
+    ids.emplace_back(kQuickSave);
+    ids.emplace_back(kAutoSave);
+    for (const std::string &id : ids) {
+        SaveHeader h;
+        std::error_code ec;
+        const auto file = saveFile(saveDir, id);
+        if (!std::filesystem::is_regular_file(file, ec) || readSaveHeader(file, h) || h.project != project)
+            continue;
+        SavedGameInfo info;
+        info.id = id;
+        info.label = h.label.empty() ? h.mapTitle : h.label;
+        if (id == kQuickSave)
+            info.label = "Quicksave: " + info.label;
+        else if (id == kAutoSave)
+            info.label = "Start of " + h.mapTitle;
+        info.modified = h.written;
+        out.push_back(std::move(info));
+    }
+    std::stable_sort(out.begin(), out.end(),
+                     [](const SavedGameInfo &a, const SavedGameInfo &b) { return a.modified > b.modified; });
+    return out;
+}
+
+} // namespace reluva::strata

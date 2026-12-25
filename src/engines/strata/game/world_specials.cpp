@@ -1,0 +1,570 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// What walls set off, and the doors, lifts, floors, crushers and lights
+// they start.
+
+#include "engines/strata/game/world.h"
+
+#include "common/random.h"
+#include "engines/strata/game/world_rules.h"
+
+#include <algorithm>
+#include <cmath>
+#include <utility>
+
+namespace reluva::strata {
+
+namespace {
+
+const char *keyName(KeyColor k) {
+    switch (k) {
+    case KeyColor::kRed:
+        return "red";
+    case KeyColor::kBlue:
+        return "blue";
+    case KeyColor::kYellow:
+        return "yellow";
+    case KeyColor::kNone:
+        break;
+    }
+    return "";
+}
+
+bool isUse(Trigger t) {
+    return t == Trigger::kUseOnce || t == Trigger::kUseRepeat;
+}
+
+Vec2 centre(const Sector &s) {
+    return (s.bounds.min + s.bounds.max) * 0.5f;
+}
+
+} // namespace
+
+void World::useLines() {
+    const Actor &p = _actors[0];
+    const Vec2 dir = direction(p.angle);
+    const Vec2 to = p.pos + dir * rules::kUseRange;
+
+    // A terminal in reach is read before any wall behind it.
+    for (const Actor &a : _actors) {
+        if (a.flags & actorflag::kRemoved || _catalog[a.def].kind != ThingKind::kTerminal)
+            continue;
+        const Vec2 c = a.pos - p.pos;
+        const float along = dot(c, dir);
+        if (along > 0 && along < rules::kUseRange + _catalog[a.def].radius &&
+            std::fabs(cross(dir, c)) < _catalog[a.def].radius + 4) {
+            _player.terminal = std::max(1, a.tag);
+            sound(Sound::kMessage, 0);
+            return;
+        }
+    }
+
+    std::vector<std::pair<float, int>> crossings;
+    _level.wallsAlong(p.pos, to, _near);
+    for (int wi : _near) {
+        const Wall &w = _level.walls[size_t(wi)];
+        float t = 0;
+        float u = 0;
+        if (raySegment(p.pos, dir, _level.start(w), _level.end(w), t, u) && t > 0 && t <= rules::kUseRange)
+            crossings.emplace_back(t, wi);
+    }
+    std::stable_sort(crossings.begin(), crossings.end(),
+                     [](const auto &x, const auto &y) { return x.first < y.first; });
+    int sector = p.sector;
+    for (const auto &[t, wi] : crossings) {
+        const Wall &w = _level.walls[size_t(wi)];
+        if (const LineSpecial *sp = lineSpecial(w.special); sp && isUse(sp->trigger)) {
+            activate(wi, 0, sp->trigger, sector);
+            return;
+        }
+        if (!w.twoSided()) {
+            sound(Sound::kOof, 0);
+            return;
+        }
+        const Sector &f = _level.sectors[size_t(w.front)];
+        const Sector &b = _level.sectors[size_t(w.back)];
+        if (std::min(f.ceilZ, b.ceilZ) - std::max(f.floorZ, b.floorZ) <= 0) {
+            sound(Sound::kOof, 0);
+            return;
+        }
+        sector = w.other(sector);
+    }
+}
+
+bool World::activate(int wall, int actor, Trigger how, int sideSector) {
+    Wall &w = _level.walls[size_t(wall)];
+    const LineSpecial *sp = lineSpecial(w.special);
+    if (!sp)
+        return false;
+    if (actor != 0) {
+        const bool door = sp->action == Action::kDoor && sp->key == KeyColor::kNone && isUse(sp->trigger);
+        const bool teleporter = sp->action == Action::kTeleport && !isUse(sp->trigger) && how != Trigger::kShoot;
+        if (!door && !teleporter)
+            return false;
+    }
+    if (sp->key != KeyColor::kNone && actor == 0 && !_player.keys[size_t(int(sp->key) - 1)]) {
+        message(std::string("You need the ") + keyName(sp->key) + " keycard for this.");
+        sound(Sound::kNoWay, 0);
+        return false;
+    }
+    const int across = w.twoSided() ? w.other(sideSector) : kNone;
+    bool did = false;
+    // With no tag, a special works the sector across the wall; with one, every sector tagged so.
+    auto each = [&](auto fn) {
+        if (w.tag == 0) {
+            if (across != kNone)
+                fn(across);
+        } else {
+            eachTagged(w.tag, fn);
+        }
+    };
+    switch (sp->action) {
+    case Action::kNone:
+    case Action::kScroll:
+        return false;
+    case Action::kDoor:
+    case Action::kDoorOpen:
+    case Action::kDoorClose:
+        each([&](int s) { did |= startDoor(s, sp->action, actor == 0 && isUse(sp->trigger) && w.tag == 0); });
+        break;
+    case Action::kLift:
+        each([&](int s) { did |= startLift(s); });
+        break;
+    case Action::kFloorRaise:
+    case Action::kFloorLower:
+        each([&](int s) {
+            const Sector &sec = _level.sectors[size_t(s)];
+            Mover m;
+            m.kind = Mover::kFloor;
+            m.sector = s;
+            m.speed = rules::kFloorSpeed;
+            const bool up = sp->action == Action::kFloorRaise;
+            m.target = up ? _level.nextHigherNeighbourFloor(s) : _level.lowestNeighbourFloor(s);
+            m.direction = up ? 1 : -1;
+            if ((up && m.target > sec.floorZ) || (!up && m.target < sec.floorZ))
+                if (startMover(m)) {
+                    soundAt(Sound::kLift, centre(sec));
+                    did = true;
+                }
+        });
+        break;
+    case Action::kCrusher:
+        each([&](int s) {
+            const Sector &sec = _level.sectors[size_t(s)];
+            Mover m;
+            m.kind = Mover::kCrusher;
+            m.sector = s;
+            m.ceiling = true;
+            m.low = sec.floorZ + 8;
+            m.high = sec.ceilZ;
+            m.target = m.low;
+            m.speed = rules::kCrusherSpeed;
+            m.direction = -1;
+            did |= startMover(m);
+        });
+        break;
+    case Action::kLightsOn:
+    case Action::kLightsOff:
+        each([&](int s) {
+            const int light =
+                sp->action == Action::kLightsOn ? _level.brightestNeighbourLight(s) : _level.darkestNeighbourLight(s);
+            _baseLight[size_t(s)] = light;
+            _level.sectors[size_t(s)].light = light;
+            did = true;
+        });
+        break;
+    case Action::kTeleport:
+        if (sideSector == w.front)
+            did = teleport(actor, w.tag);
+        break;
+    case Action::kExit:
+        _exit = Exit::kNormal;
+        did = true;
+        break;
+    case Action::kSecretExit:
+        _exit = Exit::kSecret;
+        did = true;
+        break;
+    case Action::kMessage:
+        if (isUse(sp->trigger)) {
+            _player.terminal = std::max(1, w.tag);
+            sound(Sound::kMessage, 0);
+        } else if (w.tag >= 1 && size_t(w.tag) <= _level.info.messages.size()) {
+            message(_level.info.messages[size_t(w.tag - 1)]);
+            sound(Sound::kMessage, 0);
+        }
+        did = true;
+        break;
+    }
+    if (!did)
+        return false;
+    if (isUse(sp->trigger) || how == Trigger::kShoot)
+        switchTexture(wall, sideSector, sp->trigger == Trigger::kUseRepeat);
+    if (sp->trigger == Trigger::kUseOnce || sp->trigger == Trigger::kWalkOnce || sp->trigger == Trigger::kShoot)
+        w.special = 0;
+    return true;
+}
+
+bool World::startMover(const Mover &m) {
+    std::vector<int> &slot = m.ceiling ? _ceilMover : _floorMover;
+    if (slot[size_t(m.sector)] != kNone)
+        return false;
+    slot[size_t(m.sector)] = int(_movers.size());
+    _movers.push_back(m);
+    return true;
+}
+
+bool World::startDoor(int sector, Action action, bool manual) {
+    Sector &sec = _level.sectors[size_t(sector)];
+    if (const int existing = _ceilMover[size_t(sector)]; existing != kNone) {
+        Mover &m = _movers[size_t(existing)];
+        if (m.kind != Mover::kDoor || m.done)
+            return false;
+        if (m.direction < 0) {
+            // Closing on someone's say: open again.
+            m.direction = 1;
+            m.target = m.high;
+            soundAt(Sound::kDoorOpen, centre(sec));
+            return true;
+        }
+        if (manual) {
+            // Open, or opening: the player wants it shut now.
+            m.direction = -1;
+            m.target = m.low;
+            soundAt(Sound::kDoorClose, centre(sec));
+            return true;
+        }
+        return false;
+    }
+    Mover m;
+    m.sector = sector;
+    m.ceiling = true;
+    m.low = sec.floorZ;
+    m.high = std::max(m.low, _level.lowestNeighbourCeiling(sector) - 4);
+    m.speed = rules::kDoorSpeed;
+    switch (action) {
+    case Action::kDoorClose:
+        if (sec.ceilZ <= m.low)
+            return false;
+        m.kind = Mover::kDoorClose;
+        m.direction = -1;
+        m.target = m.low;
+        soundAt(Sound::kDoorClose, centre(sec));
+        break;
+    case Action::kDoorOpen:
+        if (sec.ceilZ >= m.high)
+            return false;
+        m.kind = Mover::kDoorOpen;
+        m.direction = 1;
+        m.target = m.high;
+        soundAt(Sound::kDoorOpen, centre(sec));
+        break;
+    default:
+        m.kind = Mover::kDoor;
+        m.direction = 1;
+        m.target = m.high;
+        soundAt(Sound::kDoorOpen, centre(sec));
+        break;
+    }
+    return startMover(m);
+}
+
+bool World::startLift(int sector) {
+    const Sector &sec = _level.sectors[size_t(sector)];
+    Mover m;
+    m.kind = Mover::kLift;
+    m.sector = sector;
+    m.low = std::min(_level.lowestNeighbourFloor(sector), sec.floorZ);
+    m.high = sec.floorZ;
+    m.target = m.low;
+    m.speed = rules::kLiftSpeed;
+    m.direction = -1;
+    if (m.low >= m.high - 0.5f)
+        return false;
+    if (!startMover(m))
+        return false;
+    soundAt(Sound::kLift, centre(sec));
+    return true;
+}
+
+bool World::teleport(int actor, int tag) {
+    const auto dest = std::find_if(_level.things.begin(), _level.things.end(),
+                                   [&](const Thing &t) { return t.type == "teleport_dest" && t.tag == tag; });
+    if (dest == _level.things.end())
+        return false;
+    const int sector = _level.sectorAt(dest->pos);
+    if (sector == kNone)
+        return false;
+    Actor &a = _actors[size_t(actor)];
+    const float radius = _catalog[a.def].radius;
+    // Whatever stands where it lands dies: a telefrag.
+    for (size_t i = 0; i < _actors.size(); ++i) {
+        const Actor &o = _actors[i];
+        const ThingDef &od = _catalog[o.def];
+        if (int(i) != actor && (od.flags & defflag::kSolid) && (od.flags & defflag::kShootable) &&
+            !(o.flags & (actorflag::kRemoved | actorflag::kCorpse)) && length(o.pos - dest->pos) < radius + od.radius)
+            damage(int(i), kNone, actor, 10000);
+    }
+    const Vec2 from = a.pos;
+    const float fromZ = a.z;
+    a.pos = a.prevPos = dest->pos;
+    a.angle = radians(dest->angle);
+    a.vel = {};
+    a.velZ = 0;
+    a.sector = sector;
+    heightsAt(a, a.pos, a.floorZ, a.ceilZ);
+    a.z = a.prevZ = a.floorZ;
+    a.flags |= actorflag::kOnFloor;
+    ++_teleports;
+    spawn(_defFog, from, fromZ, 0);
+    spawn(_defFog, dest->pos + direction(a.angle) * 20, a.z, 0);
+    soundAt(Sound::kTeleport, from);
+    soundAt(Sound::kTeleport, dest->pos);
+    if (actor == 0) {
+        _player.viewHeight = rules::kViewHeight;
+        enterSector(sector);
+    }
+    return true;
+}
+
+void World::switchTexture(int wall, int sideSector, bool repeat) {
+    Wall &w = _level.walls[size_t(wall)];
+    Side &side = w.sideFacing(sideSector);
+    bool changed = false;
+    for (int *t : {&side.upper, &side.middle, &side.lower}) {
+        if (*t == kNone)
+            continue;
+        const std::string &name = _textures.name(*t);
+        std::string other;
+        if (name.size() > 4 && name.ends_with("_OFF"))
+            other = name.substr(0, name.size() - 4) + "_ON";
+        else if (name.size() > 3 && name.ends_with("_ON"))
+            other = name.substr(0, name.size() - 3) + "_OFF";
+        if (const int k = other.empty() ? kNone : _textures.find(other); k != kNone) {
+            *t = k;
+            changed = true;
+        }
+    }
+    if (!changed)
+        return;
+    soundAt(Sound::kSwitch, (_level.start(w) + _level.end(w)) * 0.5f);
+    if (repeat)
+        _switchBacks.push_back({wall, sideSector, rules::kSwitchBackTics});
+}
+
+void World::enterSector(int sector) {
+    if (sector == kNone)
+        return;
+    Sector &s = _level.sectors[size_t(sector)];
+    if ((s.flags & sectorflag::kSecret) && !(s.flags & sectorflag::kSecretFound)) {
+        s.flags |= sectorflag::kSecretFound;
+        ++_player.secrets;
+        message("You found a secret area!");
+        sound(Sound::kSecret, 0);
+    }
+}
+
+void World::tryOpenDoor(int actor) {
+    const Actor &a = _actors[size_t(actor)];
+    const float reach = _catalog[a.def].radius + 8;
+    _level.wallsNear(a.pos, reach, _near);
+    const std::vector<int> near = _near;
+    for (int wi : near) {
+        const Wall &w = _level.walls[size_t(wi)];
+        const LineSpecial *sp = lineSpecial(w.special);
+        if (!sp || !w.twoSided() || distanceToSegment(a.pos, _level.start(w), _level.end(w)) >= reach)
+            continue;
+        if (sp->action == Action::kDoor && sp->key == KeyColor::kNone && isUse(sp->trigger)) {
+            activate(wi, actor, sp->trigger, a.sector);
+            return;
+        }
+    }
+}
+
+bool World::touchesSector(const Actor &a, int sector) const {
+    if (a.sector == sector)
+        return true;
+    const float radius = _catalog[a.def].radius;
+    const Sector &s = _level.sectors[size_t(sector)];
+    if (!s.bounds.contains(a.pos, radius))
+        return false;
+    for (int wi : s.walls) {
+        const Wall &w = _level.walls[size_t(wi)];
+        if (distanceToSegment(a.pos, _level.start(w), _level.end(w)) < radius)
+            return true;
+    }
+    return false;
+}
+
+bool World::fitsAfterSectorMove(int sector, bool ceiling, float newHeight, bool crush) {
+    Sector &sec = _level.sectors[size_t(sector)];
+    float &plane = ceiling ? sec.ceilZ : sec.floorZ;
+    const float old = plane;
+    plane = newHeight;
+    struct Moved {
+        int actor;
+        float floorZ;
+        float ceilZ;
+        float z;
+    };
+    std::vector<Moved> moved;
+    bool fits = true;
+    for (size_t i = 0; i < _actors.size(); ++i) {
+        const Actor &a = _actors[i];
+        const ThingDef &d = _catalog[a.def];
+        if (a.flags & actorflag::kRemoved || d.kind == ThingKind::kEffect || !touchesSector(a, sector))
+            continue;
+        Moved m{int(i), 0, 0, a.z};
+        heightsAt(a, a.pos, m.floorZ, m.ceilZ);
+        const bool standing = a.z <= a.floorZ + 0.5f;
+        const bool flying = (d.flags & defflag::kFlying) && !(a.flags & actorflag::kCorpse) && i != 0;
+        if (standing && !flying)
+            m.z = m.floorZ;
+        else
+            m.z = std::max(a.z, m.floorZ);
+        const bool solid = (d.flags & defflag::kSolid) && !(a.flags & actorflag::kCorpse);
+        if (m.z + d.height > m.ceilZ) {
+            if (solid) {
+                fits = false;
+                if (crush && _time % 4 == 0)
+                    damage(int(i), kNone, kNone, 10);
+                continue;
+            }
+            m.z = std::max(m.floorZ, m.ceilZ - d.height);
+        }
+        moved.push_back(m);
+    }
+    if (!fits) {
+        plane = old;
+        return false;
+    }
+    for (const Moved &m : moved) {
+        Actor &a = _actors[size_t(m.actor)];
+        a.floorZ = m.floorZ;
+        a.ceilZ = m.ceilZ;
+        a.z = m.z;
+        if (a.z <= a.floorZ)
+            a.flags |= actorflag::kOnFloor;
+    }
+    return true;
+}
+
+void World::tickMovers() {
+    for (Mover &m : _movers) {
+        if (m.done)
+            continue;
+        const Sector &sec = _level.sectors[size_t(m.sector)];
+        if (m.direction == 0) {
+            if (--m.wait > 0)
+                continue;
+            if (m.kind == Mover::kDoor) {
+                m.direction = -1;
+                m.target = m.low;
+                soundAt(Sound::kDoorClose, centre(sec));
+            } else {
+                m.direction = 1;
+                m.target = m.high;
+                soundAt(Sound::kLift, centre(sec));
+            }
+            continue;
+        }
+        const float now = m.ceiling ? sec.ceilZ : sec.floorZ;
+        float next = now + m.speed * float(m.direction);
+        bool arrived = false;
+        if ((m.direction > 0 && next >= m.target) || (m.direction < 0 && next <= m.target)) {
+            next = m.target;
+            arrived = true;
+        }
+        if (!fitsAfterSectorMove(m.sector, m.ceiling, next, m.kind == Mover::kCrusher)) {
+            if (m.kind == Mover::kDoor && m.direction < 0) {
+                m.direction = 1;
+                m.target = m.high;
+                soundAt(Sound::kDoorOpen, centre(sec));
+            } else if (m.kind == Mover::kLift && m.direction > 0) {
+                m.direction = -1;
+                m.target = m.low;
+            }
+            continue;
+        }
+        if (!arrived)
+            continue;
+        switch (m.kind) {
+        case Mover::kDoor:
+            if (m.direction > 0) {
+                m.direction = 0;
+                m.wait = rules::kDoorWait;
+            } else {
+                m.done = true;
+            }
+            break;
+        case Mover::kLift:
+            soundAt(Sound::kLiftStop, centre(sec));
+            if (m.direction < 0) {
+                m.direction = 0;
+                m.wait = rules::kLiftWait;
+            } else {
+                m.done = true;
+            }
+            break;
+        case Mover::kCrusher:
+            m.direction = -m.direction;
+            m.target = m.direction < 0 ? m.low : m.high;
+            break;
+        case Mover::kFloor:
+            soundAt(Sound::kLiftStop, centre(sec));
+            m.done = true;
+            break;
+        case Mover::kDoorOpen:
+        case Mover::kDoorClose:
+            m.done = true;
+            break;
+        }
+    }
+    // Finished ones go, and the sectors' slots are numbered again.
+    std::erase_if(_movers, [](const Mover &m) { return m.done; });
+    std::fill(_floorMover.begin(), _floorMover.end(), kNone);
+    std::fill(_ceilMover.begin(), _ceilMover.end(), kNone);
+    for (size_t i = 0; i < _movers.size(); ++i)
+        (_movers[i].ceiling ? _ceilMover : _floorMover)[size_t(_movers[i].sector)] = int(i);
+}
+
+void World::tickSectors() {
+    for (size_t s = 0; s < _level.sectors.size(); ++s) {
+        Sector &sec = _level.sectors[s];
+        const int base = _baseLight[s];
+        const int dim = _dimLight[s];
+        switch (sec.lightFx) {
+        case LightFx::kNone:
+        case LightFx::kCount:
+            break;
+        case LightFx::kFlicker:
+            if (random::below(_rng, 100) < 9)
+                sec.light = sec.light == base ? dim : base;
+            break;
+        case LightFx::kStrobe:
+            sec.light = (_time + uint32_t(s) * 7) % 60 < 6 ? base : dim;
+            break;
+        case LightFx::kStrobeSlow:
+            sec.light = (_time + uint32_t(s) * 7) % 120 < 12 ? base : dim;
+            break;
+        case LightFx::kGlow: {
+            const float t = float(_time % 120) / 60.0f;
+            const float f = t < 1 ? t : 2 - t;
+            sec.light = dim + int(float(base - dim) * f);
+            break;
+        }
+        }
+    }
+    for (size_t w = 0; w < _scrollSpeed.size(); ++w)
+        if (_scrollSpeed[w] != 0) {
+            float &x = _level.walls[w].frontSide.offsetX;
+            x = std::fmod(x + _scrollSpeed[w], 4096.0f);
+        }
+    for (SwitchBack &b : _switchBacks)
+        if (--b.ticks == 0)
+            switchTexture(b.wall, b.sideSector, false);
+    std::erase_if(_switchBacks, [](const SwitchBack &b) { return b.ticks <= 0; });
+}
+
+} // namespace reluva::strata

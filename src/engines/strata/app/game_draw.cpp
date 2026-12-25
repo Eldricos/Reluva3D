@@ -1,0 +1,435 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// What the game draws: the view and the weapon in 8 bits at the detail
+// chosen, scaled up through the palette onto the RGBA screen, and the
+// HUD, automap, terminals, tallies and menus drawn on it in TrueType.
+
+#include "engines/strata/app/game.h"
+
+#include "common/maths.h"
+#include "engines/strata/app/view.h"
+#include "engines/strata/game/world_rules.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+
+namespace reluva::strata {
+
+namespace {
+
+constexpr Rgba kPanel{6, 12, 16, 190};
+constexpr Rgba kEdge{80, 190, 180, 255};
+constexpr Rgba kLabel{150, 190, 185, 255};
+constexpr Rgba kNumber{255, 222, 140, 255};
+constexpr Rgba kLow{255, 90, 70, 255};
+constexpr Rgba kKeyColours[3] = {{230, 50, 40, 255}, {60, 110, 255, 255}, {250, 215, 40, 255}};
+constexpr const char *kAmmoNames[kAmmoTypes] = {"Bullets", "Shells", "Cells", "Rockets"};
+constexpr const char *kWeaponNames[kWeapons] = {"Fists", "Pistol", "Scattergun", "Autorifle", "Plasma Gun", "Launcher"};
+
+// The HUD's bar along the bottom: the view is above it.
+int barHeight(int screenH) {
+    return int(92.0f * float(screenH) / 800.0f);
+}
+
+std::string clockText(uint32_t ticks) {
+    const uint32_t seconds = ticks / kTicRate;
+    char buf[32];
+    std::snprintf(buf, sizeof buf, "%u:%02u", seconds / 60, seconds % 60);
+    return buf;
+}
+
+std::string fraction(int got, int of) {
+    if (of <= 0)
+        return "-";
+    return std::to_string(got * 100 / of) + "%  (" + std::to_string(got) + " of " + std::to_string(of) + ")";
+}
+
+// The camera at the map's player start, for the title's backdrop.
+Camera startCamera(const Level &level) {
+    Camera cam;
+    for (const Thing &t : level.things)
+        if (t.type == "player1") {
+            cam.pos = t.pos;
+            cam.angle = radians(t.angle);
+            break;
+        }
+    if (level.things.empty() && !level.sectors.empty()) {
+        const Box &b = level.sectors[0].bounds;
+        cam.pos = (b.min + b.max) * 0.5f;
+    }
+    cam.sector = level.sectorAt(cam.pos);
+    if (cam.sector != kNone)
+        cam.z = level.sectors[size_t(cam.sector)].floorZ + rules::kViewHeight;
+    return cam;
+}
+
+} // namespace
+
+void Game::draw(Surface &screen) {
+    _canvas.target(screen);
+    switch (_mode) {
+    case Mode::kTitle:
+        drawTitle(screen);
+        break;
+    case Mode::kPlaying:
+        drawView(screen);
+        if (_world && _world->playerState().terminal > 0)
+            drawTerminal();
+        else if (_automap)
+            drawAutomap();
+        drawHud();
+        break;
+    case Mode::kTally:
+        drawTally();
+        break;
+    case Mode::kFinale:
+        drawFinale();
+        break;
+    }
+    _menus.draw(_canvas);
+    if (_options.showFps) {
+        const std::string fps = std::to_string(_fps) + " fps";
+        const float u = float(screen.h) / 800.0f;
+        _canvas.shadowed(screen.w - _canvas.textWidth(fps, 16 * u) - int(10 * u), int(8 * u), fps, 16 * u,
+                         {200, 255, 200, 255});
+    }
+}
+
+void Game::drawView(Surface &screen) {
+    const int scale = _options.detail == 0 ? 4 : _options.detail == 1 ? 2 : 1;
+    const int viewH = screen.h - barHeight(screen.h);
+    const int w = screen.w / scale;
+    const int h = viewH / scale;
+    if (_frame.w != w || _frame.h != h)
+        _frame.create(w, h, 0);
+    _renderer.fov = float(_options.fov);
+    const Camera cam = playerCamera(*_world, _frac);
+    worldSprites(*_world, _content.sprites, _frac, _sprites);
+    _seen.clear();
+    _renderer.render(*_level, cam, _sprites, _world->time(), _frame, &_seen);
+    for (int wall : _seen)
+        _level->walls[size_t(wall)].flags |= wallflag::kMapped;
+    drawWeapon(_frame, *_world, _content.sprites, _content.palette, _frac);
+
+    const PlayerState &ps = _world->playerState();
+    Rgba tint{0, 0, 0, 0};
+    auto stronger = [&](Rgba t) {
+        if (t.a > tint.a)
+            tint = t;
+    };
+    if (ps.damageFlash > 0)
+        stronger({255, 20, 10, uint8_t(std::min(ps.damageFlash * 3, 150))});
+    if (ps.bonusFlash > 0)
+        stronger({255, 210, 80, uint8_t(std::min(ps.bonusFlash * 3, 70))});
+    // A power running out blinks, its last four seconds.
+    auto blinking = [](int tics) { return tics > 4 * kTicRate || (tics / 8) % 2 == 0; };
+    if (ps.suitTics > 0 && blinking(ps.suitTics))
+        stronger({40, 255, 70, 45});
+    if (ps.shieldTics > 0 && blinking(ps.shieldTics))
+        stronger({200, 230, 255, 55});
+    if (_world->player().health <= 0)
+        stronger({120, 0, 0, uint8_t(std::min(60 + ps.deadTics, 140))});
+    _canvas.fill(0, 0, screen.w, viewH, {0, 0, 0, 255});
+    _canvas.picture(_frame, _content.palette, (screen.w - w * scale) / 2, (viewH - h * scale) / 2, scale, tint);
+}
+
+void Game::drawHud() {
+    Canvas &c = _canvas;
+    const float u = float(c.height()) / 800.0f;
+    const World &world = *_world;
+    const PlayerState &ps = world.playerState();
+    const Actor &p = world.player();
+
+    if (_options.crosshair && p.health > 0 && !_automap && ps.terminal == 0) {
+        const int cx = c.width() / 2;
+        const int cy = (c.height() - barHeight(c.height())) / 2;
+        const int r = std::max(3, int(7 * u));
+        const int t = std::max(1, int(2 * u));
+        const Rgba col{140, 255, 220, 170};
+        c.fill(cx - r, cy - t / 2, r - t, t, col);
+        c.fill(cx + t, cy - t / 2, r - t, t, col);
+        c.fill(cx - t / 2, cy - r, t, r - t, col);
+        c.fill(cx - t / 2, cy + t, t, r - t, col);
+    }
+
+    // The message line, fading.
+    if (ps.messageTics > 0 && ps.terminal == 0) {
+        const uint8_t alpha = uint8_t(std::min(255, ps.messageTics * 8));
+        int y = int(14 * u);
+        for (const std::string &line : c.wrap(ps.message, 22 * u, c.width() - int(40 * u))) {
+            c.shadowed(int(20 * u), y, line, 22 * u, {255, 255, 255, alpha});
+            y += c.lineHeight(22 * u);
+        }
+    }
+
+    // The powers on, with their seconds left.
+    {
+        int y = int(16 * u) + (_options.showFps ? int(24 * u) : 0);
+        auto power = [&](const char *name, int tics, Rgba col) {
+            std::string s = name;
+            if (tics > 0)
+                s += " " + std::to_string((tics + kTicRate - 1) / kTicRate);
+            c.shadowed(c.width() - c.textWidth(s, 20 * u, true) - int(16 * u), y, s, 20 * u, col, true);
+            y += int(26 * u);
+        };
+        if (ps.suitTics > 0)
+            power("Hazard suit", ps.suitTics, {90, 255, 110, 255});
+        if (ps.shieldTics > 0)
+            power("Shield", ps.shieldTics, {200, 230, 255, 255});
+        if (ps.berserk)
+            power("Adrenaline", 0, {255, 110, 90, 255});
+        if (world.god)
+            power("Invulnerable", 0, {255, 255, 255, 255});
+    }
+
+    if (p.health <= 0 && ps.deadTics > kTicRate) {
+        c.fill(0, c.height() / 2 - int(40 * u), c.width(), int(80 * u), {0, 0, 0, 140});
+        c.centred(c.width() / 2, c.height() / 2 - int(30 * u), "You are dead", 34 * u, {255, 120, 100, 255}, true);
+        c.centred(c.width() / 2, c.height() / 2 + int(10 * u), "Use or fire to try the map again", 20 * u,
+                  {230, 230, 230, 255});
+    }
+
+    // The bar along the bottom.
+    const int barH = barHeight(c.height());
+    const int y0 = c.height() - barH;
+    c.fill(0, y0, c.width(), barH, kPanel);
+    c.fill(0, y0, c.width(), std::max(1, int(2 * u)), kEdge);
+    const float big = 46 * u;
+    const float small = 15 * u;
+    const int labelY = y0 + int(10 * u);
+    const int numberY = y0 + int(30 * u);
+
+    auto stat = [&](int x, const char *label, int value, bool low) {
+        c.text(x, labelY, label, small, kLabel, true);
+        c.text(x, numberY, std::to_string(value), big, low ? kLow : kNumber, true);
+    };
+    stat(int(24 * u), "HEALTH", std::max(0, p.health), p.health <= 25);
+    stat(int(190 * u), ps.armorClass == 2 ? "ARMOR (HEAVY)" : "ARMOR", ps.armor, false);
+
+    const WeaponDef &wd = weaponDef(ps.weapon);
+    const int ammoX = int(400 * u);
+    c.text(ammoX, labelY, kWeaponNames[ps.weapon], small, kLabel, true);
+    if (wd.ammo >= 0)
+        c.text(ammoX, numberY, std::to_string(ps.ammo[size_t(wd.ammo)]), big,
+               ps.ammo[size_t(wd.ammo)] < wd.perShot * 5 ? kLow : kNumber, true);
+    else
+        c.text(ammoX, numberY + int(14 * u), "Fists", 26 * u, kNumber, true);
+
+    // The weapons held, by their keys.
+    const int slotX = int(600 * u);
+    c.text(slotX, labelY, "ARMS", small, kLabel, true);
+    for (int i = 0; i < kWeapons; ++i) {
+        const int x = slotX + i * int(30 * u);
+        const bool have = ps.weapons[size_t(i)];
+        const bool current = ps.weapon == i;
+        if (current)
+            c.fill(x - int(4 * u), numberY + int(4 * u), int(26 * u), int(30 * u), {60, 150, 140, 200});
+        c.text(x, numberY + int(6 * u), std::to_string(i + 1), 24 * u,
+               have ? Rgba{255, 255, 255, 255} : Rgba{80, 90, 90, 255}, true);
+    }
+
+    // The keys.
+    const int keyX = int(810 * u);
+    c.text(keyX, labelY, "KEYS", small, kLabel, true);
+    for (int k = 0; k < 3; ++k) {
+        const int x = keyX + k * int(26 * u);
+        if (ps.keys[size_t(k)])
+            c.fill(x, numberY + int(6 * u), int(18 * u), int(28 * u), kKeyColours[k]);
+        else
+            c.frame(x, numberY + int(6 * u), int(18 * u), int(28 * u), {70, 80, 80, 255}, std::max(1, int(u)));
+    }
+
+    // All the ammo.
+    const int tableX = int(930 * u);
+    for (int a = 0; a < kAmmoTypes; ++a) {
+        const int y = y0 + int(10 * u) + a * int(19 * u);
+        const bool current = wd.ammo == a;
+        const Rgba col = current ? Rgba{255, 255, 255, 255} : kLabel;
+        c.text(tableX, y, kAmmoNames[a], small, col, current);
+        const std::string n = std::to_string(ps.ammo[size_t(a)]) + " / " + std::to_string(ps.maxAmmo[size_t(a)]);
+        c.text(c.width() - int(24 * u) - c.textWidth(n, small, current), y, n, small, col, current);
+    }
+}
+
+void Game::drawAutomap() {
+    Canvas &c = _canvas;
+    const float u = float(c.height()) / 800.0f;
+    const World &world = *_world;
+    const Level &level = *_level;
+    const PlayerState &ps = world.playerState();
+    c.fill(0, 0, c.width(), c.height(), {4, 8, 10, 240});
+
+    const Camera cam = playerCamera(world, _frac);
+    const float zoom = _mapZoom * u;
+    const float cx = float(c.width()) / 2;
+    const float cy = float(c.height() - barHeight(c.height())) / 2;
+    auto toScreen = [&](Vec2 p) { return Vec2{cx + (p.x - cam.pos.x) * zoom, cy - (p.y - cam.pos.y) * zoom}; };
+
+    for (const Wall &w : level.walls) {
+        if (w.flags & wallflag::kHidden)
+            continue;
+        const bool mapped = (w.flags & wallflag::kMapped) != 0;
+        if (!mapped && !ps.scanner)
+            continue;
+        Rgba col{210, 70, 60, 255}; // a solid wall
+        if (w.twoSided() && !(w.flags & wallflag::kSecret)) {
+            const Sector &f = level.sectors[size_t(w.front)];
+            const Sector &b = level.sectors[size_t(w.back)];
+            const LineSpecial *sp = lineSpecial(w.special);
+            if (sp && (sp->action == Action::kDoor || sp->action == Action::kDoorOpen) && sp->key != KeyColor::kNone)
+                col = kKeyColours[int(sp->key) - 1];
+            else if (sp && sp->action == Action::kTeleport)
+                col = {200, 90, 255, 255};
+            else if (std::fabs(f.floorZ - b.floorZ) > 0.5f)
+                col = {170, 120, 70, 255};
+            else if (std::fabs(f.ceilZ - b.ceilZ) > 0.5f)
+                col = {200, 190, 80, 255};
+            else
+                continue; // no step or ledge: not worth a line
+        }
+        if (!mapped)
+            col = {110, 110, 120, 255};
+        const Vec2 a = toScreen(level.vertices[size_t(w.v1)]);
+        const Vec2 b = toScreen(level.vertices[size_t(w.v2)]);
+        c.line(a.x, a.y, b.x, b.y, col);
+    }
+
+    // The player, as an arrow.
+    const Vec2 dir = direction(cam.angle);
+    const Vec2 side{-dir.y, dir.x};
+    const Vec2 at = toScreen(cam.pos);
+    const float len = std::max(9.0f, 24 * zoom);
+    auto pt = [&](float f, float s) {
+        return Vec2{at.x + (dir.x * f + side.x * s) * len, at.y - (dir.y * f + side.y * s) * len};
+    };
+    const Vec2 tip = pt(1, 0);
+    const Vec2 l = pt(-0.7f, 0.6f);
+    const Vec2 r = pt(-0.7f, -0.6f);
+    const Vec2 tail = pt(-0.4f, 0);
+    const Rgba white{255, 255, 255, 255};
+    c.line(tip.x, tip.y, l.x, l.y, white);
+    c.line(tip.x, tip.y, r.x, r.y, white);
+    c.line(l.x, l.y, tail.x, tail.y, white);
+    c.line(r.x, r.y, tail.x, tail.y, white);
+
+    const std::string title = level.info.title.empty() ? _mapName : level.info.title;
+    c.shadowed(int(20 * u), int(60 * u), title, 26 * u, {255, 220, 120, 255}, true);
+    const std::string stats = "Kills " + std::to_string(ps.kills) + "/" + std::to_string(world.totalKills()) +
+                              "   Items " + std::to_string(ps.items) + "/" + std::to_string(world.totalItems()) +
+                              "   Secrets " + std::to_string(ps.secrets) + "/" + std::to_string(world.totalSecrets()) +
+                              "   Time " + clockText(world.time());
+    c.shadowed(int(20 * u), int(94 * u), stats, 18 * u, kLabel);
+}
+
+void Game::drawTerminal() {
+    Canvas &c = _canvas;
+    const float u = float(c.height()) / 800.0f;
+    const int tag = _world->playerState().terminal;
+    const auto &messages = _level->info.messages;
+    const std::string text =
+        tag >= 1 && size_t(tag) <= messages.size() ? messages[size_t(tag) - 1] : "The terminal's screen is blank.";
+    const int w = std::min(c.width() - int(80 * u), int(900 * u));
+    const int x = (c.width() - w) / 2;
+    const int y = int(80 * u);
+    const int h = c.height() - barHeight(c.height()) - y - int(40 * u);
+    c.fill(x, y, w, h, {2, 18, 10, 235});
+    c.frame(x, y, w, h, {60, 230, 120, 255}, std::max(1, int(2 * u)));
+    int at = y + int(24 * u);
+    const float size = 22 * u;
+    // Each paragraph wrapped on its own, so the text's own lines stay.
+    size_t start = 0;
+    while (start <= text.size() && at < y + h - int(60 * u)) {
+        const size_t end = std::min(text.find('|', start), text.size());
+        const std::string para = text.substr(start, end - start);
+        for (const std::string &line : c.wrap(para, size, w - int(48 * u))) {
+            c.text(x + int(24 * u), at, line, size, {120, 255, 160, 255});
+            at += c.lineHeight(size);
+        }
+        if (para.empty())
+            at += c.lineHeight(size);
+        start = end + 1;
+    }
+    const bool blink = (_frameTick / 30) % 2 == 0;
+    c.text(x + int(24 * u), y + h - int(40 * u), blink ? "Use or fire to close _" : "Use or fire to close", 18 * u,
+           {80, 200, 120, 255});
+}
+
+void Game::drawTally() {
+    Canvas &c = _canvas;
+    const float u = float(c.height()) / 800.0f;
+    c.fill(0, 0, c.width(), c.height(), {10, 16, 22, 255});
+    // A slow scanline drift behind it.
+    for (int y = int(_frameTick % 8); y < c.height(); y += 8)
+        c.fill(0, y, c.width(), 1, {20, 40, 44, 255});
+    const Tally &t = _tally;
+    const int cx = c.width() / 2;
+    c.centred(cx, int(110 * u), t.title, 44 * u, {255, 220, 120, 255}, true);
+    c.centred(cx, int(170 * u), "Completed", 24 * u, kLabel);
+
+    const uint32_t shown = _frameTick - t.shownSince;
+    const int rows = std::min<int>(5, int(shown / 20));
+    const std::string lines[5][2] = {
+        {"Kills", fraction(t.kills, t.totalKills)},
+        {"Items", fraction(t.items, t.totalItems)},
+        {"Secrets", fraction(t.secrets, t.totalSecrets)},
+        {"Time", clockText(t.ticks)},
+        {"Par", t.par > 0 ? clockText(uint32_t(t.par) * kTicRate) : "-"},
+    };
+    for (int i = 0; i < rows; ++i) {
+        const int y = int(250 * u) + i * int(52 * u);
+        c.text(cx - int(260 * u), y, lines[i][0], 30 * u, kLabel, true);
+        c.text(cx + int(260 * u) - c.textWidth(lines[i][1], 30 * u, true), y, lines[i][1], 30 * u, kNumber, true);
+    }
+    if (rows == 5) {
+        const std::string next = t.next.empty() ? "The end of the episode" : "Next: " + t.nextTitle;
+        c.centred(cx, int(560 * u), next, 28 * u, {255, 255, 255, 255}, true);
+        if ((_frameTick / 30) % 2 == 0)
+            c.centred(cx, int(640 * u), "Press a key to go on", 20 * u, kLabel);
+    }
+}
+
+void Game::drawFinale() {
+    Canvas &c = _canvas;
+    const float u = float(c.height()) / 800.0f;
+    c.fill(0, 0, c.width(), c.height(), {6, 8, 14, 255});
+    const int cx = c.width() / 2;
+    const std::string episode =
+        _content.project.episodes.empty() ? _content.project.title : _content.project.episodes[size_t(_episode)].title;
+    c.centred(cx, int(220 * u), episode, 46 * u, {255, 220, 120, 255}, true);
+    c.centred(cx, int(300 * u), "is over. Well fought.", 28 * u, {230, 230, 230, 255});
+    c.centred(cx, int(380 * u), "Difficulty: " + std::string(skillName(_skill)), 22 * u, kLabel);
+    if (_frameTick > 60 && (_frameTick / 30) % 2 == 0)
+        c.centred(cx, int(560 * u), "Press a key for the title", 20 * u, kLabel);
+}
+
+void Game::drawTitle(Surface &screen) {
+    Canvas &c = _canvas;
+    const float u = float(screen.h) / 800.0f;
+    if (_titleLevel) {
+        const int scale = 2;
+        const int w = screen.w / scale;
+        const int h = screen.h / scale;
+        if (_frame.w != w || _frame.h != h)
+            _frame.create(w, h, 0);
+        Camera cam = startCamera(*_titleLevel);
+        cam.angle += _titleAngle;
+        _renderer.fov = float(_options.fov);
+        _sprites.clear();
+        _renderer.render(*_titleLevel, cam, _sprites, _frameTick, _frame);
+        c.picture(_frame, _content.palette, 0, 0, scale, {0, 0, 0, 120});
+    } else {
+        c.fill(0, 0, screen.w, screen.h, {10, 14, 20, 255});
+    }
+    c.shadowed(int(40 * u), int(30 * u), _content.project.title, 52 * u, {255, 220, 120, 255}, true);
+    if (!_content.project.description.empty())
+        c.shadowed(int(42 * u), int(96 * u), _content.project.description, 20 * u, {220, 230, 230, 255});
+    if (!_content.warnings.empty()) {
+        const std::string w = std::to_string(_content.warnings.size()) +
+                              " of the project's files couldn't be used: the level editor's Checks lists them.";
+        c.shadowed(int(42 * u), screen.h - int(40 * u), w, 16 * u, {255, 170, 120, 255});
+    }
+}
+
+} // namespace reluva::strata

@@ -1,0 +1,135 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "engines/strata/app/controls.h"
+
+#include "common/config.h"
+
+#include <algorithm>
+#include <cstdlib>
+
+namespace reluva::strata {
+
+std::vector<input::Action> controls() {
+    auto play = [](const char *id, const char *label, std::vector<std::string> keys, bool analogue = false) {
+        input::Action a;
+        a.id = id;
+        a.label = label;
+        a.context = kPlayContext;
+        a.defaultBindings = std::move(keys);
+        a.analogue = analogue;
+        return a;
+    };
+    auto menu = [](const char *id, const char *label, std::vector<std::string> keys) {
+        input::Action a;
+        a.id = id;
+        a.label = label;
+        a.context = kMenuContext;
+        a.defaultBindings = std::move(keys);
+        return a;
+    };
+    return {
+        play("forward", "Move Forward", {"key:W", "key:UpArrow", "axis:1-"}),
+        play("back", "Move Back", {"key:S", "key:DownArrow", "axis:1+"}),
+        play("strafe_left", "Step Left", {"key:A", "axis:0-"}),
+        play("strafe_right", "Step Right", {"key:D", "axis:0+"}),
+        play("turn_left", "Turn Left", {"key:LeftArrow", "axis:2-"}),
+        play("turn_right", "Turn Right", {"key:RightArrow", "axis:2+"}),
+        play("look_up", "Look Up", {"key:PageUp", "axis:3-"}),
+        play("look_down", "Look Down", {"key:PageDown", "axis:3+"}),
+        play("center_view", "Centre View", {"key:End", "pad:GamepadR3"}),
+        play("mouse_turn", "Turn (Mouse)", {"motion:x"}, true),
+        play("mouse_look", "Look Up and Down (Mouse)", {"motion:y"}, true),
+        play("fire", "Fire", {"mouse:left", "key:LeftCtrl", "axis:5+"}),
+        play("use", "Use and Open", {"key:E", "key:Enter", "pad:GamepadFaceLeft"}),
+        play("jump", "Jump", {"key:Space", "pad:GamepadFaceDown"}),
+        play("run", "Run (Held)", {"key:LeftShift", "pad:GamepadL3"}),
+        play("weapon_1", "Fists", {"key:1"}),
+        play("weapon_2", "Pistol", {"key:2"}),
+        play("weapon_3", "Scattergun", {"key:3"}),
+        play("weapon_4", "Autorifle", {"key:4"}),
+        play("weapon_5", "Plasma Gun", {"key:5"}),
+        play("weapon_6", "Rocket Launcher", {"key:6"}),
+        play("next_weapon", "Next Weapon", {"wheel:up", "pad:GamepadR1"}),
+        play("prev_weapon", "Previous Weapon", {"wheel:down", "pad:GamepadL1"}),
+        play("automap", "Map", {"key:Tab", "pad:GamepadBack"}),
+        play("map_zoom_in", "Map Zoom In", {"key:Equal", "key:KeypadAdd"}),
+        play("map_zoom_out", "Map Zoom Out", {"key:Minus", "key:KeypadSubtract"}),
+        play("quicksave", "Quicksave", {"key:F6"}),
+        play("quickload", "Quickload", {"key:F9"}),
+        play("pause_menu", "Menu", {"key:Escape", "pad:GamepadStart"}),
+        menu("menu_up", "Up", {"key:UpArrow", "key:W", "pad:GamepadDpadUp", "axis:1-"}),
+        menu("menu_down", "Down", {"key:DownArrow", "key:S", "pad:GamepadDpadDown", "axis:1+"}),
+        menu("menu_left", "Less", {"key:LeftArrow", "key:A", "pad:GamepadDpadLeft"}),
+        menu("menu_right", "More", {"key:RightArrow", "key:D", "pad:GamepadDpadRight"}),
+        menu("menu_select", "Choose", {"key:Enter", "key:Space", "pad:GamepadFaceDown"}),
+        menu("menu_back", "Back", {"key:Escape", "key:Backspace", "pad:GamepadFaceRight"}),
+    };
+}
+
+namespace {
+
+int toInt(const std::string &s, int fallback, int low, int high) {
+    if (s.empty())
+        return fallback;
+    char *end = nullptr;
+    const long v = std::strtol(s.c_str(), &end, 10);
+    return end == s.c_str() ? fallback : std::clamp(int(v), low, high);
+}
+
+bool toBool(const std::string &s, bool fallback) {
+    return s.empty() ? fallback : s != "0" && s != "false" && s != "off";
+}
+
+} // namespace
+
+void Options::load(const std::map<std::string, std::string> &settings, const std::filesystem::path &file) {
+    auto get = [&](const char *key) {
+        const auto it = settings.find(key);
+        return it == settings.end() ? std::string() : it->second;
+    };
+    const std::string d = get("strata_detail");
+    detail = d == "low" ? 0 : d == "full" ? 2 : detail;
+    alwaysRun = toBool(get("strata_always_run"), alwaysRun);
+    autoaim = toBool(get("strata_autoaim"), autoaim);
+    mouseLook = toBool(get("strata_mouse_look"), mouseLook);
+
+    Config ini;
+    std::error_code ec;
+    if (!std::filesystem::is_regular_file(file, ec) || ini.load(file))
+        return;
+    const std::string s = "options";
+    detail = toInt(ini.get(s, "detail"), detail, 0, 2);
+    fov = toInt(ini.get(s, "fov"), fov, 60, 120);
+    sensitivity = toInt(ini.get(s, "sensitivity"), sensitivity, 1, 10);
+    invertMouse = toBool(ini.get(s, "invert_mouse"), invertMouse);
+    alwaysRun = toBool(ini.get(s, "always_run"), alwaysRun);
+    autoaim = toBool(ini.get(s, "autoaim"), autoaim);
+    mouseLook = toBool(ini.get(s, "mouse_look"), mouseLook);
+    crosshair = toBool(ini.get(s, "crosshair"), crosshair);
+    showFps = toBool(ini.get(s, "show_fps"), showFps);
+    effectsVolume = toInt(ini.get(s, "effects_volume"), effectsVolume, 0, 100);
+    musicVolume = toInt(ini.get(s, "music_volume"), musicVolume, 0, 100);
+}
+
+void Options::save(const std::filesystem::path &file) const {
+    Config ini;
+    std::error_code ec;
+    std::filesystem::create_directories(file.parent_path(), ec);
+    ini.load(file);
+    const std::string s = "options";
+    ini.set(s, "detail", std::to_string(detail));
+    ini.set(s, "fov", std::to_string(fov));
+    ini.set(s, "sensitivity", std::to_string(sensitivity));
+    ini.set(s, "invert_mouse", invertMouse ? "1" : "0");
+    ini.set(s, "always_run", alwaysRun ? "1" : "0");
+    ini.set(s, "autoaim", autoaim ? "1" : "0");
+    ini.set(s, "mouse_look", mouseLook ? "1" : "0");
+    ini.set(s, "crosshair", crosshair ? "1" : "0");
+    ini.set(s, "show_fps", showFps ? "1" : "0");
+    ini.set(s, "effects_volume", std::to_string(effectsVolume));
+    ini.set(s, "music_volume", std::to_string(musicVolume));
+    ini.save();
+}
+
+} // namespace reluva::strata

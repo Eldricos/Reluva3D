@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 The Reluva contributors
+
+# Strata (docs/engines/strata/): an engine of Reluva's own for games in the
+# style of the early-90s first-person shooters, with its level editor. See
+# the main README (Adding an engine) and docs/ADDING_AN_ENGINE.md.
+reluva_add_engine(strata
+    ACCESSOR strataMetaEngine
+    SOURCES
+        strata.cpp
+        project.cpp
+        app/audio_out.cpp
+        app/canvas.cpp
+        app/content.cpp
+        app/controls.cpp
+        app/game.cpp
+        app/game_draw.cpp
+        app/menu.cpp
+        app/saves.cpp
+        app/view.cpp
+        world/level.cpp
+        world/specials.cpp
+        formats/map_file.cpp
+        content/palette.cpp
+        content/paint.cpp
+        content/music.cpp
+        content/sounds.cpp
+        content/sprites.cpp
+        content/textures.cpp
+        render/renderer.cpp
+        editor/checks.cpp
+        editor/edit_ops.cpp
+        editor/editor.cpp
+        editor/editor_draw.cpp
+        editor/editor_input.cpp
+        editor/editor_panel.cpp
+        game/things.cpp
+        game/world.cpp
+        game/world_move.cpp
+        game/world_combat.cpp
+        game/world_specials.cpp
+        starter/demo.cpp)
+
+# Its reluva-tool commands (reluva-tool help strata lists them).
+reluva_add_engine_tools(strata
+    SOURCES
+        tools/commands.cpp)
+
+# Its tests (tests/engines/strata/), in reluva-tests: the unit tests by
+# topic, and the engine test, without game files (its record in
+# data/engine-record.txt). See docs/DEVELOPMENT.md (Tests).
+set(tests ${PROJECT_SOURCE_DIR}/tests/engines/strata)
+reluva_add_engine_tests(strata
+    SOURCES
+        ${tests}/unit/detection.cpp
+        ${tests}/unit/maps.cpp
+        ${tests}/unit/world.cpp
+        ${tests}/engine.cpp
+    TOPICS
+        unit.detection unit.maps unit.world engine)

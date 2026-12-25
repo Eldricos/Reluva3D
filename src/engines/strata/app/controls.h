@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "common/input_actions.h"
+
+#include <filesystem>
+#include <map>
+#include <string>
+#include <vector>
+
+namespace reluva::strata {
+
+/** The contexts of the controls: walking about, and the menus. */
+constexpr const char *kPlayContext = "play";
+constexpr const char *kMenuContext = "menu";
+
+/**
+ * Every control of a Strata game, in its two contexts, with Strata's
+ * defaults: the launcher's Game Controls changes them. The level editor's
+ * keys are its own and fixed (docs/engines/strata/systems/editor.md).
+ */
+std::vector<input::Action> controls();
+
+/** The player's choices made in the game's own Options menu, kept in its save folder. */
+struct Options {
+    int detail = 1;      // the view drawn at a quarter (0), half (1) or all (2) of the screen's size, each way
+    int fov = 90;        // degrees across
+    int sensitivity = 5; // the mouse's, 1 to 10
+    bool invertMouse = false;
+    bool alwaysRun = true;
+    bool autoaim = true;
+    bool mouseLook = true;
+    bool crosshair = true;
+    bool showFps = false;
+    int effectsVolume = 80; // 0 to 100
+    int musicVolume = 60;
+
+    /** The launcher's settings for this game first, then the file's over them. */
+    void load(const std::map<std::string, std::string> &settings, const std::filesystem::path &file);
+    void save(const std::filesystem::path &file) const;
+};
+
+} // namespace reluva::strata

@@ -1,0 +1,210 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "common/types.h"
+
+#include <cstdint>
+#include <filesystem>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace reluva::strata {
+
+/** What a kind of thing is, for play and for the editor's lists. */
+enum class ThingKind { kPlayerStart, kTeleportDest, kMonster, kPickup, kDecoration, kTerminal, kProjectile, kEffect };
+
+/** What a state does as it begins. */
+enum class Act : uint8_t {
+    kNone,
+    kLook,    // wait for the player: seen, or heard
+    kChase,   // go after the target, attacking when it can
+    kFace,    // turn to the target
+    kMelee,   // hit the target if near
+    kShoot,   // the def's hitscan attack
+    kMissile, // fire the def's projectile at the target
+    kScream,  // the death sound
+    kFall,    // no longer solid: a corpse
+    kExplode, // splash damage round it
+    kPain,    // the pain sound
+};
+
+/** A step of a thing's animation: its picture, how long it shows, what it does, and what comes after. */
+struct State {
+    const char *frame;
+    int tics; // game ticks (1/60 s); -1 for ever
+    Act act;
+    int next;    // the state after; -1: the thing goes
+    bool bright; // drawn at full brightness
+};
+
+/** Every sound the game makes. */
+enum class Sound : uint8_t {
+    kNone,
+    kPistol,
+    kShotgun,
+    kRifle,
+    kPlasma,
+    kRocket,
+    kExplode,
+    kPunch,
+    kPlayerPain,
+    kPlayerDeath,
+    kOof,
+    kNoWay,
+    kItem,
+    kWeaponUp,
+    kPowerup,
+    kDoorOpen,
+    kDoorClose,
+    kLift,
+    kLiftStop,
+    kSwitch,
+    kTeleport,
+    kSecret,
+    kHumanSight,
+    kHumanPain,
+    kHumanDeath,
+    kDroneSight,
+    kDronePain,
+    kDroneDeath,
+    kBeastSight,
+    kBeastPain,
+    kBeastDeath,
+    kBruteSight,
+    kBruteDeath,
+    kActive,
+    kClaw,
+    kBolt,
+    kSplash,
+    kMessage,
+    kMenu,
+    kMenuChoose,
+    kCount
+};
+
+/** A sound's name, for a project's sounds/ folder (pistol.wav) and the docs. */
+const char *soundName(Sound s);
+
+/** What a pickup gives. */
+enum class Pickup {
+    kNone,
+    kHealth,
+    kHealthBonus,
+    kArmor,
+    kArmorBonus,
+    kAmmo,
+    kWeapon,
+    kBackpack,
+    kKey,
+    kSuit,
+    kMap,
+    kShield,
+    kBerserk
+};
+
+/** Bits of ThingDef::flags. */
+namespace defflag {
+constexpr uint32_t kSolid = 1 << 0;     // blocks movement
+constexpr uint32_t kShootable = 1 << 1; // takes damage
+constexpr uint32_t kFlying = 1 << 2;    // no gravity
+constexpr uint32_t kHanging = 1 << 3;   // placed at the ceiling
+constexpr uint32_t kCountKill = 1 << 4; // counts towards the kills
+constexpr uint32_t kCountItem = 1 << 5; // counts towards the items
+constexpr uint32_t kNoBlood = 1 << 6;   // sparks rather than blood when hit
+constexpr uint32_t kShadow = 1 << 7;    // nearly invisible
+constexpr uint32_t kBoss = 1 << 8;      // no splash damage from its own kind
+} // namespace defflag
+
+/** Strata's ammunition, by index into the player's counts. */
+enum AmmoType { kBullets, kShells, kCells, kRockets, kAmmoTypes };
+
+/** A kind of thing: a monster, an item, a decoration, a projectile. */
+struct ThingDef {
+    std::string name;  // in maps and things.ini
+    std::string label; // in the editor
+    std::string category;
+    ThingKind kind = ThingKind::kDecoration;
+    float radius = 16;
+    float height = 32;
+    float speed = 0; // map units a tick
+    int health = 0;
+    int painChance = 0; // out of 256
+    uint32_t flags = 0;
+    int spawn = -1; // states
+    int see = -1;
+    int melee = -1;
+    int missile = -1;
+    int pain = -1;
+    int death = -1;
+    Sound sightSound = Sound::kNone;
+    Sound painSound = Sound::kNone;
+    Sound deathSound = Sound::kNone;
+    Sound activeSound = Sound::kNone;
+    Sound attackSound = Sound::kNone;
+    // A hitscan attack: pellets each doing min to max, spread by up to `spread` radians.
+    int pellets = 1;
+    int damageMin = 0;
+    int damageMax = 0;
+    float spread = 0;
+    std::string projectile; // what kMissile fires
+    int meleeMin = 0;
+    int meleeMax = 0;
+    int splash = 0; // a projectile's or barrel's splash radius, map units
+    Pickup pickup = Pickup::kNone;
+    int amount = 0;
+    int sub = 0;             // the ammo type, weapon, key colour (1-3) or armour class (1-2)
+    std::string drop;        // left behind when it dies
+    std::string message;     // a pickup's
+    std::string editorFrame; // the picture the editor shows
+};
+
+/**
+ * Every kind of thing, with its states: Strata's own, with what a
+ * project's things.ini changes (docs/engines/strata/formats/things.md).
+ */
+class ThingCatalog {
+public:
+    /** Strata's things. */
+    ThingCatalog();
+
+    /**
+     * Applies a things.ini: [name] sections, each changing a thing's
+     * health, speed, radius, height, damage and the like.
+     * @return Lines about what couldn't be used, empty when all was.
+     */
+    std::vector<std::string> applyOverrides(const std::filesystem::path &file);
+
+    /** The kinds of thing, and their states. */
+    ///@{
+    const std::vector<ThingDef> &defs() const { return _defs; }
+    const std::vector<State> &states() const { return _states; }
+    ///@}
+    /** The index of a kind by name, -1 if there's none. */
+    int find(std::string_view name) const;
+    /** A kind by index. */
+    const ThingDef &operator[](int i) const { return _defs[size_t(i)]; }
+
+private:
+    std::vector<ThingDef> _defs;
+    std::vector<State> _states;
+};
+
+/** The player's weapons, by slot (keys 1 to 7). */
+enum Weapon { kFist, kPistol, kScattergun, kRifle, kPlasmaGun, kLauncher, kWeapons };
+
+/** A weapon's facts. */
+struct WeaponDef {
+    const char *name;
+    int ammo; // an AmmoType, -1 for none
+    int perShot;
+    int cooldown;          // ticks between shots
+    const char *frames[3]; // idle, firing, after firing
+};
+
+/** The weapon in a slot. */
+const WeaponDef &weaponDef(int weapon);
+
+} // namespace reluva::strata

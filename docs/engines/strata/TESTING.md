@@ -1,0 +1,72 @@
+# Strata: testing
+
+## Automated checks
+
+### Unit tests
+
+`tests/engines/strata/unit/`, a file per topic, each a suite
+`strata.unit.<topic>`, on projects and maps made in the tests:
+
+| Suite | What it checks |
+|---|---|
+| `strata.unit.detection` | Finding projects: none in an empty folder or one whose `strata.ini` has no `[game]`; the demo and an empty project found by their titles; Verify Game Files failing on a broken map and a missing first map; the launcher's hooks (controls, options, icon, reasons) |
+| `strata.unit.maps` | Every demo map written as `.smap`, read back and written the same; broken maps refused with the line at fault; an unknown texture kept; drawing rooms beside and inside each other; deleting sectors, vertices and walls; making doors and lifts; the editor's checks finding what's wrong, and nothing on the demo's maps |
+| `strata.unit.world` | Played on the demo's maps: a door opening, letting the player through and closing; the blue door wanting its keycard; the courtyard lift; the exit switch; the bridge switch; the reactor's teleporter; finding the secret closet; picking up a clip; the coolant floor hurting, and not in the hazard suit; the pistol killing a grunt; a monster waking and coming; more monsters on a harder skill; a saved world loaded into a new one going on tick for tick as the one saved; a save of another map refused |
+
+### The basic engine test
+
+`strata.engine` (`tests/engines/strata/engine.cpp`), without a window: it
+makes the demo project, then, as the launcher would, plays it from the
+title through New Game into its first map, walks, quicksaves and closes
+the window; continues from the quicksave, and refuses a save that isn't
+there; opens the editor, draws a room with the mouse and saves the map;
+and checks the project still verifies. What it sees is compared with
+`tests/engines/strata/data/engine-record.txt`.
+
+### The game-files test
+
+None: Strata needs no files but those its tests make.
+
+### What the automated checks don't cover
+
+- **How it looks and sounds**: `reluva-tool strata tour <project folder>
+  <out folder>` plays a project through its title, its first map, the
+  menu and the editor, and saves pictures to look at; listening needs a
+  playthrough.
+- **Whether the demo is fun**, and how hard its skills are
+  ([UNCONFIRMED.md](UNCONFIRMED.md#guessed)).
+- **A gamepad**, and the launcher's focus pause.
+
+## A playthrough by hand
+
+1. `reluva-tool strata new <folder>`, add the folder in the launcher, and
+   start it: the title over a turning view of *Arrival*, its music
+   playing.
+2. **New Game** at each skill: the monsters on the easy skills are
+   fewer.
+3. In *Arrival*: read the terminal on the platform; open the door (Use);
+   find the secret closet behind the hall's south wall; ride the
+   courtyard's lift to the ledge; use the switch in the exit room. The
+   tally shows kills, items, secrets and time against the par.
+4. In *Reactor Depths*: the coolant pit hurts, and the hazard suit stops
+   it; the blue keycard is on the balcony up the steps; the reactor's
+   pad teleports to the hub; the red door wants the red keycard.
+5. In *Command Spire*: the switch in the arena's west wall raises the
+   bridge over the lava; the brute at the end; the ending after its
+   exit.
+6. Quicksave (F6) and quickload (F9) in the middle of a fight; save to a
+   slot, quit to the title, and load it; **Continue Game** in the
+   launcher.
+7. The automap (Tab): only the walls seen, until the map scanner shows
+   the rest.
+8. **Game Options → Start In: Level Editor**: draw a rectangle (R), make
+   it a door (O), check the map (F5), play it (F9), return with Escape and
+   **Back to the Editor**, undo (Ctrl+Z), save (Ctrl+S), and quit with
+   the map unsaved to be asked.
+9. A gamepad: move, turn, fire, use and the menu.
+
+## Last checked
+
+| Date | Release | Platform | What was checked |
+|---|---|---|---|
+| 2026-12-25 | The demo, as `reluva-tool strata new` makes it | Linux, without a window | Every automated check above, and `reluva-tool strata tour`'s pictures of the title, the first map, the automap, the menu and the editor in 2D and 3D |

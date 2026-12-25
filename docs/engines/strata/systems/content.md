@@ -1,0 +1,105 @@
+# Strata: textures, sprites, sounds and music
+
+> **Status:** done · **Code:** `src/engines/strata/content/` · **Checked against:** pictures drawn by the tools; the sounds and music not yet listened to · **Confidence:** from the code unless marked
+
+## Overview
+
+Strata needs no files to look and sound like a game: everything is made
+by its own code as it starts. A project replaces any of it, or adds to
+it, with files of its own ([project.md](../formats/project.md)): a
+picture in `textures/` or `sprites/`, or a sound in `sounds/`, named as
+the built-in one it replaces, or by a new name for a new one.
+
+## How it works
+
+### The palette
+
+256 colours: 15 ramps of 16 shades from dark to light (grey, brown, tan,
+red, orange, yellow, green, olive, teal, blue, navy, purple, pink, flesh,
+rust) and 16 glowing colours, which the view never darkens. Index 0 is
+see-through. A project's pictures are turned to the nearest colours as
+they're loaded. Tints for damage, pickups and powerups blend the whole
+palette towards a colour.
+
+### Textures
+
+Built-in textures are painted by rules: bricks, stone blocks, metal
+plates with rivets, tiles, computer panels, doors, switches (off and on),
+signs, grates and bars, liquids that move (`WATER`, `SLIME`, `LAVA`, a
+frame a few ticks), and three skies. Their names are what maps use:
+
+`BARS`, `BLUE_PANEL`, `BRICK`, `BRICK_BROWN`, `BRICK_GRAY`,
+`CARPET_BLUE`, `CARPET_RED`, `CEIL_LIGHT`, `CEIL_METAL`, `CEIL_TILE`,
+`COMPUTER`, `CONCRETE`, `CRATE`, `DIRT`, `DOOR`, `DOOR_BLUE`,
+`DOOR_RED`, `DOOR_TRACK`, `DOOR_YELLOW`, `EXIT`, `EXIT_SIGN`, `FLESH`,
+`FLOOR_CONCRETE`, `FLOOR_GRATE`, `FLOOR_PLATE`, `FLOOR_TILE`,
+`FLOOR_WOOD`, `GRASS`, `GRATE`, `HAZARD`, `LAB_STRIPE`, `LAB_TILE`,
+`LAVA`, `LIGHT_PANEL`, `MARBLE`, `METAL`, `METAL_RUST`, `PIPES`,
+`SANDSTONE`, `SKY` (makes a ceiling the sky), `SKY1`, `SKY2`, `SKY3`,
+`SLIME`, `STEP`, `STONE`, `SUPPORT`, `SWITCH_OFF`, `SWITCH_ON`, `TECH`,
+`TELEPORT`, `WATER`, `WOOD`.
+
+A project's PNG, TGA or BMP in `textures/` is a texture by its file's
+name, in capitals. Its sides are made powers of two, as the renderer
+wraps textures by masks, and a picture 512 or more wide and more than 64
+high is a sky. Pixels less than half opaque are see-through, for grates.
+Up to 4096 pixels a side.
+
+### Sprites
+
+Every frame of every thing is painted by code: the monsters in their
+walking, attacking, hurt and dying frames, items, keys, decorations,
+projectiles and explosions, and the player's weapons with their flashes.
+A picture in `sprites/` named as a frame (`GRUNT_WALK1`) replaces it;
+its bottom row's middle stands on the thing's place. `reluva-tool strata
+sprites` draws every frame on one sheet.
+
+### Sounds
+
+Every sound is synthesised as the game starts: tones swept in pitch,
+filtered noise and a rough voice, each shaped by an envelope. A WAV, OGG,
+FLAC, MP3 or VOC in `sounds/` named as one replaces it:
+
+`pistol`, `shotgun`, `rifle`, `plasma`, `rocket`, `explode`, `punch`,
+`player_pain`, `player_die`, `oof`, `noway`, `item`, `weapon_up`,
+`powerup`, `door_open`, `door_close`, `lift`, `lift_stop`, `switch`,
+`teleport`, `secret`, `human_sight`, `human_pain`, `human_die`,
+`drone_sight`, `drone_pain`, `drone_die`, `beast_sight`, `beast_pain`,
+`beast_die`, `brute_sight`, `brute_die`, `active`, `claw`, `bolt`,
+`splash`, `message`, `menu`, `menu_choose`.
+
+A sound is heard from where it's made: quieter with distance, from
+160 units to silence at 1,800, and to the left or right by its
+direction. A monster's new cry cuts off its last.
+
+### Music
+
+A map's `music` is one of Strata's own pieces or a file in `music/`.
+The pieces (`@pulse`, `@drift`, `@siege`, `@depths`, and `@victory` for
+the ending) are composed as they're asked for, by rules and a seed from
+their names: a chord progression with a bass line, drums, a pad, and a
+tune or an arpeggio in later sections, played on the General MIDI
+synthesizer. A MIDI file is played the same way; a tracker module (MOD,
+S3M, XM, IT) is rendered and looped; a recording (WAV, OGG, FLAC, MP3)
+is played as it is.
+
+## In Reluva
+
+`TextureSet` (`src/engines/strata/content/textures.cpp`), `SpriteSet`
+(`src/engines/strata/content/sprites.cpp`), `SoundBank`
+(`src/engines/strata/content/sounds.cpp`) and the composer
+(`src/engines/strata/content/music.cpp`) make the built-in content, with
+the painting helpers in `src/engines/strata/content/paint.cpp`;
+`Content` (`src/engines/strata/app/content.cpp`) loads a project's over
+them, and `AudioOut` (`src/engines/strata/app/audio_out.cpp`) plays the
+sounds and music through Reluva's mixer. The MIDI synthesizer uses the
+instruments chosen in Reluva's settings (`src/audio/sample_synth.h`).
+
+## Sources and checks
+
+- **Where the facts come from:** Strata's own code: every picture,
+  sound and tune is made by it, from no other game's.
+- **How it was checked:** the pictures by looking at
+  `reluva-tool strata sprites` and `reluva-tool strata render`; the
+  sounds and music not yet by ear
+  ([UNCONFIRMED.md](../UNCONFIRMED.md#read-from-the-code-not-seen-running)).

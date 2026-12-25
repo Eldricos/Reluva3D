@@ -1,0 +1,500 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// The editor's map and what changes it: opening and saving, undo, the
+// selection, deleting and inserting, checks, test play. The input is in
+// editor_input.cpp, the panel and popups in editor_panel.cpp, the
+// drawing in editor_draw.cpp.
+
+#include "engines/strata/editor/editor.h"
+
+#include "engines/strata/formats/map_file.h"
+#include "engines/strata/game/world_rules.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace reluva::strata {
+
+namespace {
+
+constexpr size_t kUndoSteps = 200;
+
+} // namespace
+
+Editor::Editor(System &sys, Content &content, Canvas &canvas)
+    : _sys(sys), _content(content), _canvas(canvas), _renderer(content.palette, content.textures) {
+    _renderer.picking = true;
+    loadDefaults();
+}
+
+void Editor::loadDefaults() {
+    TextureSet &t = _content.textures;
+    _style = {};
+    _style.sector.floorZ = 0;
+    _style.sector.ceilZ = 128;
+    _style.sector.floorTex = t.find("FLOOR_TILE");
+    _style.sector.ceilTex = t.find("CEIL_TILE");
+    _style.sector.light = 192;
+    _style.wall = t.find("TECH");
+    _style.upper = t.find("METAL");
+    _style.lower = t.find("STEP");
+}
+
+void Editor::open(const std::string &name) {
+    Level level;
+    const auto file = _content.project.mapFile(name);
+    std::error_code ec;
+    if (std::filesystem::is_regular_file(file, ec)) {
+        if (Error e = loadMap(file, _content.textures, level)) {
+            status("Can't open " + name + ": " + e.message);
+            return;
+        }
+        status("Opened " + name + ".");
+    } else {
+        level.info.title = name;
+        level.rebuild();
+        status("A new map, " + name + ": draw a sector with D or R, then place a Player 1 Start.");
+    }
+    _level = std::move(level);
+    _mapName = name;
+    _dirty = false;
+    _undo.clear();
+    _redo.clear();
+    _selection.clear();
+    _polygon.clear();
+    _drag = {};
+    _problems.clear();
+    _popup = Popup::kNone;
+    _typing.reset();
+    _3d = false;
+    // The whole map in view, or the grid's middle for a new one.
+    const Box &b = _level.bounds();
+    if (!_level.vertices.empty() && !b.empty()) {
+        _centre = (b.min + b.max) * 0.5f;
+        const float spanX = std::max(64.0f, b.max.x - b.min.x);
+        const float spanY = std::max(64.0f, b.max.y - b.min.y);
+        _zoom = std::clamp(std::min(float(_w - _panelW) / spanX, float(_h - _toolbarH - _statusH) / spanY) * 0.85f,
+                           0.02f, 8.0f);
+    } else {
+        _centre = {};
+        _zoom = 0.6f;
+    }
+    // The 3D view at the player start.
+    _camera = {};
+    for (const Thing &t : _level.things)
+        if (t.type == "player1") {
+            _camera.pos = t.pos;
+            _camera.angle = radians(t.angle);
+            break;
+        }
+    _camera.sector = _level.sectorAt(_camera.pos);
+    if (_camera.sector != kNone)
+        _camera.z = _level.sectors[size_t(_camera.sector)].floorZ + rules::kViewHeight;
+}
+
+Error Editor::save() {
+    if (_mapName.empty())
+        return Error::fail("no map is open");
+    std::error_code ec;
+    std::filesystem::create_directories(_content.project.folder(kMapsFolder), ec);
+    if (Error e = saveMap(_content.project.mapFile(_mapName), _level, _content.textures)) {
+        status("Not saved: " + e.message);
+        return e;
+    }
+    _dirty = false;
+    _problems = checkMap(_level, _content.textures, _content.things);
+    const size_t errors = size_t(std::count_if(
+        _problems.begin(), _problems.end(), [](const Problem &p) { return p.severity == Problem::Severity::kError; }));
+    if (errors > 0)
+        status("Saved " + _mapName + ", with " + std::to_string(errors) + " errors: F5 lists them.");
+    else
+        status("Saved " + _mapName + ".");
+    return Error::success();
+}
+
+void Editor::change() {
+    _undo.push_back(_level);
+    if (_undo.size() > kUndoSteps)
+        _undo.erase(_undo.begin());
+    _redo.clear();
+}
+
+void Editor::changed() {
+    _level.rebuild();
+    _dirty = true;
+    // What's selected may have gone.
+    size_t count = 0;
+    switch (_mode) {
+    case Mode::kVertices:
+        count = _level.vertices.size();
+        break;
+    case Mode::kWalls:
+        count = _level.walls.size();
+        break;
+    case Mode::kSectors:
+        count = _level.sectors.size();
+        break;
+    case Mode::kThings:
+        count = _level.things.size();
+        break;
+    }
+    for (auto it = _selection.begin(); it != _selection.end();)
+        it = size_t(*it) >= count ? _selection.erase(it) : std::next(it);
+    // A sprite's pick is its thing's index plus one.
+    const size_t limit = _picked.kind == Pick::kSprite                                    ? _level.things.size() + 1
+                         : _picked.kind == Pick::kFloor || _picked.kind == Pick::kCeiling ? _level.sectors.size()
+                                                                                          : _level.walls.size();
+    if (_picked.kind != Pick::kNothing && size_t(_picked.index) >= limit)
+        _picked = {};
+}
+
+void Editor::undo() {
+    if (_undo.empty()) {
+        status("Nothing to undo.");
+        return;
+    }
+    _redo.push_back(std::move(_level));
+    _level = std::move(_undo.back());
+    _undo.pop_back();
+    _level.rebuild();
+    _dirty = true;
+    _selection.clear();
+    status("Undone.");
+}
+
+void Editor::redo() {
+    if (_redo.empty()) {
+        status("Nothing to redo.");
+        return;
+    }
+    _undo.push_back(std::move(_level));
+    _level = std::move(_redo.back());
+    _redo.pop_back();
+    _level.rebuild();
+    _dirty = true;
+    _selection.clear();
+    status("Redone.");
+}
+
+void Editor::setMode(Mode m) {
+    if (_mode != m)
+        _selection.clear();
+    _mode = m;
+    _tool = Tool::kSelect;
+    _polygon.clear();
+}
+
+void Editor::select(int index, bool add) {
+    if (!add)
+        _selection.clear();
+    if (index == kNone)
+        return;
+    if (add && _selection.contains(index))
+        _selection.erase(index);
+    else
+        _selection.insert(index);
+}
+
+void Editor::clearSelection() {
+    _selection.clear();
+}
+
+void Editor::status(const std::string &text) {
+    _status = text;
+    _statusUntil = _now + 6000;
+}
+
+void Editor::deleteSelection() {
+    if (_selection.empty()) {
+        status("Nothing selected to delete.");
+        return;
+    }
+    change();
+    std::string error;
+    int failed = 0;
+    // From the highest index down, so the others keep theirs.
+    std::vector<int> order(_selection.rbegin(), _selection.rend());
+    switch (_mode) {
+    case Mode::kVertices:
+        for (int v : order)
+            if (size_t(v) < _level.vertices.size() && !edit::deleteVertex(_level, v, error))
+                ++failed;
+        break;
+    case Mode::kWalls:
+        for (int w : order)
+            if (size_t(w) < _level.walls.size() && !edit::deleteWall(_level, w, error))
+                ++failed;
+        break;
+    case Mode::kSectors:
+        for (int s : order)
+            if (size_t(s) < _level.sectors.size())
+                edit::deleteSector(_level, s, _style.wall);
+        break;
+    case Mode::kThings:
+        for (int t : order)
+            if (size_t(t) < _level.things.size())
+                _level.things.erase(_level.things.begin() + t);
+        break;
+    }
+    if (failed == int(order.size()) && failed > 0) {
+        _undo.pop_back();
+        status(error);
+        return;
+    }
+    _selection.clear();
+    changed();
+    status(failed > 0 ? "Deleted some; " + error : "Deleted.");
+}
+
+void Editor::insertAtCursor() {
+    const Vec2 p = snapped(_cursor);
+    if (_mode == Mode::kThings) {
+        if (_level.sectorAt(p) == kNone) {
+            status("Things go inside a sector.");
+            return;
+        }
+        change();
+        Thing t;
+        t.type = _thingType;
+        t.pos = p;
+        _level.things.push_back(t);
+        changed();
+        _selection = {int(_level.things.size()) - 1};
+        status("Placed a " + _content.things[_content.things.find(_thingType)].label + ".");
+        return;
+    }
+    // Elsewhere: a vertex on the wall under the mouse.
+    const int wall = nearestWall(_cursor, 10);
+    if (wall == kNone) {
+        status("Insert puts a vertex on the wall under the mouse, or a thing in Things mode.");
+        return;
+    }
+    const Wall &w = _level.walls[size_t(wall)];
+    float along = 0;
+    Vec2 at = closestOnSegment(snapped(_cursor), _level.start(w), _level.end(w), &along);
+    if (along <= 0.001f || along >= 0.999f) {
+        status("That's the wall's end already.");
+        return;
+    }
+    change();
+    const int v = edit::splitWall(_level, wall, at);
+    changed();
+    setMode(Mode::kVertices);
+    _selection = {v};
+    status("Split the wall.");
+}
+
+edit::SectorStyle Editor::styleAt(Vec2 p) const {
+    edit::SectorStyle style = _style;
+    const int s = _level.sectorAt(p);
+    if (s != kNone) {
+        // Inside a sector: a platform or a pit in it, like it.
+        const Sector &in = _level.sectors[size_t(s)];
+        style.sector.floorZ = in.floorZ;
+        style.sector.ceilZ = in.ceilZ;
+        style.sector.floorTex = in.floorTex;
+        style.sector.ceilTex = in.ceilTex;
+        style.sector.light = in.light;
+    }
+    style.sector.tag = 0;
+    style.sector.flags = 0;
+    style.sector.lightFx = LightFx::kNone;
+    style.sector.damage = 0;
+    return style;
+}
+
+void Editor::finishPolygon() {
+    if (_polygon.size() < 3) {
+        status("A sector needs three corners at least.");
+        return;
+    }
+    Vec2 mid;
+    for (Vec2 p : _polygon)
+        mid = mid + p;
+    mid = mid * (1.0f / float(_polygon.size()));
+    change();
+    std::string error;
+    const int s = edit::drawSector(_level, _polygon, styleAt(mid), error);
+    if (s == kNone) {
+        _undo.pop_back();
+        status("Can't make that sector: " + error);
+        return;
+    }
+    _polygon.clear();
+    _tool = Tool::kSelect;
+    _mode = Mode::kSectors;
+    changed();
+    _selection = {s};
+    status("Made sector " + std::to_string(s) + ".");
+}
+
+void Editor::runChecks() {
+    _problems = checkMap(_level, _content.textures, _content.things);
+    _popup = Popup::kChecks;
+    _scroll = 0;
+    if (_problems.empty())
+        status("No problems found.");
+}
+
+void Editor::jumpTo(Vec2 at, float zoomTo) {
+    _centre = at;
+    if (zoomTo > 0)
+        _zoom = zoomTo;
+    _3d = false;
+}
+
+void Editor::testPlay(bool fromCamera) {
+    _problems = checkMap(_level, _content.textures, _content.things);
+    bool start = false;
+    for (const Thing &t : _level.things)
+        start |= t.type == "player1";
+    if (!start && !fromCamera) {
+        status("Place a Player 1 Start first, or test from the 3D view's camera (Shift+F9).");
+        return;
+    }
+    _testFrom.reset();
+    if (fromCamera) {
+        if (_level.sectorAt(_camera.pos) == kNone) {
+            status("The 3D view's camera is outside the map.");
+            return;
+        }
+        _testFrom = _camera;
+    }
+    _sys.setTextInput(false);
+    _request = Request::kTestPlay;
+}
+
+void Editor::resume() {
+    _looking = false;
+    _sys.setRelativeMouse(false);
+    _sys.setMouseCursorVisible(true);
+    for (bool &k : _keys3D)
+        k = false;
+    _lastMillis = 0;
+}
+
+void Editor::leave(Request then) {
+    if (!_dirty) {
+        _request = then;
+        return;
+    }
+    confirm(
+        "Save the changes to " + _mapName + " first?",
+        [this, then] {
+            if (!save())
+                _request = then;
+        },
+        [this, then] {
+            _dirty = false;
+            _request = then;
+        });
+}
+
+void Editor::copyProperties() {
+    if (_3d && _picked.kind != Pick::kNothing) {
+        const Pick &p = _picked;
+        if (p.kind == Pick::kFloor || p.kind == Pick::kCeiling) {
+            const Sector &s = _level.sectors[size_t(p.index)];
+            _clip.texture = p.kind == Pick::kFloor ? s.floorTex : s.ceilTex;
+        } else if (p.kind != Pick::kSprite) {
+            const Wall &w = _level.walls[size_t(p.index)];
+            const Side &side = p.backSide ? w.backSide : w.frontSide;
+            _clip.texture = p.kind == Pick::kUpper ? side.upper : p.kind == Pick::kLower ? side.lower : side.middle;
+        }
+        status("Copied the texture " + _content.textures.name(_clip.texture) + ".");
+        return;
+    }
+    if (_selection.empty()) {
+        status("Select something to copy its settings.");
+        return;
+    }
+    const int i = *_selection.begin();
+    switch (_mode) {
+    case Mode::kSectors:
+        _clip.sector = true;
+        _clip.sectorValue = _level.sectors[size_t(i)];
+        status("Copied sector " + std::to_string(i) + "'s settings.");
+        break;
+    case Mode::kWalls:
+        _clip.wall = true;
+        _clip.wallValue = _level.walls[size_t(i)];
+        status("Copied wall " + std::to_string(i) + "'s settings.");
+        break;
+    case Mode::kThings:
+        _clip.thing = true;
+        _clip.thingValue = _level.things[size_t(i)];
+        status("Copied thing " + std::to_string(i) + "'s settings.");
+        break;
+    case Mode::kVertices:
+        break;
+    }
+}
+
+void Editor::pasteProperties() {
+    if (_3d && _picked.kind != Pick::kNothing && _picked.kind != Pick::kSprite) {
+        if (_clip.texture == kNone) {
+            status("Copy a texture first (Ctrl+C on a surface).");
+            return;
+        }
+        change();
+        const Pick &p = _picked;
+        if (p.kind == Pick::kFloor)
+            _level.sectors[size_t(p.index)].floorTex = _clip.texture;
+        else if (p.kind == Pick::kCeiling)
+            _level.sectors[size_t(p.index)].ceilTex = _clip.texture;
+        else {
+            Wall &w = _level.walls[size_t(p.index)];
+            Side &side = p.backSide ? w.backSide : w.frontSide;
+            (p.kind == Pick::kUpper ? side.upper : p.kind == Pick::kLower ? side.lower : side.middle) = _clip.texture;
+        }
+        changed();
+        status("Pasted " + _content.textures.name(_clip.texture) + ".");
+        return;
+    }
+    if (_selection.empty()) {
+        status("Select something to paste settings onto.");
+        return;
+    }
+    const bool can = (_mode == Mode::kSectors && _clip.sector) || (_mode == Mode::kWalls && _clip.wall) ||
+                     (_mode == Mode::kThings && _clip.thing);
+    if (!can) {
+        status("Nothing of this kind copied.");
+        return;
+    }
+    change();
+    for (int i : _selection) {
+        if (_mode == Mode::kSectors) {
+            Sector &s = _level.sectors[size_t(i)];
+            const Sector &c = _clip.sectorValue;
+            s.floorZ = c.floorZ;
+            s.ceilZ = c.ceilZ;
+            s.floorTex = c.floorTex;
+            s.ceilTex = c.ceilTex;
+            s.light = c.light;
+            s.lightFx = c.lightFx;
+            s.damage = c.damage;
+            s.flags = c.flags;
+        } else if (_mode == Mode::kWalls) {
+            Wall &w = _level.walls[size_t(i)];
+            const Wall &c = _clip.wallValue;
+            w.frontSide = c.frontSide;
+            if (w.twoSided())
+                w.backSide = c.backSide;
+            w.flags = c.flags;
+            w.special = c.special;
+            w.tag = c.tag;
+        } else {
+            Thing &t = _level.things[size_t(i)];
+            const Thing &c = _clip.thingValue;
+            t.type = c.type;
+            t.angle = c.angle;
+            t.flags = c.flags;
+            t.tag = c.tag;
+        }
+    }
+    changed();
+    status("Pasted onto " + std::to_string(_selection.size()) + ".");
+}
+
+} // namespace reluva::strata

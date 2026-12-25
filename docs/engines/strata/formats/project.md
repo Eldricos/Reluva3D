@@ -1,0 +1,75 @@
+# Strata: a project's folder and `strata.ini` (`.ini`)
+
+> **Status:** decoded · **Code:** `src/engines/strata/project.cpp` · **Checked on:** the demo and the empty project `reluva-tool strata new` makes · **Confidence:** from the code unless marked
+
+## Overview
+
+A game made with Strata is a folder, its *project*: a `strata.ini`
+naming the game and its episodes, its maps, and whatever it brings of
+its own to use in place of, or beside, what the engine makes. The
+launcher's **Add Game** finds a project by its `strata.ini`.
+
+| In the folder | What |
+|---|---|
+| `strata.ini` | The game's title and episodes (below) |
+| `maps/` | The maps, one `.smap` file each ([smap.md](smap.md)) |
+| `textures/` | PNG, TGA or BMP pictures for walls, floors and ceilings, named by their file's name ([content.md](../systems/content.md#textures)) |
+| `sprites/` | Pictures in place of the built-in monsters', items' and weapons' frames, by the frame's name |
+| `sounds/` | WAV, OGG, FLAC, MP3 or VOC sounds in place of the built-in ones, by the sound's name |
+| `music/` | MIDI files, tracker modules (MOD, S3M, XM, IT) and recordings a map can play |
+| `things.ini` | Changes to the built-in things ([things.md](things.md)) |
+| `icon.png` | The launcher's icon for the game |
+| `readme.txt` | The document the launcher offers |
+
+Only `strata.ini` and `maps/` are needed; every folder can be left out.
+
+## Layout
+
+### The `[game]` section
+
+| Key | What |
+|---|---|
+| `title` | The game's name, shown by the launcher and the title screen; `Untitled` without one |
+| `author`, `version`, `description` | Shown on the title screen; the launcher shows the version |
+| `start` | The first map, for a game of one episode; without it, the first map by name |
+
+### Episodes
+
+`[episode1]` to `[episode9]`, each with a `title` and a `start` map, are
+the episodes **New Game** offers. Without any, the game is one episode,
+titled as the game, from `start`. A game goes from map to map by each
+map's `next` ([smap.md](smap.md#the-maps-details)), and an episode ends
+at a map with none.
+
+```ini
+[game]
+title=Outpost Strata
+author=The Reluva contributors
+description=Strata's demo: an outpost overrun, to fight through and to change in the editor.
+start=map01
+```
+
+## Behaviour
+
+A file in `textures/`, `sprites/` or `sounds/` that can't be read is left
+out, and the title screen says how many such warnings there were; the
+editor's map info lists them.
+
+## In Reluva
+
+`Project::load` and `Project::save` (`src/engines/strata/project.cpp`)
+read and write `strata.ini`; detection, Verify Game Files and the title
+the launcher shows all start there (`src/engines/strata/strata.cpp`).
+Verify Game Files fails where an episode's first map isn't there or any
+map doesn't read. The editor's **Project** panel changes the title,
+author, version, description and episodes, and makes new maps.
+`reluva-tool strata new` makes a project: the demo, or with `empty` one
+room to start from, each with its `icon.png` and `readme.txt`.
+
+## Sources and checks
+
+- **Where the facts come from:** Strata's own code; the layout is its
+  own.
+- **How it was checked:** the `strata.unit.detection` tests find the demo
+  and an empty project, and fail Verify Game Files on a broken map and
+  a missing first map ([TESTING.md](../TESTING.md#unit-tests)).

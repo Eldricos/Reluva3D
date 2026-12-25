@@ -1,0 +1,581 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// Monsters' minds, and everything that hurts: sight, shots, projectiles,
+// explosions.
+
+#include "engines/strata/game/world.h"
+
+#include "common/random.h"
+#include "engines/strata/game/world_rules.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <utility>
+
+namespace reluva::strata {
+
+namespace {
+
+bool alive(const ThingDef &d, const Actor &a) {
+    return (d.flags & defflag::kShootable) && !(a.flags & (actorflag::kCorpse | actorflag::kRemoved)) && a.health > 0;
+}
+
+} // namespace
+
+bool World::lookForPlayer(int actor, bool allAround) {
+    Actor &a = _actors[size_t(actor)];
+    const Actor &p = _actors[0];
+    if (p.health <= 0 || !sight(a, p))
+        return false;
+    if (!allAround) {
+        const float off = std::fabs(wrapAngle(angleOf(p.pos - a.pos) - a.angle));
+        if (off > kPi / 2 && length(p.pos - a.pos) > rules::kMeleeRange)
+            return false;
+    }
+    a.target = 0;
+    return true;
+}
+
+void World::faceTarget(int actor) {
+    Actor &a = _actors[size_t(actor)];
+    if (a.target == kNone)
+        return;
+    const Actor &t = _actors[size_t(a.target)];
+    a.angle = angleOf(t.pos - a.pos);
+    if (_catalog[t.def].flags & defflag::kShadow) {
+        const float off = random::between(_rng, -0.25f, 0.25f);
+        a.angle += off;
+    }
+}
+
+bool World::checkMeleeRange(int actor) const {
+    const Actor &a = _actors[size_t(actor)];
+    if (a.target == kNone)
+        return false;
+    const Actor &t = _actors[size_t(a.target)];
+    const float reach = rules::kMeleeRange - 20 + _catalog[t.def].radius;
+    if (length(t.pos - a.pos) >= reach || std::fabs(t.z - a.z) > 48)
+        return false;
+    return sight(a, t);
+}
+
+bool World::checkMissileRange(int actor) {
+    Actor &a = _actors[size_t(actor)];
+    const ThingDef &d = _catalog[a.def];
+    const Actor &t = _actors[size_t(a.target)];
+    if (!sight(a, t))
+        return false;
+    if (a.flags & actorflag::kJustHit) {
+        a.flags &= ~actorflag::kJustHit;
+        return true;
+    }
+    if (a.reaction > 0)
+        return false;
+    // The nearer, the likelier: a monster without claws shoots from nearer still.
+    float distance = length(t.pos - a.pos) - 64;
+    if (d.melee < 0)
+        distance -= 128;
+    distance = std::clamp(distance * 0.25f, 0.0f, d.flags & defflag::kBoss ? 120.0f : 200.0f);
+    return float(random::below(_rng, 256)) >= distance;
+}
+
+void World::chase(int actor) {
+    Actor &a = _actors[size_t(actor)];
+    const ThingDef &d = _catalog[a.def];
+    if (a.moveDir < 8) {
+        const float want = float(a.moveDir) * kPi / 4;
+        a.angle = wrapAngle(a.angle + std::clamp(wrapAngle(want - a.angle), -kPi / 4, kPi / 4));
+    }
+    const bool lost = a.target == kNone || !alive(_catalog[_actors[size_t(a.target)].def], _actors[size_t(a.target)]);
+    if (lost) {
+        a.target = kNone;
+        if (!lookForPlayer(actor, true))
+            setState(actor, d.spawn);
+        return;
+    }
+    // Gone after a monster that hurt it: back to the player once it's had its revenge, or tired of it.
+    if (a.target != 0 && a.threshold == 0 && lookForPlayer(actor, true))
+        return;
+    if (a.flags & actorflag::kJustAttacked) {
+        a.flags &= ~actorflag::kJustAttacked;
+        if (_skill < kRelentless) {
+            newChaseDir(actor);
+            return;
+        }
+    }
+    if (d.melee >= 0 && checkMeleeRange(actor)) {
+        setState(actor, d.melee);
+        return;
+    }
+    if (d.missile >= 0 && checkMissileRange(actor)) {
+        setState(actor, d.missile);
+        return;
+    }
+    if (--a.moveCount < 0 || a.moveDir >= 8)
+        newChaseDir(actor);
+    if (random::below(_rng, 256) < 3)
+        sound(d.activeSound, actor);
+}
+
+void World::newChaseDir(int actor) {
+    Actor &a = _actors[size_t(actor)];
+    if (a.target == kNone) {
+        a.moveDir = 8;
+        return;
+    }
+    const ThingDef &d = _catalog[a.def];
+    const float want = angleOf(_actors[size_t(a.target)].pos - a.pos);
+    // The eight ways, the nearest the target's first, shaken up a little so monsters don't march in step.
+    std::array<std::pair<float, int>, 8> ways;
+    for (int k = 0; k < 8; ++k) {
+        const float jitter = random::between(_rng, 0.0f, 0.7f);
+        ways[size_t(k)] = {std::fabs(wrapAngle(float(k) * kPi / 4 - want)) + jitter, k};
+    }
+    std::stable_sort(ways.begin(), ways.end(), [](const auto &x, const auto &y) { return x.first < y.first; });
+    const int back = a.moveDir < 8 ? (a.moveDir + 4) % 8 : -1;
+    const float probe = std::max(d.radius, d.speed * 6);
+    auto fits = [&](int k) {
+        float floorZ = 0;
+        float ceilZ = 0;
+        const Vec2 to = a.pos + direction(float(k) * kPi / 4) * probe;
+        const bool flying = d.flags & defflag::kFlying;
+        return positionFits(actor, to, floorZ, ceilZ, true) && (flying || floorZ <= a.z + rules::kStepHeight) &&
+               ceilZ >= a.z + d.height;
+    };
+    for (const auto &way : ways)
+        if (way.second != back && fits(way.second)) {
+            a.moveDir = way.second;
+            a.moveCount = int(random::below(_rng, 16));
+            return;
+        }
+    a.moveDir = back >= 0 && fits(back) ? back : 8;
+    a.moveCount = int(random::below(_rng, 16));
+}
+
+void World::noiseAlert(int emitter) {
+    const int start = _actors[size_t(emitter)].sector;
+    if (start == kNone)
+        return;
+    std::vector<char> heard(_level.sectors.size(), 0);
+    std::vector<int> queue{start};
+    heard[size_t(start)] = 1;
+    while (!queue.empty()) {
+        const int s = queue.back();
+        queue.pop_back();
+        _noise[size_t(s)] = 1;
+        for (int wi : _level.sectors[size_t(s)].walls) {
+            const Wall &w = _level.walls[size_t(wi)];
+            if (!w.twoSided() || (w.flags & wallflag::kBlockSound))
+                continue;
+            const int other = w.other(s);
+            const Sector &a = _level.sectors[size_t(w.front)];
+            const Sector &b = _level.sectors[size_t(w.back)];
+            if (std::min(a.ceilZ, b.ceilZ) - std::max(a.floorZ, b.floorZ) <= 0 || heard[size_t(other)])
+                continue;
+            heard[size_t(other)] = 1;
+            queue.push_back(other);
+        }
+    }
+}
+
+bool World::sightLine(Vec2 a, float za, Vec2 b, float zb) const {
+    const float len = length(b - a);
+    if (len < 1)
+        return true;
+    const Vec2 dir = (b - a) * (1 / len);
+    _level.wallsAlong(a, b, _scratch);
+    for (int wi : _scratch) {
+        const Wall &w = _level.walls[size_t(wi)];
+        float t = 0;
+        float u = 0;
+        if (!raySegment(a, dir, _level.start(w), _level.end(w), t, u) || t <= 0 || t >= len)
+            continue;
+        if (!w.twoSided())
+            return false;
+        const Sector &f = _level.sectors[size_t(w.front)];
+        const Sector &k = _level.sectors[size_t(w.back)];
+        const float z = za + (zb - za) * t / len;
+        if (z < std::max(f.floorZ, k.floorZ) || z > std::min(f.ceilZ, k.ceilZ))
+            return false;
+    }
+    return true;
+}
+
+bool World::sight(const Actor &from, const Actor &to) const {
+    const float eye = from.z + _catalog[from.def].height * 0.75f;
+    const float h = _catalog[to.def].height;
+    return sightLine(from.pos, eye, to.pos, to.z + h * 0.5f) || sightLine(from.pos, eye, to.pos, to.z + h * 0.9f);
+}
+
+World::Trace World::trace(int shooter, Vec2 from, float z, float angle, float slope, float range) const {
+    Trace r;
+    const Vec2 dir = direction(angle);
+    const Vec2 to = from + dir * range;
+
+    float actorT = range;
+    int hitActor = kNone;
+    for (size_t i = 0; i < _actors.size(); ++i) {
+        const Actor &a = _actors[i];
+        const ThingDef &d = _catalog[a.def];
+        if (int(i) == shooter || !alive(d, a))
+            continue;
+        const Vec2 c = a.pos - from;
+        const float along = dot(c, dir);
+        const float perp2 = dot(c, c) - along * along;
+        if (along <= 0 || perp2 > d.radius * d.radius)
+            continue;
+        const float t = std::max(0.0f, along - std::sqrt(d.radius * d.radius - perp2));
+        const float zt = z + slope * t;
+        if (t >= actorT || zt < a.z || zt > a.z + d.height)
+            continue;
+        actorT = t;
+        hitActor = int(i);
+    }
+
+    std::vector<std::pair<float, int>> crossings;
+    _level.wallsAlong(from, to, _scratch);
+    for (int wi : _scratch) {
+        const Wall &w = _level.walls[size_t(wi)];
+        float t = 0;
+        float u = 0;
+        if (raySegment(from, dir, _level.start(w), _level.end(w), t, u) && t > 0 && t <= range)
+            crossings.emplace_back(t, wi);
+    }
+    std::stable_sort(crossings.begin(), crossings.end(),
+                     [](const auto &x, const auto &y) { return x.first < y.first; });
+
+    int sector = shooter != kNone ? _actors[size_t(shooter)].sector : _level.sectorAt(from);
+    if (sector == kNone)
+        sector = _level.sectorAt(from);
+    if (sector == kNone) {
+        r.sky = true;
+        return r;
+    }
+    // Whether the shot leaves sector `s`'s floor or ceiling before `t`: if so it ends there.
+    auto plane = [&](int s, float t) {
+        const Sector &sec = _level.sectors[size_t(s)];
+        const float zt = z + slope * t;
+        float tp = -1;
+        if (zt < sec.floorZ && slope < 0)
+            tp = (sec.floorZ - z) / slope;
+        else if (zt > sec.ceilZ && slope > 0)
+            tp = (sec.ceilZ - z) / slope;
+        if (tp < 0)
+            return false;
+        r.distance = tp;
+        r.pos = from + dir * std::max(0.0f, tp - 2);
+        r.z = z + slope * tp;
+        r.sky = zt > sec.ceilZ && sec.ceilTex == _textures.sky();
+        return true;
+    };
+    for (const auto &[t, wi] : crossings) {
+        if (t > actorT)
+            break;
+        if (plane(sector, t))
+            return r;
+        const Wall &w = _level.walls[size_t(wi)];
+        if (w.special && r.shootWall == kNone)
+            if (const LineSpecial *sp = lineSpecial(w.special); sp && sp->trigger == Trigger::kShoot) {
+                r.shootWall = wi;
+                r.shootSide = sector;
+            }
+        const float zt = z + slope * t;
+        const Sector &here = _level.sectors[size_t(sector)];
+        bool blocked = !w.twoSided();
+        int other = kNone;
+        if (!blocked) {
+            other = w.other(sector);
+            const Sector &f = _level.sectors[size_t(w.front)];
+            const Sector &b = _level.sectors[size_t(w.back)];
+            blocked = zt < std::max(f.floorZ, b.floorZ) || zt > std::min(f.ceilZ, b.ceilZ);
+        }
+        if (blocked) {
+            r.wall = wi;
+            r.distance = t;
+            r.pos = from + dir * std::max(0.0f, t - 4);
+            r.z = zt;
+            // Above a lower ceiling where both sides are open to the sky: into the sky.
+            r.sky = other != kNone && here.ceilTex == _textures.sky() &&
+                    _level.sectors[size_t(other)].ceilTex == _textures.sky() &&
+                    zt > _level.sectors[size_t(other)].ceilZ;
+            return r;
+        }
+        sector = other;
+    }
+    if (plane(sector, actorT))
+        return r;
+    if (hitActor != kNone) {
+        r.actor = hitActor;
+        r.distance = actorT;
+        r.pos = from + dir * actorT;
+        r.z = z + slope * actorT;
+        return r;
+    }
+    r.distance = range;
+    r.pos = to;
+    r.sky = true;
+    return r;
+}
+
+float World::aimSlope(int shooter, float angle, float range, int &victim) const {
+    victim = kNone;
+    const Actor &s = _actors[size_t(shooter)];
+    const float eye = shooter == 0 ? s.z + rules::kViewHeight - 6 : s.z + _catalog[s.def].height * 0.6f;
+    for (float off : {0.0f, 0.08f, -0.08f}) {
+        const Vec2 dir = direction(angle + off);
+        float best = range;
+        int found = kNone;
+        for (size_t i = 0; i < _actors.size(); ++i) {
+            const Actor &a = _actors[i];
+            const ThingDef &d = _catalog[a.def];
+            if (int(i) == shooter || !alive(d, a))
+                continue;
+            const Vec2 c = a.pos - s.pos;
+            const float along = dot(c, dir);
+            if (along <= 0 || along > best || std::fabs(cross(dir, c)) > d.radius || !sight(s, a))
+                continue;
+            best = along;
+            found = int(i);
+        }
+        if (found != kNone) {
+            victim = found;
+            const Actor &a = _actors[size_t(found)];
+            return std::clamp((a.z + _catalog[a.def].height * 0.5f - eye) / std::max(best, 1.0f), -1.2f, 1.2f);
+        }
+    }
+    return 0;
+}
+
+void World::hitscan(int shooter, float angle, float slope, float range, int amount) {
+    const Actor &s = _actors[size_t(shooter)];
+    const float z = shooter == 0 ? s.z + rules::kViewHeight - 6 : s.z + _catalog[s.def].height * 0.6f;
+    const Trace t = trace(shooter, s.pos, z, angle, slope, range);
+    if (shooter == 0 && t.shootWall != kNone)
+        activate(t.shootWall, 0, Trigger::kShoot, t.shootSide);
+    if (t.actor != kNone) {
+        const bool bleeds = !(_catalog[_actors[size_t(t.actor)].def].flags & defflag::kNoBlood);
+        damage(t.actor, shooter, shooter, amount);
+        spawn(bleeds ? _defBlood : _defPuff, t.pos, t.z - 2, 0);
+    } else if (!t.sky && t.distance < range) {
+        spawn(_defPuff, t.pos, t.z - 2, 0);
+    }
+}
+
+void World::damage(int target, int inflictor, int source, int amount) {
+    Actor &t = _actors[size_t(target)];
+    const ThingDef &d = _catalog[t.def];
+    if (!alive(d, t) || amount <= 0)
+        return;
+    if (target == 0) {
+        if (god || _player.shieldTics > 0)
+            return;
+        if (_skill == kTrainee)
+            amount = std::max(1, amount / 2);
+        if (_player.armorClass > 0) {
+            int saved = _player.armorClass == 1 ? amount / 3 : amount / 2;
+            if (_player.armor <= saved) {
+                saved = _player.armor;
+                _player.armorClass = 0;
+            }
+            _player.armor -= saved;
+            amount -= saved;
+        }
+        _player.damageFlash = std::min(_player.damageFlash + amount * 2, 90);
+        if (source != kNone && source != 0)
+            _player.attacker = source;
+    }
+    if (inflictor != kNone && inflictor != target) {
+        const Vec2 push = t.pos - _actors[size_t(inflictor)].pos;
+        if (length(push) > 0.01f)
+            t.vel += normalized(push) * std::min(float(amount) * 1.1f / d.radius, 10.0f);
+    }
+    t.health -= amount;
+    if (t.health <= 0) {
+        kill(target, source);
+        return;
+    }
+    if (target == 0) {
+        sound(Sound::kPlayerPain, 0);
+        return;
+    }
+    if (d.kind != ThingKind::kMonster)
+        return;
+    t.flags |= actorflag::kJustHit;
+    t.reaction = 0;
+    // A monster hurt by another kind turns on it for a while: infighting.
+    if (source != kNone && source != target && t.threshold == 0 &&
+        (source == 0 || _actors[size_t(source)].def != t.def)) {
+        t.target = source;
+        t.threshold = source == 0 ? 0 : 2 * kTicRate;
+    }
+    if (d.pain >= 0 && random::below(_rng, 256) < uint32_t(d.painChance)) {
+        setState(target, d.pain);
+    } else if (_catalog.states()[size_t(t.state)].act == Act::kLook) {
+        if (t.target == kNone)
+            t.target = 0;
+        sound(d.sightSound, target);
+        setState(target, d.see);
+    }
+}
+
+void World::kill(int target, int source) {
+    Actor &t = _actors[size_t(target)];
+    const ThingDef &d = _catalog[t.def];
+    t.flags |= actorflag::kCorpse;
+    t.target = source;
+    if ((d.flags & defflag::kCountKill) && !(t.flags & actorflag::kCountedKill)) {
+        t.flags |= actorflag::kCountedKill;
+        ++_player.kills;
+    }
+    if (target == 0) {
+        sound(Sound::kPlayerDeath, 0);
+        _player.deadTics = 0;
+        _player.terminal = 0;
+        return;
+    }
+    if (!d.drop.empty())
+        if (const int drop = _catalog.find(d.drop); drop >= 0) {
+            const int k = spawn(drop, t.pos, t.z + 8, 0);
+            Actor &item = _actors[size_t(k)];
+            item.flags |= actorflag::kDropped;
+            item.velZ = 2;
+        }
+    if (d.death >= 0)
+        setState(target, d.death);
+    else
+        remove(target);
+}
+
+void World::splash(int center, int source, int radius, int amount) {
+    if (radius <= 0)
+        return;
+    const Actor &c = _actors[size_t(center)];
+    const Vec2 at = c.pos;
+    const float z = c.z + 4;
+    for (size_t i = 0; i < _actors.size(); ++i) {
+        const Actor &a = _actors[i];
+        const ThingDef &d = _catalog[a.def];
+        if (int(i) == center || !alive(d, a) || (d.flags & defflag::kBoss))
+            continue;
+        const float across = std::max(0.0f, length(a.pos - at) - d.radius);
+        const float up = z < a.z ? a.z - z : z > a.z + d.height ? z - a.z - d.height : 0;
+        const float distance = std::max(across, up);
+        if (distance >= float(radius) || !sightLine(at, z, a.pos, a.z + d.height * 0.5f))
+            continue;
+        damage(int(i), center, source, int(float(amount) * (float(radius) - distance) / float(radius)));
+    }
+}
+
+int World::fireProjectile(int shooter, const std::string &projectile, float angle, float slope) {
+    const int def = _catalog.find(projectile);
+    if (def < 0)
+        return kNone;
+    const Actor &s = _actors[size_t(shooter)];
+    const ThingDef &d = _catalog[def];
+    const float z = shooter == 0 ? s.z + 32 : s.z + _catalog[s.def].height * 0.5f - d.height * 0.5f;
+    const int i = spawn(def, s.pos, z, angle);
+    Actor &p = _actors[size_t(i)];
+    p.owner = shooter;
+    p.target = _actors[size_t(shooter)].target;
+    p.vel = direction(angle) * d.speed;
+    p.velZ = slope * d.speed;
+    p.flags &= ~actorflag::kOnFloor;
+    sound(d.attackSound, shooter);
+    // Half a step out at once, so one fired against a wall still hits it.
+    tickProjectile(i);
+    return i;
+}
+
+void World::explodeProjectile(int actor) {
+    Actor &a = _actors[size_t(actor)];
+    const ThingDef &d = _catalog[a.def];
+    a.vel = {};
+    a.velZ = 0;
+    a.flags |= actorflag::kCorpse;
+    sound(d.deathSound, actor);
+    if (d.death >= 0)
+        setState(actor, d.death);
+    else
+        remove(actor);
+}
+
+void World::tickProjectile(int actor) {
+    Actor &a = _actors[size_t(actor)];
+    const ThingDef &d = _catalog[a.def];
+    const float speed = std::max(length(a.vel), std::fabs(a.velZ));
+    const int steps = std::max(1, int(std::ceil(speed / 4)));
+    const Vec2 step = a.vel * (1.0f / float(steps));
+    const float stepZ = a.velZ / float(steps);
+    const int sky = _textures.sky();
+    for (int n = 0; n < steps; ++n) {
+        const Vec2 from = a.pos;
+        const Vec2 to = from + step;
+        const float z = a.z + stepZ;
+        _level.wallsAlong(from, to, _scratch);
+        for (int wi : _scratch) {
+            const Wall &w = _level.walls[size_t(wi)];
+            if (!segmentsCross(from, to, _level.start(w), _level.end(w)))
+                continue;
+            if (w.twoSided()) {
+                const Sector &f = _level.sectors[size_t(w.front)];
+                const Sector &b = _level.sectors[size_t(w.back)];
+                const float top = std::min(f.ceilZ, b.ceilZ);
+                if (z >= std::max(f.floorZ, b.floorZ) && z + d.height <= top)
+                    continue;
+                // Into the sky above a lower roof: gone, without a bang.
+                if (z + d.height > top && f.ceilTex == sky && b.ceilTex == sky) {
+                    remove(actor);
+                    return;
+                }
+            }
+            if (a.owner == 0 && w.special)
+                if (const LineSpecial *sp = lineSpecial(w.special); sp && sp->trigger == Trigger::kShoot) {
+                    const Vec2 s = _level.start(w);
+                    const int side = cross(_level.end(w) - s, from - s) > 0 ? w.front : w.back;
+                    activate(wi, 0, Trigger::kShoot, side);
+                }
+            explodeProjectile(actor);
+            return;
+        }
+        for (size_t i = 0; i < _actors.size(); ++i) {
+            const Actor &o = _actors[i];
+            const ThingDef &od = _catalog[o.def];
+            if (int(i) == actor || int(i) == a.owner || !alive(od, o))
+                continue;
+            if (length(o.pos - to) >= d.radius + od.radius || z > o.z + od.height || z + d.height < o.z)
+                continue;
+            a.pos = from;
+            const int hurt = random::between(_rng, d.damageMin, d.damageMax);
+            damage(int(i), actor, a.owner, hurt);
+            explodeProjectile(actor);
+            return;
+        }
+        const int sector = _level.sectorAt(to, a.sector);
+        if (sector == kNone) {
+            explodeProjectile(actor);
+            return;
+        }
+        a.pos = to;
+        a.z = z;
+        a.sector = sector;
+        const Sector &sec = _level.sectors[size_t(sector)];
+        if (a.z <= sec.floorZ) {
+            a.z = sec.floorZ;
+            explodeProjectile(actor);
+            return;
+        }
+        if (a.z + d.height >= sec.ceilZ) {
+            if (sec.ceilTex == sky) {
+                remove(actor);
+                return;
+            }
+            a.z = sec.ceilZ - d.height;
+            explodeProjectile(actor);
+            return;
+        }
+    }
+}
+
+} // namespace reluva::strata

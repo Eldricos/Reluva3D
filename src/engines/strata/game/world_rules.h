@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+// The numbers play runs by, in map units and game ticks (1/60 s). They're
+// Strata's own, tuned by playing; docs/engines/strata/systems/gameplay.md
+// lists them.
+
+namespace reluva::strata::rules {
+
+constexpr float kOnFloor = -1e9f; // spawn()'s z for "on the floor (or for a hanging thing, the ceiling)"
+
+constexpr float kPlayerRadius = 16;
+constexpr float kPlayerHeight = 56;
+constexpr float kViewHeight = 41;
+constexpr float kDeadViewHeight = 8;
+constexpr float kStepHeight = 24; // the highest step walked up
+constexpr float kWalkSpeed = 4.5f;
+constexpr float kRunSpeed = 8;
+constexpr float kFriction = 0.944f;  // speed kept each tick on the floor
+constexpr float kAirControl = 0.15f; // how much of a push works off the floor
+constexpr float kGravity = 0.34f;
+constexpr float kJumpSpeed = 5.4f; // about 43 units up
+constexpr float kMaxBob = 4;
+constexpr float kMaxPitch = 0.45f;
+constexpr float kPitchSlope = 1.25f; // a pitch's shot slope, at the default field of view
+constexpr float kUseRange = 64;
+constexpr float kMeleeRange = 64;
+constexpr float kHitscanRange = 4096;
+constexpr int kSwitchTics = 20;
+constexpr int kMessageTics = 4 * 60;
+constexpr int kReactionTics = 20;
+constexpr int kBackpackAmmo[] = {10, 4, 20, 1};
+
+constexpr float kDoorSpeed = 2;
+constexpr int kDoorWait = 4 * 60;
+constexpr float kLiftSpeed = 2.5f;
+constexpr int kLiftWait = 3 * 60;
+constexpr float kFloorSpeed = 1;
+constexpr float kCrusherSpeed = 1;
+constexpr float kScrollSpeed = 0.6f; // texels a tick
+constexpr int kSwitchBackTics = 60;
+
+} // namespace reluva::strata::rules

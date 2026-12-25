@@ -1,0 +1,148 @@
+# Strata: the game's rules
+
+> **Status:** done · **Code:** `src/engines/strata/game/` · **Checked against:** the unit tests, played on the demo's maps · **Confidence:** from the code unless marked
+
+## Overview
+
+The player starts each map at its `player1` start, finds keys, opens
+doors, rides lifts, uses switches, fights what's there and reaches an
+exit. Health, armour, weapons and ammunition go on to the next map; keys
+and powerups don't. Dying starts the map again as it was entered.
+
+## How it works
+
+The world moves 60 ticks a second, whatever the frame rate, and the view
+is drawn between ticks. Every random draw comes from the world's own
+seeded generator, which saved games keep, so a game played the same way
+plays out the same.
+
+### The player
+
+The player is 32 units wide and 56 tall, the eye 41 above the floor.
+Walking is 4.5 units a tick, running 8, with friction slowing them on
+the floor and little control in the air; steps up to 24 units are walked
+up. Jumping goes about 43 units up. Using reaches 64 units ahead: the
+nearest wall with a use special there, or a terminal. A blocked use
+makes a grunt.
+
+### Specials
+
+What a wall does, named in its map by `special=`
+([smap.md](../formats/smap.md#walls)). *Use* specials are set off by
+using the wall, *walk* ones by crossing it, *shoot* ones by shooting it;
+*switch* ones turn the wall's `SWITCH_OFF` texture to `SWITCH_ON`. A
+special with no tag works the sector on the wall's far side; with one,
+every sector so tagged.
+
+| Special | What it does |
+|---|---|
+| `door` | Opens the sector across, waits 4 seconds and closes; using it while it's open shuts it, and while it closes opens it again. Monsters open these too |
+| `door_red`, `door_blue`, `door_yellow` | The same, with that keycard |
+| `door_open_switch`, `door_open_walk`, `door_open_shoot` | Opens the tagged doors for good |
+| `door_open_red_switch`, `door_open_blue_switch`, `door_open_yellow_switch` | The same, with a keycard |
+| `door_close_walk` | Closes the tagged doors |
+| `lift`, `lift_walk` | Lowers the lift to its lowest neighbour's floor, waits 3 seconds and comes back |
+| `floor_raise_switch`, `floor_raise_walk` | Raises the tagged floors to the next higher neighbour's |
+| `floor_lower_switch`, `floor_lower_walk` | Lowers them to the lowest neighbour's |
+| `crusher_walk` | Starts the tagged ceilings crushing: down to the floor and up again, hurting what's under them |
+| `lights_on_switch`, `lights_off_switch`, `lights_off_walk` | Sets the tagged sectors' light to their brightest neighbour's, or darkest |
+| `teleport` | Walked over from its front, goes to the `teleport_dest` with the wall's tag, facing its way; whatever stands there dies. Monsters use them too |
+| `exit`, `exit_walk` | Ends the map, to its `next` |
+| `exit_secret` | Ends it to its `secretnext` |
+| `message`, `message_walk` | Shows the map's message with the wall's tag |
+| `scroll` | The wall's texture scrolls sideways |
+
+A closing door that meets something opens again, and a rising lift goes
+back down; a floor waits until it can move; a crusher holds, hurting
+what it presses 10 points every four ticks until it's out of the way.
+
+### Sectors
+
+A sector's `lightfx` flickers it at random, strobes it fast or slow, or
+glows it up and down; `damage` hurts the player standing on it, that
+many points a second, unless they wear the hazard suit; a `secret`
+counts as found the first time it's entered, with a sound and a message.
+
+### Weapons
+
+| Weapon | Ammunition | What it does |
+|---|---|---|
+| Fists | None | A close blow; with adrenaline, eight times as hard |
+| Pistol | Bullets | One accurate shot |
+| Scattergun | Shells | Seven pellets, spread |
+| Autorifle | Bullets | Fast single shots, a little spread |
+| Plasma gun | Cells | Fast bolts that fly |
+| Rocket launcher | Rockets | A rocket that splashes where it hits, the player too |
+
+Shots are hit-scan (they hit at once) but for bolts and rockets. With
+*Autoaim*, a shot goes up or down to the nearest monster in line,
+whatever the view's pitch; without it, along the view. Weapons are taken
+out of the way and the new one brought up when changed. A backpack
+doubles what ammunition can be carried, and gives some of each.
+
+### Monsters
+
+| Monster | Health | Attack |
+|---|---|---|
+| Grunt | 30 | A rifle shot; drops a clip |
+| Enforcer | 60 | Three pellets; drops a scattergun |
+| Crawler | 120 | Claws, close; fast |
+| Stalker | 120 | A crawler cloaked: harder to see, and shots at it go wide |
+| Drone | 80 | Plasma bolts; floats; drops a cell |
+| Brute | 700 | Rockets |
+
+A monster waits where it stands until it sees the player in front of it,
+or hears a shot in a sector sound reaches (walls flagged
+`blocksound` stop it); an `ambush` monster waits to see them. Then it
+chases, going round what's in the way, and attacks when it can: close
+if it has a close attack, from afar at times. A hit may make it flinch,
+by its pain chance. A monster hurt by another turns on it for a while.
+Barrels explode when shot, hurting what's near.
+
+### Items
+
+Stimpacks and medkits heal up to 100; vials go on to 200; adrenaline
+heals to 100 at least, makes the fists strong for the rest of the map,
+and puts them in hand. Light armour is 100 points, taking a third of
+the damage; heavy armour 200, taking half; shards add a point each, to
+200. Powerups last a time: the hazard suit a minute, the shield half a
+minute. The map scanner shows the whole automap.
+
+### Skills
+
+| Skill | What changes |
+|---|---|
+| Trainee | Things flagged `easy`; damage to the player halved; ammunition pickups doubled |
+| Easy going | Things flagged `easy` |
+| Standard issue | Things flagged `medium` |
+| Hardened | Things flagged `hard` |
+| Relentless | Things flagged `hard`; monsters faster, quicker to react and attacking again at once; ammunition doubled |
+
+How hard each is was set by playing, not measured
+([UNCONFIRMED.md](../UNCONFIRMED.md#guessed)). *(guessed)*
+
+### Ending a map
+
+The tally shows the kills, items and secrets found, out of the map's
+totals, and the time against the map's par. The last map of an episode
+ends in the episode's ending.
+
+## In Reluva
+
+`World` (`src/engines/strata/game/world.cpp`) moves everything a tick,
+with movement in `src/engines/strata/game/world_move.cpp`, fighting in
+`src/engines/strata/game/world_combat.cpp` and specials and movers in
+`src/engines/strata/game/world_specials.cpp`; the numbers are in
+`src/engines/strata/game/world_rules.h`, the things in
+`src/engines/strata/game/things.cpp` ([things.md](../formats/things.md)),
+and the specials' table in `src/engines/strata/world/specials.cpp`. The
+cheats in the pause menu (invulnerable, through walls, every weapon and
+key, every monster killed, the whole map) are for trying maps.
+
+## Sources and checks
+
+- **Where the facts come from:** Strata's own code: the rules are its
+  own, in the manner of the games of the time.
+- **How it was checked:** `strata.unit.world` plays the demo's doors,
+  keys, lifts, switches, teleporters, secrets, pickups, floors, weapons,
+  monsters and skills ([TESTING.md](../TESTING.md#unit-tests)).

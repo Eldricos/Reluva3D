@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "common/types.h"
+
+#include <array>
+#include <cstdint>
+#include <vector>
+
+namespace reluva::strata {
+
+/** The palette index drawn as see-through in sprites and grates; never an opaque colour. */
+constexpr uint8_t kTransparent = 0;
+/** Indices from here on glow: lighting leaves them as bright as they are. */
+constexpr int kFullbright = 240;
+/** The light levels of the colour maps: 0 black, kLightLevels - 1 as bright as the texture. */
+constexpr int kLightLevels = 32;
+
+/**
+ * The palette's sixteen ramps, each sixteen shades from dark to light
+ * (index ramp * 16 + shade). The grey ramp's shade 0 is kTransparent, and
+ * kGlow's shades are each a colour of their own, all of them glowing.
+ */
+enum Ramp {
+    kGray,
+    kBrown,
+    kTan,
+    kRed,
+    kOrange,
+    kYellow,
+    kGreen,
+    kOlive,
+    kTeal,
+    kBlue,
+    kNavy,
+    kPurple,
+    kPink,
+    kFlesh,
+    kRust,
+    kGlow,
+    kRamps
+};
+
+/** kGlow's colours, by shade. */
+namespace glow {
+constexpr uint8_t kWhite = kFullbright + 0;
+constexpr uint8_t kPaleYellow = kFullbright + 1;
+constexpr uint8_t kYellow = kFullbright + 2;
+constexpr uint8_t kOrange = kFullbright + 3;
+constexpr uint8_t kRedOrange = kFullbright + 4;
+constexpr uint8_t kRed = kFullbright + 5;
+constexpr uint8_t kDeepRed = kFullbright + 6;
+constexpr uint8_t kPaleGreen = kFullbright + 7;
+constexpr uint8_t kGreen = kFullbright + 8;
+constexpr uint8_t kCyan = kFullbright + 9;
+constexpr uint8_t kPaleBlue = kFullbright + 10;
+constexpr uint8_t kBlue = kFullbright + 11;
+constexpr uint8_t kMagenta = kFullbright + 12;
+constexpr uint8_t kLavaBright = kFullbright + 13;
+constexpr uint8_t kLava = kFullbright + 14;
+constexpr uint8_t kLavaDark = kFullbright + 15;
+} // namespace glow
+
+/** The index of shade `shade` (0-15, clamped) of ramp `r`. */
+inline uint8_t rampIndex(Ramp r, int shade) {
+    shade = shade < 0 ? 0 : shade > 15 ? 15 : shade;
+    if (r == kGray && shade == 0)
+        shade = 1;
+    return uint8_t(int(r) * 16 + shade);
+}
+
+/**
+ * Strata's palette: its colours, the colour maps that darken them for
+ * each light level, and finding the nearest colour to one of a picture's.
+ */
+class Palette {
+public:
+    /** The built-in palette. */
+    Palette();
+
+    /** The 256 colours, kTransparent's black among them. */
+    const std::array<Color, 256> &colors() const { return _colors; }
+    /** The colour map for a light level (0 to kLightLevels - 1): each index's colour, darkened. */
+    const uint8_t *shade(int level) const {
+        level = level < 0 ? 0 : level >= kLightLevels ? kLightLevels - 1 : level;
+        return _colormaps[size_t(level)].data();
+    }
+    /**
+     * The opaque index nearest `c`; one of the glowing colours only when
+     * `glowing`.
+     */
+    uint8_t nearest(Color c, bool glowing = false) const;
+    /** nearest() by a table of 32 levels a channel, built on its first use: for whole pictures. */
+    uint8_t quantize(Color c) const;
+
+private:
+    std::array<Color, 256> _colors{};
+    std::array<std::array<uint8_t, 256>, kLightLevels> _colormaps{};
+    mutable std::vector<uint8_t> _cube; // 32x32x32, by r, g, b >> 3
+};
+
+} // namespace reluva::strata

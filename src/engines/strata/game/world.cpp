@@ -1,0 +1,898 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "engines/strata/game/world.h"
+
+#include "common/maths.h"
+#include "common/random.h"
+#include "common/serializer.h"
+#include "engines/strata/game/world_rules.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+
+namespace reluva::strata {
+
+namespace {
+
+constexpr const char *kSkillNames[kSkills] = {"Trainee", "Easy going", "Standard issue", "Hardened", "Relentless"};
+
+uint32_t skillBit(int skill) {
+    return skill <= kEasy ? thingflag::kEasy : skill == kStandard ? thingflag::kMedium : thingflag::kHard;
+}
+
+} // namespace
+
+const char *skillName(int skill) {
+    return kSkillNames[std::clamp(skill, 0, kSkills - 1)];
+}
+
+World::World(Level &level, const ThingCatalog &catalog, const TextureSet &textures, int skill,
+             const Inventory &inventory, uint32_t seed)
+    : _level(level), _catalog(catalog), _textures(textures), _skill(std::clamp(skill, 0, kSkills - 1)) {
+    _rng.state = seed ? seed : 1;
+    const size_t sectors = level.sectors.size();
+    _floorMover.assign(sectors, kNone);
+    _ceilMover.assign(sectors, kNone);
+    _noise.assign(sectors, 0);
+    _baseLight.resize(sectors);
+    _dimLight.resize(sectors);
+    for (size_t s = 0; s < sectors; ++s) {
+        const int light = level.sectors[s].light;
+        _baseLight[s] = light;
+        // A light effect falls to the darkest light beside it, or well below its own if none is darker.
+        const int dim = std::min(level.darkestNeighbourLight(int(s)), light);
+        _dimLight[s] = dim > light - 32 ? std::max(0, light - 96) : dim;
+        if (level.sectors[s].flags & sectorflag::kSecret)
+            ++_totalSecrets;
+    }
+    _scrollSpeed.assign(level.walls.size(), 0);
+    for (size_t w = 0; w < level.walls.size(); ++w)
+        if (const LineSpecial *sp = lineSpecial(level.walls[w].special); sp && sp->action == Action::kScroll)
+            _scrollSpeed[w] = rules::kScrollSpeed;
+
+    _defPlayer = catalog.find("player1");
+    _defPuff = catalog.find("puff");
+    _defBlood = catalog.find("blood");
+    _defFog = catalog.find("telefog");
+
+    // The player first, so they're actor 0 whatever the map's order.
+    const auto start =
+        std::find_if(level.things.begin(), level.things.end(), [](const Thing &t) { return t.type == "player1"; });
+    Vec2 pos;
+    float angle = 0;
+    if (start != level.things.end()) {
+        pos = start->pos;
+        angle = radians(start->angle);
+    } else if (!level.sectors.empty()) {
+        pos = (level.sectors[0].bounds.min + level.sectors[0].bounds.max) * 0.5f;
+    }
+    spawn(_defPlayer, pos, rules::kOnFloor, angle);
+    Actor &p = _actors[0];
+    p.health = inventory.health;
+    _player.armor = inventory.armor;
+    _player.armorClass = inventory.armorClass;
+    _player.ammo = inventory.ammo;
+    _player.maxAmmo = inventory.maxAmmo;
+    _player.weapons = inventory.weapons;
+    _player.backpack = inventory.backpack;
+    _player.weapon = inventory.weapons[size_t(inventory.weapon)] ? inventory.weapon : kFist;
+
+    const uint32_t bit = skillBit(_skill);
+    for (const Thing &t : level.things) {
+        if (t.type == "player1" || !(t.flags & bit))
+            continue;
+        const int def = catalog.find(t.type);
+        if (def < 0)
+            continue;
+        const ThingDef &d = catalog[def];
+        if (d.kind == ThingKind::kPlayerStart || d.kind == ThingKind::kTeleportDest)
+            continue;
+        const int i = spawn(def, t.pos, rules::kOnFloor, radians(t.angle));
+        Actor &a = _actors[size_t(i)];
+        a.tag = t.tag;
+        if (t.flags & thingflag::kAmbush)
+            a.flags |= actorflag::kAmbush;
+        if (d.flags & defflag::kCountKill)
+            ++_totalKills;
+        if (d.flags & defflag::kCountItem)
+            ++_totalItems;
+    }
+    enterSector(_actors[0].sector);
+}
+
+int World::spawn(int def, Vec2 pos, float z, float angle) {
+    size_t slot = _actors.size();
+    for (size_t i = 1; i < _actors.size(); ++i)
+        if (_actors[i].flags & actorflag::kRemoved) {
+            slot = i;
+            break;
+        }
+    if (slot == _actors.size())
+        _actors.emplace_back();
+    Actor &a = _actors[slot];
+    a = Actor();
+    const ThingDef &d = _catalog[def];
+    a.def = def;
+    a.pos = a.prevPos = pos;
+    a.angle = angle;
+    a.health = d.health;
+    a.moveDir = 8;
+    a.reaction = _skill >= kRelentless ? 0 : rules::kReactionTics;
+    a.sector = _level.sectorAt(pos);
+    heightsAt(a, pos, a.floorZ, a.ceilZ);
+    if (z == rules::kOnFloor)
+        a.z = d.flags & defflag::kHanging ? a.ceilZ - d.height : a.floorZ;
+    else
+        a.z = z;
+    a.prevZ = a.z;
+    if (a.z <= a.floorZ)
+        a.flags |= actorflag::kOnFloor;
+    if (d.spawn >= 0)
+        setState(int(slot), d.spawn);
+    return int(slot);
+}
+
+void World::remove(int actor) {
+    if (actor == 0)
+        return;
+    _actors[size_t(actor)].flags = actorflag::kRemoved;
+    for (Actor &a : _actors) {
+        if (a.target == actor)
+            a.target = kNone;
+        if (a.owner == actor)
+            a.owner = kNone;
+    }
+    if (_player.attacker == actor)
+        _player.attacker = kNone;
+}
+
+bool World::setState(int actor, int state) {
+    for (int guard = 0; guard < 16; ++guard) {
+        if (state < 0) {
+            remove(actor);
+            return false;
+        }
+        Actor &a = _actors[size_t(actor)];
+        const State &s = _catalog.states()[size_t(state)];
+        a.state = state;
+        a.tics = s.tics;
+        runAct(actor, s.act);
+        if (a.flags & actorflag::kRemoved)
+            return false;
+        if (a.state != state || s.tics != 0)
+            return true;
+        state = s.next;
+    }
+    return true;
+}
+
+void World::runAct(int actor, Act act) {
+    Actor &a = _actors[size_t(actor)];
+    const ThingDef &d = _catalog[a.def];
+    switch (act) {
+    case Act::kNone:
+        break;
+    case Act::kLook: {
+        bool woke = false;
+        if (!(a.flags & actorflag::kAmbush) && !deafMonsters && a.sector != kNone && _noise[size_t(a.sector)] &&
+            _actors[0].health > 0) {
+            a.target = 0;
+            woke = true;
+        } else {
+            woke = lookForPlayer(actor, false);
+        }
+        if (woke) {
+            sound(d.sightSound, actor);
+            setState(actor, d.see);
+        }
+        break;
+    }
+    case Act::kChase:
+        chase(actor);
+        break;
+    case Act::kFace:
+        faceTarget(actor);
+        break;
+    case Act::kMelee:
+        if (a.target != kNone && checkMeleeRange(actor)) {
+            sound(d.attackSound, actor);
+            int hurt = random::between(_rng, d.meleeMin, d.meleeMax);
+            damage(a.target, actor, actor, hurt);
+        }
+        a.flags |= actorflag::kJustAttacked;
+        break;
+    case Act::kShoot: {
+        if (a.target == kNone)
+            break;
+        faceTarget(actor);
+        sound(d.attackSound, actor);
+        const Actor &t = _actors[size_t(a.target)];
+        const float eye = a.z + _catalog[a.def].height * 0.6f;
+        const float distance = std::max(1.0f, length(t.pos - a.pos));
+        const float slope = (t.z + _catalog[t.def].height * 0.5f - eye) / distance;
+        // A cloaked target is harder to hit.
+        const float spread = _catalog[t.def].flags & defflag::kShadow ? d.spread * 2 : d.spread;
+        for (int p = 0; p < d.pellets; ++p) {
+            const float off = random::between(_rng, -spread, spread);
+            const int hurt = random::between(_rng, d.damageMin, d.damageMax);
+            hitscan(actor, a.angle + off, slope, rules::kHitscanRange, hurt);
+        }
+        a.flags |= actorflag::kJustAttacked;
+        break;
+    }
+    case Act::kMissile:
+        if (a.target != kNone) {
+            faceTarget(actor);
+            const Actor &t = _actors[size_t(a.target)];
+            const float eye = a.z + _catalog[a.def].height * 0.5f;
+            const float distance = std::max(1.0f, length(t.pos - a.pos));
+            const float slope = (t.z + _catalog[t.def].height * 0.5f - eye) / distance;
+            fireProjectile(actor, d.projectile, a.angle, slope);
+        }
+        a.flags |= actorflag::kJustAttacked;
+        break;
+    case Act::kScream:
+        sound(d.deathSound, actor);
+        break;
+    case Act::kFall:
+        a.flags |= actorflag::kCorpse;
+        break;
+    case Act::kExplode: {
+        const int source = d.kind == ThingKind::kProjectile ? a.owner : a.target;
+        splash(actor, source, d.splash, d.splash);
+        break;
+    }
+    case Act::kPain:
+        sound(d.painSound, actor);
+        break;
+    }
+}
+
+void World::tick(const TickInput &input) {
+    ++_time;
+    for (Actor &a : _actors) {
+        a.prevPos = a.pos;
+        a.prevZ = a.z;
+    }
+    tickPlayer(input);
+    for (size_t i = 1; i < _actors.size(); ++i)
+        if (!(_actors[i].flags & actorflag::kRemoved))
+            tickActor(int(i));
+    tickMovers();
+    tickSectors();
+}
+
+void World::tickActor(int actor) {
+    Actor &a = _actors[size_t(actor)];
+    const ThingDef &d = _catalog[a.def];
+    if (d.kind == ThingKind::kProjectile && !(a.flags & actorflag::kCorpse)) {
+        tickProjectile(actor);
+        if (a.flags & actorflag::kRemoved)
+            return;
+    } else {
+        if (a.vel.x != 0 || a.vel.y != 0)
+            moveActor(actor);
+        if (d.kind != ThingKind::kEffect)
+            zMovement(actor);
+    }
+    if (a.reaction > 0)
+        --a.reaction;
+    if (a.threshold > 0)
+        --a.threshold;
+    if (d.kind == ThingKind::kMonster && !(a.flags & actorflag::kCorpse) &&
+        _catalog.states()[size_t(a.state)].act == Act::kChase)
+        tryWalk(actor);
+    if (a.tics > 0 && --a.tics == 0)
+        setState(actor, _catalog.states()[size_t(a.state)].next);
+}
+
+float World::viewZ() const {
+    const Actor &p = _actors[0];
+    const float bob = maths::sin(_player.bobPhase) * _player.bob * 0.5f;
+    return std::min(p.z + _player.viewHeight + bob, p.ceilZ - 4);
+}
+
+void World::tickPlayer(const TickInput &input) {
+    Actor &p = _actors[0];
+    PlayerState &ps = _player;
+    if (ps.messageTics > 0 && --ps.messageTics == 0)
+        ps.message.clear();
+    if (ps.damageFlash > 0)
+        --ps.damageFlash;
+    if (ps.bonusFlash > 0)
+        --ps.bonusFlash;
+    if (ps.suitTics > 0)
+        --ps.suitTics;
+    if (ps.shieldTics > 0)
+        --ps.shieldTics;
+
+    if (p.health <= 0) {
+        ++ps.deadTics;
+        ps.viewHeight = std::max(rules::kDeadViewHeight, ps.viewHeight - 1);
+        ps.bob = 0;
+        if (ps.attacker != kNone) {
+            const Vec2 to = _actors[size_t(ps.attacker)].pos - p.pos;
+            p.angle += std::clamp(wrapAngle(angleOf(to) - p.angle), -0.05f, 0.05f);
+        }
+        const bool press = input.use || input.fire;
+        if (ps.deadTics > kTicRate && press && !ps.useHeld)
+            _restart = true;
+        ps.useHeld = press;
+        moveActor(0);
+        zMovement(0);
+        return;
+    }
+
+    if (ps.terminal) {
+        // A terminal's screen is up: Use (or moving away) puts it down.
+        if (input.use && !ps.useHeld)
+            ps.terminal = 0;
+        ps.useHeld = input.use;
+    }
+
+    p.angle = wrapAngle(p.angle + input.turn);
+    ps.pitch = input.centre ? 0 : std::clamp(ps.pitch + input.look, -rules::kMaxPitch, rules::kMaxPitch);
+
+    const Vec2 forward = direction(p.angle);
+    const Vec2 right = direction(p.angle - kPi / 2);
+    Vec2 wish = forward * std::clamp(input.forward, -1.0f, 1.0f) + right * std::clamp(input.strafe, -1.0f, 1.0f);
+    if (length(wish) > 1)
+        wish = normalized(wish);
+    if (length(wish) > 0.1f && ps.terminal)
+        ps.terminal = 0;
+    const float speed = input.run ? rules::kRunSpeed : rules::kWalkSpeed;
+    const bool onFloor = p.flags & actorflag::kOnFloor;
+    const float control = onFloor || noclip ? 1.0f : rules::kAirControl;
+    p.vel += wish * (speed * (1 - rules::kFriction) * control);
+
+    if (input.jump && !ps.jumpHeld && onFloor && !noclip) {
+        p.velZ = rules::kJumpSpeed;
+        p.flags &= ~actorflag::kOnFloor;
+    }
+    ps.jumpHeld = input.jump;
+
+    moveActor(0);
+    if (noclip) {
+        p.z = std::clamp(p.z, p.floorZ, std::max(p.floorZ, p.ceilZ - rules::kPlayerHeight));
+        p.velZ = 0;
+    } else {
+        zMovement(0);
+    }
+
+    // The eye eases back after a landing or a step up.
+    ps.viewHeight += (rules::kViewHeight - ps.viewHeight) * 0.18f;
+    if (std::fabs(ps.viewHeight - rules::kViewHeight) < 0.05f)
+        ps.viewHeight = rules::kViewHeight;
+    const float moving = length(p.vel);
+    ps.bob = (p.flags & actorflag::kOnFloor) ? std::min(moving * moving * 0.08f, rules::kMaxBob) : ps.bob * 0.9f;
+    ps.bobPhase = std::fmod(ps.bobPhase + 2 * kPi / 34, 2 * kPi);
+
+    if (input.use && !ps.useHeld && !ps.terminal)
+        useLines();
+    ps.useHeld = input.use;
+
+    tickWeapon(input);
+    touchPickups();
+
+    const Sector *here = p.sector != kNone ? &_level.sectors[size_t(p.sector)] : nullptr;
+    if (here && here->damage > 0 && p.z <= p.floorZ + 0.5f && ps.suitTics == 0) {
+        ps.floorDamage += float(here->damage) / kTicRate;
+        if (ps.floorDamage >= 1) {
+            const int hurt = int(ps.floorDamage);
+            ps.floorDamage -= float(hurt);
+            damage(0, kNone, kNone, hurt);
+        }
+    }
+}
+
+bool World::hasAmmoFor(int weapon) const {
+    const WeaponDef &w = weaponDef(weapon);
+    return w.ammo < 0 || _player.ammo[size_t(w.ammo)] >= w.perShot;
+}
+
+void World::bestWeapon() {
+    // The launcher is left out: it's not a weapon to be handed by surprise.
+    for (int w : {kPlasmaGun, kRifle, kScattergun, kPistol, kFist})
+        if (_player.weapons[size_t(w)] && hasAmmoFor(w)) {
+            if (w != _player.weapon) {
+                _player.pendingWeapon = w;
+                _player.switchTics = rules::kSwitchTics;
+            }
+            return;
+        }
+}
+
+void World::tickWeapon(const TickInput &input) {
+    PlayerState &ps = _player;
+    if (ps.cooldown > 0)
+        --ps.cooldown;
+    if (ps.flashTics > 0)
+        --ps.flashTics;
+
+    int choose = -1;
+    if (input.weapon >= 0 && input.weapon < kWeapons && ps.weapons[size_t(input.weapon)])
+        choose = input.weapon;
+    if (input.cycle != 0) {
+        const int from = ps.pendingWeapon >= 0 ? ps.pendingWeapon : ps.weapon;
+        for (int step = 1; step < kWeapons; ++step) {
+            const int w = (from + input.cycle * step + kWeapons * 2) % kWeapons;
+            if (ps.weapons[size_t(w)]) {
+                choose = w;
+                break;
+            }
+        }
+    }
+    if (choose >= 0 && choose != ps.weapon && choose != ps.pendingWeapon) {
+        ps.pendingWeapon = choose;
+        if (ps.switchTics == 0)
+            ps.switchTics = rules::kSwitchTics;
+    }
+    if (ps.switchTics > 0) {
+        --ps.switchTics;
+        // Half the time lowering the old weapon, half raising the new.
+        if (ps.switchTics == rules::kSwitchTics / 2 && ps.pendingWeapon >= 0) {
+            ps.weapon = ps.pendingWeapon;
+            ps.pendingWeapon = -1;
+            sound(Sound::kWeaponUp, 0);
+        }
+        return;
+    }
+    if (!input.fire) {
+        ps.refire = 0;
+        return;
+    }
+    if (ps.cooldown > 0)
+        return;
+    if (!hasAmmoFor(ps.weapon)) {
+        bestWeapon();
+        return;
+    }
+    fireWeapon();
+    ++ps.refire;
+}
+
+void World::fireWeapon() {
+    PlayerState &ps = _player;
+    Actor &p = _actors[0];
+    const WeaponDef &w = weaponDef(ps.weapon);
+    if (w.ammo >= 0)
+        ps.ammo[size_t(w.ammo)] -= w.perShot;
+    ps.cooldown = w.cooldown;
+    noiseAlert(0);
+
+    int victim = kNone;
+    float slope = aimSlope(0, p.angle, rules::kHitscanRange, victim);
+    if (victim == kNone)
+        slope = ps.pitch * rules::kPitchSlope;
+    switch (ps.weapon) {
+    case kFist: {
+        int hurt = random::between(_rng, 2, 18);
+        if (ps.berserk)
+            hurt *= 8;
+        int near = kNone;
+        const float meleeSlope = aimSlope(0, p.angle, rules::kMeleeRange, near);
+        const Trace t = trace(0, p.pos, p.z + rules::kPlayerHeight * 0.6f, p.angle, near != kNone ? meleeSlope : slope,
+                              rules::kMeleeRange);
+        if (t.actor != kNone) {
+            sound(Sound::kPunch, 0);
+            p.angle = angleOf(_actors[size_t(t.actor)].pos - p.pos);
+        }
+        hitscan(0, p.angle, near != kNone ? meleeSlope : slope, rules::kMeleeRange, hurt);
+        break;
+    }
+    case kPistol: {
+        ps.flashTics = 6;
+        sound(Sound::kPistol, 0);
+        float angle = p.angle;
+        if (ps.refire > 0)
+            angle += random::between(_rng, -0.04f, 0.04f);
+        const int hurt = random::between(_rng, 5, 15);
+        hitscan(0, angle, slope, rules::kHitscanRange, hurt);
+        break;
+    }
+    case kScattergun:
+        ps.flashTics = 8;
+        sound(Sound::kShotgun, 0);
+        for (int i = 0; i < 7; ++i) {
+            const float off = random::between(_rng, -0.09f, 0.09f);
+            const int hurt = random::between(_rng, 5, 15);
+            hitscan(0, p.angle + off, slope, rules::kHitscanRange, hurt);
+        }
+        break;
+    case kRifle: {
+        ps.flashTics = 4;
+        sound(Sound::kRifle, 0);
+        const float wild = 0.015f * float(std::min(ps.refire, 4));
+        const float off = random::between(_rng, -wild, wild);
+        const int hurt = random::between(_rng, 5, 15);
+        hitscan(0, p.angle + off, slope, rules::kHitscanRange, hurt);
+        break;
+    }
+    case kPlasmaGun:
+        ps.flashTics = 4;
+        fireProjectile(0, "plasma", p.angle, slope);
+        break;
+    case kLauncher:
+        ps.flashTics = 8;
+        fireProjectile(0, "rocket", p.angle, slope);
+        break;
+    default:
+        break;
+    }
+}
+
+void World::touchPickups() {
+    const Actor &p = _actors[0];
+    for (size_t i = 1; i < _actors.size(); ++i) {
+        const Actor &a = _actors[i];
+        if (a.flags & actorflag::kRemoved)
+            continue;
+        const ThingDef &d = _catalog[a.def];
+        if (d.kind != ThingKind::kPickup)
+            continue;
+        if (length(a.pos - p.pos) > d.radius + rules::kPlayerRadius)
+            continue;
+        if (a.z > p.z + rules::kPlayerHeight || a.z + d.height < p.z - 8)
+            continue;
+        if (!givePickup(a))
+            continue;
+        if (d.flags & defflag::kCountItem)
+            ++_player.items;
+        message(d.message);
+        _player.bonusFlash = std::min(_player.bonusFlash + 10, 30);
+        const bool power = d.pickup == Pickup::kSuit || d.pickup == Pickup::kMap || d.pickup == Pickup::kShield ||
+                           d.pickup == Pickup::kBerserk;
+        sound(d.pickup == Pickup::kWeapon ? Sound::kWeaponUp : power ? Sound::kPowerup : Sound::kItem, 0);
+        remove(int(i));
+    }
+}
+
+bool World::givePickup(const Actor &item) {
+    const ThingDef &d = _catalog[item.def];
+    Actor &p = _actors[0];
+    PlayerState &ps = _player;
+    const bool generous = _skill == kTrainee || _skill == kRelentless;
+    auto giveAmmo = [&](int type, int amount) {
+        if (ps.ammo[size_t(type)] >= ps.maxAmmo[size_t(type)])
+            return false;
+        if (item.flags & actorflag::kDropped)
+            amount = std::max(1, amount / 2);
+        if (generous)
+            amount *= 2;
+        const bool had = ps.ammo[size_t(type)] > 0;
+        ps.ammo[size_t(type)] = std::min(ps.maxAmmo[size_t(type)], ps.ammo[size_t(type)] + amount);
+        // Out of ammo with the fist or pistol up: the weapon this ammo is for, if they have it.
+        if (!had && (ps.weapon == kFist || ps.weapon == kPistol))
+            for (int w = kWeapons - 1; w > kPistol; --w)
+                if (ps.weapons[size_t(w)] && weaponDef(w).ammo == type && w != kLauncher) {
+                    ps.pendingWeapon = w;
+                    ps.switchTics = rules::kSwitchTics;
+                    break;
+                }
+        return true;
+    };
+    switch (d.pickup) {
+    case Pickup::kNone:
+        return false;
+    case Pickup::kHealth:
+        if (p.health >= 100)
+            return false;
+        p.health = std::min(100, p.health + d.amount);
+        return true;
+    case Pickup::kHealthBonus:
+        p.health = std::min(200, p.health + d.amount);
+        return true;
+    case Pickup::kArmor:
+        if (ps.armor >= d.amount)
+            return false;
+        ps.armor = d.amount;
+        ps.armorClass = d.sub;
+        return true;
+    case Pickup::kArmorBonus:
+        ps.armor = std::min(200, ps.armor + d.amount);
+        if (ps.armorClass == 0)
+            ps.armorClass = 1;
+        return true;
+    case Pickup::kAmmo:
+        return giveAmmo(d.sub, d.amount);
+    case Pickup::kWeapon: {
+        const bool had = ps.weapons[size_t(d.sub)];
+        const bool gotAmmo = giveAmmo(weaponDef(d.sub).ammo, d.amount);
+        if (had)
+            return gotAmmo;
+        ps.weapons[size_t(d.sub)] = true;
+        ps.pendingWeapon = d.sub;
+        ps.switchTics = rules::kSwitchTics;
+        return true;
+    }
+    case Pickup::kBackpack:
+        if (!ps.backpack) {
+            for (int t = 0; t < kAmmoTypes; ++t)
+                ps.maxAmmo[size_t(t)] *= 2;
+            ps.backpack = true;
+        }
+        for (int t = 0; t < kAmmoTypes; ++t)
+            ps.ammo[size_t(t)] = std::min(ps.maxAmmo[size_t(t)], ps.ammo[size_t(t)] + rules::kBackpackAmmo[t]);
+        return true;
+    case Pickup::kKey:
+        if (ps.keys[size_t(d.sub - 1)])
+            return false;
+        ps.keys[size_t(d.sub - 1)] = true;
+        return true;
+    case Pickup::kSuit:
+        ps.suitTics = d.amount;
+        return true;
+    case Pickup::kMap:
+        ps.scanner = true;
+        return true;
+    case Pickup::kShield:
+        ps.shieldTics = d.amount;
+        return true;
+    case Pickup::kBerserk:
+        ps.berserk = true;
+        p.health = std::max(p.health, d.amount);
+        if (ps.weapon != kFist) {
+            ps.pendingWeapon = kFist;
+            ps.switchTics = rules::kSwitchTics;
+        }
+        return true;
+    }
+    return false;
+}
+
+void World::message(std::string text) {
+    if (text.empty())
+        return;
+    _player.message = std::move(text);
+    _player.messageTics = rules::kMessageTics;
+}
+
+void World::sound(Sound s, int actor) {
+    if (s == Sound::kNone)
+        return;
+    _sounds.push_back({s, _actors[size_t(actor)].pos, actor, actor == 0});
+}
+
+void World::soundAt(Sound s, Vec2 pos) {
+    if (s != Sound::kNone)
+        _sounds.push_back({s, pos, kNone, false});
+}
+
+std::vector<SoundEvent> World::takeSounds() {
+    std::vector<SoundEvent> out;
+    out.swap(_sounds);
+    return out;
+}
+
+Inventory World::inventory() const {
+    Inventory inv;
+    inv.health = std::max(1, _actors[0].health);
+    inv.armor = _player.armor;
+    inv.armorClass = _player.armorClass;
+    inv.ammo = _player.ammo;
+    inv.maxAmmo = _player.maxAmmo;
+    inv.weapons = _player.weapons;
+    inv.backpack = _player.backpack;
+    inv.weapon = _player.pendingWeapon >= 0 ? _player.pendingWeapon : _player.weapon;
+    return inv;
+}
+
+void World::placePlayer(Vec2 pos, float angle) {
+    Actor &p = _actors[0];
+    const int sector = _level.sectorAt(pos, p.sector);
+    if (sector == kNone)
+        return;
+    p.pos = p.prevPos = pos;
+    p.angle = angle;
+    p.vel = {};
+    p.sector = sector;
+    heightsAt(p, pos, p.floorZ, p.ceilZ);
+    p.z = p.prevZ = p.floorZ;
+    p.flags |= actorflag::kOnFloor;
+}
+
+void World::giveAll() {
+    _player.weapons.fill(true);
+    _player.keys.fill(true);
+    if (!_player.backpack) {
+        for (int &m : _player.maxAmmo)
+            m *= 2;
+        _player.backpack = true;
+    }
+    _player.ammo = _player.maxAmmo;
+    _player.armor = 200;
+    _player.armorClass = 2;
+    message("Every weapon, all the ammo, all the keys.");
+}
+
+void World::killAll() {
+    int killed = 0;
+    for (size_t i = 1; i < _actors.size(); ++i) {
+        const Actor &a = _actors[i];
+        if (!(a.flags & (actorflag::kRemoved | actorflag::kCorpse)) && _catalog[a.def].kind == ThingKind::kMonster) {
+            damage(int(i), kNone, 0, a.health + 1);
+            ++killed;
+        }
+    }
+    message(std::to_string(killed) + " monsters killed.");
+}
+
+namespace {
+
+void syncFloat(Serializer &s, float &v) {
+    uint32_t bits = 0;
+    std::memcpy(&bits, &v, sizeof bits);
+    s.syncAsUint32(bits);
+    std::memcpy(&v, &bits, sizeof bits);
+}
+
+void syncVec(Serializer &s, Vec2 &v) {
+    syncFloat(s, v.x);
+    syncFloat(s, v.y);
+}
+
+template<typename T, size_t N>
+void syncInts(Serializer &s, std::array<T, N> &values) {
+    for (T &v : values) {
+        int i = int(v);
+        s.syncAsInt(i, 4);
+        v = T(i);
+    }
+}
+
+} // namespace
+
+void World::sync(Serializer &s) {
+    s.syncAsUint32(_time);
+    s.syncAsUint32(_rng.state);
+    s.syncAsInt(_skill, 1);
+    s.syncAsInt(_totalKills, 4);
+    s.syncAsInt(_totalItems, 4);
+    s.syncAsInt(_totalSecrets, 4);
+
+    // The map as play has changed it: heights, lights, switches, specials used up.
+    s.syncCount(uint32_t(_level.sectors.size()));
+    for (size_t i = 0; i < _level.sectors.size() && !s.err(); ++i) {
+        Sector &sec = _level.sectors[i];
+        syncFloat(s, sec.floorZ);
+        syncFloat(s, sec.ceilZ);
+        s.syncAsInt(sec.light, 2);
+        s.syncAsInt(_baseLight[i], 2);
+        s.syncAsUint32(sec.flags);
+        s.syncAsInt(_floorMover[i], 4);
+        s.syncAsInt(_ceilMover[i], 4);
+        s.syncAsInt(_noise[i], 4);
+    }
+    s.syncCount(uint32_t(_level.walls.size()));
+    for (Wall &w : _level.walls) {
+        if (s.err())
+            break;
+        s.syncAsUint32(w.flags);
+        s.syncAsInt(w.special, 2);
+        s.syncAsInt(w.tag, 4);
+        for (Side *side : {&w.frontSide, &w.backSide}) {
+            s.syncAsInt(side->upper, 4);
+            s.syncAsInt(side->middle, 4);
+            s.syncAsInt(side->lower, 4);
+            syncFloat(s, side->offsetX);
+        }
+    }
+    s.syncVector(_movers, [](Serializer &s, Mover &m) {
+        s.syncAsInt(m.kind, 1);
+        s.syncAsInt(m.sector, 4);
+        s.syncAsBool(m.ceiling);
+        syncFloat(s, m.target);
+        syncFloat(s, m.low);
+        syncFloat(s, m.high);
+        syncFloat(s, m.speed);
+        s.syncAsInt(m.direction, 1);
+        s.syncAsInt(m.wait, 4);
+        s.syncAsBool(m.done);
+    });
+    s.syncVector(_switchBacks, [](Serializer &s, SwitchBack &b) {
+        s.syncAsInt(b.wall, 4);
+        s.syncAsInt(b.sideSector, 4);
+        s.syncAsInt(b.ticks, 4);
+    });
+
+    uint32_t count = uint32_t(_actors.size());
+    s.syncAsUint32(count);
+    if (s.isLoading()) {
+        if (count == 0 || count > 65536) {
+            s.fail();
+            return;
+        }
+        _actors.resize(count);
+    }
+    const int states = int(_catalog.states().size());
+    const int defs = int(_catalog.defs().size());
+    for (Actor &a : _actors) {
+        if (s.err())
+            return;
+        // By name, so a project that adds a thing doesn't spoil its saves.
+        std::string name = a.flags & actorflag::kRemoved ? std::string() : _catalog[a.def].name;
+        s.syncString(name);
+        s.syncAsUint32(a.flags);
+        if (a.flags & actorflag::kRemoved)
+            continue;
+        if (s.isLoading()) {
+            a.def = _catalog.find(name);
+            if (a.def < 0) {
+                s.fail();
+                return;
+            }
+        }
+        s.syncAsInt(a.state, 4);
+        s.syncAsInt(a.tics, 4);
+        syncVec(s, a.pos);
+        syncVec(s, a.vel);
+        syncFloat(s, a.z);
+        syncFloat(s, a.velZ);
+        syncFloat(s, a.angle);
+        syncFloat(s, a.floorZ);
+        syncFloat(s, a.ceilZ);
+        s.syncAsInt(a.sector, 4);
+        s.syncAsInt(a.health, 4);
+        s.syncAsInt(a.target, 4);
+        s.syncAsInt(a.owner, 4);
+        s.syncAsInt(a.reaction, 4);
+        s.syncAsInt(a.moveDir, 1);
+        s.syncAsInt(a.moveCount, 4);
+        s.syncAsInt(a.threshold, 4);
+        s.syncAsInt(a.tag, 4);
+        if (s.isLoading()) {
+            a.prevPos = a.pos;
+            a.prevZ = a.z;
+            const int n = int(count);
+            if (a.state < 0 || a.state >= states || a.def >= defs || a.target >= n || a.owner >= n)
+                s.fail();
+        }
+    }
+
+    PlayerState &p = _player;
+    s.syncAsInt(p.armor, 4);
+    s.syncAsInt(p.armorClass, 1);
+    syncInts(s, p.ammo);
+    syncInts(s, p.maxAmmo);
+    syncInts(s, p.weapons);
+    syncInts(s, p.keys);
+    s.syncAsBool(p.backpack);
+    s.syncAsInt(p.weapon, 1);
+    s.syncAsInt(p.pendingWeapon, 1);
+    s.syncAsInt(p.switchTics, 4);
+    s.syncAsInt(p.cooldown, 4);
+    s.syncAsInt(p.flashTics, 4);
+    s.syncAsInt(p.refire, 4);
+    s.syncAsInt(p.suitTics, 4);
+    s.syncAsInt(p.shieldTics, 4);
+    s.syncAsBool(p.berserk);
+    s.syncAsBool(p.scanner);
+    s.syncAsInt(p.damageFlash, 4);
+    s.syncAsInt(p.bonusFlash, 4);
+    syncFloat(s, p.viewHeight);
+    syncFloat(s, p.bob);
+    syncFloat(s, p.bobPhase);
+    syncFloat(s, p.pitch);
+    syncFloat(s, p.floorDamage);
+    s.syncAsInt(p.deadTics, 4);
+    s.syncAsInt(p.attacker, 4);
+    s.syncAsInt(p.kills, 4);
+    s.syncAsInt(p.items, 4);
+    s.syncAsInt(p.secrets, 4);
+    s.syncString(p.message);
+    s.syncAsInt(p.messageTics, 4);
+    s.syncAsInt(p.terminal, 4);
+    s.syncAsBool(p.jumpHeld);
+    s.syncAsBool(god);
+    s.syncAsBool(noclip);
+    if (s.isLoading() && (p.weapon < 0 || p.weapon >= kWeapons || p.pendingWeapon >= kWeapons))
+        s.fail();
+    if (s.isLoading()) {
+        p.useHeld = true;
+        _sounds.clear();
+    }
+}
+
+} // namespace reluva::strata

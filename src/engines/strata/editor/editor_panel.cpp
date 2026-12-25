@@ -1,0 +1,947 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// The editor's toolbar, its panel of the selection's settings, its status
+// line and its popups: textures, things, specials, the map's and the
+// project's settings, the maps, the checks, the keys.
+
+#include "engines/strata/editor/editor.h"
+
+#include "common/fs.h"
+#include "engines/strata/content/sounds.h"
+#include "engines/strata/game/things.h"
+#include "engines/strata/world/specials.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+
+namespace reluva::strata {
+
+namespace {
+
+constexpr Rgba kBack{22, 26, 32, 255};
+constexpr Rgba kBar{34, 40, 48, 255};
+constexpr Rgba kLine{60, 70, 82, 255};
+constexpr Rgba kText{220, 228, 232, 255};
+constexpr Rgba kDim{140, 152, 160, 255};
+constexpr Rgba kAccent{90, 200, 190, 255};
+constexpr Rgba kValue{255, 222, 140, 255};
+constexpr Rgba kHot{50, 64, 78, 255};
+constexpr Rgba kError{255, 110, 90, 255};
+constexpr Rgba kWarning{255, 200, 90, 255};
+
+std::string number(float v) {
+    if (std::fabs(v - std::round(v)) < 0.01f)
+        return std::to_string(int(std::round(v)));
+    char buf[32];
+    std::snprintf(buf, sizeof buf, "%.2f", double(v));
+    return buf;
+}
+
+bool parseNumber(const std::string &s, float &out) {
+    char *end = nullptr;
+    const float v = std::strtof(s.c_str(), &end);
+    if (end == s.c_str())
+        return false;
+    out = v;
+    return true;
+}
+
+bool matches(const std::string &text, const std::string &filter) {
+    return filter.empty() || fs::toLower(text).find(fs::toLower(filter)) != std::string::npos;
+}
+
+const char *const kKeyNames[] = {"", "red", "blue", "yellow"};
+
+} // namespace
+
+bool Editor::button(int x, int y, int w, int h, const std::string &label, std::function<void()> click, bool on) {
+    const bool hot = _mouseX >= float(x) && _mouseY >= float(y) && _mouseX < float(x + w) && _mouseY < float(y + h);
+    _canvas.fill(x, y, w, h, on ? Rgba{40, 110, 105, 255} : hot ? kHot : kBar);
+    _canvas.frame(x, y, w, h, on ? kAccent : kLine, 1);
+    const float size = 15 * _u;
+    _canvas.centred(x + w / 2, y + (h - _canvas.lineHeight(size)) / 2, label, size,
+                    on ? Rgba{255, 255, 255, 255} : kText, on);
+    _nextHits.push_back({x, y, w, h, std::move(click), {}});
+    return hot;
+}
+
+void Editor::drawToolbar() {
+    _canvas.fill(0, 0, _w, _toolbarH, kBar);
+    _canvas.fill(0, _toolbarH - 1, _w, 1, kLine);
+    const int h = _toolbarH - int(10 * _u);
+    const int y = int(5 * _u);
+    int x = int(6 * _u);
+    auto add = [&](const std::string &label, int w, std::function<void()> fn, bool on = false) {
+        button(x, y, int(float(w) * _u), h, label, std::move(fn), on);
+        x += int(float(w) * _u) + int(4 * _u);
+    };
+    auto gap = [&] { x += int(10 * _u); };
+    add("Vertices", 74, [this] { _3d = false, setMode(Mode::kVertices); }, !_3d && _mode == Mode::kVertices);
+    add("Walls", 56, [this] { _3d = false, setMode(Mode::kWalls); }, !_3d && _mode == Mode::kWalls);
+    add("Sectors", 66, [this] { _3d = false, setMode(Mode::kSectors); }, !_3d && _mode == Mode::kSectors);
+    add("Things", 62, [this] { _3d = false, setMode(Mode::kThings); }, !_3d && _mode == Mode::kThings);
+    add("3D", 40, [this] { _3d = !_3d; }, _3d);
+    gap();
+    add("Select", 58, [this] { _tool = Tool::kSelect, _polygon.clear(); }, !_3d && _tool == Tool::kSelect);
+    add("Draw", 50, [this] { _3d = false, _tool = Tool::kPolygon, _polygon.clear(); }, !_3d && _tool == Tool::kPolygon);
+    add("Rectangle", 82, [this] { _3d = false, _tool = Tool::kRectangle; }, !_3d && _tool == Tool::kRectangle);
+    gap();
+    add("Undo", 50, [this] { undo(); });
+    add("Redo", 50, [this] { redo(); });
+    gap();
+    add(_dirty ? "Save*" : "Save", 54, [this] { save(); });
+    add("Test", 48, [this] { testPlay(_3d); });
+    add("Checks", 64, [this] { runChecks(); });
+    add("Map", 44, [this] { _popup = Popup::kMapInfo; });
+    add("Project", 66, [this] {
+        _popup = Popup::kMaps;
+        _filter.clear();
+        _scroll = 0;
+    });
+    add("Help", 48, [this] { _popup = Popup::kHelp; });
+    add("Game", 54, [this] { leave(Request::kGame); });
+}
+
+void Editor::drawStatus() {
+    const int y = _h - _statusH;
+    _canvas.fill(0, y, _w, _statusH, kBar);
+    _canvas.fill(0, y, _w, 1, kLine);
+    const float size = 15 * _u;
+    const int ty = y + (_statusH - _canvas.lineHeight(size)) / 2;
+    std::string left = _now < _statusUntil ? _status : "";
+    if (left.empty()) {
+        if (_3d)
+            left = "WASD move, Space and C up and down, right-drag to look, click to pick; Tab for the map.";
+        else if (_tool == Tool::kPolygon)
+            left = "Click each corner; the first again or Enter finishes; right-click takes one back.";
+        else
+            left = "D draw, R rectangle, Ins insert, Del delete, right-drag to pan, wheel to zoom. F1 for every key.";
+    }
+    _canvas.text(int(10 * _u), ty, left, size, _now < _statusUntil ? kValue : kDim);
+    const Vec2 c = snapped(_cursor);
+    std::string right = (_3d ? number(_camera.pos.x) + ", " + number(_camera.pos.y) + "  z " + number(_camera.z)
+                             : number(c.x) + ", " + number(c.y)) +
+                        "   grid " + std::to_string(_grid) + (_snap ? "" : " (off)") + "   " + _mapName +
+                        (_dirty ? "*" : "");
+    _canvas.text(_w - _panelW - _canvas.textWidth(right, size) - int(10 * _u) + _panelW, ty, right, size, kText);
+}
+
+void Editor::heading(int &y, const std::string &text) {
+    y += int(6 * _u);
+    _canvas.text(_w - _panelW + int(12 * _u), y, text, 17 * _u, kAccent, true);
+    y += int(26 * _u);
+}
+
+void Editor::field(int &y, const std::string &label, const std::string &value, std::function<void()> click,
+                   std::function<void(int)> wheel) {
+    const int x = _w - _panelW + int(8 * _u);
+    const int w = _panelW - int(16 * _u);
+    const int h = int(24 * _u);
+    const bool hot = _mouseX >= float(x) && _mouseY >= float(y) && _mouseX < float(x + w) && _mouseY < float(y + h);
+    if (hot && (click || wheel))
+        _canvas.fill(x, y, w, h, kHot);
+    const float size = 15 * _u;
+    const int ty = y + (h - _canvas.lineHeight(size)) / 2;
+    _canvas.text(x + int(4 * _u), ty, label, size, kDim);
+    const bool typing = _typing && _typing->label == label && _popup == Popup::kNone;
+    std::string shown = typing ? _typing->text + ((_now / 500) % 2 ? "_" : " ") : value;
+    // Long values cut at the left edge of the value column.
+    const int maxW = w - int(130 * _u);
+    while (shown.size() > 1 && _canvas.textWidth(shown, size) > maxW)
+        shown.erase(typing ? 0 : shown.size() - 1, 1);
+    _canvas.text(x + w - int(6 * _u) - _canvas.textWidth(shown, size), ty, shown, size, typing ? kAccent : kValue);
+    if (click || wheel)
+        _nextHits.push_back({x, y, w, h, std::move(click), std::move(wheel)});
+    y += h + int(2 * _u);
+}
+
+void Editor::textField(int &y, const std::string &label, const std::string &value,
+                       const std::function<void(const std::string &)> &apply, std::function<void(int)> wheel) {
+    field(y, label, value, [this, label, value, apply] { startTyping(label, value, apply); }, std::move(wheel));
+}
+
+void Editor::toggle(int &y, const std::string &label, bool on, std::function<void()> flip) {
+    field(y, label, on ? "Yes" : "No", std::move(flip));
+}
+
+void Editor::buttonRow(int &y, const std::vector<std::pair<std::string, std::function<void()>>> &buttons) {
+    if (buttons.empty())
+        return;
+    const int x0 = _w - _panelW + int(10 * _u);
+    const int total = _panelW - int(20 * _u);
+    const int gap = int(6 * _u);
+    const int w = (total - gap * int(buttons.size() - 1)) / int(buttons.size());
+    const int h = int(26 * _u);
+    for (size_t i = 0; i < buttons.size(); ++i)
+        button(x0 + int(i) * (w + gap), y, w, h, buttons[i].first, buttons[i].second);
+    y += h + int(6 * _u);
+}
+
+void Editor::startTyping(const std::string &label, const std::string &text,
+                         std::function<void(const std::string &)> apply) {
+    _typing = Typing{label, text, std::move(apply)};
+    _sys.setTextInput(true);
+}
+
+void Editor::chooseTexture(std::function<void(int)> then, bool flats) {
+    _onTexture = std::move(then);
+    _flatsOnly = flats;
+    _popup = Popup::kTextures;
+    _filter.clear();
+    _scroll = 0;
+    _sys.setTextInput(true);
+}
+
+void Editor::chooseThing(std::function<void(const std::string &)> then) {
+    _onThing = std::move(then);
+    _popup = Popup::kThings;
+    _filter.clear();
+    _scroll = 0;
+    _sys.setTextInput(true);
+}
+
+void Editor::chooseSpecial(std::function<void(int)> then) {
+    _onSpecial = std::move(then);
+    _popup = Popup::kSpecials;
+    _filter.clear();
+    _scroll = 0;
+    _sys.setTextInput(true);
+}
+
+void Editor::confirm(const std::string &text, std::function<void()> yes, std::function<void()> no) {
+    _confirmText = text;
+    _onYes = std::move(yes);
+    _onNo = std::move(no);
+    _popup = Popup::kConfirm;
+}
+
+// The panel: what's selected, its settings changed on all of the selection at once.
+void Editor::drawPanel() {
+    const int x = _w - _panelW;
+    _canvas.fill(x, _toolbarH, _panelW, _h - _toolbarH - _statusH, kBack);
+    _canvas.fill(x, _toolbarH, 1, _h - _toolbarH - _statusH, kLine);
+    int y = _toolbarH + int(6 * _u) - _scroll * int(26 * _u);
+    if (_selection.empty()) {
+        panelMap(y);
+        return;
+    }
+    switch (_mode) {
+    case Mode::kVertices:
+        panelVertex(y);
+        break;
+    case Mode::kWalls:
+        panelWalls(y);
+        break;
+    case Mode::kSectors:
+        panelSectors(y);
+        break;
+    case Mode::kThings:
+        panelThings(y);
+        break;
+    }
+}
+
+void Editor::panelMap(int &y) {
+    heading(y, _level.info.title.empty() ? _mapName : _level.info.title);
+    field(y, "Vertices", std::to_string(_level.vertices.size()), {});
+    field(y, "Walls", std::to_string(_level.walls.size()), {});
+    field(y, "Sectors", std::to_string(_level.sectors.size()), {});
+    field(y, "Things", std::to_string(_level.things.size()), {});
+    heading(y, "New sectors");
+    textField(
+        y, "Floor height", number(_style.sector.floorZ),
+        [this](const std::string &s) { parseNumber(s, _style.sector.floorZ); },
+        [this](int d) { _style.sector.floorZ += float(d * 8); });
+    textField(
+        y, "Ceiling height", number(_style.sector.ceilZ),
+        [this](const std::string &s) { parseNumber(s, _style.sector.ceilZ); },
+        [this](int d) { _style.sector.ceilZ += float(d * 8); });
+    field(y, "Floor", _content.textures.name(_style.sector.floorTex),
+          [this] { chooseTexture([this](int t) { _style.sector.floorTex = t; }, true); });
+    field(y, "Ceiling", _content.textures.name(_style.sector.ceilTex),
+          [this] { chooseTexture([this](int t) { _style.sector.ceilTex = t; }, true); });
+    field(y, "Walls", _content.textures.name(_style.wall),
+          [this] { chooseTexture([this](int t) { _style.wall = t; }, false); });
+    field(y, "Steps", _content.textures.name(_style.lower),
+          [this] { chooseTexture([this](int t) { _style.lower = t; }, false); });
+    field(y, "Above openings", _content.textures.name(_style.upper),
+          [this] { chooseTexture([this](int t) { _style.upper = t; }, false); });
+    textField(
+        y, "Light", std::to_string(_style.sector.light),
+        [this](const std::string &s) { _style.sector.light = std::clamp(std::atoi(s.c_str()), 0, 255); },
+        [this](int d) { _style.sector.light = std::clamp(_style.sector.light + d * 16, 0, 255); });
+    heading(y, "New things");
+    const int def = _content.things.find(_thingType);
+    field(y, "Kind", def == kNone ? _thingType : _content.things[def].label,
+          [this] { chooseThing([this](const std::string &t) { _thingType = t; }); });
+    y += int(8 * _u);
+    const float size = 14 * _u;
+    for (const std::string &line :
+         _canvas.wrap("Draw a sector with D (corner by corner) or R (a rectangle); a sector drawn inside another is a "
+                      "platform or a pit in it, drawn against one shares the wall as an opening. Things mode: "
+                      "double-click to place. Select with a click, Shift to add, or drag a box.",
+                      size, _panelW - int(24 * _u))) {
+        _canvas.text(_w - _panelW + int(12 * _u), y, line, size, kDim);
+        y += _canvas.lineHeight(size);
+    }
+}
+
+void Editor::panelVertex(int &y) {
+    const int v = *_selection.begin();
+    heading(y,
+            _selection.size() == 1 ? "Vertex " + std::to_string(v) : std::to_string(_selection.size()) + " vertices");
+    auto set = [this](int axis) {
+        return [this, axis](const std::string &s) {
+            float value = 0;
+            if (!parseNumber(s, value))
+                return;
+            change();
+            for (int i : _selection)
+                (axis == 0 ? _level.vertices[size_t(i)].x : _level.vertices[size_t(i)].y) = value;
+            changed();
+        };
+    };
+    textField(y, "X", number(_level.vertices[size_t(v)].x), set(0));
+    textField(y, "Y", number(_level.vertices[size_t(v)].y), set(1));
+    buttonRow(y, {{"Delete", [this] { deleteSelection(); }}});
+}
+
+void Editor::panelWalls(int &y) {
+    const int wi = *_selection.begin();
+    const Wall &w = _level.walls[size_t(wi)];
+    heading(y, _selection.size() == 1 ? "Wall " + std::to_string(wi) : std::to_string(_selection.size()) + " walls");
+    field(y, "Length", number(length(_level.end(w) - _level.start(w))), {});
+    field(y, "Front, back", std::to_string(w.front) + ", " + (w.twoSided() ? std::to_string(w.back) : "solid"), {});
+
+    auto each = [this](auto fn) {
+        change();
+        for (int i : _selection)
+            fn(_level.walls[size_t(i)]);
+        changed();
+    };
+    auto sideFields = [&](bool back) {
+        const Side &side = back ? w.backSide : w.frontSide;
+        heading(y, back ? "Back side" : w.twoSided() ? "Front side" : "Side");
+        auto tex = [&](const char *label, int value, int part) {
+            field(y, label, _content.textures.name(value), [this, back, part, each] {
+                chooseTexture(
+                    [back, part, each](int t) {
+                        each([&](Wall &x) {
+                            Side &s = back ? x.backSide : x.frontSide;
+                            (part == 0 ? s.upper : part == 1 ? s.middle : s.lower) = t;
+                        });
+                    },
+                    false);
+            });
+        };
+        if (w.twoSided())
+            tex("Upper", side.upper, 0);
+        tex(w.twoSided() ? "Middle (a grate)" : "Texture", side.middle, 1);
+        if (w.twoSided())
+            tex("Lower", side.lower, 2);
+        auto offset = [&](const char *label, float value, bool x) {
+            textField(
+                y, label, number(value),
+                [back, x, each](const std::string &s) {
+                    float v = 0;
+                    if (parseNumber(s, v))
+                        each([&](Wall &wall) {
+                            ((back ? wall.backSide : wall.frontSide).*(x ? &Side::offsetX : &Side::offsetY)) = v;
+                        });
+                },
+                [back, x, each](int d) {
+                    each([&](Wall &wall) {
+                        ((back ? wall.backSide : wall.frontSide).*(x ? &Side::offsetX : &Side::offsetY)) +=
+                            float(d * 8);
+                    });
+                });
+        };
+        offset("Offset across", side.offsetX, true);
+        offset("Offset up", side.offsetY, false);
+    };
+    sideFields(false);
+    if (w.twoSided())
+        sideFields(true);
+
+    heading(y, "Special");
+    const LineSpecial *sp = lineSpecial(w.special);
+    field(y, "Does", sp ? sp->label : "Nothing",
+          [this, each] { chooseSpecial([each](int id) { each([&](Wall &x) { x.special = id; }); }); });
+    textField(
+        y, "Tag", std::to_string(w.tag),
+        [each](const std::string &s) { each([&](Wall &x) { x.tag = std::max(0, std::atoi(s.c_str())); }); },
+        [each](int d) { each([&](Wall &x) { x.tag = std::max(0, x.tag + d); }); });
+
+    heading(y, "Flags");
+    auto flag = [&](const char *label, uint32_t bit) {
+        toggle(y, label, (w.flags & bit) != 0, [this, bit, each, on = (w.flags & bit) != 0] {
+            each([&](Wall &x) { x.flags = on ? x.flags & ~bit : x.flags | bit; });
+        });
+    };
+    flag("Blocks everything", wallflag::kImpassable);
+    flag("Blocks monsters", wallflag::kBlockMonsters);
+    flag("Blocks sound", wallflag::kBlockSound);
+    flag("Upper unpegged", wallflag::kUpperUnpegged);
+    flag("Lower unpegged", wallflag::kLowerUnpegged);
+    flag("Secret (a wall on the map)", wallflag::kSecret);
+    flag("Hidden from the map", wallflag::kHidden);
+    buttonRow(y, {{"Flip",
+                   [this] {
+                       change();
+                       for (int i : _selection)
+                           edit::flipWall(_level, i);
+                       changed();
+                   }},
+                  {"Split",
+                   [this] {
+                       const int i = *_selection.begin();
+                       const Wall &x = _level.walls[size_t(i)];
+                       change();
+                       const int v = edit::splitWall(_level, i, snapped((_level.start(x) + _level.end(x)) * 0.5f));
+                       changed();
+                       setMode(Mode::kVertices);
+                       _selection = {v};
+                   }},
+                  {"Delete", [this] { deleteSelection(); }}});
+}
+
+void Editor::panelSectors(int &y) {
+    const int si = *_selection.begin();
+    const Sector &s = _level.sectors[size_t(si)];
+    heading(y,
+            _selection.size() == 1 ? "Sector " + std::to_string(si) : std::to_string(_selection.size()) + " sectors");
+    auto each = [this](auto fn) {
+        change();
+        for (int i : _selection)
+            fn(_level.sectors[size_t(i)]);
+        changed();
+    };
+    auto height = [&](const char *label, float value, bool ceiling) {
+        textField(
+            y, label, number(value),
+            [each, ceiling](const std::string &str) {
+                float v = 0;
+                if (parseNumber(str, v))
+                    each([&](Sector &x) { (ceiling ? x.ceilZ : x.floorZ) = v; });
+            },
+            [each, ceiling](int d) { each([&](Sector &x) { (ceiling ? x.ceilZ : x.floorZ) += float(d * 8); }); });
+    };
+    height("Floor height", s.floorZ, false);
+    height("Ceiling height", s.ceilZ, true);
+    field(y, "Floor", _content.textures.name(s.floorTex),
+          [this, each] { chooseTexture([each](int t) { each([&](Sector &x) { x.floorTex = t; }); }, true); });
+    field(y, "Ceiling", _content.textures.name(s.ceilTex),
+          [this, each] { chooseTexture([each](int t) { each([&](Sector &x) { x.ceilTex = t; }); }, true); });
+    textField(
+        y, "Light", std::to_string(s.light),
+        [each](const std::string &str) {
+            each([&](Sector &x) { x.light = std::clamp(std::atoi(str.c_str()), 0, 255); });
+        },
+        [each](int d) { each([&](Sector &x) { x.light = std::clamp(x.light + d * 16, 0, 255); }); });
+    const char *fxNames[] = {"Steady", "Flickers", "Strobes", "Strobes slowly", "Glows"};
+    field(
+        y, "Light changes", fxNames[int(s.lightFx)],
+        [each, fx = s.lightFx] { each([&](Sector &x) { x.lightFx = LightFx((int(fx) + 1) % int(LightFx::kCount)); }); },
+        [each, fx = s.lightFx](int d) {
+            each([&](Sector &x) { x.lightFx = LightFx((int(fx) + d + int(LightFx::kCount)) % int(LightFx::kCount)); });
+        });
+    const int damages[] = {0, 5, 10, 20};
+    field(y, "Floor hurts", s.damage == 0 ? "No" : std::to_string(s.damage) + " a second",
+          [each, damage = s.damage, damages] {
+              int next = 0;
+              for (size_t i = 0; i < 4; ++i)
+                  if (damages[i] == damage)
+                      next = damages[(i + 1) % 4];
+              each([&](Sector &x) { x.damage = next; });
+          });
+    toggle(y, "Secret area", (s.flags & sectorflag::kSecret) != 0, [each, on = (s.flags & sectorflag::kSecret) != 0] {
+        each([&](Sector &x) { x.flags = on ? x.flags & ~sectorflag::kSecret : x.flags | sectorflag::kSecret; });
+    });
+    textField(
+        y, "Tag", std::to_string(s.tag),
+        [each](const std::string &str) { each([&](Sector &x) { x.tag = std::max(0, std::atoi(str.c_str())); }); },
+        [each](int d) { each([&](Sector &x) { x.tag = std::max(0, x.tag + d); }); });
+    buttonRow(y, {{"New tag", [this, each] {
+                       int top = 0;
+                       for (const Sector &x : _level.sectors)
+                           top = std::max(top, x.tag);
+                       for (const Wall &x : _level.walls)
+                           top = std::max(top, x.tag);
+                       each([&](Sector &x) { x.tag = top + 1; });
+                       status("Tag " + std::to_string(top + 1) + ": give a wall's special the same tag.");
+                   }}});
+    heading(y, "Make it");
+    auto door = [this](int key) {
+        return [this, key] {
+            change();
+            for (int i : _selection)
+                edit::makeDoor(_level, i, _content.textures, key);
+            changed();
+            status(key == 0 ? std::string("Made a door.")
+                            : std::string("Made a ") + kKeyNames[key] + " key door: place the keycard somewhere.");
+        };
+    };
+    buttonRow(y, {{"Door", door(0)}, {"Red door", door(1)}});
+    buttonRow(y, {{"Blue door", door(2)}, {"Yellow door", door(3)}});
+    buttonRow(y, {{"Lift",
+                   [this] {
+                       change();
+                       for (int i : _selection)
+                           edit::makeLift(_level, i, _content.textures);
+                       changed();
+                       status("Made a lift: its floor lowers to the lowest beside it when used.");
+                   }},
+                  {"Delete", [this] { deleteSelection(); }}});
+}
+
+void Editor::panelThings(int &y) {
+    const int ti = *_selection.begin();
+    const Thing &t = _level.things[size_t(ti)];
+    heading(y, _selection.size() == 1 ? "Thing " + std::to_string(ti) : std::to_string(_selection.size()) + " things");
+    auto each = [this](auto fn) {
+        change();
+        for (int i : _selection)
+            fn(_level.things[size_t(i)]);
+        changed();
+    };
+    const int def = _content.things.find(t.type);
+    if (def != kNone) {
+        const ThingDef &d = _content.things[def];
+        const SpriteFrame &f = _content.sprites.get(d.editorFrame);
+        const int boxH = int(96 * _u);
+        const float scale =
+            std::min(float(boxH) / float(std::max(1, f.h)), float(_panelW / 2) / float(std::max(1, f.w)));
+        _canvas.fill(_w - _panelW + int(10 * _u), y, _panelW - int(20 * _u), boxH + int(8 * _u), {14, 16, 20, 255});
+        _canvas.sprite(f, _content.palette, _w - _panelW / 2,
+                       y + boxH + int(4 * _u) - int(float(f.h - f.originY) * scale), std::min(scale, 3.0f));
+        y += boxH + int(14 * _u);
+    }
+    field(y, "Kind", def == kNone ? t.type : _content.things[def].label, [this, each] {
+        chooseThing([this, each](const std::string &type) {
+            _thingType = type;
+            each([&](Thing &x) { x.type = type; });
+        });
+    });
+    textField(
+        y, "Facing", number(t.angle) + " degrees",
+        [each](const std::string &s) {
+            float v = 0;
+            if (parseNumber(s, v))
+                each([&](Thing &x) { x.angle = std::fmod(std::fmod(v, 360.0f) + 360.0f, 360.0f); });
+        },
+        [each](int d) { each([&](Thing &x) { x.angle = std::fmod(x.angle + float(d * 45) + 360.0f, 360.0f); }); });
+    auto flag = [&](const char *label, uint32_t bit) {
+        toggle(y, label, (t.flags & bit) != 0, [each, bit, on = (t.flags & bit) != 0] {
+            each([&](Thing &x) { x.flags = on ? x.flags & ~bit : x.flags | bit; });
+        });
+    };
+    flag("On the easy skills", thingflag::kEasy);
+    flag("On Standard issue", thingflag::kMedium);
+    flag("On the hard skills", thingflag::kHard);
+    flag("Waits to see you", thingflag::kAmbush);
+    textField(
+        y, "Tag", std::to_string(t.tag),
+        [each](const std::string &s) { each([&](Thing &x) { x.tag = std::max(0, std::atoi(s.c_str())); }); },
+        [each](int d) { each([&](Thing &x) { x.tag = std::max(0, x.tag + d); }); });
+    if (def != kNone && _content.things[def].kind == ThingKind::kTerminal) {
+        const size_t m = size_t(t.tag);
+        field(y, "Shows", m >= 1 && m <= _level.info.messages.size() ? _level.info.messages[m - 1] : "(no message)",
+              [this] { _popup = Popup::kMapInfo; });
+    }
+    buttonRow(y, {{"Delete", [this] { deleteSelection(); }}});
+}
+
+void Editor::drawPopup() {
+    if (_popup == Popup::kNone)
+        return;
+    // Only the popup can be clicked.
+    _nextHits.clear();
+    Canvas &c = _canvas;
+    c.fill(0, 0, _w, _h, {0, 0, 0, 150});
+    const int pw = std::min(_w - int(60 * _u), int(980 * _u));
+    const int ph = _h - int(80 * _u);
+    const int px = (_w - pw) / 2;
+    const int py = int(40 * _u);
+    c.fill(px, py, pw, ph, kBack);
+    c.frame(px, py, pw, ph, kAccent, std::max(1, int(2 * _u)));
+    const float size = 16 * _u;
+    const int pad = int(16 * _u);
+    int y = py + pad;
+    auto close = [this] {
+        _popup = Popup::kNone;
+        _typing.reset();
+        _sys.setTextInput(false);
+    };
+    auto title = [&](const std::string &t) {
+        c.text(px + pad, y, t, 24 * _u, kValue, true);
+        button(px + pw - pad - int(80 * _u), y, int(80 * _u), int(28 * _u), "Close", close);
+        y += int(40 * _u);
+    };
+    auto filterLine = [&] {
+        const std::string f = "Type to narrow the list: " + _filter + ((_now / 500) % 2 ? "_" : " ");
+        c.text(px + pad, y, f, size, kDim);
+        y += int(30 * _u);
+    };
+    // A row of a list that can be clicked.
+    auto row = [&](const std::string &left, const std::string &right, Rgba colour, std::function<void()> fn) {
+        const int h = int(26 * _u);
+        if (y + h > py + ph - pad)
+            return false;
+        const bool hot =
+            _mouseX >= float(px) && _mouseY >= float(y) && _mouseX < float(px + pw) && _mouseY < float(y + h);
+        if (hot && fn)
+            c.fill(px + pad / 2, y, pw - pad, h, kHot);
+        c.text(px + pad, y + int(4 * _u), left, size, colour);
+        if (!right.empty())
+            c.text(px + pw - pad - c.textWidth(right, size), y + int(4 * _u), right, size, kDim);
+        if (fn)
+            _nextHits.push_back({px, y, pw, h, std::move(fn), {}});
+        y += h;
+        return true;
+    };
+
+    switch (_popup) {
+    case Popup::kNone:
+        break;
+    case Popup::kTextures: {
+        title(_flatsOnly ? "Floor or ceiling texture" : "Wall texture");
+        filterLine();
+        // The kind wanted first.
+        std::vector<int> order;
+        const TextureSet &ts = _content.textures;
+        for (int pass = 0; pass < 2; ++pass)
+            for (int i = 0; i < ts.size(); ++i) {
+                const TextureUse use = ts.use(i);
+                const bool wanted = _flatsOnly ? use != TextureUse::kWall : use == TextureUse::kWall;
+                if (wanted == (pass == 0) && !ts[i].missing && matches(ts[i].name, _filter))
+                    order.push_back(i);
+            }
+        order.insert(order.begin(), kNone);
+        const int cell = int(112 * _u);
+        const int cols = std::max(1, (pw - pad * 2) / cell);
+        const int rowsShown = std::max(1, (py + ph - pad - y) / (cell + int(18 * _u)));
+        _scroll = std::min(_scroll, std::max(0, (int(order.size()) + cols - 1) / cols - rowsShown));
+        for (size_t n = size_t(_scroll * cols); n < order.size(); ++n) {
+            const int i = int(n) - _scroll * cols;
+            const int cx = px + pad + (i % cols) * cell;
+            const int cy = y + (i / cols) * (cell + int(18 * _u));
+            if (cy + cell > py + ph - pad)
+                break;
+            const int tex = order[n];
+            const bool hot = _mouseX >= float(cx) && _mouseY >= float(cy) && _mouseX < float(cx + cell) &&
+                             _mouseY < float(cy + cell + int(18 * _u));
+            c.fill(cx + 2, cy + 2, cell - 4, cell - 4, hot ? kHot : Rgba{12, 14, 18, 255});
+            if (tex != kNone)
+                c.texture(ts[tex], _content.palette, cx + int(8 * _u), cy + int(6 * _u), cell - int(16 * _u),
+                          cell - int(28 * _u), uint32_t(_now * 60 / 1000));
+            std::string name = tex == kNone ? "(none)" : ts[tex].name;
+            while (name.size() > 1 && c.textWidth(name, 13 * _u) > cell - 6)
+                name.pop_back();
+            c.centred(cx + cell / 2, cy + cell - int(20 * _u), name, 13 * _u, hot ? kValue : kText);
+            _nextHits.push_back({cx,
+                                 cy,
+                                 cell,
+                                 cell,
+                                 [this, tex, close] {
+                                     const auto fn = _onTexture;
+                                     close();
+                                     if (fn)
+                                         fn(tex);
+                                 },
+                                 {}});
+        }
+        break;
+    }
+    case Popup::kThings: {
+        title("Kind of thing");
+        filterLine();
+        std::vector<int> shown;
+        const auto &defs = _content.things.defs();
+        for (size_t i = 0; i < defs.size(); ++i) {
+            const ThingDef &d = defs[i];
+            if (d.category.empty() || d.kind == ThingKind::kProjectile || d.kind == ThingKind::kEffect)
+                continue;
+            if (matches(d.label, _filter) || matches(d.category, _filter) || matches(d.name, _filter))
+                shown.push_back(int(i));
+        }
+        // By category, keeping the catalog's order within each.
+        std::stable_sort(shown.begin(), shown.end(),
+                         [&](int a, int b) { return defs[size_t(a)].category < defs[size_t(b)].category; });
+        const int rowH = int(26 * _u);
+        const int visible = std::max(1, (py + ph - pad - y) / rowH);
+        _scroll = std::min(_scroll, std::max(0, int(shown.size()) - visible));
+        for (size_t n = size_t(_scroll); n < shown.size(); ++n) {
+            const ThingDef &d = defs[size_t(shown[n])];
+            const std::string name = d.name;
+            if (!row(d.label, d.category + "   " + d.name, kText, [this, name, close] {
+                    const auto fn = _onThing;
+                    close();
+                    if (fn)
+                        fn(name);
+                }))
+                break;
+        }
+        break;
+    }
+    case Popup::kSpecials: {
+        title("What the wall does");
+        filterLine();
+        std::vector<const LineSpecial *> shown;
+        for (const LineSpecial &s : lineSpecials())
+            if (matches(s.label, _filter) || matches(s.name, _filter))
+                shown.push_back(&s);
+        auto pick = [this, close](int id) {
+            return [this, id, close] {
+                const auto fn = _onSpecial;
+                close();
+                if (fn)
+                    fn(id);
+            };
+        };
+        row("Nothing", "", kText, pick(0));
+        const char *triggers[] = {"", "walk over once", "walk over", "use once", "use", "shoot"};
+        _scroll = std::min(_scroll, std::max(0, int(shown.size()) - 1));
+        for (size_t n = size_t(_scroll); n < shown.size(); ++n)
+            if (!row(shown[n]->label, triggers[int(shown[n]->trigger)], kText, pick(shown[n]->id)))
+                break;
+        break;
+    }
+    case Popup::kMapInfo: {
+        title("The map: " + _mapName);
+        MapInfo &info = _level.info;
+        auto text = [&](const std::string &label, std::string &value) {
+            const bool typing = _typing && _typing->label == label;
+            row(label + ":  " +
+                    (typing          ? _typing->text + "_"
+                     : value.empty() ? "(none)"
+                                     : value),
+                "", typing ? kAccent : kText, [this, label, &value] {
+                    startTyping(label, value, [this, &value](const std::string &s) {
+                        change();
+                        value = s;
+                        changed();
+                    });
+                });
+        };
+        text("Title", info.title);
+        // Music: a built-in piece, or a file of the music folder by its name.
+        std::vector<std::string> music = builtInMusic();
+        std::error_code ec;
+        for (const auto &f : std::filesystem::directory_iterator(_content.project.folder(kMusicFolder), ec))
+            if (f.is_regular_file(ec))
+                music.push_back(f.path().filename().string());
+        row("Music:  " + (info.music.empty() ? std::string("(none)") : info.music), "click for the next", kText,
+            [this, music] {
+                std::string &m = _level.info.music;
+                auto it = std::find(music.begin(), music.end(), m);
+                change();
+                m = it == music.end() || it + 1 == music.end() ? (it == music.end() ? music.front() : "") : *(it + 1);
+                changed();
+            });
+        row("Sky:  " + info.sky, "click for the next", kText, [this] {
+            const std::string skies[] = {"SKY1", "SKY2", "SKY3"};
+            int i = 0;
+            for (int n = 0; n < 3; ++n)
+                if (skies[n] == _level.info.sky)
+                    i = (n + 1) % 3;
+            change();
+            _level.info.sky = skies[i];
+            changed();
+        });
+        text("Next map", info.next);
+        text("Secret exit's map", info.secretNext);
+        const bool typingPar = _typing && _typing->label == "Par";
+        row("Par time:  " + (typingPar ? _typing->text + "_" : std::to_string(info.par) + " seconds"), "",
+            typingPar ? kAccent : kText, [this] {
+                startTyping("Par", std::to_string(_level.info.par), [this](const std::string &s) {
+                    change();
+                    _level.info.par = std::max(0, std::atoi(s.c_str()));
+                    changed();
+                });
+            });
+        y += int(10 * _u);
+        c.text(px + pad, y, "Messages, shown by terminals and message walls by their tag ('|' starts a line):", size,
+               kAccent, true);
+        y += int(28 * _u);
+        for (size_t i = 0; i < info.messages.size(); ++i) {
+            const std::string label = "Message " + std::to_string(i + 1);
+            const bool typing = _typing && _typing->label == label;
+            std::string shown = typing ? _typing->text + "_" : info.messages[i];
+            while (shown.size() > 1 && c.textWidth(label + ":  " + shown, size) > pw - pad * 2 - int(110 * _u))
+                shown.erase(typing ? 0 : shown.size() - 1, 1);
+            row(label + ":  " + shown, "", typing ? kAccent : kText, [this, i, label] {
+                startTyping(label, _level.info.messages[i], [this, i](const std::string &s) {
+                    change();
+                    if (i < _level.info.messages.size())
+                        _level.info.messages[i] = s;
+                    changed();
+                });
+            });
+            button(px + pw - pad - int(90 * _u), y - int(26 * _u), int(90 * _u), int(24 * _u), "Remove", [this, i] {
+                change();
+                _level.info.messages.erase(_level.info.messages.begin() + long(i));
+                changed();
+            });
+        }
+        button(px + pad, y + int(6 * _u), int(150 * _u), int(28 * _u), "Add a message", [this] {
+            change();
+            _level.info.messages.emplace_back("A new message.");
+            changed();
+        });
+        break;
+    }
+    case Popup::kMaps: {
+        title("The project: " + _content.project.title);
+        Project &p = _content.project;
+        auto text = [&](const std::string &label, std::string &value) {
+            const bool typing = _typing && _typing->label == label;
+            row(label + ":  " + (typing ? _typing->text + "_" : value), "", typing ? kAccent : kText,
+                [this, label, &value] {
+                    startTyping(label, value, [this, &value](const std::string &s) {
+                        value = s;
+                        if (Error e = _content.project.save())
+                            status("Couldn't save strata.ini: " + e.message);
+                    });
+                });
+        };
+        text("Title", p.title);
+        text("Author", p.author);
+        text("Version", p.version);
+        text("Description", p.description);
+        for (size_t i = 0; i < p.episodes.size(); ++i) {
+            text("Episode " + std::to_string(i + 1), p.episodes[i].title);
+            text("Episode " + std::to_string(i + 1) + " starts at", p.episodes[i].start);
+        }
+        y += int(10 * _u);
+        c.text(px + pad, y, "Maps: click one to open it", size, kAccent, true);
+        y += int(28 * _u);
+        const bool typingNew = _typing && _typing->label == "New map";
+        row("New map:  " + (typingNew ? _typing->text + "_" : std::string("click to name it")), "",
+            typingNew ? kAccent : kText, [this] {
+                startTyping("New map", "", [this](const std::string &name) {
+                    if (!validMapName(name)) {
+                        status("A map's name is letters, digits, _ and -.");
+                        return;
+                    }
+                    const auto go = [this, name] {
+                        _popup = Popup::kNone;
+                        _sys.setTextInput(false);
+                        open(name);
+                    };
+                    if (_dirty)
+                        confirm("Leave " + _mapName + " without saving its changes?", go, {});
+                    else
+                        go();
+                });
+            });
+        for (const std::string &name : p.maps()) {
+            if (!matches(name, _filter))
+                continue;
+            if (!row(name, name == _mapName ? "open now" : "", name == _mapName ? kValue : kText, [this, name] {
+                    const auto go = [this, name] {
+                        _popup = Popup::kNone;
+                        _sys.setTextInput(false);
+                        open(name);
+                    };
+                    if (_dirty)
+                        confirm("Leave " + _mapName + " without saving its changes?", go, {});
+                    else
+                        go();
+                }))
+                break;
+        }
+        break;
+    }
+    case Popup::kChecks: {
+        title(_problems.empty() ? "No problems found" : std::to_string(_problems.size()) + " problems");
+        _scroll = std::min(_scroll, std::max(0, int(_problems.size()) - 1));
+        for (size_t n = size_t(_scroll); n < _problems.size(); ++n) {
+            const Problem pr = _problems[n];
+            const bool error = pr.severity == Problem::Severity::kError;
+            if (!row((error ? "Error: " : "Warning: ") + pr.text, "", error ? kError : kWarning, [this, pr, close] {
+                    close();
+                    if (pr.where == Problem::Where::kMap)
+                        return;
+                    jumpTo(pr.at, std::max(_zoom, 1.0f));
+                    switch (pr.where) {
+                    case Problem::Where::kVertex:
+                        setMode(Mode::kVertices);
+                        break;
+                    case Problem::Where::kWall:
+                        setMode(Mode::kWalls);
+                        break;
+                    case Problem::Where::kSector:
+                        setMode(Mode::kSectors);
+                        break;
+                    case Problem::Where::kThing:
+                        setMode(Mode::kThings);
+                        break;
+                    case Problem::Where::kMap:
+                        break;
+                    }
+                    _selection = {pr.index};
+                }))
+                break;
+        }
+        break;
+    }
+    case Popup::kHelp: {
+        title("The editor's keys");
+        const char *lines[][2] = {
+            {"1 2 3 4, or V L S T", "Vertices, walls, sectors, things"},
+            {"Tab", "The 3D view, and back"},
+            {"D / R", "Draw a sector corner by corner / as a rectangle"},
+            {"Click, Shift+click, drag", "Select, add to it, move it; drag on nothing for a box"},
+            {"Double-click, Insert", "A thing (Things mode), or a vertex on a wall"},
+            {"Delete", "Delete what's selected"},
+            {"Right-drag, arrows, wheel", "Pan and zoom"},
+            {"G, [ and ]", "Snap to the grid on or off, the grid finer or coarser"},
+            {"PageUp / PageDown", "Floor up or down 8 (Alt: ceiling; Shift: by 1)"},
+            {"= and -", "Light up or down (sectors), zoom (otherwise)"},
+            {", and .", "Turn the things selected"},
+            {"F (walls), O (sectors), J", "Flip walls, make a door, make a lift"},
+            {"Ctrl+C, Ctrl+V", "Copy and paste settings (in 3D: textures)"},
+            {"Ctrl+Z, Ctrl+Y", "Undo, redo"},
+            {"Ctrl+S, Ctrl+O, H", "Save, the project and its maps, the map's settings"},
+            {"F5, F9, Shift+F9", "Checks, test from the start, test from the 3D camera"},
+            {"3D: WASD, Space, C", "Move, up, down; right-drag to look; click to pick"},
+            {"3D: PageUp/PageDown", "The floor or ceiling under the mouse up or down"},
+            {"3D: arrows, T, U", "The texture's offsets, choose it, unpeg it"},
+            {"3D: Enter", "Test from here"},
+        };
+        for (const auto &l : lines) {
+            c.text(px + pad, y, l[0], size, kValue, true);
+            c.text(px + pad + int(300 * _u), y, l[1], size, kText);
+            y += int(25 * _u);
+        }
+        break;
+    }
+    case Popup::kConfirm: {
+        y = py + ph / 2 - int(60 * _u);
+        c.centred(_w / 2, y, _confirmText, 22 * _u, kText, true);
+        y += int(60 * _u);
+        const int bw = int(140 * _u);
+        const int bh = int(34 * _u);
+        auto choice = [this](const std::function<void()> &fn) {
+            return [this, fn] {
+                _popup = Popup::kNone;
+                if (fn)
+                    fn();
+            };
+        };
+        if (_onNo) {
+            button(_w / 2 - bw * 3 / 2 - int(10 * _u), y, bw, bh, "Save", choice(_onYes));
+            button(_w / 2 - bw / 2, y, bw, bh, "Don't save", choice(_onNo));
+            button(_w / 2 + bw / 2 + int(10 * _u), y, bw, bh, "Cancel", choice({}));
+        } else {
+            button(_w / 2 - bw - int(5 * _u), y, bw, bh, "Yes", choice(_onYes));
+            button(_w / 2 + int(5 * _u), y, bw, bh, "No", choice({}));
+        }
+        break;
+    }
+    }
+}
+
+} // namespace reluva::strata

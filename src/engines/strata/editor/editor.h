@@ -1,0 +1,250 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "common/system.h"
+#include "engines/strata/app/canvas.h"
+#include "engines/strata/app/content.h"
+#include "engines/strata/editor/checks.h"
+#include "engines/strata/editor/edit_ops.h"
+#include "engines/strata/render/renderer.h"
+#include "engines/strata/world/level.h"
+
+#include <functional>
+#include <optional>
+#include <set>
+#include <string>
+#include <vector>
+
+namespace reluva::strata {
+
+/**
+ * Strata's level editor: a map from above on a grid, its vertices,
+ * walls, sectors and things picked and changed there or in a 3D view of
+ * it, with their settings in a panel at the side, undo, checks and test
+ * play (docs/engines/strata/systems/editor.md).
+ */
+class Editor {
+public:
+    /** What the editor wants of the engine. */
+    enum class Request { kNone, kTestPlay, kGame, kQuit };
+
+    Editor(System &sys, Content &content, Canvas &canvas);
+
+    /** Opens a map of the project by name, or starts it new if there's no such map yet. */
+    void open(const std::string &name);
+    /** Whether a map is open. */
+    bool hasMap() const { return !_mapName.empty(); }
+
+    void event(const Event &e);
+    void update(uint64_t millis);
+    void draw(Surface &screen);
+
+    Request request() const { return _request; }
+    void clearRequest() { _request = Request::kNone; }
+    /** Back from test play: the mouse as the editor has it. */
+    void resume();
+
+    /** The map for test play, its name, where to start it (from the 3D view's camera, or its start) and the skill. */
+    ///@{
+    const Level &level() const { return _level; }
+    const std::string &mapName() const { return _mapName; }
+    std::optional<Camera> testFrom() const { return _testFrom; }
+    int testSkill() const { return _testSkill; }
+    ///@}
+    /** Whether the map has changes not saved. */
+    bool unsaved() const { return _dirty; }
+
+    /** Saves the map to the project's maps folder. */
+    Error save();
+
+private:
+    enum class Mode { kVertices, kWalls, kSectors, kThings };
+    enum class Tool { kSelect, kPolygon, kRectangle };
+    enum class Popup { kNone, kTextures, kThings, kSpecials, kMapInfo, kMaps, kChecks, kHelp, kConfirm };
+
+    // A place on screen that does something when clicked, found again from the last frame drawn.
+    struct Hit {
+        int x;
+        int y;
+        int w;
+        int h;
+        std::function<void()> click;
+        std::function<void(int)> wheel;
+    };
+    // A line being typed into: a field of the panel or a popup.
+    struct Typing {
+        std::string label;
+        std::string text;
+        std::function<void(const std::string &)> apply;
+    };
+    struct Drag {
+        bool active = false;
+        bool moved = false;
+        bool box = false; // a box being drawn to select what's in it
+        Vec2 start;       // where it began, in the map
+        Vec2 now;
+        std::vector<int> vertices; // moved with it, and where each was
+        std::vector<Vec2> vertexFrom;
+        std::vector<int> things;
+        std::vector<Vec2> thingFrom;
+    };
+
+    // editor.cpp: the map, changes, undo.
+    void loadDefaults();
+    void change();  // before a change: what undo goes back to
+    void changed(); // after one: rebuilt, unsaved
+    void undo();
+    void redo();
+    void setMode(Mode m);
+    void select(int index, bool add);
+    void clearSelection();
+    void status(const std::string &text);
+    void deleteSelection();
+    void insertAtCursor();
+    void finishPolygon();
+    void runChecks();
+    void jumpTo(Vec2 at, float zoomTo = 0);
+    void testPlay(bool fromCamera);
+    void leave(Request then);
+    edit::SectorStyle styleAt(Vec2 p) const;
+    void copyProperties();
+    void pasteProperties();
+
+    // editor_input.cpp: the mouse and the keys.
+    void mouseDown(const Event &e);
+    void mouseUp(const Event &e);
+    void mouseMove(const Event &e);
+    void keyDown(const Event &e);
+    void key3D(const Event &e);
+    void popupKey(const Event &e);
+    Vec2 toMap(float sx, float sy) const;
+    Vec2 toScreen(Vec2 p) const;
+    Vec2 snapped(Vec2 p) const;
+    int nearestVertex(Vec2 p, float pixels) const;
+    int nearestWall(Vec2 p, float pixels) const;
+    int nearestThing(Vec2 p, float pixels) const;
+    int hovered() const;
+    void boxSelect(Vec2 a, Vec2 b, bool add);
+    void startDrag(Vec2 at);
+    bool inMapView(int x, int y) const;
+    void move3D(float dt);
+
+    // editor_panel.cpp: the toolbar, the panel and the popups.
+    void drawToolbar();
+    void drawPanel();
+    void drawStatus();
+    void drawPopup();
+    void panelVertex(int &y);
+    void panelWalls(int &y);
+    void panelSectors(int &y);
+    void panelThings(int &y);
+    void panelMap(int &y);
+    void heading(int &y, const std::string &text);
+    void field(int &y, const std::string &label, const std::string &value, std::function<void()> click,
+               std::function<void(int)> wheel = {});
+    void textField(int &y, const std::string &label, const std::string &value,
+                   const std::function<void(const std::string &)> &apply, std::function<void(int)> wheel = {});
+    void toggle(int &y, const std::string &label, bool on, std::function<void()> flip);
+    void buttonRow(int &y, const std::vector<std::pair<std::string, std::function<void()>>> &buttons);
+    bool button(int x, int y, int w, int h, const std::string &label, std::function<void()> click, bool on = false);
+    void chooseTexture(std::function<void(int)> then, bool flats);
+    void chooseThing(std::function<void(const std::string &)> then);
+    void chooseSpecial(std::function<void(int)> then);
+    void confirm(const std::string &text, std::function<void()> yes, std::function<void()> no);
+    void startTyping(const std::string &label, const std::string &text, std::function<void(const std::string &)> apply);
+
+    // editor_draw.cpp: the map from above, and in 3D.
+    void drawMap();
+    void draw3D();
+    void drawGrid();
+    void drawThing(const Thing &t, bool selected, bool hover);
+
+    // The layout, set as each frame is drawn: the screen's size, its height over 800, and the parts' sizes.
+    int _w = 1280;
+    int _h = 800;
+    float _u = 1;
+    int _toolbarH = 40;
+    int _panelW = 340;
+    int _statusH = 28;
+
+    System &_sys;
+    Content &_content;
+    Canvas &_canvas;
+    Renderer _renderer;
+    Frame _frame;
+    Request _request = Request::kNone;
+
+    Level _level;
+    std::string _mapName;
+    bool _dirty = false;
+    std::vector<Level> _undo;
+    std::vector<Level> _redo;
+
+    Mode _mode = Mode::kSectors;
+    Tool _tool = Tool::kSelect;
+    bool _3d = false;
+    std::set<int> _selection;
+    std::vector<Vec2> _polygon; // the corners of the sector being drawn
+    Drag _drag;
+    bool _panning = false;
+    float _panFromX = 0;
+    float _panFromY = 0;
+    Vec2 _panFromCentre;
+
+    // The view from above: the map point at the middle of the map area, and screen pixels a map unit.
+    Vec2 _centre;
+    float _zoom = 0.5f;
+    int _grid = 32;
+    bool _snap = true;
+    float _mouseX = 0;
+    float _mouseY = 0;
+    Vec2 _cursor; // the mouse in the map
+
+    // The 3D view.
+    Camera _camera;
+    bool _looking = false; // the right button held, turning the view
+    Pick _pick;            // what's under the mouse
+    Pick _picked;          // what was clicked
+    bool _keys3D[6] = {};  // forward, back, left, right, up, down
+    uint64_t _lastMillis = 0;
+
+    // Settings new things are made with, and what Copy took.
+    edit::SectorStyle _style;
+    std::string _thingType = "grunt";
+    struct Clipboard {
+        bool sector = false;
+        Sector sectorValue;
+        bool wall = false;
+        Wall wallValue;
+        bool thing = false;
+        Thing thingValue;
+        int texture = kNone;
+    } _clip;
+
+    std::vector<Problem> _problems;
+    std::string _status;
+    uint64_t _statusUntil = 0;
+    uint64_t _now = 0;
+
+    std::vector<Hit> _hits;     // from the last frame
+    std::vector<Hit> _nextHits; // being made by this one
+    std::optional<Typing> _typing;
+    Popup _popup = Popup::kNone;
+    std::string _filter; // typed to narrow a popup's list
+    int _scroll = 0;     // a popup's or the panel's list, scrolled
+    bool _flatsOnly = false;
+    std::function<void(int)> _onTexture;
+    std::function<void(const std::string &)> _onThing;
+    std::function<void(int)> _onSpecial;
+    std::string _confirmText;
+    std::function<void()> _onYes;
+    std::function<void()> _onNo;
+    std::string _newMapName;
+
+    std::optional<Camera> _testFrom;
+    int _testSkill = 2;
+};
+
+} // namespace reluva::strata

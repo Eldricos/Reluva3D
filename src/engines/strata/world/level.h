@@ -1,0 +1,186 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "engines/strata/world/geometry.h"
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace reluva::strata {
+
+/** No sector, texture, special or thing: the index used where there's none. */
+constexpr int kNone = -1;
+
+/** Bits of Wall::flags. */
+namespace wallflag {
+constexpr uint32_t kImpassable = 1 << 0;    // nothing passes, even through an opening
+constexpr uint32_t kBlockMonsters = 1 << 1; // monsters don't pass; the player does
+constexpr uint32_t kBlockSound = 1 << 2;    // a shot heard beyond it doesn't wake monsters there
+constexpr uint32_t kUpperUnpegged = 1 << 3; // the upper texture hangs from the higher ceiling, not the lower
+constexpr uint32_t kLowerUnpegged = 1 << 4; // the lower texture starts at this side's ceiling, not the step
+constexpr uint32_t kSecret = 1 << 5;        // drawn on the automap as a plain wall, hiding a door
+constexpr uint32_t kHidden = 1 << 6;        // never drawn on the automap
+constexpr uint32_t kMapped = 1 << 7;        // seen by the player: on the automap (kept in saves, not in maps)
+constexpr uint32_t kSaved = kImpassable | kBlockMonsters | kBlockSound | kUpperUnpegged | kLowerUnpegged | kSecret |
+                            kHidden; // the flags a map file keeps
+} // namespace wallflag
+
+/** Bits of Sector::flags. */
+namespace sectorflag {
+constexpr uint32_t kSecret = 1 << 0;      // entering it counts as finding a secret
+constexpr uint32_t kSecretFound = 1 << 1; // found already (kept in saves, not in maps)
+} // namespace sectorflag
+
+/** Bits of Thing::flags: which skills it's there at, and how it waits. */
+namespace thingflag {
+constexpr uint32_t kEasy = 1 << 0;   // the two easiest skills
+constexpr uint32_t kMedium = 1 << 1; // the middle one
+constexpr uint32_t kHard = 1 << 2;   // the two hardest
+constexpr uint32_t kAmbush = 1 << 3; // a monster waits until it sees the player, deaf to shots
+constexpr uint32_t kAllSkills = kEasy | kMedium | kHard;
+} // namespace thingflag
+
+/** How a sector's light changes by itself. */
+enum class LightFx { kNone, kFlicker, kStrobe, kStrobeSlow, kGlow, kCount };
+
+/** The textures on one side of a wall: kNone where there's none. */
+struct Side {
+    int upper = kNone;  // above an opening, where the other side's ceiling is lower
+    int middle = kNone; // a solid wall's; on an opening, a see-through grate or window
+    int lower = kNone;  // below an opening, where the other side's floor is higher
+    float offsetX = 0;  // texels
+    float offsetY = 0;  // texels
+};
+
+/**
+ * A wall from `v1` to `v2`. Its front sector is on the left, looking from
+ * v1 to v2 (so a sector drawn counter-clockwise has its walls' fronts
+ * inside); a wall with a back sector too is an opening between the two.
+ */
+struct Wall {
+    int v1 = 0;
+    int v2 = 0;
+    int front = kNone;
+    int back = kNone;
+    Side frontSide;
+    Side backSide;
+    uint32_t flags = 0; // wallflag bits
+    int special = 0;    // a LineSpecial's id (specials.h), 0 for none
+    int tag = 0;        // the sectors (or, for some specials, things) it acts on
+
+    /** Whether it's an opening between two sectors rather than a solid wall. */
+    bool twoSided() const { return back != kNone; }
+    /** The side facing `sector` (the front's if it faces neither). */
+    ///@{
+    Side &sideFacing(int sector) { return sector == back && back != front ? backSide : frontSide; }
+    const Side &sideFacing(int sector) const { return sector == back && back != front ? backSide : frontSide; }
+    ///@}
+    /** The sector on the other side from `sector`, kNone for a solid wall. */
+    int other(int sector) const { return sector == front ? back : front; }
+};
+
+/** An area of the map with one floor and one ceiling. */
+struct Sector {
+    float floorZ = 0;
+    float ceilZ = 128;
+    int floorTex = kNone;
+    int ceilTex = kNone; // the sky texture makes it open to the sky
+    int light = 192;     // 0 (black) to 255 (as bright as the texture)
+    LightFx lightFx = LightFx::kNone;
+    int damage = 0;     // health a second lost standing on its floor (without a suit)
+    uint32_t flags = 0; // sectorflag bits
+    int tag = 0;
+
+    // Worked out by Level::rebuild().
+    std::vector<int> walls; // every wall with it on either side
+    Box bounds;
+};
+
+/** Something placed on the map: where the player starts, a monster, an item. */
+struct Thing {
+    std::string type; // a ThingDef's name (things.h)
+    Vec2 pos;
+    float angle = 0;                        // degrees, 0 east, counter-clockwise
+    uint32_t flags = thingflag::kAllSkills; // thingflag bits
+    int tag = 0;                            // a teleport destination's, or a terminal's message
+};
+
+/** The facts about a map beside its shapes. */
+struct MapInfo {
+    std::string title;                 // shown as it starts and in the intermission
+    std::string music;                 // a file of the project's music/ folder, or empty for silence
+    std::string sky = "SKY1";          // the texture shown wherever a ceiling is the sky
+    std::string next;                  // the map after this one's exit; empty: the episode ends
+    std::string secretNext;            // where a secret exit goes
+    int par = 0;                       // seconds, for the intermission; 0 for none
+    std::vector<std::string> messages; // shown by terminals and message walls, by tag from 1
+};
+
+/**
+ * A map's shapes and contents: vertices, walls, sectors and things, with
+ * what's worked out from them for drawing and moving (rebuild()). The
+ * editor changes it, and play changes its sectors' heights and lights.
+ */
+class Level {
+public:
+    MapInfo info;
+    std::vector<Vec2> vertices;
+    std::vector<Wall> walls;
+    std::vector<Sector> sectors;
+    std::vector<Thing> things;
+
+    /**
+     * Works out each sector's walls and bounds, and the grid of walls used
+     * to find what's near a point. Call after changing any shape.
+     */
+    void rebuild();
+
+    /** The vertices of a wall. */
+    ///@{
+    Vec2 start(const Wall &w) const { return vertices[size_t(w.v1)]; }
+    Vec2 end(const Wall &w) const { return vertices[size_t(w.v2)]; }
+    ///@}
+
+    /** Whether `p` is inside sector `s` (by every wall it has, so holes in it are outside). */
+    bool insideSector(int s, Vec2 p) const;
+    /**
+     * The sector `p` is in: `hint` first, then its neighbours, then every
+     * sector. kNone when it's in none (outside the map, or in a pillar).
+     */
+    int sectorAt(Vec2 p, int hint = kNone) const;
+
+    /** The walls whose grid cells overlap the box around `p`, `radius` out; each once. */
+    void wallsNear(Vec2 p, float radius, std::vector<int> &out) const;
+
+    /** The walls whose grid cells the segment from `a` to `b` passes through; each once. */
+    void wallsAlong(Vec2 a, Vec2 b, std::vector<int> &out) const;
+    /** The box around every vertex. */
+    const Box &bounds() const { return _bounds; }
+
+    /** The lowest and highest floor and ceiling next to sector `s`, through its openings; its own if none. */
+    ///@{
+    float lowestNeighbourFloor(int s) const;
+    float highestNeighbourFloor(int s) const;
+    float nextHigherNeighbourFloor(int s) const;
+    float lowestNeighbourCeiling(int s) const;
+    float highestNeighbourCeiling(int s) const;
+    int brightestNeighbourLight(int s) const;
+    int darkestNeighbourLight(int s) const;
+    ///@}
+
+private:
+    static constexpr float kCell = 128; // the wall grid's cells, in map units
+
+    Box _bounds;
+    Vec2 _gridOrigin;
+    int _gridW = 0;
+    int _gridH = 0;
+    std::vector<std::vector<int>> _grid;
+    mutable std::vector<uint32_t> _seen; // for wallsNear's de-duplication
+    mutable uint32_t _seenStamp = 0;
+};
+
+} // namespace reluva::strata

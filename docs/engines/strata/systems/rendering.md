@@ -1,0 +1,82 @@
+# Strata: the 3D view
+
+> **Status:** done · **Code:** `src/engines/strata/render/renderer.cpp` · **Checked against:** pictures drawn by the tools · **Confidence:** from the code unless marked
+
+## Overview
+
+The view is drawn in software, a column of pixels at a time, in 256
+colours: walls of any length at any angle, floors and ceilings at any
+height in each sector, a sky, see-through grates, and sprites for
+monsters and items, all darker with distance and in dim sectors. Walls
+always stand upright; looking up and down moves the horizon.
+
+## How it works
+
+### Columns
+
+For each column of the picture, a ray goes from the eye across the map.
+In the sector the eye is in, the nearest wall the ray leaves by is found
+(so a sector needn't be convex). A solid wall is drawn from the
+column's top window to its bottom window and ends the column. An
+opening draws what of the next sector's ceiling and floor is lower and
+higher than this one's, as the upper and lower parts of the wall, then
+narrows the column's window to the opening, and the ray goes on into the
+next sector. Between walls, the column's spans of ceiling and floor are
+drawn down to and up from them. Up to 256 sectors are crossed in a
+column.
+
+### Floors, ceilings and the sky
+
+A floor or ceiling pixel's distance follows from its row and the plane's
+height; its texel is the map point there, a texel a unit, so a floor's
+texture lines up across sectors whatever their shapes. A ceiling of `SKY` shows the
+map's sky instead: a picture wrapped once around the view, moving with
+the view's angle, not its place.
+
+### See-through walls and sprites
+
+A middle texture on an opening (bars, a grate) and every sprite are
+drawn after the walls, farthest first, each pixel only where it's nearer
+than what's there. A sprite is scaled by its distance, stands on its
+thing's floor (or hangs from the ceiling), and is lit by its sector,
+unless it glows: a frame whose colours are all in the palette's last 16
+is drawn at full light, as are flashes and explosions.
+
+### Light
+
+The palette has 15 colour ramps of 16 shades and 16 glowing colours
+([content.md](content.md#the-palette)). 32 light levels are tables from
+each colour to its darker shade. A pixel's level is its sector's light
+(0 to 255), a quarter brighter close by and falling with distance, to
+half that at 1,400 units.
+Walls running north and south are drawn a little darker than those
+running east and west, so corners show. Sectors' lights can flicker,
+strobe or glow ([gameplay.md](gameplay.md#sectors)).
+
+### Looking up and down
+
+The view's pitch moves the horizon up or down the picture, up to 45% of
+its height either way, so that verticals stay vertical.
+
+### Picking
+
+For the editor's 3D view, the renderer can keep what each pixel shows
+(which wall and which part of it, which floor, ceiling or thing), so a
+click selects it ([editor.md](editor.md#the-3d-view)).
+
+## In Reluva
+
+`Renderer` (`src/engines/strata/render/renderer.cpp`) draws into a
+`Frame` of palette indices; the game turns it into the window's colours
+at its *Detail* (640 by 400, 320 by 200 or the whole window), with the
+palette's tints for damage, pickups, the hazard suit and the shield.
+`reluva-tool strata render` draws a map's view to a PNG.
+
+## Sources and checks
+
+- **Where the facts come from:** Strata's own code. The method (rays
+  through the openings between sectors, a column at a time) is a
+  textbook one, written anew for this engine.
+- **How it was checked:** by looking at pictures from
+  `reluva-tool strata render` and `reluva-tool strata tour`, of every
+  demo map ([TESTING.md](../TESTING.md#last-checked)).
