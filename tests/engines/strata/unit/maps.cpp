@@ -413,6 +413,8 @@ Level separateRooms(const Kit &k, int n) {
 // A map of 45,000 walls dragged whole a step, and a copy of it pasted beside it and into the gaps between its
 // rooms, opening onto each, are each joined at once: wall by wall, they would take a minute.
 void testJoinBigMap(const std::filesystem::path &) {
+    // Each takes about 0.1 s in a release build, and up to 1 s with the address and undefined-behaviour checks.
+    const auto limit = std::chrono::seconds(3);
     Kit k;
     std::string error;
     const int n = 106;
@@ -431,17 +433,17 @@ void testJoinBigMap(const std::filesystem::path &) {
     const auto took = [](auto start) { return std::chrono::steady_clock::now() - start; };
     auto start = std::chrono::steady_clock::now();
     CHECK(!edit::joinMoved(level, moved).any());
-    CHECK(took(start) < std::chrono::seconds(1));
+    CHECK(took(start) < limit);
 
     start = std::chrono::steady_clock::now();
     CHECK(edit::pasteSectors(level, copy, {float(n * 128 + 512), 0}, k.things, error).size() == size_t(n * n));
-    CHECK(took(start) < std::chrono::seconds(1));
+    CHECK(took(start) < limit);
 
     Level gaps = separateRooms(k, n);
     edit::Joined joined;
     start = std::chrono::steady_clock::now();
     CHECK(edit::pasteSectors(gaps, copy, {64, 0}, k.things, error, &joined).size() == size_t(n * n));
-    CHECK(took(start) < std::chrono::seconds(1));
+    CHECK(took(start) < limit);
     CHECK(joined.openings == n * (2 * n - 1) && countTwoSided(gaps) == joined.openings);
 }
 
