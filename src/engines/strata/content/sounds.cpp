@@ -10,9 +10,11 @@
 #include "audio/decode.h"
 #include "common/fs.h"
 #include "common/maths.h"
+#include "common/text.h"
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <fstream>
 #include <iterator>
 
@@ -21,6 +23,8 @@ namespace reluva::strata {
 namespace {
 
 constexpr int kRate = 22050;
+// What a sound file may be, in the order one is looked for.
+constexpr const char *kExtensions[] = {".wav", ".ogg", ".flac", ".mp3", ".voc"};
 constexpr float kTwoPi = 6.2831853f;
 
 enum class Wave { kSine, kSquare, kSaw, kTriangle };
@@ -394,17 +398,47 @@ std::shared_ptr<audio::Sound> make(Sound s) {
 } // namespace
 
 SoundBank::SoundBank() {
-    for (size_t i = 0; i < _sounds.size(); ++i)
-        _sounds[i] = make(Sound(i));
+    for (size_t i = 0; i < size_t(Sound::kCount); ++i) {
+        _sounds.push_back(make(Sound(i)));
+        _names.emplace_back(soundName(Sound(i)));
+    }
+}
+
+std::vector<std::string> soundNames(const std::filesystem::path &dir) {
+    std::vector<std::string> names;
+    for (size_t i = 0; i < size_t(Sound::kCount); ++i)
+        names.emplace_back(soundName(Sound(i)));
+    std::vector<std::string> added;
+    std::error_code ec;
+    for (std::filesystem::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
+        if (!it->is_regular_file(ec))
+            continue;
+        const std::string ext = text::toLower(it->path().extension().string());
+        if (std::find(std::begin(kExtensions), std::end(kExtensions), ext) == std::end(kExtensions))
+            continue;
+        const std::string name = text::toLower(it->path().stem().string());
+        if (!name.empty() && std::find(names.begin(), names.end(), name) == names.end() &&
+            std::find(added.begin(), added.end(), name) == added.end())
+            added.push_back(name);
+    }
+    // Sorted, as a folder's listing comes in no order: a sound's number mustn't hang on the system.
+    std::stable_sort(added.begin(), added.end());
+    const size_t room = size_t(UINT16_MAX) - names.size();
+    if (added.size() > room)
+        added.resize(room);
+    names.insert(names.end(), added.begin(), added.end());
+    return names;
 }
 
 void SoundBank::loadFolder(const std::filesystem::path &dir, std::vector<std::string> &warnings) {
     std::error_code ec;
     if (!std::filesystem::is_directory(dir, ec))
         return;
-    for (size_t i = 1; i < _sounds.size(); ++i) {
-        for (const char *ext : {".wav", ".ogg", ".flac", ".mp3", ".voc"}) {
-            const auto found = fs::findFile(dir, std::string(soundName(Sound(i))) + ext);
+    _names = soundNames(dir);
+    _sounds.resize(_names.size(), _sounds[0]);
+    for (size_t i = 1; i < _names.size(); ++i) {
+        for (const char *ext : kExtensions) {
+            const auto found = fs::findFile(dir, _names[i] + ext);
             if (!found)
                 continue;
             const std::filesystem::path &file = *found;

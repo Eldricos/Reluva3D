@@ -41,8 +41,11 @@ struct State {
     bool bright; // drawn at full brightness
 };
 
-/** Every sound the game makes. */
-enum class Sound : uint8_t {
+/**
+ * Every sound the game makes: Strata's own, then from kCount on a
+ * project's new ones, numbered as the SoundBank names them.
+ */
+enum class Sound : uint16_t {
     kNone,
     kPistol,
     kShotgun,
@@ -86,7 +89,7 @@ enum class Sound : uint8_t {
     kCount
 };
 
-/** A sound's name, for a project's sounds/ folder (pistol.wav) and the docs. */
+/** A built-in sound's name, for a project's sounds/ folder (pistol.wav) and the docs; "" for kNone. */
 const char *soundName(Sound s);
 
 /** What a pickup gives. */
@@ -203,10 +206,13 @@ public:
     /**
      * Applies a things.ini: [name] sections, each changing a thing's
      * health, speed, radius, height, damage and the like.
+     * @param sounds Every sound's name by its number (SoundBank::names()),
+     *     for the settings that name one; empty for Strata's own only.
      * @return Lines about what couldn't be used, each naming the file and
      *     its line, empty when all was.
      */
-    std::vector<std::string> applyOverrides(const std::filesystem::path &file);
+    std::vector<std::string> applyOverrides(const std::filesystem::path &file,
+                                            const std::vector<std::string> &sounds = {});
 
     /** The kinds of thing, and their states. */
     ///@{

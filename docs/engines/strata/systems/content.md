@@ -68,6 +68,15 @@ FLAC, MP3 or VOC in `sounds/` named as one replaces it:
 `beast_die`, `brute_sight`, `brute_die`, `active`, `claw`, `bolt`,
 `splash`, `message`, `menu`, `menu_choose`.
 
+A sound file named as none of these is a new sound, named after its file
+in lower case (`Growl.wav` is `growl`), for `things.ini` to give a thing
+or a weapon ([things.md](../formats/things.md)). The new sounds are
+numbered after Strata's own, in their names' order, so that the number
+doesn't depend on the order the system lists the folder in; two files
+of one name (`growl.wav`, `growl.ogg`) are one sound, the first of WAV,
+OGG, FLAC, MP3 and VOC there is. A file that can't be read is left out
+with a warning; a new sound of its is silent.
+
 A sound is heard from where it's made: quieter with distance, from
 160 units to silence at 1,800, and to the left or right by its
 direction. A monster's new cry cuts off its last.

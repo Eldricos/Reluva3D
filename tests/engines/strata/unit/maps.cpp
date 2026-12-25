@@ -6,6 +6,7 @@
 // things.ini and strata.ini read, checked and written back.
 
 #include "engines/strata/content/palette.h"
+#include "engines/strata/content/sounds.h"
 #include "engines/strata/content/textures.h"
 #include "engines/strata/editor/checks.h"
 #include "engines/strata/editor/edit_ops.h"
@@ -294,6 +295,70 @@ void testWeaponsIni(const std::filesystem::path &tmp) {
     CHECK(w.damageMin == pistol.damageMin && w.damageMax == pistol.damageMax);
 }
 
+// A WAV of `samples` 16-bit samples of silence, at 22050 a second.
+std::string wav(uint32_t samples) {
+    std::string w(44 + samples * 2, '\0');
+    const auto le = [&](size_t at, uint32_t v, int bytes) {
+        for (int i = 0; i < bytes; ++i)
+            w[at + size_t(i)] = char((v >> (8 * i)) & 0xff);
+    };
+    w.replace(0, 4, "RIFF");
+    le(4, uint32_t(w.size()) - 8, 4);
+    w.replace(8, 8, "WAVEfmt ");
+    le(16, 16, 4);
+    le(20, 1, 2); // PCM
+    le(22, 1, 2); // mono
+    le(24, 22050, 4);
+    le(28, 44100, 4);
+    le(32, 2, 2);
+    le(34, 16, 2);
+    w.replace(36, 4, "data");
+    le(40, samples * 2, 4);
+    return w;
+}
+
+// A sound file named as none of Strata's is a new sound, which things.ini gives a thing or a weapon by name.
+void testSoundsByName(const std::filesystem::path &tmp) {
+    const auto dir = tmp / "sounds";
+    std::filesystem::create_directories(dir);
+    write(dir / "Growl.wav", wav(300));
+    write(dir / "pistol.wav", wav(200));
+    write(dir / "zap.ogg", "not a sound");
+    write(dir / "notes.txt", "not a sound either");
+    SoundBank bank;
+    std::vector<std::string> warnings;
+    bank.loadFolder(dir, warnings);
+    const std::vector<std::string> &names = bank.names();
+    const size_t first = size_t(Sound::kCount);
+    CHECK(names.size() == first + 2);
+    CHECK(names.size() > first + 1 && names[first] == "growl" && names[first + 1] == "zap");
+    CHECK(names == soundNames(dir));
+    CHECK(warnings.size() == 1); // zap.ogg can't be read: a new sound, silent
+    const Sound growl = Sound(first);
+    const Sound zap = Sound(first + 1);
+    CHECK(bank.get(growl)->samples.size() == 300);
+    CHECK(bank.get(Sound::kPistol)->samples.size() == 200);
+    CHECK(bank.get(zap) == bank.get(Sound::kNone));
+    CHECK(bank.get(Sound(first + 2)) == bank.get(Sound::kNone));
+
+    write(tmp / "things.ini", "[grunt]\nsight_sound=GROWL\npain_sound=-\ndeath_sound=no_such_sound\n"
+                              "loud_sound=pistol\n[weapon:pistol]\nsound=zap\n");
+    ThingCatalog things;
+    const ThingDef before = things[things.find("grunt")];
+    const auto problems = things.applyOverrides(tmp / "things.ini", names);
+    const ThingDef &grunt = things[things.find("grunt")];
+    CHECK(grunt.sightSound == growl);
+    CHECK(grunt.painSound == Sound::kNone);
+    CHECK(grunt.deathSound == before.deathSound);
+    CHECK(things.weapon(kPistol).sound == zap);
+    CHECK(problems.size() == 2);
+    CHECK(warned(problems, "things.ini line 4: [grunt] death_sound: no sound called no_such_sound"));
+    CHECK(warned(problems, "things.ini line 5: [grunt] loud_sound: no such setting"));
+    // Without the project's names, only Strata's own sounds are known.
+    ThingCatalog plain;
+    CHECK(plain.applyOverrides(tmp / "things.ini").size() == 4);
+}
+
 // strata.ini: a lone episode's own title and keys Strata doesn't know survive a save, and a start
 // no map can have is refused.
 void testProjectFile(const std::filesystem::path &tmp) {
@@ -464,6 +529,7 @@ static const reluva::test::Suite
                {"drag to the edge", [](const std::filesystem::path &tmp) { testDragToEdge(tmp); }},
                {"many walls", [](const std::filesystem::path &tmp) { testManyWalls(tmp); }},
                {"remove message", [](const std::filesystem::path &tmp) { testRemoveMessage(tmp); }},
+               {"sounds by name", [](const std::filesystem::path &tmp) { testSoundsByName(tmp); }},
                {"weapons in things.ini", [](const std::filesystem::path &tmp) { testWeaponsIni(tmp); }},
                {"things.ini", [](const std::filesystem::path &tmp) { testThingsIni(tmp); }},
                {"project file", [](const std::filesystem::path &tmp) { testProjectFile(tmp); }},

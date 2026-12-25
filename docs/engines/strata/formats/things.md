@@ -44,6 +44,8 @@ stays as it is:
 | `melee_min`, `melee_max` | A close attack's damage | 0 to 10000, the least no more than the most |
 | `splash` | A projectile's or barrel's splash radius | 0 to 1024 |
 | `amount` | What an item gives: health, armour, ammunition, or a powerup's ticks | 0 to 1000000 |
+| `sight_sound`, `pain_sound`, `death_sound` | A monster's sound as it wakes, as it flinches, and as it dies (a projectile's as it bursts, a barrel's as it explodes); `-` for none | A sound's name ([content.md](../systems/content.md#sounds)), in any case |
+| `active_sound`, `attack_sound` | A monster's sound now and then as it hunts, and as it strikes or shoots (one firing projectiles is heard by its projectile's, which is heard as it's fired); `-` for none | A sound's name |
 
 ```ini
 [grunt]
@@ -108,7 +110,8 @@ section, `key=value` sets something in it, and lines starting `#` or `;`
 are comments. A section named twice is read as one. A section naming no
 thing, a key that isn't one, a value that isn't a number where one is
 wanted or is out of its range, a `drop` or `projectile` naming no such
-thing, a setting before any section, and a line that is neither, is left
+thing, a sound no file or built-in sound has, a setting before any
+section, and a line that is neither, is left
 out with a warning naming the file and the line (`things.ini line 4:
 [grunt] damage_min: 1e20 is outside 0 to 10000`); so are both ends of a
 damage range whose least is more than its most. The warnings are counted

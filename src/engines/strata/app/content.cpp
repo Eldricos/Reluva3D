@@ -13,7 +13,7 @@ void Content::load(const Project &p) {
     const std::filesystem::path thingsFile = p.dir / kThingsFile;
     std::error_code ec;
     if (std::filesystem::is_regular_file(thingsFile, ec))
-        for (std::string &w : things.applyOverrides(thingsFile))
+        for (std::string &w : things.applyOverrides(thingsFile, sounds.names()))
             warnings.push_back(std::move(w));
 }
 

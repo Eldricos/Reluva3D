@@ -220,15 +220,48 @@ private:
     std::vector<std::string> &_warnings;
 };
 
+// What a section's settings are read against, and where what's wrong with them goes.
+struct Reading {
+    const ThingCatalog &catalog;
+    std::string file; // its name
+    std::vector<std::string> sounds;
+    std::vector<std::string> &warnings;
+};
+
+// A sound by its name, in any case; kNone's empty name isn't one.
+bool soundNamed(const Reading &r, std::string_view value, Sound &sound) {
+    const std::string name = text::toLower(value);
+    for (size_t i = 1; i < r.sounds.size(); ++i)
+        if (name == r.sounds[i]) {
+            sound = Sound(i);
+            return true;
+        }
+    return false;
+}
+
+// A frame's name as the sprites have it: in capitals, of letters, digits and '_' (a picture's file name).
+bool frameNamed(std::string_view value, std::string &frame) {
+    std::string name = text::toUpper(value);
+    if (name.empty() || !std::all_of(name.begin(), name.end(), [](char c) {
+            return (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_';
+        }))
+        return false;
+    frame = std::move(name);
+    return true;
+}
+
+constexpr std::array kAmmoNames = {"bullets", "shells", "cells", "rockets"};
+static_assert(kAmmoNames.size() == size_t(kAmmoTypes));
+
 // A section's settings for a thing that's there: Strata's own, or one made by an earlier section.
-void applyThing(const ThingCatalog &catalog, ThingDef &d, const std::string &fileName, const IniSection &section,
-                std::vector<std::string> &warnings) {
+void applyThing(const Reading &r, ThingDef &d, const IniSection &section) {
+    const ThingCatalog &catalog = r.catalog;
     const ThingDef before = d;
     // Where each range's ends were last set, for a warning about the pair.
     int damageLine = section.line;
     int meleeLine = section.line;
     for (const IniValue &v : section.values) {
-        Setting set(v, fileName, section.name, warnings);
+        Setting set(v, r.file, section.name, r.warnings);
         const std::string &key = v.key;
         const std::string &value = v.value;
         if (key == "damage_min" || key == "damage_max")
@@ -252,6 +285,19 @@ void applyThing(const ThingCatalog &catalog, ThingDef &d, const std::string &fil
                 d.projectile = value;
             else
                 set.warn(value + " isn't a projectile");
+        } else if (key.size() > 6 && key.compare(key.size() - 6, 6, "_sound") == 0) {
+            Sound *sound = key == "sight_sound"    ? &d.sightSound
+                           : key == "pain_sound"   ? &d.painSound
+                           : key == "death_sound"  ? &d.deathSound
+                           : key == "active_sound" ? &d.activeSound
+                           : key == "attack_sound" ? &d.attackSound
+                                                   : nullptr;
+            if (!sound)
+                set.warn("no such setting");
+            else if (value == "-")
+                *sound = Sound::kNone;
+            else if (!soundNamed(r, value, *sound))
+                set.warn("no sound called " + value);
         } else if (key == "health") {
             set.toInt(d.health, 1, 1000000);
         } else if (key == "speed") {
@@ -282,48 +328,24 @@ void applyThing(const ThingCatalog &catalog, ThingDef &d, const std::string &fil
     }
     // A range the wrong way round would draw nonsense: both ends stay as they were.
     if (d.damageMin > d.damageMax) {
-        Setting({"damage_min", "", damageLine}, fileName, section.name, warnings).warn("more than damage_max");
+        Setting({"damage_min", "", damageLine}, r.file, section.name, r.warnings).warn("more than damage_max");
         d.damageMin = before.damageMin;
         d.damageMax = before.damageMax;
     }
     if (d.meleeMin > d.meleeMax) {
-        Setting({"melee_min", "", meleeLine}, fileName, section.name, warnings).warn("more than melee_max");
+        Setting({"melee_min", "", meleeLine}, r.file, section.name, r.warnings).warn("more than melee_max");
         d.meleeMin = before.meleeMin;
         d.meleeMax = before.meleeMax;
     }
 }
 
-// A built-in sound by its name; kNone's empty name isn't one.
-bool soundNamed(std::string_view name, Sound &sound) {
-    for (size_t i = 1; i < kSoundNames.size(); ++i)
-        if (name == kSoundNames[i]) {
-            sound = Sound(i);
-            return true;
-        }
-    return false;
-}
-
-// A frame's name as the sprites have it: in capitals, of letters, digits and '_' (a picture's file name).
-bool frameNamed(std::string_view value, std::string &frame) {
-    std::string name = text::toUpper(value);
-    if (name.empty() || !std::all_of(name.begin(), name.end(), [](char c) {
-            return (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_';
-        }))
-        return false;
-    frame = std::move(name);
-    return true;
-}
-
-constexpr std::array kAmmoNames = {"bullets", "shells", "cells", "rockets"};
-static_assert(kAmmoNames.size() == size_t(kAmmoTypes));
-
 // A [weapon:<name>] section's settings.
-void applyWeapon(const ThingCatalog &catalog, WeaponDef &w, const std::string &fileName, const IniSection &section,
-                 std::vector<std::string> &warnings) {
+void applyWeapon(const Reading &r, WeaponDef &w, const IniSection &section) {
+    const ThingCatalog &catalog = r.catalog;
     const WeaponDef before = w;
     int damageLine = section.line;
     for (const IniValue &v : section.values) {
-        Setting set(v, fileName, section.name, warnings);
+        Setting set(v, r.file, section.name, r.warnings);
         const std::string &key = v.key;
         const std::string &value = v.value;
         // What the fists' blow doesn't have, and what only it has.
@@ -394,7 +416,7 @@ void applyWeapon(const ThingCatalog &catalog, WeaponDef &w, const std::string &f
         } else if (key == "sound") {
             if (value == "-")
                 w.sound = Sound::kNone;
-            else if (!soundNamed(value, w.sound))
+            else if (!soundNamed(r, value, w.sound))
                 set.warn("no sound called " + value);
         } else if (key == "flash") {
             set.toInt(w.flash, 0, 60);
@@ -405,7 +427,7 @@ void applyWeapon(const ThingCatalog &catalog, WeaponDef &w, const std::string &f
         }
     }
     if (w.damageMin > w.damageMax) {
-        Setting({"damage_min", "", damageLine}, fileName, section.name, warnings).warn("more than damage_max");
+        Setting({"damage_min", "", damageLine}, r.file, section.name, r.warnings).warn("more than damage_max");
         w.damageMin = before.damageMin;
         w.damageMax = before.damageMax;
     }
@@ -426,7 +448,7 @@ ThingDef makeDef(std::string name, std::string label, std::string category, Thin
 } // namespace
 
 const char *soundName(Sound s) {
-    return kSoundNames[size_t(s)];
+    return size_t(s) < kSoundNames.size() ? kSoundNames[size_t(s)] : "";
 }
 
 ThingCatalog::ThingCatalog() : _weapons(builtInWeapons()) {
@@ -795,7 +817,8 @@ int ThingCatalog::find(std::string_view name) const {
     return -1;
 }
 
-std::vector<std::string> ThingCatalog::applyOverrides(const std::filesystem::path &file) {
+std::vector<std::string> ThingCatalog::applyOverrides(const std::filesystem::path &file,
+                                                      const std::vector<std::string> &sounds) {
     std::vector<std::string> warnings;
     std::vector<IniSection> ini;
     if (const Error e = readIni(file, ini, warnings)) {
@@ -803,6 +826,9 @@ std::vector<std::string> ThingCatalog::applyOverrides(const std::filesystem::pat
         return warnings;
     }
     const std::string fileName = file.filename().string();
+    Reading r{*this, fileName, sounds, warnings};
+    if (r.sounds.empty())
+        r.sounds.assign(kSoundNames.begin(), kSoundNames.end());
     for (const IniSection &section : ini) {
         if (section.name.rfind(kWeaponSection, 0) == 0) {
             const std::string_view name = std::string_view(section.name).substr(std::strlen(kWeaponSection));
@@ -812,7 +838,7 @@ std::vector<std::string> ThingCatalog::applyOverrides(const std::filesystem::pat
                 warnings.push_back(fileName + " line " + std::to_string(section.line) + ": no weapon called [" +
                                    section.name + "]");
             else
-                applyWeapon(*this, *w, fileName, section, warnings);
+                applyWeapon(r, *w, section);
             continue;
         }
         const int i = find(section.name);
@@ -821,7 +847,7 @@ std::vector<std::string> ThingCatalog::applyOverrides(const std::filesystem::pat
                                section.name + "]");
             continue;
         }
-        applyThing(*this, _defs[size_t(i)], fileName, section, warnings);
+        applyThing(r, _defs[size_t(i)], section);
     }
     return warnings;
 }

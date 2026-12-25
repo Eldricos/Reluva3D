@@ -10,6 +10,7 @@
 #include "engines/registry.h"
 #include "engines/strata/content/paint.h"
 #include "engines/strata/content/palette.h"
+#include "engines/strata/content/sounds.h"
 #include "engines/strata/content/sprites.h"
 #include "engines/strata/content/textures.h"
 #include "engines/strata/editor/checks.h"
@@ -198,7 +199,7 @@ int cmdCheck(int argc, char **argv) {
         const auto thingsFile = project.dir / kThingsFile;
         std::error_code ec;
         if (std::filesystem::is_regular_file(thingsFile, ec))
-            for (const std::string &w : things.applyOverrides(thingsFile))
+            for (const std::string &w : things.applyOverrides(thingsFile, soundNames(project.folder(kSoundsFolder))))
                 warnings.push_back(w);
         for (const std::string &w : warnings)
             std::printf("warning: %s\n", w.c_str());
