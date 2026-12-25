@@ -1,72 +1,84 @@
 # The Test Drive engine
 
-<!-- One or two sentences: what the engine runs, and whether it's meant for
-one game or a family of games (then see docs/DOCUMENTATION_STANDARD.md,
-for its games/ folders). -->
-Engine id `testdrive`, in `src/engines/testdrive/`.
+Test Drive (Distinctive Software, published by Accolade, 1987) for DOS,
+rewritten to be played from the player's own files. It's for this one
+game. Engine id `testdrive`, in `src/engines/testdrive/`.
 
 ## Games
 
-<!-- A row per game. Releases are recognised by the files in `kVariants`
-(src/engines/testdrive/testdrive.cpp), made with `reluva --hash <files...>`. -->
-
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| | | | | | Not yet recognised |
+| Test Drive | `testdrive` | Accolade, 1987 | DOS | 1.1, English, the EGA disk | Recognised, and its files checked; not playable yet |
+
+Another release for EGA is taken as *unknown release*, by its files' names.
+CGA and Hercules have a program of their own, `TDCGA.EXE`, on the game's
+other disk; this doesn't run it, and a folder with only that isn't
+recognised.
+
+### The release
+
+`TDEGA.EXE` and the 30 files of data are each the size they are in a
+[published listing](https://dosdays.co.uk/topics/Games/game_td.php) of
+1.1's second disk, its files dated to 12 November 1987. That it's 1.1
+rests on this *(inferred)*: the program doesn't say, and the same page
+knows of a 1.0 without listing its files. `TD.EXE` is the size of that
+disk's `TDH.EXE`, the menu for a hard disk, and `SCORES` has been played
+with.
+
+The copy worked from has had the game's check for its own floppy disk
+stepped over ([tdega-exe.md](formats/tdega-exe.md#the-disk-check)).
+Reluva has no use for the check, and its detection reads only a program's
+first 5,000 bytes and its size, so a copy with the check whole is the same
+release to it *(inferred: the published size is the same, and the changes
+are past those bytes)*.
 
 ## Where it stands
 
-<!-- What works now, in a few lines, kept up to date. Plans, phases and
-dated progress go in PLAN.md (docs/templates/plan.md), not here. -->
-Started from the template: it recognises nothing yet, and shows an empty
-screen.
+- The launcher finds the game, names it, shows its details and checks its
+  files.
+- Starting it says that it can't be played yet.
+
+The plan is in [PLAN.md](PLAN.md).
 
 ## Using it
 
-<!-- What a player needs: which folder to add (or import from a CD), any
-settings, the keys. On an engine for a family of games, where each game's
-README says this, a line pointing to them. -->
+**Add Game…** with the folder holding `TDEGA.EXE`: the files of the EGA
+disk, copied as they are. There's nothing to import. `TD.EXE`, the menu
+that asks which screen the computer has, isn't needed, and nor is `SCORES`.
 
 ## This folder
 
 | Page | What's in it |
 |---|---|
 | This page | The games, where the engine stands, how to use it |
-| `formats/` | A page per file format, as it's worked out |
-| `systems/` | A page per part of how the game behaves (scripts, dialogue, saves, AI...) |
-| `research/` | Working notes: address maps, raw findings, notes on recordings |
+| [formats/tdega-exe.md](formats/tdega-exe.md) | The program: how it's packed, and what it holds, the roads among it |
+| [formats/pes.md](formats/pes.md) | `*.PES`: pictures |
+| [formats/car-bin.md](formats/car-bin.md) | `<car>.BIN`: a car's figures |
+| [formats/car-text.md](formats/car-text.md) | `CARS.TXT` and `<car>.SS`: the list of cars, and their pages' animations |
+| [formats/tdsnd-snd.md](formats/tdsnd-snd.md) | `TDSND.SND`: the tunes |
+| [formats/scores.md](formats/scores.md) | `SCORES`: the score table |
+| [systems/driving.md](systems/driving.md) | The driving's clock, and what it moves |
+| [systems/controls.md](systems/controls.md) | The keys and the joystick |
+| [systems/sound.md](systems/sound.md) | The speaker: tunes and the engine's note |
+| [research/addresses.md](research/addresses.md) | Where things are in `TDEGA.EXE` |
+| [PLAN.md](PLAN.md) | The plan, its phases and decisions |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
 | [TESTING.md](TESTING.md) | The tests, and what to check by hand |
 | [REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md) | How it was worked out, and the tools |
 
-<!-- Link each folder once it has pages, and list its pages. The layout is
-described in docs/DOCUMENTATION_STANDARD.md; page templates are in
-docs/templates/. -->
-
 ## Code
-
-<!-- Where things are in src/engines/testdrive/. Keep files by topic in
-subfolders as it grows (the game's formats, its pages, its game logic). -->
 
 | Path | What |
 |---|---|
-| `testdrive.cpp` | The `MetaEngine` (name, detection table, making an `Engine`) and the `Engine` |
+| `testdrive.cpp` | The `MetaEngine` (the releases, checking files, what the launcher offers) and the `Engine` |
+| `game_files.cpp` | The files the game needs, and whether each is whole |
+| `metadata/` | The details the launcher shows |
 | `tools/` | `reluva-tool testdrive` commands (`reluva-tool help testdrive` lists them) |
 
 ## Tests
 
 - `reluva-tests testdrive` runs its unit tests and its engine test
   (`tests/engines/testdrive/`).
-- A game-files test, when it has one: see
-  [docs/DEVELOPMENT.md](../../DEVELOPMENT.md#engine-tests).
+- `testdrive.gamedata` checks the game's own files.
 - What they cover, and what to check by hand: [TESTING.md](TESTING.md).
-
-## Terms
-
-<!-- Words of the engine's own (its formats, its parts, the original's
-names for them) that its pages use without explaining: a line each, in a
-few words, with a link to the page that says more. Delete this section if
-there are none. -->
-
-- **<term>:** <what it is, in a few words>.
