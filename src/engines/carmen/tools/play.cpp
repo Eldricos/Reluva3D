@@ -21,6 +21,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -34,6 +35,7 @@ using namespace reluva::carmen;
 using namespace reluva::tool;
 
 constexpr std::string_view kWhenStill = "still"; // or "still+", as a number's sign can go before it
+constexpr std::string_view kThen = "then";       // likewise
 constexpr uint64_t kLongest = 3600000;           // that a run goes on, if a screen is waited for that's never still
 
 bool writeShot(const Player &player, const std::filesystem::path &file) {
@@ -54,12 +56,15 @@ bool writeShot(const Player &player, const std::filesystem::path &file) {
 
 /** The game being played, with what the command's steps need of it. */
 struct Run {
+    GameData data;
     std::filesystem::path folder; // where it writes to
     Player player;
     Session session;
     std::optional<Sounds> sounds;
-    uint64_t last = 0;   // of the times that a step so far is at
-    bool written = true; // whether all it wrote was
+    uint64_t last = 0;                           // of the times that a step so far is at
+    bool written = true;                         // whether all it wrote was
+    using Todo = std::function<void(uint64_t)>;  // given the time to do it at
+    std::shared_ptr<std::vector<Todo>> together; // what's done from the last time that nothing changes on
 };
 
 // Plans one of the command's steps, such as 1500:click=10,20; false if it isn't one.
@@ -81,20 +86,30 @@ bool plan(Run &run, const std::string &step) {
     if (colon == std::string::npos)
         return false;
     // Does it at a time, or when the game waits for it.
-    std::function<void(std::function<void(uint64_t)>)> in;
+    std::function<void(Run::Todo)> in;
     const bool still = step.starts_with(kWhenStill);
-    const char *time = step.c_str() + (still ? kWhenStill.size() : 0);
+    const bool then = step.starts_with(kThen);
+    const char *time = step.c_str() + (still ? kWhenStill.size() : then ? kThen.size() : 0);
     char *rest = nullptr;
     const uint64_t when = std::strtoull(time, &rest, 10);
-    if (rest != step.c_str() + colon || (rest == time && !still))
+    if (rest != step.c_str() + colon || (rest == time && !still) || (then && !run.together))
         return false;
     if (still) {
-        in = [&run, when](std::function<void(uint64_t)> todo) {
-            run.player.whenStill([todo = std::move(todo), when](uint64_t now) { todo(now + when); }, run.last);
+        run.together = std::make_shared<std::vector<Run::Todo>>();
+        run.player.whenStill(
+            [together = run.together](uint64_t now) {
+                for (const Run::Todo &todo : *together)
+                    todo(now);
+            },
+            run.last);
+    }
+    if (still || then) {
+        in = [&run, when](Run::Todo todo) {
+            run.together->push_back([todo = std::move(todo), when](uint64_t now) { todo(now + when); });
         };
     } else {
         run.last = std::max(run.last, when);
-        in = [when](const std::function<void(uint64_t)> &todo) { todo(when); };
+        in = [when](const Run::Todo &todo) { todo(when); };
     }
     const std::string what = step.substr(colon + 1);
     const size_t equals = what.find('=');
@@ -110,6 +125,18 @@ bool plan(Run &run, const std::string &step) {
     }
     if (verb == "type" && !object.empty()) {
         in([&player, object](uint64_t when) { player.type(when, object); });
+        return true;
+    }
+    if (verb == "text") {
+        // From the player's own files, so that nothing of theirs has to be in a script.
+        TextList list;
+        int which = 0;
+        if (std::sscanf(object.c_str(), "%d,%d", &x, &which) != 2 || run.data.loadTexts(uint16_t(x), list) ||
+            which < 1 || which > int(list.strings.size()))
+            return false;
+        in([&player, words = run.data.writeOut(list.strings[size_t(which) - 1])](uint64_t when) {
+            player.type(when, words);
+        });
         return true;
     }
     if ((verb == "click" || verb == "move") && std::sscanf(object.c_str(), "%d,%d", &x, &y) == 2) {
@@ -164,9 +191,11 @@ int cmdPlay(int argc, char **argv) {
             stderr,
             "usage: reluva-tool carmen play <game folder> <output folder> <seed> <step>...\n"
             "  a step: how many milliseconds after the start, or \"still\" for once nothing has changed on the screen\n"
-            "  for %d ms after the steps before, or \"still+<ms>\" for so long after that; a colon; and one of\n"
+            "  for %d ms after the steps before, or \"still+<ms>\" for so long after that, or \"then+<ms>\"\n"
+            "  for so long after the last screen that was still; a colon; and one of\n"
             "    key=<name>, or key=ctrl+<name>: %s\n"
             "    click=<x>,<y>  move=<x>,<y>  type=<words>  shot=<name>  leave\n"
+            "    text=<list>,<number>: types a text of CAR4.DAT, counted from 1\n"
             "    sound=<name>: writes all that has been heard till then\n"
             "    playing: says which sounds are\n"
             "  or, from the start:\n"
@@ -176,12 +205,12 @@ int cmdPlay(int argc, char **argv) {
             int(Player::kStill), kKeyNames, kSoundBlasterWord, kAdLibWord, kSpeakerWord);
         return 2;
     }
-    GameData data;
+    Run run;
+    GameData &data = run.data;
     if (Error err = data.open(releases(), argv[2])) {
         std::fprintf(stderr, "%s\n", err.message.c_str());
         return 1;
     }
-    Run run;
     run.folder = argv[3];
     bool waits = false;
     for (int i = 5; i < argc; ++i) {

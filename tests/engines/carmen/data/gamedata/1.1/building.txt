@@ -1,6 +1,6 @@
-first: bccdd640b755f510 | 417 screens, 91.4 seconds, checksum 77f0fed1b8d8a71a
-second: 32c921e6f4850b68 | 283 screens, 64.2 seconds, checksum a47ede097d4c9d07
-third: 5dff74e51a71f860 | 262 screens, 87.8 seconds, checksum 42d72636a3b41f0b
+first: 0c0d2d54ac31eaa6 | 417 screens, 91.4 seconds, checksum 24ea359166d1a462
+second: 2278dce310e3417c | 283 screens, 64.2 seconds, checksum ef470a1a1509e99c
+third: 8593e022b55fb6ea | 262 screens, 87.8 seconds, checksum 6e4af9702af8e530
 records.png: 9900238adb6c64c4
 fame.png: bea1949f879b3c86
 nobody.png: c283998f546e67e6

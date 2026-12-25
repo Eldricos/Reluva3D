@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/bytes.h"
 #include "common/headless_system.h"
 
 #include <algorithm>
@@ -80,7 +81,7 @@ public:
         at(millis, event);
     }
     /** The left button pressed and let go there. */
-    void click(uint64_t millis, int x, int y) {
+    void click(uint64_t millis, int x, int y, uint64_t held = kHeld) {
         move(millis, x, y);
         Event event;
         event.type = EventType::kMouseDown;
@@ -89,7 +90,7 @@ public:
         event.mouseY = y;
         at(millis, event);
         event.type = EventType::kMouseUp;
-        at(millis + kHeld, event);
+        at(millis + held, event);
     }
     /** The game left. */
     void leave(uint64_t millis) {
@@ -112,7 +113,7 @@ public:
     const std::vector<int16_t> &sound() const { return _sound; }
     static constexpr int kRate = 44100;
     ///@}
-    /** A checksum of every screen shown so far, each with its colours and time (FNV-1a). */
+    /** A checksum of every screen shown so far, each with its colours and time. */
     uint64_t checksum() const { return _checksum; }
 
     void setPalette(const Color *colors, int start, int count) override {
@@ -123,13 +124,14 @@ public:
         if (screen.pixels != _screen.pixels)
             _still = getMillis();
         _screen = screen;
-        for (const uint8_t pixel : screen.pixels)
-            add(pixel);
+        size_t at = 0;
+        for (; at + 8 <= screen.pixels.size(); at += 8) // together, as a long run shows a great many screens
+            add(readLE64(&screen.pixels[at]));
+        for (; at < screen.pixels.size(); ++at)
+            add(screen.pixels[at]);
         for (const Color &color : _colors)
-            for (const uint8_t level : {color.r, color.g, color.b})
-                add(level);
-        for (int bits = 0; bits < 32; bits += 8)
-            add(uint8_t(getMillis() >> bits));
+            add(uint64_t(color.r) << 16 | uint64_t(color.g) << 8 | color.b);
+        add(getMillis());
     }
     int audioRate() const override { return kRate; }
     Error startAudio(AudioCallback callback) override {
@@ -166,7 +168,10 @@ public:
 private:
     static constexpr uint64_t kHeld = 50;
 
-    void add(uint8_t byte) { _checksum = (_checksum ^ byte) * 0x100000001b3; }
+    void add(uint64_t value) {
+        _checksum = (_checksum ^ value) * 0x100000001b3;
+        _checksum ^= _checksum >> 32; // or the last pixels of each piece would tell on its highest bits only
+    }
 
     std::multimap<uint64_t, std::function<bool(Event &)>> _plan;          // each gives whether it's an event
     std::deque<std::pair<uint64_t, std::function<void(uint64_t)>>> _next; // when the screen is still, from a time on
