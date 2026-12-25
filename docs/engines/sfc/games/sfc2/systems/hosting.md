@@ -4864,6 +4864,49 @@ disruptors, an ESG and two Ph-2s) and 50 prestige.
     to launch an evacuation transport."
   - Saved by hand after DONE: 25,938 prestige, `Uni_9Edge` named at
     400.
+- **The Battle of Claw's Edge** (`Uni_9Edge`, written at 1,000) as the
+  Lyrans: won, losing the dreadnought *(confirmed)*.
+  - Where it was offered: from the save after Massacre the fleet was
+    at (290, 305) on the map, the Lyran station's hex at (375, 285).
+    With the Raker alone, moves to (375, 285), (290, 220) and
+    (210, 350) offered nothing. The move to (450, 330), a hex with a
+    white base, offered it. Why that hex isn't traced.
+  - With an L-BTSPR in the fleet (named a Battle Station on the
+    screens), no move offered anything, (450, 330) included. That
+    fits the matcher trying Starbase Construction first with a base
+    station in the fleet
+    ([scr.md](../formats/scr.md#how-a-story-mission-is-offered))
+    *(confirmed: with no base station, the same move offered it)*.
+  - The steps that won:
+    - MAP (53, 254) at 10,400, the station's hex (375, 285) at
+      10,700, SHIPYARD at 13,500.
+    - The L-DNP+ on the fourth row (175, 262) at 14,100, BUY
+      (362, 438) at 14,300. The L-BB, then on the top row (175, 184),
+      at 20,300, BUY at 20,450.
+    - SUPPLY at 20,900 and TRADE IN (196, 248) at 21,300, for the
+      Raker.
+    - MAP at 22,500 and the hex (450, 330) at 23,000; MISSIONS at
+      26,000, ACCEPT (544, 203) at 26,500, READY (598, 501) at 29,500.
+      The battle had begun by 31,900.
+  - The battle was laid out as for the Hydrans, but the five allies
+    were Lyran (Master of the Wild, Hunter's Breath, Scalp Hunter,
+    Sagacious, Hunter). The player's ships were the dreadnought
+    Bloodspiller and the battleship Scimitar. Six Mirak were by the
+    planet and four to the south, with the relay (1043) and Claw's
+    Edge (1044, relation 5).
+  - Four ways from the snapshot:
+    - The pilot from the start: both ours lost by 46,317 and "Your
+      forces were destroyed" at 7:55, -75.
+    - No input: lost at 15:50, five Mirak left.
+    - The pilot held to 42,000 (`-pilot 31950 -hold 31950 42000`):
+      the allies met the four to the south first, all gone by
+      44,292. All five allies and the Bloodspiller (at 61,271) were
+      lost. The last Mirak, Ravager, went at 65,454. "Astounding
+      Victory!" at 16:59, 300 prestige.
+    - Held to 47,000 it won as well, at 22:09, also losing the
+      Bloodspiller.
+  - Saved by hand after DONE, from the hold to 42,000: 14,096
+    prestige, the Scimitar alone, `Uni_10Search` named at 400.
 
 A skirmish is played through DirectPlay, single-player too: starting
 one, the game throws a `TLogicError` naming `fDirectPlayObject` each
