@@ -31,8 +31,8 @@ Read from the source in December 2026.
 | Area | There now | Missing |
 |---|---|---|
 | DOS | No DOS emulator: [Harbinger](engines/stharbinger/README.md) is a reimplementation. Pieces to reuse: two LE readers in `src/engines/stharbinger/`, the 16-bit processor (`src/emulation/x86/cpu16.cpp`, protected mode only), interrupt 21h's file functions for Win16 (`src/emulation/x86/win16_files.cpp`), Nuked OPL3 (behind the FM MIDI synthesizer only, `src/audio/fm_synth.cpp`), the General MIDI synthesizer, VOC, CUE and ISO 9660 readers, CD audio | Real mode, DPMI, BIOS, PC devices (PIC, PIT, keyboard controller, DMA), VGA and VESA, Sound Blaster, MPU-401, MSCDEX |
-| The processor ([cpu.md](common/x86/cpu.md)) | 32-bit integer instructions with CMOV and CMPXCHG8B, the x87 with FCOMI and FCMOV, MMX; a JIT on x86-64 Windows and Linux; about 135 million instructions a second interpreted in NFS III, 200 to 500 million with the JIT in Jedi Knight's start-up | SSE, SSE2, 3DNow!, FXSAVE. CPUID reports the Pentium MMX's family and model, without MMX unless an engine asks (NFS III's host can) |
-| Windows ([windows.md](common/x86/windows.md)) | Most of KERNEL32, USER32 and GDI32, the registry, COM, exceptions, the Visual C++ 6 and 7 runtimes, Winsock; XP-era calls opt-in (`src/emulation/x86/win32_xp.cpp`); the version XP RTM by default (NFS III and Yahtzee answer 98 and 95 with stand-ins of their own) | A generic host: each of the seven hosting engines writes its own process and player. Static TLS, VERSION.dll for every host (NFS III has its own), MSVCR80 and MSVCP71, OLEAUT32, overlapped I/O on files (serial ports' reads have it), TrueType text in GDI |
+| The processor ([cpu.md](common/x86/cpu.md)) | 32-bit integer instructions with CMOV and CMPXCHG8B, the x87 with FCOMI and FCMOV, MMX; a JIT on x86-64 Windows and Linux; about 135 million instructions a second interpreted in NFS III, 200 to 500 million with the JIT in Jedi Knight's start-up; [CPU profiles](common/x86/cpu-profiles.md) from the Pentium to the AMD-K6, chosen with `cpu` and `cpu_mhz`. Without one, CPUID reports the Pentium MMX's family and model, without MMX unless an engine asks (NFS III's host can) | SSE, SSE2, 3DNow!, FXSAVE, and the profiles of the processors that have them, from the Pentium II's later models and the AMD-K6-2 on |
+| Windows ([windows.md](common/x86/windows.md)) | Most of KERNEL32, USER32 and GDI32, the registry, COM, exceptions, the Visual C++ 6 and 7 runtimes, Winsock; XP-era calls opt-in (`src/emulation/x86/win32_xp.cpp`); the version XP RTM by default (NFS III and Yahtzee answer 98 and 95 with stand-ins of their own), and [Windows versions](common/x86/windows.md#windows-versions) from 95 to XP SP2 chosen with `windows_version`, each with its loader's static TLS, and NT's with TLS callbacks and NT's thread block; VERSION.dll's functions for any program that imports them (NFS III has its own) | A generic host: each of the seven hosting engines writes its own process and player. `DLL_PROCESS_DETACH`, VERSION.dll loaded by name, MSVCR80 and MSVCP71, OLEAUT32, overlapped I/O on files (serial ports' reads have it), TrueType text in GDI |
 | Direct3D ([directx.md](common/x86/directx.md)) | 1 to 7, and 8 with vertex and pixel shaders 1.x interpreted on the processor, drawn by a software rasterizer or compute kernels, at the game's own resolution | Direct3D 8 offered to any game (`MediaLibraries::Machine::directX8` has it, with DirectInput 8 and DirectSound 8, but no host turns it on yet), Direct3D 9, multisampling |
 | Glide ([glide.md](common/graphics/glide.md)) | Glide 2.1, 2 and 3 on five boards, with the Voodoo's 16-bit pixels, dither and filtering, in software and on the GPU, and the Voodoo2 and 3's video filter; the player's board, filter, dither and gamma in the launcher | Higher resolution, FSAA; only NFS offers it |
 | Presentation | SDL's renderer on SDL_GPU (Vulkan or Metal): letterboxed, stretched, filled or whole multiples; sharp, nearest or smooth, 3D frames too; window 1x to 8x | Any post-processing stage; aspect correction; overscan crop. A Windows PC without Vulkan has no GPU device at all, so no 3D (`src/backends/platform/sdl3/sdl_system.cpp`) |
@@ -84,8 +84,8 @@ were low, and the figures here are the corrected ones.
 ### Quick wins
 
 Small, independent and visible. Each is one pull request, and none needs
-another. E1, A1, F1, C1, C2, C3, B2 and B3 are done; what is left of each
-is under its section.
+another. E1, E6, E7, E9, A1, F1, C1, C2, C3, B2 and B3 are done, and E2
+to the AMD-K6; what is left of each is under its section.
 
 | Item | What it gives | Effort |
 |---|---|---|
@@ -406,14 +406,14 @@ it reports is implemented, and a test runs one instruction for each.
 | Item | What | Effort |
 |---|---|---|
 | E1 | CMPXCHG8B, and a test that every feature CPUID reports runs. Done | S |
-| E2 | CPU profiles: CPUID, `IsProcessorFeaturePresent`, `GetSystemInfo`, the processor's registry key, RDTSC by its clock rate; Pentium MMX to Athlon 64 | S |
+| E2 | CPU profiles: CPUID, `IsProcessorFeaturePresent`, `GetSystemInfo`, the processor's registry key, RDTSC by its clock rate; Pentium MMX to Athlon 64. Done to the K6: profiles from the Pentium to the AMD-K6. The Pentium II's models 5 and 6, the Pentium III and 4, the K6-2 and K6-III, the Athlon and the Athlon 64 [wait](common/x86/cpu-profiles.md#processors-not-offered-yet) for FXSR and SSE (E17), SSE2 (E19) and 3DNow! (E20), in [phase 3](#e-xp-era-games-the-processor-and-windows) | S |
 | E3 | A program's own faults through its exception handlers, opt-in per game, with the x87 in `CONTEXT` and vectored handlers; interrupts 2Ah to 2Eh as Windows treats them | M |
 | E4 | The cache's blocks carrying on across prefixes and 0F instructions (prefixes only while every segment base is zero, for [D3](#d-dos-games)) | M |
 | E5 | Counters of where the emulated instructions go, per game | S |
-| E6 | A Windows version profile, 95 to XP SP2, feeding `GetVersionEx`, `VerifyVersionInfo` and the runtimes | S |
-| E7 | VERSION.dll for every hosted game | S |
+| E6 | A Windows version profile, 95 to XP SP2, feeding `GetVersionEx`, `VerifyVersionInfo` and the runtimes. Done; the Windows folders, the registry and the environment are the same under every version ([windows.md](common/x86/windows.md#what-doesnt-follow-the-version)) | S |
+| E7 | VERSION.dll for every hosted game. Done, for a program that imports it; the system's DLLs have no version, and `LoadLibraryA("version.dll")` finds it only once something of it is imported, which is left to E11 | S |
 | E8 | The registry's system defaults, `.reg` files read and written, the registry kept between runs, the environment block | M |
-| E9 | Static TLS, TLS callbacks, NT's thread block | S |
+| E9 | Static TLS, TLS callbacks, NT's thread block. Done, under a Windows version's loader; `DLL_PROCESS_DETACH` isn't sent ([windows.md](common/x86/windows.md#the-threads-block-and-static-tls)) | S |
 | E10 | Memory as a game expects: reported RAM, large reservations, 2 GB of address space, stack sizes; the emulated memory sized by the profile and committed as it's used on Windows, where it's all committed up front now | M |
 | E11 | Stand-ins found by `GetProcAddress`, forwarders, ordinals, a budget of natives | S |
 
