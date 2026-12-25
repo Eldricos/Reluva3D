@@ -4566,6 +4566,43 @@ White Wedding, each named in a copy of one save at 1,000:
   - **Base Defense: not won.** Attacked in two orders, capped at 12, and
     held off at 12 to 20: both ships were lost by 28,500 to 33,500, and
     the two "Default" allies by 25,800.
+- **Base Defense, won with Lightningclaw alone beside the base**
+  *(confirmed)*.
+  - The script's grade for each side (0x10004030 in
+    `Met_15BaseDefense.scr`) *(from the code)*:
+    - The defenders win only when none of the attackers' ships is left
+      in the battle and one of their own is.
+    - The attackers win when the flag at +0x18 of 0x10051b70 is set and
+      a ship of theirs is left. The handler at 0x100040e0 sets that flag
+      for a ship of kind 1000.
+  - Two ships drew four attackers, and the fights below all lost. The
+    base was destroyed between 32,200 and 36,000 with three attackers
+    left at 0.8 to 1.0 health. Only War Claw was destroyed, and only
+    beside the base. The tries were:
+    - escorting the base (`-escort Slaughterer`), at full speed, at
+      speed 8, and with a stand-off of 6 to 12;
+    - boarding the four attackers with `-unshield 3`;
+    - fighting with the ESGs (`-esg 118 283 -esg 90 305`, the L-DN's
+      places), from the start and from a snapshot of the escort at
+      28,500, held back to 30,000 or 29,500, at full speed or at 8.
+  - The escort keeps the ship at range 2 from the base, and the
+    attackers came to the base by about 28,500 *(seen, not traced)*.
+  - Twice, Lightningclaw lost with the ESGs managed, the emulator
+    stopped on an access violation at 0x00496911, touching 0xf81ffea9
+    *(seen, not traced)*.
+  - Lightningclaw alone (the save from the first round) drew two, Wind
+    Chime and Star Hunter. Escorting the base till a snapshot at
+    26,000, then attacking with the ESGs:
+    - Wind Chime first: Wind Chime destroyed at 27,863, Star Hunter at
+      32,669. "Congratulations. You successfully defended the base",
+      150 prestige, 7:50, none of ours lost.
+    - Held back to 27,000, then Star Hunter first at speed 8: Wind Chime
+      was destroyed at 31,469 and Star Hunter at 35,349, won the same way
+      at 9:18.
+    - Star Hunter first at once: at full speed the base fell with both
+      attackers left, Star Hunter untouched. At speed 8 Wind Chime was
+      destroyed at 27,853, but Star Hunter was at 0.74 when the base
+      fell.
 
 The bonus Conquest campaigns *(confirmed)*. The install has eight more
 campaign lists, `Assets/Scripts/Campaigns/ConquestBonus/Conquest <empire>
