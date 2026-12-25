@@ -23,7 +23,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstring>
 #include <fstream>
+#include <iterator>
 #include <memory>
 #include <vector>
 
@@ -503,6 +505,69 @@ void testViewJumps(const std::filesystem::path &) {
     CHECK(loaded.pos == saved.pos && loaded.z == saved.z && sameWay(loaded.angle, saved.angle));
 }
 
+// A tick that takes a mouse turn of more than half a turn, a quick flick: the view, shown turned before the tick,
+// stays turned until the next, not swept round the other way.
+void testViewMouseFlick(const std::filesystem::path &) {
+    Play p({1024}, 0, {thing("player1", 512, 90)});
+    TickInput in;
+    in.turn = 4;
+    p.run(1, in);
+    const MouseView mouse{4, 0, 0, 0};
+    for (const float frac : {0.0f, 0.25f, 0.5f, 0.75f, 1.0f})
+        CHECK(sameWay(playerCamera(*p.world, frac, mouse).angle, p.world->player().angle));
+    // Turned by the keys too, only theirs is eased in.
+    in.turn = 4.05f;
+    p.run(1, in);
+    for (const float frac : {0.0f, 0.5f, 1.0f})
+        CHECK(sameWay(playerCamera(*p.world, frac, mouse).angle, p.world->player().angle - 0.05f * (1 - frac)));
+}
+
+// A tick that teleports the player while the mouse turns and looks is drawn as that tick left the view, not turned
+// and looked past it and eased back.
+void testViewMouseTeleport(const std::filesystem::path &) {
+    Play p("map02");
+    p.at(384, 1420, kNorth);
+    TickInput in;
+    in.forward = 1;
+    in.turn = 0.001f;
+    in.look = 0.01f;
+    for (int i = 0; i < 30 && length(p.world->player().pos - Vec2{64, 960}) >= 32; ++i)
+        p.run(1, in);
+    CHECK(length(p.world->player().pos - Vec2{64, 960}) < 32);
+    const MouseView mouse{in.turn, in.look, 0, 0};
+    for (const float frac : {0.0f, 0.5f, 1.0f}) {
+        const Camera cam = playerCamera(*p.world, frac, mouse);
+        CHECK(sameWay(cam.angle, p.world->player().angle));
+        CHECK(nearly(cam.pitch, p.world->playerState().pitch));
+    }
+}
+
+// A killed wall's teleport set off by Kill Every Monster, between ticks, is drawn at once, as one in a tick is: not
+// swept from the old room's eye and facing, nor turned by the mouse's last tick again.
+void testViewKilledTeleport(const std::filesystem::path &) {
+    Play p({512, 256}, 64, {thing("player1", 64, 0), thing("grunt", 300, 180, 5), thing("teleport_dest", 640, 90, 5)});
+    Sector &far = p.level.sectors[size_t(p.sectorAt(640, 64))];
+    far.floorZ = -200;
+    far.ceilZ = -100;
+    p.level.walls[0].special = {Trigger::kKilled, Action::kTeleport};
+    p.level.walls[0].tag = 5;
+    p.start(kStandard);
+    TickInput in;
+    in.turn = 0.01f;
+    in.look = 0.01f;
+    p.run(5, in);
+    p.world->killAll();
+    CHECK(length(p.world->player().pos - Vec2{640, 64}) < 1);
+    CHECK(still(*p.world));
+    const MouseView mouse{in.turn, in.look, 0, 0};
+    for (const float frac : {0.0f, 0.5f, 1.0f}) {
+        const Camera cam = playerCamera(*p.world, frac, mouse);
+        CHECK(nearly(cam.z, p.world->viewZ()));
+        CHECK(sameWay(cam.angle, kNorth));
+        CHECK(nearly(cam.pitch, p.world->playerState().pitch));
+    }
+}
+
 // An opening door is drawn halfway up between ticks, just as the map would be drawn with it there; its height
 // the tick left it to play by; and drawn from where a loaded game had it, not swept to.
 void testPlanesBetweenTicks(const std::filesystem::path &) {
@@ -884,6 +949,68 @@ void testDamagedSaves(const std::filesystem::path &) {
     CHECK(load.err());
 }
 
+// Whether `save`, with its first float `was` made `now`, loads into a fresh `map`.
+bool loadsChanged(std::vector<uint8_t> save, float was, float now, const char *map = "map01") {
+    uint8_t from[4];
+    uint8_t to[4];
+    std::memcpy(from, &was, 4);
+    std::memcpy(to, &now, 4);
+    const auto at = std::search(save.begin(), save.end(), std::begin(from), std::end(from));
+    CHECK(at != save.end());
+    if (at == save.end())
+        return false;
+    std::copy(std::begin(to), std::end(to), at);
+    Play b(map);
+    MemoryReadStream in(std::move(save));
+    Serializer load(&in, nullptr);
+    b.world->sync(load);
+    return !load.err();
+}
+
+// A save whose angle, place, speed or pitch is no number, or one no tick could go on with (an angle wrapped a turn
+// at a time, a move made in steps), or whose floor damage still to come isn't under 1, is refused rather than played;
+// one a map could give is loaded.
+void testSaveOutOfReach(const std::filesystem::path &) {
+    Play a("map01");
+    a.at(700.25f, 192.75f, 0.6875f);
+    TickInput in;
+    in.look = 0.3125f;
+    in.forward = 1;
+    a.run(1, in);
+    MemoryWriteStream out;
+    Serializer save(nullptr, &out);
+    a.world->sync(save);
+    const std::vector<uint8_t> good = out.data();
+    const Actor &p = a.world->player();
+    const float pitch = a.world->playerState().pitch;
+    CHECK(pitch == 0.3125f);
+    CHECK(loadsChanged(good, p.angle, p.angle));
+    for (const float angle : {1e30f, INFINITY, -INFINITY, NAN})
+        CHECK(!loadsChanged(good, p.angle, angle));
+    CHECK(loadsChanged(good, p.angle, radians(1e6f))); // a map's thing can face so
+    for (const float x : {1e30f, INFINITY, NAN})
+        CHECK(!loadsChanged(good, p.pos.x, x));
+    CHECK(p.vel.x != 0);
+    for (const float speed : {1e30f, NAN})
+        CHECK(!loadsChanged(good, p.vel.x, speed));
+    for (const float look : {NAN, 1.0f})
+        CHECK(!loadsChanged(good, pitch, look));
+
+    Play hurt("map02");
+    hurt.world->killAll(); // so that only the floor hurts
+    hurt.at(256, 960, kNorth);
+    hurt.run(1);
+    const float owed = hurt.world->playerState().floorDamage;
+    CHECK(owed > 0 && owed < 1);
+    MemoryWriteStream hurtOut;
+    Serializer hurtSave(nullptr, &hurtOut);
+    hurt.world->sync(hurtSave);
+    const std::vector<uint8_t> burnt = hurtOut.data();
+    CHECK(loadsChanged(burnt, owed, 0.5f, "map02"));
+    for (const float left : {1.0f, 5.0f, -0.5f, NAN})
+        CHECK(!loadsChanged(burnt, owed, left, "map02"));
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -906,6 +1033,9 @@ static const reluva::test::Suite
                {"knockback", [](const std::filesystem::path &tmp) { testKnockback(tmp); }},
                {"view between ticks", [](const std::filesystem::path &tmp) { testViewBetweenTicks(tmp); }},
                {"view jumps", [](const std::filesystem::path &tmp) { testViewJumps(tmp); }},
+               {"view mouse flick", [](const std::filesystem::path &tmp) { testViewMouseFlick(tmp); }},
+               {"view mouse teleport", [](const std::filesystem::path &tmp) { testViewMouseTeleport(tmp); }},
+               {"view killed teleport", [](const std::filesystem::path &tmp) { testViewKilledTeleport(tmp); }},
                {"planes between ticks", [](const std::filesystem::path &tmp) { testPlanesBetweenTicks(tmp); }},
                {"weapons in data", [](const std::filesystem::path &tmp) { testWeaponsInData(tmp); }},
                {"short fist cooldown", [](const std::filesystem::path &tmp) { testShortFistCooldown(tmp); }},
@@ -919,4 +1049,5 @@ static const reluva::test::Suite
                {"save textures by name", [](const std::filesystem::path &tmp) { testSaveTexturesByName(tmp); }},
                {"save states by thing", [](const std::filesystem::path &tmp) { testSaveStatesByThing(tmp); }},
                {"damaged saves", [](const std::filesystem::path &tmp) { testDamagedSaves(tmp); }},
+               {"save out of reach", [](const std::filesystem::path &tmp) { testSaveOutOfReach(tmp); }},
            });

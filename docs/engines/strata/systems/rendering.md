@@ -70,13 +70,20 @@ clock, so what rides a lift stays on it. The angle goes the short way
 round, past west as anywhere else. The eye moves as a whole, not only
 the feet under it, so its bob and its easing back after a step or a
 landing are smooth too. A plane that something moves at once within a
-tick is drawn moving over that tick.
+tick is drawn moving over that tick. A menu holds that clock still with
+the world, so on resuming the view goes on from where the menu stopped
+it, not back towards the last tick's start.
 
 The mouse is the one exception to that clock: it turns the view, and
 looks up and down, as it moves, not a tick later. Its motion that no
 tick has taken yet is added to the drawn angle and pitch (the pitch
 still stopping at 45%), and once a tick takes it, it's drawn whole, not
-eased in again, so the view doesn't step back. This is for the feel of
+eased in again, so the view doesn't step back. What the pitch couldn't
+take past 45% isn't kept, so the view looks back the moment the mouse
+does; and a tick that centres the view eases it level from where the
+mouse had it. Motion shown just as the game pauses, or as a quickload
+finds no quicksave, is kept for the next tick played, so the view
+doesn't turn back under the menu. This is for the feel of
 the mouse, which would otherwise answer a tick late. It's no guess: the
 next tick turns the player by exactly that motion, whereas where the
 player will be a tick from now can't be known before the tick is played
@@ -87,8 +94,9 @@ their ticks take no turning.
 
 A jump is drawn at once, not swept to: the map's start, a loaded game,
 the player put somewhere (the editor's test play from its view), and a
-tick that teleports the player, after which everything is drawn as that
-tick left it until the next.
+teleport (a tick's, or one that Kill Every Monster sets off), after
+which everything is drawn as the teleport left it until the next tick,
+what the mouse turned and looked in the last one too.
 
 Only the picture moves so: the world's rules see only the world's own
 state, the sectors' own heights among it, so a map plays out the same at

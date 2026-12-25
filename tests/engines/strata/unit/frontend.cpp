@@ -14,6 +14,7 @@
 #include "engines/strata/app/controls.h"
 #include "engines/strata/app/game.h"
 #include "engines/strata/app/menu.h"
+#include "engines/strata/formats/map_file.h"
 #include "engines/strata/game/world_rules.h"
 #include "engines/strata/project.h"
 #include "engines/strata/starter/demo.h"
@@ -331,6 +332,152 @@ void testNoAmmoWeapon(const std::filesystem::path &tmp) {
     CHECK(bar("Sidearm") != bar("Revolver"));
 }
 
+// A tick that teleports the player while the mouse looks up is drawn as it left the view, not looked past it and
+// eased back.
+void testMouseThroughTeleport(const std::filesystem::path &tmp) {
+    Run r(tmp, 240, false);
+    Level map02;
+    CHECK(!loadMap(r.project.mapFile("map02"), r.content.textures, map02));
+    Camera from;
+    from.pos = {384, 1420};
+    from.angle = kPi / 2;
+    r.game->testPlay(map02, "map02", from, 0);
+    r.game->update(r.sys.getMillis());
+    r.key(EventType::kKeyDown, key::kUp);
+    World &world = *r.game->world();
+    bool teleported = false;
+    for (int i = 0; i < 400 && !teleported; ++i) {
+        r.mouse(0, -4);
+        r.sys.delayMillis(4);
+        r.game->update(r.sys.getMillis());
+        teleported = length(world.player().pos - Vec2{64, 960}) < 32;
+    }
+    CHECK(teleported);
+    CHECK(world.playerState().pitch > 0);
+    for (int i = 0; i < 4; ++i) {
+        CHECK(nearly(r.game->camera().pitch, world.playerState().pitch));
+        CHECK(sameWay(r.game->camera().angle, world.player().angle));
+        r.sys.delayMillis(4);
+        r.game->update(r.sys.getMillis());
+    }
+}
+
+// Updates until a tick has been played, a millisecond at a time.
+void untilTick(Run &r) {
+    for (const uint32_t at = r.game->world()->time(); r.game->world()->time() == at;) {
+        r.sys.delayMillis(1);
+        r.game->update(r.sys.getMillis());
+    }
+}
+
+// Looked up past the most there is by a tick, then down before the next: the view looks down as the mouse moves,
+// not held at the top until the tick. And looked up just before a tick that centres the view: it eases level from
+// where it was drawn, not from where it was before the mouse moved.
+void testMouseLookFromTop(const std::filesystem::path &tmp) {
+    Run r(tmp, 240, false);
+    r.frames(300);
+    World &world = *r.game->world();
+    world.god = true;
+    untilTick(r);
+    r.mouse(0, -1000);
+    untilTick(r);
+    CHECK(nearly(world.playerState().pitch, rules::kMaxPitch));
+    r.mouse(0, 60);
+    r.game->update(r.sys.getMillis()); // no time gone, so no tick
+    const float down = rules::kMaxPitch - 60 * 0.0016f;
+    CHECK(nearly(r.game->camera().pitch, down));
+    untilTick(r);
+    CHECK(nearly(world.playerState().pitch, down));
+
+    r.mouse(0, -30);
+    r.game->update(r.sys.getMillis());
+    const float shown = r.game->camera().pitch;
+    CHECK(nearly(shown, down + 30 * 0.0016f));
+    r.key(EventType::kKeyDown, key::kEnd);
+    untilTick(r);
+    r.key(EventType::kKeyUp, key::kEnd);
+    CHECK(world.playerState().pitch == 0);
+    CHECK(r.game->camera().pitch > down); // a millisecond in: barely eased from shown, above where the mouse found it
+}
+
+// The mouse's motion drawn before a tick takes it, then Escape: the paused view keeps it, not turned back, and the
+// first tick after the menu takes it. A quickload that finds no quicksave keeps it too.
+void testMouseIntoPause(const std::filesystem::path &tmp) {
+    Run r(tmp, 240, false);
+    r.frames(300);
+    World &world = *r.game->world();
+    world.god = true;
+    untilTick(r);
+    const float angle = world.player().angle;
+    r.mouse(-40, 0);
+    r.game->update(r.sys.getMillis()); // no time gone, so no tick
+    const float shown = r.game->camera().angle;
+    CHECK(sameWay(shown, angle + 40 * 0.0025f));
+    r.key(EventType::kKeyDown, key::kEscape);
+    r.game->update(r.sys.getMillis());
+    r.key(EventType::kKeyUp, key::kEscape);
+    CHECK(!r.game->playing());
+    CHECK(world.player().angle == angle);
+    CHECK(sameWay(r.game->camera().angle, shown));
+    r.frames(100);
+    CHECK(sameWay(r.game->camera().angle, shown));
+    r.key(EventType::kKeyDown, key::kEscape);
+    r.frames(20);
+    r.key(EventType::kKeyUp, key::kEscape);
+    CHECK(r.game->playing());
+    untilTick(r);
+    CHECK(sameWay(world.player().angle, shown));
+    CHECK(sameWay(r.game->camera().angle, shown));
+
+    r.mouse(-40, 0);
+    r.game->update(r.sys.getMillis());
+    const float again = r.game->camera().angle;
+    CHECK(sameWay(again, shown + 40 * 0.0025f));
+    r.key(EventType::kKeyDown, key::kF1 + 8); // quickload
+    r.game->update(r.sys.getMillis());
+    r.key(EventType::kKeyUp, key::kF1 + 8);
+    CHECK(r.game->world() == &world); // there's no quicksave
+    CHECK(sameWay(r.game->camera().angle, again));
+    untilTick(r);
+    CHECK(sameWay(world.player().angle, again));
+}
+
+// Walking and turning with the keys, paused late in a tick and resumed: the view goes on from where the pause held
+// it, not back towards the last tick's start.
+void testResumeFromPause(const std::filesystem::path &tmp) {
+    Run r(tmp, 144, false);
+    r.game->update(r.sys.getMillis());
+    r.key(EventType::kKeyDown, key::kUp);
+    r.key(EventType::kKeyDown, key::kLeft);
+    r.frames(500);
+    World &world = *r.game->world();
+    world.god = true;
+    untilTick(r);
+    r.sys.delayMillis(14); // nearly the next tick
+    r.game->update(r.sys.getMillis());
+    const Vec2 along = world.player().pos - world.player().prevPos;
+    CHECK(length(along) > 1);
+    const Camera before = r.game->camera();
+    r.key(EventType::kKeyDown, key::kEscape);
+    r.sys.delayMillis(7);
+    r.game->update(r.sys.getMillis());
+    CHECK(!r.game->playing());
+    r.key(EventType::kKeyUp, key::kEscape);
+    r.sys.delayMillis(7);
+    r.game->update(r.sys.getMillis());
+    r.key(EventType::kKeyDown, key::kEscape);
+    r.sys.delayMillis(7);
+    r.game->update(r.sys.getMillis());
+    r.key(EventType::kKeyUp, key::kEscape);
+    CHECK(sameWay(r.game->camera().angle, before.angle));
+    r.sys.delayMillis(7);
+    r.game->update(r.sys.getMillis());
+    CHECK(r.game->playing());
+    const Camera resumed = r.game->camera();
+    CHECK(dot(resumed.pos - before.pos, along) >= 0);
+    CHECK(wrapAngle(resumed.angle - before.angle) >= 0);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -343,4 +490,8 @@ static const reluva::test::Suite
                {"mouse view", [](const std::filesystem::path &tmp) { testMouseView(tmp); }},
                {"frame rate", [](const std::filesystem::path &tmp) { testFrameRate(tmp); }},
                {"no ammunition", [](const std::filesystem::path &tmp) { testNoAmmoWeapon(tmp); }},
+               {"mouse through teleport", [](const std::filesystem::path &tmp) { testMouseThroughTeleport(tmp); }},
+               {"mouse look from top", [](const std::filesystem::path &tmp) { testMouseLookFromTop(tmp); }},
+               {"mouse into pause", [](const std::filesystem::path &tmp) { testMouseIntoPause(tmp); }},
+               {"resume from pause", [](const std::filesystem::path &tmp) { testResumeFromPause(tmp); }},
            });

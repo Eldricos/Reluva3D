@@ -114,8 +114,10 @@ private:
     bool _relativeMouse = false;
     float _keyTurn = 0; // what the keys turned and looked this frame, which go on every tick
     float _keyLook = 0;
-    float _tickedTurn = 0; // what of the mouse's motion the last tick took, which the view already shows
+    float _tickedTurn = 0; // the mouse's motion as the view showed it before the last tick, which it keeps
     float _tickedLook = 0;
+    float _heldTurn = 0; // the mouse's motion no tick has taken, kept from a frame that read none (a pause's)
+    float _heldLook = 0;
 
     Mode _mode = Mode::kTitle;
     MenuStack _menus;

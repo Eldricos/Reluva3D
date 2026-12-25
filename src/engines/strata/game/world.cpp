@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <initializer_list>
 
 namespace reluva::strata {
 
@@ -262,6 +263,7 @@ void World::runAct(int actor, Act act) {
 void World::tick(const TickInput &input) {
     ++_time;
     keepPrevious();
+    _viewJumped = false;
     const Vec2 from = _actors[0].prevPos;
     tickPlayer(input);
     for (size_t i = 1; i < _actors.size(); ++i)
@@ -284,6 +286,7 @@ void World::keepPrevious() {
     _player.prevAngle = _actors[0].angle;
     _player.prevPitch = _player.pitch;
     _player.prevViewZ = viewZ();
+    _viewJumped = true;
     // Kept here rather than by the movers: whatever moves a plane in a tick is drawn moving over it.
     _prevFloorZ.resize(_level.sectors.size());
     _prevCeilZ.resize(_level.sectors.size());
@@ -725,7 +728,11 @@ void World::killAll() {
         }
     }
     message(std::to_string(killed) + " monsters killed.");
+    const Vec2 from = _actors[0].prevPos;
     fireDeaths();
+    // A killed wall's teleport, between ticks, jumps the view as one in a tick does.
+    if (_actors[0].prevPos != from)
+        keepPrevious();
 }
 
 namespace {
@@ -970,6 +977,37 @@ bool World::loadedInRange() const {
             !in(a.moveDir, 0, 9))
             return false;
     }
+
+    // Every float a number, and none so far out that a tick would never be done with it: wrapAngle turns an
+    // angle back a turn at a time, a move goes in steps of the thing's size, and the wall grid counts its cells
+    // in an int. Play comes nowhere near: a map's angles and heights are under 1e7, and a float stops taking a
+    // tick's steps long before 1e10 from 0.
+    constexpr float kFarAngle = 1e6f;  // radians
+    constexpr float kFastest = 1e4f;   // map units a tick: a fall the height of a map is under 4000
+    constexpr float kFarPlace = 1e10f; // map units from 0
+    const auto numbers = [](std::initializer_list<float> values) {
+        return std::all_of(values.begin(), values.end(), [](float v) { return std::isfinite(v); });
+    };
+    const auto within = [](float v, float most) { return std::fabs(v) <= most; };
+    for (const Sector &sec : _level.sectors)
+        if (!numbers({sec.floorZ, sec.ceilZ}))
+            return false;
+    for (const Wall &w : _level.walls)
+        if (!numbers({w.frontSide.offsetX, w.backSide.offsetX}))
+            return false;
+    for (const Mover &m : _movers)
+        if (!numbers({m.target, m.low, m.high}))
+            return false;
+    for (const Actor &a : _actors)
+        if (!(a.flags & actorflag::kRemoved) &&
+            !(numbers({a.z, a.floorZ, a.ceilZ}) && within(a.angle, kFarAngle) && within(a.vel.x, kFastest) &&
+              within(a.vel.y, kFastest) && within(a.velZ, kFastest) && within(a.pos.x, kFarPlace) &&
+              within(a.pos.y, kFarPlace)))
+            return false;
+    if (!numbers({_player.viewHeight, _player.bob, _player.bobPhase}) || !within(_player.pitch, rules::kMaxPitch) ||
+        !(_player.floorDamage >= 0 && _player.floorDamage < 1))
+        return false;
+
     if (_actors.front().flags & actorflag::kRemoved || _actors.front().def != _defPlayer)
         return false;
     const PlayerState &p = _player;

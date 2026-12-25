@@ -13,8 +13,9 @@ namespace reluva::strata {
 
 /**
  * The mouse's turning and looking, which the view shows as they come
- * rather than a tick later, in TickInput's units: what the last tick took
- * (shown whole, not eased in again) and what no tick has taken yet.
+ * rather than a tick later, in TickInput's units: what the view showed of
+ * the motion the last tick was played with (kept whole, not eased in
+ * again) and what no tick has taken yet.
  */
 struct MouseView {
     float tickedTurn = 0;
@@ -27,7 +28,8 @@ struct MouseView {
  * The player's view of a World between two ticks, so it moves smoothly at
  * any frame rate: `frac` 0 draws it as the last tick began, 1 as it left
  * it. Its place, eye, angle (the short way round) and pitch all move so,
- * the mouse's part of the angle and pitch as `mouse` has it.
+ * the mouse's part of the angle and pitch as `mouse` has it. After a jump
+ * (World::viewJumped()) it's drawn as it is, the mouse's last tick and all.
  */
 Camera playerCamera(const World &world, float frac, const MouseView &mouse = {});
 
