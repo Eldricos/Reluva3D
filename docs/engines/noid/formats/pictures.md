@@ -39,7 +39,7 @@ for: a key's, a sign's and a van's.
 |---|---|
 | 0 to 3 | A door: open on the right, on the left; shut on the right, on the left |
 | 4, 5 | A key, and its mask |
-| 6, 7 | A trap door opening, and open |
+| 6, 7 | An open trap door's hole, and its front edge |
 | 8 | Not found in use *(inferred)* |
 | 9 to 14 | The street's sign and van, each with its mask, then its doorway; the roof's |
 | 15, 16 | A phone at rest, and ringing |

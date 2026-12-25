@@ -32,7 +32,8 @@ enum BackgroundPicture {
     kDoorPictures = 0, ///< Four: open on the right and on the left, then shut.
     kKeyPicture = 4,
     kKeyMask = 5,
-    kTrapDoorPicture = 7, ///< Open.
+    kHolePicture = 6,     ///< An open trap door.
+    kHoleEdgePicture = 7, ///< Its front edge, over whoever falls through it.
     kPhonePicture = 15,
     kPhoneRingingPicture = 16,
     kLockedDoorPicture = 23, ///< Two, in turn, until floor 29's computer has the access code.
@@ -132,6 +133,11 @@ struct ProgramTables {
 ///@{
 constexpr int kDoorLeftX = 4;
 constexpr int kDoorRightX = 305;
+///@}
+/** How far below its storey's top an open trap door's hole is drawn, and the hole's front edge (04d2:000f, 04d2:02c5). */
+///@{
+constexpr int kHoleY = 28;
+constexpr int kHoleEdgeY = 32;
 ///@}
 /** The locked door's floor and storey; it's on the left (068b:01d8). */
 ///@{

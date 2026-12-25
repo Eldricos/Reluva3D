@@ -19,7 +19,6 @@ namespace reluva::noid {
 namespace {
 
 constexpr int kZoom = 2;
-constexpr int kTrapDoorBelow = 32; // from its storey's top (04d2:02c5)
 constexpr Color kDoorMark{255, 220, 90};
 constexpr Color kPhoneMark{120, 255, 160};
 constexpr Color kKeyMark{255, 140, 255};
@@ -132,8 +131,12 @@ private:
         for (const Phone &phone : floor.phones)
             thing(screen, kPhoneRingingPicture, phone.x, storeyY(phone.storey) - 1, kPhoneMark, phoneName(phone.kind),
                   rings(phone.kind));
-        for (const TrapDoor &trap : floor.trapDoors)
-            thing(screen, kTrapDoorPicture, trap.x, storeyY(trap.storey) + kTrapDoorBelow, kTrapDoorMark, "trap door");
+        for (const TrapDoor &trap : floor.trapDoors) {
+            const int y = storeyY(trap.storey);
+            thing(screen, kHolePicture, trap.x, y + kHoleY, kTrapDoorMark, "trap door");
+            if (const Picture *edge = background(kHoleEdgePicture); edge && _changed)
+                copyPicture(screen, *edge, trap.x, y + kHoleEdgeY);
+        }
         drawPicture(_screen, screen, 0, 0, kZoom);
         if (_marks)
             drawMarks(floor);

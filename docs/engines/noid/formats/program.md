@@ -84,8 +84,9 @@ rocket, balloon and plane; the rest is *(inferred)*.
 - **Doors** are drawn at 4 and 305 across.
 - **The locked door** is on the left of floor 29. It flickers between two
   pictures until the computer has the access code.
-- **A trap door** is drawn 28 pixels below the top of its storey as it
-  opens, and 32 once it's open (`04d2:02c5`).
+- **An open trap door** is a hole 28 pixels below the top of its storey
+  (`04d2:000f`), and its front edge at 32, over whoever falls through
+  (`04d2:02c5`).
 - **A phone** is drawn a pixel above the top of its storey.
 
 ## In Reluva
