@@ -50,8 +50,28 @@ struct GameData {
 /** Reads it all for one display; fails too if the program's text isn't as the game's. */
 Error loadGame(const std::filesystem::path &dir, Display display, GameData &out);
 
-/** Text of GameText::messages the game asks for by itself, by its place there. */
-enum class Message : uint8_t { kNewGame = 1, kReallyQuit = 2, kExit = 4, kStart = 7, kTooFewPlayers = 14 };
+/**
+ * Text of GameText::messages the game asks for by itself, by its place
+ * there: whole, unless something is said of it.
+ */
+enum class Message : uint8_t {
+    kNewGame = 1,
+    kReallyQuit = 2,
+    kAccuse = 3,
+    kExit = 4,
+    kStart = 7,
+    kTooFewPlayers = 14,
+    kStopBehind = 15,    ///< Follows a player's name; another's comes after it.
+    kStopBehindEnd = 16, ///< Follows that.
+    kStartsGame = 17,    ///< Follows a player's name.
+    kYourTurn = 18,      ///< Follows a player's name.
+    kWrong = 19,
+    kReplyByHand = 21, ///< Follows a player's name.
+    kNobody = 22,      ///< Comes before kPassedCard.
+    kPassedCard = 23,
+    kCongratulations = 37, ///< Comes before a player's name.
+    kSolved = 38,          ///< Follows it.
+};
 constexpr size_t kMessages = 45;
 /** The message; loadGame has made sure there is one. */
 const std::string &message(const GameText &text, Message which);

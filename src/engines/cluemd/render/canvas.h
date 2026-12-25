@@ -56,6 +56,8 @@ public:
     void invert(const Cells &cells);
     /** Draws a picture with its top left at (x, y). */
     void picture(const Surface &picture, int x, int y);
+    /** Draws one over what's there: its kSeeThrough pixels are left out. */
+    void overlay(const Surface &picture, int x, int y);
 
 private:
     void glyph(int column, int row, uint8_t colour, uint8_t c);

@@ -5,17 +5,22 @@
 // no window whose clock moves only as it waits, by what's told on the
 // command line. For the game-files test
 // (tests/engines/cluemd/gamedata.cmake), and for comparing its screens with
-// the original's (docs/engines/cluemd/TESTING.md).
+// the original's (docs/engines/cluemd/TESTING.md). And reluva-tool cluemd
+// deal.
 
 #include "common/headless_system.h"
 #include "common/stream.h"
 #include "devtools/tool.h"
+#include "engines/cluemd/game/chance.h"
+#include "engines/cluemd/game/match.h"
 #include "engines/registry.h"
 #include "image/image.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <deque>
 #include <filesystem>
@@ -111,7 +116,14 @@ bool addStep(std::deque<SteppedSystem::Step> &steps, const std::filesystem::path
         }
         return true;
     }
-    if (verb == "wait") {
+    if (verb == "release") {
+        const auto pressed = std::ranges::find(steps.rbegin(), steps.rend(), EventType::kMouseDown,
+                                               [](const SteppedSystem::Step &s) { return s.event.type; });
+        if (pressed == steps.rend())
+            return false;
+        step.event = pressed->event;
+        step.event.type = EventType::kMouseUp;
+    } else if (verb == "wait") {
         step.wait = std::stoull("0" + rest);
     } else if (verb == "shot") {
         step.picture = folder / (rest + ".png");
@@ -139,7 +151,8 @@ bool addStep(std::deque<SteppedSystem::Step> &steps, const std::filesystem::path
 int cmdPlay(int argc, char **argv) {
     if (argc < 4) {
         std::fprintf(stderr, "usage: reluva-tool cluemd play <game folder> <output folder> [step...]\n"
-                             "  steps: move:x,y press:x,y click:x,y key:enter|escape|backspace type:text\n"
+                             "  first: set:key=value, one of the game's settings\n"
+                             "  steps: move:x,y press:x,y release: click:x,y key:enter|escape|backspace type:text\n"
                              "         wait:milliseconds, and shot:name, the screen as a PNG in the output folder\n");
         return 2;
     }
@@ -147,15 +160,21 @@ int cmdPlay(int argc, char **argv) {
     std::error_code ec;
     std::filesystem::create_directories(folder, ec);
     SteppedSystem system;
-    for (int i = 4; i < argc; ++i)
+    GameTarget target;
+    target.gameId = "cluemd";
+    target.path = argv[2];
+    int first = 4;
+    for (; first < argc && std::strncmp(argv[first], "set:", 4) == 0; ++first) {
+        const std::string setting = argv[first] + 4;
+        const size_t equals = std::min(setting.find('='), setting.size() - 1);
+        target.settings[setting.substr(0, equals)] = setting.substr(equals + 1);
+    }
+    for (int i = first; i < argc; ++i)
         if (!addStep(system.steps, folder, argv[i])) {
             std::fprintf(stderr, "no step %s\n", argv[i]);
             return 2;
         }
 
-    GameTarget target;
-    target.gameId = "cluemd";
-    target.path = argv[2];
     const Error err = findEngine("cluemd")->create(system, target)->run();
     std::printf("result: %s\n", err ? err.message.c_str() : "ok");
     std::printf("played: %.1f s\n", double(system.getMillis()) / 1000);
@@ -163,8 +182,42 @@ int cmdPlay(int argc, char **argv) {
     return err || system.failed ? 1 : 0;
 }
 
+// What the original deals, and who begins, for tools/cluemd-re/emu/deal.py to
+// compare with the original itself.
+int cmdDeal(int argc, char **argv) {
+    if (argc < 4) {
+        std::fprintf(stderr, "usage: reluva-tool cluemd deal <seed, 0 to 99> <suspect playing, 0 to 9>...\n");
+        return 2;
+    }
+    cluemd::Players players;
+    for (int i = 3; i < argc; ++i) {
+        const int who = std::atoi(argv[i]);
+        if (who < 0 || who >= cluemd::kSuspects) {
+            std::fprintf(stderr, "no suspect %s\n", argv[i]);
+            return 2;
+        }
+        players[size_t(who)].kind = cluemd::PlayerKind::kHuman;
+    }
+    const cluemd::Board board;
+    cluemd::Chance chance(cluemd::Chance::Kind::kOriginal, uint32_t(std::atoi(argv[2])));
+    const cluemd::Match match(board, players, chance);
+    const cluemd::Theory &solution = match.solution();
+    std::printf("solution: %d %d %d\n", solution.room, solution.suspect, solution.weapon);
+    for (int who = 0; who < cluemd::kSuspects; ++who) {
+        std::printf("%d:", who);
+        for (const uint8_t card : match.seats[size_t(who)].cards)
+            std::printf(" %d", card);
+        std::printf("\n");
+    }
+    const cluemd::Dice dice = chance.dice();
+    std::printf("begins: %d, throwing %d and %d\n", match.current, dice.first, dice.second);
+    return 0;
+}
+
 const Commands kCommands("cluemd",
                          {{"play", "<game folder> <output folder> [step...]",
-                           "play the game without a window, a step at a time (run it alone for the steps)", cmdPlay}});
+                           "play the game without a window, a step at a time (run it alone for the steps)", cmdPlay},
+                          {"deal", "<seed> <suspect playing>...",
+                           "the original's deal, for a hundredth of a second it's started at", cmdDeal}});
 
 } // namespace

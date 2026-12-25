@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// Clue: Master Detective's MetaEngine. The game goes as far as the choice of
-// players: docs/engines/cluemd/PLAN.md.
+// Clue: Master Detective's MetaEngine. People can play; computers can't yet:
+// docs/engines/cluemd/PLAN.md.
 
 #include "common/adventure_pointer.h"
 #include "engines/cluemd/detection.h"
@@ -15,7 +15,7 @@ namespace reluva::cluemd {
 
 namespace {
 
-constexpr const char *kNotYet = "Reluva can't play this game yet.";
+constexpr const char *kNotYet = "Reluva can't do this for this game yet.";
 
 /** The game, running. */
 class CluemdEngine : public Engine {
@@ -68,6 +68,16 @@ public:
     std::vector<InputAction> inputActions(const std::string &gameId) const override {
         return gameId == kGameId ? input::AdventurePointer::actions(input::PointerCommands::kBasic)
                                  : std::vector<InputAction>{};
+    }
+
+    std::vector<GameOption> engineOptions() const override {
+        GameOption numbers;
+        numbers.key = kRandomNumbers;
+        numbers.label = "Random Numbers";
+        numbers.tooltip = "What the deal and the dice are drawn from. The original has so few numbers of its own that "
+                          "the same people get one of 100 deals in the first game after it's started.";
+        numbers.choices = {{kReluvaNumbers, "Reluva's"}, {kOriginalNumbers, "The Original's"}};
+        return {numbers};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

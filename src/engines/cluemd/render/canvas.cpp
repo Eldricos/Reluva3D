@@ -61,4 +61,8 @@ void Canvas::picture(const Surface &picture, int x, int y) {
     draw::blit(_surface, picture, x, y);
 }
 
+void Canvas::overlay(const Surface &picture, int x, int y) {
+    draw::blit(_surface, picture, x, y, kSeeThrough);
+}
+
 } // namespace reluva::cluemd

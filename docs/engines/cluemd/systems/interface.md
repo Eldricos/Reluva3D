@@ -67,9 +67,9 @@ What each does, from 00a4:0162:
 | | Save Game, Load Game | [saves.md](../formats/saves.md) |
 | | Quit | Asks, then ends the game |
 | Options | Print Note, Print Game | Print the player's notes, or the game's history *(from the code)* |
-| | Comments, Sounds, Fast Game | Change their tick |
+| | Comments, Sounds, Fast Game | Change their tick. *Fast Game* leaves out the walks into rooms, and most of the flashing |
 | | Pointer | Changes the pointer's shape |
-| Play | Accuse, Show Notes, Show Cards, Auto Reply | For a player's turn |
+| Play | Accuse, Show Notes, Show Cards, Auto Reply | For a player's turn ([playing.md](playing.md#accusing)) |
 
 ### The alerts
 
@@ -107,7 +107,7 @@ When the button goes down on:
 | A card | An alert with the suspect's introduction |
 | Who plays them, the 8 columns across | The next: neutral, human, the computer's three, and round again |
 | The name, the 8 columns across | It's typed: up to 7 characters, after what's there |
-| *[ Start ]*, columns 16 to 23 of row 12 | The game, if at least 3 suspects aren't neutral. Else an alert |
+| *[ Start ]*, columns 16 to 23 of row 12 | [The game](playing.md), if at least 3 suspects aren't neutral. Else an alert |
 
 While a name is typed (0152:127b) the pointer is away and only the keyboard
 is heard: Backspace takes the last character off, and Enter ends it. A `_` shows

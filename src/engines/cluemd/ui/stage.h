@@ -37,6 +37,11 @@ struct Input {
     char letter = 0;  ///< Printable ASCII.
 };
 
+/** How long a number of the display's frames last, in milliseconds: EGA shows 60 a second. */
+constexpr uint64_t frames(int count) {
+    return uint64_t(count) * 1000 / 60;
+}
+
 /** The game's screen with the pointer over it, and the player's mouse, keyboard and controller. */
 class Stage {
 public:
@@ -56,6 +61,17 @@ public:
      * says `until`: then the kind is kNone. After kLeave there's only that.
      */
     Input next(uint64_t until = kForever);
+    /** How a hold() ended. */
+    enum class Held : uint8_t {
+        kOver,  ///< It took as long as it should.
+        kCut,   ///< The player pressed something to go on.
+        kLeave, ///< They want to leave; next() says so too.
+    };
+    /** Shows the canvas for so many milliseconds; a press, Enter or Escape cuts it short. */
+    Held hold(uint64_t ms);
+    /** Waits for the button to come up, if it's down. */
+    void waitForRelease();
+
     /** Gives `input` back, for the next next(). */
     void putBack(const Input &input) { _inputs.push_front(input); }
 
@@ -82,6 +98,7 @@ private:
     PointerShape _shape = kMagnifyingGlass;
     bool _pointerShown = false;
     bool _typing = false;
+    bool _down = false; // the button, as of the last input given
 };
 
 } // namespace reluva::cluemd

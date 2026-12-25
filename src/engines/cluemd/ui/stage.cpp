@@ -48,6 +48,8 @@ Input Stage::next(uint64_t until) {
             const Input input = _inputs.front();
             if (input.kind != Input::Kind::kLeave)
                 _inputs.pop_front();
+            if (input.kind == Input::Kind::kPress || input.kind == Input::Kind::kRelease)
+                _down = input.kind == Input::Kind::kPress;
             return input;
         }
         if (now() >= until)
@@ -55,6 +57,24 @@ Input Stage::next(uint64_t until) {
         show();
         _system.delayMillis(kFrameMs);
     }
+}
+
+Stage::Held Stage::hold(uint64_t ms) {
+    using enum Input::Kind;
+    const uint64_t until = now() + ms;
+    for (;;) {
+        const Input input = next(until);
+        if (input.kind == kLeave)
+            return Held::kLeave;
+        if (input.kind == kNone)
+            return Held::kOver;
+        if (input.kind == kPress || (input.kind == kKey && (input.key == key::kReturn || input.key == key::kEscape)))
+            return Held::kCut;
+    }
+}
+
+void Stage::waitForRelease() {
+    while (_down && next().kind != Input::Kind::kLeave) {}
 }
 
 void Stage::take(const Event &event) {

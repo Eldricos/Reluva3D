@@ -54,22 +54,24 @@ commit or more on `engine/cluemd-new-engine`.
      ([interface.md](systems/interface.md)).
    - A `reluva-tool` command that plays it a step at a time, to compare its
      screens with the original's.
-4. **The game, for people** (next).
+4. **The game, for people** (done).
    - The deal, the dice, the way shown in dots, the doors, the secret
-     passages, the walk round a room on the enlarged board.
+     passages, the walk round a room on the enlarged board
+     ([playing.md](systems/playing.md)).
    - Snooping, suggesting, answering by hand or by itself, accusing, the
      notes, the cards, the history, being out, the ending.
    - Several people at one computer, each seeing only their own cards.
-5. **The computer players.**
+   - *Fast Game*, and the original's random numbers as an option.
+5. **The computer players** (next).
    - The three levels, each function checked against the original's own
      ([How it's checked](#how-its-checked)).
    - Thousands of whole games played by a `reluva-tool` command.
 6. **The rest.**
    - Saved games, the original's layout byte for byte.
    - *Print Note* and *Print Game* write a text file, as today's computers
-     have no printer port.
-   - The bell; *Fast Game*, *Comments* and the other options; the CGA look,
-     and the picture as tall as a monitor of the time showed it.
+     have no printer port. The game's end asks about it too.
+   - The bell, *Comments* and *Sounds*; the CGA look, and the picture as tall
+     as a monitor of the time showed it.
 7. **The launcher, and a playthrough.**
    - Whatever is left of [its checklist](#the-launcher), the basic engine
      test and the game-files test in full.
@@ -81,8 +83,8 @@ commit or more on `engine/cluemd-new-engine`.
   `EGACLUE.EXE` in an emulator (Unicorn, as for
   [Clue](../clue/REVERSE_ENGINEERING.md#running-the-code)) and calls one
   of its functions, given the same state and random numbers as Reluva's.
-  Tried on the random numbers: 5,000 draws, none different. The dealing, the
-  ways and the computer players are to be checked so.
+  The random numbers, the dealing and the ways are checked so, none
+  different. The computer players are to be.
 - **Against the original running**, in DOSBox: screens compared pixel by
   pixel, and timings by its ticks.
 - **By the tests** every engine has, on data the tests make.
@@ -101,7 +103,7 @@ The scripts and what they need stay outside Reluva; players need neither.
 | Game Controls | Done: the pointer, its button, Escape and Enter, by the shared `AdventurePointer` (`src/common/adventure_pointer.h`). Later, an action for each menu command worth a key |
 | The game's own controls | `kLauncherOnly`: it has no controls menu |
 | Import, Discs Needed, Missing Content | None, as said under [Goal](#goal) |
-| Options | *Graphics* (EGA, CGA) and *Random Numbers*, if [decided](#decisions) |
+| Options | *Random Numbers* done; *Graphics* (EGA, CGA) later |
 | Documents | None in this copy |
 | Players | One set of controls: people take turns |
 | Continue Game | Yes, from the saved game |
@@ -109,15 +111,15 @@ The scripts and what they need stay outside Reluva; players need neither.
 
 ## Decisions
 
-These were proposed to the owner, who then said to start phase 1. The random
-numbers are still to be settled, before phase 4, the first to need them.
+These were proposed to the owner, who then said to start phase 1, and phase 4
+for the random numbers.
 
 | Date | Decision | Why |
 |---|---|---|
 | 2026-12-25 | Rewrite the game; don't run its program | See [Approach](#approach) |
 | 2026-12-25 | An engine of its own, `cluemd`, for one game | It shares no code, files or rules with `clue`, but for the board game's |
 | 2026-12-25 | Read the text and the board from the player's `EGACLUE.EXE` as the game starts | They're the game's own, so [CONTRIBUTING.md](../../../CONTRIBUTING.md) keeps them out of the repository |
-| Proposed | Draw random numbers by `common/random.h`, with the original's as an option and for the checks | With the original's, a player soon meets the same deals again ([program.md](research/program.md#the-random-numbers)) |
+| 2026-12-25 | Draw random numbers by `common/random.h`, with the original's as an option and for the checks | With the original's, a player soon meets the same deals again ([program.md](research/program.md#the-random-numbers)) |
 | 2026-12-25 | EGA first; CGA in phase 6 as an option; no Tandy | EGA is the fullest. CGA has drawings of its own, all read already. The Tandy's pictures are EGA's |
 | 2026-12-25 | No importing | The owner's choice: the game came on floppies |
 
@@ -141,6 +143,6 @@ if several more DOS games were planned.
 - **Other pressings** may keep their text and board elsewhere in the
   program. They're looked for by their shape, not by fixed addresses, and a
   program where they aren't found is reported as such.
-- **The rules' fine points** (when a player may snoop, or stay in a room)
-  come from the program and from watching it. No official copy of the board
-  game's rules has been found yet, and this copy has no manual.
+- **The rules' fine points** come from the program and from watching it. No
+  official copy of the board game's rules has been found yet, and this copy
+  has no manual.

@@ -14,7 +14,7 @@ public:
     /** Both have to outlive it; `players` starts as it's given. */
     SetupScreen(Desk &desk, Players &players) : _desk(desk), _players(players) {}
 
-    /** Shows it until [ Start ] is pressed with enough players (kPressed), or a menu ends it. */
+    /** Shows it until [ Start ] is pressed with enough players (kGoOn), or a menu ends it. */
     Outcome run();
 
 private:

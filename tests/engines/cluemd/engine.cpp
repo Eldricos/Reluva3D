@@ -12,6 +12,7 @@
 #include "engines/viewer_registry.h"
 #include "tests/engines/cluemd/install.h"
 #include "tests/engines/cluemd/pressing.h"
+#include "tests/engines/cluemd/rig.h"
 #include "tests/support/record.h"
 #include "tests/support/test.h"
 
@@ -23,7 +24,9 @@
 using namespace reluva;
 using test::click;
 using test::keyDown;
+using test::pause;
 using test::press;
+using test::shows;
 using test::tap;
 
 namespace {
@@ -45,8 +48,9 @@ void engineTest(const std::filesystem::path &tmp) {
     target.savePath = tmp / "saves";
 
     // The opening cut short, two suspects given players and a third one's
-    // kind gone all the way round; not enough to start until a third plays.
-    // Then a new game from the menu, a look at About, and out by Quit.
+    // kind gone all the way round; not enough to start until a third plays,
+    // and not yet with a computer. Then a new game from the menu, a look at
+    // About, and out by Quit.
     const auto play = [&](const std::string &name, std::vector<test::Step> steps) {
         test::PressingSystem sys;
         sys.steps = std::move(steps);
@@ -55,14 +59,44 @@ void engineTest(const std::filesystem::path &tmp) {
         rec.add(name + ".screens", std::to_string(sys.changes) + " " + sys.screens.hex());
         rec.add(name + ".title", sys.title());
     };
-    std::vector<test::Step> steps = {tap(key::kEscape), press(5, 5), tap(key::kReturn), tap(key::kReturn)};
+    std::vector<test::Step> steps = {tap(key::kEscape), click(5, 5), tap(key::kReturn), tap(key::kReturn)};
     for (const int x : {0, 70, 70, 130, 130, 130, 130, 130})
         steps.push_back(click(x, 75));
-    steps.insert(steps.end(), {click(150, 100), tap(key::kReturn), click(200, 170), click(150, 100), tap(key::kReturn),
-                               click(84, 3), click(84, 20), tap(key::kReturn), click(12, 3), click(12, 20),
-                               click(150, 180), click(84, 3), click(84, 50), tap(key::kReturn)});
+    steps.insert(steps.end(),
+                 {click(150, 100), tap(key::kReturn), click(200, 170), click(150, 100),
+                  shows("Reluva's computer players"), tap(key::kReturn), click(84, 3), click(84, 20), tap(key::kReturn),
+                  click(12, 3), click(12, 20), click(150, 180), click(84, 3), click(84, 50), tap(key::kReturn)});
     play("play", std::move(steps));
     play("closed", {test::leave()});
+
+    // A game, by the original's random numbers, whose first solution is
+    // known (unit/match.cpp): a turn moved and ended, one with nothing done
+    // but accusing wrongly, one accusing rightly; and by Reluva's.
+    steps = {tap(key::kEscape), tap(key::kReturn), tap(key::kReturn), tap(key::kReturn)};
+    for (const int x : {0, 70, 130, 150})
+        steps.push_back(click(x, x == 150 ? 100 : 75));
+    const std::vector<test::Step> begun = steps;
+    const auto accuse = [&](int suspect, int room, int weapon) {
+        steps.insert(steps.end(), {tap(key::kReturn), pause(5), click(230, 3), click(230, 20), tap(key::kReturn),
+                                   click(20 + suspect * 64, 20), click(20 + room % 6 * 48, 30 + room / 6 * 96),
+                                   click(20 + weapon * 64, 20)});
+    };
+    steps.insert(steps.end(),
+                 {shows("suspect 0"), shows("goes first."), tap(key::kReturn), pause(5), click(4, 28), click(12, 28),
+                  click(124, 84), pause(1), click(20, 28), click(4, 84), click(124, 84), pause(4), click(132, 84),
+                  click(20, 20), click(20, 20), click(116, 106), click(124, 84)});
+    accuse(0, 0, 0);
+    steps.insert(steps.end(), {shows("It is not."), tap(key::kReturn), click(124, 84)});
+    accuse(3, 10, 0);
+    steps.insert(steps.end(), {pause(4), shows("Well done"), shows("suspect 2"), tap(key::kReturn),
+                               shows(test::kCluemdStart), test::leave()});
+    target.settings = {{"random_numbers", "original"}, {"seed", "7"}};
+    play("game", std::move(steps));
+    steps = begun;
+    steps.insert(steps.end(),
+                 {shows("goes first."), tap(key::kReturn), pause(5), click(230, 3), click(230, 36), test::leave()});
+    target.settings = {{"seed", "7"}};
+    play("reluva-numbers", std::move(steps));
 
     // Every page of the viewer, with something chosen on each.
     if (const MetaViewer *viewer = findViewer("cluemd")) {

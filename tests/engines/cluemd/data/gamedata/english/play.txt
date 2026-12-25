@@ -16,5 +16,5 @@ typing.png: af74f8d74c9b01bb
 chosen.png: bbdd4b593509bc11
 introduction.png: 817dffaae2e9db1c
 new-game.png: 1fd91fd2df59af58
-not-yet.png: ef0dcacdad52cd71
+no-computers.png: d6161c1033c7debe
 quit.png: 05f0c17465afaae2

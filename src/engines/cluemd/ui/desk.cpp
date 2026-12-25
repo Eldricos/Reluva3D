@@ -7,13 +7,6 @@
 
 namespace reluva::cluemd {
 
-namespace {
-
-// Reluva's own, in the game's form.
-constexpr const char *kNotYet = "[0][|Reluva can't do this yet.][Ok]";
-
-} // namespace
-
 Desk::Desk(Stage &stage, const GameData &data) : _stage(stage), _data(data), _menus(data.program.text.menus) {
     _menus.setTicked(Command::kComments, true);
     _menus.setTicked(Command::kSounds, true);
@@ -30,13 +23,30 @@ Outcome Desk::wait() {
         if (input.kind == Input::Kind::kLeave)
             return Outcome::kLeave;
         if (input.kind == Input::Kind::kPress)
-            return Outcome::kPressed;
-        const int menu = input.kind == Input::Kind::kRelease ? _menus.menuAt(_stage.pointer()) : 0;
-        if (!menu)
-            continue;
-        if (const Outcome outcome = choose(_menus.choose(_stage, menu)); outcome != Outcome::kPressed)
-            return outcome;
+            return Outcome::kGoOn;
+        if (input.kind == Input::Kind::kRelease)
+            if (const Outcome outcome = released(); outcome != Outcome::kGoOn)
+                return outcome;
     }
+}
+
+Outcome Desk::hold(uint64_t ms) {
+    const uint64_t until = _stage.now() + ms;
+    for (;;) {
+        const Input input = _stage.next(until);
+        if (input.kind == Input::Kind::kLeave)
+            return Outcome::kLeave;
+        if (input.kind == Input::Kind::kNone)
+            return Outcome::kGoOn;
+        if (input.kind == Input::Kind::kRelease)
+            if (const Outcome outcome = released(); outcome != Outcome::kGoOn)
+                return outcome;
+    }
+}
+
+Outcome Desk::released() {
+    const int menu = _menus.menuAt(_stage.pointer());
+    return menu ? choose(_menus.choose(_stage, menu)) : Outcome::kGoOn;
 }
 
 Outcome Desk::choose(Command command) {
@@ -45,9 +55,9 @@ Outcome Desk::choose(Command command) {
     case Command::kAbout:
         return showAbout();
     case Command::kNewGame:
-        return ask(_stage, message(text, Message::kNewGame)) == 1 ? Outcome::kNewGame : Outcome::kPressed;
+        return ask(_stage, message(text, Message::kNewGame)) == 1 ? Outcome::kNewGame : Outcome::kGoOn;
     case Command::kQuit:
-        return ask(_stage, message(text, Message::kReallyQuit)) == 1 ? Outcome::kLeave : Outcome::kPressed;
+        return ask(_stage, message(text, Message::kReallyQuit)) == 1 ? Outcome::kLeave : Outcome::kGoOn;
     case Command::kComments:
     case Command::kSounds:
     case Command::kFastGame:
@@ -56,13 +66,22 @@ Outcome Desk::choose(Command command) {
     case Command::kPointer:
         _stage.changePointer();
         break;
+    case Command::kAccuse:
+    case Command::kShowNotes:
+    case Command::kShowCards:
+    case Command::kAutoReply:
+        return _play ? _play(command) : Outcome::kGoOn;
     case Command::kNone:
         break;
     default:
-        ask(_stage, kNotYet);
+        sayNotYet();
         break;
     }
-    return Outcome::kPressed;
+    return Outcome::kGoOn;
+}
+
+void Desk::sayNotYet() {
+    ask(_stage, "[0][|Reluva can't do this yet.][Ok]");
 }
 
 // About's own screen (011f:010c), with the menus still working in it.
@@ -82,7 +101,7 @@ Outcome Desk::showAbout() {
     canvas.write(kExitColumn, kExitRow, kExitColour, message(_data.program.text, Message::kExit));
 
     Outcome outcome = wait();
-    while (outcome == Outcome::kPressed && !kExit.contains(_stage.pointer()))
+    while (outcome == Outcome::kGoOn && !kExit.contains(_stage.pointer()))
         outcome = wait();
     canvas.picture(behind, 0, 0);
     return outcome;

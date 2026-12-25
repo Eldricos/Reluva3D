@@ -36,7 +36,7 @@ if(STEP STREQUAL "data")
     record_run(board "" cluemd board "${game_dir}")
 endif()
 
-# The game from its title as far as it goes, by mouse and keyboard: every
+# From the title to the choice of players, by mouse and keyboard: every
 # screen, menu and alert there is, once.
 if(STEP STREQUAL "play")
     set(record "release: ${release}\n")
@@ -50,11 +50,43 @@ if(STEP STREQUAL "play")
         # Who plays, a name, an introduction, and the questions.
         click:160,100 shot:too-few key:enter click:30,75 click:90,75 click:90,75 click:290,170 click:290,170
         click:290,170 click:90,83 type:Reluva shot:typing key:backspace key:enter shot:chosen click:160,40
-        shot:introduction click:160,116 click:90,3 click:90,20 shot:new-game key:enter click:160,100 shot:not-yet
-        key:enter click:90,3 click:90,52 shot:quit key:enter)
+        shot:introduction click:160,116 click:90,3 click:90,20 shot:new-game key:enter click:160,100
+        shot:no-computers key:enter click:90,3 click:90,52 shot:quit key:enter)
     record_run(play "" cluemd play "${game_dir}" "${dir}" ${steps})
     foreach(shot title alive dark dead players menu-clue about menu-file menu-options menu-play arrow too-few typing
-            chosen introduction new-game not-yet quit)
+            chosen introduction new-game no-computers quit)
+        record_file(${shot}.png "${dir}/${shot}.png")
+    endforeach()
+endif()
+
+# A game for three people, by the original's random numbers: one suggests in
+# the Studio, one accuses wrongly, one looks at another's card, and the first
+# is right. The same steps in the original end in the same screens.
+if(STEP STREQUAL "game")
+    set(record "release: ${release}\n")
+    set(dir "${OUTPUT}/game")
+    set(steps
+        set:random_numbers=original set:seed=7
+        key:enter key:enter key:enter key:enter wait:500 click:30,75 click:90,75 click:150,75
+        click:150,83 type:Akn key:enter click:160,100 shot:begins key:enter wait:200 shot:rolling wait:4000 shot:thrown
+        click:156,76 click:156,68 click:164,68 click:172,68 click:180,68 click:188,68 click:188,36 shot:way
+        click:292,40 wait:1000 shot:walking wait:2500 shot:entering wait:6000 shot:room
+        click:292,168 shot:suggest-suspect click:100,44 shot:suggest-weapon click:100,140 shot:answers
+        press:52,44 shot:answer release: click:144,108 shot:suggested click:292,40
+        # Called into the room with them.
+        shot:your-turn key:enter wait:4000 shot:called click:292,40 click:230,4 shot:menu click:230,20 shot:accuse
+        key:enter click:36,44 shot:accuse-room click:36,52 shot:accuse-weapon click:36,44 shot:wrong key:enter
+        click:292,40 key:enter wait:4000
+        click:180,124 click:188,124 click:188,132 click:188,140 click:188,148 click:188,156 click:188,164 click:292,40
+        wait:2500 shot:snoop-player click:36,44 press:164,44 shot:snoop-card release: click:160,92 shot:trail
+        click:230,4 click:230,28 click:300,100 shot:notes click:220,140
+        click:230,4 click:230,36 press:36,44 shot:own-cards release: click:160,92 click:292,40
+        key:enter wait:4000 click:230,4 click:230,20 key:enter click:228,44 click:228,148 click:36,44
+        wait:2000 shot:murderer wait:2600 shot:murder wait:1500 shot:solved key:enter shot:again)
+    record_run(game "" cluemd play "${game_dir}" "${dir}" ${steps})
+    foreach(shot begins rolling thrown way walking entering room suggest-suspect suggest-weapon answers answer
+            suggested your-turn called menu accuse accuse-room accuse-weapon wrong snoop-player snoop-card trail
+            notes own-cards murderer murder solved again)
         record_file(${shot}.png "${dir}/${shot}.png")
     endforeach()
 endif()

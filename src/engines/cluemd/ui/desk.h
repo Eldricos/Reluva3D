@@ -9,13 +9,16 @@
 #include "engines/cluemd/ui/stage.h"
 
 #include <cstdint>
-#include <string_view>
+#include <functional>
+#include <utility>
 
 namespace reluva::cluemd {
 
-/** How a wait, or a screen, ended. */
+/** How a wait, a screen or a turn ended. */
 enum class Outcome : uint8_t {
-    kPressed, ///< The button went down, for the screen to act on.
+    kGoOn,    ///< As it should: there's more to do.
+    kWrong,   ///< Whose turn it is accused, wrongly.
+    kSolved,  ///< They accused, rightly.
     kNewGame, ///< The player wants to start again, from the choice of players.
     kLeave,   ///< The player wants to stop.
 };
@@ -32,17 +35,27 @@ public:
 
     /** Clears the screen, but for the menus. */
     void clear();
-    /** Waits for the player, doing what they choose from the menus until the screen has something to do. */
+    /** Waits for the button to go down, doing what's chosen from the menus until then. */
     Outcome wait();
+    /** Shows the screen for so many milliseconds, with the menus working. */
+    Outcome hold(uint64_t ms);
+
+    /** Says that Reluva can't do what was asked for yet. */
+    void sayNotYet();
+
+    /** What does the commands of the Play menu, in a game; none before it. */
+    void setPlay(std::function<Outcome(Command)> play) { _play = std::move(play); }
 
 private:
-    /** Does what was chosen; kPressed if the screen goes on. */
+    /** Opens the menu a release at the pointer is on, if any, and does what's chosen. */
+    Outcome released();
     Outcome choose(Command command);
     Outcome showAbout();
 
     Stage &_stage;
     const GameData &_data;
     MenuBar _menus;
+    std::function<Outcome(Command)> _play;
 };
 
 } // namespace reluva::cluemd

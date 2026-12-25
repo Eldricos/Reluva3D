@@ -10,18 +10,29 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 | The opening | Can't be cut short | A press, Enter or Escape goes on to the next picture | It's 16 seconds, each time |
 | Typing a name | Only Enter ends it, and the mouse isn't heard. Every other key is typed, Escape and Tab too | A press ends it too, and counts where it's made; so does Escape. Only letters, digits and signs are typed | A player with only a mouse or a controller could never leave it. What Escape types is a piece of a frame |
 | While a name of 6 characters is opened | No `_` until a key is pressed *(from the code)* | The `_` shows at once | An oversight, with nothing else to it |
+| Random numbers | 256 of them, always in the same order, and 100 places to start from: soon the same deals come back | Reluva's own, which don't repeat. The original's are an option, *Random Numbers* | The player would know the solution |
+| The two dice | Both from one random number | With Reluva's numbers, one for each die | Each throw is then as likely as with real dice |
+| Walking into a room, and the ending | Can't be cut short; *Fast Game* leaves out the walks | A press, Enter or Escape cuts them short too | They take from 2 to 8.5 seconds, each time |
+| From one screen to another | Each is drawn piece by piece in the dark | It's shown whole, at once | Only the time it took to draw |
+| The history of a game | 100 things said, then it asks to print them or start again | As many as there are | There's no paper to run out of |
 | Controls | The mouse, and the keyboard for names and alerts. `DRVKEY.EXE` and `DRVJOY.EXE` stand in for a mouse | The pointer, its button, Escape and Enter can be bound to any key, button or controller | Reluva's launcher offers it for every game |
 
 ## Bugs fixed
 
-None yet.
+| What | The original | Reluva |
+|---|---|---|
+| Stopping behind somebody | Asks about it even with a way still chosen after snooping, and then ignores a Yes *(from the code)* | Asks only once the way is walked, when Yes means something |
+| The same question's name | Has a space too many: `(Name )` *(from the code)* | `(Name)`, as everywhere else |
 
 ## Not yet as the original
 
-- **The game can't be played** past the choice of players: *[ Start ]* says
-  so. What's next: [PLAN.md](PLAN.md).
+- **Computer players:** *[ Start ]* says that only people can play, if one is
+  chosen. What's next: [PLAN.md](PLAN.md).
 - **Saving, loading and printing**, in the menus, say that Reluva can't do
-  them yet.
+  them yet. After the ending, the original asks whether to print the game;
+  Reluva doesn't yet.
+- **The bell,** the only sound the game makes, isn't there yet. So *Sounds*
+  does nothing, and neither does *Comments*, which is for computer players.
 - **The picture's shape.** A monitor of the time stretched the 320 by 200
   pixels over a screen of 4 by 3, so each was a fifth taller than wide.
   Reluva shows them square.

@@ -42,17 +42,16 @@ and from 0e0b on.
 Every message and name, and the board, about 14 KB in all:
 [program-data.md](../formats/program-data.md).
 
-Not read by Reluva yet, for the walking (0b31:010e, 0b31:024b) *(from the
-code)*. Each has four steps for right, left, down and up:
+The walking's three tables are at ds:328c (which figure), ds:0419 (pixels
+moved) and ds:329c (frames to wait); what's in them is in
+[playing.md](../systems/playing.md#coming-into-a-room).
 
-| Address | What | Right | Left | Down | Up |
-|---|---|---|---|---|---|
-| ds:328c | The figure, of a suspect's 18 | 3 4 5 4 | 0 1 2 1 | 8 9 8 9 | 6 7 6 7 |
-| ds:0419 | Pixels moved | 6 3 5 2 | −6 −3 −5 −3 | 2 each | −2 each |
-| ds:329c | Wait, by 0bf8:00a0 | 11 9 11 9 | 11 9 11 9 | 7 11 7 11 | 11 7 11 7 |
+For each room, ds:320a has two bytes: its first sound, and how many there
+are to choose from, or 0 for no sound *(from the code)*.
 
-A figure is drawn at 16 times its position's column less 4, and 16 times its
-row less 28. The victim lying is drawn 4 further right.
+A player's record is 0162 bytes, from ds:371e: flags at 0 (0200 out, 0400 a
+computer, 0100 *Auto Reply*, 0080 brought to a room by a suggestion), the place
+at 2, how many cards at 4, the cards at 6, the notes at 0f, the name at 0159.
 
 Three lists give the order the printed notes are in: suspects at ds:2f9a,
 weapons at ds:2fa4, rooms at ds:2fac *(inferred)*.

@@ -140,6 +140,7 @@ Kitchen with the Library.
   96 runs of bytes in its pictures that pass for strings.) Drawn on `BOARD`,
   each floor and snoop square lies on one of the picture's, and each room's
   rectangle on that room. Both pointers are the same as the running game's on
-  every pixel ([interface.md](../systems/interface.md#sources-and-checks)). The test `cluemd.unit.program_data` reads a program
+  every pixel ([interface.md](../systems/interface.md#sources-and-checks)),
+  and so are the small pictures ([playing.md](../systems/playing.md#sources-and-checks)). The test `cluemd.unit.program_data` reads a program
   made in the test, and changes its bytes. `cluemd.gamedata.data` reads the
   game's own.

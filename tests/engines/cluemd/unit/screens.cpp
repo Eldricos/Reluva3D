@@ -11,6 +11,7 @@
 #include "engines/cluemd/ui/stage.h"
 #include "tests/engines/cluemd/install.h"
 #include "tests/engines/cluemd/pressing.h"
+#include "tests/engines/cluemd/rig.h"
 #include "tests/support/test.h"
 
 #include <map>
@@ -22,49 +23,14 @@ using namespace reluva::cluemd;
 using test::click;
 using test::mouse;
 using test::press;
+using test::read;
+using test::reads;
 using test::release;
+using test::Rig;
 using test::tap;
 using test::typed;
 
 namespace {
-
-// The game's data and a stage of its own, for one case.
-struct Rig {
-    explicit Rig(const std::filesystem::path &tmp, const std::map<std::string, std::string> &settings = {})
-        : stage(system, loaded(tmp), settings) {}
-
-    const GameData &loaded(const std::filesystem::path &tmp) {
-        test::makeCluemd(tmp);
-        if (const Error err = loadGame(tmp, Display::kEga, data))
-            test::fail(err.message);
-        return data;
-    }
-
-    test::PressingSystem system;
-    GameData data;
-    Stage stage;
-};
-
-// What's written from a cell on: install.h's font has each letter's code in its top line.
-std::string read(const Surface &screen, int column, int row, int length) {
-    std::string out;
-    for (int i = 0; i < length; ++i) {
-        int c = 0;
-        for (int x = 0; x < kLetterSize; ++x)
-            c = c << 1 | (screen.row(row * kLetterSize)[(column + i) * kLetterSize + x] != 0);
-        out += char(c);
-    }
-    return out;
-}
-
-// A step that checks what's written on the screen.
-test::Step reads(int column, int row, const std::string &text) {
-    return {[=](const Surface &shown) {
-        const std::string found = read(shown, column, row, int(text.size()));
-        if (found != text)
-            test::fail("\"" + found + "\" instead of \"" + text + "\"");
-    }};
-}
 
 void testAlertLayout() {
     const Alert two("[3][|Twelve chars|ab][Yes|Never]");
@@ -142,7 +108,7 @@ void testDesk(const std::filesystem::path &tmp) {
     // A press on the bar is the screen's to ignore.
     const auto wait = [&] {
         Outcome outcome = desk.wait();
-        while (outcome == Outcome::kPressed && !rig.system.done())
+        while (outcome == Outcome::kGoOn && !rig.system.done())
             outcome = desk.wait();
         return outcome;
     };
@@ -164,7 +130,7 @@ void testDesk(const std::filesystem::path &tmp) {
     then({reads(1, 2, "about 0"), reads(1, 20, "about 18"), reads(15, 22, test::kCluemdExit), click(100, 180)});
     choose(3, 3);
     then({click(125, 180), press(20, 20)});
-    CHECK(wait() == Outcome::kPressed && rig.system.done());
+    CHECK(wait() == Outcome::kGoOn && rig.system.done());
     CHECK(desk.menus().ticked(Command::kComments) && rig.stage.pointer() == Point(20, 20));
     CHECK(read(rig.stage.canvas().surface(), 1, 2, 7) == std::string(7, '\0'));
 
@@ -226,7 +192,7 @@ void testSetup(const std::filesystem::path &tmp) {
     rig.system.steps.insert(rig.system.steps.end(),
                             {click(140, 100), reads(16, 10, "Not enough"), tap(key::kReturn), click(319, 168),
                              click(319, 168), click(130, 72), click(191, 103)});
-    CHECK(setup.run() == Outcome::kPressed && rig.system.done());
+    CHECK(setup.run() == Outcome::kGoOn && rig.system.done());
     CHECK(players[0].kind == PlayerKind::kHuman && players[1].kind == PlayerKind::kHuman);
     CHECK(players[2].kind == PlayerKind::kHuman && players[8].kind == PlayerKind::kNeutral);
     CHECK(players[9].kind == PlayerKind::kComputer1);

@@ -12,6 +12,7 @@
 #include "tests/support/test.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <cstring>
 #include <functional>
 #include <string>
@@ -26,10 +27,12 @@ inline Event leave() {
     return ev;
 }
 
-/** Events, one after the other, or what to do with the screen as it's shown then. */
+/** Events, one after the other, or what to do with the screen as it's shown then, or a wait. */
 struct Step {
     std::vector<Event> events;
     std::function<void(const Surface &shown)> look;
+    uint64_t wait = 0; ///< Milliseconds.
+    Step() = default;
     Step(Event ev) : events{ev} {}
     Step(std::vector<Event> evs) : events(std::move(evs)) {}
     Step(std::function<void(const Surface &shown)> see) : look(std::move(see)) {}
@@ -54,8 +57,15 @@ public:
         _turn = !_turn;
         if (!_turn)
             return false;
-        while (_next < steps.size() && steps[_next].look)
-            steps[_next++].look(_shown);
+        while (_next < steps.size() && steps[_next].events.empty()) {
+            if (getMillis() < _last + steps[_next].wait)
+                return false;
+            const Step step = steps[_next++];
+            if (step.look)
+                step.look(_shown);
+            _last = getMillis();
+        }
+        _last = getMillis();
         if (_next == steps.size()) {
             fail("out of steps after " + std::to_string(_next));
             ev = leave();
@@ -75,7 +85,8 @@ public:
 private:
     Surface _shown;
     size_t _next = 0;
-    size_t _part = 0;  // of the next step's events
+    size_t _part = 0; // of the next step's events
+    uint64_t _last = 0;
     bool _turn = true; // the first look comes after something is shown
 };
 
@@ -108,6 +119,13 @@ inline Event press(int x, int y) {
 
 inline Event release(int x, int y) {
     return mouse(EventType::kMouseUp, x, y);
+}
+
+/** Nothing, for so many seconds. */
+inline Step pause(int seconds) {
+    Step step;
+    step.wait = uint64_t(seconds) * 1000;
+    return step;
 }
 
 /** A key pressed and let go. */

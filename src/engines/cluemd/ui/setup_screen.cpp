@@ -48,7 +48,7 @@ Outcome SetupScreen::run() {
     draw();
     for (;;) {
         const Outcome outcome = _desk.wait();
-        if (outcome != Outcome::kPressed || press())
+        if (outcome != Outcome::kGoOn || press())
             return outcome;
     }
 }

@@ -39,7 +39,13 @@ No source code of the game, and no other project's reading of it, was used.
   ([program-data.md](formats/program-data.md#sources-and-checks)).
 - **The game's own functions** are called one at a time in an emulator,
   Unicorn, to compare a rewrite with them. Its random numbers were the first:
-  5,000, none different from the rule written down.
+  5,000, none different from the rule written down. Then its dealing, and
+  where a player may step
+  ([playing.md](systems/playing.md#sources-and-checks)).
+- **The turns** were read from the code, by a script that turns each function
+  into plain expressions, then played beside the game. For that, a copy of the
+  unpacked program was changed to start its random numbers from a chosen
+  number instead of the clock, so that DOSBox and Reluva deal the same.
 - **DOSBox** was set to `machine=ega`, `core=normal` and `cycles=fixed 3000`,
   and driven by sent clicks and keys. Clicks sent before the set-up screen
   are lost. It takes the pointer to a part of its window, not to a pixel of
@@ -59,11 +65,12 @@ No source code of the game, and no other project's reading of it, was used.
 |---|---|
 | `files` | Lists a game folder's files, with their sizes |
 | `verify` | Checks a game folder, as *Verify Game Files* does |
-| `pictures` | Reads every picture, the font and the pointers, and writes each file as a PNG |
+| `pictures` | Reads every picture, the font, the pointers and the board's small pictures, and writes each kind as a PNG |
 | `text` | Prints the text in `EGACLUE.EXE` |
 | `board` | Prints the board in `EGACLUE.EXE` |
 | `page` | Draws one of the data viewer's pages as a PNG |
 | `play` | Plays the game without a window, a step at a time, and keeps its screens as PNGs |
+| `deal` | Prints the original's deal, who begins and their throw, for a hundredth of a second it's started at |
 
 `reluva-tool dos-info` unpacks any of the three programs
 ([dos-programs.md](../../common/dos-programs.md)).

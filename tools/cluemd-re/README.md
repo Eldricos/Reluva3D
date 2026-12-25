@@ -30,5 +30,6 @@ repository.
 |---|---|
 | `original.py` | `EGACLUE.EXE` loaded into Unicorn, its functions called one at a time with arguments; the others build on it. |
 | `random_numbers.py EGACLUE.EXE` | The game's random numbers against the rule in [program.md](../../docs/engines/cluemd/research/program.md#the-random-numbers), and how soon they repeat. |
+| `deal.py EGACLUE.EXE SEED SUSPECT...` | The deal by the game's own code, for a seed and the suspects who play. With `path/to/reluva-tool` instead of those, 200 deals compared with Reluva's. |
 
 Addresses are `segment:offset` in the unpacked program, from its first byte.

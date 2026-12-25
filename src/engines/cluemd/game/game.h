@@ -8,6 +8,14 @@
 
 namespace reluva::cluemd {
 
+/** GameTarget::settings the game reads. */
+///@{
+constexpr const char *kRandomNumbers = "random_numbers"; ///< kReluvaNumbers, or kOriginalNumbers.
+constexpr const char *kReluvaNumbers = "reluva";
+constexpr const char *kOriginalNumbers = "original";
+constexpr const char *kSeed = "seed"; ///< A number to start them from, for tests; otherwise it's a new one each time.
+///@}
+
 /** Plays the game, from its title until the player leaves. */
 Error play(System &system, const GameTarget &target);
 
