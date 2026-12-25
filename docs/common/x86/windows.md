@@ -532,8 +532,9 @@ and without one.
     its root's `wLength`, and filling another over it forgets it. A
     block it didn't fill is read as far as its root's `wLength`. A copy
     of one has room for the copies to twice that *(inferred)*, the size
-    `GetFileVersionInfoSize` gives. One in a module's image, as a
-    resource the program found itself with `LockResource` is, has none,
+    `GetFileVersionInfoSize` gives, in a module's data sections as
+    anywhere. One in a module's resources, as a resource the program
+    found itself with `LockResource` is, has none,
     so the A form gives 0 for its text rather than writing past it
     *(guessed)*: the page asks for a block `GetFileVersionInfo` filled.
 - **`VerLanguageNameA` and `W`** ([its page][vln]) give a language's
@@ -1342,7 +1343,8 @@ always at its end). Calling one names it as missing.
   translation, text in code page 1252 for the A form and in UTF-16 for
   the W form, an empty value, a structure without one, names that aren't
   there, buffers cut short, a filled buffer another block is put in and
-  one filled over, and a resource in a module's image. Then the search:
+  one filled over, a resource in a module's resources, and a copy in its
+  image outside them. Then the search:
   each folder before the next, names ignoring case, full paths, relative
   ones from each folder, modules loaded already by name and
   by path, no file hook told, the errors, `mapPath` without drives, and

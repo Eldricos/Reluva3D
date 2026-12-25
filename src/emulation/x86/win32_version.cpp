@@ -243,10 +243,12 @@ void Win32Process::addVersionStandIns() {
             return 0;
         const uint16_t rootLength = c.read16(block);
         // A block GetFileVersionInfo didn't fill: a copy of one, room to
-        // twice its length; a resource in a module's image, none past it.
+        // twice its length; one in a module's resources, none past it. A
+        // copy in a module's data sections is still a copy. Unsigned, a
+        // block below the resources wraps past their size.
         Filled extent{rootLength, 2u * rootLength};
         for (const Module *m : modules())
-            if (block >= m->base && block - m->base < m->size)
+            if (block >= m->base && block - m->base - m->image.resourceRva < m->image.resourceSize)
                 extent.room = rootLength;
         if (const auto it = filled->find(block); it != filled->end() && it->second.rootLength == rootLength)
             extent = {std::min<uint32_t>(it->second.copied, rootLength), it->second.room};

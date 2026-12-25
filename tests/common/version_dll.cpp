@@ -318,8 +318,8 @@ void testQuery(const stdfs::path &tmp) {
         m.cpu.write8(over + size + i, resource[i]);
     CHECK(m.query(over + size, "\\").result == 1);
 
-    // A resource in a module's image, as LockResource gives it, has no room
-    // past it for the A form's copies, and what follows it is left alone.
+    // A resource in a module's resources, as LockResource gives it, has no
+    // room past it for the A form's copies, and what follows it is left alone.
     test::TestPe own;
     own.base = 0x01000000;
     own.version = resource;
@@ -345,6 +345,16 @@ void testQuery(const stdfs::path &tmp) {
         CHECK(m.query(inImage, "\\StringFileInfo\\040904b0\\FileVersion", true).result == 1);
         CHECK(m.query(inImage, "\\StringFileInfo\\040904b0\\FileVersion").result == 0);
         CHECK(around() == before);
+    }
+    // A filled buffer copied into the image outside its resources, as into
+    // a static array in a data section, is a copy, with its room.
+    const uint32_t inData = module ? module->base + 0x400 : 0;
+    CHECK(module && module->image.resourceRva >= 0x400 + size);
+    if (module && module->image.resourceRva >= 0x400 + size) {
+        for (uint32_t i = 0; i < size; ++i)
+            m.cpu.write8(inData + i, m.cpu.read8(block + i));
+        q = m.query(inData, "\\StringFileInfo\\040904b0\\FileVersion");
+        CHECK(q.result == 1 && m.cpu.string(q.at) == "27, 2.0" && q.length == 8);
     }
 }
 
