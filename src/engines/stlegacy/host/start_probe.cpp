@@ -184,7 +184,9 @@ std::vector<std::string> listImports(x86::Win32Process &p, const GameProcess &ga
                                std::to_string(unbound.size()) + " not stood in for";
             if (const Module *loaded = p.module(dll.name)) {
                 const std::string file = game.fileOf(*loaded);
-                line += file.empty() ? "; loaded by the program" : "; the game's " + file + " is loaded";
+                line += game.isReluvas(*loaded) ? "; Reluva's own is loaded"
+                        : file.empty()          ? "; loaded by the program"
+                                                : "; the game's " + file + " is loaded";
             }
             lines.push_back(line);
             for (const std::string &name : unbound)
@@ -312,7 +314,7 @@ StartReport probeStart(const std::filesystem::path &gameDir, const StartOptions 
 
     auto finish = [&] {
         for (const Module *m : loaded)
-            report.modules.push_back({m->name, m->base, m->size, game.fileOf(*m)});
+            report.modules.push_back({m->name, m->base, m->size, game.fileOf(*m), game.isReluvas(*m)});
         report.calls.assign(last.begin(), last.end());
         report.libraries = libraries.take();
         report.threads = threads.take();
@@ -448,8 +450,10 @@ std::string describe(const StartReport &report) {
     };
     std::vector<std::string> modules;
     for (const StartReport::Module &m : report.modules)
-        modules.push_back(m.name + " at " + hex(m.base) + ", " + std::to_string(m.size) +
-                          " bytes: " + (m.file.empty() ? "loaded by the program" : "the game's " + m.file));
+        modules.push_back(m.name + " at " + hex(m.base) + ", " + std::to_string(m.size) + " bytes: " +
+                          (m.reluvas        ? "Reluva's own"
+                           : m.file.empty() ? "loaded by the program"
+                                            : "the game's " + m.file));
     list("modules", modules);
     if (report.end == StartReport::End::kSetUp) {
         out += "not started: " + report.message + "\n";

@@ -35,9 +35,9 @@ public:
     struct Options {
         // DLLs of the game's folder loaded before NetworkManager.dll, each
         // after those of them it imports from, else in this order:
-        // msvcr71.dll in place of Reluva's stand-in, or one nothing stands
-        // in for (msvcp71.dll, d3dx9_27.dll, binkw32.dll). Not the two
-        // above, which are always loaded.
+        // msvcr71.dll in place of Reluva's stand-in, msvcp71.dll in place
+        // of Reluva's own, or one nothing stands in for (d3dx9_27.dll,
+        // binkw32.dll). Not the two above, which are always loaded.
         std::vector<std::string> ownDlls;
         uint32_t memoryMb = 1024;
     };
@@ -55,9 +55,11 @@ public:
     GameProcess &operator=(const GameProcess &) = delete;
 
     /**
-     * Reads and loads the DLLs Options names, NetworkManager.dll and
-     * Legacy.exe from the game's folder, in that order, as Windows binds
-     * a DLL's imports to those loaded before it.
+     * Loads Reluva's MSVCP71.dll (unless Options names the game's), then
+     * reads and loads the DLLs Options names, NetworkManager.dll and
+     * Legacy.exe from the game's folder, in that order, as Windows binds a
+     * DLL's imports to those loaded before it; Reluva's MSVCP71 after the
+     * game's msvcr71.dll if that's named.
      */
     Error load();
     /**
@@ -77,6 +79,8 @@ public:
     const x86::Win32Process::Module *program() const { return _program; }
     /** The file a module load() loaded came from, relative to the game's folder; empty for any other. */
     std::string fileOf(const x86::Win32Process::Module &module) const;
+    /** Whether the module is Reluva's own MSVCP71.dll, which load() loaded. */
+    bool isReluvas(const x86::Win32Process::Module &module) const { return &module == _cppLibrary; }
     /**
      * Whether `path` is `folder` or inside it, by their real paths (links
      * followed, `..` taken out), so that it isn't written to.
@@ -94,6 +98,8 @@ private:
     uint64_t _idleMs = 0;
     std::vector<const x86::Win32Process::Module *> _dlls;
     const x86::Win32Process::Module *_program = nullptr;
+    const x86::Win32Process::Module *_cppLibrary = nullptr; // Reluva's MSVCP71
+    bool _ownCppLibrary = false;
     std::vector<std::pair<const x86::Win32Process::Module *, std::string>> _files;
     Error _setUp = Error::success();
 

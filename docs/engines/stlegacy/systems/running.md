@@ -29,14 +29,15 @@ registry, the made-up game) is Reluva's, not Windows'. Addresses are
 ### What the program calls
 
 `Legacy.exe` and `NetworkManager.dll` import 671 functions in 1.0 (504
-and 167). Of them, with every stand-in of Reluva's shared code, these are
-bound to nothing, by `reluva-tool stlegacy start -imports` and
+and 167). Of them, with every stand-in of Reluva's shared code and its
+own [MSVCP71](../../../common/x86/msvcp71.md), these are bound to
+nothing, by `reluva-tool stlegacy start -imports` and
 `reluva-tool media-needs -unbound`, which agree (a host may add stand-ins
 of its own: `yahtzee`'s has comdlg32's three):
 
 | DLL | `Legacy.exe` imports | `NetworkManager.dll` imports | Not stood in for |
 |---|---|---|---|
-| MSVCP71 | 130 | 40 | all: 145 different functions, 25 of them in both |
+| MSVCP71 | 130 | 40 | none: Reluva's own DLL has the 145 different functions, 25 of them in both |
 | d3dx9_27 | 23 | | all |
 | binkw32 | 10 | | all |
 | MSVCR71 | 120 | 72 (65 in 1.2) | the program's `system`; the library's `_execv` and `swscanf` |
@@ -49,7 +50,7 @@ of its own: `yahtzee`'s has comdlg32's three):
 | KERNEL32, ADVAPI32, WINMM | 56, 5, 9 | 18 (17 in 1.2), 5, 1 | none |
 | DINPUT8, DSOUND, COMCTL32, WS2_32 | 1, 1, 1, 5 | WS2_32 28 (25 in 1.2) | none |
 | NetworkManager | 20 | | none: they bind to the game's own DLL |
-| **All** | **504 (500)** | **167 (156)** | **220, 195 different, in 1.0; 219, 194 different, in 1.1 and 1.2** |
+| **All** | **504 (500)** | **167 (156)** | **50 in 1.0, 49 in 1.1 and 1.2, each a different function** |
 
 - **Calls in Windows and the C runtime:** 17 in 1.0 (16 in 1.1 and 1.2):
   three each of USER32's, GDI32's, SHELL32's (two in 1.1 and 1.2),
@@ -100,23 +101,26 @@ writes goes to a save folder of the host's, where `My Documents` and
 The clock counts 50,000 instructions a millisecond, from a fixed date,
 so that each run goes the same way.
 
-`NetworkManager.dll` is loaded first, at its base, 0x10000000, and
+Reluva's MSVCP71 is loaded first, where there's room (0x20000, 45,056
+bytes), then `NetworkManager.dll`, at its base, 0x10000000, and
 `Legacy.exe`, which has no relocations, at 0x400000; they take 348,160
 and 4,460,544 bytes of memory (1.1: 348,160 and 4,448,256; 1.2: 286,720
-and 4,448,256). As on Windows, the DLL's start-up runs before the
-program's:
+and 4,448,256). As on Windows, the DLLs' start-ups run before the
+program's. `NetworkManager.dll`'s C runtime start-up calls `malloc`,
+`__dllonexit` and `_initterm`, and the first of its static constructors
+(0x10040d20) makes a `std::string` holding `\` at 0x1004d15c with
+MSVCP71's `basic_string(const char *)`, the call where the start stopped
+before Reluva had MSVCP71 (returning to 0x10040d30; 1.2's to 0x100364d0).
 
-1. its C runtime start-up calls three stand-ins, `malloc`,
-   `__dllonexit` and `_initterm`;
-2. the first of its static constructors (0x10040d20) makes a
-   `std::string` holding `\` at 0x1004d15c, with MSVCP71's constructor
-   `basic_string(const char *)`, which nothing stands in for. The run
-   stops there, after 121 instructions; the call returns to 0x10040d30
-   (1.2's to 0x100364d0).
-
-That is the same in 1.0, 1.1 and 1.2, and is what the plan expected: the
-first call nothing stands in for is MSVCP71's, as `NetworkManager.dll`
-starts. No instruction of `Legacy.exe` has run by then.
+The start now runs as far as it did on the game's own runtimes
+([below](#past-msvcp71-on-the-games-own-runtimes)): the splash window,
+the listing of `C:\`, My Documents, `shell.set` looked for,
+`ProductLanguage` read eight times, `PATH` set and "NDEBUG defined."
+printed. It stops at the same fault, `mov esi,[ecx+8]` at 0x47220a (1.1
+0x4722fa, 1.2 0x4729ba), after 27,354,403 instructions and 1,924,633
+stand-in calls (1.1 the same; 1.2 27,354,398 and 1,924,669), Reluva's
+folder listing having shown the program no files of its own. No thread
+has been started by then.
 
 ### Past MSVCP71, on the game's own runtimes
 
@@ -163,7 +167,9 @@ comes after.
   [windows.md](../../../common/x86/windows.md#drives-adddrive) describes.
 - **With that listing fixed,** in a build of its own for the experiment,
   not in the tree: the program runs on, 144,058,271 instructions (1.1
-  139,287,995; 1.2 139,438,662), reading in this order the three
+  139,287,995; 1.2 139,438,662; on Reluva's MSVCR71 and MSVCP71,
+  82,109,708, 81,232,240 and 81,282,700, opening the same files in the
+  same order and stopping at the same call), reading in this order the three
   headers of `DbHdrs\` (`DbSoundDefs.h`, `DbMusicDefs.h`,
   `DbSoundGroupDefs.h`), `config.cfg`, `db.pak`, the three string
   tables (`Dynamic_Localized_Strings_EN.xml`, `LabelMap_EN.xml`,
@@ -295,14 +301,13 @@ All 19 pairs, the same in each release:
 ### What this sizes
 
 - **Way B, the program hosted:** what it calls that nothing stands in for
-  is 220 imports, 195 different functions: MSVCP71's 145, D3DX9's 23,
-  Bink's 10, and 17 of Windows and the C runtime, of which 3 are only the
-  map editor's. Beside them, Direct3D 9, loaded by name, and DirectPlay 8
-  and Voice for network play. The first is met 121 instructions in. On
-  the game's own runtimes the program's start gets to its splash window
-  and, with Reluva's folder listing fixed, through reading its settings,
-  `db.pak` and its string tables, to its first missing USER32 call,
-  without a thread or Direct3D 9 yet. How fast it runs, the gate's
+  is 50 imports in 1.0, with MSVCP71 done: D3DX9's 23, Bink's 10, and
+  17 of Windows and the C runtime, of which 3 are only the map editor's.
+  Beside them, Direct3D 9, loaded by name, and DirectPlay 8 and Voice
+  for network play. On Reluva's runtimes the program's start gets to its
+  splash window and, with Reluva's folder listing fixed, through reading
+  its settings, `db.pak` and its string tables, to its first missing
+  USER32 call, `SetSystemCursor`, without a thread or Direct3D 9 yet. How fast it runs, the gate's
   question, isn't measured: nothing has been drawn yet.
 - **Way A, a native engine:** the missions run in the interpreter as
   they are, against a `ScriptInterface` of Reluva's: all 19 pairs load,
@@ -322,10 +327,12 @@ Not played yet; these are probes, as `reluva-tool stlegacy` commands:
 - **`host/game_process.{h,cpp}`:** `GameProcess`, the program and its
   network library in the x86 interpreter with the process set up as
   [Loading and starting the program](#loading-and-starting-the-program)
-  says: Reluva's MSVCR71, the era's GDI, DirectInput 8, Winsock with no
-  network, Windows XP's calls and host threads; a save folder outside
-  the game's, which it refuses to start without; `Options::ownDlls` for
-  the game's own runtimes, each loaded after those it imports from.
+  says: Reluva's MSVCR71 and MSVCP71, the era's GDI, DirectInput 8,
+  Winsock with no network, Windows XP's calls and host threads; a save
+  folder outside the game's, which it refuses to start without;
+  `Options::ownDlls` for the game's own runtimes in place of Reluva's,
+  each loaded after those it imports from (Reluva's MSVCP71 after the
+  game's `msvcr71.dll`, if that's given).
 - **`host/start_probe.{h,cpp}`:** `probeStart`, which runs the start
   until the first call nothing stands in for, a fault, an exit or a
   limit, and reports what was asked for on the way; the instructions it
@@ -348,8 +355,8 @@ Not played yet; these are probes, as `reluva-tool stlegacy` commands:
 - `reluva-tool media-needs <file> -unbound` is shared
   ([media-libraries.md](../../../common/x86/media-libraries.md)).
 
-The listing fault met with the game's own runtimes is Reluva's, in the
-shared Windows stand-ins, not the game's.
+The listing fault the start meets, on Reluva's runtimes or the game's, is
+Reluva's, in the shared Windows stand-ins, not the game's.
 
 ## Sources and checks
 
@@ -378,6 +385,9 @@ shared Windows stand-ins, not the game's.
 - Whether the null at 0x47220a is only the missing listing *(inferred)*:
   the run with the listing fixed passes it.
 - What the program does after `SetSystemCursor`: the next calls nothing
-  stands in for are found by standing in for each in turn.
+  stands in for are found by standing in for each in turn. First, the
+  folder listing has to be fixed in the tree, as the gamedata test's start
+  step fails on the fault at 0x47220a
+  ([TESTING.md](../TESTING.md#the-game-files-test)).
 - How fast the hosted program runs, the gate's question
   ([PLAN.md](../PLAN.md#the-gate)).

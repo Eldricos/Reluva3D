@@ -12,7 +12,7 @@ files):
 |---|---|
 | `stlegacy.unit.detection` | Recognising the game's releases: each by its own signatures alone, a folder half patched or without the English marker as an unknown release, its files in any case, a folder lacking one of the three as not the game; the table; what the launcher says of it (each known release's title and an unknown one's, icon, documents, the reasons for what isn't offered); Verify Game Files naming a missing file |
 | `stlegacy.unit.import` | Importing a made-up install: everything but the top `DirectX/`, in any case, a deeper `directx` folder and a `DirectX.txt` kept; the copy found again, and passing Verify Game Files; an unknown release's warning; the DVD, as files, as an image with its long names in the primary volume (as the one seen has them) and as one with them in Joliet's beside 8.3 ones, waiting for the installed folder, and what *Add Installed Game...* takes and refuses |
-| `stlegacy.unit.start` | The program's start, on a made-up `Legacy.exe` and `NetworkManager.dll` written by the test: the stop at the first call nothing stands in for, in a DLL's start-up, in the program and on a thread it starts, and what it names (the function, who called it, the instructions run); the files, registry values, folders, libraries and windows asked for, a variable set and a line for a debugger; the limits on instructions (in a start-up and in the program, counting those run, not the one stopped at) and seconds; no network (`WSAStartup` refused); the game's own `msvcr71.dll` and `msvcp71.dll` loaded in Reluva's place, each after those it imports from whichever order they're given in, and the imports listed with and without them; what can't be set up, and the reason given (no program, no save folder or one in the game's, by its real path, a DLL given that Reluva stands in for or always loads, one missing); and that nothing is written in the game's folder |
+| `stlegacy.unit.start` | The program's start, on a made-up `Legacy.exe` and `NetworkManager.dll` written by the test: the stop at the first call nothing stands in for, in a DLL's start-up, in the program and on a thread it starts, and what it names (the function, who called it, the instructions run); the files, registry values, folders, libraries and windows asked for, a variable set and a line for a debugger; the limits on instructions (in a start-up and in the program, counting those run, not the one stopped at) and seconds; no network (`WSAStartup` refused); Reluva's MSVCP71 loaded first, and counted in the instructions; the game's own `msvcr71.dll` and `msvcp71.dll` loaded in Reluva's place, each after those it imports from whichever order they're given in, Reluva's MSVCP71 after the game's `msvcr71.dll` given alone, and the imports listed with and without them; what can't be set up, and the reason given (no program, no save folder or one in the game's, by its real path, a DLL given that Reluva stands in for or always loads, one missing); and that nothing is written in the game's folder |
 | `stlegacy.unit.missions` | The missions' interface, its table as the game has it (how many bytes each of the 420 slots pops, the two not known, the 25 x87 ones, the two variadic ones, the 29 getters, the classes' tables); the game's objects made up, called by code assembled in the test: ESP back where it was after each kind of method, x87 results taken off the stack (a `hot_float`'s, a timer's, the interface's), the variadic methods' texts formatted and their arguments left to the caller, a `Vector3` returned in the caller's buffer, variables set and got, the world's rules' engine, rules and where they're kept, subscriptions, scripts and steps, the callbacks; a call refused, one whose pops aren't known and one to a method not made up (`IIIE`'s +0x000) stopping the run; a made-up mission pair (the script keeping the interface and its variables, the rules importing them and registering two rules): the handshake, the rules registering, `ScriptInit` stopped at its first call into the game, after one, and run to its end, the log and the summary; the trial, every condition, action and step called and the save callback, what `ScriptInit` made not counted as the actions', and the DLLs unloaded; an action leaving ESP and the x87 stack wrong, caught; a wrong handshake, no `ScriptExtendInterface`, a mission missing or not a DLL; the missions listed in Windows' order, a script without its rules left out |
 
 The known releases are checked by their signatures, given to detection
@@ -62,11 +62,14 @@ output's checksum and a summary line: 1.0's says 14,489 files to copy,
 the install's 14,529 less the 40 in `DirectX/`. The import step checks
 that count against the folder's own without recording the folder's, so
 an import of the install, which has no `DirectX/`, passes with the
-install's records. The start stops in `NetworkManager.dll`'s start-up,
-after 121 instructions, at its first call into MSVCP71, which nothing
-stands in for (1.1's and 1.2's too, 1.2's from another address). It will
-stop further on as soon as Reluva stands in for more of what the program
-calls: that is the step's use, and its records are made again then. The
+install's records. The start step records where the start stops: on
+Reluva's MSVCP71, a fault at 0x47220a (1.1 0x4722fa, 1.2 0x4729ba) that
+is Reluva's folder listing's
+([running.md](systems/running.md#loading-and-starting-the-program)). A
+fault is recorded as a missing call is; only a set-up that fails fails
+the step. With the listing fixed the start reaches `SetSystemCursor`, a
+call nothing stands in for. It will stop further on as soon as Reluva
+stands in for more of what the program calls: that is the step's use. The
 missions' summaries are the same in the three releases, whose mission
 files are the same: the 19 pairs agree on the version (0x54), make 983
 variables (503 `hot_int`, 480 `timer_int`), register 773 rules with
@@ -129,8 +132,9 @@ To come with the game's playing. Until then, with the game's own files:
    `NetworkManager.dll`'s, which a file alone doesn't load) and 42 of
    `NetworkManager.dll`'s 167; each mission's script none, its rules only
    its script's.
-6. `reluva-tool stlegacy start` on the install: it stops in
-   `NetworkManager.dll`'s start-up at a call into MSVCP71; with
+6. `reluva-tool stlegacy start` on the install: on Reluva's MSVCP71 it
+   stops at a fault at 0x47220a (1.1 0x4722fa, 1.2 0x4729ba), after
+   27,354,403 instructions; with
    `-imports`, what each module imports that nothing stands in for; with
    `-own msvcr71.dll -own msvcp71.dll`, given in either order, how far the
    program gets on the game's own runtimes. Nothing in the game's folder
@@ -150,6 +154,7 @@ To come with the game's playing. Until then, with the game's own files:
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 25 December 2026 | English 1.0, 1.1, 1.2 | Linux | With Reluva's MSVCP71: step 6, with and without `-own msvcr71.dll`, `-own msvcp71.dll` and both, and with `-imports`; step 5's media-needs on each release's `Legacy.exe` and `NetworkManager.dll`; the game-files test, whose four steps pass, the start step's records made at the listing's fault. The start with the folder listing fixed, in a build of its own. Nothing in the game's folders changed |
 | 25 December 2026 | English 1.0, 1.1, 1.2 | Linux | Steps 5 to 7 again, for [running.md](systems/running.md): media-needs on each release's `Legacy.exe` and `NetworkManager.dll`, and on 1.0's whole install; the start, with `-imports`, `-own msvcp71.dll` and `-own msvcr71.dll -own msvcp71.dll` (with `-log` on 1.0); every mission pair, with `-trial` and with `ScriptInit` run to its end, and STL13 with `-calls all` and `-log`; on 1.0, every pair with `-log -trial -unload`. The counts on that page are from these runs. Nothing in the game's folders changed |
 | 25 December 2026 | English 1.0, 1.1, 1.2 | Linux | Step 7 and the game-files test's missions step, on the 1.0 install and the folders of 1.1 and 1.2 (every pair, with and without the trial; STL13 call by call): nothing in them changed |
 | 25 December 2026 | English 1.0, 1.1, 1.2 | Linux | Step 6 and the game-files test's start step, on the 1.0 install and the folders of 1.1 and 1.2: nothing in them changed |

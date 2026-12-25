@@ -7,6 +7,7 @@
 #include "common/pe.h"
 #include "common/stream.h"
 #include "emulation/x86/directx/dinput.h"
+#include "emulation/x86/msvcp71.h"
 #include "emulation/x86/msvcrt.h"
 
 #include <algorithm>
@@ -20,6 +21,7 @@ namespace {
 constexpr const char *kProgram = "Legacy.exe";
 constexpr const char *kNetwork = "NetworkManager.dll";
 constexpr const char *kRuntime = "msvcr71.dll";
+constexpr const char *kCppLibrary = "msvcp71.dll";
 constexpr uint32_t kFixedDrive = 3; // DRIVE_FIXED
 // The clock's rate: an arbitrary one, below what a machine of 2006 ran, so
 // that a wait on the clock ends in fewer instructions.
@@ -74,13 +76,17 @@ GameProcess::GameProcess(std::filesystem::path gameDir, std::filesystem::path sa
         if (sameName(name, kProgram) || sameName(name, kNetwork))
             _setUp = Error::fail(name + " is always loaded");
         ownRuntime = ownRuntime || sameName(name, kRuntime);
+        _ownCppLibrary = _ownCppLibrary || sameName(name, kCppLibrary);
     }
     if (!ownRuntime)
         x86::addMsvcr71(*_process);
     // An import is bound to a stand-in before a module's export, so the
     // game's own file would be called only for what the stand-in hasn't.
+    // The game's runtimes are the exceptions, as each is used whole in
+    // place of Reluva's: MSVCR71's stand-ins aren't added, and Reluva's
+    // MSVCP71, a module rather than stand-ins, isn't loaded.
     for (const std::string &name : _options.ownDlls)
-        if (!sameName(name, kRuntime) && _process->providesAny(name))
+        if (!sameName(name, kRuntime) && !sameName(name, kCppLibrary) && _process->providesAny(name))
             _setUp = Error::fail("Reluva stands in for " + name + ", so its own file can't be used in its place");
 }
 
@@ -140,9 +146,24 @@ Error GameProcess::load() {
         return _setUp;
     if (_program)
         return Error::fail(std::string(kProgram) + " is loaded already");
-    for (const std::string &name : loadOrder()) {
+    const std::vector<std::string> order = loadOrder();
+    // Reluva's MSVCP71 binds to the C runtime, so it comes after the
+    // game's msvcr71.dll if that's loaded, and before all the rest.
+    auto cppLibraryAt = order.begin();
+    if (const auto runtime =
+            std::find_if(order.begin(), order.end(), [](const std::string &n) { return sameName(n, kRuntime); });
+        runtime != order.end())
+        cppLibraryAt = runtime + 1;
+    for (auto name = order.begin();; ++name) {
+        if (name == cppLibraryAt && !_ownCppLibrary) {
+            if (Error e = x86::loadMsvcp71(*_process, _cppLibrary))
+                return Error::fail("Reluva's MSVCP71.dll: " + e.message);
+            _dlls.push_back(_cppLibrary);
+        }
+        if (name == order.end())
+            break;
         const x86::Win32Process::Module *m = nullptr;
-        if (Error e = loadFile(name, m))
+        if (Error e = loadFile(*name, m))
             return e;
         _dlls.push_back(m);
     }

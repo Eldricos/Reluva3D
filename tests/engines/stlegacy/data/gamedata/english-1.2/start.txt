@@ -1,1 +1,1 @@
-start: dd55eb595f088940 | stopped in NetworkManager.dll's start-up, after 121 instructions, at a call nothing stands in for: MSVCP71.dll!??0?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAE@PBD@Z from NetworkManager.dll+0x364d0 (0x100364d0), on thread 260
+start: 28ade851c8bcef73 | stopped in Legacy.exe, after 27354398 instructions, by a failure at Legacy.exe+0x729ba (0x004729ba): memory access at 0x00000008 (4 bytes) outside memory at 0x004729ba

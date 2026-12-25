@@ -64,12 +64,16 @@ struct StartReport {
     uint32_t thread = 0;
     // kFault: the instruction it stopped at.
     std::string faultAt;
-    /** A module loaded, and the file it came from in the game's folder (empty: the program loaded it). */
+    /**
+     * A module loaded, and the file it came from in the game's folder
+     * (empty: the program loaded it, or it's Reluva's own).
+     */
     struct Module {
         std::string name;
         uint32_t base = 0;
         uint32_t size = 0;
         std::string file;
+        bool reluvas = false; // Reluva's own MSVCP71.dll
     };
     std::vector<Module> modules;
     uint64_t standIns = 0;          // stand-ins called
@@ -92,8 +96,11 @@ struct StartReport {
     // nothing stands in for.
     std::vector<std::string> imports;
 
-    /** Whether the probe did its work: false for kSetUp and kFault. */
-    bool reached() const { return end != End::kSetUp && end != End::kFault; }
+    /**
+     * Whether the probe did its work: false only for kSetUp. A fault is
+     * where the start stops as much as a missing call is, and is recorded.
+     */
+    bool reached() const { return end != End::kSetUp; }
 };
 
 /**

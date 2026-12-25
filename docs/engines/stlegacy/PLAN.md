@@ -144,11 +144,13 @@ Shared code goes on `common/...` branches and pull requests of its own
      written only when a network game goes out of sync
      ([program.md](research/program.md#the-sync-log)), so it is asked for
      only from a LAN game of two PCs.
-4. **The hosted spike and [the gate](#the-gate)** (next): `Legacy.exe` in
-   the x86 interpreter, with Windows stood in for as far as it asks. That
-   means MSVCP71, built as Reluva's own DLL as MSVCP60 is
-   ([msvcp60.md](../../common/x86/msvcp60.md)), for the 145 functions the
-   two files call; the 17 Windows and C runtime calls not there yet (16
+4. **The hosted spike and [the gate](#the-gate)** (under way): `Legacy.exe` in
+   the x86 interpreter, with Windows stood in for as far as it asks. Done:
+   MSVCP71, built as Reluva's own DLL as MSVCP60 is
+   ([msvcp71.md](../../common/x86/msvcp71.md)), for the 145 functions the
+   two files call, on which the start runs to the listing's fault
+   ([running.md](systems/running.md#loading-and-starting-the-program)).
+   Still to do: the 17 Windows and C runtime calls not there yet (16
    in 1.1 and 1.2; [running.md](systems/running.md#what-the-program-calls)),
    and the folder listing fixed to show a drive's own files beside the
    save folder's

@@ -35,6 +35,8 @@ constexpr uint32_t kNetworkBase = 0x10000000;
 constexpr uint32_t kData = 0x800; // where a section's data starts, after its code
 // std::string's constructor from a C string, as MSVCP71.dll exports it.
 const std::string kFromText = "??0?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAE@PBD@Z";
+// A function nothing stands in for: Bink's, which the program imports.
+const std::string kUnbound = "_BinkOpen@8";
 
 // The few instructions these programs need, and their data.
 class Asm {
@@ -192,15 +194,22 @@ StartOptions optionsFor(const std::filesystem::path &tmp) {
     return options;
 }
 
-// NetworkManager.dll's start-up calling what nothing stands in for, as the
-// game's does first: where, from where, and after how many instructions.
+// NetworkManager.dll's start-up calling what nothing stands in for: where,
+// from where, and after how many instructions, Reluva's MSVCP71's
+// start-up run before it.
 void testStopInStartUp(const std::filesystem::path &tmp) {
+    // The instructions before the DLL's start-up's first: its call is one.
+    writeNetwork(tmp / "first", {{"binkw32.dll", {{kUnbound}}}},
+                 [&](Asm &a, const Slots &slots) { a.call(slots(kUnbound)); });
+    writeProgram(tmp / "first", {}, [](Asm &a, const Slots &) { a.ret(); });
+    const uint64_t before = probeStart(tmp / "first", optionsFor(tmp)).instructions - 1;
+
     const std::filesystem::path game = tmp / "game";
     uint32_t after = 0;
-    writeNetwork(game, {{"MSVCP71.dll", {{kFromText}}}}, [&](Asm &a, const Slots &slots) {
-        a.movEcx(a.room(16));
-        a.push(a.text("\\"));
-        a.call(slots(kFromText));
+    writeNetwork(game, {{"binkw32.dll", {{kUnbound}}}}, [&](Asm &a, const Slots &slots) {
+        a.push(0);
+        a.push(a.text("intro.bik"));
+        a.call(slots(kUnbound));
         after = a.here();
         a.movEax(1);
         a.ret(12);
@@ -210,23 +219,25 @@ void testStopInStartUp(const std::filesystem::path &tmp) {
     CHECK(report.end == StartReport::End::kUnbound && report.reached());
     CHECK(report.release == "an unknown release");
     CHECK(report.stage == "NetworkManager.dll's start-up");
-    CHECK(report.function == "MSVCP71.dll!" + kFromText && report.by.empty());
+    CHECK(report.function == "binkw32.dll!" + kUnbound && report.by.empty());
     CHECK(after == 0x10001010 && report.caller == after);
     CHECK(report.callerAt == "NetworkManager.dll+0x1010 (0x10001010)");
-    CHECK(report.thread == 0x104 && report.instructions == 3);
-    CHECK(report.modules.size() == 2);
-    if (report.modules.size() == 2) {
-        CHECK(report.modules[0].name == "NetworkManager.dll" && report.modules[0].base == kNetworkBase &&
-              report.modules[0].file == "NetworkManager.dll");
-        CHECK(report.modules[1].name == "Legacy.exe" && report.modules[1].base == kProgramBase &&
-              report.modules[1].file == "Legacy.exe");
+    CHECK(report.thread == 0x104 && before > 0 && report.instructions == before + 3);
+    CHECK(report.modules.size() == 3);
+    if (report.modules.size() == 3) {
+        CHECK(report.modules[0].name == "MSVCP71.dll" && report.modules[0].reluvas && report.modules[0].file.empty());
+        CHECK(report.modules[1].name == "NetworkManager.dll" && report.modules[1].base == kNetworkBase &&
+              report.modules[1].file == "NetworkManager.dll" && !report.modules[1].reluvas);
+        CHECK(report.modules[2].name == "Legacy.exe" && report.modules[2].base == kProgramBase &&
+              report.modules[2].file == "Legacy.exe");
     }
     CHECK(report.standIns == 0 && report.calls.empty() && report.threadStates.empty() && report.imports.empty());
     const std::string text = describe(report);
-    CHECK(text.find("Star Trek: Legacy, an unknown release\nmodules:\n  NetworkManager.dll at 0x10000000, ") == 0);
-    CHECK(text.find("\nstopped in NetworkManager.dll's start-up, after 3 instructions, at a call nothing stands in "
-                    "for: MSVCP71.dll!" +
-                    kFromText + " from NetworkManager.dll+0x1010 (0x10001010), on thread 260\n") != std::string::npos);
+    CHECK(text.find("Star Trek: Legacy, an unknown release\nmodules:\n  MSVCP71.dll at ") == 0);
+    CHECK(text.find(" bytes: Reluva's own\n  NetworkManager.dll at 0x10000000, ") != std::string::npos);
+    CHECK(text.find("\nstopped in NetworkManager.dll's start-up, after " + std::to_string(before + 3) +
+                    " instructions, at a call nothing stands in for: binkw32.dll!" + kUnbound +
+                    " from NetworkManager.dll+0x1010 (0x10001010), on thread 260\n") != std::string::npos);
     CHECK(text.find("\nstand-ins called: 0\n") != std::string::npos);
     CHECK(text.find("\nfiles opened: none\n") != std::string::npos);
     CHECK(text.find("\noutput: none\nthreads at that call: the main thread only\n") != std::string::npos);
@@ -251,7 +262,7 @@ void testProgram(const std::filesystem::path &tmp) {
           {"SetEnvironmentVariableA"},
           {"OutputDebugStringA"}}},
         {"USER32.dll", {{"FindWindowA"}}},
-        {"MSVCP71.dll", {{kFromText}}},
+        {"binkw32.dll", {{kUnbound}}},
     };
     writeProgram(game, imports, [&](Asm &a, const Slots &slots) {
         const uint32_t key = a.room(4);
@@ -304,9 +315,9 @@ void testProgram(const std::filesystem::path &tmp) {
         a.call(slots("SetEnvironmentVariableA"));
         a.push(a.text("NDEBUG defined.\n"));
         a.call(slots("OutputDebugStringA"));
-        a.movEcx(a.room(16));
-        a.push(a.text("\\"));
-        a.call(slots(kFromText));
+        a.push(0);
+        a.push(a.text("intro.bik"));
+        a.call(slots(kUnbound));
         stop = a.here();
         a.ret();
     });
@@ -340,7 +351,7 @@ void testThread(const std::filesystem::path &tmp) {
     uint32_t start = 0;
     const Imports imports = {
         {"KERNEL32.dll", {{"CreateThread"}, {"WaitForSingleObject"}}},
-        {"MSVCP71.dll", {{kFromText}}},
+        {"binkw32.dll", {{kUnbound}}},
     };
     writeProgram(game, imports, [&](Asm &a, const Slots &slots) {
         const uint32_t entry = a.here();
@@ -358,9 +369,9 @@ void testThread(const std::filesystem::path &tmp) {
         while (a.here() < entry + 0x40)
             a.ret();
         start = a.here();
-        a.movEcx(a.room(16));
-        a.push(a.text("\\"));
-        a.call(slots(kFromText));
+        a.push(0);
+        a.push(a.text("intro.bik"));
+        a.call(slots(kUnbound));
         a.ret(4);
     });
     const StartReport report = probeStart(game, optionsFor(tmp));
@@ -393,33 +404,34 @@ void testNoNetwork(const std::filesystem::path &tmp) {
     CHECK(report.calls == std::vector<std::string>({"WS2_32.dll!WSAStartup"}));
 }
 
-// The limit on instructions, in a DLL's start-up and in the program's.
+// The limit on instructions, in a DLL's start-up and in the program's,
+// past Reluva's MSVCP71's start-up.
 void testLimit(const std::filesystem::path &tmp) {
     writeNetwork(tmp / "spins", {}, [](Asm &a, const Slots &) { a.spin(); });
     writeProgram(tmp / "spins", {}, [](Asm &a, const Slots &) { a.ret(); });
     StartOptions options = optionsFor(tmp);
-    options.instructionLimit = 500;
+    options.instructionLimit = 50000;
     StartReport report = probeStart(tmp / "spins", options);
     CHECK(report.end == StartReport::End::kLimit && report.reached());
     // The instructions run: the processor's count has the one it stopped at too.
     CHECK(report.stage == "NetworkManager.dll's start-up" && report.instructions == options.instructionLimit);
-    CHECK(describe(report).find("\nstopped in NetworkManager.dll's start-up, after 500 instructions, at the limit "
+    CHECK(describe(report).find("\nstopped in NetworkManager.dll's start-up, after 50000 instructions, at the limit "
                                 "on instructions\n") != std::string::npos);
 
     writeNetwork(tmp / "game");
     writeProgram(tmp / "game", {}, [](Asm &a, const Slots &) { a.spin(); });
-    options.instructionLimit = 1000;
+    options.instructionLimit = 100000;
     report = probeStart(tmp / "game", options);
-    CHECK(report.end == StartReport::End::kLimit && report.stage == "Legacy.exe" && report.instructions == 1000);
+    CHECK(report.end == StartReport::End::kLimit && report.stage == "Legacy.exe" && report.instructions == 100000);
     options.instructionLimit = 0;
     options.seconds = 0.2;
     report = probeStart(tmp / "game", options);
-    CHECK(report.end == StartReport::End::kTime && report.stage == "Legacy.exe" && report.instructions > 1000);
+    CHECK(report.end == StartReport::End::kTime && report.stage == "Legacy.exe" && report.instructions > 100000);
 }
 
-// The game's own DLLs, loaded first: msvcr71.dll in place of Reluva's
-// MSVCR71, and one nothing stands in for; the program ending the
-// process itself; each module's imports by what binds them.
+// The game's own DLLs, loaded first: msvcr71.dll and msvcp71.dll in place
+// of Reluva's; the program ending the process itself; each module's
+// imports by what binds them.
 void testOwnDlls(const std::filesystem::path &tmp) {
     const std::filesystem::path game = tmp / "game";
     put(game / "msvcr71.dll", assemble(0x20000000, true, {},
@@ -442,7 +454,7 @@ void testOwnDlls(const std::filesystem::path &tmp) {
         a.push(16);
         a.call(slots("malloc"));
         a.dropArgs(4);
-        a.movEcx(a.room(16));
+        a.movEcx(a.room(0x1c)); // a std::string's size
         a.push(a.text("\\"));
         a.call(slots(kFromText));
         a.movEax(1);
@@ -484,18 +496,28 @@ void testOwnDlls(const std::filesystem::path &tmp) {
     CHECK(hasLine(report.imports, "  KERNEL32.dll: 1 imported, 0 not stood in for"));
     CHECK(describe(report).find("\nLegacy.exe ended the process after ") != std::string::npos);
 
-    // Without them, Reluva's MSVCR71 and nothing for MSVCP71; each call
-    // told as it's made.
+    // The game's msvcr71.dll alone: Reluva's MSVCP71 is loaded after it,
+    // and binds to it, so what this one lacks stops the string's
+    // constructor.
+    options.ownDlls = {"msvcr71.dll"};
+    report = probeStart(game, options);
+    CHECK(report.end == StartReport::End::kUnbound && report.function == "MSVCR71.dll!strlen" &&
+          report.callerAt.find("MSVCP71.dll+0x") == 0 && report.modules.size() == 4);
+    if (report.modules.size() == 4)
+        CHECK(report.modules[0].file == "msvcr71.dll" && report.modules[1].reluvas);
+
+    // Without them, Reluva's MSVCR71 and MSVCP71; each call told as it's
+    // made.
     options.ownDlls.clear();
     std::vector<std::string> log;
     options.log = [&log](const std::string &line) { log.push_back(line); };
     report = probeStart(game, options);
-    CHECK(log.size() == 2 && has(log, "MSVCR71.dll!malloc from NetworkManager.dll+0x100b (0x1000100b)"));
-    CHECK(report.end == StartReport::End::kUnbound && report.function == "MSVCP71.dll!" + kFromText);
-    CHECK(report.calls == std::vector<std::string>({"MSVCR71.dll!malloc"}));
+    CHECK(has(log, "MSVCR71.dll!malloc from NetworkManager.dll+0x100b (0x1000100b)"));
+    CHECK(report.end == StartReport::End::kExited && report.exitCode == 7 && report.modules.size() == 3);
+    if (report.modules.size() == 3)
+        CHECK(report.modules[0].name == "MSVCP71.dll" && report.modules[0].reluvas);
     CHECK(hasLine(report.imports, "  MSVCR71.dll: 1 imported, 0 not stood in for"));
-    CHECK(hasLine(report.imports, "  MSVCP71.dll: 1 imported, 1 not stood in for"));
-    CHECK(has(report.imports, "    " + kFromText));
+    CHECK(hasLine(report.imports, "  MSVCP71.dll: 1 imported, 0 not stood in for; Reluva's own is loaded"));
 }
 
 // What can't be set up: no program, no save folder or one in the game's
@@ -507,7 +529,7 @@ void testSetUp(const std::filesystem::path &tmp) {
     StartOptions options = optionsFor(tmp);
     StartReport report = probeStart(game, options);
     CHECK(report.end == StartReport::End::kSetUp && !report.reached() && report.message.find("No Legacy.exe") == 0);
-    CHECK(report.modules.size() == 1);
+    CHECK(report.modules.size() == 2);
     CHECK(describe(report).find("\nnot started: No Legacy.exe in ") != std::string::npos);
     writeProgram(game, {}, [](Asm &a, const Slots &) {
         a.movEax(3);
@@ -545,7 +567,7 @@ void testSetUp(const std::filesystem::path &tmp) {
     // GameProcess on its own, as the game will be started: it ends at once.
     GameProcess process(game, tmp / "save", {});
     uint32_t exitCode = 1;
-    CHECK(!process.load() && process.dlls().size() == 1 && process.program());
+    CHECK(!process.load() && process.dlls().size() == 2 && process.program());
     CHECK(!process.start(exitCode) && exitCode == 3);
 }
 

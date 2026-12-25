@@ -42,6 +42,15 @@ None yet.
   way. Settled by the game running from an import
   ([systems/game-files.md](systems/game-files.md#importing-it)).
 
+- **Reluva's MSVCP71 is laid out as the game needs.** Each size and field
+  the game's code touches was measured from it, and its start runs on the
+  DLL as far as on the game's own `msvcp71.dll`, opening the same files;
+  but `istringstream`'s and `ostringstream`'s sizes, and the parts of
+  each class the game doesn't touch, are Reluva's
+  ([msvcp71.md](../../common/x86/msvcp71.md#the-layouts)). Settled by the
+  hosted program playing on it, or by the game's code that builds those
+  streams.
+
 ## Guessed
 
 - **Other editions keep the same file names,** so the German edition and

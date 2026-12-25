@@ -440,7 +440,8 @@ probes measured it since, by loading (`reluva-tool media-needs -unbound`,
 `reluva-tool stlegacy start -imports`): 220 imports unbound in 1.0, 195
 different (MSVCP71 145, D3DX9 23, Bink 10, Windows and the C runtime 17);
 219 and 194 in 1.1 and 1.2, which don't import `ShellExecuteA`
-([running.md](../systems/running.md#what-the-program-calls)). The table
+([running.md](../systems/running.md#what-the-program-calls)). With
+Reluva's MSVCP71 those are 50 in 1.0 and 49 in 1.1 and 1.2. The table
 agrees, with these corrections.
 
 | Need | Reluva has | Missing |
@@ -451,7 +452,7 @@ agrees, with these corrections.
 | USER32, GDI32 | 86 of 89, 22 of 25 (6 of them, `CreateBitmap` and `Polyline` among them, only with `useEraGdi`) | `GetIconInfo`, `DrawTextExA`, `SetSystemCursor`; `GetObjectW`, `EnumFontsA`, `DPtoLP` |
 | SHELL32, ole32, COMCTL32, comdlg32, imagehlp | `SHGetFolderPathA` (with drives); `InitCommonControls` by name and ordinal 17 (`src/emulation/x86/win32_user.cpp`) | `ShellExecuteA` (1.0 only)/`ExA`, `ExtractIconW`, `CoCreateGuid`, the file boxes, `UnDecorateSymbolName` |
 | MSVCR71 | [119 of 120](../../../common/x86/windows.md#visual-c-nets-runtimes-msvcr70-and-msvcr71) | `system`; the DLL's `_execv`, `swscanf` |
-| MSVCP71 | None; [MSVCP60](../../../common/x86/msvcp60.md), rebuilt with its layouts, is the model | 145 over both files; the first call made, 121 instructions in, in `NetworkManager.dll`'s start-up. The game's own `msvcp71.dll` needs 17 of MSVCR71's that Reluva's lacks |
+| MSVCP71 | [All 145](../../../common/x86/msvcp71.md), as Reluva's own DLL with the layouts measured from the game's code, on Reluva's MSVCR71; the start runs on it to the listing's fault, 27,354,403 instructions in | Nothing the program calls. The game's own `msvcp71.dll` needs 17 of MSVCR71's that Reluva's lacks, so Reluva's is loaded in its place |
 | Direct3D 9, D3DX9 | [Direct3D 8](../../../common/x86/directx.md#direct3d-8), shaders 1.1 to 1.4, no game run on it | The device, shader models 2 and 3, D3DX's 23; the game's `d3dx9_27.dll`, if it ran, has 32 of its 166 imports unbound (GDI32 12, msvcrt 19) |
 | DirectInput 8, DirectSound 3D | Both, by name and ordinal; DirectSound plays Jedi Knight's and Need for Speed III's sound; DirectInput 8 only when the host asks for it (`provideVersion8`) | No game has run on DirectInput 8 yet; `DirectInput8Create` is called, seen |
 | binkw32 | `src/video/bink.cpp`, revisions f to i (these are i) | A stand-in for its 10 |
