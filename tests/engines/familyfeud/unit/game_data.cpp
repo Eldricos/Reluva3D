@@ -28,7 +28,7 @@ void testOpening(const std::filesystem::path &tmp) {
 
     // The fixed ones, ten people, and for each who faces off and each family the parts and the moves.
     const std::vector<NamedPicture> all = data.allPictures();
-    CHECK(all.size() == size_t(PictureId::kCount) + 10 * 2 + 2 * (3 * 3 + 4) + 2 * 4 * 2);
+    CHECK(all.size() == size_t(PictureId::kCount) + size_t(10) * test::kMadeUpFrames + 2 * (3 * 3 + 4) + 2 * 4 * 2);
     CHECK(std::all_of(all.begin(), all.end(), [](const NamedPicture &p) { return p.picture.w > 0; }));
 
     QuestionFile questions;
@@ -43,12 +43,12 @@ void testPeople(const std::filesystem::path &tmp) {
     std::vector<uint8_t> people(10 * test::kMadeUpFrames * test::kMadeUpPerson);
     for (size_t i = 0; i < people.size(); ++i)
         people[i] = uint8_t(i / test::kMadeUpPerson % 4 * 0x55);
-    const auto split = people.begin() + 5 * ptrdiff_t(test::kMadeUpPerson);
+    const auto split = people.begin() + (2 * test::kMadeUpFrames + 1) * ptrdiff_t(test::kMadeUpPerson);
     CHECK(writeFile(tmp / "f1.cut", {people.begin(), split}) && writeFile(tmp / "f2.cut", {split, people.end()}));
     GameData data;
     CHECK(!data.open(tmp));
-    for (int frame = 0; frame < 20; ++frame)
-        CHECK(data.person(frame / 2, frame % 2).pixels[0] == frame % 4);
+    for (int frame = 0; frame < 10 * test::kMadeUpFrames; ++frame)
+        CHECK(data.person(frame / test::kMadeUpFrames, frame % test::kMadeUpFrames).pixels[0] == frame % 4);
     const std::vector<NamedPicture> all = data.allPictures();
     const auto second = std::find_if(all.begin(), all.end(), [](const NamedPicture &p) { return p.file == "f2.cut"; });
     CHECK(second != all.end() && second->spec.offset == 0 && second->name == "Family 1's Brother, Frame 2");

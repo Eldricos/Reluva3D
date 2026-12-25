@@ -25,17 +25,20 @@ constexpr size_t kMoveCountsAt = 0x15E6;
 constexpr size_t kFirstMovesAt = 0x15EE;
 constexpr size_t kStandingAt = 0x15F6;
 constexpr size_t kMovesAt = 0x1692;
+constexpr size_t kMemberNamesAt = 0x479; // (0x05a8)
 constexpr size_t kNamesAt = 0x4A2;       // (0x4fbb)
 constexpr size_t kOpenersAt = 0x4E0;     // (0x3116)
 constexpr size_t kLetterSwapsAt = 0x516; // (0x7b04), as the next
 constexpr size_t kPairSwapsAt = 0x58E;
 
 constexpr size_t kPersonSize = 10;
+constexpr int kFramesNeeded = 48; // the code itself asks for some (0x3aec)
 constexpr size_t kStandingSize = 12;
 constexpr size_t kMoveSize = 14;
 constexpr int kMovesPerFamily = 22;
-constexpr size_t kNameRoom = 15; // letters of a family's name
-constexpr int kMaxSwaps = 100;   // far more than there are, to stop at in a table that has no end
+constexpr size_t kNameRoom = 15;    // letters of a family's name
+constexpr size_t kMessageRoom = 40; // letters that fit across the screen, at the least
+constexpr int kMaxSwaps = 100;      // far more than there are, to stop at in a table that has no end
 constexpr int kMaxNotes = 1000;
 
 // The files in the order their pictures' tables have them (0x37b3).
@@ -63,6 +66,21 @@ constexpr std::array<TunePlace, size_t(TuneId::kCount)> kTunes = {{
     {"Key", 0xA0C, 0x40},                      // (0x1dce)
 }};
 
+// In Message's order. The program has some of them twice or more; these are
+// the first ones.
+constexpr std::array<size_t, size_t(Message::kCount)> kMessages = {
+    0x2536, 0x2545, 0x254E, 0x255A, 0x255D, 0x2579, 0x258F,        // (0x54a4)
+    0x1CB5,                                                        // (0x46cf)
+    0x5BF,  0x5C9,                                                 // (0x0445)
+    0x2090, 0x20B3, 0x20E5, 0x20F6, 0x2109, 0x213C, 0x2122,        // (0x47c9)
+    0x5D3,  0x5FD,  0x5DA,  0x5E3,  0x618,  0x62A,  0x635,  0x63C, // (0x0461)
+    0xA68,                                                         // (0x1734)
+    0x261A, 0x262B, 0x263E,                                        // (0x5c2a)
+    0xA6B,  0xA80,                                                 // (0x1c2f)
+    0xA96,  0xAA0,                                                 // (0x1e69)
+    0x25A7,                                                        // (0x5666)
+};
+
 /** The program's data, read where a table says; what's past the end is 0, and noted. */
 class Data {
 public:
@@ -76,8 +94,9 @@ public:
         return readLE16(&_bytes[at]);
     }
     /** The text a pointer at `at` leads to. */
-    std::string text(size_t at) {
-        const auto from = _bytes.begin() + ptrdiff_t(std::min(size_t(word(at)), _bytes.size()));
+    std::string text(size_t at) { return textAt(size_t(word(at))); }
+    std::string textAt(size_t at) {
+        const auto from = _bytes.begin() + ptrdiff_t(std::min(at, _bytes.size()));
         const auto end = std::find(from, _bytes.end(), uint8_t(0));
         if (end == _bytes.end())
             _whole = false;
@@ -110,6 +129,12 @@ bool readFrames(Data &data, size_t at, int frames, std::array<std::array<int, N>
                 return false;
         }
     return true;
+}
+
+/** Whether a text can be shown: something, all of characters the fonts have or spaces. */
+bool isShowable(const std::string &text, size_t room) {
+    return !text.empty() && text.size() <= room &&
+           std::all_of(text.begin(), text.end(), [](char c) { return c >= ' ' && c <= '~'; });
 }
 
 /** A table of pointers to texts of `length` letters, ended by one to an empty text. */
@@ -176,6 +201,8 @@ Error Program::load(std::span<const uint8_t> file) {
         frames += person.frames;
         _peopleSize += person.picture.size() * size_t(person.frames);
     }
+    if (frames < kFramesNeeded)
+        return misplaced("the people's moves");
     if (!readFrames(data, kTurningAt, frames, _turning) || !readFrames(data, kGladAt, frames, _glad) ||
         !readFrames(data, kSorryAt, frames, _sorry))
         return misplaced("the people's moves");
@@ -217,6 +244,11 @@ Error Program::load(std::span<const uint8_t> file) {
             }
     }
 
+    for (size_t i = 0; i < _memberNames.size(); ++i) {
+        _memberNames[i] = data.text(kMemberNamesAt + i * 2);
+        if (!isShowable(_memberNames[i], kNameRoom))
+            return misplaced("the family members' names");
+    }
     for (size_t i = 0; i < _computerNames.size(); ++i) {
         _computerNames[i] = data.text(kNamesAt + i * 2);
         if (_computerNames[i].empty() || _computerNames[i].size() > kNameRoom)
@@ -229,6 +261,11 @@ Error Program::load(std::span<const uint8_t> file) {
     }
     if (!readSwaps(data, kLetterSwapsAt, 2, _letterSwaps) || !readSwaps(data, kPairSwapsAt, 4, _pairSwaps))
         return misplaced("the letters it exchanges");
+    for (size_t i = 0; i < _messages.size(); ++i) {
+        _messages[i] = data.textAt(kMessages[i]);
+        if (!isShowable(_messages[i], kMessageRoom))
+            return misplaced("its messages");
+    }
     for (size_t i = 0; i < _tunes.size(); ++i)
         if (!readTune(data, kTunes[i], _tunes[i]))
             return misplaced("the tunes");

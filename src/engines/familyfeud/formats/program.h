@@ -77,6 +77,45 @@ enum class TuneId {
     kCount
 };
 
+/** The game's messages, by what they're for. */
+enum class Message {
+    kPublisher, // the credits, a line each
+    kPresents,
+    kTitle,
+    kTrademark, // small, after the title
+    kShowsCopyright,
+    kProgramCredit,
+    kPublishersCopyright,
+    kHowManyFamilies,
+    kFamilyOne, // who the next questions are for
+    kFamilyTwo,
+    kReturning, // whether it's one of the champions
+    kChampionsList,
+    kSelect, // how to pick one, a line each
+    kSelectKey,
+    kSelectNone,
+    kTypeName,
+    kNameTaken,
+    kRound, // the round's number follows
+    kSurvey,
+    kBoardHas, // how many answers follows, and then the next
+    kBoardAnswers,
+    kAnyKey,
+    kFaceOff, // after a member's name
+    kDouble,  // what an answer is worth in the last two rounds
+    kTriple,
+    kPossessive, // after a family's name, as the next three
+    kTurnToGuess,
+    kChanceToSteal,
+    kWillTakeOver,
+    kPlayOrPass,
+    kPlayOrPassKeys,
+    kWillPlay, // what the computer's family chooses
+    kWillPass,
+    kUsed, // an answer that's open already
+    kCount
+};
+
 /** The game's tables, tunes and words, from the player's copy of its program. */
 class Program {
 public:
@@ -103,6 +142,8 @@ public:
     /** Those who face off, in the order they do. */
     const std::array<FaceOffMember, kFaceOffMembers> &faceOffMembers() const { return _members; }
 
+    /** What the members of a family are called, in their order. */
+    const std::array<std::string, kPeoplePerFamily> &memberNames() const { return _memberNames; }
     /** The names the computer's family may have. */
     const std::array<std::string, kComputerNames> &computerNames() const { return _computerNames; }
     /** What comes before a question's text, with its space ("NAME A "): by Question::opener. */
@@ -112,6 +153,8 @@ public:
     /** The same for pairs of letters: a pair, then what it's tried as. */
     const std::vector<std::string> &pairSwaps() const { return _pairSwaps; }
 
+    /** A message, as it's shown. */
+    const std::string &message(Message id) const { return _messages[size_t(id)]; }
     /** A tune. */
     const Tune &tune(TuneId id) const { return _tunes[size_t(id)]; }
     /** Its name, for the viewer. */
@@ -124,10 +167,12 @@ private:
     std::array<std::array<int, 7>, kFamilies> _sorry{};
     std::array<std::array<int, 8>, kFamilies> _turning{};
     std::array<FaceOffMember, kFaceOffMembers> _members;
+    std::array<std::string, kPeoplePerFamily> _memberNames;
     std::array<std::string, kComputerNames> _computerNames;
     std::array<std::string, kOpeners> _openers;
     std::vector<std::string> _letterSwaps;
     std::vector<std::string> _pairSwaps;
+    std::array<std::string, size_t(Message::kCount)> _messages;
     std::array<Tune, size_t(TuneId::kCount)> _tunes;
 };
 

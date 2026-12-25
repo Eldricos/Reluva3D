@@ -10,8 +10,8 @@ for: where its pictures are, its tunes, and some of its words. Reluva reads
 these from the player's copy as it starts, as they can't be in the
 repository.
 
-Only what the engine reads is described here. The game's messages are read
-where they're needed, in later phases ([PLAN.md](../PLAN.md#phases)).
+Only what the engine reads is described here. The messages of Fast Money and
+of what follows it aren't read yet ([PLAN.md](../PLAN.md#phases)).
 
 ## Layout
 
@@ -93,6 +93,7 @@ nine of them copies of these to the byte.
 
 | Offset | What |
 |---|---|
+| 0x479 | Pointers to the five members' names, father to boy (`0x05a8`) |
 | 0x4a2 | Pointers to the five names the computer's family may have ([champions.md](../systems/champions.md#names)) |
 | 0x4e0 | Pointers to the six ways a question opens, the first of them empty ([ff.md](ff.md)) |
 | 0x516 | Pointers to 14 texts of two letters: a letter, and what it's exchanged for in an answer that isn't right as it's typed |
@@ -101,13 +102,30 @@ nine of them copies of these to the byte.
 A pointer to an empty text ends each of the last two tables. The answer matcher
 uses them ([answers.md](../systems/answers.md#the-tries)).
 
+The messages have no table: each is where the code that shows it says. They
+end with a 0.
+
+| Offsets | What | Shown by |
+|---|---|---|
+| 0x2536, 0x2545, 0x254e, 0x255a, 0x255d, 0x2579, 0x258f | The credits: publisher, the word under it, title, its mark, and three lines of copyright | `0x54a4` |
+| 0x1cb5 | How many families | `0x46cf` |
+| 0x5bf, 0x5c9 | Family 1, family 2 | `0x0445` |
+| 0x2090, 0x20b3, 0x20e5, 0x20f6, 0x2109, 0x213c, 0x2122 | Returning champions; the list's title and its three lines of help; typing a name; a name that's taken | `0x47c9` |
+| 0x5d3, 0x5fd, 0x5da, 0x5e3, 0x618 | A round's number, the survey's two lines, the second cut around the number of answers, and any key | `0x0461` |
+| 0x62a, 0x635, 0x63c | The face-off, and what rounds 3 and 4 are worth | `0x0461` |
+| 0xa68 | What follows a family's name on its desk | `0x1734` |
+| 0x261a, 0x262b, 0x263e | Whose turn, whose chance to steal, who takes over | `0x5c2a` |
+| 0xa6b, 0xa80 | Play or pass, in two lines | `0x1c2f` |
+| 0xa96, 0xaa0 | What the computer chose | `0x1e69` |
+| 0x25a7 | Used already | `0x5666` |
+
 ## In Reluva
 
 - **Read** by `Program` (`src/engines/familyfeud/formats/program.cpp`), at
   the offsets above. They're the known release's, and nothing in the file
   says which release it is, so each table is checked for making sense:
   pictures that are on the screen and in their files, frames there are,
-  texts of the right length, tunes that end. If one doesn't, the program is
+  texts of the right length that the fonts can show, tunes that end. If one doesn't, the program is
   refused, with a message saying which.
 - **The viewer's** Tunes and Words pages show what's here.
 - **`reluva-tool familyfeud tunes <folder>`** prints the tunes, and `check`

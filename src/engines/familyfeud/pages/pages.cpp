@@ -222,6 +222,8 @@ private:
 class WordPage : public Page {
 public:
     explicit WordPage(const GameData &data) {
+        for (const std::string &name : data.program().memberNames())
+            _rows.push_back("Member: " + name);
         for (const std::string &name : data.program().computerNames())
             _rows.push_back("Computer's family: " + name);
         for (const std::string &opener : data.program().openers())
@@ -230,13 +232,16 @@ public:
             _rows.push_back("Letters: " + swap.substr(0, 1) + " tried as " + swap.substr(1));
         for (const std::string &swap : data.program().pairSwaps())
             _rows.push_back("Pairs: " + swap.substr(0, 2) + " tried as " + swap.substr(2));
+        for (int i = 0; i < int(Message::kCount); ++i)
+            _rows.push_back("On screen: \"" + data.program().message(Message(i)) + "\"");
     }
 
     const char *name() const override { return "Words"; }
     void draw(Surface &screen) const override {
         drawList(screen, _rows, _current);
-        drawInfo(screen, "menu.exe: " + ofCount(_current, _rows.size()),
-                 "The computer's names, how questions open, and what's exchanged in a typed answer that isn't right");
+        drawInfo(
+            screen, "menu.exe: " + ofCount(_current, _rows.size()),
+            "Names, how questions open, what's exchanged in a typed answer that isn't right, and what the screens say");
     }
     void handleKey(uint32_t key) override {
         if (key == key::kUp || key == key::kDown)

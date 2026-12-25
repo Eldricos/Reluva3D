@@ -19,9 +19,9 @@ void testTables(const std::filesystem::path & /*tmp*/) {
     CHECK(!program.load(test::MadeUpProgram().file));
     CHECK(program.peopleSize() == 10 * test::kMadeUpFrames * test::kMadeUpPerson);
     const Person &boy = program.people()[4];
-    CHECK(boy.frames == 2 && boy.picture.y == 18 && boy.picture.x == 32 && boy.picture.rows == 8);
-    CHECK(boy.picture.rowBytes == 2 && boy.picture.offset == 8 * test::kMadeUpPerson);
-    CHECK(boy.frame(1).offset == 9 * test::kMadeUpPerson && boy.frame(1).x == 32);
+    CHECK(boy.frames == test::kMadeUpFrames && boy.picture.y == 18 && boy.picture.x == 32 && boy.picture.rows == 8);
+    CHECK(boy.picture.rowBytes == 2 && boy.picture.offset == 4 * test::kMadeUpFrames * test::kMadeUpPerson);
+    CHECK(boy.frame(1).offset == boy.picture.offset + test::kMadeUpPerson && boy.frame(1).x == 32);
     CHECK(program.turningFrames(1)[7] == 15 && program.gladFrames(1)[0] == 8 && program.sorryFrames(0)[6] == 8);
 
     const FaceOffMember &sister = program.faceOffMembers()[3];
@@ -34,6 +34,9 @@ void testTables(const std::filesystem::path & /*tmp*/) {
     CHECK(sister.moves[1][0].offset == 36 && sister.moves[1][0].x == 32);
 
     CHECK(program.computerNames()[0] == "ONES" && program.computerNames()[4] == "FIVES");
+    CHECK(program.memberNames()[0] == "MA" && program.memberNames()[4] == "AUNT");
+    for (size_t i = 0; i < size_t(Message::kCount); ++i)
+        CHECK(program.message(Message(i)) == test::MadeUpProgram::madeUpMessage(i));
     CHECK(program.openers()[0].empty() && program.openers()[5] == "SHOW ME ");
     CHECK(program.letterSwaps() == std::vector<std::string>({"XY", "VW"}));
     CHECK(program.pairSwaps().size() == 3 && program.pairSwaps()[2] == "ZZSS");
@@ -63,18 +66,22 @@ void testOthers(const std::filesystem::path & /*tmp*/) {
         {0x14FA, 0, "people's sizes"},
         {0x14FA + 6, 7, "people's sizes"},
         {0x155E + 6, 1, "people's sizes"},
-        {0x1586 + 4, 20, "people's moves"},
-        {0x15C2 + 26, 20, "people's moves"},
+        {0x14FA + 90, 2, "people's moves"},
+        {0x1586 + 4, 50, "people's moves"},
+        {0x15C2 + 26, 50, "people's moves"},
         {0x15DE, 20, "face-off's pictures"},
         {0x15DE, 38, "face-off's moves"},
         {0x15E6 + 2, 0, "face-off's moves"},
         {0x15EE + 6, 21, "face-off's moves"},
         {0x1692 + 10, 2, "face-off's moves"},
+        {0x479 + 2, 0x4A1, "family members' names"},
         {0x4A2 + 8, 0x4A1, "computer's names"},
         {0x4E0, 0x4E0, "questions' openings"},
         {0x4E2, 0xFFFF, "questions' openings"},
-        {0x516, 0x3000, "letters it exchanges"},
+        {0x516, 0x3006, "letters it exchanges"},
         {0x58E + 6, 0x4E1, "letters it exchanges"},
+        {0x2536, 0, "its messages"},
+        {0x25A7, 0x0741, "its messages"},
         {0x114 + 2, 0, "tunes"},
         {0x878 + 2, 255, "tunes"},
     };

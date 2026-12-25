@@ -17,7 +17,7 @@
 
 namespace reluva::test {
 
-constexpr int kMadeUpFrames = 2;          // of each of the ten people
+constexpr int kMadeUpFrames = 5;          // of each of the ten people
 constexpr size_t kMadeUpPerson = 8 * 2;   // bytes of a frame: 8 rows of 8 pixels
 constexpr size_t kMadeUpHalf = 5 * 4 * 1; // of a face-off's file: five pieces of 4 rows of 4 pixels
 
@@ -48,6 +48,12 @@ public:
             for (int i = 0; i < 2; ++i, ++move)
                 for (const int family : {0, 1})
                     words(0x1692 + size_t(family * 22 + move) * 14, {60, 7 + family, 4, 1, 16, i ^ family, 1});
+        }
+        pointers(0x479, {"MA", "PA", "BRO", "SIS", "AUNT"});
+        for (size_t i = 0; i < kMessagesAt.size(); ++i) {
+            const std::string text = madeUpMessage(i);
+            for (size_t j = 0; j < text.size(); ++j)
+                file[kDataAt + kMessagesAt[i] + j] = uint8_t(text[j]);
         }
         pointers(0x4A2, {"ONES", "TWOS", "THREES", "FOURS", "FIVES"});
         const std::array<const char *, 6> openers = {"", "PICK A ", "SAY ", "GUESS A ", "GUESS AN ", "SHOW ME "};
@@ -86,11 +92,18 @@ public:
     }
     ///@}
 
+    /** What the program's messages are, in the order Message has them: two letters each, none alike. */
+    static std::string madeUpMessage(size_t index) { return {char('A' + index % 26), char('A' + index / 26)}; }
+
     static constexpr size_t kHeaderSize = 0x200;
     static constexpr size_t kDataAt = kHeaderSize + 0xDB70;
     std::vector<uint8_t> file;
 
 private:
+    static constexpr std::array<size_t, 34> kMessagesAt = {
+        0x2536, 0x2545, 0x254E, 0x255A, 0x255D, 0x2579, 0x258F, 0x1CB5, 0x5BF, 0x5C9, 0x2090, 0x20B3,
+        0x20E5, 0x20F6, 0x2109, 0x213C, 0x2122, 0x5D3,  0x5FD,  0x5DA,  0x5E3, 0x618, 0x62A,  0x635,
+        0x63C,  0xA68,  0x261A, 0x262B, 0x263E, 0xA6B,  0xA80,  0xA96,  0xAA0, 0x25A7};
     size_t _texts = 0x3000; // where the next one goes
 };
 
