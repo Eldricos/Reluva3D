@@ -5,6 +5,7 @@
 
 #include "engines/wof/formats/champions.h"
 #include "engines/wof/formats/puzzles.h"
+#include "engines/wof/game/answer.h"
 #include "engines/wof/game/bonus_play.h"
 #include "engines/wof/game/flow.h"
 #include "engines/wof/game/new_players.h"
@@ -51,8 +52,12 @@ public:
     bool isPuzzleOpen() const { return _puzzleOpen; }
     /** Who's playing. */
     const Players &players() const { return _stage.players; }
-    /** The random numbers, for tools that need to know them. */
+    /** For tools that play by themselves. */
+    ///@{
     Chance &chance() { return _stage.chance; }
+    /** What a person has typed of the answer; null unless it's asked for. */
+    const Answer *answer() const { return _stage.answer; }
+    ///@}
 
 private:
     void showTitle();

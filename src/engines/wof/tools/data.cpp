@@ -11,6 +11,7 @@
 #include "common/stream.h"
 #include "devtools/tool.h"
 #include "engines/wof/game_data.h"
+#include "engines/wof/tools/replay.h"
 #include "graphics/cga.h"
 #include "image/image.h"
 
@@ -19,6 +20,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <vector>
 
@@ -77,8 +79,9 @@ int cmdProgram(int argc, char **argv) {
 }
 
 int cmdPuzzles(int argc, char **argv) {
-    if (argc != 3) {
-        std::fprintf(stderr, "usage: reluva-tool wof puzzles <game folder>\n");
+    const bool marks = argc == 3;
+    if (!marks && (argc != 4 || std::string_view(argv[3]) != "--no-marks")) {
+        std::fprintf(stderr, "usage: reluva-tool wof puzzles <game folder> [--no-marks]\n");
         return 2;
     }
     wof::GameData data;
@@ -89,7 +92,7 @@ int cmdPuzzles(int argc, char **argv) {
         const int game = i / wof::Puzzles::kInGame;
         data.puzzles.read(i, data.program.rowKeys, puzzle);
         std::printf("%4d  game %3d.%d %s  %s", i, game, i % wof::Puzzles::kInGame + 1,
-                    data.puzzles.used(game) ? "used" : "    ",
+                    marks && data.puzzles.used(game) ? "used" : "    ",
                     data.program.categories[size_t(puzzle.category)].c_str());
         for (const std::string &row : puzzle.rows)
             std::printf("|%s", row.c_str());
@@ -142,6 +145,7 @@ int cmdPictures(int argc, char **argv) {
     const auto save = [&](const char *kind, size_t round, size_t number, const image::Image &picture) {
         char name[64];
         std::snprintf(name, sizeof name, "%s-%zu-%02zu.png", kind, round, number);
+        std::printf("%-20s %3dx%-3d  %s\n", name, picture.w, picture.h, wof::checksum(picture.rgba).c_str());
         ++(writeFile(folder / name, image::encodePng(picture)) ? saved : failed);
     };
     for (size_t round = 0; round < data.wheels.size(); ++round) {
@@ -184,16 +188,17 @@ int cmdTune(int argc, char **argv) {
     return 0;
 }
 
-const Commands kCommands("wof",
-                         {
-                             {"program", "<game folder>",
-                              "what's read from the program: the wheels, tunes and every text", cmdProgram},
-                             {"puzzles", "<game folder>", "every puzzle, and whether it's been played", cmdPuzzles},
-                             {"champions", "<game folder>", "the champions list", cmdChampions},
-                             {"pictures", "<game folder> <output folder>",
-                              "save the wheel, wedges, hostess and heading as PNG files", cmdPictures},
-                             {"tune", "<game folder> <0 to 5> <file.wav>",
-                              "save a tune, once through, as the PC's speaker plays it", cmdTune},
-                         });
+const Commands kCommands(
+    "wof",
+    {
+        {"program", "<game folder>", "what's read from the program: the wheels, tunes and every text", cmdProgram},
+        {"puzzles", "<game folder> [--no-marks]", "every puzzle, and whether it's been played, unless told not to",
+         cmdPuzzles},
+        {"champions", "<game folder>", "the champions list", cmdChampions},
+        {"pictures", "<game folder> <output folder>",
+         "save the wheel, wedges, hostess and heading as PNG files, with a checksum of each", cmdPictures},
+        {"tune", "<game folder> <0 to 5> <file.wav>", "save a tune, once through, as the PC's speaker plays it",
+         cmdTune},
+    });
 
 } // namespace

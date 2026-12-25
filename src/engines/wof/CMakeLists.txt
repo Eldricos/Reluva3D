@@ -37,6 +37,7 @@ reluva_add_engine_tools(wof
         tools/files.cpp
         tools/games.cpp
         tools/recording.cpp
+        tools/replay.cpp
         tools/screens.cpp)
 
 # Its data viewer, in reluva-viewer (pages/viewer.cpp).
@@ -70,10 +71,9 @@ reluva_add_engine_tests(wof
     TOPICS
         unit.controls unit.detection unit.formats unit.game unit.round unit.rules unit.saves unit.screen engine)
 
-# Its engine test with the game's own files, when it has one (see
-# docs/DEVELOPMENT.md, Engine tests):
-# reluva_add_gamedata_test(wof
-#     GAME <game id>
-#     ENV RELUVA_<GAME>
-#     SCRIPT ${tests}/gamedata.cmake
-#     STEPS release ...)
+# Its engine test with the game's own files (docs/engines/wof/TESTING.md).
+reluva_add_gamedata_test(wof
+    GAME wof
+    ENV RELUVA_WOF
+    SCRIPT ${tests}/gamedata.cmake
+    STEPS release program puzzles pictures tunes games starts turns)

@@ -1,0 +1,45 @@
+champion 2 21450 ADA
+champion 1 9000 BEN
+champion 1 3200 CLEO MAY
+key 108 26 SPC
+key 109 0 F1
+key 110 0 F3
+key 111 0 A
+key 112 0 RET
+key 113 24 SPC
+key 114 26 F1 seed 1061
+key 184 26 Y
+key 214 26 N seed 2119
+key 214 52 F1 seed 3186
+key 270 26 N
+key 344 26 Y seed 4244
+key 344 52 F1 seed 5311
+key 410 26 T
+key 496 26 Y seed 6369
+key 496 52 F1 seed 7436
+key 548 26 R
+key 630 26 Y seed 8494
+key 630 52 F5 seed 9561
+key 632 26 X
+key 633 26 BS
+key 635 14 DEL
+key 635 40 DEL
+key 636 2 DEL
+key 636 28 LEFT
+key 636 54 RET
+key 765 26 F1 seed 10621
+key 834 26 N
+key 1110 26 Y seed 11682
+key 1110 52 F3 seed 12749
+key 1112 26 I
+key 1189 26 F1 seed 13810
+key 1244 26 C
+key 1701 26 Y
+key 1979 26 F5 seed 14870
+key 1981 26 BS
+key 1981 52 DEL
+key 1982 14 LEFT
+key 1982 40 RET
+key 2115 26 F1 seed 15931
+key 2169 26 N
+stopped 2222 39

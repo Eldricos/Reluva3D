@@ -30,7 +30,7 @@ public:
     using Done = std::function<void(Outcome)>;
 
     /** `stage` must outlive it. */
-    explicit Solving(Stage &stage) : _flow(stage.flow), _screen(stage.screen), _players(stage.players) {}
+    explicit Solving(Stage &stage) : _stage(stage), _flow(stage.flow), _screen(stage.screen), _players(stage.players) {}
 
     /**
      * Asks for the answer.
@@ -46,6 +46,7 @@ private:
     void type(uint32_t key);
     void finish(Outcome outcome);
 
+    Stage &_stage;
     Flow &_flow;
     Screen &_screen;
     const Players &_players;

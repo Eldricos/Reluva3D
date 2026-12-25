@@ -1,0 +1,1 @@
+release: Wheel of Fortune (1987) (en, dos)

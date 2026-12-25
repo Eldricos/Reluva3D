@@ -1,0 +1,72 @@
+champion 2 21450 ADA
+champion 1 9000 BEN
+champion 1 3200 CLEO MAY
+away 3 8 END
+key 22 26 Q
+key 43 0 F5
+key 44 0 F3
+key 45 0 A
+key 46 0 RET
+key 47 0 F3
+key 48 0 END
+key 48 0 B
+key 49 0 RET
+key 50 0 F3
+key 51 0 C
+key 52 0 RET
+key 53 24 SPC
+away 53 50 END
+key 54 26 Z
+key 55 26 F1 seed 1061
+away 64 2 END
+key 125 26 Z
+key 126 26 T
+away 129 2 END
+key 212 26 Z
+key 213 26 F5 seed 2119
+away 214 26 END
+key 215 26 Z
+key 216 26 Q
+key 217 26 RET
+away 218 26 END
+key 219 26 Z
+key 221 26 F5 seed 3180
+away 222 26 END
+key 223 26 SPC
+key 224 26 T
+key 225 26 U
+key 227 14 R
+key 228 26 N
+key 230 2 O
+key 231 26 F
+key 232 26 T
+key 234 16 H
+key 235 26 ~
+key 237 4 C
+key 238 26 E
+key 239 26 N
+key 241 18 T
+key 242 26 U
+key 243 6 R
+key 243 32 Y
+key 243 58 RET
+away 244 26 END
+key 245 26 Z
+key 247 26 SPC seed 4241
+key 247 52 F5 seed 5308
+key 249 26 T
+key 250 26 E
+key 252 14 X
+key 253 26 A
+key 255 2 S
+key 256 26 R
+key 257 26 A
+key 259 16 N
+key 260 26 G
+key 262 4 E
+key 263 26 R
+key 264 26 S
+key 266 18 RET
+away 267 26 END
+key 268 26 END
+left 268 26

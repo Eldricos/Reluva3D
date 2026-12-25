@@ -1,0 +1,10 @@
+won: 61a5846fca5244d9 | 88 keys, 874 screens, 113 sounds, 1 games marked, 4 champions, left
+lost: e8af3f203a11cbfc | 99 keys, 668 screens, 34 sounds, 2 games marked, 4 champions, left
+late: 42f37802cf7c40fd | 101 keys, 750 screens, 69 sounds, 1 games marked, 4 champions, left
+tie: af031cf90c819697 | 80 keys, 589 screens, 76 sounds, 2 games marked, 3 champions, left
+computer: 2654f26dc11e71a7 | 94 keys, 1561 screens, 860 sounds, 1 games marked, 3 champions, cut short
+spins: b6db2b3feb0518e6 | 226 keys, 3448 screens, 2659 sounds, 2 games marked, 4 champions, left
+names: 4c1d3a169cd26e0e | 129 keys, 728 screens, 41 sounds, 2 games marked, 4 champions, left
+champions: 51596cddd9b766d0 | 99 keys, 722 screens, 41 sounds, 2 games marked, 2 champions, left
+leave: 8259840af1027a46 | 68 keys, 268 screens, 93 sounds, 1 games marked, 3 champions, left
+leave-bonus: 4aa0ca0db24a181b | 114 keys, 794 screens, 108 sounds, 2 games marked, 4 champions, left

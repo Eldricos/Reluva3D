@@ -1,0 +1,105 @@
+champion 2 21450 ADA
+champion 1 9000 BEN
+champion 1 3200 CLEO MAY
+key 108 26 SPC
+key 109 0 F3
+key 110 0 F3
+key 111 0 A
+key 112 0 RET
+key 113 0 F3
+key 114 0 B
+key 115 0 RET
+key 116 24 SPC
+key 117 26 F3 seed 1061
+key 124 20 F1 seed 19184
+key 180 26 F
+key 226 26 Y seed 20242
+key 226 52 F3 seed 21309
+key 228 26 I
+key 231 26 F5 seed 22370
+key 233 26 BS
+key 233 52 RET
+key 308 26 F1 seed 23431
+key 363 26 F
+key 366 26 N seed 24493
+key 366 52 F3 seed 25560
+key 367 14 A seed 26627
+key 367 40 F1 seed 27694
+key 426 26 T
+key 512 26 N seed 28752
+key 512 52 F1 seed 29819
+key 582 26 R
+key 664 26 Y seed 30877
+key 664 52 F3 seed 31944
+key 666 26 U
+key 748 26 F1 seed 33005
+key 806 26 C
+key 866 26 N seed 34063
+key 866 52 F3 seed 35130
+key 875 46 F5
+key 876 8 R
+key 876 34 L
+key 876 60 I
+key 1075 26 X seed 36191
+key 1075 52 K seed 37258
+key 1076 14 LEFT seed 38325
+key 1076 40 LEFT seed 39392
+key 1077 2 RET seed 40459
+key 1077 28 F1 seed 41526
+key 1127 26 N
+key 1130 26 N seed 42588
+key 1130 52 F1 seed 43655
+key 1203 26 T
+key 1264 26 N seed 44716
+key 1264 52 F1 seed 45783
+key 1313 26 T
+key 1316 26 N seed 46845
+key 1316 52 F5 seed 47912
+key 1318 26 L
+key 1319 26 C
+key 1321 14 L
+key 1322 26 C
+key 1324 2 BS
+key 1325 26 DEL
+key 1326 26 BS
+key 1328 16 RET
+key 1404 26 F1 seed 48973
+key 1461 26 N
+key 1464 26 Y seed 50035
+key 1464 52 F1 seed 51102
+key 1536 26 H
+key 1572 26 Y seed 52160
+key 1572 52 F1 seed 53227
+key 1630 26 F
+key 1691 26 N seed 54288
+key 1691 52 F1 seed 55355
+key 1750 26 Y
+key 1829 26 Y seed 56416
+key 1829 52 F3 seed 57483
+key 1831 26 A
+key 1834 26 F1 seed 58544
+key 1834 52 N seed 59611
+key 1835 14 N seed 60678
+key 1835 40 F1 seed 61745
+key 1836 2 T seed 62812
+key 1836 28 Y seed 63879
+key 1836 54 F1 seed 64946
+key 1837 16 X seed 477
+key 1837 42 N seed 1544
+key 1838 4 F1 seed 2611
+key 1838 30 H seed 3678
+key 1838 56 Y seed 4745
+key 1839 18 F5 seed 5812
+key 1840 26 G
+key 1841 26 D
+key 1843 14 ~
+key 1844 26 J
+key 1845 2 RET
+key 1934 26 F1
+key 1935 26 R seed 6873
+key 1935 52 N seed 7940
+key 1936 14 F3 seed 9007
+key 1936 40 E seed 10074
+key 1937 2 F1 seed 11141
+key 2008 26 L
+stopped 2010 22

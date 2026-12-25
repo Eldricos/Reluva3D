@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "engines/wof/game/answer.h"
 #include "engines/wof/game/chance.h"
 #include "engines/wof/game/flow.h"
 #include "engines/wof/game/player.h"
@@ -24,6 +25,7 @@ struct Stage {
     Chance chance;
     Players players;
     Flow flow;
+    const Answer *answer = nullptr; // a person's, while it's asked for
 };
 
 } // namespace reluva::wof

@@ -34,6 +34,8 @@ public:
     ///@}
     /** The gap to fill in next, unless it's full(). */
     Gap next() const { return _gaps[_typed.size()]; }
+    /** The letter that's right there. */
+    char nextLetter() const { return _letters[_typed.size()]; }
 
     /** Fills in the next gap, unless it's full(). */
     void type(char letter) { _typed += letter; }

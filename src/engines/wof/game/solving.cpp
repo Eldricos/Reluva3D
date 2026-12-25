@@ -47,6 +47,7 @@ void Solving::ask() {
 
 void Solving::beginAnswer() {
     if (!_computer) {
+        _stage.answer = &*_answer;
         _screen.drawCursor(_answer->next().column, _answer->next().row);
         return _flow.ask(
             Question::kAnswer, kSeconds, [this](uint32_t key) { type(key); },
@@ -99,6 +100,7 @@ void Solving::type(uint32_t key) {
 }
 
 void Solving::finish(Outcome outcome) {
+    _stage.answer = nullptr;
     // Another answer may be asked for at once.
     const Done done = std::exchange(_done, {});
     done(outcome);

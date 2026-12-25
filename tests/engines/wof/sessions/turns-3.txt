@@ -1,0 +1,174 @@
+champion 2 21450 ADA
+champion 1 9000 BEN
+champion 1 3200 CLEO MAY
+key 108 26 SPC
+key 109 0 F5
+key 110 0 F3
+key 111 0 A
+key 112 0 RET
+key 113 0 F3
+key 114 0 B
+key 115 0 RET
+key 116 0 F3
+key 117 0 C
+key 118 0 RET
+key 119 24 SPC
+key 120 26 F5 seed 1061
+key 124 54 F1
+key 125 16 C
+key 126 26 N
+key 128 4 F1
+key 128 30 N
+key 129 26 Y
+key 131 18 F1
+key 131 44 T
+key 133 6 Y
+key 134 26 F1
+key 134 52 N
+key 136 20 Y
+key 137 26 F1
+key 138 8 L
+key 139 26 Y
+key 140 26 F1
+key 141 22 H
+key 142 26 Y
+key 144 10 F3
+key 144 36 I
+key 145 26 F1
+key 146 24 S
+key 147 26 N
+key 149 12 F3
+key 149 38 I
+key 150 26 F1
+key 151 26 F
+key 151 52 N
+key 152 14 F1
+key 152 40 Y
+key 153 2 Y
+key 153 28 F1
+key 153 54 H
+key 154 16 Y
+key 154 42 F1
+key 155 4 C
+key 155 30 Y
+key 155 56 F1
+key 156 18 I
+key 156 44 N
+key 157 6 F1
+key 157 32 R
+key 157 58 N
+key 158 20 F5
+key 158 46 O
+key 159 8 G
+key 159 34 C
+key 159 60 RET
+key 162 26 F3 seed 2122
+key 162 52 O seed 3189
+key 163 14 F1 seed 4256
+key 225 26 R
+key 307 26 Y seed 5314
+key 307 52 F3 seed 6381
+key 322 28 F1 seed 12773
+key 401 40 F1 seed 17033
+key 456 26 F
+key 502 26 Y seed 18091
+key 502 52 F1 seed 19158
+key 583 56 SPC seed 31946
+key 586 46 F1 seed 39409
+key 657 26 M
+key 660 26 N seed 40470
+key 660 52 F1 seed 41537
+key 725 26 N
+key 799 26 Y seed 42595
+key 799 52 F5 seed 43662
+key 801 26 Y
+key 802 26 F
+key 804 14 C
+key 805 26 LEFT
+key 807 2 DEL
+key 808 26 LEFT
+key 809 26 BS
+key 810 16 RET
+key 813 26 F1 seed 44723
+key 873 26 T
+key 959 26 N seed 45781
+key 959 52 F5 seed 46848
+key 961 26 X
+key 962 26 V
+key 964 14 X
+key 965 26 R
+key 967 2 K
+key 968 26 DEL
+key 969 26 DEL
+key 971 16 DEL
+key 972 26 LEFT
+key 974 4 LEFT
+key 975 26 RET
+key 978 26 F1 seed 47909
+key 1034 26 T
+key 1037 26 Y seed 48971
+key 1037 52 F5 seed 50038
+key 1039 26 RET
+key 1042 26 F3 seed 51099
+key 1044 26 I
+key 1047 26 SPC seed 52160
+key 1054 20 F1 seed 4747
+key 1113 26 H seed 5807
+key 1113 52 Y seed 6874
+key 1114 14 F1 seed 7941
+key 1167 26 N
+key 1170 26 N seed 9003
+key 1170 52 F5 seed 10070
+key 1172 52 F1
+key 1173 14 N
+key 1174 26 N
+key 1176 2 F1
+key 1176 28 N
+key 1177 26 N
+key 1179 16 F3
+key 1179 42 A
+key 1181 4 F1
+key 1181 30 R
+key 1182 26 Y
+key 1184 18 F1
+key 1184 44 R
+key 1186 6 Y
+key 1186 32 F5
+key 1186 58 X
+key 1187 20 J
+key 1187 46 A
+key 1188 8 L
+key 1188 34 K
+key 1188 60 R
+key 1189 22 LEFT
+key 1190 26 BS
+key 1192 10 DEL
+key 1193 26 RET
+key 1196 26 F1 seed 11131
+key 1250 26 C
+key 1310 26 N seed 12189
+key 1310 52 F5 seed 13256
+key 1312 26 O
+key 1313 26 R
+key 1315 14 BS
+key 1316 26 BS
+key 1318 2 DEL
+key 1318 28 RET
+key 1321 26 F1 seed 14317
+key 1371 26 N
+key 1374 26 Y seed 15379
+key 1374 52 F1 seed 16446
+key 1446 26 A
+key 1448 26 Y seed 17508
+key 1448 52 F1 seed 18575
+key 1518 26 H
+key 1554 26 N seed 19633
+key 1554 52 F1 seed 20700
+key 1627 26 I
+key 1629 26 Y seed 21762
+key 1629 52 F1 seed 22829
+key 1700 26 R
+key 1703 26 Y seed 23891
+key 1703 52 F3 seed 24958
+key 1705 26 O
+stopped 1731 5

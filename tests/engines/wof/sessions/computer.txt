@@ -1,0 +1,98 @@
+champion 2 21450 ADA
+champion 1 9000 BEN
+champion 1 3200 CLEO MAY
+key 108 26 SPC
+key 109 0 F3
+key 110 0 F3
+key 111 0 A
+key 112 0 RET
+key 113 0 F3
+key 114 0 B
+key 115 0 RET
+key 116 24 SPC
+key 117 26 F5 seed 1061
+key 119 26 ~
+key 120 26 ~
+key 122 14 ~
+key 123 26 ~
+key 125 2 ~
+key 126 26 ~
+key 127 26 ~
+key 129 16 ~
+key 130 26 ~
+key 132 4 ~
+key 133 26 ~
+key 134 26 ~
+key 136 18 ~
+key 137 26 ~
+key 139 6 ~
+key 140 26 ~
+key 141 26 RET
+key 257 26 SPC
+key 258 26 F5 seed 2122
+key 260 26 ~
+key 261 26 ~
+key 263 14 ~
+key 264 26 ~
+key 266 2 ~
+key 267 26 ~
+key 268 26 ~
+key 270 16 ~
+key 271 26 ~
+key 273 4 ~
+key 274 26 ~
+key 275 26 ~
+key 277 18 RET
+key 381 26 SPC
+key 449 26 F5 seed 3183
+key 451 26 Q
+key 452 26 RET
+key 455 26 F5 seed 4244
+key 457 26 Q
+key 458 26 RET
+key 537 26 F5 seed 5305
+key 539 26 Q
+key 540 26 RET
+key 543 26 F5 seed 6366
+key 545 26 Q
+key 546 26 RET
+key 608 26 F5 seed 7426
+key 610 26 Q
+key 611 26 RET
+key 614 26 F5 seed 8487
+key 616 26 Q
+key 617 26 RET
+key 689 26 F5 seed 9548
+key 691 26 Q
+key 692 26 RET
+key 695 26 F5 seed 10609
+key 697 26 Q
+key 698 26 RET
+key 887 26 F5 seed 11670
+key 889 26 Q
+key 890 26 RET
+key 893 26 F5 seed 12731
+key 895 26 Q
+key 896 26 RET
+key 960 26 F5 seed 13792
+key 962 26 Q
+key 963 26 RET
+key 966 26 F5 seed 14853
+key 968 26 Q
+key 969 26 RET
+key 1045 26 F5 seed 15914
+key 1047 26 Q
+key 1048 26 RET
+key 1051 26 F5 seed 16975
+key 1053 26 Q
+key 1054 26 RET
+key 1378 26 F5 seed 18036
+key 1380 26 Q
+key 1381 26 RET
+key 1384 26 F5 seed 19097
+key 1386 26 Q
+key 1387 26 RET
+key 1557 26 F5 seed 20158
+key 1559 26 Q
+key 1560 26 RET
+stopped 1561 154
