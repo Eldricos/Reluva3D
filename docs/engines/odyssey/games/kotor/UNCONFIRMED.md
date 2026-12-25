@@ -98,6 +98,13 @@ None yet.
 
 ## Inferred
 
+- **Other releases' files:** the 1.03 patch, the digital releases and
+  other languages' are taken to keep `swkotor.exe`, `chitin.key` and
+  `dialog.tlk` in the folder's root, as detection looks for them there,
+  and their CDs' cabinet to hold the game in the group with the program
+  and the key, as the import finds it
+  ([README.md](README.md#releases)). No copy of any was checked.
+
 - **The program is under SecuROM**, from its sections, the troubleshooting
   guide and the names of the modules inside it
   ([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md#the-protections-sections)).

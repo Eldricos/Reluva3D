@@ -275,6 +275,7 @@ has the lookup in full.
 | Command | What it does |
 |---|---|
 | `reluva-tool odyssey files <folder>` | lists every file, with its size |
+| `reluva-tool odyssey verify <game folder>` | Verify Game Files, as the launcher runs it ([files.md](formats/files.md#in-reluva)) |
 | `reluva-tool odyssey archives <game folder> [-hash]` | reads every resource of every archive, and counts them by archive and by type |
 | `reluva-tool odyssey list <archive file>`, `extract <archive file> <resref.ext> <out file>` | lists a key's, BIF's, ERF's or RIM's resources; writes one out |
 | `reluva-tool odyssey gff <file>`, `gff-check [--differing] <folder>...` | prints a GFF's tree; reads every GFF in some folders, writes each back and compares |

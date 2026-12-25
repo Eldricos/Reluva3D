@@ -17,10 +17,12 @@ For older installers that use `DATA.Z`, see
 `common/installshield.cpp` (`readInstallShieldCabinet`,
 `findInstallShieldVolumes`, `extractInstallShieldFile`) reads the
 header, finds the volumes beside it or in another folder (the other CD),
-and takes a file out, its MD5 checked. Only version 7's header is read
-(InstallShield 7's; the only one seen yet). An engine's import says which
-groups are the game's, and takes them as setup would install them:
-Murder on the Orient Express's and And Then There Were None's (`awe`).
+and takes a file out, its MD5 checked. Only version 7's layout is read:
+InstallShield 7's, and 6.31's, which is laid out the same but for its
+version word. An engine's import says which groups are the game's, and
+takes them as setup would install them: Murder on the Orient Express's
+and And Then There Were None's (`awe`), and Knights of the Old
+Republic's (`odyssey`).
 `reluva-tool import <first CD> <dest> -patch <other CD>` shows and does it.
 
 ## The format
@@ -33,7 +35,7 @@ every volume:
 | Offset | Size | What |
 |---|---|---|
 | 0x00 | 4 | `ISc(` (0x28635349) |
-| 0x04 | 4 | the version: 0x01007000, InstallShield 7 in bits 12–15 |
+| 0x04 | 4 | the version: 0x01007000, InstallShield 7 in bits 12–15; 0x0100600c, 6, for 6.31's |
 | 0x08 | 4 | not read |
 | 0x0c | 4 | the header's: where the cab descriptor is (0x200) |
 | 0x10 | 4 | the header's: its size |
@@ -125,6 +127,13 @@ file sharing the data); flag 2 (never set here).
   `unshield` writes with `_` for the `Ä` (0xc4 in Windows-1252) the
   header has, as the install has it
   (`Text/Dialogue/Events/gen_solutionexit_0_Ä3b.txt`).
+- **Checked on** Knights of the Old Republic's four US CDs, their files
+  copied out of the images: `data1.hdr` (1,689,682 bytes, version word
+  0x0100600c, from InstallShield 6.31's setup) and five volumes, 1 and 2
+  on the first CD and one on each of the others, with three files split
+  across changes of CD and 162 entries with link flag 1. The 15,459 files
+  of its game group are the installed game's
+  (`odyssey.gamedata.import`).
 - **Confidence:** confirmed (worked out on these CDs, version 7's
   header) unless marked.
 
@@ -133,3 +142,5 @@ file sharing the data); flag 2 (never set here).
 - **`awe`**: Murder on the Orient Express's and And Then There Were
   None's CDs ([README](../engines/awe/games/motoe/README.md),
   [README](../engines/awe/games/attwn/README.md)).
+- **`odyssey`**: Knights of the Old Republic's CDs
+  ([files.md](../engines/odyssey/games/kotor/formats/files.md#in-reluva)).

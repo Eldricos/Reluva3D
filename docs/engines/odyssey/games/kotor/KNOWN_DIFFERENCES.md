@@ -5,6 +5,12 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## By choice
 
+- **An import copies the game's files and nothing more.** Setup also
+  writes the registry keys its script names, `SOFTWARE\BioWare\SW\KotoR`
+  and `App Paths\swkotor.exe` *(inferred)*, and disc 4 holds DirectX
+  9.0b; Reluva copies the 15,459 files of the game's group only
+  ([files.md](formats/files.md#in-reluva)).
+
 - **A module's own RIM is read where it lies.** The game copies
   `modules/<module>.rim` into `currentgame/` before it loads it, and reads
   the copy. Reluva reads `modules/<module>.rim`, at the place the copy has
@@ -98,8 +104,8 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## Not yet as the original
 
-- **The game isn't played yet.** Reluva doesn't recognise it, and the
-  engine shows an empty screen. What comes when is in
+- **The game isn't played yet.** Reluva recognises it and imports it,
+  but the engine shows an empty screen. What comes when is in
   [PLAN.md](PLAN.md#phases).
 - **Saved games' archives** (`GAMEINPROGRESS:`, a save's SAV as the
   module's) and the menus' `mainmenu.rim` and `chargen.rim` aren't added

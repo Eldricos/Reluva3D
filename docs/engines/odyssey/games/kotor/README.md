@@ -1,27 +1,46 @@
 # Star Wars: Knights of the Old Republic
 
-Game id `kotor`, on the [Odyssey engine](../../README.md). Its own code
-so far is how it finds a resource, in `src/engines/odyssey/kotor/`.
+Game id `kotor`, on the [Odyssey engine](../../README.md). Its own code,
+in `src/engines/odyssey/kotor/`, so far recognises it, imports it from
+its CDs, checks its files, and finds a resource as its program does.
 
 ## Releases
 
 | Release | Recognised by | State |
 |---|---|---|
-| US 1.0, Windows, four CDs (BioWare, LucasArts, 2003) | Nothing yet | The release these pages were worked out from ([files.md](formats/files.md)) |
-| The 1.03 patch, and the digital releases (GOG, Steam) | Nothing yet | No copy checked |
+| US 1.0, Windows, four CDs (BioWare, LucasArts, 2003) | `swkotor.exe`, `chitin.key` and `dialog.tlk`, each by its size and the MD5 of its first 5,000 bytes ([files.md](formats/files.md#which-files-tell-the-release-apart)) | Recognised, imported from its CDs' files, its files verified; not playable yet. The release these pages were worked out from |
+| The 1.03 patch, the digital releases (GOG, Steam), other languages' | The same three files by their names alone, as an unknown release, of no version or language | No copy checked; the patch can't be added |
 
 ## Where it stands
 
-Not recognised or played yet. Its archives, tables, strings and GFF
-structures are read, and a resource is found in the order the program
-finds it, with its aliases, texture packs and modules; each was checked
-over every file of the install
-([resources.md](formats/resources.md#in-reluva)). The plan is in
+Recognised and imported, not played yet: Start shows an empty screen.
+Its archives, tables, strings and GFF structures are read, and a
+resource is found in the order the program finds it, with its aliases,
+texture packs and modules; each was checked over every file of the
+install ([resources.md](formats/resources.md#in-reluva)). An import from
+the four CDs' files gives the install, file for file
+([files.md](formats/files.md#in-reluva)). The plan is in
 [PLAN.md](PLAN.md).
 
 ## Using it
 
-It can't be added to the launcher yet.
+- **Add Game** takes a folder the game's setup installed it to.
+- **Import Game...** takes disc 1, the CD or a copy of its files: pick
+  the folder holding `data1.hdr`. It then waits for discs 2 to 4, each
+  added with *Add Other Disc...*, and copies the 15,459 files setup
+  installs, 3.7 GB. A CD's image isn't read yet: copy its files out
+  first. Each file is unpacked whole before it's written, so the import
+  needs about 1.3 GB of memory for `data/models.bif` (954 MB).
+- **In the library** it has its details, the program's icon, and under
+  *Manual and Documents* the manual, the readme and the troubleshooting
+  guide from the install's `docs` folder. *Verify Game Files* checks the
+  release's three files, each BIF the key names, what start-up opens,
+  both RIMs of each module, and every archive in `modules`, `rims`,
+  `lips` and `TexturePacks`, each resource read back; for the US 1.0,
+  that none of those folders has fewer archives than the release.
+- **Not offered yet:** Continue Game, pause, the frame cap and Game
+  Controls, as there's nothing to play; the 1.03 patch. Reluva writes
+  nothing of the game's yet, so it has no saves to back up.
 
 ## This folder
 

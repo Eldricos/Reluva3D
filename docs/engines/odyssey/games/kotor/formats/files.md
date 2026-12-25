@@ -62,7 +62,7 @@ ec8c9b0ba198ea7ce8ce083fde624134), and the five volumes' headers are laid
 out as [installshield.md](../../../../../common/installshield.md)
 describes version 7's, but for their version word: 0x0100600c, with 6 in
 bits 12–15. Reluva's reader (`readInstallShieldCabinet`, in
-`src/common/installshield.cpp`) takes only a 7 there.
+`src/common/installshield.cpp`) takes a 6 there as well as a 7.
 
 | What | Here |
 |---|---|
@@ -142,6 +142,11 @@ And 15 voices on disc 4's volume are links to data on disc 3's: 12 of the
 | `swkotor.exe` | 5,513,216 | e9b3fefbb3f204254d5208afb5519481 |
 | `chitin.key` | 569,239 | 46e33d68320eb3e9aa28cccc5258a23b |
 | `dialog.tlk` | 5,384,104 | 026baa2996543d1341f20f1b70b9aef1 |
+
+Reluva's detection hashes each file's first 5,000 bytes, as every
+engine's does: `swkotor.exe`'s are 45e8c8e1c029df5ab2ca945e64a98bb0,
+`chitin.key`'s c96db67163b55cc1548fb86278e7fc28 and `dialog.tlk`'s
+cacacd2ab8f7b4f6f0702efd13b2cf6a.
 
 `swkotor.exe`'s version resource says 1, 0, 0, 0, with the private build
 514058, and it was linked on 7 November 2003. `utils/updaterconfig.txt`
@@ -264,10 +269,35 @@ program's seek lands for an LF line, a NUL or a piece is a guess
 places, neither met in the shipped file. A line that is a key with no
 `=` is passed over, where the program would read its value from
 address 1. A line cut to nothing by a NUL names no section, where the
-program's name would be bytes left over. The rest of the ini, the CDs
-and the setup aren't read yet: [phase 3](../PLAN.md#phases).
-`reluva-tool odyssey files <folder>` lists any folder's files, with their
-sizes. `odyssey.unit.resources` checks the ini's reader.
+program's name would be bytes left over. The rest of the ini isn't read
+yet. `reluva-tool odyssey files <folder>` lists any folder's files, with
+their sizes. `odyssey.unit.resources` checks the ini's reader.
+
+The import (`src/engines/odyssey/kotor/import.h`) reads `data1.hdr` from
+disc 1, the CD or a copy of its files, and takes the files of the group
+that holds `swkotor.exe` and `chitin.key`, `SWCABS US`, as setup installs
+them: setup's own groups are left out. It waits until every volume is
+found, beside the header or on a disc added after. Setup's other work
+isn't done: the registry keys its script names, and DirectX from disc 4
+([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md#by-choice)). Taken from
+the four CDs' files, all 15,459 files are the install's, byte for byte
+and name for name (`odyssey.gamedata.import`). A CD's image isn't read
+yet: Reluva's cabinet reader reads files on disk only, until the reader
+for images on the Battlefront engine's branch is merged.
+
+Verify Game Files (`kotor::verifyGameFiles`, and `reluva-tool odyssey
+verify <folder>`) checks the three files of
+[the release](#which-files-tell-the-release-apart); opens the string
+table and the key, and reads each BIF it names as the key names its
+resources, so a BIF at fault is named, not the key; looks for
+`rims/global.rim` and the four texture packs, which start-up opens
+([resources.md](resources.md#the-order-of-search)), and for both RIMs of each
+module; and opens every RIM, MOD and ERF in `modules`, `rims`, `lips`
+and `TexturePacks`, reading each resource back. For the US 1.0 it also
+counts those folders' archives against the
+[install's](#the-install): 234, 12, 123 and 4, so a folder emptied is
+found. The loose files (`Override`, the films and sounds) are only
+looked for by the game as it needs them, and aren't checked.
 
 ## Sources and checks
 

@@ -198,7 +198,7 @@ matching the install's MD5.
 
 | Need | There now | To add |
 |---|---|---|
-| CD import | ISO 9660 and Joliet from `.cue` images; InstallShield 7's cabinets in folders | InstallShield 6's version word; a larger limit for `data1.hdr` (1.6 MiB) when it's read from an image; cabinets read inside images (on the Battlefront branch); a plan for four discs |
+| CD import | ISO 9660 and Joliet from `.cue` images; InstallShield 6's and 7's cabinets in folders; the four discs' plan (phase 3) | A larger limit for `data1.hdr` (1.6 MiB) when it's read from an image; cabinets read inside images, and a file unpacked a piece at a time (both on the Battlefront branch) |
 | Archives | The key and BIF, ERF, RIM; GFF, 2DA and the string table; the game's order of search (phase 2) | Saves' archives; the menus' RIMs |
 | Pictures | TGA; DXT, privately in the DirectX stand-in and the Unreal engine | TPC; one shared DXT decoder |
 | 3D | `src/graphics/gfx3d.h` on Vulkan and Metal: lightmaps by a second pass, fog, stencil, lights; draws of several textures with bump maps (on a branch) | Cube maps; the game's materials; skinning, dangling meshes, emitters |
@@ -233,7 +233,7 @@ area to begin with.
    odyssey` commands for each; the game-files test's steps `release`,
    `archives`, `formats` and `resources`, with US 1.0's records
    ([TESTING.md](TESTING.md#the-game-files-test)).
-3. **Detection and import** (next), with the game's code in its `kotor`
+3. **Detection and import**, with the game's code in its `kotor`
    folder: the 1.0 release recognised by its program, key and string
    table, and others (the 1.03 patch, the digital releases) found as
    unknown releases; the details, icon and title; the 1.03 patch named
@@ -241,8 +241,15 @@ area to begin with.
    import from the four CDs or their images, with the shared
    InstallShield additions; Verify Game Files. Gate: an import from the discs' files
    matches the install, file for file; from the images too, once the
-   Battlefront branch's reader is merged.
-4. **Pictures, models and areas in the data viewer:** TPC, TGA and TXI,
+   Battlefront branch's reader is merged. Done: detection, Verify Game
+   Files and the import in `src/engines/odyssey/kotor/`; InstallShield
+   6's version word in the shared reader; the details, icon, title and
+   documents; the game-files test's steps `verify` and `import`, the
+   release named by detection. All 15,459 files of an import from the
+   CDs' files are the install's. Left for the image reader: the import
+   from the images, and a file unpacked a piece at a time
+   ([README.md](README.md#using-it)).
+4. **Pictures, models and areas in the data viewer** (next): TPC, TGA and TXI,
    the fonts; models of every kind with their animations and
    supermodels; walkmeshes; an area's rooms with their lightmaps and its
    objects in place; GFF, tables, strings and conversations as text; the
@@ -378,3 +385,6 @@ is to hand; then Knights of the Old Republic II, and Jade Empire.
 | December 2026 | The text 2DA form read as the program's loader reads it, by BioWare's document where the loader doesn't settle it | The program's check and loader take it (0x41d410, 0x4140a0), and a modder's table may be in it; none of the game's is, so only unit tests try it |
 | December 2026 | A module's own RIM read from `modules/`, at the place the game's copy in `currentgame/` has, and nothing copied | It's the same file in the same place in the order; copying would write into the install, or need a copy for each save. [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#by-choice) says so |
 | December 2026 | Until Reluva recognises the game, the game-files test names the release by `chitin.key`'s MD5 | Detection is phase 3's, and the records need a release's name before then |
+| December 2026 | From phase 3, the game-files test names the release as detection does | As the other engines' tests do |
+| December 2026 | The import reads the CDs' files only until the Battlefront branch's image reader is merged; it isn't copied here | The plan uses unmerged pieces once merged, never copied. Copying the CDs' files out of their images is a step the player can take now |
+| December 2026 | Other releases are recognised by their files' names, as an unknown release, and the 1.03 patch is named as one Reluva can't add | No copy of any is to hand; the same three files are taken to be there ([UNCONFIRMED.md](UNCONFIRMED.md#inferred)) |
