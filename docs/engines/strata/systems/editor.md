@@ -93,7 +93,7 @@ at fault and goes to it.
 | A wall of no length, or with no front | A solid wall with no texture; a key door with no keycard on the map |
 | An unknown special; a teleporter with no destination; a special's tag no sector has | No exit |
 | Walls that cross, or lie along each other | Two vertices in the same place but not joined; a vertex on a wall that isn't split there |
-| A wall whose front sector isn't on its left, or back sector on its right; a solid wall with a sector behind it, which lies on that sector rather than being cut out of it | |
+| A wall whose front sector isn't on its left, or back sector on its right; a solid wall with a sector behind it, which lies on that sector rather than being cut out of it | An opening too low for the player (56) to get through; a step up higher than the player can climb (24), where nothing else leads up |
 
 The shapes are checked as the editor joins them: points within 0.5 of
 each other are in the same place, and a vertex within 0.5 of a wall is
@@ -108,6 +108,22 @@ that's mended. Each wall is compared only with those in the same cells
 of the map's wall grid, so a map of 45,000 walls is checked in about a
 twentieth of a second in a release build, where comparing every pair of
 its walls takes about twenty seconds.
+
+The heights are checked for the player
+([gameplay.md](gameplay.md#the-player)). An opening is too low when the
+space between its higher floor and its lower ceiling is less than 56,
+though its floors are within a step of each other; with a sill too high
+to climb as well, it's a window, which the player can't reach to try.
+A step is found by walking the map from the first player start: up 24 at
+most, down any height, through openings 56 high, and by teleporters to
+their destinations. A sector reached across no opening but one too high
+to climb, which the player fits, is said once, at the first such wall.
+Jumps aren't counted, so a ledge meant to be jumped onto is warned of.
+Openings that are impassable are left out, as are those onto a sector a
+special moves (tagged by a door, lift, floor or crusher special) or with
+such a special and no tag: they're low or high until they move, and
+count as a way through. Making an opening impassable says it's meant to
+stop the player, as a window does.
 
 ### Undo, saving and testing
 
@@ -134,7 +150,7 @@ exiting with 1 if a map doesn't read or has an error.
   own.
 - **How it was checked:** `strata.unit.maps` draws, deletes and checks
   maps with the editor's operations; `strata.unit.checks` makes a map
-  for each of the checks of shapes, and one too big to check pair by
-  pair; `strata.engine` draws a room in the
+  for each of the checks of shapes and heights, and one too big to
+  check pair by pair; `strata.engine` draws a room in the
   editor with the mouse and saves it; `reluva-tool strata tour` pictures
   the editor in 2D and 3D ([TESTING.md](../TESTING.md#automated-checks)).

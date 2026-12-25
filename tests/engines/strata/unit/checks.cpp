@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// Strata's checks of a map's shapes: each found on a map made to have
-// it, and none on one without, nor on a map too big to check pair by
-// pair.
+// Strata's checks of a map's shapes and heights: each found on a map
+// made to have it, and none on one without, nor on a map too big to
+// check pair by pair.
 
 #include "engines/strata/content/palette.h"
 #include "engines/strata/content/textures.h"
@@ -184,6 +184,84 @@ void testSides(const std::filesystem::path &) {
     CHECK(count(behind, "sector 1 lies on it", S::kError) == 1);
 }
 
+// Openings too low for the player, and steps too high where nothing else leads up, are warnings; doors,
+// lifts and windows are meant.
+void testHeights(const std::filesystem::path &) {
+    Kit k;
+    std::string error;
+    const auto low = [](const std::vector<Problem> &p) {
+        return count(p, "high, too low for the player (56) to get through", S::kWarning);
+    };
+    const auto high = [](const std::vector<Problem> &p) {
+        return count(p, "higher than the player can step (24), and nothing else leads up to it", S::kWarning);
+    };
+
+    // A room beside the first, its ceiling 48 up.
+    Level vent = k.room();
+    CHECK(edit::drawRectangle(vent, {256, 64}, {320, 192}, k.style(0, 48), error) != kNone);
+    vent.rebuild();
+    CHECK(low(k.check(vent)) == 1);
+    CHECK(k.check(vent).size() == 1);
+    for (Wall &w : vent.walls)
+        if (w.twoSided())
+            w.flags |= wallflag::kImpassable;
+    CHECK(k.check(vent).empty());
+
+    // A door: shut until it opens, and the way to the room beyond.
+    Level door = k.room();
+    const int d = edit::drawRectangle(door, {256, 64}, {272, 192}, k.style(), error);
+    CHECK(edit::drawRectangle(door, {272, 0}, {528, 256}, k.style(), error) != kNone);
+    edit::makeDoor(door, d, k.textures);
+    door.rebuild();
+    CHECK(k.check(door).empty());
+
+    // A window: its sill too high to climb, and too low to get through: the player can't reach it to try.
+    Level window = k.room();
+    CHECK(edit::drawRectangle(window, {256, 64}, {272, 192}, k.style(48, 96), error) != kNone);
+    window.rebuild();
+    CHECK(k.check(window).empty());
+
+    // A platform 32 up, with nothing to climb it by: said once, though each of its four sides is too high.
+    Level ledge = k.room();
+    const int platform = edit::drawRectangle(ledge, {192, 64}, {240, 192}, k.style(32), error);
+    CHECK(platform != kNone);
+    ledge.rebuild();
+    CHECK(high(k.check(ledge)) == 1);
+    CHECK(k.check(ledge).size() == 1);
+
+    // 24 up, it's a step.
+    Level step = k.room();
+    CHECK(edit::drawRectangle(step, {192, 64}, {240, 192}, k.style(24), error) != kNone);
+    step.rebuild();
+    CHECK(k.check(step).empty());
+
+    // A stair up to it.
+    Level stairs = ledge;
+    CHECK(edit::drawRectangle(stairs, {176, 64}, {192, 192}, k.style(16), error) != kNone);
+    stairs.rebuild();
+    CHECK(high(k.check(stairs)) == 0);
+
+    // A lift onto it, beside it: the way there is through what the lift moves.
+    Level lift = ledge;
+    const int car = edit::drawRectangle(lift, {176, 64}, {192, 192}, k.style(32), error);
+    CHECK(car != kNone);
+    edit::makeLift(lift, car, k.textures);
+    lift.rebuild();
+    CHECK(high(k.check(lift)) == 0);
+
+    // A teleporter onto it.
+    Level teleport = ledge;
+    const int pad = edit::drawRectangle(teleport, {16, 16}, {48, 48}, k.style(), error);
+    CHECK(pad != kNone);
+    for (int wi : teleport.sectors[size_t(pad)].walls) {
+        teleport.walls[size_t(wi)].special = lineSpecialId("teleport");
+        teleport.walls[size_t(wi)].tag = 1;
+    }
+    teleport.things.push_back({"teleport_dest", {216, 128}, 0, thingflag::kAllSkills, 1});
+    teleport.rebuild();
+    CHECK(high(k.check(teleport)) == 0);
+}
+
 // A map of n by n square rooms `size` across, each open onto the next, but for every seventh, which is a
 // pillar: built straight, as drawing so many with the editor's operations would take minutes.
 Level gridMap(const Kit &k, int n, float size) {
@@ -250,5 +328,6 @@ static const reluva::test::Suite kSuite("strata.unit.checks",
                                         {
                                             {"shapes", [](const std::filesystem::path &tmp) { testShapes(tmp); }},
                                             {"sides", [](const std::filesystem::path &tmp) { testSides(tmp); }},
+                                            {"heights", [](const std::filesystem::path &tmp) { testHeights(tmp); }},
                                             {"big map", [](const std::filesystem::path &tmp) { testBigMap(tmp); }},
                                         });

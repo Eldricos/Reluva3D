@@ -6,10 +6,12 @@
 #include "engines/strata/content/textures.h"
 #include "engines/strata/editor/edit_ops.h"
 #include "engines/strata/game/things.h"
+#include "engines/strata/game/world_rules.h"
 #include "engines/strata/world/specials.h"
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <map>
 #include <set>
 #include <utility>
@@ -261,6 +263,132 @@ void checkGeometry(const Level &level, std::vector<Problem> &out) {
     checkSides(level, skip, out);
 }
 
+// A height in map units, written short: 32, or 32.5.
+std::string units(float v) {
+    char text[32];
+    std::snprintf(text, sizeof text, "%g", double(v));
+    return text;
+}
+
+// Whether a special raises or lowers the floors or ceilings it acts on, rather than their lights.
+bool moves(Action a) {
+    return actsOnSectors(a) && a != Action::kLightsOn && a != Action::kLightsOff;
+}
+
+// Openings too low for the player to get through, and steps too high to climb where nothing else leads
+// up, as a player walking from the start finds them. Doors, lifts and the like are one or the other
+// until they move, so an opening onto a sector a special moves, or with a special that moves the
+// sector across it, is left out, and counts as a way through.
+void checkHeights(const Level &level, const ThingCatalog &things, std::vector<Problem> &out) {
+    std::vector<bool> moving(level.walls.size(), false);
+    std::set<int> tags;
+    for (size_t i = 0; i < level.walls.size(); ++i) {
+        const Wall &w = level.walls[i];
+        const LineSpecial *sp = lineSpecial(w.special);
+        if (!sp || !moves(sp->action))
+            continue;
+        if (w.tag == 0)
+            moving[i] = true;
+        else
+            tags.insert(w.tag);
+    }
+    for (size_t i = 0; i < level.walls.size(); ++i) {
+        const Wall &w = level.walls[i];
+        if (w.twoSided() && w.front != w.back &&
+            (tags.contains(level.sectors[size_t(w.front)].tag) || tags.contains(level.sectors[size_t(w.back)].tag)))
+            moving[i] = true;
+    }
+    // The openings anything but a special's moving could let the player through.
+    const auto opening = [&](size_t i) {
+        const Wall &w = level.walls[i];
+        return w.twoSided() && w.front != w.back && !(w.flags & wallflag::kImpassable) && !moving[i];
+    };
+    const auto gap = [&](const Wall &w) {
+        const Sector &f = level.sectors[size_t(w.front)];
+        const Sector &b = level.sectors[size_t(w.back)];
+        return std::min(f.ceilZ, b.ceilZ) - std::max(f.floorZ, b.floorZ);
+    };
+
+    for (size_t i = 0; i < level.walls.size(); ++i) {
+        if (!opening(i))
+            continue;
+        const Wall &w = level.walls[i];
+        const float step = std::fabs(level.sectors[size_t(w.front)].floorZ - level.sectors[size_t(w.back)].floorZ);
+        // With a step too high as well, it's a window: the player can't reach it to try.
+        if (gap(w) < rules::kPlayerHeight && step <= rules::kStepHeight)
+            out.push_back({Problem::Severity::kWarning, Problem::Where::kWall, int(i), middle(level, w),
+                           "Wall " + std::to_string(i) + "'s opening is " + units(std::max(0.0f, gap(w))) +
+                               " high, too low for the player (" + units(rules::kPlayerHeight) +
+                               ") to get through: make it impassable if that's meant."});
+    }
+
+    // Where the player can walk to from the first start, stepping up kStepHeight at most and down any
+    // height, through openings the player fits, past what specials move, and by teleporters.
+    int start = kNone;
+    for (const Thing &t : level.things) {
+        const int def = things.find(t.type);
+        if (def != kNone && things[def].kind == ThingKind::kPlayerStart) {
+            start = level.sectorAt(t.pos);
+            break;
+        }
+    }
+    if (start == kNone)
+        return;
+    std::map<int, std::vector<int>> destinations;
+    for (const Thing &t : level.things) {
+        const int def = things.find(t.type);
+        if (def != kNone && things[def].kind == ThingKind::kTeleportDest)
+            if (const int s = level.sectorAt(t.pos); s != kNone)
+                destinations[t.tag].push_back(s);
+    }
+    std::vector<bool> reached(level.sectors.size(), false);
+    std::vector<int> queue;
+    const auto reach = [&](int s) {
+        if (!reached[size_t(s)]) {
+            reached[size_t(s)] = true;
+            queue.push_back(s);
+        }
+    };
+    const auto walkable = [&](size_t i, int from, int to) {
+        const Wall &w = level.walls[i];
+        if (!w.twoSided() || w.front == w.back || (w.flags & wallflag::kImpassable))
+            return false;
+        return moving[i] ||
+               (gap(w) >= rules::kPlayerHeight &&
+                level.sectors[size_t(to)].floorZ - level.sectors[size_t(from)].floorZ <= rules::kStepHeight);
+    };
+    reach(start);
+    for (size_t n = 0; n < queue.size(); ++n) {
+        const int s = queue[n];
+        for (int wi : level.sectors[size_t(s)].walls) {
+            const Wall &w = level.walls[size_t(wi)];
+            if (const LineSpecial *sp = lineSpecial(w.special); sp && sp->action == Action::kTeleport)
+                for (int d : destinations[w.tag])
+                    reach(d);
+            if (walkable(size_t(wi), s, w.other(s)))
+                reach(w.other(s));
+        }
+    }
+    // Reached on one side of an opening the player fits and not on the other, the step up is too high: said
+    // once for each sector so cut off.
+    std::set<int> said;
+    for (size_t i = 0; i < level.walls.size(); ++i) {
+        if (!opening(i) || gap(level.walls[i]) < rules::kPlayerHeight)
+            continue;
+        const Wall &w = level.walls[i];
+        for (const auto &[from, to] : {std::pair(w.front, w.back), std::pair(w.back, w.front)}) {
+            if (!reached[size_t(from)] || reached[size_t(to)] || !said.insert(to).second)
+                continue;
+            const float step = level.sectors[size_t(to)].floorZ - level.sectors[size_t(from)].floorZ;
+            out.push_back({Problem::Severity::kWarning, Problem::Where::kWall, int(i), middle(level, w),
+                           "Sector " + std::to_string(to) + " is " + units(step) + " up from sector " +
+                               std::to_string(from) + " at wall " + std::to_string(i) +
+                               ", higher than the player can step (" + units(rules::kStepHeight) +
+                               "), and nothing else leads up to it."});
+        }
+    }
+}
+
 } // namespace
 
 std::vector<Problem> checkMap(const Level &level, const TextureSet &textures, const ThingCatalog &things) {
@@ -422,6 +550,7 @@ std::vector<Problem> checkMap(const Level &level, const TextureSet &textures, co
         add(S::kWarning, W::kMap, kNone, {}, "The map has no exit, so " + level.info.next + " is never reached.");
 
     checkGeometry(level, out);
+    checkHeights(level, things, out);
 
     // Errors first, each kind in the order found.
     std::stable_sort(out.begin(), out.end(), [](const Problem &a, const Problem &b) {
