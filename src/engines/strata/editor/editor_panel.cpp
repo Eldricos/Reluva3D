@@ -415,14 +415,24 @@ void Editor::panelWalls(int &y) {
     field(
         y, "Does", actionLabel(sp.action), [action, a = sp.action] { action(cycle(a, 1)); },
         [action, a = sp.action](int d) { action(cycle(a, d)); });
-    if (sp && sp.action != Action::kScroll) {
-        auto trigger = [each](Trigger t) {
-            each([&](Wall &x) { x.special.trigger = x.special ? t : Trigger::kNone; });
+    // The fields shown are the first wall's; each other wall selected takes only what its own action does.
+    const auto triggered = [](const Special &s) { return s && s.action != Action::kScroll; };
+    if (triggered(sp)) {
+        auto trigger = [each, triggered](Trigger t) {
+            each([&](Wall &x) {
+                if (triggered(x.special))
+                    x.special.trigger = t;
+            });
         };
         field(
             y, "Set off by", triggerLabel(sp.trigger), [trigger, t = sp.trigger] { trigger(cycle(t, 1, 1)); },
             [trigger, t = sp.trigger](int d) { trigger(cycle(t, d, 1)); });
-        auto key = [each](KeyColor k) { each([&](Wall &x) { x.special.key = x.special ? k : KeyColor::kNone; }); };
+        auto key = [each, triggered](KeyColor k) {
+            each([&](Wall &x) {
+                if (triggered(x.special))
+                    x.special.key = k;
+            });
+        };
         field(
             y, "Key", keyLabel(sp.key), [key, k = sp.key] { key(cycle(k, 1)); },
             [key, k = sp.key](int d) { key(cycle(k, d)); });
@@ -430,7 +440,10 @@ void Editor::panelWalls(int &y) {
     // Typed as 0 or less, back to the action's own; the wheel goes on from what the first wall has.
     if (takesSpeed(sp.action)) {
         auto speed = [each](float v) {
-            each([&](Wall &x) { x.special.speed = v <= 0 ? 0 : std::clamp(v, kMinSpecialSpeed, kMaxSpecialSpeed); });
+            each([&](Wall &x) {
+                if (takesSpeed(x.special.action))
+                    x.special.speed = v <= 0 ? 0 : std::clamp(v, kMinSpecialSpeed, kMaxSpecialSpeed);
+            });
         };
         const float own = specialSpeed({sp.trigger, sp.action}) * float(kTicRate);
         textField(
@@ -446,7 +459,10 @@ void Editor::panelWalls(int &y) {
     }
     if (takesWait(sp.action)) {
         auto wait = [each](float v) {
-            each([&](Wall &x) { x.special.wait = v <= 0 ? 0 : std::clamp(v, kMinSpecialWait, kMaxSpecialWait); });
+            each([&](Wall &x) {
+                if (takesWait(x.special.action))
+                    x.special.wait = v <= 0 ? 0 : std::clamp(v, kMinSpecialWait, kMaxSpecialWait);
+            });
         };
         const float own = float(specialWait({sp.trigger, sp.action})) / float(kTicRate);
         textField(

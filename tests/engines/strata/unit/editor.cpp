@@ -682,6 +682,60 @@ void testReplacePanel(const std::filesystem::path &tmp) {
     CHECK(edit::wallsUsing(k.editor->level(), texture).size() < withTexture.size());
 }
 
+// A value typed into the panel's field at a pixel of the screen, over what the field had.
+void typeInto(Kit &k, int x, int y, const char *text) {
+    k.click(x, y);
+    for (int i = 0; i < 30; ++i)
+        k.key(key::kBackspace);
+    Event e;
+    e.type = EventType::kTextInput;
+    std::snprintf(e.text, sizeof e.text, "%s", text);
+    k.send(e);
+    k.key(key::kReturn);
+}
+
+// The panel shows the first selected wall's special, a door's, but its Speed, Wait, Set off by and Key change
+// the others only where their own actions take them: not a wall with no special, an exit (no speed or wait)
+// or a scroll (no wait, trigger or key). The rows are where the panel puts them at 1280 by 800, for map01's
+// two-sided wall 12 and its solid wall 17.
+void testSpecialFields(const std::filesystem::path &tmp) {
+    Kit k(tmp);
+    const Level &level = k.editor->level();
+    const int door = 12;
+    const int plain = 13;
+    const int scroll = 17;
+    const int exit = 67;
+    CHECK(level.walls[size_t(door)].special.action == Action::kDoor && level.walls[size_t(door)].twoSided());
+    CHECK(!level.walls[size_t(plain)].special && !level.walls[size_t(scroll)].special);
+    CHECK(level.walls[size_t(exit)].special.action == Action::kExit);
+    k.key('2');
+    // Wall 17 made a scroll: the wheel down on its Does, from nothing to the last action.
+    clickWall(k, scroll);
+    Event e;
+    e.type = EventType::kMouseWheel;
+    e.mouseX = 1100;
+    e.mouseY = 372;
+    e.wheelY = -1;
+    k.send(e);
+    CHECK(level.walls[size_t(scroll)].special.action == Action::kScroll);
+
+    clickWall(k, door);
+    for (int wall : {plain, scroll, exit})
+        clickWall(k, wall, true);
+    typeInto(k, 1100, 696, "240"); // Speed
+    typeInto(k, 1100, 722, "7");   // Wait
+    k.click(1100, 644);            // Set off by: on from use_repeat
+    k.click(1100, 670);            // Key: on from none
+    typeInto(k, 1100, 748, "3");   // Tag, which every wall takes: they were all selected
+    for (int wall : {door, plain, scroll, exit})
+        CHECK(level.walls[size_t(wall)].tag == 3);
+    const Special &d = level.walls[size_t(door)].special;
+    CHECK(d.speed == 240 && d.wait == 7 && d.trigger == Trigger::kShoot && d.key == KeyColor::kRed);
+    CHECK(level.walls[size_t(plain)].special == Special{});
+    CHECK((level.walls[size_t(scroll)].special == Special{Trigger::kNone, Action::kScroll, KeyColor::kNone, 240}));
+    CHECK((level.walls[size_t(exit)].special == Special{Trigger::kShoot, Action::kExit, KeyColor::kRed}));
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -699,4 +753,5 @@ static const reluva::test::Suite
                {"join on drop", [](const std::filesystem::path &tmp) { testJoinOnDrop(tmp); }},
                {"copy and paste sectors", [](const std::filesystem::path &tmp) { testCopyPasteKeys(tmp); }},
                {"prefabs", [](const std::filesystem::path &tmp) { testPrefabPopup(tmp); }},
+               {"special fields where taken", [](const std::filesystem::path &tmp) { testSpecialFields(tmp); }},
            });
