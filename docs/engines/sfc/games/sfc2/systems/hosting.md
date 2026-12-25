@@ -4829,6 +4829,37 @@ disruptors, an ESG and two Ph-2s) and 50 prestige.
   new heavy cruiser (Ferocious), the rank of Lieutenant, and -75
   prestige; the story goes on from it, to Dilithium Dance, as it did
   for the Hydrans.
+- **Desecration as the Lyrans, played for the scans** (the frigate
+  alone, from the campaign's first save, the mission taken after a move
+  one hex north):
+  - The script's win *(from the code)*:
+    - The artifact is always in Asteroid 3. Fired on once it's
+      scanned, the asteroid plays line 0x20 and sets the object free
+      (0x100021eb to 0x10002213 in `Uni_1Desecration.scr`).
+    - Beaming it aboard (event 0xd, 0x10003610) sets the flag at
+      +0x104d0.
+    - Each scan within 7 counts once at +0x104c4. With four counted and
+      the flag set, line 0x22 plays and the battle ends with 8
+      (0x10002927 to 0x10002955).
+    - So the Mirak needn't be fought: all four asteroids scanned and
+      the object beamed in win it, as the Hydrans did.
+  - The battle: the frigate at (-600, 100), Packmaster at (175, 114),
+    the asteroids at (100, 600), (-100, 600), (0, 800) and (-100, 300),
+    and six Mirak Coffins *(confirmed)*.
+  - Hailed nearest first (`-hail-within 8.5`, Asteroids 4, 2, 1, 3):
+    - Asteroid 4 was scanned by 21,632, 2 by 22,993 and 1 by 24,153.
+    - The frigate was lost at 24,875, 15.7 from Asteroid 3.
+    - From a snapshot at 24,160, it reached 8.7 from Asteroid 3 at
+      25,523 with 0.22 health and was lost the next frame. Three
+      settings of `-hail-slow` (3, 6 and 10) gave the same frames
+      *(confirmed)*.
+  - Hailed 2, 3, 1, 4: lost at 22,162 at 0.98 health on the way from
+    Asteroid 2 to 3, likely against an asteroid *(inferred)*.
+  - The pilot doesn't manage the ESG while hailing: given `-esg 60 291`,
+    it never fired and the frames were the same *(confirmed)*.
+
+  Not won: Packmaster's drones destroy the frigate about when its last
+  scan comes due, before the object can be cut free and beamed in.
 - **Reaching Dance as the Lyrans** *(confirmed)*. `Uni_2Dance` named in
   the save didn't change the first offer: Desecration again, as the
   story hadn't begun ([scr.md](../formats/scr.md#how-a-story-mission-is-offered)).
