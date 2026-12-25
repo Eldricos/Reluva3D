@@ -276,7 +276,7 @@ uint32_t Win32Process::startThread(uint32_t start, uint32_t arg) {
         // and returns into its function.
         if (!_threadStarts)
             _threadStarts = _cpu.addNative("thread starts", [this](Cpu &c) {
-                if (Error e = notifyThread(2)) // DLL_THREAD_ATTACH
+                if (Error e = notifyTurnThread(2)) // DLL_THREAD_ATTACH
                     c.abort(e.message);
                 return 0u;
             });
@@ -322,6 +322,8 @@ void Win32Process::runThreads() {
 }
 
 void Win32Process::threadSleep(uint32_t ms) {
+    if (_turnNotifying > 0) // a call from the thread's start or end, which can't stop part way
+        return;
     _turnThreads[size_t(_current)].wakeAt = milliseconds() + ms;
     _cpu.yield();
 }
@@ -329,7 +331,7 @@ void Win32Process::threadSleep(uint32_t ms) {
 void Win32Process::threadEnd() {
     if ((_loader.tlsCallbacks || _loader.threadNotifications) && !_turnThreads[size_t(_current)].detached) {
         _turnThreads[size_t(_current)].detached = true;
-        if (Error e = notifyThread(3)) // DLL_THREAD_DETACH
+        if (Error e = notifyTurnThread(3)) // DLL_THREAD_DETACH
             _cpu.abort(e.message);
     }
     _turnThreads[size_t(_current)].finished = true;
@@ -392,10 +394,8 @@ const Win32Process::Module *Win32Process::loadFromDisk(const std::string &name) 
     std::fclose(f);
     const Module *m = nullptr;
     const std::string fileName = path.substr(path.rfind('\\') + 1);
-    const bool wasDynamic = std::exchange(_dynamicLoad, true);
-    const Error loaded = load(fileName, bytes, m);
-    Error e = loaded || !m ? Error::success() : attach(*m);
-    _dynamicLoad = wasDynamic;
+    const Error loaded = loadModule(fileName, bytes, m, true);
+    Error e = loaded || !m ? Error::success() : attachModule(*m, true);
     if (loaded || !m)
         return nullptr;
     if (e) {
@@ -625,6 +625,11 @@ uint32_t Win32Process::bind(const std::string &dll, const std::string &function,
 }
 
 Error Win32Process::load(const std::string &name, const std::vector<uint8_t> &file, const Module *&out) {
+    return loadModule(name, file, out, false);
+}
+
+Error Win32Process::loadModule(const std::string &name, const std::vector<uint8_t> &file, const Module *&out,
+                               bool dynamic) {
     out = nullptr;
     auto m = std::make_unique<Module>();
     m->name = name;
@@ -682,7 +687,7 @@ Error Win32Process::load(const std::string &name, const std::vector<uint8_t> &fi
             if (f.iatRva + 4 <= size)
                 _cpu.write32(base + f.iatRva, bind(dll.name, f.name, f.ordinal));
     m->entry = pe.entryPoint ? base + pe.entryPoint : 0;
-    if (Error e = setUpTls(*m); e) {
+    if (Error e = setUpTls(*m, dynamic); e) {
         _arena->free(base);
         return e;
     }
@@ -711,8 +716,7 @@ Error Win32Process::start(const Module &exe, uint32_t &exitCode) {
         suspensionCheckpoint();
         return true;
     });
-    Error e = tlsCallbacks(exe, 1); // DLL_PROCESS_ATTACH
-    noteAttached(exe, false);
+    Error e = processStarts(exe);
     if (!e)
         e = _cpu.call(exe.entry, {}, exitCode);
     _cpu.setSlice(0, nullptr);
@@ -723,26 +727,36 @@ Error Win32Process::start(const Module &exe, uint32_t &exitCode) {
 }
 
 Error Win32Process::attach(const Module &m) {
+    return attachModule(m, false);
+}
+
+Error Win32Process::attachModule(const Module &m, bool dynamic) {
     if (!enterLoader())
         return Error::fail(m.name + "'s start-up didn't run: the process is ending");
-    const Error e = [&] {
-        if (Error callbacks = tlsCallbacks(m, 1 /* DLL_PROCESS_ATTACH */))
-            return Error::fail(m.name + "'s start-up failed: " + callbacks.message);
-        if (!m.entry) {
-            noteAttached(m, false);
-            return Error::success();
-        }
-        // lpvReserved: null for LoadLibrary's loads, else not (any value: what isn't is unpublished).
-        const uint32_t reserved = _loader.staticLoadReserved && !_dynamicLoad ? 1 : 0;
-        uint32_t result = 0;
-        if (Error call = _cpu.call(m.entry, {m.base, 1 /* DLL_PROCESS_ATTACH */, reserved}, result); call)
-            return Error::fail(m.name + "'s start-up failed: " + call.message);
-        if (!result)
-            return Error::fail(m.name + "'s start-up refused to load");
-        noteAttached(m, true);
+    const LoaderHeld held(*this);
+    if (Error callbacks = tlsCallbacks(m, 1 /* DLL_PROCESS_ATTACH */))
+        return Error::fail(m.name + "'s start-up failed: " + callbacks.message);
+    if (!m.entry) {
+        noteAttached(m, false);
         return Error::success();
-    }();
-    leaveLoader();
+    }
+    // lpvReserved: null for LoadLibrary's loads, else not (any value: what isn't is unpublished).
+    const uint32_t reserved = _loader.staticLoadReserved && !dynamic ? 1 : 0;
+    uint32_t result = 0;
+    if (Error call = _cpu.call(m.entry, {m.base, 1 /* DLL_PROCESS_ATTACH */, reserved}, result); call)
+        return Error::fail(m.name + "'s start-up failed: " + call.message);
+    if (!result)
+        return Error::fail(m.name + "'s start-up refused to load");
+    noteAttached(m, true);
+    return Error::success();
+}
+
+Error Win32Process::processStarts(const Module &exe) {
+    if (!enterLoader())
+        return Error::fail(exe.name + "'s start-up didn't run: the process is ending");
+    const LoaderHeld held(*this);
+    Error e = tlsCallbacks(exe, 1); // DLL_PROCESS_ATTACH
+    noteAttached(exe, false);
     return e;
 }
 

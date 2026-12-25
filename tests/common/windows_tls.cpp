@@ -4,7 +4,7 @@
 // A module's thread-local storage, its TLS callbacks, DllMain's thread
 // notifications, the TLS functions and the last error
 // (docs/common/x86/windows.md#the-threads-block-and-static-tls), on small
-// PE images made here. The loader Reluva has always had, which the engine
+// PE images made here. The default loader, Loader{}, which the engine
 // tests' records rest on, is pinned first; then NT's and 95's.
 //
 //   reluva-tests common.unit.windows_tls
@@ -20,6 +20,7 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <map>
 #include <optional>
 #include <string>
 #include <utility>
@@ -248,14 +249,40 @@ struct Machine {
     }
     // The block a thread's TLS array gives for an index.
     uint32_t block(uint32_t tib, uint32_t index) const { return cpu.read32(cpu.read32(tib + 0x2c) + 4 * index); }
-    // A temporary DLL LoadLibraryA finds, whatever its name.
+    // A temporary DLL LoadLibraryA finds by its name (any case).
+    std::map<std::string, std::filesystem::path> onDisks;
     std::filesystem::path onDisk(const std::string &name, const Image &image) {
         const std::filesystem::path file = std::filesystem::temp_directory_path() / ("reluva-windows-tls-" + name);
         std::ofstream out(file, std::ios::binary);
         const std::vector<uint8_t> bytes = build(image);
         out.write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size()));
-        process.mapPath = [file](const std::string &, bool) { return std::optional(file); };
+        onDisks[lower(name)] = file;
+        process.mapPath = [this](const std::string &path, bool) -> std::optional<std::filesystem::path> {
+            const auto it = onDisks.find(lower(path.substr(path.rfind('\\') + 1)));
+            if (it == onDisks.end())
+                return std::nullopt;
+            return it->second;
+        };
         return file;
+    }
+    static std::string lower(std::string s) {
+        for (char &ch : s)
+            ch = char(ch >= 'A' && ch <= 'Z' ? ch - 'A' + 'a' : ch);
+        return s;
+    }
+    // Code at a block of its own: mov eax, [0x10]; ret 12, a DllMain or
+    // TLS callback that faults.
+    uint32_t faults() {
+        const uint32_t at = process.memory().alloc(16);
+        const std::vector<uint8_t> code{0xa1, 0x10, 0, 0, 0, 0xc2, 12, 0};
+        for (uint32_t k = 0; k < code.size(); ++k)
+            cpu.write8(at + k, code[k]);
+        return at;
+    }
+    uint32_t text(const std::string &s) {
+        const uint32_t at = process.memory().alloc(uint32_t(s.size() + 1));
+        cpu.writeString(at, s, uint32_t(s.size() + 1));
+        return at;
     }
 };
 
@@ -854,8 +881,7 @@ void testWindows9x() {
     Image late;
     late.base = 0xc00000;
     const std::filesystem::path file = m.onDisk("late9x.dll", late);
-    const uint32_t name = m.process.memory().alloc(16);
-    m.cpu.writeString(name, "late.dll", 16);
+    const uint32_t name = m.text("late9x.dll");
     const uint32_t start = m.native([](Cpu &) { return 0u; }, 4);
     uint32_t lateBase = 0;
     Module program;
@@ -874,6 +900,374 @@ void testWindows9x() {
     CHECK(m.said() == "DllMain " + hex(a->base) + " 1 0 @104");
 }
 
+// A thread ended part way through its notifications, by the process's end
+// or by TerminateThread, ends quietly: the run doesn't fail.
+void testEndedInNotification() {
+    for (const bool terminated : {false, true}) {
+        Machine m;
+        CHECK(m.process.setLoader(x86::Win32Process::ntLoader()));
+        m.process.useHostThreads();
+        const uint32_t inside = m.call("CreateEventA", {0, 0, 0, 0});
+        // In its start's notification (TerminateThread's) or its end's (the
+        // process's): it says so, then waits, and its wait fails.
+        const uint32_t reason = terminated ? 2 : 3;
+        Image dll;
+        dll.entry = m.native(
+            [&m, inside, reason](Cpu &c) {
+                if (c.arg(1) == reason) {
+                    m.call(c, "SetEvent", {inside});
+                    uint32_t ignored = 0;
+                    (void)c.call(m.process.provided(kKernel, "Sleep"), {5000}, ignored);
+                }
+                return 1u;
+            },
+            12);
+        const Module *a = m.load("a.dll", dll);
+        if (!a)
+            return;
+        CHECK(!m.process.attach(*a));
+        bool ran = false;
+        const uint32_t start = m.native(
+            [&ran](Cpu &) {
+                ran = true;
+                return 0u;
+            },
+            4);
+        Module program;
+        program.entry = m.native(
+            [&](Cpu &c) {
+                const uint32_t thread = m.call(c, "CreateThread", {0, 0, start, 0, 0, 0});
+                m.call(c, "WaitForSingleObject", {inside, 5000});
+                if (terminated) {
+                    m.call(c, "TerminateThread", {thread, 9});
+                    m.call(c, "WaitForSingleObject", {thread, 5000});
+                }
+                return 7u;
+            },
+            0);
+        uint32_t code = 0;
+        const Error e = m.process.run(program, code);
+        if (e)
+            std::fprintf(stderr, "%s\n", e.message.c_str());
+        CHECK(!e && code == 7);
+        CHECK(ran == !terminated);
+    }
+}
+
+// A thread waiting for the loader, which another holds in a DllMain, and
+// terminated meanwhile, never runs its function.
+void testTerminatedWaiting() {
+    Machine m;
+    CHECK(m.process.setLoader(x86::Win32Process::ntLoader()));
+    m.process.useHostThreads();
+    Image first;
+    first.entry = m.logs("a");
+    const Module *a = m.load("a.dll", first);
+    if (!a)
+        return;
+    CHECK(!m.process.attach(*a));
+    m.said();
+    uint32_t thread = 0;
+    Image late;
+    late.base = 0xc00000;
+    late.entry = m.native(
+        [&](Cpu &c) {
+            if (c.arg(1) == 1) {
+                m.call(c, "Sleep", {20}); // the thread waits for the loader meanwhile
+                m.call(c, "TerminateThread", {thread, 9});
+            }
+            return 1u;
+        },
+        12);
+    const std::filesystem::path file = m.onDisk("waits.dll", late);
+    bool ran = false;
+    const uint32_t start = m.native(
+        [&ran](Cpu &) {
+            ran = true;
+            return 0u;
+        },
+        4);
+    const uint32_t name = m.text("waits.dll");
+    Module program;
+    program.entry = m.native(
+        [&](Cpu &c) {
+            thread = m.call(c, "CreateThread", {0, 0, start, 0, 0, 0});
+            CHECK(m.call(c, "LoadLibraryA", {name}) == 0xc00000);
+            CHECK(m.call(c, "WaitForSingleObject", {thread, 5000}) == 0);
+            return 7u;
+        },
+        0);
+    uint32_t code = 0;
+    CHECK(!m.process.run(program, code) && code == 7);
+    std::filesystem::remove(file);
+    CHECK(!ran && m.said().empty());
+}
+
+// lpvReserved is each load's own, though another thread's LoadLibraryA
+// waits for the loader meanwhile.
+void testReservedEach() {
+    Machine m;
+    CHECK(m.process.setLoader(x86::Win32Process::ntLoader()));
+    m.process.useHostThreads();
+    const uint32_t running = m.call("CreateEventA", {0, 0, 0, 0});
+    const uint32_t go = m.call("CreateEventA", {0, 0, 0, 0});
+    Image first;
+    first.entry = m.native(
+        [&](Cpu &c) {
+            m.log.push_back("a " + hex(c.arg(1)) + " " + hex(c.arg(2)));
+            if (c.arg(1) == 1) {
+                m.call(c, "SetEvent", {go});
+                m.call(c, "Sleep", {20}); // the other thread's load waits meanwhile
+            }
+            return 1u;
+        },
+        12);
+    Image second;
+    second.base = 0xc00000;
+    second.entry = m.logs("b");
+    const std::filesystem::path fileA = m.onDisk("reserved-a.dll", first);
+    const std::filesystem::path fileB = m.onDisk("reserved-b.dll", second);
+    const uint32_t nameA = m.text("reserved-a.dll");
+    const uint32_t nameB = m.text("reserved-b.dll");
+    const uint32_t start = m.native(
+        [&](Cpu &c) {
+            m.call(c, "SetEvent", {running});
+            m.call(c, "WaitForSingleObject", {go, 5000});
+            CHECK(m.call(c, "LoadLibraryA", {nameB}) == 0xc00000);
+            return 0u;
+        },
+        4);
+    Module program;
+    program.entry = m.native(
+        [&](Cpu &c) {
+            const uint32_t thread = m.call(c, "CreateThread", {0, 0, start, 0, 0, 0});
+            m.call(c, "WaitForSingleObject", {running, 5000});
+            CHECK(m.call(c, "LoadLibraryA", {nameA}) == kBase);
+            m.call(c, "WaitForSingleObject", {thread, 5000});
+            return 0u;
+        },
+        0);
+    uint32_t code = 1;
+    CHECK(!m.process.run(program, code) && code == 0);
+    std::filesystem::remove(fileA);
+    std::filesystem::remove(fileB);
+    const std::string said = m.said();
+    CHECK(said.find("a 1 0") != std::string::npos);
+    CHECK(said.find("b c00000 1 0 @108") != std::string::npos);
+}
+
+// A fault in a DllMain or TLS callback of a DLL LoadLibraryA loads goes on
+// out of LoadLibraryA, as the program's own: caught further out, as a
+// handler of the program's would, it leaves the loader free, so another
+// thread starts.
+void testFaultPassedOn() {
+    for (const bool callback : {false, true}) {
+        Machine m;
+        CHECK(m.process.setLoader(x86::Win32Process::ntLoader()));
+        m.process.useHostThreads();
+        Image first;
+        first.entry = m.logs("a");
+        const Module *a = m.load("a.dll", first);
+        if (!a)
+            return;
+        CHECK(!m.process.attach(*a));
+        m.said();
+        Image bad;
+        bad.base = 0xc00000;
+        if (callback) {
+            bad.callbacks = {m.faults()};
+            bad.entry = m.logs("bad");
+        } else {
+            bad.entry = m.faults();
+        }
+        const std::filesystem::path file = m.onDisk("faults.dll", bad);
+        const uint32_t name = m.text("faults.dll");
+        bool ran = false;
+        const uint32_t start = m.native(
+            [&ran](Cpu &) {
+                ran = true;
+                return 0u;
+            },
+            4);
+        bool passedOn = false;
+        uint32_t waited = 1;
+        Module program;
+        program.entry = m.native(
+            [&](Cpu &c) {
+                try {
+                    uint32_t loaded = 0;
+                    (void)c.call(m.process.provided(kKernel, "LoadLibraryA"), {name}, loaded);
+                } catch (...) {
+                    passedOn = true;
+                }
+                const uint32_t thread = m.call(c, "CreateThread", {0, 0, start, 0, 0, 0});
+                waited = m.call(c, "WaitForSingleObject", {thread, 2000});
+                return 0u;
+            },
+            0);
+        uint32_t code = 1;
+        CHECK(!m.process.run(program, code) && code == 0);
+        std::filesystem::remove(file);
+        CHECK(passedOn && waited == 0 && ran);
+        CHECK(m.said() == "a " + hex(a->base) + " 2 0 @108, a " + hex(a->base) + " 3 0 @108");
+    }
+}
+
+// The EXE's callbacks for the process's start hold the loader: a thread a
+// DllMain made before is told of its start only after them.
+void testExeCallbacksHold() {
+    Machine m;
+    CHECK(m.process.setLoader(x86::Win32Process::ntLoader()));
+    m.process.useHostThreads();
+    const uint32_t start = m.native(
+        [&m](Cpu &) {
+            m.log.push_back("start");
+            return 0u;
+        },
+        4);
+    uint32_t thread = 0;
+    Image dll;
+    dll.entry = m.native(
+        [&](Cpu &c) {
+            m.log.push_back("a " + hex(c.arg(1)));
+            if (c.arg(1) == 1)
+                thread = m.call(c, "CreateThread", {0, 0, start, 0, 0, 0});
+            return 1u;
+        },
+        12);
+    const Module *a = m.load("a.dll", dll);
+    if (!a)
+        return;
+    CHECK(!m.process.attach(*a) && thread);
+    Image exe;
+    exe.dll = false;
+    exe.base = 0x900000;
+    exe.callbacks = {m.native(
+        [&](Cpu &c) {
+            m.log.push_back("exe " + hex(c.arg(1)));
+            if (c.arg(1) == 1) {
+                m.call(c, "Sleep", {20}); // the thread waits for the loader meanwhile
+                m.log.push_back("exe 1 done");
+            }
+            return 0u;
+        },
+        12)};
+    exe.entry = m.native(
+        [&](Cpu &c) {
+            m.log.push_back("entry");
+            m.call(c, "WaitForSingleObject", {thread, 5000});
+            return 0u;
+        },
+        0);
+    const Module *b = m.load("b.exe", exe);
+    uint32_t code = 1;
+    CHECK(b && !m.process.run(*b, code) && code == 0);
+    CHECK(m.said() == "a 1, exe 1, exe 1 done, entry, a 2, exe 2, start, exe 3, a 3");
+}
+
+// A Sleep in a notification of a thread that takes turns returns at once:
+// the thread goes on to its function, every module told.
+void testTurnSleep() {
+    Machine m;
+    CHECK(m.process.setLoader(x86::Win32Process::ntLoader()));
+    Image first;
+    first.entry = m.native(
+        [&](Cpu &c) {
+            if (c.arg(1) != 1) {
+                m.call(c, "Sleep", {50});
+                m.log.push_back("a " + hex(c.arg(1)));
+            }
+            return 1u;
+        },
+        12);
+    Image second;
+    second.base = 0xa00000;
+    second.tls = false;
+    second.entry = m.native(
+        [&](Cpu &c) {
+            if (c.arg(1) != 1)
+                m.log.push_back("b " + hex(c.arg(1)));
+            return 1u;
+        },
+        12);
+    const Module *a = m.load("a.dll", first);
+    const Module *b = m.load("b.dll", second);
+    if (!a || !b)
+        return;
+    CHECK(!m.process.attach(*a) && !m.process.attach(*b));
+    std::string output;
+    m.process.output = [&output](const std::string &s) { output += s; };
+    // Its function: says it started, calls Sleep(0), then notes it woke;
+    // guest code, so its Sleep gives way.
+    bool slept = false;
+    const uint32_t said = m.native(
+        [&m](Cpu &) {
+            m.log.push_back("start");
+            return 0u;
+        },
+        0);
+    const uint32_t woke = m.native(
+        [&slept](Cpu &) {
+            slept = true;
+            return 0u;
+        },
+        0);
+    const uint32_t start = m.process.memory().alloc(32);
+    std::vector<uint8_t> code;
+    auto call = [&code](uint32_t to) { // mov eax, to; call eax
+        code.push_back(0xb8);
+        for (int k = 0; k < 4; ++k)
+            code.push_back(uint8_t(to >> (8 * k)));
+        code.insert(code.end(), {0xff, 0xd0});
+    };
+    call(said);
+    code.insert(code.end(), {0x6a, 0x00}); // push 0
+    call(m.process.provided(kKernel, "Sleep"));
+    call(woke);
+    code.push_back(0xc3);
+    for (uint32_t k = 0; k < code.size(); ++k)
+        m.cpu.write8(start + k, code[k]);
+    m.process.startThread(start, 0);
+    m.process.runThreads();
+    CHECK(m.said() == "a 2, b 2, start" && !slept);
+    m.process.runThreads();
+    CHECK(m.said() == "b 3, a 3" && slept);
+    CHECK(output.empty() && m.process.threadsRunning() == 0);
+}
+
+// A TLS directory past the image's end, though its section has data in
+// the file, is no directory: the load fails under static TLS, and without
+// it no callback is read from what follows the image.
+void testDirectoryOutside() {
+    for (const bool staticTls : {true, false}) {
+        Machine m;
+        Loader loader;
+        loader.staticTls = staticTls;
+        loader.tlsCallbacks = true;
+        CHECK(m.process.setLoader(loader));
+        std::vector<uint8_t> file = build(Image{});
+        file[0x98 + 56] = 0x00, file[0x98 + 57] = 0x40; // SizeOfImage 0x4000: the directory at its end
+        // What follows the image looks like a directory, with a callback.
+        const uint32_t after = kBase + kDirectory;
+        const uint32_t list = after + 0x100;
+        m.cpu.write32(after, kBase + kTemplate);
+        m.cpu.write32(after + 4, kBase + kTemplate + 8);
+        m.cpu.write32(after + 8, kBase + kData);
+        m.cpu.write32(after + 12, list);
+        m.cpu.write32(list, m.logs("callback"));
+        const Module *out = nullptr;
+        const Error e = m.process.load("a.dll", file, out);
+        if (staticTls) {
+            CHECK(e && e.message.find("isn't in its image") != std::string::npos && !out);
+            continue;
+        }
+        CHECK(!e && out && out->size == 0x4000);
+        if (out)
+            CHECK(!m.process.attach(*out));
+        CHECK(m.said().empty());
+    }
+}
+
 } // namespace
 
 static const test::Suite
@@ -890,4 +1284,11 @@ static const test::Suite
             {"callbacks", [](const std::filesystem::path &) { testCallbacks(); }},
             {"notifications", [](const std::filesystem::path &) { testNotifications(); }},
             {"indexes and errors", [](const std::filesystem::path &) { testIndexesAndErrors(); }},
-            {"windows 9x", [](const std::filesystem::path &) { testWindows9x(); }}});
+            {"windows 9x", [](const std::filesystem::path &) { testWindows9x(); }},
+            {"ended in a notification", [](const std::filesystem::path &) { testEndedInNotification(); }},
+            {"terminated waiting", [](const std::filesystem::path &) { testTerminatedWaiting(); }},
+            {"reserved, each load's", [](const std::filesystem::path &) { testReservedEach(); }},
+            {"fault passed on", [](const std::filesystem::path &) { testFaultPassedOn(); }},
+            {"exe callbacks hold the loader", [](const std::filesystem::path &) { testExeCallbacksHold(); }},
+            {"sleep in a turn's notification", [](const std::filesystem::path &) { testTurnSleep(); }},
+            {"directory outside the image", [](const std::filesystem::path &) { testDirectoryOutside(); }}});

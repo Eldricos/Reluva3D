@@ -160,7 +160,13 @@ void Win32Process::runThread(std::shared_ptr<Thread> t) {
             auto told = [this, &t](uint32_t reason) {
                 if (_exiting || t->terminate)
                     return false;
-                if (Error e = notifyThread(reason)) {
+                const bool exited = t->exitRequested;
+                const Error e = notifyThread(reason);
+                // Ended meanwhile, in a notification or another thread:
+                // not a fault, and its function doesn't run.
+                if (_exiting || t->terminate || t->exitRequested != exited)
+                    return false;
+                if (e) {
                     _failure = "thread " + std::to_string(t->id) + ": " + e.message;
                     _exiting = true;
                     return false;
@@ -368,8 +374,7 @@ Error Win32Process::run(const Module &exe, uint32_t &exitCode) {
     });
     _cpu.stopMessage = "the process is ending";
     uint32_t result = 0;
-    Error e = tlsCallbacks(exe, 1); // DLL_PROCESS_ATTACH
-    noteAttached(exe, false);
+    Error e = processStarts(exe);
     if (!e)
         e = _cpu.call(exe.entry, {}, result);
     {

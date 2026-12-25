@@ -173,7 +173,9 @@ public:
      * Calls its DllMain for DLL_PROCESS_ATTACH: fails (saying why) if it
      * faulted or said no. A module without an entry point needs none.
      * Under a loader() with tlsCallbacks, its TLS callbacks are called
-     * first, and a fault in one fails it too.
+     * first, and a fault in one fails it too. Under one that tells
+     * modules of threads, it holds the loader meanwhile, as start() and
+     * run() do for the EXE's callbacks.
      */
     Error attach(const Module &module);
     /**
@@ -188,8 +190,8 @@ public:
      * What the loader does beyond mapping a module and binding its imports,
      * and what each thread's block (FS) holds
      * (docs/common/x86/windows.md#the-threads-block-and-static-tls). Every
-     * part is off in Loader{}, the way Reluva has always loaded programs,
-     * which the engine tests' records rest on. The parts are independent.
+     * part is off in Loader{}, the default, which the engine tests'
+     * records rest on. The parts are independent.
      */
     struct Loader {
         // A module's TLS directory, for those load() loads but through
@@ -1362,7 +1364,6 @@ private:
 
     // The loader (win32_tls.cpp).
     Loader _loader;
-    bool _dynamicLoad = false; // LoadLibraryA's load and start-up under way
     struct TlsModule {
         const Module *module = nullptr;
         uint32_t start = 0; // the template, relocated
@@ -1388,8 +1389,13 @@ private:
     uint32_t _loaderOwner = 0;          // the host thread in a module's start-up or end, by id
     int _loaderDepth = 0;
     uint32_t _threadStarts = 0; // the native a turn thread starts at, to tell the modules
+    // load() and attach(), `dynamic` for a DLL LoadLibraryA loads.
+    Error loadModule(const std::string &name, const std::vector<uint8_t> &file, const Module *&out, bool dynamic);
+    Error attachModule(const Module &m, bool dynamic);
+    // The EXE's TLS callbacks for the process's start, before its entry point.
+    Error processStarts(const Module &exe);
     // A module's TLS index and each thread's block of it, as it's loaded.
-    Error setUpTls(const Module &m);
+    Error setUpTls(const Module &m, bool dynamic);
     // The blocks of every TLS module for a thread that hasn't them; false
     // if there's no room.
     bool giveTlsBlocks(uint32_t tib);
@@ -1404,12 +1410,27 @@ private:
     // A module's TLS callbacks, in the list's order, as the list is when each is called.
     Error tlsCallbacks(const Module &m, uint32_t reason);
     void noteAttached(const Module &m, bool dllMain);
-    // The running thread's start (2) or end (3), told to the modules attached.
+    // The running thread's start (2) or end (3), told to the modules
+    // attached; fails if the process is ending or the thread was ended.
     Error notifyThread(uint32_t reason);
+    // The same for a thread that takes turns: a Sleep in a notification
+    // returns at once, as a call can't stop part way (threadSleep).
+    Error notifyTurnThread(uint32_t reason);
+    int _turnNotifying = 0; // notifyTurnThread()s running
     // One host thread at a time in the modules' start-ups and ends, as
     // Windows serializes them; false if the process is ending.
     bool enterLoader();
     void leaveLoader();
+    // The loader held, from a successful enterLoader() till it's gone,
+    // however the calls in between end: a fault a nested call passes on,
+    // or an unwind past them to a handler of the program's (RtlUnwind).
+    struct LoaderHeld {
+        Win32Process &process;
+        explicit LoaderHeld(Win32Process &p) : process(p) {}
+        ~LoaderHeld() { process.leaveLoader(); }
+        LoaderHeld(const LoaderHeld &) = delete;
+        LoaderHeld &operator=(const LoaderHeld &) = delete;
+    };
 };
 
 } // namespace reluva::x86

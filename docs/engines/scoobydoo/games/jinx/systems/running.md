@@ -292,6 +292,19 @@ comes from `SHGetFolderPathA` for My Documents, made if it isn't there
 rather than importing it *(confirmed)*. Reluva stands in for both; My
 Documents is `C:\My Documents`, among the game's saves.
 
+VERSION is another DLL the program names to load by name
+([its files](../research/files.md)). A `LoadLibraryA` of it is refused
+(126), under any Windows version: VERSION.dll's
+[functions](../../../../../common/x86/windows.md#files-versions-versiondll)
+are there only for a program that imports them. Whether the program
+loads it, and when, hasn't been looked into. Its `.tls` section is, by
+its name, static thread-local storage *(inferred)*. Without a Windows
+version the process loads with `Loader{}`, which leaves the TLS
+directory as the file has it, with no index written, no block made and
+no callback run
+([the thread's block](../../../../../common/x86/windows.md#the-threads-block-and-static-tls)),
+and the engine tests' records are made so; a version's loader reads it.
+
 ### How the game reads the mouse
 
 The stage keeps the mouse's state rather than its messages

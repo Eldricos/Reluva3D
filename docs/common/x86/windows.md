@@ -33,8 +33,10 @@ C++ library have pages of their own ([directx.md](directx.md),
   - the standard handles, whose output is passed on.
 
   An import nothing stands in for is bound to a function that fails the
-  run, naming it. Threads and windows are in the parts below, and what
-  the loader does with a module's thread-local storage in
+  run, naming it. Threads are in
+  [host threads](#host-threads-usehostthreads), windows under
+  `win32_user.cpp`, and what the loader does with a module's
+  thread-local storage in
   [the thread's block](#the-threads-block-and-static-tls).
 - **`win32_files.cpp`: files.** The program's Windows paths become paths on
   this machine through `mapPath`, which the engine provides. These are
@@ -553,9 +555,8 @@ Left out:
 - `LoadLibraryA("version.dll")` and `GetProcAddress` find VERSION.dll
   only once the program imports something of it, as any DLL with an
   import bound, and then only the functions imported. A program that
-  loads it by name alone, as Scooby-Doo and the Jinx's does
-  ([its files](../../engines/scoobydoo/games/jinx/research/files.md)),
-  is refused (126), which the engine tests' records rest on.
+  loads it by name alone is refused (126), as Jinx at the Sphinx would
+  be ([running.md](../../engines/scoobydoo/games/jinx/systems/running.md#playing-it)).
 
 [gfvis]: https://learn.microsoft.com/en-us/windows/win32/api/winver/nf-winver-getfileversioninfosizea
 [gfvi]: https://learn.microsoft.com/en-us/windows/win32/api/winver/nf-winver-getfileversioninfoa
@@ -583,8 +584,8 @@ whose 0x30 points at the process's (PEB): the PE/COFF specification's
 does with a module's TLS directory, and whom it tells of threads, is a
 `Win32Process::Loader`:
 
-- **`Loader{}`, the default**, is what Reluva has always done, which the
-  engine tests' records rest on: the directory is read and nothing is
+- **`Loader{}`, the default**, which the engine tests' records rest
+  on: the directory is read and nothing is
   done with it, no callback runs, and `DllMain` is told only of the
   process's start, with `lpvReserved` 0.
 - **`Win32Process::ntLoader()`** is Windows NT's as far as Microsoft
@@ -610,9 +611,9 @@ The blocks, with what each loader puts there:
 
 | Offset | Field | `Loader{}` | Under the loader's switch | Source |
 |---|---|---|---|---|
-| TEB 0x00 | the exception handlers' chain | 0xFFFFFFFF (none) | the same | unpublished: winternl.h's `TEB` keeps 0x00 to 0x2F reserved *(guessed)* |
-| TEB 0x04, 0x08 | the stack's top and bottom | the thread's | the same | unpublished *(guessed)* |
-| TEB 0x18 | the block's own address | the block's | the same | unpublished *(guessed)* |
+| TEB 0x00 | the exception handlers' chain | 0xFFFFFFFF (none) | the same | `NT_TIB`'s `ExceptionList`; 0xFFFFFFFF as the chain's end unpublished *(guessed)* |
+| TEB 0x04, 0x08 | the stack's top and bottom | the thread's | the same | `NT_TIB`'s `StackBase` and `StackLimit` |
+| TEB 0x18 | the block's own address | the block's | the same | `NT_TIB`'s `Self` |
 | TEB 0x20, 0x24 | the process's id and the thread's | 0x100; 0x104, then 4 more for each thread | the same | unpublished *(guessed)* |
 | TEB 0x2C | the TLS array | 0 without host threads; with them, each block's 0xE10, but 0 on threads that take turns | `staticTls`: the thread's array of blocks, one for each module with TLS; 0 until there's one | the specification's step 2, for x86 |
 | TEB 0x30 | `ProcessEnvironmentBlock` | the PEB | the same | `TEB` |
@@ -622,9 +623,14 @@ The blocks, with what each loader puts there:
 | PEB 0x08 | the EXE's handle | 0x400000 | the same | unpublished: `PEB`'s `Reserved3[1]` *(guessed)* |
 
 winternl.h's page warns that both structures "may be altered" in later
-versions of Windows; the offsets are 32-bit Windows'. No page of
+versions of Windows; the offsets are 32-bit Windows'. winternl.h's `TEB`
+keeps 0x00 to 0x2F reserved; the fields from `NT_TIB` are the Windows
+SDK's (winnt.h), whose members Microsoft's [Windows metadata][nt-tib]
+lists in order, 4 bytes each in 32-bit code. That the block begins with
+an `NT_TIB` is *(inferred)*: WinDbg's [`!teb`][debugger-teb] page shows
+a TEB's first fields in `NT_TIB`'s order, without offsets. No page of
 Microsoft's gives the fields marked unpublished; Reluva writes them as
-it always has.
+the table has them.
 
 - **The directory** (`PeImage::tls`, `src/common/pe.cpp`), in PE32 and
   PE32+: the template's start and end, the index's address, the
@@ -632,12 +638,15 @@ it always has.
   bits 23:20 of its characteristics give as `IMAGE_SCN_ALIGN_*` do, 1 to
   8192 bytes. `reluva-tool pe-info` prints it.
   - The template is from its start up to its end, the end one past its
-    last byte *(inferred)*. The specification calls Raw Data End VA "the
+    last byte *(guessed)*. The specification calls Raw Data End VA "the
     address of the last byte of the TLS", but its zero fill is "beyond the
-    initialized data delimited by" the two, and the linkers' templates
-    read for this page are whole words from start to end: 4 bytes in a
-    32-bit DLL of MinGW's linker (binutils 2.36), 8 in a 64-bit EXE of
-    Visual C++ 14.0's, where "the last byte" would make them 5 and 9.
+    initialized data delimited by" the two. Two images read with
+    `pe-info` while this page was written had whole words from start to
+    end, where "the last byte" would make them a byte longer: 4 bytes in
+    a 32-bit DLL that MinGW's linker (binutils 2.36) made, 8 in a 64-bit
+    EXE of Visual C++ 14.0's. Neither was kept, so neither can be named
+    or read again: the choice stays a guess until an image that can be
+    is read.
 - **Static TLS** (`staticTls`):
   - After a module is relocated, its directory is read from its memory,
     so its addresses are this load's. It's given the next index, from 0 in
@@ -661,8 +670,13 @@ it always has.
   base, the reason and 0, in the list's order, the list read from memory
   as it is at each call, so one a callback adds is called too.
   - The process's start (1): a DLL's in `attach`, before its `DllMain`;
-    the EXE's in `start` and `run`, before its entry point. A callback
-    that faults fails the start-up, naming its address.
+    the EXE's in `start` and `run`, before its entry point, holding the
+    loader as `attach` does. A callback that faults in a module attached
+    before the program runs (the host's `attach`, the EXE's in `start`
+    and `run`) fails the start-up, naming its address. In a DLL that
+    `LoadLibraryA` loads, a fault in a callback or in `DllMain` goes on
+    out of `LoadLibraryA` as the program's own, as a fault in any
+    function it calls does, and the loader is let go on the way.
   - A thread's start (2), in the thread before its function, and its end
     (3), after its function returns or it calls `ExitThread`: none for a
     thread `TerminateThread` ends, nor for one still running when the
@@ -679,7 +693,13 @@ it always has.
     the EXE's against the DLLs', is published: they're Reluva's choice. A
     fault in one at a thread's start or end ends the process, naming it,
     or for a thread that takes turns ends the thread, as a fault in its
-    function does.
+    function does. A thread ended meanwhile, by the process's end,
+    `TerminateThread` or `ExitThread`, ends quietly, and a thread ended
+    while it waits for another's start-up never runs its function.
+  - On a thread that takes turns, a `Sleep` in one of these, at the
+    thread's start or end, returns at once rather than giving way, a
+    limit of Reluva's own: the notifications are calls the thread's start
+    and end make, and a call can't stop part way.
   - `DLL_PROCESS_DETACH` isn't sent, at `ExitProcess` or `FreeLibrary`,
     to callbacks or `DllMain`: it would need the other threads stopped
     first, and is left out.
@@ -690,8 +710,9 @@ it always has.
   says.
   - `DisableThreadLibraryCalls` stops them for a module, and fails (0) for
     a module with static TLS or a handle that's no module, as
-    [its page][disablethreadlibrarycalls] says; it sets no error, as the
-    page names none. With `Loader{}` it returns 1 for any handle.
+    [its page][disablethreadlibrarycalls] says. It sets no error
+    *(guessed)*: the page says `GetLastError` gives one, but names no
+    code. With `Loader{}` it returns 1 for any handle.
   - One host thread at a time runs a module's start-up, callbacks or
     thread notifications; another waits, as the page says "access to the
     entry point is serialized by the system on a process-wide basis".
@@ -724,6 +745,8 @@ it always has.
 
 [pe-tls]: https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#the-tls-section
 [teb]: https://learn.microsoft.com/en-us/windows/win32/api/winternl/ns-winternl-teb
+[nt-tib]: https://microsoft.github.io/windows-docs-rs/doc/windows/Win32/System/Kernel/struct.NT_TIB.html
+[debugger-teb]: https://learn.microsoft.com/en-us/windows-hardware/drivers/debuggercmds/-teb
 [peb]: https://learn.microsoft.com/en-us/windows/win32/api/winternl/ns-winternl-peb
 [dllmain]: https://learn.microsoft.com/en-us/windows/win32/dlls/dllmain
 [disablethreadlibrarycalls]: https://learn.microsoft.com/en-us/windows/win32/api/libloaderapi/nf-libloaderapi-disablethreadlibrarycalls
@@ -1139,11 +1162,13 @@ always at its end). Calling one names it as missing.
   Base and Win32 reference of the time, read in archived copies.
 - **[The thread's block and static TLS](#the-threads-block-and-static-tls)**
   are from the PE/COFF specification's `.tls` section, winternl.h's `TEB`
-  and `PEB` as Microsoft's pages give them, and the pages for `DllMain`,
+  and `PEB` as Microsoft's pages give them, winnt.h's `NT_TIB` as
+  Microsoft's Windows metadata lists it, WinDbg's `!teb`, and the pages
+  for `DllMain`,
   `DisableThreadLibraryCalls`, Thread Local Storage, `TlsAlloc`,
   `TlsGetValue`, `TlsSetValue`, `TlsFree` and `GetLastError`. The
-  templates' ends were read with `pe-info` from images other linkers
-  made. What they don't give is marked there.
+  templates' ends were read with `pe-info` from two images other linkers
+  made, which weren't kept. What they don't give is marked there.
 - **[Files' versions](#files-versions-versiondll)** are from Microsoft's
   pages for `GetFileVersionInfoSize`, `GetFileVersionInfo`,
   `VerQueryValue`, `VerLanguageName`, the resource's structures
@@ -1273,8 +1298,16 @@ always at its end). Calling one names it as missing.
   and one that faults; `DisableThreadLibraryCalls`; `lpvReserved`; a DLL
   `LoadLibraryA` loads while a thread runs; 1088 indexes, an index given
   again reading 0 in every thread, the errors; each thread's last error.
-  Last, 95's: static TLS without callbacks, and none for `LoadLibraryA`'s
-  DLL.
+  Then 95's: static TLS without callbacks, and none for `LoadLibraryA`'s
+  DLL. Last, the loader held and let go: a thread ended in its
+  notifications by the process's end or `TerminateThread`, and one
+  terminated while it waits for the loader, the run not failing;
+  `lpvReserved` each load's while another thread's `LoadLibraryA`
+  waits; a fault in a `LoadLibraryA` DLL's `DllMain` or callback going
+  on out of it, caught, and another thread starting after; the EXE's
+  callbacks holding the loader against a thread made before; a `Sleep`
+  in a turn thread's notification; and a directory past the image's
+  end.
 - `tests/common/version_dll.cpp` (`common.unit.version_dll`) checks
   [files' versions](#files-versions-versiondll) through the import table
   of a small program it makes. First the parser and builder alone

@@ -98,12 +98,12 @@ std::vector<uint32_t> Win32Process::threadBlocks() const {
     return tibs;
 }
 
-Error Win32Process::setUpTls(const Module &m) {
-    if (!_loader.staticTls || !m.image.tls || (_dynamicLoad && !_loader.dynamicTls))
+Error Win32Process::setUpTls(const Module &m, bool dynamic) {
+    if (!_loader.staticTls || !m.image.tls || (dynamic && !_loader.dynamicTls))
         return Error::success();
     // The directory as relocated in memory: its VAs are this load's.
     const uint32_t d = m.base + m.image.tls->directoryRva;
-    if (!_cpu.valid(d, 24))
+    if (uint64_t(m.image.tls->directoryRva) + 24 > m.size || !_cpu.valid(d, 24))
         return Error::fail(m.name + "'s TLS directory isn't in its image");
     TlsModule t;
     t.module = &m;
@@ -199,7 +199,7 @@ Error Win32Process::tlsCallbacks(const Module &m, uint32_t reason) {
     if (!_loader.tlsCallbacks || !m.image.tls)
         return Error::success();
     const uint32_t d = m.base + m.image.tls->directoryRva;
-    if (!_cpu.valid(d, 24))
+    if (uint64_t(m.image.tls->directoryRva) + 24 > m.size || !_cpu.valid(d, 24))
         return Error::success();
     // The list as it is at each call, so one a callback adds is called too.
     const uint32_t list = _cpu.read32(d + 12);
@@ -227,7 +227,8 @@ Error Win32Process::notifyThread(uint32_t reason) {
     if ((!_loader.tlsCallbacks && !_loader.threadNotifications) || _attached.empty())
         return Error::success();
     if (!enterLoader())
-        return Error::success();
+        return Error::fail("the process is ending");
+    const LoaderHeld held(*this);
     // A DllMain may load another module: the list as it was.
     std::vector<Attached> modules = _attached;
     const bool starts = reason == 2; // DLL_THREAD_ATTACH; else DLL_THREAD_DETACH
@@ -259,13 +260,21 @@ Error Win32Process::notifyThread(uint32_t reason) {
         if (failed)
             break;
     }
-    leaveLoader();
     return failed;
+}
+
+Error Win32Process::notifyTurnThread(uint32_t reason) {
+    ++_turnNotifying;
+    const struct Done {
+        int &notifying;
+        ~Done() { --notifying; }
+    } done{_turnNotifying};
+    return notifyThread(reason);
 }
 
 bool Win32Process::enterLoader() {
     // Without host threads no other thread runs meanwhile; without
-    // notifications the loader is as it always was, unlocked.
+    // notifications the loader is Loader{}'s, unlocked.
     if (!_running || (!_loader.tlsCallbacks && !_loader.threadNotifications))
         return true;
     const uint32_t self = _running->id;
