@@ -1,0 +1,2 @@
+release: Clue: Master Detective (English) (en, dos)
+files: 4453e7402944166e | Every file the game needs is there and whole.

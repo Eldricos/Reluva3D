@@ -1,0 +1,57 @@
+# Clue: Master Detective: how it was worked out
+
+How the facts in these pages were found, so they can be checked again or
+extended. The facts themselves are on their pages, each with its source.
+
+## Ground rules
+
+- **All of Reluva's code is new.** Nothing is taken from the game's code.
+- **The game's code, text and assets stay in the player's copy.** Nothing
+  of them is in this repository.
+- See [CONTRIBUTING.md](../../../CONTRIBUTING.md) for what may and may not
+  be used.
+
+## Sources
+
+- **The game's files:** one copy of the English release for DOS, from its
+  floppies ([files.md](formats/files.md)). Addresses are `segment:offset` in
+  its `EGACLUE.EXE`, unpacked, from the first byte.
+- **The game running** in DOSBox 0.74-3, December 2026.
+- **The game's credits**, its *About CLUE* box: Dalali Software programmed
+  it, and Virgin Mastertronic holds its copyright, 1989.
+- **Published:**
+  [Wikipedia's page](https://en.wikipedia.org/wiki/Clue:_Master_Detective)
+  on the game, for its publisher, its year and the computers it was for.
+
+No source code of the game, and no other project's reading of it, was used.
+
+## Methods
+
+- **The programs** were unpacked by what their own unpacking code does, then
+  disassembled from the entry and from every far call their relocations
+  show. All the relocations are read with no byte left over.
+- **The pictures** were worked out from the EGA and CGA files side by side,
+  then compared pixel by pixel with the game's own screen
+  ([pictures.md](formats/pictures.md#sources-and-checks)).
+- **The game's own functions** are called one at a time in an emulator,
+  Unicorn, to compare a rewrite with them. Its random numbers were the first:
+  5,000, none different from the rule written down.
+- **DOSBox** was set to `machine=ega`, `core=normal` and `cycles=fixed 3000`,
+  and driven by sent clicks and keys. Clicks sent before the set-up screen
+  are lost.
+
+## The tools
+
+`reluva-tool help cluemd` lists the engine's commands
+(`src/engines/cluemd/tools/`).
+
+| Command | What it does |
+|---|---|
+| `files` | Lists a game folder's files, with their sizes |
+| `verify` | Checks a game folder, as *Verify Game Files* does |
+
+## Working files not included
+
+- **The unpacked programs and their disassembly:** the scripts make them
+  again from your own copy.
+- **Pictures of the game running.**

@@ -1,0 +1,5 @@
+# The record of cluemd.engine (tests/engines/cluemd/engine.cpp).
+# Written by `reluva-tests cluemd.engine --update`; review its diff before committing.
+detect.empty: 0
+detect.games: 1
+run.says: This game can't be played yet. Reluva only recognises it, and checks its files.
