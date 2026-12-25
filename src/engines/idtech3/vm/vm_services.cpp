@@ -15,6 +15,16 @@
 
 namespace reluva::idtech3 {
 
+namespace {
+
+// What listing files counts as (Qvm::spend()): each file the game has is
+// looked at, whatever the folder. Under the 130 or so it takes, as menus
+// list a folder for every player model, and a modded game has many.
+constexpr uint64_t kListWorkPerFile = 16;
+constexpr uint64_t kModListWork = 1'000'000; // folders read from the disk
+
+} // namespace
+
 int CallCounts::count(int number) const {
     if (number >= 0 && number < kDirect)
         return _direct[size_t(number)];
@@ -81,8 +91,15 @@ int32_t VmFiles::open(Qvm &vm, int32_t pathAddress, int32_t handleAddress, int32
     uint32_t handle = 0;
     const int32_t length =
         _open.open(vm.string(pathAddress, 256), mode, handleAddress && vm.valid(handleAddress, 4), false, handle);
-    if (handle)
+    const auto size = size_t(std::max(length, 0));
+    if (handle) {
         vm.writeInt(handleAddress, int32_t(handle));
+        vm.spendKept(size); // until it's closed
+    }
+    // Finding it takes about a thousand instructions' time. Opened, the
+    // whole file has been read and unpacked: about an instruction's a byte.
+    constexpr size_t kFindWork = 1000;
+    vm.spend(kFindWork + size);
     return length;
 }
 
@@ -95,7 +112,7 @@ int32_t VmFiles::read(Qvm &vm, int32_t buffer, int32_t length, int32_t handle) {
     return int32_t(_open.read(uint32_t(handle), n ? &vm.memory()[size_t(buffer)] : nullptr, n));
 }
 
-std::vector<std::string> VmFiles::listNames(const SearchSet &files, std::string_view folder,
+std::vector<std::string> VmFiles::listNames(const std::vector<std::string> &files, std::string_view folder,
                                             std::string_view extension) {
     std::string prefix = normalizeArchiveName(folder);
     while (!prefix.empty() && prefix.back() == '/')
@@ -107,7 +124,7 @@ std::vector<std::string> VmFiles::listNames(const SearchSet &files, std::string_
 
     std::vector<std::string> out;
     std::set<std::string> seen; // folders, by normalized name
-    for (const std::string &name : files.list()) {
+    for (const std::string &name : files) {
         const std::string key = normalizeArchiveName(name);
         if (key.compare(0, prefix.size(), prefix) != 0)
             continue;
@@ -132,13 +149,16 @@ int32_t VmFiles::list(Qvm &vm, int32_t folderAddress, int32_t extensionAddress, 
         return 0;
     if (folder == "$modlist") {
         // The mods' folders and descriptions, as the engine lists them.
+        vm.spend(kModListWork);
         std::vector<uint8_t> list;
         const uint32_t count = packModList(
             _modInstall.empty() ? std::vector<ModFolder>{} : listMods(_modInstall, _modBaseDir), uint32_t(size), list);
         std::memcpy(&vm.memory()[size_t(buffer)], list.data(), list.size());
         return int32_t(count);
     }
-    const auto names = listNames(_files, folder, vm.string(extensionAddress, 64));
+    const std::vector<std::string> files = _files.list();
+    vm.spend(files.size() * kListWorkPerFile);
+    const auto names = listNames(files, folder, vm.string(extensionAddress, 64));
     int32_t count = 0;
     int32_t used = 0;
     for (const std::string &n : names) {

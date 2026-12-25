@@ -251,7 +251,16 @@ original:
   had. Read, only its file name is used, the level being the one loaded;
 - the screen's picture is Reluva's drawing of the frame, not a copy of
   the display; in 16-bit colour that's the same, its 5-6-5 widened as
-  Windows' was.
+  Windows' was;
+- a damaged save isn't loaded. The original is known to check only a
+  save's header (0x4332e2); Reluva reads the whole file first, and
+  refuses one cut short, one with a value no save has
+  ([save.md](../formats/save.md#in-reluva)), and one whose level or warp
+  isn't there. The game goes on as it was, with a message in the loading
+  menu. The launcher's Continue Game doesn't list a damaged save; it does
+  list one whose level or warp isn't there, and says so when it's chosen.
+  A slot's picture isn't shown if it's larger than the screen, or if the
+  name in the save leads out of the saves' folder.
 
 ### The original game's folder
 
@@ -315,7 +324,8 @@ recordings of the original, for the save's picture; the
   menu and the file it writes; a load in the same level, from another
   level and from the main menu, each asking first; a game not written
   over with Cancel; the letters and the three items kept at a level's
-  end. `game.exe` run in Reluva's x86 emulator
+  end; damaged saves refused, the game left as it was. `game.exe` run in
+  Reluva's x86 emulator
   ([research/running.md](../research/running.md)): a game saved in level
   1's hall, the file the same as Reluva's to the byte but for the three
   bytes the game leaves unset, the sounds' folder (the original's own,

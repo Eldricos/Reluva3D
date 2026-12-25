@@ -136,6 +136,8 @@ per-frame `Update`), as read from them; the code is Reluva's own.
   MP3s in `mp3/`, [sound.md](../formats/sound.md)). It's heard
   alike everywhere. A stream is at the music volume, twice as loud as
   the others before it (`MusicVolume` 200 of 255 puts a track at full).
+  Reluva decodes one as it plays (`audio::Mp3Stream`): decoding a whole
+  track before it starts would hold the game up for a quarter of a second.
   - The player's `CurrentMusic` names the track. The start sets it
     (`OpeningSoundTrack`).
   - A music trigger (`CTVE_MusicEvent`) plays a track through the HUD's

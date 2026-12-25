@@ -102,7 +102,7 @@ public:
         _musicCue = 0;
         return cue;
     }
-    /** Writes the game, and reads one back in place of start(); load() fails on a damaged one. */
+    /** Writes the game, and reads one back in place of start(); a load() that fails leaves the game as it was. */
     ///@{
     void save(std::ostream &out) const;
     Error load(std::istream &in);

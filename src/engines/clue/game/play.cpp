@@ -9,6 +9,7 @@
 #include "engines/clue/game/play.h"
 
 #include "audio/decode.h"
+#include "common/log.h"
 #include "common/maths.h"
 
 #include <algorithm>
@@ -375,40 +376,67 @@ Error Play::load(std::istream &in) {
     int version = 0;
     if (!(in >> tag >> version) || tag != "play" || version != 1)
         return Error::fail("not a saved game of Reluva's");
-    for (Player &p : _players) {
+    // All of it is read and checked before any is taken.
+    std::array<Player, kSuspectCount> players;
+    for (Player &p : players) {
         int kind = 0;
         if (!(in >> kind >> p.level) || kind < Player::kNone || kind > Player::kComputer || p.level < 0 ||
             p.level > 2 || in.get() != ' ' || !saveio::getString(in, p.name))
             return damaged;
         p.kind = Player::Kind(kind);
     }
-    if (!(in >> _seed))
+    uint32_t seed = 0;
+    if (!(in >> seed))
         return damaged;
     if (Error err = _board.build(_level))
         return err;
-    buildWalkGrid();
-    if (Error err = _game.load(in, _board))
+    Game game;
+    if (Error err = game.load(in, _board))
         return err;
-    for (int s = 0; s < kSuspectCount; ++s)
-        if (_players[size_t(s)].kind != Player::kNone)
-            if (Error err = _ai[size_t(s)].load(in, _game))
-                return err;
+    // As canSave() has it: a person's turn, with no card waited for.
+    if (players[size_t(game.turn())].kind != Player::kHuman || game.phase() == Game::Phase::kOver ||
+        game.phase() == Game::Phase::kDisprove)
+        return damaged;
+    std::array<ComputerPlayer, kSuspectCount> ai;
     for (int s = 0; s < kSuspectCount; ++s) {
-        Walker &w = _walkers[size_t(s)];
-        bool autoDisprove = false;
-        if (!(in >> autoDisprove >> w.x >> w.y >> w.facing) || w.facing < 0 || w.facing > 7)
+        if (game.seat(s).playing != (players[size_t(s)].kind != Player::kNone))
             return damaged;
-        _autoDisprove[size_t(s)] = autoDisprove;
+        if (game.seat(s).playing)
+            if (Error err = ai[size_t(s)].load(in, game, s))
+                return err;
+    }
+    auto walkers = _walkers;
+    auto autoDisproves = _autoDisprove;
+    auto notes = _notes;
+    auto shownBy = _shownBy;
+    for (int s = 0; s < kSuspectCount; ++s) {
+        Walker &w = walkers[size_t(s)];
+        bool autoDisprove = false;
+        // From far off, the walk to its next square would keep the game waiting for minutes.
+        if (!(in >> autoDisprove >> w.x >> w.y >> w.facing) || !_board.isNear(w.x, w.y) || w.facing < 0 || w.facing > 7)
+            return damaged;
+        autoDisproves[size_t(s)] = autoDisprove;
         w.walking = false;
         w.route.clear();
         for (int c = 0; c < kCardCount; ++c) {
-            NoteRow &row = _notes[size_t(s)][size_t(c)];
-            if (!(in >> row.colour >> row.marks[0] >> row.marks[1] >> _shownBy[size_t(s)][size_t(c)]) ||
-                in.get() != ' ' || !saveio::getString(in, row.text) || row.colour < -1 || row.colour >= kSuspectCount ||
-                row.marks[0] < 0 || row.marks[0] > 5 || row.marks[1] < 0 || row.marks[1] > 5)
+            NoteRow &row = notes[size_t(s)][size_t(c)];
+            int &by = shownBy[size_t(s)][size_t(c)];
+            if (!(in >> row.colour >> row.marks[0] >> row.marks[1] >> by) || in.get() != ' ' ||
+                !saveio::getString(in, row.text) || row.colour < -1 || row.colour >= kSuspectCount ||
+                row.marks[0] < 0 || row.marks[0] > 5 || row.marks[1] < 0 || row.marks[1] > 5 || by < -1 ||
+                by >= kSuspectCount)
                 return damaged;
         }
     }
+    _players = std::move(players);
+    _seed = seed;
+    _game = std::move(game);
+    _ai = std::move(ai);
+    _walkers = std::move(walkers);
+    _autoDisprove = autoDisproves;
+    _notes = std::move(notes);
+    _shownBy = shownBy;
+    buildWalkGrid();
     readTexts();
     // On, from the start of the turn's sentence; a move half planned is
     // planned again.
@@ -648,7 +676,8 @@ void Play::apply(const netplay::Command &c) {
         _players[size_t(s)].level = ComputerPlayer::kNormal;
         say(_players[size_t(s)].name + " has left the game.");
         if (_awaitingShow && _game.phase() == Game::Phase::kDisprove && _game.disprover() == s) {
-            _game.show(_ai[size_t(s)].chooseShow(_game, _game.turn()));
+            log::warnIfFailed(_game.show(_ai[size_t(s)].chooseShow(_game, _game.turn())),
+                              "no card shown for a player who left");
             _awaitingShow = false;
             if (_window == Window::kPick) {
                 _window = Window::kNone;
@@ -692,19 +721,19 @@ void Play::computerTurn() {
     case ComputerPlayer::Action::kWalk: {
         const auto path = me.chooseWalk(_game);
         if (_game.walk(path))
-            _game.endTurn(); // can't be: the path is one the rules gave
+            log::warnIfFailed(_game.endTurn(), "no turn to end"); // can't be: the path is one the rules gave
         startWalk(path);
         break;
     }
     case ComputerPlayer::Action::kPassage:
-        _game.takePassage();
+        log::warnIfFailed(_game.takePassage(), "a computer player's passage");
         placeWalkers(true); // out of the passage
         centreOn(s);
         pause(800);
         break;
     case ComputerPlayer::Action::kSuggest: {
         const Accusation a = me.chooseSuggestion(_game);
-        _game.suggest(a.suspect, a.weapon);
+        log::warnIfFailed(_game.suggest(a.suspect, a.weapon), "a computer player's suggestion");
         suggestionMade();
         break;
     }
@@ -1062,7 +1091,7 @@ void Play::suggestionMade() {
         pause(kToldMs);
         then([this, d, s] {
             if (_players[size_t(d)].kind != Player::kHuman) {
-                _game.show(_ai[size_t(d)].chooseShow(_game, s));
+                log::warnIfFailed(_game.show(_ai[size_t(d)].chooseShow(_game, s)), "a computer player's card");
                 return;
             }
             // A human's: their choice, by hand or (out of the game, if
@@ -1106,7 +1135,7 @@ void Play::accusationMade(const Accusation &a) {
     say(line(s, kAccuses + a.suspect * kWeaponCount * kRoomCount + a.weapon * kRoomCount + a.room));
     pause(2000);
     then([this, s, a] {
-        _game.accuse(a);
+        log::warnIfFailed(_game.accuse(a), "an accusation");
         if (_game.winner() == s) {
             // Right: the solution, then (Continue) the murderer in prison,
             // then the main menu (as recorded).

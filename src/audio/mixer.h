@@ -224,8 +224,8 @@ public:
     void setPan(SoundHandle handle, int pan);
     ///@}
     /**
-     * Plays a decoded sound faster or slower (and higher or lower) by
-     * `factor`, clamped to 0.05-20. Streams play at their own rate.
+     * Plays a decoded sound, or a Stream, faster or slower (and higher or
+     * lower) by `factor`, clamped to 0.05-20.
      */
     void setRate(SoundHandle handle, double factor);
     /**
@@ -317,7 +317,7 @@ private:
         bool waiting = true;  // it has run dry
         // An OutputStream's (playOutput), instead of the others.
         std::shared_ptr<OutputStream> output = nullptr;
-        double rate = 1; // a factor on a sound's own rate (setRate)
+        double rate = 1; // a factor on a sound's or a stream's own rate (setRate)
         /** A biquad's coefficients and its state per side (x1 x2 y1 y2). */
         struct Biquad {
             double a0 = 1;

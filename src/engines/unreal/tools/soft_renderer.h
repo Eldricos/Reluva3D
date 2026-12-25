@@ -40,6 +40,7 @@ public:
                      gfx::MeshId &out) override;
     Error createIndexedMesh(gfx::MeshId vertices, const std::vector<uint32_t> &indices, gfx::MeshId &out) override;
     Error setMeshIndices(gfx::MeshId id, const std::vector<uint32_t> &indices) override;
+    Error setMeshVertices(gfx::MeshId id, const std::vector<gfx::Vertex> &vertices) override;
     void destroyMesh(gfx::MeshId id) override;
 
     int width() const override { return _w; }

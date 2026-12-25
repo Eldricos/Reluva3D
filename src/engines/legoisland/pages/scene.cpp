@@ -6,6 +6,7 @@
 #include "engines/legoisland/pages/scene.h"
 
 #include "common/fs.h"
+#include "common/log.h"
 #include "common/maths.h"
 
 #include <algorithm>
@@ -382,7 +383,9 @@ gfx::TextureId RoiScene::texture(const std::string &name, const TextureLists &li
                 continue;
             std::vector<uint8_t> rgba;
             t.images[0].toRGBA(rgba);
-            _renderer.createTexture(int(t.images[0].width), int(t.images[0].height), rgba.data(), {}, id);
+            log::warnIfFailed(
+                _renderer.createTexture(int(t.images[0].width), int(t.images[0].height), rgba.data(), {}, id),
+                "a picture isn't drawn");
             break;
         }
         if (id)

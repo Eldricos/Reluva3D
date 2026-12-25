@@ -4,6 +4,7 @@
 // The data viewer's World page: a map drawn by WorldRenderer on the GPU,
 // with a fly camera starting where the player does.
 
+#include "common/log.h"
 #include "common/maths.h"
 #include "engines/idtech3/formats/entities.h"
 #include "engines/idtech3/pages/world_viewer.h"
@@ -58,7 +59,8 @@ void WorldViewer::activate() {
     if (Error err = _ctx.sys.init3D(kFrameW, kFrameH, _renderer)) {
         // No 3D here: say so on the 2D framebuffer.
         _renderer = nullptr;
-        _ctx.sys.initGraphics(_ctx.screen.w, _ctx.screen.h, PixelFormat::kRGBA32);
+        log::warnIfFailed(_ctx.sys.initGraphics(_ctx.screen.w, _ctx.screen.h, PixelFormat::kRGBA32),
+                          "nor a flat picture");
         clear(16, 18, 24);
         text(4, 4, "The World page needs 3D rendering, which isn't available:", {255, 120, 120});
         text(4, 4 + font::kLineHeight, err.message);

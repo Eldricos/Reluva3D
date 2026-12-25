@@ -6,8 +6,8 @@
 #include <algorithm>
 
 #include "engines/stgenerations/debug.h"
-#include "common/serializer.h"
 #include "engines/stgenerations/formats/opcodes.h"
+#include "engines/stgenerations/game/savedvalue.h"
 
 namespace reluva::stgenerations {
 
@@ -55,6 +55,8 @@ int ScriptVM::findInstance(uint16_t id) const {
 void ScriptVM::sync(Serializer &s) {
     s.syncCount((uint32_t)_instances.size());
     for (ScriptInstance &instance : _instances) {
+        if (s.err())
+            return;
         s.syncAsSint16(instance.state);
         s.syncAsBool(instance.enabled);
         s.syncAsSint16(instance.pendingState);
@@ -62,9 +64,19 @@ void ScriptVM::sync(Serializer &s) {
         int32_t parent = -1;
         if (instance.parent)
             parent = (int32_t)(instance.parent - _instances.data());
-        s.syncAsSint32(parent);
+        syncRange(s, parent, -1, (int32_t)_instances.size() - 1);
         if (s.isLoading())
-            instance.parent = parent >= 0 && parent < (int32_t)_instances.size() ? &_instances[parent] : nullptr;
+            instance.parent = parent >= 0 ? &_instances[parent] : nullptr;
+    }
+    // An event looks for its handler from parent to parent: they must not go round.
+    for (const ScriptInstance &instance : _instances) {
+        size_t parents = 0;
+        for (const ScriptInstance *p = instance.parent; p && s.isLoading(); p = p->parent) {
+            if (++parents > _instances.size()) {
+                s.fail();
+                return;
+            }
+        }
     }
     // Globals: only the ones set.
     uint32_t count = 0;

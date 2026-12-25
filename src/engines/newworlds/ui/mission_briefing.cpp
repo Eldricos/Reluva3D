@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
+#include "common/log.h"
 #include "engines/newworlds/formats/mdl.h"
 #include "common/maths.h"
 #include "engines/newworlds/game/briefing_data.h"
@@ -1340,7 +1341,7 @@ const Texture &Mission::wallpaper(char side) {
             if (const CatEntry *e = a->find(file)) {
                 std::vector<uint8_t> data;
                 if (!a->read(*e, data))
-                    decodeTexture(data, wp->second);
+                    log::warnIfFailed(decodeTexture(data, wp->second), file.c_str());
                 break;
             }
     }

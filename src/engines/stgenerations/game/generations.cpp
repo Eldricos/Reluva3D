@@ -16,7 +16,7 @@
 
 #include "engines/stgenerations/audio.h"
 #include "engines/stgenerations/debug.h"
-#include "common/serializer.h"
+#include "engines/stgenerations/game/savedvalue.h"
 #include "engines/stgenerations/platform.h"
 #include "engines/stgenerations/game/dissolve.h"
 #include "engines/stgenerations/formats/locations.h"
@@ -1619,11 +1619,7 @@ Error Generations::saveGameState(int slot, const std::string &description) {
     if (_frontEnd) {
         Serializer s(nullptr, out);
         s.setVersion(kSaveVersion);
-        _campaign.sync(s);
-        bool bridge = _bridge != nullptr;
-        s.syncAsBool(bridge);
-        if (bridge)
-            _bridge->sync(s);
+        syncStory(s);
     }
     // A mission in progress: where, the view, then everything the mission holds.
     bool inMission = _playingMission && _mission && _level;
@@ -1648,6 +1644,19 @@ Error Generations::saveGameState(int slot, const std::string &description) {
     return Error::success();
 }
 
+void Generations::syncStory(Serializer &s) {
+    _campaign.sync(s);
+    bool bridge = _bridge != nullptr;
+    s.syncAsBool(bridge);
+    if (bridge && _bridge) {
+        if (s.isLoading())
+            _bridge->reset();
+        _bridge->sync(s);
+    } else if (bridge) {
+        s.fail();
+    }
+}
+
 Error Generations::loadGameState(int slot) {
     std::unique_ptr<SeekableReadStream> in = _system->openForLoading(getSaveFileName(slot));
     if (!in)
@@ -1664,36 +1673,40 @@ Error Generations::loadGameState(int slot) {
         in->readFixedString(in->readUint16LE());
     int32_t imageIndex = in->readSint32LE();
     int32_t soundIndex = in->readSint32LE();
+    // The story as it is goes back if the file turns out damaged further on.
+    MemoryWriteStream story;
+    Serializer keep(nullptr, &story);
+    keep.setVersion(kSaveVersion);
+    if (_frontEnd)
+        syncStory(keep);
+    auto refuse = [&](const std::string &why) {
+        if (_frontEnd) {
+            MemoryReadStream kept(story.data());
+            Serializer s(&kept, nullptr);
+            s.setVersion(kSaveVersion);
+            syncStory(s);
+        }
+        return Error::fail(why);
+    };
     bool inCampaign = false;
     if (version >= kFirstDatedSaveVersion && in->readByte() != 0) {
         if (!_frontEnd)
             return Error::fail("a saved game, which the data viewer can't load");
         if (version < kFirstBridgeSaveVersion)
             return Error::fail("saved by an older build, before the bridge; start a new game");
-        Campaign campaign = _campaign;
         Serializer s(in.get(), nullptr);
         s.setVersion(version);
-        _campaign.sync(s);
-        bool bridge = false;
-        s.syncAsBool(bridge);
-        if (bridge && _bridge) {
-            _bridge->reset();
-            _bridge->sync(s);
-        } else if (bridge) {
-            s.fail();
-        }
-        if (s.err()) {
-            _campaign = campaign;
-            return Error::fail("damaged saved game");
-        }
+        syncStory(s);
+        if (s.err())
+            return refuse("damaged saved game");
         inCampaign = true;
     }
     bool inMission = version >= 2 && in->readByte() != 0;
     if (in->eos())
-        return Error::fail("truncated saved game");
+        return refuse("truncated saved game");
 
     if (inMission && version < kFirstMissionSaveVersion)
-        return Error::fail("the mission was saved by an older build; start it again");
+        return refuse("the mission was saved by an older build; start it again");
     if (inMission) {
         Serializer s(in.get(), nullptr);
         s.setVersion(version);
@@ -1705,24 +1718,30 @@ Error Generations::loadGameState(int slot) {
                 index = i;
         }
         if (index < 0)
-            return Error::fail("the mission " + std::string(name.c_str()) + " isn't installed");
+            return refuse("the mission " + std::string(name.c_str()) + " isn't installed");
         double yaw = 0;
         double pitch = 0;
         int leftMode = 0;
-        s.syncAsDouble(yaw);
-        s.syncAsDouble(pitch);
+        syncWithin(s, yaw, kMostAddedUp);
+        syncWithin(s, pitch);
         s.syncAsInt(leftMode);
+        if (s.err())
+            return refuse("damaged saved game");
         // Set the level up without starting its scripts, then put the
         // saved state over it.
         _missionChoice = index;
         _missionMessage.clear();
         showLevel(_missions[index].level, false);
-        if (!_level || !_mission)
-            return Error::fail("could not load the mission");
+        if (!_level || !_mission) {
+            leaveMission("The saved game's mission could not be loaded");
+            return refuse("could not load the mission");
+        }
         _mission->sync(s);
         if (s.err()) {
+            // Gone first, so that its array isn't carried to the next mission.
+            _mission.reset();
             leaveMission("The saved game could not be read");
-            return Error::fail("damaged saved game");
+            return refuse("damaged saved game");
         }
         _camera.yaw = yaw;
         _camera.pitch = pitch;

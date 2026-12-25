@@ -104,7 +104,8 @@ public:
         std::vector<uint8_t> out;
         if (_image) {
             if (const IsoFile *f = _image->find("GAMEDATA/RESOURCE/JK_.CD"))
-                _image->readAll(*f, out, 16);
+                if (_image->readAll(*f, out, 16))
+                    out.clear();
             return out;
         }
         if (const auto path = fs::findFile(_folder, "GAMEDATA/RESOURCE/JK_.CD")) {

@@ -3,12 +3,14 @@
 
 #pragma once
 
+#include "common/archive.h"
 #include "engines/idtech3/formats/md3.h"
 #include "engines/idtech3/vm/qvm.h"
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -138,6 +140,9 @@ struct Scene {
  */
 int32_t writeLerpTag(Qvm &vm, int32_t address, const Md3Model *model, int32_t startFrame, int32_t endFrame, float frac,
                      const std::string &tagName);
+
+/** Model `name`'s frames and tags, for LerpTag, without its surfaces; nullptr if it can't be read. */
+std::shared_ptr<Md3Model> readTags(Qvm &vm, const SearchSet &files, const std::string &name);
 
 /** The same tag as 12 floats (origin, then the three axes); whether found. */
 bool lerpTag(const Md3Model *model, int32_t startFrame, int32_t endFrame, float frac, const std::string &tagName,

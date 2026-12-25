@@ -121,23 +121,18 @@ public:
     }
     /**
      * A vector, after its length, each element with sync(serializer,
-     * element); a load fails on a length over 16 Mi elements.
+     * element). A load takes no more memory than the file has elements for.
      */
     template<typename T, typename F>
     void syncVector(std::vector<T> &values, F sync) {
         uint32_t size = uint32_t(values.size());
         syncAsUint32(size);
-        if (_in) {
-            if (size > (1u << 24) || err()) {
-                _failed = true;
-                return;
-            }
-            values.resize(size);
-        }
-        for (T &value : values) {
-            if (err())
-                return;
-            sync(*this, value);
+        if (_in)
+            values.clear();
+        for (uint32_t i = 0; i < size && !err(); ++i) {
+            if (_in)
+                values.emplace_back();
+            sync(*this, values[i]);
         }
     }
     /**

@@ -1448,7 +1448,7 @@ DirectSound::DirectSound(Win32Process &process, std::shared_ptr<SoundLines> line
     process.cpu().writeString(names + 32, "", 32);
     process.provideStdcall(dll, "DirectSoundEnumerateA", 2, [names](Cpu &c) {
         uint32_t keepGoing = 0;
-        c.call(c.arg(0), {0, names, names + 32, c.arg(1)}, keepGoing);
+        (void)c.call(c.arg(0), {0, names, names + 32, c.arg(1)}, keepGoing); // its fault ends the outer call
         return kOk;
     });
     const uint32_t wideNames = process.memory().alloc(128);
@@ -1456,7 +1456,7 @@ DirectSound::DirectSound(Win32Process &process, std::shared_ptr<SoundLines> line
         process.cpu().write16(wideNames + 2 * i, process.cpu().read8(names + i));
     process.provideStdcall(dll, "DirectSoundEnumerateW", 2, [wideNames](Cpu &c) {
         uint32_t keepGoing = 0;
-        c.call(c.arg(0), {0, wideNames, wideNames + 64, c.arg(1)}, keepGoing);
+        (void)c.call(c.arg(0), {0, wideNames, wideNames + 64, c.arg(1)}, keepGoing); // its fault ends the outer call
         return kOk;
     });
 
@@ -1534,7 +1534,8 @@ void DirectSound::provideVersion8() {
     for (const bool wide : {false, true})
         provide(wide ? "DirectSoundEnumerateW" : "DirectSoundEnumerateA", wide ? 3 : 2, 2, [names, wide](Cpu &c) {
             uint32_t keepGoing = 0;
-            c.call(c.arg(0), {0, names + (wide ? 32 : 0), names + 96, c.arg(1)}, keepGoing);
+            (void)c.call(c.arg(0), {0, names + (wide ? 32 : 0), names + 96, c.arg(1)},
+                         keepGoing); // its fault ends the outer call
             return kOk;
         });
     // Recording: no device to record with, so none is listed or made.

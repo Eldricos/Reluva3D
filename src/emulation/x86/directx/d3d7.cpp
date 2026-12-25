@@ -762,6 +762,7 @@ void DirectX::State::finishDrawsFor(const dx::Surface *a, const dx::Surface *b) 
         d->finishQueue();
     gpu->sync(a);
     gpu->sync(b);
+    gpuRaster(); // if that failed, the processor's turn comes here
 }
 
 } // namespace reluva::x86

@@ -630,7 +630,7 @@ static void testCodeEpochRenewal(bool jit) {
         std::copy(std::begin(caller), std::end(caller), cpu.memory().begin() + 0x4000);
         uint32_t result = 0;
         for (int i = 0; i < 2; ++i) // their code made, on the second run
-            cpu.call(0x4000, {}, result);
+            CHECK(!cpu.call(0x4000, {}, result));
         const uint8_t now[] = {0xb8, 2, 0, 0, 0, 0xc3};
         std::copy(std::begin(now), std::end(now), cpu.memory().begin() + 0x2000);
         for (int i = 0; i < k; ++i)

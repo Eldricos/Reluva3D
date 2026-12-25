@@ -6,6 +6,7 @@
 
 #include "engines/idtech3/client/menu_page.h"
 
+#include "common/log.h"
 #include "engines/idtech3/eliteforce/game_host.h"
 
 #include "graphics/font.h"
@@ -41,7 +42,8 @@ void MenuPage::activate() {
     _ctx.sys.setVideoMode(_frameW, _frameH, video.fullscreen);
     if (Error err = _ctx.sys.init3D(_frameW, _frameH, _renderer)) {
         _renderer = nullptr;
-        _ctx.sys.initGraphics(_ctx.screen.w, _ctx.screen.h, PixelFormat::kRGBA32);
+        log::warnIfFailed(_ctx.sys.initGraphics(_ctx.screen.w, _ctx.screen.h, PixelFormat::kRGBA32),
+                          "nor a flat picture");
         clear(16, 18, 24);
         text(4, 4, "The Menu page needs 3D rendering, which isn't available:", {255, 120, 120});
         text(4, 4 + font::kLineHeight, err.message);

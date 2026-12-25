@@ -8,6 +8,7 @@
 
 #include "engines/age/ui/front_end.h"
 
+#include "common/log.h"
 #include "graphics/font.h"
 #include "engines/age/formats/texture.h"
 #include "engines/age/ui/screen.h"
@@ -241,7 +242,7 @@ void FrontEnd::refresh() {
     _raceNames = raceNames(_files, map, _choice.kind);
     _choice.race = std::clamp(_choice.race, 0, std::max(0, int(_raceNames.size()) - 1));
     if (!_raceNames.empty())
-        loadRace(_files, map, _choice.kind, _choice.race, _race);
+        log::warnIfFailed(loadRace(_files, map, _choice.kind, _choice.race, _race), "the race isn't read");
     // Another race (or level): its own conditions again.
     const std::string key = map + " " + std::to_string(int(_choice.kind)) + " " + std::to_string(_choice.race) +
                             (_choice.professional ? " p" : " a");
@@ -463,7 +464,7 @@ void FrontEnd::change(const Item &item, int step) {
         if (_roster && !_roster->drivers().empty()) {
             _roster->setCurrent((_roster->current() + step + int(_roster->drivers().size())) %
                                 int(_roster->drivers().size()));
-            _roster->save();
+            log::warnIfFailed(_roster->save(), "the drivers aren't saved");
             _choice.professional = _roster->driver().professional;
             _driverChanged = true;
         } else

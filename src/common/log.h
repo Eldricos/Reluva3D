@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "common/types.h"
+
 #include <ctime>
 #include <filesystem>
 #include <memory>
@@ -34,6 +36,13 @@ int debugLevel();
 void debug(int level, const char *fmt, ...) RELUVA_PRINTF(2, 3);
 void warning(const char *fmt, ...) RELUVA_PRINTF(1, 2);
 ///@}
+
+/**
+ * A warning if `result` failed: `what` went wrong ("the settings aren't
+ * saved"), and its reason. For a failure the program goes on after, with
+ * nobody to return it to.
+ */
+void warnIfFailed(const Error &result, const char *what);
 
 } // namespace reluva::log
 

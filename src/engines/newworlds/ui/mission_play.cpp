@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
+#include "common/log.h"
 #include "engines/newworlds/ui/mission_ui.h"
 #include "common/maths.h"
 #include "engines/newworlds/ui/mission_surface.h"
@@ -232,14 +233,14 @@ void Mission::drawCombat() {
                 if (const CatEntry *e = a->find(kNames[i])) {
                     std::vector<uint8_t> data;
                     if (!a->read(*e, data))
-                        decodeTexture(data, _meteorSprites[i]);
+                        log::warnIfFailed(decodeTexture(data, _meteorSprites[i]), kNames[i]);
                     break;
                 }
         for (const auto &a : _archives)
             if (const CatEntry *e = a->find("lbp/txr/conc_rng.lbp")) {
                 std::vector<uint8_t> data;
                 if (!a->read(*e, data))
-                    decodeTexture(data, _shockRing);
+                    log::warnIfFailed(decodeTexture(data, _shockRing), "lbp/txr/conc_rng.lbp");
                 break;
             }
     }
@@ -336,7 +337,7 @@ void Mission::drawCombat() {
                 if (const CatEntry *e = a->find(std::string("lbp/txr/") + kLens[i] + ".lbp")) {
                     std::vector<uint8_t> data;
                     if (!a->read(*e, data))
-                        decodeTexture(data, _lensSprites[i]);
+                        log::warnIfFailed(decodeTexture(data, _lensSprites[i]), kLens[i]);
                     break;
                 }
     }
@@ -377,7 +378,7 @@ void Mission::drawCombat() {
                 if (const CatEntry *e = a->find(name)) {
                     std::vector<uint8_t> data;
                     if (!a->read(*e, data))
-                        decodeTexture(data, it->second);
+                        log::warnIfFailed(decodeTexture(data, it->second), name);
                     break;
                 }
         }

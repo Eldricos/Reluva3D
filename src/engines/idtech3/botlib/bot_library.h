@@ -490,6 +490,7 @@ private:
     static const T *state(const std::vector<std::unique_ptr<T>> &v, int handle) {
         return handle >= 1 && size_t(handle) <= v.size() ? v[size_t(handle) - 1].get() : nullptr;
     }
+    // As the original's: one for each client at the most, then 0.
     template<class T>
     static int alloc(std::vector<std::unique_ptr<T>> &v) {
         for (size_t i = 0; i < v.size(); ++i)
@@ -497,6 +498,8 @@ private:
                 v[i] = std::make_unique<T>();
                 return int(i) + 1;
             }
+        if (v.size() >= size_t(kMaxClients))
+            return 0;
         v.push_back(std::make_unique<T>());
         return int(v.size());
     }

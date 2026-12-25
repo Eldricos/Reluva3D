@@ -11,9 +11,11 @@
 #include "audio/midi.h"
 #include "audio/mixer.h"
 #include "audio/wav.h"
+#include "common/bytes.h"
 #include "common/fs.h"
 #include "common/maths.h"
 #include "common/net.h"
+#include "common/random.h"
 #include "common/stream.h"
 #include "common/types.h"
 #include "emulation/x86/a3d.h"
@@ -45,11 +47,15 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <deque>
 #include <filesystem>
 #include <fstream>
 #include <functional>
 #include <limits>
+#include <map>
 #include <memory>
+#include <random>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -3931,6 +3937,2388 @@ static void testDirectPlayMigration() {
           std::string(data.begin(), data.end()) == "still here");
 }
 
+// A DirectPlay object on a network the test plays, with datagrams an end
+// wouldn't send from as many addresses as it likes (the protocol is
+// docs/common/x86/dplay.md's), and a clock the test moves on.
+struct Strangers {
+    using Bytes = std::vector<uint8_t>;
+    // The datagrams' kinds, and the events'.
+    enum Kind : uint8_t { kSearch = 1, kFound, kJoin, kRefused, kWelcome, kReliable, kAck, kData, kBye, kKeepAlive };
+    enum Event : uint8_t {
+        kPlayer = 1,
+        kDestroy,
+        kJoinGroup,
+        kLeaveGroup,
+        kSession,
+        kMessage,
+        kSynced,
+        kName,
+        kMemberData,
+        kSubgroup,
+        kChat,
+        kPeer,
+        kPeerGone
+    };
+
+    // Fields, one after another.
+    struct Body {
+        Bytes b;
+        Body() = default;
+        explicit Body(uint8_t event) : b{event} {}
+        Body &u32(uint32_t v) {
+            for (int i = 0; i < 4; ++i)
+                b.push_back(uint8_t(v >> (8 * i)));
+            return *this;
+        }
+        Body &u8(uint8_t v) {
+            b.push_back(v);
+            return *this;
+        }
+        Body &text(size_t size, uint8_t letter = 'x') {
+            u32(uint32_t(size));
+            b.insert(b.end(), size, letter);
+            return *this;
+        }
+        Body &raw(const Bytes &more) {
+            b.insert(b.end(), more.begin(), more.end());
+            return *this;
+        }
+    };
+
+    // One of the others, by its address.
+    struct Stranger {
+        Strangers *all = nullptr;
+        net::Address address;
+        bool acknowledges = true;
+        bool resends = true;           // what isn't acknowledged, as settle() goes on
+        uint32_t link = 0;             // as it was welcomed
+        uint32_t next = 1;             // the number of its next event
+        uint32_t taken = 0;            // the last the end acknowledged
+        std::vector<Bytes> had;        // the events it was sent, in order
+        std::map<uint8_t, Bytes> last; // the last datagram of each kind, and how many
+        std::map<uint8_t, size_t> kinds;
+        std::map<uint32_t, Body> events; // those not acknowledged, by their numbers
+        uint32_t resent = 0xffffffff;    // the last acknowledged when they were sent again
+        size_t datagrams = 0;            // how many it was sent, and their bytes
+        size_t bytes = 0;
+
+        void send(uint8_t kind, const Bytes &body = {}) {
+            Bytes b = {'R', 'v', 'D', 'P', 1, kind};
+            b.insert(b.end(), body.begin(), body.end());
+            all->in.push_back({address, b});
+        }
+        void acknowledge(uint32_t upTo) { send(kAck, Body().u32(upTo).b); }
+        void acknowledge() { acknowledge(uint32_t(had.size())); }
+        // An event, numbered; `at` for one out of its turn.
+        void event(const Body &e, uint32_t at = 0) {
+            const uint32_t number = at ? at : next++;
+            send(kReliable, Body().u32(number).raw(e.b).b);
+            events[number] = e;
+        }
+        // The first of them again, if any more were acknowledged since; whether there were.
+        bool resend() {
+            events.erase(events.begin(), events.upper_bound(taken));
+            if (!resends || events.empty() || resent == taken)
+                return false;
+            resent = taken;
+            int n = 0;
+            for (auto e = events.begin(); e != events.end() && n < 100; ++e, ++n)
+                send(kReliable, Body().u32(e->first).raw(e->second.b).b);
+            return true;
+        }
+        uint32_t id(uint32_t n) const { return link << 16 | n; }
+        void make(uint32_t n, bool group, size_t name = 0, size_t data = 0) {
+            event(Body(kPlayer).u32(id(n)).u32(link).u8(group ? 1 : 0).text(name).text(0).text(data));
+        }
+        // A message of its first player's.
+        void message(uint32_t to, size_t size, bool guaranteed) {
+            const Body m = Body().u32(id(1)).u32(to).text(size);
+            if (guaranteed)
+                event(Body(kMessage).raw(m.b));
+            else
+                send(kData, m.b);
+        }
+        size_t count(uint8_t event) const {
+            return size_t(std::count_if(had.begin(), had.end(), [&](const Bytes &e) { return e[0] == event; }));
+        }
+    };
+
+    class Socket : public net::UdpSocket {
+    public:
+        explicit Socket(Strangers &a) : _all(a) {}
+        uint16_t port() const override { return x86::kDirectPlayPort; }
+        bool send(const net::Address &to, const Bytes &b) override {
+            _all.sent(_all.of(to), b);
+            return true;
+        }
+        bool receive(net::Address &from, Bytes &b) override {
+            if (_all.in.empty())
+                return false;
+            from = _all.in.front().first;
+            b = std::move(_all.in.front().second);
+            _all.in.pop_front();
+            return true;
+        }
+
+    private:
+        Strangers &_all;
+    };
+
+    PlaySide side{net::LoopbackNetwork::create()};
+    std::map<net::Address, Stranger> strangers;
+    std::deque<std::pair<net::Address, Bytes>> in; // on its way to the end
+    uint64_t now = 1000000000;                     // in microseconds
+    uint64_t perCall = 0;                          // how far it moves each time the end looks
+    Bytes instance;                                // of the session hosted
+    uint32_t player = 0;                           // the end's own
+    std::function<void()> waiting;                 // what happens while the end waits, 5 ms at a time
+    uint32_t buffer = 0;                           // the message last read
+    uint32_t size = 0;
+    uint32_t from = 0; // who sent it; 0: the system
+
+    Strangers() {
+        side.directPlay.network.open = [this](uint16_t) { return std::make_unique<Socket>(*this); };
+        side.directPlay.clock = [this] { return (now += perCall) / 1000; };
+        side.directPlay.waiting = [this] {
+            now += 5000;
+            if (waiting)
+                waiting();
+        };
+        CHECK(side.connect() == 1);
+        buffer = side.mem(4096);
+    }
+    // Hosts a session, with a player; `maxPlayers` 0 for no limit.
+    void host(uint32_t maxPlayers = 0, uint32_t flags = 0) {
+        const uint32_t desc = side.sessionDesc("Bespin", flags);
+        side.cpu.write32(desc + 0x28, maxPlayers);
+        CHECK(side.call(24, {desc, 2}) == 0); // Open
+        player = side.createPlayer("Kyle");
+        const uint32_t at = side.buffer(256);
+        CHECK(side.call(22, {at, side.sizeAt}) == 0); // GetSessionDesc
+        instance.clear();
+        for (uint32_t i = 0; i < 16; ++i)
+            instance.push_back(side.cpu.read8(at + 8 + i));
+    }
+    Stranger &of(const net::Address &a) {
+        Stranger &s = strangers[a];
+        s.all = this;
+        s.address = a;
+        return s;
+    }
+    Stranger &of(uint32_t ip, uint32_t port) { return of(net::Address{ip, uint16_t(port)}); }
+    void sent(Stranger &s, const Bytes &b) {
+        ++s.datagrams;
+        s.bytes += b.size();
+        s.last[b[5]] = b;
+        ++s.kinds[b[5]];
+        if (b[5] == kWelcome)
+            s.link = readLE32(b.data() + 10);
+        if (b[5] == kAck)
+            s.taken = readLE32(b.data() + 6);
+        if (b[5] == kReliable) {
+            if (readLE32(b.data() + 6) == s.had.size() + 1)
+                s.had.emplace_back(b.begin() + 10, b.end());
+            if (s.acknowledges)
+                s.acknowledge();
+        }
+    }
+    // The nth of the others, 32 to an IP if none is named, asks to join.
+    Stranger &join(uint32_t n, bool acknowledges = true, uint32_t ip = 0) {
+        const net::Address a = {ip ? ip : 0x0a000001u + n / 32, uint16_t(2000 + n)};
+        strangers.erase(a);
+        Stranger &s = of(a);
+        s.acknowledges = acknowledges;
+        s.send(kJoin, Body().raw(instance).u32(0).u32(1).b); // no password, and the join's number
+        return s;
+    }
+    void update(int times = 1, uint64_t ms = 20) {
+        for (int i = 0; i < times; ++i) {
+            now += ms * 1000;
+            side.directPlay.update();
+        }
+    }
+    // Till all that's on its way, and the answers to it, have come, and
+    // what's sent again gets no further.
+    void settle() {
+        for (bool more = true; more;) {
+            update();
+            more = !in.empty();
+            for (auto &[address, s] : strangers)
+                more = (in.size() < 1000 && s.resend()) || more;
+        }
+    }
+    uint32_t waits(uint32_t to = 0) { // the messages waiting for a player, its own if none is named
+        const uint32_t at = side.mem(4);
+        CHECK(side.call(17, {to ? to : player, at}) == 0); // GetMessageCount
+        const uint32_t n = side.cpu.read32(at);
+        side.process.memory().free(at);
+        return n;
+    }
+    bool read(bool peek = false) {
+        const uint32_t at = side.mem(12);
+        side.cpu.write32(at + 8, 4096);
+        const bool any = side.call(25, {at, at + 4, peek ? 9u : 1u, buffer, at + 8}) == 0; // Receive
+        if (any) {
+            size = side.cpu.read32(at + 8);
+            from = side.cpu.read32(at);
+        }
+        side.process.memory().free(at);
+        return any;
+    }
+    // The next message is the system's of `type`, for the player or group `id`.
+    bool system(uint32_t type, uint32_t id = 0) {
+        return read() && from == 0 && side.cpu.read32(buffer) == type && (!id || side.cpu.read32(buffer + 8) == id);
+    }
+    int readAll() {
+        int n = 0;
+        while (read())
+            ++n;
+        return n;
+    }
+};
+
+// What a stranger sends that an end wouldn't is passed over, and what
+// follows it is taken: names and data too long, players and groups that
+// aren't its own or aren't there, events ahead of their turn.
+static void testDirectPlayStrangers() {
+    using S = Strangers;
+    S host;
+    host.host();
+    CHECK(host.side.call(6, {host.side.mem(4), 0, 0, host.side.mem(4096), 1301, 0}) == 0x887700e6u); // DPERR_SENDTOOBIG
+    const uint32_t groupAt = host.side.mem(4);
+    CHECK(host.side.call(5, {groupAt, 0, 0, 0, 0}) == 0); // CreateGroup
+    const uint32_t group = host.side.cpu.read32(groupAt);
+    S::Stranger &s = host.join(0);
+    S::Stranger &other = host.join(1);
+    host.settle();
+    CHECK(s.link == 2 && other.link == 3);
+    s.resends = false;
+
+    // A name or data too long, and an event too large for any.
+    s.make(1, false, 60000, 0);
+    s.make(1, false, 257, 0);
+    s.make(1, false, 4, 1301);
+    host.settle();
+    CHECK(host.waits() == 0 && s.taken == 3);
+    s.make(1, false, 256, 1300);
+    host.settle();
+    CHECK(host.system(3, s.id(1))); // DPSYS_CREATEPLAYERORGROUP
+    s.event(S::Body(S::kName).u32(s.id(1)).text(4).text(257));
+    s.event(S::Body(S::kMemberData).u32(s.id(1)).text(1301));
+    for (const size_t size : {size_t(60000), size_t(1301), size_t(1300)}) {
+        s.message(host.player, size, false);
+        s.message(host.player, size, true);
+    }
+    host.settle();
+    CHECK(host.read() && host.size == 1300 && host.read() && host.size == 1300 && !host.read());
+
+    // An event with more to it than any has.
+    s.event(S::Body(S::kDestroy).u32(s.id(1)).raw(S::Bytes(3000)));
+    // A player that's the host's, another's or already there.
+    const size_t before = other.had.size();
+    const auto player = [](uint32_t id, uint32_t link) {
+        return S::Body(S::kPlayer).u32(id).u32(link).u8(0).text(1).text(0).text(0);
+    };
+    s.event(player(1 << 16 | 9, 1));
+    s.event(player(other.id(9), other.link));
+    s.event(player(other.id(9), s.link));
+    s.event(player(s.id(1), s.link));
+    // No group has a player there isn't, nor is a player a group, nor a
+    // group in itself.
+    s.event(S::Body(S::kJoinGroup).u32(group).u32(s.id(2)));
+    s.event(S::Body(S::kJoinGroup).u32(s.id(1)).u32(s.id(1)));
+    s.event(S::Body(S::kJoinGroup).u32(host.player).u32(s.id(1)));
+    s.event(S::Body(S::kJoinGroup).u32(group).u32(group));
+    s.event(S::Body(S::kSubgroup).u32(group).u32(s.id(1)).u8(1));
+    s.event(S::Body(S::kSubgroup).u32(s.id(1)).u32(group).u8(1));
+    s.event(S::Body(S::kSubgroup).u32(group).u32(group).u8(1));
+    host.settle();
+    CHECK(host.waits() == 0 && other.had.size() == before);
+    s.make(2, false);
+    s.event(S::Body(S::kJoinGroup).u32(group).u32(s.id(2)));
+    host.settle();
+    CHECK(host.readAll() == 2 && other.had.size() == before + 2);
+    // Nor does it speak for another's player, or change it.
+    other.make(1, false);
+    host.settle();
+    CHECK(host.readAll() == 1);
+    const size_t unchanged = other.had.size();
+    const S::Body said = S::Body().u32(other.id(1)).u32(host.player).text(4);
+    s.send(S::kData, said.b);
+    s.event(S::Body(S::kMessage).raw(said.b));
+    s.event(S::Body(S::kChat).raw(said.b));
+    s.event(S::Body(S::kName).u32(other.id(1)).text(4).text(0));
+    s.event(S::Body(S::kMemberData).u32(other.id(1)).text(4));
+    s.event(S::Body(S::kDestroy).u32(other.id(1)));
+    host.settle();
+    CHECK(host.waits() == 0 && other.had.size() == unchanged && s.taken + 1 == s.next);
+
+    // Ahead of their turn: some are kept, and the others taken when sent
+    // again; and as many are kept the next time, though each came twice.
+    for (int round = 0; round < 3; ++round) {
+        const uint32_t first = s.next;
+        const uint32_t last = first + 2999;
+        const S::Body m = S::Body(S::kMessage).u32(s.id(1)).u32(host.player).text(1300);
+        for (uint32_t n = first + 1; n <= last; ++n) {
+            s.event(m, n);
+            s.event(m, n);
+            s.event(m, std::max(n, 3001u) - 3000); // which has been taken
+        }
+        host.settle();
+        CHECK(s.taken == first - 1 && host.waits() == 0);
+        s.event(m, first);
+        host.settle();
+        CHECK(s.taken >= first + 2000 && s.taken < last);
+        for (uint32_t n = s.taken + 1; n <= last; ++n)
+            s.event(m, n);
+        s.next = last + 1;
+        host.settle();
+        CHECK(s.taken == last && host.readAll() == 3000);
+    }
+    // And so many on all the links together.
+    std::vector<S::Stranger *> many;
+    for (uint32_t n = 2; n < 42; ++n)
+        many.push_back(&host.join(n));
+    host.settle();
+    for (S::Stranger *each : many)
+        each->resends = false;
+    const auto events = [&](uint32_t from, uint32_t to) {
+        for (S::Stranger *each : many)
+            for (uint32_t n = from; n <= to; ++n)
+                each->event(S::Body(S::kDestroy).text(1300), n);
+        host.settle();
+    };
+    events(2, 100);
+    // But whoever has the most of them makes way for others with less: one
+    // that loses the first of 40, and one of 150 small ones.
+    for (uint32_t n = 1; n <= 40; ++n)
+        s.event(S::Body(S::kDestroy).text(1300), s.next + n);
+    other.resends = false;
+    for (uint32_t n = 1; n <= 150; ++n)
+        other.event(S::Body(S::kDestroy), other.next + n);
+    host.settle();
+    const uint32_t lost = s.next;
+    const uint32_t lostSmall = other.next;
+    s.event(S::Body(S::kDestroy), lost);
+    other.event(S::Body(S::kDestroy), lostSmall);
+    host.settle();
+    CHECK(s.taken == lost + 40 && other.taken == lostSmall + 150);
+    // Of the others' about as many of each are left, the first of them.
+    events(2, 100);
+    events(1, 1);
+    uint32_t taken = 0;
+    uint32_t least = 100;
+    for (const S::Stranger *each : many) {
+        taken += each->taken;
+        least = std::min(least, each->taken);
+    }
+    CHECK(taken > 1500 && taken < 2500 && least > 40);
+    // The one with the most doesn't give up one for a later one of its own.
+    events(1, 99);
+    CHECK(many.back()->taken == 99);
+    events(1, 101);
+    CHECK(many.back()->taken == 101);
+}
+
+// Who joins: an address that hasn't answered is sent next to nothing and
+// takes nobody's place; one that has is sent the whole session, no more at
+// once than it takes in.
+static void testDirectPlayJoins() {
+    using S = Strangers;
+    S host;
+    host.host();
+    S::Stranger &sound = host.join(0);
+    host.settle();
+    CHECK(sound.count(S::kSynced) == 1);
+
+    // An address that's made up: a welcome, one small event, a few times,
+    // and no more, whatever is made of it; and nobody hears of it.
+    const size_t heard = sound.had.size();
+    S::Stranger *forged = &host.join(1, false);
+    host.update();
+    forged->make(1, false);
+    forged->message(host.player, 4, false);
+    host.update();
+    CHECK(host.side.send(host.player, 0, "all") == 0 && host.side.send(host.player, 0, "all", 1) == 0);
+    host.update(400);
+    CHECK(forged->had.size() == 1 && !forged->last.count(S::kData) && !forged->last.count(S::kKeepAlive));
+    CHECK(forged->kinds[S::kReliable] >= 8 && forged->bytes < 700); // each half second, as others are lost
+    CHECK(host.waits() == 0 && sound.had.size() == heard);
+    forged->acknowledge(1); // after five seconds it's too late
+    host.settle();
+    CHECK(forged->had.size() == 1 && sound.had.size() == heard);
+    // With an answer, it's told of the session as it is by then.
+    forged = &host.join(1, false);
+    host.update();
+    const uint32_t desc = host.side.sessionDesc("Tatooine");
+    host.side.cpu.write32(desc + 0x28, 0);
+    CHECK(host.side.call(31, {desc}) == 0); // SetSessionDesc
+    host.update();
+    CHECK(forged->had.size() == 1);
+    forged->acknowledge(5); // more than it was sent
+    host.update();
+    CHECK(forged->had.size() == 1);
+    // The same join once more, its welcome lost: that again; and then
+    // nothing, once it has answered.
+    const uint32_t number = forged->link;
+    const auto again = [&](uint32_t nonce) {
+        forged->send(S::kJoin, S::Body().raw(host.instance).u32(0).u32(nonce).b);
+        host.update();
+    };
+    again(1);
+    CHECK(forged->kinds[S::kWelcome] == 2 && forged->link == number);
+    again(2); // another join of its
+    CHECK(forged->kinds[S::kWelcome] == 3 && forged->link == number + 1);
+    forged->acknowledge(1);
+    forged->acknowledges = true;
+    host.settle();
+    CHECK(forged->count(S::kSession) == 1 && forged->had[1].back() == 'e' && forged->count(S::kPeer) == 3);
+    CHECK(sound.count(S::kPeer) == 3 && forged->count(S::kSynced) == 1);
+    const size_t had = forged->had.size();
+    again(2);
+    host.settle();
+    CHECK(forged->kinds[S::kWelcome] == 3 && forged->had.size() == had && sound.count(S::kPeer) == 3);
+
+    // Megabytes of players and groups, all of which reach one who joins,
+    // and only so much at once.
+    for (uint32_t n = 1; n <= 600; ++n)
+        sound.make(n, n > 500, 256, 1300);
+    for (uint32_t n = 501; n <= 600; ++n)
+        for (uint32_t m = 1; m <= 10; ++m)
+            sound.event(S::Body(S::kJoinGroup).u32(sound.id(n)).u32(sound.id(m)));
+    sound.event(S::Body(S::kSubgroup).u32(sound.id(501)).u32(sound.id(502)).u8(1));
+    host.settle();
+    host.join(3, false);
+    S::Stranger &late = host.join(2, false);
+    host.update();
+    late.acknowledge();
+    host.update();
+    CHECK(late.bytes > 100000 && late.bytes < 200000);
+    const size_t datagrams = late.datagrams;
+    host.update(150);
+    CHECK(late.datagrams > datagrams && late.datagrams < datagrams + 60); // a few again, less and less often
+    // What changes meanwhile it hears of too.
+    sound.event(S::Body(S::kDestroy).u32(sound.id(1)));
+    sound.event(S::Body(S::kDestroy).u32(sound.id(500)));
+    sound.make(601, false);
+    late.acknowledges = true;
+    late.acknowledge();
+    host.settle();
+    const auto told = [&](uint32_t n) {
+        return std::count_if(late.had.begin(), late.had.end(), [&](const S::Bytes &e) {
+            return e[0] == S::kPlayer && readLE32(e.data() + 1) == sound.id(n);
+        });
+    };
+    CHECK(told(1) == 1 && told(500) == 0 && told(601) > 0);
+    CHECK(late.count(S::kPlayer) == 602 && late.count(S::kPeer) == 4); // its own number twice, and two others'
+    CHECK(late.count(S::kJoinGroup) == 900 && late.count(S::kSubgroup) == 1 && late.count(S::kDestroy) == 2);
+    CHECK(late.count(S::kSynced) == 1 && late.had.back()[0] == S::kSynced);
+    // It reaches one who joins while others change what they have faster
+    // than it can acknowledge.
+    std::vector<S::Stranger *> restless;
+    for (uint32_t n = 10; n < 16; ++n) {
+        restless.push_back(&host.join(n));
+        host.settle();
+        restless.back()->make(1, true);
+    }
+    host.settle();
+    S::Stranger &busy = host.join(4, false);
+    host.update();
+    busy.acknowledge(1);
+    for (int i = 0; i < 200 && !busy.count(S::kSynced); ++i) {
+        const uint32_t before = uint32_t(busy.had.size());
+        for (S::Stranger *each : restless) {
+            for (int n = 0; n < 200; ++n)
+                each->event(S::Body(S::kName).u32(each->id(1)).text(4).text(0));
+            each->resent = 0;
+            each->resend();
+        }
+        host.update();
+        busy.acknowledge(before);
+    }
+    CHECK(busy.count(S::kSynced) == 1 && busy.count(S::kPlayer) == 606 && busy.count(S::kName) > 1000);
+
+    // So many of one IP, and in all: one more waits, for as long as it goes
+    // on answering, till another leaves.
+    S crowd;
+    crowd.host();
+    const uint32_t ip = 0x0b000001;
+    for (uint32_t n = 100; n < 164; ++n)
+        crowd.join(n, true, ip);
+    crowd.settle();
+    S::Stranger &waits = crowd.join(164, true, ip);
+    S::Stranger &elsewhere = crowd.join(0);
+    crowd.settle();
+    CHECK(waits.link && waits.had.size() == 1 && elsewhere.count(S::kSynced) == 1);
+    crowd.update(500);
+    CHECK(waits.had.size() == 1);
+    crowd.of(ip, 2100).send(S::kBye);
+    crowd.update(50);
+    crowd.settle();
+    CHECK(waits.count(S::kSynced) == 1);
+    for (uint32_t n = 200; n < 391; ++n)
+        crowd.join(n);
+    crowd.settle();
+    // Each hears of itself, first, and once of all there are.
+    for (const uint32_t n : {200u, 390u}) {
+        const S::Stranger &one = crowd.of(0x0a000001u + n / 32, 2000 + n);
+        CHECK(one.count(S::kSynced) == 1 && one.count(S::kPeer) == 1 + 256);
+    }
+    S::Stranger &last = crowd.join(400);
+    crowd.settle();
+    CHECK(last.link && last.had.size() == 1);
+    elsewhere.send(S::kBye);
+    crowd.update(50);
+    crowd.settle();
+    CHECK(last.count(S::kSynced) == 1);
+}
+
+// Joins from addresses that are made up, thousands before one who joins has
+// time to answer: it gets in all the same, and they're soon forgotten.
+static void testDirectPlayForgedJoins() {
+    using S = Strangers;
+    S host;
+    host.host();
+    uint32_t n = 0;
+    const auto forge = [&](uint32_t many) {
+        for (uint32_t i = 0; i < many; ++i, ++n)
+            host.join(1 + n % 60000, false, 0x20000000 + n);
+        host.update();
+    };
+    const auto sent = [&](const std::function<void()> &during) { // how many datagrams
+        const size_t before = host.side.directPlay.traffic().sent;
+        during();
+        return host.side.directPlay.traffic().sent - before;
+    };
+    for (int i = 0; i < 25; ++i)
+        forge(300);
+    S::Stranger &sound = host.join(0, false);
+    for (int i = 0; i < 13; ++i) // a quarter second's
+        forge(300);
+    CHECK(sound.had.size() == 1);
+    sound.acknowledges = true;
+    sound.acknowledge();
+    host.settle();
+    CHECK(sound.count(S::kSynced) == 1);
+    // They're soon forgotten, and however many there are, only so many
+    // are asked again in a second.
+    host.update(1, 5100);
+    CHECK(sent([&] { host.update(); }) < 10);
+    for (int i = 0; i < 4; ++i)
+        forge(300);
+    host.update(1, 500);
+    const size_t again = sent([&] { host.update(200); });
+    CHECK(again > 1000 && again < 2600);
+    // And one IP is sent only so much in a second.
+    host.now = (host.now / 1000000 + 1) * 1000000;
+    for (uint32_t i = 0; i < 1000; ++i)
+        host.join(i, false, 0x0c000001);
+    host.settle();
+    size_t bytes = 0;
+    for (uint32_t i = 0; i < 1000; ++i)
+        bytes += host.of(0x0c000001, 2000 + i).bytes;
+    CHECK(bytes > 14000 && bytes <= 16384);
+    // And only so many are kept: a goodbye goes to each.
+    for (int i = 0; i < 60; ++i)
+        forge(300);
+    CHECK(sound.count(S::kPeer) == 2 && host.waits() == 0);
+    const auto close = [&] { CHECK(host.side.call(4, {}) == 0); }; // Close
+    const size_t kept = sent(close);
+    CHECK(kept > 4000 && kept < 8300);
+    host.host();
+    CHECK(sent(close) == 0); // none of them in the next session
+
+    // One who joins a host by migration, which has the port they know from
+    // then on, is asked again from there too.
+    const auto network = net::LoopbackNetwork::create();
+    PlaySide leaves(network);
+    PlaySide hosts(network);
+    uint64_t now = 100000;
+    const auto pump = [&] {
+        now += 5;
+        leaves.directPlay.update();
+        hosts.directPlay.update();
+    };
+    for (PlaySide *side : {&leaves, &hosts}) {
+        side->directPlay.clock = [&] { return now; };
+        side->directPlay.waiting = pump;
+        CHECK(side->connect() == 1);
+    }
+    CHECK(leaves.call(24, {leaves.sessionDesc("Hoth", 4), 2}) == 0); // DPSESSION_MIGRATEHOST
+    hosts.join(pump);
+    CHECK(leaves.call(4, {}) == 0);
+    pump();
+    const uint32_t at = hosts.buffer(256);
+    CHECK(hosts.call(22, {at, hosts.sizeAt}) == 0); // GetSessionDesc
+    S::Body join;
+    join.raw({'R', 'v', 'D', 'P', 1, S::kJoin});
+    for (uint32_t i = 0; i < 16; ++i)
+        join.u8(hosts.cpu.read8(at + 8 + i));
+    const auto socket = network->open(0);
+    socket->send(net::Address::broadcast(x86::kDirectPlayPort), join.u32(0).u32(1).b);
+    for (int asked = 0; asked < 2; ++asked) {
+        pump();
+        net::Address from;
+        S::Bytes last;
+        while (socket->receive(from, last)) {}
+        CHECK(from.port == x86::kDirectPlayPort && last.size() > 6 && last[5] == S::kReliable);
+        now += 500;
+    }
+    // And let in, it hears all from there.
+    const net::Address port = net::Address::broadcast(x86::kDirectPlayPort);
+    socket->send(port, S::Body().raw({'R', 'v', 'D', 'P', 1, S::kAck}).u32(1).b);
+    socket->send(port, S::Body().raw({'R', 'v', 'D', 'P', 1, S::kReliable}).u32(1).u8(S::kDestroy).u32(0).b);
+    std::set<uint8_t> kinds;
+    for (int i = 0; i < 600; ++i) {
+        pump();
+        net::Address from;
+        S::Bytes b;
+        while (socket->receive(from, b)) {
+            CHECK(from.port == x86::kDirectPlayPort);
+            kinds.insert(b[5]);
+            if (b[5] == S::kReliable)
+                socket->send(port, S::Body().raw({'R', 'v', 'D', 'P', 1, S::kAck}).u32(readLE32(b.data() + 6)).b);
+        }
+    }
+    CHECK(kinds.count(S::kReliable) && kinds.count(S::kAck) && kinds.count(S::kKeepAlive));
+}
+
+// What one may make: players up to the session's most, players and groups
+// and memberships up to so many in all, with a few left for others.
+static void testDirectPlayLimits() {
+    using S = Strangers;
+    S host;
+    host.host(3);
+    const uint32_t id = host.side.mem(4);
+    const auto create = [&] { return host.side.call(6, {id, 0, 0, 0, 0, 0}); }; // CreatePlayer
+    S::Stranger *one = &host.join(0);
+    S::Stranger *two = &host.join(1);
+    host.settle();
+    for (uint32_t n = 1; n <= 3; ++n)
+        one->make(n, false);
+    one->make(4, true); // a group isn't a player
+    host.settle();
+    CHECK(two->count(S::kPlayer) == 4 && one->count(S::kDestroy) == 1); // it's told its third has gone
+    CHECK(one->had.back() == S::Body(S::kDestroy).u32(one->id(3)).b);
+    CHECK(create() == 0x88770028u); // DPERR_CANTADDPLAYER
+    one->event(S::Body(S::kDestroy).u32(one->id(1)));
+    host.settle();
+    CHECK(create() == 0 && create() == 0x88770028u);
+
+    // Without a most, one that takes all there is leaves others a few.
+    S large;
+    large.host();
+    one = &large.join(0);
+    two = &large.join(1);
+    large.settle();
+    for (uint32_t n = 1; n <= 3000; ++n)
+        one->make(n, true);
+    large.settle();
+    const size_t made = two->count(S::kPlayer);
+    CHECK(made > 2000 && made < 2100 && one->count(S::kDestroy) == 3001 - made);
+    for (uint32_t n = 1; n <= 10; ++n)
+        two->make(n, false);
+    large.settle();
+    const size_t more = one->count(S::kPlayer) - 1;
+    CHECK(more > 0 && more < 10);
+    const auto createLarge = [&] { return large.side.call(6, {large.buffer, 0, 0, 0, 0, 0}); };
+    CHECK(createLarge() == 0);
+    int players = 1;
+    while (players < 10 && createLarge() == 0)
+        ++players;
+    CHECK(players < 10 && createLarge() == 0x88770028u);
+    // Memberships likewise, whoever's player it is: those another makes for
+    // it take none of its own. Those of a group that goes are given back.
+    for (uint32_t g = 101; g <= 104; ++g)
+        one->event(S::Body(S::kJoinGroup).u32(one->id(g)).u32(two->id(1)));
+    large.settle();
+    const size_t before = two->had.size();
+    for (uint32_t g = 1; g <= 100; ++g)
+        for (uint32_t n = 1; n <= 100; ++n)
+            one->event(S::Body(S::kSubgroup).u32(one->id(g)).u32(one->id(n)).u8(1));
+    large.settle();
+    const size_t memberships = two->had.size() - before;
+    CHECK(memberships > 4000 && memberships < 4200);
+    const auto join = [&](uint32_t g) {
+        two->event(S::Body(S::kJoinGroup).u32(one->id(g)).u32(two->id(1)));
+        large.settle();
+        return one->had.back() == S::Body(S::kJoinGroup).u32(one->id(g)).u32(two->id(1)).b;
+    };
+    CHECK(join(1) && join(2));
+    for (uint32_t g = 3; g < 20; ++g)
+        join(g);
+    CHECK(!join(20));
+    // This end's own likewise, which its call answers.
+    const auto enter = [&](uint32_t g) { return large.side.call(3, {one->id(g), large.player}); }; // AddPlayerToGroup
+    uint32_t entered = 0;
+    while (entered < 10 && enter(30 + entered) == 0)
+        ++entered;
+    CHECK(entered > 0 && entered < 10 && enter(30 + entered) == 0x88770028u);
+    // One that puts another's player into its groups gets the room back, not the other.
+    one->event(S::Body(S::kDestroy).u32(one->id(101)));
+    CHECK(!join(20));
+    one->event(S::Body(S::kDestroy).u32(one->id(20)));
+    CHECK(join(21));
+    // And when the session is left.
+    CHECK(large.side.call(4, {}) == 0); // Close
+    large.host(3);
+    one = &large.join(0);
+    two = &large.join(1);
+    large.settle();
+    for (size_t round = 1; round <= 30; ++round) {
+        for (uint32_t n = 1; n <= 20; ++n)
+            one->make(n, true);
+        for (uint32_t g = 1; g <= 20; ++g)
+            for (uint32_t n = 1; n <= 20; ++n)
+                one->event(S::Body(S::kSubgroup).u32(one->id(g)).u32(one->id(n)).u8(1));
+        large.settle();
+        CHECK(two->count(S::kSubgroup) == 380 * round); // none in itself
+        for (uint32_t n = 1; n <= 20 && round < 30; ++n)
+            one->event(S::Body(S::kDestroy).u32(one->id(n)));
+    }
+
+    // Nor do players who come and go use them up.
+    bool every = true;
+    for (int n = 0; n < 5000; ++n)
+        every = every && large.side.call(3, {one->id(1), large.player}) == 0 && // AddPlayerToGroup
+                large.side.call(7, {one->id(1), large.player}) == 0;            // DeletePlayerFromGroup
+    CHECK(every);
+
+    // This end's ids come round again too, past those in use.
+    uint32_t last = 0;
+    bool own = true;
+    for (int n = 0; n < 65540; ++n) {
+        CHECK(host.side.call(5, {id, 0, 0, 0, 0}) == 0); // CreateGroup
+        last = host.side.cpu.read32(id);
+        own = own && last >> 16 == 1 && (last & 0xffff) && last != host.player;
+        CHECK(host.side.call(8, {last}) == 0); // DestroyGroup
+    }
+    CHECK(own && (last & 0xffff) < 100);
+}
+
+// The messages the program leaves waiting: of the others' not guaranteed,
+// the most of whoever sent the most are lost; the guaranteed, and word of
+// players made and gone, wait to be sent again; and one that reads nothing
+// for good loses them in the end, but not its session.
+static void testDirectPlayQueue() {
+    using S = Strangers;
+    S host;
+    host.host();
+    S::Stranger *floods = &host.join(0);
+    S::Stranger *other = &host.join(1);
+    host.settle();
+    floods->make(1, false);
+    other->make(1, false);
+    host.settle();
+    CHECK(host.readAll() == 2);
+    floods->message(host.player, 6, true);
+    for (int n = 0; n < 8000; ++n) {
+        other->message(host.player, 5, false);
+        floods->message(host.player, 1300, false);
+    }
+    floods->message(host.player, 7, false);
+    host.settle();
+    CHECK(host.read() && host.size == 6);
+    int others = 0;
+    int left = 0;
+    while (host.read())
+        ++(host.size == 5 ? others : left);
+    CHECK(others == 8000 && left > 0 && left < 4000 && host.size == 7);
+    // Of many that send much, more than one's go at once, as all that wait
+    // are gone through for it.
+    S crowd;
+    crowd.host();
+    std::vector<S::Stranger *> many;
+    for (uint32_t n = 0; n < 64; ++n) {
+        many.push_back(&crowd.join(n));
+        crowd.settle();
+        many[n]->make(1, false);
+    }
+    crowd.settle();
+    crowd.readAll();
+    uint32_t waited = 0;
+    uint32_t went = 0;
+    for (int n = 0; n < 100 && !went; ++n) {
+        for (S::Stranger *each : many)
+            each->message(crowd.player, 1300, false);
+        crowd.settle();
+        const uint32_t now = crowd.waits();
+        went = now < waited + 64 ? waited + 64 - now : 0;
+        waited = now;
+    }
+    CHECK(went > 200 && went < 500);
+
+    // As many guaranteed as there's room for (changes of a player's data,
+    // the system's messages), and more. The other's still come.
+    const auto data = [&](S::Stranger &s, uint8_t letter) {
+        s.event(S::Body(S::kMemberData).u32(s.id(1)).text(1300, letter));
+    };
+    const auto fill = [&](S &all, S::Stranger &s, bool chats = false) {
+        const uint32_t first = s.next;
+        while (s.taken + 1 == s.next && s.next < first + 15000) {
+            for (int n = 0; n < 50; ++n) {
+                if (chats)
+                    s.event(S::Body(S::kChat).u32(s.id(1)).u32(0).text(1300));
+                else
+                    data(s, uint8_t('a' + n % 10));
+            }
+            all.settle();
+        }
+        CHECK(s.next > first + 7000 && s.next < first + 13000);
+    };
+    fill(host, *floods);
+    const uint32_t taken = floods->taken;
+    other->message(host.player, 1300, false);
+    other->message(host.player, 1300, true);
+    other->event(S::Body(S::kDestroy).u32(other->id(1)));
+    host.update();
+    other->send(S::kBye);
+    host.update(100);
+    CHECK(floods->taken == taken); // not acknowledged, so it comes again
+    CHECK(other->taken + 1 == other->next);
+    int system = 0;
+    int messages = 0;
+    bool gone = false;
+    bool inOrder = true;
+    while (host.read()) {
+        if (host.from) {
+            ++messages;
+        } else if (host.side.cpu.read32(host.buffer) == 5) {
+            gone = true;
+        } else {
+            inOrder = inOrder && host.side.cpu.read8(host.buffer + 20) == uint8_t('a' + system % 50 % 10);
+            ++system;
+        }
+    }
+    CHECK(messages == 2 && gone && inOrder);
+    CHECK(floods->taken + 1 == floods->next && system == int(floods->next) - 3); // all but the first two
+
+    // One that has no more room for what comes sends without waiting, or
+    // ends that all send much at once would wait for each other; but so
+    // much and no more.
+    fill(host, *floods);
+    other = &host.join(2);
+    S::Stranger &third = host.join(3);
+    host.settle();
+    other->make(1, false);
+    third.make(1, false);
+    host.settle();
+    other->acknowledges = false;
+    const uint32_t large = host.side.mem(1300);
+    const auto sentTillItWaits = [&] {
+        bool waits = false;
+        host.waiting = [&] {
+            waits = true;
+            other->acknowledge();
+        };
+        int sent = 0;
+        for (; sent < 20000 && !waits; ++sent) {
+            CHECK(host.side.call(26, {host.player, other->id(1), 1, large, 1300}) == 0); // Send
+            if (sent == 7000) {
+                third.message(other->id(1), 4, true); // which it leaves room for
+                host.update();
+                CHECK(third.taken + 1 == third.next);
+            }
+        }
+        host.waiting = {};
+        other->acknowledges = true;
+        other->acknowledge();
+        host.settle();
+        other->acknowledges = false;
+        return sent;
+    };
+    const int most = sentTillItWaits();
+    CHECK(most > 8000 && most < 10000 && other->count(S::kMessage) == size_t(most) + 1);
+    host.readAll();
+    const int asEver = sentTillItWaits();
+    CHECK(asEver > 500 && asEver < 600);
+    other->send(S::kBye);
+    third.send(S::kBye);
+    host.settle();
+    host.readAll();
+
+    // One that reads nothing any more, but looks: they're taken again after
+    // a while.
+    S::Stranger &quiet = host.join(4);
+    host.settle();
+    quiet.make(1, false);
+    host.settle();
+    CHECK(host.readAll() == 1);
+    fill(host, *floods, true);
+    const uint32_t stopped = floods->taken;
+    host.update(300);
+    CHECK(floods->taken == stopped && host.read(true));
+    host.update(100);
+    CHECK(floods->taken + 1 == floods->next);
+    data(*floods, 'z');
+    host.settle();
+    CHECK(floods->taken + 1 == floods->next);
+    const uint32_t held = host.waits();
+    data(*floods, 'z');
+    host.settle();
+    CHECK(host.waits() == held);
+    // Not another's, for which the flood's make way.
+    for (int n = 0; n < 100; ++n)
+        quiet.message(host.player, 1299, true);
+    quiet.send(S::kBye);
+    host.settle();
+    CHECK(host.waits() < held);
+    int kept = 0;
+    while (host.read())
+        kept += host.from ? 1 : 0;
+    CHECK(kept == 100 && host.side.cpu.read32(host.buffer) == 5 &&
+          host.side.cpu.read32(host.buffer + 8) == quiet.id(1));
+    // And kept, once it reads again.
+    data(*floods, 'z');
+    host.settle();
+    CHECK(host.waits() == 1 && host.read());
+
+    // A player destroyed, or the session left, leaves room.
+    const uint32_t second = host.side.createPlayer("Jan");
+    const uint32_t bytes = host.side.mem(1300);
+    const auto toSelf = [&] {
+        for (int n = 0; n < 20000; ++n)
+            CHECK(host.side.call(26, {host.player, second, 1, bytes, 1300}) == 0); // Send
+        return host.waits(second);
+    };
+    const auto messagesTo = [&](S::Stranger &s, uint32_t to) {
+        while (s.taken + 1 == s.next) {
+            for (int n = 0; n < 50; ++n)
+                s.message(to, 1300, true);
+            host.settle();
+        }
+    };
+    messagesTo(*floods, second);
+    const uint32_t full = toSelf();
+    CHECK(full < 13000);
+    CHECK(host.side.call(9, {second}) == 0); // DestroyPlayer
+    host.update(2);
+    CHECK(floods->taken + 1 == floods->next && host.waits() == 0);
+    const auto looseWait = [&] {
+        const uint32_t before = host.waits();
+        for (int n = 0; n < 3000; ++n)
+            floods->message(host.player, 1300, false);
+        host.settle();
+        return host.waits() == before + 3000;
+    };
+    CHECK(looseWait());
+    fill(host, *floods);
+    CHECK(host.side.call(4, {}) == 0); // Close
+    host.now += 10000000;
+    host.host();
+    floods = &host.join(0);
+    host.settle();
+    CHECK(floods->link == 2);
+    floods->make(1, false);
+    CHECK(looseWait());
+    fill(host, *floods);
+    // One that leaves with no room for more: its player has gone all the same.
+    const uint32_t gonePlayer = floods->id(1);
+    floods->send(S::kBye);
+    host.settle();
+    host.readAll();
+    CHECK(host.from == 0 && host.side.cpu.read32(host.buffer) == 5 &&
+          host.side.cpu.read32(host.buffer + 8) == gonePlayer);
+}
+
+// Guaranteed messages to one slow to acknowledge them wait, the program's
+// own Send too; one that acknowledges none is lost, though it's heard
+// from; and what others send meanwhile isn't.
+static void testDirectPlaySlowLinks() {
+    using S = Strangers;
+    S host;
+    host.host();
+    S::Stranger *slow = &host.join(0);
+    host.settle();
+    slow->make(1, false);
+    host.settle();
+    CHECK(host.readAll() == 1);
+    const uint32_t bytes = host.side.mem(1300);
+    const auto send = [&](S &from, uint32_t n) {
+        from.side.cpu.write32(bytes, n);
+        return from.side.call(26, {from.player, 0, 1, bytes, 1300}); // Send
+    };
+    // 6 MB: each Send waits while there's too much on its way.
+    slow->acknowledges = false;
+    const size_t had = slow->had.size();
+    size_t most = 0;
+    uint32_t n = 0;
+    host.waiting = [&] {
+        most = std::max(most, n - (slow->had.size() - had));
+        slow->acknowledge();
+    };
+    const uint64_t start = host.now;
+    for (; n < 5000; ++n)
+        CHECK(send(host, n) == 0);
+    slow->acknowledges = true;
+    slow->acknowledge();
+    host.settle();
+    CHECK(slow->had.size() == had + 5000 && most > 400 && most < 800);
+    bool inOrder = true;
+    for (uint32_t i = 0; i < 5000; ++i)
+        inOrder = inOrder && slow->had.size() > had + i && readLE32(slow->had[had + i].data() + 13) == i;
+    CHECK(inOrder && host.now - start < 10000000);
+    // And any call that tells the others of a change, or of a chat.
+    slow->acknowledges = false;
+    bool waited = false;
+    host.waiting = [&] {
+        waited = true;
+        slow->acknowledge();
+    };
+    int room = 0; // the messages that go without waiting
+    while (!waited) {
+        CHECK(send(host, 0) == 0);
+        room += waited ? 0 : 1;
+    }
+    const uint32_t made = host.side.mem(4);
+    CHECK(host.side.call(5, {made, 0, 0, 0, 0}) == 0); // CreateGroup
+    const uint32_t group = host.side.cpu.read32(made);
+    const uint32_t desc = host.side.sessionDesc("Tatooine");
+    host.side.cpu.write32(desc + 0x28, 0); // as many players as before
+    const uint32_t name = host.side.buffer(16);
+    const uint32_t chat = host.side.buffer(12);
+    host.side.cpu.write32(chat, 12);
+    host.side.cpu.write32(chat + 8, host.side.text("hello"));
+    const auto waitsIn = [&](int method, const std::vector<uint32_t> &args) {
+        slow->acknowledges = true;
+        slow->acknowledge();
+        host.settle();
+        slow->acknowledges = false;
+        for (int i = 0; i < room; ++i)
+            CHECK(send(host, 0) == 0);
+        waited = false;
+        return host.side.call(method, args) == 0 && waited;
+    };
+    CHECK(waitsIn(3, {group, host.player}));        // AddPlayerToGroup
+    CHECK(waitsIn(7, {group, host.player}));        // DeletePlayerFromGroup
+    CHECK(waitsIn(30, {host.player, name, 0}));     // SetPlayerName
+    CHECK(waitsIn(29, {host.player, bytes, 4, 0})); // SetPlayerData
+    CHECK(waitsIn(31, {desc}));                     // SetSessionDesc
+    CHECK(waitsIn(40, {host.player, 0, 0, chat}));  // SendChatMessage
+    CHECK(waitsIn(8, {group}));                     // DestroyGroup
+    slow->acknowledges = true;
+    slow->acknowledge();
+    host.settle();
+
+    // It's heard from but acknowledges nothing: lost, with one event or
+    // with as many as wait.
+    host.waiting = [&] { slow->send(S::kKeepAlive); };
+    slow->acknowledges = false;
+    const uint64_t silent = host.now;
+    const size_t datagrams = slow->datagrams;
+    for (n = 0; n < 1000; ++n)
+        CHECK(send(host, n) == 0);
+    CHECK(host.now - silent > 14000000 && host.now - silent < 16000000);
+    CHECK(slow->datagrams - datagrams < 1300 && host.system(5)); // DPSYS_DESTROYPLAYERORGROUP
+    slow = &host.join(0);
+    host.settle();
+    slow->make(1, false);
+    host.settle();
+    // Calls make events that go at once, however long since the last
+    // update; and one not acknowledged goes again soon, however long the
+    // last took.
+    slow->acknowledges = false;
+    host.now += 100000;
+    const size_t before = slow->had.size();
+    host.side.createPlayer("Mara");
+    host.side.createPlayer("Jan");
+    CHECK(slow->had.size() == before + 2);
+    host.update(200);
+    slow->acknowledge();
+    host.update();
+    host.side.createPlayer("Tavion");
+    const size_t once = slow->datagrams;
+    host.update(14);
+    CHECK(slow->had.size() == before + 3 && slow->datagrams == once + 1);
+    slow->acknowledge();
+    host.settle();
+    CHECK(host.system(3) && send(host, 0) == 0);
+    for (int i = 0; i < 14; ++i) {
+        slow->send(S::kKeepAlive);
+        host.update(50);
+    }
+    CHECK(host.waits() == 0 && host.readAll() == 3); // the others' of this end
+    host.update(100);
+    CHECK(host.system(5));
+
+    // Passed on for others: of each one's no more than goes out at once
+    // waits on a link, but one that takes nothing isn't waited for, till so
+    // much waits for it; and once it has caught up it's as any other.
+    S uneven;
+    uneven.host();
+    S::Stranger &sends = uneven.join(0);
+    S::Stranger &stalls = uneven.join(1);
+    S::Stranger &hears = uneven.join(2);
+    uneven.settle();
+    sends.make(1, false);
+    uneven.settle();
+    const auto rename = [&](int times) {
+        const uint32_t first = sends.taken;
+        for (int i = 0; i < times; ++i)
+            sends.event(S::Body(S::kName).u32(sends.id(1)).text(4).text(0));
+        uneven.settle();
+        return sends.taken - first;
+    };
+    for (int round = 0; round < 2; ++round) {
+        stalls.acknowledges = false;
+        const uint32_t atOnce = rename(500);
+        CHECK(atOnce > 300 && atOnce < 400);
+        uneven.update(250);
+        uneven.settle();
+        CHECK(sends.taken + 1 == sends.next && hears.count(S::kName) == sends.taken - 1);
+        stalls.acknowledge(); // which isn't all there is for it yet
+        CHECK(rename(500) == 500);
+        // Nor does it let one fill the others' links.
+        hears.acknowledges = false;
+        const uint32_t more = rename(500);
+        CHECK(more > 300 && more < 400);
+        hears.acknowledges = true;
+        hears.acknowledge();
+        uneven.settle();
+        CHECK(sends.taken + 1 == sends.next);
+        const uint32_t most = rename(2000);
+        CHECK(most > 500 && most < 1000);
+        stalls.acknowledges = true;
+        stalls.acknowledge();
+        uneven.settle();
+        CHECK(sends.taken + 1 == sends.next && stalls.count(S::kName) == sends.taken - 1);
+    }
+
+    // One that goes on taking what there is isn't stuck, however far behind
+    // a flood it is.
+    S behind;
+    behind.host();
+    std::vector<S::Stranger *> flood;
+    for (uint32_t i = 0; i < 9; ++i)
+        flood.push_back(&behind.join(i));
+    behind.settle();
+    for (S::Stranger *s : flood)
+        s->make(1, false);
+    behind.settle();
+    S::Stranger &lags = *flood.back();
+    flood.pop_back();
+    lags.acknowledges = false;
+    for (int round = 0; round < 40; ++round) {
+        const uint32_t had = uint32_t(lags.had.size());
+        for (S::Stranger *s : flood)
+            for (int i = 0; i < 100; ++i)
+                s->event(S::Body(S::kName).u32(s->id(1)).text(4).text(0));
+        behind.update(1, 400);
+        lags.acknowledge(had);
+    }
+    size_t passedOn = 0;
+    for (const S::Stranger *s : flood)
+        passedOn += s->taken;
+    CHECK(lags.had.size() > 5000 && passedOn - lags.had.size() > 2000 && passedOn - lags.had.size() < 3200);
+
+    // Nor is one who joins and falls silent told more for being stuck, so
+    // some of them take little of the room.
+    S untold;
+    untold.host();
+    S::Stranger &speaks = untold.join(0);
+    untold.settle();
+    for (uint32_t i = 1; i <= 600; ++i)
+        speaks.make(i, false, 256, 1300);
+    untold.settle();
+    for (uint32_t i = 1; i <= 10; ++i)
+        untold.join(i, false).acknowledges = false;
+    untold.settle();
+    for (uint32_t i = 1; i <= 10; ++i)
+        untold.of(0x0a000001u, 2000 + i).acknowledge(1);
+    untold.update(200);
+    for (int i = 0; i < 500; ++i)
+        speaks.event(S::Body(S::kName).u32(speaks.id(1)).text(4).text(0));
+    untold.settle();
+    CHECK(speaks.taken + 1 == speaks.next);
+
+    // So much in all too, but always a little of each one's; and theirs
+    // isn't lost for want of room.
+    std::vector<S::Stranger *> senders;
+    for (uint32_t i = 1; i <= 60; ++i)
+        senders.push_back(&host.join(i));
+    S::Stranger &deaf = host.join(70);
+    host.settle();
+    deaf.make(1, false);
+    for (S::Stranger *s : senders)
+        s->make(1, false);
+    host.settle();
+    deaf.acknowledges = false;
+    const auto burst = [&](S::Stranger &s) {
+        for (int i = 0; i < 200; ++i) {
+            s.message(deaf.id(1), 1300, true);
+            if (i % 50 == 49)
+                host.settle();
+        }
+    };
+    for (S::Stranger *s : senders)
+        burst(*s);
+    size_t all = 0;
+    for (const S::Stranger *s : senders)
+        all += s->taken;
+    CHECK(all > 4000 && all < 7000 && senders.back()->taken > 2 && senders.back()->taken < 100);
+    // One who joins now is told of the session all the same.
+    S::Stranger &late = host.join(71);
+    host.settle();
+    host.update(20);
+    CHECK(late.count(S::kSynced) == 1 && late.count(S::kPlayer) == 65);
+    for (int i = 0; i < 16; ++i) {
+        for (S::Stranger *s : senders)
+            s->send(S::kKeepAlive);
+        late.send(S::kKeepAlive);
+        host.update(50);
+    }
+    host.settle();
+    CHECK(late.count(S::kDestroy) == 1);
+    for (const S::Stranger *s : senders)
+        CHECK(s->taken + 1 == s->next);
+
+    // However full it is, and however many use what's kept for each, there's
+    // room for one event more of the last, the largest there is and passed
+    // on to all; and what goes over many links counts for more.
+    S many;
+    many.host();
+    for (uint32_t i = 0; i < 250; ++i)
+        many.join(i);
+    many.settle();
+    const auto nth = [&](uint32_t i) -> S::Stranger & { return many.of(0x0a000001u + i / 32, 2000 + i); };
+    nth(0).make(1, false);
+    for (uint32_t i = 1; i < 60; ++i)
+        nth(i).make(1, false);
+    many.settle();
+    nth(0).acknowledges = false;
+    for (int n = 0; n < 200; ++n) {
+        for (uint32_t i = 1; i < 60; ++i)
+            nth(i).message(nth(0).id(1), 1300, true);
+        if (n % 50 == 49)
+            many.settle();
+    }
+    CHECK(nth(59).taken + 1 < nth(59).next);
+    for (uint32_t i = 60; i < 249; ++i) {
+        nth(i).make(1, false);
+        nth(i).make(2, false);
+        many.settle();
+    }
+    CHECK(nth(248).taken == 1);
+    nth(249).make(1, false, 256, 1300);
+    many.settle();
+    CHECK(nth(249).taken == 1);
+    nth(0).send(S::kBye);
+    many.settle();
+    for (uint32_t i = 1; i < 250; ++i)
+        nth(i).acknowledges = false;
+    const uint32_t others = nth(1).taken;
+    for (int n = 0; n < 1000; ++n)
+        nth(1).event(S::Body(S::kName).u32(nth(1).id(1)).text(4).text(0));
+    many.settle();
+    CHECK(nth(1).taken - others > 80 && nth(1).taken - others < 110);
+
+    // The session told to many who then fall silent, and the coming and
+    // going of more: so much in all too, whoever's it is.
+    S crowd;
+    crowd.host();
+    S::Stranger &one = crowd.join(0);
+    crowd.settle();
+    for (uint32_t i = 1; i <= 100; ++i)
+        one.make(i, false, 256, 1300);
+    crowd.settle();
+    for (uint32_t i = 1; i <= 200; ++i)
+        crowd.join(i, false);
+    crowd.settle();
+    for (uint32_t i = 1; i <= 200; ++i) {
+        crowd.of(0x0a000001u + i / 32, 2000 + i).acknowledge(1);
+        crowd.update(1, 1);
+    }
+    crowd.settle();
+    size_t told = 0;
+    size_t begun = 0;
+    for (uint32_t i = 1; i <= 200; ++i) {
+        const S::Stranger &joins = crowd.of(0x0a000001u + i / 32, 2000 + i);
+        told += joins.bytes;
+        begun += joins.count(S::kSession);
+    }
+    CHECK(told > 4000000 && told < 12000000 && begun == 200); // of 32 MB
+    for (uint32_t round = 0; round < 30; ++round) {
+        const auto ip = [&](uint32_t i) { return 0x0b000000u + 100 * round + i; };
+        for (uint32_t i = 300; i < 350; ++i) {
+            S::Stranger &comes = crowd.join(i, false, ip(i));
+            comes.acknowledge(1);
+        }
+        crowd.update();
+        for (uint32_t i = 300; i < 350; ++i)
+            crowd.of(ip(i), 2000 + i).send(S::kBye);
+    }
+    S::Stranger &comes = crowd.join(300, false);
+    comes.acknowledge(1);
+    crowd.settle();
+    CHECK(comes.had.size() == 1);
+    // Till they're lost.
+    for (int i = 0; i < 20; ++i) {
+        one.send(S::kKeepAlive);
+        crowd.update(1, 1000);
+    }
+    S::Stranger &after = crowd.join(301);
+    crowd.settle();
+    CHECK(after.count(S::kSynced) == 1 && after.count(S::kPlayer) == 101);
+    // The others hear of each who goes only if they heard of it; and this
+    // one of itself twice, and of the last.
+    CHECK(one.count(S::kPeer) == 3 + one.count(S::kPeerGone));
+}
+
+// What's sent again on a link, and when it's lost: the more that's
+// acknowledged the more, and less and less often to one gone quiet.
+static void testDirectPlayResending() {
+    using S = Strangers;
+    S host;
+    host.host();
+    S::Stranger &other = host.join(0);
+    host.settle();
+    other.make(1, false);
+    host.settle();
+    host.readAll();
+    const uint32_t bytes = host.side.mem(1300);
+    const auto send = [&](uint32_t size, int times = 1) {
+        for (int i = 0; i < times; ++i)
+            CHECK(host.side.call(26, {host.player, 0, 1, bytes, size}) == 0); // Send
+    };
+    size_t before = 0;
+    const auto start = [&] {
+        host.settle();
+        before = other.kinds[S::kReliable];
+    };
+    const auto sent = [&] { return other.kinds[S::kReliable] - before; }; // of late
+    other.acknowledges = false;
+
+    // One event: three times each quarter second, then each time twice as
+    // late, but no later than after two seconds.
+    start();
+    send(4);
+    host.update(39);
+    CHECK(sent() == 4);
+    host.update(260);
+    CHECK(sent() == 7);
+    host.update(360);
+    CHECK(sent() == 11);
+    other.acknowledge();
+
+    // Many: a few each time none is acknowledged, and a few for each that is.
+    host.update(50);
+    other.acknowledge();
+    start();
+    send(4, 100);
+    host.update();
+    CHECK(sent() == 100);
+    host.update(13);
+    const size_t unasked = sent() - 100;
+    CHECK(unasked >= 4 && unasked <= 20);
+    host.update(10);
+    const uint32_t had = uint32_t(other.had.size());
+    other.acknowledge(had - 90);
+    host.update();
+    const size_t asked = sent() - 100 - unasked;
+    CHECK(asked >= 30 && asked <= 70);
+    other.acknowledge();
+    host.settle();
+    // However many were, one that acknowledges little more is sent only so
+    // many again, and one that falls silent only what's late twice, and
+    // then a few.
+    for (const bool silent : {false, true}) {
+        other.acknowledges = true;
+        send(4, 3000);
+        host.settle();
+        other.acknowledges = false;
+        uint32_t taken = uint32_t(other.had.size());
+        start();
+        send(4, 300);
+        for (int i = 0; i < 24; ++i) {
+            if (!silent)
+                other.acknowledge(++taken);
+            host.update(25);
+        }
+        CHECK(silent ? sent() > 900 && sent() < 1000 : sent() > 1300 && sent() < 2000);
+        if (silent) {
+            const size_t late = sent();
+            host.update(100); // two seconds
+            CHECK(sent() - late == 8);
+        }
+        other.acknowledge();
+        host.settle();
+    }
+    // One that acknowledges what still waits to be sent isn't heeded.
+    start();
+    const size_t last = other.had.size() + 200;
+    send(1300, 200);
+    const size_t atOnce = sent();
+    CHECK(atOnce > 90 && atOnce < 150);
+    other.acknowledge(uint32_t(last));
+    other.acknowledge(uint32_t(last - 200 + atOnce + 1));
+    host.update();
+    CHECK(sent() == atOnce);
+    other.acknowledges = true;
+    other.acknowledge();
+    host.settle();
+    CHECK(other.had.size() == last);
+
+    // What comes in one update is acknowledged once.
+    const size_t acknowledged = other.kinds[S::kAck];
+    for (int i = 0; i < 50; ++i)
+        other.message(host.player, 4, true);
+    host.update();
+    CHECK(other.kinds[S::kAck] == acknowledged + 1 && other.taken + 1 == other.next && host.readAll() == 50);
+
+    // With nothing to say, each end is heard from every second; one that
+    // is stays, and one that isn't for 15 is lost.
+    const size_t alive = other.kinds[S::kKeepAlive];
+    for (int i = 0; i < 60; ++i) {
+        other.send(S::kKeepAlive);
+        host.update(50);
+    }
+    CHECK(other.kinds[S::kKeepAlive] - alive >= 55 && other.kinds[S::kKeepAlive] - alive <= 61);
+    host.update(690);
+    CHECK(host.waits() == 0);
+    host.update(20);
+    CHECK(host.system(5)); // DPSYS_DESTROYPLAYERORGROUP
+
+    // One that acknowledges one event at a time is lost once others wait
+    // too long for the room it takes: this end's Send.
+    S::Stranger &slow = host.join(1);
+    host.settle();
+    slow.make(1, false);
+    host.settle();
+    CHECK(host.system(3));
+    slow.acknowledges = false;
+    uint32_t taken = uint32_t(slow.had.size());
+    host.waiting = [&] {
+        if (host.now / 5000 % 20 == 0) // each tenth of a second
+            slow.acknowledge(++taken);
+    };
+    uint64_t longest = 0;
+    const uint64_t held = host.now;
+    for (int i = 0; i < 2000; ++i) {
+        const uint64_t called = host.now;
+        send(1300);
+        longest = std::max(longest, host.now - called);
+    }
+    CHECK(host.system(5) && longest < 1000000 && host.now - held > 22000000 && host.now - held < 24000000);
+    // Or what another sends to it.
+    S::Stranger &sends = host.join(2);
+    S::Stranger &takes = host.join(3);
+    host.settle();
+    takes.make(1, false);
+    sends.make(1, false);
+    host.settle();
+    host.readAll();
+    takes.acknowledges = false;
+    taken = uint32_t(takes.had.size());
+    const uint64_t passed = host.now;
+    for (int i = 0; i < 1000; ++i)
+        sends.message(takes.id(1), 1300, true);
+    host.settle();
+    while (!sends.count(S::kDestroy) && host.now - passed < 60000000) {
+        takes.acknowledge(++taken);
+        sends.resent = 0;
+        sends.resend();
+        host.update(15);
+    }
+    CHECK(host.now - passed > 22000000 && host.now - passed < 24000000);
+    host.settle();
+    CHECK(sends.taken + 1 == sends.next && host.readAll() == 1);
+    // But while nobody waits it stays, however long the last event has waited.
+    S::Stranger &stays = host.join(4);
+    host.settle();
+    stays.make(1, false);
+    host.settle();
+    CHECK(host.system(3));
+    stays.acknowledges = false;
+    taken = uint32_t(stays.had.size());
+    const uint32_t all = taken + 400;
+    const uint64_t queued = host.now;
+    send(1300, 400);
+    CHECK(host.now == queued);
+    while (taken < all) {
+        stays.acknowledge(++taken);
+        sends.send(S::kKeepAlive);
+        host.update(5);
+    }
+    host.update();
+    CHECK(stays.had.size() == all && host.waits() == 0 && host.now - queued > 35000000);
+}
+
+// Close waits a little for what was sent guaranteed by then to arrive, and
+// no longer.
+static void testDirectPlayClose() {
+    using S = Strangers;
+    for (const bool answers : {true, false}) {
+        S host;
+        host.host();
+        S::Stranger &takes = host.join(0);
+        S::Stranger &sends = host.join(1);
+        host.settle();
+        takes.make(1, false);
+        sends.make(1, false);
+        host.settle();
+        takes.acknowledges = false;
+        const uint32_t bytes = host.side.mem(1300);
+        for (int n = 0; n < 300; ++n)
+            CHECK(host.side.call(26, {host.player, takes.id(1), 1, bytes, 1300}) == 0); // Send
+        host.waiting = [&] {
+            sends.message(takes.id(1), 4, true); // there's always more to pass on
+            if (answers)
+                takes.acknowledge();
+        };
+        S::Stranger &joins = host.join(2, false);
+        host.side.directPlay.update();
+        const uint64_t start = host.now;
+        CHECK(host.side.call(4, {}) == 0 && takes.kinds[S::kBye] == 1 && joins.kinds[S::kBye] == 1); // Close
+        const uint64_t took = host.now - start;
+        CHECK(answers ? takes.count(S::kMessage) >= 300 && took < 100000 : took >= 2000000 && took < 2100000);
+    }
+}
+
+// However much comes, an update goes on for so long and no longer; the
+// next goes on from there. Each look at the clock here takes a tenth of a
+// millisecond.
+static void testDirectPlayTime() {
+    using S = Strangers;
+    S host;
+    host.host();
+    uint64_t longest = 0;
+    const auto settle = [&](uint64_t perCall = 100) {
+        host.perCall = perCall;
+        int updates = 0;
+        do {
+            const uint64_t before = host.now;
+            host.side.directPlay.update();
+            longest = std::max(longest, host.now - before);
+            ++updates;
+        } while (!host.in.empty() || updates < 5);
+        host.perCall = 0;
+        return updates;
+    };
+    S::Stranger &one = host.join(0);
+    host.settle();
+    // Searches; players made; and those told to one who joins.
+    const auto search = [&] {
+        for (uint32_t n = 0; n < 900; ++n)
+            host.of(0x0c000001u + n, 3000).send(S::kSearch, S::Bytes(16));
+    };
+    search();
+    CHECK(settle() > 5);
+    bool answered = true;
+    for (uint32_t n = 0; n < 900; ++n)
+        answered = answered && host.of(0x0c000001u + n, 3000).datagrams == 1;
+    CHECK(answered);
+    for (uint32_t n = 1; n <= 200; ++n)
+        one.make(n, false);
+    settle();
+    CHECK(host.waits() == 200);
+    S::Stranger &two = host.join(1);
+    settle();
+    host.settle();
+    CHECK(two.count(S::kPlayer) == 201 && two.count(S::kSynced) == 1);
+    // Many who haven't answered yet, all to be asked again.
+    for (uint32_t n = 0; n < 1000; ++n)
+        host.join(n, false, 0x0d000001 + n);
+    settle();
+    one.send(S::kKeepAlive);
+    two.send(S::kKeepAlive);
+    host.now += 2500000;
+    settle();
+    CHECK(host.of(0x0d000001, 2000).kinds[S::kReliable] == 2);
+    // Many events whose turn comes at once.
+    const uint32_t first = one.next;
+    for (uint32_t n = first + 1; n < first + 200; ++n)
+        one.event(S::Body(S::kName).u32(one.id(1)).text(4).text(0), n);
+    host.settle();
+    one.event(S::Body(S::kName).u32(one.id(1)).text(4).text(0), first);
+    settle();
+    host.settle();
+    CHECK(host.waits() == 400);
+    // An acknowledgement that lets many more go.
+    two.acknowledges = false;
+    for (int n = 0; n < 600; ++n)
+        host.side.send(host.player, two.id(1), "");
+    two.make(1, false);
+    host.settle();
+    for (int n = 0; n < 600; ++n)
+        host.side.send(host.player, two.id(1), "x", 1);
+    two.acknowledge();
+    settle();
+    two.acknowledges = true;
+    two.acknowledge();
+    settle();
+    host.settle();
+    CHECK(two.count(S::kMessage) == 600);
+    // With no time left for anything else, a link's events still go on.
+    const size_t had = two.had.size();
+    host.side.send(host.player, two.id(1), "x", 1);
+    host.side.send(host.player, two.id(1), "x", 1);
+    for (int i = 0; i < 5; ++i) {
+        search();
+        host.perCall = 100;
+        host.side.directPlay.update();
+        host.perCall = 0;
+    }
+    CHECK(two.had.size() == had + 2);
+    host.settle();
+    host.perCall = 20000; // no time from the start
+    host.side.send(host.player, two.id(1), "x", 1);
+    host.perCall = 0;
+    CHECK(two.had.size() == had + 3);
+    host.settle();
+    // And one who joins is told more of the session.
+    const S::Stranger &comes = host.join(70);
+    for (int i = 0; i < 60; ++i) {
+        if (host.in.size() < 300)
+            search();
+        host.perCall = 100;
+        host.side.directPlay.update();
+        host.perCall = 0;
+    }
+    CHECK(comes.count(S::kSession) == 1 && comes.had.size() > 4);
+    host.settle();
+    // Nor does what's sent again take it all, though the first always goes.
+    two.acknowledges = false;
+    for (int n = 0; n < 300; ++n)
+        host.side.send(host.player, two.id(1), "x", 1);
+    const size_t reliable = two.kinds[S::kReliable];
+    host.now += 300000;
+    host.perCall = 100;
+    host.side.directPlay.update();
+    const size_t again = two.kinds[S::kReliable] - reliable;
+    CHECK(again > 30 && again < 200);
+    host.now += 300000;
+    for (int n = 0; n < 2000; ++n)
+        one.send(S::kKeepAlive);
+    host.side.directPlay.update();
+    CHECK(!host.in.empty() && two.kinds[S::kReliable] == reliable + again + 1);
+    host.perCall = 0;
+    two.acknowledges = true;
+    two.acknowledge();
+    host.settle();
+    // Many lost at once, with their players.
+    for (uint32_t n = 2; n < 62; ++n)
+        host.join(n);
+    host.settle();
+    for (uint32_t n = 2; n < 62; ++n)
+        for (uint32_t m = 1; m <= 20; ++m)
+            host.of(0x0a000001u + n / 32, uint16_t(2000 + n)).make(m, true);
+    host.settle();
+    CHECK(two.count(S::kPlayer) == 1401);
+    for (uint32_t n = 2; n < 62; ++n)
+        host.of(0x0a000001u + n / 32, uint16_t(2000 + n)).acknowledges = false;
+    while (!two.count(S::kDestroy) && host.now < 2000000000) {
+        one.send(S::kKeepAlive);
+        two.send(S::kKeepAlive);
+        host.now += 500000;
+        settle(5); // each is told to dozens
+    }
+    host.update(100);
+    CHECK(two.count(S::kDestroy) == 1200);
+    CHECK(longest > 10000 && longest < 25000);
+}
+
+// Searches: an answer is a datagram that goes unbroken, however many
+// players there are, and only so many a second list them; and what's found
+// is only what was asked for, one session at an address, so many of an IP.
+static void testDirectPlaySearches() {
+    using S = Strangers;
+    S host;
+    host.host();
+    S::Stranger &one = host.join(0);
+    host.settle();
+    for (uint32_t n = 1; n <= 50; ++n)
+        one.make(n, n == 2, n == 1 ? 200 : 20, 1300);
+    host.settle();
+    S::Stranger &asks = host.of(0x0c000001u, 3000);
+    const auto nextSecond = [&] { host.now = (host.now / 1000000 + 1) * 1000000; };
+    const auto listed = [](S::Stranger &s) { // the players the last answer lists; their count follows the session
+        const S::Bytes &answer = s.last[S::kFound];
+        CHECK(answer.size() <= 1300 && answer.size() >= 80);
+        return answer.size() < 80 ? 0 : readLE32(answer.data() + 6 + 64 + 6);
+    };
+    asks.send(S::kSearch, S::Bytes(16));
+    host.settle();
+    const uint32_t players = listed(asks);
+    CHECK(players > 15 && players < 30);
+    nextSecond();
+    for (uint32_t n = 1; n <= 200; ++n)
+        host.of(0x0c000001u + n, 3000).send(S::kSearch, S::Bytes(16));
+    // Nor does one IP, which others may ask in the name of, get more than
+    // so much; a join of its waits for the next.
+    const size_t before = asks.bytes;
+    for (int n = 0; n < 1000; ++n)
+        asks.send(S::kSearch, S::Bytes(16));
+    S::Stranger &joins = host.join(5, true, asks.address.ip);
+    S::Stranger &alike = host.of(asks.address.ip + (1u << 20), 3000);
+    alike.send(S::kSearch, S::Bytes(16));
+    host.settle();
+    CHECK(alike.last.count(S::kFound) == 1);
+    int full = 0;
+    for (uint32_t n = 1; n <= 200; ++n)
+        full += listed(host.of(0x0c000001u + n, 3000)) == players ? 1 : 0;
+    CHECK(full == 64);
+    CHECK(asks.bytes - before > 14000 && asks.bytes - before < 17000 && listed(asks) == 0 && !joins.link);
+    // Those it wasn't sent aren't counted as answered.
+    nextSecond();
+    for (int n = 0; n < 1000; ++n)
+        asks.send(S::kSearch, S::Bytes(16));
+    for (uint32_t n = 1; n <= 200; ++n)
+        host.of(0x0c000001u + n, 3000).send(S::kSearch, S::Bytes(16));
+    host.settle();
+    full = 0;
+    for (uint32_t n = 1; n <= 200; ++n)
+        full += listed(host.of(0x0c000001u + n, 3000)) == players ? 1 : 0;
+    CHECK(full > 40 && full < 64);
+    nextSecond();
+    asks.send(S::kSearch, S::Bytes(16));
+    joins.send(S::kJoin, S::Body().raw(host.instance).u32(0).u32(1).b);
+    host.settle();
+    CHECK(joins.link && listed(asks) == players);
+
+    // One that takes nobody more says so.
+    for (const uint32_t flags : {1u, 0x20u}) { // DPSESSION_NEWPLAYERSDISABLED, DPSESSION_JOINDISABLED
+        S shut;
+        shut.host(0, flags);
+        S::Stranger &refused = shut.join(0);
+        shut.settle();
+        CHECK(refused.last[S::kRefused] ==
+              S::Body().raw({'R', 'v', 'D', 'P', 1, S::kRefused}).u32(1).u32(0x8877014au).b);
+        CHECK(!refused.link);
+    }
+
+    // The other way: what answers a search.
+    S asking;
+    const auto session = [](uint32_t n) {
+        return S::Body().u32(0).u32(n).raw(S::Bytes(12)).raw(S::Bytes(16, 0x11)).raw(S::Bytes(24)).text(4);
+    };
+    const auto answer = [&](const net::Address &a, uint32_t n) {
+        asking.of(a).send(S::kFound, S::Body(session(n)).u32(0).b);
+    };
+    std::vector<uint32_t> found;             // their numbers
+    std::function<void()> meanwhile = [] {}; // what happens when the first is listed
+    const uint32_t sessions = asking.side.cpu.addNative("test!EnumSessions", [&](x86::Cpu &c) {
+        const bool any = c.arg(0) != 0;
+        if (any)
+            found.push_back(c.read32(c.arg(0) + 8)); // of its instance
+        if (any && found.size() == 1)
+            meanwhile();
+        c.reg[x86::Cpu::EAX] = any ? 1 : 0;
+        return 16u;
+    });
+    const uint32_t wanted = asking.side.sessionDesc("");
+    for (uint32_t i = 0; i < 16; i += 4)
+        asking.side.cpu.write32(wanted + 0x18 + i, 0); // any application's
+    const auto find = [&] {
+        found.clear();
+        CHECK(asking.side.call(13, {wanted, 0, sessions, 0, 0x52}) == 0); // EnumSessions, asynchronously
+        return found.size();
+    };
+    const auto lists = [&](uint32_t n) { return std::count(found.begin(), found.end(), n) == 1; };
+    const uint32_t ip = 0x0a000001;
+    CHECK(find() == 0);
+    CHECK(asking.side.call(13, {wanted, 0, sessions, 0, 0x20}) == 0); // and no more
+    asking.update(300);
+    answer({ip, 1}, 1); // nobody has asked for five seconds
+    asking.settle();
+    CHECK(find() == 0);
+    answer({ip, 1}, 1);
+    answer({ip, 2}, 2);
+    CHECK(find() == 2);
+    answer({ip, 2}, 3); // another at the same address
+    CHECK(find() == 2);
+    for (uint32_t n = 0; n < 100; ++n)
+        answer({ip, uint16_t(n)}, 100 + n);
+    CHECK(find() == 64);
+    const auto manyAnswer = [&](uint32_t first) {
+        for (uint32_t n = 0; n < 400; ++n) {
+            answer({ip + 1 + n / 50, uint16_t(n)}, first + n);
+            if (n % 50 == 49)
+                asking.settle();
+        }
+    };
+    manyAnswer(1000);
+    CHECK(find() == 256);
+    // Those heard of once make way for others, the oldest first; one that
+    // has answered again, as a host does each second, doesn't.
+    CHECK(!lists(1000) && lists(1399));
+    answer({ip + 200, 1}, 1);
+    asking.settle();
+    answer({ip + 200, 1}, 1);
+    CHECK(find() == 256);
+    manyAnswer(2000);
+    CHECK(find() == 256 && lists(1) && lists(2399));
+    CHECK(!lists(2000) && lists(2200));
+    for (uint32_t n = 0; n < 100; ++n) { // for those of one IP, only its own do, past so many
+        answer({ip + 200, uint16_t(100 + n)}, 3000 + n);
+        asking.settle();
+    }
+    CHECK(find() == 256 && lists(1) && lists(3099) && !lists(3000) && lists(2208)); // with 191 others
+    asking.update(300);                                                             // those not heard from are gone
+    answer({ip + 200, 1}, 1);
+    CHECK(find() == 1);
+    // What the callback lists stays as it was when others answer meanwhile,
+    // or those listed do with another session.
+    answer({ip, 2}, 2);
+    CHECK(find() == 2);
+    meanwhile = [&] {
+        answer({ip + 200, 1}, 3);
+        answer({ip, 2}, 4);
+        answer({ip, 3}, 5);
+        asking.settle();
+    };
+    CHECK(find() == 2 && lists(1) && lists(2));
+    meanwhile = [] {};
+    CHECK(find() == 3 && lists(3) && lists(4) && lists(5));
+    asking.update(300);
+    answer({ip + 200, 1}, 1);
+    CHECK(find() == 1);
+    // Only those with room, if that's asked for.
+    const auto limited = [](uint32_t n, uint32_t flags, uint32_t most) {
+        return S::Body().u32(flags).u32(n).raw(S::Bytes(28)).u32(most).u32(4).raw(S::Bytes(16)).text(4).u32(0).b;
+    };
+    asking.of(ip, 6).send(S::kFound, limited(6, 0, 4));
+    asking.of(ip, 7).send(S::kFound, limited(7, 0, 5));
+    asking.of(ip, 8).send(S::kFound, limited(8, 1, 0));    // DPSESSION_NEWPLAYERSDISABLED
+    asking.of(ip, 9).send(S::kFound, limited(9, 0x20, 0)); // DPSESSION_JOINDISABLED
+    CHECK(find() == 5);
+    found.clear();
+    CHECK(asking.side.call(13, {wanted, 0, sessions, 0, 0x51}) == 0); // DPENUMSESSIONS_AVAILABLE
+    CHECK(found.size() == 2 && lists(1) && lists(7));
+    asking.update(300);
+    answer({ip + 200, 1}, 1);
+    CHECK(find() == 1);
+    // A list of players longer than it says, and one longer than any.
+    S::Body longList = session(1);
+    longList.u32(300);
+    for (uint32_t n = 0; n < 300; ++n)
+        longList.u32(1 << 16 | n).u32(1).u8(0).text(0).text(0).text(0);
+    asking.of(ip + 200, 1).send(S::kFound, longList.b);
+    asking.of(ip, 2).send(S::kFound, session(2).u32(1).b);
+    CHECK(find() == 1);
+    uint32_t listedHere = 0;
+    const uint32_t callback = asking.side.cpu.addNative("test!EnumPlayers", [&](x86::Cpu &c) {
+        ++listedHere;
+        c.reg[x86::Cpu::EAX] = 1;
+        return 20u;
+    });
+    const uint32_t which = asking.side.mem(16);
+    for (uint32_t i = 0; i < 16; i += 4)
+        asking.side.cpu.write32(which + i, i == 0 ? 1 : 0);
+    CHECK(asking.side.call(12, {which, callback, 0, 0x80}) == 0 && listedHere == 256); // EnumPlayers
+}
+
+// The stranger is the host of the session joined: its welcome, how long
+// it may take, and what it may send; and what comes of it once it goes.
+static void testDirectPlayStrangeHost() {
+    using S = Strangers;
+    const net::Address at = {0x0a000001u, x86::kDirectPlayPort};
+    // Joins the session of the stranger at `at` as its link `mine`;
+    // `meanwhile` is what it does each 5 ms till then, and `flags` its
+    // session's.
+    const auto open = [&](S &end, uint32_t flags, const std::function<void(S::Stranger &)> &meanwhile,
+                          uint32_t mine = 2, const std::string &password = "") {
+        const auto session = [&] {
+            return S::Body().u32(flags).raw(S::Bytes(16, 7)).raw(S::Bytes(16, 0x11)).raw(S::Bytes(24)).text(4);
+        };
+        S::Stranger &host = end.of(at);
+        const uint32_t desc = end.side.sessionDesc("");
+        const uint32_t sessions = end.side.cpu.addNative("test!EnumSessions", [&](x86::Cpu &c) {
+            c.reg[x86::Cpu::EAX] = 0;
+            return 16u;
+        });
+        for (uint32_t i = 0; i < 16; ++i) {
+            end.side.cpu.write8(desc + 8 + i, 7);
+            end.side.cpu.write8(desc + 0x18 + i, 0x11);
+        }
+        end.side.cpu.write32(desc + 0x34, end.side.text(password));
+        CHECK(end.side.call(13, {desc, 0, sessions, 0, 0x52}) == 0); // EnumSessions, asynchronously
+        host.send(S::kFound, session().u32(0).b);
+        end.settle();
+        bool welcomed = false;
+        end.waiting = [&, session] {
+            if (!host.last.count(S::kJoin))
+                return;
+            const S::Bytes &join = host.last[S::kJoin];
+            const uint32_t nonce = readLE32(join.data() + join.size() - 4);
+            const auto welcome = [&](uint32_t link, uint32_t hostLink) {
+                host.send(S::kWelcome, S::Body().u32(nonce).u32(link).raw(session().b).u32(hostLink).b);
+            };
+            if (!welcomed) { // numbers no end gives, which would be passed over; then its own
+                welcome(0, 1);
+                welcome(0x10000, 1);
+                // Another's word, or word of another join, isn't the host's.
+                S::Stranger &other = end.of(at.ip + 7, 5000);
+                other.send(S::kRefused, S::Body().u32(nonce).u32(0x80004005u).b);
+                other.send(S::kWelcome, S::Body().u32(nonce).u32(77).raw(session().b).u32(1).b);
+                host.send(S::kRefused, S::Body().u32(nonce + 1).u32(0x80004005u).b);
+                host.send(S::kWelcome, S::Body().u32(nonce + 1).u32(77).raw(session().b).u32(1).b);
+                welcome(1, 1);
+                welcome(mine, 1);
+            }
+            welcomed = true;
+            meanwhile(host);
+        };
+        const uint32_t r = end.side.call(24, {desc, 1}); // Open
+        end.waiting = {};
+        return r;
+    };
+    const auto complete = [](S::Stranger &host) {
+        if (host.next == 1)
+            host.event(S::Body(S::kSynced));
+    };
+    const auto playerOf = [](uint32_t link, uint32_t n) {
+        return S::Body(S::kPlayer).u32(link << 16 | n).u32(link).u8(0).text(4).text(0).text(0);
+    };
+
+    // The session may take its time, as long as some of it comes, but not
+    // for ever; and the host hears when this end gives up.
+    struct Pace {
+        uint64_t every; // seconds, between its events
+        uint32_t events;
+        uint64_t least; // how long it takes, in seconds
+        uint64_t most;
+        bool joins;
+    };
+    for (const Pace &pace : {Pace{4, 12, 47, 49, true}, Pace{12, 4, 47, 49, true}, Pace{16, 4, 15, 16, false},
+                             Pace{12, 20, 120, 121, false}}) {
+        S end;
+        const uint64_t start = end.now;
+        uint64_t last = end.now;
+        const uint32_t r = open(end, 0, [&](S::Stranger &host) {
+            host.send(S::kKeepAlive); // which isn't of the session
+            if (end.now - last < pace.every * 1000000)
+                return;
+            last = end.now;
+            host.event(host.next == pace.events ? S::Body(S::kSynced) : playerOf(3, host.next));
+        });
+        CHECK(r == (pace.joins ? 0u : 0x887700f0u) &&
+              end.of(at).kinds[S::kBye] == (pace.joins ? 0u : 1u)); // DPERR_TIMEOUT
+        CHECK(end.now - start >= pace.least * 1000000 && end.now - start <= pace.most * 1000000);
+    }
+    // One that never lets it in is given less.
+    S unanswered;
+    const uint64_t asked = unanswered.now;
+    CHECK(open(unanswered, 0, [](S::Stranger &) {}, 0) == 0x887700f0u);
+    CHECK(unanswered.now - asked >= 5000000 && unanswered.now - asked < 5200000);
+
+    // What it sends, up to as much as a host takes; and where the others
+    // are, of so many.
+    S end;
+    CHECK(open(end, 4, complete) == 0); // DPSESSION_MIGRATEHOST
+    end.player = end.side.createPlayer("Jan");
+    CHECK(end.player == (2 << 16 | 1));
+    S::Stranger &host = end.of(at);
+    const auto send = [&](const S::Body &e) {
+        host.event(e);
+        if (host.next % 100 == 0)
+            end.settle();
+    };
+    send(playerOf(2, 5));                                // not its to make
+    send(S::Body(S::kSession).u32(4).raw(S::Bytes(20))); // cut short
+    send(playerOf(1, 1));
+    end.settle();
+    CHECK(end.waits() == 1 && end.system(3, 1 << 16 | 1));
+    for (uint32_t n = 0; n < 300; ++n)
+        send(S::Body(S::kPeer).u32(300 - n + 9).u32(0x0a000100).u32(5000 - n));
+    send(S::Body(S::kPeer).u32(200).u32(0x0a000100).u32(4600)); // one there is, elsewhere now
+    send(S::Body(S::kPeer).u32(200).u32(0x0a000100).u32(70000));
+    send(playerOf(40, 1));
+    send(playerOf(200, 1));
+    end.settle();
+    const uint32_t sizeAt = end.side.mem(4);
+    end.side.cpu.write32(sizeAt, 0);
+    CHECK(end.side.call(18, {200 << 16 | 1, 0, sizeAt}) == 0x8877001eu); // GetPlayerAddress: DPERR_BUFFERTOOSMALL
+    CHECK(end.side.call(18, {40 << 16 | 1, 0, sizeAt}) == 0x887700fau);  // DPERR_UNAVAILABLE
+    end.readAll();
+    for (uint32_t n = 2; n < 3000; ++n)
+        send(playerOf(7, n));
+    end.settle();
+    // All that a host may have let in, whoever's they are.
+    const int made = end.readAll();
+    CHECK(made > 2500 && made < 2600);
+    // Messages nobody reads, to the limit; when it goes, word that this end
+    // hosts comes all the same.
+    const auto fill = [&](S &all, S::Stranger &s) {
+        while (s.taken + 1 == s.next && s.next < 30000) {
+            for (int n = 0; n < 50; ++n)
+                s.event(S::Body(S::kMessage).u32(1 << 16 | 1).u32(all.player).text(1300));
+            all.settle();
+        }
+        CHECK(s.next < 20000);
+    };
+    fill(end, host);
+    S::Stranger &silent = end.of(0x0a000100, 4600); // link 200's
+    silent.acknowledges = false;
+    host.send(S::kBye);
+    end.settle();
+    end.side.createPlayer("Mara");
+    CHECK(end.side.send(end.player, 0, "loose") == 0);
+    end.settle();
+    // Till it answers.
+    CHECK(silent.had.size() == 1 && !silent.last.count(S::kData) && end.of(0x0a000100, 4999).had.size() > 1);
+    end.instance = S::Bytes(16, 7);
+    S::Stranger &waits = end.join(1); // there are no more links, and none makes way
+    end.settle();
+    CHECK(waits.link && waits.had.size() == 1);
+    bool hosts = false;
+    while (end.read())
+        hosts = hosts || (!end.from && end.side.cpu.read32(end.buffer) == 0x101); // DPSYS_HOST
+    CHECK(hosts);
+
+    // Another hosts from then on: once it has answered, it's sent all.
+    S follows;
+    CHECK(open(follows, 4, complete, 9) == 0);
+    // It's known to be there, so what isn't guaranteed goes at once too.
+    follows.of(at).acknowledges = false;
+    follows.player = follows.side.createPlayer("Jan");
+    CHECK(follows.side.send(follows.player, 1 << 16 | 1, "loose") == 0x88770096u); // DPERR_INVALIDPLAYER
+    follows.of(at).event(playerOf(1, 1));
+    follows.update();
+    CHECK(follows.side.send(follows.player, 1 << 16 | 1, "loose") == 0 && follows.of(at).last.count(S::kData) == 1);
+    follows.of(at).acknowledges = true;
+    follows.of(at).acknowledge();
+    follows.of(at).event(S::Body(S::kPeer).u32(5).u32(0x0a000100).u32(5000));
+    follows.of(at).event(playerOf(5, 1));
+    follows.of(at).send(S::kBye);
+    follows.settle();
+    S::Stranger &hostsNow = follows.of(0x0a000100, 5000);
+    CHECK(hostsNow.had.size() == 1);
+    CHECK(follows.side.send(follows.player, 5 << 16 | 1, "loose") == 0 && hostsNow.last.count(S::kData) == 1);
+
+    // One that hosts then asks for the password it joined with, which the
+    // host's changes to the session leave out.
+    S guarded;
+    CHECK(open(guarded, 4, complete, 2, "xxxx") == 0);
+    guarded.of(at).event(
+        S::Body(S::kSession).u32(4).raw(S::Bytes(16, 7)).raw(S::Bytes(16, 0x11)).raw(S::Bytes(24)).text(4));
+    guarded.of(at).send(S::kBye);
+    guarded.settle();
+    guarded.instance = S::Bytes(16, 7);
+    S::Stranger &guesses = guarded.join(1);
+    guarded.settle();
+    CHECK(guesses.last.count(S::kRefused) == 1 && !guesses.link);
+    guesses.send(S::kJoin, S::Body().raw(guarded.instance).text(4).u32(1).b);
+    guarded.settle();
+    CHECK(guesses.count(S::kSynced) == 1);
+
+    // Those new to each other then may notice the host's end that much apart.
+    S later;
+    CHECK(open(later, 4, complete) == 0);
+    for (const uint32_t link : {5u, 6u}) {
+        later.of(at).event(S::Body(S::kPeer).u32(link).u32(0x0a000100).u32(5000 + link));
+        later.of(at).event(playerOf(link, 1));
+    }
+    S::Stranger &notices = later.of(0x0a000100, 5005);
+    S::Stranger &never = later.of(0x0a000100, 5006);
+    notices.acknowledges = never.acknowledges = false;
+    later.of(at).send(S::kBye);
+    later.settle();
+    later.readAll();
+    later.update(1250);
+    CHECK(later.waits() == 0 && notices.had.size() == 1 && notices.kinds[S::kReliable] > 40);
+    notices.acknowledges = true;
+    notices.acknowledge();
+    later.settle();
+    later.update(300);
+    CHECK(later.system(5, 6 << 16 | 1) && !later.read()); // DPSYS_DESTROYPLAYERORGROUP
+    CHECK(notices.count(S::kDestroy) == 1);
+
+    // A flood is counted by whose it is, not by the host, which passes all
+    // on; or by the host if it names nobody there.
+    S flooded;
+    CHECK(open(flooded, 0, complete) == 0);
+    flooded.player = flooded.side.createPlayer("Jan");
+    S::Stranger &relays = flooded.of(at);
+    relays.event(playerOf(3, 1));
+    relays.event(playerOf(4, 1));
+    flooded.settle();
+    CHECK(flooded.readAll() == 2);
+    for (const bool named : {true, false}) {
+        for (uint32_t n = 0; n < 8000; ++n) {
+            const auto from = [&](uint32_t link, size_t size) {
+                relays.send(S::kData, S::Body().u32(link << 16 | 1).u32(flooded.player).text(size).b);
+            };
+            from(4, 5);
+            from(named ? 3 : 5 + n, 1300);
+        }
+        flooded.settle();
+        int small = 0;
+        while (flooded.read())
+            small += flooded.size == 5 ? 1 : 0;
+        CHECK(small == 8000);
+    }
+    // So with those guaranteed, once nothing has been read for long.
+    const auto guaranteed = [&](uint32_t link, size_t size) {
+        relays.event(S::Body(S::kMessage).u32(link << 16 | 1).u32(flooded.player).text(size));
+    };
+    for (int round = 0; round < 160; ++round) {
+        for (int n = 0; n < 100; ++n)
+            guaranteed(3, 1300);
+        guaranteed(4, 5);
+        relays.send(S::kKeepAlive);
+        flooded.settle();
+        if (relays.taken + 1 < relays.next)
+            flooded.update(400);
+        flooded.settle();
+    }
+    CHECK(relays.taken + 1 == relays.next && flooded.waits() < 12000);
+    int small = 0;
+    while (flooded.read())
+        small += flooded.size == 5 ? 1 : 0;
+    CHECK(small == 160);
+    // A player of this end's that the host has no room for: it's told.
+    relays.event(S::Body(S::kDestroy).u32(flooded.player));
+    flooded.settle();
+    CHECK(flooded.system(5, flooded.player) && flooded.side.send(flooded.player, 0, "gone") != 0);
+
+    // The number of a link whose players are still there isn't given again.
+    S next;
+    CHECK(open(next, 4, complete) == 0);
+    S::Stranger &first = next.of(at);
+    first.event(playerOf(3, 1));
+    first.send(S::kBye);
+    next.settle();
+    next.instance = S::Bytes(16, 7);
+    S::Stranger &stays = next.join(1);
+    next.settle();
+    CHECK(stays.link == 4);
+    // Joins past the 16 bits a player's id has for a link: the numbers come
+    // round, past those in use, to that of one who waits for a place.
+    const uint32_t ip = 0x0b000001;
+    for (uint32_t n = 100; n < 164; ++n)
+        next.join(n, true, ip);
+    next.settle();
+    S::Stranger &queued = next.join(164, true, ip);
+    next.settle();
+    CHECK(queued.link == 69 && queued.had.size() == 1);
+    std::set<uint32_t> links;
+    S::Stranger &goes = next.join(2, false);
+    for (uint32_t n = 0; n < 65540 && goes.link != queued.link; ++n) {
+        goes.send(S::kJoin, S::Body().raw(next.instance).u32(0).u32(n).b);
+        if (n % 256 == 255 || n > 65400) {
+            for (auto &[address, s] : next.strangers)
+                s.send(S::kKeepAlive);
+            next.update(1, 1000); // so much is sent to one IP a second
+            next.settle();
+            links.insert(goes.link);
+        }
+    }
+    CHECK(*links.begin() == queued.link && *links.rbegin() == 0xffff);
+    // Once it has gone to another, the one who waits doesn't get that link.
+    goes.acknowledges = true;
+    goes.acknowledge();
+    next.settle();
+    next.of(ip, 2100).send(S::kBye);
+    next.update(50);
+    next.settle();
+    CHECK(goes.count(S::kSynced) == 1 && queued.had.size() == 1);
+
+    // Without migration the session is lost, and word of that comes with
+    // the messages full.
+    S lost;
+    CHECK(open(lost, 0, complete) == 0);
+    lost.player = lost.side.createPlayer("Jan");
+    fill(lost, lost.of(at));
+    lost.of(at).send(S::kBye);
+    lost.settle();
+    CHECK(lost.system(0x31)); // DPSYS_SESSIONLOST
+
+    // A host that acknowledges nothing, or too little for a Send that waits,
+    // has twice as long as one who joined, whom it may be waiting for.
+    for (const uint64_t most : {uint64_t(30), uint64_t(45)}) {
+        S waits;
+        CHECK(open(waits, 0, complete) == 0);
+        waits.player = waits.side.createPlayer("Jan");
+        S::Stranger &slowHost = waits.of(at);
+        slowHost.event(playerOf(1, 1));
+        waits.settle();
+        slowHost.acknowledges = false;
+        uint32_t taken = uint32_t(slowHost.had.size());
+        waits.waiting = [&] {
+            slowHost.send(S::kKeepAlive);
+            if (most == 45 && waits.now / 5000 % 20 == 0) // one each tenth of a second
+                slowHost.acknowledge(++taken);
+        };
+        const uint64_t start = waits.now;
+        const uint32_t bytes = waits.side.mem(1300);
+        uint32_t r = 0;
+        for (int n = 0; n < 2000 && r == 0; ++n)
+            r = waits.side.call(26, {waits.player, 0, 1, bytes, 1300}); // Send
+        const uint64_t took = waits.now - start;
+        CHECK(r == 0x88770136u && took > (most - 1) * 1000000 && took < (most + 1) * 1000000); // DPERR_SESSIONLOST
+    }
+}
+
+// DirectPlay objects on a network that loses some of what they send, the
+// same each run, and takes a while over the rest; the clock moves on as
+// they wait, and all go on in turn.
+struct PoorNetwork {
+    struct End {
+        PlaySide side{net::LoopbackNetwork::create()};
+        std::multimap<uint64_t, std::pair<net::Address, std::vector<uint8_t>>> in; // by when it arrives
+        net::Address address;
+        uint32_t player = 0;
+        uint32_t buffer = 0;
+        std::vector<uint32_t> had; // the numbers of the messages it read
+        int gone = 0;              // players it was told of as gone
+    };
+
+    class Socket : public net::UdpSocket {
+    public:
+        Socket(PoorNetwork &all, End &end) : _all(all), _end(end) {}
+        uint16_t port() const override { return x86::kDirectPlayPort; }
+        bool send(const net::Address &to, const std::vector<uint8_t> &b) override {
+            for (const auto &end : _all.ends)
+                if ((end->address == to || (to.ip == 0xffffffffu && end.get() != &_end)) &&
+                    random::unit(_all.random) >= _all.loss)
+                    end->in.emplace(_all.now + _all.delay, std::pair(_end.address, b));
+            return true;
+        }
+        bool receive(net::Address &from, std::vector<uint8_t> &b) override {
+            const auto first = _end.in.begin();
+            if (first == _end.in.end() || first->first > _all.now)
+                return false;
+            from = first->second.first;
+            b = std::move(first->second.second);
+            _end.in.erase(first);
+            return true;
+        }
+
+    private:
+        PoorNetwork &_all;
+        End &_end;
+    };
+
+    std::minstd_rand random{1};
+    float loss;
+    uint64_t delay;                         // each way, in milliseconds
+    uint64_t now = 10000;                   // likewise
+    int refused = 0;                        // the messages not sent
+    std::vector<std::unique_ptr<End>> ends; // the first hosts
+
+    PoorNetwork(float lost, uint64_t ms) : loss(lost), delay(ms) {}
+    End &add() {
+        ends.push_back(std::make_unique<End>());
+        End &end = *ends.back();
+        end.address = {uint32_t(0x0a000000 + ends.size()), x86::kDirectPlayPort};
+        end.side.directPlay.network.open = [this, &end](uint16_t) { return std::make_unique<Socket>(*this, end); };
+        end.side.directPlay.clock = [this] { return now; };
+        end.side.directPlay.waiting = [this, &end] {
+            now += 5;
+            update(&end);
+        };
+        CHECK(end.side.connect() == 1);
+        end.buffer = end.side.mem(4096);
+        return end;
+    }
+    void host() {
+        End &end = add();
+        const uint32_t desc = end.side.sessionDesc("Bespin");
+        end.side.cpu.write32(desc + 0x28, 0);
+        CHECK(end.side.call(24, {desc, 2}) == 0); // Open
+        end.player = end.side.createPlayer("Kyle");
+    }
+    // Another finds the session, joins it and makes a player.
+    End &join() {
+        End &end = add();
+        end.side.join([&] { run(4000); }); // it asks each second
+        end.player = end.side.createPlayer("Jan");
+        return end;
+    }
+    void update(const End *but = nullptr) {
+        for (const auto &end : ends)
+            if (end.get() != but)
+                end->side.directPlay.update();
+    }
+    void run(uint64_t ms) {
+        for (const uint64_t until = now + ms; now < until; now += 5)
+            update();
+    }
+    void send(End &end, uint32_t n, uint32_t size, uint32_t to = 0) {
+        end.side.cpu.write32(end.buffer, n);
+        refused += end.side.call(26, {end.player, to, 1, end.buffer, size}) != 0 ? 1 : 0; // Send
+    }
+    void read() {
+        for (const auto &end : ends) {
+            const uint32_t at = end->side.mem(12);
+            const auto next = [&] {
+                end->side.cpu.write32(at + 8, 4096);
+                return end->side.call(25, {at, at + 4, 1, end->buffer, at + 8}) == 0; // Receive
+            };
+            while (next()) {
+                const uint32_t type = end->side.cpu.read32(end->buffer);
+                if (end->side.cpu.read32(at))
+                    end->had.push_back(type);
+                else
+                    end->gone += type == 5 || type == 0x31 ? 1 : 0; // or the session is lost
+            }
+            end->side.process.memory().free(at);
+        }
+    }
+};
+
+// On a line that loses a fifth and takes a fifth of a second to and fro,
+// everyone gets in, large sessions reach them, and all that's guaranteed
+// arrives, soon and in order.
+static void testDirectPlayPoorLines() {
+    using End = PoorNetwork::End;
+    const auto inOrder = [](const End &end, uint32_t count) {
+        return end.had.size() == count && std::is_sorted(end.had.begin(), end.had.end());
+    };
+    PoorNetwork all(0.2f, 100);
+    all.host();
+    for (int i = 0; i < 3; ++i)
+        all.join();
+    all.run(1000);
+    all.read();
+    // Many at once.
+    End &host = *all.ends[0];
+    End &one = *all.ends[1];
+    for (uint32_t n = 0; n < 300; ++n)
+        all.send(host, n, 40);
+    all.run(5000);
+    for (uint32_t n = 0; n < 300; ++n)
+        all.send(one, 300 + n, 1300, all.ends[2]->player);
+    all.run(5000);
+    all.read();
+    CHECK(inOrder(one, 300) && inOrder(*all.ends[2], 600) && inOrder(*all.ends[3], 300));
+    // Thirty a second from each, for a while: none takes long.
+    for (const auto &end : all.ends)
+        end->had.clear();
+    size_t behind = 0;
+    for (uint32_t n = 0; n < 600; ++n) {
+        for (const auto &end : all.ends)
+            all.send(*end, n, 40);
+        all.run(33);
+        all.read();
+        for (const auto &end : all.ends)
+            behind = std::max(behind, size_t(3 * (n + 1)) - end->had.size());
+    }
+    all.run(5000);
+    all.read();
+    for (const auto &end : all.ends)
+        CHECK(end->had.size() == 1800 && end->gone == 0);
+    CHECK(behind < 3 * 30 * 4 && all.refused == 0);
+    // What was sent just before the session is left arrives too.
+    one.had.clear();
+    for (uint32_t n = 0; n < 50; ++n)
+        all.send(*all.ends[3], n, 40, one.player);
+    CHECK(all.ends[3]->side.call(4, {}) == 0); // Close
+    all.run(5000);
+    all.read();
+    CHECK(inOrder(one, 50) && one.gone == 1);
+
+    // A session of megabytes.
+    PoorNetwork large(0.2f, 100);
+    large.host();
+    PlaySide &side = large.ends[0]->side;
+    for (uint32_t n = 0; n < 1000; ++n)
+        CHECK(side.call(5, {side.mem(4), 0, large.ends[0]->buffer, 1300, 0}) == 0); // CreateGroup
+    const uint64_t start = large.now;
+    large.join();
+    CHECK(large.now - start < 15000);
+}
+
 // The lobby, for a program no lobby started: not lobbied, no applications,
 // and addresses made, read and taken by InitializeConnection.
 static void testDirectPlayLobby() {
@@ -4722,6 +7110,18 @@ static const test::Suite kSuite(
         {"directplay", [](const std::filesystem::path &) { testDirectPlay(); }},
         {"directplay changes", [](const std::filesystem::path &) { testDirectPlayChanges(); }},
         {"directplay migration", [](const std::filesystem::path &) { testDirectPlayMigration(); }},
+        {"directplay strangers", [](const std::filesystem::path &) { testDirectPlayStrangers(); }},
+        {"directplay joins", [](const std::filesystem::path &) { testDirectPlayJoins(); }},
+        {"directplay forged joins", [](const std::filesystem::path &) { testDirectPlayForgedJoins(); }},
+        {"directplay limits", [](const std::filesystem::path &) { testDirectPlayLimits(); }},
+        {"directplay queue", [](const std::filesystem::path &) { testDirectPlayQueue(); }},
+        {"directplay slow links", [](const std::filesystem::path &) { testDirectPlaySlowLinks(); }},
+        {"directplay resending", [](const std::filesystem::path &) { testDirectPlayResending(); }},
+        {"directplay close", [](const std::filesystem::path &) { testDirectPlayClose(); }},
+        {"directplay time", [](const std::filesystem::path &) { testDirectPlayTime(); }},
+        {"directplay searches", [](const std::filesystem::path &) { testDirectPlaySearches(); }},
+        {"directplay strange host", [](const std::filesystem::path &) { testDirectPlayStrangeHost(); }},
+        {"directplay poor lines", [](const std::filesystem::path &) { testDirectPlayPoorLines(); }},
         {"directplay lobby", [](const std::filesystem::path &) { testDirectPlayLobby(); }},
         {"dialogs", [](const std::filesystem::path &) { testDialogs(); }},
         {"joysticks", [](const std::filesystem::path &) { testJoysticks(); }},

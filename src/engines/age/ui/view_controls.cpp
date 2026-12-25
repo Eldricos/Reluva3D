@@ -3,6 +3,7 @@
 
 #include "engines/age/ui/view_controls.h"
 
+#include "common/log.h"
 #include "common/maths.h"
 #include "graphics/font.h"
 
@@ -114,20 +115,24 @@ bool CdPlayer::press(Control c, GameMusic &music, const SearchSet &files, audio:
     }
     if (!mixer || tracks.empty())
         return true;
+    const auto start = [&] {
+        const Error err = music.startTrack(files, *mixer, track);
+        log::warnIfFailed(err, "the CD player's track");
+        playing = !err;
+        chosen = true;
+    };
     if (c == Control::kCdPlay) {
         if (playing) {
             music.stop();
             playing = false;
         } else {
-            music.startTrack(files, *mixer, track);
-            playing = chosen = true;
+            start();
         }
         return true;
     }
     const int step = c == Control::kCdNext ? 1 : -1;
     track = (track + tracks.size() + size_t(step + int(tracks.size()))) % tracks.size();
-    music.startTrack(files, *mixer, track);
-    playing = chosen = true;
+    start();
     pressed = step;
     pressedFor = 0.3f;
     return true;
