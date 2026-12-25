@@ -49,6 +49,7 @@ It can't be added to the launcher yet.
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
 | [TESTING.md](TESTING.md) | The tests, and what to check by hand |
 | [REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md) | How it was worked out, the program and its protection, and the tools |
+| [research/](research/) | Working notes: [how the program finds a resource](research/search-order.md) |
 
 ## Terms
 
