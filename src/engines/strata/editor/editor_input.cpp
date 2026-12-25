@@ -841,6 +841,14 @@ void Editor::key3D(const Event &e) {
             },
             plane);
         return;
+    case 'l':
+        if (wall)
+            alignFrom({p.index, p.backSide},
+                      p.kind == Pick::kUpper   ? edit::Part::kUpper
+                      : p.kind == Pick::kLower ? edit::Part::kLower
+                                               : edit::Part::kMiddle,
+                      shift(e));
+        return;
     case 'u':
         if (wall) {
             change();

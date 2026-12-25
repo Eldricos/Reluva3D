@@ -3,13 +3,16 @@
 
 // Strata's level editor driven by events, as the mouse and keys drive it:
 // a drag that keys can't change under it, Escape putting it back, and the
-// 3D view's picks once the map they name has changed; pasting settings;
-// and the renderer's picks, which the 3D view edits by.
+// 3D view's picks once the map they name has changed; pasting settings,
+// and lining up, replacing and finding textures; and the renderer's picks,
+// which the 3D view edits by.
 
 #include "common/headless_system.h"
 #include "engines/strata/app/canvas.h"
 #include "engines/strata/app/content.h"
 #include "engines/strata/editor/editor.h"
+#include "engines/strata/editor/texture_ops.h"
+#include "engines/strata/formats/map_file.h"
 #include "engines/strata/project.h"
 #include "engines/strata/render/renderer.h"
 #include "engines/strata/starter/demo.h"
@@ -18,6 +21,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <string>
 #include <vector>
 
 using namespace reluva;
@@ -227,6 +231,10 @@ std::vector<int> clearWalls(const Level &level) {
     return clear;
 }
 
+std::string mapText(Kit &k) {
+    return writeMap(k.editor->level(), k.content.textures);
+}
+
 // Ctrl+V pastes the look and Ctrl+E everything: an opening's onto a solid wall leaves it a texture, a solid
 // wall's onto an opening keeps its back and puts no grate in it; a sector's look is its floor and ceiling.
 void testSettingsPaste(const std::filesystem::path &tmp) {
@@ -302,6 +310,86 @@ void testSettingsPaste(const std::filesystem::path &tmp) {
     CHECK(level.sectors[size_t(to)].floorZ == level.sectors[size_t(from)].floorZ);
 }
 
+// In 3D, L lines the texture under the mouse up across the walls it goes on to, Shift+L its heights too, each
+// as edit::alignAcross() does from that side, in one step undone.
+void testAlign3D(const std::filesystem::path &tmp) {
+    Kit k(tmp);
+    const std::string before = mapText(k);
+    const Level original = k.editor->level();
+    k.key(key::kTab);
+    Event e;
+    e.type = EventType::kMouseMove;
+    e.mouseX = 470;
+    e.mouseY = 400;
+    k.send(e);
+    for (const bool matchY : {false, true}) {
+        k.key('l', matchY ? keymod::kShift : 0);
+        const std::string after = mapText(k);
+        CHECK(after != before);
+        bool found = false;
+        for (size_t w = 0; w < original.walls.size() && !found; ++w)
+            for (const bool back : {false, true})
+                for (edit::Part part : {edit::Part::kUpper, edit::Part::kMiddle, edit::Part::kLower}) {
+                    Level aligned = original;
+                    if (edit::alignAcross(aligned, {int(w), back}, part, k.content.textures, matchY).size() > 1)
+                        found = found || writeMap(aligned, k.content.textures) == after;
+                }
+        CHECK(found);
+        k.key('z', keymod::kCtrl);
+        CHECK(mapText(k) == before);
+    }
+}
+
+// The panel's Align across, from the wall selected, as far as its texture goes, or only across the walls
+// selected. The button is where the panel puts it at 1280 by 800.
+void testAlignPanel(const std::filesystem::path &tmp) {
+    Kit k(tmp);
+    const Level original = k.editor->level();
+    const std::string before = mapText(k);
+    const std::vector<int> clear = clearWalls(original);
+    // Two solid walls of the same texture, one going on from the other, the second's offset not yet carried on
+    // from the first's; lined up from the first, the texture goes on past the second.
+    int first = kNone;
+    int second = kNone;
+    for (int i : clear)
+        for (int j : clear) {
+            const Wall &a = original.walls[size_t(i)];
+            const Wall &b = original.walls[size_t(j)];
+            if (first != kNone || a.twoSided() || b.twoSided() || a.v2 != b.v1 ||
+                a.frontSide.middle != b.frontSide.middle)
+                continue;
+            Level two = original;
+            Level all = original;
+            edit::alignAcross(two, {i, false}, edit::Part::kMiddle, k.content.textures, false, {i, j});
+            edit::alignAcross(all, {i, false}, edit::Part::kMiddle, k.content.textures, false);
+            if (two.walls[size_t(j)].frontSide.offsetX != b.frontSide.offsetX &&
+                writeMap(two, k.content.textures) != writeMap(all, k.content.textures)) {
+                first = i;
+                second = j;
+            }
+        }
+    CHECK(first != kNone);
+    if (first == kNone)
+        return;
+    k.key('2');
+    clickWall(k, first);
+    k.click(1028, 253);
+    Level aligned = original;
+    edit::alignAcross(aligned, {first, false}, edit::Part::kMiddle, k.content.textures, false);
+    CHECK(mapText(k) == writeMap(aligned, k.content.textures));
+    k.key('z', keymod::kCtrl);
+    clickWall(k, first);
+    clickWall(k, second, true);
+    k.click(1028, 253);
+    aligned = original;
+    // From the lower numbered, whose settings the panel shows.
+    edit::alignAcross(aligned, {std::min(first, second), false}, edit::Part::kMiddle, k.content.textures, false,
+                      {first, second});
+    CHECK(mapText(k) == writeMap(aligned, k.content.textures));
+    k.key('z', keymod::kCtrl);
+    CHECK(mapText(k) == before);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -312,4 +400,6 @@ static const reluva::test::Suite
                {"picks after a change", [](const std::filesystem::path &tmp) { testPicksAfterChange(tmp); }},
                {"wall pick", [](const std::filesystem::path &tmp) { testWallPick(tmp); }},
                {"settings paste", [](const std::filesystem::path &tmp) { testSettingsPaste(tmp); }},
+               {"align in 3D", [](const std::filesystem::path &tmp) { testAlign3D(tmp); }},
+               {"align on the panel", [](const std::filesystem::path &tmp) { testAlignPanel(tmp); }},
            });

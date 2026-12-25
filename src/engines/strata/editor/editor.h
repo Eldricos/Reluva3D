@@ -116,6 +116,9 @@ private:
     edit::SectorStyle styleAt(Vec2 p) const;
     void copyProperties();
     void pasteProperties(bool everything); // the look (textures, a thing's kind), or every setting
+    // Textures lined up from a side, or across the walls selected.
+    void alignFrom(edit::SideRef side, edit::Part part, bool matchY);
+    void alignSelected(bool back, bool matchY);
 
     // editor_input.cpp: the mouse and the keys.
     void mouseDown(const Event &e);

@@ -506,4 +506,42 @@ void Editor::pasteProperties(bool everything) {
            several(_selection.size(), kind) + ".");
 }
 
+void Editor::alignFrom(edit::SideRef side, edit::Part part, bool matchY) {
+    change();
+    const std::vector<edit::SideRef> reached = edit::alignAcross(_level, side, part, _content.textures, matchY);
+    if (reached.size() < 2) {
+        _undo.pop_back();
+        status(reached.empty() ? "That part has no texture to line up." : "No wall joins this one with its texture.");
+        return;
+    }
+    changed();
+    status("Lined the texture up across " + several(reached.size() - 1, "more wall") + ".");
+}
+
+void Editor::alignSelected(bool back, bool matchY) {
+    // One wall: as far as the texture goes. More: only across them, each run of them from its lowest numbered.
+    const std::set<int> only = _selection.size() > 1 ? _selection : std::set<int>{};
+    std::set<int> done;
+    size_t lined = 0;
+    change();
+    for (int wi : _selection) {
+        const edit::SideRef from{wi, back};
+        const std::optional<edit::Part> part = edit::shownPart(_level, from);
+        if (done.contains(wi) || !part)
+            continue;
+        const std::vector<edit::SideRef> reached =
+            edit::alignAcross(_level, from, *part, _content.textures, matchY, only);
+        for (const edit::SideRef &s : reached)
+            done.insert(s.wall);
+        lined += reached.empty() ? 0 : reached.size() - 1;
+    }
+    if (lined == 0) {
+        _undo.pop_back();
+        status("No wall joins these with its texture.");
+        return;
+    }
+    changed();
+    status("Lined the texture up across " + several(lined, "more wall") + ".");
+}
+
 } // namespace reluva::strata

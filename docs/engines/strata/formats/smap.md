@@ -79,9 +79,27 @@ The front sector is on the left going from `v1` to `v2`. `-` is no
 texture. A solid wall always has its front textures written; a side's
 middle texture on an opening is drawn see-through, as bars or a grate.
 The *upper* part is where the other side's ceiling is lower, the *lower*
-where its floor is higher. *Unpegged* textures are hung from the top
-(lower parts) or stand on the floor (upper parts) instead, so a door's
-frame doesn't move with it.
+where its floor is higher. *Unpegged* textures hang from the ceiling
+(upper and lower parts) or stand on the floor (a solid wall, a grate)
+instead, so a door's frame doesn't move with it.
+
+A side's texture runs along its wall a texel a map unit: the front's
+from `v1` to `v2`, the back's from `v2` to `v1`, its first column `fx`
+(`bx`) texels into the texture. Its top row is where the part's texture
+hangs, less `fy` (`by`), and it repeats both ways:
+
+| Part | Where its texture's top row is | Unpegged |
+|---|---|---|
+| A solid wall | At the ceiling | Its height above the floor (lower unpegged) |
+| Upper | Its height above the other side's ceiling | At the ceiling (upper unpegged) |
+| Lower | At the other side's floor | At the ceiling (lower unpegged) |
+| A grate | At the lower of the two ceilings | Its height above the higher of the two floors (lower unpegged) |
+| A grate on a wall inside one sector | At the ceiling, or its height above the floor if that's lower | Not used |
+
+So two walls meeting at a vertex show a texture without a seam when the
+second's offset across is the first's plus the first's length, give or
+take the texture's width; the editor's *Align across* sets them so
+([editor.md](../systems/editor.md#lining-textures-up)).
 
 ### Things
 
@@ -121,7 +139,10 @@ draws a map from above.
 ## Sources and checks
 
 - **Where the facts come from:** Strata's own code; the format is its
-  own, made for this engine.
+  own, made for this engine. Where a side's texture is drawn is the
+  renderer's (`src/engines/strata/render/renderer.cpp`).
 - **How it was checked:** the `strata.unit.maps` tests write every demo
-  map, read it back and write it the same again, and read broken maps
+  map, read it back and write it the same again, and read broken maps;
+  and line textures up by the rules for where they're drawn, which
+  pictures from `reluva-tool strata render` showed without a seam
   ([TESTING.md](../TESTING.md#unit-tests)).

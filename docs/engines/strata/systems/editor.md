@@ -90,6 +90,49 @@ textures; its pegging is among its flags. An opening's front goes on the
 other's front, whichever way round the two were drawn; a wall inside one
 sector, drawn from both sides by its front, gives its front to both.
 
+### Lining textures up
+
+**Align across** lines a texture up along the walls it runs on to, so it
+carries on from one to the next without a seam: on the walls panel, for
+each side, from the selected wall; in 3D, L, from the wall part under
+the mouse. **Across and up**, and Shift+L, also line up the heights of
+the texture's rows. It's one step of undo, and the status line says how
+many walls it lined up. The side started from keeps its offsets; from
+it:
+
+- **The way a texture runs.** A texel is a map unit along a wall, and a
+  side's texture runs from its start, `fx` (`bx`) texels in, to its end
+  ([smap.md](../formats/smap.md#walls)): a front from its wall's first
+  vertex to its second, a back the other way. So a side going on from
+  another starts at the vertex where the other ends, and has the
+  other's offset across plus the other's length, as splitting a wall
+  keeps it. As textures repeat, each offset is brought between 0 and the
+  texture's width (an offset up, its height), which looks the same.
+- **Which walls.** A side goes on from another if it shows the texture
+  on a part the map draws (a solid wall's middle, an opening's upper,
+  lower or grate). Where several go on from one vertex, the straightest
+  is taken, so a room's wall runs on past where the sectors in front of
+  it change; of two as straight, the one facing the same sector. The
+  walk goes on from the side's end, then back from its start, and stops
+  at a wall it has lined up already, so round a closed room the seam is
+  where it comes back to the start. It never turns round onto the other
+  side of a wall it has been along.
+- **The heights.** With Across and up, each side's offset up puts the
+  texture's rows at the heights they are at on the side started from,
+  from where each part's texture hangs (the table in
+  [smap.md](../formats/smap.md#walls)), whatever its sectors' heights
+  and its pegging. The parts of a side share one offset up, so on a side
+  showing the texture on two, the one of the same kind as the side
+  before's is lined up, else its upper, lower or grate, in that order.
+- **A selection of several walls** is lined up only across those walls,
+  each run of them from its lowest numbered wall, whose settings the
+  panel shows; one wall alone, as far as the texture goes.
+
+Not done: a wall not showing the texture breaks the run, a gap such as a
+doorway included, and the texture isn't carried on across it; textures
+aren't scaled, so a texel is always a map unit. A part with no texture
+lines nothing up, and the editor says so.
+
 ### The map's and the project's settings
 
 **Map** (H): the map's title, music, sky, next map, secret next map, par
@@ -103,9 +146,9 @@ W, A, S and D move it, Space and C up and down, the right button looks
 around; a click picks the wall part, floor, ceiling or thing under the
 mouse, and the panel shows it. In 3D, PageUp and PageDown move the floor
 or ceiling under the mouse, the arrows shift a wall's texture, T chooses
-its texture, U unpegs it, Ctrl+C and Ctrl+V copy and paste a surface's
-texture, and Enter plays from the camera. Tab or Escape goes back to the
-map.
+its texture, U unpegs it, L (Shift+L) lines it up across the walls it
+runs on to, Ctrl+C and Ctrl+V copy and paste a surface's texture, and
+Enter plays from the camera. Tab or Escape goes back to the map.
 
 ### Checks
 
@@ -136,7 +179,7 @@ editor as it was. Quitting with the map unsaved asks first.
 `src/engines/strata/editor/editor_input.cpp` and its panel and popups in
 `src/engines/strata/editor/editor_panel.cpp`); the operations on maps,
 which the tests use too, in `src/engines/strata/editor/edit_ops.cpp` and,
-for pasting a wall's or a sector's look,
+for textures (lining up, and pasting the look),
 `src/engines/strata/editor/texture_ops.cpp`, and the checks in
 `src/engines/strata/editor/checks.cpp`.
 `reluva-tool strata check` runs the checks on every map of a project,
@@ -147,8 +190,8 @@ exiting with 1 if a map doesn't read or has an error.
 - **Where the facts come from:** Strata's own code; the editor is its
   own.
 - **How it was checked:** `strata.unit.maps` draws, deletes and checks
-  maps with the editor's operations, and pastes walls' and sectors'
-  looks with them; `strata.unit.editor` pastes settings with the keys;
-  `strata.engine` draws a room in the editor with the mouse and saves
-  it; `reluva-tool strata tour` pictures the editor in 2D and 3D
-  ([TESTING.md](../TESTING.md#automated-checks)).
+  maps with the editor's operations, and lines up and pastes textures
+  with them; `strata.unit.editor` pastes settings and lines textures up
+  with the keys and the panel; `strata.engine` draws a room in the
+  editor with the mouse and saves it; `reluva-tool strata tour` pictures
+  the editor in 2D and 3D ([TESTING.md](../TESTING.md#automated-checks)).

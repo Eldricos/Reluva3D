@@ -382,6 +382,8 @@ void Editor::panelWalls(int &y) {
         };
         offset("Offset across", side.offsetX, true);
         offset("Offset up", side.offsetY, false);
+        buttonRow(y, {{"Align across", [this, back] { alignSelected(back, false); }},
+                      {"Across and up", [this, back] { alignSelected(back, true); }}});
     };
     sideFields(false);
     if (w.twoSided())
@@ -943,6 +945,7 @@ void Editor::drawPopup() {
             {"3D: WASD, Space, C", "Move, up, down; right-drag to look; click to pick"},
             {"3D: PageUp/PageDown", "The floor or ceiling under the mouse up or down"},
             {"3D: arrows, T, U", "The texture's offsets, choose it, unpeg it"},
+            {"3D: L, Shift+L", "Align the texture across the walls it runs on to (Shift: up too)"},
             {"3D: Enter", "Test from here"},
         };
         for (const auto &l : lines) {
