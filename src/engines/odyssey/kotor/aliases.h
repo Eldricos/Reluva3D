@@ -16,10 +16,10 @@ namespace reluva::odyssey::kotor {
 class GameIni;
 
 /**
- * The game's aliases, which name its folders: `OVERRIDE:` for
- * `.\Override\`. Set from `swkotor.ini`'s `[Alias]` section or the
+ * The game's aliases, which name its folders. `OVERRIDE:` is
+ * `.\Override\`; they're set from `swkotor.ini`'s `[Alias]` section or the
  * program's defaults, and paths resolved through them, as
- * docs/engines/odyssey/games/kotor/formats/resources.md#aliases says.
+ * `docs/engines/odyssey/games/kotor/formats/resources.md#aliases` says.
  */
 class Aliases {
 public:
@@ -36,9 +36,9 @@ public:
     };
 
     /**
-     * The program's aliases and their PC defaults, in its order
-     * (0x5e4650): `HD0` is `.\`, `CD0` `d:\`, most `.\<name>` in lower
-     * case. MUSIC and CURRENTGAME come twice.
+     * The program's aliases and their PC defaults, in its order (0x5e4650).
+     * `HD0` is `.\`, `CD0` `d:\`, most `.\<name>` in lower case. MUSIC and
+     * CURRENTGAME come twice.
      */
     static std::span<const Default> defaults();
 
@@ -71,16 +71,17 @@ public:
     const Alias *find(std::string_view name) const;
 
     /**
-     * `<alias>:<rest>` as the program resolves it (0x5e82d0): the alias's
-     * value, then the rest, a `\` at its start passed over, then `.` and
-     * the type's extension where the type has one. "" if there's no `:`,
-     * it's first, or no alias matches. Pass kResourceTypeNone for a folder.
+     * `<alias>:<rest>` as the program resolves it (0x5e82d0). That's the
+     * alias's value, then the rest, a `\` at its start passed over, then
+     * `.` and the type's extension where the type has one. "" if there's no
+     * `:`, it's first, or no alias matches. Pass kResourceTypeNone for a
+     * folder.
      */
     std::string resolve(std::string_view path, uint16_t type) const;
 
     /**
-     * Where a resolved path lies in the game's folder, `.\` being the
-     * folder itself, found with case ignored.
+     * Where a resolved path lies in the game's folder, found with case
+     * ignored. `.\` is the folder itself.
      * @return nullopt if it isn't there, or isn't in the folder: on a
      *         drive (`d:\`), from a drive's root, or reaching out by `..`.
      */

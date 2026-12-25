@@ -51,6 +51,7 @@ public:
         uint16_t type = 0;
     };
 
+    /** An empty one; Resources fills it. @param flag An ERF's, 1 or 2; 0 for the others. */
     Container(ContainerKind kind, std::string name, int flag);
     ~Container();
     Container(const Container &) = delete;
@@ -106,7 +107,7 @@ private:
  * (0x5f4b58 to 0x5f5170), with the world's and the interface's texture
  * packs that Texture Quality picks; then a module's archives added and
  * taken out again. See
- * docs/engines/odyssey/games/kotor/formats/resources.md#behaviour.
+ * `docs/engines/odyssey/games/kotor/formats/resources.md#behaviour`.
  *
  * Its containers' tables are read when they're added; resources are read
  * from their files when asked for. Const methods may be called from
@@ -120,9 +121,10 @@ public:
     Resources &operator=(const Resources &) = delete;
 
     /**
-     * Opens a game's folder as the program starts up: the aliases from the
-     * ini's `[Alias]`, the folders, `chitin.key`, `rims/global.rim` and the
-     * texture packs that `[Graphics Options]` `Texture Quality` picks.
+     * Opens a game's folder as the program starts up (0x5f4b58 to
+     * 0x5f5170). That's the aliases from the ini's `[Alias]`, the folders,
+     * `chitin.key`, `rims/global.rim` and the texture packs that
+     * `[Graphics Options]` `Texture Quality` picks.
      * @param iniText `swkotor.ini`'s text, wherever it's kept; "" for none,
      *        which takes every default.
      * @return An error if the key isn't there, doesn't read or lists
@@ -149,8 +151,8 @@ public:
      * A key is `<name>.key`; an ERF the first of `<name>` with `.nwm`,
      * `.mod`, `.sav`, `.erf` and `.hak` there, with its signature; a RIM
      * `<name>.rsv`, else `<name>.rim`. An archive of no resources, or a
-     * key of no BIF and no resource, isn't taken.
-     * @param flag An ERF's: 1 asks it before the RIMs, 2 after.
+     * key of no BIF and no resource, isn't taken. An ERF's flag of 1 asks
+     * it before the RIMs, 2 after.
      * @return An error, adding nothing, if the file isn't there, doesn't
      *         read or holds nothing. One read again always succeeds, as the
      *         program's does, holding nothing if its file didn't read.
@@ -201,11 +203,11 @@ public:
     std::vector<const Container *> moduleContainers() const;
 
     /**
-     * Picks the texture packs of a row of `texpacks.2da`, as the graphics
-     * options do (0x5ea1a0, 0x5edaf0): its low byte is the row, and a row
-     * past the table's adds no pack. A changed world pack goes to the head
-     * of the ERFs of flag 2; one that's the same is left where it is
-     * (0x706100).
+     * Picks the texture packs of a row of the packs' table, as the graphics
+     * options do (0x5ea1a0, 0x5edaf0). The table is `texpacks.2da`; the
+     * value's low byte is the row, and a row past the table's adds no
+     * pack. A changed world pack goes to the head of the ERFs of flag 2;
+     * one that's the same is left where it is (0x706100).
      */
     void setTextureQuality(int quality);
     /**
@@ -267,7 +269,7 @@ public:
      * or `<name>.bik` resolved if it has a `:` (0x405436 to 0x40547e).
      */
     std::optional<std::filesystem::path> movieFile(std::string_view name) const;
-    /** The string table's file, `HD0:DIALOG.tlk` (0x5f502f); nullopt if there's none. */
+    /** The string table's file (0x5f502f), `HD0:DIALOG` as a TLK; nullopt if there's none. */
     std::optional<std::filesystem::path> talkTableFile() const;
 
     /** The type a stream is opened with unless another is given: WAV. */

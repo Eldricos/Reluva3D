@@ -74,7 +74,7 @@ int cmdTLK(int argc, char **argv) {
             return 2;
         }
         const uint32_t strref = uint32_t(number);
-        // By its low 24 bits, as the game takes one.
+        // By its low 24 bits, as the game takes one (0x41dea9).
         const uint32_t index = strref & 0x00ffffff;
         std::string label = std::to_string(strref);
         if (index != strref && strref != reluva::odyssey::kNoStrRef)

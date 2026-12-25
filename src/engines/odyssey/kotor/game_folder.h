@@ -15,10 +15,10 @@
 namespace reluva::odyssey::kotor {
 
 /**
- * A folder's loose files as the game lists them, to search as resources:
- * its top only, listed once when opened, each file named by a resref and
- * a type made from its name (0x40f060), as
- * docs/engines/odyssey/games/kotor/formats/resources.md#folders says.
+ * A folder's loose files as the game lists them, to search as resources
+ * (0x40f060). It lists the folder's top only, once when opened, each file
+ * named by a resref and a type made from its name, as
+ * `docs/engines/odyssey/games/kotor/formats/resources.md#folders` says.
  *
  * Its names are resourceName()'s, `<resref>.<extension>`, matched ignoring
  * case. Of two files that make one resref and type, the first listed
@@ -52,8 +52,8 @@ public:
     Error read(const Entry &entry, std::vector<uint8_t> &out) const;
 
     /**
-     * A file's resref and type as the program makes them from its name:
-     * the resref up to the first `.`, cut to 16 and in lower case
+     * A file's resref and type as the program makes them from its name. The
+     * resref is up to the first `.`, cut to 16 and in lower case
      * (0x406430); the type the three characters after that `.`, looked up
      * in the program's table, case ignored (0x4064e0).
      * @return false for a name the folder leaves out: no `.`, one first,

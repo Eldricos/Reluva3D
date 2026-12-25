@@ -151,7 +151,6 @@ public:
             readOne(odyssey::resourceName(e.resref, e.type), archive.read(e, data), e.size, data, {line}, e.type);
     }
 
-    // Tells a problem, and counts it.
     void problem(const std::string &message) {
         std::fprintf(stderr, "%s\n", message.c_str());
         ++_problems;

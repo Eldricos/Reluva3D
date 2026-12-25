@@ -156,7 +156,8 @@ void testKey(const std::filesystem::path &tmp) {
     CHECK(file.resources()[3].resref == "k_inc_generic" && file.resources()[3].bif() == 1 &&
           file.resources()[3].index() == 0);
     // 12 bits and 20, as BioWare documents them, where the program keeps 10
-    // and 14: the two differ only past 1,024 BIFs or 16,384 resources in one.
+    // and 14 (0x40842a, 0x40d85d): the two differ only past 1,024 BIFs or
+    // 16,384 resources in one.
     KeyFile::Resource wide;
     wide.id = 0xc0104005;
     CHECK(wide.bif() == 0xc01 && wide.index() == 0x04005);

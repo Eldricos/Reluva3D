@@ -341,8 +341,8 @@ Resources::Added Resources::load(ContainerKind kind, std::string_view name, int 
             }
             c->_archive = std::move(rim);
         }
-        // An archive of no resources isn't taken (0x40f621, 0x40f8c6): nine
-        // of the install's lip-sync MODs are such.
+        // An archive of no resources isn't taken (0x40f621, 0x40f8c6): 14 of
+        // the install's lip-sync MODs are such, nine modules' own among them.
         if (c->_archive->entries().empty()) {
             why = std::string(name) + ": " + file->generic_string() + " holds nothing";
             return Added::kEmpty;
@@ -485,7 +485,7 @@ void Resources::setPack(size_t slot, const std::string &name) {
 
 template<class Visit>
 void Resources::walk(Visit visit) const {
-    // 0x4070d0: an ERF of any other flag is never asked.
+    // The lookup asks no ERF of any other flag (0x4070d0).
     for (const auto &c : _folders)
         if (visit(*c))
             return;

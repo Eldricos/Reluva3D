@@ -24,6 +24,7 @@ namespace reluva::odyssey::tools {
 
 /** An archive file of an install, by its kind. */
 struct InstallArchive {
+    /** Which reader opens it. */
     enum class Kind { kKey, kERF, kRIM };
     Kind kind;
     std::filesystem::path path;
@@ -37,9 +38,9 @@ std::vector<std::filesystem::path> filesIn(const std::filesystem::path &root, co
                                            const char *extension);
 
 /**
- * An install's archives, as the archives command reads them: `chitin.key`,
- * then `TexturePacks/`' ERFs, `lips/`' MODs, `modules/`' and `rims/`' RIMs.
- * The key is left out if it isn't there.
+ * An install's archives, in the order the archives command reads them. The
+ * key, `chitin.key`, comes first, left out if it isn't there; then
+ * `TexturePacks/`' ERFs, `lips/`' MODs, `modules/`' and `rims/`' RIMs.
  */
 std::vector<InstallArchive> installArchives(const std::filesystem::path &root);
 
