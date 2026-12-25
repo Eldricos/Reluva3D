@@ -1,0 +1,15 @@
+# Walks right and left and jumps, in the first level.
+level 1
+wait 20
+press right
+wait 60
+press ctrl
+wait 10
+release ctrl
+wait 40
+release right
+press left
+wait 30
+tap ctrl
+release left
+wait 40

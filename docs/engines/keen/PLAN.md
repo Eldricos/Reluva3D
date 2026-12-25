@@ -30,7 +30,7 @@ Every file is read; [formats/](formats/) has a page for each kind.
   [4 and 5](formats/galaxy-program.md)).
 - **Episodes 4 and 5 hold five recorded demos each**
   ([graphics](formats/galaxy-graphics.md#demos)): the level, then keys and how
-  long each was held. Episodes 1 to 3 have none.
+  many steps each was held. Episodes 1 to 3 have none.
 - **All five run in DOSBox 0.74,** and the running game's memory can be
   read from outside it, so the original's state can be compared with
   Reluva's. Its screens, its sound and what it writes to an AdLib can be
@@ -66,13 +66,16 @@ Each phase ends with something that runs, is tested and is committed.
    game-files test, and the sounds and songs compared with DOSBox's. Two
    songs, one AdLib sound and nine of the speaker's were; the pages say how
    close they came.
-3. **The original beside Reluva** (next): a harness, in a `keen-re` folder of
-   `tools/`, that runs an original in DOSBox, gives it keys, and writes
-   down its state each time the game steps (Keen's place and speed, the
-   view, the objects, the score). Then the clock, the order things are
-   done in and how random numbers are made, read from the programs.
-   Gate: the same keys twice give the same record from the original.
-4. **Episode 1:** drawing and scrolling, Keen's walking, jumping, pogo and
+3. **The original beside Reluva** (done): a harness,
+   [tools/keen-re/](../../../tools/keen-re/README.md), that runs an original
+   in DOSBox, gives it keys, and writes down its state each time the game
+   steps (Keen's place and speed, the view, the objects, the score). Then
+   the clock, the order things are done in and how random numbers are made,
+   read from the programs: [episodes 1 to 3](systems/vorticons-steps.md),
+   [4 and 5](systems/galaxy-steps.md).
+   Gate: the same keys twice give the same record from the original. They do
+   in all five, as do the demos of episodes 4 and 5.
+4. **Episode 1** (next): drawing and scrolling, Keen's walking, jumping, pogo and
    shooting, the world map, each creature and object, the menus, the
    status and text screens, saving, high scores and the ending.
    Gate: a scripted run of the first level gives the original's record
@@ -128,12 +131,12 @@ What [CONTRIBUTING.md](../../../CONTRIBUTING.md) allows, for these games:
   reach. So the record comes before the game does (phase 3), and each part
   is held to it.
 - **Time.** The originals move by how much time went by since the last
-  picture *(inferred)*, which differs from one machine to another. Records
-  are compared step by step with the original's own count of time, not by
-  the clock. How the demos keep time has to be found first.
+  step, which differs from one machine to another. Records are compared step
+  by step with each step's length given, not by the clock. How long Reluva's
+  own steps are is settled in phase 4; a fast computer gave 6 ticks each.
 - **Episodes 1 to 3 have no demos** to check with, so scripted keys have to
-  do. If keys sent from outside don't land on the same step twice, they're
-  put in the game's memory instead.
+  do. The harness puts them in the game's memory, as keys sent from outside
+  land on one step or the next by chance.
 - **The games' text can't be in Reluva's code.** Menus, messages and
   level names are read from the player's program, at places known only for
   these releases. Another release needs its own places found, and until

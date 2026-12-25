@@ -1,0 +1,3 @@
+# Stands still in the first level while its creatures go about.
+level 1
+wait 300

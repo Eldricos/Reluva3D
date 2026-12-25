@@ -1,0 +1,195 @@
+# Commander Keen: how episodes 4 and 5 run
+
+> **Status:** partial · **Code:** `src/engines/keen/galaxy/` (its files only) · **Checked against:** the original running · **Confidence:** from the code unless marked
+
+## Overview
+
+As in [episodes 1 to 3](vorticons-steps.md), the game goes on in steps, and
+things go farther in a longer one. Objects are run differently: each is in a
+state, a line of the program's own table that says its pictures, how long it
+lasts, how it moves and what comes next.
+
+This page has the clock, the order of a step, objects and their states,
+random numbers, and how the demos are kept in time. What each creature does
+isn't here yet.
+
+## How it works
+
+Addresses are places in the unpacked program, episode 4's unless a table
+says otherwise; those called data are places in its data segment.
+
+| What | Episode 4 | Episode 5 |
+|---|---|---|
+| The timer's interrupt | `0x18d35` | `0x19cd3` |
+| The step function | `0x17760` | `0x186fd` |
+| Refreshing the screen | `0x181ae` | `0x1914b` |
+| A level | `0x08d96` | `0x08d08` |
+| Reading the controls | `0x08b17` | `0x08a93` |
+| Running an object | `0x0ae57` | `0x0a17f` |
+| Spending ticks on a state | `0x0acae` | `0x09fd6` |
+| A random number | `0x1d04a` | `0x1dfe6` |
+| Reading a demo | `0x14fbe` | `0x15f5b` |
+| The title's screens | `0x03b9b` | `0x03b95` |
+| Data: the clock | `0xa53d` | `0x9ba5` |
+| Data: a step's ticks | `0xa54c` | `0x9bb4` |
+| Data: the first object | `0xa7d6` | `0x9e3e` |
+
+### The clock
+
+- **A tick** is a 70th of a second. The timer's interrupt runs 560.7 times
+  a second while there's music, and counts every eighth time; without, it
+  runs 140 times and counts every second.
+- **A step** ends once at least 2 ticks have gone by since the last. If more
+  than 5 have, the step is 5 long and the clock is set back, so the rest is
+  lost. The step function is called at the end of the screen's refresh.
+- **While a demo is played or recorded, every step is 3 ticks,** whatever
+  the computer's speed *(confirmed)*.
+
+### The order of a step
+
+In a level (`0x08d96`), and on the world map, which is level 0:
+
+1. The controls are read.
+2. Each object in the list, Keen first, wakes, sleeps or runs.
+3. If Keen stands on something that moves, it carries them (`0x0cecd`).
+4. Each pair of awake objects is tried, in the list's order. When their
+   boxes overlap, the first one's state's contact function is called, then
+   the second's.
+5. What Keen touches in the map's tiles is dealt with (`0x0d0e9`; on the
+   map, `0x0e199`).
+6. An object that reached the map's last row is removed, or loses Keen a
+   life if it's them. Each one that moved or changed its picture is given
+   to the screen by its state's drawing function.
+7. The view follows Keen (`0x0869d`; on the map, and in episode 4's level
+   17, `0x08553`).
+8. The score box is redrawn (`0x0da3f`).
+9. The screen is refreshed, and the step function waits.
+10. The keys are seen to: status, menus and cheats (`0x078a5`). A demo is
+    left when a key is pressed, or when it runs out.
+
+The level ends when the game is told to leave it (data `0x7a70`; `0x6f70`
+in episode 5).
+
+### Objects
+
+A list, each object 76 bytes. Places are in 256ths of a tile.
+
+| Bytes | What |
+|---|---|
+| 0–1 | Kind; 2 is Keen |
+| 2–3 | 0 asleep, 1 awake, 2 always awake, 3 removed when far from the view |
+| 4–5 | 1 when it has to be drawn again |
+| 6–7 | How the map stops it; 2 has its own function |
+| 8–9 | How many calls of its think function to leave out |
+| 10–13 | Place across and down |
+| 14–17 | Which way it faces, across and down: −1, 0 or 1 |
+| 18–21 | How far it went in this step |
+| 22–25 | Speed across and down |
+| 26–27 | Ticks spent in its state |
+| 28–29 | State |
+| 30–31 | Picture |
+| 34–41 | Its box: left, top, right, bottom |
+| 42–43 | Its middle, across |
+| 44–53 | The same in tiles |
+| 54–55 | The ground it's on, 0 for none; 25 on something that carries it |
+| 56–61 | What it touches at a side, above, and at the other side *(inferred)* |
+| 62–69 | Its functions' own |
+| 70–71 | Its sprite on the screen |
+| 72–75 | The next object, and the one before |
+
+- **Waking:** an object asleep wakes when its box is within a tile of the
+  view, 21 tiles by 14.
+- **Sleeping:** one awake (1) and more than 4 tiles outside the view sleeps
+  only when a random number is under twice the step's ticks, so most stay
+  awake for a while. One of 3 is removed at once.
+
+### States
+
+A state is 30 bytes in the program's data.
+
+| Bytes | What |
+|---|---|
+| 0–3 | Pictures facing left and right; with no right one, the picture stays as it was |
+| 4–5 | How it runs, in the next table |
+| 6–7 | Whether a long step may pass over it |
+| 8–9 | Whether it's pressed to the ground |
+| 10–11 | How many ticks it lasts; 0 is for ever |
+| 12–15 | How far it goes, across and down, the way it faces |
+| 16–19 | Think function |
+| 20–23 | Contact function |
+| 24–27 | Drawing function |
+| 28–29 | The state after it |
+
+| How it runs | Moves | Thinks |
+|---|---|---|
+| 0 | Once, as it ends | As it ends |
+| 1 | By its distance for each tick | As it ends |
+| 2 | Not by itself | At each step; it doesn't end by itself |
+| 3 | Once, as it ends | At each step, and as it ends |
+| 4 | By its distance for each tick | At each step, and as it ends |
+
+A step's ticks are spent on the state until it ends, and what's left goes to
+the next one. That one is given one tick less than it lasts if it would end
+too, unless it may be passed over, so its picture is seen. A think function
+may set another state, which starts at 0 ticks *(confirmed)*.
+
+The moves of the whole step are then added up and cut to 239 either way,
+under a tile. An object pressed to the ground is moved down by 16 more than
+it goes across, so it follows a slope, and the map stops it there.
+
+### Random numbers
+
+A table of 256 bytes, the same as [episodes 1 to
+3's](vorticons-steps.md#random-numbers), and its place goes on by one before
+each reading. Each level starts it again (`0x1d022`): at 0 for a demo, and
+otherwise at the hundredths of a second of the computer's clock. There's no
+other maker.
+
+### Demos
+
+A [demo](../formats/galaxy-graphics.md#demos) is what the controls were at
+each step. As every step in it is 3 ticks and its random numbers start at 0,
+it always goes the same way.
+
+- **Playing one:** the title goes round its screens and demos 0 to 3, each in
+  turn. The fifth recording goes with the high scores.
+- **It ends** when the recording does, or Keen leaves the level.
+- **Recording one:** a cheat records a level being played, and asks for the
+  number its file (`DEMO` and that number) is to have (`0x15339`).
+
+### Controls
+
+The keys, a joystick or a demo give a direction across and one down (−1, 0
+or 1), and two buttons, jump and pogo. Shooting is a key of its own, the
+space bar at first *(confirmed)*.
+
+In a demo, and when the player chose to shoot with the two buttons, both at
+once shoot instead. The pogo button alone then counts only once it's been
+down for more than 8 ticks, or is let go before that, so that a shot begun
+with it isn't taken for a bounce.
+
+## In Reluva
+
+Not there yet: phases 6 and 7 of the [plan](../PLAN.md#phases) play these.
+`reluva-tool keen check` tells each demo's level and length in steps. The
+harness that steps an original is in
+[tools/keen-re/](../../../../tools/keen-re/README.md).
+
+## Sources and checks
+
+- **Where the facts come from:** the two programs, at the addresses given.
+- **The demos' lengths and bits:** demo 0 of each episode, played by the
+  original, had at each step the controls its recording gives: 812 steps in
+  episode 4 and 842 in 5. Demos 1 to 3 went on for as many steps as their
+  lengths add up to.
+- **Left alone against stepped:** each program, unchanged, played demo 0
+  while its memory was sampled. Keen went through every state of the stepped
+  one's record, in order: 692 in episode 4 and 801 in 5. It took 35.8 and
+  37.1 seconds, against 34.8 and 36.1 for that many steps of 3 ticks, and the
+  screen fading.
+- **The states:** in the records of the demos, and of three runs besides,
+  the rule gave the state and the ticks spent in it for 50,828 of 51,048
+  steps of an object. In 202 of the others a function had set another state,
+  and in 18, two creatures' in episode 4, the ticks alone.
+- **The same demo twice** gave the same record, for the title's four in
+  each episode.

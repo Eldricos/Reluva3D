@@ -15,10 +15,10 @@ extended. The facts themselves are on their pages, each with its source.
 
 - **The game's files:** release 1.31 from a later CD of the five games.
 - **The program,** `KEEN1.EXE`, unpacked by `reluva-tool unlzexe` and read for
-  its text, and disassembled where it loads, unpacks, draws text and makes
-  sound.
-- **The original running** in DOSBox 0.74: its memory read from outside, its
-  screens and its sound recorded.
+  its text, and disassembled where it loads, unpacks, draws text, makes
+  sound, and goes from step to step.
+- **The original running** in DOSBox 0.74: played step by step, its memory
+  read from outside, its screens and its sound recorded.
 - **Published write-ups** of the file formats and releases, named on the
   pages that use them. [PLAN.md](../../PLAN.md#sources) lists what is used
   and what is never read.
@@ -35,6 +35,12 @@ extended. The facts themselves are on their pages, each with its source.
 - **Sounds** were compared with DOSBox's recordings, by the length of each half
   wave; **songs** (episodes 4 and 5) by the registers written and when, as
   DOSBox writes them down in its DRO files, against `keen registers`.
+- **How the game runs** was read in the program, then tried on records of the
+  original played step by step
+  ([how episodes 1 to 3 run](../../systems/vorticons-steps.md#sources-and-checks)).
+- **The other episodes' programs:** what was found in this one was looked for
+  in 2's and 3's by code that differs only in its addresses, then read
+  there. Episode 5 was done the same way from 4.
 - **The release** was told by the version the program states.
 
 ## The tools
@@ -52,6 +58,15 @@ extended. The facts themselves are on their pages, each with its source.
 | `reluva-tool import <folder> [destination] --game <game id>` | lists what would be imported, or imports it |
 | `reluva-tool unlzexe <program> [output]` | unpacks the program, for a disassembler to read |
 
+[tools/keen-re/](../../../../../tools/keen-re/README.md) has the scripts:
+
+| Folder | What it does |
+|---|---|
+| `harness/` | plays an original from a list of keys and records its state at each step, and compares two records |
+| `keys/` | lists of keys |
+| `py/` | disassembles an unpacked program, and finds one's functions and data in another |
+
 ## Working files not included
 
 - The unpacked program: `reluva-tool unlzexe` makes it from your copy.
+- Its listing and the records of the original: the scripts make them.

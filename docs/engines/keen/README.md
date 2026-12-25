@@ -54,6 +54,7 @@ Each game is an entry of its own in the library.
 |---|---|
 | This page | The engine and its games |
 | [PLAN.md](PLAN.md) | The plan, its risks and decisions |
+| [systems/](systems/) | How the games run: the clock, a step's order, objects and random numbers, for [episodes 1 to 3](systems/vorticons-steps.md) and [4 and 5](systems/galaxy-steps.md) |
 | [formats/](formats/) | The files, a page to each kind; [files.md](formats/files.md) says which there are, and leads to the rest |
 | [games/](games/) | A folder per game, for what was worked out from it |
 
@@ -78,6 +79,9 @@ Shared code [unpacks the programs](../../common/lzexe.md), puts
 [EGA pictures](../../common/graphics/ega.md) together, and sounds
 [the PC speaker](../../common/audio/pc-speaker.md) and
 [AdLib](../../common/audio/adlib.md).
+
+[tools/keen-re/](../../../tools/keen-re/README.md) has the scripts the games
+were worked out with, one of which plays an original step by step.
 
 ## Tests
 

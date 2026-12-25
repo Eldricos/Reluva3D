@@ -1,0 +1,13 @@
+# Walks about on the map, in every direction, and into whatever is in the way.
+wait 10
+press right
+wait 40
+press up
+wait 30
+release right
+wait 30
+release up
+press left down
+wait 40
+release left down
+wait 10
