@@ -40,7 +40,53 @@ through all its pages. Every screen is held against its record
 
 ### The game-files test
 
-Not yet: it comes with the game itself ([PLAN.md](PLAN.md#phases)).
+Point `RELUVA_FAMILYFEUD` at the game's folder, the one holding `menu.exe`,
+and run the steps labelled `gamedata`
+(`tests/engines/familyfeud/gamedata.cmake`):
+
+    RELUVA_FAMILYFEUD=/path/to/feud ctest --test-dir build -L gamedata -R familyfeud
+
+On Windows: `set RELUVA_FAMILYFEUD=C:\Games\Feud`, then
+`ctest --test-dir build -C Release -L gamedata -R familyfeud`. Without the
+variable the steps show as skipped.
+
+| Step | What it runs |
+|---|---|
+| `familyfeud.gamedata.release` | What the game is (`detect`) |
+| `familyfeud.gamedata.files` | Every file read to its end (`familyfeud check --without-records`), and every note of the tunes (`familyfeud tunes`) |
+| `familyfeud.gamedata.answers` | Every answer to all 760 questions typed, each wording of it, right and with each letter left out, doubled or changed over with the next: which answer it counts as, and how it's left spelt (`familyfeud answers`) |
+| `familyfeud.gamedata.games` | 92 whole games with nobody at them, as below (`familyfeud game-run`) |
+| `familyfeud.gamedata.viewer` | The data viewer without a window: every picture, question, font, tune and word, a key at a time, then Esc (`familyfeud viewer-run`) |
+
+`reluva-tool familyfeud game-run <game folder> [<games> [<seed>]]` plays the
+game's own screens with a player that isn't there: what's typed, how fast, and
+what the clock says all come from a seed, so every run is the same. It answers
+well or badly by turns, misspells, gives an answer twice, rings too late and
+lets the time run out; sittings are of one family and of two, one in four
+without sound and one in five drawn for a monochrome screen. A set of
+questions is asked once before any comes again, so 92 games ask all there are
+in the rounds, and enough of them reach Fast Money to ask all of its 60. It
+prints each picture's checksum with how long it's shown, the tunes, what's
+typed, and the champions at the end.
+
+Nothing is written to the folder, and the `champs.lst` and `flags.ff` that play
+leaves there aren't read. Each step's output is kept in the build
+(`gamedata/familyfeud/<step>/`), the previous run's beside it, and its checksum
+and summary line go in the record,
+`tests/engines/familyfeud/data/gamedata/<release>/<step>.txt`. The one so far,
+made on Linux, is `sharedata-1987`. A copy with changed questions differs from
+it in every step but the first. See
+[DEVELOPMENT.md](../../DEVELOPMENT.md#engine-tests) for the shared helpers.
+
+- **What it leaves out:** `Platform`, which takes its first random number from
+  the time of day, and so never plays the same game twice; the engine test
+  covers it, on made-up files. Of the rules and the screens, the lines it
+  doesn't reach are those for leaving in the middle and for missing files,
+  which unit tests cover.
+- **That it notices:** three small changes were tried. An answer's points a
+  pixel off in the board's second column, and a returning champion's whole
+  winnings shown for the day's, each changed the games; an answer's `+` mark
+  ignored as words are looked for changed the answers and the games.
 
 ### Against the original's own code
 
@@ -94,9 +140,11 @@ in the rounds, 251 in Fast Money, and $10,914 in the champions' list.
 
 ### What the automated checks don't cover
 
-- **The listed release.** The made-up files can't have its hashes, so only a
-  real copy shows that it's recognised by name, and that a damaged picture
-  or font is told.
+- **The listed release, without a copy of it.** The made-up files can't have
+  its hashes, so only the game-files test and a playthrough show that it's
+  recognised by name, and that a damaged picture or font is told.
+- **A controller.** Buttons bound to the game's actions are covered by
+  `familyfeud.unit.controls`; no real one has been tried.
 
 ## A playthrough by hand
 

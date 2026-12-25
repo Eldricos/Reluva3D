@@ -5,12 +5,14 @@
 // as, and whole games played by a script. Both are for holding the rules
 // against the original's (docs/engines/familyfeud/REVERSE_ENGINEERING.md).
 
+#include "common/zip.h"
 #include "devtools/tool.h"
 #include "engines/familyfeud/game/computer.h"
 #include "engines/familyfeud/game/game.h"
 #include "engines/familyfeud/game_data.h"
 #include "engines/familyfeud/record_files.h"
 #include "engines/familyfeud/tools/script.h"
+#include "engines/familyfeud/tools/wordings.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -66,6 +68,52 @@ int cmdMatch(int argc, char **argv) {
         const std::optional<size_t> found = matcher.find(answers, line);
         std::printf("%d %s\n", found ? int(*found) + 1 : 0, line.text().c_str());
     }
+    return 0;
+}
+
+// Every answer there is as a player might type it, right and with each slip there can be.
+int cmdAnswers(int argc, char **argv) {
+    if (argc != 3)
+        return usage("answers <game folder>");
+    GameData data;
+    if (const reluva::Error err = data.open(argv[2]))
+        return failed(err);
+    const Matcher matcher(data.program().pairSwaps(), data.program().letterSwaps());
+    int count = 0;
+    int meant = 0;
+    int others = 0;
+    const auto tryAll = [&](const std::vector<Answer> &answers, size_t place) {
+        std::string found;
+        uint32_t spelt = 0;
+        for (const std::string &wording : wordings(answers[place].pattern)) {
+            std::vector<std::string> ways = misspellings(wording);
+            ways.insert(ways.begin(), wording);
+            for (const std::string &way : ways) {
+                TypedLine line = typed(way, kAnswerLength);
+                const std::optional<size_t> counts = matcher.find(answers, line);
+                spelt = reluva::crc32(reinterpret_cast<const uint8_t *>(line.text().data()), line.text().size(), spelt);
+                found += " " + std::to_string(counts ? *counts + 1 : 0);
+                ++count;
+                meant += int(counts == place);
+                others += int(counts && counts != place);
+            }
+        }
+        std::printf("  %zu:%s, left as %08x\n", place + 1, found.c_str(), spelt);
+    };
+    for (const bool fastMoney : {false, true})
+        for (int number = 1; number <= (fastMoney ? kFastMoneyFiles : kRoundFiles); ++number) {
+            QuestionFile file;
+            if (const reluva::Error err = data.questions(fastMoney, number, file))
+                return failed(err);
+            for (int i = 0; i < kSetsPerFile * kQuestionsPerSet; ++i) {
+                std::printf("%s, question %d\n", questionFileName(fastMoney, number).c_str(), i + 1);
+                const Question &question = file.sets[size_t(i / kQuestionsPerSet)][size_t(i % kQuestionsPerSet)];
+                for (size_t place = 0; place < question.answers.size(); ++place)
+                    tryAll(question.answers, place);
+            }
+        }
+    std::printf("%d typed: %d count as the answer meant, %d as another, %d as none\n", count, meant, others,
+                count - meant - others);
     return 0;
 }
 
@@ -235,6 +283,10 @@ const Commands kCommands("familyfeud",
                              {"match", "<game folder> qs|fq <number> <question, 1-10>",
                               "for each line of the standard input, print which of a question's answers it counts as",
                               cmdMatch},
+                             {"answers", "<game folder>",
+                              "type every answer to every question, right and with each letter left out, doubled or "
+                              "changed over: which one each counts as",
+                              cmdAnswers},
                              {"play", "<game folder> <script>",
                               "play whole games by a script of the players' answers and the clock", cmdPlay},
                          });

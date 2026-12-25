@@ -28,8 +28,8 @@ Feud games are other games: this runs none of them.
   of whole games, and every rule in them, was compared with what the
   original's own program does
   ([TESTING.md](TESTING.md#against-the-originals-own-code)).
-- **Still to come** are a test with the game's own files, and whole games
-  played by a person ([PLAN.md](PLAN.md#phases)).
+- **Still to come** are whole games played by a person
+  ([PLAN.md](PLAN.md#phases)).
 
 ## Using it
 
@@ -57,7 +57,7 @@ keys can be changed in Game Controls:
 | Space | Rings in, against the computer |
 | A, L | Family 1, or family 2, rings in |
 | 1, 2 | One family or two; play or pass |
-| Y, N | Whether a family is a returning champion |
+| Y, N | Whether a family is a returning champion, and whether to play again |
 | Up, Down, Return, Esc | Go through the champions, pick one, or none |
 | F1 | Turns the sound on or off |
 
@@ -99,5 +99,6 @@ is never written to.
 ## Tests
 
 `reluva-tests familyfeud` runs its unit tests and its engine test
-(`tests/engines/familyfeud/`), without the game's files. What they cover,
-and what to check by hand: [TESTING.md](TESTING.md).
+(`tests/engines/familyfeud/`), without the game's files. With them,
+`RELUVA_FAMILYFEUD=<the game's folder> ctest -L gamedata` plays 92 whole games.
+What they cover, and what to check by hand: [TESTING.md](TESTING.md).

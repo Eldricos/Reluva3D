@@ -73,10 +73,29 @@ void checkPictures(const std::filesystem::path &folder, const GameData &data) {
             std::printf("  %s: %td bytes that no picture takes\n", name.c_str(), unused);
 }
 
+// What play has written in the game's folder, if it has.
+void checkRecords(const std::filesystem::path &folder) {
+    std::vector<uint8_t> bytes;
+    if (const auto path = reluva::fs::findFile(folder, "champs.lst"); path && reluva::readFile(*path, bytes))
+        std::printf("champs.lst: %zu champions\n", readChampions(bytes).size());
+    if (const auto path = reluva::fs::findFile(folder, "flags.ff"); path && reluva::readFile(*path, bytes)) {
+        const QuestionFlags flags = readQuestionFlags(bytes);
+        const auto asked = [](const auto &files) {
+            int n = 0;
+            for (const auto &sets : files)
+                n += int(sets[0] != 0) + int(sets[1] != 0);
+            return n;
+        };
+        std::printf("flags.ff: %d sets asked in rounds, %d in Fast Money\n", asked(flags.rounds),
+                    asked(flags.fastMoney));
+    }
+}
+
 // Reads every file to its end.
 int cmdCheck(int argc, char **argv) {
-    if (argc != 3)
-        return usage("check <game folder>");
+    const bool withRecords = argc != 4 || std::string(argv[3]) != "--without-records";
+    if (argc != 3 && withRecords)
+        return usage("check <game folder> [--without-records]");
     const std::filesystem::path folder = argv[2];
     GameData data;
     if (const reluva::Error err = data.open(folder))
@@ -111,20 +130,8 @@ int cmdCheck(int argc, char **argv) {
         std::printf("%s: %d files, %zu answers\n", fastMoney ? "Fast Money" : "rounds", files, answers);
     }
 
-    std::vector<uint8_t> bytes;
-    if (const auto path = reluva::fs::findFile(folder, "champs.lst"); path && reluva::readFile(*path, bytes))
-        std::printf("champs.lst: %zu champions\n", readChampions(bytes).size());
-    if (const auto path = reluva::fs::findFile(folder, "flags.ff"); path && reluva::readFile(*path, bytes)) {
-        const QuestionFlags flags = readQuestionFlags(bytes);
-        const auto asked = [](const auto &files) {
-            int n = 0;
-            for (const auto &sets : files)
-                n += int(sets[0] != 0) + int(sets[1] != 0);
-            return n;
-        };
-        std::printf("flags.ff: %d sets asked in rounds, %d in Fast Money\n", asked(flags.rounds),
-                    asked(flags.fastMoney));
-    }
+    if (withRecords)
+        checkRecords(folder);
     std::printf("%s\n", wrong ? "Some files can't be read." : "Every file is read.");
     return wrong ? 1 : 0;
 }
@@ -222,7 +229,9 @@ const Commands kCommands(
     "familyfeud",
     {
         {"files", "<game folder>", "list every file in a game's folder, with its size", cmdFiles},
-        {"check", "<game folder>", "read every file to its end, and say what's in it or wrong with it", cmdCheck},
+        {"check", "<game folder> [--without-records]",
+         "read every file to its end, and say what's in it or wrong with it; or only those that play doesn't change",
+         cmdCheck},
         {"questions", "<game folder> qs|fq <number>",
          "print a file of questions, for the rounds (qs) or Fast Money (fq), with answers and points", cmdQuestions},
         {"pictures", "<game folder> [output folder]",

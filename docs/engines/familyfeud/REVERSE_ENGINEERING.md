@@ -63,15 +63,19 @@ read, and none is to be.
 | Command | What it does |
 |---|---|
 | `files <game folder>` | Lists every file in the folder, with its size |
-| `check <game folder>` | Reads every file to its end, and says what's in it or wrong with it |
+| `check <game folder> [--without-records]` | Reads every file to its end, and says what's in it or wrong with it; `--without-records` leaves out the two that play changes |
 | `questions <game folder> qs\|fq <number>` | Prints a question file |
 | `pictures <game folder> [output folder]` | Lists every picture and its place, and writes them as PNG files |
 | `tunes <game folder>` | Prints the tunes |
 | `record <champs.lst or flags.ff>` | Prints the champions, or the sets asked |
 | `match <game folder> qs\|fq <number> <question, 1-10>` | For each line typed, prints the place of the answer it counts as, or 0, and how it's left spelt |
 | `play <game folder> <script>` | Plays whole games by the rules, without a screen, and prints what comes of each step |
-
 | `watch <game folder> <script> [<folder for pictures>] [--off] [--mono]` | Shows whole games without a window, and prints each step: a wait or a key with the picture's CRC-32, a tune or its end, the clock started or stopped; and at the end the champions and the questions asked. With a folder, each picture is written there, named by its step |
+| `answers <game folder>` | Types every answer to every question, right and misspelt, and prints which one each counts as |
+| `game-run <game folder> [<games> [<seed>]]` | Plays whole games with nobody at them, the same every time |
+| `viewer-run <game folder>` | Goes through every page of the data viewer without a window |
+
+The last three are the steps of [the game-files test](TESTING.md#the-game-files-test).
 
 ### A script for `play`
 

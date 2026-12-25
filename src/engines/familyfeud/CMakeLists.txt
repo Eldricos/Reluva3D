@@ -43,7 +43,9 @@ reluva_add_engine_tools(familyfeud
     SOURCES
         tools/files.cpp
         tools/rules.cpp
-        tools/screens.cpp)
+        tools/runs.cpp
+        tools/screens.cpp
+        tools/self_player.cpp)
 
 # Its tests (tests/engines/familyfeud/), in reluva-tests: the unit tests by
 # topic, and the engine test, without game files (its record in
@@ -74,10 +76,11 @@ reluva_add_engine_tests(familyfeud
         unit.player_files unit.program unit.question_choice unit.questions unit.record_files unit.round_screens
         unit.rounds unit.screen unit.show engine)
 
-# Its engine test with the game's own files, when it has one (see
-# docs/DEVELOPMENT.md, Engine tests):
-# reluva_add_gamedata_test(familyfeud
-#     GAME <game id>
-#     ENV RELUVA_<GAME>
-#     SCRIPT ${tests}/gamedata.cmake
-#     STEPS release ...)
+# Its engine test with the game's own files (tests/engines/familyfeud/gamedata.cmake):
+# RELUVA_FAMILYFEUD=<the game's folder> ctest -L gamedata. See
+# docs/DEVELOPMENT.md (Engine tests).
+reluva_add_gamedata_test(familyfeud
+    GAME familyfeud
+    ENV RELUVA_FAMILYFEUD
+    SCRIPT ${tests}/gamedata.cmake
+    STEPS release files answers games viewer)
