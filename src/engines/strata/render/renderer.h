@@ -105,7 +105,7 @@ public:
     void render(const Level &level, const Camera &camera, std::span<const SpriteInstance> sprites, uint32_t tick,
                 Frame &out, std::vector<int> *seen = nullptr, std::span<const PlaneHeights> planes = {});
 
-    /** What pixel (x, y) of the last frame shows (when `picking` was on). */
+    /** What pixel (x, y) of the last frame shows (when `picking` was on); that Frame must still be there. */
     Pick pick(int x, int y) const;
     /** The point on the map the centre of pixel (x, y) looks at, `depth` ahead. */
     Vec2 pointAt(int x, float depth) const;

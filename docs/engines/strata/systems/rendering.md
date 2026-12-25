@@ -25,6 +25,15 @@ next sector. Between walls, the column's spans of ceiling and floor are
 drawn down to and up from them. Up to 256 sectors are crossed in a
 column.
 
+In the next sector the ray looks for a wall it leaves by a little past
+where it came in, so as not to meet that wall's neighbours again at the
+corner it came by. A ray in exactly at a corner may leave there at once,
+so when it finds nothing past its way in, it leaves by the wall through
+that point. An eye standing on a wall of its own sector (the editor's 3D
+view can stand anywhere) starts its rays a thousandth of a unit inside,
+as from the wall itself the rays leaving by it would find nothing to
+draw.
+
 ### Floors, ceilings and the sky
 
 A floor or ceiling pixel's distance follows from its row and the plane's
@@ -138,4 +147,7 @@ reach, gets its usage and no picture.
   textbook one, written anew for this engine.
 - **How it was checked:** by looking at pictures from
   `reluva-tool strata render` and `reluva-tool strata tour`, of every
-  demo map ([TESTING.md](../TESTING.md#last-checked)).
+  demo map ([TESTING.md](../TESTING.md#last-checked)); and by
+  `strata.unit.render`, which draws every pixel of views from all over
+  the demo maps, their walls and corners included, and keeps checksums
+  of fixed views.

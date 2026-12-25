@@ -17,6 +17,8 @@ namespace {
 constexpr float kFar = 1e30f;
 constexpr float kNearest = 0.25f; // map units: nearer walls are drawn as if this near
 constexpr int kMaxPortals = 256;  // sectors one column's ray may cross
+// Map units: a view nearer a wall of its sector than this has its rays start this far inside it.
+constexpr float kOnWall = 1e-3f;
 
 // The first row whose centre is at or below `y`.
 int rowAt(float y) {
@@ -84,6 +86,24 @@ void Renderer::render(const Level &level, const Camera &camera, std::span<const 
     }
     _seenWalls.assign(level.walls.size(), 0);
     _cam.sector = level.sectorAt(camera.pos, camera.sector);
+    // From a wall itself, a ray leaving the sector by it, or by one of its corners, finds no wall past where it
+    // starts, and the column is left undrawn.
+    if (_cam.sector != kNone) {
+        Vec2 in;
+        for (int wi : level.sectors[size_t(_cam.sector)].walls) {
+            const Wall &wall = level.walls[size_t(wi)];
+            const Vec2 a = level.start(wall);
+            const Vec2 b = level.end(wall);
+            if (wall.front == wall.back || distanceToSegment(camera.pos, a, b) >= kOnWall)
+                continue;
+            // The front is on the left, going from a to b.
+            const Vec2 left = normalized({a.y - b.y, b.x - a.x});
+            in += wall.front == _cam.sector ? left : left * -1.0f;
+        }
+        const Vec2 moved = camera.pos + normalized(in) * kOnWall;
+        if (length(in) > 0 && level.sectorAt(moved, _cam.sector) == _cam.sector)
+            _cam.pos = moved;
+    }
     if (_cam.sector != kNone)
         for (int x = 0; x < w; ++x)
             column(level, x);
@@ -127,10 +147,28 @@ void Renderer::column(const Level &level, int x) {
                 continue;
             float t;
             float u;
+            // Past the way in, so as not to meet its neighbours again where it came in.
             if (raySegment(_cam.pos, dir, level.start(w), level.end(w), t, u) && t > entry + 1e-4f && t < bestT) {
                 best = wi;
                 bestT = t;
                 bestU = u;
+            }
+        }
+        // But a ray in by a corner may leave at once, by a wall from that corner, which it meets too nearly
+        // along for where to be worked out: the one through the way in.
+        if (best == kNone && from != kNone) {
+            const Vec2 in = _cam.pos + dir * entry;
+            float nearest = kOnWall;
+            for (int wi : sec.walls) {
+                const Wall &w = level.walls[size_t(wi)];
+                const Vec2 a = level.start(w);
+                const Vec2 b = level.end(w);
+                if (wi == from || w.front == w.back || distanceToSegment(in, a, b) >= nearest)
+                    continue;
+                nearest = distanceToSegment(in, a, b);
+                best = wi;
+                bestT = entry;
+                bestU = std::clamp(dot(in - a, b - a) / dot(b - a, b - a), 0.0f, 1.0f);
             }
         }
         if (best == kNone)
