@@ -189,6 +189,33 @@ void testMapExtension(const std::filesystem::path &dir) {
     CHECK(set.mapNames() == std::vector<std::string>{"Ops"} && set.isMap("ops") && !set.isMap("nothing"));
 }
 
+// A game saved over while the level loaded from it is played.
+void testAddLater(const std::filesystem::path &dir) {
+    const std::filesystem::path file = dir / "QuickSave.dsa";
+    const auto save = [&file](const std::vector<uint8_t> &data) {
+        std::ofstream(file, std::ios::binary)
+            .write(reinterpret_cast<const char *>(data.data()), std::streamsize(data.size()));
+    };
+    PackageSet set;
+    save(texturePackage());
+    CHECK(set.addLater(file) == "QuickSave");
+    const Package *first = set.get("quicksave");
+    std::vector<uint8_t> data;
+    std::vector<uint8_t> after;
+    const int brick = first ? first->findExport("Brick") : -1;
+    CHECK(brick >= 0 && !first->readExport(brick, data) && !data.empty());
+    save(test_data::PackageWriter().build());
+    CHECK(brick >= 0 && !first->readExport(brick, after) && after == data);
+    set.addLater(file);
+    const Package *second = set.get("QuickSave");
+    CHECK(second && second != first && second->findExport("Brick") < 0);
+    CHECK(brick >= 0 && !first->readExport(brick, after) && after == data);
+    CHECK(set.file("quicksave") == file && set.file("nothing").empty());
+    save({});
+    set.addLater(file);
+    CHECK(!set.get("QuickSave") && !set.error("QuickSave").empty());
+}
+
 void testDialogTable() {
     const std::string text = "Missions\t\tK01 M01\r\n"
                              "REC ID\tREC ID\tMISSION\tTYPE\tSPEAKER\tLISTENER\tLINE ID\tLINE\r\n"
@@ -310,6 +337,7 @@ static const reluva::test::Suite kSuite(
         {"keeping some exports", testKeepOnly},
         {"search paths and detection", [](const std::filesystem::path &tmp) { testSearchPathsAndDetection(tmp); }},
         {"map extension", [](const std::filesystem::path &tmp) { testMapExtension(tmp); }},
+        {"a package saved over", testAddLater},
         {"dialog table", [](const std::filesystem::path &) { testDialogTable(); }},
         {"mesh state", [](const std::filesystem::path &) { testMeshState(); }},
     });

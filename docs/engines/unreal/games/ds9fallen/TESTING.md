@@ -14,7 +14,7 @@ files). `reluva-tests unreal` runs them, and `ctest` with the rest.
 
 | Suite | What it checks |
 |---|---|
-| `unreal.unit.packages` | Compact indices, the package tables, properties, search paths and detection, the map extension, a dialogue table, a saved game's mesh state |
+| `unreal.unit.packages` | Compact indices, the package tables, properties, search paths and detection, the map extension, a saved game written over while played, a dialogue table, a saved game's mesh state |
 | `unreal.unit.textures` | Textures (stored and compressed), procedural and animated textures |
 | `unreal.unit.sounds` | Sounds, their errors, and the streamed MP3s that stand in for the placeholders |
 | `unreal.unit.levels` | The BSP model, actors, zone visibility, collision |

@@ -190,20 +190,24 @@ void PackageSet::addFile(const std::filesystem::path &file) {
 
 std::string PackageSet::addLater(const std::filesystem::path &file) const {
     const std::string name = file.stem().string();
-    auto it = _entries.find(fs::toLower(name));
-    if (it != _entries.end() && it->second.file != file) {
-        // Another file of the name (a save again, or a package): this one.
-        it->second.file = file;
-        it->second.package.reset();
-        it->second.tried = false;
-        it->second.error.clear();
-    } else if (it == _entries.end()) {
-        Entry e;
+    Entry &e = _entries[fs::toLower(name)];
+    if (e.name.empty()) {
         e.name = name;
         e.extension = fs::toLower(file.extension().string());
-        e.file = file;
-        _entries.emplace(fs::toLower(name), std::move(e));
     }
+    e.file = file;
+    // The level being played may still be the one before.
+    e.replaced = std::move(e.package);
+    e.error.clear();
+    e.tried = true;
+    // Held whole: the game may be saved over the file while it's played.
+    std::ifstream in(file, std::ios::binary);
+    std::vector<uint8_t> data((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    auto package = std::make_unique<Package>();
+    if (Error err = package->openMemory(std::move(data), name))
+        e.error = err.message;
+    else
+        e.package = std::move(package);
     return name;
 }
 
@@ -288,6 +292,11 @@ std::vector<std::string> PackageSet::names(std::string_view extension) const {
         if (ext.empty() || e.extension == ext)
             out.push_back(e.name);
     return out;
+}
+
+std::filesystem::path PackageSet::file(std::string_view name) const {
+    const auto it = _entries.find(fs::toLower(std::string(name)));
+    return it == _entries.end() ? std::filesystem::path() : it->second.file;
 }
 
 std::string PackageSet::extension(std::string_view name) const {

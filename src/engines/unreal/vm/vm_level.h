@@ -809,6 +809,8 @@ public:
      * package (bBegunPlay set), so instead of beginPlay and login, this.
      */
     bool savedByGame() const;
+    /** The map played: of a saved game of the original's, whose package has the save's name, the one it was made on. */
+    const std::string &mapName() const { return _mapName; }
     /**
      * Takes up the original's saved game, as its LoadMap does: each actor
      * back in its state, its animation, the dialogue's counts and the
@@ -1525,7 +1527,8 @@ private:
     int _editorOnly = 0;
     std::vector<VmObject *> _actors;
     std::vector<VmObject *> _ghosts;
-    LevelExtras _saved;                            // a saved game's Level extras (a map's are empty)
+    LevelExtras _saved; // a saved game's Level extras (a map's are empty)
+    std::string _mapName;
     std::map<VmObject *, StateFrame> _savedFrames; // the state each saved actor was in
     SurfaceSwaps _surfaceSwaps;
     std::map<VmObject *, Decal> _decals;

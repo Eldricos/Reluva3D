@@ -170,6 +170,8 @@ Error ScriptLevel::load() {
     }
     if (!_levelInfo)
         return Error::fail(_map.name() + ": no LevelInfo among its actors");
+    // (The game's own maps have the name UnrealEd gave them all, Index.dsm.)
+    _mapName = savedByGame() && !_saved.urlMap.empty() ? _saved.urlMap : _map.name();
     const std::vector<int> levels = _map.exportsOfClass("Level");
     _levelObject = levels.empty() ? nullptr : _vm.objectAt(_map, levels.front() + 1);
     for (VmObject *a : level)

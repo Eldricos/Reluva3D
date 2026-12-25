@@ -891,7 +891,7 @@ Error ScriptLevel::writeSave(const std::string &path, SaveTables &tables, bool c
     L.string("DS9");
     L.string("");
     // (A level that's itself a saved game keeps the map it was saved on.)
-    L.string(savedByGame() && !_saved.urlMap.empty() ? _saved.urlMap : _map.name());
+    L.string(mapName());
     L.string("");
     std::vector<std::string> options{"Name=Player"};
     if (_player && _player->cls && _player->cls->package)

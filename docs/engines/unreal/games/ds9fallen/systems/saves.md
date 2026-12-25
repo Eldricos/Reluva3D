@@ -97,7 +97,10 @@ The game's side is all script:
   `?load=QuickSave.dsa`. With none there, the HUD is told (`HudEvent`
   1010) and says so.
 - `DeleteByFileID` deletes one.
-- `?RESTART` (`RestartLevel`) plays the map again from where it began.
+- `?RESTART` (`RestartLevel`) plays the map again from where it began. In
+  a level loaded from a save of the original's kind, which Reluva's are,
+  Reluva goes back to the save instead: the original's way with one hasn't
+  been traced.
 
 Checked on M04_KiraL1 (quick save, walk off, quick load: the same
 place, view and HUD) and with the menus' Save and Load. All 74 maps
@@ -111,8 +114,9 @@ voice lengths.
 ## In Reluva
 
 `vm/vm_save.cpp` saves a level being played and starts one from a save;
-`formats/game_save_write.cpp` writes the file. Saves go in `Saves` in
-Reluva's folder for the game.
+`formats/game_save_write.cpp` writes the file. A save is read whole as
+it's loaded, so that the game can be saved over it while it's played.
+Saves go in `Saves` in Reluva's folder for the game.
 
 ## Sources and checks
 

@@ -62,8 +62,9 @@ public:
     ///@}
     /**
      * A package found later (a saved game of the original's, opened as the
-     * level it is): added under its file's name, which it returns, in place
-     * of another file of that name.
+     * level it is): read as it is now and added under its file's name, which
+     * it returns, in place of what had that name. The package replaced stays
+     * till the next is.
      */
     std::string addLater(const std::filesystem::path &file) const;
 
@@ -88,6 +89,8 @@ public:
      * extension (".utx").
      */
     std::vector<std::string> names(std::string_view extension = {}) const;
+    /** Where a package was found; empty for one from memory, or if there's none of that name. */
+    std::filesystem::path file(std::string_view name) const;
     /** A package's extension, lower case with the dot; empty if there's none of that name. */
     std::string extension(std::string_view name) const;
     /**
@@ -111,6 +114,7 @@ private:
         std::filesystem::path file;
         std::vector<uint8_t> memory;
         mutable std::unique_ptr<Package> package;
+        std::unique_ptr<Package> replaced; // by addLater
         mutable bool tried = false;
         mutable std::string error;
     };
