@@ -1208,6 +1208,40 @@ static void testX86Instructions() {
     CHECK(runX86(cpu, {0xb8, 0, 0, 0, 0x80, 0xc1, 0xf8, 31, 0xc1, 0xe8, 28, 0xc3}) == 0xf);
     // mov eax, 0x12345678; bswap eax; ret
     CHECK(runX86(cpu, {0xb8, 0x78, 0x56, 0x34, 0x12, 0x0f, 0xc8, 0xc3}) == 0x78563412);
+    // CMPXCHG8B: mov eax, 0x55667788; mov edx, 0x11223344; mov ebx, 0xddccbbaa; mov ecx, 0x01020304;
+    // lock cmpxchg8b [0x3000]; setz al; movzx eax, al; ret. Equal: ECX:EBX stored, ZF set.
+    const std::vector<uint8_t> exchange8 = {0xb8, 0x88, 0x77, 0x66, 0x55, 0xba, 0x44, 0x33, 0x22, 0x11, 0xbb, 0xaa,
+                                            0xbb, 0xcc, 0xdd, 0xb9, 0x04, 0x03, 0x02, 0x01, 0xf0, 0x0f, 0xc7, 0x0d,
+                                            0x00, 0x30, 0x00, 0x00, 0x0f, 0x94, 0xc0, 0x0f, 0xb6, 0xc0, 0xc3};
+    cpu.write32(0x3000, 0x55667788);
+    cpu.write32(0x3004, 0x11223344);
+    CHECK(runX86(cpu, exchange8) == 1);
+    CHECK(cpu.read32(0x3000) == 0xddccbbaa && cpu.read32(0x3004) == 0x01020304);
+    // Different (memory holds ECX:EBX now): ZF clear, memory loaded into EDX:EAX and kept.
+    CHECK(runX86(cpu, exchange8) == 0);
+    CHECK(cpu.reg[x86::Cpu::EDX] == 0x01020304);
+    CHECK(cpu.read32(0x3000) == 0xddccbbaa && cpu.read32(0x3004) == 0x01020304);
+    // The same without setz: EAX is memory's low half.
+    std::vector<uint8_t> loaded(exchange8.begin(), exchange8.begin() + 28);
+    loaded.push_back(0xc3);
+    CHECK(runX86(cpu, loaded) == 0xddccbbaa);
+    // CPUID's features (with MMX) are exactly the FPU, the time stamp counter, CMPXCHG8B and MMX,
+    // and each runs: mov eax, 1; cpuid; mov eax, edx; ret, then fld1; fstp st0; rdtsc;
+    // lock cmpxchg8b [0x3000]; emms; ret.
+    cpu.reportMmx = true;
+    CHECK(runX86(cpu, {0xb8, 1, 0, 0, 0, 0x0f, 0xa2, 0x89, 0xd0, 0xc3}) == (0x1u | 0x10 | 0x100 | 1u << 23));
+    bool reported = false;
+    runX86(cpu, {0xd9, 0xe8, 0xdd, 0xd8, 0x0f, 0x31, 0xf0, 0x0f, 0xc7, 0x0d, 0x00, 0x30, 0x00, 0x00, 0x0f, 0x77, 0xc3},
+           &reported);
+    CHECK(reported);
+    cpu.reportMmx = false;
+    // Its register form, and 0f c7 /0, aren't instructions.
+    bool exchanged = true;
+    runX86(cpu, {0xf0, 0x0f, 0xc7, 0xc8, 0xc3}, &exchanged);
+    CHECK(!exchanged);
+    exchanged = true;
+    runX86(cpu, {0x0f, 0xc7, 0x05, 0x00, 0x30, 0x00, 0x00, 0xc3}, &exchanged);
+    CHECK(!exchanged);
     // rep stosb then repe cmpsb: mov edi, 0x3000; mov ecx, 8; mov al, 0x41; rep stosb;
     // mov esi, 0x3000; mov edi, 0x3004; mov ecx, 4; repe cmpsb; mov eax, ecx; ret  (0: all equal)
     CHECK(runX86(cpu, {0xbf, 0, 0x30, 0, 0,    0xb9, 8, 0,    0, 0, 0xb0, 0x41, 0xf3, 0xaa, 0xbe, 0,    0x30,
@@ -1618,6 +1652,7 @@ static void testX86Disassembler() {
         {{0x0f, 0x44, 0xc1}, "cmove eax, ecx"},
         {{0x0f, 0xba, 0xe0, 0x03}, "bt eax, 3"},
         {{0xf0, 0x0f, 0xc1, 0x01}, "lock xadd dword ptr [ecx], eax"},
+        {{0xf0, 0x0f, 0xc7, 0x0d, 0x00, 0x30, 0x00, 0x00}, "lock cmpxchg8b qword ptr [0x3000]"},
         {{0x3c, 0x20}, "cmp al, 0x20"},
         {{0xf7, 0xd8}, "neg eax"},
         {{0x99}, "cdq"},

@@ -21,7 +21,7 @@ namespace {
 // its operands, comma separated:
 //   Eb Ew Ev Ed  register or memory (ModRM rm): 8, 16, 16/32, 32 bits
 //   Gb Gw Gv Gd  register (ModRM reg)
-//   M Mp         memory only: no size (lea), far pointer
+//   M Mp Mq      memory only: no size (lea), far pointer, 64 bits
 //   Ib Iw Iz Is  immediate: 8, 16, 16/32 bits; 8 bits sign-extended
 //   Jb Jz        relative target
 //   Ob Ov        memory at an absolute address (moffs)
@@ -419,6 +419,7 @@ const Opcode *twoByte(uint8_t op) {
         set(0xbf, "movsx", "Gv,Ew");
         set(0xc0, "xadd", "Eb,Gb");
         set(0xc1, "xadd", "Ev,Gv");
+        set(0xc7, "", "Mq"); // group 9
         for (int i = 0; i < 8; ++i)
             set(0xc8 + i, "bswap", "Zd");
         return t;
@@ -438,6 +439,7 @@ const Opcode kGroup7[8] = {{"sgdt", nullptr}, {"sidt", nullptr},  {"lgdt", nullp
                            {"lidt", nullptr}, {"smsw", "Ew"},     {},
                            {"lmsw", "Ew"},    {"invlpg", nullptr}};
 const Opcode kGroup8[8] = {{}, {}, {}, {}, {"bt", nullptr}, {"bts", nullptr}, {"btr", nullptr}, {"btc", nullptr}};
+const Opcode kGroup9[8] = {{}, {"cmpxchg8b", nullptr}, {}, {}, {}, {}, {}, {}};
 
 const char *const kReg8[8] = {"al", "cl", "dl", "bl", "ah", "ch", "dh", "bh"};
 const char *const kReg16[8] = {"ax", "cx", "dx", "bx", "sp", "bp", "si", "di"};
@@ -641,11 +643,11 @@ struct Decoder {
             if (this->reg() > 5)
                 return false;
             text = kSeg[this->reg()];
-        } else if (code == "M" || code == "Mp") {
+        } else if (code == "M" || code == "Mp" || code == "Mq") {
             readModrm();
             if (mod() == 3)
                 return false;
-            text = memory(code == "M" ? 0 : opsize16 ? 4 : 6);
+            text = memory(code == "M" ? 0 : code == "Mq" ? 8 : opsize16 ? 4 : 6);
         } else if (code == "Ib") {
             text = number(in.get(1));
         } else if (code == "Iw") {
@@ -998,7 +1000,11 @@ struct Decoder {
             if (!entry->name)
                 return false;
             chosen = *entry;
-            const Opcode *group = op2 == 0x00 ? kGroup6 : op2 == 0x01 ? kGroup7 : op2 == 0xba ? kGroup8 : nullptr;
+            const Opcode *group = op2 == 0x00   ? kGroup6
+                                  : op2 == 0x01 ? kGroup7
+                                  : op2 == 0xba ? kGroup8
+                                  : op2 == 0xc7 ? kGroup9
+                                                : nullptr;
             if (group) {
                 readModrm();
                 const Opcode &g = group[reg()];

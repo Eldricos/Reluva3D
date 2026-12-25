@@ -779,6 +779,22 @@ void Cpu::twoByte() {
         writeRm(size, sum);
         return;
     }
+    case 0xc7: { // CMPXCHG8B m64 (group 9 has only /1 on a Pentium)
+        decodeModrm();
+        if (!_d.memoryOperand || _d.regField != 1)
+            undefined("undefined instruction 0f c7 /" + std::to_string(_d.regField));
+        const uint64_t old = loadQword(_d.address);
+        if (old == (uint64_t(reg[EDX]) << 32 | reg[EAX])) {
+            storeQword(_d.address, uint64_t(reg[ECX]) << 32 | reg[EBX]);
+            eflags |= ZF;
+        } else {
+            // The processor writes the old value back too; memory is unchanged by that.
+            reg[EAX] = uint32_t(old);
+            reg[EDX] = uint32_t(old >> 32);
+            eflags &= ~ZF;
+        }
+        return;
+    }
     case 0x0b:
         undefined("UD2");
     default:

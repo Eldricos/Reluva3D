@@ -12,7 +12,10 @@ for the cache's blocks is [jit.md](jit.md). 16-bit code runs on
 
 - **`cpu.h`, `cpu.cpp`: the processor.** The 32-bit integer instructions
   (with 16-bit operands), string instructions with `rep`, the bit
-  instructions, `CPUID` (it reports a Pentium; see below) and the FS segment
+  instructions, `XADD`, `CMPXCHG` and the Pentium's `CMPXCHG8B` (a `lock`
+  prefix is taken and changes nothing: threads switch only between
+  instructions), the Pentium Pro's `CMOVcc`, `CPUID` (it reports a
+  Pentium; see below) and the FS segment
   (Windows' thread information block). The segment registers hold their
   selectors and are pushed, popped and moved, but the model is flat. Its memory is one flat arena from
   address 0 whose first page faults, so null pointers are caught. Faults
@@ -24,7 +27,8 @@ for the cache's blocks is [jit.md](jit.md). 16-bit code runs on
   24-bit precision is followed if a program sets it (or Direct3D 7 or 8
   does for it): add, subtract, multiply, divide and square root are
   rounded to 24 bits of mantissa, the transcendental instructions aren't,
-  as on the processor (Intel SDM vol. 1, 8.1.5.2).
+  as on the processor (Intel SDM vol. 1, 8.1.5.2). The Pentium Pro's
+  `FCMOVcc`, `FCOMI(P)` and `FUCOMI(P)` are there too.
   - A 64-bit integer loaded with FILD is kept exactly beside its double,
     and FISTP stores it back unchanged. Programs of the time copy memory
     8 bytes at a time that way (Need for Speed III's `memcpy` does), and
@@ -66,7 +70,8 @@ for the cache's blocks is [jit.md](jit.md). 16-bit code runs on
   keeping the destination's low bytes: the game's 8-bit mixer takes its
   words' low bytes from there.
 - **CPUID** reports a Pentium (family 5, model 4) with an FPU, a time
-  stamp counter and CMPXCHG8B. It reports MMX (EDX bit 23) only when
+  stamp counter and CMPXCHG8B. It doesn't report CMOV, which that
+  Pentium hadn't, though the processor runs it. It reports MMX (EDX bit 23) only when
   `Cpu::reportMmx` is set (off by default), so programs keep their
   non-MMX paths unless asked.
 - **The first page** faults, but a program that reads low memory to tell
