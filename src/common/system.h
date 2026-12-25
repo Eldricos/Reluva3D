@@ -67,6 +67,12 @@ public:
 
     /** Sets up a game framebuffer of the given size, which is scaled to the window. */
     virtual Error initGraphics(int width, int height, PixelFormat format) = 0;
+    /**
+     * How tall a framebuffer's pixels are for their width, for the next
+     * initGraphics: 1.2 for a 320x200 screen, which filled a 4:3 monitor.
+     * They're square until an engine asks, and in 3D.
+     */
+    virtual void setPixelHeight(float height) { (void)height; }
     /** Sets `count` colours of a kCLUT8 framebuffer's palette, from index `start`. */
     virtual void setPalette(const Color *colors, int start, int count) = 0;
     /** Copies the surface to the screen and presents it. */

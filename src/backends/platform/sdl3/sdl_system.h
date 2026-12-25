@@ -139,6 +139,7 @@ public:
 
     // System's.
     Error initGraphics(int width, int height, PixelFormat format) override;
+    void setPixelHeight(float height) override { _pixelHeight = height; }
     void setPalette(const Color *colors, int start, int count) override;
     void updateScreen(const Surface &surface) override;
     void setWindowTitle(const std::string &title) override;
@@ -202,7 +203,7 @@ private:
     static constexpr int kAudioRate = 44100;
     static void SDLCALL audioThunk(void *userdata, SDL_AudioStream *stream, int additional, int total);
     void release3D();
-    // The game's picture, width x height, shown as _display says: scaled
+    // The game's picture, width x height square pixels, shown as _display says: scaled
     // into the window (and the window sized, if asked).
     void applyPresentation(int width, int height);
     // The game's cursor (setMouseCursor) made again for how the picture is
@@ -301,6 +302,7 @@ private:
     SDL_Texture *_gameTexture = nullptr;
     int _gameW = 0;
     int _gameH = 0;
+    float _pixelHeight = 1; // of the game's pixels, for their width
     PixelFormat _gameFormat = PixelFormat::kCLUT8;
     uint32_t _palette[256] = {};          // RGBA32, byte order R,G,B,A
     std::vector<uint32_t> _convertBuffer; // CLUT8 -> RGBA32 staging
