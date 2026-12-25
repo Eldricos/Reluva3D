@@ -70,6 +70,7 @@ Entry at `0xa50c`, stack `14a5:0800`, 47 relocations.
 | `0x768b` | A step of one picture turning into another |
 | `0x91cf` | Moves some rows of the screen up or down |
 | `0x92a8` | Types a letter of a name; `0x942f` inserts one |
+| `0x694a`, `0x698c`, `0x699e` | The timer put back, for a drive, for the screens; the last two by `0x69cf` |
 | `0x6a1f` | The timer's interrupt: tunes; its commands' table at `0x6b42` |
 | `0x5d95` | How much of a shape the window leaves; `0x4f25`, `0x8442` shift what its left edge cuts |
 | `0x6d1c`, `0x6cbe` | Copy a shape to the screen; `0x7a37`, `0x7a5f` and `0x4df1` OR it, `0x7c3b`, `0x7c63` and `0x8308` AND it, `0x7e7c` and `0x8058` XOR it |
@@ -129,9 +130,12 @@ Entry at `0xa50c`, stack `14a5:0800`, 47 relocations.
 | `DS:0x6361` | Where each stage's road starts |
 | `DS:0x637c` | The EGA's usual palette |
 | `DS:0x6424` | Paused |
-| `DS:0x6452` | The notes, as the timer chip's divisors |
+| `DS:0x642a` | Ticks since the program started |
+| `DS:0x642c`-`DS:0x643f` | The sound: the next step, the tune behind, ticks left of the note `DS:0x6438` and of its end that's silent `DS:0x643a`, the shift for that `DS:0x643c`, what's playing `DS:0x643d`, and what there is `DS:0x643e` (1 one tune, 2 one behind, 4 sound at all) |
+| `DS:0x6440`-`DS:0x6451` | The tunes' three repeats: times left, starts, ends |
+| `DS:0x6452` | The notes, as the timer chip's divisors; the driving's own three from `DS:0x64fc` |
 | `DS:0x6520` | Place in the 256 random numbers at `DS:0x6522` |
-| `DS:0x64fe` | What the tyres do, for the sound |
+| `DS:0x64fc`, `DS:0x64fe`, `DS:0x6500` | The divisors of the engine, the tyres and the radar detector |
 | `DS:0x690e`, `DS:0x6910` | The text's colours |
 | `DS:0x6b44` | The letters; `DS:0x6e2c` where each is |
 | `DS:0x66e8` | The joystick is on; `DS:0x66e9` it has been calibrated? |

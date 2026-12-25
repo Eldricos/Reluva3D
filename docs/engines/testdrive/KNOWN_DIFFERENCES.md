@@ -17,6 +17,11 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 - **Keys typed just before a stage** do nothing, but for a direction that's
   still held. In the original the last is the drive's first:
   [screens.md](systems/screens.md#in-reluva).
+- **Ctrl-Q, Ctrl-S and Ctrl-P** count when they're pressed. The original gets
+  to them when it next looks at the keyboard:
+  [screens.md](systems/screens.md#in-reluva). In a pause Ctrl-P ends it, where
+  the original then takes two keys more:
+  [controls.md](systems/controls.md#in-reluva).
 - **A picture a step,** 12.5 a second. The original drew as fast as the
   computer could, though nothing moves between two steps. The windscreen
   breaks in 7 steps: [road-drawing.md](systems/road-drawing.md#in-reluva).
@@ -45,7 +50,10 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## Not yet as the original
 
-- There's no sound, and no joystick.
+- There's no joystick.
+- The sound is the wave that the speaker was given. A PC's own, small and in
+  its case, would have made it thinner:
+  [pc-speaker.md](../../common/audio/pc-speaker.md).
 - Pixels are shown square. On the screens of the time, 320×200 filled one
   4 wide by 3 high, so everything looked a fifth taller.
 

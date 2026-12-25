@@ -18,8 +18,9 @@ what its pages say that the rest of the engine will rest on.
 - How long the changes of picture took at the gas station and after the last
   car ([screens.md](systems/screens.md#the-originals-own-mistakes)): as long
   as the computer took to draw them. The same recording would.
-- Ctrl-S and Ctrl-Q for the sound ([controls.md](systems/controls.md)).
-  Trying them would.
+- How the sound came out of a real speaker
+  ([sound.md](systems/sound.md)): only what the program gives it has been
+  compared. A recording would.
 
 ## Seen running, not traced in the code
 
@@ -47,4 +48,5 @@ None yet.
 | 2026-12-25 | D keeps the gear lever in sight ([dashboard.md](systems/dashboard.md#the-gear-lever)) | The same |
 | 2026-12-25 | How the picture on a car's page moves, and drives off ([screens.md](systems/screens.md#a-car-driving-off)) | The original, run in an emulator, shows the same pictures at the same ticks as Reluva |
 | 2026-12-25 | The screens around the driving, the points and the names ([screens.md](systems/screens.md)) | The same, over 60 runs by a made-up player |
+| 2026-12-25 | What the speaker plays, and that Ctrl-Q turns it off and Ctrl-S on ([sound.md](systems/sound.md)) | The original's own code gives the speaker the same notes as Reluva's at every tick, on the screens and over all 100 drives |
 | 2026-12-25 | The speed's high byte is miles an hour ([driving.md](systems/driving.md#numbers)) | The Corvette's digits show it as it is |

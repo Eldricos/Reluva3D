@@ -63,7 +63,7 @@ times a second. With no key typed, it reads the joystick.
 
 `DrivingKeys` makes a step's `Controls` of the keyboard, and `Display` gives
 the other screens their keys. All the keys above work but those for the
-sound and the joystick, which aren't there yet, and these differ
+joystick, which isn't there yet, and these differ
 ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)):
 
 - **The directions,** by the arrows, the keys round them and the number pad
@@ -75,7 +75,9 @@ sound and the joystick, which aren't there yet, and these differ
   repeats it.
 - **Any other key** goes to the driving as the original would have it, for
   the mistake in neutral.
-- **P** pauses, and any key goes on.
+- **P** pauses, and any key goes on, but for Ctrl-Q and Ctrl-S.
+- **Ctrl-P in a pause** ends it, as any key does. In the original it takes two
+  keys more, and the sound is back after the first.
 - **On the other screens** the number pad's arrows, Insert and Delete are those
   keys whatever Num Lock says; in a name it types its digits.
 
@@ -85,7 +87,7 @@ sound and the joystick, which aren't there yet, and these differ
   are also given by
   [DOS Days](https://dosdays.co.uk/topics/Games/game_td.php).
 - **How it was checked:** the up arrow, held in DOSBox until the engine
-  blew. Every direction, A, Z, the numbers, O and Esc, and the joystick's
-  lever, were given to the original's driving run alone
+  blew. Every direction, A, Z, the numbers, O, Esc, Ctrl-Q and Ctrl-S, and the
+  joystick's lever, were given to the original's driving run alone
   ([REVERSE_ENGINEERING.md](../REVERSE_ENGINEERING.md#the-driving-compared))
   *(confirmed)*.

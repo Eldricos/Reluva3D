@@ -68,16 +68,16 @@ Every picture comes at the same tick as the original's, over 60 runs by a
 made-up player
 ([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md#the-screens-compared)).
 
-### 6. Sound (next)
+### 6. Sound (done)
 
-- The speaker's square wave, stepped 100 times a second: the four tunes,
-  the engine, skids and the rest ([sound.md](systems/sound.md)). In the
-  shared code, so another DOS game can use it.
+The four tunes, the engine, the tyres and the radar detector
+([sound.md](systems/sound.md)), 100 times a second as the original has them.
+The speaker's square wave is in the shared code, for other DOS games
+([pc-speaker.md](../../common/audio/pc-speaker.md)). At every tick the speaker
+is given what the original gives it
+([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md#the-sound-compared)).
 
-Done when: the notes and lengths match those the original sends the
-speaker.
-
-### 7. The launcher
+### 7. The launcher (next)
 
 The checklist's items, as they stand for this game:
 

@@ -15,10 +15,11 @@ game's files):
 | `testdrive.unit.formats` | Reading pictures, the list of cars, cars, their pages' animations, tunes and scores, and refusing damaged ones; writing scores, and which get a place |
 | `testdrive.unit.playing` | The keys while driving; and the made-up install's drives, a picture a step: a stage to its end, the dealership, cars wrecked to *Game Over*, a demonstration, a pause, Esc, and a file that lacks a shape |
 | `testdrive.unit.program` | Finding the program's roads, words, letters, colours, notes, random numbers, and what's drawn along the road, wherever they are, and not in a program without them |
+| `testdrive.unit.sound` | Tunes tick by tick: lengths, gaps, repeats, one behind another, stopped, cut and turned off; a drive's engine, tyres and radar detector; the sound keys and pauses, on a screen and in a drive |
 | `testdrive.unit.screens` | Waits, a pause and the keys on the screens; a name being typed; the points; and the way round, left alone, played to the score table, driven too slowly, and left |
 
-The readers it shares are in `common.unit.dos_files`: DOS programs, EXEPACK
-and ARC's methods.
+What it shares is tested in `common.unit.dos_files` (DOS programs, EXEPACK
+and ARC's methods) and `common.unit.pc_speaker` (the speaker's wave).
 
 ### The basic engine test
 
@@ -38,7 +39,7 @@ RELUVA_TESTDRIVE=/path/to/testdrive ctest --test-dir build -R '^testdrive\.gamed
 | `release` | Recognising the release |
 | `files` | Every file read: how many shapes, stretches, steps and so on are in each, with a checksum (`reluva-tool testdrive check`) |
 | `driving` | Four made-up drivers take every car over every stage: a checksum of the driving's numbers at every step (`reluva-tool testdrive drive-run`) |
-| `playing` | The game played by keys in each of the five cars, from the intro to the score table: a checksum of every picture shown (`reluva-tool testdrive play-run`) |
+| `playing` | The game played by keys in each of the five cars, from the intro to the score table: checksums of every picture shown and of the speaker's notes (`reluva-tool testdrive play-run`) |
 | `viewer` | The data viewer, over every page: a checksum of its screens (`reluva-tool testdrive viewer-run`) |
 
 `SCORES` is in no step, as it's the player's own.
@@ -50,12 +51,13 @@ it's the original's. After changing what it does, compare it with the
 original's own
 ([the driving](REVERSE_ENGINEERING.md#the-driving-compared),
 [its pictures](REVERSE_ENGINEERING.md#the-pictures-compared),
-[the screens](REVERSE_ENGINEERING.md#the-screens-compared)).
+[the screens](REVERSE_ENGINEERING.md#the-screens-compared),
+[the sound](REVERSE_ENGINEERING.md#the-sound-compared)).
 
 ### What the automated checks don't cover
 
-The launcher's own windows with the game in them, and the comparison with
-the original, which needs an emulator.
+The launcher's own windows with the game in them, how the sound sounds, and
+the comparison with the original, which needs an emulator.
 
 ## A playthrough by hand
 
@@ -84,6 +86,12 @@ the original, which needs an emulator.
       Insert and the arrows. It's in the table then, and still after the game
       is started again; the folder's own `SCORES` hasn't changed.
 - [ ] Choose a car after a game: the same one again, or another.
+- [ ] A tune plays in the intro, while choosing a car, at the gas station and
+      while typing a name, and stops with its screen. The engine's note follows
+      its revs, the tyres screech in a skid, and the radar detector beeps
+      while it's lit. P is silent.
+- [ ] Ctrl-Q turns the sound off, and Ctrl-S on again: an engine is heard
+      again, a tune only with the next screen that has one.
 - [ ] Esc while driving goes to the intro; on any other screen it asks, and
       only Y leaves.
 
@@ -94,3 +102,4 @@ the original, which needs an emulator.
 | 2026-12-25 | 1.1, EGA | Linux, on a virtual screen | In the launcher, by sent clicks: its name, generated icon and details; Verify Game Files, with the files whole, and with `VETTE.SS` missing and `GAS.PES` cut short; Start's message. Add Game's own window wasn't used, nor by a person |
 | 2026-12-25 | 1.1, EGA | Linux, on a virtual screen | The driving in the game's window, by sent keys: off in the Countach, up two gears, steering, a pause, a wreck, the next car, and Esc. Not by a person |
 | 2026-12-25 | 1.1, EGA | Linux, on a virtual screen | The screens in the game's window, by sent keys: the intro, two cars' pages, the Lotus chosen and driven off in, Esc to the intro, and out by its question. Not by a person |
+| 2026-12-25 | 1.1, EGA | Linux, on a virtual screen, the sound written to a file | The sound in the game's window, by sent keys, and then measured in the file: the intro's notes, the engine's by its revs, silence after a wreck, Ctrl-Q and Ctrl-S, and a pause. Not listened to |

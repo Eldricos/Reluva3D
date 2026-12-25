@@ -44,8 +44,8 @@ extended. The facts themselves are on their pages, each with its source.
   first worked out with: the program unpacks to the same bytes, and the
   shapes, the roads' lengths and the tunes' notes are as many. Every
   exported picture was looked at.
-- **The driving, its pictures and the screens around it** were read from the
-  program's code, written anew, and compared with the original's.
+- **The driving, its pictures, the screens around it and the sound** were
+  read from the program's code, written anew, and compared with the original's.
 
 ### The driving, compared
 
@@ -94,7 +94,7 @@ With the same tools, `compare.py -pictures`:
   seven moments, *Game Over* and the dealership: 333,031 steps, no
   differences.
 - **Made-up states,** a few steps from each, for what the drives seldom
-  bring into sight: 6,964 steps, no differences, but for 97
+  bring into sight: 17,305 steps, no differences, but for 414
   pictures left out, in which the original draws shapes that aren't meant: a
   car in the obstacle's place, or the Corvette's digits over 199 miles an
   hour. The wheel is turned only as far as the driving lets it.
@@ -123,6 +123,29 @@ With the same tools' `screens.py`:
   messages when a file can't be read or written, the disk check, and a few
   branches that nothing, or only a rare key, comes to.
 
+### The sound, compared
+
+With the same tools, whose `speaker.py` stands in for the timer and the
+speaker:
+
+- The original's own interrupt for the timer (`0x6a1f`) runs once a tick, and
+  the bytes it sends to ports `0x42`, `0x43` and `0x61` say what the speaker
+  has: its divisor, or that it's off. That has to be what Reluva gives its
+  speaker, at every tick.
+- **On the screens** `screens.py` compares it with the pictures. The made-up
+  player also pauses, and turns the sound off and on: 60 runs, with 51,079
+  pictures and 115,994 notes, no differences.
+- **While driving** `compare.py -sound` compares it with the numbers. Of the
+  drawing only the radar detector's (`0x35c6`) is run, as that's what beeps;
+  with `-pictures` all of it is. The drives are the same 100, with their
+  wrecks and the cars after them: 333,031 steps of eight ticks, no
+  differences. In made-up states the sound is turned off and on too: 17,714
+  steps, no differences.
+- **Whether it would notice** was tried with a beep one tick longer in
+  Reluva: it did, at the first radar.
+- The two were compared as numbers. No one has yet listened to them side by
+  side.
+
 ## The tools
 
 `reluva-tool help testdrive` lists the engine's commands
@@ -132,11 +155,11 @@ With the same tools' `screens.py`:
 |---|---|
 | `files` | Lists a game folder's files, with their sizes |
 | `check` | Reads every file, and says how much is in each, with a checksum of what was read |
-| `drive` | Drives by a script, and prints every number of the state after each of its lines; with `pictures`, also a checksum of the screen |
+| `drive` | Drives by a script, and prints every number of the state after each of its lines; with `sound`, also a checksum of what the speaker was given at each tick; with `pictures`, that and one of the screen |
 | `drive-picture` | Drives by a script, and writes the screen after one of its lines as a PNG |
 | `drive-run` | Has four made-up drivers take every car over every stage: how each went, and a checksum of its numbers. Given a folder, it writes their scripts there |
-| `play-run` | Plays the game in each car, by a made-up driver's keys, from the intro to the score table: how it went, and a checksum of every picture shown |
-| `screens` | Goes through the screens by a script of keys and of how the drives end, and prints when each picture comes, with its checksum; given a folder, it writes them there as PNGs |
+| `play-run` | Plays the game in each car, by a made-up driver's keys, from the intro to the score table: how it went, and checksums of every picture shown and of the speaker's notes |
+| `screens` | Goes through the screens by a script of keys and of how the drives end, and prints when each picture comes, with its checksum, and each note of the speaker; given a folder, it writes them there as PNGs |
 | `export` | Writes every picture as a PNG, and the cars, the roads, the words, the tunes and the scores as text |
 | `viewer-run` | Runs the data viewer without a window, over every page, and gives a checksum of its screens; `-shots` writes them as PNGs |
 

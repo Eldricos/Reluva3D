@@ -40,8 +40,8 @@ keys typed since the last look only the last counts (`0x6846`), and some
 screens drop those from before them (`0x6939`).
 
 A few control keys work in all of them (`0x6852`): Ctrl-J and Ctrl-K for the
-joystick and the keyboard, Ctrl-Q and Ctrl-S for the sound, and Ctrl-P for a
-pause until the next key. The ticks go on in a pause, so a wait may be over
+joystick and the keyboard, Ctrl-Q and Ctrl-S for
+[the sound](sound.md#turning-it-off), and Ctrl-P for a pause until the next key. The ticks go on in a pause, so a wait may be over
 once it ends.
 
 **One picture turns into another** in eight steps, an eighth of the pixels
@@ -198,7 +198,9 @@ original's, picture for picture and tick for tick, with these differences
   table is empty.
 - Closing the game while a name's being typed keeps the score, with the
   name as it is.
-- The joystick and the sound keys do nothing yet.
+- Ctrl-Q, Ctrl-S and Ctrl-P count when they're pressed, also on a screen that
+  isn't waiting for a key.
+- Ctrl-J and Ctrl-K do nothing yet, as there's no joystick.
 
 `reluva-tool testdrive screens` goes through them by a script and prints
 each picture's tick and checksum; `reluva-tool testdrive play-run` plays the
