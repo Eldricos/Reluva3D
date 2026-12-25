@@ -410,12 +410,13 @@ the track modulo 4) and the engine's pitch against the tach are in
 [bnk.md](../../formats/bnk.md), Seen in footage; the wall hits,
 skids and moving objects' sounds couldn't be picked out.
 
-Not done yet:
-
-- (since done: the maps' events, parts and control value, as the game
-  uses them, [mus.md](../../formats/mus.md));
-- the meanings of a few of the sound patches' parameters (bnk.md names
-  the rest, and how an engine's pitch follows its revs).
+Also done: the maps' events, parts and control value, as the game uses
+them ([mus.md](../../formats/mus.md)); and what each sound patch
+parameter does in `nfs3.exe`, with how an engine's pitch follows its revs
+([bnk.md](../../formats/bnk.md#patch-parameters)). `0x00` and `0x08` are
+copied into the voice and never read; `0x14`, `0x16`, `0x18` and `0x1A`
+are stored but not read when a voice starts. What the effects bus that
+`0x13` feeds does wasn't followed.
 
 What was planned:
 
@@ -1642,7 +1643,18 @@ looks up are carried out (glide.md, NFS III's voodoo2a.dll).
 Next: the open rounding questions (glide.md, Open questions); the
 undocumented dither rounding still needs a real card's frames.
 
-### Later: a Direct3D stand-in (planned, not started; when more engines need it)
+### A Direct3D stand-in (done in shared code, but for card profiles, the 16-bit dither and Direct3D 9)
+
+Done for other engines, as shared code any hosted game can use
+(`src/emulation/x86/directx/`, [directx.md](../../../../common/x86/directx.md)):
+Direct3D 1 to 7, which LEGO Island, LEGO Alpha Team and Jedi Knight draw
+through, and Direct3D 8 for an engine that asks for it (none does yet).
+Not made yet: card profiles (C7) and Direct3D's own 16-bit dither (C6),
+in [the expansion plan](../../../../expansion-plan.md#c-choosing-the-graphics-api-and-the-voodoo-look);
+Direct3D 8's gaps (F2) and Direct3D 9 (F15), in
+[its F section](../../../../expansion-plan.md#f-xp-era-games-graphics-sound-films-and-installers).
+
+What was planned:
 
 NFS III doesn't need one: its Direct3D look comes from the game's own
 code, told it has `d3da.dll` (The Direct3D look, above). Other engines

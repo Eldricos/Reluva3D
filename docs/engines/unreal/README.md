@@ -73,8 +73,10 @@ In `src/engines/unreal/`:
   `unreal.unit.textures`, `unreal.unit.sounds`, `unreal.unit.levels`,
   `unreal.unit.meshes`, `unreal.unit.script`) and its engine test
   (`unreal.engine`), in `tests/engines/unreal/`.
-- No game-files test yet: see
-  [docs/DEVELOPMENT.md](../../DEVELOPMENT.md#engine-tests).
+- The Fallen's game-files test, with your own copy of the game
+  (`RELUVA_DS9FALLEN`, `unreal.gamedata.<step>`): see
+  [games/ds9fallen/TESTING.md](games/ds9fallen/TESTING.md#the-game-files-test)
+  and [docs/DEVELOPMENT.md](../../DEVELOPMENT.md#engine-tests).
 - What they cover, and what to check by hand:
   [games/ds9fallen/TESTING.md](games/ds9fallen/TESTING.md).
 

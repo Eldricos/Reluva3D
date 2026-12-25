@@ -17,9 +17,11 @@ and its rows are kept up as phases are done.
 
 ## What's there now
 
-No supported game is a 16-bit Windows program. The nearest is Ultimate
-Yahtzee, whose disc README describes a Windows 3.1 installation
-([its sources](engines/yahtzee/REVERSE_ENGINEERING.md#sources)). Its
+One supported game is a 16-bit Windows program:
+[SimAnt](engines/simant/README.md), hosted as
+[Hosting 16-bit programs](#hosting-16-bit-programs) lays out. Ultimate
+Yahtzee's disc README describes a Windows 3.1 installation too
+([its sources](engines/yahtzee/REVERSE_ENGINEERING.md#sources)), but its
 executables are 32-bit, so on Windows 3.1 they would need Win32s
 *(inferred)*. Reluva has only been checked against Windows 95 for it.
 
@@ -69,16 +71,16 @@ device is there only for an engine that makes one.
 
 ### Running 16-bit programs
 
-Reluva can host a Windows 3.1 game only if it's a Win32s program. The
-processor those run on is 32-bit and flat ([cpu.md](common/x86/cpu.md)).
-There is [one for 16-bit code](common/x86/cpu16.md) and
-[a loader](common/x86/ne-loader.md) for its programs, with
+A Win32s program runs on the 32-bit processor, which is flat
+([cpu.md](common/x86/cpu.md)). A 16-bit program runs on
+[one for 16-bit code](common/x86/cpu16.md), with
+[a loader](common/x86/ne-loader.md),
 [`KERNEL`](common/x86/win16.md),
 [`USER` and `GDI`](common/x86/win16-windows.md) and
-[`MMSYSTEM`](common/x86/win16-multimedia.md) for the calls one game makes.
-Most games of the era are 16-bit, so either their engines are
-reimplemented, using phases 1 to 3, or they're hosted, which also needs
-phase 7.
+[`MMSYSTEM`](common/x86/win16-multimedia.md), written for the calls one
+game, SimAnt, makes. Most games of the era are 16-bit, so either their
+engines are reimplemented, using phases 1 to 3, or they're hosted, each
+adding the calls it makes to phase 7's libraries.
 
 ## Design
 
@@ -143,8 +145,9 @@ its tests in `tests/common/` and its page in `docs/common/`.
      `AVIFile` waits for a game that needs it.
 6. **WinG** (done): `WING32.DLL` for Win32s programs, on phase 4's bitmaps
    and palette, its halftone palette and brush included. DISPDIB is 16-bit
-   only, so all of it waits for phase 7.
-7. **Hosting 16-bit programs** (next), on a branch of its own, as laid out in
+   only, so it waits for a 16-bit game that needs it.
+7. **Hosting 16-bit programs** (done for SimAnt; `MSVIDEO`, `WING.DLL` and
+   `DISPDIB.DLL` wait for a game that needs them), as laid out in
    [its section](#hosting-16-bit-programs).
 
 Phases 1, 2 and 3 don't depend on each other, but for ADPCM sound in

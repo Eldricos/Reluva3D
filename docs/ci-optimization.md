@@ -299,7 +299,9 @@ remain unverified and should be checked when they occur, using a clean
 run for comparison. Cold performance missed its target; no tests were
 removed to meet it.
 
-### 10. Integration preparation (in progress)
+### 10. Integration preparation (complete)
+
+The optimized workflows are on main (`a99f40f0`, by pull request #56).
 
 The temporary clean benchmark marker and AWE diagnostic change are
 removed. The final workflow has no optimization-branch exceptions.
@@ -330,11 +332,6 @@ Metal verification attempt; pushes and PRs never run it. Do not make macOS
 required until a successful runner and Metal result are recorded.
 Clean mode is available on demand; no scheduled cold rebuild is
 introduced to avoid unnecessary runner consumption.
-
-Review the final branch CI and a comprehensive PR run before merging.
-Resolve commit-standard findings, including contributor sign-offs,
-with the author before integration. No main or other development
-branch changes are part of this preparation.
 
 ## Decisions
 

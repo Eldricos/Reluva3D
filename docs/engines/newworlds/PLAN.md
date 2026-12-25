@@ -41,8 +41,9 @@ the original where they show it.
      reused camera's orbit angle) ([briefings.md](systems/briefings.md));
    - the recordings' extra construction cycle a face
      ([construction.md](systems/construction.md#construction)).
-6. **Next:** a game-files test ([TESTING.md](TESTING.md)); what each
-   mission script can't express yet; multiplayer.
+6. **Next:** what each mission script can't express yet; multiplayer.
+   The game-files test is done
+   ([TESTING.md](TESTING.md#the-game-files-test)).
 
 ## Decisions
 

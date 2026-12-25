@@ -323,9 +323,12 @@ models; sprites (type 2, radius at 144, e.g. 10 or 14; at `0x2001ed8c`,
 `0x200280e2`, `0x2002cdd6`, `0x20034a74`); a portal's or mirror's camera
 (type 7, `0x2001f450`, as Quake III's `CG_Portal`); a beam (type 3,
 `0x2001d810`) for beam entities only. No rail or lightning was found.
-Reluva draws sprites and portals with this layout
-(`eliteforce/ref_entity.h`, `kSpRefEntityLayout`); the beam isn't drawn
-(the info line counts it among the entities not drawn).
+Reluva draws sprites, portals and the beam with this layout
+(`src/engines/idtech3/eliteforce/ref_entity.h`, `kSpRefEntityLayout`). The
+beam is drawn as Holomatch's renderer draws Quake III's, a red tube of six
+sides and radius 4 (`src/engines/idtech3/client/scene_drawer.cpp`,
+`SceneDrawer::addEffect`). Whether `0x463d40`'s strip is the same tube
+isn't checked *(inferred)*.
 
 ### The menus (`efuix86.dll`)
 

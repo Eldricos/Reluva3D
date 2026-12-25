@@ -166,7 +166,7 @@ as debugging tools after the game itself runs.
 - Generalise per game: file names, `.ac1` against `.ac2`, interface
   layout.
 
-Next:
+Done:
 
 1. The game plays from a new game to the end credits without a window:
    `reluva-tool awe game-run <install> -solve` finds a way of 1,075 actions

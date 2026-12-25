@@ -27,10 +27,9 @@ Engine id `botf`, in `src/engines/botf/`.
   multiplayer setup, without connecting to anyone.
 - **The data viewer** (`reluva-viewer`) shows the pictures, fonts, sounds,
   text and data tables, and the window layouts.
-- **Not yet:** the empires' movies, saving and loading a game, playing
-  multiplayer, the galaxy map and every screen after it;
-  the game's rules; the `.hob` models and their `.gif` textures; the AVI
-  movies; saves; multiplayer.
+- **Not yet:** the galaxy map and every screen after it; the game's
+  rules; the empires' movies (the opening movie plays); saving and loading
+  a game; the `.hob` models and their `.gif` textures; playing multiplayer.
 
 The plan is in [PLAN.md](PLAN.md).
 

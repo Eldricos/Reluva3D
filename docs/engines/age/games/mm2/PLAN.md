@@ -110,7 +110,7 @@ recording how each format was worked out (CONTRIBUTING.md).
   [bnd.md](formats/bnd.md); the bounds' material effects and sounds are
   all none). For watching the game run.
 
-### 5. The game
+### 5. The game (done)
 
 - Blitz, Circuit and Checkpoint races from `race/`, opponents following
   their `.opp` paths (routed along the roads) in their aimaps' cars,

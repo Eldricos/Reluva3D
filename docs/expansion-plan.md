@@ -553,7 +553,7 @@ meanings.
 |---|---|---|
 | G1 | `GameOption` gets a slider range, an Advanced flag, a requirement (drawn off, with its reason) and tooltips per choice | S |
 | G2 | One audio start for every engine (31 places start the mixer by hand now), with music, effects and speech volumes and surround for every game. Harbinger's rows of those names become the shared ones; Generations' keys of the same names (where its menu starts) are renamed first | M |
-| G3 | A sweep of the docs that no longer match the code (`docs/common/x86/cpu.md` omits CMOV and FCOMI; the Windows 95 plan says DirectX 8 is out, though Direct3D 8 is in) | S |
+| G3 | A sweep of the docs that no longer match the code: `docs/common/x86/cpu.md`'s CMOV and FCOMI, the Windows 95 plan's Direct3D 8, and engines' pages that called finished work unfinished. Done | S |
 | G4 | Frame pacing at VGA's 70.086 Hz and other rational rates, and "as the display"; adaptive vsync only where SDL accepts it, which its GPU renderer doesn't | S |
 | G5 | One MIDI device for every hosted API, and the player's choice of synthesizer: Reluva's General MIDI set, the OPL3, a SoundFont or DLS file (the `midi_instruments` key SimAnt offers now, for every game; Windows' own `gm.dls`, if the player has it), or a port | M |
 | G6 | Resampling quality, including interpolated DirectSound mixing (nearest-sample today, `src/emulation/x86/directx/dsound.cpp`) | M |

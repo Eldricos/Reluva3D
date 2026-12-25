@@ -22,7 +22,11 @@ The years covered are 1995 to 1999, by a library's release. DirectX 8
 (2000), OpenAL, EAX 3 and later, and Voodoo 4 and 5 are outside them. So
 are DOS programs' libraries (`glide2x.ovl`, VESA), as the emulator runs
 32-bit Windows code. DirectX 8 and 9, OpenAL, EAX 3 and 4, and DOS are
-planned in [expansion-plan.md](expansion-plan.md).
+planned in [expansion-plan.md](expansion-plan.md). Direct3D 8,
+DirectInput 8 and DirectSound 8 have stand-ins already
+([directx.md](common/x86/directx.md#direct3d-8),
+[dsound.md](common/x86/dsound.md)), off unless an engine turns them on
+(`MediaLibraries::Machine::directX8`). None does yet.
 
 This is about games hosted in the emulator. Engines rewritten from
 scratch draw through `src/graphics/gfx3d.h` and play through `src/audio/`,
@@ -268,9 +272,10 @@ MIDI is next, as games with it have no music at all now.
   so its confidence stays *published* until one runs. Phase 1's scan is to
   find games for it.
 - **Newer programs need more than libraries.** The emulator has no SSE or
-  3DNow!, and doesn't dispatch exceptions
-  ([README.md](common/x86/README.md#what-reluva-supports)). A game may
-  stop there first.
+  3DNow! ([README.md](common/x86/README.md#what-reluva-supports)), and by
+  default a program's own faults end the run rather than reaching its
+  handlers ([exceptions.md](common/x86/exceptions.md#the-programs-own-faults)),
+  as one testing for an instruction would. A game may stop there first.
 - **The card makers' documents** may not be public, or not on terms
   Reluva can use. A library with none waits.
 - **The test suite's time.** `tests/common/windows.cpp` is large already:

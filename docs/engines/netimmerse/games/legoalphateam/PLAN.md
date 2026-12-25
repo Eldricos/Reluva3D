@@ -16,22 +16,24 @@ None written down yet.
 B1's order of work:
 
 1. `.pac` reader and the viewer's images, fonts and puzzles
-   ([data-viewer.md](systems/data-viewer.md)).
+   ([data-viewer.md](systems/data-viewer.md)). Done.
 2. Load `LEGOATeam.exe` and every DLL in the interpreter, with stand-ins
    for the libraries listed in
    [running.md](systems/running.md#what-the-games-code-is-and-calls). Then let `DDPackedDirFileLib`'s loader pull a
    behaviour DLL out of `Bhvr.pac` (each puzzle part's own code is a DLL
    there, named after the part: `T0001.DLL`; the interface's is
    `PE0300.DLL`). `reluva-tool x86-run` shows how far it
-   gets.
+   gets. Done.
 3. MSVCRT, MSVCP60, C++ exceptions and the extra thread, until the game
-   reaches its first `DirectDrawCreateEx`.
-4. DirectDraw/Direct3D 7: the menus first, then a puzzle. Done in
-   software first (see [directx.md](../../../../common/x86/directx.md)); `gfx::Renderer3D` can come later, for
-   speed.
-5. DirectInput on `System` events, then A3D on the mixer.
+   reaches its first `DirectDrawCreateEx`. Done.
+4. DirectDraw/Direct3D 7: the menus first, then a puzzle. Done, in
+   software on the processor (see [directx.md](../../../../common/x86/directx.md)); `gfx::Renderer3D` can come
+   later, for speed.
+5. DirectInput on `System` events, then A3D on the mixer. Done.
 6. Speed: an instruction cache, then native NiMain hot spots, measured
-   against a puzzle's frame time.
+   against a puzzle's frame time. The instruction cache and a JIT are
+   done. No NiMain function has been made native. Further speed work is
+   parked ([research/speed.md](research/speed.md)).
 
 ## Decisions
 

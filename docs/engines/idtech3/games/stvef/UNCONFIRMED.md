@@ -92,6 +92,13 @@ questions").
 
 ### Rendering
 
+- **Single player's beam.** Drawn as Holomatch's renderer draws Quake
+  III's beam, a red tube of six sides and radius 4
+  ([syscalls.md](systems/syscalls.md)). `stvoy.exe` draws type 3 with
+  `0x463d40`, a triangle strip from the origin to the old origin in a
+  fixed colour ([sp-interface.md](systems/sp-interface.md#scene-entities)).
+  Whether that is the same tube, in the same red, hasn't been checked; a
+  beam entity in a single-player level would show it.
 - **macOS.** The Metal path passes the render check on GitHub's Mac
   runners, but hasn't been played on a Mac.
 - **Map rules taken from Quake III.** These were read from Quake III's

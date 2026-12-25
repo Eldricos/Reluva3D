@@ -23,8 +23,9 @@ so the launcher's Settings offers no *All Scooby-Doo Games*.
 
 Jinx at the Sphinx is recognised, imported and playable: its own
 program runs in the x86 interpreter, from the logos to the credits, at
-each of its three levels. Left of the plan are a person listening to
-its sound and a few of its saves' flags; see [games/jinx/](games/jinx/README.md#where-it-stands). The plan is in
+each of its three levels. Every phase of its plan is done, a person
+listening to its sound included; see
+[games/jinx/](games/jinx/README.md#where-it-stands). The plan is in
 [games/jinx/PLAN.md](games/jinx/PLAN.md).
 
 ## Using it

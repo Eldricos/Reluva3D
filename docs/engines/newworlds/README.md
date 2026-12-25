@@ -230,7 +230,9 @@ which the data files don't:
 
 - `reluva-tests newworlds` runs its unit tests and its engine test
   (`tests/engines/newworlds/`).
-- A game-files test isn't there yet: see
+- A game-files test, with your own copy of the game (`RELUVA_NEWWORLDS`,
+  `newworlds.gamedata.<step>`): see
+  [TESTING.md](TESTING.md#the-game-files-test) and
   [docs/DEVELOPMENT.md](../../DEVELOPMENT.md#engine-tests).
 - What they cover, and what to check by hand: [TESTING.md](TESTING.md).
 

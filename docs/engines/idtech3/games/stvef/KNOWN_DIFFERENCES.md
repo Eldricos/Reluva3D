@@ -204,7 +204,6 @@ confirmed are in [UNCONFIRMED.md](UNCONFIRMED.md).
     renderer reads as Quake III's `r_shadows`): stencil and projected
     shadows, and the `projectionShadow` deform. Elite Force's menus don't
     offer them; mode 1, the blob under each player, is drawn;
-  - single player's type 3 beam entity;
   - `deformVertexes text*` and `GL_SRC_ALPHA_SATURATE` blending;
   - autosprites on models (no model uses them).
 - **Drawn approximately:** `rgbGen lightingDiffuse` uses vertex colours, and
