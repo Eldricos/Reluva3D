@@ -4,6 +4,7 @@
 #include "engines/strata/editor/checks.h"
 
 #include "engines/strata/content/textures.h"
+#include "engines/strata/editor/edit_ops.h"
 #include "engines/strata/game/things.h"
 #include "engines/strata/world/specials.h"
 
@@ -11,6 +12,7 @@
 #include <cmath>
 #include <map>
 #include <set>
+#include <utility>
 
 namespace reluva::strata {
 
@@ -40,6 +42,223 @@ Vec2 middle(const Level &level, const Wall &w) {
 
 Vec2 centre(const Sector &s) {
     return (s.bounds.min + s.bounds.max) * 0.5f;
+}
+
+// Shorter, a wall has no length: the walls' check says so, and the others leave it out.
+constexpr float kNoLength = 0.01f;
+
+using Pair = std::pair<int, int>; // two walls or two vertices, the lower number first
+
+Pair pairOf(int a, int b) {
+    return {std::min(a, b), std::max(a, b)};
+}
+
+// Where sector `s` has an odd number of its walls, so isn't closed; kNone if it's closed. A wall with it on
+// both sides is inside it, so takes no part.
+int looseEnd(const Level &level, int s) {
+    std::map<int, int> ends;
+    for (int wi : level.sectors[size_t(s)].walls) {
+        const Wall &w = level.walls[size_t(wi)];
+        if (w.front == s && w.back == s)
+            continue;
+        ++ends[w.v1];
+        ++ends[w.v2];
+    }
+    for (const auto &[v, n] : ends)
+        if (n % 2 != 0)
+            return v;
+    return kNone;
+}
+
+// How far `p` is to the left of the line through `a` and `b`, going from a to b; negative on the right.
+float leftOf(Vec2 p, Vec2 a, Vec2 b) {
+    return cross(b - a, p - a) / length(b - a);
+}
+
+// Walls that cross, or lie along each other: either way the sectors beside them overlap. Each pair is
+// found once, through the wall grid, so a wall costs as much in a big map as in a small one. The pairs
+// lying along each other go in `along`, and the sectors beside any of them are marked in `tangled`.
+void checkCrossings(const Level &level, std::vector<Problem> &out, std::set<Pair> &along, std::vector<bool> &tangled) {
+    std::vector<int> near;
+    for (size_t i = 0; i < level.walls.size(); ++i) {
+        const Wall &w = level.walls[i];
+        const Vec2 a = level.start(w);
+        const Vec2 b = level.end(w);
+        if (length(b - a) < kNoLength)
+            continue;
+        level.wallsAlong(a, b, near);
+        for (int j : near) {
+            if (j <= int(i))
+                continue;
+            const Wall &o = level.walls[size_t(j)];
+            const Vec2 c = level.start(o);
+            const Vec2 d = level.end(o);
+            if (length(d - c) < kNoLength)
+                continue;
+            // Along each other: the shorter's ends within kMerge of the longer's line, sharing more than kMerge of it.
+            const bool firstLonger = length(b - a) >= length(d - c);
+            const Vec2 p = firstLonger ? a : c;
+            const Vec2 q = firstLonger ? b : d;
+            const Vec2 r = firstLonger ? c : a;
+            const Vec2 s = firstLonger ? d : b;
+            std::string what;
+            Vec2 at;
+            if (std::fabs(leftOf(r, p, q)) < edit::kMerge && std::fabs(leftOf(s, p, q)) < edit::kMerge) {
+                const float len = length(q - p);
+                const Vec2 dir = (q - p) * (1 / len);
+                const float t0 = dot(r - p, dir);
+                const float t1 = dot(s - p, dir);
+                const float from = std::max(0.0f, std::min(t0, t1));
+                const float to = std::min(len, std::max(t0, t1));
+                if (to - from <= edit::kMerge)
+                    continue;
+                along.insert(pairOf(int(i), j));
+                what = " lie along each other, where one wall should be.";
+                at = p + dir * ((from + to) / 2);
+            } else {
+                const float sc = leftOf(c, a, b);
+                const float sd = leftOf(d, a, b);
+                const float sa = leftOf(a, c, d);
+                const float sb = leftOf(b, c, d);
+                if (!(sc * sd < 0 && sa * sb < 0))
+                    continue;
+                // An end within kMerge of the other wall is a vertex on it, which checkVertices() says.
+                if (distanceToSegment(c, a, b) < edit::kMerge || distanceToSegment(d, a, b) < edit::kMerge ||
+                    distanceToSegment(a, c, d) < edit::kMerge || distanceToSegment(b, c, d) < edit::kMerge)
+                    continue;
+                what = " cross, so the sectors beside them overlap.";
+                at = a + (b - a) * (sa / (sa - sb));
+            }
+            for (int sector : {w.front, w.back, o.front, o.back})
+                if (sector >= 0 && size_t(sector) < tangled.size())
+                    tangled[size_t(sector)] = true;
+            out.push_back({Problem::Severity::kError, Problem::Where::kWall, int(i), at,
+                           "Walls " + std::to_string(i) + " and " + std::to_string(j) + what});
+        }
+    }
+}
+
+// Vertices that should be joined to what's there: another in the same place (within kMerge, as the
+// editor joins them), or a wall going past without being split there. Unused vertices are left out.
+void checkVertices(const Level &level, const std::set<Pair> &along, std::vector<Problem> &out) {
+    std::vector<std::vector<int>> wallsAt(level.vertices.size());
+    for (size_t i = 0; i < level.walls.size(); ++i) {
+        const Wall &w = level.walls[i];
+        wallsAt[size_t(w.v1)].push_back(int(i));
+        if (w.v2 != w.v1)
+            wallsAt[size_t(w.v2)].push_back(int(i));
+    }
+    std::set<Pair> close;
+    std::vector<int> near;
+    for (size_t v = 0; v < level.vertices.size(); ++v) {
+        if (wallsAt[v].empty())
+            continue;
+        const Vec2 p = level.vertices[v];
+        // A vertex near this one is the end of a wall whose grid cells take it in.
+        level.wallsNear(p, edit::kMerge, near);
+        for (int wi : near) {
+            const Wall &w = level.walls[size_t(wi)];
+            if (w.v1 == int(v) || w.v2 == int(v))
+                continue;
+            int other = kNone;
+            for (int e : {w.v1, w.v2})
+                if (length(level.vertices[size_t(e)] - p) < edit::kMerge)
+                    other = e;
+            if (other != kNone) {
+                if (close.insert(pairOf(int(v), other)).second)
+                    out.push_back({Problem::Severity::kWarning, Problem::Where::kVertex, int(v), p,
+                                   "Vertices " + std::to_string(std::min(int(v), other)) + " and " +
+                                       std::to_string(std::max(int(v), other)) +
+                                       " are in the same place but not joined: drag one onto the other to join them."});
+                continue;
+            }
+            if (distanceToSegment(p, level.start(w), level.end(w)) >= edit::kMerge)
+                continue;
+            // One of its walls lying along this one is checkCrossings()'s error already.
+            if (std::any_of(wallsAt[v].begin(), wallsAt[v].end(), [&](int x) { return along.contains(pairOf(x, wi)); }))
+                continue;
+            out.push_back({Problem::Severity::kWarning, Problem::Where::kVertex, int(v), p,
+                           "Vertex " + std::to_string(v) + " is on wall " + std::to_string(wi) +
+                               ", which isn't split there, so the walls at it aren't joined to that wall."});
+        }
+    }
+}
+
+// The sectors holding `p`, counted as Level::insideSector() counts them, by the walls the line east of
+// it crosses: through the wall grid, so it costs a row of cells rather than every sector.
+void sectorsAt(const Level &level, Vec2 p, std::vector<int> &near, std::vector<int> &out) {
+    out.clear();
+    level.wallsAlong(p, {level.bounds().max.x + 1, p.y}, near);
+    for (int wi : near) {
+        const Wall &w = level.walls[size_t(wi)];
+        const Vec2 a = level.start(w);
+        const Vec2 b = level.end(w);
+        if (w.front == w.back || (a.y > p.y) == (b.y > p.y) || a.x + (p.y - a.y) * (b.x - a.x) / (b.y - a.y) <= p.x)
+            continue;
+        for (int s : {w.front, w.back}) {
+            if (s == kNone)
+                continue;
+            const auto it = std::find(out.begin(), out.end(), s);
+            if (it == out.end())
+                out.push_back(s);
+            else
+                out.erase(it);
+        }
+    }
+}
+
+// Walls whose sectors aren't on the sides level.h says: the front on the left going from v1 to v2, and
+// on the right the back, or for a solid wall no sector at all. Inside means nothing for the sectors in
+// `skip`: open ones, and those with walls crossing.
+void checkSides(const Level &level, const std::vector<bool> &skip, std::vector<Problem> &out) {
+    const auto valid = [&](int s) { return s >= 0 && size_t(s) < level.sectors.size(); };
+    std::vector<int> near;
+    std::vector<int> holding;
+    std::set<Pair> over; // sectors on others, front sector first, said once each
+    for (size_t i = 0; i < level.walls.size(); ++i) {
+        const Wall &w = level.walls[i];
+        const Vec2 a = level.start(w);
+        const Vec2 b = level.end(w);
+        const float len = length(b - a);
+        if (!valid(w.front) || skip[size_t(w.front)] || len < kNoLength)
+            continue;
+        // Close enough beside its middle that no other wall comes between, unless it's within kMerge.
+        const float off = std::min(edit::kMerge / 2, len / 4);
+        const Vec2 middle = (a + b) * 0.5f;
+        const Vec2 left = Vec2{a.y - b.y, b.x - a.x} * (off / len);
+        const std::string name = "Wall " + std::to_string(i);
+        const std::string way = " going from vertex " + std::to_string(w.v1) + " to " + std::to_string(w.v2) + ".";
+        if (!level.insideSector(w.front, middle + left)) {
+            out.push_back({Problem::Severity::kError, Problem::Where::kWall, int(i), middle,
+                           name + "'s front sector, " + std::to_string(w.front) + ", isn't on its left" + way});
+        } else if (valid(w.back)) {
+            if (!skip[size_t(w.back)] && !level.insideSector(w.back, middle - left))
+                out.push_back({Problem::Severity::kError, Problem::Where::kWall, int(i), middle,
+                               name + "'s back sector, " + std::to_string(w.back) + ", isn't on its right" + way});
+        } else {
+            // A sector behind a solid wall doesn't have it, so doesn't draw it: one sector lies on another.
+            sectorsAt(level, middle - left, near, holding);
+            for (int x : holding)
+                if (x != w.front && valid(x) && !skip[size_t(x)] && over.insert({w.front, x}).second) {
+                    out.push_back({Problem::Severity::kError, Problem::Where::kWall, int(i), middle,
+                                   name + " is solid, but sector " + std::to_string(x) + " is behind it: sector " +
+                                       std::to_string(w.front) + " lies on it rather than being cut out of it."});
+                    break;
+                }
+        }
+    }
+}
+
+// The checks of how the map's shapes fit together.
+void checkGeometry(const Level &level, std::vector<Problem> &out) {
+    std::set<Pair> along;
+    std::vector<bool> skip(level.sectors.size(), false);
+    checkCrossings(level, out, along, skip);
+    checkVertices(level, along, out);
+    for (size_t s = 0; s < level.sectors.size(); ++s)
+        if (looseEnd(level, int(s)) != kNone)
+            skip[s] = true;
+    checkSides(level, skip, out);
 }
 
 } // namespace
@@ -125,22 +344,10 @@ std::vector<Problem> checkMap(const Level &level, const TextureSet &textures, co
         if (s.floorTex == kNone || s.ceilTex == kNone)
             add(S::kWarning, W::kSector, int(i), centre(s),
                 "Sector " + std::to_string(i) + " has no floor or ceiling texture.");
-        // Closed: every corner of it has as many of its walls going in as out.
-        std::map<int, int> ends;
-        for (int wi : s.walls) {
-            const Wall &w = level.walls[size_t(wi)];
-            if (w.front == int(i) && w.back == int(i))
-                continue;
-            ++ends[w.v1];
-            ++ends[w.v2];
-        }
-        for (const auto &[v, n] : ends)
-            if (n % 2 != 0) {
-                add(S::kError, W::kVertex, v, level.vertices[size_t(v)],
-                    "Sector " + std::to_string(i) + " isn't closed: it has a loose end at vertex " + std::to_string(v) +
-                        ".");
-                break;
-            }
+        if (const int v = looseEnd(level, int(i)); v != kNone)
+            add(S::kError, W::kVertex, v, level.vertices[size_t(v)],
+                "Sector " + std::to_string(i) + " isn't closed: it has a loose end at vertex " + std::to_string(v) +
+                    ".");
     }
 
     // Walls.
@@ -213,6 +420,8 @@ std::vector<Problem> checkMap(const Level &level, const TextureSet &textures, co
         add(S::kWarning, W::kMap, kNone, {}, "The map has no exit.");
     else if (!exit)
         add(S::kWarning, W::kMap, kNone, {}, "The map has no exit, so " + level.info.next + " is never reached.");
+
+    checkGeometry(level, out);
 
     // Errors first, each kind in the order found.
     std::stable_sort(out.begin(), out.end(), [](const Problem &a, const Problem &b) {

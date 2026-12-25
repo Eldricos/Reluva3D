@@ -26,9 +26,9 @@ struct Problem {
 
 /**
  * Checks a map: errors stop it playing as meant (no player start, a
- * sector that isn't closed, a special with nothing to act on), warnings
- * are likely mistakes (a wall with no texture, a key door with no key).
- * `level` must have been rebuilt.
+ * sector that isn't closed, walls that cross, a special with nothing to
+ * act on), warnings are likely mistakes (a wall with no texture, a key
+ * door with no key). `level` must have been rebuilt.
  */
 std::vector<Problem> checkMap(const Level &level, const TextureSet &textures, const ThingCatalog &things);
 

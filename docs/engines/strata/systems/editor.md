@@ -86,12 +86,28 @@ at fault and goes to it.
 
 | Error: the map can't be played right | Warning: likely a mistake |
 |---|---|
-| No player start, or more than one | A thing on no skill |
+| No player start | More than one player start; a thing on no skill |
 | A thing of no kind Strata has, or outside the map | A thing stuck in a wall or too big for its sector |
 | A sector with no walls, or whose floor is above its ceiling | A terminal's message missing |
-| A sector not closed (a vertex with an odd number of its walls) | A missing lower or upper texture on a step |
-| A wall of no length, with no front, or solid without a texture | A key door with no keycard on the map |
+| A sector not closed (a vertex with an odd number of its walls) | A missing lower or upper texture on a step; a sector with no floor or ceiling texture |
+| A wall of no length, or with no front | A solid wall with no texture; a key door with no keycard on the map |
 | An unknown special; a teleporter with no destination; a special's tag no sector has | No exit |
+| Walls that cross, or lie along each other | Two vertices in the same place but not joined; a vertex on a wall that isn't split there |
+| A wall whose front sector isn't on its left, or back sector on its right; a solid wall with a sector behind it, which lies on that sector rather than being cut out of it | |
+
+The shapes are checked as the editor joins them: points within 0.5 of
+each other are in the same place, and a vertex within 0.5 of a wall is
+on it. Walls lie along each other when the shorter's ends are within
+0.5 of the longer's line and they share more than 0.5 of it; they cross
+when each has its ends either side of the other and no end on it. A
+wall's sides are tested a little beside its middle, a quarter of a unit
+or a quarter of its length out, whichever is less. Sectors that aren't
+closed, or have walls crossing or on each other, aren't tested for which
+side of their walls they're on, as their inside means nothing until
+that's mended. Each wall is compared only with those in the same cells
+of the map's wall grid, so a map of 45,000 walls is checked in about a
+twentieth of a second in a release build, where comparing every pair of
+its walls takes about twenty seconds.
 
 ### Undo, saving and testing
 
@@ -117,6 +133,8 @@ exiting with 1 if a map doesn't read or has an error.
 - **Where the facts come from:** Strata's own code; the editor is its
   own.
 - **How it was checked:** `strata.unit.maps` draws, deletes and checks
-  maps with the editor's operations; `strata.engine` draws a room in the
+  maps with the editor's operations; `strata.unit.checks` makes a map
+  for each of the checks of shapes, and one too big to check pair by
+  pair; `strata.engine` draws a room in the
   editor with the mouse and saves it; `reluva-tool strata tour` pictures
   the editor in 2D and 3D ([TESTING.md](../TESTING.md#automated-checks)).
