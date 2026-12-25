@@ -25,6 +25,9 @@ constexpr size_t kMostTextCells = size_t(1) << 24;
 // word, which takes the default.
 constexpr size_t kDefaultCell = SIZE_MAX;
 
+// The places a binary table's cell offset, of 16 bits, can name.
+constexpr size_t kOffsets = size_t(1) << 16;
+
 bool isLineEnd(uint8_t c) {
     return c == '\n' || c == '\r';
 }
@@ -293,10 +296,19 @@ Error TwoDA::parseBinary(const uint8_t *data, size_t size, size_t p, size_t colu
     // and many cells can share one.
     _stringsBytes = size - p;
     _text.assign(reinterpret_cast<const char *>(data + p), _stringsBytes);
+    // Each place a 16-bit offset can name gets its NUL in one pass from the
+    // last, so cells reading tails of one long string don't each scan it.
+    std::vector<size_t> nuls(std::min(_stringsBytes, kOffsets));
+    size_t next = nuls.empty() ? std::string::npos : _text.find('\0', nuls.size() - 1);
+    for (size_t at = nuls.size(); at-- > 0;) {
+        if (_text[at] == 0)
+            next = at;
+        nuls[at] = next;
+    }
     _cells.reserve(size_t(cells));
     for (size_t i = 0; i < cells; ++i) {
         const size_t at = readLE16(offsets + 2 * i);
-        const size_t nul = at < _stringsBytes ? _text.find('\0', at) : std::string::npos;
+        const size_t nul = at < nuls.size() ? nuls[at] : std::string::npos;
         if (nul == std::string::npos)
             return Error::fail("row " + std::to_string(i / _columns.size()) + ", column " +
                                _columns[i % _columns.size()] + ": its text runs past the end");

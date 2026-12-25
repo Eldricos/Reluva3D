@@ -227,6 +227,17 @@ void testHeldOnce() {
     // The strings once, and each cell's place, a few times the 2 bytes it
     // takes in the file.
     CHECK(b.cellBytes() < 8 * tails.size());
+
+    // Strings longer than the 65,536 bytes an offset can name: the last
+    // place it names still has its text to the NUL, wherever that is.
+    Bytes far = binaryTable({"a", "b"}, {"0"}, {{"x", "x"}});
+    writeLE16(&far[far.size() - 2 - 2 - 2], 65535);
+    far.resize(far.size() - 2);
+    far.insert(far.end(), 70000, 's');
+    far.push_back(0);
+    TwoDA f;
+    CHECK(!f.parse(far));
+    CHECK(f.cell(0, 0).size() == 70000 && f.cell(0, 1).size() == 70000 - 65535);
 }
 
 // The text form as BioWare's document and the program have it.

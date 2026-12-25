@@ -229,7 +229,9 @@ this form, so none of it has been checked on the files.
   It's been tried only on tables made in the unit tests, and on the
   game's turned into text by a throwaway writer, as the game has none.
 - A cell is held as where its text lies, not as a copy. A binary table's
-  strings are held once, however many cells read them or their tails. A
+  strings are held once, however many cells read them or their tails,
+  and the NUL that ends each place an offset can name is found in one
+  pass over them, so such cells don't each scan their string. A
   text table's bytes are held once, and its default: a row cut short
   holds nothing for the cells it leaves out. So what a table holds for
   its cells, which `cellBytes()` gives, is a few times its size. A text
@@ -266,7 +268,8 @@ this form, so none of it has been checked on the files.
   tables of both forms, those parted by NULs and with words for row
   labels among them, and reads them. It checks that a text table asking
   for many defaults, and a binary one whose cells read tails of one
-  string, hold a few times their size, and it checks each reject and each
+  string, hold a few times their size; that a cell's text runs to its
+  NUL past the 65,536 bytes an offset can name; and each reject and each
   of [the text form](#the-text-form)'s turns.
 
 ## Sources and checks
