@@ -333,7 +333,8 @@ private:
     // The door a door special used from `side` works: the sector across, or the one the user stands in when
     // that's an open door (used from inside, a door works itself, not the room beyond).
     int doorBeyond(int side, int across) const;
-    // After sync() has loaded: whether every number used as an index names something there is.
+    // After sync() has loaded: whether every number used as an index names something there is, and every
+    // float is one play can go on with.
     bool loadedInRange() const;
     bool startDoor(int sector, const Special &sp, bool manual);
     bool startMover(const Mover &m);

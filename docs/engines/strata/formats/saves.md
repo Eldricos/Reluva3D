@@ -84,7 +84,12 @@ it was: so is one with any number naming a sector, wall, mover, actor,
 state, weapon, trigger, action or key the game doesn't have (a state
 past its thing's run among them, as when `things.ini` has since made the
 thing from one with fewer), a speed or wait out of a map's range or a
-mover's, or a wall's texture past the
+mover's, any height, place, speed, angle or other such value that isn't
+a number, an angle, place or speed so far out that a tick would never be
+done with it (past a million radians, 10 billion units from 0 or 10,000
+units a tick: play comes nowhere near), the view looked further up or
+down than play lets it, health still to lose to a damaging floor that
+isn't at least 0 and under 1, or a wall's texture past the
 save's own list of names. A texture named there that the game no longer
 has isn't refused: that wall keeps its map's. Loading starts the save's
 map afresh from its file, then puts back the world; the player's starting inventory is kept so that dying
@@ -110,6 +115,7 @@ slot's label, map and time ([interface.md](../systems/interface.md#menus)).
   stay the same tick for tick, refuses a save of another map, loads one
   whose textures were numbered otherwise, loads one whose `things.ini`
   makes another thing first and refuses one whose thing has fewer states
-  now, and refuses damaged ones;
+  now, and refuses damaged ones and ones with an angle, place, speed,
+  pitch or floor damage out of reach;
   `strata.engine` quicksaves and continues from it
   ([TESTING.md](../TESTING.md#automated-checks)).

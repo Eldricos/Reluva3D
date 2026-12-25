@@ -23,7 +23,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstring>
 #include <fstream>
+#include <iterator>
 #include <memory>
 #include <vector>
 
@@ -851,6 +853,68 @@ void testDamagedSaves(const std::filesystem::path &) {
     CHECK(load.err());
 }
 
+// Whether `save`, with its first float `was` made `now`, loads into a fresh `map`.
+bool loadsChanged(std::vector<uint8_t> save, float was, float now, const char *map = "map01") {
+    uint8_t from[4];
+    uint8_t to[4];
+    std::memcpy(from, &was, 4);
+    std::memcpy(to, &now, 4);
+    const auto at = std::search(save.begin(), save.end(), std::begin(from), std::end(from));
+    CHECK(at != save.end());
+    if (at == save.end())
+        return false;
+    std::copy(std::begin(to), std::end(to), at);
+    Play b(map);
+    MemoryReadStream in(std::move(save));
+    Serializer load(&in, nullptr);
+    b.world->sync(load);
+    return !load.err();
+}
+
+// A save whose angle, place, speed or pitch is no number, or one no tick could go on with (an angle wrapped a turn
+// at a time, a move made in steps), or whose floor damage still to come isn't under 1, is refused rather than played;
+// one a map could give is loaded.
+void testSaveOutOfReach(const std::filesystem::path &) {
+    Play a("map01");
+    a.at(700.25f, 192.75f, 0.6875f);
+    TickInput in;
+    in.look = 0.3125f;
+    in.forward = 1;
+    a.run(1, in);
+    MemoryWriteStream out;
+    Serializer save(nullptr, &out);
+    a.world->sync(save);
+    const std::vector<uint8_t> good = out.data();
+    const Actor &p = a.world->player();
+    const float pitch = a.world->playerState().pitch;
+    CHECK(pitch == 0.3125f);
+    CHECK(loadsChanged(good, p.angle, p.angle));
+    for (const float angle : {1e30f, INFINITY, -INFINITY, NAN})
+        CHECK(!loadsChanged(good, p.angle, angle));
+    CHECK(loadsChanged(good, p.angle, radians(1e6f))); // a map's thing can face so
+    for (const float x : {1e30f, INFINITY, NAN})
+        CHECK(!loadsChanged(good, p.pos.x, x));
+    CHECK(p.vel.x != 0);
+    for (const float speed : {1e30f, NAN})
+        CHECK(!loadsChanged(good, p.vel.x, speed));
+    for (const float look : {NAN, 1.0f})
+        CHECK(!loadsChanged(good, pitch, look));
+
+    Play hurt("map02");
+    hurt.world->killAll(); // so that only the floor hurts
+    hurt.at(256, 960, kNorth);
+    hurt.run(1);
+    const float owed = hurt.world->playerState().floorDamage;
+    CHECK(owed > 0 && owed < 1);
+    MemoryWriteStream hurtOut;
+    Serializer hurtSave(nullptr, &hurtOut);
+    hurt.world->sync(hurtSave);
+    const std::vector<uint8_t> burnt = hurtOut.data();
+    CHECK(loadsChanged(burnt, owed, 0.5f, "map02"));
+    for (const float left : {1.0f, 5.0f, -0.5f, NAN})
+        CHECK(!loadsChanged(burnt, owed, left, "map02"));
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -885,4 +949,5 @@ static const reluva::test::Suite
                {"save textures by name", [](const std::filesystem::path &tmp) { testSaveTexturesByName(tmp); }},
                {"save states by thing", [](const std::filesystem::path &tmp) { testSaveStatesByThing(tmp); }},
                {"damaged saves", [](const std::filesystem::path &tmp) { testDamagedSaves(tmp); }},
+               {"save out of reach", [](const std::filesystem::path &tmp) { testSaveOutOfReach(tmp); }},
            });
