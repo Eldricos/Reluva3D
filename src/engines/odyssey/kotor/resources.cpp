@@ -145,21 +145,23 @@ Error Resources::open(const std::filesystem::path &gameFolder, std::string_view 
     _aliases = Aliases(ini);
     // The program's order (0x5f4c61 to 0x5f4fd1). The Xbox's folders
     // between the first three and the key add nothing (0x5f4d3c), and the
-    // LIVE packs need aliases the PC's ini hasn't (0x5f5070).
-    addFolder("TEMPCLIENT:");
-    addFolder("OVERRIDE:");
-    addFolder("ERRORTEX:");
+    // LIVE packs need aliases the PC's ini hasn't (0x5f5070). It goes on
+    // whatever an add gives; one that's there but unreadable is kept in
+    // problems().
+    (void)addFolder("TEMPCLIENT:");
+    (void)addFolder("OVERRIDE:");
+    (void)addFolder("ERRORTEX:");
     std::string why;
     const Added key = add(ContainerKind::kKey, "HD0:CHITIN", 0, why);
     if (key != Added::kAdded && key != Added::kLoadedAgain)
         return Error::fail("the game's key: " + why);
-    addFolder("RIMS:");
-    addFolder("SERVERVAULT:");
-    addFolder("PORTRAITS:");
+    (void)addFolder("RIMS:");
+    (void)addFolder("SERVERVAULT:");
+    (void)addFolder("PORTRAITS:");
     add(ContainerKind::kERF, "OVERRIDE:textures", 1, why);
-    addFolder("HD0:MOVIES");
-    addFolder("HD0:STREAMWAVES");
-    addFolder("HD0:STREAMMUSIC");
+    (void)addFolder("HD0:MOVIES");
+    (void)addFolder("HD0:STREAMWAVES");
+    (void)addFolder("HD0:STREAMMUSIC");
     if (has("GLOBAL", kRIMType))
         add(ContainerKind::kRIM, "RIMS:GLOBAL", 0, why);
     // A value of 4 or more, or none, takes row 0; below 4 is a signed test,
@@ -400,8 +402,9 @@ Error Resources::loadModule(std::string_view module) {
     bool mod = false;
     if (worked) {
         // MODULES: is a folder only while the MOD or the _s RIM is looked
-        // for (0x4095ec, 0x40979f).
-        addFolder("MODULES:");
+        // for (0x4095ec, 0x40979f). Without it, the module's files aren't
+        // found, which the adds below say.
+        (void)addFolder("MODULES:");
         if (has(m, kMODType)) {
             mod = true;
             worked = added(ContainerKind::kERF, "MODULES:" + m, 2);
@@ -416,7 +419,7 @@ Error Resources::loadModule(std::string_view module) {
     // found. Reluva reads modules/ where the copy came from, in its place.
     bool own = mod;
     if (worked && !mod) {
-        addFolder("MODULES:");
+        (void)addFolder("MODULES:"); // the RIM's add says if it's missing
         if (has(m, kRSVType) || has(m, kRIMType))
             own = worked = added(ContainerKind::kRIM, "MODULES:" + m, 0);
         removeFolder("MODULES:");
