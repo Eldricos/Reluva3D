@@ -10,10 +10,11 @@
 //   reluva-tests keen.engine [--update]
 //
 // Each game is found, imported and its files checked; the data viewer goes
-// through made-up games' data; and a made-up episode 1 is played: the title,
-// the map, a level, a saved game gone back to, the high scores. The others
-// say that they can't be played. Add steps as the engine learns to run its games (see
-// tests/engines/idtech3/engine.cpp), then --update and review the record.
+// through made-up games' data; and made-up episodes 1 and 2 are played: the
+// title, the map, a level, a saved game gone back to, the high scores. The
+// others say that they can't be played. Add steps as the engine learns to run
+// its games (see tests/engines/idtech3/engine.cpp), then --update and review
+// the record.
 
 #include "common/headless_system.h"
 #include "engines/registry.h"
@@ -169,15 +170,16 @@ private:
     bool _left = false;
 };
 
-void playTest(const std::filesystem::path &tmp, const MetaEngine &engine, test::Record &rec) {
-    keen::test::makeEpisode1(tmp / "played");
-    std::filesystem::create_directories(tmp / "saves");
+void playTest(const std::filesystem::path &tmp, int episode, const MetaEngine &engine, test::Record &rec) {
     GameTarget target;
-    target.gameId = "keen1";
+    target.gameId = "keen" + std::to_string(episode);
     target.description = "Keen";
-    target.path = tmp / "played";
-    target.savePath = tmp / "saves";
-    const auto play = [&](const std::string &name, PlayingSystem &system) {
+    target.path = tmp / ("played" + target.gameId);
+    target.savePath = tmp / ("saves" + target.gameId);
+    keen::test::makePlayable(target.path, episode);
+    std::filesystem::create_directories(target.savePath);
+    const auto play = [&](const std::string &part, PlayingSystem &system) {
+        const std::string name = target.gameId + "." + part;
         const Error err = engine.create(system, target)->run();
         rec.add(name + ".ended", err ? "error: " + err.message : std::string("ok"));
         for (const auto &[what, hash] : system.seen)
@@ -232,7 +234,8 @@ void engineTest(const std::filesystem::path &tmp) {
         rec.add(id + ".run", engine->create(system, target)->run().message);
     }
     viewerTest(tmp, rec);
-    playTest(tmp, *engine, rec);
+    for (const int episode : {1, 2})
+        playTest(tmp, episode, *engine, rec);
     rec.check(RELUVA_SOURCE_DIR "/tests/engines/keen/data/engine-record.txt", "keen.engine",
               "tests/engines/keen/engine.cpp");
 }

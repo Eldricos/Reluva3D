@@ -5,6 +5,8 @@
 
 #include "common/bytes.h"
 
+#include <algorithm>
+
 namespace reluva::keen::vorticons {
 
 namespace {
@@ -28,9 +30,15 @@ void eachNumber(Progress &progress, Word word, Long number) {
     number(progress.mapY);
     number(progress.mapViewX);
     number(progress.mapViewY);
+    for (auto &city : progress.cities)
+        word(city);
 }
 
 } // namespace
+
+int Progress::citiesSaved() const {
+    return int(std::ranges::count(cities, true));
+}
 
 std::vector<uint8_t> Progress::save() const {
     std::vector<uint8_t> out;
@@ -42,7 +50,7 @@ std::vector<uint8_t> Progress::save() const {
         word(int16_t(value));
         word(value >> 16);
     });
-    // Nine more that the program never uses.
+    // One more, which none of the programs uses.
     out.resize(kSize);
     return out;
 }

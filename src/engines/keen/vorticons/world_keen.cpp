@@ -359,6 +359,49 @@ void World::pushKeen(Object &o, const Object &other) {
     _console.play(sound::kPushed);
 }
 
+// By which way they overlap less than they came nearer (0x5e7e in episode 2).
+void World::carryKeen(Object &o, const Object &other) {
+    constexpr int kInto = 0x80; // how far he's put into it, so that they meet again
+    const bool below = other.y < o.y;
+    const int across = int16_t(other.x < o.x ? other.box.right - o.box.left : o.box.right - other.box.left) + 1;
+    const int down = int16_t(below ? other.box.bottom - o.box.top : o.box.bottom - other.box.top) + 1;
+    const int nearer = (below ? other.moveY - o.moveY : o.moveY - other.moveY) + 2;
+    o.moveX = 0;
+    o.moveY = 0;
+    if (nearer >= down && other.y > o.y) {
+        o.moveX = other.moveX;
+        o.moveY = int16_t(-down - kInto);
+        if (o.action == Action::kAir) {
+            o.action = Action::kWalk;
+        } else if (o.action == Action::kPogoAir) {
+            o.action = Action::kPogoGround;
+            o.time = 0;
+            o.own = o.speedX;
+            o.speedX = 0;
+        }
+        o.stood = 1;
+        o.speedY = int16_t(other.speedY < 0 ? other.speedY / 2 : other.speedY);
+    } else if (nearer >= down) {
+        o.moveY = int16_t(down);
+        o.speedY = std::max(o.speedY, other.speedY);
+    } else if (other.x > o.x) {
+        o.moveX = int16_t(-across);
+        o.speedX = std::min(o.speedX, other.speedX);
+    } else {
+        o.moveX = int16_t(across);
+        o.speedX = std::max(o.speedX, other.speedX);
+    }
+    moveKeen(o);
+}
+
+void World::moveKeen(Object &o) {
+    stopAtWalls(o);
+    o.x += o.moveX;
+    o.y += o.moveY;
+    setBox(o);
+    scroll();
+}
+
 void World::freezeKeen(Object &o, const Object &other, int ticks) {
     o.action = Action::kFrozen;
     o.speedX = other.speedX;

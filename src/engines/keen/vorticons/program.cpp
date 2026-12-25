@@ -26,16 +26,15 @@ struct Places {
     size_t ending;
     size_t previews;
     size_t data;
+    // In that.
+    size_t randomNumbers;
+    size_t randomAddends;
 };
 
-// In episode 1's data.
-constexpr size_t kRandomNumbers = 0x5159;
-constexpr size_t kRandomAddends = 0x5281;
-
 constexpr std::array<Places, 3> kPlaces = {{
-    {0x18684, 0x130f8, 611, 0x12080, 0, 0, 0, 0, 0, 0x13050},
-    {0x1cd90, 0x17828, 689, 0x11780, 0x12730, 0x15bc0, 0x16ac0, 0x15840, 0x163a0, 0},
-    {0x1f080, 0x198c8, 715, 0x12ac0, 0x13a70, 0x179d0, 0x18bd0, 0x181a0, 0x184e0, 0},
+    {0x18684, 0x130f8, 611, 0x12080, 0, 0, 0, 0, 0, 0x13050, 0x5159, 0x5281},
+    {0x1cd90, 0x17828, 689, 0x11780, 0x12730, 0x15bc0, 0x16ac0, 0x15840, 0x163a0, 0x17780, 0x5135, 0x525d},
+    {0x1f080, 0x198c8, 715, 0x12ac0, 0x13a70, 0x179d0, 0x18bd0, 0x181a0, 0x184e0, 0x19820, 0x5385, 0x54ad},
 }};
 
 } // namespace
@@ -62,12 +61,10 @@ Error Program::load(std::span<const uint8_t> file, int episode) {
     _exitScreen = readDosScreen(image.subspan(places.exitScreen));
     if (places.sounds)
         _sounds = image.subspan(places.sounds);
-    if (places.data) {
-        _data = image.subspan(places.data);
-        std::copy_n(&_data[kRandomNumbers], _randomTables.numbers.size(), _randomTables.numbers.begin());
-        for (size_t i = 0; i < _randomTables.addends.size(); ++i)
-            _randomTables.addends[i] = readLE16(&_data[kRandomAddends + i * 2]);
-    }
+    _data = image.subspan(places.data);
+    std::copy_n(&_data[places.randomNumbers], _randomTables.numbers.size(), _randomTables.numbers.begin());
+    for (size_t i = 0; i < _randomTables.addends.size(); ++i)
+        _randomTables.addends[i] = readLE16(&_data[places.randomAddends + i * 2]);
     return Error::success();
 }
 

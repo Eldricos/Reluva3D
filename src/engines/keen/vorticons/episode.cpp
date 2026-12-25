@@ -5,6 +5,7 @@
 
 #include "engines/keen/vorticons/data.h"
 #include "engines/keen/vorticons/episode1/episode.h"
+#include "engines/keen/vorticons/episode2/episode.h"
 #include "engines/keen/vorticons/game.h"
 #include "engines/keen/vorticons/overworld.h"
 #include "engines/keen/vorticons/saves.h"
@@ -14,8 +15,8 @@
 
 namespace reluva::keen::vorticons {
 
-const Episode &episodeOf(int /*number*/) {
-    return episode1::episode();
+const Episode &episodeOf(int number) {
+    return number == 2 ? episode2::episode() : episode1::episode();
 }
 
 Error check(const Data &data) {

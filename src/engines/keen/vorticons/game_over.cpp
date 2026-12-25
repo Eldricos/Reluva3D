@@ -36,7 +36,8 @@ void enterScore(Game &game, Scores &scores, size_t place, int column, int row) {
     windows.print(program.string(words.enterName));
     windows.show();
     game.console.clearKeys();
-    scores.insert(place, {progress.score, windows.type(Scores::kLongestName), progress.parts});
+    scores.insert(
+        place, {progress.score, windows.type(Scores::kLongestName), progress.parts, int16_t(progress.citiesSaved())});
     saveScores(game, scores);
 }
 

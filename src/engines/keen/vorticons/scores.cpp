@@ -16,6 +16,7 @@ constexpr size_t kNames = 112;
 constexpr size_t kNameSize = Scores::kLongestName + 1;
 // Each part's list, in the order of Progress::parts.
 constexpr std::array<size_t, 4> kParts = {28, 42, 70, 56};
+constexpr size_t kCities = 84;
 
 } // namespace
 
@@ -45,6 +46,7 @@ std::vector<uint8_t> Scores::save() const {
         word(i * 4 + 2, entry.score >> 16);
         for (size_t part = 0; part < kParts.size(); ++part)
             word(kParts[part] + i * 2, entry.parts[part]);
+        word(kCities + i * 2, entry.cities);
         const size_t length = std::min(entry.name.size(), kLongestName);
         std::copy_n(entry.name.begin(), length, out.begin() + ptrdiff_t(kNames + i * kNameSize));
     }
@@ -59,6 +61,7 @@ bool Scores::load(std::span<const uint8_t> file, Scores &out) {
         entry.score = int32_t(readLE32(&file[i * 4]));
         for (size_t part = 0; part < kParts.size(); ++part)
             entry.parts[part] = readLE16(&file[kParts[part] + i * 2]) != 0;
+        entry.cities = int16_t(readLE16(&file[kCities + i * 2]));
         const auto name = file.subspan(kNames + i * kNameSize, kLongestName);
         entry.name.assign(name.begin(), std::ranges::find(name, uint8_t(0)));
     }

@@ -411,8 +411,14 @@ void World::accelerate(Object &o, int change) const {
 
 // (0x2c97)
 unsigned World::move(Object &o) const {
-    o.moveX = int16_t(clampSpeed(int16_t(o.moveX + o.speedX * _ticks), kFurthestMove));
-    o.moveY = int16_t(clampSpeed(int16_t(o.moveY + o.speedY * _ticks), kFurthestMove));
+    o.moveX = int16_t(o.moveX + o.speedX * _ticks);
+    o.moveY = int16_t(o.moveY + o.speedY * _ticks);
+    return stopAtWalls(o);
+}
+
+unsigned World::stopAtWalls(Object &o) const {
+    o.moveX = int16_t(clampSpeed(o.moveX, kFurthestMove));
+    o.moveY = int16_t(clampSpeed(o.moveY, kFurthestMove));
     return moveToWall(o, [&](int x, int y, Side side) {
         const TileInfo &tile = infoAt(x, y);
         return (side == kBottomSide  ? tile.top

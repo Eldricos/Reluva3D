@@ -19,6 +19,11 @@ constexpr int kRight = 4;
 constexpr int kJumpRight = 10;
 constexpr int kJumpLeft = 11;
 constexpr int kDead = 12;
+// A youth's.
+constexpr int kYouthJumpLeft = 3;
+constexpr int kYouthRight = 4;
+constexpr int kYouthJumpRight = 7;
+constexpr int kYouthDead = 8;
 
 } // namespace
 
@@ -62,13 +67,13 @@ void World::actVorticon(Object &o, int16_t first) {
 }
 
 void World::killVorticon(Object &o, int16_t first) {
-    kill(o, int16_t(first + kDead), 6, sound::kVorticonDies);
+    kill(o, int16_t(first + kDead), _rules.laterVorticons ? 2 : 6, sound::kVorticonDies);
 }
 
 void World::vorticonWalk(Object &o, int16_t first) {
     constexpr int kHighestJump = 300;
     o.picture = int16_t((o.speedX > 0 ? first + kRight : first) + (_console.lastStep() >> 4 & 3));
-    if (_random.next() < _ticks * 2) {
+    if (_random.next() < _ticks * 2 && !(_rules.laterVorticons && _console.light() == Light::kDim)) {
         o.speedY = int16_t(-_random.upTo(kHighestJump));
         o.action = Action::kVorticonJump;
     } else if (_random.next() < _ticks * 2) {
@@ -79,7 +84,10 @@ void World::vorticonWalk(Object &o, int16_t first) {
         o.speedX = int16_t(o.speedX < 0 ? -other : other);
     }
     fall(o);
-    turn(o, move(o), kVorticonSpeed);
+    const unsigned sides = move(o);
+    turn(o, sides, kVorticonSpeed);
+    if (_rules.laterVorticons && !(sides & kBottomSide))
+        o.action = Action::kVorticonJump;
 }
 
 void World::vorticonJump(Object &o, int16_t first) {
@@ -104,6 +112,33 @@ void World::vorticonLook(Object &o, int16_t first) {
     }
     fall(o);
     move(o);
+}
+
+// Episode 2's (0x3fcc, 0x404c).
+void World::actYouth(Object &o, int16_t first) {
+    constexpr int kHighestJump = 400;
+    const bool right = o.speedX > 0;
+    const bool jumping = o.action == Action::kYouthJump;
+    if (jumping) {
+        o.picture = int16_t(first + (right ? kYouthJumpRight : kYouthJumpLeft));
+    } else {
+        o.picture = int16_t(first + (right ? kYouthRight : 0) + (_console.lastStep() >> 4 & 3));
+        if (_random.next() < _ticks * 3) {
+            o.speedY = int16_t(-_random.upTo(kHighestJump));
+            o.action = Action::kYouthJump;
+        }
+    }
+    fall(o);
+    const unsigned sides = move(o);
+    if (jumping && (sides & kBottomSide))
+        o.action = Action::kYouthWalk;
+    if (!jumping && !(sides & kBottomSide))
+        o.action = Action::kYouthJump;
+    turn(o, sides, kYouthSpeed);
+}
+
+void World::killYouth(Object &o, int16_t first) {
+    kill(o, int16_t(first + kYouthDead), 2, sound::kVorticonDies);
 }
 
 } // namespace reluva::keen::vorticons

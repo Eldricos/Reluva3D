@@ -48,6 +48,8 @@ struct LevelRules {
 
     /** The creatures that others' shots go through. */
     std::array<Kind, 2> shooters;
+    /** Vorticons don't jump in the dark, but do where the ground ends, and have two pictures as they die, not six. */
+    bool laterVorticons;
 
     /** The exit's door, drawn over Keen as he leaves: its left tile, and the one after it. */
     std::array<uint16_t, 2> doorway;
@@ -152,6 +154,8 @@ protected:
     void killKeen();
     /** Something that moves pushes him along. */
     void pushKeen(Object &o, const Object &other);
+    /** Something holds him up if he's over it, and otherwise is in his way. */
+    void carryKeen(Object &o, const Object &other);
     /** He takes on another's speeds, and can do nothing for so long. */
     void freezeKeen(Object &o, const Object &other, int ticks);
 
@@ -191,6 +195,15 @@ protected:
     static constexpr int kVorticonSpeed = 0x5a;
     static constexpr int kVorticonLook = 8; ///< Where the ones that look are.
     ///@}
+    /**
+     * A youth. Its sprites from `first` on are three running to the left and
+     * one jumping there, as many to the right, and two dying.
+     */
+    ///@{
+    void actYouth(Object &o, int16_t first);
+    void killYouth(Object &o, int16_t first);
+    static constexpr int kYouthSpeed = 0xfa;
+    ///@}
 
     Game &_game;
     Console &_console;
@@ -225,6 +238,8 @@ private:
     void actThing(Thing &thing);
     /** As fall(), by `change` a tick, to no more than `limit` either way. */
     void fallBy(Object &o, int limit, int change) const;
+    /** Cuts its move short at walls, as move() does. */
+    unsigned stopAtWalls(Object &o) const;
     /** Speeds it up along x by `change` a tick, to no more than Keen's fastest. */
     void accelerate(Object &o, int change) const;
 
@@ -243,6 +258,8 @@ private:
     void startShooting(Object &o) const;
     void startPogo(Object &o) const;
     void keepOnMap(Object &o);
+    /** Moves him by his move once more, for something that he touches, and the view with him. */
+    void moveKeen(Object &o);
     bool pogoPressed() const { return _controls.pogo && !_lastControls.pogo; }
 
     void touchTiles();

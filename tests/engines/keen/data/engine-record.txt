@@ -7,7 +7,7 @@ keen1.run: KEEN1.EXE: it isn't from a release Reluva knows
 keen2.import.files: 24
 keen2.detect: Commander Keen 2: The Earth Explodes (unknown release)
 keen2.verify: passes
-keen2.run: This episode can't be played in Reluva yet: it's only recognised and imported.
+keen2.run: KEEN2.EXE: it isn't from a release Reluva knows
 keen3.import.files: 24
 keen3.detect: Commander Keen 3: Keen Must Die! (unknown release)
 keen3.verify: passes
@@ -36,21 +36,39 @@ keen5.viewer: ok
 keen5.viewer.screens: 100 9c54695eae6f77f5
 keen5.viewer.heard: yes
 viewer.missing: KEEN1.EXE is missing
-play.ended: ok
-play.title: 2a8ef593cbb177cd
-play.menu: 2a8ef593cbb177cd
-play.map: a585719fb4fadb05
-play.asked: 5c171e1b9d597235
-play.saved: 6891f3467cf47d15
-play.level: 2bb911d33f559907
-play.done: 82ad66d0e9e48fb5
-play.save.3: Game 3: 0 points, 0 levels done
-resume.ended: ok
-resume.map: a585719fb4fadb05
-resume.status: bfdc06e89b4a5bf5
-resume.asked: 508ff17ba48e19b5
-resume.over: 0cb3d188f1407d65
-resume.scores: 69e1911641fc8ebd
-resume.save.3: Game 3: 0 points, 0 levels done
-missing.ended: error: Saved game 4 can't be read.
-missing.save.3: Game 3: 0 points, 0 levels done
+keen1.play.ended: ok
+keen1.play.title: 2a8ef593cbb177cd
+keen1.play.menu: 2a8ef593cbb177cd
+keen1.play.map: a585719fb4fadb05
+keen1.play.asked: 5c171e1b9d597235
+keen1.play.saved: 6891f3467cf47d15
+keen1.play.level: 2bb911d33f559907
+keen1.play.done: 82ad66d0e9e48fb5
+keen1.play.save.3: Game 3: 0 points, 0 levels done
+keen1.resume.ended: ok
+keen1.resume.map: a585719fb4fadb05
+keen1.resume.status: bfdc06e89b4a5bf5
+keen1.resume.asked: 508ff17ba48e19b5
+keen1.resume.over: 0cb3d188f1407d65
+keen1.resume.scores: 69e1911641fc8ebd
+keen1.resume.save.3: Game 3: 0 points, 0 levels done
+keen1.missing.ended: error: Saved game 4 can't be read.
+keen1.missing.save.3: Game 3: 0 points, 0 levels done
+keen2.play.ended: ok
+keen2.play.title: 2a8ef593cbb177cd
+keen2.play.menu: 2a8ef593cbb177cd
+keen2.play.map: a585719fb4fadb05
+keen2.play.asked: 5c171e1b9d597235
+keen2.play.saved: 6891f3467cf47d15
+keen2.play.level: 8d213f15cfe0bb87
+keen2.play.done: 82ad66d0e9e48fb5
+keen2.play.save.3: Game 3: 0 points, 0 levels done
+keen2.resume.ended: ok
+keen2.resume.map: a585719fb4fadb05
+keen2.resume.status: 36278e4a0de1aa85
+keen2.resume.asked: 508ff17ba48e19b5
+keen2.resume.over: 0cb3d188f1407d65
+keen2.resume.scores: 688821fe2f74519d
+keen2.resume.save.3: Game 3: 0 points, 0 levels done
+keen2.missing.ended: error: Saved game 4 can't be read.
+keen2.missing.save.3: Game 3: 0 points, 0 levels done

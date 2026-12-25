@@ -44,6 +44,7 @@ constexpr LevelRules kRules = {.kinds = kKinds,
                                .thawing = 0x32,
                                .frozenSlowing = 0,
                                .shooters = {Kind::kTank, Kind::kTank},
+                               .laterVorticons = false,
                                .doorway = {tile::kDoorway, tile::kNothing}};
 
 constexpr int kPartPoints = 10000;

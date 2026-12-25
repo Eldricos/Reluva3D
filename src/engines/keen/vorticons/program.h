@@ -40,13 +40,13 @@ public:
     std::span<const uint8_t> exitScreen() const { return _exitScreen; }
     /** Episodes 2 and 3's sounds, and all after them; none in episode 1's, which has a file. */
     std::span<const uint8_t> sounds() const { return _sounds; }
-    /** What its makers of random numbers start from; only episode 1's is known. */
+    /** What its makers of random numbers start from. */
     const Random::Tables &randomTables() const { return _randomTables; }
-    /** A line of episode 1's own words, by where it is among its data; empty if it has none there. */
+    /** A line of its own words, by where it is among its data; empty if it has none there. */
     std::string string(uint16_t address) const { return strings(address, 1); }
     /** So many lines one after another, joined. */
     std::string strings(uint16_t address, int count) const;
-    /** Words of episode 1's data, by where they are. */
+    /** Words of its data, by where they are. */
     std::vector<uint16_t> words(uint16_t address, size_t count) const;
     /** A text of episodes 2 and 3 by its file's name in episode 1 (HELPTEXT); none if it's not one. */
     std::span<const uint8_t> text(const std::string &name) const;

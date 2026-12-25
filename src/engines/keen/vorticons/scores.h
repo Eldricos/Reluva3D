@@ -25,6 +25,7 @@ struct Scores {
         int32_t score = 0;
         std::string name;
         std::array<bool, 4> parts = {}; ///< As Progress has them.
+        int16_t cities = 0;             ///< How many were saved.
     };
     std::array<Entry, kCount> entries;
 
@@ -35,7 +36,7 @@ struct Scores {
 
     /** How many bytes the file is. */
     static constexpr size_t kSize = 204;
-    /** As the original's file has them, with two numbers for each that episode 1 always leaves at 0. */
+    /** As the original's file has them, with a number for each that's always 0. */
     std::vector<uint8_t> save() const;
     /** False if `file` isn't kSize long. */
     static bool load(std::span<const uint8_t> file, Scores &out);

@@ -60,8 +60,8 @@ Bytes makeLevel(int width, const std::vector<uint16_t> &tiles, const std::vector
 /** The same from drawings: each character's code is its tile, but those in `objects` start something in the air. */
 Bytes makeLevel(const std::vector<std::string> &rows, const std::map<char, uint16_t> &objects);
 
-/** Episode 1's whole game as makeVorticons() has it, but with levels, tiles and pictures enough to be played. */
-void makeEpisode1(const std::filesystem::path &dir);
+/** One of episodes 1 to 3's whole games as makeVorticons() has it, but with levels, tiles and pictures enough to play. */
+void makePlayable(const std::filesystem::path &dir, int episode);
 
 /** One of episodes 1 to 3's whole games, or 4 or 5's, in `dir`. */
 ///@{

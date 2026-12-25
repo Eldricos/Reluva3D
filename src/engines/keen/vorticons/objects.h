@@ -28,6 +28,8 @@ enum class Kind : uint8_t {
     kBurst,     ///< A shot that has hit something, in its first step.
     kSpent,     ///< What's left of a shot or a creature, which nothing touches.
     kVorticon,
+    kYouth,    ///< A small Vorticon that runs and jumps.
+    kPlatform, ///< One that carries Keen.
     // Episode 1's.
     kYorp,
     kGarg,
@@ -36,6 +38,11 @@ enum class Kind : uint8_t {
     kChain,  ///< What holds up the stone over the last Vorticon.
     kIceBit,
     kIce,
+    // Episode 2's.
+    kElite, ///< A Vorticon that shoots.
+    kScrub, ///< What walks round everything, and carries Keen.
+    kGuard, ///< The robot that shoots.
+    kSpark, ///< What to shoot so that a city is saved.
 };
 
 /** What an object does at each step. */
@@ -61,6 +68,10 @@ enum class Action : uint8_t {
     kVorticonWalk,
     kVorticonJump,
     kVorticonLook,
+    kYouthWalk,
+    kYouthJump,
+    kPlatformFly,
+    kPlatformWait,
     // Episode 1's.
     kYorpWalk,
     kYorpLook,
@@ -75,6 +86,20 @@ enum class Action : uint8_t {
     kTankShoot,
     kIceFly,
     kIceBitFly,
+    // Episode 2's.
+    kEliteWalk,
+    kEliteJump,
+    kEliteShoot,
+    // The scrub's, by which way it goes: along the ground, up a wall, along a ceiling, down a wall.
+    kScrubLeft,
+    kScrubUp,
+    kScrubRight,
+    kScrubDown,
+    kScrubFall,
+    kGuardWalk,
+    kGuardTurn,
+    kGuardShoot,
+    kSparkFly,
 };
 
 /** What an object does when it touches another. */
@@ -84,6 +109,7 @@ enum class Contact : uint8_t {
     kShot,
     kEnemyShot,
     kVorticon,
+    kYouth,
     // Episode 1's creatures.
     kYorp,
     kGarg,
@@ -91,6 +117,10 @@ enum class Contact : uint8_t {
     kTank,
     kChain,
     kIce,
+    // Episode 2's.
+    kElite,
+    kScrub,
+    kSpark,
 };
 
 /** The sides of an object that met a wall. */
@@ -135,6 +165,8 @@ enum class ThingKind : uint8_t {
     // Episode 1's.
     kIceCannon,
     kStone, ///< The one that falls on the last Vorticon.
+    // Episode 2's.
+    kWeapon, ///< The Vorticons', breaking up.
 };
 
 /** What a thing does at each step. */
@@ -147,6 +179,8 @@ enum class ThingAction : uint8_t {
     // Episode 1's.
     kThrow,
     kDrop,
+    // Episode 2's.
+    kBreakUp,
 };
 
 /** Something of a level that changes its tiles, or comes from one. */
@@ -159,7 +193,8 @@ struct Thing {
     /**
      * A door's tiles: the lowest, the one over it, and the top one of the
      * two that slide. A bridge's direction, the tile it's over and its
-     * length. When a cannon or a stone last did something.
+     * length. When a cannon or a stone last did something. How many steps
+     * the weapon has gone through.
      */
     int16_t own[3] = {};
     ThingAction action = ThingAction::kNothing;

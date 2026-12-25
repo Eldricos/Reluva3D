@@ -6,25 +6,20 @@
 // Whether it all moves as the original does is for the game-files tests, and
 // for tools/keen-re/, which compares the two.
 
-#include "common/headless_system.h"
 #include "common/stream.h"
-#include "engines/keen/vorticons/common_keys.h"
-#include "engines/keen/vorticons/data.h"
 #include "engines/keen/vorticons/art.h"
-#include "engines/keen/vorticons/episode.h"
-#include "engines/keen/vorticons/game.h"
+#include "engines/keen/vorticons/common_keys.h"
 #include "engines/keen/vorticons/movement.h"
 #include "engines/keen/vorticons/overworld.h"
 #include "engines/keen/vorticons/saves.h"
 #include "engines/keen/vorticons/world.h"
 #include "tests/engines/keen/fake_data.h"
+#include "tests/engines/keen/played.h"
 #include "tests/support/test.h"
 #include "tests/support/zip_writer.h"
 
 #include <algorithm>
-#include <deque>
 #include <filesystem>
-#include <functional>
 #include <map>
 #include <memory>
 #include <string>
@@ -36,80 +31,8 @@ using namespace reluva;
 using namespace reluva::keen;
 using namespace reluva::keen::vorticons;
 
-class KeySystem : public HeadlessSystem {
-public:
-    void key(uint32_t key, bool down) {
-        Event event;
-        event.type = down ? EventType::kKeyDown : EventType::kKeyUp;
-        event.key = key;
-        events.push_back(event);
-    }
-    void tap(uint32_t code) {
-        key(code, true);
-        key(code, false);
-    }
-    bool pollEvent(Event &event) override {
-        if (events.empty() || getMillis() < _next)
-            return false;
-        event = events.front();
-        events.pop_front();
-        if (slowly)
-            _next = getMillis() + 100;
-        return true;
-    }
-    // Whatever waits is given an Enter every second.
-    void delayMillis(uint32_t ms) override {
-        HeadlessSystem::delayMillis(ms);
-        if (!answers || getMillis() / 1000 == _answered)
-            return;
-        _answered = getMillis() / 1000;
-        tap(key::kReturn);
-    }
-
-    std::deque<Event> events;
-    bool answers = false;
-    bool slowly = false; // as a person types
-
-private:
-    uint64_t _next = 0;
-    uint64_t _answered = 0;
-};
-
-// The made-up game, with its own keys, and steps of 6 ticks however fast it's run.
-struct Played {
-    explicit Played(const std::filesystem::path &dir, const std::filesystem::path &saves = {},
-                    const std::map<std::string, std::string> &settings = {})
-        : console(system, settings, sounds, [](bool) { return true; }) {
-        if (!std::filesystem::exists(dir / "KEEN1.EXE"))
-            keen::test::makeEpisode1(dir);
-        CHECK(!load(dir, 1, data));
-        CHECK(!check(data));
-        CHECK(!console.start());
-        Random::Tables tables;
-        for (size_t i = 0; i < tables.numbers.size(); ++i)
-            tables.numbers[i] = uint8_t(i * 7);
-        for (size_t i = 0; i < tables.addends.size(); ++i)
-            tables.addends[i] = uint16_t(i * 1000 + 1);
-        game = std::make_unique<Game>(data, console, Random(tables, 0), dir, saves);
-        game->startNew();
-        console.setPace([this] {
-            if (++steps > kMostSteps)
-                throw GameLeft{};
-            if (const auto now = at.find(steps); now != at.end())
-                now->second();
-            return Console::kLeastTicks;
-        });
-    }
-
-    static constexpr int kMostSteps = 600;
-    KeySystem system;
-    std::vector<SoundEffect> sounds;
-    Data data;
-    Console console;
-    std::unique_ptr<Game> game;
-    int steps = 0;
-    std::map<int, std::function<void()>> at; // what happens at a step
-};
+using keen::test::KeySystem;
+using keen::test::Played;
 
 void testRandom() {
     Random::Tables tables;
@@ -245,7 +168,7 @@ void testJump(const std::filesystem::path &tmp) {
 
 // A Yorp pushes; Keen's shot kills it; without shots there are none.
 void testCreatures(const std::filesystem::path &tmp) {
-    keen::test::makeEpisode1(tmp / "game");
+    keen::test::makePlayable(tmp / "game", 1);
     std::vector<std::string> rows(20, "##" + std::string(36, ' ') + "##");
     for (const size_t row : {0, 1, 17, 18, 19})
         rows[row] = std::string(40, '#');
@@ -327,7 +250,7 @@ void testNextLevel(const std::filesystem::path &tmp) {
 
 // From the map into the first level and out of it again.
 void testMap(const std::filesystem::path &tmp) {
-    Played played(tmp / "game", tmp / "saves");
+    Played played(tmp / "game", 1, tmp / "saves");
     Game &game = *played.game;
     CHECK(tileOf(game.progress.mapX) == 12 && tileOf(game.progress.mapY) == 8);
     const std::unique_ptr<Overworld> map = game.episode.map(game);
@@ -352,7 +275,7 @@ void testMap(const std::filesystem::path &tmp) {
 
 void testSaves(const std::filesystem::path &tmp) {
     std::filesystem::create_directories(tmp / "saves");
-    Played played(tmp / "game", tmp / "saves");
+    Played played(tmp / "game", 1, tmp / "saves");
     Game &game = *played.game;
     CHECK(!hasSave(game, '3') && !loadGame(game, '3'));
     game.progress.score = 700;
@@ -380,7 +303,7 @@ void testSaves(const std::filesystem::path &tmp) {
     played.console.setKeyChoice(keys);
     played.console.setSoundOn(false);
     saveControls(game);
-    Played later(tmp / "game", tmp / "saves");
+    Played later(tmp / "game", 1, tmp / "saves");
     loadControls(*later.game);
     CHECK(later.console.keyChoice() == keys && !later.console.soundOn());
 
@@ -402,7 +325,7 @@ void testKeys(const std::filesystem::path &tmp) {
     CHECK(keyCharacter(0x1e) == 'a' && keyCharacter(0x48) == 1 && keyCharacter(0x1d) == 0);
 
     // The jump on another key: the old one is then nobody's, but can be typed with.
-    Played played(tmp / "game", {},
+    Played played(tmp / "game", 1, {},
                   {{"binding.game.jump", "key:Z"}, {"binding.game.shoot", "key:X"}, {"binding.game.status", "key:K"}});
     Console &console = played.console;
     KeySystem &system = played.system;

@@ -75,6 +75,22 @@ constexpr std::array kActions = std::to_array<Address<Action>>({
     {Action::kTankShoot, {0x1fc1, 0, 0}},
     {Action::kIceFly, {0x2192, 0, 0}},
     {Action::kIceBitFly, {0x2151, 0, 0}},
+    {Action::kYouthWalk, {0, 0x3fcc, 0x4311}},
+    {Action::kYouthJump, {0, 0x404c, 0x4391}},
+    {Action::kPlatformFly, {0, 0x467c, 0x4c47}},
+    {Action::kPlatformWait, {0, 0x46bf, 0x4cca}},
+    {Action::kEliteWalk, {0, 0x40ce, 0}},
+    {Action::kEliteJump, {0, 0x423c, 0}},
+    {Action::kEliteShoot, {0, 0x41c2, 0}},
+    {Action::kScrubLeft, {0, 0x42c1, 0}},
+    {Action::kScrubUp, {0, 0x444d, 0}},
+    {Action::kScrubRight, {0, 0x43c9, 0}},
+    {Action::kScrubDown, {0, 0x4345, 0}},
+    {Action::kScrubFall, {0, 0x44d1, 0}},
+    {Action::kGuardWalk, {0, 0x4539, 0}},
+    {Action::kGuardTurn, {0, 0x4647, 0}},
+    {Action::kGuardShoot, {0, 0x45b0, 0}},
+    {Action::kSparkFly, {0, 0x46df, 0}},
 });
 constexpr std::array kContacts = std::to_array<Address<Contact>>({
     {Contact::kNothing, {0x3360, 0x61a2, 0x6a00}},
@@ -88,6 +104,10 @@ constexpr std::array kContacts = std::to_array<Address<Contact>>({
     {Contact::kTank, {0x2045, 0, 0}},
     {Contact::kChain, {0x22bb, 0, 0}},
     {Contact::kIce, {0x22a6, 0, 0}},
+    {Contact::kYouth, {0, 0x4093, 0x43d9}},
+    {Contact::kElite, {0, 0x4283, 0}},
+    {Contact::kScrub, {0, 0x4507, 0}},
+    {Contact::kSpark, {0, 0x4716, 0}},
 });
 constexpr std::array kThingActions = std::to_array<Address<ThingAction>>({
     {ThingAction::kNothing, {0x3360, 0x61a2, 0x6a00}},
@@ -97,6 +117,7 @@ constexpr std::array kThingActions = std::to_array<Address<ThingAction>>({
     {ThingAction::kFlash, {0x4a45, 0x77a9, 0x8048}},
     {ThingAction::kThrow, {0x204a, 0, 0}},
     {ThingAction::kDrop, {0x2369, 0, 0}},
+    {ThingAction::kBreakUp, {0, 0x4860, 0}},
 });
 
 template<typename Table, typename Does>
@@ -327,14 +348,17 @@ private:
     std::string describe(const World &world, const Object &o) const {
         if (o.kind == Kind::kNone)
             return "free";
+        // Episode 2's guard has a function of its own that does nothing.
+        constexpr int kGuardTouched = 0x4677;
+        const int contact =
+            o.kind == Kind::kGuard ? kGuardTouched : addressOf(kContacts, o.contact, _game.data.episode);
         std::ostringstream line;
         line << "kind=" << world.numberOf(o.kind) << " active=" << o.awake << " x=" << o.x << " y=" << o.y
              << " left=" << o.box.left << " top=" << o.box.top << " right=" << o.box.right << " bottom=" << o.box.bottom
              << " move_x=" << o.moveX << " move_y=" << o.moveY << " speed_x=" << o.speedX << " speed_y=" << o.speedY
              << " w36=" << o.hits << " w38=" << o.firstPicture << " picture=" << o.picture << " time=" << o.time
              << " w44=" << o.own << " w46=" << o.next << " w48=" << o.stood
-             << " think=" << hex(addressOf(kActions, o.action, _game.data.episode), 4)
-             << " touch=" << hex(addressOf(kContacts, o.contact, _game.data.episode), 4);
+             << " think=" << hex(addressOf(kActions, o.action, _game.data.episode), 4) << " touch=" << hex(contact, 4);
         return line.str();
     }
 
@@ -372,8 +396,8 @@ private:
 
 int cmdRecord(int argc, char **argv) {
     const std::string gameId = argc < 6 ? "" : argv[3];
-    if (gameId != "keen1") {
-        std::fprintf(stderr, "usage: reluva-tool keen record <game folder> keen1 <keys file> <record> [seed]\n");
+    if (gameId != "keen1" && gameId != "keen2") {
+        std::fprintf(stderr, "usage: reluva-tool keen record <game folder> keen1|keen2 <keys file> <record> [seed]\n");
         return 2;
     }
     const int episode = gameId.back() - '0';
@@ -427,7 +451,7 @@ int cmdRecord(int argc, char **argv) {
 }
 
 const reluva::tool::Commands
-    kCommands("keen", {{"record", "<game folder> keen1 <keys file> <record> [seed]",
+    kCommands("keen", {{"record", "<game folder> keen1|keen2 <keys file> <record> [seed]",
                         "play a level, or from the map on, from a list of keys, and write down each step", cmdRecord}});
 
 } // namespace

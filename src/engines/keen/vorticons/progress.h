@@ -19,7 +19,7 @@ struct Progress {
     static constexpr int kLevels = 16;
     static constexpr int kPointsToLife = 20000;
 
-    std::array<bool, 4> parts = {}; ///< Of Keen's ship, in the order of the tiles that are them.
+    std::array<bool, 4> parts = {}; ///< Of Keen's ship in episode 1, in the order of the tiles that are them.
     bool pogo = false;
     std::array<int16_t, 4> keys = {}; ///< Gone after a level.
     std::array<bool, kLevels> done = {};
@@ -31,6 +31,11 @@ struct Progress {
     int32_t mapY = 0;
     int32_t mapViewX = 0;
     int32_t mapViewY = 0;
+
+    std::array<bool, 8> cities = {}; ///< Those saved in episode 2, in the order of their levels.
+
+    /** How many of them are. */
+    int citiesSaved() const;
 
     /** How many bytes a saved game is. */
     static constexpr size_t kSize = 92;
