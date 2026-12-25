@@ -49,6 +49,25 @@ Place n of `SAVEGAME.DAT` is the 260 bytes at 260 (n - 1):
 
 The joins take 240 bytes at most, for four to every place.
 
+The case's 16 bytes *(confirmed)*, as [a case](../systems/case.md) goes in
+the original's memory:
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 1 | the hours left |
+| 1 | 1 | the thief, from 1 to 16 |
+| 2 | 1 | how many moves the thief makes |
+| 3 | 1 | how many they've made |
+| 4 | 1 | whom there's a warrant for, from 1; 0 for nobody |
+| 5 | 1 | which of the place's treasures was stolen, from 1 |
+| 6 | 2 | the year of the last trip |
+| 8 | 1 | nothing |
+| 9 | 5 | the evidence entered: sex, hair, eyes, artist and author, each from 1, or 0 |
+| 14 | 2 | which of the four traits have been told, a bit for each |
+
+The four places are where the agent is, where the theft was, where the thief
+is, and where they were before that.
+
 ## Behaviour
 
 The roster and the Hall of Fame are read at 0349:05e7 and both written at
@@ -81,7 +100,5 @@ copied from the original to Reluva or back.
   by this page were read by the original as they were meant. The rest is
   against one played copy's files: its one saved case has 48 places with
   three or four joins each, every one a place that exists.
-
-## Open questions
-
-- The 16 bytes of a case, and which places the four are.
+- **The bytes of a case** were read in the memory of the original as it was
+  played, not in a file it wrote.

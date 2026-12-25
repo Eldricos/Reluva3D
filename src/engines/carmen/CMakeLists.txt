@@ -22,9 +22,11 @@ reluva_add_engine(carmen
         formats/text.cpp
         game/agency.cpp
         game/animate.cpp
+        game/case.cpp
         game/chronoskimmer.cpp
         game/game.cpp
         game/lift.cpp
+        game/places.cpp
         game/rooms.cpp
         game/roster.cpp
         game/screen.cpp
@@ -65,6 +67,7 @@ set(tests ${PROJECT_SOURCE_DIR}/tests/engines/carmen)
 reluva_add_engine_tests(carmen
     SOURCES
         ${tests}/unit/agents.cpp
+        ${tests}/unit/cases.cpp
         ${tests}/unit/controls.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/drawing.cpp
@@ -80,9 +83,9 @@ reluva_add_engine_tests(carmen
         ${tests}/unit/windows.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.agents unit.controls unit.detection unit.drawing unit.pages
-        unit.pictures unit.playing unit.program unit.resources unit.rooms
-        unit.screen unit.sounds unit.tunes unit.windows
+        unit.agents unit.cases unit.controls unit.detection unit.drawing
+        unit.pages unit.pictures unit.playing unit.program unit.resources
+        unit.rooms unit.screen unit.sounds unit.tunes unit.windows
         engine)
 
 # Its engine test with the game's own files (docs/engines/carmen/TESTING.md).

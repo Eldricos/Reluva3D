@@ -117,6 +117,7 @@ played, as the game gives it one of four speeds
 | [systems/lift.md](systems/lift.md) | The hall and the lift |
 | [systems/building.md](systems/building.md) | The rooms: Personnel, the desks, the roster, the Lab, the Lounge and the Hall of Fame |
 | [systems/chronoskimmer.md](systems/chronoskimmer.md) | The Chronoskimmer, as it opens |
+| [systems/case.md](systems/case.md) | A case's rules: the joins between the places, the trail, clues, evidence, hours |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
 | [TESTING.md](TESTING.md) | The tests, and what to check by hand |

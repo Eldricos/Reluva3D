@@ -44,9 +44,15 @@ folder.
   segment in order loses its place where there's data between the
   functions, so a function is best disassembled from its own start.
 - **The original** was run in DOSBox 0.74, as a VGA computer: from the
-  title, through signing up an agent, to the first trip and the first
-  clues of a case. The arrest, the promotions and the ending haven't been
-  seen yet.
+  title, through signing up an agent, to cases won and lost in every way.
+  The promotions and the ending haven't been seen yet.
+- **The rules of a case** were read from the code a function at a time,
+  each written out as short steps with the library's functions by name.
+  Then the original was played by a script, which read its memory in DOSBox
+  after each press: the [case](formats/saves.md#a-saved-case), the four
+  places, and the random number. Reluva was given the same random number
+  and the same presses, and compared at each. A number drawn too often, too
+  seldom or out of turn shows at once, as all that follow differ.
 - **The screens** were photographed there, in files that keep the 256
   colours' own numbers and their palette. Each was looked for among every
   screen Reluva showed when it was played the same way, by comparing
@@ -56,7 +62,8 @@ folder.
   of what's written to the FM chip. For the log each tune was put in the
   place of the title's, in a copy of the files.
 - **The title's stars** gave the seed of the original's run: of the 65,536
-  there can be, one strews them where the photographs have them.
+  there can be, one strews them where the photographs have them, once
+  100 numbers are drawn that are for the joins between the places.
 
 ### The program's modules
 
@@ -67,11 +74,11 @@ code)*.
 | Segment | Bytes | What it does |
 |---|---|---|
 | 0000 | 5,728 | Starting, the display and sound (13a6), the main loop |
-| 0166 | 6,480 | The end of a case and promotions (07f7), clues (150b, 17b6), the encyclopedia question (185a) |
-| 02fb | 512 | The case's thief: the pronouns and the name (0046), the portrait (00a0) |
+| 0166 | 6,480 | Searching (000a), the end of a case (04f7), promotions (07f7), the Capture Robot (0b17, 104e), clues and warnings (12fb), taking turns (17ea), the encyclopedia question (185a) |
+| 02fb | 512 | The case's thief (0008): the pronouns and the name (0046), the dossier (0099), and the trail (01a0) |
 | 031b | 736 | The places, and the joins between them (0004, 0096) |
 | 0349 | 4,016 | The roster and the Hall of Fame (read 05e7, written 04fa), saved cases (read 068b, written 07cb) |
-| 0444, 0560 | 14,512 | Acme's building, the Chronoskimmer and its screens |
+| 0444, 0560 | 14,512 | Acme's building; the Chronoskimmer (0560:0000), the start of a case (11c4), a trip (166a), the dossiers (1a5c), the evidence computer (1b03) |
 | 07cf | 1,328 | Personnel |
 | 0822 | 848 | Texts written out (000c) and loaded (00a4) |
 | 0857 | 45,920 | The library, for five displays: resource files (b052, b1aa), pictures (ab63) and sets of them (1d4a), choosing a string (0480), random numbers (0370), words on the command line (2eb9), windows and input |

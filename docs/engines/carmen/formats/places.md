@@ -1,6 +1,6 @@
 # Carmen Sandiego: the places (`COUNTRY.DAT`)
 
-> **Status:** partial · **Code:** `src/engines/carmen/formats/place.cpp` · **Checked on:** version 1.1, all 48 places · **Confidence:** confirmed unless marked
+> **Status:** decoded · **Code:** `src/engines/carmen/formats/place.cpp` · **Checked on:** version 1.1, all 48 places · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -31,8 +31,8 @@ nine resources from 1000 + 100 p:
 | + 3 | a small picture, of the object + 8 names last |
 | + 4 | [text](text.md): three descriptions of the place |
 | + 5 | text: three treasures that can be stolen there |
-| + 6 | text: nine clues |
-| + 7 | text: nine more clues |
+| + 6 | text: nine clues, a witness's |
+| + 7 | text: nine more, an informant's |
 | + 8 | text: the nine objects that point to the place |
 
 A treasure and a clue start with four digits, a year in the place's era,
@@ -51,10 +51,12 @@ The last text counts nine strings but has 12:
 
 - As it starts, the program loads every place's + 0 into a ring of records
   of 36 bytes, in the order of their ids (031b:0004) *(from the code)*.
-- For each case it joins the places up at random, each to four others at
-  most, passing over pairs already a few joins apart (031b:0096) *(from the
-  code)*. Travel follows the joins *(inferred)*, and a saved case keeps them
+- It then [joins the places up](../systems/case.md#which-places-are-joined)
+  at random. Travel follows the joins, and a saved case keeps them
   ([saves.md](saves.md#a-saved-case)).
+- Which clues, objects and treasure a case has is
+  [drawn as it goes](../systems/case.md#what-there-is-to-find-out). The two
+  hints come with the object in the picture.
 
 ## In Reluva
 
@@ -69,8 +71,3 @@ page shows each whole.
 - **How it was checked:** `reluva-tool carmen check` reads all 48 places:
   every one has the nine resources, with the counts above. The pictures of
   all 48 were looked at, the small ones beside the names of their objects.
-
-## Open questions
-
-- When the first set of clues is used and when the second, and who gives
-  each.
