@@ -42,6 +42,7 @@ constexpr const char *kCluemdAccuses = "|knows: ";
 constexpr const char *kCluemdSaid = "|remarks \"";
 constexpr const char *kCluemdCongratulations = "[0][|Well done|";
 constexpr const char *kCluemdSolved = "|It is indeed.][Ok]";
+constexpr const char *kCluemdPrintGame = "[0][|On paper ?|][Yes|No]";
 inline std::string cluemdMessage(int i) {
     switch (i) {
     case 1:
@@ -86,6 +87,8 @@ inline std::string cluemdMessage(int i) {
         return kCluemdCongratulations;
     case 38:
         return kCluemdSolved;
+    case 39:
+        return kCluemdPrintGame;
     case 40:
         return kCluemdSaid;
     default:

@@ -105,11 +105,8 @@ std::vector<SavedGameInfo> describeSavedGames(const stdfs::path &dir, const stdf
         if (loadSavedGame(folder, name, program.board, game))
             continue;
         std::string label = name + ": choosing the players";
-        if (game.match) {
-            const Player &player = game.players[size_t(game.match->current)];
-            label = name + ": " + program.text.suspects[size_t(game.match->current)] +
-                    (player.name.empty() ? "" : " (" + player.name + ")") + " to move";
-        }
+        if (game.match)
+            label = name + ": " + nameOf(program.text, *game.match, game.match->current) + " to move";
         out.push_back({name, label, writtenAt(*fs::findFile(folder, name))});
     }
     return out;

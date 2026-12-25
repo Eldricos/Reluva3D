@@ -3,11 +3,13 @@
 
 // reluva-tool cluemd saved: what a saved game holds, the original's or
 // Reluva's (docs/engines/cluemd/formats/saves.md), and whether Reluva would
-// write the same.
+// write the same. And reluva-tool cluemd printed, for
+// tools/cluemd-re/emu/prints.py to compare with the original.
 
 #include "common/stream.h"
 #include "devtools/tool.h"
 #include "engines/cluemd/game/game_data.h"
+#include "engines/cluemd/game/printing.h"
 #include "engines/cluemd/game/saved_game.h"
 
 #include <algorithm>
@@ -63,26 +65,26 @@ void printMatch(const Match &match, const Computers::Knowledge &known) {
     }
 }
 
+// Reads the game's program and a saved game; false, having said why, if it can't.
+bool load(const char *folder, const char *file, ProgramData &program, std::vector<uint8_t> &bytes, SavedGame &game) {
+    Error err = loadProgramData(folder, program);
+    if (!err)
+        err = readFile(file, bytes) ? readSavedGame(bytes, program.board, game) : Error::fail("can't be read");
+    if (err)
+        std::fprintf(stderr, "%s: %s\n", file, err.message.c_str());
+    return !err;
+}
+
 int cmdSaved(int argc, char **argv) {
     if (argc != 4) {
         std::fprintf(stderr, "usage: reluva-tool cluemd saved <game folder> <saved game>\n");
         return 2;
     }
     ProgramData program;
-    if (const Error err = loadProgramData(argv[2], program)) {
-        std::fprintf(stderr, "%s\n", err.message.c_str());
-        return 1;
-    }
     std::vector<uint8_t> bytes;
     SavedGame game;
-    if (!readFile(argv[3], bytes)) {
-        std::fprintf(stderr, "%s can't be read\n", argv[3]);
+    if (!load(argv[2], argv[3], program, bytes, game))
         return 1;
-    }
-    if (const Error err = readSavedGame(bytes, program.board, game)) {
-        std::fprintf(stderr, "%s: %s\n", argv[3], err.message.c_str());
-        return 1;
-    }
     std::printf("comments %s, fast %s\n", game.comments ? "on" : "off", game.fast ? "on" : "off");
     for (size_t i = 0; i < game.players.size(); ++i)
         if (game.players[i].kind != PlayerKind::kNeutral)
@@ -108,7 +110,27 @@ int cmdSaved(int argc, char **argv) {
     return 0;
 }
 
+int cmdPrinted(int argc, char **argv) {
+    const std::string what = argc == 5 ? argv[3] : "";
+    if (what != "notes" && what != "game") {
+        std::fprintf(stderr, "usage: reluva-tool cluemd printed <game folder> notes|game <saved game>\n");
+        return 2;
+    }
+    ProgramData program;
+    std::vector<uint8_t> bytes;
+    SavedGame game;
+    if (!load(argv[2], argv[4], program, bytes, game))
+        return 1;
+    if (what == "notes")
+        std::fputs(printedNotes(program.text).c_str(), stdout);
+    else if (game.match)
+        std::fputs(printedGame(program.text, *game.match).c_str(), stdout);
+    return 0;
+}
+
 const Commands kCommands("cluemd", {{"saved", "<game folder> <saved game>",
-                                     "what a saved game holds, and whether Reluva would write the same", cmdSaved}});
+                                     "what a saved game holds, and whether Reluva would write the same", cmdSaved},
+                                    {"printed", "<game folder> notes|game <saved game>",
+                                     "what Print Note or Print Game writes, in a saved game", cmdPrinted}});
 
 } // namespace

@@ -34,9 +34,9 @@ which this doesn't run.
 - A game can be saved and gone on with, from the File menu or by *Continue
   Game* in the launcher. The original can load Reluva's saved games, and
   Reluva its ([saves.md](formats/saves.md)).
-- Printing isn't done yet: the game says so when it's chosen. There's no
-  sound yet either. What comes next:
-  [PLAN.md](PLAN.md).
+- *Print Note* and *Print Game* write text files
+  ([printing.md](systems/printing.md)).
+- There's no sound yet. What comes next: [PLAN.md](PLAN.md).
 
 ## Using it
 
@@ -56,6 +56,8 @@ installed to (`\CLUE`), or the floppies' files copied into one folder.
 - **To save:** File → Save Game. Click the name to type another, so as to
   have more than one. One from the original, copied into the game's folder
   under Reluva's saved games, is listed with the rest.
+- **To print:** Options → Print Note, or Print Game. The files are in `printed`,
+  in the folder that *Open Save Folder* opens.
 - **Random Numbers,** in the game's options: Reluva's own, or the original's,
   which give the same few games again and again.
 - **Computer Players' Levels,** there too: *Comp 1* to *3* play all alike, as in
@@ -79,6 +81,7 @@ installed to (`\CLUE`), or the floppies' files copied into one folder.
 | [systems/interface.md](systems/interface.md) | The opening, the menus, the alerts and the choice of players |
 | [systems/playing.md](systems/playing.md) | The rules, the turns and their screens |
 | [systems/computers.md](systems/computers.md) | The computer players: what they work out, and what they do |
+| [systems/printing.md](systems/printing.md) | What *Print Note* and *Print Game* print |
 | [research/](research/README.md) | Working notes: the programs, by address |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |

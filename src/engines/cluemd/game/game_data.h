@@ -77,9 +77,17 @@ enum class Message : uint8_t {
     kInThe = 26,           ///< and the room's after this,
     kWithThe = 27,         ///< and the weapon's after this.
     kAccuses = 28,         ///< As kSuggests.
+    kPrintedSuspects = 29, ///< The first line of the notes on paper; then come two more of them.
+    kPrintedWeapons = 30,
+    kPrintedRooms = 31,
+    kSuggestor = 33, ///< Over the columns of a game on paper, as the next two.
+    kSuggested = 34,
+    kPassedCards = 35,
+    kAccused = 36,         ///< On paper, instead of what's suggested.
     kCongratulations = 37, ///< Comes before a player's name.
     kSolved = 38,          ///< Follows it.
-    kSaid = 40,            ///< Follows a player's name; then comes what they said.
+    kPrintGame = 39,
+    kSaid = 40, ///< Follows a player's name; then comes what they said.
 };
 constexpr size_t kMessages = 45;
 /** The message; loadGame has made sure there is one. */

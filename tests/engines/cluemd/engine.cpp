@@ -86,7 +86,8 @@ void engineTest(const std::filesystem::path &tmp) {
     accuse(0, 0, 0);
     steps.insert(steps.end(), {shows("It is not."), tap(key::kReturn), click(124, 84)});
     accuse(3, 10, 0);
-    steps.insert(steps.end(), {pause(4), shows("Well done"), shows("suspect 2"), tap(key::kReturn),
+    steps.insert(steps.end(), {pause(4), shows("Well done"), shows("suspect 2"), tap(key::kReturn), shows("On paper ?"),
+                               tap(key::kReturn), shows("printed/Game.txt"), tap(key::kReturn),
                                shows(test::kCluemdStart), test::leave()});
     target.settings = {{"random_numbers", "original"}, {"seed", "7"}};
     play("game", std::move(steps));

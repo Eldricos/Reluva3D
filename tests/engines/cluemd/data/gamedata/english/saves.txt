@@ -4,6 +4,7 @@ CLUEGAME.CLU: 00508ddfcd8591da
 saved.CLU: 40fe49848c74cd90
 CLUEGAME.TWO: 91ffbd0accbf191b
 saved.TWO: 8ca65926982d623b
+notes: 8c962e5fc2fc5a49
 resume: ac1733635417c046
 save.png: b860fafe6c6d6611
 saved.png: 0a61c9bde9b394e5

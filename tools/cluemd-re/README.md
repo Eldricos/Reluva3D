@@ -32,5 +32,6 @@ repository.
 | `random_numbers.py EGACLUE.EXE` | The game's random numbers against the rule in [program.md](../../docs/engines/cluemd/research/program.md#the-random-numbers), and how soon they repeat. |
 | `deal.py EGACLUE.EXE SEED SUSPECT...` | The deal by the game's own code, for a seed and the suspects who play. With `path/to/reluva-tool` instead of those, 200 deals compared with Reluva's. |
 | `computers.py EGACLUE.EXE SEED KINDS [OPTION...]` | A whole game between computer players by the game's own code: every alert, with the state of the game. With `path/to/reluva-tool FIRST LAST` instead of those, four games for each seed from FIRST to LAST compared with Reluva's. |
+| `prints.py EGACLUE.EXE notes\|game SAVED-GAME` | What *Print Note* or *Print Game* sends to the printer, for a saved game. With `path/to/reluva-tool SAVED-GAME...` instead of those, both compared with what Reluva writes. |
 
 Addresses are `segment:offset` in the unpacked program, from its first byte.

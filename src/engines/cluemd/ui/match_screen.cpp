@@ -44,6 +44,7 @@ MatchScreen::MatchScreen(Desk &desk, Match &match, Chance &chance, Levels levels
 MatchScreen::~MatchScreen() {
     _desk.setPlay(nullptr);
     _desk.setState(nullptr);
+    _desk.keepLast(_match);
 }
 
 Outcome MatchScreen::run() {
@@ -324,13 +325,15 @@ bool MatchScreen::stopsBehind() {
 
 void MatchScreen::solved() {
     showMurder(_desk, _match.solution());
-    if (computersTurn())
-        return;
-    _view.showDice = false;
-    _view.showSuggest = false;
-    _view.draw();
-    ask(_desk.stage(), message(_text, Message::kCongratulations) + nameOf(_text, _match, _match.current) +
-                           message(_text, Message::kSolved));
+    if (!computersTurn()) {
+        _view.showDice = false;
+        _view.showSuggest = false;
+        _view.draw();
+        ask(_desk.stage(), message(_text, Message::kCongratulations) + nameOf(_text, _match, _match.current) +
+                               message(_text, Message::kSolved));
+    }
+    if (ask(_desk.stage(), message(_text, Message::kPrintGame)) == 1)
+        _desk.printGame();
 }
 
 // Chooses their way (06f5:2672), which the dice count down.

@@ -15,9 +15,6 @@
 
 namespace reluva::cluemd {
 
-/** A suspect as the game names them: with the name of who plays them, if they typed one. */
-std::string nameOf(const GameText &text, const Match &match, int who);
-
 /** Asks for a suspect and a weapon, to suggest for the room `theory` has. */
 Outcome chooseSuggestion(Desk &desk, Theory &theory);
 /** Asks for a suspect, a room and a weapon, to accuse. */

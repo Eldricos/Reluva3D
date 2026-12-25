@@ -16,6 +16,7 @@ reluva_add_engine(cluemd
         game/game.cpp
         game/game_data.cpp
         game/match.cpp
+        game/printing.cpp
         game/save_files.cpp
         game/saved_game.cpp
         game/walk.cpp
@@ -64,14 +65,15 @@ reluva_add_engine_tests(cluemd
         ${tests}/unit/detection.cpp
         ${tests}/unit/match.cpp
         ${tests}/unit/pictures.cpp
+        ${tests}/unit/printing.cpp
         ${tests}/unit/program_data.cpp
         ${tests}/unit/saves.cpp
         ${tests}/unit/screens.cpp
         ${tests}/unit/turns.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.canvas unit.computers unit.detection unit.match unit.pictures unit.program_data unit.saves
-        unit.screens unit.turns engine)
+        unit.canvas unit.computers unit.detection unit.match unit.pictures unit.printing
+        unit.program_data unit.saves unit.screens unit.turns engine)
 
 # Its engine test with the game's own files (docs/engines/cluemd/TESTING.md).
 reluva_add_gamedata_test(cluemd

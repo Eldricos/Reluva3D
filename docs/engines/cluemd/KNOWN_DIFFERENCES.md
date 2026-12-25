@@ -16,6 +16,8 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 | From one screen to another | Each is drawn piece by piece in the dark | It's shown whole, at once | Only the time it took to draw |
 | The history of a game | 100 things said, then it asks to print them or start again | As many as there are | There's no paper to run out of |
 | Saving and loading | The box shows a drive and its folders, to save anywhere | It shows the saved games there are, all in one folder that the launcher knows. Names that DOS wouldn't allow aren't taken | *Continue Game* and the launcher's copies of saved games need one place |
+| Printing the notes and the game | Goes to a printer at the first printer port, in pages | Writes text files, and says where ([printing.md](systems/printing.md)) | Today's computers have no such port |
+| Printing with nothing said | Nothing happens | An alert says so | It would look as if it didn't work |
 | Damaged saved games | Loaded as they are | Refused | They could be anything |
 | Controls | The mouse, and the keyboard for names and alerts. `DRVKEY.EXE` and `DRVJOY.EXE` stand in for a mouse | The pointer, its button, Escape and Enter can be bound to any key, button or controller | Reluva's launcher offers it for every game |
 
@@ -25,6 +27,7 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 |---|---|---|
 | Stopping behind somebody | Asks about it even with a way still chosen after snooping, and then ignores a Yes *(from the code)* | Asks only once the way is walked, when Yes means something |
 | The same question's name | Has a space too many: `(Name )` *(from the code)* | `(Name)`, as everywhere else |
+| The game on paper | Loses a letter of a name now and then | Loses none |
 | Loading a game saved while it asks whether to suggest | The panel is there, but does nothing | It asks again |
 | Loading one saved at *Next Player* | The panel has to be pressed twice | Once |
 | Loading one saved by a player who accused wrongly | Hangs | Goes on with the next player |
@@ -32,9 +35,6 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## Not yet as the original
 
-- **Printing**, in the menus, says that Reluva can't do it yet
-  ([PLAN.md](PLAN.md)). After the ending, the original asks whether to print the game;
-  Reluva doesn't yet.
 - **The bell,** the only sound the game makes, isn't there yet. So *Sounds*
   does nothing.
 - **The picture's shape.** A monitor of the time stretched the 320 by 200

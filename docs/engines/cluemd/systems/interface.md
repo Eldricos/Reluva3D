@@ -66,7 +66,7 @@ What each does, from 00a4:0162:
 | File | New Game | Asks, then goes back to the choice of players, who keep their kinds and names |
 | | Save Game, Load Game | [saves.md](../formats/saves.md) |
 | | Quit | Asks, then ends the game |
-| Options | Print Note, Print Game | Print the player's notes, or the game's history *(from the code)* |
+| Options | Print Note, Print Game | Print a sheet for notes, or the game's history: [printing.md](printing.md) |
 | | Comments, Sounds, Fast Game | Change their tick. *Comments* is for [what the computer players say](computers.md#comments). *Fast Game* leaves out the walks into rooms, and most of the flashing |
 | | Pointer | Changes the pointer's shape |
 | Play | Accuse, Show Notes, Show Cards, Auto Reply | For a player's turn ([playing.md](playing.md#accusing)) |

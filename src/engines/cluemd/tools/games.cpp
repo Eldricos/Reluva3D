@@ -97,6 +97,8 @@ bool playOne(const GameData &data, const Rules &rules, Chance &chance, Match &ma
     desk.menus().setTicked(cluemd::Command::kComments, rules.comments);
     MatchScreen screen(desk, match, chance, rules.levels);
     stage.answerAlerts = [&](std::string_view written) {
+        if (written == message(data.program.text, Message::kPrintGame)) // it's over
+            return 2;
         if (alerts > 0)
             hear(written, screen.computers());
         system.stop = --alerts <= 0;

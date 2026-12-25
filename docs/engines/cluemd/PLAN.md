@@ -72,7 +72,8 @@ commit or more on `engine/cluemd-new-engine`.
    - Saved games, the original's layout byte for byte, and *Continue Game*
      (done, [saves.md](formats/saves.md)).
    - *Print Note* and *Print Game* write a text file, as today's computers
-     have no printer port. The game's end asks about it too.
+     have no printer port. The game's end asks about it too (done,
+     [printing.md](systems/printing.md)).
    - The bell, and *Sounds*; the CGA look, and the picture as tall
      as a monitor of the time showed it.
 7. **The launcher, and a playthrough.**

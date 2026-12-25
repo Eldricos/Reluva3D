@@ -65,8 +65,9 @@ endif()
 if(STEP STREQUAL "game")
     set(record "release: ${release}\n")
     set(dir "${OUTPUT}/game")
+    file(REMOVE_RECURSE "${dir}")
     set(steps
-        set:random_numbers=original set:seed=7
+        "saves:${dir}/saves" set:random_numbers=original set:seed=7
         key:enter key:enter key:enter key:enter wait:500 click:30,75 click:90,75 click:150,75
         click:150,83 type:Akn key:enter click:160,100 shot:begins key:enter wait:200 shot:rolling wait:4000 shot:thrown
         click:156,76 click:156,68 click:164,68 click:172,68 click:180,68 click:188,68 click:188,36 shot:way
@@ -82,13 +83,15 @@ if(STEP STREQUAL "game")
         click:230,4 click:230,28 click:300,100 shot:notes click:220,140
         click:230,4 click:230,36 press:36,44 shot:own-cards release: click:160,92 click:292,40
         key:enter wait:4000 click:230,4 click:230,20 key:enter click:228,44 click:228,148 click:36,44
-        wait:2000 shot:murderer wait:2600 shot:murder wait:1500 shot:solved key:enter shot:again)
+        wait:2000 shot:murderer wait:2600 shot:murder wait:3500 shot:solved key:enter shot:print
+        key:enter shot:printed key:enter shot:again)
     record_run(game "" cluemd play "${game_dir}" "${dir}" ${steps})
     foreach(shot begins rolling thrown way walking entering room suggest-suspect suggest-weapon answers answer
             suggested your-turn called menu accuse accuse-room accuse-weapon wrong snoop-player snoop-card trail
-            notes own-cards murderer murder solved again)
+            notes own-cards murderer murder solved print printed again)
         record_file(${shot}.png "${dir}/${shot}.png")
     endforeach()
+    record_file(Game.txt "${dir}/saves/printed/Game.txt")
 endif()
 
 # The game above saved on the way, and gone on with after the program is
@@ -110,6 +113,7 @@ if(STEP STREQUAL "saves")
         record_file(CLUEGAME.${save} "${dir}/games/CLUEGAME.${save}")
         record_run(saved.${save} "^turn" cluemd saved "${game_dir}" "${dir}/games/CLUEGAME.${save}")
     endforeach()
+    record_run(notes "" cluemd printed "${game_dir}" notes "${dir}/games/CLUEGAME.TWO")
     record_run(resume "" cluemd play "${game_dir}" "${dir}" "saves:${dir}/games" resume:CLUEGAME.CLU
         wait:500 shot:offered click:292,168 shot:suggest click:90,3 click:90,36 shot:load click:120,116 click:120,108
         shot:chosen click:120,132 shot:next click:292,40 shot:your-turn)

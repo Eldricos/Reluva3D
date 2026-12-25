@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -45,13 +46,15 @@ public:
     /** Shows the screen for so many milliseconds, with the menus working. */
     Outcome hold(uint64_t ms);
 
-    /** Says that Reluva can't do what was asked for yet. */
-    void sayNotYet();
-
     /** What does the commands of the Play menu, in a game; none before it. */
     void setPlay(std::function<Outcome(Command)> play) { _play = std::move(play); }
     /** What fills in the game to be saved, but for what's ticked in the menus. */
     void setState(std::function<void(SavedGame &)> state) { _state = std::move(state); }
+
+    /** Writes the history of the game, or of the last one if none is on, as a text file, and says where. */
+    void printGame();
+    /** Keeps a match that's over, or left, for printing. */
+    void keepLast(Match match) { _last = std::move(match); }
 
     /** Loads a saved game, with what it had ticked: kLoaded comes of it if a menu asked. */
     Error load(const std::string &name);
@@ -65,6 +68,7 @@ private:
     Outcome showAbout();
     void askToSave();
     Outcome askToLoad();
+    void print(const std::string &name, const std::string &text);
 
     Stage &_stage;
     const GameData &_data;
@@ -74,6 +78,7 @@ private:
     std::filesystem::path _saves;
     std::string _saveName = kFirstSaveName;
     SavedGame _loaded;
+    std::optional<Match> _last;
 };
 
 } // namespace reluva::cluemd

@@ -3,6 +3,7 @@
 
 #include "engines/cluemd/ui/desk.h"
 
+#include "engines/cluemd/game/printing.h"
 #include "engines/cluemd/ui/save_dialog.h"
 
 #include <string>
@@ -80,17 +81,33 @@ Outcome Desk::choose(Command command) {
     case Command::kShowCards:
     case Command::kAutoReply:
         return _play ? _play(command) : Outcome::kGoOn;
-    case Command::kNone:
+    case Command::kPrintNote:
+        print("Notes", printedNotes(text));
         break;
-    default:
-        sayNotYet();
+    case Command::kPrintGame:
+        printGame();
+        break;
+    case Command::kNone:
         break;
     }
     return Outcome::kGoOn;
 }
 
-void Desk::sayNotYet() {
-    ask(_stage, "[0][|Reluva can't do this yet.][Ok]");
+void Desk::printGame() {
+    SavedGame game;
+    if (_state)
+        _state(game);
+    const std::optional<Match> &match = game.match ? game.match : _last;
+    const std::string text = match ? printedGame(_data.program.text, *match) : "";
+    if (text.empty())
+        ask(_stage, "[0][|Nothing has been|suggested yet.][Ok]");
+    else
+        print("Game", text);
+}
+
+void Desk::print(const std::string &name, const std::string &text) {
+    const std::string file = storePrinted(_saves, name, text);
+    ask(_stage, file.empty() ? "[0][|It couldn't be written.][Ok]" : "[0][|It's in the save folder:|" + file + "][Ok]");
 }
 
 Error Desk::load(const std::string &name) {

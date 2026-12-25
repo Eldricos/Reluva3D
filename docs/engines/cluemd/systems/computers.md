@@ -204,7 +204,7 @@ alerts.
     clicks and keys: 105 screens of 7 games, three of them with a person, who
     suggested, chose what to reply, and was snooped at. 99 are the same on
     every pixel, and 2 but for a pointer that DOSBox put a pixel off. The other
-    4 are the question about printing, which Reluva doesn't ask yet.
+    4 are the question about printing, which Reluva didn't ask then.
   - **What moves** in a computer player's turn, 180 pictures taken in the
     original in 2 games: all but those caught half drawn are among Reluva's.
 - **By tests:** `cluemd.unit.computers` and `cluemd.unit.turns`, on data made

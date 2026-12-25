@@ -125,4 +125,9 @@ void Match::next() {
     walk.begin(seat().place, {});
 }
 
+std::string nameOf(const GameText &text, const Match &match, int who) {
+    const std::string &name = match.seats[size_t(who)].name;
+    return text.suspects[size_t(who)] + (name.empty() ? "" : " (" + name + ")");
+}
+
 } // namespace reluva::cluemd

@@ -9,7 +9,7 @@ closed.result: ok
 closed.screens: 1 5bd90b0c927612d5
 closed.title: Clue: Master Detective
 game.result: ok
-game.screens: 101 579c34e60d274bd7
+game.screens: 103 bd78f07a5c499b80
 game.title: Clue: Master Detective
 reluva-numbers.result: ok
 reluva-numbers.screens: 31 b7022ec2d26ded34

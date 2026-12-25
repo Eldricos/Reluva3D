@@ -49,11 +49,6 @@ Outcome look(Desk &desk, CardTable &table, const std::vector<uint8_t> &cards, Ma
 
 } // namespace
 
-std::string nameOf(const GameText &text, const Match &match, int who) {
-    const std::string &name = match.seats[size_t(who)].name;
-    return text.suspects[size_t(who)] + (name.empty() ? "" : " (" + name + ")");
-}
-
 Outcome chooseSuggestion(Desk &desk, Theory &theory) {
     const Outcome outcome = chooseFrom(desk, kFirstSuspectCard, kSuspects, Prompt::kSuggestSuspect, theory.suspect);
     return outcome == Outcome::kGoOn

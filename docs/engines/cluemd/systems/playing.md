@@ -168,7 +168,7 @@ By 0392:0006, with places from ds:0469:
 ### The history
 
 Each suggestion and accusation is kept, with who answered, for *Print Game*
-*(from the code)* (0649:000a). There's room for 100.
+([printing.md](printing.md)) (0649:000a). There's room for 100.
 
 ### Computer players' turns
 
@@ -213,7 +213,7 @@ The same, with nobody to wait for:
     with every kind of turn above but the one marked. 101 are the same on every
     pixel, but for a pointer that DOSBox put a pixel off in some. Of the other
     four, two were caught at another moment of a walk or a flash, and two are
-    the question about printing, which Reluva doesn't ask yet.
+    the question about printing, which Reluva didn't ask then.
   - **What moves** (the dice, the token's flashing, the walks into rooms, the
     ending), 340 pictures taken in the original in 6 games: all but those
     caught half drawn are among Reluva's, in the same order.

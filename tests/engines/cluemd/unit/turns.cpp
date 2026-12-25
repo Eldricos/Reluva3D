@@ -44,7 +44,7 @@ Players three(PlayerKind others = PlayerKind::kHuman) {
 // 30 24 22 4 28.
 struct Table : test::Rig {
     explicit Table(const std::filesystem::path &tmp, PlayerKind others = PlayerKind::kHuman)
-        : Rig(tmp), desk(stage, data), match(data.program.board, three(others), chance) {}
+        : Rig(tmp), desk(stage, data, tmp / "saves"), match(data.program.board, three(others), chance) {}
 
     Outcome play(const std::vector<test::Step> &steps) {
         system.steps.insert(system.steps.end(), steps.begin(), steps.end());
@@ -213,7 +213,8 @@ void testAccusing(const std::filesystem::path &tmp) {
         test::Step(choose(1)), piece(264, 28, kTurnDone), kDone, shows("suspect 1 (Bo)"), tap(key::kReturn), pause(3),
         // Right.
         test::Step(choose(1)), tap(key::kReturn), ofTen(3), ofTwelve(10), ofTen(0), pause(3), shows("Well done"),
-        shows("suspect 1 (Bo)"), shows("It is indeed."), tap(key::kReturn)};
+        shows("suspect 1 (Bo)"), shows("It is indeed."), tap(key::kReturn), shows("On paper ?"), tap(key::kReturn),
+        shows("printed/Game.txt"), tap(key::kReturn)};
     CHECK(table.play(all) == Outcome::kGoOn);
     CHECK(table.match.seats[0].out && !table.match.seats[1].out && table.match.history.size() == 2);
     CHECK(table.match.history.back().accusation && table.match.history.back().theory == table.match.solution());
