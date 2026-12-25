@@ -4,3 +4,15 @@ detect.games: 1
 detect.description: Mixed-Up Mother Goose (unknown release)
 verify.whole: whole
 verify.short: A file the game needs is missing or damaged: vol.2: view 2 runs past the end of vol.2
+viewer.0: A game made up: Pictures d5488bacce57a0fb
+viewer.1: A game made up: Pictures 51ee0ccde7a7e9ed
+viewer.2: A game made up: Pictures aefb0f29738213ed
+viewer.3: A game made up: Pictures 569c14098b78bdad
+viewer.4: A game made up: Views 35ef354ce968eacb
+viewer.5: A game made up: Views c711e2e04249386d
+viewer.6: A game made up: Views c711e2e04249386d
+viewer.7: A game made up: Sounds 377ba18586b74da9
+viewer.8: A game made up: Scripts f8e432fa52f69803
+viewer.9: A game made up: Scripts f8e432fa52f69803
+viewer.10: A game made up: Words and Items 0bfd062a8e2f8f3d
+viewer.11: A game made up: Pictures 569c14098b78bdad

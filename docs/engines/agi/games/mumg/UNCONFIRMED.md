@@ -8,7 +8,10 @@ None yet.
 
 ## Seen running, not traced in the code
 
-None yet.
+- **What a window leaves above the picture is black.** The original copies
+  it from memory that isn't its canvas, so it could be something else at
+  another time ([text.md](systems/text.md#windows)). Playing the original
+  through its windows in the first row would settle it.
 
 ## Inferred
 

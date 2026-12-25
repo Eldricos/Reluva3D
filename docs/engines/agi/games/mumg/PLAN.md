@@ -64,12 +64,13 @@ Each phase ends with something that runs, is tested and is committed.
    with its page and unit tests on data made in code; `reluva-tool agi`
    commands to list, print and check each kind; the game-files test
    (`RELUVA_MUMG`). Gate: every resource read to its end by the tool.
-3. **Drawing** (next): pictures with their priority, views on them, text and
-   its windows, and the data viewer's pages for pictures, views, sounds,
-   scripts and words. The 8 x 8 letters go in `src/graphics/`, drawn for
-   Reluva. Gate: all 49 pictures the same, pixel for pixel, as the original
-   interpreter draws them in DOSBox, shown one by one by a script of our own.
-4. **The interpreter** (after 3): the script machine with the actions and
+3. **Drawing** (done, December 2026): pictures with their priority, views on
+   them, text and its windows, and the data viewer's pages for pictures,
+   views, sounds, scripts and words. The 8 x 8 letters are in
+   `src/graphics/`, drawn for Reluva. Gate: all 49 pictures the same, pixel
+   for pixel, as the original interpreter draws them in DOSBox, shown one by
+   one by a script of our own.
+4. **The interpreter** (next): the script machine with the actions and
    conditions this game uses, each page and comment giving the address it
    was read at; the cycle and its speeds; moving, animating and bumping
    into things; changing rooms; keys, menus and the name prompt. An action

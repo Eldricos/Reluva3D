@@ -15,23 +15,8 @@ using namespace reluva::agi;
 
 namespace {
 
-/** A sound of one tone, two silent parts that are the same bytes, and one burst of noise. */
-test::Bytes madeUpSound() {
-    test::Bytes out;
-    test::addLE16(out, 8);
-    test::addLE16(out, 18);
-    test::addLE16(out, 18);
-    test::addLE16(out, 20);
-    out.insert(out.end(), {0x2c, 1, 0x0f, 0x8e, 0x93}); // 300 ticks, divisor 254
-    out.insert(out.end(), {10, 0, 0, 0x80, 0x9f});
-    out.insert(out.end(), {0xff, 0xff});
-    out.insert(out.end(), {5, 0, 0, 0xe6, 0xf0});
-    out.insert(out.end(), {0xff, 0xff});
-    return out;
-}
-
 void testNotes() {
-    const test::Bytes bytes = madeUpSound();
+    const test::Bytes bytes = test::makeSound();
     Sound sound;
     CHECK(!parseSound(bytes, sound));
     CHECK(sound.size == bytes.size());
@@ -50,7 +35,7 @@ void testNotes() {
 }
 
 void testDamaged() {
-    const test::Bytes whole = madeUpSound();
+    const test::Bytes whole = test::makeSound();
     Sound sound;
     for (size_t size = 0; size < whole.size(); ++size)
         CHECK(parseSound(std::span(whole).first(size), sound));

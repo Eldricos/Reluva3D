@@ -60,8 +60,15 @@ passed over (`0x63a3`).
 ## In Reluva
 
 `parsePicture` reads a picture into its steps, each with its points.
-Nothing draws them yet: that is phase 3 of [the plan](../PLAN.md#phases).
-`reluva-tool agi picture` lists a picture's steps.
+[drawing.md](../systems/drawing.md) has how they're drawn.
+`reluva-tool agi picture` lists a picture's steps, and writes it as a PNG.
+
+A short line's points are worked out as the picture is read, each from the
+one before. The original works them out as it draws, from where its last
+line ended (`0x658e`). That is the same point, but for a short line that
+runs past the left or upper edge, and so to the far one: such a line can be
+over 128 long and end short ([drawing.md](../systems/drawing.md#lines)). No
+picture of this game has one.
 
 ## Sources and checks
 

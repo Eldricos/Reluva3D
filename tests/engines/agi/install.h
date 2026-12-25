@@ -52,6 +52,36 @@ inline Bytes makeLogic(const Bytes &code, const std::vector<std::string> &messag
     return out;
 }
 
+/**
+ * A view of two loops with the same data, one 3x2 cel stored for the first
+ * and turned round for the second, and a description after it.
+ */
+inline Bytes makeTwoWayView(uint8_t flags = 0x82) {
+    Bytes out = {1, 1, 2, 0, 0};
+    addLE16(out, 9);
+    addLE16(out, 9);
+    out.insert(out.end(), {1, 3, 0});                             // the loop: one cel, just after
+    out.insert(out.end(), {3, 2, flags, 0x51, 0x72, 0, 0x41, 0}); // a full row, and one that ends early
+    out[3] = uint8_t(out.size());
+    out.insert(out.end(), {'A', ' ', 'c', 'u', 'p', 0});
+    return out;
+}
+
+/** A sound of one tone, two silent parts that are the same bytes, and one burst of noise. */
+inline Bytes makeSound() {
+    Bytes out;
+    addLE16(out, 8);
+    addLE16(out, 18);
+    addLE16(out, 18);
+    addLE16(out, 20);
+    out.insert(out.end(), {0x2c, 1, 0x0f, 0x8e, 0x93}); // 300 ticks, divisor 254
+    out.insert(out.end(), {10, 0, 0, 0x80, 0x9f});
+    out.insert(out.end(), {0xff, 0xff});
+    out.insert(out.end(), {5, 0, 0, 0xe6, 0xf0});
+    out.insert(out.end(), {0xff, 0xff});
+    return out;
+}
+
 /** An AGI game being made up: resources put in volumes, listed in directories. */
 class AgiGame {
 public:

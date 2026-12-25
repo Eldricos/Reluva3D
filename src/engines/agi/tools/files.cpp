@@ -14,10 +14,15 @@
 #include "engines/agi/formats/sound.h"
 #include "engines/agi/formats/view.h"
 #include "engines/agi/formats/words.h"
+#include "engines/agi/graphics/canvas.h"
+#include "engines/agi/graphics/screen.h"
 #include "image/image.h"
 
+#include <algorithm>
+#include <array>
 #include <cstdio>
 #include <filesystem>
+#include <optional>
 
 namespace {
 
@@ -333,9 +338,48 @@ const char *stepName(PictureOp op) {
     return "?";
 }
 
+/** A picture's or a cel's pixels as the screen shows them, each two wide; `colour` gives one's, or nothing for none. */
+template<typename ColourAt>
+image::Image imageOf(int width, int height, ColourAt colour) {
+    image::Image out;
+    out.w = width * 2;
+    out.h = height;
+    out.rgba.resize(size_t(out.w) * size_t(out.h) * 4);
+    for (int y = 0; y < out.h; ++y) {
+        for (int x = 0; x < out.w; ++x) {
+            const std::optional<uint8_t> number = colour(x / 2, y);
+            const Color shown = kColours[number.value_or(0)];
+            const std::array<uint8_t, 4> rgba{shown.r, shown.g, shown.b, uint8_t(number ? 255 : 0)};
+            std::ranges::copy(rgba, out.pixel(x, y));
+        }
+    }
+    return out;
+}
+
+image::Image celImage(const Cel &cel) {
+    return imageOf(cel.width, cel.height, [&cel](int x, int y) -> std::optional<uint8_t> {
+        const uint8_t colour = cel.pixels[size_t(y) * size_t(cel.width) + size_t(x)];
+        return colour == cel.transparent ? std::nullopt : std::optional(colour);
+    });
+}
+
+/** Writes what's on a canvas as two PNGs, its colours and its priorities; a name left out isn't written. */
+Error writeCanvas(const Canvas &canvas, const char *colours, const char *priorities) {
+    for (const char *path : {colours, priorities}) {
+        if (!path)
+            continue;
+        const image::Image image = imageOf(kPictureWidth, kPictureHeight, [&](int x, int y) -> std::optional<uint8_t> {
+            return path == colours ? canvas.colour(x, y) : canvas.priority(x, y);
+        });
+        if (!writeFile(path, image::encodePng(image)))
+            return Error::fail(std::string(path) + " can't be written");
+    }
+    return Error::success();
+}
+
 int cmdPicture(int argc, char **argv) {
     if (argc < 4)
-        return usage("picture <game folder> <number>");
+        return usage("picture <game folder> <number> [colours.png [priorities.png]]");
     Resources resources;
     std::span<const uint8_t> data;
     Picture picture;
@@ -355,32 +399,11 @@ int cmdPicture(int argc, char **argv) {
         }
         std::printf("\n");
     }
+    Canvas canvas;
+    canvas.draw(picture);
+    if (Error written = writeCanvas(canvas, argc > 4 ? argv[4] : nullptr, argc > 5 ? argv[5] : nullptr))
+        return failed(argv[2], written);
     return 0;
-}
-
-/** A cel as a picture: the screen's shape, two pixels across for each of its own, and see-through where it is. */
-image::Image celImage(const Cel &cel) {
-    // The EGA's 16 colours, as it shows them until a program changes them.
-    constexpr uint8_t kColours[16][3] = {
-        {0x00, 0x00, 0x00}, {0x00, 0x00, 0xaa}, {0x00, 0xaa, 0x00}, {0x00, 0xaa, 0xaa},
-        {0xaa, 0x00, 0x00}, {0xaa, 0x00, 0xaa}, {0xaa, 0x55, 0x00}, {0xaa, 0xaa, 0xaa},
-        {0x55, 0x55, 0x55}, {0x55, 0x55, 0xff}, {0x55, 0xff, 0x55}, {0x55, 0xff, 0xff},
-        {0xff, 0x55, 0x55}, {0xff, 0x55, 0xff}, {0xff, 0xff, 0x55}, {0xff, 0xff, 0xff},
-    };
-    image::Image out;
-    out.w = cel.width * 2;
-    out.h = cel.height;
-    out.rgba.resize(size_t(out.w) * size_t(out.h) * 4);
-    for (int y = 0; y < out.h; ++y) {
-        for (int x = 0; x < out.w; ++x) {
-            const uint8_t colour = cel.pixels[size_t(y) * size_t(cel.width) + size_t(x) / 2];
-            uint8_t *pixel = out.pixel(x, y);
-            for (int i = 0; i < 3; ++i)
-                pixel[i] = kColours[colour][i];
-            pixel[3] = colour == cel.transparent ? 0 : 255;
-        }
-    }
-    return out;
 }
 
 int cmdView(int argc, char **argv) {
@@ -411,6 +434,52 @@ int cmdView(int argc, char **argv) {
     if (!view.description.empty())
         std::printf("description: %s\n", view.description.c_str());
     return 0;
+}
+
+// Each picture's drawing in a number, and each view's cels, drawn one after
+// the other in front of a blank picture.
+int cmdDrawings(int argc, char **argv) {
+    if (argc < 3)
+        return usage("drawings <game folder>");
+    Resources resources;
+    if (const Error err = resources.open(argv[2]))
+        return failed(argv[2], err);
+    const auto print = [](const std::string &name, const Canvas &canvas) {
+        std::vector<uint8_t> pixels;
+        for (int y = 0; y < kPictureHeight; ++y)
+            for (int x = 0; x < kPictureWidth; ++x)
+                pixels.push_back(uint8_t(canvas.priority(x, y) << 4 | canvas.colour(x, y)));
+        Checksum sum;
+        sum.add(pixels);
+        std::printf("%s", name.c_str());
+        sum.print();
+    };
+    int damaged = 0;
+    for (const ResourceType type : {ResourceType::kPicture, ResourceType::kView}) {
+        for (const ResourcePlace &place : resources.places(type)) {
+            const std::string name = resourceTypeName(type) + (" " + std::to_string(place.number));
+            std::span<const uint8_t> data;
+            Picture picture;
+            View view;
+            Error err = resources.find(type, place.number, data);
+            if (!err)
+                err = type == ResourceType::kPicture ? parsePicture(data, picture) : parseView(data, view);
+            if (err) {
+                failed(name, err);
+                ++damaged;
+                continue;
+            }
+            Canvas canvas;
+            canvas.draw(picture);
+            uint8_t priority = kFirstDepth;
+            for (const Loop &loop : view.loops)
+                for (const Cel &cel : loop.cels)
+                    canvas.drawCel(cel, (kPictureWidth - cel.width) / 2, kPictureHeight - 1,
+                                   priority = uint8_t(std::min(priority + 1, 15)));
+            print(name, canvas);
+        }
+    }
+    return damaged ? 1 : 0;
 }
 
 int cmdSound(int argc, char **argv) {
@@ -549,20 +618,21 @@ int cmdSave(int argc, char **argv) {
     return 0;
 }
 
-const tool::Commands
-    kCommands("agi",
-              {
-                  {"resources", "<game folder>", "list every logic, picture, view and sound, checking each is whole",
-                   cmdResources},
-                  {"check", "<game folder>", "read every resource, the words and the items to their ends", cmdCheck},
-                  {"logic", "<game folder> <number>", "print a script's code and messages", cmdLogic},
-                  {"picture", "<game folder> <number>", "list the steps that draw a picture", cmdPicture},
-                  {"view", "<game folder> <number> [folder for the pictures]",
-                   "list a view's loops and cels, and write each cel as a PNG", cmdView},
-                  {"sound", "<game folder> <number>", "list a sound's notes", cmdSound},
-                  {"words", "<game folder>", "list the words the player can type, each with its group", cmdWords},
-                  {"objects", "<game folder>", "list the inventory", cmdObjects},
-                  {"save", "<file>", "print what's in a saved game", cmdSave},
-              });
+const tool::Commands kCommands(
+    "agi", {
+               {"resources", "<game folder>", "list every logic, picture, view and sound, checking each is whole",
+                cmdResources},
+               {"check", "<game folder>", "read every resource, the words and the items to their ends", cmdCheck},
+               {"logic", "<game folder> <number>", "print a script's code and messages", cmdLogic},
+               {"picture", "<game folder> <number> [colours.png [priorities.png]]",
+                "list the steps that draw a picture, and write it as a PNG", cmdPicture},
+               {"view", "<game folder> <number> [folder for the pictures]",
+                "list a view's loops and cels, and write each cel as a PNG", cmdView},
+               {"drawings", "<game folder>", "draw every picture and view, and print a checksum of each", cmdDrawings},
+               {"sound", "<game folder> <number>", "list a sound's notes", cmdSound},
+               {"words", "<game folder>", "list the words the player can type, each with its group", cmdWords},
+               {"objects", "<game folder>", "list the inventory", cmdObjects},
+               {"save", "<file>", "print what's in a saved game", cmdSave},
+           });
 
 } // namespace

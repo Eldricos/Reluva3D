@@ -13,23 +13,8 @@ using namespace reluva::agi;
 
 namespace {
 
-/**
- * A view of two loops with the same data, one 3x2 cel stored for the first
- * and turned round for the second, and a description after it.
- */
-test::Bytes twoWays(uint8_t flags = 0x82) {
-    test::Bytes out = {1, 1, 2, 0, 0};
-    test::addLE16(out, 9);
-    test::addLE16(out, 9);
-    out.insert(out.end(), {1, 3, 0});                             // the loop: one cel, just after
-    out.insert(out.end(), {3, 2, flags, 0x51, 0x72, 0, 0x41, 0}); // a full row, and one that ends early
-    out[3] = uint8_t(out.size());
-    out.insert(out.end(), {'A', ' ', 'c', 'u', 'p', 0});
-    return out;
-}
-
 void testCels() {
-    const test::Bytes bytes = twoWays();
+    const test::Bytes bytes = test::makeTwoWayView();
     View view;
     CHECK(!parseView(bytes, view));
     CHECK(view.size == bytes.size());
@@ -48,15 +33,15 @@ void testCels() {
 void testMirrorLoop() {
     // Stored for loop 1, so it's loop 0 that turns it round.
     View view;
-    CHECK(!parseView(twoWays(0x92), view));
+    CHECK(!parseView(test::makeTwoWayView(0x92), view));
     CHECK(view.loops.size() == 2 && view.loops[0].cels[0].mirrored && !view.loops[1].cels[0].mirrored);
     // Without the top bit loops may share a cel, but never turn it round.
-    CHECK(!parseView(twoWays(0x02), view));
+    CHECK(!parseView(test::makeTwoWayView(0x02), view));
     CHECK(view.loops.size() == 2 && !view.loops[0].cels[0].mirrored && !view.loops[1].cels[0].mirrored);
 }
 
 void testDamaged() {
-    const test::Bytes whole = twoWays();
+    const test::Bytes whole = test::makeTwoWayView();
     View view;
     for (size_t size = 0; size < whole.size(); ++size)
         CHECK(parseView(std::span(whole).first(size), view));

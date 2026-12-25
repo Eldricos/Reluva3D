@@ -40,6 +40,32 @@ extended. The facts themselves are on their pages, each with its source.
   script of our own and then by `reluva-tool agi check`, with the same
   counts.
 
+### Comparing with the original in DOSBox
+
+The original's screen is compared with what Reluva draws, pixel for pixel,
+with scripts of our own that the original's interpreter runs:
+
+1. Copy the game's folder, and the interpreter `agi` in it as `AGI.EXE`.
+2. Write a logic of our own to a new volume, `vol.3`, and put its place in
+   the first entry of `logdir`
+   ([resources.md](formats/resources.md), [logic.md](formats/logic.md)).
+   The interpreter then runs it in place of the game's first script. Made-up
+   pictures go in the same way, by `picdir`.
+3. The script loads and shows something (`load.pic`, `draw.pic`,
+   `add.to.pic`, `show.pic`, `print`...), waits for a key (`have.key`),
+   shows the priorities (`show.pri.screen`, which waits for *Enter*), and
+   goes on to the next.
+4. Run it in DOSBox 0.74-3 with `machine=ega`, `scaler=none` and
+   `aspect=false`. Its own screenshots (*Ctrl+F5*) are then the EGA's 320 by
+   200 pixels, as colour numbers.
+5. Draw the same with Reluva's `Canvas` and `Screen`, and compare. The
+   letters are other ones: compare that each is the same shape wherever
+   Reluva has that letter.
+
+What was compared so, and what came of it, is on the pages:
+[drawing.md](systems/drawing.md#sources-and-checks) and
+[text.md](systems/text.md#sources-and-checks).
+
 ## The tools
 
 `reluva-tool help agi` lists the engine's commands
@@ -50,12 +76,18 @@ extended. The facts themselves are on their pages, each with its source.
 | `reluva-tool agi resources <game folder>` | lists every script, picture, view and sound, checking each is whole |
 | `reluva-tool agi check <game folder>` | reads every resource, the words and the items to their ends, with counts and checksums |
 | `reluva-tool agi logic <game folder> <number>` | prints a script's code and messages |
-| `reluva-tool agi picture <game folder> <number>` | lists the steps that draw a picture |
+| `reluva-tool agi picture <game folder> <number> [colours.png [priorities.png]]` | lists the steps that draw a picture, and writes it and its priorities as PNGs |
 | `reluva-tool agi view <game folder> <number> [folder]` | lists a view's cels, and writes each as a PNG |
+| `reluva-tool agi drawings <game folder>` | draws every picture, and every view's cels, and prints a checksum of each |
 | `reluva-tool agi sound <game folder> <number>` | lists a sound's notes |
 | `reluva-tool agi words <game folder>` | lists the words with their groups |
 | `reluva-tool agi objects <game folder>` | lists the inventory |
 | `reluva-tool agi save <file>` | prints what's in a saved game |
+
+`reluva-viewer <game folder>` opens the data viewer
+(`src/engines/agi/pages/`): the pictures, drawn step by step, and their
+priorities; the views, playing; the sounds, as a chart of their notes; the
+scripts; and the words and items. The keys are at the foot of each page.
 
 ## Working files not included
 

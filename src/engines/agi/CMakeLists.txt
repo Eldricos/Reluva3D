@@ -18,12 +18,25 @@ reluva_add_engine(agi
         formats/scramble.cpp
         formats/sound.cpp
         formats/view.cpp
-        formats/words.cpp)
+        formats/words.cpp
+        graphics/canvas.cpp
+        graphics/screen.cpp
+        graphics/text.cpp)
 
 # Its reluva-tool commands (reluva-tool help agi lists them).
 reluva_add_engine_tools(agi
     SOURCES
         tools/files.cpp)
+
+# Its data viewer, in reluva-viewer.
+reluva_add_engine_viewers(agi
+    ACCESSOR agiMetaViewer
+    SOURCES
+        pages/picture_page.cpp
+        pages/sound_page.cpp
+        pages/text_pages.cpp
+        pages/view_page.cpp
+        pages/viewer.cpp)
 
 # Its tests (tests/engines/agi/), in reluva-tests: the unit tests by
 # topic, and the engine test, without game files (its record in
@@ -31,19 +44,22 @@ reluva_add_engine_tools(agi
 set(tests ${PROJECT_SOURCE_DIR}/tests/engines/agi)
 reluva_add_engine_tests(agi
     SOURCES
+        ${tests}/unit/canvas.cpp
         ${tests}/unit/code.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/logic.cpp
         ${tests}/unit/picture.cpp
         ${tests}/unit/resources.cpp
         ${tests}/unit/save.cpp
+        ${tests}/unit/screen.cpp
         ${tests}/unit/sound.cpp
+        ${tests}/unit/text.cpp
         ${tests}/unit/view.cpp
         ${tests}/unit/words_objects.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.code unit.detection unit.logic unit.picture unit.resources unit.save
-        unit.sound unit.view unit.words_objects engine)
+        unit.canvas unit.code unit.detection unit.logic unit.picture unit.resources
+        unit.save unit.screen unit.sound unit.text unit.view unit.words_objects engine)
 
 # Its engine test with Mixed-Up Mother Goose's own files (see
 # docs/engines/agi/games/mumg/TESTING.md).
@@ -51,4 +67,4 @@ reluva_add_gamedata_test(agi
     GAME mumg
     ENV RELUVA_MUMG
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files)
+    STEPS release files drawings)

@@ -59,8 +59,8 @@ a figure that walks left and right needs only one set of drawings.
 
 `parseView` reads a view into its loops and cels. Each loop has its cels as
 it shows them, already mirrored. `reluva-tool agi view` lists a view's cels,
-and writes each as a PNG in the EGA's colours. Nothing draws them on a
-picture yet: that is phase 3 of [the plan](../PLAN.md#phases).
+and writes each as a PNG in the EGA's colours. How a cel is drawn on a
+picture is in [drawing.md](../systems/drawing.md#cels).
 
 ## Sources and checks
 

@@ -32,3 +32,7 @@ letters apart.
 - `common.unit.text` checks that no two characters look the same, which of
   them reach the last row, and drawing at the surface's edges.
 - **Confidence:** Reluva's own.
+
+## Used by
+
+- [AGI](../../engines/agi/games/mumg/systems/text.md).
