@@ -986,6 +986,10 @@ void Launcher::drawBindingCapture(const std::vector<InputAction> &actions, const
                                   const std::function<void()> &cancel) {
     ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(.5f, .5f));
     // No keyboard or controller navigation: those are what it listens for.
+    // Else it's as narrow as its button, as its text wraps to the width it has.
+    const float width =
+        layout::dialogExtent(420 * ImGui::GetStyle().FontScaleDpi, ImGui::GetMainViewport()->WorkSize.x);
+    ImGui::SetNextWindowSizeConstraints(ImVec2(width, 0), ImVec2(width, FLT_MAX));
     if (!ImGui::BeginPopupModal("Add Binding", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoNav))
         return;
     const auto action = std::find_if(actions.begin(), actions.end(), [&](const InputAction &a) {
@@ -1280,9 +1284,6 @@ void Launcher::drawInputBindings() {
         else if (capabilities.nativeControls == NativeControls::kLimited)
             ImGui::TextWrapped("The game's own key settings can't follow these. %s",
                                capabilities.nativeControlsNotice.c_str());
-        // Closing the popup any other way than by its own buttons stops listening.
-        if (!_bindingCapture.empty() && !ImGui::IsPopupOpen("Add Binding"))
-            cancelCapture();
         if (players > 1) {
             ImGui::AlignTextToFramePadding();
             ImGui::TextUnformatted("Bindings For");
@@ -1476,6 +1477,10 @@ void Launcher::drawInputBindings() {
         }
         if (startCapture)
             ImGui::OpenPopup("Add Binding");
+        // Closing the popup any other way than by its own buttons stops listening.
+        // Asked in the list's window, which it's opened in: a popup's name is its window's own.
+        else if (!_bindingCapture.empty() && !ImGui::IsPopupOpen("Add Binding"))
+            cancelCapture();
         drawBindingCapture(actions, capabilities, players, assign, cancelCapture);
         if (capabilities.nativeControls == NativeControls::kSynced) {
             ImGui::SeparatorText("Native Controls (Experimental)");
