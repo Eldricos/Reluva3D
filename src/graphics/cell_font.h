@@ -22,7 +22,7 @@ constexpr int kCellSize = 8;
 /** A cell's rows from the top, the leftmost pixel the highest bit. */
 using Cell = std::array<uint8_t, kCellSize>;
 
-/** A character's cell: ASCII's, and a hollow box for any that isn't. */
+/** A character's cell: ASCII's, 0x1a's arrow to the right, and a hollow box for any other. */
 const Cell &cell(uint8_t character);
 
 /**

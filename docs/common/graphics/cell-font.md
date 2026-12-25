@@ -9,11 +9,12 @@ Reluva, for games that wrote with the computer's.
 
 ## What Reluva supports
 
-- **ASCII**, from the space to `~`.
+- **ASCII**, from the space to `~`, and the arrow to the right that code
+  page 437 has at 0x1a.
 - **Drawing** whole cells on CLUT8 surfaces, in a colour for the letter and
   one behind it.
-- **Not supported:** the characters under 32 and past 126, which are code
-  page 437's on most PCs. They show as a hollow box.
+- **Not supported:** the other characters under 32, and those past 126,
+  which are code page 437's on most PCs. They show as a hollow box.
 
 ## How it was drawn
 

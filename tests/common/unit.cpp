@@ -283,6 +283,7 @@ static void testCellFont() {
         CHECK(cell_font::cell(uint8_t(c))[7] == 0);
     CHECK(cell_font::cell('g')[7] != 0);
     CHECK(cell_font::cell(3) == cell_font::cell(200) && !seen.contains(cell_font::cell(3)));
+    CHECK(seen.insert(cell_font::cell(0x1a)).second && cell_font::cell(0x1a) != cell_font::cell(3)); // its arrow
     Surface s;
     s.create(12, 8, PixelFormat::kCLUT8);
     cell_font::draw(s, 0, 0, "LL", 3, 1); // the second cut off

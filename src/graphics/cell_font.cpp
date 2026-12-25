@@ -137,11 +137,15 @@ constexpr auto kLetters = [] {
     return cells;
 }();
 
+constexpr uint8_t kRightArrow = 0x1a;
+constexpr Cell kRightArrowCell = read("....... ....#.. .....#. ####### .....#. ....#..");
 constexpr Cell kUnknown = read("####### #.....# #.....# #.....# #.....# #.....# #######");
 
 } // namespace
 
 const Cell &cell(uint8_t character) {
+    if (character == kRightArrow)
+        return kRightArrowCell;
     const int index = character - kFirst;
     return index >= 0 && index < kCount ? kLetters[size_t(index)] : kUnknown;
 }
