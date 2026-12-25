@@ -1,6 +1,6 @@
 # Knights of the Old Republic: resources and their types
 
-> **Status:** partial · **Code:** `src/engines/odyssey/formats/resource_type.cpp` · **Checked on:** US 1.0, the 78,004 resources in the BIF, ERF, MOD and RIM archives, and the 15,026 files in `Override/`, the stream folders and `movies/` · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/odyssey/formats/resource_type.cpp`, `src/engines/odyssey/kotor/resources.cpp` · **Checked on:** US 1.0, the 78,004 resources in the BIF, ERF, MOD and RIM archives, the 15,026 files in `Override/`, the stream folders and `movies/`, and the order of search after start-up and with each of the 117 modules · **Confidence:** layout confirmed; behaviour from the code unless marked
 
 ## Overview
 
@@ -15,7 +15,8 @@ type, a number. 78,004 are in archives:
 
 15,026 more lie loose in folders, named by file name and extension
 ([where loose resources lie](#where-loose-resources-lie)). Those in the
-archives are of 38 types.
+archives are of 38 types. One resource can be in several places; which
+the game reads is [the order of search](#the-order-of-search).
 
 ## Layout
 
@@ -246,6 +247,168 @@ instruction that stores the number and the string's place in the data:
   *(from the code)*. They're its defaults *(inferred)*.
 - `chitin.key` and `dialog.tlk` are in the install's folder.
 
+## Behaviour
+
+How the game finds a resource was read in `swkotor.exe`'s code, as
+[the working note](../research/search-order.md) sets out; nothing was
+run.
+
+### The order of search
+
+The game asks for a resource by its resref and type. It takes the
+resource from the first container that has it (0x4070d0). The containers
+are asked by kind, in this order:
+
+1. Folders.
+2. ERF-kind archives (ERF, MOD, SAV, NWM, HAK) added with flag 1.
+3. RIMs.
+4. ERF-kind archives added with flag 2.
+5. Keys, with their BIFs.
+
+Within a kind, the container added last is asked first (0x406e42). An
+ERF-kind archive with another flag would never be asked, but every add
+gives 1 or 2 (0x408640). This isn't Aurora's order: BioWare's key
+document gives ERFs, then folders, then keys *(published)*.
+
+With a module loaded from `modules/`, the order is this:
+
+| # | Containers, the first asked first |
+|---|---|
+| 1 | Folders: `streammusic/`, `streamwaves/`, `movies/`, `portraits/`, `servervault/`, `rims/`, `errortex/`, `Override/`, `tempclient/` |
+| 2 | `Override/textures.erf`, with flag 1; none in the install |
+| 3 | RIMs: the module's own (`currentgame/<module>.rim`), `modules/<module>_s.rim`, `rims/<module>_adx.rim`, `rims/<module>_a.rim` (none in the install), the menus' `mainmenu.rim` and `chargen.rim` while they're added, then `rims/global.rim` |
+| 4 | ERF-kind, with flag 2: the module's MOD or a save's SAV, `lips/localization.mod`, `lips/<module>_loc.mod`, `players.erf` (none in the install), `swpc_tex_gui.erf`, then the world's texture pack |
+| 5 | `chitin.key` |
+
+- `Override/` isn't the first folder asked: six folders added after it
+  come before it (0x5f4cc1 to 0x5f4f78). In the install they share no
+  resref and type with `Override/` *(confirmed)*.
+- So `Override/`'s textures win over the packs, `global.rim` wins over
+  the key, and a module's RIMs win over `global.rim`. In the install the
+  75 textures in `Override/` are also in `swpc_tex_tpa.erf`, the 949
+  resources of `global.rim` are all in the key, and 14 modules' `_s`
+  RIMs share 8 scripts and 8 items with `global.rim` *(confirmed)*.
+- A container added again under the same name isn't added twice: it's
+  loaded again in place, keeping its place in the order and its first
+  flag (0x4100c0). The name is compared exactly, case kept (0x406d4c).
+- If a container holds two entries of one resref and type, the first
+  stays and the second is dropped without a message (0x40e7f0). No
+  container in the install has two *(confirmed)*.
+- A new container that doesn't load is taken out again and not asked
+  (0x406e42). One added again stays in its place, and holds nothing if
+  its file doesn't load again (0x410144 to 0x41014a).
+
+### Matching
+
+- A resref matches with case ignored: every table keeps its names
+  folded, and the hash folds them too (0x40e7f0, 0x40d360). The fold is
+  to lower case *(inferred)*.
+- A name longer than 16 characters is cut to 16 (0x406060).
+- The type's number must be equal (0x40eab0).
+
+### Folders
+
+- A folder is listed once, when it's added (0x40f060). A file put there
+  later isn't seen until the folder is added again.
+- Only a folder's top is listed, not its subfolders: entries with
+  attribute 0x10, folders, are passed over (0x5e5b4d), the listing call
+  taken for a find-first call by its use *(inferred)*.
+- A folder that isn't there is still added, holding nothing (0x40f0db).
+- A file's resref is its name up to its first `.`, cut to 16 characters
+  (0x406430).
+- A file's type is the three characters after that `.`, with case
+  ignored (0x4064e0): `pic.tga.bak` is `pic.tga`.
+- A file is left out if it has no `.`, starts with a `.`, or has an
+  extension the game doesn't know.
+
+### Archives
+
+- A key is `<name>.key` (0x40f9e0). An ERF-kind archive is the first of
+  `<name>.nwm`, `.mod`, `.sav`, `.erf` and `.hak` that opens, which must
+  then have its kind's signature: one with another fails, and the next
+  isn't tried (0x40f220, 0x40f5c9 to 0x40f60c). A RIM is `<name>.rsv`,
+  else `<name>.rim` (0x40e659).
+- An ERF-kind archive or a RIM of no resources doesn't load (0x40f621,
+  0x40f8c6), nor does a key of no BIF and no resource (0x40fb02 to
+  0x40fb0e). Nine of the install's lip-sync MODs, `danm14ae_loc.mod`
+  among them, hold no resource *(confirmed)*. So those modules add no
+  lip-sync archive of their own.
+
+### Aliases
+
+- A path starts with an alias, such as `OVERRIDE:` or `HD0:`, that names
+  a folder (0x5e82d0).
+- Each alias comes from `swkotor.ini`'s `[Alias]` section; one that isn't
+  there takes the program's default (0x5e4320).
+- The program reads the ini with its own reader, not Windows'
+  ([the ini files](files.md#the-ini-files)): section and key names match
+  with their case kept (0x5e72e0).
+- An alias set to nothing (`OVERRIDE=`) isn't stored, and doesn't take
+  the default either (0x5e8800).
+- A value without a `\` at its end gets one, and the name is stored in
+  upper case (0x5e8800).
+- An alias matches with case ignored. The first stored whose name starts
+  with the one asked wins, so `TEMP:` is `TEMPCLIENT` when no `TEMP` is
+  stored (0x5e8270).
+- A path with no alias, or one not stored, resolves to nothing
+  (0x5e82d0).
+- The install's ini sets 14 aliases. `RIMS`, `LIPS`, `MOVIES`,
+  `ERRORTEX` and `PORTRAITS` take their defaults, `.\rims`, `.\lips`,
+  `.\movies`, `.\errortex` and `.\portraits` (0x5e4650).
+
+### Texture packs
+
+- `swkotor.ini`'s `[Graphics Options]` `Texture Quality` picks a row of
+  `texpacks.2da`. The row's `Texture` names the world's pack and its
+  `Gui` the interface's, both in `TexturePacks/` (0x5edaf0). The
+  install's 2 takes `swpc_tex_tpa` *(confirmed)*.
+- With no `Texture Quality`, or one of 4 or more, the game takes row 0,
+  `swpc_tex_tpc` (0x5f5165).
+- A value under 4, negative ones too, gives its low byte as the row
+  (0x5f5151, 0x5edaf0). A row past the table's end, such as 3, adds no
+  pack at all (0x5edc0f). -1 is row 255, the row it starts from, so it
+  does nothing (0x5edb4e), and -254 is row 2. This wasn't tried.
+- The interface's pack is added after the world's, so it's asked first
+  (0x5edd10, 0x5edd5f).
+- A change in the options swaps the world pack: an unchanged name stays
+  where it is, and a new one is asked before every other archive with
+  flag 2 until the next module loads (0x706100). This wasn't tried.
+
+### A module's resources
+
+- Before a module loads, `modules/<module>.rim` is copied into
+  `currentgame/`, and the game reads it from there (0x4b0f70)
+  *(inferred)*. A MOD is copied in its place when there's one, and a
+  saved game's SAV the same way (0x4b9200) *(inferred)*.
+- The game then adds these, in order (0x4c3bc0, 0x409340):
+  1. `players.erf`.
+  2. `lips/<module>_loc.mod`.
+  3. `lips/localization.mod`.
+  4. `rims/<module>_a.rim` and `rims/<module>_adx.rim`, if they exist.
+  5. `modules/<module>.mod` if it exists, else `modules/<module>_s.rim`.
+  6. The module's own RIM, or a save's SAV.
+- `modules/` is a folder only while step 5 looks, and `currentgame/`
+  while step 6 does (0x4095ec, 0x40979f, 0x4097b1 to 0x4098ca).
+- An add that fails skips the rest, and the program then looks for the
+  module as an ERF in `currentgame/` (0x409933).
+- Loading another module takes the first's archives out first (0x4c8a90,
+  0x4c3f40). Loading the same one again loads them again in place.
+- `rims/` holds 12 RIMs, and the program names only `global`, `mainmenu`
+  and `chargen`. So `miniglobal`, `subglobal`, `legal` and the `dx` twins
+  aren't read *(inferred)*.
+
+### Opened by path
+
+- Music, voices and sounds are opened by their paths in `streammusic/`,
+  `streamwaves/` and `streamsounds/`, not through the containers
+  (0x5d95e0).
+- A voice named `n` and 15 more characters, the second not `_`, lies two
+  folders down: the folders are its characters 2 to 6 and 7 to 12
+  (0x5d96c6 to 0x5d9717).
+- Films are opened as `movies/<name>.bik` (0x405459).
+- The string table is opened as `dialog.tlk` by its path (0x5f502f)
+  *(inferred)*.
+
 ## In Reluva
 
 - `src/engines/odyssey/formats/resource_type.h` has the program's table,
@@ -261,12 +424,50 @@ instruction that stores the number and the string's place in the data:
 - The archives are read by `KeyArchive` ([the key](key.md#in-reluva)),
   `ERFArchive` ([ERF](erf.md#in-reluva)) and `RIMArchive`
   ([RIM](rim.md#in-reluva)).
-- Not yet: the game's order of search between `Override/`, the archives
-  and the stream folders ([phase 2](../PLAN.md#phases)).
 - `reluva-tool odyssey archives <game folder>` reads every resource of
   every archive and counts them by type: the 38 types and their counts
   in [the list of those used](#type-numbers) are its. The table, the
   lookups and the names are tested by `odyssey.unit.archives`.
+- The order of search is `Resources`
+  (`src/engines/odyssey/kotor/resources.h`). It opens an install as the
+  game starts, from `swkotor.ini`'s text: the aliases, the folders, the
+  key, `global.rim` and the two texture packs. Its containers are asked
+  in the game's order: `find()` gives the one a resource is read from,
+  by resref and type or by `<resref>.<extension>`, and
+  `containersWith()` every one that has it. `loadModule()` and
+  `unloadModule()` add and take out a module's archives, and
+  `setTextureQuality()` swaps the packs. `streamFile()`, `movieFile()`
+  and `talkTableFile()` give the files opened by path.
+- The aliases are `Aliases` (`src/engines/odyssey/kotor/aliases.h`), set
+  from the ini by `GameIni`, the program's reader
+  (`src/engines/odyssey/kotor/game_ini.h`). A resolved path is found in
+  the game's folder with case ignored; one on a drive (`d:\`) or out of
+  the folder isn't there.
+- A folder is a `GameFolder` (`src/engines/odyssey/kotor/game_folder.h`),
+  listed as the program lists one. It lists in Windows' order on every
+  system, so of two files of one resref and type the same one stays.
+- Done differently: the module's own RIM is read from `modules/`, where
+  the game's copy in `currentgame/` comes from, at the copy's place in
+  the order. A RIM's signature is checked, which the program doesn't do.
+  A file that's there but doesn't read is listed in `problems()`. A
+  module whose archive doesn't read isn't loaded, where the program
+  goes on to look in `currentgame/`.
+- Not yet: saved games (`GAMEINPROGRESS:`, a SAV) and the menus' RIMs
+  (`mainmenu.rim`, `chargen.rim`).
+- `reluva-tool odyssey resources <game folder> [-module <name>... |
+  -modules] [-hash]` opens an install and prints its aliases, then each
+  container in the order of search with its kind, flag, file, resources
+  and how many of them it supplies, and reads every resource supplied.
+  Then each module given, or with `-modules` every one in `modules/`, is
+  loaded on its own, with what it adds. Over US 1.0 it loads all 117
+  modules and reads 367,165 resources, with no problem.
+- `reluva-tool odyssey find <game folder> [-module <name>] <resref.ext>...`
+  gives where a resource is read from, then every other container that
+  has it.
+- `odyssey.unit.resources` (`tests/engines/odyssey/unit/resources.cpp`)
+  builds an install of each kind of container, and checks the order, the
+  folders' names, the ini and the aliases, the texture packs, the
+  modules and the streams' paths.
 
 ## Sources and checks
 
@@ -278,21 +479,28 @@ instruction that stores the number and the string's place in the data:
   Formats* (`KeyBIF_Format.pdf`), section 1.2 for Aurora's order of search
   and 1.3 for the types it lists, and Torlack's *NWN Data File Basics*, as
   leads *(published)*.
+- **Where the behaviour comes from:** a disassembly of US 1.0's
+  `swkotor.exe` as it lies in its file, and its strings, at the
+  addresses given, as [the working note](../research/search-order.md)
+  sets out. Nothing was run.
 - **How it was checked:** a throwaway reader listed every resource in
   every archive, with its type, place and first bytes; every resref's
   length, characters and case were counted; each loose folder was walked.
   The counts are the reader's. Reluva's readers list the same 78,004
   resources, each with the survey's archive, resref, type, offset and
   size, and `reluva-tool odyssey archives` gives the same counts.
+- **How the order was checked:** the note's addresses were each read
+  twice. `reluva-tool odyssey resources -modules` loads every module of
+  the install and reads each resource each state supplies, and `find`
+  gives the overlaps in [the order of search](#the-order-of-search).
 
 ## Open questions
 
-- The order the game searches in. A resource can be in more than one of
-  `Override/`, a module's RIMs, `rims/`, the texture packs and the key's
-  BIFs (`global.rim` and `2da.bif` both hold 153 tables, and everything
-  in `rims/` is in the key too), and the program will say which wins
-  ([phase 2](../PLAN.md#phases)). For Aurora, BioWare's key document puts
-  ERF archives first, then folders, then keys, the last added of each kind
-  first *(published)*. Whether Odyssey keeps that isn't known.
-- Which of `global.rim` and `miniglobal.rim` the game reads, and when.
-- Why one music file's name is longer than a resref can be.
+- When the menus add `mainmenu.rim` and `chargen.rim`, and take them out
+  again.
+- Whether `miniglobal.rim`, `subglobal.rim`, `legal.rim` and the `dx`
+  twins are ever read: the program names none of them.
+- What a change of Texture Quality, or a row past `texpacks.2da`'s end,
+  does in the running game.
+- Why one music file's name is longer than a resref can be. The game
+  would list it as `al_nt_dunwindlit` *(inferred)*.

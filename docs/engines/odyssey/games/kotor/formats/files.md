@@ -1,6 +1,6 @@
 # Knights of the Old Republic: the CDs and the install
 
-> **Status:** partial · **Code:** none yet · **Checked on:** US 1.0, the four CD images (every sector's header, both file trees, the setup's header and five volumes read inside them, and all 15,459 of the game's files inflated from them) and the installed folder (its 15,459 files hashed) · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/odyssey/kotor/game_ini.cpp` · **Checked on:** US 1.0, the four CD images (every sector's header, both file trees, the setup's header and five volumes read inside them, and all 15,459 of the game's files inflated from them) and the installed folder (its 15,459 files hashed) · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -161,6 +161,22 @@ says `Version = 1.00`. None of the 58 files on the CDs is a patch.
   also holds names of keys the file doesn't have, such as `RefreshRate`
   (0x7462dc), `AllowWindowedMode` (0x746620) and
   `Disable Vertex Buffer Objects` (0x735688) *(from the code)*.
+- **How the program reads `swkotor.ini`:** with its own reader, not
+  Windows' (0x5e72e0) *(from the code)*. It reads the file a line at a
+  time, 511 characters at most, so a longer line comes as pieces, each
+  read as a line (0x5e73c9) *(from the code)*. A line starting `[` starts
+  a section, which takes the lines up to the next such line (0x5e7453,
+  0x5e74bd); any other line it meets between sections starts one with no
+  lines (0x5e73e0, 0x5e742d) *(from the code)*. A section's name is the
+  text after its first `[` up to its first `]`, matched with case kept,
+  and only the first section of the name is searched (0x5e7541 to
+  0x5e7670) *(from the code)*. A key is the text before a line's first
+  `=`, matched with case kept and no spaces trimmed; its value is all
+  after that `=`, the line feed cut (0x5e75f0 to 0x5e76f8)
+  *(from the code)*. A line that is the key with no `=` would have the
+  program read its value from address 1 (0x5e768e) *(inferred)*. The
+  `[Alias]` keys name folders as [resources.md](resources.md#aliases)
+  says.
 - **`launcher/launcher.ini`**: 42 keys, the launcher's pictures, sounds,
   messages and four buttons. Its messages and the buttons' labels are
   numbers of strings in `dialog.tlk` (the labels 48280 to 48283). Each
@@ -203,9 +219,14 @@ disc's, not a CD's *(inferred)*.
 
 ## In Reluva
 
-Not read yet: [phase 3](../PLAN.md#phases).
+`GameIni` (`src/engines/odyssey/kotor/game_ini.h`) reads `swkotor.ini`
+as the program does, from its text, CRLF or LF: `Resources` takes the
+`[Alias]` keys and `Texture Quality` from it
+([resources.md](resources.md#in-reluva)). A line that is a key with no
+`=` is passed over. The rest of the ini, the CDs and the setup aren't
+read yet: [phase 3](../PLAN.md#phases).
 `reluva-tool odyssey files <folder>` lists any folder's files, with their
-sizes.
+sizes. `odyssey.unit.resources` checks the ini's reader.
 
 ## Sources and checks
 
@@ -216,6 +237,9 @@ sizes.
   cabinets as [installshield.md](../../../../../common/installshield.md)
   describes version 7's. The programs' versions are their version
   resources'.
+- **Where the ini's reading comes from:** a disassembly of `swkotor.exe`
+  at the addresses given, as
+  [the working note](../research/search-order.md#aliases) sets out.
 - **How it was checked:** with throwaway readers, run over every file: each
   image's sectors (sync, address and mode, not EDC or ECC), both its
   trees, and its files' MD5s; `data1.hdr` and the five volumes' headers

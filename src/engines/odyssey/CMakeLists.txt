@@ -14,7 +14,11 @@ reluva_add_engine(odyssey
         formats/resource_type.cpp
         formats/rim_archive.cpp
         formats/talk_table.cpp
-        formats/two_da.cpp)
+        formats/two_da.cpp
+        kotor/aliases.cpp
+        kotor/game_folder.cpp
+        kotor/game_ini.cpp
+        kotor/resources.cpp)
 
 # Its reluva-tool commands (reluva-tool help odyssey lists them).
 reluva_add_engine_tools(odyssey
@@ -23,6 +27,7 @@ reluva_add_engine_tools(odyssey
         tools/checks.cpp
         tools/files.cpp
         tools/gff.cpp
+        tools/resources.cpp
         tools/tables.cpp)
 
 # Its tests (tests/engines/odyssey/), in reluva-tests: the unit tests by
@@ -34,10 +39,11 @@ reluva_add_engine_tests(odyssey
         ${tests}/unit/archives.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/gff.cpp
+        ${tests}/unit/resources.cpp
         ${tests}/unit/tables.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.archives unit.detection unit.gff unit.tables engine)
+        unit.archives unit.detection unit.gff unit.resources unit.tables engine)
 
 # Its engine test with the game's own files, when it has one (see
 # docs/DEVELOPMENT.md, Engine tests):
