@@ -2020,6 +2020,14 @@ static void testSerializer() {
     Serializer r(&back, nullptr);
     r.syncCount(4);
     CHECK(r.err());
+    // A vector's length is taken at its word only as far as its elements go.
+    counted.writeUint32LE(0xFFFFFFFF);
+    counted.writeUint32LE(5);
+    MemoryReadStream cut(counted.data());
+    Serializer endless(&cut, nullptr);
+    endless.syncCount(3);
+    endless.syncVector(g2, [](Serializer &t, int &v) { t.syncAsInt(v, 4); });
+    CHECK(endless.err() && g2.size() == 2 && g2[0] == 5);
 }
 
 // A game's run log gets what's written while it's open, besides the main
