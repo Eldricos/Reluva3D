@@ -21,6 +21,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -70,6 +71,7 @@ public:
     };
     std::vector<Input> inputs;
     std::filesystem::path shots; ///< Where a picture is saved each second; empty for none.
+    std::span<const Color> colors = kColors;
     const Session *session = nullptr;
     audio::Mixer *mixer = nullptr; ///< What's heard, all of it kept; null to do without.
     std::vector<int16_t> heard;    ///< Left and right by turns.
@@ -95,7 +97,7 @@ public:
         img.w = s.w;
         img.h = s.h;
         for (const uint8_t p : s.pixels) {
-            const Color &c = kColors[p % kColors.size()];
+            const Color &c = colors[p % colors.size()];
             img.rgba.insert(img.rgba.end(), {c.r, c.g, c.b, 255});
         }
         char name[32];
@@ -159,6 +161,7 @@ int cmdPlay(int argc, char **argv) {
     std::optional<int> floor;
     std::filesystem::path soundFile;
     MusicDevice music = MusicDevice::kAdLib;
+    Card card = Card::kEga;
     bool ok = argc >= 4;
     for (int i = 3; ok && i < argc; ++i) {
         const std::string_view arg = argv[i];
@@ -168,6 +171,8 @@ int cmdPlay(int argc, char **argv) {
             floor = std::clamp(std::atoi(argv[++i]), kStreet, kRoof);
         else if (arg == "--sound" && i + 1 < argc)
             soundFile = argv[++i];
+        else if (arg == "--cga")
+            card = Card::kCga;
         else if (arg == "--speaker")
             music = MusicDevice::kSpeaker;
         else
@@ -175,7 +180,7 @@ int cmdPlay(int argc, char **argv) {
     }
     if (!ok || system.inputs.empty() || system.inputs.back().event.type != EventType::kQuit) {
         std::fprintf(stderr, "usage: reluva-tool noid play <game folder> <seconds>:<key>... <seconds>:quit "
-                             "[--floor <0-11>] [--shots <folder>] [--sound <WAV file> [--speaker]]\n"
+                             "[--floor <0-11>] [--shots <folder>] [--cga] [--sound <WAV file> [--speaker]]\n"
                              "keys:");
         for (const KeyName &k : kKeyNames)
             std::fprintf(stderr, " %s", k.name);
@@ -185,8 +190,11 @@ int cmdPlay(int argc, char **argv) {
     GameData data;
     Console console(system);
     Error e = loadGameData(argv[2], data);
+    if (card == Card::kCga)
+        toCga(data);
+    system.colors = colorsOf(card);
     if (!e)
-        e = console.open();
+        e = console.open(card);
     if (e) {
         std::fprintf(stderr, "%s\n", e.message.c_str());
         return 1;
@@ -211,15 +219,15 @@ int cmdPlay(int argc, char **argv) {
     return 0;
 }
 
-const tool::Commands
-    kCommands("noid",
-              {
-                  {"play",
-                   "<game folder> <seconds>:<key>... <seconds>:quit [--floor <0-11>] [--shots <folder>] "
-                   "[--sound <WAV file> [--speaker]]",
-                   "play the game with keys pressed at given times, and say how it went; what was seen and heard can "
-                   "be saved, with the music on an AdLib or the PC's speaker",
-                   cmdPlay},
-              });
+const tool::Commands kCommands(
+    "noid",
+    {
+        {"play",
+         "<game folder> <seconds>:<key>... <seconds>:quit [--floor <0-11>] [--shots <folder>] "
+         "[--cga] [--sound <WAV file> [--speaker]]",
+         "play the game with keys pressed at given times, and say how it went; what was seen and heard can "
+         "be saved, in the CGA's colors rather than the EGA's, and with the music on an AdLib or the PC's speaker",
+         cmdPlay},
+    });
 
 } // namespace

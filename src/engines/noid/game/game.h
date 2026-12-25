@@ -31,7 +31,7 @@ constexpr size_t kMostFigures = 20;
 class Game {
 public:
     /** `data` has to outlast it. `seed` starts its random numbers. */
-    Game(const GameData &data, uint32_t seed) : _data(data), _random(seed) {}
+    Game(const GameData &data, uint32_t seed);
 
     /** Starts a new game: on the street, or to look at another floor, there. */
     void start(Host &host, int floor = kStreet);
@@ -110,6 +110,8 @@ private:
     void keep(Figure &figure) const;
     void lineUp(Figure &figure, bool level) const;
     void draw(Host &host);
+    void showChanges();
+    void erase(Figure &figure);
     void drawMarks();
     void climbScore(Host &host);
     void showPossessions();

@@ -11,13 +11,20 @@
 namespace reluva::noid {
 
 /**
- * The game's screens in the EGA's memory: two, one of which is shown while
- * the other is drawn on, and a clean one of the floor without anybody
- * (03be:0782). What is only drawn on one of the two flickers, as a ringing
- * phone does.
+ * The game's screens: one shown, one drawn on, and a clean one of the floor
+ * without anybody (03be:0782). The EGA has room for them all, and shows the
+ * first two by turns; what is only drawn on one of them flickers, as a
+ * ringing phone does. The CGA has one, on which the game copies what has
+ * changed.
  */
 class Screens {
 public:
+    explicit Screens(Card card)
+        : _pages{Picture::blank(kScreenW, kScreenH, card), Picture::blank(kScreenW, kScreenH, card)},
+          _clean(Picture::blank(kScreenW, kScreenH, card)) {}
+
+    /** Whether the one drawn on is shown next, in place of the other. */
+    bool takeTurns() const { return _clean.card == Card::kEga; }
     ///@{
     Picture &shown() { return _pages[_shown]; }
     const Picture &shown() const { return _pages[_shown]; }
@@ -34,10 +41,18 @@ public:
         draw(hidden());
         draw(_clean);
     }
+    /** The same with each that has the status bar kept up to date, for only the one shown needs it on the CGA. */
+    template<typename Draw>
+    void onBars(Draw draw) {
+        if (takeTurns())
+            onAll(draw);
+        else
+            draw(shown());
+    }
 
 private:
-    std::array<Picture, 2> _pages = {Picture::blank(kScreenW, kScreenH), Picture::blank(kScreenW, kScreenH)};
-    Picture _clean = Picture::blank(kScreenW, kScreenH);
+    std::array<Picture, 2> _pages;
+    Picture _clean;
     size_t _shown = 0;
 };
 

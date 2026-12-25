@@ -287,6 +287,35 @@ void testPicture(const std::filesystem::path &) {
     CHECK(street.at(0, 150) == test::kNoidPlayer && street.at(319, 150) == 1);
 }
 
+// The CGA's game is the EGA's, on one screen where only what changes is drawn again.
+void testCga(const std::filesystem::path &) {
+    Play ega(1);
+    Play cga(1, Card::kCga);
+    const uint8_t player = cga.data.player[0].picture.pixels[0];
+    const uint8_t floor = cga.data.picture(floorPictureFile(1))->pixels[0];
+    CHECK(player != floor);
+    for (int i = 0; ega.p.x < 296; ++i) { // from there on it goes by eights on the EGA
+        const Command command = i % 20 == 10 ? Command::kJump : Command::kRight;
+        ega.step({command});
+        cga.step({command});
+        CHECK(ega.p.x == cga.p.x && ega.p.y == cga.p.y && ega.game.random() == cga.game.random());
+        // They're all there, and no trace of where they were, but for the
+        // sides, where the EGA's marks are wider.
+        Picture whole = ega.game.screen();
+        toCga(whole);
+        int wrong = 0;
+        for (int y = 0; y < kScreenH; ++y)
+            for (int x = 8; x < kScreenW - 8; ++x)
+                wrong += whole.at(x, y) != cga.game.screen().at(x, y) ? 1 : 0;
+        CHECK(wrong == 0);
+    }
+    // Its marks are four pixels wide.
+    cga.start(1);
+    cga.step();
+    CHECK(cga.game.screen().at(0, 157) == 3 && cga.game.screen().at(3, 157) == 3);
+    CHECK(cga.game.screen().at(4, 157) == floor && cga.game.screen().at(319, 157) == 3);
+}
+
 void testStatusBar(const std::filesystem::path &) {
     const GameData data = test::makeNoidData();
     Status status;
@@ -322,4 +351,5 @@ static const test::Suite kSuite("noid.unit.game", {{"walking", testWalking},
                                                    {"cheats", testCheats},
                                                    {"score", testScore},
                                                    {"picture", testPicture},
+                                                   {"CGA", testCga},
                                                    {"status bar", testStatusBar}});

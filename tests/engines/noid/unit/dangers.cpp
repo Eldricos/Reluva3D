@@ -151,8 +151,8 @@ void testRockets(const std::filesystem::path &) {
 void testNearMisses(const std::filesystem::path &) {
     // A rocket has to meet the player in four places at least, each a row
     // high and four pixels wide.
-    for (const int rows : {3, 4}) {
-        Play play;
+    for (const auto &[rows, card] : {std::pair(3, Card::kEga), {4, Card::kEga}, {3, Card::kCga}, {4, Card::kCga}}) {
+        Play play(kStreet, card);
         for (const int row : {int(kFlying), kFlying + 1})
             for (const int sprite : play.data.tables.noids[size_t(row)]) {
                 std::vector<uint8_t> &clear = play.data.noids[size_t(sprite)].clear;

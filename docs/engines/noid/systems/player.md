@@ -110,7 +110,8 @@ than the player is.
 
 `0069:0776`. The player goes behind the Noids, the furniture and the doors,
 which are drawn over them. The last 8 pixels on each side with stairs are put
-back as they were, so nobody shows there.
+back as they were, so nobody shows there. With a CGA it's the last 4, and the
+mark below is as wide.
 
 On the building's floors a white mark 8 pixels wide and 2 high at both sides
 of the screen tells the player's storey. It's 11 pixels below their top, and

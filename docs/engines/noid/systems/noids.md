@@ -85,7 +85,9 @@ A rocket hits by what's on the screen, whatever the storey (`06d2:08a2`):
 - **Two oddities.** The count starts from a multiple of 8, but the player is
   drawn from one of 4, so the rocket's pixels in the four columns before
   the player may count too. With the player partly off the right side, it
-  goes on at the left of the next row, as the screen's memory does.
+  goes on at the left of the next row, as the screen's memory does. With a
+  CGA neither happens: the sprites are drawn, and counted, from a multiple
+  of 4.
 
 The player then drops to the floor, if they were in the air, and the pizza
 is lost when the smoke has cleared.

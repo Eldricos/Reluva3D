@@ -11,9 +11,9 @@ files):
 |---|---|
 | `noid.unit.detection` | Recognising a made-up install, and Verify Game Files naming what's missing or damaged |
 | `noid.unit.packed` | Unpacking files and banks of each kind, and refusing damaged ones |
-| `noid.unit.pictures` | Reading pictures, masks and sampled sounds, refusing damaged ones, and drawing |
+| `noid.unit.pictures` | Reading pictures, masks and sampled sounds, refusing damaged ones, and drawing, for the EGA and the CGA |
 | `noid.unit.program` | Reading the program's tables, and refusing ones that make no sense |
-| `noid.unit.game` | The player walking, leaping, climbing and at doors, by keys and by joystick; the cheats, the score, the status bar and what's drawn |
+| `noid.unit.game` | The player walking, leaping, climbing and at doors, by keys and by joystick; the cheats, the score, the status bar and what's drawn, the same with either card |
 | `noid.unit.controls` | Every control bound, and to nothing twice; keys, held keys and rebound ones, on the keyboard, mouse and controller; the joystick; a start by controller, with a pause |
 | `noid.unit.dangers` | Noids coming in, walking, leaping and pouncing; rockets, and how near they have to come; trap doors, keys and doors, each kind of phone, Noid Avoiders, the clock, and Game Over |
 | `noid.unit.ending` | The computer, with the right code and a wrong one; the last door's locks and winning; the roof's keys, its plane and its water balloons |
@@ -77,6 +77,8 @@ and go on from those.
 - [ ] Hear another song on each screen, the score climb, the phones ring and
       the Noid laugh. Esc stops the music, and S all of it. The same with
       *Music Played On* set to the PC's speaker.
+- [ ] Play a few floors with *Graphics Card* set to CGA: black, cyan, red and
+      white, with nothing left behind by whoever moves.
 - [ ] Walk through a few floors, up and down, and see the score climb.
 - [ ] Take a key and unlock a door. Answer phones until one is a bomb.
 - [ ] Step on a trap door. Let a Noid and a rocket catch you. Use a Noid
@@ -111,3 +113,6 @@ and go on from those.
 | 2026-12-25 | 1.1 | Linux, in code | 24 games of 4 minutes with keys and a controller at random, a third of them with the cheats, under the same sanitizers: nothing found |
 | 2026-12-25 | 1.1 | Linux, on a virtual screen | In Reluva's window, by sent keys and clicks: Game Controls' list, Jump put on Z there and used in play; Manual Pause with the AdLib and the speaker, going on from the same sound, and leaving while paused; the window losing the focus; the cheats, and starting at floor 1 and on the roof. By a virtual controller: past the title, walking, a Noid Avoider, pause and help. Not checked: a real controller, or anything by a person |
 | 2026-12-25 | 1.1 | Linux, in code | A whole game won from the title, in Reluva and in DOSBox 0.74-3, by the same keys in the same frames: the same state after each of 2,008 frames, the same score, and the same pictures ([building](systems/building.md#sources-and-checks)). F6, Ctrl-J, Alt-K, Alt-M, Alt-N and 000, in the original's memory. Not checked: a whole game by a person |
+| 2026-12-25 | 1.1 | Linux, in code | As a CGA's, against films of DOSBox 0.74-3: a whole game won by the same keys, pizzas lost on floors 19 to 24 and the roof, each kind of phone, doors, Noid Avoiders, the help box, every fade ([building](systems/building.md#sources-and-checks), [screens](systems/screens.md#sources-and-checks)) |
+| 2026-12-25 | 1.1 | Linux, in code | 27 games of 4 minutes as a CGA's, with keys and a controller at random, under the same sanitizers: nothing found |
+| 2026-12-25 | 1.1 | Linux, on a virtual screen | In Reluva's window: *Graphics Card* among the game's settings, and the title and street in the CGA's colours. Not checked: anything by a person |

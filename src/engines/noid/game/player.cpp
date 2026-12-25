@@ -270,8 +270,7 @@ void Game::useAvoider(Host &host) {
         if (const Sprite *sprite = spriteOf(_player, _player.sprite))
             drawSprite(_screens.hidden(), *sprite, _player.x, _player.y);
         clearNoids();
-        const Figure::Area &a = _player.drawn;
-        copyArea(_screens.hidden(), _screens.clean(), a.x, a.y, a.w, a.h);
+        erase(_player);
     }
     host.dropKeys();
     showPossessions();

@@ -58,7 +58,7 @@ for: a key's, a sign's and a van's.
 ## Behaviour
 
 - **Colours** are the EGA's 16 as it starts with them: nothing changes the
-  palette *(confirmed)*.
+  palette *(confirmed)*. With a CGA there are [four](#with-a-cga).
 - **Whole pictures** replace what's there (`0d24:000a`).
 - **Pictures with a mask** take two steps: the screen keeps the bits of
   colour the mask has too (`0de1:0008`), then the picture's are added
@@ -73,8 +73,33 @@ for: a key's, a sign's and a van's.
   and another if it starts in the second half of one (`0dc1:0000`)
   *(confirmed)*.
 
+### With a CGA
+
+The files have no pictures for it. The program makes each its own as it
+loads it (`03be:0bd5`), two bits a pixel, four pixels to a byte:
+
+| EGA's colours (`0c5c:000a`) | CGA's |
+|---|---|
+| 0, 2, 6, 8 | 0, black |
+| 3, 9, 10, 11 | 1, light cyan |
+| 4, 5, 12, 13 | 2, light red |
+| 1, 7, 14, 15 | 3, white |
+
+- **Red, not magenta.** The game asks for the BIOS's mode 5
+  (`03be:0009`), whose third colour is red on a CGA with a colour monitor.
+  An EGA or VGA shows the same mode in magenta. Both were seen in DOSBox
+  *(confirmed)*.
+- **A mask** is clear where the EGA's is.
+- **Sideways** a sprite moves in steps of 4 pixels wherever it is
+  (`0c83:0028`, `0ca6:000e`) *(confirmed)*.
+- **A part of a screen** is copied by bytes of 4 pixels: one more than its
+  width asks for only if that's a multiple of 4, and a row more than its
+  height, unless that's 0 (`0d63:001e`) *(confirmed)*.
+
 ## In Reluva
 
+- `noid::toCga` makes the CGA's pictures of the EGA's. The screen drawn on
+  knows its card (`noid::Card`), and with it what a byte is.
 - `noid::readPictures` and `noid::readSprites`; `copyPicture`,
   `maskPicture`, `addPicture`, `invertPicture` and `drawSprite` draw them,
   and `copyArea` copies a part of a screen.
@@ -90,5 +115,7 @@ for: a key's, a sign's and a van's.
   their doors, keys and furniture, are the same to the pixel as DOSBox's
   screen, above the status bar. The other screens differ only where the
   player, Noids and rockets stand.
+  As a CGA's, a whole game's pictures are DOSBox's to the pixel
+  ([building](../systems/building.md#sources-and-checks)).
 - `noid.unit.pictures` tests the readers and the drawing on pictures made
   in code, and the `contents` step of `noid.gamedata` reads the game's.

@@ -73,9 +73,9 @@ them or from anyone else's.
    Manual Pause, and developer settings.
 8. **Checked against the original** (under way). Done: [a whole game, won with
    the same seed and the same keys in Reluva and
-   DOSBox](systems/building.md#sources-and-checks). Left: a whole game won
-   [by a person](TESTING.md#a-playthrough-by-hand), and the CGA picture, if
-   wanted.
+   DOSBox](systems/building.md#sources-and-checks), and [the CGA's
+   picture](formats/pictures.md#with-a-cga), compared in the same way. Left: a
+   whole game won [by a person](TESTING.md#a-playthrough-by-hand).
 
 Each phase has unit tests on files made in code, steps in the basic engine
 test, and a step in the game-files test (`RELUVA_NOID`).
@@ -90,7 +90,7 @@ test, and a step in the game-files test (`RELUVA_NOID`).
 | Frame rate | Not offered: the game steps 9.1 times a second (`fpsRestriction`) |
 | Manual pause | Offered everywhere; the game's own (Esc) stays |
 | Game Controls | Every key and the joystick, on key, mouse or controller. No controls menu of its own, so `kLauncherOnly` |
-| Options | Music on AdLib or the speaker. For developers, [the game's cheats](systems/controls.md#cheats) and which screen to start on |
+| Options | The picture as an EGA's or a CGA's, and music on AdLib or the speaker. For developers, [the game's cheats](systems/controls.md#cheats) and which screen to start on |
 | Players, driving devices | One player, by the program; nothing is driven |
 | Mouse | Does nothing until Game Controls gives it something; its pointer is hidden |
 | Documents | None known |
@@ -112,7 +112,8 @@ test, and a step in the game-files test (`RELUVA_NOID`).
 | 2026-12-25 | One engine for one game, `noid` | No other game is known to share its program |
 | 2026-12-25 | Read floors, animations and tunes from the player's `NOID.EXE` | They are the game's content, which the repository never holds |
 | 2026-12-25 | No import | The files come from floppies as one folder; there is nothing to unpack or merge |
-| 2026-12-25 | EGA first; CGA perhaps later; Hercules not | EGA is what this release is for. The program makes its CGA pictures from the same files as it loads them (`03be:0bd5`; seen in DOSBox), so it can follow cheaply |
+| 2026-12-25 | EGA first, then CGA; Hercules not | EGA is what this release is for. The program makes its CGA pictures from the same files as it loads them (`03be:0bd5`), so the CGA could follow cheaply |
+| 2026-12-25 | The CGA's colours are a CGA's: red, not the magenta an EGA shows in the same mode | Who has the better card plays with 16 colours; the four were chosen for the CGA |
 | 2026-12-25 | Unpacking, `.MUS` songs and the PC speaker go in shared code | Other DOS games will need them |
 | 2026-12-25 | Fades and waits as in DOSBox at 3,000 cycles | The game times them by the PC, and gets it wrong on fast ones. There, its milliseconds come out true |
 | 2026-12-25 | A controller is the game's joystick, not more keys | Its stick then walks, runs and stops as the original's does, and that can be compared with it |

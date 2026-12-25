@@ -198,7 +198,15 @@ public:
 
 /** A game in play on the made-up building, from the given floor. */
 struct NoidPlay {
-    explicit NoidPlay(int floor = noid::kStreet) { start(floor); }
+    explicit NoidPlay(int floor = noid::kStreet, noid::Card card = noid::Card::kEga) : data(dataFor(card)) {
+        start(floor);
+    }
+    static noid::GameData dataFor(noid::Card card) {
+        noid::GameData data = makeNoidData();
+        if (card == noid::Card::kCga)
+            toCga(data);
+        return data;
+    }
 
     void start(int floor) { game.start(host, floor); }
     /** Lets a frame pass, with these keys pressed before it. True if it ended on another floor, or this one anew. */
@@ -239,7 +247,7 @@ struct NoidPlay {
         return n;
     }
 
-    noid::GameData data = makeNoidData();
+    noid::GameData data;
     NoidHost host;
     noid::Game game{data, 1};
     noid::Figure &p = game.player();

@@ -136,6 +136,34 @@ void testAreas(const std::filesystem::path &) {
           (Bytes{8, 9, 10, 11, 12, 13, 14, 15, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}));
 }
 
+void testCga(const std::filesystem::path &) {
+    Picture all = {16, 1, {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15}};
+    toCga(all);
+    CHECK(all.card == Card::kCga && all.pixels == (Bytes{0, 3, 0, 1, 2, 2, 0, 3, 0, 1, 1, 1, 2, 2, 3, 3}));
+    CHECK(colorsOf(Card::kCga).size() == 4 && colorsOf(Card::kEga).size() == 16);
+    // Partly off a side, a sprite still goes to the 4 pixels it's in.
+    Sprite sprite;
+    sprite.picture = {8, 1, {0, 0, 0, 0, 0, 0, 0, 1}, Card::kCga};
+    sprite.clear = {1, 1, 1, 1, 1, 1, 1, 0};
+    for (const auto &[x, seen] : {std::pair(5, 11), {-1, 3}, {-4, 3}, {24, 31}, {28, -1}}) {
+        Picture screen = Picture::blank(32, 1, Card::kCga);
+        drawSprite(screen, sprite, x, 0);
+        CHECK(columnIn(screen) == seen);
+    }
+    // Fours are copied, one more if they'd fit, and a row more.
+    const Picture from{32, 3, Bytes(96, 1), Card::kCga};
+    const auto copied = [&](int x, int w) {
+        Picture screen = Picture::blank(32, 3, Card::kCga);
+        copyArea(screen, from, x, 1, w, 0); // nothing, not even the row more
+        copyArea(screen, from, x, 0, w, 1);
+        CHECK(screen.at(0, 2) == 0 && screen.at(31, 2) == 0);
+        return std::pair(columnIn(screen), int(std::ranges::count(screen.pixels, 1)));
+    };
+    CHECK(copied(0, 1) == std::pair(0, 8) && copied(7, 3) == std::pair(4, 8));
+    CHECK(copied(8, 8) == std::pair(8, 24) && copied(-5, 9) == std::pair(0, 8) && copied(31, 1) == std::pair(28, 8));
+    CHECK(cutPicture({8, 1, {0, 1, 2, 3, 3, 2, 1, 0}, Card::kCga}, 6, 0, 2, 1).pixels == (Bytes{3, 2}));
+}
+
 void testSpeakerSounds(const std::filesystem::path &) {
     std::vector<SpeakerSound> out;
     const Bytes file = {2, 0, 0xaa, 0x55, 0, 0, 1, 0, 0xff};
@@ -150,4 +178,5 @@ static const test::Suite kSuite("noid.unit.pictures", {{"pictures", testPictures
                                                        {"drawing", testDrawing},
                                                        {"sides", testSides},
                                                        {"areas", testAreas},
+                                                       {"CGA", testCga},
                                                        {"speaker sounds", testSpeakerSounds}});

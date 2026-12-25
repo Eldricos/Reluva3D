@@ -18,6 +18,7 @@ constexpr int kColumns = kScreenW / kColumn;
 // a generator with no other use. It has 32,768 to copy, some of them below
 // the screen, and doesn't wait between them (02ba:094a).
 constexpr uint32_t kSpecks = 0x8000;
+constexpr uint32_t kCgaSpecks = 0x4000;
 constexpr int kDissolveSteps = 64;
 
 } // namespace
@@ -55,11 +56,12 @@ int Fade::steps() const {
 
 // The game sets its fades' pace by how fast the PC is, and gets it wrong on
 // one much faster than it was written for. These were timed in DOSBox at
-// 3,000 cycles, where its own milliseconds come out true.
+// 3,000 cycles, where its own milliseconds come out true. But for the
+// dissolve, they're the same with either card.
 int Fade::stepMicros() const {
     switch (_kind) {
     case FadeKind::kDissolve:
-        return 10800;
+        return _to->card == Card::kCga ? 2950 : 10800; // half as many, and copied without choosing a plane
     case FadeKind::kRowsInward:
     case FadeKind::kRowsOutward:
         return 21100;
@@ -89,8 +91,12 @@ int Fade::moreOf(int line, int length) {
 }
 
 void Fade::dissolve(Picture &screen) {
+    if (screen.card == Card::kCga) {
+        dissolveCga(screen);
+        return;
+    }
     for (uint32_t i = 0; i < kSpecks / kDissolveSteps; ++i) {
-        _speck = _speck * 0x015a4e35u + 1u;
+        nextSpeck();
         const uint8_t plane = uint8_t(1u << (_speck & 3));
         const size_t at = size_t((_speck & (kSpecks - 1)) >> 2) * 8;
         for (size_t p = at; p < at + 8 && p < screen.pixels.size(); ++p)
@@ -98,14 +104,35 @@ void Fade::dissolve(Picture &screen) {
     }
 }
 
+// The CGA's copies a byte, four pixels, at a time, and has 16,384 to copy.
+// The odd rows are in the second half of them (02ba:0903).
+void Fade::dissolveCga(Picture &screen) {
+    constexpr uint32_t kHalf = kCgaSpecks / 2;
+    for (uint32_t i = 0; i < kCgaSpecks / kDissolveSteps; ++i) {
+        nextSpeck();
+        const uint32_t byte = _speck & (kCgaSpecks - 1);
+        const int row = int(byte % kHalf / kColumns * 2 + byte / kHalf);
+        const int x = int(byte % kHalf % kColumns) * kColumn;
+        if (row < screen.h)
+            std::copy_n(&_to->pixels[size_t(row * screen.w + x)], kColumn, &screen.at(x, row));
+    }
+}
+
+void Fade::nextSpeck() {
+    _speck = _speck * 0x015a4e35u + 1u;
+}
+
 // Every other eight pixels, from the row down to the third below it: it
 // copies twice as many as it means to, but the rest is off the screen or
-// due soon (0dc1:016b).
+// due soon (0dc1:016b). The CGA's goes by fours, and copies just those of
+// the row (0c7b:000c).
 void Fade::interleave(Picture &screen) {
+    const int cell = cellOf(screen.card);
+    const int most = screen.card == Card::kCga ? kColumns / 2 : 80;
     const auto copy = [&](int row, int from) {
-        for (int i = 0; i < 80; ++i) {
-            const size_t at = size_t(row * kScreenW + (from + i * 2) * 8);
-            for (size_t p = at; p < at + 8 && p < screen.pixels.size(); ++p)
+        for (int i = 0; i < most; ++i) {
+            const size_t at = size_t(row * kScreenW + (from + i * 2) * cell);
+            for (size_t p = at; p < at + size_t(cell) && p < screen.pixels.size(); ++p)
                 screen.pixels[p] = _to->pixels[p];
         }
     };

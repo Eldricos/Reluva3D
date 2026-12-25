@@ -31,8 +31,8 @@ public:
     Console(const Console &) = delete;
     Console &operator=(const Console &) = delete;
 
-    /** Sets up the window. */
-    Error open();
+    /** Sets up the window, with the card's colours. */
+    Error open(Card card = Card::kEga);
 
     /** The screen, shown from the next wait on. */
     Picture &screen() { return *_screen; }

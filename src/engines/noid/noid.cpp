@@ -40,6 +40,11 @@ constexpr const char *kMusicDevice = "music_device";
 constexpr const char *kOnAdLib = "adlib";
 constexpr const char *kOnSpeaker = "speaker";
 
+// The graphics card that it's drawn for, by its setting.
+constexpr const char *kGraphicsCard = "graphics_card";
+constexpr const char *kOnEga = "ega";
+constexpr const char *kOnCga = "cga";
+
 // Developer settings.
 constexpr const char *kCheatKeys = "cheat_keys";
 constexpr const char *kStartFloor = "start_floor";
@@ -121,10 +126,12 @@ public:
         GameData data;
         if (Error e = loadGameData(_target.path, data))
             return e;
+        if (setting(kGraphicsCard) == kOnCga)
+            toCga(data);
         _sys.setWindowTitle("Avoid the Noid");
         const bool cheats = developerMode() && setting(kCheatKeys) == "1";
         Console console(_sys, Controls(_target.settings, cheats));
-        if (Error e = console.open())
+        if (Error e = console.open(data.card))
             return e;
         audio::Mixer mixer(_sys.audioRate());
         mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
@@ -188,6 +195,13 @@ public:
 
     std::vector<GameOption> engineOptions() const override {
         std::vector<GameOption> options = {
+            {kGraphicsCard,
+             "Graphics Card",
+             "An EGA with 16 colors, or a CGA with four. The game draws for either.",
+             true,
+             {{kOnEga, "EGA"}, {kOnCga, "CGA"}},
+             false,
+             {}},
             {kMusicDevice,
              "Music Played On",
              "An AdLib card, or the PC's own speaker as on a PC without one. The game had both.",

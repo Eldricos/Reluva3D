@@ -26,7 +26,8 @@ by Eli's Software Encyclopedia; neither has been seen here. The Commodore
 - **Starting it** shows the credits, the title and the Noid, then the game:
   the street, the building with its Noids, rockets, trap doors, keys, doors
   and phones, floor 29's computer, the roof with its plane, and the last
-  door, with the music on an AdLib or the PC's speaker.
+  door, in the colours of an EGA or a CGA, with the music on an AdLib or the
+  PC's speaker.
 - **Game Controls** puts every key, and the joystick, on any key, mouse
   button or controller.
 - **Still to come** is what [PLAN.md](PLAN.md) has next: a whole game played
@@ -57,7 +58,11 @@ keyboard, as in the original.
 **Manual Pause,** there too, has **Pause/Break** stop all of it, sound and
 clock included; Esc is the game's own pause.
 
-**Music Played On,** in the game's settings, chooses an AdLib card or the
+**Graphics Card,** in the game's settings, chooses the EGA's 16 colours or
+the CGA's four, black, cyan, red and white, as the original would show them
+on such a PC.
+
+**Music Played On,** there too, chooses an AdLib card or the
 PC's own speaker, which the game had other tunes for.
 
 **The data viewer** opens in `reluva-viewer`, not in the game: from its

@@ -51,20 +51,21 @@ constexpr int kSplashY = 142;
 constexpr int kSplashEffect = 5; // by its place in SOUNDS.SND
 
 // A sprite on the screen, as drawSprite() has it: in steps of 4, but of 8 if
-// it's partly off the screen.
+// it's partly off the EGA's screen.
 class Shape {
 public:
-    Shape(const Sprite &sprite, const Figure &figure)
-        : _sprite(sprite), _x(figure.x), _y(figure.y), _whole(figure.x >= 0 && figure.x + w() <= kScreenW) {
-        const bool byFours = figure.x >= 0 && (figure.x + 7) / 8 + w() / 8 <= kScreenW / 8 + 1;
+    Shape(const Sprite &sprite, const Figure &figure, Card card)
+        : _sprite(sprite), _x(figure.x), _y(figure.y), _left(figure.x & -cellOf(card)),
+          _whole(figure.x >= 0 && figure.x + w() <= kScreenW) {
+        const bool byFours = card == Card::kCga || (figure.x >= 0 && (figure.x + 7) / 8 + w() / 8 <= kScreenW / 8 + 1);
         _drawnX = figure.x & (byFours ? ~3 : ~7);
     }
 
     int w() const { return _sprite.picture.w; }
     int h() const { return _sprite.picture.h; }
-    /** The left of the eights of pixels it starts in, and of its picture. */
+    /** The left of the byte it starts in, and of its picture. */
     ///@{
-    int left() const { return _x & ~7; }
+    int left() const { return _left; }
     int drawnLeft() const { return _drawnX; }
     ///@}
     /** Whether its pixel at (x, y) of the screen shows something. */
@@ -83,6 +84,7 @@ private:
     const Sprite &_sprite;
     int _x;
     int _y;
+    int _left;
     bool _whole;
     int _drawnX;
 };
@@ -273,6 +275,8 @@ void Game::hit(Noid &thrown) {
 // from a multiple of 8 on, but the player is drawn from one of 4, a rocket
 // may meet the four columns before the player as well. Past the right side
 // it looks at the left of the next row, as the screen's memory goes on there.
+// The CGA has none of that: both are looked for and drawn from a multiple of 4
+// on, so it's just where they meet.
 int Game::overlap(const Figure &thrown) {
     const auto now = [&](const Figure &figure) {
         const Animation &steps = stepsOf(figure);
@@ -283,10 +287,13 @@ int Game::overlap(const Figure &thrown) {
     const Sprite *its = now(thrown);
     if (!mine || !its)
         return 0;
-    const Shape player(*mine, _player);
-    const Shape other(*its, thrown);
+    const bool cga = _data.card == Card::kCga;
+    const Shape player(*mine, _player, _data.card);
+    const Shape other(*its, thrown, _data.card);
     Picture &screen = _screens.hidden();
     const auto black = [&](int x, int y) {
+        if (cga)
+            return x < kScreenW && player.shows(x, y) && other.shows(x, y);
         if (x >= kScreenW)
             return y + 1 < kScreenH && screen.at(x - kScreenW, y + 1) == 0;
         if (x >= player.drawnLeft() && !player.shows(x, y))

@@ -27,9 +27,11 @@ constexpr int kFramesASecond = 4; // of the game's own, which are less than half
 constexpr int kRoofKeys = 3;
 constexpr int kLastLocks = 3;
 constexpr int kBarTop = 180;
-constexpr uint8_t kWhite = 15;
 
 } // namespace
+
+Game::Game(const GameData &data, uint32_t seed) : _data(data), _random(seed), _screens(data.card) {
+}
 
 void Game::start(Host &host, int floor) {
     _floors = _data.tables.floors;
@@ -104,7 +106,7 @@ void Game::tick() {
         _status.lives = 0;
         _player.storey = kLost;
     }
-    _screens.onAll([&](Picture &screen) { drawTime(screen, _data, _status); });
+    _screens.onBars([&](Picture &screen) { drawTime(screen, _data, _status); });
 }
 
 // To another floor, or the start of this one with a pizza less (0069:062e).
@@ -158,7 +160,7 @@ void Game::enter(Host &host, bool another) {
 
     Picture &screen = _screens.hidden();
     if (another) {
-        screen = Picture::blank(kScreenW, kScreenH);
+        screen = Picture::blank(kScreenW, kScreenH, _data.card);
         if (const Picture *p = _data.picture(floorPictureFile(_floor)))
             copyPicture(screen, *p, 0, 0);
     } else {
@@ -202,18 +204,37 @@ void Game::draw(Host &host) {
     drawFurniture(screen, _data, _floor);
     drawDoors(host, screen, _screens.shown());
     drawMarks();
-    _screens.flip();
+    if (_screens.takeTurns())
+        _screens.flip();
+    else
+        showChanges();
 
     climbScore(host);
 
-    // The screen hidden now is the one before last. Rid it of those on it (0069:0aab).
-    const auto erase = [&](const Figure::Area &a) {
-        copyArea(_screens.hidden(), _screens.clean(), a.x, a.y, a.w, a.h);
+    erase(_player);
+    for (Noid &noid : _noids)
+        if (noid.here)
+            erase(noid);
+}
+
+// On the CGA's one screen, from the one drawn on: where everybody was and is
+// (0069:1064), and the phones that ring (086a:03a2).
+void Game::showChanges() {
+    const auto show = [&](int x, int y, int w, int h) { copyArea(_screens.shown(), _screens.hidden(), x, y, w, h); };
+    const auto showFigure = [&](const Figure &figure) {
+        const Figure::Area &a = figure.drawn;
+        show(a.x, a.y, a.w + 1, a.h + 1);
+        if (const Sprite *sprite = spriteOf(figure, figure.sprite))
+            show(figure.x, figure.y, sprite->picture.w, sprite->picture.h);
     };
-    erase(_player.drawn);
+    showFigure(_player);
     for (const Noid &noid : _noids)
         if (noid.here)
-            erase(noid.drawn);
+            showFigure(noid);
+    if (const Picture *p = _data.picture("BACKGR.XYZ", kPhonePicture))
+        for (size_t i = 0; i < _ringing.size(); ++i)
+            if (_ringing[i].active)
+                show(here().phones[i].x, storeyY(here().phones[i].storey) - 1, p->w, p->h);
 }
 
 // The score shown climbs to the player's, with a tone each time (07b5:0001).
@@ -227,10 +248,10 @@ void Game::climbScore(Host &host) {
     }
     host.tone(2700 + _status.score % 8 * 200);
     _status.score += std::min(behind, 9) + (behind > 100 ? 53 : 0);
-    _screens.onAll([&](Picture &screen) { drawScore(screen, _data, _status); });
+    _screens.onBars([&](Picture &screen) { drawScore(screen, _data, _status); });
 }
 
-// Nobody shows in the last eight pixels on the sides with stairs. The white
+// Nobody shows in the last byte's pixels on the sides with stairs. The white
 // marks there tell the player's storey, and move up and down as they climb
 // out of sight (0069:1c1a).
 void Game::drawMarks() {
@@ -241,20 +262,20 @@ void Game::drawMarks() {
         copyArea(screen, _screens.clean(), kScreenW - 1, 0, 1, kScreenH);
     if (!indoors())
         return;
-    constexpr int kMarkW = 8;
+    const int markW = cellOf(screen.card);
     const int height = std::max(_player.x - 300, 0) - std::max(-8 - _player.x, 0);
     const int y = storeyY(_player.storey) + 11 - (_player.storey == 2 ? -height : height);
     if (y >= 0 && y + 1 < kScreenH)
         for (const int row : {y, y + 1})
-            for (int i = 0; i < kMarkW; ++i)
-                screen.at(i, row) = screen.at(kScreenW - 1 - i, row) = kWhite;
+            for (int i = 0; i < markW; ++i)
+                screen.at(i, row) = screen.at(kScreenW - 1 - i, row) = whiteOf(screen.card);
     // They show at once.
     for (const int side : {0, kScreenW - 1})
         copyArea(_screens.shown(), screen, side, 0, 1, kScreenH);
 }
 
 void Game::showPossessions() {
-    _screens.onAll([&](Picture &screen) { drawPossessions(screen, _data, _status); });
+    _screens.onBars([&](Picture &screen) { drawPossessions(screen, _data, _status); });
 }
 
 void Game::showBox(Host &host, const Picture &picture) {
@@ -268,11 +289,21 @@ void Game::showBox(Host &host, const char *file) {
 }
 
 // Where the figure is on the screen shown, to be cleared once that's the
-// hidden one (0069:0a72).
+// hidden one (0069:0a72). With the CGA, erase() does that.
 void Game::keep(Figure &figure) const {
     const Sprite *sprite = spriteOf(figure, figure.sprite);
-    if (sprite)
+    if (sprite && _screens.takeTurns())
         figure.drawn = {figure.x, figure.y, sprite->picture.w + 4, sprite->picture.h};
+}
+
+// Rids the hidden screen of the figure: the EGA's is the one before last,
+// and the CGA's the one just drawn (0069:0aab).
+void Game::erase(Figure &figure) {
+    const Sprite *sprite = spriteOf(figure, figure.sprite);
+    if (sprite && !_screens.takeTurns())
+        figure.drawn = {figure.x, figure.y, sprite->picture.w, sprite->picture.h};
+    const Figure::Area &a = figure.drawn;
+    copyArea(_screens.hidden(), _screens.clean(), a.x, a.y, a.w, a.h);
 }
 
 // Stands a figure on the floor, whatever its sprite's height, but in a jump

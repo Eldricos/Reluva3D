@@ -31,11 +31,12 @@ constexpr int64_t kMostBehind = 250 * kMillisecond;
 
 } // namespace
 
-Error Console::open() {
+Error Console::open(Card card) {
     _sys.setPixelHeight(1.2f); // the screen filled a 4:3 monitor
     if (Error e = _sys.initGraphics(kScreenW, kScreenH, PixelFormat::kCLUT8))
         return e;
-    _sys.setPalette(kColors.data(), 0, int(kColors.size()));
+    _sys.setPalette(colorsOf(card).data(), 0, int(colorsOf(card).size()));
+    _own = Picture::blank(kScreenW, kScreenH, card);
     _sys.setMouseCursorVisible(false);
     _surface.create(kScreenW, kScreenH, PixelFormat::kCLUT8);
     _start = int64_t(_sys.getMillis()) * kMillisecond;

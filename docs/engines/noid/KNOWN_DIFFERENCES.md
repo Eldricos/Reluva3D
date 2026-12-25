@@ -14,8 +14,8 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   faster PC the original's waits run short, and its fades are a quarter
   slower
   ([screens.md](systems/screens.md#time)).
-- **The AdLib or the speaker is a setting,** where the original looks for a
-  card, or goes by its command line. The rest of that command line isn't
+- **The EGA or the CGA, and the AdLib or the speaker, are settings,** where
+  the original looks for the cards, or goes by its command line. The rest of that command line isn't
   offered. Most of it starts the game with some of the sound off, which the
   keys do too ([sound.md](systems/sound.md#the-keys)).
 - **The joystick needs no question and no setting up,** and can't be turned
@@ -46,11 +46,15 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   (`06d2:0a5a`; [noids.md](systems/noids.md#rockets)).
 - **A rocket and a player partly off the right side:** the original counts
   on into the next row's left, and so does Reluva; but the original also
-  leaves that part of the screen black until something is drawn there.
+  leaves that part of the screen black, or white with a CGA, until something
+  is drawn there.
 
 ## Not yet as the original
 
-None known. What's left to check is in [PLAN.md](PLAN.md).
+- **The Hercules's picture isn't offered** (`MONO` and `DUAL` on the
+  original's command line): Reluva draws for the EGA and the CGA.
+
+Nothing else is known. What's left to check is in [PLAN.md](PLAN.md).
 
 ## Additions outside the game
 

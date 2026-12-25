@@ -106,6 +106,19 @@ Error loadGameData(const std::filesystem::path &dir, GameData &out) {
     return Error::success();
 }
 
+// The program does so with each file as it reads it (03be:0bd5).
+void toCga(GameData &data) {
+    if (data.card == Card::kCga)
+        return;
+    data.card = Card::kCga;
+    for (PictureFile &file : data.pictures)
+        for (Picture &picture : file.pictures)
+            toCga(picture);
+    for (std::vector<Sprite> *sprites : {&data.player, &data.noids})
+        for (Sprite &sprite : *sprites)
+            toCga(sprite.picture);
+}
+
 void drawDoors(Picture &screen, const GameData &data, int floor, const Doors &doors) {
     // Every door, open ones too, on the floors that have them (068b:0001).
     if (floor == kStreet || floor == kRoof)
@@ -135,7 +148,7 @@ void drawFurniture(Picture &screen, const GameData &data, int floor) {
 }
 
 Picture drawFloor(const GameData &data, int floor, const Doors &doors) {
-    Picture screen = Picture::blank(kScreenW, kScreenH);
+    Picture screen = Picture::blank(kScreenW, kScreenH, data.card);
     if (floor < 0 || floor >= kFloors)
         return screen;
     if (const Picture *p = data.picture(floorPictureFile(floor)))
@@ -153,7 +166,7 @@ Picture drawFloor(const GameData &data, int floor, const Doors &doors) {
 
 Picture drawFloor(const GameData &data, int floor) {
     if (floor < 0 || floor >= kFloors)
-        return Picture::blank(kScreenW, kScreenH);
+        return Picture::blank(kScreenW, kScreenH, data.card);
     Picture screen = drawFloor(data, floor, data.tables.floors[size_t(floor)].doors);
     if (const Picture *locked = data.picture("BACKGR.XYZ", kLockedDoorPicture); locked && floor == kLockedDoorFloor)
         copyPicture(screen, *locked, kDoorLeftX, data.tables.doorY[size_t(kLockedDoorStorey - 1)]);

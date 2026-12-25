@@ -23,6 +23,7 @@ struct PictureFile {
 
 /** Everything in the game's files, read and unpacked. */
 struct GameData {
+    Card card = Card::kEga; ///< What the pictures and sprites are for.
     std::vector<PictureFile> pictures;
     std::vector<Sprite> player; ///< MAN.XXZ
     std::vector<Sprite> noids;  ///< NOID.XXZ
@@ -41,6 +42,8 @@ struct GameData {
  * Fails, naming the file, at the first that's missing or can't be read.
  */
 Error loadGameData(const std::filesystem::path &dir, GameData &out);
+/** Has all its pictures and sprites for the CGA, if they were for the EGA. */
+void toCga(GameData &data);
 
 /** A floor as it's first shown: its picture, doors, furniture and keys. */
 Picture drawFloor(const GameData &data, int floor);

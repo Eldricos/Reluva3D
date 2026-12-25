@@ -177,9 +177,15 @@ low on the screen for up to 10 seconds, and then the title.
     closing, with the blank blinked the other way, since those keys came a
     little sooner or later; one is a frame more before the last key, and one
     is after the film's end.
+  - The same game as a CGA's: the same 2,008 frames and score, and 2,240 of
+    2,302 pictures, the other 62 for the same reasons. For the keys to come
+    in the same frames, Reluva kept the EGA's 16 ms there.
+  - Nine more films as a CGA's: pizzas lost on floors 19 to 24 and the roof,
+    with nobody at the keys; phones of each kind; doors, keys, Noid Avoiders
+    and the help box. Every picture was Reluva's.
 - `noid.unit.dangers` and `noid.unit.ending` test the rules on made-up data.
   The `play` step of `noid.gamedata` wins a game from the title on the game's,
-  and loses five pizzas in another run.
+  and loses five pizzas in another run, once with each card.
 
 ## Open questions
 

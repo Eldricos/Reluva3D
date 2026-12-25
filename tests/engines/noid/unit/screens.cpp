@@ -16,9 +16,8 @@ using namespace reluva::noid;
 
 namespace {
 
-void testFades(const std::filesystem::path &) {
-    const Picture from{kScreenW, kScreenH, std::vector<uint8_t>(size_t(kScreenW * kScreenH), 9)};
-    const Picture to{kScreenW, kScreenH, std::vector<uint8_t>(size_t(kScreenW * kScreenH), 6)};
+// Every fade, from one colour to another.
+void checkFades(const Picture &from, const Picture &to) {
     for (int kind = 0; kind < kDrawnFades; ++kind) {
         uint32_t random = 7;
         Fade fade(FadeKind(kind), to, random);
@@ -29,9 +28,17 @@ void testFades(const std::filesystem::path &) {
             ++steps;
         // All of the new screen, at a pace anyone would wait for.
         const double seconds = steps * fade.stepMicros() / 1e6;
-        CHECK(screen.pixels == to.pixels && seconds > 0.5 && seconds < 6);
+        CHECK(screen.pixels == to.pixels && seconds > 0.15 && seconds < 6);
         CHECK(!fade.step(screen));
     }
+}
+
+void testFades(const std::filesystem::path &) {
+    const Picture from{kScreenW, kScreenH, std::vector<uint8_t>(size_t(kScreenW * kScreenH), 9)};
+    const Picture to{kScreenW, kScreenH, std::vector<uint8_t>(size_t(kScreenW * kScreenH), 6)};
+    checkFades(from, to);
+    checkFades({kScreenW, kScreenH, std::vector<uint8_t>(from.pixels.size(), 1), Card::kCga},
+               {kScreenW, kScreenH, std::vector<uint8_t>(from.pixels.size(), 2), Card::kCga});
     // From the outside in; the bottom comes a step after the top.
     uint32_t random = 7;
     Picture screen = from;
@@ -141,6 +148,20 @@ void testTitle(const std::filesystem::path &) {
             whole.push_back(corners);
     CHECK(std::ranges::count(whole, std::pair<uint8_t, uint8_t>(4, 5)) >= 8);
     CHECK(has(system, 2) && has(system, 3) && has(system, 4));
+}
+
+void testCgaTitle(const std::filesystem::path &) {
+    GameData data = test::makeNoidData();
+    toCga(data);
+    toCga(data); // which changes nothing more
+    test::NoidPlayer system;
+    system.add(60000, EventType::kQuit);
+    Console console(system);
+    CHECK(!console.open(data.card));
+    Session(console, data, 1).run();
+    // The credits, black by the table; red before the title, and that in cyan; and the Noid.
+    CHECK(has(system, 0) && has(system, 2) && has(system, 1));
+    CHECK(std::ranges::count(system.shown(), std::pair<uint8_t, uint8_t>(2, 2)) > 0);
 }
 
 void testPlay(const std::filesystem::path &) {
@@ -307,6 +328,7 @@ static const test::Suite kSuite("noid.unit.screens", {{"fades", testFades},
                                                       {"most keys", testMostKeys},
                                                       {"clock", testClock},
                                                       {"title", testTitle},
+                                                      {"CGA title", testCgaTitle},
                                                       {"play", testPlay},
                                                       {"stops", testStops},
                                                       {"typing", testTyping},

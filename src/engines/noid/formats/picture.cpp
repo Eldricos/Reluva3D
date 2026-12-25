@@ -106,6 +106,13 @@ Error readSprites(std::span<const uint8_t> data, std::vector<Sprite> &out) {
     return Error::success();
 }
 
+void toCga(Picture &picture) {
+    constexpr uint8_t kBecomes[16] = {0, 3, 0, 1, 2, 2, 0, 3, 0, 1, 1, 1, 2, 2, 3, 3}; // 0c5c:000a
+    for (uint8_t &p : picture.pixels)
+        p = kBecomes[p & 15];
+    picture.card = Card::kCga;
+}
+
 void copyPicture(Picture &screen, const Picture &picture, int x, int y) {
     eachPixel(screen, picture.w, picture.h, x, y, [&](uint8_t &p, size_t i) { p = picture.pixels[i]; });
 }
@@ -124,7 +131,8 @@ void invertPicture(Picture &screen, const Picture &picture, int x, int y) {
 
 void drawSprite(Picture &screen, const Sprite &sprite, int x, int y) {
     // It shifts a sprite by half a byte only if the whole of it is on the
-    // screen, give or take 3 pixels on the right (0d6e:0064).
+    // screen, give or take 3 pixels on the right (0d6e:0064). The CGA has no
+    // half bytes (0c83:0028, 0ca6:000e).
     const bool inside = x >= 0 && x + sprite.picture.w <= screen.w + 3;
     eachPixel(
         screen, sprite.picture.w, sprite.picture.h, x, y,
@@ -132,23 +140,25 @@ void drawSprite(Picture &screen, const Sprite &sprite, int x, int y) {
             if (!sprite.clear[i])
                 p = sprite.picture.pixels[i];
         },
-        inside ? 4 : 8);
+        inside || screen.card == Card::kCga ? 4 : 8);
 }
 
 void copyArea(Picture &screen, const Picture &from, int x, int y, int w, int h) {
-    if (w <= 0)
+    if (w <= 0 || h <= 0)
         return;
-    // Eight pixels are a byte of each of the EGA's planes (0dc1:0000).
-    const int left = x & ~7;
-    const int right = std::min(left + ((w + 8) & ~7) + ((x & 7) >= 4 ? 8 : 0), screen.w);
-    for (int row = std::max(y, 0); row < std::min(y + h, screen.h); ++row)
+    const bool cga = screen.card == Card::kCga;
+    const int cell = cellOf(screen.card);
+    const int left = x & -cell;
+    const int copied = ((w + cell) & -cell) + (!cga && (x & 7) >= 4 ? 8 : 0); // 0dc1:0000, 0d63:001e
+    const int right = std::min(left + copied, screen.w);
+    for (int row = std::max(y, 0); row < std::min(y + h + (cga ? 1 : 0), screen.h); ++row)
         for (int col = std::max(left, 0); col < right; ++col)
             screen.at(col, row) = from.at(col, row);
 }
 
 Picture cutPicture(const Picture &screen, int x, int y, int w, int h) {
-    Picture part = Picture::blank(w, h);
-    const int left = x & ~7;
+    Picture part = Picture::blank(w, h, screen.card);
+    const int left = x & -cellOf(screen.card);
     for (int row = std::max(0, -y); row < std::min(h, screen.h - y); ++row)
         for (int col = std::max(0, -left); col < std::min(w, screen.w - left); ++col)
             part.at(col, row) = screen.at(left + col, y + row);

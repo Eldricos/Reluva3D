@@ -25,12 +25,22 @@ trap door) are drawn on the one shown, so DOSBox's films catch those half
 drawn. What's only drawn on one of the two flickers, as a ringing phone
 does.
 
+**With a CGA** only four [other colours](../formats/pictures.md#with-a-cga)
+and the one screen are there. The hidden and the clean one are in ordinary
+memory, and don't take turns with it. Instead the game copies to it what
+has changed (`0069:0926`): for each figure the place where it was and the
+one where it is (`0069:1064`), then the phones that ring (`086a:03a2`).
+Then it clears the figures from the hidden one. So nothing flickers, and a
+phone stays as its last ring left it. The status bar is kept up to date on
+the one shown alone.
+
 ### Time
 
 The game waits for ticks of the BIOS's clock, 18.2 a second. A frame in
 play lasts two ticks from the end of the last wait, 109.85 ms
-(`0069:000b`), after 16 ms for the EGA to show its other screen. Frames after a floor has loaded follow at once until the
-clock has caught up.
+(`0069:000b`), after 16 ms for the EGA to show its other screen, which a CGA
+doesn't need. Frames after a floor has loaded follow at once until the clock
+has caught up.
 
 Other waits, in milliseconds, and the fades' are loops of the processor's,
 which the game times as it starts. It times them right up to a PC of about
@@ -78,6 +88,11 @@ screen's rows or columns; a column is 4 pixels wide.
 
 The times were measured in DOSBox at 3,000 cycles. The title's specks take
 200 draws of the generator to start, then 269 steps of 6.2 ms.
+
+With a CGA the fades are the same, but for two. Fade 0 has 16,384 specks of 4
+pixels, every colour at once, and takes 0.19 s (`02ba:0903`). Fade 3 brings
+every other 4 pixels, not 8 (`0c7b:000c`). The title comes over
+light red, not green.
 
 ### Keys
 
@@ -146,6 +161,8 @@ Each part is drawn again by itself as it changes, over the white marks that
   - The help box, and play going on after it and after Esc: no pixel wrong.
   - The computer's box, with its blank blinking and figures typed and taken
     back: the same.
+  - As a CGA's: each of the eleven fades and the title's specks against a
+    film of it, no pixel wrong.
 - `noid.unit.screens` tests the fades, keys, clock, title, boxes, typing and
   the last scene on made-up data, and the `play` step of `noid.gamedata` runs them on the
   game's.

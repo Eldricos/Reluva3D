@@ -48,6 +48,8 @@ private:
     int steps() const;
     int moreOf(int line, int length);
     void dissolve(Picture &screen);
+    void dissolveCga(Picture &screen);
+    void nextSpeck();
     void interleave(Picture &screen);
 
     FadeKind _kind;

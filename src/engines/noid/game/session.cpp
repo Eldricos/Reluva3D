@@ -19,8 +19,9 @@ constexpr int kFrameTicks = 2;
 constexpr int64_t kFlipTime = 16 * kMillisecond; // given the EGA to show its other screen
 
 // What the screen is filled with before the title comes: 170 as the
-// program has it, of which the EGA takes the low four bits (02ba:0afb).
-constexpr uint8_t kTitleGreen = 10;
+// program has it (02ba:0afb), of which the EGA takes the low four bits,
+// green, and the CGA the four pairs, red.
+constexpr uint8_t kBeforeTitle = 170;
 
 // The scene of the Noid laughing: its second picture is a part of the first.
 constexpr const char *kLaughFile = "BNOID.XYZ";
@@ -28,9 +29,9 @@ constexpr int kLaughX = 80;
 constexpr int kLaughY = 2;
 constexpr int kLaughs = 4;
 
-Picture fullScreen(const Picture *picture) {
-    Picture screen = Picture::blank(kScreenW, kScreenH);
-    if (picture)
+Picture fullScreen(const GameData &data, const char *file) {
+    Picture screen = Picture::blank(kScreenW, kScreenH, data.card);
+    if (const Picture *picture = data.picture(file))
         copyPicture(screen, *picture, 0, 0);
     return screen;
 }
@@ -96,7 +97,7 @@ bool Session::waitForKey(int seconds) {
 void Session::showTitle() {
     if (_sound.musicOn())
         _sound.play(kStreet);
-    _console.screen() = Picture::blank(kScreenW, kScreenH);
+    _console.screen() = Picture::blank(kScreenW, kScreenH, _data.card);
     while (!_console.left()) {
         credits();
         if (title())
@@ -109,7 +110,7 @@ void Session::showTitle() {
 
 // A key there only skips to the title.
 void Session::credits() {
-    const Picture screen = fullScreen(_data.picture("CREDITS.XYZ"));
+    const Picture screen = fullScreen(_data, "CREDITS.XYZ");
     fadeTo(screen, FadeKind::kInterleaved);
     if (waitForKey(15) && _console.takeKey().command == Command::kQuit)
         _console.leave();
@@ -117,8 +118,8 @@ void Session::credits() {
 
 bool Session::title() {
     Picture &shown = _console.screen();
-    std::fill(shown.pixels.begin(), shown.pixels.end(), kTitleGreen);
-    const Picture screen = fullScreen(_data.picture("NTITLE.XYZ"));
+    std::fill(shown.pixels.begin(), shown.pixels.end(), kBeforeTitle & whiteOf(_data.card));
+    const Picture screen = fullScreen(_data, "NTITLE.XYZ");
     fadeTo(screen, FadeKind::kTitle);
     fadeTo(screen, FadeKind::kColumnsOutward);
     return waitForKey(10);
@@ -127,7 +128,7 @@ bool Session::title() {
 // 02ba:0c36. Keys pressed during the laughter are lost.
 void Session::laugh() {
     _sound.quiet();
-    const Picture quiet = fullScreen(_data.picture(kLaughFile, 0));
+    const Picture quiet = fullScreen(_data, kLaughFile);
     Picture laughing = quiet;
     if (const Picture *p = _data.picture(kLaughFile, 1))
         copyPicture(laughing, *p, kLaughX, kLaughY);
@@ -146,7 +147,8 @@ void Session::play(int floor) {
     _game.start(*this, floor);
     while (!_console.left() && _game.step(*this)) {
         _console.show(_game.screen());
-        _console.wait(kFlipTime);
+        if (_data.card == Card::kEga)
+            _console.wait(kFlipTime);
         _console.waitTicks(kFrameTicks);
     }
     _playing = false;

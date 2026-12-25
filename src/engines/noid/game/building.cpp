@@ -112,8 +112,13 @@ void Game::drawLock(Host &host, Picture &shown) {
     host.quiet();
     _lock.locked = false;
     _score += kLockScore;
-    for (Picture *screen : {&shown, &_screens.hidden()})
-        copyArea(*screen, _screens.clean(), kDoorLeftX, y, kDoorW, kDoorH);
+    const Picture *door = _data.picture("BACKGR.XYZ", doorPicture(true, true));
+    for (Picture *screen : {&shown, &_screens.hidden()}) {
+        if (_screens.takeTurns())
+            copyArea(*screen, _screens.clean(), kDoorLeftX, y, kDoorW, kDoorH);
+        else if (door)
+            copyPicture(*screen, *door, kDoorLeftX, y);
+    }
 }
 
 // 068b:03ad.
@@ -251,6 +256,8 @@ void Game::ring(Host &host) {
             r.count = -ring.pause;
             r.active = false;
             host.quiet();
+            if (!_screens.takeTurns())
+                continue; // with the CGA it's left as it last was
         } else if (r.count >= 0) {
             r.moved = !r.moved;
             host.tone(1500 + int(phone.kind) * 100 + (r.moved ? 1000 : 0)); // 095b:0000
