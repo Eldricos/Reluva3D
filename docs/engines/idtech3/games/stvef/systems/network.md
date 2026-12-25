@@ -776,9 +776,9 @@ out ("the server won't send it") when the level changes:
   the client is sent the new game state instead, and asks again from it;
 - a pak asked for again while it's sent starts again from its first
   block, and `nextdl` is ignored for one not yet begun;
-- the client drops its download, and its unacknowledged `donedl`, when a
-  game state comes: they were about the one before, but would be read as
-  about this one;
+- the client drops its download, and its unacknowledged `donedl` and
+  `cp`, when a game state comes: they were about the one before, but
+  would be read as about this one;
 - the client asks again if a snapshot acknowledges its `donedl` and no
   game state has come: it was lost, and the server doesn't know.
 

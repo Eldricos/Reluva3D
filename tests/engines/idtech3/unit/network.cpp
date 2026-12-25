@@ -399,6 +399,26 @@ static void testPureServer(const std::filesystem::path &tmp) {
     for (int i = 0; i < 40 && !inLevel(); ++i)
         play(good, 1);
     CHECK(inLevel());
+    // The level changing before its answer for the last one has gone: that
+    // isn't taken for a wrong one for this.
+    ef::NetClient early(network->open(30002), {0x7f000001u, 27960}, "\\name\\Early", 73);
+    for (int i = 0; i < 40 && early.state() != ef::NetClient::State::kPrimed; ++i)
+        tick(early);
+    CHECK(early.takeNewGamestate());
+    early.addClientCommand(pureCommand(set, early.checksumFeed(), paksSent));
+    std::vector<int32_t> players;
+    CHECK(!game.changeLevel("borg2", map, 10, players));
+    server.levelStarted();
+    bool told = false;
+    for (int i = 0; i < 80 && !told; ++i) {
+        tick(early);
+        told = early.takeNewGamestate();
+    }
+    CHECK(told);
+    early.addClientCommand(pureCommand(set, early.checksumFeed(), paksSent));
+    early.setLoaded();
+    play(early, 40);
+    CHECK(early.state() == ef::NetClient::State::kActive && early.message().empty() && early.hasSnapshot());
 
     ef::NetClient bad(network->open(30001), {0x7f000001u, 27960}, "\\name\\Bad", 72);
     for (int i = 0; i < 40 && bad.state() != ef::NetClient::State::kPrimed; ++i)

@@ -267,11 +267,11 @@ void NetClient::parseGamestate(wire::MessageReader &r) {
     _commands.clear();
     _commandsInLastPacket = 0;
     // What it's still sending from before this would be taken as about this
-    // level, and the game state sent twice. Commands are numbered, so
-    // something harmless goes in its place.
+    // level: a pure server drops it for the last one's answer. Commands are
+    // numbered, so something harmless goes in their place.
     for (int32_t i = _reliableAcknowledge + 1; i <= _reliableSequence; ++i) {
         std::string &text = _reliable[size_t(i & 63)];
-        if (text == "donedl")
+        if (text.rfind("cp ", 0) == 0 || text == "donedl")
             text = "stopdl";
     }
     if (downloading()) { // a pak this level may not use
