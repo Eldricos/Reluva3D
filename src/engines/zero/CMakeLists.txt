@@ -95,6 +95,7 @@ reluva_add_engine_tools(zero
     SOURCES
         tools/assets.cpp
         tools/battle.cpp
+        tools/blind_player.cpp
         tools/chunks.cpp
         tools/drive.cpp
         tools/fight.cpp
@@ -156,5 +157,6 @@ reluva_add_gamedata_test(zero
     ENV RELUVA_SWBF
     SCRIPT ${tests}/gamedata.cmake
     STEPS release files open sounds fight drive scripts won lost menus import
+        campaign-cw campaign-gcw conquest-won conquest-lost
         battles-bes battles-end battles-geo battles-hot battles-kam battles-kas battles-nab battles-rhn battles-tat
         battles-yav)

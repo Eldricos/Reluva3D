@@ -1,7 +1,7 @@
 kas1c-1: 8461551dd4f4521d | CIS won
 kas1c-2: 59ff72565ef75b38 | Republic won
-kas1c_h-1: 4efe14907c1f8fc0 | CIS won
-kas1c_h-2: a601b9425795828b | Wookie won
+kas1c_h-1: 997aa0998a7f3d5a | CIS won
+kas1c_h-2: 265aae9e3dba3627 | Wookie won
 kas1i-1: dfc75c859305d835 | Empire won
 kas1i-2: e021757237eff491 | Alliance won
 kas2c-1: b68fec32cb2f28b5 | CIS won

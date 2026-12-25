@@ -1,12 +1,12 @@
 nab1c-1: e5e9eceaa2a037a5 | CIS won
 nab1c-2: d658dfe88a3b08d6 | Republic won
-nab1c_h-1: 927c4d8a4ecaeb18 | CIS won
-nab1c_h-2: c44d32ac98631d39 | Gungans won
+nab1c_h-1: 0d32a9a8062b68b2 | CIS won
+nab1c_h-2: b71a6f98eefa7468 | Gungans won
 nab1i-1: 34a1dfb5e9ad8a76 | Empire won
 nab1i-2: 04b382fd3927e071 | Alliance won
 nab2a-1: 29cbae6f91798af7 | Alliance won
 nab2a-2: 0f3862ba5a2b1c95 | Empire won
 nab2c-1: dcd58546f4c07c03 | CIS won
 nab2c-2: 6723dcf0b858508f | Republic won
-nab2c_h-1: 4b977da1505078d4 | CIS won
-nab2c_h-2: 2165520a4f9a3abf | Naboo Guard won
+nab2c_h-1: c0cfa0d7ddc29353 | CIS won
+nab2c_h-2: b5c1f0dca9fd3250 | Naboo Guard won

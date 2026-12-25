@@ -29,6 +29,10 @@
 #            player who stands still, with the better soldiers and the worse (play)
 #   menus    the menus walked by their own scripts, a way at a time, to the
 #            maps they end at, and by chance (menus)
+#   campaign-cw, campaign-gcw  a campaign from the menus to its last film,
+#            its first mission left and lost before it's won (menus)
+#   conquest-won, conquest-lost  Galactic Conquest from the menus until the
+#            galaxy is won or lost; the first saved and loaded on the way (menus)
 #   import   the game imported from its three CDs (import, from the folder
 #            RELUVA_SWBF_CDS names, which holds their images or a folder for
 #            each), every file compared with the installed game's
@@ -86,7 +90,12 @@ elseif(STEP MATCHES "^battles-(.*)$")
     set(missions_yav yav1c yav1i yav1i_h yav2i yav2i_h yav2r)
     foreach(mission IN LISTS missions_${CMAKE_MATCH_1})
         foreach(side 1 2)
-            record_run("${mission}-${side}" "won" zero battle "${game_dir}" ${mission} ${side})
+            # The Gungans' battle is a close one even with help: they lose it by chance 1 and 2.
+            set(chance 1)
+            if("${mission}-${side}" STREQUAL "nab1c_h-2")
+                set(chance 3)
+            endif()
+            record_run("${mission}-${side}" "won" zero battle "${game_dir}" ${mission} ${side} ${chance})
         endforeach()
     endforeach()
 elseif(STEP STREQUAL "won" OR STEP STREQUAL "lost")
@@ -98,26 +107,43 @@ elseif(STEP STREQUAL "won" OR STEP STREQUAL "lost")
     endif()
     # The first side is the better one in both.
     record_run(play "as team" zero play "${game_dir}" "${OUTPUT}/${STEP}" nab1c ${side} 1)
-elseif(STEP STREQUAL "menus")
+elseif(STEP MATCHES "^(menus|campaign-.*|conquest-.*)$")
     # A player is made first, whose folder the other ways start from.
-    set(player "${OUTPUT}/menus/player")
-    file(REMOVE_RECURSE "${OUTPUT}/menus")
+    set(player "${OUTPUT}/${STEP}/player")
+    file(REMOVE_RECURSE "${OUTPUT}/${STEP}")
     file(MAKE_DIRECTORY "${player}")
     record_run(player "ifs_|to play" zero menus "${game_dir}" "${player}"
         ~ifs_login 1 448,408 1 back back back back back back back back =Zoe enter 3 304,289 ~ifs_main 1 ?)
+    set(login ~ifs_login 1 "!ifs_login_StartLoadProfile(ifs_login_listbox_contents[1].showstr, nil)" ~ifs_main 1)
     function(walk name)
-        file(COPY "${player}/" DESTINATION "${OUTPUT}/menus/${name}")
-        record_run(${name} "ifs_|to play" zero menus "${game_dir}" "${OUTPUT}/menus/${name}"
-            ~ifs_login 1 "!ifs_login_StartLoadProfile(ifs_login_listbox_contents[1].showstr, nil)" ~ifs_main 1 ${ARGN})
+        file(COPY "${player}/" DESTINATION "${OUTPUT}/${STEP}/${name}")
+        record_run(${name} "ifs_|to play" zero menus "${game_dir}" "${OUTPUT}/${STEP}/${name}" ${login} ${ARGN})
         set(record "${record}" PARENT_SCOPE)
     endfunction()
-    walk(action 293,367 4 131,353 3 122,152 122,152 1 105,300 1 400,585 3 enter 2)
-    walk(campaign 293,367 4 164,254 4 764,585 4 764,585 4 737,585 4)
-    walk(conquest 293,367 4 151,320 ~ifs_meta_opts 1 673,600 6 348,117 2 686,585 3 enter 4 enter 5 enter 6 enter 6)
-    walk(options 267,414 4 313,251 1 esc 1 313,284 1 esc 1 293,317 1 esc 1 326,350 1 esc 1 ?)
-    walk(others 289,392 4 278,303 4 ?)
-    # (Some seeds find errors that are the scripts' own: these don't.)
-    walk(chance *11)
+    # From a planet chosen to the battle: the bonus, the other side's turn.
+    set(galaxy 293,367 4 151,320 ~ifs_meta_opts 1 673,600 6 348,117 2 686,585 3 enter)
+    set(turn 364,370/686,585/enter) # goes on without saving
+    if(STEP STREQUAL "campaign-cw")
+        walk(all 293,367 4 164,254 4 745,585 leave 5 ? lose 5 win win win win win win win 6 400,300 5 ?)
+    elseif(STEP STREQUAL "campaign-gcw")
+        walk(all 293,367 4 201,287 4 745,585 win win win win win win win win win 6 400,300 5 ?)
+    elseif(STEP STREQUAL "conquest-won")
+        walk(began ${galaxy} win 269,396 3 193,200 1 723,585 5 ?)
+        record_run(saved "ifs_" zero menus "${game_dir}" "${OUTPUT}/${STEP}/began" ${login}
+            293,367 4 151,320 ~ifs_meta_opts 1 349,600 4 193,200 1 723,585 6 ?
+            win:${turn} win:${turn} win:${turn} win:${turn} win:${turn} win:${turn} win:${turn} win:${turn}
+            5 400,300 5 ?)
+    elseif(STEP STREQUAL "conquest-lost")
+        walk(all ${galaxy} lose:${turn} lose:${turn} lose:${turn} lose:${turn} 5 400,300 5 ?)
+    else()
+        walk(action 293,367 4 131,353 3 122,152 122,152 1 105,300 1 400,585 3 enter 2)
+        walk(campaign 293,367 4 164,254 4 764,585 4 764,585 4 737,585 4)
+        walk(conquest ${galaxy} 4 enter 5 enter 6 enter 6)
+        walk(options 267,414 4 313,251 1 esc 1 313,284 1 esc 1 293,317 1 esc 1 326,350 1 esc 1 ?)
+        walk(others 289,392 4 278,303 4 ?)
+        # (Some seeds find errors that are the scripts' own: these don't.)
+        walk(chance *11)
+    endif()
 elseif(STEP STREQUAL "import")
     set(cds "$ENV{${GAME_ENV}_CDS}")
     if(cds STREQUAL "")

@@ -161,10 +161,11 @@ committed. `nab1` is the map to begin with: it has the fewest models.
 10. **Every map** (done but for the comparison, and hearing it): walkers, hovercraft, flyers, turrets, droids, heroes,
     natives, and each map's own features. Gate: every mission script runs
     to a win and a loss.
-11. **The whole single-player game** (next): both campaigns, Galactic Conquest,
+11. **The whole single-player game** (done but for the comparison, and
+    hearing it): both campaigns, Galactic Conquest,
     difficulty, profiles, statistics and saves. Gate: each played to its
     end.
-12. **Multiplayer:** Reluva to Reluva over a LAN and the Internet.
+12. **Multiplayer** (next): Reluva to Reluva over a LAN and the Internet.
 13. **The launcher checklist and a playthrough:** every item of the
     [launcher checklist](../../../../launcher-integration.md#checklist)
     not done on the way, the game-files test (`RELUVA_SWBF`), and a whole

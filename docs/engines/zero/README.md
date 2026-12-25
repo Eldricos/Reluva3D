@@ -9,7 +9,7 @@ Engine id `zero`, in `src/engines/zero/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| [Star Wars Battlefront](games/swbf/README.md) | `swbf` | LucasArts, 2004 | Windows | English 1.0 | Every map can be played in Instant Action; the campaigns and Galactic Conquest haven't been played through, and there's no multiplayer |
+| [Star Wars Battlefront](games/swbf/README.md) | `swbf` | LucasArts, 2004 | Windows | English 1.0 | The single-player game can be played: Instant Action, both campaigns and Galactic Conquest. There's no multiplayer |
 
 Star Wars Battlefront II (2005) is said to use the engine too
 *(published)*. No copy has been checked.

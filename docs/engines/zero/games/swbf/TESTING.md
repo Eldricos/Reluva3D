@@ -13,10 +13,10 @@
 | `zero.unit.catalog` | What files hold, listed by kind and name, and which of two with one name is found |
 | `zero.unit.collision` | Collision meshes and shapes read; what lines and balls meet; which shapes stop what |
 | `zero.unit.computers` | The computer's soldiers find their way round walls, barriers and out of dead ends; how good they are |
-| `zero.unit.conquest` | Posts taken and lost, soldiers coming and running out, who wins |
+| `zero.unit.conquest` | Posts taken and lost, soldiers coming and running out, who wins; Galactic Conquest's bonuses; what's counted of each soldier |
 | `zero.unit.detection` | The engine is registered, and takes no empty folder for a game |
 | `zero.unit.effects` | Effects read; their particles given off, moved, changed and over; shields and lightning; what bodies sound like on which ground; poses mixed |
-| `zero.unit.hud` | What a battle's screens are given: keys held by a profile, colours, soldiers' names, the map's posts under the mouse, the statistics |
+| `zero.unit.hud` | What a battle's screens are given: keys held by a profile, colours, soldiers' names, the map's posts under the mouse, the statistics, one soldier's list and the awards |
 | `zero.unit.import` | Import from copies and images of three made-up CDs, all at once or one by one, and from an install; what's missing; Verify Game Files |
 | `zero.unit.interface` | The menus' objects: a text's lines and place, orders, where the mouse is on a turned one, flashy texts; screens, popups and what's called of them |
 | `zero.unit.maps` | Settings, skies, classes, worlds, what grows, patches of grass and leaves, how water looks, and ground with its textures' shares, holes, water, heights and coarse copy; what's in the air, and when a storm's lightning strikes |
@@ -24,7 +24,7 @@
 | `zero.unit.names` | Each property name is there once and found by its hash, with its source |
 | `zero.unit.packs` | Banks and streams read and decoded, one sample under two names, and a sound played by name |
 | `zero.unit.script` | What goes between Lua and the program, calls, errors |
-| `zero.unit.shell` | Profiles written and read, no password in them, saved files' names; the loading screen's settings and movement |
+| `zero.unit.shell` | Profiles written and read, no password in them, saved files' names; the loading screen's settings and movement; the rules, side and bonuses the scripts set for a battle, and who won it |
 | `zero.unit.sounds` | What sounds are said to be and inherit, graphs; loudness by distance and side, movement; delays, chances, too many at once, one stream's turns, buses that quieten others; music by importance; a map's own sounds |
 | `zero.unit.textures` | A pixel of every format, cubes and volumes, texts, fonts |
 | `zero.unit.ucfb` | The container: chunks, nested levels, an animation's, broken files; hashes and tags |
@@ -53,10 +53,12 @@ RELUVA_SWBF=<install> RELUVA_SWBF_CDS=<folder of the CDs> ctest --test-dir build
 | `open` | Every texture, font, text, model, animation, sky, effect and map opens; every effect goes on till it's over; what they name that isn't there: 14 textures |
 | `sounds` | Every sample (1,560) and piece of a stream (1,270) decodes, as long as it should be; what the settings and maps name is looked up, and every sound a map has by itself, or for soldiers on its ground, is there |
 | `scripts` | Lua reads all 151 scripts, and all 44 missions' set their battles up |
-| `battles-<planet>` | Every one of the 44 missions, by planet, fought to its end between the computer's soldiers, vehicles and guns, twice: each side wins when its soldiers are the good ones and mend as they go, with what they ride, and the others' vehicles wear out |
+| `battles-<planet>` | Every one of the 44 missions, by planet, fought to its end between the computer's soldiers, vehicles and guns, twice: each side wins when its soldiers are the good ones and mend as they go, with what they ride, and the others' vehicles wear out. The Gungans on `nab1c_h` win only some of the time, so theirs is fought with another seed |
 | `won`, `lost` | `nab1c` played through the game's own screens without a window, by a player who chooses a soldier each time and stands still: won with the better soldiers and lost with the worse, up to leaving the statistics, with no error in a script |
 | `fight` | Every class of soldier put on `nab1`, moved every way it can with its animations, and each of its weapons used on an enemy, a wound or whoever else it's for |
 | `drive` | Every class of vehicle and fixed gun on a plain: driven, turned, flown up and landed, and each gun shot; that each does what its settings say |
+| `campaign-cw`, `campaign-gcw` | A campaign played from the menus to its end without a window: its first mission left, then lost, then every one won, by a player who stands still in a side that's helped, up to the last film and the menu |
+| `conquest-won`, `conquest-lost` | Galactic Conquest the same way: a planet attacked, the game saved after it and loaded again, and each battle won until the galaxy is; and in another, each lost until it's gone |
 | `menus` | The menus walked without a window: a player made; Instant Action, a campaign and Galactic Conquest up to the map they start; the options; multiplayer; and 400 clicks and keys by chance. No script may stop with an error |
 | `import` | The game imported from the CDs (`RELUVA_SWBF_CDS`: their images, or a folder each), every file compared with the install's |
 
@@ -93,6 +95,18 @@ For a battle, *Instant Action* on *Naboo: Plains*:
 4. Escape: *Respawn*, *Options* and *Quit*. Everything stands still.
 5. Fight to the end: the result, its music, the statistics, the menus.
 
+For the rest of the single-player game:
+
+1. *Singleplayer*, a campaign: its film, the planet, the briefing, *Launch*.
+   Win it: the film after it, and the next mission's briefing. Lose or leave
+   one: the same mission again.
+2. Leave the program and start again: *Singleplayer*, the campaign, and the
+   missions so far are there to choose.
+3. *Galactic Conquest*: choose a planet and a bonus, watch the other side
+   choose, and fight. In the battle a voice tells of each side's bonus.
+4. After it, *Save*, leave, and go on with *Load Game*.
+5. After any battle, *Details* and *Awards*.
+
 For what other maps have:
 
 1. `hot1`, for the Rebels: into a snowspeeder (E), shoot the cable at an
@@ -121,3 +135,4 @@ and stream, and on *Maps* a map's own sounds are heard as you fly about, on
 | 25 December 2026 | English 1.0 | Linux, on a virtual display (Xvfb, a software GPU), without hearing it | The data viewer's Battle page: the 26 classes that fight on `nab1` or are its heroes, each moving and shooting in both views |
 | 25 December 2026 | English 1.0 | Linux, on a virtual display (Xvfb, a software GPU), without hearing it | From the menus into a battle on `nab1`, both sides: choosing, walking, both views, both maps, pausing, quitting to the menus. The result and statistics were seen in a test program that draws the same battle |
 | 25 December 2026 | English 1.0 | Linux, on a virtual display (Xvfb, a software GPU), without hearing it | In a test program that draws the same battle: vehicles of every kind driven on their maps, an AT-AT brought down with a cable, rain, snow, dust, rays of light, lightning, torches and smoke |
+| 25 December 2026 | English 1.0 | Linux, on a virtual display (Xvfb, a software GPU), without hearing it | In a test program that draws the same game: a campaign's planet, briefing and first battle; Galactic Conquest's galaxies, planets and bonuses; a battle's statistics and awards |
