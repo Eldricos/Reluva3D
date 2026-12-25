@@ -25,6 +25,7 @@ add_library(reluva_audio STATIC
     midi_synth.cpp
     mixer.cpp
     mp3.cpp
+    opl.cpp
     prologic.cpp
     sample_synth.cpp
     soundfont.cpp

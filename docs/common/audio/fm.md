@@ -4,7 +4,8 @@
 
 MIDI as a Sound Blaster or AdLib played it, on Yamaha's FM chip:
 `FMSynth` in `src/audio/fm_synth.cpp`. It's what [MIDI](midi.md) plays on
-when the player has given no instruments of their own.
+when the player has given no instruments of their own. The chip by itself is
+`OPLChip` in `src/audio/opl.cpp`, for music that writes to it directly.
 
 ## What Reluva supports
 
@@ -15,8 +16,9 @@ when the player has given no instruments of their own.
   own vibrato, on or off; pan as left, middle or right, the chip having no
   more.
 
-The OPL2's 9 voices, and the OPL3's four-operator voices and drum mode,
-aren't used. A program that writes to the chip itself has no way to.
+MIDI doesn't use the OPL2's 9 voices, nor the OPL3's four-operator voices
+and drum mode. `OPLChip` takes any register, and is an OPL2, as the AdLib
+has, until told to be an OPL3.
 
 ## How it works
 
