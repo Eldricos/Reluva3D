@@ -129,10 +129,13 @@ public:
     /** Whether it knows all three cards of the answer. */
     bool ready() const;
 
-    /** Saved and loaded with the game (the board's distances worked out again). */
+    /**
+     * Saved and loaded with the game (the board's distances worked out
+     * again); load() fails on damaged text, or another seat's than `me`.
+     */
     ///@{
     void save(std::ostream &out) const;
-    Error load(std::istream &in, const Game &game);
+    Error load(std::istream &in, const Game &game, int me);
     ///@}
     /** Its level, a Level. */
     int level() const { return _level; }

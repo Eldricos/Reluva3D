@@ -405,8 +405,10 @@ void FrontEnd::go(Screen s) {
                 _play->configureInput(_inputSettings);
             _play->setLook(playLook());
             if (loadGame(slot)) {
+                // Told on the window that a lost network game is.
                 _play.reset();
-                go(Screen::kMainMenu);
+                _netMessage = "The Saved Game|Is Damaged";
+                go(Screen::kNetMessage);
                 return;
             }
         }

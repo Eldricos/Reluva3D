@@ -35,6 +35,15 @@ are kept as their seed and how many have been drawn, read back by drawing
 as many again: `std::mt19937`'s own text isn't the same in every standard
 library, and a save has to load on any system Reluva runs on.
 
+A damaged save is refused whole. Every value is checked as it's read
+against what a game can hold: each card dealt once, the seats and
+players there are, squares and rooms of the board, a turn that can go
+on, a person's. Nothing is taken from it until all of it has been
+checked. Load Game then says "The Saved Game Is Damaged", on the window
+that tells of a lost network game, and goes back to the main menu;
+resumed from the launcher, it's reported there. A file whose first line
+or name can't be read isn't listed: its slot shows as a free one.
+
 ## Sources and checks
 
 - **Where the facts come from:** screenshots of the original's Load Game

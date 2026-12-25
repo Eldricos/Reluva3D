@@ -375,40 +375,67 @@ Error Play::load(std::istream &in) {
     int version = 0;
     if (!(in >> tag >> version) || tag != "play" || version != 1)
         return Error::fail("not a saved game of Reluva's");
-    for (Player &p : _players) {
+    // All of it is read and checked before any is taken.
+    std::array<Player, kSuspectCount> players;
+    for (Player &p : players) {
         int kind = 0;
         if (!(in >> kind >> p.level) || kind < Player::kNone || kind > Player::kComputer || p.level < 0 ||
             p.level > 2 || in.get() != ' ' || !saveio::getString(in, p.name))
             return damaged;
         p.kind = Player::Kind(kind);
     }
-    if (!(in >> _seed))
+    uint32_t seed = 0;
+    if (!(in >> seed))
         return damaged;
     if (Error err = _board.build(_level))
         return err;
-    buildWalkGrid();
-    if (Error err = _game.load(in, _board))
+    Game game;
+    if (Error err = game.load(in, _board))
         return err;
-    for (int s = 0; s < kSuspectCount; ++s)
-        if (_players[size_t(s)].kind != Player::kNone)
-            if (Error err = _ai[size_t(s)].load(in, _game))
-                return err;
+    // As canSave() has it: a person's turn, with no card waited for.
+    if (players[size_t(game.turn())].kind != Player::kHuman || game.phase() == Game::Phase::kOver ||
+        game.phase() == Game::Phase::kDisprove)
+        return damaged;
+    std::array<ComputerPlayer, kSuspectCount> ai;
     for (int s = 0; s < kSuspectCount; ++s) {
-        Walker &w = _walkers[size_t(s)];
-        bool autoDisprove = false;
-        if (!(in >> autoDisprove >> w.x >> w.y >> w.facing) || w.facing < 0 || w.facing > 7)
+        if (game.seat(s).playing != (players[size_t(s)].kind != Player::kNone))
             return damaged;
-        _autoDisprove[size_t(s)] = autoDisprove;
+        if (game.seat(s).playing)
+            if (Error err = ai[size_t(s)].load(in, game, s))
+                return err;
+    }
+    auto walkers = _walkers;
+    auto autoDisproves = _autoDisprove;
+    auto notes = _notes;
+    auto shownBy = _shownBy;
+    for (int s = 0; s < kSuspectCount; ++s) {
+        Walker &w = walkers[size_t(s)];
+        bool autoDisprove = false;
+        // From far off, the walk to its next square would keep the game waiting for minutes.
+        if (!(in >> autoDisprove >> w.x >> w.y >> w.facing) || !_board.isNear(w.x, w.y) || w.facing < 0 || w.facing > 7)
+            return damaged;
+        autoDisproves[size_t(s)] = autoDisprove;
         w.walking = false;
         w.route.clear();
         for (int c = 0; c < kCardCount; ++c) {
-            NoteRow &row = _notes[size_t(s)][size_t(c)];
-            if (!(in >> row.colour >> row.marks[0] >> row.marks[1] >> _shownBy[size_t(s)][size_t(c)]) ||
-                in.get() != ' ' || !saveio::getString(in, row.text) || row.colour < -1 || row.colour >= kSuspectCount ||
-                row.marks[0] < 0 || row.marks[0] > 5 || row.marks[1] < 0 || row.marks[1] > 5)
+            NoteRow &row = notes[size_t(s)][size_t(c)];
+            int &by = shownBy[size_t(s)][size_t(c)];
+            if (!(in >> row.colour >> row.marks[0] >> row.marks[1] >> by) || in.get() != ' ' ||
+                !saveio::getString(in, row.text) || row.colour < -1 || row.colour >= kSuspectCount ||
+                row.marks[0] < 0 || row.marks[0] > 5 || row.marks[1] < 0 || row.marks[1] > 5 || by < -1 ||
+                by >= kSuspectCount)
                 return damaged;
         }
     }
+    _players = std::move(players);
+    _seed = seed;
+    _game = std::move(game);
+    _ai = std::move(ai);
+    _walkers = std::move(walkers);
+    _autoDisprove = autoDisproves;
+    _notes = std::move(notes);
+    _shownBy = shownBy;
+    buildWalkGrid();
     readTexts();
     // On, from the start of the turn's sentence; a move half planned is
     // planned again.
