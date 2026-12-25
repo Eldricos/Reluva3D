@@ -7,12 +7,22 @@ reluva_add_engine(paganitzu
     ACCESSOR paganitzuMetaEngine
     SOURCES
         detection.cpp
+        formats/bsave.cpp
+        formats/files.cpp
+        formats/font.cpp
+        formats/messages.cpp
+        formats/picture_library.cpp
+        formats/pictures.cpp
+        formats/rooms.cpp
+        formats/saves.cpp
+        game/sounds.cpp
         paganitzu.cpp)
 
 # Its reluva-tool commands (reluva-tool help paganitzu lists them).
 reluva_add_engine_tools(paganitzu
     SOURCES
-        tools/files.cpp)
+        tools/files.cpp
+        tools/screens.cpp)
 
 # Its tests (tests/engines/paganitzu/), in reluva-tests: the unit tests by
 # topic, and the engine test, without game files (its record in
@@ -21,6 +31,20 @@ set(tests ${PROJECT_SOURCE_DIR}/tests/engines/paganitzu)
 reluva_add_engine_tests(paganitzu
     SOURCES
         ${tests}/unit/detection.cpp
+        ${tests}/unit/pictures.cpp
+        ${tests}/unit/texts.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection engine)
+        unit.detection unit.pictures unit.texts engine)
+
+# Its engine tests with the games' own files (tests/engines/paganitzu/gamedata.cmake),
+# one for each part: RELUVA_PAGANITZU1=<the part's folder> ctest -L gamedata.
+# See docs/DEVELOPMENT.md (Engine tests).
+foreach(part 1 2 3)
+    reluva_add_gamedata_test(paganitzu
+        NAME paganitzu.paganitzu${part}
+        GAME paganitzu${part}
+        ENV RELUVA_PAGANITZU${part}
+        SCRIPT ${tests}/gamedata.cmake
+        STEPS release files screens sounds)
+endforeach()

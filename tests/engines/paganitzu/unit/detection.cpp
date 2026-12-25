@@ -4,6 +4,7 @@
 // Paganitzu's unit tests: recognising the parts and checking their files.
 
 #include "engines/paganitzu/detection.h"
+#include "engines/paganitzu/formats/files.h"
 #include "engines/registry.h"
 
 #include "tests/engines/paganitzu/install.h"
@@ -52,6 +53,22 @@ void testTable() {
     }
 }
 
+// Every file of a release is one whose format is known.
+void testContents() {
+    using paganitzu::Content;
+    using paganitzu::contentOf;
+    for (const paganitzu::Release &release : paganitzu::releases())
+        for (const FileSignature &file : release.variant.files)
+            CHECK(contentOf(paganitzu::findPart(release.variant.gameId)->number,
+                            std::filesystem::path(file.name).extension().string())
+                      .has_value());
+    CHECK(contentOf(1, ".001") == Content::kProgram && contentOf(1, ".016") == Content::kEgaPictures);
+    CHECK(contentOf(2, ".009") == Content::kEgaPictures && contentOf(3, ".018") == Content::kProgram);
+    for (const char *other : {".000", ".017", ".exe", ".01", "", "0012", ".999"})
+        CHECK(!contentOf(1, other));
+    CHECK(!contentOf(0, ".001") && !contentOf(4, ".001"));
+}
+
 // Another release's files are the part still, and said to be unknown; in capitals, as DOS names them, too.
 void testUnknownRelease(const std::filesystem::path &tmp) {
     std::ofstream(tmp / "PAGA2.002") << "not the game's";
@@ -74,15 +91,16 @@ void testSharedFolder(const std::filesystem::path &tmp) {
         CHECK(found[i].gameId == "paganitzu" + std::to_string(i + 1));
 }
 
-// An unknown release is checked by its files' names, each part's own.
+// An unknown release's files, each part's own, must be there and read.
 void testVerify(const std::filesystem::path &tmp) {
-    for (const auto &[id, last] : {std::pair{"paganitzu1", "paga1.016"}, std::pair{"paganitzu2", "paga2.021"},
-                                   std::pair{"paganitzu3", "paga3.018"}}) {
+    for (const auto &[id, last] :
+         {std::pair{"paganitzu1", std::string("paga1.016")}, std::pair{"paganitzu2", std::string("paga2.021")},
+          std::pair{"paganitzu3", std::string("paga3.018")}}) {
         const std::filesystem::path dir = tmp / id;
         test::makePaganitzu(dir, id);
-        test::checkVerifyGameFiles("paganitzu", id, dir, last);
+        test::checkVerifyGameFiles("paganitzu", id, dir, last, last.substr(0, 5) + ".007", last.substr(0, 5) + ".005");
         const Error err = findEngine("paganitzu")->verifyGameFiles(id, dir);
-        CHECK(err.message.find(std::string(last) + " is missing") != std::string::npos);
+        CHECK(err.message.find(last + " is missing") != std::string::npos);
         CHECK(err.message.find(".003") == std::string::npos);
     }
 }
@@ -95,6 +113,7 @@ static const reluva::test::Suite
                {"registered", [](const std::filesystem::path &) { testRegistered(); }},
                {"empty folder", [](const std::filesystem::path &tmp) { testEmptyFolder(tmp); }},
                {"table", [](const std::filesystem::path &) { testTable(); }},
+               {"contents", [](const std::filesystem::path &) { testContents(); }},
                {"unknown release", [](const std::filesystem::path &tmp) { testUnknownRelease(tmp); }},
                {"shared folder", [](const std::filesystem::path &tmp) { testSharedFolder(tmp); }},
                {"verify", [](const std::filesystem::path &tmp) { testVerify(tmp); }},

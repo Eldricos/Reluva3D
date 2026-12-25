@@ -30,6 +30,13 @@ extended. The facts themselves are on their pages, each with its source.
   and the messages is the same as 1.01's.
 - **The programs** are packed with LZEXE 0.91, and were unpacked by a
   script written from a published description of it.
+- **What each number in a room is** was read by following the routine that
+  draws a cell for every number, with a script that takes each comparison
+  and jump as the program would. The same was done for the sounds.
+- **Rooms were compared** by changing the room's number in a copy of a saved
+  game, loading it in the original in DOSBox and beginning the room again.
+  A script then compared the screenshots with `reluva-tool`'s pictures,
+  cell by cell.
 
 ## The tools
 
@@ -38,7 +45,12 @@ extended. The facts themselves are on their pages, each with its source.
 
 | Command | What it does |
 |---|---|
-| `reluva-tool paganitzu files` | Lists every file in a game's folder, with its size |
+| `reluva-tool paganitzu files` | Reads every numbered file of a part: what it holds, and a checksum |
+| `reluva-tool paganitzu room` | Draws a room, or a saved game's, and prints its numbers |
+| `reluva-tool paganitzu picture` | Draws a file of tiles, or a library's picture |
+| `reluva-tool paganitzu text` | Prints the messages, or draws one |
+| `reluva-tool paganitzu screens` | Draws every room and message, with checksums |
+| `reluva-tool paganitzu sounds` | Makes every sound, with checksums |
 
 ## Working files not included
 

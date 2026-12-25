@@ -4,7 +4,9 @@
 #include "engines/paganitzu/detection.h"
 
 #include "common/fs.h"
+#include "common/stream.h"
 #include "common/verify.h"
+#include "engines/paganitzu/formats/files.h"
 
 #include <algorithm>
 #include <array>
@@ -17,9 +19,9 @@ namespace stdfs = std::filesystem;
 namespace {
 
 constexpr std::array<Part, 3> kParts = {{
-    {"paganitzu1", "Paganitzu Part 1: Romancing the Rose", "paga1"},
-    {"paganitzu2", "Paganitzu Part 2: Quest for the Silver Dagger", "paga2"},
-    {"paganitzu3", "Paganitzu Part 3: Jewel of the Yucatan", "paga3"},
+    {1, "paganitzu1", "Paganitzu Part 1: Romancing the Rose", "paga1"},
+    {2, "paganitzu2", "Paganitzu Part 2: Quest for the Silver Dagger", "paga2"},
+    {3, "paganitzu3", "Paganitzu Part 3: Jewel of the Yucatan", "paga3"},
 }};
 
 // The files that tell one release of a part from another: its two programs and its rooms.
@@ -86,6 +88,11 @@ const Release *knownRelease(const std::string &gameId, const stdfs::path &dir) {
 const Part *findPart(const std::string &gameId) {
     const auto part = std::find_if(kParts.begin(), kParts.end(), [&](const Part &p) { return gameId == p.gameId; });
     return part == kParts.end() ? nullptr : &*part;
+}
+
+bool readPartFile(const Part &part, const stdfs::path &dir, const std::string &extension, std::vector<uint8_t> &out) {
+    const auto file = fs::findFile(dir, part.prefix + extension);
+    return file && readFile(*file, out);
 }
 
 const std::vector<Release> &releases() {
@@ -169,7 +176,16 @@ std::string installedVersion(const std::string &gameId, const stdfs::path &dir) 
 Error verifyGameFiles(const std::string &gameId, const stdfs::path &dir) {
     if (const Release *known = knownRelease(gameId, dir))
         return verifyFiles(dir, releaseChecks({known->variant}, gameId, dir));
-    return verifyFiles(dir, releaseChecks(names(), gameId, dir));
+    // A release that isn't known has no hashes to go by, but its files can be read.
+    std::vector<FileCheck> checks = releaseChecks(names(), gameId, dir);
+    const Part *part = findPart(gameId);
+    for (FileCheck &check : checks)
+        if (const auto content = contentOf(part->number, stdfs::path(check.name).extension().string()))
+            check.test = [content = *content](const stdfs::path &file) -> std::string {
+                std::vector<uint8_t> data;
+                return readFile(file, data) ? checkFile(content, data).message : "can't be read";
+            };
+    return verifyFiles(dir, checks);
 }
 
 } // namespace reluva::paganitzu
