@@ -124,6 +124,15 @@ None yet.
   folder**: the test for the `.` is in the runtime's encrypted pages
   (0x6f5e20), read as `strchr`, and the path is from the working folder
   ([resources.md](formats/resources.md#opened-by-path)).
+- **The ini is read in text mode, as Microsoft documents it**: a CRLF
+  read as LF and a CTRL+Z the file's end. The game's runtime, Visual C++'s
+  of 2002, is taken to do as the documentation says, with `_fmode` left
+  as it is ([files.md](formats/files.md#the-ini-files)).
+- **The ini is opened, read and gone back over by the runtime's
+  `fopen`, `fgets` and `fseek`**: the calls are in its encrypted pages
+  (0x6f55dd, 0x6f6ca9, 0x6f6359), read by their arguments; so a line is
+  read to 511 characters, and going back over a CRLF line lands on the
+  line itself ([files.md](formats/files.md#the-ini-files)).
 - **Raw textures are R, G, B (and A), with rows from the bottom up**, by
   the fill textures' values and how a portrait and a font come out
   ([tpc.md](formats/tpc.md#pixel-formats)). A screenshot of the original
@@ -191,6 +200,10 @@ None yet.
 
 ## Guessed
 
+- **Where the ini reader lands after going back over an LF line**, a
+  line with a NUL or a 511-byte piece: Reluva seeks in the file's own
+  bytes, but Microsoft promises a text-mode seek only by 0 or to a place
+  `ftell` gave ([files.md](formats/files.md#the-ini-files)).
 - **A Texture Quality too big for a number wraps round**, as Reluva reads
   it ([resources.md](formats/resources.md#texture-packs)).
 - **How Reluva writes what no GFF of the game has:** a negative CHAR or

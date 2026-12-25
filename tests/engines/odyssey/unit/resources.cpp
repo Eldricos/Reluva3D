@@ -112,6 +112,12 @@ std::string from(const Resources &r, const std::string &name) {
     return c ? c->name() : "";
 }
 
+// A literal's bytes, the NULs in it too.
+template<size_t N>
+std::string withNuls(const char (&s)[N]) {
+    return std::string(s, N - 1);
+}
+
 // Each container's name, in the order asked.
 std::vector<std::string> order(const Resources &r) {
     std::vector<std::string> names;
@@ -153,6 +159,40 @@ void testIni() {
     const std::string longLine = "A=" + std::string(509, 'x') + "B=2\n";
     CHECK(GameIni("[S]\n" + longLine).value("S", "B") == "2");
     CHECK(GameIni("[S]\n" + longLine).value("S", "A")->size() == 509);
+
+    // A line ends at a NUL, its line feed with it.
+    const std::string nul = withNuls("[Alias]\r\nOVERRIDE=.\\override\0 old\r\nX=1\r\n");
+    CHECK(GameIni(nul).value("Alias", "OVERRIDE") == ".\\override");
+    CHECK(GameIni(nul).value("Alias", "X") == "1");
+    CHECK(Aliases(GameIni(nul)).find("OVERRIDE")->value == ".\\override\\");
+    // One a NUL starts names no section, and the reading goes on.
+    CHECK(GameIni(withNuls("\0x\n[A]\nX=1\n")).value("A", "X") == "1");
+    // The reader goes back over a line starting '[' by its length to a NUL
+    // and one more, and reads on from there: the line again when it ends
+    // CRLF, and when it ends LF a line feed first, a section of no name.
+    CHECK(GameIni("[A]\r\nX=1\r\n[B]\r\nY=2\r\n").value("B", "Y") == "2");
+    CHECK(GameIni("[A]\nX=1\n[B]\nY=2\n").value("B", "Y") == "2");
+    CHECK(GameIni("[A]\nX=1\n[B]\nY=2\n").value("A", "X") == "1");
+    // With a NUL in it, the reader lands inside the line, and its section
+    // is lost: "nk" and "Y=2" each start one of their own.
+    const std::string cut = withNuls("[A]\r\nX=1\r\n[B]\0junk\r\nY=2\r\n");
+    CHECK(GameIni(cut).value("A", "X") == "1");
+    CHECK(!GameIni(cut).value("B", "Y"));
+    // An LF line just after a piece, which has no line feed, lands on the
+    // piece's last character, and reads "x[B]", a section of no lines.
+    CHECK(!GameIni("[S]\n" + longLine.substr(0, 511) + "[B]\nY=2\n").value("B", "Y"));
+    // A section's line that is itself a piece is gone back over one byte
+    // more, as an LF line is, and read again.
+    CHECK(GameIni("[A]\r\nX=1\r\n[B]" + std::string(508, 'y') + "rest\r\nY=2\r\n").value("B", "Y") == "2");
+    CHECK(GameIni("[A]\nX=1\n[B]" + std::string(508, 'y') + "rest\nY=2\n").value("B", "Y") == "2");
+    // One more, not just its own length: the line feed before it is read as
+    // an empty line, the first section of no name, so `[]`'s isn't asked.
+    CHECK(!GameIni("[A]\r\nX=1\r\n[B]" + std::string(508, 'y') + "rest\r\n[]\r\nZ=3\r\n").value("", "Z"));
+    // A piece straight after a piece lands on that one's last character.
+    CHECK(!GameIni("[S]\n" + std::string(511, 'x') + "[B]" + std::string(508, 'y') + "rest\nY=2\n").value("B", "Y"));
+    // A CTRL+Z ends the file, as text mode reads it.
+    CHECK(GameIni(std::string("[A]\r\nX=1\x1a") + "2\r\nY=3\r\n").value("A", "X") == "1");
+    CHECK(!GameIni("[A]\r\nX=1\r\n\x1a\r\n[B]\r\nY=2\r\n").value("B", "Y"));
 }
 
 void testAliases() {

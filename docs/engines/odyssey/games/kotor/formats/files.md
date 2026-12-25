@@ -162,21 +162,55 @@ says `Version = 1.00`. None of the 58 files on the CDs is a patch.
   (0x7462dc), `AllowWindowedMode` (0x746620) and
   `Disable Vertex Buffer Objects` (0x735688) *(from the code)*.
 - **How the program reads `swkotor.ini`:** with its own reader, not
-  Windows' (0x5e72e0) *(from the code)*. It reads the file a line at a
-  time, 511 characters at most, so a longer line comes as pieces, each
-  read as a line (0x5e73c9) *(from the code)*. A line starting `[` starts
-  a section, which takes the lines up to the next such line (0x5e7453,
-  0x5e74bd); any other line it meets between sections starts one with no
-  lines (0x5e73e0, 0x5e742d) *(from the code)*. A section's name is the
-  text after its first `[` up to its first `]`, matched with case kept,
-  and only the first section of the name is searched (0x5e7541 to
-  0x5e7670) *(from the code)*. A key is the text before a line's first
-  `=`, matched with case kept and no spaces trimmed; its value is all
-  after that `=`, the line feed cut (0x5e75f0 to 0x5e76f8)
-  *(from the code)*. A line that is the key with no `=` would have the
-  program read its value from address 1 (0x5e768e) *(inferred)*. The
-  `[Alias]` keys name folders as [resources.md](resources.md#aliases)
-  says.
+  Windows' (0x5e72e0) *(from the code)*. It calls 0x6f6ca9 with a
+  0x200-byte buffer for each line (0x5e73c9, 0x5e743d, 0x5e74a9)
+  *(from the code)*. That call is `fgets`, by its arguments, in the
+  runtime's encrypted pages, so a line is read up to 511 characters, a
+  longer one in pieces, each read as a line *(inferred)*. Each line is
+  kept up to its first NUL, so one with a NUL loses the rest, its line
+  feed too (0x5e1d10 at 0x5e741c and 0x5e7496) *(from the code)*. A
+  line starting `[` starts a section, which takes the lines up to the
+  next such line (0x5e7453); any other line it meets between sections
+  starts one with no lines (0x5e73e0, 0x5e742d) *(from the code)*.
+- **The file is read as text.** Its name and "r" (0x738c5c) are passed
+  to 0x6f55dd *(from the code)*, which is `fopen` by its arguments, in
+  the encrypted pages of the C runtime of Visual C++
+  ([what built it](../REVERSE_ENGINEERING.md#what-built-it))
+  *(inferred)*. Microsoft
+  documents "r" as text mode unless `_fmode` is set otherwise, and text
+  mode as reading a CRLF as LF and ending the file at a CTRL+Z (`fopen`,
+  `fseek`) *(published)*. The game's runtime, of 2002, is taken to do the
+  same, with `_fmode` left as it is *(inferred)*.
+- **The next section's line is read again.** The reader goes back by
+  that line's length to its first NUL and one more, from where it is,
+  and reads on (0x5e74bd to 0x5e74d6) *(from the code)*. The call is in
+  the runtime's encrypted pages (0x6f6359); it's `fseek` from the
+  current place, by its arguments *(inferred)*. The length counts a CRLF
+  as one byte, and a seek in the file's bytes counts it as two. That's
+  the whole line when it ends CRLF and holds no NUL, as each of the
+  shipped file's does *(inferred)*.
+- **Other lines land elsewhere.** Microsoft's documentation of `fseek`
+  promises a seek in text mode only by 0, or to a place `ftell` gave
+  *(published)*. If the seek is in the file's bytes, an LF line is gone
+  back over one byte more, so the line feed before it is read as a line
+  of its own *(guessed)*. So is a section's line that is a 511-character
+  piece starting a line, with no line feed of its own *(guessed)*. A
+  line with a NUL lands inside itself, and an LF line or a piece
+  straight after a piece lands on that piece's last character, read with
+  the line as one that doesn't start `[`: the section is lost in all
+  three, `[B]<NUL>junk`'s and that of an LF `[B]` or a `[B]` piece after
+  a piece *(guessed)*.
+- **A section's name** is the text after its first `[` up to its first
+  `]`, matched with case kept, and only the first section of the name is
+  searched (0x5e7541 to 0x5e7670) *(from the code)*. A line cut to
+  nothing has no name of its own: it's the bytes the reader's buffer
+  holds from before (0x5e7541 to 0x5e7567) *(from the code)*.
+- **A key** is the text before a line's first `=`, matched with case
+  kept and no spaces trimmed; its value is all after that `=`, the line
+  feed cut (0x5e75f0 to 0x5e76f8) *(from the code)*. A line that is the
+  key with no `=` would have the program read its value from address 1
+  (0x5e768e) *(inferred)*. The `[Alias]` keys name folders as
+  [resources.md](resources.md#aliases) says.
 - **`launcher/launcher.ini`**: 42 keys, the launcher's pictures, sounds,
   messages and four buttons. Its messages and the buttons' labels are
   numbers of strings in `dialog.tlk` (the labels 48280 to 48283). Each
@@ -222,9 +256,16 @@ disc's, not a CD's *(inferred)*.
 `GameIni` (`src/engines/odyssey/kotor/game_ini.h`) reads `swkotor.ini`
 as the program does, from its text, CRLF or LF: `Resources` takes the
 `[Alias]` keys and `Texture Quality` from it
-([resources.md](resources.md#in-reluva)). A line that is a key with no
-`=` is passed over. The rest of the ini, the CDs and the setup aren't
-read yet: [phase 3](../PLAN.md#phases).
+([resources.md](resources.md#in-reluva)). It keeps each line to its
+first NUL, ends the file at a CTRL+Z, and goes back over the next
+section's line as the program does, in the file's own bytes: where the
+program's seek lands for an LF line, a NUL or a piece is a guess
+([the ini files](#the-ini-files)). It differs from the program in two
+places, neither met in the shipped file. A line that is a key with no
+`=` is passed over, where the program would read its value from
+address 1. A line cut to nothing by a NUL names no section, where the
+program's name would be bytes left over. The rest of the ini, the CDs
+and the setup aren't read yet: [phase 3](../PLAN.md#phases).
 `reluva-tool odyssey files <folder>` lists any folder's files, with their
 sizes. `odyssey.unit.resources` checks the ini's reader.
 
@@ -239,7 +280,9 @@ sizes. `odyssey.unit.resources` checks the ini's reader.
   resources'.
 - **Where the ini's reading comes from:** a disassembly of `swkotor.exe`
   at the addresses given, as
-  [the working note](../research/search-order.md#aliases) sets out.
+  [the working note](../research/search-order.md#aliases) sets out. What
+  text mode does is Microsoft's documentation of its C runtime's `fopen`
+  and `fseek`.
 - **How it was checked:** with throwaway readers, run over every file: each
   image's sectors (sync, address and mode, not EDC or ECC), both its
   trees, and its files' MD5s; `data1.hdr` and the five volumes' headers
@@ -256,3 +299,7 @@ sizes. `odyssey.unit.resources` checks the ini's reader.
 - Whether setup offers a choice of what to install: the groups'
   components weren't read.
 - What the game writes, and where, once it's run.
+- Where the ini's reader lands when it goes back over an LF line, a line
+  with a NUL or a piece: the seek is in the runtime's encrypted pages,
+  and Microsoft doesn't promise it in text mode
+  ([the ini files](#the-ini-files)).

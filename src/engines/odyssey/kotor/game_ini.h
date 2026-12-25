@@ -11,13 +11,14 @@
 namespace reluva::odyssey::kotor {
 
 /**
- * `swkotor.ini`'s text read as the program reads it, with its own reader
- * rather than Windows' (0x5e72e0); see
- * docs/engines/odyssey/games/kotor/formats/resources.md#aliases.
+ * The game's ini read as the program reads it, with its own reader rather
+ * than Windows' (0x5e72e0). See
+ * `docs/engines/odyssey/games/kotor/formats/files.md#the-ini-files`.
  *
  * Section and key names match with their case kept. Only the first
  * section of a name is searched, and in it the first line whose text
- * before its first `=` is the key, with no spaces trimmed.
+ * before its first `=` is the key, with no spaces trimmed. A line ends at
+ * a NUL in it.
  */
 class GameIni {
 public:
@@ -39,7 +40,8 @@ public:
 private:
     // A line the reader started a section with, and the lines it took
     // into it: those up to the next line starting `[`. A line that
-    // doesn't start with `[` makes a section too, with no lines.
+    // doesn't start with `[` makes a section too, with no lines. Each is
+    // kept up to its first NUL.
     struct Section {
         std::string line;
         std::vector<std::string> lines;

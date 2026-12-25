@@ -63,6 +63,10 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   BioWare's document has it, not 10 and 14 as the program splits them;
   the two differ only past 1,024 BIFs or 16,384 resources in one
   ([key.md](formats/key.md#in-reluva)).
+- **An ini line cut to nothing by a NUL names no section**, where the
+  program's name for it is whatever bytes its buffer holds from before
+  (0x5e7541 to 0x5e7567). The shipped `swkotor.ini` has none
+  ([files.md](formats/files.md#in-reluva)).
 - **A BIF's table is read when one of its resources first is**, not as
   the key loads (0x40fe2b) ([key.md](formats/key.md#in-reluva)).
 - **An ERF's resource is found by its whole id**, not by its low 14 bits
