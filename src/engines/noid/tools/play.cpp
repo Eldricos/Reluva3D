@@ -106,7 +106,7 @@ private:
         if (playing)
             std::printf("floor %d,", _floor);
         else
-            std::printf("game over,");
+            std::printf(game.won() ? "won," : "game over,");
         printStatus(game.status());
     }
 

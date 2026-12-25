@@ -32,10 +32,23 @@ constexpr int kPounceSpeed = 4;
 constexpr int kPounceFall = 9;
 
 constexpr int kRocketSpeed = 12;
+constexpr int kBalloonSpeed = 5; // down
 constexpr int kFiringReach = 90; // none is fired at a player any nearer
 constexpr int kFiringStep = 18;  // back, and forward again
 constexpr int kArmedSpeed = 4;
-constexpr int kMostOverlap = 3; // that a rocket flies past with
+constexpr int kMostOverlap = 3; // that a rocket flies past with, and the same for a balloon that has burst
+constexpr int kMostSplash = 35;
+
+// The plane comes in from further away on the left, flies this much higher
+// than a Noid stands, and drops its balloons between these two.
+constexpr int kPlaneLeftEdge = -100;
+constexpr int kPlaneRise = 24;
+constexpr int kDropsFromX = -38;
+constexpr int kDropsToX = 180;
+constexpr int kBurstBelowY = 166;
+constexpr int kSplashY = 142;
+
+constexpr int kSplashEffect = 5; // by its place in SOUNDS.SND
 
 // A sprite on the screen, as drawSprite() has it: in steps of 4, but of 8 if
 // it's partly off the screen.
@@ -90,8 +103,7 @@ void Game::bringNoids() {
     bool tried = false;
     for (const Wave &wave : here().waves) {
         const int drawn = random::borlandRand(_random);
-        // The plane isn't in the game yet (docs/engines/noid/PLAN.md, phase 5).
-        if (drawn % wave.chance != 0 || tried || wave.kind == NoidKind::kPlane)
+        if (drawn % wave.chance != 0 || tried)
             continue;
         Noid *room = findRoom(here().mostNoids);
         if (!room)
@@ -105,7 +117,11 @@ void Game::bringNoids() {
         noid.kind = wave.kind;
         noid.storey = wave.storey;
         noid.facing = wave.fromLeft ? 1 : -1;
-        noid.x = wave.fromLeft ? kLeftEdge : kRightEdge;
+        // Planes come from the right and the left by turns, whatever the wave says.
+        const bool plane = noid.kind == NoidKind::kPlane;
+        if (plane)
+            noid.facing = _planeFacing = -_planeFacing;
+        noid.x = noid.facing == -1 ? kRightEdge : plane ? kPlaneLeftEdge : kLeftEdge;
         noid.vx = noid.facing * wave.speed;
         noid.turns = _floor > 2 ? kTurns : 0;
         stand(noid);
@@ -130,7 +146,7 @@ void Game::remove(Noid &noid) {
 
 // What one does about the player (06d2:0532).
 void Game::act(Noid &noid) {
-    if (noid.kind == NoidKind::kRocket) {
+    if (noid.thrown()) {
         hit(noid);
         return;
     }
@@ -144,6 +160,11 @@ void Game::act(Noid &noid) {
             noid.y = std::min(noid.y, floorY);
         }
     }
+    if (noid.kind == NoidKind::kPlane && noid.x > kDropsFromX && noid.x < kDropsToX) {
+        const int drawn = random::borlandRand(_random);
+        if (drawn % 5 == 3 && !_player.is(kSoaked))
+            fire(noid, NoidKind::kBalloon);
+    }
     if (noid.storey == _player.storey) {
         pounce(noid);
         const int distance = std::abs(noid.x - _player.x);
@@ -154,7 +175,7 @@ void Game::act(Noid &noid) {
         if (noid.kind == NoidKind::kLauncher) {
             const int drawn = random::borlandRand(_random);
             if (drawn % 18 == 5 && !_player.is(kBlownUp) && noid.animation >= kArmedStanding &&
-                distance > kFiringReach && fire(noid)) {
+                distance > kFiringReach && fire(noid, NoidKind::kRocket)) {
                 noid.animation = noid.facingRow(kFiring);
                 noid.step = 0;
                 noid.vx = 0;
@@ -185,63 +206,85 @@ void Game::pounce(Noid &noid) {
     noid.vy = 0;
 }
 
-// A rocket, if there's room for it (09e6:0008).
-bool Game::fire(const Noid &from) {
+// A rocket or a balloon, if there's room for it (09e6:0008).
+bool Game::fire(const Noid &from, NoidKind kind) {
     Noid *room = findRoom(int(_noids.size()));
     if (!room)
         return false;
-    Noid &rocket = *room;
-    rocket = {};
-    rocket.here = true;
-    rocket.kind = NoidKind::kRocket;
-    rocket.storey = from.storey;
-    rocket.facing = from.facing;
-    rocket.x = from.x + (from.facing == -1 ? 24 : -18);
-    rocket.vx = from.facing * kRocketSpeed;
-    stand(rocket);
-    rocket.step = 1;
-    rocket.y = from.y + 15;
+    const bool balloon = kind == NoidKind::kBalloon;
+    Noid &thrown = *room;
+    thrown = {};
+    thrown.here = true;
+    thrown.kind = kind;
+    thrown.storey = from.storey;
+    thrown.facing = from.facing;
+    thrown.x = from.x + (from.facing == -1 ? 24 : balloon ? 56 : -18);
+    thrown.vx = balloon ? 0 : from.facing * kRocketSpeed;
+    stand(thrown);
+    thrown.vy = balloon ? kBalloonSpeed : 0;
+    thrown.step = 1;
+    thrown.y = from.y + (balloon ? 7 : 15);
     return true;
 }
 
-// Whether a rocket hits the player, wherever they are on the screen (06d2:08a2).
-void Game::hit(Noid &rocket) {
+// On the roof, or on the player (0069:0fe3, 06d2:09b9).
+void Game::burst(Noid &balloon) const {
+    balloon.x -= 12;
+    balloon.y = kSplashY;
+    balloon.vy = 0;
+    balloon.animation = kSplash;
+    balloon.step = 1;
+}
+
+// Whether a rocket or a balloon hits the player, wherever they are on the screen (06d2:08a2).
+void Game::hit(Noid &thrown) {
     Figure &p = _player;
     const Sprite *mine = spriteOf(p, p.sprite);
-    const Sprite *its = spriteOf(rocket, rocket.sprite);
+    const Sprite *its = spriteOf(thrown, thrown.sprite);
+    const bool splash = thrown.animation == kSplash;
     if (!mine || !its || p.x <= -4 || p.x >= 298 || p.is(kKnockedDown))
         return;
-    const int dx = rocket.x - p.x;
-    const int dy = rocket.y - p.y;
+    const int dx = thrown.x - p.x;
+    const int dy = thrown.y - p.y;
     if (dx <= -its->picture.w || dx >= mine->picture.w || dy <= -its->picture.h || dy >= mine->picture.h ||
-        overlap(rocket) <= kMostOverlap)
+        overlap(thrown) <= (splash ? kMostSplash : kMostOverlap))
         return;
-    remove(rocket);
-    p.animation = p.facingRow(kBlownUp);
+    if (thrown.kind == NoidKind::kRocket) {
+        remove(thrown);
+        p.animation = p.facingRow(kBlownUp);
+    } else {
+        if (!splash)
+            burst(thrown);
+        if (!p.is(kSoaked)) {
+            p.y -= 2;
+            p.x -= p.facing == 1 ? 8 : 0;
+        }
+        p.animation = p.facingRow(kSoaked);
+    }
     p.step = 1;
     p.vx = p.vy = 0;
     p.drop = 0;
 }
 
-// In how many places, four pixels wide, the rocket and the player meet
+// In how many places, four pixels wide, a rocket or a balloon and the player meet
 // (06d2:0a5a). On the hidden screen the game clears the space around both to
 // white, draws the rocket's shape in black, and the player's surroundings in
 // white over it; then it counts what's black where the player is. As it looks
 // from a multiple of 8 on, but the player is drawn from one of 4, a rocket
 // may meet the four columns before the player as well. Past the right side
 // it looks at the left of the next row, as the screen's memory goes on there.
-int Game::overlap(const Figure &rocket) {
+int Game::overlap(const Figure &thrown) {
     const auto now = [&](const Figure &figure) {
         const Animation &steps = stepsOf(figure);
         const size_t step = size_t(std::max(figure.step, 1) - 1);
         return step < steps.size() ? spriteOf(figure, steps[step]) : nullptr;
     };
     const Sprite *mine = now(_player);
-    const Sprite *its = now(rocket);
+    const Sprite *its = now(thrown);
     if (!mine || !its)
         return 0;
     const Shape player(*mine, _player);
-    const Shape other(*its, rocket);
+    const Shape other(*its, thrown);
     Picture &screen = _screens.hidden();
     const auto black = [&](int x, int y) {
         if (x >= kScreenW)
@@ -254,7 +297,7 @@ int Game::overlap(const Figure &rocket) {
     for (int y = std::max(_player.y, 0); y < std::min(_player.y + player.h(), kScreenH); ++y)
         for (int x = std::max(player.left(), 0); x < player.left() + player.w(); x += 4)
             count += black(x, y) || black(x + 1, y) || black(x + 2, y) || black(x + 3, y) ? 1 : 0;
-    copyArea(screen, _screens.clean(), rocket.x, rocket.y, other.w() + 8, other.h());
+    copyArea(screen, _screens.clean(), thrown.x, thrown.y, other.w() + 8, other.h());
     copyArea(screen, _screens.clean(), _player.x, _player.y, player.w() + 8, player.h());
     return count;
 }
@@ -267,8 +310,9 @@ void Game::move(Noid &noid) {
     else if (noid.is(kJumping))
         noid.x += noid.facing * kLeapSpeed;
 
-    if (noid.x < kLeftEdge || noid.x > kRightEdge) {
-        if (noid.kind == NoidKind::kRocket) {
+    const bool plane = noid.kind == NoidKind::kPlane;
+    if (noid.x > kRightEdge || (plane ? noid.x <= kPlaneLeftEdge : noid.x < kLeftEdge)) {
+        if (plane || noid.thrown()) {
             remove(noid);
             return;
         }
@@ -285,6 +329,8 @@ void Game::move(Noid &noid) {
         }
         stand(noid);
     }
+    if (noid.kind == NoidKind::kBalloon && noid.y > kBurstBelowY)
+        burst(noid);
     // Doors open for them.
     if (noid.x > 280 && noid.x < 310)
         _right[size_t(noid.storey - 1)].passing = true;
@@ -296,10 +342,14 @@ void Game::move(Noid &noid) {
 void Game::stand(Noid &noid) const {
     noid.vy = 0;
     noid.drop = 0;
-    noid.y = storeyY(noid.storey);
+    noid.y = storeyY(noid.storey) - (noid.kind == NoidKind::kPlane ? kPlaneRise : 0);
     const bool moving = noid.vx != 0;
     if (noid.kind == NoidKind::kRocket)
         noid.animation = noid.facingRow(kFlying);
+    else if (noid.kind == NoidKind::kBalloon)
+        noid.animation = kDropping;
+    else if (noid.kind == NoidKind::kPlane)
+        noid.animation = noid.facingRow(kSwooping);
     else if (noid.kind == NoidKind::kLauncher)
         noid.animation = noid.facingRow(moving ? kArmedWalking : kArmedStanding);
     else
@@ -310,14 +360,19 @@ void Game::stand(Noid &noid) const {
 }
 
 // 06d2:000b.
-void Game::animate(Noid &noid) {
-    const bool rocket = noid.kind == NoidKind::kRocket;
+void Game::animate(Host &host, Noid &noid) {
+    if (noid.animation == kSplash && noid.step == 2)
+        host.effect(kSplashEffect);
     // Sprites of different widths, and some that face left, are moved to
     // stay where the Noid is.
     constexpr int kNudge = 4;
-    if (!rocket && noid.animation == kPouncing + 1 && noid.step == 5 && noid.kind == NoidKind::kWalking)
+    if (noid.animation == kPouncing + 1 && noid.step == 5 && noid.kind == NoidKind::kWalking)
         noid.x -= 32;
     const bool ended = advance(noid);
+    if (ended && noid.animation == kSplash) {
+        remove(noid);
+        return;
+    }
     if (noid.is(kJumping)) {
         if (noid.step == 9)
             noid.y += 5;
@@ -325,7 +380,7 @@ void Game::animate(Noid &noid) {
             noid.x -= kNudge;
         noid.riseAndFall();
     }
-    if (ended && !rocket) {
+    if (ended && !noid.thrown()) {
         if (noid.is(kPouncing))
             _player.storey = kLost;
         if (noid.is(kFiring)) {

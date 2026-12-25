@@ -28,6 +28,7 @@ namespace reluva::test {
 constexpr uint8_t kNoidPlayer = 14; ///< All the player's sprites.
 constexpr uint8_t kNoidNoid = 13;   ///< All the Noids'.
 constexpr uint8_t kNoidRocket = 11;
+constexpr uint8_t kNoidBalloon = 4;    ///< Whole, and as it bursts.
 constexpr uint8_t kNoidFurniture = 12; ///< The thing on floor 1.
 constexpr uint8_t kNoidOpenDoor = 9;
 constexpr uint8_t kNoidShutDoor = 8;
@@ -35,10 +36,12 @@ constexpr uint8_t kNoidKey = 10;
 constexpr uint8_t kNoidHole = 7;
 constexpr uint8_t kNoidPhone = 6;
 constexpr uint8_t kNoidRinging = 5;
+constexpr uint8_t kNoidLock = 14; ///< Floor 29's, and one more for its other picture.
 ///@}
 constexpr int kNoidRollH = 21; ///< The height of a rolling sprite; the others are 31.
 constexpr int kNoidRocketW = 16;
 constexpr int kNoidRocketH = 6;
+constexpr int kNoidPlaneW = 40;
 
 /** A building of plain colours: each floor's picture is its number's, and each file's by its place after them. */
 inline noid::GameData makeNoidData() {
@@ -58,11 +61,15 @@ inline noid::GameData makeNoidData() {
     data.pictures.push_back({"BONUS.XYZ", {plain(200, 60, 8)}});
     data.pictures.push_back({"CLUEBOX.XYZ", {plain(200, 80, 9)}});
     data.pictures.push_back({"GAMEOVER.XYZ", {plain(200, 60, 10)}});
+    data.pictures.push_back({"COMPUTER.XYZ", {plain(200, 80, 11)}});
+    data.pictures.push_back({"FINALD.XYZ", {plain(200, 80, 12)}});
+    data.pictures.push_back({"FINAL.XYZ", {plain(80, 100, 13), plain(80, 100, 14), plain(kScreenW, kScreenH, 12)}});
     PictureFile &font = data.pictures.emplace_back();
     font.name = "FONT.XYZ";
-    // The score's digits, then the boxes'.
+    // The score's digits, the boxes', and the computer's blank.
     for (int digit = 0; digit < 20; ++digit)
         font.pictures.push_back(plain(16, 13, digit % 10 + 1));
+    font.pictures.push_back(plain(16, 13, 15));
     PictureFile &background = data.pictures.emplace_back();
     background.name = "BACKGR.XYZ";
     for (int i = 0; i < 26; ++i)
@@ -76,7 +83,9 @@ inline noid::GameData makeNoidData() {
                                               {kHolePicture, kNoidHole},
                                               {13, kNoidFurniture},
                                               {kPhonePicture, kNoidPhone},
-                                              {kPhoneRingingPicture, kNoidRinging}};
+                                              {kPhoneRingingPicture, kNoidRinging},
+                                              {kLockedDoorPicture, kNoidLock},
+                                              {kLockedDoorPicture + 1, uint8_t(kNoidLock + 1)}};
     for (const auto &[picture, color] : colors)
         background.pictures[size_t(picture)] = plain(8, 8, color);
 
@@ -102,7 +111,8 @@ inline noid::GameData makeNoidData() {
              {kBlownUp, 8},
              {kFalling, 16},
              {kUnlocking, 24},
-             {kTurningAway, 11}},
+             {kTurningAway, 11},
+             {kSoaked, 21}},
             data.tables.player, data.player, kNoidPlayer);
     animate({{kStanding, 1},
              {kWalking, 6},
@@ -111,12 +121,20 @@ inline noid::GameData makeNoidData() {
              {kFiring, 12},
              {kFlying, 2},
              {kArmedStanding, 1},
-             {kArmedWalking, 8}},
+             {kArmedWalking, 8},
+             {kSwooping, 2},
+             {kDropping, 4}},
             data.tables.noids, data.noids, kNoidNoid);
-    for (const int row : {int(kFlying), kFlying + 1})
+    const auto redraw = [&](int row, int w, int h, uint8_t color) {
         for (const int sprite : data.tables.noids[size_t(row)])
-            data.noids[size_t(sprite)] = {plain(kNoidRocketW, kNoidRocketH, kNoidRocket),
-                                          std::vector<uint8_t>(size_t(kNoidRocketW * kNoidRocketH))};
+            data.noids[size_t(sprite)] = {plain(w, h, color), std::vector<uint8_t>(size_t(w * h))};
+    };
+    for (int side = 0; side < 2; ++side) {
+        redraw(kFlying + side, kNoidRocketW, kNoidRocketH, kNoidRocket);
+        redraw(kSwooping + side, kNoidPlaneW, 31, kNoidNoid);
+    }
+    redraw(kDropping, 16, 12, kNoidBalloon);
+    redraw(kSplash, 40, 24, kNoidBalloon);
     data.tables.floors[1].furniture.push_back({200, 160, 13});
     data.laughs.assign(8, SpeakerSound(207)); // a tenth of a second each
     return data;
@@ -128,7 +146,9 @@ public:
     std::deque<noid::Command> keys; ///< Pressed and not taken yet.
     std::vector<std::string> done;
     noid::Picture lastBox;
-    bool laughs = true; ///< Once a pizza is lost.
+    std::optional<int> typed; ///< At the computer.
+    int seconds = 0;          ///< Counted at the end.
+    bool laughs = true;       ///< Once a pizza is lost.
 
     /** How often that was done. */
     int count(const std::string &what) const { return int(std::ranges::count(done, what)); }
@@ -154,7 +174,13 @@ public:
         return laughs;
     }
     void arrive(const noid::Picture &) override { done.emplace_back("arrive"); }
-    void gameOver() override { done.emplace_back("game over"); }
+    std::optional<int> accessCode(const noid::Picture &) override {
+        done.emplace_back("computer");
+        return typed;
+    }
+    void deliver(const noid::Picture &) override { done.emplace_back("deliver"); }
+    void count() override { ++seconds; }
+    void gameOver(bool won) override { done.emplace_back(won ? "won" : "game over"); }
 };
 
 /** A game in play on the made-up building, from the given floor. */
@@ -191,6 +217,8 @@ struct NoidPlay {
         n.vx = vx;
         n.facing = vx < 0 ? -1 : 1;
         n.animation = n.facingRow(kind == noid::NoidKind::kRocket     ? noid::kFlying
+                                  : kind == noid::NoidKind::kPlane    ? noid::kSwooping
+                                  : kind == noid::NoidKind::kBalloon  ? noid::kDropping
                                   : kind == noid::NoidKind::kLauncher ? noid::kArmedWalking
                                                                       : noid::kWalking);
         n.step = 1;

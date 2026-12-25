@@ -1,6 +1,6 @@
 # Avoid the Noid: the player and the building
 
-> **Status:** partial · **Code:** `src/engines/noid/game/player.cpp`, `game.cpp` · **Checked against:** the original in DOSBox, film frame by film frame · **Confidence:** confirmed unless marked
+> **Status:** done · **Code:** `src/engines/noid/game/player.cpp`, `game.cpp` · **Checked against:** the original in DOSBox, film frame by film frame · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -95,7 +95,7 @@ is a list of sprites, one a frame; every second row faces left.
 | 14, 15 | Falling through a trap door, steps 6 to 12 over again on the way |
 | 16, 17 | Unlocking a door, 24 steps |
 | 18, 19 | Turning away from a wall, 11 steps |
-| 20, 21 | Hit by a water balloon *(from the code)* |
+| 20, 21 | Hit by a [water balloon](noids.md#the-plane-and-its-water-balloons), 21 steps |
 
 Sprites lower than 31 pixels are drawn that much lower, but in a jump, a
 fall and a hit by a balloon (`0069:0a02`). Some start 4 pixels further left
@@ -119,8 +119,6 @@ beyond 300 and -8 it climbs or sinks a pixel for each they go
   can be repeated exactly.
 - `reluva-tool noid play` plays the game with keys at given times, and saves
   its screens.
-- **Not done yet:** being hit by a water balloon ([PLAN.md](../PLAN.md),
-  phase 5).
 
 ## Sources and checks
 
@@ -137,7 +135,7 @@ beyond 300 and -8 it climbs or sinks a pixel for each they go
   film's. Then with everything in the building, as
   [the Noids'](noids.md#sources-and-checks).
 - `noid.unit.game` tests the rules on made-up data. The `play` step of
-  `noid.gamedata` climbs to floor 28 on the game's.
+  `noid.gamedata` goes from the street to the roof on the game's.
 
 ## Open questions
 

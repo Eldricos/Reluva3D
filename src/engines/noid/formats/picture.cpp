@@ -118,6 +118,10 @@ void addPicture(Picture &screen, const Picture &picture, int x, int y) {
     eachPixel(screen, picture.w, picture.h, x, y, [&](uint8_t &p, size_t i) { p = uint8_t(p | picture.pixels[i]); });
 }
 
+void invertPicture(Picture &screen, const Picture &picture, int x, int y) {
+    eachPixel(screen, picture.w, picture.h, x, y, [&](uint8_t &p, size_t i) { p = uint8_t(p ^ picture.pixels[i]); });
+}
+
 void drawSprite(Picture &screen, const Sprite &sprite, int x, int y) {
     // It shifts a sprite by half a byte only if the whole of it is on the
     // screen, give or take 3 pixels on the right (0d6e:0064).

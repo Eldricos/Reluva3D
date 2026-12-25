@@ -52,6 +52,12 @@ public:
     const std::array<Noid, kMostFigures> &noids() const { return _noids; }
     /** What stands on the player's floor, as it is by now: keys taken are gone, and doors unlocked open. */
     const Floor &here() const { return _floors[size_t(_floor)]; }
+    /** Where its keys are, which on the roof don't stay in their places. */
+    const std::vector<Key> &keys() const { return _keys; }
+    /** Floor 29's access code. */
+    int code() const { return _code; }
+    /** Whether the last pizza was delivered. */
+    bool won() const { return _won; }
     /** To put things where they're wanted: for the tests, and for looking at them. */
     ///@{
     Status &status() { return _status; }
@@ -82,8 +88,17 @@ private:
         int count = 0;       // frames into a ring; below 0, before it
     };
 
+    // How long a key on the roof stays where it is, in frames after the one it came in (0601:01f9).
+    static constexpr int kKeyStays = 9;
     // The player's storey once a pizza is lost. Above and below the floor's own are 0 and -1.
     static constexpr int kLost = -5;
+
+    // How floor 29's lock is. It takes a while to open, once the computer has the code.
+    struct Lock {
+        bool locked = true;
+        int opening = 0; // frames left of that
+        int picture = 0; // which of its two shows next
+    };
 
     bool indoors() const { return _floor != kStreet && _floor != kRoof; }
     int storeyY(int storey) const;
@@ -96,6 +111,7 @@ private:
     void lineUp(Figure &figure, bool level) const;
     void draw();
     void drawMarks();
+    void climbScore();
     void showPossessions();
     void showBox(Host &host, const Picture &picture);
     void showBox(Host &host, const char *file);
@@ -124,19 +140,25 @@ private:
     void bringNoids();
     void clearNoids();
     void remove(Noid &noid);
-    bool fire(const Noid &from);
+    bool fire(const Noid &from, NoidKind kind);
     void act(Noid &noid);
     void pounce(Noid &noid);
-    void hit(Noid &rocket);
-    int overlap(const Figure &rocket);
+    void hit(Noid &thrown);
+    int overlap(const Figure &thrown);
+    void burst(Noid &balloon) const;
     void move(Noid &noid);
     void stand(Noid &noid) const;
-    void animate(Noid &noid);
+    void animate(Host &host, Noid &noid);
 
     // building.cpp
     void drawDoors(Picture &screen, Picture &shown);
     void unlock();
+    bool lockedByCode(bool left, int storey) const;
+    void drawLock(Picture &shown);
+    Picture underKey(const Key &key);
+    void drawKey(Picture &screen, const Key &key) const;
     void layKeys();
+    void moveKey(size_t i);
     void takeKeys();
     void openTrapDoors();
     void closeTrapDoors();
@@ -144,6 +166,9 @@ private:
     void ring();
     bool answer(Host &host);
     Picture clue() const;
+    void useComputer(Host &host);
+    bool openLastDoor(Host &host);
+    void win(Host &host);
     void setOffBomb(Host &host, const Phone &phone, int rounds);
 
     const GameData &_data;
@@ -152,20 +177,26 @@ private:
     Status _status; // its score is the one shown, which climbs to the player's
     int _score = 0;
     int _untilSecond = 0; // frames
-    int _code = 0;        // floor 29's access code
+    int _code = 0;
     int _floor = kStreet;
     int _highestFloor = 1;
     std::array<Floor, kFloors> _floors; // as they are by now
+    bool _won = false;
 
     Figure _player;
     bool _jumpNext = false; // straight out of the roll that's under way
     bool _rollNext = false; // the same out of a jump
     std::array<Noid, kMostFigures> _noids;
+    int _planeFacing = 1; // the last one's
 
     Doorways _left; // by storey, from the bottom
     Doorways _right;
-    int _lockPicture = 0; // which of its two the locked door shows next
+    Lock _lock;
+    int _lastLocks = 0; // floor 30's door still has
+    std::vector<Key> _keys;
     std::vector<Picture> _underKeys;
+    int _untilKeyMoves = 0; // frames, on the roof
+    int _roofKeys = 0;      // still to be found there
     std::vector<Hole> _holes;
     std::vector<Ringing> _ringing; // one for each of the floor's phones
 };

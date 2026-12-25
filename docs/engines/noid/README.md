@@ -1,15 +1,15 @@
 # The Avoid the Noid engine
 
 For Avoid the Noid, the pizza delivery game of 1989 for DOS, and no other
-game. So far it can be played from its title to floor 28 of 30, without
-sound. It runs on code of Reluva's own, not its own program.
+game. It can be played from its title to its end, so far without sound. It
+runs on code of Reluva's own, not its own program.
 Engine id `noid`, in `src/engines/noid/`.
 
 ## Games
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| Avoid the Noid | `noid` | ShareData, 1989 | DOS | 1.1, EGA, English | Playable from the street to floor 28, without sound; it can't be won yet |
+| Avoid the Noid | `noid` | ShareData, 1989 | DOS | 1.1, EGA, English | Playable from the title to the end, without sound |
 
 Another release for DOS is taken as *unknown release*, by its files' names.
 A version 1.0 is listed by PixelatedArcade, and a box for CGA and Hercules
@@ -24,11 +24,11 @@ by Eli's Software Encyclopedia; neither has been seen here. The Commodore
 - **The data viewer** shows every picture, animation and floor, and plays
   every song, tune and sound.
 - **Starting it** shows the credits, the title and the Noid, then the game:
-  the street and the building, with its Noids, rockets, trap doors, keys,
-  doors and phones, up to floor 28. Floor 29's computer, the roof's dangers,
-  the ending and all sound are still to come
-  ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#not-yet-as-the-original)), in
-  the order [PLAN.md](PLAN.md) has them.
+  the street, the building with its Noids, rockets, trap doors, keys, doors
+  and phones, floor 29's computer, the roof with its plane, and the last
+  door. Sound is still to come
+  ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#not-yet-as-the-original)), and
+  what [PLAN.md](PLAN.md) has after it.
 
 ## Using it
 
@@ -39,7 +39,8 @@ copy the disk's files into a folder.
 **The keys** are the game's own ([list](systems/player.md#keys)): the
 arrows to walk and climb, **Space** to jump, **Insert** to roll, **Enter**
 to unlock a door or answer a phone, **R** to use a Noid Avoider, **F1** for
-its help, **Esc** to pause and **Alt-X** to leave.
+its help, **Esc** to pause and **Alt-X** to leave. Floor 29's computer takes
+its code by the digits and **Enter**.
 
 **The data viewer** opens in `reluva-viewer`, not in the game: from its
 list, or as `reluva-viewer <folder>`. **Tab** switches between its pages:
@@ -68,8 +69,8 @@ list, or as `reluva-viewer <folder>`. **Tab** switches between its pages:
 | [formats/program.md](formats/program.md) | The tables in its program: floors, animations, phones |
 | [systems/screens.md](systems/screens.md) | The title, fades, clock, keyboard, status bar |
 | [systems/player.md](systems/player.md) | How the player moves, and from floor to floor |
-| [systems/noids.md](systems/noids.md) | The Noids, their rockets and Noid Avoiders |
-| [systems/building.md](systems/building.md) | Doors, keys, trap doors, phones, the clock and Game Over |
+| [systems/noids.md](systems/noids.md) | The Noids, their rockets, their plane and Noid Avoiders |
+| [systems/building.md](systems/building.md) | Doors, keys, trap doors, phones, the computer, the clock, and a game's end, lost or won |
 | [PLAN.md](PLAN.md) | What's to be done, in what order, and what was decided |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
@@ -88,8 +89,8 @@ list, or as `reluva-viewer <folder>`. **Tab** switches between its pages:
 | `game_data.cpp` | All of the above from one folder, and drawing a floor |
 | `game/game.cpp` | The game in play: a frame of it, from floor to floor, what's drawn |
 | `game/player.cpp` | The player: the keys, and what they do |
-| `game/noids.cpp` | The Noids and their rockets |
-| `game/building.cpp` | Doors, keys, trap doors and phones |
+| `game/noids.cpp` | The Noids, their rockets and their plane |
+| `game/building.cpp` | Doors, keys, trap doors, phones, the computer and the last door |
 | `game/status_bar.cpp` | The status bar |
 | `game/fade.cpp` | The fades |
 | `game/console.cpp` | The PC's screen, clock and keyboard, on Reluva's `System` |

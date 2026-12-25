@@ -189,8 +189,8 @@ void Game::use(Host &host) {
     const Doors &doors = here().doors;
     const bool shut = (left ? doors.shutLeft : doors.shutRight)[size_t(p.storey - 1)];
     if (shut && _status.keys > 0 && (left ? p.x <= kLeftDoorX : p.x >= kRightDoorX)) {
-        // No key opens the one with a lock of its own.
-        if (_floor != kLockedDoorFloor || p.storey != kLockedDoorStorey)
+        // No key opens the one the computer locks.
+        if (!lockedByCode(left, p.storey))
             p.animation = p.facingRow(kUnlocking);
     } else {
         p.animation = p.facingRow(kTurningAway);
@@ -231,7 +231,8 @@ void Game::move() {
         if (p.x < 0) {
             p.x = 0;
             p.vx = p.vy = 0;
-            stand();
+            if (!p.is(kSoaked))
+                stand();
         } else if (p.x > kOutdoorsRightEdge) {
             // The building's way in, and the roof's way down.
             p.facing = _floor == kRoof ? -1 : 1;
@@ -310,11 +311,15 @@ void Game::animate(Host &host) {
         if (p.vy != 0 && p.y >= storeyY(p.storey))
             land();
     }
-    if (p.is(kBlownUp)) {
+    if (p.is(kBlownUp) || p.is(kSoaked)) {
         if (p.step <= 1)
             p.vy = kFallSpeed;
-        if (p.y >= storeyY(p.storey))
+        if (_floor != kRoof && p.y >= storeyY(p.storey)) {
             land();
+        } else if (_floor == kRoof && p.y >= kRoofY) {
+            p.vy = 0;
+            p.y = kRoofY - 2;
+        }
     }
     if (p.is(kKnockedDown) && p.step > 8)
         p.vx = 0;
@@ -334,7 +339,7 @@ void Game::animate(Host &host) {
         p.x -= kNudge;
     if (p.is(kJumping))
         p.riseAndFall();
-    if (ended && p.is(kBlownUp))
+    if (ended && (p.is(kBlownUp) || p.is(kSoaked)))
         p.storey = kLost;
     if (ended && p.animation >= kJumping) {
         if (p.animation == kTurningAway || (p.facing == -1 && p.animation < kBlownUp))

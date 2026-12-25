@@ -70,14 +70,16 @@ Error readSprites(std::span<const uint8_t> data, std::vector<Sprite> &out);
 /**
  * The ways the game draws a picture on the screen, its top left at (x, y):
  * in place of what's there; keeping only the bits of colour both have, for
- * a mask that is a picture too; and adding its bits of colour, for the
- * picture that goes with one. As on the game's own screen, x is rounded
+ * a mask that is a picture too; adding its bits of colour, for the picture
+ * that goes with one; and changing those it has, which a second time
+ * changes back. As on the game's own screen, x is rounded
  * down to a multiple of 4.
  */
 ///@{
 void copyPicture(Picture &screen, const Picture &picture, int x, int y);
 void maskPicture(Picture &screen, const Picture &mask, int x, int y);
 void addPicture(Picture &screen, const Picture &picture, int x, int y);
+void invertPicture(Picture &screen, const Picture &picture, int x, int y);
 ///@}
 /** The same for a sprite, but where it's clear; partly off a side of the screen, x is a multiple of 8. */
 void drawSprite(Picture &screen, const Sprite &sprite, int x, int y);

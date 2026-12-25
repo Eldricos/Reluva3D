@@ -61,13 +61,12 @@ The even one of each pair faces right, the odd one left *(confirmed)*.
 
 Which the program picks when was read for all of
 [the player's](../systems/player.md#animations) and
-[the Noids'](../systems/noids.md). All but the plane's and the balloons'
-were seen in play *(confirmed)*.
+[the Noids'](../systems/noids.md), and all were seen in play *(confirmed)*.
 
 ### Kinds
 
 - **Noids:** 2 walks, 3 walks with a rocket launcher, 4 is a rocket by
-  itself, 5 the plane.
+  itself, 5 the plane, and 6 a water balloon, which no table has.
 - **Phones** (used at `086a:0483`): 1 to 3 are the Noid's bomb, with that
   many rounds of laughs before it goes off; 4 a key; 5 a figure of the
   access code; 6 floor 29's computer; 7 the bonus; 8 floor 30's door, with
@@ -83,7 +82,8 @@ were seen in play *(confirmed)*.
   *(confirmed)*.
 - **Doors** are drawn at 4 and 305 across.
 - **The locked door** is on the left of floor 29. It flickers between two
-  pictures until the computer has the access code.
+  pictures until [the computer](../systems/building.md#floor-29s-computer)
+  has the access code.
 - **An open trap door** is a hole 28 pixels below the top of its storey
   (`04d2:000f`), and its front edge at 32, over whoever falls through
   (`04d2:02c5`).

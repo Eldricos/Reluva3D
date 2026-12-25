@@ -201,6 +201,75 @@ void testStops(const std::filesystem::path &) {
     CHECK(seen(2, 7) && seen(4, 5) && !has(system, 3));
 }
 
+// The computer's box: figures typed, taken back and left off, and the right code and a wrong one.
+void testTyping(const std::filesystem::path &) {
+    GameData data = test::makeNoidData();
+    data.tables.floors[size_t(kLockedDoorFloor)].phones = {{1, 150, PhoneKind::kComputer}};
+    data.tables.floors[size_t(kLockedDoorFloor)].doors.shutLeft[size_t(kLockedDoorStorey - 1)] = true;
+    const auto type = [&](const std::vector<uint32_t> &keys, const std::vector<uint32_t> &then) {
+        test::NoidPlayer system;
+        system.press(8000, key::kReturn);
+        uint64_t at = 16000;
+        for (const uint32_t key : keys)
+            system.press(at += 200, key);
+        if (!then.empty())
+            system.press(26000, key::kReturn);
+        at = 34000;
+        for (const uint32_t key : then)
+            system.press(at += 200, key);
+        system.add(48000, EventType::kQuit);
+        Console console(system);
+        CHECK(!console.open());
+        Session session(console, data, 1);
+        session.run(kLockedDoorFloor);
+        CHECK(std::ranges::count(system.shown(), std::pair<uint8_t, uint8_t>(3, 11)) > 0);
+        return std::pair(session.game().status().lives, session.game().status().score);
+    };
+    uint32_t random = 1;
+    const int code = random::borlandRand(random) % 1000;
+    const auto figure = [&](int divisor) { return uint32_t(code / divisor % 10); };
+    const uint32_t a = '0' + figure(100);
+    const uint32_t b = key::kKp0 + figure(10);
+    const uint32_t c = '0' + figure(1);
+    const uint32_t other = '0' + (figure(1) + 1) % 10;
+    constexpr int kFloorScore = 150;
+    constexpr int kOpened = kFloorScore + 2500;
+    CHECK(type({a, b, c, key::kReturn}, {}) == std::pair(5, kOpened));
+    // Only three count, and none before the first can be taken back. Enter waits for three.
+    CHECK(type({key::kBackspace, a, 'q', key::kReturn, b, other, key::kBackspace, c, other, key::kKpEnter}, {}) ==
+          std::pair(5, kOpened));
+    CHECK(type({a, b, other, key::kReturn}, {}) == std::pair(4, kFloorScore));
+    CHECK(type({a, b, c, key::kEscape}, {a, b, c, key::kReturn}) == std::pair(5, kOpened));
+}
+
+// From the last door to the title.
+void testEnding(const std::filesystem::path &) {
+    GameData data = test::makeNoidData();
+    data.tables.floors[1].keys = {{160, 150}, {164, 150}, {168, 150}};
+    data.tables.floors[1].phones = {{1, 150, PhoneKind::kLastDoor}};
+    test::NoidPlayer system;
+    system.press(8000, key::kReturn);
+    system.press(16000, key::kSpace); // from the box
+    system.press(24000, key::kReturn);
+    system.press(24500, key::kReturn);
+    system.press(70000, key::kSpace); // from the last scene
+    system.add(110000, EventType::kQuit);
+    Console console(system);
+    CHECK(!console.open());
+    Session session(console, data, 1);
+    session.run(1);
+    const Status &status = session.game().status();
+    CHECK(status.lives == 0 && status.minutes == 0 && status.seconds == 0 && status.keys == 0);
+    CHECK(status.score > 17000);
+    // The door opens in two pictures, and the scene has its Game Over beside it, but nobody laughs.
+    const Shown expected = {{2, 12}, {2, 13}, {2, 14}, {12, 12}, {12, 10}, {3, 3}};
+    size_t found = 0;
+    for (const auto &corners : system.shown())
+        if (found < expected.size() && corners == expected[found])
+            ++found;
+    CHECK(found == expected.size());
+}
+
 // Once the last pizza is lost there's the box over the floor, and the title again.
 void testGameOver(const std::filesystem::path &) {
     GameData data = test::makeNoidData();
@@ -243,5 +312,7 @@ static const test::Suite kSuite("noid.unit.screens", {{"fades", testFades},
                                                       {"title", testTitle},
                                                       {"play", testPlay},
                                                       {"stops", testStops},
+                                                      {"typing", testTyping},
+                                                      {"ending", testEnding},
                                                       {"Game Over", testGameOver},
                                                       {"same seed", testBorlandDraws}});

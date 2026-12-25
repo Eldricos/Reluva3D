@@ -47,15 +47,21 @@ private:
     void pause() override;
     void effect(int n) override;
     void box(const Picture &picture) override;
+    std::optional<int> accessCode(const Picture &picture) override;
     void bomb(int x, int y, int rounds) override;
     void avoider() override;
     bool lostPizza() override;
     void arrive(const Picture &floor) override;
-    void gameOver() override;
+    void deliver(const Picture &scene) override;
+    void count() override;
+    void gameOver(bool won) override;
 
     void hear(const std::vector<SpeakerSound> &sounds, size_t n);
     void fadeTo(const Picture &to, FadeKind kind);
     void fadeTo(const Picture &to);
+    template<typename Wait>
+    void showBox(const Picture &picture, int x, int y, Wait wait);
+    std::optional<int> typeCode();
     bool waitForKey(int seconds);
 
     Console &_console;

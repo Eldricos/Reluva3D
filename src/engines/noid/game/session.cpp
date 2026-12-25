@@ -35,6 +35,15 @@ Picture fullScreen(const Picture *picture) {
     return screen;
 }
 
+// Where a box goes in the middle of the screen.
+int middleX(const Picture &picture) {
+    return (kScreenW - picture.w + 1) / 2;
+}
+
+int middleY(const Picture &picture) {
+    return (kScreenH - picture.h) / 2;
+}
+
 } // namespace
 
 void Session::run(std::optional<int> floor) {
@@ -159,17 +168,71 @@ void Session::effect(int n) {
     hear(_data.effects, size_t(n));
 }
 
-// 0069:1907.
-void Session::box(const Picture &picture) {
+// It stays until `wait` is over (0069:1907).
+template<typename Wait>
+void Session::showBox(const Picture &picture, int x, int y, Wait wait) {
     _console.show(_game.screen());
     const Picture under = _console.screen();
     Picture over = under;
-    copyPicture(over, picture, (kScreenW - picture.w + 1) / 2, (kScreenH - picture.h) / 2);
+    copyPicture(over, picture, x, y);
     fadeTo(over);
-    _console.takeKey();
+    wait();
     _console.dropKeys();
     fadeTo(under);
     _console.waitTicks(1);
+}
+
+void Session::box(const Picture &picture) {
+    showBox(picture, middleX(picture), middleY(picture), [&] { _console.takeKey(); });
+}
+
+std::optional<int> Session::accessCode(const Picture &picture) {
+    std::optional<int> code;
+    showBox(picture, middleX(picture), middleY(picture), [&] { code = typeCode(); });
+    return code;
+}
+
+// On the computer's screen, whose blank blinks where the next figure goes (0299:000b).
+std::optional<int> Session::typeCode() {
+    constexpr int kX = 180;
+    constexpr int kY = 100;
+    constexpr int kFigureW = 16;
+    constexpr size_t kFigures = 3;
+    constexpr int kFirstFigure = 10; // in FONT.XYZ, after the score's; and after them all, a blank
+    constexpr int kBlank = 20;
+    constexpr int kBlinkTicks = 9;
+
+    std::vector<int> figures;
+    int ticks = 0;
+    const auto draw = [&](auto how, int picture) {
+        if (const Picture *p = _data.picture("FONT.XYZ", picture))
+            how(_console.screen(), *p, kX + int(figures.size()) * kFigureW, kY);
+    };
+    while (!_console.left()) {
+        draw(copyPicture, kBlank);
+        while (!_console.hasKey() && !_console.left()) {
+            if (++ticks == kBlinkTicks) {
+                ticks = 0;
+                draw(invertPicture, kBlank);
+            }
+            _console.waitTicks(1);
+        }
+        const uint32_t key = _console.takeKey().key;
+        const bool onKeypad = key >= key::kKp0 && key <= key::kKp0 + 9;
+        if (key == key::kEscape)
+            return std::nullopt;
+        if (key == key::kBackspace && !figures.empty()) {
+            draw(copyPicture, kBlank);
+            figures.pop_back();
+        } else if (((key >= '0' && key <= '9') || onKeypad) && figures.size() < kFigures) {
+            const int figure = int(key - (onKeypad ? key::kKp0 : uint32_t('0')));
+            draw(copyPicture, kFirstFigure + figure);
+            figures.push_back(figure);
+        } else if ((key == key::kReturn || key == key::kKpEnter) && figures.size() == kFigures) {
+            return figures[0] * 100 + figures[1] * 10 + figures[2];
+        }
+    }
+    return std::nullopt;
 }
 
 // The hand that takes the phone, and beside it the face of who's calling
@@ -250,18 +313,36 @@ void Session::arrive(const Picture &floor) {
     _console.dropKeys();
 }
 
-// Not in the middle, and it goes by itself (0069:1907).
-void Session::gameOver() {
+// 086a:0c0d.
+void Session::deliver(const Picture &scene) {
+    constexpr int kDoorX = 120;
+    constexpr int kDoorY = 9;
+    constexpr int kTicks[] = {48, 52};
     _console.show(_game.screen());
-    if (const Picture *box = _data.picture("GAMEOVER.XYZ")) {
-        const Picture under = _console.screen();
-        Picture over = under;
-        copyPicture(over, *box, (kScreenW - box->w + 1) / 2 + 4, 100);
-        fadeTo(over);
-        waitForKey(10);
-        fadeTo(under);
+    for (int i = 0; i < 2; ++i) {
+        if (const Picture *p = _data.picture("FINAL.XYZ", i))
+            copyPicture(_console.screen(), *p, kDoorX, kDoorY);
+        _console.waitTicks(kTicks[i]);
     }
-    _console.dropKeys();
+    fadeTo(scene);
+}
+
+void Session::count() {
+    _console.show(_game.screen());
+    _console.wait(10 * kMillisecond);
+}
+
+// Beside the last scene until a key is pressed, or low on a floor for a
+// while (0069:1907).
+void Session::gameOver(bool won) {
+    if (won)
+        _console.wait(kSecond);
+    if (const Picture *box = _data.picture("GAMEOVER.XYZ")) {
+        if (won)
+            showBox(*box, middleX(*box) + 80, middleY(*box) + 30, [&] { _console.takeKey(); });
+        else
+            showBox(*box, middleX(*box) + 4, 100, [&] { waitForKey(10); });
+    }
 }
 
 } // namespace reluva::noid

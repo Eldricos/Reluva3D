@@ -1,12 +1,13 @@
-# Avoid the Noid: doors, keys, trap doors and phones
+# Avoid the Noid: doors, keys, trap doors, phones and the ending
 
-> **Status:** partial · **Code:** `src/engines/noid/game/building.cpp`, `game.cpp` · **Checked against:** the original in DOSBox, film frame by film frame · **Confidence:** confirmed unless marked
+> **Status:** done · **Code:** `src/engines/noid/game/building.cpp`, `game.cpp` · **Checked against:** the original in DOSBox, film frame by film frame · **Confidence:** confirmed unless marked
 
 ## Overview
 
 What stands on the building's floors: doors that need keys, keys to pick up,
-trap doors that open underfoot, and phones that may help or go off. With it,
-what a pizza and a game end by.
+trap doors that open underfoot, phones that may help or go off, and the
+computer that opens the way to the last door. With it, what a pizza and a
+game end by, lost or won.
 
 ## How it works
 
@@ -27,13 +28,24 @@ player](player.md#moving).
   key is gone, at the eighteenth (`068b:03ad`).
 - **Noids** go through shut ones too, which then show open: from 281 to 309
   on the right, and from -17 to 11 on the left.
-- **Floor 29's left door** has a lock no key opens. It shows its two
-  pictures by turns, only on the screen that's visible.
+- **Floor 29's left door** has a second lock, which only [the
+  computer](#floor-29s-computer) opens. Until then the door shows two
+  pictures by turns, only on the screen that's visible (`068b:01d8`), and no
+  key fits it.
 
 ### Keys
 
 `0601:01ac`. The player takes one when its top left corner is within their
 sprite's rectangle, whatever they're doing. It's worth 100 points.
+
+**On the roof** there's one at a time, three in all (`0601:01f9`,
+`0601:066f`):
+
+- It stays for 10 frames, then goes to another place at random: 0 to 240
+  across in steps of 8, 120 to 169 down. It draws again until that isn't
+  from 50 left of the player to 72 right.
+- Once it's taken, the next is at 25 across and 110 down, unseen until it
+  first moves, 51 frames later.
 
 ### Trap doors
 
@@ -70,11 +82,43 @@ when they leave (`086a:000a`). Its two rings, by turns, tell its kind:
 - **A bomb** shows the hand that takes the phone, and the caller's face
   beside it laughing, then blowing up the player (`086a:05e1`). It costs the
   pizza.
-- Kinds 6 and 8, floor 29's computer and floor 30's last door, are used as
-  phones are but never ring.
+- Kinds 6 and 8, [floor 29's computer](#floor-29s-computer) and
+  [floor 30's last door](#the-last-door), are used as phones are but never
+  ring.
 
 The boxes for the others come up in the middle of the screen by
 [a fade](screens.md#the-fades), and wait for a key (`0069:1907`).
+
+### Floor 29's computer
+
+It shows its screen, `COMPUTER.XYZ`, for the
+[access code](screens.md#typing-the-access-code) (`0299:000b`). Giving up
+with Esc changes nothing. What a code does (`0299:01a9`):
+
+- **The right one** gives the storey's phone, which was a bomb, a key. The
+  lock on the left door opens in 28 frames, for 2,500 points
+  (`068b:01d8`). Then the door is a shut one like the others, which that key
+  unlocks, and the computer has no more use.
+- **A wrong one** blows up the player.
+
+### The last door
+
+`086a:0be5`. Floor 30's has three locks. Enter opens one, with a key; any
+will do. After the first a box, `FINALD.XYZ`, says there are two to go. The
+keys are the roof's.
+
+### Winning
+
+`086a:0c0d`, as the third lock opens:
+
+1. The door opens, in `FINAL.XYZ`'s first two pictures, for 48 and 52 ticks.
+2. Its third, the last scene, comes by a fade, over the status bar without
+   its score.
+3. The time left is counted down, a second each 10 ms, for 10 points each.
+   The score climbs to them as it does in play, but it's behind when the
+   clock gets to zero, and stays so: by 77 in one film, at 17,573.
+4. After a second, *Game Over* is shown beside the scene until a key is
+   pressed. One pressed before counts. Then there's the title.
 
 ### The clock
 
@@ -95,11 +139,11 @@ low on the screen for up to 10 seconds, and then the title.
 
 ## In Reluva
 
-- `noid::Game` does it, in `building.cpp`, and the clock and the end in
+- `noid::Game` does it, in `building.cpp`, and the clock and Game Over in
   `game.cpp`. Its `Host` shows what stops the game: `noid::Session` has the
-  boxes, the bomb's scene and the waits.
-- **Not done yet:** floor 29's computer and floor 30's last door, so floor
-  29's left door stays shut ([PLAN.md](../PLAN.md), phase 5).
+  boxes, typing the code, the bomb's scene, the last door's and the waits.
+- **Not done yet:** the song as the last door opens
+  ([PLAN.md](../PLAN.md), phase 6).
 
 ## Sources and checks
 
@@ -115,9 +159,17 @@ low on the screen for up to 10 seconds, and then the title.
   - Phones of kinds 1, 2, 3, 4, 5 and 7, each answered.
   - Five pizzas lost on floors 22 to 24, *Game Over* and the title.
   - The clock running out, on a copy that starts it at 14 seconds.
-- `noid.unit.dangers` tests the rules on made-up data. The `play` step of
-  `noid.gamedata` climbs from the street to floor 28 on the game's, by every
-  door that has to be unlocked, and loses five pizzas in another run.
+  - Floor 29's computer: the code given up, taken back, wrong and right;
+    then its key, the door, floor 30 and the roof.
+  - From the roof to the end: its three keys taken, the last door's three
+    locks, the last scene, the count and *Game Over*. Of the count's 944
+    pictures, 519 are Reluva's, and all but 6 of the others are between two
+    of them, with a digit half drawn.
+  - The access code and the roof's keys were read from DOSBox's memory while
+    it ran, by [a program that played](../REVERSE_ENGINEERING.md#playing-by-program).
+- `noid.unit.dangers` and `noid.unit.ending` test the rules on made-up data.
+  The `play` step of `noid.gamedata` wins a game from the title on the game's,
+  and loses five pizzas in another run.
 
 ## Open questions
 

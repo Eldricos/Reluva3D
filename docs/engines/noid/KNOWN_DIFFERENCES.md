@@ -17,6 +17,9 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 - **Loading takes no time.** The original shows the title while it starts,
   and stops for up to a few seconds after the fade to each floor.
 - **Alt-X goes back to the launcher,** where the original goes back to DOS.
+- **The keypad's digits always type the access code.** In the original they
+  only do with Num Lock on *(inferred)*
+  ([screens.md](systems/screens.md#typing-the-access-code)).
 
 ## Bugs fixed
 
@@ -30,13 +33,9 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## Not yet as the original
 
-The game can be played from the street to floor 28, but not won
+The game can be played from its title to its end
 ([PLAN.md](PLAN.md) has what comes next):
 
-- **Floor 29's computer does nothing,** so the door it opens stays shut, and
-  nobody gets any further. Floor 30's last door does nothing either.
-- **The roof is empty:** no plane, no water balloons, no keys that move, and
-  no last scene.
 - **There's no sound,** nor the keys that choose it (F3 to F6, F9, S).
 - **No joystick** or controller, and the keys can't be changed.
 

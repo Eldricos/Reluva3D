@@ -1,17 +1,18 @@
-# Avoid the Noid: the Noids and their rockets
+# Avoid the Noid: the Noids, their rockets and their plane
 
-> **Status:** partial · **Code:** `src/engines/noid/game/noids.cpp` · **Checked against:** the original in DOSBox, film frame by film frame · **Confidence:** confirmed unless marked
+> **Status:** done · **Code:** `src/engines/noid/game/noids.cpp` · **Checked against:** the original in DOSBox, film frame by film frame · **Confidence:** confirmed unless marked
 
 ## Overview
 
 Noids walk the building's floors and its stairs, and knock down the player
 they meet. Some carry a rocket launcher, and some rockets come by
-themselves. Either costs a pizza. A Noid Avoider clears them all away.
+themselves. On the roof a plane drops water balloons. Any of them costs a
+pizza. A Noid Avoider clears them all away.
 
 ## How it works
 
 Positions, screens and storeys are as on [the player's page](player.md).
-There's room for 20 Noids and rockets, 56 bytes each from `DS:7432`. Each
+There's room for 20 of them all, 56 bytes each from `DS:7432`. Each
 moves and changes as the player does, by the same code
 ([a frame](player.md#a-frame)).
 
@@ -46,7 +47,7 @@ rocket is gone at any side. [Doors open for them](building.md#doors).
 
 | Kind | At | Does |
 |---|---|---|
-| Any but a rocket | Less than 7 pixels away | Pounces |
+| Any but what's thrown | Less than 7 pixels away | Pounces |
 | Walking | Less than 55 away | Leaps, for 13 frames, as fast as it walked |
 | With a launcher | More than 90 away | Fires, one frame in 18 (`rand() % 18 == 5`), but not at a player being blown up |
 
@@ -89,6 +90,29 @@ A rocket hits by what's on the screen, whatever the storey (`06d2:08a2`):
 The player then drops to the floor, if they were in the air, and the pizza
 is lost when the smoke has cleared.
 
+### The plane and its water balloons
+
+Only the roof has them. Up to two planes at a time come in, with a chance of
+one in three each frame, on storeys 3 and 2; but they fly 24 pixels higher
+than a Noid would stand, 8 a frame.
+
+- **They come from the right and the left by turns,** whatever the table
+  says (`0258:030e`): from 340 or from -100, where they leave too. The
+  first since the program started comes from the right.
+- **A balloon is dropped** (`06d2:05e8`) between -38 and 180, one frame in
+  five (`rand() % 5 == 3`), but not on a player who's soaked already. It
+  starts 7 below the plane's top, 24 right of its left side if it flies left
+  and 56 if it flies right, and falls 5 a frame (`09e6:0008`).
+- **It bursts** on the roof, past 166 down (`0069:0fd4`), or on the player.
+  Its splash is at 142 down, 12 further left, for eight frames. At the second
+  the game stands still for [effect 6](../formats/sounds.md#behaviour).
+- **It hits** as a rocket does, by what's on the screen (`06d2:08a2`). The
+  splash does too, but only in more than 35 places.
+
+The player is soaked: 8 further left if they face right, 2 higher the first
+time, and down at 143 if they were in the air. The pizza is lost 21 frames
+after the last hit.
+
 ### Noid Avoiders
 
 `0069:1de8`. R, minus or the equals key uses one of the player's five: 75
@@ -98,8 +122,8 @@ key only does that.
 
 ### Drawing
 
-In this order (`0069:0776`): the player, the rockets, the other Noids, the
-edges of open trap doors, furniture, doors.
+In this order (`0069:0776`): the player, the rockets and balloons, the other
+Noids, the plane among them, the edges of open trap doors, furniture, doors.
 
 ## In Reluva
 
@@ -107,8 +131,6 @@ edges of open trap doors, furniture, doors.
   after are in `noids.cpp`, on the `Figure` and `Noid` of `figure.h`.
 - They draw from the same random numbers as the rest of the game, in the
   original's order, so the same seed and keys give the same Noids.
-- **Not done yet:** the plane over the roof and its water balloons
-  ([PLAN.md](../PLAN.md), phase 5).
 
 ## Sources and checks
 
@@ -118,17 +140,20 @@ edges of open trap doors, furniture, doors.
   start from a known seed, and which start on a chosen screen. Reluva's
   game, with the same seed and the same keys, was compared with each film:
   every picture it shows for more than a moment is in the film, in order and
-  in time, with no pixel wrong. The films, 20 of them and nearly 16 minutes
+  in time, with no pixel wrong. The films, 23 of them and over 19 minutes
   in all:
   - Screens 1, 3, 5, 7, 8 and 10 with nobody at the keys, for about a minute
     each: two to three pizzas lost on most, by Noids and by rockets.
   - Screens 3 and 7 with 38 and 37 keys chosen at random.
+  - The roof, for a minute of two films: planes from both sides, balloons
+    bursting on it and on the player, three pizzas lost.
   - Those of [doors, keys, trap doors, phones and the end of a
     game](building.md#sources-and-checks).
 - The count of a rocket's overlap was also compared with the original's own
   routine, run by itself on 270 cases made at random: the same in all.
-- `noid.unit.dangers` tests the rules on made-up data, and the `play` step
-  of `noid.gamedata` climbs from the street to floor 28 past the game's.
+- `noid.unit.dangers` tests the rules on made-up data, `noid.unit.ending`
+  the plane's, and the `play` step of `noid.gamedata` gets past the game's to
+  the roof and the last door.
 
 ## Open questions
 

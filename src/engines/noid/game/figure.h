@@ -30,6 +30,10 @@ enum FigureAnimation {
     kArmedStanding = 16, ///< A Noid with a launcher.
     kTurningAway = 18,   ///< The player, from a wall with nothing on it to use.
     kArmedWalking = 18,  ///< A Noid with a launcher.
+    kSoaked = 20,        ///< The player, by a water balloon.
+    kSwooping = 20,      ///< The plane.
+    kDropping = 22,      ///< A water balloon, whichever way it's thrown.
+    kSplash = 23,        ///< The same as it bursts.
 };
 
 /** Someone in the building: where they are, and what they're doing (56 bytes from DS:78ac, and 20 times from DS:7432). */
@@ -76,6 +80,9 @@ struct Noid : Figure {
     bool here = false;
     NoidKind kind = NoidKind::kWalking;
     int turns = 0; ///< How often it still turns round after a player it has jumped past.
+
+    /** Whether it's what they throw: a rocket or a water balloon. */
+    bool thrown() const { return kind == NoidKind::kRocket || kind == NoidKind::kBalloon; }
 };
 
 } // namespace reluva::noid

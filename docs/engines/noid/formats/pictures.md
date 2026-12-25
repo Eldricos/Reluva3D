@@ -47,6 +47,14 @@ for: a key's, a sign's and a van's.
 | 22, 25 | In the status bar: a pizza, and a Noid Avoider |
 | 23, 24 | Floor 29's locked door, in turn |
 
+### `FONT.XYZ`
+
+| Pictures | What |
+|---|---|
+| 0 to 9 | The digits of the status bar |
+| 10 to 19 | The digits of the boxes |
+| 20 | A blank, that blinks where [the access code](../systems/screens.md#typing-the-access-code) is typed |
+
 ## Behaviour
 
 - **Colours** are the EGA's 16 as it starts with them: nothing changes the
@@ -68,8 +76,8 @@ for: a key's, a sign's and a van's.
 ## In Reluva
 
 - `noid::readPictures` and `noid::readSprites`; `copyPicture`,
-  `maskPicture`, `addPicture` and `drawSprite` draw them, and `copyArea`
-  copies a part of a screen.
+  `maskPicture`, `addPicture`, `invertPicture` and `drawSprite` draw them,
+  and `copyArea` copies a part of a screen.
 - The data viewer's Pictures page shows every one; `reluva-tool noid
   pictures` saves them all.
 

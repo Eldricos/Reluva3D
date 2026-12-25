@@ -29,6 +29,8 @@ public:
     virtual void effect(int n) = 0;
     /** Shows a box in the middle of the screen until a key is pressed, and takes it away. */
     virtual void box(const Picture &picture) = 0;
+    /** The same for the computer's, where three figures are typed; the number they make, unless the player gave up. */
+    virtual std::optional<int> accessCode(const Picture &picture) = 0;
     /**
      * Answers the Noid's phone, which goes off after `rounds` more of its
      * laughter. The player stands at `x`, on the storey whose top is `y`.
@@ -40,7 +42,11 @@ public:
     virtual bool lostPizza() = 0;
     /** Goes from the screen shown to a floor. */
     virtual void arrive(const Picture &floor) = 0;
-    virtual void gameOver() = 0;
+    /** The last door opens, and leads to the last scene. */
+    virtual void deliver(const Picture &scene) = 0;
+    /** Shows the game's screen for a hundredth of a second, while the time left is counted. */
+    virtual void count() = 0;
+    virtual void gameOver(bool won) = 0;
 };
 
 } // namespace reluva::noid

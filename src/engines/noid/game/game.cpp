@@ -23,6 +23,8 @@ constexpr int kRightEdge = 340;
 constexpr int kSpriteH = 31; // the usual height, which lower sprites are lined up with
 constexpr int kNewFloorScore = 150;
 constexpr int kFramesASecond = 4; // of the game's own, which are less than half a second long
+constexpr int kRoofKeys = 3;
+constexpr int kLastLocks = 3;
 constexpr int kBarTop = 180;
 constexpr uint8_t kWhite = 15;
 
@@ -38,6 +40,12 @@ void Game::start(Host &host, int floor) {
     _noids = {};
     _player = {};
     _player.x = kStartX;
+    _won = false;
+    _lock.locked = true;
+    _lock.opening = 0;
+    _lastLocks = kLastLocks;
+    _untilKeyMoves = kKeyStays;
+    _roofKeys = kRoofKeys;
     _floor = floor;
     stand();
     _code = random::borlandRand(_random) % 1000; // 0299:0201
@@ -50,22 +58,24 @@ bool Game::step(Host &host) {
     chain();
     while (const std::optional<Command> command = host.key())
         obey(host, *command);
-    bringNoids();
-    for (Noid &noid : _noids) {
-        if (!noid.here)
-            continue;
-        keep(noid);
-        act(noid);
-        if (noid.here)
-            move(noid);
-        if (noid.here)
-            animate(noid);
-        if (noid.here && noid.storey < 1)
-            remove(noid);
+    if (!_won) {
+        bringNoids();
+        for (Noid &noid : _noids) {
+            if (!noid.here)
+                continue;
+            keep(noid);
+            act(noid);
+            if (noid.here)
+                move(noid);
+            if (noid.here)
+                animate(host, noid);
+            if (noid.here && noid.storey < 1)
+                remove(noid);
+        }
+        keep(_player);
+        move();
+        animate(host);
     }
-    keep(_player);
-    move();
-    animate(host);
     if (_player.storey < 1)
         leaveFloor(host);
     if (_status.lives <= 0)
@@ -98,9 +108,11 @@ void Game::leaveFloor(Host &host) {
     Figure &p = _player;
     const bool lost = p.storey == kLost;
     if (lost) {
-        if (host.lostPizza())
-            _screens.hidden() = _screens.shown();
-        --_status.lives;
+        if (!_won) {
+            if (host.lostPizza())
+                _screens.hidden() = _screens.shown();
+            --_status.lives;
+        }
         p.x = kStartOverX;
         p.vx = 0;
         p.facing = 1;
@@ -126,7 +138,7 @@ void Game::leaveFloor(Host &host) {
     if (_status.lives > 0)
         enter(host, !lost);
     else
-        host.gameOver();
+        host.gameOver(_won);
 }
 
 // Sets out what stands on the floor, and shows it (0969:0006).
@@ -148,12 +160,13 @@ void Game::enter(Host &host, bool another) {
     } else {
         screen = _screens.clean();
         for (size_t i = 0; i < _underKeys.size(); ++i)
-            copyPicture(screen, _underKeys[i], here().keys[i].x, here().keys[i].y);
+            copyPicture(screen, _underKeys[i], _keys[i].x, _keys[i].y);
     }
     layKeys();
     drawFurniture(screen, _data, _floor);
     drawDoors(screen, screen);
     drawStatusBar(screen, _data, _status);
+    drawScore(screen, _data, _status);
     _screens.clean() = screen;
     host.arrive(screen);
     _screens.shown() = screen;
@@ -167,13 +180,13 @@ void Game::draw() {
     lineUp(_player, false);
     for (Noid &noid : _noids)
         if (noid.here)
-            lineUp(noid, noid.kind == NoidKind::kRocket);
+            lineUp(noid, noid.thrown());
     takeKeys();
 
     Picture &screen = _screens.hidden();
-    const auto drawIf = [&](bool rockets) {
+    const auto drawIf = [&](bool thrown) {
         for (const Noid &noid : _noids)
-            if (noid.here && (noid.kind == NoidKind::kRocket) == rockets)
+            if (noid.here && noid.thrown() == thrown)
                 if (const Sprite *sprite = spriteOf(noid, noid.sprite))
                     drawSprite(screen, *sprite, noid.x, noid.y);
     };
@@ -187,11 +200,7 @@ void Game::draw() {
     drawMarks();
     _screens.flip();
 
-    // The score shown climbs to the player's (07b5:0001).
-    if (const int behind = _score - _status.score; behind != 0) {
-        _status.score += std::min(behind, 9) + (behind > 100 ? 53 : 0);
-        _screens.onAll([&](Picture &screen) { drawScore(screen, _data, _status); });
-    }
+    climbScore();
 
     // The screen hidden now is the one before last. Rid it of those on it (0069:0aab).
     const auto erase = [&](const Figure::Area &a) {
@@ -201,6 +210,15 @@ void Game::draw() {
     for (const Noid &noid : _noids)
         if (noid.here)
             erase(noid.drawn);
+}
+
+// The score shown climbs to the player's (07b5:0001).
+void Game::climbScore() {
+    const int behind = _score - _status.score;
+    if (behind == 0)
+        return;
+    _status.score += std::min(behind, 9) + (behind > 100 ? 53 : 0);
+    _screens.onAll([&](Picture &screen) { drawScore(screen, _data, _status); });
 }
 
 // Nobody shows in the last eight pixels on the sides with stairs. The white
@@ -253,7 +271,9 @@ void Game::keep(Figure &figure) const {
 void Game::lineUp(Figure &figure, bool level) const {
     const Sprite *sprite = spriteOf(figure, figure.sprite);
     figure.y -= figure.drop;
-    figure.drop = level || figure.is(kJumping) || !sprite ? 0 : kSpriteH - sprite->picture.h;
+    // The plane has the row that the player does as they're soaked.
+    const bool asItIs = level || figure.is(kJumping) || figure.is(kSoaked);
+    figure.drop = asItIs || !sprite ? 0 : kSpriteH - sprite->picture.h;
     figure.y += figure.drop;
 }
 

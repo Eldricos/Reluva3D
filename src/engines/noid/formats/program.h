@@ -45,6 +45,7 @@ enum class NoidKind {
     kLauncher, ///< Walks with a rocket launcher.
     kRocket,   ///< By itself, from off the screen.
     kPlane,    ///< Over the roof.
+    kBalloon,  ///< Of water, dropped by the plane. To the game it's a rocket, but for a number of its own (09e6:0008).
 };
 
 /** What answering a phone does (086a:0483). */

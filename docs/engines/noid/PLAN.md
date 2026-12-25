@@ -57,12 +57,13 @@ them or from anyone else's.
 4. **The building's dangers** (done, 2026-12-25).
    [Noids and what they fire](systems/noids.md), and
    [doors, keys, trap doors, phones, the clock, pizzas lost and Game
-   Over](systems/building.md). A run in the game-files test goes from the
-   street to floor 28. There are no lifts: the program has none.
-5. **The ending** (next). Floor 29's computer, floor 30's last door, the
-   roof with its keys, the plane and its water balloons, the last scene and
-   the bonus score. *Ends with:* a game won.
-6. **Sound.** The songs by floor, effects, laughs, the phones' rings, and
+   Over](systems/building.md). There are no lifts: the program has none.
+5. **The ending** (done, 2026-12-25). [Floor 29's computer, floor 30's last
+   door, the roof's keys, the last scene and the time left counted
+   out](systems/building.md#floor-29s-computer), and
+   [the plane with its water balloons](systems/noids.md#the-plane-and-its-water-balloons).
+   The run in the game-files test now wins a game.
+6. **Sound** (next). The songs by floor, effects, laughs, the phones' rings, and
    the speaker's tunes for a PC without an AdLib, on the players there are
    since phase 2. *Ends with:* it sounds as the original does in DOSBox.
 7. **The launcher.** The whole

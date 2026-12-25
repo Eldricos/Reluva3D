@@ -20,7 +20,7 @@ elseif(STEP STREQUAL "files")
 elseif(STEP STREQUAL "contents")
     record_run(contents "pictures in all" noid check "${game_dir}")
 elseif(STEP STREQUAL "play")
-    # From the title to floor 28, by every door, key and phone needed; and
+    # From the title to the last scene, by every door, key and phone needed; and
     # standing still until the last pizza is lost.
     file(STRINGS "${CMAKE_CURRENT_LIST_DIR}/data/climb-keys.txt" keys REGEX "^[^#]")
     string(REPLACE " " ";" keys "${keys}")

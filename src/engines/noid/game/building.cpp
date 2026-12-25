@@ -4,6 +4,7 @@
 // What stands on a floor, and what it does: doors, trap doors, keys and
 // phones (docs/engines/noid/systems/building.md).
 
+#include "common/random.h"
 #include "engines/noid/game/game.h"
 #include "engines/noid/game_data.h"
 
@@ -21,6 +22,17 @@ constexpr int kBonusPizzas = 2;
 constexpr int kBonusAvoiders = 2;
 
 constexpr int kTrapDoorW = 21; // where one gives way under the player
+
+constexpr int kLockFrames = 28; // from the right code to an open lock
+constexpr int kLockScore = 2500;
+constexpr int kDoorW = 16;
+constexpr int kDoorH = 53;
+
+// Once the player has a key from the roof, the next comes from here, after a while.
+constexpr int kNextKeyX = 25;
+constexpr int kNextKeyWait = 50; // frames
+
+constexpr int kSecondScore = 10; // for each of the clock's left at the end
 
 // How a phone rings, in frames.
 struct Ring {
@@ -71,14 +83,31 @@ void Game::drawDoors(Picture &screen, Picture &shown) {
                 drawTo(_screens.clean(), picture);
                 drawTo(shown, picture);
             }
-            if (left && _floor == kLockedDoorFloor && i == size_t(kLockedDoorStorey - 1)) {
-                drawTo(shown, kLockedDoorPicture + _lockPicture);
-                _lockPicture ^= 1;
-            } else {
+            if (lockedByCode(left, int(i) + 1))
+                drawLock(shown);
+            else
                 drawTo(screen, picture);
-            }
         }
     }
+}
+
+bool Game::lockedByCode(bool left, int storey) const {
+    return _lock.locked && left && _floor == kLockedDoorFloor && storey == kLockedDoorStorey;
+}
+
+// Its light flashes until it's open. Then it's a door like the others, still
+// shut (068b:01d8).
+void Game::drawLock(Picture &shown) {
+    const int y = _data.tables.doorY[size_t(kLockedDoorStorey - 1)];
+    if (const Picture *p = _data.picture("BACKGR.XYZ", kLockedDoorPicture + _lock.picture))
+        copyPicture(shown, *p, kDoorLeftX, y);
+    _lock.picture ^= 1;
+    if (_lock.opening == 0 || --_lock.opening > 0)
+        return;
+    _lock.locked = false;
+    _score += kLockScore;
+    for (Picture *screen : {&shown, &_screens.hidden()})
+        copyArea(*screen, _screens.clean(), kDoorLeftX, y, kDoorW, kDoorH);
 }
 
 // 068b:03ad.
@@ -94,17 +123,36 @@ void Game::unlock() {
 
 // 0601:000f.
 void Game::layKeys() {
-    Picture &screen = _screens.hidden();
-    const Picture *picture = _data.picture("BACKGR.XYZ", kKeyPicture);
-    const Picture *mask = _data.picture("BACKGR.XYZ", kKeyMask);
+    _keys = here().keys;
     _underKeys.clear();
-    for (const Key &key : here().keys) {
-        _underKeys.push_back(cutPicture(screen, key.x, key.y, picture ? picture->w : 0, picture ? picture->h : 0));
-        if (mask)
-            maskPicture(screen, *mask, key.x, key.y);
-        if (picture)
-            addPicture(screen, *picture, key.x, key.y);
+    for (const Key &key : _keys) {
+        _underKeys.push_back(underKey(key));
+        drawKey(_screens.hidden(), key);
     }
+}
+
+Picture Game::underKey(const Key &key) {
+    const Picture *picture = _data.picture("BACKGR.XYZ", kKeyPicture);
+    return cutPicture(_screens.hidden(), key.x, key.y, picture ? picture->w : 0, picture ? picture->h : 0);
+}
+
+void Game::drawKey(Picture &screen, const Key &key) const {
+    if (const Picture *mask = _data.picture("BACKGR.XYZ", kKeyMask))
+        maskPicture(screen, *mask, key.x, key.y);
+    if (const Picture *picture = _data.picture("BACKGR.XYZ", kKeyPicture))
+        addPicture(screen, *picture, key.x, key.y);
+}
+
+// To anywhere on the roof but near the player (0601:01f9).
+void Game::moveKey(size_t i) {
+    Key &key = _keys[i];
+    _screens.onAll([&](Picture &screen) { copyPicture(screen, _underKeys[i], key.x, key.y); });
+    do {
+        key.x = random::borlandRand(_random) % 31 * 8;
+        key.y = random::borlandRand(_random) % 50 + 120;
+    } while (key.x - _player.x >= -50 && key.x - _player.x <= 72);
+    _underKeys[i] = underKey(key);
+    _screens.onAll([&](Picture &screen) { drawKey(screen, key); });
 }
 
 // Those the player touches, whatever they're doing (0601:01ac).
@@ -112,7 +160,11 @@ void Game::takeKeys() {
     const Sprite *sprite = spriteOf(_player, _player.sprite);
     std::vector<Key> &keys = here().keys;
     for (size_t i = 0; sprite && i < keys.size();) {
-        const Key key = keys[i];
+        if (_floor == kRoof && --_untilKeyMoves < 0) {
+            _untilKeyMoves = kKeyStays;
+            moveKey(i);
+        }
+        const Key key = _keys[i];
         const int dx = key.x - _player.x;
         const int dy = key.y - _player.y;
         if (dx < 0 || dx >= sprite->picture.w || dy < 0 || dy >= sprite->picture.h) {
@@ -120,11 +172,21 @@ void Game::takeKeys() {
             continue;
         }
         _screens.onAll([&](Picture &screen) { copyPicture(screen, _underKeys[i], key.x, key.y); });
-        keys.erase(keys.begin() + std::ptrdiff_t(i));
-        _underKeys.erase(_underKeys.begin() + std::ptrdiff_t(i));
         _score += kKeyScore;
         ++_status.keys;
         showPossessions();
+        if (_floor == kRoof && --_roofKeys > 0) {
+            // It isn't drawn until it moves.
+            keys[i].x = kNextKeyX;
+            _keys[i] = keys[i];
+            _underKeys[i] = underKey(_keys[i]);
+            _untilKeyMoves = kNextKeyWait;
+            ++i;
+            continue;
+        }
+        keys.erase(keys.begin() + std::ptrdiff_t(i));
+        _keys.erase(_keys.begin() + std::ptrdiff_t(i));
+        _underKeys.erase(_underKeys.begin() + std::ptrdiff_t(i));
     }
 }
 
@@ -220,9 +282,12 @@ bool Game::answer(Host &host) {
             _status.lives += kBonusPizzas;
             break;
         case PhoneKind::kComputer:
+            if (!_lock.locked)
+                continue;
+            useComputer(host);
+            return true;
         case PhoneKind::kLastDoor:
-            // Neither is in the game yet (docs/engines/noid/PLAN.md, phase 5).
-            continue;
+            return openLastDoor(host);
         }
         // Who calls again gets the Noid.
         phone.kind = PhoneKind::kBomb;
@@ -248,6 +313,64 @@ Picture Game::clue() const {
     digit(which + 1, 24);
     digit(figures[which], 64);
     return picture;
+}
+
+// It opens the lock on its storey, whose phone then has a key for the door,
+// or blows up (0299:01a9).
+void Game::useComputer(Host &host) {
+    const Picture *box = _data.picture("COMPUTER.XYZ");
+    if (!box)
+        return;
+    const std::optional<int> code = host.accessCode(*box);
+    _screens.hidden() = _screens.clean();
+    if (code == _code) {
+        _lock.opening = kLockFrames;
+        for (Phone &phone : here().phones)
+            if (phone.storey == kLockedDoorStorey && rings(phone.kind))
+                phone.kind = PhoneKind::kKey;
+    } else if (code) {
+        Figure &p = _player;
+        p.animation = p.facingRow(kBlownUp);
+        p.step = 0;
+        p.vx = p.vy = 0;
+        p.drop = 0;
+    }
+}
+
+// A lock of it, with a key; false if the player has none (086a:0be5).
+bool Game::openLastDoor(Host &host) {
+    if (_status.keys == 0)
+        return false;
+    --_status.keys;
+    --_lastLocks;
+    showPossessions();
+    if (_lastLocks <= 0)
+        win(host);
+    else if (_lastLocks == 2)
+        showBox(host, "FINALD.XYZ"); // there's a box for two more keys, and none for one
+    return true;
+}
+
+// The pizza is there, and the time left is worth points (086a:0c0d).
+void Game::win(Host &host) {
+    _won = true;
+    clearNoids();
+    Picture &scene = _screens.hidden();
+    if (const Picture *p = _data.picture("FINAL.XYZ", 2))
+        copyPicture(scene, *p, 0, 0);
+    drawStatusBar(scene, _data, _status); // the score comes as it's counted
+    host.deliver(scene);
+    _screens.shown() = scene;
+    while (_status.minutes > 0 || _status.seconds > 0) {
+        _untilSecond = 0;
+        _score += kSecondScore;
+        tick();
+        climbScore();
+        host.count();
+    }
+    _screens.hidden() = _screens.clean() = _screens.shown();
+    _status.lives = 0;
+    _player.storey = kLost;
 }
 
 // 086a:05e1.

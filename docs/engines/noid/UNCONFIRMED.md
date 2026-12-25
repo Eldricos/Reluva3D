@@ -6,8 +6,8 @@ What Reluva does that hasn't been checked against the running original.
 
 - **What each effect is for,** but for effect 2, which was heard
   ([sounds.md](formats/sounds.md#behaviour)). The game stands still as long
-  as each lasts when it's played, as the films show, all but the water
-  balloon's. Hearing the others would settle it.
+  as each lasts when it's played, as the films show. Hearing the others would
+  settle it.
 - **AdLib drums, bends and songs without percussion.** This game's songs
   have none, so only other games' could settle it
   ([adlib-song.md](../../common/audio/adlib-song.md#sources-and-checks)).
@@ -42,7 +42,7 @@ None yet.
   known seed, the same Noids come at the same frames as in Reluva
   ([noids.md](systems/noids.md#sources-and-checks)).
 - **What the Noids' rarer animations are** (2026-12-25): read in the code
-  that picks them, and seen, but for the plane's
+  that picks them, and seen, the plane's and the balloons' too
   ([noids.md](systems/noids.md#what-each-does)).
 - **What each of the player's animations is** (2026-12-25): read in the code
   that picks them, and those of walking and leaping seen running

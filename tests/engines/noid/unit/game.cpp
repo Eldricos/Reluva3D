@@ -219,7 +219,10 @@ void testStatusBar(const std::filesystem::path &) {
     status.minutes = 27;
     status.seconds = 9;
     Picture screen = Picture::blank(kScreenW, kScreenH);
+    // It comes without the score.
     drawStatusBar(screen, data, status);
+    CHECK(screen.at(18, 190) == 0);
+    drawScore(screen, data, status);
     const auto digitAt = [&](int x) { return screen.at(x, 190) - 1; };
     CHECK(digitAt(4) == -1 && digitAt(18) == 1 && digitAt(30) == 0 && digitAt(42) == 4 && digitAt(54) == 2);
     CHECK(digitAt(166) == 2 && digitAt(180) == 7 && digitAt(202) == 0 && digitAt(216) == 9);
@@ -227,7 +230,7 @@ void testStatusBar(const std::filesystem::path &) {
     CHECK(screen.at(76 + 15, 186) == 9 && screen.at(76 + 16, 186) == 0);
     CHECK(screen.at(116 + 7, 186) == 9 && screen.at(116 + 8, 189) == 0);
     status.score = 0;
-    drawStatusBar(screen, data, status);
+    drawScore(screen, data, status);
     CHECK(digitAt(54) == 0);
 }
 

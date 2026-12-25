@@ -1,6 +1,6 @@
 # Avoid the Noid: the screens around the game
 
-> **Status:** partial · **Code:** `src/engines/noid/game/` · **Checked against:** the original in DOSBox, film frame by film frame · **Confidence:** confirmed unless marked
+> **Status:** done · **Code:** `src/engines/noid/game/` · **Checked against:** the original in DOSBox, film frame by film frame · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -91,7 +91,18 @@ is on [the player's page](player.md#keys).
 - **Esc** stops the game until a key is pressed.
 - **Alt-X** leaves the game.
 
-Keys pressed while a floor loads or a box shows are forgotten.
+Keys pressed while a floor loads are forgotten. The first pressed as a box
+comes, or while it's there, closes it, and the others are forgotten; one
+pressed as it goes away counts in the game.
+
+### Typing the access code
+
+`0299:000b`, on [floor 29's computer](building.md#floor-29s-computer). The
+box comes and goes as the others do. Three figures go at 180, 196 and 212
+across and 100 down, in the boxes' digits of `FONT.XYZ`. Where the next goes
+its last picture, a blank, is inverted every nine ticks. Backspace takes back
+a figure, Esc gives up, and Enter counts once there are three. Any other key
+does nothing.
 
 ### The status bar
 
@@ -115,6 +126,7 @@ Each part is drawn again by itself as it changes, over the white marks that
 - `System::setPixelHeight` gives the window its tall pixels.
 - The fades and waits last what they do in DOSBox at 3,000 cycles, on any
   PC. Loading takes no time, so nothing shows while it's done.
+- On the keypad, the digits type a figure with Num Lock or without.
 - Effects and laughs take as long as they'd be heard, but aren't yet
   ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
 
@@ -131,8 +143,10 @@ Each part is drawn again by itself as it changes, over the white marks that
     order, with the same fade drawn. Its waits last as long, but for the
     time the original spends loading.
   - The help box, and play going on after it and after Esc: no pixel wrong.
-- `noid.unit.screens` tests the fades, keys, clock, title and boxes on
-  made-up data, and the `play` step of `noid.gamedata` runs them on the
+  - The computer's box, with its blank blinking and figures typed and taken
+    back: the same.
+- `noid.unit.screens` tests the fades, keys, clock, title, boxes, typing and
+  the last scene on made-up data, and the `play` step of `noid.gamedata` runs them on the
   game's.
 
 ## Open questions

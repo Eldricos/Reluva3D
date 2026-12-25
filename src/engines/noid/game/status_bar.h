@@ -21,7 +21,7 @@ struct Status {
     int seconds = 0;
 };
 
-/** Draws the whole bar. */
+/** Draws the bar, all but the score. */
 void drawStatusBar(Picture &screen, const GameData &data, const Status &status);
 /** Parts of it by themselves, over the ones before: the score, the pizzas, Noid Avoiders and keys, and the time. */
 ///@{

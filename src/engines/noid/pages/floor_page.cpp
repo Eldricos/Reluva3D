@@ -57,6 +57,8 @@ const char *noidName(NoidKind kind) {
         return "rocket";
     case NoidKind::kPlane:
         return "plane";
+    case NoidKind::kBalloon:
+        return "water balloon";
     }
     return "?";
 }

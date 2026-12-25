@@ -1,4 +1,4 @@
-# From the title of Avoid the Noid to its floor 28, with no pizza lost: keys for
+# From the title of Avoid the Noid to its end, with no pizza lost: keys for
 # `reluva-tool noid play`, found by trying many on the game's own files.
 # The title, and the street
 4.005:space 6.002:space 8.666:right 8.666:right
@@ -35,5 +35,24 @@
 203.020:right 203.789:r 204.649:enter 207.139:right 207.139:right
 # Floors 25 to 27
 215.927:ins 218.344:ins 219.552:space 223.068:space
-# Floor 28
-232.460:quit
+# Floor 28 and its bonus
+233.009:left 233.119:enter 234.111:space 236.278:right 238.337:space
+240.644:ins 241.852:ins
+# Floor 29: its computer, the key it gives, and the locked door
+243.060:right 243.170:right 243.170:right 243.280:enter 244.508:7 244.740:4
+244.972:7 245.205:enter 248.187:right 250.805:left 250.915:left 250.915:left
+251.025:enter 252.021:space 258.412:left 258.494:ins 259.703:ins 260.911:space
+261.351:enter 263.987:left 263.987:left
+# The roof and its three keys
+275.466:right 275.576:left 275.686:right 275.686:right 275.906:left
+275.906:left 276.016:space 277.773:space 278.652:right 278.652:right
+278.995:left 278.995:left 280.533:left 280.796:right 280.796:right
+281.291:left 281.291:left 281.957:right 281.957:right 282.057:left
+282.826:right 283.076:right 283.705:left 283.705:left 283.815:left
+283.815:left 284.364:right 284.474:right 288.868:left 288.868:left
+289.088:pgup
+# Floor 30, whose door is the last
+295.318:ins 296.393:ins 297.711:right 297.821:enter 298.810:space
+306.550:enter 306.609:enter
+# And from the last scene to the title
+331.321:space 340.000:quit

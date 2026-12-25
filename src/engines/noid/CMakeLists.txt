@@ -48,6 +48,7 @@ reluva_add_engine_tests(noid
     SOURCES
         ${tests}/unit/dangers.cpp
         ${tests}/unit/detection.cpp
+        ${tests}/unit/ending.cpp
         ${tests}/unit/game.cpp
         ${tests}/unit/packed.cpp
         ${tests}/unit/pages.cpp
@@ -56,7 +57,7 @@ reluva_add_engine_tests(noid
         ${tests}/unit/screens.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.packed unit.pictures unit.program unit.pages unit.game unit.dangers
+        unit.detection unit.packed unit.pictures unit.program unit.pages unit.game unit.dangers unit.ending
         unit.screens engine)
 
 # Its engine test with the game's own files (docs/engines/noid/TESTING.md).

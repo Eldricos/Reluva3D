@@ -46,7 +46,6 @@ void drawDigit(Picture &screen, const GameData &data, int digit, int x) {
 void drawStatusBar(Picture &screen, const GameData &data, const Status &status) {
     drawPiece(screen, data, kScorePiece);
     drawPiece(screen, data, kTimePiece);
-    drawScore(screen, data, status);
     drawPossessions(screen, data, status);
     drawTime(screen, data, status);
 }

@@ -77,6 +77,13 @@ void testDrawing(const std::filesystem::path &) {
     CHECK(screen.at(0, 0) == 6 && screen.at(1, 0) == 0 && screen.at(2, 0) == 2);
     addPicture(screen, {4, 1, {1, 5, 0, 3}}, 0, 0);
     CHECK(screen.at(0, 0) == 7 && screen.at(1, 0) == 5 && screen.at(2, 0) == 2 && screen.at(3, 0) == 3);
+    // Twice is as it was.
+    const Picture inverse = {4, 1, {15, 3, 0, 1}};
+    const Picture before = screen;
+    invertPicture(screen, inverse, 0, 0);
+    CHECK(screen.at(0, 0) == 8 && screen.at(1, 0) == 6 && screen.at(2, 0) == 2 && screen.at(3, 0) == 2);
+    invertPicture(screen, inverse, 0, 0);
+    CHECK(screen.pixels == before.pixels);
     Sprite sprite;
     sprite.picture = {4, 1, {0, 1, 0, 1}};
     sprite.clear = {1, 0, 0, 1};
