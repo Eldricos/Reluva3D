@@ -5,6 +5,7 @@
 // scripts, and words (see viewers.h for each page's keys). Tab moves
 // between the pages, Esc leaves.
 
+#include "common/settings.h"
 #include "engines/agi/pages/viewers.h"
 #include "engines/viewer.h"
 #include "graphics/font.h"
@@ -85,10 +86,21 @@ public:
         Resources resources;
         if (Error err = resources.open(_target.path))
             return err;
+        audio::Mixer mixer(_system.audioRate());
+        mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
+        const bool heard = !audio::startMixerOutput(_system, mixer);
+        const Error err = showPages(resources, heard ? &mixer : nullptr);
+        if (heard)
+            _system.stopAudio();
+        return err;
+    }
+
+private:
+    Error showPages(const Resources &resources, audio::Mixer *mixer) {
         std::vector<std::unique_ptr<Page>> pages;
         pages.push_back(std::make_unique<PicturePage>(resources));
         pages.push_back(std::make_unique<ViewPage>(resources));
-        pages.push_back(std::make_unique<SoundPage>(resources));
+        pages.push_back(std::make_unique<SoundPage>(resources, mixer));
         pages.push_back(std::make_unique<ScriptPage>(resources));
         pages.push_back(std::make_unique<WordPage>(_target.path));
         std::erase_if(pages, [](const auto &page) { return page->empty(); });
@@ -112,6 +124,7 @@ public:
                 if (event.key == key::kEscape)
                     return Error::success();
                 if (event.key == key::kTab) {
+                    pages[shown]->leave();
                     shown = (shown + 1) % pages.size();
                     show();
                 } else if (pages[shown]->handleKey(event.key)) {
@@ -125,7 +138,6 @@ public:
         }
     }
 
-private:
     System &_system;
     GameTarget _target;
 };

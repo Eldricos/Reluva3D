@@ -14,7 +14,7 @@ files):
 | `agi.unit.code` | Reading a script's code into instructions, and printing them; code that is cut short, has unknown commands or jumps to nowhere |
 | `agi.unit.detection` | Recognising an unknown release, leaving another AGI game alone; checking the files of a listed release and of an unknown one, whole, missing and damaged |
 | `agi.unit.input` | The queue of what the player did; keys, walking, controllers and the wheel, as bound by default and by the player; typing |
-| `agi.unit.interpreter` | Made-up games played from their files: sums and calls, changing rooms, keys and waiting for one, messages, a line typed, how long sounds take, a figure, and what stops the game |
+| `agi.unit.interpreter` | Made-up games played from their files: sums and calls, changing rooms, keys and waiting for one, messages, a line typed, how long sounds take and what is heard of them, a figure, and what stops the game |
 | `agi.unit.logic` | Reading a script's code and messages, whole and damaged |
 | `agi.unit.menus` | Where the menus are, going through them, choosing, and items turned off |
 | `agi.unit.picture` | Reading each kind of a picture's steps, points kept inside it, data no step takes; damaged pictures |
@@ -22,6 +22,7 @@ files):
 | `agi.unit.save` | Reading each part of a saved game; damaged ones, and one of another interpreter's |
 | `agi.unit.screen` | Showing a picture and its priorities; writing and clearing letters; a message's window, its place and its closing; the text screen; a menu's box |
 | `agi.unit.sound` | Reading a sound's notes, whole and damaged |
+| `agi.unit.sound_player` | What a sound sends to the chip and to the speaker, each sixtieth of a second: its parts, notes dying away, turned down, stopped; and how long it's heard |
 | `agi.unit.stage` | Figures drawn, animated and moved: steps, edges, bumping, marks on the ground, blocks, each kind of motion, and finding a place |
 | `agi.unit.text` | Laying out messages: where lines break, and what each code stands for |
 | `agi.unit.typed_words` | Finding what was typed among the words, and `said` |
@@ -33,8 +34,8 @@ files):
 `agi.engine` (`tests/engines/agi/engine.cpp`), without the
 game's files: a small game made up in code is found and its files checked,
 whole and with a volume cut short. Another is played through the engine:
-a name is typed, a message closed, the player walked, and the menu used to
-quit. It's then opened in the data viewer, and each of its pages looked at.
+a sound plays, a name is typed, a message closed, the player walked, and
+the menu used to quit. It's then opened in the data viewer, and each of its pages looked at.
 What happens is compared with its record (`data/engine-record.txt`).
 
 ### The launcher's tests
@@ -59,6 +60,7 @@ RELUVA_MUMG="$HOME/Games/Mother Goose" ctest --test-dir build -R agi.gamedata
 | `agi.gamedata.release` | The game is found, as the release it is |
 | `agi.gamedata.files` | Every script, picture, view, sound, word and item is read to its end, and as what it was read before (`reluva-tool agi check`) |
 | `agi.gamedata.drawings` | Every picture, and every view's cels, are drawn as they were before (`reluva-tool agi drawings`): the pictures as compared with the original |
+| `agi.gamedata.sounds` | Each sound's length, and what is sent to play it on a Tandy and on a PC's speaker, as when it was [compared with the original](#against-the-original) (`reluva-tool agi sounds`) |
 | `agi.gamedata.walk` | The game played from its title through a new child, into another room and back, by `data/walk.moves`: every screen is as it was before, when it was [compared with the original](#against-the-original) |
 
 After a change that is meant to alter a record, make it again with
@@ -66,8 +68,8 @@ After a change that is meant to alter a record, make it again with
 
 ### Playing from a list of keys
 
-`reluva-tool agi play <game folder> [list or - [seed]]` plays the game
-without a window, as fast as it can, and prints each room it comes to. The
+`reluva-tool agi play <game folder> [list or - [seed [tandy or speaker]]]`
+plays the game without a window, as fast as it can, and prints each room it comes to. The
 list is a file, or typed in with `-`. The same list and seed always give the
 same game. A line each:
 
@@ -108,6 +110,15 @@ moment:
 - Rows 0 and 22 to 24 were left out where only their letters differ. The
   help was compared by eye: its lines are in the same places.
 
+**Sounds** were compared by what is sent to play them, and by a recording of
+the title's tune ([sound.md](systems/sound.md#sources-and-checks)):
+
+| What was compared | Sixtieths of a second | The same |
+|---|---|---|
+| All 53 sounds, sent to a Tandy's chip | 37,758 | 37,758 |
+| The same, turned down by 3, 9 and 15 | 113,274 | 113,274 |
+| All 53 sounds, sent to a PC's speaker | 37,235 | 37,235 |
+
 ### What the automated checks don't cover
 
 - **Anything of the real game, without a copy of it.** CI has none, so
@@ -132,15 +143,17 @@ With your own copy, check that:
 - [ ] Off the picture's edge is another room, and going back leads to the
   first.
 - [ ] *Esc* opens the menus; *Speed* makes the child slower and faster.
-- [ ] *F1* shows the help, *F2* turns the sound on and off in the top row,
-  and *F9*, "yes" and *Enter* go back to the title.
+- [ ] The title has music, in several voices; *-* makes it softer and *+*
+  louder. With *Sound* set to *PC Speaker* it has one voice.
+- [ ] *F1* shows the help, *F2* turns the sound on and off, and says so in
+  the top row, and *F9*, "yes" and *Enter* go back to the title.
 - [ ] *Alt+Z* asks before it quits; *Esc* goes on, *Enter* goes back to the
   launcher.
 - [ ] A controller's d-pad and stick walk the child, and *Game Controls* can
   change every key.
 - [ ] `reluva-viewer` opens it. *Tab* goes through the pictures, views,
-  sounds, scripts and words, and *Space* on the first page draws a picture
-  step by step.
+  sounds, scripts and words. *Space* on the first page draws a picture step
+  by step, and on the third plays a sound.
 
 ## Last checked
 
@@ -154,3 +167,5 @@ With your own copy, check that:
 | 25 December 2026 | English, DOS | Linux, in a window (Xvfb) | Played from the launcher's list: the title, a name, choosing a child, the welcome, the menus, walking, the help, and quitting |
 | 25 December 2026 | English, DOS | Linux, against DOSBox 0.74-3 | The game as it's played ([Against the original](#against-the-original)) |
 | 25 December 2026 | English, DOS | Linux, `reluva-tool agi play` | 100 games of keys at random, 1,000 to 1,500 steps each, 40 of them with the compiler's address and undefined-behaviour checks: 42 rooms, and nothing stopped the game |
+| 25 December 2026 | English, DOS | Linux, `reluva-tool`, against the original's own code and DOSBox 0.74-3 | Every sound, on a Tandy and on a PC's speaker ([Against the original](#against-the-original)) |
+| 25 December 2026 | English, DOS | Linux, in a window (Xvfb), its sound recorded | The title's tune on both devices, turned down, stopped by a key; and a sound in the data viewer |

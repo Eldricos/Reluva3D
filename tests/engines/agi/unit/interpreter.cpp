@@ -26,8 +26,9 @@ public:
 
     /** Plays scripts, with their messages, by number. */
     Played(const std::filesystem::path &dir,
-           const std::map<size_t, std::pair<Bytes, std::vector<std::string>>> &scripts, AtTick atTick = {})
-        : _atTick(std::move(atTick)), game(*this, 1) {
+           const std::map<size_t, std::pair<Bytes, std::vector<std::string>>> &scripts, AtTick atTick = {},
+           SoundDevice device = SoundDevice::kTandy)
+        : _atTick(std::move(atTick)), game(*this, 1, device) {
         AgiGame files;
         for (const auto &[number, script] : scripts) {
             Bytes code = script.first;
@@ -49,6 +50,12 @@ public:
         return ticks < kLongest && (!_atTick || _atTick(game, ticks));
     }
 
+    void playSound(const std::shared_ptr<const Sound> &sound) override {
+        sounds += "play " + std::to_string(sound->duration()) + " at " + std::to_string(ticks) + ". ";
+    }
+    void stopSound() override { sounds += "stop at " + std::to_string(ticks) + ". "; }
+    void setQuieter(uint8_t steps) override { sounds += "quieter by " + std::to_string(steps) + ". "; }
+
     uint8_t variable(uint8_t number) const { return game.state().variables[number]; }
     bool flag(uint8_t number) const { return game.state().flags[number]; }
 
@@ -58,6 +65,7 @@ private:
 public:
     Interpreter game;
     int ticks = 0;
+    std::string sounds; // what's to be heard
     std::vector<uint8_t> shown;
     Error error = Error::success();
 };
@@ -107,7 +115,7 @@ void testVariables(const std::filesystem::path &tmp) {
     CHECK(played.variable(112) >= 5 && played.variable(112) <= 9);
     CHECK(!played.flag(60) && played.flag(61) && !played.flag(120));
     // What it's told of the computer, and the flag of a first cycle.
-    CHECK(played.variable(variable::kDisplay) == 3 && played.variable(variable::kVoices) == 1);
+    CHECK(played.variable(variable::kDisplay) == 3);
     CHECK(played.flag(flag::kNewRoom) && played.flag(flag::kSound));
 }
 
@@ -194,12 +202,24 @@ void testSound(const std::filesystem::path &tmp) {
     // The sound's first part is 310 sixtieths long, and ends one after: 104 ticks.
     const Bytes play = all({action("set", {50}), action("load.sound", {1}), action("sound", {1, 60})});
     const Bytes main = all({when(isUnset(50), play), when(isSet(60), action("quit", {1}))});
-    const Played played(tmp, {{0, {main, {}}}});
-    CHECK(!played.error && played.ticks == 105);
-    // With the sound off it's over at once.
+    for (const SoundDevice device : {SoundDevice::kTandy, SoundDevice::kSpeaker}) {
+        const Played played(tmp, {{0, {main, {}}}}, {}, device);
+        CHECK(!played.error && played.ticks == 105);
+        CHECK(played.sounds == "play 310 at 1. ");
+        const bool tandy = device == SoundDevice::kTandy;
+        CHECK(played.variable(variable::kComputer) == (tandy ? 2 : 0));
+        CHECK(played.variable(variable::kVoices) == (tandy ? 3 : 1) && played.flag(flag::kThreeVoices) == tandy);
+    }
+    // With the sound off it's over at once, unheard.
     const Bytes off = all({action("reset", {flag::kSound}), main});
     const Played quiet(tmp, {{0, {off, {}}}});
-    CHECK(!quiet.error && quiet.ticks == 2);
+    CHECK(!quiet.error && quiet.ticks == 2 && quiet.sounds.find("play") == std::string::npos);
+    // One takes the place of another, whose flag is set; and the volume is told of.
+    const Bytes twice = all({play, action("assignn", {variable::kQuieter, 4}), action("sound", {1, 61})});
+    const Bytes other = all({when(isUnset(50), twice), when(isSet(61), action("quit", {1}))});
+    const Played changed(tmp, {{0, {other, {}}}});
+    CHECK(!changed.error && changed.flag(60));
+    CHECK(changed.sounds == "play 310 at 1. stop at 1. play 310 at 1. quieter by 4. ");
 }
 
 void testFigure(const std::filesystem::path &tmp) {

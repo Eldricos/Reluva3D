@@ -77,11 +77,12 @@ Each phase ends with something that runs, is tested and is committed.
    the game doesn't use stops it with its number, rather than pass unseen.
    Gate: from the title through a new child to walking between rooms, with
    the same frames as the original.
-5. **Sound** (next): the Tandy and PCjr's sound chip as a component in
-   `src/audio/`, with its page in `docs/common/audio/`, and the PC speaker's
-   single part. Gate: all 53 sounds last as long as in the original, note
+5. **Sound** (done, December 2026): the Tandy and PCjr's sound chip and the
+   PC's speaker as components in `src/audio/`, each with its page in
+   `docs/common/audio/`; the player's choice between them; the data viewer
+   playing sounds. Gate: all 53 sounds last as long as in the original, note
    for note.
-6. **The whole game** (after 5): every rhyme, carrying and giving,
+6. **The whole game** (next): every rhyme, carrying and giving,
    the random placing with a seed the tests can fix, saving and loading
    under the player's saves folder, starting again, and the ending.
    Gate: a scripted run from a new game to the ending without an error, and
@@ -104,7 +105,7 @@ What each item comes to for this game, to be held to in phase 7:
 | Saves and backups | Under `GameTarget::savePath`. Saves found in the game's folder are copied there the first time; that folder is never written to |
 | Remapping controls | Every one: the directions, Enter, Escape, the menu, and the game's function keys, on keyboard and controller |
 | The game's own controls | `kLauncherOnly`: it has no controls menu |
-| Options | Sound (Tandy or PC speaker). Other displays later |
+| Options | Sound (Tandy or PC speaker), in phase 5. Other displays later |
 | Documents | None known yet |
 | Continue Game | Offered, from the game's own saves |
 | Manual pause, frame rate | Offered if they check out in phase 7; the reason why not otherwise |

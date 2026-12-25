@@ -56,7 +56,7 @@ Logic 101 gives keys to controllers.
 | *F9* | Begins a new game |
 | *Alt+Z* | Quits |
 | *Esc* | Opens the menus |
-| *+* or *=*, *-* | Louder, quieter: variable 23, which only the sound chip of a Tandy or a PCjr heeds (`0x80dd`) *(from the code)* |
+| *+* or *=*, *-* | Louder, quieter: variable 23, which only the sound chip of a Tandy or a PCjr heeds ([sound.md](sound.md#loudness)) |
 | *Ctrl+J* | Sets up a joystick *(from the code)* |
 | *Ctrl+R* | Changes a CGA between its two monitors *(from the code)* |
 | *Alt+D* | Nothing: no script asks about it *(from the code)* |

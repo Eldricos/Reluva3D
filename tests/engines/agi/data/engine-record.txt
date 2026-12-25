@@ -20,6 +20,7 @@ play.12: 0a04947e4def432f
 play.13: e3bfa1d9ac30f0d1
 play.14: e3bfa1d9ac30f0d1
 play.end: quit after 3200 ms, Reluva - A game made up
+play.heard: loudest 10336, 379f6ae60ffe9f09
 viewer.0: A game made up: Pictures d5488bacce57a0fb
 viewer.1: A game made up: Pictures 51ee0ccde7a7e9ed
 viewer.2: A game made up: Pictures aefb0f29738213ed
@@ -27,8 +28,9 @@ viewer.3: A game made up: Pictures 569c14098b78bdad
 viewer.4: A game made up: Views 35ef354ce968eacb
 viewer.5: A game made up: Views c711e2e04249386d
 viewer.6: A game made up: Views c711e2e04249386d
-viewer.7: A game made up: Sounds 377ba18586b74da9
-viewer.8: A game made up: Scripts f8e432fa52f69803
+viewer.7: A game made up: Sounds 801c8a5be61b2ca1
+viewer.8: A game made up: Sounds 801c8a5be61b2ca1
 viewer.9: A game made up: Scripts f8e432fa52f69803
-viewer.10: A game made up: Words and Items 0bfd062a8e2f8f3d
-viewer.11: A game made up: Pictures 569c14098b78bdad
+viewer.10: A game made up: Scripts f8e432fa52f69803
+viewer.11: A game made up: Words and Items 0bfd062a8e2f8f3d
+viewer.12: A game made up: Pictures 569c14098b78bdad

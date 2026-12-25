@@ -27,6 +27,7 @@ constexpr uint8_t kKey = 19;
 constexpr uint8_t kComputer = 20;
 constexpr uint8_t kWindowTime = 21; ///< Half seconds a message stays before it goes by itself; 0 for until a key.
 constexpr uint8_t kVoices = 22;     ///< How many a sound is played with: 1 or 3.
+constexpr uint8_t kQuieter = 23;    ///< How many steps the player has turned the sound down by.
 constexpr uint8_t kMostTyped = 24;
 constexpr uint8_t kDisplay = 26;
 } // namespace variable
@@ -40,7 +41,8 @@ constexpr uint8_t kOnSignal = 3;
 constexpr uint8_t kUnderstood = 4; ///< `said` had what was typed.
 constexpr uint8_t kNewRoom = 5;    ///< The room's first cycle.
 constexpr uint8_t kRestarted = 6;
-constexpr uint8_t kSound = 9; ///< Sounds are heard.
+constexpr uint8_t kSound = 9;        ///< Sounds are heard.
+constexpr uint8_t kThreeVoices = 11; ///< A sound is played with all its parts.
 constexpr uint8_t kRestored = 12;
 constexpr uint8_t kMenus = 14;       ///< The menus can be opened.
 constexpr uint8_t kWindowStays = 15; ///< The next message is left on the screen, and nothing waits for a key.

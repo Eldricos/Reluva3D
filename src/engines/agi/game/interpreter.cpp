@@ -19,10 +19,11 @@ constexpr uint8_t kMainScript = 0;
 constexpr int kBlack = 0;
 constexpr int kWhite = 15;
 
-// What the scripts are told they run on: a PC with an EGA and its own
-// speaker (0x4123, 0xfa5).
+// What the scripts are told they run on, whose display is an EGA (0x40e3, 0x4123).
 constexpr uint8_t kPC = 0;
-constexpr uint8_t kSpeaker = 1;
+constexpr uint8_t kTandy = 2;
+constexpr uint8_t kSpeakerVoices = 1;
+constexpr uint8_t kChipVoices = 3;
 constexpr uint8_t kEGA = 3;
 
 constexpr uint8_t kMostTyped = 41;
@@ -31,7 +32,8 @@ constexpr int kLastColumn = kTextColumns - 1;
 
 } // namespace
 
-Interpreter::Interpreter(Host &host, uint16_t seed) : _host(host), _dice(seed), _stage(_state, _dice, _screen) {
+Interpreter::Interpreter(Host &host, uint16_t seed, SoundDevice device)
+    : _host(host), _dice(seed), _stage(_state, _dice, _screen), _player(device) {
 }
 
 Error Interpreter::open(const std::filesystem::path &dir) {
@@ -61,8 +63,11 @@ void Interpreter::start() {
     _stage.setFigures(size_t(std::max(_objects.figures, 1)));
     _stage.clear();
     _screen.setTextColours(kWhite, kBlack);
-    value(variable::kComputer) = kPC;
-    value(variable::kVoices) = kSpeaker;
+    // 0x1080
+    const bool tandy = _player.device() == SoundDevice::kTandy;
+    value(variable::kComputer) = tandy ? kTandy : kPC;
+    value(variable::kVoices) = tandy ? kChipVoices : kSpeakerVoices;
+    _state.flags[flag::kThreeVoices] = tandy;
     value(variable::kDisplay) = kEGA;
     value(variable::kMostTyped) = kMostTyped;
     _state.flags[flag::kNewRoom] = true;
@@ -90,11 +95,7 @@ bool Interpreter::tick() {
             count = 0;
         }
     }
-    if (_sounding) {
-        _soundLeft -= kSoundTicksPerSecond / kTicksPerSecond;
-        if (_soundLeft <= 0 || !_state.flags[flag::kSound])
-            stopSound();
-    }
+    stepSound();
     return true;
 }
 
@@ -413,7 +414,7 @@ void Interpreter::understand(const std::string &line) {
     _state.flags[flag::kTyped] = !_typed.texts.empty();
 }
 
-// 0x5109. Nothing is heard yet: a sound only takes its time.
+// 0x5109
 void Interpreter::playSound(uint8_t number, uint8_t doneFlag) {
     stopSound();
     _state.flags[doneFlag] = false;
@@ -422,18 +423,36 @@ void Interpreter::playSound(uint8_t number, uint8_t doneFlag) {
         return _state.fail("Sound " + std::to_string(number) + " is played, but isn't loaded.");
     _sounding = true;
     _soundDone = doneFlag;
-    // The speaker plays only the first part. Each sound ends a tick after
-    // its last note (0x7f79).
-    _soundLeft = 1;
-    for (const Note &note : sound->parts[0])
-        _soundLeft += note.duration;
+    _player.start(sound);
+    if (_state.flags[flag::kSound])
+        _host.playSound(sound);
 }
 
 void Interpreter::stopSound() {
     if (!_sounding)
         return;
+    _host.stopSound();
+    endSound();
+}
+
+void Interpreter::endSound() {
     _sounding = false;
     _state.flags[_soundDone] = true;
+}
+
+// A tick of the game's is three of the sound's.
+void Interpreter::stepSound() {
+    if (value(variable::kQuieter) != _quieter)
+        _host.setQuieter(_quieter = value(variable::kQuieter));
+    if (!_sounding)
+        return;
+    SoundPorts unheard;
+    for (int i = 0; i < kSoundTicksPerSecond / kTicksPerSecond; ++i)
+        _player.step(_quieter, unheard);
+    if (!_player.playing())
+        endSound();
+    else if (!_state.flags[flag::kSound])
+        stopSound();
 }
 
 uint8_t Interpreter::variable(int number) const {

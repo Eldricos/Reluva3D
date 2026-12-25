@@ -3,12 +3,14 @@
 
 #pragma once
 
+#include "audio/mixer.h"
 #include "common/system.h"
 #include "common/types.h"
 #include "engines/agi/formats/picture.h"
 #include "engines/agi/formats/resources.h"
 #include "engines/agi/formats/sound.h"
 #include "engines/agi/formats/view.h"
+#include "engines/agi/game/sound_output.h"
 #include "graphics/draw.h"
 
 #include <cstdint>
@@ -50,6 +52,8 @@ public:
     virtual bool handleKey(uint32_t key) = 0;
     /** Lets time go by; whether it's to be drawn again. */
     virtual bool update(uint64_t /*nowMs*/) { return false; }
+    /** Another page is to be shown. */
+    virtual void leave() {}
 };
 
 /**
@@ -130,18 +134,32 @@ private:
     uint64_t _nextCel = 0;
 };
 
-/** The sounds, as a chart: time across, each tone's pitch upwards, and the noise at the foot. Louder is brighter. */
+/**
+ * The sounds, as a chart: time across, each tone's pitch upwards, and the
+ * noise at the foot. Louder is brighter.
+ *   Space: plays it, or stops it   P: on a Tandy's chip, or a PC's speaker
+ */
 class SoundPage : public Page {
 public:
-    /** Starts at the first sound. */
-    explicit SoundPage(const Resources &resources);
+    /** Starts at the first sound. @param mixer What to play them with, which must outlive it; null for silence. */
+    SoundPage(const Resources &resources, audio::Mixer *mixer);
     const char *name() const override { return "Sounds"; }
     bool empty() const override { return _choice.empty(); }
     void draw(Surface &screen) override;
     bool handleKey(uint32_t key) override;
+    bool update(uint64_t nowMs) override;
+    void leave() override { stop(); }
 
 private:
+    void play();
+    void stop();
+    std::string playingText() const;
+
     ResourceChoice _choice;
+    audio::Mixer *_mixer;
+    bool _speaker = false;
+    std::shared_ptr<SoundOutput> _output; // null when nothing is playing
+    audio::SoundHandle _handle = audio::kNoSound;
 };
 
 /**

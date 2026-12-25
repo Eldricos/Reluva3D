@@ -90,6 +90,25 @@ recording of the original can be compared with Reluva's frames:
 
 What came of it is in [TESTING.md](TESTING.md#against-the-original).
 
+### Comparing the sounds
+
+The original's code for sounds touches nothing but its own memory and three
+ports, so it can be run by itself, in an emulated 8086
+([Unicorn](https://www.unicorn-engine.org) was used):
+
+1. Load `agi` without its first 512 bytes as the code, and `agidata.ovl` as
+   the data. Put a sound in the data, and its record as `load.sound` leaves
+   it (`0x505c`): its number, where it is, and where each part is.
+2. Set the computer (`[0x1126]`: 0 a PC, 2 a Tandy), flag 9, and variable 23.
+3. Call the start (`0x7ebb`) with the record, then the sixtieth of a second
+   (`0x7f41`) until `[0x124e]` is 0, keeping what goes to ports `C0`, `42`
+   and `61`.
+
+`reluva-tool agi sound-sent` prints the same of Reluva. For what's heard,
+DOSBox's own sound recorder was used (*Ctrl+F6*), with `machine=tandy` or
+`ega`. SDL's `disk` driver isn't fit for it: it takes the sound too fast,
+and DOSBox stretches it by a hundredth.
+
 ## The tools
 
 `reluva-tool help agi` lists the engine's commands
@@ -104,15 +123,18 @@ What came of it is in [TESTING.md](TESTING.md#against-the-original).
 | `reluva-tool agi view <game folder> <number> [folder]` | lists a view's cels, and writes each as a PNG |
 | `reluva-tool agi drawings <game folder>` | draws every picture, and every view's cels, and prints a checksum of each |
 | `reluva-tool agi sound <game folder> <number>` | lists a sound's notes |
+| `reluva-tool agi sounds <game folder>` | says how long each sound plays, on a Tandy and on a PC's speaker, with a checksum of what is sent to play it |
+| `reluva-tool agi sound-sent <game folder> <number> [tandy or speaker] [quieter]` | lists what is sent, a line for each sixtieth of a second: the chip's bytes in hexadecimal, or what the speaker does |
+| `reluva-tool agi sound-wav <game folder> <number> <wav file> [tandy or speaker]` | writes a sound as it's heard |
 | `reluva-tool agi words <game folder>` | lists the words with their groups |
 | `reluva-tool agi objects <game folder>` | lists the inventory |
 | `reluva-tool agi save <file>` | prints what's in a saved game |
-| `reluva-tool agi play <game folder> [list or - [seed]]` | plays the game without a window, from a list of keys ([TESTING.md](TESTING.md#playing-from-a-list-of-keys)) |
+| `reluva-tool agi play <game folder> [list or - [seed [tandy or speaker]]]` | plays the game without a window, from a list of keys ([TESTING.md](TESTING.md#playing-from-a-list-of-keys)) |
 
 `reluva-viewer <game folder>` opens the data viewer
 (`src/engines/agi/pages/`): the pictures, drawn step by step, and their
-priorities; the views, playing; the sounds, as a chart of their notes; the
-scripts; and the words and items. The keys are at the foot of each page.
+priorities; the views, playing; the sounds, as a chart of their notes, and
+heard; the scripts; and the words and items. The keys are at the foot of each page.
 
 ## Working files not included
 

@@ -8,6 +8,7 @@
 #include "engines/agi/game/input.h"
 #include "engines/agi/game/library.h"
 #include "engines/agi/game/menus.h"
+#include "engines/agi/game/sound_player.h"
 #include "engines/agi/game/stage.h"
 #include "engines/agi/game/state.h"
 #include "engines/agi/game/typed_words.h"
@@ -17,6 +18,7 @@
 #include <bitset>
 #include <cstdint>
 #include <filesystem>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -36,6 +38,16 @@ public:
      * @return False when the game is to end.
      */
     virtual bool nextTick(const Surface &screen) = 0;
+    /**
+     * A sound begins, or is cut short. One that comes to its end isn't
+     * stopped: a host that lets it be heard has played it out by itself.
+     */
+    ///@{
+    virtual void playSound(const std::shared_ptr<const Sound> & /*sound*/) {}
+    virtual void stopSound() {}
+    ///@}
+    /** The player turns the sound down, or up again: by so many steps, 0 at first. */
+    virtual void setQuieter(uint8_t /*steps*/) {}
 };
 
 /**
@@ -44,8 +56,11 @@ public:
  */
 class Interpreter : private TextValues {
 public:
-    /** @param seed What the game's random numbers start from. */
-    Interpreter(Host &host, uint16_t seed);
+    /**
+     * @param seed   What the game's random numbers start from.
+     * @param device What sounds are played on, which the game's scripts are told of.
+     */
+    Interpreter(Host &host, uint16_t seed, SoundDevice device = SoundDevice::kTandy);
 
     /** Reads the game's files. @return An error naming one that's missing or damaged. */
     Error open(const std::filesystem::path &dir);
@@ -104,6 +119,8 @@ private:
 
     void playSound(uint8_t number, uint8_t doneFlag);
     void stopSound();
+    void endSound();
+    void stepSound();
 
     /** A variable, by its number. */
     uint8_t &value(uint8_t number) { return _state.variables[number]; }
@@ -148,7 +165,8 @@ private:
 
     bool _sounding = false;
     uint8_t _soundDone = 0; // the flag to set at its end
-    int _soundLeft = 0;     // in the sound's own ticks
+    SoundPlayer _player;    // for its length: what's heard is the host's
+    uint8_t _quieter = 0;   // what the host was told
 };
 
 } // namespace reluva::agi

@@ -7,7 +7,7 @@
 A sound is a piece of music or an effect, written for the sound chip of the
 IBM PCjr and the Tandy 1000: three parts that play tones, and one of noise.
 They are resources of the volumes ([resources.md](resources.md)), listed in
-`snddir`. Of the 53, 38 use the three tones, 12 use the noise too, and 3
+`snddir`. How they're played is in [systems/sound.md](../systems/sound.md). Of the 53, 38 use the three tones, 12 use the noise too, and 3
 have only the first part.
 
 ## Layout
@@ -39,7 +39,9 @@ Bytes 2 to 4 are what the chip is sent: byte 3 first, then byte 2 for a tone
 which part they are for.
 
 The higher the divisor, the lower the tone: 111,861 Hz divided by it. That
-is a 32nd of the chip's clock, 3.579545 MHz *(published)*.
+is a 32nd of [the chip](../../../../../common/audio/sn76496.md)'s clock,
+3.579545 MHz *(published)*. Sounds 12, 17, 22 and 32 each have one note of
+divisor 0, a sixtieth long, just before their end.
 
 ## Behaviour
 
@@ -47,15 +49,14 @@ is a 32nd of the chip's clock, 3.579545 MHz *(published)*.
   19,886 of its counts apart (`0x836c`), and plays by it (`0x8446`).
 - On a PC, whose speaker plays one tone at a time, only the first part is
   played. Its divisor times 12 is given to the timer that drives the
-  speaker (`0x8101`) *(from the code)*. The timer's clock is 1.193182 MHz
+  speaker (`0x8101`). The timer's clock is 1.193182 MHz
   *(published)*, so the speaker plays everything a whole tone lower than the
   chip.
 
 ## In Reluva
 
 `parseSound` reads a sound's parts and notes. `reluva-tool agi sound` lists
-them, with each tone in hertz. Nothing plays them yet: that is phase 5 of
-[the plan](../PLAN.md#phases).
+them, with each tone in hertz.
 
 ## Sources and checks
 

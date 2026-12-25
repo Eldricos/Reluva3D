@@ -3,9 +3,12 @@
 
 // Sierra's Adventure Game Interpreter: the engine's MetaEngine, and its Engine.
 
+#include "audio/mixer.h"
+#include "common/settings.h"
 #include "engines/agi/controls.h"
 #include "engines/agi/detection.h"
 #include "engines/agi/game/interpreter.h"
+#include "engines/agi/game/sound_output.h"
 #include "engines/engine.h"
 
 #include <algorithm>
@@ -14,11 +17,23 @@ namespace reluva::agi {
 
 namespace {
 
+constexpr const char *kSoundSetting = "sound_device";
+constexpr const char *kTandySound = "tandy";
+constexpr const char *kSpeakerSound = "speaker";
+
+SoundDevice soundDevice(const GameTarget &target) {
+    const auto chosen = target.settings.find(kSoundSetting);
+    const bool speaker = chosen != target.settings.end() && chosen->second == kSpeakerSound;
+    return speaker ? SoundDevice::kSpeaker : SoundDevice::kTandy;
+}
+
 /** The game running, until the player or the game itself quits. */
 class AgiEngine : public Engine, private Host {
 public:
     AgiEngine(System &system, const GameTarget &target)
-        : _sys(system), _target(target), _controls(target.settings), _game(*this, uint16_t(system.getMillis())) {}
+        : _sys(system), _target(target), _controls(target.settings),
+          _sound(std::make_shared<SoundOutput>(soundDevice(target))),
+          _game(*this, uint16_t(system.getMillis()), soundDevice(target)) {}
 
     Error run() override {
         if (Error err = _game.open(_target.path))
@@ -28,8 +43,15 @@ public:
         _sys.setPalette(kColours.data(), 0, int(kColours.size()));
         _sys.setWindowTitle("Reluva - " + _target.description);
         _sys.setTextInput(true); // the player's name is typed
+        audio::Mixer mixer(_sys.audioRate());
+        mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
+        mixer.playOutput(_sound, audio::SoundType::kMusic);
+        // Without anything to play on, the game goes on silently.
+        const bool heard = !audio::startMixerOutput(_sys, mixer);
         _next = _sys.getMillis();
         const Error err = _game.run();
+        if (heard)
+            _sys.stopAudio();
         _sys.setTextInput(false);
         return err;
     }
@@ -52,6 +74,9 @@ private:
         }
         return !_quit;
     }
+    void playSound(const std::shared_ptr<const Sound> &sound) override { _sound->play(sound); }
+    void stopSound() override { _sound->stop(); }
+    void setQuieter(uint8_t steps) override { _sound->setQuieter(steps); }
 
     // False when the player is leaving.
     bool takeInput() {
@@ -75,6 +100,7 @@ private:
     System &_sys;
     GameTarget _target;
     Controls _controls;
+    std::shared_ptr<SoundOutput> _sound;
     Interpreter _game;
     uint64_t _next = 0; // when the next tick is due, in milliseconds
     bool _quit = false;
@@ -119,6 +145,16 @@ public:
         caps.pauseRestriction = "Pausing hasn't been tried with this game yet.";
         caps.fpsRestriction = "The game moves in steps of its own, as fast as its Speed menu says.";
         return caps;
+    }
+
+    std::vector<GameOption> engineOptions() const override {
+        GameOption sound;
+        sound.key = kSoundSetting;
+        sound.label = "Sound";
+        sound.tooltip = "What the sounds are played on. The music is written in three parts, and noises in a fourth: "
+                        "a Tandy 1000 plays them all, a PC's speaker only the first.";
+        sound.choices = {{kTandySound, "Tandy 1000"}, {kSpeakerSound, "PC Speaker"}};
+        return {sound};
     }
 
     std::vector<InputAction> inputActions(const std::string &gameId) const override {

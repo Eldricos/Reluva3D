@@ -72,10 +72,10 @@ computer is, and flag 5; flag 9 is set once logic 0 is loaded.
 | 11-14 | The clock |
 | 16 | The child's view |
 | 19 | The key pressed |
-| 20 | The computer: 0 a PC |
+| 20 | The computer: 0 a PC, 2 a Tandy 1000 ([sound.md](sound.md#which-computer)) |
 | 21 | Half seconds a message stays by itself; 0 for until a key *(from the code)* |
 | 22 | How many voices sounds have: 1 or 3 |
-| 23 | How much quieter they are than written, 0 to 15 *(from the code)* |
+| 23 | How much quieter they are than written, 0 to 15 |
 | 24 | How many letters can be typed: 41 |
 | 26 | The display: 3 an EGA |
 
@@ -88,6 +88,7 @@ computer is, and flag 5; flag 9 is set once logic 0 is loaded.
 | 5 | It's the first cycle in a room |
 | 6 | The game was started again |
 | 9 | Sound is on |
+| 11 | Sounds have three voices |
 | 12 | A saved game was loaded *(from the code)* |
 | 14 | The menus can be opened |
 | 15 | The next message stays, and doesn't wait for a key |
@@ -130,8 +131,8 @@ seed is from the computer's clock.
 
 A sound sets its flag when it ends: a sixtieth of a second after its last
 note, or when another starts, `stop.sound` is called, the room changes or
-flag 9 is off (`0x5109`, `0x7ebb`). On a PC only its first part is played,
-and says how long it is *(from the code)*.
+flag 9 is off (`0x5109`, `0x7ebb`). How it's played is in
+[sound.md](sound.md).
 
 ### The end
 
@@ -146,13 +147,11 @@ game, and the tests' own.
 
 - **A cycle takes at least a tick.** *Fastest* is then as fast as *Fast*.
   The original's depends on the computer.
-- **No sound is heard yet.** Sounds take their time and set their flags, by
-  the PC speaker's part.
 - **`save.game`, `restore.game` and `set.simple` do nothing yet.** So the
   way to a new child goes on as in the original when *Esc* is pressed at its
   list of saved games.
-- **The scripts are told** that the computer is a PC with an EGA and its own
-  speaker.
+- **The scripts are told** that the display is an EGA, and the computer a
+  Tandy 1000 or a PC, as the player has chosen its sound.
 - **An action that isn't used by this game** stops it, with the action's
   number.
 - **A script that goes back 10,000 times in a tick** lets the tick pass, so

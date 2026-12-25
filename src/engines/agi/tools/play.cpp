@@ -161,7 +161,8 @@ private:
 
 int cmdPlay(int argc, char **argv) {
     if (argc < 3) {
-        std::fprintf(stderr, "usage: reluva-tool agi play <game folder> [moves file, or -] [seed]\n");
+        std::fprintf(stderr,
+                     "usage: reluva-tool agi play <game folder> [moves file, or -] [seed] [tandy or speaker]\n");
         return 2;
     }
     std::ifstream file;
@@ -173,7 +174,9 @@ int cmdPlay(int argc, char **argv) {
         }
     }
     ToolHost host(file.is_open() ? file : std::cin);
-    Interpreter game(host, argc > 4 ? uint16_t(tool::parseNumber(argv[4])) : uint16_t(1));
+    const bool speaker = argc > 5 && std::string(argv[5]) == "speaker";
+    Interpreter game(host, argc > 4 ? uint16_t(tool::parseNumber(argv[4])) : uint16_t(1),
+                     speaker ? SoundDevice::kSpeaker : SoundDevice::kTandy);
     host.play(game);
     Error err = game.open(argv[2]);
     if (!err)
@@ -186,7 +189,7 @@ int cmdPlay(int argc, char **argv) {
     return 0;
 }
 
-const tool::Commands kCommands("agi", {{"play", "<game folder> [moves file, or -] [seed]",
+const tool::Commands kCommands("agi", {{"play", "<game folder> [moves file, or -] [seed] [tandy or speaker]",
                                         "play a game without a window, from a list of moves", cmdPlay}});
 
 } // namespace

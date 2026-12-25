@@ -77,7 +77,7 @@ void viewerTest(const std::filesystem::path &tmp, test::Record &rec) {
     if (!viewer)
         return test::fail("agi has no viewer");
     // Every page, with its own keys.
-    Onlooker system(rec, {'p', key::kUp, key::kRight, key::kTab, key::kDown, '.', key::kTab, key::kTab, key::kEnd,
+    Onlooker system(rec, {'p', key::kUp, key::kRight, key::kTab, key::kDown, '.', key::kTab, 'p', key::kTab, key::kEnd,
                           key::kTab, key::kTab, key::kEscape});
     GameTarget target;
     target.engineId = "agi";
@@ -117,6 +117,8 @@ test::AgiGame playedGame() {
         action("set.view", {0, 0}),
         action("draw", {0}),
         action("show.pic"),
+        action("load.sound", {0}),
+        action("sound", {0, 60}),
         action("set.cursor.char", {4}),
         action("get.string", {6, 3, 5, 3, 8}),
         action("print", {5}),
@@ -131,6 +133,7 @@ test::AgiGame playedGame() {
     game.add(ResourceType::kLogic, 0, 0, test::makeLogic(code, {" Game ", "Quit", "Your name: ", "_", "Hello, %s6!"}));
     game.add(ResourceType::kPicture, 1, 0, {0xf0, 2, 0xf8, 50, 70, 0xff});
     game.add(ResourceType::kView, 0, 0, test::makeTwoWayView());
+    game.add(ResourceType::kSound, 0, 0, test::makeSound());
     return game;
 }
 
@@ -156,6 +159,23 @@ public:
         HeadlessSystem::updateScreen(screen);
         _screen = test::Hash().bytes(screen.pixels).hex();
     }
+    // What's heard, taken as the time goes by.
+    Error startAudio(AudioCallback callback) override {
+        _audio = std::move(callback);
+        return Error::success();
+    }
+    void stopAudio() override { _audio = {}; }
+    void delayMillis(uint32_t ms) override {
+        HeadlessSystem::delayMillis(ms);
+        if (!_audio)
+            return;
+        std::vector<int16_t> heard(size_t(ms) * size_t(audioRate()) / 1000 * 2);
+        _audio(heard.data(), int(heard.size() / 2));
+        _loudest = std::max(_loudest, *std::ranges::max_element(heard));
+        _heard.bytes(heard.data(), heard.size() * sizeof heard[0]);
+    }
+    std::string heard() { return "loudest " + std::to_string(_loudest) + ", " + _heard.hex(); }
+
     bool pollEvent(Event &event) override {
         constexpr uint64_t kLongest = 20000;
         if (getMillis() > kLongest) {
@@ -191,6 +211,9 @@ private:
     std::vector<Move> _moves;
     size_t _next = 0;
     char _typed = 0; // by the last key
+    AudioCallback _audio;
+    int16_t _loudest = 0;
+    test::Hash _heard;
     std::string _screen;
 };
 
@@ -212,6 +235,7 @@ void playTest(const MetaEngine &engine, const std::filesystem::path &tmp, test::
     const Error err = engine.create(system, target)->run();
     rec.add("play.end",
             (err ? err.message : "quit") + " after " + std::to_string(system.getMillis()) + " ms, " + system.title());
+    rec.add("play.heard", system.heard());
 }
 
 void engineTest(const std::filesystem::path &tmp) {

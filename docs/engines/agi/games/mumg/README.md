@@ -9,7 +9,7 @@ rhyme's people back what they've lost. Game id `mumg`, run by
 
 | Release | Recognised by | State |
 |---|---|---|
-| English, DOS, interpreter 2.915 | the nine files the game itself is in, by size and MD5 (`motherGooseFiles`, `src/engines/agi/detection.cpp`) | Partly playable: from the title through a new child and about Mother Goose Land, with its keys, menus and messages; silent, and without saving or loading; a data viewer of its files |
+| English, DOS, interpreter 2.915 | the nine files the game itself is in, by size and MD5 (`motherGooseFiles`, `src/engines/agi/detection.cpp`) | Partly playable: from the title through a new child and about Mother Goose Land, with its keys, menus, messages and sound; without saving or loading; a data viewer of its files |
 
 A game that calls itself `MG` in its first script, as this one does
 ([logic.md](formats/logic.md#behaviour)), but whose files are others, is
@@ -26,9 +26,10 @@ pictures and views as the original draws them.
 The game can be started and walked about in: its title, choosing and naming
 a new child, the dream and Mother Goose's welcome, and the rooms, with its
 keys, menus and messages. What was compared looks the same as the original,
-frame for frame ([TESTING.md](TESTING.md#against-the-original)). It's
-silent, and can't yet save or load. The rhymes haven't been tried one by
-one. What comes next is in [PLAN.md](PLAN.md).
+frame for frame, and every sound is played note for note
+([TESTING.md](TESTING.md#against-the-original)). It can't yet save or load.
+The rhymes haven't been tried one by one. What comes next is in
+[PLAN.md](PLAN.md).
 
 ## Using it
 
@@ -37,6 +38,10 @@ folder it was installed to, and choose that folder with *Add Game...*.
 These nine files are needed, the names in capitals or not: `logdir`,
 `picdir`, `viewdir`, `snddir`, `vol.0`, `vol.1`, `vol.2`, `object` and
 `words.tok`. The original's program isn't used, nor its original disk.
+
+*Sound*, in the game's settings, is what it plays on: a Tandy 1000, in three
+voices and a noise as the music was written, or a PC's speaker, which plays
+one.
 
 There's nothing to import: the game has no CD, and its files are on the
 floppies as they're used.
@@ -47,7 +52,7 @@ floppies as they're used.
 |---|---|
 | This page | The game's releases, where it stands, how to add it |
 | `formats/` | The game's own files, a page each: [where everything is](formats/resources.md), [scripts](formats/logic.md) and [their commands](formats/commands.md), [pictures](formats/picture.md), [views](formats/view.md), [sounds](formats/sound.md), [words](formats/words.md), [inventory](formats/objects.md), [saved games](formats/save.md) |
-| `systems/` | How the game behaves as it runs, a page each: [running the scripts](systems/scripts.md), [figures](systems/figures.md), [keys and typing](systems/input.md), [menus](systems/menus.md), [drawing](systems/drawing.md) and [text](systems/text.md) |
+| `systems/` | How the game behaves as it runs, a page each: [running the scripts](systems/scripts.md), [figures](systems/figures.md), [sounds](systems/sound.md), [keys and typing](systems/input.md), [menus](systems/menus.md), [drawing](systems/drawing.md) and [text](systems/text.md) |
 | [PLAN.md](PLAN.md) | The plan, its risks and decisions |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |

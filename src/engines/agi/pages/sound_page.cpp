@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <array>
+#include <utility>
 
 namespace reluva::agi {
 
@@ -20,10 +21,12 @@ constexpr double kLowest = 109;
 constexpr int kOctaves = 6;
 constexpr int kNoiseHeight = 32;
 constexpr int kNoteHeight = 4;
+constexpr Color kNow{255, 255, 255};
 
 } // namespace
 
-SoundPage::SoundPage(const Resources &resources) : _choice(resources, ResourceType::kSound) {
+SoundPage::SoundPage(const Resources &resources, audio::Mixer *mixer)
+    : _choice(resources, ResourceType::kSound), _mixer(mixer) {
 }
 
 void SoundPage::draw(Surface &screen) {
@@ -63,13 +66,70 @@ void SoundPage::draw(Surface &screen) {
         }
         notes += (part ? ", " : "") + std::to_string(sound.parts[part].size());
     }
+    if (_output) {
+        const int now = int(std::min<uint64_t>(_output->played(), duration) * uint64_t(screen.w) / duration);
+        fill(screen, {now, 0, now + 1, bottom}, kNow);
+    }
     const uint32_t tenths = duration * 10 / kSoundTicksPerSecond;
-    drawInfo(screen, _choice.text() + ", " + std::to_string(tenths / 10) + "." + std::to_string(tenths % 10) + " s",
-             "notes: " + notes + " (red, green, blue; the noise at the foot)   Tab: next page");
+    drawInfo(screen,
+             _choice.text() + ", " + std::to_string(tenths / 10) + "." + std::to_string(tenths % 10) +
+                 " s; notes: " + notes + " (red, green, blue; the noise at the foot)",
+             playingText());
+}
+
+std::string SoundPage::playingText() const {
+    if (!_mixer)
+        return "No sound output to play them on   Tab: next page";
+    return std::string("Space: ") + (_output ? "stop" : "play") + "   P: on a " +
+           (_speaker ? "Tandy (now a PC's speaker)" : "PC's speaker (now a Tandy)") + "   Tab: next page";
 }
 
 bool SoundPage::handleKey(uint32_t key) {
-    return _choice.handleKey(key);
+    const bool playing = bool(_output);
+    switch (key) {
+    case ' ':
+        if (playing)
+            stop();
+        else
+            play();
+        return true;
+    case 'p':
+        _speaker = !_speaker;
+        if (playing)
+            play();
+        return true;
+    default:
+        if (!_choice.handleKey(key))
+            return false;
+        stop();
+        return true;
+    }
+}
+
+bool SoundPage::update(uint64_t /*nowMs*/) {
+    if (!_output)
+        return false;
+    if (!_output->playing())
+        stop();
+    return true;
+}
+
+void SoundPage::play() {
+    stop();
+    std::span<const uint8_t> data;
+    auto sound = std::make_shared<Sound>();
+    if (!_mixer || _choice.find(data) || parseSound(data, *sound))
+        return;
+    _output = std::make_shared<SoundOutput>(_speaker ? SoundDevice::kSpeaker : SoundDevice::kTandy);
+    _output->play(std::move(sound));
+    _handle = _mixer->playOutput(_output, audio::SoundType::kMusic);
+}
+
+void SoundPage::stop() {
+    if (!_output)
+        return;
+    _mixer->stop(_handle);
+    _output = nullptr;
 }
 
 } // namespace reluva::agi

@@ -26,6 +26,8 @@ reluva_add_engine(agi
         game/library.cpp
         game/menus.cpp
         game/motion.cpp
+        game/sound_output.cpp
+        game/sound_player.cpp
         game/stage.cpp
         game/typed_words.cpp
         graphics/canvas.cpp
@@ -36,7 +38,8 @@ reluva_add_engine(agi
 reluva_add_engine_tools(agi
     SOURCES
         tools/files.cpp
-        tools/play.cpp)
+        tools/play.cpp
+        tools/sounds.cpp)
 
 # Its data viewer, in reluva-viewer.
 reluva_add_engine_viewers(agi
@@ -66,6 +69,7 @@ reluva_add_engine_tests(agi
         ${tests}/unit/save.cpp
         ${tests}/unit/screen.cpp
         ${tests}/unit/sound.cpp
+        ${tests}/unit/sound_player.cpp
         ${tests}/unit/stage.cpp
         ${tests}/unit/text.cpp
         ${tests}/unit/typed_words.cpp
@@ -74,8 +78,8 @@ reluva_add_engine_tests(agi
         ${tests}/engine.cpp
     TOPICS
         unit.canvas unit.code unit.detection unit.input unit.interpreter unit.logic unit.menus
-        unit.picture unit.resources unit.save unit.screen unit.sound unit.stage unit.text
-        unit.typed_words unit.view unit.words_objects engine)
+        unit.picture unit.resources unit.save unit.screen unit.sound unit.sound_player
+        unit.stage unit.text unit.typed_words unit.view unit.words_objects engine)
 
 # Its engine test with Mixed-Up Mother Goose's own files (see
 # docs/engines/agi/games/mumg/TESTING.md).
@@ -83,4 +87,4 @@ reluva_add_gamedata_test(agi
     GAME mumg
     ENV RELUVA_MUMG
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files drawings walk)
+    STEPS release files drawings sounds walk)

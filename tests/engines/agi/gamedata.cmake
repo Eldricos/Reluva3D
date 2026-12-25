@@ -15,6 +15,8 @@
 #   files    every script, picture, view, sound, word and item read to its
 #            end, counted and checksummed (agi check)
 #   drawings every picture drawn, and every view's cels (agi drawings)
+#   sounds   every sound's length, and what's sent to play it, on a Tandy
+#            and on a PC's speaker (agi sounds)
 #   walk     played from the title to a walk between rooms, by the moves in
 #            data/walk.moves (agi play)
 # What each prints is checksummed, with a summary line, into a record:
@@ -48,6 +50,8 @@ elseif(STEP STREQUAL "files")
     record_run(files "damaged" agi check "${game_dir}")
 elseif(STEP STREQUAL "drawings")
     record_run(drawings "" agi drawings "${game_dir}")
+elseif(STEP STREQUAL "sounds")
+    record_run(sounds "damaged" agi sounds "${game_dir}")
 elseif(STEP STREQUAL "walk")
     record_run(walk "checksum" agi play "${game_dir}" "${CMAKE_CURRENT_LIST_DIR}/data/walk.moves" 12345)
 else()

@@ -29,6 +29,9 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 - **A quick tap on an arrow** always moves the child, or the choice of one,
   by a cycle. In the original it can be lost, or go on after it's over
   ([input.md](systems/input.md#the-queue)).
+- **The computer is the player's choice:** a Tandy 1000 or a PC, for their
+  sound, both with an EGA's display. The original looks for itself, and has
+  a PCjr too ([sound.md](systems/sound.md#which-computer)).
 - **The Joystick item and *Ctrl+J*, and *Ctrl+R*,** do nothing. Controllers
   need no setting up, and there's one display.
 - **A figure with no place to be** on the whole picture stops the game with
@@ -48,8 +51,6 @@ None of these shows in this game.
 
 ## Not yet as the original
 
-- **There's no sound** ([PLAN.md](PLAN.md#phases), phase 5). What waits for
-  one to end waits as long as on a PC with its own speaker.
 - **Nothing can be saved or loaded** (phase 6). *Put away my game* asks, and
   then does nothing. On the way in the original shows a list of the saved
   games; Reluva goes straight to the name of a new child, as the original
