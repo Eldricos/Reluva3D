@@ -289,6 +289,9 @@ void testMadeUp(const std::filesystem::path &) {
     CHECK(madeUpTranslation("Monsieur Poirot!") == "[Mőńśíëůř Pőířőť!~~~~~]");
     CHECK(madeUpTranslation("Az, 1:15 (é)") == "[Åż, 1:15 (é)~~~~]");
     CHECK(madeUpTranslation("") == "[~]");
+    // A printf conversion kept as it is, and not counted as letters; Windows' %S too.
+    CHECK(madeUpTranslation("Load %s, %-3d at 50%%; %S") == "[Łőáď %s, %-3d áť 50%%; %S~~~~~]");
+    CHECK(madeUpTranslation("a%") == "[á%~]");
     std::string all;
     for (char c = 'a'; c <= 'z'; c++)
         all += c;

@@ -15,6 +15,7 @@ reluva_add_engine(sith
         games.cpp
         import.cpp
         release_files.cpp
+        translation.cpp
         host/game_process.cpp
         host/player.cpp
         render/draw3d.cpp
@@ -76,9 +77,10 @@ reluva_add_engine_tests(sith
         ${tests}/unit/levels.cpp
         ${tests}/unit/models.cpp
         ${tests}/unit/render.cpp
+        ${tests}/unit/translation.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.content unit.controls unit.detection unit.folders unit.formats unit.gob unit.import unit.levels unit.models unit.render engine)
+        unit.content unit.controls unit.detection unit.folders unit.formats unit.gob unit.import unit.levels unit.models unit.render unit.translation engine)
 
 # Its engine test with the game's own files (see docs/DEVELOPMENT.md,
 # Engine tests, and tests/engines/sith/gamedata.cmake).
@@ -86,10 +88,10 @@ reluva_add_gamedata_test(sith
     GAME jk
     ENV RELUVA_JK
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release formats movies start level wide wide1610 wide219 widesw content)
+    STEPS release formats movies start level wide wide1610 wide219 widesw content translation translation-play)
 reluva_add_gamedata_test(sith
     NAME sith.mots
     GAME mots
     ENV RELUVA_MOTS
     SCRIPT ${tests}/gamedata_mots.cmake
-    STEPS release formats movies start level wide wide1610 wide219 widesw content)
+    STEPS release formats movies start level wide wide1610 wide219 widesw content translation translation-play)

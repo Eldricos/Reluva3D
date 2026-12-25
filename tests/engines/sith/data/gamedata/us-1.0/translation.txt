@@ -1,0 +1,17 @@
+export: 28332d6a823db431 | translation: 1452 lines in 7 tables, 1452 of them new
+cogstrings-jk1.tsv: 85f8d8eb46911534
+cogstrings-jk1ctf.tsv: 671e275a530e07ea
+cogstrings-jk1mp.tsv: 4910ab811a5e4589
+credits.tsv: 491c6f592c43df65
+cutstrings.tsv: 570878a397d18cf7
+jkstrings.tsv: 2c87aea3b6fe2b5d
+sithstrings.tsv: 6111dd5740c7e5b0
+again: 610f658f58582282 | translation: 1452 lines in 7 tables, 0 of them new
+check: 7fa5c0c80c2af5bb | translation check: 0 problem(s)
+check: translated: 1452 of the game's 1452 lines
+check: untranslated: 0
+check: out of date (the game's English changed): 0
+check: not the game's text: 0
+check: letters its font can't draw: 1
+check: too long for where it's drawn: 0
+check: translation check: 1 problem(s)

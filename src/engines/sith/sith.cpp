@@ -25,6 +25,7 @@
 #include "engines/sith/virtual_joystick_mapping.h"
 #include "engines/sith/import.h"
 #include "engines/sith/render/scene_gpu.h"
+#include "engines/sith/translation.h"
 #include "graphics/font.h"
 #include "graphics/gfx3d.h"
 
@@ -163,6 +164,23 @@ private:
             return e;
         for (const std::string &line : unmet)
             log::warning("Mod profile: %s", line.c_str());
+        // A translation's tables, written where the profile keeps its own
+        // (hidden from the game), read over the mods'. Without a profile's,
+        // the tools name a pack.
+        const auto pack = _target.settings.find("translation-pack");
+        if (_target.content || pack != _target.settings.end()) {
+            std::vector<std::string> told;
+            const std::filesystem::path folder =
+                (_target.savePath.empty() ? std::filesystem::temp_directory_path() / "reluva-sith"
+                                          : _target.savePath / ".reluva-cache") /
+                "translation";
+            const std::filesystem::path packFolder = pack == _target.settings.end() ? "" : pack->second;
+            if (Error e =
+                    translateFiles(_target.path, _target.content.get(), packFolder, folder, content.layers, &told))
+                return e;
+            for (const std::string &line : told)
+                log::warning("%s", line.c_str());
+        }
         folders.layers = std::move(content.layers);
         folders.patches = std::move(content.patches);
         // What follows the program's name, as a shortcut on Windows would
@@ -486,8 +504,21 @@ public:
 
     // Mods are folders read over the install, which the game finds loose
     // files in before its archives; it has no mods of its own to switch
-    // between.
-    ContentSupport contentSupport() const override { return {true, false}; }
+    // between. A translation's text is written into copies of its string
+    // tables, read the same way.
+    ContentSupport contentSupport() const override { return {true, false, true}; }
+    Error translationFiles(const GameTarget &target, const std::vector<std::filesystem::path> &over,
+                           std::unique_ptr<Archive> &files,
+                           std::shared_ptr<const TranslationAdapter> &adapter) const override {
+        if (!gameInstalled(target.path))
+            return Error::fail("No JK.EXE or JKM.EXE in " + target.path.string());
+        std::vector<ContentFolderLayer> layers;
+        for (const std::filesystem::path &folder : over)
+            layers.push_back({folder, {}});
+        files = textFiles(target.path, layers);
+        adapter = translationAdapter();
+        return Error::success();
+    }
     // A mod may patch the program (P6.7) and have a script (P6.8), once
     // the player has agreed.
     ContentGame contentGame(const GameTarget &target) const override {

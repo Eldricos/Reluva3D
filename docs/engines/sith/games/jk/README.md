@@ -76,6 +76,12 @@ the uninstaller's `DeIsL1.isu`; and shortcuts.
   ([content system, P7.5](../../../../common/content-system.md)),
   held to the content system's obligations with the real game (the
   `content` step, [TESTING.md](TESTING.md)).
+- **Translations**: a translation pack's menus, messages, cut scenes' subtitles, credits and levels' lines,
+  written into copies of the game's string tables laid over C: where
+  the program looks first, shown in the game's own fonts
+  ([translation.md](../../../../common/translation.md#jedi-knight-and-mysteries-of-the-sith));
+  seen in the real game (the `translation-play` step,
+  [TESTING.md](TESTING.md)).
   Plans, phases and decisions: [PLAN.md](PLAN.md).
 
 ## Using it

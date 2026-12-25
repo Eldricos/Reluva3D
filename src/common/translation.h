@@ -124,8 +124,9 @@ TranslationCheck checkTranslation(const std::vector<TranslationLine> &pack, cons
 /**
  * A made-up translation of `english`, for trying a game's text, not a
  * language: each Latin letter accented (Western and Central European
- * ones, `ł` among them), the rest as it is, the line between brackets
- * and a third longer with tildes: "[Ëńğłíśh ťëxť~~~]". A line shown in
+ * ones, `ł` among them), the rest as it is, a printf conversion (`%s`,
+ * `%-3d`, `%%`) too, the line between brackets and a third longer with
+ * tildes: "[Ëńğłíśh ťëxť~~~]". A line shown in
  * English, cut short, or in a letter its font lacks stands out.
  */
 std::string madeUpTranslation(std::string_view english);

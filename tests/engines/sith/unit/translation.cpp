@@ -1,0 +1,390 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// Jedi Knight's and Mysteries of the Sith's text for a translation pack
+// (T19), with tables, fonts and archives made in code: each string found
+// as the game reads its line, written in its place within the line the
+// game reads, the fonts' letters, and the tables found where the game
+// looks first and written there.
+//
+//   reluva-tests sith.unit.translation
+
+#include "common/text.h"
+#include "engines/sith/formats/strings.h"
+#include "engines/sith/translation.h"
+#include "tests/engines/sith/fixtures.h"
+#include "tests/support/test.h"
+
+#include <filesystem>
+#include <fstream>
+#include <map>
+#include <string>
+
+using namespace reluva;
+using namespace reluva::sith;
+using namespace reluva::sith::testing;
+
+namespace {
+
+namespace stdfs = std::filesystem;
+
+using ByteList = std::vector<uint8_t>;
+
+// Files by name, as the game's text is found.
+class Files : public Archive {
+public:
+    explicit Files(std::map<std::string, ByteList> files) : _files(std::move(files)) {}
+    std::vector<std::string> list() const override {
+        std::vector<std::string> out;
+        for (const auto &[name, bytes] : _files)
+            out.push_back(name);
+        return out;
+    }
+    bool has(std::string_view name) const override { return _files.count(std::string(name)) != 0; }
+    Error read(std::string_view name, std::vector<uint8_t> &out) const override {
+        const auto it = _files.find(std::string(name));
+        if (it == _files.end())
+            return Error::fail("no " + std::string(name));
+        out = it->second;
+        return Error::success();
+    }
+    std::string describe() const override { return "test files"; }
+
+private:
+    std::map<std::string, ByteList> _files;
+};
+
+ByteList bytesOf(std::string_view s) {
+    return {s.begin(), s.end()};
+}
+
+std::string textOf(const ByteList &b) {
+    return {b.begin(), b.end()};
+}
+
+// A table with each case the game's reader has: lines before the count,
+// comments, a key with its arguments, a comment with quotes after a
+// string, a string without quotes and an empty one, a key twice, and a
+// line after END.
+const char *const kTable = "# made by a test\r\n"
+                           "\"BEFORE\" 0 \"not read\"\r\n"
+                           "\"BEFORE2\" 0 \"not read\"\r\n"
+                           "MSGS 20  # a count\r\n"
+                           "   # \"COMMENTED\" 0 \"not read\"\r\n"
+                           "\"GUI_OK\"\t\t0 \"Test OK\"\t# says \"OK\"\r\n"
+                           "\"ERR_LOAD %s\" 0 \"Test load '%s' failed\"\r\n"
+                           "\"BARE\" 0 Test bare\r\n"
+                           "\"EMPTY\" 0 \"\"\r\n"
+                           "\"NUMBERLESS\"\r\n"
+                           "\"TWICE\" 0 \"Test first\"\r\n"
+                           "\"TWICE\" 0 \"Test second\"\r\n"
+                           "\"Twice\" 0 \"Test third\"\r\n"
+                           "END\r\n"
+                           "\"AFTER\" 0 \"not read either\"\r\n";
+
+std::vector<TranslatableText> textOfTable(const std::string &file, const std::string &table) {
+    return translationAdapter()->text(Files({{file, bytesOf(table)}}));
+}
+
+void testText() {
+    const auto text = textOfTable("ui/jkstrings.uni", kTable);
+    CHECK(text.size() == 5);
+    if (text.size() != 5)
+        return;
+    CHECK(text[0].key.file == "ui/jkstrings.uni" && text[0].key.key == "GUI_OK" && text[0].key.column.empty());
+    CHECK(text[0].english == "Test OK" && text[0].font == "text");
+    CHECK(text[1].key.key == "ERR_LOAD %s" && text[1].english == "Test load '%s' failed");
+    // A key twice is told apart by its place; another case is another key.
+    CHECK(text[2].key.key == "TWICE" && text[2].english == "Test first");
+    CHECK(text[3].key.key == "TWICE #2" && text[3].english == "Test second");
+    CHECK(text[4].key.key == "Twice" && text[4].english == "Test third");
+
+    // The strings are the format reader's, in a table it reads.
+    StringTable table;
+    const ByteList strings = makeStringsFile();
+    CHECK(!parseStrings(strings, table));
+    const auto found = translationAdapter()->text(Files({{"ui/jkstrings.uni", strings}}));
+    CHECK(found.size() == table.entries.size());
+    for (size_t i = 0; i < found.size() && i < table.entries.size(); ++i)
+        CHECK(found[i].key.key == table.entries[i].first && found[i].english == table.entries[i].second);
+
+    // The table's own letters are Windows-1252's.
+    const auto accented = textOfTable("ui/cutstrings.uni", "MSGS 1\r\n\"CUT_1\" 0 \"Test caf\xe9\"\r\nEND\r\n");
+    CHECK(accented.size() == 1 && accented[0].english == "Test caf\xc3\xa9" && accented[0].font == "subtitlefont");
+    // The credits by their key: "big" in it is the large font's.
+    const auto credits = textOfTable("ui/credits.uni", "MSGS 2\r\n\"CREDITS_big_1\" 0 \"Test A\"\r\n"
+                                                       "\"CREDITS_small_2\" 0 \"Test B\"\r\nEND\r\n");
+    CHECK(credits.size() == 2 && credits[0].font == "creditlarge" && credits[1].font == "creditsmall");
+    // A cut scene's always-shown mark isn't its English; only a COG_ line's is a mark.
+    const auto marked = textOfTable("episode/jkm/misc/cogstrings.uni",
+                                    "MSGS 3\r\n\"COG_71101\" 0 \"|Test huttese\"\r\n\"COG_71102\" 0 \"|\"\r\n"
+                                    "\"OTHER\" 0 \"|Test pipe\"\r\nEND\r\n");
+    CHECK(marked.size() == 2 && marked[0].english == "Test huttese" && marked[1].english == "|Test pipe");
+    // Before its count a table has nothing.
+    CHECK(textOfTable("misc/sithstrings.uni", "\"GUI_OK\" 0 \"Test OK\"\r\n").empty());
+}
+
+std::string filled(const std::string &table, const std::map<TranslationKey, std::string> &applied,
+                   size_t *count = nullptr) {
+    ByteList out;
+    CHECK(!translationAdapter()->fill("ui/jkstrings.uni", bytesOf(table), applied, out, count));
+    return textOf(out);
+}
+
+TranslationKey key(const std::string &k) {
+    return {"ui/jkstrings.uni", k, ""};
+}
+
+void testFill() {
+    size_t count = 0;
+    const std::string out = filled(kTable,
+                                   {{key("GUI_OK"), "Tęłť \"ok\" caf\xc3\xa9\nnext"},
+                                    {key("TWICE #2"), "Tęłť deux"},
+                                    {key("TWICE"), "Test first"}},
+                                   &count);
+    // The translation written in Windows-1252, a quote as an apostrophe, a
+    // line end as a space; the line's comment after it gone, its line end kept.
+    CHECK(out.find("\"GUI_OK\"\t\t0 \"T??? 'ok' caf\xe9 next\"\r\n\"ERR_LOAD") != std::string::npos);
+    CHECK(out.find("says") == std::string::npos);
+    // The second of a key twice; the first's English as it was, its line too.
+    CHECK(out.find("\"TWICE\" 0 \"T??? deux\"\r\n\"Twice\" 0 \"Test third\"\r\n") != std::string::npos);
+    CHECK(out.find("\"TWICE\" 0 \"Test first\"\r\n") != std::string::npos);
+    CHECK(count == 2);
+    // The rest of the table byte for byte.
+    CHECK(out.starts_with("# made by a test\r\n\"BEFORE\" 0 \"not read\"\r\n\"BEFORE2\" 0 \"not read\"\r\n"
+                          "MSGS 20  # a count\r\n"));
+    CHECK(out.ends_with(
+        "\"BARE\" 0 Test bare\r\n\"EMPTY\" 0 \"\"\r\n\"NUMBERLESS\"\r\n\"TWICE\" 0 \"Test first\"\r\n"
+        "\"TWICE\" 0 \"T??? deux\"\r\n\"Twice\" 0 \"Test third\"\r\nEND\r\n\"AFTER\" 0 \"not read either\"\r\n"));
+    CHECK(filled(kTable, {}) == kTable);
+
+    // The mark written before the translation, once.
+    const std::string cog = "MSGS 1\r\n\"COG_71101\" 0 \"|Test\"\r\nEND\r\n";
+    ByteList marked;
+    CHECK(!translationAdapter()->fill("episode/jkm/misc/cogstrings.uni", bytesOf(cog),
+                                      {{{"episode/jkm/misc/cogstrings.uni", "COG_71101", ""}, "T\xc3\xa9st"}}, marked,
+                                      nullptr));
+    CHECK(textOf(marked) == "MSGS 1\r\n\"COG_71101\" 0 \"|T\xe9st\"\r\nEND\r\n");
+    CHECK(!translationAdapter()->fill("episode/jkm/misc/cogstrings.uni", bytesOf(cog),
+                                      {{{"episode/jkm/misc/cogstrings.uni", "COG_71101", ""}, "|T\xc3\xa9st"}}, marked,
+                                      nullptr));
+    CHECK(textOf(marked) == "MSGS 1\r\n\"COG_71101\" 0 \"|T\xe9st\"\r\nEND\r\n");
+
+    // A translation whose printf arguments aren't the English's stays English.
+    CHECK(filled(kTable, {{key("ERR_LOAD %s"), "Test %d"}}) == kTable);
+    CHECK(filled(kTable, {{key("ERR_LOAD %s"), "Test 50 % de %s"}}) == kTable);
+    CHECK(filled(kTable, {{key("ERR_LOAD %s"), "Test 100%% de '%s'"}}).find("\"Test 100%% de '%s'\"\r\n") !=
+          std::string::npos);
+
+    // The line up to its closing quote is all the game reads of it: a
+    // longer translation is cut to fit.
+    const std::string table = "MSGS 1\r\n\"K\" 0 \"Test\"\r\nEND\r\n";
+    const size_t before = std::string("\"K\" 0 \"").size();
+    const std::string fits(kStringLineBytes - before - 1, 'a');
+    const std::string line = filled(table, {{{"ui/jkstrings.uni", "K", ""}, fits + "bc"}});
+    const size_t start = line.find("\"K\"");
+    const size_t end = line.find("\r\nEND");
+    CHECK(end - start == kStringLineBytes && line.substr(end - 2, 2) == "a\"");
+}
+
+void testOverlong() {
+    const std::string table = "MSGS 3\r\n\"A %s\" 0 \"Test %s\"\r\n\"B\" 0 \"Test\"\r\n\"C\" 0 \"Test\"\r\nEND\r\n";
+    const Files files({{"ui/jkstrings.uni", bytesOf(table)}});
+    const std::string longer(kStringLineBytes, 'x');
+    const auto out = translationAdapter()->overlong(
+        files, {}, {{key("A %s"), "Test %d"}, {key("B"), "Test \"quoted\""}, {key("C"), longer}});
+    CHECK(out.size() == 3);
+    if (out.size() != 3)
+        return;
+    CHECK(out[0].key == key("A %s") && out[0].detail.find("(d)") != std::string::npos &&
+          out[0].detail.find("(s)") != std::string::npos);
+    CHECK(out[1].key == key("B") && out[1].detail.find("written as '") != std::string::npos);
+    // Its line's 7 bytes before the string and the closing quote leave 246.
+    CHECK(out[2].key == key("C") && out[2].detail.starts_with("8 bytes past the 254 "));
+    CHECK(translationAdapter()->overlong(files, {}, {{key("B"), "Test fine"}}).empty());
+}
+
+// A font of `ranges` of characters, each glyph 2 pixels wide.
+ByteList makeFont(const std::vector<std::pair<uint16_t, uint16_t>> &ranges) {
+    ByteList out = makeHeader("SFNT", {10, 0, 4, 32, uint32_t(ranges.size())}, 40);
+    int count = 0;
+    for (const auto &[first, last] : ranges) {
+        out.insert(out.end(), {uint8_t(first), uint8_t(first >> 8), uint8_t(last), uint8_t(last >> 8)});
+        for (int c = first; c <= last; ++c, ++count) {
+            put32(out, uint32_t(count * 2));
+            put32(out, 2);
+        }
+    }
+    ByteList strip = makeHeader("BM  ", {0x46, 0, 1, 1, 0, 0, 0, 0, 8}, 128);
+    put32(strip, uint32_t(count * 2));
+    put32(strip, 2);
+    strip.resize(strip.size() + size_t(count * 2 * 2), 1);
+    out.insert(out.end(), strip.begin(), strip.end());
+    return out;
+}
+
+void testLetters() {
+    // small0 has é, med0 hasn't; the credits' fonts are their own.
+    const Files files({{"ui/sft/small0.sft", makeFont({{33, 90}, {0xe9, 0xe9}})},
+                       {"ui/sft/med0.sft", makeFont({{33, 122}})},
+                       {"ui/sft/creditlarge.sft", makeFont({{33, 34}})}});
+    TranslationFonts fonts;
+    CHECK(!translationAdapter()->letters(files, true, fonts));
+    CHECK(fonts.count("small0") && fonts.count("med0") && fonts.count("creditlarge") && fonts.count("text"));
+    if (!fonts.count("text") || !fonts.count("small0"))
+        return;
+    CHECK(fonts["small0"](0xe9) && !fonts["med0"](0xe9) && !fonts["text"](0xe9));
+    CHECK(fonts["text"]('A') && !fonts["text"]('a') && fonts["med0"]('a'));
+    // A space needs no glyph; a letter not in Windows-1252 none can have.
+    CHECK(fonts["text"](' ') && !fonts["small0"](0x142));
+    // Windows-1252's own above 0x7f: ’ is byte 0x92.
+    const Files quote({{"ui/sft/small0.sft", makeFont({{0x92, 0x92}})}});
+    CHECK(!translationAdapter()->letters(quote, true, fonts));
+    CHECK(fonts["small0"](0x2019) && !fonts["small0"](0x92));
+    // The credits' fonts aren't the others'.
+    CHECK(fonts.count("text") && fonts["text"](0x2019));
+
+    TranslationFonts none;
+    CHECK(translationAdapter()->letters(Files({}), true, none));
+    CHECK(translationAdapter()->letters(Files({{"ui/sft/small0.sft", bytesOf("SFNT")}}), true, none));
+}
+
+void writeText(const stdfs::path &file, const std::string &text) {
+    stdfs::create_directories(file.parent_path());
+    std::ofstream(file, std::ios::binary) << text;
+}
+
+std::string tableOf(const std::string &k, const std::string &english) {
+    return "MSGS 1\r\n\"" + k + "\" 0 \"" + english + "\"\r\nEND\r\n";
+}
+
+// An install: its resources' tables and a font in Res1hi.gob, two
+// episodes' tables in theirs.
+stdfs::path makeInstall(const stdfs::path &dir) {
+    writeBytes(dir / "Resource" / "Res1hi.gob",
+               makeGob({{"ui\\jkstrings.uni", bytesOf(tableOf("GUI_OK", "Test OK"))},
+                        {"ui\\credits.uni", bytesOf(tableOf("CREDITS_big_1", "Test credits"))},
+                        {"ui\\sft\\small0.sft", makeFont({{32, 126}})}}));
+    writeBytes(dir / "Resource" / "Res2.gob",
+               makeGob({{"misc\\sithstrings.uni", bytesOf(tableOf("ERR", "Test error"))}}));
+    writeBytes(dir / "Episode" / "JK1.GOB",
+               makeGob({{"misc\\cogstrings.uni", bytesOf(tableOf("01LEVEL", "Test level"))}}));
+    writeBytes(dir / "Episode" / "JK1MP.GOB",
+               makeGob({{"misc\\cogstrings.uni", bytesOf(tableOf("MP", "Test multiplayer"))}}));
+    return dir;
+}
+
+std::string read(const Archive &files, const std::string &name) {
+    ByteList bytes;
+    if (files.read(name, bytes))
+        return "(not read)";
+    return textOf(bytes);
+}
+
+void testTextFiles(const stdfs::path &tmp) {
+    const stdfs::path dir = makeInstall(tmp / "game");
+    {
+        const auto files = textFiles(dir, {});
+        CHECK(files->list() == std::vector<std::string>({"ui/jkstrings.uni", "ui/credits.uni", "misc/sithstrings.uni",
+                                                         "episode/jk1/misc/cogstrings.uni",
+                                                         "episode/jk1mp/misc/cogstrings.uni", "ui/sft/small0.sft"}));
+        CHECK(read(*files, "episode/jk1/misc/cogstrings.uni") == tableOf("01LEVEL", "Test level"));
+        CHECK(read(*files, "EPISODE\\JK1MP\\misc\\cogStrings.uni") == tableOf("MP", "Test multiplayer"));
+        CHECK(!files->has("ui/cutstrings.uni") && read(*files, "ui/cutstrings.uni") == "(not read)");
+        CHECK(translationAdapter()->text(*files).size() == 5);
+    }
+
+    // A mod's loose copies: in resource under one at C:'s top, which wins;
+    // an episode's in its folder, over its archive's.
+    const stdfs::path mod = tmp / "mod";
+    writeText(mod / "resource" / "ui" / "jkstrings.uni", tableOf("GUI_OK", "Test resource"));
+    writeText(mod / "ui" / "credits.uni", tableOf("CREDITS_big_1", "Test top"));
+    writeText(mod / "resource" / "ui" / "credits.uni", tableOf("CREDITS_big_1", "Test under"));
+    writeText(mod / "Episode" / "JK1" / "misc" / "cogstrings.uni", tableOf("01LEVEL", "Test folder"));
+    {
+        const auto files = textFiles(dir, {{mod, {}}});
+        CHECK(read(*files, "ui/jkstrings.uni") == tableOf("GUI_OK", "Test resource"));
+        CHECK(read(*files, "ui/credits.uni") == tableOf("CREDITS_big_1", "Test top"));
+        CHECK(read(*files, "episode/jk1/misc/cogstrings.uni") == tableOf("01LEVEL", "Test folder"));
+        CHECK(read(*files, "episode/jk1mp/misc/cogstrings.uni") == tableOf("MP", "Test multiplayer"));
+        // A layer's choice hides what it would take from below.
+        const auto hidden = textFiles(dir, {{mod, {"resource/ui/jkstrings.uni"}}});
+        CHECK(read(*hidden, "ui/jkstrings.uni") == tableOf("GUI_OK", "Test OK"));
+    }
+
+    // One at the top is every episode's.
+    const stdfs::path top = tmp / "top";
+    writeText(top / "misc" / "cogstrings.uni", tableOf("01LEVEL", "Test every"));
+    const auto files = textFiles(dir, {{top, {}}});
+    CHECK(files->has("misc/cogstrings.uni") && !files->has("episode/jk1/misc/cogstrings.uni"));
+    CHECK(translationAdapter()->table("misc/cogstrings.uni") == "cogstrings.tsv");
+    CHECK(translationAdapter()->table("episode/jk1mp/misc/cogstrings.uni") == "cogstrings-jk1mp.tsv");
+    CHECK(translationAdapter()->table("ui/jkstrings.uni") == "jkstrings.tsv");
+}
+
+// A pack in `folder` of these rows: file, key, English, translation.
+void writePack(const stdfs::path &folder, const std::vector<std::vector<std::string>> &rows) {
+    writeText(folder / "reluva.mod.ini", "[mod]\nid = jk.fr\nname = Test\ntype = translation\nlanguage = fr\n");
+    std::string lines;
+    for (const auto &row : rows)
+        lines += row[0] + "\t" + row[1] + "\t\t" + row[2] + "\t" + row[3] + "\n";
+    writeText(folder / "strings.tsv", "file\tkey\tcolumn\tenglish\ttranslation\n" + lines);
+}
+
+std::string fileText(const stdfs::path &path) {
+    std::ifstream in(path, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+void testTranslateFiles(const stdfs::path &tmp) {
+    const stdfs::path dir = makeInstall(tmp / "game");
+    const stdfs::path pack = tmp / "pack";
+    writePack(pack, {{"ui/jkstrings.uni", "GUI_OK", "Test OK", "Tęłť ok"},
+                     {"episode/jk1/misc/cogstrings.uni", "01LEVEL", "Test level", "Tęłť niveau"}});
+    // Its own font, by the game's name, and one the game hasn't got.
+    const ByteList font = makeFont({{32, 126}, {0xe9, 0xe9}});
+    writeBytes(pack / "ui" / "sft" / "small0.sft", font);
+    writeBytes(pack / "ui" / "sft" / "other.sft", font);
+    // A table of its own isn't the game's place: its lines are.
+    writeText(pack / "ui" / "credits.uni", tableOf("CREDITS_big_1", "Test whole"));
+    const stdfs::path folder = tmp / "translation";
+    writeText(folder / "stale.uni", "left from before");
+    stdfs::create_directories(tmp / "mod");
+    std::vector<ContentFolderLayer> layers = {{tmp / "mod", {}}};
+    std::vector<std::string> told;
+    CHECK(!translateFiles(dir, nullptr, pack, folder, layers, &told));
+    CHECK(!stdfs::exists(folder / "stale.uni") && !told.empty());
+    // At C:'s top, where the game looks first; the episode's in its folder.
+    CHECK(fileText(folder / "ui" / "jkstrings.uni") == tableOf("GUI_OK", "T??? ok"));
+    CHECK(fileText(folder / "episode" / "jk1" / "misc" / "cogstrings.uni") == tableOf("01LEVEL", "T??? niveau"));
+    CHECK(!stdfs::exists(folder / "ui" / "credits.uni") && !stdfs::exists(folder / "episode" / "jk1mp"));
+    CHECK(fileText(folder / "ui" / "sft" / "small0.sft") == textOf(font));
+    CHECK(!stdfs::exists(folder / "ui" / "sft" / "other.sft"));
+    CHECK(layers.size() == 2 && layers.back().folder == folder);
+    if (layers.size() == 2) {
+        const auto files = textFiles(dir, layers);
+        CHECK(read(*files, "ui/jkstrings.uni") == tableOf("GUI_OK", "T??? ok"));
+    }
+
+    // Its English as its translation: nothing written, no layer.
+    const stdfs::path same = tmp / "same";
+    writePack(same, {{"ui/jkstrings.uni", "GUI_OK", "Test OK", "Test OK"}});
+    std::vector<ContentFolderLayer> plain;
+    CHECK(!translateFiles(dir, nullptr, same, tmp / "same-files", plain, nullptr));
+    CHECK(plain.empty() && stdfs::is_empty(tmp / "same-files"));
+    // No translation: nothing done.
+    CHECK(!translateFiles(dir, nullptr, "", tmp / "none", plain, nullptr));
+    CHECK(plain.empty() && !stdfs::exists(tmp / "none"));
+}
+
+} // namespace
+
+static const reluva::test::Suite kSuite("sith.unit.translation",
+                                        {
+                                            {"text", [](const stdfs::path &) { testText(); }},
+                                            {"fill", [](const stdfs::path &) { testFill(); }},
+                                            {"overlong", [](const stdfs::path &) { testOverlong(); }},
+                                            {"letters", [](const stdfs::path &) { testLetters(); }},
+                                            {"text files", testTextFiles},
+                                            {"translate files", testTranslateFiles},
+                                        });

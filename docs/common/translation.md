@@ -39,7 +39,9 @@ every engine's, each engine saying where its game's text is
 ([For every engine](#for-every-engine)). And Then There Were None's
 text since T9 ([below](#and-then-there-were-none)), Star Trek
 Generations' since T10 ([below](#star-trek-generations)), Clue's since
-T11 ([below](#clue)), The Fallen's since T12 ([below](#the-fallen)).
+T11 ([below](#clue)), The Fallen's since T12 ([below](#the-fallen)),
+Jedi Knight's and Mysteries of the Sith's since T19
+([below](#jedi-knight-and-mysteries-of-the-sith)).
 Every other game
 still says it can't show a translation, and a profile that chooses one
 doesn't start. Since T16 a pack's spoken lines can be shown over a
@@ -462,6 +464,76 @@ At the start a profile's pack is written into its save folder's
 none), only the files it changes, and that folder is read over the
 game's and its mods'. Not translated: the pictures with words in them
 (the game menu's buttons), the videos and the speech.
+
+### Jedi Knight and Mysteries of the Sith
+
+Both games' own programs draw their text, in Reluva's x86 emulator
+(`sith host`); it is in string tables (`.uni`,
+[uni.md](../engines/sith/games/jk/formats/uni.md)) that the program reads as
+files, through the drive C the emulator gives it. A pack's lines are
+written into copies of those tables, laid over C: where the program
+looks first (`sith/translation.h`):
+
+| Text | Table | Key | Pack's table | Font |
+|---|---|---|---|---|
+| Menus, messages, the HUD, multiplayer | `ui\jkstrings.uni` (JK 787, MotS 1,102 strings) | the string's key | `jkstrings.tsv` | `text` |
+| The cut scenes' subtitles (JK only) | `ui\cutstrings.uni`, 187 keys, 123 with text | `CUT_n` | `cutstrings.tsv` | `subtitlefont` |
+| The credits | `ui\credits.uni` (JK 322 with text, MotS 270) | `CREDITS_…` | `credits.tsv` | `creditlarge` where the key holds *big*, else `creditsmall` |
+| The engine's own messages | `misc\sithstrings.uni` (JK 25, MotS 26) | the key | `sithstrings.tsv` | `text` |
+| A level's lines, objectives, goals; MotS's subtitles for its voices | each episode's `misc\cogstrings.uni` (JK1 140, JK1CTF 49, JK1MP 6; JKM 734, each other MotS episode 37) | the key | `cogstrings-<episode>.tsv` | `text` |
+
+A string is read as the game's reader (0x4359b0) reads its line: lines
+before `MSGS` and after `END` aren't strings, nor a blank line or one
+whose first letter is `#`; the key is between the line's first two
+quotes, then a number, then the string between the next two. A key
+twice in a table (MotS's `GUI_JEDIONLY_HINT`) is told apart by its
+place (`GUI_JEDIONLY_HINT #2`). An empty string or one without quotes
+(one in JK's credits) isn't a line. A `COG_` string starting with `|`
+is a cut scene's line MotS shows even without full subtitles, the `|`
+left out (0x424871): its English is the rest, and the `|` is written
+back before its translation.
+
+A translated string is written in its line in Windows-1252, from its
+opening quote; what followed its closing quote, a comment, is dropped.
+The game can't show a `"` in a string, nor a line break: a quote is
+written as `'`, a break as a space. The reader reads a line in pieces
+of at most 254 bytes (0x435b77): a string that would take its line past
+that is cut there, and is *too long* to the check. A string with
+`printf` arguments (`%s`, `%d`) keeps them in the English's order; a
+translation that doesn't is shown in English, as the game would read
+the wrong argument, and the check names it.
+
+Where the program looks for a table, measured (`sith host -files`): a
+resource's at `C:\ui\…`, then `C:\resource\ui\…`, then the CD, then its
+`Resource` archives; an episode's at `C:\misc\cogStrings.uni`, then
+`C:\episode\<episode>\misc\…`, then the episode's archive. So the
+translated tables are written at C:'s top: the resources' at `ui\` and
+`misc\`, an episode's in `episode\<episode>\misc\`. A mod's loose
+`misc\cogstrings.uni` at the top is every episode's, and then the pack
+translates that one, as `cogstrings.tsv`.
+
+The fonts (`.sft`, [sft.md](../engines/sith/games/jk/formats/sft.md)) are
+bitmaps of byte codes. A letter is drawn if its Windows-1252 byte has a
+glyph; a space is never drawn from one (0x4346fb). `text` is the
+letters every text font of `ui\sft\` has (`small0`, `small1`, `med0`
+to `med2`, `large0` to `large2`, `flfont0` to `flfont2`, `fltitle`, the
+`msgfont`s, `subtitlefont`): ASCII but `{ | } ~` (the large fonts
+lack them), and 43 of Latin-1's, `¡ ¿ À Á Â Ã Ä
+Ç È Ê Í Ñ Ò Ô Õ Ö Ú Ü ß` and the small letters `à` to `ü` but `ð ý þ
+ÿ ø å æ`, as the check lists them. They lack `É Ë Î Ì Ï Ó Ù Û Œ`, the
+curly quotes and `€`, which the game shows as nothing. The games' own
+English has one such letter: `~`, the grave key's name (`DIK_GRAVE`),
+which the large fonts lack. A pack's
+`ui\sft\<font>.sft` takes the game's place, and the check counts its
+letters. Reluva builds no letters for these games: the program draws
+them, not Reluva.
+
+At the start a profile's pack is written into its save folder's
+`.reluva-cache/translation` (the temporary folder's where there is
+none), only the tables it changes, and that folder is laid over C:
+above the mods. Not translated: the pictures with words in them (the
+menus' titles), the cut scenes' sound, the levels' voices without a
+string.
 
 ### A translation pack
 
@@ -1154,7 +1226,8 @@ The rounds, each tested with synthetic data, then the real game:
     machine transcribed), as an English subtitles pack (`en`): its
     check says which sounds it covers. The first game the audit finds
     the best fit.
-19. **T19, the text their own programs draw**: Jedi Knight's, Mysteries
+19. **T19, the text their own programs draw** (Jedi Knight's and Mysteries
+    of the Sith's done: [above](#jedi-knight-and-mysteries-of-the-sith), and below): Jedi Knight's, Mysteries
     of the Sith's and Elite Force's strings and their fonts, as the
     second phase's games were, where the audit finds the program reads
     them from files Reluva can lay a pack's over.
@@ -1323,6 +1396,41 @@ Harbinger's crew calls, next by the audit), which need their engines to
 name their sounds; a span's times in the file's time rather than the
 game's (Clue plays its sounds 65/64 fast, so a span 1.5 % early).
 
+**T19, the text their own programs draw: Jedi Knight and Mysteries of
+the Sith** (2026-12-25): their string tables and fonts, as
+[above](#jedi-knight-and-mysteries-of-the-sith), with 6 cases of
+`sith.unit.translation` on tables, fonts and archives made in the test
+(test words only). With the real games (the US retail releases):
+
+- **Exported**: Jedi Knight 1,452 lines in 7 tables (`jkstrings` 787,
+  `cutstrings` 123, `credits` 322, `sithstrings` 25, the episodes' 140,
+  49 and 6); Mysteries of the Sith 2,243 in 7 (`jkstrings` 1,102 with
+  `GUI_JEDIONLY_HINT #2`, `credits` 270, `sithstrings` 26, the
+  episodes' 734 and three of 37). Held up as its own translation, each
+  game's English has no problem but the one `~` its large fonts lack.
+- **A made-up pack**: every line shown (*1452 of the game's 1452
+  lines*, *2243 of 2243*); the lines too long for their line, by
+  design, 7 in Jedi Knight's first episode and one in Mysteries of the
+  Sith's `jkstrings`.
+- **Played** (`sith host -translation`): the program reads the
+  written tables at `C:\ui\jkstrings.uni`, `C:\misc\sithStrings.uni`,
+  `C:\ui\credits.uni` and `C:\episode\jkm\misc\cogStrings.uni`, as
+  measured; its menus and a level's loading screen show the made-up
+  text, the letters its fonts have drawn (`á ë Ñ`) and the others as
+  `?`. Jedi Knight played on into Nar Shaddaa with it.
+- **The game-files steps** (`translation`, `translation-play`, each
+  game's): the New Player screen with the made-up pack differs from the
+  game's own; with the English as its translation it is the game's,
+  byte for byte, as without a pack.
+
+The shared made-up translation keeps a printf conversion (`%s`, `%-3d`,
+`%%`, Windows' `%S`) as it is: accented, every line of the games' with
+one was refused. The other games' translation steps, rerun with it,
+are unchanged.
+
+Not done in T19 for these games: the pictures with words in them, and
+the voices' sound.
+
 ### Decisions
 
 | Date | Decision | Why |
@@ -1385,6 +1493,11 @@ game's (Clue plays its sounds 65/64 fast, so a span 1.5 % early).
 | 2026-12-25 | Clue's six turn lines left out of the subtitles | The ticker shows *..., it is your turn.* as it's said, in the pack's language too: shown twice otherwise |
 | 2026-12-25 | An English pack of the subtitles alone (`-spoken-only`) | An English pack has nothing to do with the game's text; its tables would only be the English again |
 | 2026-12-25 | Made-up lines for sounds with no words are the sound's name | Never anyone's words: no listening, no transcribing, as the plan holds |
+| 2026-12-25 | Jedi Knight's and Mysteries of the Sith's tables written at C:'s top | The program asks for a loose table there before its `resource` folder, its CD and its archives (measured): a copy there is found first, the archives and mods below unchanged |
+| 2026-12-25 | A Sith string's comment dropped when it's translated | Never shown, and the line the game reads is at most 254 bytes: its room is the translation's |
+| 2026-12-25 | A Sith translation with other printf arguments shown in English | The game fills them in itself; a `%s` it hasn't got reads what isn't there |
+| 2026-12-25 | MotS's leading `\|` kept out of the English and written back | It is the game's mark for a line always shown, not text: a translation without it would show only with full subtitles |
+| 2026-12-25 | The made-up translation keeps printf conversions | Accented, a conversion is another one, so every line with one would be refused, and the made-up pack would show none of them |
 
 ## Sources and checks
 

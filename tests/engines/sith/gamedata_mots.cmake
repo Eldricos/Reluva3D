@@ -39,6 +39,13 @@
 #            against, the game run as it starts reading the mod's copy,
 #            safe mode seeing what no profile does, the install and mods
 #            unchanged (sith content-check)
+#   translation  the game's text exported for a translation pack, its
+#            tables' checksums, exported again and checked, and its English
+#            held up as its own translation (translation-export, -check)
+#   translation-play  a made-up pack, and the game run to New Player with
+#            no pack, with it and with the English as its translation: the
+#            made-up screen not the game's, the English's the game's
+#            (sith host -translation -png)
 # As for Jedi Knight, the host steps record only what a run decides
 # itself, the clicks at set seconds (gamedata_host.cmake).
 #
@@ -109,6 +116,9 @@ elseif(STEP MATCHES "^wide")
     endif()
     record_wide(${STEP} ${width} 50 "s1l1_rebelbase\\.jkl" ${drawing} -skim
         -keys "4:esc,10:m,10.3:a,10.6:r,10.9:a,12:enter,16:click318x217,20:click295x108")
+elseif(STEP MATCHES "^translation")
+    # At New Player, its title and buttons the tables' text.
+    record_translation(9 -keys "4:esc")
 else()
     message(FATAL_ERROR "Unknown step ${STEP}")
 endif()

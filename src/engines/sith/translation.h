@@ -1,0 +1,54 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+// Jedi Knight's and Mysteries of the Sith's text for a translation pack
+// (T19): their .uni string tables by file and key, written into copies
+// the game reads as loose files over its archives. See
+// docs/common/translation.md#jedi-knight-and-mysteries-of-the-sith.
+
+#include "common/archive.h"
+#include "common/content_folder_layer.h"
+#include "common/translation_files.h"
+
+#include <filesystem>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace reluva {
+class ContentSession;
+}
+
+namespace reluva::sith {
+
+/** The most bytes of a table's line the game reads; the rest of it is dropped (0x435b77). */
+inline constexpr size_t kStringLineBytes = 254;
+
+/** What the sith engine knows of the games' text, for a translation. */
+std::shared_ptr<const TranslationAdapter> translationAdapter();
+
+/**
+ * The string tables and fonts of the game in `install`, `layers` over it
+ * (the lowest first), each as the game finds it: a loose file at drive C's
+ * top, then in `resource`, then in the archives of `Resource`. An
+ * episode's table is named `episode/<episode>/misc/cogstrings.uni`, the
+ * episode's archive's name without its extension, and found in the
+ * episode's folder, then its archive; a loose `misc/cogstrings.uni` at
+ * the top is every episode's, and named so instead.
+ */
+std::unique_ptr<Archive> textFiles(const std::filesystem::path &install, const std::vector<ContentFolderLayer> &layers);
+
+/**
+ * The session's translation, or else the pack in `packFolder` (where not
+ * empty), over the game in `install` with `layers`: the tables it changes
+ * written into `folder` (emptied first) as the game finds them first, and
+ * that folder added on top of `layers`. Without a translation nothing is
+ * done; what it shows, and what it can't, is told in `log`.
+ */
+Error translateFiles(const std::filesystem::path &install, const ContentSession *session,
+                     const std::filesystem::path &packFolder, const std::filesystem::path &folder,
+                     std::vector<ContentFolderLayer> &layers, std::vector<std::string> *log = nullptr);
+
+} // namespace reluva::sith

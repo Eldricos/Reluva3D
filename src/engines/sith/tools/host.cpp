@@ -21,6 +21,7 @@
 #include "emulation/x86/dplay.h"
 #include "emulation/x86/win32.h"
 #include "engines/sith/folders.h"
+#include "engines/sith/translation.h"
 #include "engines/sith/games.h"
 #include "engines/sith/host/game_process.h"
 #include "engines/sith/render/scene_gpu.h"
@@ -111,7 +112,7 @@ int cmdHost(int argc, char **argv) {
             "usage: reluva-tool sith host <install> [-seconds N] [-args \"...\"] [-png file] "
             "[-files] [-calls] [-d3d] [-net] [-join address] [-keys \"s:key,...\"] [-skim] [-cheat word] "
             "[-pad \"s:control=value,...\"] [-close seconds] [-frames N folder] [-peek address] [-wav file] "
-            "[-write folder] [-gpu folder] [-gpuplay folder] [-gpuscale N] [-gpuaa N] [-fps N] [-everyframe] [-wide width]\n");
+            "[-write folder] [-translation pack] [-gpu folder] [-gpuplay folder] [-gpuscale N] [-gpuaa N] [-fps N] [-everyframe] [-wide width]\n");
         return 2;
     }
     const std::filesystem::path install = argv[2];
@@ -133,6 +134,7 @@ int cmdHost(int argc, char **argv) {
     double framesEvery = 0;
     std::filesystem::path framesFolder;
     std::filesystem::path writable = std::filesystem::temp_directory_path() / "reluva-sith-host";
+    std::filesystem::path pack; // a translation pack's folder, its tables read over the game's
     std::filesystem::path gpuFolder;
     bool gpuPlay = false;
     int gpuScale = 1;           // the GPU's picture this many times the game's
@@ -176,6 +178,8 @@ int cmdHost(int argc, char **argv) {
             peeks.push_back(uint32_t(std::strtoul(argv[++i], nullptr, 16)));
         else if (a == "-write" && i + 1 < argc)
             writable = argv[++i];
+        else if (a == "-translation" && i + 1 < argc)
+            pack = argv[++i];
         else if (a == "-gpu" && i + 1 < argc)
             gpuFolder = argv[++i];
         else if (a == "-gpuplay" && i + 1 < argc)
@@ -195,7 +199,19 @@ int cmdHost(int argc, char **argv) {
         std::fprintf(stderr, "no JK.EXE or JKM.EXE in %s\n", install.string().c_str());
         return 1;
     }
-    const sith::GameFolders folders = sith::findFolders(install, {});
+    sith::GameFolders folders = sith::findFolders(install, {});
+    if (!pack.empty()) {
+        // Where the launcher's are kept: C:'s writable copy, under a name
+        // the game doesn't see.
+        std::vector<std::string> told;
+        if (Error err = sith::translateFiles(install, nullptr, pack, writable / ".reluva-cache" / "translation",
+                                             folders.layers, &told)) {
+            std::printf("%s\n", err.message.c_str());
+            return 1;
+        }
+        for (const std::string &line : told)
+            std::printf("translation: %s\n", line.c_str());
+    }
     sith::GameProcess game(folders, writable, args);
     x86::Cpu &cpu = game.cpu();
     x86::Win32Process &process = game.process();
@@ -801,7 +817,7 @@ const Commands kCommands(
         {"host",
          "<install> [-seconds N] [-args \"...\"] [-png file] [-files] [-calls] [-d3d] [-net] [-join address] [-keys "
          "\"s:key,...\"] [-skim] [-cheat word] [-pad \"s:control=value,...\"] [-close seconds] [-frames N folder] "
-         "[-peek address] [-wav file] [-write folder] [-gpu folder] [-gpuplay folder] [-gpuscale N] [-gpuaa N] [-fps N] [-everyframe] [-wide width]",
+         "[-peek address] [-wav file] [-write folder] [-translation pack] [-gpu folder] [-gpuplay folder] [-gpuscale N] [-gpuaa N] [-fps N] [-everyframe] [-wide width]",
          "run the retail JK.EXE or JKM.EXE in the x86 emulator: how far it gets", cmdHost},
         {"disasm", "<program> <address> [count]", "the program's instructions from an address (hexadecimal) on",
          cmdDisasm},

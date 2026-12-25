@@ -259,6 +259,23 @@ TranslationCheck checkTranslation(const std::vector<TranslationLine> &pack, cons
     return check;
 }
 
+namespace {
+
+// How long the printf conversion at `at` is ("%s", "%-3d", "%%"); 0 where
+// there's none. %S and %C are Windows' for wide text.
+size_t printfConversion(std::string_view s, size_t at) {
+    if (s[at] != '%' || at + 1 >= s.size())
+        return 0;
+    if (s[at + 1] == '%')
+        return 2;
+    size_t i = at + 1;
+    while (i < s.size() && std::string_view("-+ #0123456789.lh").find(s[i]) != std::string_view::npos)
+        ++i;
+    return i < s.size() && std::string_view("diouxXcsfeEgGpSC").find(s[i]) != std::string_view::npos ? i - at + 1 : 0;
+}
+
+} // namespace
+
 std::string madeUpTranslation(std::string_view english) {
     // a-z, then A-Z: Latin-1's and Latin Extended-A's, each of the kinds
     // T6 draws (the font's own, composed, Arial's) among them.
@@ -269,6 +286,13 @@ std::string madeUpTranslation(std::string_view english) {
     std::string out = "[";
     size_t letters = 0;
     for (size_t i = 0; i < english.size();) {
+        // A printf conversion stays as it is: a game fills its own in, and
+        // one it can't read would read what isn't there.
+        if (const size_t kept = printfConversion(english, i)) {
+            out.append(english.substr(i, kept));
+            i += kept;
+            continue;
+        }
         const size_t from = i;
         const uint32_t c = text::nextUtf8(english, i);
         letters++;

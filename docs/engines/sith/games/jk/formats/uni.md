@@ -66,6 +66,24 @@ quotes) and `0x42f1a0` (up to a space or tab).
   *(from the code)*.
 - **A key twice** gives "The key '%s' is in the string table '%s' more
   than once." for a debugger *(from the code)*.
+- **A line is read in pieces of 254 bytes** at most: the reader asks for
+  a line with a size of `0xff` (`0x435b77`), so a longer line's first
+  254 bytes are the entry, and the rest is read as lines of its own, in
+  64-byte pieces, none of them an entry *(from the code)*. The game's
+  own lines all fit: its English held up as its own translation has none
+  too long.
+
+### Where a table is found
+
+Measured with `reluva-tool sith host -files`, in both games: a table of
+the resources (`ui\jkstrings.uni`, `ui\credits.uni`,
+`ui\cutstrings.uni`, `misc\sithstrings.uni`) is asked for at
+`C:\ui\…` or `C:\misc\…` first, then under `C:\resource\`, then on
+the CD, then in the `Resource` archives. An episode's is asked for at
+`C:\misc\cogStrings.uni` first, then at
+`C:\episode\<episode>\misc\cogStrings.uni`, then in the episode's
+archive: a loose one at the top is every episode's. Names are matched
+in any case.
 
 ### The credits
 
@@ -108,7 +126,9 @@ In `JK.EXE`: `0x421c40` to `0x421dae`.
 `\n` kept as written, as the game reads it. The data viewer's
 Strings page lists them. `reluva-tool sith strings <install>
 <file.uni>` prints one table, and `reluva-tool sith formats <install>`
-reads them all.
+reads them all. A translation pack's strings are written into copies
+of the tables, at C:'s top
+([translation.md](../../../../../common/translation.md#jedi-knight-and-mysteries-of-the-sith)).
 
 ## Sources and checks
 

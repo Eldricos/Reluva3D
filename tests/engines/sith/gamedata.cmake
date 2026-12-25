@@ -38,6 +38,13 @@
 #            against, the game run as it starts reading the mod's copy,
 #            safe mode seeing what no profile does, the install and mods
 #            unchanged (sith content-check)
+#   translation  the game's text exported for a translation pack, its
+#            tables' checksums, exported again and checked, and its English
+#            held up as its own translation (translation-export, -check)
+#   translation-play  a made-up pack, and the game run to New Player with
+#            no pack, with it and with the English as its translation: the
+#            made-up screen not the game's, the English's the game's
+#            (sith host -translation -png)
 # The game runs on the machine's clock, so the host steps record only what
 # a run decides itself, cut off at a point it reaches on any machine fast
 # enough to play the game: the clicks come at set seconds.
@@ -99,6 +106,9 @@ elseif(STEP STREQUAL "wide219")
     record_wide(wide219 1120 45 "01narshadda\\.jkl" -d3d -skim -keys "${new_game}")
 elseif(STEP STREQUAL "widesw")
     record_wide(widesw 854 45 "01narshadda\\.jkl" -skim -keys "${new_game}")
+elseif(STEP MATCHES "^translation")
+    # At New Player, its title and buttons the tables' text.
+    record_translation(14 -keys "4:esc")
 else()
     message(FATAL_ERROR "Unknown step ${STEP}")
 endif()

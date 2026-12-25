@@ -55,6 +55,8 @@ the game, one step each:
 | `wide219` | The same at 21:9, 1120 by 480 (`-wide 1120`) |
 | `widesw` | The same at 16:9 drawn by the game's own renderer in 8-bit colour; the three above through Direct3D (`-d3d`) |
 | `content` | Mod profiles over the install (`sith content-check`): the files the game's Windows finds on C: with none, an empty profile and a test mod, against none; the mod's copy of a file the game reads from its archives, its patch to `JK.EXE` applied as it loads and its script; a rival's file taken back from the release; the game run for 30 seconds as it starts, reading the mod's copy; safe mode as no profile; the install and mods unchanged |
+| `translation` | The game's text exported for a pack (`translation-export -language fr`): its tables' checksums; exported again into the same pack; checked, and its English held up as its own translation: 0 problems |
+| `translation-play` | A made-up pack's export and check (its letters the fonts lack, its lines too long), and the game run to New Player three times (`sith host -translation -png`): with no pack, the made-up pack and the English as its translation; the made-up screen must differ from the game's, the English's must be the game's |
 
 The game runs on the machine's clock, not an instruction clock, so the
 hosted steps keep only what the run decides itself, up to a point any
@@ -197,3 +199,4 @@ graphics card:
 | November 2026 | US retail | Linux | The data viewer's pages drawn with `reluva-tool sith page` on the install, and looked over: pictures, materials, colormaps, fonts and strings |
 | November 2026 | US retail | Linux | `reluva-tool sith formats` on the install: all 146 pictures, 21 colormaps, 1,983 materials, 27 fonts and 7 string tables read |
 | November 2026 | US retail | Linux | `reluva-tool sith folders` on the install, with copies of both CDs beside it: recognised as the US release, both CDs found. `reluva-tool import` from the copy of CD 1 with CD 2 added: recognised as the US release, both CDs found in it |
+| December 2026 | US retail | Linux | The `translation` and `translation-play` steps made and passed (T19): 1,452 lines in 7 tables; its English as its own translation with one problem, the `~` its large fonts lack; the New Player screen with a made-up pack not the game's, with the English the game's |
