@@ -15,6 +15,7 @@
 #include "engines/strata/game/things.h"
 #include "engines/strata/project.h"
 #include "engines/strata/starter/demo.h"
+#include "engines/strata/tools/render_args.h"
 #include "engines/strata/world/specials.h"
 
 #include "tests/support/test.h"
@@ -1787,6 +1788,37 @@ void testPasteLook(const std::filesystem::path &) {
     CHECK(s.floorZ == 16 && s.ceilZ == 160 && s.tag == 4 && s.ceilTex != kNone);
 }
 
+// reluva-tool strata render's place and size: read in full, or refused, which the command answers with its
+// usage rather than drawing from a place no map has or into a frame it can't make.
+void testRenderArguments(const std::filesystem::path &) {
+    RenderArguments a;
+    CHECK(readRenderArguments({}, a) && !a.from && a.width == 640 && a.height == 400);
+    CHECK(readRenderArguments({"10", "-20", "41", "90", "0.25", "320", "200"}, a));
+    CHECK(a.from && a.from->pos == (Vec2{10, -20}) && a.from->z == 41 && a.from->pitch == 0.25f);
+    CHECK(a.width == 320 && a.height == 200);
+    const std::vector<std::vector<std::string>> refused = {
+        {"1", "2", "3"},
+        {"0", "0", "41", "0", "0", "640"},
+        {"0", "0", "41", "0", "0", "-5", "10"},
+        {"0", "0", "41", "0", "0", "0", "10"},
+        {"0", "0", "41", "0", "0", "640", "99999"},
+        {"0", "0", "41", "0", "0", "64.5", "40"},
+        {"inf", "0", "41", "0", "0"},
+        {"nan", "0", "41", "0", "0"},
+        {"1e30", "0", "41", "0", "0"},
+        {"0", "0", "41", "1e30", "0"},
+        {"0", "0", "41", "0", "2"},
+        {"0", "0", "41x", "0", "0"},
+        {"0", "", "41", "0", "0"},
+    };
+    for (const std::vector<std::string> &args : refused) {
+        RenderArguments b;
+        b.width = 7;
+        if (readRenderArguments(args, b) || b.width != 7)
+            test::fail("render took " + std::to_string(args.size()) + " arguments it should refuse, " + args[0]);
+    }
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -1831,4 +1863,5 @@ static const reluva::test::Suite
                {"paste killed", [](const std::filesystem::path &tmp) { testPasteKilled(tmp); }},
                {"paste killed tags", [](const std::filesystem::path &tmp) { testPasteKilledTags(tmp); }},
                {"paste the look", [](const std::filesystem::path &tmp) { testPasteLook(tmp); }},
+               {"render arguments", [](const std::filesystem::path &tmp) { testRenderArguments(tmp); }},
            });

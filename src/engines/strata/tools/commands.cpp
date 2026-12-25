@@ -15,10 +15,12 @@
 #include "engines/strata/content/textures.h"
 #include "engines/strata/editor/checks.h"
 #include "engines/strata/game/things.h"
+#include "engines/strata/game/world_rules.h"
 #include "engines/strata/formats/map_file.h"
 #include "engines/strata/project.h"
 #include "engines/strata/render/renderer.h"
 #include "engines/strata/starter/demo.h"
+#include "engines/strata/tools/render_args.h"
 #include "image/image.h"
 
 #include <algorithm>
@@ -101,9 +103,12 @@ int cmdNew(int argc, char **argv) {
 
 // render <project|demo> <map> <out.png> [x y z angle pitch] [w h]: the map seen from there.
 int cmdRender(int argc, char **argv) {
-    if (argc < 5) {
-        std::fprintf(stderr, "usage: reluva-tool strata render <project folder|demo> <map> <out.png> "
-                             "[x y z angle pitch [width height]]\n");
+    RenderArguments args;
+    if (argc < 5 || !readRenderArguments(std::vector<std::string>(argv + 5, argv + argc), args)) {
+        std::fprintf(stderr,
+                     "usage: reluva-tool strata render <project folder|demo> <map> <out.png> "
+                     "[x y z angle pitch [width height]], pitch from -1 to 1, the size from 1 to %d\n",
+                     kMaxRenderSize);
         return 2;
     }
     Palette palette;
@@ -112,29 +117,21 @@ int cmdRender(int argc, char **argv) {
     if (!loadNamedMap(argv[2], argv[3], textures, level))
         return 1;
     Camera cam;
-    for (const Thing &t : level.things)
-        if (t.type == "player1") {
-            cam.pos = t.pos;
-            cam.angle = radians(t.angle);
-        }
+    if (args.from) {
+        cam = *args.from;
+    } else {
+        for (const Thing &t : level.things)
+            if (t.type == "player1") {
+                cam.pos = t.pos;
+                cam.angle = radians(t.angle);
+            }
+    }
     cam.sector = level.sectorAt(cam.pos);
-    if (cam.sector != kNone)
-        cam.z = level.sectors[size_t(cam.sector)].floorZ + 41;
-    if (argc >= 10) {
-        cam.pos = {float(std::atof(argv[5])), float(std::atof(argv[6]))};
-        cam.z = float(std::atof(argv[7]));
-        cam.angle = radians(float(std::atof(argv[8])));
-        cam.pitch = float(std::atof(argv[9]));
-    }
-    int width = 640;
-    int height = 400;
-    if (argc >= 12) {
-        width = std::atoi(argv[10]);
-        height = std::atoi(argv[11]);
-    }
+    if (!args.from && cam.sector != kNone)
+        cam.z = level.sectors[size_t(cam.sector)].floorZ + rules::kViewHeight;
     Renderer renderer(palette, textures);
     Frame frame;
-    frame.create(width, height);
+    frame.create(args.width, args.height);
     renderer.render(level, cam, {}, 0, frame);
     return writePng(palette, frame, argv[4]) ? 0 : 1;
 }

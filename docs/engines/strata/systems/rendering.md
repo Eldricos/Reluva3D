@@ -125,7 +125,11 @@ ticked; `Renderer::render` draws the planes at the
 heights it's given, and at the level's own when none are given (the
 editor's 3D view, `reluva-tool strata render`) or not one for each
 sector.
-`reluva-tool strata render` draws a map's view to a PNG.
+`reluva-tool strata render` draws a map's view to a PNG: from its player
+start, at eye height, or from `x y z angle pitch` given (the angle in
+degrees, the pitch from -1 to 1), 640 by 400 or a `width height` from 1
+to 8192. Anything else, a number not finite or a place no map could
+reach, gets its usage and no picture.
 
 ## Sources and checks
 
