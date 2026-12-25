@@ -29,6 +29,15 @@ reluva_add_engine(paganitzu
         part1/rules.cpp
         part1/saved_game.cpp
         part1/stage.cpp
+        part2/creatures.cpp
+        part2/dream.cpp
+        part2/ending.cpp
+        part2/hint_scene.cpp
+        part2/middle_scene.cpp
+        part2/room_events.cpp
+        part2/rules.cpp
+        part2/saved_game.cpp
+        part2/stage.cpp
         parts.cpp
         render/artwork.cpp
         render/basic_draw.cpp
@@ -74,12 +83,13 @@ reluva_add_engine_tests(paganitzu
         ${tests}/unit/pictures.cpp
         ${tests}/unit/play.cpp
         ${tests}/unit/part1_rules.cpp
+        ${tests}/unit/part2_rules.cpp
         ${tests}/unit/saved_games.cpp
         ${tests}/unit/texts.cpp
         ${tests}/unit/title.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.pictures unit.part1_rules unit.play unit.saved_games
+        unit.detection unit.pictures unit.part1_rules unit.part2_rules unit.play unit.saved_games
         unit.texts unit.title engine)
 
 # Its engine tests with the games' own files (tests/engines/paganitzu/gamedata.cmake),
@@ -87,7 +97,7 @@ reluva_add_engine_tests(paganitzu
 # See docs/DEVELOPMENT.md (Engine tests).
 foreach(part 1 2 3)
     set(steps release files screens sounds)
-    if(part EQUAL 1)
+    if(part LESS 3)
         list(APPEND steps rooms whole run)
     endif()
     reluva_add_gamedata_test(paganitzu

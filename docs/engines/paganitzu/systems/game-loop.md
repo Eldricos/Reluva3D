@@ -1,13 +1,14 @@
 # Paganitzu: a room, from its start to its end
 
-> **Status:** partial · **Code:** `src/engines/paganitzu/part1/rules.cpp`, `src/engines/paganitzu/ui/game.cpp` · **Checked against:** the original running · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/paganitzu/game/part_rules.cpp`, `src/engines/paganitzu/ui/game.cpp`, `src/engines/paganitzu/ui/part_stage.cpp` · **Checked against:** the original running · **Confidence:** confirmed unless marked
 
 ## Overview
 
 A room starts, runs in steps of about a ninth of a second, and ends as Al
 leaves it, dies or is given up. The puzzles rest on what moves when, so the
-order below matters as much as the rules do. Addresses are in Part 1's
-`paga1.002`, 1.01; the numbers of things are those of the
+order below matters as much as the rules do. Parts 1 and 2 go alike, but for
+[what's told of Part 2](#part-2s-differences). Addresses are in Part 1's
+`paga1.002`, 1.01, if not said otherwise; the numbers of things are those of the
 [rooms](../formats/rooms.md#part-1s-things).
 
 ## How it works
@@ -99,17 +100,39 @@ sparkling, the wig falling off ([Al](al.md#the-wig)) and the drops where
 spikes have caught Al. **No creature moves at random:** the same keys at the
 same halves give the same room.
 
+### Part 2's differences
+
+In `paga2.002`: a room starts at `0000:0756`, a pass at `0000:1128`.
+
+- **As a room starts,** no creature moves before Al is there.
+- **Al's cell** holds 67 for a whole pass: nothing else marks his steps.
+- **Amulets** come before the creatures in each half: the one that lies blinks
+  or goes off ([Al](al.md#part-2s-amulets)).
+- **Lava** flows once a pass, early in the second half (`0000:125c`), however
+  fast the PC is, and stands still once Al's dead.
+- **After Al's death** the creatures go on as in Part 1, at the same pace, and
+  so do the room's events. He turns to ash first, which takes 1.7 seconds
+  (`0000:3675`).
+- **After room 10** comes a [scene](ending.md#part-2s-middle-scene): the game
+  writes `-KSMID` with the room, the score and the lives, and starts the title's
+  program, which starts the game again. So the codes in use end there.
+- **After room 20** the [ending](ending.md#part-2s) follows, as in Part 1.
+- **What is random:** the gems' sparkling, and what only shows. Nothing that
+  changes a room.
+
 ## In Reluva
 
-`Rules` (`game/`) has the rules, half step by half step, and knows nothing of
-time or the screen. It tells a `Show` what happens as it does: `Stage`
-(`part1/stage.cpp`) draws and plays it. `Game` (`ui/game.cpp`) runs the passes,
-waits between the halves and reads the keys.
+`PartRules` (`game/`), with each part's `Rules` (`part1/`, `part2/`), has the
+rules, half step by half step, and knows nothing of time or the screen. It tells
+a `Show` what happens as it does: each part's `Stage`, on `PartStage`
+(`ui/part_stage.cpp`), draws and plays it. `Game` (`ui/game.cpp`) runs the
+passes, waits between the halves and reads the keys.
 
 - **A half** ends 2 ticks after the tick it began in, by the system's clock,
   however long its drawing took, as the original's does.
-- **Water** moves 8 times in a second half. On DOSBox the original's moves as
-  often as the cycles allow.
+- **Part 1's water** moves 8 times in a second half. On DOSBox the original's
+  moves as often as the cycles allow. Part 2's lava flows once, as the
+  original's.
 - **What the original does as fast as the PC manages** has a pace of its own
   here, close to the original's on DOSBox at 8,000 cycles, by a film of its
   screen:
@@ -121,17 +144,19 @@ waits between the halves and reads the keys.
 | A box opening | 4 ms a step |
 | Points being counted | 6 ms for each 35, or each 1 |
 | Al carried up by a spear | 7 ms a cell |
-| Room 15's water draining | 22 ms, twice |
+| Room 15's water draining, in Part 1 | 22 ms, twice |
 
 - **Chance:** the wig has a generator of its own, apart from the gems' and the
   drops', so what only shows never changes a game.
-- **After the last life, or *Quit*,** the [title](title.md) comes back, and after
-  room 20 the [ending](ending.md), in the same program.
+- **After the last life, or *Quit*,** the [title](title.md) comes back, and
+  after room 20 the [ending](ending.md), in the same program. So does Part 2's
+  scene after room 10, and it ends the codes too.
 
 ## Sources and checks
 
-- **Where the facts come from:** `paga1.002` at the addresses above.
-- **How it was checked:** the rules were written as a small model, apart
+- **Where the facts come from:** `paga1.002` and `paga2.002` at the addresses
+  above.
+- **How it was checked:** Part 1's rules were written as a small model, apart
   from the engine, and compared with the original's
   [saved games](../formats/saves.md), all 815 words of each: see
   [Part 1's TESTING.md](../games/paganitzu1/TESTING.md#against-the-original).
@@ -144,10 +169,13 @@ waits between the halves and reads the keys.
   boulder as it's pushed.
 
 - **Reluva** was compared with the same model over 9,600 random games, half of
-  them in made-up rooms, and with the original's saved games and its screen:
-  see [Part 1's TESTING.md](../games/paganitzu1/TESTING.md#against-the-original).
+  them in made-up rooms, and with the original's saved games and its screen: see
+  [Part 1's TESTING.md](../games/paganitzu1/TESTING.md#against-the-original).
+- **Part 2** was compared directly, 61 saved games of the original's with those
+  the engine makes of the same keys, all 949 words of each: see
+  [Part 2's TESTING.md](../games/paganitzu2/TESTING.md#against-the-original).
 
 ## Open questions
 
-- Parts 2 and 3: this page is Part 1's. They come in phases 6 and 7 of
+- Part 3: this page is Parts 1 and 2's. It comes in phase 7 of
   [the plan](../PLAN.md#phases).

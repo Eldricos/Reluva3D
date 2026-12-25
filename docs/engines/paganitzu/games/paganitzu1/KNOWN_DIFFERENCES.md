@@ -11,8 +11,9 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   high; a screen of the time made them a little taller.
 - **One pace on every computer.** What the original does as fast as the PC
   manages (the water, boxes opening, a room appearing, the logos and pictures of
-  the title) goes at a set one ([the loop](../../systems/game-loop.md#in-reluva),
-  [the title](../../systems/title.md#in-reluva)).
+  the title) goes at a set one ([the
+  loop](../../systems/game-loop.md#in-reluva), [the
+  title](../../systems/title.md#in-reluva)).
 - **The ending** doesn't fall behind the clock, as the original does on a slow
   PC. Its flashes and stars can always be seen, and Esc answers its question as
   N does ([the ending](../../systems/ending.md#in-reluva)).

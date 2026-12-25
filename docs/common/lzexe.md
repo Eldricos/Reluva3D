@@ -45,4 +45,4 @@ Numbers are little-endian, and a paragraph is 16 bytes.
 ## Used by
 
 - **`paganitzu`**: the few
-  [texts that are in Part 1's game program](../engines/paganitzu/formats/programs.md).
+  [texts that are in the programs of Parts 1 and 2](../engines/paganitzu/formats/programs.md).

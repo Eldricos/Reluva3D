@@ -20,8 +20,8 @@ hasn't been seen.
 
 The game can be played whole: its logos and story, the title with its menu, all
 20 rooms, the ending and the high scores, with codes, saved games and sounds, by
-the original's rules ([systems/](../../systems/)). A script has played it through
-in Reluva, from the title to the ending; no person has yet.
+the original's rules ([systems/](../../systems/)). A script has played it
+through in Reluva, from the title to the ending; no person has yet.
 [PLAN.md](../../PLAN.md) says what comes next.
 
 ## Using it

@@ -1,18 +1,21 @@
 # Paganitzu: the rooms' own events
 
-> **Status:** partial · **Code:** `src/engines/paganitzu/part1/room_events.cpp` · **Checked against:** the original running · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/paganitzu/part1/room_events.cpp`, `src/engines/paganitzu/part2/room_events.cpp`, `src/engines/paganitzu/part2/hint_scene.cpp`, `src/engines/paganitzu/part2/dream.cpp` · **Checked against:** the original running · **Confidence:** confirmed unless marked
 
 ## Overview
 
 Some rooms do something of their own: a hint as they start, a hidden
 inscription, a pipe that breaks. The game looks for these at the end of each
-[pass](game-loop.md#a-pass-and-its-two-halves), from `0000:0c63` on, by the
-room's number. Cells are counted from 1 at the top left, 16 to a row.
-Addresses are in Part 1's `paga1.002`, 1.01, and messages' numbers those of
-the [messages](../formats/messages.md), as `reluva-tool paganitzu text`
+[pass](game-loop.md#a-pass-and-its-two-halves), by the room's number, from
+`0000:0c63` on in Part 1 and `0000:120c` in Part 2. Cells are counted from 1 at
+the top left, 16 to a row. Addresses are in Part 1's `paga1.002`, 1.01, but in
+the sections on Part 2, which has its own in `paga2.002`. Messages' numbers are
+those of the [messages](../formats/messages.md), as `reluva-tool paganitzu text`
 prints them.
 
 ## How it works
+
+The first sections are Part 1's.
 
 ### Hints
 
@@ -96,21 +99,85 @@ code)*
 If Al had the wig, or was bald, a text in the program tells that his hair is
 restored, until a key or 15 seconds. *(from the code)*
 
+### Part 2's hints
+
+At `0000:804e`. Each room has a cell that isn't marked. When Al is on it as a
+pass ends, a skull in a wall talks to him, page after page, each until a key;
+Esc leaves out the rest. The hint is worth 500 points, and is found once from
+the room's start.
+
+| Room | Cell | Room | Cell | Room | Cell | Room | Cell |
+|---|---|---|---|---|---|---|---|
+| 1 | 175 | 6 | 82 | 11 | 167 | 16 | 113 |
+| 2 | 168 | 7 | 169 | 12 | 106 | 17 | 52 |
+| 3 | 119 | 8 | 48 | 13 | 19 | 18 | 126 |
+| 4 | 128 | 9 | 159 | 14 | 155 | 19 | 64 |
+| 5 | 33 | 10 | 64 | 15 | 67 | 20 | 159 |
+
+The panel is drawn again after it, but without the bonus, which shows when it
+next falls (`0000:84f2`). A dead Al finds a hint all the same, if he died on its
+cell *(from the code)*.
+
+### Part 2's levers
+
+Levers without a burner work something else in five rooms. Levers are counted
+from 1, by their place in the [list of their
+kind](../formats/rooms.md#part-2s-things).
+
+| Room | When | What happens |
+|---|---|---|
+| 6 (`1679`) | Levers 1 and 6 on the ceiling lean alike; they don't at first | A wall (4) closes cell 135 |
+| 6 | The other of the two is moved as well | Nine wraiths come out of cell 23, one a pass |
+| 11 (`1911`) | Lever 6 on the floor is up | Every gem in the room turns into a mask, once a game |
+| 15 (`1a01`) | Lever 10 on the ceiling is up | The walls of two rows slide shut from the right, onto cells 100 and 116, and the first and seventh creatures are gone. Then comes [Al's dream](#als-dream), unless he goes to cell 106 before 121 |
+| 16 (`333c`) | Lever 1 on the floor is down | Rubble turns into walls (1) |
+| 16 | Lever 2 is down | Walls of kind 1 turn into rubble, and empty floor into boulders |
+| 16 | Lever 6 is up | Amulets turn into boulders. If the way out is open by the next pass, boulders, floor and rubble all turn into gems, and from then on floor turns into a boulder as soon as it's empty |
+| 16 | Lever 7 is up | Gems turn into walls (3), and boulders into walls (1) |
+| 17 (`3525`) | Lever 6 on the floor is up | The way out is in cell 178 instead, shut, and a wall (2) in 176 |
+
+Each happens once from the room's start, but for room 11's. What turns into
+something else crackles first (`0000:a359`).
+
+**Room 3** has a text on amulets, from the program, when Al first has one
+(`0000:131a`). It stays until a key or 25 seconds.
+
+### Al's dream
+
+At `0000:1bbb`, in room 15. As Al comes to cell 121, behind the walls that have
+slid, he slips, and his hat flies off. While he lies there a sign comes out of
+the floor, a visitor climbs down, plays with the hat and leaves it, and the sign
+sinks again. Al wakes and tells in three pages, of ten seconds each, what he
+dreamt, while the visitor hops about; then it's gone, and he's in cell 120.
+
+The room's creatures go on meanwhile. Esc ends it at any time, with the same
+outcome. An amulet put down just before kills him in the middle of it *(from the
+code)*.
+
 ## In Reluva
 
-`Rules::roomEvent` and what it calls. The hints of rooms 4 and 5, the shut
-way out's and the one on Al's hair are the
-[program's own texts](../formats/programs.md).
+Each part's `Rules::roomEvent` and what it calls, with `showHint` and `Dream`
+for Part 2's scenes. Part 1's hints of rooms 4 and 5, the shut way out's, the
+one on Al's hair, and in Part 2 the text on amulets and the dream's are the
+[programs' own texts](../formats/programs.md).
+
+A skull's page is turned by one press. In the original a key held down turns
+page after page.
 
 ## Sources and checks
 
-- **Where the facts come from:** `paga1.002` at the addresses above.
+- **Where the facts come from:** `paga1.002` and `paga2.002` at the addresses
+  above.
 - **How it was checked:** each event but those marked was set off in the
-  original from a made-up saved game, and the game it saved next compared
-  with the rules here
-  ([Part 1's TESTING.md](../games/paganitzu1/TESTING.md#against-the-original)).
+  original from a made-up saved game, and the game it saved next compared with
+  the rules here ([Part 1's
+  TESTING.md](../games/paganitzu1/TESTING.md#against-the-original)). In Part 2,
+  every lever of the table, room 3's text, the dream and two hints were set off
+  in both ([Part 2's
+  TESTING.md](../games/paganitzu2/TESTING.md#against-the-original)). The other
+  hints' cells were read from the program *(from the code)*.
 
 ## Open questions
 
-- Parts 2 and 3: this page is Part 1's. They come in phases 6 and 7 of
+- Part 3: this page is Parts 1 and 2's. It comes in phase 7 of
   [the plan](../PLAN.md#phases).

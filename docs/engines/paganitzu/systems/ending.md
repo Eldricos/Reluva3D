@@ -1,18 +1,19 @@
-# Paganitzu: the ending
+# Paganitzu: the ending, and Part 2's middle scene
 
-> **Status:** partial · **Code:** `src/engines/paganitzu/part1/ending.cpp` · **Checked against:** the original running · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/paganitzu/part1/ending.cpp`, `src/engines/paganitzu/part2/ending.cpp`, `src/engines/paganitzu/part2/middle_scene.cpp`, `src/engines/paganitzu/ui/storyteller.cpp` · **Checked against:** the original running · **Confidence:** confirmed unless marked
 
 ## Overview
 
-Part 1's ending follows room 20: Al and what he has found, in still pictures
-and one scene that moves, with the text typed out as it's told. It takes nearly
-five minutes, and no key shortens it. Addresses are in 1.01's `paga1.001`,
-segment `0755`; messages are given by their
-[numbers](../formats/messages.md).
+A part's ending follows room 20: still pictures and scenes that move, with the
+text typed out as it's told. Part 1's takes nearly five minutes and Part 2's a
+little over three, and no key shortens either. Part 2 has another such scene
+after room 10, of about six minutes. Addresses are in 1.01's `paga1.001`,
+segment `0755`, or Part 2's `paga2.001`, segment `0746`; messages are given by
+their [numbers](../formats/messages.md).
 
 ## How it works
 
-### The order
+### Part 1's order
 
 At `0755:018e`:
 
@@ -39,7 +40,7 @@ a sign none. Taking it away writes it again in black, as slowly.
 **The question** (`1b32`) takes only Y and N. N goes on to the
 [high scores](score-and-lives.md#the-high-scores).
 
-### The sphere
+### Part 1's sphere
 
 Three pictures, `OMI1` to `OMI3`, one a move, as 1, 2, 3, 2. They start with 1,
 and go on from the last when the ending is told again. Each move is one tick:
@@ -68,10 +69,57 @@ Two patterns of flashes, waits of a tick, and thunder (`2154`, `224e`). A flash
 0.05 tick, by turns 140 to 239 Hz and 350 to 449, drawn by lot. Thunder
 (`2455`) is 150 such notes, 40 to 44 Hz and 100 to 199.
 
+Part 2 has the same flashes and thunder, in one pattern of its own
+(`0746:415f`).
+
+### Part 2's
+
+At `0746:170c`.
+
+| Part | Picture | Messages, and how many seconds each stays |
+|---|---|---|
+| 1 | `BLUEAL`, which slides in from the right | 557, 3; 559, 2 |
+| 2 | `OMIDAG` | 561, 3; 564, 2; 565, 2 |
+| 3 | `OMIALDAG` | 566, 3; 570, 2 |
+| 4 | `BLUEOMI`, then `BLUEAL`, then `BLUEOMI` | 571, 583 and 590, 5 each |
+| 5 | `ALAWE` | 596, 3; lightning, twice; 600, 2 |
+| 6 | | The dagger leaves Al's hand (`26d4`), rises, turns over and hangs above him (`2cdb`): 601 as it rises, 604 as it bobs up and down |
+| 7 | `BLUEDIE` | It falls, turns and strikes him, and he sinks (`2f39`) |
+| 8 | `BLUEOMI` | 605 and 611, 5 each |
+| 9 | `ALDEAD` | 614, 5 |
+| 10 | A box | 618 and 623, then 630, which asks whether to see it all again |
+
+A move of the dagger takes a tick, and one of its bobbing two. As it bobs, black
+lines cross it: the program wipes above it with a slanted line, where a box was
+meant *(inferred)* (`3b49`).
+
+### Part 2's middle scene
+
+At `0746:00c0`, after room 10. Esc leaves out what's left of it.
+
+| Part | What's seen | Messages |
+|---|---|---|
+| 1 | Al's face, `ALTALKE`, slides in from the right | 616, 3 seconds |
+| 2 | A skull with two fires, `SKULLE`, and Al's back, `ALSBACKE`, rising before it in five steps, in five colours; then the others come up (`06b4`) | 421, with lightning |
+| 3 | The skull speaks, in a box at the top right | 422, 427, 433 |
+| 4 | Al's face | 439, 441, 455, 457, 471, 473, 482, 484, 493 |
+| 5 | The skull again | 496, 501, 507, 509, 516, 518, 524, 525, 530, 531 |
+| 6 | Al's face, which then slides off to the right (`1212`) | 536, 538, 547 |
+| 7 | The skull alone, then black | 550, 553, and 556 with lightning |
+
+- **The skull's messages** stay for eight rounds of its fires, which burn in
+  four pictures, two ticks each, in the order 1, 2, 3, 4, 3, 2 (`3ee0`): 96
+  ticks.
+- **Al's** stay for 3 to 5 seconds, while he blinks now and then (`3c9d`).
+
+Then the program starts the game again, with the room, score and lives it was
+given.
+
 ## In Reluva
 
-`Ending` tells it, with `Scene` for the pictures and `Console` for the time, the
-colours and the speaker.
+Each part's `Ending` tells it, and `MiddleScene` the other, on `Storyteller`,
+which has the typing, the lightning and the question. `Scene` has the pictures
+and `Console` the time, the colours and the speaker.
 
 - **Every move and letter is a tick here.** On DOSBox at 8,000 cycles the
   original falls 1 to 2% behind, as its drawing takes some of them.
@@ -79,19 +127,26 @@ colours and the speaker.
   second, and so bright while a message is typed.
 - **Flashes and stars** stay for at least 17 ms, or a screen of today might
   never show them.
+- **Al blinks** in Part 2 with a chance of 1 in 6 a tick. The original's depends
+  on the PC's speed, and that's near it on DOSBox at 8,000 cycles.
 - **The question** also takes Esc as no, and a controller's buttons.
 
 ## Sources and checks
 
-- **Where the facts come from:** `paga1.001` at the addresses above.
-- **How it was checked:** the original's ending was filmed whole in DOSBox, and
+- **Where the facts come from:** `paga1.001` and `paga2.001` at the addresses
+  above.
+- **How it was checked:** Part 1's ending was filmed whole in DOSBox, and
   each picture in it that stays for a tick, 2,281 of them, looked for in
   Reluva's. All are there, the text's typing included; in the sphere's scene the
   stars are elsewhere, and it glows at other moments. See
   [Part 1's TESTING.md](../games/paganitzu1/TESTING.md#against-the-original).
+- **Part 2's ending and middle scene** were filmed and compared alike: every
+  picture that stays for a tick is in Reluva's, but for one in each, taken in
+  the middle of a letter's drawing. See [Part 2's
+  TESTING.md](../games/paganitzu2/TESTING.md#against-the-original).
 - **The sounds** were only read. *(from the code)*
 
 ## Open questions
 
-- Parts 2 and 3: this page is Part 1's. Part 3's ending is a program of its
-  own. They come in phases 6 and 7 of [the plan](../PLAN.md#phases).
+- Part 3: this page is Parts 1 and 2's. Its ending is a program of its own, and
+  comes in phase 7 of [the plan](../PLAN.md#phases).

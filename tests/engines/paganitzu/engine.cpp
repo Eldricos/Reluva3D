@@ -9,12 +9,12 @@
 //
 //   reluva-tests paganitzu.engine [--update]
 //
-// Part 1 is played: its story and title gone through, moved in, saved from
-// its menu, gone on with in its next room, quit, and won by a code, with a
-// name for its high scores. Starting the others only says why they can't be
-// played yet. Every part's files are gone through in the data viewer. Add
-// steps as the engine learns to run its games, then --update and review the
-// record.
+// Parts 1 and 2 are played: the story and the title gone through, moved in,
+// saved from the menu, gone on with in the next room, quit, and won by a
+// code, with a name for the high scores; and in Part 2 Al's dream and the
+// middle scene besides. Starting Part 3 only says why it can't be played yet.
+// Every part's files are gone through in the data viewer. Add steps as the
+// engine learns to run its games, then --update and review the record.
 
 #include "common/headless_system.h"
 #include "common/stream.h"
@@ -291,6 +291,91 @@ void playPart1(test::Record &rec, const MetaEngine &engine, GameTarget target) {
     rec.add(target.gameId + ".no save", missing.message);
 }
 
+void playPart2(test::Record &rec, const MetaEngine &engine, GameTarget target) {
+    // The logos and the whole story; the title left alone; each of its pages, and out by its last item.
+    PlayingSystem titled(kStart, {{'x', kTap, 6000}, // too early to turn a page
+                                  {'x', kTap, kPage},
+                                  kOpen,
+                                  kOpen,
+                                  kOpen,
+                                  kOpen,
+                                  kOpen,
+                                  {key::kReturn, kTap, 32000}, // its last page, and the title's others by themselves
+                                  kDown,
+                                  kOpen, // the scores
+                                  kEscape,
+                                  kDown,
+                                  kOpen, // about the game
+                                  kEnter,
+                                  kOpen,
+                                  kUp,
+                                  kUp,
+                                  kOpen, // how to order it
+                                  kEnter,
+                                  kOpen,
+                                  kUp,
+                                  kEnter});
+    addPlayed(rec, target, "titled", titled);
+
+    // Keys, gems and amulets, a boulder into lava; an amulet put down, and Al well away from it; the hint; saved.
+    PlayingSystem first(kStart, {kEscape,
+                                 {key::kEscape, kTap, 3000},
+                                 {key::kReturn, kTap, kRoom},
+                                 {key::kRight, 4000},
+                                 {key::kReturn, kTap, 100},
+                                 {key::kDown, 1300, 2500},
+                                 {key::kDown, 1500},
+                                 {key::kRight, 200, 3000},
+                                 kOpen,
+                                 kOpen,
+                                 kOpen,
+                                 {key::kReturn, kTap, 7000}, // its last page, and its points
+                                 kMenu,
+                                 kOpen,
+                                 kDown,
+                                 kOpen,
+                                 kMenu,
+                                 kDown,
+                                 kDown,
+                                 kOpen, // the help
+                                 kBack,
+                                 kBack});
+    addPlayed(rec, target, "played", first);
+
+    // Al killed by his own amulet; both levers in the room started again; and a life given up.
+    target.resumeSave = "2";
+    PlayingSystem second(kStart, {{key::kReturn, kTap, 4000},
+                                  {key::kReturn, kTap, 3000},
+                                  {key::kRight, 450},
+                                  {key::kDown, kStep},
+                                  {key::kRight, 1000, 1000},
+                                  {key::kDown, kStep, 1000},
+                                  {key::kF1 + 5, kTap, 2000}});
+    addPlayed(rec, target, "resumed", second);
+
+    // From the hint to the way out; the next room saved in the third place.
+    PlayingSystem third(kStart, {{key::kLeft, 150},
+                                 {key::kUp, 2300},
+                                 {key::kLeft, 3500},
+                                 {key::kDown, kStep, 5000},
+                                 kMenu,
+                                 kOpen,
+                                 kDown,
+                                 kDown,
+                                 kOpen});
+    addPlayed(rec, target, "left", third);
+    addSaves(rec, engine, target);
+
+    // Al's dream in room 15, to its end; then the way out of room 10, and all of the middle scene.
+    target.resumeSave = "3";
+    PlayingSystem dreaming = withCode("715", {thenWait(5000), {key::kUp, kStep, 3000}, {key::kLeft, 1500, 100'000}});
+    addPlayed(rec, target, "dreamed", dreaming);
+    PlayingSystem leaving = withCode("710", {thenWait(5000), {key::kLeft, kStep, 500}, {key::kRight, 1200, 200'000}});
+    addPlayed(rec, target, "middle", leaving);
+
+    win(rec, target, 330'000, "P2_HIGH.SCO");
+}
+
 void engineTest(const std::filesystem::path &tmp) {
     test::Record rec;
     const MetaEngine *engine = findEngine("paganitzu");
@@ -315,6 +400,8 @@ void engineTest(const std::filesystem::path &tmp) {
         std::filesystem::create_directories(target.savePath);
         if (id == "paganitzu1") {
             playPart1(rec, *engine, target);
+        } else if (id == "paganitzu2") {
+            playPart2(rec, *engine, target);
         } else {
             HeadlessSystem system;
             const Error err = engine->create(system, target)->run();

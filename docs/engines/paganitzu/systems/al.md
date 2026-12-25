@@ -1,30 +1,31 @@
 # Paganitzu: Al, and what he walks into
 
-> **Status:** partial · **Code:** `src/engines/paganitzu/part1/rules.cpp` · **Checked against:** the original running · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/paganitzu/game/part_rules.cpp`, `src/engines/paganitzu/part1/rules.cpp`, `src/engines/paganitzu/part2/rules.cpp` · **Checked against:** the original running · **Confidence:** confirmed unless marked
 
 ## Overview
 
 Al goes a cell at a time, up, down, left or right. What's in the cell he
-goes for decides what happens. Addresses are in Part 1's `paga1.002`, 1.01;
-the numbers of things are those of the
-[rooms](../formats/rooms.md#part-1s-things).
+goes for decides what happens. That's the same in Parts 1 and 2, but for the
+things there are. Addresses are in Part 1's `paga1.002`, 1.01, but in the
+sections on Part 2, which has its own in `paga2.002`. The numbers of things are
+those of the [rooms](../formats/rooms.md#part-1s-things).
 
 ## How it works
 
 ### Which way
 
-At `0000:298b`, once in each half of [a pass](game-loop.md#a-pass-and-its-two-halves)
-that doesn't find him half way. If several arrows are held, the first of Up,
-Down, Right, Left counts; on the joystick, the first of left, right, up,
-down *(from the code)*. Left and right also turn the way he looks, which
-stays as he goes up or down.
+At `0000:298b`, once in each half of [a
+pass](game-loop.md#a-pass-and-its-two-halves) that doesn't find him half way. If
+several arrows are held, the first of Up, Down, Right, Left counts; on the
+joystick, the first of left, right, up, down *(from the code)*. Left and right
+also turn the way he looks, which stays as he goes up or down.
 
 A step can't be taken back: once begun, its second half follows whatever is
 held.
 
 ### What's in the way
 
-At `0000:3584`, for the cell he goes for:
+In Part 1, at `0000:3584`, for the cell he goes for:
 
 | It holds | What happens |
 |---|---|
@@ -88,23 +89,75 @@ from then on.
 - **A room started again** has it where it lay.
 - **As he leaves a room** he has it on again, wherever it was.
 
+### Part 2's things
+
+At `0000:3dcb`. Al steps, keys count and the way out opens as in Part 1. For the
+cell he goes for:
+
+| It holds | What happens |
+|---|---|
+| 0, 26 | He goes there. Rubble is trodden away |
+| 1 to 4, 17 to 25, 32, 33, 40, 44 to 53, 68 to 77, 88 to 91 | Nothing: walls, lava, a crawler, a wraith, burners, a sign |
+| 5 to 12 | The wall breaks and leaves a gem (5, 9), a key (6, 10), an amulet (7, 11) or a mask (8, 12). He stays |
+| 13 to 16 | The wall breaks and leaves nothing. He stays |
+| 27 | The gem is his, for 50 points |
+| 28 | The key is his, for 10 |
+| 29, 36 | The [amulet](#part-2s-amulets) is his, for 20 |
+| 30 | The mask is his, and a life |
+| 31 | The boulder is pushed, if it can be |
+| 54 to 63, 78 to 87 | The [lever](creatures.md#burners-and-levers) moves. He stays |
+| 64, 65 | The way out is shut: a message says so, until a key or 16 seconds |
+| 100 | He leaves the room |
+
+**A key in a wall** counts among the room's keys from its start.
+
+**Boulders** (`0000:71c7`) move as in Part 1, with lava in place of water. Lava
+swallows a boulder and **stays lava** (`0000:4214`), so there's no bridging it.
+
+### Part 2's amulets
+
+At `0000:37e2` and `0000:696c`. Al carries any number of them, shown in a column
+at the right edge of the screen, and loses them as he leaves the room or dies.
+Enter or Space puts one down in the cell he's in, if he isn't half way through
+a step and no other lies in the room.
+
+- **It lies for 2 seconds,** and blinks for the second of them. Al walks on
+  meanwhile, and nothing is stopped by it.
+- **It goes off** (`0000:6a61`) and clears its cell and the eight around it, but
+  only of what holds 0, 5 to 16 or 26 to 31: walls that break, rubble, gems,
+  keys, amulets, masks and boulders. What was in the walls is lost, keys too,
+  and their count stays, so the way out can't open any more.
+- **It kills Al** if he's in one of the nine.
+- **Another amulet lying among them** goes off next. If there are several, only
+  the last does, counted from the top left.
+- **One with a wraith in it** (36) looks and counts as any other. The first
+  that goes off after it's taken lets a [wraith](creatures.md#wraiths) out in
+  its cell. One left lying isn't cleared by another.
+
 ## In Reluva
 
-`Rules::alTurn` and what it calls. Which way he's to go comes from
-[Game Controls](menu.md#in-reluva): the arrows, or a controller's stick or
-pad. A pad whose room has no other one does nothing; none of the game's rooms
-has such a pad.
+`PartRules::alTurn` and what it calls, with each part's `Rules::meet`. Which way
+he's to go comes from [Game Controls](menu.md#in-reluva): the arrows, or a
+controller's stick or pad. A pad whose room has no other one does nothing; none
+of the game's rooms has such a pad.
+
+`Rules::useThing` puts an amulet down, and `Rules::amuletTurn` has it go off.
+At the room's edge it stops at the edge: the original clears cells past it, in
+other variables *(from the code)*.
 
 ## Sources and checks
 
-- **Where the facts come from:** `paga1.002` at the addresses above.
-- **How it was checked:** made-up rooms, with each number of the table in
-  Al's way, were played with the same keys in the original and in a model of
-  these rules, and the saved games compared
-  ([Part 1's TESTING.md](../games/paganitzu1/TESTING.md#against-the-original)).
+- **Where the facts come from:** `paga1.002` and `paga2.002` at the addresses
+  above.
+- **How it was checked:** made-up rooms, with each number of the table in Al's
+  way, were played with the same keys in the original and in a model of these
+  rules, and the saved games compared ([Part 1's
+  TESTING.md](../games/paganitzu1/TESTING.md#against-the-original)). The same
+  was done with Part 2's, its boulders and amulets, against the engine itself
+  ([Part 2's TESTING.md](../games/paganitzu2/TESTING.md#against-the-original)).
   Walking off the top of a made-up room stops the original with an error.
 
 ## Open questions
 
-- Parts 2 and 3: this page is Part 1's. They come in phases 6 and 7 of
+- Part 3: this page is Parts 1 and 2's. It comes in phase 7 of
   [the plan](../PLAN.md#phases).

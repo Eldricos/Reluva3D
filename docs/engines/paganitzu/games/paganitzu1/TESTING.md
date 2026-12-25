@@ -13,21 +13,23 @@ files). They cover all three parts:
 | `paganitzu.unit.detection` | The table of releases; what each file of them holds; an unknown release; the three parts in one folder; *Verify Game Files* naming a missing file and a damaged one |
 | `paganitzu.unit.pictures` | Memory saved by BASIC; tiles for EGA and CGA; rooms, their tables and each part's tiles; picture libraries; each cut short or damaged |
 | `paganitzu.unit.part1_rules` | Part 1's rules on made-up rooms: each thing Al meets, boulders, creatures, points and lives, pads, every room's own event, the codes |
-| `paganitzu.unit.saved_games` | Part 1's saved games written and read back, and with each word damaged in turn; the five places |
-| `paganitzu.unit.play` | The controls, typing among them; the speaker's waiting; the texts out of the game's program |
+| `paganitzu.unit.part2_rules` | The same of Part 2's, with its lava, amulets, burners and levers, crawlers and wraiths, hints and dream |
+| `paganitzu.unit.saved_games` | The saved games of Parts 1 and 2 written and read back, and with each word damaged in turn; the five places |
+| `paganitzu.unit.play` | The controls, typing among them; a key pressed at any moment of a wait; the speaker's waiting; the texts out of the games' programs |
 | `paganitzu.unit.texts` | Messages; `DRAW`, the font and its outlines; saved games and high scores; each part's sounds |
-| `paganitzu.unit.title` | The texts out of the title's program; the table of high scores; the ways a picture appears |
+| `paganitzu.unit.title` | The texts out of the titles' programs; the table of high scores; the ways a picture appears |
 
 ### The basic engine test
 
-`paganitzu.engine` (`tests/engines/paganitzu/engine.cpp`), without the
-game's files: a made-up folder of each part, recognised, checked and
-started, and gone through in the data viewer, against its record
-(`data/engine-record.txt`). Part 1 is played there: the logos and the story, the
-title left alone and each page of its menu; keys, a boulder, a wall, the pause,
-the menu, saving, *Continue Game*, the way out and the room after it, and a life
-given up; the ending, by its code, a name typed for the high scores, and out.
-Starting the others says that they can't be played yet.
+`paganitzu.engine` (`tests/engines/paganitzu/engine.cpp`), without the game's
+files: a made-up folder of each part, recognised, checked and started, and gone
+through in the data viewer, against its record (`data/engine-record.txt`). Part
+1 is played there: the logos and the story, the title left alone and each page
+of its menu; keys, a boulder, a wall, the pause, the menu, saving, *Continue
+Game*, the way out and the room after it, and a life given up; the ending, by
+its code, a name typed for the high scores, and out. Part 2 is played in the
+same way, with its hint, its amulets, the scene after room 10, the dream and its
+own ending. Starting Part 3 says that it can't be played yet.
 
 ### The game-files test
 
@@ -46,9 +48,9 @@ RELUVA_PAGANITZU1=/path/to/part1 ctest --test-dir build -R paganitzu1.gamedata
 | `files` | Every numbered file reads, with a checksum of what's in it (`reluva-tool paganitzu files`) |
 | `screens` | Every room and message, drawn for EGA and CGA (`reluva-tool paganitzu screens`) |
 | `sounds` | Every sound (`reluva-tool paganitzu sounds`) |
-| `rooms` | Part 1 only: the same keys played in each of its rooms, by the rules alone (`reluva-tool paganitzu play`) |
-| `whole` | Part 1 only: all its 20 rooms, played one after another to the end by the rules alone, with the keys in `tests/engines/paganitzu/data/part1-keys.txt` |
-| `run` | Part 1 only, with a checksum of the screen at each step (`reluva-tool paganitzu run`): the story, the title and its pages; the hint, moving, the pause, the menu's pages, saving, *Continue Game*, a code and a life given up; *Quit*, a name typed for the high scores, the ending from its start to its question, and the file of scores it leaves |
+| `rooms` | Parts 1 and 2: the same keys played in each of its rooms, by the rules alone (`reluva-tool paganitzu play`) |
+| `whole` | Parts 1 and 2: all the 20 rooms, played one after another to the end by the rules alone, with the keys in `tests/engines/paganitzu/data/part1-keys.txt` and `part2-keys.txt` |
+| `run` | Parts 1 and 2, with a checksum of the screen and its colours at each step (`reluva-tool paganitzu run`): the story, the title and its pages; the hint, moving, the pause, the menu's pages, saving, *Continue Game*, a code and a life given up; *Quit*, a name typed for the high scores, the ending from its start to its question, and the file of scores it leaves. Part 2's has [scenes of its own](../paganitzu2/TESTING.md#automated-checks) |
 
 Records are kept of 1.01 and 1.02 of Part 1, and 1.02 of Parts 2 and 3.
 
@@ -92,13 +94,13 @@ compared with the original in the same way. The model and Reluva then played
 9,600 random games of up to 400 half steps, half in the game's rooms and half in
 made-up ones, and none differed.
 
-**Films.** DOSBox recorded the original's screen in 17 scenes of play, and Reluva
-was filmed in the same ones: moving, each creature and death, the menu's pages, a
-code, a room's end, inscriptions, pads, the wig, the pipe, room 16's walls and
-the light. What the original shows is in Reluva's film as well, but for what's
-random or falls at another moment: which gem sparkles, where the water is, the
-picture over the menu. Scenes of several seconds end within a twentieth of the
-original's time.
+**Films.** DOSBox recorded the original's screen in 17 scenes of play, and
+Reluva was filmed in the same ones: moving, each creature and death, the menu's
+pages, a code, a room's end, inscriptions, pads, the wig, the pipe, room 16's
+walls and the light. What the original shows is in Reluva's film as well, but
+for what's random or falls at another moment: which gem sparkles, where the
+water is, the picture over the menu. Scenes of several seconds end within a
+twentieth of the original's time.
 
 Five more films are of what's around the game: the logos and the story's first
 four pages, the title with its menu and pages, a name being typed, and the whole
@@ -141,18 +143,18 @@ With a copy of the part:
   cut short.
 - [ ] *Start* shows the logos, the story and the title. Any key turns the
   story's pages, and Esc skips it.
-- [ ] The title's menu shows the scores, about the game and how to order it. Left
-  alone, it shows the scores and the makers by turns.
+- [ ] The title's menu shows the scores, about the game and how to order it.
+  Left alone, it shows the scores and the makers by turns.
 - [ ] *Play the game* opens room 1 with its hint, and Al moves with the arrows
   and with a controller.
 - [ ] The rooms from 1 to 20 can be solved, each leading to the next.
 - [ ] A spider, a snake, spikes and room 16's wall each kill Al, and Enter
   starts the room again with a life less. After the last life "Game over" shows,
   and the title comes back.
-- [ ] A score higher than the fifth asks for a name, which is on the title's table
-  then, and still is after starting Reluva again.
-- [ ] After room 20 the ending plays, with its lightning seen and heard, and asks
-  whether to see it again.
+- [ ] A score higher than the fifth asks for a name, which is on the title's
+  table then, and still is after starting Reluva again.
+- [ ] After room 20 the ending plays, with its lightning seen and heard, and
+  asks whether to see it again.
 - [ ] F1 opens the menu. A game saved there can be loaded again, there and by
   *Continue Game*.
 - [ ] The sounds are heard, and *Sound* in the menu turns them off.

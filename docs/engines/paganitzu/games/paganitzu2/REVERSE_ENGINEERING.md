@@ -18,7 +18,17 @@ The same as for
 ## Methods
 
 The same as for
-[Part 1](../paganitzu1/REVERSE_ENGINEERING.md#methods).
+[Part 1](../paganitzu1/REVERSE_ENGINEERING.md#methods), and besides:
+
+- **What the programs share with Part 1's** was found first, by comparing their
+  statements with addresses and numbers left out. Only what differs was then
+  read from the start. The maps of addresses are in
+  [research/](../../research/README.md).
+- **The rules** weren't written as a model first. The engine's own were compared
+  with the original's saved games.
+- **Scenes in which several things move at once,** as the skull's hints, were
+  compared with films a part of the screen at a time, as each part changes at
+  its own moments.
 
 ## The tools
 
@@ -27,5 +37,7 @@ The same as for
 
 ## Working files not included
 
-The unpacked programs and their disassembly, made from the player's own
-copy.
+- **The unpacked programs, their disassembly and their statements,** made from
+  the player's own copy.
+- **The scripts** that make them, the films, and the made-up saved games, which
+  start from a player's own.

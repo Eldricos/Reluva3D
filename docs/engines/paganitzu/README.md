@@ -10,17 +10,17 @@ game anew rather than run its programs. Engine id `paganitzu`, in
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
 | [Part 1: Romancing the Rose](games/paganitzu1/README.md) | `paganitzu1` | Apogee Software, 1991 | DOS | 1.01, 1.02 | Played whole, from its title to its ending |
-| [Part 2: Quest for the Silver Dagger](games/paganitzu2/README.md) | `paganitzu2` | Apogee Software, 1991 | DOS | 1.02 | Recognised |
+| [Part 2: Quest for the Silver Dagger](games/paganitzu2/README.md) | `paganitzu2` | Apogee Software, 1991 | DOS | 1.02 | Played whole, from its title to its ending |
 | [Part 3: Jewel of the Yucatan](games/paganitzu3/README.md) | `paganitzu3` | Apogee Software, 1991 | DOS | 1.02 | Recognised |
 
 ## Where it stands
 
 The launcher recognises each part and checks its files, and all of them can be
 read: the data viewer shows the rooms, the pictures, the messages and the
-sounds. Part 1 can be played whole, as the original plays: its story and
-title, all 20 rooms, the ending and the high scores, with its menu, codes,
-saved games and sounds. Parts 2 and 3 can't be played yet: starting one says
-so. What comes next is in [PLAN.md](PLAN.md).
+sounds. Parts 1 and 2 can be played whole, as the originals play: their story
+and title, all 20 rooms, the ending and the high scores, with the menu, codes,
+saved games and sounds. Part 3 can't be played yet: starting it says so. What
+comes next is in [PLAN.md](PLAN.md).
 
 ### In the launcher
 
@@ -37,7 +37,7 @@ so. What comes next is in [PLAN.md](PLAN.md).
   the release an unknown one.
 - **The icon** is one the launcher draws, as the DOS programs hold none.
 - **Game Controls, Continue Game, the launcher's pause and the frame cap**
-  are for Part 1. The other two don't offer them, as they can't be played yet.
+  are for Parts 1 and 2. Part 3 doesn't offer them, as it can't be played yet.
 
 ## Using it
 
@@ -61,15 +61,15 @@ Each part's page says which folder to add:
 | [formats/saves.md](formats/saves.md) | Saved games and high scores |
 | [formats/bsave.md](formats/bsave.md) | The files BASIC saved from memory, which several of these are |
 | [systems/title.md](systems/title.md) | The logos, the story, and the title with its menu and pages |
-| [systems/ending.md](systems/ending.md) | The ending |
+| [systems/ending.md](systems/ending.md) | The endings, and Part 2's scene after room 10 |
 | [systems/game-loop.md](systems/game-loop.md) | A room from its start to its end, and the order in which things move |
 | [systems/al.md](systems/al.md) | Al, and what each thing he walks into does |
-| [systems/creatures.md](systems/creatures.md) | Spiders, snakes and spikes |
+| [systems/creatures.md](systems/creatures.md) | Spiders, snakes and spikes; Part 2's crawlers, wraiths, burners and levers |
 | [systems/room-events.md](systems/room-events.md) | Hints, inscriptions and what single rooms do |
 | [systems/score-and-lives.md](systems/score-and-lives.md) | Points, lives, the bonus and the high scores |
 | [systems/menu.md](systems/menu.md) | Keys, the menu and its codes |
 | [systems/sounds.md](systems/sounds.md) | The sounds |
-| [research/](research/README.md) | Working notes: address maps of Part 1's title and game |
+| [research/](research/README.md) | Working notes: address maps of the title and game of Parts 1 and 2 |
 | [games/](games/) | A folder per part, for what is that part's own |
 
 The parts are revisions of one program, with the same kinds of file, so a
@@ -82,10 +82,11 @@ page on what they share goes in this folder.
 | `paganitzu.cpp` | The `MetaEngine` (the parts' names, making an `Engine`) and the `Engine` |
 | `detection.cpp` | The parts and their releases, and checking their files |
 | `formats/` | A reader for each kind of file; `files.cpp` knows which each part has |
-| `game/` | Part 1's rules and its state, its saved games and high scores, and the parts' sounds; nothing of time or the screen |
+| `game/` | What the parts share of the rules and the state, saved games and high scores, and their sounds; nothing of time or the screen |
+| `part1/`, `part2/` | What a part has of its own: its rules, its state and what a save holds of it, how it's shown (`Stage`), its ending and scenes |
 | `render/` | The pictures play needs, drawing with them, and the ways one appears |
 | `audio/` | The PC's speaker, a sound after another |
-| `ui/` | Part 1 played: its story, title and ending, its passes and what's shown of them, the menu and the keys |
+| `ui/` | A part played: its story and title, its passes and what's shown of them, how scenes are told, the menu and the keys |
 | `metadata/` | What the launcher says of each part |
 | `pages/` | The data viewer: rooms, pictures, messages and sounds |
 | `tools/` | `reluva-tool paganitzu` commands (`reluva-tool help paganitzu` lists them) |
@@ -95,7 +96,8 @@ page on what they share goes in this folder.
 `reluva-tests paganitzu` runs its unit tests and its engine test
 (`tests/engines/paganitzu/`), and ctest its game-files test for each part. What
 they cover, and what to check by hand:
-[Part 1's TESTING.md](games/paganitzu1/TESTING.md).
+[Part 1's TESTING.md](games/paganitzu1/TESTING.md) and
+[Part 2's](games/paganitzu2/TESTING.md).
 
 ## Terms
 

@@ -17,7 +17,7 @@ high scores and saved games, and every item of the
 ### What the files show
 
 Each fact is on its own page, with its source, once its phase is done: the
-files' are in [formats/](formats/), and how Part 1 plays in
+files' are in [formats/](formats/), and how Parts 1 and 2 play in
 [systems/](systems/). What's left here is from a first look, with prototypes
 that aren't in the repository. Confidence: confirmed unless marked.
 
@@ -49,10 +49,10 @@ that aren't in the repository. Confidence: confirmed unless marked.
 | 8-bit drawing, palettes, the mixer, streams, input actions | In `src/graphics/`, `src/audio/` and `src/common/` |
 | PCX pictures | [Read](../../common/graphics/pcx.md), EGA's and CGA's among them |
 | PC speaker sound | [Made](../../common/audio/pc-speaker.md), with BASIC's timing |
-| The game's own files | [Read](formats/), all but some of the variables in Parts 2 and 3's saved games |
-| The programs' own texts | [Read](formats/programs.md) for Part 1, out of their [LZEXE](../../common/lzexe.md) packing |
-| The rules | [Known](systems/) and played for Part 1 |
-| Title, story, high scores, ending | [Known](systems/title.md) and shown for Part 1 |
+| The game's own files | [Read](formats/), all but some of the variables in Part 3's saved games |
+| The programs' own texts | [Read](formats/programs.md) for Parts 1 and 2, out of their [LZEXE](../../common/lzexe.md) packing |
+| The rules | [Known](systems/) and played for Parts 1 and 2 |
+| Title, story, high scores, ending | [Known](systems/title.md) and shown for Parts 1 and 2 |
 
 ## Phases
 
@@ -74,18 +74,20 @@ Each phase ends with something that runs, is tested and is committed.
    what each does. The notes are in [research/](research/README.md), the
    results on the [systems/](systems/) pages. *Gate:* every room code that
    Part 1 uses is explained.
-4. **Part 1 played** (done): moving and pushing, keys and doors, gems,
-   creatures and their shots, water and pipes, deaths, the bonus, messages and hints,
-   the F1 menu, room codes, saving and loading, and the sounds of all that.
-   *Gate:* the same keys, played in Reluva and in the original, give the same
-   saved game (see
-   [Checking against the original](#checking-against-the-original)).
+4. **Part 1 played** (done): moving and pushing, keys and doors, gems, creatures
+   and their shots, water and pipes, deaths, the bonus, messages and hints, the
+   F1 menu, room codes, saving and loading, and the sounds of all that. *Gate:*
+   the same keys, played in Reluva and in the original, give the same saved game
+   (see [Checking against the original](#checking-against-the-original)).
 5. **Part 1 whole** (done): the logos and story, the title with its menu and
    pages, high scores and the ending. *Gate:* played from title to ending, by a
    script with keys for all 20 rooms
    ([TESTING.md](games/paganitzu1/TESTING.md#against-the-original)).
-6. **Part 2** (next), the same way: only what differs is read and written.
-7. **Part 3,** the same way, with its separate ending.
+6. **Part 2** (done), the same way: only what differs was read and written, and
+   what both have is shared by the two. *Gate:* the same keys give the same
+   saved game as the original, and it's played from title to ending by script
+   ([TESTING.md](games/paganitzu2/TESTING.md#against-the-original)).
+7. **Part 3** (next), the same way, with its separate ending.
 8. **CGA and the joystick,** as settings: CGA is the same game with its
    other set of pictures.
 9. **The launcher checklist and playthroughs:** a whole playthrough of each
@@ -98,7 +100,7 @@ Each phase ends with something that runs, is tested and is committed.
   for looking; none of its code is read or used.
 - **Saved games are the strongest check.** They hold the game's own
   variables, so a save made by the same keys in both can be compared field
-  by field. The wig's falling off is the only random thing that a save shows,
+  by field. Part 1's wig falling off is the only random thing that a save shows,
   and is left out.
 - **Films of its screen,** which DOSBox records, check the drawing and its
   pace, picture by picture; recordings are to check the sounds.
@@ -112,15 +114,15 @@ Each phase ends with something that runs, is tested and is committed.
 | Name, metadata, verify, saves | As every game. The ESRB began in 1994, so the rating stays blank |
 | Icon | The programs are DOS ones with no icon: the generated one |
 | Remapping controls | Every key and the joystick. The game has no controls menu |
-| Continue Game | From its five saved games: done for Part 1 |
+| Continue Game | From its five saved games: done for Parts 1 and 2 |
 | Options | Graphics (EGA, CGA) and sound, in place of `PAGA1.EXE`'s questions |
-| Pause, frame rate | Both offered for Part 1: everything goes by the system's clock, which the pause stops, and nothing by the screen's rate |
+| Pause, frame rate | Both offered for Parts 1 and 2: everything goes by the system's clock, which the pause stops, and nothing by the screen's rate |
 
 ### Risks
 
-- **Creatures' order in Parts 2 and 3.** The puzzles rest on which thing
-  moves first. Part 1's is known, and nothing in it moves at random; the
-  others' have to be read from their code, not guessed by eye.
+- **Creatures' order in Part 3.** The puzzles rest on which thing moves first.
+  That of Parts 1 and 2 is known, and nothing in them moves at random; Part 3's
+  has to be read from its code, not guessed by eye.
 - **Keys against the clock.** A key counts only as a half step starts, so the
   same keys give the same game only if they fall in the same halves. Comparing
   with the original means trying the few ways they can have fallen.

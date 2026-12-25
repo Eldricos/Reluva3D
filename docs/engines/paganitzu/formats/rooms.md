@@ -59,28 +59,37 @@ on the pages on [Al](../systems/al.md) and the
 
 ### Part 2's things
 
-From `0cee:22da` in `paga2.002`.
+From the routine that draws a cell, at `0cee:22da` in `paga2.002`, and the one
+that starts a room, at `0000:0756`. What each does in full is on the pages on
+[Al](../systems/al.md#part-2s-things) and the
+[creatures](../systems/creatures.md).
 
-| Number | Tile | What it shows |
-|---|---|---|
-| 0, 32 to 35, 37 to 39, 66 | 99 | Nothing; where creatures start, for some |
-| 1 to 16 | 42 to 45 | Four kinds of wall |
-| 17 to 25 | 58 to 74, even ones | Lava |
-| 26 | 92 | Rubble |
-| 27 | 46 | A gem |
-| 28 | 76 | A key |
-| 29, 36 | 51 | Something small and yellow |
-| 30 | 98 | A golden mask |
-| 31 | 49 | A boulder |
-| 40 to 43 | 4, 8, 6, 10 | A creature of fire, each way it faces |
-| 44 to 53, 68 to 77 | 36, 37 | Burners in the floor, and in the ceiling |
-| 54 to 58, 59 to 63 | 94, 95 | Levers from the ceiling, leaning left and right |
-| 78 to 82, 83 to 87 | 96, 97 | Levers from the floor, leaning left and right |
-| 65, and 64, 100 | 89 | The way out |
-| 67 | 93 | Where Al starts |
-| 88 to 91 | 77 to 80 | A sign |
+| Number | Tile | What it is | What it does |
+|---|---|---|---|
+| 0 | 99 | Floor | Nothing |
+| 1 to 4 | 42 to 45 | Four kinds of wall | Stops everything |
+| 5 to 8, 9 to 12 | 42 to 45, twice | The same four, twice | Breaks when Al goes for it, and leaves a gem, a key, an amulet or a mask, in turn |
+| 13 to 16 | 42 to 45 | The same four | Breaks when Al goes for it |
+| 17 to 25 | 58 to 74, even ones | Lava | Stops everything but a boulder, which it swallows |
+| 26 | 92 | Rubble | Stops everything but Al, who treads it away |
+| 27 | 46 | A gem | Taken, for points |
+| 28 | 76 | A key | Taken; the last one opens the way out |
+| 29 | 51 | An amulet | Taken; Al can put it down, and it [goes off](../systems/al.md#part-2s-amulets) |
+| 30 | 98 | A golden mask | A life |
+| 31 | 49 | A boulder | Al pushes it |
+| 32 to 35 | 99 | A crawler: up, down, left and right | Follows walls, and kills Al beside it |
+| 36 | 51 | An amulet with a wraith in it | As 29, and the wraith comes out as it goes off |
+| 40 to 43 | 4, 8, 6, 10 | A wraith: up, down, left and right | Follows walls, moves levers, and kills Al beside it |
+| 44 to 52 | 36 | Burners in the floor | Flame into the cell above |
+| 54 to 58, 59 to 63 | 94, 95 | Levers on the ceiling, up and down | Each lights the floor's burner ten below it |
+| 65 | 89 | The way out, shut | Stops everything until the last key is taken; it's 100 then, with the same tile. 64 looks the same and never opens |
+| 67 | 93 | Where Al starts | |
+| 68 to 76 | 37 | Burners in the ceiling | Flame into the cell below |
+| 78 to 82, 83 to 87 | 96, 97 | Levers on the floor, up and down | Each lights the ceiling's burner ten below it |
+| 88 to 91 | 77 to 80 | A sign | Stops everything |
 
-No room has 37 to 39, 64 or 100.
+37 to 39 and 66 show the floor's tile; 53 and 77 a burner that never burns. No
+room has 37 to 39, 64 or 100.
 
 ### Part 3's things
 
@@ -100,8 +109,8 @@ From `0bc7:2437` in `paga3.002`.
 
 No room has 55.
 
-What Part 2's and 3's things are is told by their pictures; what they do
-hasn't been read yet.
+What Part 3's things are is told by their pictures; what they do hasn't been
+read yet.
 
 ## Behaviour
 
@@ -116,7 +125,11 @@ hasn't been read yet.
   until [its light is let in](../systems/room-events.md#room-17-the-dark).
 - **When a room starts,** the game's own numbers for what moves (Al, the
   creatures) leave the cell they start in. In Part 1's play, Al's cell holds 47
-  or 67, and every spider's 40.
+  or 67, and every spider's 40. In Part 2's, a wraith's holds 40, but in room 20
+  0, and the cells that a crawler is in and was in hold 33 and 32.
+- **Part 2's levers** are drawn as they lean at the time: a number only says how
+  one starts. In room 3 two wraiths have moved theirs, and lit a burner, by the
+  time the room has appeared.
 
 ## In Reluva
 
@@ -131,8 +144,8 @@ the numbers over it.
 ## Sources and checks
 
 - **Where the facts come from:** each part's routine that draws a cell,
-  followed for every number from 0 to 129; Part 1's that starts a room, at
-  `0000:0555`; ModdingWiki's
+  followed for every number from 0 to 129; the one that starts a room, at
+  `0000:0555` in Part 1 and `0000:0756` in Part 2; ModdingWiki's
   [level page](https://moddingwiki.shikadi.net/wiki/Paganitzu_Level_Format),
   by K1n9_Duk3, for the 16 x 12 numbers.
 - **How it was checked:** all 66 rooms were started in the original, in
@@ -144,7 +157,4 @@ the numbers over it.
 
 ## Open questions
 
-- What sets Part 2's walls that look the same apart (1 to 16).
-- In Part 2's room 3, two levers leaned the other way from the file's when
-  the room started, and a burner was lit.
 - What Part 3's rooms 0 and 25 to 29 are for.

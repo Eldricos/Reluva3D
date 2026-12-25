@@ -1,6 +1,6 @@
 # Paganitzu: sounds
 
-> **Status:** done · **Code:** `src/engines/paganitzu/game/sounds.cpp`, `src/engines/paganitzu/audio/speaker.cpp` · **Checked against:** the code only · **Confidence:** from the code
+> **Status:** partial · **Code:** `src/engines/paganitzu/game/sounds.cpp`, `src/engines/paganitzu/audio/speaker.cpp` · **Checked against:** the code only · **Confidence:** from the code
 
 ## Overview
 
@@ -59,8 +59,30 @@ of 1/18.2 second) or a `PLAY` tune. How those sound is on
 | 17 | A key or the wig taken; a code's digit typed |
 | 18 | Al dying |
 
-Its game never plays 5, 7, 9, 13 or 14. Those of Parts 2 and 3 haven't been
-looked at.
+Its game never plays 5, 7, 9, 13 or 14.
+
+### What each is for, in Part 2
+
+| Number | When |
+|---|---|
+| 1 | A gem taken |
+| 2 | Each step |
+| 3 | A boulder pushed |
+| 4 | A life; a code taken |
+| 5 | A lever moving |
+| 6 | A wall broken |
+| 8 | A boulder into lava |
+| 9 | An amulet taken |
+| 10 | The way out opening |
+| 11 | A wall closing; the walls of room 15 stopping; the way out of room 17 moving; Al's hat landing, as he slips |
+| 12 | Al going through the way out; the walls of room 15 sliding |
+| 14 | An amulet put down |
+| 15 | The end of a death; a puff of dust |
+| 16 | Points being counted |
+| 17 | A key taken; a code's digit typed |
+| 19 | Things blown away or turned into others: each of six steps, a note of 40 to 1039 Hz for 0.05, drawn by lot. The routine makes it from no table |
+
+Its game never plays 7, 13 or 18. Those of Part 3 haven't been looked at.
 
 ### Tunes
 
@@ -75,12 +97,13 @@ too many wait. *(from the code)*
 
 The title's program has no routine of numbered sounds. It beeps as a
 [name is typed](score-and-lives.md#the-high-scores), and the ending has
-[lightning](ending.md#lightning).
+[lightning](ending.md#lightning). In Part 2's ending the dagger strikes with 100
+and then 40 Hz, for 0.5 each (`0746:2f39` in `paga2.001`).
 
 ## In Reluva
 
 `makeNotes` gives a sound's notes by its part and number, and `makeSound` the
-sound of them. In Part 1's game `Speaker` plays them one after another, and
+sound of them. In the game `Speaker` plays them one after another, and
 holds the game where the original would wait. The data viewer's fourth page
 plays each, and `reluva-tool paganitzu sounds` lists their lengths.
 
@@ -94,4 +117,4 @@ plays each, and `reluva-tool paganitzu sounds` lists their lengths.
 
 ## Open questions
 
-- What each sound is for in Parts 2 and 3.
+- What each sound is for in Part 3.

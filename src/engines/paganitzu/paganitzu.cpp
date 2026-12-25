@@ -25,7 +25,7 @@ namespace reluva::paganitzu {
 
 namespace {
 
-const char *const kNotPlayedYet = "Reluva recognises Paganitzu, but can only play its Part 1 yet.";
+const char *const kNotPlayedYet = "Reluva recognises Paganitzu, but can only play its Parts 1 and 2 yet.";
 
 bool isPlayed(const Part *part) {
     return part && paganitzu::isPlayed(part->number);

@@ -16,12 +16,13 @@
 #   files      every numbered file read, with what it holds (files)
 #   screens    every room and message drawn, for EGA and CGA (screens)
 #   sounds     every sound made (sounds)
-# and, for Part 1, which can be played:
+# and, for Parts 1 and 2, which can be played:
 #   rooms      the same keys played in each room, by the rules alone (play)
-#   whole      Part 1 played from its first room to its last, by the keys in
-#              tests/engines/paganitzu/data/part1-keys.txt (play)
+#   whole      the part played from its first room to its last, by the keys in
+#              tests/engines/paganitzu/data/part<number>-keys.txt (play)
 #   run        some of the game with its screen, menu and saved games, and all
-#              that's around it: story, title, ending and high scores (run)
+#              that's around it: story, title, ending and high scores, and in
+#              Part 2 its scenes with the skull and Al's dream (run)
 # What each prints is checksummed, with a summary line, into a record:
 # tests/engines/paganitzu/data/gamedata/<release>/<step>.txt. The step passes
 # when its record is the same as the committed one. Records so far, made on
@@ -48,8 +49,27 @@ else()
     set(slug "unknown-release")
 endif()
 
-file(STRINGS "${CMAKE_CURRENT_LIST_DIR}/data/part1-keys.txt" keys REGEX "^[^#]")
-list(JOIN keys " " keys)
+set(keys "")
+if(part LESS 3)
+    file(STRINGS "${CMAKE_CURRENT_LIST_DIR}/data/part${part}-keys.txt" keys REGEX "^[^#]")
+    list(JOIN keys " " keys)
+endif()
+
+# A saved game the keys lead to: so many of their characters from the first room.
+function(play_to length name)
+    string(SUBSTRING "${keys}" 0 ${length} first_keys)
+    run_tool(played paganitzu play "${game_dir}" 1 "${first_keys}" "${saves}/P${part}_GAME${name}.SAV")
+endfunction()
+
+# A picture every so many milliseconds, up to the last.
+function(watch variable name every last)
+    set(moves "")
+    foreach(at RANGE ${every} ${last} ${every})
+        math(EXPR seconds "${at} / 1000")
+        list(APPEND moves ${every} "=${name}${seconds}")
+    endforeach()
+    set(${variable} "${moves}" PARENT_SCOPE)
+endfunction()
 
 if(STEP STREQUAL "release")
     set(record "release: ${release}\n")
@@ -60,9 +80,12 @@ elseif(STEP STREQUAL "screens")
 elseif(STEP STREQUAL "sounds")
     record_run(sounds "sounds made" paganitzu sounds "${game_dir}")
 elseif(STEP STREQUAL "rooms")
+    set(moves "R9 D9 L9 U9 .20 F D20 R20 U20 L20 F L15 D7 R15 U7 .40")
+    if(part EQUAL 2)
+        set(moves "R9 D9 L9 U9 .20 F D20 R20 A .60 U20 L20 F L15 D7 A R15 U7 .60")
+    endif()
     foreach(room RANGE 1 20)
-        record_run(room${room} "half steps" paganitzu play "${game_dir}" ${room}
-                   "R9 D9 L9 U9 .20 F D20 R20 U20 L20 F L15 D7 R15 U7 .40")
+        record_run(room${room} "half steps" paganitzu play "${game_dir}" ${room} "${moves}")
     endforeach()
 elseif(STEP STREQUAL "whole")
     record_run(whole "half steps" paganitzu play "${game_dir}" 1 "${keys}")
@@ -70,39 +93,69 @@ elseif(STEP STREQUAL "run")
     set(saves "${OUTPUT}/saves")
     file(REMOVE_RECURSE "${saves}")
     # High scores of its own, whatever the copy's are.
-    file(WRITE "${saves}/P1_HIGH.SCO" "ONE\r\nTWO\r\nTHREE\r\nFOUR\r\n\r\n 50000 \r\n 4000 \r\n 300 \r\n 20 \r\n 1 \r\n")
-    # The logos, all of the story, the title left alone, and every page of its menu.
-    record_run(title "the end" paganitzu run "${game_dir}" "${saves}" 0
-               400 =logo 3100 =story1 Enter 500 =story2 Enter 500 =story3 Enter 500 =story4 Enter 500 =story5
-               Enter 500 =story6 Enter 2000 =title 12000 =scores 8000 =makers 8000 =menu
-               Down 200 Enter 500 =scores2 Escape 300 Down 200 Enter 1500 =about1 Enter 500 =about2 Enter 2000
-               Up 200 Up 200 Enter 1500 =order1 Enter 500 =order2 Enter 500 =order3 Enter 500 =order4 Enter 2000
-               =title2 Escape)
-    # Room 1's hint and a few steps; each of the menu's pages; a pause; the game saved in the fifth place.
-    record_run(new "the end" paganitzu run "${game_dir}" "${saves}" 0
-               500 Escape 500 Escape 3500 Enter 1500 =starts 1500 =hint Enter 500 +Right 900 -Right =moved +Left 300 =left -Left
-               P 600 =pause Enter 300
-               F1 1500 Down Down Enter 1500 =help Escape 1000
-               F1 1500 Down Down Down Enter 1000 =sound Escape 1000
-               F1 1500 =menu Enter 1500 Down Down Down Down Enter 1500 =saved)
-    # The code for room 17, which is dark; and a life given up.
-    record_run(resumed "the end" paganitzu run "${game_dir}" "${saves}" 5
-               1000 =resumed F1 1500 +Ctrl +A +L 300 -L -A -Ctrl 1000
-               +7 100 -7 100 +1 100 -1 100 +7 100 -7 3000 Enter 1000 =dark F6 3000 Enter 1000 =again)
-    # Two rooms on: quit, a name typed for the scores, and another game. Then the code that wins it, and its
-    # ending every ten seconds.
-    string(SUBSTRING "${keys}" 0 240 two_rooms)
-    run_tool(played paganitzu play "${game_dir}" 1 "${two_rooms}" "${saves}/P1_GAME3.SAV")
-    set(ending "")
-    foreach(at RANGE 10 290 10)
-        list(APPEND ending 10000 "=ending${at}")
-    endforeach()
-    record_run(won "the end" paganitzu run "${game_dir}" "${saves}" 3
-               1000 F1 1500 Up 200 Up 200 =quit Enter 500 Enter 2000 =entry
-               :Ab1x 300 Backspace 300 :- 300 =name Enter 2000 =scores Escape 1000 Up 200 Enter 3000 Enter 500
-               F1 1500 +Ctrl +A +L 300 -L -A -Ctrl 1000 +5 100 -5 100 +8 100 -8 100 +9 100 -9 ${ending}
-               +N :n -N 2000 =title Escape 500 Escape)
-    file(READ "${saves}/P1_HIGH.SCO" scores)
+    file(WRITE "${saves}/P${part}_HIGH.SCO"
+         "ONE\r\nTWO\r\nTHREE\r\nFOUR\r\n\r\n 50000 \r\n 4000 \r\n 300 \r\n 20 \r\n 1 \r\n")
+    set(code_starts 1500 +Ctrl +A +L 300 -L -A -Ctrl 1000)
+    set(wins F1 ${code_starts} +5 100 -5 100 +8 100 -8 100 +9 100 -9)
+    # From the menu: quit, a name typed for the scores, and another game.
+    set(quits F1 1500 Up 200 Up 200 =quit Enter 500 Enter 2000 =entry
+        :Ab1x 300 Backspace 300 :- 300 =name Enter 2000 =scores Escape 1000 Up 200 Enter 3000 Enter 500)
+    if(part EQUAL 1)
+        # The logos, all of the story, the title left alone, and every page of its menu.
+        record_run(title "the end" paganitzu run "${game_dir}" "${saves}" 0
+                   400 =logo 3100 =story1 Enter 500 =story2 Enter 500 =story3 Enter 500 =story4 Enter 500 =story5
+                   Enter 500 =story6 Enter 2000 =title 12000 =scores 8000 =makers 8000 =menu
+                   Down 200 Enter 500 =scores2 Escape 300 Down 200 Enter 1500 =about1 Enter 500 =about2 Enter 2000
+                   Up 200 Up 200 Enter 1500 =order1 Enter 500 =order2 Enter 500 =order3 Enter 500 =order4 Enter 2000
+                   =title2 Escape)
+        # Room 1's hint and a few steps; each of the menu's pages; a pause; the game saved in the fifth place.
+        record_run(new "the end" paganitzu run "${game_dir}" "${saves}" 0
+                   500 Escape 500 Escape 3500 Enter 1500 =starts 1500 =hint Enter 500
+                   +Right 900 -Right =moved +Left 300 =left -Left P 600 =pause Enter 300
+                   F1 1500 Down Down Enter 1500 =help Escape 1000
+                   F1 1500 Down Down Down Enter 1000 =sound Escape 1000
+                   F1 1500 =menu Enter 1500 Down Down Down Down Enter 1500 =saved)
+        # The code for room 17, which is dark; and a life given up.
+        record_run(resumed "the end" paganitzu run "${game_dir}" "${saves}" 5
+                   1000 =resumed F1 ${code_starts} +7 100 -7 100 +1 100 -1 100 +7 100 -7 3000 Enter 1000 =dark
+                   F6 3000 Enter 1000 =again)
+        # Two rooms on: quit, and another game won by a code, with its ending.
+        play_to(240 3)
+        watch(ending ending 10000 290000)
+        record_run(won "the end" paganitzu run "${game_dir}" "${saves}" 3
+                   1000 ${quits} ${wins} ${ending} +N :n -N 2000 =title Escape 500 Escape)
+    else()
+        record_run(title "the end" paganitzu run "${game_dir}" "${saves}" 0
+                   400 =logo 3100 =story1 Enter 1500 =story2 Enter 2500 =story3 Enter 1500 =story4 Enter 2500 =story5
+                   Enter 1500 =story6 Enter 1500 =story7 Enter 3000 =title 12000 =scores 8000 =makers 8000 =menu
+                   Down 200 Enter 500 =scores2 Escape 300 Down 200 Enter 2500 =about1 Enter 1500 =about2 Enter 2000
+                   Up 200 Up 200 Enter 1500 =order1 Enter 500 =order2 Enter 2000 =title2 Escape)
+        # Room 1 left alone; a pause; each of the menu's pages; the game saved in the fifth place.
+        record_run(new "the end" paganitzu run "${game_dir}" "${saves}" 0
+                   500 Escape 500 Escape 3500 Enter 1500 =starts 2000 =later P 600 =pause Enter 300
+                   F1 1500 Down Down Enter 1500 =help Escape 1000
+                   F1 1500 Down Down Down Enter 1000 =sound Escape 1000
+                   F1 1500 =menu Enter 1500 Down Down Down Down Enter 1500 =saved)
+        # From before room 1's hint: the skull, page by page, and its points; then room 17 by its code, and a life given up.
+        play_to(42 2)
+        record_run(hint "the end" paganitzu run "${game_dir}" "${saves}" 2
+                   1000 =resumed +Right 200 -Right 4000 =hint1 Enter 1500 =hint2 Enter 1500 =hint3 Enter 1500 =hint4
+                   Enter 2000 =back F1 ${code_starts} +7 100 -7 100 +1 100 -1 100 +7 100 -7 3000 =room17 F6 3000 =again)
+        # Before the way out of room 10, and before Al's dream in room 15.
+        play_to(4117 3)
+        watch(scene scene 10000 400000)
+        record_run(middle "the end" paganitzu run "${game_dir}" "${saves}" 3 1000 =room10 +Right 400 -Right ${scene})
+        play_to(6215 4)
+        watch(dream dream 5000 65000)
+        record_run(dream "the end" paganitzu run "${game_dir}" "${saves}" 4 1000 =room15 +Left 1500 -Left ${dream})
+        # Room 3: Al killed by his amulet; quit, and another game won by a code, with its ending.
+        play_to(618 3)
+        watch(ending ending 10000 200000)
+        record_run(won "the end" paganitzu run "${game_dir}" "${saves}" 3
+                   1000 =room3 Space 1000 =amulet 1700 =killed ${quits} ${wins} ${ending}
+                   +N :n -N 2000 =title Escape 500 Escape)
+    endif()
+    file(READ "${saves}/P${part}_HIGH.SCO" scores)
     string(REGEX REPLACE "[\r\n]+" "," scores "${scores}")
     string(APPEND record "scores: ${scores}\n")
 else()

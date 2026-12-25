@@ -7,6 +7,11 @@
 #include "engines/paganitzu/part1/rules.h"
 #include "engines/paganitzu/part1/stage.h"
 #include "engines/paganitzu/part1/state.h"
+#include "engines/paganitzu/part2/ending.h"
+#include "engines/paganitzu/part2/middle_scene.h"
+#include "engines/paganitzu/part2/rules.h"
+#include "engines/paganitzu/part2/stage.h"
+#include "engines/paganitzu/part2/state.h"
 
 #include <type_traits>
 
@@ -38,26 +43,36 @@ private:
 };
 
 using Play1 = PlayOf<part1::State, part1::Rules, part1::Stage>;
+using Play2 = PlayOf<part2::State, part2::Rules, part2::Stage>;
 
 } // namespace
 
 bool isPlayed(int part) {
-    return part == 1;
+    return part == 1 || part == 2;
 }
 
-std::unique_ptr<PartState> makeState(int /*part*/) {
-    return std::make_unique<part1::State>();
+std::unique_ptr<PartState> makeState(int part) {
+    if (part == 1)
+        return std::make_unique<part1::State>();
+    return std::make_unique<part2::State>();
 }
 
-void playEnding(int /*part*/, Scene &scene) {
-    part1::Ending(scene).play();
+void playEnding(int part, Scene &scene) {
+    if (part == 1)
+        part1::Ending(scene).play();
+    else
+        part2::Ending(scene).play();
 }
 
-void playMiddleScene(int /*part*/, Scene & /*scene*/) {
+void playMiddleScene(int part, Scene &scene) {
+    if (part == 2)
+        part2::MiddleScene(scene).play();
 }
 
-std::unique_ptr<Play> makePlay(int /*part*/, Painter &painter, Console &console, uint32_t seed) {
-    return std::make_unique<Play1>(painter, console, seed);
+std::unique_ptr<Play> makePlay(int part, Painter &painter, Console &console, uint32_t seed) {
+    if (part == 1)
+        return std::make_unique<Play1>(painter, console, seed);
+    return std::make_unique<Play2>(painter, console, seed);
 }
 
 } // namespace reluva::paganitzu

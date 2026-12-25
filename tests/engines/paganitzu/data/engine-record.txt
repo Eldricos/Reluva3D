@@ -21,10 +21,23 @@ paganitzu1.viewer: 12 a44aee3d209cb087
 paganitzu2.games: 1
 paganitzu2.description: Paganitzu Part 2: Quest for the Silver Dagger (unknown release)
 paganitzu2.verify: whole
-paganitzu2.run: Reluva recognises Paganitzu, but can only play its Part 1 yet.
+paganitzu2.titled: 59164 ms, 929d82d736b84b14
+paganitzu2.played: 43142 ms, 56f6e9efc413daf9
+paganitzu2.resumed: 13942 ms, f816240c772734ac
+paganitzu2.left: 17750 ms, bdd4299b6043cc11
+paganitzu2.saved.2: File 2: room 1, 630 points
+paganitzu2.saved.3: File 3: room 2, 2093 points
+paganitzu2.dreamed: 115873 ms, 8c7b73ae0fbd73b6
+paganitzu2.middle: 213071 ms, 3e77cf4ddb5a14d6
+paganitzu2.won: 340460 ms, dfe28188b1dc87d9, ended by itself
+paganitzu2.score.5555: PPPPPPPPPPPPP
+paganitzu2.score.4444: QQQQQQQQQQQQQQ
+paganitzu2.score.3333: RRRRRRRRRR
+paganitzu2.score.2222: SSSSSSS
+paganitzu2.score.2093: AA
 paganitzu2.viewer: 12 514233231c2e214f
 paganitzu3.games: 1
 paganitzu3.description: Paganitzu Part 3: Jewel of the Yucatan (unknown release)
 paganitzu3.verify: whole
-paganitzu3.run: Reluva recognises Paganitzu, but can only play its Part 1 yet.
+paganitzu3.run: Reluva recognises Paganitzu, but can only play its Parts 1 and 2 yet.
 paganitzu3.viewer: 12 305e4b25db90a55d

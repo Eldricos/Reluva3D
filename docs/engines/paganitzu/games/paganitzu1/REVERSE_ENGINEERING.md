@@ -55,8 +55,8 @@ extended. The facts themselves are on their pages, each with its source.
   script looked for each of one's pictures among the other's.
 - **The title's program,** `paga1.001`, was read in the same way. The numbers of
   pcxLib's effects were matched to what they do by films.
-- **A way through each room** was found by a search over Reluva's own rules, each
-  room starting as the one before had left the game.
+- **A way through each room** was found by a search over Reluva's own rules,
+  each room starting as the one before had left the game.
 - **1.02's programs** were compared with 1.01's byte by byte, leaving out the
   addresses that DOS or the linker sets.
 
@@ -73,8 +73,8 @@ extended. The facts themselves are on their pages, each with its source.
 | `reluva-tool paganitzu text` | Prints the messages, or draws one |
 | `reluva-tool paganitzu screens` | Draws every room and message, with checksums |
 | `reluva-tool paganitzu sounds` | Makes every sound, with checksums |
-| `reluva-tool paganitzu play` | Plays Part 1's rules without a screen, from a room or a saved game, by keys for each half step, and saves |
-| `reluva-tool paganitzu run` | Runs Part 1 whole, its menu too, by keys at given times, and takes pictures |
+| `reluva-tool paganitzu play` | Plays the rules of Part 1 or 2 without a screen, from a room or a saved game, by keys for each half step, and saves |
+| `reluva-tool paganitzu run` | Runs Part 1 or 2 whole, its menu too, by keys at given times, and takes pictures |
 
 ## Working files not included
 

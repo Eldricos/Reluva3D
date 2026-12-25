@@ -57,11 +57,10 @@ one sheet, ten to a row, and the data viewer's second page shows them all.
 
 ## Sources and checks
 
-- **Where the facts come from:** Microsoft's published description of
-  `GET`; ModdingWiki's
-  [graphics page](https://moddingwiki.shikadi.net/wiki/Paganitzu_Graphics_Format),
-  by K1n9_Duk3; the files. The uses are from each program's `BLOAD`
-  statements.
+- **Where the facts come from:** Microsoft's published description of `GET`;
+  ModdingWiki's [graphics
+  page](https://moddingwiki.shikadi.net/wiki/Paganitzu_Graphics_Format), by
+  K1n9_Duk3; the files. The uses are from each program's `BLOAD` statements.
 - **How it was checked:** every file reads to its end. The rooms drawn
   with them match the original's screen ([rooms](rooms.md#sources-and-checks)),
   for EGA and CGA, and so do the panel's digits, which read the score off

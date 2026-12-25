@@ -15,6 +15,9 @@
 #include "engines/paganitzu/part1/rules.h"
 #include "engines/paganitzu/part1/show.h"
 #include "engines/paganitzu/part1/state.h"
+#include "engines/paganitzu/part2/rules.h"
+#include "engines/paganitzu/part2/show.h"
+#include "engines/paganitzu/part2/state.h"
 #include "engines/paganitzu/parts.h"
 #include "engines/paganitzu/tools/support.h"
 
@@ -189,8 +192,43 @@ private:
     part1::Rules _rules;
 };
 
-std::unique_ptr<Player> makePlayer(int /*part*/, const Rooms &rooms) {
-    return std::make_unique<Player1>(rooms);
+class Teller2 : public Teller, public part2::Show {
+public:
+    uint64_t tick() const override { return _tick; }
+    void halfPasses() { _tick += kHalfTicks; }
+
+    void cellsTurn(std::span<const int> cells) override {
+        for (const int cell : cells)
+            tell("something else is in", cell);
+    }
+    void leverMoves(int cell) override { tell("a lever moves in", cell); }
+    void alDies() override { std::printf("  Al dies\n"); }
+    void hintFound(int room) override { std::printf("  room %d's hint\n", room); }
+    void wallCloses(int cell) override { tell("a wall closes in", cell); }
+    void alDreams(const std::function<bool()> & /*half*/) override { std::printf("  Al dreams\n"); }
+
+private:
+    static constexpr uint64_t kHalfTicks = 2;
+    uint64_t _tick = 0;
+};
+
+class Player2 : public Player {
+public:
+    explicit Player2(const Rooms &rooms) : _rules(_state, rooms, _teller) {}
+    PartState &state() override { return _state; }
+    PartRules &rules() override { return _rules; }
+    void halfPasses() override { _teller.halfPasses(); }
+
+private:
+    part2::State _state;
+    Teller2 _teller;
+    part2::Rules _rules;
+};
+
+std::unique_ptr<Player> makePlayer(int part, const Rooms &rooms) {
+    if (part == 1)
+        return std::make_unique<Player1>(rooms);
+    return std::make_unique<Player2>(rooms);
 }
 
 int cmdPlay(int argc, char **argv) {

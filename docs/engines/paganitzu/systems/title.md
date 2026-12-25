@@ -1,14 +1,15 @@
 # Paganitzu: story, title and menu
 
-> **Status:** partial · **Code:** `src/engines/paganitzu/ui/title.cpp`, `src/engines/paganitzu/ui/story.cpp`, `src/engines/paganitzu/ui/scene.cpp`, `src/engines/paganitzu/render/reveal.cpp` · **Checked against:** the original running · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/paganitzu/ui/title.cpp`, `src/engines/paganitzu/ui/title_look.cpp`, `src/engines/paganitzu/ui/story.cpp`, `src/engines/paganitzu/ui/scene.cpp`, `src/engines/paganitzu/render/reveal.cpp` · **Checked against:** the original running · **Confidence:** confirmed unless marked
 
 ## Overview
 
 Before and between games a part shows its makers' logos, its story and a title
-with a menu. In Part 1 that's a program of its own, `paga1.001`, which starts
-the game and is started again when the game ends. Addresses are in 1.01's.
-What's written is all [messages](../formats/messages.md), given here by their
-numbers.
+with a menu. That's a program of its own, such as Part 1's `paga1.001`, which
+starts the game and is started again when the game ends. Parts 1 and 2 go the
+same way, with [other pictures and pages](#part-2s-pictures-and-pages).
+Addresses are in 1.01's `paga1.001`, but in the section on Part 2. What's
+written is all [messages](../formats/messages.md), given here by their numbers.
 
 ## How it works
 
@@ -22,6 +23,9 @@ text, `PAGA1.TMP`:
 | The title (`0000:1c45`) | A game starts | The graphics, `-E` or `-C`; `-Q` for no sound; the joystick's limits |
 | The game (`73c1` in `paga1.002`) | The last life lost, or *Quit* | The same, and `-KSTITLE` with the score, `-KSSCORE` |
 | The game (`767b`) | Room 20 left, or the code 589 | The same, and `-KSEND` with the score |
+
+Part 2 does the same with `PAGA2.TMP`, and has a third such message, `-KSMID`,
+for its [scene after room 10](ending.md#part-2s-middle-scene).
 
 After `-KSTITLE` the logos and the story are left out. After `-KSEND` the
 [ending](ending.md) comes first. Both then go to the
@@ -96,12 +100,29 @@ their prompt (407) asks for Enter. Esc goes back to the title.
 
 **Back to DOS** (`0000:399b`) leaves a screen of text on how to order.
 
+### Part 2's pictures and pages
+
+In `paga2.001`, from `0000:0b01` on.
+
+| | Part 1 | Part 2 |
+|---|---|---|
+| The story | One picture, `P1_BACKE`, and six pages | Three pictures, and seven pages: `P2IMAGE3` with 1 and 9, `P2ALFALE` with 17 and 28, `P2DOORE` with 40, 53 and 63 |
+| Its text | Over the picture | In a part of each picture kept free for it: 48, 30 to 287, 173; then 0, 20 to 168, 160; then 140, 30 to 316, 160 |
+| Each picture | Comes in as a spiral | The same, over the whole screen, and over the last one |
+| The makers | 285 | 67 |
+| The gleam | Ends in a star, and rests | Four pictures at 32, 39, round and round without a rest (`0000:3142`) |
+| About the game | Al's portrait, with 303 and 320 | The dagger, `P2_DAG3E`, which comes in at 112, 10 and goes on to 200 (`0000:31c0`), with 85 and 102 |
+| How to order | 339; 396 and 389 with a picture; 358; 380 | 132; 151 with a picture of cards; 173 |
+| The prompt under a page | 407 | 200 |
+| A name for the scores | 408 | 121 |
+
 ## In Reluva
 
-`Game` goes from `playStory` to `Title`, the game, `Ending` and the title again,
-in place of the two programs and their file. `Scene` has the page that the next
-picture is made on, the ways it appears and the fades. `revealPieces` gives the
-pieces in which a picture appears, in order.
+`TitleLook` has what differs from part to part. `Game` goes from `playStory` to
+`Title`, the game, `Ending` and the title again, in place of the two programs
+and their file. `Scene` has the page that the next picture is made on, the ways
+it appears and the fades. `revealPieces` gives the pieces in which a picture
+appears, in order.
 
 - **Pace.** The logos move a pixel in 1.1 ms, or three in 2.5; a picture takes
   0.1 seconds to appear, and the story's 0.17. The original does these as fast
@@ -115,7 +136,8 @@ pieces in which a picture appears, in order.
 
 ## Sources and checks
 
-- **Where the facts come from:** `paga1.001` at the addresses above.
+- **Where the facts come from:** `paga1.001` and `paga2.001` at the addresses
+  above.
 - **How it was checked:** the original was filmed in DOSBox, and Reluva's
   screen laid over the film's: the logos where they stop, the story's first
   four pages, the title, its menu, the scores and the four ordering screens are
@@ -123,8 +145,12 @@ pieces in which a picture appears, in order.
   [Part 1's TESTING.md](../games/paganitzu1/TESTING.md#against-the-original).
 - **Not in a film:** the story's last two pages, the two about the game, and
   the spiral half way. *(from the code)*
+- **Part 2's** was filmed as well: its logos, the whole story, the title, its
+  scores and makers, the pages about the game and on ordering, and the name
+  typed were all found in Reluva's ([Part 2's
+  TESTING.md](../games/paganitzu2/TESTING.md#against-the-original)).
 
 ## Open questions
 
-- Parts 2 and 3: this page is Part 1's. They come in phases 6 and 7 of
+- Part 3: this page is Parts 1 and 2's. It comes in phase 7 of
   [the plan](../PLAN.md#phases).
