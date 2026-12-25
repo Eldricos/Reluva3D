@@ -139,6 +139,15 @@ void takeWeaponLook(uint32_t property, const std::string &value, WeaponClass &ou
     case hashName("GeometryName"):
         out.geometry = value;
         break;
+    case hashName("IconTexture"):
+        out.icon = value;
+        break;
+    case hashName("ReticuleTexture"):
+        out.reticle = value;
+        break;
+    case hashName("ScopeTexture"):
+        out.scope = value;
+        break;
     case hashName("HighResGeometry"):
         out.firstPersonGeometry = value;
         break;
@@ -739,6 +748,12 @@ void takeSoldierLook(uint32_t property, const std::string &value, SoldierClass &
         break;
     case hashName("TurnOffSound"):
         out.turnOffSound = value;
+        break;
+    case hashName("MapTexture"):
+        out.mapIcon = value;
+        break;
+    case hashName("MapScale"):
+        out.mapScale = number(value);
         break;
     case hashName("FirstPerson"): // its level's place, then the model
         out.firstPerson = value.substr(value.find(';') + 1);

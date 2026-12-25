@@ -91,7 +91,7 @@ private:
 struct Character {
     int team = 0;
     bool player = false; ///< Whether a person plays them.
-    /** Which of their side's first and last names is theirs, to be taken modulo how many there are. */
+    /** What their first and last names are made of: BattleNames::soldier. */
     std::array<uint32_t, 2> names{};
     int unit = -1;     ///< Their class, by its number in the team's.
     int post = -1;     ///< Where they come onto the map, or did.
@@ -153,8 +153,12 @@ public:
 
     /** Makes one of a team's soldiers a person's; they choose before they come. @return Their number, or -1. */
     int addPlayer(int team);
+    /** Has a player who isn't on the map fight for another team, as one more there. */
+    void changeSides(int character, int team);
     /** What a player has chosen, from their next life on. */
     void choose(int character, int unit, int post);
+    /** Takes a player's choice back, until they choose again. */
+    void withdraw(int character);
     /** Goes on after the battle has, with what happened in it. */
     void update(float seconds, const std::vector<BattleEvent> &events);
 

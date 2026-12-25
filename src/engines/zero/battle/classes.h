@@ -88,6 +88,8 @@ struct SoldierClass {
     std::string engineSound;  ///< Of a jet pack, or a droideka.
     std::string turnOnSound;  ///< The same, starting; or a droideka's folding,
     std::string turnOffSound; ///< and unfolding.
+    std::string mapIcon;      ///< Its texture on the map; empty for what isn't shown there.
+    float mapScale = 1;       ///< Of that.
 };
 
 /** What a weapon does. */
@@ -116,6 +118,9 @@ struct WeaponClass {
     std::string firePoint = "hp_fire";
     std::string ordnance;
     std::string texture; ///< A lightsabre's blade's.
+    std::string icon;    ///< Textures for who holds it: what's in their hands,
+    std::string reticle; ///< what they aim with,
+    std::string scope;   ///< and the upper left of what they look through, zoomed in.
 
     int rounds = 1; ///< In a clip; none (0 or below) for what overheats instead, or never runs out.
     float reloadTime = 0.6f;

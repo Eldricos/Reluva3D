@@ -172,6 +172,32 @@ void testWaves(const std::filesystem::path &dir) {
     CHECK(conquest.fighterOf(me) != nullptr);
 }
 
+void testChangingSides(const std::filesystem::path &dir) {
+    const Level level(dir);
+    ClassBook book(level.catalog);
+    const Battlefield field = makeField({post("one", -100, 1), post("two", 100, 2)});
+    MissionSetup setup = makeSetup();
+    setup.teams[1].bleeds.clear();
+    setup.teams[2].bleeds.clear();
+    Battle battle(book, field.world(), 1);
+    Conquest conquest(battle, field, setup, 0, 1);
+    const int first = conquest.addPlayer(1);
+    // A choice taken back keeps them off the map.
+    conquest.choose(first, 0, 0);
+    conquest.withdraw(first);
+    run(battle, conquest, 12);
+    CHECK(!conquest.fighterOf(first) && conquest.team(1).living == 3);
+    // They're one more on the other side, though all there are on the map.
+    CHECK(conquest.team(2).living == 4);
+    conquest.changeSides(first, 2);
+    run(battle, conquest, 12);
+    CHECK(!conquest.fighterOf(first));
+    conquest.choose(first, 0, 1);
+    run(battle, conquest, 12);
+    CHECK(conquest.team(1).living == 3 && conquest.team(2).living == 5);
+    CHECK(conquest.fighterOf(first) && conquest.fighterOf(first)->team == 2);
+}
+
 void testBleeding(const std::filesystem::path &dir) {
     const Level level(dir);
     ClassBook book(level.catalog);
@@ -225,6 +251,7 @@ void testEnd(const std::filesystem::path &dir) {
 const test::Suite kSuite("zero.unit.conquest", {
                                                    {"post", testPost},
                                                    {"waves", testWaves},
+                                                   {"changing sides", testChangingSides},
                                                    {"bleeding", testBleeding},
                                                    {"end", testEnd},
                                                });

@@ -17,14 +17,15 @@ namespace reluva::zero {
 
 namespace {
 
-constexpr float kRespawnTime = 4;    // (0x4eeae0)
-constexpr float kBodyTime = 10;      // the dead lie there for
-constexpr float kLastStand = 20;     // without a post (0x4fdf90)
-constexpr float kReserveGrace = 900; // without reserves, before the worst begin to die
-constexpr float kReserveStep = 15;   // and between one and the next
-constexpr float kBleedPoint = 4;     // of the rate times seconds, for each reinforcement
-constexpr float kFirstWave = 0.1f;   // (0x4fc7f6)
-constexpr float kEarlyWave = 1;      // after each of the first (0x4fd030)
+constexpr uint32_t kNameNumbers = 1 << 20; // well past any list of names
+constexpr float kRespawnTime = 4;          // (0x4eeae0)
+constexpr float kBodyTime = 10;            // the dead lie there for
+constexpr float kLastStand = 20;           // without a post (0x4fdf90)
+constexpr float kReserveGrace = 900;       // without reserves, before the worst begin to die
+constexpr float kReserveStep = 15;         // and between one and the next
+constexpr float kBleedPoint = 4;           // of the rate times seconds, for each reinforcement
+constexpr float kFirstWave = 0.1f;         // (0x4fc7f6)
+constexpr float kEarlyWave = 1;            // after each of the first (0x4fd030)
 constexpr int kEarlyWaves = 3;
 constexpr float kLethal = 1e6f;
 constexpr int kNeverOut = std::numeric_limits<int>::max();
@@ -143,8 +144,8 @@ Conquest::Conquest(Battle &battle, const Battlefield &field, const MissionSetup 
         for (int unit = 0; !team.setup->classes.empty() && unit < team.setup->units; ++unit) {
             Character character;
             character.team = int(i);
-            character.names[0] = uint32_t(random::below(_random, 64));
-            character.names[1] = uint32_t(random::below(_random, 64));
+            character.names[0] = random::below(_random, kNameNumbers);
+            character.names[1] = random::below(_random, kNameNumbers);
             _characters.push_back(character);
         }
     }
@@ -160,6 +161,17 @@ int Conquest::addPlayer(int team) {
         }
     }
     return -1;
+}
+
+void Conquest::changeSides(int character, int team) {
+    _characters[size_t(character)].team = team;
+    withdraw(character);
+}
+
+void Conquest::withdraw(int character) {
+    Character &who = _characters[size_t(character)];
+    who.ready = false;
+    who.wave = -1;
 }
 
 void Conquest::choose(int character, int unit, int post) {
