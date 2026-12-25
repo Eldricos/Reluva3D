@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -22,6 +23,21 @@ constexpr size_t kSides = 6;
 
 /** How a team takes another. */
 enum class Relation : int8_t { kEnemy = -1, kNeutral = 0, kFriend = 1 };
+
+/** What a side is given for a battle by a planet it holds in Galactic Conquest; a bit each (0x731a84). */
+enum class Bonus : uint8_t {
+    kRegeneration = 0x01,
+    kSensorJam = 0x04,
+    kHero = 0x08,
+    kReinforcements = 0x10,
+    kSabotage = 0x20,
+    kSneakAttack = 0x40,
+    kTraining = 0x80,
+};
+constexpr size_t kBonusBits = 8;
+
+/** The bonus the scripts of the menus and missions name so, in any letters; none for others. */
+std::optional<Bonus> bonusNamed(const std::string &name);
 
 /** Music for a part of a battle, or a voice for a moment of it. */
 struct BattleCue {
@@ -51,13 +67,15 @@ struct TeamSetup {
     Side side = Side::kNone;
     std::vector<UnitClass> classes;
     std::string hero;       ///< Its class; it only comes by bringHero().
-    bool heroComes = false; ///< Whether the mission has it come, whatever the player's options.
+    uint8_t bonuses = 0;    ///< Bits of Bonus.
     int units = 0;          ///< On the map at once.
     int reinforcements = 0; ///< To begin with, those on the map among them.
     float aggressiveness = 1;
     std::vector<Bleed> bleeds;
     std::array<Relation, kTeams> relations{}; ///< Itself with it.
 
+    bool has(Bonus bonus) const { return (bonuses & uint8_t(bonus)) != 0; }
+    void give(Bonus bonus) { bonuses |= uint8_t(bonus); }
     /** Has the hero among its soldiers, in the place of one of the first class (0x4fd9a0). */
     void bringHero();
 
@@ -65,9 +83,10 @@ struct TeamSetup {
     std::string victoryMusic;
     std::string defeatMusic;
     std::string outOfBoundsVoice;
-    std::array<std::string, kTeams> bleedingVoices;              ///< What it hears when each team loses reinforcements.
-    std::array<BattleCue, kTeams> lowVoices;                     ///< And when each has few left.
-    std::vector<std::pair<std::string, std::string>> objectives; ///< Colours, and texts' keys.
+    std::array<std::string, kTeams> bleedingVoices; ///< What it hears when each team loses reinforcements.
+    std::array<BattleCue, kTeams> lowVoices;        ///< And when each has few left.
+    std::array<std::array<std::string, kBonusBits>, kTeams> bonusVoices; ///< And of each team's bonuses, by bit.
+    std::vector<std::pair<std::string, std::string>> objectives;         ///< Colours, and texts' keys.
 };
 
 /** Where a camera looks from before the player is on the map. */

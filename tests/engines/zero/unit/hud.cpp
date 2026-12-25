@@ -104,6 +104,7 @@ void testNames(const std::filesystem::path &) {
         {"common.sides.rep.firstnames.02", u"Beta"},
         {"common.sides.cis.lastnames.01", u"One"},
         {"level.naboo1.camp", u"Camp"},
+        {"level.naboo1.locals", u"Gungans"},
         {"common.none", u"None"},
     };
     const FindText find = [&texts](const std::string &key) -> std::optional<std::u16string> {
@@ -120,6 +121,10 @@ void testNames(const std::filesystem::path &) {
     CHECK(names.unit("rep_inf_man") == u"Trooper" && names.unit("cis_inf_man") == u"cis_inf_man");
     CHECK(names.weapon("rep_weap_inf_rifle") == u"Rifle");
     CHECK(names.side(1) == u"Republic");
+    MissionSetup withLocals = setup;
+    withLocals.teams[2].side = Side::kLocals;
+    const Conquest others(battle, field, withLocals, 0, 1);
+    CHECK(BattleNames(find, others, "naboo1").side(2) == u"Gungans");
     CHECK(names.post(0) == u"Camp" && names.post(1) == u"None");
     for (size_t i = 0; i < conquest.characters().size(); ++i) {
         const std::u16string name = names.soldier(int(i));
@@ -181,6 +186,49 @@ void testStats(const std::filesystem::path &dir) {
     CHECK(state.battle.leaving && !state.battle.restarting);
 }
 
+// The lists of what one soldier did, and of who did the most.
+void testAwards(const std::filesystem::path &dir) {
+    std::filesystem::create_directories(dir);
+    ScriptHost host;
+    InterfaceScreens screens(host);
+    ShellState state(dir, dir);
+    addBattleFunctions(host, state, screens);
+    state.battle.rows = {{.name = u"Ann", .team = 1, .longestStay = 75, .nemesis = {u"Di", 2}},
+                         {.name = u"Bob",
+                          .team = 1,
+                          .player = true,
+                          .kills = 3,
+                          .vehicles = 2,
+                          .longestLife = 125,
+                          .unit = {u"CLONE\nPILOT", 61}},
+                         {.name = u"Di", .team = 2, .vehicles = 2, .longestStay = 74}};
+    CHECK(!host.runText(R"(
+        starts = {}
+        function ifs_awardstats_seticonstartside(at) tinsert(starts, at) end
+        ScriptCB_GetPersonalStats(1, 1)
+        count = getn(stats_listbox_contents)
+        class = stats_listbox_contents[5].contentsustr
+        life = stats_listbox_contents[8].contentsustr
+        nobody = stats_listbox_contents[11].contentsustr
+        ScriptCB_GetPersonalStats(1, 2)
+        nemesis = stats_listbox_contents[11].contentsustr
+        ScriptCB_GetAwardStats(2)
+        awards = getn(stats_listbox_contents)
+        tanks = stats_listbox_contents[3].contentsustr
+        camper = stats_listbox_contents[5].contentsustr
+        traitor = stats_listbox_contents[7].contentsustr
+    )"));
+    CHECK(host.problems().empty());
+    CHECK(host.global("count").number == 12 && host.global("awards").number == 10);
+    CHECK(host.global("class").wideText() == u"CLONE PILOT (1:01)" && host.global("life").wideText() == u"2:05");
+    CHECK(host.global("nobody").wideText().empty() && host.global("nemesis").wideText() == u"Di (2)");
+    // The first of those alike has it.
+    CHECK(host.global("tanks").wideText() == u"Bob (2)" && host.global("camper").wideText() == u"Ann (1:15)");
+    CHECK(host.global("traitor").wideText().empty());
+    const std::vector<ScriptValue> starts = host.global("starts").items;
+    CHECK(starts.size() == 2 && starts[0].number == 1 && starts[1].number == 3);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("zero.unit.hud", {
@@ -189,4 +237,5 @@ static const reluva::test::Suite kSuite("zero.unit.hud", {
                                                              {"names", testNames},
                                                              {"map", testMap},
                                                              {"stats", testStats},
+                                                             {"awards", testAwards},
                                                          });

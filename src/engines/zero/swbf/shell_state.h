@@ -30,20 +30,39 @@ constexpr int kNoticeError = 4;
 /** A map to play, as the menus chose it. */
 struct Mission {
     std::string map;                  ///< Its script's name: "nab1c".
-    int side = 0;                     ///< The player's; 0 to choose there.
+    int side = 1;                     ///< The player's.
     std::array<std::string, 2> teams; ///< Their names' keys, if not the map's own.
 };
 
 /** What the screens in a battle ask of it, and show of it. */
 struct ShellBattle {
-    /** How one of the soldiers has done. */
+    /** How one of the soldiers has done (CharacterRecord has what each number is). */
     struct Row {
+        /** What they had the longest, or whom they met the most; without a name if nothing or nobody. */
+        struct Most {
+            std::u16string name;
+            int count = 0; ///< Times, or seconds.
+        };
         std::u16string name;
         int team = 0;
         bool player = false;
         int kills = 0;
         int deaths = 0;
         int captures = 0;
+        int teamKills = 0;
+        int headShots = 0;
+        int vehicles = 0;
+        int weakKills = 0;
+        int bestStreak = 0;
+        int bestSpree = 0;
+        int escapes = 0;
+        int longestLife = 0; ///< Seconds.
+        int longestStay = 0; ///< Seconds.
+        Most unit{};
+        Most weapon{};
+        Most vehicle{};
+        Most nemesis{};
+        Most bait{};
     };
     /** Whether there is one: the screens are the menus' otherwise. */
     bool on = false;
@@ -55,7 +74,9 @@ struct ShellBattle {
     bool leaving = false;
     ///@}
     std::vector<Row> rows;
-    std::array<std::string, 2> icons; ///< The sides' models.
+    std::array<std::string, 2> icons;       ///< The sides' models,
+    std::array<InterfaceColor, 2> colors{}; ///< and colours,
+    std::array<int, 2> left{};              ///< and reinforcements.
 };
 
 /** The menus' state behind the scripts. */
@@ -76,7 +97,7 @@ struct ShellState {
     int controlMode = 0; ///< Whose controls are being set: Profile::keys.
     Profile marked;      ///< One to go back to.
     bool splitScreen = false;
-    int side = 1;                            ///< The one the player chose.
+    int side = 1;                            ///< The player's in the first mission.
     std::vector<std::function<void()>> soon; ///< What's to be done once the scripts are back.
 
     std::vector<Mission> missions;
@@ -92,9 +113,15 @@ struct ShellState {
     ScriptValue conquest; ///< The galactic conquest's state, kept over a battle.
     ScriptValue campaign; ///< Where a campaign was, the same.
     std::string conquestName;
-    bool battleKnown = false;
-    bool battleWon = false;
+    ScriptValue conquestPlayers; ///< And which side each player there is.
+    int lastWinner = -1;         ///< The team that won the last battle; -1 when that doesn't count.
+    /** What the missions are played by. */
+    ///@{
     bool conquestRules = false;
+    bool historicalRules = false; ///< A campaign's.
+    bool canSwitchSides = true;
+    std::array<uint8_t, 2> bonuses{}; ///< The sides', from their planets (TeamSetup::bonuses).
+    ///@}
     ShellBattle battle;
 
     int error = 0; ///< The last that went wrong; 0 for nothing.

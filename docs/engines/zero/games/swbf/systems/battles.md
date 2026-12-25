@@ -19,7 +19,7 @@ which says everything by functions of the program's (the table is at
 
 | Function | What it gives |
 |---|---|
-| `SetTeamName(team, name)` | Its name, by which its side is known (0x4fd340): Alliance, Empire, Republic, CIS or locals |
+| `SetTeamName(team, name)` | Its name, by which its side is known (0x4fd340): Alliance, Empire, Republic, CIS, or for any other, such as *Gungans*, locals |
 | `AddUnitClass(team, class, most)` | A class of soldier, and how many the computer has of it |
 | `SetHeroClass(team, class)`, `ActivateBonus(team, "HERO")` | See [Heroes](#heroes) |
 | `SetTeamIcon(team, texture)` | |
@@ -116,8 +116,8 @@ profile has heroes on, and in a few because the script calls
 and the first class gets room for one fewer (0x4fd9a0). So one of the
 computer's soldiers is the hero sooner or later, and whoever was comes
 back as the hero again (0x4fd9f0). The player can't choose it
-*(inferred)*. `ActivateBonus`'s other names are bonuses of Galactic
-Conquest.
+*(inferred)*. The other bonuses are
+[Galactic Conquest's](single-player.md#bonuses).
 
 ### The map's bounds
 

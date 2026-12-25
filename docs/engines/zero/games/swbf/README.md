@@ -19,8 +19,9 @@ droids, heroes, natives and each map's weather are there. The menus and
 missions are run by the game's own scripts, and in a test between the
 computer's soldiers, all 44 missions are fought to an end, won by each side.
 
-The campaigns and Galactic Conquest start, but haven't been played through.
-Playing with others isn't there. Nothing has been compared with the original
+Both campaigns and Galactic Conquest go from battle to battle to their end,
+with their films, bonuses and saved games. A test without a window plays
+them through; no person has yet. Playing with others isn't there. Nothing has been compared with the original
 running yet. The game is imported from its CDs and its files checked. The
 plan is in [PLAN.md](PLAN.md).
 
@@ -91,6 +92,7 @@ PageUp and PageDown go by 10, Home and End to the ends.
 | [systems/loading.md](systems/loading.md) | The loading screen |
 | [systems/plants.md](systems/plants.md) | Grass, bushes and trees' crowns |
 | [systems/soldiers.md](systems/soldiers.md) | How soldiers move, and what they're hit as |
+| [systems/single-player.md](systems/single-player.md) | The campaigns, Galactic Conquest and its bonuses, and what's counted of each soldier |
 | [systems/sound.md](systems/sound.md) | How sounds are chosen, placed and mixed; music; a map's own sounds |
 | [systems/vehicles.md](systems/vehicles.md) | Vehicles, fixed guns and recharge droids: how they move, aim, come and break |
 | [systems/weapons.md](systems/weapons.md) | Weapons, shots, explosions and damage |

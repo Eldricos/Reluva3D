@@ -116,13 +116,16 @@ struct Character {
     int wave = -1;     ///< The one they come with; -1 before they have a place in it.
     int slot = 0;      ///< Their place in it.
     float outside = 0; ///< For how long they've been out of the map's bounds, in seconds.
-    int kills = 0;
-    int teamKills = 0;
+    int kills = 0;     ///< Of enemies.
+    int teamKills = 0; ///< Of friends, themselves among them.
     int deaths = 0;
     int captures = 0;
 
+    /** The kills that are shown for them (0x4f7de0). */
+    int points() const { return kills - teamKills; }
+
     /** What the lists of the best sort them by (0x4fe151). */
-    int score() const { return (captures * 5 - teamKills) * 2 + kills; }
+    int score() const { return (captures * 5 - deaths) * 2 + points(); }
 };
 
 /** A team in a battle. */
@@ -138,6 +141,8 @@ struct Team {
     float outTime = 0;
     float countdown = 0; ///< Until they lose for want of a post; meaningful while `isCounting`.
     bool isCounting = false;
+    bool isReinforced = false; ///< Whether each bonus that's given once has been.
+    bool hasSneaked = false;
 };
 
 /** Something that happened in the battle's rules, to be told of. */
@@ -213,6 +218,7 @@ public:
 private:
     void takeDeath(const BattleEvent &event);
     void updatePosts(float seconds);
+    void updateBonuses(float seconds);
     void updateTeam(float seconds, int number);
     void updateWaves(float seconds);
     void updateCharacter(float seconds, int number);

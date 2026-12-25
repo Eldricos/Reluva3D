@@ -75,7 +75,8 @@ bool HeldControls::isIn(const std::vector<ControlCode> &codes, const Profile &pr
 
 BattleGame::Fight::Fight(const Catalog &catalog, const Battlefield &field, const MissionSetup &setup, size_t file,
                          uint32_t seed)
-    : book(catalog), battle(book, field.world(), seed), conquest(battle, field, setup, file, seed + 1) {
+    : book(catalog), battle(book, field.world(), seed), conquest(battle, field, setup, file, seed + 1),
+      statistics(battle, conquest) {
     battle.setWater(field.water());
     battle.setFlyHeights(setup.minFlyHeight, setup.maxFlyHeight, setup.maxPlayerFlyHeight);
 }
@@ -93,9 +94,16 @@ Error BattleGame::start() {
     _mission.map = fs::toLower(_mission.map);
     if (Error err = readMission(_catalog, _mission.map, _setup))
         return err;
-    if (_shell.state().players[0].heroes)
-        for (const size_t team : {1u, 2u})
-            _setup.teams[team].bringHero();
+    // Campaigns and Galactic Conquest have only the heroes they give (0x4f69d0).
+    const ShellState &shell = _shell.state();
+    const bool heroes = shell.players[0].heroes && !shell.historicalRules && !shell.conquestRules;
+    for (const size_t number : {1u, 2u}) {
+        TeamSetup &team = _setup.teams[number];
+        if (shell.conquestRules)
+            team.bonuses |= shell.bonuses[number - 1];
+        if (heroes || team.has(Bonus::kHero))
+            team.bringHero();
+    }
     const std::string map = _mission.map.substr(0, kMapName);
     const std::vector<size_t> files = mapFiles(_catalog);
     const auto it =
@@ -120,11 +128,10 @@ Error BattleGame::begin() {
     const uint32_t seed = _random();
     _fight = std::make_unique<Fight>(_catalog, _field, _setup, _file, seed);
     Fight &fight = *_fight;
-    const auto difficulty = Difficulty(std::clamp(_shell.state().players[0].difficulty, 1, 3) - 1);
     // What it adds to the posts, all that follows has to know of.
     fight.fixtures = std::make_unique<Fixtures>(fight.battle, fight.book, _field, fight.conquest, _setup, _file);
     fight.minds = std::make_unique<ComputerSoldiers>(
-        fight.battle, _field, fight.conquest, _skills ? *_skills : skillsOf(_setup, difficulty, _team), seed + 2);
+        fight.battle, _field, fight.conquest, _skills ? *_skills : skillsOf(_setup, difficulty(), _team), seed + 2);
     fight.scene = std::make_unique<BattleScene>(_renderer, _catalog, _scene.assets(), _file);
     for (const MapScene::Attached &attached : _scene.effects())
         fight.scene->startEffect(attached.effect, attached.place);
@@ -136,6 +143,7 @@ Error BattleGame::begin() {
     fight.names = std::make_unique<BattleNames>([this](const std::string &key) { return _shell.state().find(key); },
                                                 fight.conquest, worldNameOf(_catalog, _file));
     fight.hud = std::make_unique<BattleHud>(_catalog, _file, fight.battle, fight.conquest, _setup, *fight.names);
+    fight.hud->setEasy(difficulty() == Difficulty::kEasy);
     fight.spawn =
         std::make_unique<SpawnScreen>(_shell, fight.book, fight.conquest, *fight.fixtures, _setup, *fight.names, _file);
     _player = fight.conquest.addPlayer(_team);
@@ -160,6 +168,10 @@ void BattleGame::end() {
     _fight.reset();
 }
 
+Difficulty BattleGame::difficulty() const {
+    return Difficulty(std::clamp(_shell.state().players[0].difficulty, 1, 3) - 1);
+}
+
 Fighter *BattleGame::self() {
     return _self >= 0 ? _fight->battle.fighter(_self) : nullptr;
 }
@@ -174,7 +186,7 @@ void BattleGame::enter(Stage stage) {
     _held.clear();
     _turn = _look = 0;
     if (stage == Stage::kChoosing)
-        _fight->spawn->open(_team, _mission.side == 0);
+        _fight->spawn->open(_team, _shell.state().canSwitchSides && !_shell.state().conquestRules); // (0x51a113)
     else
         _fight->spawn->close();
 }
@@ -212,18 +224,60 @@ void BattleGame::takeRequests() {
     }
 }
 
+ShellBattle::Row BattleGame::rowOf(int character) const {
+    const Fight &fight = *_fight;
+    const Character &who = fight.conquest.character(character);
+    const CharacterRecord &record = fight.statistics.of(character);
+    const auto nameOf = [&](int number) {
+        return fight.conquest.character(number).player ? _shell.state().players[0].name : fight.names->soldier(number);
+    };
+    const auto favorite = [](const CharacterRecord::Times &times, const auto &name) -> ShellBattle::Row::Most {
+        const std::string longest = Statistics::favorite(times);
+        return longest.empty() ? ShellBattle::Row::Most{}
+                               : ShellBattle::Row::Most{name(longest), int(times.at(longest))};
+    };
+    const auto unit = [&](const std::string &type) { return fight.names->unit(type); };
+    // Only weapons that have a name count: not all of the vehicles' do (0x4efd3f).
+    CharacterRecord::Times weapons = record.weapons;
+    std::erase_if(weapons, [&](const auto &each) { return !fight.names->hasWeapon(each.first); });
+    const auto met = [&](int number, int times) {
+        return number < 0 ? ShellBattle::Row::Most{} : ShellBattle::Row::Most{nameOf(number), times};
+    };
+    const int nemesis = fight.statistics.nemesisOf(character);
+    const int bait = fight.statistics.baitOf(character);
+    return {.name = nameOf(character),
+            .team = who.team,
+            .player = who.player,
+            .kills = who.points(),
+            .deaths = who.deaths,
+            .captures = who.captures,
+            .teamKills = who.teamKills,
+            .headShots = record.headShots,
+            .vehicles = record.vehicles,
+            .weakKills = record.weakKills,
+            .bestStreak = record.bestStreak,
+            .bestSpree = record.bestSpree,
+            .escapes = record.escapes,
+            .longestLife = int(record.longestLife),
+            .longestStay = int(record.longestStay),
+            .unit = favorite(record.classes, unit),
+            .weapon = favorite(weapons, [&](const std::string &type) { return fight.names->weapon(type); }),
+            .vehicle = favorite(record.vehicleTimes, unit),
+            .nemesis = met(nemesis, nemesis < 0 ? 0 : fight.statistics.of(nemesis).victims[size_t(character)]),
+            .bait = met(bait, bait < 0 ? 0 : record.victims[size_t(bait)])};
+}
+
 void BattleGame::openStats() {
     ShellState &state = _shell.state();
     state.battle.rows.clear();
-    for (size_t i = 0; i < _fight->conquest.characters().size(); ++i) {
-        const Character &who = _fight->conquest.character(int(i));
-        if (who.team > 2)
-            continue;
-        state.battle.rows.push_back({who.player ? state.players[0].name : _fight->names->soldier(int(i)), who.team,
-                                     who.player, who.kills - 2 * who.teamKills, who.deaths, who.captures});
-    }
+    for (int i = 0; i < int(_fight->conquest.characters().size()); ++i)
+        if (_fight->conquest.character(i).team <= 2)
+            state.battle.rows.push_back(rowOf(i));
     for (const size_t side : {0u, 1u}) {
-        state.battle.icons[side] = iconModelOf(_fight->conquest.sideOf(int(side) + 1));
+        const Side of = _fight->conquest.sideOf(int(side) + 1);
+        state.battle.icons[side] = iconModelOf(of == Side::kLocals ? Side::kRepublic : of); // (0x41d5b0)
+        state.battle.left[side] = std::max(_fight->conquest.team(int(side) + 1).reinforcements, 0);
+        state.battle.colors[side] = colorOf(_setup, _team, int(side) + 1);
         state.teamNames[side] = _fight->names->sideKey(int(side) + 1);
     }
     _shell.screens().push(kStatsScreen);
@@ -373,6 +427,7 @@ void BattleGame::step(float seconds) {
     fight.conquest.update(seconds, events);
     fight.fixtures->update(seconds);
     const std::vector<ConquestEvent> news = fight.conquest.takeEvents();
+    fight.statistics.update(seconds, events, news);
     fight.minds->update(seconds, events, news);
     updateStage(seconds);
     if (Fighter *fighter = self(); fighter && _stage != Stage::kChoosing) {

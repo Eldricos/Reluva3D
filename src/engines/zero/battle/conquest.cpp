@@ -166,6 +166,21 @@ CommandPost::Change CommandPost::update(float seconds, const std::array<int, kTe
     return Change::kLost;
 }
 
+std::optional<Bonus> bonusNamed(const std::string &name) {
+    // The menus' names (0x42fea0), and the missions' where they differ (0x4f66bc).
+    static const std::map<std::string, Bonus> kNames{{"regeneration", Bonus::kRegeneration},
+                                                     {"sensorjam", Bonus::kSensorJam},
+                                                     {"hero", Bonus::kHero},
+                                                     {"reinforcements", Bonus::kReinforcements},
+                                                     {"reserves", Bonus::kReinforcements},
+                                                     {"sabotage", Bonus::kSabotage},
+                                                     {"sneakattack", Bonus::kSneakAttack},
+                                                     {"advancedtraining", Bonus::kTraining},
+                                                     {"training", Bonus::kTraining}};
+    const auto it = kNames.find(fs::toLower(name));
+    return it == kNames.end() ? std::nullopt : std::optional(it->second);
+}
+
 void TeamSetup::bringHero() {
     if (hero.empty() || classes.empty() || classes.back().isHero)
         return;
@@ -222,6 +237,26 @@ int Conquest::addPlayer(int team) {
         }
     }
     return -1;
+}
+
+// (0x4f6d50)
+void Conquest::updateBonuses(float seconds) {
+    constexpr float kHealed = 0.01f; // of all their health, a second
+    for (const int number : {1, 2}) {
+        Team &team = _teams[size_t(number)];
+        if (team.setup->has(Bonus::kRegeneration))
+            for (const auto &fighter : _battle.fighters())
+                if (fighter->team == number && fighter->body.alive())
+                    fighter->body.heal(fighter->body.type().maxHealth * kHealed * seconds);
+        const bool low = team.reinforcements < team.initial / 5;
+        if (team.setup->has(Bonus::kReinforcements) && !team.isReinforced && low) {
+            team.reinforcements += team.initial / 10;
+            team.isReinforced = true;
+        }
+        Team &other = _teams[size_t(3 - number)];
+        if (team.setup->has(Bonus::kSneakAttack) && !std::exchange(team.hasSneaked, true))
+            other.reinforcements -= other.initial / 5;
+    }
 }
 
 void Conquest::changeSides(int character, int team) {
@@ -313,6 +348,7 @@ void Conquest::update(float seconds, const std::vector<BattleEvent> &events) {
     killInRegions();
     killOutside(seconds);
     updatePosts(seconds);
+    updateBonuses(seconds);
     for (int team = 1; team < int(kTeams); ++team)
         if (!_teams[size_t(team)].setup->classes.empty())
             updateTeam(seconds, team);
@@ -332,14 +368,16 @@ void Conquest::takeDeath(const BattleEvent &event) {
     --team.living;
     if (team.reinforcements >= 1 && team.reinforcements != kNeverOut)
         --team.reinforcements;
-    ++who.deaths;
+    if (_winner == 0)
+        ++who.deaths;
     who.fighter = -1;
     who.wait = kRespawnTime;
     who.wave = -1;
     who.ready = !who.player;
     _bodies.push_back({event.fighter, kBodyTime});
     const int by = characterOf(event.by);
-    if (by >= 0 && by != number) {
+    // One's own hand counts as a friend's (0x4eeb72).
+    if (by >= 0 && _winner == 0) {
         Character &killer = _characters[size_t(by)];
         ++(_battle.areFriends(killer.team, who.team) ? killer.teamKills : killer.kills);
     }

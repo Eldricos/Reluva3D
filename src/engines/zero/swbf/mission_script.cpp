@@ -11,6 +11,7 @@
 
 namespace reluva::zero {
 
+// (0x4fd340)
 Side sideOf(const std::string &name) {
     const std::string wanted = fs::toLower(name);
     if (wanted == "alliance")
@@ -21,7 +22,8 @@ Side sideOf(const std::string &name) {
         return Side::kRepublic;
     if (wanted == "cis")
         return Side::kCis;
-    return wanted == "locals" ? Side::kLocals : Side::kNone;
+    // Whoever else fights is of the map: "Gungans", "Wookie".
+    return wanted.empty() || wanted == "neutral" ? Side::kNone : Side::kLocals;
 }
 
 } // namespace reluva::zero
@@ -34,24 +36,11 @@ constexpr const char *kStart = "ScriptInit";
 
 // Those that change nothing here: how much memory to keep for things, and
 // what isn't in a battle yet.
-constexpr const char *kUnused[] = {"SetMemoryPoolSize",
-                                   "SetModelMemory",
-                                   "SetLevelModelMem",
-                                   "ClearWalkers",
-                                   "AddWalkerType",
-                                   "SetUrbanEnvironment",
-                                   "SetDenseEnvironment",
-                                   "SetMinPlayerFlyHeight",
-                                   "SetNumBirdTypes",
-                                   "SetNumFishTypes",
-                                   "SetFishType",
-                                   "SetStayInTurrets",
-                                   "SetAIFormationRadius",
-                                   "SetAllowBlindJetJumps",
-                                   "SetStationaryWaitTime",
-                                   "SetCarrierClass",
-                                   "SetPlanetaryBonusVoiceOver",
-                                   "ActivateBonus"};
+constexpr const char *kUnused[] = {
+    "SetMemoryPoolSize",    "SetModelMemory",        "SetLevelModelMem",      "ClearWalkers",
+    "AddWalkerType",        "SetUrbanEnvironment",   "SetDenseEnvironment",   "SetMinPlayerFlyHeight",
+    "SetNumBirdTypes",      "SetNumFishTypes",       "SetFishType",           "SetStayInTurrets",
+    "SetAIFormationRadius", "SetAllowBlindJetJumps", "SetStationaryWaitTime", "SetCarrierClass"};
 
 class SetupFunctions {
 public:
@@ -99,9 +88,9 @@ private:
             team.classes.push_back({args.text(1), int(args.number(2))});
         });
         addTeam("SetHeroClass", [](TeamSetup &team, const ScriptArgs &args) { team.hero = args.text(1); });
-        // The other bonuses are only given in Galactic Conquest, not by a mission's script.
         addTeam("ActivateBonus", [](TeamSetup &team, const ScriptArgs &args) {
-            team.heroComes = team.heroComes || fs::toLower(args.text(1)) == "hero";
+            if (const auto bonus = bonusNamed(args.text(1)))
+                team.give(*bonus);
         });
         addTeam("AddBleedThreshold", [](TeamSetup &team, const ScriptArgs &args) {
             team.bleeds.push_back({int(args.number(1)), args.number(2)});
@@ -191,6 +180,12 @@ private:
             if (other >= 0 && other < float(kTeams))
                 team.bleedingVoices[size_t(other)] = args.text(2);
         });
+        addTeam("SetPlanetaryBonusVoiceOver", [](TeamSetup &team, const ScriptArgs &args) {
+            const float other = args.number(1, -1);
+            const float bonus = args.number(2, -1);
+            if (other >= 0 && other < float(kTeams) && bonus >= 0 && bonus < float(kBonusBits))
+                team.bonusVoices[size_t(other)][size_t(bonus)] = args.text(3);
+        });
         addTeam("SetLowReinforcementsVoiceOver", [](TeamSetup &team, const ScriptArgs &args) {
             const float other = args.number(1, -1);
             if (other >= 0 && other < float(kTeams))
@@ -231,7 +226,7 @@ Error readMission(const Catalog &catalog, const std::string &name, MissionSetup 
     if (!host.call(kStart))
         return Error::fail(name + ": " + (host.problems().empty() ? "it sets nothing up" : *host.problems().begin()));
     for (TeamSetup &team : out.teams)
-        if (team.heroComes)
+        if (team.has(Bonus::kHero))
             team.bringHero();
     for (TeamSetup &team : out.teams)
         std::stable_sort(team.bleeds.begin(), team.bleeds.end(),

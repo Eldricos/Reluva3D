@@ -3,7 +3,9 @@
 
 // Zero's unit tests: command posts, reinforcements, and who wins.
 
+#include "engines/zero/battle/computer_soldiers.h"
 #include "engines/zero/battle/conquest.h"
+#include "engines/zero/battle/statistics.h"
 
 #include "tests/engines/zero/unit/chunks.h"
 #include "tests/support/test.h"
@@ -309,7 +311,104 @@ void testBounds(const std::filesystem::path &dir) {
     CHECK(who.deaths == 1);
 }
 
+void testBonuses(const std::filesystem::path &dir) {
+    CHECK(bonusNamed("Regeneration") == Bonus::kRegeneration && bonusNamed("HERO") == Bonus::kHero);
+    CHECK(bonusNamed("Reinforcements") == Bonus::kReinforcements && bonusNamed("sneakAttack") == Bonus::kSneakAttack);
+    CHECK(!bonusNamed("None") && !bonusNamed(""));
+
+    const Level level(dir);
+    ClassBook book(level.catalog);
+    const Battlefield field = makeField({post("one", -100, 1), post("two", 100, 2)});
+    MissionSetup setup = makeSetup();
+    setup.teams[1].bleeds.clear();
+    setup.teams[2].bleeds.clear();
+    setup.teams[1].give(Bonus::kRegeneration);
+    setup.teams[1].give(Bonus::kSneakAttack);
+    setup.teams[2].give(Bonus::kReinforcements);
+    Battle battle(book, field.world(), 1);
+    Conquest conquest(battle, field, setup, 0, 1);
+    run(battle, conquest, 6);
+    // The enemy begins with a fifth fewer, and only once.
+    CHECK(conquest.team(1).reinforcements == 20 && conquest.team(2).reinforcements == 16);
+    Fighter *mine = battle.fighter(conquest.character(0).fighter);
+    Fighter *theirs = battle.fighter(conquest.character(4).fighter);
+    const float whole = mine->body.type().maxHealth;
+    mine->body.hurt(whole / 2);
+    theirs->body.hurt(whole / 2);
+    run(battle, conquest, 5);
+    CHECK(std::abs(mine->body.health() - whole * 0.55f) < 0.1f && theirs->body.health() == whole / 2);
+    // Once fewer than a fifth are left, a tenth more come, once.
+    const auto killAll = [&] {
+        for (const Character &who : conquest.characters())
+            if (who.team == 2 && who.fighter >= 0)
+                battle.hurt(*battle.fighter(who.fighter), 1000, kPlain, 0, -1, {0, 0, 1});
+    };
+    int last = conquest.team(2).reinforcements;
+    int came = 0;
+    for (int i = 0; i < 40 && conquest.winner() == 0; ++i) {
+        killAll();
+        run(battle, conquest, 1);
+        const int now = conquest.team(2).reinforcements;
+        came += now > last;
+        last = now;
+    }
+    CHECK(came <= 1 && conquest.team(2).isReinforced && conquest.winner() == 1);
+
+    // Training is the player's side's, whoever has it.
+    setup.teams[2].give(Bonus::kTraining);
+    const auto skills = skillsOf(setup, Difficulty::kMedium, 1);
+    CHECK(skills[1] == 8 && skills[2] == 14);
+}
+
+void testStatistics(const std::filesystem::path &dir) {
+    const Level level(dir);
+    ClassBook book(level.catalog);
+    const Battlefield field = makeField({post("one", -100, 1), post("two", 100, 2)});
+    MissionSetup setup = makeSetup();
+    Battle battle(book, field.world(), 1);
+    Conquest conquest(battle, field, setup, 0, 1);
+    Statistics statistics(battle, conquest);
+    const auto go = [&](float seconds) {
+        for (float t = 0; t < seconds - kStep / 2; t += kStep) {
+            battle.update(kStep);
+            const auto events = battle.takeEvents();
+            conquest.update(kStep, events);
+            statistics.update(kStep, events, conquest.takeEvents());
+        }
+    };
+    const auto fighterOf = [&](int number) { return battle.fighter(conquest.character(number).fighter); };
+    const auto kill = [&](int whom, int by) {
+        battle.hurt(*fighterOf(whom), 1000, kPlain, 0, conquest.character(by).fighter, {0, 0, 1});
+        go(kStep);
+    };
+    // The first four are team 1's, the rest team 2's.
+    go(6);
+    Fighter &killer = *fighterOf(0);
+    const float whole = killer.body.type().maxHealth;
+    killer.body.hurt(whole * 0.95f);
+    go(kStep);
+    kill(4, 0);
+    killer.body.heal(whole);
+    go(6);
+    kill(5, 0);
+    kill(6, 0);
+    kill(1, 0);
+    const CharacterRecord &record = statistics.of(0);
+    CHECK(record.weakKills == 1 && record.escapes == 1);
+    CHECK(record.streak == 3 && record.bestStreak == 3 && record.bestSpree == 2);
+    CHECK(statistics.baitOf(0) == 1 && statistics.nemesisOf(4) == 0 && statistics.nemesisOf(0) == -1);
+    CHECK(conquest.character(0).points() == 2 && conquest.character(0).teamKills == 1);
+    CHECK(record.longestStay > 11 && record.life == record.longestLife);
+    CHECK(Statistics::favorite(record.classes) == fighterOf(0)->body.type().name);
+    CHECK(Statistics::favorite(record.vehicleTimes).empty());
+    kill(0, 0);
+    CHECK(record.streak == 0 && record.bestStreak == 3 && record.life < record.longestLife);
+    CHECK(conquest.character(0).points() == 1);
+}
+
 const test::Suite kSuite("zero.unit.conquest", {
+                                                   {"bonuses", testBonuses},
+                                                   {"statistics", testStatistics},
                                                    {"post", testPost},
                                                    {"waves", testWaves},
                                                    {"changing sides", testChangingSides},

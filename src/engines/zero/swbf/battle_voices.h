@@ -37,6 +37,7 @@ private:
     };
     void chooseMusic(int team);
     void setMusic(const std::string &name);
+    void tellBonuses(float seconds, int team);
     void tellPost(const ConquestEvent &event, int team);
     void playPosts();
 
@@ -44,6 +45,7 @@ private:
     const Conquest &_conquest;
     MusicPlayer _musicPlayer;
     std::string _music;
+    float _toBonuses = 5; // seconds until the sides' bonuses are told of
     int _team = 0;
     int _stage = -1;
     std::array<float, kTeams> _bleeding{}; // seconds until it's told again

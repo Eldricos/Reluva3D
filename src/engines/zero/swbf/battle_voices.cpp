@@ -133,8 +133,21 @@ void BattleVoices::playPosts() {
     }
 }
 
+// (0x4f6b0a)
+void BattleVoices::tellBonuses(float seconds, int team) {
+    if (_toBonuses <= 0 || (_toBonuses -= seconds) > 0)
+        return;
+    for (const int owner : {1, 2})
+        for (size_t bit = 0; bit < kBonusBits; ++bit) {
+            const std::string &voice = _conquest.team(team).setup->bonusVoices[size_t(owner)][bit];
+            if ((_conquest.team(owner).setup->bonuses >> bit & 1) != 0 && !voice.empty())
+                _sounds.playInTurn(voice);
+        }
+}
+
 void BattleVoices::update(float seconds, int team, int player, const std::vector<ConquestEvent> &news) {
     chooseMusic(team);
+    tellBonuses(seconds, team);
     const TeamSetup &own = *_conquest.team(team).setup;
     for (size_t i = 1; i < kTeams && _conquest.winner() == 0; ++i) {
         const Team &each = _conquest.team(int(i));

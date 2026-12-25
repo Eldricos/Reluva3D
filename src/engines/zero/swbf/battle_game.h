@@ -10,6 +10,7 @@
 #include "engines/zero/battle/conquest.h"
 #include "engines/zero/battle/fixtures.h"
 #include "engines/zero/battle/soldier_camera.h"
+#include "engines/zero/battle/statistics.h"
 #include "engines/zero/media/battle_sounds.h"
 #include "engines/zero/render/battle_scene.h"
 #include "engines/zero/render/map_scene.h"
@@ -108,12 +109,16 @@ public:
     bool isLeaving() const { return _leaving; }
     /** Whether it was fought out, and the player's side won. */
     ///@{
-    bool isWon() const { return _fight && _fight->conquest.winner() == _team; }
-    bool isDecided() const { return _fight && _fight->conquest.winner() != 0; }
+    bool isWon() const { return winner() == _team; }
+    bool isDecided() const { return winner() != 0; }
     ///@}
+    /** The team that won; 0 before one has. */
+    int winner() const { return _fight ? _fight->conquest.winner() : 0; }
     Stage stage() const { return _stage; }
     bool isPaused() const { return _paused; }
     int team() const { return _team; }
+    /** What's fought, for tests. */
+    Battle &battle() { return _fight->battle; }
     /** The rules, for tests. */
     const Conquest &conquest() const { return _fight->conquest; }
     /** How good each team is, in place of the difficulty's, for tests; from the next start or restart on. */
@@ -126,6 +131,7 @@ private:
         ClassBook book;
         Battle battle;
         Conquest conquest;
+        Statistics statistics;
         std::unique_ptr<Fixtures> fixtures;
         std::unique_ptr<ComputerSoldiers> minds;
         std::unique_ptr<BattleScene> scene;
@@ -145,6 +151,8 @@ private:
     void resume();
     void takeRequests();
     void openStats();
+    ShellBattle::Row rowOf(int character) const;
+    Difficulty difficulty() const;
     void takeChoice();
     void step(float seconds);
     void updateStage(float seconds);

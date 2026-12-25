@@ -20,6 +20,7 @@ reluva_add_engine(zero
         battle/shots.cpp
         battle/soldier.cpp
         battle/soldier_camera.cpp
+        battle/statistics.cpp
         battle/vehicle.cpp
         battle/vehicle_class.cpp
         battle/weapon.cpp
@@ -70,6 +71,7 @@ reluva_add_engine(zero
         swbf/battle_voices.cpp
         swbf/detection.cpp
         swbf/files.cpp
+        swbf/game.cpp
         swbf/loading.cpp
         swbf/map_sounds.cpp
         swbf/mission_script.cpp

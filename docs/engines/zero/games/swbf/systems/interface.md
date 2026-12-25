@@ -83,8 +83,7 @@ what the scripts compare with.
   call to `ifs_saveop_…Done` with 1 or `nil`.
 - **Options:** game, picture, sound, controls and online, with the
   program's own defaults (0x5672f0) and keys (0x6faca8).
-- **Campaigns and conquest:** the script's state, kept over a battle and
-  given back.
+- **Campaigns and conquest:** see [single-player.md](single-player.md).
 - **Missions:** `ScriptCB_SetMissionNames` takes a list, and
   `ScriptCB_EnterMission` starts it: then comes the
   [loading screen](loading.md).

@@ -396,8 +396,13 @@ std::optional<Battle::Met> Battle::meet(const gfx::Vec3 &from, const gfx::Vec3 &
             const gfx::Vec3 normal = unit(minus(point, nearestOn(part, point)), unit(times(way, -1)));
             const bool person = each->body.type().healthType <= HealthType::kAnimal;
             const ImpactOn on = shield ? ImpactOn::kShield : (person ? ImpactOn::kSoft : ImpactOn::kRigid);
-            best = Met{
-                .fraction = at, .point = point, .normal = normal, .fighter = each.get(), .shield = shield, .on = on};
+            best = Met{.fraction = at,
+                       .point = point,
+                       .normal = normal,
+                       .fighter = each.get(),
+                       .shield = shield,
+                       .head = part.head,
+                       .on = on};
         };
         const Weapon *shield = each->shield();
         if (shield && shield->shieldOn()) {

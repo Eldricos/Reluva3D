@@ -30,6 +30,8 @@ public:
     /** "rep_inf_clone_trooper"'s; the class's name if it has no text. */
     std::u16string unit(const std::string &type) const;
     std::u16string weapon(const std::string &type) const;
+    /** Whether a weapon has a text. */
+    bool hasWeapon(const std::string &type) const;
     std::u16string side(int team) const;
     /** Its text's key. */
     std::string sideKey(int team) const;
@@ -67,6 +69,8 @@ public:
     /** What's shown while the player's on the map. @param zoomed Whether they look through their weapon's scope. @param map With the map in the corner. */
     void drawSoldier(InterfacePainter &painter, const Fighter &self, int character, bool zoomed, bool map);
     /** The map, for this player. */
+    /** Whether it's played on easy, when the map shows the enemies. */
+    void setEasy(bool easy) { _map.setEasy(easy); }
     void drawMap(InterfacePainter &painter, const BattleMap::Viewer &viewer);
     /** That the player left the battlefield, for `seconds` now. */
     void drawOutside(InterfacePainter &painter, float seconds);

@@ -273,7 +273,9 @@ void addConquestFunctions(ScriptHost &host, ShellState &state) {
     const auto load = [&host, &state](const ScriptArgs &args) -> ScriptResults {
         const auto text = state.conquests.load(args.wideText(0));
         if (text) {
-            state.conquest = readTable(*text);
+            ScriptValue saved = readTable(*text);
+            state.conquest = std::move(saved.fields["galaxy"]);
+            state.conquestPlayers = std::move(saved.fields["players"]);
             state.conquestName = toUtf8(args.wideText(0));
         }
         tellSoon(host, state, "ifs_saveop_LoadMetagameDone", text.has_value());
@@ -287,7 +289,9 @@ void addConquestFunctions(ScriptHost &host, ShellState &state) {
             if (!state.conquests.has(wanted))
                 name = wanted;
         }
-        const bool ok = state.conquests.save(name, writeTable(state.conquest));
+        ScriptValue saved = ScriptValue::table();
+        saved.fields = {{"galaxy", state.conquest}, {"players", state.conquestPlayers}};
+        const bool ok = state.conquests.save(name, writeTable(saved));
         if (ok)
             state.conquestName = toUtf8(name);
         tellSoon(host, state, "ifs_saveop_SaveMetagameDone", ok);
@@ -313,11 +317,14 @@ void addConquestFunctions(ScriptHost &host, ShellState &state) {
     });
     host.add("ScriptCB_SaveMetagameState", [&host, &state](const ScriptArgs &) -> ScriptResults {
         state.conquest = host.global("metagame_state");
+        state.conquestPlayers = host.global("metagame_state_local");
         return {};
     });
     host.add("ScriptCB_LoadMetagameState", [&host, &state](const ScriptArgs &) -> ScriptResults {
         if (state.conquest.kind == ScriptValue::Kind::kTable)
             host.mergeGlobal("metagame_state", state.conquest);
+        if (state.conquestPlayers.kind == ScriptValue::Kind::kTable)
+            host.mergeGlobal("metagame_state_local", state.conquestPlayers);
         return {};
     });
     host.add("ScriptCB_IsMetagameStateSaved", [&state](const ScriptArgs &) -> ScriptResults {
@@ -325,6 +332,7 @@ void addConquestFunctions(ScriptHost &host, ShellState &state) {
     });
     host.add("ScriptCB_DeleteSavedMetagameState", [&state](const ScriptArgs &) -> ScriptResults {
         state.conquest = {};
+        state.conquestPlayers = {};
         return {};
     });
 }

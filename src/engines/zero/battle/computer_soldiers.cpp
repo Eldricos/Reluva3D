@@ -55,12 +55,15 @@ std::array<int, kTeams> skillsOf(const MissionSetup &setup, Difficulty difficult
     static constexpr std::array<int, 3> kPlayers{6, 4, 4};
     static constexpr std::array<int, 3> kEnemies{4, 14, 17};
     const size_t level = size_t(difficulty);
+    // Whichever side it's given to, it's the player's that's better (0x4f7080).
+    constexpr int kTrained = 4;
+    const bool trained = setup.teams[1].has(Bonus::kTraining) || setup.teams[2].has(Bonus::kTraining);
     std::array<int, kTeams> out{};
     for (size_t team = 0; team < kTeams; ++team) {
         const bool friendly =
             int(team) == playerTeam || setup.teams[team].relations[size_t(playerTeam)] == Relation::kFriend;
-        const int skill =
-            friendly ? kPlayers[level] + setup.playerSkill[level] : kEnemies[level] + setup.enemySkill[level];
+        const int skill = friendly ? kPlayers[level] + setup.playerSkill[level] + (trained ? kTrained : 0)
+                                   : kEnemies[level] + setup.enemySkill[level];
         out[team] = std::clamp(skill, 1, 20);
     }
     return out;

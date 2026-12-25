@@ -91,6 +91,9 @@ all the posts with 100 metres to spare (0x512510).
 - **Vehicles** are too, in the colour of their riders' side, or nobody's.
 - **Posts** are too. One being taken or lost blinks each quarter of a
   second (0x511a3e). One past the edge is shown at the edge.
+- **Enemies** always show on the easy difficulty, and once no more of their
+  side are left than are on the map (0x5114a1). Otherwise see
+  [Open questions](#open-questions).
 
 ### Messages
 
@@ -110,7 +113,7 @@ fading in and out 3.6 times a second (0x5175f0).
 | A class | `entity.<side>.<rest>` (0x451110) |
 | A weapon | `weapons.<side>.<kind>.<rest>` (0x4e3560) |
 | A post | `level.<world>.<Label>` (0x4f39b9) |
-| A side | `common.sides.<side>.name` |
+| A side | `common.sides.<side>.name`; locals `level.<world>.locals` (0x4fd70f) |
 
 A soldier of the computer's (0x4fdbe0) has a first name from their side's
 list, `common.sides.<side>.firstnames.01` on, and a last name from
@@ -128,8 +131,10 @@ open. Then *Spawn* counts down to the next wave.
 ### After the battle
 
 - 2 seconds after it's decided, *Victory* or *Defeat* shows (0x507630).
-- The statistics list each side's soldiers. A kill counts one, and one of
-  one's own side takes two away (0x41d050).
+- The statistics list each side's soldiers, under its name and how many
+  reinforcements it has left (0x41d5f0). A kill counts one, and one of
+  one's own side takes two away (0x41d050). Then come one soldier's own list
+  and the awards ([single-player.md](single-player.md#whats-counted)).
 
 ### The posts' symbols
 
@@ -175,7 +180,7 @@ lands. The key of the next weapon goes to the next seat
 
 ## Open questions
 
-- When an enemy shows on the map. Reluva shows them for a second after they
+- When else an enemy shows on the map. Reluva shows them for a second after they
   shoot *(guessed)*.
 - How long the original waits after a death before the player can choose
   again. Reluva takes 4 seconds *(guessed)*.

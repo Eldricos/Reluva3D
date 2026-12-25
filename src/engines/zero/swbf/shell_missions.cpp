@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
+#include "engines/zero/battle/mission.h"
 #include "engines/zero/swbf/shell_state.h"
 
 #include <utility>
@@ -14,6 +15,24 @@ constexpr int kMostMissions = 64;
 std::string textOf(const ScriptValue &row, const char *name) {
     const auto it = row.fields.find(name);
     return it == row.fields.end() ? std::string() : it->second.text;
+}
+
+// The player's side in the battle to come: the maps have the attackers
+// first, whichever side of the galaxy those are (0x430e00).
+void setConquestSide(const ScriptHost &host, ShellState &state) {
+    const ScriptValue galaxy = host.global("metagame_state");
+    const ScriptValue players = host.global("metagame_state_local");
+    const auto field = [](const ScriptValue &table, const char *name) {
+        const auto it = table.fields.find(name);
+        return it == table.fields.end() ? ScriptValue() : it->second;
+    };
+    const ScriptValue sides = field(players, "mJoystickTeams");
+    const int own = sides.items.empty() ? 0 : int(sides.items.front().number);
+    if (own != 1 && own != 2)
+        return;
+    const bool attacks = int(field(galaxy, "pickteam").number) == 1;
+    const bool isBackwards = field(galaxy, "teamsAreBackwards").kind != ScriptValue::Kind::kNothing;
+    state.side = attacks == isBackwards ? 3 - own : own;
 }
 
 } // namespace
@@ -41,6 +60,8 @@ void addMissionFunctions(ScriptHost &host, ShellState &state) {
             }
         }
         state.randomOrder = args.isTrue(1);
+        if (!state.missions.empty())
+            state.side = state.missions.front().side;
         return {};
     });
     addAnswer(host, "ScriptCB_GetMaxMissionQueue", kMostMissions);
@@ -83,17 +104,37 @@ void addMissionFunctions(ScriptHost &host, ShellState &state) {
             return {ScriptValue()};
         return state.campaign.items;
     });
-    host.add("ScriptCB_GetLastBattleVictory", [&state](const ScriptArgs &) -> ScriptResults {
-        return {!state.battleKnown ? -1 : state.battleWon ? 1 : 2};
-    });
+    host.add("ScriptCB_GetLastBattleVictory",
+             [&state](const ScriptArgs &) -> ScriptResults { return {state.lastWinner}; });
     host.add("ScriptCB_SetLastBattleVictoryValid", [&state](const ScriptArgs &args) -> ScriptResults {
-        state.battleKnown = args.isTrue(0);
+        if (!args.isTrue(0))
+            state.lastWinner = -1;
         return {};
     });
     host.add("ScriptCB_AreMetagameRulesOn",
              [&state](const ScriptArgs &) -> ScriptResults { return {state.conquestRules}; });
-    host.add("ScriptCB_SetMetagameRulesOn", [&state](const ScriptArgs &args) -> ScriptResults {
-        state.conquestRules = args.isTrue(0);
+    host.add("ScriptCB_AreHistoricalRulesOn",
+             [&state](const ScriptArgs &) -> ScriptResults { return {state.historicalRules}; });
+    const std::pair<const char *, bool ShellState::*> rules[] = {
+        {"ScriptCB_SetMetagameRulesOn", &ShellState::conquestRules},
+        {"ScriptCB_SetHistoricalRulesOn", &ShellState::historicalRules},
+        {"ScriptCB_SetCanSwitchSides", &ShellState::canSwitchSides}};
+    for (const auto &[name, rule] : rules)
+        host.add(name, [&state, rule = rule](const ScriptArgs &args) -> ScriptResults {
+            state.*rule = args.isTrue(0);
+            return {};
+        });
+    // "None" is all of them gone (0x42fea0).
+    host.add("ScriptCB_MetagameSetBonus", [&state](const ScriptArgs &args) -> ScriptResults {
+        const float team = args.number(0);
+        if (team != 1 && team != 2)
+            return {};
+        const auto bonus = bonusNamed(args.text(1));
+        state.bonuses[size_t(team) - 1] = bonus ? uint8_t(*bonus) : 0;
+        return {};
+    });
+    host.add("ScriptCB_SetMetagameTeams", [&host, &state](const ScriptArgs &) -> ScriptResults {
+        setConquestSide(host, state);
         return {};
     });
     host.add("ScriptCB_GetQuitPlayer", [&state](const ScriptArgs &) -> ScriptResults { return {state.quitPlayer}; });
@@ -110,10 +151,10 @@ void addMissionFunctions(ScriptHost &host, ShellState &state) {
         return {};
     });
     addAnswer(host, "ScriptCB_GetPausingViewport", 0);
-    // What nothing here answers to: a test's, a galactic conquest's or another player's.
+    // What nothing here answers to: a test's or another player's, and SetAIDifficulty,
+    // which does nothing in the original either (0x646160).
     for (const char *name : {"ScriptCB_DoConsoleCmd", "ScriptCB_SetAIDifficulty", "ScriptCB_SetSunlight",
-                             "ScriptCB_SetMetagameTeams", "ScriptCB_MetagameSetBonus", "ScriptCB_SetHistoricalRulesOn",
-                             "ScriptCB_SetCanSwitchSides", "ScriptCB_SetDCMap", "ScriptCB_LaunchDemo"})
+                             "ScriptCB_SetDCMap", "ScriptCB_LaunchDemo"})
         addAnswer(host, name, {});
 }
 

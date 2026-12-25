@@ -95,6 +95,8 @@ void testMission(const std::filesystem::path &) {
     ScriptHost host;
     MissionSetup setup;
     swbf::addSetupFunctions(host, setup);
+    CHECK(sideOf("alliance") == Side::kAlliance && sideOf("Gungans") == Side::kLocals);
+    CHECK(sideOf("") == Side::kNone);
     CHECK(!host.runText("SetTeamName(1, 'CIS') SetTeamName(2, 'Republic') SetTeamName(3, 'locals') "
                         "AddUnitClass(1, 'droid', 8) AddUnitClass(1, 'sniper', 2) SetUnitCount(1, 25) "
                         "SetReinforcementCount(1, 200) SetTeamAsFriend(3, 2) SetTeamAsNeutral(1, 3) "

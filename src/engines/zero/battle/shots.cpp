@@ -302,6 +302,7 @@ void Battle::hit(Shot &shot, const Met &met) {
     }
     if (met.fighter) {
         told.fighter = met.fighter->id;
+        told.head = met.head;
         const gfx::Vec3 way = unit(shot.velocity);
         hurt(*met.fighter, type.damage, type.scales, type.shieldScale, shot.owner, way);
         if (type.push > 0 && !met.shield)

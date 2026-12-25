@@ -79,7 +79,7 @@ None yet.
   how far off it strikes, and how a bonfire flickers ([air.md](systems/air.md)).
 - **After a death it's 4 seconds** until the player can choose again.
 - **How far the mouse turns a soldier** at each speed.
-- **When enemies show on the map.**
+- **When enemies show on the map**, but on easy or once few are left.
 - **Soldiers come up to 1.5 metres from a path's node.**
 - **The dead lie there for 10 seconds.**
 - **The computer's soldiers look about them each 0.3 seconds.**

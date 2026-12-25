@@ -56,6 +56,8 @@ A number from 1 to 20 (0x6d8ba0), and what the mission's script adds:
 | The player's side | 6 | 4 | 4 |
 | The other | 4 | 14 | 17 |
 
+[Advanced training](single-player.md#bonuses) adds 4.
+
 They aim as if on a spring (0x4ab960), with a most acceleration of 0.8 at
 1, 1.9 at 14 and 20 at 20, and a damping of 0.8, 1.9 and 2.4 (0x4adc60).
 What they aim at is a random place about the enemy (0x4aac80). When they

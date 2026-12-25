@@ -43,6 +43,8 @@ public:
     BattleMap(const Catalog &catalog, const Battle &battle, const Conquest &conquest, const MissionSetup &setup,
               size_t file);
 
+    /** On easy it always shows the enemies. */
+    void setEasy(bool easy) { _isEasy = easy; }
     /** Goes on, with what has happened. */
     void update(float seconds, const std::vector<BattleEvent> &events);
     /** What to draw; it lasts until the next time. */
@@ -60,6 +62,8 @@ private:
         bool round = true;
     };
     std::array<float, 2> placeOn(const Window &window, const gfx::Vec3 &at) const;
+    // How much one of a team shows who shot last when these seconds are left of kShows.
+    uint8_t alphaOf(const Viewer &viewer, int team, float left) const;
     void addPicture(InterfaceObject &to, const Window &window) const;
     void addIcon(InterfaceObject &to, const std::string &texture, const std::array<float, 2> &at, float size,
                  const InterfaceColor &color, const std::optional<gfx::Vec3> &facing = {}) const;
@@ -70,6 +74,7 @@ private:
     const Battle &_battle;
     const Conquest &_conquest;
     const MissionSetup &_setup;
+    bool _isEasy = false;
     std::string _picture;
     std::array<float, 3> _world{}; // its picture's middle, and half how far it goes, in metres
     std::unique_ptr<InterfaceAnchor> _anchor;

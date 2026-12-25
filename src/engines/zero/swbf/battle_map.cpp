@@ -150,24 +150,36 @@ void BattleMap::addIcon(InterfaceObject &to, const std::string &texture, const s
     icon.setPosition(at[0], at[1]);
 }
 
+// (0x5114a1)
+uint8_t BattleMap::alphaOf(const Viewer &viewer, int team, float left) const {
+    constexpr uint8_t kWhole = 255;
+    // A jammed side doesn't even see its own.
+    for (const int by : {1, 2})
+        if (_setup.teams[size_t(by)].has(Bonus::kSensorJam))
+            return by == viewer.team ? kWhole : 0;
+    // All those left of a side without reinforcements show too.
+    const Team &theirs = _conquest.team(team);
+    if (!_battle.areEnemies(viewer.team, team) || _isEasy || theirs.reinforcements <= theirs.living)
+        return kWhole;
+    return uint8_t(255 * std::clamp(left / kShows, 0.0f, 1.0f));
+}
+
 void BattleMap::addSoldiers(InterfaceObject &to, const Window &window, const Viewer &viewer) const {
     for (const auto &fighter : _battle.fighters()) {
         const std::string &texture = fighter->body.type().mapIcon;
         const bool own = viewer.character >= 0 && _conquest.fighterOf(viewer.character) == fighter.get();
         if (texture.empty() || !fighter->body.alive() || (fighter->vehicle >= 0 && !own))
             continue;
-        // Enemies only show as they shoot.
         const float left = size_t(fighter->id) < _shot.size() ? _shot[size_t(fighter->id)] : 0;
-        const bool enemy = _battle.areEnemies(viewer.team, fighter->team);
-        if (enemy && left <= 0)
+        const uint8_t alpha = own ? 255 : alphaOf(viewer, fighter->team, left);
+        if (alpha == 0)
             continue;
         const std::array<float, 2> at = placeOn(window, fighter->body.place());
         const float edge = window.across / 2;
         if (window.round && at[0] * at[0] + at[1] * at[1] > edge * edge)
             continue;
         InterfaceColor color = own ? kWhite : colorOf(_setup, viewer.team, fighter->team);
-        if (enemy)
-            color[3] = uint8_t(255 * std::min(1.0f, left / kShows));
+        color[3] = std::min(color[3], alpha);
         addIcon(to, own ? "player_icon" : texture, at, own ? kPlayerIcon : kIcon * fighter->body.type().mapScale, color,
                 axisOf(fighter->body.frame(), 2));
     }
@@ -182,16 +194,15 @@ void BattleMap::addVehicles(InterfaceObject &to, const Window &window, const Vie
         for (const Seat &seat : vehicle->seats())
             if (seat.rider >= 0 && size_t(seat.rider) < _shot.size())
                 left = std::max(left, _shot[size_t(seat.rider)]);
-        const bool enemy = _battle.areEnemies(viewer.team, vehicle->team);
-        if (enemy && left <= 0)
+        const uint8_t alpha = alphaOf(viewer, vehicle->team, left);
+        if (alpha == 0)
             continue;
         const std::array<float, 2> at = placeOn(window, vehicle->place());
         const float edge = window.across / 2;
         if (window.round && at[0] * at[0] + at[1] * at[1] > edge * edge)
             continue;
         InterfaceColor color = vehicle->isEmpty() ? kNeutralColor : colorOf(_setup, viewer.team, vehicle->team);
-        if (enemy)
-            color[3] = uint8_t(255 * std::min(1.0f, left / kShows));
+        color[3] = std::min(color[3], alpha);
         addIcon(to, type.mapIcon, at, kIcon * type.mapScale, color, axisOf(vehicle->frame(), 2));
     }
 }

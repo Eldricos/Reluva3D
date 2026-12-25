@@ -111,6 +111,7 @@ struct BattleEvent {
     SoldierEvent soldier = SoldierEvent::kJumped;
     WeaponEvent weaponEvent = WeaponEvent::kShot;
     ImpactOn on = ImpactOn::kStatic;
+    bool head = false; ///< Whether `ordnance` hit `fighter` there.
     const WeaponClass *weapon = nullptr;
     const OrdnanceClass *ordnance = nullptr;
     const ExplosionClass *explosion = nullptr;
@@ -245,6 +246,7 @@ private:
         Fighter *fighter = nullptr;
         Vehicle *vehicle = nullptr;
         bool shield = false;
+        bool head = false;
         ImpactOn on = ImpactOn::kStatic;
     };
 

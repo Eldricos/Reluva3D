@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// Zero's unit tests: Star Wars Battlefront's profiles and loading screen.
+// Zero's unit tests: Star Wars Battlefront's profiles, loading
+// screen and rules.
 
 #include "engines/zero/swbf/loading.h"
 #include "engines/zero/swbf/profile.h"
+#include "engines/zero/swbf/shell_state.h"
 
 #include "tests/support/test.h"
 
@@ -132,6 +134,41 @@ void testLoadingSettings(const std::filesystem::path &) {
 
 } // namespace
 
+// What the rules of a battle come to, set by the menus' scripts.
+void testRules(const std::filesystem::path &tmp) {
+    ShellState state(tmp, tmp);
+    ScriptHost host;
+    addMissionFunctions(host, state);
+    CHECK(state.canSwitchSides && !state.conquestRules && !state.historicalRules);
+    host.runText("ScriptCB_SetHistoricalRulesOn(1) ScriptCB_SetCanSwitchSides(nil)");
+    CHECK(state.historicalRules && !state.canSwitchSides);
+
+    host.runText("ScriptCB_MetagameSetBonus(1, 'Hero') ScriptCB_MetagameSetBonus(2, 'Sabotage')");
+    CHECK(state.bonuses == (std::array<uint8_t, 2>{0x08, 0x20}));
+    host.runText("ScriptCB_MetagameSetBonus(1, 'None')");
+    CHECK(state.bonuses == (std::array<uint8_t, 2>{0, 0x20}));
+
+    // The scripts take a campaign's side for the team that has to win.
+    host.runText("x = ScriptCB_GetLastBattleVictory()");
+    CHECK(host.global("x").number == -1);
+    state.lastWinner = 2;
+    host.runText("x = ScriptCB_GetLastBattleVictory()");
+    CHECK(host.global("x").number == 2);
+    host.runText("ScriptCB_SetLastBattleVictoryValid(nil)");
+    CHECK(state.lastWinner == -1);
+
+    // The side in a battle for a planet: the first is the one attacking, but for where the map has it backwards.
+    const auto sideOf = [&](const char *galaxy) {
+        host.runText(std::string("metagame_state_local = {mJoystickTeams = {1, 2}} metagame_state = ") + galaxy);
+        host.runText("ScriptCB_SetMetagameTeams()");
+        return state.side;
+    };
+    CHECK(sideOf("{pickteam = 1}") == 1 && sideOf("{pickteam = 2}") == 2);
+    CHECK(sideOf("{pickteam = 1, teamsAreBackwards = 1}") == 2);
+    CHECK(sideOf("{pickteam = 2, teamsAreBackwards = 1}") == 1);
+    CHECK(host.problems().empty());
+}
+
 static const reluva::test::Suite kSuite("zero.unit.shell", {
                                                                {"profile", testProfile},
                                                                {"password", testPassword},
@@ -139,4 +176,5 @@ static const reluva::test::Suite kSuite("zero.unit.shell", {
                                                                {"saved files", testFiles},
                                                                {"loading zoom", testZoom},
                                                                {"loading settings", testLoadingSettings},
+                                                               {"rules", testRules},
                                                            });

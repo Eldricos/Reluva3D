@@ -173,12 +173,17 @@ std::u16string BattleNames::weapon(const std::string &type) const {
     return _find("weapons." + pointed(type, 2)).value_or(wide(type)); // 0x4e3596
 }
 
+bool BattleNames::hasWeapon(const std::string &type) const {
+    return _find("weapons." + pointed(type, 2)).has_value();
+}
+
 std::u16string BattleNames::side(int team) const {
     return _find(sideKey(team)).value_or(wide(_conquest.team(team).setup->name));
 }
 
 std::string BattleNames::sideKey(int team) const {
-    return std::string(listOf(_conquest.sideOf(team))) + ".name";
+    const Side side = _conquest.sideOf(team);
+    return side == Side::kLocals ? "level." + _world + ".locals" : std::string(listOf(side)) + ".name"; // (0x4fd70f)
 }
 
 std::u16string BattleNames::post(int number) const {
@@ -195,8 +200,8 @@ size_t BattleNames::countOf(const std::string &list) const {
 
 std::u16string BattleNames::soldier(int character) const {
     const Character &who = _conquest.character(character);
-    if (_conquest.sideOf(who.team) == Side::kLocals)
-        return _find("level." + _world + ".locals").value_or(side(who.team));
+    if (who.team > 2)
+        return side(who.team);
     // Sides without a list of first names have two letters, and without one of last names three digits (0x4fdbe0).
     const std::string list = listOf(_conquest.sideOf(who.team));
     const auto [first, last] = who.names;

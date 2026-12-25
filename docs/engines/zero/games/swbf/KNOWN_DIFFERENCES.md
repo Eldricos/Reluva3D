@@ -22,7 +22,6 @@ None yet.
 - **Enemies show on the map for a second after they shoot**, by a rule of
   Reluva's own.
 - **The screen to choose a soldier on doesn't show the soldier.**
-- **The statistics lack most of a soldier's own numbers, and the awards.**
 - **The one who died sees the place they died** until they choose again.
 - **Playing with others** isn't there: its menus open, find nobody, and say
   so when a game is started or joined.

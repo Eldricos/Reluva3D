@@ -204,7 +204,12 @@ void Fixtures::updateBay(Bay &bay, float seconds) {
     bay.alone = 0;
     if (bay.moving >= 0 && wanted->isPost)
         _conquest.setMovingPost(bay.moving, bay.vehicle);
-    if (Vehicle *made = _battle.vehicle(bay.vehicle); made && flies)
+    Vehicle *made = _battle.vehicle(bay.vehicle);
+    constexpr float kSabotaged = 0.85f; // of its health (0x4ff9db)
+    if (const int owner = teamOf(bay);
+        made && (owner == 1 || owner == 2) && _setup.teams[size_t(3 - owner)].has(Bonus::kSabotage))
+        made->hurt(made->type().maxHealth * kSabotaged);
+    if (made && flies)
         made->comeDown(wanted->landingTime * wanted->landingSpeed / 2 + wanted->landedHeight); // (0x4fead0)
 }
 

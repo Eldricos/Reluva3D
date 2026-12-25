@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
+#include "common/text.h"
+#include "engines/zero/formats/ucfb.h"
 #include "engines/zero/swbf/shell_state.h"
 
 #include <algorithm>
+#include <array>
 #include <memory>
+#include <utility>
 
 namespace reluva::zero::swbf {
 
@@ -70,10 +74,68 @@ ScriptValue listed(const ShellBattle::Row &row) {
     return out;
 }
 
-ScriptValue stated(const ShellState &state, const char *key, int count) {
+// A line of the lists of a soldier's numbers and of the awards.
+ScriptValue lineOf(const std::u16string &label, const std::u16string &contents) {
     ScriptValue out = ScriptValue::table();
-    out.fields = {{"labelustr", state.localize(key)}, {"contentsstr", std::to_string(count)}};
+    out.fields = {{"labelustr", label}, {"contentsustr", contents}};
     return out;
+}
+
+std::u16string timeOf(int seconds) {
+    return toUtf16(text::format("%d:%02d", seconds / 60, seconds % 60));
+}
+
+using Most = ShellBattle::Row::Most;
+
+std::u16string timed(const Most &most) {
+    std::u16string name = most.name;
+    std::replace(name.begin(), name.end(), u'\n', u' ');
+    return name.empty() ? name : name + u" (" + timeOf(most.count) + u")";
+}
+
+std::u16string counted(const Most &most) {
+    return most.name.empty() ? most.name : most.name + u" (" + toUtf16(std::to_string(most.count)) + u")";
+}
+
+// (0x41da10)
+ScriptValue personalLines(const ShellState &state, const ShellBattle::Row &row) {
+    const auto number = [](int count) { return toUtf16(std::to_string(count)); };
+    const std::pair<const char *, std::u16string> lines[] = {{"headshots", number(row.headShots)},
+                                                             {"favclass", timed(row.unit)},
+                                                             {"favweapon", timed(row.weapon)},
+                                                             {"favvehicle", timed(row.vehicle)},
+                                                             {"livingstreak", timeOf(row.longestLife)},
+                                                             {"narrowescapes", number(row.escapes)},
+                                                             {"vehiclesdestroyed", number(row.vehicles)},
+                                                             {"nemesis", counted(row.nemesis)},
+                                                             {"bait", counted(row.bait)}};
+    ScriptValue list = ScriptValue::table();
+    constexpr size_t kBlank = 3;
+    list.items.assign(kBlank, lineOf({}, {}));
+    for (const auto &[key, contents] : lines)
+        list.items.push_back(lineOf(state.localize(std::string("ifs.stats.") + key), contents));
+    return list;
+}
+
+// What an award is for: the number that's the most, and the hash of its text's key.
+struct Award {
+    uint32_t text;
+    int ShellBattle::Row::*what;
+    bool isTime = false;
+};
+
+// (0x41dee0)
+const std::array<Award, 8> &awards() {
+    using Row = ShellBattle::Row;
+    static const std::array<Award, 8> kAwards{{{hashName("ifs.stats.tankbuster"), &Row::vehicles},
+                                               {hashName("ifs.stats.killingspree"), &Row::bestSpree},
+                                               {hashName("ifs.stats.camper"), &Row::longestStay, true},
+                                               {hashName("ifs.stats.survivalist"), &Row::weakKills},
+                                               {hashName("ifs.stats.traitor"), &Row::teamKills},
+                                               {hashName("ifs.stats.publicenemy"), &Row::bestStreak},
+                                               {0x1f913713, &Row::deaths}, // the name of its key isn't known
+                                               {hashName("ifs.stats.deadeye"), &Row::headShots}}};
+    return kAwards;
 }
 
 } // namespace
@@ -121,7 +183,9 @@ void addBattleFunctions(ScriptHost &host, ShellState &state, InterfaceScreens &s
     host.add("ScriptCB_TeamStatsSetTitles", [&state, &screens](const ScriptArgs &) -> ScriptResults {
         for (const size_t side : {0u, 1u}) {
             const std::string of = side == 0 ? "Left" : "Right";
-            setText(findIn(screens, "ifs_teamstats", of + "List.Title"), state.localize(state.teamNames[side]));
+            const std::u16string title =
+                state.localize(state.teamNames[side]) + toUtf16(" : " + std::to_string(state.battle.left[side]));
+            setText(findIn(screens, "ifs_teamstats", of + "List.Title"), title); // (0x41d5f0)
             setModel(findIn(screens, "ifs_teamstats", of + "Model"), state.battle.icons[side]);
         }
         return {};
@@ -135,15 +199,37 @@ void addBattleFunctions(ScriptHost &host, ShellState &state, InterfaceScreens &s
         const std::vector<ShellBattle::Row> rows = rowsOf(state, int(args.number(0)), *sort);
         const int number = int(args.number(1)) - 1;
         ScriptValue list = ScriptValue::table();
-        if (number >= 0 && number < int(rows.size())) {
-            const ShellBattle::Row &row = rows[size_t(number)];
-            list.items = {stated(state, "ifs.stats.kills", row.kills), stated(state, "ifs.stats.deaths", row.deaths)};
-        }
+        if (number >= 0 && number < int(rows.size()))
+            list = personalLines(state, rows[size_t(number)]);
         host.setGlobal("stats_listbox_contents", list);
         return {};
     });
-    host.add("ScriptCB_GetAwardStats", [&host](const ScriptArgs &) -> ScriptResults {
-        host.setGlobal("stats_listbox_contents", ScriptValue::table());
+    host.add("ScriptCB_GetAwardStats", [&host, &state, &screens](const ScriptArgs &args) -> ScriptResults {
+        const int side = std::clamp(int(args.number(0)), 1, 2);
+        ScriptValue list = ScriptValue::table();
+        constexpr size_t kBlank = 2;
+        list.items.assign(kBlank, lineOf({}, {}));
+        for (size_t i = 0; i < awards().size(); ++i) {
+            const Award &award = awards()[i];
+            const ShellBattle::Row *best = nullptr;
+            for (const ShellBattle::Row &row : state.battle.rows)
+                if (row.*award.what > (best ? best->*award.what : 0))
+                    best = &row;
+            const auto label = state.texts.find(award.text);
+            const Most won{best ? best->name : std::u16string(), best ? best->*award.what : 0};
+            list.items.push_back(lineOf(label == state.texts.end() ? std::u16string() : toUtf16(label->second),
+                                        award.isTime ? timed(won) : counted(won)));
+            const std::string number = std::to_string(i + 1);
+            InterfaceObject *icon = findIn(screens, "ifs_awardstats", "IconModels." + number + ".model");
+            setModel(icon, best ? state.battle.icons[size_t(best->team - 1)] : std::string());
+            if (!best)
+                continue;
+            if (icon)
+                std::copy_n(state.battle.colors[size_t(best->team - 1)].begin(), 3, icon->color.begin());
+            // They come from the winner's side of the screen.
+            host.call("ifs_awardstats_seticonstartside", {(best->team == side ? 100 : 0) + int(i) + 1});
+        }
+        host.setGlobal("stats_listbox_contents", list);
         return {};
     });
 }
