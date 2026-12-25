@@ -33,7 +33,7 @@ for the game will do too, once Reluva recognises the game (phase 3). Each step i
 | `release` | The release, by `chitin.key`'s MD5 until Reluva recognises the game; another release fails, naming its MD5 |
 | `archives` | `reluva-tool odyssey archives <game folder> -hash`: every resource of every archive read, a checksum for each archive |
 | `formats` | `reluva-tool odyssey formats <game folder> -hash`: every GFF (written back and read again too), 2DA and the string table decoded, a checksum of each format's text |
-| `resources` | `reluva-tool odyssey resources <game folder> -modules -hash`: the containers in the order of search after start-up and with each of the 117 modules loaded, every resource they supply read, a checksum of where each comes from |
+| `resources` | `reluva-tool odyssey resources <game folder> -ini <file> -modules -hash`: the containers in the order of search after start-up and with each of the 117 modules loaded, every resource they supply read, a checksum of where each comes from. The ini is the step's own, written in its output folder with only `Texture Quality=2`, as the shipped one has, not the install's, which the player's options rewrite; every alias then takes the program's default, which names the same folder as the shipped ini's |
 
 The records, in `tests/engines/odyssey/data/gamedata/us-1.0/`, hold only
 counts, the game's file names and checksums; `RELUVA_GAMEDATA_UPDATE=1`

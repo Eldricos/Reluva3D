@@ -280,8 +280,8 @@ has the lookup in full.
 | `reluva-tool odyssey gff <file>`, `gff-check [--differing] <folder>...` | prints a GFF's tree; reads every GFF in some folders, writes each back and compares |
 | `reluva-tool odyssey 2da <file>`, `tlk <dialog.tlk> [strref...]`, `tables-check <folder or file>...` | prints a table or strings; counts tables and strings |
 | `reluva-tool odyssey formats <game folder> [-hash]` | decodes every GFF, 2DA and the string table of an install where they lie |
-| `reluva-tool odyssey resources <game folder> [-module <name>... \| -modules] [-hash]` | the aliases, and the containers in the game's order of search after start-up and with each module loaded, every resource they supply read |
-| `reluva-tool odyssey find <game folder> [-module <name>] <resref.ext>...` | where a resource is read from, and every other container that has it |
+| `reluva-tool odyssey resources <game folder> [-ini <file>\|none] [-module <name>... \| -modules] [-hash]` | the ini read and the aliases, and the containers in the game's order of search after start-up and with each module loaded, every resource they supply read; the ini is the install's `swkotor.ini`, the file `-ini` names, or with `none` the program's defaults alone |
+| `reluva-tool odyssey find <game folder> [-ini <file>\|none] [-module <name>] <resref.ext>...` | where a resource is read from, and every other container that has it, with the ini as for `resources` |
 
 ## Working files not included
 

@@ -34,17 +34,23 @@ using reluva::odyssey::kotor::Resources;
 namespace odyssey = reluva::odyssey;
 namespace stdfs = std::filesystem;
 
-// The install's swkotor.ini, as text; "" if there's none, which takes every
-// default.
-std::string iniText(const stdfs::path &root, std::string &shown) {
-    const std::optional<stdfs::path> ini = reluva::fs::findFile(root, "swkotor.ini");
+// The ini's text, "" for none, which takes every default: `given`'s file,
+// none for "none", else the install's swkotor.ini if it has one that reads.
+// The install's is the player's, rewritten by the options screen, so a run
+// to compare gives its own. False if the file given doesn't read.
+bool iniText(const stdfs::path &root, const std::string &given, std::string &text, std::string &shown) {
+    text.clear();
+    shown = "none: the program's defaults";
+    if (given == "none")
+        return true;
+    const std::optional<stdfs::path> ini =
+        given.empty() ? reluva::fs::findFile(root, "swkotor.ini") : std::optional<stdfs::path>(given);
     Bytes data;
-    if (!ini || !readFile(ini->string().c_str(), data)) {
-        shown = "none: every alias its default";
-        return {};
-    }
-    shown = ini->lexically_relative(root).generic_string();
-    return {data.begin(), data.end()};
+    if (!ini || !readFile(ini->string().c_str(), data))
+        return given.empty();
+    shown = given.empty() ? ini->lexically_relative(root).generic_string() : ini->generic_string();
+    text.assign(data.begin(), data.end());
+    return true;
 }
 
 std::string relativeName(const stdfs::path &path, const stdfs::path &root) {
@@ -176,7 +182,8 @@ void printAliases(const Resources &resources) {
 }
 
 int cmdResources(int argc, char **argv) {
-    const char *usage = "usage: reluva-tool odyssey resources <game folder> [-module <name>... | -modules] [-hash]\n";
+    const char *usage =
+        "usage: reluva-tool odyssey resources <game folder> [-ini <file>|none] [-module <name>... | -modules] [-hash]\n";
     if (argc < 3) {
         std::fputs(usage, stderr);
         return 2;
@@ -184,10 +191,13 @@ int cmdResources(int argc, char **argv) {
     const stdfs::path root = argv[2];
     bool hash = false;
     bool every = false;
+    std::string iniGiven;
     std::vector<std::string> modules;
     for (int i = 3; i < argc; ++i) {
         if (std::strcmp(argv[i], "-hash") == 0) {
             hash = true;
+        } else if (std::strcmp(argv[i], "-ini") == 0 && i + 1 < argc) {
+            iniGiven = argv[++i];
         } else if (std::strcmp(argv[i], "-modules") == 0) {
             every = true;
         } else if (std::strcmp(argv[i], "-module") == 0 && i + 1 < argc) {
@@ -202,8 +212,10 @@ int cmdResources(int argc, char **argv) {
         return 2;
     }
     const auto started = std::chrono::steady_clock::now();
+    std::string ini;
     std::string shown;
-    const std::string ini = iniText(root, shown);
+    if (!iniText(root, iniGiven, ini, shown))
+        return 1;
     Resources resources;
     if (Error err = resources.open(root, ini)) {
         std::fprintf(stderr, "%s\n", err.message.c_str());
@@ -244,25 +256,30 @@ int cmdResources(int argc, char **argv) {
 }
 
 int cmdFind(int argc, char **argv) {
-    const char *usage = "usage: reluva-tool odyssey find <game folder> [-module <name>] <resref.ext>...\n";
+    const char *usage =
+        "usage: reluva-tool odyssey find <game folder> [-ini <file>|none] [-module <name>] <resref.ext>...\n";
     if (argc < 4) {
         std::fputs(usage, stderr);
         return 2;
     }
     const stdfs::path root = argv[2];
     int first = 3;
+    std::string iniGiven;
     std::string module;
-    if (std::strcmp(argv[3], "-module") == 0) {
-        if (argc < 6) {
-            std::fputs(usage, stderr);
-            return 2;
-        }
-        module = argv[4];
-        first = 5;
+    while (first + 1 < argc && (std::strcmp(argv[first], "-ini") == 0 || std::strcmp(argv[first], "-module") == 0)) {
+        (std::strcmp(argv[first], "-ini") == 0 ? iniGiven : module) = argv[first + 1];
+        first += 2;
     }
+    if (first >= argc) {
+        std::fputs(usage, stderr);
+        return 2;
+    }
+    std::string ini;
     std::string shown;
+    if (!iniText(root, iniGiven, ini, shown))
+        return 1;
     Resources resources;
-    if (Error err = resources.open(root, iniText(root, shown))) {
+    if (Error err = resources.open(root, ini)) {
         std::fprintf(stderr, "%s\n", err.message.c_str());
         return 1;
     }
@@ -298,13 +315,13 @@ int cmdFind(int argc, char **argv) {
 const Commands kCommands(
     "odyssey",
     {
-        {"resources", "<game folder> [-module <name>... | -modules] [-hash]",
-         "open a KotOR install as the game starts: its aliases, then each container in the order searched with its "
-         "kind, flag, file, resources and how many it supplies, each supplied resource read; then each module given "
-         "(-modules: every one in modules/) loaded alone, and what its containers add (-hash: an MD5 of each state's "
-         "names and suppliers)",
+        {"resources", "<game folder> [-ini <file>|none] [-module <name>... | -modules] [-hash]",
+         "open a KotOR install as the game starts, with its swkotor.ini or the one given (none: the program's "
+         "defaults): its aliases, then each container in the order searched with its kind, flag, file, resources and "
+         "how many it supplies, each supplied resource read; then each module given (-modules: every one in "
+         "modules/) loaded alone, and what its containers add (-hash: an MD5 of each state's names and suppliers)",
          cmdResources},
-        {"find", "<game folder> [-module <name>] <resref.ext>...",
+        {"find", "<game folder> [-ini <file>|none] [-module <name>] <resref.ext>...",
          "where a KotOR install's game reads each resource from, after start-up or with a module loaded, then every "
          "other container that has it",
          cmdFind},

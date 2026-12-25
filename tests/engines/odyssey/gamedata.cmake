@@ -6,8 +6,9 @@
 # src/engines/odyssey/CMakeLists.txt. See docs/DEVELOPMENT.md (Engine
 # tests) and docs/engines/odyssey/games/kotor/TESTING.md.
 #
-# The game's install comes from RELUVA_KOTOR. Without it or a launcher
-# entry the step is skipped.
+# The game's install comes from RELUVA_KOTOR; without it the step is
+# skipped. The launcher's entry for the game will do too once the engine
+# recognises the game, in phase 3: until then the launcher can't add it.
 #
 # Each step runs reluva-tool on the install:
 #   release    what the release is, by chitin.key's MD5: the engine doesn't
@@ -19,7 +20,12 @@
 #   resources  the containers in the game's order of search after start-up
 #              and with each module loaded, each resource they supply read,
 #              each state's suppliers as a checksum
-#              (odyssey resources -modules -hash)
+#              (odyssey resources -ini <its own> -modules -hash). Not the
+#              install's swkotor.ini, which the player's options rewrite,
+#              but one the step writes in OUTPUT with only what it needs:
+#              Texture Quality=2, as the shipped one has. Every alias takes
+#              the program's default, which names the same folder as the
+#              shipped one's, in other case.
 #
 # A command that fails fails the step. The records, in
 # tests/engines/odyssey/data/gamedata/<release>/<step>.txt, hold only
@@ -62,7 +68,13 @@ elseif(STEP STREQUAL "archives")
 elseif(STEP STREQUAL "formats")
     record_run(formats "failures" odyssey formats "${game_dir}" -hash)
 elseif(STEP STREQUAL "resources")
-    record_run(resources "problems" odyssey resources "${game_dir}" -modules -hash)
+    set(ini "${OUTPUT}/${STEP}/swkotor.ini")
+    set(ini_text "[Graphics Options]\nTexture Quality=2\n")
+    file(WRITE "${ini}" "${ini_text}")
+    string(STRIP "${ini_text}" shown)
+    string(REPLACE "\n" " " shown "${shown}")
+    set(record "${record}ini: the step's own, ${shown}\n")
+    record_run(resources "problems" odyssey resources "${game_dir}" -ini "${ini}" -modules -hash)
 else()
     message(FATAL_ERROR "Unknown step ${STEP}")
 endif()

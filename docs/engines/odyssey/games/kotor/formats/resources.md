@@ -473,16 +473,20 @@ With a module loaded from `modules/`, the order is this:
   goes on to look in `currentgame/`.
 - Not yet: saved games (`GAMEINPROGRESS:`, a SAV) and the menus' RIMs
   (`mainmenu.rim`, `chargen.rim`).
-- `reluva-tool odyssey resources <game folder> [-module <name>... |
-  -modules] [-hash]` opens an install and prints its aliases, then each
-  container in the order of search with its kind, flag, file, resources
-  and how many of them it supplies, and reads every resource supplied.
+- `reluva-tool odyssey resources <game folder> [-ini <file>|none]
+  [-module <name>... | -modules] [-hash]` opens an install and prints the
+  ini it read and its aliases, then each container in the order of
+  search with its kind, flag, file, resources and how many of them it
+  supplies, and reads every resource supplied.
   Then each module given, or with `-modules` every one in `modules/`, is
   loaded on its own, with what it adds. Over US 1.0 it loads all 117
   modules and reads 367,165 resources, with no problem.
-- `reluva-tool odyssey find <game folder> [-module <name>] <resref.ext>...`
-  gives where a resource is read from, then every other container that
-  has it.
+- Both commands read the install's `swkotor.ini`, or the file `-ini`
+  gives, or none with `-ini none`, which takes the program's defaults.
+  The install's is the player's: the options screen rewrites it.
+- `reluva-tool odyssey find <game folder> [-ini <file>|none]
+  [-module <name>] <resref.ext>...` gives where a resource is read from,
+  then every other container that has it.
 - `odyssey.unit.resources` (`tests/engines/odyssey/unit/resources.cpp`)
   builds an install of each kind of container, and checks the order, the
   folders' names, the ini and the aliases, the texture packs, the
@@ -512,7 +516,11 @@ With a module loaded from `modules/`, the order is this:
   twice. `reluva-tool odyssey resources -modules` loads every module of
   the install and reads each resource each state supplies, and `find`
   gives the overlaps in [the order of search](#the-order-of-search). The
-  game-files test records both (`tests/engines/odyssey/gamedata.cmake`).
+  game-files test records the `resources -modules` run
+  (`tests/engines/odyssey/gamedata.cmake`), with an ini of its own that
+  holds only `Texture Quality=2`, as the shipped one has. Its aliases
+  then take the program's defaults, which name the same folders as the
+  shipped ini's, in other case.
 
 ## Open questions
 
