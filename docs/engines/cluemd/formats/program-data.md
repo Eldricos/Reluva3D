@@ -1,0 +1,113 @@
+# Clue: Master Detective: the text and the board (`EGACLUE.EXE`)
+
+> **Status:** decoded · **Code:** `src/engines/cluemd/formats/program_data.h` · **Checked on:** the English release's three programs · **Confidence:** confirmed unless marked
+
+## Overview
+
+The game has no files for its text or its board: both are in the program.
+Reluva reads them from the player's own `EGACLUE.EXE` each time.
+`CGACLUE.EXE` and `TDYCLUE.EXE` hold the same, at other addresses.
+
+The addresses are in `EGACLUE.EXE` once unpacked
+([dos-programs.md](../../../common/dos-programs.md)). `ds:` is its data
+segment, 17f4: the first thing the program does is to load that number,
+with `cli` and `mov ax`.
+
+## Layout
+
+### The text
+
+Strings of ASCII, each ended by a 0. A `|` starts a new line in most.
+Nine tables of far pointers say where the strings are. Each pointer's segment
+is relocated, so the program's relocations show every table and its length:
+
+| Address | Strings | What |
+|---|---|---|
+| ds:02a3 | 19 | The lines of *About CLUE* |
+| ds:03ce | 5 | Who plays a suspect: nobody, a person, or a computer player of three levels |
+| ds:0576 | 4 | The screens' files |
+| ds:0643 | 7 | What to choose, when snooping, suggesting and accusing |
+| ds:09e0 | 10 | The suspects' introductions |
+| ds:15fa | 10 | The suspects |
+| ds:16ad | 13 | The rooms, by name, then the Cloak Room, which has no card |
+| ds:1723 | 8 | The weapons |
+| ds:3310 | 8 | What the computer players say *(inferred)* |
+
+The suspects, the rooms and the weapons are in the order of their
+[cards](pictures.md#the-cards).
+
+Another 45 strings are in no table: the alerts, the windows' titles, parts of
+sentences, and the names of files.
+
+**The menus** are with the code that shows them, at 0ca8:31bd: a byte, how
+many (4); their four titles; then for each, a byte with how many items, and
+those. There are 1, 5, 6 and 4. An item of dashes is a line across.
+
+### The board
+
+At ds:0d02, 192 places, then four tables for the rooms. A **position** is a
+square of 8 pixels on [`BOARD`'s screen](pictures.md#the-screens), counted
+from the top left, 40 to a row.
+
+Each place is 9 bytes:
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 2 | Its position |
+| 2 | 1 | How many places are one step away, up to 6 |
+| 3 | 6 | Their numbers; the rest are 0 |
+
+| Places | What |
+|---|---|
+| 0 to 165 | Squares of the floor |
+| 166 to 174 | Snoop squares |
+| 175 to 186 | The rooms, in their order |
+| 187 | The Cloak Room, where everyone starts |
+| 188 | The gate by the courtyard, a step from square 81 at the foot of the Cloak Room's stairs |
+| 189 | Those stairs. Nothing leads to it: a click there counts as 81 *(from the code)* |
+| 190, 191 | No places to be, but parts of the screen to click: the dice, and choosing a suspect and a weapon *(from the code)* |
+
+Every way goes both ways, but the two from the stairs, to 81 and 188.
+
+The tables that follow:
+
+| Address | Size | What |
+|---|---|---|
+| ds:13c2 | 13 × 10 bytes | For each room, and the Cloak Room, where up to ten people stand: signed steps from its position |
+| ds:1444 | 17 × 2 words | For places 175 to 191, the first and last positions of the rectangle to click (0498:00e9) |
+| ds:1488 | 12 words | For each room, the position at the top left of its enlarged view |
+| ds:14a0 | 36 × 2 words | A place with a way into a room, and the position in the room where someone coming from it appears (0ad1:0066). The last four are the secret passages, so their places are rooms |
+
+The secret passages join the Conservatory with the Drawing Room, and the
+Kitchen with the Library.
+
+## In Reluva
+
+- **Read** by `readProgramData`, into a `GameText` and a `Board`. It uses no
+  address: the tables are found by the relocations and known by their
+  lengths, the menus and the board by their shape. So another release may
+  have them elsewhere. If one isn't found, *Verify Game Files* says which.
+- **The strings in no table** are kept in the program's order: each with
+  three letters in a row, outside the board.
+- **Viewer:** *Text*, and *Board*: every place drawn on `BOARD`, with the
+  ways from the one chosen, and where people stand and come in if it's a
+  room.
+- **Commands:** `reluva-tool cluemd text` and `reluva-tool cluemd board`
+  print them.
+
+## Sources and checks
+
+- **Where the facts come from:** the program, and the code at the addresses
+  given; the board drawn over the game's own screen.
+- **How it was checked:** the three programs give the same board, and the
+  same text but for the names of the picture files. (`TDYCLUE.EXE` also has
+  96 runs of bytes in its pictures that pass for strings.) Drawn on `BOARD`,
+  each floor and snoop square lies on one of the picture's, and each room's
+  rectangle on that room. The test `cluemd.unit.program_data` reads a program
+  made in the test, and changes its bytes. `cluemd.gamedata.data` reads the
+  game's own.
+
+## Open questions
+
+- What the 12 pairs of numbers for each room at ds:320a are. They're used
+  with a random number at 0ad1:000b.

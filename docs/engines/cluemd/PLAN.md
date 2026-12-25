@@ -39,15 +39,16 @@ commit or more on `engine/cluemd-new-engine`.
    - *Verify Game Files* checks each file Reluva reads.
    - The unpacker and the scripts that call the original's functions are
      in [tools/cluemd-re/](../../../tools/cluemd-re/README.md).
-2. **Its files read, and a data viewer** (next).
-   - An EXEPACK reader in `src/common/`, with its page: other DOS games
-     will need it.
+2. **Its files read, and a data viewer** (done).
+   - An EXEPACK reader in `src/common/`, for other DOS games too
+     ([dos-programs.md](../../common/dos-programs.md)).
    - Readers for the screens, the cards, the figures and the font, for EGA
-     and CGA.
-   - The text and the board read from the player's `EGACLUE.EXE`.
+     and CGA ([pictures.md](formats/pictures.md)).
+   - The text and the board read from the player's `EGACLUE.EXE`
+     ([program-data.md](formats/program-data.md)).
    - Pages in `reluva-viewer`, and `reluva-tool` commands to check and
-     extract every file. Pages in `formats/` for each.
-3. **The screen and the menus.**
+     extract every file.
+3. **The screen and the menus** (next).
    - The four menus, the alerts, typed names, the magnifying glass.
    - From the title and the two study scenes to the choice of players.
 4. **The game, for people.**
@@ -91,7 +92,7 @@ The scripts and what they need stay outside Reluva; players need neither.
 | Game details | The developer (Dalali Software) from the game's own credits; the publisher and year from published sources, cited |
 | Icon | DOS programs have none, so a generated one |
 | Name | *Clue: Master Detective* |
-| Verify Game Files | Done, by each file's hash; for unknown releases, each picture is to be read to its end too |
+| Verify Game Files | Done: by each file's hash, or in an unknown release by reading each to its end |
 | Saves | `CLUEGAME.CLU` under `GameTarget::savePath` |
 | Game Controls | The pointer, its button, Escape and Enter, by the shared `AdventurePointer` (`src/common/adventure_pointer.h`), and an action for each menu command worth a key |
 | The game's own controls | `kLauncherOnly`: it has no controls menu |
@@ -134,8 +135,8 @@ if several more DOS games were planned.
 - **The computer players** are the largest part and the least known. They
   come after the game works for people, so they hold nothing else up.
 - **Other pressings** may keep their text and board elsewhere in the
-  program. They're to be looked for by their shape, not by fixed addresses,
-  and a program where they aren't found is reported as such.
+  program. They're looked for by their shape, not by fixed addresses, and a
+  program where they aren't found is reported as such.
 - **The rules' fine points** (when a player may snoop, or stay in a room)
   come from the program and from watching it. No official copy of the board
   game's rules has been found yet, and this copy has no manual.

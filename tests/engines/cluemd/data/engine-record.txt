@@ -3,3 +3,6 @@
 detect.empty: 0
 detect.games: 1
 run.says: This game can't be played yet. Reluva only recognises it, and checks its files.
+viewer.result: ok
+viewer.screens: 16 da6afa9f6a3a4a80
+viewer.title: Reluva - Clue: Master Detective - Board

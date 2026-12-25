@@ -13,9 +13,10 @@ None yet.
 
 ## Not yet as the original
 
-- **The game can't be played.** Reluva recognises it and checks its files:
+- **The game can't be played.** Reluva recognises it and reads its files:
   [PLAN.md](PLAN.md).
 
 ## Additions outside the game
 
 - *Verify Game Files*: [files.md](formats/files.md#in-reluva).
+- The data viewer, `reluva-viewer` ([README.md](README.md#using-it)).

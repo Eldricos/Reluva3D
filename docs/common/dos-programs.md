@@ -76,8 +76,7 @@ how many, then their offsets in it.
   [the MZ header](https://moddingwiki.shikadi.net/wiki/EXE_Format) and
   [EXEPACK](https://moddingwiki.shikadi.net/wiki/Microsoft_EXEPACK), which
   has the longer header. The shorter one is by the unpacking code of
-  `EGACLUE.EXE`, from Clue: Master Detective
-  ([program.md](../engines/cluemd/research/program.md#the-packing)): the
+  `EGACLUE.EXE`, from Clue: Master Detective, at 11da:0010 as it's sold: the
   same but for that word.
 - **How it was checked:** `common.unit.dos_program` reads programs built in
   the test, plain and packed, with either header, cut at every length and
@@ -91,4 +90,4 @@ how many, then their offsets in it.
 ## Used by
 
 - **`cluemd`**: the text and the board in the player's own `EGACLUE.EXE`
-  ([program.md](../engines/cluemd/research/program.md)).
+  ([program-data.md](../engines/cluemd/formats/program-data.md)).

@@ -14,10 +14,11 @@ None yet.
 
 ## Inferred
 
-- **The files' lengths in other releases.** *Verify Game Files* asks for the
-  cards, the figures and the font to be as long as this release's code reads
-  them ([files.md](formats/files.md#in-reluva)). Another release would settle
-  whether its own are the same.
+- **Other releases' files.** *Verify Game Files* asks for as many cards,
+  figures and letters as this release has, and for its text and board to have
+  the same shape in the program
+  ([program-data.md](formats/program-data.md#in-reluva)). Another release
+  would settle whether its own are the same.
 
 ## Guessed
 

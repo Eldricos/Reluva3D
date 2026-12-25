@@ -15,22 +15,8 @@
   *(inferred)*. The game itself is about 41 KB.
 - `CLUE.EXE` is another program, by Microsoft's C, and isn't packed.
 
-### The packing
-
-By the unpacking code, 11da:0010 of `EGACLUE.EXE` as sold. Its segment starts
-with eight words: the real program's IP and CS, one that's filled in as it
-runs, this segment's size in bytes, the real SP and SS, the unpacked size in
-paragraphs, and "RB".
-
-The packed bytes lie before that segment and are read from the end down.
-Up to 16 bytes of 0xff at the end are padding. Then, going down: an
-operation, a count (its high byte first met), and the data. 0xb0 fills with
-the one byte that follows; 0xb2 copies that many. 1 more in either (0xb1,
-0xb3) marks the last. What lies below the last is in place already.
-
-The relocations are at 0x112 in the segment, after the message for a bad
-file: for each 64 KB of the program, sixteen in all, a count and that many
-offsets.
+They're packed with the shorter of EXEPACK's two headers:
+[dos-programs.md](../../../common/dos-programs.md).
 
 ## The code, by part
 
@@ -53,8 +39,23 @@ and from 0e0b on.
 
 ## The data
 
-Every message and name, and the board, about 14 KB in all. The board's
-squares are at ds:0d02 *(inferred)*; how they're laid out isn't known.
+Every message and name, and the board, about 14 KB in all:
+[program-data.md](../formats/program-data.md).
+
+Not read by Reluva yet, for the walking (0b31:010e, 0b31:024b) *(from the
+code)*. Each has four steps for right, left, down and up:
+
+| Address | What | Right | Left | Down | Up |
+|---|---|---|---|---|---|
+| ds:328c | The figure, of a suspect's 18 | 3 4 5 4 | 0 1 2 1 | 8 9 8 9 | 6 7 6 7 |
+| ds:0419 | Pixels moved | 6 3 5 2 | −6 −3 −5 −3 | 2 each | −2 each |
+| ds:329c | Wait, by 0bf8:00a0 | 11 9 11 9 | 11 9 11 9 | 7 11 7 11 | 11 7 11 7 |
+
+A figure is drawn at 16 times its position's column less 4, and 16 times its
+row less 28. The victim lying is drawn 4 further right.
+
+Three lists give the order the printed notes are in: suspects at ds:2f9a,
+weapons at ds:2fa4, rooms at ds:2fac *(inferred)*.
 
 ## What it uses of the computer
 

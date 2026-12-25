@@ -68,11 +68,22 @@ void testVerify(const std::filesystem::path &tmp) {
     test::makeCluemd(tmp / "other");
     test::checkVerifyGameFiles("cluemd", "cluemd", tmp / "other", "TITLE.EGA", "EGACLUE.EXE", "BOARD.EGA");
 
+    // The screens and the text are read to their end, whatever the release.
+    test::makeCluemd(tmp / "damaged");
+    std::filesystem::resize_file(tmp / "damaged" / "DEAD.EGA", 500);
+    test::CluemdProgram program = test::cluemdProgram();
+    program.file[program.boardAt + 3] = 200; // a way to nowhere
+    test::writeFile(tmp / "damaged" / "EGACLUE.EXE", program.file);
+    const std::string says = engine().verifyGameFiles("cluemd", tmp / "damaged").message;
+    CHECK(says.find("DEAD.EGA: it ends at line 125 of 200") != std::string::npos);
+    CHECK(says.find("EGACLUE.EXE: Its board isn't found") != std::string::npos);
+    CHECK(says.find("ALIVE.EGA") == std::string::npos);
+
     // A program shorter than its header says, as a bad floppy's copy is.
     test::makeCluemd(tmp / "short");
     std::filesystem::resize_file(tmp / "short" / "EGACLUE.EXE", 1000);
     const Error err = engine().verifyGameFiles("cluemd", tmp / "short");
-    CHECK(err && err.message.find("EGACLUE.EXE: is cut short") != std::string::npos);
+    CHECK(err && err.message.find("EGACLUE.EXE: The program is cut short") != std::string::npos);
     CHECK(bool(engine().verifyGameFiles("clue", tmp / "game")));
 }
 

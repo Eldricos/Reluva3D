@@ -33,6 +33,10 @@ No source code of the game, and no other project's reading of it, was used.
 - **The pictures** were worked out from the EGA and CGA files side by side,
   then compared pixel by pixel with the game's own screen
   ([pictures.md](formats/pictures.md#sources-and-checks)).
+- **The text and the board** were found by the pointers the relocations show
+  and by the board's shape, in all three programs, then drawn over the
+  game's own board
+  ([program-data.md](formats/program-data.md#sources-and-checks)).
 - **The game's own functions** are called one at a time in an emulator,
   Unicorn, to compare a rewrite with them. Its random numbers were the first:
   5,000, none different from the rule written down.
@@ -49,6 +53,13 @@ No source code of the game, and no other project's reading of it, was used.
 |---|---|
 | `files` | Lists a game folder's files, with their sizes |
 | `verify` | Checks a game folder, as *Verify Game Files* does |
+| `pictures` | Reads every picture and the font, and writes each file as a PNG |
+| `text` | Prints the text in `EGACLUE.EXE` |
+| `board` | Prints the board in `EGACLUE.EXE` |
+| `page` | Draws one of the data viewer's pages as a PNG |
+
+`reluva-tool dos-info` unpacks any of the three programs
+([dos-programs.md](../../common/dos-programs.md)).
 
 The research scripts are in
 [tools/cluemd-re/](../../../tools/cluemd-re/README.md): the unpacker, the
