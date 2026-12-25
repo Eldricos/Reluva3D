@@ -3,8 +3,8 @@
 
 // The processor a program is told it runs on (docs/common/x86/cpu-profiles.md):
 // CPUID, GetSystemInfo, IsProcessorFeaturePresent, the registry's
-// CentralProcessor key and RDTSC's clock. Without a profile each answers
-// as Reluva always has, which the engine tests' records rest on: those
+// CentralProcessor key and RDTSC's clock. Without a profile each gives
+// the default's answer, which the engine tests' records rest on: those
 // answers are pinned here first.
 //
 //   reluva-tests common.unit.cpu_profiles
@@ -32,6 +32,7 @@ using x86::Cpu;
 constexpr const char *kKernel = "KERNEL32.dll";
 constexpr const char *kRegistry = "ADVAPI32.dll";
 constexpr uint32_t kCode = 0x2000;
+constexpr uint32_t kNopCode = 0x2800; // the NOP form's, leaving the CPUID form's block as it is
 constexpr uint32_t kOut = 0x3000;
 constexpr uint32_t kHklm = 0x80000002u;
 constexpr const char *kProcessorKey = "HKEY_LOCAL_MACHINE\\HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0";
@@ -44,11 +45,11 @@ struct Machine {
     Cpu cpu{16u << 20};
     x86::Win32Process process{cpu};
 
-    // Runs `code` (ending in RET) at kCode: whether it ran without a fault.
-    bool run(const std::vector<uint8_t> &code) {
-        std::copy(code.begin(), code.end(), cpu.memory().begin() + kCode);
+    // Runs `code` (ending in RET) at `at`: whether it ran without a fault.
+    bool run(const std::vector<uint8_t> &code, uint32_t at = kCode) {
+        std::copy(code.begin(), code.end(), cpu.memory().begin() + at);
         uint32_t result = 0;
-        return !cpu.call(kCode, {}, result);
+        return !cpu.call(at, {}, result);
     }
     uint32_t call(const char *dll, const char *name, const std::vector<uint32_t> &args) {
         uint32_t r = 0;
@@ -102,11 +103,18 @@ std::vector<uint8_t> cpuidCode(uint32_t leaf, uint32_t subleaf, bool nop = false
 
 // What CPUID gives for `leaf`, run interpreted, by the cache and by its
 // native code; each way must agree, and count CPUID as one instruction.
+// Each way runs the code twice and reads the second: a block's native code
+// is made on its second run with the same bytes (jit.md), and a new leaf
+// changes the block's MOVs.
 std::optional<Registers> cpuid(Machine &m, uint32_t leaf, uint32_t subleaf = 0) {
     std::optional<Registers> first;
     for (int way = 0; way < 3; ++way) {
         m.cpu.cacheOn = way > 0;
         m.cpu.jitOn = way > 1;
+        if (!m.run(cpuidCode(leaf, subleaf)))
+            return std::nullopt;
+        for (uint32_t i = 0; i < 16; ++i)
+            m.cpu.write8(kOut + i, 0);
         const uint64_t before = m.cpu.executed();
         if (!m.run(cpuidCode(leaf, subleaf)))
             return std::nullopt;
@@ -114,7 +122,7 @@ std::optional<Registers> cpuid(Machine &m, uint32_t leaf, uint32_t subleaf = 0) 
         const Registers r = {m.cpu.read32(kOut), m.cpu.read32(kOut + 4), m.cpu.read32(kOut + 8),
                              m.cpu.read32(kOut + 12)};
         const uint64_t nopBefore = m.cpu.executed();
-        CHECK(m.run(cpuidCode(leaf, subleaf, true)));
+        CHECK(m.run(cpuidCode(leaf, subleaf, true), kNopCode));
         CHECK(counted == m.cpu.executed() - nopBefore);
         if (!first)
             first = r;

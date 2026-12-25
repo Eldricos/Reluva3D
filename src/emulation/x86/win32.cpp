@@ -444,8 +444,8 @@ void Win32Process::setProgramArea(uint32_t base, uint32_t size) {
 }
 
 void Win32Process::timeStampFromClock() {
-    // The time stamp counter of a processor at _cpuMhz (1 GHz unless a
-    // profile says otherwise), going by the process's clock: programs
+    // The time stamp counter of a processor at _cpuMhz (1 GHz unless
+    // setCpuProfile gives another), going by the process's clock: programs
     // measure the processor's speed with it across a Sleep (LEGO Alpha
     // Team's DDCaps::CalcProcSpeed), which counting instructions would make
     // nearly nothing. Within a millisecond it moves on by the instructions

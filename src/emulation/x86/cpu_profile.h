@@ -34,7 +34,7 @@ inline constexpr uint32_t kCpuidMmx = 1u << 23;
 inline constexpr uint32_t kImplementedFeatures = kCpuidFpu | kCpuidTsc | kCpuidCx8 | kCpuidCmov | kCpuidMmx;
 ///@}
 
-/** The cpu setting's value for the processor Reluva has always reported, which no profile describes. */
+/** The cpu setting's value for no profile: CPUID's default answers, which no profile describes. */
 inline constexpr std::string_view kLegacyCpu = "legacy";
 
 /**

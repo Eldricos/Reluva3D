@@ -7,8 +7,9 @@ program can be told it runs on. Each `x86::CpuProfile` holds the leaves
 its `CPUID` answers, cut down to the features Reluva's
 [processor](cpu.md) runs, and the clock it's taken to run at.
 `x86::cpuProfiles()` lists them in the order a list offers them, and
-`x86::findCpuProfile(id)` finds one by the `cpu` setting's value; it
-finds none for `legacy` (`x86::kLegacyCpu`) or an id no profile has.
+`x86::findCpuProfile(id)` finds one by the [`cpu`](#used-by) setting's
+value; it finds none for `legacy` (`x86::kLegacyCpu`) or an id no
+profile has.
 
 `Win32Process::setCpuProfile(profile, mhz)` gives the program one: it
 sets `Cpu::cpuProfile`, which `CPUID`, `GetSystemInfo` and
@@ -17,9 +18,8 @@ key for the processor, and sets the clock
 [`timeStampFromClock`](windows.md#the-processor)
 counts at: the profile's, or `mhz` where that isn't 0.
 
-**Without a profile** (`legacy`, the default) every answer is the one
-Reluva has always given: `CPUID` as [cpu.md](cpu.md#what-reluva-supports)
-has it, `GetSystemInfo` and `IsProcessorFeaturePresent` as
+**Without a profile** (`legacy`, the default) every answer is the
+default's: `CPUID` as [cpu.md](cpu.md#what-reluva-supports) has it, `GetSystemInfo` and `IsProcessorFeaturePresent` as
 [windows.md](windows.md) has them, no key for the processor, and
 `timeStampFromClock` at 1000 MHz. Records of the engine tests hash guest
 memory, native addresses and instruction counts, so that's kept exactly:
@@ -159,8 +159,10 @@ an instruction for every bit each profile reports
   32-bit Windows is Microsoft's name for that architecture in
   `SYSTEM_INFO` *(guessed)*. The key's other values (`FeatureSet`,
   `Configuration Data`, the microcode's `Update Signature`) aren't
-  written. Windows 95 to Me may keep it otherwise; that's for the Windows
-  version profile. Without a profile, there's no `HARDWARE` key at all.
+  written. Windows 95 to Me may keep it otherwise *(guessed)*; it's the
+  same under every
+  [Windows version](windows.md#what-doesnt-follow-the-version). Without
+  a profile, there's no `HARDWARE` key at all.
 - **What doesn't follow the profile:** `QueryPerformanceFrequency`
   (1,000,000) and its counter, `GlobalMemoryStatus`, and Direct3D's
   devices, which list the same under any profile

@@ -28,8 +28,8 @@ constexpr std::array kPentium = {
     CpuidLeaf{1, 0x52c, 0, 0, kCpuidFpu | kCpuidTsc | kCpuidCx8},
 };
 
-// 200 MHz, stepping xB1 (242480-041): the signature Reluva has always
-// reported.
+// 200 MHz, stepping xB1 (242480-041): the default's signature, without a
+// profile.
 constexpr std::array kPentiumMmx = {
     CpuidLeaf{0, 1, kGenuine, kIntelEcx, kIntelEdx},
     CpuidLeaf{1, 0x543, 0, 0, kCpuidFpu | kCpuidTsc | kCpuidCx8 | kCpuidMmx},

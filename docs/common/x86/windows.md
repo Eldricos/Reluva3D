@@ -972,6 +972,9 @@ The NT releases are the editions for a desktop: NT 4.0 Workstation,
 - [VERSION.dll's functions](#files-versions-versiondll), the UTF-16
   forms too, are the same under every version, and the system's DLLs
   have no version under any.
+- The processor's key under `HKEY_LOCAL_MACHINE\HARDWARE`, which a
+  [CPU profile](cpu-profiles.md#what-windows-says) writes, is NT's
+  form under 95 to Me too.
 - A program reads the first page of memory, as 95 to Me let it, only
   where an engine sets `Cpu::readableFirstPage` (NFS's and Yahtzee's
   hosts), not by the version.
