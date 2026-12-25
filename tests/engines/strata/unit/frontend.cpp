@@ -346,6 +346,44 @@ void testMouseThroughTeleport(const std::filesystem::path &tmp) {
     }
 }
 
+// Updates until a tick has been played, a millisecond at a time.
+void untilTick(Run &r) {
+    for (const uint32_t at = r.game->world()->time(); r.game->world()->time() == at;) {
+        r.sys.delayMillis(1);
+        r.game->update(r.sys.getMillis());
+    }
+}
+
+// Looked up past the most there is by a tick, then down before the next: the view looks down as the mouse moves,
+// not held at the top until the tick. And looked up just before a tick that centres the view: it eases level from
+// where it was drawn, not from where it was before the mouse moved.
+void testMouseLookFromTop(const std::filesystem::path &tmp) {
+    Run r(tmp, 240, false);
+    r.frames(300);
+    World &world = *r.game->world();
+    world.god = true;
+    untilTick(r);
+    r.mouse(0, -1000);
+    untilTick(r);
+    CHECK(nearly(world.playerState().pitch, rules::kMaxPitch));
+    r.mouse(0, 60);
+    r.game->update(r.sys.getMillis()); // no time gone, so no tick
+    const float down = rules::kMaxPitch - 60 * 0.0016f;
+    CHECK(nearly(r.game->camera().pitch, down));
+    untilTick(r);
+    CHECK(nearly(world.playerState().pitch, down));
+
+    r.mouse(0, -30);
+    r.game->update(r.sys.getMillis());
+    const float shown = r.game->camera().pitch;
+    CHECK(nearly(shown, down + 30 * 0.0016f));
+    r.key(EventType::kKeyDown, key::kEnd);
+    untilTick(r);
+    r.key(EventType::kKeyUp, key::kEnd);
+    CHECK(world.playerState().pitch == 0);
+    CHECK(r.game->camera().pitch > down); // a millisecond in: barely eased from shown, above where the mouse found it
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -358,4 +396,5 @@ static const reluva::test::Suite
                {"mouse view", [](const std::filesystem::path &tmp) { testMouseView(tmp); }},
                {"frame rate", [](const std::filesystem::path &tmp) { testFrameRate(tmp); }},
                {"mouse through teleport", [](const std::filesystem::path &tmp) { testMouseThroughTeleport(tmp); }},
+               {"mouse look from top", [](const std::filesystem::path &tmp) { testMouseLookFromTop(tmp); }},
            });

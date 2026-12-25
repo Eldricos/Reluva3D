@@ -13,8 +13,9 @@ namespace reluva::strata {
 
 /**
  * The mouse's turning and looking, which the view shows as they come
- * rather than a tick later, in TickInput's units: what the last tick took
- * (shown whole, not eased in again) and what no tick has taken yet.
+ * rather than a tick later, in TickInput's units: what the view showed of
+ * the motion the last tick was played with (kept whole, not eased in
+ * again) and what no tick has taken yet.
  */
 struct MouseView {
     float tickedTurn = 0;

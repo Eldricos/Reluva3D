@@ -76,7 +76,10 @@ The mouse is the one exception to that clock: it turns the view, and
 looks up and down, as it moves, not a tick later. Its motion that no
 tick has taken yet is added to the drawn angle and pitch (the pitch
 still stopping at 45%), and once a tick takes it, it's drawn whole, not
-eased in again, so the view doesn't step back. This is for the feel of
+eased in again, so the view doesn't step back. What the pitch couldn't
+take past 45% isn't kept, so the view looks back the moment the mouse
+does; and a tick that centres the view eases it level from where the
+mouse had it. This is for the feel of
 the mouse, which would otherwise answer a tick late. It's no guess: the
 next tick turns the player by exactly that motion, whereas where the
 player will be a tick from now can't be known before the tick is played

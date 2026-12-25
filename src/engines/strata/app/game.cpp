@@ -10,6 +10,7 @@
 #include "engines/strata/app/saves.h"
 #include "engines/strata/app/view.h"
 #include "engines/strata/formats/map_file.h"
+#include "engines/strata/game/world_rules.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -174,7 +175,10 @@ void Game::update(uint64_t millis) {
         }
         TickInput in = readInput();
         float mouseTurned = mouseTurn();
-        float mouseLooked = in.centre ? 0 : mouseLook(); // a tick that centres the view takes none of it
+        // What the view showed of the mouse's look, which stops at the most there is. A tick that centres the
+        // view takes none of it, but eases level from it.
+        const float pitch = _world->playerState().pitch;
+        float mouseLooked = std::clamp(pitch + mouseLook(), -rules::kMaxPitch, rules::kMaxPitch) - pitch;
         int ran = 0;
         while (_ticksDue >= 1 && ran < 8 && _mode == Mode::kPlaying && _world) {
             // A dead player's tick takes no turning.
