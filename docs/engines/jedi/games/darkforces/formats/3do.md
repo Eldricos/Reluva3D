@@ -46,14 +46,23 @@ one without. Places on the texture are kept between 0 and just less than 1
 
 ### Shadings
 
-| Word | What *(published)* |
+| Word | What |
 |---|---|
 | `FLAT` | One colour, lit as one |
 | `GOURAUD` | One colour, the light going evenly from corner to corner |
-| `VERTEX` | Only the corners, as dots |
+| `VERTEX` | The whole model is dots, one a vertex |
 | `TEXTURE` | The texture, lit as one |
 | `GOURTEX` | The texture, the light going evenly |
-| `PLANE` | The texture as a floor or a ceiling has it |
+| `PLANE` | The texture as a floor or a ceiling has it: its places in the file aren't used |
+
+## Behaviour
+
+How each is drawn and lit is in [drawing.md](../systems/drawing.md#models).
+
+- A polygon is seen from the side its corners go round to the right.
+- A place on the texture, times the texture's size, is the pixel (`0x58c73`).
+- A model with `_` in its file's name is drawn before all else in its sector
+  (`0x58160`).
 
 ## In Reluva
 
@@ -62,18 +71,14 @@ one without. Places on the texture are kept between 0 and just less than 1
   there.
 - The data viewer's *Models* page draws each, textured and unlit, turned as
   you like.
+- `toSceneModel` (`src/engines/jedi/world/scene.h`) makes of it what's drawn.
 - `reluva-tool jedi formats <install> 3do` reads them all.
 
 ## Sources and checks
 
 - **Where the facts come from:** `DARK.EXE` at the addresses given; the
-  files; and the [Unofficial Specifications](https://bitcores.neocities.org/df_specs/df_specs), for
-  the shadings.
+  files; and the [Unofficial Specifications](https://bitcores.neocities.org/df_specs/df_specs).
 - **How it was checked:** all 28 read to their ends, and the ships and
   droid looked at in the viewer, their textures the right way up; and
   `jedi.unit.texts`, on one made in the test, whole, wrong in several ways,
   and damaged.
-
-## Open questions
-
-- How `PLANE` places its texture: no model has been looked at for it.

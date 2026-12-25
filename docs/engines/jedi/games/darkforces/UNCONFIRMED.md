@@ -6,9 +6,10 @@ What Reluva does that hasn't been checked against the running original.
 
 - **How the text files are read:** which lines may be missing, what's
   passed over, and that numbers are cut off and not rounded
-  ([lev.md](formats/lev.md), [o.md](formats/o.md), [inf.md](formats/inf.md),
-  [3do.md](formats/3do.md)). It shows once the levels are drawn, in phases
-  5 and 6.
+  ([inf.md](formats/inf.md)). It shows in phase 6. For the levels, objects and
+  models it's settled, as they come out as in the original's memory.
+- **The headlight and shots lighting the walls**
+  ([drawing.md](systems/drawing.md#light)). They show in phase 7.
 - **`QUARTER.VOC` at half its speed:** what follows from every sound playing
   at one rate ([voc.md](formats/voc.md#behaviour)). It isn't one of a cut
   scene's, so it hasn't been heard. It shows in phase 7.

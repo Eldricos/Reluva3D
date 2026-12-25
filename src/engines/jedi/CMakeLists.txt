@@ -37,7 +37,18 @@ reluva_add_engine(jedi
         menus/briefing_menu.cpp
         menus/menu.cpp
         menus/menu_screen.cpp
-        menus/mission_menu.cpp)
+        menus/mission_menu.cpp
+        world/fixed_math.cpp
+        world/polygons.cpp
+        world/renderer.cpp
+        world/renderer_flats.cpp
+        world/renderer_models.cpp
+        world/renderer_objects.cpp
+        world/renderer_walls.cpp
+        world/scene.cpp
+        world/scene_loader.cpp
+        world/view.cpp
+        world/wall_pieces.cpp)
 
 # Its data viewer, for reluva-viewer only: reluva, which players get,
 # doesn't link it. See docs/DEVELOPMENT.md (The data viewer).
@@ -58,6 +69,7 @@ reluva_add_engine_tools(jedi
     SOURCES
         tools/files.cpp
         tools/formats.cpp
+        tools/frames.cpp
         tools/menus.cpp
         tools/pages.cpp
         tools/scenes.cpp
@@ -77,10 +89,11 @@ reluva_add_engine_tests(jedi
         ${tests}/unit/pictures.cpp
         ${tests}/unit/player_files.cpp
         ${tests}/unit/texts.cpp
+        ${tests}/unit/world.cpp
         ${tests}/engine.cpp
     TOPICS
         unit.archives unit.cut_scenes unit.detection unit.films unit.menus unit.pictures unit.player_files
-        unit.texts engine)
+        unit.texts unit.world engine)
 
 # Its engine test with the game's own files, a ctest test per step: skipped
 # unless RELUVA_DARKFORCES names the game's folder, or the launcher has the
@@ -90,4 +103,4 @@ reluva_add_gamedata_test(jedi
     GAME darkforces
     ENV RELUVA_DARKFORCES
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release formats scenes menus)
+    STEPS release formats scenes menus frames)

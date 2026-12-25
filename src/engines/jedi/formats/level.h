@@ -22,6 +22,13 @@ struct Level {
     ///@{
     static constexpr int kSectorSky = 0x1;
     static constexpr int kSectorPit = 0x80;
+    /** Seen from a sector with a sky or a pit, it goes on over the wall between. */
+    ///@{
+    static constexpr int kSectorJoinsSky = 0x8;
+    static constexpr int kSectorJoinsPit = 0x100;
+    ///@}
+    static constexpr int kSectorLevelSky = 0x400;      // its sky and pit meet at the horizon, over its walls
+    static constexpr int kSectorHidesNothing = 0x8000; // nothing in the sector it's seen from
     static constexpr int kSectorSecret = 0x80000;
     ///@}
 

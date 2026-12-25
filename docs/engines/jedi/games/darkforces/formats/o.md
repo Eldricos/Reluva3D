@@ -66,6 +66,9 @@ Between a line with `SEQ` and one with `SEQEND`, a setting a line, read at
   every setting as it's written. It refuses fewer objects than the count.
 - The data viewer's *Levels* page shows them on the map, a colour for each
   kind, and its *Texts* page the file.
+- `loadScene` (`src/engines/jedi/world/scene.h`) puts them in their sectors, the
+  smallest where some overlap (`0x5a044`). It refuses a level with one that isn't
+  in its kind's list.
 - `reluva-tool jedi formats <install> o` reads them all. What each setting
   does comes with phase 7 ([PLAN.md](../PLAN.md#phases)).
 

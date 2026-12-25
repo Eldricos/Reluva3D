@@ -61,6 +61,12 @@ extended. The facts themselves are on their pages, each with its source.
   agents, and as far in the game, as wanted.
 - **The player's files** were read by changing one thing at a time in the
   original's menus and comparing the bytes before and after.
+- **The levels' pictures** were compared without playing. DOSBox was stopped as
+  each level began, and its memory saved. The program's own routine for drawing
+  (`0x50574`) was then run on that memory by a processor emulator, with the
+  camera's numbers changed, and its picture read back. What had moved since the
+  level started was first put where the files have it. The same emulator gave what
+  the smaller routines, such as the square root, answer to numbers of our own.
 - **Its music** was compared as the messages the General MIDI driver sends,
   which DOSBox records to a file: note by note, with the instrument, volume
   and pan each had. A driver for FM doesn't show them.
@@ -80,6 +86,8 @@ extended. The facts themselves are on their pages, each with its source.
 | `extract <archive> <name> <out>` | Writes one of them out |
 | `formats <game folder> [kind]` | Reads every file of a game's archives, or of one kind, and says what each is; `-q` for the counts alone, `-hash` for a checksum of each kind |
 | `scenes <game folder> [first]` | Plays the cut scenes without a window or waiting, and says when each came on and what it showed; `--shots <folder> <ms>` for a picture every so often, `--wav <file>` for the sound, `--music <file>` for the notes |
+| `frames <game folder> <level> [<place>]...` | Draws a level from places in it, and tells a checksum of each; `--shots <folder>` for the pictures, `--empty` without what stands in it |
+| `menus <game folder> <action>...` | Does things in the menus without a window, and tells a checksum of what's shown |
 | `page <game folder> <page> [keys...] <out.png>` | Draws a page of the data viewer after some keys |
 
 ## Working files not included

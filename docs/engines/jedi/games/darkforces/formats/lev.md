@@ -30,7 +30,7 @@ and what doesn't fit is cut off, not rounded (`0x8eed8`).
 | `LEVELNAME` name | |
 | `PALETTE` file | [pal.md](pal.md) |
 | `MUSIC` file | Not the level's music: most name one that no archive has, such as `AVENGE.GMD`, and each level has its own by number (`STALK-01.GMD`) *(inferred)* |
-| `PARALLAX` x y | How many of the sky's pixels go by in a whole turn *(published)* |
+| `PARALLAX` x y | How many of the sky's pixels go by in a whole turn, across and up ([drawing.md](../systems/drawing.md#skies)) |
 | `TEXTURES` n | At most how many follow |
 | `TEXTURE:` file | One each, until a line that isn't one. `<NoTexture>` is none. One that can't be found is `default.bm` |
 | `NUMSECTORS` n | How many sectors follow |
@@ -68,34 +68,45 @@ One line, of these in this order:
 | `ADJOIN:` s `MIRROR:` w | The sector it opens on, and which of that sector's walls faces it; both -1 for a solid wall |
 | `WALK:` s | The same as `ADJOIN`; never used |
 | `FLAGS:` a b c | [Wall flags](#wall-flags) |
-| `LIGHT:` n | Added to the sector's |
+| `LIGHT:` n | Added to the sector's; kept in 16 bits, so that the 65535 some have is -1 |
 
 Moving a wall's texture by 1 moves it 8 of its pixels. A wall with an
 `ADJOIN` and no `MIRROR` stops the program.
 
 ## Behaviour
 
+How a level is drawn is in [drawing.md](../systems/drawing.md).
+
+### Walls that face another
+
+A wall's `MIRROR` should be the wall on the same line, opening back on its own
+sector. In four levels some are not: five walls of `DTENTION`, four each of
+`EXECUTOR` and `FUELSTAT`, and two of `TALAY` name one that opens on a third
+sector. The program doesn't mind, and works out both walls' parts from the
+first's two sectors (`0x5a834`).
+
 ### Sector flags
 
-The first number's bits *(published)*, three of which
-`0x13880` acts on as it reads them (`0x2`, `0x40` and `0x80000`):
+The first number's bits *(published)*, but for
+those with an address. `0x13880` also acts on three as it reads them (`0x2`,
+`0x40` and `0x80000`):
 
 | Bit | What |
 |---|---|
-| `0x1` | No ceiling: sky |
+| `0x1` | No ceiling: sky (`0x506a0`) |
 | `0x2` | A door: a machine is made for it, with no script |
 | `0x4` | Shots bounce off its walls |
-| `0x8` | The sky goes on into the next sector's |
+| `0x8` | The sky goes on into it from the next sector's (`0x54970`) |
 | `0x10` | Ice |
 | `0x20` | Snow, which does nothing |
 | `0x40` | A wall that explodes when shot: a machine is made for it |
-| `0x80` | No floor: a pit |
-| `0x100` | The pit goes on into the next sector's |
+| `0x80` | No floor: a pit (`0x506a0`) |
+| `0x100` | The pit goes on into it from the next sector's (`0x53d94`) |
 | `0x200` | What moves in it crushes the player |
-| `0x400` | Its walls aren't drawn |
+| `0x400` | Its sky ends, and its pit starts, level with the camera, over its walls (`0x506a0`) |
 | `0x800`, `0x1000` | It does a little harm, or much; both together, it's gas |
 | `0x2000`, `0x4000` | Enemies never, or always, work its doors and lifts |
-| `0x8000` | Nothing |
+| `0x8000` | It never hides what stands in the sector it's seen from (`0x506a0`) |
 | `0x10000` | Safe |
 | `0x20000`, `0x40000` | Set in play: it has been drawn; the player is in it |
 | `0x80000` | A secret, counted for the level's total |
@@ -105,11 +116,12 @@ script turns the lights on *(published)*.
 
 ### Wall flags
 
-The first number's bits *(published)*:
+The first number's bits *(published, but for the first three, which the
+pictures of the levels were checked with)*:
 
 | Bit | What |
 |---|---|
-| `0x1` | The middle's texture is drawn though the wall opens on another sector |
+| `0x1` | The middle's texture is drawn though the wall opens on another sector (`0x53130`) |
 | `0x2` | The sign shines |
 | `0x4` | The texture is the other way round |
 | `0x8` | A script may change its light |
@@ -132,8 +144,8 @@ don't.
   texture that isn't there, which the program follows without looking.
 - The data viewer's *Levels* page draws its map, all of it or by layers,
   with what its `.o` places.
-- `reluva-tool jedi formats <install> lev` reads them all. Nothing is built
-  from them yet ([PLAN.md](../PLAN.md#phases), phase 5).
+- `loadScene` (`src/engines/jedi/world/scene.h`) builds from it what's drawn.
+- `reluva-tool jedi formats <install> lev` reads them all.
 
 ## Sources and checks
 
@@ -150,4 +162,4 @@ don't.
 ## Open questions
 
 - What the number after a floor's or ceiling's texture is for.
-- What the flags do beyond the three traced: phases 5 to 7.
+- What the flags without an address do: phases 6 and 7.

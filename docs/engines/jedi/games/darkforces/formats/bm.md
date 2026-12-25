@@ -79,6 +79,11 @@ Each picture is a header of 28 bytes and its pixels, never packed:
 
 ## Behaviour
 
+On walls a texture repeats both ways, on floors and ceilings one of 64 by 64 does,
+and signs are drawn once ([drawing.md](../systems/drawing.md#walls)). Colour 0 is
+see-through only in signs, in what's drawn in an opening, and in a model's
+`PLANE`.
+
 A switch's two pictures are its two states, which the level's script
 changes ([inf.md](inf.md)); any other file of several plays through its
 pictures *(published)*. The rates seen are 2, 3, 9 and 14.
@@ -90,6 +95,8 @@ pictures *(published)*. The rates seen are 2, 3, 9 and 14.
   past the end.
 - The data viewer's *Textures* page shows each with all its pictures, and
   squares where it's see-through.
+- `SceneRenderer` (`src/engines/jedi/world/renderer.h`) draws the levels with
+  them, only the first picture of several.
 - `reluva-tool jedi formats <install> bm` reads them all.
 
 ## Sources and checks

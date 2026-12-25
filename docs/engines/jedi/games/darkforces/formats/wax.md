@@ -55,6 +55,12 @@ the file, and [the picture](fme.md#picture).
 
 ## Behaviour
 
+**Size.** 10 pixels go to a distance of 1 (`0x4bb90`). A frame's place, left of
+the object and up from it, is made larger or smaller by the first action it's
+found in, and its own size by the file's first action, whichever action it's in.
+Which side is seen, and how it's lit, is in
+[drawing.md](../systems/drawing.md#sprites).
+
 Files have 1, 2, 4, 13 or 14 actions. An enemy's are, by number
 *(published)*:
 
@@ -80,11 +86,12 @@ shows a soldier facing left, the seventeenth its back.
   once however often it's pointed to.
 - The data viewer's *Sprites* page shows an action's frames from any side,
   with a cross at the object's place.
+- `toSceneSprite` (`src/engines/jedi/world/scene.h`) makes of it what's drawn.
 - `reluva-tool jedi formats <install> wax` reads them all.
 
 ## Sources and checks
 
-- **Where the facts come from:** the files, and
+- **Where the facts come from:** the files; `DARK.EXE` at the address given; and
   the [Unofficial Specifications](https://bitcores.neocities.org/df_specs/df_specs).
 - **How it was checked:** every file read, and soldiers looked at in the
   viewer from several sides and in several actions; and

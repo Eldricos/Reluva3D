@@ -43,15 +43,21 @@ each column starts, counted from this header's start. The columns are
 packed as a `.bm`'s the second way are
 ([bm.md](bm.md#packed-pictures)).
 
+## Behaviour
+
+It's drawn as a sprite of one frame, 10 of its pixels to a distance of 1
+(`0x4bf14`, [drawing.md](../systems/drawing.md#sprites)).
+
 ## In Reluva
 
 `parseStillSprite` (`src/engines/jedi/formats/sprite.h`) reads one. The data
-viewer's *Sprites* page shows it, with a cross at the object's place.
+viewer's *Sprites* page shows it, with a cross at the object's place, and
+`toSceneSprite` (`src/engines/jedi/world/scene.h`) makes of it what's drawn.
 `reluva-tool jedi formats <install> fme` reads them all.
 
 ## Sources and checks
 
-- **Where the facts come from:** the files, and
+- **Where the facts come from:** the files; `DARK.EXE` at the address given; and
   the [Unofficial Specifications](https://bitcores.neocities.org/df_specs/df_specs).
 - **How it was checked:** every file read to its end and looked at in the
   viewer; and `jedi.unit.pictures`, on a plain and a packed one made in the

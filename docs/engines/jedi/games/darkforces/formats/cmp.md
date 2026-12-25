@@ -17,8 +17,9 @@ for its palette, with the level's name: 13 in `DARK.GOB`, and
 
 ## Behaviour
 
-The colour drawn is the one at 256 times the light, plus the colour
-*(published)*. A sector's light is 0 to 31 ([lev.md](lev.md)). The first 32
+The colour drawn is the one at 256 times the light, plus the colour. A sector's
+light is 0 to 31 ([lev.md](lev.md)), less with distance
+([drawing.md](../systems/drawing.md#light)). At 31 the file isn't used. The first 32
 colours are themselves at every strength, in every file, so what's drawn
 in them shines in the dark.
 
@@ -31,14 +32,16 @@ for the farthest, 0 for the most light and 31 for none *(published)*.
 `parseColormap` (`src/engines/jedi/formats/palettes.h`) reads one, and
 refuses any other size. The data viewer's *Palettes* page shows the colours
 at each strength, the brightest at the top, over the falling light's curve.
-`reluva-tool jedi formats <install> cmp` reads them all. Nothing is lit by
-them yet.
+`reluva-tool jedi formats <install> cmp` reads them all. `SceneRenderer`
+(`src/engines/jedi/world/renderer.h`) lights the levels by them, but for the 128
+bytes at the end.
 
 ## Sources and checks
 
-- **Where the facts come from:** the files, and
+- **Where the facts come from:** the files; `DARK.EXE` (`0x50ef8`); and
   the [Unofficial Specifications](https://bitcores.neocities.org/df_specs/df_specs).
-- **How it was checked:** in the viewer, each colour goes evenly from
+- **How it was checked:** in the pictures of the levels
+  ([drawing.md](../systems/drawing.md#sources-and-checks)); in the viewer, each colour goes evenly from
   itself to darkness; and `jedi.unit.pictures`.
 
 ## Open questions

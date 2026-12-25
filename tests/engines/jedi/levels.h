@@ -1,0 +1,138 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+// A level made up for tests: two rooms with an opening between them, each
+// texture of one colour, so that a pixel says what's there.
+
+#include "engines/jedi/formats/level.h"
+#include "tests/engines/jedi/fixtures.h"
+
+#include <cstdio>
+#include <string>
+#include <vector>
+
+namespace reluva::test {
+
+/** The colours of the made-up level's surfaces. */
+enum LevelColor : uint8_t {
+    kWallPaint = 40,
+    kFloorPaint,
+    kCeilingPaint,
+    kSkyPaint,
+    kTopPaint,
+    kBottomPaint,
+    kSignPaint,
+    kFencePaint,
+    kLampPaint,
+    kBoxPaint,
+    /** The one the made-up colormap darkens: by a level of light, one more than this. */
+    kLitPaint = 100,
+};
+
+/** A texture of one colour; with `holes`, its left half can be seen through. */
+inline Bytes makeTexture(int size, uint8_t color, bool holes = false) {
+    Bytes out = bytesOf("BM \x1e");
+    put16(out, {size, size, size, size});
+    out.insert(out.end(), {uint8_t(holes ? 0x3e : 0x36), 0});
+    put16(out, {0});
+    put32(out, {size_t(size) * size_t(size)});
+    out.resize(32);
+    out.resize(out.size() + size_t(size) * size_t(size), color);
+    if (holes)
+        std::fill_n(out.begin() + 32, size * size / 2, uint8_t(0));
+    return out;
+}
+
+/** A .fme of one colour, standing on its place's height with its middle there. */
+inline Bytes makeLamp(int size, uint8_t color) {
+    Bytes out;
+    put32(out, {size_t(-size / 2), size_t(-size), 0, 32, 0, 0, 0, 0});
+    put32(out, {size_t(size), size_t(size), 0, 0, 0, 0});
+    out.resize(out.size() + size_t(size) * size_t(size), color);
+    return out;
+}
+
+/** What a test may change of the made-up level. */
+struct MadeUpLevel {
+    int light = 31;     // of the nearer room; the farther is always in full light
+    int floorPaint = 1; // which of the textures the nearer room's floor has
+    int farFloor = -2;  // the farther room's heights, over the nearer's -10 to 0
+    int farCeiling = -8;
+    int farFlags = jedi::Level::kSectorSky;
+    bool hasFence = false;
+    bool hasSign = false;
+    std::string objects; // more lines of the .o, `count` objects
+    int count = 0;
+};
+
+/**
+ * The files of a level called ONE. The nearer room is 16 by 16 from (0, 0),
+ * and the player starts at (8, 2) in it, looking along z; the farther one is
+ * behind it, up to z = 32, with a lamp at (8, 24).
+ */
+inline std::vector<Packed> makeLevel(const MadeUpLevel &made = {}) {
+    const auto wall = [](int left, int right, int next, int mirror, int sign, int flags) {
+        char line[256];
+        std::snprintf(line, sizeof line,
+                      "WALL LEFT: %d RIGHT: %d MID: %d 0.00 0.00 0 TOP: 4 0.00 0.00 0 BOT: 5 0.00 0.00 0 "
+                      "SIGN: %d 7.50 -0.50 ADJOIN: %d MIRROR: %d WALK: %d FLAGS: %d 0 0 LIGHT: 0\n",
+                      left, right, (flags & 1) ? 7 : 0, sign, next, mirror, next, flags);
+        return std::string(line);
+    };
+    const auto room = [](int number, int light, int floor, int floorHeight, int ceiling, int ceilingHeight, int flags,
+                         int z) {
+        char text[512];
+        std::snprintf(text, sizeof text,
+                      "SECTOR %d\nNAME\nAMBIENT %d\nFLOOR TEXTURE %d 0.00 0.00 0\nFLOOR ALTITUDE %d.00\n"
+                      "CEILING TEXTURE %d 0.00 0.00 0\nCEILING ALTITUDE %d.00\nSECOND ALTITUDE 0.00\nFLAGS %d 0 0\n"
+                      "LAYER 0\nVERTICES 4\nX: 0.00 Z: %d.00\nX: 0.00 Z: %d.00\nX: 16.00 Z: %d.00\n"
+                      "X: 16.00 Z: %d.00\nWALLS 4\n",
+                      number, light, floor, floorHeight, ceiling, ceilingHeight, flags, z, z + 16, z + 16, z);
+        return std::string(text);
+    };
+    const std::string level =
+        "LEV 2.1\nLEVELNAME one\nPALETTE ONE.PAL\nPARALLAX 1024.0000 1024.0000\nTEXTURES 9\nTEXTURE: WALL.BM\n"
+        "TEXTURE: FLOOR.BM\nTEXTURE: CEILING.BM\nTEXTURE: SKY.BM\nTEXTURE: TOP.BM\nTEXTURE: BOTTOM.BM\n"
+        "TEXTURE: SIGN.BM\nTEXTURE: FENCE.BM\nTEXTURE: LIT.BM\nNUMSECTORS 2\n" +
+        room(0, made.light, made.floorPaint, 0, 2, -10, 0, 0) + wall(0, 1, -1, -1, -1, 0) +
+        wall(1, 2, 1, 3, made.hasSign ? 6 : -1, made.hasFence ? 1 : 0) + wall(2, 3, -1, -1, -1, 0) +
+        wall(3, 0, -1, -1, -1, 0) + room(1, 31, 1, made.farFloor, 3, made.farCeiling, made.farFlags, 16) +
+        wall(0, 1, -1, -1, -1, 0) + wall(1, 2, -1, -1, -1, 0) + wall(2, 3, -1, -1, -1, 0) + wall(3, 0, 0, 1, -1, 0);
+    const std::string objects =
+        "O 1.1\nLEVELNAME one\nPODS 1\nPOD: BOX.3DO\nSPRS 0\nFMES 1\nFME: LAMP.FME\nSOUNDS 0\nOBJECTS " +
+        std::to_string(2 + made.count) +
+        "\nCLASS: SPIRIT DATA: 0 X: 8.00 Y: 0.00 Z: 2.00 PCH: 0.00 YAW: 0.00 ROL: 0.00 DIFF: 1\n"
+        "SEQ\nLOGIC: PLAYER\nEYE: TRUE\nSEQEND\n"
+        "CLASS: FRAME DATA: 0 X: 8.00 Y: -2.00 Z: 24.00 PCH: 0.00 YAW: 0.00 ROL: 0.00 DIFF: 1\n" +
+        made.objects;
+    // A square, seen from the south of it.
+    const std::string box = "3DO 1.20\n3DONAME box\nOBJECTS 1\nVERTICES 4\nPOLYGONS 1\nPALETTE ONE.PAL\nTEXTURES 0\n"
+                            "OBJECT \"box\"\nTEXTURE -1\nVERTICES 4\n0: -1.0 -1.0 0.0\n1: 1.0 -1.0 0.0\n"
+                            "2: 1.0 1.0 0.0\n3: -1.0 1.0 0.0\nQUADS 1\n0: 0 1 2 3 " +
+                            std::to_string(kBoxPaint) + " FLAT\n";
+    Bytes palette(768);
+    for (size_t i = 0; i < palette.size(); ++i)
+        palette[i] = uint8_t(i / 3 % 64);
+    Bytes shades(size_t(32) * 256 + 128);
+    for (size_t i = 0; i < size_t(32) * 256; ++i)
+        shades[i] = uint8_t(i % 256 == kLitPaint ? kLitPaint + i / 256 : i % 256);
+    return {{"ONE.LEV", bytesOf(level)},
+            {"ONE.O", bytesOf(objects)},
+            {"ONE.PAL", palette},
+            {"ONE.CMP", shades},
+            {"WALL.BM", makeTexture(8, kWallPaint)},
+            {"FLOOR.BM", makeTexture(64, kFloorPaint)},
+            {"CEILING.BM", makeTexture(64, kCeilingPaint)},
+            {"SKY.BM", makeTexture(64, kSkyPaint)},
+            {"TOP.BM", makeTexture(8, kTopPaint)},
+            {"BOTTOM.BM", makeTexture(8, kBottomPaint)},
+            {"SIGN.BM", makeTexture(8, kSignPaint)},
+            {"FENCE.BM", makeTexture(64, kFencePaint, true)},
+            {"LIT.BM", makeTexture(64, kLitPaint)},
+            {"LAMP.FME", makeLamp(20, kLampPaint)},
+            {"BOX.3DO", bytesOf(box)}};
+}
+
+} // namespace reluva::test
