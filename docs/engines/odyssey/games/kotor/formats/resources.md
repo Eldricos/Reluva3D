@@ -303,7 +303,8 @@ With a module loaded from `modules/`, the order is this:
 - A resref matches with case ignored: every table keeps its names
   folded, and the hash folds them too (0x40e7f0, 0x40d360). The fold is
   to lower case *(inferred)*.
-- A name longer than 16 characters is cut to 16 (0x406060).
+- A name longer than 16 characters is cut to 16 (0x406060), and every
+  container is asked with the cut name.
 - The type's number must be equal (0x40eab0).
 
 ### Folders
@@ -444,10 +445,12 @@ With a module loaded from `modules/`, the order is this:
   key, `global.rim` and the two texture packs. Its containers are asked
   in the game's order: `find()` gives the one a resource is read from,
   by resref and type or by `<resref>.<extension>`, and
-  `containersWith()` every one that has it. `loadModule()` and
-  `unloadModule()` add and take out a module's archives, and
-  `setTextureQuality()` swaps the packs. `streamFile()`, `movieFile()`
-  and `talkTableFile()` give the files opened by path.
+  `containersWith()` every one that has it. A `Container` cuts the resref
+  it's asked for as `find()` does. `loadModule()` and `unloadModule()`
+  add and take out a module's archives; `loadModule()` takes the loaded
+  module's out first, the same module's too. `setTextureQuality()` swaps
+  the packs. `streamFile()`, `movieFile()` and `talkTableFile()` give the
+  files opened by path.
 - The aliases are `Aliases` (`src/engines/odyssey/kotor/aliases.h`), set
   from the ini by `GameIni`, the program's reader
   (`src/engines/odyssey/kotor/game_ini.h`). A resolved path is found in

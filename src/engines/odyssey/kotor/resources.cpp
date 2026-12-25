@@ -33,7 +33,8 @@ struct ERFFile {
 };
 constexpr ERFFile kERFFiles[] = {{2062, "MOD "}, {kMODType, "MOD "}, {2057, "MOD "}, {9997, "ERF "}, {2061, "HAK "}};
 
-// A resref as the program's makers make one: to a NUL, 16 at most.
+// A resref as the program makes one: to a NUL, 16 at most (0x406100,
+// 0x406060).
 std::string_view resrefOf(std::string_view name) {
     return name.substr(0, std::min(name.find('\0'), kResRefSize));
 }
@@ -77,34 +78,37 @@ Container::Container(ContainerKind kind, std::string name, int flag)
 Container::~Container() = default;
 
 bool Container::has(std::string_view resref, uint16_t type) const {
+    const std::string_view r = resrefOf(resref);
     if (_key)
-        return _key->find(resref, type) != nullptr;
+        return _key->find(r, type) != nullptr;
     if (_folder)
-        return _folder->find(resref, type) != nullptr;
-    return _archive && _archive->find(resref, type) != nullptr;
+        return _folder->find(r, type) != nullptr;
+    return _archive && _archive->find(r, type) != nullptr;
 }
 
 Error Container::read(std::string_view resref, uint16_t type, std::vector<uint8_t> &out) const {
+    const std::string_view r = resrefOf(resref);
     if (_key) {
-        if (const KeyFile::Resource *r = _key->find(resref, type))
-            return _key->read(*r, out);
+        if (const KeyFile::Resource *k = _key->find(r, type))
+            return _key->read(*k, out);
     } else if (_folder) {
-        if (const GameFolder::Entry *e = _folder->find(resref, type))
+        if (const GameFolder::Entry *e = _folder->find(r, type))
             return _folder->read(*e, out);
     } else if (_archive) {
-        if (const ResourceArchive::Entry *e = _archive->find(resref, type))
+        if (const ResourceArchive::Entry *e = _archive->find(r, type))
             return _archive->read(*e, out);
     }
     return Error::fail(resourceName(resref, type) + " is not in " + _name);
 }
 
 std::filesystem::path Container::fileOf(std::string_view resref, uint16_t type) const {
-    if (!has(resref, type))
+    const std::string_view r = resrefOf(resref);
+    if (!has(r, type))
         return {};
     if (_key)
-        return _key->bifPath(_key->find(resref, type)->bif());
+        return _key->bifPath(_key->find(r, type)->bif());
     if (_folder)
-        return _folder->find(resref, type)->file;
+        return _folder->find(r, type)->file;
     return _file;
 }
 

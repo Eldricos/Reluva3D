@@ -70,13 +70,16 @@ public:
 
     /** Every resource it holds, once each, in its own order. */
     const std::vector<Resource> &resources() const { return _resources; }
-    /** Whether it holds that resref and type, case ignored. */
+    /**
+     * Whether it holds that resref and type, the resref cut to a NUL and
+     * to 16 and its case ignored, as Resources::find() matches it.
+     */
     bool has(std::string_view resref, uint16_t type) const;
-    /** A resource's bytes; fails if it hasn't that resref and type, or it doesn't read. */
+    /** A resource's bytes, matched as has() does; fails if it hasn't it, or it doesn't read. */
     Error read(std::string_view resref, uint16_t type, std::vector<uint8_t> &out) const;
     /**
-     * The file a resource of it is read from: a key's BIF, else file();
-     * empty if it hasn't that resref and type.
+     * The file a resource of it is read from, matched as has() does: a
+     * key's BIF, else file(); empty if it hasn't it.
      */
     std::filesystem::path fileOf(std::string_view resref, uint16_t type) const;
     /** Its resources as an archive, by resourceName()'s names. */

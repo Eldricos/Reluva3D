@@ -55,10 +55,9 @@ std::string ini(const std::string &quality) {
 // what each holds says which is asked before which.
 void makeInstall(const stdfs::path &root) {
     const std::vector<Res> bif = {
-        {"texpacks", kTwoDA, text(kTexPacks)},
-        {"shared", kNCS, text("key")},
-        {"keyonly", kUTC, text("key")},
-        {"wall", kTPC, text("key")},
+        {"texpacks", kTwoDA, text(kTexPacks)},    {"shared", kNCS, text("key")},
+        {"keyonly", kUTC, text("key")},           {"wall", kTPC, text("key")},
+        {"averyveryverylon", kUTC, text("long")},
     };
     writeFile(root / "chitin.key", makeKey({{"data\\one.bif", bif}}));
     writeFile(root / "data" / "one.bif", makeBIF(bif, 0));
@@ -241,6 +240,7 @@ void testFolderNames(const stdfs::path &tmp) {
 
 void testOrder(const stdfs::path &tmp) {
     makeInstall(tmp);
+    writeFile(tmp / "streammusic" / "mus_averyveryverylong.wav", text("music"));
     Resources r;
     CHECK(!r.open(tmp, ini("2")));
     CHECK(r.problems().empty());
@@ -263,8 +263,20 @@ void testOrder(const stdfs::path &tmp) {
     // A missing folder is in its place, holding nothing.
     const Container *portraits = r.containers()[3];
     CHECK(portraits->kind() == ContainerKind::kFolder && portraits->file().empty() && portraits->resources().empty());
-    // A resref is cut to 16, and ends at a NUL.
+    // A resref ends at a NUL and is cut to 16, for the lookup and for each
+    // container.
     CHECK(r.has(std::string("keyonly\0junk", 12), kUTC));
+    CHECK(r.has("averyveryverylonXYZ", kUTC));
+    CHECK(from(r, "averyveryverylonXYZ.utc") == "HD0:CHITIN" && readText(r, "averyveryverylonXYZ.utc") == "long");
+    CHECK(r.containersWith("averyveryverylonXYZ", kUTC).size() == 1);
+    const Container *key = r.find("averyveryverylonXYZ", kUTC);
+    Bytes data;
+    CHECK(key && key->has("averyveryverylonXYZ", kUTC) && !key->read("averyveryverylonXYZ", kUTC, data));
+    CHECK(key && key->fileOf(std::string("keyonly\0junk", 12), kUTC) == tmp / "data" / "one.bif");
+    // A loose file's name past 16 characters is a resref of 16.
+    const Container *music = r.find("mus_averyveryverylong", kWAV);
+    CHECK(music && music->name() == "HD0:STREAMMUSIC");
+    CHECK(music && music->fileOf("mus_averyveryverylong", kWAV) == tmp / "streammusic" / "mus_averyveryverylong.wav");
     CHECK(r.find("shared", kNCS)->fileOf("shared", kNCS) == tmp / "rims" / "global.rim");
     CHECK(r.find("keyonly", kUTC)->fileOf("keyonly", kUTC) == tmp / "data" / "one.bif");
 }
