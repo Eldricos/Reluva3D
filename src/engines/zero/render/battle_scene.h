@@ -10,6 +10,7 @@
 #include "engines/zero/render/plant_patch.h"
 #include "engines/zero/render/soldier_animator.h"
 #include "engines/zero/render/sprite_batch.h"
+#include "engines/zero/render/vehicle_scene.h"
 
 #include <map>
 #include <memory>
@@ -42,8 +43,9 @@ public:
     /** Draws the battle, in the frame begun. */
     void draw(const Battle &battle, const BattleView &view, const Light &light, Pass pass);
     /**
-     * Draws the arms and weapon of whose eyes it's by, over all else: the
-     * renderer's view has to be the one for them.
+     * Draws the arms and weapon of whose eyes it's by, or the inside of what
+     * they ride, over all else: the renderer's view has to be the one for
+     * them.
      */
     void drawArms(const Battle &battle, const BattleView &view, const Light &light);
     /** The lights nearest to a place: shots', flashes', explosions'. */
@@ -65,6 +67,7 @@ private:
         float shield = 0; // how much of it shows, 0 to 1
         gfx::Vec3 muzzle{};
         gfx::Vec3 ahead{0, 0, 1}; // the way the muzzle points
+        gfx::Vec3 barrel{};       // where a gun they ride shot from, in its vehicle's space
     };
     // The arms seen from a fighter's own eyes, and what's in them.
     struct Arms {
@@ -116,6 +119,7 @@ private:
     };
 
     void take(const Battle &battle, const BattleEvent &event);
+    void updateRider(float seconds, const Battle &battle, const Fighter &fighter, Actor &actor);
     void updateShield(float seconds, Actor &actor, const Fighter &fighter);
     void updateActors(float seconds, const Battle &battle);
     void updateArms(float seconds, const Fighter &fighter);
@@ -140,6 +144,7 @@ private:
     EffectBook _effects;
     Particles _particles;
     SpriteBatch _sprites;
+    VehicleScene _vehicles;
     gfx::MeshId _ball = 0; // as big as 1, for shields
     uint32_t _ballIndices = 0;
     std::mt19937 _random;

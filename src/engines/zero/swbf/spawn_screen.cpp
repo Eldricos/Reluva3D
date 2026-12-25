@@ -50,9 +50,9 @@ std::string iconModelOf(Side side) {
     }
 }
 
-SpawnScreen::SpawnScreen(Shell &shell, ClassBook &book, const Conquest &conquest, const MissionSetup &setup,
-                         const BattleNames &names, size_t file)
-    : _shell(shell), _book(book), _conquest(conquest), _setup(setup), _names(names), _file(file) {
+SpawnScreen::SpawnScreen(Shell &shell, ClassBook &book, const Conquest &conquest, const Fixtures &fixtures,
+                         const MissionSetup &setup, const BattleNames &names, size_t file)
+    : _shell(shell), _book(book), _conquest(conquest), _fixtures(fixtures), _setup(setup), _names(names), _file(file) {
 }
 
 InterfaceObject *SpawnScreen::find(const std::string &path) const {
@@ -133,8 +133,10 @@ void SpawnScreen::showUnits() const {
 
 void SpawnScreen::showPost() const {
     setText("Info.PopupWindow.titleBarElement", _post >= 0 ? _names.post(_post) : std::u16string());
-    // What vehicles are there: none can be used yet.
-    setText("Info.PopupWindow.Text", _names.text("common.none"));
+    std::u16string vehicles;
+    for (const std::string &type : _fixtures.vehiclesAt(_post))
+        vehicles += (vehicles.empty() ? u"" : u"\n") + _names.unit(type);
+    setText("Info.PopupWindow.Text", vehicles.empty() ? _names.text("common.none") : vehicles);
 }
 
 void SpawnScreen::chooseTeam(int team) {

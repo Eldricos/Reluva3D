@@ -52,8 +52,11 @@ public:
     MapScene(const MapScene &) = delete;
     MapScene &operator=(const MapScene &) = delete;
 
-    /** Loads the map of a file, letting the last one go. */
-    Error load(size_t file);
+    /**
+     * Loads the map of a file, letting the last one go. `forBattle` leaves
+     * out what a battle puts on it itself: guns and droids, which can break.
+     */
+    Error load(size_t file, bool forBattle = false);
     /** Draws it, in the frame begun, as seen from `eye`, `seconds` after some start. */
     void draw(const gfx::Vec3 &eye, const Facing &facing, const Shown &shown, float seconds) {
         draw(eye, facing, shown, seconds, {});

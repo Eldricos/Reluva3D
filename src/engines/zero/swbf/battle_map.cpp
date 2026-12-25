@@ -154,7 +154,7 @@ void BattleMap::addSoldiers(InterfaceObject &to, const Window &window, const Vie
     for (const auto &fighter : _battle.fighters()) {
         const std::string &texture = fighter->body.type().mapIcon;
         const bool own = viewer.character >= 0 && _conquest.fighterOf(viewer.character) == fighter.get();
-        if (texture.empty() || !fighter->body.alive())
+        if (texture.empty() || !fighter->body.alive() || (fighter->vehicle >= 0 && !own))
             continue;
         // Enemies only show as they shoot.
         const float left = size_t(fighter->id) < _shot.size() ? _shot[size_t(fighter->id)] : 0;
@@ -170,6 +170,29 @@ void BattleMap::addSoldiers(InterfaceObject &to, const Window &window, const Vie
             color[3] = uint8_t(255 * std::min(1.0f, left / kShows));
         addIcon(to, own ? "player_icon" : texture, at, own ? kPlayerIcon : kIcon * fighter->body.type().mapScale, color,
                 axisOf(fighter->body.frame(), 2));
+    }
+}
+
+void BattleMap::addVehicles(InterfaceObject &to, const Window &window, const Viewer &viewer) const {
+    for (const auto &vehicle : _battle.vehicles()) {
+        const VehicleClass &type = vehicle->type();
+        if (type.mapIcon.empty() || !vehicle->alive())
+            continue;
+        float left = 0;
+        for (const Seat &seat : vehicle->seats())
+            if (seat.rider >= 0 && size_t(seat.rider) < _shot.size())
+                left = std::max(left, _shot[size_t(seat.rider)]);
+        const bool enemy = _battle.areEnemies(viewer.team, vehicle->team);
+        if (enemy && left <= 0)
+            continue;
+        const std::array<float, 2> at = placeOn(window, vehicle->place());
+        const float edge = window.across / 2;
+        if (window.round && at[0] * at[0] + at[1] * at[1] > edge * edge)
+            continue;
+        InterfaceColor color = vehicle->isEmpty() ? kNeutralColor : colorOf(_setup, viewer.team, vehicle->team);
+        if (enemy)
+            color[3] = uint8_t(255 * std::min(1.0f, left / kShows));
+        addIcon(to, type.mapIcon, at, kIcon * type.mapScale, color, axisOf(vehicle->frame(), 2));
     }
 }
 
@@ -226,6 +249,7 @@ const InterfaceObject &BattleMap::draw(const Viewer &viewer) {
         turned.matrix[4] = ahead[0];
     }
     addPicture(turned, _window);
+    addVehicles(turned, _window, viewer);
     addSoldiers(turned, _window, viewer);
     addPosts(turned, _window, viewer);
     return *_anchor;

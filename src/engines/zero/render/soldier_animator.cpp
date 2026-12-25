@@ -388,6 +388,31 @@ void SoldierAnimator::findStep(const Soldier &body) {
     _step = _leftLower ? Step::kLeft : Step::kRight;
 }
 
+void SoldierAnimator::ride(float seconds, const Animation &pose) {
+    _state = SoldierState::kRide;
+    _step = Step::kNone;
+    _lower.frame = _lower.animation == &pose ? _lower.frame + seconds * kAnimationRate : 0;
+    _lower = {.animation = &pose, .frame = std::fmod(_lower.frame, float(std::max<size_t>(pose.frames, 2) - 1))};
+    _pose = _skeleton.pose(pose.locals(_skeleton, _lower.frame));
+}
+
+void SoldierAnimator::hold(const Animation &pose, float across, float up) {
+    _state = SoldierState::kRide;
+    _step = Step::kNone;
+    _lower = {};
+    const float column = std::floor(std::clamp(across, 0.0f, 1.999f));
+    const float row = std::floor(std::clamp(up, 0.0f, 1.999f));
+    const auto at = [&](float right, float down) {
+        return pose.locals(_skeleton, std::min((row + down) * 3 + column + right, float(pose.frames - 1)));
+    };
+    std::vector<gfx::Mat4> upper = at(0, 0);
+    blendInto(upper, at(1, 0), std::clamp(across - column, 0.0f, 1.0f));
+    std::vector<gfx::Mat4> lower = at(0, 1);
+    blendInto(lower, at(1, 1), std::clamp(across - column, 0.0f, 1.0f));
+    blendInto(upper, lower, std::clamp(up - row, 0.0f, 1.0f));
+    _pose = _skeleton.pose(upper);
+}
+
 void SoldierAnimator::update(float seconds, const Soldier &body, const Weapon *weapon) {
     const bool droideka = body.type().kind == SoldierClass::Kind::kDroideka;
     const float turn = std::remainder(body.yaw() - _lastYaw, 2 * kHalfTurn);

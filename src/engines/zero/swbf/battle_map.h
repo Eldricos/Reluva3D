@@ -64,6 +64,7 @@ private:
     void addIcon(InterfaceObject &to, const std::string &texture, const std::array<float, 2> &at, float size,
                  const InterfaceColor &color, const std::optional<gfx::Vec3> &facing = {}) const;
     void addSoldiers(InterfaceObject &to, const Window &window, const Viewer &viewer) const;
+    void addVehicles(InterfaceObject &to, const Window &window, const Viewer &viewer) const;
     void addPosts(InterfaceObject &to, const Window &window, const Viewer &viewer) const;
 
     const Battle &_battle;

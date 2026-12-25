@@ -18,7 +18,8 @@ namespace {
 constexpr InterfaceColor kWhite{255, 255, 255, 255};
 constexpr InterfaceColor kGreen{32, 223, 32, 255}; // 0x7067d8
 constexpr InterfaceColor kRed{223, 32, 32, 255};
-constexpr InterfaceColor kHeat{0, 152, 255, 255}; // 0x509465
+constexpr InterfaceColor kHeat{0, 152, 255, 255};    // 0x509465
+constexpr InterfaceColor kFriend{32, 223, 223, 255}; // 0x7067e8, by 0x7373dc
 constexpr InterfaceColor kText{223, 223, 32, 255};
 
 constexpr float kPanelX = 40; // from the screen's side, and
@@ -46,6 +47,12 @@ constexpr Piece kHealthFrame{"hud1", 0, 0, 118, 33, {0.0547f, 0.1719f, 0.9843f, 
 constexpr Piece kHealthIcon{"hud_health", -6, 4, 24, 24, {0, 0, 1, 1}};
 constexpr Piece kSecondFill{"hud1", -59, 18, 48, 12, {0.3047f, 0.7578f, 0.6797f, 0.8516f}};
 constexpr Piece kSecondFrame{"hud1", -27, 16, 84, 33, {0.2891f, 0.4453f, 0.9531f, 0.7109f}};
+constexpr Piece kVehicleIcon{"hud_vehiclehealth", -35, 20, 24, 24, {0, 0, 1, 1}};
+// Who's in each seat (0x6dc30c): a frame, and what's in it if it's taken.
+constexpr size_t kMostSeats = 5;
+constexpr float kSeatsApart = 7;
+constexpr Piece kSeatFrame{"hud2", -89, 35, 11, 10, {0.0156f, 0.3516f, 0.1016f, 0.4297f}};
+constexpr Piece kSeatFill{"hud2", -89, 35, 11, 10, {0.0156f, 0.5f, 0.1016f, 0.5781f}};
 constexpr Piece kSecondIcon{"", -35, 20, 24, 24, {0, 0, 1, 1}};
 
 // The two weapons', by their left ends (0x6dc198, 0x6dc1e0): the same
@@ -360,6 +367,19 @@ void BattleHud::drawHealth(InterfacePainter &painter, const Fighter &self) const
     addPiece(panel, filled(kHealthFill, share, true), color, true);
     addPiece(panel, kHealthIcon, kWhite, true);
 
+    if (const Vehicle *in = _battle.vehicleOf(self)) {
+        addPiece(panel, kSecondFrame, kWhite, true);
+        addPiece(panel, filled(kSecondFill, in->health() / std::max(1.0f, in->type().maxHealth), true), kRed, true);
+        addPiece(panel, kVehicleIcon, kWhite, true);
+        for (size_t i = 0; i < std::min(in->seats().size(), kMostSeats); ++i) {
+            const int rider = in->seats()[i].rider;
+            Piece piece = rider < 0 ? kSeatFrame : kSeatFill;
+            piece.x += float(i) * kSeatsApart;
+            addPiece(panel, piece, rider < 0 ? kWhite : rider == self.id ? kWhite : kFriend);
+        }
+        painter.add(corner);
+        return;
+    }
     const Weapon *shield = self.shield();
     const bool jet = self.body.type().jet != SoldierClass::Jet::kNone;
     if (shield || jet) {
@@ -410,10 +430,13 @@ void BattleHud::drawWeapons(InterfacePainter &painter, const Fighter &self) {
     auto &panel = corner.add(std::make_unique<InterfaceObject>(InterfaceKind::kContainer));
     panel.rotate(0, kPanelTurn, 0);
     panel.setPosition(kPanelX, kPanelY);
-    for (size_t i = 0; i < self.held.size(); ++i)
-        if (self.held[i] >= 0)
-            drawWeapon(panel, self.weapons[size_t(self.held[i])].weapon, i);
-    if (const Weapon *shown = self.shown())
+    const Seat *seat = _battle.seatOf(self);
+    for (size_t i = 0; i < self.held.size(); ++i) {
+        const int held = seat ? seat->held[i] : self.held[i];
+        if (held >= 0)
+            drawWeapon(panel, seat ? seat->guns[size_t(held)].weapon : self.weapons[size_t(held)].weapon, i);
+    }
+    if (const Weapon *shown = _battle.heldBy(self))
         addText(panel, "gamefont_tiny", _names.weapon(shown->type().name), 123, 1, kText);
     painter.add(corner);
 }
@@ -439,7 +462,7 @@ void BattleHud::drawHits(InterfacePainter &painter) {
 void BattleHud::drawSoldier(InterfacePainter &painter, const Fighter &self, int character, bool zoomed, bool map) {
     const float width = painter.width();
     const float height = painter.height();
-    const Weapon *weapon = self.shown();
+    const Weapon *weapon = _battle.heldBy(self);
     if (zoomed && weapon && !weapon->type().scope.empty()) {
         // A quarter of the circle, turned over for each of the others.
         const std::string &scope = weapon->type().scope;

@@ -1,6 +1,6 @@
 # Star Wars Battlefront: drawing a battle
 
-> **Status:** partial · **Code:** `src/engines/zero/render/battle_scene.cpp`, `src/engines/zero/render/battle_sprites.cpp`, `src/engines/zero/battle/soldier_camera.cpp` · **Checked on:** English 1.0, the classes of both sides on `nab1` · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/zero/render/battle_scene.cpp`, `src/engines/zero/render/battle_sprites.cpp`, `src/engines/zero/render/vehicle_scene.cpp`, `src/engines/zero/battle/soldier_camera.cpp` · **Checked on:** English 1.0, the classes of both sides on `nab1`, vehicles on `hot1i`, `bes1a`, `end1a` and `geo1r` · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -26,6 +26,9 @@ A class has a camera for each posture, and for each zoomed in, after a
 - An explosion's `Shake` turns the camera by chance about all three axes
   (0x4406c4).
 
+A vehicle's seat has the same settings, after its `...SECTION`. Its fields
+of view are 48 degrees unless given (0x4b1610).
+
 ### In the first person
 
 The class's `FirstPerson` model has the arms, and the weapon's
@@ -36,6 +39,27 @@ arms. Its animations are named
 `_1st_<bank>_<move>`: `idle` and `run` are mixed by the speed, and `jump`,
 `shoot` and `reload` over them (0x43c590). The arms are drawn after all else,
 with the same field of view.
+
+In a vehicle, the model is the seat's `FirstPerson`: its cockpit. The eye is
+at (0, 1.5, 1.5) in all of them, and looks back along z (0x43d70b). In a
+walker the cockpit sways with its steps (0x43d861).
+
+### Vehicles
+
+- A class's `GeometryName` is drawn in the pose its parts are turned to. A
+  building that broke is its `DestroyedGeometryName`.
+- Riders show if the seat has a `PilotAnimation`, which they move by, or a
+  `Pilot9Pose`: nine frames, three across by three down, between which their
+  aim puts them. In a seat whose turret turns with them, only up and down
+  count *(inferred)*.
+- **`DamageEffect`** shows at `DamageAttachPoint`, while the health is
+  between `DamageStartPercent` and `DamageStopPercent`.
+- **Pieces** fly off as it blows up, one for each `CHUNKSECTION`: its
+  `ChunkGeometryName`, with `ChunkSpeed`, `ChunkUpFactor` and `ChunkOmega`,
+  and `ChunkTrailEffect` behind it. How these make its way is *(guessed)*.
+- **`ThrustEffect`** shows while a flyer's in the air, `WakeEffect` and
+  `WaterEffect` below what moves near the ground or water, and
+  `StompEffect` as a foot comes down.
 
 ### Shots
 
@@ -79,7 +103,8 @@ Shots, muzzle flashes and explosions light what's near them, by
 ## In Reluva
 
 `BattleScene` draws what a `Battle` holds and what its events say, and
-`SoldierCamera` follows a soldier. The data viewer's
+`SoldierCamera` follows a soldier or what they ride. `VehicleScene` draws the
+vehicles and their pieces. The data viewer's
 [Battle page](../README.md#the-data-viewer) shows both. What isn't as the
 original is in [KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md).
 
@@ -95,5 +120,8 @@ original is in [KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md).
 
 - How a droideka's shield is lit. Reluva draws its near side, added to
   what's behind.
+- How the program flings a vehicle's pieces, and what `ChunkBounciness` and
+  `ChunkStickiness` do. Reluva has them bounce and come to rest, and sink
+  into the ground after 10 seconds.
 - What the arms of some look like at the picture's edge: a dark trooper's
   left one shows where it's cut off.

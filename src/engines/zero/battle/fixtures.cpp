@@ -116,7 +116,7 @@ std::vector<std::string> Fixtures::vehiclesAt(int post) const {
         const Vehicle *there = std::as_const(_battle).vehicle(bay.vehicle);
         if (bay.post != post || !there || !there->alive() || !there->isEmpty())
             continue;
-        out.push_back(there->type().mapIcon);
+        out.push_back(there->type().name);
     }
     return out;
 }

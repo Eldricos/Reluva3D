@@ -59,6 +59,7 @@ reluva_add_engine(zero
         render/plant_patch.cpp
         render/soldier_animator.cpp
         render/sprite_batch.cpp
+        render/vehicle_scene.cpp
         script/host.cpp
         swbf/battle_game.cpp
         swbf/battle_hud.cpp

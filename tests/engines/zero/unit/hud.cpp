@@ -76,6 +76,14 @@ void testControls(const std::filesystem::path &) {
     held.press(0x39);
     held.clear();
     CHECK(!held.holds(profile, Action::kJump) && !held.pressed(profile, Action::kJump));
+    // In a flyer other keys count.
+    profile.keys[size_t(HeldControls::Mode::kFlyer)][size_t(Action::kTurnLeft)] = {0x1e, kNoControl};
+    profile.keys[0][size_t(Action::kLeft)] = {0x1e, kNoControl};
+    profile.keys[size_t(HeldControls::Mode::kFlyer)][size_t(Action::kLeft)] = {};
+    held.press(0x1e);
+    CHECK(held.holds(profile, Action::kLeft) && !held.holds(profile, Action::kTurnLeft));
+    held.setMode(HeldControls::Mode::kFlyer);
+    CHECK(!held.holds(profile, Action::kLeft) && held.holds(profile, Action::kTurnLeft));
 }
 
 void testColors(const std::filesystem::path &) {

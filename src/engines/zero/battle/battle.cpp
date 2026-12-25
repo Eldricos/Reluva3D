@@ -96,7 +96,7 @@ const Weapon *Fighter::shield() const {
 }
 
 float Fighter::zoom() const {
-    const Weapon *weapon = shown();
+    const Weapon *weapon = vehicle < 0 ? shown() : nullptr;
     return controls.zoom && weapon && body.canFire() ? std::max(1.0f, weapon->type().zoom) : 1;
 }
 

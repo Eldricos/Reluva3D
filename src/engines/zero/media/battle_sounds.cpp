@@ -10,10 +10,16 @@ namespace reluva::zero {
 
 namespace {
 
-// Shots' loops are told from fighters' by it.
+// Whose loops are whose.
+///@{
+constexpr int kVehicles = 1 << 24;
 int ofShot(int id) {
     return -1 - id;
 }
+int ofVehicle(int id) {
+    return kVehicles + id;
+}
+///@}
 
 } // namespace
 
@@ -118,7 +124,7 @@ void BattleSounds::takeSoldier(const Battle &battle, const BattleEvent &event) {
 void BattleSounds::takeWeapon(const Battle &battle, const BattleEvent &event) {
     const WeaponClass &type = *event.weapon;
     const Fighter *fighter = battle.fighter(event.fighter);
-    const gfx::Vec3 place = fighter ? battle.muzzleOf(*fighter) : event.place;
+    const gfx::Vec3 place = fighter && fighter->vehicle < 0 ? battle.muzzleOf(*fighter) : event.place;
     switch (event.weaponEvent) {
     case WeaponEvent::kShot:
         play(type.fireSound, place);
@@ -144,6 +150,38 @@ void BattleSounds::takeWeapon(const Battle &battle, const BattleEvent &event) {
     case WeaponEvent::kReloaded:
         break;
     }
+}
+
+void BattleSounds::takeVehicle(const Battle &battle, const BattleEvent &event) {
+    const Vehicle *vehicle = battle.vehicle(event.vehicle);
+    if (!vehicle)
+        return;
+    const VehicleClass &type = vehicle->type();
+    if (event.kind == BattleEvent::Kind::kVehicleBroken) {
+        play(type.deathSound, event.place);
+    } else if (event.kind == BattleEvent::Kind::kRecharge) {
+        play(type.recharge ? type.recharge->sound : std::string(), event.place);
+    } else if (event.kind == BattleEvent::Kind::kVehicle) {
+        const std::array<const std::string *, 4> sounds{&type.takeoffSound, &type.landSound, &type.collisionSound,
+                                                        &type.stepSound};
+        play(*sounds[size_t(event.vehicleEvent)], event.place);
+    }
+}
+
+// Engines run while somebody drives.
+void BattleSounds::keepVehicles(const Battle &battle) {
+    for (const auto &vehicle : battle.vehicles()) {
+        const VehicleClass &type = vehicle->type();
+        const bool runs =
+            !type.isBuilding() && vehicle->alive() && (vehicle->driver() >= 0 || vehicle->flight() != Flight::kLanded);
+        if (runs)
+            keep(ofVehicle(vehicle->id()), type.engineSound, vehicle->place(), vehicle->velocity());
+        if (bool &was = _running[vehicle->id()]; was != runs) {
+            was = runs;
+            play(runs ? type.turnOnSound : type.turnOffSound, vehicle->place());
+        }
+    }
+    std::erase_if(_running, [&](const auto &item) { return !battle.vehicle(item.first); });
 }
 
 void BattleSounds::take(const Battle &battle, const BattleEvent &event) {
@@ -175,6 +213,11 @@ void BattleSounds::take(const Battle &battle, const BattleEvent &event) {
     case Kind::kPickup:
         play(event.ordnance ? event.ordnance->pickupSound : std::string(), event.place);
         break;
+    case Kind::kVehicle:
+    case Kind::kVehicleBroken:
+    case Kind::kRecharge:
+        takeVehicle(battle, event);
+        break;
     case Kind::kStrike:
         play(event.weapon ? event.weapon->hitSound : std::string(), event.place);
         break;
@@ -199,11 +242,12 @@ void BattleSounds::update(const Battle &battle, const std::vector<BattleEvent> &
             else if (last == SoldierState::kUnfold)
                 play(body.type().turnOffSound, body.place());
         }
-        const Weapon *weapon = fighter->shown();
-        const bool pulled = fighter->controls.fire && body.canFire();
+        const Weapon *weapon = battle.heldBy(*fighter);
+        const bool pulled = fighter->controls.fire && (fighter->vehicle >= 0 || body.canFire());
         if (weapon && pulled && (weapon->state() == WeaponState::kFire || weapon->state() == WeaponState::kIdle))
             keep(fighter->id, weapon->type().fireLoopSound, body.place(), body.velocity());
     }
+    keepVehicles(battle);
     for (const Shot &shot : battle.shots())
         if (!shot.resting)
             keep(ofShot(shot.id), shot.type->sound, shot.place, shot.velocity);

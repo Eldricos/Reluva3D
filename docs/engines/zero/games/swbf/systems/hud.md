@@ -53,6 +53,10 @@ The map to choose from goes past the edge a little, as the numbers say.
 - Its bar is green while a shot charges (0x509312). One that heats shows in
   blue how far it is from overheating, and in red once it has (0x509465).
 - The name of the weapon in hand is beside them (0x508b10).
+- **In a vehicle**, the second bar is its health, with a mark for each of up
+  to five seats (0x6dc30c): a frame for a free one, white for the player's
+  own, and light blue for anybody else's (0x50ac50). The weapons are the
+  seat's.
 - **A hit** shows at the edge it came from: ahead at the top, behind at the
   bottom.
 - The weapon's `ReticuleTexture` is in the middle, and its `ScopeTexture`
@@ -84,6 +88,7 @@ all the posts with 100 metres to spare (0x512510).
   turned with them. From 10 metres a second on it shows more, up to twice
   as much at 100 (0x511f3c).
 - **Soldiers** are their class's `MapTexture`, 8 units times `MapScale`.
+- **Vehicles** are too, in the colour of their riders' side, or nobody's.
 - **Posts** are too. One being taken or lost blinks each quarter of a
   second (0x511a3e). One past the edge is shown at the edge.
 
@@ -134,6 +139,14 @@ by the class of `HoloOdf` (0x470c78).
 | `HoloImageIntensity` | How solid; 0.5 |
 | `HoloVisibleDistance` | Metres; 200, fainter towards the end |
 | `HoloTurnOnTime`, `HoloFadeInTime` | Seconds after the post is taken; 2.2 and 2 |
+
+### The controls
+
+A profile has keys for soldiers, vehicles and flyers apart (0x424d60): the
+key that crouches does nothing in the last two, and jump takes off and
+lands. The key of the next weapon goes to the next seat
+(`ifs.controls.General.NextPosition` is in its place in the scripts' list)
+*(inferred)*.
 
 ## In Reluva
 

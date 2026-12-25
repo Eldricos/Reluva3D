@@ -5,6 +5,7 @@
 
 #include "engines/zero/battle/classes.h"
 #include "engines/zero/battle/conquest.h"
+#include "engines/zero/battle/fixtures.h"
 #include "engines/zero/swbf/battle_hud.h"
 #include "engines/zero/swbf/shell.h"
 
@@ -24,8 +25,8 @@ std::string iconModelOf(Side side);
 class SpawnScreen {
 public:
     /** All must outlive it. @param file The map's. */
-    SpawnScreen(Shell &shell, ClassBook &book, const Conquest &conquest, const MissionSetup &setup,
-                const BattleNames &names, size_t file);
+    SpawnScreen(Shell &shell, ClassBook &book, const Conquest &conquest, const Fixtures &fixtures,
+                const MissionSetup &setup, const BattleNames &names, size_t file);
 
     /** Shows it. @param canSwitch Whether the player may choose their side. */
     void open(int team, bool canSwitch);
@@ -61,6 +62,7 @@ private:
     Shell &_shell;
     ClassBook &_book;
     const Conquest &_conquest;
+    const Fixtures &_fixtures;
     const MissionSetup &_setup;
     const BattleNames &_names;
     size_t _file;

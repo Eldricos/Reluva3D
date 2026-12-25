@@ -54,7 +54,7 @@ gfx::Mat4 onBone(const DrawnModel &model, const std::vector<gfx::Mat4> &pose, co
 
 BattleScene::BattleScene(gfx::Renderer3D &renderer, const Catalog &catalog, Assets &assets, size_t file)
     : _renderer(renderer), _catalog(catalog), _assets(assets), _file(file), _animations(catalog), _effects(catalog),
-      _particles(1), _sprites(renderer), _random(1) {
+      _particles(1), _sprites(renderer), _vehicles(assets, _effects, _particles, file), _random(1) {
     _animations.addPeople(file);
 }
 
@@ -72,6 +72,7 @@ void BattleScene::clear() {
     if (_arms.model)
         _assets.release(*_arms.model);
     _arms = {};
+    _vehicles.clear();
     _particles.clear();
     _trails.clear();
     _flashes.clear();
@@ -110,6 +111,10 @@ void BattleScene::take(const Battle &battle, const BattleEvent &event) {
             actor->second.animator->shot();
         if (const Fighter *fighter = battle.fighter(event.fighter); fighter && fighter->player)
             _arms.sinceShot = 0;
+        if (const Vehicle *in = battle.vehicle(event.vehicle)) {
+            actor->second.barrel = gfx::transformPoint(undone(in->frame()), event.place);
+            actor->second.muzzle = event.place;
+        }
         if (!event.weapon->flash.empty()) {
             const float turn = random::between(_random, 0.0f, 2 * std::numbers::pi_v<float>);
             // A size for each of three names (0x4e44c1).
@@ -187,6 +192,10 @@ void BattleScene::updateActors(float seconds, const Battle &battle) {
         }
         if (!actor.animator)
             continue;
+        if (fighter->vehicle >= 0) {
+            updateRider(seconds, battle, *fighter, actor);
+            continue;
+        }
         const Weapon *weapon = fighter->shown();
         actor.animator->update(seconds, fighter->body, weapon);
         if (Error err = _assets.bend(*actor.model, actor.animator->pose()))
@@ -209,6 +218,35 @@ void BattleScene::updateActors(float seconds, const Battle &battle) {
                onBone(*actor.model, pose, "bone_ribcage", frame));
         updateShield(seconds, actor, *fighter);
     }
+}
+
+// Whoever sits where they can be seen, in the pose of their seat.
+void BattleScene::updateRider(float seconds, const Battle &battle, const Fighter &fighter, Actor &actor) {
+    const Vehicle *in = battle.vehicle(fighter.vehicle);
+    const Seat *seat = battle.seatOf(fighter);
+    actor.shield = 0;
+    follow(actor.jet, false, {}, 0, {});
+    if (!in || !seat)
+        return;
+    actor.muzzle = gfx::transformPoint(in->frame(), actor.barrel);
+    actor.ahead = fighter.body.aim();
+    const Animation *pose = _animations.find(seat->type->pose);
+    if (!pose) {
+        actor.animator->update(seconds, fighter.body, nullptr);
+    } else if (seat->type->pilot == SeatClass::Pilot::kPosed) {
+        const auto share = [](float angle, const std::array<float, 2> &limits) {
+            const float all = limits[1] - limits[0];
+            return all > 0.01f ? 2 * (angle - limits[0]) / all : 1;
+        };
+        // One that turns with their gun has only that much to turn themselves.
+        const bool turns = !seat->type->turretNode.empty();
+        actor.animator->hold(*pose, turns ? 1 : 2 - share(seat->yaw, seat->type->limits.yaw),
+                             share(seat->pitch, seat->type->limits.pitch));
+    } else {
+        actor.animator->ride(seconds, *pose);
+    }
+    if (Error err = _assets.bend(*actor.model, actor.animator->pose()))
+        _assets.report(fighter.body.type().geometry + ": " + err.message);
 }
 
 void BattleScene::updateShield(float seconds, Actor &actor, const Fighter &fighter) {
@@ -262,8 +300,11 @@ void BattleScene::update(float seconds, const Battle &battle, const std::vector<
     older(_bolts, [](const Bolt &bolt) { return bolt.type->fadeTime; });
 
     updateActors(seconds, battle);
-    for (const BattleEvent &event : events)
+    _vehicles.update(seconds, battle);
+    for (const BattleEvent &event : events) {
         take(battle, event);
+        _vehicles.take(battle, event);
+    }
     _shining.clear();
     updateShots(battle);
     for (const Glow &glow : _glows)
@@ -275,7 +316,7 @@ void BattleScene::update(float seconds, const Battle &battle, const std::vector<
                                       1 - flash.age / flash.weapon->flashLightLength));
     _particles.update(seconds, eye);
     for (const auto &fighter : battle.fighters())
-        if (fighter->player)
+        if (fighter->player && fighter->vehicle < 0)
             updateArms(seconds, *fighter);
 }
 
@@ -388,11 +429,18 @@ void BattleScene::drawShot(const Shot &shot, const BattleView &view, const Light
 }
 
 void BattleScene::draw(const Battle &battle, const BattleView &view, const Light &light, Pass pass) {
+    const Fighter *hidden = battle.fighter(view.hidden);
+    _vehicles.draw(battle, hidden ? hidden->vehicle : -1, light, pass);
     for (const auto &fighter : battle.fighters()) {
         const auto it = _actors.find(fighter->id);
         if (it == _actors.end() || !it->second.model || fighter->id == view.hidden)
             continue;
         const Actor &actor = it->second;
+        if (const Seat *seat = battle.seatOf(*fighter)) {
+            if (seat->type->pilot != SeatClass::Pilot::kHidden && !(hidden && hidden->vehicle == fighter->vehicle))
+                _assets.draw(*actor.model, fighter->body.frame(), actor.animator->pose(), light, pass);
+            continue;
+        }
         _assets.draw(*actor.model, fighter->body.frame(), actor.animator->pose(), light, pass);
         drawWeapon(actor, *fighter, light, pass);
         if (pass != Pass::kTranslucent)
@@ -488,6 +536,11 @@ void BattleScene::updateArms(float seconds, const Fighter &fighter) {
 
 void BattleScene::drawArms(const Battle &battle, const BattleView &view, const Light &light) {
     const Fighter *fighter = battle.fighter(view.hidden);
+    if (const Seat *seat = fighter ? battle.seatOf(*fighter) : nullptr) {
+        _vehicles.drawInside(*battle.vehicleOf(*fighter), *seat,
+                             frameOf(view.facing.right, view.facing.up, view.facing.back, view.eye), light);
+        return;
+    }
     const Weapon *weapon = fighter ? fighter->shown() : nullptr;
     if (!weapon || !fighter->body.alive() || !_arms.model || _arms.pose.empty() || _arms.type != &fighter->body.type())
         return;

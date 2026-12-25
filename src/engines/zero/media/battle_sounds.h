@@ -43,7 +43,9 @@ private:
     void play(const std::string &name, const gfx::Vec3 &place);
     void take(const Battle &battle, const BattleEvent &event);
     void takeWeapon(const Battle &battle, const BattleEvent &event);
+    void takeVehicle(const Battle &battle, const BattleEvent &event);
     void takeSoldier(const Battle &battle, const BattleEvent &event);
+    void keepVehicles(const Battle &battle);
     void keep(int owner, const std::string &name, const gfx::Vec3 &place, const gfx::Vec3 &velocity);
     void playFoley(const Fighter &fighter, FoleyMove move);
     const std::string &groundUnder(const Fighter &fighter);
@@ -55,6 +57,7 @@ private:
     Foley _foley;
     std::map<std::pair<int, std::string>, Loop> _loops; // by whose and the name
     std::map<int, SoldierState> _states;                // droidekas', the last time
+    std::map<int, bool> _running;                       // vehicles' engines, the last time
     std::set<std::string> _unknown;
     std::map<int, std::string> _grounds; // things' groups, by their number
 };

@@ -65,6 +65,14 @@ public:
 
     /** Goes on. `weapon` is what they hold; null without anything. */
     void update(float seconds, const Soldier &body, const Weapon *weapon);
+    /** The same in a seat, moving by an animation. */
+    void ride(float seconds, const Animation &pose);
+    /**
+     * Holding on to something that turns: between the nine frames of `pose`.
+     * @param across 0 to 2, the way they aim, from left to right.
+     * @param up 0 to 2, from up to down.
+     */
+    void hold(const Animation &pose, float across, float up);
     /** They've just been hit: 0 from the front, 1 the back, 2 the left, 3 the right. */
     void hit(int from);
     /** They've just shot, or swung. */

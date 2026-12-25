@@ -67,8 +67,8 @@ void HeldControls::clear() {
     _pressed.clear();
 }
 
-bool HeldControls::isIn(const std::vector<ControlCode> &codes, const Profile &profile, Action action) {
-    const std::array<ControlCode, 2> &keys = profile.keys[0][size_t(action)];
+bool HeldControls::isIn(const std::vector<ControlCode> &codes, const Profile &profile, Action action) const {
+    const std::array<ControlCode, 2> &keys = profile.keys[size_t(_mode)][size_t(action)];
     return std::any_of(codes.begin(), codes.end(),
                        [&](ControlCode code) { return code == keys[0] || code == keys[1]; });
 }
@@ -77,6 +77,7 @@ BattleGame::Fight::Fight(const Catalog &catalog, const Battlefield &field, const
                          uint32_t seed)
     : book(catalog), battle(book, field.world(), seed), conquest(battle, field, setup, file, seed + 1) {
     battle.setWater(field.water());
+    battle.setFlyHeights(setup.minFlyHeight, setup.maxFlyHeight, setup.maxPlayerFlyHeight);
 }
 
 BattleGame::BattleGame(gfx::Renderer3D &renderer, const Catalog &catalog, Shell &shell, Mission mission, uint32_t seed)
@@ -99,7 +100,7 @@ Error BattleGame::start() {
     if (it == files.end())
         return Error::fail("There's no map " + map);
     _file = *it;
-    if (Error err = _scene.load(_file))
+    if (Error err = _scene.load(_file, true))
         return err;
     if (Error err = _field.load(_catalog, _file))
         return err;
@@ -116,6 +117,8 @@ Error BattleGame::begin() {
     _fight = std::make_unique<Fight>(_catalog, _field, _setup, _file, seed);
     Fight &fight = *_fight;
     const auto difficulty = Difficulty(std::clamp(_shell.state().players[0].difficulty, 1, 3) - 1);
+    // What it adds to the posts, all that follows has to know of.
+    fight.fixtures = std::make_unique<Fixtures>(fight.battle, fight.book, _field, fight.conquest, _setup, _file);
     fight.minds = std::make_unique<ComputerSoldiers>(
         fight.battle, _field, fight.conquest, _skills ? *_skills : skillsOf(_setup, difficulty, _team), seed + 2);
     fight.scene = std::make_unique<BattleScene>(_renderer, _catalog, _scene.assets(), _file);
@@ -127,7 +130,8 @@ Error BattleGame::begin() {
     fight.names = std::make_unique<BattleNames>([this](const std::string &key) { return _shell.state().find(key); },
                                                 fight.conquest, worldNameOf(_catalog, _file));
     fight.hud = std::make_unique<BattleHud>(_catalog, _file, fight.battle, fight.conquest, _setup, *fight.names);
-    fight.spawn = std::make_unique<SpawnScreen>(_shell, fight.book, fight.conquest, _setup, *fight.names, _file);
+    fight.spawn =
+        std::make_unique<SpawnScreen>(_shell, fight.book, fight.conquest, *fight.fixtures, _setup, *fight.names, _file);
     _player = fight.conquest.addPlayer(_team);
     _self = -1;
     if (_player < 0)
@@ -238,9 +242,10 @@ void BattleGame::handle(const Event &event) {
     switch (event.type) {
     case EventType::kMouseMove: {
         const Profile &profile = _shell.state().players[0];
-        const float speed = kLook * profile.mouseSpeed[0];
+        const auto mode = size_t(_held.mode());
+        const float speed = kLook * profile.mouseSpeed[mode];
         _turn -= event.moveX * speed;
-        _look -= event.moveY * speed * (profile.flipped[0] ? -1.0f : 1.0f);
+        _look -= event.moveY * speed * (profile.flipped[mode] ? -1.0f : 1.0f);
         break;
     }
     case EventType::kMouseDown:
@@ -267,8 +272,12 @@ void BattleGame::handle(const Event &event) {
     }
 }
 
-void BattleGame::control(Fighter &self) {
+void BattleGame::control(Fighter &self, float seconds) {
     using Action = HeldControls::Action;
+    const Vehicle *in = _fight->battle.vehicleOf(self);
+    _held.setMode(!in                                             ? HeldControls::Mode::kFoot
+                  : in->type().kind == VehicleClass::Kind::kFlyer ? HeldControls::Mode::kFlyer
+                                                                  : HeldControls::Mode::kVehicle);
     const Profile &profile = _shell.state().players[0];
     const auto way = [&](Action to, Action from) {
         return float(_held.holds(profile, to)) - float(_held.holds(profile, from));
@@ -279,15 +288,18 @@ void BattleGame::control(Fighter &self) {
     Controls &controls = self.controls;
     controls.forward = way(Action::kForward, Action::kBack);
     controls.strafe = way(Action::kRight, Action::kLeft);
-    controls.turn = std::exchange(_turn, 0.0f);
-    controls.look = std::exchange(_look, 0.0f);
+    constexpr float kKeysTurn = 3; // radians a second; what turns more slowly does so as fast as it can
+    controls.turn = std::exchange(_turn, 0.0f) + way(Action::kTurnLeft, Action::kTurnRight) * kKeysTurn * seconds;
+    controls.look = std::exchange(_look, 0.0f) + way(Action::kLookUp, Action::kLookDown) * kKeysTurn * seconds;
     controls.jump = _held.holds(profile, Action::kJump);
     controls.posture = _held.holds(profile, Action::kPosture);
     controls.fire = _held.holds(profile, Action::kFire);
     controls.fireOther = _held.holds(profile, Action::kFireOther);
     controls.reload = _held.holds(profile, Action::kReload);
     controls.zoom = _held.holds(profile, Action::kZoom);
-    controls.change = next(Action::kNext, Action::kLast);
+    controls.use = _held.holds(profile, Action::kUse);
+    // The key of the next weapon changes seats in a vehicle.
+    (in ? controls.changeSeat : controls.change) = next(Action::kNext, Action::kLast);
     controls.changeOther = next(Action::kNextOther, Action::kLastOther);
     if (_held.pressed(profile, Action::kView))
         _firstPerson = !_firstPerson;
@@ -349,15 +361,20 @@ void BattleGame::updateStage(float seconds) {
 void BattleGame::step(float seconds) {
     Fight &fight = *_fight;
     if (Fighter *fighter = self())
-        control(*fighter);
+        control(*fighter, seconds);
     fight.battle.update(seconds);
     const std::vector<BattleEvent> events = fight.battle.takeEvents();
     fight.conquest.update(seconds, events);
+    fight.fixtures->update(seconds);
     const std::vector<ConquestEvent> news = fight.conquest.takeEvents();
     fight.minds->update(seconds, events, news);
     updateStage(seconds);
     if (Fighter *fighter = self(); fighter && _stage != Stage::kChoosing) {
-        fight.camera.update(seconds, *fighter, _field.world(), _firstPerson && fighter->body.alive());
+        const bool inside = _firstPerson && fighter->body.alive();
+        if (const Vehicle *in = fight.battle.vehicleOf(*fighter))
+            fight.camera.ride(seconds, *in, *fight.battle.seatOf(*fighter), _field.world(), inside);
+        else
+            fight.camera.update(seconds, *fighter, _field.world(), inside);
         fighter->aimFrom = fight.camera.eye();
     }
     float fov = 0;

@@ -5,6 +5,7 @@
 
 #include "common/fs.h"
 #include "common/maths.h"
+#include "engines/zero/battle/vehicle_class.h"
 #include "engines/zero/formats/config.h"
 
 #include <algorithm>
@@ -92,7 +93,7 @@ std::string geometryOf(const WorldObject &object, const ObjectClass &type) {
     return name;
 }
 
-Error MapScene::load(size_t file) {
+Error MapScene::load(size_t file, bool forBattle) {
     clear();
     LoadedChunk loaded;
     Terrain terrain;
@@ -138,7 +139,7 @@ Error MapScene::load(size_t file) {
             continue;
         }
         const std::string geometry = geometryOf(object, it->second);
-        if (geometry.empty())
+        if (geometry.empty() || (forBattle && isVehicle(it->second)))
             continue;
         if (const DrawnModel *model = _assets.model(geometry, file)) {
             _objects.push_back({model, _assets.farModel(geometry, file), 0, object.place});

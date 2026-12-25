@@ -42,7 +42,7 @@ public:
 
     void update(float seconds);
 
-    /** Whether vehicles come at a post for a team, and one of them is there, for the spawn screen. */
+    /** The classes of the vehicles that stand ready at a post. */
     std::vector<std::string> vehiclesAt(int post) const;
 
 private:

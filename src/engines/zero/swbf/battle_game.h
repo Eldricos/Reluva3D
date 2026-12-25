@@ -8,6 +8,7 @@
 #include "engines/zero/battle/battlefield.h"
 #include "engines/zero/battle/computer_soldiers.h"
 #include "engines/zero/battle/conquest.h"
+#include "engines/zero/battle/fixtures.h"
 #include "engines/zero/battle/soldier_camera.h"
 #include "engines/zero/media/battle_sounds.h"
 #include "engines/zero/render/battle_scene.h"
@@ -30,6 +31,9 @@ namespace reluva::zero::swbf {
 /** The controls held down, by what a profile's keys make them do. */
 class HeldControls {
 public:
+    /** Whose keys count: Profile::keys has them for each. */
+    enum class Mode : uint8_t { kFoot, kVehicle, kFlyer };
+
     /** What a control does: its number in Profile::keys. */
     enum class Action : uint8_t {
         kFire = 0,
@@ -39,6 +43,7 @@ public:
         kZoom = 4,
         kView = 5,
         kReload = 6,
+        kUse = 7,
         kNext = 12,
         kLast = 13,
         kNextOther = 14,
@@ -48,12 +53,18 @@ public:
         kLeft = 36,
         kForward = 37,
         kBack = 38,
+        kTurnRight = 39,
+        kTurnLeft = 40,
+        kLookUp = 41,
+        kLookDown = 42,
     };
 
     void press(ControlCode code);
     void release(ControlCode code) { std::erase(_held, code); }
     /** Lets go of everything. */
     void clear();
+    void setMode(Mode mode) { _mode = mode; }
+    Mode mode() const { return _mode; }
     /** Whether something's held, and whether it was pressed since the last forget(). */
     ///@{
     bool holds(const Profile &profile, Action action) const { return isIn(_held, profile, action); }
@@ -62,8 +73,9 @@ public:
     void forget() { _pressed.clear(); }
 
 private:
-    static bool isIn(const std::vector<ControlCode> &codes, const Profile &profile, Action action);
+    bool isIn(const std::vector<ControlCode> &codes, const Profile &profile, Action action) const;
 
+    Mode _mode = Mode::kFoot;
     std::vector<ControlCode> _held;
     std::vector<ControlCode> _pressed;
 };
@@ -114,6 +126,7 @@ private:
         ClassBook book;
         Battle battle;
         Conquest conquest;
+        std::unique_ptr<Fixtures> fixtures;
         std::unique_ptr<ComputerSoldiers> minds;
         std::unique_ptr<BattleScene> scene;
         std::unique_ptr<PostHolograms> holograms;
@@ -136,7 +149,7 @@ private:
     void step(float seconds);
     void updateStage(float seconds);
     void updateSounds(const std::vector<BattleEvent> &events);
-    void control(Fighter &self);
+    void control(Fighter &self, float seconds);
     Fighter *self();
     BattleView view(float &fov);
     void drawWorld();

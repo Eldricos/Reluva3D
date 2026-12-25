@@ -16,10 +16,9 @@ None yet.
 
 ## Not yet as the original
 
-- **There are no vehicles, turrets, heroes, natives or droids** on the maps,
-  so only `nab1`, which has the fewest of them, has been played. The screen
-  to choose a soldier on says *None* for vehicles. What comes when is in
-  [PLAN.md](PLAN.md#phases).
+- **There are no heroes**, and natives do only what soldiers do.
+- **Cockpits don't sway** with a walker's steps, and turrets and walkers'
+  legs make no sound of their own.
 - **The computer's soldiers follow rules of Reluva's own** where the
   original's haven't been read ([computer-soldiers.md](systems/computer-soldiers.md)).
 - **Enemies show on the map for a second after they shoot**, by a rule of
@@ -45,10 +44,9 @@ None yet.
 - **Soldiers' shots start from a fixed place by their posture**, not from
   the weapon as it's drawn, so that a battle doesn't depend on drawing.
 - **Nothing helps a player aim**, and the droid some send off isn't there.
-- **What stands on a map can't be damaged or mended.**
+- **Of what stands on a map, only guns and droids can be damaged.**
 - **Going down a slope or a step, feet stay on the ground**, by a rule of
   Reluva's own.
-
 - **Nothing echoes.** The original's reverb needs EAX hardware; without it
   it has none either.
 - **Sound is mixed for two loudspeakers**, whatever the system has.
