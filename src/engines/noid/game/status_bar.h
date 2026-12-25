@@ -23,5 +23,11 @@ struct Status {
 
 /** Draws the whole bar. */
 void drawStatusBar(Picture &screen, const GameData &data, const Status &status);
+/** Parts of it by themselves, over the ones before: the score, the pizzas, Noid Avoiders and keys, and the time. */
+///@{
+void drawScore(Picture &screen, const GameData &data, const Status &status);
+void drawPossessions(Picture &screen, const GameData &data, const Status &status);
+void drawTime(Picture &screen, const GameData &data, const Status &status);
+///@}
 
 } // namespace reluva::noid
