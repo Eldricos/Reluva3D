@@ -25,8 +25,9 @@ bond/assets.007 with nf_archive.py. MAPS is .bsp files, or folders of them.
                                                   maps name, looked up without
                                                   case; each map's other files
 
-The record layouts were worked out from engine.dll's loader and checked
-on all 53 maps. Only standard-library Python 3.8+ is needed.
+The record layouts are those of docs/engines/nightfire/research/bsp.md,
+worked out from engine.dll's loader and checked on all 53 maps. Only
+standard-library Python 3.8+ is needed.
 """
 
 import argparse

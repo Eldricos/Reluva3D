@@ -3,7 +3,8 @@
 The survey scripts that James Bond 007: Nightfire's files and modules
 were worked out with, kept so the findings in
 [docs/engines/nightfire/](../../docs/engines/nightfire/) can be checked
-and extended.
+and extended. How they were used:
+[REVERSE_ENGINEERING.md](../../docs/engines/nightfire/REVERSE_ENGINEERING.md).
 
 They are research scripts, not part of Reluva: not built by CMake, not
 tested. They read (never write) a copy of the game you own, and take
@@ -63,4 +64,6 @@ Not here:
   from `engine.dll`'s loader, not named after another game's published
   model header, which the project doesn't use.
 - **The import check's harness.** It is a small C++ program built against
-  Reluva's own library, not a script.
+  Reluva's own library, not a script;
+  [REVERSE_ENGINEERING.md](../../docs/engines/nightfire/REVERSE_ENGINEERING.md)
+  says how to make it again.

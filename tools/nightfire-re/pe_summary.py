@@ -15,12 +15,12 @@ Addresses are virtual, at the module's preferred base. Only standard-library
 Python 3.8+ is needed.
 
 Bond.exe is wrapped by SafeDisc 2, and only its headers, its import table
-and its unencrypted .rdata may be read (docs/engines/nightfire/PLAN.md).
-Bond.exe, by its name, and any module with SafeDisc's sections (their
-names start with "stxt") are read that far and no further: entropy and
-strings of its .rdata only, its import table where it is (Bond.exe's is
-in stxt371), and its export table only where it lies in .rdata. Nothing
-else, no other section and no overlay, is read from it.
+and its unencrypted .rdata may be read (docs/engines/nightfire/
+REVERSE_ENGINEERING.md). Bond.exe, by its name, and any module with
+SafeDisc's sections (their names start with "stxt") are read that far and
+no further: entropy and strings of its .rdata only, its import table where
+it is (Bond.exe's is in stxt371), and its export table only where it lies
+in .rdata. Nothing else, no other section and no overlay, is read from it.
 Every module's headers are read up to the end of its section table, and no
 further. SafeDisc's own files (DrvMgt.dll, Secdrv.sys, 00000000.016 and
 .256, the discs' .TMP files) are known only by name, size and hash, and

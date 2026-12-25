@@ -54,7 +54,7 @@ and what Reluva does with it, is in
 | [PLAN.md](PLAN.md) | The plan, its phases, and the decisions taken |
 | `formats/` | A page per file format, as it's worked out |
 | [systems/](systems/) | How the game behaves: [game-files.md](systems/game-files.md) (what the install and CD 2 hold, what Reluva needs and copies, and where the game writes) |
-| `research/` | Working notes: address maps, raw findings, notes on recordings |
+| [research/](research/README.md) | Working notes from the files and the plain modules' code: the modules and how the game starts, the archive, the maps, the other formats, the imports, the discs and the install |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original, and what it doesn't support |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
 | [TESTING.md](TESTING.md) | The tests, and what to check by hand |

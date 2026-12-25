@@ -4,7 +4,8 @@
 """List, check, sum up and extract James Bond 007: Nightfire's bond/assets.007.
 
 Reads (never writes) the archive of a copy you own. The layout, as worked
-out from the file and from Streams.dll's loader:
+out from the file and from Streams.dll's loader
+(docs/engines/nightfire/research/archive.md):
 
     u32 1, u32 3                        header
     folder, recursively from the root:
