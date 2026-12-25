@@ -86,9 +86,9 @@ Error readPictures(std::span<const uint8_t> file, std::vector<Shape> &out) {
     for (size_t i = 0; i < count; ++i) {
         Shape shape;
         const uint8_t *name = &bytes[kTable + i * kEntry];
-        shape.name.assign(name, name + kEntry);
-        // Shorter ones end in spaces or zeros.
-        while (!shape.name.empty() && (shape.name.back() == ' ' || shape.name.back() == '\0'))
+        // Shorter ones end in spaces, or in a 0 with anything after it.
+        shape.name.assign(name, std::find(name, name + kEntry, uint8_t(0)));
+        while (!shape.name.empty() && shape.name.back() == ' ')
             shape.name.pop_back();
         const size_t at = readLE32(&bytes[kTable + (count + i) * kEntry]);
         if (at > bytes.size() - start || !readShape(std::span<const uint8_t>(bytes).subspan(start + at), shape))

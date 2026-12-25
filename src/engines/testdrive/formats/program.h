@@ -8,11 +8,13 @@
 // docs/engines/testdrive/formats/tdega-exe.md.
 
 #include "common/types.h"
+#include "graphics/draw.h"
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <string>
 #include <vector>
 
 namespace reluva::testdrive {
@@ -25,10 +27,24 @@ struct RoadKind {
     int object = 0; ///< What stands, lies or drives there, or 0.
 };
 
+/** What grows, lies or runs along the cliff beside a stretch. */
+struct CliffMark {
+    static constexpr int kKinds = 6;
+    int kind = 0; ///< Below kKinds, or there's nothing.
+    int up = 0;   ///< How far up the cliff it is, in halves of what's a size there.
+};
+
+/** A line between two points on the screen. */
+struct Line {
+    Point from;
+    Point to;
+};
+
 /** The program's tables. */
 struct Program {
     static constexpr size_t kStages = 5;
     static constexpr size_t kRoadKinds = 110;
+    static constexpr size_t kCracks = 7;
 
     /** Each stage's road: the kind of each stretch in turn, all below kRoadKinds. */
     std::array<std::vector<uint8_t>, kStages> roads;
@@ -41,6 +57,12 @@ struct Program {
     std::vector<uint16_t> noteDivisors;
     /** The driving's random numbers, as they are before any is used (Driving::nextRandom). */
     std::array<uint8_t, 256> randoms{};
+    /** The marks on the cliff, over and over: one for each stretch. */
+    std::array<CliffMark, 16> cliffMarks;
+    /** How the windscreen breaks: the cracks that come at each moment. */
+    std::array<std::vector<Line>, kCracks> cracks;
+    std::string toGasStation; ///< What's said at the end of every stage but the last.
+    std::string toDealership; ///< And of that.
 };
 
 /**

@@ -74,10 +74,54 @@ inline TdBytes makePacked(const TdBytes &bytes, int method = 8) {
     return out;
 }
 
-/** A picture file with one shape in it, of 16 by 2 pixels. */
-inline TdBytes makePictures() {
-    return makePacked(makeParts({{"one", makeShape(2, 2, {1, 2, 4, 8}, TdBytes(16, 0x5a))}}));
+/** A picture file with shapes of those names in it, each of 16 by 2 pixels. */
+inline TdBytes makePictures(const std::vector<std::string> &names = {"one"}) {
+    std::vector<TdPart> parts;
+    for (const std::string &name : names)
+        parts.push_back({name, makeShape(2, 2, {1, 2, 4, 8}, TdBytes(16, uint8_t(0x5a + parts.size())))});
+    return makePacked(makeParts(parts));
 }
+
+/** Each of `names` with each of `ends` after it. */
+inline std::vector<std::string> withEnds(const std::vector<std::string> &names, const std::string &ends,
+                                         const std::string &last = "") {
+    std::vector<std::string> out;
+    for (const std::string &name : names)
+        for (const char end : ends)
+            out.push_back(name + end + last);
+    return out;
+}
+
+/** The names of all the shapes the driving is drawn with, by file; `car` is a car's own. */
+///@{
+inline std::vector<std::string> roadShapes() {
+    std::vector<std::string> out = {"clfo", "clfa", "mcfo", "mcfa", "tick", "govr", "gvrm", "deal", "note"};
+    for (const auto &part :
+         {withEnds({"pol", "pal", "pst", "wed", "oil", "pot", "gra"}, "0123"), withEnds({"rck"}, "abcdefgh"),
+          withEnds({"lin"}, "abcdefghijkl"), withEnds({"rtn", "rta", "ltn", "sp5", "sp6", "gsn", "gsa"}, "234"),
+          withEnds({"twt", "twa", "sp3", "sa3"}, "0234")})
+        out.insert(out.end(), part.begin(), part.end());
+    return out;
+}
+inline std::vector<std::string> trafficShapes(const std::vector<std::string> &shapes,
+                                              const std::vector<std::string> &outlines) {
+    std::vector<std::string> out = withEnds(shapes, "01234");
+    const std::vector<std::string> others = withEnds(outlines, "01234", "m");
+    out.insert(out.end(), others.begin(), others.end());
+    return out;
+}
+inline std::vector<std::string> carShapes(bool needles) {
+    std::vector<std::string> out = {"dash", "roof", "mirr", "whl1", "whl3", "dot", "dota",
+                                    "inst", "gbox", "gbo0", "gnob", "gnab", "radb"};
+    for (const auto &part : {withEnds({"inl", "ina"}, "123"), withEnds({"rad"}, "012345")})
+        out.insert(out.end(), part.begin(), part.end());
+    if (!needles)
+        for (const auto &part :
+             {withEnds({""}, "0123456789"), std::vector<std::string>{"spdo", "tach", "tac1", "tac2", "tac3"}})
+            out.insert(out.end(), part.begin(), part.end());
+    return out;
+}
+///@}
 
 /** Tunes: a note three times over, one short of its length, and a silence. */
 inline TdBytes makeTunes() {
@@ -95,10 +139,13 @@ inline TdBytes makeCar(int gears, bool needles) {
     out[10] = 20;
     word(12, 128);
     word(14, 200);
-    for (size_t gear = 1; gear <= size_t(gears); ++gear) {
-        word(18 + gear * 2, 50000 / gear);
-        word(32 + gear * 4, 270 + gear);
+    for (size_t gear = 0; gear <= size_t(gears); ++gear) {
+        // The lever has to be a whole number of steps, of 6 pixels, from one to the next.
+        word(32 + gear * 4, 264 + gear * 12);
         word(34 + gear * 4, 160);
+        if (gear == 0)
+            continue;
+        word(18 + gear * 2, 50000 / gear);
         out[268 + gear] = uint8_t(gear);
         out[124 + 16 + gear] = uint8_t(gear - 1); // the first direction, on to the place before
     }
@@ -115,7 +162,7 @@ inline TdBytes makeCar(int gears, bool needles) {
     return out;
 }
 
-/** The program's image and where its data starts, at `segment`: roads of a few stretches, and the rest of its tables. */
+/** The program's image, its data at `segment`, from 8: roads of a few stretches, and the rest of its tables. */
 inline DosProgram makeProgramImage(uint16_t segment = 0x40) {
     constexpr size_t kLetters = 93;
     TdBytes data(0x31, 1);
@@ -146,12 +193,42 @@ inline DosProgram makeProgramImage(uint16_t segment = 0x40) {
     const size_t randoms = data.size();
     for (int i = 0; i < 256; ++i)
         data.push_back(uint8_t(i * 7));
+    // A pair for each mark on the cliff; then the cracks, how many come at
+    // each moment and where each moment's points are listed.
+    const size_t marks = data.size();
+    for (int i = 0; i < 16; ++i)
+        addBytes(data, {uint8_t(i % 8), uint8_t(i * 2)});
+    const size_t cracks = data.size();
+    addBytes(data, {2, 1, 0, 1, 1, 1, 1});
+    const size_t cracksAt = data.size();
+    addBytes(data, {80, 60, 90, 50, 70, 100, 20, 30, 40, 50});
+    const size_t lists = data.size();
+    for (size_t i = 0; i < testdrive::Program::kCracks; ++i)
+        addWord(data, i == 0 ? cracksAt : cracksAt + 6);
+    const size_t gas = data.size();
+    addBytes(data, {'G', 'A', 'S', 0});
+    const size_t dealer = data.size();
+    addBytes(data, {'C', 'A', 'R', 'S', 0});
     data.resize((data.size() + 15) / 16 * 16);
 
     DosProgram program;
-    // The code that takes a random number: its table's place is the last word.
+    // The code that takes a random number, a mark, the cracks and the two
+    // texts, with where each one's table is.
     program.image = {0xff, 0x0e, 0, 0, 0x8b, 0x36, 0, 0, 0x81, 0xe6, 0xff, 0, 0x8a, 0x84};
     addWord(program.image, randoms);
+    addBytes(program.image, {0x83, 0xe3, 0x1e, 0x8b, 0x87});
+    addWord(program.image, marks);
+    addBytes(program.image, {0x3c, 6, 0x73, 0x8a, 0x97});
+    addWord(program.image, cracks);
+    addBytes(program.image, {0x32, 0xf6, 0xd1, 0xe3, 0x8b, 0x9f});
+    addWord(program.image, lists);
+    addBytes(program.image, {0xbe, 0, 0});
+    for (const size_t text : {gas, dealer}) {
+        addBytes(program.image,
+                 {0xb8, 0, 0, 0x50, 0xb8, 3, 0, 0x50, 0xe8, 0, 0, 0x83, 0xc4, 4, 0xb8, 0x50, 0, 0x50, 0xb8});
+        addWord(program.image, text);
+        addBytes(program.image, {0x50, 0xe8});
+    }
     program.image.resize(size_t(segment) * 16, 0x90);
     program.relocations = {{0, 0x20}};
     program.entry = {0, 0x10};
@@ -176,9 +253,17 @@ inline void makeTestDrive(const std::filesystem::path &dir) {
     write("TDEGA.EXE", writePackedDosProgram(makeProgramImage(), 0x20));
     write("TDSND.SND", makeTunes());
     writeText("CARS.TXT", "alpha\r\nbeta\r\n\x1a");
-    for (const char *name : {"ACCOLADE.PES", "SLOGO.PES", "LLOGO.PES", "TESTDRV.PES", "GAS.PES", "XROADA.PES",
-                             "XROADB.PES", "XROADC.PES", "ALPHA.PES", "ALPHASB.PES", "BETA.PES", "BETASB.PES"})
+    for (const char *name :
+         {"ACCOLADE.PES", "SLOGO.PES", "LLOGO.PES", "TESTDRV.PES", "GAS.PES", "ALPHASB.PES", "BETASB.PES"})
         write(name, makePictures());
+    write("XROADA.PES", makePictures(roadShapes()));
+    write("XROADB.PES", makePictures(trafficShapes({"rig", "rx7", "vnf", "sed"}, {"rg", "rx", "vf", "sd"})));
+    std::vector<std::string> away =
+        trafficShapes({"trk", "x7r", "vnr", "sdr", "cop", "cpr", "clr"}, {"tk", "x7", "vr", "sr", "cp", "cr", "cl"});
+    away.insert(away.end(), {"copb", "copm"});
+    write("XROADC.PES", makePictures(away));
+    write("ALPHA.PES", makePictures(carShapes(true)));
+    write("BETA.PES", makePictures(carShapes(false)));
     write("ALPHA.BIN", makeCar(5, true));
     write("BETA.BIN", makeCar(4, false));
     for (const char *name : {"ALPHA.SS", "BETA.SS"})

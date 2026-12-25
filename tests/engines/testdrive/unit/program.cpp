@@ -21,7 +21,7 @@ namespace {
 
 void testTables() {
     // Wherever its data is, packed or not.
-    for (const uint16_t segment : {uint16_t(1), uint16_t(0x40), uint16_t(0x1234)})
+    for (const uint16_t segment : {uint16_t(8), uint16_t(0x40), uint16_t(0x1234)})
         for (const bool packed : {false, true}) {
             DosProgram image = test::makeProgramImage(segment);
             image.relocations.clear();
@@ -38,6 +38,13 @@ void testTables() {
             CHECK(program.noteDivisors.size() == 82 && program.noteDivisors[0] == 0);
             CHECK(program.noteDivisors[1] == 61000 && program.noteDivisors[81] == 600);
             CHECK(program.randoms[1] == 7 && program.randoms[255] == uint8_t(255 * 7));
+            CHECK(program.cliffMarks[5].kind == 5 && program.cliffMarks[15].up == 30);
+            // The first cracks go out from a middle, and across is in twos.
+            CHECK(program.cracks[0].size() == 2 && program.cracks[0][1].from == Point(160, 60));
+            CHECK(program.cracks[0][0].to == Point(180, 50) && program.cracks[0][1].to == Point(140, 100));
+            CHECK(program.cracks[2].empty() && program.cracks[6].size() == 1);
+            CHECK(program.cracks[6][0].from == Point(40, 30) && program.cracks[6][0].to == Point(80, 50));
+            CHECK(program.toGasStation == "GAS" && program.toDealership == "CARS");
         }
 }
 
@@ -69,6 +76,12 @@ void testMissing() {
     CHECK(spoilt(start({uint8_t(61000 & 0xff), uint8_t(61000 >> 8)}) + 1, 0) == noOthers);
     CHECK(spoilt(start({0x81, 0xe6, 0xff}), 0x82) == noOthers);
     CHECK(spoilt(start({0x8b, 0x36, 0, 0}) + 2, 1) == noOthers); // another word than is counted down
+    const std::string nothingAlong = "what's drawn along the road isn't in the program";
+    CHECK(spoilt(start({0x83, 0xe3, 0x1e}), 0x84) == nothingAlong);
+    CHECK(spoilt(start({0x83, 0xe3, 0x1e}) + 6, 0xff) == nothingAlong); // a table past the data's end
+    CHECK(spoilt(start({0x32, 0xf6, 0xd1}), 0x33) == nothingAlong);
+    CHECK(spoilt(start({2, 1, 0, 1, 1, 1, 1}) + 6, 255) == nothingAlong); // more cracks than there's room for
+    CHECK(spoilt(start({'C', 'A', 'R', 'S', 0}), 0x80) == nothingAlong);  // no letter
     Program program;
     CHECK(readProgram({}, program).message == "not a DOS program");
 }

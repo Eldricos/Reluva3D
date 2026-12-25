@@ -168,28 +168,101 @@ bool findNotes(Bytes data, Program &out) {
     return false;
 }
 
-// The driving's random numbers look like nothing else, so they're found by
-// the code that reads them (0x8bb0): it counts a word down, keeps the low
-// byte of that, and takes the number there from a table.
+// Some tables look like nothing else, so they're found by the code that
+// reads them, in which kAny is a byte that could be anything.
+constexpr int kAny = -1;
+
+// The next code in `image` like that, and what's after it is left there; empty if there's none.
+Bytes nextCode(Bytes &image, std::span<const int> like) {
+    for (; image.size() >= like.size(); image = image.subspan(1)) {
+        const Bytes code = image.first(like.size());
+        if (std::ranges::equal(code, like, [](uint8_t byte, int as) { return as == kAny || byte == as; })) {
+            image = image.subspan(like.size());
+            return code;
+        }
+    }
+    return {};
+}
+
+// The driving's random numbers (0x8bb0): it counts a word down, keeps the
+// low byte of that, and takes the number there from a table.
 bool findRandoms(Bytes image, Bytes data, Program &out) {
-    constexpr int kAny = -1;
     constexpr std::array kCode = {0xff, 0x0e, kAny, kAny, 0x8b, 0x36, kAny, kAny,
                                   0x81, 0xe6, 0xff, 0x00, 0x8a, 0x84, kAny, kAny};
     constexpr size_t kPlace = 2;
     constexpr size_t kPlaceAgain = 6;
     constexpr size_t kTable = 14;
-    for (size_t at = 0; at + kCode.size() <= image.size(); ++at) {
-        const Bytes code = image.subspan(at, kCode.size());
-        if (!std::ranges::equal(code, kCode, [](uint8_t byte, int like) { return like == kAny || byte == like; }) ||
-            readLE16(&code[kPlace]) != readLE16(&code[kPlaceAgain]))
-            continue;
+    for (Bytes code = nextCode(image, kCode); !code.empty(); code = nextCode(image, kCode)) {
         const size_t table = readLE16(&code[kTable]);
-        if (table + out.randoms.size() > data.size())
+        if (readLE16(&code[kPlace]) != readLE16(&code[kPlaceAgain]) || table + out.randoms.size() > data.size())
             continue;
         std::copy_n(&data[table], out.randoms.size(), out.randoms.begin());
         return true;
     }
     return false;
+}
+
+// By 0x29fc: it takes one of 16 pairs of bytes, and goes on if the first is below 6.
+bool findCliffMarks(Bytes image, Bytes data, Program &out) {
+    constexpr std::array kCode = {0x83, 0xe3, 0x1e, 0x8b, 0x87, kAny, kAny, 0x3c, CliffMark::kKinds, 0x73};
+    constexpr size_t kTable = 5;
+    const Bytes code = nextCode(image, kCode);
+    if (code.empty() || readLE16(&code[kTable]) + out.cliffMarks.size() * 2 > data.size())
+        return false;
+    const Bytes table = data.subspan(readLE16(&code[kTable]));
+    for (size_t i = 0; i < out.cliffMarks.size(); ++i)
+        out.cliffMarks[i] = {table[i * 2], table[i * 2 + 1]};
+    return true;
+}
+
+// By 0x3991: how many lines there are at each moment, and a list of where
+// each list of points is. A point is a byte across, in twos, and a byte
+// down. The first list is a middle and what its lines go out to (0x3942),
+// and the others two points to a line.
+bool findCracks(Bytes image, Bytes data, Program &out) {
+    constexpr std::array kCode = {0x8a, 0x97, kAny, kAny, 0x32, 0xf6, 0xd1, 0xe3, 0x8b, 0x9f, kAny, kAny, 0xbe, 0, 0};
+    constexpr size_t kCounts = 2;
+    constexpr size_t kLists = 10;
+    const Bytes code = nextCode(image, kCode);
+    if (code.empty())
+        return false;
+    const size_t counts = readLE16(&code[kCounts]);
+    const size_t lists = readLE16(&code[kLists]);
+    if (counts + Program::kCracks > data.size() || lists + Program::kCracks * 2 > data.size())
+        return false;
+    for (size_t i = 0; i < Program::kCracks; ++i) {
+        const size_t list = readLE16(&data[lists + i * 2]);
+        const size_t points = i == 0 ? data[counts] + 1U : data[counts + i] * 2U;
+        if (list + points * 2 > data.size())
+            return false;
+        const auto point = [&](size_t n) { return Point(data[list + n * 2] * 2, data[list + n * 2 + 1]); };
+        out.cracks[i].clear();
+        for (size_t line = 0; line < data[counts + i]; ++line)
+            out.cracks[i].push_back(i == 0 ? Line{point(0), point(line + 1)}
+                                           : Line{point(line * 2), point(line * 2 + 1)});
+    }
+    return true;
+}
+
+// By 0x34d9 and 0x34fd: each is put in the middle of a row of the road's
+// picture, in colour 3 on 0.
+bool findArrivals(Bytes image, Bytes data, Program &out) {
+    constexpr std::array kCode = {0xb8, 0, 0,    0x50, 0xb8, 3,    0,    0x50, 0xe8, kAny, kAny, 0x83,
+                                  0xc4, 4, 0xb8, 0x50, 0,    0x50, 0xb8, kAny, kAny, 0x50, 0xe8};
+    constexpr size_t kText = 19;
+    constexpr size_t kLongest = 40; // the screen's width
+    for (std::string *text : {&out.toGasStation, &out.toDealership}) {
+        const Bytes code = nextCode(image, kCode);
+        if (code.empty() || readLE16(&code[kText]) >= data.size())
+            return false;
+        const Bytes start = data.subspan(readLE16(&code[kText]));
+        const auto end = std::ranges::find(start, 0);
+        if (end == start.end() || end - start.begin() > ptrdiff_t(kLongest) ||
+            std::any_of(start.begin(), end, [&](uint8_t letter) { return letter >= out.letters.size(); }))
+            return false;
+        text->assign(start.begin(), end);
+    }
+    return true;
 }
 
 } // namespace
@@ -205,6 +278,9 @@ Error readProgram(std::span<const uint8_t> file, Program &out) {
     if (!findLetters(data, out) || !findPalette(data, out) || !findNotes(data, out) ||
         !findRandoms(program.image, data, out))
         return Error::fail("the letters, colours, notes or random numbers aren't in the program");
+    if (!findCliffMarks(program.image, data, out) || !findCracks(program.image, data, out) ||
+        !findArrivals(program.image, data, out))
+        return Error::fail("what's drawn along the road isn't in the program");
     return Error::success();
 }
 

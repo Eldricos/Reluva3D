@@ -55,6 +55,8 @@ void testPictures() {
         CHECK(shapes[3].pixels == TdBytes(8, 8));
     }
     CHECK(findShape(shapes, "0m") == &shapes[1] && !findShape(shapes, "five"));
+    // A name ends at a 0, whatever's after it.
+    CHECK(!readPictures(test::makePictures({std::string("7\0rr", 4)}), shapes) && shapes[0].name == "7");
 }
 
 void testPicturesDamaged() {
@@ -107,7 +109,7 @@ void testCar() {
     CHECK(car.gears == 5 && car.redLine == 8000 && car.grip == 5000 && car.slide == 20);
     CHECK(car.steeringMark == Point(128, 200));
     CHECK(car.ratios[0] == 0 && car.ratios[1] == 50000 && car.ratios[5] == 10000 && car.ratios[6] == 0);
-    CHECK(car.leverInGear[2] == Point(272, 160) && car.gearAt[3] == 3 && car.gearAt[6] == 0);
+    CHECK(car.leverInGear[2] == Point(288, 160) && car.gearAt[3] == 3 && car.gearAt[6] == 0);
     CHECK(car.leverMoves[0][4] == 0 && car.leverMoves[1][4] == 3);
     CHECK(car.torque[0] == 100 && car.torque[79] == 100);
     CHECK(car.hasNeedles && car.speedometer.pivot == Point(80, 150) && car.tachometer.pivot == Point(170, 151));
