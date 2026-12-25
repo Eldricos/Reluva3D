@@ -1,6 +1,6 @@
 # Star Wars Battlefront: scripts (`scr_`)
 
-> **Status:** partial · **Code:** none yet · **Checked on:** English 1.0, all 151 scripts · **Confidence:** confirmed unless marked
+> **Status:** decoded · **Code:** `src/engines/zero/script/host.cpp`, `third_party/lua/` · **Checked on:** English 1.0, all 151 scripts · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -15,8 +15,8 @@ A script is a chunk of a [`ucfb` file](ucfb.md):
 | Chunk | Holds |
 |---|---|
 | `NAME` | Its name, ending in 0 |
-| `INFO` | Not worked out |
-| `BODY` | A compiled Lua chunk |
+| `INFO` | One byte, 1 in all 151; what it says isn't known |
+| `BODY` | A compiled Lua chunk, then a 0 |
 
 ### The bytecode's header
 
@@ -38,9 +38,27 @@ The program names the functions it gives scripts: 452 start with
 `ScriptCB_`, the menus' among them (`ScriptCB_AddIFScreen`), and the
 missions' have plain names (`AddUnitClass`, `SetReinforcementCount`).
 
+- **Running one:** `ScriptCB_DoFile` finds a script by its name's hash,
+  runs it, and clears up what the scripts no longer use (0x42ec30). The
+  menus' first is `shell_interface`.
+- **Lists of over 37 items** are built 37 at a time, where Lua's own
+  compiler does 64: Lua divides its `MAXSTACK` by 4 for it, so that was 150
+  or 151 here. The program multiplies by 37 for each part of one
+  (0x59d6f0). With 64, the credits lose most of their lines.
+- **True and false:** Lua 4 has neither. A script's yes is anything but
+  `nil`, and the program gives 1 or `nil`.
+- **An error** ends what the program called, and the game goes on. Some
+  scripts have errors of their own: with the mouse just over *Back*, an
+  arrow key looks for that button in a list it isn't in.
+
 ## In Reluva
 
-Not read yet: [phase 6](../PLAN.md#phases).
+`ScriptHost` runs them in Lua 4.0.1 itself, in `third_party/lua/`, set to
+floats and that `MAXSTACK`, and changed to read a 32-bit system's bytecode
+on a 64-bit one. It gives them the program's functions
+([interface.md](../systems/interface.md)), keeps what went wrong and logs
+it. Only a script's own maths and texts are there from Lua's library:
+nothing that reaches files.
 
 ## Sources and checks
 
@@ -48,9 +66,10 @@ Not read yet: [phase 6](../PLAN.md#phases).
   `Battlefront.exe`, which name Lua 4.0.1. The header's fields are Lua
   4.0's *(published)*.
 - **How it was checked:** every script's first 24 bytes compared; the
-  test number read as a float.
+  test number read as a float; every script read by Lua, and those of the
+  menus run ([TESTING.md](../TESTING.md)).
 
 ## Open questions
 
-- What `INFO` holds.
-- Whether the program changed Lua beyond its numbers.
+- What `INFO`'s byte says.
+- Whether the program changed Lua beyond its numbers and `MAXSTACK`.

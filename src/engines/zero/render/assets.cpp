@@ -242,7 +242,7 @@ const DrawnModel *Assets::farModel(const std::string &name, size_t file) {
 }
 
 void Assets::draw(const DrawnModel &model, const gfx::Mat4 &place, const std::vector<gfx::Mat4> &pose,
-                  const Light &light, Pass pass) {
+                  const Light &light, Pass pass, const std::array<float, 4> &tint) {
     for (size_t i = 0; i < model.parts.size(); ++i) {
         const DrawnModel::Part &part = model.parts[i];
         const ModelSegment &segment = model.model.segments[i];
@@ -252,6 +252,7 @@ void Assets::draw(const DrawnModel &model, const gfx::Mat4 &place, const std::ve
         call.mesh = part.mesh;
         call.indexCount = part.count;
         call.texture = part.texture;
+        call.color = tint;
         call.model =
             part.bone >= 0 && size_t(part.bone) < pose.size() ? gfx::multiply(place, pose[size_t(part.bone)]) : place;
         gfx::Shading shading = shadingOf(segment, part, light);
@@ -260,7 +261,7 @@ void Assets::draw(const DrawnModel &model, const gfx::Mat4 &place, const std::ve
             call.state.src = gfx::Blend::kSrcAlpha;
             call.state.dst = gfx::Blend::kOne;
             shading.fogColor = {};
-        } else if (seenThrough(segment) || light.fadeFar > 0) {
+        } else if (seenThrough(segment) || light.fadeFar > 0 || tint[3] < 1) {
             call.state.src = gfx::Blend::kSrcAlpha;
             call.state.dst = gfx::Blend::kOneMinusSrcAlpha;
         }

@@ -1,3 +1,6 @@
 # The record of zero.engine (tests/engines/zero/engine.cpp).
 # Written by `reluva-tests zero.engine --update`; review its diff before committing.
 detect.games: 0
+menu.log: main; accept nil; accept play; accept more; other; back; main; 
+menu.objects: 5
+menu.problems: 0

@@ -77,7 +77,7 @@ what the nested levels hold:
 | `wrld`, `tern`, `sky_`, `bnd_`, `prp_` | 21, 21, 21, 18, 16 | A map's [objects](worlds.md), [terrain](terrain.md), sky, bounds and foliage *(inferred)* |
 | `PATH`, `plan` | 21, 21 | A map's paths, and the hubs and connections the computer's soldiers go by *(inferred)* |
 | `Locl`, `font` | 6, 5 | [Text by language, and fonts](texts.md) |
-| `load`, `mcfg` | 1, 1 | The loading screen's settings, and the menus' *(inferred)* |
+| `load`, `mcfg` | 1, 1 | [The loading screen's settings](../systems/loading.md), and [the films'](movies.md#what-plays-mcfg) |
 
 ## In Reluva
 

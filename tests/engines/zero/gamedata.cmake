@@ -18,6 +18,8 @@
 #   open     every texture, font, text, model, animation, sky and map opened,
 #            and what they name that isn't there listed (open)
 #   scripts  every compiled script read (scripts)
+#   menus    the menus walked by their own scripts, a way at a time, to the
+#            maps they end at, and by chance (menus)
 #   import   the game imported from its three CDs (import, from the folder
 #            RELUVA_SWBF_CDS names, which holds their images or a folder for
 #            each), every file compared with the installed game's
@@ -56,6 +58,26 @@ elseif(STEP STREQUAL "open")
     record_run(open "opened|placed" zero open "${game_dir}")
 elseif(STEP STREQUAL "scripts")
     record_run(scripts "scripts" zero scripts "${game_dir}")
+elseif(STEP STREQUAL "menus")
+    # A player is made first, whose folder the other ways start from.
+    set(player "${OUTPUT}/menus/player")
+    file(REMOVE_RECURSE "${OUTPUT}/menus")
+    file(MAKE_DIRECTORY "${player}")
+    record_run(player "ifs_|to play" zero menus "${game_dir}" "${player}"
+        ~ifs_login 1 448,408 1 back back back back back back back back =Zoe enter 3 304,289 ~ifs_main 1 ?)
+    function(walk name)
+        file(COPY "${player}/" DESTINATION "${OUTPUT}/menus/${name}")
+        record_run(${name} "ifs_|to play" zero menus "${game_dir}" "${OUTPUT}/menus/${name}"
+            ~ifs_login 1 "!ifs_login_StartLoadProfile(ifs_login_listbox_contents[1].showstr, nil)" ~ifs_main 1 ${ARGN})
+        set(record "${record}" PARENT_SCOPE)
+    endfunction()
+    walk(action 293,367 4 131,353 3 122,152 122,152 1 105,300 1 400,585 3 enter 2)
+    walk(campaign 293,367 4 164,254 4 764,585 4 764,585 4 737,585 4)
+    walk(conquest 293,367 4 151,320 ~ifs_meta_opts 1 673,600 6 348,117 2 686,585 3 enter 4 enter 5 enter 6 enter 6)
+    walk(options 267,414 4 313,251 1 esc 1 313,284 1 esc 1 293,317 1 esc 1 326,350 1 esc 1 ?)
+    walk(others 289,392 4 278,303 4 ?)
+    # (Some seeds find errors that are the scripts' own: these don't.)
+    walk(chance *11)
 elseif(STEP STREQUAL "import")
     set(cds "$ENV{${GAME_ENV}_CDS}")
     if(cds STREQUAL "")

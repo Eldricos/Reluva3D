@@ -1,6 +1,6 @@
 # Star Wars Battlefront: sounds (`Sound/`)
 
-> **Status:** partial · **Code:** none yet · **Checked on:** English 1.0, `common.bnk`'s header and the start of `hot.lvl`'s · **Confidence:** inferred unless marked
+> **Status:** partial · **Code:** `src/engines/zero/formats/packs.cpp`, `src/engines/zero/media/sound_player.cpp` · **Checked on:** English 1.0, `common.bnk`, `shell.lvl`'s sounds and the start of `hot.lvl`'s · **Confidence:** inferred unless marked
 
 ## Overview
 
@@ -45,20 +45,44 @@ A stream's `Info`: `Name`, `Format` (5), `NumChannels`,
 `ChannelInterleave` (4), `NumSegments`, `Size`, `NumSubstreams`,
 `SubstreamInterleave`, then `SegmentInfo` and a `Sample` for each segment,
 as a bank's. For two channels the
-sizes are about 1.125 bytes a sample, as IMA ADPCM's would be in blocks of
-36 bytes for 64 samples a channel.
+sizes are about 1.125 bytes a sample: IMA ADPCM, in blocks of 36 bytes a
+channel for 64 samples. A block starts with 4 bytes for each channel (its
+first sample, and the step's place in the table), then has 32 for each, 4
+at a time in turn.
+
+### What plays (`snd_`)
+
+`snd_` chunks, laid out as [settings](worlds.md#settings-sky_-prp_-bnd_), say
+what a name plays. The ones the menus use:
+
+| Setting | Is |
+|---|---|
+| `SoundProperties` | A sound: one of its `SampleList` |
+| `SoundStreamProperties` | A piece of a `Stream`, from its `SegmentList` |
+| `SoundLayered` | Several at once |
+
+Each has a `Name`, and may have `Inherit` (another to start from), `Gain`,
+`Pitch`, how far each may stray by chance (`GainDev`, `PitchDev`), `Pan`,
+`Looping` and `Bus`. A `Bus` has a gain and a parent, up to the last one.
+The player's volumes are those of the buses `music`; `soundfx`, `ambience`
+and `shellfx`; `voiceover`; and the last one for all of it (0x56aed0)
+*(confirmed)*.
 
 ## In Reluva
 
-`UcfbReader` reads the chunks ([ucfb.md](ucfb.md)). The fields aren't read
-yet: [phase 7](../PLAN.md#phases).
+`findPacks` lists what a file has, and `SoundPlayer` plays it by the
+scripts' names. So far it's only the menus' and the loading screen's
+sounds; the rest is [phase 7](../PLAN.md#phases).
 
 ## Sources and checks
 
 - **Where the facts come from:** the files. The fields' names are words
   whose hash is the tag.
 - **How it was checked:** the chunks, in every file; every sample's size in the bank; a stream's
-  first few segments by eye. No sound has been decoded.
+  first few segments by eye. Of the menus' streams 27 and of
+  the bank 57 sounds were decoded and each sample compared with the next:
+  they follow closely (0.94 on the whole, where noise would give 0).
+  Nobody has compared them by ear.
 
 ## Open questions
 

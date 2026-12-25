@@ -5,7 +5,10 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## By choice
 
-None yet.
+- **Profiles and saved games are Reluva's own text files**, and it doesn't
+  read the original's.
+- **An online account's password isn't kept.**
+- **The resolutions offered are six fixed ones**, not the video card's.
 
 ## Bugs fixed
 
@@ -13,8 +16,12 @@ None yet.
 
 ## Not yet as the original
 
-- **The game isn't played yet.** The engine shows an empty screen. What comes when is in
-  [PLAN.md](PLAN.md#phases).
+- **Maps can't be played yet.** After the loading screen it's back to the
+  menus, with a note. What comes when is in [PLAN.md](PLAN.md#phases).
+- **Playing with others** isn't there: its menus open, find nobody, and say
+  so when a game is started or joined.
+- **The options of the picture, controls and game are kept but change
+  nothing**, until there's a map to play. Those of the sound do.
 - **The data viewer's maps lack a few things the game draws:** the scene
   mirrored in water and bent below it (the game's own plainest water is
   drawn instead), Kamino's waves and foam (its sea is flat), bumps on the ground, decals, the two

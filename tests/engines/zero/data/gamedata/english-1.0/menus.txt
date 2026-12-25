@@ -1,0 +1,7 @@
+player: fbbdb09c89db5553 | ?: ifs_
+action: e214b0f0e029c0eb | to play: BES2a
+campaign: 8dac7112a08bf717 | to play: nab1c_h
+conquest: 0c5d81b3a5d12f41 | to play: BES1A
+options: 633ff5228eef9ae0 | ?: ifs_
+others: e2c0579b57daccb4 | ?: ifs_
+chance: 2637b505ba042699 | *11: ifs_

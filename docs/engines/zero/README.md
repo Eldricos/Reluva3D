@@ -9,7 +9,7 @@ Engine id `zero`, in `src/engines/zero/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| [Star Wars Battlefront](games/swbf/README.md) | `swbf` | LucasArts, 2004 | Windows | English 1.0 | Recognised and imported from its CDs, its files shown in the data viewer; not played yet |
+| [Star Wars Battlefront](games/swbf/README.md) | `swbf` | LucasArts, 2004 | Windows | English 1.0 | Its menus run, from the logos to a map's loading screen; its maps aren't played yet |
 
 Star Wars Battlefront II (2005) is said to use the engine too
 *(published)*. No copy has been checked.
@@ -18,7 +18,8 @@ Star Wars Battlefront II (2005) is said to use the engine too
 
 It recognises Star Wars Battlefront, imports it from its three CDs and
 checks its files. The data viewer shows its pictures, texts, models,
-animations and maps. Started, it shows an empty screen. The plan is in [games/swbf/PLAN.md](games/swbf/PLAN.md).
+animations and maps. Started, it runs the game's menus by their own
+scripts, up to a map's loading screen. The plan is in [games/swbf/PLAN.md](games/swbf/PLAN.md).
 
 ## Using it
 
@@ -40,9 +41,12 @@ moves up to this folder once another game is found to share it.
 | Path | What |
 |---|---|
 | `zero.cpp` | The `MetaEngine` (what the launcher asks) and the `Engine` |
-| `swbf/` | Star Wars Battlefront: recognising, importing and checking it, and its files' sizes and MD5s |
+| `swbf/` | Star Wars Battlefront: recognising, importing and checking it, its files' sizes and MD5s; its menus' functions (`shell*`), profiles and loading screen |
 | `metadata/` | What the launcher says of each game |
 | `formats/` | The `ucfb` container, what's in it, and a catalog of it all |
+| `script/` | Runs the game's Lua scripts |
+| `interface/` | The menus' objects and screens, and drawing them |
+| `media/` | Sounds and films by the scripts' names |
 | `render/` | Textures and models uploaded and drawn, and a whole map |
 | `pages/` | The data viewer's pages |
 | `tools/` | `reluva-tool zero` commands (`reluva-tool help zero` lists them) |

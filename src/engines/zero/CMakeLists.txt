@@ -20,12 +20,28 @@ reluva_add_engine(zero
         formats/textures.cpp
         formats/ucfb.cpp
         formats/worlds.cpp
+        interface/functions.cpp
+        interface/objects.cpp
+        interface/painter.cpp
+        interface/screens.cpp
+        media/film_player.cpp
+        media/sound_player.cpp
         render/assets.cpp
         render/map_scene.cpp
         render/plant_patch.cpp
         script/host.cpp
         swbf/detection.cpp
         swbf/files.cpp
+        swbf/loading.cpp
+        swbf/profile.cpp
+        swbf/shell.cpp
+        swbf/shell_controls.cpp
+        swbf/shell_media.cpp
+        swbf/shell_missions.cpp
+        swbf/shell_network.cpp
+        swbf/shell_options.cpp
+        swbf/shell_saves.cpp
+        swbf/shell_text.cpp
         zero.cpp)
 target_link_libraries(reluva_engine_zero PRIVATE reluva_lua)
 
@@ -36,6 +52,7 @@ reluva_add_engine_tools(zero
         tools/chunks.cpp
         tools/files.cpp
         tools/media.cpp
+        tools/menus.cpp
         tools/scripts.cpp)
 
 # Its data viewer, in reluva-viewer.
@@ -56,16 +73,19 @@ reluva_add_engine_tests(zero
         ${tests}/unit/catalog.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/import.cpp
+        ${tests}/unit/interface.cpp
         ${tests}/unit/maps.cpp
         ${tests}/unit/models.cpp
         ${tests}/unit/names.cpp
+        ${tests}/unit/packs.cpp
         ${tests}/unit/script.cpp
+        ${tests}/unit/shell.cpp
         ${tests}/unit/textures.cpp
         ${tests}/unit/ucfb.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.catalog unit.detection unit.import unit.maps unit.models unit.names
-        unit.script unit.textures unit.ucfb engine)
+        unit.catalog unit.detection unit.import unit.interface unit.maps unit.models unit.names unit.packs
+        unit.script unit.shell unit.textures unit.ucfb engine)
 
 # Its test with the game's own files (tests/engines/zero/gamedata.cmake):
 # RELUVA_SWBF=<the game's folder> ctest -L gamedata. See docs/DEVELOPMENT.md
@@ -74,4 +94,4 @@ reluva_add_gamedata_test(zero
     GAME swbf
     ENV RELUVA_SWBF
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files open scripts import)
+    STEPS release files open scripts menus import)

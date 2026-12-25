@@ -1,14 +1,18 @@
 # Star Wars Battlefront: unconfirmed items
 
 What Reluva does that hasn't been checked against the running original.
-The game isn't played yet, so these are what its pages and the data viewer
-take for granted.
+No picture of the original has been compared with Reluva's yet.
 
 ## Read from the code, not seen running
 
 - **How maps are lit, fogged and faded** ([drawing.md](systems/drawing.md)),
   from the shaders and the program. A picture of the original beside
   Reluva's, from the same place, would settle most of it.
+- **How the menus look and move** ([interface.md](systems/interface.md)):
+  above all words cut at the screen's edge, such as *Back* a little at the
+  left and *Launch* by half in Galactic Conquest, which follow from the
+  scripts' own numbers.
+- **The loading screen** ([loading.md](systems/loading.md)).
 
 ## Seen running, not traced in the code
 
@@ -17,8 +21,10 @@ None yet.
 ## Inferred
 
 - **The bank's samples are 16-bit PCM** and **the streams IMA ADPCM**,
-  from their sizes ([sounds.md](formats/sounds.md)). Decoding and hearing
-  them would settle both.
+  from their sizes and from how smoothly they decode
+  ([sounds.md](formats/sounds.md)). Hearing them would settle both.
+- **Enter is typed as a new line** in the menus
+  ([interface.md](systems/interface.md#keys)).
 - **43 of the properties' names are fitted**, not documented, and the
   misspelt and marked-out ones are taken to do nothing
   ([classes.md](formats/classes.md#the-properties-names)). The program's
@@ -43,6 +49,8 @@ None yet.
 
 - **Animations play at 30 frames a second** in the data viewer.
 - **How sharp the sun's glint on water is.**
+- **How a text's glow in the menus is drawn.**
+- **The menus' models turn as at 30 frames a second.**
 
 ## Settled
 

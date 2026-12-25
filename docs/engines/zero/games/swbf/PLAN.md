@@ -109,9 +109,9 @@ SecuROM's `CmdLineExt` library inside.
 | Need | There now | To add |
 |---|---|---|
 | CD import | ISO 9660, InstallShield 7, three discs in one plan | Nothing |
-| Films | Bink | Reading them out of `shell.mvs` |
+| Films | Bink, and reading them out of `shell.mvs` | Nothing |
 | 3D drawing | `gfx3d.h`: textures, blending, stencil, lights, fixed draw states, and draws of several textures with light and fog of their own | The kinds of shading not drawn yet ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md)) |
-| Scripts | Nothing for Lua | Lua 4.0 with 32-bit float numbers |
+| Scripts | Lua 4.0.1, and the menus' functions | The missions' functions |
 | Network | `net.h`, `meeting.h`, `crypto.h` | A session protocol for 32 players |
 | World | Nothing shared | Terrain, collision, skeletal animation, AI, vehicles |
 
@@ -143,11 +143,11 @@ committed. `nab1` is the map to begin with: it has the fewest models.
    phase 8: a map as it starts has none. Gate: `nab1` flown through,
    compared with the original's picture; there's no picture of the
    original's yet.
-6. **Scripts and the menus** (next): Lua, then the functions the menu scripts
+6. **Scripts and the menus** (done): Lua, then the functions the menu scripts
    call; the films and the interface's sounds. Gate: from the logos
    through every menu to a map's loading screen, by the game's own
    scripts.
-7. **Sound:** banks, streams, sound properties, 3D sound, music and
+7. **Sound** (next): banks, streams, sound properties, 3D sound, music and
    voices. Gate: every sample and stream decodes.
 8. **A soldier on a map:** collision, moving, jumping, crouching, prone
    and rolling, the cameras, first-person models, weapons, shots,
@@ -192,6 +192,6 @@ committed. `nab1` is the map to begin with: it has the fewest models.
 | December 2026 | Reimplement the game natively, rather than host its program | Hosting would mean running or defeating the copy protection. It would also need Direct3D 9, which the emulator lacks. Scripts, classes, paths and effects are data, so a native engine has much to go on |
 | December 2026 | Read the program only as it lies in its file | See [the program](#the-program-and-its-copy-protection) |
 | December 2026 | Run the game's own scripts, with no menu or mission rule rewritten in C++ | They hold the original's rules |
-| December 2026 | Prefer Lua 4.0.1 itself, in `third_party/`, over an interpreter of our own; its licence is to be checked against the GPL first | The scripts are its bytecode, and the original interpreter gives the original's behaviour |
+| December 2026 | Prefer Lua 4.0.1 itself, in `third_party/`, over an interpreter of our own; its licence is to be checked against the GPL first (done: it's compatible) | The scripts are its bytecode, and the original interpreter gives the original's behaviour |
 | December 2026 | Write the shading anew for each of the 26 kinds, with the game's bytecode as the reference | The backend compiles its shaders beforehand |
 | December 2026 | Multiplayer is Reluva to Reluva | GameSpy's servers have closed, and the original's protocol isn't documented |

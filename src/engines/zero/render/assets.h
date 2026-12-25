@@ -7,6 +7,7 @@
 #include "engines/zero/formats/models.h"
 #include "graphics/gfx3d.h"
 
+#include <array>
 #include <map>
 #include <memory>
 #include <set>
@@ -72,9 +73,12 @@ public:
     DrawnModel *model(const std::string &name, size_t file);
     /** The model's copy for the distance, or without one, the model itself. */
     const DrawnModel *farModel(const std::string &name, size_t file);
-    /** Draws a model's parts that belong to `pass`, with its bones at `pose` (in its own space). */
+    /**
+     * Draws a model's parts that belong to `pass`, with its bones at `pose`
+     * (in its own space), its colours times `tint`.
+     */
     void draw(const DrawnModel &model, const gfx::Mat4 &place, const std::vector<gfx::Mat4> &pose, const Light &light,
-              Pass pass);
+              Pass pass, const std::array<float, 4> &tint = {1, 1, 1, 1});
     /** Draws a model behind everything drawn after it, with nothing of the light. */
     void drawSky(const DrawnModel &model, const gfx::Mat4 &place);
     /**

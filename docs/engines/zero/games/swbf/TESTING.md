@@ -12,17 +12,22 @@
 | `zero.unit.catalog` | What files hold, listed by kind and name, and which of two with one name is found |
 | `zero.unit.detection` | The engine is registered, and takes no empty folder for a game |
 | `zero.unit.import` | Import from copies and images of three made-up CDs, all at once or one by one, and from an install; what's missing; Verify Game Files |
+| `zero.unit.interface` | The menus' objects: a text's lines and place, orders, where the mouse is on a turned one, flashy texts; screens, popups and what's called of them |
 | `zero.unit.maps` | Settings, skies, classes, worlds, what grows, patches of grass and leaves, how water looks, and ground with its textures' shares, holes, water, heights and coarse copy |
 | `zero.unit.models` | Models that bend and that don't, skeletons, animations and their hash |
 | `zero.unit.names` | Each property name is there once and found by its hash, with its source |
+| `zero.unit.packs` | Banks and streams read and decoded, and a sound played by name |
+| `zero.unit.script` | What goes between Lua and the program, calls, errors |
+| `zero.unit.shell` | Profiles written and read, no password in them, saved files' names; the loading screen's settings and movement |
 | `zero.unit.textures` | A pixel of every format, cubes and volumes, texts, fonts |
 | `zero.unit.ucfb` | The container: chunks, nested levels, an animation's, broken files; hashes and tags |
 
 ### The basic engine test
 
 `zero.engine` (`tests/engines/zero/engine.cpp`), without the game's
-files: so far it only checks that an empty install isn't taken for a
-game, against its record (`data/engine-record.txt`).
+files: an empty install isn't taken for a game, and a script made there
+builds a menu and takes a player through it with the mouse, against its
+record (`data/engine-record.txt`).
 
 ### The game-files test
 
@@ -38,18 +43,30 @@ RELUVA_SWBF=<install> RELUVA_SWBF_CDS=<folder of the CDs> ctest --test-dir build
 | `release` | What the game is taken for |
 | `files` | Every data file is the original's, and every chunk reads: 141 files, 890,423 chunks |
 | `open` | Every texture, font, text, model, animation, sky and map opens; what they name that isn't there: 14 textures |
+| `scripts` | Lua reads all 151 scripts |
+| `menus` | The menus walked without a window: a player made; Instant Action, a campaign and Galactic Conquest up to the map they start; the options; multiplayer; and 400 clicks and keys by chance. No script may stop with an error |
 | `import` | The game imported from the CDs (`RELUVA_SWBF_CDS`: their images, or a folder each), every file compared with the install's |
 
 The records are in `tests/engines/zero/data/gamedata/english-1.0/`.
 
 ### What the automated checks don't cover
 
-Everything a player would see: there's nothing to play yet. And how the
-data viewer's pictures look, which has to be judged by eye.
+How anything looks and sounds: the menus, their films, the loading screen
+and the data viewer's pictures have to be judged by eye and ear.
 
 ## A playthrough by hand
 
-Not yet: there's nothing to play. The launcher's windows for importing the
+There are no maps to play yet. For the menus:
+
+1. Start it: the logos, the legal text, then the profiles over a film.
+2. *Create*, type a name, Enter, and choose a difficulty: the main menu.
+3. *Options*: change the sound's volumes and hear them change.
+4. *Singleplayer*, *Instant Action*: click a map twice, choose the time,
+   *Launch*, a side: the loading screen, some 13 seconds, with its sounds.
+5. Back in the menus there's a note, and *OK* closes it.
+6. Leave with *Exit to Windows*, start again: the profile is there.
+
+The launcher's windows for importing the
 game and checking its files haven't been tried by hand either.
 
 ## Last checked
@@ -58,3 +75,4 @@ game and checking its files haven't been tried by hand either.
 |---|---|---|---|
 | 24 December 2026 | English 1.0 | Linux | Import from the three CD images: 193 files, all byte for byte the install's |
 | 24 December 2026 | English 1.0 | Linux, on a virtual display (Xvfb, a software GPU) | The data viewer: every map, the fonts, English texts, and some of the textures, models and animations; `nab1` flown through |
+| 25 December 2026 | English 1.0 | Linux, on a virtual display (Xvfb, a software GPU), without hearing it | The menus from the logos to the loading screen for `bes2` and back, the game options, Galactic Conquest's maps |

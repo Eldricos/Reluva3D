@@ -75,6 +75,11 @@ extended. The facts themselves are on their pages, each with its source.
   and where those keep the numbers leads to what draws with them. The
   shaders were read as Direct3D's documented bytecode, with throwaway
   Python, and the numbers they work with followed back to the program.
+- **The menus** were worked out from the scripts, with a throwaway
+  disassembler of Lua 4's bytecode, and from the functions they call: the
+  program has a table of their names and code (0x6d4aa0). A missing or
+  wrong one shows as an error in a script, so the menus were then walked
+  by chance until none was left but the scripts' own.
 - **The CDs' cabinets** were compared with the install by the names and
   sizes in `data1.hdr`, then by importing the game from them and comparing
   every file. The two groups setup installs were told from its own by
@@ -93,6 +98,10 @@ extended. The facts themselves are on their pages, each with its source.
 | `reluva-tool zero check <file or folder>` | reads every chunk, and counts them by kind |
 | `reluva-tool zero properties <file or folder> [unnamed]` | lists the classes' properties, with their names, or those without one |
 | `reluva-tool zero open <folder>` | opens every texture, font, text, model, animation, sky and map, and lists what they name that isn't there |
+| `reluva-tool zero packs <file>` | lists a file's banks of sounds, streams and films |
+| `reluva-tool zero extract <file> <pack> <item> <out>` | writes one of them out as WAV or Bink |
+| `reluva-tool zero scripts <folder>` | reads every compiled script |
+| `reluva-tool zero menus <folder> <save folder> [step ...]` | walks the menus without a window: clicks, keys, waits, or many by chance to find errors (its usage lists the steps) |
 | `reluva-tool zero hash <name...>` | prints names' hashes |
 
 ## Working files not included

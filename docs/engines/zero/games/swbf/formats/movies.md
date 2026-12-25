@@ -1,6 +1,6 @@
 # Star Wars Battlefront: films (`shell.mvs`)
 
-> **Status:** partial · **Code:** none yet · **Checked on:** English 1.0, `shell.mvs` · **Confidence:** confirmed unless marked
+> **Status:** decoded · **Code:** `src/engines/zero/formats/packs.cpp`, `src/engines/zero/media/film_player.cpp` · **Checked on:** English 1.0, `shell.mvs` · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -26,17 +26,41 @@ The first film starts at 0x800. Each next one starts after the one
 before's length and padding, at a multiple of 0x800. The last one's
 padding isn't all in the file.
 
+### What plays (`mcfg`)
+
+The scripts play films by names that `mcfg` chunks give, laid out as
+[settings](worlds.md#settings-sky_-prp_-bnd_). Each is a
+`MovieProperties`:
+
+| Setting | Meaning |
+|---|---|
+| `Name` | What the scripts call it, hashed |
+| `Inherit` | Another, whose settings it starts from |
+| `Movie` | The file: `shell` |
+| `FadeInTime`, `FadeOutTime` | Seconds |
+| 0x4d5af670 | 1: the films go in order; otherwise it's one by chance |
+| `SegmentList` | Its `Segment`s: a film's hashed name, how likely it is, and -1 to play it over and over |
+
+## Behaviour
+
+`ScriptCB_PlayMovie` takes two names: the first plays once, such as the way
+from one menu to the next, and the second after it. While one starts, the
+one before fades out over its own `FadeOutTime` and the new one in over its
+`FadeInTime` (0x610720).
+
 ## In Reluva
 
-Not read yet: [phase 6](../PLAN.md#phases). Reluva's Bink decoder hasn't
-been tried on them.
+`FilmPlayer` plays them behind the menus, with Reluva's
+[Bink decoder](../../../../../common/video/bink.md), their sound through
+the bus the scripts name.
 
 ## Sources and checks
 
 - **Where the facts come from:** the file, and the films' own headers.
-- **How it was checked:** the 55 lengths and paddings followed from 0x800
+- **How it was checked:** the menus' and logos' films watched in Reluva; the 55 lengths and paddings followed from 0x800
   to the file's end: a Bink header at each, whose own size agrees.
 
 ## Open questions
 
-- The films' names, and what plays which.
+- The films' names: only their hashes are known.
+- What the setting 0x4d5af670 is called.

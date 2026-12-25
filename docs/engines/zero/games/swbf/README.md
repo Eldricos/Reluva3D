@@ -12,10 +12,12 @@ Game id `swbf`, on the [Zero engine](../../README.md). Its own code is in
 
 ## Where it stands
 
-It can't be played yet: started, it shows an empty screen. It's
-recognised, imported from its CDs, and its files checked. Its pictures,
-fonts, texts, models, animations and maps are read, and shown in the
-[data viewer](#the-data-viewer). The plan is in [PLAN.md](PLAN.md).
+Its maps can't be played yet. Started, it shows the logos and then the
+menus, run by the game's own scripts: profiles, options, both campaigns,
+Galactic Conquest and Instant Action, up to a map's loading screen. From
+there it goes back to the menus and says so. Playing with others isn't there
+yet either. It's imported from its CDs and its files checked, and they're
+shown in the [data viewer](#the-data-viewer). The plan is in [PLAN.md](PLAN.md).
 
 ## Using it
 
@@ -27,6 +29,12 @@ does the same. It takes 2.7 GB.
 
 *Verify Game Files* compares every data file with the original's. A copy
 that lacks any of them isn't added, and the launcher says which.
+
+### Profiles and saved games
+
+They're Reluva's own files, in the game's save folder: `<name>.profile`
+and `<name>.conquest`, both plain text. The original's aren't read. An
+online account's password is never kept.
 
 ### The data viewer
 
@@ -62,6 +70,8 @@ PageUp and PageDown go by 10, Home and End to the ends.
 | [formats/sounds.md](formats/sounds.md) | Sample banks and streams |
 | [formats/movies.md](formats/movies.md) | The films' file |
 | [systems/drawing.md](systems/drawing.md) | How a map is drawn: light, shading, near and far |
+| [systems/interface.md](systems/interface.md) | The menus: objects, texts, screens, keys, and what the scripts ask for |
+| [systems/loading.md](systems/loading.md) | The loading screen |
 | [systems/plants.md](systems/plants.md) | Grass, bushes and trees' crowns |
 | [PLAN.md](PLAN.md) | The plan, its phases and decisions |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
