@@ -71,9 +71,11 @@ them or from anyone else's.
    [checklist](../../launcher-integration.md#checklist), as
    [below](#launcher): [Game Controls, the joystick](systems/controls.md),
    Manual Pause, and developer settings.
-8. **Checked against the original** (next). The same run in Reluva and
-   DOSBox, from the same random seed; a whole game won by a person; the CGA
-   picture, if wanted.
+8. **Checked against the original** (under way). Done: [a whole game, won with
+   the same seed and the same keys in Reluva and
+   DOSBox](systems/building.md#sources-and-checks). Left: a whole game won
+   [by a person](TESTING.md#a-playthrough-by-hand), and the CGA picture, if
+   wanted.
 
 Each phase has unit tests on files made in code, steps in the basic engine
 test, and a step in the game-files test (`RELUVA_NOID`).

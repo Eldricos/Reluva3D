@@ -30,7 +30,7 @@ by Eli's Software Encyclopedia; neither has been seen here. The Commodore
 - **Game Controls** puts every key, and the joystick, on any key, mouse
   button or controller.
 - **Still to come** is what [PLAN.md](PLAN.md) has next: a whole game played
-  by a person, beside the original.
+  by a person. One played by a program matches the original's frame by frame.
 
 ## Using it
 

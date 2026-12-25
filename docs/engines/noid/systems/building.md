@@ -167,6 +167,16 @@ low on the screen for up to 10 seconds, and then the title.
     of them, with a digit half drawn.
   - The access code and the roof's keys were read from DOSBox's memory while
     it ran, by [a program that played](../REVERSE_ENGINEERING.md#playing-by-program).
+  - A whole game, from the title through all 30 floors to the last scene, by
+    the same seed and [the same keys in the same
+    frames](../REVERSE_ENGINEERING.md#playing-by-program). The game's state was
+    the same at the end of each of its 2,008 frames, and so was the final
+    score, 19,180. Of the 2,305 pictures Reluva held for 45 ms or longer, the
+    film has 2,243, in order and to the pixel. The other 62 were each looked
+    at: 41 are the title giving way to the street, and 19 the computer's box
+    closing, with the blank blinked the other way, since those keys came a
+    little sooner or later; one is a frame more before the last key, and one
+    is after the film's end.
 - `noid.unit.dangers` and `noid.unit.ending` test the rules on made-up data.
   The `play` step of `noid.gamedata` wins a game from the title on the game's,
   and loses five pizzas in another run.

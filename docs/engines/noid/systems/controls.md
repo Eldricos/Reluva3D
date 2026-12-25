@@ -44,11 +44,11 @@ its command line says: a word starting with `Y`, or `JOYSTICK`, for yes, with
 `N` for no. Then it has the player hold the stick to the upper left and press
 button 1, and to the lower right and press button 2 (`0525:0bca`). What it
 read there is all the way over, and the thirds are of that. Ctrl-J turns the
-joystick on and off in play (`0525:07a9`) *(from the code)*.
+joystick on and off in play (`0525:07a9`).
 
 ### Cheats
 
-All *(from the code)*, for a game started with the word `SYZYGY`:
+For a game started with the word `SYZYGY`:
 
 | Key | Does |
 |---|---|
@@ -56,7 +56,7 @@ All *(from the code)*, for a game started with the word `SYZYGY`:
 | Alt-M | One more pizza (`0525:03c9`) |
 | Alt-N | One more Noid Avoider (`0525:03d9`) |
 | 000 | At [the computer](building.md#floor-29s-computer), as good as the code (`0299:01a9`) |
-| F, T, C, digits | Blow the player up; slow the game; show the picture behind it; wait each frame |
+| F, T, C, digits | Blow the player up; slow the game; show the picture behind it; wait each frame *(from the code)* |
 
 Esc doesn't stop the game then.
 
@@ -98,6 +98,10 @@ roof.
   shows the same pictures in order and in time, 509 of them, with no pixel
   wrong. Passed over were 160 that lasted only a moment, in a fade or half
   drawn. One film was followed only until a pizza was lost.
+- **Ctrl-J and the cheats** were given to the original in DOSBox, and what they
+  changed was read from its memory. Of the cheats, F, T, C and the digits
+  weren't tried. 000 was typed where the code was 151: it opened the lock with
+  the cheats on, and blew the player up without them.
 - `noid.unit.controls` tests the bindings and a start by controller, and
   `noid.unit.game` what the joystick and cheats do in play.
 

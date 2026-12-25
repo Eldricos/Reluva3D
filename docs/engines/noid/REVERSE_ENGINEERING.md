@@ -93,6 +93,12 @@ films of the ending, a program read them, and where the player was, from the
 memory of the DOSBox it ran, and pressed the keys that led there. It wrote
 down when, so the films could be compared as the others were.
 
+For a whole game, the program gave each key in the frame that Reluva's run
+has it in, which the game's clock in memory tells. At the end of each frame it
+compared the game's state there with Reluva's: the random numbers' state, the
+screen, the pizzas, Noid Avoiders and keys, and the place, speed, storey and
+animation of the player and of every Noid, rocket, plane and balloon.
+
 ## The tools
 
 `reluva-tool help noid` lists the engine's commands

@@ -60,7 +60,7 @@ draws no random numbers, so what the Noids do after it differs.
 `0a04:03bd` sends a sound to the speaker bit by bit, and the game stands
 still for it. It leaves the speaker as its last bit has it, so a tune is
 heard again from its next note. With them off, the game waits half a
-millisecond for each byte instead *(from the code)*.
+millisecond for each byte instead.
 
 ### The keys
 
@@ -71,7 +71,7 @@ millisecond for each byte instead *(from the code)*.
 | F3 | Music |
 | F4 | Tones |
 | F5 | Clipping: a tune's notes last one tick, then silence (`0cc8:00fd`). Off at first |
-| F6 | Sampled sounds *(from the code)* |
+| F6 | Sampled sounds |
 | F9, S, Ctrl-S | Tones, with the music and the sampled sounds made the same |
 
 The same can be chosen as the game starts, on its command line.
@@ -102,6 +102,9 @@ The same can be chosen as the game starts, on its command line.
   - Songs: stopped and started at the same moments by the same.
   - Sampled sounds: each of the six effects and eight laughs, where Reluva
     plays it.
+  - F6: it changes the sampled sounds' flag in memory. In a film of the title's
+    laughs with that off, their pictures last as long as the waits should, to
+    a frame of the film.
 - `noid.unit.sound` tests it on made-up data.
 
 ## Open questions
