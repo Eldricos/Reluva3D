@@ -49,7 +49,7 @@ World::World(Level &level, const ThingCatalog &catalog, const TextureSet &textur
     }
     _scrollSpeed.assign(level.walls.size(), 0);
     for (size_t w = 0; w < level.walls.size(); ++w)
-        if (const LineSpecial *sp = lineSpecial(level.walls[w].special); sp && sp->action == Action::kScroll)
+        if (level.walls[w].special.action == Action::kScroll)
             _scrollSpeed[w] = rules::kScrollSpeed;
 
     _defPlayer = catalog.find("player1");
@@ -734,6 +734,13 @@ void syncVec(Serializer &s, Vec2 &v) {
     syncFloat(s, v.y);
 }
 
+// Its numbers are checked once loaded, by loadedInRange().
+void syncSpecial(Serializer &s, Special &sp) {
+    s.syncAsInt(sp.trigger, 1);
+    s.syncAsInt(sp.action, 1);
+    s.syncAsInt(sp.key, 1);
+}
+
 template<typename T, size_t N>
 void syncInts(Serializer &s, std::array<T, N> &values) {
     for (T &v : values) {
@@ -791,7 +798,7 @@ void World::sync(Serializer &s) {
         if (s.err())
             break;
         s.syncAsUint32(w.flags);
-        s.syncAsInt(w.special, 2);
+        syncSpecial(s, w.special);
         s.syncAsInt(w.tag, 4);
         for (Side *side : {&w.frontSide, &w.backSide}) {
             syncTexture(side->upper);
@@ -925,6 +932,12 @@ bool World::loadedInRange() const {
     for (const SwitchBack &b : _switchBacks)
         if (!in(b.wall, 0, int(_level.walls.size())) || !in(b.sideSector, kNone, sectors))
             return false;
+    for (const Wall &w : _level.walls) {
+        const Special &sp = w.special;
+        if (!in(int(sp.trigger), 0, int(Trigger::kCount)) || !in(int(sp.action), 0, int(Action::kCount)) ||
+            !in(int(sp.key), 0, int(KeyColor::kCount)))
+            return false;
+    }
     for (const Actor &a : _actors) {
         if (a.flags & actorflag::kRemoved)
             continue;

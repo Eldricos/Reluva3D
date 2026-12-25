@@ -115,8 +115,9 @@ panel.
   height, bounded by walls ([smap.md](formats/smap.md)).
 - **Wall:** a straight line between two vertices; one-sided bounds the
   map, two-sided is an opening between two sectors.
-- **Special:** what a wall does when used, walked over or shot (open a
-  door, start a lift, end the map) ([gameplay.md](systems/gameplay.md#specials)).
+- **Special:** what a wall does (its action: open a door, start a lift,
+  end the map) when its trigger sets it off (used, walked over, shot)
+  ([gameplay.md](systems/gameplay.md#specials)).
 - **Tag:** a number joining a special to the sectors it works on.
 - **Mover:** a floor or ceiling on its way somewhere: a door, a lift, a
   crusher.

@@ -3,47 +3,110 @@
 
 #include "engines/strata/world/specials.h"
 
+#include "engines/strata/world/level.h"
+
 #include <array>
 
 namespace reluva::strata {
 
 namespace {
 
-// The ids are what maps store as names; new ones go at the end.
+// Maps written before trigger= name these, so they stay as they are; a name that's also an action's has
+// that action's own trigger and no key, so it reads the same either way.
 const LineSpecial kSpecials[] = {
-    {1, "door", "Door (Use)", Trigger::kUseRepeat, Action::kDoor},
-    {2, "door_red", "Red Key Door (Use)", Trigger::kUseRepeat, Action::kDoor, KeyColor::kRed},
-    {3, "door_blue", "Blue Key Door (Use)", Trigger::kUseRepeat, Action::kDoor, KeyColor::kBlue},
-    {4, "door_yellow", "Yellow Key Door (Use)", Trigger::kUseRepeat, Action::kDoor, KeyColor::kYellow},
-    {5, "door_open_switch", "Open Door (Switch)", Trigger::kUseOnce, Action::kDoorOpen},
-    {6, "door_open_walk", "Open Door (Walk Over)", Trigger::kWalkOnce, Action::kDoorOpen},
-    {7, "door_close_walk", "Close Door (Walk Over)", Trigger::kWalkOnce, Action::kDoorClose},
-    {8, "door_open_shoot", "Open Door (Shoot)", Trigger::kShoot, Action::kDoorOpen},
-    {9, "lift", "Lift (Use)", Trigger::kUseRepeat, Action::kLift},
-    {10, "lift_walk", "Lift (Walk Over)", Trigger::kWalkRepeat, Action::kLift},
-    {11, "floor_raise_switch", "Raise Floor (Switch)", Trigger::kUseOnce, Action::kFloorRaise},
-    {12, "floor_lower_switch", "Lower Floor (Switch)", Trigger::kUseOnce, Action::kFloorLower},
-    {13, "floor_raise_walk", "Raise Floor (Walk Over)", Trigger::kWalkOnce, Action::kFloorRaise},
-    {14, "floor_lower_walk", "Lower Floor (Walk Over)", Trigger::kWalkOnce, Action::kFloorLower},
-    {15, "crusher_walk", "Start Crusher (Walk Over)", Trigger::kWalkOnce, Action::kCrusher},
-    {16, "lights_on_switch", "Lights On (Switch)", Trigger::kUseRepeat, Action::kLightsOn},
-    {17, "lights_off_switch", "Lights Off (Switch)", Trigger::kUseRepeat, Action::kLightsOff},
-    {18, "lights_off_walk", "Lights Off (Walk Over)", Trigger::kWalkOnce, Action::kLightsOff},
-    {19, "teleport", "Teleport (Walk Over)", Trigger::kWalkRepeat, Action::kTeleport},
-    {20, "exit", "Exit (Switch)", Trigger::kUseOnce, Action::kExit},
-    {21, "exit_walk", "Exit (Walk Over)", Trigger::kWalkOnce, Action::kExit},
-    {22, "exit_secret", "Secret Exit (Switch)", Trigger::kUseOnce, Action::kSecretExit},
-    {23, "message", "Message (Use)", Trigger::kUseRepeat, Action::kMessage},
-    {24, "message_walk", "Message (Walk Over)", Trigger::kWalkOnce, Action::kMessage},
-    {25, "scroll", "Scrolling Texture", Trigger::kNone, Action::kScroll},
-    {26, "door_open_red_switch", "Open Door (Red Key Switch)", Trigger::kUseOnce, Action::kDoorOpen, KeyColor::kRed},
-    {27, "door_open_blue_switch", "Open Door (Blue Key Switch)", Trigger::kUseOnce, Action::kDoorOpen, KeyColor::kBlue},
-    {28, "door_open_yellow_switch", "Open Door (Yellow Key Switch)", Trigger::kUseOnce, Action::kDoorOpen,
+    {"door", "Door (Use)", Trigger::kUseRepeat, Action::kDoor},
+    {"door_red", "Red Key Door (Use)", Trigger::kUseRepeat, Action::kDoor, KeyColor::kRed},
+    {"door_blue", "Blue Key Door (Use)", Trigger::kUseRepeat, Action::kDoor, KeyColor::kBlue},
+    {"door_yellow", "Yellow Key Door (Use)", Trigger::kUseRepeat, Action::kDoor, KeyColor::kYellow},
+    {"door_open_switch", "Open Door (Switch)", Trigger::kUseOnce, Action::kDoorOpen},
+    {"door_open_walk", "Open Door (Walk Over)", Trigger::kWalkOnce, Action::kDoorOpen},
+    {"door_close_walk", "Close Door (Walk Over)", Trigger::kWalkOnce, Action::kDoorClose},
+    {"door_open_shoot", "Open Door (Shoot)", Trigger::kShoot, Action::kDoorOpen},
+    {"lift", "Lift (Use)", Trigger::kUseRepeat, Action::kLift},
+    {"lift_walk", "Lift (Walk Over)", Trigger::kWalkRepeat, Action::kLift},
+    {"floor_raise_switch", "Raise Floor (Switch)", Trigger::kUseOnce, Action::kFloorRaise},
+    {"floor_lower_switch", "Lower Floor (Switch)", Trigger::kUseOnce, Action::kFloorLower},
+    {"floor_raise_walk", "Raise Floor (Walk Over)", Trigger::kWalkOnce, Action::kFloorRaise},
+    {"floor_lower_walk", "Lower Floor (Walk Over)", Trigger::kWalkOnce, Action::kFloorLower},
+    {"crusher_walk", "Start Crusher (Walk Over)", Trigger::kWalkOnce, Action::kCrusher},
+    {"lights_on_switch", "Lights On (Switch)", Trigger::kUseRepeat, Action::kLightsOn},
+    {"lights_off_switch", "Lights Off (Switch)", Trigger::kUseRepeat, Action::kLightsOff},
+    {"lights_off_walk", "Lights Off (Walk Over)", Trigger::kWalkOnce, Action::kLightsOff},
+    {"teleport", "Teleport (Walk Over)", Trigger::kWalkRepeat, Action::kTeleport},
+    {"exit", "Exit (Switch)", Trigger::kUseOnce, Action::kExit},
+    {"exit_walk", "Exit (Walk Over)", Trigger::kWalkOnce, Action::kExit},
+    {"exit_secret", "Secret Exit (Switch)", Trigger::kUseOnce, Action::kSecretExit},
+    {"message", "Message (Use)", Trigger::kUseRepeat, Action::kMessage},
+    {"message_walk", "Message (Walk Over)", Trigger::kWalkOnce, Action::kMessage},
+    {"scroll", "Scrolling Texture", Trigger::kNone, Action::kScroll},
+    {"door_open_red_switch", "Open Door (Red Key Switch)", Trigger::kUseOnce, Action::kDoorOpen, KeyColor::kRed},
+    {"door_open_blue_switch", "Open Door (Blue Key Switch)", Trigger::kUseOnce, Action::kDoorOpen, KeyColor::kBlue},
+    {"door_open_yellow_switch", "Open Door (Yellow Key Switch)", Trigger::kUseOnce, Action::kDoorOpen,
      KeyColor::kYellow},
 };
 
+struct Named {
+    const char *name;  // in map files
+    const char *label; // in the editor
+};
+
+constexpr std::array<Named, size_t(Trigger::kCount)> kTriggers = {{
+    {"none", "Nothing"},
+    {"walk_once", "Walk Over Once"},
+    {"walk_repeat", "Walk Over"},
+    {"use_once", "Use Once"},
+    {"use_repeat", "Use"},
+    {"shoot_once", "Shoot Once"},
+    {"shoot_repeat", "Shoot"},
+}};
+
+struct ActionInfo {
+    const char *name;
+    const char *label;
+    Trigger trigger; // when a map gives none
+};
+
+constexpr std::array<ActionInfo, size_t(Action::kCount)> kActions = {{
+    {"none", "Nothing", Trigger::kNone},
+    {"door", "Door", Trigger::kUseRepeat},
+    {"door_open", "Open Door", Trigger::kUseOnce},
+    {"door_close", "Close Door", Trigger::kWalkOnce},
+    {"lift", "Lift", Trigger::kUseRepeat},
+    {"floor_raise", "Raise Floor", Trigger::kUseOnce},
+    {"floor_lower", "Lower Floor", Trigger::kUseOnce},
+    {"crusher", "Crusher", Trigger::kWalkOnce},
+    {"lights_on", "Lights On", Trigger::kUseRepeat},
+    {"lights_off", "Lights Off", Trigger::kUseRepeat},
+    {"teleport", "Teleport", Trigger::kWalkRepeat},
+    {"exit", "Exit", Trigger::kUseOnce},
+    {"exit_secret", "Secret Exit", Trigger::kUseOnce},
+    {"message", "Message", Trigger::kUseRepeat},
+    {"scroll", "Scroll", Trigger::kNone},
+}};
+
+constexpr std::array<Named, size_t(KeyColor::kCount)> kKeys = {{
+    {"none", "None"},
+    {"red", "Red"},
+    {"blue", "Blue"},
+    {"yellow", "Yellow"},
+}};
+
 constexpr std::array<const char *, size_t(LightFx::kCount)> kLightFxNames = {"none", "flicker", "strobe", "strobe_slow",
                                                                              "glow"};
+
+template<typename E, typename Table>
+std::optional<E> fromName(const Table &table, std::string_view name) {
+    for (size_t i = 0; i < table.size(); ++i)
+        if (name == table[i].name)
+            return E(i);
+    return std::nullopt;
+}
+
+template<typename Table, typename E>
+const auto &entry(const Table &table, E value) {
+    const size_t i = size_t(value);
+    return table[i < table.size() ? i : 0];
+}
 
 } // namespace
 
@@ -51,18 +114,75 @@ std::span<const LineSpecial> lineSpecials() {
     return kSpecials;
 }
 
-const LineSpecial *lineSpecial(int id) {
-    for (const LineSpecial &s : kSpecials)
-        if (s.id == id)
-            return &s;
+const LineSpecial *lineSpecialFor(const Special &s) {
+    for (const LineSpecial &l : kSpecials)
+        if (l.special() == s)
+            return &l;
     return nullptr;
 }
 
-int lineSpecialId(std::string_view name) {
-    for (const LineSpecial &s : kSpecials)
-        if (name == s.name)
-            return s.id;
-    return 0;
+std::optional<Special> specialNamed(std::string_view name) {
+    if (const auto action = actionFromName(name))
+        return Special{defaultTrigger(*action), *action};
+    for (const LineSpecial &l : kSpecials)
+        if (name == l.name)
+            return l.special();
+    return std::nullopt;
+}
+
+Trigger defaultTrigger(Action a) {
+    return entry(kActions, a).trigger;
+}
+
+bool repeats(Trigger t) {
+    return t == Trigger::kWalkRepeat || t == Trigger::kUseRepeat || t == Trigger::kShootRepeat;
+}
+
+const char *triggerName(Trigger t) {
+    return entry(kTriggers, t).name;
+}
+
+const char *actionName(Action a) {
+    return entry(kActions, a).name;
+}
+
+const char *keyName(KeyColor k) {
+    return entry(kKeys, k).name;
+}
+
+std::optional<Trigger> triggerFromName(std::string_view name) {
+    return fromName<Trigger>(kTriggers, name);
+}
+
+std::optional<Action> actionFromName(std::string_view name) {
+    return fromName<Action>(kActions, name);
+}
+
+std::optional<KeyColor> keyFromName(std::string_view name) {
+    return fromName<KeyColor>(kKeys, name);
+}
+
+const char *triggerLabel(Trigger t) {
+    return entry(kTriggers, t).label;
+}
+
+const char *actionLabel(Action a) {
+    return entry(kActions, a).label;
+}
+
+const char *keyLabel(KeyColor k) {
+    return entry(kKeys, k).label;
+}
+
+std::string specialLabel(const Special &s) {
+    if (const LineSpecial *l = lineSpecialFor(s))
+        return l->label;
+    if (!s)
+        return actionLabel(Action::kNone);
+    std::string out = std::string(actionLabel(s.action)) + " (" + triggerLabel(s.trigger);
+    if (s.key != KeyColor::kNone)
+        out += std::string(", ") + keyLabel(s.key) + " Key";
+    return out + ")";
 }
 
 const char *lightFxName(LightFx fx) {

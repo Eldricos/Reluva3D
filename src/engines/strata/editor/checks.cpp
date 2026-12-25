@@ -42,6 +42,29 @@ Vec2 centre(const Sector &s) {
     return (s.bounds.min + s.bounds.max) * 0.5f;
 }
 
+// Specials whose trigger, action and key can't all work together.
+void checkCombinations(const Level &level, std::vector<Problem> &out) {
+    for (size_t i = 0; i < level.walls.size(); ++i) {
+        const Wall &w = level.walls[i];
+        const Special &sp = w.special;
+        if (!sp)
+            continue;
+        const std::string name = "Wall " + std::to_string(i) + " (" + specialLabel(sp) + ")";
+        auto warn = [&](const std::string &text) {
+            out.push_back({Problem::Severity::kWarning, Problem::Where::kWall, int(i), middle(level, w), name + text});
+        };
+        const bool walk = sp.trigger == Trigger::kWalkOnce || sp.trigger == Trigger::kWalkRepeat;
+        if (sp.action == Action::kScroll) {
+            if (sp.trigger != Trigger::kNone || sp.key != KeyColor::kNone)
+                warn(" scrolls from the start: its trigger and key do nothing.");
+        } else if (sp.trigger == Trigger::kNone) {
+            warn(" has no trigger, so nothing sets it off.");
+        } else if (walk && (!w.twoSided() || (w.flags & wallflag::kImpassable))) {
+            warn(" is set off by walking over it, but nothing can cross it.");
+        }
+    }
+}
+
 } // namespace
 
 std::vector<Problem> checkMap(const Level &level, const TextureSet &textures, const ThingCatalog &things) {
@@ -176,14 +199,9 @@ std::vector<Problem> checkMap(const Level &level, const TextureSet &textures, co
             steps(w.frontSide, f, b, "front");
             steps(w.backSide, b, f, "back");
         }
-        if (w.special == 0)
+        if (!w.special)
             continue;
-        const LineSpecial *sp = lineSpecial(w.special);
-        if (!sp) {
-            add(S::kError, W::kWall, int(i), at,
-                name + " has special " + std::to_string(w.special) + ", which Strata doesn't have.");
-            continue;
-        }
+        const Special *sp = &w.special;
         if (sp->action == Action::kExit || sp->action == Action::kSecretExit)
             exit = true;
         if (sp->key != KeyColor::kNone)
@@ -195,10 +213,12 @@ std::vector<Problem> checkMap(const Level &level, const TextureSet &textures, co
         } else if (actsOnSectors(sp->action)) {
             if (w.tag == 0 && !w.twoSided())
                 add(S::kError, W::kWall, int(i), at,
-                    name + " (" + sp->label + ") has tag 0, so it acts on the sector across it, but it has none.");
+                    name + " (" + specialLabel(*sp) +
+                        ") has tag 0, so it acts on the sector across it, but it has none.");
             else if (w.tag != 0 && !sectorTags.contains(w.tag))
                 add(S::kError, W::kWall, int(i), at,
-                    name + " (" + sp->label + ") acts on tag " + std::to_string(w.tag) + ", which no sector has.");
+                    name + " (" + specialLabel(*sp) + ") acts on tag " + std::to_string(w.tag) +
+                        ", which no sector has.");
         } else if ((sp->action == Action::kMessage) && (w.tag < 1 || size_t(w.tag) > level.info.messages.size())) {
             add(S::kWarning, W::kWall, int(i), at,
                 name + " shows message " + std::to_string(w.tag) + ", which the map doesn't have.");
@@ -213,6 +233,8 @@ std::vector<Problem> checkMap(const Level &level, const TextureSet &textures, co
         add(S::kWarning, W::kMap, kNone, {}, "The map has no exit.");
     else if (!exit)
         add(S::kWarning, W::kMap, kNone, {}, "The map has no exit, so " + level.info.next + " is never reached.");
+
+    checkCombinations(level, out);
 
     // Errors first, each kind in the order found.
     std::stable_sort(out.begin(), out.end(), [](const Problem &a, const Problem &b) {

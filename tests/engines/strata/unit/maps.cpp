@@ -223,7 +223,7 @@ void testRemoveMessage(const std::filesystem::path &) {
     level.things.push_back({"terminal", {64, 64}, 0, thingflag::kAllSkills, 3});
     level.things.push_back({"terminal", {96, 64}, 0, thingflag::kAllSkills, 2});
     level.things.push_back({"teleport_dest", {128, 64}, 0, thingflag::kAllSkills, 3});
-    level.walls[0].special = lineSpecialId("message");
+    level.walls[0].special = *specialNamed("message");
     level.walls[0].tag = 3;
     edit::removeMessage(level, 1, k.things);
     CHECK(level.info.messages == std::vector<std::string>({"one", "three"}));
@@ -359,7 +359,7 @@ void testDoorAndLift(const std::filesystem::path &) {
     int faces = 0;
     for (int wi : d.walls)
         if (level.walls[size_t(wi)].twoSided()) {
-            CHECK(level.walls[size_t(wi)].special == lineSpecialId("door_blue"));
+            CHECK(level.walls[size_t(wi)].special == specialNamed("door_blue"));
             ++faces;
         }
     CHECK(faces == 2);
@@ -370,7 +370,7 @@ void testDoorAndLift(const std::filesystem::path &) {
     edit::makeLift(lifts, lift, k.textures);
     CHECK(lifts.sectors[size_t(lift)].tag != 0);
     for (int wi : lifts.sectors[size_t(lift)].walls)
-        CHECK(lifts.walls[size_t(wi)].special == lineSpecialId("lift"));
+        CHECK(lifts.walls[size_t(wi)].special == specialNamed("lift"));
 }
 
 // The checks: what stops a map playing, and what's likely a mistake.
@@ -392,8 +392,8 @@ void testChecks(const std::filesystem::path &) {
     level.things.push_back({"grunt", {1000, 1000}, 0, thingflag::kAllSkills, 0});
     level.things.push_back({"no_such_thing", {64, 64}, 0, thingflag::kAllSkills, 0});
     level.things.push_back({"grunt", {4, 128}, 0, thingflag::kAllSkills, 0});
-    level.walls[0].special = lineSpecialId("door_red");
-    level.walls[1].special = lineSpecialId("floor_raise_switch");
+    level.walls[0].special = *specialNamed("door_red");
+    level.walls[1].special = *specialNamed("floor_raise_switch");
     level.walls[1].tag = 9;
     problems = checkMap(level, k.textures, k.things);
     CHECK(!has(problems, "no player start", Problem::Severity::kError));

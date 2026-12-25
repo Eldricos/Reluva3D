@@ -148,7 +148,7 @@ public:
         for (int wi : openings(p)) {
             if (_level.walls[size_t(wi)].front == p)
                 edit::flipWall(_level, wi);
-            _level.walls[size_t(wi)].special = lineSpecialId(special);
+            _level.walls[size_t(wi)].special = specialNamed(special).value_or(Special());
             _level.walls[size_t(wi)].tag = tag;
         }
         return p;
@@ -172,7 +172,7 @@ public:
         if (back != kNone) {
             Wall &w = _level.walls[size_t(back)];
             w.frontSide.middle = tex("SWITCH_OFF");
-            w.special = lineSpecialId(special);
+            w.special = specialNamed(special).value_or(Special());
             w.tag = tag;
         }
         return a;
@@ -405,7 +405,7 @@ Level map03(TextureSet &textures) {
     const int tag = b.newTag();
     level.sectors[size_t(bridge)].tag = tag;
     for (Wall &w : level.walls)
-        if (w.special == lineSpecialId("floor_raise_switch"))
+        if (w.special == specialNamed("floor_raise_switch"))
             w.tag = tag;
     b.room(-256, 1120, 512, 1376, b.style(0, 384, "STONE", kSkyTexture, "SANDSTONE", 208));
     b.pad(96, 1296, 160, 1360, b.style(0, 384, "TELEPORT", kSkyTexture, "SANDSTONE", 255), "exit_walk", 0);

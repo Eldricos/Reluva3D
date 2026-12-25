@@ -28,35 +28,43 @@ grunt.
 
 ### Specials
 
-What a wall does, named in its map by `special=`
-([smap.md](../formats/smap.md#walls)). *Use* specials are set off by
-using the wall, *walk* ones by crossing it, *shoot* ones by shooting it;
-*switch* ones turn the wall's `SWITCH_OFF` texture to `SWITCH_ON`. A
-special with no tag works the sector on the wall's far side; with one,
-every sector so tagged. A door special used from inside an open door
-works that door, not the room beyond it: the door is told from the room
-by its ceiling, below every neighbour's when it's open, so a closet whose
-only way in is the door isn't taken for one. A door's openings need not
-all have its special; one made before the room beyond it was drawn has
-none on that side.
+What a wall does: an action, set off by a trigger, perhaps wanting a
+keycard, in any combination, named in its map by `special=`, `trigger=`
+and `key=` ([smap.md](../formats/smap.md#specials)). *Use* triggers are
+set off by using the wall, *walk* ones by the player crossing it, *shoot*
+ones by a shot of the player's hitting it or passing through it; a
+*once* trigger is used up the first time its special does something, a
+*repeat* one stays. A special that wants a keycard the player doesn't
+carry does nothing, and says which it wants. A wall used or shot with a
+`SWITCH_OFF` texture turns it to `SWITCH_ON`, and back a second later
+for a repeat trigger. A special with no tag works the sector on the
+wall's far side from whoever set it off; with one, every sector so
+tagged. A door special used from inside an open door works that door,
+not the room beyond it: the door is told from the room by its ceiling,
+below every neighbour's when it's open, so a closet whose only way in is
+the door isn't taken for one. A door's openings need not all have its
+special; one made before the room beyond it was drawn has none on that
+side.
 
-| Special | What it does |
+| Action | What it does |
 |---|---|
-| `door` | Opens the sector across, waits 4 seconds and closes; using it while it's open shuts it, and while it closes opens it again. Monsters open these too |
-| `door_red`, `door_blue`, `door_yellow` | The same, with that keycard |
-| `door_open_switch`, `door_open_walk`, `door_open_shoot` | Opens the tagged doors for good |
-| `door_open_red_switch`, `door_open_blue_switch`, `door_open_yellow_switch` | The same, with a keycard |
-| `door_close_walk` | Closes the tagged doors |
-| `lift`, `lift_walk` | Lowers the lift to its lowest neighbour's floor, waits 3 seconds and comes back |
-| `floor_raise_switch`, `floor_raise_walk` | Raises the tagged floors to the next higher neighbour's |
-| `floor_lower_switch`, `floor_lower_walk` | Lowers them to the lowest neighbour's |
-| `crusher_walk` | Starts the tagged ceilings crushing: down to the floor and up again, hurting what's under them |
-| `lights_on_switch`, `lights_off_switch`, `lights_off_walk` | Sets the tagged sectors' light to their brightest neighbour's, or darkest |
-| `teleport` | Walked over from its front, goes to the `teleport_dest` with the wall's tag, facing its way; whatever stands there dies. Monsters use them too |
-| `exit`, `exit_walk` | Ends the map, to its `next` |
+| `door` | Opens the door, waits 4 seconds and closes. Used again by the player at its own wall with tag 0 while it's open, it shuts; set off while it closes, it opens again |
+| `door_open` | Opens the doors for good |
+| `door_close` | Closes them |
+| `lift` | Lowers the floor to its lowest neighbour's, waits 3 seconds and comes back |
+| `floor_raise` | Raises the floors to the next higher neighbour's |
+| `floor_lower` | Lowers them to the lowest neighbour's |
+| `crusher` | Starts the ceilings crushing: down to the floor and up again, hurting what's under them |
+| `lights_on`, `lights_off` | Sets the sectors' light to their brightest neighbour's, or darkest |
+| `teleport` | Set off from its front, sends the player, or a monster walking over it, to the `teleport_dest` with the wall's tag, facing its way; whatever stands there dies |
+| `exit` | Ends the map, to its `next` |
 | `exit_secret` | Ends it to its `secretnext` |
-| `message`, `message_walk` | Shows the map's message with the wall's tag |
-| `scroll` | The wall's texture scrolls sideways |
+| `message` | Shows the map's message with the wall's tag: full-screen, as a terminal does, when used; as a line otherwise |
+| `scroll` | The wall's texture scrolls sideways, from the start: nothing sets it off, and it wants no key |
+
+Monsters set off two kinds of special: a teleport with a walk trigger,
+by crossing it, and a door with a use trigger that wants no key, by
+coming up to it.
 
 A closing door that meets something opens again, and a rising lift goes
 back down; a floor waits until it can move; a crusher holds, hurting
@@ -145,7 +153,8 @@ with movement in `src/engines/strata/game/world_move.cpp`, fighting in
 `src/engines/strata/game/world_specials.cpp`; the numbers are in
 `src/engines/strata/game/world_rules.h`, the things in
 `src/engines/strata/game/things.cpp` ([things.md](../formats/things.md)),
-and the specials' table in `src/engines/strata/world/specials.cpp`. The
+and the names of the specials' actions, triggers and keys, with the old
+names, in `src/engines/strata/world/specials.cpp`. The
 cheats in the pause menu (invulnerable, through walls, every weapon and
 key, every monster killed, the whole map) are for trying maps.
 
@@ -155,4 +164,6 @@ key, every monster killed, the whole map) are for trying maps.
   own, in the manner of the games of the time.
 - **How it was checked:** `strata.unit.world` plays the demo's doors,
   keys, lifts, switches, teleporters, secrets, pickups, floors, weapons,
-  monsters and skills ([TESTING.md](../TESTING.md#unit-tests)).
+  monsters and skills; `strata.unit.specials` sets off every action by
+  every trigger, with and without keys
+  ([TESTING.md](../TESTING.md#unit-tests)).

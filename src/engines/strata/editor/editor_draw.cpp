@@ -207,7 +207,7 @@ void Editor::drawMap() {
         const Vec2 a = toScreen(_level.start(w));
         const Vec2 b = toScreen(_level.end(w));
         Rgba colour = w.twoSided() ? kOpening : kSolid;
-        if (w.special != 0)
+        if (w.special)
             colour = kSpecialWall;
         bool thick = false;
         if (_mode == Mode::kWalls && _selection.contains(int(i))) {
@@ -314,9 +314,8 @@ void Editor::drawMap() {
             break;
         case Mode::kWalls: {
             const Wall &w = _level.walls[size_t(hover)];
-            const LineSpecial *sp = lineSpecial(w.special);
             what = "Wall " + std::to_string(hover) + (w.twoSided() ? ", an opening" : "") +
-                   (sp ? ", " + std::string(sp->label) : "") + (w.tag ? ", tag " + std::to_string(w.tag) : "");
+                   (w.special ? ", " + specialLabel(w.special) : "") + (w.tag ? ", tag " + std::to_string(w.tag) : "");
             break;
         }
         case Mode::kSectors: {

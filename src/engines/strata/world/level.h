@@ -4,6 +4,7 @@
 #pragma once
 
 #include "engines/strata/world/geometry.h"
+#include "engines/strata/world/specials.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -89,8 +90,8 @@ struct Wall {
     Side frontSide;
     Side backSide;
     uint32_t flags = 0; // wallflag bits
-    int special = 0;    // a LineSpecial's id (specials.h), 0 for none
-    int tag = 0;        // the sectors (or, for some specials, things) it acts on
+    Special special;
+    int tag = 0; // the sectors (or, for some specials, things) it acts on
 
     /** Whether it's an opening between two sectors rather than a solid wall. */
     bool twoSided() const { return back != kNone; }

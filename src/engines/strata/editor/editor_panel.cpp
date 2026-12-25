@@ -56,6 +56,13 @@ bool matches(const std::string &text, const std::string &filter) {
 
 const char *const kKeyNames[] = {"", "red", "blue", "yellow"};
 
+// The value `d` steps on from `v`, round from the last to `first`.
+template<typename E>
+E cycle(E v, int d, int first = 0) {
+    const int n = int(E::kCount) - first;
+    return E(first + ((int(v) - first + d) % n + n) % n);
+}
+
 } // namespace
 
 bool Editor::button(int x, int y, int w, int h, const std::string &label, std::function<void()> click, bool on) {
@@ -204,7 +211,7 @@ void Editor::chooseThing(std::function<void(const std::string &)> then) {
     _sys.setTextInput(true);
 }
 
-void Editor::chooseSpecial(std::function<void(int)> then) {
+void Editor::chooseSpecial(std::function<void(const Special &)> then) {
     _onSpecial = std::move(then);
     _popup = Popup::kSpecials;
     _filter.clear();
@@ -388,9 +395,29 @@ void Editor::panelWalls(int &y) {
         sideFields(true);
 
     heading(y, "Special");
-    const LineSpecial *sp = lineSpecial(w.special);
-    field(y, "Does", sp ? sp->label : "Nothing",
-          [this, each] { chooseSpecial([each](int id) { each([&](Wall &x) { x.special = id; }); }); });
+    const Special &sp = w.special;
+    const LineSpecial *ready = lineSpecialFor(sp);
+    field(y, "Ready-made",
+          !sp     ? "Nothing"
+          : ready ? ready->label
+                  : "Your own",
+          [this, each] { chooseSpecial([each](const Special &s) { each([&](Wall &x) { x.special = s; }); }); });
+    auto action = [each](Action a) { each([&](Wall &x) { edit::setAction(x.special, a); }); };
+    field(
+        y, "Does", actionLabel(sp.action), [action, a = sp.action] { action(cycle(a, 1)); },
+        [action, a = sp.action](int d) { action(cycle(a, d)); });
+    if (sp && sp.action != Action::kScroll) {
+        auto trigger = [each](Trigger t) {
+            each([&](Wall &x) { x.special.trigger = x.special ? t : Trigger::kNone; });
+        };
+        field(
+            y, "Set off by", triggerLabel(sp.trigger), [trigger, t = sp.trigger] { trigger(cycle(t, 1, 1)); },
+            [trigger, t = sp.trigger](int d) { trigger(cycle(t, d, 1)); });
+        auto key = [each](KeyColor k) { each([&](Wall &x) { x.special.key = x.special ? k : KeyColor::kNone; }); };
+        field(
+            y, "Key", keyLabel(sp.key), [key, k = sp.key] { key(cycle(k, 1)); },
+            [key, k = sp.key](int d) { key(cycle(k, d)); });
+    }
     textField(
         y, "Tag", std::to_string(w.tag),
         [each](const std::string &s) { each([&](Wall &x) { x.tag = std::max(0, std::atoi(s.c_str())); }); },
@@ -719,19 +746,18 @@ void Editor::drawPopup() {
         for (const LineSpecial &s : lineSpecials())
             if (matches(s.label, _filter) || matches(s.name, _filter))
                 shown.push_back(&s);
-        auto pick = [this, close](int id) {
-            return [this, id, close] {
+        auto pick = [this, close](const Special &s) {
+            return [this, s, close] {
                 const auto fn = _onSpecial;
                 close();
                 if (fn)
-                    fn(id);
+                    fn(s);
             };
         };
-        row("Nothing", "", kText, pick(0));
-        const char *triggers[] = {"", "walk over once", "walk over", "use once", "use", "shoot"};
+        row("Nothing", "", kText, pick({}));
         _scroll = std::min(_scroll, std::max(0, int(shown.size()) - 1));
         for (size_t n = size_t(_scroll); n < shown.size(); ++n)
-            if (!row(shown[n]->label, triggers[int(shown[n]->trigger)], kText, pick(shown[n]->id)))
+            if (!row(shown[n]->label, triggerLabel(shown[n]->trigger), kText, pick(shown[n]->special())))
                 break;
         break;
     }

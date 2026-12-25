@@ -228,10 +228,8 @@ void World::crossWalls(int actor, Vec2 from, Vec2 to) {
     const std::vector<int> walls = _near;
     for (int wi : walls) {
         const Wall &w = _level.walls[size_t(wi)];
-        if (!w.special)
-            continue;
-        const LineSpecial *sp = lineSpecial(w.special);
-        if (!sp || (sp->trigger != Trigger::kWalkOnce && sp->trigger != Trigger::kWalkRepeat))
+        const Special &sp = w.special;
+        if (!sp || (sp.trigger != Trigger::kWalkOnce && sp.trigger != Trigger::kWalkRepeat))
             continue;
         const Vec2 s = _level.start(w);
         const Vec2 e = _level.end(w);
@@ -239,9 +237,9 @@ void World::crossWalls(int actor, Vec2 from, Vec2 to) {
             continue;
         // Which side it came from: the front is on the left, looking from start to end.
         const int side = cross(e - s, from - s) > 0 ? w.front : w.back;
-        if (actor != 0 && sp->action != Action::kTeleport)
+        if (actor != 0 && sp.action != Action::kTeleport)
             continue;
-        activate(wi, actor, sp->trigger, side);
+        activate(wi, actor, sp.trigger, side);
     }
 }
 

@@ -123,7 +123,7 @@ void removeMessage(Level &level, size_t index, const ThingCatalog &things) {
             renumber(t.tag);
     }
     for (Wall &w : level.walls)
-        if (const LineSpecial *sp = lineSpecial(w.special); sp && sp->action == Action::kMessage)
+        if (w.special.action == Action::kMessage)
             renumber(w.tag);
 }
 
@@ -496,16 +496,23 @@ void flipWall(Level &level, int wall) {
     level.rebuild();
 }
 
+void setAction(Special &special, Action action) {
+    special.action = action;
+    if (action == Action::kNone || action == Action::kScroll)
+        special = {Trigger::kNone, action};
+    else if (special.trigger == Trigger::kNone)
+        special.trigger = defaultTrigger(action);
+}
+
 void makeDoor(Level &level, int sector, const TextureSet &textures, int key) {
     static const char *kTextures[] = {"DOOR", "DOOR_RED", "DOOR_BLUE", "DOOR_YELLOW"};
-    static const char *kSpecials[] = {"door", "door_red", "door_blue", "door_yellow"};
     key = std::clamp(key, 0, 3);
     Sector &s = level.sectors[size_t(sector)];
     s.ceilZ = s.floorZ;
     s.ceilTex = textures.find("CEIL_METAL");
     const int door = textures.find(kTextures[key]);
     const int track = textures.find("DOOR_TRACK");
-    const int special = lineSpecialId(kSpecials[key]);
+    const Special special{Trigger::kUseRepeat, Action::kDoor, KeyColor(key)};
     for (int wi : s.walls) {
         Wall &w = level.walls[size_t(wi)];
         if (w.twoSided() && w.front != w.back) {
@@ -529,7 +536,7 @@ void makeLift(Level &level, int sector, const TextureSet &textures) {
     Sector &s = level.sectors[size_t(sector)];
     s.tag = tag;
     const int metal = textures.find("SUPPORT");
-    const int special = lineSpecialId("lift");
+    const Special special{Trigger::kUseRepeat, Action::kLift};
     for (int wi : s.walls) {
         Wall &w = level.walls[size_t(wi)];
         if (!w.twoSided() || w.front == w.back)

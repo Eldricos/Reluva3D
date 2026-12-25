@@ -76,6 +76,13 @@ void removeUnusedVertices(Level &level);
 void flipWall(Level &level, int wall);
 
 /**
+ * Gives a special a new action, keeping its trigger and key: but for none
+ * or a scroll, which take neither, and for a special that had no trigger,
+ * which gets the action's own.
+ */
+void setAction(Special &special, Action action);
+
+/**
  * Makes a sector a door: its ceiling down to its floor, its openings'
  * outer sides the door's texture with the door special (or the key door
  * one), its solid sides the door track.

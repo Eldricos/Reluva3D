@@ -155,7 +155,7 @@ private:
     bool button(int x, int y, int w, int h, const std::string &label, std::function<void()> click, bool on = false);
     void chooseTexture(std::function<void(int)> then, bool flats);
     void chooseThing(std::function<void(const std::string &)> then);
-    void chooseSpecial(std::function<void(int)> then);
+    void chooseSpecial(std::function<void(const Special &)> then);
     void openMapInfo(); // the Map popup, its messages scrolled to the top
     void confirm(const std::string &text, std::function<void()> yes, std::function<void()> no);
     void startTyping(const std::string &label, const std::string &text, std::function<void(const std::string &)> apply);
@@ -246,7 +246,7 @@ private:
     bool _flatsOnly = false;
     std::function<void(int)> _onTexture;
     std::function<void(const std::string &)> _onThing;
-    std::function<void(int)> _onSpecial;
+    std::function<void(const Special &)> _onSpecial;
     std::string _confirmText;
     std::function<void()> _onYes;
     std::function<void()> _onNo;

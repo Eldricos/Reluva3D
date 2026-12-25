@@ -18,20 +18,6 @@ namespace reluva::strata {
 
 namespace {
 
-const char *keyName(KeyColor k) {
-    switch (k) {
-    case KeyColor::kRed:
-        return "red";
-    case KeyColor::kBlue:
-        return "blue";
-    case KeyColor::kYellow:
-        return "yellow";
-    case KeyColor::kNone:
-        break;
-    }
-    return "";
-}
-
 bool isUse(Trigger t) {
     return t == Trigger::kUseOnce || t == Trigger::kUseRepeat;
 }
@@ -70,14 +56,13 @@ void World::useLines() {
     int stopSector = sector;
     for (const auto &[t, wi] : crossings) {
         const Wall &w = _level.walls[size_t(wi)];
-        const LineSpecial *sp = lineSpecial(w.special);
         bool closed = !w.twoSided();
         if (!closed) {
             const Sector &f = _level.sectors[size_t(w.front)];
             const Sector &b = _level.sectors[size_t(w.back)];
             closed = std::min(f.ceilZ, b.ceilZ) - std::max(f.floorZ, b.floorZ) <= 0;
         }
-        if ((sp && isUse(sp->trigger)) || closed) {
+        if (isUse(w.special.trigger) || closed) {
             stopWall = wi;
             stopAt = t;
             stopSector = sector;
@@ -103,9 +88,8 @@ void World::useLines() {
 
     if (stopWall == kNone)
         return;
-    const LineSpecial *sp = lineSpecial(_level.walls[size_t(stopWall)].special);
-    if (sp && isUse(sp->trigger)) {
-        activate(stopWall, 0, sp->trigger, stopSector);
+    if (const Trigger t = _level.walls[size_t(stopWall)].special.trigger; isUse(t)) {
+        activate(stopWall, 0, t, stopSector);
         return;
     }
     sound(Sound::kOof, 0);
@@ -119,10 +103,9 @@ bool World::isDoorSector(int sector) const {
         const Wall &w = _level.walls[size_t(wi)];
         if (!w.twoSided() || w.front == w.back)
             continue;
-        const LineSpecial *sp = lineSpecial(w.special);
-        if (!sp)
+        if (!w.special)
             continue; // a door made before the room beyond it was drawn has no special on that side
-        if (!isDoorAction(sp->action))
+        if (!isDoorAction(w.special.action))
             return false;
         any = true;
     }
@@ -142,22 +125,22 @@ int World::doorBeyond(int side, int across) const {
 
 bool World::activate(int wall, int actor, Trigger how, int sideSector) {
     Wall &w = _level.walls[size_t(wall)];
-    const LineSpecial *sp = lineSpecial(w.special);
+    const Special &sp = w.special;
     if (!sp)
         return false;
     if (actor != 0) {
-        const bool door = sp->action == Action::kDoor && sp->key == KeyColor::kNone && isUse(sp->trigger);
-        const bool teleporter = sp->action == Action::kTeleport && !isUse(sp->trigger) && how != Trigger::kShoot;
+        const bool door = sp.action == Action::kDoor && sp.key == KeyColor::kNone && isUse(sp.trigger);
+        const bool teleporter = sp.action == Action::kTeleport && !isUse(sp.trigger) && how != Trigger::kShoot;
         if (!door && !teleporter)
             return false;
     }
-    if (sp->key != KeyColor::kNone && actor == 0 && !_player.keys[size_t(int(sp->key) - 1)]) {
-        message(std::string("You need the ") + keyName(sp->key) + " keycard for this.");
+    if (sp.key != KeyColor::kNone && actor == 0 && !_player.keys[size_t(int(sp.key) - 1)]) {
+        message(std::string("You need the ") + keyName(sp.key) + " keycard for this.");
         sound(Sound::kNoWay, 0);
         return false;
     }
     int across = w.twoSided() ? w.other(sideSector) : kNone;
-    if (isDoorAction(sp->action))
+    if (isDoorAction(sp.action))
         across = doorBeyond(sideSector, across);
     bool did = false;
     // With no tag, a special works the sector across the wall; with one, every sector tagged so.
@@ -169,14 +152,15 @@ bool World::activate(int wall, int actor, Trigger how, int sideSector) {
             eachTagged(w.tag, fn);
         }
     };
-    switch (sp->action) {
+    switch (sp.action) {
     case Action::kNone:
     case Action::kScroll:
+    case Action::kCount:
         return false;
     case Action::kDoor:
     case Action::kDoorOpen:
     case Action::kDoorClose:
-        each([&](int s) { did |= startDoor(s, sp->action, actor == 0 && isUse(sp->trigger) && w.tag == 0); });
+        each([&](int s) { did |= startDoor(s, sp.action, actor == 0 && isUse(sp.trigger) && w.tag == 0); });
         break;
     case Action::kLift:
         each([&](int s) { did |= startLift(s); });
@@ -189,7 +173,7 @@ bool World::activate(int wall, int actor, Trigger how, int sideSector) {
             m.kind = Mover::kFloor;
             m.sector = s;
             m.speed = rules::kFloorSpeed;
-            const bool up = sp->action == Action::kFloorRaise;
+            const bool up = sp.action == Action::kFloorRaise;
             m.target = up ? _level.nextHigherNeighbourFloor(s) : _level.lowestNeighbourFloor(s);
             m.direction = up ? 1 : -1;
             if ((up && m.target > sec.floorZ) || (!up && m.target < sec.floorZ))
@@ -218,7 +202,7 @@ bool World::activate(int wall, int actor, Trigger how, int sideSector) {
     case Action::kLightsOff:
         each([&](int s) {
             const int light =
-                sp->action == Action::kLightsOn ? _level.brightestNeighbourLight(s) : _level.darkestNeighbourLight(s);
+                sp.action == Action::kLightsOn ? _level.brightestNeighbourLight(s) : _level.darkestNeighbourLight(s);
             _baseLight[size_t(s)] = light;
             _level.sectors[size_t(s)].light = light;
             did = true;
@@ -237,7 +221,7 @@ bool World::activate(int wall, int actor, Trigger how, int sideSector) {
         did = true;
         break;
     case Action::kMessage:
-        if (isUse(sp->trigger)) {
+        if (isUse(sp.trigger)) {
             _player.terminal = std::max(1, w.tag);
             sound(Sound::kMessage, 0);
         } else if (w.tag >= 1 && size_t(w.tag) <= _level.info.messages.size()) {
@@ -249,10 +233,10 @@ bool World::activate(int wall, int actor, Trigger how, int sideSector) {
     }
     if (!did)
         return false;
-    if (isUse(sp->trigger) || how == Trigger::kShoot)
-        switchTexture(wall, sideSector, sp->trigger == Trigger::kUseRepeat);
-    if (sp->trigger == Trigger::kUseOnce || sp->trigger == Trigger::kWalkOnce || sp->trigger == Trigger::kShoot)
-        w.special = 0;
+    if (isUse(sp.trigger) || how == Trigger::kShoot)
+        switchTexture(wall, sideSector, repeats(sp.trigger));
+    if (!repeats(sp.trigger))
+        w.special = {};
     return true;
 }
 
@@ -422,11 +406,11 @@ void World::tryOpenDoor(int actor) {
     const std::vector<int> near = _near;
     for (int wi : near) {
         const Wall &w = _level.walls[size_t(wi)];
-        const LineSpecial *sp = lineSpecial(w.special);
+        const Special &sp = w.special;
         if (!sp || !w.twoSided() || distanceToSegment(a.pos, _level.start(w), _level.end(w)) >= reach)
             continue;
-        if (sp->action == Action::kDoor && sp->key == KeyColor::kNone && isUse(sp->trigger)) {
-            activate(wi, actor, sp->trigger, a.sector);
+        if (sp.action == Action::kDoor && sp.key == KeyColor::kNone && isUse(sp.trigger)) {
+            activate(wi, actor, sp.trigger, a.sector);
             return;
         }
     }
