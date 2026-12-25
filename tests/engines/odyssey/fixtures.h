@@ -4,7 +4,9 @@
 #pragma once
 
 // Odyssey's archives built in code, for its tests: a key with its BIFs, an
-// ERF and a RIM, laid out as the game's are, none of its data.
+// ERF and a RIM, none of its data. They're laid out as the game's are when
+// no gap or other order is asked for, but for an ERF's key list, which runs
+// backwards so that a resource is found by its id, and a RIM's dx twin.
 
 #include "common/bytes.h"
 #include "engines/odyssey/formats/erf_archive.h"
@@ -186,8 +188,11 @@ inline Bytes makeERF(const char *signature, const std::vector<Res> &res,
 }
 
 /**
- * A RIM as a module's: the table at 120, or `gap` bytes later, NULs between
- * the resources.
+ * A RIM laid out as a module's: the table at 120, or `gap` bytes later. The
+ * first resource is 8 bytes after the table, each next on the first
+ * multiple of 4 at least 16 bytes after the end of the one before, and 10
+ * NULs follow the last; one of no resources ends at its table. A dx twin's
+ * steps of 128 aren't made, whatever `word20` says.
  */
 inline Bytes makeRIM(const std::vector<Res> &res, uint32_t word20 = 0, size_t gap = 0) {
     Bytes b(kRIMHeaderSize);
@@ -196,17 +201,21 @@ inline Bytes makeRIM(const std::vector<Res> &res, uint32_t word20 = 0, size_t ga
     put32(b, 12, uint32_t(res.size()));
     put32(b, 16, uint32_t(tableAt));
     put32(b, 20, word20);
-    b.resize(tableAt + res.size() * kRIMEntrySize + 8);
+    b.resize(tableAt + res.size() * kRIMEntrySize);
+    size_t at = b.size() + 8;
     for (size_t i = 0; i < res.size(); ++i) {
         const size_t e = tableAt + i * kRIMEntrySize;
         putResRef(b, e, res[i].resref);
         put32(b, e + 16, res[i].type);
         put32(b, e + 20, uint32_t(i));
-        put32(b, e + 24, uint32_t(b.size()));
+        put32(b, e + 24, uint32_t(at));
         put32(b, e + 28, uint32_t(res[i].data.size()));
+        b.resize(at);
         b.insert(b.end(), res[i].data.begin(), res[i].data.end());
-        b.resize(b.size() + 16);
+        at = (b.size() + 16 + 3) / 4 * 4;
     }
+    if (!res.empty())
+        b.resize(b.size() + 10);
     return b;
 }
 

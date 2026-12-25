@@ -195,7 +195,8 @@ void testKey(const std::filesystem::path &tmp) {
     CHECK(set.read("acbonus.2da", out).ok && out == text("2DA V2.b\n"));
 }
 
-// Tables where the headers say, not where the game's files have them.
+// Tables where the headers say, not where the game's files have them. The
+// key gives its BIFs the sizes they'd have with no gap.
 void testMovedTables(const std::filesystem::path &tmp) {
     writeFile(tmp / "chitin.key", makeKey({{"data\\first.bif", kFirstBIF}, {"data\\second.bif", kSecondBIF}}, 12));
     writeFile(tmp / "data" / "first.bif", makeBIF(kFirstBIF, 0, 36));
@@ -295,6 +296,11 @@ void testRIM(const std::filesystem::path &tmp) {
     Bytes out;
     CHECK(!rim.read("3.utw", out) && out.empty());
     CHECK(rim.find("module", 2014) && rim.find("module", 2014)->id == 2);
+
+    // One of nothing is its header alone, as the install's four are.
+    writeFile(tmp / "empty.rim", makeRIM({}));
+    CHECK(std::filesystem::file_size(tmp / "empty.rim") == kRIMHeaderSize);
+    CHECK(!rim.open(tmp / "empty.rim") && rim.entries().empty());
 
     writeFile(tmp / "globaldx.rim", makeRIM({{"fx_droid01", 3008, text("mdx")}}, 1));
     CHECK(!rim.open(tmp / "globaldx.rim") && rim.word20() == 1 && rim.entries().size() == 1);
@@ -524,8 +530,8 @@ void testRIMRejects(const std::filesystem::path &tmp) {
     put32(b, kRIMHeaderSize + kRIMEntrySize + 24, 0xfffffff0);
     put32(b, kRIMHeaderSize + kRIMEntrySize + 28, 0x20);
     rejects(b, "b.utc runs past the end");
-    // The 16 NULs after it, and one of its bytes.
-    rejects(Bytes(good.begin(), good.end() - 17), "b.utc runs past the end");
+    // The 10 NULs after it, and one of its bytes.
+    rejects(Bytes(good.begin(), good.end() - 11), "b.utc runs past the end");
 }
 
 } // namespace
