@@ -51,7 +51,7 @@ public:
         } audioOff{_sys};
         Sounds sounds(mixer, _target.path);
         Music music(_sys, heard && musicVolume > 0 ? &mixer : nullptr, _target.path, instruments());
-        Context ctx{std::move(pack), std::move(art), Progress(_target.savePath), sounds, music, _sys, {}, 0};
+        Context ctx{std::move(pack), std::move(art), Progress(_target.savePath), sounds, music, _sys, {}, {}, 0};
         _sys.setWindowTitle("Reluva - " + ctx.pack.title);
         _screens.push_back(makeTitleScreen());
         _screens.back()->shown(ctx);
@@ -125,7 +125,7 @@ private:
     bool mayLeave(const Context &ctx, bool toLauncher) {
         const bool unsaved =
             std::any_of(_screens.begin(), _screens.end(), [&ctx](const auto &screen) { return screen->unsaved(ctx); });
-        return !unsaved || _sys.confirmQuit("Some levels aren't saved. Leave without saving them?", toLauncher);
+        return !unsaved || _sys.confirmQuit("The game isn't saved. Leave without saving it?", toLauncher);
     }
 
     Error show(const Context &ctx) {

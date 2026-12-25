@@ -6,6 +6,7 @@
 #include "devtools/tool.h"
 #include "engines/tilepuzzle/audio/music.h"
 #include "engines/tilepuzzle/audio/sounds.h"
+#include "engines/tilepuzzle/editor/game_list.h"
 #include "engines/tilepuzzle/formats/game_files.h"
 #include "engines/tilepuzzle/formats/pack.h"
 #include "engines/tilepuzzle/formats/text_file.h"
@@ -67,10 +68,14 @@ int cmdNew(int argc, char **argv) {
     return 0;
 }
 
-// What's wrong with the files a game can be played without.
+// What's wrong with the chapters, and with the files a game can be played without.
 std::vector<std::string> sideProblems(const Pack &pack) {
     std::vector<std::string> problems;
+    for (const GameProblem &problem : checkChapters(pack))
+        problems.push_back("chapter \"" + pack.chapters[problem.row.index].title + "\": " + problem.text);
     std::set<std::string> tunes{pack.titleTune()};
+    for (size_t c = 0; c < pack.chapters.size(); ++c)
+        tunes.insert(pack.chapterTune(c));
     for (size_t i = 0; i < pack.levels.size(); ++i)
         tunes.insert(pack.levelTune(i));
     tunes.erase("");

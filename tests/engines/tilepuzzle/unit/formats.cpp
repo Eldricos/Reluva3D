@@ -263,10 +263,8 @@ void testProgress(const fs::path &tmp) {
     const std::string direct = "R30";
     const std::string late = "W60R30";
     const std::string round = "D10R30U10";
-    Pack pack;
-    pack.levels = {{"a.txt", level, {}}, {"with a space.txt", level, {}}, {"c.txt", level, {}}};
     Progress progress(tmp / "saves");
-    CHECK(progress.next(pack) == 0 && progress.best("a.txt").ticks == -1 && progress.best("a.txt").moves == -1);
+    CHECK(progress.best("a.txt").ticks == -1 && progress.best("a.txt").moves == -1);
     CHECK(!progress.won("a.txt", level, late) && !progress.won("a.txt", level, round));
     CHECK(!progress.won("with a space.txt", level, direct));
     CHECK(!progress.won("c.txt", level, "R20") && progress.best("c.txt").ticks == -1); // no win at all
@@ -275,7 +273,7 @@ void testProgress(const fs::path &tmp) {
     Progress again(tmp / "saves");
     const Progress::Best best = again.best("a.txt");
     CHECK(best.ticks == 50 && best.moves == 3 && best.run == late);
-    CHECK(again.best("with a space.txt").run == direct && again.next(pack) == 2);
+    CHECK(again.best("with a space.txt").run == direct);
     CHECK(!again.won("a.txt", level, direct));
     CHECK(again.best("a.txt").ticks == 30 && again.best("a.txt").moves == 3 && again.best("a.txt").run == direct);
     CHECK(!again.won("a.txt", level, late) && again.best("a.txt").run == direct);
@@ -290,7 +288,7 @@ void testProgress(const fs::path &tmp) {
     CHECK(!writeTextFile(tmp / "saves" / "progress.txt", "600 a.txt\nnonsense\n90 with a space.txt\n"));
     Progress old(tmp / "saves");
     CHECK(old.best("a.txt").ticks == 600 && old.best("a.txt").moves == -1 && old.best("a.txt").run.empty());
-    CHECK(old.best("with a space.txt").ticks == 90 && old.next(pack) == 2);
+    CHECK(old.best("with a space.txt").ticks == 90);
     CHECK(!old.won("a.txt", level, late));
     const Progress updated(tmp / "saves");
     CHECK(updated.best("a.txt").ticks == 90 && updated.best("a.txt").moves == 3);

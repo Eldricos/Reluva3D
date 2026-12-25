@@ -29,6 +29,14 @@ struct Context {
     Sounds &sounds;
     Music &music;
     System &sys;
+    /** The level played last, by its file, and whether that was its first win: the lists show it, or the one after. */
+    struct Last {
+        std::string file;
+        bool beaten = false;
+        int count = 0; // of the levels opened so far
+        /** Equal when nothing has been played or won in between. */
+        bool operator==(const Last &) const = default;
+    } last;
 
     /** Puts a screen over the one that asks, or takes that one away: done once it returns. */
     ///@{

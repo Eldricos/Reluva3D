@@ -10,6 +10,8 @@ reluva_add_engine(tilepuzzle
         audio/music.cpp
         audio/sounds.cpp
         editor/dialogs.cpp
+        editor/game_list.cpp
+        editor/game_screen.cpp
         editor/editor_screen.cpp
         editor/level_edit.cpp
         editor/solution_screen.cpp
@@ -32,7 +34,8 @@ reluva_add_engine(tilepuzzle
         ui/controls.cpp
         ui/menus.cpp
         ui/play_screen.cpp
-        ui/progress.cpp)
+        ui/progress.cpp
+        ui/standing.cpp)
 
 # Its reluva-tool commands (reluva-tool help tilepuzzle lists them).
 reluva_add_engine_tools(tilepuzzle
@@ -46,10 +49,11 @@ set(tests ${PROJECT_SOURCE_DIR}/tests/engines/tilepuzzle)
 reluva_add_engine_tests(tilepuzzle
     SOURCES
         ${tests}/unit/audio.cpp
+        ${tests}/unit/chapters.cpp
         ${tests}/unit/editing.cpp
         ${tests}/unit/formats.cpp
         ${tests}/unit/rules.cpp
         ${tests}/unit/solutions.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.audio unit.editing unit.formats unit.rules unit.solutions engine)
+        unit.audio unit.chapters unit.editing unit.formats unit.rules unit.solutions engine)

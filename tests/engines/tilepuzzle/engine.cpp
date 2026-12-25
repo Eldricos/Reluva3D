@@ -12,10 +12,12 @@
 #include "common/headless_system.h"
 #include "engines/registry.h"
 #include "engines/tilepuzzle/formats/pack.h"
+#include "engines/tilepuzzle/formats/text_file.h"
 #include "engines/tilepuzzle/game/solution.h"
 #include "engines/tilepuzzle/ui/progress.h"
 #include "graphics/draw.h"
 
+#include "tests/engines/tilepuzzle/pictures.h"
 #include "tests/support/record.h"
 #include "tests/support/test.h"
 
@@ -131,6 +133,81 @@ Point swatch(ThingKind kind) {
 // The middle of a level's cell in the editor, with the view at the level's top left.
 Point cell(int x, int y) {
     return {x * 16 + 8, 18 + y * 16 + 8};
+}
+
+// A game of two chapters made in the editor's list, the second shut until the first is beaten.
+void chaptersTest(const MetaEngine &engine, const std::filesystem::path &tmp, test::Record &rec) {
+    GameTarget target;
+    target.path = tmp / "chapters";
+    target.savePath = tmp / "chapters saves";
+    Pack pack;
+    if (createPack(target.path, "Two Chapters") || Pack::load(target.path, pack))
+        return test::fail("the game can't be made");
+    pack.levels[0].level = test::levelOf({"######", "#@..X#", "#....#", "######"});
+    pack.levels[0].level.title = "Small";
+    pack.levels[0].level.medals = {3, 4, 5};
+    if (pack.saveLevel(0))
+        return test::fail("the game can't be saved");
+    {
+        Player player(rec);
+        player.press(key::kDown);
+        player.press(key::kReturn);
+        player.press(key::kF1 + 2);
+        player.press('d');
+        player.press('c');
+        for (int i = 0; i < 9; ++i)
+            player.press(key::kBackspace);
+        player.type("The Vault");
+        player.press(key::kTab);
+        player.type("1 brass");
+        player.press(key::kReturn);
+        player.look("chapter's form");
+        for (int i = 0; i < 5; ++i)
+            player.press(key::kBackspace);
+        player.type("silver");
+        player.press(key::kReturn);
+        player.press(key::kUp);
+        player.press('c');
+        player.press(key::kReturn);
+        // Over the other chapter with its level, where it would always be open, and back.
+        player.press(key::kDown);
+        player.press(key::kDown);
+        player.press(key::kUp, 40, keymod::kCtrl);
+        player.look("the game");
+        player.press(key::kDown, 40, keymod::kCtrl);
+        player.press('s', 40, keymod::kCtrl);
+        player.look("the game saved");
+        player.press(key::kDown);
+        player.press(key::kDelete);
+        player.look("taken off?");
+        player.press(key::kReturn);
+        player.look("without its level");
+        // Left without saving, it has it again.
+        player.press(key::kEscape);
+        player.press(key::kEscape);
+        player.press(key::kDown);
+        player.press(key::kReturn);
+        (void)engine.create(player, target)->run();
+        std::string list;
+        rec.add("chapters.list", readTextFile(target.path / kPackFile, list) ? "none" : test::Hash().text(list).hex());
+    }
+    Player player(rec);
+    player.press(key::kReturn);
+    player.look("chapters");
+    player.press(key::kDown);
+    player.press(key::kReturn); // it's shut
+    player.press(key::kUp);
+    player.press(key::kReturn);
+    player.look("a chapter's levels");
+    player.press(key::kReturn);
+    player.press(key::kRight, 2000);
+    player.look("a chapter opened");
+    player.press(key::kReturn);
+    player.press(key::kEscape);
+    player.look("the next chapter's levels");
+    player.press(key::kEscape);
+    player.look("chapters again");
+    (void)engine.create(player, target)->run();
 }
 
 void engineTest(const std::filesystem::path &tmp) {
@@ -314,6 +391,7 @@ void engineTest(const std::filesystem::path &tmp) {
         Pack after;
         rec.add("unsaved.file", !Pack::load(target.path, after) && after.levels[0].level == level ? "kept" : "changed");
     }
+    chaptersTest(*engine, tmp, rec);
     rec.check(RELUVA_SOURCE_DIR "/tests/engines/tilepuzzle/data/engine-record.txt", "tilepuzzle.engine",
               "tests/engines/tilepuzzle/engine.cpp");
 }

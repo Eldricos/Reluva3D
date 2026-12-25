@@ -15,18 +15,6 @@ namespace reluva::tilepuzzle {
 
 namespace {
 
-// The editor's screens take keys as they are, not as the game's controls.
-class Dialog : public Screen {
-public:
-    int width() const override { return kEditorWidth; }
-    int height() const override { return kEditorHeight; }
-    void update(Context &, const Controls &, int) override {}
-};
-
-bool clicked(const Event &ev) {
-    return ev.type == EventType::kMouseDown && ev.button == MouseButton::kLeft;
-}
-
 class Form : public Dialog {
 public:
     Form(std::string title, std::vector<Field> fields,
@@ -211,8 +199,9 @@ private:
 
 class Question : public Dialog {
 public:
-    Question(std::string question, std::vector<std::string> answers, std::function<void(Context &, size_t)> answered)
-        : _question(std::move(question)), _answers(std::move(answers)), _answered(std::move(answered)) {}
+    Question(const std::string &question, std::vector<std::string> answers,
+             std::function<void(Context &, size_t)> answered)
+        : _question(text::wrapped(question, 62)), _answers(std::move(answers)), _answered(std::move(answered)) {}
 
     void event(Context &ctx, const Event &ev) override {
         if (ev.type == EventType::kMouseMove || clicked(ev))
@@ -239,7 +228,8 @@ public:
     void draw(const Context &, Surface &out) const override {
         draw::fill(out, ega::kBlack);
         text::panel(out, {120, 110, out.w - 120, row(_answers.size()).top + 16}, ega::kBlue, ega::kLightCyan);
-        text::drawCentred(out, out.w / 2, 130, _question, ega::kYellow);
+        for (size_t i = 0; i < _question.size(); ++i)
+            text::drawCentred(out, out.w / 2, 130 + int(i) * text::kLineHeight, _question[i], ega::kYellow);
         for (size_t i = 0; i < _answers.size(); ++i) {
             const Rect r = row(i);
             if (i == _at)
@@ -249,8 +239,8 @@ public:
     }
 
 private:
-    static Rect row(size_t i) {
-        const int top = 160 + int(i) * 22;
+    Rect row(size_t i) const {
+        const int top = 160 + int(_question.size() - 1) * text::kLineHeight + int(i) * 22;
         return {200, top, kEditorWidth - 200, top + 18};
     }
 
@@ -259,100 +249,10 @@ private:
         _answered(ctx, _at);
     }
 
-    std::string _question;
+    std::vector<std::string> _question; // its lines
     std::vector<std::string> _answers;
     std::function<void(Context &, size_t)> _answered;
     size_t _at = 0;
-};
-
-class LevelList : public Dialog {
-public:
-    LevelList(size_t current, std::function<void(Context &, size_t)> open) : _at(current), _open(std::move(open)) {}
-
-    void event(Context &ctx, const Event &ev) override {
-        const size_t count = ctx.pack.levels.size();
-        if (ev.type == EventType::kMouseWheel) {
-            pick(int(_at) - ev.wheelY, count);
-        } else if (clicked(ev)) {
-            for (size_t i = _first; i < std::min(count, _first + kRows); ++i)
-                if (row(i).contains(ev.mouseX, ev.mouseY)) {
-                    _at = i;
-                    if (ev.clicks > 1)
-                        leave(ctx);
-                }
-        } else if (ev.type == EventType::kKeyDown) {
-            key(ctx, ev);
-        }
-    }
-
-    void draw(const Context &ctx, Surface &out) const override {
-        draw::fill(out, ega::kBlack);
-        text::panel(out, {24, 24, out.w - 24, out.h - 24}, ega::kBlue, ega::kLightCyan);
-        text::draw(out, 44, 40, "Levels", ega::kYellow, 2);
-        for (size_t i = _first; i < std::min(ctx.pack.levels.size(), _first + kRows); ++i) {
-            const Pack::Entry &e = ctx.pack.levels[i];
-            const Rect r = row(i);
-            if (i == _at)
-                draw::fillRect(out, r.left, r.top, r.width(), r.height(), ega::kCyan);
-            const std::string size = std::to_string(e.level.width()) + " x " + std::to_string(e.level.height());
-            text::draw(out, r.left + 6, r.top + 2, std::to_string(i + 1), ega::kWhite);
-            text::draw(out, r.left + 36, r.top + 2, text::fitted(e.level.title, 240), ega::kWhite);
-            const uint8_t dim = i == _at ? ega::kWhite : ega::kGrey;
-            text::draw(out, r.left + 286, r.top + 2, size, dim);
-            text::draw(out, r.left + 356, r.top + 2, text::fitted(e.file, 180), dim);
-        }
-        text::draw(out, 44, out.h - 66,
-                   "Enter: edit   N: new   D: duplicate   Ctrl+Up/Down: move   Del: take off the list",
-                   ega::kLightGreen);
-        text::draw(out, 44, out.h - 50, "Taking a level off the list leaves its file in the folder.   Esc: back",
-                   ega::kGrey);
-    }
-
-private:
-    static constexpr size_t kRows = 20;
-
-    Rect row(size_t i) const {
-        const int top = 72 + int(i - _first) * 16;
-        return {40, top, kEditorWidth - 40, top + 15};
-    }
-
-    void pick(int at, size_t count) {
-        _at = size_t(std::clamp(at, 0, int(count) - 1));
-        _first = std::clamp(_first, _at >= kRows ? _at - kRows + 1 : 0, _at);
-    }
-
-    void leave(Context &ctx) {
-        ctx.pop();
-        _open(ctx, _at);
-    }
-
-    void key(Context &ctx, const Event &ev) {
-        auto &levels = ctx.pack.levels;
-        const int by = ev.key == key::kUp ? -1 : ev.key == key::kDown ? 1 : 0;
-        if (ev.key == key::kEscape || ev.key == key::kReturn || ev.key == key::kKpEnter) {
-            // Esc too: the level that was open may have moved, or gone.
-            leave(ctx);
-        } else if (by != 0) {
-            const int to = int(_at) + by;
-            if ((ev.mods & keymod::kCtrl) && to >= 0 && to < int(levels.size()))
-                std::swap(levels[_at], levels[size_t(to)]);
-            pick(to, levels.size());
-        } else if (ev.key == 'n' || ev.key == 'd') {
-            Pack::Entry made{ctx.pack.freeFileName(), ev.key == 'd' ? levels[_at].level : startingLevel(),
-                             ev.key == 'd' ? levels[_at].music : ""};
-            if (ev.key == 'd')
-                made.level.title += " (copy)";
-            levels.insert(levels.begin() + std::ptrdiff_t(_at) + 1, std::move(made));
-            pick(int(_at) + 1, levels.size());
-        } else if (ev.key == key::kDelete && levels.size() > 1) {
-            levels.erase(levels.begin() + std::ptrdiff_t(_at));
-            pick(int(_at), levels.size());
-        }
-    }
-
-    size_t _at;
-    size_t _first = 0;
-    std::function<void(Context &, size_t)> _open;
 };
 
 class EditorHelp : public Dialog {
@@ -381,9 +281,9 @@ public:
             {"F6", "play it from the cell under the mouse"},
             {"F7", "watch the solution, or see where it goes wrong now"},
             {"F8", "look for a solution: for small levels"},
-            {"F2  F3", "the level's title, hint, size and rules; the list of levels"},
+            {"F2  F3", "the level's title, hint, size and music; the whole game, its levels and chapters"},
             {"PgUp  PgDn", "the level before, the level after"},
-            {"Ctrl+S", "save every level changed"},
+            {"Ctrl+S", "save the whole game"},
             {"Esc", "back to the title"},
         };
         draw::fill(out, ega::kBlack);
@@ -406,13 +306,9 @@ std::unique_ptr<Screen> makeForm(std::string title, std::vector<Field> fields,
     return std::make_unique<Form>(std::move(title), std::move(fields), std::move(done));
 }
 
-std::unique_ptr<Screen> makeQuestion(std::string question, std::vector<std::string> answers,
+std::unique_ptr<Screen> makeQuestion(const std::string &question, std::vector<std::string> answers,
                                      std::function<void(Context &, size_t)> answered) {
-    return std::make_unique<Question>(std::move(question), std::move(answers), std::move(answered));
-}
-
-std::unique_ptr<Screen> makeLevelList(size_t current, std::function<void(Context &, size_t)> open) {
-    return std::make_unique<LevelList>(current, std::move(open));
+    return std::make_unique<Question>(question, std::move(answers), std::move(answered));
 }
 
 std::unique_ptr<Screen> makeEditorHelp() {

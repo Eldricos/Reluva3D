@@ -4,6 +4,7 @@
 #include "engines/tilepuzzle/editor/editor_screen.h"
 
 #include "engines/tilepuzzle/editor/dialogs.h"
+#include "engines/tilepuzzle/editor/game_screen.h"
 #include "engines/tilepuzzle/editor/level_edit.h"
 #include "engines/tilepuzzle/editor/solution_screen.h"
 #include "engines/tilepuzzle/editor/solver_screen.h"
@@ -14,10 +15,12 @@
 #include "engines/tilepuzzle/render/text.h"
 #include "engines/tilepuzzle/render/view.h"
 #include "engines/tilepuzzle/ui/play_screen.h"
+#include "engines/tilepuzzle/ui/standing.h"
 
 #include <algorithm>
 #include <iterator>
 #include <map>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -56,11 +59,8 @@ constexpr ToolInfo kTools[] = {{"Draw", 'b'}, {"Line", 'l'}, {"Rect", 'r'}, {"Bo
                                {"Fill", 'f'}, {"Pick", 'i'}, {"Copy", 'c'}, {"Paste", 'v'}};
 static_assert(std::size(kTools) == size_t(Tool::kCount));
 
-constexpr const char *kTuneHelp =
-    "A tune from the game's folder: a .mid, .ogg, .mp3, .flac or .wav file. It's heard as you pick it.";
-
-constexpr const char *kButtons[] = {"F1 Help",  "F2 Setup", "F3 Levels", "F4 Check", "F5 Play",
-                                    "F7 Watch", "F8 Solve", "Undo",      "Redo",     "Save"};
+constexpr const char *kButtons[] = {"F1 Help",  "F2 Setup", "F3 Game", "F4 Check", "F5 Play",
+                                    "F7 Watch", "F8 Solve", "Undo",    "Redo",     "Save"};
 
 Rect paletteCell(int top, int i) {
     const int x = kPanelLeft + 8 + i % kPaletteColumns * kCell;
@@ -120,8 +120,8 @@ uint8_t miniColor(Ground ground, Thing thing) {
 class EditorScreen : public Screen {
 public:
     explicit EditorScreen(const Context &ctx)
-        : _saved(ctx.pack), _index(ctx.progress.next(ctx.pack)),
-          _edit(ctx.pack.levels[_index].level, ctx.pack.levels[_index].music) {
+        : _saved(ctx.pack), _index(levelToShow(standing(ctx.pack, ctx.progress), ctx)),
+          _file(ctx.pack.levels[_index].file), _edit(ctx.pack.levels[_index].level, ctx.pack.levels[_index].music) {
         lookAtPlayer();
         review(ctx);
     }
@@ -134,6 +134,7 @@ public:
             return a.file == b.file && a.level == b.level && a.music == b.music;
         };
         return ctx.pack.title != _saved.title || ctx.pack.author != _saved.author || ctx.pack.music != _saved.music ||
+               ctx.pack.chapters != _saved.chapters ||
                !std::equal(ctx.pack.levels.begin(), ctx.pack.levels.end(), _saved.levels.begin(), _saved.levels.end(),
                            same);
     }
@@ -219,12 +220,17 @@ private:
 
     void open(Context &ctx, size_t index) {
         _index = std::min(index, ctx.pack.levels.size() - 1);
-        _edit = LevelEdit(ctx.pack.levels[_index].level, ctx.pack.levels[_index].music);
+        say({});
+        const Pack::Entry &e = ctx.pack.levels[_index];
+        // Only its place in the list has changed: what can be undone stays.
+        if (_file == e.file)
+            return;
+        _file = e.file;
+        _edit = LevelEdit(e.level, e.music);
         _stroke = Stroke::kNone;
         _listing = false;
         lookAtPlayer();
         review(ctx);
-        say({});
     }
 
     // The list of problems
@@ -527,7 +533,18 @@ private:
         case key::kF1 + 1:
             return ctx.push(setupForm(ctx));
         case key::kF1 + 2:
-            return ctx.push(makeLevelList(_index, [this](Context &c, size_t index) { open(c, index); }));
+            return ctx.push(makeGameScreen(_index, {[this](Context &c, size_t index) { open(c, index); },
+                                                    [this](Context &c) {
+                                                        save(c);
+                                                        return std::exchange(_message, {});
+                                                    },
+                                                    [this](const Context &c) { return unsaved(c); },
+                                                    [this]() -> const Pack & { return _saved; },
+                                                    [this](const std::string &file) {
+                                                        _worked.erase(file);
+                                                        if (_file == file)
+                                                            _file.clear();
+                                                    }}));
         case key::kF1 + 3:
             return showProblems();
         case key::kF1 + 4:
@@ -607,7 +624,7 @@ private:
     void leave(Context &ctx) {
         if (!unsaved(ctx))
             return ctx.pop();
-        ctx.push(makeQuestion("Some levels aren't saved.", {"Save and leave", "Leave without saving", "Go on editing"},
+        ctx.push(makeQuestion("The game isn't saved.", {"Save and leave", "Leave without saving", "Go on editing"},
                               [this](Context &c, size_t answer) {
                                   if (answer == 2 || (answer == 0 && !save(c)))
                                       return;
@@ -674,6 +691,8 @@ private:
 
     std::unique_ptr<Screen> setupForm(const Context &ctx) {
         const Level &l = level();
+        const std::optional<size_t> chapter = ctx.pack.chapterOf(_index);
+        const bool chapters = chapter && !ctx.pack.chapters[*chapter].music.empty();
         std::vector<Field> fields = {
             {"Level's title", l.title, "Shown as the level starts."},
             {"Hint", l.hint, "What the level's signs say, but for those with a message of their own."},
@@ -687,12 +706,10 @@ private:
              Field::Kind::kNumber},
             {"Height", std::to_string(l.height()),
              "In cells, 3 to 128. They come or go at the bottom, inside its wall.", Field::Kind::kNumber},
-            {"Music", ctx.pack.levels[_index].music, kTuneHelp, Field::Kind::kTune, "the game's", ctx.pack.titleTune()},
-            {"Game's title", ctx.pack.title, "Shown on the title screen and in the launcher."},
-            {"Author", ctx.pack.author, "Shown on the title screen."},
-            {"Game's music", ctx.pack.music, kTuneHelp, Field::Kind::kTune, "none"},
+            {"Music", ctx.pack.levels[_index].music, kTuneHelp, Field::Kind::kTune,
+             chapters ? "the chapter's" : "the game's", ctx.pack.chapterTune(chapter)},
         };
-        return makeForm("Setup", std::move(fields), [this](Context &c, const std::vector<Field> &f) -> std::string {
+        return makeForm("The level", std::move(fields), [this](Context &c, const std::vector<Field> &f) -> std::string {
             int gems = -1;
             int time = 0;
             int w = 0;
@@ -706,9 +723,6 @@ private:
             if (!parseNumber(f[5].text, w) || !parseNumber(f[6].text, h) || std::min(w, h) < kMinLevelSize ||
                 std::max(w, h) > kMaxLevelSize)
                 return "The width and height are 3 to 128.";
-            c.pack.title = f[8].text;
-            c.pack.author = f[9].text;
-            c.pack.music = f[10].text;
             change(c, [&](LevelEdit &edit) {
                 edit.setDetails(f[0].text, f[1].text, gems, time, medals);
                 edit.setMusic(f[7].text);
@@ -935,6 +949,7 @@ private:
 
     Pack _saved; // the game as its files have it
     size_t _index;
+    std::string _file; // the level's
     LevelEdit _edit;
     std::vector<Problem> _problems;
     bool _listing = false; // they're listed over the map

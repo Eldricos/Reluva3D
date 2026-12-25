@@ -6,6 +6,7 @@
 #include "backends/graphics/sdl3/sdl_gpu.h"
 #include "backends/networking/sockets/socket_net.h"
 
+#include "common/fs.h"
 #include "image/image.h"
 
 #include <fstream>
@@ -1292,6 +1293,14 @@ void SdlSystem::showError(const std::string &title, const std::string &text) {
     if (_window)
         SDL_SetWindowRelativeMouseMode(_window, false);
     SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, title.c_str(), text.c_str(), _window);
+}
+
+Error SdlSystem::openFolder(const std::filesystem::path &folder) {
+    std::error_code ec;
+    const std::filesystem::path absolute = std::filesystem::absolute(folder, ec);
+    if (ec || !std::filesystem::is_directory(absolute, ec))
+        return Error::fail("the folder isn't there");
+    return SDL_OpenURL(fs::fileUrl(absolute).c_str()) ? Error::success() : Error::fail(SDL_GetError());
 }
 
 bool SdlSystem::confirmQuit(const std::string &text, bool toLauncher, const std::string &caption) {

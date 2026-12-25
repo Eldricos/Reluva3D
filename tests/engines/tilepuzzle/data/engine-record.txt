@@ -1,20 +1,20 @@
 # The record of tilepuzzle.engine (tests/engines/tilepuzzle/engine.cpp).
 # Written by `reluva-tests tilepuzzle.engine --update`; review its diff before committing.
 screen.title: 320x200 ec3dd51887ee7f4b
-screen.editor: 640x480 a9f97af76df64578
-screen.setup: 640x480 10761cc53347f9d7
-screen.drawn: 640x480 b24a4a364fd1e8b7
+screen.editor: 640x480 ddf4de3f2eff5c46
+screen.setup: 640x480 ee9b74ad46fcbf54
+screen.drawn: 640x480 e9f37c5187be8621
 screen.found: 640x480 772579677038d776
 screen.found and watched: 640x480 71cff5f5bc797b22
-screen.found and kept: 640x480 4a7dd73a0680f26d
+screen.found and kept: 640x480 3426a44acf690e83
 screen.beaten: 320x200 dedf5923fb6399eb
-screen.proven: 640x480 e1f138bb47b44c61
-screen.problems: 640x480 c16bde69fd935fe4
+screen.proven: 640x480 f013af3ff8904e57
+screen.problems: 640x480 7679bf65fb89e6aa
 screen.watched: 640x480 67328c543fe6df6b
 screen.a move on: 640x480 e2fa27fe57ef24ba
 screen.back by the mouse: 640x480 b5c6d11df170f5ca
 screen.watched to the end: 640x480 884b78efaec8fd9c
-screen.solution broken: 640x480 674a4d60b2881b88
+screen.solution broken: 640x480 fab699c6d150fe3e
 screen.where it breaks: 640x480 3449b5c7255bcc05
 screen.title again: 320x200 837aa410c82123cb
 editor.ended: well
@@ -37,9 +37,20 @@ game.best: 78 ticks, 7 moves, W8R70
 screen.best run: 320x200 4be08a9a5010fada
 screen.replay: 320x200 c19aca7081fb7b77
 screen.race: 320x200 c245339f8f32742e
-screen.not saved: 640x480 0091ae436f3b7cdd
+screen.not saved: 640x480 3ef0bb81fcd4004f
 screen.title after leaving: 320x200 837aa410c82123cb
 left.questions: 0
 left.file: kept
 unsaved.questions: 1
 unsaved.file: kept
+screen.chapter's form: 640x480 e3aec29c33168465
+screen.the game: 640x480 420beab7b00f4a4d
+screen.the game saved: 640x480 dfa909632d238a30
+screen.taken off?: 640x480 e7033fdc1ef5bc2f
+screen.without its level: 640x480 f37b869b14188aec
+chapters.list: ada96f2a69dca04a
+screen.chapters: 320x200 13ce626d09d62e96
+screen.a chapter's levels: 320x200 6d384c98a5a1e4c4
+screen.a chapter opened: 320x200 d3ae06743607ed79
+screen.the next chapter's levels: 320x200 7746c270ad151bec
+screen.chapters again: 320x200 8460b479523571a6

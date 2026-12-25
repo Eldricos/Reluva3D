@@ -12,6 +12,7 @@
 | `tilepuzzle.unit.rules` | Each rule on [rules.md](systems/rules.md), in a small level of its own |
 | `tilepuzzle.unit.formats` | Levels, games, tiles and progress written and read back, what's said of files with mistakes, damaged files, finding and verifying a game |
 | `tilepuzzle.unit.audio` | A game's tunes and its own sounds: which play, which are refused, and that one worked on is read again |
+| `tilepuzzle.unit.chapters` | A game's chapters: their file, when each opens, where a player goes next, and the editor's list of the game |
 | `tilepuzzle.unit.editing` | The editor's changes to a level, undoing them, and what it finds wrong with one |
 | `tilepuzzle.unit.solutions` | Recorded solutions, going back a move at a time, replays, where a change breaks a solution, medals, the solver, and that every level of the starter game can be beaten |
 
@@ -19,7 +20,8 @@
 
 `tilepuzzle.engine` (`tests/engines/tilepuzzle/engine.cpp`) makes a new game,
 draws a level in the editor with the mouse, beats it there, saves it, and
-plays it from the title, by the keys and clicks a person would use. The
+plays it from the title, by the keys and clicks a person would use. It makes a
+game of two chapters as well, and opens the second by playing. The
 pictures on the way and the files at the end are compared with its record
 (`data/engine-record.txt`).
 
@@ -53,9 +55,9 @@ None: there are no original files. The starter game is checked by
    move the solution goes wrong, and F7 shows it. F4 lists what else is wrong.
 7. Press Escape without saving: it asks first. Close the window instead: so
    does that.
-8. Put a tune in the game's folder and pick it with F2, for the game and for
-   the level: each is heard as it's picked, and then in its place. Put a
-   `gem.wav` in `sounds/`, and pick up a gem.
+8. Put a tune in the game's folder and pick it, for the game (F3, Enter on its
+   title) and for the level (F2): each is heard as it's picked, and then in
+   its place. Put a `gem.wav` in `sounds/`, and pick up a gem.
 9. With a controller, play a level from the title to its end.
 
 ## Last checked

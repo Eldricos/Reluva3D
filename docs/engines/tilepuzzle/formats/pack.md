@@ -27,9 +27,14 @@ tilepuzzle pack 1
 title: The Sunken Temple
 author: The Reluva contributors
 music: music/title.mid
+chapter: The Upper Halls
+music: music/halls.mid
 level: levels/01-first-steps.txt
 level: levels/02-stepping-stones.txt
-music: music/halls.mid
+music: none
+chapter: The Lower Halls
+needs: 2 silver
+level: levels/14-the-lower-halls.txt
 ```
 
 | Line | What |
@@ -38,7 +43,9 @@ music: music/halls.mid
 | `title:` | The game's title, on its title screen and in the launcher |
 | `author:` | Who made it, on its title screen; may be empty |
 | `level:` | A level's file, from the folder, with `/` between its parts. At least one |
-| `music:` | A [tune](#music): the game's before the first level, else that of the level above it |
+| `music:` | A [tune](#music): of the level or chapter above it, else the game's |
+| `chapter:` | The title of a [chapter](#chapters): the levels after it are in it, up to the next one |
+| `needs:` | What opens the chapter above it. Before the chapter's levels |
 
 No level may be named twice. No file may be outside the folder, be more than
 five folders deep, nor have a name longer than 250 bytes, its folders' names
@@ -47,9 +54,23 @@ the way to it hold more than 2000 files.
 
 ### Music
 
-The game's tune plays on its title, in its lists, and in every level without a
-tune of its own. `music: none` stands for silence: under a level, it has no
-tune though the game has one.
+A level without a tune of its own has its chapter's, and a chapter without one
+the game's, which plays on the title and where chapters are picked too. `music:
+none` stands for silence: a level under it has no tune though its chapter has
+one.
+
+### Chapters
+
+| `needs:` | What it takes, in the whole game |
+|---|---|
+| `5 levels` | Levels beaten |
+| `8 medals` | Levels with a [medal](../systems/play.md#medals) of any kind |
+| `6 silver` | Levels with a silver medal or better |
+| `3 gold` | Levels with a gold medal |
+| None, or a number of 0 | Nothing: it's open from the start |
+
+A game needn't have chapters, and levels may come before the first. How they
+are played is in [play.md](../systems/play.md#chapters).
 
 ## Behaviour
 
@@ -61,12 +82,14 @@ tune though the game has one.
 
 ## In Reluva
 
-`Pack` reads and writes it. `reluva-tool tilepuzzle new <folder> [title]`
+`Pack` reads and writes it. A chapter is kept as where it starts in the list
+of levels. `reluva-tool tilepuzzle new <folder> [title]`
 makes a new game, and `reluva-tool tilepuzzle check <game folder>` reads a
-whole one and says what's wrong with it.
+whole one and says what's wrong with it, chapters that can't be opened among it.
 
 ## Sources and checks
 
 - **Where the facts come from:** the format is this engine's own.
 - **How it was checked:** `tilepuzzle.unit.formats` writes games and reads
-  them back, and reads ones with mistakes.
+  them back, and reads ones with mistakes; `tilepuzzle.unit.chapters` does so
+  for chapters.

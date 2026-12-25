@@ -41,13 +41,37 @@ its ground.
 ### Getting around
 
 The wheel, the arrows, the middle button and a click on the small map move
-the view. Page Up and Page Down go to the level before and after. F3 lists
-the levels, to add, copy, move and take away.
+the view. Page Up and Page Down go to the level before and after.
+
+### The whole game
+
+F3 lists the game as its [file](../formats/pack.md) has it: its title, its
+chapters and their levels.
+
+| Key | What it does |
+|---|---|
+| Enter, or a double click | Go to the level; for the game or a chapter, its title, music and what else it has |
+| N | A new level after the one picked; on the game's line, at the end |
+| D | A copy of the level |
+| C | A chapter from the level picked on, up to the end of the one it's in |
+| Ctrl+Up, Ctrl+Down | Move a level, over a heading into the next chapter; or a chapter with all its levels. Shift does the same |
+| Del, or Backspace | Take a level off the list, which leaves its file; or a chapter's heading, which leaves its levels |
+| S | Write the engine's sounds into the game's folder, to start [its own](../formats/sounds.md#sounds) |
+| O | Open the game's folder |
+| Ctrl+S | Save |
+| Escape | Back to the level that was open |
+
+A line marked `!` has something wrong with it, which is said when it's picked:
+
+- its music isn't in the game's folder;
+- a chapter has no levels, so players don't see it;
+- it needs more than can be won in the chapters that can be open before it;
+- it's the first, so what it needs does nothing.
 
 ### Setting a level up
 
 F2 holds its title, hint, gems, time limit, [medals](play.md#medals), size and
-music, and the game's title, author and music. When the size changes, cells come or go at the right and the bottom,
+music. When the size changes, cells come or go at the right and the bottom,
 and a wall along those edges stays at the edge.
 
 *Music* picks among the [tunes](../formats/sounds.md#tunes) in the game's
@@ -131,12 +155,13 @@ prove a level can be beaten: only its solution does.
 
 ### Saving
 
-Ctrl+S writes every level changed, and the [list](../formats/pack.md). Both
-Escape and closing the window ask first if something isn't saved.
+Ctrl+S writes every level changed, and the [list](../formats/pack.md), here and
+on F3. Both Escape and closing the window ask first if something isn't saved.
 
 ## In Reluva
 
-`LevelEdit` holds a level with its undo steps, apart from the screen.
+`LevelEdit` holds a level with its undo steps, apart from the screen, and
+`src/engines/tilepuzzle/editor/game_list.h` has the changes to the whole game.
 `Solver` (`src/engines/tilepuzzle/game/solver.h`) is a search in steps, a few
 of which run between two pictures; the search is the same as `reluva-tool`'s.
 `Reel` (`src/engines/tilepuzzle/game/playthrough.h`) goes to any place in a
@@ -150,7 +175,7 @@ same checks, and more for making games outside the editor, are in
 | Command | What it does |
 |---|---|
 | `reluva-tool tilepuzzle new <folder> [title]` | Makes a new game with one empty level |
-| `reluva-tool tilepuzzle check <game folder>` | Looks for mistakes in every level, plays its solution, and reads the game's tunes and sounds |
+| `reluva-tool tilepuzzle check <game folder>` | Looks for mistakes in every level, plays its solution, looks for chapters that can't be opened, and reads the game's tunes and sounds |
 | `reluva-tool tilepuzzle solve <level file> [most positions] [--write]` | Searches for a solution, and keeps it with `--write`. For small levels: a large one has too many positions |
 | `reluva-tool tilepuzzle render <game folder> <output folder>` | Draws each level as a PNG |
 | `reluva-tool tilepuzzle tiles <out.png>` | Writes the engine's pictures, to start [a game's own](../formats/tiles.md) |
@@ -159,7 +184,8 @@ same checks, and more for making games outside the editor, are in
 ## Sources and checks
 
 - **Where the facts come from:** the editor is this engine's own.
-- **How it was checked:** `tilepuzzle.unit.editing` tries each change,
+- **How it was checked:** `tilepuzzle.unit.editing` tries each change to a
+  level, `tilepuzzle.unit.chapters` those to the game's list, thousands of them,
   `tilepuzzle.unit.solutions` breaks a solution in each of those ways, and
   `tilepuzzle.engine` draws, solves, beats, watches, breaks and saves a level
-  by mouse and keys.
+  by mouse and keys, and makes a game's chapters.

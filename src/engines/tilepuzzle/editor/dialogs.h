@@ -19,6 +19,19 @@ constexpr int kEditorWidth = 640;
 constexpr int kEditorHeight = 480;
 ///@}
 
+/** What the dialogs share: the editor's size, and keys taken as they are, not as the game's controls. */
+class Dialog : public Screen {
+public:
+    int width() const override { return kEditorWidth; }
+    int height() const override { return kEditorHeight; }
+    void update(Context & /*ctx*/, const Controls & /*controls*/, int /*ticks*/) override {}
+};
+
+/** Whether it's a click of the left button. */
+inline bool clicked(const Event &ev) {
+    return ev.type == EventType::kMouseDown && ev.button == MouseButton::kLeft;
+}
+
 /**
  * The key that opened a screen, and that may still be held down: neither its
  * repeats nor the letters they type are meant for the screen.
@@ -56,16 +69,16 @@ struct Field {
     std::string unset{};
     std::string unsetTune{};
 };
+/** What a tune's field says of itself. */
+constexpr const char *kTuneHelp =
+    "A tune from the game's folder: a .mid, .ogg, .mp3, .flac or .wav file. It's heard as you pick it.";
 /** A form over the editor; `done` gets the fields when it's accepted, and returns what's wrong with them, if anything. */
 std::unique_ptr<Screen> makeForm(std::string title, std::vector<Field> fields,
                                  std::function<std::string(Context &, const std::vector<Field> &)> done);
 
 /** A question with answers to pick from; `answered` gets the one picked, and Esc picks none. */
-std::unique_ptr<Screen> makeQuestion(std::string question, std::vector<std::string> answers,
+std::unique_ptr<Screen> makeQuestion(const std::string &question, std::vector<std::string> answers,
                                      std::function<void(Context &, size_t)> answered);
-
-/** The game's levels, to open, add, copy, move and take away. `open` gets the one to edit. */
-std::unique_ptr<Screen> makeLevelList(size_t current, std::function<void(Context &, size_t)> open);
 
 /** The editor's keys. */
 std::unique_ptr<Screen> makeEditorHelp();

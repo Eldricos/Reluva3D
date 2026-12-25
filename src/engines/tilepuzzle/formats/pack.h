@@ -5,9 +5,13 @@
 
 #include "common/types.h"
 #include "engines/tilepuzzle/formats/level.h"
+#include "engines/tilepuzzle/game/medals.h"
 
+#include <cstddef>
 #include <filesystem>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace reluva::tilepuzzle {
@@ -20,6 +24,30 @@ constexpr const char *kTilesFile = "tiles.png";
 /** What stands for silence where a tune's file would be. */
 constexpr const char *kNoMusic = "none";
 
+/** What a player has won in a game. */
+struct Winnings {
+    int levels = 0; // beaten
+    int medals = 0; // of any kind
+    int silver = 0; // or gold
+    int gold = 0;
+    /** Counts a level beaten, and its medal. */
+    void add(Medal medal);
+};
+
+/** What opens a chapter: so many levels beaten, or medals won, in the whole game. */
+struct Needs {
+    int count = 0; // 0: it's open from the start
+    int Winnings::*of = &Winnings::levels;
+    /** Equal when they need the same. */
+    bool operator==(const Needs &) const = default;
+};
+/** Reads what follows `needs:`, "6 silver"; empty is nothing. */
+bool parseNeeds(std::string_view text, Needs &out);
+/** The same as text; empty for nothing. */
+std::string writeNeeds(const Needs &needs);
+/** What it needs in words, "6 silver medals". */
+std::string needsText(const Needs &needs);
+
 /**
  * A game made with the engine: a folder with a list of levels, in the
  * order they're played, and their files. Its file is described in
@@ -30,7 +58,16 @@ struct Pack {
     struct Entry {
         std::string file; // as staysInFolder has it, like every file named here
         Level level;
-        std::string music; // a tune's file or kNoMusic; empty: the game's
+        std::string music; // a tune's file or kNoMusic; empty: the chapter's
+    };
+    /** Levels that belong together: from its first to the next chapter's. */
+    struct Chapter {
+        std::string title;
+        Needs needs;
+        std::string music; // as a level's; empty: the game's
+        size_t first = 0;  // in `levels`, or its size: chapters are in the levels' order, and may have none
+        /** Equal when their lines and their place are. */
+        bool operator==(const Chapter &) const = default;
     };
 
     std::filesystem::path folder;
@@ -38,7 +75,13 @@ struct Pack {
     std::string author;
     std::string music; // of the title and the menus, as a level's
     std::vector<Entry> levels;
+    std::vector<Chapter> chapters; // the levels before the first are in none
 
+    /** The chapter a level is in, and the end of a chapter's levels. */
+    ///@{
+    std::optional<size_t> chapterOf(size_t level) const;
+    size_t chapterEnd(size_t chapter) const;
+    ///@}
     /** Reads the folder's game and all its levels; an error names the file. */
     static Error load(const std::filesystem::path &folder, Pack &out);
     /** Reads only the title: empty if the folder holds no game. */
@@ -48,9 +91,10 @@ struct Pack {
      * played without: the first 100, among its first 1000.
      */
     static std::vector<std::string> missingFiles(const std::filesystem::path &folder);
-    /** The file of the tune heard on the title screen, and in a level; empty for silence. */
+    /** The file of the tune heard on the title screen, in a chapter and in a level; empty for silence. */
     ///@{
     std::string titleTune() const;
+    std::string chapterTune(std::optional<size_t> chapter) const;
     std::string levelTune(size_t index) const;
     ///@}
     /** Writes the list of levels, but not the levels. */

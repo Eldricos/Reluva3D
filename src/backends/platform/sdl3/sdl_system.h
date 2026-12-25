@@ -169,6 +169,7 @@ public:
     void setWheelPedals(int accelerator, int brake) override;
     bool confirmQuit(const std::string &text, bool toLauncher, const std::string &caption) override;
     void showError(const std::string &title, const std::string &text) override;
+    Error openFolder(const std::filesystem::path &folder) override;
     /** Recover after a cancelled native modal dialog; also usable by other platform dialogs. */
     void recoverModalInput();
     void setDisplayOptions(const DisplayOptions &options) override;

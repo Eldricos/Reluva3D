@@ -90,13 +90,6 @@ Error Progress::won(const std::string &file, const Level &level, const std::stri
     return writeTextFile(_file, text);
 }
 
-size_t Progress::next(const Pack &pack) const {
-    for (size_t i = 0; i < pack.levels.size(); ++i)
-        if (best(pack.levels[i].file).ticks < 0)
-            return i;
-    return 0;
-}
-
 std::string timeText(int ticks) {
     const int seconds = ticks / kTicksPerSecond;
     char text[24];

@@ -7,10 +7,12 @@
 #include "engines/tilepuzzle/game/playthrough.h"
 #include "engines/tilepuzzle/render/text.h"
 #include "engines/tilepuzzle/render/view.h"
+#include "engines/tilepuzzle/ui/standing.h"
 
 #include <algorithm>
 #include <array>
 #include <optional>
+#include <utility>
 
 namespace reluva::tilepuzzle {
 
@@ -21,6 +23,7 @@ constexpr int kCardLines = 23; // from the card's top to its first line
 constexpr int kCardLineHeight = 13;
 // Long enough to see what happened before a key held down goes on.
 constexpr int kTicksBeforeNext = kTicksPerSecond / 2;
+constexpr int kDoorWidth = 204; // of a line about a chapter
 // A replay goes this much faster while a way is held.
 constexpr int kFastReplay = 4;
 
@@ -86,6 +89,13 @@ public:
     }
 
     std::optional<std::string> tune(const Context &) const override { return _tune; }
+
+    void shown(Context &ctx) override {
+        if (!_index)
+            return;
+        ctx.last = {ctx.pack.levels[*_index].file, false, ctx.last.count + 1};
+        _chapters = standing(ctx.pack, ctx.progress);
+    }
 
     void event(Context &ctx, const Event &event) override {
         const bool click = event.type == EventType::kMouseDown && event.button == MouseButton::kLeft;
@@ -232,7 +242,7 @@ private:
             return rewind(ctx);
         case Choice::kNext:
             ctx.pop();
-            return ctx.push(makePlayScreen(ctx, *_index + 1));
+            return ctx.push(makePlayScreen(ctx, *_next));
         default:
             return ctx.pop();
         }
@@ -290,7 +300,25 @@ private:
         _before = _best;
         _saved = ctx.progress.won(file, _level, run);
         _best = ctx.progress.best(file);
-        _isLast = *_index + 1 == ctx.pack.levels.size();
+        ctx.last.beaten |= _before.ticks < 0;
+        const std::vector<ChapterStanding> before = std::exchange(_chapters, standing(ctx.pack, ctx.progress));
+        _next = levelAfter(_chapters, *_index);
+        // One line of those that opened and two of the one in the way, a title being as long as
+        // it likes: the card has no room for more.
+        _doors.clear();
+        const std::string now = "Now open: ";
+        int opened = 0;
+        for (size_t c = 0; c < _chapters.size(); ++c)
+            if (_chapters[c].open && !before[c].open && ++opened == 1)
+                _doors = {now + text::fitted(_chapters[c].title, kDoorWidth - text::width(now))};
+        if (opened > 1)
+            _doors = {std::to_string(opened) + " more chapters are open now"};
+        const size_t after = chapterOf(_chapters, *_index) + 1;
+        const bool room = opened == 0 || !_saved; // that it can't be saved takes a line as well
+        if (room && *_index + 1 == _chapters[after - 1].end && after < _chapters.size() && !_chapters[after].open) {
+            _doors.push_back(text::fitted(_chapters[after].title, kDoorWidth) + ":");
+            _doors.push_back(_chapters[after].missing);
+        }
     }
 
     void drawStatus(const Context &ctx, Surface &out) const {
@@ -392,12 +420,13 @@ private:
             if (c.medal != Medal::kNone)
                 c.lines.push_back(std::string(medalName(c.medal)) + " medal");
             addMedalLine(c.lines, c.medal);
+            c.lines.insert(c.lines.end(), _doors.begin(), _doors.end());
             if (!_index && _onWon)
                 c.lines.push_back("Kept as the level's solution");
             if (_saved)
                 c.lines.push_back("Your progress can't be saved");
             c.choices = {Choice::kLeave, Choice::kWatchThis, Choice::kRestart};
-            if (_index && !_isLast)
+            if (_next)
                 c.choices.insert(c.choices.begin(), Choice::kNext);
             c.fill = ega::kGreen;
             break;
@@ -439,7 +468,9 @@ private:
     const MedalMoves _medals;
     Progress::Best _best;
     Progress::Best _before; // the last win
-    bool _isLast = false;   // of the game's levels, once it's won
+    std::vector<ChapterStanding> _chapters;
+    std::optional<size_t> _next;     // the level to go on to, once it's won
+    std::vector<std::string> _doors; // what's said of the chapters that opened, or of the one in the way
     Playthrough _game;
     State _state;
     State _pausedIn = State::kPlaying;

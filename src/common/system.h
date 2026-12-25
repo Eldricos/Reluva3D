@@ -10,6 +10,7 @@
 #include "common/types.h"
 
 #include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <memory>
 #include <string>
@@ -200,6 +201,11 @@ public:
      * it, nothing: the launcher's status line still says it.
      */
     virtual void showError(const std::string &title, const std::string &text) { (void)title, (void)text; }
+    /** Shows a folder in the system's file manager, over the game; an error where it can't. */
+    virtual Error openFolder(const std::filesystem::path &folder) {
+        (void)folder;
+        return Error::fail("no file manager");
+    }
     /**
      * How the picture is shown (the player's display settings): taken up by
      * the next initGraphics() or init3D(); vsync at once. Backends without a

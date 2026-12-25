@@ -4,11 +4,30 @@
 
 ## Overview
 
-What the game does around the [rules](rules.md) while a level is played:
-going back a move, medals, and the player's best run, to be watched or raced
-against.
+What the game does around the [rules](rules.md): picking a level, going back a
+move, medals, and the player's best run, to be watched or raced against.
 
 ## How it works
+
+### Chapters
+
+*Play* on the title leads to a list of the game's levels, any of which can be
+played. A game with [chapters](../formats/pack.md#chapters) has a list of those
+first, and then one of the levels of the chapter picked.
+
+- A chapter that needs levels beaten or medals won is shut until the player has
+  them, and says how many they have. The first is always open.
+- One that has been open stays open: if any of its levels has been beaten, it's
+  open whatever it needs by now.
+- Levels before the first chapter are in one of their own, under the game's
+  title. A chapter without levels isn't shown, and with only one left, neither
+  is the list of them.
+
+Winning says which chapter that opened. *Next level* leads from a chapter's
+last level into the next one, passing over those that are shut, and the card
+says what the one after this needs, unless it opened another and has to say that
+the progress can't be saved, too. Back in the lists, the level played last
+is picked, or the one after it if it was beaten for the first time.
 
 ### Going back
 
@@ -84,7 +103,8 @@ kept on the way, two seconds apart at first and further in a long game.
 
 `Replay` plays a recording back, and `playerPath` has where its player is on
 each tick, for the ghost. `medalMoves` and `medalFor` (`game/medals.h`) give
-the medals, and `Progress` (`ui/progress.h`) keeps the rest.
+the medals, and `Progress` (`ui/progress.h`) keeps the rest. Which chapters are
+open isn't kept: `standing` (`ui/standing.h`) works it out from what's been won.
 
 ## Sources and checks
 
@@ -93,5 +113,6 @@ the medals, and `Progress` (`ui/progress.h`) keeps the rest.
   with every kind of move, after a loss, and through one of 1,500 moves, and
   compares each stop with how the level was. It also checks medals, replays
   and the ghost's path; `tilepuzzle.unit.formats` checks what's kept, old
-  files and changed levels among it. `tilepuzzle.engine` goes back, watches
-  and races with the keys.
+  files and changed levels among it. `tilepuzzle.unit.chapters` checks when a
+  chapter opens and where a player goes next. `tilepuzzle.engine` goes back,
+  watches and races with the keys, and opens a chapter.

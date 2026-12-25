@@ -10,7 +10,9 @@
 #include <algorithm>
 #include <cstdio>
 #include <initializer_list>
+#include <iterator>
 #include <set>
+#include <utility>
 
 namespace reluva::tilepuzzle {
 
@@ -20,6 +22,22 @@ constexpr std::string_view kFirstLine = "tilepuzzle pack 1";
 // Looking for a file takes a moment, and a list may name very many.
 constexpr size_t kMostLookedFor = 1000;
 constexpr size_t kMostMissing = 100;
+
+// The words for what a chapter needs, and what's said of one and of several.
+struct NeedsWord {
+    int Winnings::*of;
+    std::string_view word;
+    const char *one;
+    const char *more;
+};
+constexpr NeedsWord kNeeds[] = {{&Winnings::levels, "levels", " level beaten", " levels beaten"},
+                                {&Winnings::medals, "medals", " medal", " medals"},
+                                {&Winnings::silver, "silver", " silver medal", " silver medals"},
+                                {&Winnings::gold, "gold", " gold medal", " gold medals"}};
+
+const NeedsWord &wordFor(const Needs &needs) {
+    return *std::find_if(std::begin(kNeeds), std::end(kNeeds), [&](const NeedsWord &w) { return w.of == needs.of; });
+}
 
 // The list alone, its levels not read yet.
 Error parseList(std::string_view text, Pack &out) {
@@ -46,7 +64,19 @@ Error parseList(std::string_view text, Pack &out) {
         } else if (key == "music") {
             if (!value.empty() && value != kNoMusic && !staysInFolder(value))
                 return in.fail("a tune has to be in the game's folder");
-            (out.levels.empty() ? out.music : out.levels.back().music) = value;
+            // Of what's above it.
+            const bool heading = !out.chapters.empty() && out.chapters.back().first == out.levels.size();
+            (heading ? out.chapters.back().music : out.levels.empty() ? out.music : out.levels.back().music) = value;
+        } else if (key == "chapter") {
+            Pack::Chapter chapter;
+            chapter.title = value.empty() ? "Untitled" : value;
+            chapter.first = out.levels.size();
+            out.chapters.push_back(std::move(chapter));
+        } else if (key == "needs") {
+            if (out.chapters.empty() || out.chapters.back().first != out.levels.size())
+                return in.fail("what a chapter needs goes under its title, before its levels");
+            if (!parseNeeds(value, out.chapters.back().needs))
+                return in.fail("a chapter needs a number of levels, medals, silver or gold");
         } else {
             return in.fail("unknown name \"" + std::string(key) + "\"");
         }
@@ -71,6 +101,39 @@ std::string firstTune(std::initializer_list<std::string> tunes) {
 }
 
 } // namespace
+
+void Winnings::add(Medal medal) {
+    ++levels;
+    medals += medal >= Medal::kBronze ? 1 : 0;
+    silver += medal >= Medal::kSilver ? 1 : 0;
+    gold += medal == Medal::kGold ? 1 : 0;
+}
+
+bool parseNeeds(std::string_view text, Needs &out) {
+    const std::vector<std::string_view> words = splitWords(text);
+    Needs needs;
+    if (!words.empty()) {
+        if (words.size() != 2 || !parseNumber(words[0], needs.count))
+            return false;
+        const auto *const word = std::find_if(std::begin(kNeeds), std::end(kNeeds), [&](const NeedsWord &w) {
+            return w.word == words[1] || w.word == std::string(words[1]) + "s"; // "1 level"
+        });
+        if (word == std::end(kNeeds))
+            return false;
+        needs.of = word->of;
+    }
+    // One way to write nothing.
+    out = needs.count > 0 ? needs : Needs();
+    return true;
+}
+
+std::string writeNeeds(const Needs &needs) {
+    return needs.count == 0 ? "" : std::to_string(needs.count) + " " + std::string(wordFor(needs).word);
+}
+
+std::string needsText(const Needs &needs) {
+    return std::to_string(needs.count) + (needs.count == 1 ? wordFor(needs).one : wordFor(needs).more);
+}
 
 Error Pack::load(const std::filesystem::path &folder, Pack &out) {
     Pack pack;
@@ -111,17 +174,37 @@ std::vector<std::string> Pack::missingFiles(const std::filesystem::path &folder)
             missing.push_back(file);
     };
     need(pack.music);
+    for (const Chapter &c : pack.chapters)
+        need(c.music);
     for (const Entry &e : pack.levels)
         need(e.music);
     return missing;
+}
+
+std::optional<size_t> Pack::chapterOf(size_t level) const {
+    // The last that starts there or before: those that start at the same level but for it have none.
+    const auto after = std::upper_bound(chapters.begin(), chapters.end(), level,
+                                        [](size_t at, const Chapter &chapter) { return at < chapter.first; });
+    if (after == chapters.begin())
+        return std::nullopt;
+    return size_t(after - chapters.begin()) - 1;
+}
+
+size_t Pack::chapterEnd(size_t chapter) const {
+    return chapter + 1 < chapters.size() ? chapters[chapter + 1].first : levels.size();
 }
 
 std::string Pack::titleTune() const {
     return firstTune({music});
 }
 
+std::string Pack::chapterTune(std::optional<size_t> chapter) const {
+    return firstTune({chapter ? chapters[*chapter].music : "", music});
+}
+
 std::string Pack::levelTune(size_t index) const {
-    return firstTune({levels[index].music, music});
+    const std::optional<size_t> chapter = chapterOf(index);
+    return firstTune({levels[index].music, chapter ? chapters[*chapter].music : "", music});
 }
 
 Error Pack::saveList() const {
@@ -136,9 +219,18 @@ Error Pack::saveList() const {
     add("title", title);
     add("author", author);
     addMusic(music);
-    for (const Entry &e : levels) {
-        add("level", e.file);
-        addMusic(e.music);
+    size_t chapter = 0;
+    for (size_t i = 0; i <= levels.size(); ++i) {
+        for (; chapter < chapters.size() && chapters[chapter].first == i; ++chapter) {
+            add("chapter", chapters[chapter].title);
+            if (chapters[chapter].needs.count > 0)
+                add("needs", writeNeeds(chapters[chapter].needs));
+            addMusic(chapters[chapter].music);
+        }
+        if (i < levels.size()) {
+            add("level", levels[i].file);
+            addMusic(levels[i].music);
+        }
     }
     text += "\n";
     // A list that can't be read would shut the game, and its editor with it.
@@ -146,7 +238,12 @@ Error Pack::saveList() const {
     if (Error err = parseList(text, read))
         return withFile(kPackFile, err);
     const auto same = [](const Entry &a, const Entry &b) { return a.file == b.file && a.music == b.music; };
-    if (read.music != music || !std::equal(levels.begin(), levels.end(), read.levels.begin(), read.levels.end(), same))
+    const auto alike = [](const Chapter &a, const Chapter &b) {
+        return a.first == b.first && a.music == b.music && a.needs == b.needs;
+    };
+    if (read.music != music ||
+        !std::equal(levels.begin(), levels.end(), read.levels.begin(), read.levels.end(), same) ||
+        !std::equal(chapters.begin(), chapters.end(), read.chapters.begin(), read.chapters.end(), alike))
         return Error::fail("a file has a name that a game's list can't hold");
     return writeTextFile(folder / kPackFile, text);
 }

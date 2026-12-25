@@ -7,6 +7,7 @@
 #include "engines/tilepuzzle/game/medals.h"
 #include "engines/tilepuzzle/render/text.h"
 #include "engines/tilepuzzle/ui/play_screen.h"
+#include "engines/tilepuzzle/ui/standing.h"
 
 #include <algorithm>
 #include <iterator>
@@ -17,6 +18,7 @@ namespace reluva::tilepuzzle {
 namespace {
 
 constexpr int kRowHeight = 13;
+constexpr int kChapterHeight = 27; // two lines, and a tile beside them
 
 // A temple's wall all around the screen, torches in it.
 void drawFrame(const Art &art, Surface &out, int clock) {
@@ -44,7 +46,8 @@ public:
     void setCount(int count) { _count = count; }
     void pick(int row) {
         _picked = std::clamp(row, 0, std::max(0, _count - 1));
-        _first = std::clamp(_first, std::max(0, _picked - rows() + 1), _picked);
+        // With no room left below the last, where there are more above.
+        _first = std::clamp(_first, std::max(0, _picked - rows() + 1), std::min(_picked, std::max(0, _count - rows())));
     }
     void scroll(int by) { _first = std::clamp(_first + by, 0, std::max(0, _count - rows())); }
     int first() const { return _first; }
@@ -102,14 +105,29 @@ private:
 
 class LevelScreen : public Screen {
 public:
-    std::optional<std::string> tune(const Context &ctx) const override { return ctx.pack.titleTune(); }
+    explicit LevelScreen(size_t chapter) : _chapter(chapter) {}
+
+    std::optional<std::string> tune(const Context &ctx) const override {
+        return ctx.pack.chapterTune(ctx.pack.chapterOf(chapter().first));
+    }
 
     void shown(Context &ctx) override {
+        const bool fromLevel = !_chapters.empty();
+        _chapters = standing(ctx.pack, ctx.progress);
+        size_t level = levelToShow(_chapters, ctx);
+        if (fromLevel) {
+            _chapter = chapterOf(_chapters, level); // "Next level" may have led into another
+        } else if (chapterOf(_chapters, level) != _chapter) {
+            level = chapter().first;
+            for (size_t i = chapter().end; i-- > chapter().first;)
+                if (ctx.progress.best(ctx.pack.levels[i].file).ticks < 0)
+                    level = i;
+        }
         if (_medals.empty())
             for (const Pack::Entry &e : ctx.pack.levels)
                 _medals.push_back(medalMoves(e.level));
-        _menu.setCount(int(ctx.pack.levels.size()));
-        _menu.pick(int(ctx.progress.next(ctx.pack)));
+        _menu.setCount(int(chapter().end - chapter().first));
+        _menu.pick(int(level - chapter().first));
     }
 
     void event(Context &ctx, const Event &event) override {
@@ -128,23 +146,25 @@ public:
 
     void draw(const Context &ctx, Surface &out) const override {
         drawFrame(ctx.art, out, _clock);
-        text::drawCentred(out, out.w / 2, 22, "Choose a level", ega::kYellow);
+        const std::string heading = _chapters.size() > 1 ? chapter().title : "Choose a level";
+        text::drawCentred(out, out.w / 2, 22, text::fitted(heading, 250), ega::kYellow);
         _menu.drawBar(out);
         for (int i = _menu.first(); i < _menu.last(); ++i) {
-            const Pack::Entry &e = ctx.pack.levels[size_t(i)];
+            const size_t level = chapter().first + size_t(i);
+            const Pack::Entry &e = ctx.pack.levels[level];
             const Rect r = _menu.row(i);
             const bool picked = i == _menu.picked();
             const Progress::Best best = ctx.progress.best(e.file);
             if (picked)
                 draw::fillRect(out, r.left, r.top, r.width(), r.height(), ega::kBlue);
             const uint8_t color = picked ? ega::kWhite : best.ticks >= 0 ? ega::kGrey : ega::kLightCyan;
-            text::draw(out, r.left + 4, r.top + 1, std::to_string(i + 1), color);
+            text::draw(out, r.left + 4, r.top + 1, std::to_string(level + 1), color);
             text::draw(out, r.left + 28, r.top + 1, text::fitted(e.level.title, r.width() - 130), color);
             if (best.ticks < 0)
                 continue;
             const std::string time = timeText(best.ticks);
             text::draw(out, r.right - 6 - text::width(time), r.top + 1, time, ega::kLightGreen);
-            drawMedal(out, medalFor(_medals[size_t(i)], best.moves), r.right - 84, r.top + 1);
+            drawMedal(out, medalFor(_medals[level], best.moves), r.right - 84, r.top + 1);
             if (best.moves >= 0) {
                 const std::string moves = std::to_string(best.moves);
                 text::draw(out, r.right - 46 - text::width(moves), r.top + 1, moves, ega::kLightGreen);
@@ -153,10 +173,78 @@ public:
     }
 
 private:
-    void play(Context &ctx) { ctx.push(makePlayScreen(ctx, size_t(_menu.picked()))); }
+    const ChapterStanding &chapter() const { return _chapters[_chapter]; }
+    void play(Context &ctx) { ctx.push(makePlayScreen(ctx, chapter().first + size_t(_menu.picked()))); }
 
+    std::vector<ChapterStanding> _chapters;
+    size_t _chapter; // the one whose levels are shown
     Menu _menu{{24, 38, 296, 38 + 11 * kRowHeight}, kRowHeight};
     std::vector<MedalMoves> _medals; // each level's
+    int _clock = 0;
+};
+
+class ChapterScreen : public Screen {
+public:
+    std::optional<std::string> tune(const Context &ctx) const override { return ctx.pack.titleTune(); }
+
+    void shown(Context &ctx) override {
+        _chapters = standing(ctx.pack, ctx.progress);
+        _menu.setCount(int(_chapters.size()));
+        // Nothing played since a chapter was opened, that's still the one picked.
+        if (_opened != ctx.last)
+            _menu.pick(int(chapterOf(_chapters, levelToShow(_chapters, ctx))));
+    }
+
+    void event(Context &ctx, const Event &event) override {
+        if (_menu.event(event))
+            open(ctx);
+    }
+
+    void update(Context &ctx, const Controls &controls, int ticks) override {
+        _clock += ticks;
+        _menu.update(ctx, controls);
+        if (controls.select())
+            open(ctx);
+        else if (controls.menu())
+            ctx.pop();
+    }
+
+    void draw(const Context &ctx, Surface &out) const override {
+        drawFrame(ctx.art, out, _clock);
+        text::drawCentred(out, out.w / 2, 22, "Choose a chapter", ega::kYellow);
+        _menu.drawBar(out);
+        for (int i = _menu.first(); i < _menu.last(); ++i) {
+            const ChapterStanding &c = _chapters[size_t(i)];
+            const Rect r = _menu.row(i);
+            const bool picked = i == _menu.picked();
+            const int levels = int(c.end - c.first);
+            const bool done = c.beaten == levels;
+            if (picked)
+                draw::fillRect(out, r.left, r.top, r.width(), r.height() - 2, ega::kBlue);
+            const uint8_t color = !c.open ? ega::kGrey : picked ? ega::kWhite : done ? ega::kGrey : ega::kLightCyan;
+            text::draw(out, r.left + 26, r.top + 2, text::fitted(c.title, r.width() - 32), color);
+            std::string line = std::to_string(c.beaten) + " of " + std::to_string(levels) + " beaten";
+            if (c.medals > 0)
+                line += ", " + std::to_string(c.medals) + (c.medals == 1 ? " medal" : " medals");
+            if (!c.open)
+                line = "Needs " + c.missing;
+            text::draw(out, r.left + 26, r.top + 13, line, c.open ? ega::kLightGreen : ega::kLightRed);
+            const Tile gem = _clock / 20 % 2 ? Tile::kGem1 : Tile::kGem2;
+            ctx.art.draw(out, !c.open ? Tile::kDoorRed : done ? gem : Tile::kExitOpen, r.left + 4, r.top + 4);
+        }
+    }
+
+private:
+    void open(Context &ctx) {
+        if (_chapters[size_t(_menu.picked())].open) {
+            _opened = ctx.last;
+            ctx.push(std::make_unique<LevelScreen>(size_t(_menu.picked())));
+        }
+    }
+
+    std::vector<ChapterStanding> _chapters;
+    std::optional<Context::Last> _opened; // what had been played when a chapter was
+    Menu _menu{{24, 38, 296, 38 + 5 * kChapterHeight}, kChapterHeight};
     int _clock = 0;
 };
 
@@ -206,7 +294,7 @@ private:
 
     void choose(Context &ctx) {
         if (_menu.picked() == 0)
-            ctx.push(makeLevelScreen());
+            ctx.push(makePickScreen(ctx));
         else if (_menu.picked() == 1)
             ctx.push(makeEditorScreen(ctx));
         else
@@ -223,8 +311,10 @@ std::unique_ptr<Screen> makeTitleScreen() {
     return std::make_unique<TitleScreen>();
 }
 
-std::unique_ptr<Screen> makeLevelScreen() {
-    return std::make_unique<LevelScreen>();
+std::unique_ptr<Screen> makePickScreen(const Context &ctx) {
+    if (standing(ctx.pack, ctx.progress).size() > 1)
+        return std::make_unique<ChapterScreen>();
+    return std::make_unique<LevelScreen>(0);
 }
 
 } // namespace reluva::tilepuzzle

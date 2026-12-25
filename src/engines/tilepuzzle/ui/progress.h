@@ -32,8 +32,6 @@ public:
      * changed, and what was kept of it goes.
      */
     Error won(const std::string &file, const Level &level, const std::string &run);
-    /** The first level not beaten yet; the first of all once every one is. */
-    size_t next(const Pack &pack) const;
 
 private:
     std::filesystem::path _file;

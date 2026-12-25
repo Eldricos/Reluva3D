@@ -11,7 +11,10 @@ namespace reluva::tilepuzzle {
 
 /** The game's title, with Play, Level Editor and Quit. */
 std::unique_ptr<Screen> makeTitleScreen();
-/** The game's levels to pick from, starting at the first not beaten yet. */
-std::unique_ptr<Screen> makeLevelScreen();
+/**
+ * What a game is picked from: its chapters, or its levels if it has fewer than two.
+ * They start at the level played last, or the one after it once that's beaten.
+ */
+std::unique_ptr<Screen> makePickScreen(const Context &ctx);
 
 } // namespace reluva::tilepuzzle
