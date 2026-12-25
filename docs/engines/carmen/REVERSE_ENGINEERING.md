@@ -108,7 +108,7 @@ checking for enough memory, and the sound's are in
 | `reluva-tool carmen check` | Reads every resource, and says what can't be read |
 | `reluva-tool carmen extract` | Writes the pictures, texts, sounds and tunes out as PNG, text, WAV and MIDI files |
 | `reluva-tool carmen page` | Writes a page of the [data viewer](README.md#the-data-viewer) as a PNG |
-| `reluva-tool carmen play` | Plays the game without a window, by keys and clicks at the times given, and writes its screen as PNGs and its sound as WAV files |
+| `reluva-tool carmen play` | Plays the game without a window, by keys and clicks at the times given, or once the screen is still, and writes its screen as PNGs and its sound as WAV files |
 | `reluva-tool carmen tunes` | Lists what each tune writes to AdLib's chip, by checksum, and writes it out with the tune as a WAV file if asked |
 | `reluva-tool mz-info` | Unpacks the program, and writes out its memory if asked |
 | `reluva-tool mz-disasm` | Shows the program's instructions, from any segment:offset in these pages |

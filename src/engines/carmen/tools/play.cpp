@@ -20,8 +20,11 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <functional>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -29,6 +32,9 @@ namespace {
 using namespace reluva;
 using namespace reluva::carmen;
 using namespace reluva::tool;
+
+constexpr std::string_view kWhenStill = "still"; // or "still+", as a number's sign can go before it
+constexpr uint64_t kLongest = 3600000;           // that a run goes on, if a screen is waited for that's never still
 
 bool writeShot(const Player &player, const std::filesystem::path &file) {
     const Surface &screen = player.screen();
@@ -52,6 +58,7 @@ struct Run {
     Player player;
     Session session;
     std::optional<Sounds> sounds;
+    uint64_t last = 0;   // of the times that a step so far is at
     bool written = true; // whether all it wrote was
 };
 
@@ -70,11 +77,26 @@ bool plan(Run &run, const std::string &step) {
         run.session.year = int(parseNumber(step.c_str() + step.find('=') + 1));
         return true;
     }
-    char *rest = nullptr;
-    const uint64_t when = std::strtoull(step.c_str(), &rest, 10);
-    if (rest == step.c_str() || *rest != ':')
+    const size_t colon = step.find(':');
+    if (colon == std::string::npos)
         return false;
-    const std::string what = rest + 1;
+    // Does it at a time, or when the game waits for it.
+    std::function<void(std::function<void(uint64_t)>)> in;
+    const bool still = step.starts_with(kWhenStill);
+    const char *time = step.c_str() + (still ? kWhenStill.size() : 0);
+    char *rest = nullptr;
+    const uint64_t when = std::strtoull(time, &rest, 10);
+    if (rest != step.c_str() + colon || (rest == time && !still))
+        return false;
+    if (still) {
+        in = [&run, when](std::function<void(uint64_t)> todo) {
+            run.player.whenStill([todo = std::move(todo), when](uint64_t now) { todo(now + when); }, run.last);
+        };
+    } else {
+        run.last = std::max(run.last, when);
+        in = [when](const std::function<void(uint64_t)> &todo) { todo(when); };
+    }
+    const std::string what = step.substr(colon + 1);
     const size_t equals = what.find('=');
     const std::string verb = what.substr(0, equals);
     const std::string object = equals == std::string::npos ? "" : what.substr(equals + 1);
@@ -83,48 +105,54 @@ bool plan(Run &run, const std::string &step) {
     if (verb == "key") {
         const bool ctrl = object.starts_with("ctrl+");
         const uint32_t key = keyNamed(ctrl ? object.substr(5) : object);
-        player.press(when, key, ctrl ? keymod::kCtrl : 0);
+        in([&player, key, ctrl](uint64_t when) { player.press(when, key, ctrl ? keymod::kCtrl : 0); });
         return key != key::kUnknown;
     }
     if (verb == "type" && !object.empty()) {
-        player.type(when, object);
+        in([&player, object](uint64_t when) { player.type(when, object); });
         return true;
     }
     if ((verb == "click" || verb == "move") && std::sscanf(object.c_str(), "%d,%d", &x, &y) == 2) {
-        if (verb == "click")
-            player.click(when, x, y);
-        else
-            player.move(when, x, y);
+        in([&player, verb, x, y](uint64_t when) {
+            if (verb == "click")
+                player.click(when, x, y);
+            else
+                player.move(when, x, y);
+        });
         return true;
     }
     if (verb == "shot" && !object.empty()) {
-        player.at(when, [&run, file = run.folder / (object + ".png")] {
-            run.written = writeShot(run.player, file) && run.written;
+        in([&run, file = run.folder / (object + ".png")](uint64_t when) {
+            run.player.at(when, [&run, file] { run.written = writeShot(run.player, file) && run.written; });
         });
         return true;
     }
     if (verb == "sound" && !object.empty()) {
         player.keepSound();
-        player.at(when, [&run, file = run.folder / (object + ".wav")] {
-            audio::Sound sound;
-            sound.rate = Player::kRate;
-            sound.channels = 2;
-            sound.samples = run.player.sound();
-            run.written = writeFile(file.string().c_str(), audio::encodePcmWav(sound)) && run.written;
+        in([&run, file = run.folder / (object + ".wav")](uint64_t when) {
+            run.player.at(when, [&run, file] {
+                audio::Sound sound;
+                sound.rate = Player::kRate;
+                sound.channels = 2;
+                sound.samples = run.player.sound();
+                run.written = writeFile(file.string().c_str(), audio::encodePcmWav(sound)) && run.written;
+            });
         });
         return true;
     }
     if (verb == "playing") {
-        player.at(when, [&run, when] {
-            std::printf("%.1f s:", double(when) / 1000);
-            for (const uint16_t id : run.sounds->playing())
-                std::printf(" %d", int(id));
-            std::printf("\n");
+        in([&run](uint64_t when) {
+            run.player.at(when, [&run, when] {
+                std::printf("%.1f s:", double(when) / 1000);
+                for (const uint16_t id : run.sounds->playing())
+                    std::printf(" %d", int(id));
+                std::printf("\n");
+            });
         });
         return true;
     }
     if (verb == "leave") {
-        player.leave(when);
+        in([&player](uint64_t when) { player.leave(when); });
         return true;
     }
     return false;
@@ -132,18 +160,20 @@ bool plan(Run &run, const std::string &step) {
 
 int cmdPlay(int argc, char **argv) {
     if (argc < 6) {
-        std::fprintf(stderr,
-                     "usage: reluva-tool carmen play <game folder> <output folder> <seed> <step>...\n"
-                     "  a step: how many milliseconds after the start, a colon, and one of\n"
-                     "    key=<name>, or key=ctrl+<name>: %s\n"
-                     "    click=<x>,<y>  move=<x>,<y>  type=<words>  shot=<name>  leave\n"
-                     "    sound=<name>: writes all that has been heard till then\n"
-                     "    playing: says which sounds are\n"
-                     "  or, from the start:\n"
-                     "    device=%s, %s or %s: what sounds play on\n"
-                     "    saves=<folder>: where its agents are kept, which is nowhere without it\n"
-                     "    year=<year>: today's, 1990 without it\n",
-                     kKeyNames, kSoundBlasterWord, kAdLibWord, kSpeakerWord);
+        std::fprintf(
+            stderr,
+            "usage: reluva-tool carmen play <game folder> <output folder> <seed> <step>...\n"
+            "  a step: how many milliseconds after the start, or \"still\" for once nothing has changed on the screen\n"
+            "  for %d ms after the steps before, or \"still+<ms>\" for so long after that; a colon; and one of\n"
+            "    key=<name>, or key=ctrl+<name>: %s\n"
+            "    click=<x>,<y>  move=<x>,<y>  type=<words>  shot=<name>  leave\n"
+            "    sound=<name>: writes all that has been heard till then\n"
+            "    playing: says which sounds are\n"
+            "  or, from the start:\n"
+            "    device=%s, %s or %s: what sounds play on\n"
+            "    saves=<folder>: where its agents are kept, which is nowhere without it\n"
+            "    year=<year>: today's, 1990 without it\n",
+            int(Player::kStill), kKeyNames, kSoundBlasterWord, kAdLibWord, kSpeakerWord);
         return 2;
     }
     GameData data;
@@ -153,17 +183,17 @@ int cmdPlay(int argc, char **argv) {
     }
     Run run;
     run.folder = argv[3];
-    uint64_t last = 0;
+    bool waits = false;
     for (int i = 5; i < argc; ++i) {
         if (!plan(run, argv[i])) {
             std::fprintf(stderr, "no step %s\n", argv[i]);
             return 2;
         }
-        last = std::max(last, uint64_t(std::strtoull(argv[i], nullptr, 10)));
+        waits = waits || std::string_view(argv[i]).starts_with(kWhenStill);
     }
     // So that a run without one ends too.
     Player &player = run.player;
-    player.leave(last + 1000);
+    player.leave(waits ? kLongest : run.last + 1000);
     run.sounds.emplace(player, data, run.session.settings);
     run.session.seed = uint32_t(parseNumber(argv[4]));
     const Error err = play(player, data, *run.sounds, run.session);

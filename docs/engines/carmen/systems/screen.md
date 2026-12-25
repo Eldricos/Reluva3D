@@ -160,7 +160,8 @@ the title.
   without them.
 
 `reluva-tool carmen play` plays the game without a window, with keys and
-clicks at the times given, and writes the screen as PNGs.
+clicks at the times given, or each once the screen has been still for 8
+seconds, and writes the screen as PNGs.
 
 ## Sources and checks
 

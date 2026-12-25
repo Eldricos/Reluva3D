@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <deque>
 #include <functional>
 #include <map>
 #include <string_view>
@@ -38,6 +39,15 @@ public:
         });
     }
     ///@}
+    /**
+     * Has the player do something each time the screen has stayed the same
+     * for kStill, in the order these are given: that's when the game waits
+     * for them, as it never leaves it alone for as long by itself.
+     * @param what Given the time then, for when what it does is to happen.
+     * @param from Since when the screen has to have been still, at the earliest.
+     */
+    void whenStill(std::function<void(uint64_t)> what, uint64_t from = 0) { _next.emplace_back(from, std::move(what)); }
+    static constexpr uint64_t kStill = 8000;
     /** A key pressed and let go. */
     void press(uint64_t millis, uint32_t key, uint16_t mods = 0) {
         Event event;
@@ -110,6 +120,8 @@ public:
     }
     void updateScreen(const Surface &screen) override {
         HeadlessSystem::updateScreen(screen);
+        if (screen.pixels != _screen.pixels)
+            _still = getMillis();
         _screen = screen;
         for (const uint8_t pixel : screen.pixels)
             add(pixel);
@@ -137,6 +149,12 @@ public:
         _speaker(&_sound[before * 2], int(now - before));
     }
     bool pollEvent(Event &event) override {
+        if (!_next.empty() && getMillis() >= std::max(_still, _next.front().first) + kStill) {
+            const auto what = std::move(_next.front().second);
+            _next.pop_front();
+            _still = getMillis();
+            what(_still);
+        }
         while (!_plan.empty() && _plan.begin()->first <= getMillis()) {
             const auto next = _plan.extract(_plan.begin());
             if (next.mapped()(event))
@@ -150,7 +168,9 @@ private:
 
     void add(uint8_t byte) { _checksum = (_checksum ^ byte) * 0x100000001b3; }
 
-    std::multimap<uint64_t, std::function<bool(Event &)>> _plan; // each gives whether it's an event
+    std::multimap<uint64_t, std::function<bool(Event &)>> _plan;          // each gives whether it's an event
+    std::deque<std::pair<uint64_t, std::function<void(uint64_t)>>> _next; // when the screen is still, from a time on
+    uint64_t _still = 0; // since when it has been, or the last of them was done
     Surface _screen;
     std::array<Color, 256> _colors{};
     uint64_t _checksum = 0xcbf29ce484222325;
