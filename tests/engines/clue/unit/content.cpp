@@ -236,7 +236,7 @@ void testScripts(const stdfs::path &tmp) {
     writeFile(fixture.mods / "alpha" / "reluva.mod.ini", "[mod]\nschema=1\nname=Alpha\nversion=1\n");
     writeFile(fixture.mods / "alpha" / "reluva.mod.lua", kScript);
     const MetaEngine *meta = findEngine("clue");
-    CHECK(meta && meta->contentScriptLimits() && (meta->contentSupport() == ContentSupport{true, false, true}));
+    CHECK(meta && meta->contentScriptLimits() && (meta->contentSupport() == ContentSupport{true, false, true, true}));
     if (!meta)
         return;
     ContentStart start;

@@ -27,7 +27,32 @@ std::string lower(std::string_view s) {
     return out;
 }
 
-Error unescape(std::string_view cell, std::string &out) {
+std::vector<std::string_view> split(std::string_view line) {
+    std::vector<std::string_view> cells;
+    for (;;) {
+        const auto tab = line.find('\t');
+        cells.push_back(line.substr(0, tab));
+        if (tab == std::string_view::npos)
+            return cells;
+        line.remove_prefix(tab + 1);
+    }
+}
+
+std::string place(std::string_view name, size_t line) {
+    return std::string(name) + ", line " + std::to_string(line);
+}
+
+std::string where(std::string_view name, size_t line) {
+    return place(name, line) + ": ";
+}
+
+std::string describe(const TranslationKey &key) {
+    return key.file + " " + key.key + (key.column.empty() ? "" : " (" + key.column + ")");
+}
+
+} // namespace
+
+Error unescapeTableCell(std::string_view cell, std::string &out) {
     out.clear();
     for (size_t i = 0; i < cell.size(); i++) {
         if (cell[i] != '\\') {
@@ -53,7 +78,7 @@ Error unescape(std::string_view cell, std::string &out) {
     return Error::success();
 }
 
-std::string escape(std::string_view s) {
+std::string escapeTableCell(std::string_view s) {
     std::string out;
     for (char c : s) {
         if (c == '\t')
@@ -67,31 +92,6 @@ std::string escape(std::string_view s) {
     }
     return out;
 }
-
-std::vector<std::string_view> split(std::string_view line) {
-    std::vector<std::string_view> cells;
-    for (;;) {
-        const auto tab = line.find('\t');
-        cells.push_back(line.substr(0, tab));
-        if (tab == std::string_view::npos)
-            return cells;
-        line.remove_prefix(tab + 1);
-    }
-}
-
-std::string place(std::string_view name, size_t line) {
-    return std::string(name) + ", line " + std::to_string(line);
-}
-
-std::string where(std::string_view name, size_t line) {
-    return place(name, line) + ": ";
-}
-
-std::string describe(const TranslationKey &key) {
-    return key.file + " " + key.key + (key.column.empty() ? "" : " (" + key.column + ")");
-}
-
-} // namespace
 
 bool validTranslationLanguage(std::string_view tag) {
     size_t part = 0;
@@ -150,13 +150,13 @@ Error parseTranslationTable(std::string_view text, std::string_view name, std::v
         // Taken as it is: a name can't hold a tab or a line end, and may be
         // written with the game's backslashes.
         next.key.file = normalizeArchiveName(cells[0]);
-        if (Error e = unescape(cells[1], next.key.key))
+        if (Error e = unescapeTableCell(cells[1], next.key.key))
             return Error::fail(where(name, number) + e.message);
-        if (Error e = unescape(cells[2], next.key.column))
+        if (Error e = unescapeTableCell(cells[2], next.key.column))
             return Error::fail(where(name, number) + e.message);
-        if (Error e = unescape(cells[3], next.english))
+        if (Error e = unescapeTableCell(cells[3], next.english))
             return Error::fail(where(name, number) + e.message);
-        if (Error e = unescape(cells[4], next.translation))
+        if (Error e = unescapeTableCell(cells[4], next.translation))
             return Error::fail(where(name, number) + e.message);
         if (next.key.file.empty() || next.key.key.empty())
             return Error::fail(where(name, number) + "no file or key");
@@ -175,20 +175,21 @@ Error parseTranslationTable(std::string_view text, std::string_view name, std::v
 std::string formatTranslationTable(const std::vector<TranslationLine> &lines) {
     std::string out = "file\tkey\tcolumn\tenglish\ttranslation\n";
     for (const auto &line : lines)
-        out += line.key.file + '\t' + escape(line.key.key) + '\t' + escape(line.key.column) + '\t' +
-               escape(line.english) + '\t' + escape(line.translation) + '\n';
+        out += line.key.file + '\t' + escapeTableCell(line.key.key) + '\t' + escapeTableCell(line.key.column) + '\t' +
+               escapeTableCell(line.english) + '\t' + escapeTableCell(line.translation) + '\n';
     return out;
 }
 
 Error readTranslationPack(const Archive &pack, std::vector<TranslationLine> &out) {
     std::vector<std::string> names;
     for (const auto &name : pack.list())
-        if (normalizeArchiveName(name).ends_with(kTranslationTableSuffix))
+        if (const std::string file = normalizeArchiveName(name);
+            file.ends_with(kTranslationTableSuffix) && file != kSubtitleTable)
             names.push_back(name);
     std::sort(names.begin(), names.end(), [](const std::string &a, const std::string &b) {
         return normalizeArchiveName(a) < normalizeArchiveName(b);
     });
-    if (names.empty())
+    if (names.empty() && !pack.has(kSubtitleTable))
         return Error::fail("The translation has no tables (" + std::string(kTranslationTableSuffix) + " files)");
     std::vector<TranslationLine> all;
     std::map<TranslationKey, const TranslationLine *> seen;

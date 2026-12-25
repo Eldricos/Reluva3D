@@ -421,6 +421,7 @@ void Launcher::reviewMods() {
         _modsAddOns = _mods.untakenAddOns(meta->addOnsIn(target));
         const ContentGame base = meta->contentGame(target);
         _modsTranslations = base.support.translations;
+        _modsSubtitles = base.support.subtitles;
         ContentGame game;
         if (Error err = _mods.officialGame(base, game, _modsOfficialProblems))
             _modsOfficialError = err.message;
@@ -892,6 +893,8 @@ void Launcher::drawModsLanguage(const StoredContentProfile *editing) {
         ImGui::EndCombo();
     }
     ImGui::EndDisabled();
+    if (_modsSubtitles)
+        drawModsSubtitles(editing);
     if (!editing)
         ImGui::TextDisabled("Select or create a profile to choose its language.");
     if (packs.empty())
@@ -939,6 +942,38 @@ void Launcher::drawModsLanguage(const StoredContentProfile *editing) {
     ImGui::TextWrapped("%s", text.c_str());
     if (p.outOfDate || p.unknown || p.missingLetters)
         ImGui::TextDisabled("reluva-tool's translation-check names each line.");
+}
+
+void Launcher::drawModsSubtitles(const StoredContentProfile *editing) {
+    struct Choice {
+        const char *value;
+        const char *label;
+    };
+    static constexpr Choice kChoices[] = {
+        {"", "The Game's Way"},
+        {"off", "Off"},
+        {"on", "On"},
+        {"speaker", "On, With Who Speaks"},
+    };
+    const std::string chosen = editing ? editing->choices.subtitles : std::string();
+    const char *shown = chosen.c_str();
+    for (const Choice &choice : kChoices)
+        if (chosen == choice.value)
+            shown = choice.label;
+    ImGui::BeginDisabled(!editing);
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 18);
+    if (ImGui::BeginCombo("Subtitles##subtitles", shown)) {
+        for (const Choice &choice : kChoices)
+            if (ImGui::Selectable(choice.label, chosen == choice.value) && editing && chosen != choice.value)
+                modsLater([this, profile = editing->profileId,
+                           value = std::string(choice.value)] { return _mods.setSubtitles(profile, value); },
+                          std::string("Subtitles: ") + choice.label);
+        ImGui::EndCombo();
+    }
+    ImGui::EndDisabled();
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Spoken lines Reluva shows over the game. The game's way: on when the language holds "
+                          "them, else off; never over a line the game shows itself.");
 }
 
 void Launcher::drawModDetails(const RegisteredModObservation &mod) {

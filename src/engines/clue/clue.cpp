@@ -27,6 +27,7 @@
 #include "engines/clue/formats/resources.h"
 #include "engines/clue/translation.h"
 #include "engines/clue/ui/frontend.h"
+#include "graphics/subtitle_overlay.h"
 #include "engines/content_network.h"
 #include "engines/engine.h"
 
@@ -189,6 +190,20 @@ public:
                             _target.savePath.empty() ? std::filesystem::path()
                                                      : _target.savePath / clue::kPreferencesFile);
         game.configureInput(_target.settings);
+        // The butler's lines over the picture, clear of the bar he's heard over;
+        // the tools name a pack and a setting.
+        {
+            constexpr int kBar = clue::kScreenH - clue::kBarTop;
+            std::vector<std::string> told;
+            const auto choice = _target.settings.find("subtitles");
+            if (_target.content)
+                game.setSubtitles(startSubtitles(_sys, *_target.content, &told, kBar));
+            else if (pack != _target.settings.end())
+                game.setSubtitles(startSubtitles(_sys, pack->second,
+                                                 choice == _target.settings.end() ? "" : choice->second, &told, kBar));
+            for (const std::string &line : told)
+                log::warning("%s", line.c_str());
+        }
         const ContentNetwork network = contentNetwork(_target, sameFilesOption());
         game.setContent(network.fingerprint, network.sameFilesOnly);
         if (Error err = game.open(_target.resumeSave))
@@ -263,7 +278,7 @@ public:
     // Mods are folders of files found before the game's: it has no mods of
     // its own to switch between.
     // A translation's text is written into the game's files.
-    ContentSupport contentSupport() const override { return {true, false, true}; }
+    ContentSupport contentSupport() const override { return {true, false, true, true}; }
     Error translationFiles(const GameTarget &target, const std::vector<std::filesystem::path> &over,
                            std::unique_ptr<Archive> &files,
                            std::shared_ptr<const TranslationAdapter> &adapter) const override {

@@ -220,6 +220,15 @@ public:
      */
     virtual void setPauseHandshake(const std::function<bool(bool)> &handshake) { (void)handshake; }
 
+    /**
+     * What Reluva draws over the game's picture after the game's own
+     * drawing, such as its subtitles: given an RGBA32 surface of the
+     * picture's size, cleared, it returns whether it drew anything. Empty
+     * for none; reset between games. Backends without a window ignore it.
+     */
+    using ScreenOverlay = std::function<bool(Surface &over)>;
+    virtual void setScreenOverlay(const ScreenOverlay &overlay) { (void)overlay; }
+
     /** Engines may release ordinary cursor confinement during menus or dialogs. */
     virtual void setMouseConfinementAllowed(bool allowed) { (void)allowed; }
 

@@ -231,6 +231,7 @@ Error FrontEnd::open(const std::string &resume) {
     if (!lvl || _levelFile.open(*lvl) || parseLevel(_levelFile, _level) || _mansion->build(_data, _level))
         return Error::fail("Cannot initialize mansion for saved game");
     _play = std::make_unique<Play>(_sys, _screen, _data, _mixer, _resi, *_fonts, *_mansion, _level);
+    _play->setSubtitles(_subtitles);
     if (_inputConfigured)
         _play->configureInput(_inputSettings);
     _play->setLook(playLook());
@@ -397,6 +398,7 @@ void FrontEnd::go(Screen s) {
             _loadSlot = -1;
             started = true;
             _play = std::make_unique<Play>(_sys, _screen, _data, _mixer, _resi, *_fonts, *_mansion, _level);
+            _play->setSubtitles(_subtitles);
             if (_inputConfigured)
                 _play->configureInput(_inputSettings);
             _play->setLook(playLook());
@@ -409,6 +411,7 @@ void FrontEnd::go(Screen s) {
         if (!_play && _mansion) {
             started = true;
             _play = std::make_unique<Play>(_sys, _screen, _data, _mixer, _resi, *_fonts, *_mansion, _level);
+            _play->setSubtitles(_subtitles);
             if (_inputConfigured)
                 _play->configureInput(_inputSettings);
             _play->setLook(playLook());

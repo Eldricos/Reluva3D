@@ -2,6 +2,8 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "common/content_profile.h"
+
+#include "common/subtitles.h"
 #include "common/content_transfer.h"
 
 #include "common/archive.h"
@@ -78,6 +80,8 @@ Error validateProfile(const ContentProfile &profile) {
             profile.enabledMods.end())
             return Error::fail("A translation is chosen as a language, not enabled as a mod: " + profile.translation);
     }
+    if (!validSubtitleChoice(profile.subtitles))
+        return Error::fail("Not a subtitles setting: " + profile.subtitles);
     if (profile.resourceChoices.size() > kMaxResourceChoices)
         return Error::fail("Too many per-resource choices");
     for (const auto &[name, id] : profile.resourceChoices) {
@@ -182,6 +186,8 @@ Error storeContentProfile(Config &config, const std::string &target, const std::
         return Error::fail("Per-resource choices are kept only in a profile's own file");
     if (!profile.translation.empty())
         return Error::fail("A translation is kept only in a profile's own file");
+    if (!profile.subtitles.empty())
+        return Error::fail("A subtitles setting is kept only in a profile's own file");
     const auto key = prefix(profileId);
     config.set(target, key + "schema", "1");
     config.set(target, key + "mods", joinList(profile.enabledMods));
@@ -288,6 +294,8 @@ Error decodeStoredProfile(const Config &file, std::string_view targetId, std::st
     next.choices.nativeMod = file.get("content", "native");
     // Absent from profiles saved before translations.
     next.choices.translation = file.get("content", "translation");
+    // And before subtitles.
+    next.choices.subtitles = file.get("content", "subtitles");
     if (Error e = decodeResourceChoices(file, next.choices.resourceChoices))
         return e;
     if (Error e = validateProfile(next.choices))
@@ -359,6 +367,10 @@ ConfigSaveResult writeStoredContentProfileDetailed(const std::filesystem::path &
         file.unset("content", "translation");
     else
         file.set("content", "translation", profile.choices.translation);
+    if (profile.choices.subtitles.empty())
+        file.unset("content", "subtitles");
+    else
+        file.set("content", "subtitles", profile.choices.subtitles);
     encodeResourceChoices(file, profile.choices.resourceChoices);
     auto result = file.saveRecoverableDetailed(
         fault,
@@ -514,6 +526,7 @@ ContentSelection inspectContentSelection(const Config &config, const std::string
         result.profile.choices.nativeMod.clear();
         result.profile.choices.resourceChoices.clear();
         result.profile.choices.translation.clear();
+        result.profile.choices.subtitles.clear();
         result.state = ContentSelectionState::kTemporaryVanilla;
     }
     return result;

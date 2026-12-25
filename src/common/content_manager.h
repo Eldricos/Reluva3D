@@ -185,6 +185,8 @@ public:
      * registered for this game, or empty for the game's own.
      */
     Error setTranslation(std::string_view profileId, std::string_view localId);
+    /** Choose whether Reluva's subtitles are shown (ContentProfile::subtitles). */
+    Error setSubtitles(std::string_view profileId, std::string_view choice);
     /**
      * Choose the official layers the profile plays, in order: an
      * OfficialReleaseChoice's, or none for the game as installed.

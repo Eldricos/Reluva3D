@@ -26,6 +26,8 @@ namespace reluva::clue {
 constexpr int kScreenW = 640;
 constexpr int kScreenH = 480;
 ///@}
+/** The top of the play screen's bar, its ticker below. */
+constexpr int kBarTop = 413;
 
 /** Fills (x, y, w, h), clipped to the surface, opaque. */
 void fillRect(Surface &s, int x, int y, int w, int h, Color c);

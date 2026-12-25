@@ -64,6 +64,7 @@ add_library(reluva_common STATIC
     content_script.cpp
     translation.cpp
     translation_files.cpp
+    subtitles.cpp
     mod_catalog.cpp
     mod_directory_archive.cpp
     cue.cpp

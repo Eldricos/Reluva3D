@@ -1,0 +1,317 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "common/subtitles.h"
+
+#include "common/archive.h"
+#include "common/text.h"
+#include "common/translation.h"
+
+#include <algorithm>
+#include <charconv>
+
+namespace reluva {
+
+namespace {
+
+constexpr const char *kHeadings[] = {"sound", "from", "to", "speaker", "english", "translation"};
+
+// Kept up after its sound ends, so the last words aren't gone as they're heard.
+constexpr uint64_t kAfterSound = 300;
+// A sound never stopped and of no known length: up no longer than this.
+constexpr uint64_t kUnended = 60000;
+// A stop this close to a sound's end is its end (an engine tells it a frame late).
+constexpr uint64_t kEndTolerance = 100;
+
+std::string where(std::string_view name, size_t line) {
+    return std::string(name) + ", line " + std::to_string(line) + ": ";
+}
+
+std::vector<std::string_view> cellsOf(std::string_view line) {
+    std::vector<std::string_view> cells;
+    for (;;) {
+        const auto tab = line.find('\t');
+        cells.push_back(line.substr(0, tab));
+        if (tab == std::string_view::npos)
+            return cells;
+        line.remove_prefix(tab + 1);
+    }
+}
+
+bool milliseconds(std::string_view cell, uint32_t &out) {
+    if (cell.empty() || cell.size() > 9)
+        return false;
+    const auto [end, ec] = std::from_chars(cell.data(), cell.data() + cell.size(), out);
+    return ec == std::errc() && end == cell.data() + cell.size();
+}
+
+bool isAlnum(char c) {
+    return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
+}
+
+} // namespace
+
+bool validSubtitleChoice(std::string_view choice) {
+    return choice.empty() || choice == "off" || choice == "on" || choice == "speaker";
+}
+
+SubtitleMode subtitleChoiceMode(std::string_view choice, bool languageHasThem) {
+    if (choice == "speaker")
+        return SubtitleMode::kSpeaker;
+    if (choice == "on")
+        return SubtitleMode::kOn;
+    if (choice == "off")
+        return SubtitleMode::kOff;
+    return languageHasThem ? SubtitleMode::kOn : SubtitleMode::kOff;
+}
+
+std::string subtitleSoundName(std::string_view name) {
+    std::string out = normalizeArchiveName(name);
+    const size_t slash = out.rfind('/');
+    const size_t dot = out.rfind('.');
+    if (dot == std::string::npos || (slash != std::string::npos && dot < slash))
+        return out;
+    const std::string_view ext = std::string_view(out).substr(dot + 1);
+    if (ext.empty() || ext.size() > 4 || !std::all_of(ext.begin(), ext.end(), isAlnum) ||
+        std::all_of(ext.begin(), ext.end(), [](char c) { return c >= '0' && c <= '9'; }))
+        return out;
+    out.resize(dot);
+    return out;
+}
+
+Error parseSubtitleTable(std::string_view text, std::string_view name, std::vector<SubtitleLine> &out) {
+    if (text.size() > kTranslationTableBytes)
+        return Error::fail(std::string(name) + ": larger than a table may be");
+    if (text.starts_with("\xef\xbb\xbf"))
+        text.remove_prefix(3);
+    if (!text::validUtf8(text))
+        return Error::fail(std::string(name) + ": not UTF-8");
+    if (text.find('\0') != std::string_view::npos)
+        return Error::fail(std::string(name) + ": holds a NUL");
+    std::vector<SubtitleLine> lines;
+    bool headings = false;
+    size_t number = 0;
+    while (!text.empty()) {
+        const auto end = text.find('\n');
+        auto line = text.substr(0, end);
+        text.remove_prefix(end == std::string_view::npos ? text.size() : end + 1);
+        number++;
+        if (line.ends_with('\r'))
+            line.remove_suffix(1);
+        if (line.find('\r') != std::string_view::npos)
+            return Error::fail(where(name, number) + "a CR inside a line");
+        if (line.empty() || line.front() == '#')
+            continue;
+        const auto cells = cellsOf(line);
+        if (cells.size() != std::size(kHeadings))
+            return Error::fail(where(name, number) + std::to_string(cells.size()) + " cells, not 6");
+        if (!headings) {
+            for (size_t i = 0; i < cells.size(); i++)
+                if (text::toLower(cells[i]) != kHeadings[i])
+                    return Error::fail(where(name, number) +
+                                       "the headings aren't sound, from, to, speaker, english, translation");
+            headings = true;
+            continue;
+        }
+        SubtitleLine next;
+        next.sound = subtitleSoundName(cells[0]);
+        if (next.sound.empty())
+            return Error::fail(where(name, number) + "no sound");
+        if (cells[1].empty() != cells[2].empty())
+            return Error::fail(where(name, number) + "a span needs both its from and its to");
+        if (!cells[1].empty() &&
+            (!milliseconds(cells[1], next.from) || !milliseconds(cells[2], next.to) || next.from >= next.to))
+            return Error::fail(where(name, number) + "from and to aren't milliseconds, from before to");
+        if (Error e = unescapeTableCell(cells[3], next.speaker))
+            return Error::fail(where(name, number) + e.message);
+        if (Error e = unescapeTableCell(cells[4], next.english))
+            return Error::fail(where(name, number) + e.message);
+        if (Error e = unescapeTableCell(cells[5], next.translation))
+            return Error::fail(where(name, number) + e.message);
+        if (next.text().empty())
+            return Error::fail(where(name, number) + "no words");
+        if (lines.size() == kSubtitleLines)
+            return Error::fail(std::string(name) + ": more lines than a pack's subtitles may hold");
+        next.line = number;
+        lines.push_back(std::move(next));
+    }
+    if (!headings)
+        return Error::fail(std::string(name) + ": no headings");
+    // A sound's lines: one for the whole, or spans apart.
+    std::vector<const SubtitleLine *> order;
+    order.reserve(lines.size());
+    for (const auto &line : lines)
+        order.push_back(&line);
+    std::stable_sort(order.begin(), order.end(), [](const SubtitleLine *a, const SubtitleLine *b) {
+        return a->sound != b->sound ? a->sound < b->sound : a->from < b->from;
+    });
+    for (size_t i = 1; i < order.size(); i++) {
+        const SubtitleLine &a = *order[i - 1];
+        const SubtitleLine &b = *order[i];
+        if (a.sound != b.sound)
+            continue;
+        if (a.to == 0 || b.to == 0)
+            return Error::fail(where(name, b.line) + b.sound + " is said whole at line " +
+                               std::to_string(a.to == 0 ? a.line : b.line) + ", and has other lines");
+        if (b.from < a.to)
+            return Error::fail(where(name, b.line) + b.sound + "'s span overlaps line " + std::to_string(a.line) +
+                               "'s");
+    }
+    out = std::move(lines);
+    return Error::success();
+}
+
+std::string formatSubtitleTable(const std::vector<SubtitleLine> &lines) {
+    std::string out = "sound\tfrom\tto\tspeaker\tenglish\ttranslation\n";
+    for (const auto &line : lines) {
+        out += line.sound + '\t';
+        if (line.to != 0)
+            out += std::to_string(line.from) + '\t' + std::to_string(line.to) + '\t';
+        else
+            out += "\t\t";
+        out += escapeTableCell(line.speaker) + '\t' + escapeTableCell(line.english) + '\t' +
+               escapeTableCell(line.translation) + '\n';
+    }
+    return out;
+}
+
+Error readSubtitles(const Archive &pack, std::vector<SubtitleLine> &out) {
+    out.clear();
+    if (!pack.has(kSubtitleTable))
+        return Error::success();
+    std::vector<uint8_t> bytes;
+    std::unique_ptr<ContentReader> reader;
+    if (!pack.openReader(kSubtitleTable, {kTranslationTableBytes + 1, kTranslationTableBytes + 1}, reader)) {
+        if (reader->size() > kTranslationTableBytes)
+            return Error::fail(std::string(kSubtitleTable) + ": larger than a table may be");
+        if (Error e = reader->read(reader->size(), bytes))
+            return Error::fail(std::string(kSubtitleTable) + ": " + e.message);
+    } else if (Error e = pack.read(kSubtitleTable, bytes)) {
+        return Error::fail(std::string(kSubtitleTable) + ": " + e.message);
+    }
+    return parseSubtitleTable({reinterpret_cast<const char *>(bytes.data()), bytes.size()}, kSubtitleTable, out);
+}
+
+uint32_t subtitleReadingTime(std::string_view text) {
+    size_t letters = 0;
+    for (size_t i = 0; i < text.size();) {
+        text::nextUtf8(text, i);
+        letters++;
+    }
+    // About 17 letters a second, near the most a reader is asked to keep up with.
+    return uint32_t(1000 + 60 * std::min<size_t>(letters, 1000));
+}
+
+SubtitleTrack::SubtitleTrack(std::vector<SubtitleLine> lines) : _count(lines.size()) {
+    for (auto &line : lines)
+        _bySound[line.sound].push_back(std::move(line));
+    for (auto &[sound, said] : _bySound)
+        std::stable_sort(said.begin(), said.end(),
+                         [](const SubtitleLine &a, const SubtitleLine &b) { return a.from < b.from; });
+}
+
+bool SubtitleTrack::has(std::string_view sound) const {
+    return _bySound.count(std::string(sound)) != 0;
+}
+
+bool SubtitleTrack::window(const Playing &sound, const SubtitleLine &line, uint64_t now, uint64_t &from,
+                           uint64_t &until, uint64_t &said) {
+    from = sound.start + line.from;
+    const uint64_t reading = subtitleReadingTime(line.text());
+    // A span past the sound's end is never said.
+    if (sound.end != 0 && sound.end <= from && line.to != 0)
+        return false;
+    if (sound.cut && sound.end <= from)
+        return false;
+    if (line.to == 0 && sound.end == 0) {
+        // Still playing, for as long as it may be.
+        said = from + reading;
+        until = std::min(std::max(now + 1, said), from + std::max<uint64_t>(kUnended, reading));
+        return true;
+    }
+    said = line.to == 0 ? sound.end : sound.start + line.to;
+    if (sound.end != 0)
+        said = std::min(said, sound.end);
+    if (sound.cut) {
+        until = said;
+    } else {
+        until = std::max(said + kAfterSound, from + reading);
+    }
+    return true;
+}
+
+void SubtitleTrack::forget(uint64_t now) {
+    std::erase_if(_playing, [&](const Playing &sound) {
+        for (const SubtitleLine &line : *sound.lines) {
+            uint64_t from = 0;
+            uint64_t until = 0;
+            uint64_t said = 0;
+            // Its end not known: kept for stopped(), for as long as it may be up.
+            if ((sound.end == 0 && now < sound.start + 2 * kUnended) ||
+                (window(sound, line, now, from, until, said) && until > now))
+                return false;
+        }
+        return true;
+    });
+}
+
+uint64_t SubtitleTrack::started(std::string_view sound, uint64_t now, uint32_t length) {
+    const auto found = _bySound.find(std::string(sound));
+    if (found == _bySound.end())
+        return 0;
+    std::lock_guard lock(_mutex);
+    forget(now);
+    Playing next;
+    next.handle = _next++;
+    next.start = now;
+    next.end = length ? now + length : 0;
+    next.lines = &found->second;
+    _playing.push_back(next);
+    return next.handle;
+}
+
+void SubtitleTrack::stopped(uint64_t handle, uint64_t now) {
+    if (handle == 0)
+        return;
+    std::lock_guard lock(_mutex);
+    for (Playing &sound : _playing) {
+        if (sound.handle != handle)
+            continue;
+        if (sound.end == 0)
+            sound.end = std::max(now, sound.start);
+        else if (!sound.cut && now + kEndTolerance < sound.end) {
+            sound.end = std::max(now, sound.start);
+            sound.cut = true;
+        }
+    }
+    forget(now);
+}
+
+void SubtitleTrack::stopAll(uint64_t now) {
+    std::vector<uint64_t> handles;
+    {
+        std::lock_guard lock(_mutex);
+        for (const Playing &sound : _playing)
+            handles.push_back(sound.handle);
+    }
+    for (uint64_t handle : handles)
+        stopped(handle, now);
+}
+
+std::vector<ShownSubtitle> SubtitleTrack::shown(uint64_t now) const {
+    std::vector<ShownSubtitle> out;
+    std::lock_guard lock(_mutex);
+    for (const Playing &sound : _playing)
+        for (const SubtitleLine &line : *sound.lines) {
+            uint64_t from = 0;
+            uint64_t until = 0;
+            uint64_t said = 0;
+            if (window(sound, line, now, from, until, said) && from <= now && now < until)
+                out.push_back({line.text(), line.speaker, from, std::max(said, from + 1)});
+        }
+    std::stable_sort(out.begin(), out.end(),
+                     [](const ShownSubtitle &a, const ShownSubtitle &b) { return a.from < b.from; });
+    return out;
+}
+
+} // namespace reluva

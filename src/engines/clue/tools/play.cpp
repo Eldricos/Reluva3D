@@ -8,6 +8,7 @@
 // them. Used by the game-files test (tests/engines/clue/gamedata.cmake).
 
 #include "common/headless_system.h"
+#include "graphics/subtitle_overlay.h"
 #include "image/image.h"
 #include "engines/clue/ui/frontend.h"
 #include "engines/clue/game_data.h"
@@ -75,6 +76,16 @@ public:
             img.w = s.w;
             img.h = s.h;
             img.rgba = s.pixels;
+            // With what Reluva draws over the picture, as a window shows it.
+            if (const ScreenOverlay &overlay = screenOverlay(); overlay && s.format == PixelFormat::kRGBA32) {
+                Surface frame = s;
+                Surface over;
+                over.create(s.w, s.h, PixelFormat::kRGBA32);
+                if (overlay(over)) {
+                    blendOverlay(frame, over);
+                    img.rgba = frame.pixels;
+                }
+            }
             const std::vector<uint8_t> png = image::encodePng(img);
             char name[32];
             std::snprintf(name, sizeof name, "%06llu.png", static_cast<unsigned long long>(getMillis()));
@@ -160,6 +171,7 @@ struct RunArgs {
     std::filesystem::path gameDir;
     std::filesystem::path shots;
     std::filesystem::path translation;
+    std::string subtitles; // the profile's setting, with -translation
     bool uk = false;
 };
 
@@ -173,6 +185,8 @@ RunArgs runArgs(int argc, char **argv) {
             a.uk = true;
         else if (std::strcmp(argv[i], "-translation") == 0 && i + 1 < argc)
             a.translation = argv[++i];
+        else if (std::strcmp(argv[i], "-subtitles") == 0 && i + 1 < argc)
+            a.subtitles = argv[++i];
     }
     return a;
 }
@@ -191,7 +205,8 @@ void printRun(const PlayingSystem &sys, const Error &err) {
 int cmdGameRun(int argc, char **argv) {
     if (argc < 3) {
         std::fprintf(stderr,
-                     "usage: reluva-tool clue game-run <game folder> [-uk] [-shots <folder>] [-translation <pack>]\n");
+                     "usage: reluva-tool clue game-run <game folder> [-uk] [-shots <folder>] [-translation <pack>]\n"
+                     "       [-subtitles off|on|speaker]\n");
         return 2;
     }
     const RunArgs args = runArgs(argc, argv);
@@ -290,6 +305,8 @@ int cmdGameRun(int argc, char **argv) {
     GameTarget target{"clue", "clue", found[0].gameId, found[0].description, gameDir, saves, {}, {}};
     if (!args.translation.empty())
         target.settings["translation-pack"] = args.translation.string();
+    if (!args.subtitles.empty())
+        target.settings["subtitles"] = args.subtitles;
     std::unique_ptr<Engine> game = engine->create(sys, target);
     const Error err = game->run();
     printRun(sys, err);
@@ -372,7 +389,7 @@ int cmdViewerRun(int argc, char **argv) {
 const Commands kCommands(
     "clue",
     {
-        {"game-run", "<game folder> [-uk] [-shots <folder>]",
+        {"game-run", "<game folder> [-uk] [-shots <folder>] [-translation <pack>] [-subtitles off|on|speaker]",
          "play the game headless (the UK's with -uk): a new game of a person and two computer players, saved, left and loaded again; "
          "a checksum of every screen shown and of the saved game (-shots writes a screen a second)",
          cmdGameRun},

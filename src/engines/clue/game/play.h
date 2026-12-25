@@ -13,6 +13,7 @@
 #include "audio/mixer.h"
 #include "common/events.h"
 #include "common/input_actions.h"
+#include "common/subtitles.h"
 #include "common/system.h"
 #include "engines/clue/game/ai.h"
 #include "engines/clue/game/board.h"
@@ -95,6 +96,8 @@ public:
          Mansion &mansion, const Level &level);
     /** Stops its sounds. */
     ~Play();
+    /** The subtitles the butler's lines are shown in, as each is said; null for none. */
+    void setSubtitles(std::shared_ptr<SubtitleTrack> subtitles) { _subtitles = std::move(subtitles); }
 
     /** A new game on this machine: who plays each suspect, the variant, and the deal's seed. */
     Error start(const std::array<Player, kSuspectCount> &players, bool noDieRoll, uint32_t seed);
@@ -366,6 +369,8 @@ private:
     audio::SoundHandle _gust = audio::kNoSound;
     std::array<audio::SoundHandle, 2> _ambient{audio::kNoSound, audio::kNoSound};
     audio::SoundHandle _voice = audio::kNoSound;
+    std::shared_ptr<SubtitleTrack> _subtitles;
+    uint64_t _voiceLine = 0; // the butler's line in _subtitles, said with _voice
 };
 
 } // namespace reluva::clue

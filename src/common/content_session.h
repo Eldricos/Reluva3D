@@ -22,6 +22,7 @@ struct ContentSupport {
     bool overlays = false;     ///< community overlays and compatibility patches
     bool nativeMods = false;   ///< the game's own mod mechanism, one at a time
     bool translations = false; ///< a translation pack's text in place of the game's (common/translation.h)
+    bool subtitles = false;    ///< spoken lines Reluva shows over the game's picture (common/subtitles.h)
     bool operator==(const ContentSupport &) const = default;
 };
 
@@ -140,6 +141,8 @@ public:
     const ContentLaunchPlan &plan() const { return _plan; }
     /** The profile's translation, or null for the game's own language. */
     const ContentTranslation *translation() const { return _translation ? &*_translation : nullptr; }
+    /** The profile's subtitles setting (ContentProfile::subtitles): subtitleChoiceMode says what it shows. */
+    const std::string &subtitles() const { return _subtitles; }
     /** The folder of a mod the plan enables, or empty if it enables none by that ID. */
     std::filesystem::path folder(std::string_view localId) const;
     /**
@@ -175,6 +178,7 @@ private:
     ContentLaunchPlan _plan;
     std::map<std::string, std::filesystem::path> _folders;
     std::optional<ContentTranslation> _translation;
+    std::string _subtitles;
     // By container and normalized name.
     std::map<std::pair<std::string, std::string>, std::shared_ptr<const std::vector<uint8_t>>> _code;
     std::vector<ContentApprovedPatch> _patches;

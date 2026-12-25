@@ -24,7 +24,6 @@ namespace reluva::clue {
 namespace {
 
 constexpr int kW = 640;
-constexpr int kBarTop = 413;
 constexpr int kTickerTop = 462;
 // The columns over the view: the cards and the notepad on the left, the
 // choices, disproving and videos on the right.
@@ -2028,15 +2027,23 @@ std::shared_ptr<audio::Sound> Play::loadSound(const std::string &file) {
 }
 
 void Play::sound(const std::string &file, bool voice) {
-    if (!_mixer || (voice && !_look.butlerVoice))
+    // With no sound out, the butler's lines are still shown as said.
+    if ((!_mixer && !(voice && _subtitles)) || (voice && !_look.butlerVoice))
         return;
     const auto s = loadSound(file);
     if (!s)
         return;
     if (voice) {
-        if (_voice != audio::kNoSound)
+        if (_mixer && _voice != audio::kNoSound)
             _mixer->stop(_voice);
-        _voice = _mixer->play(s, audio::SoundType::kEffects, kClueSoundVolume); // through Miles, as the sounds
+        if (_mixer)
+            _voice = _mixer->play(s, audio::SoundType::kEffects, kClueSoundVolume); // through Miles, as the sounds
+        if (_subtitles) {
+            const uint64_t now = _sys.getMillis();
+            _subtitles->stopped(_voiceLine, now);
+            const auto length = s->rate > 0 ? uint32_t(s->frames() * 1000 / size_t(s->rate)) : 0;
+            _voiceLine = _subtitles->started(subtitleSoundName(file), now, length);
+        }
     } else
         _mixer->play(s, audio::SoundType::kEffects, kClueSoundVolume);
 }
@@ -2076,6 +2083,9 @@ void Play::stopSounds() {
     if (_mixer && _voice != audio::kNoSound)
         _mixer->stop(_voice);
     _voice = audio::kNoSound;
+    if (_subtitles)
+        _subtitles->stopped(_voiceLine, _sys.getMillis());
+    _voiceLine = 0;
 }
 
 void Play::centreOn(int suspect) {

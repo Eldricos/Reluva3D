@@ -18,8 +18,10 @@ namespace reluva {
 
 class Archive;
 
-/** A translation pack's tables: every file of the pack with this suffix. */
+/** A translation pack's tables: every file of the pack with this suffix but its subtitles (kSubtitleTable). */
 inline constexpr std::string_view kTranslationTableSuffix = ".tsv";
+/** A pack's spoken lines, at its root: not one of its text tables (common/subtitles.h). */
+inline constexpr std::string_view kSubtitleTable = "subtitles.tsv";
 
 /** The most bytes one table may hold, and the most lines a pack may hold. */
 ///@{
@@ -62,12 +64,18 @@ struct TranslationLine {
  */
 Error parseTranslationTable(std::string_view text, std::string_view name, std::vector<TranslationLine> &out);
 
+/** A table's cell, its `\t`, `\n` and `\\` read as a tab, a line end and a backslash. */
+Error unescapeTableCell(std::string_view cell, std::string &out);
+/** Text as a table's cell, as unescapeTableCell reads it; a CR is left out. */
+std::string escapeTableCell(std::string_view text);
+
 /** The lines as parseTranslationTable reads them, headings first. */
 std::string formatTranslationTable(const std::vector<TranslationLine> &lines);
 
 /**
  * Every table of a pack, by name, with no key in two lines. The manifest
- * isn't one: the archive leaves it out.
+ * isn't one: the archive leaves it out. Nor are its subtitles; a pack of
+ * only subtitles has no lines.
  */
 Error readTranslationPack(const Archive &pack, std::vector<TranslationLine> &out);
 

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "common/content_manager.h"
+#include "common/subtitles.h"
 
 #include "common/content_mount.h"
 #include "common/content_names.h"
@@ -583,6 +584,15 @@ Error ContentManager::setTranslation(std::string_view profileId, std::string_vie
     }
     return editProfile(profileId, [&](ContentProfile &choices) {
         choices.translation = localId;
+        return Error::success();
+    });
+}
+
+Error ContentManager::setSubtitles(std::string_view profileId, std::string_view choice) {
+    if (!validSubtitleChoice(choice))
+        return Error::fail("Not a subtitles setting: " + std::string(choice));
+    return editProfile(profileId, [&](ContentProfile &choices) {
+        choices.subtitles = choice;
         return Error::success();
     });
 }

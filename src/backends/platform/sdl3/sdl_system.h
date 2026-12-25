@@ -164,6 +164,7 @@ public:
     void recoverModalInput();
     void setDisplayOptions(const DisplayOptions &options) override;
     void setFocusPauseScreen(FocusPauseScreen mode) override { _focusScreen = mode; }
+    void setScreenOverlay(const ScreenOverlay &overlay) override { _screenOverlay = overlay; }
     void setFocusPauseAllowed(bool allowed) override { _focusPauseAllowed = allowed; }
     void setFrameLimitAllowed(bool allowed) override {
         if (_frameLimitAllowed != allowed) {
@@ -202,6 +203,7 @@ private:
     // The software cursor drawn at the mouse, in the picture's coordinates.
     void drawSoftwareCursor();
     void drawFocusOverlay();
+    void drawScreenOverlay();
     void updateGameWindowTitle();
     void recordPresentedFrame();
     void captureRequestedFrame();
@@ -306,6 +308,13 @@ private:
     float _mouseY = 0;
     uint64_t _lastPresent = 0; // when the 2D picture was last shown (ms)
     FocusPauseScreen _focusScreen = FocusPauseScreen::kDimmed;
+    // What Reluva draws over the picture (setScreenOverlay), at the picture's size.
+    ScreenOverlay _screenOverlay;
+    Surface _overlaySurface;
+    SDL_Texture *_overlayTexture = nullptr;
+    bool _overlayDrawn = false; // the surface holds a drawing, to be cleared
+    int _pictureW = 0;
+    int _pictureH = 0;
     bool _focusPauseAllowed = true;
     bool _focusPaused = false;
     bool _focusLostPending = false;

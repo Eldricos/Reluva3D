@@ -121,6 +121,9 @@ public:
         _sameContentOnly = sameOnly;
     }
 
+    /** The subtitles each game's butler is shown in (Play::setSubtitles); null for none. */
+    void setSubtitles(std::shared_ptr<SubtitleTrack> subtitles) { _subtitles = std::move(subtitles); }
+
     /** A mouse or key event from the player. */
     void handleEvent(const Event &ev);
     /** Moves on to `nowMs` and draws the screen. */
@@ -246,6 +249,7 @@ private:
     Level _level;
     std::unique_ptr<Mansion> _mansion;
     std::unique_ptr<Play> _play;
+    std::shared_ptr<SubtitleTrack> _subtitles;
     std::map<std::string, std::string> _inputSettings;
     bool _inputConfigured = false;
     std::unique_ptr<DialogView> _gameMenu; // the Esc menu, or its Save window

@@ -8,7 +8,8 @@ a game come after it works there.
 
 Status: the first phase (T1 to T7, Orient Express in Latin-script
 languages) accepted by the owner on 2026-12-24; the second (T8 to T14,
-the five other games whose text Reluva draws) on 2026-12-25.
+the five other games whose text Reluva draws) on 2026-12-25. The third
+(subtitles over the game) under way: T15 and T16 done.
 
 ## What it is
 
@@ -41,7 +42,9 @@ Generations' since T10 ([below](#star-trek-generations)), Clue's since
 T11 ([below](#clue)), The Fallen's since T12 ([below](#the-fallen)).
 Every other game
 still says it can't show a translation, and a profile that chooses one
-doesn't start.
+doesn't start. Since T16 a pack's spoken lines can be shown over a
+game's picture ([Subtitles over a game](#subtitles-over-a-game)); Clue's
+butler is the first heard so.
 
 ### Orient Express
 
@@ -804,6 +807,87 @@ profile's language. **Import Without Them** leaves the language out
 with the slot. A per-resource choice can't name the translation's slot,
 nor can the mod that runs as the game.
 
+### Subtitles over a game
+
+A pack's `subtitles.tsv`, at its root, holds the game's spoken lines,
+one a sound (`common/subtitles.h`):
+
+```text
+sound	from	to	speaker	english	translation
+turn_ms			Butler	Miss Scarlet, it is your turn.	Mademoiselle Scarlet, à vous de jouer.
+com02y/26	0	2400	Sisko	...	...
+```
+
+- `sound` is the sound's name as the engine plays it, lower case, `/`
+  between folders and its extension dropped (`subtitleSoundName`:
+  `Turn_MS.WAV` is `turn_ms`); or an archive's entry, named so by its
+  engine (T17's Harbinger, its conversation and line).
+- `from` and `to`, whole milliseconds into the sound, split a long one
+  into lines; both empty, the line is the whole sound's. A sound has one
+  line for the whole or spans that don't overlap.
+- `speaker` is who says it, shown with the setting below. A cell's
+  escapes are a text table's (`\t`, `\n`, `\\`); a line with no words
+  is refused, and 100,000 lines at most.
+- An empty `translation` shows the `english`: a pack of the game's own
+  English (T18) is one whose translations are empty.
+
+It isn't one of the pack's text tables: `readTranslationPack` leaves it
+out, and a pack of only subtitles is a pack with no text lines.
+
+**When a line is up.** The engine tells the pack's lines
+(`SubtitleTrack`) as each sound starts, with its length where it knows
+it, and as it stops. A line is up while its sound plays, 300 ms more,
+and at least its reading time: a second and 60 ms a letter, about 17
+letters a second (`subtitleReadingTime`). A sound stopped short of its
+length (a line skipped, the scene left) takes its lines with it at once;
+one of no known length is its stop's, and up a minute at most if never
+stopped. A span from at or after a sound's end never comes. The track is locked, so an engine may tell it from its audio's
+thread.
+
+**How it's drawn.** Over the game's picture, after the game's own
+drawing (`System::setScreenOverlay`, shown by the SDL backend in 2D and
+3D alike, the window's scaling with it): white letters on a dark band
+(alpha 170), centred, at a 20th of the picture's height (24 pixels at
+480, 12 at least), each line wrapped to nine tenths of its width, two
+rows at most. A line too long for two rows is shown two at a time
+through the time it's said; with two lines up, the last two rows
+(`subtitleRows`, `SubtitleOverlay` in `graphics/subtitle_overlay.h`).
+The band's bottom is a 20th of the picture's height up, or just above
+a bar the game keeps there (Clue's, rows 413 on). The game's own
+picture is never changed: its screens' checksums are the same.
+
+**The font.** The pack's own `subtitles.ttf`, else the system's, found
+by name (`systemFontPaths`): Arial on Windows, Helvetica or Arial on
+macOS, DejaVu Sans or Noto Sans on Linux and the BSDs. None is
+committed. A font that isn't TrueType is passed over. As the game
+starts, its log says how many lines and in which font, and how many
+have letters the font lacks; with no font, nothing is shown, and it says
+so.
+
+**A profile's setting.** `subtitles` under `[content]` in the profile's
+own file (`ContentProfile::subtitles`, `ContentManager::setSubtitles`):
+`off`, `on`, `speaker` (on, with who speaks: *Butler: ...*), or none,
+the game's way: on when the profile's language holds subtitles, else
+off (`subtitleChoiceMode`). It reaches the game through its session
+(`ContentSession::subtitles`); safe mode plays without it. In the Mods
+window, a **Subtitles** list under the Language one, for games whose
+engine shows them (`ContentSupport::subtitles`): *The Game's Way*,
+*Off*, *On*, *On, With Who Speaks*. A shared profile doesn't carry it
+yet.
+
+**Which engines.** Each engine tells the track its sounds and keeps its
+own lines out: `startSubtitles` (`graphics/subtitle_overlay.h`) reads
+the session's pack, sets the overlay and gives the engine its track.
+Since T16:
+
+| Game | What is told | Where |
+|---|---|---|
+| Clue | The butler's 34 lines, by file, with their lengths; stopped when the next starts or the game's sounds stop. Told with no sound device too, so the lines are still shown; not with *Butler Voice* off, as a line is shown with what is heard | `Play::sound`, `Play::stopSounds` |
+
+The tools: `reluva-tool clue game-run <game> -translation <pack>
+[-subtitles off|on|speaker] -shots <folder>` writes its shots with the
+subtitles over them, as a window shows them (`blendOverlay`).
+
 ### The plan
 
 The rounds of the first phase, each tested with synthetic data, then the
@@ -992,7 +1076,7 @@ The rounds, each tested with synthetic data, then the real game:
     how Reluva knows a line is being said (the sound it plays, the
     script that plays it), the text its own program draws and its
     fonts, and what stands in the way.
-16. **T16, subtitles over a game, shared**: a pack's `subtitles.tsv`,
+16. **T16, subtitles over a game, shared** (done: [above](#subtitles-over-a-game), and below): a pack's `subtitles.tsv`,
     a line keyed by the sound it is said with; Reluva shown when each
     sound starts and stops by the engine, and drawing the line over the
     game's picture, after the game's own drawing: wrapped to the picture, two lines at most at once,
@@ -1082,6 +1166,29 @@ What it means for the rounds:
   any movie or sound whose words aren't on file, until a person writes
   them.
 
+**T16, subtitles over a game** (2026-12-25): the table, the track,
+the overlay, the setting and the launcher's list, as
+[above](#subtitles-over-a-game), with 10 cases of
+`common.unit.subtitles` on made-up packs and a font made in the test.
+With the real Clue (the US install, 2.0), `game-run` with a pack of
+made-up lines for the butler's 34 sounds (`[Těšť: roll die]`, none of
+them his words), `-subtitles speaker`: *34 lines, with who speaks, in*
+DejaVu Sans; the human's first turn's prompt shown at 38 and 39 s, as
+*Butler: [Těšť: roll die]*, above the bar; the screens' checksum the
+same as without it. What was found:
+
+- **Clue's ticker already shows "..., it is your turn."**, the line
+  said with `turn_<suspect>`: T18's English pack for the butler leaves
+  those six out, as a line the game shows itself; the four prompts and
+  the disproving and accusing lines aren't on screen.
+- **Reluva's Clue cuts the turn's line short**: the prompt is played at
+  once after it, and stops it (`Play::beginTurn`), where the recordings
+  hear the prompt about 3 s later
+  ([Clue's known differences](../engines/clue/KNOWN_DIFFERENCES.md#not-yet-as-the-original)).
+- Not done in T16: the other engines' sounds (T17 on), a shared
+  profile's setting, and a game-files step with a record; the shots
+  were checked by eye.
+
 ### Decisions
 
 | Date | Decision | Why |
@@ -1131,6 +1238,11 @@ What it means for the rounds:
 | 2026-12-23 | Too long means longer than the game's own longest English | Where the original program cuts or overflows a box isn't traced; its English is what its boxes were made to fit |
 | 2026-12-23 | Exits' labels left for a later round | The original reads them (`0x416ae3`), Reluva draws none yet: a gap in the game, not in the translation |
 | 2026-12-23 | The language is the profile's own choice, not one of its mods | One language at a time, never mounted as files, and above whatever the mods change |
+| 2026-12-25 | T16 started with the plan's defaults | The owner said *Start T16* to the questions the plan listed |
+| 2026-12-25 | Subtitles in a pack's own `subtitles.tsv`, keyed by the sound | A sound is what an engine knows as a line is said; one table of six columns keeps a line, its span and who says it together, apart from the text tables' keys |
+| 2026-12-25 | A line is up at least a second and 60 ms a letter | About 17 letters a second, near the most readers are asked to keep up with; a short sound's long line would otherwise be gone before it's read |
+| 2026-12-25 | Drawn over the picture by the backend, not into the game's surface | The game's own pictures, and their checksums, stay as they were, a paletted game's too; and the letters are drawn at the picture's size in every game alike |
+| 2026-12-25 | A sound stopped short takes its lines | A skipped line or a scene left shouldn't leave words on screen that are no longer heard |
 
 ## Sources and checks
 
@@ -1203,4 +1315,7 @@ engine's [Clue](../engines/clue/README.md): its start
 `game-run -translation`. The `unreal` engine's
 [The Fallen](../engines/unreal/games/ds9fallen/README.md): its start
 (`unreal/translation.h`), its canvas's letters (`formats/font.h`) and
-`unreal play ... translation`.
+`unreal play ... translation`. Subtitles over the game: the shared
+`common/subtitles.h` and `graphics/subtitle_overlay.h`, the SDL
+backend's overlay, the launcher's Subtitles list, and Clue's butler
+(`clue/game/play.cpp`, `game-run -subtitles`).

@@ -261,6 +261,7 @@ Error startContentSession(const ContentGame &game, const ContentSessionReview &r
     ContentSession next;
     if (Error e = findTranslation(game, review.profile.choices, observations, next._translation, failure))
         return e;
+    next._subtitles = review.profile.choices.subtitles;
     next._game = game;
     next._scope = review.effective.scope;
     for (const auto &mod : plan.enabledMods()) {

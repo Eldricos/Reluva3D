@@ -112,6 +112,8 @@ SdlSystem::~SdlSystem() {
     stopAudio();
     release3D();
     releaseCursor();
+    if (_overlayTexture)
+        SDL_DestroyTexture(_overlayTexture);
     if (_gameTexture)
         SDL_DestroyTexture(_gameTexture);
     if (_joystick)
@@ -187,6 +189,7 @@ Error SdlSystem::init3D(int width, int height, gfx::Renderer3D *&out) {
         if (_focusPaused)
             drawFocusOverlay();
         else {
+            drawScreenOverlay();
             drawSoftwareCursor();
             captureRequestedFrame();
             recordPresentedFrame();
@@ -239,6 +242,13 @@ void SdlSystem::resetForLauncher() {
     _frameLimitAllowed = true;
     _pauseHandshake = {};
     _focusScreen = FocusPauseScreen::kDimmed;
+    _screenOverlay = {};
+    _overlaySurface = {};
+    _overlayDrawn = false;
+    if (_overlayTexture) {
+        SDL_DestroyTexture(_overlayTexture);
+        _overlayTexture = nullptr;
+    }
     {
         std::lock_guard lock(_pauseClockMutex);
         _pauseClock.resume(SDL_GetTicks());
@@ -296,6 +306,8 @@ Error SdlSystem::initGraphics(int width, int height, PixelFormat format) {
 }
 
 void SdlSystem::applyPresentation(int width, int height) {
+    _pictureW = width;
+    _pictureH = height;
     // The window as a multiple of the game's size, when asked and it fits
     // on the screen (not in full screen, nor when the player maximised it).
     const Uint64 flags = SDL_GetWindowFlags(_window);
@@ -364,6 +376,7 @@ void SdlSystem::updateScreen(const Surface &surface) {
     SDL_SetRenderDrawColor(_renderer, 0, 0, 0, 255);
     SDL_RenderClear(_renderer);
     SDL_RenderTexture(_renderer, _gameTexture, nullptr, nullptr);
+    drawScreenOverlay();
     drawSoftwareCursor();
     captureRequestedFrame();
     recordPresentedFrame();
@@ -514,6 +527,33 @@ void SdlSystem::drawFocusOverlay() {
     SDL_SetRenderDrawColor(_renderer, 0, 0, 0, 160);
     SDL_RenderFillRect(_renderer, nullptr);
     SDL_SetRenderDrawBlendMode(_renderer, previous);
+}
+
+void SdlSystem::drawScreenOverlay() {
+    if (!_screenOverlay || _pictureW <= 0 || _pictureH <= 0)
+        return;
+    if (_overlaySurface.w != _pictureW || _overlaySurface.h != _pictureH) {
+        _overlaySurface.create(_pictureW, _pictureH, PixelFormat::kRGBA32);
+        if (_overlayTexture) {
+            SDL_DestroyTexture(_overlayTexture);
+            _overlayTexture = nullptr;
+        }
+    } else if (_overlayDrawn) {
+        std::fill(_overlaySurface.pixels.begin(), _overlaySurface.pixels.end(), uint8_t(0));
+    }
+    _overlayDrawn = _screenOverlay(_overlaySurface);
+    if (!_overlayDrawn)
+        return;
+    if (!_overlayTexture) {
+        _overlayTexture =
+            SDL_CreateTexture(_renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, _pictureW, _pictureH);
+        if (!_overlayTexture)
+            return;
+        SDL_SetTextureBlendMode(_overlayTexture, SDL_BLENDMODE_BLEND);
+        SDL_SetTextureScaleMode(_overlayTexture, SDL_SCALEMODE_LINEAR);
+    }
+    SDL_UpdateTexture(_overlayTexture, nullptr, _overlaySurface.pixels.data(), _overlaySurface.pitch);
+    SDL_RenderTexture(_renderer, _overlayTexture, nullptr, nullptr);
 }
 
 void SdlSystem::presentPausedFrame() {
@@ -912,6 +952,9 @@ bool SdlSystem::pollEvent(Event &out) {
                 SDL_SetRenderDrawColor(_renderer, 0, 0, 0, 255);
                 SDL_RenderClear(_renderer);
                 SDL_RenderTexture(_renderer, _gameTexture, nullptr, nullptr);
+                // What was over the picture last, as it was.
+                if (_overlayDrawn && _overlayTexture)
+                    SDL_RenderTexture(_renderer, _overlayTexture, nullptr, nullptr);
                 drawSoftwareCursor();
                 SDL_RenderPresent(_renderer);
                 _lastPresent = SDL_GetTicks();

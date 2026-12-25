@@ -7,6 +7,7 @@
 
 #include <cstdint>
 #include <string>
+#include <utility>
 
 namespace reluva {
 
@@ -37,6 +38,7 @@ public:
     Error startAudio(AudioCallback) override { return Error::fail("no sound output"); }
     void stopAudio() override {}
     int audioRate() const override { return 22050; }
+    void setScreenOverlay(const ScreenOverlay &overlay) override { _overlay = overlay; }
 
     /** The size initGraphics() was last given. */
     ///@{
@@ -56,6 +58,8 @@ public:
     bool cursorVisible() const { return _cursorVisible; }
     int cursorChanges() const { return _cursorChanges; }
     ///@}
+    /** What is drawn over the picture (setScreenOverlay); empty for nothing. */
+    const ScreenOverlay &screenOverlay() const { return _overlay; }
 
 private:
     int _width = 0;
@@ -66,6 +70,7 @@ private:
     Cursor _cursor;
     bool _cursorVisible = true;
     int _cursorChanges = 0;
+    ScreenOverlay _overlay;
 };
 
 } // namespace reluva

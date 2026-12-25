@@ -1,0 +1,145 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "common/types.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <map>
+#include <mutex>
+#include <string>
+#include <string_view>
+#include <vector>
+
+// A game's spoken lines shown over its picture (T16): a pack's
+// subtitles.tsv, each line keyed by the sound it is said with, shown as
+// the engine tells when each sound starts and stops. The drawing is
+// graphics/subtitle_overlay.h's. See docs/common/translation.md.
+
+namespace reluva {
+
+class Archive;
+
+/** The most lines a pack's subtitles may hold. */
+inline constexpr size_t kSubtitleLines = 100000;
+
+/** Whether subtitles are shown, and with who speaks. */
+enum class SubtitleMode { kOff, kOn, kSpeaker };
+
+/** Whether `choice` is a profile's subtitles setting (ContentProfile::subtitles): `off`, `on`, `speaker` or empty. */
+bool validSubtitleChoice(std::string_view choice);
+
+/**
+ * What a profile's subtitles setting shows. Empty, the game's way: on
+ * when the profile's language holds subtitles, else off.
+ * @param languageHasThem Whether the profile's translation holds subtitles.
+ */
+SubtitleMode subtitleChoiceMode(std::string_view choice, bool languageHasThem);
+
+/** One spoken line of a pack's subtitles. */
+struct SubtitleLine {
+    std::string sound; ///< the sound it's said with, as subtitleSoundName gives it
+    /** Its span of the sound, in milliseconds from its start; both 0: the whole sound. */
+    ///@{
+    uint32_t from = 0;
+    uint32_t to = 0;
+    ///@}
+    std::string speaker; ///< who says it; empty: not known
+    std::string english;
+    std::string translation; ///< empty: shown in English
+    size_t line = 0;         ///< its line in the table, from 1
+    /** What is shown: the translation, else the English. */
+    const std::string &text() const { return translation.empty() ? english : translation; }
+    bool operator==(const SubtitleLine &) const = default;
+};
+
+/**
+ * A sound's name as a subtitle's key: lower case, `/` between folders,
+ * its extension (a last dot, then one to four letters or digits, one at
+ * least a letter) dropped. An archive's entry, such as a conversation's
+ * line, is named so by its engine.
+ */
+std::string subtitleSoundName(std::string_view name);
+
+/**
+ * A pack's subtitles.tsv, written as a translation table is
+ * (parseTranslationTable) but with the headings `sound`, `from`, `to`,
+ * `speaker`, `english` and `translation`. `from` and `to` are whole
+ * milliseconds into the sound, `from` before `to`, or both empty for the
+ * whole of it; a sound has one line for the whole, or lines of spans that
+ * don't overlap. A line with no words is refused.
+ * @param name The table's, for messages.
+ */
+Error parseSubtitleTable(std::string_view text, std::string_view name, std::vector<SubtitleLine> &out);
+
+/** The lines as parseSubtitleTable reads them, headings first. */
+std::string formatSubtitleTable(const std::vector<SubtitleLine> &lines);
+
+/** A pack's subtitles (kSubtitleTable); none if it has no such table. */
+Error readSubtitles(const Archive &pack, std::vector<SubtitleLine> &out);
+
+/** The least time a line stays up to be read, in milliseconds: a second, and 60 ms a letter. */
+uint32_t subtitleReadingTime(std::string_view text);
+
+/** A line up now, as SubtitleTrack::shown gives it. */
+struct ShownSubtitle {
+    std::string text;
+    std::string speaker;
+    /** When it is said, in the engine's clock's milliseconds; a sound whose end isn't known yet: its reading time. */
+    ///@{
+    uint64_t from = 0;
+    uint64_t to = 0;
+    ///@}
+};
+
+/**
+ * The lines being said, as the engine tells when each sound starts and
+ * stops. A line stays up while its sound plays and until it has been up
+ * its reading time (subtitleReadingTime); a sound stopped before its end
+ * takes its lines with it. Safe from any thread: a game may start sounds
+ * on its audio's.
+ */
+class SubtitleTrack {
+public:
+    explicit SubtitleTrack(std::vector<SubtitleLine> lines);
+
+    /** Whether a line is said with the sound (as subtitleSoundName gives it). */
+    bool has(std::string_view sound) const;
+    /** How many lines it holds. */
+    size_t size() const { return _count; }
+    /**
+     * The sound started at `now`, in milliseconds of the engine's clock.
+     * @param length Its length in milliseconds, where known; 0: until stopped().
+     * @return Its handle for stopped(); 0 if no line is said with it.
+     */
+    uint64_t started(std::string_view sound, uint64_t now, uint32_t length = 0);
+    /** The sound stopped at `now`: its end, unless its length was given and it is short of it. */
+    void stopped(uint64_t handle, uint64_t now);
+    /** Every sound stopped at `now`, as stopped() is. */
+    void stopAll(uint64_t now);
+    /** The lines up at `now`, in the order they're said. */
+    std::vector<ShownSubtitle> shown(uint64_t now) const;
+
+private:
+    struct Playing {
+        uint64_t handle = 0;
+        uint64_t start = 0;
+        uint64_t end = 0; ///< 0: not known yet
+        bool cut = false; ///< stopped short: its lines go at end
+        const std::vector<SubtitleLine> *lines = nullptr;
+    };
+    // When the line is up from and to, and said to; false if it isn't up at all.
+    static bool window(const Playing &sound, const SubtitleLine &line, uint64_t now, uint64_t &from, uint64_t &until,
+                       uint64_t &said);
+    void forget(uint64_t now);
+
+    std::map<std::string, std::vector<SubtitleLine>> _bySound; // a sound's spans in order
+    size_t _count = 0;
+    mutable std::mutex _mutex;
+    std::vector<Playing> _playing;
+    uint64_t _next = 1;
+};
+
+} // namespace reluva

@@ -683,6 +683,7 @@ private:
     // and how far the chosen one is with its text, worked out on a thread of
     // its own, as reading the game's text can take a second or two.
     bool _modsTranslations = false;
+    bool _modsSubtitles = false; // ContentSupport::subtitles
     struct LanguageProgress {
         std::string error;
         TranslationProgress progress;
@@ -692,6 +693,7 @@ private:
     std::optional<LanguageProgress> _language;
     std::string _languageText;
     void drawModsLanguage(const StoredContentProfile *editing);
+    void drawModsSubtitles(const StoredContentProfile *editing);
     std::optional<ContentCaptureSurvey> _capture;
     std::vector<char> _captureName;
     void surveyCapture(const std::string &folder);

@@ -46,9 +46,13 @@ None. No bug of the original's is known that Reluva leaves out: where
 
 ## Not yet as the original
 
-No gap is known. The one that was, walks into a room going straight
-from the door to the suspect's place, is closed: they take the
-way-finder's way, as the original's do
+One is known, found as the butler's lines were first subtitled
+(2026-12-25, from Reluva's code): at a human's turn the prompt ("please
+roll the die") is played at once after "..., it is your turn", and stops
+it (`Play::beginTurn`); the recordings hear the prompt about 3 s after
+it, through the original's one queue (0x438F80). The one that was before,
+walks into a room going straight from the door to the suspect's place,
+is closed: they take the way-finder's way, as the original's do
 ([playing.md](systems/playing.md)).
 
 ### Not yet checked against the original
@@ -65,4 +69,5 @@ way-finder's way, as the original's do
 | Playing from the CD itself, or a copy of it, as well as from an install: the original has to be installed. Either language of the CD can be played. | [README.md](README.md#identification) |
 | A release that isn't in the detection table (another patch) is still found, as an unknown release. | [README.md](README.md#identification) |
 | The launcher's master volume, over the game's own sliders. | [preferences.md](systems/preferences.md) |
+| The butler's lines as subtitles over the picture, from a translation pack's `subtitles.tsv`, as the profile's setting says; shown with no sound device too. | [translation.md](../../common/translation.md#subtitles-over-a-game) |
 | `reluva-tool clue` commands: list, extract and check the game's files, a level's placements, games of computer players on the board, the game played headless (`game-run`), and its data viewer run the same way (`viewer-run`). `reluva-tool cue-rip` makes the CD's music tracks from a BIN/CUE image. | [TESTING.md](TESTING.md), [music.md](systems/music.md) |
