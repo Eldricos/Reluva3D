@@ -5,17 +5,19 @@
 original's own code and in Reluva, and compares every number after every
 step. Says nothing of what the numbers are, but where they differ.
 
-    python3 -I compare.py [-pictures | -ega] <reluva-tool> <game folder> <script>...
-    python3 -I compare.py [-pictures | -ega] <reluva-tool> <game folder> -random <how many> [seed]
+    python3 -I compare.py [-sound | -pictures | -ega] <reluva-tool> <game folder> <script>...
+    python3 -I compare.py [-sound | -pictures | -ega] <reluva-tool> <game folder> -random <how many> [seed]
 
--pictures compares the whole screen after every step too; -ega does it on a
-made-up EGA instead of in plain memory, which is slower and should be the
-same. reluva-tool testdrive drive-picture writes Reluva's side of one.
+-sound compares what the speaker is given at every tick too, and -pictures
+that and the whole screen after every step; -ega does it on a made-up EGA
+instead of in plain memory, which is slower and should be the same.
+reluva-tool testdrive drive-picture writes Reluva's side of one.
 -random puts both in made-up states instead, ones the scripts seldom reach,
 and takes a few steps from each."""
 
 import os
 import random
+import struct
 import subprocess
 import sys
 import tempfile
@@ -23,13 +25,14 @@ import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from original import Original, Screen  # noqa: E402
+from original import Listener, Original, Screen  # noqa: E402
 
 # Keys as the BIOS gives them: the arrows and the others around the 5, by
 # direction from 1, and with the button, the digits that stand for them.
 ARROWS = [0, 0x4800, 0x4900, 0x4d00, 0x5100, 0x5000, 0x4f00, 0x4b00, 0x4700]
 DIGITS = [0x0635, 0x0938, 0x0a39, 0x0736, 0x0433, 0x0332, 0x0231, 0x0534, 0x0837]
 ESCAPE = 0x011b
+SOUND = {'sound-on': 0x1f13, 'sound-off': 0x1011}  # Ctrl-S and Ctrl-Q
 
 
 def key_for(words):
@@ -38,6 +41,8 @@ def key_for(words):
         return int(words[words.index('key') + 1])
     if 'leave' in words:
         return ESCAPE
+    if words[-1] in SOUND:
+        return SOUND[words[-1]]
     return (DIGITS if 'button' in words else ARROWS)[int(words[1])]
 
 
@@ -80,11 +85,13 @@ def muddled(numbers, needles):
 
 def run(tool, game, original, lines, title):
     """Runs one script in both. Returns how many steps, the pictures left out, and whether they were alike."""
-    drawn = isinstance(original, Screen)
+    heard = isinstance(original, Screen)
+    drawn = heard and not isinstance(original, Listener)
     with tempfile.NamedTemporaryFile('w', suffix='.txt', delete=False) as script:
         script.write('\n'.join(lines) + '\n')
-    done = subprocess.run([tool, 'testdrive', 'drive', game, script.name] + ['pictures'] * drawn, capture_output=True,
-                          text=True, check=False)
+    more = ['pictures'] if drawn else ['sound'] if heard else []
+    done = subprocess.run([tool, 'testdrive', 'drive', game, script.name] + more, capture_output=True, text=True,
+                          check=False)
     os.unlink(script.name)
     if done.returncode != 0:
         raise SystemExit(done.stderr)
@@ -98,11 +105,11 @@ def run(tool, game, original, lines, title):
         if words[0] == 'stage':
             original.start(int(words[1]), int(words[2]), 'demonstration' in words)
         elif words[0] == 'car':
-            if drawn:
+            if heard:
                 before = original.wreck()
             original.next_car()
         elif words[0] == 'arrive':
-            if drawn:
+            if heard:
                 before = original.arrive()
         elif words[0] == 'set':
             for name, value in zip(words[1::2], words[2::2]):
@@ -111,7 +118,7 @@ def run(tool, game, original, lines, title):
             original.step(key_for(words), 'joystick' in words)
             steps += 1
         ours = dict(zip(names, map(int, printed[number + 1].split())))
-        picture = ours.pop('picture', None)
+        picture, sound = ours.pop('picture', None), ours.pop('sound', None)
         wrong = unlike(ours, original.numbers())
         if drawn and muddled(ours, original.has_needles()):
             left_out += 1
@@ -121,6 +128,11 @@ def run(tool, game, original, lines, title):
                 checksum = zlib.crc32(pixels, checksum)
             if checksum != picture:
                 wrong.append('the picture')
+        if heard:
+            notes = struct.pack('<%dH' % len(original.tones), *(tone or 0 for tone in original.tones))
+            original.tones = []
+            if zlib.crc32(notes) != sound:
+                wrong.append('the sound')
         if wrong:
             print('%s: line %d, "%s": %s' % (title, number + 1, line[:60], '; '.join(wrong[:8])))
             return steps, left_out, False
@@ -187,7 +199,7 @@ def random_lines(rnd, roads, ratios, drawn):
             line += rnd.choice(['', '', '', ' button', ' button', ' button joystick', ' joystick'])
         if rnd.randrange(12) == 0:
             line = rnd.choice(['step 0 leave', 'step 0 key 4209', 'step 0 key 7181', 'step 0 lever key 6255',
-                               'step 0 show key 8292'])
+                               'step 0 show key 8292', 'step 0 sound-off', 'step 0 sound-on'])
         lines.append(line)
         if 'leave' in line or (quiet and line != 'step 0'):
             break  # the game takes no more steps
@@ -196,12 +208,14 @@ def random_lines(rnd, roads, ratios, drawn):
 
 def main():
     given = sys.argv[1:]
-    way = given.pop(0) if given and given[0] in ('-pictures', '-ega') else ''
+    way = given.pop(0) if given and given[0] in ('-sound', '-pictures', '-ega') else ''
     if len(given) < 3 or (given[2] == '-random' and len(given) < 4):
         raise SystemExit(__doc__)
     tool, game = given[:2]
 
     def another():
+        if way == '-sound':
+            return Listener(game)
         return Screen(game, way == '-ega') if way else Original(game)
 
     results = []

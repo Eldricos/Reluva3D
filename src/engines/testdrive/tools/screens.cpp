@@ -4,6 +4,7 @@
 // reluva-tool's command that shows Test Drive's screens by a script, to
 // compare with the original's own (tools/testdrive-re/screens.py).
 
+#include "audio/pc_speaker.h"
 #include "common/headless_system.h"
 #include "common/zip.h"
 #include "devtools/tool.h"
@@ -33,28 +34,37 @@ using namespace reluva::testdrive;
 
 constexpr uint64_t kTickMillis = 10;
 
+/** A key as events have it, but that a capital stands for its letter with Shift. */
+struct Key {
+    uint32_t key = 0;
+    bool withControl = false;
+};
+
 /** What's done to the game, and when. */
 struct Script {
-    std::deque<std::pair<uint64_t, uint32_t>> keys; ///< Ticks, and keys as events have them; a capital has Shift.
+    std::deque<std::pair<uint64_t, Key>> keys; ///< By their ticks.
     std::deque<StageEnd> drives;
     uint64_t until = 0;
 };
 
-std::optional<uint32_t> keyByName(const std::string &name) {
-    constexpr std::array<std::pair<std::string_view, uint32_t>, 10> kKeys = {{{"up", key::kUp},
-                                                                              {"down", key::kDown},
-                                                                              {"left", key::kLeft},
-                                                                              {"right", key::kRight},
-                                                                              {"insert", key::kInsert},
-                                                                              {"delete", key::kDelete},
-                                                                              {"enter", key::kReturn},
-                                                                              {"esc", key::kEscape},
-                                                                              {"backspace", key::kBackspace},
-                                                                              {"space", key::kSpace}}};
-    for (const auto &[known, code] : kKeys)
+std::optional<Key> keyByName(const std::string &name) {
+    constexpr std::array<std::pair<std::string_view, Key>, 13> kKeys = {{{"up", {key::kUp}},
+                                                                         {"down", {key::kDown}},
+                                                                         {"left", {key::kLeft}},
+                                                                         {"right", {key::kRight}},
+                                                                         {"insert", {key::kInsert}},
+                                                                         {"delete", {key::kDelete}},
+                                                                         {"enter", {key::kReturn}},
+                                                                         {"esc", {key::kEscape}},
+                                                                         {"backspace", {key::kBackspace}},
+                                                                         {"space", {key::kSpace}},
+                                                                         {"pause", {'p', true}},
+                                                                         {"sound-on", {'s', true}},
+                                                                         {"sound-off", {'q', true}}}};
+    for (const auto &[known, key] : kKeys)
         if (name == known)
-            return code;
-    return name.size() == 1 ? std::optional(uint32_t(uint8_t(name[0]))) : std::nullopt;
+            return key;
+    return name.size() == 1 ? std::optional(Key{uint32_t(uint8_t(name[0]))}) : std::nullopt;
 }
 
 // "key <tick> <key>", "drive <end, over or left> <stretches> <steps>", "until <tick>".
@@ -69,10 +79,10 @@ bool readScript(const std::filesystem::path &path, Script &out) {
         if (what == "key") {
             uint64_t tick = 0;
             words >> tick >> name;
-            const std::optional<uint32_t> code = keyByName(name);
-            if (!code)
+            const std::optional<Key> key = keyByName(name);
+            if (!key)
                 return false;
-            out.keys.emplace_back(tick, *code);
+            out.keys.emplace_back(tick, *key);
         } else if (what == "drive") {
             StageEnd end;
             words >> name >> end.stretches >> end.steps;
@@ -89,7 +99,10 @@ bool readScript(const std::filesystem::path &path, Script &out) {
     return out.until > 0;
 }
 
-/** Types the script's keys, and prints when the picture changes and a checksum of what it changes to. */
+/**
+ * Types the script's keys, and prints when the picture changes and a
+ * checksum of what it changes to, and when the speaker's note does.
+ */
 class ScriptSystem : public HeadlessSystem {
 public:
     ScriptSystem(Script script, std::filesystem::path shots) : _script(std::move(script)), _shots(std::move(shots)) {}
@@ -111,6 +124,14 @@ public:
         if (!_shots.empty())
             writeShot(screen);
     }
+    void hear(const audio::SpeakerTone &tone) {
+        const int note = tone.isOn ? tone.divisor : 0;
+        if (note == _note)
+            return;
+        _note = note;
+        std::printf("note %llu %s\n", static_cast<unsigned long long>(tick()),
+                    note != 0 ? std::to_string(note).c_str() : "off");
+    }
     bool pollEvent(Event &event) override {
         event = {};
         if (tick() >= _script.until) {
@@ -119,14 +140,15 @@ public:
         }
         if (_script.keys.empty() || _script.keys.front().first > tick())
             return false;
-        const uint32_t code = _script.keys.front().second;
+        const auto [code, withControl] = _script.keys.front().second;
         _script.keys.pop_front();
-        if (_isTyping && code >= key::kSpace && code < key::kDelete) {
+        if (_isTyping && !withControl && code >= key::kSpace && code < key::kDelete) {
             event.type = EventType::kTextInput;
             event.text[0] = char(code);
         } else {
             event.type = EventType::kKeyDown;
             event.key = code;
+            event.mods = withControl ? keymod::kCtrl : 0;
         }
         return true;
     }
@@ -151,6 +173,7 @@ private:
     std::array<Color, 16> _colors{};
     bool _isTyping = false;
     uint32_t _sum = 0;
+    int _note = 0; ///< By its divisor; 0 while there's none.
 };
 
 /** Ends each stage as the script says, without a picture, and the game when there are none left. */
@@ -193,7 +216,7 @@ int cmdScreens(int argc, char **argv) {
     std::deque<StageEnd> drives = script.drives;
     ScriptSystem system(std::move(script), argc > 5 ? argv[5] : "");
     ScriptDriver driver(system, std::move(drives));
-    Display display(system, data);
+    Display display(system, data, [&](const audio::SpeakerTone &tone) { system.hear(tone); });
     if (const Error err = Game(display, data, driver, argc > 4 ? argv[4] : "").run()) {
         std::fprintf(stderr, "%s\n", err.message.c_str());
         return 1;
@@ -203,12 +226,14 @@ int cmdScreens(int argc, char **argv) {
     return 0;
 }
 
-const Commands kCommands("testdrive",
-                         {
-                             {"screens", "<game folder> <script> [scores folder [shots folder]]",
-                              "show the game's screens by a script's keys, its drives ending as the script says, and "
-                              "print when the picture changes, with a checksum of it; the shots are PNGs of them",
-                              cmdScreens},
-                         });
+const Commands
+    kCommands("testdrive",
+              {
+                  {"screens", "<game folder> <script> [scores folder [shots folder]]",
+                   "show the game's screens by a script's keys, its drives ending as the script says, and "
+                   "print when the picture changes, with a checksum of it, and the speaker's note; the shots are "
+                   "PNGs of the pictures",
+                   cmdScreens},
+              });
 
 } // namespace

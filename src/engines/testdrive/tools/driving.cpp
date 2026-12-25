@@ -6,10 +6,13 @@
 // script says, number by number and picture by picture, to compare with
 // the original's own (tools/testdrive-re/).
 
+#include "audio/pc_speaker.h"
 #include "common/zip.h"
 #include "devtools/tool.h"
 #include "engines/testdrive/game/driving.h"
+#include "engines/testdrive/game/dashboard.h"
 #include "engines/testdrive/game/driving_screen.h"
+#include "engines/testdrive/game/sound.h"
 #include "engines/testdrive/game_data.h"
 #include "engines/testdrive/tools/checksum.h"
 #include "engines/testdrive/tools/made_up_driver.h"
@@ -96,12 +99,12 @@ bool setNumber(DrivingState &state, const std::string &name, int value) {
     return false;
 }
 
-void printNames(bool drawn) {
+void printNames(bool drawn, bool heard) {
     for (const Field &field : kFields)
         std::printf("%s ", field.name);
     for (size_t i = 0; i < DrivingState::kThings; ++i)
         std::printf("things.%zu.place things.%zu.into things.%zu.kind things.%zu.across ", i, i, i, i);
-    std::printf(drawn ? "picture\n" : "\n");
+    std::printf("%s%s\n", heard ? "sound " : "", drawn ? "picture" : "");
 }
 
 void printNumbers(const DrivingState &state) {
@@ -113,6 +116,35 @@ void stepOnce(Driving &driving, const Controls &controls) {
     while (driving.state().outcome != Outcome::kWrecked && !driving.tick(controls)) {}
 }
 
+/** A drive's sound, by the notes the speaker is given at each tick. */
+class Heard {
+public:
+    explicit Heard(const GameData &data) : _sound(data) {}
+
+    Sound &sound() { return _sound; }
+    void tick() {
+        const audio::SpeakerTone tone = _sound.tick();
+        const int note = tone.isOn ? tone.divisor : 0;
+        _notes.push_back(uint8_t(note));
+        _notes.push_back(uint8_t(note >> 8));
+    }
+    /** A step's time without the driving. */
+    void rest() {
+        for (int i = 0; i < Driving::kTicksPerStep; ++i)
+            tick();
+    }
+    /** A CRC-32 of those since the last time, a word each. */
+    uint32_t takeSum() {
+        const uint32_t sum = crc32(_notes.data(), _notes.size());
+        _notes.clear();
+        return sum;
+    }
+
+private:
+    Sound _sound;
+    std::vector<uint8_t> _notes;
+};
+
 bool openGame(const char *dir, GameData &data) {
     const Error err = data.open(dir);
     if (err)
@@ -121,7 +153,10 @@ bool openGame(const char *dir, GameData &data) {
 }
 
 // A step's controls, as a script has them: the direction, then words.
-bool readControls(std::istringstream &words, Controls &out) {
+// `sound` is whether the sound's turned on or off, if it is.
+bool readControls(std::istringstream &words, Controls &out, std::optional<bool> &sound) {
+    constexpr uint16_t kSoundOn = 0x1f13; // as DOS gives Ctrl-S and Ctrl-Q
+    constexpr uint16_t kSoundOff = 0x1011;
     out = {};
     if (!(words >> out.direction) || out.direction < 0 || out.direction > 8)
         return false;
@@ -140,9 +175,13 @@ bool readControls(std::istringstream &words, Controls &out) {
             out.leave = true;
         else if (word == "key" && words >> key)
             out.strayKey = uint16_t(key);
+        else if (word == "sound-on" || word == "sound-off")
+            sound = word == "sound-on";
         else
             return false;
     }
+    if (sound)
+        out.strayKey = *sound ? kSoundOn : kSoundOff;
     return true;
 }
 
@@ -166,7 +205,7 @@ std::string controlsText(const Controls &controls) {
 /** A drive, and the screen it's drawn on if it is. */
 class Drive {
 public:
-    Drive(const GameData &data, bool drawn) : _data(data), _driving(data.program) {
+    Drive(const GameData &data, bool drawn) : _data(data), _driving(data.program), _heard(data) {
         if (drawn)
             _screen.emplace(data);
     }
@@ -175,16 +214,20 @@ public:
     const DrivingState &state() const { return _driving.state(); }
     /** The screen, after what the last line showed before it, as a CRC-32 of their pixels. */
     uint32_t picture() const { return crc32(pixels().data(), pixels().size(), _before); }
+    /** What was heard since the last time. */
+    uint32_t sound() { return _heard.takeSum(); }
     const std::vector<uint8_t> &pixels() const { return _screen->canvas().pixels(); }
 
 private:
     bool start(std::istringstream &words);
+    bool step(std::istringstream &words);
     void changeCar();
     void drawArrival();
     void keepPicture() { _before = picture(); }
 
     const GameData &_data;
     Driving _driving;
+    Heard _heard;
     std::optional<DrivingScreen> _screen;
     uint32_t _before = 0;
 };
@@ -197,6 +240,8 @@ bool Drive::start(std::istringstream &words) {
         return false;
     words >> demonstration;
     _driving.startStage(_data.cars[car - 1].figures, stage - 1, demonstration == "demonstration");
+    _heard.sound().cut();
+    _heard.sound().startDriving(state());
     if (!_screen)
         return true;
     const Error err = _screen->start(car - 1, state());
@@ -206,12 +251,16 @@ bool Drive::start(std::istringstream &words) {
 }
 
 void Drive::changeCar() {
+    _heard.sound().stopDriving();
+    _heard.rest();
     if (_screen)
         for (size_t moment = 0; moment < Program::kCracks; ++moment) {
             _screen->drawCracks(state(), moment);
             keepPicture();
         }
     const bool another = _driving.nextCar();
+    if (another)
+        _heard.sound().startDriving(state());
     if (_screen && another)
         _screen->startCar(state());
     else if (_screen)
@@ -219,6 +268,8 @@ void Drive::changeCar() {
 }
 
 void Drive::drawArrival() {
+    _heard.sound().stopDriving();
+    _heard.rest();
     if (!_screen)
         return;
     _screen->drawDealership();
@@ -226,11 +277,33 @@ void Drive::drawArrival() {
     _screen->drawNote();
 }
 
+// By 0x3b1f and 0x1e22, with the sound's tick before the driving's, which looks at the keys after it.
+bool Drive::step(std::istringstream &words) {
+    Controls controls;
+    std::optional<bool> sound;
+    if (!readControls(words, controls, sound))
+        return false;
+    if (state().outcome == Outcome::kWrecked)
+        return true;
+    for (bool isDone = false; !isDone;) {
+        _heard.tick();
+        isDone = _driving.tick(controls);
+        _heard.sound().follow(state());
+    }
+    if (sound)
+        _heard.sound().setOn(*sound);
+    if (_screen)
+        _screen->draw(state());
+    if (Dashboard::isRadarNear(state()))
+        _heard.sound().beep();
+    return true;
+}
+
 // One line of a script; false if it can't be done. A script's lines are:
 //   stage <car> <stage> [demonstration]    both from 1
 //   car                                    the next one, after a wreck
 //   set <number> <value>...                by the names that drive prints first
-//   step <direction> [button] [joystick] [lever] [show] [leave] [key <as DOS gives it>]
+//   step <direction> [button] [joystick] [lever] [show] [leave] [key <as DOS gives it>] [sound-on] [sound-off]
 //   arrive                                 what's shown where the last stage ends
 bool Drive::follow(const std::string &line) {
     std::istringstream words(line);
@@ -252,13 +325,7 @@ bool Drive::follow(const std::string &line) {
                 return false;
         _driving.setState(state);
     } else if (what == "step") {
-        Controls controls;
-        if (!readControls(words, controls))
-            return false;
-        const bool wrecked = state().outcome == Outcome::kWrecked;
-        stepOnce(_driving, controls);
-        if (_screen && !wrecked)
-            _screen->draw(state());
+        return step(words);
     } else {
         return false;
     }
@@ -288,19 +355,24 @@ bool followScript(const char *path, Drive &drive, const std::function<bool(int)>
 
 int cmdDrive(int argc, char **argv) {
     const bool drawn = argc == 5 && std::string(argv[4]) == "pictures";
-    if (argc != 4 && !drawn) {
-        std::fprintf(stderr, "usage: reluva-tool testdrive drive <game folder> <script> [pictures]\n");
+    const bool heard = drawn || (argc == 5 && std::string(argv[4]) == "sound");
+    if (argc != 4 && !heard) {
+        std::fprintf(stderr, "usage: reluva-tool testdrive drive <game folder> <script> [sound or pictures]\n");
         return 2;
     }
     GameData data;
     if (!openGame(argv[2], data))
         return 1;
     Drive drive(data, drawn);
-    printNames(drawn);
+    printNames(drawn, heard);
     return followScript(argv[3], drive,
                         [&](int) {
                             printNumbers(drive.state());
-                            std::printf(drawn ? "%u\n" : "\n", drawn ? drive.picture() : 0);
+                            if (heard)
+                                std::printf("%u ", drive.sound());
+                            if (drawn)
+                                std::printf("%u", drive.picture());
+                            std::printf("\n");
                             return true;
                         })
                ? 0
@@ -417,9 +489,9 @@ int cmdDriveRun(int argc, char **argv) {
 
 const Commands kCommands("testdrive",
                          {
-                             {"drive", "<game folder> <script> [pictures]",
+                             {"drive", "<game folder> <script> [sound or pictures]",
                               "drive as a script says, and print every number of the driving after each of its lines, "
-                              "and a checksum of the screen",
+                              "and checksums of the speaker's notes and, with pictures, of the screen",
                               cmdDrive},
                              {"drive-picture", "<game folder> <script> <line> <file.png>",
                               "drive as a script says, and write the screen after one of its lines", cmdDrivePicture},

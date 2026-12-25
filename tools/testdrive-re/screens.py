@@ -2,8 +2,9 @@
 # Copyright (C) 2026 The Reluva contributors
 
 """Plays the game's screens, all of it but the driving, in the original's own
-code and in Reluva, by the same keys, and compares every picture and the tick
-it's shown at, the drives that are started, and the scores that are written.
+code and in Reluva, by the same keys, and compares every picture and every
+note of the speaker's, the ticks they come at, the drives that are started,
+and the scores that are written.
 
     python3 -I screens.py <reluva-tool> <game folder> -random <how many> [seed]
     python3 -I screens.py <reluva-tool> <game folder> <script>...
@@ -18,6 +19,7 @@ import random
 import subprocess
 import sys
 import tempfile
+from itertools import zip_longest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -35,6 +37,7 @@ class Player:
     def __init__(self, seed):
         self.random = random.Random(seed)
         self.script = []
+        self.last = None  # key typed
 
     def keys(self, clock, end, is_for_key, is_typing):
         """The keys typed after `clock` and until `end`: (tick, the key as the BIOS gives it)."""
@@ -46,10 +49,15 @@ class Player:
             if rnd.random() < 0.97:
                 out.append((clock + rnd.choice([1, 2, 7, 30, 200]), name))
         elif is_for_key and end - clock > 1000 and rnd.random() < 0.8:
-            name = rnd.choice(['enter'] * 5 + ['up', 'down'] * 3 + ['space', 'x', 'left', 'esc', 'y'])
+            name = rnd.choice(['enter'] * 5 + ['up', 'down'] * 3 + ['space', 'x', 'left', 'esc', 'y', 'pause'] +
+                              ['sound-off', 'sound-on', 'sound-on'])
+            # In the original a pause in a pause takes two keys more to end.
+            if name == self.last == 'pause':
+                name = 'space'
             out.append((rnd.randrange(clock, end if rnd.random() < 0.2 else clock + 300) + 1, name))
         elif end > clock and rnd.random() < 0.004:
             out.append((rnd.randrange(clock, end) + 1, rnd.choice(['space', 'enter', 'esc', 'up'])))
+        self.last = out[-1][1] if out else self.last
         self.script += ['key %d %s' % key for key in out]
         return [(tick, bios_key(name)) for tick, name in out]
 
@@ -118,6 +126,7 @@ def compare(tool, game, original, script, folder, title):
         raise SystemExit(done.stderr)
     lines = [line.split() for line in done.stdout.splitlines()]
     shown = [(int(words[0]), int(words[1], 16)) for words in lines if words[0].isdigit()]
+    notes = [(int(words[1]), None if words[2] == 'off' else int(words[2])) for words in lines if words[0] == 'note']
     driven = [tuple(map(int, words[1:])) for words in lines if words[0] == 'drive']
     left = [int(words[1]) for words in lines if words[0] == 'left']
     wrong = []
@@ -128,6 +137,12 @@ def compare(tool, game, original, script, folder, title):
             break
     if len(shown) != len(original.shown):
         wrong.append('%d pictures, the original %d' % (len(shown), len(original.shown)))
+    # Its last wait may go on past the script's end.
+    tones = [tone for tone in original.speaker.tones if tone[0] <= original.until]
+    for i, (ours, theirs) in enumerate(zip_longest(notes, tones)):
+        if ours != theirs:
+            wrong.append('note %d is %s, the original\'s %s' % (i, ours, theirs))
+            break
     if driven != original.driven:
         wrong.append('other drives: %s, the original %s' % (driven, original.driven))
     if left != ([] if original.left is None else [original.left]):
@@ -144,8 +159,9 @@ def compare(tool, game, original, script, folder, title):
         kept = os.path.join(tempfile.gettempdir(), 'screens-%s.txt' % title)
         os.replace(path, kept)
         wrong.append('see ' + kept)
-    print('%s: %d pictures, %d drives, to tick %d%s' %
-          (title, len(original.shown), len(driven), original.clock, ''.join('\n    ' + what for what in wrong)),
+    print('%s: %d pictures, %d notes, %d drives, to tick %d%s' %
+          (title, len(original.shown), len(notes), len(driven), original.clock,
+           ''.join('\n    ' + what for what in wrong)),
           flush=True)
     return not wrong
 

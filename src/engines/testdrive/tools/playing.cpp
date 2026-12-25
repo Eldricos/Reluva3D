@@ -4,6 +4,7 @@
 // reluva-tool's command that plays Test Drive, from its intro to its score
 // table, by keys as a player would press them.
 
+#include "audio/pc_speaker.h"
 #include "common/headless_system.h"
 #include "common/zip.h"
 #include "devtools/tool.h"
@@ -68,7 +69,14 @@ public:
         _pictures = crc32(screen.pixels.data(), screen.pixels.size(), _pictures);
     }
 
+    void hear(const audio::SpeakerTone &tone) {
+        const int note = tone.isOn ? tone.divisor : 0;
+        const std::array<uint8_t, 2> bytes = {uint8_t(note), uint8_t(note >> 8)};
+        _notes = crc32(bytes.data(), bytes.size(), _notes);
+    }
+
     uint32_t pictures() const { return _pictures; } ///< A CRC-32 of them all.
+    uint32_t notes() const { return _notes; }       ///< And of the speaker's, a word a tick.
     size_t lastStage() const { return _stage; }
 
 private:
@@ -145,6 +153,7 @@ private:
     unsigned _step = 0;
     size_t _stage = 0;
     uint32_t _pictures = 0;
+    uint32_t _notes = 0;
 };
 
 // Used by the game-files test (tests/engines/testdrive/gamedata.cmake).
@@ -162,7 +171,7 @@ int cmdPlayRun(int argc, char **argv) {
     data.scores.clear();
     for (size_t car = 0; car < data.cars.size(); ++car) {
         PlayingSystem system(data.cars[car].figures, car);
-        Display display(system, data);
+        Display display(system, data, [&](const audio::SpeakerTone &tone) { system.hear(tone); });
         PlayerDriver driver(display, data);
         system.play(driver);
         Game game(display, data, system, "");
@@ -174,23 +183,24 @@ int cmdPlayRun(int argc, char **argv) {
         constexpr uint64_t kMinute = 60;
         const uint64_t seconds = system.getMillis() / kSecond;
         const Score best = game.scores().empty() ? Score{} : game.scores().front();
-        std::printf("%s: %s stage %zu, %d cars left, %d points for %s in %s, %llu:%02llu, %d pictures, %08x\n",
-                    data.cars[car].name.c_str(),
-                    driver.state().outcome == Outcome::kRoadEnd ? "to the end of" : "gave up in",
-                    system.lastStage() + 1, driver.state().carsLeft, best.points, best.driver.c_str(), best.car.c_str(),
-                    static_cast<unsigned long long>(seconds / kMinute),
-                    static_cast<unsigned long long>(seconds % kMinute), system.frames(), system.pictures());
+        std::printf(
+            "%s: %s stage %zu, %d cars left, %d points for %s in %s, %llu:%02llu, %d pictures, %08x, notes %08x\n",
+            data.cars[car].name.c_str(), driver.state().outcome == Outcome::kRoadEnd ? "to the end of" : "gave up in",
+            system.lastStage() + 1, driver.state().carsLeft, best.points, best.driver.c_str(), best.car.c_str(),
+            static_cast<unsigned long long>(seconds / kMinute), static_cast<unsigned long long>(seconds % kMinute),
+            system.frames(), system.pictures(), system.notes());
     }
     std::printf("%zu games played\n", data.cars.size());
     return 0;
 }
 
-const Commands kCommands("testdrive",
-                         {
-                             {"play-run", "<game folder>",
-                              "play the whole game in each car, from the intro to the score table, by a made-up "
-                              "player's keys, and say how it went, with a checksum of every picture shown",
-                              cmdPlayRun},
-                         });
+const Commands
+    kCommands("testdrive",
+              {
+                  {"play-run", "<game folder>",
+                   "play the whole game in each car, from the intro to the score table, by a made-up "
+                   "player's keys, and say how it went, with checksums of every picture shown and every note",
+                   cmdPlayRun},
+              });
 
 } // namespace

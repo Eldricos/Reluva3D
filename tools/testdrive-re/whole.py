@@ -4,7 +4,8 @@
 """TDEGA.EXE run whole in Unicorn, from its own start: its screens, menus and
 scores, with just enough of DOS and an EGA under it. Its driving is left out,
 a drive's end being given instead; original.py has that. What's written on
-the screen, and when, comes back as a list."""
+the screen, and when, comes back as a list, and so does what the speaker is
+given."""
 
 import os
 import struct
@@ -14,6 +15,7 @@ from unicorn import UC_ARCH_X86, UC_HOOK_BLOCK, UC_HOOK_CODE, UC_HOOK_INTR, UC_M
 from unicorn import x86_const as x86
 
 from original import CODE, Ega, join_planes, read_file, unpack
+from speaker import TUNES, Speaker
 
 PROGRAM = CODE - 0x10  # the segment of what DOS puts before a program
 MEMORY_END = 0x9f00
@@ -26,7 +28,10 @@ UNWAITED = 0x1a83, 0x1aef, 0x123f
 C_PART = 0x10, 0x1db3
 TYPING = 0x92a8, 0x94ab  # where a name is typed
 KEYS = {'up': 0x4800, 'down': 0x5000, 'left': 0x4b00, 'right': 0x4d00, 'insert': 0x5200, 'delete': 0x5300,
-        'enter': 0x1c0d, 'esc': 0x011b, 'backspace': 0x0e08, 'space': 0x3920}
+        'enter': 0x1c0d, 'esc': 0x011b, 'backspace': 0x0e08, 'space': 0x3920,
+        'pause': 0x1910, 'sound-on': 0x1f13, 'sound-off': 0x1011}  # with Ctrl: P, S and Q
+PAUSE = 0x1910
+SOUND = {0x1f13: 0x89fc, 0x1011: 0x89f6}  # what each has the sound do, with no tune behind (0x68c5, 0x68d8)
 DRIVE_ENDS = {'end': 1, 'over': 0, 'left': 0xffff}
 
 
@@ -51,7 +56,6 @@ class Whole:
         self.clock = 0
         self.shown = []  # (tick, the picture's CRC-32)
         self.pictures = {}
-        self.tunes = []  # (tick, which)
         self.driven = []  # (car, stage, whether it's a demonstration, cars left)
         self.left = None  # the tick it was left at
         self.scores_written = False
@@ -69,7 +73,8 @@ class Whole:
         for at, stand_in in ((0x7864, self._wait_for_key), (0x67dd, self._any_key), (0x6939, self._drop_keys),
                              (0x7881, self._wait_out), (0x6c3b, self._pause), (0x1dc0, self._drive),
                              (0x8dc7, self._disk_check), (0x9a01, self._now),
-                             (0x8a3e, self._tune), (0x699e, self._nothing), (0x694a, self._nothing)):
+                             (0x8a3e, self._tune), (0x89f0, self._stop_tune), (0x699e, self._start_timer),
+                             (0x694a, self._nothing)):
             uc.hook_add(UC_HOOK_CODE, self._stand_in, stand_in, begin=CODE * 16 + at, end=CODE * 16 + at)
         for at in UNWAITED:
             uc.hook_add(UC_HOOK_CODE, self._wait_out, begin=CODE * 16 + at, end=CODE * 16 + at)
@@ -82,6 +87,7 @@ class Whole:
             struct.pack_into('<H', image, at, segment + CODE)
         uc = self.uc
         uc.mem_write(CODE * 16, bytes(image))
+        self.speaker = Speaker(bytes(image), CODE, DATA)
         # What it's started with is in the program itself, as the menu before it gives it.
         word = bytes(image[0xc9a0 + 0xde:]).split(b'\0')[0]
         line = b' ' + word
@@ -252,6 +258,7 @@ class Whole:
     def _go_to(self, tick):
         self._look()
         self.clock = max(self.clock, tick)
+        self.speaker.go_to(self.clock)
         if self.clock >= self.until:
             self._stop(Finished())
 
@@ -283,34 +290,57 @@ class Whole:
         while self.keys and self.keys[0][0] <= self.clock:
             self.keys.pop(0)
 
+    def _take_key(self):
+        """The last key typed so far, or 0. Some it acts on itself (0x6852), and they're none."""
+        key = 0
+        while self.keys and self.keys[0][0] <= self.clock:
+            key = self.keys.pop(0)[1]
+        if key in SOUND:
+            self.speaker.call(SOUND[key])
+            return 0
+        if key == PAUSE:
+            self.speaker.pause(True)
+            self._any_key()
+            self.speaker.pause(False)
+            return 0
+        return key & 0xff or key
+
     def _wait_for_key(self, *_):
         """0x7864: the last key typed so far, or the next before the wait is over."""
         end = self._end_of_wait()
-        self._ask(end, True)
-        while True:
-            key = 0
-            while self.keys and self.keys[0][0] <= self.clock:
-                key = self.keys.pop(0)[1]
-            if key:
-                return key & 0xff or key
-            if self.clock >= end or not self.keys or self.keys[0][0] > end:
-                self._go_to(end)
-                return 0
-            self._go_to(self.keys[0][0])
+        while self.problem is None:
+            self._ask(end, True)
+            if key := self._take_key():
+                return key
+            if self.clock >= end:
+                break
+            self._go_to(min(end, self.keys[0][0]) if self.keys else end)
+        return 0
 
     def _any_key(self, *_):
         """0x67dd, which waits for as long as it takes."""
         self._look()
-        while not self.keys and self.player is not None:
-            self._ask(self.until, True)
-        if not self.keys:
-            self._stop(Finished())
-            return 0
-        self._go_to(self.keys[0][0])
-        return self._wait_for_key()
+        while self.problem is None:
+            while not self.keys and self.player is not None:
+                self._ask(self.until, True)
+            if not self.keys:
+                self._stop(Finished())
+                break
+            self._go_to(self.keys[0][0])
+            if key := self._take_key():
+                return key
+        return 0
+
+    # The sound's own routines, which run in an emulator of their own, as the timer's interrupt has to between.
 
     def _tune(self, offset, segment, *_):
-        self.tunes.append((self.clock, segment * 16 + offset))
+        self.speaker.play(bytes(self.uc.mem_read(segment * 16 + offset, TUNES)), offset, segment)
+
+    def _stop_tune(self, *_):
+        self.speaker.call(0x89f0)
+
+    def _start_timer(self, *_):
+        self.speaker.call(0x698c)  # which leaves out the BIOS's own
 
     def _drive(self, *_):
         """0x1dc0, a drive: how it ended, and what it leaves of itself."""

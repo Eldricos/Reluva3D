@@ -4,13 +4,16 @@
 """TDEGA.EXE unpacked and loaded into Unicorn, to run its driving alone: a
 stage set up by its own code, then its timer tick called over and over, with
 its keyboard's answers from a script; and, with Screen, its drawing of the
-road, on an EGA that's just enough of one. Nothing else of the game runs."""
+road, on an EGA that's just enough of one, and its sound. Nothing else of the
+game runs."""
 
 import os
 import struct
 
 from unicorn import UC_ARCH_X86, UC_HOOK_CODE, UC_HOOK_INSN, UC_HOOK_INTR, UC_MODE_16, Uc
 from unicorn import x86_const as x86
+
+from speaker import TIMER, Tone
 
 CODE = 0x1000  # the segment the program is put at
 STACK = 0x9000
@@ -299,12 +302,15 @@ class Original:
         """The part of drawing that the driving can tell: its copy of the state, and a random number (0x1e50)."""
         self._call(0x2013)
 
+    def _tick(self):
+        self._call(0x3b1f, True)
+
     def step(self, key, joystick):
         """Ticks until the driving takes a step, with a key as the BIOS gives it, or 0."""
         self.write(0x66e8, 'B', int(joystick))
         while self.read(0x929, 'B') != 3:
             self.key = key
-            self._call(0x3b1f, True)
+            self._tick()
             if self.read(0x93a, 'H') % 8 == 0:
                 self._draw()
                 self._call(0x8baf)  # and a random number, taken at 0x1e50
@@ -353,12 +359,12 @@ class Original:
 
 
 class Screen(Original):
-    """The driving with its picture. After each step the drawing goes round once."""
+    """The driving with its picture and its sound. After each step the drawing goes round once."""
 
     LOOP = 0x1e22, 0x1e50  # the drawing's loop, but for its random number
     INSIDE = 0x1e4a, 0x1e50  # the part of it for the dashboard and the lever
-    WRECK = 0x1ec3, 0x1ed4  # what follows a wreck: the windscreen breaking,
-    CAR = 0x1ed4, 0x1eac    # another car,
+    WRECK = 0x1ec0, 0x1ed4  # what follows a wreck: the windscreen breaking,
+    CAR = 0x1ed4, 0x1eb7    # another car,
     OVER = 0x1ed4, 0x1ef9   # or Game Over
     ARRIVAL = 0x38eb, 0x3920  # where the last stage ends, up to its wait for a key
     SET_UP = 0x1dd0, 0x1e22
@@ -372,9 +378,6 @@ class Screen(Original):
         # C's own open, read, close, malloc and free, for the program's reading of its pictures.
         for at, stand_in in ((0xa776, self._open), (0xa93a, self._read_on), (0xa4f8, self._nothing),
                              (0xa730, self._malloc), (0xa722, self._free),
-                             # The timer and the sound.
-                             (0x698c, self._nothing), (0x8a0e, self._nothing), (0x8a3e, self._nothing),
-                             (0x8a08, self._nothing),
                              # Its waiting for a key.
                              (0x1f7b, self._nothing)):
             self._stand_in(at, stand_in)
@@ -392,6 +395,20 @@ class Screen(Original):
             self.uc.hook_add(UC_HOOK_CODE, lambda *_: self.moments.append(self.picture()),
                              begin=CODE * 16 + at, end=CODE * 16 + at)
         self.ready = False
+        self.whole = {}  # each file of pictures, as it was read
+        self.tone = Tone(self.uc)
+        self.tones = []  # at each tick
+        self.uc.mem_write(CODE * 16 + 0x3b18, struct.pack('<HH', TIMER, CODE))
+
+    def _tick(self):
+        super()._tick()
+        self.tones.append(self.tone.now())
+
+    def _wait(self):
+        """A step's time without the driving, for the sound to come to its end."""
+        for _ in range(8):
+            self._call(TIMER, True)
+            self.tones.append(self.tone.now())
 
     def _bios(self, uc, number, data):
         if number == 0x21 and uc.reg_read(x86.UC_X86_REG_AX) >> 8 in (0x25, 0x35):
@@ -472,6 +489,15 @@ class Screen(Original):
         self.write(where, 'H', self.uc.reg_read(x86.UC_X86_REG_AX))
         self.write(where + 2, 'H', self.uc.reg_read(x86.UC_X86_REG_DX))
 
+    def _mend(self, name, where):
+        """A shape that isn't meant may have been drawn over the pictures, and the program reads each file only once."""
+        at = self.read(where + 2, 'H') * 16 + self.read(where, 'H')
+        if name in self.whole:
+            self.uc.mem_write(at, self.whole[name])
+        else:
+            size, = struct.unpack('<I', self.uc.mem_read(at, 4))
+            self.whole[name] = bytes(self.uc.mem_read(at, size))
+
     def start(self, car, stage, demonstration):
         # The memory for pictures is as it was at first, or they'd fill it.
         self.write(0x7b24, 'H', HEAP[0])
@@ -482,6 +508,7 @@ class Screen(Original):
         for name, where in (('XROADA.PES', 0x7b1c), ('XROADB.PES', 0x7b20), ('XROADC.PES', 0x7b26),
                             (self.cars[car - 1] + '.PES', 0x7b32)):
             self._pictures(name, where)
+            self._mend(name, where)
         self.write(0x790a, 'H', car - 1)
         self.ready = False
         super().start(car, stage, demonstration)
@@ -508,12 +535,15 @@ class Screen(Original):
         """The windscreen breaks. Returns the picture at each moment of it."""
         self.moments = []
         self._run(*self.WRECK)
+        self._wait()
         return self.moments
 
     def arrive(self):
         """The dealership, and the note there. Returns the picture of the first."""
         self.moments = []
+        self._call(0x8a08)  # by 0x1e80
         self._run(*self.ARRIVAL)
+        self._wait()
         return self.moments
 
     def next_car(self):
@@ -523,3 +553,19 @@ class Screen(Original):
         else:
             self._run(*self.CAR)
             self._draw()
+
+
+class Listener(Screen):
+    """The driving with its sound, and of its picture only the radar detector, which beeps as it's drawn."""
+
+    RADAR = 0x1e4a, 0x1e4d
+
+    def __init__(self, game):
+        super().__init__(game)
+        at = CODE * 16 + self.RADAR[1]
+        self.uc.hook_add(UC_HOOK_CODE, self._stop, begin=at, end=at)
+
+    def _draw(self):
+        Original._draw(self)
+        if self.ready:
+            self._run(*self.RADAR)

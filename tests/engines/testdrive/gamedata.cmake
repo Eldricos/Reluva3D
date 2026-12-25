@@ -10,8 +10,8 @@
 #   driving  every car over every stage by made-up drivers: how each went,
 #            with a checksum of the driving's numbers (drive-run)
 #   playing  the game played by keys in each car, from the intro to the
-#            score table: how it went, with a checksum of every picture
-#            shown (play-run)
+#            score table: how it went, with checksums of every picture
+#            shown and of the notes the speaker was given (play-run)
 # SCORES is in none, as it's the player's own.
 include("${HELPERS}")
 gamedata_begin("the one holding TDEGA.EXE")
