@@ -58,10 +58,10 @@ Picture toPicture(const Block &block) {
 }
 
 // Calls `set(screen pixel, source index)` for each pixel of a w by h
-// picture that falls on the screen.
+// picture that falls on the screen, x rounded down to a multiple of `step`.
 template<typename Set>
-void eachPixel(Picture &screen, int w, int h, int x, int y, Set set) {
-    x &= ~3;
+void eachPixel(Picture &screen, int w, int h, int x, int y, Set set, int step = 4) {
+    x &= -step;
     for (int row = std::max(0, -y); row < std::min(h, screen.h - y); ++row)
         for (int col = std::max(0, -x); col < std::min(w, screen.w - x); ++col)
             set(screen.at(x + col, y + row), size_t(row) * size_t(w) + size_t(col));
@@ -119,10 +119,27 @@ void addPicture(Picture &screen, const Picture &picture, int x, int y) {
 }
 
 void drawSprite(Picture &screen, const Sprite &sprite, int x, int y) {
-    eachPixel(screen, sprite.picture.w, sprite.picture.h, x, y, [&](uint8_t &p, size_t i) {
-        if (!sprite.clear[i])
-            p = sprite.picture.pixels[i];
-    });
+    // It shifts a sprite by half a byte only if the whole of it is on the
+    // screen, give or take 3 pixels on the right (0d6e:0064).
+    const bool inside = x >= 0 && x + sprite.picture.w <= screen.w + 3;
+    eachPixel(
+        screen, sprite.picture.w, sprite.picture.h, x, y,
+        [&](uint8_t &p, size_t i) {
+            if (!sprite.clear[i])
+                p = sprite.picture.pixels[i];
+        },
+        inside ? 4 : 8);
+}
+
+void copyArea(Picture &screen, const Picture &from, int x, int y, int w, int h) {
+    if (w <= 0)
+        return;
+    // Eight pixels are a byte of each of the EGA's planes (0dc1:0000).
+    const int left = x & ~7;
+    const int right = std::min(left + ((w + 8) & ~7) + ((x & 7) >= 4 ? 8 : 0), screen.w);
+    for (int row = std::max(y, 0); row < std::min(y + h, screen.h); ++row)
+        for (int col = std::max(left, 0); col < right; ++col)
+            screen.at(col, row) = from.at(col, row);
 }
 
 } // namespace reluva::noid

@@ -8,7 +8,9 @@
 #include "tests/engines/noid/install.h"
 #include "tests/support/test.h"
 
+#include <algorithm>
 #include <span>
+#include <utility>
 
 using namespace reluva;
 using namespace reluva::noid;
@@ -82,6 +84,44 @@ void testDrawing(const std::filesystem::path &) {
     CHECK(screen.at(8, 2) == 6 && screen.at(9, 2) == 1 && screen.at(10, 2) == 0 && screen.at(11, 2) == 6);
 }
 
+// How far to the right a column of colour 1 is, or -1.
+int columnIn(const Picture &screen) {
+    for (int x = 0; x < screen.w; ++x)
+        if (screen.at(x, 0) == 1)
+            return x;
+    return -1;
+}
+
+void testSides(const std::filesystem::path &) {
+    // A sprite goes to the 4 pixels it's in, but partly off a side, to the 8.
+    Sprite sprite;
+    sprite.picture = {8, 1, {0, 0, 0, 0, 0, 0, 0, 1}};
+    sprite.clear = {1, 1, 1, 1, 1, 1, 1, 0};
+    for (const auto &[x, seen] : {std::pair(5, 11), {0, 7}, {-1, -1}, {24, 31}, {28, 31}, {32, -1}}) {
+        Picture screen = Picture::blank(32, 1);
+        drawSprite(screen, sprite, x, 0);
+        CHECK(columnIn(screen) == seen);
+    }
+}
+
+void testAreas(const std::filesystem::path &) {
+    const Picture from{32, 2, Bytes(64, 1)};
+    // From a pixel to a width: which are copied, in the first row.
+    const auto copied = [&](int x, int w) {
+        Picture screen = Picture::blank(32, 2);
+        copyArea(screen, from, x, 0, w, 1);
+        CHECK(screen.at(0, 1) == 0 && screen.at(31, 1) == 0);
+        return std::pair(columnIn(screen), int(std::ranges::count(screen.pixels, 1)));
+    };
+    CHECK(copied(0, 1) == std::pair(0, 8) && copied(3, 1) == std::pair(0, 8));
+    CHECK(copied(4, 1) == std::pair(0, 16) && copied(8, 8) == std::pair(8, 16));
+    CHECK(copied(24, 8) == std::pair(24, 8) && copied(31, 1) == std::pair(24, 8));
+    CHECK(copied(8, 0) == std::pair(-1, 0));
+    Picture screen = Picture::blank(32, 2);
+    copyArea(screen, from, -9, -5, 41, 100);
+    CHECK(screen.pixels == from.pixels);
+}
+
 void testSpeakerSounds(const std::filesystem::path &) {
     std::vector<SpeakerSound> out;
     const Bytes file = {2, 0, 0xaa, 0x55, 0, 0, 1, 0, 0xff};
@@ -94,4 +134,6 @@ void testSpeakerSounds(const std::filesystem::path &) {
 static const test::Suite kSuite("noid.unit.pictures", {{"pictures", testPictures},
                                                        {"sprites", testSprites},
                                                        {"drawing", testDrawing},
+                                                       {"sides", testSides},
+                                                       {"areas", testAreas},
                                                        {"speaker sounds", testSpeakerSounds}});

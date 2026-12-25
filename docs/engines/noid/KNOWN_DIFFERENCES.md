@@ -18,8 +18,6 @@ None yet.
 
 - **It can't be played.** Reluva finds the game, checks its files and reads
   them all; the game itself is still to be written ([PLAN.md](PLAN.md)).
-- **Sprites partly off the screen** aren't moved in the steps of 8 pixels
-  the original takes there ([pictures.md](formats/pictures.md#behaviour)).
 
 ## Additions outside the game
 

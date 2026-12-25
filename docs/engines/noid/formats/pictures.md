@@ -57,14 +57,19 @@ for: a key's, a sign's and a van's.
   (`0d95:0006`).
 - **Sprites** replace what's there but where they're clear (`0d6e:0018`).
 - **Sideways** everything moves in steps of 4 pixels: a position is rounded
-  down to one *(confirmed)*. Partly off the screen at the side, the step
-  is 8 pixels.
+  down to one *(confirmed)*. A sprite partly off the screen at the side,
+  by more than 3 pixels on the right, moves in steps of 8 (`0d6e:0064`)
+  *(confirmed)*.
+- **A part of a screen,** for a fade or to put back what was there, is
+  copied by whole bytes, 8 pixels each: one more than its width asks for,
+  and another if it starts in the second half of one (`0dc1:0000`)
+  *(confirmed)*.
 
 ## In Reluva
 
 - `noid::readPictures` and `noid::readSprites`; `copyPicture`,
-  `maskPicture`, `addPicture` and `drawSprite` draw them.
-- The steps of 8 pixels at the screen's sides aren't done yet.
+  `maskPicture`, `addPicture` and `drawSprite` draw them, and `copyArea`
+  copies a part of a screen.
 - The data viewer's Pictures page shows every one; `reluva-tool noid
   pictures` saves them all.
 

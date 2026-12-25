@@ -79,7 +79,14 @@ void copyPicture(Picture &screen, const Picture &picture, int x, int y);
 void maskPicture(Picture &screen, const Picture &mask, int x, int y);
 void addPicture(Picture &screen, const Picture &picture, int x, int y);
 ///@}
-/** The same for a sprite, but where it's clear. */
+/** The same for a sprite, but where it's clear; partly off a side of the screen, x is a multiple of 8. */
 void drawSprite(Picture &screen, const Sprite &sprite, int x, int y);
+
+/**
+ * Copies a part of one screen to another as the game does, eight pixels at
+ * a time: from the eight x is in, one eight more than the width asks for,
+ * and another if x is in the second half of its own.
+ */
+void copyArea(Picture &screen, const Picture &from, int x, int y, int w, int h);
 
 } // namespace reluva::noid
