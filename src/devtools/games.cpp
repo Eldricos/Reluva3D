@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// reluva-tool's shared commands for finding and importing games, as the
-// launcher does.
+// reluva-tool's shared commands for finding, checking and importing games, as
+// the launcher does.
 
 #include "devtools/tool.h"
 
@@ -34,6 +34,27 @@ int cmdDetect(int argc, char **argv) {
     if (found.empty())
         std::printf("no game found\n");
     return found.empty() ? 1 : 0;
+}
+
+// Verify Game Files, here without the launcher.
+int cmdVerify(int argc, char **argv) {
+    const std::string game = argc > 3 ? argv[2] : "";
+    const size_t slash = game.find('/');
+    if (slash == std::string::npos) {
+        std::fprintf(stderr, "usage: reluva-tool verify <engine>/<game id> <folder>\n");
+        return 2;
+    }
+    const reluva::MetaEngine *meta = reluva::findEngine(game.substr(0, slash));
+    if (!meta) {
+        std::fprintf(stderr, "%s: no such engine\n", game.substr(0, slash).c_str());
+        return 2;
+    }
+    if (reluva::Error err = meta->verifyGameFiles(game.substr(slash + 1), argv[3])) {
+        std::printf("%s\n", err.message.c_str());
+        return 1;
+    }
+    std::printf("every file the game needs is there and whole\n");
+    return 0;
 }
 
 int cmdImport(int argc, char **argv) {
@@ -128,6 +149,8 @@ int cmdImport(int argc, char **argv) {
 const Commands kCommands("",
                          {
                              {"detect", "<folder>", "what the launcher finds in a folder (Add Game)", cmdDetect},
+                             {"verify", "<engine>/<game id> <folder>",
+                              "Verify Game Files: what of a game's is missing or damaged in a folder", cmdVerify},
                              {"import", "<source folder> [destination folder] [--language <code>] [-patch file]...",
                               "import a game as Import Game does: list what a folder holds to import, or copy it to a "
                               "destination, applying patches",
