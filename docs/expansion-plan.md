@@ -31,11 +31,11 @@ Read from the source in December 2026.
 | Area | There now | Missing |
 |---|---|---|
 | DOS | No DOS emulator: [Harbinger](engines/stharbinger/README.md) is a reimplementation. Pieces to reuse: two LE readers in `src/engines/stharbinger/`, the 16-bit processor (`src/emulation/x86/cpu16.cpp`, protected mode only), interrupt 21h's file functions for Win16 (`src/emulation/x86/win16_files.cpp`), Nuked OPL3 (behind the FM MIDI synthesizer only, `src/audio/fm_synth.cpp`), the General MIDI synthesizer, VOC, CUE and ISO 9660 readers, CD audio | Real mode, DPMI, BIOS, PC devices (PIC, PIT, keyboard controller, DMA), VGA and VESA, Sound Blaster, MPU-401, MSCDEX |
-| The processor ([cpu.md](common/x86/cpu.md)) | 32-bit integer instructions with CMOV, the x87 with FCOMI and FCMOV, MMX; a JIT on x86-64 Windows and Linux; about 135 million instructions a second interpreted in NFS III, 200 to 500 million with the JIT in Jedi Knight's start-up | SSE, SSE2, 3DNow!, FXSAVE, and CMPXCHG8B, which CPUID says is there (`src/emulation/x86/cpu.cpp`, `case 0xa2`): a program that believes it ends the run. CPUID reports the Pentium MMX's family and model, without MMX unless an engine asks (NFS III's host can) |
+| The processor ([cpu.md](common/x86/cpu.md)) | 32-bit integer instructions with CMOV and CMPXCHG8B, the x87 with FCOMI and FCMOV, MMX; a JIT on x86-64 Windows and Linux; about 135 million instructions a second interpreted in NFS III, 200 to 500 million with the JIT in Jedi Knight's start-up | SSE, SSE2, 3DNow!, FXSAVE. CPUID reports the Pentium MMX's family and model, without MMX unless an engine asks (NFS III's host can) |
 | Windows ([windows.md](common/x86/windows.md)) | Most of KERNEL32, USER32 and GDI32, the registry, COM, exceptions, the Visual C++ 6 and 7 runtimes, Winsock; XP-era calls opt-in (`src/emulation/x86/win32_xp.cpp`); the version XP RTM by default (NFS III and Yahtzee answer 98 and 95 with stand-ins of their own) | A generic host: each of the seven hosting engines writes its own process and player. Static TLS, VERSION.dll for every host (NFS III has its own), MSVCR80 and MSVCP71, OLEAUT32, overlapped I/O on files (serial ports' reads have it), TrueType text in GDI |
-| Direct3D ([directx.md](common/x86/directx.md)) | 1 to 7, and 8 with vertex and pixel shaders 1.x interpreted on the processor, drawn by a software rasterizer or compute kernels, at the game's own resolution | Direct3D 8 offered to any game (only a test calls `DirectX::provideDirect3D8`; `MediaLibraries::Machine` has no switch for it), Direct3D 9, multisampling |
-| Glide ([glide.md](common/graphics/glide.md)) | Glide 2.1, 2 and 3 on five boards, with the Voodoo's 16-bit pixels, dither and filtering, in software and on the GPU | The Voodoo2 and 3's video output filter (`Pipeline::outputFilter` in `src/graphics/glide/pipeline.h` is never set), higher resolution, FSAA; only NFS offers it, with its board in `reluva.ini` only |
-| Presentation | SDL's renderer on SDL_GPU (Vulkan or Metal): letterboxed or whole multiples, sharp or smooth, window 1x to 8x (the launcher offers 4x) | Any post-processing stage; aspect correction; stretch, fill, crop; "Sharp" doesn't reach 3D frames, which are always drawn smoothed (`src/backends/graphics/sdl3/sdl_gpu.cpp` sets no scale mode on them). A Windows PC without Vulkan has no GPU device at all, so no 3D (`src/backends/platform/sdl3/sdl_system.cpp`) |
+| Direct3D ([directx.md](common/x86/directx.md)) | 1 to 7, and 8 with vertex and pixel shaders 1.x interpreted on the processor, drawn by a software rasterizer or compute kernels, at the game's own resolution | Direct3D 8 offered to any game (`MediaLibraries::Machine::directX8` has it, with DirectInput 8 and DirectSound 8, but no host turns it on yet), Direct3D 9, multisampling |
+| Glide ([glide.md](common/graphics/glide.md)) | Glide 2.1, 2 and 3 on five boards, with the Voodoo's 16-bit pixels, dither and filtering, in software and on the GPU, and the Voodoo2 and 3's video filter (`filter=` in the board's name) | Higher resolution, FSAA; only NFS offers it, with its board in `reluva.ini` only |
+| Presentation | SDL's renderer on SDL_GPU (Vulkan or Metal): letterboxed, stretched, filled or whole multiples; sharp, nearest or smooth, 3D frames too; window 1x to 8x | Any post-processing stage; aspect correction; overscan crop. A Windows PC without Vulkan has no GPU device at all, so no 3D (`src/backends/platform/sdl3/sdl_system.cpp`) |
 | Higher resolution and anti-aliasing | Only in engines that do it themselves: render scale in Sith and NFS (their 2D enlarged on the processor), multisampling in Sith and AWE; Jedi Knight's Direct3D scenes replayed on the GPU at 1x to 4x (`src/engines/sith/render/scene_gpu.h`) | Anything shared: every hosted Direct3D, OpenGL and Glide game draws at its own resolution |
 | Choosing the graphics API | NFS's own `renderer` choice; nothing shared | A per-game choice for hosted games, card profiles |
 | Sound | DirectSound 1 to 7 with 3D, EAX 2, A3D, WINMM, MIDI, ACM's PCM and ADPCM; DirectSound 8 opt-in, refusing effects | OpenAL, EAX 3 and 4, DirectSound 8's effects, ACM's MP3; music, effects and speech volumes for every game; a player's choice of MIDI synthesizer for every game (SimAnt alone has one: `midi_instruments`, a SoundFont or DLS file) |
@@ -84,7 +84,8 @@ were low, and the figures here are the corrected ones.
 ### Quick wins
 
 Small, independent and visible. Each is one pull request, and none needs
-another.
+another. E1, A1, F1 and C1 are done (December 2026); what is left of each
+is under its section.
 
 | Item | What it gives | Effort |
 |---|---|---|
@@ -116,7 +117,7 @@ can't do falls back and says so.
 
 | Item | What | Effort | Needs |
 |---|---|---|---|
-| A1 | "Pixels" (sharp, nearest, smooth) for 3D frames and the overlay too; Fit (letterbox, stretch, fill); window size to 8x in the launcher; the old `smooth` key moved to `pixels` once, at every level, by library maintenance | S | |
+| A1 | "Pixels" (sharp, nearest, smooth) for 3D frames and the overlay too; Fit (letterbox, stretch, fill); window size to 8x in the launcher; the old `smooth` key moved to `pixels` once, at every level, by library maintenance. Done | S | |
 | A2 | Shader builds from a list, the tools' versions pinned and recorded in the headers, a CI check that the headers match their sources; one shared helper for making GPU shaders | S | |
 | A3 | The presentation stage, in two PRs: (a) the layout, SDL-free and unit-tested (aspect correction: auto, square or 4:3 from a table of the modes a 4:3 tube showed and a new `System::setDisplayAspect`; whole multiples per axis or vertically only; overscan crop; zoom), with mouse and cursor mapping; (b) a presenter in `src/backends/platform/sdl3/` taking over every place a game picture is drawn | L | A1 |
 | A4 | The 3D frame and an overlay of any size composed into one picture | S | A3, B2 |
@@ -242,7 +243,7 @@ program to start, each fact from the game's files.
 
 | Item | What | Effort | Needs |
 |---|---|---|---|
-| C1 | The Voodoo2, Banshee and Voodoo3 video output filter, at the board's native resolution, before any scaling; off by default. The registers that define it are cited from 3dfx's specifications first; where they don't give the kernel, it's Reluva's reading, marked so | S | |
+| C1 | The Voodoo2, Banshee and Voodoo3 video output filter, at the board's native resolution, before any scaling; off by default. The registers that define it are cited from 3dfx's specifications first; where they don't give the kernel, it's Reluva's reading, marked so. Done ([glide.md](common/graphics/glide.md), Video filter), but for the 4x1 tap filter, whose weights aren't given | S | |
 | C2 | Glide's overrides for players, at Glide's state choke points: the board as a choice list (with SLI), forced filtering, LOD bias, dither, gamma. NFS's held `grTexFilterMode` becomes one of them | S | |
 | C3 | One Glide card set-up for every host, the hosted Voodoo on the GPU, made lazily at the first `grSstWinOpen` | S | |
 | C4 | The renderers a program offers, found from what it imports and names, as a section of the compatibility scan ([E13](#e-xp-era-games-the-processor-and-windows)) | S | E13 |
@@ -404,7 +405,7 @@ it reports is implemented, and a test runs one instruction for each.
 
 | Item | What | Effort |
 |---|---|---|
-| E1 | CMPXCHG8B, and a test that every feature CPUID reports runs | S |
+| E1 | CMPXCHG8B, and a test that every feature CPUID reports runs. Done | S |
 | E2 | CPU profiles: CPUID, `IsProcessorFeaturePresent`, `GetSystemInfo`, the processor's registry key, RDTSC by its clock rate; Pentium MMX to Athlon 64 | S |
 | E3 | A program's own faults through its exception handlers, opt-in per game, with the x87 in `CONTEXT` and vectored handlers; interrupts 2Ah to 2Eh as Windows treats them | M |
 | E4 | The cache's blocks carrying on across prefixes and 0F instructions (prefixes only while every segment base is zero, for [D3](#d-dos-games)) | M |
@@ -481,7 +482,7 @@ from the game's own DirectX installer.
 
 | Item | What | Effort |
 |---|---|---|
-| F1 | An "XP-era PC": `MediaLibraries::Machine` switches for Direct3D 8, DirectInput 8 and DirectSound 8, off by default, and a preset turning them on with DirectShow, DirectMusic and the larger mode list; `reluva-tool media-needs` checks with them, and knows `dinput8.dll` | S |
+| F1 | An "XP-era PC": `MediaLibraries::Machine` switches for Direct3D 8, DirectInput 8 and DirectSound 8, off by default, and a preset turning them on with DirectShow, DirectMusic and the larger mode list; `reluva-tool media-needs` checks with them, and knows `dinput8.dll`. Done (`Machine::directX8`, one switch for the three), but for the preset, which waits for a host to use it | S |
 | F2 | Direct3D 8's gaps: swap chains and `ProcessVertices`, which end the run, and clip planes, which are taken but don't clip; modes and video memory from [B3](#b-higher-resolution-and-anti-aliasing) | M |
 | F3 | Vertex blending (skinning) in Direct3D 7 and 8's fixed function | S |
 | F4 | DirectSound 8's missing answers: device IDs, speaker set-up, more channels, float and 24-bit buffers | S |
