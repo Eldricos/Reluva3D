@@ -67,7 +67,7 @@ int cmdRun(int argc, char **argv) {
             stderr,
             "usage: reluva-tool surfacethunder run <game folder> [-log] [-log-from frame] [-files] [-limit instructions] "
             "[-calls count] [-memory MB] [-save folder] [-shots folder] [-every frames] [-shots-from frame] "
-            "[-click|-press|-release|-move frame@x,y]... [-key frame@key,frames]... [-pad frame@x,y,buttons,frames]... [-dump frame@address,size,file]... [-watch frame@address,size[,frames]]... [-sail|-sail-back frame@x,z/x,z...] [-aim|-aim-ships from,to]... [-fixed-clock instructions-per-ms] "
+            "[-click|-press|-release|-move frame@x,y]... [-key frame@key,frames]... [-pad frame@x,y,buttons,frames]... [-dump frame@address,size,file]... [-watch frame@address,size[,frames]]... [-sail|-sail-back frame@x,z[,wait]/x,z...] [-aim|-aim-ships from,to]... [-fixed-clock instructions-per-ms] "
             "[-until frame] [-limit-from frame@instructions] [-one-draw-thread] [-args \"...\"]\n");
         return 2;
     }
@@ -151,6 +151,7 @@ int cmdRun(int argc, char **argv) {
     struct Point {
         float x;
         float z;
+        int wait; // x,z,frames: stopped there so many frames, then on at full speed
     };
     // Each -sail is a leg; a leg starts at its frame once those before it are done.
     // A -sail-back leg backs the ship through its points, steering the
@@ -163,6 +164,11 @@ int cmdRun(int argc, char **argv) {
     std::vector<Leg> legs;
     size_t legAt = 0;
     size_t sailNext = 0;
+    // A point's wait: Down held 6 frames (each takes 2000 off the throttle,
+    // 12500 full), then after the wait Up 7 frames.
+    uint64_t waitDownAt = 0;
+    uint64_t waitEnd = 0;
+    uint64_t waitUpAt = 0;
     int sailTurn = 0; // -1 Left held, 1 Right, 0 neither
     // -aim: between two frames, fires whichever of the ship's sides would
     // reach a live target (Arcade): A to port and D to starboard, where the
@@ -244,7 +250,7 @@ int cmdRun(int argc, char **argv) {
             if (std::sscanf(argv[++a], "%llu@%x,%x,%511s", &frame, &address, &size, file) == 4)
                 dumps.push_back({frame, address, size, file});
         } else if ((arg == "-sail" || arg == "-sail-back") && a + 1 < argc) {
-            // frame@x,z/x,z/...
+            // frame@x,z[,wait]/x,z/...
             const char *p = argv[++a];
             unsigned long long frame = 0;
             int used = 0;
@@ -253,8 +259,11 @@ int cmdRun(int argc, char **argv) {
                 p += used;
                 Point pt{};
                 while (std::sscanf(p, "%f,%f%n", &pt.x, &pt.z, &used) == 2) {
-                    leg.points.push_back(pt);
                     p += used;
+                    pt.wait = 0;
+                    if (*p == ',' && std::sscanf(p, ",%d%n", &pt.wait, &used) == 1)
+                        p += used;
+                    leg.points.push_back(pt);
                     if (*p != '/')
                         break;
                     ++p;
@@ -367,6 +376,13 @@ int cmdRun(int argc, char **argv) {
         while (sailNext < course.size() && std::hypot(course[sailNext].x - x, course[sailNext].z - z) < 2.5f) {
             std::printf("[sail] at %.1f,%.1f, frame %llu\n", course[sailNext].x, course[sailNext].z,
                         static_cast<unsigned long long>(frames));
+            uint32_t vk = 0;
+            uint32_t scan = 0;
+            if (course[sailNext].wait > 0 && !waitEnd && x86::windowsKey(key::kDown, vk, scan)) {
+                process.key(vk, scan, true);
+                waitDownAt = frames;
+                waitEnd = frames + static_cast<uint64_t>(course[sailNext].wait);
+            }
             ++sailNext;
         }
         int turn = 0;
@@ -401,6 +417,23 @@ int cmdRun(int argc, char **argv) {
     // which triggers have. A shell hits the first thing along its flight, so
     // a target is in reach within 2 of the line out to where the shells fall.
     static constexpr const char *kAimKeys[4] = {"a", "d", "w", "s"};
+    auto waitKeys = [&] {
+        uint32_t vk = 0;
+        uint32_t scan = 0;
+        if (waitDownAt && frames >= waitDownAt + 6 && x86::windowsKey(key::kDown, vk, scan)) {
+            process.key(vk, scan, false);
+            waitDownAt = 0;
+        }
+        if (waitEnd && frames >= waitEnd && x86::windowsKey(key::kUp, vk, scan)) {
+            process.key(vk, scan, true);
+            waitUpAt = frames;
+            waitEnd = 0;
+        }
+        if (waitUpAt && frames >= waitUpAt + 7 && x86::windowsKey(key::kUp, vk, scan)) {
+            process.key(vk, scan, false);
+            waitUpAt = 0;
+        }
+    };
     auto aimLetGo = [&] {
         for (int k = 0; k < 4; ++k) {
             uint32_t vk = 0;
@@ -522,6 +555,7 @@ int cmdRun(int argc, char **argv) {
         }
         if (legAt < legs.size() && frames >= legs[legAt].frame)
             sail();
+        waitKeys();
         aimLetGo();
         for (const AimSpan &span : aims)
             if (frames >= span.from && frames <= span.to) {

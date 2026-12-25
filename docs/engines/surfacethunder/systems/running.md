@@ -1570,7 +1570,10 @@ each of its threads was doing.
   frame, and one with no places lets the turning key go: until then a
   ship that stops short of its last place, as in the mission's exit,
   keeps a key held, and the game, which waits after a mission until
-  every key is let go, never goes on.
+  every key is let go, never goes on. A place written `<x>,<z>,<n>`
+  stops the ship there for n frames: Down held 6 frames when it's
+  reached, taking the throttle from 12500 to 500, and Up held 7 once
+  the n frames are over.
 - `-sail-back <frame>@<x>,<z>/<x>,<z>...`: a leg as `-sail`'s, sailed
   astern, with Down held to back the ship: its stern steered through
   the places, Left and Right swapped as the game turns the bow under
