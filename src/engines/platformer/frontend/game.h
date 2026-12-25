@@ -94,7 +94,7 @@ public:
     std::vector<std::string> menuText() const;
 
 private:
-    enum class Screen { kTitle, kMenu, kPlay, kStatus, kMessage, kCard, kText, kScores, kNameEntry };
+    enum class Screen { kTitle, kMenu, kPlay, kStatus, kMessage, kCard, kTally, kText, kScores, kNameEntry };
     enum class Pending { kNone, kAfterText };
     struct MenuItem {
         std::string label;
@@ -118,6 +118,7 @@ private:
     void drawStatus();
     void drawWindow(const std::string &title, const std::vector<std::string> &lines, int width);
     void drawScores();
+    std::vector<std::string> tallyLines(const Tally &tally) const;
     void openMainMenu();
     void pushMenu(Menu menu);
     void choose(const Menu &menu, const MenuItem &item);

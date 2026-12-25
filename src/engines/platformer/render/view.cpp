@@ -598,12 +598,51 @@ void drawWorld(Surface &s, const World &world, const Art &art, const Camera &cam
         }
         if (a.type == ActorType::kZap && inView(a))
             drawActor(s, art, a, ticks, camera.x, camera.y, keySymbols);
+        if (a.type == ActorType::kPiece && a.value > 0 && a.value < tiles.count() && inView(a)) {
+            const int across = std::max(1, tiles.image.w / kTileSize);
+            const int half = kTileSize / 2;
+            canvas::picture(s, tiles.image, (a.value % across) * kTileSize + (a.kind % 2) * half,
+                            (a.value / across) * kTileSize + (a.kind / 2) * half, half, half,
+                            pixels(a.x - a.halfWidth) - camera.x, pixels(a.y - a.height) - camera.y);
+        }
+        if (a.type == ActorType::kSecret && a.timer > 0) {
+            // A found secret's tiles fade in steps, the last step going as it ends.
+            const int shown = (a.timer * 4 + kSecretFade - 1) / kSecretFade;
+            const Box box = a.box();
+            size_t i = 0;
+            for (int plane = 0; plane < kPlanes; ++plane)
+                for (int ty = 0; ty < a.areaH; ++ty)
+                    for (int tx = 0; tx < a.areaW; ++tx, ++i) {
+                        const uint16_t t = i < a.saved.size() ? a.saved[i] : 0;
+                        if (t == 0 || t >= tiles.count())
+                            continue;
+                        const uint16_t frame = animatedTile(tiles, t, ticks);
+                        const int across = std::max(1, tiles.image.w / kTileSize);
+                        canvas::faded(s, tiles.image, (frame % across) * kTileSize, (frame / across) * kTileSize,
+                                      kTileSize, kTileSize, pixels(box.left) + tx * kTileSize - camera.x,
+                                      pixels(box.top) + ty * kTileSize - camera.y, shown);
+                    }
+        }
         if (a.type == ActorType::kPopup) {
             const std::string points = std::to_string(a.value);
             canvas::shadowText(s, pixels(a.x) - camera.x - canvas::textWidth(points) / 2, pixels(a.y) - camera.y - 9,
                                points, {255, 255, 85});
         }
     }
+}
+
+void drawBossBar(Surface &s, const World &world, const Camera &camera) {
+    const Box view = {camera.x * kUnit, camera.y * kUnit, (camera.x + s.w) * kUnit, (camera.y + s.h) * kUnit};
+    const Actor *boss = world.bossIn(view);
+    if (!boss)
+        return;
+    constexpr int kW = 120;
+    const int x = (s.w - kW) / 2;
+    canvas::fill(s, x - 2, 2, kW + 4, 9, {0, 0, 0});
+    canvas::frame(s, x - 2, 2, kW + 4, 9, {170, 170, 170});
+    canvas::fill(s, x, 4, kW, 5, {85, 0, 0});
+    canvas::fill(s, x, 4, kW * std::clamp(boss->health, 0, boss->maxHealth) / std::max(1, boss->maxHealth), 5,
+                 {255, 85, 85});
 }
 
 void drawScoreBox(Surface &s, const World &world, const Art &art) {

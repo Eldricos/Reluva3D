@@ -25,6 +25,9 @@ constexpr int kMaxTiles = 4096;
 /** The most objects a level has. */
 constexpr int kMaxObjects = 20000;
 
+/** The longest par a level has, in seconds: ten hours. */
+constexpr int kMaxPar = 36000;
+
 /** A level's two planes of tiles: the one behind, and the one in front that's solid. */
 enum Plane { kBackPlane, kFrontPlane, kPlanes };
 
@@ -63,6 +66,7 @@ struct Level {
     std::string backdrop;  // a picture in the project's folder, scrolled at half speed; empty: none
     std::string next;      // the level that follows, in a game without a map
     bool final = false;    // leaving it by its exit wins the game
+    int par = 0;           // seconds to finish it in for a time bonus; 0: none
     std::array<std::vector<uint16_t>, kPlanes> planes; // width x height tile numbers, rows top first
     std::vector<LevelObject> objects;
     UnusedLines unused; // [level]'s keys and the sections the engine doesn't know

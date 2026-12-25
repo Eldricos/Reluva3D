@@ -14,8 +14,8 @@ its name, and lists it by its title. The rest of the game is beside it:
 ## Layout
 
 The same text as levels' ([lvl.md](lvl.md#layout)). A file whose `[game]`
-has no `engine=platformer` isn't one of this engine's. Keys of `[game]`
-and `[player]` other than those below, and other sections, whatever
+has no `engine=platformer` isn't one of this engine's. Keys of `[game]`,
+`[player]` and the difficulties' sections other than those below, and other sections, whatever
 lines they hold, are kept, unused: the editor writes them back as they
 were, the keys after those it knows and the sections at the end.
 Comments and blank lines are not kept: a game.ini the editor saves has
@@ -37,6 +37,9 @@ no comment but its own first line.
 | `goal_name` | What the goal items are called in the status window | goal items |
 | `title_music`, `map_music` | `.mid` files in `music/` for the title screen and the world map | None |
 | `editor` | `0` keeps the Level Editor out of the main menu | `1` |
+| `time_bonus` | Points at a level's exit for each second left of its `par` ([lvl.md](lvl.md#level)), up to 10000 | 10 |
+| `secret_bonus` | Points at a level's exit for each secret area found in it, up to 1000000 | 1000 |
+| `items_bonus` | Points at a level's exit for every item in it collected, up to 1000000; 0 for none | 0 |
 
 `start`, `title_music` and `map_music` are file names as the game takes
 them ([lvl.md](lvl.md#overview)). A value out of its range, a file named
@@ -65,10 +68,34 @@ in units (a sixteenth of a pixel) and ticks (a sixtieth of a second):
 | `slide` | Down a pole | 40 | 1-256 |
 | `shot` | A shot's speed | 80 | 1-512 |
 | `shot_ticks` | The longest a shot flies | 90 | 1-600 |
+| `conveyor` | The speed a conveyor tile carries what stands on it | 12 | 0-256 |
+| `spring` | The speed up off a spring tile | 80 | 1-512 |
+| `swim` | The speed up of a stroke, jump pressed in water | 20 | 1-256 |
+| `water_walk` | Walking in water, and the most steered to in it | 12 | 1-256 |
+| `water_gravity` | Added to the speed down each tick in water | 1 | 0-64 |
+| `water_fall` | The fastest sinking in water | 16 | 1-256 |
 
 A value out of its range, or not a number, refuses the file, with its line.
 The editor writes only those whose value isn't the default, and no
 `[player]` when none is.
+
+### [easy], [normal], [hard]
+
+What each difficulty changes ([objects.md](../systems/objects.md#every-object)),
+each section the same keys:
+
+| Key | What | Easy | Normal | Hard | Range |
+|---|---|---|---|---|---|
+| `extra_lives` | Added to `lives` at a new game's start (at least 1 is left, at most 99) | 2 | 0 | 0 | -98 to 98 |
+| `extra_ammo` | Added to `ammo` at a new game's start (at least 0, at most 99) | 5 | 0 | 0 | -99 to 99 |
+| `enemy_speed` | The enemies' speeds across, in percent | 75 | 100 | 125 | 25-400 |
+| `extra_shots` | Added to each enemy's shots to stun (at least 1 is left) | 0 | 0 | 0 | -49 to 49 |
+| `dart_interval` | Each shooter's `interval`, in percent | 150 | 100 | 75 | 25-400 |
+
+The defaults are the table's. As for `[player]`, a value out of its
+range refuses the file; only those that aren't the default are written,
+and a section only when one is, or it holds a key the engine doesn't
+know.
 
 ## In Reluva
 
@@ -82,5 +109,6 @@ The launcher's detection and Verify Game Files read it
 
 - **Where the facts come from:** the engine's own design.
 - **How it was checked:** `platformer.unit.formats` writes it and reads
-  it back the same, and refuses values out of range;
+  it back the same, the difficulties' sections and the bonuses among it,
+  and refuses values out of range;
   `platformer.unit.detection` finds games by it.

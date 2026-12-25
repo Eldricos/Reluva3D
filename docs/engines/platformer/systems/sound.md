@@ -24,6 +24,7 @@ them:
 | `shoot`, `shot-hit`, `no-ammo`, `stun` | A shot, it meeting a wall, no shots left, an enemy hit |
 | `points`, `drop`, `life`, `key`, `ammo`, `goal` | Collecting each item; `life` for any extra life, `key` for a holder taking a gem too |
 | `door`, `switch`, `tick`, `checkpoint`, `teleport`, `exit`, `enter` | A door opening, a switch or floor plate (and its target switched back), a timed switch's or a plate's time running, a checkpoint, a teleporter, an exit, an entrance |
+| `secret`, `break`, `spring`, `splash`, `swim` | A secret area found, a breakable tile broken, a spring's throw or bounce, falling into water fast, a stroke in water |
 | `die` | Losing a life |
 | `menu-move`, `menu-pick` | The menus |
 

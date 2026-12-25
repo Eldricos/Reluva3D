@@ -423,11 +423,11 @@ void Editor::drawTileInfo(int x, int y, int w) {
         x, y, w, "Kind", tileKindName(info.kind),
         [&info, cycle, changing] {
             changing();
-            info.kind = TileKind(cycle(int(info.kind), 4, 1));
+            info.kind = TileKind(cycle(int(info.kind), kTileKinds, 1));
         },
         [&info, cycle, changing] {
             changing();
-            info.kind = TileKind(cycle(int(info.kind), 4, -1));
+            info.kind = TileKind(cycle(int(info.kind), kTileKinds, -1));
         });
     y = row(x, y, w, "In Front", info.front ? "Yes" : "No", [&info, changing] {
         changing();
@@ -835,6 +835,16 @@ void Editor::drawLevelProps(int x, int y, int w) {
         edit();
         _level.final = !_level.final;
     });
+    // A map has no end to tally.
+    if (_level.kind == LevelKind::kLevel)
+        y = row(x, y, w, "Par", _level.par > 0 ? std::to_string(_level.par) + " s" : "None", [this, number] {
+            number("Seconds for a time bonus (0: none)", _level.par, 0, kMaxPar, [this](int n) {
+                if (n == _level.par)
+                    return;
+                edit();
+                _level.par = n;
+            });
+        });
     y = row(x, y, w, "Objects", std::to_string(_level.objects.size()), {});
     y += 6;
     const char *skills[] = {"Easy", "Normal", "Hard"};
@@ -918,27 +928,72 @@ void Editor::drawGameProps(int x, int y, int w) {
         _project.editor = !_project.editor;
     });
     y += 4;
-    canvas::text(_screen, x, y, "Player", kYellow);
-    y += kRowH + 2;
+    // The rest a page at a time: there isn't room for all.
+    const char *const pages[] = {"Player", "Tiles", "Easy", "Normal", "Hard", "Bonuses"};
+    constexpr int kPages = 6;
+    const int page = std::clamp(_gamePage, 0, kPages - 1);
+    y = row(
+        x, y, w, "Settings", pages[page], [this] { _gamePage = (_gamePage + 1) % kPages; },
+        [this] { _gamePage = (_gamePage + kPages - 1) % kPages; });
+    y += 2;
+    if (page >= 2 && page <= 4) {
+        SkillTuning &k = p.skills[size_t(page - 2)];
+        const struct {
+            const char *label;
+            int *field;
+            int min;
+            int max;
+            const char *unit;
+        } skill[] = {{"Extra Lives", &k.extraLives, -98, 98, ""},
+                     {"Extra Shots", &k.extraAmmo, -99, 99, ""},
+                     {"Enemy Speed", &k.enemySpeed, 25, 400, "%"},
+                     {"Shots to Stun", &k.extraShots, -49, 49, " more"},
+                     {"Dart Interval", &k.dartInterval, 25, 400, "%"}};
+        for (const auto &f : skill)
+            y = row(x, y, w, f.label, std::to_string(*f.field) + f.unit, number(f.label, f.field, f.min, f.max));
+    } else if (page == 5) {
+        y = row(x, y, w, "Each Second", std::to_string(p.timeBonus),
+                number("Points for each second under a level's par", &p.timeBonus, 0, 10000));
+        y = row(x, y, w, "Each Secret", std::to_string(p.secretBonus),
+                number("Points for each secret area found", &p.secretBonus, 0, 1000000));
+        y = row(x, y, w, "Every Item", std::to_string(p.itemsBonus),
+                number("Points for collecting every item in a level (0: none)", &p.itemsBonus, 0, 1000000));
+    }
+    if (page >= 2) {
+        if (_projectDirty)
+            canvas::text(_screen, x, y + 4, "Save (Ctrl+S) writes game.ini too.", kLabelColour);
+        return;
+    }
     Tuning &t = p.tuning;
     // Speeds, and gravity, in 16ths of a pixel a tick; the rest in ticks.
-    const struct {
+    struct TuningRow {
         const char *label;
         int *field;
         int min;
         int max;
         bool ticks;
-    } tuning[] = {{"Walk", &t.walk, 1, 256, false},          {"In the Air", &t.air, 1, 256, false},
-                  {"Jump", &t.jump, 1, 512, false},          {"Jump Held", &t.jumpHold, 0, 120, true},
-                  {"Coyote Ticks", &t.coyote, 0, 60, true},  {"Jump Buffer", &t.jumpBuffer, 0, 60, true},
-                  {"Gravity", &t.gravity, 1, 64, false},     {"Fastest Fall", &t.maxFall, 1, 256, false},
-                  {"Pogo", &t.pogo, 1, 512, false},          {"Pogo High", &t.pogoHigh, 1, 512, false},
-                  {"Pogo Held", &t.pogoHold, 0, 120, true},  {"Climb", &t.climb, 1, 256, false},
-                  {"Slide", &t.slide, 1, 256, false},        {"Shot Speed", &t.shot, 1, 512, false},
-                  {"Shot Ticks", &t.shotTicks, 1, 600, true}};
-    for (const auto &f : tuning)
-        y = row(x, y, w, f.label, std::to_string(*f.field) + (f.ticks ? " ticks" : "/16 px"),
-                number(f.label, f.field, f.min, f.max));
+    };
+    const TuningRow player[] = {{"Walk", &t.walk, 1, 256, false},          {"In the Air", &t.air, 1, 256, false},
+                                {"Jump", &t.jump, 1, 512, false},          {"Jump Held", &t.jumpHold, 0, 120, true},
+                                {"Coyote Ticks", &t.coyote, 0, 60, true},  {"Jump Buffer", &t.jumpBuffer, 0, 60, true},
+                                {"Gravity", &t.gravity, 1, 64, false},     {"Fastest Fall", &t.maxFall, 1, 256, false},
+                                {"Pogo", &t.pogo, 1, 512, false},          {"Pogo High", &t.pogoHigh, 1, 512, false},
+                                {"Pogo Held", &t.pogoHold, 0, 120, true},  {"Climb", &t.climb, 1, 256, false},
+                                {"Slide", &t.slide, 1, 256, false},        {"Shot Speed", &t.shot, 1, 512, false},
+                                {"Shot Ticks", &t.shotTicks, 1, 600, true}};
+    const TuningRow tileRows[] = {
+        {"Conveyor", &t.conveyor, 0, 256, false},         {"Spring", &t.spring, 1, 512, false},
+        {"Swim Stroke", &t.swim, 1, 256, false},          {"Water Walk", &t.waterWalk, 1, 256, false},
+        {"Water Gravity", &t.waterGravity, 0, 64, false}, {"Water Fall", &t.waterFall, 1, 256, false}};
+    const auto rows = [&](const auto &list) {
+        for (const TuningRow &f : list)
+            y = row(x, y, w, f.label, std::to_string(*f.field) + (f.ticks ? " ticks" : "/16 px"),
+                    number(f.label, f.field, f.min, f.max));
+    };
+    if (page == 1)
+        rows(tileRows);
+    else
+        rows(player);
     if (_projectDirty)
         canvas::text(_screen, x, y + 4, "Save (Ctrl+S) writes game.ini too.", kLabelColour);
 }
@@ -1088,6 +1143,7 @@ void Editor::drawTest() {
     Surface &s = _testScreen;
     drawWorld(s, *_test, _art, _testCamera);
     drawScoreBox(s, *_test, _art);
+    drawBossBar(s, *_test, _testCamera);
     if (!_testMessage.empty()) {
         const std::vector<std::string> lines = wrapText(_testMessage, 40);
         const int w = 40 * font::kAdvance + 20;

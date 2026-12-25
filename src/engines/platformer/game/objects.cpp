@@ -41,6 +41,19 @@ PropSpec ticksProp() {
 PropSpec stompProp() {
     return {"stomp", "Pogo Stuns", PropKind::kChoice, "off", {"off", "on"}};
 }
+// An enemy a shot stuns: its shots, its points, what it works once stunned.
+std::vector<PropSpec> stunnedProps(bool facing, const char *shots, const char *points) {
+    std::vector<PropSpec> props;
+    if (facing)
+        props.push_back(facingProp());
+    props.push_back({"shots", "Shots to Stun", PropKind::kNumber, shots, {}, 1, 50});
+    props.push_back({"points", "Points", PropKind::kNumber, points, {}, 0, 100000});
+    props.push_back(stompProp());
+    props.push_back({"target", "Target", PropKind::kLink, ""});
+    props.push_back({"boss", "Health Bar", PropKind::kChoice, "off", {"off", "on"}});
+    props.push_back(skillProp());
+    return props;
+}
 
 std::vector<ObjectSpec> makeSpecs() {
     const std::vector<const char *> kDirections = {"left",     "right",     "up",         "down", "up-left",
@@ -130,56 +143,16 @@ std::vector<ObjectSpec> makeSpecs() {
          "Collect game.ini's goal_count of them to win; each is taken once",
          {}},
 
-        {"walker",
-         "Walker",
-         "Enemies",
-         Where::kLevel,
-         false,
-         1,
-         1,
-         "walker0",
-         "Walks to and fro, turning at walls and edges; a shot stuns it",
-         {facingProp(), {"shots", "Shots to Stun", PropKind::kNumber, "1", {}, 1, 20}, stompProp(), skillProp()}},
-        {"hopper",
-         "Hopper",
-         "Enemies",
-         Where::kLevel,
-         false,
-         1,
-         1,
-         "hopper0",
-         "Hops towards the player; a shot stuns it",
-         {facingProp(), {"shots", "Shots to Stun", PropKind::kNumber, "1", {}, 1, 20}, stompProp(), skillProp()}},
-        {"flyer",
-         "Flyer",
-         "Enemies",
-         Where::kLevel,
-         false,
-         1,
-         1,
-         "flyer0",
-         "Flies in waves, drifting towards the player; a shot stuns it",
-         {facingProp(), {"shots", "Shots to Stun", PropKind::kNumber, "1", {}, 1, 20}, stompProp(), skillProp()}},
-        {"charger",
-         "Charger",
-         "Enemies",
-         Where::kLevel,
-         false,
-         1,
-         1,
-         "charger0",
-         "Walks, and charges at a player it sees ahead; a shot stuns it",
-         {facingProp(), {"shots", "Shots to Stun", PropKind::kNumber, "2", {}, 1, 20}, stompProp(), skillProp()}},
-        {"dropper",
-         "Dropper",
-         "Enemies",
-         Where::kLevel,
-         false,
-         1,
-         1,
-         "dropper0",
-         "Clings to a ceiling and drops on a player below; a shot stuns it",
-         {{"shots", "Shots to Stun", PropKind::kNumber, "1", {}, 1, 20}, stompProp(), skillProp()}},
+        {"walker", "Walker", "Enemies", Where::kLevel, false, 1, 1, "walker0",
+         "Walks to and fro, turning at walls and edges; a shot stuns it", stunnedProps(true, "1", "100")},
+        {"hopper", "Hopper", "Enemies", Where::kLevel, false, 1, 1, "hopper0",
+         "Hops towards the player; a shot stuns it", stunnedProps(true, "1", "200")},
+        {"flyer", "Flyer", "Enemies", Where::kLevel, false, 1, 1, "flyer0",
+         "Flies in waves, drifting towards the player; a shot stuns it", stunnedProps(true, "1", "200")},
+        {"charger", "Charger", "Enemies", Where::kLevel, false, 1, 1, "charger0",
+         "Walks, and charges at a player it sees ahead; a shot stuns it", stunnedProps(true, "2", "500")},
+        {"dropper", "Dropper", "Enemies", Where::kLevel, false, 1, 1, "dropper0",
+         "Clings to a ceiling and drops on a player below; a shot stuns it", stunnedProps(false, "1", "200")},
         {"guard",
          "Guard",
          "Enemies",
@@ -269,6 +242,16 @@ std::vector<ObjectSpec> makeSpecs() {
          "",
          "The front tiles in its area come and go with a switch",
          {idProp(), onProp("off")}},
+        {"secret",
+         "Secret Area",
+         "Mechanisms",
+         Where::kLevel,
+         true,
+         3,
+         2,
+         "",
+         "Its tiles drawn in front go once the player comes in, and it counts as found",
+         {}},
         {"holder",
          "Gem Holder",
          "Mechanisms",
@@ -337,6 +320,11 @@ std::vector<ObjectSpec> makeSpecs() {
     };
 }
 
+// The enemies a shot stuns, which can work a target once stunned.
+bool stunnable(const std::string &type) {
+    return type == "walker" || type == "hopper" || type == "flyer" || type == "charger" || type == "dropper";
+}
+
 // Whether a value is one a property can have: a choice among its own, a number in its range; any for the rest.
 bool allowed(const PropSpec &prop, const std::string &value) {
     int number = 0;
@@ -350,7 +338,7 @@ bool allowed(const PropSpec &prop, const std::string &value) {
     }
 }
 
-// What's wrong with what a switch, plate or holder works, if anything: one it can't switch, or a door it would
+// What's wrong with what a switch, plate, holder or enemy works, if anything: one it can't switch, or a door it would
 // switch back, which can't shut again once open.
 std::string switchProblem(const LevelObject &object, const ObjectSpec &spec, const std::string &at,
                           const std::string &targetType) {
@@ -459,7 +447,7 @@ std::vector<Problem> checkLevel(const Level &level, const std::function<bool(con
     std::map<std::string, std::string> typeOf; // by id, the first of a name
     std::set<std::pair<int, int>> goals;
     std::set<std::string> keys;   // the colours of the level's key gems
-    std::set<std::string> worked; // the ids a switch, plate or holder works
+    std::set<std::string> worked; // the ids a switch, plate, holder or enemy works
     int starts = 0;
     for (size_t i = 0; i < level.objects.size(); ++i) {
         const LevelObject &object = level.objects[i];
@@ -472,7 +460,7 @@ std::vector<Problem> checkLevel(const Level &level, const std::function<bool(con
                 int(i));
         if (object.type == "key")
             keys.insert(objectProp(object, "color"));
-        if (object.type == "switch" || object.type == "plate" || object.type == "holder")
+        if (object.type == "switch" || object.type == "plate" || object.type == "holder" || stunnable(object.type))
             worked.insert(object.prop("target"));
         const std::string id = object.prop("id");
         if (!id.empty() && !ids.insert(id).second)
@@ -507,7 +495,8 @@ std::vector<Problem> checkLevel(const Level &level, const std::function<bool(con
                     index);
             if (prop.kind == PropKind::kLink && !value.empty() && !ids.count(value))
                 add(the + "'s target " + value + " isn't there", index);
-            if (prop.kind == PropKind::kLink && value.empty() && object.type != "teleport")
+            // An enemy need work nothing, and a teleporter's way may be one way.
+            if (prop.kind == PropKind::kLink && value.empty() && object.type != "teleport" && !stunnable(object.type))
                 add(the + " has no target", index);
             const auto target = typeOf.find(value);
             if (prop.kind == PropKind::kLink && object.type != "teleport" && !value.empty() && target != typeOf.end())
@@ -520,9 +509,10 @@ std::vector<Problem> checkLevel(const Level &level, const std::function<bool(con
         const std::string color = objectProp(object, "color");
         const bool workedBy = !object.prop("id").empty() && worked.count(object.prop("id"));
         if (object.type == "door" && !workedBy && color == "none")
-            add(the + " takes no key gem, and no switch, plate or holder opens it", index);
+            add(the + " takes no key gem, and no switch, plate, holder or enemy opens it", index);
         else if (object.type == "door" && !workedBy && !keys.count(color))
-            add(the + " takes a " + color + " key gem, but the level has none, and no switch, plate or holder opens it",
+            add(the + " takes a " + color +
+                    " key gem, but the level has none, and no switch, plate, holder or enemy opens it",
                 index);
         if (object.type == "holder" && !keys.count(color))
             add(the + " takes a " + color + " key gem, but the level has none", index);

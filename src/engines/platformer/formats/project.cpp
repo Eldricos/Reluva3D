@@ -40,7 +40,36 @@ const TuningKey kTuningKeys[] = {
     {"slide", &Tuning::slide, 1, 256},
     {"shot", &Tuning::shot, 1, 512},
     {"shot_ticks", &Tuning::shotTicks, 1, 600},
+    {"conveyor", &Tuning::conveyor, 0, 256},
+    {"spring", &Tuning::spring, 1, 512},
+    {"swim", &Tuning::swim, 1, 256},
+    {"water_walk", &Tuning::waterWalk, 1, 256},
+    {"water_gravity", &Tuning::waterGravity, 0, 64},
+    {"water_fall", &Tuning::waterFall, 1, 256},
 };
+
+// [easy]'s, [normal]'s and [hard]'s keys, the same way.
+struct SkillKey {
+    const char *key;
+    int SkillTuning::*field;
+    int min;
+    int max;
+};
+const SkillKey kSkillKeys[] = {
+    {"extra_lives", &SkillTuning::extraLives, -98, 98},     {"extra_ammo", &SkillTuning::extraAmmo, -99, 99},
+    {"enemy_speed", &SkillTuning::enemySpeed, 25, 400},     {"extra_shots", &SkillTuning::extraShots, -49, 49},
+    {"dart_interval", &SkillTuning::dartInterval, 25, 400},
+};
+
+// The sections of each Skill, in its order.
+const char *const kSkillSections[] = {"easy", "normal", "hard"};
+
+int skillSection(const std::string &name) {
+    for (int i = 0; i < 3; ++i)
+        if (name == kSkillSections[i])
+            return i;
+    return -1;
+}
 
 } // namespace
 
@@ -71,7 +100,8 @@ Error parseProject(std::string_view text, Project &out) {
     Project p;
     for (const TextSection &section : sections) {
         // Another's lines are kept as they are, whatever they hold, as a level's are.
-        if (section.name != "game" && section.name != "player") {
+        const int skill = skillSection(section.name);
+        if (section.name != "game" && section.name != "player" && skill < 0) {
             p.unused.addSection(section);
             continue;
         }
@@ -111,6 +141,12 @@ Error parseProject(std::string_view text, Project &out) {
                     good = file(p.mapMusic);
                 else if (key == "editor")
                     p.editor = value != "0";
+                else if (key == "time_bonus")
+                    good = parseNumber(value, p.timeBonus, 0, 10000);
+                else if (key == "secret_bonus")
+                    good = parseNumber(value, p.secretBonus, 0, 1000000);
+                else if (key == "items_bonus")
+                    good = parseNumber(value, p.itemsBonus, 0, 1000000);
                 else if (key != "engine")
                     p.unused.addKey(section.name, section.lines[i]);
             } else if (section.name == "player") {
@@ -120,6 +156,13 @@ Error parseProject(std::string_view text, Project &out) {
                     p.unused.addKey(section.name, section.lines[i]);
                 else
                     good = parseNumber(value, p.tuning.*t->field, t->min, t->max);
+            } else {
+                const auto k = std::find_if(std::begin(kSkillKeys), std::end(kSkillKeys),
+                                            [&](const SkillKey &k) { return key == k.key; });
+                if (k == std::end(kSkillKeys))
+                    p.unused.addKey(section.name, section.lines[i]);
+                else
+                    good = parseNumber(value, p.skills[size_t(skill)].*k->field, k->min, k->max);
             }
             if (!good)
                 return Error::fail(
@@ -145,6 +188,7 @@ std::string writeProject(const Project &p) {
     if (!p.mapMusic.empty())
         out += "map_music=" + p.mapMusic + "\n";
     out += std::string("editor=") + (p.editor ? "1" : "0") + "\n";
+    out += text::format("time_bonus=%d\nsecret_bonus=%d\nitems_bonus=%d\n", p.timeBonus, p.secretBonus, p.itemsBonus);
     out += p.unused.keysOf("game");
     const Tuning defaults;
     std::string player;
@@ -154,6 +198,15 @@ std::string writeProject(const Project &p) {
     player += p.unused.keysOf("player");
     if (!player.empty())
         out += "\n[player]\n" + player;
+    for (size_t i = 0; i < p.skills.size(); ++i) {
+        std::string skill;
+        for (const SkillKey &k : kSkillKeys)
+            if (p.skills[i].*k.field != kSkillDefaults[i].*k.field)
+                skill += text::format("%s=%d\n", k.key, p.skills[i].*k.field);
+        skill += p.unused.keysOf(kSkillSections[i]);
+        if (!skill.empty())
+            out += std::string("\n[") + kSkillSections[i] + "]\n" + skill;
+    }
     return out + p.unused.writeSections();
 }
 

@@ -49,6 +49,11 @@ Not applicable: there is no original.
 - **No custom enemy types.** A game chooses from the engine's seven kinds
   of enemy and sets their numbers; it can't add behaviour of its own
   ([objects.md](systems/objects.md#enemies)).
+- **Springs and water are the player's only.** Enemies walk over a
+  spring and move in water as in air; conveyors carry them
+  ([physics.md](systems/physics.md#water)).
+- **Only a flat top breaks under the pogo stick.** A breakable slope is
+  broken by shots alone ([physics.md](systems/physics.md#the-pogo-stick)).
 - **One player only;** no two-player mode.
 - **The editor can't draw pictures.** A game's own tiles and sprites are
   drawn in another program; the editor sets what each tile does

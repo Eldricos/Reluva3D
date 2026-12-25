@@ -26,7 +26,10 @@ middle of their feet.
 ### Walking and the ground
 
 On the ground the player walks at `walk` a tick, at once, and stops at
-once; on ice the speed changes by 1 a tick, so they slide. The feet
+once; on ice the speed changes by 1 a tick, so they slide. A conveyor
+carries them its way at `conveyor` a tick as well, walking or still, but
+not in the air; the kind of floor is the tile under the middle of their
+feet, and a platform is none. The feet
 follow the ground up to 6 pixels up and 8 down from one tick to the next,
 which is what takes them up and down slopes and steps; more than that
 down, and they fall. A wall no more than 6 pixels high is a step, not a
@@ -77,6 +80,28 @@ which keeps its speed while held for up to `pogo_hold` ticks. On the pogo
 the speed across doesn't fall away when left and right are let go, and
 its bounce clears a wall a jump can't.
 
+Landing on the flat top of breakable tiles breaks those under the feet,
+each in four pieces with a sound, and the fall goes on where they were:
+onto the floor below, or through. Off a spring the bounce is `spring`.
+
+### Springs
+
+Standing on a spring, the player is thrown up the tick after at
+`spring` (80: about 3 tiles), kept while jump is held for up to
+`pogo_hold` ticks (about 7½ tiles); a jump pressed on it, or just before
+landing on it, is the same throw. Enemies walk over springs.
+
+### Water
+
+With the middle of their body in a water tile, the player is in water:
+they walk at `water_walk`, and steer to it in the air; they sink by
+`water_gravity` a tick to at most `water_fall`, and a faster fall slows to
+it by 6 a tick, with a splash. A jump in water is a stroke up at `swim`,
+pressed as often as wanted; with the head out of the water, at its top,
+it's a whole jump, to leave it. The pogo stick stops in water. Enemies,
+shots and darts go through water as through air. Water isn't fatal:
+fatal water is tiles drawn as water whose kind is `hazard`.
+
 ### Poles
 
 Up beside a pole's middle (or down, standing on top of it) takes hold of
@@ -99,7 +124,8 @@ A shot costs one of the player's shots and goes at `shot` for up to
 `shot_ticks`, at most one each 14 ticks. With none left, the gun clicks.
 It goes up with up held, down with down held in the air, otherwise ahead.
 It stops at a wall, and stuns or stops what it hits
-([objects.md](objects.md#enemies)).
+([objects.md](objects.md#enemies)); a breakable tile whose side it meets
+breaks, in four pieces with a sound.
 
 ### Hazards
 
@@ -137,6 +163,9 @@ Each is a game's `[player]` in game.ini ([game-ini.md](../formats/game-ini.md#pl
 | `pogo`, `pogo_high`, `pogo_hold` | 52, 62, 14 | A bounce about 1¼ tiles high, one with jump held about 5 |
 | `climb`, `slide` | 16, 40 | 1 and 2.5 pixels a tick |
 | `shot`, `shot_ticks` | 80, 90 | 5 pixels a tick, 450 pixels at most |
+| `conveyor` | 12 | Three quarters of a pixel a tick: half the speed walking |
+| `spring` | 80 | About 3 tiles up, 7½ with jump held |
+| `swim`, `water_walk`, `water_gravity`, `water_fall` | 20, 12, 1, 16 | A stroke up of about 13 pixels; half the speed walking; sinking a pixel a tick at most |
 
 ### The view
 
@@ -176,7 +205,8 @@ the tiles' collisions, `floorBetween`, `moveAcross` and `moveUp`, in
 - **Where the facts come from:** the engine's own design; the numbers
   were set to make the sample's levels work.
 - **How it was checked:** `platformer.unit.physics` checks each move on
-  levels built for it.
+  levels built for it, conveyors, springs, water and breakable tiles
+  among them.
 
 ## Open questions
 

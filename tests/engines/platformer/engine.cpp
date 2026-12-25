@@ -929,6 +929,48 @@ void testInstruments(const std::filesystem::path &tmp) {
     }
 }
 
+// A new game's lives and shots are its difficulty's: game.ini's, and Easy's extra by default.
+void testSkillLives(const std::filesystem::path &tmp) {
+    const GameTarget target = writeGame(tmp, {{"one.lvl", flatLevel("One")}});
+    const auto started = [&](int ups) {
+        Clocked c(target, 60);
+        c.script.press(key::kReturn).press(key::kReturn);
+        for (int i = 0; i < ups; ++i)
+            c.script.press(key::kUp);
+        c.script.press(key::kReturn).wait(1800);
+        c.runScript();
+        return std::pair{c.game.progress().lives, c.game.progress().ammo};
+    };
+    CHECK(started(1) == std::pair(5, 10)); // Easy
+    CHECK(started(0) == std::pair(3, 5));  // Normal
+}
+
+// A level with a par is tallied at its exit: the bonus shown and added, then on after a while, or a key.
+void testTally(const std::filesystem::path &tmp) {
+    Level one = flatLevel("One");
+    one.par = 60;
+    one.next = "two.lvl";
+    one.objects.push_back({"exit", 2, 10, 1, 2, {}});
+    const GameTarget target = writeGame(tmp, {{"one.lvl", one}, {"two.lvl", flatLevel("Two")}});
+    for (const bool skip : {false, true}) {
+        Clocked c(target, 60);
+        c.newGame();
+        c.script.press(key::kUp, 1500); // in at the exit
+        c.runScript();
+        CHECK(c.game.world() && c.game.world()->file() == "one.lvl");
+        const std::string said = joined(c.game.lines());
+        CHECK(said.find("Level Done") == 0 && said.find("0:01 of 1:00  +590") != std::string::npos);
+        CHECK(c.game.world() && c.game.world()->carried().score == 590);
+        if (skip)
+            c.script.press(key::kReturn, 300);
+        else
+            c.script.wait(5000);
+        c.runScript();
+        CHECK(c.game.world() && c.game.world()->file() == "two.lvl");
+        CHECK(c.game.progress().score == 590);
+    }
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -947,5 +989,7 @@ static const reluva::test::Suite
                {"volume options", [](const std::filesystem::path &tmp) { testVolumeOptions(tmp); }},
                {"game speed", [](const std::filesystem::path &tmp) { testGameSpeed(tmp); }},
                {"endless lives", [](const std::filesystem::path &tmp) { testEndlessLives(tmp); }},
+               {"skill lives", [](const std::filesystem::path &tmp) { testSkillLives(tmp); }},
+               {"tally", [](const std::filesystem::path &tmp) { testTally(tmp); }},
                {"save slots", [](const std::filesystem::path &tmp) { testSaveSlots(tmp); }},
            });

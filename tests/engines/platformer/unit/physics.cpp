@@ -673,6 +673,166 @@ void testFallOut() {
     CHECK(play.world.outcome() == Outcome::kDied);
 }
 
+// A conveyor carries the player standing on it its way, walking or not, but not in the air.
+void testConveyor() {
+    Level level = flatLevel();
+    for (int x = 2; x < 20; ++x)
+        level.setTile(kFrontPlane, x, 12, tile::kConveyorRight);
+    for (int x = 20; x < 38; ++x)
+        level.setTile(kFrontPlane, x, 12, tile::kConveyorLeft);
+    Play play(level);
+    const Tuning &t = play.project.tuning;
+    play.run(1);
+    int x = play.p().x;
+    play.run(10);
+    CHECK(play.p().x == x + 10 * t.conveyor);
+    x = play.p().x;
+    play.run(10, press(&Controls::left));
+    CHECK(play.p().x == x - 10 * (t.walk - t.conveyor));
+    // Jumping, they're on their own.
+    play.run(1, press(&Controls::jump));
+    x = play.p().x;
+    play.run(5);
+    CHECK(play.p().state == PlayerState::kAir && play.p().x == x);
+    // The other way past column 20.
+    play.run(60);
+    Player &p = play.world.player();
+    p.x = 25 * kTileUnits;
+    p.y = kFloor;
+    p.state = PlayerState::kGround;
+    play.run(10);
+    CHECK(play.p().x == 25 * kTileUnits - 10 * t.conveyor);
+}
+
+// A spring throws the player up, landed or walked on, higher with jump held; on the pogo stick too.
+void testSpring() {
+    Level level = flatLevel();
+    level.setTile(kFrontPlane, 6, 12, tile::kSpring);
+    const auto rise = [&](bool held) {
+        Play play(level);
+        play.world.takeSounds();
+        Player &p = play.world.player();
+        p.x = 6 * kTileUnits + kTileUnits / 2;
+        Controls in;
+        in.jump = held;
+        play.run(1, in);
+        CHECK(play.p().state == PlayerState::kAir);
+        const std::vector<Sfx> sounds = play.world.takeSounds();
+        CHECK(std::count(sounds.begin(), sounds.end(), Sfx::kSpring) == 1);
+        CHECK(std::count(sounds.begin(), sounds.end(), Sfx::kJump) == 0);
+        int top = play.p().y;
+        for (int i = 0; i < 120 && play.p().state == PlayerState::kAir; ++i) {
+            play.run(1, in);
+            top = std::min(top, play.p().y);
+        }
+        return kFloor - top;
+    };
+    const int low = rise(false);
+    const int high = rise(true);
+    CHECK(low > 5 * kTileUnits / 2);
+    CHECK(high > low + 3 * kTileUnits);
+    // Walked onto, it throws them the tick after.
+    Play walk(level);
+    for (int i = 0; i < 60 && walk.p().state == PlayerState::kGround; ++i)
+        walk.run(1, press(&Controls::right));
+    CHECK(walk.p().state == PlayerState::kAir && walk.p().x / kTileUnits == 6);
+
+    Play pogo(level);
+    Player &p = pogo.world.player();
+    p.x = 6 * kTileUnits + kTileUnits / 2;
+    p.y = kFloor - 2 * kUnit;
+    p.vy = 40;
+    p.state = PlayerState::kPogo;
+    pogo.run(1);
+    CHECK(pogo.p().state == PlayerState::kPogo && pogo.p().vy == -pogo.project.tuning.spring);
+}
+
+// In water the player walks and sinks slowly, a jump is a stroke up, and with the head out of it a whole jump.
+void testWater() {
+    Level level = flatLevel();
+    for (int x = 10; x < 30; ++x)
+        for (int y = 4; y < 12; ++y)
+            level.setTile(kFrontPlane, x, y, y == 4 ? tile::kWater : tile::kWaterDeep);
+    Play play(level);
+    const Tuning &t = play.project.tuning;
+    Player &p = play.world.player();
+    p.x = 15 * kTileUnits;
+    play.run(1);
+    CHECK(play.p().water);
+    int x = play.p().x;
+    play.run(10, press(&Controls::right));
+    CHECK(play.p().x == x + 10 * t.waterWalk);
+    // A stroke, and sinking back no faster than water lets.
+    play.world.takeSounds();
+    play.run(1, press(&Controls::jump));
+    CHECK(play.p().state == PlayerState::kAir && play.p().vy < 0 && play.p().vy >= -t.swim);
+    std::vector<Sfx> sounds = play.world.takeSounds();
+    CHECK(std::count(sounds.begin(), sounds.end(), Sfx::kSwim) == 1);
+    int fastest = 0;
+    for (int i = 0; i < 200 && play.p().state == PlayerState::kAir; ++i) {
+        play.run(1);
+        fastest = std::max(fastest, play.p().vy);
+    }
+    CHECK(play.p().state == PlayerState::kGround && fastest == t.waterFall);
+    // Falling in fast: a splash, and slowed to it.
+    p.y = 2 * kTileUnits;
+    p.vy = t.maxFall;
+    p.state = PlayerState::kAir;
+    p.water = false;
+    for (int i = 0; i < 20 && !play.p().water; ++i)
+        play.run(1);
+    sounds = play.world.takeSounds();
+    CHECK(std::count(sounds.begin(), sounds.end(), Sfx::kSplash) == 1);
+    play.run(10);
+    CHECK(play.p().vy == t.waterFall);
+    // The pogo stick doesn't bounce in it.
+    p.state = PlayerState::kPogo;
+    play.run(1);
+    CHECK(play.p().state == PlayerState::kAir);
+    // At the top, the head out of it: a whole jump, out.
+    p.y = 4 * kTileUnits + kPlayerHeight / 2 + kTileUnits / 4;
+    p.vy = 0;
+    p.state = PlayerState::kAir;
+    play.run(1, press(&Controls::jump));
+    CHECK(play.p().vy == -t.jump);
+    play.run(30, press(&Controls::jump));
+    CHECK(!play.p().water && play.p().y < 4 * kTileUnits);
+}
+
+// A breakable tile goes, in four pieces, when a shot meets it or the pogo stick lands on it; walked on, it stays.
+void testBreakable() {
+    Level wall = flatLevel();
+    wall.setTile(kFrontPlane, 8, 11, tile::kCrackedBrick);
+    wall.setTile(kFrontPlane, 8, 10, tile::kCrackedBrick);
+    Play shot(wall);
+    shot.run(1);
+    shot.world.takeSounds();
+    shot.run(1, press(&Controls::shoot));
+    shot.run(20);
+    CHECK(shot.world.level().tile(kFrontPlane, 8, 11) == 0);
+    CHECK(shot.world.level().tile(kFrontPlane, 8, 10) == tile::kCrackedBrick);
+    const std::vector<Sfx> sounds = shot.world.takeSounds();
+    CHECK(std::count(sounds.begin(), sounds.end(), Sfx::kBreak) == 1);
+    CHECK(std::count_if(shot.world.actors().begin(), shot.world.actors().end(), [](const Actor &a) {
+              return a.alive && a.type == ActorType::kPiece && a.value == tile::kCrackedBrick;
+          }) == 4);
+    shot.run(60);
+    CHECK(std::none_of(shot.world.actors().begin(), shot.world.actors().end(),
+                       [](const Actor &a) { return a.alive && a.type == ActorType::kPiece; }));
+
+    Level floor = flatLevel();
+    floor.setTile(kFrontPlane, 3, 12, tile::kCrackedRock);
+    Play walk(floor);
+    walk.run(30);
+    CHECK(walk.p().y == kFloor && walk.world.level().tile(kFrontPlane, 3, 12) == tile::kCrackedRock);
+    walk.run(1, press(&Controls::pogo));
+    walk.run(40);
+    CHECK(walk.world.level().tile(kFrontPlane, 3, 12) == 0);
+    walk.run(1, press(&Controls::pogo));
+    walk.run(80);
+    CHECK(walk.p().state == PlayerState::kGround && walk.p().y == kFloor + kTileUnits);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -695,6 +855,10 @@ static const reluva::test::Suite
                {"hazard", [](const std::filesystem::path &) { testHazard(); }},
                {"solid hazard", [](const std::filesystem::path &) { testSolidHazard(); }},
                {"fall out", [](const std::filesystem::path &) { testFallOut(); }},
+               {"conveyor", [](const std::filesystem::path &) { testConveyor(); }},
+               {"spring", [](const std::filesystem::path &) { testSpring(); }},
+               {"water", [](const std::filesystem::path &) { testWater(); }},
+               {"breakable", [](const std::filesystem::path &) { testBreakable(); }},
                {"view ahead", [](const std::filesystem::path &) { testViewAhead(); }},
                {"view falling", [](const std::filesystem::path &) { testViewFalling(); }},
            });

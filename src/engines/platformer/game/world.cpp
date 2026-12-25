@@ -239,6 +239,39 @@ bool World::moveUp(int x, int &y, int halfWidth, int height, int dy) const {
     return false;
 }
 
+Tally World::tally() const {
+    const Project &project = *_project;
+    Tally t;
+    t.seconds = int(_ticks / kTicksPerSecond);
+    t.par = _level.par;
+    if (t.par > 0)
+        t.timeBonus = int64_t(std::max(0, t.par - t.seconds)) * project.timeBonus;
+    t.secrets = _secrets;
+    t.secretsFound = _secretsFound;
+    t.secretBonus = int64_t(_secretsFound) * project.secretBonus;
+    t.items = _items;
+    t.itemsTaken = _itemsTaken;
+    t.itemsShown = project.itemsBonus > 0 && _items > 0;
+    if (t.itemsShown && _itemsTaken >= _items)
+        t.itemsBonus = project.itemsBonus;
+    return t;
+}
+
+void World::awardBonus() {
+    if (_bonusGiven || _outcome != Outcome::kExited)
+        return;
+    _bonusGiven = true;
+    if (const int64_t bonus = tally().total(); bonus > 0)
+        addPoints(bonus);
+}
+
+const Actor *World::bossIn(const Box &view) const {
+    for (const Actor &a : _actors)
+        if (a.alive && a.boss && a.state != kStunned && a.box().overlaps(view))
+            return &a;
+    return nullptr;
+}
+
 bool World::zapperLit(const Actor &a) const {
     if (!a.on)
         return false;

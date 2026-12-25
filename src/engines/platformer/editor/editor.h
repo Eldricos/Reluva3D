@@ -403,6 +403,7 @@ private:
     Surface _testScreen;
     std::string _testMessage;
     int _testSkill = 1;
+    int _gamePage = 0; // which of the Game panel's settings show: the player's, the tiles', each Skill's, the bonuses
     uint64_t _testLast = 0;
     uint64_t _testBehind = 0; // sixtieths of a millisecond not yet ticked
 

@@ -22,7 +22,7 @@ a walker, and "Press a Key", blinking once a second. Game.ini's
 | Item | What |
 |---|---|
 | Return to Game | Back to the game, while one is going |
-| New Game | Easy, Normal or Hard ([objects.md](objects.md#every-object)) |
+| New Game | Easy, Normal or Hard ([objects.md](objects.md#every-object)): its lives and shots are game.ini's, with the difficulty's `extra_lives` and `extra_ammo` ([game-ini.md](../formats/game-ini.md#easy-normal-hard)) |
 | Load Game | The six saved games ([below](#saved-games)) |
 | Save Game | While a game is going: a slot, then a name |
 | Options | Sound, music, the score box, the game's speed and its help ([below](#options)) |
@@ -78,8 +78,10 @@ Each level starts with a card, "Entering" its name, for a second and a
 half. The score box at the top left shows the score, lives and shots,
 unless Options turns it off. Enter shows the status window: the level, the
 score and the next extra life, lives, shots, drops, key gems and the goal
-items with game.ini's `goal_name`, and the difficulty. A sign's message
-waits for a key.
+items with game.ini's `goal_name`, the level's secret areas found ("Secrets
+1 of 3", in a level with any), and the difficulty. A sign's message
+waits for a key. An enemy with a health bar
+([objects.md](objects.md#enemies)) in view shows it across the top.
 
 ### Losing a life
 
@@ -102,6 +104,15 @@ over, and no high score. So is New Game whose first level can't be read,
 which leaves any game being played.
 
 ### Finishing
+
+A level with a `par` ([lvl.md](../formats/lvl.md#level)), a secret area,
+or items when game.ini has an `items_bonus`, is tallied at its exit: a
+window with its name, "Level Done", the time it took (and its par, with
+game.ini's `time_bonus` for each second under it), the secrets found
+(with `secret_bonus` each), the items collected (with `items_bonus` if
+all were), the bonus and the score. The bonus is added as the window
+opens; it goes after five seconds, or a key half a second in. A level
+with none of them has no tally.
 
 An exit goes back to the map, the level marked done; in a game without a
 map, to the level's `next`. A level with `final=1` finished, or any level
@@ -186,7 +197,9 @@ goes by the clock, the same at any frame rate.
   the sound player's volumes and `settings.ini` follow (the mixer's
   follow them in `platformer.unit.formats`), walk the same way tick by tick
   at each speed with the ticks a second as they should be, lose every
-  life with Lives Never Run Out and see no name asked for, save over a
+  life with Lives Never Run Out and see no name asked for, start a new
+  game at Easy and Normal with their lives and shots, see a level's tally
+  and its bonus, waited out and passed with a key, save over a
   game, answering No and then Yes, load over one, and see a place too
   long for its slot shortened. The unit tests read `settings.ini` with
   and without its volume keys, and draw key gems,

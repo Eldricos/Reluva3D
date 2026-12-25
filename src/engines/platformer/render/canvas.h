@@ -29,6 +29,11 @@ void line(Surface &s, int x0, int y0, int x1, int y1, Color c);
  */
 void picture(Surface &s, const image::Image &img, int sx, int sy, int w, int h, int x, int y, bool flip = false,
              int scale = 1);
+/**
+ * The same, but only some of its pixels, in an even pattern of each 2 x 2:
+ * `shown` of the 4, 0 to 4, for a picture fading out.
+ */
+void faded(Surface &s, const image::Image &img, int sx, int sy, int w, int h, int x, int y, int shown);
 /** Text in the built-in font, its top left at (x, y). @return The x after it. */
 int text(Surface &s, int x, int y, std::string_view utf8, Color c, int scale = 1);
 /** Text with a dark shadow a pixel down and right, to read over anything. */

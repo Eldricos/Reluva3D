@@ -31,6 +31,9 @@ constexpr int kTicksPerSecond = 60;
  */
 constexpr int kRespawnSafeTicks = 90;
 
+/** How long a secret area's tiles take to fade once it's found, in ticks. */
+constexpr int kSecretFade = 30;
+
 /** The player's size, in units: in a level, and walking a map (just the feet). */
 ///@{
 constexpr int kPlayerHalfWidth = 5 * kUnit;
@@ -57,6 +60,7 @@ enum class ActorType : uint8_t {
     kDart,
     kZap,   // a shot's flash where it hit
     kPopup, // the points an item was worth, rising
+    kPiece, // a quarter of a broken tile, falling
     kWalker,
     kHopper,
     kFlyer,
@@ -78,6 +82,7 @@ enum class ActorType : uint8_t {
     kEntrance,
     kGate,
     kTeleport,
+    kSecret,
 };
 
 /** What works a switch: bits of an ActorType::kSwitch's Actor::kind. */
@@ -113,17 +118,22 @@ struct Actor {
     int height = 0;
     int dir = 1;   // facing: -1 left, 1 right
     int state = 0; // an enemy's EnemyState; a plate's 1 while it holds its target
-    int timer = 0; // a switch's or plate's ticks left before its target switches back
+    int timer = 0; // a switch's or plate's ticks left before its target switches back; a secret's left fading
     int health = 1;
-    int kind = -1; // an item's ItemKind; a door's or holder's colour (-1 none); a switch's SwitchBy bits
-    int value = 0; // an item's points, shots or colour; a shooter's or zapper's interval; a switch's or plate's ticks
-    int homeX = 0; // where it started, for those that go back
+    int maxHealth = 1; // an enemy's shots to stun, whole
+    int points = 0;    // given for stunning an enemy
+    bool boss = false; // an enemy whose health shows as a bar over the play
+    int kind = -1;     // an item's ItemKind; a door's or holder's colour (-1 none); a switch's SwitchBy bits; a piece's
+                       // quarter of its tile
+    int value = 0;     // an item's points, shots or colour; a shooter's or zapper's interval; a switch's or plate's
+                       // ticks; a piece's tile
+    int homeX = 0;     // where it started, for those that go back
     int homeY = 0;
     int dx = 0; // a platform's or shooter's way
     int dy = 0;
     int speed = 0;
     bool on = true; // a switch, a plate pressed, a bridge, a platform moving, a zapper working, a door closed, a
-                    // map's entrance not done
+                    // map's entrance not done, a secret not found
     bool alive = true;
     bool ground = false;
     bool stomp = false;    // an enemy landed on from above on the pogo stick takes it as a shot
@@ -132,9 +142,10 @@ struct Actor {
     std::string id;        // its name, for links
     std::string target;    // the id of what it works
     std::string text;      // a sign's message; an entrance's or gate's level
-    int areaW = 0;         // a door's, bridge's, gate's or zapper's area, in tiles
+    int areaW = 0;         // a door's, bridge's, gate's, zapper's or secret's area, in tiles
     int areaH = 0;
-    std::vector<uint16_t> saved; // a bridge's front tiles, while it's gone
+    std::vector<uint16_t> saved; // a bridge's front tiles, while it's gone; a found secret's tiles that went, each
+                                 // plane's in turn
 
     /** The space it takes up in the world. */
     Box box() const { return {x - halfWidth, y - height, x + halfWidth, y}; }
@@ -182,8 +193,9 @@ struct Player {
     int ledgeY = 0;
     int fromX = 0; // where it hung from, climbing
     int fromY = 0;
-    bool fell = false; // out of the level, dying
-    int mapDx = 0;     // facing on the map
+    bool fell = false;  // out of the level, dying
+    bool water = false; // the middle of the body in a water tile
+    int mapDx = 0;      // facing on the map
     int mapDy = 1;
 
     /** The space it takes up in the world. */
@@ -201,6 +213,25 @@ struct Carried {
 
     /** Equal when every field is. */
     bool operator==(const Carried &) const = default;
+};
+
+/** What a level's end gives as a bonus, and what it's for. */
+struct Tally {
+    int seconds = 0; // taken over it, whole
+    int par = 0;     // the level's; 0 for none
+    int64_t timeBonus = 0;
+    int secrets = 0; // secret areas in it
+    int secretsFound = 0;
+    int64_t secretBonus = 0;
+    int items = 0; // items in it at the start
+    int itemsTaken = 0;
+    int64_t itemsBonus = 0;
+    bool itemsShown = false; // the game gives a bonus for every item, and the level has some
+
+    /** All the bonus together. */
+    int64_t total() const { return timeBonus + secretBonus + itemsBonus; }
+    /** Whether the level has anything to tally: a par, a secret, or items with a bonus for all. */
+    bool shown() const { return par > 0 || secrets > 0 || itemsShown; }
 };
 
 /** The player's controls, as the game reads them each tick. */
@@ -292,6 +323,13 @@ public:
     void startAt(int x, int y);
     /** The player's start: the first start object's feet, else the top left. */
     void startPosition(int &x, int &y) const;
+    /** What the level's end gives: time, secrets found and items collected, with their bonuses. */
+    Tally tally() const;
+    /** Adds the tally's bonus to the score, extra lives with it, once; for a level left by its exit. */
+    void awardBonus();
+    /** The enemy whose health shows as a bar, inside `view` and not stunned; null for none. */
+    const Actor *bossIn(const Box &view) const;
+
     /** Whether a zapper's beam is on now. */
     bool zapperLit(const Actor &a) const;
     /** A zapper's beam: the part of its area that kills. */
@@ -332,7 +370,9 @@ private:
     bool tryGrabPole(bool below);
     bool tryGrabLedge(int want, int oldTop);
     bool onLedgeTile() const;
-    bool onIce() const;
+    TileKind groundKind() const;
+    bool inWater() const;
+    bool breakUnder(int floor);
     void shoot(const Controls &in, bool canShootDown);
     void kill();
     void touch(const Controls &in);
@@ -350,8 +390,14 @@ private:
     void fall(Actor &a) const;
     bool hitEnemy(Actor &a);
     void hitShot(Actor &a);
+    void beaten(const Actor &enemy);
+    void breakTile(int tx, int ty);
+    void findSecret(Actor &a);
+    void carry(Actor &a) const;
+    int enemySpeed(int speed) const;
     void collect(Actor &a);
     void addScore(int points, int x, int y);
+    void addPoints(int64_t points);
     void addLife(int64_t count = 1);
     void work(const std::string &target);
     void hold(const std::string &target);
@@ -391,6 +437,11 @@ private:
     std::string _message;
     std::vector<Sfx> _sounds;
     bool _checkpoint = false;
+    bool _bonusGiven = false;
+    int _items = 0; // in the level at its start
+    int _itemsTaken = 0;
+    int _secrets = 0;
+    int _secretsFound = 0;
     int _respawnX = 0;
     int _respawnY = 0;
 };

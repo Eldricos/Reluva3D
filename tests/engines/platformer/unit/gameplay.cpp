@@ -658,20 +658,21 @@ void testPogoStomp() {
         return level;
     };
     {
+        // Copied: stunned, it's worth points, whose popup is made in the actors' list.
         Play on(play("walker", {{"stomp", "on"}}));
-        const Actor &walker = *on.find(ActorType::kWalker);
+        const Actor walker = *on.find(ActorType::kWalker);
         comeDownOn(on, walker, PlayerState::kPogo, kUnit, 40);
         CHECK(on.p().state == PlayerState::kPogo);
         CHECK(on.p().vy == -on.project.tuning.pogo);
         CHECK(on.p().y == walker.y - walker.height);
-        CHECK(walker.state == kStunned);
+        CHECK(on.find(ActorType::kWalker)->state == kStunned);
         on.run(200);
         CHECK(on.p().state != PlayerState::kDead);
     }
     {
         // Two shots: two bounces, the first of them high with jump held.
         Play tough(play("charger", {{"stomp", "on"}}));
-        const Actor &charger = *tough.find(ActorType::kCharger);
+        const Actor charger = *tough.find(ActorType::kCharger);
         Player &p = tough.world.player();
         p.state = PlayerState::kPogo;
         p.x = charger.x;
@@ -681,9 +682,10 @@ void testPogoStomp() {
         jump.jump = true;
         tough.run(1, jump);
         CHECK(tough.p().vy == -tough.project.tuning.pogoHigh);
-        CHECK(charger.state != kStunned && charger.health == 1);
-        comeDownOn(tough, charger, PlayerState::kPogo, kUnit, 40);
-        CHECK(charger.state == kStunned);
+        const Actor once = *tough.find(ActorType::kCharger);
+        CHECK(once.state != kStunned && once.health == 1);
+        comeDownOn(tough, once, PlayerState::kPogo, kUnit, 40);
+        CHECK(tough.find(ActorType::kCharger)->state == kStunned);
         CHECK(tough.p().state == PlayerState::kPogo);
     }
     {
@@ -691,9 +693,9 @@ void testPogoStomp() {
         Project fast;
         fast.tuning.maxFall = 240;
         Play down(play("walker", {{"stomp", "on"}}), kNormal, {}, fast);
-        const Actor &walker = *down.find(ActorType::kWalker);
+        const Actor walker = *down.find(ActorType::kWalker);
         comeDownOn(down, walker, PlayerState::kPogo, kUnit, 240);
-        CHECK(walker.state == kStunned);
+        CHECK(down.find(ActorType::kWalker)->state == kStunned);
         CHECK(down.p().state == PlayerState::kPogo);
     }
     const auto dies = [&](const std::string &type, const std::map<std::string, std::string> &props, PlayerState state,
@@ -1378,6 +1380,276 @@ void testDrawnNearView(const std::filesystem::path &tmp) {
     CHECK(drawn(tall, engine) != off);
 }
 
+// A secret area's tiles drawn in front go once the player comes in, fading as they're drawn; it's found once, and
+// counted. Its other tiles stay.
+void testSecret() {
+    Level level = flatLevel();
+    for (int x = 10; x < 13; ++x)
+        for (int y = 10; y < 12; ++y)
+            level.setTile(kFrontPlane, x, y, tile::kSecretDirt);
+    level.setTile(kBackPlane, 11, 10, tile::kCave);
+    level.setTile(kFrontPlane, 13, 11, tile::kSecretStone); // outside it
+    level.objects.push_back(object("secret", 10, 10, {}, 3, 2));
+    Play play(level);
+    CHECK(play.world.tally().secrets == 1 && play.world.tally().secretsFound == 0);
+    play.world.takeSounds();
+    int ticks = 0;
+    while (play.world.tally().secretsFound == 0 && ticks++ < 200)
+        play.run(1, press(&Controls::right));
+    CHECK(play.world.tally().secretsFound == 1);
+    const std::vector<Sfx> sounds = play.world.takeSounds();
+    CHECK(std::count(sounds.begin(), sounds.end(), Sfx::kSecret) == 1);
+    CHECK(play.world.level().tile(kFrontPlane, 12, 11) == 0 && play.world.level().tile(kFrontPlane, 10, 10) == 0);
+    CHECK(play.world.level().tile(kBackPlane, 11, 10) == tile::kCave);
+    CHECK(play.world.level().tile(kFrontPlane, 13, 11) == tile::kSecretStone);
+    const Actor *secret = play.find(ActorType::kSecret);
+    CHECK(secret && !secret->on && secret->timer > 0);
+
+    // Fading: fewer of its pixels drawn each step, none once it's done.
+    const Art art;
+    const auto lit = [&] {
+        Surface s;
+        s.create(320, 200, PixelFormat::kRGBA32);
+        Camera camera;
+        camera.follow(play.world, s.w, s.h, true);
+        drawWorld(s, play.world, art, camera);
+        int differ = 0;
+        const int left = 10 * kTileSize - camera.x;
+        const int top = 10 * kTileSize - camera.y;
+        for (int y = top; y < top + 2 * kTileSize; ++y)
+            for (int x = left + 2 * kTileSize; x < left + 3 * kTileSize; ++x)
+                differ += s.row(y)[x * 4] != 0 || s.row(y)[x * 4 + 1] != 0 || s.row(y)[x * 4 + 2] != 0;
+        return differ;
+    };
+    // The player has walked past its third column: only the fading tiles are drawn there.
+    play.run(20, press(&Controls::right));
+    const int early = lit();
+    play.run(kSecretFade);
+    CHECK(early > 0 && lit() == 0);
+    // Walking through again finds nothing more.
+    play.run(60, press(&Controls::left));
+    CHECK(play.world.tally().secretsFound == 1);
+}
+
+// Stunned, an enemy is worth its points (each kind its own), shown rising; a guard, never stunned, none.
+void testEnemyPoints() {
+    Level level = flatLevel();
+    level.objects.push_back(object("walker", 12, 11, {{"dir", "left"}}));
+    Play play(level);
+    play.tap(&Controls::shoot);
+    play.run(40);
+    CHECK(play.find(ActorType::kWalker)->state == kStunned);
+    CHECK(play.world.carried().score == 100);
+    const Actor *popup = play.find(ActorType::kPopup);
+    CHECK(popup && popup->value == 100);
+
+    Level set = flatLevel();
+    set.objects.push_back(object("walker", 12, 11, {{"dir", "left"}, {"points", "750"}}));
+    Play worth(set);
+    worth.tap(&Controls::shoot);
+    worth.run(40);
+    CHECK(worth.world.carried().score == 750);
+
+    Level none = flatLevel();
+    none.objects.push_back(object("walker", 12, 11, {{"dir", "left"}, {"points", "0"}}));
+    Play nothing(none);
+    nothing.tap(&Controls::shoot);
+    nothing.run(40);
+    CHECK(nothing.find(ActorType::kWalker)->state == kStunned && nothing.world.carried().score == 0);
+    CHECK(!nothing.find(ActorType::kPopup));
+
+    for (const auto &[type, points] : {std::pair{"walker", 100},
+                                       {"hopper", 200},
+                                       {"flyer", 200},
+                                       {"charger", 500},
+                                       {"dropper", 200},
+                                       {"guard", 0}}) {
+        Level one = flatLevel();
+        one.objects.push_back(object(type, 20, 11));
+        CHECK(Play(one).world.actors().back().points == points);
+    }
+}
+
+// The level's end: a time bonus for each second under its par, one for each secret found, one for every item
+// collected; given once.
+void testTally() {
+    Project project;
+    project.extraLife = 0;
+    project.itemsBonus = 500;
+    Level level = flatLevel();
+    level.par = 30;
+    for (int y = 10; y < 12; ++y)
+        level.setTile(kFrontPlane, 8, y, tile::kSecretDirt);
+    level.objects.push_back(object("secret", 8, 10, {}, 1, 2));
+    level.objects.push_back(object("secret", 30, 10, {}, 1, 2));
+    level.objects.push_back(object("points", 5, 11, {{"value", "200"}}));
+    level.objects.push_back(object("drop", 6, 11));
+    level.objects.push_back(object("exit", 12, 10));
+    Play play(level, kNormal, {}, project);
+    int ticks = 0;
+    while (play.p().x < 12 * kTileUnits + kTileUnits / 2 && ticks++ < 200)
+        play.run(1, press(&Controls::right));
+    play.tap(&Controls::up);
+    play.run(40);
+    CHECK(play.world.outcome() == Outcome::kExited);
+    const Tally t = play.world.tally();
+    CHECK(t.shown() && t.par == 30 && t.seconds == int(play.world.ticks() / 60) && t.seconds < 30);
+    CHECK(t.timeBonus == (30 - t.seconds) * 10);
+    CHECK(t.secrets == 2 && t.secretsFound == 1 && t.secretBonus == 1000);
+    CHECK(t.items == 2 && t.itemsTaken == 2 && t.itemsShown && t.itemsBonus == 500);
+    const int64_t before = play.world.carried().score;
+    CHECK(before == 200);
+    play.world.awardBonus();
+    play.world.awardBonus();
+    CHECK(play.world.carried().score == before + t.total());
+
+    // Too slow, an item left, no secrets in it: no bonus, and nothing to tally without a par.
+    Level slow = flatLevel();
+    slow.par = 1;
+    slow.objects.push_back(object("points", 30, 11));
+    slow.objects.push_back(object("exit", 3, 10));
+    Play late(slow, kNormal, {}, project);
+    late.run(70);
+    late.tap(&Controls::up);
+    late.run(40);
+    CHECK(late.world.tally().total() == 0 && late.world.tally().shown());
+    slow.par = 0;
+    CHECK(!Play(slow).world.tally().shown());
+    // Not awarded before the exit.
+    Play early(level, kNormal, {}, project);
+    early.world.awardBonus();
+    CHECK(early.world.carried().score == 0);
+}
+
+// Each difficulty's settings: the enemies' speed and shots, the darts' interval. Normal, by default, is the game's.
+void testDifficulty() {
+    Level level = flatLevel();
+    level.objects.push_back(object("walker", 20, 11, {{"dir", "right"}}));
+    level.objects.push_back(object("shooter", 30, 11, {{"interval", "120"}}));
+    const auto moved = [&](int skill, const Project &project) {
+        Play play(level, skill, {}, project);
+        play.run(1);
+        const int x = play.find(ActorType::kWalker)->x;
+        play.run(10);
+        return play.find(ActorType::kWalker)->x - x;
+    };
+    const Project plain;
+    CHECK(moved(kEasy, plain) == 60);
+    CHECK(moved(kNormal, plain) == 80);
+    CHECK(moved(kHard, plain) == 100);
+    CHECK(Play(level, kEasy).find(ActorType::kShooter)->value == 180);
+    CHECK(Play(level, kNormal).find(ActorType::kShooter)->value == 120);
+    CHECK(Play(level, kHard).find(ActorType::kShooter)->value == 90);
+    CHECK(Play(level, kHard).find(ActorType::kWalker)->health == 1);
+
+    Project tough;
+    tough.skills[kHard].extraShots = 2;
+    tough.skills[kHard].enemySpeed = 200;
+    tough.skills[kEasy].extraShots = -5;
+    CHECK(moved(kHard, tough) == 160);
+    CHECK(Play(level, kHard, {}, tough).find(ActorType::kWalker)->health == 3);
+    CHECK(Play(level, kEasy, {}, tough).find(ActorType::kWalker)->health == 1);
+}
+
+// An enemy works its target once stunned; enemies with one target together, once the last of them is beaten,
+// falling out of the level counting as beaten.
+void testEnemyTarget() {
+    Level level = flatLevel();
+    for (int y = 9; y < 12; ++y)
+        level.setTile(kFrontPlane, 15, y, tile::kDoorPlain);
+    level.objects.push_back(object("door", 15, 9, {{"id", "gate"}}, 1, 3));
+    level.objects.push_back(object("walker", 10, 11, {{"dir", "left"}, {"target", "gate"}}));
+    Play one(level);
+    one.tap(&Controls::shoot);
+    one.run(30);
+    CHECK(one.find(ActorType::kWalker)->state == kStunned);
+    CHECK(one.world.level().tile(kFrontPlane, 15, 10) == 0);
+
+    // Two, and a third over a pit, which falls out unstunned.
+    Level arena = level;
+    for (int y = 12; y < 16; ++y)
+        arena.setTile(kFrontPlane, 25, y, 0);
+    arena.objects.push_back(object("walker", 11, 11, {{"dir", "left"}, {"target", "gate"}, {"shots", "2"}}));
+    arena.objects.push_back(object("walker", 25, 11, {{"dir", "right"}, {"target", "gate"}}));
+    Play three(arena);
+    three.run(90); // the third has fallen
+    CHECK(three.count(ActorType::kWalker) == 2);
+    CHECK(three.world.level().tile(kFrontPlane, 15, 10) == tile::kDoorPlain);
+    three.tap(&Controls::shoot);
+    three.run(20);
+    CHECK(three.world.level().tile(kFrontPlane, 15, 10) == tile::kDoorPlain); // one of two stunned
+    for (int i = 0; i < 2; ++i) {
+        three.tap(&Controls::shoot);
+        three.run(20);
+    }
+    CHECK(three.world.level().tile(kFrontPlane, 15, 10) == 0);
+
+    // A bridge, switched once only: a stunned enemy falling out after doesn't switch it back.
+    Level bridge = bridgeLevel();
+    bridge.objects.push_back(object("walker", 6, 11, {{"dir", "left"}, {"target", "b1"}}));
+    Play bridged(bridge);
+    bridged.tap(&Controls::shoot);
+    bridged.run(30);
+    CHECK(bridged.world.level().tile(kFrontPlane, 11, 12) == tile::kBridge);
+}
+
+// An enemy with a Health Bar shows its shots left across the top while it's in view, gone once it's stunned.
+void testBossBar() {
+    Level level = flatLevel();
+    level.objects.push_back(object("walker", 14, 11, {{"dir", "left"}, {"boss", "on"}, {"shots", "4"}}));
+    Play play(level);
+    const auto bar = [&] {
+        Surface s;
+        s.create(320, 200, PixelFormat::kRGBA32);
+        Camera camera;
+        camera.follow(play.world, s.w, s.h, true);
+        drawBossBar(s, play.world, camera);
+        int red = 0;
+        for (int x = 0; x < s.w; ++x) {
+            const uint8_t *px = s.row(6) + x * 4;
+            red += px[0] == 255 && px[1] == 85 && px[2] == 85;
+        }
+        return red;
+    };
+    CHECK(bar() == 120);
+    CHECK(play.find(ActorType::kWalker)->maxHealth == 4);
+    play.tap(&Controls::shoot);
+    play.run(40);
+    CHECK(play.find(ActorType::kWalker)->health == 3);
+    CHECK(bar() == 90);
+    const Box far = {100 * kTileUnits, 0, 120 * kTileUnits, kTileUnits};
+    CHECK(!play.world.bossIn(far));
+    for (int i = 0; i < 3; ++i) {
+        play.tap(&Controls::shoot);
+        play.run(40);
+    }
+    CHECK(play.find(ActorType::kWalker)->state == kStunned);
+    CHECK(bar() == 0);
+    // Without it, no bar.
+    Level plain = flatLevel();
+    plain.objects.push_back(object("charger", 14, 11, {{"dir", "right"}}));
+    CHECK(!Play(plain).world.bossIn({0, 0, 40 * kTileUnits, 16 * kTileUnits}));
+}
+
+// A conveyor carries an enemy standing on it, and a stunned one lying there.
+void testEnemyConveyor() {
+    Level level = flatLevel();
+    for (int x = 15; x < 35; ++x)
+        level.setTile(kFrontPlane, x, 12, tile::kConveyorLeft);
+    level.objects.push_back(object("walker", 25, 11, {{"dir", "right"}}));
+    Play play(level);
+    play.run(1);
+    int x = play.find(ActorType::kWalker)->x;
+    play.run(10);
+    CHECK(play.find(ActorType::kWalker)->x == x + 10 * (8 - play.project.tuning.conveyor));
+    Actor &walker = const_cast<Actor &>(*play.find(ActorType::kWalker));
+    walker.state = kStunned;
+    play.run(30);
+    x = play.find(ActorType::kWalker)->x;
+    play.run(10);
+    CHECK(play.find(ActorType::kWalker)->x == x - 10 * play.project.tuning.conveyor);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -1419,6 +1691,13 @@ static const reluva::test::Suite
                {"entrance", [](const std::filesystem::path &) { testEntrance(); }},
                {"gate teleport", [](const std::filesystem::path &) { testGateTeleport(); }},
                {"pogo", [](const std::filesystem::path &) { testPogo(); }},
+               {"secret", [](const std::filesystem::path &) { testSecret(); }},
+               {"enemy points", [](const std::filesystem::path &) { testEnemyPoints(); }},
+               {"tally", [](const std::filesystem::path &) { testTally(); }},
+               {"difficulty", [](const std::filesystem::path &) { testDifficulty(); }},
+               {"enemy target", [](const std::filesystem::path &) { testEnemyTarget(); }},
+               {"boss bar", [](const std::filesystem::path &) { testBossBar(); }},
+               {"enemy conveyor", [](const std::filesystem::path &) { testEnemyConveyor(); }},
                {"key symbols", [](const std::filesystem::path &tmp) { testKeySymbols(tmp); }},
                {"drawn near the view", [](const std::filesystem::path &tmp) { testDrawnNearView(tmp); }},
            });

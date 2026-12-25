@@ -65,6 +65,9 @@ enum MenuKind {
 enum NamePurpose { kForSave = 1, kForScore };
 
 constexpr int kCardTicks = 90;
+// The level's tally shows this long, or till a key after the first half second.
+constexpr int kTallyTicks = 300;
+constexpr int kTallyWait = 30;
 // A tick of Game::_behind's time: a millisecond adds kTicksPerSecond times the game speed's percent.
 constexpr uint64_t kTickTime = 1000 * 100;
 // Options' Sound and Music, in percent: Off, then quarters.
@@ -281,7 +284,8 @@ void Game::update() {
     _input.setPlaying(_screenNow == Screen::kPlay);
     // At most five ticks a frame: after a long wait (the window moved, say), the game goes on from where it was.
     int ticks = 0;
-    const bool ticking = _screenNow == Screen::kPlay || _screenNow == Screen::kCard || _screenNow == Screen::kTitle;
+    const bool ticking = _screenNow == Screen::kPlay || _screenNow == Screen::kCard || _screenNow == Screen::kTitle ||
+                         _screenNow == Screen::kTally;
     while (_behind >= kTickTime && ticks < 5) {
         _behind -= kTickTime;
         ++ticks;
@@ -291,6 +295,8 @@ void Game::update() {
             tickPlay();
         else if (_screenNow == Screen::kCard && --_cardTicks <= 0)
             _screenNow = Screen::kPlay;
+        else if (_screenNow == Screen::kTally && --_cardTicks <= 0)
+            levelDone();
     }
     if (_behind >= 5 * kTickTime)
         _behind = 0;
@@ -311,6 +317,12 @@ void Game::update() {
     case Screen::kCard:
         if (_input.pressed(MenuKey::kAccept) || _input.pressed(MenuKey::kBack))
             _screenNow = Screen::kPlay;
+        break;
+    case Screen::kTally:
+        // Not at once: a key still held from the last of the level would pass it unread.
+        if (_cardTicks < kTallyTicks - kTallyWait &&
+            (_input.pressed(MenuKey::kAccept) || _input.pressed(MenuKey::kBack)))
+            levelDone();
         break;
     case Screen::kStatus:
     case Screen::kMessage:
@@ -749,8 +761,9 @@ void Game::takeCarried(const Carried &c) {
 void Game::newGame(int skill) {
     _progress = {};
     _progress.skill = skill;
-    _progress.lives = std::max(1, _project.lives);
-    _progress.ammo = std::max(0, _project.ammo);
+    const SkillTuning &tuning = skillTuning(_project, skill);
+    _progress.lives = std::clamp(_project.lives + tuning.extraLives, 1, 99);
+    _progress.ammo = std::clamp(_project.ammo + tuning.extraAmmo, 0, 99);
     _progress.nextLife = _project.extraLife;
     _inGame = true;
     _menus.clear();
@@ -822,7 +835,15 @@ void Game::tickPlay() {
         break;
     }
     case Outcome::kExited:
-        levelDone();
+        if (world.tally().shown()) {
+            world.awardBonus();
+            _lines = tallyLines(world.tally());
+            _cardTicks = kTallyTicks;
+            _screenNow = Screen::kTally;
+            _sounds.play(Sfx::kPoints);
+        } else {
+            levelDone();
+        }
         break;
     case Outcome::kDied:
         died();
@@ -1025,6 +1046,7 @@ void Game::draw() {
         drawWorld(s, *_world, _art, _camera, _prefs.keySymbols);
         if (_prefs.scoreBox)
             drawScoreBox(s, *_world, _art);
+        drawBossBar(s, *_world, _camera);
     } else {
         drawTitle();
     }
@@ -1045,6 +1067,9 @@ void Game::draw() {
         break;
     case Screen::kCard:
         drawWindow("", {"Entering", _world ? _world->level().name : ""}, 0);
+        break;
+    case Screen::kTally:
+        drawWindow(_world ? _world->level().name : "", _lines, 30);
         break;
     case Screen::kText: {
         std::vector<std::string> page;
@@ -1188,8 +1213,27 @@ void Game::drawStatus() {
         if (world.keys()[size_t(i)] > 0)
             keys += std::string(" ") + kKeyColorNames[i];
     lines.push_back(keys);
+    if (const Tally t = world.tally(); t.secrets > 0)
+        lines.push_back(text::format("Secrets    %d of %d", t.secretsFound, t.secrets));
     lines.push_back(std::string("Difficulty ") + skillName(_progress.skill));
     drawWindow("Status", lines, 30);
+}
+
+std::vector<std::string> Game::tallyLines(const Tally &t) const {
+    const auto clock = [](int seconds) { return text::format("%d:%02d", seconds / 60, seconds % 60); };
+    const auto bonus = [](int64_t points) {
+        return points > 0 ? text::format("  +%lld", static_cast<long long>(points)) : std::string();
+    };
+    std::vector<std::string> lines = {"Level Done", ""};
+    lines.push_back("Time       " + clock(t.seconds) + (t.par > 0 ? " of " + clock(t.par) : "") + bonus(t.timeBonus));
+    if (t.secrets > 0)
+        lines.push_back(text::format("Secrets    %d of %d", t.secretsFound, t.secrets) + bonus(t.secretBonus));
+    if (t.itemsShown)
+        lines.push_back(text::format("Items      %d of %d", t.itemsTaken, t.items) + bonus(t.itemsBonus));
+    lines.push_back("");
+    lines.push_back(text::format("Bonus      %lld", static_cast<long long>(t.total())));
+    lines.push_back(text::format("Score      %lld", static_cast<long long>(_world->carried().score)));
+    return lines;
 }
 
 void Game::drawScores() {

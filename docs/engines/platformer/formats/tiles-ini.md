@@ -31,6 +31,10 @@ number then `=` and words between spaces:
 | `kind=pole` | A pole to climb |
 | `kind=hazard` | Fatal to touch: spikes, fire. A solid one kills the player pressed against it |
 | `kind=ice` | Slippery: the player slides on it |
+| `kind=conveyor-left`, `kind=conveyor-right` | Carries the player, and enemies, standing on it that way. With `top` or `solid` |
+| `kind=spring` | Throws the player standing on it up, or bounces the pogo stick off it as high. With `top` or `solid` |
+| `kind=water` | Swum in: the player walks and sinks slowly, and jump is a stroke up. Not solid, and mostly drawn `front`. For fatal water, give its tiles `kind=hazard` instead |
+| `kind=breakable` | Broken, in four pieces, by a shot meeting a solid side of it, or the pogo stick landing on its top. With `solid` or the sides it's broken from |
 | `front` | Drawn in front of the player and the objects: grass tufts, bushes |
 | `anim=<tile>:<ticks>` | Turns into that tile after so many ticks, 1 to 6000: a loop of frames, each naming the next |
 
@@ -42,6 +46,9 @@ number then `=` and words between spaces:
 22=kind=hazard
 23=kind=hazard anim=24:14
 24=kind=hazard anim=23:14
+96=solid kind=conveyor-left anim=97:6
+101=kind=water front anim=102:30
+104=solid kind=breakable
 ```
 
 A tile not listed does nothing: scenery, which the player passes in front
@@ -75,7 +82,7 @@ the maker says to ([editor.md](../systems/editor.md#tiles)).
 
 - **Where the facts come from:** the engine's own design.
 - **How it was checked:** `platformer.unit.formats` writes and reads back
-  settings, and the engine's own tiles' whole tiles.ini, refuses a file
+  settings, each kind by its word, and the engine's own tiles' whole tiles.ini, refuses a file
   with a bad line whole, and passes over lines for tiles past the
   picture's end; `platformer.unit.editor` sets an animation in the editor,
   saves it and reads it back, with the picture made smaller and from an

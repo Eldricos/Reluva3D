@@ -20,7 +20,7 @@ characters, one a pixel. There are no picture files in the repository.
 
 ### The tiles
 
-96 tiles, in groups:
+112 tiles, in groups:
 
 | Tiles | What |
 |---|---|
@@ -34,6 +34,11 @@ characters, one a pixel. There are no picture files in the repository.
 | 32-60 | Scenery: caves, walls, windows, stars, trees, bushes and tall grass (drawn in front), fences, pipes, lamps, chains, mushrooms, crystals, torches, hills; and a bridge's planks (49), stood on and jumped through, and the caves' floor, rock and slopes (57-60), solid |
 | 64-75 | The world map's: grass, paths, water, trees, rocks, sand, bridges, flowers, hills, fences, gates |
 | 80-92 | The moon base's: floors, blocks, walls, ledges, grates, screens, windows, moon rock, slopes |
+| 96-99 | Conveyors, carrying left (96, 97) and right (98, 99), their chevrons and rollers turning by two pictures 6 ticks each |
+| 100 | A spring, on a base |
+| 101-103 | Water: its top, its ripples moving (101, 102), and deeper water (103), a half see-through dither drawn in front |
+| 104-105 | Breakable cracked brick and cracked rock |
+| 106-107 | Hidden dirt and hidden stone: looking as dirt (2) and stone (3) do, but drawn in front and not solid, for a secret area's wall |
 
 ### The sprites
 
@@ -68,7 +73,13 @@ in, is drawn: each actor whose box comes within the art's reach of the
 view, the farthest any frame, the game's or the engine's, goes from its
 handle (with room for a key symbol), and each beam within 8 pixels of
 it. The editor's map is drawn the same way, by the reach at its zoom.
-The screens are the same as if everything were drawn. In a level 1,024
+The screens are the same as if everything were drawn.
+
+A broken tile's four pieces are its own picture's quarters, flung out and
+falling. A found secret area's tiles fade by an ordered dither, a
+quarter of their pixels at a time. An enemy with a health bar shows it
+120 pixels wide at the top of the screen, in red on dark red, shrinking
+with each shot. In a level 1,024
 tiles wide holding 20,000 objects, the world is drawn in 0.6 ms a frame
 in place of 9.7, and the editor's whole screen in 2.4 ms in place of 18
 (a release build, on one core of a 2.1 GHz Xeon).

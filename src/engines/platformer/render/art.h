@@ -107,7 +107,21 @@ enum : uint16_t {
     kMoonSurface = 90,
     kBaseSlopeUp = 91,
     kBaseSlopeDown = 92,
-    kCount = 96
+    // That do more: conveyors, a spring, water (drawn in front, half see-through), breakable blocks, and walls
+    // drawn in front of the player, for a secret area's way in.
+    kConveyorLeft = 96,
+    kConveyorLeft2 = 97,
+    kConveyorRight = 98,
+    kConveyorRight2 = 99,
+    kSpring = 100,
+    kWater = 101,
+    kWater2 = 102,
+    kWaterDeep = 103,
+    kCrackedBrick = 104,
+    kCrackedRock = 105,
+    kSecretDirt = 106,
+    kSecretStone = 107,
+    kCount = 112
 };
 } // namespace tile
 

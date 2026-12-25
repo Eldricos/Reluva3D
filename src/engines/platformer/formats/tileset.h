@@ -35,12 +35,17 @@ constexpr int kSlopes = 7;
 /** What else a tile does. */
 enum class TileKind : uint8_t {
     kNone,
-    kPole,   // climbed up and down
-    kHazard, // fatal to touch
-    kIce,    // slippery to walk on
+    kPole,         // climbed up and down
+    kHazard,       // fatal to touch
+    kIce,          // slippery to walk on
+    kConveyorLeft, // carries what stands on it to the left
+    kConveyorRight,
+    kSpring,    // throws the player up, stood on
+    kWater,     // swum in
+    kBreakable, // broken by a shot or a pogo stick's landing
 };
 /** How many TileKinds there are. */
-constexpr int kTileKinds = 4;
+constexpr int kTileKinds = 9;
 
 /** What one tile of a tileset does in play. */
 struct TileInfo {

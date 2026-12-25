@@ -6,6 +6,7 @@
 #include "common/types.h"
 #include "engines/platformer/formats/text_file.h"
 
+#include <array>
 #include <filesystem>
 #include <string>
 #include <string_view>
@@ -43,10 +44,32 @@ struct Tuning {
     int slide = 40;     // down a pole
     int shot = 80;      // a shot's speed
     int shotTicks = 90; // how long a shot flies, at most
+    int conveyor = 12;  // the speed a conveyor tile carries what stands on it
+    int spring = 80;    // the speed up off a spring tile
+    int swim = 20;      // the speed up of a stroke, jump pressed in water
+    int waterWalk = 12; // the speed walking, and the most steered to, in water
+    int waterGravity = 1;
+    int waterFall = 16; // the fastest sinking; a faster fall slows to it
 
     /** Equal when every field is. */
     bool operator==(const Tuning &) const = default;
 };
+
+/** What a difficulty changes: a game's game.ini's [easy], [normal] or [hard]. */
+struct SkillTuning {
+    int extraLives = 0;     // added to game.ini's lives at a new game's start, at least 1 left
+    int extraAmmo = 0;      // added to its ammo, at least 0 left
+    int enemySpeed = 100;   // the enemies' speeds across, in percent
+    int extraShots = 0;     // added to each enemy's shots to stun, at least 1 left
+    int dartInterval = 100; // each shooter's interval, in percent
+
+    /** Equal when every field is. */
+    bool operator==(const SkillTuning &) const = default;
+};
+
+/** Each difficulty's settings when game.ini doesn't change them: Easy kinder, Hard quicker. */
+constexpr std::array<SkillTuning, 3> kSkillDefaults = {SkillTuning{2, 5, 75, 0, 150}, SkillTuning{},
+                                                       SkillTuning{0, 0, 125, 0, 75}};
 
 /** A game made with the engine: its game.ini (docs/engines/platformer/formats/game-ini.md). */
 struct Project {
@@ -61,13 +84,22 @@ struct Project {
     std::string goalName = "goal items";
     std::string titleMusic; // files in music/
     std::string mapMusic;
-    bool editor = true; // whether the main menu offers the level editor
+    bool editor = true;     // whether the main menu offers the level editor
+    int timeBonus = 10;     // points at a level's end for each second left of its par
+    int secretBonus = 1000; // points at a level's end for each secret area found in it
+    int itemsBonus = 0;     // points at a level's end for every item in it collected; 0: none
     Tuning tuning;
+    std::array<SkillTuning, 3> skills = kSkillDefaults; // by Skill
     UnusedLines unused; // [game]'s and [player]'s keys and the sections the engine doesn't know
 
     /** Equal when every field is. */
     bool operator==(const Project &) const = default;
 };
+
+/** A difficulty's settings, by its Skill; one out of range is Normal's. */
+inline const SkillTuning &skillTuning(const Project &project, int skill) {
+    return project.skills[skill >= 0 && skill < 3 ? size_t(skill) : 1];
+}
 
 /**
  * Whether `text` is a game.ini of this engine's: a [game] section saying

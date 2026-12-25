@@ -32,6 +32,7 @@ with the line's number.
 | `backdrop` | A `.png` in the game's folder, scrolled at half the speed of the level | None |
 | `next` | The level after it, in a game without a world map | None |
 | `final` | `1`: leaving it by its exit wins the game | `0` |
+| `par` | Seconds to finish it in, up to 36000, for a time bonus at its exit ([front-end.md](../systems/front-end.md#finishing)); `0` for none | `0` |
 
 `music`, `backdrop` and `next` are file names as the game takes them,
 like a level's own; another name refuses the file.

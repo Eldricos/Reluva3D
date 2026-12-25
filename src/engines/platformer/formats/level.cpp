@@ -191,6 +191,8 @@ Error parseLevel(std::string_view text, Level &out, int tiles) {
         } else if (key == "final") {
             level.final = value == "1";
             good = value == "0" || value == "1";
+        } else if (key == "par") {
+            good = parseNumber(value, level.par, 0, kMaxPar);
         } else {
             level.unused.addKey("level", props->lines[i]);
         }
@@ -243,6 +245,8 @@ std::string writeLevel(const Level &level) {
         out += "next=" + level.next + "\n";
     if (level.final)
         out += "final=1\n";
+    if (level.par > 0)
+        out += "par=" + std::to_string(level.par) + "\n";
     out += level.unused.keysOf("level");
     for (int p = 0; p < kPlanes; ++p) {
         out += std::string("\n[") + kPlaneSections[p] + "]\n";

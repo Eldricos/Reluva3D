@@ -1499,6 +1499,64 @@ void testUndoNewLevel(const std::filesystem::path &tmp) {
     CHECK(fresh.tiles().info[size_t(t)].front != front);
 }
 
+// The new settings each from their panel: a tile's kind among them all, the level's par, and game.ini's difficulty
+// and bonus pages, saved.
+void testNewSettings(const std::filesystem::path &tmp) {
+    Editing e(tmp);
+    Editor &ed = e.ed();
+    const int t = tile::kCrystal;
+    const auto setRow = [&](int rowY, const std::string &text) {
+        e.sys.click(kPanelRowX, rowY);
+        for (int i = 0; i < 6; ++i)
+            e.sys.key(key::kBackspace);
+        e.sys.type(text);
+        e.sys.key(key::kReturn);
+        CHECK(ed.step());
+    };
+    const auto click = [&](int y, MouseButton button = MouseButton::kLeft) {
+        e.sys.click(kPanelRowX, y, button);
+        CHECK(ed.step());
+    };
+    CHECK(ed.step());
+    e.sys.click(465 + (t % 10) * 17 + 8, 24 + (t / 10) * 17 + 8, MouseButton::kRight);
+    CHECK(ed.step());
+    const int kindY = 212;
+    for (int i = 0; i < 6; ++i)
+        click(kindY);
+    click(kindY, MouseButton::kRight);
+    CHECK(ed.tiles().info[size_t(t)].kind == TileKind::kConveyorRight);
+
+    e.sys.click(kLevelButtonX, kToolbarY);
+    CHECK(ed.step());
+    setRow(188, "75"); // Par
+    CHECK(e.level().par == 75);
+
+    e.sys.click(kGameButtonX, kToolbarY);
+    CHECK(ed.step());
+    const int settingsY = 178;
+    const int firstY = 186;
+    click(settingsY);
+    click(settingsY); // Easy
+    setRow(firstY, "4");
+    for (int i = 0; i < 3; ++i)
+        click(settingsY); // Bonuses
+    setRow(firstY, "20");
+    click(settingsY);
+    click(settingsY); // Tiles
+    setRow(firstY, "30");
+    CHECK(ed.save());
+    Project project;
+    CHECK(!loadProject(e.target.path, project));
+    CHECK(project.skills[kEasy].extraLives == 4 && project.skills[kNormal] == SkillTuning{});
+    CHECK(project.timeBonus == 20 && project.tuning.conveyor == 30);
+    Level saved;
+    CHECK(!loadLevel(e.target.path / kLevelsFolder / "level1.lvl", saved));
+    CHECK(saved.par == 75);
+    Art fresh;
+    CHECK(fresh.load(e.target.path).empty());
+    CHECK(fresh.tiles().info[size_t(t)].kind == TileKind::kConveyorRight);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -1516,6 +1574,7 @@ static const reluva::test::Suite
                {"pickers", [](const std::filesystem::path &tmp) { testPickers(tmp); }},
                {"keeps unused", [](const std::filesystem::path &tmp) { testKeepsUnused(tmp); }},
                {"jump allowances", [](const std::filesystem::path &tmp) { testJumpAllowances(tmp); }},
+               {"new settings", [](const std::filesystem::path &tmp) { testNewSettings(tmp); }},
                {"check panel", [](const std::filesystem::path &tmp) { testCheckPanel(tmp); }},
                {"copy and paste", [](const std::filesystem::path &tmp) { testCopyPaste(tmp); }},
                {"move, cut and delete", [](const std::filesystem::path &tmp) { testMoveCutDelete(tmp); }},

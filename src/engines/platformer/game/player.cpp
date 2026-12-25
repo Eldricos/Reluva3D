@@ -29,6 +29,8 @@ constexpr int kDoorTicks = 30;
 constexpr int kDeathTicks = 100;
 constexpr int kMapSpeed = 20;
 constexpr int kMapDiagonal = 14;
+// How much a fall faster than water lets slows each tick in it.
+constexpr int kWaterDrag = 6;
 
 int toward(int value, int target, int step) {
     return value < target ? std::min(value + step, target) : std::max(value - step, target);
@@ -57,6 +59,15 @@ void World::tickPlayer(const Controls &in) {
             p.dropped = -1;
     }
     const int want = in.left == in.right ? 0 : in.left ? -1 : 1;
+    if (p.state != PlayerState::kMap && p.state != PlayerState::kDead) {
+        const bool water = inWater();
+        if (water && !p.water && p.vy > _project->tuning.waterFall)
+            sound(Sfx::kSplash);
+        p.water = water;
+        // The pogo stick doesn't bounce in water.
+        if (water && p.state == PlayerState::kPogo)
+            p.state = PlayerState::kAir;
+    }
     const PlayerState was = p.state;
     p.stomping = false;
     switch (p.state) {
@@ -137,9 +148,32 @@ bool World::onLedgeTile() const {
     return any;
 }
 
-bool World::onIce() const {
+TileKind World::groundKind() const {
+    // By the tile under the middle of the feet, as for a slope; a platform is none.
     const Player &p = _player;
-    return tileAt(p.x >> 8, p.y >> 8).kind == TileKind::kIce;
+    return p.platform >= 0 ? TileKind::kNone : tileAt(p.x >> 8, p.y >> 8).kind;
+}
+
+bool World::inWater() const {
+    const Player &p = _player;
+    return tileAt(p.x >> 8, (p.y - kPlayerHeight / 2) >> 8).kind == TileKind::kWater;
+}
+
+bool World::breakUnder(int floor) {
+    // Flat floors only: a slope's top isn't at its tile's.
+    const Player &p = _player;
+    if (floor % kTileUnits != 0)
+        return false;
+    const int row = floor >> 8;
+    bool broke = false;
+    for (int tx = (p.x - kPlayerHalfWidth) >> 8; tx <= (p.x + kPlayerHalfWidth - 1) >> 8; ++tx) {
+        const TileInfo &info = tileAt(tx, row);
+        if (info.kind == TileKind::kBreakable && (info.solid & side::kTop) && info.slope == Slope::kNone) {
+            breakTile(tx, row);
+            broke = true;
+        }
+    }
+    return broke;
 }
 
 void World::tickGround(const Controls &in, int want) {
@@ -151,6 +185,16 @@ void World::tickGround(const Controls &in, int want) {
     // One pressed in the air just before landing counts as pressed here, held or not.
     const bool jump = pressed(in.jump, _was.jump) || p.jumpBuffer > 0;
     p.jumpBuffer = 0;
+    // A spring throws them up the tick after they're on it, a jump pressed or not, higher with jump held.
+    if (groundKind() == TileKind::kSpring) {
+        p.vy = -t.spring;
+        p.jumpTicks = in.jump ? t.pogoHold : 0;
+        p.vx = want * (p.water ? t.waterWalk : t.walk);
+        p.platform = -1;
+        p.state = PlayerState::kAir;
+        sound(Sfx::kSpring);
+        return;
+    }
     if (jump) {
         if (in.down && onLedgeTile()) {
             // Off a platform, ground within the drop is stood on: the drop would end inside it.
@@ -186,11 +230,15 @@ void World::tickGround(const Controls &in, int want) {
         return;
 
     // A shot stops the player a moment; ice keeps them sliding.
-    const int target = p.shootTicks > 0 ? 0 : want * t.walk;
-    p.vx = onIce() ? toward(p.vx, target, 1) : target;
+    const TileKind under = groundKind();
+    const int target = p.shootTicks > 0 ? 0 : want * (p.water ? t.waterWalk : t.walk);
+    p.vx = under == TileKind::kIce ? toward(p.vx, target, 1) : target;
     if (p.vx != 0 && moveAcross(p.x, p.y, kPlayerHalfWidth, kPlayerHeight, p.vx, kWalkMargin))
         p.vx = 0;
     p.walkTicks = p.vx != 0 ? p.walkTicks + 1 : 0;
+    if (under == TileKind::kConveyorLeft || under == TileKind::kConveyorRight)
+        moveAcross(p.x, p.y, kPlayerHalfWidth, kPlayerHeight, (under == TileKind::kConveyorLeft ? -1 : 1) * t.conveyor,
+                   kWalkMargin);
 
     int platform = -1;
     const int floor = floorBetween(p.x, kPlayerHalfWidth, p.y - kStepUp, p.y + kStepDown, &platform, p.dropped);
@@ -218,6 +266,17 @@ void World::tickGround(const Controls &in, int want) {
 void World::startJump(int want) {
     Player &p = _player;
     const Tuning &t = _project->tuning;
+    // In water, a stroke up; with the head out of it at the top, a whole jump, to leave it.
+    if (p.water && tileAt(p.x >> 8, (p.y - kPlayerHeight) >> 8).kind == TileKind::kWater) {
+        p.vy = -t.swim;
+        p.jumpTicks = 0;
+        p.vx = want * t.waterWalk;
+        p.platform = -1;
+        p.coyote = 0;
+        p.state = PlayerState::kAir;
+        sound(Sfx::kSwim);
+        return;
+    }
     p.vy = -t.jump;
     p.jumpTicks = t.jumpHold;
     p.vx = want * t.walk;
@@ -238,7 +297,9 @@ void World::tickAir(const Controls &in, int want) {
     }
     // Just off an edge, a jump still jumps; else it's kept a while for landing. Not on the pogo stick, where jump
     // is for bouncing high.
-    if (p.state == PlayerState::kAir && pressed(in.jump, _was.jump)) {
+    if (p.water && pressed(in.jump, _was.jump)) {
+        startJump(want);
+    } else if (p.state == PlayerState::kAir && pressed(in.jump, _was.jump)) {
         if (p.coyote > 0)
             startJump(want);
         else
@@ -255,14 +316,19 @@ void World::tickAir(const Controls &in, int want) {
 
     // Steered in the air; on the pogo stick it keeps going when let go.
     if (want != 0)
-        p.vx = toward(p.vx, want * t.walk, t.air);
+        p.vx = toward(p.vx, want * (p.water ? t.waterWalk : t.walk), t.air);
     else if (!pogo)
         p.vx = toward(p.vx, 0, 1);
     if (p.jumpTicks > 0 && in.jump) {
         --p.jumpTicks;
     } else {
         p.jumpTicks = 0;
-        p.vy = std::min(p.vy + t.gravity, t.maxFall);
+        if (!p.water)
+            p.vy = std::min(p.vy + t.gravity, t.maxFall);
+        else if (p.vy > t.waterFall)
+            p.vy = std::max(t.waterFall, p.vy - kWaterDrag);
+        else
+            p.vy = std::min(p.vy + t.waterGravity, t.waterFall);
     }
 
     const bool against = moveAcross(p.x, p.y, kPlayerHalfWidth, kPlayerHeight, p.vx != 0 ? p.vx : want, 0);
@@ -281,6 +347,9 @@ void World::tickAir(const Controls &in, int want) {
         p.stompFrom = p.y;
         int platform = -1;
         int floor = floorBetween(p.x, kPlayerHalfWidth, p.y, p.y + p.vy, &platform, p.dropped);
+        // Landing on the pogo stick breaks breakable tiles under the feet, and the fall goes on where they were.
+        if (floor >= 0 && platform < 0 && p.state == PlayerState::kPogo && breakUnder(floor))
+            floor = floorBetween(p.x, kPlayerHalfWidth, p.y, p.y + p.vy, &platform, p.dropped);
         // Nor does a platform coming up past the feet catch them against a ceiling: they fall past it.
         int y = p.y;
         if (platform >= 0 && floor < p.y && moveUp(p.x, y, kPlayerHalfWidth, kPlayerHeight, floor - p.y)) {
@@ -292,9 +361,10 @@ void World::tickAir(const Controls &in, int want) {
             p.platform = platform;
             if (p.state == PlayerState::kPogo) {
                 // The platform bounced off is kept to the tick's end, for touch() to tell it from tiles.
-                p.vy = -(in.jump ? t.pogoHigh : t.pogo);
+                const bool spring = platform < 0 && tileAt(p.x >> 8, floor >> 8).kind == TileKind::kSpring;
+                p.vy = -(spring ? t.spring : in.jump ? t.pogoHigh : t.pogo);
                 p.jumpTicks = in.jump ? t.pogoHold : 0;
-                sound(Sfx::kPogo);
+                sound(spring ? Sfx::kSpring : Sfx::kPogo);
             } else {
                 if (p.vy > t.maxFall / 2)
                     sound(Sfx::kLand);
@@ -614,6 +684,10 @@ void World::touch(const Controls &in) {
         case ActorType::kCheckpoint:
             if (!a.on && body.overlaps(a.box()))
                 reached = &a;
+            break;
+        case ActorType::kSecret:
+            if (a.on && body.overlaps(a.box()))
+                findSecret(a);
             break;
         case ActorType::kDoor:
             if (a.on && a.kind >= 0 && _keys[size_t(a.kind)] > 0 && reach.overlaps(a.box())) {

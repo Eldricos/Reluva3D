@@ -41,6 +41,7 @@ Level smallLevel() {
     level.setTile(kFrontPlane, 0, 2, 1);
     level.setTile(kFrontPlane, 4, 2, 4095);
     level.setTile(kBackPlane, 2, 0, 7);
+    level.par = 90;
     level.objects.push_back({"start", 1, 1, 1, 1, {}});
     level.objects.push_back({"sign", 2, 1, 1, 1, {{"text", "Two words, \"quoted\" = here"}}});
     level.objects.push_back({"door", 3, 0, 1, 3, {{"color", "red"}, {"id", "d1"}}});
@@ -56,6 +57,7 @@ void testLevelRoundTrip() {
     CHECK(!parseLevel(writeLevel(level), back));
     CHECK(back.name == level.name && back.music == level.music && back.next == level.next);
     CHECK(back.final && back.sky.r == 1 && back.sky.g == 2 && back.sky.b == 3);
+    CHECK(back.par == 90);
     CHECK(back.width == 5 && back.height == 3);
     CHECK(back.planes == level.planes);
     CHECK(back.objects == level.objects);
@@ -85,13 +87,13 @@ void testUnusedKept() {
     p.title = "Kept";
     std::string game = writeProject(p);
     game.insert(game.find("editor="), "difficulty=gentle\n");
-    game += "\n[player]\nswim=12\njump=60\n\n[launcher]\nicon=big.png\n\n[notes]\nA cave goes here\n";
+    game += "\n[player]\nglide=12\njump=60\n\n[launcher]\nicon=big.png\n\n[notes]\nA cave goes here\n";
     Project project;
     CHECK(!parseProject(game, project));
     CHECK(project.tuning.jump == 60);
     const std::string again = writeProject(project);
     CHECK(again.find("\ndifficulty=gentle\n") < again.find("[player]"));
-    CHECK(again.find("[player]\njump=60\nswim=12\n") != std::string::npos);
+    CHECK(again.find("[player]\njump=60\nglide=12\n") != std::string::npos);
     CHECK(again.find("\n[launcher]\nicon=big.png\n") != std::string::npos);
     CHECK(again.find("\n[notes]\nA cave goes here\n") != std::string::npos);
     Project projectBack;
@@ -100,8 +102,8 @@ void testUnusedKept() {
     CHECK(writeProject(projectBack) == again);
     // [player] is written for a key kept alone, every number the default.
     Project tuned;
-    CHECK(!parseProject("[game]\nengine=platformer\n[player]\nswim=12\n", tuned));
-    CHECK(writeProject(tuned).find("[player]\nswim=12\n") != std::string::npos);
+    CHECK(!parseProject("[game]\nengine=platformer\n[player]\nglide=12\n", tuned));
+    CHECK(writeProject(tuned).find("[player]\nglide=12\n") != std::string::npos);
 }
 
 void testLevelDamaged() {
@@ -118,6 +120,9 @@ void testLevelDamaged() {
     CHECK(parseLevel(text, out));
     text = good;
     text.replace(text.find("width=5"), 7, "width=x");
+    CHECK(parseLevel(text, out));
+    text = good;
+    text.replace(text.find("par=90"), 6, "par=-1");
     CHECK(parseLevel(text, out));
     // An object outside the level.
     Level outside = smallLevel();
@@ -171,6 +176,48 @@ void testProject() {
     CHECK(parseProject("[player]\njump=0\n[game]\nengine=platformer\n", back));
     CHECK(parseProject("[game]\nengine=platformer\n[player]\ncoyote=61\n", back));
     CHECK(parseProject("[game]\nengine=platformer\n[player]\njump_buffer=-1\n", back));
+}
+
+// The tiles' numbers in [player], each difficulty's section, and the level's end's bonuses: written only where not
+// the default, and read back the same; refused out of range.
+void testProjectSkills() {
+    Project p;
+    p.tuning.conveyor = 0;
+    p.tuning.spring = 90;
+    p.tuning.swim = 30;
+    p.tuning.waterWalk = 10;
+    p.tuning.waterGravity = 0;
+    p.tuning.waterFall = 20;
+    p.timeBonus = 25;
+    p.secretBonus = 0;
+    p.itemsBonus = 5000;
+    p.skills[kEasy].extraLives = 4;
+    p.skills[kHard].extraShots = 1;
+    p.skills[kHard].enemySpeed = 150;
+    const std::string text = writeProject(p);
+    CHECK(text.find("\nconveyor=0\nspring=90\nswim=30\nwater_walk=10\nwater_gravity=0\nwater_fall=20\n") !=
+          std::string::npos);
+    CHECK(text.find("\ntime_bonus=25\nsecret_bonus=0\nitems_bonus=5000\n") != std::string::npos);
+    CHECK(text.find("\n[easy]\nextra_lives=4\n") != std::string::npos);
+    CHECK(text.find("[normal]") == std::string::npos);
+    CHECK(text.find("\n[hard]\nenemy_speed=150\nextra_shots=1\n") != std::string::npos);
+    Project back;
+    CHECK(!parseProject(text, back));
+    CHECK(back == p);
+    // The defaults: Easy kinder and Hard quicker, Normal as the game is; none written.
+    const Project plain;
+    CHECK(plain.skills[kEasy].extraLives == 2 && plain.skills[kEasy].enemySpeed == 75);
+    CHECK(plain.skills[kNormal] == SkillTuning{});
+    CHECK(plain.skills[kHard].enemySpeed == 125 && plain.skills[kHard].dartInterval == 75);
+    CHECK(writeProject(plain).find("[easy]") == std::string::npos);
+    CHECK(skillTuning(plain, 7) == plain.skills[kNormal]);
+    // A key of theirs the engine doesn't know is kept in its section.
+    CHECK(!parseProject("[game]\nengine=platformer\n[normal]\nmood=calm\n", back));
+    CHECK(writeProject(back).find("\n[normal]\nmood=calm\n") != std::string::npos);
+    CHECK(parseProject("[game]\nengine=platformer\n[hard]\nenemy_speed=10\n", back));
+    CHECK(parseProject("[game]\nengine=platformer\n[easy]\nextra_lives=lots\n", back));
+    CHECK(parseProject("[game]\nengine=platformer\ntime_bonus=-1\n", back));
+    CHECK(parseProject("[game]\nengine=platformer\n[player]\nspring=0\n", back));
 }
 
 void testProgress() {
@@ -273,6 +320,21 @@ void testTileInfo() {
     std::vector<TileInfo> back(6);
     CHECK(!parseTileInfo(writeTileInfo(info), back));
     CHECK(back == info);
+    // Every kind, by its name.
+    for (int k = 0; k < kTileKinds; ++k) {
+        std::vector<TileInfo> one(2);
+        one[1].solid = side::kAll;
+        one[1].kind = TileKind(k);
+        std::vector<TileInfo> oneBack(2);
+        CHECK(!parseTileInfo(writeTileInfo(one), oneBack));
+        CHECK(oneBack == one);
+    }
+    CHECK(!parseTileInfo("[tiles]\n1=solid kind=conveyor-left\n2=kind=water front\n3=top kind=spring\n"
+                         "4=solid kind=breakable\n5=solid kind=conveyor-right\n",
+                         back));
+    CHECK(back[1].kind == TileKind::kConveyorLeft && back[2].kind == TileKind::kWater && back[2].front);
+    CHECK(back[3].kind == TileKind::kSpring && back[4].kind == TileKind::kBreakable);
+    CHECK(back[5].kind == TileKind::kConveyorRight);
     CHECK(parseTileInfo("[tiles]\n9 solid=all\n", back));
     CHECK(parseTileInfo("[tiles]\n1 slope=sideways\n", back));
     // A bad line refuses the whole file: no tile, before it or after, takes its settings. A line for a tile past
@@ -438,7 +500,7 @@ void testCheckLevel() {
     values.objects.push_back({"start", 1, 1, 1, 1, {}});
     values.objects.push_back({"exit", 2, 1, 1, 1, {}});
     values.objects.push_back({"points", 3, 1, 1, 1, {{"value", "-1000"}}});
-    values.objects.push_back({"walker", 4, 1, 1, 1, {{"dir", "up"}, {"shots", "21"}}});
+    values.objects.push_back({"walker", 4, 1, 1, 1, {{"dir", "up"}, {"shots", "51"}}});
     values.objects.push_back({"ammo", 5, 1, 1, 1, {{"amount", "lots"}}});
     values.objects.push_back({"goal", 6, 1, 1, 1, {}});
     values.objects.push_back({"goal", 6, 1, 1, 1, {}});
@@ -449,7 +511,7 @@ void testCheckLevel() {
         return std::any_of(found.begin(), found.end(),
                            [&](const Problem &p) { return p.text.find(text) != std::string::npos; });
     };
-    CHECK(says("-1000") && says("up") && says("21") && says("lots") && says("6,1"));
+    CHECK(says("-1000") && says("up") && says("51") && says("lots") && says("6,1"));
 
     // What a switch, plate or holder can't work: a type that isn't switched, and a door switched back.
     Level targets;
@@ -478,6 +540,23 @@ void testCheckLevel() {
     CHECK(lists("is a Walker, which it can't switch") == 2);
     CHECK(lists("The Switch at 12,1 opens its Door for good") == 1);
     CHECK(lists("The Floor Plate at 13,1 opens its Door for good") == 1);
+
+    // An enemy needs no target; one it has must be something it can switch, and a door it opens is opened.
+    Level arena;
+    arena.create(20, 10);
+    for (int y = 1; y < 4; ++y)
+        arena.setTile(kFrontPlane, 8, y, 1);
+    arena.objects.push_back({"start", 1, 1, 1, 1, {}});
+    arena.objects.push_back({"exit", 2, 1, 1, 1, {}});
+    arena.objects.push_back({"door", 8, 1, 1, 3, {{"id", "gate"}}});
+    arena.objects.push_back({"walker", 3, 1, 1, 1, {{"target", "gate"}}});
+    arena.objects.push_back({"charger", 4, 1, 1, 1, {{"target", "gate"}}});
+    arena.objects.push_back({"flyer", 5, 1, 1, 1, {}});
+    arena.objects.push_back({"hopper", 6, 1, 1, 1, {{"target", "coin"}}});
+    arena.objects.push_back({"points", 7, 1, 1, 1, {{"id", "coin"}}});
+    const auto fought = checkLevel(arena, [](const std::string &) { return false; });
+    CHECK(fought.size() == 1);
+    CHECK(fought.size() == 1 && fought[0].text == "The Hopper at 6,1's target is a Points, which it can't switch");
 }
 
 // A door or a holder that nothing in its level opens or fills, and an area with no front tiles to open.
@@ -508,7 +587,7 @@ void testCheckLocks() {
         });
     };
     CHECK(about(4, "The Door at 4,3 takes a red key gem, but the level has none, and no switch"));
-    CHECK(about(5, "The Door at 5,3 takes no key gem, and no switch, plate or holder opens it"));
+    CHECK(about(5, "The Door at 5,3 takes no key gem, and no switch, plate, holder or enemy opens it"));
     CHECK(about(8, "The Gem Holder at 8,4 takes a green key gem, but the level has none"));
     CHECK(about(10, "The Door at 14,0 has no front tiles in its area to open"));
     CHECK(about(11, "The Bridge at 16,1 has no front tiles in its area to switch"));
@@ -706,6 +785,7 @@ static const reluva::test::Suite
                {"level resize", [](const std::filesystem::path &) { testLevelResize(); }},
                {"unused kept", [](const std::filesystem::path &) { testUnusedKept(); }},
                {"project", [](const std::filesystem::path &) { testProject(); }},
+               {"project skills", [](const std::filesystem::path &) { testProjectSkills(); }},
                {"progress", [](const std::filesystem::path &) { testProgress(); }},
                {"preferences", [](const std::filesystem::path &tmp) { testPreferences(tmp); }},
                {"high scores", [](const std::filesystem::path &) { testHighScores(); }},

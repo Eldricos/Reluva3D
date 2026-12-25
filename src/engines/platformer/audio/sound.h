@@ -41,6 +41,11 @@ enum class Sfx {
     kTeleport,
     kBump,
     kTick, // a timed switch's or plate's time running out
+    kSecret,
+    kBreak, // a breakable tile broken
+    kSpring,
+    kSplash, // into water
+    kSwim,
     kCount
 };
 

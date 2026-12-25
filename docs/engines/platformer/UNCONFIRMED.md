@@ -27,6 +27,11 @@ None.
   none has been tuned by a person playing through
   the sample. A game can change the player's numbers in its game.ini,
   but not the view's. Settled by a playthrough by hand ([TESTING.md](TESTING.md#a-playthrough-by-hand)).
+- **The new tiles' and difficulties' numbers.** The conveyor's, spring's
+  and water's speeds ([physics.md](systems/physics.md#the-numbers)), the
+  difficulties' defaults ([game-ini.md](formats/game-ini.md#easy-normal-hard))
+  and the enemies' and bonuses' points were chosen by judgement; game.ini
+  changes each.
 - **The sample game's difficulty.** Its levels haven't been finished by
   a person at each difficulty ([sample-game.md](systems/sample-game.md)).
 - **Options' steps and the key symbols.** The volumes in quarters, the

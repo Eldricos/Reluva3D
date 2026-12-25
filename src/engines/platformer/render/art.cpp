@@ -575,6 +575,62 @@ void drawTiles(image::Image &img) {
             }
         }
     }
+
+    // That do more.
+    for (const int t : {tile::kConveyorLeft, tile::kConveyorLeft2, tile::kConveyorRight, tile::kConveyorRight2}) {
+        Painter p = at(t);
+        const bool left = t == tile::kConveyorLeft || t == tile::kConveyorLeft2;
+        const int shift = t == tile::kConveyorLeft2 || t == tile::kConveyorRight2 ? 2 : 0;
+        p.fill('k');
+        p.rect(0, 0, 16, 1, 'W');
+        // Chevrons pointing the way it carries, each frame a step along.
+        for (int y = 1; y < 6; ++y)
+            for (int x = 0; x < 16; ++x) {
+                const int bend = y < 3 ? y : 5 - y;
+                const int along = left ? x + bend + shift : x - bend - shift + 16;
+                p.set(x, y, along % 4 < 2 ? 'Y' : 'K');
+            }
+        p.rect(0, 6, 16, 1, 'W');
+        for (const int cx : {4, 11})
+            p.grid(cx - 3, 8, {"..WW..", ".WKKW.", "WKwkKW", "WKkwKW", ".WKKW.", "..WW.."});
+        p.rect(0, 15, 16, 1, 'K');
+    }
+    at(tile::kSpring)
+        .grid(0, 0,
+              {"RRRRRRRRRRRRRRRR", "rrrrrrrrrrrrrrrr", "..kkkkkkkkkkkk..", "...WWWWWWWWWW...", "....KK....KK....",
+               "...WWWWWWWWWW...", "....KK....KK....", "...WWWWWWWWWW...", "....KK....KK....", "...WWWWWWWWWW...",
+               "....KK....KK....", "...WWWWWWWWWW...", "..kkkkkkkkkkkk..", "KKKKKKKKKKKKKKKK", "KWWWWWWWWWWWWWWK",
+               "KKKKKKKKKKKKKKKK"});
+    // Every other pixel clear, so that what's in it shows through.
+    for (const int t : {tile::kWater, tile::kWater2}) {
+        const int shift = t == tile::kWater ? 0 : 4;
+        at(t).each([&](int x, int y) {
+            const int crest = (x + shift) % 8 < 4 ? 2 : 3;
+            if (y < crest)
+                return '.';
+            if (y == crest)
+                return (x + shift) % 8 == 1 ? 'w' : 'C';
+            return (x + y) % 2 ? '.' : y == crest + 1 ? 'B' : 'b';
+        });
+    }
+    at(tile::kWaterDeep).each([](int x, int y) { return (x + y) % 2 ? '.' : 'b'; });
+    {
+        Painter p = at(tile::kCrackedBrick);
+        brick(p, 'r', 'R', 'K');
+        p.grid(3, 1, {"k.....", ".k....", ".kk...", "...k..", "...k.k", "....k.", "...k..", "..k...", "..k..."});
+        p.grid(9, 8, {"....k", "...k.", "..kk.", ".k...", "k...."});
+    }
+    {
+        Painter p = at(tile::kCrackedRock);
+        p.each([](int x, int y) { return rock(x, y, 58, 'K', 'k', 'W'); });
+        p.grid(2, 2, {"w.......", ".k......", ".kk.....", "...k....", "...kkw..", "......k.", ".......k"});
+        p.grid(8, 9, {"...k..", "..k...", ".kk...", "k.....", "......"});
+    }
+    at(tile::kSecretDirt).each([](int x, int y) { return dirt(x, y, 2); });
+    {
+        Painter p = at(tile::kSecretStone);
+        stoneBlock(p);
+    }
 }
 
 void describeTiles(std::vector<TileInfo> &info) {
@@ -583,11 +639,11 @@ void describeTiles(std::vector<TileInfo> &info) {
         info[size_t(t)].slope = slope;
         info[size_t(t)].kind = kind;
     };
-    for (const int t :
-         {tile::kGrass,      tile::kDirt,      tile::kDirtStones, tile::kGrassLeft, tile::kGrassRight, tile::kStone,
-          tile::kBrick,      tile::kMetal,     tile::kCrate,      tile::kDoorRed,   tile::kDoorBlue,   tile::kDoorGreen,
-          tile::kDoorYellow, tile::kDoorPlain, tile::kCaveFloor,  tile::kCaveRock,  tile::kBaseFloor,  tile::kBaseBlock,
-          tile::kBaseStripe, tile::kMoonRock,  tile::kMoonSurface})
+    for (const int t : {tile::kGrass,       tile::kDirt,      tile::kDirtStones, tile::kGrassLeft,  tile::kGrassRight,
+                        tile::kStone,       tile::kBrick,     tile::kMetal,      tile::kCrate,      tile::kDoorRed,
+                        tile::kDoorBlue,    tile::kDoorGreen, tile::kDoorYellow, tile::kDoorPlain,  tile::kCaveFloor,
+                        tile::kCaveRock,    tile::kBaseFloor, tile::kBaseBlock,  tile::kBaseStripe, tile::kMoonRock,
+                        tile::kMoonSurface, tile::kSpring})
         set(t, side::kAll);
     set(tile::kIce, side::kAll, Slope::kNone, TileKind::kIce);
     for (const int t : {tile::kPlank, tile::kGirder, tile::kCloud, tile::kBridge, tile::kBaseLedge})
@@ -610,6 +666,19 @@ void describeTiles(std::vector<TileInfo> &info) {
     for (const int t : {tile::kMapWater, tile::kMapWater2, tile::kMapTree, tile::kMapRock, tile::kMapHill,
                         tile::kMapFence, tile::kMapGate})
         set(t, side::kAll);
+    for (const int t : {tile::kConveyorLeft, tile::kConveyorLeft2})
+        set(t, side::kAll, Slope::kNone, TileKind::kConveyorLeft);
+    for (const int t : {tile::kConveyorRight, tile::kConveyorRight2})
+        set(t, side::kAll, Slope::kNone, TileKind::kConveyorRight);
+    info[tile::kSpring].kind = TileKind::kSpring;
+    for (const int t : {tile::kWater, tile::kWater2, tile::kWaterDeep}) {
+        set(t, 0, Slope::kNone, TileKind::kWater);
+        info[size_t(t)].front = true;
+    }
+    for (const int t : {tile::kCrackedBrick, tile::kCrackedRock})
+        set(t, side::kAll, Slope::kNone, TileKind::kBreakable);
+    info[tile::kSecretDirt].front = true;
+    info[tile::kSecretStone].front = true;
     info[tile::kBush].front = true;
     info[tile::kTallGrass].front = true;
     const auto anim = [&](int a, int b, int ticks) {
@@ -623,6 +692,9 @@ void describeTiles(std::vector<TileInfo> &info) {
     anim(tile::kTorch, tile::kTorch2, 8);
     anim(tile::kMapWater, tile::kMapWater2, 30);
     anim(tile::kBaseScreen, tile::kBaseScreen2, 45);
+    anim(tile::kConveyorLeft, tile::kConveyorLeft2, 6);
+    anim(tile::kConveyorRight, tile::kConveyorRight2, 6);
+    anim(tile::kWater, tile::kWater2, 30);
 }
 
 // Sprites. Each frame in a 32x32 cell of the sheet, 16 cells a row.

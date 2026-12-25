@@ -80,6 +80,7 @@ void World::spawn(const LevelObject &o, int index, const std::set<std::string> &
         a.halfWidth = halfWidth * kUnit;
         a.height = height * kUnit;
         a.y = top + kTileUnits - 2 * kUnit;
+        ++_items;
     };
     const auto enemy = [&](ActorType type, int halfWidth, int height) {
         a.type = type;
@@ -89,6 +90,10 @@ void World::spawn(const LevelObject &o, int index, const std::set<std::string> &
         a.homeY = a.y;
         // Its spec has no stomp: a level's line can't give it one.
         a.stomp = type != ActorType::kGuard && objectProp(o, "stomp") == "on";
+        a.health = std::max(1, a.health + skillTuning(*_project, _skill).extraShots);
+        a.maxHealth = a.health;
+        a.points = std::max(0, objectNumber(o, "points"));
+        a.boss = type != ActorType::kGuard && objectProp(o, "boss") == "on";
     };
     const std::string &type = o.type;
     if (type == "points") {
@@ -129,7 +134,7 @@ void World::spawn(const LevelObject &o, int index, const std::set<std::string> &
         a.dx = d.dx;
         a.dy = d.dy;
         a.dir = d.dx > 0 ? 1 : -1;
-        a.value = objectNumber(o, "interval", 120);
+        a.value = std::max(1, objectNumber(o, "interval", 120) * skillTuning(*_project, _skill).dartInterval / 100);
         a.timer = a.value;
     } else if (type == "platform" || type == "fallplat") {
         a.type = type == "platform" ? ActorType::kPlatform : ActorType::kFallPlatform;
@@ -171,6 +176,9 @@ void World::spawn(const LevelObject &o, int index, const std::set<std::string> &
         a.on = true;
         if (objectProp(o, "on") != "on")
             setBridge(a, false);
+    } else if (type == "secret") {
+        area(ActorType::kSecret);
+        ++_secrets;
     } else if (type == "door") {
         area(ActorType::kDoor);
         a.kind = keyColor(objectProp(o, "color"));
@@ -378,6 +386,17 @@ void World::tickActor(size_t index) {
         if (--a.timer <= 0)
             a.alive = false;
         break;
+    case ActorType::kPiece:
+        a.x += a.vx;
+        a.y += a.vy;
+        a.vy = std::min(a.vy + kGravity, kMaxFall);
+        if (--a.timer <= 0)
+            a.alive = false;
+        break;
+    case ActorType::kSecret:
+        if (a.timer > 0)
+            --a.timer;
+        break;
     case ActorType::kPlatform:
     case ActorType::kFallPlatform:
         tickPlatform(a, int(index));
@@ -389,8 +408,12 @@ void World::tickActor(size_t index) {
         tickPlate(a);
         break;
     default:
-        if (isEnemy(a.type))
+        if (isEnemy(a.type)) {
             tickEnemy(a);
+            // Fallen out of the level before it was stunned, it's beaten all the same: else what it works never would be.
+            if (!a.alive && a.state != kStunned)
+                beaten(a);
+        }
         break;
     }
 }
@@ -423,6 +446,8 @@ void World::fall(Actor &a) const {
             // the list hasn't moved yet this tick: its last move comes to the same.
             if (platform >= 0)
                 moveAcross(a.x, a.y, a.halfWidth, a.height, _actors[size_t(platform)].vx, a.halfWidth + kUnit);
+            else
+                carry(a);
             return;
         }
         a.ground = false;
@@ -449,6 +474,17 @@ void World::fall(Actor &a) const {
         a.alive = false;
 }
 
+void World::carry(Actor &a) const {
+    const TileKind kind = tileAt(a.x >> 8, a.y >> 8).kind;
+    if (kind == TileKind::kConveyorLeft || kind == TileKind::kConveyorRight)
+        moveAcross(a.x, a.y, a.halfWidth, a.height,
+                   (kind == TileKind::kConveyorLeft ? -1 : 1) * _project->tuning.conveyor, a.halfWidth + kUnit);
+}
+
+int World::enemySpeed(int speed) const {
+    return std::max(1, speed * skillTuning(*_project, _skill).enemySpeed / 100);
+}
+
 void World::tickEnemy(Actor &a) {
     const Player &p = _player;
     if (a.state == kStunned) {
@@ -457,7 +493,7 @@ void World::tickEnemy(Actor &a) {
     }
     switch (a.type) {
     case ActorType::kWalker:
-        walk(a, 8, true);
+        walk(a, enemySpeed(8), true);
         fall(a);
         break;
     case ActorType::kGuard:
@@ -465,7 +501,7 @@ void World::tickEnemy(Actor &a) {
             if (--a.timer <= 0)
                 a.state = kMoving;
         } else {
-            walk(a, 10, true);
+            walk(a, enemySpeed(10), true);
         }
         fall(a);
         break;
@@ -478,13 +514,13 @@ void World::tickEnemy(Actor &a) {
                 a.ground = false;
             }
         } else {
-            walk(a, 16, false);
+            walk(a, enemySpeed(16), false);
         }
         fall(a);
         break;
     case ActorType::kFlyer: {
         // Waves along, its middle height drifting towards a player nearby.
-        if (moveAcross(a.x, a.y, a.halfWidth, a.height, a.dir * 10, 0))
+        if (moveAcross(a.x, a.y, a.halfWidth, a.height, a.dir * enemySpeed(10), 0))
             a.dir = -a.dir;
         if (std::abs(p.x - a.x) < 10 * kTileUnits)
             a.homeY += p.y - kPlayerHeight / 2 > a.homeY ? 2 : -2;
@@ -503,10 +539,10 @@ void World::tickEnemy(Actor &a) {
     }
     case ActorType::kCharger:
         if (a.state == kCharging) {
-            if (walk(a, 32, true) || --a.timer <= 0)
+            if (walk(a, enemySpeed(32), true) || --a.timer <= 0)
                 a.state = kMoving;
         } else {
-            walk(a, 8, true);
+            walk(a, enemySpeed(8), true);
             const int ahead = (p.x - a.x) * a.dir;
             if (p.state != PlayerState::kDead && ahead > 0 && ahead < 8 * kTileUnits &&
                 std::abs(p.y - a.y) < 2 * kTileUnits) {
@@ -604,6 +640,7 @@ void World::tickShot(Actor &a) {
             const int px = std::clamp((cx >> 4) - tx * kTileSize, 0, kTileSize - 1);
             hit = cy >= ty * kTileUnits + slopeHeight(info.slope, px) * kUnit;
         }
+        const bool wall = hit;
         if (!hit && a.type == ActorType::kShot) {
             for (Actor &e : _actors) {
                 if (!e.alive || !e.box().overlaps(a.box()))
@@ -620,6 +657,8 @@ void World::tickShot(Actor &a) {
         }
         if (!hit && (a.y < 0 || a.y - a.height > _level.height * kTileUnits))
             a.alive = false;
+        if (wall && a.type == ActorType::kShot && info.kind == TileKind::kBreakable)
+            breakTile(tx, ty);
         if (hit) {
             hitShot(a);
             return;
@@ -627,6 +666,48 @@ void World::tickShot(Actor &a) {
         if (!a.alive)
             return;
     }
+}
+
+void World::breakTile(int tx, int ty) {
+    const uint16_t tile = _level.tile(kFrontPlane, tx, ty);
+    _level.setTile(kFrontPlane, tx, ty, 0);
+    // Its four quarters thrown up and out, and falling.
+    for (int q = 0; q < 4; ++q) {
+        Actor piece;
+        piece.type = ActorType::kPiece;
+        piece.value = tile;
+        piece.kind = q;
+        piece.halfWidth = 4 * kUnit;
+        piece.height = 8 * kUnit;
+        piece.x = tx * kTileUnits + (q % 2) * (kTileUnits / 2) + piece.halfWidth;
+        piece.y = ty * kTileUnits + (q / 2 + 1) * (kTileUnits / 2);
+        piece.vx = (q % 2 ? 1 : -1) * (q / 2 ? 10 : 16);
+        piece.vy = q / 2 ? -24 : -40;
+        piece.timer = 50;
+        add(piece);
+    }
+    sound(Sfx::kBreak);
+}
+
+void World::findSecret(Actor &a) {
+    a.on = false;
+    a.timer = kSecretFade;
+    ++_secretsFound;
+    sound(Sfx::kSecret);
+    const Box box = a.box();
+    const int left = box.left >> 8;
+    const int top = box.top >> 8;
+    a.saved.assign(size_t(kPlanes) * size_t(a.areaW) * size_t(a.areaH), 0);
+    size_t i = 0;
+    for (int p = 0; p < kPlanes; ++p)
+        for (int ty = top; ty < top + a.areaH; ++ty)
+            for (int tx = left; tx < left + a.areaW; ++tx, ++i) {
+                const uint16_t tile = _level.tile(Plane(p), tx, ty);
+                if (tile == 0 || !_tiles->at(tile).front)
+                    continue;
+                a.saved[i] = tile;
+                _level.setTile(Plane(p), tx, ty, 0);
+            }
 }
 
 void World::hitShot(Actor &a) {
@@ -661,7 +742,21 @@ bool World::hitEnemy(Actor &e) {
     e.vy = -24;
     e.ground = false;
     sound(Sfx::kStun);
+    if (e.points > 0)
+        addScore(e.points, e.x, e.y - e.height);
+    beaten(e);
     return true;
+}
+
+void World::beaten(const Actor &enemy) {
+    if (enemy.target.empty())
+        return;
+    // Enemies with one target are fought together: it's worked as the last of them is beaten.
+    for (const Actor &other : _actors)
+        if (&other != &enemy && other.alive && other.state != kStunned && isEnemy(other.type) &&
+            other.target == enemy.target)
+            return;
+    work(enemy.target);
 }
 
 void World::tickPlatform(Actor &a, int index) {
@@ -777,10 +872,22 @@ void World::collect(Actor &a) {
         sound(Sfx::kGoal);
         break;
     }
+    ++_itemsTaken;
     a.alive = false;
 }
 
 void World::addScore(int points, int x, int y) {
+    addPoints(points);
+    Actor popup;
+    popup.type = ActorType::kPopup;
+    popup.x = x;
+    popup.y = y;
+    popup.value = points;
+    popup.timer = kPopupTicks;
+    add(popup);
+}
+
+void World::addPoints(int64_t points) {
     _carried.score += points;
     const int every = _project->extraLife;
     if (every > 0 && _carried.score >= _carried.nextLife) {
@@ -789,13 +896,6 @@ void World::addScore(int points, int x, int y) {
         _carried.nextLife += lives * every;
         addLife(lives);
     }
-    Actor popup;
-    popup.type = ActorType::kPopup;
-    popup.x = x;
-    popup.y = y;
-    popup.value = points;
-    popup.timer = kPopupTicks;
-    add(popup);
 }
 
 void World::addLife(int64_t count) {

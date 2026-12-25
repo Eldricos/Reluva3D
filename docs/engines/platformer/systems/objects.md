@@ -16,9 +16,17 @@ defaults.
 
 An item or an enemy with `skill=normal` is only there at Normal and Hard,
 `skill=hard` at Hard only; the default, `easy`, is there at every
-difficulty. An object stands on the bottom of its tile, in its middle.
+difficulty. A difficulty changes more, as game.ini's `[easy]`, `[normal]`
+and `[hard]` say ([game-ini.md](../formats/game-ini.md#easy-normal-hard)):
+the lives and shots a new game starts with, the enemies' speeds across
+(not a hopper's hop up, a flyer's waves or a dropper's drop and climb),
+their shots to stun, and the shooters' intervals. By default Easy has 2
+more lives and 5 more shots, enemies at three quarters of their speed
+and darts at half as long again between; Hard has enemies at a quarter
+more speed and darts at three quarters of the time; Normal is as the
+level says. An object stands on the bottom of its tile, in its middle.
 Objects with an `id` can be the `target` of a switch, a floor plate, a
-holder or a teleporter. A property not set takes its default, as does a choice that
+holder, an enemy or a teleporter. A property not set takes its default, as does a choice that
 isn't one of its own; a number outside its range is taken as the nearest
 it can be, and one that isn't a number as its default.
 
@@ -51,8 +59,22 @@ life as well; lives go up to 99.
 
 All but the shooter are fatal to touch while they aren't stunned, and
 the dropper while it hangs isn't either. A shot stuns an enemy
-once it has taken its `shots` (1; a charger's 2): it hops up, falls to
-the ground and stays there, harmless, with stars over it.
+once it has taken its `shots` (1; a charger's 2; up to 50): it hops up, falls to
+the ground and stays there, harmless, with stars over it, and its
+`points` are added to the score, rising from it as an item's do (a
+walker's 100, a hopper's, flyer's and dropper's 200, a charger's 500; 0
+for none). A stunned enemy lying on a conveyor is carried, so it can be
+brought to a floor plate.
+
+An enemy with a `target` works it once stunned: opens a door, switches a
+bridge, starts or stops a platform or a zapper, as a switch does. Enemies
+with the same target are fought together, as an arena: it's worked once,
+as the last of them is beaten, and one that falls out of the level
+before it's stunned counts as beaten. Those left out of the level at the
+difficulty played don't count. With `boss=on` (Health Bar in the
+editor), the enemy's shots left show as a bar across the top of the
+screen while it's in view and not yet stunned: for a tough one, many
+shots to stun and worth many points, guarding the way on.
 
 With `stomp=on` (Pogo Stuns in the editor; off unless set), the walker,
 hopper, flyer, charger and dropper can be fought on the pogo stick as
@@ -65,16 +87,19 @@ stick, it kills as ever. The guard and the shooter never take it.
 
 | Type | What | Properties |
 |---|---|---|
-| `walker` | Walks to and fro at 8 units a tick, turning at walls and at edges | `dir`, `shots`, `stomp`, `skill` |
-| `hopper` | Every half to over a second hops towards the player, a random height | `dir`, `shots`, `stomp`, `skill` |
-| `flyer` | Flies to and fro at 10 units a tick, turning at walls, in waves 12 pixels up and down each second and a half; its middle height drifts towards a player within 10 tiles across | `dir`, `shots`, `stomp`, `skill` |
-| `charger` | Walks; a player ahead of it within 8 tiles, at its height, it charges at 4 times the speed for 2 seconds or to a wall | `dir`, `shots` (2), `stomp`, `skill` |
-| `dropper` | Hangs from the top of its tile, harmless; a player below it, within 2 tiles across and 10 down, it drops, waits a second where it lands (on a platform, riding it or falling off it) and climbs back a pixel a tick | `shots`, `stomp`, `skill` |
+| `walker` | Walks to and fro at 8 units a tick, turning at walls and at edges | `dir`, `shots`, `points` (100), `stomp`, `target`, `boss`, `skill` |
+| `hopper` | Every half to over a second hops towards the player, a random height | `dir`, `shots`, `points` (200), `stomp`, `target`, `boss`, `skill` |
+| `flyer` | Flies to and fro at 10 units a tick, turning at walls, in waves 12 pixels up and down each second and a half; its middle height drifts towards a player within 10 tiles across | `dir`, `shots`, `points` (200), `stomp`, `target`, `boss`, `skill` |
+| `charger` | Walks; a player ahead of it within 8 tiles, at its height, it charges at 4 times the speed for 2 seconds or to a wall | `dir`, `shots` (2), `points` (500), `stomp`, `target`, `boss`, `skill` |
+| `dropper` | Hangs from the top of its tile, harmless; a player below it, within 2 tiles across and 10 down, it drops, waits a second where it lands (on a platform, riding it or falling off it) and climbs back a pixel a tick | `shots`, `points` (200), `stomp`, `target`, `boss`, `skill` |
 | `guard` | Walks to and fro; a shot only stops it for 40 ticks | `dir`, `skill` |
 | `shooter` | Fixed, and can't be harmed; fires a dart each `interval` ticks (120) | `dir`: left, right, up or down; `interval`; `skill` |
 
 A dart flies straight at 3 pixels a tick until it meets a wall, for 10
 seconds at most.
+
+The speeds here are Normal's; a difficulty can change them, as above.
+Walking enemies standing on a conveyor are carried by it as well.
 
 ### Platforms
 
@@ -97,11 +122,12 @@ reaches its own.
 | `switch` | | Up at it, or a shot, as `by` says, switches its target; with `ticks` set, its target switches back that many ticks after | `target`, `by`: up, shot or either (up), `ticks` (0: it stays) |
 | `plate` | | A floor plate: while the player stands on it, or a stunned enemy lies on it, its target is switched; once they leave, it switches back, `ticks` later | `target`, `ticks` (0: at once) |
 | `bridge` | 4 x 1 | The front tiles in its area come and go with a switch | `id`, `on`: off or on at first (off) |
+| `secret` | 3 x 2 | A secret area: once the player's body first touches it, the tiles drawn in front of the player (`front`, [tiles-ini.md](../formats/tiles-ini.md)) in its area go, from both planes, fading out over half a second, with a sound, and it counts as found | |
 | `holder` | | Takes a key gem of its colour, touched, and works its target, once | `color`, `target` |
 | `door` | 1 x 3 | Its front tiles go when the player touches it with a key gem of its colour, or a switch, plate or holder opens it; `color=none` takes no key | `id`, `color` (none) |
 | `zapper` | 1 x 4 | A beam along its area (down a tall one, across a wide one), fatal while lit: on for `on_ticks`, off for `off_ticks`, starting `delay` ticks late; a switch turns it off and on, and with `on=off` it starts off | `id`, `on` (on), `on_ticks` (90), `off_ticks` (90), `delay` (0) |
 
-A switch's, plate's or holder's target can be a bridge, a door, a
+A switch's, plate's, holder's or enemy's target can be a bridge, a door, a
 platform (stopped and started) or a zapper. A door or a holder takes one
 key gem, and each key gem is one.
 
@@ -128,6 +154,14 @@ so a bridge that starts on, its tiles a wall, makes a timed door. An
 opened door can't shut again, so a timed switch, or a plate, opens one
 for good; Check says so.
 
+A secret area hides a room behind tiles that look like a wall but are
+drawn in front and aren't solid: the engine's hidden dirt and stone
+([art.md](art.md)). Its other tiles stay, so its walls and floor can be
+in it too. The status window counts the level's secrets found, and the
+level's end gives game.ini's `secret_bonus` for each
+([front-end.md](front-end.md#finishing)). A breakable wall
+([tiles-ini.md](../formats/tiles-ini.md)) can close one off as well.
+
 ### The world map
 
 | Type | Area | What | Properties |
@@ -148,14 +182,14 @@ around, and what would keep it from being finished. In a level:
 
 - no Player Start or more than one, two objects with one name, a type
   the engine hasn't, an object of a map in a level or of a level in a map;
-- a target that isn't there or isn't set, a switch, plate or holder
+- a target that isn't there or isn't set (an enemy's may be unset), a switch, plate, holder or enemy
   whose target isn't something it can switch, and a timed switch or a
   plate whose target is a door, which opens for good;
 - a level that isn't in the game (the level's `next` among them), and a
   level with no exit;
 - a value a property can't have (and what the game uses instead), and
   two goal items on one tile;
-- a door that nothing in its level opens: no switch, plate or holder
+- a door that nothing in its level opens: no switch, plate, holder or enemy
   works it, and it takes no key (`color=none`) or the level has no key
   gem of its colour; and a holder of a colour the level has no gem of.
   Key gems aren't carried from level to level, so only the door's own
@@ -196,6 +230,7 @@ level, `checkGame` for a game's levels and game.ini, and
 
 - **Where the facts come from:** the engine's own design.
 - **How it was checked:** `platformer.unit.gameplay` checks each type in
-  a level built for it; `platformer.unit.formats` checks that the
+  a level built for it, enemies' points, targets and arenas, the health
+  bar, secret areas and each difficulty's settings among them; `platformer.unit.formats` checks that the
   sample passes Check, and each of Check's problems in a level or a game
   built to have it.

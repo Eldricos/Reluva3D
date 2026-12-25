@@ -30,12 +30,16 @@ the title in it. The engine runs any number of them.
   options for sound and music levels, the game's speed and a help that
   keeps the last life, the controls as bound, the story, high scores), the
   world map with level entrances, gates and teleporters, and levels with
-  every object type of [objects.md](systems/objects.md). The status
-  window, the score box, signs' messages, checkpoints, extra lives, the
+  every object type of [objects.md](systems/objects.md): secret areas,
+  points for stunning enemies, enemies that open doors and arenas, and
+  health bars among them. The status window, the score box, signs'
+  messages, checkpoints, extra lives, a level's tally and bonus at its
+  exit, difficulties that change the lives, shots and enemies, the
   ending, and high scores at the end of a game.
 - **Moving:** walking, jumping higher the longer jump is held (just off
   an edge, or pressed just before landing, too), the pogo stick, poles,
-  grabbing ledges, slopes, ice, planks and platforms stood on and dropped
+  grabbing ledges, slopes, ice, conveyors, springs, water to swim in,
+  tiles a shot or the pogo stick breaks, planks and platforms stood on and dropped
   through, looking up and down, and a view that looks ahead and below a
   fall ([physics.md](systems/physics.md)).
 - **The level editor:** both planes of tiles and the objects, drawn with

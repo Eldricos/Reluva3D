@@ -115,8 +115,8 @@ left.
 
 | Button | Panel |
 |---|---|
-| Level | The level's file, name, kind, width and height (with buttons to add or take away rows and columns at each side), music, sky colour, backdrop, next level and whether it wins the game, and the difficulty to try it at |
-| Game | Game.ini: title, author, first level, lives, extra life, drops for a life, shots, goal count and name, title and map music, whether the main menu has the editor, and the player's numbers, each shown with its unit: speeds in 16ths of a pixel a tick, the rest in ticks ([game-ini.md](../formats/game-ini.md)) |
+| Level | The level's file, name, kind, width and height (with buttons to add or take away rows and columns at each side), music, sky colour, backdrop, next level and whether it wins the game, a level's par in seconds, and the difficulty to try it at |
+| Game | Game.ini: title, author, first level, lives, extra life, drops for a life, shots, goal count and name, title and map music, whether the main menu has the editor, then a page of settings chosen by its Settings row: the player's numbers (Player); the conveyors', springs' and water's (Tiles), each shown with its unit, speeds in 16ths of a pixel a tick, the rest in ticks; each difficulty's extra lives and shots, enemy speed, shots to stun and dart interval (Easy, Normal, Hard); and the level's end's bonuses (Bonuses) ([game-ini.md](../formats/game-ini.md)) |
 | Open | The game's levels, to open (Ctrl+O), and New Level, New Map, Save As |
 | Check | What's wrong with the game: each level, the level open as it is, game.ini as it is, the art, and the files whose names the game can't use ([objects.md](objects.md#checking-a-game)) |
 | Help | The keys (F1) |
@@ -140,7 +140,7 @@ open for the next; closing it shows the object's properties.
 ### Tiles
 
 Right-clicked in the palette, a tile's settings show: solid from each
-side, its slope, its kind (pole, hazard, ice), whether it's drawn in front,
+side, its slope, its kind (pole, hazard, ice, conveyor left or right, spring, water, breakable), whether it's drawn in front,
 and the tile it turns into and after how long ([tiles-ini.md](../formats/tiles-ini.md)).
 Turns Into gives a tile with no time 10 ticks; After Ticks takes 1 to 6000
 (60 a second), once Turns Into is set, and emptying Turns Into takes the
@@ -175,7 +175,7 @@ A step keeps only what it changed, as it was and as it became:
 | Tiles | Each plane's runs of tiles, read along each row and on into the next, that were all one tile and became all one tile: a fill or a box with a brush of one tile is a run a row, or one for a plane filled from edge to edge |
 | Tiles, many unlike their neighbours, or the level's size | Both planes in full, before and after, when that takes less room than the runs, and always for a resize |
 | Objects | Those from the first that changed to the last, before and after; none when none changed |
-| The level's settings | Its name, kind, size, music, sky, backdrop, next level, Wins Game and the keys it doesn't know, before and after |
+| The level's settings | Its name, kind, size, music, sky, backdrop, next level, Wins Game, par and the keys it doesn't know, before and after |
 | A tile's settings | That tile's, before and after |
 | game.ini | Its values, before and after |
 
@@ -229,5 +229,6 @@ the next step.
 
 - **Where the facts come from:** the engine's own design.
 - **How it was checked:** `platformer.unit.editor` drives each tool and
-  panel through the editor's own calls; the engine test clicks and types
+  panel through the editor's own calls, a tile's new kinds, the par and
+  the Game panel's pages among them; the engine test clicks and types
   through it, saves and tries a level (`platformer.engine`).

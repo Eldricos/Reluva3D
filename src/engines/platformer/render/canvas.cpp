@@ -112,6 +112,26 @@ void picture(Surface &s, const image::Image &img, int sx, int sy, int w, int h, 
     }
 }
 
+void faded(Surface &s, const image::Image &img, int sx, int sy, int w, int h, int x, int y, int shown) {
+    if (s.format != PixelFormat::kRGBA32)
+        return;
+    // An ordered dither: each pixel's place in its 2 x 2 says from which step it's gone.
+    static const int kOrder[4] = {0, 2, 3, 1};
+    for (int py = 0; py < h; ++py) {
+        const int iy = sy + py;
+        if (iy < 0 || iy >= img.h)
+            continue;
+        for (int px = 0; px < w; ++px) {
+            const int ix = sx + px;
+            if (ix < 0 || ix >= img.w || kOrder[((y + py) & 1) * 2 + ((x + px) & 1)] >= shown)
+                continue;
+            const uint8_t *src = img.pixel(ix, iy);
+            if (src[3] >= 128)
+                put(s, x + px, y + py, {src[0], src[1], src[2]});
+        }
+    }
+}
+
 int text(Surface &s, int x, int y, std::string_view utf8, Color c, int scale) {
     return font::drawText(s, x, y, utf8, c, scale);
 }

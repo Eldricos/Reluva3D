@@ -134,6 +134,14 @@ Moving Platform (stopping and starting it) or a Zapper Beam; a door can't
 shut again, so a timed switch or a plate opens one for good, and Check
 says so ([objects.md](objects.md#mechanisms)).
 
+An enemy can be given a Target too: stunning it works the target. Give
+three enemies the same door, and it opens once the last of them is
+beaten, for an arena; Health Bar on, and more Shots and Points, make one
+of them its boss. A Secret Area (Se) over hidden dirt (106) or stone
+(107), with a cave (32) behind on Back, hides a room until the player
+walks in; a wall of cracked brick (104) shot through can close it off.
+A level's Par, on the Level panel, gives a time bonus at its exit.
+
 ### 5. A second level and a world map
 
 Open (Ctrl+O) lists the game's levels. Its New Level asks on the status
