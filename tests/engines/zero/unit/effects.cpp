@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// Zero's unit tests: effects and their particles, and poses between two animations.
+// Zero's unit tests: effects and their particles, the sounds of bodies on
+// the ground, and poses between two animations.
 
 #include "engines/zero/battle/vectors.h"
 #include "engines/zero/formats/effects.h"
+#include "engines/zero/formats/foley.h"
 #include "engines/zero/render/particles.h"
 #include "engines/zero/render/soldier_animator.h"
 
@@ -43,6 +45,16 @@ ConfigItem worded(const char *name, const Data &words) {
     ConfigItem out = scope(name, {});
     out.values = {0};
     out.texts = as(tag("DATA"), words);
+    return out;
+}
+
+ConfigItem named(const char *kind, const char *name, std::vector<std::pair<const char *, uint32_t>> values) {
+    ConfigItem out = scope(kind, {});
+    values.emplace_back("Name", hashName(name));
+    for (const auto &[key, value] : values) {
+        out.items.push_back(scope(key, {}));
+        out.items.back().values = {value};
+    }
     return out;
 }
 
@@ -148,6 +160,24 @@ void testStages() {
     near(green[2], 0);
 }
 
+void testFoley() {
+    ConfigItem group = named("FoleyFXGroup", "metal_foley", {{"FoleyFX", hashName("metal_any")}});
+    group.items.push_back(scope("FoleyFX", {}));
+    group.items.back().values = {hashName("metal_droid")};
+    Foley foley;
+    foley.learn(scope("ffx_", {named("FoleyFXSoldier", "metal_any", {{"Jump", 11}, {"FootstepLeftWalk", 12}}),
+                               named("FoleyFXSoldier", "metal_droid", {{"Class", hashName("droid")}, {"Jump", 21}}),
+                               named("FoleyFXSoldier", "earth_droid", {{"Class", hashName("droid")}, {"Jump", 31}}),
+                               named("FoleyFXGroup", Foley::kTerrain, {{"FoleyFX", hashName("earth_droid")}}), group}));
+    CHECK(foley.size() == 3);
+    CHECK(foley.sound("metal_foley", "droid", FoleyMove::kJump) == 21);
+    CHECK(foley.sound("metal_foley", "droid", FoleyMove::kLeftWalk) == 0);
+    CHECK(foley.sound("metal_foley", "clone", FoleyMove::kLeftWalk) == 12); // without a class of its own there
+    CHECK(foley.sound("grass", "droid", FoleyMove::kJump) == 31);
+    CHECK(foley.sound("grass", "clone", FoleyMove::kJump) == 0);
+    CHECK(foley.sounds().size() == 4);
+}
+
 void testBlend() {
     std::vector<gfx::Mat4> pose{gfx::identity()};
     // A quarter round y, and up.
@@ -166,6 +196,7 @@ const test::Suite kSuite("zero.unit.effects", {
                                                   {"endless", [](const auto &) { testEndless(); }},
                                                   {"others", [](const auto &) { testOthers(); }},
                                                   {"stages", [](const auto &) { testStages(); }},
+                                                  {"foley", [](const auto &) { testFoley(); }},
                                                   {"blend", [](const auto &) { testBlend(); }},
                                               });
 

@@ -19,6 +19,7 @@ reluva_add_engine(zero
         formats/collision.cpp
         formats/config.cpp
         formats/effects.cpp
+        formats/foley.cpp
         formats/foliage.cpp
         formats/models.cpp
         formats/packs.cpp
@@ -34,6 +35,7 @@ reluva_add_engine(zero
         interface/objects.cpp
         interface/painter.cpp
         interface/screens.cpp
+        media/battle_sounds.cpp
         media/film_player.cpp
         media/music_player.cpp
         media/sound_player.cpp

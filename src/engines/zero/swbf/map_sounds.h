@@ -4,6 +4,7 @@
 #pragma once
 
 #include "engines/zero/formats/catalog.h"
+#include "engines/zero/formats/foley.h"
 #include "engines/zero/formats/worlds.h"
 #include "engines/zero/media/sound_player.h"
 
@@ -24,6 +25,9 @@ enum class Era : uint8_t { kCloneWars, kCivilWar };
  */
 bool learnMapSounds(SoundPlayer &sounds, const Catalog &catalog, const std::filesystem::path &data,
                     const std::string &map, Era era);
+
+/** The sounds of bodies on the ground of a map, in an era. */
+Foley foleyOf(const Catalog &catalog, const std::string &map, Era era);
 
 /** Something in a map that sounds by itself: a waterfall, the wind over a plain. */
 struct MapSound {

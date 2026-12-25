@@ -106,13 +106,24 @@ and `shellfx`; `voiceover`; and `root`, the last one, for all of it
 
 ### Footsteps and hits (`ffx_`)
 
-Which sound a step or a hit makes on each ground. They come with the
-soldiers, in [phase 8](../PLAN.md#phases).
+Which sound a body makes on each ground. They're with a map's sounds, under
+the same map and era. Every value is a name's hash. Read at 0x573e90:
+
+| Setting | What |
+|---|---|
+| `FoleyFXSoldier` | One kind of body on one ground: its `Name`, its `Class`, and a sound for each of `FootstepLeftWalk`, `FootstepRightWalk`, the same with `Run` and `Stop`, `Jump`, `Land`, `Roll`, `Prone`, `Squat`, `Stand` and `BodyFall` |
+| `FoleyFXGroup` | A ground: its `Name` and, in each `FoleyFX`, one of those bodies |
+| `FoleyFXWalker`, `FoleyFXImpact` | Walkers' feet, and hits; not used yet |
+
+A soldier's class is one by its `FoleyFXClass`. A body without a `Class` is
+for those the ground has none for (0x5744c0). The ground is the
+`FoleyFXGroup` of what's stood on, `metal_foley` or `stone_foley`, and the
+map's own is `terrain_foley`.
 
 ## In Reluva
 
-`findPacks` lists what a file has, `loadPackSound` decodes it, and
-`SoundSettings` reads the settings.
+`findPacks` lists what a file has, `loadPackSound` decodes it, `SoundSettings` reads
+the settings and `Foley` the bodies'.
 
 ## Sources and checks
 

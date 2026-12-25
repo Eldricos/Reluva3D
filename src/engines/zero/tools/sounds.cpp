@@ -61,6 +61,7 @@ private:
     double _seconds[2] = {};
     size_t _settings = 0;
     size_t _mapSounds = 0;
+    size_t _bodies = 0; // that sound on each map's ground
     size_t _wrong = 0;
 };
 
@@ -220,6 +221,12 @@ void Checker::lookUpMaps() {
             for (const swbf::MapSound &sound : sounds)
                 if (!player.settings().sound(sound.sound))
                     missing(where, "sound", sound.sound);
+            const Foley foley = swbf::foleyOf(_catalog, map, era);
+            std::printf("%s: %zu kinds of body sound on the ground\n", where.c_str(), foley.size());
+            _bodies += foley.size();
+            for (const uint32_t sound : foley.sounds())
+                if (!player.settings().sound(sound))
+                    missing(where, "sound", sound);
         }
     }
 }
@@ -227,8 +234,8 @@ void Checker::lookUpMaps() {
 void Checker::printTotals() const {
     std::printf("%zu samples decoded, %.0f s, and %zu pieces of streams, %.0f s; %zu couldn't be\n", _decoded[0],
                 _seconds[0], _decoded[1], _seconds[1], _wrong);
-    std::printf("%zu chunks of settings and %zu sounds of maps looked up; %zu names lead nowhere\n", _settings,
-                _mapSounds, _missing.size());
+    std::printf("%zu chunks of settings and %zu sounds of maps and %zu of bodies looked up; %zu names lead nowhere\n",
+                _settings, _mapSounds, _bodies, _missing.size());
 }
 
 int cmdSounds(int argc, char **argv) {

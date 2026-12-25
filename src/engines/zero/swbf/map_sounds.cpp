@@ -35,12 +35,35 @@ float numberOr(const std::string &text, float other) {
     return text.empty() ? other : std::strtof(text.c_str(), nullptr);
 }
 
+std::string soundFile(const std::string &map) {
+    return "sound/" + fs::toLower(map.substr(0, kPlanetName)) + ".lvl";
+}
+
+// The part of the file a mission loads.
+uint32_t levelOf(const std::string &map, Era era) {
+    return hashName(map.substr(0, kMapName) + (era == Era::kCivilWar ? "gcw" : "cw"));
+}
+
 } // namespace
+
+Foley foleyOf(const Catalog &catalog, const std::string &map, Era era) {
+    Foley out;
+    const std::string file = soundFile(map);
+    const uint32_t level = levelOf(map, era);
+    for (const CatalogEntry &entry : catalog.entries()) {
+        LoadedChunk chunk;
+        ConfigItem settings;
+        if (entry.tag == tag("ffx_") && entry.level == level && fs::toLower(catalog.files()[entry.file]) == file &&
+            !catalog.load(entry, chunk) && !readConfig(chunk.chunk(), settings))
+            out.learn(settings);
+    }
+    return out;
+}
 
 bool learnMapSounds(SoundPlayer &sounds, const Catalog &catalog, const std::filesystem::path &data,
                     const std::string &map, Era era) {
-    const std::string file = "sound/" + fs::toLower(map.substr(0, kPlanetName)) + ".lvl";
-    const uint32_t level = hashName(map.substr(0, kMapName) + (era == Era::kCivilWar ? "gcw" : "cw"));
+    const std::string file = soundFile(map);
+    const uint32_t level = levelOf(map, era);
     bool found = false;
     for (const CatalogEntry &entry : catalog.entries()) {
         const std::string name = fs::toLower(catalog.files()[entry.file]);
