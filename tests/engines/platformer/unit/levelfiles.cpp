@@ -179,8 +179,8 @@ void testOpenPanel(const std::filesystem::path &tmp) {
     e.sys.click(kOpenButtonX, kToolbarY);
     CHECK(ed.step());
     CHECK(ed.fileChosen() == "world.lvl");
-    // The list from y 84, a row of 11 each: base, caves, clouds, meadow, world.
-    e.sys.click(kPanelRowX, 84 + 3 * 11 + 5, MouseButton::kRight);
+    // The list from y 84, a row of 11 each: base, caves, clouds, grotto, meadow, world.
+    e.sys.click(kPanelRowX, 84 + 4 * 11 + 5, MouseButton::kRight);
     CHECK(ed.step());
     CHECK(ed.fileChosen() == "meadow.lvl" && ed.file() == "world.lvl");
     // Rename, Duplicate and Delete, a row at y 65.
@@ -202,7 +202,8 @@ void testOpenPanel(const std::filesystem::path &tmp) {
     CHECK(ed.answer("Rename"));
     CHECK(ed.step());
     CHECK(std::filesystem::exists(game / kLevelsFolder / "meadow2.lvl"));
-    CHECK(levelNamesIn(ed.level(), "meadow2.lvl").size() == 1);
+    // Its entrance, and the gate that also needs it.
+    CHECK(levelNamesIn(ed.level(), "meadow2.lvl").size() == 2);
     // With changes not saved, it asks to save them first.
     ed.paint(1, 1);
     e.sys.click(kDuplicateX, 70); // for the level open

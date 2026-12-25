@@ -249,8 +249,12 @@ In the game as a whole:
   letters from one the engine knows, and nearer it than any other, is
   given: "(jump.wav?)";
 - a line of `story.txt` or `ending.txt` the game can't follow, and a
-  picture either names that isn't in the game's folder or can't be read
-  ([game-ini.md](../formats/game-ini.md#story-and-ending)).
+  picture either names that isn't in the game's folder or can't be read,
+  each by its line: "ending.txt: line 1: the picture gone.png isn't in
+  the game's folder"
+  ([game-ini.md](../formats/game-ini.md#story-and-ending)). In the
+  editor, Check looks at the texts as they're being edited, not as
+  saved.
 
 `reluva-tool platformer check` says after them how many sprite frames and
 sounds are the game's own, of how many the engine has.

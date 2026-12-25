@@ -57,10 +57,23 @@ The engine's tiles have tile groups, for the editor to paint with
 Each ground counts every other ground, the other tiles solid all round
 (stone, brick, metal, crates, ice, the breakable and hidden tiles) and
 the slopes as its own beside it, so that grass meeting a cave's floor or
-a crate has no edge there. Grass, the pole and lava pick as the sample
-game's levels are made, but that its builder puts dirt under a pole's
-base; its caves' and base's floors have no ends, tiles 62, 63, 93 and 94
-being newer than they.
+a crate has no edge there. Every group picks as the sample game's levels
+are made, ends and all, but that its builder puts dirt under a pole's
+base.
+
+### Backdrop pictures
+
+Four pictures for backdrop layers ([lvl.md](../formats/lvl.md#backdrops)),
+drawn by the same code and written by the sample game into its folder,
+there to be changed or used in a game of one's own. Each is clear where
+it shows nothing, so that the sky and the layers behind it show through:
+
+| File | Size | What |
+|---|---|---|
+| `mountains.png` | 320 x 112 | A range of grey peaks with snow on their tops, lit from the left, joining at its sides to repeat across |
+| `hills.png` | 320 x 64 | Rounded green hills, a lighter rim and flecks on them, joining at its sides |
+| `clouds.png` | 256 x 96 | White clouds, flattened below, with light cyan undersides, none crossing its top or bottom, joining at its sides, to repeat both ways |
+| `planet.png` | 64 x 64 | A planet of blue seas and green land, white at its poles, its night side dithered dark, for a sky of stars |
 
 ### The sprites
 
@@ -108,7 +121,7 @@ in place of 9.7, and the editor's whole screen in 2.4 ms in place of 18
 
 ## In Reluva
 
-`builtinTiles()` and `builtinSprites()` (`src/engines/platformer/render/art.cpp`)
+`builtinTiles()`, `builtinSprites()` and `backdropArt()` (`src/engines/platformer/render/art.cpp`)
 draw them; `Art` (`src/engines/platformer/render/view.cpp`) puts a game's
 own over them. `reluva-tool platformer export-art` writes them out as
 PNG files and their .ini files, to start a game's own art from.
@@ -128,5 +141,6 @@ PNG files and their .ini files, to start a game's own art from.
   in is drawn, and a beam longer than the view. The engine test's
   screens didn't change when drawing went by the view.
   `platformer.unit.autotile` checks the engine's groups against every
-  grass, pole and lava tile of the sample's levels; the new ends were
-  looked at painted in the editor.
+  tile of the sample's levels that's a group's; the new ends were
+  looked at painted in the editor. The backdrop pictures were looked at
+  in the sample's levels and story.

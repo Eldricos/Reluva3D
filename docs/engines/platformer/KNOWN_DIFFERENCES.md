@@ -66,6 +66,11 @@ Not applicable: there is no original.
   see-through colours but clear, nor more tiles added to `tiles.png`:
   those are for another program
   ([editor.md](systems/editor.md#the-pixels-panel)).
+- **The game's texts are typed, not word-processed.** The editor's box
+  for `story.txt`, `ending.txt` and `readme.txt` has no selecting,
+  copying, pasting or finding, and runs a long line on at 74 characters,
+  not at a word; the preview under it wraps as the game does
+  ([editor.md](systems/editor.md#the-games-texts)).
 - **Tile groups pick by the group alone.** A rule asks whether each
   neighbour is the group's or not, never which tile it is: the sample's
   levels have dirt under a pole's base where its grass group puts grass

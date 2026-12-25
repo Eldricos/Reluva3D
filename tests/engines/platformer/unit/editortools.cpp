@@ -8,9 +8,11 @@
 
 #include "audio/mixer.h"
 #include "common/stream.h"
+#include "common/text.h"
 #include "engines/platformer/editor/editor.h"
 #include "engines/platformer/editor/reach.h"
 #include "engines/platformer/editor/text_edit.h"
+#include "engines/platformer/formats/story.h"
 #include "engines/platformer/formats/text_file.h"
 #include "engines/platformer/frontend/game.h"
 #include "engines/platformer/game/objects.h"
@@ -400,6 +402,28 @@ void testTextEdit(const std::filesystem::path &) {
     TextEdit most(std::string(kMaxTyped - 1, 'a'), true);
     most.insert("bcd");
     CHECK(most.text().size() == kMaxTyped && most.text().back() == 'b');
+    TextEdit bigger(std::string(kMaxTyped + 10, 'a'), true, kMaxTyped * 2);
+    CHECK(bigger.text().size() == kMaxTyped + 10 && bigger.most() == kMaxTyped * 2);
+    TextEdit cut("abcdef", false, 4);
+    CHECK(cut.text() == "abcd");
+
+    // A character of several bytes, as a file may have it, is stepped over and deleted whole.
+    TextEdit utf("a\xc3\xa9"
+                 "b\xe2\x80\x94",
+                 true);
+    utf.left();
+    CHECK(utf.cursor() == 4);
+    utf.left();
+    utf.left();
+    CHECK(utf.cursor() == 1);
+    utf.erase();
+    CHECK(utf.text() == "ab\xe2\x80\x94" && utf.cursor() == 1);
+    utf.end();
+    utf.backspace();
+    CHECK(utf.text() == "ab");
+    TextEdit at("\xc3\xa9\xc3\xa9\n", true);
+    at.moveTo(10, 0, 1);
+    CHECK(at.cursor() == 0);
 }
 
 // A sign's message typed in the box: line breaks kept, a long text whole, saved and read back the same.
@@ -630,6 +654,119 @@ void testArtPanel(const std::filesystem::path &tmp) {
     CHECK(ed.sounds().playing().empty());
 }
 
+// The Texts panel: T opens it on story.txt; what's typed goes into the text, not the level, with its own undo, and
+// the game's screen under it follows the page the cursor is on. Ctrl+S saves it with the level, leaving asks
+// first, Check reads it as typed, and a problem of it is shown at its line. A file over the most is left alone.
+void testTextsPanel(const std::filesystem::path &tmp) {
+    CHECK(!writeNewGame(tmp / "game", "Texts", false));
+    const std::filesystem::path game = tmp / "game";
+    std::string story;
+    CHECK(readText(game / "story.txt", story));
+    Editing e(tmp, true);
+    Editor &ed = e.ed();
+    const Level before = e.level();
+    CHECK(ed.step());
+    e.sys.key('t');
+    CHECK(ed.step());
+    CHECK(ed.editingTexts() && ed.textShown() == Editor::GameText::kStory);
+    CHECK(ed.gameText(Editor::GameText::kStory).text() == story && !ed.dirty());
+    CHECK(ed.gameText(Editor::GameText::kStory).cursor() == 0 && ed.previewPage() == 0);
+    const std::vector<uint8_t> firstPage = ed.textPreview().pixels;
+
+    // Keys that are the level's elsewhere type, here, at the text's end.
+    e.sys.key(key::kEnd, keymod::kCtrl);
+    e.sys.key('d');
+    e.sys.type("[page]");
+    e.sys.key(key::kReturn);
+    e.sys.type("The seeds wait.");
+    CHECK(ed.step());
+    const std::string typed = story + "[page]\nThe seeds wait.";
+    CHECK(ed.gameText(Editor::GameText::kStory).text() == typed);
+    CHECK(ed.textDirty(Editor::GameText::kStory) && ed.dirty() && !ed.textDirty(Editor::GameText::kEnding));
+    CHECK(e.level() == before && ed.tool() == Editor::Tool::kDraw);
+    const int pages = int(parseStory(typed).size());
+    CHECK(pages >= 2 && ed.previewPage() == pages - 1);
+    CHECK(ed.textPreview().pixels != firstPage);
+    CHECK(ed.textPreview().w == kScreenW && ed.textPreview().h == kScreenH);
+    const std::vector<uint8_t> lastPage = ed.textPreview().pixels;
+    // Back at the start, the first page again, now one of two.
+    e.sys.key(key::kHome, keymod::kCtrl);
+    CHECK(ed.step());
+    CHECK(ed.previewPage() == 0 && ed.textPreview().pixels != lastPage && ed.textPreview().pixels != firstPage);
+
+    // Undo takes the typing back a run at a time, and redo puts it back.
+    e.sys.key('z', keymod::kCtrl);
+    CHECK(ed.step());
+    CHECK(ed.gameText(Editor::GameText::kStory).text() == story + "[page]\n");
+    e.sys.key('z', keymod::kCtrl);
+    e.sys.key('z', keymod::kCtrl);
+    CHECK(ed.step());
+    CHECK(ed.gameText(Editor::GameText::kStory).text() == story && !ed.dirty());
+    e.sys.key('y', keymod::kCtrl);
+    e.sys.key('y', keymod::kCtrl);
+    e.sys.key('y', keymod::kCtrl);
+    CHECK(ed.step());
+    CHECK(ed.gameText(Editor::GameText::kStory).text() == typed);
+
+    // A picture the game hasn't: the panel says so, and so does Check, before it's saved; Check's problem goes to
+    // its line.
+    e.sys.key(key::kEnd, keymod::kCtrl);
+    e.sys.key(key::kReturn);
+    e.sys.type("[picture gone.png left]");
+    CHECK(ed.step());
+    const int pictureLine = int(std::count(typed.begin(), typed.end(), '\n')) + 2;
+    const std::string said = text::format("line %d: the picture gone.png isn't in the game's folder", pictureLine);
+    CHECK((ed.textProblems() == std::vector<std::string>{said}));
+    e.sys.key(key::kEscape);
+    CHECK(ed.step());
+    CHECK(!ed.editingTexts());
+    e.sys.key('a'); // the level's own key again
+    CHECK(ed.step());
+    e.sys.click(509, kToolbarY);
+    CHECK(ed.step());
+    CHECK(ed.problems().size() == 1 && ed.problems().front().text == "story.txt: " + said);
+    e.sys.key(key::kHome, keymod::kCtrl);
+    e.sys.click(kPanelRowX, 45);
+    CHECK(ed.step());
+    CHECK(ed.editingTexts() && ed.status() == "story.txt: " + said);
+    int line = 0;
+    int column = 0;
+    ed.gameText(Editor::GameText::kStory).cursorAt(int(Editor::kMaxGameText) + 1, line, column);
+    CHECK(line == pictureLine - 1 && column == 0);
+
+    // Saved with the level: the story is written, the ending isn't touched.
+    std::string ending;
+    CHECK(readText(game / "ending.txt", ending));
+    e.sys.key('s', keymod::kCtrl);
+    CHECK(ed.step());
+    std::string saved;
+    CHECK(readText(game / "story.txt", saved));
+    CHECK(saved == typed + "\n[picture gone.png left]" && !ed.dirty());
+    std::string endingAfter;
+    CHECK(readText(game / "ending.txt", endingAfter) && endingAfter == ending);
+
+    // Changes not saved are asked about on leaving.
+    CHECK(ed.editText(Editor::GameText::kReadme));
+    e.sys.type("More.");
+    e.sys.key(key::kEscape);
+    e.sys.key(key::kEscape);
+    CHECK(ed.step());
+    CHECK(ed.textDirty(Editor::GameText::kReadme) && ed.question() == "Save the changes before leaving the editor?");
+    CHECK(ed.answer("Save"));
+    std::string readme;
+    CHECK(readText(game / "readme.txt", readme) && readme.starts_with("More.") && !ed.dirty());
+
+    // A file with \r\n is typed with \n alone, and isn't changed until it is; one over the most isn't offered.
+    CHECK(!writeText(game / "ending.txt", "One.\r\nTwo.\r\n"));
+    CHECK(writeFile(game / "story.txt", std::vector<uint8_t>(Editor::kMaxGameText + 1, 'a')));
+    Editing again(tmp, true);
+    CHECK(again.ed().gameText(Editor::GameText::kEnding).text() == "One.\nTwo.\n" && !again.ed().dirty());
+    CHECK(!again.ed().editText(Editor::GameText::kStory) && !again.ed().editingTexts());
+    CHECK(again.ed().status().find("story.txt is over 1 MB") == 0);
+    CHECK(again.ed().save());
+    CHECK(std::filesystem::file_size(game / "story.txt") == Editor::kMaxGameText + 1);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -648,5 +785,6 @@ static const reluva::test::Suite
                {"message pages", [](const std::filesystem::path &tmp) { testMessagePages(tmp); }},
                {"media check", [](const std::filesystem::path &tmp) { testMediaCheck(tmp); }},
                {"art panel", [](const std::filesystem::path &tmp) { testArtPanel(tmp); }},
+               {"texts panel", [](const std::filesystem::path &tmp) { testTextsPanel(tmp); }},
                {"music kinds", [](const std::filesystem::path &tmp) { testMusicKinds(tmp); }},
            });

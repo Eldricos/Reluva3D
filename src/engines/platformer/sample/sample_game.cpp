@@ -5,9 +5,11 @@
 
 #include "common/fs.h"
 #include "common/stream.h"
+#include "engines/platformer/formats/demo.h"
 #include "engines/platformer/formats/text_file.h"
 #include "engines/platformer/render/art.h"
 #include "engines/platformer/sample/music.h"
+#include "image/image.h"
 
 #include <system_error>
 
@@ -24,8 +26,12 @@ uint32_t hash(int x, int y, int seed) {
 
 // A level drawn in letters first, then made into the theme's tiles:
 // '#' ground, 'M' moon rock, '=' a ledge, '/' and '\' slopes, '|' a pole,
-// '^' spikes, '~' lava, 'I' ice, 'b' a bridge, 'R' 'B' 'G' 'Y' 'P' doors,
-// 'X' a crate, 'W' a wall of the theme's own.
+// '^' spikes, '~' lava, 'w' water, 'I' ice, 'b' a bridge, 'R' 'B' 'G' 'Y'
+// 'P' doors, 'X' a crate, 'W' a wall of the theme's own, 'K' cracked rock
+// to break, 'H' ground that's hidden, not solid, for a secret, '<' and '>'
+// conveyors, 'S' a spring. The grounds, poles, lava and water are given
+// the pieces the engine's tile groups give them (art.md#the-tiles), so
+// that the levels are as the editor paints them.
 class Builder {
 public:
     Builder(int w, int h, Theme theme) : _w(w), _h(h), _theme(theme), _cells(size_t(w) * size_t(h), ' ') {
@@ -64,6 +70,14 @@ public:
     void pole(int x, int y0, int y1) { block(x, y0, x, y1, '|'); }
     void spikes(int x0, int x1, int y) { block(x0, y, x1, y, '^'); }
     void lava(int x0, int x1, int y) { block(x0, y, x1, y, '~'); }
+    void water(int x0, int y0, int x1, int y1) { block(x0, y0, x1, y1, 'w'); }
+    void conveyor(int x0, int x1, int y, bool right) { block(x0, y, x1, y, right ? '>' : '<'); }
+    void spring(int x, int y) { set(x, y, 'S'); }
+    // A secret area over hidden ground: the object, its area the tiles' own.
+    void secret(int x0, int y0, int x1, int y1) {
+        block(x0, y0, x1, y1, 'H');
+        object("secret", x0, y0, {}, x1 - x0 + 1, y1 - y0 + 1);
+    }
 
     void object(const std::string &type, int x, int y, std::map<std::string, std::string> props = {}, int w = 1,
                 int h = 1) {
@@ -99,6 +113,11 @@ public:
         object("arrow", ex, ey, {{"dir", back}});
     }
 
+    void backdrop(BackdropArt art, int speed, int vspeed, bool bottom, int y, BackdropRepeat repeat) {
+        _level.backdrops.push_back({backdropArtFile(art), speed, vspeed, bottom, y, repeat});
+    }
+    void par(int seconds) { _level.par = seconds; }
+
     Level finish(const std::string &name, Color sky, const std::string &music) {
         _level.name = name;
         _level.sky = sky;
@@ -120,8 +139,22 @@ public:
     }
 
 private:
+    // What the tile groups count as ground beside ground: every ground, and what's solid all round but for
+    // conveyors and springs.
     bool solid(char c) const {
-        return c == '#' || c == 'M' || c == 'W' || c == 'X' || c == 'I' || c == '/' || c == '\\';
+        return c == '#' || c == 'M' || c == 'W' || c == 'X' || c == 'I' || c == '/' || c == '\\' || c == 'K' ||
+               c == 'H';
+    }
+    // A ground's piece by its group's rules: its top where the place above isn't ground, its ends where the
+    // sides aren't either.
+    uint16_t groundPiece(int x, int y, bool open, uint16_t top, uint16_t left, uint16_t right, uint16_t inside) const {
+        if (!open)
+            return inside;
+        if (!solid(at(x - 1, y)) && left)
+            return left;
+        if (!solid(at(x + 1, y)) && right)
+            return right;
+        return top;
     }
     bool isInside(int x, int y) const { return x >= _inX0 && x <= _inX1 && y >= _inY0 && y <= _inY1; }
 
@@ -130,25 +163,36 @@ private:
         const bool open = !solid(at(x, y - 1)) && at(x, y - 1) != '|';
         switch (c) {
         case '#':
+        case 'W':
             switch (_theme) {
             case Theme::kCaves:
-                return open ? tile::kCaveFloor : tile::kCaveRock;
+                return groundPiece(x, y, open, tile::kCaveFloor, tile::kCaveFloorLeft, tile::kCaveFloorRight,
+                                   tile::kCaveRock);
             case Theme::kBase:
-                return open ? tile::kBaseFloor : tile::kBaseBlock;
+                return groundPiece(x, y, open, tile::kBaseFloor, tile::kBaseFloorLeft, tile::kBaseFloorRight,
+                                   tile::kBaseBlock);
             default:
-                if (open) {
-                    if (!solid(at(x - 1, y)))
-                        return tile::kGrassLeft;
-                    if (!solid(at(x + 1, y)))
-                        return tile::kGrassRight;
-                    return tile::kGrass;
-                }
-                return hash(x, y, 1) % 5 == 0 ? tile::kDirtStones : tile::kDirt;
+                if (c == 'W')
+                    return tile::kStone;
+                if (open && !solid(at(x - 1, y)) && !solid(at(x + 1, y)))
+                    return tile::kGrassBoth;
+                return groundPiece(x, y, open, tile::kGrass, tile::kGrassLeft, tile::kGrassRight,
+                                   hash(x, y, 1) % 5 == 0 ? tile::kDirtStones : tile::kDirt);
             }
         case 'M':
             return open ? tile::kMoonSurface : tile::kMoonRock;
-        case 'W':
-            return _theme == Theme::kCaves ? tile::kCaveRock : _theme == Theme::kBase ? tile::kBaseBlock : tile::kStone;
+        case 'K':
+            return _theme == Theme::kBase ? tile::kCrackedBrick : tile::kCrackedRock;
+        case 'H':
+            return _theme == Theme::kMeadow ? tile::kSecretDirt : tile::kSecretStone;
+        case 'w':
+            return at(x, y - 1) == 'w' ? tile::kWaterDeep : tile::kWater;
+        case '<':
+            return tile::kConveyorLeft;
+        case '>':
+            return tile::kConveyorRight;
+        case 'S':
+            return tile::kSpring;
         case 'X':
             return tile::kCrate;
         case '=':
@@ -164,7 +208,7 @@ private:
         case '|':
             if (at(x, y - 1) != '|')
                 return tile::kPoleTop;
-            return solid(at(x, y + 1)) ? tile::kPoleBase : tile::kPole;
+            return at(x, y + 1) != '|' ? tile::kPoleBase : tile::kPole;
         case '^':
             return tile::kSpikes;
         case '~':
@@ -193,7 +237,8 @@ private:
         const uint32_t h = hash(x, y, 7);
         switch (_theme) {
         case Theme::kCaves:
-            if (c == '|' || c == ' ' || c == '=' || c == 'b' || c == '~' || c == '^') {
+            if (c == '|' || c == ' ' || c == '=' || c == 'b' || c == '~' || c == '^' || c == 'w' || c == 'H' ||
+                c == 'S') {
                 if (c == ' ' && solid(at(x, y + 1)) && h % 9 == 0)
                     return tile::kMushroom;
                 if (c == ' ' && (solid(at(x - 1, y)) || solid(at(x + 1, y))) && h % 13 == 0)
@@ -259,17 +304,32 @@ private:
 
 Level meadow() {
     Builder b(120, 28, Theme::kMeadow);
+    b.backdrop(BackdropArt::kClouds, 10, 5, false, 8, BackdropRepeat::kAcross);
+    b.backdrop(BackdropArt::kMountains, 15, 10, true, -64, BackdropRepeat::kAcross);
+    b.backdrop(BackdropArt::kHills, 35, 25, true, -72, BackdropRepeat::kAcross);
+    b.par(75);
     b.ground(0, 33, 23);
     b.object("start", 3, 22);
-    b.object("sign", 6, 22, {{"text", "Welcome to Skyseed Valley! Find a sky seed in each land, and the exit door."}});
-    b.items("points", 9, 13, 21, 2);
-    // A hill, a walker on it, drops above.
+    b.object("sign", 6, 22,
+             {{"text", "Welcome to Skyseed Valley! Walk with the arrow keys and jump with Ctrl. Find the sky seed, "
+                       "then the exit door."}});
+    b.items("points", 9, 11, 21, 2);
+    b.object("sign", 12, 22,
+             {{"text", "Alt bounces on the pogo stick, higher with Ctrl held. Come down on the beetle on the "
+                       "hill, and it's stunned."}});
+    // A hill, a beetle on it to bounce on, drops above.
     b.slopeUp(14, 22, 3);
     b.ground(17, 24, 20);
     b.slopeDown(25, 20, 3);
-    b.object("walker", 20, 19);
+    b.object("walker", 20, 19, {{"stomp", "on"}});
     b.ledge(18, 22, 16);
     b.items("drop", 18, 22, 15);
+    // A pit under cracked rock, broken by the pogo stick landing on it or by a shot.
+    b.object("sign", 28, 22,
+             {{"text", "Cracked rock breaks: land on it with the pogo stick, or shoot it with Space."}});
+    b.block(30, 23, 31, 23, 'K');
+    b.carve(30, 24, 31, 25);
+    b.items("points", 30, 31, 25, 1, {{"value", "500"}});
     // A pit of spikes, a plank to cross it by.
     b.ground(34, 41, 26);
     b.spikes(34, 41, 25);
@@ -277,31 +337,35 @@ Level meadow() {
     b.object("points", 37, 19, {{"value", "200"}});
     b.ground(42, 60, 23);
     b.tall("checkpoint", 44, 22);
-    b.object("hopper", 48, 22);
+    b.object("hopper", 57, 22);
     // A pole up to two ledges.
     b.pole(52, 10, 22);
     b.ledge(53, 58, 13);
     b.items("points", 55, 57, 12, 2, {{"value", "500"}});
-    b.object("ammo", 54, 12);
+    b.object("ammo", 56, 12);
     b.ledge(46, 50, 9);
     b.object("life", 48, 8);
     // Ledges in a stair to the red key.
     b.ground(61, 81, 23);
-    b.ledge(62, 65, 20);
-    b.ledge(66, 69, 17);
-    b.ledge(62, 65, 14);
-    b.ledge(66, 69, 11);
+    b.ledge(62, 66, 20);
+    b.ledge(65, 69, 17);
+    b.ledge(61, 65, 14);
+    b.ledge(65, 69, 11);
     b.object("key", 68, 10, {{"color", "red"}});
-    b.items("drop", 62, 65, 13);
+    b.items("drop", 61, 64, 13);
     b.object("flyer", 74, 15);
     b.object("sign", 78, 22, {{"text", "Too high to jump? Hold on to a ledge's edge as you fall, and climb up."}});
     b.block(82, 0, 82, 19, 'W');
     b.door(82, 20, 22, "red", "");
     b.ground(82, 119, 23);
-    // A wall to climb by its ledge, or to bounce over on the pogo stick.
+    // A wall to climb by its ledge, or to bounce over on the pogo stick; a room hidden in it, behind ground that
+    // isn't there.
     b.block(92, 19, 97, 22);
     b.object("points", 94, 18, {{"value", "1000"}});
-    b.object("hopper", 102, 22, {{"skill", "normal"}});
+    b.secret(92, 21, 96, 22);
+    b.object("points", 94, 22, {{"value", "2000"}});
+    b.object("life", 96, 22);
+    b.object("walker", 112, 22, {{"skill", "normal"}});
     b.object("walker", 88, 22, {{"skill", "hard"}});
     b.ledge(104, 105, 20);
     b.ledge(107, 109, 17);
@@ -313,7 +377,7 @@ Level meadow() {
 Level caves() {
     Builder b(100, 40, Theme::kCaves);
     b.block(0, 0, 99, 39);
-    // The first cave: a dropper on its ceiling, lava and the bridge that a switch puts over it.
+    // The first cave: a dropper on its ceiling, lava, and the bridge that a switch across it puts over it, shot.
     b.carve(2, 26, 30, 33);
     b.object("start", 4, 33);
     b.items("points", 8, 12, 32, 2, {{"value", "200"}});
@@ -321,56 +385,74 @@ Level caves() {
     b.carve(18, 34, 25, 34);
     b.lava(18, 25, 35);
     b.bridge(18, 25, 34, "bridge1", false);
-    b.object("switch", 15, 33, {{"target", "bridge1"}});
-    b.object("sign", 11, 33, {{"text", "Press up at a switch to work it."}});
-    // The second: ledges up to a pole.
+    b.object("switch", 28, 33, {{"target", "bridge1"}, {"by", "shot"}});
+    b.object("sign", 11, 33,
+             {{"text", "The switch across the lava takes a shot, not a press: face it and fire with Space."}});
+    // The second: a conveyor against the way on, a step, and a spring up to a pole.
     b.carve(26, 20, 50, 33);
-    b.tall("checkpoint", 28, 33);
-    b.ledge(30, 34, 29);
-    b.ledge(36, 40, 25);
-    b.ledge(42, 46, 21);
-    b.items("drop", 30, 34, 28);
-    b.object("flyer", 38, 23);
-    b.block(44, 30, 50, 33);
-    b.object("points", 47, 29, {{"value", "1000"}});
-    b.carve(27, 13, 27, 19);
-    b.pole(27, 6, 33);
-    // Above: the blue key, and the door it opens.
+    b.tall("checkpoint", 30, 33);
+    b.object("sign", 31, 33,
+             {{"text", "Conveyors carry what stands on them. A spring throws you up, higher with jump held: up to "
+                       "the pole, then press up to hold on."}});
+    b.conveyor(32, 43, 34, false);
+    b.ledge(34, 37, 31);
+    b.items("drop", 34, 37, 30);
+    b.ledge(38, 41, 28);
+    b.object("flyer", 38, 24);
+    b.block(44, 31, 50, 33);
+    b.object("points", 45, 30, {{"value", "1000"}});
+    b.spring(47, 31);
+    b.ledge(44, 46, 25);
+    b.object("life", 45, 24);
+    b.carve(50, 13, 50, 19);
+    b.pole(50, 6, 30);
+    // Above: the blue key, and the door it opens; under cracked rock, a second way out.
     b.carve(10, 4, 60, 12);
     b.object("key", 12, 12, {{"color", "blue"}});
-    b.object("hopper", 40, 12);
-    b.object("dropper", 50, 4, {{"skill", "normal"}});
+    b.block(15, 13, 16, 13, 'K');
+    b.items("drop", 15, 16, 12);
+    b.carve(12, 14, 19, 16);
+    b.items("points", 16, 19, 16, 1, {{"value", "500"}});
+    b.object("exit", 13, 15, {{"mark", "crystal-way"}, {"arrive", "grotto"}}, 1, 2);
+    b.object("hopper", 40, 12, {{"stomp", "on"}});
+    b.object("dropper", 30, 4, {{"skill", "normal"}});
     b.items("points", 30, 38, 11, 2);
     b.carve(60, 10, 62, 12);
     b.door(61, 10, 12, "blue", "");
-    // The last: down by ledges over a lake of lava to the exit.
+    // The last: down by ledges, then a bridge a switch puts there for a while, over the lava into a pool.
     b.carve(63, 4, 97, 34);
     b.ledge(63, 70, 13);
+    b.tall("checkpoint", 64, 13);
     b.ledge(73, 78, 17);
     b.ledge(66, 71, 21);
-    b.ledge(75, 80, 25);
-    b.ledge(84, 89, 29);
-    b.lava(63, 82, 34);
+    b.ledge(72, 77, 25);
     b.object("goal", 68, 20);
-    b.object("flyer", 80, 15);
-    b.object("life", 76, 24);
-    b.object("ammo", 86, 28);
+    b.object("walker", 70, 20);
+    b.object("life", 74, 24);
+    b.object("switch", 76, 24, {{"target", "bridge2"}, {"ticks", "300"}});
+    b.object("sign", 73, 24, {{"text", "This switch's bridge stays five seconds: hear it tick, and be quick."}});
+    b.bridge(79, 88, 29, "bridge2", false);
+    b.lava(63, 85, 34);
+    b.block(86, 30, 86, 34);
+    b.water(87, 31, 92, 34);
+    b.object("ammo", 90, 34);
     b.tall("exit", 95, 34);
     return b.finish("Crystal Caves", {0, 0, 0}, "caves.mid");
 }
 
 Level base() {
-    Builder b(100, 26, Theme::kBase);
-    b.inside(20, 2, 99, 22);
+    Builder b(110, 26, Theme::kBase);
+    b.backdrop(BackdropArt::kPlanet, 5, 5, false, 24, BackdropRepeat::kNone);
+    b.inside(20, 2, 109, 22);
     b.ground(0, 19, 22, 'M');
     b.object("start", 2, 21);
     b.object("charger", 14, 21);
     b.items("points", 6, 10, 20, 2, {{"value", "200"}});
     // The base: walls, a roof, and a way in.
-    b.block(20, 2, 99, 2, 'W');
-    b.block(20, 3, 20, 18, 'W');
-    b.block(99, 3, 99, 21, 'W');
-    b.ground(20, 99, 22);
+    b.block(20, 2, 109, 2, 'W');
+    b.block(20, 3, 20, 15, 'W');
+    b.block(109, 3, 109, 21, 'W');
+    b.ground(20, 109, 22);
     b.object("guard", 30, 21);
     b.ledge(24, 28, 19);
     b.ledge(31, 35, 16);
@@ -382,29 +464,42 @@ Level base() {
     b.object("zapper", 40, 15, {{"id", "zap1"}, {"on_ticks", "50"}, {"off_ticks", "70"}}, 1, 7);
     b.object("zapper", 43, 15, {{"id", "zap2"}, {"on_ticks", "50"}, {"off_ticks", "70"}, {"delay", "60"}}, 1, 7);
     b.object("zapper", 46, 15, {{"id", "zap3"}, {"on_ticks", "1"}, {"off_ticks", "0"}}, 1, 7);
-    // A platform over spikes.
+    // A platform over spikes, still until a floor plate starts it, and on for a while after.
+    b.object("plate", 48, 21, {{"target", "lift1"}, {"ticks", "600"}});
+    b.object("sign", 47, 21,
+             {{"text", "A floor plate works while it's stood on. This one starts the platform, and keeps it going ten "
+                       "seconds after."}});
     b.spikes(50, 60, 21);
-    b.platform(49, 20, "right", 59, 20, "left");
-    b.items("points", 52, 58, 17, 3, {{"value", "500"}});
+    b.object("platform", 49, 20, {{"id", "lift1"}, {"on", "off"}, {"dir", "right"}}, 2, 1);
+    b.object("arrow", 49, 20, {{"dir", "right"}});
+    b.object("arrow", 59, 20, {{"dir", "left"}});
+    b.items("points", 52, 58, 18, 3, {{"value", "500"}});
     // The green gem's holder opens the door; darts fall between them.
+    b.object("ammo", 63, 21, {{"amount", "10"}});
     b.object("holder", 66, 21, {{"color", "green"}, {"target", "door1"}});
     b.object("shooter", 70, 3, {{"dir", "down"}, {"interval", "90"}});
     b.door(74, 19, 21, "none", "door1");
     b.block(74, 3, 74, 18, 'W');
+    // A guarded hall: a big beetle with its health shown, and a walker, both to beat before the door on opens.
+    b.object("sign", 76, 21, {{"text", "Beat both of them, and the door to the exit opens."}});
+    b.object("ammo", 77, 21, {{"amount", "5"}});
+    b.object("walker", 94, 21, {{"shots", "8"}, {"points", "5000"}, {"boss", "on"}, {"target", "door2"}});
+    b.object("walker", 88, 21, {{"target", "door2"}});
     // A pole up to the sky seed.
-    b.object("charger", 78, 21, {{"dir", "right"}});
     b.pole(80, 6, 21);
     b.ledge(81, 90, 8);
     b.object("goal", 86, 7);
     b.object("points", 88, 7, {{"value", "5000"}});
-    b.object("dropper", 84, 3);
-    b.object("ammo", 92, 21);
-    b.tall("exit", 97, 21);
+    b.door(102, 19, 21, "none", "door2");
+    b.block(102, 3, 102, 18, 'W');
+    b.tall("exit", 106, 21);
     return b.finish("Moon Base", {0, 0, 0}, "caves.mid");
 }
 
 Level clouds() {
     Builder b(120, 36, Theme::kClouds);
+    b.backdrop(BackdropArt::kClouds, 20, 20, false, 0, BackdropRepeat::kBoth);
+    b.backdrop(BackdropArt::kClouds, 60, 40, false, 48, BackdropRepeat::kBoth);
     b.block(0, 30, 10, 31);
     b.object("start", 2, 29);
     b.object("sign", 5, 29, {{"text", "Don't look down! Falling platforms sink while stood on."}});
@@ -414,15 +509,18 @@ Level clouds() {
     b.ledge(25, 28, 27);
     b.object("fallplat", 31, 26, {}, 2, 1);
     b.object("fallplat", 35, 24, {}, 2, 1);
-    // An island of ice.
+    // An island of ice, and a spring on it up to a high cloud.
     b.block(39, 24, 48, 24, 'I');
     b.block(39, 25, 48, 25);
+    b.spring(40, 24);
+    b.ledge(38, 42, 17);
+    b.object("life", 40, 16);
     b.object("walker", 44, 23);
-    b.items("points", 41, 47, 22, 3, {{"value", "500"}});
+    b.items("points", 42, 47, 22, 3, {{"value", "500"}});
     b.platform(50, 24, "right", 60, 24, "left");
     b.block(63, 22, 72, 23);
     b.tall("checkpoint", 65, 21);
-    b.object("hopper", 70, 21);
+    b.object("walker", 70, 21, {{"stomp", "on"}});
     // A lift up to the high clouds.
     b.platform(74, 22, "up", 74, 10, "down", 10);
     b.ledge(77, 81, 11);
@@ -440,6 +538,40 @@ Level clouds() {
     b.object("charger", 103, 22, {{"skill", "normal"}});
     b.tall("exit", 110, 22);
     return b.finish("Cloud Tops", {85, 85, 255}, "meadow.mid");
+}
+
+// A grotto behind the caves' second way out: a level to play again for points, against a par.
+Level grotto() {
+    Builder b(64, 20, Theme::kCaves);
+    b.par(30);
+    b.block(0, 0, 63, 19);
+    b.carve(1, 3, 62, 16);
+    b.object("start", 3, 16);
+    b.object("sign", 6, 16,
+             {{"text", "A hidden grotto! Be quick, and leave nothing: at the exit, each second under its par is "
+                       "worth points, and so is leaving no item behind. It can be played again."}});
+    b.items("points", 9, 13, 16, 2, {{"value", "200"}});
+    b.ledge(10, 14, 14);
+    b.items("drop", 10, 14, 13);
+    b.carve(15, 17, 17, 17);
+    b.lava(15, 17, 18);
+    b.ledge(18, 22, 11);
+    b.items("points", 18, 22, 10, 2, {{"value", "500"}});
+    b.ledge(26, 30, 14);
+    b.items("drop", 26, 30, 13);
+    b.carve(31, 17, 33, 17);
+    b.lava(31, 33, 18);
+    b.ledge(34, 38, 11);
+    b.object("key", 36, 10, {{"color", "yellow"}});
+    b.ledge(42, 46, 14);
+    b.items("points", 42, 46, 13, 2, {{"value", "1000"}});
+    b.object("walker", 40, 16, {{"stomp", "on"}});
+    b.door(50, 14, 16, "yellow", "");
+    b.block(50, 3, 50, 13);
+    b.items("points", 52, 56, 16, 2, {{"value", "2000"}});
+    b.object("life", 57, 16);
+    b.tall("exit", 60, 16);
+    return b.finish("Crystal Grotto", {0, 0, 0}, "caves.mid");
 }
 
 // The world map, from above: its own letters, '.' grass, ':' a path, '~'
@@ -469,10 +601,13 @@ Level worldMap() {
             if (at(x1, y) == '.')
                 set(x1, y, ':');
     };
+    // Rivers: down the middle, across the east, and across the north-west corner, each crossed by a gated bridge.
     rect(22, 0, 23, h - 1, '~');
     rect(24, 12, w - 1, 13, '~');
+    rect(1, 6, 21, 7, '~');
     rect(22, 26, 23, 26, 'X');
     rect(36, 12, 37, 13, 'X');
+    rect(12, 6, 12, 7, 'X');
     rect(39, 22, 43, 25, 'H');
     path(6, 28, 12, 28);
     path(12, 28, 12, 24);
@@ -490,6 +625,10 @@ Level worldMap() {
     path(18, 28, 18, 30);
     path(8, 14, 3, 14);
     path(3, 14, 3, 10);
+    path(3, 10, 12, 10);
+    path(12, 10, 12, 8);
+    path(12, 5, 12, 3);
+    path(12, 3, 6, 3);
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
             if (x == 0 || y == 0 || x == w - 1 || y == h - 1) {
@@ -550,13 +689,18 @@ Level worldMap() {
                             int ow = 1,
                             int oh = 1) { level.objects.push_back({type, x, y, ow, oh, std::move(props)}); };
     object("start", 6, 28);
-    object("sign", 7, 29, {{"text", "Four sky seeds were stolen from the valley. Bring them home!"}});
+    object("sign", 7, 29,
+           {{"text", "Four sky seeds were stolen from the valley. Bring them home! The meadow and the caves are "
+                     "open; the bridges open as the lands beyond them are won."}});
     object("entrance", 12, 24, {{"level", "meadow.lvl"}});
     object("entrance", 8, 14, {{"level", "caves.lvl"}});
     object("entrance", 30, 26, {{"level", "base.lvl"}});
     object("entrance", 38, 6, {{"level", "clouds.lvl"}});
-    object("gate", 22, 26, {{"level", "caves.lvl"}}, 2, 1);
+    object("entrance", 6, 3, {{"level", "grotto.lvl"}, {"replay", "yes"}, {"id", "grotto"}});
+    // Moon Base's bridge wants both of the first lands done; the grotto's, the caves' second way out.
+    object("gate", 22, 26, {{"level", "caves.lvl"}, {"needs", "meadow.lvl"}}, 2, 1);
     object("gate", 36, 12, {{"level", "base.lvl"}}, 2, 2);
+    object("gate", 12, 6, {{"needs", "crystal-way"}}, 1, 2);
     object("teleport", 18, 30, {{"id", "tele1"}, {"target", "tele2"}});
     object("teleport", 3, 10, {{"id", "tele2"}, {"target", "tele1"}});
     return level;
@@ -568,36 +712,85 @@ Error writeBytes(const std::filesystem::path &path, const std::vector<uint8_t> &
     return Error::success();
 }
 
-const char *const kStory = "Long ago the people of Skyseed Valley planted four seeds that grew\n"
-                           "into the islands floating over their fields. Last night the seeds were\n"
-                           "taken, and the islands have begun to sink.\n"
-                           "\n"
-                           "Someone has to bring them back: through the meadow, down the crystal\n"
-                           "caves, into the moon base and up to the cloud tops.\n"
-                           "\n"
-                           "Grab your pogo stick. It's going to be a bumpy day.\n";
+const char *const kStory =
+    "Long ago the people of Skyseed Valley planted four seeds, and they grew into the islands that float over its "
+    "fields.\n"
+    "\n"
+    "Last night the four sky seeds were taken, and the islands have begun to sink.\n"
+    "\n"
+    "[picture planet.png left]\n"
+    "Someone has to bring them back: through the meadow and down the crystal caves, into the moon base and up to "
+    "the cloud tops.\n"
+    "\n"
+    "[page]\n"
+    "Grab your pogo stick. It's going to be a bumpy day.\n";
 
 const char *const kEnding = "The four sky seeds are home, and the islands rise again over the valley.\n"
                             "\n"
-                            "Thank you for playing Skyseed Valley, the Platformer engine's sample\n"
-                            "game. Open the level editor from the main menu to change it, or to make\n"
-                            "a game of your own.\n";
+                            "[page]\n"
+                            "Thank you for playing Skyseed Valley, the Platformer engine's sample game. Open the "
+                            "level editor from the main menu to change it, or to make a game of your own.\n";
 
 const char *const kReadme = "Skyseed Valley\n"
                             "==============\n"
                             "\n"
-                            "The sample game of Reluva's Platformer engine: four levels and a world\n"
-                            "map, every tile, sprite, sound and tune of them the engine's own.\n"
+                            "The sample game of Reluva's Platformer engine: five levels and a world\n"
+                            "map, every tile, sprite, picture, sound and tune of them the engine's own.\n"
                             "\n"
                             "Walk with the arrow keys, jump with Ctrl, bounce on the pogo stick with\n"
                             "Alt and shoot with Space. Up at a door, a switch or a sign uses it; on\n"
                             "the map, jump to go into a level. Enter shows the status window and\n"
                             "Escape the menu.\n"
                             "\n"
+                            "How the levels are made\n"
+                            "-----------------------\n"
+                            "\n"
+                            "Open them in the level editor (on the main menu) to see how each part\n"
+                            "is done; F5 tries a level at once. Every ground, pole, lava and water\n"
+                            "is laid as its tile group paints it, ends and all: paint with the\n"
+                            "group (the tile panel's Group Brush) to go on in the same way.\n"
+                            "\n"
+                            "- world.lvl: gates on the bridges. Moon Base's needs both the meadow\n"
+                            "  and the caves done; the grotto's, the caves' second way out (its\n"
+                            "  exit's Marks Done). The grotto's entrance can be played again.\n"
+                            "- meadow.lvl: a beetle to bounce on (Pogo Stuns), cracked rock, the\n"
+                            "  red key and its door, a room hidden in the wall at 92,21 (a Secret\n"
+                            "  Area over hidden dirt), backdrop layers, and a par for a time bonus.\n"
+                            "- caves.lvl: a switch worked by a shot, a conveyor, a spring, a\n"
+                            "  bridge on a timed switch, water, and a second exit under cracked\n"
+                            "  rock at 15,13.\n"
+                            "- base.lvl: zappers, a floor plate that starts a platform, the green\n"
+                            "  gem's holder, and a hall of enemies with a target, one with a\n"
+                            "  health bar, opening the door on.\n"
+                            "- clouds.lvl: falling platforms, ice, a spring, a lift, and two layers\n"
+                            "  of the same clouds at two speeds.\n"
+                            "- grotto.lvl: a par, a bonus for taking every item (game.ini's\n"
+                            "  items_bonus, for every level), the yellow key.\n"
+                            "\n"
                             "Everything here can be changed: game.ini, the levels in levels/, the\n"
-                            "music in music/. The level editor is on the main menu.\n";
+                            "music in music/, the pictures, story.txt and the demo in demos/.\n";
+
+// Bramble Meadow played through at Normal, as a demo file has it: runs of ticks and the controls held. Made by
+// trying the level, it bounces on the beetle, breaks the cracked rock, finds the hidden room and leaves by the door.
+const char *const kMeadowDemo = "[demo]\n"
+                                "level=meadow.lvl\n"
+                                "skill=1\n"
+                                "\n"
+                                "[presses]\n"
+                                "100 R\n1 RP\n240 R\n14 L\n20 J\n140 RJ\n1 P\n30 -\n"
+                                "1 S\n40 R\n70 -\n1 US\n15 -\n1 US\n15 U\n1 US\n"
+                                "40 -\n58 R\n165 U\n6 RJ\n95 R\n30 -\n10 R\n30 RJ\n"
+                                "20 R\n10 -\n20 L\n30 LJ\n15 L\n10 -\n20 R\n30 RJ\n"
+                                "15 R\n10 -\n310 R\n70 L\n1 P\n25 J\n240 RJ\n1 P\n"
+                                "40 -\n30 R\n5 U\n80 -\n";
 
 } // namespace
+
+Demo sampleDemo() {
+    Demo demo;
+    parseDemo(kMeadowDemo, demo);
+    return demo;
+}
 
 Project sampleProject(const std::string &title) {
     Project p;
@@ -608,15 +801,13 @@ Project sampleProject(const std::string &title) {
     p.goalName = "sky seeds";
     p.titleMusic = "title.mid";
     p.mapMusic = "map.mid";
+    p.itemsBonus = 2000;
     return p;
 }
 
 std::vector<std::pair<std::string, Level>> sampleLevels() {
-    return {{"world.lvl", worldMap()},
-            {"meadow.lvl", meadow()},
-            {"caves.lvl", caves()},
-            {"base.lvl", base()},
-            {"clouds.lvl", clouds()}};
+    return {{"world.lvl", worldMap()}, {"meadow.lvl", meadow()}, {"caves.lvl", caves()},
+            {"base.lvl", base()},      {"clouds.lvl", clouds()}, {"grotto.lvl", grotto()}};
 }
 
 Error writeNewGame(const std::filesystem::path &dir, const std::string &title, bool empty) {
@@ -658,6 +849,15 @@ Error writeNewGame(const std::filesystem::path &dir, const std::string &title, b
     for (const auto &[name, text] : {std::pair{"story.txt", kStory}, {"ending.txt", kEnding}, {"readme.txt", kReadme}})
         if (const Error e = writeText(dir / name, text))
             return e;
+    for (const BackdropArt art :
+         {BackdropArt::kMountains, BackdropArt::kHills, BackdropArt::kClouds, BackdropArt::kPlanet})
+        if (const Error e = writeBytes(dir / backdropArtFile(art), image::encodePng(backdropArt(art))))
+            return e;
+    std::filesystem::create_directories(dir / kDemosFolder, ec);
+    if (ec)
+        return Error::fail("can't make the folder " + (dir / kDemosFolder).string());
+    if (const Error e = writeText(dir / kDemosFolder / "meadow.txt", writeDemo(sampleDemo())))
+        return e;
     return Error::success();
 }
 

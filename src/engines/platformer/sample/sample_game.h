@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/types.h"
+#include "engines/platformer/formats/demo.h"
 #include "engines/platformer/formats/level.h"
 #include "engines/platformer/formats/project.h"
 
@@ -22,6 +23,12 @@ Project sampleProject(const std::string &title);
 
 /** Its levels and world map, by file name; the map first. */
 std::vector<std::pair<std::string, Level>> sampleLevels();
+
+/**
+ * Its demo, demos/meadow.txt: Bramble Meadow played through at Normal,
+ * written here as runs of presses, as a demo file has them.
+ */
+Demo sampleDemo();
 
 /**
  * Writes a new game into `dir`, which is made if it isn't there: the

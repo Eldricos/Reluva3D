@@ -192,7 +192,7 @@ a step of its own to undo.
 | Button | Panel |
 |---|---|
 | Level | The level's file, name, kind, width and height (with buttons to add or take away rows and columns at each side), music, sky colour, backdrop, next level and whether it wins the game, a level's par in seconds, its backdrop layers ([below](#backdrop-layers)), and the difficulty to try it at |
-| Game | Game.ini: title, author, first level, lives, extra life, drops for a life, shots, goal count and name, title and map music, whether the main menu has the editor, then a page of settings chosen by its Settings row: the player's numbers (Player); the conveyors', springs' and water's (Tiles), each shown with its unit, speeds in 16ths of a pixel a tick, the rest in ticks; each difficulty's extra lives and shots, enemy speed, shots to stun and dart interval (Easy, Normal, Hard); the level's end's bonuses (Bonuses); and the seconds on the title screen before a demo, Demo After (Title) ([game-ini.md](../formats/game-ini.md)) |
+| Game | Game.ini: title, author, first level, lives, extra life, drops for a life, shots, goal count and name, title and map music, whether the main menu has the editor, then a page of settings chosen by its Settings row: the player's numbers (Player); the conveyors', springs' and water's (Tiles), each shown with its unit, speeds in 16ths of a pixel a tick, the rest in ticks; each difficulty's extra lives and shots, enemy speed, shots to stun and dart interval (Easy, Normal, Hard); the level's end's bonuses (Bonuses); and the seconds on the title screen before a demo, Demo After (Title) ([game-ini.md](../formats/game-ini.md)); at its foot, Story, Ending, Readme (T) opens the game's texts ([below](#the-games-texts)) |
 | Open | The game's levels, to open (Ctrl+O), and New Level, New Map, Save As; Rename, Duplicate and Delete for the level right-clicked, or the one open ([below](#renaming-duplicating-and-deleting-levels)) |
 | Check | What's wrong with the game: each level, the level open as it is, game.ini as it is, the art and sounds, and the files whose names the game can't use ([objects.md](objects.md#checking-a-game)) |
 | Help | The keys (F1) |
@@ -400,6 +400,44 @@ or Don't Save); the level is saved either way. Leaving with pictures not
 saved asks, as with any change. Esc, Done, or a panel's, layer's or
 tool's button on the toolbar goes back to the level.
 
+### The game's texts
+
+T, or Story, Ending, Readme at the Game panel's foot, puts the game's
+`story.txt`, `ending.txt` and `readme.txt` in place of the level, one at
+a time, chosen by the buttons at the panel's top (a `*` on one changed
+and not saved). The text is typed in a box 74 characters wide, lines
+longer than that run on below; the arrows, Home, End, PgUp and PgDn, and
+Ctrl+Home and Ctrl+End move the cursor, as a click or drag in the box
+does, and the wheel moves it three lines. Lines of `[page]` and
+`[picture ...]` are drawn in another colour. Under the box, the story and
+the ending are drawn as the game shows them, at its own size, with the
+game's own code: the title screen behind, the Story or The End window
+and the page's picture ([game-ini.md](../formats/game-ini.md#story-and-ending)).
+The page shown is the one the cursor is in, or one chosen with the
+panel's Preview row; an empty story says that the main menu has none,
+an empty ending shows the words the game says without one. The readme
+isn't drawn: the game doesn't show it, and the launcher lists it with
+the game's documents as it's written.
+
+The panel says the file, where the game shows it, its lines and bytes,
+and the page shown. Insert Page puts a `[page]` line before the
+cursor's; Insert Picture asks for a picture's name and puts
+`[picture <name>]` there, with `left`, `right` or `full` to be typed
+after it for its place. Back to as Saved takes the text back to the file as it was
+last saved or read. Under them it says what Check would say of the
+text's markup and pictures, line by line, and whether `title.png` and
+`icon.png` are there, and their sizes.
+
+Ctrl+Z and Ctrl+Y (or Ctrl+Shift+Z) undo and redo the text's own
+changes, up to 200 a text, letters typed together, or deleted together,
+one step; the level's history isn't touched. Ctrl+S saves the texts
+changed with the level, and leaving with one changed asks first, as for
+the level. Esc goes back to the level. A file over 1 MiB, or one that
+can't be read, isn't opened: the status line says so, and it's left as
+it is. A file's `\r\n` are read as line ends and saved as `\n`. Check
+names a problem in a text by its file and line; clicked, it opens the
+text there.
+
 ### Undo, saving and leaving
 
 Ctrl+Z undoes and Ctrl+Y (or Ctrl+Shift+Z) redoes. A step is a click, a
@@ -485,7 +523,9 @@ level as it is, without changing it, so that the editor can tell the
 history before it does. `pixel_edit.cpp` holds the picture operations,
 `putFrame` and the Pixels panel's history, `PixelHistory`, which keeps
 each step's tile or frame whole, as they're small; `editor_pixels.cpp`
-is the panel.
+is the panel. `editor_texts.cpp` is the game's texts, its preview drawn
+by the front end's own `drawTitleScreen` and `drawTextScreen`
+(`src/engines/platformer/frontend/game.cpp`).
 `EditHistory` (`src/engines/platformer/editor/edit_history.cpp`) is undo
 and redo. The editor tells it before each change; it keeps a copy of the
 level, the tiles' settings and game.ini as the last step left them, and
@@ -515,4 +555,8 @@ the next step.
   them, reads the PNGs and sprites.ini back, and asks before saving over
   files it couldn't read; `platformer.unit.demo` records a trial with F9,
   reads the demo saved and plays it back to where the trial got to, and
-  records over it, saved by Esc.
+  records over it, saved by Esc; `platformer.unit.editortools` (texts
+  panel) types, undoes and saves the story through the keys, follows its
+  pages, goes from Check to a problem's line and asks before leaving, and
+  the engine test (texts preview) checks the preview is the game's own
+  screen, pixel for pixel.

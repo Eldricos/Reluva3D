@@ -42,15 +42,21 @@ std::string trimmedLines(const std::vector<std::string> &lines) {
 
 } // namespace
 
-std::vector<StoryPage> parseStory(std::string_view text, std::vector<std::string> *problems) {
+std::vector<StoryPage> parseStory(std::string_view text, std::vector<std::string> *problems, std::vector<int> *starts) {
     std::vector<StoryPage> pages;
+    std::vector<int> begun;
+    int start = 1;
+    if (starts)
+        starts->clear();
     StoryPage page;
     std::vector<std::string> lines;
     bool marked = false; // the file has markup, so that its pages' ends are trimmed
     const auto finish = [&] {
         page.text = trimmedLines(lines);
-        if (!page.text.empty() || !page.picture.empty())
+        if (!page.text.empty() || !page.picture.empty()) {
             pages.push_back(page);
+            begun.push_back(start);
+        }
         page = {};
         lines.clear();
     };
@@ -63,6 +69,7 @@ std::vector<StoryPage> parseStory(std::string_view text, std::vector<std::string
         if (trimmed == "[page]") {
             marked = true;
             finish();
+            start = number;
             continue;
         }
         if (trimmed == "[picture]" || (trimmed.starts_with("[picture ") && trimmed.back() == ']')) {
@@ -80,8 +87,10 @@ std::vector<StoryPage> parseStory(std::string_view text, std::vector<std::string
                 continue;
             }
             // A picture begins a page, unless nothing's on this one yet.
-            if (!page.picture.empty() || !trimmedLines(lines).empty())
+            if (!page.picture.empty() || !trimmedLines(lines).empty()) {
                 finish();
+                start = number;
+            }
             page.picture = words[0];
             page.place = place;
             continue;
@@ -92,9 +101,13 @@ std::vector<StoryPage> parseStory(std::string_view text, std::vector<std::string
         // As the game always read it, whole.
         if (text::trim(std::string(text)).empty())
             return {};
+        if (starts)
+            *starts = {1};
         return {{{}, PicturePlace::kAbove, std::string(text)}};
     }
     finish();
+    if (starts)
+        *starts = std::move(begun);
     return pages;
 }
 

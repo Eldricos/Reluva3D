@@ -15,22 +15,25 @@ constexpr size_t kMaxTyped = 4096;
 
 /**
  * Text being typed, with a cursor: the editor's fields. Printable ASCII
- * only, and with `lines` line breaks too, stored as `\n`. Shown as lines
- * of so many columns, each line broken where its text breaks or where it
- * fills the columns.
+ * only, and with `lines` line breaks too, stored as `\n`; other bytes a
+ * text is given are kept, and a UTF-8 character of several is stepped
+ * over and deleted whole. Shown as lines of so many columns, each line
+ * broken where its text breaks or where it fills the columns.
  */
 class TextEdit {
 public:
     TextEdit() = default;
-    /** The text, with the cursor at its end. */
-    explicit TextEdit(std::string text, bool lines = false);
+    /** The text, with the cursor at its end; `most` bytes of it at most, cut there if it's longer. */
+    explicit TextEdit(std::string text, bool lines = false, size_t most = kMaxTyped);
 
     const std::string &text() const { return _text; }
     /** Where the cursor is: before the character of this place, or at the end. */
     size_t cursor() const { return _cursor; }
     bool lines() const { return _lines; }
+    /** The most bytes it holds. */
+    size_t most() const { return _most; }
 
-    /** Puts what can be typed of `typed` at the cursor, up to kMaxTyped in all; a line break only with `lines`. */
+    /** Puts what can be typed of `typed` at the cursor, up to most() in all; a line break only with `lines`. */
     void insert(std::string_view typed);
     /** Backspace takes the character before the cursor, and Delete the one after. */
     ///@{
@@ -60,13 +63,14 @@ public:
     std::vector<size_t> lineStarts(int columns) const;
     /** The line shown that the cursor is on, and its column in it, at `columns`. */
     void cursorAt(int columns, int &line, int &column) const;
-
-private:
+    /** The cursor to a line shown and a column of it, at `columns`: to the line's end where it's shorter. */
     void moveTo(int columns, int line, int column);
 
+private:
     std::string _text;
     size_t _cursor = 0;
     bool _lines = false;
+    size_t _most = kMaxTyped;
 };
 
 } // namespace reluva::platformer

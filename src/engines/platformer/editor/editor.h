@@ -20,6 +20,7 @@
 #include "engines/platformer/game/world.h"
 #include "engines/platformer/render/view.h"
 
+#include <array>
 #include <filesystem>
 #include <functional>
 #include <optional>
@@ -85,8 +86,10 @@ public:
     const Art &art() const { return _art; }
     /** Its file, in the game's levels/. */
     const std::string &file() const { return _file; }
-    /** Whether the level, game.ini, the tiles' settings or the art's pictures have changes not saved. */
-    bool dirty() const { return _dirty || _projectDirty || _tilesDirty || _tilePixelsDirty || _spritesDirty; }
+    /** Whether the level, game.ini, the tiles' settings, the art's pictures or the texts have changes not saved. */
+    bool dirty() const {
+        return _dirty || _projectDirty || _tilesDirty || _tilePixelsDirty || _spritesDirty || textsDirty();
+    }
     /** Whether that part has changes not saved. */
     bool dirty(Part part) const {
         return part == Part::kLevel ? _dirty : part == Part::kTiles ? _tilesDirty : _projectDirty;
@@ -328,9 +331,44 @@ public:
     bool spritesDirty() const { return _spritesDirty; }
     ///@}
 
+    /** The game's texts, beside game.ini: story.txt, ending.txt and readme.txt. */
+    enum class GameText { kStory, kEnding, kReadme };
+    /** How many there are. */
+    static constexpr int kGameTexts = 3;
+    /** The most bytes of one the editor takes, as much as the game reads. */
+    static constexpr size_t kMaxGameText = size_t(1) << 20;
+    /** A text's file name. */
+    static const char *gameTextFile(GameText which);
+    /**
+     * The Texts panel: one of the texts typed over the level, under it the
+     * game's screen showing the page the cursor is on as the game will
+     * (docs/engines/platformer/systems/editor.md#the-texts-panel). It's
+     * saved with the rest; Check reads it as it is here.
+     * @return Whether it's open on it: not for a file too long, or one that couldn't be read.
+     */
+    bool editText(GameText which);
+    /** Whether the Texts panel is open, and on which text. */
+    ///@{
+    bool editingTexts() const { return _panel == Panel::kTexts; }
+    GameText textShown() const { return _textShown; }
+    ///@}
+    /** A text as it's typed now, and its cursor. */
+    const TextEdit &gameText(GameText which) const { return _texts[size_t(which)].edit; }
+    /** Whether a text, or any, has changes not saved. */
+    ///@{
+    bool textDirty(GameText which) const;
+    bool textsDirty() const;
+    ///@}
+    /** The page of the text shown that the game's screen under it shows, from 0. */
+    int previewPage() const;
+    /** The game's screen under the text, as last drawn; the size of the game's for the target's Screen Shape. */
+    const Surface &textPreview() const { return _preview; }
+    /** What's wrong with the text shown, as Check says it: lines the game can't follow, pictures it can't show. */
+    std::vector<std::string> textProblems() const;
+
 private:
     static inline const std::string kNoQuestion;
-    enum class Panel { kPalette, kLevel, kGame, kOpen, kCheck, kView, kArt, kGroups, kPixels };
+    enum class Panel { kPalette, kLevel, kGame, kOpen, kCheck, kView, kArt, kGroups, kPixels, kTexts };
     using Choice = std::pair<std::string, std::function<void()>>;
     struct Button {
         int x;
@@ -365,7 +403,8 @@ private:
     static constexpr int kTypeW = 19; // an object type's button
     static constexpr int kTypeH = 25;
     static constexpr int kTypeColumns = 9;
-    static constexpr int kBoxColumns = 48; // the long text box's lines, as typed
+    static constexpr int kBoxColumns = 48;   // the long text box's lines, as typed
+    static constexpr int kTextsColumns = 74; // the Texts panel's
 
     // Input.
     void handle(const Event &ev);
@@ -482,6 +521,37 @@ private:
     void pixelMouse(int sx, int sy, bool right, bool first);
     void drawPixels();
     void drawPixelPanel(int x, int y, int w, int h);
+
+    // The Texts panel (editor_texts.cpp).
+    struct TextFile {
+        TextEdit edit;
+        std::string saved;    // as its file has it, line breaks as \n; empty when there's none
+        bool readable = true; // false: too long, or it couldn't be read, so it isn't offered for typing
+        std::string problem;  // why not
+        // What undo goes back to, and redo on to: the text and its cursor.
+        std::vector<std::pair<std::string, size_t>> undo;
+        std::vector<std::pair<std::string, size_t>> redo;
+        int run = 0; // the last undo step's kind, typing (1) or deleting (2), which go on in one step; 0 for others
+        int top = 0; // its lines scrolled past
+    };
+    TextFile &shownText() { return _texts[size_t(_textShown)]; }
+    int textRows() const { return _textShown == GameText::kReadme ? 28 : 12; } // shown at a time, over the preview
+    void readTexts();
+    bool saveTexts();
+    bool textKey(const Event &ev); // whether it was the text's
+    // A change to the text shown, an undo step of its own unless it goes on a run of the same `run`.
+    void changeText(int run, const std::function<void(TextEdit &)> &change);
+    void textType(const std::string &typed);
+    void undoText();
+    void redoText();
+    void textMouse(int sx, int sy);
+    void textCursorMoved(); // the preview follows the cursor
+    void insertTextLine(const std::string &line);
+    void drawTexts();
+    void drawTextsPanel(int x, int y, int w, int h);
+    void syncTextInput(); // the system's text input on while a field or the Texts panel takes typing
+    // Whether Check's problem is of a line of the story or the ending, and which.
+    bool textProblemAt(const Problem &problem, GameText &which, int &line) const;
 
     // Trying a level.
     void startTest();
@@ -664,6 +734,12 @@ private:
     int _gamePage = 0; // which of the Game panel's settings show: the player's, the tiles', each Skill's, the bonuses
     uint64_t _testLast = 0;
     uint64_t _testBehind = 0; // sixtieths of a millisecond not yet ticked
+
+    std::array<TextFile, kGameTexts> _texts;
+    GameText _textShown = GameText::kStory;
+    int _textPage = -1; // the preview's page, chosen in the panel; -1: the cursor's
+    Surface _preview;
+    bool _textInput = false; // as the system was last told
 
     bool _done = false;
     Result _result = Result::kQuit;

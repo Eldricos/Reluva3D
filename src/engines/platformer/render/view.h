@@ -89,8 +89,17 @@ private:
  * Art::frameProblems(), then soundFileProblems(), then the lines of
  * story.txt and ending.txt the game can't follow and the pictures they
  * name that it can't show.
+ * @param texts story.txt's and ending.txt's text, by those names, to check
+ *        in place of the files: the editor's, saved or not; null for the files.
  */
-std::vector<std::string> mediaProblems(const std::filesystem::path &gameDir, const Art &art);
+std::vector<std::string> mediaProblems(const std::filesystem::path &gameDir, const Art &art,
+                                       const std::map<std::string, std::string> *texts = nullptr);
+
+/**
+ * The lines of a story.txt's or an ending.txt's text the game can't
+ * follow, and the pictures it names that the game can't show, as "line 3: ...".
+ */
+std::vector<std::string> storyProblems(const std::filesystem::path &gameDir, const Art &art, const std::string &text);
 
 /** The tile a tile is shown as at a time, after its animation (TileInfo::animNext). */
 uint16_t animatedTile(const TileSet &tiles, uint16_t tile, uint64_t ticks);

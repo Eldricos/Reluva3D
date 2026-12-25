@@ -81,4 +81,6 @@ from the ticks it kept.
   them back the same, refuses damaged ones, plays one twice to the same
   world as ticking the level by hand, runs the engine's player through
   the sample's meadow, and records one in the editor and plays it back;
+  `platformer.unit.sample` plays the sample game's own demo,
+  `demos/meadow.txt`, to the meadow's exit;
   the engine test's `title demo` waits on the title for them.

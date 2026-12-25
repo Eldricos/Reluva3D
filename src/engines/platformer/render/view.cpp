@@ -5,6 +5,7 @@
 
 #include "common/fs.h"
 #include "common/stream.h"
+#include "common/text.h"
 #include "engines/platformer/formats/story.h"
 #include "engines/platformer/formats/text_file.h"
 #include "engines/platformer/game/objects.h"
@@ -156,22 +157,36 @@ std::vector<std::string> Art::frameProblems() const {
     return problems;
 }
 
-std::vector<std::string> mediaProblems(const std::filesystem::path &gameDir, const Art &art) {
+std::vector<std::string> storyProblems(const std::filesystem::path &gameDir, const Art &art, const std::string &text) {
+    std::vector<std::string> lines;
+    std::vector<int> starts;
+    const std::vector<StoryPage> pages = parseStory(text, &lines, &starts);
+    for (size_t i = 0; i < pages.size(); ++i)
+        if (!pages[i].picture.empty() && !art.backdrop(pages[i].picture))
+            lines.push_back(
+                text::format("line %d: the picture ", starts[i]) + pages[i].picture +
+                (fs::findFile(gameDir, pages[i].picture) ? " can't be read" : " isn't in the game's folder"));
+    return lines;
+}
+
+std::vector<std::string> mediaProblems(const std::filesystem::path &gameDir, const Art &art,
+                                       const std::map<std::string, std::string> *texts) {
     std::vector<std::string> problems = art.frameProblems();
     for (std::string &problem : soundFileProblems(gameDir))
         problems.push_back(std::move(problem));
     for (const char *name : {"story.txt", "ending.txt"}) {
         std::string text;
-        const auto file = fs::findFile(gameDir, name);
-        if (!file || !readText(*file, text, 1u << 20))
-            continue;
-        std::vector<std::string> lines;
-        for (const StoryPage &page : parseStory(text, &lines))
-            if (!page.picture.empty() && !art.backdrop(page.picture))
-                lines.push_back(
-                    "the picture " + page.picture +
-                    (fs::findFile(gameDir, page.picture) ? " can't be read" : " isn't in the game's folder"));
-        for (const std::string &line : lines)
+        if (texts) {
+            const auto it = texts->find(name);
+            if (it == texts->end())
+                continue;
+            text = it->second;
+        } else {
+            const auto file = fs::findFile(gameDir, name);
+            if (!file || !readText(*file, text, 1u << 20))
+                continue;
+        }
+        for (const std::string &line : storyProblems(gameDir, art, text))
             problems.push_back(std::string(name) + ": " + line);
     }
     return problems;

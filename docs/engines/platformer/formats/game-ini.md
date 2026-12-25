@@ -128,7 +128,9 @@ text nor a picture isn't one. A `[picture]` line that isn't as above (no
 file, one named otherwise, a place that isn't one of the four) is left
 out; Check names its line, and a picture that isn't there or can't be
 read ([objects.md](../systems/objects.md#checking-a-game)). Any other
-line, one in brackets too, is text.
+line, one in brackets too, is text. The level editor edits both, and
+`readme.txt`, beside a preview drawn as the game draws them
+([editor.md](../systems/editor.md#the-games-texts)).
 
 ## In Reluva
 

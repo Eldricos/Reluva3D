@@ -149,6 +149,8 @@ void Editor::draw() {
     canvas::fill(_screen, 0, 0, _screen.w, _screen.h, kBackground);
     if (_panel == Panel::kPixels)
         drawPixels();
+    else if (_panel == Panel::kTexts)
+        drawTexts();
     else
         drawMap();
     drawToolbar();
@@ -506,6 +508,9 @@ void Editor::drawPanel() {
         break;
     case Panel::kPixels:
         drawPixelPanel(x + 4, y + 4, w - 8, h - 8);
+        break;
+    case Panel::kTexts:
+        drawTextsPanel(x + 4, y + 4, w - 8, h - 8);
         break;
     }
 }
@@ -1139,6 +1144,9 @@ int Editor::drawBackdropProps(int x, int y, int w, int layer) {
 }
 
 void Editor::drawGameProps(int x, int y, int w) {
+    // The texts beside game.ini, at the panel's foot, under every page of its settings.
+    button(x, kMapTop + kMapH - kRowH - 8, w, textsDirty() ? "Story, Ending, Readme* (T)" : "Story, Ending, Readme (T)",
+           false, [this] { editText(_textShown); });
     canvas::text(_screen, x, y, "The Game (game.ini)", kYellow);
     y += kRowH + 2;
     const auto text = [this](const std::string &label, std::string Project::*field, bool needed) {
@@ -1350,8 +1358,10 @@ void Editor::drawCheck(int x, int y, int w, int h) {
         const int ph = std::min(int(lines.size()) * kRowH, foot - y);
         if (ph < int(lines.size()) * kRowH && i > _checkTop)
             break;
-        // One with a place in a level, or in another level, goes there when clicked.
-        if (problem.x >= 0 || elsewhere) {
+        // One with a place in a level, or in another level, or a line of a text, goes there when clicked.
+        GameText text = GameText::kStory;
+        int line = 0;
+        if (problem.x >= 0 || elsewhere || textProblemAt(problem, text, line)) {
             if (_mouseX >= x && _mouseY >= y && _mouseX < x + w && _mouseY < y + ph)
                 canvas::fill(_screen, x - 2, y, w + 4, ph, kButtonColour);
             _buttons.push_back({x, y, w, ph, [this, problem] { goToProblem(problem); }, {}});
@@ -1753,6 +1763,7 @@ void Editor::drawHelp() {
         "Arrows         Move the view (Shift: further)",
         "+ -            Zoom in and out, 25% to 400%",
         "G  O  K        Grid; show the objects; the backdrop",
+        "T              The story, the ending and the readme",
         "Shift+1, 2     Show the back plane, the front plane",
         "N  V           Minimap; the game's screen at the mouse",
         "R  M           Reach from the mouse; the ruler",

@@ -9,15 +9,24 @@
 
 namespace reluva::platformer {
 
-TextEdit::TextEdit(std::string text, bool lines) : _text(std::move(text)), _lines(lines) {
-    if (_text.size() > kMaxTyped)
-        _text.resize(kMaxTyped);
+namespace {
+
+// The byte after the first of a UTF-8 character of several.
+bool following(char c) {
+    return (uint8_t(c) & 0xc0) == 0x80;
+}
+
+} // namespace
+
+TextEdit::TextEdit(std::string text, bool lines, size_t most) : _text(std::move(text)), _lines(lines), _most(most) {
+    if (_text.size() > _most)
+        _text.resize(_most);
     _cursor = _text.size();
 }
 
 void TextEdit::insert(std::string_view typed) {
     for (const char c : typed) {
-        if (_text.size() >= kMaxTyped)
+        if (_text.size() >= _most)
             return;
         const bool printable = uint8_t(c) >= 32 && uint8_t(c) < 127;
         if (!printable && !(c == '\n' && _lines))
@@ -28,24 +37,30 @@ void TextEdit::insert(std::string_view typed) {
 }
 
 void TextEdit::backspace() {
-    if (_cursor == 0)
-        return;
-    --_cursor;
-    _text.erase(_cursor, 1);
+    const size_t to = _cursor;
+    left();
+    _text.erase(_cursor, to - _cursor);
 }
 
 void TextEdit::erase() {
-    if (_cursor < _text.size())
-        _text.erase(_cursor, 1);
+    const size_t from = _cursor;
+    right();
+    _text.erase(from, _cursor - from);
+    _cursor = from;
 }
 
 void TextEdit::left() {
-    if (_cursor > 0)
+    while (_cursor > 0) {
         --_cursor;
+        if (!following(_text[_cursor]))
+            break;
+    }
 }
 
 void TextEdit::right() {
     if (_cursor < _text.size())
+        ++_cursor;
+    while (_cursor < _text.size() && following(_text[_cursor]))
         ++_cursor;
 }
 
@@ -88,6 +103,8 @@ void TextEdit::moveTo(int columns, int line, int column) {
         to = starts[size_t(line) + 1] - 1;
     }
     _cursor = std::min(from + size_t(std::max(0, column)), to);
+    while (_cursor > 0 && _cursor < _text.size() && following(_text[_cursor]))
+        --_cursor;
 }
 
 void TextEdit::home(int columns) {

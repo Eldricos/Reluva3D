@@ -35,7 +35,10 @@ struct StoryPage {
  * is the page's own if nothing is on the page yet). Every other line is
  * text. A file without those lines is one page of its text, as it always was.
  * @param problems Where to say what's wrong with a line, as "line 3: ..."; null for nowhere.
+ * @param starts Where to put the line each page begins on, from 1: its
+ *        `[page]` or `[picture]` line, or the file's first; null for nowhere.
  */
-std::vector<StoryPage> parseStory(std::string_view text, std::vector<std::string> *problems = nullptr);
+std::vector<StoryPage> parseStory(std::string_view text, std::vector<std::string> *problems = nullptr,
+                                  std::vector<int> *starts = nullptr);
 
 } // namespace reluva::platformer

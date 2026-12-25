@@ -65,6 +65,61 @@ int messagePages(size_t lines);
  */
 std::vector<std::string> messagePage(const std::vector<std::string> &lines, int page);
 
+/** A text the game shows, its story, ending or controls: so many columns wide, so many lines at a time, unless a page's picture leaves less room. */
+///@{
+constexpr int kTextColumns = 46;
+constexpr int kTextLines = 12;
+///@}
+
+/** Where a story page's picture and its text go on the screen. */
+struct PageLayout {
+    const image::Image *picture = nullptr;
+    // The part of the picture shown, where on the screen, and its top left in the picture.
+    int x = 0;
+    int y = 0;
+    int w = 0;
+    int h = 0;
+    int fromX = 0;
+    int fromY = 0;
+    // What the text's window is put in the middle of.
+    int areaX = 0;
+    int areaY = 0;
+    int areaW = 0;
+    int areaH = 0;
+    int columns = kTextColumns;
+    int rows = kTextLines; // of text shown at a time
+};
+
+/**
+ * Where a page's picture and its text go on a screen of `w` x `h`, under
+ * the window's title; with no page, or a picture the game hasn't, the
+ * text alone in the middle of the screen.
+ */
+PageLayout storyPageLayout(int w, int h, const Art &art, const std::string &title, const StoryPage *page);
+
+/** Whether a story's pages are shown as plain text instead, in one window to scroll: one page or none, and no picture. */
+bool plainStory(const std::vector<StoryPage> &pages);
+
+/**
+ * A window of text in the middle of an area of the screen, `width`
+ * columns wide or as wide as its widest line: its title in yellow, then
+ * its lines.
+ */
+void drawTextWindow(Surface &s, const std::string &title, const std::vector<std::string> &lines, int width, int x,
+                    int y, int w, int h);
+
+/**
+ * A text over the title screen, as the game shows it: with `pages`, the
+ * page `page`, its picture and `lines`, its text wrapped at its layout's
+ * columns; without, `lines` of plain text. Shown from the line `top`,
+ * and at the foot what more there is to read.
+ */
+void drawTextScreen(Surface &s, const Art &art, const std::string &title, const std::vector<StoryPage> &pages, int page,
+                    const std::vector<std::string> &lines, int top);
+
+/** The title screen, behind its menus and texts: the sky and ground, title.png, the game's title and author, the hero. */
+void drawTitleScreen(Surface &s, const Art &art, const std::filesystem::path &dir, const Project &project);
+
 /** The game speeds Options offers, in percent of the ticks a second, slowest first. */
 constexpr int kGameSpeeds[] = {70, 85, 100};
 
@@ -158,8 +213,6 @@ private:
     void drawMenu(const Menu &menu);
     void drawStatus();
     void drawWindow(const std::string &title, const std::vector<std::string> &lines, int width);
-    void drawWindowIn(const std::string &title, const std::vector<std::string> &lines, int width, int x, int y, int w,
-                      int h);
     void drawText();
     void drawScores();
     void drawEntrance();
@@ -177,25 +230,7 @@ private:
     void showText(const std::string &title, const std::string &text);
     void showStory(const std::string &title, const std::string &text);
     void showPage(int page);
-    // Where a story page's picture and its text go on the screen.
-    struct PageLayout {
-        const image::Image *picture = nullptr;
-        // The part of the picture shown, where on the screen, and its top left in the picture.
-        int x = 0;
-        int y = 0;
-        int w = 0;
-        int h = 0;
-        int fromX = 0;
-        int fromY = 0;
-        // What the text's window is put in the middle of.
-        int areaX = 0;
-        int areaY = 0;
-        int areaW = 0;
-        int areaH = 0;
-        int columns = 0;
-        int rows = 0; // of text shown at a time
-    };
-    PageLayout pageLayout() const;
+    PageLayout pageLayout() const; // the page shown's
     void showControls();
     void typeName(const std::string &prompt, const std::string &start, int purpose);
     void nameForSave(int slot);

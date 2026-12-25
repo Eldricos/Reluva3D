@@ -431,12 +431,18 @@ void testStory() {
     CHECK((parseStory(plain) == std::vector<StoryPage>{{"", PicturePlace::kAbove, plain}}));
     CHECK(parseStory("").empty() && parseStory(" \n\n").empty());
 
+    std::vector<int> starts = {9};
+    CHECK(parseStory(plain, nullptr, &starts).size() == 1 && starts == std::vector<int>{1});
+    CHECK(parseStory("", nullptr, &starts).empty() && starts.empty());
+
     std::vector<std::string> problems;
     const std::vector<StoryPage> pages = parseStory("[picture dawn.png]\n\nThe sun came up.\r\nIt was warm.\n"
                                                     "[page]\nNo picture here.\n[picture hill.png left]\nBeside.\n"
                                                     "[picture sky.png full]\n[picture]\n[picture a.png aside]\n"
                                                     "[picture ../up.png]\n[page]\n[page]\n[picture end.png right]\n",
-                                                    &problems);
+                                                    &problems, &starts);
+    // Each page from its own line; the empty one at line 13 is no page, and the last begins at its [page].
+    CHECK((starts == std::vector<int>{1, 5, 7, 9, 14}));
     CHECK(pages.size() == 5);
     CHECK((pages.size() == 5 &&
            pages[0] == StoryPage{"dawn.png", PicturePlace::kAbove, "The sun came up.\nIt was warm."}));
@@ -453,8 +459,11 @@ void testStory() {
 // The sample is fine by Check, each level and the game as a whole, and its tunes are MIDI files.
 void testSample() {
     const auto levels = sampleLevels();
-    CHECK(levels.size() == 5);
+    CHECK(levels.size() == 6);
     std::set<std::string> files = {"music/title.mid", "music/map.mid", "music/meadow.mid", "music/caves.mid"};
+    for (const BackdropArt art :
+         {BackdropArt::kMountains, BackdropArt::kHills, BackdropArt::kClouds, BackdropArt::kPlanet})
+        files.insert(backdropArtFile(art));
     for (const auto &[file, level] : levels) {
         files.insert("levels/" + file);
         Level back;

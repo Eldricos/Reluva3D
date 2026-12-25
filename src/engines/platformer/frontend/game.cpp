@@ -81,8 +81,6 @@ constexpr int kOffOn[] = {0, 1};
 // The Controls page's columns: the action's name, then its inputs, to the widest line the screen's window takes.
 constexpr size_t kControlColumn = 17;
 constexpr size_t kControlWidth = 48;
-constexpr int kTextLines = 12;
-constexpr int kTextColumns = 46;
 constexpr size_t kNameLength = 16;
 // The widest menu panel leaves this much of the screen, and its detail lines start this far into it and stop this
 // far short of its right edge.
@@ -171,6 +169,136 @@ bool roomOnMap(const World &map, int x, int y) {
 }
 
 } // namespace
+
+PageLayout storyPageLayout(int screenW, int screenH, const Art &art, const std::string &title, const StoryPage *page) {
+    PageLayout l;
+    l.areaW = screenW;
+    l.areaH = screenH;
+    l.picture = page ? art.backdrop(page->picture) : nullptr;
+    if (!l.picture)
+        return l;
+    constexpr int kMargin = 4;
+    const bool text = !page->text.empty();
+    // A window's height for so many rows of text, with its title and the line saying there's more.
+    const int titleRows = title.empty() ? 0 : 2;
+    const auto windowH = [&](int rows) { return (rows + titleRows + 1) * font::kLineHeight + 16; };
+    const image::Image &p = *l.picture;
+    switch (page->place) {
+    case PicturePlace::kAbove:
+        l.w = std::min(p.w, screenW - 2 * kMargin);
+        l.h = std::min(p.h, text ? screenH - windowH(3) - 3 * kMargin : screenH - 2 * kMargin);
+        l.x = (screenW - l.w) / 2;
+        l.y = text ? kMargin : (screenH - l.h) / 2;
+        l.areaY = l.y + l.h + kMargin;
+        l.areaH = screenH - l.areaY;
+        l.rows = std::clamp((l.areaH - 16) / font::kLineHeight - titleRows - 1, 1, kTextLines);
+        break;
+    case PicturePlace::kLeft:
+    case PicturePlace::kRight:
+        l.w = std::min(p.w, text ? screenW / 2 : screenW - 2 * kMargin);
+        l.h = std::min(p.h, screenH - 2 * kMargin);
+        l.y = (screenH - l.h) / 2;
+        l.x = !text ? (screenW - l.w) / 2 : page->place == PicturePlace::kLeft ? kMargin : screenW - kMargin - l.w;
+        l.areaW = screenW - l.w - kMargin;
+        l.areaX = page->place == PicturePlace::kLeft ? l.x + l.w : 0;
+        l.columns = std::max(8, (l.areaW - 8 - 20) / font::kAdvance);
+        break;
+    case PicturePlace::kFull:
+        l.w = std::min(p.w, screenW);
+        l.h = std::min(p.h, screenH);
+        l.x = (screenW - l.w) / 2;
+        l.y = (screenH - l.h) / 2;
+        // The text kept to the screen's foot, leaving the picture to be seen.
+        l.rows = 4;
+        l.areaH = windowH(l.rows) + 2 * kMargin;
+        l.areaY = screenH - l.areaH;
+        break;
+    }
+    // The middle of a picture larger than its place.
+    l.fromX = (p.w - l.w) / 2;
+    l.fromY = (p.h - l.h) / 2;
+    return l;
+}
+
+bool plainStory(const std::vector<StoryPage> &pages) {
+    return pages.size() <= 1 && (pages.empty() || pages[0].picture.empty());
+}
+
+void drawTextWindow(Surface &s, const std::string &title, const std::vector<std::string> &lines, int width, int ax,
+                    int ay, int aw, int ah) {
+    int columns = width;
+    for (const std::string &line : lines)
+        columns = std::max(columns, int(line.size()));
+    columns = std::max(columns, int(title.size()));
+    const int w = std::min(aw - 8, columns * font::kAdvance + 20);
+    const int rows = int(lines.size()) + (title.empty() ? 0 : 2);
+    const int h = rows * font::kLineHeight + 16;
+    const int x = ax + (aw - w) / 2;
+    const int y = ay + (ah - h) / 2;
+    canvas::panel(s, x, y, w, h);
+    int ty = y + 9;
+    if (!title.empty()) {
+        canvas::text(s, x + (w - canvas::textWidth(title)) / 2, ty, title, kYellow);
+        ty += 2 * font::kLineHeight;
+    }
+    for (const std::string &line : lines) {
+        canvas::text(s, x + 10, ty, line, kWhite);
+        ty += font::kLineHeight;
+    }
+}
+
+void drawTextScreen(Surface &s, const Art &art, const std::string &title, const std::vector<StoryPage> &pages, int page,
+                    const std::vector<std::string> &lines, int top) {
+    const int count = int(pages.size());
+    page = std::clamp(page, 0, std::max(0, count - 1));
+    const PageLayout l = storyPageLayout(s.w, s.h, art, title, pages.empty() ? nullptr : &pages[size_t(page)]);
+    if (l.picture)
+        canvas::picture(s, *l.picture, l.fromX, l.fromY, l.w, l.h, l.x, l.y);
+    if (lines.empty() && count > 0)
+        return;
+    std::vector<std::string> shown;
+    for (int i = top; i < std::min(int(lines.size()), top + l.rows); ++i)
+        shown.push_back(lines[size_t(i)]);
+    const bool more = int(lines.size()) > l.rows;
+    // What else there is to read, as short as the window needs it.
+    if (count > 1 && l.columns >= 38)
+        shown.push_back(text::format("(page %d of %d%s)", page + 1, count, more ? ", up and down to read on" : ""));
+    else if (count > 1)
+        shown.push_back(text::format("(%d of %d)", page + 1, count));
+    else if (more)
+        shown.push_back(text::format("(%d of %d: up and down to read on)", std::min(top + l.rows, int(lines.size())),
+                                     int(lines.size())));
+    drawTextWindow(s, title, shown, l.columns, l.areaX, l.areaY, l.areaW, l.areaH);
+}
+
+void drawTitleScreen(Surface &s, const Art &art, const std::filesystem::path &dir, const Project &project) {
+    // Bands of the sky, darker as they go up; then the game's name and the hero.
+    const Color bands[] = {{0, 0, 85}, {0, 0, 170}, {85, 85, 255}, {85, 170, 255}};
+    for (int i = 0; i < 4; ++i)
+        canvas::fill(s, 0, i * 40, s.w, 40, bands[i]);
+    for (int x = 0; x < s.w; x += kTileSize) {
+        drawTile(s, builtinTiles(), 1, x, 160);
+        drawTile(s, builtinTiles(), 2, x, 176);
+        drawTile(s, builtinTiles(), 2, x, 192);
+    }
+    // A picture made for one shape of screen, in the middle of another.
+    if (const auto path = fs::findFile(dir, "title.png")) {
+        if (const image::Image *picture = art.backdrop(path->filename().string())) {
+            const int w = std::min(picture->w, s.w);
+            canvas::picture(s, *picture, (picture->w - w) / 2, 0, w, std::min(picture->h, s.h), (s.w - w) / 2, 0);
+        }
+    }
+    const std::vector<std::string> title = wrapWords(project.title, 17);
+    int y = 30;
+    for (const std::string &line : title) {
+        centred(s, y, line, kYellow, 3);
+        y += 30;
+    }
+    if (!project.author.empty())
+        centred(s, y + 4, "by " + project.author, kWhite);
+    drawSprite(s, art, "player.stand", s.w / 2 - 100, 160, false, 2);
+    drawSprite(s, art, "walker0", s.w / 2 + 100, 160, true, 2);
+}
 
 int screenWidth(const GameTarget &target) {
     const auto shape = target.settings.find(kScreenShapeSetting);
@@ -746,7 +874,7 @@ void Game::showText(const std::string &title, const std::string &text) {
 
 void Game::showStory(const std::string &title, const std::string &text) {
     std::vector<StoryPage> pages = parseStory(text);
-    if (pages.size() <= 1 && (pages.empty() || pages[0].picture.empty())) {
+    if (plainStory(pages)) {
         showText(title, pages.empty() ? std::string() : pages[0].text);
         return;
     }
@@ -762,58 +890,9 @@ void Game::showPage(int page) {
     _textTop = 0;
 }
 
-Game::PageLayout Game::pageLayout() const {
-    const Surface &s = _screen;
-    PageLayout l;
-    l.areaW = s.w;
-    l.areaH = s.h;
-    l.columns = kTextColumns;
-    l.rows = kTextLines;
-    const StoryPage *page = _page < int(_pages.size()) ? &_pages[size_t(_page)] : nullptr;
-    l.picture = page ? _art.backdrop(page->picture) : nullptr;
-    if (!l.picture)
-        return l;
-    constexpr int kMargin = 4;
-    const bool text = !page->text.empty();
-    // A window's height for so many rows of text, with its title and the line saying there's more.
-    const int titleRows = _textTitle.empty() ? 0 : 2;
-    const auto windowH = [&](int rows) { return (rows + titleRows + 1) * font::kLineHeight + 16; };
-    const image::Image &p = *l.picture;
-    switch (page->place) {
-    case PicturePlace::kAbove:
-        l.w = std::min(p.w, s.w - 2 * kMargin);
-        l.h = std::min(p.h, text ? s.h - windowH(3) - 3 * kMargin : s.h - 2 * kMargin);
-        l.x = (s.w - l.w) / 2;
-        l.y = text ? kMargin : (s.h - l.h) / 2;
-        l.areaY = l.y + l.h + kMargin;
-        l.areaH = s.h - l.areaY;
-        l.rows = std::clamp((l.areaH - 16) / font::kLineHeight - titleRows - 1, 1, kTextLines);
-        break;
-    case PicturePlace::kLeft:
-    case PicturePlace::kRight:
-        l.w = std::min(p.w, text ? s.w / 2 : s.w - 2 * kMargin);
-        l.h = std::min(p.h, s.h - 2 * kMargin);
-        l.y = (s.h - l.h) / 2;
-        l.x = !text ? (s.w - l.w) / 2 : page->place == PicturePlace::kLeft ? kMargin : s.w - kMargin - l.w;
-        l.areaW = s.w - l.w - kMargin;
-        l.areaX = page->place == PicturePlace::kLeft ? l.x + l.w : 0;
-        l.columns = std::max(8, (l.areaW - 8 - 20) / font::kAdvance);
-        break;
-    case PicturePlace::kFull:
-        l.w = std::min(p.w, s.w);
-        l.h = std::min(p.h, s.h);
-        l.x = (s.w - l.w) / 2;
-        l.y = (s.h - l.h) / 2;
-        // The text kept to the screen's foot, leaving the picture to be seen.
-        l.rows = 4;
-        l.areaH = windowH(l.rows) + 2 * kMargin;
-        l.areaY = s.h - l.areaH;
-        break;
-    }
-    // The middle of a picture larger than its place.
-    l.fromX = (p.w - l.w) / 2;
-    l.fromY = (p.h - l.h) / 2;
-    return l;
+PageLayout Game::pageLayout() const {
+    return storyPageLayout(_screen.w, _screen.h, _art, _textTitle,
+                           _page < int(_pages.size()) ? &_pages[size_t(_page)] : nullptr);
 }
 
 void Game::showControls() {
@@ -1375,85 +1454,15 @@ void Game::draw() {
 }
 
 void Game::drawTitle() {
-    Surface &s = _screen;
-    // Bands of the sky, darker as they go up; then the game's name and the hero.
-    const Color bands[] = {{0, 0, 85}, {0, 0, 170}, {85, 85, 255}, {85, 170, 255}};
-    for (int i = 0; i < 4; ++i)
-        canvas::fill(s, 0, i * 40, s.w, 40, bands[i]);
-    for (int x = 0; x < s.w; x += kTileSize) {
-        drawTile(s, builtinTiles(), 1, x, 160);
-        drawTile(s, builtinTiles(), 2, x, 176);
-        drawTile(s, builtinTiles(), 2, x, 192);
-    }
-    // A picture made for one shape of screen, in the middle of another.
-    if (const auto path = fs::findFile(_dir, "title.png")) {
-        if (const image::Image *picture = _art.backdrop(path->filename().string())) {
-            const int w = std::min(picture->w, s.w);
-            canvas::picture(s, *picture, (picture->w - w) / 2, 0, w, std::min(picture->h, s.h), (s.w - w) / 2, 0);
-        }
-    }
-    const std::vector<std::string> title = wrapWords(_project.title, 17);
-    int y = 30;
-    for (const std::string &line : title) {
-        centred(s, y, line, kYellow, 3);
-        y += 30;
-    }
-    if (!_project.author.empty())
-        centred(s, y + 4, "by " + _project.author, kWhite);
-    drawSprite(s, _art, "player.stand", s.w / 2 - 100, 160, false, 2);
-    drawSprite(s, _art, "walker0", s.w / 2 + 100, 160, true, 2);
+    drawTitleScreen(_screen, _art, _dir, _project);
 }
 
 void Game::drawText() {
-    Surface &s = _screen;
-    const PageLayout l =
-        _pages.empty() ? PageLayout{nullptr, 0, 0, 0, 0, 0, 0, 0, 0, s.w, s.h, kTextColumns, kTextLines} : pageLayout();
-    if (l.picture)
-        canvas::picture(s, *l.picture, l.fromX, l.fromY, l.w, l.h, l.x, l.y);
-    const int pages = int(_pages.size());
-    if (_lines.empty() && pages > 0)
-        return;
-    std::vector<std::string> shown;
-    for (int i = _textTop; i < std::min(int(_lines.size()), _textTop + l.rows); ++i)
-        shown.push_back(_lines[size_t(i)]);
-    const bool more = int(_lines.size()) > l.rows;
-    // What else there is to read, as short as the window needs it.
-    if (pages > 1 && l.columns >= 38)
-        shown.push_back(text::format("(page %d of %d%s)", _page + 1, pages, more ? ", up and down to read on" : ""));
-    else if (pages > 1)
-        shown.push_back(text::format("(%d of %d)", _page + 1, pages));
-    else if (more)
-        shown.push_back(text::format("(%d of %d: up and down to read on)",
-                                     std::min(_textTop + l.rows, int(_lines.size())), int(_lines.size())));
-    drawWindowIn(_textTitle, shown, l.columns, l.areaX, l.areaY, l.areaW, l.areaH);
+    drawTextScreen(_screen, _art, _textTitle, _pages, _page, _lines, _textTop);
 }
 
 void Game::drawWindow(const std::string &title, const std::vector<std::string> &lines, int width) {
-    drawWindowIn(title, lines, width, 0, 0, _screen.w, _screen.h);
-}
-
-void Game::drawWindowIn(const std::string &title, const std::vector<std::string> &lines, int width, int ax, int ay,
-                        int aw, int ah) {
-    Surface &s = _screen;
-    int columns = width;
-    for (const std::string &line : lines)
-        columns = std::max(columns, int(line.size()));
-    columns = std::max(columns, int(title.size()));
-    const int w = std::min(aw - 8, columns * font::kAdvance + 20);
-    const int rows = int(lines.size()) + (title.empty() ? 0 : 2);
-    const int h = rows * font::kLineHeight + 16;
-    const int x = ax + (aw - w) / 2;
-    const int y = ay + (ah - h) / 2;
-    canvas::panel(s, x, y, w, h);
-    int ty = y + 9;
-    if (!title.empty()) {
-        canvas::text(s, x + (w - canvas::textWidth(title)) / 2, ty, title, kYellow);
-        ty += 2 * font::kLineHeight;
-    }
-    for (const std::string &line : lines) {
-        canvas::text(s, x + 10, ty, line, kWhite);
-        ty += font::kLineHeight;
-    }
+    drawTextWindow(_screen, title, lines, width, 0, 0, _screen.w, _screen.h);
 }
 
 void Game::drawMenu(const Menu &menu) {

@@ -21,6 +21,7 @@
 #include "common/settings.h"
 #include "common/stream.h"
 #include "common/text.h"
+#include "engines/platformer/editor/editor.h"
 #include "engines/platformer/formats/demo.h"
 #include "engines/platformer/formats/level.h"
 #include "engines/platformer/formats/project.h"
@@ -33,6 +34,7 @@
 #include "engines/registry.h"
 #include "graphics/font.h"
 #include "image/image.h"
+#include "tests/engines/platformer/unit/editing.h"
 #include "tests/support/record.h"
 #include "tests/support/test.h"
 
@@ -1070,7 +1072,57 @@ void testStoryPictures(const std::filesystem::path &tmp) {
     const std::vector<std::string> problems = mediaProblems(target.path, art);
     CHECK((problems == std::vector<std::string>{
                            "ending.txt: line 2: a picture is [picture <file>.png], then above, left, right or full",
-                           "ending.txt: the picture gone.png isn't in the game's folder"}));
+                           "ending.txt: line 1: the picture gone.png isn't in the game's folder"}));
+}
+
+// The editor's Texts panel shows a story's pages as the game does, pixel for pixel: a picture above the text, one
+// beside it with the text wrapped narrower, and the ending, plain text, with a title.png behind.
+void testTextsPreview(const std::filesystem::path &tmp) {
+    Level one = flatLevel("One");
+    one.final = true;
+    one.objects.push_back({"exit", 2, 10, 1, 2, {}});
+    const GameTarget target = writeGame(tmp, {{"one.lvl", one}});
+    CHECK(writeFile(target.path / "top.png", flatPicture(100, 60, {255, 0, 0})));
+    CHECK(writeFile(target.path / "side.png", flatPicture(80, 120, {0, 255, 0})));
+    CHECK(writeFile(target.path / "title.png", flatPicture(320, 100, {0, 85, 0})));
+    CHECK(!writeText(target.path / "story.txt",
+                     "[picture top.png]\nThe first page.\n[picture side.png left]\nThe second page, beside its "
+                     "picture, is wrapped to the room left by it.\n"));
+    Clocked c(target, 60);
+    Script &s = c.script;
+    s.press(key::kReturn);
+    for (int i = 0; i < 4; ++i)
+        s.press(key::kDown);
+    s.press(key::kReturn);
+    c.runScript();
+    CHECK((c.game.lines() == std::vector<std::string>{"The first page."}));
+
+    editing::QueueSystem sys;
+    Editor editor(sys, target, nullptr);
+    CHECK(!editor.open());
+    CHECK(editor.editText(Editor::GameText::kStory));
+    CHECK(editor.step());
+    CHECK(editor.previewPage() == 0 && editor.textPreview().pixels == c.game.screen().pixels);
+    s.press(key::kRight);
+    c.runScript();
+    sys.key(key::kDown);
+    sys.key(key::kDown);
+    CHECK(editor.step());
+    CHECK(editor.previewPage() == 1 && c.game.lines().size() > 2);
+    CHECK(editor.textPreview().pixels == c.game.screen().pixels);
+    // The ending's own words, as the game has them for a game without ending.txt.
+    CHECK(editor.editText(Editor::GameText::kEnding));
+    CHECK(editor.step());
+    Surface ending;
+    ending.create(kScreenW, kScreenH, PixelFormat::kRGBA32);
+    Project project;
+    CHECK(!loadProject(target.path, project));
+    Art art;
+    art.load(target.path);
+    drawTitleScreen(ending, art, target.path, project);
+    drawTextScreen(ending, art, "The End", {}, 0,
+                   wrapWords("Well done: you have finished " + project.title + "!", kTextColumns), 0);
+    CHECK(editor.textPreview().pixels == ending.pixels);
 }
 
 // After twenty seconds on the title, a demo plays: the engine's own player in the first level, or the game's own
@@ -1398,6 +1450,7 @@ static const reluva::test::Suite
                {"save slots", [](const std::filesystem::path &tmp) { testSaveSlots(tmp); }},
                {"save in a level", [](const std::filesystem::path &tmp) { testSaveInLevel(tmp); }},
                {"story pictures", [](const std::filesystem::path &tmp) { testStoryPictures(tmp); }},
+               {"texts preview", [](const std::filesystem::path &tmp) { testTextsPreview(tmp); }},
                {"title demo", [](const std::filesystem::path &tmp) { testTitleDemo(tmp); }},
                {"widescreen", [](const std::filesystem::path &tmp) { testWidescreen(tmp); }},
                {"level done", [](const std::filesystem::path &tmp) { testLevelDone(tmp); }},

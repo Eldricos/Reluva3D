@@ -201,10 +201,10 @@ void testLikeTheSample() {
         }
     CHECK(painted.tile(kFrontPlane, 4, 8) == 0 && painted.tile(kFrontPlane, 15, 12) == 0);
 
-    // And every grass, pole and lava tile of the sample's levels is what its group picks for it there, but grass
+    // And every tile of the sample's levels that's a group's piece is what its group picks for it there, but grass
     // under a pole's base, which the builder takes as covered.
     int checked = 0;
-    for (const char *name : {"Grass", "Pole", "Lava"}) {
+    for (const char *name : {"Grass", "Cave Floor", "Base Floor", "Moon", "Pole", "Lava", "Water"}) {
         const TileGroup group = builtinGroup(name);
         for (const auto &[file, l] : sampleLevels())
             for (int y = 0; y < l.height; ++y)

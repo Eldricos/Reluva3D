@@ -30,8 +30,9 @@ A new game written to mygame: add the folder to Reluva to play it, or open its l
 ```
 
 Without `--empty` it writes the sample game, Skyseed Valley, instead: a
-game to look inside, with every kind of object at work
-([sample-game.md](sample-game.md)). A folder that has a
+game to look inside, with every kind of object at work, backdrop
+layers, a story in pages and a demo, and a readme that says where in its
+levels each is ([sample-game.md](sample-game.md)). A folder that has a
 `game.ini` already is left as it is.
 
 Given the folder, the launcher's Add Game... lists the game by its
@@ -215,7 +216,9 @@ goal_count is 3, but the levels have 2 Goal Items, so collecting them
 can't win the game" ([game-ini.md](../formats/game-ini.md#game)).
 
 The story and the ending are text files beside `game.ini`, written in any
-text editor:
+text editor, or in the level editor: T, or Story, Ending, Readme at the
+foot of the Game panel, shows each beside a preview of it as the game
+shows it ([editor.md](editor.md#the-games-texts)):
 
 - `story.txt` puts Story in the main menu.
 - `ending.txt` is The End, shown once the game is won, before the high

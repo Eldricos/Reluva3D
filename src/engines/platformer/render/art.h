@@ -137,6 +137,20 @@ const TileSet &builtinTiles();
 /** The engine's own sprites: every frame the game draws (systems/art.md lists them). */
 const SpriteSheet &builtinSprites();
 
+/**
+ * The engine's own pictures for a level's backdrop layers, drawn as its
+ * tiles are (systems/art.md#backdrops): far mountains and nearer hills,
+ * to repeat across along a level's foot; clouds, to repeat every way; a
+ * planet in a black sky, alone. Clear where the sky shows through.
+ */
+enum class BackdropArt { kMountains, kHills, kClouds, kPlanet };
+
+/** One of them. */
+image::Image backdropArt(BackdropArt which);
+
+/** The file the sample game keeps it as, in its folder: "mountains.png" and so on. */
+const char *backdropArtFile(BackdropArt which);
+
 /** A key colour's symbol's size, in pixels, across and down. */
 constexpr int kKeySymbolSize = 7;
 

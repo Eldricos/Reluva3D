@@ -11,6 +11,7 @@
 #include "engines/platformer/formats/level.h"
 #include "engines/platformer/game/objects.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 #include <functional>
@@ -1420,7 +1421,172 @@ SpriteSheet makeSprites() {
     return sheet;
 }
 
+// Backdrops.
+
+// How far apart two places across a picture repeated across are, the short way round.
+int roundDistance(int a, int b, int width) {
+    const int d = std::abs(a - b) % width;
+    return std::min(d, width - d);
+}
+
+// A picture of w x h, clear, drawn into by `paint` through a Painter.
+image::Image picture(int w, int h, const std::function<void(Painter &)> &paint) {
+    image::Image img;
+    img.w = w;
+    img.h = h;
+    img.rgba.assign(size_t(w) * size_t(h) * 4, 0);
+    Painter p(img, 0, 0, w, h);
+    paint(p);
+    return img;
+}
+
+// Far mountains: peaks of grey rock, the sunny side lighter, snow on the high ones, and their ends meeting round.
+image::Image mountains() {
+    constexpr int kW = 320;
+    constexpr int kH = 112;
+    struct Peak {
+        int x;
+        int height;
+    };
+    const Peak peaks[] = {{20, 92}, {78, 64}, {128, 104}, {190, 74}, {236, 96}, {292, 58}};
+    return picture(kW, kH, [&](Painter &p) {
+        for (int x = 0; x < kW; ++x) {
+            // The highest of the peaks' slopes here, falling a pixel down for a pixel across, and its peak.
+            int top = kH;
+            int peakX = 0;
+            for (const Peak &peak : peaks) {
+                const int y = kH - peak.height + roundDistance(x, peak.x, kW);
+                if (y < top) {
+                    top = y;
+                    peakX = peak.x;
+                }
+            }
+            top += int(noise(x / 3, 0, 31) % 3);
+            // Left of its peak faces the sun.
+            const bool sunny = (x - peakX + kW) % kW > kW / 2 || x == peakX;
+            for (int y = std::max(0, top); y < kH; ++y) {
+                const int below = y - top;
+                char c = sunny ? 'W' : ((x + y) % 2 ? 'K' : 'W');
+                if (below < 10 + int(noise(x, 1, 32) % 4) && top < kH - 60)
+                    c = sunny ? 'w' : 'W';
+                p.set(x, y, c);
+            }
+        }
+    });
+}
+
+// Nearer hills: rounded, green, a lighter rim and bushes on them; their ends meeting round.
+image::Image hills() {
+    constexpr int kW = 320;
+    constexpr int kH = 64;
+    struct Hill {
+        int x;
+        int half; // its width either side
+        int height;
+    };
+    const Hill bumps[] = {{40, 70, 44}, {150, 90, 56}, {250, 64, 38}, {310, 50, 30}};
+    return picture(kW, kH, [&](Painter &p) {
+        for (int x = 0; x < kW; ++x) {
+            int top = kH;
+            for (const Hill &h : bumps) {
+                const int d = roundDistance(x, h.x, kW);
+                if (d < h.half)
+                    top = std::min(top, kH - h.height + h.height * d * d / (h.half * h.half));
+            }
+            for (int y = top; y < kH; ++y) {
+                char c = y - top < 2 ? 'G' : 'g';
+                if (y - top > 3 && noise(x / 4, y / 3, 41) % 23 == 0)
+                    c = 'G';
+                p.set(x, y, c);
+            }
+        }
+    });
+}
+
+// Clouds: puffs of rounds together, white with a light underside, kept off the picture's edges up and down so that
+// it repeats every way without a cut.
+image::Image clouds() {
+    constexpr int kW = 256;
+    constexpr int kH = 96;
+    struct Puff {
+        int x;
+        int y;
+        int r;
+    };
+    const Puff puffs[] = {{30, 30, 10}, {44, 24, 13}, {60, 30, 10}, {150, 66, 9}, {164, 60, 12}, {180, 64, 11},
+                          {196, 68, 8}, {232, 22, 7}, {242, 18, 9}, {252, 23, 7}, {100, 80, 6},  {110, 77, 8}};
+    const auto inCloud = [&](int x, int y) {
+        for (const Puff &c : puffs) {
+            const int dx = roundDistance(x, c.x, kW);
+            const int dy = y - c.y;
+            // Flattened below, as clouds are.
+            if (dx * dx + dy * dy * (dy > 0 ? 4 : 1) < c.r * c.r)
+                return true;
+        }
+        return false;
+    };
+    return picture(kW, kH, [&](Painter &p) {
+        for (int y = 0; y < kH; ++y)
+            for (int x = 0; x < kW; ++x)
+                if (inCloud(x, y))
+                    p.set(x, y, inCloud(x, y + 3) ? 'w' : 'C');
+    });
+}
+
+// A planet seen from far off: blue seas and green land, white at its poles, its night side dark.
+image::Image planet() {
+    constexpr int kSize = 64;
+    constexpr int kR = 26;
+    constexpr int kMiddle = kSize / 2;
+    return picture(kSize, kSize, [&](Painter &p) {
+        for (int y = 0; y < kSize; ++y)
+            for (int x = 0; x < kSize; ++x) {
+                const int dx = x - kMiddle;
+                const int dy = y - kMiddle;
+                if (dx * dx + dy * dy >= kR * kR)
+                    continue;
+                char c = noise(x / 5, y / 4, 51) % 3 == 0 ? 'g' : 'b';
+                if (std::abs(dy) > kR - 5)
+                    c = 'w';
+                // The sun from the top left: past a round shifted that way, night.
+                const int nx = dx + 10;
+                const int ny = dy + 8;
+                if (nx * nx + ny * ny > kR * kR)
+                    c = (x + y) % 2 ? 'k' : (c == 'w' ? 'K' : 'b');
+                p.set(x, y, c);
+            }
+    });
+}
+
 } // namespace
+
+image::Image backdropArt(BackdropArt which) {
+    switch (which) {
+    case BackdropArt::kMountains:
+        return mountains();
+    case BackdropArt::kHills:
+        return hills();
+    case BackdropArt::kClouds:
+        return clouds();
+    case BackdropArt::kPlanet:
+        break;
+    }
+    return planet();
+}
+
+const char *backdropArtFile(BackdropArt which) {
+    switch (which) {
+    case BackdropArt::kMountains:
+        return "mountains.png";
+    case BackdropArt::kHills:
+        return "hills.png";
+    case BackdropArt::kClouds:
+        return "clouds.png";
+    case BackdropArt::kPlanet:
+        break;
+    }
+    return "planet.png";
+}
 
 bool inKeySymbol(int colour, int x, int y) {
     if (x < 0 || y < 0 || x >= kKeySymbolSize || y >= kKeySymbolSize)

@@ -132,6 +132,7 @@ Editor::Editor(System &sys, const GameTarget &target, audio::Mixer *mixer, audio
     _screen.create(kEditorW, kEditorH, PixelFormat::kRGBA32);
     _mapSurface.create(kMapW, kMapH, PixelFormat::kRGBA32);
     _testScreen.create(screenWidth(target), kScreenH, PixelFormat::kRGBA32);
+    _preview.create(screenWidth(target), kScreenH, PixelFormat::kRGBA32);
 }
 
 Error Editor::open() {
@@ -141,6 +142,7 @@ Error Editor::open() {
     for (const std::string &problem : _artProblems)
         log::warning("Platformer: %s; the engine's own art is used for it", problem.c_str());
     computeTileColours();
+    readTexts();
     _input.configure(_target.settings);
     if (const Error e = _sys.initGraphics(kEditorW, kEditorH, PixelFormat::kRGBA32))
         return e;
@@ -158,6 +160,7 @@ Error Editor::open() {
 Editor::Result Editor::run() {
     while (step()) {}
     _sys.setTextInput(false);
+    _textInput = false;
     _sounds.music("");
     return _result;
 }
@@ -183,6 +186,7 @@ bool Editor::step() {
     // A change made by a click, a key or the panel is a step at once; a drag's, once it's let go.
     if (!_inStroke)
         takeStep();
+    syncTextInput();
     // The Art panel's music plays only while it's open.
     if (!_test && _panel != Panel::kArt && !_sounds.playing().empty())
         _sounds.music("");
@@ -216,6 +220,8 @@ void Editor::handle(const Event &ev) {
     case EventType::kTextInput:
         if (_field.active)
             _field.edit.insert(ev.text);
+        else if (_panel == Panel::kTexts && _choices.empty() && !_help)
+            textType(ev.text);
         break;
     default:
         break;
@@ -239,6 +245,8 @@ void Editor::key(const Event &ev) {
         return;
     }
     if (_panel == Panel::kPixels && pixelKey(ev))
+        return;
+    if (_panel == Panel::kTexts && textKey(ev))
         return;
     if (ctrl) {
         if (ev.key == 'z')
@@ -347,6 +355,9 @@ void Editor::key(const Event &ev) {
     case 'g':
         show(Shown::kGrid, !_grid);
         break;
+    case 't':
+        editText(_textShown);
+        break;
     case 'o':
         show(Shown::kObjects, !_objectsShown);
         break;
@@ -425,6 +436,14 @@ void Editor::mouseDown(const Event &ev) {
         }
         return;
     }
+    if (_panel == Panel::kTexts) {
+        // Over the text, a click puts the cursor there; the level isn't shown, nor edited.
+        if (ev.button == MouseButton::kLeft) {
+            _leftDown = true;
+            textMouse(_mouseX, _mouseY);
+        }
+        return;
+    }
     if (ev.button == MouseButton::kMiddle) {
         _middleDown = true;
         return;
@@ -478,6 +497,11 @@ void Editor::mouseMove(const Event &ev) {
     if (_panel == Panel::kPixels) {
         if (_leftDown || _rightDown)
             pixelMouse(_mouseX, _mouseY, _rightDown, false);
+        return;
+    }
+    if (_panel == Panel::kTexts) {
+        if (_leftDown)
+            textMouse(_mouseX, _mouseY);
         return;
     }
     if (_middleDown) {
@@ -546,7 +570,7 @@ void Editor::mouseUp(const Event &ev) {
         _middleDown = false;
         return;
     }
-    if (_panel == Panel::kPixels) {
+    if (_panel == Panel::kPixels || _panel == Panel::kTexts) {
         _leftDown = _rightDown = false;
         _pixStroke = false;
         return;
@@ -627,6 +651,13 @@ void Editor::wheel(const Event &ev) {
     }
     if (_panel == Panel::kPixels)
         return;
+    if (_panel == Panel::kTexts) {
+        // The cursor, and with it the lines shown, three lines a step.
+        TextEdit &t = shownText().edit;
+        for (int i = 0; i < 3 * std::abs(ev.wheelY); ++i)
+            ev.wheelY > 0 ? t.up(kTextsColumns) : t.down(kTextsColumns);
+        return;
+    }
     if (ctrl)
         zoomBy(ev.wheelY > 0 ? 1 : -1);
     else if (shift)
@@ -1680,6 +1711,8 @@ bool Editor::save() {
         _projectDirty = false;
         _history.saved(Part::kGame);
     }
+    if (!saveTexts())
+        return false;
     // The sprites first: reading the tiles back after their save reads the sprites too.
     if (_spritesDirty && !saveSprites())
         return false;
@@ -2185,7 +2218,12 @@ void Editor::checkNow() {
     _problems = checkGameFolder(_dir, _project, _art.tiles().count(), _file, &_level);
     for (const std::string &problem : _artProblems)
         _problems.push_back({{}, problem});
-    for (const std::string &problem : mediaProblems(_dir, _art))
+    // The story and the ending as they're typed here, saved or not.
+    std::map<std::string, std::string> texts;
+    for (const GameText which : {GameText::kStory, GameText::kEnding})
+        if (_texts[size_t(which)].readable)
+            texts[gameTextFile(which)] = _texts[size_t(which)].edit.text();
+    for (const std::string &problem : mediaProblems(_dir, _art, &texts))
         _problems.push_back({{}, problem});
     // The level being edited first, then the game's own, then each other level's.
     const auto rank = [this](const Problem &p) {
@@ -2197,6 +2235,16 @@ void Editor::checkNow() {
 }
 
 void Editor::goToProblem(const Problem &problem) {
+    // A line of the story or the ending: the Texts panel, at it.
+    GameText which = GameText::kStory;
+    int line = 0;
+    if (textProblemAt(problem, which, line)) {
+        if (editText(which)) {
+            shownText().edit.moveTo(int(kMaxGameText) + 1, line - 1, 0);
+            message(problem.text);
+        }
+        return;
+    }
     if (problem.level.empty() || problem.level == _file)
         showProblem(problem);
     else
@@ -2309,7 +2357,7 @@ void Editor::typeInto(const std::string &label, const std::string &text,
     _field.active = true;
     _field.box = box;
     _field.top = 0;
-    _sys.setTextInput(true);
+    syncTextInput();
     if (box)
         message("Enter starts a new line; Ctrl+Enter takes the text, Esc leaves it as it was");
 }
@@ -2373,7 +2421,7 @@ void Editor::fieldKey(const Event &ev) {
 
 void Editor::endField() {
     _field.active = false;
-    _sys.setTextInput(false);
+    syncTextInput();
 }
 
 void Editor::pan(int dx, int dy) {
