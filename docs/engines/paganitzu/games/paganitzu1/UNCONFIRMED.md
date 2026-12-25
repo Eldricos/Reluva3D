@@ -37,6 +37,7 @@ What the files show, and how sure each fact is, is on their own pages
 None yet.
 
 ## Inferred
+
 - **The original's hang** at spikes
   ([creatures](../../systems/creatures.md#slips-in-the-original)): seen in a
   made-up room; that one of its own rooms allows it, with a boulder, hasn't

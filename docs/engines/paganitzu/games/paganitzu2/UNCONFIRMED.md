@@ -28,6 +28,7 @@ What the files show, and how sure each fact is, is on their own pages
 None yet.
 
 ## Inferred
+
 - **The black lines across the dagger**
   ([ending](../../systems/ending.md#part-2s)): that they're a slip of the
   program's. They're drawn as it draws them.

@@ -33,6 +33,7 @@ None yet.
 None yet.
 
 ## Guessed
+
 - **How often a speaking statue glints**
   ([rooms' events](../../systems/room-events.md#part-3s-events)): the original
   draws it as fast as the PC can. Here each of its two pictures comes up in one
