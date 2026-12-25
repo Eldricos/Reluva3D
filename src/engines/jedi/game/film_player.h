@@ -48,7 +48,7 @@ public:
 
     /** The frame, and how it comes on the screen. */
     ///@{
-    const Picture &picture() const { return _picture; }
+    const FilmPicture &picture() const { return _picture; }
     Cut cut() const { return _cut; }
     ///@}
     /** What the sounds do as the frame is made ready. */
@@ -95,7 +95,7 @@ private:
     std::optional<TextCrawl> _crawl;
     int _crawlLag = 0;
     int _frame = 0;
-    Picture _picture;
+    FilmPicture _picture;
     Cut _cut;
     std::vector<SoundCommand> _sounds;
     std::optional<int> _cue;

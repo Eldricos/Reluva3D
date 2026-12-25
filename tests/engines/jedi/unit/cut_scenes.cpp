@@ -50,7 +50,7 @@ LfdArchive openLfd(const std::filesystem::path &file, const std::vector<Packed> 
 void testTransition(const std::filesystem::path &) {
     Screen screen;
     screen.colors.fill(30);
-    Picture next;
+    FilmPicture next;
     next.colors.fill(60);
     std::ranges::fill(next.pixels, uint8_t(1));
     next.drawn = {{-5, 0, 160, 300}, {170, 0, 400, kScreenHeight}};
@@ -116,7 +116,7 @@ void testShowing(const std::filesystem::path &) {
     screen.add({90, 40, 130, 80}); // a bit of the first's, and what comes of it of the others'
     CHECK(screen.drawn.size() == 1 && screen.drawn[0].left == 0 && screen.drawn[0].bottom == 80);
 
-    Picture picture;
+    FilmPicture picture;
     const auto show = [&](uint8_t color, std::vector<Area> drawn, Cut cut) {
         std::ranges::fill(picture.pixels, color);
         picture.drawn = std::move(drawn);

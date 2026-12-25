@@ -3,17 +3,13 @@
 
 #pragma once
 
+#include "engines/jedi/screen.h"
+
 #include <array>
 #include <cstdint>
 #include <vector>
 
 namespace reluva::jedi {
-
-/** The screen the game draws on. */
-///@{
-constexpr int kScreenWidth = 320;
-constexpr int kScreenHeight = 200;
-///@}
 
 /** A palette's 256 colours, red, green and blue each of the VGA's 6 bits; the fades are worked out in them. */
 using Colors = std::array<uint8_t, 768>;
@@ -27,7 +23,7 @@ struct Area {
 };
 
 /** What the screen is to show. */
-struct Picture {
+struct FilmPicture {
     std::vector<uint8_t> pixels = std::vector<uint8_t>(size_t(kScreenWidth) * kScreenHeight);
     Colors colors{};
     std::vector<Area> drawn; // where, one after another; it may be past the screen's edges
@@ -71,7 +67,7 @@ struct Cut {
 class Transition {
 public:
     /** From the colours on the screen to a picture; without a cut, at once. Both have to outlive it. */
-    Transition(const Colors &from, const Picture &to, Cut cut);
+    Transition(const Colors &from, const FilmPicture &to, Cut cut);
 
     bool done() const { return _step > _steps; }
     /** Takes a step on the screen. Whether its colours changed, for which the original waits for the display. */
@@ -83,7 +79,7 @@ private:
     void showPart(Screen &screen) const;
 
     Colors _from;
-    const Picture &_to;
+    const FilmPicture &_to;
     Cut _cut;
     int _steps = 0; // there is one more
     int _step = 0;

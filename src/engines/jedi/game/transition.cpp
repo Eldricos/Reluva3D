@@ -104,7 +104,7 @@ void Screen::add(Area area) {
     drawn.push_back(area);
 }
 
-Transition::Transition(const Colors &from, const Picture &to, Cut cut)
+Transition::Transition(const Colors &from, const FilmPicture &to, Cut cut)
     : _from(from), _to(to), _cut{cut.picture & 0xff, cut.colors}, _steps(cut ? stepsOf(_cut.picture) : 0) {
 }
 

@@ -76,7 +76,7 @@ protected:
 
     void drawFile(Surface &screen) override {
         constexpr int kScale = 2;
-        const Picture &picture = _player.picture();
+        const FilmPicture &picture = _player.picture();
         Palette palette;
         palette.loadVga(picture.colors.data());
         for (int y = 0; y < kScreenHeight; ++y)
