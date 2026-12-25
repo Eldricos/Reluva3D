@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// reluva-tool's shared commands for Windows programs: reading them, and running
-// them in the x86 interpreter.
+// reluva-tool's shared commands for DOS and Windows programs: reading them, and
+// running Windows' in the x86 interpreter.
 
 #include "devtools/tool.h"
 
+#include "common/dos_program.h"
 #include "common/ne.h"
 #include "common/pe.h"
+#include "common/stream.h"
 #include "emulation/x86/cpu.h"
 #include "emulation/x86/disasm.h"
 #include "emulation/x86/media_needs.h"
@@ -316,6 +318,31 @@ int cmdMediaNeeds(int argc, char **argv) {
     return 0;
 }
 
+// Where a DOS program starts and how much there is, and its bytes as they'd be
+// in memory, unpacked, if a file for them is given.
+int cmdDosInfo(int argc, char **argv) {
+    if (argc < 3) {
+        std::fprintf(stderr, "usage: reluva-tool dos-info <file.exe> [output file]\n");
+        return 2;
+    }
+    Bytes d;
+    if (!readFile(argv[2], d))
+        return 1;
+    reluva::DosProgram program;
+    if (reluva::Error err = reluva::readDosProgram(d, program)) {
+        std::fprintf(stderr, "%s: %s\n", argv[2], err.message.c_str());
+        return 1;
+    }
+    std::printf("%s%zu bytes in memory, %zu relocations, starts at %04x:%04x, stack %04x:%04x\n",
+                program.packed ? "packed by EXEPACK, " : "", program.image.size(), program.relocations.size(),
+                program.codeSegment, program.codeOffset, program.stackSegment, program.stackOffset);
+    if (argc > 3 && !reluva::writeFile(argv[3], program.image)) {
+        std::fprintf(stderr, "can't write %s\n", argv[3]);
+        return 1;
+    }
+    return 0;
+}
+
 std::string describe(const reluva::NeImage::Id &id) {
     return id.name.empty() ? std::to_string(id.number) : id.name;
 }
@@ -407,6 +434,9 @@ const Commands kCommands(
     {
         {"pe-info", "<file.dll|file.exe>",
          "what a Windows executable or DLL holds and needs: its sections, exports, imports and relocations", cmdPeInfo},
+        {"dos-info", "<file.exe> [output file]",
+         "a DOS program's size, start and stack, unpacked if EXEPACK packed it (and write it as it is in memory)",
+         cmdDosInfo},
         {"ne-info", "<file>",
          "what a 16-bit Windows program, DLL or font file (.fon) holds and needs: its segments, imports, exports and resources",
          cmdNeInfo},

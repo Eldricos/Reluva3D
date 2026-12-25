@@ -79,6 +79,8 @@ Laid out as `src/common/` is, a page per component:
 - **[random.md](common/random.md):** random numbers, the same from one seed
   on every system.
 - **[dcl.md](common/dcl.md):** PKWARE DCL ("implode") compression.
+- **[dos-programs.md](common/dos-programs.md):** DOS programs (MZ), and those
+  packed by EXEPACK.
 - **[ms-compress.md](common/ms-compress.md):** setup disks' compressed
   files (SZDD and KWAJ: `SETUP.EX_`).
 - **[wise.md](common/wise.md):** Wise installers, taken apart without
