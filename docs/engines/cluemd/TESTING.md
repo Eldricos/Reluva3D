@@ -16,8 +16,8 @@ files):
 | `cluemd.unit.pictures` | The screens, the cards, the figures with each suspect's colours, and the font, for EGA and CGA; files too short, and lines too long |
 | `cluemd.unit.program_data` | The text, the menus, the board, its small pictures and the pointers found in a made-up program, EGA's and CGA's; and programs with a wrong byte, refused or read but never crashing |
 | `cluemd.unit.saves` | A saved game's layout, there and back, and with each byte changed: refused or read, but never crashing; names, the folder and what else may be in it; the box to choose from; and each part of a turn gone on with |
-| `cluemd.unit.screens` | The alerts, their layout and every way to answer them; the menus and what each command does; the pointer; players chosen and names typed, with keys bound to the pointer too |
-| `cluemd.unit.turns` | Turns on the screen: moving, suggesting, replying by hand, nobody answering, snooping, accusing rightly and wrongly, the notes and the cards, stopping behind somebody, computer players' turns between people's, and the dice on CGA |
+| `cluemd.unit.screens` | The alerts, their layout and every way to answer them; the menus and what each command does, by its own key too; the pointer; players chosen and names typed, with keys bound to the pointer too |
+| `cluemd.unit.turns` | Turns on the screen: moving, suggesting, replying by hand, nobody answering, snooping, accusing rightly and wrongly, the notes and the cards, by keys of their own too, stopping behind somebody, computer players' turns between people's, and the dice on CGA |
 
 ### The basic engine test
 

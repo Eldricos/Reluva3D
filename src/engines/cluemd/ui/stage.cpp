@@ -4,6 +4,7 @@
 #include "engines/cluemd/ui/stage.h"
 
 #include "engines/cluemd/game/game_data.h"
+#include "engines/cluemd/ui/shortcuts.h"
 
 #include <algorithm>
 
@@ -25,7 +26,7 @@ constexpr int kGlassMiddle = 6;
 Stage::Stage(System &system, const GameData &data, const std::map<std::string, std::string> &settings)
     : _system(system), _pointers(data.program.pointers), _bell(system, settings), _canvas(data.font, data.display),
       _pointer(kStart) {
-    _source.configure(input::PointerCommands::kBasic, settings);
+    _source.configure(input::PointerCommands::kBasic, settings, shortcutActions());
     _keysBound = std::ranges::any_of(settings, [](const auto &setting) {
         return setting.first.starts_with("binding.") && setting.second.find("key:") != std::string::npos;
     });
@@ -45,6 +46,8 @@ Input Stage::next(uint64_t until) {
         Event event;
         while (_inputs.empty() && _source.poll(_system, event, kScreenW, kScreenH))
             take(event);
+        for (const std::string &id : _source.takeCommands())
+            _inputs.push_back({.kind = Input::Kind::kCommand, .command = shortcut(id)});
         if (!_inputs.empty()) {
             const Input input = _inputs.front();
             if (input.kind != Input::Kind::kLeave)

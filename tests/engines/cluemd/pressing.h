@@ -139,6 +139,13 @@ inline Event release(int x, int y) {
     return mouse(EventType::kMouseUp, x, y);
 }
 
+/** The window losing the focus, or getting it back. */
+inline Event focus(bool has) {
+    Event ev;
+    ev.type = has ? EventType::kFocusGained : EventType::kFocusLost;
+    return ev;
+}
+
 /** Nothing, for so many seconds. */
 inline Step pause(int seconds) {
     Step step;

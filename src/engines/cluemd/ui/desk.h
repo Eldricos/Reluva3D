@@ -62,8 +62,8 @@ public:
     SavedGame takeLoaded() { return std::move(_loaded); }
 
 private:
-    /** Opens the menu a release at the pointer is on, if any, and does what's chosen. */
-    Outcome released();
+    /** Opens the menu a release is on, if any, and does what's chosen; or what a command says. */
+    Outcome heard(const Input &input);
     Outcome choose(Command command);
     Outcome showAbout();
     void askToSave();

@@ -8,6 +8,7 @@
 #include "engines/cluemd/detection.h"
 #include "engines/cluemd/game/game.h"
 #include "engines/cluemd/game/save_files.h"
+#include "engines/cluemd/ui/shortcuts.h"
 #include "engines/engine.h"
 
 #include <utility>
@@ -72,8 +73,12 @@ public:
     }
 
     std::vector<InputAction> inputActions(const std::string &gameId) const override {
-        return gameId == kGameId ? input::AdventurePointer::actions(input::PointerCommands::kBasic)
-                                 : std::vector<InputAction>{};
+        if (gameId != kGameId)
+            return {};
+        std::vector<InputAction> actions = input::AdventurePointer::actions(input::PointerCommands::kBasic);
+        for (InputAction &action : shortcutActions())
+            actions.push_back(std::move(action));
+        return actions;
     }
 
     std::vector<GameOption> engineOptions() const override {

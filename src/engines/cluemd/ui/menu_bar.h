@@ -56,6 +56,7 @@ public:
     ///@}
     /** Whether an item can be chosen: all can, until told otherwise. */
     void setEnabled(Command command, bool enabled) { state(command).disabled = !enabled; }
+    bool enabled(Command command) const { return !state(command).disabled; }
 
 private:
     struct State {

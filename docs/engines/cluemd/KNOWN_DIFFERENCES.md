@@ -20,7 +20,7 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 | Printing with nothing said | Nothing happens | An alert says so | It would look as if it didn't work |
 | While the bell rings | The game stops | It goes on: the token flashes at once | Half a second each time |
 | Damaged saved games | Loaded as they are | Refused | They could be anything |
-| Controls | The mouse, and the keyboard for names and alerts. `DRVKEY.EXE` and `DRVJOY.EXE` stand in for a mouse | The pointer, its button, Escape and Enter can be bound to any key, button or controller | Reluva's launcher offers it for every game |
+| Controls | The mouse, and the keyboard for names and alerts. `DRVKEY.EXE` and `DRVJOY.EXE` stand in for a mouse | The pointer, its button, Escape and Enter can be bound to any key, button or controller. So can *Show Notes*, *Show Cards*, *Accuse*, *Save Game* and *Load Game*, which then need no menu | Reluva's launcher offers it for every game |
 
 ## Bugs fixed
 

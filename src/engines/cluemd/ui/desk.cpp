@@ -29,9 +29,8 @@ Outcome Desk::wait() {
             return Outcome::kLeave;
         if (input.kind == Input::Kind::kPress)
             return Outcome::kGoOn;
-        if (input.kind == Input::Kind::kRelease)
-            if (const Outcome outcome = released(); outcome != Outcome::kGoOn)
-                return outcome;
+        if (const Outcome outcome = heard(input); outcome != Outcome::kGoOn)
+            return outcome;
     }
 }
 
@@ -43,14 +42,15 @@ Outcome Desk::hold(uint64_t ms) {
             return Outcome::kLeave;
         if (input.kind == Input::Kind::kNone)
             return Outcome::kGoOn;
-        if (input.kind == Input::Kind::kRelease)
-            if (const Outcome outcome = released(); outcome != Outcome::kGoOn)
-                return outcome;
+        if (const Outcome outcome = heard(input); outcome != Outcome::kGoOn)
+            return outcome;
     }
 }
 
-Outcome Desk::released() {
-    const int menu = _menus.menuAt(_stage.pointer());
+Outcome Desk::heard(const Input &input) {
+    if (input.kind == Input::Kind::kCommand && _menus.enabled(input.command))
+        return choose(input.command);
+    const int menu = input.kind == Input::Kind::kRelease ? _menus.menuAt(_stage.pointer()) : 0;
     return menu ? choose(_menus.choose(_stage, menu)) : Outcome::kGoOn;
 }
 

@@ -8,6 +8,7 @@
 #include "engines/cluemd/formats/program_data.h"
 #include "engines/cluemd/render/canvas.h"
 #include "engines/cluemd/ui/bell.h"
+#include "engines/cluemd/ui/menu_bar.h"
 
 #include <array>
 #include <cstdint>
@@ -33,11 +34,13 @@ struct Input {
         kRelease, ///< It came up.
         kKey,     ///< `key` went down, or repeats.
         kLetter,  ///< `letter` was typed, while Stage::setTyping is on.
+        kCommand, ///< `command` was given without its menu.
         kLeave,   ///< The window was closed, or the player wants the launcher back.
     };
     Kind kind = Kind::kNone;
     uint32_t key = 0; ///< common/events.h's codes.
     char letter = 0;  ///< Printable ASCII.
+    Command command = Command::kNone;
 };
 
 /** How long a number of the display's frames last, in milliseconds: EGA shows 60 a second. */

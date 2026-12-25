@@ -72,7 +72,10 @@ installed to (`\CLUE`), or the floppies' files copied into one folder.
 - **Computer Players' Levels,** there too: *Comp 1* to *3* play all alike, as in
   the original, or differently
   ([computers.md](systems/computers.md#the-levels)).
-- **A controller** can move the pointer: Game Controls, in the launcher.
+- **Game Controls,** in the launcher: any key, button or controller for the
+  pointer, and for *Show Notes*, *Show Cards*, *Accuse*, *Save Game* and
+  *Load Game* without their menus. A controller's upper and left face
+  buttons show the notes and the cards to start with.
 - **To see its files,** run `reluva-viewer` on the folder. Tab goes to the
   next page, Escape leaves, and each page lists its own keys.
 - **No manual** came with the copy looked at, so none is offered.
@@ -106,7 +109,7 @@ installed to (`\CLUE`), or the floppies' files copied into one folder.
 | `formats/` | Reading the pictures, the font, the text, the board and the pointers |
 | `game/` | The game from start to end: its rules, its random numbers, its players, what the computer's know and do, and its files, loaded from its folder |
 | `render/` | The screen, and drawing on it |
-| `ui/` | The pointer and input, the menus, the alerts, and every screen of the game |
+| `ui/` | The pointer and input, the menus and their commands in Game Controls, the alerts, and every screen of the game |
 | `pages/` | The data viewer's pages |
 | `metadata/` | What the launcher says of the game |
 | `tools/` | `reluva-tool cluemd` commands (`reluva-tool help cluemd` lists them) |

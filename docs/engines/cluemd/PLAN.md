@@ -106,7 +106,7 @@ The scripts and what they need stay outside Reluva; players need neither.
 | Name | *Clue: Master Detective* |
 | Verify Game Files | Done: by each file's hash, or in an unknown release by reading each to its end |
 | Saves | Done: under `GameTarget::savePath`, by names the player chooses |
-| Game Controls | Done: the pointer, its button, Escape and Enter, by the shared `AdventurePointer` (`src/common/adventure_pointer.h`). Later, an action for each menu command worth a key |
+| Game Controls | Done: the pointer, its button, Escape and Enter, by the shared `AdventurePointer` (`src/common/adventure_pointer.h`); and *Show Notes*, *Show Cards*, *Accuse*, *Save Game* and *Load Game* ([interface.md](systems/interface.md#in-reluva)) |
 | The game's own controls | `kLauncherOnly`: it has no controls menu |
 | Import, Discs Needed, Missing Content | None, as said under [Goal](#goal) |
 | Options | *Graphics*, *Picture Shape*, *Random Numbers* and *Computer Players' Levels* done |

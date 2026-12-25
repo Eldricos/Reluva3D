@@ -173,6 +173,11 @@ numbers.
 - **Input and the pointer,** `Stage` in `ui/stage.h`. The mouse and a
   controller come by the shared `AdventurePointer`, so each of its actions can
   be bound in Game Controls.
+- **Menu commands of their own there,** `ui/shortcuts.h`: *Show Notes*, *Show
+  Cards*, *Accuse*, *Save Game* and *Load Game*. Each does what its menu's item
+  does, where a menu can be opened and while the item can be chosen. Two have a
+  controller's button to start with, none a key: the original's keys do
+  nothing.
 - **The menus and what they do,** `MenuBar` and `Desk`; **the alerts,**
   `ask` in `ui/alert.h`; **the screens,** `ui/opening.h` and
   `ui/setup_screen.h`; **the box to save and load,** `ui/save_dialog.h`.
@@ -183,8 +188,7 @@ numbers.
 - **By command:** `reluva-tool cluemd play` plays it without a window, a
   step at a time, and keeps pictures of its screens.
 - **Different here:**
-  [KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md#by-choice). What isn't done
-  yet says so in an alert.
+  [KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md#by-choice).
 
 ## Sources and checks
 

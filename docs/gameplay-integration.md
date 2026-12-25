@@ -152,6 +152,9 @@ stick and D-pad as the left moves the pointer; native arrow repeat is
 retained. Note entry and modal menus suppress camera input, and typed text
 suppresses mapped keys. The adapter has automated build and regression
 coverage; retail game acceptance remains open.
+Clue: Master Detective has the same basic set, and five commands of its menus.
+`AdventurePointer::configure` takes such commands of a game's own, in the
+same context as the pointer's; `takeCommands` says when they're given.
 AWE's Murder on the Orient Express exposes inventory, game menu, save/load
 menus and quick-save/load shortcuts in the adventure context. The adapter
 calls native handlers, keeps Escape and ordinary pointer interaction native,
@@ -1347,7 +1350,7 @@ The titles, and why each is where it is:
 | Ultimate Yahtzee (hosted) | Launcher only | Options → Game Settings holds advice, sound and scoring, no keys (systems/startup.md). No Game Controls, so its controls are fixed |
 | New Worlds | Launcher only | Game Options holds the volumes and the screen size alone; its keys, mouse buttons and wheel turns are fixed, so Game Controls moves them |
 | SimAnt (hosted) | Launcher only | its keys are fixed in its program; Reluva gives it those for what's bound (its systems/controls.md) |
-| Clue: Master Detective | Launcher only | nothing in its four menus sets a key |
+| Clue: Master Detective | Launcher only | nothing in its four menus sets a key. Game Controls has five of their commands |
 
 The testbed diagnostic has no group.
 

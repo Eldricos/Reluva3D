@@ -8,6 +8,7 @@
 #include "engines/cluemd/ui/alert.h"
 #include "engines/cluemd/ui/desk.h"
 #include "engines/cluemd/ui/setup_screen.h"
+#include "engines/cluemd/ui/shortcuts.h"
 #include "engines/cluemd/ui/stage.h"
 #include "tests/engines/cluemd/install.h"
 #include "tests/engines/cluemd/pressing.h"
@@ -22,6 +23,7 @@ using namespace reluva;
 using namespace reluva::cluemd;
 using test::click;
 using test::mouse;
+using test::pause;
 using test::press;
 using test::read;
 using test::reads;
@@ -229,6 +231,43 @@ void testBoundKeys(const std::filesystem::path &tmp) {
     CHECK(players[1].name == "ed");
 }
 
+// The menus' commands that can have an input of their own.
+void testShortcuts(const std::filesystem::path &tmp) {
+    for (const input::Action &action : shortcutActions())
+        CHECK(shortcut(action.id) != Command::kNone);
+    CHECK(shortcut("left_click") == Command::kNone);
+
+    Rig rig(tmp, {{"binding.interface.load_game", "key:L"}, {"binding.interface.show_notes", "key:N"}});
+    Desk desk(rig.stage, rig.data, tmp / "saves");
+    std::vector<Command> played;
+    desk.setPlay([&](Command command) {
+        played.push_back(command);
+        return Outcome::kGoOn;
+    });
+    desk.menus().setEnabled(Command::kShowNotes, false);
+    // Not while it can't be chosen from the menu either, nor over an alert or a menu.
+    rig.system.steps = {pause(1),
+                        tap('n'),
+                        test::Step([&](const Surface &) {
+                            CHECK(played.empty());
+                            desk.menus().setEnabled(Command::kShowNotes, true);
+                        }),
+                        tap('n'),
+                        test::Step([&](const Surface &) { CHECK(played.size() == 1); }),
+                        click(12, 3),
+                        tap('n'),
+                        click(200, 100),
+                        tap('l'),
+                        pause(1),
+                        reads(13, 10, "message 13"),
+                        tap('n'),
+                        tap(key::kEscape),
+                        press(20, 20)};
+    while (!rig.system.done())
+        CHECK(desk.wait() == Outcome::kGoOn);
+    CHECK(played == std::vector{Command::kShowNotes});
+}
+
 } // namespace
 
 static const test::Suite kSuite("cluemd.unit.screens",
@@ -241,4 +280,5 @@ static const test::Suite kSuite("cluemd.unit.screens",
                                     {"setup", testSetup},
                                     {"names", testNames},
                                     {"bound keys", testBoundKeys},
+                                    {"shortcuts", testShortcuts},
                                 });

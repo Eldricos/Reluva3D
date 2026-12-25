@@ -34,6 +34,7 @@ reluva_add_engine(cluemd
         ui/save_dialog.cpp
         ui/room_view.cpp
         ui/setup_screen.cpp
+        ui/shortcuts.cpp
         ui/stage.cpp)
 
 # Its reluva-tool commands (reluva-tool help cluemd lists them).

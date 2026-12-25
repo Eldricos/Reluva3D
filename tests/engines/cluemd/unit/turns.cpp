@@ -44,8 +44,9 @@ Players three(PlayerKind others = PlayerKind::kHuman) {
 // 30 24 22 4 28.
 struct Table : test::Rig {
     explicit Table(const std::filesystem::path &tmp, PlayerKind others = PlayerKind::kHuman,
-                   Display display = Display::kEga)
-        : Rig(tmp, {}, display), desk(stage, data, tmp / "saves"), match(data.program.board, three(others), chance) {}
+                   Display display = Display::kEga, const std::map<std::string, std::string> &settings = {})
+        : Rig(tmp, settings, display), desk(stage, data, tmp / "saves"),
+          match(data.program.board, three(others), chance) {}
 
     Outcome play(const std::vector<test::Step> &steps) {
         system.steps.insert(system.steps.end(), steps.begin(), steps.end());
@@ -292,6 +293,38 @@ void testNotesAndCards(const std::filesystem::path &tmp) {
     CHECK(outcome == Outcome::kNewGame && table.match.seats[0].notes[0] == kUnsureMark);
 }
 
+// The same by keys of their own; and a card isn't left turned over by a window that loses the focus.
+void testShortcuts(const std::filesystem::path &tmp) {
+    Table table(tmp, PlayerKind::kHuman, Display::kEga,
+                {{"binding.interface.show_notes", "key:N"},
+                 {"binding.interface.show_cards", "key:C"},
+                 {"binding.interface.accuse", "key:A"}});
+    const Outcome outcome = table.play({pause(1),
+                                        tap('n'),
+                                        shows("goes first."),
+                                        tap(key::kReturn),
+                                        pause(5),
+                                        tap('n'),
+                                        test::reads(1, 3, "suspect 0......[C]"),
+                                        tap('n'),
+                                        tap('c'),
+                                        table.card(16, 16, 0),
+                                        test::Step(press(20, 20)),
+                                        table.card(16, 16, 21),
+                                        test::Step(test::focus(false)),
+                                        test::Step(test::focus(true)),
+                                        table.card(16, 16, 0),
+                                        kExitTen,
+                                        shows("suspect 0......[C]"),
+                                        click(200, 139),
+                                        dice(5, 3),
+                                        tap('a'),
+                                        shows("Is it so ?"),
+                                        tap(key::kEscape),
+                                        test::leave()});
+    CHECK(outcome == Outcome::kLeave);
+}
+
 void testStoppingBehind(const std::filesystem::path &tmp) {
     // The first begins, with ones on both dice.
     uint32_t seed = 0;
@@ -396,6 +429,7 @@ static const test::Suite kSuite("cluemd.unit.turns", {
                                                          {"dice on CGA", testCgaDice},
                                                          {"bell", testBell},
                                                          {"notes and cards", testNotesAndCards},
+                                                         {"shortcuts", testShortcuts},
                                                          {"stopping behind", testStoppingBehind},
                                                          {"computers", testComputers},
                                                          {"a computer snooping", testComputerSnooping},
