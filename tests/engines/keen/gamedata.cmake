@@ -20,7 +20,10 @@
 #   damaged  an import with a file missing, then one with a file changed,
 #            then one with its program changed: Verify Game Files has to name
 #            each (keen verify)
-# What each prints is checksummed, with a summary line, into a record:
+#   data     every file read to its end (keen check): what's in each, and a
+#            digest of it unpacked, a line to a file
+# What each prints is checksummed, with a summary line, into a record (what
+# the last does, whole):
 # tests/engines/keen/data/gamedata/<game>-<release>/<step>.txt. The step
 # passes when its record is the same as the committed one.
 #
@@ -100,6 +103,9 @@ elseif(STEP STREQUAL "damaged")
     import_game(copy)
     file(WRITE "${copy}/${program}" "Not a program.")
     record_damage(program "${copy}" "${program}")
+elseif(STEP STREQUAL "data")
+    run_tool(record keen check "${game_dir}" ${GAME})
+    string(REGEX REPLACE "  +" "  " record "${record}")
 else()
     message(FATAL_ERROR "No step ${STEP}")
 endif()

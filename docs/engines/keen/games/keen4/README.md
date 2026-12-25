@@ -20,8 +20,9 @@ has been at hand. Those whose program is called `KEEN4.EXE` or
 
 ## Where it stands
 
-Recognised, imported and its files checked. It can't be played yet:
-starting it says so. It's phase 6 of the [plan](../../PLAN.md#phases).
+Recognised, imported and its files checked; everything in them can be seen
+and heard in the data viewer. It can't be played yet: starting it says so.
+It's phase 6 of the [plan](../../PLAN.md#phases).
 
 ## Using it
 
@@ -42,4 +43,5 @@ are offered.
 | [REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md) | How it was worked out, and the tools |
 
 What it shares with the other games is in the engine's folder: [the
-files](../../formats/files.md). Its texts are among its graphics.
+files](../../formats/files.md), and a page for each kind. Its texts are
+[among its graphics](../../formats/galaxy-texts.md).

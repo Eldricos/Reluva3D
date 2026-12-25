@@ -15,8 +15,8 @@ extended. The facts themselves are on their pages, each with its source.
 
 - **The game's files:** release 1.31 from a later CD of the five games.
 - **The program,** `KEEN2.EXE`, unpacked by `reluva-tool unlzexe` and read for
-  its text and the names of its files.
-- **The original running** in DOSBox 0.74, left alone at its title.
+  its text, and disassembled where it differs from episode 1's.
+- **The original running** in DOSBox 0.74, its screens and its sound recorded.
 - **Published write-ups,** as for
   [episode 1](../keen1/REVERSE_ENGINEERING.md#sources).
 

@@ -1,0 +1,52 @@
+program  4464 tiles' behaviour, 1 text screen  ee75ed677e51fef805f4883cff643d69
+fonts  10 high, 7 high, 20 high  d970c59a62ce5f1e4fffff86129ee089
+pictures  96 pictures, 3 of them masked  e215ebd9b1ce30e9c2fc56c4b80791f8
+sprites  346 sprites  e8f19cb13e293a0b6b3d307d4508efb5
+tiles  104 small, 20 small masked, 1032 back, 2219 front  9e3ff4b38606d20bb9cc5baa1761df46
+part 4914  text, 13 pages, 853 words  0b83a8d1832de03d7ea2d5d2c614550a
+part 4915  text, 21 pages, 1254 words  e5656d4c9cc02d8b8707a79c935d2133
+part 4916  text, 4 pages, 130 words  78d202b6d7a8d254c871aed5d27cf63c
+part 4917  text, 2 pages, 91 words  dac008651bd4cfe8205e543842e2c22a
+part 4918  text, 9 pages, 155 words  b9ca229ef5dfbf4c8d97d947f2ebe61a
+part 4919  text, 9 pages, 177 words  6a6ec3437e8f04553ecd4c769fa3c17f
+part 4920  text, 15 pages, 695 words  dbf8a7fa639fe01b0df221c62ca0b0f4
+part 4921  1 text screen  1083cdf59513ab8b76e1c543f7113481
+part 4922  giant letters, 1664x200  6af6336c6ffe14d238d2f2a33311cbf1
+part 4923  giant letters, 668x200  ae24eaf23fa7f05c3fde1c6ed285ac23
+part 4924  1 text screen  9f7c5994add326ae0fa6e4b4911c6f10
+part 4925  4000 stars  7aff8d7728303975a2101e9151558011
+part 4926  recording of level 1, 842 steps  addc96c13ee106a85ed6eeb54b8abce9
+part 4927  recording of level 3, 1024 steps  d9aba084643ef9b50568347625c72e2c
+part 4928  recording of level 10, 1381 steps  edb92e29c2a87aa2ed656c88120e992a
+part 4929  recording of level 11, 1267 steps  57f7cfbb52bd766c1df0a86072562804
+part 4930  recording of level 15, 703 steps  1c3a7831479f1dd0c66b667e3f5c2c09
+level 0  52x114  667794687c89ea5559a2014c50e0f2b2
+level 1  58x88  fee12ab7dec5204b3608b80e4cd80cc6
+level 2  72x70  098777ffb62a7037f6d32f5f55b33f3e
+level 3  204x24  df6cebc4dc4f197b1dec038e1db6e547
+level 4  70x74  474c4c4b3cf15a852455b23645d464f0
+level 5  200x24  d937f865dc053809280ff2ab67cd988d
+level 6  70x70  b46d4c023aed6b7a079915b14b006aa9
+level 7  200x20  eb9e4cb470e703d90b8a4779c9962963
+level 8  70x70  bb8fbbb19a10ce82ae384f7d604b8cbe
+level 9  208x26  f2da3702b6ab547bc4edf5eae22e2858
+level 10  70x74  21574aaa3a5523c27184d93810649333
+level 11  70x70  8ba26e4801180def5043ef0a6a89febd
+level 12  80x80  0fd60f0699880429b56504a0eb698a51
+level 13  42x250  eccfd1e3efef85bfeda95a6f77b4d5fd
+level 15  24x17  542038e1c8afc4a36676a00a5516864a
+sounds  64 for the speaker, 64 for an AdLib  0ec74a8c59d4377485ecbf1c40a33e1d
+song 0  1105 writes, 13666 ticks  8594c7ccbdbc9311f3709e3bf1aaa089
+song 1  1600 writes, 31592 ticks  710f52cdde989a7618cc0bfb14fc7172
+song 2  1466 writes, 18385 ticks  8b5bbabad4d2acf527802ae005e0a9d2
+song 3  4277 writes, 45910 ticks  3db2f15d2904638ae80434971e994410
+song 4  1610 writes, 22798 ticks  f33c055371047330024b8ee7f0e67e58
+song 5  3314 writes, 31152 ticks  da441beb16099ca293aea84afffd256c
+song 6  3925 writes, 34301 ticks  6a1dec6154f58c609dec4317c5f2fd5f
+song 7  4115 writes, 28059 ticks  901afe334ace9d48c33afd8f41760908
+song 8  1413 writes, 27319 ticks  511fcde176276560308181d3b1fd1437
+song 9  2980 writes, 35261 ticks  e1067c6f9b26b5aacd72bcde692888e1
+song 10  3080 writes, 32765 ticks  ad3903de48d2f954dc5e50bc2de95554
+song 11  2819 writes, 35448 ticks  7df90a17cd7a6644f6c41670ba71cac7
+song 12  2320 writes, 11067 ticks  92f46b990bbe624f31067a14c1d54eb5
+song 13  2152 writes, 34690 ticks  b80416276218343155407f1bda6b924e

@@ -29,9 +29,19 @@ reluva_add_engine(keen
         vorticons/sounds.cpp
         vorticons/text.cpp)
 
+# Its data viewer, in reluva-viewer.
+reluva_add_engine_viewers(keen
+    ACCESSOR keenMetaViewer
+    SOURCES
+        pages/galaxy_items.cpp
+        pages/items.cpp
+        pages/viewer.cpp
+        pages/vorticons_items.cpp)
+
 # Its reluva-tool commands (reluva-tool help keen lists them).
 reluva_add_engine_tools(keen
     SOURCES
+        tools/data.cpp
         tools/files.cpp)
 
 # Its tests (tests/engines/keen/), in reluva-tests: the unit tests by
@@ -59,5 +69,5 @@ foreach(episode RANGE 1 5)
         GAME keen${episode}
         ENV RELUVA_KEEN${episode}
         SCRIPT ${tests}/gamedata.cmake
-        STEPS release import damaged)
+        STEPS release import damaged data)
 endforeach()

@@ -15,8 +15,8 @@ extended. The facts themselves are on their pages, each with its source.
 
 - **The game's files:** release 1.4 from a later CD of the five games.
 - **The program,** `KEEN5E.EXE`, unpacked by `reluva-tool unlzexe` and read for
-  its text and the names of its files.
-- **The original running** in DOSBox 0.74, left alone at its title.
+  its text, and disassembled where it differs from episode 4's.
+- **The original running** in DOSBox 0.74, its screens and its sound recorded.
 - **Published write-ups,** as for
   [episode 1](../keen1/REVERSE_ENGINEERING.md#sources).
 
@@ -24,8 +24,8 @@ extended. The facts themselves are on their pages, each with its source.
 
 As for [episode 1](../keen1/REVERSE_ENGINEERING.md#methods).
 
-- **The release** was told by its program's unpacked size and by its
-  ordering pages, which name Apogee
+- **The release** was told by the version it states as it starts, its
+  program's unpacked size, and its ordering pages, which name Apogee
   ([files.md](../../formats/files.md#telling-the-releases-apart)).
 
 ## The tools

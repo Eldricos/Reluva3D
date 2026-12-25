@@ -1,0 +1,48 @@
+program  4212 tiles' behaviour, 1 text screen  982c5276a4740f22c4fc4b80b393522e
+fonts  10 high, 7 high, 20 high  d970c59a62ce5f1e4fffff86129ee089
+pictures  118 pictures, 3 of them masked  fa4067c6daaa631f194c831e381e9974
+sprites  397 sprites  e41ad32c14e51be7d6dc8081085869a0
+tiles  104 small, 20 small masked, 1127 back, 1822 front  8f0219ed4c9881ee42fbafc63c6c0522
+part 4735  1 text screen  31c51f9d2f1fa4ea62e013f10388e7d3
+part 4736  giant letters, 1664x200  6af6336c6ffe14d238d2f2a33311cbf1
+part 4737  giant letters, 668x200  ae24eaf23fa7f05c3fde1c6ed285ac23
+part 4738  1 text screen  9f7c5994add326ae0fa6e4b4911c6f10
+part 4739  text, 15 pages, 986 words  90a25b81dfb4504c4f1361daf6a79390
+part 4740  text, 9 pages, 456 words  87189000af721574e63b5bb4aa8ff7e1
+part 4741  text, 21 pages, 1107 words  e57d062022ee81bbe099fd4675ee29f0
+part 4742  text, 2 pages, 91 words  8c5e7af07942f7bb039942231d71b294
+part 4743  text, 16 pages, 179 words  bf98406f8a573311f1a1a5e16bd498a5
+part 4744  text, 1 pages, 51 words  dcf005a7493094ece16e751f98ea5cfe
+part 4745  text, 20 pages, 918 words  42f16501032db49c6fbfe55c98c7a68c
+part 4746  recording of level 1, 812 steps  17fb126ea514c489ae3b3095d48755dc
+part 4747  recording of level 9, 687 steps  0a140784d09007c1a043e484333a1a46
+part 4748  recording of level 11, 749 steps  a681792453bfba8ffb76feb46d3bdb2f
+part 4749  recording of level 15, 645 steps  c0d0b915ca492f7f8fc26e0d745f752e
+part 4750  recording of level 19, 271 steps  98b96c25790a891397b9697346369d15
+level 0  61x66  15bfea781b5f9914c062722f701b8084
+level 1  112x63  06b785e7cc0f11fd47ab30f05726acbf
+level 2  146x44  ac59c9649994dfd0d0b12825514c5b5f
+level 3  60x84  5a11fef6a119a55ca844ba94fed6a3a7
+level 4  165x80  72f1b20a7dd0a7d8bef82ffeb690dac8
+level 5  120x102  6cccaed47ca0133d8474e508395404b8
+level 6  80x124  f992e51505d93f064d853d90ebe27776
+level 7  150x44  365c1cda94493e5e7501989569173060
+level 8  88x89  25cce0b59f01afddb193f1a8f8743990
+level 9  84x75  67037f6df3d2157d6027d369d08faf5a
+level 10  58x93  0e1b103f4befeb7de0db67c06b64ba1e
+level 11  100x100  36e0f1e65972942ca54dfca5e829a7e9
+level 12  100x99  924be68901ab99d61316ea9df9722568
+level 13  100x112  65af118140c58a84e09db5692d9956b1
+level 14  100x90  bda456262a7bfd236c2a1386e2890873
+level 15  112x92  1f3a04d9135938887ea0796026291f54
+level 16  140x46  578efd75c22119c853969fedd67c2cee
+level 17  100x100  339b9734519e8646d03b3dfb8888c2a2
+level 18  24x17  6d7bebeafddd8416f7cc42c96fbce2b3
+level 19  24x17  9b22c8f7673eafee55c7be97adb615bd
+sounds  52 for the speaker, 52 for an AdLib  ecfa0970bd747bc56bec6409eecd1894
+song 0  933 writes, 11689 ticks  6d5ebcc7882776d34bdf672e4f36bf3d
+song 1  2476 writes, 29942 ticks  0db418bd1a262135429161bb9bb9c3d1
+song 2  685 writes, 9058 ticks  a2095dda03c905290102f7ca5ed353a9
+song 3  3605 writes, 25385 ticks  99079873511fb595f10746b55f58b4cb
+song 4  1800 writes, 18355 ticks  5ec3153c651fb1011eb6ae44a05962f3
+song 5  570 writes, 7188 ticks  6ea701d57007cbb7d56bb094895941bc

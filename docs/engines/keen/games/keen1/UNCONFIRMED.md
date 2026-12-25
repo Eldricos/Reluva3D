@@ -5,7 +5,12 @@ running original.
 
 ## Read from the code, not seen running
 
-None yet.
+- **A speaker's note starts its wave over at each step.** DOSBox doesn't do
+  that, so it wasn't heard; a recording of a real machine would settle it
+  ([sounds](../../formats/vorticons-sounds.md#open-questions)).
+- **The rate of the sounds,** 145.65 steps a second, is the program's and was
+  heard in DOSBox from episodes 2 and 3; here only a walk's few steps were
+  recorded.
 
 ## Seen running, not traced in the code
 
@@ -13,16 +18,17 @@ None yet.
 
 ## Inferred
 
-None yet.
+- **`LEVEL81.CK1` and `LEVEL90.CK1`** are scenery for an ending, and for the
+  title and other screens, by how they look. Seeing the original load them
+  would settle it ([levels](../../formats/vorticons-levels.md)).
 
 ## Guessed
 
 - **`CTLPANEL.CK1` holds the settings,** by its name. A copy written by the
   original would settle it
   ([files.md](../../formats/files.md#what-the-games-write)).
-- **`LEVEL81.CK1` and `LEVEL90.CK1`** are the ending's and the title's
-  levels. Their use in the program would settle it.
 
 ## Settled
 
-None yet.
+- **The pictures, letters and colours** are the original's: its map and
+  its help, taken in DOSBox, match Reluva's pixel for pixel.

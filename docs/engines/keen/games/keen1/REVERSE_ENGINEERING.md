@@ -15,9 +15,10 @@ extended. The facts themselves are on their pages, each with its source.
 
 - **The game's files:** release 1.31 from a later CD of the five games.
 - **The program,** `KEEN1.EXE`, unpacked by `reluva-tool unlzexe` and read for
-  its text and the names of its files.
-- **The original running** in DOSBox 0.74, left alone at its title, its
-  memory read from outside.
+  its text, and disassembled where it loads, unpacks, draws text and makes
+  sound.
+- **The original running** in DOSBox 0.74: its memory read from outside, its
+  screens and its sound recorded.
 - **Published write-ups** of the file formats and releases, named on the
   pages that use them. [PLAN.md](../../PLAN.md#sources) lists what is used
   and what is never read.
@@ -26,9 +27,14 @@ extended. The facts themselves are on their pages, each with its source.
 
 - **The unpacker** was written from the one in the program itself,
   disassembled ([lzexe.md](../../../../common/lzexe.md#sources-and-checks)).
-- **The file formats** as published were tried on every file with
-  throwaway scripts, each file read to its end and compared with the sizes
-  its own tables give.
+- **The file formats** as published were tried on every file, each read to its
+  end and compared with the sizes its own tables give. Where a write-up and
+  a file differed, the program was read.
+- **Pictures** were compared with the running game's screen, pixel by pixel:
+  its map, and pages of its help.
+- **Sounds** were compared with DOSBox's recordings, by the length of each half
+  wave; **songs** (episodes 4 and 5) by the registers written and when, as
+  DOSBox writes them down in its DRO files, against `keen registers`.
 - **The release** was told by the version the program states.
 
 ## The tools
@@ -40,6 +46,9 @@ extended. The facts themselves are on their pages, each with its source.
 |---|---|
 | `reluva-tool keen files <folder> [game id]` | compares each game's files with the release Reluva knows |
 | `reluva-tool keen verify <folder> <game id>` | what the launcher's Verify Game Files says |
+| `reluva-tool keen check <folder> <game id>` | reads every file to its end, and lists what's in each with a digest |
+| `reluva-tool keen export <folder> <game id> <new folder> [list]` | writes everything, or one list of it, as PNG and WAV files |
+| `reluva-tool keen registers <folder> <game id> <song>` | lists a song's writes to the AdLib, each with its tick |
 | `reluva-tool import <folder> [destination] --game <game id>` | lists what would be imported, or imports it |
 | `reluva-tool unlzexe <program> [output]` | unpacks the program, for a disassembler to read |
 

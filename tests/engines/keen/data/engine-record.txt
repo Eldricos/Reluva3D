@@ -20,3 +20,19 @@ keen5.import.files: 4
 keen5.detect: Commander Keen 5: The Armageddon Machine (unknown release)
 keen5.verify: passes
 keen5.run: Commander Keen can't be played in Reluva yet: it's only recognised and imported.
+keen1.viewer: ok
+keen1.viewer.screens: 67 0b172c19b52758ae
+keen1.viewer.heard: yes
+keen2.viewer: ok
+keen2.viewer.screens: 67 6f1708a7e580759d
+keen2.viewer.heard: yes
+keen3.viewer: ok
+keen3.viewer.screens: 67 6f1708a7e580759d
+keen3.viewer.heard: yes
+keen4.viewer: ok
+keen4.viewer.screens: 100 595428a89dacc791
+keen4.viewer.heard: yes
+keen5.viewer: ok
+keen5.viewer.screens: 100 9c54695eae6f77f5
+keen5.viewer.heard: yes
+viewer.missing: KEEN1.EXE is missing

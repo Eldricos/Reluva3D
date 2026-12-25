@@ -26,9 +26,9 @@ aren't recognised.
 
 ## Where it stands
 
-All five are recognised, imported and their files checked. None can be
-played yet: starting one says so. What comes next is in
-[PLAN.md](PLAN.md).
+All five are recognised, imported and their files checked, and everything in
+the files can be looked at and listened to. None can be played yet: starting
+one says so. What comes next is in [PLAN.md](PLAN.md).
 
 ## Using it
 
@@ -41,13 +41,20 @@ played yet: starting one says so. What comes next is in
 
 Each game is an entry of its own in the library.
 
+- **The data viewer** shows a game's levels, tiles, sprites, pictures and texts,
+  and plays its sounds and music: `reluva-viewer <game's folder>`. With several
+  of the games in the folder it opens the first, so give it the folder of an
+  imported one. Its keys are at the foot of its window.
+- **`reluva-tool keen export <folder> <game id> <new folder>`** writes the same
+  as PNG and WAV files.
+
 ## This folder
 
 | Page | What's in it |
 |---|---|
 | This page | The engine and its games |
 | [PLAN.md](PLAN.md) | The plan, its risks and decisions |
-| [formats/](formats/) | What the games share: [their files](formats/files.md), by game |
+| [formats/](formats/) | The files, a page to each kind; [files.md](formats/files.md) says which there are, and leads to the rest |
 | [games/](games/) | A folder per game, for what was worked out from it |
 
 A page goes in a game's folder when it was worked out from that game, and
@@ -60,10 +67,17 @@ moves up to this folder once another game is found to share it.
 | `keen.cpp` | The `MetaEngine` (name, making an `Engine`) and the `Engine` |
 | `releases.cpp` | The five games, and each file of the release Reluva knows |
 | `detection.cpp` | Recognising the games, importing them, and checking their files |
+| `picture.cpp`, `rlew.cpp`, `dos_screen.cpp`, `files.cpp` | What all five share: pictures, runs of words, text screens, finding a game's files |
+| `vorticons/` | Reading episodes 1 to 3's files; `data.h` has all of a game's |
+| `galaxy/` | The same for episodes 4 and 5 |
+| `pages/` | The data viewer, and the list of everything in a game that it and `export` go through |
 | `metadata/` | What the launcher says of each game |
 | `tools/` | `reluva-tool keen` commands (`reluva-tool help keen` lists them) |
 
-The programs are packed; shared code [unpacks them](../../common/lzexe.md).
+Shared code [unpacks the programs](../../common/lzexe.md), puts
+[EGA pictures](../../common/graphics/ega.md) together, and sounds
+[the PC speaker](../../common/audio/pc-speaker.md) and
+[AdLib](../../common/audio/adlib.md).
 
 ## Tests
 

@@ -16,15 +16,15 @@ folders: `k1inst` (episodes 1 to 3, with 31, 24 and 24 files) and `k4inst`
 | File | Episodes | What |
 |---|---|---|
 | `KEEN1.EXE`, `KEEN2.EXE`, `KEEN3.EXE` | one each | the program |
-| `EGAHEAD` | all | where each tile, picture and sprite is in the next two |
+| `EGAHEAD` | all | where each tile, picture and sprite is in the next two ([graphics](vorticons-graphics.md)) |
 | `EGALATCH` | all | the tiles and pictures |
 | `EGASPRIT` | all | the sprites |
-| `LEVEL01` to `LEVEL16` | all | the levels |
+| `LEVEL01` to `LEVEL16` | all | the [levels](vorticons-levels.md) |
 | `LEVEL80` | all | the map the levels are entered from |
-| `LEVEL81`, `LEVEL90` | all | levels no map leads to: the ending's and the title's *(guessed)* |
-| `FINALE` | all | the ending's picture |
-| `SOUNDS` | 1 | the sounds; inside the program in 2 and 3 |
-| `HELPTEXT`, `STORYTXT`, `ENDTEXT`, `PREVIEWS` | 1 | the help, the story, the ending's text and the text about the other episodes; inside the program in 2 and 3 |
+| `LEVEL81`, `LEVEL90` | all | scenery for an ending, and for the title and other screens *(inferred)* |
+| `FINALE` | all | the ending's [picture](vorticons-pictures.md) |
+| `SOUNDS` | 1 | the [sounds](vorticons-sounds.md); inside the program in 2 and 3 |
+| `HELPTEXT`, `STORYTXT`, `ENDTEXT`, `PREVIEWS` | 1 | the [texts](vorticons-texts.md): the help, the story, the ending's text and the text about the other episodes; inside the program in 2 and 3 |
 | `PREVIEW2`, `PREVIEW3` | 1 | pictures of episodes 2 and 3 |
 
 ### Episodes 4 and 5
@@ -32,18 +32,19 @@ folders: `k1inst` (episodes 1 to 3, with 31, 24 and 24 files) and `k4inst`
 | File | What |
 |---|---|
 | `KEEN4E.EXE`, `KEEN5E.EXE` | the program, for EGA |
-| `EGAGRAPH` | the pictures, sprites, tiles, fonts, texts and recorded demos |
-| `GAMEMAPS` | the levels |
-| `AUDIO` | the music, and each sound for the PC speaker and for AdLib |
+| `EGAGRAPH` | the [pictures, sprites, tiles, fonts and recorded demos](galaxy-graphics.md), and the [texts](galaxy-texts.md) |
+| `GAMEMAPS` | the [levels](galaxy-levels.md) |
+| `AUDIO` | the [music, and each sound](galaxy-audio.md) for the PC speaker and for AdLib |
 
 ### In the programs
 
 All five programs are packed by [LZEXE 0.91](../../../common/lzexe.md).
-Unpacked, they hold what their data files can't be read without, or lack:
+Unpacked, they hold what their data files can't be read without, or lack
+([1 to 3](vorticons-program.md), [4 and 5](galaxy-program.md)):
 
 | Episodes | What |
 |---|---|
-| all | how each tile behaves, and the text screen shown on leaving |
+| all | how each tile behaves, and a [text screen](text-screens.md) |
 | 2, 3 | the sounds and texts that episode 1 has in files |
 | 4, 5 | where each part of `EGAGRAPH`, `GAMEMAPS` and `AUDIO` is, and the dictionaries that `EGAGRAPH` and `AUDIO` are unpacked with |
 
@@ -66,8 +67,9 @@ programs; only the high scores' files were seen written.
   day they give, 1/23/90, is before the first of them came out in December
   1990 ([published](https://keenwiki.shikadi.net/wiki/Keen_1_Versions): the
   year is a mistake for 1991).
-- **Episodes 4 and 5** don't. Their programs unpack to 263,488 and 266,096
-  bytes as MZ files, which is what is
+- **Episodes 4 and 5** say so too, on the text screen they start with: "v1.4"
+  and "Version 1.4". Their programs unpack to 263,488 and 266,096 bytes as MZ
+  files, which is what is
   [published](https://moddingwiki.shikadi.net/wiki/Commander_Keen_4-6) for
   1.4. FormGen's 1.4 of episode 4 has the same size, but names its program
   `KEEN4.EXE` and only FormGen on its ordering pages
@@ -103,13 +105,11 @@ text reader. `orderfrm.txt` is an order form of March 2001.
   and those on
   [episodes 1 to 3](https://moddingwiki.shikadi.net/wiki/Commander_Keen_1-3)
   and [4 to 6](https://moddingwiki.shikadi.net/wiki/Commander_Keen_4-6).
-- **How it was checked:** every data file was read to its end by the
-  published layouts, with throwaway scripts, but for the text files, read
-  by eye. The five originals were seen running from these files in DOSBox.
-  The `keen.keen1.gamedata` to `keen.keen5.gamedata` tests recognise, import
-  and verify each game, and spoil a copy to see each fault named.
+- **How it was checked:** every file is read to its end, by
+  `reluva-tool keen check`. The five originals were seen running from these
+  files in DOSBox. The `keen.keen1.gamedata` to `keen.keen5.gamedata` tests recognise, import,
+  verify and read each game, and spoil a copy to see each fault named.
 
 ## Open questions
 
-- What `LEVEL81` and `LEVEL90` are for.
 - What `CTLPANEL` and `CONFIG` hold.

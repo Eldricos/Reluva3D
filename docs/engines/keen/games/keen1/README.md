@@ -18,8 +18,9 @@ has been at hand.
 
 ## Where it stands
 
-Recognised, imported and its files checked. It can't be played yet:
-starting it says so. It's phase 4 of the [plan](../../PLAN.md#phases).
+Recognised, imported and its files checked; everything in them can be seen
+and heard in the data viewer. It can't be played yet: starting it says so.
+It's phase 4 of the [plan](../../PLAN.md#phases).
 
 ## Using it
 
@@ -40,6 +41,6 @@ are offered.
 | [REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md) | How it was worked out, and the tools |
 
 What it shares with the other games is in the engine's folder: [the
-files](../../formats/files.md). `SOUNDS.CK1`, `HELPTEXT.CK1` and other
-texts are files of their own here, where episodes 2 and 3 have them in
-their programs.
+files](../../formats/files.md), and a page for each kind. `SOUNDS.CK1`,
+`HELPTEXT.CK1` and other texts are files of their own here, where episodes 2
+and 3 have them in their programs.

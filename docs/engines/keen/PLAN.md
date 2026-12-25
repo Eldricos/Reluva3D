@@ -20,46 +20,27 @@ The engine leaves room for them, and for the games' other releases.
 
 ### What the files show
 
-From a first look at the CD's files with throwaway readers.
-[files.md](formats/files.md) says which there are and what each is; the rest
-moves to its own pages, with its sources, in phase 2.
+Every file is read; [formats/](formats/) has a page for each kind.
 
 - **They are two engines.** Episodes 1 to 3 share one, and episodes 4 and 5
   another, with hardly a file format in common. The first makes sound on
   the PC speaker only; the second has AdLib sounds and music too.
 - **Much of each game's data is in its program,** packed
-  ([files.md](formats/files.md#in-the-programs)).
-- **The published layouts hold for every data file,** but for one point.
-  Everything below unpacks to the size its own tables give:
-
-  | Episodes | What was read |
-  |---|---|
-  | 1 to 3 | The tiles, pictures and sprites, all 57 levels, the endings' pictures and episode 1's previews, and 60 sounds each |
-  | 4 | 115 pictures, 3 masked ones, 397 sprites, 2,949 tiles of 16x16, 20 maps, 52 sounds for the speaker and for AdLib, 6 songs |
-  | 5 | 93 pictures, 3 masked ones, 346 sprites, 3,251 tiles of 16x16, 15 maps, 64 sounds for each, 14 songs |
-
-  The exception: in episodes 4 and 5 the 8x8 tiles' two chunks have no
-  size before them, as the 16x16 ones haven't, where the write-up says
-  only those lack it. So each write-up is checked, not trusted. Levels
-  drawn from what was read look right (episode 1's first level and world
-  map, episode 3's world map).
-- **Episodes 4 and 5 hold five recorded demos each,** as their last
-  graphics chunks: the level, then keys and how long each was held
-  *(published)*. None was seen in episodes 1 to 3, which only showed
-  their title and text screens when left alone.
+  ([episodes 1 to 3](formats/vorticons-program.md),
+  [4 and 5](formats/galaxy-program.md)).
+- **Episodes 4 and 5 hold five recorded demos each**
+  ([graphics](formats/galaxy-graphics.md#demos)): the level, then keys and how
+  long each was held. Episodes 1 to 3 have none.
 - **All five run in DOSBox 0.74,** and the running game's memory can be
   read from outside it, so the original's state can be compared with
-  Reluva's.
+  Reluva's. Its screens, its sound and what it writes to an AdLib can be
+  recorded there too, and were, to check the readers.
 - **The code to read** is about 280 to 310 functions in each of episodes 1
   to 3, and about 750 in each of 4 and 5, Borland's C library among them
   (counted by how functions start, so roughly).
 
 ### What Reluva hasn't got yet
 
-- EGA's planar pictures and 16-colour palette.
-- The PC speaker.
-- A way to write an AdLib's registers. The chip is there (Nuked OPL3),
-  but only behind the MIDI player.
 - 320x200 shown as a monitor showed it, 4:3. Pictures are shown with
   square pixels, so these would look too wide.
 
@@ -74,14 +55,18 @@ Each phase ends with something that runs, is tested and is committed.
    Verify Game Files.
    Gate: the CD's two folders give five games, and a damaged or missing
    file is named by Verify Game Files. The game-files tests hold it to that.
-2. **The files** (next): a reader and a format page for each format, with unit
-   tests on data made in code; `reluva-tool` commands that check every
-   file; the data viewer's pages for tiles, sprites, levels, pictures,
-   text, sounds and music. In shared code, EGA pictures, the PC speaker
-   and AdLib's registers.
+2. **The files** (done): a reader and a format page for each format, with unit
+   tests on data made in code; `reluva-tool` commands that check and export
+   every file; the data viewer's pages for tiles, sprites, levels, pictures,
+   text, sounds and music. In shared code,
+   [EGA pictures](../../common/graphics/ega.md),
+   [the PC speaker](../../common/audio/pc-speaker.md) and
+   [AdLib's registers](../../common/audio/adlib.md).
    Gate: every file of the five games read to its end, recorded by the
-   game-files test, and the sounds and songs compared with DOSBox's.
-3. **The original beside Reluva:** a harness, in a `keen-re` folder of
+   game-files test, and the sounds and songs compared with DOSBox's. Two
+   songs, one AdLib sound and nine of the speaker's were; the pages say how
+   close they came.
+3. **The original beside Reluva** (next): a harness, in a `keen-re` folder of
    `tools/`, that runs an original in DOSBox, gives it keys, and writes
    down its state each time the game steps (Keen's place and speed, the
    view, the objects, the score). Then the clock, the order things are
