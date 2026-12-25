@@ -982,6 +982,10 @@ void Launcher::drawBindingCapture(const std::vector<InputAction> &actions, const
                                   int players, const std::function<void(const std::string &)> &assign,
                                   const std::function<void()> &cancel) {
     ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(.5f, .5f));
+    // A width of its own, as text that wraps gives a window none.
+    const float width =
+        layout::dialogExtent(420 * ImGui::GetStyle().FontScaleDpi, ImGui::GetMainViewport()->WorkSize.x);
+    ImGui::SetNextWindowSizeConstraints(ImVec2(width, 0), ImVec2(width, ImGui::GetMainViewport()->WorkSize.y));
     // No keyboard or controller navigation: those are what it listens for.
     if (!ImGui::BeginPopupModal("Add Binding", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoNav))
         return;
@@ -1277,9 +1281,6 @@ void Launcher::drawInputBindings() {
         else if (capabilities.nativeControls == NativeControls::kLimited)
             ImGui::TextWrapped("The game's own key settings can't follow these. %s",
                                capabilities.nativeControlsNotice.c_str());
-        // Closing the popup any other way than by its own buttons stops listening.
-        if (!_bindingCapture.empty() && !ImGui::IsPopupOpen("Add Binding"))
-            cancelCapture();
         if (players > 1) {
             ImGui::AlignTextToFramePadding();
             ImGui::TextUnformatted("Bindings For");
@@ -1302,6 +1303,10 @@ void Launcher::drawInputBindings() {
         const ImGuiStyle &style = ImGui::GetStyle();
         // Save and Cancel stay below the list, whatever its length.
         ImGui::BeginChild("controls", ImVec2(0, -(ImGui::GetFrameHeight() + style.ItemSpacing.y)));
+        // Closing the popup any other way than by its own buttons stops listening.
+        // It's asked here as a popup's id is of the window that opens it.
+        if (!_bindingCapture.empty() && !ImGui::IsPopupOpen("Add Binding"))
+            cancelCapture();
         std::vector<std::string> contexts;
         for (const auto &action : actions)
             if (std::find(contexts.begin(), contexts.end(), action.context) == contexts.end())
