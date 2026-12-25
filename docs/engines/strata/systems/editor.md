@@ -190,14 +190,17 @@ it:
   keeps it. As textures repeat, each offset is brought between 0 and the
   texture's width (an offset up, its height), which looks the same.
 - **Which walls.** A side goes on from another if it shows the texture
-  on a part the map draws (a solid wall's middle, an opening's upper,
-  lower or grate). Where several go on from one vertex, the straightest
-  is taken, so a room's wall runs on past where the sectors in front of
-  it change; of two as straight, the one facing the same sector. The
-  walk goes on from the side's end, then back from its start, and stops
-  at a wall it has lined up already, so round a closed room the seam is
-  where it comes back to the start. It never turns round onto the other
-  side of a wall it has been along.
+  on a part the map draws: a solid wall's middle; an opening's upper
+  where the ceiling beyond is lower, unless both are the sky, its lower
+  where the floor beyond is higher, and its grate. A texture on a part
+  the map doesn't draw, such as a doorway's upper between ceilings of
+  one height, is left alone. Where several go on from one vertex, the
+  straightest is taken, so a room's wall runs on past where the sectors
+  in front of it change; of two as straight, the one facing the same
+  sector. The walk goes on from the side's end, then back from its
+  start, and stops at a wall it has lined up already, so round a closed
+  room the seam is where it comes back to the start. It never turns
+  round onto the other side of a wall it has been along.
 - **The heights.** With Across and up, each side's offset up puts the
   texture's rows at the heights they are at on the side started from,
   from where each part's texture hangs (the table in

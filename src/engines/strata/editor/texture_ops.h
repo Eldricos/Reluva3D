@@ -28,10 +28,12 @@ enum class Part { kUpper, kMiddle, kLower };
 
 /**
  * The first part of a side the map shows with a texture on it: a solid
- * wall's middle; an opening's upper, then lower, then its grate.
+ * wall's middle; an opening's upper, where the ceiling beyond is lower
+ * and they aren't both the sky, then its lower, where the floor beyond is
+ * higher, then its grate.
  * @return Nothing if no part shown has a texture.
  */
-std::optional<Part> shownPart(const Level &level, SideRef side);
+std::optional<Part> shownPart(const Level &level, SideRef side, const TextureSet &textures);
 
 /**
  * Lines a texture up across the walls joined end to end with a side, so

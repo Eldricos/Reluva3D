@@ -61,17 +61,34 @@ int sectorOf(const Level &level, SideRef s) {
     return s.back ? w.back : w.front;
 }
 
-// The parts the renderer draws: only a solid wall's middle, or that of a wall inside one sector.
-std::vector<Part> shownParts(const Wall &w) {
-    if (hasBack(w))
-        return {Part::kUpper, Part::kLower, Part::kMiddle};
-    return {Part::kMiddle};
+bool sectorValid(const Level &level, int s) {
+    return s >= 0 && size_t(s) < level.sectors.size();
+}
+
+// The parts the renderer draws (Renderer::render): only a solid wall's middle, or that of a wall inside one
+// sector; an opening's upper where the ceiling beyond is lower, unless both are the sky, its lower where the
+// floor beyond is higher, and its grate.
+std::vector<Part> shownParts(const Level &level, SideRef s, const TextureSet &textures) {
+    const Wall &w = level.walls[size_t(s.wall)];
+    if (!hasBack(w))
+        return {Part::kMiddle};
+    if (!sectorValid(level, w.front) || !sectorValid(level, w.back))
+        return {};
+    const Sector &own = level.sectors[size_t(sectorOf(level, s))];
+    const Sector &other = level.sectors[size_t(s.back ? w.front : w.back)];
+    std::vector<Part> parts;
+    if (other.ceilZ < own.ceilZ && (own.ceilTex != textures.sky() || other.ceilTex != textures.sky()))
+        parts.push_back(Part::kUpper);
+    if (other.floorZ > own.floorZ)
+        parts.push_back(Part::kLower);
+    parts.push_back(Part::kMiddle);
+    return parts;
 }
 
 // The part of a side showing `texture`: `prefer` if that one does.
-std::optional<Part> partShowing(const Level &level, SideRef s, int texture, Part prefer) {
+std::optional<Part> partShowing(const Level &level, SideRef s, int texture, Part prefer, const TextureSet &textures) {
     const Side &side = sideOf(level, s);
-    const std::vector<Part> parts = shownParts(level.walls[size_t(s.wall)]);
+    const std::vector<Part> parts = shownParts(level, s, textures);
     if (std::find(parts.begin(), parts.end(), prefer) != parts.end() && partOf(side, prefer) == texture)
         return prefer;
     for (Part p : parts)
@@ -113,17 +130,13 @@ float textureTop(const Level &level, SideRef s, Part part, int height) {
                                                 : std::min(own.ceilZ, other.ceilZ);
 }
 
-bool sectorValid(const Level &level, int s) {
-    return s >= 0 && size_t(s) < level.sectors.size();
-}
-
 } // namespace
 
-std::optional<Part> shownPart(const Level &level, SideRef side) {
+std::optional<Part> shownPart(const Level &level, SideRef side, const TextureSet &textures) {
     if (!valid(level, side))
         return std::nullopt;
     const Side &s = sideOf(level, side);
-    for (Part p : shownParts(level.walls[size_t(side.wall)]))
+    for (Part p : shownParts(level, side, textures))
         if (partOf(s, p) != kNone)
             return p;
     return std::nullopt;
@@ -148,7 +161,7 @@ std::vector<SideRef> alignAcross(Level &level, SideRef from, Part part, const Te
             continue;
         for (const bool back : {false, true}) {
             const SideRef s{int(i), back};
-            if (!valid(level, s) || !partShowing(level, s, texture, Part::kMiddle))
+            if (!valid(level, s) || !partShowing(level, s, texture, Part::kMiddle, textures))
                 continue;
             startsAt[size_t(startOf(level, s))].push_back(s);
             endsAt[size_t(endOf(level, s))].push_back(s);
@@ -181,7 +194,7 @@ std::vector<SideRef> alignAcross(Level &level, SideRef from, Part part, const Te
     const auto place = [&](SideRef s, float offsetX, Part &shown) {
         Side &side = sideOf(level, s);
         side.offsetX = wrapped(offsetX, tex.width);
-        shown = partShowing(level, s, texture, shown).value_or(shown);
+        shown = partShowing(level, s, texture, shown, textures).value_or(shown);
         if (matchY)
             side.offsetY = wrapped(textureTop(level, s, shown, tex.height) - anchor, tex.height);
         done.insert(s.wall);

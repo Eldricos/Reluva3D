@@ -526,7 +526,7 @@ void Editor::alignSelected(bool back, bool matchY) {
     change();
     for (int wi : _selection) {
         const edit::SideRef from{wi, back};
-        const std::optional<edit::Part> part = edit::shownPart(_level, from);
+        const std::optional<edit::Part> part = edit::shownPart(_level, from, _content.textures);
         if (done.contains(wi) || !part)
             continue;
         const std::vector<edit::SideRef> reached =

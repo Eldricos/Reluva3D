@@ -1120,10 +1120,58 @@ void testAlignAcross(const std::filesystem::path &) {
     CHECK(edit::alignAcross(rooms, {opening, false}, edit::Part::kUpper, k.textures, false).empty());
     CHECK(edit::alignAcross(rooms, {south, true}, edit::Part::kMiddle, k.textures, false).empty());
     CHECK(edit::alignAcross(rooms, {int(rooms.walls.size()), false}, edit::Part::kMiddle, k.textures, false).empty());
-    CHECK(edit::shownPart(rooms, {opening, false}) == edit::Part::kLower);
-    CHECK(edit::shownPart(rooms, {opening, true}) == edit::Part::kUpper);
-    CHECK(edit::shownPart(rooms, {south, false}) == edit::Part::kMiddle);
-    CHECK(!edit::shownPart(rooms, {south, true}));
+    CHECK(edit::shownPart(rooms, {opening, false}, k.textures) == edit::Part::kLower);
+    CHECK(edit::shownPart(rooms, {opening, true}, k.textures) == edit::Part::kUpper);
+    CHECK(edit::shownPart(rooms, {south, false}, k.textures) == edit::Part::kMiddle);
+    CHECK(!edit::shownPart(rooms, {south, true}, k.textures));
+}
+
+// An opening shows its upper only where the ceiling beyond is lower, but not between two skies, and its lower
+// only where the floor beyond is higher, as the renderer draws them: a texture on a part not shown is neither
+// lined up from nor lined up.
+void testAlignShown(const std::filesystem::path &) {
+    Kit k;
+    const int height = k.textures[k.textures.find("TECH")].height;
+    std::string error;
+    Level level;
+    const int room = edit::drawRectangle(level, {0, 0}, {256, 256}, k.style(), error);
+    const int alcove = edit::drawRectangle(level, {64, -64}, {192, 0}, k.style(16, 128), error);
+    CHECK(room != kNone && alcove != kNone);
+    int opening = kNone;
+    for (size_t i = 0; i < level.walls.size(); ++i)
+        if (level.walls[i].twoSided() && level.walls[i].front != level.walls[i].back)
+            opening = int(i);
+    CHECK(opening != kNone);
+    if (opening == kNone)
+        return;
+    const edit::SideRef inside{opening, level.walls[size_t(opening)].back == room};
+    const auto sideOf = [&](const Level &l) {
+        return inside.back ? l.walls[size_t(opening)].backSide : l.walls[size_t(opening)].frontSide;
+    };
+
+    // The look of the solid wall beside it pasted on: its texture above and below, of which only the step shows.
+    const int west = wallFrom(level, {0, 0}, {64, 0});
+    edit::pasteWall(level.walls[size_t(opening)], level.walls[size_t(west)], false);
+    CHECK(edit::shownPart(level, inside, k.textures) == edit::Part::kLower);
+    Level step = level;
+    edit::alignAcross(step, {west, false}, edit::Part::kMiddle, k.textures, true);
+    CHECK(near(sideOf(step).offsetY, wrap(16 - 128, height)));
+
+    // A lower ceiling beyond, both the sky: still only the step.
+    Level sky = level;
+    sky.sectors[size_t(room)].ceilTex = k.textures.sky();
+    sky.sectors[size_t(alcove)].ceilTex = k.textures.sky();
+    sky.sectors[size_t(alcove)].ceilZ = 96;
+    CHECK(edit::shownPart(sky, inside, k.textures) == edit::Part::kLower);
+    sky.sectors[size_t(room)].ceilTex = k.textures.find("CEIL_TILE");
+    CHECK(edit::shownPart(sky, inside, k.textures) == edit::Part::kUpper);
+
+    // The same heights both sides, a doorway: nothing shown, so the run doesn't go on across it.
+    Level door = level;
+    door.sectors[size_t(alcove)].floorZ = 0;
+    CHECK(!edit::shownPart(door, inside, k.textures));
+    const auto run = edit::alignAcross(door, {west, false}, edit::Part::kMiddle, k.textures, false);
+    CHECK(std::find(run.begin(), run.end(), inside) == run.end());
 }
 
 // Replacing a texture: none for one, or one for none, is refused; a sector's walls are the sides facing it.
@@ -1289,6 +1337,7 @@ static const reluva::test::Suite
                {"things.ini", [](const std::filesystem::path &tmp) { testThingsIni(tmp); }},
                {"project file", [](const std::filesystem::path &tmp) { testProjectFile(tmp); }},
                {"align across", [](const std::filesystem::path &tmp) { testAlignAcross(tmp); }},
+               {"align what's shown", [](const std::filesystem::path &tmp) { testAlignShown(tmp); }},
                {"replace texture", [](const std::filesystem::path &tmp) { testReplaceTexture(tmp); }},
                {"paste killed", [](const std::filesystem::path &tmp) { testPasteKilled(tmp); }},
                {"paste the look", [](const std::filesystem::path &tmp) { testPasteLook(tmp); }},
