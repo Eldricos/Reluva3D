@@ -1,4 +1,4 @@
-tilepuzzle level 1
+tilepuzzle level 2
 title: Locked Rooms
 hint: Each key opens one door of its colour, and is used up. Beetles walk straight until something stops them.
 gems: all

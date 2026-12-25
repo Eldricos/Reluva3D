@@ -14,7 +14,7 @@ game id, and each is listed under the title its own file gives.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| The Sunken Temple | `tilepuzzle` | The starter game, in `src/engines/tilepuzzle/starter/` | Reluva | Any | Playable: seven levels, each with a solution that is checked |
+| The Sunken Temple | `tilepuzzle` | The starter game, in `src/engines/tilepuzzle/starter/` | Reluva | Any | Playable: fourteen levels, each with a solution that is checked |
 | Your own | `tilepuzzle` | You | Reluva | Any | |
 
 ## Where it stands

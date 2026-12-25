@@ -56,3 +56,4 @@ None: there are no original files. The starter game is checked by
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
 | 24 December 2026 | The starter game | Linux, without a display | The title, the list of levels, playing, pausing, and the editor with each of its dialogs, in pictures taken by a script |
+| 25 December 2026 | The starter game | Linux, without a display | The new pieces, signs, going back, medals, watching and racing the best run, and *The Lower Halls*, in pictures taken by a script |

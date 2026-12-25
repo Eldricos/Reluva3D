@@ -1,4 +1,4 @@
-tilepuzzle level 1
+tilepuzzle level 2
 title: Stepping Stones
 hint: A boulder pushed into water makes a stone to step on. You can push only one at a time, and never pull.
 gems: all
@@ -9,7 +9,7 @@ ground:
 #......#....~~.....#
 #...........~~.....#
 #....?.#....~~.....#
-#......#....~~#.####
+#.?....#....~~#.####
 ###.####....~~#....#
 #......#######.....#
 #......~....~...#..#
@@ -30,5 +30,6 @@ things:
 ....O...............
 ........*...........
 ....................
+sign 2 4 Stuck? Backspace takes back a move, as often as you like.
 solution: R10D40R10D30L10D10R30U20L50U10R100D30R40U90R30D20L30D30L10R10D40L40U30L50D30R20L20U30R50D30R40U40R30
 solution: D40

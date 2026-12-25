@@ -1,4 +1,4 @@
-tilepuzzle level 1
+tilepuzzle level 2
 title: Cold Floor
 hint: On ice you slide until something stops you. Look where you will end up before you set off.
 gems: all

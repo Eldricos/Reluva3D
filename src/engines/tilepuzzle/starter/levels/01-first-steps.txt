@@ -1,4 +1,4 @@
-tilepuzzle level 1
+tilepuzzle level 2
 title: First Steps
 hint: Collect every gem to open the way out. Step on a sign to read it.
 gems: all
