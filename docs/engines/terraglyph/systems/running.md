@@ -265,6 +265,18 @@ the culprit, came the red herring (`RH_JESTER_CLOTH`). So the place
 that gives the red herring isn't fixed, and can be the culprit's own.
 Accused, he was unmasked in his own scenes, then the credits.
 
+A sixth game, at the easiest level, drew the wizard (crest 3, 4, 1, 2,
+skulls 0, 2, 3, 0). His clues: smoke bombs from Maria
+(`WIZARD_SMOKEBOMBS`), a "Conjure Dragon" scroll from Ewan
+(`WIZARD_SCROLL`), a pizza coupon from Brad (`WIZARD_COUPON`) and a
+wand with the yellow ball (`WIZARD_WAND`); the wizard himself, the
+culprit, gave the red herring, Brad's helmet (`RH_BRAD_HELMET`), as
+Brad had in his game; in the jester's it came with the yellow ball.
+Ewan's questions were new ones: what the jester is missing
+(his juggling balls), what a T-shirt costs at the souvenir shop ($25)
+and what the dining room serves (a cheeseburger). Accused, he was
+unmasked in his own scenes, then the credits.
+
 - **Maria's trays** (from the code): each dish is made with a colour
   (`G`, `R`, `Y`) and a kind, which gives its weight (0x427add): a cup
   (`C`) weighs 1, a bowl (`B`) 2 and a plate (`P`) 4, as the scroll
@@ -547,8 +559,8 @@ reluva-tool terraglyph play <game folder> -for 110 -save <folder> -shots <folder
   show it.
 - Why the wizard's game, played to the end, added only one Scooby
   Snack: whether the clicks were judged late.
-- Whether Maria and the wizard each have their own clues and ending,
-  as Ewan, the jester and Brad do: they haven't been drawn yet.
+- Whether Maria has her own clues and ending, as the other four do:
+  she hasn't been drawn yet.
 - A click on a pole's flag sometimes does nothing: in three of five
   runs, the first click of the room's first flag was lost, with the
   pointer moved there first *(seen, not traced)*. Whether the room
