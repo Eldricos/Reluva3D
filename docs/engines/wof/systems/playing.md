@@ -218,10 +218,12 @@ All of it, in `src/engines/wof/game/`:
 - **How it was checked:** games were played in the original, run by
   `tools/wof-re/screens.py`, and again in Reluva by `reluva-tool wof games`,
   with the same keys, typed at the same times, and the same seeds
-  ([TESTING.md](../TESTING.md#comparing-it-with-the-original)). In 22 runs,
-  every screen, sound and time was the same: 31,713 screens and 16,534 sounds.
-  So were the puzzles marked as used and the champions saved. 15 of the runs
+  ([TESTING.md](../TESTING.md#comparing-it-with-the-original)). In 41 runs,
+  every screen, sound and time was the same: 55,965 screens and 28,031 sounds.
+  So were the puzzles marked as used and the champions saved. 27 of the runs
   go from the title to leaving, the others are turns taken at random.
+- **16 of them are played again** by the
+  [game-files test](../TESTING.md#the-game-files-test).
 - **Between them** they have a bonus round won, lost and run out of time; a
   tie; the computer winning; names typed in every way; returning champions; a
   list with and without a place for the winner; all the puzzles used; free

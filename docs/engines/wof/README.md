@@ -27,8 +27,9 @@ release*. ShareData's later editions haven't been looked at.
 - No person has played it through yet, or heard its sounds beside the
   original's.
 - How the original works is written up, most of it from its code, in
-  [formats/](#this-folder) and [systems/](#this-folder). What's next is in
-  the [plan](PLAN.md).
+  [formats/](#this-folder) and [systems/](#this-folder).
+- What's left of the [plan](PLAN.md) is that
+  [playthrough](TESTING.md#a-playthrough-by-hand).
 
 ## Using it
 
@@ -110,6 +111,8 @@ game's. Tab goes to the next page, Esc leaves.
 
 - `reluva-tests wof` runs its unit tests and its engine test
   (`tests/engines/wof/`).
+- `ctest -R '^wof\.gamedata'` plays games recorded from the original, with
+  `RELUVA_WOF` set to the game's folder.
 - What they cover, and what to check by hand: [TESTING.md](TESTING.md).
 
 ## Terms

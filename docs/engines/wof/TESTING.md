@@ -16,7 +16,7 @@ files):
 | `wof.unit.round` | A round played by keys and the clock: each kind of wedge, letters, vowels, time running out, solving, free spins, only vowels left; the computer playing alone, the same however often it's looked at |
 | `wof.unit.game` | What's around the rounds: the title, and cut short; names; the computer's names, never a person's; returning champions; the bonus round won, lost, too late, and shown whole by its letters; whole games, with the puzzles marked, the champion's place, and when each is saved; a tie; a full list; the computer winning; leaving |
 | `wof.unit.saves` | The champions and the puzzles used, kept and read again; a copy's own until then; damaged ones refused by name; nowhere to keep them |
-| `wof.unit.screen` | The board, ovals, scores, messages and solving text drawn as told; the hostess's walks and a spin, their ticks and sounds; what she passes left as it was; the box that asks about leaving; steps played by the clock |
+| `wof.unit.screen` | The board, ovals, scores, messages and solving text drawn as told; the hostess's walks, and which way she faces as she steps aside, and a spin, their ticks and sounds; what she passes left as it was; the box that asks about leaving; steps played by the clock |
 
 ### The basic engine test
 
@@ -30,13 +30,37 @@ is compared with its record (`data/engine-record.txt`).
 
 ### The game-files test
 
-Not yet.
+```sh
+RELUVA_WOF=/path/to/wof ctest --test-dir build -j4 -R '^wof\.gamedata' --output-on-failure
+```
+
+It takes a few seconds. **Its records are the original's own:** each game in
+`tests/engines/wof/sessions/` was played in the original first, and Reluva's
+screens, sounds and times were the same. So a step that fails plays the game
+differently from the original.
+
+| Step | What it checks |
+|---|---|
+| `release` | Recognising the release |
+| `program` | The wheels, the tunes' lengths and every text in the program |
+| `puzzles` | Every puzzle and its category |
+| `pictures` | The wheel, wedges, hostess and heading |
+| `tunes` | The sound of each tune |
+| `games` | Ten whole games: a bonus round won, lost and run out of time, a tie, the computer winning, free spins kept, names, returning champions, and End pressed everywhere |
+| `starts` | Games from a list that's full, with and without a place for the winner, and with all the puzzles used |
+| `turns` | Turns taken at random, by one person, two and three |
+
+- **A session** has the keys, how long after which screen each was pressed, and
+  the random numbers' seeds. A letter that was right in an answer is a `~`, as
+  the puzzles are the game's. It also has the champions it begins with, so any
+  copy will do, however much it has been played.
+- **What's compared** is a checksum of each screen, when it came, each sound,
+  the puzzles marked, and the champions. Each is listed in
+  `build/gamedata/wof/`, with the previous run's beside it.
 
 ### What the automated checks don't cover
 
-The 1987 release itself: that its own files are recognised and read, that
-one that's damaged is named, that the screen is as the original draws it, and
-that games go as the original's do. All need the game.
+How it sounds through a speaker; the launcher's window; a controller in hand.
 
 ### Comparing it with the original
 
@@ -45,6 +69,8 @@ takes under a minute, and ends by saying that they're the same, or what
 differs first:
 
 ```sh
+python3 -I tools/wof-re/fresh.py /tmp/wof-copy ADA:2:21450 BEN:1:9000 "CLEO MAY:1:3200"
+export WOF_GAME=/tmp/wof-copy
 reluva-tool wof font /tmp/font.bin
 python3 -I tools/wof-re/screens.py /tmp/wof "$(python3 -I tools/wof-re/wholegame.py)" 400 --font /tmp/font.bin
 reluva-tool wof games "$WOF_GAME" /tmp/wof
@@ -55,11 +81,16 @@ reluva-tool wof games "$WOF_GAME" /tmp/wof
   can be recorded side by side, each in its own folder.
 - **`randomgame.py <people> <seed>`** has turns of every kind, by people and
   the computer. A few people and seeds are needed.
-- **A full champions list, and no puzzles left,** need a copy whose
-  `CLIST.DAT` or `ANSWERS.DAT` has been changed to say so.
+- **`fresh.py`** makes a copy whose puzzles are all unused, or all used, with
+  the champions it's given.
+- **A session for the game-files test** is saved by `reluva-tool wof games`
+  when it's given a file's name too, and only if they're the same. Its copy has
+  to be one of `fresh.py`'s.
 - **When something differs,** `reluva-tool wof screens` with the same two
   folders compares each drawing by itself. It doesn't know of End, so a
   recording it was pressed in isn't for it.
+- **Whether the stand-in for a PC is right** is checked by `dosbox.py`, which
+  plays a recording's keys in DOSBox and compares what's seen and heard.
 
 ## A playthrough by hand
 
@@ -102,3 +133,6 @@ reluva-tool wof games "$WOF_GAME" /tmp/wof
 | 2026-12-25 | The 1987 release | Linux | Whole games compared with the original's, by an AI tool: every kind of `wholegame.py`, `spins` at three gaps, `randomgame.py` for seven seeds, a full list with and without a place, and no puzzles left. 22 runs, 31,713 screens and 16,534 sounds, none differing or a tick off |
 | 2026-12-25 | The 1987 release | Linux, on a virtual display | Started from an entry in `reluva.ini`: the title cut short, names, a champion picked, an answer begun, and left with End, by an AI tool with a script. The game's files were as before. Not heard |
 | 2026-12-25 | The 1987 release | Linux, on a virtual display | By an AI tool with a script, not heard: Game Controls lists every control; a key and a mouse button were bound there, and keys bound to Spin, Solve, Finish and Leave did those in the game. Pause/Break for 11 seconds, and another window in front, each hid the puzzle and stopped the seconds. A second start took the next puzzle. The same at 30 frames a second, without VSync. Verify Game Files passed, and the game's files were as before. No controller was there to try |
+| 2026-12-25 | The 1987 release | Linux | Whole games compared with the original's, by an AI tool, from copies made by `fresh.py`: every kind of `wholegame.py`, `randomgame.py` for six seeds, a full list with and without a place, and no puzzles left. 19 runs, 24,252 screens and 11,497 sounds. Which way the hostess faced as she stepped aside with nothing to turn differed in two, and was put right; none differs since, nor do 19 runs from before |
+| 2026-12-25 | The 1987 release | Linux, on a virtual display | The original itself, in DOSBox 0.74, by an AI tool with a script: four whole games and a spin compared with the stand-in's recordings, and Shift, Ctrl, Alt, the locks, F11 and F12 pressed |
+| 2026-12-25 | The 1987 release | Linux | The game-files test, by an AI tool: all eight steps |

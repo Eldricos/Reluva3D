@@ -54,9 +54,11 @@ Each ends with something that runs, with its tests and docs.
    - Pausing blacks out the screen, as turns are timed.
    - Not offered, with the reason given: Import, Continue Game (the game
      can't save partway), the game's own icon (it has none).
-8. **Checked against the original** (next). The same keys played in both for whole
-   games and compared; a `wof.gamedata` test on the real files; then a
-   playthrough by a person.
+8. **Checked against the original** (next: the playthrough). The same keys
+   played in both for whole games and compared, and the original in DOSBox too,
+   with what ran it until then; a [`wof.gamedata` test](TESTING.md#the-game-files-test)
+   on the real files (both done). Then a
+   [playthrough by a person](TESTING.md#a-playthrough-by-hand).
 
 ## Decisions
 
