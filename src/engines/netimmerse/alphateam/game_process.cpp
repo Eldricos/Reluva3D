@@ -8,6 +8,7 @@
 #include "emulation/x86/display_modes.h"
 #include "emulation/x86/msvcp60.h"
 #include "emulation/x86/msvcrt.h"
+#include "emulation/x86/memory_profile.h"
 
 #include <algorithm>
 #include <fstream>
@@ -38,15 +39,18 @@ Error readFile(const std::filesystem::path &path, std::vector<uint8_t> &out) {
 GameProcess::GameProcess(std::filesystem::path gameDir, uint32_t memoryMb, x86::DisplayModeChoice modes,
                          const HostedMachine &hosted)
     : _dir(std::move(gameDir)) {
-    _cpu = std::make_unique<x86::Cpu>(memoryMb << 20);
+    _cpu = std::make_unique<x86::Cpu>(x86::memorySizeFor(hosted.memory, memoryMb << 20));
     _process = std::make_unique<x86::Win32Process>(*_cpu, kProgram, true, true);
-    // At once: the version picks how modules are loaded. Unasked, neither
-    // is called, so CPUID, the version calls and the loader keep their
-    // defaults (docs/common/x86/cpu-profiles.md, windows.md).
+    // At once: the version picks how modules are loaded. Unasked, none is
+    // called, so CPUID, the version calls, the loader and the memory's
+    // answers keep their defaults (docs/common/x86/cpu-profiles.md,
+    // windows.md).
     if (hosted.cpu || hosted.cpuMhz)
         _process->setCpuProfile(hosted.cpu, hosted.cpuMhz);
     if (hosted.windows)
         _process->setWindowsVersion(hosted.windows);
+    if (hosted.memory)
+        _process->setMemoryProfile(hosted.memory);
     _process->setProgram(kProgram, kInstallFolder);
     _process->timeStampFromClock();
     // Its files: the install folder is the game folder; the CD's label is

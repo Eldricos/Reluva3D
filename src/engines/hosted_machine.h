@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // The machine a game hosted on Reluva's Windows is told it runs on: the
-// launcher's rows for the cpu, cpu_mhz and windows_version settings
+// launcher's rows for the cpu, cpu_mhz, windows_version and memory settings
 // (common/settings.h), the same in every engine that offers them, and what
 // a game's settings ask of them (docs/launcher-integration.md#options).
 
@@ -10,6 +10,7 @@
 
 #include "common/settings.h"
 #include "emulation/x86/cpu_profile.h"
+#include "emulation/x86/memory_profile.h"
 #include "emulation/x86/windows_version.h"
 #include "engines/engine.h"
 
@@ -25,11 +26,12 @@
 namespace reluva {
 
 /**
- * The processor, its clock and the release of Windows a hosted program is
- * told of, for Win32Process::setCpuProfile and setWindowsVersion. A host
- * leaves those calls out for the defaults, so CPUID, the version calls and
- * the loader stay as they are without them (docs/common/x86/cpu-profiles.md,
- * windows.md).
+ * The processor, its clock, the release of Windows and the memory a hosted
+ * program is told of, for Win32Process::setCpuProfile, setWindowsVersion
+ * and setMemoryProfile, the emulated memory sized by x86::memorySizeFor. A
+ * host leaves those calls out for the defaults, so CPUID, the version
+ * calls, the loader and the memory's answers stay as they are without them
+ * (docs/common/x86/cpu-profiles.md, windows.md).
  */
 struct HostedMachine {
     /** The clocks the cpu_mhz setting takes, in whole MHz. */
@@ -43,6 +45,7 @@ struct HostedMachine {
     const x86::CpuProfile *cpu = nullptr;         // null: no profile, so CPUID's default and no processor key
     uint32_t cpuMhz = 0;                          // 0: the profile's own clock, or 1000 without one
     const x86::WindowsVersion *windows = nullptr; // null: no version, so Windows XP's numbers and Loader{}
+    const x86::MemoryProfile *memory = nullptr;   // null: no profile, so 256 MB and the host's own memory size
     bool operator==(const HostedMachine &) const = default;
 };
 
@@ -79,14 +82,15 @@ inline HostedMachine hostedMachine(const std::map<std::string, std::string> &set
     machine.cpu = x86::findCpuProfile(value(settings::kCpu));
     machine.cpuMhz = hostedMachineMhz(value(settings::kCpuMhz));
     machine.windows = x86::findWindowsVersion(value(settings::kWindowsVersion));
+    machine.memory = x86::findMemoryProfile(value(settings::kMemory));
     return machine;
 }
 
 /**
  * The launcher's rows for the machine, for MetaEngine::engineOptions: the
- * processor, its clock (a line typed in) and the release of Windows, each
- * first with Reluva's usual. Their tooltips say what `count` lets the
- * clock reach.
+ * processor, its clock (a line typed in), the release of Windows and the
+ * memory, each first with Reluva's usual. Their tooltips say what `count`
+ * lets the clock reach.
  */
 inline std::vector<GameOption> hostedMachineOptions(TimeStampCount count) {
     const bool byClock = count == TimeStampCount::kByClock;
@@ -154,20 +158,33 @@ inline std::vector<GameOption> hostedMachineOptions(TimeStampCount count) {
     windows.choices = {{std::string(x86::kLegacyWindows), "Reluva's Usual"}};
     for (const x86::WindowsVersion &version : x86::windowsVersions())
         windows.choices.emplace_back(version.id, version.name);
+    GameOption memory;
+    memory.key = settings::kMemory;
+    memory.label = "Memory";
+    memory.tooltip = "The memory the game is told the machine has: what GlobalMemoryStatus and GlobalMemoryStatusEx "
+                     "report, with a page file half as large again and the 2 GB of addresses a program has. With one "
+                     "chosen, the game has those 2 GB to reserve and commit in, only what it uses taking this "
+                     "computer's memory, VirtualQuery tells which pages are reserved and which committed, and its "
+                     "threads' stacks are as large as it asks. Reluva's Usual reports 256 MB with as much free as the "
+                     "game's memory has. How the game plays with any other hasn't been tried.";
+    memory.choices = {{std::string(x86::kLegacyMemory), "Reluva's Usual"}};
+    for (const x86::MemoryProfile &profile : x86::memoryProfiles())
+        memory.choices.emplace_back(profile.id, profile.name);
     // Only for finding out how a game takes another machine: what it's played on is Reluva's usual.
-    cpu.advanced = mhz.advanced = windows.advanced = true;
-    return {cpu, mhz, windows};
+    cpu.advanced = mhz.advanced = windows.advanced = memory.advanced = true;
+    return {cpu, mhz, windows, memory};
 }
 
 /**
- * Takes a tool's -cpu ID, -mhz N or -windows ID, at `argv[a]`, into
- * `machine`, as the settings would give it, moving `a` onto its value.
+ * Takes a tool's -cpu ID, -mhz N, -windows ID or -ram ID (the memory), at
+ * `argv[a]`, into `machine`, as the settings would give it, moving `a`
+ * onto its value.
  * @return False if `argv[a]` is none of them. True if it is, with `error`
  *         set if its value is missing or one the setting doesn't take.
  */
 inline bool hostedMachineArgument(int argc, char **argv, int &a, HostedMachine &machine, std::string &error) {
     const std::string arg = argv[a];
-    if (arg != "-cpu" && arg != "-mhz" && arg != "-windows")
+    if (arg != "-cpu" && arg != "-mhz" && arg != "-windows" && arg != "-ram")
         return false;
     if (a + 1 >= argc) {
         error = arg + ": needs a value";
@@ -189,6 +206,13 @@ inline bool hostedMachineArgument(int argc, char **argv, int &a, HostedMachine &
         known = std::string(x86::kLegacyWindows);
         for (const x86::WindowsVersion &version : x86::windowsVersions())
             known += ", " + std::string(version.id);
+    } else if (arg == "-ram") {
+        machine.memory = x86::findMemoryProfile(value);
+        if (machine.memory || value == x86::kLegacyMemory)
+            return true;
+        known = std::string(x86::kLegacyMemory);
+        for (const x86::MemoryProfile &profile : x86::memoryProfiles())
+            known += ", " + std::string(profile.id);
     } else {
         machine.cpuMhz = hostedMachineMhz(value);
         if (machine.cpuMhz)

@@ -44,7 +44,7 @@ int cmdRun(int argc, char **argv) {
     if (argc < 3) {
         std::fprintf(stderr, "usage: reluva-tool scoobydoo run <game folder> [-log] [-files] [-limit instructions] "
                              "[-trace count] [-calls count] [-save folder] [-shots folder] [-every frames] "
-                             "[-cpu ID] [-mhz N] [-windows ID]\n");
+                             "[-cpu ID] [-mhz N] [-windows ID] [-ram ID]\n");
         return 2;
     }
     std::setvbuf(stdout, nullptr, _IOLBF, 1 << 16);
@@ -56,8 +56,8 @@ int cmdRun(int argc, char **argv) {
     std::string saveDir;
     std::string shotsDir;
     uint64_t every = 25;
-    // -cpu, -mhz and -windows: the machine the program is told of, as the
-    // cpu, cpu_mhz and windows_version settings give it.
+    // -cpu, -mhz, -windows and -ram: the machine the program is told of, as
+    // the cpu, cpu_mhz, windows_version and memory settings give it.
     HostedMachine machine;
     for (int a = 3; a < argc; ++a) {
         const std::string arg = argv[a];

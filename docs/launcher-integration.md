@@ -278,22 +278,27 @@ the CD, not broken, and how to get it.
   stand-ins offers the machine's rows in its `engineOptions`:
   `hostedMachineOptions` (`src/engines/hosted_machine.h`) gives
   *Processor* (`settings::kCpu`), *Processor Clock (MHz)*
-  (`settings::kCpuMhz`, typed in) and *Windows Version*
-  (`settings::kWindowsVersion`), each first with Reluva's usual, under
+  (`settings::kCpuMhz`, typed in), *Windows Version*
+  (`settings::kWindowsVersion`) and *Memory* (`settings::kMemory`), each
+  first with Reluva's usual, under
   the page's *Advanced* heading, and their tooltips say what the clock
   reaches by how the host's `RDTSC` counts (`TimeStampCount`); where it
   counts instructions, the clock is drawn off without a processor
   profile, as it reaches nothing then. The engine reads them with `hostedMachine`
-  and gives them to `setCpuProfile` and `setWindowsVersion` as soon as
-  it makes the process, leaving each call out where it's unset; its tool
-  takes them as `-cpu`, `-mhz` and `-windows` (`hostedMachineArgument`).
-  A host that answers `GetVersion` or the processor's calls itself
-  offers none of them, as the three come together and one would reach
+  and gives them to `setCpuProfile`, `setWindowsVersion` and
+  `setMemoryProfile` as soon as it makes the process, leaving each call
+  out where it's unset, and makes its `Cpu` with `x86::memorySizeFor`,
+  which gives a memory profile's process its 2 GB
+  ([memory under a profile](common/x86/windows.md#memory-under-a-profile));
+  its tool takes them as `-cpu`, `-mhz`, `-windows` and `-ram`
+  (`hostedMachineArgument`). A host that answers `GetVersion` or the
+  processor's calls itself offers none of them, as the four come
+  together and one would reach
   only part of what it names; its game's docs say so, as NFS III's and
   Ultimate Yahtzee's do. LEGO Island, LEGO Alpha Team, Scooby-Doo and
   Sith offer them. `common.unit.hosted_machine` checks the rows, how the
   settings and the tools' arguments are read, and `gui.unit.labels` that
-  those engines, and only those, have the shared rows, all three or none
+  those engines, and only those, have the shared rows, all four or none
   ([processor profiles](common/x86/cpu-profiles.md#used-by),
   [Windows versions](common/x86/windows.md#windows-versions)).
 - The engine reads every setting from `GameTarget::settings`, already

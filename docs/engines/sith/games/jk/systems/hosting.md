@@ -674,15 +674,18 @@ where the player points on it, within the game's window
   menu).
 - **Keys** go both to the window's messages, which the menus read, and to
   DirectInput, which play reads.
-- **The machine:** the launcher's *Processor*, *Processor Clock (MHz)*
-  and *Windows Version* (`cpu`, `cpu_mhz`, `windows_version`) are what
-  the program is told it runs on: a
+- **The machine:** the launcher's *Processor*, *Processor Clock (MHz)*,
+  *Windows Version* and *Memory* (`cpu`, `cpu_mhz`, `windows_version`,
+  `memory`) are what the program is told it runs on: a
   [processor profile](../../../../../common/x86/cpu-profiles.md), the
-  clock in whole MHz, 1 to 4000, and a
-  [release of Windows](../../../../../common/x86/windows.md#windows-versions),
+  clock in whole MHz, 1 to 4000, a
+  [release of Windows](../../../../../common/x86/windows.md#windows-versions)
+  and a [memory](../../../../../common/x86/windows.md#memory-under-a-profile),
+  with which the process has 2 GB rather than its usual 256 MB,
   given to the process as `GameProcess` makes it, before the program
   and `SMACKW32.DLL` load. Unset, it's told Reluva's usual: a
-  processor of no profile and of no clock, and Windows XP's numbers. Its
+  processor of no profile and of no clock, Windows XP's numbers and 256
+  MB. Its
   `RDTSC` counts the instructions run, whatever the clock, so a clock
   reaches only the registry's `CentralProcessor\0` `~MHz`, which there
   is only with a profile: the launcher draws the clock off until a
@@ -726,8 +729,8 @@ moments (letters, digits, `esc`, `enter`, `space`, `tab`, the arrows, and
 `click<x>x<y>` for the mouse's left button on the screen), `-wav`
 saves what the sound card played, `-write`
 names the folder for what it writes, `-peek <address>` prints a word
-of the program's memory at the end, and `-cpu <id>`, `-mhz <n>` and
-`-windows <id>` tell it of another machine, as the launcher's settings
+of the program's memory at the end, and `-cpu <id>`, `-mhz <n>`,
+`-windows <id>` and `-ram <id>` tell it of another machine, as the launcher's settings
 do (above).
 `-keys "8:esc,11:k,11.4:y,11.8:l,12.2:e,13:enter"` goes through the crawl
 and the first player's name to the main menu;

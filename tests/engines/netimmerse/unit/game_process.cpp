@@ -8,6 +8,7 @@
 // the launcher's rows.
 
 #include "emulation/x86/display_modes.h"
+#include "emulation/x86/memory_profile.h"
 #include "engines/hosted_machine.h"
 #include "engines/netimmerse/alphateam/game_process.h"
 #include "engines/registry.h"
@@ -110,18 +111,22 @@ void testOption() {
         CHECK(machine[i].key == shared[i].key && machine[i].tooltip == shared[i].tooltip);
 }
 
-// Unasked, no profile, 1000 MHz, no version and Loader{}; asked, the
-// settings', the loader chosen as the process is made.
+// Unasked, no profile, 1000 MHz, no version, Loader{} and the host's memory;
+// asked, the settings', the loader chosen and the memory sized as the
+// process is made.
 void testMachine(const std::filesystem::path &tmp) {
     GameProcess plain(tmp / "game", kMemoryMb);
     CHECK(!plain.cpu().cpuProfile && plain.process().cpuMhz() == 1000 && !plain.process().windowsVersion());
     CHECK(plain.process().loader() == x86::Win32Process::Loader{});
-    const HostedMachine asked =
-        hostedMachine({{"cpu", "pentium-mmx"}, {"windows_version", "98"}, {"display_modes", "more"}});
+    CHECK(!plain.process().memoryProfile() && plain.cpu().memorySize() == kMemoryMb << 20);
+    const HostedMachine asked = hostedMachine(
+        {{"cpu", "pentium-mmx"}, {"windows_version", "98"}, {"display_modes", "more"}, {"memory", "64mb"}});
     GameProcess told(tmp / "game", kMemoryMb, {}, asked);
     CHECK(told.cpu().cpuProfile == x86::findCpuProfile("pentium-mmx") && told.process().cpuMhz() == 200);
     CHECK(told.process().windowsVersion() == x86::findWindowsVersion("98"));
     CHECK(told.process().loader() == x86::Win32Process::windows9xLoader());
+    CHECK(told.process().memoryProfile() == x86::findMemoryProfile("64mb"));
+    CHECK(told.cpu().memorySize() == x86::kProfileMemorySize);
     // A clock alone: only the time stamp counter's.
     GameProcess clocked(tmp / "game", kMemoryMb, {}, hostedMachine({{"cpu_mhz", "450"}}));
     CHECK(!clocked.cpu().cpuProfile && clocked.process().cpuMhz() == 450 && !clocked.process().windowsVersion());

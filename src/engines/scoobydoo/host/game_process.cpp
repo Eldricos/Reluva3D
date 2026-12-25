@@ -8,6 +8,7 @@
 #include "common/fs.h"
 #include "common/stream.h"
 #include "emulation/x86/directx/directx.h"
+#include "emulation/x86/memory_profile.h"
 
 #include <system_error>
 
@@ -26,15 +27,18 @@ constexpr uint32_t kCdDrive = 5;    // DRIVE_CDROM
 GameProcess::GameProcess(std::filesystem::path gameDir, std::filesystem::path saveDir, uint32_t memoryMb,
                          const HostedMachine &machine)
     : _dir(std::move(gameDir)) {
-    _cpu = std::make_unique<x86::Cpu>(memoryMb << 20);
+    _cpu = std::make_unique<x86::Cpu>(x86::memorySizeFor(machine.memory, memoryMb << 20));
     _process = std::make_unique<x86::Win32Process>(*_cpu, kProgram, true, true);
-    // At once: the version picks how modules are loaded. Unasked, neither
-    // is called, so CPUID, the version calls and the loader keep their
-    // defaults (docs/common/x86/cpu-profiles.md, windows.md).
+    // At once: the version picks how modules are loaded. Unasked, none is
+    // called, so CPUID, the version calls, the loader and the memory's
+    // answers keep their defaults (docs/common/x86/cpu-profiles.md,
+    // windows.md).
     if (machine.cpu || machine.cpuMhz)
         _process->setCpuProfile(machine.cpu, machine.cpuMhz);
     if (machine.windows)
         _process->setWindowsVersion(machine.windows);
+    if (machine.memory)
+        _process->setMemoryProfile(machine.memory);
     // It makes threads (an event thread, a movie player's) that wait on
     // each other.
     _process->useHostThreads();

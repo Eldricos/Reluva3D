@@ -103,8 +103,8 @@ What the launcher offers for the game, item by item
 - **Options:** Screen Resolutions (`display_modes`): the resolutions
   of the game's time, or more, to the desktop's
   ([systems/options.md](systems/options.md#in-reluva)). Processor,
-  Processor Clock (MHz) and Windows Version (`cpu`, `cpu_mhz`,
-  `windows_version`), for all the engine's games: the machine the
+  Processor Clock (MHz), Windows Version and Memory (`cpu`, `cpu_mhz`,
+  `windows_version`, `memory`), for all the engine's games: the machine the
   program is told of, Reluva's usual unless set, untried in the game
   ([the same page](systems/options.md#in-reluva)). The game's other
   choices are on its own Options screen, kept in `Game.txt` with the

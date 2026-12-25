@@ -23,6 +23,7 @@
 // change meant to alter behaviour, and look at the record's diff first.
 
 #include "common/headless_system.h"
+#include "emulation/x86/memory_profile.h"
 #include "engines/legoisland/host/game_process.h"
 #include "engines/legoisland/host/player.h"
 #include "engines/legoisland/play_settings.h"
@@ -129,16 +130,18 @@ std::string describe(const PlaySettings &s) {
     return out;
 }
 
-// What the process was told of: its profile and clock, its version, and
-// the loader the version chose.
+// What the process was told of: its profile and clock, its version, the
+// loader the version chose, and its memory and how much it was given.
 std::string machineOf(x86::Win32Process &p) {
     const x86::CpuProfile *cpu = p.cpu().cpuProfile;
     const x86::WindowsVersion *windows = p.windowsVersion();
     const std::string loader = p.loader() == x86::Win32Process::Loader{}            ? "Reluva's"
                                : p.loader() == x86::Win32Process::windows9xLoader() ? "95 to Me's"
                                                                                     : "NT's";
+    const x86::MemoryProfile *memory = p.memoryProfile();
     return std::string(cpu ? cpu->id : "legacy") + " at " + std::to_string(p.cpuMhz()) + " MHz, Windows " +
-           std::string(windows ? windows->id : "legacy") + ", " + loader + " loader";
+           std::string(windows ? windows->id : "legacy") + ", " + loader + " loader, memory " +
+           std::string(memory ? memory->id : "legacy") + " in " + std::to_string(p.cpu().memorySize() >> 20) + " MB";
 }
 
 void options(const MetaEngine &engine, Record &rec) {
@@ -248,8 +251,9 @@ void process(const std::filesystem::path &tmp, Record &rec) {
     // Unasked, no profile, 1000 MHz, no version and Loader{}; asked, what
     // the settings say, its loader chosen before anything loads.
     rec.add("process.machine", machineOf(game.process()));
-    GameProcess machined(install, 16,
-                         playSettings({{"cpu", "k6"}, {"cpu_mhz", "350"}, {"windows_version", "me"}}).machine);
+    GameProcess machined(
+        install, 16,
+        playSettings({{"cpu", "k6"}, {"cpu_mhz", "350"}, {"windows_version", "me"}, {"memory", "32mb"}}).machine);
     rec.add("process.machine.set", machineOf(machined.process()));
     rec.add("process.machine.set.load", withoutDir(machined.load().message, tmp));
 }

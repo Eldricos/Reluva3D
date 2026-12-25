@@ -113,7 +113,7 @@ int cmdHost(int argc, char **argv) {
             "[-files] [-calls] [-d3d] [-net] [-join address] [-keys \"s:key,...\"] [-skim] [-cheat word] "
             "[-pad \"s:control=value,...\"] [-close seconds] [-frames N folder] [-peek address] [-wav file] "
             "[-write folder] [-gpu folder] [-gpuplay folder] [-gpuscale N] [-gpuaa N] [-fps N] [-everyframe] [-wide width] "
-            "[-cpu ID] [-mhz N] [-windows ID]\n");
+            "[-cpu ID] [-mhz N] [-windows ID] [-ram ID]\n");
         return 2;
     }
     const std::filesystem::path install = argv[2];
@@ -142,8 +142,8 @@ int cmdHost(int argc, char **argv) {
     double framesPerSecond = 0; // the most frames a second shown; 0: as fast as they come
     bool everyFrame = false;
     int wideWidth = 0; // widescreen, the mode this wide
-    // -cpu, -mhz and -windows: the machine the program is told of, as the
-    // cpu, cpu_mhz and windows_version settings give it.
+    // -cpu, -mhz, -windows and -ram: the machine the program is told of, as
+    // the cpu, cpu_mhz, windows_version and memory settings give it.
     reluva::HostedMachine machine;
     for (int i = 3; i < argc; ++i) {
         const std::string a = argv[i];

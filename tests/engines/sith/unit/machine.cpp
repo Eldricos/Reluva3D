@@ -7,6 +7,7 @@
 //
 //   reluva-tests sith.unit.machine
 
+#include "emulation/x86/memory_profile.h"
 #include "engines/hosted_machine.h"
 #include "engines/registry.h"
 #include "engines/sith/folders.h"
@@ -42,8 +43,9 @@ void testRows() {
     CHECK(found == shared.size());
 }
 
-// Unasked, no profile, 1000 MHz, no version and Loader{}; asked, the
-// settings', the version's loader chosen as the process is made. Its time stamp
+// Unasked, no profile, 1000 MHz, no version, Loader{} and the host's memory;
+// asked, the settings', the version's loader chosen and the memory sized as
+// the process is made. Its time stamp
 // counter counts the instructions run, whatever the clock.
 void testProcess(const stdfs::path &tmp) {
     makeInstall(tmp / "install");
@@ -51,9 +53,13 @@ void testProcess(const stdfs::path &tmp) {
     GameProcess plain(folders, tmp / "save");
     CHECK(!plain.cpu().cpuProfile && plain.process().cpuMhz() == 1000 && !plain.process().windowsVersion());
     CHECK(plain.process().loader() == x86::Win32Process::Loader{});
+    CHECK(!plain.process().memoryProfile() && plain.cpu().memorySize() == 256u << 20);
     CHECK(!plain.cpu().timeStamp);
-    GameProcess told(folders, tmp / "save", {},
-                     hostedMachine({{"cpu", "pentium"}, {"cpu_mhz", "90"}, {"windows_version", "95osr2"}}));
+    GameProcess told(
+        folders, tmp / "save", {},
+        hostedMachine({{"cpu", "pentium"}, {"cpu_mhz", "90"}, {"windows_version", "95osr2"}, {"memory", "32mb"}}));
+    CHECK(told.process().memoryProfile() == x86::findMemoryProfile("32mb"));
+    CHECK(told.cpu().memorySize() == x86::kProfileMemorySize);
     CHECK(told.cpu().cpuProfile == x86::findCpuProfile("pentium") && told.process().cpuMhz() == 90);
     CHECK(told.process().windowsVersion() == x86::findWindowsVersion("95osr2"));
     CHECK(told.process().loader() == x86::Win32Process::windows9xLoader());

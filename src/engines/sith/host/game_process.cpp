@@ -5,6 +5,7 @@
 
 #include "common/fs.h"
 #include "common/stream.h"
+#include "emulation/x86/memory_profile.h"
 
 #include <algorithm>
 #include <chrono>
@@ -53,18 +54,21 @@ GameProcess::GameProcess(const GameFolders &folders, const std::filesystem::path
                          const std::string &commandLine, const HostedMachine &machine)
     : _folders(folders), _game(folders.game ? *folders.game : games().front()),
       _registryKey(std::string("HKEY_LOCAL_MACHINE\\") + _game.registryKey),
-      _cpu(std::make_unique<x86::Cpu>(256u << 20)) {
+      _cpu(std::make_unique<x86::Cpu>(x86::memorySizeFor(machine.memory, 256u << 20))) {
     std::error_code ec;
     std::filesystem::create_directories(saveFolder, ec);
     _process = std::make_unique<x86::Win32Process>(*_cpu, _game.program, true, true);
     x86::Win32Process &p = *_process;
-    // At once: the version picks how modules are loaded. Unasked, neither
-    // is called, so CPUID, the version calls and the loader keep their
-    // defaults (docs/common/x86/cpu-profiles.md, windows.md).
+    // At once: the version picks how modules are loaded. Unasked, none is
+    // called, so CPUID, the version calls, the loader and the memory's
+    // answers keep their defaults (docs/common/x86/cpu-profiles.md,
+    // windows.md).
     if (machine.cpu || machine.cpuMhz)
         p.setCpuProfile(machine.cpu, machine.cpuMhz);
     if (machine.windows)
         p.setWindowsVersion(machine.windows);
+    if (machine.memory)
+        p.setMemoryProfile(machine.memory);
     p.setProgram(_game.program, "C:\\");
     p.setCommandLine(_game.program + std::string(commandLine.empty() ? "" : " ") + commandLine);
     p.addDrive({'C', folders.install, saveFolder, 3, "JEDI", 0x12345678});

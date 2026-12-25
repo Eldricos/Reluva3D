@@ -1441,6 +1441,13 @@ What's left out, under every profile:
 - `SizeOfStackCommit`, which is read from the header but changes
   nothing, as every page of a stack is there from the start.
 
+The launcher offers a profile as the *Memory* setting (`memory`) to the
+same games as the [Windows version](#what-doesnt-follow-the-version),
+whose hosts give it to `setMemoryProfile` after `setWindowsVersion` and
+make their `Cpu` with `memorySizeFor`; their tools take it as `-ram`
+(LEGO Island's has a `-memory` of its own, the size in MB without a
+profile). How each game plays with any profile hasn't been tried.
+
 [gms]: https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-globalmemorystatus
 [ms]: https://learn.microsoft.com/en-us/windows/win32/api/winbase/ns-winbase-memorystatus
 [msx]: https://learn.microsoft.com/en-us/windows/win32/api/sysinfoapi/ns-sysinfoapi-memorystatusex

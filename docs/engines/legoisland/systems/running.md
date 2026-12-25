@@ -328,14 +328,16 @@ the setup writes it, whose writes go to the game's save folder, so its
 saved games are kept with it.
 
 The machine the program is told of is the engine's *Processor*,
-*Processor Clock (MHz)* and *Windows Version* settings (`cpu`, `cpu_mhz`
-and `windows_version`): a
+*Processor Clock (MHz)*, *Windows Version* and *Memory* settings (`cpu`,
+`cpu_mhz`, `windows_version` and `memory`): a
 [processor profile](../../../common/x86/cpu-profiles.md), the clock in
-whole MHz, 1 to 4000, and a
-[release of Windows](../../../common/x86/windows.md#windows-versions),
-which `GameProcess` gives the process as it's made, before either module
+whole MHz, 1 to 4000, a
+[release of Windows](../../../common/x86/windows.md#windows-versions)
+and a [memory](../../../common/x86/windows.md#memory-under-a-profile),
+with which the process has 2 GB rather than its usual 512 MB, which
+`GameProcess` gives the process as it's made, before either module
 loads. Unset, it's told Reluva's usual: a processor of no profile at 1000
-MHz and Windows XP's numbers. The process's `RDTSC` counts by its clock
+MHz, Windows XP's numbers and 256 MB. The process's `RDTSC` counts by its clock
 (`timeStampFromClock`), so the clock is how fast it counts, profile or
 none. Whether the game reads `RDTSC`, `CPUID`, the registry's processor
 or its Windows version at all hasn't been looked into, and it hasn't
@@ -357,8 +359,9 @@ draws the triangles on the GPU
 `-set <setting>=<value>` plays with one of the engine's settings, by
 its key (`-set islandquality=0`, `-set usejoystick=1`): the registry's,
 the joystick, turning and who draws, but for the frame rate, which the
-player keeps, and the machine, which `-cpu <id>`, `-mhz <n>` and
-`-windows <id>` give as its settings would. `-log` prints
+player keeps, and the machine, which `-cpu <id>`, `-mhz <n>`,
+`-windows <id>` and `-ram <id>` give as its settings would (`-memory`
+is the size in MB without a memory profile). `-log` prints
 every stand-in called (and, for `QueryInterface`, the interface asked
 for), `-files` each file the program asks for, and
 `-save <folder>` lets it write, `-shots <folder>` saves every
