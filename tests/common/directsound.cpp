@@ -506,10 +506,286 @@ void testA3d1() {
     CHECK(s.heard() == 800);
 }
 
+// DirectSound 8's machine: its card made by DirectSoundCreate8, and buffers
+// of any format it takes, a thousand frames a second.
+struct Sounds8 : Sounds {
+    static constexpr const char *kCard = "{2b81caeb-2038-45a2-8543-e2d9d9d5b7bc}";
+    static constexpr const char *kPlayback = "{def00000-9c6d-47ed-aaf1-4dda8f2b5c03}";
+    static constexpr const char *kCapture = "{def00001-9c6d-47ed-aaf1-4dda8f2b5c03}";
+    static constexpr const char *kVoicePlayback = "{def00002-9c6d-47ed-aaf1-4dda8f2b5c03}";
+    static constexpr const char *kVoiceCapture = "{def00003-9c6d-47ed-aaf1-4dda8f2b5c03}";
+    static constexpr const char *kOther = "{0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0}";
+    static constexpr const char *kPcm = "{00000001-0000-0010-8000-00aa00389b71}";
+    static constexpr const char *kFloat = "{00000003-0000-0010-8000-00aa00389b71}";
+
+    explicit Sounds8(bool version8 = true) {
+        if (!version8)
+            return;
+        sound.provideVersion8();
+        CHECK(function("DSOUND.dll", "DirectSoundCreate8", {0, out, 0}) == 0);
+        device = cpu.read32(out);
+    }
+    // A WAVEFORMATEX, or with a subtype a WAVEFORMATEXTENSIBLE.
+    uint32_t wave(uint16_t tag, uint16_t channels, uint16_t bits, const char *subtype = nullptr, uint32_t mask = 0,
+                  uint16_t valid = 0) {
+        const uint32_t f = memory(40);
+        const uint16_t align = uint16_t(channels * bits / 8);
+        cpu.write16(f, subtype ? 0xfffe : tag);
+        cpu.write16(f + 2, channels);
+        cpu.write32(f + 4, 1000);
+        cpu.write32(f + 8, 1000u * align);
+        cpu.write16(f + 12, align);
+        cpu.write16(f + 14, bits);
+        if (subtype) {
+            cpu.write16(f + 16, 22);
+            cpu.write16(f + 18, valid ? valid : bits);
+            cpu.write32(f + 20, mask);
+            x86::ComHost::writeGuid(cpu, f + 24, subtype);
+        }
+        return f;
+    }
+    // Makes a buffer of a tenth of a second: its result, the buffer in `made`.
+    uint32_t make(uint32_t wave, uint32_t flags = 0, uint32_t on = 0) {
+        const uint32_t desc = memory(20);
+        cpu.write32(desc, 20);
+        cpu.write32(desc + 4, flags);
+        cpu.write32(desc + 8, 100u * cpu.read16(wave + 12));
+        cpu.write32(desc + 16, wave);
+        cpu.write32(out, 0);
+        const uint32_t r = call(on ? on : device, "CreateSoundBuffer", {desc, out, 0});
+        made = cpu.read32(out);
+        return r;
+    }
+    // Each frame of a buffer made `frame`'s bytes, and played looping.
+    void play(uint32_t buffer, const std::vector<uint8_t> &frame) {
+        const uint32_t pieces = memory(16);
+        CHECK(call(buffer, "Lock", {0, 0, pieces, pieces + 4, pieces + 8, pieces + 12, 2}) == 0);
+        const uint32_t bytes = cpu.read32(pieces + 4);
+        for (uint32_t i = 0; i < bytes; ++i)
+            cpu.write8(cpu.read32(pieces) + i, frame[i % frame.size()]);
+        CHECK(call(buffer, "Unlock", {cpu.read32(pieces), bytes, 0, 0}) == 0);
+        CHECK(call(buffer, "Play", {0, 0, 1}) == 0);
+    }
+    // What the card's two speakers give of the next frame.
+    std::pair<int, int> speakers() {
+        int16_t frame[2];
+        sound.output()->read(frame, 1, 44100);
+        return {frame[0], frame[1]};
+    }
+    uint32_t made = 0;
+};
+
+std::vector<uint8_t> littleEndian(const std::vector<uint32_t> &samples, uint32_t width) {
+    std::vector<uint8_t> bytes;
+    for (const uint32_t v : samples)
+        for (uint32_t i = 0; i < width; ++i)
+            bytes.push_back(uint8_t(v >> (8 * i)));
+    return bytes;
+}
+
+// GetDeviceID, the cards listed, and which of their GUIDs make a card.
+void testDeviceIds() {
+    Sounds8 p;
+    const char *dll = "DSOUND.dll";
+    const uint32_t to = p.memory(16);
+    auto id = [&](const char *from) {
+        p.cpu.write32(to, 0);
+        const uint32_t r = p.function(dll, "GetDeviceID", {p.guid(from), to});
+        return r ? std::to_string(r) : x86::ComHost::guid(p.cpu, to);
+    };
+    const std::string card = Sounds8::kCard;
+    CHECK(id(Sounds8::kPlayback) == card && id(Sounds8::kVoicePlayback) == card && id(Sounds8::kCard) == card);
+    CHECK(id(Sounds8::kCapture) == std::to_string(0x88780078u)); // DSERR_NODRIVER: nothing to record with
+    CHECK(id(Sounds8::kVoiceCapture) == std::to_string(0x88780078u));
+    CHECK(id(Sounds8::kOther) == std::to_string(0x80070057u)); // DSERR_INVALIDPARAM
+    CHECK(p.function(dll, "GetDeviceID", {0, to}) == 0x80070057u);
+    CHECK(p.function(dll, "#9", {p.guid(Sounds8::kPlayback), 0}) == 0x80070057u);
+
+    // The primary driver without a GUID, then the card by its own, while
+    // the callback goes on.
+    std::vector<std::string> listed;
+    uint32_t goOn = 1;
+    p.process.provideStdcall("TEST.dll", "Listed", 4, [&](x86::Cpu &c) {
+        listed.push_back((c.arg(0) ? x86::ComHost::guid(c, c.arg(0)) : "none") + " " + c.string(c.arg(1)) + " " +
+                         c.string(c.arg(2)));
+        return goOn;
+    });
+    const uint32_t callback = p.process.provided("TEST.dll", "Listed");
+    CHECK(p.function(dll, "DirectSoundEnumerateA", {callback, 0}) == 0);
+    CHECK(listed.size() == 2 && listed[0] == "none Primary Sound Driver " && listed[1] == card + " Reluva Sound ");
+    goOn = 0;
+    CHECK(p.function(dll, "#2", {callback, 0}) == 0 && listed.size() == 3);
+    CHECK(p.function(dll, "DirectSoundEnumerateW", {0, 0}) == 0x80070057u);
+
+    for (const char *g : {Sounds8::kPlayback, Sounds8::kVoicePlayback, Sounds8::kCard}) {
+        CHECK(p.function(dll, "DirectSoundCreate8", {p.guid(g), p.out, 0}) == 0 && p.cpu.read32(p.out));
+        CHECK(p.function(dll, "DirectSoundCreate", {p.guid(g), p.out, 0}) == 0 && p.cpu.read32(p.out));
+    }
+    for (const char *g : {Sounds8::kCapture, Sounds8::kOther}) {
+        CHECK(p.function(dll, "DirectSoundCreate8", {p.guid(g), p.out, 0}) == 0x88780078u && !p.cpu.read32(p.out));
+        CHECK(p.function(dll, "#1", {p.guid(g), p.out, 0}) == 0x88780078u && !p.cpu.read32(p.out));
+    }
+    // CoCreateInstance's, initialized for a card that isn't there, then for this one.
+    CHECK(p.function("ole32.dll", "CoCreateInstance",
+                     {p.guid("{3901cc3f-84b5-4fa4-ba35-aa8172b8a09b}"), 0, 1,
+                      p.guid("{c50a7e93-f395-4834-9ef6-7fa99de50966}"), p.out}) == 0);
+    const uint32_t later = p.cpu.read32(p.out);
+    CHECK(p.call(later, "Initialize", {p.guid(Sounds8::kOther)}) == 0x88780078u);
+    CHECK(p.call(later, "Compact", {}) == 0x887800aau); // DSERR_UNINITIALIZED still
+    CHECK(p.call(later, "Initialize", {p.guid(Sounds8::kCard)}) == 0);
+
+    // Without DirectSound 8, as before: any GUID is the card, and nothing finds IDs.
+    Sounds8 old(false);
+    CHECK(old.function(dll, "DirectSoundCreate", {old.guid(Sounds8::kOther), old.out, 0}) == 0);
+    CHECK(!old.process.provided(dll, "GetDeviceID") && !old.process.provided(dll, "#9"));
+}
+
+// The speakers a program sets are the system's, as the documentation's
+// values allow; without DirectSound 8 they stay stereo.
+void testSpeakers() {
+    Sounds8 p;
+    const uint32_t config = p.memory(4);
+    auto speakers = [&](uint32_t device) {
+        CHECK(p.call(device, "GetSpeakerConfig", {config}) == 0);
+        return p.cpu.read32(config);
+    };
+    CHECK(speakers(p.device) == 4); // DSSPEAKER_STEREO
+    const uint32_t wide = 4 | 20 << 16;
+    CHECK(p.call(p.device, "SetSpeakerConfig", {wide}) == 0 && speakers(p.device) == wide);
+    CHECK(p.call(p.device, "SetSpeakerConfig", {6}) == 0 && speakers(p.device) == 6); // 5.1
+    for (const uint32_t refused : {10u, 6u | 20u << 16, 4u | 7u << 16, 0x104u, 4u | 1u << 24})
+        CHECK(p.call(p.device, "SetSpeakerConfig", {refused}) == 0x80070057u);
+    CHECK(p.call(p.device, "GetSpeakerConfig", {0}) == 0x80070057u);
+    CHECK(p.function("DSOUND.dll", "DirectSoundCreate8", {0, p.out, 0}) == 0 && speakers(p.cpu.read32(p.out)) == 6);
+    for (const uint32_t each : {0u, 1u, 2u, 3u, 5u, 7u, 8u, 9u, 4u | 5u << 16, 4u | 10u << 16, 4u | 180u << 16})
+        CHECK(p.call(p.device, "SetSpeakerConfig", {each}) == 0 && speakers(p.device) == each);
+
+    Sounds8 old(false);
+    CHECK(old.call(old.device, "SetSpeakerConfig", {10}) == 0);
+    CHECK(old.call(old.device, "GetSpeakerConfig", {config}) == 0 && old.cpu.read32(config) == 4);
+}
+
+// Buffers of 24 and 32 bits, floating point and six channels: what they
+// give back of their format, and how they're heard on two speakers.
+void testFormats8() {
+    Sounds8 p;
+    const uint32_t bytes = p.memory(40);
+    auto format = [&](uint32_t buffer, uint32_t room) {
+        p.cpu.write32(p.out, 0);
+        CHECK(p.call(buffer, "GetFormat", {0, 0, p.out}) == 0);
+        const uint32_t size = p.cpu.read32(p.out);
+        std::memset(p.cpu.memory().data() + bytes, 0, 40);
+        const uint32_t r = p.call(buffer, "GetFormat", {bytes, room, p.out});
+        return r ? r : size;
+    };
+    const uint32_t mono24 = p.wave(1, 1, 24, Sounds8::kPcm, 0x4);
+    CHECK(p.make(mono24) == 0);
+    const uint32_t b24 = p.made;
+    CHECK(format(b24, 18) == 0x80070057u && format(b24, 40) == 40);
+    CHECK(std::memcmp(p.cpu.memory().data() + bytes, p.cpu.memory().data() + mono24, 40) == 0);
+    p.play(b24, littleEndian({0x123456}, 3));
+    // 0x123456 is 0x1234.56 of 16 bits; one channel is heard in both
+    // speakers, whatever its mask.
+    CHECK(p.speakers() == std::make_pair(4660, 4660));
+    CHECK(p.call(b24, "Stop", {}) == 0);
+
+    CHECK(p.make(p.wave(1, 1, 24, Sounds8::kPcm, 0, 20)) == 0);
+    p.play(p.made, littleEndian({0x123450}, 3)); // 20 bits, at the top of their 24
+    CHECK(p.speakers() == std::make_pair(4660, 4660));
+    CHECK(p.call(p.made, "Stop", {}) == 0);
+
+    CHECK(p.make(p.wave(1, 2, 32, Sounds8::kPcm)) == 0);
+    p.play(p.made, littleEndian({0x12345678, 0xedcba988}, 4));
+    CHECK(p.speakers() == std::make_pair(4660, -4660));
+    CHECK(p.call(p.made, "Stop", {}) == 0);
+
+    // Floating point, as WAVEFORMATEX gives it, and loud past its range.
+    const uint32_t plainFloat = p.wave(3, 2, 32);
+    CHECK(p.make(plainFloat) == 0);
+    const uint32_t floats = p.made;
+    CHECK(format(floats, 18) == 18 && p.cpu.read16(bytes) == 3 && p.cpu.read16(bytes + 16) == 0);
+    p.play(floats, littleEndian({bits(0.25f), bits(-0.5f)}, 4));
+    CHECK(p.speakers() == std::make_pair(8192, -16384));
+    CHECK(p.call(floats, "Stop", {}) == 0);
+    CHECK(p.make(p.wave(3, 1, 32, Sounds8::kFloat)) == 0);
+    p.play(p.made, littleEndian({bits(2.0f)}, 4));
+    CHECK(p.speakers() == std::make_pair(32767, 32767));
+    CHECK(p.call(p.made, "Stop", {}) == 0);
+
+    // 5.1, by its mask and by none: front left and right as they are, the
+    // centre and the back at -3 dB, the low frequencies left out.
+    const std::vector<uint8_t> six = littleEndian({1000, 2000, 3000, 4000, 5000, 6000}, 2);
+    for (const uint32_t mask : {0x3fu, 0u}) {
+        CHECK(p.make(p.wave(1, 6, 16, Sounds8::kPcm, mask)) == 0);
+        p.play(p.made, six);
+        CHECK(p.speakers() == std::make_pair(6656, 8363));
+        CHECK(p.call(p.made, "Stop", {}) == 0);
+    }
+    // Two of three channels given speakers: the third isn't heard.
+    CHECK(p.make(p.wave(1, 3, 16, Sounds8::kPcm, 0x3)) == 0);
+    p.play(p.made, littleEndian({1000, 2000, 30000}, 2));
+    CHECK(p.speakers() == std::make_pair(1000, 2000));
+    CHECK(p.call(p.made, "Stop", {}) == 0);
+
+    // Refused: what WAVEFORMATEX can't say, more than 8 channels, more
+    // precision than the container, 16-bit floating point, another subtype,
+    // and 3D in more than one channel.
+    const uint32_t kBadFormat = 0x88780064u;
+    CHECK(p.make(p.wave(1, 1, 24)) == kBadFormat && !p.made);
+    CHECK(p.make(p.wave(1, 6, 16)) == kBadFormat);
+    CHECK(p.make(p.wave(3, 6, 32)) == kBadFormat);
+    CHECK(p.make(p.wave(1, 9, 16, Sounds8::kPcm)) == kBadFormat);
+    CHECK(p.make(p.wave(1, 1, 24, Sounds8::kPcm, 0, 32)) == kBadFormat);
+    CHECK(p.make(p.wave(1, 1, 16, Sounds8::kFloat)) == kBadFormat);
+    CHECK(p.make(p.wave(1, 1, 16, "{00000006-0000-0010-8000-00aa00389b71}")) == kBadFormat);
+    CHECK(p.make(p.wave(1, 6, 16, Sounds8::kPcm), kCtrl3d) == 0x80070057u);
+    CHECK(p.make(p.wave(1, 1, 24, Sounds8::kPcm), kCtrl3d) == 0);
+
+    // The primary buffer's format, in six channels.
+    CHECK(p.make(p.wave(1, 2, 16), kPrimary) == 0);
+    const uint32_t primary = p.made;
+    CHECK(p.call(primary, "SetFormat", {p.wave(1, 6, 24, Sounds8::kPcm, 0x3f)}) == 0 && format(primary, 40) == 40);
+    CHECK(p.call(primary, "SetFormat", {p.wave(1, 6, 24)}) == kBadFormat);
+
+    // Without DirectSound 8, and with the older interface beside it, as before.
+    Sounds8 old(false);
+    for (const uint32_t refused :
+         {old.wave(1, 1, 24, Sounds8::kPcm), old.wave(3, 2, 32), old.wave(1, 2, 16, Sounds8::kPcm)})
+        CHECK(old.make(refused) == kBadFormat);
+    CHECK(p.function("DSOUND.dll", "DirectSoundCreate", {0, p.out, 0}) == 0);
+    CHECK(p.make(p.wave(3, 2, 32), 0, p.cpu.read32(p.out)) == kBadFormat);
+}
+
+// The blocks of a stream not written again, in 24 bits: quiet is quiet,
+// as the samples are, not as 16 bits would read their bytes.
+void testStale24() {
+    for (const uint32_t value : {0x003f00u, 0x200000u}) {
+        Sounds8 p;
+        p.sound.silenceStale();
+        CHECK(p.make(p.wave(1, 1, 24, Sounds8::kPcm)) == 0);
+        const uint32_t pieces = p.memory(16);
+        for (int twice = 0; twice < 2; ++twice) {
+            CHECK(p.call(p.made, "Lock", {0, 0, pieces, pieces + 4, pieces + 8, pieces + 12, 2}) == 0);
+            for (uint32_t i = 0; i < 300; ++i)
+                p.cpu.write8(p.cpu.read32(pieces) + i, uint8_t(value >> (8 * (i % 3))));
+            CHECK(p.call(p.made, "Unlock", {p.cpu.read32(pieces), 300, 0, 0}) == 0);
+        }
+        CHECK(p.call(p.made, "Play", {0, 0, 1}) == 0);
+        for (int i = 0; i < 30; ++i) {
+            p.heard();
+            p.clock += 10;
+        }
+        const x86::DirectSound::Freshness f = p.sound.freshness();
+        CHECK(f.stale > 0 && (value < 0x10000 ? f.staleAudible == 0 : f.staleAudible > 0));
+    }
+}
+
 const test::Suite kSuite("common.unit.directsound",
                          {plain("notifications", testNotifications), plain("streaming", testStreaming),
                           plain("write primary", testWritePrimary), plain("maximum distance", testMaximumDistance),
                           plain("hardware", testHardware), plain("environment", testEnvironment), plain("eax", testEax),
-                          plain("stale", testStale), plain("classes", testClasses), plain("a3d 1", testA3d1)});
+                          plain("stale", testStale), plain("classes", testClasses), plain("a3d 1", testA3d1),
+                          plain("device ids", testDeviceIds), plain("speakers", testSpeakers),
+                          plain("formats 8", testFormats8), plain("stale 24 bits", testStale24)});
 
 } // namespace

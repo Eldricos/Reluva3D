@@ -51,6 +51,14 @@ const char *const kIidDirectSound8 = "{c50a7e93-f395-4834-9ef6-7fa99de50966}";
 const char *const kIidBuffer8 = "{6825a449-7524-4d82-920f-50e36ab3ab1e}";
 const char *const kClsidDirectSound8 = "{3901cc3f-84b5-4fa4-ba35-aa8172b8a09b}";
 const char *const kSubtypePcm = "{00000001-0000-0010-8000-00aa00389b71}";
+const char *const kSubtypeFloat = "{00000003-0000-0010-8000-00aa00389b71}"; // KSDATAFORMAT_SUBTYPE_IEEE_FLOAT
+// DSDEVID_: the defaults a program may name in place of a device's own.
+const char *const kDefaultPlayback = "{def00000-9c6d-47ed-aaf1-4dda8f2b5c03}";
+const char *const kDefaultCapture = "{def00001-9c6d-47ed-aaf1-4dda8f2b5c03}";
+const char *const kDefaultVoicePlayback = "{def00002-9c6d-47ed-aaf1-4dda8f2b5c03}";
+const char *const kDefaultVoiceCapture = "{def00003-9c6d-47ed-aaf1-4dda8f2b5c03}";
+// The card's own, Reluva's: a real card's is its driver's.
+const char *const kCardGuid = "{2b81caeb-2038-45a2-8543-e2d9d9d5b7bc}";
 const char *const kNoGuid = "{00000000-0000-0000-0000-000000000000}";
 const char *const kNoVirtualization = "{c241333f-1c1b-11d2-94f5-00c04fc28aca}"; // DS3DALG_
 
@@ -98,7 +106,20 @@ constexpr uint32_t kEffectsMinMs = 150;        // DSBSIZE_FX_MIN
 constexpr uint32_t kEffectUnknown = 5;         // DSFXR_UNKNOWN
 constexpr uint32_t kUncertified = 1;           // DS_UNCERTIFIED
 constexpr uint32_t kNotificationsMax = 100000; // DSBNOTIFICATIONS_MAX
+constexpr uint16_t kFormatPcm = 1;
+constexpr uint16_t kFormatFloat = 3; // WAVE_FORMAT_IEEE_FLOAT
 constexpr uint16_t kFormatExtensible = 0xfffe;
+// The most channels DirectSound 8's buffers are let have, Reluva's limit:
+// 7.1's.
+constexpr uint16_t kChannelsMax = 8;
+// SPEAKER_FRONT_LEFT and the rest of WAVEFORMATEXTENSIBLE's positions, by
+// their bits; those past them are reserved.
+constexpr int kPositions = 18;
+// DSSPEAKER_: the configurations, the last 5POINT1_SURROUND, and stereo's
+// geometries, the arc its speakers span in degrees.
+constexpr uint32_t kSpeakerStereo = 4;
+constexpr uint32_t kSpeakerLast = 9;
+constexpr std::array<uint32_t, 4> kGeometries = {5, 10, 20, 180};
 // How far the write cursor runs ahead of the play cursor, as a card's
 // does: what's being played can't be written.
 constexpr uint32_t kWriteAheadMs = 15;
@@ -218,14 +239,30 @@ double decibels(int32_t hundredths) {
     return hundredths <= -10000 ? 0.0 : maths::pow(10.0, double(hundredths) / 2000.0);
 }
 
-// A PCM format, as WAVEFORMATEX gives it.
+// A format, as WAVEFORMATEX gives it: PCM, or with DirectSound 8 also
+// floating point and WAVEFORMATEXTENSIBLE's.
 struct WaveFormat {
-    uint16_t tag = 1;
+    uint16_t tag = kFormatPcm; // an extensible one's by its subtype
     uint16_t channels = 2;
     uint32_t rate = 22050;
-    uint16_t bits = 16;
+    uint16_t bits = 16; // the container's
+    // Given as a WAVEFORMATEXTENSIBLE: its precision and speakers.
+    bool extensible = false;
+    uint16_t validBits = 0;
+    uint32_t channelMask = 0;
     uint16_t blockAlign() const { return uint16_t(channels * (bits / 8)); }
-    bool usable() const { return tag == 1 && (channels == 1 || channels == 2) && (bits == 8 || bits == 16); }
+    bool usable() const {
+        return tag == kFormatPcm && !extensible && (channels == 1 || channels == 2) && (bits == 8 || bits == 16);
+    }
+    // DirectSound 8's: WAVEFORMATEX alone can say only mono and stereo, and
+    // PCM's 8 and 16 bits.
+    bool usable8() const {
+        if (!extensible)
+            return usable() || (tag == kFormatFloat && (channels == 1 || channels == 2) && bits == 32);
+        if (!channels || channels > kChannelsMax || validBits > bits)
+            return false;
+        return tag == kFormatFloat ? bits == 32 : tag == kFormatPcm && bits % 8 == 0 && bits >= 8 && bits <= 32;
+    }
     static WaveFormat read(Cpu &c, uint32_t p) {
         WaveFormat f;
         f.tag = c.read16(p);
@@ -234,21 +271,86 @@ struct WaveFormat {
         f.bits = c.read16(p + 14);
         return f;
     }
-    // The same, or a WAVEFORMATEXTENSIBLE of PCM, as later programs give.
+    // The same, or a WAVEFORMATEXTENSIBLE, as later programs give; one of
+    // another subtype keeps its tag, which isn't usable.
     static WaveFormat readExtensible(Cpu &c, uint32_t p) {
         WaveFormat f = read(c, p);
-        if (f.tag == kFormatExtensible && c.valid(p, 40) && c.read16(p + 16) >= 22 &&
-            ComHost::guid(c, p + 24) == kSubtypePcm)
-            f.tag = 1;
+        if (f.tag != kFormatExtensible || !c.valid(p, 40) || c.read16(p + 16) < 22)
+            return f;
+        f.extensible = true;
+        f.validBits = c.read16(p + 18);
+        f.channelMask = c.read32(p + 20);
+        const std::string subtype = ComHost::guid(c, p + 24);
+        if (subtype == kSubtypePcm)
+            f.tag = kFormatPcm;
+        else if (subtype == kSubtypeFloat)
+            f.tag = kFormatFloat;
         return f;
     }
+    uint32_t size() const { return extensible ? 40 : 18; }
+    // As WAVEFORMATEX's first 16 bytes, or the whole of an extensible one.
     void write(Cpu &c, uint32_t p) const {
-        c.write16(p, tag);
+        c.write16(p, extensible ? kFormatExtensible : tag);
         c.write16(p + 2, channels);
         c.write32(p + 4, rate);
         c.write32(p + 8, rate * blockAlign());
         c.write16(p + 12, blockAlign());
         c.write16(p + 14, bits);
+        if (!extensible)
+            return;
+        c.write16(p + 16, 22);
+        c.write16(p + 18, validBits);
+        c.write32(p + 20, channelMask);
+        ComHost::writeGuid(c, p + 24, tag == kFormatFloat ? kSubtypeFloat : kSubtypePcm);
+    }
+    // A sample, as 16 bits would have it: more bits are finer, floating
+    // point's -1 to 1 is the whole range, and beyond it is clipped.
+    double sample(const uint8_t *p) const {
+        if (bits == 8)
+            return double((int(p[0]) - 128) << 8);
+        if (bits == 16)
+            return double(int16_t(p[0] | p[1] << 8));
+        if (tag == kFormatFloat) {
+            float f;
+            std::memcpy(&f, p, 4);
+            return f >= -1 && f <= 1 ? f * 32768.0 : f > 1 ? 32768.0 : f < -1 ? -32768.0 : 0.0;
+        }
+        const uint32_t top = bits == 24
+                                 ? uint32_t(p[0]) << 8 | uint32_t(p[1]) << 16 | uint32_t(p[2]) << 24
+                                 : uint32_t(p[0]) | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16 | uint32_t(p[3]) << 24;
+        return double(int32_t(top)) / 65536.0;
+    }
+};
+
+// How a buffer of more than two channels, or of named speakers, is heard on
+// the card's two, Reluva's own: front left and right as they are; the
+// centres at -3 dB in both; the others at -3 dB on their side; the
+// low-frequency channel left out. A channel with no speaker is silent.
+struct Downmix {
+    bool used = false;
+    std::array<double, kChannelsMax> left{};
+    std::array<double, kChannelsMax> right{};
+
+    explicit Downmix(const WaveFormat &f) {
+        constexpr double kHalf = 0.70710678118654752; // -3 dB
+        // Each position's side: -1 left, 1 right, 0 both, 2 neither.
+        constexpr std::array<int, kPositions> kSides = {-1, 1, 0, 2, -1, 1, -1, 1, 0, -1, 1, 0, -1, 0, 1, -1, 0, 1};
+        const bool stereoMask = f.channelMask == 0 || f.channelMask == 0x3;
+        used = f.channels > 2 || (f.channels == 2 && f.extensible && !stereoMask);
+        if (!used)
+            return;
+        // No mask: the positions in their order, as many as there are channels.
+        const uint32_t mask = f.channelMask ? f.channelMask : (1u << f.channels) - 1;
+        int channel = 0;
+        for (int at = 0; at < kPositions && channel < f.channels; ++at) {
+            if (!(mask & (1u << at)))
+                continue;
+            const int side = kSides[size_t(at)];
+            const double gain = at < 2 ? 1.0 : kHalf;
+            left[size_t(channel)] = side == -1 || side == 0 ? gain : 0.0;
+            right[size_t(channel)] = side == 1 || side == 0 ? gain : 0.0;
+            ++channel;
+        }
     }
 };
 
@@ -272,6 +374,8 @@ struct DirectSound::State {
     ComInterface directSound8{"IDirectSound8", kIidDirectSound8, kDirectSound8Methods};
     ComInterface buffer8{"IDirectSoundBuffer8", kIidBuffer8, kBuffer8Methods};
     bool version8 = false; // provideVersion8's interfaces are there
+    // SetSpeakerConfig's, with DirectSound 8: the system's, not a device's.
+    uint32_t speakers = kSpeakerStereo;
     // A3D 1's, of a card that has it (offerA3d).
     std::array<ComInterface, 2> a3d{a3dRoot(A3dVersion::k1), a3dRoot(A3dVersion::k12)};
     bool offersA3d = false;
@@ -636,7 +740,15 @@ public:
         if (m == "GetFormat") { // (WAVEFORMATEX*, size, written out)
             const uint32_t p = c.arg(1);
             if (!p) {
-                out(3, 18);
+                out(3, format.size());
+                return kOk;
+            }
+            // An extensible one whole, as the documentation asks room for.
+            if (format.extensible) {
+                if (c.arg(2) < 40 || !c.valid(p, 40))
+                    return kErrInvalidParam;
+                format.write(c, p);
+                out(3, 40);
                 return kOk;
             }
             if (c.arg(2) < 16 || !c.valid(p, std::min(c.arg(2), 18u)))
@@ -653,7 +765,7 @@ public:
             if (!c.valid(c.arg(1), 16))
                 return kErrInvalidParam;
             const WaveFormat f = version8 ? WaveFormat::readExtensible(c, c.arg(1)) : WaveFormat::read(c, c.arg(1));
-            if (!f.usable())
+            if (!(version8 ? f.usable8() : f.usable()))
                 return kErrBadFormat;
             if (memory && playing)
                 return kErrInvalidCall; // stopped first, when the samples are the program's
@@ -820,12 +932,14 @@ public:
         if (!stale)
             return;
         ++f.stale;
-        const uint32_t from = memory->address + block * kFreshBlock;
-        const uint32_t to = std::min(from + kFreshBlock, memory->address + size());
-        const bool eight = format.bits == 8;
-        for (uint32_t p = from; p + (eight ? 1 : 2) <= to; p += eight ? 1 : 2) {
-            const int v = eight ? (int(s->cpu.read8(p)) - 128) << 8 : int16_t(s->cpu.read16(p));
-            if (std::abs(v) > kQuiet) {
+        // From the first sample that starts in the block: 24 bits' cross
+        // the blocks' edges.
+        const uint32_t width = format.bits / 8;
+        const uint32_t start = (block * kFreshBlock + width - 1) / width * width;
+        const uint32_t to = std::min(block * kFreshBlock + kFreshBlock, size());
+        const uint8_t *data = s->cpu.memory().data() + memory->address;
+        for (uint32_t p = start; p + width <= to; p += width) {
+            if (std::abs(format.sample(data + p)) > kQuiet) {
                 ++f.staleAudible;
                 if (f.staleAudibleMs.size() < 1000)
                     f.staleAudibleMs.push_back(at);
@@ -1059,6 +1173,28 @@ public:
     bool pending = false; // deferredPlace holds settings to commit
 };
 
+// Whether a device's GUID, as a program gives it, is the card's: none, a
+// default playback device's or its own.
+bool namesCard(Cpu &c, uint32_t guid) {
+    if (!guid)
+        return true;
+    if (!c.valid(guid, 16))
+        return false;
+    const std::string g = ComHost::guid(c, guid);
+    return g == kDefaultPlayback || g == kDefaultVoicePlayback || g == kCardGuid;
+}
+
+// A DSSPEAKER_ configuration in its low byte, and for stereo one of its
+// geometries in the third (DSSPEAKER_COMBINED); nothing else.
+bool speakersValid(uint32_t v) {
+    const uint32_t config = v & 0xff;
+    const uint32_t geometry = v >> 16 & 0xff;
+    if ((v & 0xff00ff00u) || config > kSpeakerLast)
+        return false;
+    return !geometry || (config == kSpeakerStereo &&
+                         std::find(kGeometries.begin(), kGeometries.end(), geometry) != kGeometries.end());
+}
+
 // The IDirectSound object: it makes the buffers.
 class Device : public ComObject {
 public:
@@ -1131,6 +1267,8 @@ public:
             return invokeA3d(m, c);
         if (version8 && ready && m == "Initialize")
             return kErrAlreadyInitialized;
+        if (s->version8 && m == "Initialize" && !namesCard(c, c.arg(1)))
+            return kErrNoDriver;
         if (m == "Initialize")
             ready = true;
         if (!ready)
@@ -1145,6 +1283,18 @@ public:
             level = c.arg(2);
             std::lock_guard<std::mutex> lock(s->mutex);
             s->writePrimary = level == kWritePrimary;
+            return kOk;
+        }
+        if (s->version8 && m == "SetSpeakerConfig") {
+            if (!speakersValid(c.arg(1)))
+                return kErrInvalidParam;
+            s->speakers = c.arg(1);
+            return kOk;
+        }
+        if (s->version8 && m == "GetSpeakerConfig") {
+            if (!c.valid(c.arg(1), 4))
+                return kErrInvalidParam;
+            c.write32(c.arg(1), s->speakers);
             return kOk;
         }
         if (m == "Initialize" || m == "Compact" || m == "SetSpeakerConfig")
@@ -1193,7 +1343,8 @@ public:
                 if (!bytes || bytes > (16u << 20) || !c.valid(fmt, 16))
                     return kErrInvalidParam;
                 b->format = version8 ? WaveFormat::readExtensible(c, fmt) : WaveFormat::read(c, fmt);
-                if (!b->format.usable() || b->format.rate < 100 || b->format.rate > 100000)
+                if (!(version8 ? b->format.usable8() : b->format.usable()) || b->format.rate < 100 ||
+                    b->format.rate > 100000)
                     return kErrBadFormat;
                 if (version8) {
                     made = check8(c, desc, b->format);
@@ -1355,11 +1506,12 @@ void DirectSound::State::read(int16_t *out, int frames, int rate) {
         const double directPole = audio::highPole(sends.directHigh, rate);
         const double roomPole = audio::highPole(sends.roomHigh, rate);
         const uint8_t *data = bytes + b->memory->address;
-        const bool eight = b->format.bits == 8;
-        const int channels = b->format.channels;
+        const WaveFormat &format = b->format;
+        const int channels = format.channels;
+        const uint32_t width = format.bits / 8;
+        const Downmix down(format);
         auto sample = [&](uint32_t frame, int channel) {
-            const uint8_t *p = data + frame * block + uint32_t(channel * (eight ? 1 : 2));
-            return eight ? double((int(p[0]) - 128) << 8) : double(int16_t(p[0] | p[1] << 8));
+            return format.sample(data + frame * block + uint32_t(channel) * width);
         };
         for (int i = 0; i < frames; ++i) {
             if (b->outCursor >= double(count)) {
@@ -1373,8 +1525,18 @@ void DirectSound::State::read(int16_t *out, int frames, int rate) {
                 b->outCursor += step;
                 continue;
             }
-            double l = sample(f, 0);
-            double r = channels > 1 ? sample(f, 1) : l;
+            double l = 0;
+            double r = 0;
+            if (down.used) {
+                for (int ch = 0; ch < channels; ++ch) {
+                    const double v = sample(f, ch);
+                    l += v * down.left[size_t(ch)];
+                    r += v * down.right[size_t(ch)];
+                }
+            } else {
+                l = sample(f, 0);
+                r = channels > 1 ? sample(f, 1) : l;
+            }
             if (toRoom > 0)
                 reflecting[size_t(i)] += toRoom * (b->roomLow += (1 - roomPole) * ((l + r) / 2 - b->roomLow));
             if (directPole > 0) {
@@ -1441,6 +1603,10 @@ DirectSound::DirectSound(Win32Process &process, std::shared_ptr<SoundLines> line
     const auto create = [s](Cpu &c) {
         if (!c.valid(c.arg(1), 4))
             return kErrInvalidParam;
+        if (s->version8 && !namesCard(c, c.arg(0))) {
+            c.write32(c.arg(1), 0);
+            return kErrNoDriver;
+        }
         auto device = std::make_shared<Device>();
         device->s = s;
         c.write32(c.arg(1), s->com->pointer(device, s->directSound));
@@ -1528,23 +1694,53 @@ void DirectSound::provideVersion8() {
         s->cpu.write32(out, s->com->pointer(device, iface));
         return kOk;
     };
-    // DirectSoundCreate8(guid, out, outer): the one card.
+    // DirectSoundCreate8(guid, out, outer): the one card, by any of its
+    // GUIDs; DirectSoundCreate's are the same (DirectSound's constructor).
     provide("DirectSoundCreate8", 11, 3, [s, make](Cpu &c) {
         if (!c.valid(c.arg(1), 4))
             return kErrInvalidParam;
+        if (!namesCard(c, c.arg(0))) {
+            c.write32(c.arg(1), 0);
+            return kErrNoDriver;
+        }
         return make(c.arg(1), s->directSound8, true, true);
     });
-    // DirectSoundEnumerateA and W(callback(guid, description, module, context), context)
+    // GetDeviceID(from, to): the card for a default playback device, as
+    // for its own; no capture device.
+    provide("GetDeviceID", 9, 2, [](Cpu &c) {
+        if (!c.valid(c.arg(0), 16) || !c.valid(c.arg(1), 16))
+            return kErrInvalidParam;
+        const std::string from = ComHost::guid(c, c.arg(0));
+        if (from == kDefaultCapture || from == kDefaultVoiceCapture)
+            return kErrNoDriver;
+        if (!namesCard(c, c.arg(0)))
+            return kErrInvalidParam;
+        ComHost::writeGuid(c, c.arg(1), kCardGuid);
+        return kOk;
+    });
+    // DirectSoundEnumerateA and W(callback(guid, description, module,
+    // context), context): the primary driver, which has no GUID, then the
+    // card by its own, as long as the callback answers TRUE.
     const uint32_t names = process.memory().alloc(128);
     const std::string_view name = "Primary Sound Driver";
     process.cpu().writeString(names, name, 32);
     for (uint32_t i = 0; i < 32; ++i)
         process.cpu().write16(names + 32 + 2 * i, i < name.size() ? uint16_t(name[i]) : 0);
     process.cpu().write32(names + 96, 0); // the module's, empty in either
+    const uint32_t card = process.memory().alloc(112);
+    ComHost::writeGuid(process.cpu(), card, kCardGuid);
+    const std::string_view cardName = "Reluva Sound";
+    process.cpu().writeString(card + 16, cardName, 32);
+    for (uint32_t i = 0; i < 32; ++i)
+        process.cpu().write16(card + 48 + 2 * i, i < cardName.size() ? uint16_t(cardName[i]) : 0);
     for (const bool wide : {false, true})
-        provide(wide ? "DirectSoundEnumerateW" : "DirectSoundEnumerateA", wide ? 3 : 2, 2, [names, wide](Cpu &c) {
+        provide(wide ? "DirectSoundEnumerateW" : "DirectSoundEnumerateA", wide ? 3 : 2, 2, [names, card, wide](Cpu &c) {
+            if (!c.arg(0))
+                return kErrInvalidParam;
             uint32_t keepGoing = 0;
             c.call(c.arg(0), {0, names + (wide ? 32 : 0), names + 96, c.arg(1)}, keepGoing);
+            if (keepGoing)
+                c.call(c.arg(0), {card, card + (wide ? 48 : 16), names + 96, c.arg(1)}, keepGoing);
             return kOk;
         });
     // Recording: no device to record with, so none is listed or made.

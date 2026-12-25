@@ -10,7 +10,7 @@ where a sound is heard, shared with Need for Speed III's own stand-in.
 ## What Reluva supports
 
 - **The card:** one, mixing in software: 8 and 16 bits, mono and
-  stereo, 100 to 100,000 Hz (`GetCaps`). It has no hardware buffers unless
+  stereo (more with DirectSound 8, below), 100 to 100,000 Hz (`GetCaps`). It has no hardware buffers unless
   an engine offers some (`offerHardware`), for programs that use 3D sound
   only on a card that has them: the first buffers made take them, but those
   that ask for software, and one that insists on hardware fails
@@ -103,7 +103,55 @@ where a sound is heard, shared with Need for Speed III's own stand-in.
     binds them (`DirectSoundCreate8` is 11). `VerifyCertification` says
     the driver isn't certified, Reluva's choice.
   - A secondary buffer of its has `IDirectSoundBuffer8`, the primary one
-    hasn't. Its format can be a `WAVEFORMATEXTENSIBLE` of PCM.
+    hasn't.
+  - **The card's GUIDs:** it has one of its own, Reluva's
+    (`{2b81caeb-2038-45a2-8543-e2d9d9d5b7bc}`), as a real card has its
+    driver's. `DirectSoundEnumerateA` and `W` list "Primary Sound Driver"
+    with none, then the card, "Reluva Sound", with its own, as long as the
+    callback answers TRUE; without a callback they answer
+    `DSERR_INVALIDPARAM`. `GetDeviceID` (also 9 *(inferred)*: the number
+    left between the others) gives the card's for `DSDEVID_DefaultPlayback`,
+    `DSDEVID_DefaultVoicePlayback` and its own; `DSERR_NODRIVER` for the two
+    capture defaults, as there's nothing to record with *(inferred)*; and
+    `DSERR_INVALIDPARAM`, the one error documented, for any other GUID or
+    a missing pointer. `DirectSoundCreate8` and `DirectSoundCreate`, and
+    `Initialize` on an object made by its class, take none, the two playback
+    defaults or the card's own, and answer any other `DSERR_NODRIVER`
+    *(inferred)*: the documentation lists it among their errors but not
+    which for what.
+  - **Speakers:** `SetSpeakerConfig` keeps what it's given, for the system
+    as Windows XP did, for every device of the process to read back;
+    stereo until it's set. It takes a `DSSPEAKER_` configuration (0, direct
+    out, to 9, 5.1 surround) in its low byte, and for stereo alone one of
+    the four geometries (5, 10, 20 and 180 degrees) in its third
+    (`DSSPEAKER_COMBINED`); anything else is `DSERR_INVALIDPARAM`
+    *(inferred)*: the documentation lists that error but not what earns it.
+    What's set changes nothing heard: the card has two speakers. On Windows
+    Vista and later `SetSpeakerConfig` does nothing.
+  - **Formats:** a buffer's, and the primary buffer's, can be a
+    `WAVEFORMATEX` of PCM in 8 or 16 bits or of floating point
+    (`WAVE_FORMAT_IEEE_FLOAT`) in 32, mono or stereo; or a
+    `WAVEFORMATEXTENSIBLE` of PCM in 8, 16, 24 or 32 bits, or of floating
+    point in 32, with up to 8 channels (Reluva's limit) and as many valid
+    bits as its container or fewer. More channels or bits in a
+    `WAVEFORMATEX` alone, another subtype, or more valid bits than the
+    container are `DSERR_BADFORMAT`. That `WAVEFORMATEX` can't carry more
+    than two channels or bits than 16 is the documentation's; that
+    floating point in it is mono or stereo too is *(guessed)*. `GetFormat`
+    gives an extensible format back whole, 40 bytes, and needs room for
+    them (`DSERR_INVALIDPARAM`).
+  - **More than two channels on two speakers** (Reluva's own, as a stereo
+    card's mix of them isn't documented): front left and right as they are;
+    the centres (front, back, top) at -3 dB in both; the others at -3 dB on
+    their side; the low-frequency channel left out. Channels take the
+    speakers of `dwChannelMask` in order, the lowest bit first; those past
+    its bits aren't heard, as the documentation has a mixer do. A mask of
+    0 takes the positions in their order, as many as there are channels
+    (six are 5.1), where the documentation makes it "direct out", channel
+    by channel to the device's outputs. One channel is heard in both
+    speakers, whatever its mask. More bits are heard finer than 16 would
+    (24 and 32 by their top bits, as 20 valid bits are in theirs), and
+    floating point's -1 to 1 is the whole range, clipped beyond it.
   - Refused, as the documentation has it: `DSBCAPS_LOCHARDWARE`
     (`DSERR_CONTROLUNAVAIL`), `DSBCAPS_CTRLFX` under 150 ms
     (`DSERR_BUFFERTOOSMALL`) or duplicated (`DSERR_INVALIDCALL`), and
@@ -126,8 +174,8 @@ where a sound is heard, shared with Need for Speed III's own stand-in.
   - Recording: no device is listed, and `DirectSoundCaptureCreate`,
     `DirectSoundCaptureCreate8` and `DirectSoundFullDuplexCreate` answer
     `DSERR_NODRIVER`.
-  - Sound in more than two channels, 24 bits or floating point
-    (`DSERR_BADFORMAT`), and `GetDeviceID`, which ends the run by name.
+  - A card's speakers beyond two: what's set is kept, and the card mixes
+    to stereo all the same.
 
 ## How it works
 
@@ -150,7 +198,25 @@ threads, as one of them waits (`Win32Process::addEventSource`).
   arguments, flags, structures and errors. For DirectSound 8,
   Microsoft's published reference (`IDirectSound8`,
   `IDirectSoundBuffer8`, `DSBCAPS`) and the Windows SDK's `dsound.h`; the
-  functions' numbers from its x86 `dsound.lib`. EAX 2.0's identifiers,
+  functions' numbers from its x86 `dsound.lib`. Its pages on
+  [GetDeviceID](https://learn.microsoft.com/en-us/previous-versions/windows/desktop/ee417724(v=vs.85)),
+  [DirectSoundCreate8](https://learn.microsoft.com/en-us/previous-versions/windows/desktop/ee416762(v=vs.85)),
+  [DirectSoundEnumerate](https://learn.microsoft.com/en-us/previous-versions/windows/desktop/ee416763(v=vs.85)),
+  [SetSpeakerConfig](https://learn.microsoft.com/en-us/previous-versions/windows/desktop/ee418050(v=vs.85))
+  and [GetSpeakerConfig](https://learn.microsoft.com/en-us/previous-versions/windows/desktop/ee418045(v=vs.85))
+  give the arguments, the names and the errors; the values of the
+  `DSDEVID_` GUIDs, the `DSSPEAKER_` constants, `WAVE_FORMAT_IEEE_FLOAT`
+  and `KSDATAFORMAT_SUBTYPE_IEEE_FLOAT` are from Microsoft's Win32
+  metadata as [windows-rs](https://github.com/microsoft/windows-rs)
+  publishes it. Where `DSSPEAKER_COMBINED` puts the geometry (the third
+  byte) is from the SDK's `dsound.h` *(inferred)*: no page fetched gives
+  the macro. The formats are from Microsoft's pages on
+  [WAVEFORMATEX](https://learn.microsoft.com/en-us/windows/win32/api/mmeapi/ns-mmeapi-waveformatex),
+  [WAVEFORMATEXTENSIBLE](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/ksmedia/ns-ksmedia-waveformatextensible)
+  (the speakers' bits and order, the valid bits at the top of their
+  container, channels past the mask ignored, a mask of 0 as direct out)
+  and [extensible formats](https://learn.microsoft.com/en-us/windows-hardware/drivers/audio/extensible-wave-format-descriptors)
+  (`WAVEFORMATEX` adequate only for mono and stereo, of 8 or 16 bits). EAX 2.0's identifiers,
   structures, ranges and flags are from Creative's `eax.h` of 8 July 1999,
   as [EAXManagerEAL](https://github.com/senneschall/EAXManagerEAL) keeps
   it; the rules are [environments.md](../audio/environments.md)'s. That a buffer reaching its end
@@ -172,12 +238,18 @@ threads, as one of them waits (`Win32Process::addEventSource`).
   program streaming by waiting on two of them in turn; the primary buffer
   written by the program; the maximum distance; hardware buffers and what
   they leave free; an environment; EAX 2.0's properties, and what's heard
-  of them; stale blocks; and capture and the classes.
+  of them; stale blocks; and capture and the classes. With DirectSound 8:
+  `GetDeviceID` for each GUID, the cards listed, which GUIDs make one; the
+  speakers set, read back and refused; buffers of 24 and 32 bits, floating
+  point and three and six channels made, their formats read back and their
+  sound on each speaker; the formats refused, and without DirectSound 8
+  all as before; and stale blocks of 24 bits.
 - `nfs.unit.host` ("sound") makes the calls eacsnd.dll makes, and checks
   each frame of its stream, the silence when it stalls, and a 3D sound and
   its duplicate.
-- **Confidence:** published, but what's marked inferred, and the rear's
-  muffling, which is Reluva's own.
+- **Confidence:** published, but what's marked inferred or guessed, and
+  the rear's muffling, the card's GUID and name, and how more than two
+  channels are heard, which are Reluva's own.
 
 ## Used by
 

@@ -84,7 +84,7 @@ were low, and the figures here are the corrected ones.
 ### Quick wins
 
 Small, independent and visible. Each is one pull request, and none needs
-another. E1, E6, E7, E9, A1, A2, F1, C1, C2, C3, B2, B3 and G1 are done, and E2
+another. E1, E6, E7, E9, A1, A2, F1, F4, C1, C2, C3, B2, B3 and G1 are done, and E2
 to the AMD-K6; what is left of each is under its section.
 
 | Item | What it gives | Effort |
@@ -485,7 +485,7 @@ from the game's own DirectX installer.
 | F1 | An "XP-era PC": `MediaLibraries::Machine` switches for Direct3D 8, DirectInput 8 and DirectSound 8, off by default, and a preset turning them on with DirectShow, DirectMusic and the larger mode list; `reluva-tool media-needs` checks with them, and knows `dinput8.dll`. Done (`Machine::directX8`, one switch for the three), but for the preset, which waits for a host to use it | S |
 | F2 | Direct3D 8's gaps: swap chains and `ProcessVertices`, which end the run, and clip planes, which are taken but don't clip; its modes are [B3](#b-higher-resolution-and-anti-aliasing)'s (done), its video memory [C7](#c-choosing-the-graphics-api-and-the-voodoo-look)'s | M |
 | F3 | Vertex blending (skinning) in Direct3D 7 and 8's fixed function | S |
-| F4 | DirectSound 8's missing answers: device IDs, speaker set-up, more channels, float and 24-bit buffers | S |
+| F4 | DirectSound 8's missing answers: device IDs, speaker set-up, more channels, float and 24-bit buffers. Done ([dsound.md](common/x86/dsound.md)): `GetDeviceID`, the card listed and made by its own GUID, the speakers kept and read back, buffers of 24 and 32 bits, floating point and up to 8 channels, mixed to stereo by Reluva's own downmix. Left out: the speakers set change nothing heard, as the card stays stereo, and `GetCaps` says 8 and 16 bits still | S |
 | F5 | ACM's MPEG Layer-3 decoder, the wave mapper through ACM, MP3 in WAV and AVI | S |
 
 **Phase 2.** F6: a benchmark of the Direct3D back ends, before choosing
