@@ -30,7 +30,8 @@ They are kept in Reluva's folder for the game, `saves/slot1.sav` ...
 the game: the players, the rules' state (cards, places, the turn, the
 die's random numbers), each computer player's notebook and random
 numbers, each human's notepad, and where the suspects stand. A save is
-written beside the old one and then put in its place. The random numbers
+written beside the old one and then put in its place; one that can't be
+written leaves the Save Game window up, to try again. The random numbers
 are kept as their seed and how many have been drawn, read back by drawing
 as many again: `std::mt19937`'s own text isn't the same in every standard
 library, and a save has to load on any system Reluva runs on.

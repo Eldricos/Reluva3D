@@ -49,26 +49,26 @@ static void step(Game &g, Minds &players, const Seats &in) {
         g.rollDie();
         break;
     case ComputerPlayer::Action::kPassage:
-        g.takePassage();
+        CHECK(!g.takePassage());
         break;
     case ComputerPlayer::Action::kWalk:
-        g.walk(me.chooseWalk(g));
+        CHECK(!g.walk(me.chooseWalk(g)));
         break;
     case ComputerPlayer::Action::kSuggest: {
         const Accusation a = me.chooseSuggestion(g);
-        g.suggest(a.suspect, a.weapon);
+        CHECK(!g.suggest(a.suspect, a.weapon));
         if (g.phase() == Game::Phase::kDisprove)
-            g.show(players[size_t(g.disprover())].chooseShow(g, g.turn()));
+            CHECK(!g.show(players[size_t(g.disprover())].chooseShow(g, g.turn())));
         for (int s = 0; s < kSuspectCount; ++s)
             if (in[size_t(s)])
                 players[size_t(s)].observe(g);
         break;
     }
     case ComputerPlayer::Action::kAccuse:
-        g.accuse(me.chooseAccusation());
+        CHECK(!g.accuse(me.chooseAccusation()));
         break;
     case ComputerPlayer::Action::kEndTurn:
-        g.endTurn();
+        CHECK(!g.endTurn());
         break;
     }
 }

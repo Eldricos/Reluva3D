@@ -9,6 +9,7 @@
 #include "engines/clue/game/play.h"
 
 #include "audio/decode.h"
+#include "common/log.h"
 #include "common/maths.h"
 
 #include <algorithm>
@@ -675,7 +676,8 @@ void Play::apply(const netplay::Command &c) {
         _players[size_t(s)].level = ComputerPlayer::kNormal;
         say(_players[size_t(s)].name + " has left the game.");
         if (_awaitingShow && _game.phase() == Game::Phase::kDisprove && _game.disprover() == s) {
-            _game.show(_ai[size_t(s)].chooseShow(_game, _game.turn()));
+            log::warnIfFailed(_game.show(_ai[size_t(s)].chooseShow(_game, _game.turn())),
+                              "no card shown for a player who left");
             _awaitingShow = false;
             if (_window == Window::kPick) {
                 _window = Window::kNone;
@@ -719,19 +721,19 @@ void Play::computerTurn() {
     case ComputerPlayer::Action::kWalk: {
         const auto path = me.chooseWalk(_game);
         if (_game.walk(path))
-            _game.endTurn(); // can't be: the path is one the rules gave
+            log::warnIfFailed(_game.endTurn(), "no turn to end"); // can't be: the path is one the rules gave
         startWalk(path);
         break;
     }
     case ComputerPlayer::Action::kPassage:
-        _game.takePassage();
+        log::warnIfFailed(_game.takePassage(), "a computer player's passage");
         placeWalkers(true); // out of the passage
         centreOn(s);
         pause(800);
         break;
     case ComputerPlayer::Action::kSuggest: {
         const Accusation a = me.chooseSuggestion(_game);
-        _game.suggest(a.suspect, a.weapon);
+        log::warnIfFailed(_game.suggest(a.suspect, a.weapon), "a computer player's suggestion");
         suggestionMade();
         break;
     }
@@ -1089,7 +1091,7 @@ void Play::suggestionMade() {
         pause(kToldMs);
         then([this, d, s] {
             if (_players[size_t(d)].kind != Player::kHuman) {
-                _game.show(_ai[size_t(d)].chooseShow(_game, s));
+                log::warnIfFailed(_game.show(_ai[size_t(d)].chooseShow(_game, s)), "a computer player's card");
                 return;
             }
             // A human's: their choice, by hand or (out of the game, if
@@ -1133,7 +1135,7 @@ void Play::accusationMade(const Accusation &a) {
     say(line(s, kAccuses + a.suspect * kWeaponCount * kRoomCount + a.weapon * kRoomCount + a.room));
     pause(2000);
     then([this, s, a] {
-        _game.accuse(a);
+        log::warnIfFailed(_game.accuse(a), "an accusation");
         if (_game.winner() == s) {
             // Right: the solution, then (Continue) the murderer in prison,
             // then the main menu (as recorded).

@@ -788,8 +788,11 @@ void FrontEnd::onClick(int id) {
             _gameMenu->setEnabled(1, true);
             setTextInput(true);
         } else if (id == 1 && _saveSlot >= 0 && _play && _play->canSave()) {
+            if (Error e = saveGame(_saveSlot, _gameMenu->text(10 + _saveSlot))) {
+                _sys.showError("The game can't be saved", e.message);
+                return; // still here, to try again or cancel
+            }
             setTextInput(false);
-            saveGame(_saveSlot, _gameMenu->text(10 + _saveSlot));
             go(Screen::kGame);
         } else if (id == 0) {
             setTextInput(false);
