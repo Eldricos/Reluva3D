@@ -14,18 +14,23 @@ They cover all five games:
 | `keen.unit.import` | Importing each game from the CD's folders, with its own files alone |
 | `keen.unit.vorticons` | Episodes 1 to 3's formats, each on small data of its own, then a whole made-up game; every file cut short and changed |
 | `keen.unit.galaxy` | The same for episodes 4 and 5 |
+| `keen.unit.episode1` | What episodes 1 to 3 share, and episode 1's own, on a small made-up game: random numbers, walls, saves, scores, keys and settings, drawing, windows; walking, jumping, taking things, doors, statues, exits, dying, a creature shot; the map, the title's menu, saving and the game's end |
+| `keen.unit.episode3` | What episode 3 adds: the mother, the Meep, the Foob, the ankh, a cannon; Mortimer's machine; the map's sea monster and teleporters; the ending |
 
 The shared code has its own: unpacking the program in `common.unit.lzexe`,
-pictures in `common.unit.ega`, sound in `common.unit.pc_speaker` and
+pictures in `common.unit.ega`, tall pixels in `common.unit.sdl_picture`, sound
+in `common.unit.pc_speaker` and
 `common.unit.adlib`, and choosing one of a CD's games in
 `common.unit.files`.
 
 ### The basic engine test
 
 `keen.engine` (`tests/engines/keen/engine.cpp`), without the games' files:
-a made-up CD of the five, each imported, recognised, verified and started,
-and the data viewer taken through every page of a made-up game of each,
-against its record (`data/engine-record.txt`).
+a made-up CD of the five, each imported, recognised, verified and started, and
+the data viewer taken through every page of a made-up game of each. A made-up
+episode 1, 2 and 3 are played: from the title to the map, a saved game and a
+level, then on from the saved game to the high scores. What's shown along the
+way is held to the record (`data/engine-record.txt`).
 
 ### The game-files test, with your own copy of the game
 
@@ -41,26 +46,34 @@ RELUVA_KEEN3=/path/to/the/folder ctest --test-dir build -R keen.keen3.gamedata
 | `import` | Imports it into a folder of its own, where it's found alone and whole |
 | `damaged` | Spoils a copy three ways (a file missing, one changed, the program changed) and checks that Verify Game Files names each |
 | `data` | Reads every file to its end: what's in each and a digest of it, a line to a file |
+| `play` | Plays levels 5, 6, 11, 12 and 14 to 16, the map, and a whole game from its start to its ending, from the lists of keys in `tests/engines/keen/data/keys/keen3/`: how many steps each takes, and a digest of its record. The records were compared with the original's once, so a change here is a change from the original |
 
 Its records are in `tests/engines/keen/data/gamedata/keen3-1.31/`.
 
 ### What the automated checks don't cover
 
-The launcher's own windows, and the CD itself: its files were at hand as
-copies.
+The launcher's own windows, the sounds as heard, a real pad, and the CD itself:
+its files were at hand as copies.
 
 ## A playthrough by hand
 
-To come with the game's playing. Until then, in the launcher:
-
 1. *Import Game...* on the folder holding the CD's two folders: the window
    lists five games. Choose *Keen Must Die!* and import it.
-2. Its details show version 1.31, English, and that it's recognised only.
-3. *Verify Game Files* finds nothing wrong; with a file taken out of the
-   game's folder, it names that file.
-4. Starting it says that it can't be played yet, and returns to the launcher.
-5. `reluva-viewer` on the game's folder: every page (**Tab**) shows its things
-   whole and in the right colours, and the sounds play (**Space**)..
+2. Its details show version 1.31, English. *Verify Game Files* finds nothing
+   wrong; with a file taken out of the game's folder, it names that file.
+3. Start it. The credits rise, then the title's pages take turns. Any key: the
+   menu. Read the story, the help (**F1**), the previews and the high scores.
+4. A new game. Walk the map; try the ship and a teleporter. Keen has the pogo
+   stick and 5 shots.
+5. The first levels: a mother, a youth, a Foob; an ankh (level 3), whose time is
+   in the status (**Space**).
+6. Save (**F5**), go to the title (**Escape**), and go on with the saved game,
+   once from the menu and once by the launcher's *Continue Game*.
+7. Ride the sea monster to level 16.
+8. Mortimer's talk, the machine's sparks, legs and heart, then the ending, and
+   the name for the high scores.
+9. On the way: a pad; **Pause/Break** with a key held; another window in front;
+   fullscreen; **Ctrl+F5** back to the launcher.
 
 ## Last checked
 
@@ -68,3 +81,4 @@ To come with the game's playing. Until then, in the launcher:
 |---|---|---|---|
 | 25 December 2026 | English 1.31 | Linux (x86-64, GCC) | The game-files test; in the launcher, listed for import with the other four |
 | 25 December 2026 | English 1.31 | Linux (x86-64, GCC) | The game-files test with every file read; its map, two screens of help and three sounds against the original in DOSBox |
+| 25 December 2026 | English 1.31 | Linux (x86-64, GCC) | Every level, the map and a whole game against the original, step by step; what it shows that episode 1 doesn't against the original in DOSBox; in its own window: pausing and losing focus with a key held, saving, going on, and leaving. By scripts, not by a person |

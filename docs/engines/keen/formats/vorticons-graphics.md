@@ -59,8 +59,8 @@ as it loads, each two pixels further right.
 - **A sprite's mask** is the fifth plane: a set bit is see-through.
 
 In episode 2, some see-through pixels of a few sprites have a colour too.
-The original mixes that into what's behind (it keeps the screen's bits
-where the mask is set, then adds the picture's) *(from the code)*.
+The original mixes that into what's behind: it keeps the screen's bits
+where the mask is set, then adds the picture's *(from the code)*.
 
 ### Packing
 
@@ -76,11 +76,11 @@ first.
 
 ## In Reluva
 
-- `readGraphics` turns it all into pictures, a byte to a pixel, 16 for
-  see-through. A file that's cut short or points outside itself is an
-  error.
-- The coloured see-through pixels are read as see-through; drawing the
-  sprites will have to put that right.
+- `readGraphics` turns it all into pictures, a byte to a pixel, its colour,
+  with 16 more for see-through. A file that's cut short or points outside
+  itself is an error.
+- See-through pixels with a colour keep it, and are drawn as the original
+  does. The data viewer shows them as see-through.
 - Seen in the data viewer; listed by `reluva-tool keen check`, and written as
   PNG by `reluva-tool keen export`.
 

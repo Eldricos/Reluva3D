@@ -1,4 +1,4 @@
-# Commander Keen: Keen in a level, episode 1
+# Commander Keen: Keen in a level, episodes 1 to 3
 
 > **Status:** done · **Code:** `src/engines/keen/vorticons/world_keen.cpp`, `movement.cpp` · **Checked against:** the original running, step by step · **Confidence:** confirmed unless marked
 
@@ -7,8 +7,9 @@
 Keen walks, jumps, rides his pogo stick and shoots. This page has his rules,
 in the terms of [how the games run](vorticons-steps.md): places and speeds
 are in 4,096ths of a tile, so 256 to a pixel, and a speed is for one tick.
-Episodes 2 and 3 are thought to share most of it, which phase 5 of the
-[plan](../PLAN.md#phases) will show.
+
+Addresses are episode 1's. The other two programs have the same functions at
+other places, and what they do differently is told where it comes up.
 
 ## How it works
 
@@ -52,7 +53,7 @@ and the same [walls](vorticons-steps.md#moving-and-falling).
 ### The pogo stick
 
 Once he has it, the pogo button gets him on and off, on the ground or in the
-air.
+air. In episodes 2 and 3 he starts with it.
 
 - On the ground it waits for more than 22 ticks, then goes up at 200, with the
   speed along the ground that he had.
@@ -70,12 +71,17 @@ picture in a game's first level, else most often one of the pogo stick's.
 ### Shooting
 
 Both buttons at once. After more than 1 tick a shot goes, or a click with
-none left; he stays so for over 30 ticks, and until both buttons are up.
+none left; he stays so for over 30 ticks, and until both buttons are up. A game
+starts with no shots in episode 1, 3 in episode 2 and 5 in episode 3.
 
 A shot flies at 400 from 9 pixels under his picture's top, until it meets a
 wall or something else. One that starts against a wall bursts there.
 
 ### Being hurt
+
+What the others' creatures do to him is on their own pages
+([episode 2's](../games/keen2/systems/creatures.md),
+[3's](../games/keen3/systems/creatures.md)). In episode 1:
 
 | By | What happens |
 |---|---|
@@ -86,6 +92,14 @@ wall or something else. One that starts against a wall bursts there.
 | The bottom of the level | he dies, even with the cheat on |
 
 A tank's shot does nothing to him while he's frozen but thaw him.
+
+**A Vorticon youth** in episodes 2 and 3 stuns him, which is the same as being
+frozen, for 400 ticks and then 40, but that he slows down by 3 a tick.
+
+**An ankh** in episode 3 keeps him alive for 1,400 ticks, as the cheat does:
+only the bottom of the level kills him. Several add up. It's drawn round
+him, and flickers once there are no more than 250 ticks left (`0x84ea` in
+episode 3). A level starts with none.
 
 Dying, he lies for 200 ticks, then flies up at 400 and a random speed to
 either side, through walls, until he's over the top of the screen.
@@ -108,17 +122,21 @@ As above. His border doesn't flash
 
 ## Sources and checks
 
-- **Where the facts come from:** episode 1's program, at the addresses given.
-- **How it was checked:** 65 lists of keys, most of them made at random, were
-  played in the original and in Reluva, and each step's record compared:
-  Keen's place, speed, picture and time, everything else in the level, the
-  view and the random numbers. In 36 every step was the same. In 28 every
-  step was, until the level ended: there the two records stop at different
-  places. In the last, a list with no key for a statue's message, the two
-  read it differently from there on. The lists cover every level.
-- **A whole game,** all sixteen levels from the start to the ending without
-  cheats, 23,602 steps, was the same at every step in both, on the map and in
-  the levels. The keys were found by a program that tried them at random in
-  Reluva and kept what got further; they're in the
-  [game-files test](../games/keen1/TESTING.md#the-game-files-test-with-your-own-copy-of-the-game).
-  What it lacks, a prize of 500 points, is in a last short list.
+- **Where the facts come from:** episode 1's program, at the addresses given,
+  and the same functions in 2's and 3's.
+- **How it was checked in episode 1:** 65 lists of keys, most of them made at
+  random, were played in the original and in Reluva, and each step's record
+  compared: Keen's place, speed, picture and time, everything else in the
+  level, the view and the random numbers. In 36 every step was the same. In 28
+  every step was, until the level ended: there the two records stop at
+  different places. In the last, a list with no key for a statue's message, the
+  two read it differently from there on. The lists cover every level.
+- **In episodes 2 and 3** likewise, with 49 lists and 64: every step was the
+  same in each, or was until the level ended.
+- **A whole game** of each episode, all sixteen levels from the start to the
+  ending without cheats, 23,602 steps in episode 1, 19,062 in 2 and 26,916 in
+  3, was the same at every step in both, on the map and in the levels. The keys
+  were found by a program that tried them at random in Reluva and kept what got
+  further; they're in the game-files tests ([episode
+  1's](../games/keen1/TESTING.md#the-game-files-test-with-your-own-copy-of-the-game)).
+  What episode 1's lacks, a prize of 500 points, is in a last short list.

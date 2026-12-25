@@ -21,7 +21,7 @@ folders: `k1inst` (episodes 1 to 3, with 31, 24 and 24 files) and `k4inst`
 | `EGASPRIT` | all | the sprites |
 | `LEVEL01` to `LEVEL16` | all | the [levels](vorticons-levels.md) |
 | `LEVEL80` | all | the map the levels are entered from |
-| `LEVEL81`, `LEVEL90` | all | scenery for an ending, and for the title and other screens *(inferred)* |
+| `LEVEL81`, `LEVEL90` | all | scenery for the ending, and for the title's pages ([levels](vorticons-levels.md)) |
 | `FINALE` | all | the ending's [picture](vorticons-pictures.md) |
 | `SOUNDS` | 1 | the [sounds](vorticons-sounds.md); inside the program in 2 and 3 |
 | `HELPTEXT`, `STORYTXT`, `ENDTEXT`, `PREVIEWS` | 1 | the [texts](vorticons-texts.md): the help, the story, the ending's text and the text about the other episodes; inside the program in 2 and 3 |
@@ -51,8 +51,8 @@ Unpacked, they hold what their data files can't be read without, or lack
 ### What the games write
 
 Beside their own files, in the folder they run from. The names are in the
-programs. Episode 1's were seen written, and have
-[a page](vorticons-saves.md); of the others, only the high scores.
+programs. Episodes 1 to 3's were seen written, and have
+[a page](vorticons-saves.md); of 4's and 5's, only `CONFIG`.
 
 | File | Episodes | What |
 |---|---|---|

@@ -1,13 +1,12 @@
 # Commander Keen: what's in episodes 1 to 3's programs (`KEEN1.EXE` to `KEEN3.EXE`)
 
-> **Status:** partial · **Code:** `src/engines/keen/vorticons/program.cpp` · **Checked on:** the three programs of release 1.31 · **Confidence:** confirmed unless marked
+> **Status:** decoded · **Code:** `src/engines/keen/vorticons/program.cpp` · **Checked on:** the three programs of release 1.31 · **Confidence:** confirmed unless marked
 
 ## Overview
 
 The programs hold tables and texts that the data files need or lack. Reluva
-reads them from the player's program once it's [unpacked](../../../common/lzexe.md),
-at places known for release 1.31 alone. Of episode 1 it reads all that the game
-needs; of 2 and 3, what the data viewer shows.
+reads them from the player's program once it's
+[unpacked](../../../common/lzexe.md), at places known for release 1.31 alone.
 
 ## Layout
 
@@ -32,27 +31,36 @@ Six lists, one after another, of a number (i16) for each tile:
 | List | What |
 |---|---|
 | 1 | how many pictures it moves through: 1, 2 or 4, this tile and those after it |
-| 2 | what it does to who touches it: [episode 1's](../systems/vorticons-tiles.md#behaviours) |
+| 2 | [what it does to who touches it](../systems/vorticons-tiles.md#behaviours) |
 | 3 to 6 | whether it stops who meets its top, right, bottom and left; for the top also [what it's like to stand on](../systems/vorticons-keen.md#walking) |
 
 Episode 3's table is for 91 more tiles than its `EGAHEAD` has.
 
 ### Words
 
-Episode 1's menus, windows and messages are strings in its data segment, each
-ended by a 0, with a 0Ah where a line ends. A window's lines are strings one
-after another. `words.h` and `episode1/episode.cpp` have the place of each and what
-it's for, never what it says.
+Menus, windows and messages are strings in the data segment, each ended by a
+0, with a 0Ah where a line ends. A window's lines are strings one after
+another. In Reluva's code `words.h`, and each episode's own `words.h` and
+`episode.cpp`, have the place of each and what it's for, never what it says.
 
-Two tables are there too: a letter for each key by its scan code (0x244e), and
-the ship's moves in [the ending](../systems/vorticons-menus.md#the-ending), pairs
-of numbers (i16) of pixels: from 0x292e, 0x296a and 0x2a16.
+A few tables are there too. Places are in the data segment, numbers are i16:
+
+| What | Episode 1 | 2 | 3 |
+|---|---|---|---|
+| A letter for each key, by its scan code | 0x244e | 0x23ae | 0x24aa |
+| The ship's moves in [the ending](../systems/vorticons-menus.md#the-ending), pairs of pixels | 0x292e, 0x296a, 0x2a16 | none | none |
+| The pictures of a blast as [the earth explodes](../games/keen2/systems/weapons.md#the-button) | none | 0x2756 | none |
+| Nine blasts' columns, rows and when each starts | none | 0x27f4, 0x2806, 0x2818 | none |
 
 ### Random numbers
 
-What the two [makers](../systems/vorticons-steps.md#random-numbers) start from is
-in the data segment: the table's 256 bytes at 0x5159, and the adding one's 17
-words at 0x5281.
+What the two [makers](../systems/vorticons-steps.md#random-numbers) start from
+is in the data segment:
+
+| What | Episode 1 | 2 | 3 |
+|---|---|---|---|
+| The table, 256 bytes | 0x5159 | 0x5135 | 0x5385 |
+| The adding one's 17 words | 0x5281 | 0x525d | 0x54ad |
 
 ## In Reluva
 
@@ -68,10 +76,5 @@ isn't read as if it were whole.
   for its layout; the places are this CD's, found by looking for it.
 - **From the code:** the programs name each text and table where they use it.
 - **Checked:** each table ends where the next thing in the program starts.
-  The game-files tests keep a digest of them. Episode 1's words were compared
-  with the original's screens, window by window.
-
-## Open questions
-
-- What each number in the second list does in episodes 2 and 3: for phase 5.
-- Where 2's and 3's words are: likewise.
+  The game-files tests keep a digest of them. The words were compared with the
+  original's screens, window by window.

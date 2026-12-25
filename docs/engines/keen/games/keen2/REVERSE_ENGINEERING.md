@@ -25,6 +25,11 @@ extended. The facts themselves are on their pages, each with its source.
 
 As for [episode 1](../keen1/REVERSE_ENGINEERING.md#methods).
 
+- **What it does that episode 1 doesn't** was found by matching the two programs
+  function by function (`py/carry.py`), read where nothing matched, then written
+  anew from notes of the rules, and held to the original in the same two ways.
+- **The earth's end and the ending** were compared as pictures, reached in
+  DOSBox from a saved game with cities already marked as saved.
 - **The release** was told by the version the program states.
 
 ## The tools

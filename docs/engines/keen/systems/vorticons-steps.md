@@ -1,6 +1,6 @@
 # Commander Keen: how episodes 1 to 3 run
 
-> **Status:** partial · **Code:** `src/engines/keen/vorticons/world.cpp`, `movement.cpp`, `random.cpp`, `console.cpp` · **Checked against:** the original running · **Confidence:** from the code unless marked
+> **Status:** done · **Code:** `src/engines/keen/vorticons/world.cpp`, `movement.cpp`, `random.cpp`, `console.cpp` · **Checked against:** the original running · **Confidence:** from the code unless marked
 
 ## Overview
 
@@ -10,10 +10,11 @@ go in a step depends on how much time went by since the last one, so a slow
 computer skips ahead instead of slowing down.
 
 This page is what every object rests on: the clock, the order of a step,
-the objects' memory, falling, walls and random numbers. What they do is told
-for episode 1 alone so far: [Keen](vorticons-keen.md), [the
-tiles](vorticons-tiles.md), [the creatures](vorticons-creatures.md) and [the
-map](vorticons-map.md).
+the objects' memory, falling, walls and random numbers. What they do is on
+others: [Keen](vorticons-keen.md), [the tiles](vorticons-tiles.md),
+[the map](vorticons-map.md), and the creatures of episodes
+[1](vorticons-creatures.md), [2](../games/keen2/systems/creatures.md) and
+[3](../games/keen3/systems/creatures.md).
 
 ## How it works
 
@@ -164,8 +165,8 @@ back (`0x5b3d` to `0x5bc9`). Nothing in it calls that.
 
 ## In Reluva
 
-Episode 1 runs so. Its steps are those of a fast computer: 6 ticks, and more
-only where Reluva's own computer can't keep up.
+As above. The steps are those of a fast computer: 6 ticks, and more only
+where Reluva's own computer can't keep up.
 
 - **The time of day** that random numbers start from is the computer's.
 - **DEMO files** aren't read.
@@ -191,11 +192,6 @@ only where Reluva's own computer can't keep up.
 - **The same keys twice** gave the same record in each episode: on the
   map, in the first level, and in 450 steps of keys chosen at random in the
   second.
-- **Episode 1 in Reluva** gives the original's record for the same keys
+- **Reluva** gives the original's record for the same keys, in all three
   ([how that was tried](vorticons-keen.md#sources-and-checks)), which all of the
   above but the function keys' windows is part of.
-
-## Open questions
-
-- What each object's own values are for in episodes 2 and 3: phase 5 finds
-  them, object by object.

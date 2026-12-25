@@ -10,8 +10,8 @@ chosen from a map. Reluva is to play episodes 1 to 5. Engine id `keen`, in
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
 | [Marooned on Mars](games/keen1/README.md) | `keen1` | Apogee Software, 1990 | DOS | English 1.31 | Playable |
-| [The Earth Explodes](games/keen2/README.md) | `keen2` | Apogee Software, 1990 | DOS | English 1.31 | Recognised and imported |
-| [Keen Must Die!](games/keen3/README.md) | `keen3` | Apogee Software, 1990 | DOS | English 1.31 | Recognised and imported |
+| [The Earth Explodes](games/keen2/README.md) | `keen2` | Apogee Software, 1990 | DOS | English 1.31 | Playable |
+| [Keen Must Die!](games/keen3/README.md) | `keen3` | Apogee Software, 1990 | DOS | English 1.31 | Playable |
 | [Secret of the Oracle](games/keen4/README.md) | `keen4` | Apogee Software, 1991 | DOS | English 1.4, EGA | Recognised and imported |
 | [The Armageddon Machine](games/keen5/README.md) | `keen5` | Apogee Software, 1991 | DOS | English 1.4, EGA | Recognised and imported |
 
@@ -27,9 +27,10 @@ aren't recognised.
 ## Where it stands
 
 All five are recognised, imported and their files checked, and everything in
-the files can be looked at and listened to. [Episode 1](games/keen1/README.md)
-can be played from its title to its ending. The others can't yet: starting one
-says so. What comes next is in [PLAN.md](PLAN.md).
+the files can be looked at and listened to. Episodes
+[1](games/keen1/README.md), [2](games/keen2/README.md) and
+[3](games/keen3/README.md) can be played from title to ending. The others can't
+yet: starting one says so. What comes next is in [PLAN.md](PLAN.md).
 
 ## Using it
 
@@ -55,9 +56,9 @@ Each game is an entry of its own in the library.
 |---|---|
 | This page | The engine and its games |
 | [PLAN.md](PLAN.md) | The plan, its risks and decisions |
-| [systems/](systems/) | How the games run: the clock, a step's order, objects and random numbers, for [episodes 1 to 3](systems/vorticons-steps.md) and [4 and 5](systems/galaxy-steps.md); and episode 1 whole: [Keen](systems/vorticons-keen.md), [tiles](systems/vorticons-tiles.md), [creatures](systems/vorticons-creatures.md), [the map](systems/vorticons-map.md), [menus and ending](systems/vorticons-menus.md), [the screen](systems/vorticons-screen.md) |
+| [systems/](systems/) | How the games run: the clock, a step's order, objects and random numbers, for [episodes 1 to 3](systems/vorticons-steps.md) and [4 and 5](systems/galaxy-steps.md); and what else episodes 1 to 3 share: [Keen](systems/vorticons-keen.md), [tiles](systems/vorticons-tiles.md), [the map](systems/vorticons-map.md), [menus](systems/vorticons-menus.md), [the screen](systems/vorticons-screen.md); [episode 1's creatures](systems/vorticons-creatures.md) |
 | [formats/](formats/) | The files, a page to each kind; [files.md](formats/files.md) says which there are, and leads to the rest |
-| [games/](games/) | A folder per game, for what was worked out from it |
+| [games/](games/) | A folder per game, for what was worked out from it: [2's](games/keen2/README.md#this-folder) and [3's](games/keen3/README.md#this-folder) creatures, maps and endings are there |
 
 A page goes in a game's folder when it was worked out from that game, and
 moves up to this folder once another game is found to share it.
@@ -70,7 +71,7 @@ moves up to this folder once another game is found to share it.
 | `releases.cpp` | The five games, and each file of the release Reluva knows |
 | `detection.cpp` | Recognising the games, importing them, and checking their files |
 | `picture.cpp`, `rlew.cpp`, `dos_screen.cpp`, `files.cpp` | What all five share: pictures, runs of words, text screens, finding a game's files |
-| `vorticons/` | Reading episodes 1 to 3's files (`data.h` has all of a game's), and playing episode 1: `console` is the computer, `scene` and `windows` draw, `world` is a level, `overworld` the map, `title` and `ending` the rest |
+| `vorticons/` | Reading episodes 1 to 3's files (`data.h` has all of a game's), and playing them: `console` is the computer, `scene` and `windows` draw, `world` is a level, `overworld` the map, `title` and `cutscene` the rest. `episode1/` to `episode3/` have what each has of its own |
 | `galaxy/` | The same for episodes 4 and 5 |
 | `pages/` | The data viewer, and the list of everything in a game that it and `export` go through |
 | `metadata/` | What the launcher says of each game |
@@ -91,4 +92,6 @@ were worked out with, one of which plays an original step by step.
 - A test on your own copy of each game: `RELUVA_KEEN1=<folder>` to
   `RELUVA_KEEN5=<folder>`, then `ctest --test-dir build -L gamedata`.
 - What they cover, and what to check by hand, is in each game's
-  `TESTING.md` ([episode 1's](games/keen1/TESTING.md)).
+  `TESTING.md` (episodes [1](games/keen1/TESTING.md),
+  [2](games/keen2/TESTING.md) and [3](games/keen3/TESTING.md)'s for those that
+  play).

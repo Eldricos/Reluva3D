@@ -1,12 +1,12 @@
 # Commander Keen: the screen, episodes 1 to 3
 
-> **Status:** done · **Code:** `src/engines/keen/vorticons/page.cpp`, `scene.cpp`, `windows.cpp`, `console.cpp` · **Checked against:** episode 1 running · **Confidence:** confirmed unless marked
+> **Status:** done · **Code:** `src/engines/keen/vorticons/page.cpp`, `scene.cpp`, `windows.cpp`, `console.cpp` · **Checked against:** the original running · **Confidence:** confirmed unless marked
 
 ## Overview
 
-How episode 1 puts its picture together: the level's tiles, the sprites over
-them, tiles over those, then windows. The addresses are its; the other two are
-thought to be the same.
+How the game puts its picture together: the level's tiles, the sprites over
+them, tiles over those, then windows. Addresses are episode 1's; the other two
+do the same.
 
 ## How it works
 
@@ -31,11 +31,15 @@ object left of the level (below 0) gets that of the sprite before it
 (`0x2a3b`). One more than 32 pixels out at the left or top, or 16 at the right,
 isn't drawn (`0x02c5`).
 
+What's to be drawn is a list that each step empties as it begins (`0x0239`), so
+a picture drawn again within a step still has it.
+
 ### In front
 
 A tile whose [second number](vorticons-tiles.md#behaviours) is −1 is drawn
 again over any sprite that touches it: grass, pillars. −2 is for one with
-holes, whose mask is the next tile; episode 1 has none.
+holes, whose mask is the next tile. Episode 1 has none, 2 has them on its map
+and in levels 6, 7 and 9, and 3 in eleven of its levels.
 
 ### Light
 
@@ -80,4 +84,5 @@ fades, windows, the menu's cursor and the ending's words.
   and its pictures.
 - **How it was checked:** its map, menus, windows, title pages and texts, and
   the ending's, compared with the original in DOSBox pixel by pixel: the same,
-  but for tiles that were at another picture when one of them was taken.
+  but for tiles that were at another picture when one of them was taken. So
+  were what 2 and 3 have of their own.

@@ -61,8 +61,8 @@ extended. The facts themselves are on their pages, each with its source.
 | `reluva-tool keen check <folder> <game id>` | reads every file to its end, and lists what's in each with a digest |
 | `reluva-tool keen export <folder> <game id> <new folder> [list]` | writes everything, or one list of it, as PNG and WAV files |
 | `reluva-tool keen registers <folder> <game id> <song>` | lists a song's writes to the AdLib, each with its tick |
-| `reluva-tool keen record <folder> keen1 <keys> <record> [seed]` | plays a level, or from the map on, from a list of keys, and writes down each step, as `harness/record.py` does for an original |
-| `reluva-tool keen play <folder> keen1 <script> <new folder> [save]` | plays the whole game from a script of keys and times, and writes the screens it asks for |
+| `reluva-tool keen record <folder> <game id> <keys> <record> [seed]` | in episodes 1 to 3: plays a level, or from the map on, from a list of keys, and writes down each step, as `harness/record.py` does for an original |
+| `reluva-tool keen play <folder> <game id> <script> <new folder> [save]` | in episodes 1 to 3: plays the whole game from a script of keys and times, and writes the screens it asks for |
 | `reluva-tool import <folder> [destination] --game <game id>` | lists what would be imported, or imports it |
 | `reluva-tool unlzexe <program> [output]` | unpacks the program, for a disassembler to read |
 

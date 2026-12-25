@@ -6,9 +6,10 @@
 
 What moves in episode 1's levels besides Keen: five creatures, cannons that
 shoot ice, and the chain over the last Vorticon. Where they start is in the
-level's [plane of objects](../formats/vorticons-levels.md). Speeds are in
-4,096ths of a tile for each tick, as on
-[the page on steps](vorticons-steps.md).
+level's [plane of objects](../formats/vorticons-levels.md). Episodes
+[2](../games/keen2/systems/creatures.md) and
+[3](../games/keen3/systems/creatures.md) have their own. Speeds are in 4,096ths
+of a tile for each tick, as on [the page on steps](vorticons-steps.md).
 
 "By chance" below is a draw from the [table of random
 numbers](vorticons-steps.md#random-numbers), 0 to 255, that comes out under

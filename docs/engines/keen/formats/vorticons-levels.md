@@ -8,11 +8,12 @@ A file to a level: a layer of tiles, and one of what stands on them. 1 to
 16 are the levels, 80 the map they're entered from. 81 and 90 are stages for
 the game's own scenes:
 
-- **`LEVEL90`** is a row of screens side by side: the stars behind the title,
-  and frames and scenery for others *(inferred)*.
-- **`LEVEL81`** is an ending's: stars with Mars in episodes 1 and 2, a
-  scaffold in episode 3 *(inferred)*. The programs load it
-  by its number, as they do 80 and 90 *(from the code)*.
+- **`LEVEL90`** is a row of screens side by side, the background of
+  [the title's pages](../systems/vorticons-menus.md#before-a-game).
+- **`LEVEL81`** is the ending's: space in [episode
+  1](../systems/vorticons-menus.md#the-ending) and [episode
+  2](../games/keen2/systems/weapons.md#the-ending), and in [episode
+  3](../games/keen3/systems/mortimer.md#the-ending) where Keen gets his medal.
 
 ## Layout
 
@@ -34,9 +35,12 @@ from the top:
 - **The first layer** has each tile's number, in `EGALATCH`
   ([graphics](vorticons-graphics.md)) and in the program's
   [table](vorticons-program.md).
-- **The second** has 0 for nothing, or what's there: a creature, or on the
-  map a level's way in. What each number means is for the engine's phases 4
-  and 5 to say.
+- **The second** has 0 for nothing, or what's there: a creature (episode
+  [1's](../systems/vorticons-creatures.md#numbers-in-a-level),
+  [2's](../games/keen2/systems/creatures.md#numbers-in-a-level),
+  [3's](../games/keen3/systems/creatures.md#numbers-in-a-level)), what
+  [a switch](../systems/vorticons-tiles.md#switches) works, or on the
+  [map](../systems/vorticons-map.md#whats-on-it) a level's way in.
 
 Each layer is filled up to its size with words that aren't on the level.
 

@@ -72,15 +72,16 @@ in 4 and 5.
 
 ### The same keys in Reluva
 
-`reluva-tool keen record <game's folder> keen1 <keys> <record> <seed>` plays the
-list in Reluva, and writes the record that `record.py` does. Give both the same
-`--seed`, then see where they part:
+`reluva-tool keen record <game's folder> <game id> <keys> <record> <seed>` plays
+the list in Reluva, for `keen1` to `keen3`, and writes the record that
+`record.py` does. Give both the same `--seed`, then see where they part:
 
     python3 -I harness/compare.py /tmp/original /tmp/reluva
 
 The lists that were tried so are in
-[tests/engines/keen/data/keys/](../../tests/engines/keen/data/keys/), at seed
-11: one to a level, one for the map, and `game.keys`, a whole game.
+[tests/engines/keen/data/keys/](../../tests/engines/keen/data/keys/), a folder to
+a game, at seed 11: one to a level, but in episodes 2 and 3 only for some, one
+for the map, and `game.keys`, a whole game.
 
 ### A record
 

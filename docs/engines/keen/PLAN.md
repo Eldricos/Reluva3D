@@ -80,10 +80,16 @@ Each phase ends with something that runs, is tested and is committed.
    Gate: a scripted run of the first level gives the original's record
    step for step; then the game played from start to ending. Runs of every
    level do, and so does a whole game, whose keys a program found.
-5. **Episodes 2 and 3** (next): what each adds to episode 1's engine: its
-   creatures, its rules, its tables and its ending.
-   Gate: each played from start to ending.
-6. **Episode 4:** the second engine: its graphics cache, tiles in two
+5. **Episodes 2 and 3** (done, but for a whole game of each played by a person):
+   what each adds to episode 1's engine. In 2 its
+   [creatures](games/keen2/systems/creatures.md), and
+   [the weapons, cities and endings](games/keen2/systems/weapons.md); in 3 its
+   [creatures](games/keen3/systems/creatures.md),
+   [map](games/keen3/systems/map.md), and
+   [Mortimer's machine and the ending](games/keen3/systems/mortimer.md).
+   Gate: each played from start to ending. A program played both so, and the
+   original went the same way step for step.
+6. **Episode 4** (next): the second engine: its graphics cache, tiles in two
    layers with moving ones, slopes, poles and ledges, objects run from the
    program's own table of actions, the control panel, help and story
    screens, the opening's giant letters, AdLib music and sounds, saving.

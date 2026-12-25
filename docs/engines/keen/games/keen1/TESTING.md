@@ -26,9 +26,9 @@ pictures in `common.unit.ega`, tall pixels in `common.unit.sdl_picture`, sound i
 `keen.engine` (`tests/engines/keen/engine.cpp`), without the games' files:
 a made-up CD of the five, each imported, recognised, verified and started, and
 the data viewer taken through every page of a made-up game of each. A made-up
-episode 1 is played: from the title to the map, a saved game and a level, then
-on from the saved game to the high scores. What's shown along the way is held
-to the record (`data/engine-record.txt`).
+episode 1, 2 and 3 are played: from the title to the map, a saved game and a
+level, then on from the saved game to the high scores. What's shown along the
+way is held to the record (`data/engine-record.txt`).
 
 ### The game-files test, with your own copy of the game
 
@@ -44,7 +44,7 @@ RELUVA_KEEN1=/path/to/the/folder ctest --test-dir build -R keen.keen1.gamedata
 | `import` | Imports it into a folder of its own, where it's found alone and whole |
 | `damaged` | Spoils a copy three ways (a file missing, one changed, the program changed) and checks that Verify Game Files names each |
 | `data` | Reads every file to its end: what's in each and a digest of it, a line to a file |
-| `play` | Plays each level, the map, and a whole game from its start to its ending, from the lists of keys in `tests/engines/keen/data/keys/`: how many steps each takes, and a digest of its record. The records were compared with the original's once, so a change here is a change from the original |
+| `play` | Plays each level, the map, and a whole game from its start to its ending, from the lists of keys in `tests/engines/keen/data/keys/keen1/`: how many steps each takes, and a digest of its record. The records were compared with the original's once, so a change here is a change from the original |
 
 Its records are in `tests/engines/keen/data/gamedata/keen1-1.31/`.
 
