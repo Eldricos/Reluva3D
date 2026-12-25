@@ -104,8 +104,6 @@ often added fields).
   Keys are named as synchronization names them: from the game's
   `Console.KeyEvent` enum, the keypad, mouse and joystick by DefUser.ini's
   names found in it. A key listed as `native only` has no launcher token.
-  Its output changed when those buttons became tokens, so the `bindings`
-  record waits for a run with the game (`RELUVA_GAMEDATA_UPDATE=1`).
 
 ### What the automated checks don't cover
 

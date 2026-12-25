@@ -1667,7 +1667,11 @@ int cmdUeCheck(int argc, char **argv) {
         std::fprintf(stderr, "%s\n", err.message.c_str());
         return 1;
     }
-    std::printf("Search paths from %s:\n", set.iniFile().empty() ? "(defaults)" : set.iniFile().string().c_str());
+    // System as Reluva writes it, so that a copy of the game with its folders
+    // in lower case gives the same record.
+    const std::string settings =
+        set.iniFile().empty() ? "(defaults)" : (set.gameDir() / "System" / set.iniFile().filename()).string();
+    std::printf("Search paths from %s:\n", settings.c_str());
     for (const std::string &p : set.searchPaths())
         std::printf("  %s\n", p.c_str());
     for (const std::string &w : warnings)
