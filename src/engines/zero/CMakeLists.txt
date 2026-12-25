@@ -11,6 +11,7 @@ reluva_add_engine(zero
         formats/config.cpp
         formats/foliage.cpp
         formats/models.cpp
+        formats/packs.cpp
         formats/property_names.cpp
         formats/sky.cpp
         formats/water.cpp
@@ -31,7 +32,8 @@ reluva_add_engine_tools(zero
     SOURCES
         tools/assets.cpp
         tools/chunks.cpp
-        tools/files.cpp)
+        tools/files.cpp
+        tools/media.cpp)
 
 # Its data viewer, in reluva-viewer.
 reluva_add_engine_viewers(zero
@@ -58,8 +60,8 @@ reluva_add_engine_tests(zero
         ${tests}/unit/ucfb.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.catalog unit.detection unit.import unit.maps unit.models unit.names unit.textures unit.ucfb
-        engine)
+        unit.catalog unit.detection unit.import unit.maps unit.models unit.names
+        unit.textures unit.ucfb engine)
 
 # Its test with the game's own files (tests/engines/zero/gamedata.cmake):
 # RELUVA_SWBF=<the game's folder> ctest -L gamedata. See docs/DEVELOPMENT.md
