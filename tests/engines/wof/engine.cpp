@@ -2,8 +2,8 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Wheel of Fortune as a whole, without the game's files: a folder made up
-// here is found and checked, and starting it says it can't be played yet.
-// Its data viewer then goes through each of its pages, a key or two in each.
+// here is found and checked, and played from its title until it's left. Its
+// data viewer then goes through each of its pages, a key or two in each.
 // What happens goes in a record (tests/support/record.h), compared with
 // tests/engines/wof/data/engine-record.txt.
 //
@@ -11,6 +11,7 @@
 
 #include "common/events.h"
 #include "common/headless_system.h"
+#include "common/stream.h"
 #include "engines/registry.h"
 #include "engines/viewer_registry.h"
 #include "tests/engines/wof/install.h"
@@ -21,7 +22,7 @@ using namespace reluva;
 
 namespace {
 
-// Presses the next key every half second, and keeps each screen that differs from the last.
+// Presses the next key every half second, or none for a 0, and keeps each screen and title that differs from the last.
 class PressingSystem : public HeadlessSystem {
 public:
     explicit PressingSystem(std::vector<uint32_t> keys) : _keys(std::move(keys)) {}
@@ -53,12 +54,12 @@ public:
         if (getMillis() < (_next + 1) * kBetween)
             return false;
         event = {};
-        // Esc is the last key: this only ends a run it didn't.
+        // The last key leaves: this only ends a run it didn't.
         event.type = _next < _keys.size() ? EventType::kKeyDown : EventType::kReturnToLauncher;
         overran = overran || _next >= _keys.size();
         event.key = _next < _keys.size() ? _keys[_next] : 0;
         ++_next;
-        return true;
+        return event.type != EventType::kKeyDown || event.key;
     }
 
     std::string shape;
@@ -88,16 +89,50 @@ void engineTest(const std::filesystem::path &tmp) {
     GameTarget target;
     target.gameId = "wof";
     target.path = dir;
+    target.description = "Wheel of Fortune";
     target.savePath = tmp / "saves";
+    constexpr uint32_t kSpin = key::kF1;
+    constexpr uint32_t kSolve = key::kF1 + 4;
+    std::vector<uint32_t> keys;
+    const auto press = [&](uint32_t key, size_t waits = 0) {
+        keys.insert(keys.end(), waits, 0);
+        keys.push_back(key);
+    };
+    // Two people, whose first turns are a wrong answer and a spin, on which it's left: End, and End again.
+    press('x');
+    press(key::kF1 + 2, 10);
+    for (const uint32_t key : {uint32_t('a'), key::kReturn, uint32_t('b'), key::kReturn, uint32_t('x')})
+        press(key);
+    press(kSolve, 3);
+    press('q', 6);
+    press(key::kReturn);
+    press(kSpin, 10);
+    press(key::kEnd);
+    press(key::kEnd, 20);
+    PressingSystem playing(keys);
+    const Error played = engine->create(playing, target)->run();
+    rec.add("run.result", played ? "error: " + played.message : std::string("ok"));
+    rec.add("run.left", playing.overran ? "not by End" : "by End");
+    rec.add("run.size",
+            std::to_string(playing.width()) + "x" + std::to_string(playing.height()) + " at " + playing.shape);
+    rec.add("run.screens", std::to_string(playing.shown) + " " + playing.screens.hex());
+    rec.add("run.titles", playing.titles.empty() ? "" : playing.titles.back());
+    CHECK(playing.titles.size() == 1);
+    // Nothing is kept yet, and the game's own files are as they were.
+    CHECK(!std::filesystem::exists(target.savePath) && !std::filesystem::exists(dir / "CLIST.DAT"));
+    std::vector<uint8_t> puzzles;
+    CHECK(readFile(dir / "ANSWERS.DAT", puzzles) && puzzles == test::wofPuzzles());
+
+    // A copy without one of them says so.
+    std::filesystem::create_directories(tmp / "damaged");
+    target.path = tmp / "damaged";
     HeadlessSystem system;
-    const Error e = engine->create(system, target)->run();
-    rec.add("run.refused", static_cast<int64_t>(static_cast<bool>(e)));
-    CHECK(!e.message.empty() && !std::filesystem::exists(target.savePath));
+    CHECK(!engine->create(system, target)->run().message.empty());
+    target.path = dir;
 
     const MetaViewer *viewer = findViewer("wof");
     if (!viewer)
         return test::fail("wof has no viewer");
-    constexpr uint32_t kSpin = key::kF1;
     constexpr uint32_t kPeople = key::kF1 + 8;
     // The round's keys: those while the wheel turns do nothing. Then only the computer plays.
     PressingSystem viewing(

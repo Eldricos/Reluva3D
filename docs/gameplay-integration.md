@@ -1349,7 +1349,7 @@ The titles, and why each is where it is:
 | SimAnt (hosted) | Launcher only | its keys are fixed in its program; Reluva gives it those for what's bound (its systems/controls.md) |
 
 The testbed diagnostic has no group. Nor has Wheel of Fortune (`wof`),
-until it can be played: its keys are fixed in its program
+until its keys can be set in Reluva: they're fixed in its program
 ([playing.md](engines/wof/systems/playing.md#keys)).
 
 A *Launcher only* game without Game Controls (LEGO Island, Ultimate

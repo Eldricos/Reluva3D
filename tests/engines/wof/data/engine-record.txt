@@ -3,7 +3,11 @@
 detect.empty: 0
 detect.games: 1
 verify.whole: 1
-run.refused: 1
+run.result: ok
+run.left: by End
+run.size: 320x200 at 4:3
+run.screens: 96 9e90d896f3687ef2
+run.titles: Reluva - Wheel of Fortune
 viewer.result: ok
 viewer.left: by Esc
 viewer.size: 320x200 at 4:3

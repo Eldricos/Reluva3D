@@ -1,16 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// Wheel of Fortune's MetaEngine: recognising the game and checking its
-// files. It can't be played yet (docs/engines/wof/PLAN.md).
+// Wheel of Fortune's MetaEngine: recognising the game, checking its files,
+// and playing it.
 
 #include "common/fs.h"
 #include "common/mz.h"
 #include "common/stream.h"
+#include "common/system.h"
 #include "common/verify.h"
 #include "engines/engine.h"
 #include "engines/wof/formats/program.h"
 #include "engines/wof/formats/puzzles.h"
+#include "engines/wof/game/game.h"
+#include "engines/wof/game_data.h"
+#include "engines/wof/output.h"
+
+#include <utility>
 
 namespace reluva::wof {
 
@@ -20,7 +26,6 @@ constexpr const char *kGameId = "wof";
 constexpr const char *kTitle = "Wheel of Fortune";
 constexpr const char *kProgram = "MENU.EXE";
 constexpr const char *kPuzzles = "ANSWERS.DAT";
-constexpr const char *kNotPlayable = "Wheel of Fortune can't be played in Reluva yet.";
 
 // The puzzles by size alone, as the game writes to them each time it's
 // played. CLIST.DAT, the champions, isn't needed: the game makes it.
@@ -85,10 +90,39 @@ std::string testPuzzles(const std::filesystem::path &file) {
     return {};
 }
 
-/** Says the game can't be played yet, where the player will see it. */
+/** Runs the game, from its title until the player leaves. */
 class WofEngine : public Engine {
 public:
-    Error run() override { return Error::fail(kNotPlayable); }
+    WofEngine(System &system, GameTarget target) : _sys(system), _target(std::move(target)) {}
+
+    Error run() override {
+        GameData data;
+        if (Error e = data.open(_target.path))
+            return e;
+        Output output(_sys, _target.settings);
+        if (Error e = output.open())
+            return e;
+        _sys.setWindowTitle("Reluva - " + _target.description);
+        Game game(data, {[&](TuneId id) { output.play(data.program.tune(id)); }, [&] { output.speaker().stop(); }});
+        game.start(_sys.getMillis());
+        while (!game.left()) {
+            Event ev;
+            while (_sys.pollEvent(ev)) {
+                if (ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher)
+                    return Error::success();
+                if (ev.type == EventType::kKeyDown)
+                    game.handleKey(ev.key, _sys.getMillis());
+            }
+            game.update(_sys.getMillis());
+            _sys.updateScreen(game.screen());
+            _sys.delayMillis(5);
+        }
+        return Error::success();
+    }
+
+private:
+    System &_sys;
+    GameTarget _target;
 };
 
 /** The engine as the launcher sees it. */
@@ -130,13 +164,15 @@ public:
         if (gameId != kGameId)
             return caps;
         caps.resumeRestriction = "The game has no saves: it's played through in one go.";
-        caps.pauseRestriction = kNotPlayable;
-        caps.fpsRestriction = kNotPlayable;
+        caps.pauseRestriction =
+            "Pausing with Pause/Break hasn't been checked with the game yet; losing focus pauses it.";
+        caps.fpsRestriction = "The game keeps to its own timer, 64 ticks a second; a shared frame cap hasn't been "
+                              "tested with it.";
         return caps;
     }
 
-    std::unique_ptr<Engine> create(System & /*system*/, const GameTarget & /*target*/) const override {
-        return std::make_unique<WofEngine>();
+    std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
+        return std::make_unique<WofEngine>(system, target);
     }
 };
 
