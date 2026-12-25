@@ -7,6 +7,7 @@
 #include "common/stream.h"
 
 #include <algorithm>
+#include <limits>
 #include <system_error>
 
 namespace reluva::carmen {
@@ -54,6 +55,15 @@ Error Agency::hire(const Agent &agent) {
 
 Error Agency::dismiss(size_t place) {
     _agents.erase(_agents.begin() + ptrdiff_t(place));
+    return writeRoster();
+}
+
+Error Agency::addCase() {
+    if (_current->cases < std::numeric_limits<uint8_t>::max())
+        ++_current->cases;
+    for (Agent &agent : _agents)
+        if (sameName(agent.name, _current->name))
+            agent = *_current;
     return writeRoster();
 }
 

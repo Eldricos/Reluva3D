@@ -2,14 +2,14 @@
 # Written by `reluva-tests carmen.engine --update`; review its diff before committing.
 detect.empty: 0
 detect.games: 1
-title.crowns: 02c4c4e47d6101c5
+title.crowns: 0d374a0d224cc805
 playing.3000: none
-title.name: dee0ef90bb4fc2e3
+title.name: 95c3eb0120ea48db
 playing.8000: 13000
-title.credits: 21acbd9bc577889c
-title.waiting: cadcb7cca20725f9
+title.credits: 99c1a01f602f8885
+title.waiting: b8427d8962f85769
 playing.34000: 13000
-title.again: 3ed45bb9d3be7ff5
+title.again: 50fa2df7446a52f5
 playing.37000: none
 building: 7b71af35ee14cc75
 building.where: 50a64da0ccaba3f5
@@ -39,8 +39,25 @@ playing.77500: 10302
 chronoskimmer.opening: 7984129e98506b54
 playing.79500: none
 playing.82500: 10302
-chronoskimmer.open: 7f60e29ffe29473a
-lift.again: 9fb4851b4640f853
-lift.leave: 9819c8b04e8f28cc
-roster: ba685724ec9c74f6
-left: 923 tenths of a second
+chronoskimmer.open: 37ab23b719532254
+won.scene: 1eebd549a5d40c48
+won.warrant: 81bf6c227985b7e9
+won.chart: 08d5089347df687f
+won.warned: 168bb34a6a5148e2
+won.caught: 0b3ecf604fdb7660
+won.congratulated: dfd0dcc29054b4b7
+unnamed.second: 1cb2963c5c2236c2
+unnamed.caught: 4129617146c232e0
+unnamed.gone: 89eea90950f58560
+unnamed.over: cafb7f4e7f6c06d7
+wrong.warrant: 6fdb6259ec094f69
+wrong.caught: dcfea4cc2f56c100
+wrong.gone: 7b57c94dcfa507f8
+wrong.over: 680b1a9f9da5c037
+late.last: 91ec81b2074a5462
+late.over: 9b0ebf470f7047f8
+home: 063ab1d7e0760fe9
+lift.again: 60521113e3d4d293
+lift.leave: ecddbc05fbd78e1c
+roster: 8efd5968af4c7e61
+left: 16130 tenths of a second

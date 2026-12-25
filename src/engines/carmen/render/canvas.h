@@ -53,8 +53,8 @@ public:
     /** A letter by flip(). */
     void flipLetter(int x, int y, const Font::Character &letter, uint8_t color);
 
-    /** Copies `area` from the same place on another. */
-    void copy(const Canvas &from, const Rect &area);
+    /** Copies `area` of another to the same place here, or so far from it. */
+    void copy(const Canvas &from, const Rect &area, Point by = {});
 
 private:
     /** Has `color(column, row)` give each pixel that's inside the clip, or -1 to leave it. */

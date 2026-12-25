@@ -7,6 +7,7 @@
 #include "engines/carmen/game/chance.h"
 #include "engines/carmen/game/chronoskimmer.h"
 #include "engines/carmen/game/lift.h"
+#include "engines/carmen/game/places.h"
 #include "engines/carmen/game/rooms.h"
 #include "engines/carmen/game/screen.h"
 #include "engines/carmen/game/title.h"
@@ -57,17 +58,19 @@ Error play(System &sys, const GameData &data, Sounds &sounds, const Session &ses
         if (Error err = screen.open())
             return err;
         Chance chance(session.seed);
+        Places places;
+        if (Error err = places.open(data.file(DataFile::kPlaces), chance))
+            return err;
         Title(screen, sounds, chance).run();
         sounds.stop();
         showBuilding(screen);
         Windows windows(screen, sounds);
         Rooms rooms(screen, sounds, windows, chance, agency);
         Lift lift(screen, sounds, windows, chance, rooms);
+        Chronoskimmer chronoskimmer(screen, sounds, windows, chance, places, agency, session.year);
         lift.hall();
         while (lift.ride()) {
-            Chronoskimmer(screen, sounds, chance).open(session.year);
-            // The cases come next (docs/engines/carmen/PLAN.md), so the agent goes back to the building.
-            windows.message("There are no cases in Reluva yet.");
+            chronoskimmer.use();
             agency.signOut();
         }
     } catch (const Ending &ending) {

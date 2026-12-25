@@ -35,12 +35,14 @@ public:
     const Agent *find(std::string_view name) const;
 
     /**
-     * Takes on an agent, or lets one go, and writes the roster. If it can't
-     * be written, the error says so to the player; it's done all the same.
+     * Takes on an agent, lets one go, or has the one signed in have solved
+     * one more case, and writes the roster. If it can't be written, the
+     * error says so to the player; it's done all the same.
      */
     ///@{
     Error hire(const Agent &agent);
     Error dismiss(size_t place);
+    Error addCase();
     ///@}
 
     /** Whose turn it is to play, if anyone has signed in. */

@@ -1,10 +1,10 @@
-run: e970088e94567979 | 618 screens, 86.0 seconds, checksum 33d081354bb4840f
-crowns.png: 9fb14535b087850c
-name.png: 0fd8539faf079504
-credits.png: 9981c01e4b06837e
+run: 10166336118bb0fe | 615 screens, 86.0 seconds, checksum c92662113a41cc83
+crowns.png: 1852f864918e42a4
+name.png: e434f6adcf8c35d3
+credits.png: 13374fdfaa3f72fd
 building.png: 906316c4b4d34ef7
 where.png: 0f5b1833f3221dfb
-hall.png: f9a800bb808aa4a9
+hall.png: 016cf03046b387cd
 lobby.png: 9751d30d758a6fea
 basement.png: a554d21d992b18b0
 personnel.png: 3430d99226e71029

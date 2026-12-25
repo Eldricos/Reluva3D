@@ -85,6 +85,16 @@ void Screen::fadeOut(const std::vector<int> &colors) {
     }
 }
 
+void PictureBank::mirror(int first, int count) {
+    for (int i = first; i < first + count; ++i) {
+        Picture &picture = _pictures.at(size_t(i));
+        for (int y = 0; y < picture.height; ++y) {
+            const auto row = picture.pixels.begin() + ptrdiff_t(y) * picture.width;
+            std::reverse(row, row + picture.width);
+        }
+    }
+}
+
 PictureBank Screen::load(DataFile file, uint16_t set, int bank) {
     std::vector<Picture> pictures;
     std::optional<Colors> colors;
@@ -149,12 +159,12 @@ void Screen::type(bool on) {
     _controls.type(on);
 }
 
-void Screen::reveal(const Canvas &to) {
+void Screen::reveal(const Canvas &to, const Rect &area) {
     // By 0560:20b1.
     for (int pass = 0; pass < kRevealPasses; ++pass) {
         const uint64_t next = after(kRevealTicks);
-        for (int y = pass; y < kScreenHeight; y += kRevealPasses)
-            _canvas.copy(to, {0, y, kScreenWidth, y + 1});
+        for (int y = area.top + pass; y < area.bottom; y += kRevealPasses)
+            _canvas.copy(to, {area.left, y, area.right, y + 1});
         waitTill(next);
     }
 }

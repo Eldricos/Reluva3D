@@ -141,10 +141,43 @@ it's off, and those that were quietened stay so once it's back on
 | The [Chronoskimmer](chronoskimmer.md#opening) | 10260 to 10263, a beep | with each lamp |
 | | 10302 | while the lid or the screen slides |
 | | 10300, a click | as it stops |
+| Its [buttons](chronoskimmer.md#pressing-a-button) | 10012 | as one goes down, and again as it comes up |
+| | 10900, an alarm | with each time the lamps light for Abort |
+| | the program's beep | for Esc where there has to be an answer |
+| [A trip](chronoskimmer.md#a-trip) | 10040 | as the year rolls, and as a case's hours are counted |
+| | 10035 | with each figure counted down, to its end |
+| | 10850, 10800, 10750 | before the leap, in it, and after it |
+| Travel's chart | 10303 | as it goes down or up |
+| [Searching](chronoskimmer.md#search) | 10350 | with the scanner's ray |
+| | 10280 | with the object's window |
+| | 11000 to 11003 | the accomplices' voices, but for the second one, who has none |
+| | 12000 to 12004 | the henchmen's tunes |
+| [The evidence computer](chronoskimmer.md#data) | 10025 | as it computes |
+| | 10005 | once the robot is put together |
+| [The end](chronoskimmer.md#the-end-of-a-case) | 10005 | before the robot is sent |
+| | 10400; the second time 10020 if it can't be digitised | while it flies |
+| | 10022, 10030 | with the light on the thief, and with the ray |
+| | 10255 | as the thief vanishes |
+| | 10390 | with the Chief's message |
+| | 12060, 12040 | after it, for a case won and for one lost |
 
 Those of the Lab and the Lounge are asked for by their animations, by
 numbers from 11 to 17: 10950, 10150, 10051, 10052, 10050, 10252 and 10024
 (0000:0f12). What each stands for is by what's on the screen *(inferred)*.
+The other numbers are for a case's animations:
+
+| Number | Sound | Digitised | Asked for by |
+|---|---|---|---|
+| 0 | 10015 | 10009, at 5,500 a second | an accomplice |
+| 1 | 10325 | the same | an accomplice |
+| 2 | 10375 | 10009, at 16,000 | an accomplice |
+| 3 | 10450 | the same | an accomplice |
+| 4 | 10800 | 10252 | an accomplice |
+| 5 to 8 | 10256, 10410, 10009, 10380 | the same | accomplices |
+| 9 | 10257 | the same | a henchman |
+| 10 | 10257 | 10270 | a henchman |
+| 18 to 21 | 10007, 10322, 10320, 10324 | the same | the robot, as it's put together |
+| 18, 19 | 10360, 10395 | the same | the arrest: the thief's stop, and their steps |
 
 ## In Reluva
 

@@ -46,6 +46,8 @@ public:
     /** A picture by its place in the set, in the screen's colours. */
     const Picture &operator[](int i) const { return _pictures.at(size_t(i)); }
     int count() const { return int(_pictures.size()); }
+    /** Turns so many of the pictures round, from left to right. */
+    void mirror(int first, int count);
     /** One of the set's 16 colours as the screen numbers it. */
     uint8_t color(int color) const { return uint8_t(_bank * kColors + color); }
 
@@ -118,8 +120,8 @@ public:
     /** What has been typed since it was last asked for (Controls::typed). */
     std::string typed() { return _controls.typed(); }
 
-    /** Changes the picture to another, a fifth of its rows at a time. */
-    void reveal(const Canvas &to);
+    /** Changes the picture to another, or a part of it, a fifth of its rows at a time. */
+    void reveal(const Canvas &to, const Rect &area = kWholeScreen);
 
     // The pointer.
 

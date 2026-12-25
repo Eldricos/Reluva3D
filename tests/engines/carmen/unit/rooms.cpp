@@ -3,12 +3,11 @@
 
 // The rooms of Acme's building in Carmen Sandiego: signing in at a desk and
 // in Personnel, the window with all the agents, the Lab, the Lounge and the
-// Hall of Fame; and the Chronoskimmer as it's opened.
+// Hall of Fame.
 
 #include "engines/carmen/game/rooms.h"
 
 #include "common/stream.h"
-#include "engines/carmen/game/chronoskimmer.h"
 #include "engines/carmen/tools/player.h"
 #include "tests/engines/carmen/install.h"
 #include "tests/support/test.h"
@@ -252,22 +251,6 @@ void testFame(const std::filesystem::path &tmp) {
     CHECK(!f.enter(5, kDoor) && f.sounds->playing().empty());
 }
 
-void testChronoskimmer(const std::filesystem::path &tmp) {
-    Fixture f(tmp, {});
-    Chronoskimmer machine(*f.screen, *f.sounds, f.chance);
-    const uint64_t from = f.player.getMillis();
-    int shownYear = 0;
-    f.player.at(from + 500, [&] { shownYear = f.shown(192 + 17, 6); });
-    f.listen(12000);
-    machine.open(1066);
-    CHECK((f.heard == std::set<uint16_t>{10260, 10300, 10302}));
-    // By its clock it's 1990; the digit 9 is the set's 31st picture, a block of its first colour.
-    CHECK(shownYear == 8 * 16 + 1);
-    // The lid takes 2.5 s to go up, the screen 2.5 s to come over the works.
-    CHECK(f.player.getMillis() - from > 8000 && f.player.getMillis() - from < 11000 && f.sounds->playing().empty());
-    CHECK(f.screen->canvas().at(160, 25) == 5 * 16 + 4 && f.screen->canvas().at(152, 23) != 5 * 16 + 4);
-}
-
 } // namespace
 
 static const test::Suite kSuite("carmen.unit.rooms", {{"desk", testDesk},
@@ -277,5 +260,4 @@ static const test::Suite kSuite("carmen.unit.rooms", {{"desk", testDesk},
                                                       {"window", testWindow},
                                                       {"last one", testLastOne},
                                                       {"scenes", testScenes},
-                                                      {"fame", testFame},
-                                                      {"chronoskimmer", testChronoskimmer}});
+                                                      {"fame", testFame}});

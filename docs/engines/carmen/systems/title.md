@@ -79,10 +79,9 @@ the building comes. After 144 ticks its line of text comes up over it
 
 - **The seed** is a random number of 16 bits, where the original counts its
   timer.
-- **The original draws 100 numbers before the stars,** which Reluva doesn't
-  yet, so the same seed strews other stars. They're most likely for the
-  joins between the places (031b:0096) *(inferred)*, which come with the
-  cases.
+- **The same seed gives the same stars and sparkles:** the numbers drawn
+  before them are for the [joins between the
+  places](case.md#which-places-are-joined).
 
 ## Sources and checks
 
@@ -91,8 +90,9 @@ the building comes. After 144 ticks its line of text comes up over it
   into its second round.
 - **How it was checked:** the photographs' stars gave the seed that strewed
   them, 23,608, and Reluva's title was played from there. Of the first
-  round's 25 photographs, 24 are Reluva's screens but for the stars and
-  the glow, and the other caught the first screen halfway through a pass.
+  round's 25 photographs, the first caught a screen halfway through a pass.
+  The next eight, up to the credits, are Reluva's screens, stars and glow
+  and all. The other 16 are but for the stars and the glow.
 - **The stars and the glow** were checked by counting: for 14 of the
   photographs, one whole number of steps from the start gives the state of
   each of 203 stars in the open and the glow's place in its colours as

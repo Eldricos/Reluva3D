@@ -4,41 +4,48 @@
 #pragma once
 
 #include "engines/carmen/audio/sounds.h"
+#include "engines/carmen/game/agency.h"
+#include "engines/carmen/game/case.h"
 #include "engines/carmen/game/chance.h"
+#include "engines/carmen/game/dashboard.h"
+#include "engines/carmen/game/places.h"
 #include "engines/carmen/game/screen.h"
-
-#include <cstdint>
-#include <string>
+#include "engines/carmen/ui/windows.h"
 
 namespace reluva::carmen {
 
-/** The machine that agents solve their cases with, over the whole screen. */
+/**
+ * The machine that agents solve their cases with, over the whole screen. It
+ * lasts for a run of the game, as what its cases go round does.
+ */
 class Chronoskimmer {
 public:
-    Chronoskimmer(Screen &screen, Sounds &sounds, Chance &chance);
+    /** @param year Today's. */
+    Chronoskimmer(Screen &screen, Sounds &sounds, Windows &windows, Chance &chance, const Places &places,
+                  Agency &agency, int year);
 
-    /** Shows it closed, where Acme is, and opens it. @param year Today's. */
-    void open(int year);
+    /** Opens it for the agent who has signed in, and has them solve cases till they go home. */
+    void use();
 
 private:
-    void drawPlace(Canvas &canvas, uint16_t set, const std::string &name);
-    void drawYear(Canvas &canvas, int year) const;
-    void drawNoHours(Canvas &canvas) const;
-    void drawButtons(Canvas &canvas) const;
-    void drawLamp(Canvas &canvas, int which, bool lit) const;
-
+    /** Shows it closed, where Acme is, and opens it. */
+    void open(Dashboard &dashboard);
     /** Slides its lid off the works. */
-    void slideLid(const PictureBank &panels);
+    void slideLid(Dashboard &dashboard, const PictureBank &panels);
     /** Slides its screen in over them. */
-    void slideScreen(const PictureBank &panels);
-    /** Lights four of its lamps one after another, whichever comes. */
-    void blink();
-    void click();
+    void slideScreen(Dashboard &dashboard, const PictureBank &panels);
+    /** Has it check itself, as it does for the first case of all. */
+    void checkSystems(Dashboard &dashboard);
 
     Screen &_screen;
     Sounds &_sounds;
+    Windows &_windows;
     Chance &_chance;
-    PictureBank _parts;
+    const Places &_places;
+    Agency &_agency;
+    int _year;
+    Varieties _varieties;
+    bool _checked = false;
 };
 
 } // namespace reluva::carmen

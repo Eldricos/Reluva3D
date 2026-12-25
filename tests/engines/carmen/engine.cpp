@@ -12,6 +12,7 @@
 
 #include "common/stream.h"
 #include "engines/carmen/formats/agents.h"
+#include "engines/carmen/game/agency.h"
 #include "engines/carmen/game/game.h"
 #include "engines/carmen/tools/player.h"
 #include "engines/registry.h"
@@ -42,11 +43,56 @@ public:
         });
     }
 
+    // Each of them whenever the game waits for one: the Chronoskimmer's small buttons by their number, and the large
+    // ones, Travel, Search, Data and Abort, by their letter; blanks are for the reader. The screen goes in the record after the last.
+    void buttons(const std::string &which, const std::string &step) {
+        for (const char button : which) {
+            if (button == ' ')
+                continue;
+            whenStill([this, button](uint64_t now) {
+                const size_t large = std::string("TSDA").find(button);
+                if (large != std::string::npos)
+                    click(now, 176 + 38 * int(large), 179);
+                else
+                    click(now, 175, button == '0' ? 131 : 40 + 16 * (button - '1'));
+            });
+        }
+        whenStill([this, step](uint64_t now) { note(now, step); });
+    }
+
 private:
     test::Record &_record;
 };
 
-// From the title, by the lift to see an empty roster, to be hired, and out of the building.
+// Which way the thief has gone, and who they are, is by the seed: whatever changes what's drawn at random before a case
+// changes what wins it.
+void playCases(RecordedPlayer &player) {
+    // Four messages, the thief's traits for a warrant, three trips after them, and them found by the second search. The
+    // robot has two things to say, and the Chief four.
+    player.buttons("0000", "won.scene");
+    player.buttons("D1 11 222 33 44 5555 0", "won.warrant");
+    player.buttons("T", "won.chart");
+    player.buttons("4 T3 T3 S20", "won.warned");
+    player.buttons("S1", "won.caught");
+    player.buttons("00 0000", "won.congratulated");
+    // The same without a warrant.
+    player.buttons("5 0000 T2", "unnamed.second");
+    player.buttons("T1 T4 S10 S3", "unnamed.caught");
+    player.buttons("00 00", "unnamed.gone");
+    player.buttons("0", "unnamed.over");
+    // With one for somebody else.
+    player.buttons("5 0000 D1 1 2 3 4 5 0", "wrong.warrant");
+    player.buttons("T4 T2 T2 S10 S3", "wrong.caught");
+    player.buttons("00 00", "wrong.gone");
+    player.buttons("0", "wrong.over");
+    // With all the hours spent on trips; then no more cases.
+    player.buttons("5 0000 T1 T1 T1 T1 T1 T1 T1 T1 T1 T1 T1", "late.last");
+    player.buttons("T1", "late.over");
+    player.buttons("00 00", "home");
+}
+
+// From the title, by the lift to see an empty roster, to be hired; then a case won, and one lost for each reason that
+// there is; and out of the building.
 void playThrough(const carmen::GameData &data, const std::filesystem::path &saves, test::Record &rec) {
     RecordedPlayer player(rec);
     player.note(2000, "title.crowns");
@@ -85,16 +131,21 @@ void playThrough(const carmen::GameData &data, const std::filesystem::path &save
     player.note(75700, "chronoskimmer.closed");
     player.note(79500, "chronoskimmer.opening");
     player.note(84500, "chronoskimmer.open");
-    player.press(86000, 'x'); // what it says of there being no cases yet
-    player.note(88000, "lift.again");
-    player.click(89000, 170, 100); // the way out
-    player.note(89500, "lift.leave");
-    player.press(90000, key::kEscape); // no
-    player.press(91000, key::kReturn);
-    player.press(91500, key::kLeft); // from No to Yes
-    player.press(91600, key::kLeft);
-    player.press(92000, key::kReturn);
-    player.leave(150000); // which it shouldn't come to
+    playCases(player);
+    // The lift has something moving all the time, so from here on it's by the clock again.
+    player.whenStill([&player](uint64_t now) {
+        player.click(now, 175, 131); // the Chief's last words
+        player.note(now + 25000, "lift.again");
+        player.click(now + 26000, 170, 100); // the way out
+        player.note(now + 26500, "lift.leave");
+        player.press(now + 27000, key::kEscape); // no
+        player.press(now + 28000, key::kReturn);
+        player.press(now + 28500, key::kLeft); // from No to Yes
+        player.press(now + 28600, key::kLeft);
+        player.press(now + 29000, key::kReturn);
+    });
+    constexpr uint64_t kLongest = 3600000; // which it shouldn't come to
+    player.leave(kLongest);
     carmen::Sounds sounds(player, data, {});
     for (const uint64_t millis : {3000, 8000, 34000, 37000, 44500, 45700, 46500, 50400, 50800, 51400, 51900, 52500,
                                   53200, 55000, 77500, 79500, 82500})
@@ -111,6 +162,8 @@ void playThrough(const carmen::GameData &data, const std::filesystem::path &save
     CHECK(readFile(saves / carmen::kRosterFile, roster));
     hash.bytes(roster);
     rec.add("roster", hash.hex());
+    carmen::Agency later(saves);
+    CHECK(!later.open() && later.agents().size() == 1 && later.agents()[0].cases == 1);
     rec.add("left", std::to_string(player.getMillis() / 100) + " tenths of a second");
 }
 

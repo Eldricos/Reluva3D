@@ -64,9 +64,11 @@ void Canvas::letter(int x, int y, const Font::Character &letter, uint8_t color) 
          [&](int column, int row) { return letter.pixel(column, row) ? int(color) : -1; });
 }
 
-void Canvas::copy(const Canvas &from, const Rect &area) {
-    plot(0, 0, kScreenWidth, kScreenHeight,
-         [&](int column, int row) { return area.contains(column, row) ? int(from.at(column, row)) : -1; });
+void Canvas::copy(const Canvas &from, const Rect &area, Point by) {
+    Rect part = area;
+    part.clip(kWholeScreen);
+    plot(part.left + by.x, part.top + by.y, part.width(), part.height(),
+         [&](int column, int row) { return int(from.at(part.left + column, part.top + row)); });
 }
 
 } // namespace reluva::carmen

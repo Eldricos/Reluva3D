@@ -34,8 +34,8 @@ Worked out in phase 1, each on its page:
 
 ### How a game goes
 
-Seen in the original, from a new agent to the first clues; what comes
-after is from the program's texts and code.
+Seen in the original, from a new agent to the end of a case; the
+promotions are from the program's texts and code.
 
 1. The title over a moving starfield, with credits, then Acme's building
    at night, and the lift: a lobby, a basement and floors 2 to 5
@@ -106,14 +106,14 @@ Each phase ends with something that runs, is tested and is committed.
    [Chronoskimmer](systems/chronoskimmer.md) opens.
    *Gate:* a new agent signs in, is still there after a restart, and gets
    the Chronoskimmer.
-7. **A case** (next). How the thief, the treasure, the trail and the hours are
-   chosen; the alert; travel and its chart; witnesses, informants and the
-   scanner; clues, and wrong places; the clock; the evidence computer,
-   dossiers and warrants; the Capture Robot. The rules traced in segments
-   0166, 0444 and 0560 and written in `systems/` first. *Gate:* a case
-   won, and one lost for each reason there is, by a scripted test and by
-   hand.
-8. **A career.** Ranks and how many cases each takes, promotion letters,
+7. **A case** (done). [Its rules](systems/case.md): how the thief, the
+   treasure, the trail and the hours are chosen, clues, and wrong places.
+   [The Chronoskimmer](systems/chronoskimmer.md): the alert; travel and its
+   chart; witnesses, informants and the scanner; the clock; the evidence
+   computer, dossiers and warrants; the Capture Robot.
+   *Gate:* a case won, and one lost for each reason there is, by a
+   [scripted test](TESTING.md#the-game-files-test) and by hand.
+8. **A career** (next). Ranks and how many cases each takes, promotion letters,
    the encyclopedia question, time off, the last case and its ending, the
    Hall of Fame; saving a case and going on with it. *Gate:* an agent
    taken from the first rank to the last.
@@ -146,9 +146,8 @@ and Covox sound; and other releases, as copies are found.
 - **Only one release has been seen.** The program's texts are at offsets
   that hold for this one only. Each other version needs its copy and its
   own offsets, and isn't recognised until then.
-- **The case rules are the heart of the game,** and only partly read.
-  They're about 21 KB of plain compiled C, so the risk is a detail
-  missed. The developers' [shortcuts](REVERSE_ENGINEERING.md#the-developers-shortcuts)
+- **The higher ranks haven't been seen.** What differs there is from the
+  code. The developers' [shortcuts](REVERSE_ENGINEERING.md#the-developers-shortcuts)
   make the original quicker to compare with: they show each clue's country
   and era, and start an agent near a promotion.
 - **Timing.** The original has been seen only in DOSBox, whose speed is a

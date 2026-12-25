@@ -15,7 +15,6 @@ constexpr uint8_t kShadow = 8;
 constexpr uint8_t kRed = 12;
 constexpr uint8_t kWhite = 15;
 
-constexpr int kMargin = 4;
 constexpr int kShadowDown = 3;
 constexpr int kShadowRight = 4;
 
@@ -23,21 +22,19 @@ constexpr uint8_t kButtonShape = 0x86; // the button itself is a character of th
 
 } // namespace
 
-// By 0857:0eea and 0857:100d, with the style at DS:42de.
-Window::Window(Canvas &canvas, const Rect &inside)
-    : _canvas(canvas), _under(canvas),
-      _outside(inside.left - kMargin, inside.top - kMargin, inside.right + kMargin + kShadowRight,
-               inside.bottom + kMargin + kShadowDown) {
-    const Rect &out = _outside;
-    canvas.fill({out.left, out.top, out.right - kShadowRight, out.bottom - kShadowDown}, kBlack);
-    canvas.fill({out.right - kShadowRight, inside.top, out.right, out.bottom}, kShadow);
-    canvas.fill({inside.left, out.bottom - kShadowDown, out.right, out.bottom}, kShadow);
+// By 0857:0eea and 0857:100d, with styles as those at DS:42de.
+Window::Window(Canvas &canvas, const Rect &inside, const WindowFrame &frame)
+    : _canvas(canvas), _under(canvas), _outside(inside.left - frame.side, inside.top - frame.side,
+                                                inside.right + frame.side + (frame.shadow ? kShadowRight : 0),
+                                                inside.bottom + frame.foot + (frame.shadow ? kShadowDown : 0)) {
+    const Rect around{inside.left - frame.side, inside.top - frame.side, inside.right + frame.side,
+                      inside.bottom + frame.foot};
+    canvas.fill(around, kBlack);
+    canvas.fill({around.right, inside.top, _outside.right, _outside.bottom}, kShadow);
+    canvas.fill({inside.left, around.bottom, _outside.right, _outside.bottom}, kShadow);
     // A white band, a pixel in from the edge.
-    const Rect band = grown(inside, kMargin - 1, kMargin - 1);
-    canvas.fill({band.left, band.top, inside.left, band.bottom}, kWhite);
-    canvas.fill({inside.right, band.top, band.right, band.bottom}, kWhite);
-    canvas.fill({inside.left, band.top, inside.right, inside.top}, kWhite);
-    canvas.fill({inside.left, inside.bottom, inside.right, band.bottom}, kWhite);
+    canvas.fill(grown(around, -1, -1), kWhite);
+    canvas.fill(inside, kBlack);
 }
 
 // By 0857:3440.

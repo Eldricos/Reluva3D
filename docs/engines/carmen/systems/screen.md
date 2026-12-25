@@ -155,9 +155,9 @@ the title.
   as the PC's keyboard does by itself.
 - **While a name is typed** the keys only type, whatever they're bound to
   otherwise. A controller can choose and go back, but has no letters.
-- **Not done yet:** the animations' steps for functions of the program and
-  for other ways of combining pixels. No animation so far looks different
-  without them.
+- **Left out:** the animations' steps for functions of the program, which
+  none has, and for other ways of combining pixels. The animations that have
+  the second look the same without it.
 
 `reluva-tool carmen play` plays the game without a window, with keys and
 clicks at the times given, or each once the screen has been still for 8

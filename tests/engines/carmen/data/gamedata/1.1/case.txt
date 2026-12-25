@@ -1,0 +1,24 @@
+run: 88b50e07e2b0cb77 | 4296 screens, 1775.2 seconds, checksum 35de2fdc9f40527a
+hours.png: 4f703064489e771f
+scene.png: 48a49301f4528ca6
+evidence.png: d737e4e9f5a7955a
+chart.png: 66d5ea69e7fdeb8f
+warned.png: 9aaaf8107c026aae
+caught.png: 27f9690188cc0e56
+solved.png: 54a5bb43670eaee9
+returned.png: b8022ed3265dc853
+prison.png: 4313c85c0ae798a5
+record.png: ad5753341a10083d
+next.png: 16637795a4a6b455
+captured.png: 3cdbb2650b41d5e9
+unnamed.png: 192836d68ce62874
+careful.png: d20a6143fb595a32
+trailed.png: 7f2e52d9c5e68c2b
+wrong.png: 14840018d9d42ec1
+escaped.png: db7286e553ab5527
+late.png: c1eddb55c640a8e7
+unsolved.png: c0ae78bfe33b83a9
+study.png: 4c94d5969f8cf3b8
+goodbye.png: 4c86dce7f194a048
+lift.png: 7c5fb757696af06c
+DETECTIV.DAT: cf6beb23486d91a9

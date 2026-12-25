@@ -78,7 +78,7 @@ elseif(STEP STREQUAL "play")
 elseif(STEP STREQUAL "building")
     # Acme's rooms, with nobody on the roster at first: the records, the Hall
     # of Fame, a desk with no agents, and Personnel, where one is hired and
-    # goes on to open the Chronoskimmer. Started again with the same saves
+    # goes on to open the Chronoskimmer, which checks itself. Started again with the same saves
     # folder, they're in the records; their name isn't taken a second time,
     # and another agent's is. Then the Lab, the Lounge and that one's desk.
     set(dir "${OUTPUT}/${STEP}")
@@ -93,7 +93,7 @@ elseif(STEP STREQUAL "building")
         64880:shot=assignments 64900:key=return "66200:type=newton ada" 67500:shot=form 67520:key=return
         68820:shot=hired 68840:key=return 70140:shot=checkin 70160:key=return
         72160:shot=greeting 72180:key=return 73480:shot=given 73500:key=return
-        75600:shot=closed 78320:shot=opening 84340:shot=opened 90360:shot=lobby)
+        75600:shot=closed 78320:shot=opening 84340:shot=opened 90360:shot=checking)
     record_run(second "checksum" ${play}
         21000:click=255,175 31300:click=145,130 32600:shot=roster 32620:key=esc
         34920:click=255,151 45220:click=146,95 46520:key=return 47820:key=return
@@ -106,7 +106,54 @@ elseif(STEP STREQUAL "building")
         70000:click=255,115 80300:click=212,71 81600:key=return 82900:key=return 84200:key=return
         85500:shot=duty 85520:click=160,53 86820:shot=sleuth)
     foreach(shot records fame nobody welcome assignments form hired checkin greeting given closed opening opened
-                 lobby roster known lab lab_says lounge lounge_says duty sleuth)
+                 checking roster known lab lab_says lounge lounge_says duty sleuth)
+        record_file(${shot}.png "${dir}/${shot}.png")
+    endforeach()
+    record_file(DETECTIV.DAT "${dir}/saves/DETECTIV.DAT")
+elseif(STEP STREQUAL "case")
+    # A new agent's first four cases: one won, one with the thief found but
+    # nobody named in a warrant, one with somebody else named, and one with
+    # all the hours spent on trips. The numbers are the small buttons beside
+    # the Chronoskimmer's panel, from the bottom one, and the letters its
+    # large ones; each word between them is the name of a picture taken then.
+    set(dir "${OUTPUT}/${STEP}")
+    file(REMOVE_RECURSE "${dir}")
+    file(MAKE_DIRECTORY "${dir}")
+    set(script
+        000 hours 0 scene D1 11 22 3333 4 5555 evidence 0 T chart 3 T2 T2 S1 warned 0 S2 caught
+        00 solved 0 returned 0 prison 0 record 0 next 5
+        0000 T3 T1 T4 S10 S2 00 captured 0 unnamed 0 careful 0 5
+        0000 D1 11 2 33 44 5 0 T3 T1 T4 S10 S3 00 trailed 0 wrong 0 escaped 0 5
+        0000 T1 T1 T1 T1 T1 T1 T1 T1 T1 T1 T1 late 0 unsolved 0 0 study 0 goodbye)
+    set(button_0 175,131)
+    set(button_1 175,40)
+    set(button_2 175,56)
+    set(button_3 175,72)
+    set(button_4 175,88)
+    set(button_5 175,104)
+    set(button_T 176,179)
+    set(button_S 214,179)
+    set(button_D 252,179)
+    set(steps "")
+    set(shots "")
+    foreach(word IN LISTS script)
+        if(word MATCHES "^[0-5TSDA]+$")
+            string(REGEX MATCHALL "." buttons "${word}")
+            foreach(button IN LISTS buttons)
+                list(APPEND steps "still:click=${button_${button}}")
+            endforeach()
+        else()
+            list(APPEND steps "still:shot=${word}")
+            list(APPEND shots "${word}")
+        endif()
+    endforeach()
+    # The lift comes some time after the last of the Chief's words, and is never still.
+    record_run(run "checksum" carmen play "${game_dir}" "${dir}" 7 "saves=${dir}/saves" year=1995
+        2000:key=return 12000:click=252,120 21000:click=255,151 31300:click=146,95
+        32620:key=return 33900:key=return "35200:type=newton ada" 36500:key=return
+        37800:key=return 39100:key=return 41100:key=return 42400:key=return
+        ${steps} still+40000:shot=lift still+41000:leave still:click=${button_0})
+    foreach(shot IN LISTS shots ITEMS lift)
         record_file(${shot}.png "${dir}/${shot}.png")
     endforeach()
     record_file(DETECTIV.DAT "${dir}/saves/DETECTIV.DAT")

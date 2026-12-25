@@ -1,6 +1,6 @@
-first: ad74be74c2ba35f2 | 444 screens, 91.4 seconds, checksum e2318152d4f08046
-second: 23b15fbb2f69485f | 283 screens, 64.2 seconds, checksum 21421b753bf441aa
-third: acfabe538f4ed462 | 262 screens, 87.8 seconds, checksum 85883f4000b8c973
+first: bccdd640b755f510 | 417 screens, 91.4 seconds, checksum 77f0fed1b8d8a71a
+second: 32c921e6f4850b68 | 283 screens, 64.2 seconds, checksum a47ede097d4c9d07
+third: 5dff74e51a71f860 | 262 screens, 87.8 seconds, checksum 42d72636a3b41f0b
 records.png: 9900238adb6c64c4
 fame.png: bea1949f879b3c86
 nobody.png: c283998f546e67e6
@@ -13,14 +13,14 @@ greeting.png: 568f66c9baca82e9
 given.png: 9be102f5fcdfa301
 closed.png: 3a00616b2e3fbb91
 opening.png: c18e7a02cbb44008
-opened.png: 94eafb88c976a629
-lobby.png: cf7fc457d306ee4b
+opened.png: e392ceda6d2bca21
+checking.png: 20cf3effe0f2100f
 roster.png: 6c87efbb8a7e610e
 known.png: 08ccdd29e7b73449
 lab.png: b384853f1edd7aca
 lab_says.png: d92600596760d964
 lounge.png: e29086b93eefc91e
-lounge_says.png: 795c4822bb88a29d
+lounge_says.png: c55223ab432a424b
 duty.png: 8ea22023db043e78
 sleuth.png: 9e2542ca3fc8991a
 DETECTIV.DAT: 184594e201ae33d7

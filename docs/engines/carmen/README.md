@@ -9,7 +9,7 @@ way. Engine id `carmen`, in `src/engines/carmen/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| Where in Time is Carmen Sandiego | `carmentime` | Brøderbund, 1989 | DOS | "IBM Version 1.1", English, copyright 1989 and 1990 | Its title, credits and Acme's building run, with their sounds, and agents are hired and kept; its cases aren't there yet, so it can't be played |
+| Where in Time is Carmen Sandiego | `carmentime` | Brøderbund, 1989 | DOS | "IBM Version 1.1", English, copyright 1989 and 1990 | Cases can be played from the first alert to the arrest or the failure, and count for the agent. There are no promotions yet, and a case can't be saved |
 
 ## Where it stands
 
@@ -22,8 +22,10 @@ through Acme's building at night, to the [lift](systems/lift.md), which
 rides to every floor, and into the [rooms](systems/building.md) behind its
 doors. An agent signs Personnel's form, or signs in at their floor's desk,
 is kept on the roster from one time to the next, and gets a
-[Chronoskimmer](systems/chronoskimmer.md). There it ends for now: it opens,
-and says there are no cases yet. Every screen compared so far is the
+[Chronoskimmer](systems/chronoskimmer.md). On it they play
+[cases](systems/case.md), as many as they like, won or lost. What's missing
+is a career: promotions, the last case with the Hall of Fame, and saving a
+case. Every screen compared so far is the
 original's to the pixel, and its [sounds and tunes](systems/sound.md) are
 the original's, as a Sound Blaster, an AdLib or the PC's speaker plays
 them. What comes next is in [PLAN.md](PLAN.md).
@@ -116,7 +118,7 @@ played, as the game gives it one of four speeds
 | [systems/title.md](systems/title.md) | The title, the credits and the building |
 | [systems/lift.md](systems/lift.md) | The hall and the lift |
 | [systems/building.md](systems/building.md) | The rooms: Personnel, the desks, the roster, the Lab, the Lounge and the Hall of Fame |
-| [systems/chronoskimmer.md](systems/chronoskimmer.md) | The Chronoskimmer, as it opens |
+| [systems/chronoskimmer.md](systems/chronoskimmer.md) | The Chronoskimmer: how it opens, its menus, trips, and the end of a case |
 | [systems/case.md](systems/case.md) | A case's rules: the joins between the places, the trail, clues, evidence, hours |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
@@ -132,7 +134,7 @@ played, as the game gives it one of four speeds
 | `game_data.cpp` | The game's files opened together: what each resource is, and the colours of each picture |
 | `formats/` | Readers: the program and what's in it (the font, the pointer, texts, animations), the resource files, pictures and palettes, texts, places, sounds; and the agents' files, which it writes too |
 | `audio/` | The sounds and tunes as each device plays them, and AdLib's driver |
-| `game/` | The game as it's played: the screen and its time, the title, the lift, the rooms, the agents and their roster, the Chronoskimmer, animations, chance |
+| `game/` | The game as it's played: the screen and its time, the title, the lift, the rooms, the agents and their roster, the Chronoskimmer and its parts, a case's rules, animations, chance |
 | `render/` | Drawing: pictures and text on a canvas |
 | `ui/` | The controls, the windows and the speech bubbles |
 | `pages/` | The data viewer's pages |
@@ -152,5 +154,9 @@ played, as the game gives it one of four speeds
   ([formats/places.md](formats/places.md)).
 - **Agent:** a player on the roster, with a rank and a saved case
   ([formats/saves.md](formats/saves.md)).
+- **Join:** a way from one place to another
+  ([systems/case.md](systems/case.md#which-places-are-joined)).
+- **Henchman, accomplice:** who turns up where the thief has just been, and
+  who gives a warning where the thief is.
 - **Bank:** 16 of VGA's 256 colours, given to one set of pictures
   ([formats/pictures.md](formats/pictures.md#behaviour)).

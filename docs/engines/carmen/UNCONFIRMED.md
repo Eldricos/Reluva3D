@@ -1,33 +1,32 @@
 # Carmen Sandiego: unconfirmed items
 
-What hasn't been checked against the running original. Of these, Reluva's
-code has the rooms' sounds, the sounds that repeat, the tunes' loudness, the
-bubbles' tails and the arrow keys' ways; the rest are facts it will rest
-on.
+What hasn't been checked against the running original. Reluva's code rests
+on all of these but the saved case, the promotions, and Covox's and Tandy's
+instruments.
 
 ## Read from the code, not seen running
 
-- **The colours of the suspects and the objects:** which palette each is
-  drawn in. They look right in the data viewer; photographs of
-  their screens would settle it.
 - **A speech bubble's tail at its side**
   ([systems/screen.md](systems/screen.md#speech-bubbles)). A photograph of
   one would settle it.
 - **Where the arrow keys lead** from each of the lift's buttons
   ([systems/lift.md](systems/lift.md#the-floors)). Pressing each in the
   original would settle it; only a few were.
-- **An animation's two steps** for a function of the program and for
-  combining pixels ([formats/program.md](formats/program.md#animations)).
-  The first comes up with the part of the game that uses it; the second,
-  in the Lounge, made no difference there.
+- **An animation's step** for a function of the program
+  ([formats/program.md](formats/program.md#animations)). No script seen so
+  far has it.
 - **The PC speaker's eight sounds that repeat:** that they go on from their
   first note ([systems/sound.md](systems/sound.md#on-the-pc-speaker)). The
   Lounge's drink and the Chronoskimmer's lid are two; a recording of either
   would settle it.
 - **The sounds of the Lab, the Lounge, the Hall of Fame and the
   Chronoskimmer,** when each plays, and the four rates of the one that has
-  none ([systems/sound.md](systems/sound.md#what-plays-when)). Recordings
-  of each would settle them.
+  none ([systems/sound.md](systems/sound.md#what-plays-when)). So are those
+  of a case. Recordings of each would settle them.
+- **Cases at the higher ranks:** their hours, how many clues there are to
+  draw from, the leader's last case, and the commendation for every tenth
+  case at the highest ([systems/case.md](systems/case.md)). Ranks 0 and 1
+  were played. An agent of each rank in a made-up roster would settle them.
 - **The agent who's signed in** can't be struck off the roster
   ([systems/building.md](systems/building.md#the-rosters-window)), and one
   hired to a higher floor by the developers' shortcut is sent away if floor
@@ -43,19 +42,14 @@ on.
 
 ## Seen running, not traced in the code
 
-- **What things cost:** the first trip of a case took three hours, a
-  search one and a computation one, out of 33.
 - **The year at Acme** is the computer's own. That it's 1990 for an earlier
   one is only from the code.
 
 ## Inferred
 
-- **Travel follows the places' joins** ([formats/places.md](formats/places.md)).
 - **The shapes** of one bit a pixel are drawn in a colour the game chooses
   ([formats/pictures.md](formats/pictures.md#a-picture)). Seen for the
   title's and the Chronoskimmer's.
-- **The 100 random numbers drawn before the title's stars** are for the
-  joins between the places ([systems/title.md](systems/title.md#in-reluva)).
 
 ## Guessed
 
@@ -68,6 +62,12 @@ on.
 - **Banks of colours:** the colours of the title, the hall and the lift, by
   photographs that keep the original's own colour numbers
   ([formats/pictures.md](formats/pictures.md#behaviour)).
+- **The rules of a case:** its hours, what things cost, the joins between the
+  places and the trail, by the original's memory after each press of nine
+  runs ([systems/case.md](systems/case.md#sources-and-checks)).
+- **The colours of the suspects and the objects,** and of all else in a
+  case, by photographs
+  ([systems/chronoskimmer.md](systems/chronoskimmer.md#sources-and-checks)).
 - **The colours of Acme's staff,** by photographs of all five
   ([systems/building.md](systems/building.md#sources-and-checks)).
 - **The roster and the Hall of Fame,** by made-up ones the original read and

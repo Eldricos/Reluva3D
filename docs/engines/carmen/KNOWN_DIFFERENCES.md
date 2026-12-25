@@ -32,11 +32,11 @@ None yet.
 
 ## Not yet as the original
 
-- **The cases** aren't there: the Chronoskimmer opens, says so, and the
-  agent is back at Acme.
-- **The stars and the sparkles** of the title are as random as the
-  original's, but not the same from the same seed
-  ([systems/title.md](systems/title.md#in-reluva)).
+- **Promotions** aren't there: an agent's cases are counted, but their rank
+  stays, and there's no question, letter or last case.
+- **A case can't be saved:** Abort's button for it says that it couldn't be.
+  Leaving the game gives the case up
+  ([systems/chronoskimmer.md](systems/chronoskimmer.md#in-reluva)).
 
 ## Additions outside the game
 
