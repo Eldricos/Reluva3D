@@ -37,8 +37,7 @@ A rank ends once this many cases have been solved in all
 - **Rank 5** ends with the leader: an agent of that rank with 49 cases
   always gets them ([case.md](case.md#the-start)), and can by chance before
   that, which ends it as well *(from the code)*. If the leader
-  gets away, the 50th case solved has the test, like any other rank's
-  *(from the code)*.
+  gets away, the 50th case solved has the test, like any other rank's.
 - **The first letter** is one of its own. All the others are the same but
   for the rank's name.
 - **Ranks 1, 3 and 5** come with a desk on another floor, and two more
@@ -58,8 +57,8 @@ By 0166:185a:
    [text 9020](../formats/text.md#where-the-texts-are), whatever its
    capitals and with spaces around it. A wrong one has a beep, and the line
    is empty again.
-5. After five wrong ones there's an alarm and the program ends *(from the
-   code)*. Nothing has been written, so the case doesn't count.
+5. After five wrong ones there's an alarm, with all four lamps lit, and the
+   program ends. Nothing has been written, so the case doesn't count.
 
 ## In Reluva
 
@@ -85,6 +84,11 @@ By 0166:185a:
   pixel, with the answer turned off. Of the other 60, 32 were taken while
   the original read the robot's pictures from its disk, with the panel empty
   already, and 28 while it was drawing.
+- The rarer ends were done the same way in two more runs: five wrong
+  answers, and a 50th case with a thief who isn't the leader. No hours,
+  places or random numbers differ, and 423 of 446 photographs are equal, up
+  to the lit lamps of the alarm; the rest are of the same two kinds. The
+  original's roster was as before the five answers.
 - The Hall of Fame both wrote is the same, byte for byte, and so is the
   roster but for what's past its last agent
   ([saves.md](../formats/saves.md#in-reluva)).

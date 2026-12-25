@@ -27,9 +27,6 @@ on all of these but Covox's and Tandy's instruments.
   ([systems/case.md](systems/case.md#the-start)). A case was won at every
   rank, but as soon as it began, and the leader's was set in memory. An agent
   of each rank in a made-up roster would settle them.
-- **The rarer ends of a career:** a 50th case solved without the leader, and
-  the alarm after five wrong answers to the test
-  ([systems/career.md](systems/career.md)). Playing each would settle it.
 - **The agent who's signed in** can't be struck off the roster
   ([systems/building.md](systems/building.md#the-rosters-window)), and one
   hired to a higher floor by the developers' shortcut is sent away if floor
@@ -58,6 +55,9 @@ on all of these but Covox's and Tandy's instruments.
 
 - **The ranks,** when each comes and what's said, and the hours of its cases,
   by a run of the original with a case won at each
+  ([systems/career.md](systems/career.md#sources-and-checks)).
+- **The rarer ends of a career:** a 50th case solved without the leader, and
+  five wrong answers to the test, by a run of the original with each
   ([systems/career.md](systems/career.md#sources-and-checks)).
 - **A saved case,** by one the original wrote, and went on with
   ([formats/saves.md](formats/saves.md#sources-and-checks)).
