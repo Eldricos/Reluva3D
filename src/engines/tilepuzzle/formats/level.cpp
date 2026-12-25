@@ -14,6 +14,7 @@ namespace {
 constexpr std::string_view kFirstLine = "tilepuzzle level 2";
 // Without colours or signs' messages: one switch worked every gate.
 constexpr std::string_view kOldFirstLine = "tilepuzzle level 1";
+constexpr std::string_view kPieceFirstLine = "tilepuzzle piece 1";
 constexpr std::string_view kDirectionWords[] = {"up", "right", "down", "left"};
 constexpr size_t kSolutionLine = 100; // characters, so that a diff stays readable
 
@@ -178,11 +179,16 @@ std::string medalText(const MedalMoves &medals) {
     return std::to_string(medals.gold) + " " + std::to_string(medals.silver) + " " + std::to_string(medals.bronze);
 }
 
-Error parseLevel(std::string_view text, Level &out) {
-    LineReader in(text);
-    if (!in.next() || (in.line() != kFirstLine && in.line() != kOldFirstLine))
-        return in.fail("a level file starts with \"" + std::string(kFirstLine) + "\"");
+namespace {
 
+// Whether a line of that name is about a level's cells, and so in a piece's file as well.
+bool isOfCells(std::string_view key) {
+    return key == "size" || key == "ground" || key == "colors" || key == "things";
+}
+
+// A level's file or a piece's, after its first line.
+Error parseLines(LineReader &in, bool piece, Level &out) {
+    const int smallest = piece ? 1 : kMinLevelSize;
     Level level;
     bool sized = false;
     bool ground = false;
@@ -215,6 +221,8 @@ Error parseLevel(std::string_view text, Level &out) {
                 continue;
             if (Error err = words[0] == "sign" ? readSign(in, words, level) : readCreature(in, words, level))
                 return err;
+        } else if (piece && !isOfCells(key)) {
+            return in.fail("a piece has no \"" + std::string(key) + ":\"");
         } else if (key == "title") {
             level.title = value;
         } else if (key == "hint") {
@@ -235,8 +243,8 @@ Error parseLevel(std::string_view text, Level &out) {
             int w = 0;
             int h = 0;
             if (words.size() != 2 || !parseNumber(words[0], w) || !parseNumber(words[1], h) ||
-                std::min(w, h) < kMinLevelSize || std::max(w, h) > kMaxLevelSize)
-                return in.fail("\"size:\" is a width and a height, each " + std::to_string(kMinLevelSize) + " to " +
+                std::min(w, h) < smallest || std::max(w, h) > kMaxLevelSize)
+                return in.fail("\"size:\" is a width and a height, each " + std::to_string(smallest) + " to " +
                                std::to_string(kMaxLevelSize));
             if (sized)
                 return in.fail("\"size:\" is given twice");
@@ -284,20 +292,25 @@ Error parseLevel(std::string_view text, Level &out) {
         }
     }
     if (!ground || !things)
-        return in.fail(std::string("the level has no \"") + (ground ? "things" : "ground") + ":\" grid");
+        return in.fail(std::string("there's no \"") + (ground ? "things" : "ground") + ":\" grid");
     out = std::move(level);
     return Error::success();
 }
 
-std::string writeLevel(const Level &level) {
-    std::string out(kFirstLine);
-    out += "\ntitle: " + level.title;
-    out += "\nhint: " + level.hint;
-    out += "\ngems: " + (level.gemsNeeded < 0 ? std::string("all") : std::to_string(level.gemsNeeded));
-    out += "\ntime: " + std::to_string(level.timeLimit);
-    if (level.medals.gold > 0)
-        out += "\nmedals: " + medalText(level.medals);
-    out += "\nsize: " + std::to_string(level.width()) + " " + std::to_string(level.height());
+} // namespace
+
+Error parseLevel(std::string_view text, Level &out) {
+    LineReader in(text);
+    if (!in.next() || (in.line() != kFirstLine && in.line() != kOldFirstLine))
+        return in.fail("a level file starts with \"" + std::string(kFirstLine) + "\"");
+    return parseLines(in, false, out);
+}
+
+namespace {
+
+// The lines of a level's size, its grids, creatures and signs.
+std::string writeCells(const Level &level) {
+    std::string out = "size: " + std::to_string(level.width()) + " " + std::to_string(level.height());
     out += "\nground:\n";
     std::string colors;
     std::string things;
@@ -325,10 +338,34 @@ std::string writeLevel(const Level &level) {
     }
     if (linked)
         out += "colors:\n" + colors;
-    out += "things:\n" + things + creatures + signs;
+    return out + "things:\n" + things + creatures + signs;
+}
+
+} // namespace
+
+std::string writeLevel(const Level &level) {
+    std::string out(kFirstLine);
+    out += "\ntitle: " + level.title;
+    out += "\nhint: " + level.hint;
+    out += "\ngems: " + (level.gemsNeeded < 0 ? std::string("all") : std::to_string(level.gemsNeeded));
+    out += "\ntime: " + std::to_string(level.timeLimit);
+    if (level.medals.gold > 0)
+        out += "\nmedals: " + medalText(level.medals);
+    out += "\n" + writeCells(level);
     for (size_t at = 0; at < level.solution.size(); at += kSolutionLine)
         out += "solution: " + level.solution.substr(at, kSolutionLine) + "\n";
     return out;
+}
+
+Error parsePiece(std::string_view text, Level &out) {
+    LineReader in(text);
+    if (!in.next() || in.line() != kPieceFirstLine)
+        return in.fail("a piece's file starts with \"" + std::string(kPieceFirstLine) + "\"");
+    return parseLines(in, true, out);
+}
+
+std::string writePiece(const Level &piece) {
+    return std::string(kPieceFirstLine) + "\n" + writeCells(piece);
 }
 
 } // namespace reluva::tilepuzzle

@@ -6,6 +6,7 @@
 #include "engines/tilepuzzle/formats/level.h"
 #include "graphics/draw.h"
 
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -20,13 +21,6 @@ struct Brush {
     int linkColor = 0; // of linked ground
     /** Equal when they paint the same. */
     bool operator==(const Brush &) const = default;
-};
-
-/** A piece of a level, to be put down again elsewhere. */
-struct Clip {
-    int width = 0;
-    int height = 0;
-    Level cells{kMinLevelSize, kMinLevelSize}; // of the clip's size at least: a level has a smallest one
 };
 
 /**
@@ -74,10 +68,10 @@ public:
     void turn(int x, int y);
     /** Writes a sign's own message. */
     void setMessage(int x, int y, const std::string &message);
-    /** The cells of a rectangle, and putting them down with the top left at a cell. */
+    /** The cells of a rectangle, if any are inside; and putting such a piece down with its top left at a cell. */
     ///@{
-    Clip copy(Point from, Point to) const;
-    void paste(int x, int y, const Clip &clip);
+    std::optional<Level> copy(Point from, Point to) const;
+    void paste(int x, int y, const Level &piece);
     ///@}
     /** Makes it another size, cells added or cut off at the right and the bottom. */
     void resize(int width, int height);

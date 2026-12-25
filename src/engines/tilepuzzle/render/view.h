@@ -38,5 +38,7 @@ void drawMap(Surface &out, const Art &art, const World &world, const Rect &area,
 uint8_t mapColor(Ground ground, ThingKind thing);
 /** A level as it's designed. */
 void drawLevel(Surface &out, const Art &art, const Level &level, const View &view);
+/** A piece of a level, as large as it fits, as drawMap has it. */
+void drawPiece(Surface &out, const Art &art, const Level &piece, const Rect &area);
 
 } // namespace reluva::tilepuzzle

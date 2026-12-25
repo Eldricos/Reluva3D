@@ -14,6 +14,8 @@ reluva_add_engine(tilepuzzle
         editor/game_screen.cpp
         editor/editor_screen.cpp
         editor/level_edit.cpp
+        editor/pieces.cpp
+        editor/pieces_screen.cpp
         editor/story_edit.cpp
         editor/story_editor.cpp
         editor/solution_screen.cpp

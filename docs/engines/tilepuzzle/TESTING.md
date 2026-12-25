@@ -15,7 +15,7 @@
 | `tilepuzzle.unit.chapters` | A game's chapters: their file, when each opens, where a player goes next, and the editor's list of the game |
 | `tilepuzzle.unit.stories` | Stories: their files and pictures, what a game does without one, how the text is broken into rows, and writing one |
 | `tilepuzzle.unit.screens` | Single screens: leaving a level and coming back, the map, which row the lists start on, pages passed over, and what the editor's list, forms and questions do to a game |
-| `tilepuzzle.unit.editing` | The editor's changes to a level, undoing them, and what it finds wrong with one |
+| `tilepuzzle.unit.editing` | The editor's changes to a level, undoing them, pieces turned, mirrored, kept and read back, and what it finds wrong with a level |
 | `tilepuzzle.unit.solutions` | Recorded solutions, going back a move at a time, replays, where a change breaks a solution, medals, the solver, and that every level of the starter game can be beaten, every chapter opened, and its tunes, stories and pictures read |
 
 ### The basic engine test
@@ -77,3 +77,4 @@ None: there are no original files. The starter game is checked by
 | 25 December 2026 | The starter game, a new game | Linux, on a virtual display | *Create Game...* in the launcher, starting the new game and opening its editor; and, in pictures taken by a script, the list of problems, watching a solution and one that breaks, and F8's three endings |
 | 25 December 2026 | The starter game | Linux, on a virtual display, without sound | From the launcher: the chapters, the story before *First Steps* and into the level; in the editor, the list of the whole game, and a story changed, seen told and saved. In pictures taken by a script, the card as a chapter opens |
 | 25 December 2026 | The starter game | Linux, without a display | The map at each of its sizes, a level left and gone on with, and the symbols in the game and the editor, in pictures taken by a script |
+| 25 December 2026 | A new game | Linux, without a display | Pieces kept, turned, mirrored and put into another level, in pictures taken by a script |

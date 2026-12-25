@@ -24,7 +24,8 @@ its ground.
 | F | Fill an area |
 | I | Pick up the tile under the mouse |
 | C, V | Copy a piece of the level; paste it |
-| T | Turn the creature being painted |
+| T, X | Turn the piece being pasted; mirror it. T also turns the creature being painted |
+| P | The [pieces](#pieces) kept in the game |
 | 1 to 6 | The [link colour](rules.md#link-colours) to paint with, beside its [symbol](rules.md#symbols) |
 | G | Show the grid |
 | Ctrl+Z, Ctrl+Y | Undo, redo |
@@ -37,6 +38,35 @@ its ground.
 - A level has one player: painting another moves it.
 - A wall clears what was in its cell, and a thing put on a wall clears the
   wall.
+
+### Pieces
+
+A piece that's been copied (C) follows the mouse until it's put down, as often
+as wanted, in this level or another of the game. Until then:
+
+- T turns it clockwise, and X mirrors it, left to right.
+- 1 to 6 give it another [link colour](rules.md#link-colours), so that a room put
+  down twice doesn't work the first one's gates. A piece with several colours
+  keeps them apart: the first one becomes the colour picked, and the others move
+  on by as many.
+- Rollers, one-way doors and creatures turn with it. A snake only looks left or
+  right, so it turns round with half a turn. Mirrored, a spider becomes a
+  scorpion and the other way round, since each keeps to the wall on one side.
+- Teleporters lead to the next of their colour, line by line, so turning three
+  or more of one colour can change which leads where.
+
+P lists the pieces kept in the game's folder, and shows the one picked:
+
+| Key | What it does |
+|---|---|
+| Enter, or a double click | Take the piece, to put it down |
+| K | Keep the piece that's been copied, turned and coloured as it is now, under a name |
+| Del, or Backspace | Delete the piece, once it's been asked |
+| Escape | Back to the level |
+
+They're written and deleted at once, without Ctrl+S. Each is
+[a file](../formats/level.md#pieces) in `pieces/`; copy it into another game's
+folder to use it there.
 
 ### Getting around
 
@@ -185,7 +215,8 @@ ask first if something isn't saved.
 
 ## In Reluva
 
-`LevelEdit` holds a level with its undo steps, apart from the screen, and
+`LevelEdit` holds a level with its undo steps, apart from the screen;
+`src/engines/tilepuzzle/editor/pieces.h` turns, mirrors and keeps pieces;
 `src/engines/tilepuzzle/editor/game_list.h` has the changes to the whole game,
 and `StoryEdit` those to a story.
 `Solver` (`src/engines/tilepuzzle/game/solver.h`) is a search in steps, a few
@@ -201,7 +232,7 @@ same checks, and more for making games outside the editor, are in
 | Command | What it does |
 |---|---|
 | `reluva-tool tilepuzzle new <folder> [title]` | Makes a new game with one empty level |
-| `reluva-tool tilepuzzle check <game folder>` | Looks for mistakes in every level, plays its solution, looks for chapters that can't be opened, and reads the game's stories, pictures, tunes and sounds |
+| `reluva-tool tilepuzzle check <game folder>` | Looks for mistakes in every level, plays its solution, looks for chapters that can't be opened, and reads the game's pieces, stories, pictures, tunes and sounds |
 | `reluva-tool tilepuzzle solve <level file> [most positions] [--write]` | Searches for a solution, and keeps it with `--write`. For small levels: a large one has too many positions |
 | `reluva-tool tilepuzzle render <game folder> <output folder>` | Draws each level as a PNG |
 | `reluva-tool tilepuzzle tiles <out.png>` | Writes the engine's pictures, to start [a game's own](../formats/tiles.md) |
@@ -211,10 +242,10 @@ same checks, and more for making games outside the editor, are in
 
 - **Where the facts come from:** the editor is this engine's own.
 - **How it was checked:** `tilepuzzle.unit.editing` tries each change to a
-  level, `tilepuzzle.unit.chapters` those to the game's list, thousands of them,
+  level, and turns, mirrors and keeps pieces with every tile in them, `tilepuzzle.unit.chapters` those to the game's list, thousands of them,
   `tilepuzzle.unit.solutions` breaks a solution in each of those ways, and
   `tilepuzzle.engine` draws, solves, beats, watches, breaks and saves a level
-  by mouse and keys, makes a game's chapters, and writes stories, whose changes
+  by mouse and keys, makes a game's chapters, puts a piece of one level into another, and writes stories, whose changes
   `tilepuzzle.unit.stories` tries by themselves. `tilepuzzle.unit.screens` has
   the cases that lose work if they go wrong: stories read again, questions a key
   still held mustn't answer.

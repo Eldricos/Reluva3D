@@ -6,6 +6,8 @@
 #include "engines/tilepuzzle/editor/dialogs.h"
 #include "engines/tilepuzzle/editor/game_screen.h"
 #include "engines/tilepuzzle/editor/level_edit.h"
+#include "engines/tilepuzzle/editor/pieces.h"
+#include "engines/tilepuzzle/editor/pieces_screen.h"
 #include "engines/tilepuzzle/editor/solution_screen.h"
 #include "engines/tilepuzzle/editor/solver_screen.h"
 #include "engines/tilepuzzle/formats/text_file.h"
@@ -44,7 +46,8 @@ constexpr int kThingRows = (int(ThingKind::kCount) + kPaletteColumns - 1) / kPal
 constexpr int kColorsTop = kThingsTop + kThingRows * kCell + 4;
 constexpr int kToolsTop = kColorsTop + 19;
 constexpr int kToolColumns = 4;
-constexpr int kHelpTop = kToolsTop + 2 * 15 + 4;
+constexpr int kPiecesTop = kToolsTop + 2 * 15;
+constexpr int kHelpTop = kPiecesTop + 15 + 4;
 constexpr int kMiniTop = kMap.bottom - kMaxLevelSize - 2; // the small map's room: a pixel for each cell at most
 constexpr int kMostMiniScale = 4;
 constexpr int kListRow = 12; // of the problems' list, over the map
@@ -58,6 +61,8 @@ struct ToolInfo {
 constexpr ToolInfo kTools[] = {{"Draw", 'b'}, {"Line", 'l'}, {"Rect", 'r'}, {"Box", 'o'},
                                {"Fill", 'f'}, {"Pick", 'i'}, {"Copy", 'c'}, {"Paste", 'v'}};
 static_assert(std::size(kTools) == size_t(Tool::kCount));
+// Beside the tools, for what's pasted.
+constexpr ToolInfo kPieceButtons[] = {{"Pieces", 'p'}, {"Turn", 't'}, {"Mirror", 'x'}};
 
 constexpr const char *kButtons[] = {"F1 Help",  "F2 Setup", "F3 Game", "F4 Check", "F5 Play",
                                     "F7 Watch", "F8 Solve", "Undo",    "Redo",     "Save"};
@@ -77,6 +82,11 @@ Rect toolArea(int i) {
     const int x = kPanelLeft + 1 + i % kToolColumns * 35;
     const int y = kToolsTop + i / kToolColumns * 15;
     return {x, y, x + 34, y + 14};
+}
+
+Rect pieceButtonArea(int i) {
+    const int x = kPanelLeft + 1 + i * 47;
+    return {x, kPiecesTop, x + 45, kPiecesTop + 14};
 }
 
 Rect buttonArea(int i) {
@@ -310,7 +320,7 @@ private:
             for (int i = 0; i < int(std::size(kButtons)); ++i)
                 if (buttonArea(i).contains(_mouse))
                     return button(ctx, i);
-            pressPanel();
+            pressPanel(ctx);
         }
     }
 
@@ -345,7 +355,7 @@ private:
             if (_tool == Tool::kFill)
                 _edit.fill(c.x, c.y, _brush);
             else
-                _edit.paste(c.x, c.y, _clip);
+                _edit.paste(c.x, c.y, _placed);
             _edit.commit();
             return keep(ctx);
         }
@@ -358,7 +368,7 @@ private:
             _edit.paint(c.x, c.y, _brush);
     }
 
-    void pressPanel() {
+    void pressPanel(Context &ctx) {
         for (int i = 0; i < int(Ground::kCount); ++i)
             if (paletteCell(kGroundsTop, i).contains(_mouse))
                 return setBrush({false, Ground(i), {}, _brush.linkColor});
@@ -367,10 +377,16 @@ private:
                 return setBrush({true, {}, defaultThing(ThingKind(i)), _brush.linkColor});
         for (int i = 0; i < kLinkColors; ++i)
             if (colorArea(i).contains(_mouse))
-                return setColor(i);
+                return pickColor(i);
         for (int i = 0; i < int(Tool::kCount); ++i)
             if (toolArea(i).contains(_mouse))
                 return setTool(Tool(i));
+        for (int i = 0; i < int(std::size(kPieceButtons)); ++i)
+            if (pieceButtonArea(i).contains(_mouse)) {
+                Event ev;
+                ev.key = kPieceButtons[i].key;
+                return key(ctx, ev);
+            }
         if (miniArea().contains(_mouse)) {
             _stroke = Stroke::kMini;
             move(_mouse);
@@ -424,10 +440,11 @@ private:
                 _from == _last && !_dragged)
                 ctx.push(signForm(_from));
         } else if (done == Stroke::kSelect) {
-            _clip = _edit.copy(_from, _last);
-            _tool = Tool::kPaste;
-            say("Copied " + std::to_string(_clip.width) + " x " + std::to_string(_clip.height) +
-                " cells: click where they go.");
+            if (const std::optional<Level> piece = _edit.copy(_from, _last)) {
+                takeUp(*piece);
+                say("Copied " + std::to_string(piece->width()) + " x " + std::to_string(piece->height()) +
+                    ": click where it goes. T turns it, X mirrors it, P keeps it.");
+            }
         }
     }
 
@@ -437,6 +454,15 @@ private:
         _brush.linkColor = color;
         if (isLinked(_brush.thing.kind))
             _brush.thing.linkColor = uint8_t(color);
+    }
+
+    // While pasting, it's the piece's first colour that's picked, and its others stay as different from it.
+    void pickColor(int color) {
+        const int first = _tool == Tool::kPaste ? firstLinkColor(_placed) : -1;
+        if (first < 0)
+            return setColor(color);
+        _placing.colorsOn = (_placing.colorsOn + color - first + kLinkColors) % kLinkColors;
+        _placed = arranged(*_piece, _placing);
     }
 
     // The link colour stays as it was, unless the brush has one of its own.
@@ -450,9 +476,33 @@ private:
     }
 
     void setTool(Tool tool) {
-        if (tool == Tool::kPaste && _clip.width == 0)
-            return say("There's nothing to paste yet: copy a piece of the level first (C).");
+        if (tool == Tool::kPaste && !_piece)
+            return say("There's nothing to paste yet: copy a piece of the level (C), or pick one that's kept (P).");
         _tool = tool;
+    }
+
+    // Has a piece ready to be put down.
+    void takeUp(const Level &piece) {
+        _piece = _placed = piece;
+        _placing = {};
+        _tool = Tool::kPaste;
+    }
+
+    // Turns the piece that's being pasted, or the creature to paint with.
+    void turn() {
+        if (_tool != Tool::kPaste) {
+            _brush.thing = turnedThing(_brush.thing);
+            return;
+        }
+        _placing.turn();
+        _placed = arranged(*_piece, _placing);
+    }
+
+    void mirror() {
+        if (_tool != Tool::kPaste)
+            return say("Only a piece can be mirrored: copy one (C), or pick one that's kept (P).");
+        _placing.mirror();
+        _placed = arranged(*_piece, _placing);
     }
 
     void pickUp(Point c) {
@@ -540,11 +590,18 @@ private:
             _grid = !_grid;
             return;
         case 't':
-            _brush.thing = turnedThing(_brush.thing);
-            return;
+            return turn();
+        case 'x':
+            return mirror();
+        case 'p':
+            return ctx.push(
+                makePiecesScreen(_piece ? std::optional(_placed) : std::nullopt, [this](const Level &piece) {
+                    takeUp(piece);
+                    say("Click where it goes. T turns it, X mirrors it, 1 to 6 change its colours.");
+                }));
         default:
             if (ev.key >= '1' && ev.key < uint32_t('1' + kLinkColors))
-                setColor(int(ev.key - '1'));
+                pickColor(int(ev.key - '1'));
             for (size_t i = 0; i < std::size(kTools); ++i)
                 if (kTools[i].key == ev.key)
                     setTool(Tool(i));
@@ -735,14 +792,17 @@ private:
             return;
         // What a click would touch.
         Point a = cellAt(_mouse);
+        const bool pasting = _tool == Tool::kPaste && _stroke == Stroke::kNone;
         for (int color = 0; color < kLinkColors; ++color)
-            if (level().inside(a.x, a.y) && hasColor(a.x, a.y, color))
+            if (!pasting && level().inside(a.x, a.y) && hasColor(a.x, a.y, color))
                 drawLinks(out, color);
         Point b = a;
         if (_stroke == Stroke::kSelect)
             a = _from;
-        else if (_tool == Tool::kPaste)
-            b = {a.x + _clip.width - 1, a.y + _clip.height - 1};
+        else if (pasting)
+            b = {a.x + _placed.width() - 1, a.y + _placed.height() - 1};
+        if (pasting)
+            drawLevel(out, ctx.art, _placed, {kMap, {cellArea({a.x, a.y}).left, cellArea({a.x, a.y}).top}});
         const Rect r(std::min(a.x, b.x) * kTileSize + v.origin.x, std::min(a.y, b.y) * kTileSize + v.origin.y,
                      (std::max(a.x, b.x) + 1) * kTileSize + v.origin.x,
                      (std::max(a.y, b.y) + 1) * kTileSize + v.origin.y);
@@ -861,6 +921,12 @@ private:
             draw::fillRect(out, r.left, r.top, r.width(), r.height(), chosen ? ega::kYellow : ega::kCyan);
             text::draw(out, r.left + 3, r.top + 3, kTools[i].label, chosen ? ega::kBlack : ega::kWhite);
         }
+        for (int i = 0; i < int(std::size(kPieceButtons)); ++i) {
+            const Rect r = pieceButtonArea(i);
+            draw::fillRect(out, r.left, r.top, r.width(), r.height(), ega::kCyan);
+            text::draw(out, r.left + (r.width() - text::width(kPieceButtons[i].label)) / 2, r.top + 3,
+                       kPieceButtons[i].label, ega::kWhite);
+        }
         if (about == nullptr)
             about = _brush.isThing ? &info(_brush.thing.kind) : &info(_brush.ground);
         text::draw(out, kPanelLeft + 4, kHelpTop, about->name, ega::kYellow);
@@ -956,7 +1022,9 @@ private:
     Brush _brush;
     Brush _eraser;
     Tool _tool = Tool::kDraw;
-    Clip _clip;
+    std::optional<Level> _piece; // to be pasted
+    Placing _placing;
+    Level _placed{1, 1}; // the piece so placed
     Stroke _stroke = Stroke::kNone;
     Point _mouse{-1, -1};
     Point _from; // the cell a stroke started in, and the last it came to

@@ -145,29 +145,50 @@ void drawGhost(Surface &out, const Art &art, const Mover &player, const View &vi
     art.drawGhost(out, playerTile(player), view.origin.x + at.x, view.origin.y + at.y);
 }
 
-void drawMap(Surface &out, const Art &art, const World &world, const Rect &area, int clock) {
-    const int w = world.width();
-    const int h = world.height();
+namespace {
+
+// Where cells are drawn: how large each is, and the top left one.
+struct Fit {
+    int scale;
+    int left;
+    int top;
+};
+
+// Draws that many cells as large as they fit into the area: with `whole`, at half its size, or as plain colours.
+template<typename Whole, typename Color>
+Fit drawFitted(Surface &out, const Rect &area, int w, int h, const Whole &whole, const Color &color) {
     const int most = std::min(area.width() / w, area.height() / h);
     const int scale = most >= kTileSize ? kTileSize : most >= kTileSize / 2 ? kTileSize / 2 : most;
     const int left = area.left + (area.width() - w * scale) / 2;
     const int top = area.top + (area.height() - h * scale) / 2;
     if (scale == kTileSize) {
-        drawWorld(out, art, world, {area, {left, top}}, clock);
+        whole(out, {area, {left, top}});
     } else if (scale == kTileSize / 2) {
-        Surface whole;
-        whole.create(w * kTileSize, h * kTileSize, PixelFormat::kCLUT8);
-        drawWorld(whole, art, world, {{0, 0, whole.w, whole.h}, {0, 0}}, clock);
+        Surface large;
+        large.create(w * kTileSize, h * kTileSize, PixelFormat::kCLUT8);
+        whole(large, {{0, 0, large.w, large.h}, {0, 0}});
         for (int y = 0; y < h * scale; ++y)
             for (int x = 0; x < w * scale; ++x)
-                out.row(top + y)[left + x] = whole.row(y * 2 + 1)[x * 2 + 1];
+                out.row(top + y)[left + x] = large.row(y * 2 + 1)[x * 2 + 1];
     } else {
         for (int y = 0; y < h; ++y)
-            for (int x = 0; x < w; ++x) {
-                const Ground g = world.ground(x, y);
-                const uint8_t color = isLinked(g) ? linkBright(world.linkColor(x, y)) : mapColor(g, world.item(x, y));
-                draw::fillRect(out, left + x * scale, top + y * scale, scale, scale, color);
-            }
+            for (int x = 0; x < w; ++x)
+                draw::fillRect(out, left + x * scale, top + y * scale, scale, scale, color(x, y));
+    }
+    return {scale, left, top};
+}
+
+} // namespace
+
+void drawMap(Surface &out, const Art &art, const World &world, const Rect &area, int clock) {
+    const auto [scale, left, top] = drawFitted(
+        out, area, world.width(), world.height(),
+        [&](Surface &to, const View &view) { drawWorld(to, art, world, view, clock); },
+        [&world](int x, int y) {
+            const Ground g = world.ground(x, y);
+            return isLinked(g) ? linkBright(world.linkColor(x, y)) : mapColor(g, world.item(x, y));
+        });
+    if (scale < kTileSize / 2) {
         for (const Mover &m : world.movers())
             if (!m.gone)
                 draw::fillRect(out, left + m.x * scale, top + m.y * scale, scale, scale,
@@ -218,6 +239,13 @@ void drawLevel(Surface &out, const Art &art, const Level &level, const View &vie
         if (const Thing t = level.thing(x, y); t.kind != ThingKind::kNone)
             art.drawThing(out, t, px, py);
     });
+}
+
+void drawPiece(Surface &out, const Art &art, const Level &piece, const Rect &area) {
+    drawFitted(
+        out, area, piece.width(), piece.height(),
+        [&](Surface &to, const View &view) { drawLevel(to, art, piece, view); },
+        [&piece](int x, int y) { return mapColor(piece.ground(x, y), piece.thing(x, y).kind); });
 }
 
 } // namespace reluva::tilepuzzle

@@ -43,7 +43,8 @@ std::string medalText(const MedalMoves &medals);
 
 /**
  * A level as it's designed: its size, two layers of cells, and its texts.
- * World (game/world.h) plays it. Its file is described in
+ * World (game/world.h) plays it. A piece of one, to be put into others, is
+ * a Level as well. Their files are described in
  * docs/engines/tilepuzzle/formats/level.md.
  */
 class Level {
@@ -110,5 +111,10 @@ private:
 Error parseLevel(std::string_view text, Level &out);
 /** The level as its file's text. */
 std::string writeLevel(const Level &level);
+/** The same for a piece of a level, of any size from one cell: a file with its cells, their signs and creatures alone. */
+///@{
+Error parsePiece(std::string_view text, Level &out);
+std::string writePiece(const Level &piece);
+///@}
 
 } // namespace reluva::tilepuzzle

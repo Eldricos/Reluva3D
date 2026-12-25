@@ -290,7 +290,8 @@ public:
             {"B  L  R  O", "draw freely, a line, a filled rectangle, its outline"},
             {"F  I", "fill an area; pick up the tile under the mouse"},
             {"C  V", "copy: drag over a piece of the level; paste: click where it goes"},
-            {"T  G", "turn the creature you paint with; show the grid"},
+            {"T  X", "turn the piece you paste, or the creature you paint with; mirror the piece"},
+            {"P  G", "pieces kept for the game's other levels; show the grid"},
             {"1 to 6", "the link colour: of gates, switches, burrows, golems..."},
             {"Click a sign", "with the sign tile picked: write what it says"},
             {"Ctrl+arrows", "move the whole level by a cell"},
@@ -312,7 +313,7 @@ public:
         for (const auto &[keys, what] : kLines) {
             text::draw(out, 44, y, keys, ega::kWhite);
             text::draw(out, 144, y, what, ega::kLightCyan);
-            y += 17;
+            y += 16;
         }
         text::draw(out, 44, out.h - 46, "Any key: back", ega::kLightGreen);
     }

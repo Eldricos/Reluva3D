@@ -89,7 +89,7 @@ the launcher's settings for the game.
 | `render/` | The pictures, the text, the view of a level and the pages of a story |
 | `audio/` | The sound effects and the music |
 | `ui/` | The controls, the title, the lists of chapters and levels, playing a level, the map, telling a story, progress and the games left unfinished |
-| `editor/` | The level editor: its changes to a level (`level_edit.h`), a story (`story_edit.h`) and the game (`game_list.h`), its screens and its dialogs |
+| `editor/` | The level editor: its changes to a level (`level_edit.h`), pieces of levels (`pieces.h`), a story (`story_edit.h`) and the game (`game_list.h`), its screens and its dialogs |
 | `starter/` | The starter game |
 | `tools/` | `reluva-tool tilepuzzle` commands (`reluva-tool help tilepuzzle` lists them) |
 

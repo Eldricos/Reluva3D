@@ -116,6 +116,29 @@ Files that start with `tilepuzzle level 1` have no `colors:` grid and no
 one switch works every gate, and every sign says the hint, as they did. The
 editor saves them as version 2.
 
+### Pieces
+
+A piece the editor keeps (`pieces/<name>.txt`,
+[editor.md](../systems/editor.md#pieces)) is written the same way, with only the
+lines about its cells: `size:`, the grids, creatures and signs. It can be as
+small as one cell, and its first line is `tilepuzzle piece 1`. The game itself
+doesn't read them.
+
+```text
+tilepuzzle piece 1
+size: 3 2
+ground:
+|.s
+###
+colors:
+b.b
+...
+things:
+...
+...
+spider 1 0 right
+```
+
 ## Behaviour
 
 - Any change to the rules or to a level can break its solution. The editor
@@ -124,7 +147,8 @@ editor saves them as version 2.
 
 ## In Reluva
 
-`parseLevel` and `writeLevel` read and write it. What it says of a mistake
+`parseLevel` and `writeLevel` read and write it, `parsePiece` and `writePiece` a
+piece. What it says of a mistake
 gives the line it's on. `reluva-tool tilepuzzle render <game folder> <output
 folder>` draws each level as a picture.
 

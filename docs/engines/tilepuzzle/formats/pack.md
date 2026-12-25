@@ -12,6 +12,7 @@ be changed in any text editor.
 |---|---|
 | `game.pack` | This file |
 | `levels/` | The [levels](level.md), where the editor puts new ones |
+| `pieces/` | [Pieces of levels](level.md#pieces) that the editor keeps, to be put into others; the game does without them |
 | `tiles.png` | The game's [own pictures](tiles.md), if it has any |
 | `icon.png` | Its icon in the launcher, if it has one |
 | `sounds/` | Its [own sounds](sounds.md#sounds), if it has any |

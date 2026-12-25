@@ -317,6 +317,65 @@ void storiesTest(const MetaEngine &engine, const std::filesystem::path &tmp, tes
     }
 }
 
+// A piece of one level kept, and put into another: turned, mirrored and in another colour.
+void piecesTest(const MetaEngine &engine, const std::filesystem::path &tmp, test::Record &rec) {
+    GameTarget target;
+    target.path = tmp / "pieces";
+    target.savePath = tmp / "pieces saves";
+    Pack pack;
+    if (createPack(target.path, "Rooms") || Pack::load(target.path, pack))
+        return test::fail("the game can't be made");
+    Level &first = pack.levels[0].level;
+    first.setGround(6, 5, Ground::kSwitch, 1);
+    first.setGround(7, 5, Ground::kGateShut, 1);
+    first.setGround(8, 5, Ground::kRollerRight);
+    first.setThing(6, 6, defaultThing(ThingKind::kSpider));
+    pack.levels.push_back({pack.freeFileName(), startingLevel(), {}});
+    if (pack.saveLevel(0) || pack.saveLevel(1) || pack.saveList())
+        return test::fail("the levels can't be written");
+
+    Player player(rec);
+    player.press(key::kDown);
+    player.press(key::kReturn);
+    player.press('c');
+    player.mouse(EventType::kMouseDown, cell(6, 5).x, cell(6, 5).y);
+    player.mouse(EventType::kMouseMove, cell(8, 6).x, cell(8, 6).y);
+    player.mouse(EventType::kMouseUp, cell(8, 6).x, cell(8, 6).y);
+    player.press('p');
+    player.look("no pieces yet");
+    player.press('k');
+    player.type("Gate room");
+    player.press(key::kReturn);
+    player.look("a piece kept");
+    player.press(key::kEscape);
+    player.press(key::kPageDown);
+    player.press('p');
+    player.press(key::kReturn);
+    player.press('t');
+    player.press('x');
+    player.press('4');
+    player.mouse(EventType::kMouseMove, cell(12, 9).x, cell(12, 9).y);
+    player.look("a piece about to be put down");
+    player.click(cell(12, 9).x, cell(12, 9).y);
+    player.press('p');
+    player.press(key::kDelete);
+    player.look("deleted?");
+    player.press(key::kDown);
+    player.press(key::kReturn);
+    player.look("no pieces any more");
+    player.press(key::kEscape);
+    player.press('s', 40, keymod::kCtrl);
+    player.press(key::kEscape);
+    rec.add("pieces.ended", engine.create(player, target)->run().ok ? "well" : "badly");
+    if (Pack::load(target.path, pack))
+        return test::fail("the game isn't there any more");
+    const Level &level = pack.levels[1].level;
+    CHECK(level.ground(12, 9) == Ground::kSwitch && level.linkColor(12, 9) == 3);
+    CHECK(level.ground(12, 10) == Ground::kGateShut && level.linkColor(12, 10) == 3);
+    CHECK(level.ground(12, 11) == Ground::kRollerDown);
+    CHECK(level.thing(13, 9) == Thing({ThingKind::kScorpion, Direction::kDown}));
+}
+
 // Levels added and taken off in the editor's list: one that was never saved gives its file's name back.
 void levelsTest(const MetaEngine &engine, const std::filesystem::path &tmp, test::Record &rec) {
     GameTarget target;
@@ -581,6 +640,7 @@ void engineTest(const std::filesystem::path &tmp) {
     chaptersTest(*engine, tmp, rec);
     storiesTest(*engine, tmp, rec);
     levelsTest(*engine, tmp, rec);
+    piecesTest(*engine, tmp, rec);
     rec.check(RELUVA_SOURCE_DIR "/tests/engines/tilepuzzle/data/engine-record.txt", "tilepuzzle.engine",
               "tests/engines/tilepuzzle/engine.cpp");
 }

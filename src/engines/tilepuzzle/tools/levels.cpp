@@ -8,6 +8,7 @@
 #include "engines/tilepuzzle/audio/music.h"
 #include "engines/tilepuzzle/audio/sounds.h"
 #include "engines/tilepuzzle/editor/game_list.h"
+#include "engines/tilepuzzle/editor/pieces.h"
 #include "engines/tilepuzzle/formats/game_files.h"
 #include "engines/tilepuzzle/formats/pack.h"
 #include "engines/tilepuzzle/formats/text_file.h"
@@ -106,6 +107,11 @@ std::vector<std::string> sideProblems(const Pack &pack) {
             problems.push_back(file + ": it isn't there");
         else if (Error err = loadPicture(pathOf(pack.folder, file), picture))
             problems.push_back(file + ": " + err.message);
+    }
+    for (const std::string &name : pieceNames(pack.folder)) {
+        Level piece;
+        if (Error err = loadPiece(pack.folder, name, piece))
+            problems.push_back("piece \"" + name + "\": " + err.message);
     }
     for (std::string &problem : Sounds::problems(pack.folder))
         problems.push_back(std::move(problem));

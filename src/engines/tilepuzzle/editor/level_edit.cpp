@@ -143,29 +143,28 @@ void LevelEdit::setMessage(int x, int y, const std::string &message) {
         _now.level.setMessage(x, y, message);
 }
 
-Clip LevelEdit::copy(Point from, Point to) const {
+std::optional<Level> LevelEdit::copy(Point from, Point to) const {
     Rect r = between(from, to);
     r.clip({0, 0, _now.level.width(), _now.level.height()});
-    Clip clip{r.width(), r.height()};
     if (r.width() <= 0 || r.height() <= 0)
-        return {};
-    clip.cells = Level(std::max(r.width(), kMinLevelSize), std::max(r.height(), kMinLevelSize));
+        return std::nullopt;
+    Level piece(r.width(), r.height());
     for (int y = r.top; y < r.bottom; ++y)
         for (int x = r.left; x < r.right; ++x)
-            clip.cells.copyCell(x - r.left, y - r.top, _now.level, x, y);
-    return clip;
+            piece.copyCell(x - r.left, y - r.top, _now.level, x, y);
+    return piece;
 }
 
-void LevelEdit::paste(int x, int y, const Clip &clip) {
-    for (int v = 0; v < clip.height; ++v)
-        for (int u = 0; u < clip.width; ++u) {
+void LevelEdit::paste(int x, int y, const Level &piece) {
+    for (int v = 0; v < piece.height(); ++v)
+        for (int u = 0; u < piece.width(); ++u) {
             if (!_now.level.inside(x + u, y + v))
                 continue;
-            const Thing thing = clip.cells.thing(u, v);
-            // Painted, so that the player it had goes when the clip has one.
+            const Thing thing = piece.thing(u, v);
+            // Painted, so that the player it had goes when the piece has one.
             if (thing.kind == ThingKind::kPlayer)
                 paint(x + u, y + v, {true, {}, thing});
-            _now.level.copyCell(x + u, y + v, clip.cells, u, v);
+            _now.level.copyCell(x + u, y + v, piece, u, v);
         }
 }
 

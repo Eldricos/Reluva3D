@@ -5,10 +5,14 @@
 // and what the editor finds wrong with one (game/check.h).
 
 #include "engines/tilepuzzle/editor/level_edit.h"
+#include "engines/tilepuzzle/editor/pieces.h"
 #include "engines/tilepuzzle/game/check.h"
 #include "tests/engines/tilepuzzle/pictures.h"
 
 #include <algorithm>
+#include <filesystem>
+#include <string>
+#include <vector>
 
 using namespace reluva;
 using namespace reluva::tilepuzzle;
@@ -130,15 +134,15 @@ void testResize() {
 void testCopyAndShift() {
     const Level level = levelOf({"#####", "#@S*#", "#~..#", "#####"});
     LevelEdit edit(level);
-    const Clip clip = edit.copy({3, 2}, {1, 1});
-    CHECK(clip.width == 3 && clip.height == 2);
+    const Level clip = edit.copy({3, 2}, {1, 1}).value();
+    CHECK(clip.width() == 3 && clip.height() == 2);
     LevelEdit other(Level(10, 10));
     other.paste(4, 4, clip);
     CHECK(other.level().thing(4, 4).kind == ThingKind::kPlayer && other.level().ground(4, 5) == Ground::kWater);
     CHECK(other.level().thing(5, 4) == defaultThing(ThingKind::kSpider));
     other.paste(8, 8, clip); // half of it outside
     CHECK(other.level().count(ThingKind::kPlayer) == 1 && other.level().thing(8, 8).kind == ThingKind::kPlayer);
-    CHECK(edit.copy({-3, -3}, {-1, -1}).width == 0);
+    CHECK(!edit.copy({-3, -3}, {-1, -1}));
 
     edit.shift(Direction::kRight);
     CHECK(edit.level().thing(2, 1).kind == ThingKind::kPlayer);
@@ -161,7 +165,7 @@ void testLinksAndSigns() {
         return level.linkColor(x, y) == 4 && level.linkColor(x + 1, y) == 1 && level.message(x + 2, y) == "This way";
     };
     CHECK(there(edit.level(), 2, 2));
-    const Clip clip = edit.copy({2, 2}, {4, 2});
+    const Level clip = edit.copy({2, 2}, {4, 2}).value();
     edit.paste(1, 4, clip);
     CHECK(there(edit.level(), 1, 4) && there(edit.level(), 2, 2));
     edit.shift(Direction::kUp);
@@ -171,6 +175,101 @@ void testLinksAndSigns() {
     // Filling stops where the colour changes.
     edit.fill(2, 1, {false, Ground::kGateOpen, {}, 0});
     CHECK(edit.level().ground(2, 1) == Ground::kGateOpen && edit.level().ground(3, 1) == Ground::kGateShut);
+}
+
+// Every tile and creature there is, so that none is forgotten when a piece is turned.
+Level everything() {
+    Level piece(7, 9);
+    for (int i = 0; i < 7 * 9; ++i) {
+        piece.setGround(i % 7, i / 7, Ground(i % int(Ground::kCount)), i % kLinkColors);
+        Thing thing = defaultThing(ThingKind(i % int(ThingKind::kCount)));
+        for (int turns = i % 4; turns > 0; --turns)
+            thing = turnedThing(thing);
+        thing.linkColor = uint8_t(i % kLinkColors);
+        piece.setThing(i % 7, i / 7, thing);
+        piece.setMessage(i % 7, i / 7, "Sign " + std::to_string(i));
+    }
+    return piece;
+}
+
+void testArranging() {
+    Level piece(3, 2);
+    piece.setGround(0, 0, Ground::kRollerUp);
+    piece.setGround(1, 0, Ground::kOneWayRight);
+    piece.setGround(2, 0, Ground::kGateShut, 4);
+    piece.setGround(0, 1, Ground::kSign);
+    piece.setMessage(0, 1, "Hello");
+    piece.setGround(1, 1, Ground::kFloor);
+    piece.setThing(1, 1, {ThingKind::kSpider, Direction::kLeft});
+    piece.setThing(2, 1, {ThingKind::kSnake, Direction::kRight});
+
+    Placing placing;
+    placing.turn();
+    const Level turned = arranged(piece, placing);
+    CHECK(turned.width() == 2 && turned.height() == 3);
+    CHECK(turned.ground(1, 0) == Ground::kRollerRight && turned.ground(1, 1) == Ground::kOneWayDown);
+    CHECK(turned.ground(1, 2) == Ground::kGateShut && turned.linkColor(1, 2) == 4);
+    CHECK(turned.message(0, 0) == "Hello" && turned.thing(0, 1) == Thing({ThingKind::kSpider, Direction::kUp}));
+    CHECK(turned.thing(0, 2) == Thing({ThingKind::kSnake, Direction::kRight}));
+
+    placing = {};
+    placing.mirror();
+    const Level mirrored = arranged(piece, placing);
+    CHECK(mirrored.ground(2, 0) == Ground::kRollerUp && mirrored.ground(1, 0) == Ground::kOneWayLeft);
+    CHECK(mirrored.thing(1, 1) == Thing({ThingKind::kScorpion, Direction::kRight}));
+    CHECK(mirrored.thing(0, 1) == Thing({ThingKind::kSnake, Direction::kLeft}) && mirrored.message(2, 1) == "Hello");
+
+    // However it's put, going the rest of the way round brings it back, and mirroring is as it's seen.
+    const Level all = everything();
+    for (int quarters = 0; quarters < 4; ++quarters) {
+        Placing there;
+        Placing back;
+        there.quarters = quarters;
+        back.quarters = (4 - quarters) & 3;
+        if (quarters % 2 == 0)
+            CHECK(arranged(arranged(all, there), back) == all);
+        const Level seen = arranged(all, there);
+        there.mirror();
+        const Level flipped = arranged(all, there);
+        for (int y = 0; y < seen.height(); ++y)
+            for (int x = 0; x < seen.width(); ++x)
+                CHECK(flipped.message(seen.width() - 1 - x, y) == seen.message(x, y));
+        there.mirror();
+        CHECK(arranged(all, there) == seen);
+    }
+
+    placing = {};
+    placing.colorsOn = 3;
+    const Level recolored = arranged(piece, placing);
+    CHECK(firstLinkColor(piece) == 4 && firstLinkColor(recolored) == 1 && recolored.linkColor(2, 0) == 1);
+    CHECK(firstLinkColor(Level(2, 2)) == -1);
+}
+
+void testKeeping(const std::filesystem::path &folder) {
+    std::filesystem::create_directories(folder);
+    CHECK(pieceNames(folder).empty());
+    const Level all = everything();
+    CHECK(!savePiece(folder, "All of it", all));
+    Level one(1, 1);
+    one.setGround(0, 0, Ground::kWater);
+    const std::string night = "\xd0\x9d\xd0\xbe\xd1\x87\xd1\x8c"; // in Cyrillic
+    CHECK(!savePiece(folder, night, one));
+    CHECK(pieceNames(folder) == std::vector<std::string>({"All of it", night}));
+    CHECK(hasPiece(folder, "all OF it") && !hasPiece(folder, "All"));
+    Level read;
+    CHECK(!loadPiece(folder, "All of it", read) && read == all);
+    CHECK(!loadPiece(folder, night, read) && read.width() == 1 && read.ground(0, 0) == Ground::kWater);
+    CHECK(!deletePiece(folder, night) && pieceNames(folder).size() == 1);
+
+    for (const char *bad : {"", "a/b", "..", "..\\x", ".x", " x", "x ", "a:b", "what?"})
+        CHECK(!pieceNameProblem(bad).empty());
+    CHECK(pieceNameProblem("Two gates, 3 x 4 (hard)").empty() && !pieceNameProblem(std::string(200, 'x')).empty());
+
+    // A file that isn't one, and one with what only a level has.
+    const std::string good = writePiece(one);
+    CHECK(!parsePiece(good, read) && parsePiece(writeLevel(Level()), read) && parseLevel(good, read));
+    CHECK(parsePiece(good + "title: No\n", read) && parsePiece(good + "solution: R5\n", read));
+    CHECK(parsePiece("tilepuzzle piece 1\nsize: 0 1\n", read) && parsePiece("tilepuzzle piece 1\n", read));
 }
 
 bool finds(const Level &level, const std::string &text, bool fatal) {
@@ -239,5 +338,7 @@ static const reluva::test::Suite kSuite("tilepuzzle.unit.editing",
                                             {"resize", [](const auto &) { testResize(); }},
                                             {"copy and shift", [](const auto &) { testCopyAndShift(); }},
                                             {"links and signs", [](const auto &) { testLinksAndSigns(); }},
+                                            {"arranging", [](const auto &) { testArranging(); }},
+                                            {"keeping", [](const auto &tmp) { testKeeping(tmp / "pieces"); }},
                                             {"checks", [](const auto &) { testChecks(); }},
                                         });
