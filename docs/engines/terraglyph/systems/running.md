@@ -239,6 +239,23 @@ the end once more, Ewan again the culprit, with the crest's order 2,
   but not the same two: `RH_JESTER_TAP_SHOES` and `RH_WIZARD_POTION`,
   with `EWAN_BELLOWS`, `EWAN_COUPON` and `EWAN_K`.
 
+A fourth game, at the easiest level, drew the jester (`Whodunit=JESTER`,
+crest 4, 1, 2, 3, skulls 3, 1, 1, 0), and was played to the end with
+the same route. The puzzles were as for Ewan at that level; what
+changed was what the gang found:
+
+- The clues are the jester's own, from the same places: a pizza coupon
+  from Maria (`JESTER_COUPON`), a juggling book from Ewan
+  (`JESTER_BOOK`), an "Applause" sign from Brad (`JESTER_SIGN`), a tin
+  of makeup from the wizard (`JESTER_MAKEUP`), and, with the yellow
+  ball, a red herring (`RH_MARIA_BOOK`). The final clue was the same
+  "Pizza Palace Plans".
+- The jester, accused, was unmasked in his own scenes (from
+  `Treasury.720A_` to `E_`, the same names as Ewan's), then the
+  credits, and the save was gone.
+- Maria's trays had two plates and four bowls; Ewan asked three
+  questions, as before; the mirror took two snacks, and the fire two.
+
 - **Maria's trays** (from the code): each dish is made with a colour
   (`G`, `R`, `Y`) and a kind, which gives its weight (0x427add): a cup
   (`C`) weighs 1, a bowl (`B`) 2 and a plate (`P`) 4, as the scroll
@@ -521,8 +538,8 @@ reluva-tool terraglyph play <game folder> -for 110 -save <folder> -shots <folder
   show it.
 - Why the wizard's game, played to the end, added only one Scooby
   Snack: whether the clicks were judged late.
-- Whether the other four culprits each have their own clues and
-  ending, as their scene names suggest: only Ewan has been drawn.
+- Whether Maria, Brad and the wizard each have their own clues and
+  ending, as Ewan and the jester do: they haven't been drawn yet.
 - A click on a pole's flag sometimes does nothing: in three of five
   runs, the first click of the room's first flag was lost, with the
   pointer moved there first *(seen, not traced)*. Whether the room
