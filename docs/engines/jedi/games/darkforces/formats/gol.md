@@ -20,9 +20,13 @@ other:
 
 ## Behaviour
 
-The items' numbers *(published)*: 0 the Death Star's plans, 1 the phrik
+The items' numbers: 0 the Death Star's plans, 1 the phrik
 metal, 2 the Nava card, 4 the data tapes, 5 the broken Dark Trooper weapon,
 6 Kyle's own gear.
+
+How an item and a message meet one is in
+[moving.md](../systems/moving.md#items) and
+[machinery.md](../systems/machinery.md#messages).
 
 The list's words are pictures, in `DFBRIEF.LFD`'s `ANIM` with the level's
 name *(published)*.

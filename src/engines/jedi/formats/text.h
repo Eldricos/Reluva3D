@@ -69,6 +69,8 @@ public:
     LineScan &number(float &out);
     /** What is past 16 bits of fraction is cut off, as the game does (0x8eed8). */
     LineScan &fixed(Fixed &out);
+    /** The same for a script's numbers, which the game has more digits of. */
+    LineScan &exact(Fixed &out);
     ///@}
     /** The very next character, blank or not, and any blanks before what comes next. */
     ///@{

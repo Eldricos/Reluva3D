@@ -173,7 +173,7 @@ void SceneRenderer::drawSpan(int row, int first, int last, const FlatPlane &plan
 // 0x8d0e8, 0x8d314, and with Level::kSectorLevelSky 0x8d550, 0x8d770
 void SceneRenderer::drawSky(const SceneSector &sector, Flat flat) {
     const bool isFloor = flat == Flat::kFloor;
-    const bool isLevel = (sector.flags & Level::kSectorLevelSky) != 0;
+    const bool isLevel = (sector.flags[0] & Level::kSectorLevelSky) != 0;
     if (!isLevel && (isFloor ? _window.firstFloor > _window.bottom : _window.lastCeiling < _window.top))
         return;
     const Covering &covering = isFloor ? sector.floor : sector.ceiling;

@@ -68,7 +68,8 @@ void SceneRenderer::draw(const Camera &camera, Surface &screen) {
 void SceneRenderer::drawSector() {
     const SceneSector &sector = sectorOf(_window.sector);
     Seen &seen = _seen[size_t(_window.sector)];
-    _light = {sector.light, (sector.light >> 1) + (sector.light >> 2) + (sector.light >> 3)};
+    const int light = sector.light >> 16;
+    _light = {light, (light >> 1) + (light >> 2) + (light >> 3)};
     _depths = &_layers[_depth].depths;
     if (_depth > 0)
         *_depths = _layers[_depth - 1].depths;
@@ -87,11 +88,11 @@ void SceneRenderer::drawSector() {
     for (const WallPiece &piece : pieces)
         drawWall(piece, doorways);
 
-    if (sector.flags & Level::kSectorSky)
+    if (sector.flags[0] & Level::kSectorSky)
         drawSky(sector, Flat::kCeiling);
     else
         drawFlat(sector, Flat::kCeiling);
-    if (sector.flags & Level::kSectorPit)
+    if (sector.flags[0] & Level::kSectorPit)
         drawSky(sector, Flat::kFloor);
     else
         drawFlat(sector, Flat::kFloor);
@@ -149,7 +150,7 @@ void SceneRenderer::drawOpenings(const std::vector<Doorway> &doorways) {
         _window = window;
         _light = light;
         _depths = depths;
-        if (wall.flags & SceneWall::kFence)
+        if (wall.flags[0] & SceneWall::kFence)
             drawFence(doorway);
     }
 }
@@ -197,7 +198,7 @@ SceneRenderer::Window SceneRenderer::windowThrough(const Doorway &doorway) const
 
 // What stands in the sector a window is in may be hidden by what's seen through it.
 void SceneRenderer::keepDepths() {
-    if (_depth == 0 || (sectorOf(_window.sector).flags & Level::kSectorHidesNothing) ||
+    if (_depth == 0 || (sectorOf(_window.sector).flags[0] & Level::kSectorHidesNothing) ||
         _seen[size_t(_window.previous)].drawn)
         return;
     std::copy(_depths->begin() + _window.left, _depths->begin() + _window.right + 1,
@@ -217,10 +218,10 @@ const uint8_t *SceneRenderer::shadesAt(Fixed z, int wallLight) const {
     return shadesOf(std::max(_light.own - (far >> 20) - (far >> 21), _light.least) + wallLight);
 }
 
-const Bitmap::Part *SceneRenderer::textureOf(int index) const {
-    if (index < 0 || _scene.textures[size_t(index)].parts.empty())
+const Bitmap::Part *SceneRenderer::textureOf(int index, int part) const {
+    if (index < 0 || size_t(part) >= _scene.textures[size_t(index)].parts.size())
         return nullptr;
-    return &_scene.textures[size_t(index)].parts.front();
+    return &_scene.textures[size_t(index)].parts[size_t(part)];
 }
 
 void SceneRenderer::drawColumn(int x, int top, int bottom, const Column &column, const uint8_t *shades) {

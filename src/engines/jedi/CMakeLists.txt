@@ -38,7 +38,13 @@ reluva_add_engine(jedi
         menus/menu.cpp
         menus/menu_screen.cpp
         menus/mission_menu.cpp
+        world/collision.cpp
         world/fixed_math.cpp
+        world/machinery.cpp
+        world/machinery_loader.cpp
+        world/machinery_moves.cpp
+        world/mission.cpp
+        world/player.cpp
         world/polygons.cpp
         world/renderer.cpp
         world/renderer_flats.cpp
@@ -86,15 +92,17 @@ reluva_add_engine_tests(jedi
         ${tests}/unit/cut_scenes.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/films.cpp
+        ${tests}/unit/machinery.cpp
         ${tests}/unit/menus.cpp
+        ${tests}/unit/moving.cpp
         ${tests}/unit/pictures.cpp
         ${tests}/unit/player_files.cpp
         ${tests}/unit/texts.cpp
         ${tests}/unit/world.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.archives unit.cut_scenes unit.detection unit.films unit.menus unit.pictures unit.player_files
-        unit.texts unit.world engine)
+        unit.archives unit.cut_scenes unit.detection unit.films unit.machinery unit.menus unit.moving
+        unit.pictures unit.player_files unit.texts unit.world engine)
 
 # Its engine test with the game's own files, a ctest test per step: skipped
 # unless RELUVA_DARKFORCES names the game's folder, or the launcher has the

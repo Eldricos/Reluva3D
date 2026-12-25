@@ -5,6 +5,7 @@
 
 #include "common/maths.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdlib>
@@ -55,6 +56,15 @@ Fixed squareRoot(Fixed value) {
         left <<= 1;
     }
     return Fixed(root >> 8);
+}
+
+Fixed distanceOf(Fixed dx, Fixed dz) {
+    return squareRoot(add(multiply(dx / 2, dx / 2), multiply(dz / 2, dz / 2))) * 2;
+}
+
+Fixed roughDistance(Fixed dx, Fixed dz) {
+    const auto [shorter, longer] = std::minmax({std::abs(dx), std::abs(dz)});
+    return longer + shorter - shorter / 2;
 }
 
 Fixed cosine(int angle) {

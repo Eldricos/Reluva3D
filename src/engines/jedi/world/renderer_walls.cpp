@@ -89,8 +89,8 @@ void SceneRenderer::drawWall(const WallPiece &piece, std::vector<Doorway> &doorw
     const SceneWall &wall = sector.walls[size_t(piece.wall)];
     const SceneSector *next = wall.next >= 0 ? &sectorOf(wall.next) : nullptr;
     // Between two skies there's no wall, nor between two pits.
-    const bool noTop = next && (next->flags & Level::kSectorJoinsSky);
-    const bool noBottom = next && (next->flags & Level::kSectorJoinsPit);
+    const bool noTop = next && (next->flags[0] & Level::kSectorJoinsSky);
+    const bool noBottom = next && (next->flags[0] & Level::kSectorJoinsPit);
     const bool hasTop = next && (wall.parts & SceneWall::kHasTop) && !noTop;
     const bool hasBottom = next && (wall.parts & SceneWall::kHasBottom) && !noBottom;
 
@@ -101,12 +101,12 @@ void SceneRenderer::drawWall(const WallPiece &piece, std::vector<Doorway> &doorw
         return toWhole(rows.left) < _window.top && toWhole(rows.right) < _window.top;
     };
     Ends ceilingRows = rowsOf(piece, sector.ceilingHeight);
-    if (noTop && (sector.flags & Level::kSectorSky))
+    if (noTop && (sector.flags[0] & Level::kSectorSky))
         ceilingRows = {fromWhole(View::kTopRow), fromWhole(View::kTopRow)};
     if (isBelow(ceilingRows))
         return hideWall(piece, true);
     Ends floorRows = rowsOf(piece, sector.floorHeight);
-    if (noBottom && (sector.flags & Level::kSectorPit))
+    if (noBottom && (sector.flags[0] & Level::kSectorPit))
         floorRows = {fromWhole(View::kBottomRow), fromWhole(View::kBottomRow)};
     if (isAbove(floorRows))
         return hideWall(piece, false);
@@ -183,11 +183,11 @@ void SceneRenderer::drawPart(const SceneWall &wall, const WallPiece &piece, cons
         const Hit at = hit(piece, x);
         const Fixed u = add(at.u, part.covering.x);
         int column = (u >> 16) & (picture.w - 1);
-        if (wall.flags & SceneWall::kFlipped)
+        if (wall.flags[0] & SceneWall::kFlipped)
             column = picture.w - 1 - column;
         const Fixed step = divide(part.height, add(subtract(to, from), kOne));
         const Fixed v = add(multiply(add(subtract(to, fromWhole(bottom)), kHalf), step), part.covering.y);
-        const uint8_t *shades = shadesAt(at.z, wall.light);
+        const uint8_t *shades = shadesAt(at.z, toWhole(wall.light));
         drawColumn(x, top, bottom,
                    {&picture.pixels[size_t(column) * size_t(picture.h)], picture.h, true, v, step, false}, shades);
         if (part.hasSign)
@@ -197,7 +197,7 @@ void SceneRenderer::drawPart(const SceneWall &wall, const WallPiece &piece, cons
 
 void SceneRenderer::drawSign(const SceneWall &wall, int x, int top, int bottom, Fixed u, Fixed foot, Fixed step,
                              const uint8_t *shades) {
-    const Bitmap::Part *texture = textureOf(wall.sign.texture);
+    const Bitmap::Part *texture = textureOf(wall.sign.texture, wall.signFrame);
     if (!texture || u < wall.sign.x)
         return;
     const Picture &picture = texture->picture;
@@ -213,7 +213,7 @@ void SceneRenderer::drawSign(const SceneWall &wall, int x, int top, int bottom, 
     const Fixed v = multiply(add(subtract(last, fromWhole(to)), kHalf), step);
     drawColumn(x, from, to,
                {&picture.pixels[size_t(column) * size_t(picture.h)], picture.h, false, v, step, texture->seeThrough()},
-               (wall.flags & SceneWall::kBrightSign) ? nullptr : shades);
+               (wall.flags[0] & SceneWall::kBrightSign) ? nullptr : shades);
 }
 
 // 0x53130
@@ -233,7 +233,7 @@ void SceneRenderer::drawFence(const Doorway &doorway) {
             continue;
         const Hit at = hit(piece, x);
         int column = (add(at.u, wall.middle.x) >> 16) & (picture.w - 1);
-        if (wall.flags & SceneWall::kFlipped)
+        if (wall.flags[0] & SceneWall::kFlipped)
             column = picture.w - 1 - column;
         const Fixed step = divide(wall.middleHeight, add(subtract(to, from), kOne));
         const Fixed v = add(multiply(add(subtract(to, fromWhole(bottom)), kHalf), step), wall.middle.y);
@@ -241,7 +241,7 @@ void SceneRenderer::drawFence(const Doorway &doorway) {
         drawColumn(
             x, top, bottom,
             {&picture.pixels[size_t(column) * size_t(picture.h)], picture.h, true, v, step, texture->seeThrough()},
-            shadesAt(at.z, wall.light));
+            shadesAt(at.z, toWhole(wall.light)));
     }
 }
 

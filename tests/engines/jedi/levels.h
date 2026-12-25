@@ -54,6 +54,25 @@ inline Bytes makeLamp(int size, uint8_t color) {
     return out;
 }
 
+/** What the words over a mission are made of: letters of one colour, and a few messages. */
+constexpr uint8_t kWordsPaint = 99;
+inline std::vector<Packed> makeWords() {
+    constexpr int kFirst = '!';
+    constexpr int kLast = 'z';
+    constexpr int kWidth = 4;
+    constexpr int kHeight = 6;
+    Bytes font = bytesOf("FNT\x15");
+    put(font, {kHeight, 1, 3, 2, kFirst, kLast});
+    font.resize(32);
+    for (int letter = kFirst; letter <= kLast; ++letter) {
+        font.push_back(kWidth);
+        font.resize(font.size() + size_t(kWidth) * kHeight, kWordsPaint);
+    }
+    return {{"GLOWING.FNT", font},
+            {"TEXT.MSG", bytesOf("MSG 1.0\r\nMSGS 4\r\n300 3: \"red key\"\r\n400 1: \"plans\"\r\n"
+                                 "461 0: \"done\"\r\n500 5: \"no matter\"\r\nEND\r\n")}};
+}
+
 /** What a test may change of the made-up level. */
 struct MadeUpLevel {
     int light = 31;     // of the nearer room; the farther is always in full light
@@ -61,16 +80,22 @@ struct MadeUpLevel {
     int farFloor = -2;  // the farther room's heights, over the nearer's -10 to 0
     int farCeiling = -8;
     int farFlags = jedi::Level::kSectorSky;
+    int farSecond = 0; // the farther room's walkway or water, from its floor
+    int nearFlags = 0;
+    int farWallFlags = 0; // the farther room's walls'
+    bool hasLamp = true;
     bool hasFence = false;
     bool hasSign = false;
     std::string objects; // more lines of the .o, `count` objects
     int count = 0;
+    std::string machines; // the items of the .inf
 };
 
 /**
- * The files of a level called ONE. The nearer room is 16 by 16 from (0, 0),
- * and the player starts at (8, 2) in it, looking along z; the farther one is
- * behind it, up to z = 32, with a lamp at (8, 24).
+ * The files of a level called ONE. The nearer room, "near", is 16 by 16 from (0, 0),
+ * and the player starts at (8, 2) in it, looking along z; the farther one,
+ * "far", is behind it, up to z = 32, with a lamp at (8, 24). Each room's wall 1
+ * is the farther one, and wall 3 the nearer.
  */
 inline std::vector<Packed> makeLevel(const MadeUpLevel &made = {}) {
     const auto wall = [](int left, int right, int next, int mirror, int sign, int flags) {
@@ -82,30 +107,36 @@ inline std::vector<Packed> makeLevel(const MadeUpLevel &made = {}) {
         return std::string(line);
     };
     const auto room = [](int number, int light, int floor, int floorHeight, int ceiling, int ceilingHeight, int flags,
-                         int z) {
+                         int second, int z) {
         char text[512];
         std::snprintf(text, sizeof text,
-                      "SECTOR %d\nNAME\nAMBIENT %d\nFLOOR TEXTURE %d 0.00 0.00 0\nFLOOR ALTITUDE %d.00\n"
-                      "CEILING TEXTURE %d 0.00 0.00 0\nCEILING ALTITUDE %d.00\nSECOND ALTITUDE 0.00\nFLAGS %d 0 0\n"
+                      "SECTOR %d\nNAME %s\nAMBIENT %d\nFLOOR TEXTURE %d 0.00 0.00 0\nFLOOR ALTITUDE %d.00\n"
+                      "CEILING TEXTURE %d 0.00 0.00 0\nCEILING ALTITUDE %d.00\nSECOND ALTITUDE %d.00\nFLAGS %d 0 0\n"
                       "LAYER 0\nVERTICES 4\nX: 0.00 Z: %d.00\nX: 0.00 Z: %d.00\nX: 16.00 Z: %d.00\n"
                       "X: 16.00 Z: %d.00\nWALLS 4\n",
-                      number, light, floor, floorHeight, ceiling, ceilingHeight, flags, z, z + 16, z + 16, z);
+                      number, number == 0 ? "near" : "far", light, floor, floorHeight, ceiling, ceilingHeight, second,
+                      flags, z, z + 16, z + 16, z);
         return std::string(text);
     };
+    size_t machines = 0;
+    for (size_t at = 0; (at = made.machines.find("ITEM:", at)) != std::string::npos; ++at)
+        ++machines;
     const std::string level =
         "LEV 2.1\nLEVELNAME one\nPALETTE ONE.PAL\nPARALLAX 1024.0000 1024.0000\nTEXTURES 9\nTEXTURE: WALL.BM\n"
         "TEXTURE: FLOOR.BM\nTEXTURE: CEILING.BM\nTEXTURE: SKY.BM\nTEXTURE: TOP.BM\nTEXTURE: BOTTOM.BM\n"
         "TEXTURE: SIGN.BM\nTEXTURE: FENCE.BM\nTEXTURE: LIT.BM\nNUMSECTORS 2\n" +
-        room(0, made.light, made.floorPaint, 0, 2, -10, 0, 0) + wall(0, 1, -1, -1, -1, 0) +
+        room(0, made.light, made.floorPaint, 0, 2, -10, made.nearFlags, 0, 0) + wall(0, 1, -1, -1, -1, 0) +
         wall(1, 2, 1, 3, made.hasSign ? 6 : -1, made.hasFence ? 1 : 0) + wall(2, 3, -1, -1, -1, 0) +
-        wall(3, 0, -1, -1, -1, 0) + room(1, 31, 1, made.farFloor, 3, made.farCeiling, made.farFlags, 16) +
-        wall(0, 1, -1, -1, -1, 0) + wall(1, 2, -1, -1, -1, 0) + wall(2, 3, -1, -1, -1, 0) + wall(3, 0, 0, 1, -1, 0);
+        wall(3, 0, -1, -1, -1, 0) +
+        room(1, 31, 1, made.farFloor, 3, made.farCeiling, made.farFlags, made.farSecond, 16) +
+        wall(0, 1, -1, -1, -1, made.farWallFlags) + wall(1, 2, -1, -1, -1, made.farWallFlags) +
+        wall(2, 3, -1, -1, -1, made.farWallFlags) + wall(3, 0, 0, 1, -1, made.farWallFlags);
     const std::string objects =
         "O 1.1\nLEVELNAME one\nPODS 1\nPOD: BOX.3DO\nSPRS 0\nFMES 1\nFME: LAMP.FME\nSOUNDS 0\nOBJECTS " +
-        std::to_string(2 + made.count) +
+        std::to_string(1 + int(made.hasLamp) + made.count) +
         "\nCLASS: SPIRIT DATA: 0 X: 8.00 Y: 0.00 Z: 2.00 PCH: 0.00 YAW: 0.00 ROL: 0.00 DIFF: 1\n"
-        "SEQ\nLOGIC: PLAYER\nEYE: TRUE\nSEQEND\n"
-        "CLASS: FRAME DATA: 0 X: 8.00 Y: -2.00 Z: 24.00 PCH: 0.00 YAW: 0.00 ROL: 0.00 DIFF: 1\n" +
+        "SEQ\nLOGIC: PLAYER\nEYE: TRUE\nSEQEND\n" +
+        (made.hasLamp ? "CLASS: FRAME DATA: 0 X: 8.00 Y: -2.00 Z: 24.00 PCH: 0.00 YAW: 0.00 ROL: 0.00 DIFF: 1\n" : "") +
         made.objects;
     // A square, seen from the south of it.
     const std::string box = "3DO 1.20\n3DONAME box\nOBJECTS 1\nVERTICES 4\nPOLYGONS 1\nPALETTE ONE.PAL\nTEXTURES 0\n"
@@ -120,6 +151,7 @@ inline std::vector<Packed> makeLevel(const MadeUpLevel &made = {}) {
         shades[i] = uint8_t(i % 256 == kLitPaint ? kLitPaint + i / 256 : i % 256);
     return {{"ONE.LEV", bytesOf(level)},
             {"ONE.O", bytesOf(objects)},
+            {"ONE.INF", bytesOf("INF 1.0\nLEVELNAME one\nITEMS " + std::to_string(machines) + "\n" + made.machines)},
             {"ONE.PAL", palette},
             {"ONE.CMP", shades},
             {"WALL.BM", makeTexture(8, kWallPaint)},

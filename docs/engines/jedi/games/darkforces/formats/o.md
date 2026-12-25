@@ -51,7 +51,7 @@ Between a line with `SEQ` and one with `SEQEND`, a setting a line, read at
 | Setting | How many | What *(published)* |
 |---|---|---|
 | `LOGIC:`, `TYPE:` | 4,985 | What it is and how it behaves: an enemy, an item, scenery. An object may have several |
-| `RADIUS:`, `HEIGHT:` | 250 | Its size, to walk into |
+| `RADIUS:`, `HEIGHT:` | 250 | Its size, to walk into; without them, that of its picture or model *(from the code)* |
 | `DELAY:`, `INTERVAL:`, `MIN_DIST:`, `MAX_DIST:`, `MAX_ALIVE:`, `NUM_TERMINATE:` | 430 | For `LOGIC: GENERATOR`, which makes enemies: when it starts and how often, how near and far from the player, how many at once and in all |
 | `BOSS:` | 18 | Its death moves the elevator named `boss` to its next stop (`mohc`, for the last Dark Trooper) |
 | `EYE:` | 14 | The player sees from it |

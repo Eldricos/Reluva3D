@@ -4,6 +4,7 @@
 #include "engines/jedi/world/scene.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdlib>
 #include <limits>
@@ -15,6 +16,9 @@ namespace {
 
 // A distance of 1 is 8 of a wall's pixels.
 constexpr int kWallPixels = 8;
+
+// How much farther an open sky or pit goes than it's drawn.
+constexpr Fixed kOpenDepth = 100 * kOne;
 
 enum class Side { kLeft, kOn, kRight };
 
@@ -81,6 +85,53 @@ void Scene::measureWall(SceneWall &wall, const SceneSector &own) const {
     if (wall.middle.texture >= 0)
         wall.middleHeight = pixels(wall.parts & SceneWall::kHasTop ? next.ceilingHeight : own.ceilingHeight,
                                    wall.parts & SceneWall::kHasBottom ? next.floorHeight : own.floorHeight);
+}
+
+Fixed SceneSector::solidFloor() const {
+    return (flags[0] & Level::kSectorPit) ? add(floorHeight, kOpenDepth) : floorHeight;
+}
+
+Fixed SceneSector::solidCeiling() const {
+    return (flags[0] & Level::kSectorSky) ? subtract(ceilingHeight, kOpenDepth) : ceilingHeight;
+}
+
+Fixed SceneSector::footing() const {
+    const Fixed second = add(floorHeight, secondHeight);
+    return secondHeight < 0 ? second : std::max(solidFloor(), second);
+}
+
+SceneSector::Gap SceneSector::gapAt(Fixed y) const {
+    const Fixed second = add(floorHeight, secondHeight);
+    Gap gap{second, ceilingHeight};
+    if (secondHeight < 0 && subtract(y, 2 * kOne) > second)
+        gap = {floorHeight, second};
+    if (flags[0] & Level::kSectorPit)
+        gap.floor = add(gap.floor, kOpenDepth);
+    if (flags[0] & Level::kSectorSky)
+        gap.ceiling = subtract(gap.ceiling, kOpenDepth);
+    return gap;
+}
+
+// 0x57d3c, 0x8a10a
+void Scene::measureSpan(SceneWall &wall, const SceneSector &own, bool isMoved) {
+    const Level::Vertex &a = own.vertices[size_t(wall.left)];
+    const Level::Vertex &b = own.vertices[size_t(wall.right)];
+    const Fixed dx = subtract(b.x, a.x);
+    const Fixed dz = subtract(b.z, a.z);
+    wall.span = distanceOf(dx, dz);
+    // The level as it's read has finer directions than those worked out in play (0x15ffd).
+    const Fixed length = isMoved ? wall.span : Fixed(std::sqrt(double(dx) * dx + double(dz) * dz));
+    wall.directionX = divide(dx, length);
+    wall.directionZ = divide(dz, length);
+    wall.angle = angleOf(dx, dz);
+}
+
+void Scene::moveWall(int sector, int wall, const Level::Vertex &to) {
+    SceneSector &own = sectors[size_t(sector)];
+    SceneWall &moved = own.walls[size_t(wall)];
+    own.vertices[size_t(moved.left)] = to;
+    measureSpan(moved, own, true);
+    measureSpan(wall > 0 ? own.walls[size_t(wall) - 1] : own.walls.back(), own, true);
 }
 
 // 0x5a834, 0x5aa18

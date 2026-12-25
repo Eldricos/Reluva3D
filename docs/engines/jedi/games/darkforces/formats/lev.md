@@ -41,7 +41,7 @@ and what doesn't fit is cut off, not rounded (`0x8eed8`).
 |---|---|
 | `SECTOR` n | Its number |
 | `NAME` name | For the level's script; nearly always empty |
-| `AMBIENT` n | Its light, 0 to 31 |
+| `AMBIENT` n | Its light, 0 to 31; 32, which is as bright, in a few |
 | `FLOOR TEXTURE` t x y n | A texture, by its place in the list from 0, and how far it's moved; the last number is kept |
 | `FLOOR ALTITUDE` y | |
 | `CEILING TEXTURE` t x y n | As the floor's |
@@ -88,31 +88,31 @@ first's two sectors (`0x5a834`).
 ### Sector flags
 
 The first number's bits *(published)*, but for
-those with an address. `0x13880` also acts on three as it reads them (`0x2`,
+those with an address or a link. `0x13880` also acts on three as it reads them (`0x2`,
 `0x40` and `0x80000`):
 
 | Bit | What |
 |---|---|
 | `0x1` | No ceiling: sky (`0x506a0`) |
-| `0x2` | A door: a machine is made for it, with no script |
+| `0x2` | A door: a machine is made for it, with no script ([machinery.md](../systems/machinery.md#elevators)) |
 | `0x4` | Shots bounce off its walls |
 | `0x8` | The sky goes on into it from the next sector's (`0x54970`) |
-| `0x10` | Ice |
-| `0x20` | Snow, which does nothing |
-| `0x40` | A wall that explodes when shot: a machine is made for it |
+| `0x10` | Ice ([moving.md](../systems/moving.md#walking)) |
+| `0x20` | Snow, where a walk ends sooner (the same) |
+| `0x40` | A wall that explodes when shot: a machine is made for it (`0x35178`) |
 | `0x80` | No floor: a pit (`0x506a0`) |
 | `0x100` | The pit goes on into it from the next sector's (`0x53d94`) |
-| `0x200` | What moves in it crushes the player |
+| `0x200` | What moves in it crushes the player ([machinery.md](../systems/machinery.md#in-the-way)) |
 | `0x400` | Its sky ends, and its pit starts, level with the camera, over its walls (`0x506a0`) |
-| `0x800`, `0x1000` | It does a little harm, or much; both together, it's gas |
+| `0x800`, `0x1000` | It does a little harm, or much; both together, it's gas ([moving.md](../systems/moving.md#harm)) |
 | `0x2000`, `0x4000` | Enemies never, or always, work its doors and lifts |
 | `0x8000` | It never hides what stands in the sector it's seen from (`0x506a0`) |
-| `0x10000` | Safe |
+| `0x10000` | One to start again in after dying ([moving.md](../systems/moving.md#dying)) |
 | `0x20000`, `0x40000` | Set in play: it has been drawn; the player is in it |
 | `0x80000` | A secret, counted for the level's total |
 
 The second number is never used. The third is the light it gets when a
-script turns the lights on *(published)*.
+script changes the lights (`0x17eaf`).
 
 ### Wall flags
 
@@ -135,7 +135,8 @@ pictures of the levels were checked with)*:
 
 The third number's *(published)*: `0x1`, the player climbs it whatever its
 height; `0x2`, nobody gets through; `0x4`, enemies don't; `0x8`, shots
-don't.
+don't. Both sides of an opening have these four from either, once the level is
+read (`0x1482e`).
 
 ## In Reluva
 
@@ -163,4 +164,4 @@ don't.
 ## Open questions
 
 - What the number after a floor's or ceiling's texture is for.
-- What the flags without an address do: phases 6 and 7.
+- What the flags without an address or a link do.

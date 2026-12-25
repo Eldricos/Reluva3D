@@ -12,6 +12,10 @@ namespace reluva::jedi {
 
 namespace {
 
+Fixed cutToFixed(double value) {
+    return Fixed(std::clamp(value * 65536.0, double(INT32_MIN), double(INT32_MAX)));
+}
+
 bool isBlank(char c) {
     return c == ' ' || (c >= '\t' && c <= '\r');
 }
@@ -162,12 +166,17 @@ LineScan &LineScan::number(float &out) {
 
 LineScan &LineScan::fixed(Fixed &out) {
     double value = 0;
-    if (!take(value))
-        return *this;
     // Through a float, as the game has it, which drops the last bits of a
     // large number's fraction.
-    const double scaled = double(float(value)) * 65536.0;
-    out = Fixed(std::clamp(scaled, double(INT32_MIN), double(INT32_MAX)));
+    if (take(value))
+        out = cutToFixed(double(float(value)));
+    return *this;
+}
+
+LineScan &LineScan::exact(Fixed &out) {
+    double value = 0;
+    if (take(value))
+        out = cutToFixed(value);
     return *this;
 }
 

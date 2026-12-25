@@ -22,6 +22,8 @@ struct Level {
     ///@{
     static constexpr int kSectorSky = 0x1;
     static constexpr int kSectorPit = 0x80;
+    static constexpr int kSectorDoor = 0x2;
+    static constexpr int kSectorBlastDoor = 0x40;
     /** Seen from a sector with a sky or a pit, it goes on over the wall between. */
     ///@{
     static constexpr int kSectorJoinsSky = 0x8;

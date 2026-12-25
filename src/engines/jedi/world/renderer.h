@@ -221,7 +221,7 @@ private:
     void drawColumn(int x, int top, int bottom, const Column &column, const uint8_t *shades);
     uint8_t *pixelAt(int x, int row) { return &_screen->pixels[size_t(row) * size_t(kScreenWidth) + size_t(x)]; }
     const SceneSector &sectorOf(int index) const { return _scene.sectors[size_t(index)]; }
-    const Bitmap::Part *textureOf(int index) const;
+    const Bitmap::Part *textureOf(int index, int part = 0) const;
 
     const Scene &_scene;
 

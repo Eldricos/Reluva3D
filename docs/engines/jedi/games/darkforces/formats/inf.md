@@ -6,7 +6,7 @@
 
 What a level does, as text: its lifts, doors, moving floors and lights
 (*elevators*), what sets them off (*triggers*), and chutes. How they behave
-is for phase 6 of [PLAN.md](../PLAN.md#phases); this page is about the file.
+is in [machinery.md](../systems/machinery.md); this page is about the file.
 
 ## Layout
 
@@ -56,10 +56,10 @@ Those the files have, with what their words are *(published)*:
 | `MASTER:` | Either | `OFF` for one that waits to be turned on |
 | `TEXT:` | Trigger | The message to show, in `TEXT.MSG` ([msg.md](msg.md)) |
 | `TARGET:` | Chute | The sector it leads to |
-| `AMB_SOUND:` | Level | A sound and two numbers |
-| `SEED:` | Elevator | A number, once, in `EXECUTOR.INF` |
+| `AMB_SOUND:` | Level | A sound, after how many seconds it's heard again, and a number that isn't used *(from the code)* |
 
 Settings the program doesn't know are passed over, and the files have some:
+`SEED:` in `EXECUTOR.INF`,
 `SOUDN:` in `GROMAS.INF`, `EVENT_MASK` without its colon in `JABSHIP.INF`,
 and a `SPEED:` and a `MESSAGE:` at the end of a `STOP:` line in
 `SECBASE.INF`.
@@ -69,6 +69,7 @@ and a `SPEED:` and a `MESSAGE:` at the end of a `STOP:` line in
 - `parseScript` (`src/engines/jedi/formats/objects.h`) reads one into items,
   each with its elevators, triggers and chutes, keeping every setting as
   it's written, the unknown ones too.
+- `Machinery` (`src/engines/jedi/world/machinery.h`) makes the machines of them.
 - The data viewer's *Texts* page shows the file.
 - `reluva-tool jedi formats <install> inf` reads them all.
 
@@ -81,7 +82,3 @@ and a `SPEED:` and a `MESSAGE:` at the end of a `STOP:` line in
   them counted by its number of words; and `jedi.unit.texts`, on one made in
   the test, whole, wrong in several ways, and damaged. The levels are ones
   a fan has changed.
-
-## Open questions
-
-- What `SEED:` does, and `AMB_SOUND:`'s two numbers.

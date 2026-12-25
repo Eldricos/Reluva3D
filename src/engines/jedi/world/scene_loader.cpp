@@ -4,6 +4,7 @@
 #include "common/log.h"
 #include "common/text.h"
 #include "engines/jedi/game_files.h"
+#include "engines/jedi/world/collision.h"
 #include "engines/jedi/world/scene.h"
 
 #include <algorithm>
@@ -16,9 +17,6 @@
 namespace reluva::jedi {
 
 namespace {
-
-// The logic of the object the player is (0x1582e).
-constexpr const char *kPlayerLogic = "PLAYER";
 
 // How many of a sprite's pixels go to a distance of 1, as the game divides by it.
 constexpr Fixed kSpritePixels = 10 * kOne;
@@ -54,14 +52,29 @@ Covering onWall(const Level::Surface &surface) {
     return {surface.texture, Fixed(uint32_t(surface.x) * 8), Fixed(uint32_t(surface.y) * 8)};
 }
 
+// Both sides of an opening let through the same, whichever says so (0x1482e).
+void sharePassages(Scene &scene) {
+    for (SceneSector &sector : scene.sectors) {
+        for (SceneWall &wall : sector.walls) {
+            if (wall.next < 0)
+                continue;
+            int &behind = scene.sectors[size_t(wall.next)].walls[size_t(wall.mirror)].flags[2];
+            wall.flags[2] |= behind & Passage::kShared;
+            behind |= wall.flags[2] & Passage::kShared;
+        }
+    }
+}
+
 // 0x137d0
 void takeShape(const Level &level, Scene &out) {
     for (const Level::Sector &from : level.sectors) {
         SceneSector sector;
-        sector.light = std::clamp(from.light, 0, Colormap::kLevels - 1);
+        sector.name = from.name;
+        sector.light = fromWhole(from.light);
         sector.floorHeight = from.floorHeight;
         sector.ceilingHeight = from.ceilingHeight;
-        sector.flags = from.flags[0];
+        sector.secondHeight = from.secondHeight;
+        sector.flags = from.flags;
         sector.floor = {from.floor.texture, from.floor.x, from.floor.y};
         sector.ceiling = {from.ceiling.texture, from.ceiling.x, from.ceiling.y};
         sector.vertices = from.vertices;
@@ -75,29 +88,123 @@ void takeShape(const Level &level, Scene &out) {
             wall.top = onWall(w.top);
             wall.bottom = onWall(w.bottom);
             wall.sign = onWall(w.sign);
-            wall.flags = w.flags[0];
-            wall.light = int16_t(w.light); // some have 65535 for -1
-            const Level::Vertex &a = from.vertices[size_t(w.left)];
-            const Level::Vertex &b = from.vertices[size_t(w.right)];
-            // Halved first, so that a long wall's square fits (0x579bc).
-            const Fixed dx = subtract(b.x, a.x) / 2;
-            const Fixed dz = subtract(b.z, a.z) / 2;
-            wall.length = squareRoot(add(multiply(dx, dx), multiply(dz, dz))) * 2 * 8;
+            wall.flags = w.flags;
+            wall.light = fromWhole(int16_t(w.light)); // some have 65535 for -1
+            wall.home = from.vertices[size_t(w.left)];
+            Scene::measureSpan(wall, sector, false);
+            wall.length = wall.span * 8;
             sector.walls.push_back(wall);
         }
         out.sectors.push_back(std::move(sector));
     }
+    sharePassages(out);
     // Only now, as walls go by the sectors on both sides.
     for (size_t i = 0; i < level.sectors.size(); ++i)
         out.setHeights(int(i), level.sectors[i].floorHeight, level.sectors[i].ceilingHeight);
 }
 
-bool isPlayer(const LevelObjects::Object &object) {
-    return std::ranges::any_of(object.settings, [](const Setting &setting) {
-        const bool isLogic =
-            text::equalsIgnoreCase(setting.name, "LOGIC:") || text::equalsIgnoreCase(setting.name, "TYPE:");
-        return isLogic && !setting.values.empty() && text::equalsIgnoreCase(setting.values.front(), kPlayerLogic);
-    });
+/** What an object is by its logic. */
+struct Logic {
+    const char *name;
+    uint32_t type;
+    bool isAlive = false;
+    const char *carries = nullptr; // an item
+};
+
+constexpr uint32_t kFighter = SceneObject::kEnemy | SceneObject::kSmart;
+constexpr Fixed kItemHeight = kOne / 4;
+constexpr Fixed kMineHeight = 0x11999; // 1.1
+
+// As the game's memory has them once a mission has started; the bits that
+// say more of a kind of enemy are left out.
+constexpr Logic kLogics[] = {
+    {"PLAYER", SceneObject::kPlayer},
+    {"SCENERY", SceneObject::kScenery},
+    {"BARREL", kFighter},
+    {"LAND_MINE", SceneObject::kMine},
+    {"GENERATOR", SceneObject::kGenerator},
+    {"MOUSEBOT", kFighter, true},
+    {"TURRET", SceneObject::kEnemy, true},
+    {"WELDER", SceneObject::kEnemy, true},
+    {"REMOTE", SceneObject::kEnemy, true},
+    {"SEWER1", SceneObject::kEnemy, true},
+    {"BOBA_FETT", kFighter, true},
+    {"BOSSK", kFighter, true},
+    {"COMMANDO", kFighter, true},
+    {"D_TROOP1", kFighter, true},
+    {"D_TROOP2", kFighter, true},
+    {"G_GUARD", kFighter, true},
+    {"INT_DROID", kFighter, true},
+    {"I_OFFICER", kFighter, true},
+    {"I_OFFICER1", kFighter, true},
+    {"I_OFFICER2", kFighter, true},
+    {"I_OFFICER3", kFighter, true},
+    {"I_OFFICER4", kFighter, true},
+    {"I_OFFICER5", kFighter, true},
+    {"I_OFFICERR", kFighter, true, "RED"},
+    {"I_OFFICERY", kFighter, true, "YELLOW"},
+    {"I_OFFICERB", kFighter, true, "BLUE"},
+    {"KELL", kFighter, true},
+    {"PROBE_DROID", kFighter, true},
+    {"REE_YEES", kFighter, true},
+    {"REE_YEES2", kFighter, true},
+    {"STORM1", kFighter, true},
+    {"TROOP", kFighter, true},
+};
+
+// Items, and whether machines can't crush them.
+struct ItemLogic {
+    const char *name;
+    bool lasts = false;
+};
+constexpr ItemLogic kItems[] = {
+    {"AUTOGUN"},     {"BATTERY"},        {"BLUE"},       {"CANNON"},      {"CLEATS"},
+    {"CONCUSSION"},  {"DATATAPE", true}, {"DETONATOR"},  {"DETONATORS"},  {"DT_WEAPON", true},
+    {"ENERGY"},      {"FUSION"},         {"GOGGLES"},    {"INVINCIBLE"},  {"LIFE"},
+    {"MASK"},        {"MEDKIT"},         {"MINE"},       {"MINES"},       {"MISSILE"},
+    {"MISSILES"},    {"MORTAR"},         {"NAVA", true}, {"PHRIK", true}, {"PILE"},
+    {"PLANS", true}, {"PLASMA"},         {"POWER"},      {"RED"},         {"REVIVE"},
+    {"RIFLE"},       {"SHELL"},          {"SHELLS"},     {"SHIELD"},      {"SUPERCHARGE"},
+    {"YELLOW"},
+};
+
+/** Gives an object what its settings say. */
+void takeSettings(const std::vector<Setting> &settings, SceneObject &out) {
+    std::optional<Fixed> radius;
+    std::optional<Fixed> height;
+    for (const Setting &setting : settings) {
+        if (setting.values.empty())
+            continue;
+        std::string word = setting.values.front();
+        const auto isIt = [&word](const auto &logic) { return text::equalsIgnoreCase(logic.name, word); };
+        if (text::equalsIgnoreCase(setting.name, "RADIUS:")) {
+            LineScan(word).fixed(radius.emplace(0));
+        } else if (text::equalsIgnoreCase(setting.name, "HEIGHT:")) {
+            LineScan(word).fixed(height.emplace(0));
+        } else if (text::equalsIgnoreCase(setting.name, "LOGIC:") || text::equalsIgnoreCase(setting.name, "TYPE:")) {
+            if (text::equalsIgnoreCase(word, "ITEM") && setting.values.size() > 1)
+                word = setting.values[1];
+            if (text::equalsIgnoreCase(word, "UPDATE"))
+                out.carried = false;
+            if (const auto logic = std::ranges::find_if(kLogics, isIt); logic != std::end(kLogics)) {
+                out.type |= logic->type;
+                out.isAlive = logic->isAlive;
+                if (logic->carries)
+                    out.item = logic->carries;
+                if (logic->type == SceneObject::kMine || logic->type == SceneObject::kGenerator) {
+                    out.radius = 0;
+                    out.height = logic->type == SceneObject::kMine ? kMineHeight : 0;
+                }
+            } else if (const auto item = std::ranges::find_if(kItems, isIt); item != std::end(kItems)) {
+                out.type |= SceneObject::kItem;
+                out.lasts = item->lasts;
+                out.item = text::toUpper(word);
+                height = kItemHeight;
+            }
+        }
+    }
+    out.radius = radius.value_or(out.radius);
+    out.height = height.value_or(out.height);
 }
 
 bool isThere(int object, int agent) {
@@ -140,15 +247,29 @@ Error placeObjects(const LevelObjects &from, int difficulty, Scene &out) {
                                " of its list, which is shorter");
         SceneObject object;
         object.place = {o.x, o.y, o.z};
-        const int sector = kind && isThere(o.difficulty, difficulty) ? out.sectorAt(object.place) : -1;
+        const bool isPlace = o.kind == "SAFE";
+        const int sector = (kind || isPlace) && isThere(o.difficulty, difficulty) ? out.sectorAt(object.place) : -1;
         if (sector < 0)
             continue;
+        if (isPlace) {
+            out.safePlaces.push_back({object.place, o.yaw, sector});
+            continue;
+        }
         object.kind = *kind;
         object.data = std::max(o.data, 0);
         object.yaw = o.yaw;
+        object.pitch = o.pitch;
+        object.roll = o.roll;
         object.turn = rotation(o.pitch, o.yaw, o.roll);
-        if (isPlayer(o))
-            out.start = {object.place, o.yaw, sector};
+        if (*kind == SceneObject::Kind::kSprite || *kind == SceneObject::Kind::kFrame) {
+            const bool isSprite = *kind == SceneObject::Kind::kSprite;
+            const SceneSprite &sprite = (isSprite ? out.sprites : out.frames)[size_t(object.data)];
+            object.radius = sprite.radius;
+            object.height = sprite.height;
+        }
+        takeSettings(o.settings, object);
+        if (object.type & SceneObject::kPlayer)
+            out.safePlaces.push_back(out.start = {object.place, o.yaw, sector, int(out.objects.size())});
         out.objects.push_back(object);
         out.moveObject(int(out.objects.size()) - 1, sector);
     }
@@ -258,6 +379,14 @@ SceneSprite toSceneSprite(const Sprite &sprite) {
         }
         out.actions.push_back(std::move(action));
     }
+    // 0x8a31c
+    if (!sprite.actions.empty() && !out.actions.front().views.front().empty()) {
+        const Sprite::Action &first = sprite.actions.front();
+        const SpriteFrame &frame = sprite.frames[size_t(out.actions.front().views.front().front())];
+        const Picture &cell = sprite.cells[size_t(frame.cell)];
+        out.radius = divide(multiply(fromWhole(cell.w / 2), first.width), kSpritePixels);
+        out.height = divide(multiply(fromWhole(cell.h), first.height), kSpritePixels);
+    }
     return out;
 }
 
@@ -268,6 +397,8 @@ SceneSprite toSceneSprite(const StillSprite &sprite) {
     out.frames = {toSceneFrame(sprite.frame, sprite.cell)};
     out.actions.resize(1);
     out.actions.front().views.fill({0});
+    out.radius = divide(fromWhole(sprite.cell.w / 2), kSpritePixels);
+    out.height = divide(fromWhole(sprite.cell.h), kSpritePixels);
     return out;
 }
 
@@ -339,6 +470,49 @@ Error loadScene(const GameFiles &files, const std::string &level, int difficulty
     takeShape(shape, out);
     const Error err = placeObjects(objects, difficulty, out);
     return err ? Error::fail(level + ".O: " + err.message) : err;
+}
+
+Error leaveEnemiesOut(const GameFiles &files, Scene &scene) {
+    struct Key {
+        const char *item;
+        const char *file;
+    };
+    constexpr Key kKeys[] = {{"RED", "IKEYR.FME"}, {"YELLOW", "IKEYY.FME"}, {"BLUE", "IKEYB.FME"}};
+    for (size_t i = 0; i < scene.objects.size(); ++i) {
+        SceneObject &object = scene.objects[i];
+        if (!object.isAlive)
+            continue;
+        const auto key = std::ranges::find(kKeys, object.item, &Key::item);
+        if (key == std::end(kKeys)) {
+            scene.moveObject(int(i), -1);
+            continue;
+        }
+        StillSprite sprite;
+        if (Error err = readOr(files, key->file, "DEFAULT.FME", parseStillSprite, sprite))
+            return err;
+        object.kind = SceneObject::Kind::kFrame;
+        object.data = int(scene.frames.size());
+        object.type = SceneObject::kItem;
+        object.isAlive = false;
+        scene.frames.push_back(toSceneSprite(sprite));
+        object.radius = scene.frames.back().radius;
+        object.height = kItemHeight;
+    }
+    return Error::success();
+}
+
+Error loadMission(const GameFiles &files, const std::string &level, int difficulty, Scene &scene, LevelScript &script) {
+    if (Error err = loadScene(files, level, difficulty, scene))
+        return err;
+    if (Error err = leaveEnemiesOut(files, scene))
+        return err;
+    if (scene.start.object < 0)
+        return Error::fail(level + ".O: has no place for the player");
+    std::vector<uint8_t> data;
+    Error err = files.read(level + ".INF", data);
+    if (!err)
+        err = parseScript(data, script);
+    return err ? Error::fail(level + ".INF: " + err.message) : err;
 }
 
 } // namespace reluva::jedi

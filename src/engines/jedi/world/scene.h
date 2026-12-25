@@ -36,7 +36,7 @@ struct SceneWall {
     static constexpr int kHasBottom = 2;
     ///@}
 
-    /** In `flags`. */
+    /** In the first of `flags`: how it's drawn. */
     ///@{
     static constexpr int kFence = 1;      // the middle texture is drawn in the opening
     static constexpr int kBrightSign = 2; // the sign is in full light
@@ -54,9 +54,18 @@ struct SceneWall {
     Covering top;
     Covering bottom;
     Covering sign;
-    int flags = 0;
-    int light = 0; // added to the sector's
-    /** In the textures' pixels. */
+    int signFrame = 0; // a switch's picture
+    std::array<int, 3> flags{};
+    Fixed light = 0; // added to the sector's
+    /** From its left end to its right one: a direction 1 long, a distance, and an angle. */
+    ///@{
+    Fixed directionX = 0;
+    Fixed directionZ = 0;
+    Fixed span = 0;
+    int angle = 0;
+    ///@}
+    Level::Vertex home; // where its left end was at first, for what turns it
+    /** In the textures' pixels; the length stays what it was at first when the wall changes. */
     ///@{
     Fixed length = 0;
     Fixed middleHeight = 0;
@@ -68,15 +77,32 @@ struct SceneWall {
 
 /** A room; heights grow downwards. */
 struct SceneSector {
-    int light = 0; // 0 to 31
-    int flags = 0;
+    std::string name;
+    Fixed light = 0; // up to 31 whole ones; machines may take it past either end
+    std::array<int, 3> flags{};
     Fixed floorHeight = 0;
     Fixed ceilingHeight = 0;
-    Covering floor;   // moved by distances, not pixels
-    Covering ceiling; // the same
+    Fixed secondHeight = 0; // how far under the floor water goes, or how far over it a walkway is, below 0
+    Covering floor;         // moved by distances, not pixels
+    Covering ceiling;       // the same
     std::vector<Level::Vertex> vertices;
     std::vector<SceneWall> walls;
     std::vector<int> objects; // in Scene::objects, in the order they came in
+
+    /** Where what stands or flies in it is stopped: a pit is 100 deeper than it's drawn, an open sky 100 higher. */
+    ///@{
+    Fixed solidFloor() const;
+    Fixed solidCeiling() const;
+    ///@}
+    /** Its walkway, the bottom of its water, or else its floor (0x5ab0a). */
+    Fixed footing() const;
+
+    struct Gap {
+        Fixed floor;
+        Fixed ceiling;
+    };
+    /** What's under and over a place at a height: a walkway is the one or the other (0x5b9dc). */
+    Gap gapAt(Fixed y) const;
 };
 
 /** A sprite's picture and its place about the object's foot, in the level's distances. */
@@ -99,6 +125,11 @@ struct SceneSprite {
     std::vector<Action> actions;
     std::vector<SceneFrame> frames;
     std::vector<Picture> cells;
+    /** The room an object with it takes, if it doesn't say: half as wide as the first picture, and as high. */
+    ///@{
+    Fixed radius = 0;
+    Fixed height = 0;
+    ///@}
 };
 
 /** A model's parts in one, its texture places in pixels. */
@@ -126,15 +157,39 @@ struct SceneModel {
 struct SceneObject {
     enum class Kind { kUnseen, kSprite, kFrame, kModel };
 
+    /** In `type`, as in the game: what others know it by. */
+    ///@{
+    static constexpr uint32_t kEnemy = 0x1;
+    static constexpr uint32_t kItem = 0x80;
+    static constexpr uint32_t kPhysical = 0x200; // a shot or a bomb
+    static constexpr uint32_t kScenery = 0x100;
+    static constexpr uint32_t kGenerator = 0x400; // where enemies come from, itself unseen
+    static constexpr uint32_t kMine = 0x2800;
+    static constexpr uint32_t kSmart = 0x800; // one that opens doors
+    static constexpr uint32_t kPlayer = 0x80000000;
+    ///@}
+
     Kind kind = Kind::kUnseen;
     int data = 0; // in the scene's list for its kind
     Vector3 place;
     int yaw = 0;
+    int pitch = 0; // this and roll are a model's
+    int roll = 0;
     int action = 0;
     int frame = 0;
     bool shines = false; // drawn in full light
     Matrix3 turn;        // a model's
     int sector = -1;
+    uint32_t type = 0;
+    bool carried = true; // moves along with what it's on
+    bool lasts = false;  // an item that machines can't crush
+    /** The room it takes: half its width, and up from its place, or down when below 0. Without a radius it stops nobody. */
+    ///@{
+    Fixed radius = 0;
+    Fixed height = 0;
+    ///@}
+    bool isAlive = false; // it fights, or walks about
+    std::string item;     // which one it is or carries, by its logic's name
 };
 
 /**
@@ -142,11 +197,12 @@ struct SceneObject {
  * they need (docs/engines/jedi/games/darkforces/systems/drawing.md).
  */
 struct Scene {
-    /** Where a player starts. */
+    /** Where a player starts, or starts again. */
     struct Start {
         Vector3 place;
         int yaw = 0;
         int sector = -1;
+        int object = -1; // the player's own, in Scene::objects
     };
 
     std::vector<Bitmap> textures; // one that's missing has no parts
@@ -160,13 +216,19 @@ struct Scene {
     Fixed parallaxX = 0;
     Fixed parallaxY = 0;
     Start start;
+    std::vector<Start> safePlaces; // where a player who dies goes on from
 
     /** Works out what depends on a sector's heights, for its walls and those facing them (0x5a834, 0x5a888). */
     void setHeights(int sector, Fixed floor, Fixed ceiling);
+    /** Moves the left end of a wall, which is the right end of the one before it (0x57480). */
+    void moveWall(int sector, int wall, const Level::Vertex &to);
     /** Which sector a place is in, the smallest if they overlap (0x5a044); -1 for none. */
     int sectorAt(const Vector3 &place) const;
     /** Puts an object in a sector's list, taking it out of the one it's in; -1 for none. */
     void moveObject(int object, int sector);
+
+    /** Works out a wall's direction, span and angle from its ends (0x57d3c, 0x8a10a). */
+    static void measureSpan(SceneWall &wall, const SceneSector &own, bool isMoved);
 
 private:
     void measureWall(SceneWall &wall, const SceneSector &own) const;
@@ -174,10 +236,19 @@ private:
 
 /**
  * Loads a level and what its .o places in it, by the name JEDI.LVL has for
- * it. What its .inf and the objects' logics do isn't done.
+ * it. What its .inf does is for Machinery.
  * @param difficulty 1 to 3, as an agent's.
  */
 Error loadScene(const GameFiles &files, const std::string &level, int difficulty, Scene &out);
+
+/** Loads a level as it's played, and what it does. */
+Error loadMission(const GameFiles &files, const std::string &level, int difficulty, Scene &scene, LevelScript &script);
+
+/**
+ * Takes out of a scene all that would move of itself, till Reluva can do it.
+ * Where an officer had a key, the key lies.
+ */
+Error leaveEnemiesOut(const GameFiles &files, Scene &scene);
 
 /** For loadScene: each made from the file as it was read. */
 ///@{

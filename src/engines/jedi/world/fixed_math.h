@@ -48,6 +48,12 @@ constexpr Fixed divide(Fixed a, Fixed b) {
 /** The square root, dropped downwards, as the game works it out in 32 bits: of a negative number it's of no use (0x8a0a4). */
 Fixed squareRoot(Fixed value);
 
+/** How long (dx, dz) is; halved first, so that a long one's square fits (0x579bc). */
+Fixed distanceOf(Fixed dx, Fixed dz);
+
+/** About how long (dx, dz) is, at most an eighth out: the longer and half the shorter (0x8a192). */
+Fixed roughDistance(Fixed dx, Fixed dz);
+
 /** A quarter of a turn, and a whole one, in the game's angles. */
 ///@{
 constexpr int kQuarterTurn = 0x1000;
