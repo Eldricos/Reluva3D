@@ -127,6 +127,8 @@ are the SDK headers' (`directx/interfaces.cpp`).
     clamped to 0 to 1 at the vertex), materials and their vertex-colour
     sources, and texture coordinate generation and
     transforms;
+  - vertex blending between world matrices, Direct3D 8's by index too,
+    on a machine said to have it ([below](#vertex-blending));
   - clipping to the view volume and to 6 planes of the program's own
     (`SetClipPlane`), and culling by winding; a flat-shaded
     triangle keeps its first vertex's colour however clipping cuts it;
@@ -373,12 +375,83 @@ have in their tests' records. No engine asks for it yet.
   `GetRasterStatus` is in the vertical blank every other time it's asked,
   so that a program waiting for either goes on: Reluva's own choice.
 - **Refused**, with `D3DERR_INVALIDCALL`: volume textures, multisampling,
-  and vertices with blending weights.
+  and, without [vertex blending](#vertex-blending), declarations with
+  blend weights or indices for the fixed function.
 - **Taken and not done:** clip planes, the hardware cursor, the level of
   detail (`SetLOD`, `MIPMAPLODBIAS`), and line patterns. The device's
   capabilities don't have them.
 - **Not stood in for:** `ProcessVertices`, `CreateAdditionalSwapChain` and
   the curved surfaces' methods end the run, naming the method.
+
+### Vertex blending
+
+Skinning in Direct3D 7's and 8's fixed function: each vertex taken to the
+camera by several world matrices, and the results added up by its
+weights. It's there only with `DirectX::vertexBlending`
+(`MediaLibraries::Machine::vertexBlending`,
+[media-libraries.md](media-libraries.md)), off by default. A program
+that reads the caps may draw its models another way when they say it
+blends, so the games hosted without it keep their tests' records; and
+with it off, `VERTEXBLEND` changes nothing, whatever a program sets.
+No host turns it on yet.
+
+- **What the devices say:** Direct3D 7's `wMaxVertexBlendMatrices` 4 (in
+  `D3DDEVICEDESC7` at byte 214, after `wMaxUserClipPlanes`), Direct3D 8's
+  `MaxVertexBlendMatrices` 4 and `MaxVertexBlendMatrixIndex` 255, as
+  software vertex processing has; 0 without the switch.
+  `VertexProcessingCaps` doesn't say `D3DVTXPCAPS_TWEENING`.
+- **The blend:** `VERTEXBLEND` (151) 1, 2 or 3 takes that many weights
+  from each vertex's betas, the floats after x, y and z (`D3DFVF_XYZB1`
+  to `XYZB5`). It blends that many world matrices and one more, whose
+  weight is what the others leave of 1. Direct3D 7's matrices are
+  `WORLD` (1) and `WORLD1` to `WORLD3` (4 to 6), Direct3D 8's
+  `D3DTS_WORLDMATRIX(0)` to `(3)` (256 to 259). The vertex and its normal
+  are each taken to the camera by each matrix times the view, and added
+  up by weight; the same as blending the matrices, as the blend is
+  linear. Lighting, fog and generated texture coordinates then take the
+  blended position and normal, and `NORMALIZENORMALS` normalizes the
+  normal after the blend. Direct3D 8's `0WEIGHTS` (256) takes one
+  matrix at weight 1.
+- **A vertex with fewer betas than the state asks for** is blended by
+  those it has; with none (`D3DFVF_XYZ`), it's drawn by the world matrix
+  alone. One with more takes the first ones the state asks for
+  *(guessed)*: Microsoft's pages say only that a vertex must have the
+  weights the state asks for.
+- **By index** (Direct3D 8): with `INDEXEDVERTEXBLENDENABLE` (167) and
+  `D3DFVF_LASTBETA_UBYTE4` (0x1000), the last beta is four bytes, the
+  first matrix's index the lowest, each naming `D3DTS_WORLDMATRIX(0)` to
+  `(255)` (256 to 511). Without the state, the indices are passed over
+  and the matrices are 0 to 3, as Microsoft's page says; without the
+  bytes, the state does nothing *(guessed)*.
+- **Declarations** (Direct3D 8): a `CreateVertexShader` layout without a
+  function may have `D3DVSDE_BLENDWEIGHT` (1) as `FLOAT1` to `FLOAT4`
+  and `D3DVSDE_BLENDINDICES` (2) as `UBYTE4`, the type Microsoft's page
+  gives for them. They're gathered after the position as an FVF's betas
+  are, and drawn as that FVF.
+- **What's the same:** a draw that blends nothing (blending off, the
+  state `DISABLE`, a vertex without betas, `0WEIGHTS` without an index)
+  goes by the same arithmetic as without the switch, to the bit. Only a
+  blended vertex's position is worked out another way: taken to the
+  camera, then by the projection.
+- **Left out:** `TWEENING` (255), which blends two positions from a
+  declaration's second stream by `TWEENFACTOR`: drawn by the world matrix
+  alone, as with `DISABLE`. `D3DFVF_LASTBETA_D3DCOLOR` (0x8000), which is
+  Direct3D 9's. Points scaled by distance (`POINTSCALEENABLE`) measure it
+  by world matrix 0 alone. Vertex shaders do their own blending, by
+  their code. Direct3D 7 has no index; its `0x1000` bit is reserved, and
+  not read.
+- `testBlending` in `tests/common/direct3d.cpp` (`common.unit.direct3d`)
+  takes vertices through Direct3D 7's `ProcessVertices`, each with the
+  switch off and on: the caps; one, two and three weights; fewer and
+  more betas than asked for; `TWEENING`; an unblended vertex the same to
+  the bit; and a normal half turned by its weights, lit by a light ahead
+  of it, at its length and normalized. `testBlending` in
+  `tests/common/direct3d8.cpp` (`common.unit.direct3d8`) draws small
+  triangles, on one thread and on the GPU, and finds them where the
+  blend puts them: one to three weights, `0WEIGHTS` with and without an
+  index, two matrices by index and the indices passed over, and a
+  declaration's weight, refused without the switch. No game has run with
+  it yet.
 
 ### Software first
 
@@ -576,6 +649,23 @@ drawn with, `D3DPAL_RESERVED` may not, and any other is free to be set.
   each face; the states Direct3D 7 hasn't got; points; render targets and
   copies; state blocks and lights. No game has run on
   it yet.
+- **Vertex blending** is from Microsoft's published Direct3D 9 pages
+  *Geometry Blending*, *Indexed Vertex Blending*, *Using Indexed Vertex
+  Blending*, `D3DVERTEXBLENDFLAGS`, `D3DRENDERSTATETYPE`, `D3DFVF` and
+  `D3DCAPS9`, whose numbers (`VERTEXBLEND` 151,
+  `INDEXEDVERTEXBLENDENABLE` 167, `TWEENFACTOR` 170, `D3DVBF_` 0 to 3,
+  255 and 256, `D3DTS_WORLD` 256 to `WORLD3` 259, `XYZB1` to `XYZB5` 6
+  to 14, `LASTBETA_UBYTE4` 0x1000, `LASTBETA_D3DCOLOR` 0x8000,
+  `D3DDECLUSAGE_BLENDWEIGHT` 1 and `BLENDINDICES` 2) were checked in
+  Microsoft's Win32 metadata (`d3d9types`, in `microsoft/windows-rs`);
+  Direct3D 8's are the same, as Windows CE .NET 4.2's Direct3D 8 pages
+  (`D3DTS_WORLDn`) agree. Direct3D 7's weren't checked against a
+  published copy: `D3DRENDERSTATE_VERTEXBLEND` 151 and `D3DVBLEND_` 0 to
+  3 are taken to be Direct3D 8's, as the render states the two share are
+  numbered alike *(inferred)*; `wMaxVertexBlendMatrices` at byte 214 is the
+  word between `wMaxUserClipPlanes` (212) and `dwVertexProcessingCaps`
+  (216) *(inferred)*; and `D3DTRANSFORMSTATE_WORLD1` to `WORLD3` as 4 to
+  6 is guessed, as no program has set them yet *(guessed)*.
 - **Where the facts come from:** the DirectX 7 documentation, and the SDK
   headers for interfaces, method orders and IIDs; for Direct3D 1 and 2,
   the DirectX 5 documentation and SDK headers (`directx/d3d5.cpp`). For

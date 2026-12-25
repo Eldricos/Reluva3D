@@ -340,14 +340,17 @@ void testScanner() {
     CHECK(ids["IDirectDraw4"] == Have::kYes && ids["CLSID_DirectPlay"] == Have::kYes);
 }
 
-// DirectX 8's libraries only on a machine said to have them, and each one
-// making its object there; the scanner finds them.
+// DirectX 8's libraries, and vertex blending, only on a machine said to
+// have them, and each library making its object there; the scanner finds
+// them.
 void testDirectX8() {
     for (const bool xp : {false, true}) {
         test::ComProgram p;
         x86::MediaLibraries::Machine machine;
         machine.directX8 = xp;
+        machine.vertexBlending = xp;
         x86::MediaLibraries media(p.process, machine);
+        CHECK(media.directX().vertexBlending == xp);
         const uint32_t d3d8 = p.process.provided("D3D8.dll", "Direct3DCreate8");
         const uint32_t input8 = p.process.provided("DINPUT8.dll", "DirectInput8Create");
         const uint32_t sound8 = p.process.provided("DSOUND.dll", "DirectSoundCreate8");

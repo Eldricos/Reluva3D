@@ -33,6 +33,12 @@ reads which of them a program needs before it's run.
   interfaces take room in the process's memory, and a program of the
   1990s run without them keeps the addresses its tests' records have.
   No host turns them on yet.
+- **Vertex blending** (`Machine::vertexBlending`): Direct3D 7's and 8's
+  devices saying they blend world matrices, and blending by
+  `VERTEXBLEND` ([directx.md](directx.md#vertex-blending)), as a card
+  with transform and lighting in hardware has it. Off by default: a
+  program that finds it may draw its models another way, and the tests'
+  records keep theirs. No host turns it on yet.
 - **MP3 and the wave mapper** (`Machine::mp3Codec`, `Machine::waveMapper`):
   the MPEG Layer-3 decoder Windows 98 and later have, among the
   [Audio Compression Manager](acm.md)'s drivers, and with it WAVE files

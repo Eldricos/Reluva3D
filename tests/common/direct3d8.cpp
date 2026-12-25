@@ -1360,6 +1360,90 @@ void testPixelShaders(Threads threads) {
     CHECK(h.on(kApplyStateBlock, {recorded}) == 0 && h.made(kGetPixelShader, {}) == 0);
 }
 
+// Vertex blending (DirectX::vertexBlending) as a program of Direct3D 8 uses
+// it: the caps; small triangles blended between world matrices 0 and 1
+// (256 and 257), by 0 to 3 weights; by index, from the UBYTE4 after the
+// last weight; and by a declaration's BLENDWEIGHT. The view and projection
+// are left as they are: the screen's 640 by 480 pixels show -1 to 1.
+void testBlending(Threads threads) {
+    for (const bool on : {false, true}) {
+        Harness h(threads);
+        h.dx.vertexBlending = on;
+        const uint32_t caps = h.block(212);
+        CHECK(h.call(h.d3d, kGetDeviceCaps, {0, 1, caps}) == 0);
+        CHECK(h.cpu.read32(caps + 4 * 42) == (on ? 4 : 0));   // MaxVertexBlendMatrices
+        CHECK(h.cpu.read32(caps + 4 * 43) == (on ? 255 : 0)); // MaxVertexBlendMatrixIndex
+        const auto world = [&](uint32_t which, float x, float y) {
+            std::vector<uint32_t> m(16, 0);
+            for (const size_t i : {0, 5, 10, 15})
+                m[i] = bits(1);
+            m[12] = bits(x), m[13] = bits(y);
+            CHECK(h.on(kSetTransform, {which, h.words(m)}) == 0);
+        };
+        world(257, 0.5f, 0);
+        world(258, 0, 0.5f);
+        world(259, -0.25f, -0.25f);
+        world(256 + 5, 0.5f, 0);
+        world(256 + 9, -0.5f, 0.5f);
+        world(256 + 255, 0, -0.5f);
+        // A triangle about the middle, its vertices' betas `betas` each.
+        const auto triangle = [&](uint32_t fvf, const std::vector<uint32_t> &betas) {
+            std::vector<uint32_t> v;
+            for (const auto &[x, y] : {std::pair{-0.03f, -0.04f}, {0.03f, -0.04f}, {0.0f, 0.04f}}) {
+                for (const uint32_t w : {bits(x), bits(y), bits(0.5f)})
+                    v.push_back(w);
+                v.insert(v.end(), betas.begin(), betas.end());
+                v.push_back(0xff00ff00u);
+            }
+            h.clear(0);
+            CHECK(h.on(kSetVertexShader, {fvf}) == 0);
+            CHECK(h.on(kDrawPrimitiveUP, {4, 1, h.words(v), uint32_t(v.size() / 3) * 4}) == 0);
+        };
+        // Drawn about the pixel of x, y (in -1 to 1), and not in the middle if that's elsewhere.
+        const auto drawnAt = [&](float x, float y) {
+            const auto px = uint32_t(320 + 320 * x);
+            const auto py = uint32_t(240 - 240 * y);
+            return h.drawn(px, py) == 0x00ff00 && (px == 320 && py == 240 ? true : h.drawn(320, 240) == 0);
+        };
+        const uint32_t b1 = 0x6 | 0x40;
+        const uint32_t b2 = 0x8 | 0x40;
+        const uint32_t b3 = 0xa | 0x40;
+        const uint32_t ubyte4 = 0x1000;
+        h.state(151, 1); // VERTEXBLEND: 1WEIGHTS
+        triangle(b1, {bits(0.5f)});
+        CHECK(on ? drawnAt(0.25f, 0) : drawnAt(0, 0));
+        h.state(151, 2);
+        triangle(b2, {bits(0.25f), bits(0.25f)});
+        CHECK(on ? drawnAt(0.125f, 0.25f) : drawnAt(0, 0));
+        h.state(151, 3);
+        triangle(b3, {bits(0), bits(0.5f), bits(0)});
+        CHECK(on ? drawnAt(0.125f, -0.125f) : drawnAt(0, 0));
+        // 0WEIGHTS: world matrix 0 alone, but by an index.
+        h.state(151, 256);
+        triangle(b1, {bits(0.5f)});
+        CHECK(drawnAt(0, 0));
+        h.state(167, 1); // INDEXEDVERTEXBLENDENABLE
+        triangle(b1 | ubyte4, {0xff});
+        CHECK(on ? drawnAt(0, -0.5f) : drawnAt(0, 0));
+        // Two matrices by index, 5 and 9; and the indices passed over when
+        // indexing is off, for matrices 0 and 1.
+        h.state(151, 1);
+        triangle(b2 | ubyte4, {bits(0.5f), 0x0905});
+        CHECK(on ? drawnAt(0, 0.25f) : drawnAt(0, 0));
+        h.state(167, 0);
+        triangle(b2 | ubyte4, {bits(0.5f), 0x0905});
+        CHECK(on ? drawnAt(0.25f, 0) : drawnAt(0, 0));
+        // A declaration's weight: refused for the fixed function without blending.
+        const uint32_t declaration =
+            h.words({0x20000000u, 0x40020000u, 0x40000001u, 0x40040005u, 0xffffffffu}); // FLOAT3, FLOAT1, D3DCOLOR
+        CHECK(h.on(kCreateVertexShader, {declaration, 0, h.out, 0}) == (on ? 0 : kInvalidCall));
+        if (on) {
+            triangle(h.cpu.read32(h.out), {bits(0.5f)});
+            CHECK(drawnAt(0.25f, 0));
+        }
+    }
+}
+
 template<void (*Test)(Threads)>
 void onBoth(const std::filesystem::path &) {
     Test(Threads::kOne);
@@ -1577,6 +1661,7 @@ const test::Suite kSuite("common.unit.direct3d8", {
                                                       {"points", onBoth<testPoints>},
                                                       {"targets", onBoth<testTargets>},
                                                       {"states", onBoth<testStates>},
+                                                      {"vertex blending", onBoth<testBlending>},
                                                       {"instructions", onBoth<testInstructions>},
                                                       {"vertexshaders", onBoth<testVertexShaders>},
                                                       {"shaderobjects", onBoth<testShaderObjects>},

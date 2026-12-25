@@ -80,6 +80,11 @@ public:
         // their tests' records have.
         bool directX8 = false;
         bool a3d = false; // a card with Aureal A3D
+        // Direct3D 7's and 8's vertex blending (DirectX::vertexBlending), as
+        // a card with hardware transform and lighting of 2000 on has it. Off
+        // by default, as a program that finds it may draw its models
+        // another way: the tests' records keep theirs.
+        bool vertexBlending = false;
         // The Fraunhofer MPEG Layer-3 decoder Windows 98 and later ship:
         // MP3 among the Audio Compression Manager's drivers, and heard in
         // WAVE files and films (PlaySound, MCI, MCIWnd, DirectShow). Off by

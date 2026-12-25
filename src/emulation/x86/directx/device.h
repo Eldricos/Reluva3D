@@ -587,6 +587,16 @@ private:
     // A D3DTRANSFORMSTATETYPE as `transforms` has it: Direct3D 8's world
     // matrices are from 256 on.
     uint32_t transformIndex(uint32_t type) const { return version8 && type == 256 ? 1 : type; }
+    // World matrix `n` (0 to 255) as `transforms` has it: Direct3D 7's
+    // WORLD1 to WORLD3 are 4 to 6.
+    uint32_t worldMatrix(uint32_t n) const { return n == 0 ? 1 : version8 ? 256 + n : 3 + n; }
+    // What VERTEXBLEND blends a draw's vertices by, with DirectX::vertexBlending.
+    struct VertexBlend {
+        bool on = false; // else world matrix 0 alone
+        int weights = 0; // read from each vertex; one matrix more is blended
+        bool indexed = false;
+    };
+    VertexBlend vertexBlend(const VertexLayout &layout) const;
     // Points as Direct3D 8 draws them: squares of their size on the screen.
     void drawPoints(const std::vector<ClipVertex> &points, const std::vector<uint32_t> &order,
                     const std::vector<float> &sizes);
@@ -673,6 +683,10 @@ constexpr float kMaxPointSize = 64;
 /** Where a vertex's parts are, by its D3DFVF code; offsets in bytes, -1 for none. */
 struct VertexLayout {
     int position = 0; // floats: 3 (XYZ), 4 (XYZRHW), 3 + blend weights
+    int betas = 0;    // the blend weights (XYZB1 to XYZB5), each 4 bytes, after x, y and z
+    // D3DFVF_LASTBETA_UBYTE4 (Direct3D 8): the last beta is four matrix
+    // indices, a byte each, the first lowest.
+    bool lastBetaIndices = false;
     bool rhw = false;
     bool normal = false;
     bool reserved = false;
@@ -693,8 +707,9 @@ struct VertexLayout {
 /**
  * Writes the D3DDEVICEDESC7 at `p` for the device `iid` names: the same
  * for each, but the hardware one (kIidHalDevice) says it's hardware.
+ * @param vertexBlending DirectX::vertexBlending: four world matrices blended, else none.
  */
-void writeDeviceDesc(Cpu &c, uint32_t p, const std::string &iid, DirectX::Formats formats);
+void writeDeviceDesc(Cpu &c, uint32_t p, const std::string &iid, DirectX::Formats formats, bool vertexBlending);
 /** What a device says of its stencil and its texture operations (D3DSTENCILCAPS_, D3DTEXOPCAPS_). */
 ///@{
 uint32_t stencilCaps(DirectX::Formats formats);

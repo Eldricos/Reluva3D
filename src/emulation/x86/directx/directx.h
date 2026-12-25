@@ -163,6 +163,15 @@ public:
     std::vector<Mode> modes = {{640, 480, 16}, {800, 600, 16}, {1024, 768, 16},
                                {640, 480, 32}, {800, 600, 32}, {1024, 768, 32}};
     /**
+     * Vertex blending (skinning) in Direct3D 7's and 8's fixed function:
+     * the devices say they blend up to four world matrices (and Direct3D 8
+     * 256 by index), and VERTEXBLEND blends each vertex between them by its
+     * weights. Off, they say they don't, and VERTEXBLEND changes nothing:
+     * a program reading the caps may choose another way to draw, so the
+     * programs tested without it keep their records.
+     */
+    bool vertexBlending = false;
+    /**
      * Whether Direct3D 1 and 2 list the Ramp device, lit in one colour's
      * shades (it's made when asked for either way).
      */

@@ -298,6 +298,130 @@ void testOperations(x86::DirectX::DrawThreads threads) {
     CHECK(result(24, 0x008080ffu, 0xff808000u) == 0);
 }
 
+// World matrices for the blending tests: a translation, or a turn of a
+// quarter about y (the vertices are rows, as Direct3D has them).
+std::vector<float> moved(float x, float y) {
+    return {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, 0, 1};
+}
+std::vector<float> turned() {
+    return {0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1};
+}
+
+// A vertex as ProcessVertices puts it on the screen: x and y in pixels,
+// and its lit colour.
+struct Processed {
+    float x = 0;
+    float y = 0;
+    uint32_t diffuse = 0;
+};
+
+// One vertex of `fvf` through ProcessVertices (D3DVOP_ `operations`), into a
+// buffer of XYZRHW and DIFFUSE.
+Processed processed(Harness &h, uint32_t fvf, const std::vector<float> &vertex, uint32_t operations = 1) {
+    const auto buffer = [&](uint32_t layout) {
+        const uint32_t desc = h.block(16);
+        h.cpu.write32(desc, 16);
+        h.cpu.write32(desc + 8, layout);
+        h.cpu.write32(desc + 12, 1);
+        CHECK(h.call(h.d3d, 5, {desc, h.out, 0}) == 0); // CreateVertexBuffer
+        return h.cpu.read32(h.out);
+    };
+    const auto locked = [&](uint32_t vb) {
+        CHECK(h.call(vb, 3, {0, h.out, 0}) == 0); // Lock
+        return h.cpu.read32(h.out);
+    };
+    const uint32_t from = buffer(fvf);
+    const uint32_t at = locked(from);
+    for (size_t i = 0; i < vertex.size(); ++i)
+        h.cpu.write32(at + 4 * uint32_t(i), bits(vertex[i]));
+    CHECK(h.call(from, 4, {}) == 0); // Unlock
+    const uint32_t to = buffer(0x44);
+    CHECK(h.call(to, 5, {operations, 0, 1, from, 0, h.device, 0}) == 0); // ProcessVertices
+    const uint32_t result = locked(to);
+    Processed p;
+    std::memcpy(&p.x, h.cpu.memory().data() + result, 4);
+    std::memcpy(&p.y, h.cpu.memory().data() + result + 4, 4);
+    p.diffuse = h.cpu.read32(result + 16);
+    CHECK(h.call(to, 4, {}) == 0);
+    return p;
+}
+
+bool at(const Processed &p, float x, float y) {
+    return std::abs(p.x - x) < 0.01f && std::abs(p.y - y) < 0.01f;
+}
+
+// Vertex blending (DirectX::vertexBlending) as a program of Direct3D 7 uses
+// it: the caps, and vertices blended between WORLD to WORLD3 (1, 4, 5, 6)
+// by their weights. The view and projection are left as they are, so the
+// viewport's 32 pixels show -1 to 1: x = 0 is pixel 16, and 1/16 a pixel.
+void testBlending() {
+    for (const bool on : {false, true}) {
+        Harness h(x86::DirectX::DrawThreads::kOne);
+        h.dx.vertexBlending = on;
+        CHECK(h.call(h.device, 3, {h.desc}) == 0); // GetCaps: wMaxVertexBlendMatrices
+        CHECK(h.cpu.read16(h.desc + 214) == (on ? 4 : 0));
+        const auto world = [&](uint32_t which, const std::vector<float> &m) {
+            const uint32_t matrix = h.block(64);
+            for (uint32_t i = 0; i < 16; ++i)
+                h.cpu.write32(matrix + 4 * i, bits(m[i]));
+            CHECK(h.call(h.device, 11, {which, matrix}) == 0); // SetTransform
+        };
+        world(4, moved(0.5f, 0));
+        world(5, moved(0, 0.5f));
+        world(6, moved(-0.25f, -0.25f));
+        const uint32_t xyz = 0x2;
+        const uint32_t b1 = 0x6;
+        const uint32_t b2 = 0x8;
+        const uint32_t b3 = 0xa;
+        // Off, VERTEXBLEND changes nothing: the world matrix alone, x = 0.
+        const auto blended = [&](uint32_t fvf, const std::vector<float> &vertex, float x, float y) {
+            return on ? at(processed(h, fvf, vertex), x, y) : at(processed(h, fvf, vertex), 16, 16);
+        };
+        h.state(151, 1);
+        CHECK(blended(b1, {0, 0, 0.5f, 0.25f}, 22, 16)); // 0.25 of WORLD, 0.75 of WORLD1: x = 0.375
+        h.state(151, 2);
+        CHECK(blended(b2, {0, 0, 0.5f, 0.5f, 0.25f}, 18, 14)); // x, y = 0.125
+        h.state(151, 3);
+        CHECK(blended(b3, {0, 0, 0.5f, 0.25f, 0.25f, 0.25f}, 17, 15)); // 0.0625
+        // Fewer weights than asked for: those there are. More: those asked for.
+        CHECK(blended(b1, {0, 0, 0.5f, 0.25f}, 22, 16));
+        h.state(151, 1);
+        CHECK(blended(b3, {0, 0, 0.5f, 0.25f, 0.5f, 0.5f}, 22, 16));
+        // TWEENING (255) isn't done: the world matrix alone.
+        h.state(151, 255);
+        CHECK(at(processed(h, b1, {0, 0, 0.5f, 0.25f}), 16, 16));
+        h.state(151, 1);
+        // None to blend by, or blending off: the world matrix alone, to the bit.
+        const Processed plain = processed(h, xyz, {0.3f, -0.7f, 0.5f});
+        CHECK(at(plain, 16 + 16 * 0.3f, 16 + 16 * 0.7f));
+        h.state(151, 0);
+        CHECK(at(processed(h, b1, {0, 0, 0.5f, 0.25f}), 16, 16));
+        const Processed same = processed(h, xyz, {0.3f, -0.7f, 0.5f});
+        CHECK(std::memcmp(&same, &plain, sizeof plain) == 0);
+
+        // Normals blended as the positions are, then lit: a directional light
+        // straight ahead, on a normal facing it under WORLD and turned aside
+        // under WORLD1.
+        world(4, turned());
+        const uint32_t material = h.block(68);
+        for (uint32_t i = 0; i < 4; ++i)
+            h.cpu.write32(material + 4 * i, bits(1)); // diffuse
+        CHECK(h.call(h.device, 16, {material}) == 0); // SetMaterial
+        const uint32_t light = h.block(104);
+        h.cpu.write32(light, 3); // directional
+        for (uint32_t i = 0; i < 4; ++i)
+            h.cpu.write32(light + 4 + 4 * i, bits(1));
+        h.cpu.write32(light + 72, bits(1));                                                // pointing along z
+        CHECK(h.call(h.device, 18, {0, light}) == 0 && h.call(h.device, 44, {0, 1}) == 0); // SetLight, LightEnable
+        h.state(151, 1);
+        const uint32_t normal = 0x10;
+        const std::vector<float> facing = {0, 0, 0.5f, 0.5f, 0, 0, -1};
+        CHECK((processed(h, b1 | normal, facing, 0x401).diffuse & 0xffffff) == (on ? 0x808080u : 0xffffffu));
+        h.state(143, 1); // NORMALIZENORMALS: the half-turned normal at full length
+        CHECK((processed(h, b1 | normal, facing, 0x401).diffuse & 0xffffff) == (on ? 0xb4b4b4u : 0xffffffu));
+    }
+}
+
 // On one thread, then on the GPU (on several threads where there's none).
 void onBoth(void (*test)(x86::DirectX::DrawThreads)) {
     test(x86::DirectX::DrawThreads::kOne);
@@ -372,6 +496,7 @@ const test::Suite kSuite("common.unit.direct3d",
                              {"stencil", [](const std::filesystem::path &) { onBoth(testStencil); }},
                              {"texture operations", [](const std::filesystem::path &) { onBoth(testOperations); }},
                              {"threads and the gpu", [](const std::filesystem::path &) { testAlike(); }},
+                             {"vertex blending", [](const std::filesystem::path &) { testBlending(); }},
                          });
 
 } // namespace

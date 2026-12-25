@@ -90,6 +90,7 @@ enum : uint32_t {
     kSpecularSource = 146,
     kAmbientSource = 147,
     kEmissiveSource = 148,
+    kVertexBlend = 151,
     // Direct3D 8's own.
     kZBias = 47,
     kPointSize = 154,
@@ -100,6 +101,7 @@ enum : uint32_t {
     kPointScaleB = 159,
     kPointScaleC = 160,
     kPointSizeMax = 166,
+    kIndexedVertexBlendEnable = 167,
     kColorWriteEnable = 168,
     kBlendOp = 171
 };
@@ -479,6 +481,24 @@ void TriangleSetup::addRange(uint32_t primitive, const std::vector<ClipVertex> &
 
 // Vertices.
 
+// Microsoft's "Geometry Blending" and "Indexed Vertex Blending": VERTEXBLEND
+// 1 to 3 blends between that many weights' matrices and one more, the last
+// weighted by what the others leave of 1; 0WEIGHTS (256) takes one matrix,
+// which only an index makes other than world matrix 0. A vertex with fewer
+// weights than asked for is blended by those it has (docs/common/x86/directx.md).
+// TWEENING (255) isn't done: the world matrix alone, as with DISABLE.
+Device::VertexBlend Device::vertexBlend(const VertexLayout &layout) const {
+    VertexBlend blend;
+    const uint32_t state = renderStates[kVertexBlend];
+    if (!s->owner.vertexBlending || layout.rhw || (state != 256 && (state < 1 || state > 3)))
+        return blend;
+    const bool indices = version8 && layout.lastBetaIndices;
+    blend.weights = std::min(state == 256 ? 0 : int(state), layout.betas - (indices ? 1 : 0));
+    blend.indexed = indices && renderStates[kIndexedVertexBlendEnable];
+    blend.on = blend.weights > 0 || blend.indexed;
+    return blend;
+}
+
 void Device::transformAndLight(const VertexLayout &layout, const uint8_t *mem, uint32_t stride, uint32_t count,
                                std::vector<ClipVertex> &out) {
     out.resize(count);
@@ -533,6 +553,20 @@ void Device::transformAndLight(const VertexLayout &layout, const uint8_t *mem, u
                 eyeLights.push_back(e);
             }
 
+    const VertexBlend blend = vertexBlend(layout);
+    Matrix toClip{};                       // from camera space, for blended vertices
+    std::map<uint32_t, Matrix> blendViews; // world matrices by their index, times the view
+    if (blend.on)
+        toClip = multiply(proj, clipVolume);
+    auto blendView = [&](uint32_t n) -> const Matrix & {
+        auto it = blendViews.find(n);
+        if (it == blendViews.end()) {
+            const auto world = transforms.find(worldMatrix(n));
+            it = blendViews.emplace(n, multiply(world == transforms.end() ? identity() : world->second, view)).first;
+        }
+        return it->second;
+    };
+
     const bool wide = _pixelProgram || _cfg.thirds; // more than u and v are taken
     std::array<ShaderValue, 8> whole{};             // a vertex's coordinates then, all four of each set
     const int sets = _pixelProgram ? int(_pixelProgram->shader->sets()) : _stages;
@@ -554,17 +588,46 @@ void Device::transformAndLight(const VertexLayout &layout, const uint8_t *mem, u
                 o.specular.a = 1; // no fog factor given: none
         } else {
             const float p[4] = {vertexFloat(v), vertexFloat(v + 4), vertexFloat(v + 8), 1};
-            float clip[4];
-            transformPoint(all, p, clip);
-            o.x = clip[0], o.y = clip[1], o.z = clip[2], o.w = clip[3];
-            transformPoint(worldView, p, eye);
+            float n[3] = {0, 0, 0};
             if (layout.normal) {
-                const float n[3] = {vertexFloat(v + layout.normalAt), vertexFloat(v + layout.normalAt + 4),
-                                    vertexFloat(v + layout.normalAt + 8)};
-                transformNormal(worldView, n, normal);
-                if (renderStates[kNormalizeNormals])
-                    normalize3(normal);
+                n[0] = vertexFloat(v + layout.normalAt);
+                n[1] = vertexFloat(v + layout.normalAt + 4);
+                n[2] = vertexFloat(v + layout.normalAt + 8);
             }
+            float clip[4];
+            if (blend.on) {
+                // The vertex and its normal taken to camera space by each
+                // matrix and added up by weight: as blending the matrices.
+                float weights[4] = {};
+                float left = 1;
+                for (int k = 0; k < blend.weights; ++k) {
+                    weights[k] = vertexFloat(v + 12 + 4 * k);
+                    left -= weights[k];
+                }
+                weights[blend.weights] = left;
+                const uint8_t *indices = v + 12 + 4 * (layout.betas - 1);
+                eye[3] = 0;
+                for (int k = 0; k <= blend.weights; ++k) {
+                    const Matrix &m = blendView(blend.indexed ? indices[k] : uint32_t(k));
+                    float e[4];
+                    float d[3];
+                    transformPoint(m, p, e);
+                    transformNormal(m, n, d);
+                    for (size_t j = 0; j < 4; ++j)
+                        eye[j] += weights[k] * e[j];
+                    for (size_t j = 0; j < 3; ++j)
+                        normal[j] += weights[k] * d[j];
+                }
+                transformPoint(toClip, eye, clip);
+            } else {
+                transformPoint(all, p, clip);
+                transformPoint(worldView, p, eye);
+                if (layout.normal)
+                    transformNormal(worldView, n, normal);
+            }
+            o.x = clip[0], o.y = clip[1], o.z = clip[2], o.w = clip[3];
+            if (layout.normal && renderStates[kNormalizeNormals])
+                normalize3(normal);
             if (lighting) {
                 auto source = [&](uint32_t state, const Color &fromMaterial) {
                     if (!colorVertex)

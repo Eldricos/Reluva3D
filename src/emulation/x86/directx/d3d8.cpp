@@ -54,7 +54,7 @@ void writeMode(Cpu &c, uint32_t p, int width, int height, int bits) {
 }
 
 // A D3DCAPS8: what's drawn, and nothing of what isn't (docs/common/x86/directx.md).
-void writeCaps(Cpu &c, uint32_t p, uint32_t deviceType) {
+void writeCaps(Cpu &c, uint32_t p, uint32_t deviceType, bool vertexBlending) {
     const uint32_t v[53] = {
         deviceType,
         0,                 // the adapter
@@ -102,8 +102,8 @@ void writeCaps(Cpu &c, uint32_t p, uint32_t deviceType) {
         0x1 | 0x2 | 0x8 | 0x10 | 0x20, // TEXGEN, MATERIALSOURCE7, directional and positional lights, LOCALVIEWER
         8,                             // active lights
         0,                             // no user clip planes
-        0,                             // no vertex blending
-        0,
+        vertexBlending ? 4u : 0u,      // world matrices blended
+        vertexBlending ? 255u : 0u,    // and the most an index names
         asBits(kMaxPointSize),
         0xfffff, // primitives
         0xfffff, // vertex index
@@ -232,7 +232,7 @@ std::optional<uint32_t> Direct3D8::invoke(const ComInterface &iface, int index, 
     if (m == "GetDeviceCaps") {
         if (!c.valid(c.arg(3), 212))
             return kD3DErrInvalidCall;
-        writeCaps(c, c.arg(3), c.arg(2));
+        writeCaps(c, c.arg(3), c.arg(2), s->owner.vertexBlending);
         return kDDOk;
     }
     if (m == "CreateDevice") { // (adapter, type, focus window, behaviour, D3DPRESENT_PARAMETERS*, out)
@@ -643,7 +643,7 @@ std::optional<uint32_t> Device8::invoke(const ComInterface &iface, int index, Cp
     if (m == "GetDeviceCaps") {
         if (!c.valid(c.arg(1), 212))
             return kD3DErrInvalidCall;
-        writeCaps(c, c.arg(1), deviceType);
+        writeCaps(c, c.arg(1), deviceType, s->owner.vertexBlending);
         return kDDOk;
     }
     if (m == "GetDisplayMode") {
@@ -950,19 +950,27 @@ std::optional<Device8::Layout8> Device8::readDeclaration(const Cpu &c, uint32_t 
 }
 
 // The registers are the D3DVSDE_ ones, each of the one type the fixed
-// pipeline takes it in.
-std::optional<uint32_t> Device8::fvfOf(const Layout8 &layout) {
+// pipeline takes it in. The elements are gathered in their registers'
+// order, so blend weights and indices come after the position as an FVF's
+// betas do, the indices as the last (D3DFVF_LASTBETA_UBYTE4).
+std::optional<uint32_t> Device8::fvfOf(const Layout8 &layout, bool blending) {
     uint32_t fvf = 0;
     uint32_t sets = 0;
+    uint32_t betas = 0;
     for (const auto &[reg, type, stream, offset] : layout.elements) {
-        if ((reg == 0 || reg == 3) && type == 2) // position, normal: FLOAT3
+        if ((reg == 0 || reg == 3) && type == 2) { // position, normal: FLOAT3
             fvf |= reg == 0 ? 0x2 : 0x10;
-        else if (reg == 4 && type == 0) // PSIZE: FLOAT1
+        } else if (reg == 1 && type < 4 && blending) { // BLENDWEIGHT: FLOAT1 to FLOAT4
+            betas += type + 1;
+        } else if (reg == 2 && type == 5 && blending) { // BLENDINDICES: UBYTE4
+            betas += 1;
+            fvf |= 0x1000;
+        } else if (reg == 4 && type == 0) { // PSIZE: FLOAT1
             fvf |= 0x20;
-        else if ((reg == 5 || reg == 6) && type == 4) // diffuse, specular: D3DCOLOR
+        } else if ((reg == 5 || reg == 6) && type == 4) { // diffuse, specular: D3DCOLOR
             fvf |= reg == 5 ? 0x40 : 0x80;
-        else if (reg == 7 + sets && sets < 8 && type < 4) { // coordinates: FLOAT1 to FLOAT4
-            constexpr uint32_t kSizes[4] = {3, 0, 1, 2};    // D3DFVF_TEXTUREFORMATn, by the type
+        } else if (reg == 7 + sets && sets < 8 && type < 4) { // coordinates: FLOAT1 to FLOAT4
+            constexpr uint32_t kSizes[4] = {3, 0, 1, 2};      // D3DFVF_TEXTUREFORMATn, by the type
             fvf |= kSizes[type] << (16 + 2 * sets);
             ++sets;
         } else {
@@ -971,6 +979,8 @@ std::optional<uint32_t> Device8::fvfOf(const Layout8 &layout) {
     }
     if (!(fvf & 0x2))
         return std::nullopt;
+    if (betas)
+        fvf = (fvf & ~0xeu) | (0x6 + 2 * (betas - 1)); // XYZB1 to XYZB5
     return fvf | sets << 8;
 }
 
@@ -989,7 +999,7 @@ uint32_t Device8::createVertexShader(Cpu &c) {
         const std::vector<ShaderConstant> &defined = layout->shader->defined;
         layout->constants.insert(layout->constants.end(), defined.begin(), defined.end());
     } else {
-        const std::optional<uint32_t> fvf = fvfOf(*layout);
+        const std::optional<uint32_t> fvf = fvfOf(*layout, s->owner.vertexBlending);
         if (!fvf)
             return kD3DErrInvalidCall;
         layout->fvf = *fvf;

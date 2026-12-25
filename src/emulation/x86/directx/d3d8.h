@@ -206,8 +206,9 @@ private:
     uint32_t createBuffer(Cpu &c, uint32_t type, uint32_t format, uint32_t fvf, uint32_t pool, uint32_t out);
     // A declaration at `at`; nothing if it isn't one.
     static std::optional<Layout8> readDeclaration(const Cpu &c, uint32_t at);
-    // The FVF of a layout for the fixed pipeline; nothing if it can't take it.
-    static std::optional<uint32_t> fvfOf(const Layout8 &layout);
+    // The FVF of a layout for the fixed pipeline; nothing if it can't take
+    // it. Blend weights and indices only with `blending` (DirectX::vertexBlending).
+    static std::optional<uint32_t> fvfOf(const Layout8 &layout, bool blending);
     uint32_t createVertexShader(Cpu &c);
     void setVertexShader(uint32_t handle);
     // Set- or GetVertex- or PixelShaderConstant(first, memory, count) on

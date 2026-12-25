@@ -41,6 +41,7 @@ MediaLibraries::MediaLibraries(Win32Process &process, const Machine &machine)
       _cdAudio(std::make_unique<CdAudio>(process, _lines)), _movies(std::make_unique<MciWnd>(process, _lines)),
       _waveOut(std::make_unique<WaveOut>(process, machine.waveMixer, _lines)) {
     _movies->mp3 = machine.mp3Codec;
+    _directX->vertexBlending = machine.vertexBlending;
     if (machine.waveMapper)
         _waveOut->mapThroughCodecs(machine.mp3Codec);
     if (machine.voodooOpenGl)

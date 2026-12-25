@@ -89,7 +89,7 @@ uint32_t textureOpCaps(DirectX::Formats formats) {
     return formats == DirectX::Formats::kPlain ? 0xffff : 0xfeffff;
 }
 
-void writeDeviceDesc(Cpu &c, uint32_t p, const std::string &iid, DirectX::Formats formats) {
+void writeDeviceDesc(Cpu &c, uint32_t p, const std::string &iid, DirectX::Formats formats, bool vertexBlending) {
     std::memset(c.memory().data() + p, 0, 236);
     const bool hardware = iid == kIidHalDevice;
     c.write32(p,
@@ -114,6 +114,7 @@ void writeDeviceDesc(Cpu &c, uint32_t p, const std::string &iid, DirectX::Format
     c.write32(p + 192, asBits(1e10f));
     ComHost::writeGuid(c, p + 196, iid);
     c.write16(p + 212, uint16_t(Device::kClipPlanes));
+    c.write16(p + 214, vertexBlending ? 4 : 0);        // wMaxVertexBlendMatrices
     c.write32(p + 216, 0x1 | 0x2 | 0x8 | 0x10 | 0x20); // vertex processing
 }
 
@@ -137,6 +138,8 @@ VertexLayout::VertexLayout(uint32_t fvf) {
     const uint32_t pos = fvf & 0xe;
     rhw = pos == 0x4;
     position = pos == 0x2 ? 3 : pos == 0x4 ? 4 : pos >= 0x6 ? 3 + int((pos - 0x6) / 2 + 1) : 0;
+    betas = pos >= 0x6 ? position - 3 : 0;
+    lastBetaIndices = betas && (fvf & 0x1000);
     int at = position * 4;
     normal = fvf & 0x10;
     if (normal) {
@@ -180,7 +183,7 @@ std::optional<uint32_t> DirectDraw::invoke3d(const ComInterface &iface, int inde
         for (const DeviceKind &k : kDevices) {
             if (k.hardware && emulationOnly)
                 continue;
-            writeDeviceDesc(c, desc, k.iid, s->owner.formats);
+            writeDeviceDesc(c, desc, k.iid, s->owner.formats, s->owner.vertexBlending);
             c.writeString(desc + 236, k.description, 128);
             c.writeString(desc + 236 + 128, k.name, 128);
             uint32_t keepGoing = 0;
@@ -389,7 +392,7 @@ std::optional<uint32_t> Device::invoke(const ComInterface &iface, int index, Cpu
     if (m == "GetCaps") {
         if (!c.valid(c.arg(1), 236))
             return kDDErrInvalidParams;
-        writeDeviceDesc(c, c.arg(1), kIidHalDevice, s->owner.formats);
+        writeDeviceDesc(c, c.arg(1), kIidHalDevice, s->owner.formats, s->owner.vertexBlending);
         return kDDOk;
     }
     if (m == "EnumTextureFormats") { // (callback(DDPIXELFORMAT*, context), context)
