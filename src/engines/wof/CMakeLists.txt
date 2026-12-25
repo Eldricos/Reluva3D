@@ -33,6 +33,7 @@ reluva_add_engine_tools(wof
     SOURCES
         tools/data.cpp
         tools/files.cpp
+        tools/games.cpp
         tools/recording.cpp
         tools/screens.cpp)
 

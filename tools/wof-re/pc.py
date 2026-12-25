@@ -9,7 +9,8 @@ with just enough DOS, BIOS, CGA, timer and speaker for it.
         [--speed <instructions a second>] [--font <ttf file>]
 
 <keys>  +SPC,F5,A,-,...  each typed once the game has waited --gap for it;
-                         - is nothing typed, for another --gap
+                         - is nothing typed, for another --gap;
+                         !END comes --gap after the last, waited for or not
         3.5:F1,9:RET     each typed at its time
 Letters and digits are themselves; the rest are named in KEYS.
 
@@ -38,8 +39,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from program import GAME, Program  # noqa: E402
 
 # A character, and the scan code DOS gives after a 0 for a key without one.
-KEYS = {'F1': (0, 0x3b), 'F3': (0, 0x3d), 'F5': (0, 0x3f), 'UP': (0, 0x48), 'LEFT': (0, 0x4b), 'DOWN': (0, 0x50),
-        'END': (0, 0x4f), 'DEL': (0, 0x53), 'RET': (13, 0), 'SPC': (32, 0), 'BS': (8, 0)}
+KEYS = {'F1': (0, 0x3b), 'F2': (0, 0x3c), 'F3': (0, 0x3d), 'F5': (0, 0x3f), 'UP': (0, 0x48), 'LEFT': (0, 0x4b),
+        'DOWN': (0, 0x50), 'END': (0, 0x4f), 'DEL': (0, 0x53), 'RET': (13, 0), 'SPC': (32, 0), 'BS': (8, 0)}
 AX, BX, CX, DX = UC_X86_REG_AX, UC_X86_REG_BX, UC_X86_REG_CX, UC_X86_REG_DX
 CARRY, ZERO, INTERRUPTS = 0x001, 0x040, 0x200
 PSP = 0x1000
@@ -317,14 +318,14 @@ def main(make=Pc, description=__doc__, **defaults):
     timed = [] if turns else [k.split(':') for k in options.keys.split(',') if k]
     timed = collections.deque((float(at), key) for at, key in timed)
     pc = make(options.out, options)
-    waited, shots = 0.0, 0
+    waited, since, shots = 0.0, 0.0, 0
     while pc.time < options.seconds and not pc.ended:
         typed = None
         if timed and timed[0][0] <= pc.time:
             typed = timed.popleft()[1]
-        elif turns and waited > options.gap and not pc.keys:
-            typed = turns.popleft()
-            waited = 0.0
+        elif turns and (since if turns[0].startswith('!') else waited) > options.gap and not pc.keys:
+            typed = turns.popleft().lstrip('!')
+            waited = since = 0.0
         if typed and typed != '-':
             pc.keys.append(code(typed))
             pc.note(f'key {typed}')
@@ -334,6 +335,7 @@ def main(make=Pc, description=__doc__, **defaults):
             pc.ended = f'{error} at {pc.get(UC_X86_REG_CS) - LOAD:x}:{pc.get(UC_X86_REG_IP):04x}'
             break
         waited = waited + length if pc.polled else 0.0
+        since += length
         if pc.time >= shots * options.shots:
             pc.picture(f'{shots:04d}.png')
             shots += 1

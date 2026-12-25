@@ -6,7 +6,7 @@
     reluva-tool wof font <font file>
     python3 -I tools/wof-re/screens.py <out folder> <keys> <seconds> --font <font file>
     reluva-tool wof screens <game folder> <out folder>
-    reluva-tool wof rounds <game folder> <out folder>
+    reluva-tool wof games <game folder> <out folder>
 
 The other options are pc.py's. Reluva's own letters stand in for the
 PC's ROM, so that text can be compared too. In <out folder>/calls.txt, each
@@ -20,20 +20,23 @@ A frame is the number of a screen in frames.bin, each 16,000 bytes: 320x200
 pixels of two bits, row after row. Its ticks are the timer's, until the next
 one was drawn; the last has none.
 
-<out folder>/rounds.txt has the three rounds of each game as they were
-played, each line with its tick:
+<out folder>/games.txt has what was played, from the title on, each line with
+its tick:
 
-    round <tick> <number> <random numbers' seed> <wheel> |board| |category| <players>
+    timer <tick> <0 or 1>    stopped or started: it's stopped as the players
+                             are asked for and files are read
     screen <tick> <frame>    the screen from then on
     key <tick> <code>        a key taken for an answer
+    typed <tick> <code>      one thrown away, and when it was typed
     seed <tick> <seed>       given to the random numbers, just before a key
     sound <tick> |<name>|    or |silence|
-    over <tick>
+    left <tick>              or stopped, if the seconds were over first
 
 The files hold the game's pictures and puzzles, so they don't belong in the
 repository.
 """
 
+import collections
 import os
 import struct
 import sys
@@ -53,6 +56,7 @@ SCORES, TOTALS, FREE_SPINS = 0x77e6, 0x28b0, 0x7bb4
 ON_TITLE, ROUND, MARKED = 0x28bc, 0x4808, 0x7bae
 BONUS, VOWEL, FIVE = 0x480c, 0x9c42, 0x7b72
 SEED, COUNT, WHEEL = 0x259c, 0x2754, 0x68e
+TUNE_ON, TIMER_ON = 0x273a, 0x273b
 ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
 
 
@@ -95,7 +99,7 @@ class Recorder(machine.Pc):
     # What's added as it ends.
     RESULT = {'moveSolveCursor': lambda s, a: (s.word(a[0]), s.word(a[1]))}
     WAITS = 'ticks', 'waitKey', 'keyWaiting'
-    SOUNDS = 'playTick', 'playDing', 'playWrong', 'playApplause', 'silence'
+    SOUNDS = 'playTick', 'playDing', 'playWrong', 'playApplause', 'playTitle', 'silence'
 
     def __init__(self, out, options):
         super().__init__(out, options)
@@ -106,10 +110,17 @@ class Recorder(machine.Pc):
         self.lines = None     # what the last started has shown so far: [first line, first frame, [frame, tick], ...]
         self.count = 0        # the timer's interrupts so far
         self.polled_at = None
-        self.rounds = open(os.path.join(out, 'rounds.txt'), 'w', encoding='ascii')
-        self.in_round = False
-        self.noted = None     # the frame last noted in it
+        self.games = open(os.path.join(out, 'games.txt'), 'w', encoding='ascii')
+        self.noted = None     # the frame last noted there
+        self.times = collections.deque()   # when each of the keys was typed
+        self.typed_at = 0     # when the last one read was
         starts = self.starts = {name: at for at, name in disasm.names().items()}
+        # Where checkLeave and leaveBox read the keys they throw away.
+        self.throwing = set()
+        for name in ('checkLeave', 'leaveBox'):
+            self.throwing.add(next(ip + i.size for segment, ip, i in sorted(disasm.code.values(), key=lambda c: c[:2])
+                                   if not segment and ip >= starts[name] and i.mnemonic == 'call'
+                                   and i.op_str == hex(starts['readKey'])))
         returns = sorted(ip for segment, ip, i in disasm.code.values() if not segment and i.mnemonic == 'ret')
         for name in self.DRAWING:
             end = next(ip for ip in returns if ip >= starts[name])
@@ -121,7 +132,8 @@ class Recorder(machine.Pc):
             self.watch(starts[name], lambda name: self.event('sound', name), name)
         self.watch(starts['srand'], lambda _: self.event('seed', self.arguments()[0] & 0xffff), None)
         self.watch(next(ip for ip in returns if ip >= starts['readKey']), self.key_read, None)
-        self.watch(next(ip for ip in returns if ip >= starts['round']), self.round_over, None)
+        self.watch(starts['timerOn'], lambda _: self.timer(1), None)
+        self.watch(starts['timerOff'], lambda _: self.timer(0), None)
 
     def watch(self, at, do, name):
         self.uc.hook_add(UC_HOOK_CODE, lambda *_: do(name), None, CODE + at, CODE + at)
@@ -133,6 +145,9 @@ class Recorder(machine.Pc):
 
     def word(self, at):
         return struct.unpack('<h', self.uc.mem_read(DATA + (at & 0xffff), 2))[0]
+
+    def byte(self, at):
+        return self.uc.mem_read(DATA + at, 1)[0]
 
     def long(self, at):
         return struct.unpack('<i', self.uc.mem_read(DATA + at, 4))[0]
@@ -167,11 +182,14 @@ class Recorder(machine.Pc):
 
     # What it's doing.
 
+    def returns_to(self):
+        """Where the function that starts or ends was called from."""
+        return struct.unpack('<H', self.uc.mem_read(self.get(UC_X86_REG_SS) * 16 + self.get(UC_X86_REG_SP), 2))[0]
+
     def within(self, name):
         """Whether the function that starts was called from this one itself."""
-        at = self.get(UC_X86_REG_SS) * 16 + self.get(UC_X86_REG_SP)
-        by, = struct.unpack('<H', self.uc.mem_read(at, 2))
-        return self.starts[name] <= by < min(at for at in self.starts.values() if at > self.starts[name])
+        end = min(at for at in self.starts.values() if at > self.starts[name])
+        return self.starts[name] <= self.returns_to() < end
 
     def arguments(self):
         at = self.get(UC_X86_REG_SS) * 16 + self.get(UC_X86_REG_SP)
@@ -212,9 +230,6 @@ class Recorder(machine.Pc):
         line = self.DRAWING[name](self, self.arguments())
         if not line:
             return
-        if name == 'drawBoard' and 0 <= line[3] < 3:
-            self.in_round = True
-            self.event('round', line[3], line[4], self.word(WHEEL), *line[1:3], *self.players())
         self.write()
         self.lines = [line, self.screen()]
         if name not in self.BEGINS:
@@ -228,23 +243,34 @@ class Recorder(machine.Pc):
             self.write()
 
     def event(self, what, *more):
-        """Notes something of a round that's being played."""
-        if self.in_round:
-            self.rounds.write(' '.join((what, str(self.count), *map(written, more))) + '\n')
+        """Notes something of what's played."""
+        self.games.write(' '.join((what, str(self.count), *map(written, more))) + '\n')
+
+    def timer(self, on):
+        """It's told to start or stop, which it may have already."""
+        if self.byte(TIMER_ON) == on:
+            return
+        if not on and self.byte(TUNE_ON):
+            self.event('sound', 'silence')
+        self.event('timer', on)
+
+    def key(self):
+        typed = len(self.keys)
+        byte = super().key()
+        if len(self.keys) < typed:
+            self.typed_at = self.times.popleft()
+        return byte
 
     def key_read(self, _):
         self.polled_at = None   # what waits next may draw first
-        if not self.within('checkLeave'):   # which throws them away
+        if self.returns_to() in self.throwing:
+            self.games.write(f'typed {self.typed_at} {self.get(UC_X86_REG_AX)}\n')
+        else:
             self.event('key', self.get(UC_X86_REG_AX))
 
-    def round_over(self, _):
-        self.notice()
-        self.event('over')
-        self.in_round = False
-
     def notice(self):
-        """Notes the screen of a round if it changed."""
-        if self.in_round and self.screen() != self.noted:
+        """Notes the screen if it changed."""
+        if self.screen() != self.noted:
             self.noted = self.screen()
             self.event('screen', self.noted)
 
@@ -253,8 +279,7 @@ class Recorder(machine.Pc):
         if self.within('checkLeave') or (name != 'ticks' and self.keys):
             return
         # Each place that waits, once a tick for each time it starts counting: nothing is drawn between.
-        by, = struct.unpack('<H', self.uc.mem_read(self.get(UC_X86_REG_SS) * 16 + self.get(UC_X86_REG_SP), 2))
-        at = by, self.count, self.word(COUNT)
+        at = self.returns_to(), self.count, self.word(COUNT)
         if self.polled_at == at:
             self.uc.emu_stop()
             return
@@ -264,14 +289,16 @@ class Recorder(machine.Pc):
             self.look()
 
     def tick(self, instructions):
+        self.times += [self.count] * (len(self.keys) - len(self.times))
         length = super().tick(instructions)
         self.count += 1
         return length
 
     def close(self):
         self.write()
+        self.event('left' if (self.ended or '').startswith('left') else 'stopped')
         self.calls.close()
-        self.rounds.close()
+        self.games.close()
         self.frames.close()
         super().close()
 

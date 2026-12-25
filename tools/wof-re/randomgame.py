@@ -4,10 +4,10 @@
 """Prints the keys of turns chosen at random, for screens.py to record what
 comes of them. As much as fits in its seconds is played, not whole games:
 
-    python3 -I tools/wof-re/randomgame.py <people> <seed> [<game>]
+    python3 -I tools/wof-re/randomgame.py <people> <seed>
 
 <people> is 1 to 3; the computer has the other seats. The first puzzle's
-letters are called more often than others: <game> is as wholegame.py has it.
+letters are called more often than others.
 """
 
 import os
@@ -15,11 +15,9 @@ import random
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from program import game_file  # noqa: E402
-from wholegame import letters, puzzle  # noqa: E402
+from wholegame import VOWELS, first_game, letters, people  # noqa: E402
 
 LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
-VOWELS = 'AEIOU'
 TURNS = 150
 
 
@@ -40,16 +38,11 @@ def turn(chance, there):
 
 
 def main():
-    if len(sys.argv) not in (3, 4) or sys.argv[1] not in ('1', '2', '3'):
+    if len(sys.argv) != 3 or sys.argv[1] not in ('1', '2', '3'):
         sys.exit(__doc__)
-    people, chance = int(sys.argv[1]), random.Random(int(sys.argv[2]))
-    game = int(sys.argv[3]) if len(sys.argv) > 3 else 241
-    answers = open(game_file('ANSWERS.DAT'), 'rb').read()
-    there = [c for c in letters(puzzle(answers, game * 4)) if c not in VOWELS]
-    keys = ['SPC', ('F1', 'F3', 'F5')[people - 1]]
-    for name in 'ABC'[:people]:
-        keys += ['F3', name, 'RET']
-    keys.append('SPC')
+    chance = random.Random(int(sys.argv[2]))
+    there = letters(first_game()[0], VOWELS)
+    keys = ['SPC', *people('ABC'[:int(sys.argv[1])]), 'SPC']
     for _ in range(TURNS):
         keys += turn(chance, there)
     print('+' + ','.join(keys))

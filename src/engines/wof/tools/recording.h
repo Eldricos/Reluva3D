@@ -39,7 +39,7 @@ struct RecordedLine {
 /** A folder screens.py wrote. */
 class Recording {
 public:
-    /** Reads one of its lists, calls.txt or rounds.txt. @return False if there's nothing in it. */
+    /** Reads one of its lists, calls.txt or games.txt. @return False if there's nothing in it. */
     bool open(const std::filesystem::path &folder, const std::string &list);
 
     /** The list's lines. */

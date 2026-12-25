@@ -26,9 +26,9 @@ the repository.
 | `program.py <image file>` | Unpacks `MENU.EXE`; the others build on it. |
 | `disasm.py [<from> <to>]` | Lists its functions, by the names in `docs/engines/wof/research/functions.txt`. |
 | `pc.py <out folder> <keys> <seconds>` | Runs it on a stand-in for a PC, typing the keys: pictures, a log, what the speaker was told, and the memory at the end. |
-| `screens.py <out folder> <keys> <seconds> --font <font file>` | The same, keeping what each of its drawing functions was given and every screen it showed, for `reluva-tool wof screens` to compare Reluva's with; and each round's keys, seeds and sounds, for `reluva-tool wof rounds`. |
-| `wholegame.py [<game>]` | Prints the keys of a whole game by three people, for `pc.py`. |
-| `randomgame.py <people> <seed> [<game>]` | Prints the keys of turns chosen at random, for `screens.py`. |
+| `screens.py <out folder> <keys> <seconds> --font <font file>` | The same, keeping what each of its drawing functions was given and every screen it showed, for `reluva-tool wof screens` to compare Reluva's with; and the keys, seeds and sounds from the title on, for `reluva-tool wof games`. |
+| `wholegame.py [<kind>]` | Prints the keys of a whole game, for either: won, lost, a tie, and more. |
+| `randomgame.py <people> <seed>` | Prints the keys of turns chosen at random, for `screens.py`. |
 
 A whole game, about four minutes of the game's time:
 
@@ -36,7 +36,7 @@ A whole game, about four minutes of the game's time:
 python3 -I tools/wof-re/pc.py /tmp/wof "$(python3 -I tools/wof-re/wholegame.py)" 400
 ```
 
-Reluva's screen and rounds compared with the original's:
+Reluva's games compared with the original's:
 [TESTING.md](../../docs/engines/wof/TESTING.md#comparing-it-with-the-original).
 
 `pc.py`'s first lines say what it takes. Its letters aren't a PC's, and
