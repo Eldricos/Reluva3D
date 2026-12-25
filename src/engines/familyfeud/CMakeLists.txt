@@ -8,6 +8,7 @@ reluva_add_engine(familyfeud
     SOURCES
         familyfeud.cpp
         game_data.cpp
+        record_files.cpp
         formats/pictures.cpp
         formats/player_files.cpp
         formats/program.cpp
@@ -18,7 +19,13 @@ reluva_add_engine(familyfeud
         game/matcher.cpp
         game/question_choice.cpp
         game/round.cpp
-        game/typed_line.cpp)
+        game/typed_line.cpp
+        render/screen.cpp
+        ui/family_moves.cpp
+        ui/family_names.cpp
+        ui/round_screens.cpp
+        ui/show.cpp
+        ui/stage.cpp)
 
 # Its data viewer (pictures, questions, fonts, tunes, words), in reluva-viewer.
 reluva_add_engine_viewers(familyfeud
@@ -31,7 +38,8 @@ reluva_add_engine_viewers(familyfeud
 reluva_add_engine_tools(familyfeud
     SOURCES
         tools/files.cpp
-        tools/rules.cpp)
+        tools/rules.cpp
+        tools/screens.cpp)
 
 # Its tests (tests/engines/familyfeud/), in reluva-tests: the unit tests by
 # topic, and the engine test, without game files (its record in
@@ -48,11 +56,16 @@ reluva_add_engine_tests(familyfeud
         ${tests}/unit/program.cpp
         ${tests}/unit/question_choice.cpp
         ${tests}/unit/questions.cpp
+        ${tests}/unit/record_files.cpp
+        ${tests}/unit/round_screens.cpp
         ${tests}/unit/rounds.cpp
+        ${tests}/unit/screen.cpp
+        ${tests}/unit/show.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.answers unit.detection unit.game unit.game_data unit.pictures unit.player_files unit.program
-        unit.question_choice unit.questions unit.rounds engine)
+        unit.answers unit.detection unit.game unit.game_data unit.pictures
+        unit.player_files unit.program unit.question_choice unit.questions unit.record_files unit.round_screens
+        unit.rounds unit.screen unit.show engine)
 
 # Its engine test with the game's own files, when it has one (see
 # docs/DEVELOPMENT.md, Engine tests):

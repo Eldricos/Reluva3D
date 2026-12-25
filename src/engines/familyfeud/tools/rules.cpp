@@ -5,16 +5,15 @@
 // as, and whole games played by a script. Both are for holding the rules
 // against the original's (docs/engines/familyfeud/REVERSE_ENGINEERING.md).
 
-#include "common/fs.h"
-#include "common/stream.h"
 #include "devtools/tool.h"
 #include "engines/familyfeud/game/computer.h"
 #include "engines/familyfeud/game/game.h"
 #include "engines/familyfeud/game_data.h"
+#include "engines/familyfeud/record_files.h"
+#include "engines/familyfeud/tools/script.h"
 
 #include <cstdio>
 #include <cstdlib>
-#include <fstream>
 #include <iostream>
 #include <optional>
 #include <string>
@@ -33,12 +32,6 @@ int usage(const char *rest) {
 int failed(const reluva::Error &err) {
     std::fprintf(stderr, "%s\n", err.message.c_str());
     return 1;
-}
-
-/** Ends the command: a script that doesn't fit the game says nothing of the rules. */
-[[noreturn]] void stop(const std::string &why) {
-    std::fprintf(stderr, "%s\n", why.c_str());
-    std::exit(1);
 }
 
 /** An answer typed key by key: '\b' takes one back. */
@@ -75,48 +68,6 @@ int cmdMatch(int argc, char **argv) {
     }
     return 0;
 }
-
-/** What the players do and the clock says, a line each: a word, and what goes with it. */
-class Script {
-public:
-    explicit Script(const std::string &path) : _file(path) {
-        if (!_file)
-            stop(path + " can't be read");
-        advance();
-    }
-
-    bool atEnd() const { return _word.empty(); }
-    /** The next line, if it's that word: what comes after it. */
-    std::optional<std::string> take(const std::string &word) {
-        if (_word != word)
-            return std::nullopt;
-        std::string rest = _rest;
-        advance();
-        return rest;
-    }
-    /** The same, where nothing else will do. */
-    std::string need(const std::string &word) {
-        if (const auto rest = take(word))
-            return *rest;
-        stop("line " + std::to_string(_line) + " is \"" + _word + "\", where the game wants \"" + word + "\"");
-    }
-    int needNumber(const std::string &word) { return std::atoi(need(word).c_str()); }
-
-private:
-    void advance() {
-        std::string line;
-        std::getline(_file, line);
-        ++_line;
-        const size_t space = line.find(' ');
-        _word = line.substr(0, space);
-        _rest = space == std::string::npos ? "" : line.substr(space + 1);
-    }
-
-    std::ifstream _file;
-    std::string _word;
-    std::string _rest;
-    int _line = 0;
-};
 
 /** Plays games as a script says, printing what comes of each step. */
 class ScriptedGame {
@@ -269,12 +220,7 @@ int cmdPlay(int argc, char **argv) {
     GameData data;
     if (const reluva::Error err = data.open(argv[2]))
         return failed(err);
-    Records records;
-    std::vector<uint8_t> bytes;
-    if (const auto path = reluva::fs::findFile(argv[2], "champs.lst"); path && reluva::readFile(*path, bytes))
-        records.champions = readChampions(bytes);
-    if (const auto path = reluva::fs::findFile(argv[2], "flags.ff"); path && reluva::readFile(*path, bytes))
-        records.asked = readQuestionFlags(bytes);
+    Records records = RecordFiles(argv[2], {}).load();
     Script script(argv[3]);
     ScriptedGame game(data, script, records);
     while (!script.atEnd())

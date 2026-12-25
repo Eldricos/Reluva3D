@@ -53,7 +53,7 @@ files into one folder first, if they aren't in one.
 | This page | The game, where the engine stands, how to use it |
 | [PLAN.md](PLAN.md) | The phases, what each must show, and the decisions |
 | [formats/](formats/) | A page for each kind of file: [questions](formats/ff.md), [pictures](formats/cut.md), [the program's data](formats/menu-exe.md), [the champions](formats/champs-lst.md) and [the questions asked](formats/flags-ff.md). The fonts are [a shared format](../../common/graphics/esi-fonts.md) |
-| [systems/](systems/) | The rules: [the four rounds](systems/rounds.md), [whether an answer counts](systems/answers.md), [Fast Money](systems/fast-money.md), [names and champions](systems/champions.md), [which questions are asked](systems/questions.md), [time and sound](systems/time-and-sound.md) |
+| [systems/](systems/) | The rules: [the four rounds](systems/rounds.md), [whether an answer counts](systems/answers.md), [Fast Money](systems/fast-money.md), [names and champions](systems/champions.md), [which questions are asked](systems/questions.md), [time and sound](systems/time-and-sound.md), [the screens](systems/screens.md) |
 | [research/](research/README.md) | Working notes: the addresses of the game's routines and variables |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |

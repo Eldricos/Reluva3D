@@ -14,6 +14,10 @@ files):
 | `familyfeud.unit.questions` | Question files: what's read, how much of a long line is kept, and what's refused; damaged and cut at every length |
 | `familyfeud.unit.player_files` | `champs.lst` and `flags.ff`, read and written, with the odd ones the original's reader was tried on |
 | `familyfeud.unit.pictures` | The order of a picture's rows and pixels, its bounds, and that the pictures placed by the code fill their files |
+| `familyfeud.unit.screen` | Boxes, letters, the board and its windows, crosses and marks, families, names on the desk and the face-off: each in its place, and what puts it back |
+| `familyfeud.unit.round_screens` | Whole rounds by a scripted player: what's heard in turn and who gets the points, for a cleared board, a steal, families in turn, answers used and too late, double and triple; and against the computer, whatever the clock says |
+| `familyfeud.unit.show` | Names and champions, taken ones too; one game after another; sound off, and switched on; leaving at any moment |
+| `familyfeud.unit.record_files` | Which folder the champions and the questions asked are read from and written to |
 | `familyfeud.unit.program` | The tables, tunes and words in a made-up `menu.exe`; each table spoilt is told by name; damage |
 | `familyfeud.unit.game_data` | A made-up folder opened whole, the people going on from one file to the next, and each file missing or cut short |
 | `familyfeud.unit.answers` | Typing, with Backspace and stray spaces; what each mark in a pattern does; each way an answer is respelt, in its order; the oddities kept |
@@ -56,8 +60,16 @@ both:
 | Whether an answer counts | `0x411a`, then `0x7b04` | 142,800 answers over all 760 questions, typed key by key, right, wrong and misspelt in the ways it forgives, some with letters taken back: which one it is, and how it's left spelt | The same |
 | Whole games | `0x02f9` | 1,140 sittings of one or two games, for one family and for two, with lists of champions and `flags.ff` files new, used up, cut short and missing, and with question files missing. Compared were who rings, whose turn it is, each answer opened, strikes, scores, Fast Money's two players and answers, the computer's excuse, the winner's place, in 240 of them the families' names, and the champions and questions asked at the end: 165,461 steps | The same, with the original's [marks from an earlier game](systems/questions.md#marks-left-from-an-earlier-game) cleared as each game starts |
 
-What Reluva has no part of yet, the waits, tunes and screens' order, was
-compared for a model of [the rules' pages](README.md#this-folder), written
+So are the screens. The original draws them itself, with its own graphics
+library, and each picture either one shows is compared whole, with the wait,
+key or tune it's shown for:
+
+| What | The original's routine | Compared | Result |
+|---|---|---|---|
+| Games up to the fourth round's end | `0x02f9` | 508 games, for one family and for two, with sound and without, drawn for colours and for monochrome, with lists of champions and `flags.ff` files as above; answers right, wrong, used, late and misspelt; every one of the 92 sets of the rounds' questions: 2,530,241 pictures | The same, to the pixel |
+
+The waits and tunes of what Reluva has no screens for yet were compared for a
+model of [the rules' pages](README.md#this-folder), written
 for this and not in the repository:
 
 | What | The original's routine | Compared | Result |

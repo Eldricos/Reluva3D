@@ -48,6 +48,9 @@ read, and none is to be.
   numbers, and gave the same to a model of the rules, written from these
   pages. Each noted what it did: every wait, tune, answer opened, change
   of score and picture asked for, and the files written.
+- **Every picture of a game** was had by letting the original draw, with its
+  own graphics library, into what would be a CGA card's memory. That was
+  read each time the game waited or asked for a key.
 - **What a game writes** was seen by comparing two folders the original had
   been played in with an untouched copy: only `flags.ff` had changed, as
   neither game got as far as its champions.
@@ -68,6 +71,8 @@ read, and none is to be.
 | `match <game folder> qs\|fq <number> <question, 1-10>` | For each line typed, prints the place of the answer it counts as, or 0, and how it's left spelt |
 | `play <game folder> <script>` | Plays whole games by the rules, without a screen, and prints what comes of each step |
 
+| `watch <game folder> <script> [<folder for pictures>] [--off] [--mono]` | Shows whole games without a window, and prints each step: a wait or a key with the picture's CRC-32, a tune, the clock started or stopped. With a folder, each picture is written there, named by its step |
+
 ### A script for `play`
 
 One thing a line, in the order the game asks for them. If the next line isn't
@@ -84,6 +89,20 @@ and never written.
 | `answer <text>` | An answer, with a backspace character for Backspace |
 | `late <text>` | One not finished in time |
 | `choice <1 or 2>` | To play, or to pass |
+
+### A script for `watch`
+
+One thing a line too, as the game asks for them. The game ends with the
+script.
+
+| Line | What it is |
+|---|---|
+| `key <code>` | The key pressed as the game waits for one: its character's code, 256 for the sound's, 257 and 258 for up and down |
+| `pressed <code>` | The key pressed by the time the game looks for one, or 0 |
+| `ticks <count>` | As `clock` above |
+
+A picture's CRC-32 is of its 320 by 200 pixels, a byte each: 0 black, 1 green,
+2 red, 3 yellow.
 
 `reluva-tool esi-font <file.esi>` prints a font's characters.
 

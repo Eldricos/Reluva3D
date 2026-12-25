@@ -6,7 +6,8 @@
 Every routine of the game's own code, `0x02f9` to `0x830c`, has been read.
 The names are ours: the program has none. "Compared" says how a routine was
 held against a rebuilt one: **files** (the formats' readers and pictures),
-**games** (whole games), **answers** (the matcher and the typing), or not at
+**games** (whole games), **answers** (the matcher and the typing), **screens**
+(whole games up to the fourth round's end, every picture), or not at
 all ([TESTING.md](../TESTING.md#against-the-originals-own-code)).
 
 ## The game's routines
@@ -61,13 +62,13 @@ all ([TESTING.md](../TESTING.md#against-the-originals-own-code)).
 
 | Address | What | Compared |
 |---|---|---|
-| `0x432d` | Waits for a key: its character, 0 for F1 | no |
-| `0x4fe6` | Waits for a key: its scan code | no |
+| `0x432d` | Waits for a key: its character, or 0 for one without | screens |
+| `0x4fe6` | Waits for a key: its scan code | screens |
 | `0x4352` | A line of a file, its CR dropped and 33 taken from each character | files |
-| `0x789f` | Whether a key is waiting. Drops the keys without a character, but for F1 | no |
-| `0x786d` | Waits sixteenths of a second | no |
-| `0x78c3` | The clock's low word, for the random numbers | no |
-| `0x78ce`, `0x795f` | Sets the clock to 64 ticks, and back. The second puts DOS's time right | no |
+| `0x789f` | Whether a key is waiting. Drops the keys without a character, but for F1 | screens |
+| `0x786d` | Waits sixteenths of a second | screens |
+| `0x78c3` | The clock's low word, for the random numbers | screens |
+| `0x78ce`, `0x795f` | Sets the clock to 64 ticks, and back. The second puts DOS's time right | screens |
 | `0x79ed` | Plays a tune. Arguments: the tune, its tempo | files |
 | `0x7a24`, `0x7a2b`, `0x7a37` | Stops, holds and goes on with the tune | no |
 | `0x7a4b` | The timer's interrupt: the notes | files |
@@ -85,7 +86,7 @@ all ([TESTING.md](../TESTING.md#against-the-originals-own-code)).
 | `0x3c17` | Who plays Fast Money | files |
 | `0x3ca8` | The winner's banner | files |
 | `0x3e61` | A picture put on the screen. Arguments: y, x, rows, bytes to a row, from where | files |
-| `0x3e24` | Keeps the screen's top 70 rows, the board, to be put back after the strikes | no |
+| `0x3e24` | Keeps the screen's top 70 rows, the board, to be put back after the strikes | screens |
 | `0x3f12` | The board with its covers. Second argument: Fast Money's | files |
 | `0x3fc0` | Opens a place | files |
 | `0x4008` | One, two or three crosses over the board | files |
@@ -93,14 +94,14 @@ all ([TESTING.md](../TESTING.md#against-the-originals-own-code)).
 | `0x5d74` | An answer and its points on the board: its first wording, without `+`, in capitals, 18 letters at most | games |
 | `0x58f9` | The pot, and with 1 both scores too | games |
 | `0x56c0` | A strike's mark at the side, and counts it | games |
-| `0x55ea`, `0x5633`, `0x5649` | Clear the scores, the clock's place, the strikes' marks | no |
+| `0x55ea`, `0x5633`, `0x5649` | Clear the scores, the clock's place, the strikes' marks | screens |
 | `0x5666` | "Used already", and waits | games |
 | `0x5c2a` | Whose turn it is (0), whose chance to steal (1), who takes over (2), and waits | games |
-| `0x5b16` | The question, in two lines if it's long: cut at the last space up to the 38th character | no |
-| `0x5edd` | A text: 9 pixels to a character, 4 to a space | no |
-| `0x5ba0`, `0x5bc7`, `0x5bee` | Clear and fill boxes | no |
-| `0x5c15` | Clears the screen | no |
-| `0x54a4` | The credits | no |
+| `0x5b16` | The question, in two lines if it's long: cut at the last space up to the 38th character | screens |
+| `0x5edd` | A text: 9 pixels to a character, 4 to a space | screens |
+| `0x5ba0`, `0x5bc7`, `0x5bee` | Clear and fill boxes | screens |
+| `0x5c15` | Clears the screen | screens |
+| `0x54a4` | The credits | screens |
 
 In Fast Money's second half a test meant to put one-digit points further to
 the right looks at the wrong thing, so all are put at the same place
