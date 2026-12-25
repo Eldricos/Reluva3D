@@ -13,23 +13,56 @@ extended. The facts themselves are on their pages, each with its source.
 
 ## Sources
 
-<!-- Which were used, and for what: the game's files (which release), the
-executables (which, and with what tools), the original running
-(recordings, a virtual machine), published write-ups. -->
+- **The game's files,** version 1.1: `NOID.EXE` (106,292 bytes, MD5
+  `6559aa513f6fb521bd2c02a944cd7a88`) and 31 data files.
+- **The program,** disassembled with Capstone, following its calls and
+  jumps from its start.
+- **The original running,** in DOSBox 0.74-3, as EGA and as CGA: the title,
+  the credits, the street and the first floors.
+- **Published notes,** read for facts only:
+  - SFProd's page on the game's cheats
+    (<https://sfprod.shikadi.net/games/noid.htm>).
+  - TASVideos submission 3553 (<https://tasvideos.org/3553S>).
+  - PKWARE's `APPNOTE.TXT`, for the packing.
+  - PixelatedArcade and Eli's Software Encyclopedia, for its releases.
 
 ## Methods
 
-<!-- How each source was read, and how the results were checked. -->
+### Addresses
+
+Written `segment:offset` in the program as loaded, whose first byte is
+`0x1800` into `NOID.EXE`. `DS` is segment `0x1131`.
+
+### The program
+
+Turbo C 2.0, not packed. Of 70 KB of code:
+
+| From | To | What |
+|---|---|---|
+| `0069:0000` | `0a04:0000` | The game: about 116 functions, 39 KB |
+| `0a04:0000` | `0a50:0000` | Loading sounds, and the speaker |
+| `0a50:0000` | `0b1a:0000` | The unpacker |
+| `0b1a:0000` | `0c5c:0000` | The AdLib driver |
+| `0c5c:0000` | `0e25:0000` | Drawing, fades and the speaker's tunes, in assembly |
+| `0e25:0000` | `1131:0000` | Turbo C's library |
+
+### Checking against the published notes
+
+SFProd's changes to version 1.1's bytes, and TASVideos' addresses for the
+random numbers and floor 29's code, fall in this copy where they should. So
+they describe the same program.
 
 ## The tools
 
 `reluva-tool help noid` lists the engine's commands
 (`src/engines/noid/tools/`).
 
-<!-- A table: command, what it does. Research scripts that aren't part of
-Reluva go in tools/noid-re/, with a README. -->
+| Command | What it does |
+|---|---|
+| `files <game folder>` | Lists the files, with the size and CRC-32 of what each packed one holds |
+| `unpack <game folder> <output folder>` | Unpacks each packed file, and each part of the music's |
 
 ## Working files not included
 
-<!-- What the notes mention but the repository leaves out (disassembly
-dumps, extracted assets), and how to make each again from your own copy. -->
+- **The disassembly:** made again with any disassembler from `NOID.EXE`.
+- **The unpacked pictures and songs:** `reluva-tool noid unpack`.

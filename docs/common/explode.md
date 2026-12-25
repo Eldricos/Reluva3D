@@ -60,4 +60,6 @@ Two things aren't in the data itself. A zip entry's flags say them.
 
 ## Used by
 
+- **`noid`**: Avoid the Noid's pictures and music
+  ([packed.md](../engines/noid/formats/packed.md)).
 - Any engine that reads `.zip` files.

@@ -1,75 +1,156 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// Avoid the Noid: the engine's MetaEngine (its name, the releases it recognises,
-// making an Engine to run one) and its Engine. Started from the template
-// (cmake/NewEngine.cmake): so far it recognises nothing and shows an empty
-// screen.
+// Avoid the Noid's MetaEngine: its releases, its files, and what the
+// launcher shows of it. It can't be played yet (docs/engines/noid/PLAN.md).
 
+#include "common/bytes.h"
+#include "common/stream.h"
+#include "common/verify.h"
+#include "common/zip.h"
 #include "engines/engine.h"
+#include "engines/noid/formats/packed.h"
+
+#include <algorithm>
+#include <array>
+#include <utility>
 
 namespace reluva::noid {
 
 namespace {
 
-// The releases it recognises: files that must be there, with the MD5 of
-// their start and their size, as `reluva --hash <files...>` prints them.
-// A folder matching every file of a variant is that release.
+constexpr const char *kGameId = "noid";
+constexpr const char *kProgram = "NOID.EXE";
+constexpr const char *kMusic = "MDIDF.BIN";
+constexpr int64_t kProgramSize = 106292; // version 1.1's
+
+// By the program alone, so that a copy with other files missing is still
+// known, and Verify Game Files can name them.
 const std::vector<GameVariant> kVariants = {
-    // {"<game id>", "<Game name> (<release>)", "en", "windows",
-    //  {{"<file>", "<md5>", <size>}, {"<other file>", "", -1}}},
+    {kGameId, "Avoid the Noid (1.1, EGA)", "en", "dos", {{kProgram, "7ef3e10a8d33104c521bd29832537ee2", kProgramSize}}},
 };
 
-/**
- * The game running: for now an empty screen until the player quits.
- */
+// Releases not listed yet, by their files alone; used only when nothing there matches.
+const std::vector<GameVariant> kFallback = {
+    {kGameId,
+     "Avoid the Noid (unknown release)",
+     "",
+     "dos",
+     {{kProgram, "", -1}, {"MAN.XXZ", "", -1}, {"NOID.XXZ", "", -1}}},
+};
+
+// Version 1.1's packed files, by the names in its program. Each has a
+// CRC-32 of its own.
+constexpr std::array kPacked = {
+    "BACKGR.XYZ",  "BNOID.XYZ",  "BONUS.XYZ",  "CLUEBOX.XYZ", "COMPUTER.XYZ", "CREDITS.XYZ",  "FINAL.XYZ",
+    "FINALD.XYZ",  "FLOOR0.XYZ", "FLOOR1.XYZ", "FLOOR2.XYZ",  "FLOOR3.XYZ",   "FLOOR4.XYZ",   "FLOOR5.XYZ",
+    "FLOOR6.XYZ",  "FLOOR7.XYZ", "FLOOR8.XYZ", "FLOOR9.XYZ",  "FONT.XYZ",     "GAMEOVER.XYZ", "GROUND.XYZ",
+    "HELPSCR.XYZ", "KEYBOX.XYZ", "MAN.XXZ",    "NOID.XXZ",    "NTITLE.XYZ",   "ROOF.XYZ"};
+
+// Its others, which have none, by the whole file's.
+constexpr std::pair<const char *, uint32_t> kPlain[] = {
+    {kProgram, 0x25383b9b}, {"PHONE.XYZ", 0x6cccc678}, {"SOUNDS.SND", 0x1749dbfe}, {"LAUGH2", 0x1c87a050}};
+
+std::string testPacked(const std::filesystem::path &file) {
+    std::vector<uint8_t> bytes;
+    std::vector<uint8_t> unpacked;
+    return readFile(file, bytes) ? unpack(bytes, unpacked).message : "can't be read";
+}
+
+std::string testMusic(const std::filesystem::path &file) {
+    std::vector<uint8_t> bytes;
+    std::vector<std::vector<uint8_t>> parts;
+    return readFile(file, bytes) ? unpackBank(bytes, parts).message : "can't be read";
+}
+
+FileTest testPlain(uint32_t crc) {
+    return [crc](const std::filesystem::path &file) -> std::string {
+        std::vector<uint8_t> bytes;
+        if (!readFile(file, bytes))
+            return "can't be read";
+        return crc32(bytes.data(), bytes.size()) == crc ? "" : "damaged";
+    };
+}
+
+// An unlisted release's program: a DOS one, as long as its header says (its
+// last 512-byte page's bytes, none for a whole one, and how many pages).
+// One just as long as version 1.1's is taken for that, damaged where
+// detection looks.
+std::string testProgram(const std::filesystem::path &file) {
+    std::vector<uint8_t> bytes;
+    if (!readFile(file, bytes) || bytes.size() < 28 || readLE16(bytes.data()) != 0x5a4d) // "MZ"
+        return "isn't a DOS program";
+    const size_t last = readLE16(&bytes[2]);
+    const size_t pages = readLE16(&bytes[4]);
+    if (bytes.size() + (last ? 512 - last : 0) < pages * 512)
+        return "cut short";
+    return bytes.size() == kProgramSize ? "as long as version 1.1's, but not the same" : "";
+}
+
+std::vector<DetectedGame> detectIn(const std::filesystem::path &dir) {
+    std::vector<DetectedGame> found = detectFromTable("noid", kVariants, dir);
+    return found.empty() ? detectFromTable("noid", kFallback, dir) : found;
+}
+
+/** The game, which only says so far that it can't be played. */
 class NoidEngine : public Engine {
 public:
-    NoidEngine(System &system, const GameTarget &target) : _sys(system), _target(target) {}
-
     Error run() override {
-        if (Error err = _sys.initGraphics(kWidth, kHeight, PixelFormat::kCLUT8))
-            return err;
-        Surface screen;
-        screen.create(kWidth, kHeight, PixelFormat::kCLUT8);
-        for (bool running = true; running;) {
-            Event ev;
-            while (_sys.pollEvent(ev))
-                if (ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher ||
-                    (ev.type == EventType::kKeyDown && ev.key == key::kEscape))
-                    running = false;
-            _sys.updateScreen(screen);
-            _sys.delayMillis(1);
-        }
-        return Error::success();
+        return Error::fail("Reluva recognises Avoid the Noid and can check its files, but can't play it yet.");
     }
-
-private:
-    static constexpr int kWidth = 640;
-    static constexpr int kHeight = 480;
-    System &_sys;
-    GameTarget _target;
 };
 
-/**
- * The engine as the launcher sees it: its name, the releases it
- * recognises, and making a NoidEngine to run one.
- */
+/** The engine as the launcher sees it. */
 class NoidMetaEngine : public MetaEngine {
 public:
     const char *id() const override { return "noid"; }
     const char *name() const override { return "Avoid the Noid"; }
 
-    std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
-        return detectFromTable(id(), kVariants, dir);
+    std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override { return detectIn(dir); }
+
+    // Version 1.1 has every file checked. Another release may have others,
+    // so only those it's found by are.
+    Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
+        if (gameId != kGameId)
+            return Error::fail("Not a game of this engine's");
+        std::vector<FileCheck> checks;
+        if (detectFromTable(id(), kVariants, dir).empty()) {
+            checks = {{kProgram, testProgram}, {"MAN.XXZ", testPacked}, {"NOID.XXZ", testPacked}};
+        } else {
+            for (const auto &[name, crc] : kPlain)
+                checks.push_back({name, testPlain(crc)});
+            for (const char *name : kPacked)
+                checks.push_back({name, testPacked});
+            checks.push_back({kMusic, testMusic});
+        }
+        return verifyFiles(dir, checks);
     }
 
-    // Before adding a game to kVariants, follow the launcher integration
-    // checklist in docs/launcher-integration.md: metadata/<game-id>.ini,
-    // iconCandidates, addons/addToImport and titleInfo as applicable.
-    // Use the shared System clock and focus-pause policy in gameplay.
-    std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
-        return std::make_unique<NoidEngine>(system, target);
+    // It holds no icon, as DOS had none, so the launcher draws one.
+    std::vector<std::string> iconCandidates(const std::string &gameId) const override {
+        return gameId == kGameId ? std::vector<std::string>{kProgram} : std::vector<std::string>{};
+    }
+
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path &dir) const override {
+        if (gameId != kGameId)
+            return {};
+        const bool known = !detectFromTable(id(), kVariants, dir).empty();
+        return {"Avoid the Noid", "", known ? "1.1" : "", known ? "English" : ""};
+    }
+
+    GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
+        GameplayCapabilities caps;
+        if (gameId != kGameId)
+            return caps;
+        caps.nativeControls = NativeControls::kLauncherOnly; // its keys are fixed (0525:00eb)
+        caps.resumeRestriction = "The game has no saves.";
+        caps.pauseRestriction = "The game can't be played in Reluva yet.";
+        caps.fpsRestriction = "The game moves 9.1 times a second, by the PC's clock.";
+        return caps;
+    }
+
+    std::unique_ptr<Engine> create(System & /*system*/, const GameTarget & /*target*/) const override {
+        return std::make_unique<NoidEngine>();
     }
 };
 

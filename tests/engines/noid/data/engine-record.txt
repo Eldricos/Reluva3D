@@ -1,3 +1,10 @@
 # The record of noid.engine (tests/engines/noid/engine.cpp).
 # Written by `reluva-tests noid.engine --update`; review its diff before committing.
-detect.games: 0
+detect.empty: 0
+detect.games: 1
+detect.release: Avoid the Noid (unknown release)
+verify.whole: 1
+unpack.man: d367d67b0a589d17
+unpack.music.parts: 2
+unpack.music: 0035ec2df2faaa19
+run: Reluva recognises Avoid the Noid and can check its files, but can't play it yet.

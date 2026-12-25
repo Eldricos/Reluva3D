@@ -14,13 +14,13 @@ Read from the player's copy: `NOID.EXE` (106,292 bytes, MD5
 `6559aa513f6fb521bd2c02a944cd7a88`) and 31 data files. Every file name in
 the program is there, and it starts and plays in DOSBox from them, with no
 copy protection. Addresses are `segment:offset` in the load image;
-`DS` is segment `0x1131`. These move to their own pages in phases 1 and 2.
+`DS` is segment `0x1131`. These move to their own pages as each is done.
 
 | Part | What it is | Confidence |
 |---|---|---|
-| `.XYZ`, `.XXZ` (all but `PHONE.XYZ`) | A 16-byte header (method, packed size, size, CRC-32), then PKZIP's "implode", method 6, as PKWARE's APPNOTE describes it. All 27 unpack and match their CRC | confirmed |
+| `.XYZ`, `.XXZ` (all but `PHONE.XYZ`) | Packed: [packed.md](formats/packed.md) | confirmed |
 | The pictures in them, and `PHONE.XYZ` (not packed) | Borland `getimage` blocks end to end: width-1, height-1, four one-bit planes a row, a spare word. 674 pictures in 28 files, each file read to its last byte | confirmed |
-| `MAN.XXZ`, `NOID.XXZ` | The player's and the Noids' sprites, each followed by its one-plane mask | confirmed; which mask goes with which inferred |
+| `MAN.XXZ`, `NOID.XXZ` | The player's and the Noids' sprites, each followed by its one-plane mask, as the loader pairs them in `.XXZ` files (`03be:05c9`) | confirmed |
 | `MDIDF.BIN` | 14 packed parts: one of 21 AdLib instruments, 13 songs in AdLib's published `.MUS` format, in its percussion mode | sizes and CRCs confirmed; the instruments' layout inferred |
 | `SOUNDS.SND`, `LAUGH2` | Speaker effects and a one-bit digitised laugh, by the program's loader (`0a04:000e`) | inferred |
 | Tables in `NOID.EXE` | What stands on each floor and where (read by `0969:0006`), the animations, the speaker's tunes | from the code; which table holds what inferred |
@@ -49,16 +49,15 @@ them or from anyone else's.
 
 ## Phases
 
-1. **Start and recognise** (next). The engine from the template, `noid`;
-   its release in `kVariants`; `metadata/noid.ini`; *Verify Game Files* by
-   the CRC each packed file carries. The five docs pages, and the engines
-   tables' rows. *Ends with:* Add Game finds it, and names a damaged file.
-2. **Read every file.** In shared code, with their pages in
-   `docs/common/`: PKZIP implode (also for `.zip` files, which can't use
-   method 6 yet). In the engine: pictures, music bank, speaker sounds, and
-   the tables in `NOID.EXE`. `reluva-tool` commands that check them all,
-   data viewer pages for pictures, animations, floors and sounds. *Ends
-   with:* every file seen or heard in the viewer.
+1. **Start and recognise** (done, 2026-12-25). Add Game finds it, and
+   *Verify Game Files* names a damaged file, by the CRC-32 each packed one
+   carries. That needed PKZIP's implode, in shared code and now for `.zip`
+   files too ([explode.md](../../common/explode.md)).
+2. **Read every file** (next). In the engine: pictures, songs and their
+   instruments, speaker sounds, and the tables in `NOID.EXE`. `reluva-tool`
+   commands that check them all, data viewer pages for pictures,
+   animations, floors and sounds. *Ends with:* every file seen or heard in
+   the viewer.
 3. **Title to the first floors.** The 320x200, 16-colour screen, title and
    credits, the fades between screens (eleven, by the published notes), the
    status bar, the street; the player walking, running, jumping, rolling

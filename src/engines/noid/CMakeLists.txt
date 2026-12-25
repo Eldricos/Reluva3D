@@ -6,7 +6,8 @@
 reluva_add_engine(noid
     ACCESSOR noidMetaEngine
     SOURCES
-        noid.cpp)
+        noid.cpp
+        formats/packed.cpp)
 
 # Its reluva-tool commands (reluva-tool help noid lists them).
 reluva_add_engine_tools(noid
@@ -20,14 +21,14 @@ set(tests ${PROJECT_SOURCE_DIR}/tests/engines/noid)
 reluva_add_engine_tests(noid
     SOURCES
         ${tests}/unit/detection.cpp
+        ${tests}/unit/packed.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection engine)
+        unit.detection unit.packed engine)
 
-# Its engine test with the game's own files, when it has one (see
-# docs/DEVELOPMENT.md, Engine tests):
-# reluva_add_gamedata_test(noid
-#     GAME <game id>
-#     ENV RELUVA_<GAME>
-#     SCRIPT ${tests}/gamedata.cmake
-#     STEPS release ...)
+# Its engine test with the game's own files (docs/engines/noid/TESTING.md).
+reluva_add_gamedata_test(noid
+    GAME noid
+    ENV RELUVA_NOID
+    SCRIPT ${tests}/gamedata.cmake
+    STEPS release files)
