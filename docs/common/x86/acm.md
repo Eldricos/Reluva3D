@@ -75,7 +75,8 @@ converts waves from one format to another, for programs run in the
   `cbSize` of 12, `MPEGLAYER3_ID_MPEG`, the padding flags and a block's
   size as frames of 144 x bitrate / rate bytes) and of `acmStreamConvert`'s
   flags; the structures and numbers are the Windows SDK's `msacm.h` and
-  `mmreg.h`. MPEG's rates and frame sizes are its standards'
+  `mmreg.h` (`MPEGLAYER3_ID_MPEG`'s 1 checked against Microsoft's Win32
+  metadata, as microsoft/windows-rs publishes it). MPEG's rates and frame sizes are its standards'
   ([MP3](../audio/mp3.md)). That Windows 98 is the first to have an MP3
   codec is from memory, not checked against a copy *(guessed)*.
 - `common.unit.acm` lists the drivers and formats, compresses a wave and

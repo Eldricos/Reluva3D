@@ -68,7 +68,8 @@ resume. The audio thread never calls into the emulated process.
   mapper asked for the format direct. "no mp3" checks the mapper refuses
   both on a machine without.
 - The flags' values (`WAVE_MAPPED` 4, `WAVE_FORMAT_DIRECT` 8) are the
-  Windows SDK's `mmeapi.h`; what they do is Microsoft's `waveOutOpen`
+  Windows SDK's `mmeapi.h`, as Microsoft's Win32 metadata gives them
+  (microsoft/windows-rs, `Win32/Media/Audio`); what they do is Microsoft's `waveOutOpen`
   documentation, whose `WAVE_FORMAT_DIRECT` ("the ACM driver does not
   perform conversions") is where the mapper's conversion through the Audio
   Compression Manager comes from. That a device opened by number converts
