@@ -229,8 +229,14 @@ void testKeyBIFsOnDemand(const std::filesystem::path &tmp) {
     std::filesystem::remove(tmp / "data" / "second.bif");
     KeyArchive key;
     CHECK(!key.open(tmp / "chitin.key"));
+    // Changed after the key loads, its table moved and its bytes new, the
+    // BIF is read as it is when first asked.
+    std::vector<Res> changed = kFirstBIF;
+    changed[0].data = text("2DA V2.b\nchanged\n");
+    writeFile(tmp / "data" / "first.bif", makeBIF(changed, 0, 36));
     CHECK(key.has("k_inc_generic.ncs"));
-    CHECK(readBack(key, "acbonus.2da") == text("2DA V2.b\n"));
+    CHECK(readBack(key, "acbonus.2da") == text("2DA V2.b\nchanged\n"));
+    CHECK(readBack(key, "chrome1.tga") == text("tga bytes"));
     Bytes out;
     const Error err = key.read("k_inc_generic.ncs", out);
     CHECK(err && err.message.find("data\\second.bif") != std::string::npos);
