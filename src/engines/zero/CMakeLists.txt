@@ -6,8 +6,13 @@
 reluva_add_engine(zero
     ACCESSOR zeroMetaEngine
     SOURCES
+        battle/battle.cpp
         battle/battlefield.cpp
+        battle/classes.cpp
         battle/collision_world.cpp
+        battle/shots.cpp
+        battle/soldier.cpp
+        battle/weapon.cpp
         formats/animations.cpp
         formats/catalog.cpp
         formats/collision.cpp
@@ -57,6 +62,7 @@ reluva_add_engine_tools(zero
     SOURCES
         tools/assets.cpp
         tools/chunks.cpp
+        tools/fight.cpp
         tools/files.cpp
         tools/media.cpp
         tools/menus.cpp
@@ -79,6 +85,7 @@ reluva_add_engine_viewers(zero
 set(tests ${PROJECT_SOURCE_DIR}/tests/engines/zero)
 reluva_add_engine_tests(zero
     SOURCES
+        ${tests}/unit/battle.cpp
         ${tests}/unit/catalog.cpp
         ${tests}/unit/collision.cpp
         ${tests}/unit/detection.cpp
@@ -95,7 +102,7 @@ reluva_add_engine_tests(zero
         ${tests}/unit/ucfb.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.catalog unit.collision unit.detection unit.import unit.interface unit.maps unit.models unit.names unit.packs
+        unit.battle unit.catalog unit.collision unit.detection unit.import unit.interface unit.maps unit.models unit.names unit.packs
         unit.script unit.shell unit.sounds unit.textures unit.ucfb engine)
 
 # Its test with the game's own files (tests/engines/zero/gamedata.cmake):
@@ -105,4 +112,4 @@ reluva_add_gamedata_test(zero
     GAME swbf
     ENV RELUVA_SWBF
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files open sounds scripts menus import)
+    STEPS release files open sounds fight scripts menus import)

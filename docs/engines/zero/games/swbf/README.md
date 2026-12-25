@@ -76,7 +76,9 @@ PageUp and PageDown go by 10, Home and End to the ends.
 | [systems/interface.md](systems/interface.md) | The menus: objects, texts, screens, keys, and what the scripts ask for |
 | [systems/loading.md](systems/loading.md) | The loading screen |
 | [systems/plants.md](systems/plants.md) | Grass, bushes and trees' crowns |
+| [systems/soldiers.md](systems/soldiers.md) | How soldiers move, and what they're hit as |
 | [systems/sound.md](systems/sound.md) | How sounds are chosen, placed and mixed; music; a map's own sounds |
+| [systems/weapons.md](systems/weapons.md) | Weapons, shots, explosions and damage |
 | [PLAN.md](PLAN.md) | The plan, its phases and decisions |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |

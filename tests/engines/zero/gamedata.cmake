@@ -19,6 +19,8 @@
 #            and what they name that isn't there listed (open)
 #   sounds   every sample and every piece of a stream decoded, and what the
 #            sounds' settings and the maps name looked up (sounds)
+#   fight    every class of soldier put on a map, moved about, and each of its
+#            weapons used (fight)
 #   scripts  every compiled script read (scripts)
 #   menus    the menus walked by their own scripts, a way at a time, to the
 #            maps they end at, and by chance (menus)
@@ -60,6 +62,8 @@ elseif(STEP STREQUAL "open")
     record_run(open "opened|placed" zero open "${game_dir}")
 elseif(STEP STREQUAL "sounds")
     record_run(sounds "decoded|looked up" zero sounds "${game_dir}")
+elseif(STEP STREQUAL "fight")
+    record_run(fight "[0-9]+ (classes|things)" zero fight "${game_dir}")
 elseif(STEP STREQUAL "scripts")
     record_run(scripts "scripts" zero scripts "${game_dir}")
 elseif(STEP STREQUAL "menus")

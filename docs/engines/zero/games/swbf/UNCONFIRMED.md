@@ -18,6 +18,10 @@ No picture of the original has been compared with Reluva's yet.
   ([sound.md](systems/sound.md)). A recording of the original on a map,
   standing still beside a waterfall, would settle most of it.
 
+- **How soldiers move, and how weapons shoot and hurt**
+  ([soldiers.md](systems/soldiers.md), [weapons.md](systems/weapons.md)).
+  Playing both side by side would settle most of it.
+
 ## Seen running, not traced in the code
 
 None yet.
@@ -51,7 +55,13 @@ None yet.
   library inside it
   ([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md#the-program)).
 
+- **The posture button folds a droideka up**
+  ([soldiers.md](systems/soldiers.md#droidekas)).
+
 ## Guessed
+
+- **The posture button counts as held after 0.35 seconds.**
+- **What `BallMoveSpeed` and its like add up to** for a rolling droideka.
 
 - **Animations play at 30 frames a second** in the data viewer.
 - **How sharp the sun's glint on water is.**

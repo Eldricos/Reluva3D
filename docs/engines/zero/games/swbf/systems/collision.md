@@ -24,7 +24,8 @@ A class with none of a kind has all its shapes stop that kind. `NONE`,
 `TerrainCollision`, `BuildingCollision` and `TargetableCollision` are for
 things that move and aren't used yet.
 
-A soldier meets the map as two balls, one at the feet and one at the head. A shot is a line
+A soldier meets the map as two balls, one at the feet and one at the head
+([soldiers.md](soldiers.md#meeting-the-ground-and-walls)). A shot is a line
 from where it was to where it is (0x4d5190).
 
 ## In Reluva
@@ -37,7 +38,8 @@ by squares of 8 metres. `ray` gives the first thing in a line's way, and
 ## Sources and checks
 
 - **Where the facts come from:** the program, at the addresses given.
-- **How it was checked:** the unit test `zero.unit.collision`.
+- **How it was checked:** the unit test `zero.unit.collision`, and the
+  step `fight` of the game-files test ([TESTING.md](../TESTING.md)).
 
 ## Open questions
 
