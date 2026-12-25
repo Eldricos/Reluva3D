@@ -1280,9 +1280,6 @@ void Launcher::drawInputBindings() {
         else if (capabilities.nativeControls == NativeControls::kLimited)
             ImGui::TextWrapped("The game's own key settings can't follow these. %s",
                                capabilities.nativeControlsNotice.c_str());
-        // Closing the popup any other way than by its own buttons stops listening.
-        if (!_bindingCapture.empty() && !ImGui::IsPopupOpen("Add Binding"))
-            cancelCapture();
         if (players > 1) {
             ImGui::AlignTextToFramePadding();
             ImGui::TextUnformatted("Bindings For");
@@ -1474,8 +1471,12 @@ void Launcher::drawInputBindings() {
             ImGui::EndTable();
             ImGui::PopID();
         }
+        // Inside the list, whose popups have ids of their own. Closing this one any
+        // other way than by its own buttons stops listening.
         if (startCapture)
             ImGui::OpenPopup("Add Binding");
+        else if (!_bindingCapture.empty() && !ImGui::IsPopupOpen("Add Binding"))
+            cancelCapture();
         drawBindingCapture(actions, capabilities, players, assign, cancelCapture);
         if (capabilities.nativeControls == NativeControls::kSynced) {
             ImGui::SeparatorText("Native Controls (Experimental)");

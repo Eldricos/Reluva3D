@@ -2531,8 +2531,10 @@ every raw token. Bindings were shown as tokens ("pad:GamepadFaceDown").
   Up", "Ctrl+Left Arrow", "Player 2 Right Trigger"; a driving game's
   axes as "Steering", "Brake (Left Trigger)"); developer mode shows the
   token on hover (`capture::bindingName`).
-- Tested by gui.unit.binding_capture. Not yet tried with real
-  controllers, pedals or shifters.
+- Tested by gui.unit.binding_capture. The popup itself has no test: with
+  Family Feud's controls, on a virtual screen, it took a key and a mouse
+  button, refused a key already taken, and stopped by Escape. Not yet
+  tried with real controllers, pedals or shifters.
 
 ## The launcher's windows
 
