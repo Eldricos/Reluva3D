@@ -1,20 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// Test Drive as a whole, without any game's files: the basic engine test, run
-// by ctest and CI. It makes a small install of its own, takes the engine
-// through what playing does, and writes what happens into a record (counts,
-// checksums: tests/support/record.h), compared with
-// tests/engines/testdrive/data/engine-record.txt.
+// Test Drive as a whole, without the game's files: an install made up
+// here. What happens goes in a record (tests/support/record.h), compared
+// with tests/engines/testdrive/data/engine-record.txt.
 //
 //   reluva-tests testdrive.engine [--update]
-//
-// So far it only checks the install isn't taken for a game: add steps as
-// the engine learns to read and run its games (see
-// tests/engines/idtech3/engine.cpp), then --update and review the record.
 
+#include "common/headless_system.h"
 #include "engines/registry.h"
-
+#include "tests/engines/testdrive/install.h"
 #include "tests/support/record.h"
 #include "tests/support/test.h"
 
@@ -29,7 +24,16 @@ void engineTest(const std::filesystem::path &tmp) {
     const MetaEngine *engine = findEngine("testdrive");
     if (!engine)
         return test::fail("testdrive isn't registered");
+    rec.add("detect.empty", static_cast<int64_t>(engine->detect(dir).size()));
+    test::makeTestDrive(dir);
     rec.add("detect.games", static_cast<int64_t>(engine->detect(dir).size()));
+
+    GameTarget target;
+    target.gameId = "testdrive";
+    target.path = dir;
+    target.savePath = tmp / "saves";
+    HeadlessSystem system;
+    rec.add("run", engine->create(system, target)->run().message);
     rec.check(RELUVA_SOURCE_DIR "/tests/engines/testdrive/data/engine-record.txt", "testdrive.engine",
               "tests/engines/testdrive/engine.cpp");
 }

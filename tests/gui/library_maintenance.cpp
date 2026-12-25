@@ -282,6 +282,7 @@ void testMetadata(const fs::path &) {
                                                             {"sith", "mots"},
                                                             {"stgenerations", "stgenerations"},
                                                             {"stharbinger", "ds9harbinger"},
+                                                            {"testdrive", "testdrive"},
                                                             {"unreal", "ds9fallen"},
                                                             {"yahtzee", "yahtzee"}}) {
         const auto record = metadata::lookup(engine, game);
@@ -358,6 +359,7 @@ const std::vector<KnownGame> &everyGame() {
         {"ishell", "crystalkey", "The Crystal Key"},
         {"scoobydoo", "jinx", "Scooby-Doo! Jinx at the Sphinx"},
         {"simant", "simant", "SimAnt"},
+        {"testdrive", "testdrive", "Test Drive"},
         {"testbed", "testbed", "", false}};
     return kGames;
 }
@@ -406,6 +408,8 @@ void testNativeControlsGroups(const fs::path &) {
         // Game Options holds the volumes and the screen size, no keys.
         {"newworlds", "newworlds", Group::kLauncherOnly},
         {"ishell", "crystalkey", Group::kLauncherOnly},
+        // Not playable yet.
+        {"testdrive", "testdrive", Group::kUnreviewed},
         // A diagnostic: nothing to say of the game's own.
         {"testbed", "testbed", Group::kUnreviewed},
     };

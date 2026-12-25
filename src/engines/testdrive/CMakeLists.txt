@@ -6,7 +6,8 @@
 reluva_add_engine(testdrive
     ACCESSOR testdriveMetaEngine
     SOURCES
-        testdrive.cpp)
+        testdrive.cpp
+        game_files.cpp)
 
 # Its reluva-tool commands (reluva-tool help testdrive lists them).
 reluva_add_engine_tools(testdrive
@@ -24,10 +25,9 @@ reluva_add_engine_tests(testdrive
     TOPICS
         unit.detection engine)
 
-# Its engine test with the game's own files, when it has one (see
-# docs/DEVELOPMENT.md, Engine tests):
-# reluva_add_gamedata_test(testdrive
-#     GAME <game id>
-#     ENV RELUVA_<GAME>
-#     SCRIPT ${tests}/gamedata.cmake
-#     STEPS release ...)
+# Its engine test with the game's own files (docs/engines/testdrive/TESTING.md).
+reluva_add_gamedata_test(testdrive
+    GAME testdrive
+    ENV RELUVA_TESTDRIVE
+    SCRIPT ${tests}/gamedata.cmake
+    STEPS release)

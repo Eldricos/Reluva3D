@@ -1,75 +1,89 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// Test Drive: the engine's MetaEngine (its name, the releases it recognises,
-// making an Engine to run one) and its Engine. Started from the template
-// (cmake/NewEngine.cmake): so far it recognises nothing and shows an empty
-// screen.
+// Test Drive's MetaEngine (the releases it recognises, checking their
+// files) and its Engine, which can't play the game yet.
 
+#include "common/verify.h"
 #include "engines/engine.h"
+#include "engines/testdrive/game_files.h"
 
 namespace reluva::testdrive {
 
 namespace {
 
-// The releases it recognises: files that must be there, with the MD5 of
-// their start and their size, as `reluva --hash <files...>` prints them.
-// A folder matching every file of a variant is that release.
+constexpr const char *kGameId = "testdrive";
+constexpr const char *kTitle = "Test Drive";
+
+// Detection reads a program's start and size alone, so a copy whose disk
+// check was altered, as the one these are of, is the same release as one
+// whose wasn't (docs/engines/testdrive/README.md).
 const std::vector<GameVariant> kVariants = {
-    // {"<game id>", "<Game name> (<release>)", "en", "windows",
-    //  {{"<file>", "<md5>", <size>}, {"<other file>", "", -1}}},
+    {kGameId,
+     "Test Drive (1.1, EGA)",
+     "en",
+     "dos",
+     {{kProgram, "87baf9ce1af8088513dbc20cef37d257", 66517},
+      {kTitlePictures, "12cf2d753e86af1a07837264477a18a4", 17801},
+      {kTunes, "eb3215bf93e4d7ddf29bd7f147facbac", 2679}}},
 };
 
-/**
- * The game running: for now an empty screen until the player quits.
- */
+// Releases not listed yet, by their files alone; used only when nothing there matches.
+const std::vector<GameVariant> kFallback = {
+    {kGameId,
+     "Test Drive (EGA, unknown release)",
+     "",
+     "dos",
+     {{kProgram, "", -1}, {kCarList, "", -1}, {kTitlePictures, "", -1}, {kTunes, "", -1}}},
+};
+
+/** The game, which so far only says it can't be played. */
 class TestdriveEngine : public Engine {
 public:
-    TestdriveEngine(System &system, const GameTarget &target) : _sys(system), _target(target) {}
-
     Error run() override {
-        if (Error err = _sys.initGraphics(kWidth, kHeight, PixelFormat::kCLUT8))
-            return err;
-        Surface screen;
-        screen.create(kWidth, kHeight, PixelFormat::kCLUT8);
-        for (bool running = true; running;) {
-            Event ev;
-            while (_sys.pollEvent(ev))
-                if (ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher ||
-                    (ev.type == EventType::kKeyDown && ev.key == key::kEscape))
-                    running = false;
-            _sys.updateScreen(screen);
-            _sys.delayMillis(1);
-        }
-        return Error::success();
+        return Error::fail("The game can't be played yet: so far Reluva only recognises it and checks its files.");
     }
-
-private:
-    static constexpr int kWidth = 640;
-    static constexpr int kHeight = 480;
-    System &_sys;
-    GameTarget _target;
 };
 
-/**
- * The engine as the launcher sees it: its name, the releases it
- * recognises, and making a TestdriveEngine to run one.
- */
+/** The engine as the launcher sees it. */
 class TestdriveMetaEngine : public MetaEngine {
 public:
     const char *id() const override { return "testdrive"; }
-    const char *name() const override { return "Test Drive"; }
+    const char *name() const override { return kTitle; }
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
-        return detectFromTable(id(), kVariants, dir);
+        std::vector<DetectedGame> found = detectFromTable(id(), kVariants, dir);
+        return found.empty() ? detectFromTable(id(), kFallback, dir) : found;
     }
 
-    // Before adding a game to kVariants, follow the launcher integration
-    // checklist in docs/launcher-integration.md: metadata/<game-id>.ini,
-    // iconCandidates, addons/addToImport and titleInfo as applicable.
-    // Use the shared System clock and focus-pause policy in gameplay.
-    std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
-        return std::make_unique<TestdriveEngine>(system, target);
+    Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
+        return gameId == kGameId ? verifyFiles(dir, neededFiles(dir)) : MetaEngine::verifyGameFiles(gameId, dir);
+    }
+
+    // The program is a DOS one, without an icon, so the launcher draws one.
+    std::vector<std::string> iconCandidates(const std::string &gameId) const override {
+        return gameId == kGameId ? std::vector<std::string>{kProgram} : std::vector<std::string>{};
+    }
+
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path &dir) const override {
+        if (gameId != kGameId)
+            return {};
+        const bool known = !detectFromTable(id(), kVariants, dir).empty();
+        return {kTitle, "", known ? "1.1" : "", known ? "English" : ""};
+    }
+
+    GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
+        GameplayCapabilities caps;
+        if (gameId != kGameId)
+            return caps;
+        caps.resumeRestriction = "The game has no saved games.";
+        caps.pauseRestriction = "The game can't be played in Reluva yet.";
+        caps.fpsRestriction = "The game can't be played in Reluva yet.";
+        return caps;
+    }
+
+    std::unique_ptr<Engine> create(System &, const GameTarget &) const override {
+        return std::make_unique<TestdriveEngine>();
     }
 };
 

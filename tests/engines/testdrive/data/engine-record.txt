@@ -1,3 +1,5 @@
 # The record of testdrive.engine (tests/engines/testdrive/engine.cpp).
 # Written by `reluva-tests testdrive.engine --update`; review its diff before committing.
-detect.games: 0
+detect.empty: 0
+detect.games: 1
+run: The game can't be played yet: so far Reluva only recognises it and checks its files.
