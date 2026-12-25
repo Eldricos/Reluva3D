@@ -5,7 +5,8 @@
 MIDI as a Sound Blaster or AdLib played it, on Yamaha's FM chip:
 `FMSynth` in `src/audio/fm_synth.cpp`. It's what [MIDI](midi.md) plays on
 when the player has given no instruments of their own. The chip by itself is
-`OPLChip` in `src/audio/opl.cpp`, for music that writes to it directly.
+`OPLChip` in `src/audio/opl.cpp`, for music that writes to it directly, as
+[AdLib songs](adlib-song.md) do.
 
 ## What Reluva supports
 
@@ -46,3 +47,4 @@ MIDI recommends, added up as attenuation in the chip's steps of 0.75 dB.
 ## Used by
 
 - `MidiPlayer`, where an engine asks for it. No engine does yet.
+- [AdLib songs](adlib-song.md), on the chip alone.
