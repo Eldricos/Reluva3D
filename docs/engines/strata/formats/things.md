@@ -258,7 +258,8 @@ which its own section sets (`[plasma]`, `[rocket]`): its
 `refire_spread`, `refire_shots`, `steady_first` or `projectile`, and
 only they have `berserk`: each is left out with a warning, as is a
 section naming no weapon. The status bar's count of ammunition turns
-red below five shots' worth.
+red below five shots' worth; a weapon with `ammo=none` is named there
+instead, by its `label`, as the fists are.
 
 Not supported: weapons of a project's own, or more slots; which slot is
 the fists and which key chooses each (1 to 6); the order a weapon is

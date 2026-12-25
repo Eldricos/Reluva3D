@@ -217,7 +217,7 @@ void Game::drawHud() {
         c.text(ammoX, numberY, std::to_string(ps.ammo[size_t(wd.ammo)]), big,
                ps.ammo[size_t(wd.ammo)] < wd.perShot * 5 ? kLow : kNumber, true);
     else
-        c.text(ammoX, numberY + int(14 * u), "Fists", 26 * u, kNumber, true);
+        c.text(ammoX, numberY + int(14 * u), wd.label, 26 * u, kNumber, true);
 
     // The weapons held, by their keys.
     const int slotX = int(600 * u);
