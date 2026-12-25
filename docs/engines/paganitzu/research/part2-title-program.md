@@ -48,3 +48,4 @@ Both scenes are in one procedure, from `0033` on:
 | `3c9d` | A blink |
 | `3ee0` | The flames |
 | `415f` | Lightning |
+| `43f3` | On CGA, wipes a screen away line by line |
