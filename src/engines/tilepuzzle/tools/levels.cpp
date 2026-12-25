@@ -3,6 +3,7 @@
 
 // reluva-tool's Tile Puzzle commands, for making games outside the editor.
 
+#include "common/fs.h"
 #include "devtools/tool.h"
 #include "engines/tilepuzzle/audio/music.h"
 #include "engines/tilepuzzle/audio/sounds.h"
@@ -47,8 +48,8 @@ int writePng(const image::Image &img, const std::filesystem::path &file) {
     out.write(reinterpret_cast<const char *>(png.data()), std::streamsize(png.size()));
     out.close();
     if (!out)
-        return failed(file.string(), "can't be written");
-    std::printf("%s\n", file.string().c_str());
+        return failed(fs::toUtf8(file), "can't be written");
+    std::printf("%s\n", fs::toUtf8(file).c_str());
     return 0;
 }
 
@@ -160,7 +161,8 @@ int cmdRender(int argc, char **argv) {
             const Color rgb = palette()[c];
             img.rgba.insert(img.rgba.end(), {rgb.r, rgb.g, rgb.b, 255});
         }
-        const std::string name = std::filesystem::path(e.file).stem().string() + ".png";
+        std::filesystem::path name = fs::fromUtf8(e.file).stem();
+        name += ".png";
         if (writePng(img, std::filesystem::path(argv[3]) / name))
             return 1;
     }

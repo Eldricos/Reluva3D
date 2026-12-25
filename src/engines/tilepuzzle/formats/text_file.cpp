@@ -3,6 +3,7 @@
 
 #include "engines/tilepuzzle/formats/text_file.h"
 
+#include "common/fs.h"
 #include "common/save_replace.h"
 
 #include <algorithm>
@@ -90,7 +91,7 @@ Error readTextFile(const std::filesystem::path &file, std::string &out) {
 
 Error writeTextFile(const std::filesystem::path &file, const std::string &text) {
     if (!replaceSaveFile(file, {reinterpret_cast<const uint8_t *>(text.data()), text.size()}))
-        return Error::fail(file.filename().string() + " can't be written");
+        return Error::fail(fs::toUtf8(file.filename()) + " can't be written");
     return Error::success();
 }
 

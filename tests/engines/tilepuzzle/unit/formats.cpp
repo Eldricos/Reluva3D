@@ -172,6 +172,10 @@ void testPack(const fs::path &tmp) {
     Pack again;
     CHECK(!Pack::load(dir, again));
     CHECK(again.author == "Me" && again.levels.size() == 2 && again.levels[1].level == pack.levels[1].level);
+    // One with a folder in its place, under a name that isn't in every Windows' code page.
+    pack.levels[1].file = "\xd0\x9d\xd0\xbe\xd1\x87\xd1\x8c.txt";
+    fs::create_directories(dir / u8"\u041d\u043e\u0447\u044c.txt");
+    CHECK(pack.saveLevel(1).message == pack.levels[1].file + " can't be written");
 
     const auto listError = [&](const std::string &list) {
         std::ofstream(dir / kPackFile, std::ios::binary) << list;
