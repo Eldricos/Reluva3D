@@ -287,11 +287,11 @@ void testPalettes(const std::filesystem::path &) {
 void testSound(const std::filesystem::path &) {
     Bytes file = bytesOf("Creative Voice File\x1a");
     put16(file, {26, 0x010a, 0x1129});
-    // Sound at 11,111 Hz: its two bytes, then three samples; and the end.
+    // Sound said to be at 11,111 Hz, which plays as all do: its two bytes, then three samples; and the end.
     put(file, {1, 5, 0, 0, 166, 0, 0x80, 0xff, 0x00, 0});
     audio::Sound sound;
     CHECK(!parseSound(file, sound));
-    CHECK(sound.rate == 11111 && sound.frames() == 3);
+    CHECK(sound.rate == 10989 && sound.frames() == 3);
     CHECK(sound.samples.size() == 3 && sound.samples[0] == 0 && sound.samples[1] > 32000 && sound.samples[2] < -32000);
     // A file with no bytes is silence; any other that stops early isn't whole.
     CHECK(!parseSound({}, sound) && sound.frames() == 0);

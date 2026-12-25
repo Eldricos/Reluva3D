@@ -8,6 +8,14 @@
 
 namespace reluva::jedi {
 
+namespace {
+
+// iMUSE sets a Sound Blaster to the rate code 165 and mixes every sound as
+// it comes, whatever rate its file gives (SB16.WDR 0xd8e).
+constexpr int kRate = 1000000 / (256 - 165);
+
+} // namespace
+
 Error parseSound(const std::vector<uint8_t> &data, audio::Sound &out) {
     // DEFV0000.VOC, which has no bytes.
     if (data.empty()) {
@@ -29,7 +37,10 @@ Error parseSound(const std::vector<uint8_t> &data, audio::Sound &out) {
             return Error::fail("it ends before its last block");
         at += kBlockHeaderSize + (readLE32(&data[at]) >> 8);
     }
-    return audio::decodeVoc(data, out);
+    if (Error err = audio::decodeVoc(data, out))
+        return err;
+    out.rate = kRate;
+    return Error::success();
 }
 
 } // namespace reluva::jedi
