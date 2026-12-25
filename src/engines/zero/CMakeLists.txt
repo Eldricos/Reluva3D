@@ -23,9 +23,11 @@ reluva_add_engine(zero
         render/assets.cpp
         render/map_scene.cpp
         render/plant_patch.cpp
+        script/host.cpp
         swbf/detection.cpp
         swbf/files.cpp
         zero.cpp)
+target_link_libraries(reluva_engine_zero PRIVATE reluva_lua)
 
 # Its reluva-tool commands (reluva-tool help zero lists them).
 reluva_add_engine_tools(zero
@@ -33,7 +35,8 @@ reluva_add_engine_tools(zero
         tools/assets.cpp
         tools/chunks.cpp
         tools/files.cpp
-        tools/media.cpp)
+        tools/media.cpp
+        tools/scripts.cpp)
 
 # Its data viewer, in reluva-viewer.
 reluva_add_engine_viewers(zero
@@ -56,12 +59,13 @@ reluva_add_engine_tests(zero
         ${tests}/unit/maps.cpp
         ${tests}/unit/models.cpp
         ${tests}/unit/names.cpp
+        ${tests}/unit/script.cpp
         ${tests}/unit/textures.cpp
         ${tests}/unit/ucfb.cpp
         ${tests}/engine.cpp
     TOPICS
         unit.catalog unit.detection unit.import unit.maps unit.models unit.names
-        unit.textures unit.ucfb engine)
+        unit.script unit.textures unit.ucfb engine)
 
 # Its test with the game's own files (tests/engines/zero/gamedata.cmake):
 # RELUVA_SWBF=<the game's folder> ctest -L gamedata. See docs/DEVELOPMENT.md
@@ -70,4 +74,4 @@ reluva_add_gamedata_test(zero
     GAME swbf
     ENV RELUVA_SWBF
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files open import)
+    STEPS release files open scripts import)
