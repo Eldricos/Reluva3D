@@ -3,6 +3,11 @@
 
 #include "engines/strata/editor/checks.h"
 
+#include "common/fs.h"
+#include "common/text.h"
+#include "engines/strata/app/content.h"
+#include "engines/strata/content/sounds.h"
+#include "engines/strata/content/sprites.h"
 #include "engines/strata/content/textures.h"
 #include "engines/strata/editor/edit_ops.h"
 #include "engines/strata/game/things.h"
@@ -389,9 +394,115 @@ void checkHeights(const Level &level, const ThingCatalog &things, std::vector<Pr
     }
 }
 
+// An error of the whole project, with nowhere on a map to go to.
+Problem projectError(std::string text) {
+    return {Problem::Severity::kError, Problem::Where::kMap, kNone, {}, std::move(text)};
+}
+
+// Whether the project has a map of this name, in any case, as Project::mapFile() finds it.
+bool hasMap(const ProjectFacts &project, const std::string &name) {
+    return std::any_of(project.maps.begin(), project.maps.end(),
+                       [&](const std::string &m) { return text::equalsIgnoreCase(m, name); });
+}
+
+// Names that name nothing: textures no file provides, the sky, and with the project, the maps an exit
+// goes to and the music; and a secret exit with nowhere of its own to go.
+void checkNames(const Level &level, const TextureSet &textures, const ProjectFacts *project,
+                std::vector<Problem> &out) {
+    using S = Problem::Severity;
+    using W = Problem::Where;
+    const auto add = [&](S sev, W where, int index, Vec2 at, std::string text) {
+        out.push_back({sev, where, index, at, std::move(text)});
+    };
+
+    // Each texture no file provides, once, where it's first used.
+    struct Use {
+        W where;
+        int index;
+        Vec2 at;
+        int more = 0;
+    };
+    std::map<int, Use> uses;
+    std::vector<int> order;
+    const auto use = [&](int tex, W where, int index, Vec2 at) {
+        if (tex < 0 || tex >= textures.size() || !textures[tex].missing)
+            return;
+        const auto [it, first] = uses.try_emplace(tex, Use{where, index, at});
+        if (first)
+            order.push_back(tex);
+        else
+            ++it->second.more;
+    };
+    for (size_t i = 0; i < level.sectors.size(); ++i) {
+        const Sector &s = level.sectors[i];
+        use(s.floorTex, W::kSector, int(i), centre(s));
+        use(s.ceilTex, W::kSector, int(i), centre(s));
+    }
+    for (size_t i = 0; i < level.walls.size(); ++i) {
+        const Wall &w = level.walls[i];
+        // A solid wall's back is never drawn, and map files don't keep it.
+        for (const Side *side : {&w.frontSide, w.twoSided() ? &w.backSide : nullptr})
+            if (side)
+                for (int tex : {side->upper, side->middle, side->lower})
+                    use(tex, W::kWall, int(i), middle(level, w));
+    }
+    for (int tex : order) {
+        const Use &u = uses[tex];
+        std::string where = (u.where == W::kWall ? "wall " : "sector ") + std::to_string(u.index);
+        if (u.more)
+            where += " and " + std::to_string(u.more) + (u.more == 1 ? " more place" : " more places");
+        add(S::kError, u.where, u.index, u.at,
+            "Texture " + textures.name(tex) + ", on " + where +
+                ", is neither one of Strata's own nor a picture in textures/, so it shows as a warning pattern.");
+    }
+
+    const MapInfo &info = level.info;
+    const int sky = textures.find(info.sky);
+    if (sky == kNone || textures[sky].missing)
+        add(S::kError, W::kMap, kNone, {},
+            (info.sky.empty() ? std::string("The map names no sky")
+                              : "The map's sky, " + info.sky + ", is no texture") +
+                ", so SKY1 shows where its ceilings are the sky.");
+
+    bool secretExit = false;
+    for (size_t i = 0; i < level.walls.size(); ++i) {
+        const LineSpecial *sp = lineSpecial(level.walls[i].special);
+        if (!sp || sp->action != Action::kSecretExit)
+            continue;
+        secretExit = true;
+        if (info.secretNext.empty())
+            add(S::kWarning, W::kWall, int(i), middle(level, level.walls[i]),
+                "Wall " + std::to_string(i) +
+                    " is a secret exit, but the map has no secret next map, so it goes where the exit does.");
+    }
+    if (!secretExit && !info.secretNext.empty())
+        add(S::kWarning, W::kMap, kNone, {},
+            "The map's secret next map is " + info.secretNext + ", but the map has no secret exit to it.");
+
+    if (!project)
+        return;
+    // Play goes on to a map that doesn't load as if there were none: the episode's end.
+    if (!info.next.empty() && !hasMap(*project, info.next))
+        add(S::kError, W::kMap, kNone, {},
+            "The map's next map, " + info.next + ", isn't in maps/, so its exit ends the episode.");
+    if (!info.secretNext.empty() && !hasMap(*project, info.secretNext))
+        add(S::kError, W::kMap, kNone, {},
+            "The map's secret next map, " + info.secretNext + ", isn't in maps/, so its secret exit ends the episode.");
+    if (!info.music.empty()) {
+        const std::vector<std::string> own = builtInMusic();
+        const bool found = std::find(own.begin(), own.end(), info.music) != own.end() ||
+                           (!project->musicFolder.empty() && fs::findFile(project->musicFolder, info.music));
+        if (!found)
+            add(S::kError, W::kMap, kNone, {},
+                "The map's music, " + info.music +
+                    ", is neither one of Strata's own nor a file in music/, so the map is silent.");
+    }
+}
+
 } // namespace
 
-std::vector<Problem> checkMap(const Level &level, const TextureSet &textures, const ThingCatalog &things) {
+std::vector<Problem> checkMap(const Level &level, const TextureSet &textures, const ThingCatalog &things,
+                              const ProjectFacts *project) {
     std::vector<Problem> out;
     auto add = [&](Problem::Severity sev, Problem::Where where, int index, Vec2 at, std::string text) {
         out.push_back({sev, where, index, at, std::move(text)});
@@ -551,10 +662,65 @@ std::vector<Problem> checkMap(const Level &level, const TextureSet &textures, co
 
     checkGeometry(level, out);
     checkHeights(level, things, out);
+    checkNames(level, textures, project, out);
 
     // Errors first, each kind in the order found.
     std::stable_sort(out.begin(), out.end(), [](const Problem &a, const Problem &b) {
         return a.severity == S::kError && b.severity != S::kError;
+    });
+    return out;
+}
+
+ProjectFacts projectFacts(const Project &project) {
+    return {project.maps(), project.episodes, project.folder(kMusicFolder)};
+}
+
+std::vector<Problem> checkFrames(const ThingCatalog &things, const std::function<bool(std::string_view)> &has) {
+    std::vector<Problem> out;
+    std::set<std::string> said;
+    const auto frame = [&](std::string_view name, const std::string &by) {
+        if (!name.empty() && !has(name) && said.insert(text::toUpper(name)).second)
+            out.push_back(projectError("Frame " + std::string(name) + ", shown by " + by +
+                                       ", is neither one of Strata's own nor a picture in sprites/, so a warning "
+                                       "picture shows instead."));
+    };
+    const std::vector<State> &states = things.states();
+    // A thing's picture in the editor is its first state's.
+    for (const ThingDef &d : things.defs()) {
+        // Each of its runs of states, to where it stops or comes round again.
+        for (int first : {d.spawn, d.see, d.melee, d.missile, d.pain, d.death}) {
+            std::set<int> seen;
+            for (int s = first; s >= 0 && size_t(s) < states.size() && seen.insert(s).second;
+                 s = states[size_t(s)].next)
+                frame(states[size_t(s)].frame ? states[size_t(s)].frame : "", d.label);
+        }
+    }
+    for (int w = 0; w < kWeapons; ++w)
+        for (const char *f : weaponDef(w).frames)
+            frame(f, std::string("the ") + weaponDef(w).name);
+    return out;
+}
+
+std::vector<Problem> checkProject(const ProjectFacts &project, const ThingCatalog &things, const SpriteSet &sprites) {
+    std::vector<Problem> out;
+    for (size_t i = 0; i < project.episodes.size(); ++i) {
+        const Episode &e = project.episodes[i];
+        if (!hasMap(project, e.start))
+            out.push_back(projectError("Episode " + std::to_string(i + 1) + ", " + e.title + ", starts at " + e.start +
+                                       ", which isn't in maps/."));
+    }
+    for (Problem &p : checkFrames(things, [&](std::string_view f) { return sprites.has(f); }))
+        out.push_back(std::move(p));
+    return out;
+}
+
+std::vector<Problem> checkMapInProject(const Level &level, const Content &content) {
+    const ProjectFacts facts = projectFacts(content.project);
+    std::vector<Problem> out = checkMap(level, content.textures, content.things, &facts);
+    for (Problem &p : checkProject(facts, content.things, content.sprites))
+        out.push_back(std::move(p));
+    std::stable_sort(out.begin(), out.end(), [](const Problem &a, const Problem &b) {
+        return a.severity == Problem::Severity::kError && b.severity != Problem::Severity::kError;
     });
     return out;
 }

@@ -1,21 +1,28 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// Strata's checks of a map's shapes and heights: each found on a map
-// made to have it, and none on one without, nor on a map too big to
-// check pair by pair.
+// Strata's checks of a map's shapes, heights and names, and of its
+// project: each found on a map or project made to have it, and none on
+// one without, nor on a map too big to check pair by pair.
 
+#include "common/text.h"
+#include "engines/strata/app/content.h"
 #include "engines/strata/content/palette.h"
+#include "engines/strata/content/sprites.h"
 #include "engines/strata/content/textures.h"
 #include "engines/strata/editor/checks.h"
 #include "engines/strata/editor/edit_ops.h"
+#include "engines/strata/formats/map_file.h"
 #include "engines/strata/game/things.h"
+#include "engines/strata/project.h"
+#include "engines/strata/starter/demo.h"
 #include "engines/strata/world/specials.h"
 
 #include "tests/support/test.h"
 
 #include <algorithm>
 #include <chrono>
+#include <fstream>
 #include <utility>
 
 using namespace reluva;
@@ -64,7 +71,9 @@ struct Kit {
         level.rebuild();
     }
 
-    std::vector<Problem> check(const Level &level) const { return checkMap(level, textures, things); }
+    std::vector<Problem> check(const Level &level, const ProjectFacts *project = nullptr) const {
+        return checkMap(level, textures, things, project);
+    }
 };
 
 int count(const std::vector<Problem> &problems, const char *text, S severity) {
@@ -262,6 +271,107 @@ void testHeights(const std::filesystem::path &) {
     CHECK(high(k.check(teleport)) == 0);
 }
 
+// Names that name nothing are errors: a texture no file provides, the sky, and in a project, the maps an exit
+// goes to and the music. A secret exit with nowhere of its own to go, or a secret next map no exit goes to,
+// is a warning.
+void testNames(const std::filesystem::path &tmp) {
+    Kit k;
+    std::filesystem::create_directories(tmp / "music");
+    std::ofstream(tmp / "music" / "Theme.OGG") << "not read by the checks";
+    const ProjectFacts facts{{"map01", "map02"}, {{"Episode", "map01"}}, tmp / "music"};
+    Level good = k.room();
+    good.info.next = "MAP02"; // found in any case, as play finds it
+    good.info.music = "theme.ogg";
+    CHECK(k.check(good, &facts).empty());
+    good.info.music = "@pulse";
+    CHECK(k.check(good, &facts).empty());
+
+    // A texture no file has, on a floor and two walls: said once, where it's first found.
+    Level textured = k.room();
+    const int mine = k.textures.findOrAdd("NO_SUCH_WALL");
+    textured.sectors[0].floorTex = mine;
+    textured.walls[1].frontSide.middle = mine;
+    textured.walls[2].frontSide.middle = mine;
+    const auto missing = k.check(textured);
+    CHECK(count(missing, "Texture NO_SUCH_WALL, on sector 0 and 2 more places", S::kError) == 1);
+    CHECK(missing.size() == 1);
+    // On a solid wall's back, which is never drawn, nor kept in its file, it's no matter.
+    Level back = k.room();
+    back.walls[1].backSide.middle = mine;
+    CHECK(k.check(back).empty());
+
+    Level sky = k.room();
+    sky.info.sky = "NO_SUCH_SKY";
+    CHECK(count(k.check(sky), "The map's sky, NO_SUCH_SKY, is no texture", S::kError) == 1);
+    sky.info.sky = "";
+    CHECK(count(k.check(sky), "The map names no sky", S::kError) == 1);
+    sky.info.sky = "SKY2";
+    CHECK(k.check(sky).empty());
+
+    Level secret = k.room();
+    secret.walls[1].special = lineSpecialId("exit_secret");
+    CHECK(count(k.check(secret), "Wall 1 is a secret exit, but the map has no secret next map", S::kWarning) == 1);
+    secret.info.secretNext = "map02";
+    CHECK(k.check(secret, &facts).empty());
+    Level unreached = k.room();
+    unreached.info.secretNext = "map02";
+    CHECK(count(k.check(unreached), "secret next map is map02, but the map has no secret exit", S::kWarning) == 1);
+
+    // In the project, what isn't there; out of one, nothing to look in.
+    Level lost = secret;
+    lost.info.next = "map09";
+    lost.info.secretNext = "map08";
+    lost.info.music = "missing.ogg";
+    const auto inProject = k.check(lost, &facts);
+    CHECK(count(inProject, "next map, map09, isn't in maps/, so its exit ends the episode", S::kError) == 1);
+    CHECK(count(inProject, "secret next map, map08, isn't in maps/", S::kError) == 1);
+    CHECK(count(inProject, "music, missing.ogg, is neither one of Strata's own nor a file in music/", S::kError) == 1);
+    CHECK(inProject.size() == 3);
+    CHECK(k.check(lost).empty());
+    lost.info.music = "@no_such_tune";
+    CHECK(count(k.check(lost, &facts), "music, @no_such_tune, is neither", S::kError) == 1);
+}
+
+// The project's own: episodes that start at no map, and frames no sprite has.
+void testProject(const std::filesystem::path &) {
+    Kit k;
+    const SpriteSet sprites(k.palette);
+    const ProjectFacts facts{{"map01"}, {{"First", "map01"}, {"Second", "map05"}}, {}};
+    const auto problems = checkProject(facts, k.things, sprites);
+    CHECK(count(problems, "Episode 2, Second, starts at map05, which isn't in maps/.", S::kError) == 1);
+    CHECK(problems.size() == 1); // every frame Strata's things and weapons show is one of its sprites
+
+    // Frames gone: each said once, by the first to show it.
+    const auto weapon =
+        checkFrames(k.things, [](std::string_view f) { return !text::equalsIgnoreCase(f, "pistol_fire"); });
+    CHECK(weapon.size() == 1);
+    CHECK(count(weapon, "Frame PISTOL_FIRE, shown by the pistol", S::kError) == 1);
+    const std::string grunt = k.things[k.things.find("grunt")].label;
+    const auto thing = checkFrames(k.things, [](std::string_view f) { return f != "GRUNT_WALK2"; });
+    CHECK(thing.size() == 1);
+    CHECK(count(thing, ("Frame GRUNT_WALK2, shown by " + grunt).c_str(), S::kError) == 1);
+}
+
+// What the editor lists for a map: the map's problems in its project, then the project's, errors first.
+void testInProject(const std::filesystem::path &tmp) {
+    CHECK(!writeStarterProject(tmp / "game", false));
+    Project project;
+    CHECK(!Project::load(tmp / "game", project));
+    Content content;
+    content.load(project);
+    Level map;
+    CHECK(!loadMap(project.mapFile("map01"), content.textures, map));
+    CHECK(checkMapInProject(map, content).empty());
+    map.info.next = "map09";
+    map.walls[0].frontSide.middle = content.textures.findOrAdd("NO_SUCH_WALL");
+    content.project.episodes.push_back({"More", "map07"});
+    const auto problems = checkMapInProject(map, content);
+    CHECK(count(problems, "next map, map09, isn't in maps/", S::kError) == 1);
+    CHECK(count(problems, "Texture NO_SUCH_WALL", S::kError) == 1);
+    CHECK(count(problems, "Episode 2, More, starts at map07", S::kError) == 1);
+    CHECK(problems.size() == 3);
+}
+
 // A map of n by n square rooms `size` across, each open onto the next, but for every seventh, which is a
 // pillar: built straight, as drawing so many with the editor's operations would take minutes.
 Level gridMap(const Kit &k, int n, float size) {
@@ -324,10 +434,13 @@ void testBigMap(const std::filesystem::path &) {
 
 } // namespace
 
-static const reluva::test::Suite kSuite("strata.unit.checks",
-                                        {
-                                            {"shapes", [](const std::filesystem::path &tmp) { testShapes(tmp); }},
-                                            {"sides", [](const std::filesystem::path &tmp) { testSides(tmp); }},
-                                            {"heights", [](const std::filesystem::path &tmp) { testHeights(tmp); }},
-                                            {"big map", [](const std::filesystem::path &tmp) { testBigMap(tmp); }},
-                                        });
+static const reluva::test::Suite
+    kSuite("strata.unit.checks", {
+                                     {"shapes", [](const std::filesystem::path &tmp) { testShapes(tmp); }},
+                                     {"sides", [](const std::filesystem::path &tmp) { testSides(tmp); }},
+                                     {"heights", [](const std::filesystem::path &tmp) { testHeights(tmp); }},
+                                     {"names", [](const std::filesystem::path &tmp) { testNames(tmp); }},
+                                     {"project", [](const std::filesystem::path &tmp) { testProject(tmp); }},
+                                     {"in the project", [](const std::filesystem::path &tmp) { testInProject(tmp); }},
+                                     {"big map", [](const std::filesystem::path &tmp) { testBigMap(tmp); }},
+                                 });

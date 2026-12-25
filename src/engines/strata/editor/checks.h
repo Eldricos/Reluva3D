@@ -3,15 +3,21 @@
 
 #pragma once
 
+#include "engines/strata/project.h"
 #include "engines/strata/world/level.h"
 
+#include <filesystem>
+#include <functional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace reluva::strata {
 
+class SpriteSet;
 class TextureSet;
 class ThingCatalog;
+struct Content;
 
 /** Something wrong with a map, or likely not meant: what the editor's Checks lists. */
 struct Problem {
@@ -25,12 +31,45 @@ struct Problem {
 };
 
 /**
+ * What the checks look a map's names up in: the maps, music and episodes
+ * of the project it's in. projectFacts() makes it from a project's
+ * folder; maps in none (the built-in demo's) make their own.
+ */
+struct ProjectFacts {
+    std::vector<std::string> maps; // every map's name
+    std::vector<Episode> episodes;
+    std::filesystem::path musicFolder; // empty: only Strata's own music is there
+};
+
+/** The facts of a project, from its folder as it is now. */
+ProjectFacts projectFacts(const Project &project);
+
+/**
  * Checks a map: errors stop it playing as meant (no player start, a
  * sector that isn't closed, walls that cross, a special with nothing to
- * act on), warnings are likely mistakes (a wall with no texture, a key
- * door with no key, a step too high to climb). `level` must have been
- * rebuilt.
+ * act on, a name that names nothing), warnings are likely mistakes (a
+ * wall with no texture, a key door with no key, a step too high to
+ * climb). `level` must have been rebuilt.
+ * @param project The project the map is in, to look its next maps and
+ *                music up in; nullptr leaves those out.
  */
-std::vector<Problem> checkMap(const Level &level, const TextureSet &textures, const ThingCatalog &things);
+std::vector<Problem> checkMap(const Level &level, const TextureSet &textures, const ThingCatalog &things,
+                              const ProjectFacts *project = nullptr);
+
+/**
+ * Checks what's the project's rather than a map's: episodes starting at
+ * a map that isn't there, and frames that things and weapons show but
+ * no sprite has. All are errors.
+ */
+std::vector<Problem> checkProject(const ProjectFacts &project, const ThingCatalog &things, const SpriteSet &sprites);
+
+/**
+ * checkProject()'s frames: those the things' states and the weapons
+ * show, for which `has` is false.
+ */
+std::vector<Problem> checkFrames(const ThingCatalog &things, const std::function<bool(std::string_view)> &has);
+
+/** checkMap() in the content's project, then checkProject(): what the editor lists for a map, errors first. */
+std::vector<Problem> checkMapInProject(const Level &level, const Content &content);
 
 } // namespace reluva::strata

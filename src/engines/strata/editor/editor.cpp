@@ -105,7 +105,7 @@ Error Editor::save() {
         return e;
     }
     _dirty = false;
-    _problems = checkMap(_level, _content.textures, _content.things);
+    _problems = checkMapInProject(_level, _content);
     const size_t errors = size_t(std::count_if(
         _problems.begin(), _problems.end(), [](const Problem &p) { return p.severity == Problem::Severity::kError; }));
     if (errors > 0)
@@ -340,7 +340,7 @@ void Editor::finishPolygon() {
 }
 
 void Editor::runChecks() {
-    _problems = checkMap(_level, _content.textures, _content.things);
+    _problems = checkMapInProject(_level, _content);
     _popup = Popup::kChecks;
     _scroll = 0;
     if (_problems.empty())
@@ -355,7 +355,7 @@ void Editor::jumpTo(Vec2 at, float zoomTo) {
 }
 
 void Editor::testPlay(bool fromCamera) {
-    _problems = checkMap(_level, _content.textures, _content.things);
+    _problems = checkMapInProject(_level, _content);
     bool start = false;
     for (const Thing &t : _level.things)
         start |= t.type == "player1";
