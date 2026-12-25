@@ -3,6 +3,7 @@
 
 #include "engines/awe/formats/granny_dll.h"
 
+#include "common/log.h"
 #include "engines/awe/formats/gr2.h"
 
 #include <algorithm>
@@ -238,7 +239,7 @@ void GrannyDll::freeFile(LoadedFile &file) {
     if (file.file) {
         uint32_t ignored = 0;
         if (const uint32_t free = _module->exportAddress("_GrannyFreeFile@4"))
-            _cpu->call(free, {file.file}, ignored);
+            log::warnIfFailed(_cpu->call(free, {file.file}, ignored), "GrannyFreeFile");
     }
     if (file.bytes)
         _process->memory().free(file.bytes);

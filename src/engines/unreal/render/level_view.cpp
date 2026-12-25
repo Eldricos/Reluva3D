@@ -10,6 +10,7 @@
 
 #include "common/developer.h"
 
+#include "common/log.h"
 #include "common/maths.h"
 #include "engines/unreal/formats/actors.h"
 #include "engines/unreal/formats/class_defaults.h"
@@ -214,7 +215,8 @@ void LevelView::activate() {
     gfx::Renderer3D *device = nullptr;
     if (Error err = _ctx.sys.init3D(kFrameW, kFrameH, device)) {
         _renderer = nullptr;
-        _ctx.sys.initGraphics(_ctx.screen.w, _ctx.screen.h, PixelFormat::kRGBA32);
+        log::warnIfFailed(_ctx.sys.initGraphics(_ctx.screen.w, _ctx.screen.h, PixelFormat::kRGBA32),
+                          "nor a flat picture");
         clear(16, 18, 24);
         text(4, 4, "The Maps page needs 3D rendering, which isn't available:", {255, 120, 120});
         text(4, 4 + font::kLineHeight, err.message);
@@ -2012,7 +2014,7 @@ std::pair<gfx::TextureId, std::array<int, 2>> LevelView::hudFliTexture(const Obj
         return textureOf(tex);
     if (f.frame != frame && f.anim->showFrame(frame, seeThrough)) {
         const image::Image &img = f.anim->image();
-        _renderer->updateTextures({{f.id, 0, 0, img.w, img.h, img.rgba.data()}});
+        (void)_renderer->updateTextures({{f.id, 0, 0, img.w, img.h, img.rgba.data()}}); // as it was, if it fails
     }
     f.frame = frame;
     return {f.id, {std::max(1, f.anim->image().w), std::max(1, f.anim->image().h)}};
@@ -2126,7 +2128,7 @@ void LevelView::updateAnimatedTextures(float dt) {
     if (_recorder)
         _recorder->used().clear();
     if (!regions.empty())
-        _renderer->updateTextures(regions);
+        (void)_renderer->updateTextures(regions); // as it was, if it fails
 }
 
 // A changing light's share of its brightness now: its curve; while
@@ -2224,7 +2226,7 @@ void LevelView::updateLightmaps(float dt) {
         return;
     for (size_t i = 0; i < regions.size(); ++i)
         regions[i].rgba = pixels[i].data();
-    _renderer->updateTextures(regions);
+    (void)_renderer->updateTextures(regions); // as it was, if it fails
 }
 
 // The idle loop a character placed in pose `anim` plays (see load()).

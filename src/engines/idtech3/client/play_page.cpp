@@ -13,6 +13,7 @@
 // electricity and beams with their shaders and colours; mirrors and
 // portals through their cameras. Other kinds aren't drawn yet.
 
+#include "common/log.h"
 #include "engines/idtech3/eliteforce/cgame_host.h"
 #include "engines/idtech3/eliteforce/game_host.h"
 #include "engines/idtech3/formats/entities.h"
@@ -78,7 +79,8 @@ bool PlayPage::setUpGraphics() {
     _ctx.sys.setVideoMode(_frameW, _frameH, video.fullscreen);
     if (Error err = _ctx.sys.init3D(_frameW, _frameH, _renderer)) {
         _renderer = nullptr;
-        _ctx.sys.initGraphics(_ctx.screen.w, _ctx.screen.h, PixelFormat::kRGBA32);
+        log::warnIfFailed(_ctx.sys.initGraphics(_ctx.screen.w, _ctx.screen.h, PixelFormat::kRGBA32),
+                          "nor a flat picture");
         clear(16, 18, 24);
         text(4, 4, "The Play page needs 3D rendering, which isn't available:", {255, 120, 120});
         text(4, 4 + font::kLineHeight, err.message);

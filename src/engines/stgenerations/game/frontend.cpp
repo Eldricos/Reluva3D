@@ -4,6 +4,7 @@
 // The front end: the title, the options menu, the campaign between
 // missions, the ending texts and the credits.
 
+#include "common/log.h"
 #include "engines/stgenerations/game/generations.h"
 
 #include <algorithm>
@@ -233,7 +234,7 @@ void Generations::runCampaign() {
             showScrollText(action.number);
             break;
         case Campaign::Action::kAutoSave:
-            saveGameState(OptionsMenu::kAutoSaveSlot, "Automatic save");
+            log::warnIfFailed(saveGameState(OptionsMenu::kAutoSaveSlot, "Automatic save"), "no automatic save");
             break;
         case Campaign::Action::kActionGame:
             if (startCampaignMission(action.number))
@@ -511,8 +512,10 @@ void Generations::handleMenuEvent(const Event &event) {
     }
     case OptionsMenu::kSave: {
         Error err = saveGameState(_menu->getSlot(), _menu->getSaveName());
-        if (err)
+        if (err) {
             log::warning("%s", err.message.c_str());
+            _system->system().showError("The game can't be saved", err.message);
+        }
         closeMenu();
         break;
     }

@@ -61,13 +61,18 @@ Error mountGame(SearchSet &set, const std::filesystem::path &install, const std:
     set.clear();
     if (Error err = mountGameDir(set, install, baseDir, 0, warnings, skip))
         return err;
+    // Over the game's own, which plays without them.
+    const auto mountOver = [&](const std::filesystem::path &root, std::string_view folder, int layer) {
+        if (Error err = mountGameDir(set, root, folder, layer, warnings))
+            warnings.push_back(err.message);
+    };
     if (!home.empty() && fs::findDirectory(home, baseDir))
-        mountGameDir(set, home, baseDir, 1, warnings);
+        mountOver(home, baseDir, 1);
     if (!mod.empty()) {
         if (fs::findDirectory(install, mod))
-            mountGameDir(set, install, mod, 2, warnings);
+            mountOver(install, mod, 2);
         if (!home.empty() && fs::findDirectory(home, mod))
-            mountGameDir(set, home, mod, 3, warnings);
+            mountOver(home, mod, 3);
     }
     return Error::success();
 }

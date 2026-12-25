@@ -11,6 +11,7 @@
 // III's (botlib.h, be_aas.h, be_ai_*.h of the GPL ioquake3 source), read
 // for their layout; the code is new.
 
+#include "common/log.h"
 #include "engines/idtech3/eliteforce/game_host.h"
 #include "engines/idtech3/eliteforce/game_layout.h"
 
@@ -420,7 +421,7 @@ int32_t GameHost::botCall(Qvm &vm, int number, const int32_t *a) {
         return b.startFrame(flt(0));
     case kLibLoadMap: {
         if (_map)
-            parseEntities(_map->entities, _bspEntities);
+            log::warnIfFailed(parseEntities(_map->entities, _bspEntities), "the bots' view of the level");
         b.entityCount = int(_bspEntities.size());
         b.entityKey = [this](int e, const std::string &key, std::string &value) {
             if (e < 1 || size_t(e) > _bspEntities.size() || !_bspEntities[size_t(e) - 1].has(key))

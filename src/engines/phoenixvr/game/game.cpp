@@ -1065,7 +1065,7 @@ void Game::loadStartSprites() {
     // files in the release. One missing is reported where a script shows it.
     for (const auto &[name, file] : {std::pair{"GameFailed", "data/EN/Sprites/GameFailedTransp.tga"},
                                      std::pair{"Loading", "data/EN/Sprites/Loading.tga"}})
-        _sprites.load(_game, name, file, std::nullopt, std::nullopt);
+        (void)_sprites.load(_game, name, file, std::nullopt, std::nullopt);
 }
 
 void Game::loadGauge() {
@@ -1554,8 +1554,9 @@ void Game::clickButton(const Button &button) {
         else if (Error err = box == Ask::kSave ? save(_askedSlot) : load(_askedSlot)) {
             _reports.push_back(err.message);
             // The menu stays as it was, which alone would say nothing.
-            if (box == Ask::kLoad)
-                _messages.show("This saved game is damaged and can't be loaded.", 5, messageColour(4));
+            _messages.show(box == Ask::kSave ? "The game can't be saved."
+                                             : "This saved game is damaged and can't be loaded.",
+                           5, messageColour(4));
         }
     } else if (name == "b_cancel") {
         _panels.ask(Ask::kNone); // 0x42bb30
