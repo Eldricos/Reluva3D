@@ -16,6 +16,9 @@
 #   packfiles  each packfile's directory (pak)
 #   contents   every file in them, and the streamed sound and movies, read
 #              to the end, with what each kind has (read)
+#   play       the game's own program run as the launcher runs it: through its
+#              menus, naming a new game, into the first mission, with its
+#              controls changed, paused and stopped (play). A minute or more
 #   import     the game imported from its CD, an image of it or a copy
 #              (import), and every file that comes out checksummed; skipped
 #              without RELUVA_STARFIGHTER_CD, the folder that has it
@@ -48,6 +51,10 @@ elseif(STEP STREQUAL "packfiles")
     endforeach()
 elseif(STEP STREQUAL "contents")
     record_run(contents "0 files didn't read" starfighter read "${game_dir}")
+elseif(STEP STREQUAL "play")
+    set(saves "${OUTPUT}/saves")
+    file(REMOVE_RECURSE "${saves}")
+    record_run(play "everything checked" starfighter play "${game_dir}" "${saves}")
 elseif(STEP STREQUAL "import")
     set(cd "$ENV{${GAME_ENV}_CD}")
     if(cd STREQUAL "")

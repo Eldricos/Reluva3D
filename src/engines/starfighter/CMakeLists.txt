@@ -44,7 +44,8 @@ reluva_add_engine_tools(starfighter
     SOURCES
         tools/data.cpp
         tools/files.cpp
-        tools/host.cpp)
+        tools/host.cpp
+        tools/play.cpp)
 
 # Its tests (tests/engines/starfighter/), in reluva-tests: the unit tests by
 # topic, and the engine test, without game files (its record in
@@ -71,4 +72,4 @@ reluva_add_gamedata_test(starfighter
     GAME starfighter
     ENV RELUVA_STARFIGHTER
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files packfiles contents import)
+    STEPS release files packfiles contents play import)
