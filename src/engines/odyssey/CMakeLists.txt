@@ -12,14 +12,17 @@ reluva_add_engine(odyssey
         formats/key.cpp
         formats/resource_archive.cpp
         formats/resource_type.cpp
-        formats/rim_archive.cpp)
+        formats/rim_archive.cpp
+        formats/talk_table.cpp
+        formats/two_da.cpp)
 
 # Its reluva-tool commands (reluva-tool help odyssey lists them).
 reluva_add_engine_tools(odyssey
     SOURCES
         tools/archives.cpp
         tools/files.cpp
-        tools/gff.cpp)
+        tools/gff.cpp
+        tools/tables.cpp)
 
 # Its tests (tests/engines/odyssey/), in reluva-tests: the unit tests by
 # topic, and the engine test, without game files (its record in
@@ -30,9 +33,10 @@ reluva_add_engine_tests(odyssey
         ${tests}/unit/archives.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/gff.cpp
+        ${tests}/unit/tables.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.archives unit.detection unit.gff engine)
+        unit.archives unit.detection unit.gff unit.tables engine)
 
 # Its engine test with the game's own files, when it has one (see
 # docs/DEVELOPMENT.md, Engine tests):
