@@ -34,11 +34,19 @@ struct KeyName {
     uint32_t key;
 };
 constexpr KeyName kKeyNames[] = {
-    {"left", key::kLeft},     {"right", key::kRight}, {"up", key::kUp},        {"down", key::kDown},
-    {"space", key::kSpace},   {"home", key::kHome},   {"pgup", key::kPageUp},  {"end", key::kEnd},
-    {"pgdn", key::kPageDown}, {"ins", key::kInsert},  {"enter", key::kReturn}, {"r", 'r'},
-    {"f1", key::kF1},         {"esc", key::kEscape},  {"quit", key::kUnknown},
+    {"left", key::kLeft},     {"right", key::kRight},         {"up", key::kUp},        {"down", key::kDown},
+    {"space", key::kSpace},   {"home", key::kHome},           {"pgup", key::kPageUp},  {"end", key::kEnd},
+    {"pgdn", key::kPageDown}, {"ins", key::kInsert},          {"enter", key::kReturn}, {"f1", key::kF1},
+    {"esc", key::kEscape},    {"backspace", key::kBackspace}, {"quit", key::kUnknown},
 };
+
+// Its key; those that type something go by what they type.
+std::optional<uint32_t> keyOf(std::string_view name) {
+    if (name.size() == 1)
+        return uint8_t(name[0]);
+    const auto *found = std::ranges::find_if(kKeyNames, [&](const KeyName &k) { return name == k.name; });
+    return found == std::end(kKeyNames) ? std::nullopt : std::optional(found->key);
+}
 
 // What the player has, as the status bar shows it.
 void printStatus(const Status &status) {
@@ -114,14 +122,13 @@ bool parseKey(std::string_view text, std::vector<PlayingSystem::Input> &out) {
     const size_t colon = text.find(':');
     if (colon == std::string_view::npos)
         return false;
-    const std::string_view name = text.substr(colon + 1);
-    const auto *found = std::ranges::find_if(kKeyNames, [&](const KeyName &k) { return name == k.name; });
-    if (found == std::end(kKeyNames))
+    const std::optional<uint32_t> key = keyOf(text.substr(colon + 1));
+    if (!key)
         return false;
     const uint64_t at = uint64_t(std::atof(std::string(text.substr(0, colon)).c_str()) * 1000);
     Event event;
-    event.type = found->key == key::kUnknown ? EventType::kQuit : EventType::kKeyDown;
-    event.key = found->key;
+    event.type = *key == key::kUnknown ? EventType::kQuit : EventType::kKeyDown;
+    event.key = *key;
     out.push_back({at, event});
     if (event.type == EventType::kKeyDown) {
         event.type = EventType::kKeyUp;
@@ -149,7 +156,7 @@ int cmdPlay(int argc, char **argv) {
                              "keys:");
         for (const KeyName &k : kKeyNames)
             std::fprintf(stderr, " %s", k.name);
-        std::fprintf(stderr, "\n");
+        std::fprintf(stderr, ", or a letter or digit\n");
         return 2;
     }
     GameData data;
