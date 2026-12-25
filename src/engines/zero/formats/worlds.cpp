@@ -138,9 +138,10 @@ Error readWorld(const UcfbChunk &chunk, World &out) {
         if (region)
             out.regions.push_back({shapeOf(placed.type), std::move(placed.name), placed.place, placed.size,
                                    std::move(placed.properties)});
-        else if (barrier)
+        else if (barrier) {
+            placed.place[14] = -placed.place[14]; // the files have only theirs mirrored (0x4161f6)
             out.barriers.push_back({std::move(placed.name), placed.place, placed.size, placed.flags});
-        else if (thing)
+        } else if (thing)
             out.objects.push_back(
                 {std::move(placed.type), std::move(placed.name), placed.place, std::move(placed.properties)});
         else

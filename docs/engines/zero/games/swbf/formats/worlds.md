@@ -52,7 +52,8 @@ sizes' corner (0x606539).
 An oblong on the ground that the computer's soldiers and vehicles go
 round (0x415fa0). Players cross them. Its `INFO` holds `NAME`, `XFRM`,
 `SIZE` (half its size along its axes, its height 0) and `FLAG`: a bit for
-each [size](routes.md#sizes) of mover it stops. 0x20 is set as well in
+each [size](routes.md#sizes) of mover it stops. Its place's z is the negative of
+what everything else's would be; its axes are as they are (0x4161f6). 0x20 is set as well in
 about half of them, for a reason not worked out. `nab1` has 188, and all the maps 8,764.
 
 ### A hint (`Hint`)

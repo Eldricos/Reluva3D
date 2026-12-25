@@ -108,6 +108,7 @@ void testWorld() {
     CHECK(world.barriers.size() == 1 && world.hints.size() == 1);
     if (world.barriers.size() == 1 && world.hints.size() == 1) {
         CHECK(world.barriers[0].size[0] == 5 && world.barriers[0].flags == 3);
+        CHECK(world.barriers[0].place[14] == -world.hints[0].place[14]);
         CHECK(world.hints[0].kind == WorldHint::Kind::kCover && world.hints[0].name == "nook");
         CHECK(valueOf(world.hints[0].properties, "radius") == "2.5");
     }
