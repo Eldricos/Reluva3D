@@ -299,6 +299,12 @@ private:
     // Specials.
     void useLines();
     bool activate(int wall, int actor, Trigger how, int sideSector);
+    // Whether the sector's openings with a special all have a door's, and one does: a door, as the editor
+    // makes them.
+    bool isDoorSector(int sector) const;
+    // The door a door special used from `side` works: the sector across, or the one the user stands in when
+    // that's an open door (used from inside, a door works itself, not the room beyond).
+    int doorBeyond(int side, int across) const;
     bool startDoor(int sector, Action action, bool manual);
     bool startMover(const Mover &m);
     bool startLift(int sector);

@@ -47,9 +47,10 @@ void World::heightsAt(const Actor &a, Vec2 pos, float &floorZ, float &ceilZ) con
 bool World::wallBlocks(const Actor &a, const Wall &w, bool monster) const {
     if (!w.twoSided() || (w.flags & wallflag::kImpassable))
         return true;
-    if (monster && (w.flags & wallflag::kBlockMonsters))
-        return true;
     const ThingDef &d = _catalog[a.def];
+    // Not only walking: a monster knocked back by a blast, or its corpse, is held too.
+    if ((w.flags & wallflag::kBlockMonsters) && d.kind == ThingKind::kMonster)
+        return true;
     const Sector &f = _level.sectors[size_t(w.front)];
     const Sector &b = _level.sectors[size_t(w.back)];
     const float bottom = std::max(f.floorZ, b.floorZ);

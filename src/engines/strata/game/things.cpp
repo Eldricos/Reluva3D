@@ -294,7 +294,7 @@ ThingCatalog::ThingCatalog() {
 
         ThingDef br = makeDef("brute", "Brute (rockets)", "Monsters", ThingKind::kMonster, 32, 88);
         br.speed = 1.6f;
-        br.health = 700;
+        br.health = 1000;
         br.painChance = 40;
         br.flags = defflag::kSolid | defflag::kShootable | defflag::kCountKill | defflag::kBoss;
         br.spawn = b.run({{"BRUTE_STAND", 12, Act::kLook}, {"BRUTE_STAND2", 12, Act::kLook}}, kLoop);

@@ -457,7 +457,10 @@ void World::splash(int center, int source, int radius, int amount) {
     for (size_t i = 0; i < _actors.size(); ++i) {
         const Actor &a = _actors[i];
         const ThingDef &d = _catalog[a.def];
-        if (int(i) == center || !alive(d, a) || (d.flags & defflag::kBoss))
+        if (int(i) == center || !alive(d, a))
+            continue;
+        if ((d.flags & defflag::kBoss) && source >= 0 && source < int(_actors.size()) &&
+            _actors[size_t(source)].def == a.def)
             continue;
         const float across = std::max(0.0f, length(a.pos - at) - d.radius);
         const float up = z < a.z ? a.z - z : z > a.z + d.height ? z - a.z - d.height : 0;

@@ -277,7 +277,8 @@ void World::tickActor(int actor) {
         if (d.kind != ThingKind::kEffect)
             zMovement(actor);
     }
-    if (a.reaction > 0)
+    // A sleeping monster's reaction time waits for it to wake.
+    if (a.reaction > 0 && a.target != kNone)
         --a.reaction;
     if (a.threshold > 0)
         --a.threshold;

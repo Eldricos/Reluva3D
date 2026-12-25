@@ -51,9 +51,9 @@ public:
         return sector;
     }
 
-    int poly(std::vector<Vec2> points, const edit::SectorStyle &s) {
+    int poly(const std::vector<Vec2> &points, const edit::SectorStyle &s) {
         std::string error;
-        const int sector = edit::drawSector(_level, std::move(points), s, error);
+        const int sector = edit::drawSector(_level, points, s, error);
         if (sector == kNone)
             std::fprintf(stderr, "Strata demo: sector: %s\n", error.c_str());
         return sector;
@@ -108,24 +108,35 @@ public:
         return tag;
     }
 
+    // A door, made one once the map is done, so that it works from rooms drawn after it too.
     int door(float x0, float y0, float x1, float y1, int key = 0) {
         const int d = room(x0, y0, x1, y1, style(0, 128, "FLOOR_PLATE", "CEIL_METAL", "DOOR_TRACK", 160));
         if (d != kNone)
-            edit::makeDoor(_level, d, _tex, key);
+            _doors.push_back({d, key, nullptr});
         return d;
     }
 
     // A door that looks like the wall it's in, and isn't on the map.
     int secretDoor(float x0, float y0, float x1, float y1, const char *wall) {
-        const int d = door(x0, y0, x1, y1);
-        if (d == kNone)
-            return d;
-        for (int wi : openings(d)) {
-            Wall &w = _level.walls[size_t(wi)];
-            w.flags |= wallflag::kSecret;
-            w.sideFacing(w.other(d)).upper = tex(wall);
-        }
+        const int d = room(x0, y0, x1, y1, style(0, 128, "FLOOR_PLATE", "CEIL_METAL", "DOOR_TRACK", 160));
+        if (d != kNone)
+            _doors.push_back({d, 0, wall});
         return d;
+    }
+
+    // Makes the doors: call when every room is drawn.
+    void finish() {
+        for (const PendingDoor &p : _doors) {
+            edit::makeDoor(_level, p.sector, _tex, p.key);
+            if (!p.secretWall)
+                continue;
+            for (int wi : openings(p.sector)) {
+                Wall &w = _level.walls[size_t(wi)];
+                w.flags |= wallflag::kSecret;
+                w.sideFacing(w.other(p.sector)).upper = tex(p.secretWall);
+            }
+        }
+        _doors.clear();
     }
 
     // A sector whose sides do `special` to whoever walks onto it (a teleporter's to its front's side only).
@@ -178,8 +189,15 @@ public:
     TextureSet &textures() { return _tex; }
 
 private:
+    struct PendingDoor {
+        int sector;
+        int key;
+        const char *secretWall; // a secret door's disguise, or null
+    };
+
     Level &_level;
     TextureSet &_tex;
+    std::vector<PendingDoor> _doors;
 };
 
 constexpr uint32_t kAll = thingflag::kAllSkills;
@@ -260,6 +278,7 @@ Level map01(TextureSet &textures) {
     b.thing("shells", 740, 690);
     b.thing("lamp", 724, 828);
     b.thing("lamp", 940, 828);
+    b.finish();
     return level;
 }
 
@@ -344,6 +363,7 @@ Level map02(TextureSet &textures) {
     b.thing("grunt", -300, 860, 0, kNotEasy);
     b.thing("medkit", -340, 1050);
     b.thing("bones", -150, 1060);
+    b.finish();
     return level;
 }
 
@@ -412,6 +432,7 @@ Level map03(TextureSet &textures) {
     b.thing("torch", 496, 1040);
     b.thing("column", -96, 1200);
     b.thing("column", 352, 1200);
+    b.finish();
     return level;
 }
 

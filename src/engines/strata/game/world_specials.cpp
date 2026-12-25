@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <utility>
 
 namespace reluva::strata {
@@ -35,6 +36,10 @@ bool isUse(Trigger t) {
     return t == Trigger::kUseOnce || t == Trigger::kUseRepeat;
 }
 
+bool isDoorAction(Action a) {
+    return a == Action::kDoor || a == Action::kDoorOpen || a == Action::kDoorClose;
+}
+
 Vec2 centre(const Sector &s) {
     return (s.bounds.min + s.bounds.max) * 0.5f;
 }
@@ -45,20 +50,6 @@ void World::useLines() {
     const Actor &p = _actors[0];
     const Vec2 dir = direction(p.angle);
     const Vec2 to = p.pos + dir * rules::kUseRange;
-
-    // A terminal in reach is read before any wall behind it.
-    for (const Actor &a : _actors) {
-        if (a.flags & actorflag::kRemoved || _catalog[a.def].kind != ThingKind::kTerminal)
-            continue;
-        const Vec2 c = a.pos - p.pos;
-        const float along = dot(c, dir);
-        if (along > 0 && along < rules::kUseRange + _catalog[a.def].radius &&
-            std::fabs(cross(dir, c)) < _catalog[a.def].radius + 4) {
-            _player.terminal = std::max(1, a.tag);
-            sound(Sound::kMessage, 0);
-            return;
-        }
-    }
 
     std::vector<std::pair<float, int>> crossings;
     _level.wallsAlong(p.pos, to, _near);
@@ -71,25 +62,82 @@ void World::useLines() {
     }
     std::stable_sort(crossings.begin(), crossings.end(),
                      [](const auto &x, const auto &y) { return x.first < y.first; });
+
+    // What the use stops at: a wall with a special, a solid wall, or a closed opening.
+    int stopWall = kNone;
+    float stopAt = std::numeric_limits<float>::max();
     int sector = p.sector;
+    int stopSector = sector;
     for (const auto &[t, wi] : crossings) {
         const Wall &w = _level.walls[size_t(wi)];
-        if (const LineSpecial *sp = lineSpecial(w.special); sp && isUse(sp->trigger)) {
-            activate(wi, 0, sp->trigger, sector);
-            return;
+        const LineSpecial *sp = lineSpecial(w.special);
+        bool closed = !w.twoSided();
+        if (!closed) {
+            const Sector &f = _level.sectors[size_t(w.front)];
+            const Sector &b = _level.sectors[size_t(w.back)];
+            closed = std::min(f.ceilZ, b.ceilZ) - std::max(f.floorZ, b.floorZ) <= 0;
         }
-        if (!w.twoSided()) {
-            sound(Sound::kOof, 0);
-            return;
-        }
-        const Sector &f = _level.sectors[size_t(w.front)];
-        const Sector &b = _level.sectors[size_t(w.back)];
-        if (std::min(f.ceilZ, b.ceilZ) - std::max(f.floorZ, b.floorZ) <= 0) {
-            sound(Sound::kOof, 0);
-            return;
+        if ((sp && isUse(sp->trigger)) || closed) {
+            stopWall = wi;
+            stopAt = t;
+            stopSector = sector;
+            break;
         }
         sector = w.other(sector);
     }
+
+    // A terminal in reach, on this side of that wall and at a height the player can reach, is read first.
+    for (const Actor &a : _actors) {
+        if (a.flags & actorflag::kRemoved || _catalog[a.def].kind != ThingKind::kTerminal)
+            continue;
+        const ThingDef &d = _catalog[a.def];
+        const Vec2 c = a.pos - p.pos;
+        const float along = dot(c, dir);
+        if (along > 0 && along < rules::kUseRange + d.radius && along - d.radius < stopAt &&
+            std::fabs(cross(dir, c)) < d.radius + 4 && a.z < p.z + rules::kPlayerHeight && a.z + d.height > p.z) {
+            _player.terminal = std::max(1, a.tag);
+            sound(Sound::kMessage, 0);
+            return;
+        }
+    }
+
+    if (stopWall == kNone)
+        return;
+    const LineSpecial *sp = lineSpecial(_level.walls[size_t(stopWall)].special);
+    if (sp && isUse(sp->trigger)) {
+        activate(stopWall, 0, sp->trigger, stopSector);
+        return;
+    }
+    sound(Sound::kOof, 0);
+}
+
+bool World::isDoorSector(int sector) const {
+    if (sector < 0 || sector >= int(_level.sectors.size()))
+        return false;
+    bool any = false;
+    for (int wi : _level.sectors[size_t(sector)].walls) {
+        const Wall &w = _level.walls[size_t(wi)];
+        if (!w.twoSided() || w.front == w.back)
+            continue;
+        const LineSpecial *sp = lineSpecial(w.special);
+        if (!sp)
+            continue; // a door made before the room beyond it was drawn has no special on that side
+        if (!isDoorAction(sp->action))
+            return false;
+        any = true;
+    }
+    return any;
+}
+
+int World::doorBeyond(int side, int across) const {
+    if (across == kNone || !isDoorSector(side))
+        return across;
+    // An open door's ceiling is below every neighbour's, as it rises to the lowest of them less 4: that tells
+    // it from a closet whose only way in is the door, which looks like a door too. A closed door across is
+    // the one to open.
+    const Sector &s = _level.sectors[size_t(side)];
+    const Sector &a = _level.sectors[size_t(across)];
+    return a.ceilZ > a.floorZ && s.ceilZ < a.ceilZ ? side : across;
 }
 
 bool World::activate(int wall, int actor, Trigger how, int sideSector) {
@@ -108,7 +156,9 @@ bool World::activate(int wall, int actor, Trigger how, int sideSector) {
         sound(Sound::kNoWay, 0);
         return false;
     }
-    const int across = w.twoSided() ? w.other(sideSector) : kNone;
+    int across = w.twoSided() ? w.other(sideSector) : kNone;
+    if (isDoorAction(sp->action))
+        across = doorBeyond(sideSector, across);
     bool did = false;
     // With no tag, a special works the sector across the wall; with one, every sector tagged so.
     auto each = [&](auto fn) {

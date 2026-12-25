@@ -22,8 +22,9 @@ The player is 32 units wide and 56 tall, the eye 41 above the floor.
 Walking is 4.5 units a tick, running 8, with friction slowing them on
 the floor and little control in the air; steps up to 24 units are walked
 up. Jumping goes about 43 units up. Using reaches 64 units ahead: the
-nearest wall with a use special there, or a terminal. A blocked use
-makes a grunt.
+nearest wall with a use special there, or a terminal at the player's
+height before the first wall that stops the use. A blocked use makes a
+grunt.
 
 ### Specials
 
@@ -32,7 +33,12 @@ What a wall does, named in its map by `special=`
 using the wall, *walk* ones by crossing it, *shoot* ones by shooting it;
 *switch* ones turn the wall's `SWITCH_OFF` texture to `SWITCH_ON`. A
 special with no tag works the sector on the wall's far side; with one,
-every sector so tagged.
+every sector so tagged. A door special used from inside an open door
+works that door, not the room beyond it: the door is told from the room
+by its ceiling, below every neighbour's when it's open, so a closet whose
+only way in is the door isn't taken for one. A door's openings need not
+all have its special; one made before the room beyond it was drawn has
+none on that side.
 
 | Special | What it does |
 |---|---|
@@ -89,15 +95,19 @@ doubles what ammunition can be carried, and gives some of each.
 | Crawler | 120 | Claws, close; fast |
 | Stalker | 120 | A crawler cloaked: harder to see, and shots at it go wide |
 | Drone | 80 | Plasma bolts; floats; drops a cell |
-| Brute | 700 | Rockets |
+| Brute | 1000 | Rockets; no blast damage from another brute |
 
 A monster waits where it stands until it sees the player in front of it,
 or hears a shot in a sector sound reaches (walls flagged
-`blocksound` stop it); an `ambush` monster waits to see them. Then it
-chases, going round what's in the way, and attacks when it can: close
+`blocksound` stop it); an `ambush` monster waits to see them. It
+attacks from afar no sooner than a third of a second after it wakes,
+unless a hit woke it, and at once on Relentless. Then it chases, going
+round what's in the way, and attacks when it can: close
 if it has a close attack, from afar at times. A hit may make it flinch,
 by its pain chance. A monster hurt by another turns on it for a while.
-Barrels explode when shot, hurting what's near.
+Barrels explode when shot, hurting what's near. Walls flagged
+`blockmonsters` hold monsters, and their corpses, even when a blast
+throws them.
 
 ### Items
 

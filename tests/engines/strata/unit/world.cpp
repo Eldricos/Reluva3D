@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// Strata's game rules, played on the demo's maps: doors, keys, lifts,
-// switches, teleporters, secrets, pickups, fighting, damaging floors,
-// and a saved game going on as the game it was saved from.
+// Strata's game rules, played on the demo's maps and on small rooms built
+// here: doors, keys, lifts, switches, teleporters, secrets, pickups,
+// terminals, fighting, damaging floors, and a saved game going on as the
+// game it was saved from.
 
 #include "common/serializer.h"
 #include "common/stream.h"
 #include "engines/strata/content/palette.h"
 #include "engines/strata/content/textures.h"
+#include "engines/strata/editor/edit_ops.h"
 #include "engines/strata/game/things.h"
 #include "engines/strata/game/world.h"
 #include "engines/strata/game/world_rules.h"
@@ -16,8 +18,10 @@
 
 #include "tests/support/test.h"
 
+#include <algorithm>
 #include <cmath>
 #include <memory>
+#include <vector>
 
 using namespace reluva;
 using namespace reluva::strata;
@@ -41,6 +45,33 @@ struct Play {
         for (auto &[name, l] : Demo::build(textures).maps)
             if (name == map)
                 level = std::move(l);
+        start(skill);
+    }
+
+    // Rooms side by side from x 0, each 128 deep, `gap` apart: with a gap, solid walls between them.
+    Play(std::initializer_list<float> widths, float gap, std::initializer_list<Thing> placed) {
+        std::string error;
+        float x = 0;
+        for (float w : widths) {
+            CHECK(edit::drawRectangle(level, {x, 0}, {x + w, 128}, style(), error) != kNone);
+            x += w + gap;
+        }
+        level.things = placed;
+        level.info.messages = {"Hello."};
+        level.rebuild();
+        start(kStandard);
+    }
+
+    edit::SectorStyle style() const {
+        edit::SectorStyle s;
+        s.sector.ceilZ = 128;
+        s.sector.floorTex = textures.find("FLOOR_TILE");
+        s.sector.ceilTex = textures.find("CEIL_TILE");
+        s.wall = textures.find("TECH");
+        return s;
+    }
+
+    void start(int skill) {
         world = std::make_unique<World>(level, things, textures, skill, Inventory(), 1234);
         world->deafMonsters = true;
     }
@@ -70,9 +101,42 @@ struct Play {
     const Sector &sector(float x, float y) const { return level.sectors[size_t(sectorAt(x, y))]; }
 };
 
+// A thing in the middle of the rooms' depth, its angle in degrees.
+Thing thing(const char *type, float x, float angle, int tag = 0) {
+    Thing t;
+    t.type = type;
+    t.pos = {x, 64};
+    t.angle = angle;
+    t.tag = tag;
+    return t;
+}
+
+Thing thingAt(const char *type, float x, float y, float angle) {
+    Thing t = thing(type, x, angle);
+    t.pos.y = y;
+    return t;
+}
+
+// The player in god mode, the rocket launcher up.
+void arm(const Play &p) {
+    p.world->god = true;
+    p.world->giveAll();
+    TickInput in;
+    in.weapon = kLauncher;
+    p.run(kTicRate, in);
+}
+
+const Actor *find(const Play &p, const char *type) {
+    for (const Actor &a : p.world->actors())
+        if (!(a.flags & actorflag::kRemoved) && p.things[a.def].name == type)
+            return &a;
+    return nullptr;
+}
+
 // The hall's door to the corridor opens when used, and lets the player through.
 void testDoor(const std::filesystem::path &) {
     Play p("map01");
+    p.world->killAll(); // the corridor's grunt would see to the player
     p.at(480, 192, kEast);
     CHECK(p.sector(520, 192).ceilZ == p.sector(520, 192).floorZ);
     p.walk(10);
@@ -81,9 +145,65 @@ void testDoor(const std::filesystem::path &) {
     CHECK(p.sector(520, 192).ceilZ > p.sector(520, 192).floorZ + rules::kPlayerHeight);
     p.walk(60);
     CHECK(p.world->player().pos.x > 540);
-    // It closes again by itself.
+    // It closes again by itself, and opens from the corridor's side too.
     p.run(rules::kDoorWait + 200);
     CHECK(p.sector(520, 192).ceilZ == p.sector(520, 192).floorZ);
+    p.at(560, 192, kWest);
+    p.use(120);
+    CHECK(p.sector(520, 192).ceilZ > p.sector(520, 192).floorZ + rules::kPlayerHeight);
+}
+
+// Used from inside, a door works itself, not the corridor beyond it.
+void testDoorFromInside(const std::filesystem::path &) {
+    Play p("map01");
+    p.at(480, 192, kEast);
+    p.use(120);
+    const float corridor = p.sector(600, 192).ceilZ;
+    const float open = p.sector(520, 192).ceilZ;
+    p.at(520, 192, kEast);
+    p.use(10);
+    CHECK(p.sector(600, 192).ceilZ == corridor);
+    CHECK(p.sector(520, 192).ceilZ < open); // shutting, on the player's word
+    p.run(rules::kDoorWait + 200);
+    CHECK(p.sector(600, 192).ceilZ == corridor);
+
+    // The secret closet's only way in is its door: used from inside the door, the door works, not the closet.
+    Play q("map01");
+    q.world->killAll();
+    const float closet = q.sector(256, -100).ceilZ;
+    q.at(256, 40, kSouth);
+    q.use(100);
+    q.at(256, -8, kSouth);
+    q.use(10);
+    CHECK(q.sector(256, -100).ceilZ == closet);
+    q.at(256, 40, kSouth);
+    q.run(rules::kDoorWait + 300);
+    CHECK(q.sector(256, -100).ceilZ == closet);
+    CHECK(q.sector(256, -8).ceilZ == q.sector(256, -8).floorZ);
+    // And it opens again.
+    q.use(100);
+    CHECK(q.sector(256, -8).ceilZ > q.sector(256, -8).floorZ + rules::kPlayerHeight);
+
+    // A door made before the room beyond it was drawn, so with no special on that side.
+    Play r({256}, 0, {thing("player1", 128, 0)});
+    std::string error;
+    const int door = edit::drawRectangle(r.level, {256, 0}, {272, 128}, r.style(), error);
+    CHECK(door != kNone);
+    edit::makeDoor(r.level, door, r.textures);
+    CHECK(edit::drawRectangle(r.level, {272, 0}, {528, 128}, r.style(), error) != kNone);
+    r.level.rebuild();
+    r.start(kStandard);
+    r.at(220, 64, kEast);
+    r.use(120);
+    CHECK(r.sector(264, 64).ceilZ > r.sector(264, 64).floorZ + rules::kPlayerHeight);
+    const float hall = r.sector(128, 64).ceilZ;
+    r.at(264, 64, kWest);
+    r.use(10);
+    CHECK(r.sector(128, 64).ceilZ == hall);
+    r.at(128, 64, kWest);
+    r.run(rules::kDoorWait + 300);
+    CHECK(r.sector(128, 64).ceilZ == hall);
+    CHECK(r.sector(264, 64).ceilZ == r.sector(264, 64).floorZ);
 }
 
 // The blue door wants the blue keycard.
@@ -202,6 +322,106 @@ void testMonstersWake(const std::filesystem::path &) {
     CHECK(actors[grunt].pos.x < 900);
 }
 
+// A monster asleep keeps its reaction time for when it wakes.
+void testReaction(const std::filesystem::path &) {
+    Play p("map01");
+    p.at(100, 100, kNorth);
+    const auto &actors = p.world->actors();
+    size_t grunt = 0;
+    for (size_t i = 1; i < actors.size(); ++i)
+        if (p.things[actors[i].def].name == "grunt" && length(actors[i].pos - Vec2{900, 192}) < 1)
+            grunt = i;
+    CHECK(grunt != 0);
+    p.run(kTicRate * 5);
+    CHECK(actors[grunt].target == kNone);
+    CHECK(actors[grunt].reaction == rules::kReactionTics);
+    p.world->god = true;
+    p.at(700, 192, kEast);
+    for (int i = 0; i < kTicRate * 3 && actors[grunt].target == kNone; ++i)
+        p.run(1);
+    CHECK(actors[grunt].target == 0);
+    CHECK(actors[grunt].reaction >= rules::kReactionTics - 1);
+    Play relentless("map01", kRelentless);
+    CHECK(relentless.world->actors()[grunt].reaction == 0);
+}
+
+// A rocket's blast hurts a brute too: more than the rocket alone could.
+void testBruteSplash(const std::filesystem::path &) {
+    Play p({512}, 0, {thing("player1", 64, 0), thing("brute", 400, 180)});
+    const Actor *brute = find(p, "brute");
+    CHECK(brute != nullptr);
+    arm(p);
+    TickInput fire;
+    fire.fire = true;
+    p.run(1, fire);
+    p.run(kTicRate * 2);
+    CHECK(brute->health < 1000 - 80);
+
+    // A brute's rocket bursting at the player spares the brute beside them, though not a grunt; both face
+    // away, so only a blast could wake them.
+    Play q(
+        {512}, 0,
+        {thing("player1", 400, 0), thing("brute", 64, 0), thingAt("brute", 470, 110, 0), thingAt("grunt", 470, 18, 0)});
+    q.world->god = true;
+    const Actor *near = nullptr;
+    const Actor *grunt = find(q, "grunt");
+    for (const Actor &a : q.world->actors())
+        if (q.things[a.def].name == "brute" && a.pos.x > 400)
+            near = &a;
+    CHECK(near != nullptr && grunt != nullptr);
+    const int gruntHealth = grunt->health;
+    bool fired = false;
+    for (int i = 0; i < kTicRate * 4; ++i) {
+        q.run(1);
+        for (const Actor &a : q.world->actors())
+            fired = fired || (!(a.flags & actorflag::kRemoved) && q.things[a.def].name == "rocket");
+    }
+    CHECK(fired);
+    CHECK(grunt->health < gruntHealth);
+    CHECK(near->health == 1000);
+}
+
+// A line that blocks monsters holds a monster knocked back by blasts.
+void testKnockback(const std::filesystem::path &) {
+    Play p({256, 256}, 0, {thing("player1", 64, 0), thing("brute", 218, 180)});
+    for (Wall &w : p.level.walls)
+        if (w.twoSided())
+            w.flags |= wallflag::kBlockMonsters;
+    p.start(kStandard);
+    const Actor *brute = find(p, "brute");
+    CHECK(brute != nullptr);
+    float furthest = 0;
+    arm(p);
+    TickInput fire;
+    fire.fire = true;
+    for (int i = 0; i < kTicRate * 2; ++i) {
+        p.run(1, fire);
+        furthest = std::max(furthest, brute->pos.x);
+    }
+    CHECK(brute->health < 1000);
+    CHECK(furthest < 256);
+}
+
+// A terminal is read in reach, and not through a wall.
+void testTerminal(const std::filesystem::path &) {
+    Play near({128}, 0, {thing("player1", 64, 0), thing("terminal", 110, 180, 1)});
+    near.use();
+    CHECK(near.world->playerState().terminal == 1);
+    Play behind({128, 128}, 8, {thing("player1", 100, 0), thing("terminal", 160, 180, 1)});
+    behind.use();
+    CHECK(behind.world->playerState().terminal == 0);
+    // Down in a pit, under the player's feet, it's out of reach; on a shallow step it isn't.
+    for (const float floor : {-80.0f, -16.0f}) {
+        Play pit({128, 128}, 0, {thing("player1", 100, 0), thing("terminal", 150, 180, 1)});
+        for (Sector &sec : pit.level.sectors)
+            if (sec.bounds.min.x >= 128)
+                sec.floorZ = floor;
+        pit.start(kStandard);
+        pit.use();
+        CHECK(pit.world->playerState().terminal == (floor < -48 ? 0 : 1));
+    }
+}
+
 // The skills: what's on the easy ones only isn't on the hard, and the other way round.
 void testSkills(const std::filesystem::path &) {
     Play easy("map01", kEasy);
@@ -260,6 +480,7 @@ static const reluva::test::Suite
     kSuite("strata.unit.world",
            {
                {"door", [](const std::filesystem::path &tmp) { testDoor(tmp); }},
+               {"door from inside", [](const std::filesystem::path &tmp) { testDoorFromInside(tmp); }},
                {"key door", [](const std::filesystem::path &tmp) { testKeyDoor(tmp); }},
                {"lift", [](const std::filesystem::path &tmp) { testLift(tmp); }},
                {"exit switch", [](const std::filesystem::path &tmp) { testExit(tmp); }},
@@ -270,6 +491,10 @@ static const reluva::test::Suite
                {"damaging floor", [](const std::filesystem::path &tmp) { testDamagingFloor(tmp); }},
                {"shooting", [](const std::filesystem::path &tmp) { testShooting(tmp); }},
                {"monsters wake", [](const std::filesystem::path &tmp) { testMonstersWake(tmp); }},
+               {"reaction", [](const std::filesystem::path &tmp) { testReaction(tmp); }},
+               {"brute splash", [](const std::filesystem::path &tmp) { testBruteSplash(tmp); }},
+               {"knockback", [](const std::filesystem::path &tmp) { testKnockback(tmp); }},
+               {"terminal", [](const std::filesystem::path &tmp) { testTerminal(tmp); }},
                {"skills", [](const std::filesystem::path &tmp) { testSkills(tmp); }},
                {"save goes on", [](const std::filesystem::path &tmp) { testSaveGoesOn(tmp); }},
                {"save of another map", [](const std::filesystem::path &tmp) { testSaveOfAnotherMap(tmp); }},
