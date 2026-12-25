@@ -24,8 +24,10 @@ At `0x9d2ba`, for a scene's number:
 2. If the scene has a music sequence, that becomes the sequence.
 3. The archive and the film are opened. If one isn't there, all of it ends
    *(from the code)*.
-4. The music's volume becomes the list's, out of 100, of the player's own
-   setting.
+4. The sounds' volume becomes the player's for cut scenes, and the music's
+   the list's, out of 100, of the player's
+   ([jedi-cfg.md](../formats/jedi-cfg.md)). With the player's at 0 the music's
+   isn't set (`0x9d40c`), and stays the missions'.
 5. The film plays, and then the scene it names as next, or the one for a
    player who skips.
 
@@ -180,14 +182,16 @@ The music plays on iMUSE ([the shared page](../../../../../common/audio/imuse.md
   (`src/engines/jedi/game/transition.h`) brings it to the screen;
   `src/engines/jedi/game/text_crawl.cpp` draws the crawl.
 - `FilmSounds` and `SceneMusic` play the sounds and the music. Voices have
-  the launcher's volume for speech, other sounds that for effects.
+  the launcher's volume for speech, other sounds that for effects, on top of
+  the game's own.
 - **The music's synthesizer** is Reluva's FM one, or the player's own sound
   font (*Music Instruments*).
 - **A scene whose archive is missing** is passed over
   ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md#by-choice)).
 - `reluva-tool jedi scenes <install>` plays them all at once, without a
   window, and says when each came on and what it showed; `--shots`, `--wav`
-  and `--music` write out pictures, the sound and the notes.
+  and `--music` write out pictures, the sound and the notes, and `--volumes`
+  sets the player's.
 
 ## Sources and checks
 
@@ -203,6 +207,12 @@ The music plays on iMUSE ([the shared page](../../../../../common/audio/imuse.md
   | Pictures, every pixel | 15,806 | 15,756. The rest were caught while the screen was being changed |
   | Notes sent to a General MIDI synthesizer: instrument, key, velocity, volume and pan | 19,097 | 19,087. The rest fall in the instant a scene changes. In the game's own opening each lasts as long, within 50 ms; elsewhere 40 don't, where the music changes later for loading, or after a note the original left hanging |
   | Plays of sounds: which, on which side, at what speed | All 219 of the films | Every one that others don't cover: nearly all within 45 ms of its place in the scene, the furthest 76 ms |
+
+  The player's volumes were tried on the first 40 seconds of the opening. With
+  the music's at 64 its 800 notes have the same volumes in both. With the
+  sounds' at 64 a sound is 0.55 times as loud in Reluva; in the original 0.56
+  where it's quiet, and up to 0.65 where the sums are bent
+  ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md#by-choice)).
 
   Within a scene, pictures come within 70 ms of the original's, without
   drifting apart. The original takes 20 to 200 ms more between scenes, to load

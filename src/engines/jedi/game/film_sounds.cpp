@@ -191,7 +191,8 @@ void FilmSounds::fadePan(FilmSound &sound, int to, int steps) {
 
 // The mixer keeps the louder side whole and makes the other quieter by the pan.
 void FilmSounds::send(const Playing &playing) const {
-    const int level = playing.volume ? std::min((playing.volume >> 3) + 1, 16) : 0;
+    const int volume = _allVolume * (playing.volume + 1) >> 7;
+    const int level = playing.volume && volume ? std::min((volume >> 3) + 1, 16) : 0;
     const int place = (playing.pan >> 3) - 8 + (playing.pan > kMiddle);
     const int left = gainOf(level, -place);
     const int right = gainOf(level, place);

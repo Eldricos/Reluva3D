@@ -39,6 +39,8 @@ public:
     void obey(const FilmPlayer::SoundCommand &command);
     /** Lets time pass for the fades. */
     void advance(double seconds);
+    /** How loud all of them are, up to audio::kImuseMaxVolume; heard as each is next started or changed. */
+    void setAllVolume(int volume) { _allVolume = volume; }
     /** The film is over: its sounds stop, but for those that last until the next one's end. */
     void close();
     /** Stops them all, and forgets them. */
@@ -72,6 +74,7 @@ private:
 
     audio::Mixer *_mixer;
     std::vector<FilmSound> _sounds;
+    int _allVolume = audio::kImuseMaxVolume;
     double _clock = 0; // steps of a fade, less than 1
 };
 

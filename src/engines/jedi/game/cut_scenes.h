@@ -39,6 +39,8 @@ public:
 
     /** Reads the lists of scenes and of their music. */
     Error open();
+    /** How loud the player wants them, up to audio::kImuseMaxVolume, which it is without this. */
+    void setVolumes(int sounds, int music);
     /** Plays a scene and those that follow it. False if the player leaves the game. */
     bool play(int first);
 
@@ -67,6 +69,7 @@ private:
     audio::SoundHandle _playerHandle = audio::kNoSound;
     SceneMusic _music;
     FilmSounds _sounds;
+    int _musicVolume = audio::kImuseMaxVolume;
     std::vector<CutScene> _scenes;
     LfdArchive _moreSounds; // the sounds several films have
     Screen _screen;

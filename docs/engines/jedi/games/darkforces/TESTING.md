@@ -10,7 +10,7 @@
 | Suite | What it checks |
 |---|---|
 | `jedi.unit.archives` | The `.gob` and `.lfd` archives, whole, cut short at each byte and damaged; the order a file is looked for in; archives left on the CD |
-| `jedi.unit.cut_scenes` | Cuts, every way the picture and the colours change; what stays on the screen; a film's frames, commands and crawling text; sounds, their volumes, pans, fades and ends; the music's cues; one scene after another, keys, missing archives and lists that go round; a whole scene heard and seen |
+| `jedi.unit.cut_scenes` | Cuts, every way the picture and the colours change; what stays on the screen; a film's frames, commands and crawling text; sounds, their volumes and the player's, pans, fades and ends; the music's cues; one scene after another, keys, missing archives and lists that go round; a whole scene heard and seen |
 | `jedi.unit.detection` | Recognising the game, by names in capitals or small letters, with and without the added opening scene's files; not taking the demo, or an install without its levels, for it; its title; Verify Game Files on a whole copy, a damaged one, one with a file missing, and one with an archive cut short |
 | `jedi.unit.films` | Films and music files: each as it should come out, cut short at each byte, and damaged |
 | `jedi.unit.pictures` | Textures, sprites, the cut scenes' pictures, fonts, palettes and sounds: each as it should come out, cut short at each byte, and damaged |

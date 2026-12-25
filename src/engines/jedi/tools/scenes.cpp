@@ -10,6 +10,7 @@
 #include "common/headless_system.h"
 #include "common/stream.h"
 #include "devtools/tool.h"
+#include "engines/jedi/formats/settings.h"
 #include "engines/jedi/game/cut_scenes.h"
 #include "engines/jedi/pages/describe.h"
 #include "image/image.h"
@@ -36,14 +37,15 @@ namespace jedi = reluva::jedi;
 
 constexpr const char *kUsage =
     "usage: reluva-tool jedi scenes <install> [first] [--shots <folder> <ms>] [--wav <file>]\n"
-    "                                [--music <file>]\n"
+    "                                [--music <file>] [--volumes <sounds> <music>]\n"
     "  first: a scene's number, to play it and those after it; without it, all there are\n"
     "  --shots: the screen every so many milliseconds, or with 0 each time it changes, as\n"
     "           PNGs named by the time\n"
     "  --wav: the sound; with --music, without the music\n"
     "  --music: what the music tells its synthesizer, as text: a line has the milliseconds,\n"
     "           the channel, and on <key> <velocity>, off <key>, or set <program> <volume>\n"
-    "           <pan> <modulation> <semitones bent>\n";
+    "           <pan> <modulation> <semitones bent>\n"
+    "  --volumes: the player's, of 127; without it, both 127\n";
 
 /** Writes down what it's told rather than play it. */
 class MusicLog : public reluva::audio::MidiSynth {
@@ -159,6 +161,7 @@ int cmdScenes(int argc, char **argv) {
     const char *wav = nullptr;
     const char *music = nullptr;
     std::string told;
+    jedi::GameSettings settings;
     RecordingSystem system;
     for (int i = 3; i < argc; ++i) {
         if (!std::strcmp(argv[i], "--shots") && i + 2 < argc) {
@@ -168,6 +171,9 @@ int cmdScenes(int argc, char **argv) {
             wav = argv[++i];
         } else if (!std::strcmp(argv[i], "--music") && i + 1 < argc) {
             music = argv[++i];
+        } else if (!std::strcmp(argv[i], "--volumes") && i + 2 < argc) {
+            settings.cutSceneSoundVolume = std::atoi(argv[++i]);
+            settings.cutSceneMusicVolume = std::atoi(argv[++i]);
         } else if (std::atoi(argv[i]) > 0) {
             first = std::atoi(argv[i]);
         } else {
@@ -191,6 +197,7 @@ int cmdScenes(int argc, char **argv) {
         std::fprintf(stderr, "%s\n", err.message.c_str());
         return 1;
     }
+    scenes.setVolumes(settings.cutSceneSoundVolume, settings.cutSceneMusicVolume);
     system.watch(&scenes);
     if (wav || music)
         system.listenTo(&mixer);
@@ -227,8 +234,9 @@ int cmdScenes(int argc, char **argv) {
     return 0;
 }
 
-const Commands kCommands("jedi",
-                         {{"scenes", "<install> [first] [--shots <folder> <ms>] [--wav <file>] [--music <file>]",
-                           "play the cut scenes and say how long each took and what it showed", cmdScenes}});
+const Commands kCommands("jedi", {{"scenes",
+                                   "<install> [first] [--shots <folder> <ms>] [--wav <file>] [--music <file>] "
+                                   "[--volumes <sounds> <music>]",
+                                   "play the cut scenes and say how long each took and what it showed", cmdScenes}});
 
 } // namespace

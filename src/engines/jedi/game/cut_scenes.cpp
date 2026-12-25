@@ -80,6 +80,11 @@ Error CutScenes::open() {
     return Error::success();
 }
 
+void CutScenes::setVolumes(int sounds, int music) {
+    _sounds.setAllVolume(sounds);
+    _musicVolume = music;
+}
+
 bool CutScenes::play(int first) {
     _wish = Wish::kNone;
     size_t failed = 0; // in a row: a list can go round in a circle
@@ -106,7 +111,7 @@ bool CutScenes::playScene(const CutScene &scene) {
         log::warning("Cut scene %d: %s", scene.number, err.message.c_str());
         return false;
     }
-    _player->setVolume(std::clamp(scene.volume * audio::kImuseMaxVolume / 100, 0, audio::kImuseMaxVolume));
+    _player->setVolume(std::clamp(scene.volume * _musicVolume / 100, 0, audio::kImuseMaxVolume));
     while (!film.finished() && _wish == Wish::kNone) {
         // What is heard is a frame ahead of the picture: the original gets
         // each frame ready before it waits for its time.

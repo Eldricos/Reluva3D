@@ -302,6 +302,16 @@ void testFilmSounds(const std::filesystem::path &tmp) {
     CHECK(!sounds.open(quiet, {}) && loudness().first > 0);
     sounds.close();
     CHECK(loudness().first == 0);
+
+    // The player's volume is for all of them, on top of their own.
+    CHECK(!sounds.open(film, {&scene, &more}));
+    sounds.setAllVolume(63);
+    obey("a.VOIC", Film::kPlayPanned, {1, 0, 0, 0, 0, 0, 0});
+    CHECK(std::abs(loudness().first - 32512 * 6 / 16) < 200);
+    obey("a.VOIC", Film::kStop, {});
+    sounds.setAllVolume(0);
+    obey("a.VOIC", Film::kPlayPanned, {1, 0, 0, 0, 0, 0, 0});
+    CHECK(loudness().first == 0);
 }
 
 // A measure of notes to a track, in four.
