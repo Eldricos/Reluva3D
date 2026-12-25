@@ -263,6 +263,7 @@ void World::runAct(int actor, Act act) {
 void World::tick(const TickInput &input) {
     ++_time;
     keepPrevious();
+    _viewJumped = false;
     const Vec2 from = _actors[0].prevPos;
     tickPlayer(input);
     for (size_t i = 1; i < _actors.size(); ++i)
@@ -285,6 +286,7 @@ void World::keepPrevious() {
     _player.prevAngle = _actors[0].angle;
     _player.prevPitch = _player.pitch;
     _player.prevViewZ = viewZ();
+    _viewJumped = true;
     // Kept here rather than by the movers: whatever moves a plane in a tick is drawn moving over it.
     _prevFloorZ.resize(_level.sectors.size());
     _prevCeilZ.resize(_level.sectors.size());

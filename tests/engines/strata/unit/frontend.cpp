@@ -13,6 +13,7 @@
 #include "engines/strata/app/controls.h"
 #include "engines/strata/app/game.h"
 #include "engines/strata/app/menu.h"
+#include "engines/strata/formats/map_file.h"
 #include "engines/strata/game/world_rules.h"
 #include "engines/strata/project.h"
 #include "engines/strata/starter/demo.h"
@@ -315,6 +316,36 @@ void testFrameRate(const std::filesystem::path &tmp) {
     CHECK(ticks[0].rbegin()->second != ticks[0].begin()->second); // it moved
 }
 
+// A tick that teleports the player while the mouse looks up is drawn as it left the view, not looked past it and
+// eased back.
+void testMouseThroughTeleport(const std::filesystem::path &tmp) {
+    Run r(tmp, 240, false);
+    Level map02;
+    CHECK(!loadMap(r.project.mapFile("map02"), r.content.textures, map02));
+    Camera from;
+    from.pos = {384, 1420};
+    from.angle = kPi / 2;
+    r.game->testPlay(map02, "map02", from, 0);
+    r.game->update(r.sys.getMillis());
+    r.key(EventType::kKeyDown, key::kUp);
+    World &world = *r.game->world();
+    bool teleported = false;
+    for (int i = 0; i < 400 && !teleported; ++i) {
+        r.mouse(0, -4);
+        r.sys.delayMillis(4);
+        r.game->update(r.sys.getMillis());
+        teleported = length(world.player().pos - Vec2{64, 960}) < 32;
+    }
+    CHECK(teleported);
+    CHECK(world.playerState().pitch > 0);
+    for (int i = 0; i < 4; ++i) {
+        CHECK(nearly(r.game->camera().pitch, world.playerState().pitch));
+        CHECK(sameWay(r.game->camera().angle, world.player().angle));
+        r.sys.delayMillis(4);
+        r.game->update(r.sys.getMillis());
+    }
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -326,4 +357,5 @@ static const reluva::test::Suite
                {"finale", [](const std::filesystem::path &tmp) { testFinale(tmp); }},
                {"mouse view", [](const std::filesystem::path &tmp) { testMouseView(tmp); }},
                {"frame rate", [](const std::filesystem::path &tmp) { testFrameRate(tmp); }},
+               {"mouse through teleport", [](const std::filesystem::path &tmp) { testMouseThroughTeleport(tmp); }},
            });

@@ -522,6 +522,26 @@ void testViewMouseFlick(const std::filesystem::path &) {
         CHECK(sameWay(playerCamera(*p.world, frac, mouse).angle, p.world->player().angle - 0.05f * (1 - frac)));
 }
 
+// A tick that teleports the player while the mouse turns and looks is drawn as that tick left the view, not turned
+// and looked past it and eased back.
+void testViewMouseTeleport(const std::filesystem::path &) {
+    Play p("map02");
+    p.at(384, 1420, kNorth);
+    TickInput in;
+    in.forward = 1;
+    in.turn = 0.001f;
+    in.look = 0.01f;
+    for (int i = 0; i < 30 && length(p.world->player().pos - Vec2{64, 960}) >= 32; ++i)
+        p.run(1, in);
+    CHECK(length(p.world->player().pos - Vec2{64, 960}) < 32);
+    const MouseView mouse{in.turn, in.look, 0, 0};
+    for (const float frac : {0.0f, 0.5f, 1.0f}) {
+        const Camera cam = playerCamera(*p.world, frac, mouse);
+        CHECK(sameWay(cam.angle, p.world->player().angle));
+        CHECK(nearly(cam.pitch, p.world->playerState().pitch));
+    }
+}
+
 // An opening door is drawn halfway up between ticks, just as the map would be drawn with it there; its height
 // the tick left it to play by; and drawn from where a loaded game had it, not swept to.
 void testPlanesBetweenTicks(const std::filesystem::path &) {
@@ -955,6 +975,7 @@ static const reluva::test::Suite
                {"view between ticks", [](const std::filesystem::path &tmp) { testViewBetweenTicks(tmp); }},
                {"view jumps", [](const std::filesystem::path &tmp) { testViewJumps(tmp); }},
                {"view mouse flick", [](const std::filesystem::path &tmp) { testViewMouseFlick(tmp); }},
+               {"view mouse teleport", [](const std::filesystem::path &tmp) { testViewMouseTeleport(tmp); }},
                {"planes between ticks", [](const std::filesystem::path &tmp) { testPlanesBetweenTicks(tmp); }},
                {"weapons in data", [](const std::filesystem::path &tmp) { testWeaponsInData(tmp); }},
                {"new thing in play", [](const std::filesystem::path &tmp) { testNewThingInPlay(tmp); }},

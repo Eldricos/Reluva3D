@@ -222,6 +222,12 @@ public:
     float prevFloorZ(int sector) const { return _prevFloorZ[size_t(sector)]; }
     float prevCeilZ(int sector) const { return _prevCeilZ[size_t(sector)]; }
     ///@}
+    /**
+     * Whether the view jumped since the last tick began (the start, a
+     * load, the player put somewhere, a teleport): what drawing moves from
+     * is then what is now, with whatever the mouse turned in that tick.
+     */
+    bool viewJumped() const { return _viewJumped; }
     /** The ticks played. */
     uint32_t time() const { return _time; }
     int skill() const { return _skill; }
@@ -283,7 +289,8 @@ private:
     void tickSectors();
     void tickMovers();
     // What drawing between ticks moves from, made what is now: as a tick begins, and after a jump (the start,
-    // a load, a teleport, the player put somewhere), so the jump isn't drawn as a sweep.
+    // a load, a teleport, the player put somewhere), so the jump isn't drawn as a sweep. It notes a jump for
+    // viewJumped(), which tick() takes back for the call it begins with.
     void keepPrevious();
 
     // Movement.
@@ -375,6 +382,7 @@ private:
     std::vector<float> _scrollSpeed; // by wall
     std::vector<float> _prevFloorZ;  // by sector, for drawing only: never saved
     std::vector<float> _prevCeilZ;
+    bool _viewJumped = false; // for drawing only: never saved
     struct SwitchBack {
         int wall;
         int sideSector;
