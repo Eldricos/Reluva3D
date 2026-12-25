@@ -95,10 +95,12 @@ with its tag dies, however it dies: shot, caught in an explosion,
 crushed, telefragged or by the Kill Every Monster cheat. It works the
 sectors with that tag, as any tagged special does: a teleport sends the
 player to the `teleport_dest` so tagged, and a message shows as a line.
-Only things in the editor's Monsters group count, so a barrel or a lamp
-with the tag doesn't. It goes off at the end of the tick the monster
-died in, after everything has moved; what it sets off can kill more, a
-teleport's telefrag, and their walls go off in the same tick. It goes
+Only things of the monster kind count, Strata's and those `things.ini`
+makes so ([things.md](../formats/things.md#new-things)), whatever
+heading the editor lists them under: a barrel or a lamp with the tag
+doesn't. It goes off at the end of the tick the monster died in, after
+everything has moved; what it sets off can kill more, a teleport's
+telefrag, and their walls go off in the same tick. It goes
 off once, and is used up even if it did nothing then, such as a floor
 already down, as its monsters can't die again. It asks for no key, as
 the player needn't be the killer. A death while the player lies dead

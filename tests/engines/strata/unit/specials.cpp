@@ -19,6 +19,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <fstream>
 #include <limits>
 #include <memory>
 #include <string>
@@ -938,6 +939,45 @@ void testKilledChecks(const std::filesystem::path &) {
     CHECK(has(checkMap(r.level, r.textures, r.things), k, "has a key"));
 }
 
+// A thing counts for a killed wall by its kind, whatever heading the editor lists it under: a guard under
+// Guards is a monster, checked for and waited for; a statue made from a grunt as a decoration, under
+// Monsters, is neither, and its death sets nothing off.
+void testKilledByKind(const std::filesystem::path &tmp) {
+    std::ofstream(tmp / "things.ini") << "[guard]\nbase=grunt\ncategory=Guards\n"
+                                         "[statue]\nbase=grunt\nkind=decoration\n";
+    ThingCatalog mine;
+    CHECK(mine.applyOverrides(tmp / "things.ini").empty());
+    CHECK(mine[mine.find("guard")].category == "Guards");
+    CHECK(mine[mine.find("statue")].category == "Monsters");
+
+    KillRooms r({});
+    r.level.things.push_back(thing("statue", 448, 64, 1));
+    CHECK(hasError(checkMap(r.level, r.textures, mine), r.killed, "none has it"));
+    r.level.things.push_back(thing("guard", 448, 100, 1));
+    CHECK(!has(checkMap(r.level, r.textures, mine), r.killed, "none has it"));
+    r.world = std::make_unique<World>(r.level, mine, r.textures, kStandard, Inventory(), 1234);
+    r.world->deafMonsters = true;
+    r.world->god = true;
+    r.world->killAll();
+    r.run(30);
+    CHECK(r.fired());
+    CHECK(r.world->actors()[1].def == mine.find("statue") && r.world->actors()[1].health > 0);
+
+    // The statue alone, shot down from the player's room.
+    KillRooms s({});
+    s.level.things.push_back(thing("statue", 448, 64, 1));
+    s.world = std::make_unique<World>(s.level, mine, s.textures, kStandard, Inventory(), 1234);
+    s.world->god = true;
+    CHECK(s.world->actors()[1].def == mine.find("statue"));
+    TickInput in;
+    in.fire = true;
+    for (int i = 0; i < 20 * kTicRate && s.world->actors()[1].health > 0; ++i)
+        s.world->tick(in);
+    CHECK(s.world->actors()[1].health <= 0);
+    s.run(30);
+    CHECK(!s.fired());
+}
+
 // The editor's new action keeps the trigger and key it can, and gives one where there was none.
 void testSetAction(const std::filesystem::path &) {
     Special s{Trigger::kShoot, Action::kDoor, KeyColor::kRed, 200, 2};
@@ -981,5 +1021,6 @@ static const reluva::test::Suite
                {"bad saved pace", [](const std::filesystem::path &tmp) { testBadSavedPace(tmp); }},
                {"checks", [](const std::filesystem::path &tmp) { testChecks(tmp); }},
                {"killed checks", [](const std::filesystem::path &tmp) { testKilledChecks(tmp); }},
+               {"killed by kind", [](const std::filesystem::path &tmp) { testKilledByKind(tmp); }},
                {"set action", [](const std::filesystem::path &tmp) { testSetAction(tmp); }},
            });
