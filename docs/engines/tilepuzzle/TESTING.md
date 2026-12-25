@@ -13,6 +13,8 @@
 | `tilepuzzle.unit.formats` | Levels, games, tiles and progress written and read back, what's said of files with mistakes, damaged files, finding and verifying a game |
 | `tilepuzzle.unit.audio` | A game's tunes and its own sounds: which play, which are refused, and that one worked on is read again |
 | `tilepuzzle.unit.chapters` | A game's chapters: their file, when each opens, where a player goes next, and the editor's list of the game |
+| `tilepuzzle.unit.stories` | Stories: their files and pictures, what a game does without one, how the text is broken into rows, and writing one |
+| `tilepuzzle.unit.screens` | Single screens: which row the lists start on, pages passed over, and what the editor's list, forms and questions do to a game |
 | `tilepuzzle.unit.editing` | The editor's changes to a level, undoing them, and what it finds wrong with one |
 | `tilepuzzle.unit.solutions` | Recorded solutions, going back a move at a time, replays, where a change breaks a solution, medals, the solver, and that every level of the starter game can be beaten |
 
@@ -21,8 +23,9 @@
 `tilepuzzle.engine` (`tests/engines/tilepuzzle/engine.cpp`) makes a new game,
 draws a level in the editor with the mouse, beats it there, saves it, and
 plays it from the title, by the keys and clicks a person would use. It makes a
-game of two chapters as well, and opens the second by playing. The
-pictures on the way and the files at the end are compared with its record
+game of two chapters as well, and opens the second by playing, writes stories
+and has them told, and adds levels and takes them off. The pictures on the way
+and the files at the end are compared with its record
 (`data/engine-record.txt`).
 
 ### The game-files test

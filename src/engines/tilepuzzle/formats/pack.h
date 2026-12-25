@@ -5,6 +5,7 @@
 
 #include "common/types.h"
 #include "engines/tilepuzzle/formats/level.h"
+#include "engines/tilepuzzle/formats/story.h"
 #include "engines/tilepuzzle/game/medals.h"
 
 #include <cstddef>
@@ -21,9 +22,6 @@ namespace reluva::tilepuzzle {
 constexpr const char *kPackFile = "game.pack";
 constexpr const char *kTilesFile = "tiles.png";
 ///@}
-/** What stands for silence where a tune's file would be. */
-constexpr const char *kNoMusic = "none";
-
 /** What a player has won in a game. */
 struct Winnings {
     int levels = 0; // beaten
@@ -48,6 +46,17 @@ std::string writeNeeds(const Needs &needs);
 /** What it needs in words, "6 silver medals". */
 std::string needsText(const Needs &needs);
 
+/** A story and the file it's in. */
+struct Tale {
+    std::string file; // empty: there's none
+    Story story;
+    std::string problem; // why the file couldn't be read, with the story empty
+    /** Whether there's something to tell. */
+    bool ready() const { return !file.empty() && problem.empty() && !story.empty(); }
+    /** Equal when both are, and in the same file. */
+    bool operator==(const Tale &) const = default;
+};
+
 /**
  * A game made with the engine: a folder with a list of levels, in the
  * order they're played, and their files. Its file is described in
@@ -59,6 +68,8 @@ struct Pack {
         std::string file; // as staysInFolder has it, like every file named here
         Level level;
         std::string music; // a tune's file or kNoMusic; empty: the chapter's
+        Tale before{};     // told before it's played, and once it's beaten
+        Tale after{};
     };
     /** Levels that belong together: from its first to the next chapter's. */
     struct Chapter {
@@ -76,16 +87,19 @@ struct Pack {
     std::string music; // of the title and the menus, as a level's
     std::vector<Entry> levels;
     std::vector<Chapter> chapters; // the levels before the first are in none
+    Tale ending;                   // told once every level is beaten
 
     /** The chapter a level is in, and the end of a chapter's levels. */
     ///@{
     std::optional<size_t> chapterOf(size_t level) const;
     size_t chapterEnd(size_t chapter) const;
     ///@}
-    /** Reads the folder's game and all its levels; an error names the file. */
+    /** Reads the folder's game, its levels and stories; an error names the file. A story can't be the cause of one. */
     static Error load(const std::filesystem::path &folder, Pack &out);
     /** Reads only the title: empty if the folder holds no game. */
     static std::string readTitle(const std::filesystem::path &folder);
+    /** Reads the stories again that couldn't be. */
+    void rereadTales();
     /**
      * The files the folder's game names that aren't there, of those it can be
      * played without: the first 100, among its first 1000.
@@ -97,12 +111,18 @@ struct Pack {
     std::string chapterTune(std::optional<size_t> chapter) const;
     std::string levelTune(size_t index) const;
     ///@}
-    /** Writes the list of levels, but not the levels. */
+    /** Every story it has, tellable or not. */
+    std::vector<const Tale *> tales() const;
+    /** Writes the list of levels, but not the levels nor the stories. */
     Error saveList() const;
     /** Writes one level's file. */
     Error saveLevel(size_t index) const;
+    /** Writes a story's file. */
+    Error saveTale(const Tale &tale) const;
     /** A file name for a new level that neither the list nor the folder has. */
     std::string freeFileName() const;
+    /** The same for a new story: `stories/<name>.txt`, with a number if that's there. */
+    std::string freeStoryName(const std::string &name) const;
 };
 
 /** What a new level starts as: an empty room with a player and an exit. */

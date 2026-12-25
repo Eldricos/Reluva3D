@@ -44,13 +44,34 @@ left.file: kept
 unsaved.questions: 1
 unsaved.file: kept
 screen.chapter's form: 640x480 e3aec29c33168465
-screen.the game: 640x480 420beab7b00f4a4d
-screen.the game saved: 640x480 dfa909632d238a30
+screen.the game: 640x480 77538a4f529d6028
+screen.the game saved: 640x480 08f005787e6bac65
 screen.taken off?: 640x480 e7033fdc1ef5bc2f
-screen.without its level: 640x480 f37b869b14188aec
+screen.without its level: 640x480 e3d985229fe2c492
 chapters.list: ada96f2a69dca04a
 screen.chapters: 320x200 13ce626d09d62e96
 screen.a chapter's levels: 320x200 6d384c98a5a1e4c4
 screen.a chapter opened: 320x200 d3ae06743607ed79
 screen.the next chapter's levels: 320x200 7746c270ad151bec
 screen.chapters again: 320x200 8460b479523571a6
+screen.a new story: 640x480 698ed662a8b8dd03
+screen.a story's picture: 640x480 4f75790cff8e4d44
+screen.a page of two screens: 640x480 2ccb00bf6fba9b1a
+screen.a story written: 640x480 5e530ab5e573239c
+screen.a story seen from the editor: 320x200 63668e651e79cd5a
+screen.the game with stories: 640x480 d573f4fb69b7ff96
+stories.files: 2db05104be231052
+screen.told before: 320x200 63668e651e79cd5a
+screen.its second page: 320x200 eaea71cc78169001
+screen.the rest of it: 320x200 42e64f369dc53e9b
+screen.then the level: 320x200 37ec40f49f10a337
+screen.told after: 320x200 c0eb4cd76dce757f
+screen.won and told: 320x200 05876a67c8e622eb
+screen.levels and the ending: 320x200 3c0bd0845e435b9a
+screen.the ending again: 320x200 2763cf00a4429a13
+screen.a level with a story: 320x200 61582636996b032f
+screen.taken off unsaved?: 640x480 2b3888612f49ed52
+screen.another in its place: 640x480 d1bd03f5bddb805d
+levels.questions: 0
+levels.second: new
+levels.third: new

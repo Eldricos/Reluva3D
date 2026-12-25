@@ -15,6 +15,9 @@
 /** The files a game's own files name: in its folder, '/' between the parts of their names, in UTF-8. */
 namespace reluva::tilepuzzle {
 
+/** What stands for silence where a tune's file would be. */
+constexpr const char *kNoMusic = "none";
+
 /**
  * Whether a name leads to a file inside the game's folder, and is no longer
  * or deeper than one of filesIn. A game may come from anyone, and the editor

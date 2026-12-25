@@ -7,12 +7,14 @@
 #include "engines/tilepuzzle/audio/music.h"
 #include "engines/tilepuzzle/audio/sounds.h"
 #include "engines/tilepuzzle/formats/pack.h"
+#include "engines/tilepuzzle/game/world.h"
 #include "engines/tilepuzzle/render/art.h"
 #include "engines/tilepuzzle/ui/controls.h"
 #include "engines/tilepuzzle/ui/progress.h"
 
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -20,6 +22,9 @@
 namespace reluva::tilepuzzle {
 
 class Screen;
+
+/** How long what has just come up takes no control: long enough to see it before a key held down goes on. */
+constexpr int kTicksBeforeNext = kTicksPerSecond / 2;
 
 /** What the screens share: the game being played, and what it's shown and heard with. */
 struct Context {
@@ -37,6 +42,8 @@ struct Context {
         /** Equal when nothing has been played or won in between. */
         bool operator==(const Last &) const = default;
     } last;
+    /** The files of the stories told before a level since the game or the editor was opened: each by itself once. */
+    std::set<std::string> told;
 
     /** Puts a screen over the one that asks, or takes that one away: done once it returns. */
     ///@{

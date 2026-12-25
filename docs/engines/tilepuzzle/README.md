@@ -22,10 +22,10 @@ game id, and each is listed under the title its own file gives.
 The game plays from its title to its last level: walking, boulders, keys and
 doors, water, ice, rollers, gates, teleporters, things to wear, crumbling
 floors, powder kegs, burrows, signs, time limits and six creatures, with music
-and sound effects, chapters that open as one plays, going back a move at a
-time, medals for few moves, and replays and a ghost of the best run. The
-editor draws, tests and saves levels of up to 128 by 128 cells, and says
-what's wrong with them. What it doesn't do yet is in
+and sound effects, chapters that open as one plays, stories, going back a move
+at a time, medals for few moves, and replays and a ghost of the best run. The
+editor draws, tests and saves levels of up to 128 by 128 cells, says what's
+wrong with them, and writes the stories. What it doesn't do yet is in
 [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#not-yet-as-the-original).
 
 ## Using it
@@ -62,10 +62,11 @@ keys and the mouse are fixed.
 | This page | The games, where the engine stands, how to use it |
 | [formats/pack.md](formats/pack.md) | `game.pack`, a game's list of levels and chapters |
 | [formats/level.md](formats/level.md) | A level's file |
+| [formats/story.md](formats/story.md) | A story told before or after a level, or at the end |
 | [formats/tiles.md](formats/tiles.md) | `tiles.png`, a game's own pictures |
 | [formats/sounds.md](formats/sounds.md) | A game's music, and sounds of its own |
 | [systems/rules.md](systems/rules.md) | What every tile, thing and creature does, and when |
-| [systems/play.md](systems/play.md) | Playing: chapters, going back a move, medals, the best run and what's kept |
+| [systems/play.md](systems/play.md) | Playing: chapters, stories, going back a move, medals, the best run and what's kept |
 | [systems/editor.md](systems/editor.md) | The level editor, its tools and checks |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | What it doesn't do yet |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been tried yet |
@@ -78,11 +79,11 @@ keys and the mouse are fixed.
 |---|---|
 | `tilepuzzle.cpp` | The `MetaEngine`, and the `Engine`: the loop that runs the screens |
 | `game/` | The rules (`world.h`), the tiles (`tiles.h`), recorded solutions, going back and replays (`playthrough.h`), where a solution breaks (`breakage.h`), medals, the solver, and the checks on a level |
-| `formats/` | Reading and writing levels and games |
-| `render/` | The pictures, the text, and the view of a level |
+| `formats/` | Reading and writing levels, stories and games |
+| `render/` | The pictures, the text, the view of a level and the pages of a story |
 | `audio/` | The sound effects and the music |
-| `ui/` | The controls, the title, the lists of chapters and levels, playing a level, and progress |
-| `editor/` | The level editor: its changes to a level (`level_edit.h`) and to the game (`game_list.h`), its screens and its dialogs |
+| `ui/` | The controls, the title, the lists of chapters and levels, playing a level, telling a story, and progress |
+| `editor/` | The level editor: its changes to a level (`level_edit.h`), a story (`story_edit.h`) and the game (`game_list.h`), its screens and its dialogs |
 | `starter/` | The starter game |
 | `tools/` | `reluva-tool tilepuzzle` commands (`reluva-tool help tilepuzzle` lists them) |
 

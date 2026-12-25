@@ -13,7 +13,6 @@
 #include "engines/tilepuzzle/formats/text_file.h"
 #include "engines/tilepuzzle/ui/standing.h"
 #include "tests/engines/tilepuzzle/pictures.h"
-
 #include "tests/support/test.h"
 
 #include <algorithm>
@@ -41,7 +40,7 @@ Level smallLevel() {
 constexpr const char *kGold = "R30";
 constexpr const char *kBronze = "D10R30U10";
 
-// A game as one line: a letter for each level, a number for each chapter.
+// A game as one line: a letter for each level, a number for each chapter. The ending isn't in it.
 Pack packOf(std::string_view rows) {
     Pack pack;
     pack.title = "Game";
@@ -55,7 +54,7 @@ Pack packOf(std::string_view rows) {
 std::string rowsOf(const Pack &pack) {
     std::string rows;
     for (const GameRow &row : gameRows(pack))
-        if (row.kind != Kind::kGame)
+        if (row.kind == Kind::kChapter || row.kind == Kind::kLevel)
             rows += row.kind == Kind::kChapter ? pack.chapters[row.index].title[0] : pack.levels[row.index].file[0];
     return rows;
 }
@@ -169,7 +168,7 @@ void testPlace(const fs::path &tmp) {
     audio::Mixer mixer(22050);
     Sounds sounds(mixer, tmp);
     Music music(sys, nullptr, tmp, {});
-    Context ctx{packOf("1ab2c"), {}, Progress(tmp / "saves"), sounds, music, sys, {}, {}, 0};
+    Context ctx{packOf("1ab2c"), {}, Progress(tmp / "saves"), sounds, music, sys, {}, {}, {}, 0};
     ctx.pack.chapters[1].needs = {2, &Winnings::levels};
     const auto place = [&ctx] { return levelToShow(standing(ctx.pack, ctx.progress), ctx); };
     CHECK(place() == 0);
@@ -186,16 +185,20 @@ void testPlace(const fs::path &tmp) {
 
 void testList() {
     Pack pack = packOf("ab12cd");
-    CHECK(rowsOf(pack) == "ab12cd" && gameRows(pack).size() == 7);
+    CHECK(rowsOf(pack) == "ab12cd" && gameRows(pack).size() == 8);
+    CHECK(gameRows(pack).front().kind == Kind::kGame && gameRows(pack).back().kind == Kind::kEnding);
     const auto level = [](char name) { return Pack::Entry{std::string(1, name) + ".txt", smallLevel(), {}}; };
     // After the row that's picked, in its chapter; with the game's own, at the end.
     CHECK(made(pack, addLevel(pack, rowOf(pack, 'b'), level('x')), 'x') && rowsOf(pack) == "abx12cd");
     CHECK(made(pack, addLevel(pack, rowOf(pack, '1'), level('y')), 'y') && rowsOf(pack) == "abx1y2cd");
     CHECK(made(pack, addLevel(pack, {}, level('z')), 'z') && rowsOf(pack) == "abx1y2cdz");
+    CHECK(made(pack, addLevel(pack, {Kind::kEnding, 0}, level('w')), 'w') && rowsOf(pack) == "abx1y2cdzw");
+    removeRow(pack, rowOf(pack, 'w'));
     // A chapter takes the rest of the one it starts in.
     CHECK(made(pack, addChapter(pack, rowOf(pack, 'd'), "3"), '3') && rowsOf(pack) == "abx1y2c3dz");
     CHECK(made(pack, addChapter(pack, rowOf(pack, '1'), "4"), '4') && rowsOf(pack) == "abx1y42c3dz");
     CHECK(made(pack, addChapter(pack, {}, "5"), '5') && rowsOf(pack) == "5abx1y42c3dz");
+    CHECK(made(pack, addChapter(pack, {Kind::kEnding, 0}, "6"), '6') && rowsOf(pack) == "5abx1y42c3dz6");
 
     pack = packOf("ab12cd");
     const auto move = [&pack](char name, bool up) {
@@ -230,7 +233,7 @@ void testManyChanges() {
     for (int i = 0; i < 3000; ++i) {
         const std::string before = rowsOf(pack);
         const std::vector<GameRow> rows = gameRows(pack);
-        GameRow row = rows[random() % rows.size()];
+        GameRow row = rows[random() % (rows.size() - 1)]; // but for the ending
         const uint32_t what = random() % 6;
         std::string sorted = before;
         std::string after;
@@ -260,14 +263,17 @@ void testManyChanges() {
     }
 }
 
-// Whether a level could be taken off the list with nothing lost.
+// Whether a level or the ending could be taken off the list with nothing lost.
 void testSaved() {
     Pack saved = packOf("ab");
+    saved.levels[1].before = {"tale.txt", {}, {}};
     Pack pack = saved;
     const auto kept = [&](size_t level) { return isSaved(saved, pack, {Kind::kLevel, level}); };
-    CHECK(kept(0) && kept(1));
+    CHECK(kept(0) && kept(1) && isSaved(saved, pack, {Kind::kEnding, 0}));
     pack.levels[0].level.title = "Other";
-    CHECK(!kept(0) && kept(1));
+    pack.levels[1].before.story.pages[0].lines = {"New."};
+    pack.ending = {"end.txt", {}, {}};
+    CHECK(!kept(0) && !kept(1) && !isSaved(saved, pack, {Kind::kEnding, 0}));
     // Its place and its tune are in the game's list, not its file.
     pack = saved;
     std::swap(pack.levels[0], pack.levels[1]);

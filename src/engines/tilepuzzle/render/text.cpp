@@ -14,7 +14,7 @@ namespace {
 // How far into the text the first `columns` characters go, in bytes.
 size_t bytesOf(std::string_view utf8, size_t columns) {
     size_t at = 0;
-    while (at < utf8.size() && font::length(utf8.substr(0, at)) < columns) {
+    for (; columns > 0 && at < utf8.size(); --columns) {
         ++at;
         while (at < utf8.size() && (uint8_t(utf8[at]) & 0xc0) == 0x80)
             ++at;
@@ -55,16 +55,27 @@ std::string fitted(std::string_view utf8, int room) {
     return std::string(utf8.substr(0, bytesOf(utf8, size_t(columns)))) + "..";
 }
 
+std::vector<std::pair<size_t, size_t>> wrappedAt(std::string_view utf8, int columns) {
+    std::vector<std::pair<size_t, size_t>> lines;
+    size_t at = 0;
+    for (;;) {
+        const std::string_view rest = utf8.substr(at);
+        const size_t most = bytesOf(rest, size_t(columns));
+        if (most == rest.size())
+            break;
+        const size_t space = rest.rfind(' ', most);
+        const bool atSpace = space != std::string_view::npos && space > 0;
+        lines.emplace_back(at, at + (atSpace ? space : most));
+        at += atSpace ? space + 1 : most;
+    }
+    lines.emplace_back(at, utf8.size());
+    return lines;
+}
+
 std::vector<std::string> wrapped(std::string_view utf8, int columns) {
     std::vector<std::string> lines;
-    while (font::length(utf8) > size_t(columns)) {
-        const size_t most = bytesOf(utf8, size_t(columns));
-        const size_t space = utf8.rfind(' ', most);
-        const bool atSpace = space != std::string_view::npos && space > 0;
-        lines.emplace_back(utf8.substr(0, atSpace ? space : most));
-        utf8.remove_prefix(atSpace ? space + 1 : most);
-    }
-    lines.emplace_back(utf8);
+    for (const auto &[begin, end] : wrappedAt(utf8, columns))
+        lines.emplace_back(utf8.substr(begin, end - begin));
     return lines;
 }
 

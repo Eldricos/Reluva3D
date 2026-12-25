@@ -5,6 +5,7 @@
 
 #include "common/text.h"
 #include "engines/tilepuzzle/formats/game_files.h"
+#include "engines/tilepuzzle/formats/pack.h"
 #include "engines/tilepuzzle/game/world.h"
 #include "engines/tilepuzzle/render/text.h"
 
@@ -70,7 +71,7 @@ public:
             text::draw(out, 44, r.top + 4, _fields[i].label, here ? ega::kWhite : ega::kLightCyan);
             draw::fillRect(out, r.left, r.top, r.width(), r.height(), ega::kBlack);
             draw::frameRect(out, r.left, r.top, r.width(), r.height(), here ? ega::kYellow : ega::kCyan);
-            if (_fields[i].kind == Field::Kind::kTune) {
+            if (isPicked(_fields[i])) {
                 drawPicked(out, i);
                 continue;
             }
@@ -82,9 +83,10 @@ public:
             if (here)
                 draw::fillRect(out, r.left + 5 + text::width(shown), r.top + 3, 2, 11, ega::kYellow);
         }
-        const bool picked = _fields[_at].kind == Field::Kind::kTune;
+        const bool picked = isPicked(_fields[_at]);
         std::string problem = _problem;
-        if (picked && _rested >= kTicksPerSecond / 3 && problem.empty() && !ctx.music.problem().empty())
+        if (_fields[_at].kind == Field::Kind::kTune && _rested >= kTicksPerSecond / 3 && problem.empty() &&
+            !ctx.music.problem().empty())
             problem = "It can't be played: " + ctx.music.problem() + ".";
         const std::vector<std::string> said =
             text::wrapped(problem.empty() ? _fields[_at].help : problem, kHelpColumns);
@@ -103,8 +105,21 @@ private:
     static constexpr int kHelpColumns = 92;
     static constexpr size_t kHelpRows = 2;
 
+    static bool isPicked(const Field &field) {
+        return field.kind == Field::Kind::kTune || field.kind == Field::Kind::kPicture;
+    }
+
     // Finds what there is to pick from: the folder may have more in it by now.
-    void look(const Context &ctx) { _tunes = filesIn(ctx.pack.folder, tuneEndings(), kSoundsFolder); }
+    void look(const Context &ctx) {
+        constexpr std::string_view kPictures[] = {".png"};
+        _tunes = filesIn(ctx.pack.folder, tuneEndings(), kSoundsFolder);
+        _pictures = filesIn(ctx.pack.folder, kPictures);
+        std::erase(_pictures, kTilesFile);
+    }
+
+    const std::vector<std::string> &files(const Field &field) const {
+        return field.kind == Field::Kind::kTune ? _tunes : _pictures;
+    }
 
     // Whether a file is the one of that name, as the game finds it: the case doesn't matter.
     static auto isNamed(const std::string &name) {
@@ -113,7 +128,7 @@ private:
 
     void type(const char *typed) {
         Field &field = _fields[_at];
-        if (field.kind == Field::Kind::kTune)
+        if (isPicked(field))
             return;
         const bool number = field.kind == Field::Kind::kNumber;
         for (const char *c = typed; *c; ++c)
@@ -121,13 +136,15 @@ private:
                 field.text += *c;
     }
 
-    // Goes on to the next tune, or back: none of its own, silence, then the folder's.
+    // Goes on to the next file, or back: none, for a tune silence, then the folder's.
     void pick(int by) {
         Field &field = _fields[_at];
-        if (field.kind != Field::Kind::kTune)
+        if (!isPicked(field))
             return;
-        std::vector<std::string> choices = {"", kNoMusic};
-        choices.insert(choices.end(), _tunes.begin(), _tunes.end());
+        std::vector<std::string> choices = {""};
+        if (field.kind == Field::Kind::kTune)
+            choices.emplace_back(kNoMusic);
+        choices.insert(choices.end(), files(field).begin(), files(field).end());
         const auto at = std::find_if(choices.begin(), choices.end(), isNamed(field.text));
         // From one that's gone, to the ends of the list.
         const int from = at != choices.end() ? int(at - choices.begin()) : by > 0 ? -1 : 0;
@@ -139,11 +156,12 @@ private:
     void drawPicked(Surface &out, size_t i) const {
         const Field &field = _fields[i];
         const Rect r = box(i);
-        const bool gone = !field.text.empty() && field.text != kNoMusic &&
-                          std::none_of(_tunes.begin(), _tunes.end(), isNamed(field.text));
-        const std::string shown = field.text.empty()       ? field.unset
-                                  : field.text == kNoMusic ? "silence"
-                                                           : field.text + (gone ? " (missing)" : "");
+        const bool silence = field.kind == Field::Kind::kTune && field.text == kNoMusic;
+        const bool gone = !field.text.empty() && !silence &&
+                          std::none_of(files(field).begin(), files(field).end(), isNamed(field.text));
+        const std::string shown = field.text.empty() ? field.unset
+                                  : silence          ? "silence"
+                                                     : field.text + (gone ? " (missing)" : "");
         const uint8_t color = gone ? ega::kLightRed : field.text.empty() ? ega::kGrey : ega::kWhite;
         text::draw(out, r.left + kArrowWidth, r.top + 4, text::fitted(shown, r.width() - 2 * kArrowWidth), color);
         const uint8_t arrows = i == _at ? ega::kYellow : ega::kCyan;
@@ -164,7 +182,7 @@ private:
     void key(Context &ctx, const Event &ev) {
         std::string &text = _fields[_at].text;
         const size_t count = _fields.size();
-        const bool typed = _fields[_at].kind != Field::Kind::kTune;
+        const bool typed = !isPicked(_fields[_at]);
         const bool back = ev.key == key::kUp || (ev.key == key::kTab && (ev.mods & keymod::kShift));
         if (ev.key == key::kEscape) {
             leave(ctx);
@@ -194,7 +212,8 @@ private:
     OpeningKey _opening;
     size_t _at = 0;
     std::vector<std::string> _tunes; // in the game's folder
-    int _rested = 0;                 // ticks since a tune was picked
+    std::vector<std::string> _pictures;
+    int _rested = 0; // ticks since a file was picked
 };
 
 class Question : public Dialog {
@@ -281,7 +300,7 @@ public:
             {"F6", "play it from the cell under the mouse"},
             {"F7", "watch the solution, or see where it goes wrong now"},
             {"F8", "look for a solution: for small levels"},
-            {"F2  F3", "the level's title, hint, size and music; the whole game, its levels and chapters"},
+            {"F2  F3", "the level's title, hint, size, music; the game's levels, chapters, stories"},
             {"PgUp  PgDn", "the level before, the level after"},
             {"Ctrl+S", "save the whole game"},
             {"Esc", "back to the title"},

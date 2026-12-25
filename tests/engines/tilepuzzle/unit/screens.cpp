@@ -1,0 +1,363 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// Single screens and what they do with a game, where getting there in
+// tilepuzzle.engine would take a whole game played through.
+
+#include "audio/mixer.h"
+#include "common/headless_system.h"
+#include "engines/tilepuzzle/audio/music.h"
+#include "engines/tilepuzzle/audio/sounds.h"
+#include "engines/tilepuzzle/editor/dialogs.h"
+#include "engines/tilepuzzle/editor/game_screen.h"
+#include "engines/tilepuzzle/editor/story_editor.h"
+#include "engines/tilepuzzle/formats/game_files.h"
+#include "engines/tilepuzzle/formats/pack.h"
+#include "engines/tilepuzzle/formats/text_file.h"
+#include "engines/tilepuzzle/ui/menus.h"
+#include "engines/tilepuzzle/ui/play_screen.h"
+#include "engines/tilepuzzle/ui/screen.h"
+#include "engines/tilepuzzle/ui/story_screen.h"
+#include "graphics/draw.h"
+#include "tests/engines/tilepuzzle/pictures.h"
+#include "tests/support/test.h"
+
+#include <cstring>
+#include <filesystem>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace fs = std::filesystem;
+using namespace reluva;
+using namespace reluva::tilepuzzle;
+
+namespace {
+
+// A game and its screens, as the engine keeps them.
+class Stage {
+public:
+    explicit Stage(const fs::path &folder)
+        : _sounds(_mixer, folder), _music(_sys, nullptr, folder, {}),
+          ctx{{}, {}, Progress(folder / "saves"), _sounds, _music, _sys, {}, {}, {}, 0}, saved(ctx.pack) {
+        ctx.pack.folder = folder;
+    }
+
+private:
+    HeadlessSystem _sys;
+    Controls _controls{{}};
+    audio::Mixer _mixer{22050};
+    Sounds _sounds;
+    Music _music;
+
+public:
+    Context ctx;
+    Pack saved; // what the game screen takes for the game's files
+    std::string takenOff;
+
+    void open(std::unique_ptr<Screen> screen) {
+        ctx.push(std::move(screen));
+        settle();
+    }
+    void send(const Event &ev) {
+        _screens.back()->event(ctx, ev);
+        settle();
+    }
+    void press(uint32_t key, bool repeat = false) {
+        Event ev;
+        ev.type = EventType::kKeyDown;
+        ev.key = key;
+        ev.repeat = repeat;
+        send(ev);
+    }
+    // A key that's still down, and the letter it types.
+    void hold(uint32_t key, const char *text) {
+        press(key, true);
+        type(text);
+    }
+    void type(const char *text) {
+        Event ev;
+        ev.type = EventType::kTextInput;
+        std::strncpy(ev.text, text, sizeof ev.text - 1);
+        send(ev);
+    }
+    // Holds a key for the game's controls.
+    void play(uint32_t key, int ticks) {
+        Event ev;
+        ev.key = key;
+        for (int i = 0; i <= ticks; ++i) {
+            _controls.beginFrame();
+            ev.type = i == 0 ? EventType::kKeyDown : i == ticks ? EventType::kKeyUp : EventType::kNone;
+            _controls.event(ev);
+            _controls.endFrame(_sys, 1);
+            _screens.back()->update(ctx, _controls, 1);
+            settle();
+        }
+    }
+    void click(int x, int y) {
+        Event ev;
+        ev.type = EventType::kMouseDown;
+        ev.button = MouseButton::kLeft;
+        ev.mouseX = x;
+        ev.mouseY = y;
+        ev.clicks = 1;
+        send(ev);
+    }
+    size_t open() const { return _screens.size(); }
+    std::vector<uint8_t> picture() const {
+        const Screen &screen = *_screens.back();
+        Surface out;
+        out.create(screen.width(), screen.height(), PixelFormat::kCLUT8);
+        screen.draw(ctx, out);
+        return out.pixels;
+    }
+    EditorCalls calls() {
+        return {[](Context &, size_t) {},
+                [](Context &) { return std::string(); },
+                [](const Context &) { return false; },
+                [this]() -> const Pack & { return saved; },
+                [](Context &c) { c.pack.rereadTales(); },
+                [this](const std::string &file) { takenOff += file; }};
+    }
+
+private:
+    void settle() {
+        while (ctx.popped > 0 || !ctx.pushed.empty()) {
+            for (; ctx.popped > 0; --ctx.popped)
+                _screens.pop_back();
+            for (auto &screen : std::exchange(ctx.pushed, {}))
+                _screens.push_back(std::move(screen));
+            if (!_screens.empty())
+                _screens.back()->shown(ctx);
+        }
+    }
+
+    std::vector<std::unique_ptr<Screen>> _screens;
+};
+
+Level smallLevel(const std::string &title) {
+    Level level = test::levelOf({"#####", "#@.X#", "#####"});
+    level.title = title;
+    return level;
+}
+
+// The middle of a row of the list of chapters.
+Point chapterRow(int row) {
+    return {160, 38 + row * 26 + 12};
+}
+
+void testLists(const fs::path &tmp) {
+    Stage stage(tmp);
+    Pack &pack = stage.ctx.pack;
+    for (int i = 0; i < 19; ++i)
+        pack.levels.push_back({std::to_string(i) + ".txt", smallLevel("Level"), {}});
+    pack.chapters = {{"Long", {}, {}, 0}, {"Short", {}, {}, 14}};
+    stage.open(makePickScreen(stage.ctx));
+    // The last of a list that has to be scrolled to it.
+    stage.ctx.last = {"13.txt", false};
+    stage.click(chapterRow(0).x, chapterRow(0).y);
+    CHECK(stage.open() == 2);
+    // From there "Next level" went on into the short chapter: it's seen whole.
+    stage.ctx.last = {"17.txt", false};
+    Stage other(tmp);
+    other.ctx.pack = pack;
+    other.open(makePickScreen(other.ctx));
+    other.ctx.last = stage.ctx.last;
+    other.click(chapterRow(1).x, chapterRow(1).y);
+    Event back;
+    back.type = EventType::kNone;
+    stage.ctx.push(makeStoryScreen({})); // comes and goes, as a level does
+    stage.send(back);
+    CHECK(stage.open() == 2 && stage.picture() == other.picture());
+
+    // Back from a chapter with nothing played there, it's still the one picked.
+    Stage looking(tmp);
+    looking.ctx.pack = pack;
+    looking.open(makePickScreen(looking.ctx));
+    const std::vector<uint8_t> first = looking.picture();
+    Event over;
+    over.type = EventType::kMouseMove;
+    over.mouseX = chapterRow(1).x;
+    over.mouseY = chapterRow(1).y;
+    looking.send(over);
+    const std::vector<uint8_t> second = looking.picture();
+    CHECK(first != second);
+    looking.click(chapterRow(1).x, chapterRow(1).y);
+    looking.ctx.pop();
+    looking.send(back);
+    CHECK(looking.open() == 1 && looking.picture() == second);
+    // And with a level of the first played since, that is.
+    looking.click(chapterRow(1).x, chapterRow(1).y);
+    looking.ctx.last = {"3.txt", false, 1};
+    looking.ctx.pop();
+    looking.send(back);
+    CHECK(looking.picture() == first);
+    // The same one, once others have been.
+    looking.click(chapterRow(1).x, chapterRow(1).y);
+    looking.ctx.last.count = 3;
+    looking.ctx.pop();
+    looking.send(back);
+    CHECK(looking.picture() == first);
+}
+
+// The card of a win that opens a chapter says as well what the one in the way needs.
+void testCard(const fs::path &tmp) {
+    std::vector<std::vector<uint8_t>> cards;
+    for (const int needs : {0, 2}) {
+        Stage stage(tmp / std::to_string(needs));
+        Pack &pack = stage.ctx.pack;
+        for (const char *file : {"a.txt", "b.txt", "c.txt"})
+            pack.levels.push_back({file, smallLevel("Level"), {}});
+        pack.chapters = {
+            {"One", {}, {}, 0}, {"Two", {needs, &Winnings::levels}, {}, 1}, {"Three", {1, &Winnings::levels}, {}, 2}};
+        stage.open(makePlayScreen(stage.ctx, 0));
+        stage.play(key::kReturn, 40);
+        stage.play(key::kRight, 60);
+        CHECK(stage.ctx.last.beaten && stage.ctx.last.count == 1);
+        cards.push_back(stage.picture());
+    }
+    CHECK(cards[0] != cards[1]);
+}
+
+// Once lost, a level can be started again at once, while its card still waits to be answered.
+void testLosing(const fs::path &tmp) {
+    std::vector<std::vector<uint8_t>> pictures;
+    for (const uint32_t way : {key::kRight, key::kLeft}) { // into the water, or against the wall
+        Stage stage(tmp);
+        Level level = test::levelOf({"#####", "#@~X#", "#####"});
+        stage.ctx.pack.levels.push_back({"a.txt", level, {}});
+        stage.open(makePlayScreen(stage.ctx, 0));
+        stage.play(key::kReturn, 40);
+        stage.play(way, 15);
+        pictures.push_back(stage.picture());
+        stage.play('r', 1);
+        pictures.push_back(stage.picture());
+    }
+    CHECK(pictures[0] != pictures[2] && pictures[1] == pictures[3]);
+}
+
+// A page with nothing left on it once its picture can't be shown is passed over.
+void testTelling(const fs::path &tmp) {
+    Stage stage(tmp);
+    Story story;
+    story.pages = {{"gone.png", {}}, {"gone.png", {" "}}, {"", {"Dark."}}};
+    stage.open(makeStoryScreen(story));
+    Stage plain(tmp);
+    Story dark;
+    dark.pages = {{"", {"Dark."}}};
+    plain.open(makeStoryScreen(dark));
+    CHECK(stage.open() == 1 && stage.picture() == plain.picture());
+    story.pages.pop_back();
+    stage.open(makeStoryScreen(story));
+    CHECK(stage.open() == 1);
+}
+
+void testStoryEditor(const fs::path &tmp) {
+    Stage stage(tmp);
+    Tale &ending = stage.ctx.pack.ending;
+    ending = {"dawn.txt", {}, "line 2: unknown name \"voice\""};
+    const auto edit = [&] {
+        stage.open(makeStoryEditor(
+            ending.story, {"The ending", "dawn.txt", {}, [](Pack &p) -> Tale & { return p.ending; }}, stage.calls()));
+    };
+    edit();
+    // Turning a page changes nothing, nor does the key that opened it.
+    const Tale before = ending;
+    Event wheel;
+    wheel.type = EventType::kMouseWheel;
+    wheel.wheelY = 1;
+    stage.send(wheel);
+    stage.press(key::kReturn, true);
+    stage.hold('b', "b");
+    stage.press(key::kLShift);
+    stage.hold('b', "B");
+    CHECK(ending == before);
+    stage.press('l');
+    stage.type("Light");
+    CHECK(ending.ready() && ending.story.pages[0].lines == std::vector<std::string>{"Light"});
+    stage.press(key::kReturn);
+    stage.press(key::kReturn, true);
+    stage.type("ens");
+    CHECK(ending.story.pages[0].lines.size() == 3);
+    // Nor is the one that closed what was over it.
+    const Tale written = ending;
+    stage.press(key::kHome);
+    stage.press(key::kF1 + 1);
+    CHECK(stage.open() == 2);
+    stage.press(key::kReturn);
+    stage.press(key::kReturn, true);
+    CHECK(stage.open() == 1 && ending == written);
+}
+
+void testGameScreen(const fs::path &tmp) {
+    Stage stage(tmp);
+    Pack &pack = stage.ctx.pack;
+    pack.levels = {{"a.txt", smallLevel("One"), {}}, {"b.txt", smallLevel("Two"), {}}};
+    CHECK(!writeTextFile(tmp / "dawn.txt", "tilepuzzle story 1\nvoice: a\n"));
+    pack.ending.file = "dawn.txt";
+    pack.ending.problem = "it isn't there";
+    stage.saved = pack;
+    stage.open(makeGameScreen(1, stage.calls()));
+    // What was put right is seen as soon as the window is gone back to.
+    CHECK(pack.ending.problem == "line 2: unknown name \"voice\"");
+    CHECK(!writeTextFile(tmp / "dawn.txt", "tilepuzzle story 1\ntext: Dawn.\n"));
+    Event focus;
+    focus.type = EventType::kFocusGained;
+    stage.send(focus);
+    CHECK(pack.ending.ready());
+
+    // A chapter is made once its form is accepted, not before.
+    stage.press('c');
+    CHECK(stage.open() == 2);
+    stage.press(key::kEscape);
+    CHECK(stage.open() == 1 && pack.chapters.empty());
+    stage.press('c');
+    stage.hold('c', "c");
+    stage.press(key::kReturn, true);
+    CHECK(stage.open() == 2);
+    stage.press(key::kReturn);
+    CHECK(stage.open() == 1 && pack.chapters.size() == 1 && pack.chapters[0].title == "Chapter 1" &&
+          pack.chapters[0].first == 1);
+
+    // A key that's still held answers no question.
+    stage.press(key::kDown);
+    stage.press(key::kDelete);
+    CHECK(stage.open() == 2);
+    stage.press(key::kReturn, true);
+    CHECK(stage.open() == 2 && pack.levels.size() == 2);
+    stage.press(key::kReturn);
+    CHECK(stage.open() == 1 && pack.levels.size() == 1 && stage.takenOff == "b.txt");
+}
+
+// The case of a file's name matters no more to a form than to the game.
+void testPicking(const fs::path &tmp) {
+    Stage stage(tmp);
+    CHECK(!writeTextFile(tmp / "A.mid", "a") && !writeTextFile(tmp / "B.mid", "b"));
+    std::string kept;
+    const auto picked = [&](const std::string &file, uint32_t key) {
+        stage.open(makeForm("Form", {{"Tune", file, "", Field::Kind::kTune}},
+                            [&kept](Context &, const std::vector<Field> &fields) {
+                                kept = fields[0].text;
+                                return std::string();
+                            }));
+        stage.press(key);
+        stage.press(key::kReturn);
+        return kept;
+    };
+    CHECK(picked("a.MID", key::kRight) == "B.mid" && picked("a.mid", key::kLeft) == kNoMusic);
+    CHECK(picked("gone.mid", key::kRight).empty() && picked("gone.mid", key::kLeft) == "B.mid");
+}
+
+} // namespace
+
+static const reluva::test::Suite kSuite("tilepuzzle.unit.screens",
+                                        {
+                                            {"the lists", [](const auto &tmp) { testLists(tmp); }},
+                                            {"the card", [](const auto &tmp) { testCard(tmp); }},
+                                            {"losing", [](const auto &tmp) { testLosing(tmp); }},
+                                            {"telling a story", [](const auto &tmp) { testTelling(tmp); }},
+                                            {"the story editor", [](const auto &tmp) { testStoryEditor(tmp); }},
+                                            {"the whole game's", [](const auto &tmp) { testGameScreen(tmp); }},
+                                            {"picking a file", [](const auto &tmp) { testPicking(tmp); }},
+                                        });

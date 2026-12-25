@@ -15,6 +15,7 @@ be changed in any text editor.
 | `tiles.png` | The game's [own pictures](tiles.md), if it has any |
 | `icon.png` | Its icon in the launcher, if it has one |
 | `sounds/` | Its [own sounds](sounds.md#sounds), if it has any |
+| `stories/` | The [stories](story.md) told between its levels, where the editor puts new ones |
 | `music/` | Its [tunes](sounds.md#tunes), or wherever else in the folder they're kept |
 
 ## Layout
@@ -27,9 +28,11 @@ tilepuzzle pack 1
 title: The Sunken Temple
 author: The Reluva contributors
 music: music/title.mid
+ending: stories/dawn.txt
 chapter: The Upper Halls
 music: music/halls.mid
 level: levels/01-first-steps.txt
+before: stories/arrival.txt
 level: levels/02-stepping-stones.txt
 music: none
 chapter: The Lower Halls
@@ -44,13 +47,16 @@ level: levels/14-the-lower-halls.txt
 | `author:` | Who made it, on its title screen; may be empty |
 | `level:` | A level's file, from the folder, with `/` between its parts. At least one |
 | `music:` | A [tune](#music): of the level or chapter above it, else the game's |
+| `before:` | A [story](story.md) told before the level above it |
+| `after:` | One told once that level is beaten |
+| `ending:` | The one told once every level is; anywhere in the file |
 | `chapter:` | The title of a [chapter](#chapters): the levels after it are in it, up to the next one |
 | `needs:` | What opens the chapter above it. Before the chapter's levels |
 
-No level may be named twice. No file may be outside the folder, be more than
-five folders deep, nor have a name longer than 250 bytes, its folders' names
-among them. The case of a name's letters doesn't matter, unless the folders on
-the way to it hold more than 2000 files.
+No file may be named twice, as a level or a story, nor be outside the folder,
+be more than five folders deep, nor have a name longer than 250 bytes, its
+folders' names among them. The case of a name's letters doesn't matter, unless
+the folders on the way to it hold more than 2000 files.
 
 ### Music
 
@@ -76,9 +82,10 @@ are played is in [play.md](../systems/play.md#chapters).
 
 - A player's progress goes by a level's file name, so moving a level in the
   list keeps it, and renaming its file loses it.
-- A level taken off the list in the editor keeps its file.
-- Tunes and sounds that are missing or broken don't stop the game
-  ([sounds.md](sounds.md#behaviour)); levels do.
+- A level or a story taken off the list in the editor keeps its file, as it
+  was last saved.
+- Tunes, sounds and stories that are missing or broken don't stop the game
+  ([sounds.md](sounds.md#behaviour), [story.md](story.md#behaviour)); levels do.
 
 ## In Reluva
 
@@ -92,4 +99,4 @@ whole one and says what's wrong with it, chapters that can't be opened among it.
 - **Where the facts come from:** the format is this engine's own.
 - **How it was checked:** `tilepuzzle.unit.formats` writes games and reads
   them back, and reads ones with mistakes; `tilepuzzle.unit.chapters` does so
-  for chapters.
+  for chapters, and `tilepuzzle.unit.stories` for stories.

@@ -59,15 +59,15 @@ private:
 
 /** A line of a form: its name, what's in it, and what it's for. */
 struct Field {
-    /** What it takes: anything typed, digits alone, or a tune picked from the game's folder (Pack::Entry::music). */
-    enum class Kind { kText, kNumber, kTune };
+    /** What it takes: anything typed, digits alone, or a file picked from the game's folder: a tune (Pack::Entry::music)
+     * or a picture. */
+    enum class Kind { kText, kNumber, kTune, kPicture };
     std::string label;
     std::string text;
     std::string help;
     Kind kind = Kind::kText;
-    // For a tune: what having none of its own is called, and what's heard then.
-    std::string unset{};
-    std::string unsetTune{};
+    std::string unset{};     // what having no file is called
+    std::string unsetTune{}; // what's heard then
 };
 /** What a tune's field says of itself. */
 constexpr const char *kTuneHelp =

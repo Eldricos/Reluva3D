@@ -73,6 +73,7 @@ std::vector<GameRow> gameRows(const Pack &pack) {
         if (i < pack.levels.size())
             rows.push_back({Kind::kLevel, i});
     }
+    rows.push_back({Kind::kEnding, 0});
     return rows;
 }
 
@@ -99,6 +100,9 @@ GameRow addChapter(Pack &pack, GameRow here, const std::string &title) {
     } else if (here.kind == Kind::kChapter) {
         at = here.index + 1;
         chapter.first = pack.chapterEnd(here.index);
+    } else if (here.kind == Kind::kEnding) {
+        at = pack.chapters.size();
+        chapter.first = pack.levels.size();
     }
     pack.chapters.insert(pack.chapters.begin() + std::ptrdiff_t(at), std::move(chapter));
     return {Kind::kChapter, at};
@@ -140,6 +144,8 @@ void removeRow(Pack &pack, GameRow row) {
     } else if (row.kind == Kind::kLevel) {
         shiftChapters(pack, nextChapter(pack, row.index), -1);
         pack.levels.erase(pack.levels.begin() + std::ptrdiff_t(row.index));
+    } else if (row.kind == Kind::kEnding) {
+        pack.ending = {};
     }
 }
 
@@ -163,9 +169,17 @@ std::vector<GameProblem> checkChapters(const Pack &pack) {
 
 std::vector<GameProblem> checkGame(const Pack &pack) {
     std::vector<GameProblem> problems;
-    const auto tune = [&](GameRow row, const std::string &file) {
+    const auto tune = [&](GameRow row, const std::string &file, const char *whose = "Its") {
         if (!file.empty() && file != kNoMusic && !isThere(pack.folder, file))
-            problems.push_back({row, "Its music, " + file + ", isn't in the game's folder."});
+            problems.push_back({row, std::string(whose) + " music, " + file + ", isn't in the game's folder."});
+    };
+    const auto story = [&](GameRow row, const Tale &tale) {
+        if (!tale.problem.empty())
+            problems.push_back({row, "The story in " + tale.file + " can't be told: " + tale.problem + "."});
+        tune(row, tale.story.music, "Its story's");
+        for (const StoryPage &page : tale.story.pages)
+            if (!page.picture.empty() && !isThere(pack.folder, page.picture))
+                problems.push_back({row, "Its story's picture, " + page.picture + ", isn't in the game's folder."});
     };
     const std::vector<GameProblem> chapters = checkChapters(pack);
     for (const GameRow &row : gameRows(pack)) {
@@ -173,6 +187,10 @@ std::vector<GameProblem> checkGame(const Pack &pack) {
             tune(row, pack.music);
         } else if (row.kind == Kind::kLevel) {
             tune(row, pack.levels[row.index].music);
+            story(row, pack.levels[row.index].before);
+            story(row, pack.levels[row.index].after);
+        } else if (row.kind == Kind::kEnding) {
+            story(row, pack.ending);
         } else {
             tune(row, pack.chapters[row.index].music);
             std::copy_if(chapters.begin(), chapters.end(), std::back_inserter(problems),
@@ -183,9 +201,12 @@ std::vector<GameProblem> checkGame(const Pack &pack) {
 }
 
 bool isSaved(const Pack &saved, const Pack &pack, GameRow row) {
+    if (row.kind == Kind::kEnding)
+        return pack.ending == saved.ending;
     const Pack::Entry &e = pack.levels[row.index];
-    return std::any_of(saved.levels.begin(), saved.levels.end(),
-                       [&e](const Pack::Entry &s) { return s.file == e.file && s.level == e.level; });
+    return std::any_of(saved.levels.begin(), saved.levels.end(), [&e](const Pack::Entry &s) {
+        return s.file == e.file && s.level == e.level && s.before == e.before && s.after == e.after;
+    });
 }
 
 } // namespace reluva::tilepuzzle

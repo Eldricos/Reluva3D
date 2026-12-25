@@ -14,11 +14,14 @@ reluva_add_engine(tilepuzzle
         editor/game_screen.cpp
         editor/editor_screen.cpp
         editor/level_edit.cpp
+        editor/story_edit.cpp
+        editor/story_editor.cpp
         editor/solution_screen.cpp
         editor/solver_screen.cpp
         formats/game_files.cpp
         formats/level.cpp
         formats/pack.cpp
+        formats/story.cpp
         formats/text_file.cpp
         game/breakage.cpp
         game/check.cpp
@@ -29,13 +32,15 @@ reluva_add_engine(tilepuzzle
         game/tiles.cpp
         game/world.cpp
         render/art.cpp
+        render/story_page.cpp
         render/text.cpp
         render/view.cpp
         ui/controls.cpp
         ui/menus.cpp
         ui/play_screen.cpp
         ui/progress.cpp
-        ui/standing.cpp)
+        ui/standing.cpp
+        ui/story_screen.cpp)
 
 # Its reluva-tool commands (reluva-tool help tilepuzzle lists them).
 reluva_add_engine_tools(tilepuzzle
@@ -53,7 +58,10 @@ reluva_add_engine_tests(tilepuzzle
         ${tests}/unit/editing.cpp
         ${tests}/unit/formats.cpp
         ${tests}/unit/rules.cpp
+        ${tests}/unit/screens.cpp
         ${tests}/unit/solutions.cpp
+        ${tests}/unit/stories.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.audio unit.chapters unit.editing unit.formats unit.rules unit.solutions engine)
+        unit.audio unit.chapters unit.editing unit.formats unit.rules unit.screens unit.solutions
+        unit.stories engine)

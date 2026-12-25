@@ -71,6 +71,12 @@ size_t levelToPlay(const std::vector<ChapterStanding> &chapters, const Pack &pac
     return 0;
 }
 
+bool isFinished(const std::vector<ChapterStanding> &chapters) {
+    return std::all_of(chapters.begin(), chapters.end(), [](const ChapterStanding &chapter) {
+        return size_t(chapter.beaten) == chapter.end - chapter.first;
+    });
+}
+
 size_t levelToShow(const std::vector<ChapterStanding> &chapters, const Context &ctx) {
     const auto played = std::find_if(ctx.pack.levels.begin(), ctx.pack.levels.end(),
                                      [&ctx](const Pack::Entry &e) { return e.file == ctx.last.file; });

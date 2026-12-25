@@ -38,6 +38,8 @@ std::optional<size_t> levelAfter(const std::vector<ChapterStanding> &chapters, s
 /** The first level not beaten yet in an open chapter; the first of all if there's none. */
 size_t levelToPlay(const std::vector<ChapterStanding> &chapters, const Pack &pack, const Progress &progress);
 
+/** Whether every level is beaten, which is when the game's ending is told. */
+bool isFinished(const std::vector<ChapterStanding> &chapters);
 /** The level the lists show at first: the one played last or the one after it, else the one to play. */
 size_t levelToShow(const std::vector<ChapterStanding> &chapters, const Context &ctx);
 

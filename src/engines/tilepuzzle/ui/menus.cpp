@@ -8,15 +8,18 @@
 #include "engines/tilepuzzle/render/text.h"
 #include "engines/tilepuzzle/ui/play_screen.h"
 #include "engines/tilepuzzle/ui/standing.h"
+#include "engines/tilepuzzle/ui/story_screen.h"
 
 #include <algorithm>
 #include <iterator>
+#include <utility>
 #include <vector>
 
 namespace reluva::tilepuzzle {
 
 namespace {
 
+constexpr const char *kEnding = "The ending";
 constexpr int kRowHeight = 13;
 constexpr int kChapterHeight = 27; // two lines, and a tile beside them
 
@@ -112,6 +115,8 @@ public:
     }
 
     void shown(Context &ctx) override {
+        if (std::exchange(_telling, false))
+            return;
         const bool fromLevel = !_chapters.empty();
         _chapters = standing(ctx.pack, ctx.progress);
         size_t level = levelToShow(_chapters, ctx);
@@ -126,7 +131,8 @@ public:
         if (_medals.empty())
             for (const Pack::Entry &e : ctx.pack.levels)
                 _medals.push_back(medalMoves(e.level));
-        _menu.setCount(int(chapter().end - chapter().first));
+        _ending = _chapters.size() == 1 && isFinished(_chapters) && ctx.pack.ending.ready();
+        _menu.setCount(levels() + (_ending ? 1 : 0));
         _menu.pick(int(level - chapter().first));
     }
 
@@ -149,7 +155,14 @@ public:
         const std::string heading = _chapters.size() > 1 ? chapter().title : "Choose a level";
         text::drawCentred(out, out.w / 2, 22, text::fitted(heading, 250), ega::kYellow);
         _menu.drawBar(out);
-        for (int i = _menu.first(); i < _menu.last(); ++i) {
+        if (_ending && _menu.last() > levels()) {
+            const Rect r = _menu.row(levels());
+            const bool picked = _menu.picked() == levels();
+            if (picked)
+                draw::fillRect(out, r.left, r.top, r.width(), r.height(), ega::kBlue);
+            text::draw(out, r.left + 28, r.top + 1, kEnding, picked ? ega::kWhite : ega::kYellow);
+        }
+        for (int i = _menu.first(); i < std::min(_menu.last(), levels()); ++i) {
             const size_t level = chapter().first + size_t(i);
             const Pack::Entry &e = ctx.pack.levels[level];
             const Rect r = _menu.row(i);
@@ -174,10 +187,17 @@ public:
 
 private:
     const ChapterStanding &chapter() const { return _chapters[_chapter]; }
-    void play(Context &ctx) { ctx.push(makePlayScreen(ctx, chapter().first + size_t(_menu.picked()))); }
+    int levels() const { return int(chapter().end - chapter().first); }
+    void play(Context &ctx) {
+        _telling = _menu.picked() == levels();
+        ctx.push(_telling ? makeStoryScreen(ctx.pack.ending.story)
+                          : makePlayScreen(ctx, chapter().first + size_t(_menu.picked())));
+    }
 
     std::vector<ChapterStanding> _chapters;
-    size_t _chapter; // the one whose levels are shown
+    size_t _chapter;       // the one whose levels are shown
+    bool _ending = false;  // it's the last row, in a game with no list of chapters
+    bool _telling = false; // it's over this screen
     Menu _menu{{24, 38, 296, 38 + 11 * kRowHeight}, kRowHeight};
     std::vector<MedalMoves> _medals; // each level's
     int _clock = 0;
@@ -188,8 +208,11 @@ public:
     std::optional<std::string> tune(const Context &ctx) const override { return ctx.pack.titleTune(); }
 
     void shown(Context &ctx) override {
+        if (std::exchange(_telling, false))
+            return;
         _chapters = standing(ctx.pack, ctx.progress);
-        _menu.setCount(int(_chapters.size()));
+        _ending = isFinished(_chapters) && ctx.pack.ending.ready();
+        _menu.setCount(int(_chapters.size()) + (_ending ? 1 : 0));
         // Nothing played since a chapter was opened, that's still the one picked.
         if (_opened != ctx.last)
             _menu.pick(int(chapterOf(_chapters, levelToShow(_chapters, ctx))));
@@ -213,7 +236,16 @@ public:
         drawFrame(ctx.art, out, _clock);
         text::drawCentred(out, out.w / 2, 22, "Choose a chapter", ega::kYellow);
         _menu.drawBar(out);
-        for (int i = _menu.first(); i < _menu.last(); ++i) {
+        const int chapters = int(_chapters.size());
+        if (_ending && _menu.last() > chapters) {
+            const Rect r = _menu.row(chapters);
+            const bool picked = _menu.picked() == chapters;
+            if (picked)
+                draw::fillRect(out, r.left, r.top, r.width(), r.height() - 2, ega::kBlue);
+            text::draw(out, r.left + 26, r.top + 8, kEnding, picked ? ega::kWhite : ega::kYellow);
+            ctx.art.draw(out, Tile::kIdol, r.left + 4, r.top + 4);
+        }
+        for (int i = _menu.first(); i < std::min(_menu.last(), chapters); ++i) {
             const ChapterStanding &c = _chapters[size_t(i)];
             const Rect r = _menu.row(i);
             const bool picked = i == _menu.picked();
@@ -236,7 +268,10 @@ public:
 
 private:
     void open(Context &ctx) {
-        if (_chapters[size_t(_menu.picked())].open) {
+        _telling = _menu.picked() == int(_chapters.size());
+        if (_telling)
+            ctx.push(makeStoryScreen(ctx.pack.ending.story));
+        else if (_chapters[size_t(_menu.picked())].open) {
             _opened = ctx.last;
             ctx.push(std::make_unique<LevelScreen>(size_t(_menu.picked())));
         }
@@ -244,6 +279,8 @@ private:
 
     std::vector<ChapterStanding> _chapters;
     std::optional<Context::Last> _opened; // what had been played when a chapter was
+    bool _ending = false;                 // it's the last row
+    bool _telling = false;                // it's over this screen
     Menu _menu{{24, 38, 296, 38 + 5 * kChapterHeight}, kChapterHeight};
     int _clock = 0;
 };
@@ -295,9 +332,11 @@ private:
     void choose(Context &ctx) {
         if (_menu.picked() == 0)
             ctx.push(makePickScreen(ctx));
-        else if (_menu.picked() == 1)
+        else if (_menu.picked() == 1) {
+            // What's made there is told again, to be seen as a player would.
+            ctx.told.clear();
             ctx.push(makeEditorScreen(ctx));
-        else
+        } else
             ctx.pop();
     }
 

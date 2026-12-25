@@ -51,7 +51,7 @@ public:
         } audioOff{_sys};
         Sounds sounds(mixer, _target.path);
         Music music(_sys, heard && musicVolume > 0 ? &mixer : nullptr, _target.path, instruments());
-        Context ctx{std::move(pack), std::move(art), Progress(_target.savePath), sounds, music, _sys, {}, {}, 0};
+        Context ctx{std::move(pack), std::move(art), Progress(_target.savePath), sounds, music, _sys, {}, {}, {}, 0};
         _sys.setWindowTitle("Reluva - " + ctx.pack.title);
         _screens.push_back(makeTitleScreen());
         _screens.back()->shown(ctx);
@@ -111,15 +111,18 @@ private:
 
     // Takes away and adds the screens asked for, if any.
     bool change(Context &ctx) {
-        if (ctx.popped == 0 && ctx.pushed.empty())
-            return false;
-        for (; ctx.popped > 0; --ctx.popped)
-            _screens.pop_back();
-        for (auto &screen : std::exchange(ctx.pushed, {}))
-            _screens.push_back(std::move(screen));
-        if (!_screens.empty())
-            _screens.back()->shown(ctx);
-        return true;
+        bool changed = false;
+        // One that's shown may ask at once: a level for its story, before it's seen or heard itself.
+        while (ctx.popped > 0 || !ctx.pushed.empty()) {
+            for (; ctx.popped > 0; --ctx.popped)
+                _screens.pop_back();
+            for (auto &screen : std::exchange(ctx.pushed, {}))
+                _screens.push_back(std::move(screen));
+            if (!_screens.empty())
+                _screens.back()->shown(ctx);
+            changed = true;
+        }
+        return changed;
     }
 
     bool mayLeave(const Context &ctx, bool toLauncher) {

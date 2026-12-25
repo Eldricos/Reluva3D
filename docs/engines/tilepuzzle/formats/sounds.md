@@ -13,7 +13,7 @@ without them is silent but for the engine's sounds.
 ### Tunes
 
 A tune is a file anywhere in the game's folder, named by a `music:` line of
-[`game.pack`](pack.md#music).
+[`game.pack`](pack.md#music) or of a [story](story.md).
 
 | Kind | Endings |
 |---|---|

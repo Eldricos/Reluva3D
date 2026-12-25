@@ -4,8 +4,9 @@
 
 ## Overview
 
-What the game does around the [rules](rules.md): picking a level, going back a
-move, medals, and the player's best run, to be watched or raced against.
+What the game does around the [rules](rules.md): picking a level, stories,
+going back a move, medals, and the player's best run, to be watched or raced
+against.
 
 ## How it works
 
@@ -28,6 +29,28 @@ last level into the next one, passing over those that are shut, and the card
 says what the one after this needs, unless it opened another and has to say that
 the progress can't be saved, too. Back in the lists, the level played last
 is picked, or the one after it if it was beaten for the first time.
+
+### Stories
+
+A game can have [stories](../formats/story.md), which are told by themselves
+once:
+
+- **before a level:** as the player comes to it, if it hasn't been beaten yet,
+  once each time the game is started, and again once the editor has been opened;
+- **after a level:** half a second after its first win, before the card that
+  says it's complete;
+- **the ending:** after the first win that leaves no level to be beaten,
+  whichever it is. That level's own story goes first, and the card has no *Next
+  level*.
+
+*Select*, a click or going right turns the page, *Rewind* or going left turns
+it back, and *Menu* leaves the story. For the first half second it takes no
+control, nor does the card after it, so that a key still down from the game
+passes nothing over.
+
+Both of a level's stories can be read again with *Read its story* on the card at
+its start, the one after it once it's beaten; the ending from the last line of
+the list of chapters, or of levels in a game without any.
 
 ### Going back
 
@@ -115,4 +138,4 @@ open isn't kept: `standing` (`ui/standing.h`) works it out from what's been won.
   and the ghost's path; `tilepuzzle.unit.formats` checks what's kept, old
   files and changed levels among it. `tilepuzzle.unit.chapters` checks when a
   chapter opens and where a player goes next. `tilepuzzle.engine` goes back,
-  watches and races with the keys, and opens a chapter.
+  watches and races with the keys, opens a chapter, and is told stories.

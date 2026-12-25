@@ -8,9 +8,11 @@
 #include "engines/tilepuzzle/render/text.h"
 #include "engines/tilepuzzle/render/view.h"
 #include "engines/tilepuzzle/ui/standing.h"
+#include "engines/tilepuzzle/ui/story_screen.h"
 
 #include <algorithm>
 #include <array>
+#include <initializer_list>
 #include <optional>
 #include <utility>
 
@@ -21,14 +23,12 @@ namespace {
 constexpr int kStatusHeight = 24;
 constexpr int kCardLines = 23; // from the card's top to its first line
 constexpr int kCardLineHeight = 13;
-// Long enough to see what happened before a key held down goes on.
-constexpr int kTicksBeforeNext = kTicksPerSecond / 2;
 constexpr int kDoorWidth = 204; // of a line about a chapter
 // A replay goes this much faster while a way is held.
 constexpr int kFastReplay = 4;
 
 // What a card offers.
-enum class Choice { kPlay, kRace, kWatchBest, kGoOn, kRestart, kLeave, kRewind, kNext, kWatchThis };
+enum class Choice { kPlay, kRace, kWatchBest, kReadStory, kGoOn, kRestart, kLeave, kRewind, kNext, kWatchThis };
 const char *choiceText(Choice choice) {
     switch (choice) {
     case Choice::kPlay:
@@ -37,6 +37,8 @@ const char *choiceText(Choice choice) {
         return "Race your best run";
     case Choice::kWatchBest:
         return "Watch your best run";
+    case Choice::kReadStory:
+        return "Read its story";
     case Choice::kGoOn:
         return "Go on";
     case Choice::kRestart:
@@ -80,9 +82,9 @@ const char *deathText(Death death) {
 class PlayScreen : public Screen {
 public:
     // With no index, a test of `level` for the editor.
-    PlayScreen(const Level &level, std::string tune, std::optional<size_t> index, Progress::Best best,
+    PlayScreen(const Level &level, std::string tune, std::optional<size_t> index, Progress::Best best, bool story,
                std::function<void(const std::string &)> won)
-        : _level(level), _tune(std::move(tune)), _index(index), _onWon(std::move(won)),
+        : _level(level), _tune(std::move(tune)), _index(index), _story(story), _onWon(std::move(won)),
           _medals(index ? medalMoves(level) : MedalMoves{}), _best(std::move(best)), _game(level),
           _state(index ? State::kIntro : State::kPlaying) {
         checkBestRun();
@@ -93,8 +95,17 @@ public:
     void shown(Context &ctx) override {
         if (!_index)
             return;
-        ctx.last = {ctx.pack.levels[*_index].file, false, ctx.last.count + 1};
+        if (_telling) {
+            _telling = false;
+            enter(_state == State::kFinished ? State::kWon : _state);
+            _justTold = true;
+            return;
+        }
+        const Pack::Entry &level = ctx.pack.levels[*_index];
+        ctx.last = {level.file, false, ctx.last.count + 1};
         _chapters = standing(ctx.pack, ctx.progress);
+        if (level.before.ready() && _best.ticks < 0 && ctx.told.insert(level.before.file).second)
+            tell(ctx, {&level.before});
     }
 
     void event(Context &ctx, const Event &event) override {
@@ -117,6 +128,14 @@ public:
     void update(Context &ctx, const Controls &controls, int ticks) override {
         _clock += ticks;
         _inState += ticks;
+        if (_state == State::kFinished) {
+            if (_inState >= kTicksBeforeNext && !_telling)
+                tell(ctx, {_ending ? &ctx.pack.ending : nullptr, &ctx.pack.levels[*_index].after});
+            return;
+        }
+        // A key still going down from the story isn't meant for the level.
+        if (_justTold && _inState < kTicksBeforeNext)
+            return;
         if (controls.restart() && _state != State::kIntro)
             return restart();
         if (controls.rewind() && (_state == State::kPlaying || _state == State::kRewound || _state == State::kDied))
@@ -155,12 +174,35 @@ public:
     }
 
 private:
-    enum class State { kIntro, kPlaying, kRewound, kPaused, kDied, kWon, kWatching };
+    enum class State {
+        kIntro,
+        kPlaying,
+        kRewound,
+        kPaused,
+        kDied,
+        kFinished,
+        kWon,
+        kWatching
+    }; // kFinished: to be told
 
-    bool isCard() const { return _state != State::kPlaying && _state != State::kRewound && _state != State::kWatching; }
+    bool isCard() const {
+        return _state != State::kPlaying && _state != State::kRewound && _state != State::kWatching &&
+               _state != State::kFinished;
+    }
 
-    // Whether the game has only just ended.
-    bool tooSoon() const { return (_state == State::kDied || _state == State::kWon) && _inState < kTicksBeforeNext; }
+    // Whether the game has only just ended, or a story.
+    bool tooSoon() const {
+        return (_state == State::kDied || _state == State::kWon || _justTold) && _inState < kTicksBeforeNext;
+    }
+
+    // Tells those of the stories there's something to tell of, the last first.
+    void tell(Context &ctx, std::initializer_list<const Tale *> tales) {
+        for (const Tale *tale : tales)
+            if (tale != nullptr && tale->ready()) {
+                ctx.push(makeStoryScreen(tale->story));
+                _telling = true;
+            }
+    }
 
     Rect cardArea(const Card &card) const {
         const int half = (kCardLines + 7 + int(card.lines.size() + card.choices.size()) * kCardLineHeight) / 2;
@@ -172,6 +214,7 @@ private:
         _state = state;
         _inState = 0;
         _picked = 0;
+        _justTold = false;
     }
 
     void restart() {
@@ -234,6 +277,10 @@ private:
             return startWatching(_best.run);
         case Choice::kWatchThis:
             return startWatching(_game.recording().text());
+        case Choice::kReadStory: {
+            const Pack::Entry &level = ctx.pack.levels[*_index];
+            return tell(ctx, {_best.ticks < 0 ? nullptr : &level.after, &level.before});
+        }
         case Choice::kGoOn:
             return enter(_pausedIn);
         case Choice::kRestart:
@@ -291,6 +338,7 @@ private:
 
     void win(Context &ctx) {
         enter(State::kWon);
+        _ending = false;
         const std::string run = _game.recording().text();
         if (_onWon)
             _onWon(run);
@@ -319,6 +367,14 @@ private:
             _doors.push_back(text::fitted(_chapters[after].title, kDoorWidth) + ":");
             _doors.push_back(_chapters[after].missing);
         }
+        if (_before.ticks >= 0)
+            return;
+        // The first win of the last level left is the end of the game, wherever that level is in it.
+        _ending = isFinished(_chapters) && ctx.pack.ending.ready();
+        if (_ending)
+            _next.reset();
+        if (_ending || ctx.pack.levels[*_index].after.ready())
+            enter(State::kFinished);
     }
 
     void drawStatus(const Context &ctx, Surface &out) const {
@@ -401,6 +457,8 @@ private:
             c.choices = {Choice::kPlay};
             if (!_best.run.empty())
                 c.choices.insert(c.choices.end(), {Choice::kRace, Choice::kWatchBest});
+            if (_story)
+                c.choices.push_back(Choice::kReadStory);
             break;
         case State::kPaused:
             c.heading = "Paused";
@@ -464,6 +522,7 @@ private:
     const Level _level;
     const std::string _tune;
     const std::optional<size_t> _index;
+    const bool _story; // it has one that can be read again
     const std::function<void(const std::string &)> _onWon;
     const MedalMoves _medals;
     Progress::Best _best;
@@ -474,6 +533,9 @@ private:
     Playthrough _game;
     State _state;
     State _pausedIn = State::kPlaying;
+    bool _ending = false;  // the win was the game's last
+    bool _telling = false; // a story is over this screen
+    bool _justTold = false;
     std::optional<Replay> _replay;
     State _watchedIn = State::kIntro;
     std::vector<Mover> _ghost; // where the best run's player is on each tick; empty without a race
@@ -489,12 +551,14 @@ private:
 
 std::unique_ptr<Screen> makePlayScreen(const Context &ctx, size_t index) {
     const Pack::Entry &e = ctx.pack.levels[index];
-    return std::make_unique<PlayScreen>(e.level, ctx.pack.levelTune(index), index, ctx.progress.best(e.file), nullptr);
+    const Progress::Best best = ctx.progress.best(e.file);
+    const bool story = e.before.ready() || (best.ticks >= 0 && e.after.ready());
+    return std::make_unique<PlayScreen>(e.level, ctx.pack.levelTune(index), index, best, story, nullptr);
 }
 
 std::unique_ptr<Screen> makeTestScreen(const Level &level, std::string tune,
                                        std::function<void(const std::string &)> won) {
-    return std::make_unique<PlayScreen>(level, std::move(tune), std::nullopt, Progress::Best{}, std::move(won));
+    return std::make_unique<PlayScreen>(level, std::move(tune), std::nullopt, Progress::Best{}, false, std::move(won));
 }
 
 } // namespace reluva::tilepuzzle

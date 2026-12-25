@@ -131,10 +131,11 @@ public:
 
     bool unsaved(const Context &ctx) const override {
         const auto same = [](const Pack::Entry &a, const Pack::Entry &b) {
-            return a.file == b.file && a.level == b.level && a.music == b.music;
+            return a.file == b.file && a.level == b.level && a.music == b.music && a.before == b.before &&
+                   a.after == b.after;
         };
         return ctx.pack.title != _saved.title || ctx.pack.author != _saved.author || ctx.pack.music != _saved.music ||
-               ctx.pack.chapters != _saved.chapters ||
+               ctx.pack.ending != _saved.ending || ctx.pack.chapters != _saved.chapters ||
                !std::equal(ctx.pack.levels.begin(), ctx.pack.levels.end(), _saved.levels.begin(), _saved.levels.end(),
                            same);
     }
@@ -540,6 +541,10 @@ private:
                                                     },
                                                     [this](const Context &c) { return unsaved(c); },
                                                     [this]() -> const Pack & { return _saved; },
+                                                    [this](Context &c) {
+                                                        c.pack.rereadTales();
+                                                        _saved.rereadTales();
+                                                    },
                                                     [this](const std::string &file) {
                                                         _worked.erase(file);
                                                         if (_file == file)
@@ -599,7 +604,7 @@ private:
     }
 
     bool save(Context &ctx) {
-        // The levels first: a list never names one that isn't there.
+        // The levels and stories first: a list never names one that isn't there.
         for (size_t i = 0; i < ctx.pack.levels.size(); ++i) {
             const Pack::Entry &e = ctx.pack.levels[i];
             const bool same = std::any_of(_saved.levels.begin(), _saved.levels.end(), [&e](const Pack::Entry &s) {
@@ -608,6 +613,17 @@ private:
             if (same)
                 continue;
             if (Error err = ctx.pack.saveLevel(i)) {
+                say("Not saved: " + err.message + ".");
+                return false;
+            }
+        }
+        const std::vector<const Tale *> saved = _saved.tales();
+        for (const Tale *tale : ctx.pack.tales()) {
+            // One that couldn't be read stays as it is: whoever wrote it can still put it right.
+            if (!tale->problem.empty() ||
+                std::any_of(saved.begin(), saved.end(), [tale](const Tale *s) { return *s == *tale; }))
+                continue;
+            if (Error err = ctx.pack.saveTale(*tale)) {
                 say("Not saved: " + err.message + ".");
                 return false;
             }

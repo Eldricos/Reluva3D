@@ -22,8 +22,8 @@ constexpr size_t kMidiEndings = 3;
 constexpr std::uintmax_t kLargestFile = std::uintmax_t(64) << 20;
 constexpr std::uintmax_t kLargestMidi = std::uintmax_t(1) << 20;
 constexpr size_t kMostFrames = size_t(10 * 60) * 48000; // ten minutes at the usual rates
-// The title's and the last levels': going between them doesn't read them again,
-// which takes a long recording some tenths of a second.
+// A title's, a level's and a story's: going between them doesn't read them
+// again, which takes a long recording some tenths of a second.
 constexpr size_t kMostKept = 3;
 
 Error readNotes(const std::vector<uint8_t> &data, Tune &out) {

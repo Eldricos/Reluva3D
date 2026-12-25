@@ -46,16 +46,17 @@ the view. Page Up and Page Down go to the level before and after.
 ### The whole game
 
 F3 lists the game as its [file](../formats/pack.md) has it: its title, its
-chapters and their levels.
+chapters, their levels and its ending.
 
 | Key | What it does |
 |---|---|
-| Enter, or a double click | Go to the level; for the game or a chapter, its title, music and what else it has |
+| Enter, or a double click | Go to the level, or to the ending's story; for the game or a chapter, its title, music and what else it has |
+| B, A | [Write the story](#writing-a-story) before the level, or after it |
 | N | A new level after the one picked; on the game's line, at the end |
-| D | A copy of the level |
+| D | A copy of the level, without its stories |
 | C | A chapter from the level picked on, up to the end of the one it's in |
 | Ctrl+Up, Ctrl+Down | Move a level, over a heading into the next chapter; or a chapter with all its levels. Shift does the same |
-| Del, or Backspace | Take a level off the list, which leaves its file; or a chapter's heading, which leaves its levels |
+| Del, or Backspace | Take a level or the ending off the list, which leaves its files as they were last saved; or a chapter's heading, which leaves its levels |
 | S | Write the engine's sounds into the game's folder, to start [its own](../formats/sounds.md#sounds) |
 | O | Open the game's folder |
 | Ctrl+S | Save |
@@ -63,10 +64,33 @@ chapters and their levels.
 
 A line marked `!` has something wrong with it, which is said when it's picked:
 
-- its music isn't in the game's folder;
+- its music, or its story's music or picture, isn't in the game's folder;
+- its story can't be read. The editor offers to start it afresh, and leaves its
+  file as it is until then. Put right in another program, it's read again as
+  soon as the window is gone back to;
 - a chapter has no levels, so players don't see it;
 - it needs more than can be won in the chapters that can be open before it;
 - it's the first, so what it needs does nothing.
+
+### Writing a story
+
+A [story](../formats/story.md) is typed straight onto its page, which looks as
+it does to a player, twice as large.
+
+| Key | What it does |
+|---|---|
+| Letters, Enter, Backspace, Del | Write |
+| Arrows, Home, End, or a click | Go to another place in the text |
+| Ctrl+N, Ctrl+D | A new page after this one; take this page away |
+| Page Up, Page Down, or the wheel | The page before, the page after |
+| F2 | The page's picture, from the game's folder, and the story's music |
+| F5 | See it told, from this page on |
+| Ctrl+Z, Ctrl+Y | Undo, redo: a word at a time |
+| Ctrl+S | Save the game |
+| Escape | Back to the whole game, which keeps the story |
+
+A story with nothing on any page is taken off the list, so emptying it takes it
+away.
 
 ### Setting a level up
 
@@ -155,13 +179,15 @@ prove a level can be beaten: only its solution does.
 
 ### Saving
 
-Ctrl+S writes every level changed, and the [list](../formats/pack.md), here and
-on F3. Both Escape and closing the window ask first if something isn't saved.
+Ctrl+S writes every level and story changed, and the
+[list](../formats/pack.md), here and on F3. Both Escape and closing the window
+ask first if something isn't saved.
 
 ## In Reluva
 
 `LevelEdit` holds a level with its undo steps, apart from the screen, and
-`src/engines/tilepuzzle/editor/game_list.h` has the changes to the whole game.
+`src/engines/tilepuzzle/editor/game_list.h` has the changes to the whole game,
+and `StoryEdit` those to a story.
 `Solver` (`src/engines/tilepuzzle/game/solver.h`) is a search in steps, a few
 of which run between two pictures; the search is the same as `reluva-tool`'s.
 `Reel` (`src/engines/tilepuzzle/game/playthrough.h`) goes to any place in a
@@ -175,7 +201,7 @@ same checks, and more for making games outside the editor, are in
 | Command | What it does |
 |---|---|
 | `reluva-tool tilepuzzle new <folder> [title]` | Makes a new game with one empty level |
-| `reluva-tool tilepuzzle check <game folder>` | Looks for mistakes in every level, plays its solution, looks for chapters that can't be opened, and reads the game's tunes and sounds |
+| `reluva-tool tilepuzzle check <game folder>` | Looks for mistakes in every level, plays its solution, looks for chapters that can't be opened, and reads the game's stories, pictures, tunes and sounds |
 | `reluva-tool tilepuzzle solve <level file> [most positions] [--write]` | Searches for a solution, and keeps it with `--write`. For small levels: a large one has too many positions |
 | `reluva-tool tilepuzzle render <game folder> <output folder>` | Draws each level as a PNG |
 | `reluva-tool tilepuzzle tiles <out.png>` | Writes the engine's pictures, to start [a game's own](../formats/tiles.md) |
@@ -188,4 +214,7 @@ same checks, and more for making games outside the editor, are in
   level, `tilepuzzle.unit.chapters` those to the game's list, thousands of them,
   `tilepuzzle.unit.solutions` breaks a solution in each of those ways, and
   `tilepuzzle.engine` draws, solves, beats, watches, breaks and saves a level
-  by mouse and keys, and makes a game's chapters.
+  by mouse and keys, makes a game's chapters, and writes stories, whose changes
+  `tilepuzzle.unit.stories` tries by themselves. `tilepuzzle.unit.screens` has
+  the cases that lose work if they go wrong: stories read again, questions a key
+  still held mustn't answer.

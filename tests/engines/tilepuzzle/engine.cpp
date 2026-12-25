@@ -16,12 +16,14 @@
 #include "engines/tilepuzzle/game/solution.h"
 #include "engines/tilepuzzle/ui/progress.h"
 #include "graphics/draw.h"
+#include "image/image.h"
 
 #include "tests/engines/tilepuzzle/pictures.h"
 #include "tests/support/record.h"
 #include "tests/support/test.h"
 
 #include <deque>
+#include <fstream>
 #include <functional>
 
 using namespace reluva;
@@ -210,6 +212,164 @@ void chaptersTest(const MetaEngine &engine, const std::filesystem::path &tmp, te
     (void)engine.create(player, target)->run();
 }
 
+// Stories written in the editor, and told: before a level, after it, and at the end.
+void storiesTest(const MetaEngine &engine, const std::filesystem::path &tmp, test::Record &rec) {
+    GameTarget target;
+    target.path = tmp / "stories";
+    target.savePath = tmp / "stories saves";
+    Pack pack;
+    if (createPack(target.path, "Two Tales") || Pack::load(target.path, pack))
+        return test::fail("the game can't be made");
+    pack.levels[0].level = test::levelOf({"######", "#@..X#", "#....#", "######"});
+    pack.levels[0].level.title = "Small";
+    pack.levels[0].level.medals = {3, 4, 5};
+    image::Image picture;
+    picture.w = 64;
+    picture.h = 40;
+    for (int i = 0; i < picture.w * picture.h; ++i) {
+        const auto shade = uint8_t(i / picture.w * 6);
+        picture.rgba.insert(picture.rgba.end(), {shade, uint8_t(i % picture.w * 4), 0, 255});
+    }
+    const std::vector<uint8_t> png = image::encodePng(picture);
+    std::ofstream(target.path / "gate.png", std::ios::binary)
+        .write(reinterpret_cast<const char *>(png.data()), std::ptrdiff_t(png.size()));
+    if (pack.saveLevel(0))
+        return test::fail("the game can't be saved");
+    {
+        Player player(rec);
+        player.press(key::kDown);
+        player.press(key::kReturn);
+        player.press(key::kF1 + 2);
+        player.press('b');
+        player.look("a new story");
+        player.type("The gate falls shut behind you, and the torches go out one after the other.");
+        player.press(key::kReturn);
+        player.press(key::kReturn);
+        player.type("Who built this?");
+        player.press(key::kF1 + 1);
+        player.press(key::kRight);
+        player.look("a story's picture");
+        player.press(key::kReturn);
+        player.press('n', 40, keymod::kCtrl);
+        for (int i = 0; i < 16; ++i) {
+            player.type(std::to_string(i + 1));
+            player.press(key::kReturn);
+        }
+        player.press(key::kBackspace);
+        player.look("a page of two screens");
+        player.press(key::kPageUp);
+        player.click(200, 300);
+        player.look("a story written");
+        player.press(key::kF1 + 4, 600);
+        player.look("a story seen from the editor");
+        player.press(key::kEscape);
+        player.press(key::kEscape);
+        player.press('a');
+        player.type("Daylight!");
+        player.press(key::kEscape);
+        player.press(key::kDown);
+        player.press(key::kReturn);
+        player.type("The end.");
+        player.press('s', 40, keymod::kCtrl);
+        player.press(key::kEscape);
+        player.look("the game with stories");
+        player.press(key::kEscape);
+        player.press(key::kEscape);
+        (void)engine.create(player, target)->run();
+        std::string all;
+        for (const char *file :
+             {kPackFile, "stories/level-01-before.txt", "stories/level-01-after.txt", "stories/ending.txt"}) {
+            std::string text;
+            all += readTextFile(target.path / file, text) ? std::string("no ") + file : text;
+        }
+        rec.add("stories.files", test::Hash().text(all).hex());
+    }
+    {
+        Player player(rec);
+        player.press(key::kReturn);
+        player.press(key::kReturn, 600);
+        player.look("told before");
+        player.press(key::kReturn);
+        player.look("its second page");
+        player.press(key::kRight);
+        player.look("the rest of it");
+        player.press(key::kLeft);
+        player.press(key::kRight);
+        player.press(key::kRight, 600);
+        player.look("then the level");
+        player.press(key::kReturn);
+        player.press(key::kRight, 2000);
+        player.look("told after");
+        player.press(key::kReturn, 600);
+        player.press(key::kReturn, 600);
+        player.look("won and told");
+        player.press(key::kReturn);
+        player.look("levels and the ending");
+        player.press(key::kDown);
+        player.press(key::kReturn, 600);
+        player.look("the ending again");
+        player.press(key::kEscape);
+        player.press(key::kUp);
+        player.press(key::kReturn, 600);
+        player.look("a level with a story");
+        (void)engine.create(player, target)->run();
+    }
+}
+
+// Levels added and taken off in the editor's list: one that was never saved gives its file's name back.
+void levelsTest(const MetaEngine &engine, const std::filesystem::path &tmp, test::Record &rec) {
+    GameTarget target;
+    target.path = tmp / "levels";
+    target.savePath = tmp / "levels saves";
+    if (createPack(target.path, "Many"))
+        return test::fail("the game can't be made");
+    Player player(rec);
+    player.press(key::kDown);
+    player.press(key::kReturn);
+    player.press(key::kF1 + 2);
+    player.press('n');
+    player.press(key::kReturn);
+    player.click(cell(3, 6).x, cell(3, 6).y); // a wall in it
+    player.press(key::kF1 + 2);
+    player.press(key::kDelete);
+    player.look("taken off unsaved?");
+    player.press(key::kReturn);
+    player.press('n');
+    player.press(key::kReturn);
+    player.press('s', 40, keymod::kCtrl);
+    player.look("another in its place");
+    // The tune is taken back with the rest of F2's.
+    player.press(key::kF1 + 1);
+    player.press(key::kUp);
+    player.press(key::kRight);
+    player.press(key::kReturn);
+    player.press('z', 40, keymod::kCtrl);
+    // Nor has one that's as empty the tune of the one before it.
+    player.press(key::kF1 + 2);
+    player.press('n');
+    player.press(key::kReturn);
+    player.press(key::kF1 + 1);
+    player.press(key::kUp);
+    player.press(key::kRight);
+    player.press(key::kReturn);
+    player.press(key::kF1 + 2);
+    player.press(key::kDelete);
+    player.press(key::kReturn);
+    player.press('n');
+    player.press(key::kReturn);
+    player.click(cell(3, 6).x, cell(3, 6).y);
+    player.press('s', 40, keymod::kCtrl);
+    (void)engine.create(player, target)->run();
+    rec.add("levels.questions", player.questions);
+    Pack pack;
+    if (Error err = Pack::load(target.path, pack))
+        return test::fail(err.message);
+    rec.add("levels.second",
+            pack.levels.size() == 3 && pack.levels[1].level == startingLevel() ? "new" : "the old one");
+    rec.add("levels.third",
+            pack.levels.back().music.empty() && pack.levels.back().level != startingLevel() ? "new" : "the old one");
+}
+
 void engineTest(const std::filesystem::path &tmp) {
     test::Record rec;
     const MetaEngine *engine = findEngine("tilepuzzle");
@@ -392,6 +552,8 @@ void engineTest(const std::filesystem::path &tmp) {
         rec.add("unsaved.file", !Pack::load(target.path, after) && after.levels[0].level == level ? "kept" : "changed");
     }
     chaptersTest(*engine, tmp, rec);
+    storiesTest(*engine, tmp, rec);
+    levelsTest(*engine, tmp, rec);
     rec.check(RELUVA_SOURCE_DIR "/tests/engines/tilepuzzle/data/engine-record.txt", "tilepuzzle.engine",
               "tests/engines/tilepuzzle/engine.cpp");
 }

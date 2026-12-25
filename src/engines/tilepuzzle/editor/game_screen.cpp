@@ -5,9 +5,12 @@
 
 #include "engines/tilepuzzle/editor/dialogs.h"
 #include "engines/tilepuzzle/editor/game_list.h"
+#include "engines/tilepuzzle/editor/story_editor.h"
 #include "engines/tilepuzzle/render/text.h"
 
 #include <algorithm>
+#include <functional>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -23,8 +26,9 @@ constexpr int kTop = 88;
 constexpr Rect kList{40, kTop, kEditorWidth - 40, kTop + int(kRows) * kRowHeight};
 // Where the columns start, from the list's left.
 constexpr int kTitleAt = 36;
-constexpr int kSizeAt = 300;
-constexpr int kFileAt = 362;
+constexpr int kSizeAt = 262;
+constexpr int kFileAt = 324;
+constexpr int kStoryAt = 484;
 constexpr int kMusicAt = 526;
 
 class GameScreen : public Dialog {
@@ -36,6 +40,7 @@ public:
             _file = ctx.pack.levels[_level].file;
             _row = {Kind::kLevel, _level};
         }
+        _calls.reread(ctx);
         look(ctx);
     }
 
@@ -53,6 +58,7 @@ public:
         } else if (ev.type == EventType::kKeyDown) {
             key(ctx, ev);
         } else if (ev.type == EventType::kFocusGained) {
+            _calls.reread(ctx);
             look(ctx);
         }
     }
@@ -61,8 +67,9 @@ public:
         draw::fill(out, ega::kBlack);
         text::panel(out, {24, 24, out.w - 24, out.h - 24}, ega::kBlue, ega::kLightCyan);
         text::draw(out, 44, 40, std::string("The game") + (_calls.unsaved(ctx) ? " *" : ""), ega::kYellow, 2);
-        for (const auto &[at, name] : {std::pair(kTitleAt, "Title"), std::pair(kSizeAt, "Size"),
-                                       std::pair(kFileAt, "File"), std::pair(kMusicAt, "Music")})
+        for (const auto &[at, name] :
+             {std::pair(kTitleAt, "Title"), std::pair(kSizeAt, "Size"), std::pair(kFileAt, "File"),
+              std::pair(kStoryAt, "Story"), std::pair(kMusicAt, "Music")})
             text::draw(out, kList.left + at, kTop - 14, name, ega::kLightCyan);
         const size_t end = std::min(_rows.size(), size_t(_first) + kRows);
         for (size_t i = size_t(_first); i < end; ++i)
@@ -94,7 +101,13 @@ private:
             draw::fillRect(out, left, top, kList.width(), kRowHeight - 1, ega::kCyan);
         const uint8_t dim = picked ? ega::kWhite : ega::kGrey;
         const std::string *music = &ctx.pack.music;
-        if (row.kind == Kind::kGame) {
+        if (row.kind == Kind::kEnding) {
+            const Tale &ending = ctx.pack.ending;
+            music = &ending.story.music;
+            text::draw(out, left + 6, top + 3, "The ending", ega::kYellow);
+            text::draw(out, left + (ending.file.empty() ? kSizeAt : kFileAt), top + 3,
+                       ending.file.empty() ? "none yet" : text::fitted(ending.file, kStoryAt - kFileAt - 8), dim);
+        } else if (row.kind == Kind::kGame) {
             text::draw(out, left + 6, top + 3, text::fitted(ctx.pack.title, kSizeAt - 16), ega::kYellow);
             const std::string author = ctx.pack.author.empty() ? "" : "by " + ctx.pack.author;
             text::draw(out, left + kSizeAt, top + 3, text::fitted(author, kMusicAt - kSizeAt - 10), dim);
@@ -113,7 +126,14 @@ private:
             text::draw(out, left + kTitleAt, top + 3, text::fitted(e.level.title, kSizeAt - kTitleAt - 10),
                        ega::kWhite);
             text::draw(out, left + kSizeAt, top + 3, size, dim);
-            text::draw(out, left + kFileAt, top + 3, text::fitted(e.file, kMusicAt - kFileAt - 10), dim);
+            text::draw(out, left + kFileAt, top + 3, text::fitted(e.file, kStoryAt - kFileAt - 8), dim);
+            for (const auto &[tale, letter, at] :
+                 {std::tuple(&e.before, "B", kStoryAt + 3), std::tuple(&e.after, "A", kStoryAt + 15)})
+                if (!tale->file.empty())
+                    text::draw(out, left + at, top + 3, letter,
+                               !tale->problem.empty() ? ega::kLightRed
+                               : picked               ? ega::kWhite
+                                                      : ega::kLightCyan);
         }
         if (!music->empty())
             draw::fillRect(out, left + kMusicAt + 11, top + 4, 7, 7, picked ? ega::kWhite : ega::kLightCyan);
@@ -146,7 +166,7 @@ private:
         text::draw(out, 44, out.h - 78, text::fitted(line, out.w - 88 - text::width(more)) + more, color);
         constexpr const char *kKeys[] = {
             "Enter: edit   N: new level   D: duplicate   C: chapter from here   Del: take off the list",
-            "Ctrl+Up, Down: move a level, or a chapter with its levels   Ctrl+S: save   Esc: back",
+            "B, A: its story before, after   Ctrl+Up, Down: move it   Ctrl+S: save   Esc: back",
             "S: write the engine's sounds into the game's folder, to change them   O: open the folder"};
         int y = out.h - 64;
         for (const char *keys : kKeys) {
@@ -185,7 +205,7 @@ private:
         case key::kKpEnter:
             return edit(ctx);
         case 'n':
-            _row = addLevel(ctx.pack, _row, {ctx.pack.freeFileName(), startingLevel(), {}});
+            _row = addLevel(ctx.pack, _row, {ctx.pack.freeFileName(), startingLevel(), {}, {}, {}});
             break;
         case 'd':
             duplicate(ctx);
@@ -195,6 +215,13 @@ private:
         case key::kDelete:
         case key::kBackspace:
             return remove(ctx);
+        case 'b':
+        case 'a':
+            if (_row.kind != Kind::kLevel)
+                _message = "A story goes before or after a level: pick one.";
+            else
+                openStory(ctx, ev.key == 'a');
+            return;
         case 's':
             writeSounds(ctx);
             break;
@@ -215,8 +242,40 @@ private:
             ctx.push(
                 chapterForm(ctx, ctx.pack.chapters[_row.index],
                             [index = _row.index](Context &c) -> Pack::Chapter & { return c.pack.chapters[index]; }));
+        else if (_row.kind == Kind::kEnding)
+            openStory(ctx, true);
         else
             leave(ctx, _row.index);
+    }
+
+    // Opens a level's story before or after it, or the ending; asks first if its file can't be read.
+    void openStory(Context &ctx, bool after) {
+        const Pack &pack = ctx.pack;
+        StoryPlace place;
+        std::string name = "ending";
+        if (_row.kind == Kind::kEnding) {
+            place = {"The ending", {}, pack.titleTune(), [](Pack &p) -> Tale & { return p.ending; }};
+        } else {
+            const size_t level = _row.index;
+            const Pack::Entry &e = pack.levels[level];
+            place = {
+                (after ? "After " : "Before ") + std::to_string(level + 1) + ", " + e.level.title,
+                {},
+                pack.levelTune(level),
+                [level, after](Pack &p) -> Tale & { return after ? p.levels[level].after : p.levels[level].before; }};
+            name = e.file.substr(e.file.rfind('/') + 1); // from the start without one, as npos + 1 is 0
+            name = name.substr(0, name.rfind('.')) + (after ? "-after" : "-before");
+        }
+        const Tale &tale = place.tale(ctx.pack);
+        place.file = tale.file.empty() ? pack.freeStoryName(name) : tale.file;
+        if (tale.problem.empty())
+            return ctx.push(makeStoryEditor(tale.story, std::move(place), _calls));
+        ctx.push(makeQuestion("The story in " + tale.file + " can't be told: " + tale.problem +
+                                  ". Start it afresh? Saving then writes over what's there.",
+                              {"Start Afresh", "Leave It"}, [this, place](Context &c, size_t answer) {
+                                  if (answer == 0)
+                                      c.push(makeStoryEditor({}, place, _calls));
+                              }));
     }
 
     void leave(Context &ctx, size_t level) const {
@@ -237,6 +296,7 @@ private:
             return;
         Pack::Entry copy = ctx.pack.levels[_row.index];
         copy.file = ctx.pack.freeFileName();
+        copy.before = copy.after = {}; // they'd be in the same files
         copy.level.title += " (copy)";
         _row = addLevel(ctx.pack, _row, std::move(copy));
     }
@@ -246,12 +306,20 @@ private:
             takeOff(ctx);
         } else if (_row.kind == Kind::kLevel && ctx.pack.levels.size() == 1) {
             _message = "It's the only level: a game has at least one.";
-        } else if (_row.kind == Kind::kLevel) {
-            const std::string title = text::fitted(ctx.pack.levels[_row.index].level.title, 200);
-            const char *left = isSaved(_calls.saved(), ctx.pack, _row)
-                                   ? "Its file stays."
-                                   : "Not all of it is saved, and what isn't will be lost.";
-            ctx.push(makeQuestion("Take \"" + title + "\" off the list? " + left, {"Take It Off", "Keep It"},
+        } else if (_row.kind == Kind::kLevel || (_row.kind == Kind::kEnding && !ctx.pack.ending.file.empty())) {
+            std::string what = "the ending";
+            bool stories = false;
+            if (_row.kind == Kind::kLevel) {
+                const Pack::Entry &e = ctx.pack.levels[_row.index];
+                what = '"' + text::fitted(e.level.title, 200) + '"';
+                stories = !e.before.file.empty() || !e.after.file.empty();
+                what += stories ? " and its stories" : "";
+            }
+            const char *left = !isSaved(_calls.saved(), ctx.pack, _row)
+                                   ? "Not all of it is saved, and what isn't will be lost."
+                               : stories ? "Their files stay."
+                                         : "Its file stays.";
+            ctx.push(makeQuestion("Take " + what + " off the list? " + left, {"Take It Off", "Keep It"},
                                   [this](Context &c, size_t answer) {
                                       if (answer == 0)
                                           takeOff(c);

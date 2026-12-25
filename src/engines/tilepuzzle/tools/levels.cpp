@@ -14,6 +14,7 @@
 #include "engines/tilepuzzle/game/solution.h"
 #include "engines/tilepuzzle/game/solver.h"
 #include "engines/tilepuzzle/render/art.h"
+#include "engines/tilepuzzle/render/story_page.h"
 #include "engines/tilepuzzle/render/view.h"
 #include "engines/tilepuzzle/ui/progress.h"
 
@@ -78,12 +79,31 @@ std::vector<std::string> sideProblems(const Pack &pack) {
         tunes.insert(pack.chapterTune(c));
     for (size_t i = 0; i < pack.levels.size(); ++i)
         tunes.insert(pack.levelTune(i));
+    std::set<std::string> pictures;
+    for (const Tale *tale : pack.tales()) {
+        if (!tale->problem.empty())
+            problems.push_back(tale->file + ": " + tale->problem);
+        else if (tale->story.empty())
+            problems.push_back(tale->file + ": there's nothing in it, so it isn't told");
+        if (tale->story.music != kNoMusic)
+            tunes.insert(tale->story.music);
+        for (const StoryPage &page : tale->story.pages)
+            pictures.insert(page.picture);
+    }
     tunes.erase("");
+    pictures.erase("");
     for (const std::string &file : tunes) {
         Tune tune;
         if (!isThere(pack.folder, file))
             problems.push_back(file + ": it isn't there");
         else if (Error err = loadTune(pathOf(pack.folder, file), tune))
+            problems.push_back(file + ": " + err.message);
+    }
+    for (const std::string &file : pictures) {
+        Surface picture;
+        if (!isThere(pack.folder, file))
+            problems.push_back(file + ": it isn't there");
+        else if (Error err = loadPicture(pathOf(pack.folder, file), picture))
             problems.push_back(file + ": " + err.message);
     }
     for (std::string &problem : Sounds::problems(pack.folder))
