@@ -474,6 +474,34 @@ void testCopyPaste(const std::filesystem::path &) {
     CHECK(facesRight(room));
 }
 
+// A terminal and a message wall pasted into a map without their text show it, added after the map's own.
+void testPasteMessageTag(const std::filesystem::path &) {
+    Kit k;
+    std::string error;
+    Level level;
+    const int room = edit::drawRectangle(level, {0, 0}, {256, 256}, k.style(), error);
+    level.info.messages = {"one", "two"};
+    level.things.push_back({"terminal", {128, 128}, 0, thingflag::kAllSkills, 2});
+    level.walls[0].special = *specialNamed("message");
+    level.walls[0].tag = 2;
+    level.rebuild();
+    const Level copy = edit::copySectors(level, {room}, k.things, k.textures.find("SUPPORT"));
+    CHECK(copy.info.messages == std::vector<std::string>({"two"}));
+    for (size_t held = 0; held <= 5; ++held) {
+        Level other;
+        for (size_t m = 0; m < held; ++m)
+            other.info.messages.push_back("m" + std::to_string(m));
+        CHECK(edit::pasteSectors(other, copy, {1000, 1000}, k.things, error).size() == 1);
+        CHECK(other.info.messages.size() == held + 1 && other.info.messages.back() == "two");
+        CHECK(other.things.size() == 1 && other.things[0].tag == int(held) + 1);
+        int shown = 0;
+        for (const Wall &w : other.walls)
+            if (w.special == *specialNamed("message"))
+                shown = w.tag;
+        CHECK(shown == int(held) + 1);
+    }
+}
+
 // A prefab is a map file in the project's prefabs folder, read back as saved; one damaged, missing, or with
 // nothing to insert is refused, naming the file and what's wrong.
 void testPrefabs(const std::filesystem::path &tmp) {
@@ -1278,6 +1306,7 @@ static const reluva::test::Suite
                {"many walls", [](const std::filesystem::path &tmp) { testManyWalls(tmp); }},
                {"joining", [](const std::filesystem::path &tmp) { testJoining(tmp); }},
                {"copy and paste", [](const std::filesystem::path &tmp) { testCopyPaste(tmp); }},
+               {"paste message tag", [](const std::filesystem::path &tmp) { testPasteMessageTag(tmp); }},
                {"prefabs", [](const std::filesystem::path &tmp) { testPrefabs(tmp); }},
                {"remove message", [](const std::filesystem::path &tmp) { testRemoveMessage(tmp); }},
                {"new things", [](const std::filesystem::path &tmp) { testNewThings(tmp); }},

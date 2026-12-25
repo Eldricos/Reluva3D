@@ -749,10 +749,10 @@ std::vector<int> pasteSectors(Level &level, const Level &piece, Vec2 offset, con
     std::vector<int> messageTo;
     for (const std::string &m : moved.info.messages) {
         const auto same = std::find(work.info.messages.begin(), work.info.messages.end(), m);
+        // Numbered before it's added: adding can move the messages, leaving `same` pointing at nothing.
+        messageTo.push_back(int(same - work.info.messages.begin()) + 1);
         if (same == work.info.messages.end())
             work.info.messages.push_back(m);
-        messageTo.push_back(same == work.info.messages.end() ? int(work.info.messages.size())
-                                                             : int(same - work.info.messages.begin()) + 1);
     }
     const auto retag = [](int tag, const std::map<int, int> &to) {
         const auto it = to.find(tag);
