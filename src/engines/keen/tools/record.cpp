@@ -10,7 +10,7 @@
 #include "engines/keen/tools/keys.h"
 #include "engines/keen/vorticons/common_keys.h"
 #include "engines/keen/vorticons/data.h"
-#include "engines/keen/vorticons/episode1.h"
+#include "engines/keen/vorticons/episode.h"
 #include "engines/keen/vorticons/game.h"
 #include "engines/keen/vorticons/overworld.h"
 #include "engines/keen/vorticons/world.h"
@@ -22,6 +22,7 @@
 #include <fstream>
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <set>
 #include <sstream>
@@ -35,121 +36,74 @@ using namespace reluva;
 using namespace reluva::keen::vorticons;
 using reluva::keen::keyNamed;
 
-// Where episode 1's program has what an object does, which is what a record
-// of it says.
-int addressOf(Action action) {
-    switch (action) {
-    case Action::kNothing:
-        return 0x3360;
-    case Action::kWalk:
-        return 0x3867;
-    case Action::kCrouch:
-        return 0x3b8b;
-    case Action::kAir:
-        return 0x3c99;
-    case Action::kShoot:
-        return 0x3e12;
-    case Action::kPogoAir:
-        return 0x3ec8;
-    case Action::kPogoGround:
-        return 0x4054;
-    case Action::kFrozen:
-        return 0x26fe;
-    case Action::kLeave:
-        return 0x40ef;
-    case Action::kDie:
-        return 0x41f8;
-    case Action::kFly:
-        return 0x4808;
-    case Action::kBurst:
-        return 0x47e8;
-    case Action::kFall:
-        return 0x489d;
-    case Action::kLie:
-        return 0x488e;
-    case Action::kYorpWalk:
-        return 0x194f;
-    case Action::kYorpLook:
-        return 0x19d3;
-    case Action::kYorpStunned:
-        return 0x1a2c;
-    case Action::kGargWalk:
-        return 0x1aa8;
-    case Action::kGargLook:
-        return 0x1b51;
-    case Action::kVorticonWalk:
-        return 0x1c0e;
-    case Action::kVorticonJump:
-        return 0x1cc8;
-    case Action::kVorticonLook:
-        return 0x1d15;
-    case Action::kButlerWalk:
-        return 0x1dc7;
-    case Action::kButlerTurn:
-        return 0x1e5e;
-    case Action::kTankLand:
-        return 0x1f75;
-    case Action::kTankWalk:
-        return 0x1ea9;
-    case Action::kTankTurn:
-        return 0x1f8f;
-    case Action::kTankShoot:
-        return 0x1fc1;
-    case Action::kIceFly:
-        return 0x2192;
-    case Action::kIceBitFly:
-        return 0x2151;
-    case Action::kVanish:
-        return 0x290e;
-    }
-    return 0;
-}
+// Where each episode's program has what an object or a thing does, which is
+// what a record of it says; 0 where it isn't in that one.
+template<typename Does>
+struct Address {
+    Does does;
+    std::array<int, 3> at;
+};
+constexpr std::array kActions = std::to_array<Address<Action>>({
+    {Action::kNothing, {0x3360, 0x61a2, 0x6a00}},
+    {Action::kWalk, {0x3867, 0x66a9, 0x6f07}},
+    {Action::kCrouch, {0x3b8b, 0x69cd, 0x7230}},
+    {Action::kAir, {0x3c99, 0x6adb, 0x7344}},
+    {Action::kShoot, {0x3e12, 0x6c54, 0x74ba}},
+    {Action::kPogoAir, {0x3ec8, 0x6d0a, 0x756e}},
+    {Action::kPogoGround, {0x4054, 0x6e96, 0x76f9}},
+    {Action::kFrozen, {0x26fe, 0x4a29, 0x5553}},
+    {Action::kLeave, {0x40ef, 0x6f31, 0x7795}},
+    {Action::kDie, {0x41f8, 0x703a, 0x789e}},
+    {Action::kFly, {0x4808, 0x7567, 0x7e29}},
+    {Action::kBurst, {0x47e8, 0x7547, 0x7e05}},
+    {Action::kFall, {0x489d, 0x75fc, 0x7ec0}},
+    {Action::kLie, {0x488e, 0x75ed, 0x7eb1}},
+    {Action::kVorticonWalk, {0x1c0e, 0x3e19, 0x414a}},
+    {Action::kVorticonJump, {0x1cc8, 0x3ee6, 0x4227}},
+    {Action::kVorticonLook, {0x1d15, 0x3f33, 0x4275}},
+    {Action::kVanish, {0x290e, 0x5750, 0x5f98}},
+    {Action::kYorpWalk, {0x194f, 0, 0}},
+    {Action::kYorpLook, {0x19d3, 0, 0}},
+    {Action::kYorpStunned, {0x1a2c, 0, 0}},
+    {Action::kGargWalk, {0x1aa8, 0, 0}},
+    {Action::kGargLook, {0x1b51, 0, 0}},
+    {Action::kButlerWalk, {0x1dc7, 0, 0}},
+    {Action::kButlerTurn, {0x1e5e, 0, 0}},
+    {Action::kTankLand, {0x1f75, 0, 0}},
+    {Action::kTankWalk, {0x1ea9, 0, 0}},
+    {Action::kTankTurn, {0x1f8f, 0, 0}},
+    {Action::kTankShoot, {0x1fc1, 0, 0}},
+    {Action::kIceFly, {0x2192, 0, 0}},
+    {Action::kIceBitFly, {0x2151, 0, 0}},
+});
+constexpr std::array kContacts = std::to_array<Address<Contact>>({
+    {Contact::kNothing, {0x3360, 0x61a2, 0x6a00}},
+    {Contact::kKeen, {0x45c4, 0x73ba, 0x7c53}},
+    {Contact::kShot, {0x4849, 0x75a8, 0x7e6b}},
+    {Contact::kEnemyShot, {0x4a00, 0x775f, 0}},
+    {Contact::kVorticon, {0x1d6e, 0x3f8c, 0x42d0}},
+    {Contact::kYorp, {0x1a68, 0, 0}},
+    {Contact::kGarg, {0x1bce, 0, 0}},
+    {Contact::kButler, {0x1e94, 0, 0}},
+    {Contact::kTank, {0x2045, 0, 0}},
+    {Contact::kChain, {0x22bb, 0, 0}},
+    {Contact::kIce, {0x22a6, 0, 0}},
+});
+constexpr std::array kThingActions = std::to_array<Address<ThingAction>>({
+    {ThingAction::kNothing, {0x3360, 0x61a2, 0x6a00}},
+    {ThingAction::kOpen, {0x273d, 0x557f, 0x5da9}},
+    {ThingAction::kExtend, {0x4a8b, 0x77ef, 0x8090}},
+    {ThingAction::kWithdraw, {0x4afa, 0x785e, 0x8101}},
+    {ThingAction::kFlash, {0x4a45, 0x77a9, 0x8048}},
+    {ThingAction::kThrow, {0x204a, 0, 0}},
+    {ThingAction::kDrop, {0x2369, 0, 0}},
+});
 
-int addressOf(Contact contact) {
-    switch (contact) {
-    case Contact::kNothing:
-        return 0x3360;
-    case Contact::kKeen:
-        return 0x45c4;
-    case Contact::kShot:
-        return 0x4849;
-    case Contact::kTankShot:
-        return 0x4a00;
-    case Contact::kYorp:
-        return 0x1a68;
-    case Contact::kGarg:
-        return 0x1bce;
-    case Contact::kVorticon:
-        return 0x1d6e;
-    case Contact::kButler:
-        return 0x1e94;
-    case Contact::kTank:
-        return 0x2045;
-    case Contact::kChain:
-        return 0x22bb;
-    case Contact::kIce:
-        return 0x22a6;
-    }
-    return 0;
-}
-
-int addressOf(ThingAction action) {
-    switch (action) {
-    case ThingAction::kNothing:
-        return 0x3360;
-    case ThingAction::kOpen:
-        return 0x273d;
-    case ThingAction::kExtend:
-        return 0x4a8b;
-    case ThingAction::kWithdraw:
-        return 0x4afa;
-    case ThingAction::kThrow:
-        return 0x204a;
-    case ThingAction::kDrop:
-        return 0x2369;
-    case ThingAction::kFlash:
-        return 0x4a45;
-    }
+template<typename Table, typename Does>
+int addressOf(const Table &table, Does does, int episode) {
+    for (const auto &one : table)
+        if (one.does == does)
+            return one.at[size_t(episode - 1)];
     return 0;
 }
 
@@ -358,10 +312,10 @@ private:
         const auto &objects = world.objects();
         // Until his first step Keen's box is the one from the map.
         for (size_t i = played() ? 0 : 1; i < objects.size(); ++i)
-            put("object " + std::to_string(i), describe(objects[i]));
+            put("object " + std::to_string(i), describe(world, objects[i]));
         const auto &things = world.things();
         for (size_t i = 0; i < things.size(); ++i)
-            put("thing " + std::to_string(i), describe(things[i]));
+            put("thing " + std::to_string(i), describe(world, things[i]));
     }
 
     static std::string hex(int value, int digits) {
@@ -370,28 +324,29 @@ private:
         return text.data();
     }
 
-    static std::string describe(const Object &o) {
+    std::string describe(const World &world, const Object &o) const {
         if (o.kind == Kind::kNone)
             return "free";
         std::ostringstream line;
-        line << "kind=" << int(o.kind) << " active=" << o.awake << " x=" << o.x << " y=" << o.y
+        line << "kind=" << world.numberOf(o.kind) << " active=" << o.awake << " x=" << o.x << " y=" << o.y
              << " left=" << o.box.left << " top=" << o.box.top << " right=" << o.box.right << " bottom=" << o.box.bottom
              << " move_x=" << o.moveX << " move_y=" << o.moveY << " speed_x=" << o.speedX << " speed_y=" << o.speedY
              << " w36=" << o.hits << " w38=" << o.firstPicture << " picture=" << o.picture << " time=" << o.time
-             << " w44=" << o.own << " w46=" << o.next << " w48=" << o.stood << " think=" << hex(addressOf(o.action), 4)
-             << " touch=" << hex(addressOf(o.contact), 4);
+             << " w44=" << o.own << " w46=" << o.next << " w48=" << o.stood
+             << " think=" << hex(addressOf(kActions, o.action, _game.data.episode), 4)
+             << " touch=" << hex(addressOf(kContacts, o.contact, _game.data.episode), 4);
         return line.str();
     }
 
-    static std::string describe(const Thing &thing) {
+    std::string describe(const World &world, const Thing &thing) const {
         const auto both = [](int low, int high) { return int32_t(uint32_t(low & 0xffff) | uint32_t(high) << 16); };
         std::ostringstream line;
-        line << thing.x << ' ' << thing.y << ' ' << both(int(thing.kind), thing.time) << ' '
+        line << thing.x << ' ' << thing.y << ' ' << both(world.numberOf(thing.kind), thing.time) << ' '
              << both(thing.own[0], thing.own[1]) << ' ' << thing.own[2];
         // Eight that no thing uses.
         for (int i = 0; i < 8; ++i)
             line << " 0";
-        line << ' ' << int16_t(addressOf(thing.action));
+        line << ' ' << int16_t(addressOf(kThingActions, thing.action, _game.data.episode));
         return line.str();
     }
 
@@ -416,10 +371,12 @@ private:
 };
 
 int cmdRecord(int argc, char **argv) {
-    if (argc < 6 || std::string(argv[3]) != "keen1") {
+    const std::string gameId = argc < 6 ? "" : argv[3];
+    if (gameId != "keen1") {
         std::fprintf(stderr, "usage: reluva-tool keen record <game folder> keen1 <keys file> <record> [seed]\n");
         return 2;
     }
+    const int episode = gameId.back() - '0';
     std::ifstream keys(argv[4]);
     std::vector<Command> commands = readCommands(keys);
     if (commands.empty()) {
@@ -427,13 +384,13 @@ int cmdRecord(int argc, char **argv) {
         return 1;
     }
     Data data;
-    if (Error err = load(argv[2], 1, data)) {
+    if (Error err = load(argv[2], episode, data)) {
         std::fprintf(stderr, "%s\n", err.message.c_str());
         return 1;
     }
     std::ofstream out(argv[5], std::ios::binary);
     const int seed = argc > 6 ? std::atoi(argv[6]) : 0;
-    out << "keen1 seed " << seed << '\n';
+    out << gameId << " seed " << seed << '\n';
 
     PlayedSystem system;
     // The game's own keys, as in the original, and not the launcher's.
@@ -455,13 +412,13 @@ int cmdRecord(int argc, char **argv) {
             return 1;
         }
         if (number == kMapLevel) {
-            Overworld map(game);
-            recorder.start(map);
-            map.play();
+            const std::unique_ptr<Overworld> map = game.episode.map(game);
+            recorder.start(*map);
+            map->play();
         } else {
-            World world(game, number);
-            recorder.start(world);
-            world.play();
+            const std::unique_ptr<World> world = game.episode.level(game, number);
+            recorder.start(*world);
+            world->play();
         }
         std::printf("the level ended\n");
     } catch (const GameLeft &) {}

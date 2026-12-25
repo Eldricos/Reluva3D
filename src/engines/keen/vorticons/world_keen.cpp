@@ -4,7 +4,7 @@
 // What Keen does in a level. See
 // docs/engines/keen/systems/vorticons-keen.md.
 
-#include "engines/keen/vorticons/episode1.h"
+#include "engines/keen/vorticons/art.h"
 #include "engines/keen/vorticons/world.h"
 
 #include <algorithm>
@@ -262,16 +262,17 @@ void World::pogoGround(Object &o) {
     o.stood = 0;
 }
 
-// Hit by ice (0x26fe).
+// By ice, or something else (0x26fe).
 void World::frozen(Object &o) {
-    constexpr int kThawing = 0x32;
     o.picture = int16_t(sprite::kFrozen + (_console.lastStep() >> 5 & 1));
     o.time = int16_t(o.time - _ticks);
     if (o.time < 0) {
-        o.picture = sprite::kThawed;
-        if (o.time < -kThawing)
+        o.picture = _rules.thawed;
+        if (o.time < -_rules.thawing)
             o.action = Action::kWalk;
     }
+    if (_rules.frozenSlowing)
+        slowDown(o, _rules.frozenSlowing);
     fall(o);
     move(o);
     keepOnMap(o);
@@ -285,10 +286,9 @@ void World::leave(Object &o) {
     _facing = o.speedX;
     const int32_t x = o.time * kTile;
     const int32_t y = o.own * kTile;
-    _game.scene.addTile(x, y, tile::kDoorway);
-    _game.scene.addTile(x, y + kTile, tile::kDoorway);
-    _game.scene.addTile(x + kTile, y, tile::kNothing);
-    _game.scene.addTile(x + kTile, y + kTile, tile::kNothing);
+    for (int32_t i = 0; i < int32_t(_rules.doorway.size()); ++i)
+        for (const int32_t down : {0, kTile})
+            _game.scene.addTile(x + i * kTile, y + down, _rules.doorway[size_t(i)]);
     if (o.x >= x) {
         o.kind = Kind::kNone;
         _leaving = 1;
@@ -352,52 +352,18 @@ void World::killKeen() {
     _console.play(sound::kDie);
 }
 
-// What others do to him (0x45c4).
-void World::keenMeets(Object &o, Object &other) {
+void World::pushKeen(Object &o, const Object &other) {
     constexpr int kPush = 0xf0;
-    const auto push = [&] {
-        o.speedY = 0;
-        o.speedX = int16_t(other.speedX > 0 ? kPush : -kPush);
-        _console.play(sound::kPushed);
-    };
-    switch (other.kind) {
-    case Kind::kYorp:
-        if (other.action == Action::kYorpStunned)
-            break;
-        if (o.speedY > 0 && o.y + kHalfTile <= other.y) {
-            other.action = Action::kYorpStunned;
-            other.time = 0;
-            o.speedY = 0;
-            o.action = Action::kWalk;
-            _console.play(sound::kStun);
-        } else {
-            push();
-        }
-        break;
-    case Kind::kButler:
-    case Kind::kTank:
-        push();
-        break;
-    case Kind::kTankShot:
-        if (o.action == Action::kFrozen) {
-            o.time = 0;
-            break;
-        }
-        [[fallthrough]];
-    case Kind::kGarg:
-    case Kind::kVorticon:
-        killKeen();
-        break;
-    case Kind::kIce:
-        o.action = Action::kFrozen;
-        o.speedX = other.speedX;
-        o.speedY = other.speedY;
-        o.time = 0x320;
-        _console.play(sound::kFreeze);
-        break;
-    default:
-        break;
-    }
+    o.speedY = 0;
+    o.speedX = int16_t(other.speedX > 0 ? kPush : -kPush);
+    _console.play(sound::kPushed);
+}
+
+void World::freezeKeen(Object &o, const Object &other, int ticks) {
+    o.action = Action::kFrozen;
+    o.speedX = other.speedX;
+    o.speedY = other.speedY;
+    o.time = int16_t(ticks);
 }
 
 } // namespace reluva::keen::vorticons

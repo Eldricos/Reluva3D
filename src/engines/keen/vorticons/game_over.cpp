@@ -3,13 +3,14 @@
 
 #include "engines/keen/vorticons/game_over.h"
 
-#include "engines/keen/vorticons/episode1.h"
-#include "engines/keen/vorticons/episode1_words.h"
+#include "engines/keen/vorticons/art.h"
+#include "engines/keen/vorticons/episode.h"
 #include "engines/keen/vorticons/game.h"
 #include "engines/keen/vorticons/objects.h"
 #include "engines/keen/vorticons/saves.h"
 #include "engines/keen/vorticons/title.h"
 
+#include <memory>
 #include <string>
 
 namespace reluva::keen::vorticons {
@@ -18,24 +19,21 @@ namespace {
 
 // Tells the player of the place, and asks for a name (0x8bd1).
 void enterScore(Game &game, Scores &scores, size_t place, int column, int row) {
-    constexpr int kPartsColumn = 11;
     constexpr uint16_t kPlaceSize = 7;
     const Program &program = game.data.program;
+    const Words &words = game.episode.words();
     const Progress &progress = game.progress;
     Windows &windows = game.windows;
     windows.setMargin(column);
     windows.setPlace(column, row + 4);
-    windows.print(program.string(words::kYourScore));
+    windows.print(program.string(words.yourScore));
     windows.print(std::to_string(progress.score));
-    for (int i = 0; i < int(progress.parts.size()); ++i)
-        if (progress.parts[size_t(i)])
-            game.page.drawAt(game.data.graphics.tiles[size_t(tile::kPart + i)], column + kPartsColumn + i * 2,
-                             (row + 6) * 8 - 4);
+    game.episode.drawFeats(game, column, row);
     windows.setPlace(column, row + 8);
-    windows.print(program.string(words::kCongratulations));
-    windows.print(program.string(words::kYouGot));
-    windows.print(program.string(uint16_t(words::kPlaces + place * kPlaceSize)));
-    windows.print(program.string(words::kEnterName));
+    windows.print(program.string(words.congratulations));
+    windows.print(program.string(words.youGot));
+    windows.print(program.string(uint16_t(words.places + place * kPlaceSize)));
+    windows.print(program.string(words.enterName));
     windows.show();
     game.console.clearKeys();
     scores.insert(place, {progress.score, windows.type(Scores::kLongestName), progress.parts});
@@ -61,7 +59,8 @@ void showGameOver(Game &game) {
         windows.open(32, 13);
     const int column = windows.column();
     const int row = windows.row();
-    game.page.drawAt(game.data.graphics.pictures[picture::kGameOver].picture, column + 9, row * 8);
+    game.page.drawAt(game.data.graphics.pictures[size_t(game.episode.pictures().gameOver)].picture, column + 9,
+                     row * 8);
     windows.show();
     console.play(sound::kGameOver);
     if (place < Scores::kCount)
@@ -74,7 +73,7 @@ void showGameOver(Game &game) {
             console.frames(1);
     console.fadeOut();
     console.clearKeys();
-    Title(game).showScores();
+    game.episode.title(game)->showScores();
 }
 
 } // namespace reluva::keen::vorticons

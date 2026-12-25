@@ -3,14 +3,16 @@
 
 #include "engines/keen/vorticons/common_keys.h"
 
-#include "engines/keen/vorticons/episode1.h"
-#include "engines/keen/vorticons/episode1_words.h"
+#include "engines/keen/vorticons/art.h"
+#include "engines/keen/vorticons/episode.h"
 #include "engines/keen/vorticons/game.h"
 #include "engines/keen/vorticons/saves.h"
 #include "engines/keen/vorticons/text.h"
 
 #include <algorithm>
 #include <array>
+#include <string>
+#include <vector>
 
 namespace reluva::keen::vorticons {
 
@@ -27,11 +29,16 @@ void print(Game &game, uint16_t words, int lines = 1) {
     game.windows.print(game.data.program.strings(words, lines));
 }
 
+// Where one of the keyboard window's words is.
+uint16_t keyWords(const Game &game, uint16_t at) {
+    return uint16_t(game.episode.words().keyLetters + at);
+}
+
 void cheatItems(Game &game) {
     constexpr int kShots = 100;
     game.console.clearKeys();
     game.windows.open(26, 4);
-    print(game, words::kCheating, 4);
+    print(game, game.episode.words().cheating, 4);
     game.progress.pogo = true;
     game.progress.shots = kShots;
     game.progress.keys.fill(1);
@@ -43,13 +50,13 @@ void cheatGod(Game &game) {
     game.console.clearKeys();
     game.windows.open(20, 1);
     game.god = !game.god;
-    print(game, game.god ? words::kGodOn : words::kGodOff);
+    print(game, game.god ? game.episode.words().godOn : game.episode.words().godOff);
     game.windows.waitForKey();
 }
 
 void askSound(Game &game) {
     game.windows.open(13, 1);
-    print(game, words::kSound);
+    print(game, game.episode.words().sound);
     const char answer = waitForLetter(game);
     if (answer == 'N')
         game.console.setSoundOn(false);
@@ -61,11 +68,11 @@ void askSound(Game &game) {
 // A key's name in the keyboard window (0x51fa).
 std::string keyName(const Game &game, uint8_t code) {
     if (code >= scan::kF1 && code < scan::kF1 + 10)
-        return game.data.program.string(words::kFunctionKey) + std::to_string(code - scan::kF1 + 1);
-    const auto name = std::ranges::find(words::kKeyNames, code, &words::KeyName::scanCode);
-    if (name != words::kKeyNames.end())
-        return game.data.program.string(name->at);
-    return std::string(1, char(game.data.program.words(uint16_t(words::kKeyLetters + code), 1)[0]));
+        return game.data.program.string(keyWords(game, key_words::kFunctionKey)) + std::to_string(code - scan::kF1 + 1);
+    const auto name = std::ranges::find(key_words::kKeyNames, code, &key_words::KeyName::scanCode);
+    if (name != key_words::kKeyNames.end())
+        return game.data.program.string(keyWords(game, name->at));
+    return std::string(1, char(game.data.program.words(uint16_t(game.episode.words().keyLetters + code), 1)[0]));
 }
 
 // Which keys are Keen's (0x53c0).
@@ -74,7 +81,7 @@ void chooseKeys(Game &game) {
     constexpr int kFirstRow = 7;
     Windows &windows = game.windows;
     windows.open(22, 14);
-    print(game, words::kKeyboard, 13);
+    print(game, keyWords(game, key_words::kKeyboard), 13);
     const int column = windows.column();
     const int row = windows.row();
     KeyChoice choice = game.console.keyChoice();
@@ -91,7 +98,7 @@ void chooseKeys(Game &game) {
             break;
         const size_t i = size_t(which - '0');
         windows.drawLetter(windows.column(), windows.row(), uint8_t(which));
-        print(game, words::kPressNewKey);
+        print(game, keyWords(game, key_words::kPressNewKey));
         windows.show();
         game.console.clearKeys();
         game.console.setTyping(true);
@@ -100,9 +107,9 @@ void chooseKeys(Game &game) {
         game.console.setTyping(false);
         choice[i] = game.console.lastKey();
         game.console.clearKeys();
-        print(game, words::kNoNewKey);
+        print(game, keyWords(game, key_words::kNoNewKey));
         windows.setPlace(kNameColumn, kFirstRow + int(i));
-        print(game, words::kNoKeyName);
+        print(game, keyWords(game, key_words::kNoKeyName));
         show(i);
     }
     game.console.setKeyChoice(choice);
@@ -114,7 +121,7 @@ void askSave(Game &game, bool onMap) {
     Windows &windows = game.windows;
     if (!onMap) {
         windows.open(22, 3);
-        print(game, words::kSaveOnMap, 3);
+        print(game, game.episode.words().saveOnMap, 3);
         game.console.clearKeys();
         windows.waitForAnything();
         return;
@@ -123,7 +130,7 @@ void askSave(Game &game, bool onMap) {
     char answer = 'N';
     while (answer == 'N') {
         windows.open(20, 3);
-        print(game, words::kWhichSave, 3);
+        print(game, game.episode.words().whichSave, 3);
         do {
             slot = windows.waitForKey();
         } while (slot != char(key::kEscape) && (slot < '1' || slot > '9'));
@@ -132,7 +139,7 @@ void askSave(Game &game, bool onMap) {
         if (!hasSave(game, slot))
             break;
         windows.open(20, 3);
-        print(game, words::kOverwrite, 3);
+        print(game, game.episode.words().overwrite, 3);
         do {
             answer = waitForLetter(game);
         } while (answer != char(key::kEscape) && answer != 'Y' && answer != 'N');
@@ -142,7 +149,7 @@ void askSave(Game &game, bool onMap) {
     if (!saveGame(game, slot))
         return;
     windows.open(29, 3);
-    print(game, words::kSaved, 3);
+    print(game, game.episode.words().saved, 3);
     windows.waitForKey();
 }
 
@@ -150,13 +157,13 @@ void askQuit(Game &game, int level) {
     game.console.clearKeys();
     if (level == kTitleLevel) {
         game.windows.open(12, 1);
-        print(game, words::kQuit);
+        print(game, game.episode.words().quit);
         if (waitForLetter(game) == 'Y')
             throw GameLeft{};
         return;
     }
     game.windows.open(20, 2);
-    print(game, words::kQuitTo, 2);
+    print(game, game.episode.words().quitTo, 2);
     const char answer = waitForLetter(game);
     if (answer == 'D')
         throw GameLeft{};
@@ -215,23 +222,17 @@ bool commonKeys(Game &game, int level) {
 
 // (0x0e3a)
 void showStatus(Game &game) {
-    constexpr int kMostKeens = 6;
-    // Tiles in it: what Keen has besides his ship's parts.
-    constexpr int kKey = 0x1a8;
-    constexpr int kRaygun = 0x19e;
-    constexpr int kPogo = 0x19f;
-
     const uint32_t clock = game.console.clock();
     const Progress &progress = game.progress;
     Windows &windows = game.windows;
-    const Graphics &graphics = game.data.graphics;
     game.console.clearKeys();
-    windows.open(28, 13);
+    const Status &status = game.episode.status();
+    windows.open(28, status.height);
     const int left = windows.column();
     const int top = windows.row();
 
     // What's between the highlit words is left blank, by moving on.
-    for (const words::StatusPart &part : words::kStatus) {
+    for (const StatusPart &part : status.parts) {
         windows.setPlace(part.column < 0 ? windows.column() - part.column : left + part.column, windows.row());
         windows.print(game.data.program.string(part.at), Letters::kHighlit);
     }
@@ -243,22 +244,9 @@ void showStatus(Game &game) {
     number(progress.score, 10, 1);
     number(game.lastExtraLife + Progress::kPointsToLife, 26, 1);
 
-    Page &page = game.page;
-    const auto draw = [&](int number, int column, int row, int pixels) {
-        page.drawAt(graphics.tiles[size_t(number)], left + column, (top + row) * 8 + pixels);
-    };
-    for (int i = 0; i < std::min<int>(progress.lives, kMostKeens); ++i)
-        page.drawAt(graphics.sprites[sprite::kWalkRight].picture, left + 1 + i * 2, (top + 3) * 8);
-    for (int i = 0; i < 4; ++i)
-        draw((progress.parts[size_t(i)] ? tile::kPart : tile::kMissingPart) + i, 16 + i * 3, 3, 4);
-    for (int i = 0; i < 4; ++i)
-        if (progress.keys[size_t(i)])
-            draw(kKey + i, 19 + i % 2 * 4, 7, i < 2 ? 3 : 21);
-    draw(kRaygun, 3, 7, 4);
-    windows.setPlace(left + 3, top + 11);
-    windows.print(std::to_string(progress.shots));
-    if (progress.pogo)
-        draw(kPogo, 11, 8, 4);
+    for (int i = 0; i < std::min<int>(progress.lives, status.mostKeens); ++i)
+        game.page.drawAt(game.data.graphics.sprites[sprite::kWalkRight].picture, left + 1 + i * 2, (top + 3) * 8);
+    game.episode.drawStatus(game, left, top);
     windows.show();
 
     game.console.clearKeys();
@@ -268,42 +256,68 @@ void showStatus(Game &game) {
     game.console.setClock(clock);
 }
 
-// (0x9fb2)
-void readText(Game &game, const std::string &name, int top, int bottom) {
-    constexpr int kLeft = 4;
-    constexpr int kRight = kLeft + kTextColumns + 1;
-    Console &console = game.console;
-    Windows &windows = game.windows;
-    const auto text = std::ranges::find(game.data.texts, name, &Data::Text::name);
-    if (text == game.data.texts.end())
-        return;
-    const std::vector<TextLine> lines = layOutText(text->bytes);
-    const int count = int(lines.size());
-    const int rows = bottom - top - 1;
-    int first = 0;
+namespace {
 
-    // The page can't be off by a part of a tile, as the text takes all its width.
-    game.page.setPan(0, 0);
-    const auto draw = [&] {
-        windows.drawAt(kLeft, top, kRight, bottom);
-        for (int row = 0; row < rows && first + row < count; ++row) {
-            const TextLine &line = lines[size_t(first + row)];
-            windows.setPlace(kLeft + 1, top + 1 + row);
+// A long text in its window, from a line on.
+class TextWindow {
+public:
+    TextWindow(Game &game, const std::string &name, int top, int bottom) : _game(game), _top(top), _bottom(bottom) {
+        const auto text = std::ranges::find(game.data.texts, name, &Data::Text::name);
+        if (text != game.data.texts.end())
+            _lines = layOutText(text->bytes);
+    }
+
+    int count() const { return int(_lines.size()); }
+    int rows() const { return _bottom - _top - 1; }
+
+    void draw(int first) const {
+        constexpr int kLeft = 4;
+        constexpr int kRight = kLeft + kTextColumns + 1;
+        Windows &windows = _game.windows;
+        // The page can't be off by a part of a tile, as the text takes all its width.
+        _game.page.setPan(0, 0);
+        windows.drawAt(kLeft, _top, kRight, _bottom);
+        for (int row = 0; row < rows() && first + row < count(); ++row) {
+            const TextLine &line = _lines[size_t(first + row)];
+            windows.setPlace(kLeft + 1, _top + 1 + row);
             std::string shown = line.text;
             if (line.highlight)
                 shown.resize(size_t(kTextColumns), ' ');
             windows.print(shown, line.highlight ? Letters::kHighlit : Letters::kNormal);
         }
         // What the keys do, below. Its frame is a window's top.
-        windows.setPlace(kLeft + 1, bottom + 1);
-        windows.print(game.data.program.string(words::kReadingKeys), Letters::kHighlit);
-        windows.drawLetter(kLeft, bottom + 1, 4);
-        windows.drawLetter(kRight, bottom + 1, 4);
+        windows.setPlace(kLeft + 1, _bottom + 1);
+        windows.print(_game.data.program.string(_game.episode.words().readingKeys), Letters::kHighlit);
+        windows.drawLetter(kLeft, _bottom + 1, 4);
+        windows.drawLetter(kRight, _bottom + 1, 4);
         for (int column = kLeft; column <= kRight; ++column)
-            windows.drawLetter(column, bottom + 2, column == kLeft ? 1 : column == kRight ? 3 : 2);
+            windows.drawLetter(column, _bottom + 2, column == kLeft ? 1 : column == kRight ? 3 : 2);
         windows.show();
-    };
-    draw();
+    }
+
+private:
+    Game &_game;
+    int _top;
+    int _bottom;
+    std::vector<TextLine> _lines;
+};
+
+} // namespace
+
+void drawText(Game &game, const std::string &name, int top, int bottom) {
+    TextWindow(game, name, top, bottom).draw(0);
+}
+
+// (0x9fb2)
+void readText(Game &game, const std::string &name, int top, int bottom) {
+    Console &console = game.console;
+    const TextWindow window(game, name, top, bottom);
+    const int count = window.count();
+    const int rows = window.rows();
+    if (count == 0)
+        return;
+    int first = 0;
+    window.draw(first);
     console.frames(8);
     const auto pageKey = [&](uint8_t scanCode, int direction) {
         return console.held(scanCode) || console.controls().direction == direction;
@@ -316,18 +330,18 @@ void readText(Game &game, const std::string &name, int top, int bottom) {
         else if (controls.direction == 4 && first <= count - rows)
             ++first;
         if (first != before) {
-            draw();
+            window.draw(first);
             console.frames(2);
         }
         if (pageKey(scan::kPageUp, 1)) {
             first = std::max(first - (rows - 1), 0);
-            draw();
+            window.draw(first);
             while (pageKey(scan::kPageUp, 1))
                 console.frames(1);
         }
         if (pageKey(scan::kPageDown, 3)) {
             first = first + rows * 2 < count ? first + rows - 1 : std::max(count - rows + 1, 0);
-            draw();
+            window.draw(first);
             while (pageKey(scan::kPageDown, 3))
                 console.frames(1);
         }

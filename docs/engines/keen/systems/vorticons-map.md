@@ -1,6 +1,6 @@
 # Commander Keen: the map of Mars, episode 1
 
-> **Status:** done · **Code:** `src/engines/keen/vorticons/overworld.cpp`, `game_over.cpp` · **Checked against:** the original running, step by step · **Confidence:** confirmed unless marked
+> **Status:** done · **Code:** `src/engines/keen/vorticons/overworld.cpp`, `game_over.cpp`, `src/engines/keen/vorticons/episode1/episode_map.cpp` · **Checked against:** the original running, step by step · **Confidence:** confirmed unless marked
 
 ## Overview
 

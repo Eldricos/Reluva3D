@@ -4,8 +4,8 @@
 // The tiles that do something in a level: what Keen takes from them, doors,
 // switches and bridges. See docs/engines/keen/systems/vorticons-tiles.md.
 
-#include "engines/keen/vorticons/episode1.h"
-#include "engines/keen/vorticons/episode1_words.h"
+#include "engines/keen/vorticons/art.h"
+#include "engines/keen/vorticons/episode.h"
 #include "engines/keen/vorticons/world.h"
 
 #include <algorithm>
@@ -15,37 +15,12 @@ namespace reluva::keen::vorticons {
 
 namespace {
 
-// What touching a tile does, by its behaviour (0x42ea).
-enum Behaviour {
-    kKills = 1,
-    kFirstDoor = 2,
-    kLastDoor = 5,
-    kFirstPoints = 6,
-    kLastPoints = 10,
-    kFirstPart = 11,
-    kLastPart = 14,
-    kRaygun = 15,
-    kPogoStick = 16,
-    kExit = 17,
-    kFirstKey = 18,
-    kLastKey = 21,
-    kStatue = 22,
-    kSwitch = 23,
-    kTeleporter = 24,
-    kLightOrBridge = 25,
-    kOtherSwitch = 26,
-};
-
 constexpr std::array<int, 5> kPoints = {500, 100, 200, 1000, 5000};
-constexpr int kPartPoints = 10000;
 constexpr int kRaygunShots = 5;
 
 constexpr int kDoorTicks = 5; // to a pixel
 constexpr int kDoorPixels = 32;
 constexpr int kBridgeTicks = 12; // to a tile
-
-// The level whose statue is among other tiles.
-constexpr int kBlueStatueLevel = 11;
 
 } // namespace
 
@@ -61,33 +36,28 @@ void World::touchTiles() {
 
 void World::touchTile(int x, int y) {
     Object &o = keen();
-    const int behaviour = infoAt(x, y).behaviour;
+    const int does = infoAt(x, y).behaviour;
     const auto take = [&](int sound) {
         _console.play(sound);
-        setTile(x, y, tile::kNothing);
+        setTile(x, y, tileLeft(x, y, does));
     };
-    if (behaviour == kKills) {
+    if (does == behaviour::kKills) {
         killKeen();
-    } else if (behaviour >= kFirstDoor && behaviour <= kLastDoor) {
-        if (_progress.keys[size_t(behaviour - kFirstDoor)])
+    } else if (does >= behaviour::kFirstDoor && does <= behaviour::kLastDoor) {
+        if (_progress.keys[size_t(does - behaviour::kFirstDoor)])
             openDoor(x, y);
         else
             o.x = (o.moveX > 0 ? o.x : o.x + kTile) & ~(kTile - 1);
-    } else if (behaviour >= kFirstPoints && behaviour <= kLastPoints) {
-        takePoints(kPoints[size_t(behaviour - kFirstPoints)]);
-        _console.play(sound::kPoints);
-        setTile(x, y, tileAt(x, y) < tile::kSecret ? tile::kNothing : tile::kNothingInSecret);
-    } else if (behaviour >= kFirstPart && behaviour <= kLastPart) {
-        _progress.parts[size_t(behaviour - kFirstPart)] = true;
-        takePoints(kPartPoints);
-        take(sound::kPart);
-    } else if (behaviour == kRaygun) {
+    } else if (behaviour::givesPoints(does)) {
+        takePoints(kPoints[size_t(does - behaviour::kFirstPoints)]);
+        take(sound::kPoints);
+    } else if (does == behaviour::kRaygun) {
         _progress.shots = int16_t(_progress.shots + kRaygunShots);
         take(sound::kItem);
-    } else if (behaviour == kPogoStick) {
+    } else if (does == behaviour::kPogoStick) {
         _progress.pogo = true;
         take(sound::kItem);
-    } else if (behaviour == kExit) {
+    } else if (does == behaviour::kExit) {
         if (o.action != Action::kWalk)
             return;
         _console.play(sound::kExit);
@@ -95,18 +65,20 @@ void World::touchTile(int x, int y) {
         o.contact = Contact::kNothing;
         o.time = int16_t(x + 2);
         o.own = int16_t(y);
-    } else if (behaviour >= kFirstKey && behaviour <= kLastKey) {
-        _progress.keys[size_t(behaviour - kFirstKey)] = 1;
+    } else if (does >= behaviour::kFirstKey && does <= behaviour::kLastKey) {
+        _progress.keys[size_t(does - behaviour::kFirstKey)] = 1;
         take(sound::kKey);
-    } else if (behaviour == kStatue) {
+    } else if (does == behaviour::kStatue) {
         showMessage();
-        setTile(x, y, _number == kBlueStatueLevel ? tile::kSpentBlue : tile::kSpentPurple);
-    } else if (behaviour == kSwitch || behaviour == kLightOrBridge || behaviour == kOtherSwitch) {
+        setTile(x, y, tileLeft(x, y, does));
+    } else if (does == behaviour::kSwitch || does == behaviour::kLightOrBridge || does == behaviour::kOtherSwitch) {
         _atSwitch = true;
         _switchX = x;
         _switchY = y;
-    } else if (behaviour == kTeleporter) {
+    } else if (does == behaviour::kTeleporter) {
         _leaving = 2;
+    } else if (does > 0) {
+        touchOwnTile(does, x, y);
     }
 }
 
@@ -121,8 +93,8 @@ void World::takePoints(int points) {
 
 void World::openDoor(int x, int y) {
     _console.play(sound::kDoor);
-    const int behaviour = infoAt(x, y).behaviour;
-    const int top = infoAt(x, y - 1).behaviour == behaviour ? y - 1 : y;
+    const int does = infoAt(x, y).behaviour;
+    const int top = infoAt(x, y - 1).behaviour == does ? y - 1 : y;
     Thing &door = addThing();
     door.kind = ThingKind::kDoor;
     door.action = ThingAction::kOpen;
@@ -131,9 +103,10 @@ void World::openDoor(int x, int y) {
     door.own[0] = int16_t(tileAt(x, top + 3));
     door.own[1] = int16_t(tileAt(x, top + 2));
     door.own[2] = int16_t(tileAt(x, top));
-    _progress.keys[size_t(behaviour - kFirstDoor)] = 0;
-    setTile(x, top, tile::kNothing);
-    setTile(x, top + 1, tile::kNothing);
+    _progress.keys[size_t(does - behaviour::kFirstDoor)] = 0;
+    const uint16_t left = doorLeft(x, top);
+    setTile(x, top, left);
+    setTile(x, top + 1, left);
 }
 
 // Its two tiles slide into the ground, which is drawn over them (0x273d).
@@ -210,7 +183,7 @@ void World::shakeEarth(const Object &o) {
         draw();
     }
     _game.windows.open(5, 1);
-    _game.windows.print(_game.data.program.string(words::kOops));
+    _game.windows.print(_game.data.program.string(_game.episode.words().oops));
     _game.windows.show();
     _console.frames(kFrames);
     _leaving = 3;
@@ -245,16 +218,15 @@ void World::withdrawBridge(Thing &thing) {
 
 // What a statue says (0x24f4).
 void World::showMessage() {
-    constexpr int kWidth = 21;
-    constexpr int kHeight = 10;
+    const Message said = message();
+    if (!said.width)
+        return;
     const uint32_t clock = _console.clock();
     Windows &windows = _game.windows;
-    windows.draw(kWidth, kHeight);
-    const auto message =
-        std::ranges::find_if(words::kMessages, [&](const words::Message &m) { return m.level == _number; });
-    if (message != words::kMessages.end())
-        windows.print(_game.data.program.strings(message->at, message->lines));
-    windows.printInMiddle(_game.data.program.string(words::kPressEnter), Windows::kMiddleRow + kHeight / 2);
+    windows.draw(said.width, said.height);
+    windows.print(_game.data.program.strings(said.at, said.lines));
+    windows.printInMiddle(_game.data.program.string(_game.episode.words().pressEnter),
+                          Windows::kMiddleRow + said.lastRow);
     windows.show();
     _console.clearKeys();
     while (windows.waitForKey() != '\r') {}

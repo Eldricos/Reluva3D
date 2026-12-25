@@ -10,7 +10,7 @@
 #include "engines/keen/releases.h"
 #include "engines/keen/vorticons/console.h"
 #include "engines/keen/vorticons/data.h"
-#include "engines/keen/vorticons/episode1_game.h"
+#include "engines/keen/vorticons/episode.h"
 #include "engines/keen/vorticons/game.h"
 #include "engines/keen/vorticons/saves.h"
 
@@ -28,8 +28,16 @@ namespace reluva::keen {
 
 namespace {
 
-constexpr const char *kFirstEpisode = "keen1"; // the only one that's played so far
+constexpr int kPlayed = 1; // episodes, from the first
 constexpr const char *kNotPlayed = "This episode can't be played in Reluva yet";
+
+// Which episode a game is, or 0 for one that can't be played.
+int playedEpisode(const std::string &gameId) {
+    for (int episode = 1; episode <= kPlayed; ++episode)
+        if (gameId == "keen" + std::to_string(episode))
+            return episode;
+    return 0;
+}
 
 vorticons::Random startRandom(const vorticons::Program &program) {
     const auto now = std::chrono::system_clock::now();
@@ -47,12 +55,13 @@ public:
     KeenEngine(System &system, const GameTarget &target) : _sys(system), _target(target) {}
 
     Error run() override {
-        if (_target.gameId != kFirstEpisode)
+        const int episode = playedEpisode(_target.gameId);
+        if (!episode)
             return Error::fail(std::string(kNotPlayed) + ": it's only recognised and imported.");
         vorticons::Data data;
-        if (Error err = vorticons::load(_target.path, 1, data))
+        if (Error err = vorticons::load(_target.path, episode, data))
             return err;
-        if (Error err = vorticons::checkEpisode1(data))
+        if (Error err = vorticons::check(data))
             return err;
         vorticons::Console console(_sys, _target.settings, data.sounds,
                                    [this](bool toLauncher) { return confirmQuit(toLauncher); });
@@ -68,7 +77,7 @@ public:
                 return Error::fail("Saved game " + _target.resumeSave + " can't be read.");
         }
         try {
-            vorticons::playEpisode1(game, slot);
+            vorticons::play(game, slot);
         } catch (const vorticons::GameLeft &) {
             return Error::success();
         }
@@ -88,8 +97,11 @@ private:
 // The games saved on the map, by the digits the player gave them.
 std::vector<SavedGameInfo> listSaves(const GameTarget &target) {
     std::vector<SavedGameInfo> saves;
+    const int episode = playedEpisode(target.gameId);
+    if (!episode)
+        return saves;
     for (char slot = '1'; slot <= '9'; ++slot) {
-        const auto file = vorticons::findSave(target.savePath, target.path, slot);
+        const auto file = vorticons::findSave(target.savePath, target.path, episode, slot);
         std::vector<uint8_t> bytes;
         vorticons::Progress progress;
         if (!file || !readFile(*file, bytes) || !vorticons::Progress::load(bytes, progress))
@@ -148,7 +160,7 @@ public:
         GameplayCapabilities caps;
         if (!findGame(gameId))
             return caps;
-        if (gameId == kFirstEpisode) {
+        if (playedEpisode(gameId)) {
             caps.resume = true;
             caps.actionBindings = true;
             caps.nativeControls = NativeControls::kLimited;
@@ -164,12 +176,10 @@ public:
         return caps;
     }
 
-    std::vector<SavedGameInfo> savedGames(const GameTarget &target) const override {
-        return target.gameId == kFirstEpisode ? listSaves(target) : std::vector<SavedGameInfo>{};
-    }
+    std::vector<SavedGameInfo> savedGames(const GameTarget &target) const override { return listSaves(target); }
 
     std::vector<InputAction> inputActions(const std::string &gameId) const override {
-        return gameId == kFirstEpisode ? vorticons::controlActions() : std::vector<InputAction>{};
+        return playedEpisode(gameId) ? vorticons::controlActions() : std::vector<InputAction>{};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

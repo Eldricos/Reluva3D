@@ -4,7 +4,7 @@
 #include "engines/keen/vorticons/world.h"
 
 #include "engines/keen/vorticons/common_keys.h"
-#include "engines/keen/vorticons/episode1.h"
+#include "engines/keen/vorticons/art.h"
 
 #include <algorithm>
 
@@ -21,8 +21,6 @@ constexpr int kWakeDown = 12;
 constexpr int kLeaveLeft = 8;
 constexpr int kLeaveRight = 28;
 constexpr int kLeaveDown = 18;
-// Kinds from here on go when they're left behind; the others sleep.
-constexpr int kFirstToGo = 9;
 
 // Where Keen is in the view as a level starts.
 constexpr int32_t kStartX = 10 * kTile;
@@ -40,9 +38,9 @@ int clampSpeed(int speed, int limit) {
 
 } // namespace
 
-World::World(Game &game, int number)
+World::World(Game &game, int number, const LevelRules &rules)
     : _game(game), _console(game.console), _progress(game.progress), _random(game.random), _number(number),
-      _level(game.level(number)) {
+      _rules(rules), _level(game.level(number)) {
     _view.setLevel(_level);
     _keenRight = (_level.width - 3) * kTile;
     _keenBottom = _level.height * kTile;
@@ -68,6 +66,18 @@ const TileInfo &World::infoAt(int x, int y) const {
     const auto &tiles = _game.data.program.tiles();
     const size_t tile = tileAt(x, y);
     return tile < tiles.size() ? tiles[tile] : kNone;
+}
+
+int World::numberOf(Kind kind) const {
+    return int(std::ranges::find(_rules.kinds, kind) - _rules.kinds.begin());
+}
+
+int World::numberOf(ThingKind kind) const {
+    return int(std::ranges::find(_rules.things, kind) - _rules.things.begin());
+}
+
+uint16_t World::doorLeft(int, int) const {
+    return tile::kNothing;
 }
 
 void World::placeObjects() {
@@ -128,14 +138,7 @@ LevelEnd World::play() {
     _progress.keys = {};
     if (_leaving)
         return _leaving == 1 ? LevelEnd::kExit : _leaving == 2 ? LevelEnd::kTeleported : LevelEnd::kLitUp;
-    // Whoever dies where a part of the ship is has to find it again.
-    struct PartPlace {
-        int level;
-        size_t part;
-    };
-    for (const PartPlace &place : {PartPlace{4, 0}, PartPlace{3, 1}, PartPlace{8, 2}, PartPlace{16, 3}})
-        if (place.level == _number)
-            _progress.parts[place.part] = false;
+    loseFinds();
     return LevelEnd::kDied;
 }
 
@@ -152,12 +155,9 @@ void World::step() {
             if (!comesIntoView(o))
                 continue;
             o.awake = true;
-            if (o.action == Action::kYorpStunned) {
-                o.action = Action::kYorpLook;
-                o.time = 0;
-            }
+            wake(o);
             actAndMove(o);
-        } else if (i == 0 || !leftBehind(o)) {
+        } else if (i == 0 || neverSleeps(o) || !leftBehind(o)) {
             actAndMove(o);
         }
         _objects[i] = o;
@@ -183,12 +183,14 @@ void World::step() {
     for (auto o = _objects.rbegin(); o != _objects.rend(); ++o)
         if (there(*o))
             _game.scene.addSprite(o->x, o->y, o->picture);
+    afterSprites();
     touchTiles();
     for (size_t i = 0; i < _things.size(); ++i)
         if (_things[i].kind != ThingKind::kNone)
             actThing(_things[i]);
     draw();
     _lastControls = _controls;
+    afterStep();
     if (commonKeys(_game, _number))
         _console.restartStep();
 }
@@ -214,7 +216,7 @@ bool World::leftBehind(Object &o) const {
     if (x >= _viewTileX - kLeaveLeft && y >= _viewTileY - kLeaveLeft && x <= _viewTileX + kLeaveRight &&
         y <= _viewTileY + kLeaveDown)
         return false;
-    if (int(o.kind) < kFirstToGo)
+    if (numberOf(o.kind) < _rules.firstToGo)
         o.awake = false;
     else
         o.kind = Kind::kNone;
@@ -340,7 +342,7 @@ void World::act(Object &o) {
         o.kind = Kind::kNone;
         return;
     default:
-        return actCreature(o);
+        return actOwn(o);
     }
 }
 
@@ -351,11 +353,10 @@ void World::meet(Object &o, Object &other) {
     case Contact::kKeen:
         return keenMeets(o, other);
     case Contact::kShot:
-        return shotMeets(o, other, Kind::kKeen);
-    case Contact::kTankShot:
-        return shotMeets(o, other, Kind::kTank);
+    case Contact::kEnemyShot:
+        return shotMeets(o, other);
     default:
-        return creatureMeets(o, other);
+        return meetOwn(o, other);
     }
 }
 
@@ -369,16 +370,14 @@ void World::actThing(Thing &thing) {
         return extendBridge(thing);
     case ThingAction::kWithdraw:
         return withdrawBridge(thing);
-    case ThingAction::kThrow:
-        return throwIce(thing);
-    case ThingAction::kDrop:
-        return dropStone(thing);
     case ThingAction::kFlash:
         // The border round the picture, which Reluva doesn't show, for so long.
         thing.time = int16_t(thing.time + _ticks);
         if (thing.time > 300)
             thing.kind = ThingKind::kNone;
         return;
+    default:
+        return actOwnThing(thing);
     }
 }
 

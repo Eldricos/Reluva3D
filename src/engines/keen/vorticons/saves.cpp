@@ -6,7 +6,7 @@
 #include "common/bytes.h"
 #include "common/fs.h"
 #include "common/stream.h"
-#include "engines/keen/vorticons/episode1_words.h"
+#include "engines/keen/vorticons/episode.h"
 #include "engines/keen/vorticons/game.h"
 
 #include <algorithm>
@@ -17,8 +17,8 @@ namespace reluva::keen::vorticons {
 
 namespace {
 
-constexpr const char *kScores = "SCORES.CK1";
-constexpr const char *kControls = "CTLPANEL.CK1";
+constexpr const char *kScores = "SCORES";
+constexpr const char *kControls = "CTLPANEL";
 
 // CTLPANEL's parts: whether there's sound, which of keyboard and joysticks is
 // used, three words each for where a joystick's middle begins and ends, and
@@ -35,6 +35,10 @@ std::optional<std::filesystem::path> find(const std::filesystem::path &saves, co
         if (auto file = folder.empty() ? std::nullopt : fs::findFile(folder, name))
             return file;
     return std::nullopt;
+}
+
+std::string fileName(const std::string &name, int episode) {
+    return name + ".CK" + std::to_string(episode);
 }
 
 std::vector<uint8_t> read(const Game &game, const std::string &name) {
@@ -54,51 +58,52 @@ bool write(const Game &game, const std::string &name, const std::vector<uint8_t>
 
 } // namespace
 
-std::string saveName(char slot) {
-    return std::string("SAVED") + slot + ".CK1";
+std::string saveName(int episode, char slot) {
+    return fileName(std::string("SAVED") + slot, episode);
 }
 
 std::optional<std::filesystem::path> findSave(const std::filesystem::path &saves, const std::filesystem::path &dir,
-                                              char slot) {
-    return find(saves, dir, saveName(slot));
+                                              int episode, char slot) {
+    return find(saves, dir, saveName(episode, slot));
 }
 
 bool hasSave(const Game &game, char slot) {
-    return !read(game, saveName(slot)).empty();
+    return !read(game, saveName(game.data.episode, slot)).empty();
 }
 
 bool saveGame(Game &game, char slot) {
-    if (write(game, saveName(slot), game.progress.save()))
+    if (write(game, saveName(game.data.episode, slot), game.progress.save()))
         return true;
     game.console.showError("The game couldn't be saved",
-                           "Reluva couldn't write " + (game.saves / saveName(slot)).string() + ".");
+                           "Reluva couldn't write " + (game.saves / saveName(game.data.episode, slot)).string() + ".");
     return false;
 }
 
 bool loadGame(Game &game, char slot) {
-    return Progress::load(read(game, saveName(slot)), game.progress);
+    return Progress::load(read(game, saveName(game.data.episode, slot)), game.progress);
 }
 
 Scores loadScores(const Game &game) {
     Scores scores;
-    if (Scores::load(read(game, kScores), scores))
+    if (Scores::load(read(game, fileName(kScores, game.data.episode)), scores))
         return scores;
     // Three names take turns (0x8adf).
     constexpr int kScore = 100;
     constexpr uint16_t kNameSize = 15;
     for (size_t i = 0; i < Scores::kCount; ++i) {
         scores.entries[i].score = kScore;
-        scores.entries[i].name = game.data.program.string(uint16_t(words::kFirstNames + i % 3 * kNameSize));
+        scores.entries[i].name =
+            game.data.program.string(uint16_t(game.episode.words().firstNames + i % 3 * kNameSize));
     }
     return scores;
 }
 
 void saveScores(const Game &game, const Scores &scores) {
-    write(game, kScores, scores.save());
+    write(game, fileName(kScores, game.data.episode), scores.save());
 }
 
 void loadControls(Game &game) {
-    const std::vector<uint8_t> bytes = read(game, kControls);
+    const std::vector<uint8_t> bytes = read(game, fileName(kControls, game.data.episode));
     if (bytes.size() != kControlsSize)
         return;
     game.console.setSoundOn(readLE16(bytes.data()) != 0);
@@ -113,7 +118,7 @@ void saveControls(const Game &game) {
     bytes[0] = game.console.soundOn();
     const KeyChoice &choice = game.console.keyChoice();
     bytes.insert(bytes.end(), choice.begin(), choice.end());
-    write(game, kControls, bytes);
+    write(game, fileName(kControls, game.data.episode), bytes);
 }
 
 } // namespace reluva::keen::vorticons

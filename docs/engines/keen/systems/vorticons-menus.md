@@ -1,6 +1,6 @@
 # Commander Keen: title, menus, windows and ending, episode 1
 
-> **Status:** done · **Code:** `src/engines/keen/vorticons/title.cpp`, `common_keys.cpp`, `ending.cpp`, `episode1_words.h` · **Checked against:** the original running · **Confidence:** confirmed unless marked
+> **Status:** done · **Code:** `src/engines/keen/vorticons/title.cpp`, `common_keys.cpp`, `cutscene.cpp`, `src/engines/keen/vorticons/episode1/episode_title.cpp`, `ending.cpp` · **Checked against:** the original running · **Confidence:** confirmed unless marked
 
 ## Overview
 

@@ -4,13 +4,16 @@
 // Episode 1's creatures. See
 // docs/engines/keen/systems/vorticons-creatures.md.
 
-#include "engines/keen/vorticons/episode1.h"
-#include "engines/keen/vorticons/world.h"
+#include "engines/keen/vorticons/episode1/episode_world.h"
+
+#include "engines/keen/vorticons/episode1/art.h"
+#include "engines/keen/vorticons/episode1/words.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdlib>
 
-namespace reluva::keen::vorticons {
+namespace reluva::keen::vorticons::episode1 {
 
 namespace {
 
@@ -18,18 +21,42 @@ constexpr int kHalfTile = kTile / 2;
 constexpr int kYorpSpeed = 0x3c;
 constexpr int kGargSpeed = 0x3c;
 constexpr int kGargRunning = 0xdc;
-constexpr int kVorticonSpeed = 0x5a;
-constexpr int kVorticonRunning = 0x78;
 constexpr int kRobotSpeed = 0x5a;
 // How many hits a Vorticon takes besides the last, the commander in level 16 among them.
 constexpr int kVorticonHits = 3;
 constexpr int kCommanderHits = 0x68;
 constexpr int kCommanderLevel = 16;
 
+// Kinds 7 and 9 are never there.
+constexpr std::array<Kind, 16> kKinds = {
+    Kind::kNone,  Kind::kKeen, Kind::kYorp, Kind::kGarg,      Kind::kVorticon, Kind::kButler, Kind::kTank,  Kind::kNone,
+    Kind::kChain, Kind::kNone, Kind::kShot, Kind::kEnemyShot, Kind::kIceBit,   Kind::kBurst,  Kind::kSpent, Kind::kIce};
+constexpr std::array<ThingKind, 6> kThings = {ThingKind::kNone,      ThingKind::kDoor,  ThingKind::kBridge,
+                                              ThingKind::kIceCannon, ThingKind::kStone, ThingKind::kBorder};
+constexpr LevelRules kRules = {.kinds = kKinds,
+                               .things = kThings,
+                               .firstToGo = 9,
+                               .shot = sprite::kShot,
+                               .enemyShot = sprite::kTankShot,
+                               .burstOne = sprite::kBurstOne,
+                               .burstOther = sprite::kBurstOther,
+                               .thawed = sprite::kThawed,
+                               .thawing = 0x32,
+                               .frozenSlowing = 0,
+                               .shooters = {Kind::kTank, Kind::kTank},
+                               .doorway = {tile::kDoorway, tile::kNothing}};
+
+constexpr int kPartPoints = 10000;
+// The level whose statue is among other tiles.
+constexpr int kBlueStatueLevel = 11;
+
 } // namespace
 
+EpisodeWorld::EpisodeWorld(Game &game, int number) : World(game, number, kRules) {
+}
+
 // Episode 1's numbers in levels (0x15eb).
-void World::addCreature(int number, int x, int y) {
+void EpisodeWorld::addCreature(int number, int x, int y) {
     enum { kYorp = 1, kGarg, kVorticon, kButler, kTank, kFirstCannon, kLastCannon = 9, kChain };
     if (number >= kFirstCannon && number <= kLastCannon) {
         Thing &cannon = addThing();
@@ -68,7 +95,7 @@ void World::addCreature(int number, int x, int y) {
         o.contact = Contact::kVorticon;
         o.hits = _number == kCommanderLevel ? kCommanderHits : kVorticonHits;
         o.speedX = towardsKeen(o, kVorticonSpeed);
-        o.picture = sprite::kVorticonLook;
+        o.picture = sprite::kVorticon + kVorticonLook;
         break;
     case kButler:
         o.kind = Kind::kButler;
@@ -93,7 +120,7 @@ void World::addCreature(int number, int x, int y) {
     }
 }
 
-void World::actCreature(Object &o) {
+void EpisodeWorld::actOwn(Object &o) {
     switch (o.action) {
     case Action::kYorpWalk:
         return yorpWalk(o);
@@ -106,11 +133,9 @@ void World::actCreature(Object &o) {
     case Action::kGargLook:
         return gargLook(o);
     case Action::kVorticonWalk:
-        return vorticonWalk(o);
     case Action::kVorticonJump:
-        return vorticonJump(o);
     case Action::kVorticonLook:
-        return vorticonLook(o);
+        return actVorticon(o, sprite::kVorticon);
     case Action::kButlerWalk:
         return butlerWalk(o);
     case Action::kButlerTurn:
@@ -135,28 +160,25 @@ void World::actCreature(Object &o) {
     }
 }
 
-void World::creatureMeets(Object &o, const Object &other) {
-    const bool shot = other.kind == Kind::kShot || other.kind == Kind::kTankShot;
+void EpisodeWorld::meetOwn(Object &o, const Object &other) {
     constexpr int kThrownUp = -0x50;
     switch (o.contact) {
     case Contact::kYorp:
-        if (shot) {
+        if (isShot(other)) {
             kill(o, sprite::kYorpDead, 2, sound::kYorpDies);
             o.speedY = kThrownUp;
         }
         return;
     case Contact::kGarg:
-        if (shot) {
+        if (isShot(other)) {
             kill(o, sprite::kGargDead, 2, sound::kGargDies);
             o.speedY = kThrownUp;
         }
         return;
     case Contact::kVorticon:
-        if (shot && o.hits-- == 0) {
-            killVorticon(o);
-            Thing &border = addThing();
-            border.kind = ThingKind::kBorder;
-            border.action = ThingAction::kFlash;
+        if (isShot(other) && o.hits-- == 0) {
+            killVorticon(o, sprite::kVorticon);
+            flashBorder();
         }
         return;
     case Contact::kButler:
@@ -176,31 +198,86 @@ void World::creatureMeets(Object &o, const Object &other) {
     }
 }
 
-void World::kill(Object &o, int16_t picture, int pictures, int sound) {
+// (0x45c4)
+void EpisodeWorld::keenMeets(Object &o, Object &other) {
+    switch (other.kind) {
+    case Kind::kYorp:
+        if (other.action == Action::kYorpStunned)
+            break;
+        if (o.speedY > 0 && o.y + kHalfTile <= other.y) {
+            other.action = Action::kYorpStunned;
+            other.time = 0;
+            o.speedY = 0;
+            o.action = Action::kWalk;
+            _console.play(sound::kStun);
+        } else {
+            pushKeen(o, other);
+        }
+        break;
+    case Kind::kButler:
+    case Kind::kTank:
+        pushKeen(o, other);
+        break;
+    case Kind::kEnemyShot:
+        if (o.action == Action::kFrozen) {
+            o.time = 0;
+            break;
+        }
+        [[fallthrough]];
+    case Kind::kGarg:
+    case Kind::kVorticon:
+        killKeen();
+        break;
+    case Kind::kIce:
+        freezeKeen(o, other, 0x320);
+        _console.play(sound::kFreeze);
+        break;
+    default:
+        break;
+    }
+}
+
+void EpisodeWorld::wake(Object &o) {
+    if (o.action != Action::kYorpStunned)
+        return;
+    o.action = Action::kYorpLook;
     o.time = 0;
-    o.own = int16_t(pictures);
-    o.picture = picture;
-    o.action = Action::kFall;
-    o.contact = Contact::kNothing;
-    _console.play(sound);
 }
 
-void World::killVorticon(Object &o) {
-    kill(o, sprite::kVorticonDead, 6, sound::kVorticonDies);
+void EpisodeWorld::touchOwnTile(int does, int x, int y) {
+    if (does < behaviour::kFirstPart || does > behaviour::kLastPart)
+        return;
+    _progress.parts[size_t(does - behaviour::kFirstPart)] = true;
+    takePoints(kPartPoints);
+    _console.play(sound::kPart);
+    setTile(x, y, tile::kNothing);
 }
 
-int16_t World::towardsKeen(const Object &o, int speed) const {
-    return int16_t(o.x > _objects.front().x ? -speed : speed);
+uint16_t EpisodeWorld::tileLeft(int x, int y, int does) const {
+    if (does == behaviour::kStatue)
+        return _number == kBlueStatueLevel ? tile::kSpentBlue : tile::kSpentPurple;
+    return behaviour::givesPoints(does) && tileAt(x, y) >= tile::kSecret ? tile::kNothingInSecret : tile::kNothing;
 }
 
-void World::turn(Object &o, unsigned sides, int speed) const {
-    if (sides & kRightSide)
-        o.speedX = int16_t(-speed);
-    if (sides & kLeftSide)
-        o.speedX = int16_t(speed);
+Message EpisodeWorld::message() const {
+    const auto said = std::ranges::find(words::kMessages, _number, &words::Message::level);
+    if (said == words::kMessages.end())
+        return {};
+    return {said->at, said->lines, 21, 10, 5};
 }
 
-void World::yorpWalk(Object &o) {
+// Whoever dies where a part of the ship is has to find it again.
+void EpisodeWorld::loseFinds() {
+    struct PartPlace {
+        int level;
+        size_t part;
+    };
+    for (const PartPlace &place : {PartPlace{4, 0}, PartPlace{3, 1}, PartPlace{8, 2}, PartPlace{16, 3}})
+        if (place.level == _number)
+            _progress.parts[place.part] = false;
+}
+
+void EpisodeWorld::yorpWalk(Object &o) {
     constexpr int kHighestHop = 0x80;
     if (o.speedY == 0) {
         if (_random.next() < _ticks) {
@@ -215,7 +292,7 @@ void World::yorpWalk(Object &o) {
     turn(o, move(o), kYorpSpeed);
 }
 
-void World::yorpLook(Object &o) {
+void EpisodeWorld::yorpLook(Object &o) {
     constexpr int kWhole = 200;
     o.speedX = 0;
     o.picture = int16_t(sprite::kYorpLook + (_console.lastStep() >> 5 & 3));
@@ -228,7 +305,7 @@ void World::yorpLook(Object &o) {
     move(o);
 }
 
-void World::yorpStunned(Object &o) {
+void EpisodeWorld::yorpStunned(Object &o) {
     constexpr int kWhole = 800;
     o.picture = int16_t(sprite::kYorpStunned + (_console.lastStep() >> 4 & 1));
     o.time = int16_t(o.time + _ticks);
@@ -241,7 +318,7 @@ void World::yorpStunned(Object &o) {
     move(o);
 }
 
-void World::gargWalk(Object &o) {
+void EpisodeWorld::gargWalk(Object &o) {
     constexpr int kLeap = 200;
     if (o.speedY == 0 && std::abs(o.speedX) < kGargRunning && _random.next() < _ticks) {
         o.action = Action::kGargLook;
@@ -260,7 +337,7 @@ void World::gargWalk(Object &o) {
     }
 }
 
-void World::gargLook(Object &o) {
+void EpisodeWorld::gargLook(Object &o) {
     constexpr int kWhole = 80;
     o.speedX = 0;
     o.picture = int16_t(sprite::kGargLook + (_console.lastStep() >> 5 & 3));
@@ -274,56 +351,14 @@ void World::gargLook(Object &o) {
     o.action = Action::kGargWalk;
 }
 
-void World::vorticonWalk(Object &o) {
-    constexpr int kHighestJump = 300;
-    o.picture =
-        int16_t((o.speedX > 0 ? sprite::kVorticonRight : sprite::kVorticonLeft) + (_console.lastStep() >> 4 & 3));
-    if (_random.next() < _ticks * 2) {
-        o.speedY = int16_t(-_random.upTo(kHighestJump));
-        o.action = Action::kVorticonJump;
-    } else if (_random.next() < _ticks * 2) {
-        const int speed = std::abs(o.speedX);
-        const int other = speed == kVorticonSpeed     ? kVorticonRunning
-                          : speed == kVorticonRunning ? kVorticonSpeed
-                                                      : speed;
-        o.speedX = int16_t(o.speedX < 0 ? -other : other);
-    }
-    fall(o);
-    turn(o, move(o), kVorticonSpeed);
-}
-
-void World::vorticonJump(Object &o) {
-    o.picture = o.speedX > 0 ? sprite::kVorticonJumpRight : sprite::kVorticonJumpLeft;
-    fall(o);
-    const unsigned sides = move(o);
-    if (sides & kBottomSide) {
-        o.action = Action::kVorticonLook;
-        o.time = 0;
-    }
-    turn(o, sides, kVorticonSpeed);
-}
-
-void World::vorticonLook(Object &o) {
-    constexpr int kWhole = 80;
-    o.speedX = 0;
-    o.picture = int16_t(sprite::kVorticonLook + (_console.lastStep() >> 5 & 3));
-    o.time = int16_t(o.time + _ticks);
-    if (o.time >= kWhole) {
-        o.speedX = towardsKeen(o, kVorticonSpeed);
-        o.action = Action::kVorticonWalk;
-    }
-    fall(o);
-    move(o);
-}
-
-void World::startTurn(Object &o, int speed) const {
+void EpisodeWorld::startTurn(Object &o, int speed) const {
     o.own = int16_t(speed);
     o.action = o.kind == Kind::kTank ? Action::kTankTurn : Action::kButlerTurn;
     o.speedX = 0;
     o.time = 0;
 }
 
-void World::butlerWalk(Object &o) {
+void EpisodeWorld::butlerWalk(Object &o) {
     o.picture = int16_t((o.speedX > 0 ? sprite::kButlerRight : sprite::kButlerLeft) + (_console.lastStep() >> 5 & 3));
     fall(o);
     const unsigned sides = move(o);
@@ -339,7 +374,7 @@ void World::butlerWalk(Object &o) {
         startTurn(o, kRobotSpeed);
 }
 
-void World::butlerTurn(Object &o) {
+void EpisodeWorld::butlerTurn(Object &o) {
     constexpr int kWhole = 50;
     o.time = int16_t(o.time + _ticks);
     if (o.time > kWhole) {
@@ -351,7 +386,7 @@ void World::butlerTurn(Object &o) {
     move(o);
 }
 
-void World::tankWalk(Object &o) {
+void EpisodeWorld::tankWalk(Object &o) {
     constexpr int kBack = 0xb4;
     o.picture = int16_t((o.speedX > 0 ? sprite::kTankRight : sprite::kTankLeft) + (_console.lastStep() >> 3 & 3));
     if (_random.next() < _ticks) {
@@ -377,7 +412,7 @@ void World::tankWalk(Object &o) {
         startTurn(o, kRobotSpeed);
 }
 
-void World::tankTurn(Object &o) {
+void EpisodeWorld::tankTurn(Object &o) {
     constexpr int kWhole = 50;
     o.time = int16_t(o.time + _ticks);
     o.picture = int16_t(sprite::kTankTurn + (_console.lastStep() >> 4 & 1));
@@ -387,22 +422,29 @@ void World::tankTurn(Object &o) {
     }
 }
 
-void World::tankShoot(Object &o) {
+void EpisodeWorld::tankShoot(Object &o) {
     constexpr int kAiming = 80;
     constexpr int kWhole = 120;
     constexpr int kShotSpeed = 350;
     o.time = int16_t(o.time + _ticks);
     if (!o.own && o.time > kAiming) {
         _console.play(sound::kTankShoots);
-        addTankShot(o, o.next < 0 ? -kShotSpeed : kShotSpeed);
+        addEnemyShot(o.x, o.y, 5 * kPixel, o.next < 0 ? -kShotSpeed : kShotSpeed);
         o.own = 1;
     }
     if (o.time > kWhole)
         startTurn(o, towardsKeen(o, kRobotSpeed));
 }
 
+void EpisodeWorld::actOwnThing(Thing &thing) {
+    if (thing.action == ThingAction::kThrow)
+        throwIce(thing);
+    else
+        dropStone(thing);
+}
+
 // Each time the clock's seventh bit changes, if it's near the view (0x204a).
-void World::throwIce(Thing &thing) {
+void EpisodeWorld::throwIce(Thing &thing) {
     constexpr int kSpeed = 200;
     const int turn = int(_console.lastStep() >> 7);
     if (int16_t(turn) == thing.own[0])
@@ -429,7 +471,7 @@ void World::throwIce(Thing &thing) {
     }
 }
 
-void World::iceFly(Object &o) {
+void EpisodeWorld::iceFly(Object &o) {
     constexpr int kSpeed = 300;
     if (!move(o))
         return;
@@ -450,7 +492,7 @@ void World::iceFly(Object &o) {
 }
 
 // Through walls (0x2151).
-void World::iceBitFly(Object &o) {
+void EpisodeWorld::iceBitFly(Object &o) {
     constexpr int kWhole = 60;
     o.time = int16_t(o.time + _ticks);
     if (o.time > kWhole) {
@@ -463,7 +505,7 @@ void World::iceBitFly(Object &o) {
 }
 
 // The last Vorticon dies at once, wherever it is (0x22bb).
-void World::breakChain(Object &o) {
+void EpisodeWorld::breakChain(Object &o) {
     o.contact = Contact::kNothing;
     burst(o);
     Thing &stone = addThing();
@@ -474,11 +516,11 @@ void World::breakChain(Object &o) {
     const auto last =
         std::find_if(_objects.rbegin(), _objects.rend(), [](const Object &v) { return v.kind == Kind::kVorticon; });
     if (last != _objects.rend())
-        killVorticon(*last);
+        killVorticon(*last, sprite::kVorticon);
 }
 
 // A tile further down each time the clock's fifth bit changes, four in all (0x2369).
-void World::dropStone(Thing &thing) {
+void EpisodeWorld::dropStone(Thing &thing) {
     constexpr int kReach = 4; // tiles, to either side
     constexpr int kTiles = 4;
     const int turn = int(_console.lastStep() >> 5);
@@ -496,4 +538,4 @@ void World::dropStone(Thing &thing) {
         thing.kind = ThingKind::kNone;
 }
 
-} // namespace reluva::keen::vorticons
+} // namespace reluva::keen::vorticons::episode1

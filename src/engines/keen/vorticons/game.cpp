@@ -32,6 +32,7 @@ const Level &Game::level(int number) const {
 void Game::startNew() {
     progress = {};
     progress.lives = kLives;
+    episode.equip(progress);
     lastExtraLife = 0;
     const Level &map = level(kMapLevel);
     const auto keen = std::ranges::find(map.objects, kKeenNumber);

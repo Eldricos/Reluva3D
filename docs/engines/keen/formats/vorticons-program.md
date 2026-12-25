@@ -41,8 +41,8 @@ Episode 3's table is for 91 more tiles than its `EGAHEAD` has.
 
 Episode 1's menus, windows and messages are strings in its data segment, each
 ended by a 0, with a 0Ah where a line ends. A window's lines are strings one
-after another. `episode1_words.h` has the place of each and what it's for, never
-what it says.
+after another. `words.h` and `episode1/episode.cpp` have the place of each and what
+it's for, never what it says.
 
 Two tables are there too: a letter for each key by its scan code (0x244e), and
 the ship's moves in [the ending](../systems/vorticons-menus.md#the-ending), pairs

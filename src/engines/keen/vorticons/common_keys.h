@@ -3,7 +3,7 @@
 
 #pragma once
 
-// The keys that work anywhere in episode 1: the status window, the function
+// The keys that work anywhere in episodes 1 to 3: the status window, the function
 // keys and the cheats. See docs/engines/keen/systems/vorticons-menus.md.
 
 #include <string>
@@ -20,6 +20,8 @@ bool functionKey(Game &game, int level);
 /** The window that Space opens. */
 void showStatus(Game &game);
 
+/** Shows the start of one of the long texts, as readText() does. */
+void drawText(Game &game, const std::string &name, int top, int bottom);
 /** One of the long texts, by its file's name, in a window between two rows; the player moves through it. */
 void readText(Game &game, const std::string &name, int top, int bottom);
 

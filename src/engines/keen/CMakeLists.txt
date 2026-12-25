@@ -22,10 +22,14 @@ reluva_add_engine(keen
         galaxy/text.cpp
         vorticons/common_keys.cpp
         vorticons/console.cpp
+        vorticons/cutscene.cpp
         vorticons/data.cpp
-        vorticons/ending.cpp
-        vorticons/episode1_creatures.cpp
-        vorticons/episode1_game.cpp
+        vorticons/episode.cpp
+        vorticons/episode1/ending.cpp
+        vorticons/episode1/episode.cpp
+        vorticons/episode1/episode_map.cpp
+        vorticons/episode1/episode_title.cpp
+        vorticons/episode1/episode_world.cpp
         vorticons/game.cpp
         vorticons/game_over.cpp
         vorticons/graphics.cpp
@@ -47,6 +51,7 @@ reluva_add_engine(keen
         vorticons/title.cpp
         vorticons/windows.cpp
         vorticons/world.cpp
+        vorticons/world_creatures.cpp
         vorticons/world_keen.cpp
         vorticons/world_shots.cpp
         vorticons/world_tiles.cpp)

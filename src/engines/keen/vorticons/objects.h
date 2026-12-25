@@ -19,22 +19,23 @@ constexpr int tileOf(int32_t place) {
     return place >> 12;
 }
 
-/** What an object is, as the program numbers them: others tell it by this. */
-enum class Kind : int16_t {
+/** What an object is: others tell it by this. */
+enum class Kind : uint8_t {
     kNone = 0, ///< A free place in the list.
-    kKeen = 1,
-    kYorp = 2,
-    kGarg = 3,
-    kVorticon = 4,
-    kButler = 5, ///< The robot that pushes.
-    kTank = 6,   ///< The robot that shoots.
-    kChain = 8,  ///< What holds up the stone over the last Vorticon.
-    kShot = 10,  ///< Keen's.
-    kTankShot = 11,
-    kIceBit = 12,
-    kBurst = 13, ///< A shot that has hit something, in its first step.
-    kSpent = 14, ///< What's left of a shot or a creature, which nothing touches.
-    kIce = 15,
+    kKeen,
+    kShot,      ///< Keen's.
+    kEnemyShot, ///< Anyone else's.
+    kBurst,     ///< A shot that has hit something, in its first step.
+    kSpent,     ///< What's left of a shot or a creature, which nothing touches.
+    kVorticon,
+    // Episode 1's.
+    kYorp,
+    kGarg,
+    kButler, ///< The robot that pushes.
+    kTank,   ///< The robot that shoots.
+    kChain,  ///< What holds up the stone over the last Vorticon.
+    kIceBit,
+    kIce,
 };
 
 /** What an object does at each step. */
@@ -55,15 +56,17 @@ enum class Action : uint8_t {
     kBurst,
     kFall, ///< A dying creature, its pictures going on.
     kLie,
-    // Episode 1's creatures.
+    kVanish,
+    // Creatures of more than one episode.
+    kVorticonWalk,
+    kVorticonJump,
+    kVorticonLook,
+    // Episode 1's.
     kYorpWalk,
     kYorpLook,
     kYorpStunned,
     kGargWalk,
     kGargLook,
-    kVorticonWalk,
-    kVorticonJump,
-    kVorticonLook,
     kButlerWalk,
     kButlerTurn,
     kTankLand, ///< Until it first stands on the ground.
@@ -72,7 +75,6 @@ enum class Action : uint8_t {
     kTankShoot,
     kIceFly,
     kIceBitFly,
-    kVanish,
 };
 
 /** What an object does when it touches another. */
@@ -80,11 +82,11 @@ enum class Contact : uint8_t {
     kNothing,
     kKeen,
     kShot,
-    kTankShot,
+    kEnemyShot,
+    kVorticon,
     // Episode 1's creatures.
     kYorp,
     kGarg,
-    kVorticon,
     kButler,
     kTank,
     kChain,
@@ -125,17 +127,27 @@ struct Object {
 };
 
 /** What a thing is. */
-enum class ThingKind : int16_t {
+enum class ThingKind : uint8_t {
     kNone = 0, ///< A free place in the list.
-    kDoor = 1,
-    kBridge = 2,
-    kIceCannon = 3,
-    kStone = 4,  ///< The one that falls on the last Vorticon.
-    kBorder = 5, ///< Colours going round the screen.
+    kDoor,
+    kBridge,
+    kBorder, ///< Colours going round the screen.
+    // Episode 1's.
+    kIceCannon,
+    kStone, ///< The one that falls on the last Vorticon.
 };
 
 /** What a thing does at each step. */
-enum class ThingAction : uint8_t { kNothing, kOpen, kExtend, kWithdraw, kThrow, kDrop, kFlash };
+enum class ThingAction : uint8_t {
+    kNothing,
+    kOpen,
+    kExtend,
+    kWithdraw,
+    kFlash,
+    // Episode 1's.
+    kThrow,
+    kDrop,
+};
 
 /** Something of a level that changes its tiles, or comes from one. */
 struct Thing {

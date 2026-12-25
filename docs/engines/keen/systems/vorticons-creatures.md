@@ -1,6 +1,6 @@
 # Commander Keen: episode 1's creatures
 
-> **Status:** done · **Code:** `src/engines/keen/vorticons/episode1_creatures.cpp`, `world_shots.cpp` · **Checked against:** the original running, step by step · **Confidence:** confirmed unless marked
+> **Status:** done · **Code:** `src/engines/keen/vorticons/episode1/episode_world.cpp`, `src/engines/keen/vorticons/world_creatures.cpp`, `world_shots.cpp` · **Checked against:** the original running, step by step · **Confidence:** confirmed unless marked
 
 ## Overview
 

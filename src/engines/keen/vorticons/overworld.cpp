@@ -3,45 +3,36 @@
 
 #include "engines/keen/vorticons/overworld.h"
 
+#include "engines/keen/vorticons/art.h"
 #include "engines/keen/vorticons/common_keys.h"
-#include "engines/keen/vorticons/ending.h"
-#include "engines/keen/vorticons/episode1.h"
-#include "engines/keen/vorticons/episode1_words.h"
+#include "engines/keen/vorticons/episode.h"
 #include "engines/keen/vorticons/game.h"
 #include "engines/keen/vorticons/game_over.h"
 #include "engines/keen/vorticons/world.h"
 
 #include <algorithm>
 #include <array>
-#include <string>
+#include <memory>
 
 namespace reluva::keen::vorticons {
 
 namespace {
 
-// What the map's objects are: a level's number, with kBlocked while it's in the way, or one of these.
-constexpr int kBlocked = 0x8000;
-constexpr int kKeenNumber = 0xff;
-constexpr int kShipNumber = 0x14;
-constexpr int kTeleporter = 0x20; // plus where it goes, and where it is times 4, each from 1
-
-struct Teleporter {
-    int32_t x;
-    int32_t y;
-    bool light; // on light ground
-};
-constexpr std::array<Teleporter, 3> kTeleporters = {
-    {{28 * kTile, 6 * kTile, true}, {36 * kTile, 5 * kTile, true}, {62 * kTile, 37 * kTile, false}}};
-// Where the teleporter in a level leads.
-constexpr size_t kFromLevel = 2;
+constexpr int kKeenNumber = 0xff; // in the map's objects
 
 // Where the view is around Keen once he's put somewhere.
 constexpr int32_t kAroundX = 9 * kTile;
 constexpr int32_t kAroundY = 3 * kTile;
 
+// His sprites, from the first.
+constexpr int16_t kRight = 0;
+constexpr int16_t kDown = 4;
+constexpr int16_t kLeft = 8;
+constexpr int16_t kUp = 12;
+
 } // namespace
 
-Overworld::Overworld(Game &game) : _game(game), _console(game.console) {
+Overworld::Overworld(Game &game, const MapArt &art) : _game(game), _console(game.console), _art(art) {
     _keen.kind = Kind::kKeen;
 }
 
@@ -67,7 +58,7 @@ void Overworld::play() {
         draw();
         if (last == LevelEnd::kDied)
             showLives();
-        // The teleporter has shown the map already.
+        // A teleporter has shown the map already.
         if (last != LevelEnd::kTeleported)
             _console.fadeIn();
         if (last == LevelEnd::kDied) {
@@ -86,32 +77,23 @@ void Overworld::play() {
                 return showGameOver(_game);
         }
         _console.play(sound::kEnterLevel);
-        World world(_game, _entering);
-        last = world.play();
-        switch (last) {
-        case LevelEnd::kToTitle:
+        // It's still what's shown at the game's end.
+        const std::unique_ptr<World> world = _game.episode.level(_game, _entering);
+        last = world->play();
+        if (last == LevelEnd::kToTitle)
             return showGameOver(_game);
-        case LevelEnd::kDied:
-            // The level is still what's shown, once the last life is lost.
+        if (last == LevelEnd::kDied) {
             if (--progress.lives <= -1) {
                 _console.waitForSound();
-                _console.fadeIn();
+                loseGame();
                 return showGameOver(_game);
             }
             continue;
-        case LevelEnd::kExit:
+        }
+        if (last == LevelEnd::kExit)
             progress.done[size_t(_entering - 1)] = true;
-            break;
-        case LevelEnd::kTeleported:
-            teleportFromLevel();
-            break;
-        case LevelEnd::kLitUp:
-            break;
-        }
-        if (std::ranges::all_of(progress.parts, [](bool part) { return part; })) {
-            showEnding(_game);
+        if (finish(last))
             return showGameOver(_game);
-        }
     }
 }
 
@@ -131,14 +113,14 @@ void Overworld::restore() {
         const int size = big ? 2 : 1;
         for (int i = 0; i < size * size; ++i) {
             objectAt(x + i % size, y + i / size) = 0;
-            tileAt(x + i % size, y + i / size) = uint16_t(big ? tile::kBigDone + i : tile::kDone);
+            tileAt(x + i % size, y + i / size) = uint16_t(big ? _art.bigDone + i : _art.done);
         }
     }
     _keen.x = progress.mapX;
     _keen.y = progress.mapY;
     _keen.moveX = 0;
     _keen.moveY = 0;
-    _keen.picture = sprite::kMapDown;
+    _keen.picture = int16_t(_art.keen + kDown);
     _view.x = progress.mapViewX;
     _view.y = progress.mapViewY;
 }
@@ -166,24 +148,24 @@ void Overworld::walk(const Controls &controls) {
         int16_t y;
         int16_t picture;
     };
-    constexpr std::array<Way, 8> kWays = {{{0, -kStep, sprite::kMapUp},
-                                           {kStep, -kStep, sprite::kMapUp},
-                                           {kStep, 0, sprite::kMapRight},
-                                           {kStep, kStep, sprite::kMapDown},
-                                           {0, kStep, sprite::kMapDown},
-                                           {-kStep, kStep, sprite::kMapDown},
-                                           {-kStep, 0, sprite::kMapLeft},
-                                           {-kStep, -kStep, sprite::kMapUp}}};
+    constexpr std::array<Way, 8> kWays = {{{0, -kStep, kUp},
+                                           {kStep, -kStep, kUp},
+                                           {kStep, 0, kRight},
+                                           {kStep, kStep, kDown},
+                                           {0, kStep, kDown},
+                                           {-kStep, kStep, kDown},
+                                           {-kStep, 0, kLeft},
+                                           {-kStep, -kStep, kUp}}};
     const Sprite &sprite = _game.data.graphics.sprites[size_t(_keen.picture)];
     _keen.box = {_keen.x + sprite.left * kPixel, _keen.y + sprite.top * kPixel, _keen.x + sprite.right * kPixel,
                  _keen.y + sprite.bottom * kPixel};
     const Entrance entrance = controls.button() ? entranceUnderKeen() : Entrance();
 
     const bool walking = controls.direction != Controls::kNoDirection;
-    const Way way = walking ? kWays[size_t(controls.direction)] : Way{0, 0, _keen.picture};
+    const Way way = walking ? kWays[size_t(controls.direction)] : Way{0, 0, int16_t(_keen.picture - _art.keen)};
     _keen.moveX = way.x;
     _keen.moveY = way.y;
-    _keen.picture = way.picture;
+    _keen.picture = int16_t(_art.keen + way.picture);
     const uint32_t clock = _console.lastStep();
     unsigned walls = 0;
     if (!_game.god) {
@@ -222,57 +204,6 @@ Overworld::Entrance Overworld::entranceUnderKeen() {
     return found;
 }
 
-// (0xae1c)
-bool Overworld::useEntrance(const Entrance &entrance) {
-    if (entrance.number == kShipNumber) {
-        showMissingParts();
-        return true;
-    }
-    if (!(entrance.number & kTeleporter))
-        return false;
-    const int to = (entrance.number & 3) - 1;
-    const int from = (entrance.number >> 2 & 3) - 1;
-    if (to < 0 || from < 0)
-        return false;
-    _console.play(sound::kTeleport);
-    flicker(entrance.x, entrance.y, kTeleporters[size_t(from)].light);
-    const Teleporter &there = kTeleporters[size_t(to)];
-    moveKeen(there.x, there.y);
-    flicker(tileOf(there.x), tileOf(there.y), there.light);
-    waitForButtons();
-    return true;
-}
-
-// The way from the last level's teleporter to the far side of the map (0x8919).
-void Overworld::teleportFromLevel() {
-    _level = _game.level(kMapLevel);
-    _game.scene.setLevel(_level);
-    _console.play(sound::kTeleport);
-    _keen.picture = sprite::kMapDown;
-    const Teleporter &there = kTeleporters[kFromLevel];
-    moveKeen(there.x, there.y);
-    _console.step();
-    draw();
-    _console.fadeIn();
-    flicker(tileOf(there.x), tileOf(there.y), there.light);
-    waitForButtons();
-}
-
-void Overworld::flicker(int x, int y, bool light) {
-    constexpr int kSteps = 16;
-    constexpr uint16_t kWorking = 0x152; // the first of four
-    constexpr uint16_t kWorkingLight = 0x156;
-    constexpr uint16_t kStill = 0x145;
-    constexpr uint16_t kStillLight = 0x63;
-    for (int i = 0; i < kSteps; ++i) {
-        _console.step();
-        // The original never says where it starts: it was the first each time it was seen (0xaf8a).
-        tileAt(x, y) = uint16_t((light ? kWorkingLight : kWorking) + i / 2 % 4);
-        draw();
-    }
-    tileAt(x, y) = light ? kStillLight : kStill;
-}
-
 void Overworld::waitForButtons() {
     Controls controls;
     do {
@@ -283,33 +214,15 @@ void Overworld::waitForButtons() {
     } while (controls.button());
 }
 
-void Overworld::showMissingParts() {
-    constexpr int kFrames = 15;
-    const Program &program = _game.data.program;
-    Windows &windows = _game.windows;
-    windows.open(20, 8);
-    const int left = windows.column();
-    windows.print(program.string(words::kMissingParts));
-    windows.print(program.strings(words::kGetThem, 2));
-    windows.print(program.string(words::kKey));
-    for (int i = 0; i < int(_game.progress.parts.size()); ++i)
-        if (!_game.progress.parts[size_t(i)])
-            _game.page.drawAt(_game.data.graphics.tiles[size_t(tile::kMissingPart + i)], left + 3 + i * 4,
-                              (windows.row() - 4) * 8);
-    windows.show();
-    _console.frames(kFrames);
-    windows.waitForAnything();
-}
-
 // (0x8f26)
 void Overworld::showLives() {
     constexpr int kMost = 6;
     Windows &windows = _game.windows;
     windows.open(16, 4);
     const int left = windows.column();
-    windows.print(_game.data.program.string(words::kLivesLeft));
+    windows.print(_game.data.program.string(_game.episode.words().livesLeft));
     for (int i = 0; i < std::min<int>(_game.progress.lives, kMost); ++i)
-        _game.page.drawAt(_game.data.graphics.sprites[sprite::kMapDown].picture, left + 1 + i * 2,
+        _game.page.drawAt(_game.data.graphics.sprites[size_t(_art.keen + kDown)].picture, left + 1 + i * 2,
                           windows.row() * 8 + 11);
     windows.show();
     _console.play(sound::kLivesLeft);

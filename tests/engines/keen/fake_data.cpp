@@ -5,7 +5,7 @@
 
 #include "common/bytes.h"
 #include "engines/keen/galaxy/program.h"
-#include "engines/keen/vorticons/episode1_words.h"
+#include "engines/keen/vorticons/episode.h"
 #include "tests/support/lzexe_writer.h"
 #include "tests/support/zip_writer.h"
 
@@ -14,8 +14,6 @@
 #include <functional>
 
 namespace reluva::keen::test {
-
-namespace words = vorticons::words;
 
 namespace {
 
@@ -616,6 +614,7 @@ Bytes makeLevel(const std::vector<std::string> &rows, const std::map<char, uint1
 }
 
 void makeEpisode1(const std::filesystem::path &dir) {
+    const vorticons::Words &words = vorticons::episodeOf(1).words();
     // A tile for each character, at its code.
     makeVorticonsProgram(
         dir, 1,
@@ -650,12 +649,12 @@ void makeEpisode1(const std::filesystem::path &dir) {
                 return touching(0);
             }
         },
-        {{words::kMenu, std::string("  begin\n\0  go on\n\0  3\n\0  4\n\0  5\n\0  6\n\0  7\n\0  8\n", 50)},
-         {words::kFirstNames, "one"},
-         {words::kFirstNames + 15, "two"},
-         {words::kFirstNames + 30, "three"},
-         {words::kWhichSave, "Which?"},
-         {words::kEnterName, "Name:"}});
+        {{words.menu, std::string("  begin\n\0  go on\n\0  3\n\0  4\n\0  5\n\0  6\n\0  7\n\0  8\n", 50)},
+         {words.firstNames, "one"},
+         {words.firstNames + 15, "two"},
+         {words.firstNames + 30, "three"},
+         {words.whichSave, "Which?"},
+         {words.enterName, "Name:"}});
     Pictures counts;
     counts.tiles = kVorticons[0].tileCount;
     counts.widths.assign(18, 24);

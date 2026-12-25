@@ -10,8 +10,8 @@
 #include "common/stream.h"
 #include "engines/keen/vorticons/common_keys.h"
 #include "engines/keen/vorticons/data.h"
-#include "engines/keen/vorticons/episode1.h"
-#include "engines/keen/vorticons/episode1_game.h"
+#include "engines/keen/vorticons/art.h"
+#include "engines/keen/vorticons/episode.h"
 #include "engines/keen/vorticons/game.h"
 #include "engines/keen/vorticons/movement.h"
 #include "engines/keen/vorticons/overworld.h"
@@ -83,7 +83,7 @@ struct Played {
         if (!std::filesystem::exists(dir / "KEEN1.EXE"))
             keen::test::makeEpisode1(dir);
         CHECK(!load(dir, 1, data));
-        CHECK(!checkEpisode1(data));
+        CHECK(!check(data));
         CHECK(!console.start());
         Random::Tables tables;
         for (size_t i = 0; i < tables.numbers.size(); ++i)
@@ -193,7 +193,8 @@ void testMovement() {
 void testLevel(const std::filesystem::path &tmp) {
     Played played(tmp / "game");
     Game &game = *played.game;
-    World world(game, 1);
+    const std::unique_ptr<World> level = game.episode.level(game, 1);
+    World &world = *level;
     played.at[3] = [&] {
         CHECK(world.objects().size() == 1 && world.objects()[0].kind == Kind::kKeen);
         played.system.key(key::kRight, true);
@@ -210,7 +211,8 @@ void testLevel(const std::filesystem::path &tmp) {
 
 void testDeath(const std::filesystem::path &tmp) {
     Played played(tmp / "game");
-    World world(*played.game, 2);
+    const std::unique_ptr<World> level = played.game->episode.level(*played.game, 2);
+    World &world = *level;
     played.at[1] = [&] { played.system.key(key::kRight, true); };
     CHECK(world.play() == LevelEnd::kDied);
     CHECK(world.objects()[0].kind == Kind::kNone);
@@ -220,7 +222,8 @@ void testDeath(const std::filesystem::path &tmp) {
 
 void testJump(const std::filesystem::path &tmp) {
     Played played(tmp / "game");
-    World world(*played.game, 2);
+    const std::unique_ptr<World> level = played.game->episode.level(*played.game, 2);
+    World &world = *level;
     int32_t ground = 0;
     int32_t highest = 0;
     played.at[10] = [&] {
@@ -251,7 +254,8 @@ void testCreatures(const std::filesystem::path &tmp) {
     reluva::test::writeFile(tmp / "game" / "LEVEL03.CK1", keen::test::makeLevel(rows, {{'K', 255}, {'Y', 1}}));
     Played played(tmp / "game");
     played.game->progress.shots = 1;
-    World world(*played.game, 3);
+    const std::unique_ptr<World> level = played.game->episode.level(*played.game, 3);
+    World &world = *level;
     const auto shoot = [&](bool down) {
         played.system.key(key::kLCtrl, down);
         played.system.key(key::kLAlt, down);
@@ -299,7 +303,7 @@ void testNextLevel(const std::filesystem::path &tmp) {
     // Held as the level's left.
     played.at[60] = [&] { played.system.key(key::kLAlt, true); };
     played.at[62] = [&] { game.toTitle = true; };
-    world = std::make_unique<World>(game, 1);
+    world = game.episode.level(game, 1);
     CHECK(world->play() == LevelEnd::kToTitle);
     CHECK(first == 1);
 
@@ -316,7 +320,7 @@ void testNextLevel(const std::filesystem::path &tmp) {
     for (int step = 22; step < 60; ++step)
         played.at[step] = look;
     played.at[60] = [&] { game.toTitle = true; };
-    world = std::make_unique<World>(game, 1);
+    world = game.episode.level(game, 1);
     CHECK(world->play() == LevelEnd::kToTitle);
     CHECK(first == sprite::kPogoRight + 1);
 }
@@ -326,7 +330,7 @@ void testMap(const std::filesystem::path &tmp) {
     Played played(tmp / "game", tmp / "saves");
     Game &game = *played.game;
     CHECK(tileOf(game.progress.mapX) == 12 && tileOf(game.progress.mapY) == 8);
-    Overworld map(game);
+    const std::unique_ptr<Overworld> map = game.episode.map(game);
     played.system.answers = true;
     played.at[2] = [&] { played.system.key(key::kRight, true); };
     // Once he's in front of the level.
@@ -341,7 +345,7 @@ void testMap(const std::filesystem::path &tmp) {
             if (game.progress.done[0])
                 game.toTitle = true;
         };
-    map.play();
+    map->play();
     CHECK(entered && game.progress.done[0] && !game.progress.done[1]);
     CHECK(tileOf(game.progress.mapX) >= 13 && tileOf(game.progress.mapX) <= 15);
 }
@@ -492,7 +496,7 @@ void testTooLittle(const std::filesystem::path &tmp) {
     keen::test::makeVorticons(tmp, 1);
     Data data;
     CHECK(!load(tmp, 1, data));
-    CHECK(checkEpisode1(data).message.find("EGAHEAD") != std::string::npos);
+    CHECK(check(data).message.find("EGAHEAD") != std::string::npos);
 }
 
 } // namespace

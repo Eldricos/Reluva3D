@@ -3,10 +3,11 @@
 
 #pragma once
 
-// What every part of episode 1 works with.
+// What every part of episodes 1 to 3 works with.
 
 #include "engines/keen/vorticons/console.h"
 #include "engines/keen/vorticons/data.h"
+#include "engines/keen/vorticons/episode.h"
 #include "engines/keen/vorticons/objects.h"
 #include "engines/keen/vorticons/page.h"
 #include "engines/keen/vorticons/progress.h"
@@ -27,8 +28,9 @@ struct Game {
     /** @param savePath May be empty: then nothing is kept. */
     Game(const Data &gameData, Console &gameConsole, const Random &start, std::filesystem::path gamePath,
          std::filesystem::path savePath)
-        : data(gameData), console(gameConsole), random(start), dir(std::move(gamePath)), saves(std::move(savePath)),
-          scene(gameData.graphics, gameData.program.tiles()), windows(gameData.graphics.glyphs, page, gameConsole) {}
+        : data(gameData), episode(episodeOf(gameData.episode)), console(gameConsole), random(start),
+          dir(std::move(gamePath)), saves(std::move(savePath)), scene(gameData.graphics, gameData.program.tiles()),
+          windows(gameData.graphics.glyphs, page, gameConsole) {}
 
     /** A level by its number; an empty one if there's none. */
     const Level &level(int number) const;
@@ -38,6 +40,7 @@ struct Game {
     void showScreen(const std::string &name);
 
     const Data &data;
+    const Episode &episode;
     Console &console;
     Random random;
     std::filesystem::path dir;   ///< The game's own, which is only read.
