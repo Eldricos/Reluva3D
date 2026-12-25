@@ -188,7 +188,10 @@ survey's index).
 
 | Address | What |
 |---|---|
-| 0x4c8a90 | Loads a module's resources by the name `CURRENTGAME:<module>` (0x7358c0 + the name, 0x4c8b18), unloading the one before first when it's another (0x4c8b5b, 0x4c8b72 → 0x4c3f40) *(from the code)* |
+| 0x4c8a90 | Loads a module's resources by the name `CURRENTGAME:<module>` (0x7358c0 + the name, 0x4c8b18), unloading the one before first when it's another (0x4c8b5b, 0x4c8b72 → 0x4c3f40) *(from the code)*. **Checked:** for the name the object already has it does nothing: 0x5e1ee0 gives 1 only when the two differ (setne at 0x5e1f1c and 0x5e1f2f), and `je 0x4c8b8f` (0x4c8b62) skips both the unload and the load (0x4c8b8a → 0x4c3bc0). Its one caller (0x4baad8) gives it the name the constructor has just stored, so there it never acts *(from the code)* |
+| 0x4c7ee0 | **Checked, new:** the module object's constructor, called only at 0x4baa93: stores `CURRENTGAME:` + its name at +0x5c (0x4c8156) and calls 0x4c3bc0 on it, whatever was loaded (0x4c822e); `ret 0xc` (0x4c8378) *(from the code)*. So the constructor is the load |
+| 0x4c8380 → 0x4c62e0 | **Checked, new:** the object's deleting destructor, slot 0 of its method table (0x73d938), calls 0x4c62e0, which calls 0x4c3f40 on +0x5c whatever it holds (0x4c63f4) *(from the code)*. So the destructor is the unload. 0x4c3f40 is called only from 0x4c5208, 0x4c5245, 0x4c63f4 and 0x4c8b72 *(from the code)* |
+| 0x4b8c60 | **Checked, new:** gets the current module's object (0x4b0d80, by the id at +0x10060, at 0x4b8c88), deletes it through slot 0 with 1 (0x4b8e8c to 0x4b8e98), then sets the id to none, 0x7f000000 (0x4b8ea2) *(from the code)* |
 | 0x4c3bc0 | ERF HD0:players (0x73d890), flag 2 (0x4c3c69); then the part after the `:`; folder CURRENTGAME: added (0x4c3d52), whether `<module>.sav` exists kept at +0x1c8, folder removed; ERF `LIPS:%s_loc` (0x73d884, 0x4c3e05) and `LIPS:localization` (0x73d870, 0x4c3e2a), flag 2; then 0x406380 (name, mode 1, the sav flag) wakes the worker (slot 0x8e8340) and waits, sleeping in a loop *(from the code)*. 0x406380 has one caller, so mode 0 (RIM `RIMS:<name>`, 0x4093a0) is never asked *(from the code)* |
 | 0x409340 | The worker's loader, mode 1 *(from the code)*:|
 | 0x409465, 0x4094d3 | RIM `RIMS:<module>_a` (0x7358e8) if a RIM `<module>_a` exists anywhere (bit 0x10); a failed add goes to 0x4097b1 *(from the code)* |
@@ -200,8 +203,8 @@ survey's index).
 | 0x4097b1 to 0x4098ca | If not from a save, and the last add worked: folder CURRENTGAME:, and if an RSV (0xbc1) or a RIM `<module>` is found, RIM `CURRENTGAME:<module>` (0x4098a0); folder removed *(from the code)* |
 | 0x409933 | Else ERF `CURRENTGAME:<module>`, flag 2 (bit 0x4): a saved game's module *(from the code)* |
 | 0x4c3f40 | The unload: the same names taken out, the MODULES: and CURRENTGAME: folders added for a while to find which (0x4c3f6b to 0x4c43f9) *(from the code)* |
-| 0x4b8fa0, 0x4b9200 | Where a module comes from, each with its folder added and removed: GAMEINPROGRESS: `.rsv`, then `.sav` (when 0x4b1970(name)); NWMFILES: `.nwm`; MODULES: `.mod`; MODULES: `.rim`; `LIVE%d:MODULES`. The source and `CURRENTGAME:<module>` are both resolved with the type found; CURRENTGAME:'s free space (0x406640) is checked against the size (0x4b9c85 to 0x4b9d84); name, source, destination and type go to [[0x79a75c]+0x14] +0x18, +0x20, +0x28, +0x30, and message 0x2c is sent (0x4ae630 → 0x56c570) *(from the code)* |
-| 0x4ba9b8 → 0x4b0f70 | **Checked, new:** the message's handler (record +0x4 of 1 or 3) calls 0x4b0f70(source, destination, type) at 0x4baa48. That calls the protection slot 0x8cb504 with (source, destination, 0), reads the destination's attributes (slot 0x8cb4fc) and, if read-only (bit 1), sets them to 0x80 (slot 0x8cb4f8; 0x4b0f9f to 0x4b0fb6); then makes the module's object (0x4c7ee0, 0x224 bytes) and runs 0x4c8a90(name) (0x4baad8) *(from the code)*. The first slot is a file copy, `CopyFileA` (in the program's own imports at 0x735188) *(inferred: its arguments and what follows)* |
+| 0x4b8fa0, 0x4b9200 | Where a module comes from, each with its folder added and removed: GAMEINPROGRESS: `.rsv`, then `.sav` (when 0x4b1970(name)); NWMFILES: `.nwm`; MODULES: `.mod`; MODULES: `.rim`; `LIVE%d:MODULES`. The source and `CURRENTGAME:<module>` are both resolved with the type found; CURRENTGAME:'s free space (0x406640) is checked against the size (0x4b9c85 to 0x4b9d84); name, source, destination and type go to [[0x79a75c]+0x14] +0x18, +0x20, +0x28, +0x30, and message 0x2c is sent (0x4ae630 → 0x56c570) *(from the code)*. **Checked, new:** before that, if a module is loaded (0x4b0d80 at 0x4b8fd0), its object is deleted through 0x4b8c60 (0x4b9088); the record is filled and sent only after (0x4b9e1b to 0x4b9ee2). Called from 0x4ba1b9 and 0x4ba302 *(from the code)* |
+| 0x4ba9b8 → 0x4b0f70 | **Checked, new:** the message's handler (record +0x4 of 1 or 3) calls 0x4b0f70(source, destination, type) at 0x4baa48. That calls the protection slot 0x8cb504 with (source, destination, 0), reads the destination's attributes (slot 0x8cb4fc) and, if read-only (bit 1), sets them to 0x80 (slot 0x8cb4f8; 0x4b0f9f to 0x4b0fb6); then makes the module's object (0x4c7ee0, 0x224 bytes) and runs 0x4c8a90(name) (0x4baad8) *(from the code)*. **Checked:** the new object's id goes to +0x10060 (0x4baaaa) *(from the code)*; that message 0x2c reaches this handler is by the record's fields, the way from 0x56c570 not traced *(inferred)*. The first slot is a file copy, `CopyFileA` (in the program's own imports at 0x735188) *(inferred: its arguments and what follows)* |
 | 0x409300, 0x409320 → 0x408d30 | Empty a folder, file by file (0x4069b0 → 0x70bbcb); used on TEMP:, CURRENTGAME: and GAMEINPROGRESS: (0x4b77ff to 0x4b7867) *(from the code; not re-checked)* |
 | 0x406820 | Copies a file (rb in, wb out, 0x73586c); used by the save (`TEMP:pifo`, 0x4b8b1c) and 0x6c4994 *(from the code; not re-checked)* |
 | 0x638417 | ERF `HAK:<name>` (0x748ffc), flag 2, the name a 16-byte field (0x57ff30) *(from the code)*; the IFO's `Mod_Hak` (0x73dc70) is read into the module at 0x4c6b92 *(from the code)*; that it's the same name *(inferred)* |
@@ -213,6 +216,13 @@ So `modules/<module>.rim` (its ARE, GIT and IFO) is copied to
 call's identity inferred)*. The `_s` and `_a` RIMs are read where they
 lie. All 234 of the install's module files are RIMs, so `MODULES:<m>` as
 a MOD is never taken there *(from the files)*.
+
+**Checked, new:** the old module's archives go out before the new
+module's come in, the same module's too: 0x4b8fa0 deletes the old object
+(its destructor unloads) before it sends the message whose handler makes
+the new one (its constructor loads). So a module loaded again has its
+archives at the heads of their kinds again *(from the code; the
+message's way to its handler inferred)*.
 
 ## The menus' RIMs
 

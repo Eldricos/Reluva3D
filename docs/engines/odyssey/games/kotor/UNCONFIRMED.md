@@ -58,6 +58,11 @@ rest.
   resources isn't taken**, nor a key of no BIF and no resource, so nine
   modules' lip-sync MODs are never asked
   ([resources.md](formats/resources.md#archives)).
+- **A module loaded again is taken out and added again**: the game
+  deletes the loaded module's object, whose destructor takes its archives
+  out, before it makes the new one, whose constructor adds them, so
+  they're at the heads of their kinds again
+  ([resources.md](formats/resources.md#a-modules-resources)).
 - **Names are matched with case ignored**, a resref cut to 16 characters
   and the type's number exact
   ([resources.md](formats/resources.md#matching)). That the fold is to
@@ -108,6 +113,10 @@ None yet.
   are never read**, nor `lips/` but for `localization.mod` and the
   modules' `_loc.mod`: the program names only `global`, `mainmenu` and
   `chargen` ([resources.md](formats/resources.md#a-modules-resources)).
+- **A module's load is asked for by a message that reaches the object's
+  maker**: 0x4b8fa0 sends it through 0x56c570, and 0x4ba9b8 handles a
+  record with its fields; the way between them wasn't traced
+  ([resources.md](formats/resources.md#a-modules-resources)).
 - **Texture Quality is read as C's `atoi` reads a number**: the
   conversion is in the runtime's encrypted pages
   ([resources.md](formats/resources.md#texture-packs)).

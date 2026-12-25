@@ -14,6 +14,7 @@
 #include "tests/engines/odyssey/fixtures.h"
 #include "tests/support/test.h"
 
+#include <algorithm>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -118,6 +119,12 @@ std::vector<std::string> order(const Resources &r) {
     for (const Container *c : r.containers())
         names.push_back(c->name());
     return names;
+}
+
+// A container's place in the order asked, from 0; past the end if it isn't there.
+size_t placeOf(const Resources &r, const std::string &name) {
+    const std::vector<std::string> names = order(r);
+    return size_t(std::find(names.begin(), names.end(), name) - names.begin());
 }
 
 void testIni() {
@@ -401,7 +408,7 @@ void testModules(const stdfs::path &tmp) {
     CHECK(added == (std::vector<std::string>{"MODULES:m03aa", "RIMS:m03aa_adx", "RIMS:m03aa_a", "LIPS:localization"}));
     CHECK(readText(r, "area.ncs") == "_adx" && readText(r, "module.ifo") == "m03aa");
 
-    // Loaded again, its archives are read again where they are.
+    // Loaded again, its archives are taken out and added again.
     CHECK(!r.loadModule("m03aa"));
     CHECK(r.moduleContainers().size() == 4);
     r.unloadModule();
@@ -421,6 +428,17 @@ void testModules(const stdfs::path &tmp) {
     const Error bad = r.loadModule("m04aa");
     CHECK(bad && bad.message.find("m04aa") != std::string::npos);
     CHECK(order(r) == startUp && r.problems().size() == 1);
+
+    // So a module loaded again has its archives at the heads of their
+    // kinds again: back before a world pack changed since.
+    Resources again;
+    CHECK(!again.open(tmp, ini("2")));
+    CHECK(!again.loadModule("m01aa"));
+    again.setTextureQuality(1);
+    CHECK(placeOf(again, "TEXTUREPACKS:tex_b") < placeOf(again, "LIPS:localization"));
+    CHECK(!again.loadModule("m01aa"));
+    CHECK(placeOf(again, "LIPS:localization") < placeOf(again, "TEXTUREPACKS:tex_b"));
+    CHECK(again.module() == "m01aa" && again.moduleContainers().size() == 4);
 }
 
 void testStreams(const stdfs::path &tmp) {

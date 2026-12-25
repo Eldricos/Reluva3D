@@ -391,8 +391,18 @@ With a module loaded from `modules/`, the order is this:
   while step 6 does (0x4095ec, 0x40979f, 0x4097b1 to 0x4098ca).
 - An add that fails skips the rest, and the program then looks for the
   module as an ERF in `currentgame/` (0x409933).
-- Loading another module takes the first's archives out first (0x4c8a90,
-  0x4c3f40). Loading the same one again loads them again in place.
+- Loading a module first deletes the loaded module's object, the same
+  module's too (0x4b9088, 0x4b8e98). Its destructor takes its archives
+  out (0x4c62e0, 0x4c63f4). The new module's object is made after, and
+  its constructor adds the new archives (0x4c7ee0, 0x4c822e).
+- So a module loaded again has its archives at the heads of their kinds
+  again: before a world pack changed since, for one.
+- 0x4c8a90, called next with the same name, would take out another
+  module's archives and add the new ones, but for that name does nothing
+  (0x4c8b62).
+- The load is asked for by a message (0x4b8fa0, 0x56c570), and its
+  handler, 0x4ba9b8, makes the new object. The way between the two
+  wasn't traced: it's read from the message's fields *(inferred)*.
 - `rims/` holds 12 RIMs, and the program names only `global`, `mainmenu`
   and `chargen`. So `miniglobal`, `subglobal`, `legal` and the `dx` twins
   aren't read *(inferred)*.

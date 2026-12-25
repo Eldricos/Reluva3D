@@ -171,14 +171,19 @@ public:
 
     /**
      * Adds a module's archives, as loading it does (0x4c3bc0, 0x409340),
-     * first taking out another module's; the same module's are read again
-     * in place (0x4c8a90). They are `HD0:players`,
-     * `LIPS:<module>_loc` and `LIPS:localization`; `RIMS:<module>_a` and
-     * `RIMS:<module>_adx` if there are such RIMs; `MODULES:<module>` if
-     * there's such a MOD, else `MODULES:<module>_s`; then the module's own
-     * RIM. The game copies that one into `currentgame/` and reads it from
-     * there; Reluva reads `modules/<module>.rim` where it lies, at the
-     * place in the order the copy has. Saved games aren't read yet.
+     * after taking out the loaded module's, even when it's the same one:
+     * the game deletes the loaded module's object, whose destructor takes
+     * its archives out, before it makes the new one, whose constructor adds
+     * them (0x4b9088, 0x4c63f4, 0x4c822e). So a module loaded again has its
+     * archives at the heads of their kinds again.
+     *
+     * They are `HD0:players`, `LIPS:<module>_loc` and `LIPS:localization`;
+     * `RIMS:<module>_a` and `RIMS:<module>_adx` if there are such RIMs;
+     * `MODULES:<module>` if there's such a MOD, else `MODULES:<module>_s`;
+     * then the module's own RIM. The game copies that one into
+     * `currentgame/` and reads it from there; Reluva reads
+     * `modules/<module>.rim` where it lies, at the place in the order the
+     * copy has. Saved games aren't read yet.
      * @return An error, with no module loaded, if it has no MOD and no
      *         RIM of its own, or one of its RIMs or its MOD doesn't read or
      *         holds nothing. Its `players` and lip-sync archives needn't be

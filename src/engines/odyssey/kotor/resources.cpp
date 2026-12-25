@@ -363,10 +363,12 @@ bool Resources::remove(ContainerKind kind, std::string_view name) {
 }
 
 Error Resources::loadModule(std::string_view module) {
-    // The same module loaded again has its archives read again in place
-    // (0x4c8b5b).
-    if (!_module.empty() && _module != module)
-        unloadModule();
+    // The loaded module's object is deleted first, the same module's too
+    // (0x4b9088, 0x4b8e98), and its destructor takes its archives out
+    // (0x4c62e0, 0x4c63f4). The new object's constructor then adds them
+    // (0x4c7ee0, 0x4c822e); 0x4c8a90, called next with the same name,
+    // does nothing (0x4c8b62).
+    unloadModule();
     _module = module;
     const std::string m(module);
     std::string why;
