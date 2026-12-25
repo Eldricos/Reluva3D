@@ -109,8 +109,9 @@ void Game::drawView(Surface &screen) {
     _renderer.fov = float(_options.fov);
     const Camera cam = playerCamera(*_world, _frac);
     worldSprites(*_world, _content.sprites, _frac, _sprites);
+    drawnPlanes(*_world, _frac, _planes);
     _seen.clear();
-    _renderer.render(*_level, cam, _sprites, _world->time(), _frame, &_seen);
+    _renderer.render(*_level, cam, _sprites, _world->time(), _frame, &_seen, _planes);
     for (int wall : _seen)
         _level->walls[size_t(wall)].flags |= wallflag::kMapped;
     drawWeapon(_frame, *_world, _content.sprites, _content.palette, _frac);

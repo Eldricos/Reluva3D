@@ -15,6 +15,7 @@
 #include "engines/strata/game/things.h"
 #include "engines/strata/game/world.h"
 #include "engines/strata/game/world_rules.h"
+#include "engines/strata/render/renderer.h"
 #include "engines/strata/starter/demo.h"
 
 #include "tests/support/test.h"
@@ -486,6 +487,56 @@ void testViewJumps(const std::filesystem::path &) {
     CHECK(loaded.pos == saved.pos && loaded.z == saved.z && sameWay(loaded.angle, saved.angle));
 }
 
+// An opening door is drawn halfway up between ticks, just as the map would be drawn with it there; its height
+// the tick left it to play by; and drawn from where a loaded game had it, not swept to.
+void testPlanesBetweenTicks(const std::filesystem::path &) {
+    Play p("map01");
+    p.world->killAll();
+    p.at(480, 192, kEast);
+    p.use(10);
+    const int door = p.sectorAt(520, 192);
+    const float from = p.world->prevCeilZ(door);
+    const float to = p.level.sectors[size_t(door)].ceilZ;
+    CHECK(to == from + rules::kDoorSpeed);
+    std::vector<PlaneHeights> planes;
+    drawnPlanes(*p.world, 0.5f, planes);
+    CHECK(planes.size() == p.level.sectors.size());
+    CHECK(nearly(planes[size_t(door)].ceilZ, (from + to) / 2));
+    CHECK(planes[size_t(door)].floorZ == p.level.sectors[size_t(door)].floorZ);
+
+    Renderer renderer(p.palette, p.textures);
+    const Camera cam = playerCamera(*p.world, 0.5f);
+    Frame between;
+    between.create(160, 100);
+    renderer.render(p.level, cam, {}, 0, between, nullptr, planes);
+    Level halfway = p.level;
+    halfway.sectors[size_t(door)].ceilZ = planes[size_t(door)].ceilZ;
+    Frame expected;
+    expected.create(160, 100);
+    renderer.render(halfway, cam, {}, 0, expected);
+    CHECK(between.px == expected.px);
+    Frame last;
+    last.create(160, 100);
+    renderer.render(p.level, cam, {}, 0, last);
+    CHECK(between.px != last.px);
+    // Heights for another map's sectors, or none, aren't drawn: the level's own are.
+    const std::vector<PlaneHeights> wrong(3, PlaneHeights{-500, 500});
+    renderer.render(p.level, cam, {}, 0, between, nullptr, wrong);
+    CHECK(between.px == last.px);
+    CHECK(p.level.sectors[size_t(door)].ceilZ == to);
+
+    MemoryWriteStream out;
+    Serializer save(nullptr, &out);
+    p.world->sync(save);
+    Play b("map01");
+    MemoryReadStream in(out.data());
+    Serializer load(&in, nullptr);
+    b.world->sync(load);
+    CHECK(!load.err());
+    drawnPlanes(*b.world, 0, planes);
+    CHECK(planes[size_t(door)].ceilZ == to);
+}
+
 // A terminal is read in reach, and not through a wall.
 void testTerminal(const std::filesystem::path &) {
     Play near({128}, 0, {thing("player1", 64, 0), thing("terminal", 110, 180, 1)});
@@ -642,6 +693,7 @@ static const reluva::test::Suite
                {"knockback", [](const std::filesystem::path &tmp) { testKnockback(tmp); }},
                {"view between ticks", [](const std::filesystem::path &tmp) { testViewBetweenTicks(tmp); }},
                {"view jumps", [](const std::filesystem::path &tmp) { testViewJumps(tmp); }},
+               {"planes between ticks", [](const std::filesystem::path &tmp) { testPlanesBetweenTicks(tmp); }},
                {"terminal", [](const std::filesystem::path &tmp) { testTerminal(tmp); }},
                {"skills", [](const std::filesystem::path &tmp) { testSkills(tmp); }},
                {"save goes on", [](const std::filesystem::path &tmp) { testSaveGoesOn(tmp); }},

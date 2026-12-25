@@ -114,6 +114,7 @@ private:
     Renderer _renderer;
     Frame _frame;
     std::vector<SpriteInstance> _sprites;
+    std::vector<PlaneHeights> _planes;
     std::vector<int> _seen;
 
     std::unique_ptr<Level> _level; // the map in play, changed by it

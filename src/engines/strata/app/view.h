@@ -22,6 +22,13 @@ Camera playerCamera(const World &world, float frac);
 void worldSprites(const World &world, const SpriteSet &sprites, float frac, std::vector<SpriteInstance> &out);
 
 /**
+ * Each sector's floor and ceiling between ticks, by sector, for
+ * Renderer::render: moving ones drawn smoothly, while the world's rules
+ * keep to the sectors' own heights.
+ */
+void drawnPlanes(const World &world, float frac, std::vector<PlaneHeights> &out);
+
+/**
  * Draws the player's weapon over `frame`, swaying as they walk, lit by
  * where they stand: the weapon pictures are made for a frame 200 high,
  * and scaled to this one.

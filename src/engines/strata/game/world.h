@@ -206,6 +206,11 @@ public:
     const PlayerState &playerState() const { return _player; }
     /** The player's eye height on the map. */
     float viewZ() const;
+    /** A sector's floor and ceiling as the last tick began: drawn moving on to the sector's own. */
+    ///@{
+    float prevFloorZ(int sector) const { return _prevFloorZ[size_t(sector)]; }
+    float prevCeilZ(int sector) const { return _prevCeilZ[size_t(sector)]; }
+    ///@}
     /** The ticks played. */
     uint32_t time() const { return _time; }
     int skill() const { return _skill; }
@@ -351,6 +356,8 @@ private:
     std::vector<int> _dimLight;      // the light its effect falls to
     std::vector<int> _noise;         // by sector: when the player's shot was last heard there (time + 1)
     std::vector<float> _scrollSpeed; // by wall
+    std::vector<float> _prevFloorZ;  // by sector, for drawing only: never saved
+    std::vector<float> _prevCeilZ;
     struct SwitchBack {
         int wall;
         int sideSector;

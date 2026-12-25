@@ -275,6 +275,13 @@ void World::keepPrevious() {
     _player.prevAngle = _actors[0].angle;
     _player.prevPitch = _player.pitch;
     _player.prevViewZ = viewZ();
+    // Kept here rather than by the movers: whatever moves a plane in a tick is drawn moving over it.
+    _prevFloorZ.resize(_level.sectors.size());
+    _prevCeilZ.resize(_level.sectors.size());
+    for (size_t s = 0; s < _level.sectors.size(); ++s) {
+        _prevFloorZ[s] = _level.sectors[s].floorZ;
+        _prevCeilZ[s] = _level.sectors[s].ceilZ;
+    }
 }
 
 void World::tickActor(int actor) {

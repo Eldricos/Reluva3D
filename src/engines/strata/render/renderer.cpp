@@ -41,8 +41,15 @@ int Renderer::lightLevel(int light, float depth) const {
 }
 
 void Renderer::render(const Level &level, const Camera &camera, std::span<const SpriteInstance> sprites, uint32_t tick,
-                      Frame &out, std::vector<int> *seen) {
+                      Frame &out, std::vector<int> *seen, std::span<const PlaneHeights> planes) {
     _level = &level;
+    if (planes.size() == level.sectors.size()) {
+        _planes.assign(planes.begin(), planes.end());
+    } else {
+        _planes.resize(level.sectors.size());
+        for (size_t s = 0; s < level.sectors.size(); ++s)
+            _planes[s] = {level.sectors[s].floorZ, level.sectors[s].ceilZ};
+    }
     _out = &out;
     _cam = camera;
     _tick = tick;
@@ -108,6 +115,7 @@ void Renderer::column(const Level &level, int x) {
     _masked.clear();
     for (int portals = 0; portals < kMaxPortals; ++portals) {
         const Sector &sec = level.sectors[size_t(s)];
+        const PlaneHeights &here = _planes[size_t(s)];
         int best = kNone;
         float bestT = kFar;
         float bestU = 0;
@@ -139,7 +147,7 @@ void Renderer::column(const Level &level, int x) {
             const Texture &tex = _textures[w.frontSide.middle];
             const float len = length(level.end(w) - level.start(w));
             const int texU = int(std::floor(u * len + w.frontSide.offsetX));
-            const float topZ = std::min(sec.ceilZ, sec.floorZ + float(tex.height)) - w.frontSide.offsetY;
+            const float topZ = std::min(here.ceilZ, here.floorZ + float(tex.height)) - w.frontSide.offsetY;
             _masked.push_back({x, std::max(t, kNearest), w.frontSide.middle, texU, topZ, 0, 0, top, bottom,
                                lightLevel(sec.light, t), pickValue(Pick::kMiddle, wi, false)});
         }
@@ -151,16 +159,16 @@ void Renderer::column(const Level &level, int x) {
         _dir = dir;
 
         const bool sky = sec.ceilTex == _textures.sky();
-        const int ceilEnd = std::clamp(rowAt(project(sec.ceilZ, t)), top, bottom);
+        const int ceilEnd = std::clamp(rowAt(project(here.ceilZ, t)), top, bottom);
         if (ceilEnd > top) {
             if (sky)
                 drawSky(x, top, ceilEnd, pickValue(Pick::kCeiling, s, false));
             else
-                drawPlane(x, top, ceilEnd, sec.ceilZ, sec.ceilTex, sec.light, pickValue(Pick::kCeiling, s, false));
+                drawPlane(x, top, ceilEnd, here.ceilZ, sec.ceilTex, sec.light, pickValue(Pick::kCeiling, s, false));
         }
-        const int floorStart = std::clamp(rowAt(project(sec.floorZ, t)), top, bottom);
+        const int floorStart = std::clamp(rowAt(project(here.floorZ, t)), top, bottom);
         if (floorStart < bottom)
-            drawPlane(x, floorStart, bottom, sec.floorZ, sec.floorTex, sec.light, pickValue(Pick::kFloor, s, false));
+            drawPlane(x, floorStart, bottom, here.floorZ, sec.floorTex, sec.light, pickValue(Pick::kFloor, s, false));
         top = std::max(top, ceilEnd);
         bottom = std::min(bottom, floorStart);
 
@@ -178,7 +186,7 @@ void Renderer::column(const Level &level, int x) {
         if (other == kNone) {
             if (top < bottom && side.middle != kNone) {
                 const Texture &tex = _textures[side.middle];
-                const float topZ = (w.flags & wallflag::kLowerUnpegged) ? sec.floorZ + float(tex.height) : sec.ceilZ;
+                const float topZ = (w.flags & wallflag::kLowerUnpegged) ? here.floorZ + float(tex.height) : here.ceilZ;
                 drawWall(x, top, bottom, tex, texU, topZ - side.offsetY, t, lightAt,
                          pickValue(Pick::kMiddle, best, back));
             } else if (top < bottom && picking) {
@@ -189,15 +197,17 @@ void Renderer::column(const Level &level, int x) {
         }
 
         const Sector &o = level.sectors[size_t(other)];
+        const PlaneHeights &there = _planes[size_t(other)];
         const bool otherSky = o.ceilTex == _textures.sky();
-        if (o.ceilZ < sec.ceilZ) {
-            const int upEnd = std::clamp(rowAt(project(o.ceilZ, t)), top, bottom);
+        if (there.ceilZ < here.ceilZ) {
+            const int upEnd = std::clamp(rowAt(project(there.ceilZ, t)), top, bottom);
             if (upEnd > top) {
                 if (sky && otherSky) {
                     drawSky(x, top, upEnd, pickValue(Pick::kCeiling, s, false));
                 } else if (side.upper != kNone) {
                     const Texture &tex = _textures[side.upper];
-                    const float topZ = (w.flags & wallflag::kUpperUnpegged) ? sec.ceilZ : o.ceilZ + float(tex.height);
+                    const float topZ =
+                        (w.flags & wallflag::kUpperUnpegged) ? here.ceilZ : there.ceilZ + float(tex.height);
                     drawWall(x, top, upEnd, tex, texU, topZ - side.offsetY, t, lightAt,
                              pickValue(Pick::kUpper, best, back));
                 } else if (picking) {
@@ -207,12 +217,12 @@ void Renderer::column(const Level &level, int x) {
             }
             top = std::max(top, upEnd);
         }
-        if (o.floorZ > sec.floorZ) {
-            const int lowStart = std::clamp(rowAt(project(o.floorZ, t)), top, bottom);
+        if (there.floorZ > here.floorZ) {
+            const int lowStart = std::clamp(rowAt(project(there.floorZ, t)), top, bottom);
             if (lowStart < bottom) {
                 if (side.lower != kNone) {
                     const Texture &tex = _textures[side.lower];
-                    const float topZ = (w.flags & wallflag::kLowerUnpegged) ? sec.ceilZ : o.floorZ;
+                    const float topZ = (w.flags & wallflag::kLowerUnpegged) ? here.ceilZ : there.floorZ;
                     drawWall(x, lowStart, bottom, tex, texU, topZ - side.offsetY, t, lightAt,
                              pickValue(Pick::kLower, best, back));
                 } else if (picking) {
@@ -224,8 +234,8 @@ void Renderer::column(const Level &level, int x) {
         }
         if (side.middle != kNone && top < bottom) {
             const Texture &tex = _textures[side.middle];
-            const float openTop = std::min(sec.ceilZ, o.ceilZ);
-            const float openBottom = std::max(sec.floorZ, o.floorZ);
+            const float openTop = std::min(here.ceilZ, there.ceilZ);
+            const float openBottom = std::max(here.floorZ, there.floorZ);
             const float topZ =
                 ((w.flags & wallflag::kLowerUnpegged) ? openBottom + float(tex.height) : openTop) - side.offsetY;
             _masked.push_back({x, t, side.middle, texU, topZ, openTop, openBottom, top, bottom, lightAt,

@@ -77,7 +77,11 @@ state or weapon the game doesn't have, or a wall's texture past the
 save's own list of names. A texture named there that the game no longer
 has isn't refused: that wall keeps its map's. Loading starts the save's
 map afresh from its file, then puts back the world; the player's starting inventory is kept so that dying
-starts the map again as it was first entered.
+starts the map again as it was first entered. What only drawing uses
+isn't saved: where the view, the actors and the sectors' floors and
+ceilings stood as the last tick began, to draw between ticks
+([rendering.md](../systems/rendering.md#between-ticks)). A loaded game
+is drawn from where it was saved, not swept to.
 
 ## In Reluva
 

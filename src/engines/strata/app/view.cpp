@@ -48,6 +48,16 @@ void worldSprites(const World &world, const SpriteSet &sprites, float frac, std:
     }
 }
 
+void drawnPlanes(const World &world, float frac, std::vector<PlaneHeights> &out) {
+    const std::vector<Sector> &sectors = world.level().sectors;
+    out.resize(sectors.size());
+    for (size_t i = 0; i < sectors.size(); ++i) {
+        const float floorFrom = world.prevFloorZ(int(i));
+        const float ceilFrom = world.prevCeilZ(int(i));
+        out[i] = {floorFrom + (sectors[i].floorZ - floorFrom) * frac, ceilFrom + (sectors[i].ceilZ - ceilFrom) * frac};
+    }
+}
+
 void drawWeapon(Frame &frame, const World &world, const SpriteSet &sprites, const Palette &palette, float frac) {
     const PlayerState &ps = world.playerState();
     const Actor &p = world.player();
