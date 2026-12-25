@@ -63,7 +63,11 @@ as fast from its seventh step to its ninth (`06d2:000b`).
 - **Shut doors** stop the player at 12 and at 280; at 242 when a Noid has
   knocked them down to the right.
 - **The street** ends at 0. Past 285 is the building's first screen.
-- **The roof** ends at 0 too, and past 285 leads back down.
+- **The roof** ends at 0 too, and past 285 leads back down. Its left side has
+  an oddity: walking left at 12 or less, the player is put at 12 and stopped,
+  as by a shut door, while a plane or a balloon is there at storey 2, from
+  -17 to 11. The original has no row of doors for the roof, and reads on into
+  its note of who's in a doorway (`7a86`).
 - **Elsewhere** the sides are at -50 and 340, both off the screen:
 
 | Storey | Left | Right |

@@ -46,9 +46,8 @@
 # The roof and its three keys
 275.466:right 275.576:left 275.686:right 275.686:right 275.906:left
 275.906:left 276.016:space 277.773:space 278.652:right 278.652:right
-278.995:left 278.995:left 280.533:left 280.796:right 280.796:right
-281.291:left 281.291:left 281.957:right 281.957:right 282.057:left
-282.826:right 283.076:right 283.705:left 283.705:left 283.815:left
+278.995:left 278.995:left 280.533:left 280.796:right 281.291:left 281.291:left
+283.076:right 283.076:right 283.705:left 283.705:left 283.815:left
 283.815:left 284.364:right 284.474:right 288.868:left 288.868:left
 289.088:pgup
 # Floor 30, whose door is the last

@@ -331,7 +331,12 @@ void Game::stopAtDoor() {
     const bool left = p.facing == -1;
     const int doorX = left ? kLeftDoorX : kRightDoorX - (p.animation == kKnockedDown ? kKnockedDownW : 0);
     const Doors &doors = here().doors;
-    if (!(left ? doors.shutLeft : doors.shutRight)[size_t(p.storey - 1)] || (left ? p.x > doorX : p.x < doorX))
+    bool shut = (left ? doors.shutLeft : doors.shutRight)[size_t(p.storey - 1)];
+    // The original has no row of doors for the roof: it reads on into its
+    // note of a plane or balloon in the storey 2 doorway (7a86).
+    if (_floor == kRoof)
+        shut = left && _left[1].passing;
+    if (!shut || (left ? p.x > doorX : p.x < doorX))
         return;
     p.x = doorX;
     p.vx = p.vy = 0;

@@ -197,6 +197,28 @@ void testBalloons(const std::filesystem::path &) {
     }
 }
 
+// What flies past the left edge on storey 2 stops the player there as a shut
+// door would, while it's in the way.
+void testRoofEdge(const std::filesystem::path &) {
+    const auto walk = [](Command way, int from, int storey, int x) {
+        Play play(kRoof);
+        play.p.x = from;
+        play.put(NoidKind::kBalloon, storey, x, 0);
+        play.step({way});
+        return std::pair(play.p.x, play.p.vx);
+    };
+    CHECK(walk(Command::kLeft, 16, 2, -12) == std::pair(12, 0));
+    CHECK(walk(Command::kLeft, 8, 2, 11) == std::pair(12, 0));
+    CHECK(walk(Command::kLeft, 8, 2, -17) == std::pair(12, 0));
+    // Not there yet, nothing in the way, the wrong storey, and the other way.
+    CHECK(walk(Command::kLeft, 20, 2, -12) == std::pair(16, -4));
+    CHECK(walk(Command::kLeft, 16, 2, -18) == std::pair(12, -4) &&
+          walk(Command::kLeft, 16, 2, 12) == std::pair(12, -4));
+    CHECK(walk(Command::kLeft, 16, 3, -12) == std::pair(12, -4));
+    CHECK(walk(Command::kRight, 4, 2, -12) == std::pair(8, 4));
+    CHECK(walk(Command::kRight, 278, 2, 290) == std::pair(282, 4));
+}
+
 } // namespace
 
 static const test::Suite kSuite("noid.unit.ending", {{"right code", testRightCode},
@@ -204,4 +226,5 @@ static const test::Suite kSuite("noid.unit.ending", {{"right code", testRightCod
                                                      {"last door", testLastDoor},
                                                      {"roof keys", testRoofKeys},
                                                      {"plane", testPlane},
-                                                     {"balloons", testBalloons}});
+                                                     {"balloons", testBalloons},
+                                                     {"roof edge", testRoofEdge}});
