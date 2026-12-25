@@ -8,12 +8,11 @@
 #include "audio/decode.h"
 #include "audio/tracker.h"
 #include "common/fs.h"
+#include "common/stream.h"
 
 #include <cctype>
 #include <cstdio>
 #include <cstring>
-#include <fstream>
-#include <iterator>
 
 namespace reluva::unreal {
 
@@ -81,6 +80,33 @@ std::optional<std::filesystem::path> streamedFile(const PackageSet &packages, co
                         "mp3/" + package.name(package.exports()[size_t(index)].objectName) + ".mp3");
 }
 
+namespace {
+
+// A placeholder's MP3, and where it is.
+Error readMp3(const PackageSet &packages, const Package &package, int index, std::vector<uint8_t> &out,
+              std::string &path) {
+    const auto mp3 = streamedFile(packages, package, index);
+    if (!mp3)
+        return Error::fail("a placeholder with no sound in it, and no mp3/" +
+                           package.name(package.exports()[size_t(index)].objectName) + ".mp3");
+    path = mp3->string();
+    if (!readFile(*mp3, out))
+        return Error::fail(path + " can't be read");
+    return Error::success();
+}
+
+} // namespace
+
+Error readStreamedFile(const PackageSet &packages, const Package &package, int index, std::vector<uint8_t> &out) {
+    EmbeddedFile file;
+    if (Error err = readEmbeddedFile(package, index, file))
+        return err;
+    if (!file.isPlaceholder())
+        return Error::fail("its sound is in the object");
+    std::string path;
+    return readMp3(packages, package, index, out, path);
+}
+
 Error loadSound(const PackageSet &packages, const Package &package, int index, audio::Sound &out, std::string *from) {
     EmbeddedFile file;
     if (Error err = readEmbeddedFile(package, index, file))
@@ -89,16 +115,14 @@ Error loadSound(const PackageSet &packages, const Package &package, int index, a
         from->clear();
     if (!file.isPlaceholder())
         return decodeEmbeddedSound(file, out);
-    const auto mp3 = streamedFile(packages, package, index);
-    if (!mp3)
-        return Error::fail("a placeholder with no sound in it, and no mp3/" +
-                           package.name(package.exports()[size_t(index)].objectName) + ".mp3");
-    std::ifstream in(*mp3, std::ios::binary);
-    const std::vector<uint8_t> data((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    std::vector<uint8_t> data;
+    std::string path;
+    if (Error err = readMp3(packages, package, index, data, path))
+        return err;
     if (Error err = audio::decodeSound(data, out))
-        return Error::fail(mp3->string() + ": " + err.message);
+        return Error::fail(path + ": " + err.message);
     if (from)
-        *from = mp3->string();
+        *from = path;
     return Error::success();
 }
 

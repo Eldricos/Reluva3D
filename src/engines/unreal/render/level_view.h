@@ -192,6 +192,9 @@ public:
     Error setMeshIndices(gfx::MeshId id, const std::vector<uint32_t> &indices) override {
         return _to.setMeshIndices(id, indices);
     }
+    Error setMeshVertices(gfx::MeshId id, const std::vector<gfx::Vertex> &vertices) override {
+        return _to.setMeshVertices(id, vertices);
+    }
     void destroyMesh(gfx::MeshId id) override { _to.destroyMesh(id); }
     int width() const override { return _to.width(); }
     int height() const override { return _to.height(); }
@@ -209,6 +212,8 @@ public:
     void setVolumeLights(const std::vector<gfx::DynamicLight> &lights) override { _to.setVolumeLights(lights); }
     void setViewport(int x, int y, int w, int h) override { _to.setViewport(x, y, w, h); }
     void setDepthRange(float maxDepth) override { _to.setDepthRange(maxDepth); }
+    void setKeepFrame(bool keep) override { _to.setKeepFrame(keep); }
+    void setFrameAlphaUnused(bool unused) override { _to.setFrameAlphaUnused(unused); }
     void clearDepth() override { _to.clearDepth(); }
     void clearDepthAndStencil() override { _to.clearDepthAndStencil(); }
     bool hasStencil() const override { return _to.hasStencil(); }
@@ -481,9 +486,9 @@ private:
     std::string _pendingTravel;
     float _pendingPlayedTime = -1;
     static float tweenProgress(const LevelPlay::Look &look, const MeshAnimSeq &anim);
-    // Actors drawn as meshes, each mesh uploaded once.
+    // Actors drawn as meshes, each mesh read once.
     struct MeshDraw {
-        size_t mesh = 0; // into _meshes / _gpuMeshes
+        size_t mesh = 0; // into _meshes / _meshFrames
         gfx::Mat4 placement{};
         std::vector<gfx::TextureId> textures; // by texture index
         MeshLight light;
@@ -520,7 +525,7 @@ private:
     MeshFog _fog; // this frame's distance fog (none: distance 0)
     std::vector<LevelPlay::Corona> _coronaScratch;
     float _coronaDt = 0;
-    void drawParticles(VmObject *actor, const LevelPlay::Look &look, const Mesh &mesh, const MeshPose &pose,
+    void drawParticles(VmObject *actor, const LevelPlay::Look &look, Mesh &mesh, const MeshPose &pose,
                        std::vector<SpriteDraw> &sprites);
     void drawCopies(VmObject *actor, const LevelPlay::Look &look, const std::vector<LevelPlay::Copy> &copies,
                     std::vector<SpriteDraw> &sprites);
@@ -533,7 +538,8 @@ private:
     int _animationSetsMs = 0; // how long reading the shared animation sets took
     int _jump = -1;           // the mesh actor last jumped to (G / H)
     std::vector<Mesh> _meshes;
-    std::vector<GpuMesh> _gpuMeshes;
+    std::vector<MeshFrames> _meshFrames; // each one's, on the GPU
+    bool gpuFrames(size_t mesh, MeshPose &pose, GpuMesh &out);
     std::vector<MeshDraw> _meshActors;
     bool _animate = false;
     float _animTime = 0;
@@ -584,7 +590,7 @@ private:
     std::map<std::pair<const Package *, int>, std::pair<gfx::TextureId, std::array<int, 2>>> _seeThroughTextures;
     // A mesh for live actors (by the mesh object), with the animation
     // they play borrowed from the shared sets if it's not its own: an
-    // index into _meshes / _gpuMeshes, -1 if it doesn't read.
+    // index into _meshes / _meshFrames, -1 if it doesn't read.
     int liveMesh(const ObjectRef &mesh, const std::string &anim);
     GameplayInput _gameInput;
     bool _inputConfigured = false;
@@ -624,14 +630,13 @@ private:
     std::vector<VmObject *> _moverActors; // the live actor of each of _movers
     std::map<std::pair<const Package *, int>, int> _liveMeshes;
     // Meshes posed at draw time for The Fallen's layered animations: each
-    // mesh's poser (none if it has no skeleton) and its parts, and the
-    // frames posed for the last frame drawn (kept until the next).
+    // mesh's poser (none if it has no skeleton) and its parts.
     struct Poser {
         std::unique_ptr<LayeredPoser> poser;
         std::map<std::pair<std::string, bool>, std::vector<bool>> parts;
     };
     std::map<std::pair<const Package *, int>, Poser> _posers;
-    std::vector<GpuMesh> _posedMeshes;
+    std::vector<GpuMesh> _spentMeshes; // uploaded for the last frame drawn alone, kept until the next
     // The character mesh drawLiveActor drew last, for its shadow.
     struct LastMesh {
         bool set = false;
@@ -675,11 +680,10 @@ private:
     bool strobeSeen() const;
     std::vector<gfx::TextureId> _lightmapPages;
     std::vector<LightSource> _changingLights;
-    std::vector<float> _lightLevels;            // each one's brightness now, as a whole (meshes are lit by it)
-    std::vector<float> _mapLevels;              // as the lightmaps were last drawn with it (less a pattern)
-    std::vector<PatternNow> _patternNow;        // each one's pattern this frame
-    std::vector<bool> _staleLightmaps;          // changed while out of sight: drawn once seen
-    std::map<int, MeshTopology> _posedTopology; // by _meshes index: those posed each frame
+    std::vector<float> _lightLevels;     // each one's brightness now, as a whole (meshes are lit by it)
+    std::vector<float> _mapLevels;       // as the lightmaps were last drawn with it (less a pattern)
+    std::vector<PatternNow> _patternNow; // each one's pattern this frame
+    std::vector<bool> _staleLightmaps;   // changed while out of sight: drawn once seen
     std::vector<AnimatedLightmap> _animatedLightmaps;
     float _lightTime = 0;
     LightClock _lightClock; // the changing lights' (lighting.h)

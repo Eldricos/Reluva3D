@@ -182,8 +182,7 @@ void MeshViewer::pick(int choice) {
         _mesh.anims.resize(_ownAnimCount);
         _mesh.animFrames = _ownFrames;
         _mesh.verts.resize(size_t(_ownFrames) * size_t(_mesh.frameVerts));
-        const Package *pkg = _browser.package();
-        if (!pkg || !borrowNamedAnimation(*pkg, _browser.exportIndex(), _ctx.sets(), name, _mesh)) {
+        if (!borrowNamedAnimation(_ctx.sets(), name, _mesh)) {
             _anim = -1;
             return;
         }

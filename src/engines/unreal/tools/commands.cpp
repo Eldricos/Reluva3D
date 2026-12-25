@@ -1907,10 +1907,7 @@ int cmdUeCheck(int argc, char **argv) {
                             if (!how) {
                                 if (!animationSets)
                                     animationSets = findAnimationSets(set);
-                                how = borrowNamedAnimation(*a.mesh.package, a.mesh.exportIndex, *animationSets,
-                                                           a.animSequence, m)
-                                          ? 2
-                                          : 0;
+                                how = borrowNamedAnimation(*animationSets, a.animSequence, m) ? 2 : 0;
                                 const std::string lower = reluva::fs::toLower(a.animSequence);
                                 if (!how && std::none_of(m.otherAnims.begin(), m.otherAnims.end(), [&](const auto &s) {
                                         return reluva::fs::toLower(s.name) == lower;

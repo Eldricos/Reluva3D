@@ -6,13 +6,20 @@
 //
 //   reluva-tests unreal.unit.meshes
 
+#include "engines/unreal/render/level_view.h"
 #include "tests/engines/unreal/support.h"
+
+#include <algorithm>
+#include <map>
+#include <utility>
 
 using namespace reluva;
 using namespace reluva::unreal;
 using namespace reluva::unreal::test_data;
 
 namespace {
+
+using test_data::PackageWriter; // not the engine's
 
 std::vector<uint8_t> meshData(PackageWriter &w, bool lod, int32_t textureRef, int importBlock = 0) {
     const size_t base = 64;
@@ -34,10 +41,11 @@ std::vector<uint8_t> meshData(PackageWriter &w, bool lod, int32_t textureRef, in
         o.bytes(elements);
     };
     Bytes verts;
-    for (int z : {0, 5}) {
-        verts.u32(packed(-3, 0, z));
-        verts.u32(packed(10, 0, z));
-        verts.u32(packed(0, 10, z));
+    const int32_t frames = importBlock == 6 ? 3 : 2;
+    for (int f = 0; f < frames; ++f) {
+        verts.u32(packed(-3, 0, 5 * f));
+        verts.u32(packed(10, 0, 5 * f));
+        verts.u32(packed(0, 10, 5 * f));
     }
     if (importBlock)
         lazy(0, {});
@@ -51,7 +59,9 @@ std::vector<uint8_t> meshData(PackageWriter &w, bool lod, int32_t textureRef, in
     }
     lazy(lod ? 0 : 1, tris.b);
     o.index(1); // animations
-    o.index(w.name("Wave")), o.index(w.name("None")), o.i32(0), o.i32(2), o.index(0), o.f32(10);
+    o.index(w.name("Wave")), o.index(w.name("None"));
+    o.i32(importBlock == 6 ? 1 : 0), o.i32(importBlock == 6 ? 1 : 2); // from frame, how many
+    o.index(0), o.f32(10);
     lazy(0, {}); // connects
     for (int i = 0; i < 6; ++i)
         o.f32(0);
@@ -119,17 +129,36 @@ std::vector<uint8_t> meshData(PackageWriter &w, bool lod, int32_t textureRef, in
             o.u32(6), o.u32(6), o.u32(1);
             o.bytes(verts.b);
         } else {
-            // 2: one array per frame; 3: only the first frame's (a keyframed mesh).
-            for (int f = 0; f < (importBlock == 3 ? 1 : 2); ++f) {
+            // 2: one array per frame; 3: only the first frame's (a keyframed
+            // mesh); 6: one per frame, and a table of named clips.
+            for (int f = 0; f < (importBlock == 3 ? 1 : frames); ++f) {
                 o.u32(3), o.u32(3), o.u32(1);
                 o.bytes(std::vector<uint8_t>(verts.b.begin() + f * 12, verts.b.begin() + f * 12 + 12));
                 o.u32(0), o.u32(64);
+            }
+            if (importBlock == 6) {
+                // One clip, "Wave": its length, body part, one key (its
+                // time and vertices, each a unit from the last in x and y)
+                // and no boxes.
+                auto text = [&](std::string_view t) {
+                    o.u16(int(t.size()));
+                    for (char c : t)
+                        o.u8(uint8_t(c));
+                };
+                o.u32(1), o.u32(1), o.u32(4), text("Wave"), o.f32(0.1f), o.u32(2), text("FullBody");
+                o.u32(1), o.u32(1), o.u32(4), o.u32(1), o.u32(1), o.u32(5), o.f32(0);
+                o.u32(3), o.u32(3), o.u32(1);
+                for (int k = 0; k < 3; ++k)
+                    o.u32(packed(k, k, 7));
+                o.u32(0), o.u32(0), o.u32(64);
+                for (int k = 0; k < 6; ++k)
+                    o.f32(0);
             }
         }
         o.u32(14), o.u32(14), o.u32(256);
     }
     o.index(0), o.index(0);
-    o.i32(3), o.i32(2);
+    o.i32(3), o.i32(frames);
     o.u32(0), o.u32(0);
     o.vec(2, 2, 2), o.vec(0, 0, 0), o.i32(0), o.i32(0), o.i32(0);
     o.i32(0), o.i32(0);
@@ -234,13 +263,135 @@ void testAnimationSet() {
     CHECK(!readMesh(p, 0, m) && m.bones == 2);
     MeshAnimSeq seq;
     seq.name = "Turned";
-    CHECK(!borrowAnimation(p, 0, set, 0, seq, m));
+    CHECK(!borrowAnimation(set, 0, seq, m));
     CHECK(m.animFrames == 3 && m.verts.size() == 9 && m.findAnim("Turned") && m.findAnim("Turned")->startFrame == 2);
     if (m.verts.size() == 9) {
         // (-3, 0, 0) turned a quarter about Z: (0, +-3, 0).
         const Vec3f &v = m.verts[6];
         CHECK(std::fabs(v[0]) < 0.05f && std::fabs(std::fabs(v[1]) - 3) < 0.05f && std::fabs(v[2]) < 0.05f);
     }
+    // Its frames as they're asked for: the same, each worked out once.
+    Mesh asked;
+    CHECK(!readMesh(p, 0, asked, MeshVertices::kAsNeeded) && !borrowAnimation(set, 0, seq, asked));
+    CHECK(asked.verts.empty() && asked.posed.empty() && asked.animFrames == 3);
+    const Vec3f *borrowed = asked.frame(2);
+    CHECK(asked.posed.size() == 1 && asked.frame(2) == borrowed && asked.frame(99) == borrowed);
+    CHECK(asked.frame(0) == asked.frame(1)); // it doesn't move of its own
+    for (int32_t f = 0; f < 3 && m.verts.size() == 9; ++f)
+        CHECK(std::equal(asked.frame(f), asked.frame(f) + 3, m.frame(f)));
+    CHECK(bool(borrowAnimation(set, 1, seq, asked)));
+}
+
+// A renderer that keeps the vertices it's given, and nothing else.
+struct MeshKeeper : gfx::Renderer3D {
+    std::map<gfx::MeshId, std::vector<gfx::Vertex>> meshes;
+    int made = 0;
+    int replaced = 0;
+    bool canReplace = true;
+
+    Error createTexture(int, int, const uint8_t *, const gfx::TextureParams &, gfx::TextureId &) override {
+        return Error::fail("no textures");
+    }
+    void destroyTexture(gfx::TextureId) override {}
+    Error createMesh(const std::vector<gfx::Vertex> &vertices, const std::vector<uint32_t> &,
+                     gfx::MeshId &out) override {
+        out = gfx::MeshId(++made);
+        meshes[out] = vertices;
+        return Error::success();
+    }
+    Error createIndexedMesh(gfx::MeshId, const std::vector<uint32_t> &, gfx::MeshId &) override {
+        return Error::fail("no indexed meshes");
+    }
+    Error setMeshIndices(gfx::MeshId, const std::vector<uint32_t> &) override { return Error::fail("no indices"); }
+    Error setMeshVertices(gfx::MeshId id, const std::vector<gfx::Vertex> &vertices) override {
+        if (!canReplace || !meshes.count(id))
+            return Error::fail("can't");
+        ++replaced;
+        meshes[id] = vertices;
+        return Error::success();
+    }
+    void destroyMesh(gfx::MeshId id) override { CHECK(meshes.erase(id) == 1); }
+    int width() const override { return 64; }
+    int height() const override { return 48; }
+    std::string deviceName() const override { return "mesh keeper"; }
+    void beginFrame(const gfx::Mat4 &, const gfx::Vec3 &, Color) override {}
+    void draw(const gfx::DrawCall &) override {}
+    void setView(const gfx::Mat4 &, const gfx::Vec3 &) override {}
+    void setDynamicLights(const std::vector<gfx::DynamicLight> &) override {}
+    void setViewport(int, int, int, int) override {}
+    void setDepthRange(float) override {}
+    void clearDepth() override {}
+    bool hasStencil() const override { return false; }
+    void setStencilMode(StencilMode) override {}
+    void setMirrored(bool) override {}
+    void setGamma(float) override {}
+    void endFrame(const Surface *) override {}
+    void captureNextFrame() override {}
+    bool takeCapture(std::vector<uint8_t> &) override { return false; }
+};
+
+void testMeshFrames() {
+    // A triangle of 40 frames, its first corner at its frame's number.
+    Mesh mesh;
+    mesh.frameVerts = 3;
+    auto grow = [&](int32_t frames) {
+        for (; mesh.animFrames < frames; ++mesh.animFrames)
+            for (const float y : {0.0f, 1.0f, 2.0f})
+                mesh.verts.push_back({float(mesh.animFrames), y, y * y});
+    };
+    grow(40);
+    MeshTri tri;
+    tri.vertex = {0, 1, 2};
+    mesh.tris.push_back(tri);
+    MeshKeeper r;
+    MeshFrames frames;
+    std::vector<GpuMesh> spent;
+    CHECK(!frames.open(mesh));
+    // The frames the pose got, as uploaded.
+    auto shown = [&](int32_t frame, int32_t next) {
+        MeshPose pose{frame, next, 0.5f};
+        GpuMesh gpu;
+        CHECK(!frames.at(r, mesh, pose, spent, gpu, MeshTurn::kNone, 0) && pose.lerp == 0.5f);
+        auto at = [&](int32_t f) { return int(std::lround(r.meshes.at(gpu.mesh).at(size_t(f) * 3).pos[0])); };
+        return std::make_pair(at(pose.frame), at(pose.next));
+    };
+    // Sixteen frames and the next one's first go up together, once.
+    CHECK((shown(3, 4) == std::pair{3, 4}) && r.made == 1 && r.meshes[1].size() == 17 * 3);
+    CHECK((shown(15, 16) == std::pair{15, 16}) && r.made == 1);
+    CHECK((shown(16, 17) == std::pair{16, 17}) && r.made == 2 && spent.empty());
+    // A loop's last frame and first, too far apart: for this draw alone.
+    CHECK((shown(30, 2) == std::pair{30, 2}) && r.made == 3 && spent.size() == 1 && r.meshes[3].size() == 2 * 3);
+    // More frames, as an animation is borrowed: the last lot is made again.
+    CHECK((shown(39, 39) == std::pair{39, 39}) && r.made == 4 && r.meshes[4].size() == 8 * 3);
+    grow(44);
+    CHECK((shown(39, 40) == std::pair{39, 40}) && r.made == 5 && spent.size() == 2 && spent[1].mesh == 4);
+
+    // Frames posed elsewhere: two at once, then the same two meshes again.
+    const std::vector<Vec3f> pose{{70, 0, 0}, {70, 1, 1}, {70, 2, 4}};
+    GpuMesh a;
+    GpuMesh b;
+    auto both = [&] {
+        frames.nextFrame();
+        CHECK(!frames.posed(r, mesh, pose.data(), a, MeshTurn::kNone, 0));
+        CHECK(!frames.posed(r, mesh, mesh.frame(7), b, MeshTurn::kNone, 0));
+        CHECK(a.mesh != b.mesh && r.meshes[a.mesh][0].pos[0] == 70 && r.meshes[b.mesh][0].pos[0] == 7);
+    };
+    both();
+    CHECK(r.made == 7 && r.replaced == 0);
+    both();
+    CHECK(r.made == 7 && r.replaced == 2);
+    r.canReplace = false; // made anew then
+    both();
+    CHECK(r.made == 9 && r.meshes.size() == 7);
+    // The same through what the Maps page draws with.
+    r.canReplace = true;
+    r.replaced = 0;
+    TextureUseRecorder recorder(r);
+    frames.nextFrame();
+    CHECK(!frames.posed(recorder, mesh, pose.data(), a, MeshTurn::kNone, 0) && r.made == 9 && r.replaced == 1);
+    // All freed but those handed over as spent.
+    frames.clear(r);
+    CHECK(r.meshes.size() == 2 && r.meshes.count(spent[0].mesh) && r.meshes.count(spent[1].mesh));
 }
 
 void testImportedMeshBlock() {
@@ -304,6 +455,23 @@ void testImportedMeshBlock() {
         CHECK(!err && m.bones == 2 && m.verts.size() == 6 && (m.verts[0] == Vec3f{-3, 0, 0}));
         const auto lines = describeBones(p, 0);
         CHECK(!lines.empty() && lines.back().find("not understood") != std::string::npos);
+    }
+    {
+        // An animation of the second of three frames alone: the others, the
+        // last too, are as the file has them, read whole or as needed.
+        PackageWriter w;
+        const int32_t meshClass = w.addImport("Engine", "Class", 0, "LodMesh");
+        w.addExport(meshClass, 0, "Triangle", meshData(w, true, 2, 6));
+        Package p;
+        CHECK(!p.openMemory(w.build(), "Meshes"));
+        Mesh whole;
+        Mesh asked;
+        const Error err = readMesh(p, 0, whole);
+        CHECK(!err && !readMesh(p, 0, asked, MeshVertices::kAsNeeded));
+        CHECK(whole.animFrames == 3 && whole.framesFromClips == 1 && asked.animFrames == 3);
+        const float heights[] = {0, 7, 10};
+        for (int32_t f = 0; f < 3 && !err; ++f)
+            CHECK(whole.frame(f)[0][2] == heights[f] && asked.frame(f)[0][2] == heights[f]);
     }
     PackageWriter w;
     const int32_t meshClass = w.addImport("Engine", "Class", 0, "Mesh");
@@ -426,6 +594,7 @@ static const reluva::test::Suite kSuite(
     {
         {"meshes", [](const std::filesystem::path &) { testMeshes(); }},
         {"animation set", [](const std::filesystem::path &) { testAnimationSet(); }},
+        {"mesh frames", [](const std::filesystem::path &) { testMeshFrames(); }},
         {"imported mesh block", [](const std::filesystem::path &) { testImportedMeshBlock(); }},
         {"class defaults and mesh actors", [](const std::filesystem::path &) { testClassDefaultsAndMeshActors(); }},
         {"animation pose", [](const std::filesystem::path &) { testAnimationPose(); }},
