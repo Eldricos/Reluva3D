@@ -24,6 +24,13 @@ reads which of them a program needs before it's run.
   library it came with, chooses between them by which it finds. So does
   [Glide](../graphics/glide.md): `Machine::voodoo` is the board, and with one
   there are `glide.dll`, `glide2x.dll` and `glide3x.dll`.
+- **An XP-era PC** (`Machine::directX8`): DirectX 8's
+  [Direct3D](directx.md#direct3d-8) (`D3D8.dll`), DirectInput (`DINPUT8.dll`, and
+  its class to `CoCreateInstance`) and DirectSound (`DirectSoundCreate8`,
+  its classes and position notifications). They're off by default: their
+  interfaces take room in the process's memory, and a program of the
+  1990s run without them keeps the addresses its tests' records have.
+  No host turns them on yet.
 - **`x86::MediaScanner`**, and `reluva-tool media-needs <folder>` with it:
   for each program and DLL in a folder,
   - the libraries it imports, and those it only names in its data, in 8-bit
@@ -55,12 +62,15 @@ theirs, as the last stand-in for a function is the one that's called.
 ## Sources and checks
 
 - The interfaces' and classes' IDs are those of Microsoft's headers in the
-  Windows SDK (`ddraw.h`, `d3d.h`, `dsound.h`, `dinput.h`, `dmusicc.h`,
-  `strmif.h`, `amstream.h`), checked against its version 10.0.22621, and
-  the DirectX 8.0 SDK's `dmusici.h`.
+  Windows SDK (`ddraw.h`, `d3d.h`, `d3d8.h`, `dsound.h`, `dinput.h`,
+  `dmusicc.h`, `strmif.h`, `amstream.h`), checked against its version
+  10.0.22621, and the DirectX 8.0 SDK's `dmusici.h`. DirectX 8's are the
+  ones its own stand-ins define.
 - `common.unit.media_libraries` calls every method of every interface, and
   has the list of those that would end a program's run, which only gets
-  shorter; and reads a made-up program's needs.
+  shorter; and reads a made-up program's needs. It checks DirectX 8's
+  three libraries are there only on an XP-era PC, each making its object,
+  and that the scanner finds them.
 - **Confidence:** published for the IDs. The file names of the card
   makers' libraries are from memory of the games that shipped them, and
   unconfirmed until one is seen.

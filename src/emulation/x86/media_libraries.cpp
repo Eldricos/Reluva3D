@@ -70,6 +70,12 @@ MediaLibraries::MediaLibraries(Win32Process &process, const Machine &machine)
         _directShow = std::make_unique<DirectShow>(process, *machine.directShowMixer, _lines);
     if (machine.voodoo)
         _voodoo = std::make_unique<glide::Voodoo>(process, *_directX, *machine.voodoo);
+    if (machine.directX8) {
+        _directX->provideDirect3D8();
+        _directInput->provideVersion8();
+        if (_directSound)
+            _directSound->provideVersion8();
+    }
 }
 
 MediaLibraries::~MediaLibraries() = default;

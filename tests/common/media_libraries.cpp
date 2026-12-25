@@ -340,8 +340,39 @@ void testScanner() {
     CHECK(ids["IDirectDraw4"] == Have::kYes && ids["CLSID_DirectPlay"] == Have::kYes);
 }
 
+// DirectX 8's libraries only on a machine said to have them, and each one
+// making its object there; the scanner finds them.
+void testDirectX8() {
+    for (const bool xp : {false, true}) {
+        test::ComProgram p;
+        x86::MediaLibraries::Machine machine;
+        machine.directX8 = xp;
+        x86::MediaLibraries media(p.process, machine);
+        const uint32_t d3d8 = p.process.provided("D3D8.dll", "Direct3DCreate8");
+        const uint32_t input8 = p.process.provided("DINPUT8.dll", "DirectInput8Create");
+        const uint32_t sound8 = p.process.provided("DSOUND.dll", "DirectSoundCreate8");
+        CHECK((d3d8 != 0) == xp && (input8 != 0) == xp && (sound8 != 0) == xp);
+        if (!xp)
+            continue;
+        uint32_t r = 0;
+        CHECK(!p.cpu.call(d3d8, {220}, r) && r && p.interfaceOf(r) == "IDirect3D8");
+        const uint32_t out = p.memory(4);
+        CHECK(!p.cpu.call(input8, {0, 0x800, p.guid("{bf798030-483a-4da2-aa99-5d64ed369700}"), out, 0}, r) && r == 0);
+        CHECK(p.interfaceOf(p.cpu.read32(out)) == "IDirectInput8A");
+        CHECK(!p.cpu.call(sound8, {0, out, 0}, r) && r == 0 && p.interfaceOf(p.cpu.read32(out)) == "IDirectSound8");
+    }
+    PeImage pe;
+    pe.imports = {{"D3D8.dll", {{"Direct3DCreate8"}}}, {"DINPUT8.dll", {{"DirectInput8Create"}}}};
+    const x86::MediaNeeds needs = x86::MediaScanner().scan({}, pe);
+    CHECK(needs.libraries.size() == 2);
+    for (const x86::MediaNeeds::Library &l : needs.libraries)
+        CHECK(l.have == x86::MediaNeeds::Have::kYes && l.functions.size() == 1 &&
+              l.functions[0].have == x86::MediaNeeds::Have::kYes);
+}
+
 const test::Suite kSuite("common.unit.media_libraries",
                          {{"missing methods", [](const std::filesystem::path &) { testMissingMethods(); }},
-                          {"scanner", [](const std::filesystem::path &) { testScanner(); }}});
+                          {"scanner", [](const std::filesystem::path &) { testScanner(); }},
+                          {"directx 8", [](const std::filesystem::path &) { testDirectX8(); }}});
 
 } // namespace

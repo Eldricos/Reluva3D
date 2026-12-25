@@ -33,6 +33,7 @@ const KnownLibrary kLibraries[] = {
     {"d3d8.dll", "Direct3D 8"},
     {"dsound.dll", "DirectSound"},
     {"dinput.dll", "DirectInput"},
+    {"dinput8.dll", "DirectInput 8"},
     {"dplay.dll", "DirectPlay"},
     {"dplayx.dll", "DirectPlay"},
     {"dsetup.dll", "DirectX set-up"},
@@ -64,7 +65,7 @@ struct KnownId {
     const char *name;
     const char *id;
 };
-// As the Windows SDK's headers have them (ddraw.h, d3d.h, dsound.h,
+// As the Windows SDK's headers have them (ddraw.h, d3d.h, d3d8.h, dsound.h,
 // dinput.h, dmusicc.h, dmusici.h, strmif.h, amstream.h), and the DirectX 5 SDK's
 // dplay.h.
 const KnownId kIds[] = {
@@ -108,6 +109,8 @@ const KnownId kIds[] = {
     {"IDirect3DViewport3", "{b0ab3b61-33d7-11d1-a981-00c04fd7b174}"},
     {"IDirect3DVertexBuffer", "{7a503555-4a83-11d1-a5db-00a0c90367f8}"},
     {"IDirect3DVertexBuffer7", "{f5049e7d-4861-11d2-a407-00a0c90629a8}"},
+    {"IDirect3D8", "{1dd9e8da-1c77-4d40-b0cf-98fefdff9512}"},
+    {"IDirect3DDevice8", "{7385e5df-8fe8-41d5-86b6-d7b48547b6cf}"},
     {"CLSID_DirectPlay", "{d1eb6d20-8923-11d0-9d97-00a0c90a43cb}"},
     {"CLSID_DirectSound", "{47d4d946-62e8-11cf-93bc-444553540000}"},
     {"CLSID_DirectSoundCapture", "{b0210780-89cd-11d0-af08-00a0c925cd16}"},
@@ -119,6 +122,9 @@ const KnownId kIds[] = {
     {"IDirectSoundCaptureBuffer", "{b0210782-89cd-11d0-af08-00a0c925cd16}"},
     {"IDirectSoundNotify", "{b0210783-89cd-11d0-af08-00a0c925cd16}"},
     {"IKsPropertySet", "{31efac30-515c-11d0-a9aa-00aa0061be93}"},
+    {"CLSID_DirectSound8", "{3901cc3f-84b5-4fa4-ba35-aa8172b8a09b}"},
+    {"IDirectSound8", "{c50a7e93-f395-4834-9ef6-7fa99de50966}"},
+    {"IDirectSoundBuffer8", "{6825a449-7524-4d82-920f-50e36ab3ab1e}"},
     {"IDirectInputA", "{89521360-aa8a-11cf-bfc7-444553540000}"},
     {"IDirectInputW", "{89521361-aa8a-11cf-bfc7-444553540000}"},
     {"IDirectInput2A", "{5944e662-aa8a-11cf-bfc7-444553540000}"},
@@ -132,6 +138,11 @@ const KnownId kIds[] = {
     {"IDirectInputDevice7A", "{57d7c6bc-2356-11d3-8e9d-00c04f6844ae}"},
     {"IDirectInputDevice7W", "{57d7c6bd-2356-11d3-8e9d-00c04f6844ae}"},
     {"IDirectInputEffect", "{e7e1f7c0-88d2-11d0-9ad0-00a0c9a06e35}"},
+    {"CLSID_DirectInput8", "{25e609e4-b259-11cf-bfc7-444553540000}"},
+    {"IDirectInput8A", "{bf798030-483a-4da2-aa99-5d64ed369700}"},
+    {"IDirectInput8W", "{bf798031-483a-4da2-aa99-5d64ed369700}"},
+    {"IDirectInputDevice8A", "{54d41080-dc15-4833-a41b-748f73a38179}"},
+    {"IDirectInputDevice8W", "{54d41081-dc15-4833-a41b-748f73a38179}"},
     {"CLSID_DirectMusic", "{636b9f10-0c7d-11d1-95b2-0020afdc7421}"},
     {"CLSID_DirectMusicCollection", "{480ff4b0-28b2-11d1-bef7-00c04fbf8fef}"},
     {"CLSID_DirectMusicSynth", "{58c2b4d0-46e7-11d1-89ac-00a0c9054129}"},
@@ -212,6 +223,7 @@ struct MediaScanner::State {
     MediaLibraries media{process, [this] {
                              MediaLibraries::Machine every;
                              every.a3d = true;
+                             every.directX8 = true;
                              every.voodooOpenGl = true;
                              every.voodoo = glide::voodoo2Board();
                              every.directMusicMixer = &mixer;

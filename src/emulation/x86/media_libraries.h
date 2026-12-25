@@ -72,6 +72,12 @@ public:
         // these and waveOut by which they find, so a host leaves out what
         // it doesn't want its game to choose.
         bool directSound = true;
+        // DirectX 8's Direct3D, DirectInput and DirectSound (D3D8.dll,
+        // DINPUT8.dll, DirectSoundCreate8 and the rest), as on a PC of the
+        // XP era. Off by default, as their interfaces take room in the
+        // process's memory: the programs without them keep the addresses
+        // their tests' records have.
+        bool directX8 = false;
         bool a3d = false; // a card with Aureal A3D
         // A Voodoo's OpenGL drivers, 3dfxgl.dll and 3dfxvgl.dll, which a game
         // may look for before opengl32.dll. In their place, not on a card.

@@ -151,7 +151,8 @@ are the SDK headers' (`directx/interfaces.cpp`).
     blocks, and read by any blit. One that would compress is refused, and
     so is any other FourCC.
 - **`D3D8.dll`**, Direct3D 8, for an engine that asks for
-  it (`DirectX::provideDirect3D8`), [below](#direct3d-8).
+  it (`DirectX::provideDirect3D8`, or `MediaLibraries::Machine::directX8`),
+  [below](#direct3d-8).
 - **`directx/dinput.cpp`: DINPUT.dll**, DirectInput up to DirectX 7.
   - The system mouse (3 axes, 4 buttons) and keyboard (256 keys by scan
     code), read through the program's data format
