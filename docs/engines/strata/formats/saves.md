@@ -11,6 +11,12 @@ the menu's eight slots, `quick.ssav` for the quicksave (F6) and
 `options.ini` keeps the game's Options menu. **Continue Game** in the
 launcher lists the saves of the project being started, newest first.
 
+The launcher's **Backup and Restore** takes these, and only these. What
+the level editor writes is the project itself, in the project's own
+folder: its maps, its prefabs and `strata.ini`
+([project.md](project.md)). A backup doesn't keep them, so keep a copy
+of the project's folder, or put it under version control.
+
 ## Layout
 
 All numbers little-endian. A string is its length (4 bytes) and its
