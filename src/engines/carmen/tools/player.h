@@ -1,0 +1,119 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "common/headless_system.h"
+
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <utility>
+
+namespace reluva::carmen {
+
+/**
+ * A System with no window, whose player does what they're told to when
+ * they're told to: for playing the game in reluva-tool and the tests. It
+ * keeps the screen as it's shown.
+ */
+class Player : public HeadlessSystem {
+public:
+    /** Has something happen `millis` after the start: an event, or what a function does. */
+    ///@{
+    void at(uint64_t millis, const Event &event) {
+        _plan.emplace(millis, [event](Event &out) {
+            out = event;
+            return true;
+        });
+    }
+    void at(uint64_t millis, std::function<void()> what) {
+        _plan.emplace(millis, [what = std::move(what)](Event &) {
+            what();
+            return false;
+        });
+    }
+    ///@}
+    /** A key pressed and let go. */
+    void press(uint64_t millis, uint32_t key, uint16_t mods = 0) {
+        Event event;
+        event.type = EventType::kKeyDown;
+        event.key = key;
+        event.mods = mods;
+        at(millis, event);
+        event.type = EventType::kKeyUp;
+        at(millis + kHeld, event);
+    }
+    /** The mouse moved to a place on the screen. */
+    void move(uint64_t millis, int x, int y) {
+        Event event;
+        event.type = EventType::kMouseMove;
+        event.mouseX = x;
+        event.mouseY = y;
+        event.moveX = event.moveY = 1;
+        at(millis, event);
+    }
+    /** The left button pressed and let go there. */
+    void click(uint64_t millis, int x, int y) {
+        move(millis, x, y);
+        Event event;
+        event.type = EventType::kMouseDown;
+        event.button = MouseButton::kLeft;
+        event.mouseX = x;
+        event.mouseY = y;
+        at(millis, event);
+        event.type = EventType::kMouseUp;
+        at(millis + kHeld, event);
+    }
+    /** The game left. */
+    void leave(uint64_t millis) {
+        Event event;
+        event.type = EventType::kReturnToLauncher;
+        at(millis, event);
+    }
+
+    /** What the window shows, and the colours of its 256 numbers. */
+    ///@{
+    const Surface &screen() const { return _screen; }
+    const std::array<Color, 256> &colors() const { return _colors; }
+    ///@}
+    /** A checksum of every screen shown so far, each with its colours and time (FNV-1a). */
+    uint64_t checksum() const { return _checksum; }
+
+    void setPalette(const Color *colors, int start, int count) override {
+        std::copy_n(colors, count, _colors.begin() + start);
+    }
+    void updateScreen(const Surface &screen) override {
+        HeadlessSystem::updateScreen(screen);
+        _screen = screen;
+        for (const uint8_t pixel : screen.pixels)
+            add(pixel);
+        for (const Color &color : _colors)
+            for (const uint8_t level : {color.r, color.g, color.b})
+                add(level);
+        for (int bits = 0; bits < 32; bits += 8)
+            add(uint8_t(getMillis() >> bits));
+    }
+    bool pollEvent(Event &event) override {
+        while (!_plan.empty() && _plan.begin()->first <= getMillis()) {
+            const auto next = _plan.extract(_plan.begin());
+            if (next.mapped()(event))
+                return true;
+        }
+        return false;
+    }
+
+private:
+    static constexpr uint64_t kHeld = 50;
+
+    void add(uint8_t byte) { _checksum = (_checksum ^ byte) * 0x100000001b3; }
+
+    std::multimap<uint64_t, std::function<bool(Event &)>> _plan; // each gives whether it's an event
+    Surface _screen;
+    std::array<Color, 256> _colors{};
+    uint64_t _checksum = 0xcbf29ce484222325;
+};
+
+} // namespace reluva::carmen
