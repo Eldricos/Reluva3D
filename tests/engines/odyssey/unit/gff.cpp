@@ -629,6 +629,46 @@ void testRejectHugeCounts() {
     CHECK(failsWith(length.bytes(), "localised strings run past its size"));
 }
 
+// 1,025 structs, each in the one before, as deep as the reader goes: by
+// struct fields, each struct claiming about a million fields, then by
+// lists, each claiming about a million structs. Their indices overlap,
+// and the first leads to the next struct. A reader that made room for
+// each count before reading would ask for tens of GB at once: Windows,
+// which commits memory as it's asked for, turns that down, though Linux
+// doesn't.
+void testRejectNestedCounts() {
+    const uint32_t levels = kGFFDeepest + 1;
+    const uint32_t claimed = 1000000;
+
+    Built structs;
+    structs.labels = {"Next"};
+    for (uint32_t i = 0; i < levels; ++i) {
+        structs.addStruct(i ? 0 : kGFFRootType, 4 * i, claimed - i);
+        structs.addField(i + 1 < levels ? GFFType::kStruct : GFFType::kByte, 0, i + 1);
+    }
+    std::vector<uint32_t> fieldIndices(claimed, 0);
+    for (uint32_t i = 0; i < levels; ++i)
+        fieldIndices[i] = i;
+    structs.fieldIndices = Built::words(fieldIndices);
+    CHECK(failsWith(structs.bytes(), "field 0 is reached twice"));
+
+    // List i is at 8 × i: its count, then its first struct. The words
+    // after, which it claims too, are the next lists'.
+    Built lists;
+    lists.labels = {"Next"};
+    for (uint32_t i = 0; i < levels; ++i) {
+        lists.addStruct(i ? 0 : kGFFRootType, i, 1);
+        lists.addField(i + 1 < levels ? GFFType::kList : GFFType::kByte, 0, 8 * i);
+    }
+    std::vector<uint32_t> listIndices(claimed, 0);
+    for (uint32_t i = 0; i + 1 < levels; ++i) {
+        listIndices[2 * i] = claimed - 2 * i - 1;
+        listIndices[2 * i + 1] = i + 1;
+    }
+    lists.listIndices = Built::words(listIndices);
+    CHECK(failsWith(lists.bytes(), "struct 0 is reached twice"));
+}
+
 // A good file cut short anywhere is turned away: its last section then runs
 // past the end.
 void testRejectTruncated() {
@@ -718,6 +758,7 @@ static const reluva::test::Suite
                {"reject field reached twice or data shared",
                 [](const std::filesystem::path &) { testRejectFieldReachedTwice(); }},
                {"reject huge counts", [](const std::filesystem::path &) { testRejectHugeCounts(); }},
+               {"reject nested counts", [](const std::filesystem::path &) { testRejectNestedCounts(); }},
                {"reject truncated", [](const std::filesystem::path &) { testRejectTruncated(); }},
                {"reject too deep", [](const std::filesystem::path &) { testRejectTooDeep(); }},
                {"write rejects", [](const std::filesystem::path &) { testWriteRejects(); }},

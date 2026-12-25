@@ -551,7 +551,8 @@ Error Reader::readStruct(uint32_t index, int depth, GFFStruct &out) {
         return Error::success();
     if (at > _fieldIndices.size || uint64_t(fieldCount) * 4 > _fieldIndices.size - at)
         return Error::fail("struct " + number(index) + "'s field indices run past their section");
-    out.fields().reserve(fieldCount);
+    // No room is made for the count before the fields are read: structs
+    // nested 1,024 deep could each claim a million fields, all at once.
     const uint8_t *indices = _data + _fieldIndices.offset + at;
     for (uint32_t i = 0; i < fieldCount; ++i)
         if (Error e = readField(readLE32(indices + 4 * i), index, depth, out))
@@ -664,8 +665,8 @@ Error Reader::readField(uint32_t index, uint32_t owner, int depth, GFFStruct &ou
         const uint32_t structs = readLE32(list);
         if (uint64_t(structs) * 4 > _listIndices.size - value - 4)
             return Error::fail("field " + number(index) + "'s list runs past the list indices");
+        // As for a struct's fields, no room is made for the count first.
         std::vector<GFFStruct> &children = *field.toList();
-        children.reserve(structs);
         for (uint32_t i = 0; i < structs; ++i)
             if (Error e = readStruct(readLE32(list + 4 + 4 * i), depth + 1, children.emplace_back()))
                 return e;

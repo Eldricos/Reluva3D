@@ -253,8 +253,11 @@ tree, and writes a tree back:
   nested over 1,024 deep (the files go 4), as the tree is read, written
   and freed by recursion. None of these is in the game's files; without
   the checks for what's reached twice or shared, a file of a megabyte
-  could have the reader copy gigabytes. It doesn't check what a kind's
-  fields are, nor that a struct's labels differ.
+  could have the reader copy gigabytes. Nor is room made for a struct's
+  fields or a list's structs before they're read: 1,025 structs nested
+  in each other could each claim a million fields, or a list of theirs a
+  million structs. It doesn't check what a kind's fields are, nor that a
+  struct's labels differ.
 - **What it writes:** the sections in the header's order from byte 56,
   laid out in [the walk's order](#the-order-of-the-records), the
   commonest: each label once, in the order the fields first use it. A
@@ -292,8 +295,10 @@ tree, and writes a tree back:
   list indices after gaps; checks the writer's layout record by record;
   writes every type and reads it back, NaNs and −0 kept; checks the
   getters' defaults; and has a case for each thing the reader rejects
-  and the writer refuses, with that file cut short at every length, and
-  counts, sizes and offsets of `0xffffffff`.
+  and the writer refuses, with that file cut short at every length,
+  counts, sizes and offsets of `0xffffffff`, and 1,025 structs, each in
+  the one before by a struct field or a list, that each claim about a
+  million fields or structs.
 
 ## Sources and checks
 
