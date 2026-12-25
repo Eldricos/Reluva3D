@@ -277,6 +277,21 @@ Ewan's questions were new ones: what the jester is missing
 and what the dining room serves (a cheeseburger). Accused, he was
 unmasked in his own scenes, then the credits.
 
+A seventh game, at the easiest level, drew Maria (crest 3, 4, 2, 1,
+skulls 0, 0, 2, 2). Maria herself, the culprit, gave the red herring
+(`RH_JESTER_CLOTH`), as Brad and the wizard had in theirs; her own
+clues came from the others: a pizza coupon from Ewan (`MARIA_COUPON`),
+keys from Brad (`MARIA_KEYS`), an "MH" licence plate from the wizard
+(`MARIA_LICENSE`) and boots with the yellow ball (`MARIA_BOOTS`). Her
+trays had a plate, three bowls and two cups. Ewan asked how many
+the dining room seats (2), what the souvenir shop doesn't sell (anchovy sandwiches) and what a
+water bottle costs there (4 tokens); a wrong answer ends his questions
+without a clue, and they can be asked again. Accused, she was
+unmasked in her own scenes, a sheriff among them, then the credits.
+
+So each of the five has their own clues and ending, and the route
+through the game is the same for all of them.
+
 - **Maria's trays** (from the code): each dish is made with a colour
   (`G`, `R`, `Y`) and a kind, which gives its weight (0x427add): a cup
   (`C`) weighs 1, a bowl (`B`) 2 and a plate (`P`) 4, as the scroll
@@ -559,8 +574,6 @@ reluva-tool terraglyph play <game folder> -for 110 -save <folder> -shots <folder
   show it.
 - Why the wizard's game, played to the end, added only one Scooby
   Snack: whether the clicks were judged late.
-- Whether Maria has her own clues and ending, as the other four do:
-  she hasn't been drawn yet.
 - A click on a pole's flag sometimes does nothing: in three of five
   runs, the first click of the room's first flag was lost, with the
   pointer moved there first *(seen, not traced)*. Whether the room
