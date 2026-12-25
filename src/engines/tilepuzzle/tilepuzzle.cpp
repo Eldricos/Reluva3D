@@ -10,6 +10,7 @@
 #include "engines/engine.h"
 #include "engines/tilepuzzle/game/world.h"
 #include "engines/tilepuzzle/ui/menus.h"
+#include "engines/tilepuzzle/ui/play_screen.h"
 
 #include <algorithm>
 
@@ -54,10 +55,27 @@ public:
         } audioOff{_sys};
         Sounds sounds(mixer, _target.path);
         Music music(_sys, heard && musicVolume > 0 ? &mixer : nullptr, _target.path, instruments());
-        Context ctx{std::move(pack), std::move(art), Progress(_target.savePath), sounds, music, _sys, {}, {}, {}, 0};
+        Context ctx{std::move(pack),
+                    std::move(art),
+                    Progress(_target.savePath),
+                    Unfinished(_target.savePath),
+                    sounds,
+                    music,
+                    _sys,
+                    {},
+                    {},
+                    {},
+                    0};
         _sys.setWindowTitle("Reluva - " + ctx.pack.title);
         _screens.push_back(makeTitleScreen());
         _screens.back()->shown(ctx);
+        if (!_target.resumeSave.empty()) {
+            std::unique_ptr<Screen> left = makeResumedScreen(ctx, _target.resumeSave);
+            if (!left)
+                return Error::fail("The game left in " + _target.resumeSave + " can't be gone on with");
+            ctx.push(std::move(left));
+            change(ctx);
+        }
 
         Controls controls(_target.settings);
         uint64_t last = clock();
@@ -69,9 +87,11 @@ public:
             while (!_screens.empty() && _sys.pollEvent(ev)) {
                 touched = true;
                 if (ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher) {
-                    if (mayLeave(ctx, ev.type == EventType::kReturnToLauncher))
-                        return Error::success();
-                    continue;
+                    if (!mayLeave(ctx, ev.type == EventType::kReturnToLauncher))
+                        continue;
+                    for (const auto &screen : _screens)
+                        screen->leaving(ctx);
+                    return Error::success();
                 }
                 controls.event(ev);
                 _screens.back()->event(ctx, ev);
@@ -237,8 +257,20 @@ public:
         // The game goes by its own ticks, however many frames are drawn.
         caps.minimumSafeFps = 30;
         caps.maximumSafeFps = 360;
-        caps.resumeRestriction = "Levels are short and start afresh; the ones you've beaten are remembered.";
+        caps.resume = true;
         return caps;
+    }
+
+    std::vector<SavedGameInfo> savedGames(const GameTarget &target) const override {
+        const Unfinished unfinished(target.savePath);
+        Pack pack;
+        if (unfinished.last().empty() || Pack::load(target.path, pack))
+            return {};
+        std::vector<SavedGameInfo> games;
+        for (const Pack::Entry &e : pack.levels)
+            if (const Unfinished::Game *game = unfinished.find(e.file, e.level))
+                games.push_back({e.file, e.level.title + ", " + movesText(game->moves), game->left});
+        return games;
     }
 
     std::vector<InputAction> inputActions(const std::string & /*gameId*/) const override { return gameActions(); }

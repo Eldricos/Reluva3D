@@ -13,6 +13,9 @@
 
 namespace reluva::tilepuzzle {
 
+/** The longest game that can be kept or played again: ten hours. */
+constexpr int kLongestGame = 10 * 3600 * kTicksPerSecond;
+
 /**
  * What was held on each tick of a game, written as runs: a letter (U, R, D
  * or L, or W for nothing) and for how many ticks, "R30W5U10".
@@ -23,7 +26,7 @@ public:
     void add(Direction held);
     /** The recording as text. */
     std::string text() const;
-    /** Reads one back; an error if it isn't one, or is longer than an hour. */
+    /** Reads one back; an error if it isn't one, or is longer than kLongestGame. */
     static Error parse(const std::string &text, Recording &out);
 
     /** A direction held for so many ticks. */

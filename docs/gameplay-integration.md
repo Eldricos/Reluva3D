@@ -1784,7 +1784,7 @@ remains open.
 | Generations | Yes | Local gameplay | Native cadence |
 | Harbinger | Yes | Local gameplay | 50–60 |
 | SimAnt (hosted) | No | Everywhere | Its program's pace |
-| Tile Puzzle | No (levels are short, and start afresh) | Everywhere | 30–360 |
+| Tile Puzzle | Yes: the last game left in each level, newest first; one whose level has changed since isn't offered | Everywhere | 30–360 |
 | Unreal (The Fallen) | Yes | Local gameplay | 60–120 |
 | Testbed | No | Diagnostic | 15–360 |
 

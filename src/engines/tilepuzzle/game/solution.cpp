@@ -12,7 +12,6 @@ namespace reluva::tilepuzzle {
 namespace {
 
 constexpr std::string_view kLetters = "URDLW"; // in Direction's order
-constexpr int kLongest = 3600 * kTicksPerSecond;
 
 } // namespace
 
@@ -35,10 +34,10 @@ Error Recording::parse(const std::string &text, Recording &out) {
     for (size_t i = 0; i < text.size();) {
         const size_t letter = kLetters.find(text[i++]);
         int ticks = 0;
-        while (i < text.size() && text[i] >= '0' && text[i] <= '9' && ticks <= kLongest)
+        while (i < text.size() && text[i] >= '0' && text[i] <= '9' && ticks <= kLongestGame)
             ticks = ticks * 10 + (text[i++] - '0');
         total += ticks;
-        if (letter == std::string_view::npos || ticks == 0 || total > kLongest)
+        if (letter == std::string_view::npos || ticks == 0 || total > kLongestGame)
             return Error::fail("the solution isn't one");
         made._runs.push_back({Direction(letter), ticks});
     }

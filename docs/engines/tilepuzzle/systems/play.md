@@ -5,8 +5,8 @@
 ## Overview
 
 What the game does around the [rules](rules.md): picking a level, stories,
-going back a move, medals, and the player's best run, to be watched or raced
-against.
+going back a move, leaving and coming back, medals, and the player's best run,
+to be watched or raced against.
 
 ## How it works
 
@@ -69,6 +69,26 @@ doesn't give.
 A win counts as if the moves taken back had never been made: they aren't in the
 recording, nor in the count of moves.
 
+### Leaving and coming back
+
+A game that's left before its end is kept, and the card at the level's start
+offers *Go on where you left* first. It can still go back move by move to the
+start, and wins as if it had never been left. Time stands still until the player
+moves.
+
+- It's kept as the game is paused, as the level is left, and as the program is
+  closed.
+- A game that's lost is kept as it was before its last move. Without a move made,
+  nothing is kept, and what was stays.
+- Each level has one game kept. It goes once the level is won, and isn't offered
+  any more once the level itself has changed, but for its title, hint, medals
+  and solution.
+- A race goes on without the pale copy.
+
+The list of levels has a small arrow beside those with a game kept, and
+starts at the one left last. *Continue Game* in the launcher goes straight into
+one.
+
 ### Medals
 
 A win in few enough moves gets a gold, silver or bronze medal, however long it
@@ -114,6 +134,25 @@ without the first line are from before moves were counted, and have only the
 time and the level; once they're written again, a `-` stands for what isn't
 known.
 
+`unfinished.txt`, beside it, has the games left: a first line `tilepuzzle
+unfinished 1`, then a line for each, the last one left first.
+
+```text
+tilepuzzle unfinished 1
+1798214400 a1d71aefd31d27d4 3 R30W5 levels/small-room.txt
+```
+
+| Field | What |
+|---|---|
+| `1798214400` | When it was left, in Unix seconds |
+| `a1d7...` | A hash (64-bit FNV-1a) of the level's file without its title, hint, medals and solution |
+| `3` | The moves made |
+| `R30W5` | What was held on each tick, written as a [solution](../formats/level.md#the-solution) is |
+| `levels/...` | The level's file, to the end of the line |
+
+A game of more than ten hours can't be kept. The file is held to a megabyte,
+the oldest games going first.
+
 A level can change after it has been won. If the best run doesn't beat it any
 more, it isn't offered, and the next win takes the place of all that was kept.
 
@@ -126,7 +165,10 @@ kept on the way, two seconds apart at first and further in a long game.
 
 `Replay` plays a recording back, and `playerPath` has where its player is on
 each tick, for the ghost. `medalMoves` and `medalFor` (`game/medals.h`) give
-the medals, and `Progress` (`ui/progress.h`) keeps the rest. Which chapters are
+the medals, and `Progress` (`ui/progress.h`) keeps the rest.
+`Unfinished` (`ui/unfinished.h`) keeps the games left: `resumed` plays one again up to
+where it was, and refuses it if the moves don't add up, as after a change to
+the rules. Which chapters are
 open isn't kept: `standing` (`ui/standing.h`) works it out from what's been won.
 
 ## Sources and checks
@@ -136,6 +178,9 @@ open isn't kept: `standing` (`ui/standing.h`) works it out from what's been won.
   with every kind of move, after a loss, and through one of 1,500 moves, and
   compares each stop with how the level was. It also checks medals, replays
   and the ghost's path; `tilepuzzle.unit.formats` checks what's kept, old
-  files and changed levels among it. `tilepuzzle.unit.chapters` checks when a
+  files and changed levels among it. `tilepuzzle.unit.formats` and
+  `tilepuzzle.unit.screens` leave games, lost ones too, and go on with them, from
+  the launcher as well.
+  `tilepuzzle.unit.chapters` checks when a
   chapter opens and where a player goes next. `tilepuzzle.engine` goes back,
   watches and races with the keys, opens a chapter, and is told stories.

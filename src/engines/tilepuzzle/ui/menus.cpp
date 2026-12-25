@@ -131,6 +131,9 @@ public:
         if (_medals.empty())
             for (const Pack::Entry &e : ctx.pack.levels)
                 _medals.push_back(medalMoves(e.level));
+        _left.clear();
+        for (const Pack::Entry &e : ctx.pack.levels)
+            _left.push_back(ctx.unfinished.find(e.file, e.level) != nullptr);
         _ending = _chapters.size() == 1 && isFinished(_chapters) && ctx.pack.ending.ready();
         _menu.setCount(levels() + (_ending ? 1 : 0));
         _menu.pick(int(level - chapter().first));
@@ -160,7 +163,7 @@ public:
             const bool picked = _menu.picked() == levels();
             if (picked)
                 draw::fillRect(out, r.left, r.top, r.width(), r.height(), ega::kBlue);
-            text::draw(out, r.left + 28, r.top + 1, kEnding, picked ? ega::kWhite : ega::kYellow);
+            text::draw(out, r.left + 30, r.top + 1, kEnding, picked ? ega::kWhite : ega::kYellow);
         }
         for (int i = _menu.first(); i < std::min(_menu.last(), levels()); ++i) {
             const size_t level = chapter().first + size_t(i);
@@ -172,7 +175,10 @@ public:
                 draw::fillRect(out, r.left, r.top, r.width(), r.height(), ega::kBlue);
             const uint8_t color = picked ? ega::kWhite : best.ticks >= 0 ? ega::kGrey : ega::kLightCyan;
             text::draw(out, r.left + 4, r.top + 1, std::to_string(level + 1), color);
-            text::draw(out, r.left + 28, r.top + 1, text::fitted(e.level.title, r.width() - 130), color);
+            if (_left[level])
+                for (int x = 0; x < 4; ++x)
+                    draw::fillRect(out, r.left + 23 + x, r.top + 2 + x, 1, 7 - 2 * x, ega::kYellow);
+            text::draw(out, r.left + 30, r.top + 1, text::fitted(e.level.title, r.width() - 132), color);
             if (best.ticks < 0)
                 continue;
             const std::string time = timeText(best.ticks);
@@ -200,6 +206,7 @@ private:
     bool _telling = false; // it's over this screen
     Menu _menu{{24, 38, 296, 38 + 11 * kRowHeight}, kRowHeight};
     std::vector<MedalMoves> _medals; // each level's
+    std::vector<bool> _left;         // whether each has a game to go on with
     int _clock = 0;
 };
 

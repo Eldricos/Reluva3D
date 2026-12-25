@@ -168,7 +168,8 @@ void testPlace(const fs::path &tmp) {
     audio::Mixer mixer(22050);
     Sounds sounds(mixer, tmp);
     Music music(sys, nullptr, tmp, {});
-    Context ctx{packOf("1ab2c"), {}, Progress(tmp / "saves"), sounds, music, sys, {}, {}, {}, 0};
+    Context ctx{
+        packOf("1ab2c"), {}, Progress(tmp / "saves"), Unfinished(tmp / "saves"), sounds, music, sys, {}, {}, {}, 0};
     ctx.pack.chapters[1].needs = {2, &Winnings::levels};
     const auto place = [&ctx] { return levelToShow(standing(ctx.pack, ctx.progress), ctx); };
     CHECK(place() == 0);

@@ -11,6 +11,7 @@
 #include "engines/tilepuzzle/render/art.h"
 #include "engines/tilepuzzle/ui/controls.h"
 #include "engines/tilepuzzle/ui/progress.h"
+#include "engines/tilepuzzle/ui/unfinished.h"
 
 #include <memory>
 #include <optional>
@@ -31,6 +32,7 @@ struct Context {
     Pack pack;
     Art art;
     Progress progress;
+    Unfinished unfinished;
     Sounds &sounds;
     Music &music;
     System &sys;
@@ -68,6 +70,8 @@ public:
     virtual std::optional<std::string> tune(const Context & /*ctx*/) const { return std::string(); }
     /** Whether leaving the program now would lose something. */
     virtual bool unsaved(const Context & /*ctx*/) const { return false; }
+    /** The program is about to be left, whether it's on top or not. */
+    virtual void leaving(Context & /*ctx*/) {}
     /** It's on top now: new, or what was over it has gone. */
     virtual void shown(Context & /*ctx*/) {}
     /** A key, the mouse or typed text. */

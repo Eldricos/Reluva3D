@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// Tile Puzzle's files: levels, a game's list of them, its own tiles and a
-// player's progress; and finding a game in a folder.
+// Tile Puzzle's files: levels, a game's list of them, its own tiles, a
+// player's progress and the games they left; and finding a game in a folder.
 
+#include "common/headless_system.h"
 #include "engines/registry.h"
 #include "engines/tilepuzzle/formats/pack.h"
 #include "engines/tilepuzzle/formats/text_file.h"
 #include "engines/tilepuzzle/render/art.h"
 #include "engines/tilepuzzle/ui/progress.h"
+#include "engines/tilepuzzle/ui/unfinished.h"
 #include "tests/engines/tilepuzzle/pictures.h"
 #include "tests/support/verify.h"
 
@@ -303,6 +305,86 @@ void testProgress(const fs::path &tmp) {
     CHECK(movesText(1) == "1 move" && movesText(12) == "12 moves");
 }
 
+void testUnfinished(const fs::path &tmp) {
+    const Level level = test::levelOf({"######", "#@..X#", "#....#", "######"});
+    const fs::path file = tmp / "saves" / "unfinished.txt";
+    const auto played = [&level](Direction way, int ticks) {
+        Playthrough game(level);
+        for (int i = 0; i < ticks; ++i)
+            game.tick(way);
+        return game;
+    };
+    Unfinished games(tmp / "saves");
+    CHECK(games.last().empty() && games.find("a.txt", level) == nullptr);
+    // Without a move, or won, there's nothing to go on with.
+    CHECK(!games.keep("a.txt", level, played(Direction::kNone, 50), 1) && games.last().empty());
+    CHECK(!games.keep("a.txt", level, played(Direction::kRight, 40), 1) && games.last().empty());
+    CHECK(!games.keep("with a space.txt", level, played(Direction::kRight, 15), 5000000000));
+    CHECK(!games.keep("a.txt", level, played(Direction::kDown, 7), 100));
+    CHECK(games.last() == "with a space.txt");
+
+    Unfinished again(tmp / "saves");
+    CHECK(again.last() == "with a space.txt" && again.find("with a space.txt", level)->left == 5000000000);
+    const Unfinished::Game *left = again.find("a.txt", level);
+    CHECK(left != nullptr && left->moves == 1 && left->run == "D7");
+    std::optional<Playthrough> on = resumed(level, *left);
+    CHECK(on && on->world().ticks() == 7 && on->world().player().left == 3 && on->rewind());
+    CHECK(on->world().ticks() == 0);
+    // One whose moves lead elsewhere isn't gone on with.
+    CHECK(!resumed(level, {0, 0, 2, "D7"}) && !resumed(level, {0, 0, 3, "R40"}) && !resumed(level, {0, 0, 1, "Q"}));
+
+    // What the level is called or what solves it doesn't matter, what's in it does.
+    Level changed = level;
+    changed.title = "Another";
+    changed.solution = "R30";
+    changed.medals = {3, 4, 5};
+    CHECK(again.find("a.txt", changed) != nullptr);
+    changed.setGround(2, 2, Ground::kWall);
+    CHECK(again.find("a.txt", changed) == nullptr);
+
+    CHECK(!again.drop("with a space.txt") && Unfinished(tmp / "saves").last() == "a.txt");
+    // What makes no sense is left out, and a file of another kind is none.
+    std::string text;
+    CHECK(!readTextFile(file, text));
+    CHECK(!writeTextFile(file, text + "nonsense\n5 zz 1 R5 b.txt\n5 1f 1 R5\n"));
+    CHECK(Unfinished(tmp / "saves").last() == "a.txt");
+    CHECK(!writeTextFile(file, "something else\n" + text) && Unfinished(tmp / "saves").last().empty());
+}
+
+// The launcher's Continue Game: what it's told of, and going on with it.
+void testContinuing(const fs::path &tmp) {
+    const MetaEngine *engine = findEngine("tilepuzzle");
+    GameTarget target;
+    target.path = tmp / "game";
+    target.savePath = tmp / "saves";
+    CHECK(engine->gameplayCapabilities("tilepuzzle").resume);
+    CHECK(!createPack(target.path, "Game") && engine->savedGames(target).empty());
+    Pack pack;
+    CHECK(!Pack::load(target.path, pack));
+    pack.levels[0].level = test::levelOf({"######", "#@..X#", "######"});
+    pack.levels[0].level.title = "Small";
+    CHECK(!pack.saveLevel(0));
+    Playthrough game(pack.levels[0].level);
+    for (int i = 0; i < 12; ++i)
+        game.tick(Direction::kRight);
+    CHECK(!Unfinished(target.savePath).keep(pack.levels[0].file, pack.levels[0].level, game, 1234));
+    const std::vector<SavedGameInfo> saves = engine->savedGames(target);
+    CHECK(saves.size() == 1 && saves[0].label == "Small, 2 moves" && saves[0].modified == 1234);
+
+    // Closed from there it's kept, and what isn't there any more is an error.
+    class Closing : public HeadlessSystem {
+        bool pollEvent(Event &event) override {
+            event.type = EventType::kQuit;
+            return true;
+        }
+    } sys;
+    target.resumeSave = saves[0].id;
+    CHECK(engine->create(sys, target)->run().ok);
+    CHECK(engine->savedGames(target).size() == 1 && engine->savedGames(target)[0].modified > 1234);
+    target.resumeSave = "gone.txt";
+    CHECK(!engine->create(sys, target)->run().ok);
+}
+
 // What goes by its colour has a symbol of its own for each, if they're wanted.
 void testColorSymbols() {
     const auto drawn = [](const Art &art, Ground ground, int color) {
@@ -339,5 +421,7 @@ static const reluva::test::Suite kSuite("tilepuzzle.unit.formats",
                                             {"detection", [](const auto &tmp) { testDetection(tmp); }},
                                             {"tiles", [](const auto &tmp) { testTiles(tmp); }},
                                             {"progress", [](const auto &tmp) { testProgress(tmp); }},
+                                            {"unfinished games", [](const auto &tmp) { testUnfinished(tmp); }},
+                                            {"continuing", [](const auto &tmp) { testContinuing(tmp); }},
                                             {"colour symbols", [](const auto &) { testColorSymbols(); }},
                                         });

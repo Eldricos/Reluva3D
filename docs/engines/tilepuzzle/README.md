@@ -23,7 +23,8 @@ The game plays from its title to its last level: walking, boulders, keys and
 doors, water, ice, rollers, gates, teleporters, things to wear, crumbling
 floors, powder kegs, burrows, signs, time limits and six creatures, with music
 and sound effects, chapters that open as one plays, stories, going back a move
-at a time, medals for few moves, and replays and a ghost of the best run. The
+at a time, medals for few moves, and replays and a ghost of the best run,
+and going on with a level that was left. The
 editor draws, tests and saves levels of up to 128 by 128 cells, says what's
 wrong with them, and writes the stories. What it doesn't do yet is in
 [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#not-yet-as-the-original).
@@ -70,7 +71,7 @@ the launcher's settings for the game.
 | [formats/tiles.md](formats/tiles.md) | `tiles.png`, a game's own pictures |
 | [formats/sounds.md](formats/sounds.md) | A game's music, and sounds of its own |
 | [systems/rules.md](systems/rules.md) | What every tile, thing and creature does, and when |
-| [systems/play.md](systems/play.md) | Playing: chapters, stories, going back a move, medals, the best run and what's kept |
+| [systems/play.md](systems/play.md) | Playing: chapters, stories, going back a move, leaving and coming back, medals, the best run and what's kept |
 | [systems/editor.md](systems/editor.md) | The level editor, its tools and checks |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | What it doesn't do yet |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been tried yet |
@@ -86,7 +87,7 @@ the launcher's settings for the game.
 | `formats/` | Reading and writing levels, stories and games |
 | `render/` | The pictures, the text, the view of a level and the pages of a story |
 | `audio/` | The sound effects and the music |
-| `ui/` | The controls, the title, the lists of chapters and levels, playing a level, telling a story, and progress |
+| `ui/` | The controls, the title, the lists of chapters and levels, playing a level, telling a story, progress and the games left unfinished |
 | `editor/` | The level editor: its changes to a level (`level_edit.h`), a story (`story_edit.h`) and the game (`game_list.h`), its screens and its dialogs |
 | `starter/` | The starter game |
 | `tools/` | `reluva-tool tilepuzzle` commands (`reluva-tool help tilepuzzle` lists them) |

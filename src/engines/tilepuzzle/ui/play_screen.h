@@ -13,6 +13,8 @@ namespace reluva::tilepuzzle {
 
 /** Plays the game's level of that index, and the ones after it. */
 std::unique_ptr<Screen> makePlayScreen(const Context &ctx, size_t index);
+/** Goes on with the game left in a level, by the level's file; null if there's none that can be. */
+std::unique_ptr<Screen> makeResumedScreen(const Context &ctx, const std::string &file);
 /**
  * Plays a level for the editor, and goes back to it.
  * @param tune As Screen::tune has it.

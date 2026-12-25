@@ -40,7 +40,8 @@ reluva_add_engine(tilepuzzle
         ui/play_screen.cpp
         ui/progress.cpp
         ui/standing.cpp
-        ui/story_screen.cpp)
+        ui/story_screen.cpp
+        ui/unfinished.cpp)
 
 # Its reluva-tool commands (reluva-tool help tilepuzzle lists them).
 reluva_add_engine_tools(tilepuzzle

@@ -40,7 +40,8 @@ class Stage {
 public:
     explicit Stage(const fs::path &folder)
         : _sounds(_mixer, folder), _music(_sys, nullptr, folder, {}),
-          ctx{{}, {}, Progress(folder / "saves"), _sounds, _music, _sys, {}, {}, {}, 0}, saved(ctx.pack) {
+          ctx{{}, {}, Progress(folder / "saves"), Unfinished(folder / "saves"), _sounds, _music, _sys, {}, {}, {}, 0},
+          saved(ctx.pack) {
         ctx.pack.folder = folder;
     }
 
@@ -91,6 +92,8 @@ public:
             ev.type = i == 0 ? EventType::kKeyDown : i == ticks ? EventType::kKeyUp : EventType::kNone;
             _controls.event(ev);
             _controls.endFrame(_sys, 1);
+            if (_screens.empty())
+                continue;
             _screens.back()->update(ctx, _controls, 1);
             settle();
         }
@@ -237,6 +240,68 @@ void testLosing(const fs::path &tmp) {
     CHECK(pictures[0] != pictures[2] && pictures[1] == pictures[3]);
 }
 
+// A game that's left is gone on with as it was, can still go back, and is forgotten once it's won.
+void testLeaving(const fs::path &tmp) {
+    const Level level = test::levelOf({"########", "#@.*...#", "#.~...X#", "########"});
+    const auto open = [&](Stage &stage) {
+        stage.ctx.pack.levels.push_back({"a.txt", level, {}});
+        stage.open(makePlayScreen(stage.ctx, 0));
+    };
+    Stage stage(tmp);
+    open(stage);
+    const std::vector<uint8_t> afresh = stage.picture();
+    // Looked at and left, there's nothing to keep.
+    stage.play(key::kReturn, 40);
+    stage.play(key::kEscape, 1);
+    stage.play(key::kUp, 1);
+    stage.play(key::kReturn, 1);
+    CHECK(stage.open() == 0 && stage.ctx.unfinished.last().empty());
+
+    stage.open(makePlayScreen(stage.ctx, 0));
+    stage.play(key::kReturn, 40);
+    stage.play(key::kRight, 25);
+    stage.play(key::kLShift, 20);
+    stage.play(key::kEscape, 1); // which keeps it, should the program not end well
+    const Unfinished::Game *left = Unfinished(tmp / "saves").find("a.txt", level);
+    CHECK(left == nullptr || left->moves == 3);
+    CHECK(stage.ctx.unfinished.find("a.txt", level) != nullptr);
+    stage.play(key::kUp, 1);
+    stage.play(key::kReturn, 1);
+    CHECK(stage.open() == 0);
+
+    // In another session; the time stands still until a key.
+    Stage later(tmp);
+    open(later);
+    CHECK(later.picture() != afresh);
+    later.play(key::kReturn, 1);
+    const std::vector<uint8_t> back = later.picture();
+    later.play(key::kLShift, 200);
+    later.play(key::kEscape, 1);
+    later.play(key::kEscape, 1);
+    Stage direct(tmp);
+    direct.ctx.pack = later.ctx.pack;
+    direct.open(makeResumedScreen(direct.ctx, "a.txt"));
+    CHECK(direct.picture() == back);
+    // Lost in the water, and left: it's kept as it was before that move.
+    direct.play(key::kBackspace, 1);
+    direct.play(key::kBackspace, 1);
+    direct.play(key::kDown, 15);
+    CHECK(direct.ctx.unfinished.find("a.txt", level)->moves == 3);
+    direct.play(key::kEscape, 1);
+    CHECK(direct.open() == 0 && direct.ctx.unfinished.find("a.txt", level)->moves == 1);
+
+    // Started again instead, and won.
+    Stage winning(tmp);
+    open(winning);
+    winning.play(key::kDown, 1);
+    winning.play(key::kReturn, 1);
+    winning.play(key::kRight, 52);
+    winning.play(key::kDown, 60);
+    CHECK(winning.ctx.progress.best("a.txt").moves == 6);
+    CHECK(winning.ctx.unfinished.last().empty() && Unfinished(tmp / "saves").last().empty());
+    CHECK(makeResumedScreen(winning.ctx, "a.txt") == nullptr && makeResumedScreen(winning.ctx, "b.txt") == nullptr);
+}
+
 // A page with nothing left on it once its picture can't be shown is passed over.
 void testTelling(const fs::path &tmp) {
     Stage stage(tmp);
@@ -356,6 +421,7 @@ static const reluva::test::Suite kSuite("tilepuzzle.unit.screens",
                                             {"the lists", [](const auto &tmp) { testLists(tmp); }},
                                             {"the card", [](const auto &tmp) { testCard(tmp); }},
                                             {"losing", [](const auto &tmp) { testLosing(tmp); }},
+                                            {"leaving a level", [](const auto &tmp) { testLeaving(tmp); }},
                                             {"telling a story", [](const auto &tmp) { testTelling(tmp); }},
                                             {"the story editor", [](const auto &tmp) { testStoryEditor(tmp); }},
                                             {"the whole game's", [](const auto &tmp) { testGameScreen(tmp); }},

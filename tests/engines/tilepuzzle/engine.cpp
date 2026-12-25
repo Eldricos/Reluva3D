@@ -15,6 +15,7 @@
 #include "engines/tilepuzzle/formats/text_file.h"
 #include "engines/tilepuzzle/game/solution.h"
 #include "engines/tilepuzzle/ui/progress.h"
+#include "engines/tilepuzzle/ui/unfinished.h"
 #include "graphics/draw.h"
 #include "image/image.h"
 
@@ -521,6 +522,24 @@ void engineTest(const std::filesystem::path &tmp) {
         player.press(key::kRight, 200);
         player.look("race");
         (void)engine->create(player, target)->run();
+    }
+
+    // The race ended with the window closed: it's gone on with, and left again.
+    {
+        Player player(rec);
+        player.press(key::kReturn);
+        player.look("a level left");
+        player.press(key::kReturn);
+        player.look("the card of one left");
+        player.press(key::kReturn, 300);
+        player.look("gone on with");
+        player.press(key::kEscape);
+        player.press(key::kUp);
+        player.press(key::kReturn);
+        player.look("left again");
+        (void)engine->create(player, target)->run();
+        const Unfinished::Game *left = Unfinished(target.savePath).find(pack.levels[0].file, level);
+        rec.add("left.game", left ? movesText(left->moves) + ", " + left->run : "none");
     }
 
     // Leaving the editor with a change: it asks, and the answer goes no further than that.

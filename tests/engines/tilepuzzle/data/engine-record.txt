@@ -26,17 +26,22 @@ level.file: d1a71aefd31d27d4
 level.sign: To the right!
 level.solution: W4R70
 level.solved: yes
-screen.levels: 320x200 9c5e11356d60cc36
+screen.levels: 320x200 cc06b5301fe70ea6
 screen.intro: 320x200 513b04e9e8e45874
 screen.paused: 320x200 a92a985617a541a7
 screen.rewound: 320x200 ee94175e0728d5a7
 screen.won: 320x200 3aa19a1ef0e0fa93
-screen.levels again: 320x200 ae4ec35e1a47e13c
+screen.levels again: 320x200 104d85b011c2b4d4
 game.ended: well
 game.best: 78 ticks, 7 moves, W8R70
 screen.best run: 320x200 4be08a9a5010fada
 screen.replay: 320x200 c19aca7081fb7b77
 screen.race: 320x200 c245339f8f32742e
+screen.a level left: 320x200 441d25b169b05208
+screen.the card of one left: 320x200 8ce3dd8d12d5923d
+screen.gone on with: 320x200 455087c7811a6b6e
+screen.left again: 320x200 441d25b169b05208
+left.game: 2 moves, W61R15
 screen.not saved: 640x480 3ef0bb81fcd4004f
 screen.title after leaving: 320x200 837aa410c82123cb
 left.questions: 0
@@ -50,9 +55,9 @@ screen.taken off?: 640x480 e7033fdc1ef5bc2f
 screen.without its level: 640x480 e3d985229fe2c492
 chapters.list: ada96f2a69dca04a
 screen.chapters: 320x200 13ce626d09d62e96
-screen.a chapter's levels: 320x200 6d384c98a5a1e4c4
+screen.a chapter's levels: 320x200 ae4e206dfc3e84c4
 screen.a chapter opened: 320x200 d3ae06743607ed79
-screen.the next chapter's levels: 320x200 7746c270ad151bec
+screen.the next chapter's levels: 320x200 6fbf24822762ce84
 screen.chapters again: 320x200 8460b479523571a6
 screen.a new story: 640x480 698ed662a8b8dd03
 screen.a story's picture: 640x480 4f75790cff8e4d44
@@ -67,7 +72,7 @@ screen.the rest of it: 320x200 42e64f369dc53e9b
 screen.then the level: 320x200 37ec40f49f10a337
 screen.told after: 320x200 c0eb4cd76dce757f
 screen.won and told: 320x200 05876a67c8e622eb
-screen.levels and the ending: 320x200 3c0bd0845e435b9a
+screen.levels and the ending: 320x200 eb885d65cfde656a
 screen.the ending again: 320x200 2763cf00a4429a13
 screen.a level with a story: 320x200 61582636996b032f
 screen.taken off unsaved?: 640x480 2b3888612f49ed52

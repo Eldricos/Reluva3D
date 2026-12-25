@@ -11,7 +11,7 @@ The engine has no original: its rules are its own, on
   that a level can carry a solution that proves it can be beaten.
 - **The editor writes into the game's folder,** not into Reluva's saves: the
   folder is what a designer keeps and gives to others. Only a player's
-  progress is kept with the saves.
+  progress and the games they left are kept with the saves.
 
 ## Bugs fixed
 
@@ -24,7 +24,8 @@ What the engine doesn't do yet:
 - A game can bring its own pictures for the tiles, but not new kinds of tile
   or creature, nor its own colours: all it draws is in the 16 of
   [the palette](formats/tiles.md#the-palette).
-- There's no saving in the middle of a level.
+- A level has one game left in it at a time: leaving it again takes the place of
+  the one before.
 
 ## Additions outside the game
 

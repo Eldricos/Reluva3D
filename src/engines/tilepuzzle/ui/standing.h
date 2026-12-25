@@ -40,7 +40,10 @@ size_t levelToPlay(const std::vector<ChapterStanding> &chapters, const Pack &pac
 
 /** Whether every level is beaten, which is when the game's ending is told. */
 bool isFinished(const std::vector<ChapterStanding> &chapters);
-/** The level the lists show at first: the one played last or the one after it, else the one to play. */
+/**
+ * The level the lists show at first: the one played last or the one after it, else the one left
+ * unfinished last, else the one to play.
+ */
 size_t levelToShow(const std::vector<ChapterStanding> &chapters, const Context &ctx);
 
 } // namespace reluva::tilepuzzle

@@ -37,7 +37,7 @@ void testRecording() {
     CHECK(recording.text() == "U2W1L1");
     Recording read;
     CHECK(!Recording::parse("U2W1L1", read) && read.text() == "U2W1L1");
-    for (const char *bad : {"X3", "U", "3U", "U0", "U-3", "U 3", "U99999999999999999999", "U200000L200000"})
+    for (const char *bad : {"X3", "U", "3U", "U0", "U-3", "U 3", "U99999999999999999999", "U2000000L200000"})
         CHECK(Recording::parse(bad, read));
 }
 
