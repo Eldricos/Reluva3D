@@ -45,7 +45,7 @@ int cmdPage(int argc, char **argv) {
     if (argc < 5) {
         std::fprintf(stderr, "usage: reluva-tool jedi page <install> <page> [keys...] <out.png>\n"
                              "  pages: levels, textures, sprites, models, paths, screens,\n"
-                             "         palettes, fonts, sounds, texts\n"
+                             "         palettes, fonts, sounds, films, music, texts\n"
                              "  keys: left right up down pgup pgdn home end, or a character\n");
         return 2;
     }

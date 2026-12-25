@@ -18,7 +18,7 @@ looked at. Jedi Knight, Dark Forces' sequel, runs on another engine,
 ## Where it stands
 
 The launcher finds Dark Forces, shows its details and checks its files, and
-the data viewer shows what's in them but for films and music. Starting it plays its opening, and then
+the data viewer shows what's in them. Starting it plays its opening, and then
 says that there's no more yet. The way there, in phases, is in
 [its plan](games/darkforces/PLAN.md).
 

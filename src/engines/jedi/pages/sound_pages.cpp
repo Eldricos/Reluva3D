@@ -42,7 +42,6 @@ public:
 
 protected:
     Error load(const std::vector<uint8_t> &bytes) override {
-        leave();
         auto sound = std::make_shared<audio::Sound>();
         const Error err = parseSound(bytes, *sound);
         _sound = std::move(sound);

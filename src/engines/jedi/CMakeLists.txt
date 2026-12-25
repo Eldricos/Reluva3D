@@ -37,6 +37,7 @@ reluva_add_engine_viewers(jedi
     SOURCES
         pages/viewer.cpp
         pages/describe.cpp
+        pages/film_pages.cpp
         pages/level_pages.cpp
         pages/model_pages.cpp
         pages/picture_pages.cpp

@@ -129,6 +129,8 @@ std::unique_ptr<Page> makeScreenPage(const ViewerData &data);
 std::unique_ptr<Page> makePalettePage(const ViewerData &data);
 std::unique_ptr<Page> makeFontPage(const ViewerData &data);
 std::unique_ptr<Page> makeSoundPage(const ViewerData &data);
+std::unique_ptr<Page> makeFilmPage(const ViewerData &data);
+std::unique_ptr<Page> makeMusicPage(const ViewerData &data);
 std::unique_ptr<Page> makeTextPage(const ViewerData &data);
 ///@}
 

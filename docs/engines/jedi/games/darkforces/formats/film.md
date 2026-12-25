@@ -93,6 +93,8 @@ beside it: `BIGSFX.LFD` where there is one, and else `JEDISFX.LFD`
   its values. Commands that do nothing are kept, and ignored.
 - `FilmPlayer` (`src/engines/jedi/game/film_player.h`) plays one, a frame at
   a time.
+- The data viewer's *Films* page steps through the frames, or plays them
+  without sound, with the parts that are told something in each.
 - `reluva-tool jedi formats <install> film` reads them all.
 
 ## Sources and checks

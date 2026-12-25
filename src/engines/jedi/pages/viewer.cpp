@@ -80,6 +80,7 @@ size_t ViewerData::paletteFor(std::string_view name) const {
 }
 
 void FilePage::reload() {
+    leave();
     _loaded = true;
     std::vector<uint8_t> bytes;
     Checksum unused;
@@ -116,8 +117,11 @@ bool FilePage::handleKey(uint32_t pressed) {
         _index = 0;
     else if (pressed == key::kEnd)
         _index = last;
-    else
-        return handleOther(pressed);
+    else {
+        if (!_loaded)
+            reload();
+        return _error.empty() && handleOther(pressed);
+    }
     reload();
     return true;
 }
@@ -165,6 +169,8 @@ std::vector<std::unique_ptr<Page>> makePages(const ViewerData &data) {
     pages.push_back(makePalettePage(data));
     pages.push_back(makeFontPage(data));
     pages.push_back(makeSoundPage(data));
+    pages.push_back(makeFilmPage(data));
+    pages.push_back(makeMusicPage(data));
     pages.push_back(makeTextPage(data));
     return pages;
 }

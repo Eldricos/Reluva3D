@@ -44,6 +44,8 @@ message, in the original's files too.
   has the shared `audio::readMidiTracks` read the rest. A track that's cut
   short is kept up to there. The list of programs is passed over: Reluva's
   synthesizers have every program ready.
+- The data viewer's *Music* page draws a track's notes and jumps, and plays
+  from it on the FM synthesizer.
 - `reluva-tool jedi formats <install> gmd` reads them all.
 
 ## Sources and checks

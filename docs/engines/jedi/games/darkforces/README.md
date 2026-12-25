@@ -27,8 +27,8 @@ listing is, is in
 ## Where it stands
 
 - The launcher finds the game, shows its details and checks its files.
-- Its files are read, and all but films and music can be looked at in the
-  data viewer (`reluva-viewer`,
+- Its files are read, and can be looked at in the data viewer
+  (`reluva-viewer`,
   [DEVELOPMENT.md](../../../../DEVELOPMENT.md#the-data-viewer)).
 - Starting it plays the opening, with its sound and music, and then says that
   the menus and missions aren't there yet. The way there, in phases, is in

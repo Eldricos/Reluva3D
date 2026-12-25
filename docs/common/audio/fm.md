@@ -45,3 +45,4 @@ MIDI recommends, added up as attenuation in the chip's steps of 0.75 dB.
 
 - **`jedi`**: the music of Dark Forces' cut scenes
   ([cut-scenes.md](../../engines/jedi/games/darkforces/systems/cut-scenes.md#in-reluva)).
+- The Jedi engine's data viewer, for the same music.
