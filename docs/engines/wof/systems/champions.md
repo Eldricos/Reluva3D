@@ -1,6 +1,6 @@
 # Wheel of Fortune: champions
 
-> **Status:** partial · **Checked against:** the running original, its file read after each game, and the code · **Confidence:** confirmed
+> **Status:** done · **Checked against:** the running original, its file read after each game, and the code · **Confidence:** confirmed
 
 ## Overview
 
@@ -42,15 +42,15 @@ next.
 - `src/engines/wof/game/rules.cpp` gives a champion their place;
   `new_players.cpp` asks who's back, and `game.cpp` keeps the list from game to
   game.
-- **It isn't saved yet:** it starts from the copy's own `CLIST.DAT` each time
-  the program does. It will be kept in Reluva's own folder for the game; the
-  copy's is never written to.
+- **It's saved** when the original's is, in a `CLIST.DAT` of the same layout in
+  Reluva's own folder for the game (`src/engines/wof/saves.cpp`). Until there
+  is one, the list starts as the copy's own, which is never written to.
 
 ## Sources and checks
 
 - **Where the facts come from:** the program's code, at the addresses given.
 - **How it was checked:** games in the original were played again in Reluva
   ([playing.md](playing.md#sources-and-checks)), and the original's file
-  compared at the end: a new champion, one who came back and won, two who came
+  compared at the end: a new champion, one who came back and won, one who came
   back and lost, a list of ten with a place for the winner, before two with
   as much, and one without.

@@ -15,6 +15,12 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   taken to choose since the program started, in milliseconds. The original
   counts how often a loop ran, which depends on the PC's speed
   ([playing.md](systems/playing.md#random-numbers)). Either way it's chance.
+- **What's saved** goes in Reluva's own folder for the game: the champions in a
+  `CLIST.DAT`, the puzzles used in a `USED.DAT`. The original writes to the
+  game's folder, which Reluva never does. So a game played in the original
+  later on isn't known to Reluva, nor the other way round
+  ([champions.md](systems/champions.md#in-reluva),
+  [answers.md](formats/answers.md#in-reluva)).
 - **`CLIST.DAT`** written by Reluva has zeros where the original leaves
   pieces of older names ([clist.md](formats/clist.md)). Neither reads them.
 
@@ -27,13 +33,16 @@ None yet.
 
 ## Not yet as the original
 
-- **Nothing is saved:** which puzzles have been used, and the champions, are
-  forgotten when the game is left. They start as the copy's own files have
-  them, so the same first puzzles come each time
-  ([answers.md](formats/answers.md#behaviour)).
+Nothing known.
 
 ## Additions outside the game
 
+- **Game Controls:** any control but the letters can be given another key, a
+  mouse button or a controller's input. The screen goes on naming the game's
+  own ([controls.md](systems/controls.md#in-reluva)).
+- **Pausing,** by Pause/Break or when the window loses focus. The screen goes
+  black while a puzzle is being played
+  ([controls.md](systems/controls.md#pausing)).
 - Verify Game Files, which checks the files against the 1987 release's. The
   puzzles, which the game writes to, are checked by their number and
   letters.

@@ -12,7 +12,11 @@ None.
 
 ## Inferred
 
-None.
+- **Shift, Ctrl and Alt:** alone they aren't "any key", a function key with
+  Shift isn't one of the game's, and neither is any key with Ctrl or Alt. From
+  how the program asks DOS for its keys, and DOS's own rules
+  ([controls.md](systems/controls.md#keys-as-dos-gives-them)). To settle it:
+  press them in the original, in a DOS PC or an emulator with a real BIOS.
 
 ## Guessed
 

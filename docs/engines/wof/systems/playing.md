@@ -177,6 +177,8 @@ What's drawn stands for a while before the game goes on, in ticks:
 
 ### Keys
 
+Which key does what is on [controls.md](controls.md).
+
 - Letters are taken in either case.
 - **Keys typed ahead are thrown away** between one step and the next
   (`0x240e`), and always before a question *(confirmed)*.
@@ -207,8 +209,8 @@ All of it, in `src/engines/wof/game/`:
 - `chance.h` has the random numbers. They're seeded at the same moments, but
   from how long people have taken to choose, in milliseconds
   ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md#by-choice)).
-- **The puzzles used** are remembered while the program runs, and not
-  saved yet.
+- **The puzzles used** are saved as they're picked, in Reluva's own folder
+  for the game ([answers.md](../formats/answers.md#in-reluva)).
 
 ## Sources and checks
 

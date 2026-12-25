@@ -51,6 +51,13 @@ is XORed with one of four in the program, a row each (`0x016c` in
   puzzle with anything but the letters above or with a category past `J`.
   Verify Game Files says so too: the file can't be checked by its contents,
   as the game writes to it.
+- **The puzzles used are saved** in Reluva's own folder for the game, each time
+  the original would write them. `ANSWERS.DAT` itself is never written to, nor
+  copied: `USED.DAT` there has only its first 34 bytes, the count and the marks.
+  Until there is one, those of the player's copy hold. If the copy's count
+  is another, they're for other puzzles, and aren't used.
+- **A `USED.DAT` that isn't whole** is refused by name as the game starts,
+  rather than lost by going on without it.
 - `reluva-tool wof puzzles` lists them, with those that have been played, and
   the data viewer's Puzzles page shows them a game at a time.
 

@@ -1347,10 +1347,9 @@ The titles, and why each is where it is:
 | Ultimate Yahtzee (hosted) | Launcher only | Options → Game Settings holds advice, sound and scoring, no keys (systems/startup.md). No Game Controls, so its controls are fixed |
 | New Worlds | Launcher only | Game Options holds the volumes and the screen size alone; its keys, mouse buttons and wheel turns are fixed, so Game Controls moves them |
 | SimAnt (hosted) | Launcher only | its keys are fixed in its program; Reluva gives it those for what's bound (its systems/controls.md) |
+| Wheel of Fortune | Launcher only | its keys are fixed in its program; Reluva plays by what's bound, a question at a time (its systems/controls.md) |
 
-The testbed diagnostic has no group. Nor has Wheel of Fortune (`wof`),
-until its keys can be set in Reluva: they're fixed in its program
-([playing.md](engines/wof/systems/playing.md#keys)).
+The testbed diagnostic has no group.
 
 A *Launcher only* game without Game Controls (LEGO Island, Ultimate
 Yahtzee) shows "None: its controls are fixed" in the details panel, not
@@ -1785,6 +1784,7 @@ remains open.
 | Generations | Yes | Local gameplay | Native cadence |
 | Harbinger | Yes | Local gameplay | 50–60 |
 | SimAnt (hosted) | No | Everywhere | Its program's pace |
+| Wheel of Fortune | No (the game has no saves) | Everywhere | 30–60 |
 | Unreal (The Fallen) | Yes | Local gameplay | 60–120 |
 | Testbed | No | Diagnostic | 15–360 |
 

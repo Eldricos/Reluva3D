@@ -46,7 +46,7 @@ Each ends with something that runs, with its tests and docs.
 6. **A whole game** (done). The title, players and names, three rounds, the
    bonus round, the champions list, leaving, and all the sound. Whole games
    were compared with the original's, by the same keys.
-7. **The launcher** (next), by [its checklist](../../launcher-integration.md#checklist):
+7. **The launcher** (done), by [its checklist](../../launcher-integration.md#checklist):
    - Used puzzles and champions are saved in Reluva's folder for the game,
      starting from the copy's own, which is never written to.
    - Spin, Buy Vowel, Solve and the rest can be remapped; letters are
@@ -54,7 +54,7 @@ Each ends with something that runs, with its tests and docs.
    - Pausing blacks out the screen, as turns are timed.
    - Not offered, with the reason given: Import, Continue Game (the game
      can't save partway), the game's own icon (it has none).
-8. **Checked against the original.** The same keys played in both for whole
+8. **Checked against the original** (next). The same keys played in both for whole
    games and compared; a `wof.gamedata` test on the real files; then a
    playthrough by a person.
 

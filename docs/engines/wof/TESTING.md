@@ -9,19 +9,23 @@ files):
 
 | Suite | What it checks |
 |---|---|
+| `wof.unit.controls` | The game's own keys as themselves whatever is asked; Shift, Ctrl and Alt as DOS has them; keys, mouse buttons, the wheel and controllers bound to every control; a button held from one question to the next, or while focus is lost |
 | `wof.unit.detection` | Recognising a made-up copy, only with all six files; Verify Game Files naming what's missing or damaged; nothing offered to import |
 | `wof.unit.formats` | Each reader on a program, pictures, puzzles and champions made up in `tests/engines/wof/install.cpp`; a program whose tables aren't where the 1987 release's are refused; damaged files refused by name, or read without harm |
 | `wof.unit.rules` | Letters, scores, what can be chosen, solving, who wins and the champions' places, without a screen; what the computer does for each number it can draw, and the letters it picks |
 | `wof.unit.round` | A round played by keys and the clock: each kind of wedge, letters, vowels, time running out, solving, free spins, only vowels left; the computer playing alone, the same however often it's looked at |
-| `wof.unit.game` | What's around the rounds: the title, and cut short; names; the computer's names, never a person's; returning champions; the bonus round won, lost, too late, and shown whole by its letters; whole games, with the puzzles marked and the champion's place; a tie; a full list; the computer winning; leaving |
+| `wof.unit.game` | What's around the rounds: the title, and cut short; names; the computer's names, never a person's; returning champions; the bonus round won, lost, too late, and shown whole by its letters; whole games, with the puzzles marked, the champion's place, and when each is saved; a tie; a full list; the computer winning; leaving |
+| `wof.unit.saves` | The champions and the puzzles used, kept and read again; a copy's own until then; damaged ones refused by name; nowhere to keep them |
 | `wof.unit.screen` | The board, ovals, scores, messages and solving text drawn as told; the hostess's walks and a spin, their ticks and sounds; what she passes left as it was; the box that asks about leaving; steps played by the clock |
 
 ### The basic engine test
 
 `wof.engine` (`tests/engines/wof/engine.cpp`), without the game's files: a
 made-up copy is found and checked, then played from its title to leaving, a
-wrong answer and a spin in between, with nothing written; a folder without
-the files is refused; and its data viewer goes through every page. All of it
+wrong answer and a spin in between, and once more with other keys. What's kept
+is in Reluva's folder, and nothing is written to the game's; the puzzle is
+hidden while paused. A damaged save is refused, and so is a folder without the
+files; and its data viewer goes through every page. All of it
 is compared with its record (`data/engine-record.txt`).
 
 ### The game-files test
@@ -72,8 +76,13 @@ reluva-tool wof games "$WOF_GAME" /tmp/wof
   then A, and pick yourself from it.
 - [ ] End, while the wheel turns, asks whether to leave once it stops; another
   key goes on, End again goes back to the launcher.
-- [ ] Click another window during a turn: the seconds stop, and go on when
-  it's back.
+- [ ] Start it again: the champion is still on the list, and the puzzles are
+  others.
+- [ ] Click another window during a turn: the screen goes black and the seconds
+  stop, and go on when it's back. The same with Pause/Break, once *Manual
+  Pause* is on; while a tune plays, it stops and goes on where it was.
+- [ ] In Game Controls, give Spin another key, a mouse button and a
+  controller's button: each spins, and F1, once it's removed, doesn't.
 - [ ] `reluva-viewer <game folder>`: on the Round page a round can be played
   to its end, by one person against the computer and by three; a letter called
   lights up with a ding and the hostess turns it; on the Wheel page the wedge
@@ -92,3 +101,4 @@ reluva-tool wof games "$WOF_GAME" /tmp/wof
 | 2026-12-25 | The 1987 release | Linux, on a virtual display | The viewer's Round page: an answer typed and refused, turns taken by the computer, and a round by the computer alone, by an AI tool with a script. Not heard |
 | 2026-12-25 | The 1987 release | Linux | Whole games compared with the original's, by an AI tool: every kind of `wholegame.py`, `spins` at three gaps, `randomgame.py` for seven seeds, a full list with and without a place, and no puzzles left. 22 runs, 31,713 screens and 16,534 sounds, none differing or a tick off |
 | 2026-12-25 | The 1987 release | Linux, on a virtual display | Started from an entry in `reluva.ini`: the title cut short, names, a champion picked, an answer begun, and left with End, by an AI tool with a script. The game's files were as before. Not heard |
+| 2026-12-25 | The 1987 release | Linux, on a virtual display | By an AI tool with a script, not heard: Game Controls lists every control; a key and a mouse button were bound there, and keys bound to Spin, Solve, Finish and Leave did those in the game. Pause/Break for 11 seconds, and another window in front, each hid the puzzle and stopped the seconds. A second start took the next puzzle. The same at 30 frames a second, without VSync. Verify Game Files passed, and the game's files were as before. No controller was there to try |

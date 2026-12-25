@@ -7,7 +7,7 @@ program. It's for this one game. Engine id `wof`, in `src/engines/wof/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| Wheel of Fortune | `wof` | ShareData, 1987 | DOS | The first edition, English (`MENU.EXE` of 7 May 1987, 61,172 bytes) | Played from its title to leaving; nothing is saved yet |
+| Wheel of Fortune | `wof` | ShareData, 1987 | DOS | The first edition, English (`MENU.EXE` of 7 May 1987, 61,172 bytes) | Played from its title to leaving, and saved; not yet played through by a person |
 
 A folder with the same six files, but other contents, is taken as *unknown
 release*. ShareData's later editions haven't been looked at.
@@ -21,8 +21,9 @@ release*. ShareData's later editions haven't been looked at.
   the empty seats, three rounds, the bonus round, the champions list, and
   another game. It goes as the original's does, to the tick, and looks the
   same to the pixel but for its letters.
-- What's played isn't saved: the puzzles used and the champions are forgotten
-  when it's left.
+- The champions and the puzzles used are kept from one day to the next, in
+  Reluva's own folder for the game (*Open Save Folder*, under *More...*).
+- Its controls can be changed in Game Controls, and it can be paused.
 - No person has played it through yet, or heard its sounds beside the
   original's.
 - How the original works is written up, most of it from its code, in
@@ -51,6 +52,9 @@ Everything is on the keyboard, and what can be pressed is on the screen:
 - Up, Down and Enter pick a champion or a prize.
 - **End,** while something is being shown, asks whether to leave.
 
+All but the letters can be changed: *Game Settings...*, *Controllers*,
+*Configure Game Actions...* ([controls.md](systems/controls.md)).
+
 ## The data viewer
 
 `reluva-viewer <game folder>` shows what the files hold, on a screen like the
@@ -75,6 +79,7 @@ game's. Tab goes to the next page, Esc leaves.
 | [formats/answers.md](formats/answers.md) | The puzzles, and which are used |
 | [formats/clist.md](formats/clist.md) | The champions list's file |
 | [systems/playing.md](systems/playing.md) | The rules: turns, the wheel, letters, solving, the bonus round; random numbers and keys |
+| [systems/controls.md](systems/controls.md) | The keys, changing them, and pausing |
 | [systems/computer-players.md](systems/computer-players.md) | How the computer plays |
 | [systems/champions.md](systems/champions.md) | Who's kept in the champions list |
 | [systems/screen.md](systems/screen.md) | Colours, letters, the board, the hostess, the wheel, the scores and messages |
@@ -91,6 +96,8 @@ game's. Tab goes to the next page, Esc leaves.
 | Path | What |
 |---|---|
 | `wof.cpp` | The `MetaEngine`: recognising the game, checking its files, and running it |
+| `controls.cpp` | The player's keys, buttons and controllers as the game's own keys |
+| `saves.cpp` | The champions and the puzzles used, kept in Reluva's folder |
 | `output.cpp` | The game's screen and speaker, for the game and the data viewer |
 | `game_data.cpp` | Everything read from the game's folder |
 | `formats/` | The readers: the program, the pictures, the puzzles, the champions |
