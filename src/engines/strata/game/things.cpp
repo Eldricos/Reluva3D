@@ -710,6 +710,16 @@ void buildRuns(ThingDef &d, const std::vector<RunSetting> &runs, std::vector<Sta
             states.back().next = int(states.size());
         }
     }
+    // Before the runs' ends are written, so that one going on to the brute's melee goes on to its new missile.
+    for (const RunSetting &rs : runs) {
+        const int was = old[size_t(rs.run)];
+        if (rs.removed || was < 0)
+            continue;
+        for (int k = 0; k < kRunCount; ++k)
+            if (old[size_t(k)] == was &&
+                std::none_of(runs.begin(), runs.end(), [&](const RunSetting &o) { return o.run == k; }))
+                made[size_t(k)] = made[size_t(rs.run)];
+    }
     for (const RunSetting &rs : runs) {
         if (rs.removed)
             continue;
@@ -724,10 +734,6 @@ void buildRuns(ThingDef &d, const std::vector<RunSetting> &runs, std::vector<Sta
         for (int i = d.firstState; i < d.firstState + d.stateCount; ++i)
             if (states[size_t(i)].next == was)
                 states[size_t(i)].next = made[size_t(rs.run)];
-        for (int k = 0; k < kRunCount; ++k)
-            if (old[size_t(k)] == was &&
-                std::none_of(runs.begin(), runs.end(), [&](const RunSetting &o) { return o.run == k; }))
-                made[size_t(k)] = made[size_t(rs.run)];
     }
     for (int k = 0; k < kRunCount; ++k)
         d.*kRuns[k] = made[size_t(k)];

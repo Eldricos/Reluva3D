@@ -831,6 +831,18 @@ void testStatesInData(const std::filesystem::path &tmp) {
     CHECK(things[things.find("drone")].pain == kNone);
 }
 
+// A run going on to the brute's melee, which was its missile, goes on to the new missile, not the old one's copy.
+void testRunToSharedRun(const std::filesystem::path &tmp) {
+    write(tmp / "things.ini",
+          "[brute]\nmissile=NEWAIM 5 face, NEWFIRE 5 missile, see\npain=BRUTE_PAIN 6 pain, melee\n");
+    ThingCatalog things;
+    CHECK(things.applyOverrides(tmp / "things.ini").empty());
+    const ThingDef &brute = things[things.find("brute")];
+    CHECK(brute.melee == brute.missile && things.states()[size_t(brute.missile)].frame == "NEWAIM");
+    const auto pain = along(things, brute.pain);
+    CHECK(pain.size() >= 2 && pain[1] == &things.states()[size_t(brute.melee)]);
+}
+
 // A run of states that can't be read, or would leave its thing stuck, is left out with a warning naming its line.
 void testStatesInDataRefused(const std::filesystem::path &tmp) {
     write(tmp / "things.ini", "[x]\nbase=grunt\n"                                // 1-2
@@ -1283,6 +1295,7 @@ static const reluva::test::Suite
                {"new things", [](const std::filesystem::path &tmp) { testNewThings(tmp); }},
                {"new things refused", [](const std::filesystem::path &tmp) { testNewThingsRefused(tmp); }},
                {"states in data", [](const std::filesystem::path &tmp) { testStatesInData(tmp); }},
+               {"run to a shared run", [](const std::filesystem::path &tmp) { testRunToSharedRun(tmp); }},
                {"states in data refused", [](const std::filesystem::path &tmp) { testStatesInDataRefused(tmp); }},
                {"sounds by name", [](const std::filesystem::path &tmp) { testSoundsByName(tmp); }},
                {"weapons in things.ini", [](const std::filesystem::path &tmp) { testWeaponsIni(tmp); }},
