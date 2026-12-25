@@ -107,7 +107,7 @@ void Game::drawView(Surface &screen) {
     if (_frame.w != w || _frame.h != h)
         _frame.create(w, h, 0);
     _renderer.fov = float(_options.fov);
-    const Camera cam = playerCamera(*_world, _frac);
+    const Camera cam = camera();
     worldSprites(*_world, _content.sprites, _frac, _sprites);
     drawnPlanes(*_world, _frac, _planes);
     _seen.clear();
@@ -267,7 +267,7 @@ void Game::drawAutomap() {
     const PlayerState &ps = world.playerState();
     c.fill(0, 0, c.width(), c.height(), {4, 8, 10, 240});
 
-    const Camera cam = playerCamera(world, _frac);
+    const Camera cam = camera();
     const float zoom = _mapZoom * u;
     const float cx = float(c.width()) / 2;
     const float cy = float(c.height() - barHeight(c.height())) / 2;

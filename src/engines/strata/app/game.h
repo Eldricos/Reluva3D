@@ -64,6 +64,11 @@ public:
     bool playing() const;
     /** The world in play, if one is (for tests). */
     World *world() { return _world.get(); }
+    /**
+     * The player's view as it's drawn now, between ticks, turned by the
+     * mouse's motion no tick has taken yet; a default one with no world.
+     */
+    Camera camera() const;
 
 private:
     enum class Mode { kTitle, kPlaying, kTally, kFinale };
@@ -71,6 +76,8 @@ private:
     Error startMap(const std::string &name, const Inventory &inventory, bool autosave);
     void tickPlay();
     TickInput readInput();
+    float mouseTurn() const;
+    float mouseLook() const;
     void endMap();
     void leaveTally();
     void saveGame(const std::string &id);
@@ -107,6 +114,8 @@ private:
     bool _relativeMouse = false;
     float _keyTurn = 0; // what the keys turned and looked this frame, which go on every tick
     float _keyLook = 0;
+    float _tickedTurn = 0; // what of the mouse's motion the last tick took, which the view already shows
+    float _tickedLook = 0;
 
     Mode _mode = Mode::kTitle;
     MenuStack _menus;

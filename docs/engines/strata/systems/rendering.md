@@ -72,6 +72,19 @@ the feet under it, so its bob and its easing back after a step or a
 landing are smooth too. A plane that something moves at once within a
 tick is drawn moving over that tick.
 
+The mouse is the one exception to that clock: it turns the view, and
+looks up and down, as it moves, not a tick later. Its motion that no
+tick has taken yet is added to the drawn angle and pitch (the pitch
+still stopping at 45%), and once a tick takes it, it's drawn whole, not
+eased in again, so the view doesn't step back. This is for the feel of
+the mouse, which would otherwise answer a tick late. It's no guess: the
+next tick turns the player by exactly that motion, whereas where the
+player will be a tick from now can't be known before the tick is played
+(a wall, a step, a lift). So turning with the mouse is drawn up to a
+tick ahead of the place; turning with the keys or a pad, like everything
+else, is drawn between ticks. A dead player's view doesn't follow the mouse, as
+their ticks take no turning.
+
 A jump is drawn at once, not swept to: the map's start, a loaded game,
 the player put somewhere (the editor's test play from its view), and a
 tick that teleports the player, after which everything is drawn as that
@@ -98,7 +111,9 @@ palette's tints for damage, pickups, the hazard suit and the shield.
 `playerCamera`, `worldSprites` and `drawnPlanes`
 (`src/engines/strata/app/view.cpp`) place the view, the things and the
 planes between ticks, from the previous state the `World` keeps for
-drawing (and never saves); `Renderer::render` draws the planes at the
+drawing (and never saves), and `Game::camera`
+(`src/engines/strata/app/game.cpp`) adds the mouse's motion not yet
+ticked; `Renderer::render` draws the planes at the
 heights it's given, and at the level's own when none are given (the
 editor's 3D view, `reluva-tool strata render`) or not one for each
 sector.

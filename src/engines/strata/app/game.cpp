@@ -8,6 +8,7 @@
 #include "engines/strata/app/game.h"
 
 #include "engines/strata/app/saves.h"
+#include "engines/strata/app/view.h"
 #include "engines/strata/formats/map_file.h"
 
 #include <algorithm>
@@ -172,9 +173,17 @@ void Game::update(uint64_t millis) {
             return;
         }
         TickInput in = readInput();
+        float mouseTurned = mouseTurn();
+        float mouseLooked = in.centre ? 0 : mouseLook(); // a tick that centres the view takes none of it
         int ran = 0;
         while (_ticksDue >= 1 && ran < 8 && _mode == Mode::kPlaying && _world) {
+            // A dead player's tick takes no turning.
+            const bool alive = _world->player().health > 0;
             _world->tick(in);
+            _tickedTurn = alive ? mouseTurned : 0;
+            _tickedLook = alive ? mouseLooked : 0;
+            mouseTurned = 0;
+            mouseLooked = 0;
             // The mouse's motion and the presses count once; the keys held, every tick.
             in.turn = _keyTurn;
             in.look = _keyLook;
@@ -202,11 +211,8 @@ TickInput Game::readInput() {
     in.strafe = std::clamp(_input.value("strafe_right") - _input.value("strafe_left"), -1.0f, 1.0f);
     _keyTurn = (_input.value("turn_left") - _input.value("turn_right")) * (in.run ? 0.06f : 0.04f);
     _keyLook = (_input.value("look_up") - _input.value("look_down")) * 0.012f;
-    const float sens = float(_options.sensitivity) / 5.0f;
-    in.turn = _keyTurn - _input.value("mouse_turn") * 0.0025f * sens;
-    in.look = _keyLook;
-    if (_options.mouseLook)
-        in.look -= _input.value("mouse_look") * 0.0016f * sens * (_options.invertMouse ? -1.0f : 1.0f);
+    in.turn = _keyTurn + mouseTurn();
+    in.look = _keyLook + mouseLook();
     in.fire = _input.value("fire") > 0.5f;
     in.use = _input.value("use") > 0.5f;
     in.jump = _input.value("jump") > 0.5f;
@@ -219,6 +225,32 @@ TickInput Game::readInput() {
     if (pressed("prev_weapon"))
         in.cycle = -1;
     return in;
+}
+
+// The mouse's motion since the last tick took it, as the next will: radians, and heights of the picture.
+float Game::mouseTurn() const {
+    const float sens = float(_options.sensitivity) / 5.0f;
+    return -_input.value("mouse_turn") * 0.0025f * sens;
+}
+
+float Game::mouseLook() const {
+    if (!_options.mouseLook)
+        return 0;
+    const float sens = float(_options.sensitivity) / 5.0f;
+    return -(_input.value("mouse_look") * 0.0016f * sens * (_options.invertMouse ? -1.0f : 1.0f));
+}
+
+Camera Game::camera() const {
+    if (!_world)
+        return {};
+    MouseView mouse{_tickedTurn, _tickedLook, 0, 0};
+    // The next tick turns the player by exactly what the mouse has moved: drawn now, that's no guess. A dead
+    // player's tick won't.
+    if (_world->player().health > 0) {
+        mouse.pendingTurn = mouseTurn();
+        mouse.pendingLook = mouseLook();
+    }
+    return playerCamera(*_world, _frac, mouse);
 }
 
 void Game::tickPlay() {
@@ -259,6 +291,8 @@ Error Game::startMap(const std::string &name, const Inventory &inventory, bool a
     _menus.clear();
     _automap = false;
     _ticksDue = 0;
+    _tickedTurn = 0;
+    _tickedLook = 0;
     _audio.stopEffects();
     _audio.music(_content.project, _level->info.music);
     _world->message(_level->info.title.empty() ? name : _level->info.title);
@@ -293,6 +327,8 @@ void Game::testPlay(const Level &level, const std::string &mapName, std::optiona
     _menus.clear();
     _automap = false;
     _ticksDue = 0;
+    _tickedTurn = 0;
+    _tickedLook = 0;
     _audio.stopEffects();
     _audio.music(_content.project, _level->info.music);
     _world->message("Testing " + mapName + ": Escape for the menu, and the way back to the editor.");
@@ -395,6 +431,8 @@ Error Game::loadGame(const std::string &id) {
     _menus.clear();
     _automap = false;
     _ticksDue = 0;
+    _tickedTurn = 0;
+    _tickedLook = 0;
     _audio.stopEffects();
     _audio.music(_content.project, _level->info.music);
     _world->message("Loaded: " + h.label);

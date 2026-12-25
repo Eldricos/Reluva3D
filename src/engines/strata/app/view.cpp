@@ -11,15 +11,18 @@
 
 namespace reluva::strata {
 
-Camera playerCamera(const World &world, float frac) {
+Camera playerCamera(const World &world, float frac, const MouseView &mouse) {
     const Actor &p = world.player();
     const PlayerState &ps = world.playerState();
     Camera cam;
     cam.pos = p.prevPos + (p.pos - p.prevPos) * frac;
     // The whole eye between ticks, not the feet alone: its bob and its easing after a step move smoothly too.
     cam.z = ps.prevViewZ + (world.viewZ() - ps.prevViewZ) * frac;
-    cam.angle = ps.prevAngle + wrapAngle(p.angle - ps.prevAngle) * frac;
-    cam.pitch = ps.prevPitch + (ps.pitch - ps.prevPitch) * frac;
+    // The mouse's motion that the last tick took was already drawn before it did, so only the rest moves on.
+    const float turned = wrapAngle(p.angle - ps.prevAngle) * frac + mouse.tickedTurn * (1 - frac);
+    cam.angle = ps.prevAngle + turned + mouse.pendingTurn;
+    const float looked = (ps.pitch - ps.prevPitch) * frac + mouse.tickedLook * (1 - frac);
+    cam.pitch = std::clamp(ps.prevPitch + looked + mouse.pendingLook, -rules::kMaxPitch, rules::kMaxPitch);
     cam.sector = p.sector;
     return cam;
 }
