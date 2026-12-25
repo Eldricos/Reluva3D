@@ -42,8 +42,8 @@ void testRows() {
     CHECK(found == shared.size());
 }
 
-// Unasked, what the program has always been told; asked, the settings',
-// the version's loader chosen as the process is made. Its time stamp
+// Unasked, no profile, 1000 MHz, no version and Loader{}; asked, the
+// settings', the version's loader chosen as the process is made. Its time stamp
 // counter counts the instructions run, whatever the clock.
 void testProcess(const stdfs::path &tmp) {
     makeInstall(tmp / "install");

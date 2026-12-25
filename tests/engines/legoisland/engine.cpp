@@ -245,8 +245,8 @@ void process(const std::filesystem::path &tmp, Record &rec) {
     rec.add("process.turning", game.turningByTime() ? "by time" : "by frame");
     GameProcess none(tmp / "empty", 16);
     rec.add("process.load.empty", withoutDir(none.load().message, tmp));
-    // Unasked, what the program has always been told; asked, what the
-    // settings say, its loader chosen before anything loads.
+    // Unasked, no profile, 1000 MHz, no version and Loader{}; asked, what
+    // the settings say, its loader chosen before anything loads.
     rec.add("process.machine", machineOf(game.process()));
     GameProcess machined(install, 16,
                          playSettings({{"cpu", "k6"}, {"cpu_mhz", "350"}, {"windows_version", "me"}}).machine);

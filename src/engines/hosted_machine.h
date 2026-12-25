@@ -25,9 +25,10 @@ namespace reluva {
 
 /**
  * The processor, its clock and the release of Windows a hosted program is
- * told of, for Win32Process::setCpuProfile and setWindowsVersion. Each
- * default is what Reluva has always told it, and a host leaves those calls
- * out for it.
+ * told of, for Win32Process::setCpuProfile and setWindowsVersion. A host
+ * leaves those calls out for the defaults, so CPUID, the version calls and
+ * the loader stay as they are without them (docs/common/x86/cpu-profiles.md,
+ * windows.md).
  */
 struct HostedMachine {
     /** The clocks the cpu_mhz setting takes, in whole MHz. */
@@ -38,9 +39,9 @@ struct HostedMachine {
     static constexpr uint32_t kHighestMhz = 4000;
     ///@}
 
-    const x86::CpuProfile *cpu = nullptr;         // null: the processor Reluva has always reported
+    const x86::CpuProfile *cpu = nullptr;         // null: no profile, so CPUID's default and no processor key
     uint32_t cpuMhz = 0;                          // 0: the profile's own clock, or 1000 without one
-    const x86::WindowsVersion *windows = nullptr; // null: Windows XP's numbers, as Reluva has always given them
+    const x86::WindowsVersion *windows = nullptr; // null: no version, so Windows XP's numbers and Loader{}
     bool operator==(const HostedMachine &) const = default;
 };
 
@@ -95,8 +96,11 @@ inline std::vector<GameOption> hostedMachineOptions(TimeStampCount count) {
                               "Windows says of it, and the clock ") +
                   (byClock ? "its time stamp counter (RDTSC) counts at" : "Windows gives it") +
                   ", the processor's own unless Processor Clock gives another. Each is reported with only the "
-                  "features Reluva's processor runs. Reluva's Usual is what Reluva has always reported" +
-                  (byClock ? ", at 1000 MHz" : "") + ". How the game plays with any other hasn't been tried.";
+                  "features Reluva's processor runs. Reluva's Usual answers CPUID as a Pentium (family 5, model 4) "
+                  "without MMX" +
+                  (byClock ? ", at 1000 MHz" : "") +
+                  ", and puts no processor in Windows' registry. How the game plays with any other hasn't been "
+                  "tried.";
     cpu.choices = {{std::string(x86::kLegacyCpu), "Reluva's Usual"}};
     for (const x86::CpuProfile &profile : x86::cpuProfiles())
         cpu.choices.emplace_back(profile.id, std::string(profile.name) + " (" + std::to_string(profile.mhz) + " MHz)");
@@ -109,20 +113,23 @@ inline std::vector<GameOption> hostedMachineOptions(TimeStampCount count) {
     mhz.tooltip =
         byClock ? "The clock the processor runs at, in whole MHz, " + range +
                       ": how fast its time stamp counter (RDTSC) counts, by which games measure its speed, and, with "
-                      "a Processor chosen, the clock Windows gives it. Empty: the Processor's own, or 1000 with "
-                      "Reluva's Usual. How the game plays at another hasn't been tried."
+                      "a Processor chosen, the clock Windows gives it. 0, or empty where the level above sets none: "
+                      "the Processor's own, or 1000 with Reluva's Usual. How the game plays at another hasn't been "
+                      "tried."
                 : "The clock Windows gives the Processor chosen, in whole MHz, " + range +
-                      "; empty, its own. With Reluva's Usual it changes nothing. This game's time stamp counter "
-                      "(RDTSC) counts the instructions run, whatever the clock. How the game plays at another "
-                      "hasn't been tried.";
+                      "; 0, or empty where the level above sets none, its own. With Reluva's Usual it changes "
+                      "nothing. This game's time stamp counter (RDTSC) counts the instructions run, whatever the "
+                      "clock. How the game plays at another hasn't been tried.";
     GameOption windows;
     windows.key = settings::kWindowsVersion;
     windows.label = "Windows Version";
     windows.tooltip = "The release of Windows the game is told it runs on: what GetVersion, GetVersionEx and "
-                      "VerifyVersionInfo answer, and how a program's thread storage (TLS) is set up, Windows 95 to "
-                      "Me's way or NT's. The rest of Reluva's Windows is the same under every one. Reluva's Usual "
-                      "is Windows XP's numbers, as Reluva has always given them. How the game plays with any other "
-                      "hasn't been tried.";
+                      "VerifyVersionInfo answer, what the Visual C++ .NET runtimes' version variables say, and how "
+                      "modules are loaded: a program's thread storage (TLS) set up as Windows 95 to Me or NT did "
+                      "it, and under NT's releases its TLS callbacks run, its DLLs told of each thread's start and "
+                      "end, and a last error kept for each thread. Windows' folders and registry are the same "
+                      "under every one. Reluva's Usual gives Windows XP's numbers with neither loader. How the "
+                      "game plays with any other hasn't been tried.";
     windows.choices = {{std::string(x86::kLegacyWindows), "Reluva's Usual"}};
     for (const x86::WindowsVersion &version : x86::windowsVersions())
         windows.choices.emplace_back(version.id, version.name);

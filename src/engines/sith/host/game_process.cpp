@@ -59,7 +59,8 @@ GameProcess::GameProcess(const GameFolders &folders, const std::filesystem::path
     _process = std::make_unique<x86::Win32Process>(*_cpu, _game.program, true, true);
     x86::Win32Process &p = *_process;
     // At once: the version picks how modules are loaded. Unasked, neither
-    // is called, and the program is told what it always was.
+    // is called, so CPUID, the version calls and the loader keep their
+    // defaults (docs/common/x86/cpu-profiles.md, windows.md).
     if (machine.cpu || machine.cpuMhz)
         p.setCpuProfile(machine.cpu, machine.cpuMhz);
     if (machine.windows)

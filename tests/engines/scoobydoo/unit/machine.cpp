@@ -41,8 +41,8 @@ void testRows() {
     CHECK(found == shared.size());
 }
 
-// Unasked, what the program has always been told; asked, the settings',
-// the version's loader chosen as the process is made.
+// Unasked, no profile, 1000 MHz, no version and Loader{}; asked, the
+// settings', the version's loader chosen as the process is made.
 void testProcess(const std::filesystem::path &tmp) {
     GameProcess plain(tmp / "game", {}, kMemoryMb);
     CHECK(!plain.cpu().cpuProfile && plain.process().cpuMhz() == 1000 && !plain.process().windowsVersion());

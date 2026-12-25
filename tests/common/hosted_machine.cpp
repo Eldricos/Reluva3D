@@ -4,8 +4,10 @@
 // The machine a hosted game is told of, as the launcher offers it and a
 // game's settings ask for it (src/engines/hosted_machine.h): the rows, each
 // first with Reluva's usual; the settings read back, anything they don't
-// take as the default; and a tool's arguments for them.
+// take as the default, and a game's clock over its engine's; and a tool's
+// arguments for them.
 
+#include "common/config.h"
 #include "engines/hosted_machine.h"
 #include "tests/support/test.h"
 
@@ -20,8 +22,8 @@ namespace {
 
 using Settings = std::map<std::string, std::string>;
 
-// Unset, set to the rows' defaults, or to what they don't take: what
-// Reluva has always told the program.
+// Unset, set to the rows' defaults, or to what they don't take: the
+// defaults, for which a host makes neither call.
 void testDefaults() {
     CHECK(hostedMachine({}) == HostedMachine{});
     Settings defaults;
@@ -47,6 +49,24 @@ void testClock() {
             test::fail(std::string("\"") + bad + "\" reads as " + std::to_string(hostedMachineMhz(bad)) + " MHz");
     CHECK(hostedMachine({{"cpu_mhz", "233"}}).cpuMhz == 233);
     CHECK(hostedMachine({{"cpu_mhz", "fast"}}).cpuMhz == 0);
+}
+
+// A game's empty field is unset, so it takes a clock set for all its
+// engine's games; a 0 of its own gives the default over it, as the clock's
+// tooltips say.
+void testClockOverEngine() {
+    Config config;
+    config.set("game", "engine", "sith");
+    config.set(Config::engineSection("sith"), settings::kCpuMhz, "300");
+    CHECK(hostedMachine(config.settingsFor("game")).cpuMhz == 300);
+    config.set("game", settings::kCpuMhz, "0");
+    CHECK(hostedMachine(config.settingsFor("game")).cpuMhz == 0);
+    config.unset("game", settings::kCpuMhz);
+    CHECK(hostedMachine(config.settingsFor("game")).cpuMhz == 300);
+    for (const GameOption &row :
+         {hostedMachineOptions(TimeStampCount::kByClock)[1], hostedMachineOptions(TimeStampCount::kByInstructions)[1]})
+        if (row.tooltip.find("0, or empty where the level above sets none") == std::string::npos)
+            test::fail("the clock's tooltip doesn't say how to give the default over an engine's clock");
 }
 
 // Each choice offered reads back as what it names, and the other settings
@@ -103,6 +123,11 @@ void testCounts() {
         CHECK(instructions[1].tooltip.find("counts the instructions run") != std::string::npos);
         CHECK(clock[0].tooltip != instructions[0].tooltip && clock[1].tooltip != instructions[1].tooltip);
         CHECK(clock[2].tooltip == instructions[2].tooltip);
+        // What the version reaches besides its calls, what NT's loader does past TLS, and Usual's lack of either.
+        for (const char *said : {"runtimes' version variables", "TLS callbacks", "each thread's start and end",
+                                 "a last error kept for each thread", "with neither loader"})
+            if (clock[2].tooltip.find(said) == std::string::npos)
+                test::fail(std::string("the Windows Version tooltip doesn't say ") + said);
     }
 }
 
@@ -138,9 +163,11 @@ void testArguments() {
 
 } // namespace
 
-static const test::Suite kSuite("common.unit.hosted_machine",
-                                {{"defaults", [](const std::filesystem::path &) { testDefaults(); }},
-                                 {"the clock", [](const std::filesystem::path &) { testClock(); }},
-                                 {"the rows", [](const std::filesystem::path &) { testRows(); }},
-                                 {"either count", [](const std::filesystem::path &) { testCounts(); }},
-                                 {"a tool's arguments", [](const std::filesystem::path &) { testArguments(); }}});
+static const test::Suite
+    kSuite("common.unit.hosted_machine",
+           {{"defaults", [](const std::filesystem::path &) { testDefaults(); }},
+            {"the clock", [](const std::filesystem::path &) { testClock(); }},
+            {"a clock over the engine's", [](const std::filesystem::path &) { testClockOverEngine(); }},
+            {"the rows", [](const std::filesystem::path &) { testRows(); }},
+            {"either count", [](const std::filesystem::path &) { testCounts(); }},
+            {"a tool's arguments", [](const std::filesystem::path &) { testArguments(); }}});

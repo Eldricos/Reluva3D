@@ -110,8 +110,8 @@ void testOption() {
         CHECK(machine[i].key == shared[i].key && machine[i].tooltip == shared[i].tooltip);
 }
 
-// Unasked, the processor, clock, version and loader the program has always
-// had; asked, the settings', the loader chosen as the process is made.
+// Unasked, no profile, 1000 MHz, no version and Loader{}; asked, the
+// settings', the loader chosen as the process is made.
 void testMachine(const std::filesystem::path &tmp) {
     GameProcess plain(tmp / "game", kMemoryMb);
     CHECK(!plain.cpu().cpuProfile && plain.process().cpuMhz() == 1000 && !plain.process().windowsVersion());
