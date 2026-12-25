@@ -57,6 +57,7 @@ extended. The facts themselves are on their pages, each with its source.
 | `list <archive>` | Lists the files in a `.gob` or an `.lfd` |
 | `extract <archive> <name> <out>` | Writes one of them out |
 | `formats <game folder> [kind]` | Reads every file of a game's archives, or of one kind, and says what each is; `-q` for the counts alone, `-hash` for a checksum of each kind |
+| `page <game folder> <page> [keys...] <out.png>` | Draws a page of the data viewer after some keys |
 
 ## Working files not included
 

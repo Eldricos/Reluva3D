@@ -67,15 +67,17 @@ its facts on their own pages.
    program finds a file ([game-files.md](systems/game-files.md)). A copy
    with another `DARK.GOB` is found as "(unknown release)". The copy at
    hand is recognised, and the English release by its published sizes.
-2. **Files** (next): the GOB and LFD archives behind one search in the
+2. **Files** (done): the GOB and LFD archives behind one search in the
    original's order; pictures, palettes, colormaps and fonts (`.bm`, `.pal`,
    `.cmp`, `.fnt`, `DELT`, `ANIM`, `PLTT`, `FONT`); sprites (`.wax`, `.fme`);
    sounds (`.voc`, `VOIC`); the text files (`.lev`, `.o`, `.inf`, `.gol`,
    `.3do`, `.vue`, `.msg`, `.lst`, `CUTMUSE.TXT`). Each with a page, a
    `reluva-tool` check and a page in the data viewer.
-   *Done when* every file of every kind reads to its end, and damaged ones
-   are refused.
-3. **The opening and the cut scenes:** `FILM` and the text crawl, with
+   Every file of these kinds in the copy at hand is read, 1,936 of them, and
+   one cut short is refused wherever its kind has a count or an end to tell
+   by ([formats/](README.md#this-folder)). Of the archives' files, 40 `FILM`
+   and 55 `GMD` are left for phase 3.
+3. **The opening and the cut scenes** (next): `FILM` and the text crawl, with
    sound and music. The music is MIDI format 2 with iMUSE's own messages in
    it, both of which `src/audio/midi_file.cpp` leaves out, so the reader
    grows and an iMUSE player starts here.
@@ -122,12 +124,12 @@ certain: the levels only name each kind, and how it behaves is all in
 ### Shared code
 
 Written in `src/common/` or `src/audio/` with a page in `docs/common/`, as
-other games will want it:
+other games will want it: **MIDI format 2 and iMUSE's messages.**
 
-- **LFD archives and their pictures and films.** LucasArts' X-Wing and TIE
-  Fighter of the same years use them too *(published)*. No branch has a
-  reader yet: `engine/xwing-start` hosts X-Wing Alliance, which doesn't.
-- **MIDI format 2 and iMUSE's messages.**
+LFD archives and their pictures were in X-Wing and TIE Fighter of the same
+years too *(published)*. Their readers are the engine's own until a second
+game wants them: they've been checked on this game's files alone, and
+`engine/xwing-start` hosts X-Wing Alliance, which has none.
 
 `src/audio/voc.cpp`, the General MIDI and FM synthesizers, the mixer,
 `src/graphics/palette.h` and `input::Resolver` are there already.
@@ -141,7 +143,7 @@ choice. The rest are done as the page says.
 | Item | Plan |
 |---|---|
 | Import, Discs Needed | Both. The *Standard* install leaves the levels, textures, sprites and cut scenes on the CD (9 MB of 67), so such a folder needs its CD, and *Import Game...* copies the CD's `DARK/` |
-| Verify Game Files | Whole files' MD5s, for the known release (done). Of any other, phase 2's readers are to read every archive to its end, so that one cut short is told |
+| Verify Game Files | Whole files' MD5s, for the known release (done). Of any other, every archive is read to its end, so that one cut short is told (done) |
 | Continue Game | An agent's next mission. The game saves only between missions |
 | The game's own controls | It has a controls menu, kept in `JEDI.CFG`: aim for `kSynced`, once its layout is known |
 | Joystick | The original reads one (port `0x201`); a controller stands in for it |
@@ -152,7 +154,7 @@ choice. The rest are done as the page says.
 
 - **A copy as it was sold**, for its `DARK.GOB` (14,244,049 bytes, MD5
   `4ea874b38b1272db67b6e04401bd4274`): the CD, its image, or the digital
-  edition, which has the same file. Phases 2 to 4 can go ahead without it.
+  edition, which has the same file. Phases 3 and 4 can go ahead without it.
   From phase 5 on it's what the levels are checked against, and no release
   can be called supported until it has been.
 - **A recording of the original played**, or someone who knows it well,
@@ -169,4 +171,5 @@ choice. The rest are done as the page says.
 | December 2026 | The English release as it was sold is the one supported; the changed copy plays as "(unknown release)" | Its levels are someone else's edits: matching them would record their changes as the game's |
 | December 2026 | The [Unofficial Specifications](https://bitcores.neocities.org/df_specs/df_specs) (Borckmans, Kok, Novikov, Lovejoy) are used for facts only, in our own words, each checked on the game's files | Allowed by CONTRIBUTING.md, and done so for Jedi Knight. Their text may not be copied |
 | December 2026 | The Force Engine, DarkXL and other rebuilds of the game aren't read, for facts or code | They follow `DARK.EXE`'s own code; reading them would make copying hard to rule out. The same choice as Jedi Knight's |
+| December 2026 | The LFD, `DELT`, `ANIM` and `PLTT` readers are in `src/engines/jedi/`, not in shared code | One game's files are all they've been checked on, and the standard keeps a thing with its game until a second shares it |
 | December 2026 | Software drawing at 320 by 200 first, the graphics card after | It can be compared with the original pixel by pixel, and is then what the other is checked against |

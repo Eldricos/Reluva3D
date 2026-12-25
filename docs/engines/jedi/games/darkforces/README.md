@@ -27,6 +27,10 @@ listing is, is in
 ## Where it stands
 
 - The launcher finds the game, shows its details and checks its files.
+- Its levels, pictures, sprites, models, fonts, sounds and lists are read,
+  and can be looked at in the data viewer (`reluva-viewer`,
+  [DEVELOPMENT.md](../../../../DEVELOPMENT.md#the-data-viewer)). Its films
+  and music aren't yet.
 - Starting it only says it can't be played yet. The way there, in phases,
   is in [PLAN.md](PLAN.md).
 
@@ -45,8 +49,8 @@ edition's folder.
 - **Changed levels** make it an "(unknown release)": found, but not a
   release Reluva is checked against.
 - **Verify Game Files** compares every file of the release it knows, whole.
-  Of any other it checks that each is there and begins as its kind does,
-  so an archive cut short isn't noticed there.
+  Of any other it reads each archive's list to its end, so one that's
+  missing or cut short is told, but not one changed inside.
 - **Manual and Documents** offers the digital edition's `Manual.pdf`, and
   `README.TXT`, where they are.
 - **The icon** is one the launcher draws, as a DOS program has none.
@@ -58,10 +62,24 @@ edition's folder.
 | This page | The releases, where it stands, how to use it |
 | [PLAN.md](PLAN.md) | The phases, what each must show, and the decisions |
 | [systems/game-files.md](systems/game-files.md) | The game's files, telling its releases apart, and how the program finds a file |
+| [formats/](#file-formats) | A page for each kind of file |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
 | [TESTING.md](TESTING.md) | The tests, and what to check by hand |
 | [REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md) | How it was worked out, and the tools |
+
+### File formats
+
+| Kind | Pages |
+|---|---|
+| Archives | [`.gob`](formats/gob.md), [`.lfd`](formats/lfd.md) |
+| Levels | [`.lev`](formats/lev.md), [`.o`](formats/o.md), [`.inf`](formats/inf.md), [`.gol`](formats/gol.md) |
+| Pictures in a level | [`.bm`](formats/bm.md), [`.fme`](formats/fme.md), [`.wax`](formats/wax.md), [`.3do`](formats/3do.md) and how they move, [`.vue`](formats/vue.md) |
+| Colours | [`.pal`](formats/pal.md), [`.cmp`](formats/cmp.md), [`PLTT`](formats/pltt.md) |
+| Cut scenes and menus | [`DELT`](formats/delt.md), [`ANIM`](formats/anim.md), [`FONT`](formats/font.md) |
+| Characters over the game | [`.fnt`](formats/fnt.md) |
+| Sounds | [`.voc`, `VOIC`](formats/voc.md) |
+| Lists and texts | [`JEDI.LVL`](formats/lvl.md), [`CUTSCENE.LST`](formats/cutscene-lst.md), [`BRIEFING.LST`](formats/briefing-lst.md), [`CUTMUSE.TXT`](formats/cutmuse-txt.md), [`.msg`](formats/msg.md) |
 
 ## Terms
 

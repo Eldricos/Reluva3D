@@ -22,12 +22,25 @@ reluva_add_engine(jedi
         formats/sprite.cpp
         formats/text.cpp)
 
+# Its data viewer, for reluva-viewer only: reluva, which players get,
+# doesn't link it. See docs/DEVELOPMENT.md (The data viewer).
+reluva_add_engine_viewers(jedi
+    ACCESSOR jediMetaViewer
+    SOURCES
+        pages/viewer.cpp
+        pages/describe.cpp
+        pages/level_pages.cpp
+        pages/model_pages.cpp
+        pages/picture_pages.cpp
+        pages/sound_pages.cpp
+        pages/text_pages.cpp)
+
 # Its reluva-tool commands (reluva-tool help jedi lists them).
 reluva_add_engine_tools(jedi
     SOURCES
         tools/files.cpp
         tools/formats.cpp
-        pages/describe.cpp)
+        tools/pages.cpp)
 
 # Its tests (tests/engines/jedi/), in reluva-tests: the unit tests by
 # topic, and the engine test, without game files (its record in

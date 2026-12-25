@@ -8,7 +8,7 @@ natively for a family of games: Star Wars: Dark Forces first. Engine id
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| [Star Wars: Dark Forces](games/darkforces/README.md) | `darkforces` | LucasArts, 1995 | DOS | English, 1.0 | Recognised, and its files checked; can't be played yet |
+| [Star Wars: Dark Forces](games/darkforces/README.md) | `darkforces` | LucasArts, 1995 | DOS | English, 1.0 | Recognised, its files checked and most of them read; can't be played yet |
 
 Outlaws (LucasArts, 1997, Windows) uses a later form of the engine
 *(published)*. It would get a folder in `games/` once a copy has been
@@ -17,8 +17,8 @@ looked at. Jedi Knight, Dark Forces' sequel, runs on another engine,
 
 ## Where it stands
 
-The launcher finds Dark Forces, shows its details and checks its files.
-Starting it only says it can't be played yet. The way there, in phases, is
+The launcher finds Dark Forces, shows its details and checks its files,
+and the data viewer shows what's in them but for films and music. Starting it only says it can't be played yet. The way there, in phases, is
 in [its plan](games/darkforces/PLAN.md).
 
 ## Using it
@@ -43,6 +43,9 @@ game is found to share it
 |---|---|
 | `jedi.cpp` | The `MetaEngine`, and the `Engine`, which can't play a game yet |
 | `detection.cpp`, `detection.h` | The releases, telling them apart and checking their files |
+| `game_files.cpp`, `game_files.h` | Finding a file as the program does, in folders and archives |
+| `formats/` | A reader for each kind of file ([their pages](games/darkforces/README.md#file-formats)) |
+| `pages/` | The data viewer's pages, and what it and `reluva-tool` say of a file |
 | `metadata/` | The games' details in the launcher |
 | `tools/` | `reluva-tool jedi` commands (`reluva-tool help jedi` lists them) |
 
