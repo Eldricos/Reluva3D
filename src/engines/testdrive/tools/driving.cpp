@@ -3,24 +3,28 @@
 
 // reluva-tool's Test Drive commands for the driving, without a picture:
 // every car over every stage with made-up drivers, and one drive as a
-// script says, number by number, to compare with the original's own
-// (tools/testdrive-re/).
+// script says, number by number and picture by picture, to compare with
+// the original's own (tools/testdrive-re/).
 
-#include "common/random.h"
+#include "common/zip.h"
 #include "devtools/tool.h"
 #include "engines/testdrive/game/driving.h"
+#include "engines/testdrive/game/driving_screen.h"
 #include "engines/testdrive/game_data.h"
 #include "engines/testdrive/tools/checksum.h"
+#include "engines/testdrive/tools/made_up_driver.h"
+#include "image/image.h"
 
 #include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <memory>
-#include <random>
-#include <span>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <system_error>
@@ -92,18 +96,17 @@ bool setNumber(DrivingState &state, const std::string &name, int value) {
     return false;
 }
 
-void printNames() {
+void printNames(bool drawn) {
     for (const Field &field : kFields)
         std::printf("%s ", field.name);
     for (size_t i = 0; i < DrivingState::kThings; ++i)
         std::printf("things.%zu.place things.%zu.into things.%zu.kind things.%zu.across ", i, i, i, i);
-    std::printf("\n");
+    std::printf(drawn ? "picture\n" : "\n");
 }
 
 void printNumbers(const DrivingState &state) {
     for (const int number : numbers(state))
         std::printf("%d ", number);
-    std::printf("\n");
 }
 
 void stepOnce(Driving &driving, const Controls &controls) {
@@ -131,6 +134,8 @@ bool readControls(std::istringstream &words, Controls &out) {
             out.joystick = true;
         else if (word == "lever")
             out.switchLever = true;
+        else if (word == "show")
+            out.showLever = true;
         else if (word == "leave")
             out.leave = true;
         else if (word == "key" && words >> key)
@@ -149,6 +154,8 @@ std::string controlsText(const Controls &controls) {
         out += " joystick";
     if (controls.switchLever)
         out += " lever";
+    if (controls.showLever)
+        out += " show";
     if (controls.leave)
         out += " leave";
     if (controls.strayKey != 0)
@@ -156,185 +163,183 @@ std::string controlsText(const Controls &controls) {
     return out;
 }
 
+/** A drive, and the screen it's drawn on if it is. */
+class Drive {
+public:
+    Drive(const GameData &data, bool drawn) : _data(data), _driving(data.program) {
+        if (drawn)
+            _screen.emplace(data);
+    }
+
+    bool follow(const std::string &line);
+    const DrivingState &state() const { return _driving.state(); }
+    /** The screen, after what the last line showed before it, as a CRC-32 of their pixels. */
+    uint32_t picture() const { return crc32(pixels().data(), pixels().size(), _before); }
+    const std::vector<uint8_t> &pixels() const { return _screen->canvas().pixels(); }
+
+private:
+    bool start(std::istringstream &words);
+    void changeCar();
+    void drawArrival();
+    void keepPicture() { _before = picture(); }
+
+    const GameData &_data;
+    Driving _driving;
+    std::optional<DrivingScreen> _screen;
+    uint32_t _before = 0;
+};
+
+bool Drive::start(std::istringstream &words) {
+    size_t car = 0;
+    size_t stage = 0;
+    std::string demonstration;
+    if (!(words >> car >> stage) || car < 1 || car > _data.cars.size() || stage < 1 || stage > Program::kStages)
+        return false;
+    words >> demonstration;
+    _driving.startStage(_data.cars[car - 1].figures, stage - 1, demonstration == "demonstration");
+    if (!_screen)
+        return true;
+    const Error err = _screen->start(car - 1, state());
+    if (err)
+        std::fprintf(stderr, "%s\n", err.message.c_str());
+    return !err;
+}
+
+void Drive::changeCar() {
+    if (_screen)
+        for (size_t moment = 0; moment < Program::kCracks; ++moment) {
+            _screen->drawCracks(state(), moment);
+            keepPicture();
+        }
+    const bool another = _driving.nextCar();
+    if (_screen && another)
+        _screen->startCar(state());
+    else if (_screen)
+        _screen->drawGameOver();
+}
+
+void Drive::drawArrival() {
+    if (!_screen)
+        return;
+    _screen->drawDealership();
+    keepPicture();
+    _screen->drawNote();
+}
+
 // One line of a script; false if it can't be done. A script's lines are:
 //   stage <car> <stage> [demonstration]    both from 1
 //   car                                    the next one, after a wreck
 //   set <number> <value>...                by the names that drive prints first
-//   step <direction> [button] [joystick] [lever] [leave] [key <as DOS gives it>]
-bool follow(const std::string &line, const GameData &data, Driving &driving) {
+//   step <direction> [button] [joystick] [lever] [show] [leave] [key <as DOS gives it>]
+//   arrive                                 what's shown where the last stage ends
+bool Drive::follow(const std::string &line) {
     std::istringstream words(line);
     std::string what;
     words >> what;
-    if (what == "stage") {
-        size_t car = 0;
-        size_t stage = 0;
-        std::string demonstration;
-        if (!(words >> car >> stage) || car < 1 || car > data.cars.size() || stage < 1 || stage > Program::kStages)
-            return false;
-        words >> demonstration;
-        driving.startStage(data.cars[car - 1].figures, stage - 1, demonstration == "demonstration");
-    } else if (what == "car") {
-        driving.nextCar();
+    _before = 0;
+    if (what == "stage")
+        return start(words);
+    if (what == "car") {
+        changeCar();
+    } else if (what == "arrive") {
+        drawArrival();
     } else if (what == "set") {
-        DrivingState state = driving.state();
+        DrivingState state = _driving.state();
         std::string name;
         int value = 0;
         while (words >> name >> value)
             if (!setNumber(state, name, value))
                 return false;
-        driving.setState(state);
+        _driving.setState(state);
     } else if (what == "step") {
         Controls controls;
         if (!readControls(words, controls))
             return false;
-        stepOnce(driving, controls);
+        const bool wrecked = state().outcome == Outcome::kWrecked;
+        stepOnce(_driving, controls);
+        if (_screen && !wrecked)
+            _screen->draw(state());
     } else {
         return false;
     }
     return true;
 }
 
+// Follows a script, and calls `after` with the number of each line done, from 1, until it returns false.
+bool followScript(const char *path, Drive &drive, const std::function<bool(int)> &after) {
+    std::ifstream script(path);
+    if (!script) {
+        std::fprintf(stderr, "can't read %s\n", path);
+        return false;
+    }
+    std::string line;
+    bool started = false;
+    for (int number = 1; std::getline(script, line); ++number) {
+        started = started || line.starts_with("stage");
+        if (!started || !drive.follow(line)) {
+            std::fprintf(stderr, "%s: line %d isn't one of a script's: %s\n", path, number, line.c_str());
+            return false;
+        }
+        if (!after(number))
+            break;
+    }
+    return true;
+}
+
 int cmdDrive(int argc, char **argv) {
-    if (argc != 4) {
-        std::fprintf(stderr, "usage: reluva-tool testdrive drive <game folder> <script>\n");
+    const bool drawn = argc == 5 && std::string(argv[4]) == "pictures";
+    if (argc != 4 && !drawn) {
+        std::fprintf(stderr, "usage: reluva-tool testdrive drive <game folder> <script> [pictures]\n");
         return 2;
     }
     GameData data;
     if (!openGame(argv[2], data))
         return 1;
-    std::ifstream script(argv[3]);
-    if (!script) {
-        std::fprintf(stderr, "can't read %s\n", argv[3]);
+    Drive drive(data, drawn);
+    printNames(drawn);
+    return followScript(argv[3], drive,
+                        [&](int) {
+                            printNumbers(drive.state());
+                            std::printf(drawn ? "%u\n" : "\n", drawn ? drive.picture() : 0);
+                            return true;
+                        })
+               ? 0
+               : 1;
+}
+
+int cmdDrivePicture(int argc, char **argv) {
+    if (argc != 6) {
+        std::fprintf(stderr, "usage: reluva-tool testdrive drive-picture <game folder> <script> <line> <file.png>\n");
+        return 2;
+    }
+    GameData data;
+    if (!openGame(argv[2], data))
+        return 1;
+    Drive drive(data, true);
+    const int wanted = std::atoi(argv[4]);
+    bool found = false;
+    if (!followScript(argv[3], drive, [&](int number) {
+            found = number == wanted;
+            return !found;
+        }))
+        return 1;
+    if (!found) {
+        std::fprintf(stderr, "%s has no line %s\n", argv[3], argv[4]);
         return 1;
     }
-    Driving driving(data.program);
-    printNames();
-    std::string line;
-    bool started = false;
-    for (int number = 1; std::getline(script, line); ++number) {
-        started = started || line.starts_with("stage");
-        if (!started || !follow(line, data, driving)) {
-            std::fprintf(stderr, "%s: line %d isn't one of a script's: %s\n", argv[3], number, line.c_str());
-            return 1;
-        }
-        printNumbers(driving.state());
+    image::Image picture{DrivingScreen::kWidth, DrivingScreen::kHeight, {}};
+    for (const uint8_t pixel : drive.pixels()) {
+        const Color color = data.color(pixel);
+        picture.rgba.insert(picture.rgba.end(), {color.r, color.g, color.b, 0xff});
+    }
+    const std::vector<uint8_t> png = image::encodePng(picture);
+    std::ofstream out(argv[5], std::ios::binary);
+    if (!out.write(reinterpret_cast<const char *>(png.data()), std::streamsize(png.size())).flush()) {
+        std::fprintf(stderr, "can't write %s\n", argv[5]);
+        return 1;
     }
     return 0;
 }
-
-/** How a made-up driver drives. */
-struct Driver {
-    const char *name;
-    int overLimit;     // miles an hour
-    int changesUpAt;   // of a hundred, how near the red line
-    int muddle;        // of a hundred steps, how many go wrong
-    bool stopsForLaws; // brakes when the police are behind
-};
-
-constexpr std::array kDrivers = {
-    Driver{"careful", 0, 70, 0, true},
-    Driver{"fast", 200, 93, 0, false},
-    Driver{"caught", 25, 85, 0, true},
-    Driver{"muddled", 40, 90, 4, false},
-};
-
-/** Works the car by what's on the road, not well, but far enough to bring everything into play. */
-class MadeUpDriver {
-public:
-    MadeUpDriver(const Driver &driver, const CarFigures &car, uint32_t seed)
-        : _driver(driver), _car(car), _random(seed) {}
-
-    Controls controls(const DrivingState &state) {
-        if (_driver.muddle != 0 && int(random::below(_random, 100)) < _driver.muddle)
-            return muddled();
-        Controls out;
-        const int revs = state.revs * 100 / _car.redLine;
-        if (!state.leverMoving && !state.leverHeld) {
-            constexpr int kLowRevs = 22;
-            if (state.gear < _car.gears && (state.gear == 0 || revs >= _driver.changesUpAt))
-                return {.direction = 1, .button = true};
-            if (state.gear > 1 && revs < kLowRevs)
-                return {.direction = 5, .button = true};
-        }
-        const int pedal = pedalFor(state);
-        const int wheel = wheelFor(state);
-        // By the wheel, then by the pedal: brake, nothing, throttle.
-        constexpr std::array<std::array<int, 3>, 3> kDirections = {{{4, 3, 2}, {5, 0, 1}, {6, 7, 8}}};
-        out.direction = kDirections[size_t(wheel + 1)][size_t(pedal + 1)];
-        return out;
-    }
-
-private:
-    int pedalFor(const DrivingState &state) const {
-        constexpr std::array kLimits = {30, 50, 60};
-        constexpr int kNear = 10;
-        const int mph = state.speed >> 8;
-        int wanted = kLimits[state.limit] + _driver.overLimit;
-        if (_driver.stopsForLaws && state.police == Police::kChasing)
-            wanted = 0;
-        const RoadThing *ahead = carAhead(state);
-        if (ahead != nullptr && !mayPass(state) && ahead->place - state.place < kNear)
-            wanted = std::min(wanted, kLimits[state.limit] - kNear);
-        if (mph < wanted)
-            return 1;
-        return mph > wanted + kNear || wanted == 0 ? -1 : 0;
-    }
-
-    int wheelFor(const DrivingState &state) const {
-        constexpr int kOurLane = -117;
-        constexpr int kOtherLane = 150;
-        constexpr int kMost = 1200;
-        constexpr int kNearEnough = 120;
-        const int lane = carAhead(state) != nullptr && mayPass(state) ? kOtherLane : kOurLane;
-        const int wanted = std::clamp((lane - state.across) * 8, -kMost, kMost) - state.curve;
-        if (std::abs(wanted - state.steering) < kNearEnough)
-            return 0;
-        return wanted > state.steering ? 1 : -1;
-    }
-
-    static const RoadThing *carAhead(const DrivingState &state) {
-        constexpr int kSees = 14;
-        for (int i = state.sameWayCars - 1; i >= 0; --i) {
-            const RoadThing &car = state.things[DrivingState::kSameWay + size_t(i)];
-            if (car.place + 2 >= state.place)
-                return car.place - state.place < kSees ? &car : nullptr;
-        }
-        return nullptr;
-    }
-
-    static bool mayPass(const DrivingState &state) {
-        constexpr int kClear = 45;
-        return std::ranges::none_of(std::span(state.things).first(size_t(state.oncomingCars)), [&](const auto &car) {
-            return car.place >= state.place - 1 && car.place - state.place < kClear;
-        });
-    }
-
-    Controls muddled() {
-        constexpr std::array<uint16_t, 3> kStray = {0x1071, 0x1c0d, 0x3920}; // Q, Enter and the space bar
-        Controls out;
-        out.joystick = random::below(_random, 2) == 0;
-        switch (random::below(_random, 8)) {
-        case 0:
-            out.strayKey = random::pick(_random, kStray);
-            break;
-        case 1:
-            out.switchLever = true;
-            out.strayKey = 0x186f; // O
-            break;
-        case 2:
-        case 3:
-            out.button = true;
-            [[fallthrough]];
-        default:
-            out.direction = int(random::below(_random, CarFigures::kDirections));
-        }
-        return out;
-    }
-
-    const Driver &_driver;
-    const CarFigures &_car;
-    std::mt19937 _random;
-};
 
 // Drives a stage to its end, or until there are no cars left or no more
 // time, and says how it went. Returns the script of it.
@@ -412,9 +417,12 @@ int cmdDriveRun(int argc, char **argv) {
 
 const Commands kCommands("testdrive",
                          {
-                             {"drive", "<game folder> <script>",
-                              "drive as a script says, and print every number of the driving after each of its lines",
+                             {"drive", "<game folder> <script> [pictures]",
+                              "drive as a script says, and print every number of the driving after each of its lines, "
+                              "and a checksum of the screen",
                               cmdDrive},
+                             {"drive-picture", "<game folder> <script> <line> <file.png>",
+                              "drive as a script says, and write the screen after one of its lines", cmdDrivePicture},
                              {"drive-run", "<game folder> [new folder]",
                               "have made-up drivers drive every car over every stage, and say how each went, with a "
                               "checksum of it; with a folder, write their scripts there",

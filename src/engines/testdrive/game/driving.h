@@ -24,6 +24,7 @@ struct Controls {
     bool leave = false;       ///< Ends the drive.
     bool joystick = false;    ///< One is in use.
     bool switchLever = false; ///< Has a joystick move the lever from place to place, or stops that.
+    bool showLever = false;   ///< Has the gear lever stay in sight, or stops that.
     /** A key typed that does nothing here, as DOS gives it. In neutral it can still matter: see letClutchUp. */
     uint16_t strayKey = 0;
 };
@@ -117,6 +118,13 @@ struct DrivingState {
 
     std::array<uint8_t, 256> randoms{}; ///< Each changes as it's used.
     uint8_t randomPlace = 0;
+
+    // Only for drawing it.
+    bool leverShown = false;       ///< It stays in sight.
+    bool leverMoved = false;       ///< At this step, or tried to.
+    int leverInSightFor = 0;       ///< For how many steps from this one the lever is, or 0 if that's as it was.
+    bool instrumentsMoved = false; ///< At this step the speed or revs were worked out.
+    bool policeSent = false;       ///< At this step the police car set off after us.
 };
 
 /**

@@ -14,7 +14,12 @@ reluva_add_engine(testdrive
         formats/program.cpp
         formats/scores.cpp
         formats/tunes.cpp
+        game/canvas.cpp
+        game/dashboard.cpp
         game/driving.cpp
+        game/driving_screen.cpp
+        game/road_picture.cpp
+        game/road_sight.cpp
         game/traffic.cpp)
 
 # Its data viewer, in reluva-viewer (docs/DEVELOPMENT.md, The data viewer).
@@ -42,12 +47,13 @@ set(tests ${PROJECT_SOURCE_DIR}/tests/engines/testdrive)
 reluva_add_engine_tests(testdrive
     SOURCES
         ${tests}/unit/detection.cpp
+        ${tests}/unit/drawing.cpp
         ${tests}/unit/driving.cpp
         ${tests}/unit/formats.cpp
         ${tests}/unit/program.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.driving unit.formats unit.program engine)
+        unit.detection unit.drawing unit.driving unit.formats unit.program engine)
 
 # Its engine test with the game's own files (docs/engines/testdrive/TESTING.md).
 reluva_add_gamedata_test(testdrive

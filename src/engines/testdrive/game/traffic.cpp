@@ -13,7 +13,7 @@ namespace reluva::testdrive {
 
 namespace {
 
-// The speed limits are 30, 50 and 60 miles an hour, by their signs.
+// The speed limits are 30, 55 and 65 miles an hour, by their signs.
 constexpr std::array kTrafficSpeed = {25, 50, 60}; // DS:0xa1b
 constexpr std::array kRadarSpeed = {35, 65, 75};   // DS:0xa15, in miles an hour there too
 
@@ -310,6 +310,7 @@ void Driving::sendPolice() {
     _s.policeSpeed = 60;
     _s.policeAcross = 0;
     _s.policeTimer = 0;
+    _s.policeSent = true;
     _s.carsBetween = 0;
     while (_s.carsBetween < _s.sameWayCars && sameWayCar(_s.carsBetween).place >= _s.policePlace)
         _s.carsBetween++;

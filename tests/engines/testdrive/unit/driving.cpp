@@ -300,7 +300,7 @@ void testChance() {
 
 void testRadar() {
     Road road;
-    road.put(50, {.object = 6}); // 50 miles an hour
+    road.put(50, {.object = 6}); // 55 miles an hour
     road.put(100, {.object = 1});
     // Within the limit nobody minds.
     Drive slow(road);
@@ -317,7 +317,9 @@ void testRadar() {
     };
     until(Police::kAlerted, kNothing);
     CHECK(fast.state().place >= 132 && fast.state().place <= 134);
+    CHECK(!fast.state().policeSent);
     until(Police::kChasing, kNothing);
+    CHECK(fast.state().policeSent);
     CHECK(fast.state().policePlace == fast.state().place - 10 && fast.state().policeSpeed == 60);
     until(Police::kPassing, kBrake);
     // From here the throttle does nothing, and the car goes over to the edge.
@@ -372,14 +374,31 @@ void testDemonstration() {
     CHECK(drive.state().outcome == Outcome::kRoadEnd && drive.state().gear == 3);
     Drive left(road, true);
     left.step(kNothing, 20);
+    CHECK(left.state().leverInSightFor == 10);
     left.step(kThrottle);
     CHECK(left.state().outcome == Outcome::kLeft);
+}
+
+// What only the drawing takes from a step.
+void testForDrawing() {
+    const Road road;
+    Drive drive(road);
+    CHECK(!drive.state().leverShown && drive.state().leverInSightFor == 13);
+    drive.step(kNothing);
+    CHECK(drive.state().leverInSightFor == 0 && drive.state().instrumentsMoved && !drive.state().leverMoved);
+    drive.step({.showLever = true});
+    CHECK(drive.state().leverShown);
+    drive.step(kGearUp);
+    CHECK(drive.state().leverShown && drive.state().leverMoved && drive.state().leverInSightFor == 13);
+    drive.step({.showLever = true});
+    CHECK(!drive.state().leverShown && drive.state().leverInSightFor == 0);
 }
 
 } // namespace
 
 static const test::Suite kSuite("testdrive.unit.driving",
                                 {{"clock", [](const std::filesystem::path &) { testClock(); }},
+                                 {"for drawing", [](const std::filesystem::path &) { testForDrawing(); }},
                                  {"gears", [](const std::filesystem::path &) { testGears(); }},
                                  {"engine", [](const std::filesystem::path &) { testEngine(); }},
                                  {"lever by place", [](const std::filesystem::path &) { testLeverByPlace(); }},

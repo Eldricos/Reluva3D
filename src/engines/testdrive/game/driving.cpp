@@ -20,6 +20,7 @@ namespace {
 constexpr int kIdleRevs = 800;
 constexpr int kPerMile = 256; // DrivingState::speed's
 constexpr int kBraking = 772;
+constexpr int kLeverInSight = 13; // steps after it's worked
 
 // A change of gear jerks the car when the revs jump by this much.
 constexpr int kLugging = -2500;
@@ -87,6 +88,9 @@ bool Driving::nextCar() {
 // By 0x1f93. What isn't here stays as it was: a lever that was moving goes on.
 void Driving::resetCar() {
     constexpr int kOurLane = -117;
+    _s.leverMoved = true;
+    _s.leverInSightFor = kLeverInSight;
+    _s.instrumentsMoved = true;
     _s.speed = 0;
     _s.across = kOurLane;
     _s.revs = kIdleRevs;
@@ -126,12 +130,19 @@ void Driving::step(const Controls &controls) {
     if (_s.started)
         _s.time++;
     _s.speedChange = 0;
-    const bool touched = controls.direction != 0 || controls.button || controls.switchLever || controls.strayKey != 0;
+    _s.leverMoved = false;
+    _s.leverInSightFor = 0;
+    _s.instrumentsMoved = false;
+    _s.policeSent = false;
+    const bool touched = controls.direction != 0 || controls.button || controls.switchLever || controls.showLever ||
+                         controls.strayKey != 0;
     if (controls.leave || (_s.demonstration && touched)) {
         _s.outcome = Outcome::kLeft;
     } else {
         if (controls.switchLever)
             switchLever();
+        if (controls.showLever)
+            _s.leverShown = !_s.leverShown;
         work(controls);
     }
     move();
@@ -179,6 +190,8 @@ void Driving::work(const Controls &controls) {
         button = _s.revs <= kChangeDownBelow && !_s.leverMoving && _s.gear > 1;
     } else if (_s.demonstration) {
         constexpr int kChangeUpWithin = 1000;
+        constexpr int kInSight = 10;
+        _s.leverInSightFor = kInSight;
         direction = 1;
         button = _s.revs + kChangeUpWithin >= _car->redLine && !_s.leverMoving;
     }
@@ -187,6 +200,8 @@ void Driving::work(const Controls &controls) {
     int pedal = 0;
     if (button) {
         _s.clutchDown = true;
+        _s.leverMoved = true;
+        _s.leverInSightFor = kLeverInSight;
         moveLeverFrom(direction, controls.joystick);
     } else if (_s.clutchDown && !_s.leverMoving) {
         letClutchUp(controls.strayKey);
@@ -277,6 +292,7 @@ void Driving::steer(int way) {
 bool Driving::moveLever() {
     constexpr int kStep = 6;
     _s.started = true;
+    _s.leverMoved = true;
     const int row = _car->leverInGear[0].y;
     if (_s.lever.x == _s.leverTo.x)
         _s.lever.y += _s.lever.y < _s.leverTo.y ? kStep : -kStep;
@@ -303,8 +319,10 @@ void Driving::runEngine(int pedal) {
     constexpr int kFall = 300;
     constexpr int kSkidding = 48;
     constexpr int kRevUp = 800;
-    if (_s.clutchDown || _s.gear == 0)
+    if ((_s.clutchDown || _s.gear == 0) && _s.revs != kIdleRevs) {
         _s.revs = std::max(_s.revs - kFall, kIdleRevs);
+        _s.instrumentsMoved = true;
+    }
     if (_s.skidding) {
         loseSpeed(kSkidding);
         return;
@@ -353,6 +371,7 @@ void Driving::loseSpeed(int amount) {
 
 // By 0x3fad: in gear, the engine turns as the wheels do.
 void Driving::matchRevs() {
+    _s.instrumentsMoved = true;
     if (_s.gear == 0 || _s.clutchDown)
         return;
     _s.revs = std::max(int(uint32_t(_s.ratio) * _s.speed >> 16), kIdleRevs);
