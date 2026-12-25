@@ -1,6 +1,6 @@
 # Mixed-Up Mother Goose: running the scripts
 
-> **Status:** partial · **Code:** `src/engines/agi/game/interpreter.cpp`, `src/engines/agi/game/actions.cpp` · **Checked on:** the English DOS release · **Confidence:** confirmed unless marked
+> **Status:** done · **Code:** `src/engines/agi/game/interpreter.cpp`, `src/engines/agi/game/actions.cpp` · **Checked on:** the English DOS release · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -13,7 +13,9 @@ strings, some of which the interpreter sets or reads itself.
 This page has the cycle, how a script is followed, and changing rooms. What
 each command does is in [commands.md](../formats/commands.md); the figures
 are in [figures.md](figures.md), the player's keys in [input.md](input.md)
-and the menus in [menus.md](menus.md).
+and the menus in [menus.md](menus.md). Saving and loading are in
+[saving.md](saving.md), and what this game's scripts make of it all in
+[rhymes.md](rhymes.md).
 
 ## How it works
 
@@ -21,7 +23,7 @@ and the menus in [menus.md](menus.md).
 
 The original has the computer's clock interrupt it 60 times a second. Every
 third time is a *tick*, 20 to a second (`0x7e21`). It goes on ticking while
-a message or a menu is open.
+a message or a menu is open, but not while a game is saved or loaded.
 
 Variable 10 is the least number of ticks from one cycle to the next. The
 Speed menu sets it:
@@ -33,8 +35,9 @@ Speed menu sets it:
 | Normal, and at the start | 2 |
 | Slow | 3 |
 
-Variables 11 to 14 count the seconds, minutes, hours and days
-*(from the code)*.
+Variables 11 to 14 count the seconds, minutes, hours and days. The rhymes'
+words come up by the seconds. Where in a cycle a second falls depends on how
+long the computer took to load what came before.
 
 ### The cycle
 
@@ -87,9 +90,10 @@ computer is, and flag 5; flag 9 is set once logic 0 is loaded.
 | 3 | The child stands on a mark of priority 2 |
 | 5 | It's the first cycle in a room |
 | 6 | The game was started again |
+| 7 | What is loaded and drawn isn't kept for saving ([saving.md](saving.md#loading)) |
 | 9 | Sound is on |
 | 11 | Sounds have three voices |
-| 12 | A saved game was loaded *(from the code)* |
+| 12 | A saved game was loaded |
 | 14 | The menus can be opened |
 | 15 | The next message stays, and doesn't wait for a key |
 
@@ -147,9 +151,8 @@ game, and the tests' own.
 
 - **A cycle takes at least a tick.** *Fastest* is then as fast as *Fast*.
   The original's depends on the computer.
-- **`save.game`, `restore.game` and `set.simple` do nothing yet.** So the
-  way to a new child goes on as in the original when *Esc* is pressed at its
-  list of saved games.
+- **Rooms load at once.** In the original it takes a moment, so the clock's
+  seconds fall elsewhere among the cycles, by up to half a second.
 - **The scripts are told** that the display is an EGA, and the computer a
   Tandy 1000 or a PC, as the player has chosen its sound.
 - **An action that isn't used by this game** stops it, with the action's
@@ -170,10 +173,10 @@ game, and the tests' own.
   seed and the same keys at the same times, and its frames compared with
   Reluva's: from the title to a new child, through the child's dream and
   Mother Goose's speech, walking to another room and back, and through the
-  menus and prompts. What came of it is in
+  menus and prompts, every rhyme and the ending. What came of it is in
   [TESTING.md](../TESTING.md#against-the-original).
-- 95 of the 117 actions and 8 of the 11 tests were gone through in it. The
-  rest are listed in [UNCONFIRMED.md](../UNCONFIRMED.md).
+- All 11 tests and 115 of the 117 actions were gone through in it. The other
+  two are in [UNCONFIRMED.md](../UNCONFIRMED.md).
 - `agi.unit.interpreter`, on made-up scripts.
 
 ## Open questions

@@ -92,4 +92,4 @@ reluva_add_gamedata_test(agi
     GAME mumg
     ENV RELUVA_MUMG
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files drawings sounds walk)
+    STEPS release files drawings sounds walk saves whole)

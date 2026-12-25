@@ -9,7 +9,7 @@ rhyme's people back what they've lost. Game id `mumg`, run by
 
 | Release | Recognised by | State |
 |---|---|---|
-| English, DOS, interpreter 2.915 | the nine files the game itself is in, by size and MD5 (`motherGooseFiles`, `src/engines/agi/detection.cpp`) | Partly playable: from the title through a new child and about Mother Goose Land, with its keys, menus, messages and sound; without saving or loading; a data viewer of its files |
+| English, DOS, interpreter 2.915 | the nine files the game itself is in, by size and MD5 (`motherGooseFiles`, `src/engines/agi/detection.cpp`) | Playable from a new child to the ending: every rhyme, with its keys, menus, sound, saving and loading; played through by a script, not yet by a person; a data viewer of its files |
 
 A game that calls itself `MG` in its first script, as this one does
 ([logic.md](formats/logic.md#behaviour)), but whose files are others, is
@@ -23,13 +23,13 @@ files. `reluva-tool agi` reads everything in them: scripts, pictures, views,
 sounds, words, items and saved games. The data viewer shows them, the
 pictures and views as the original draws them.
 
-The game can be started and walked about in: its title, choosing and naming
-a new child, the dream and Mother Goose's welcome, and the rooms, with its
-keys, menus and messages. What was compared looks the same as the original,
-frame for frame, and every sound is played note for note
-([TESTING.md](TESTING.md#against-the-original)). It can't yet save or load.
-The rhymes haven't been tried one by one. What comes next is in
-[PLAN.md](PLAN.md).
+The game can be played from its title to its ending: choosing and naming a
+new child, the dream and Mother Goose's welcome, all eighteen rhymes, saving
+and loading, and starting again. What was compared, each rhyme and the
+ending among it, looks the same as the original, frame for frame, and every
+sound is played note for note
+([TESTING.md](TESTING.md#against-the-original)). A script has played whole
+games; a person hasn't yet. What comes next is in [PLAN.md](PLAN.md).
 
 ## Using it
 
@@ -38,6 +38,11 @@ folder it was installed to, and choose that folder with *Add Game...*.
 These nine files are needed, the names in capitals or not: `logdir`,
 `picdir`, `viewdir`, `snddir`, `vol.0`, `vol.1`, `vol.2`, `object` and
 `words.tok`. The original's program isn't used, nor its original disk.
+
+Each child's game is saved by itself when the child is new, and with *F5*
+after that. It is kept with Reluva's other saves, not in the game's folder.
+Saves already in that folder are copied the first time the game is started.
+The game asks at its start whose to go on with.
 
 *Sound*, in the game's settings, is what it plays on: a Tandy 1000, in three
 voices and a noise as the music was written, or a PC's speaker, which plays
@@ -52,7 +57,7 @@ floppies as they're used.
 |---|---|
 | This page | The game's releases, where it stands, how to add it |
 | `formats/` | The game's own files, a page each: [where everything is](formats/resources.md), [scripts](formats/logic.md) and [their commands](formats/commands.md), [pictures](formats/picture.md), [views](formats/view.md), [sounds](formats/sound.md), [words](formats/words.md), [inventory](formats/objects.md), [saved games](formats/save.md) |
-| `systems/` | How the game behaves as it runs, a page each: [running the scripts](systems/scripts.md), [figures](systems/figures.md), [sounds](systems/sound.md), [keys and typing](systems/input.md), [menus](systems/menus.md), [drawing](systems/drawing.md) and [text](systems/text.md) |
+| `systems/` | How the game behaves as it runs, a page each: [the rhymes](systems/rhymes.md), [running the scripts](systems/scripts.md), [saving and loading](systems/saving.md), [figures](systems/figures.md), [sounds](systems/sound.md), [keys and typing](systems/input.md), [menus](systems/menus.md), [drawing](systems/drawing.md) and [text](systems/text.md) |
 | [PLAN.md](PLAN.md) | The plan, its risks and decisions |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |

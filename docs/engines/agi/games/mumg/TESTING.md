@@ -19,7 +19,9 @@ files):
 | `agi.unit.menus` | Where the menus are, going through them, choosing, and items turned off |
 | `agi.unit.picture` | Reading each kind of a picture's steps, points kept inside it, data no step takes; damaged pictures |
 | `agi.unit.resources` | Reading the directories and volumes, whole and damaged |
-| `agi.unit.save` | Reading each part of a saved game; damaged ones, and one of another interpreter's |
+| `agi.unit.save` | Reading each part of a saved game, and writing it again the same; damaged ones, and one of another interpreter's |
+| `agi.unit.save_folder` | The twelve places for saved games, written and read; other games' files; copying the original's saves once |
+| `agi.unit.saving` | A made-up game saved, changed and loaded back as it was; choosing from the list, a full one, and knowing the game by its name; damaged saves |
 | `agi.unit.screen` | Showing a picture and its priorities; writing and clearing letters; a message's window, its place and its closing; the text screen; a menu's box |
 | `agi.unit.sound` | Reading a sound's notes, whole and damaged |
 | `agi.unit.sound_player` | What a sound sends to the chip and to the speaker, each sixtieth of a second: its parts, notes dying away, turned down, stopped; and how long it's heard |
@@ -35,8 +37,11 @@ files):
 game's files: a small game made up in code is found and its files checked,
 whole and with a volume cut short. Another is played through the engine:
 a sound plays, a name is typed, a message closed, the player walked, and
-the menu used to quit. It's then opened in the data viewer, and each of its pages looked at.
-What happens is compared with its record (`data/engine-record.txt`).
+the menu used to quit. One more is saved. With that save in its folder, as
+the original leaves them, it's loaded and saved again, and its folder must
+stay as it was. The last is opened in the data viewer, and each of its pages
+looked at. What happens is compared with its record
+(`data/engine-record.txt`).
 
 ### The launcher's tests
 
@@ -62,6 +67,8 @@ RELUVA_MUMG="$HOME/Games/Mother Goose" ctest --test-dir build -R agi.gamedata
 | `agi.gamedata.drawings` | Every picture, and every view's cels, are drawn as they were before (`reluva-tool agi drawings`): the pictures as compared with the original |
 | `agi.gamedata.sounds` | Each sound's length, and what is sent to play it on a Tandy and on a PC's speaker, as when it was [compared with the original](#against-the-original) (`reluva-tool agi sounds`) |
 | `agi.gamedata.walk` | The game played from its title through a new child, into another room and back, by `data/walk.moves`: every screen is as it was before, when it was [compared with the original](#against-the-original) |
+| `agi.gamedata.saves` | A game saved, loaded in another room and saved again, by `data/saving.moves`; then chosen from the list in another run, and gone on with, by `data/loading.moves`: every screen and the saved file are as before. The list has the words of the original's `agidata.ovl`, so that file has to be in the folder |
+| `agi.gamedata.whole` | A whole game, by `data/whole.moves`: a new child, all twenty things carried, all eighteen rhymes, the ending, and the start of another game: every screen is as before |
 
 After a change that is meant to alter a record, make it again with
 `RELUVA_GAMEDATA_UPDATE=1`, and look at the difference.
@@ -82,6 +89,7 @@ same game. A line each:
 | `type TEXT` | Types letters |
 | `go D` | Holds a direction, 1 to 8, up and on clockwise; 0 lets go |
 | `shot FILE` | Writes the screen as a PNG |
+| `saves FOLDER` | From here on, games are saved in that folder, and loaded from it. Without it there's nowhere to save |
 | `record FOLDER` | From here on, writes a PNG for each change of the screen, named by its tick |
 | `look` | Prints the variables and flags that are set, and the figures drawn |
 | `#` | Starts a note |
@@ -102,6 +110,9 @@ moment:
 | Walking to another room and back | 230 | 171 | 0 | 56 | 3 |
 | The menus, a slower speed, and the questions before a new game, saving and quitting | 104 | 56 | 18 | 12 | 18 |
 | "Yes" to a new game, back to the title | 111 | 99 | 2 | 3 | 7 |
+| The 18 rhymes, each from a save made just before it | 4,800 | 4,057 | 0 | 635 | 108 |
+| King Cole given his pipe and his bowl, and five who ask or speak | 306 | 270 | 0 | 19 | 17 |
+| The last rhyme, the ending, its message, and "yes" to a new game | 1,274 | 1,082 | 0 | 155 | 37 |
 
 - **Between two:** caught while the original was drawing. Each pixel is from
   one or the other of two frames of Reluva's that follow each other.
@@ -109,6 +120,12 @@ moment:
   with its letters half written.
 - Rows 0 and 22 to 24 were left out where only their letters differ. The
   help was compared by eye: its lines are in the same places.
+- **The rhymes and the ending** were compared with the PC's own letters put
+  in the place of Reluva's, and whole, so that nothing is left out. The
+  seconds of the clock fall elsewhere among the cycles in the original
+  ([scripts.md](systems/scripts.md#in-reluva)). Each was played with them in
+  up to ten places, and the best one counted. Nearly all of the others
+  were up for a sixtieth of a second.
 
 **Sounds** were compared by what is sent to play them, and by a recording of
 the title's tune ([sound.md](systems/sound.md#sources-and-checks)):
@@ -123,7 +140,8 @@ the title's tune ([sound.md](systems/sound.md#sources-and-checks)):
 
 - **Anything of the real game, without a copy of it.** CI has none, so
   there the game-files test is skipped.
-- **A real saved game.** `reluva-tool agi save` is tried on one by hand.
+- **A saved game of the original's.** The tests save their own. One was
+  loaded, and written again, by hand.
 - **The original's own screen.** It's compared by hand, with DOSBox
   ([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md#comparing-with-the-original-in-dosbox)).
 
@@ -149,6 +167,13 @@ With your own copy, check that:
   the top row, and *F9*, "yes" and *Enter* go back to the title.
 - [ ] *Alt+Z* asks before it quits; *Esc* goes on, *Enter* goes back to the
   launcher.
+- [ ] Something carried to whom it belongs starts the rhyme, and the score
+  goes up with the next step.
+- [ ] *F5* and *Enter* save the game. Started again, the game lists the
+  child, and *Enter* goes on from there, with what was carried and done.
+- [ ] *F7* and *Enter* go back to the last save.
+- [ ] With all eighteen rhymes, Mother Goose comes for the child, and the
+  game ends in the bedroom.
 - [ ] A controller's d-pad and stick walk the child, and *Game Controls* can
   change every key.
 - [ ] `reluva-viewer` opens it. *Tab* goes through the pictures, views,
@@ -168,4 +193,6 @@ With your own copy, check that:
 | 25 December 2026 | English, DOS | Linux, against DOSBox 0.74-3 | The game as it's played ([Against the original](#against-the-original)) |
 | 25 December 2026 | English, DOS | Linux, `reluva-tool agi play` | 100 games of keys at random, 1,000 to 1,500 steps each, 40 of them with the compiler's address and undefined-behaviour checks: 42 rooms, and nothing stopped the game |
 | 25 December 2026 | English, DOS | Linux, `reluva-tool`, against the original's own code and DOSBox 0.74-3 | Every sound, on a Tandy and on a PC's speaker ([Against the original](#against-the-original)) |
+| 25 December 2026 | English, DOS | Linux, `reluva-tool agi play` | Nine whole games, each with another seed, to the ending; 56 games of keys at random with saving and loading among them, 16 of them, and 2,400 damaged saves, with the compiler's address and undefined-behaviour checks |
+| 25 December 2026 | English, DOS | Linux, against DOSBox 0.74-3 | Every rhyme, the ending, and saves loaded in both ([Against the original](#against-the-original)) |
 | 25 December 2026 | English, DOS | Linux, in a window (Xvfb), its sound recorded | The title's tune on both devices, turned down, stopped by a key; and a sound in the data viewer |

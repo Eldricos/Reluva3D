@@ -90,6 +90,22 @@ recording of the original can be compared with Reluva's frames:
 
 What came of it is in [TESTING.md](TESTING.md#against-the-original).
 
+A scene late in the game is compared from a saved game made just before it:
+
+1. Play to it in Reluva, from a list of keys with `saves`, and save there
+   with *F5* (`key 0x3f00`).
+2. Put that `MGSG.1` in the copy of the game's folder, and record the
+   original loading it: a key at the title, and *Enter* at the list.
+3. Play the same in Reluva with `saves` and `record`, and compare as above.
+4. The clock's seconds fall elsewhere among the cycles in each
+   ([scripts.md](systems/scripts.md#in-reluva)), so play it again with the
+   first key up to 18 ticks later, two at a time, and take the best.
+
+To compare the letters too, build `reluva-tool` for it with the original's
+in the place of Reluva's (`src/graphics/cell_font.cpp`). A few lines of code
+under DOSBox read them from its BIOS, at `F000:FA6E`. They aren't Reluva's
+to keep.
+
 ### Comparing the sounds
 
 The original's code for sounds touches nothing but its own memory and three

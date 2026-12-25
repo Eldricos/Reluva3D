@@ -37,10 +37,24 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 - **A figure with no place to be** on the whole picture stops the game with
   a message. The original looks for one for ever. None in this game is known
   to.
+- **With nothing saved,** the game goes straight to the name of a new child.
+  The original shows a list with no names, where *Enter* chooses what isn't
+  there ([saving.md](systems/saving.md#the-list)).
+- **A saved game that is damaged,** or can't be written, is told of in words
+  of Reluva's own, and the game goes on. The original quits at a damaged one.
+- **The interpreter's own messages** are Reluva's when its `agidata.ovl`
+  isn't in the folder ([saving.md](systems/saving.md#in-reluva)).
+- **A game that gives no name for its saves** is stopped with a message.
+  This one gives it.
 
 ## Bugs fixed
 
-None of these shows in this game.
+- **A game saved again in the room it was loaded in** may lack what was
+  loaded or added to the picture since: the original's list of it isn't
+  added to until the next room *(from the code)*. Reluva's is
+  ([saving.md](systems/saving.md#loading)).
+
+None of these shows in this game:
 
 - **A fill with many corners** stops the original with "Stack blown."
   ([drawing.md](systems/drawing.md#in-reluva)).
@@ -48,13 +62,12 @@ None of these shows in this game.
   ([text.md](systems/text.md#in-reluva)).
 - **A line broken at a space of the line before it** gives a window of the
   wrong size ([text.md](systems/text.md#in-reluva)).
+- **More loaded and drawn in a room than `script.size` allows** stops the
+  original. Reluva has no limit.
 
 ## Not yet as the original
 
-- **Nothing can be saved or loaded** (phase 6). *Put away my game* asks, and
-  then does nothing. On the way in the original shows a list of the saved
-  games; Reluva goes straight to the name of a new child, as the original
-  does when *Esc* is pressed at that list.
+- None known.
 
 ## Additions outside the game
 

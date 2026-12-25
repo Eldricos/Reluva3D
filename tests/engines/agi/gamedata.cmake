@@ -19,6 +19,10 @@
 #            and on a PC's speaker (agi sounds)
 #   walk     played from the title to a walk between rooms, by the moves in
 #            data/walk.moves (agi play)
+#   saves    a game saved, loaded, and saved again, by data/saving.moves;
+#            then gone on with in another run, by data/loading.moves
+#   whole    a whole game, from a new one to the ending and another new one,
+#            by data/whole.moves
 # What each prints is checksummed, with a summary line, into a record:
 # tests/engines/agi/data/gamedata/<release>/<step>.txt. The step passes when
 # its record is the same as the committed one. Records so far, made on
@@ -54,6 +58,17 @@ elseif(STEP STREQUAL "sounds")
     record_run(sounds "damaged" agi sounds "${game_dir}")
 elseif(STEP STREQUAL "walk")
     record_run(walk "checksum" agi play "${game_dir}" "${CMAKE_CURRENT_LIST_DIR}/data/walk.moves" 12345)
+elseif(STEP STREQUAL "saves")
+    set(work "${OUTPUT}/saves/work")
+    file(REMOVE_RECURSE "${work}")
+    foreach(run IN ITEMS saving loading)
+        file(READ "${CMAKE_CURRENT_LIST_DIR}/data/${run}.moves" moves)
+        file(WRITE "${work}/${run}.moves" "saves ${work}/saves\n${moves}")
+        record_run(${run} "checksum" agi play "${game_dir}" "${work}/${run}.moves" 12345)
+        record_file(${run}.left "${work}/saves/MGSG.1")
+    endforeach()
+elseif(STEP STREQUAL "whole")
+    record_run(whole "checksum" agi play "${game_dir}" "${CMAKE_CURRENT_LIST_DIR}/data/whole.moves" 11)
 else()
     message(FATAL_ERROR "No step ${STEP}")
 endif()

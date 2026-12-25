@@ -10,7 +10,7 @@ reimplements it natively, for a family of games; each game's pages are in
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| [Mixed-Up Mother Goose](games/mumg/README.md) | `mumg` | Sierra On-Line, 1987 | DOS | English, AGI 2.915 | Partly playable: from the title through a new child and about Mother Goose Land, with its keys, menus, messages and sound; without saving or loading; a data viewer of its files |
+| [Mixed-Up Mother Goose](games/mumg/README.md) | `mumg` | Sierra On-Line, 1987 | DOS | English, AGI 2.915 | Playable from a new child to the ending: every rhyme, with its keys, menus, sound, saving and loading; played through by a script, not yet by a person; a data viewer of its files |
 
 Sierra made over a dozen games on AGI *(published)*. No other has been
 looked at; each would get a folder in `games/` once a copy has been
@@ -18,10 +18,10 @@ checked. A game that isn't in the table isn't recognised.
 
 ## Where it stands
 
-Reluva finds Mixed-Up Mother Goose, checks its files, and runs its scripts:
-the title, a new child, and walking about its rooms, with the game's own
-keys, menus, messages and sound. There's no saving or loading yet, and no
-whole game has been played through. The plan is in
+Reluva finds Mixed-Up Mother Goose, checks its files, and runs its scripts,
+from the title and a new child through every rhyme to the ending, with the
+game's own keys, menus, messages, sound and saved games. A script has played
+it through; a person hasn't yet. The plan is in
 [games/mumg/PLAN.md](games/mumg/PLAN.md).
 
 ## Using it
@@ -46,7 +46,7 @@ moves up to this folder once another game is found to share it.
 | `agi.cpp` | The `MetaEngine` (what the launcher asks of the engine) and the `Engine` |
 | `detection.cpp`, `detection.h` | The releases it recognises, and checking an install's files |
 | `controls.cpp`, `controls.h` | The player's keys and controllers, as *Game Controls* has them |
-| `game/` | Running the game: the interpreter's cycle and script machine (`interpreter`), what each command does (`actions`), the figures (`stage`, `motion`), the menus, what the player does (`input`) and types (`typed_words`), what is loaded (`library`), and sounds: how they're played (`sound_player`) and heard (`sound_output`) |
+| `game/` | Running the game: the interpreter's cycle and script machine (`interpreter`), what each command does (`actions`), the figures (`stage`, `motion`), the menus, what the player does (`input`) and types (`typed_words`), what is loaded (`library`), saving and loading (`saving`, `save_folder`, `own_texts`), and sounds: how they're played (`sound_player`) and heard (`sound_output`) |
 | `formats/` | Reading the games' files: the directories and volumes (`resources`), the scripts (`logic`, `code`, `commands`), pictures, views, sounds, words, objects and saved games |
 | `graphics/` | Drawing: pictures and cels on the canvas, the screen, and messages laid out and in their windows |
 | `metadata/` | What the launcher says of each game |

@@ -82,12 +82,12 @@ Each phase ends with something that runs, is tested and is committed.
    `docs/common/audio/`; the player's choice between them; the data viewer
    playing sounds. Gate: all 53 sounds last as long as in the original, note
    for note.
-6. **The whole game** (next): every rhyme, carrying and giving,
+6. **The whole game** (done, December 2026): every rhyme, carrying and giving,
    the random placing with a seed the tests can fix, saving and loading
    under the player's saves folder, starting again, and the ending.
    Gate: a scripted run from a new game to the ending without an error, and
    `MGSG.1` loaded as the original loads it.
-7. **The launcher checklist and a playthrough** (last): every item of the
+7. **The launcher checklist and a playthrough** (next, and last): every item of the
    [launcher checklist](../../../../launcher-integration.md#checklist), as
    below, and a whole playthrough by a person.
 

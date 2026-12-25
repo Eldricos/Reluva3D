@@ -1,0 +1,12 @@
+# Going on from what saving.moves left, chosen from the list at the start
+# (TESTING.md).
+at 114
+key space
+wait 20
+key enter
+wait 10
+look
+go 3
+wait 300
+go 0
+look

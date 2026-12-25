@@ -1,0 +1,42 @@
+# A new child, put away before the cottage with F5. Then in the next room the
+# saved game is brought back with F7, played on to the room on the other side,
+# and put away again under the same name (TESTING.md).
+at 114
+key space
+wait 20
+type anna
+wait 4
+key enter
+wait 30
+go 3
+wait 2
+go 0
+wait 14
+key enter
+room 201
+at 2103
+go 5
+at 2123
+go 0
+at 2140
+key 0x3f00
+wait 10
+key enter
+wait 10
+go 3
+at 2400
+go 0
+look
+key 0x4100
+wait 10
+key enter
+wait 10
+look
+go 7
+wait 300
+go 0
+key 0x3f00
+wait 10
+key enter
+wait 10
+look

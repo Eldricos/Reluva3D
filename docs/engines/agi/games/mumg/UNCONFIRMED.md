@@ -4,15 +4,10 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Read from the code, not seen running
 
-- **What these commands do:** `addv`, `subv`, `block`, `unblock`,
-  `current.loop`, `get.dir`, `get.priority`, `set.priority.v`,
-  `start.update`, `force.update`, `observe.objs`, `position.v`,
-  `follow.ego`, `normal.motion`, `load.logics`, `discard.pic`,
-  `discard.view`, `display.v`, `enable.item`, `disable.item`, `init.joy`,
-  `toggle.monitor`; and the tests `greaterv`, `lessv` and `posn`. No
-  recording of the original that was compared with Reluva goes through them
-  ([scripts.md](systems/scripts.md#sources-and-checks)). Comparing more of
-  the game, rhyme by rhyme, would settle most.
+- **What `init.joy` and `toggle.monitor` do.** Reluva does nothing for them
+  ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#by-choice)). No recording of
+  the original goes through them: they are the menu's *Joystick* and *RGB
+  monitor*. Every other command of the game's scripts was compared.
 
 ## Seen running, not traced in the code
 
@@ -43,6 +38,10 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Settled
 
+- **The commands in the rhymes** (December 2026): 20 actions and 3 tests
+  that had only been read are gone through in the rhymes and the ending,
+  which are the same as the original's
+  ([TESTING.md](TESTING.md#against-the-original)).
 - **How long a sound is waited for** (December 2026): a sixtieth of a second
   more than its longest part, or on a PC its first. The original's own code
   was run on all 53 sounds

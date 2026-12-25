@@ -91,10 +91,13 @@ private:
             words >> number;
             _game->input().addDirection(uint8_t(number));
         } else if (what == "shot") {
-            words >> name;
+            std::getline(words >> std::ws, name);
             save(screen, name);
+        } else if (what == "saves") {
+            std::getline(words >> std::ws, name);
+            _game->setSaves(name);
         } else if (what == "record") {
-            words >> _folder;
+            std::getline(words >> std::ws, _folder);
         } else if (what == "look") {
             look();
         } else {
