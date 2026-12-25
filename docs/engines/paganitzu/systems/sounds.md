@@ -41,6 +41,29 @@ of 1/18.2 second) or a `PLAY` tune. How those sound is on
 | 18 | 40 for 0.05, 140 for 0.05 | the same | the same |
 | 19 | | none | none |
 
+### What each is for, in Part 1
+
+| Number | When |
+|---|---|
+| 1 | A gem taken |
+| 2 | Each step |
+| 3 | A boulder pushed; a puff of dust |
+| 4 | An extra life; a code taken |
+| 6 | A wall broken |
+| 8 | A boulder into water; room 15's pipe breaking |
+| 10 | The way out opening |
+| 11 | A spear or a wall stopping |
+| 12 | A wall sliding |
+| 15 | The end of a death; the wig landing |
+| 16 | Points for a room being counted |
+| 17 | A key or the wig taken; a code's digit typed |
+| 18 | Al dying |
+
+Its game never plays 5, 7, 9, 13 or 14. Those of Parts 2 and 3 haven't been
+looked at.
+
+### Tunes
+
 A tune with `mb` plays on while the game does; the fanfare, with `mf`, holds
 it until its end.
 
@@ -58,4 +81,4 @@ Nothing plays them in a game yet.
 
 ## Open questions
 
-- What each sound is for.
+- What each sound is for in Parts 2 and 3.

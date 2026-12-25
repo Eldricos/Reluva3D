@@ -27,30 +27,35 @@ word 0 is unused; the cells follow, row by row from the top left.
 ### Part 1's things
 
 From the routine that draws a cell, at `0986:1f1f` in `paga1.002`. A tile's
-number is its place in the [room tiles](tiles.md).
+number is its place in the [room tiles](tiles.md). What each does in full is
+on the pages on [Al](../systems/al.md) and the
+[creatures](../systems/creatures.md).
 
-| Number | Tile | What it shows |
-|---|---|---|
-| 0, 45 | 27 | Nothing; a room has a 45 over Al's start, or none |
-| 1 to 4, 5 to 8 | 37 to 40, twice | Four kinds of wall |
-| 9 | 18 | A key |
-| 10 | 30 | A gem |
-| 11 | 28 | A boulder |
-| 12 | 4 | A puff of dust |
-| 13 to 18, 19 to 24 | 65 to 70, 71 to 76 | Pipes on a wall, and in the open |
-| 25 to 28 | 77, 79, 81, 82 | The ends of pipes |
-| 29 to 37 | 47 to 63, odd ones, in no plain order | Water |
-| 38 to 41 | 41 | A spider |
-| 42 | 91 | The way out; 100, with the same tile, in one saved game |
-| 43 | 92 | Spikes |
-| 44 | 10 | A snake |
-| 46 | 26 | Rubble |
-| 47 | 25 | Where Al starts |
-| 48 | 90 | A small red corner |
-| 49 | 27 | Three upright lines, 4, 8 and 12 pixels across |
-| 71 to 82 | 27 | Nothing: twelve hidden things |
-
-No room has 12, 48 or 49.
+| Number | Tile | What it is | What it does |
+|---|---|---|---|
+| 0 | 27 | Floor | Nothing |
+| 1 to 4 | 37 to 40 | Four kinds of wall | Stops everything |
+| 5, 6 | 37, 38 | The first two again | Breaks when Al goes for it, and leaves a gem |
+| 7, 8 | 39, 40 | The other two again | Breaks when Al goes for it |
+| 9 | 18 | A key | Taken; the last one opens the way out |
+| 10 | 30 | A gem | Taken, for points |
+| 11 | 28 | A boulder | Al pushes it |
+| 12 | 4 | A puff of dust | In no room, and put in none |
+| 13 to 18 | 65 to 70 | Pipes on a wall | Stop everything |
+| 19, 20 | 71, 72 | Straight pipes in the open | Stop everything, until a spider trapped beside one turns it into a gem |
+| 21 to 24 | 73 to 76 | Bent pipes in the open | Stop everything |
+| 25 to 28 | 77, 79, 81, 82 | The ends of pipes | Stop everything |
+| 29 to 37 | 47 to 63, odd ones, in no plain order | Water | Stops everything but a boulder, which fills it |
+| 38 to 41 | 41 | A spider | Follows walls, each number starting another way; kills Al beside it |
+| 42 | 91 | The way out, shut | Stops everything until the last key is taken; it's 100 then, with the same tile |
+| 43 | 92 | Spikes | A spear rises when Al is above |
+| 44 | 10 | A snake | Turns Al to stone if it sees him in its row |
+| 45 | 27 | A wall that isn't drawn; a room has one over Al's start, or none | Stops everything |
+| 46 | 26 | Rubble | Stops everything but Al, who treads it away |
+| 47 | 25 | Where Al starts | |
+| 48 | 90 | The wig | Taken. In no room: it's put there in play |
+| 49 | 27 | A spear's shaft: three upright lines, 4, 8 and 12 pixels across | Stops everything. In no room: spears leave it |
+| 71 to 82 | 27 | Pads, not drawn, in pairs | Al on one is moved to the other |
 
 ### Part 2's things
 
@@ -95,8 +100,8 @@ From `0bc7:2437` in `paga3.002`.
 
 No room has 55.
 
-What a thing shows is told by its picture; what it does is for the pages of
-the game's rules, once those are read.
+What Part 2's and 3's things are is told by their pictures; what they do
+hasn't been read yet.
 
 ## Behaviour
 
@@ -104,12 +109,14 @@ the game's rules, once those are read.
   one was taken away in the opposite order *(from the code)*.
 - **Moving scenery** (Part 1's 25, 26 and 29 to 37, Part 2's 17 to 25, Part
   3's 20 to 28) shows its tile and the one after it by turns.
-- **Part 1's hidden things** are noted as the room starts and then taken
-  out of it: a number a room has is there twice, as a pair. Room 8 has
-  all twelve, and rooms 9, 14 and 18 have 71. *(from the code)*
-- **Part 1's room 17 is dark:** each cell is drawn as if it held nothing.
+- **Part 1's pads** are noted as the room starts and then taken out of it:
+  a number a room has is there twice, as a pair. Room 8 has all twelve, and
+  rooms 9, 14 and 18 have 71.
+- **Part 1's room 17 is dark:** each cell is drawn as if it held nothing,
+  until [its light is let in](../systems/room-events.md#room-17-the-dark).
 - **When a room starts,** the game's own numbers for what moves (Al, the
-  creatures) leave the cell they start in.
+  creatures) leave the cell they start in. In Part 1's play, Al's cell holds 47
+  or 67, and every spider's 40.
 
 ## In Reluva
 
@@ -137,8 +144,7 @@ the numbers over it.
 
 ## Open questions
 
-- What sets walls that look the same apart (Part 1's 1 to 4 and 5 to 8,
-  Part 2's 1 to 16).
+- What sets Part 2's walls that look the same apart (1 to 16).
 - In Part 2's room 3, two levers leaned the other way from the file's when
   the room started, and a burner was lit.
 - What Part 3's rooms 0 and 25 to 29 are for.

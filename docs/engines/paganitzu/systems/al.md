@@ -1,0 +1,107 @@
+# Paganitzu: Al, and what he walks into
+
+> **Status:** partial · **Code:** none yet · **Checked against:** the original running · **Confidence:** confirmed unless marked
+
+## Overview
+
+Al goes a cell at a time, up, down, left or right. What's in the cell he
+goes for decides what happens. Addresses are in Part 1's `paga1.002`, 1.01;
+the numbers of things are those of the
+[rooms](../formats/rooms.md#part-1s-things).
+
+## How it works
+
+### Which way
+
+At `0000:298b`, once in each half of [a pass](game-loop.md#a-pass-and-its-two-halves)
+that doesn't find him half way. If several arrows are held, the first of Up,
+Down, Right, Left counts; on the joystick, the first of left, right, up,
+down *(from the code)*. Left and right also turn the way he looks, which
+stays as he goes up or down.
+
+A step can't be taken back: once begun, its second half follows whatever is
+held.
+
+### What's in the way
+
+At `0000:3584`, for the cell he goes for:
+
+| It holds | What happens |
+|---|---|
+| 0, 46 | He goes there. Rubble is trodden away, and stops only spiders, boulders, spears and a snake's sight |
+| 1 to 4, 13 to 37, 45 | Nothing: walls, pipes, water, and 45, a wall that isn't drawn |
+| 5, 6 | The wall breaks and leaves a gem. He stays |
+| 7, 8 | The wall breaks and leaves nothing. He stays |
+| 9 | The key is his, for 10 points. The last one [opens the way out](#keys-and-the-way-out) |
+| 10 | The gem is his, for 50 points |
+| 11 | The boulder is [pushed](#boulders), if it can be |
+| 42 | The way out is shut: a message says how many keys are left, until a key or 16 seconds |
+| 48 | The [wig](#the-wig) is his, for 500 points |
+| 100 | He [leaves the room](game-loop.md#leaving) |
+| Anything else | Nothing: spiders, spikes, spears and snakes stop him |
+
+Nothing looks at the ends of the rows: a step right from column 16 leads
+to column 1 of the next row. No room lets him do it, as walls are in the
+way.
+
+### Boulders
+
+At `0000:44d1`. A boulder moves one cell, and Al with it, if the cell behind
+it, two on from Al, is from 2 to 191 and holds:
+
+- **0:** the boulder goes there.
+- **Water** (29 to 37), from cell 17 to 175, so not in the top or bottom
+  row: the boulder is gone, and the water becomes floor (0). In the first
+  and last columns it stays water, and the boulder is gone all the same.
+
+Two boulders in a row don't move, nor does one against a gem, a key or
+rubble. If a creature is noted in that cell though it holds 0, Al steps on
+the spot and the boulder stays *(from the code)*.
+
+### Keys and the way out
+
+At `0000:669c`. Each room counts its keys as it starts. As the last is
+taken, the way out's cell turns from 42 to 100, and it opens. In room 1 an
+arrow then flashes by it, if the cell above it is empty *(from the code)*.
+
+### Pads
+
+Numbers 71 to 82 are pads that aren't drawn, in pairs. In rooms 8 (twelve
+pairs), 9, 14 and 18 (one each), Al on one of a pair, as a pass ends, is
+moved to the other at once, in a puff of dust. It doesn't work again until
+he has tried to move.
+
+A pair's first pad is the one table 21 of the rooms file comes to first.
+What a pad's cell holds doesn't matter, so a boulder may lie on one *(from
+the code)*.
+
+### The wig
+
+In room 14 an inscription curses Al with baldness, and his red hair is a wig
+from then on.
+
+- **It flies off** as he goes on from the inscription, to cell 28, and lies
+  there (48). Al is bald until he takes it.
+- **It falls off again,** once taken: with each step to the right, if the
+  cell behind him is empty, 1 time in 75 *(from the code)*. It stays in the
+  cell behind.
+- **A room started again** has it where it lay.
+- **As he leaves a room** he has it on again, wherever it was.
+
+## In Reluva
+
+Not done yet: phase 4 of [the plan](../PLAN.md#phases).
+
+## Sources and checks
+
+- **Where the facts come from:** `paga1.002` at the addresses above.
+- **How it was checked:** made-up rooms, with each number of the table in
+  Al's way, were played with the same keys in the original and in a model of
+  these rules, and the saved games compared
+  ([Part 1's TESTING.md](../games/paganitzu1/TESTING.md#the-rules-against-the-original)).
+  Walking off the top of a made-up room stops the original with an error.
+
+## Open questions
+
+- Parts 2 and 3: this page is Part 1's. They come in phases 6 and 7 of
+  [the plan](../PLAN.md#phases).

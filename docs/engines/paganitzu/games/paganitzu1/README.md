@@ -18,7 +18,8 @@ hasn't been seen.
 
 ## Where it stands
 
-Recognised, and its files checked. It can't be played yet:
+Recognised, and its files checked. How it plays is known
+([systems/](../../systems/)), but it can't be played yet:
 [PLAN.md](../../PLAN.md) says what comes next.
 
 ## Using it

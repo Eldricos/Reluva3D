@@ -17,7 +17,9 @@ game anew rather than run its programs. Engine id `paganitzu`, in
 
 The launcher recognises each part and checks its files, and all of them can
 be read: the data viewer shows the rooms, the pictures, the messages and
-the sounds. No part can be played yet: starting one says so. What comes next is in [PLAN.md](PLAN.md).
+the sounds. How Part 1 plays has been read from its program and checked
+against it running. No part can be played yet: starting one says so. What
+comes next is in [PLAN.md](PLAN.md).
 
 ### In the launcher
 
@@ -56,7 +58,14 @@ Each part's page says which folder to add:
 | [formats/font.md](formats/font.md) | The letters, drawn by BASIC's `DRAW` |
 | [formats/saves.md](formats/saves.md) | Saved games and high scores |
 | [formats/bsave.md](formats/bsave.md) | The files BASIC saved from memory, which several of these are |
+| [systems/game-loop.md](systems/game-loop.md) | A room from its start to its end, and the order in which things move |
+| [systems/al.md](systems/al.md) | Al, and what each thing he walks into does |
+| [systems/creatures.md](systems/creatures.md) | Spiders, snakes and spikes |
+| [systems/room-events.md](systems/room-events.md) | Hints, inscriptions and what single rooms do |
+| [systems/score-and-lives.md](systems/score-and-lives.md) | Points, lives and the bonus |
+| [systems/menu.md](systems/menu.md) | Keys, the menu and its codes |
 | [systems/sounds.md](systems/sounds.md) | The sounds |
+| [research/](research/README.md) | Working notes: an address map of Part 1's game |
 | [games/](games/) | A folder per part, for what is that part's own |
 
 The parts are revisions of one program, with the same kinds of file, so a
@@ -84,3 +93,7 @@ page on what they share goes in this folder.
 
 - **Part:** one of the three games. The game also calls them episodes.
 - **Room:** a level, one screen of 16 x 12 cells.
+- **Cell:** a place in a room, counted from 1 at the top left, 16 to a row.
+- **Pass, half:** the steps the game runs in: a pass is two halves, a half
+  2 ticks of the PC's clock.
+- **Al:** Alabama Smith, whom the player moves.

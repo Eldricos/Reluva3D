@@ -1,0 +1,13 @@
+# Paganitzu: research notes
+
+Working notes, kept in the form they were written in: they don't follow the
+page templates. What the engine relies on is on its pages in
+[formats/](../formats/) and [systems/](../systems/), each with its source.
+
+Addresses are `segment:offset` in the unpacked program, before DOS moves it,
+and data's are offsets in the program's data segment. Names are Reluva's own,
+as the programs hold none.
+
+| File | Contents |
+|---|---|
+| [part1-game-program.md](part1-game-program.md) | An address map of Part 1's game, `paga1.002` 1.01: its modules, routines and variables, and the BASIC runtime's calls |

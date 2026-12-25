@@ -17,10 +17,9 @@ high scores and saved games, and every item of the
 ### What the files show
 
 Each fact is on its own page, with its source, once its phase is done: the
-files' are in [formats/](formats/), and the sounds in
-[systems/sounds.md](systems/sounds.md). What's left here is from a first
-look, with prototypes that aren't in the repository. Confidence: confirmed
-unless marked.
+files' are in [formats/](formats/), and how Part 1 plays in
+[systems/](systems/). What's left here is from a first look, with prototypes
+that aren't in the repository. Confidence: confirmed unless marked.
 
 - **Each part is a chain of DOS programs.** `PAGA1.EXE` (Turbo C, 17 KB
   unpacked) asks for the graphics, the controller and sound, and starts
@@ -38,12 +37,6 @@ unless marked.
   instructions in Part 2's game, addresses and numbers aside, 35% (its
   first module) and 55% (its second) are in Part 1's too; from Part 3 to
   Part 2 it's 40% and 74%.
-- **The game keeps time by the PC's clock,** 18.2 ticks a second, not by
-  the processor's speed. In DOSBox at 3,000, 8,000 and 20,000 cycles the
-  bonus in room 1 read 497, 484 and 472 at the same three moments: about
-  one point every 12 ticks *(inferred)*.
-- **Some of it is random:** the gems that sparkle differ from run to run.
-  Which creatures are too isn't known yet.
 - **Two releases of Part 1 are at hand.** The folder has 1.01; Part 2's
   `pagsw102.shr`, the shareware's own disk image, has 1.02 whole. They
   differ in the programs, in 16 cells of room 5 (its pipes) and in one
@@ -56,7 +49,8 @@ unless marked.
 | 8-bit drawing, palettes, the mixer, streams, input actions | In `src/graphics/`, `src/audio/` and `src/common/` |
 | PCX pictures | [Read](../../common/graphics/pcx.md), EGA's and CGA's among them |
 | PC speaker sound | [Made](../../common/audio/pc-speaker.md), with BASIC's timing |
-| The game's own files | [Read](formats/), all but some of a saved game's variables |
+| The game's own files | [Read](formats/), all but some of the variables in Parts 2 and 3's saved games |
+| The rules | [Known](systems/) for Part 1, not yet written in the engine |
 
 ## Phases
 
@@ -73,12 +67,13 @@ Each phase ends with something that runs, is tested and is committed.
    pages in the data viewer. PCX and the PC speaker went in as `common/`
    work of their own. *Gate:* every file of the three parts reads, and
    each room drawn matches the original's screen.
-3. **Part 1's program, read** (next): the BASIC runtime's calls named, the game's
-   variables and subroutines mapped, and a table of the room codes with
-   what each does. The notes go in `research/`, the results on the
-   `systems/` pages. *Gate:* every room code that Part 1 uses is explained.
-4. **Part 1 played:** moving and pushing, keys and doors, gems, creatures
-   and their shots, water and pipes, deaths, the bonus, messages and hints,
+3. **Part 1's program, read** (done): the BASIC runtime's calls named, the
+   game's variables and subroutines mapped, and a table of the room codes with
+   what each does. The notes are in [research/](research/README.md), the
+   results on the [systems/](systems/) pages. *Gate:* every room code that
+   Part 1 uses is explained.
+4. **Part 1 played** (next): moving and pushing, keys and doors, gems,
+   creatures and their shots, water and pipes, deaths, the bonus, messages and hints,
    the F1 menu, room codes, saving and loading. *Gate:* the same keys,
    played in Reluva and in the original, give the same saved game (see
    [Checking against the original](#checking-against-the-original)).
@@ -98,8 +93,8 @@ Each phase ends with something that runs, is tested and is committed.
   for looking; none of its code is read or used.
 - **Saved games are the strongest check.** They hold the game's own
   variables, so a save made by the same keys in both can be compared field
-  by field. Random parts need the original's generator and seed matched
-  first, or are left out of the comparison.
+  by field. The wig's falling off is the only random thing that a save shows,
+  and is left out.
 - **Screenshots** check the drawing, and recordings the sounds.
 
 ### The launcher checklist, in short
@@ -113,15 +108,16 @@ Each phase ends with something that runs, is tested and is committed.
 | Remapping controls | Every key and the joystick. The game has no controls menu |
 | Continue Game | From its five saved games |
 | Options | Graphics (EGA, CGA) and sound, in place of `PAGA1.EXE`'s questions |
-| Pause, frame rate | To be decided in phase 4: the clock's ticks should make both safe *(inferred)* |
+| Pause, frame rate | To be decided in phase 4: all but the water goes by the clock's ticks, which should make both safe *(inferred)* |
 
 ### Risks
 
-- **Creatures' order and randomness.** The puzzles rest on which thing
-  moves first. This has to be read from the code, not guessed by eye.
-- **BASIC's arithmetic.** The code uses floating point in places, and
-  `maths::` and `random::` may round or draw differently. BASIC's own
-  random numbers have a published formula, to be written in the engine.
+- **Creatures' order in Parts 2 and 3.** The puzzles rest on which thing
+  moves first. Part 1's is known, and nothing in it moves at random; the
+  others' have to be read from their code, not guessed by eye.
+- **Keys against the clock.** A key counts only as a half step starts, so the
+  same keys give the same game only if they fall in the same halves. Comparing
+  with the original means trying the few ways they can have fallen.
 - **CGA's palettes** may change by scene: only the rooms' has been seen.
 - **PCX** is on the `engine/stacademy-start` branch too, whose reader this
   one adds to. Whichever is merged second has to take the first's.
@@ -155,4 +151,5 @@ remake. None has been read, and none is to be.
 | December 2026 | No import | Floppy games: the folder is the game |
 | December 2026 | Saves in the original's format | A player's old saves then load, and comparing them is the best check there is |
 | December 2026 | Part 1 whole before Part 2 | The parts share a design, so Part 1 settles most of it, and it can be played early |
+| December 2026 | Leave out the original's hang, when spikes catch Al under something solid | The game never looks at its keys again; he should die as from any other spikes |
 | December 2026 | EGA first, CGA later | The rules are the same; only the pictures differ |

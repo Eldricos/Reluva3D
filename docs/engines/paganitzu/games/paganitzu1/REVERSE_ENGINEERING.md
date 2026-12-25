@@ -38,6 +38,21 @@ extended. The facts themselves are on their pages, each with its source.
   A script then compared the screenshots with `reluva-tool`'s pictures,
   cell by cell.
 
+- **The game's rules** were read from `paga1.002`, compiled BASIC. Its
+  runtime's calls were named first, by what they do and the values they're
+  given; a script then turned the code into statements a person can follow,
+  with the variables named as their use became clear. The spiders' part was
+  read again from its instructions, as the puzzles rest on it. The map of
+  addresses is in [research/](../../research/README.md).
+- **The rules were checked** by writing them again as a small model, in a
+  script, and playing the same in both: the original's saved game after a
+  few seconds has to be one the model passes through, word for word.
+  [TESTING.md](TESTING.md#the-rules-against-the-original) has what was
+  tried. The one difference in a rule was found this way, in the codes: the
+  program's numbers are 100 more than what's typed.
+- **1.02's game** was compared with 1.01's byte by byte, leaving out the
+  addresses that DOS or the linker sets.
+
 ## The tools
 
 `reluva-tool help paganitzu` lists the engine's commands
@@ -54,7 +69,9 @@ extended. The facts themselves are on their pages, each with its source.
 
 ## Working files not included
 
-- **The unpacked programs and their disassembly,** made from the player's
-  own copy.
+- **The unpacked programs, their disassembly and their statements,** made
+  from the player's own copy.
+- **The scripts** that make them, the model of the rules, and the made-up
+  saved games, which start from a player's own.
 - **1.02's files,** unpacked from `pagsw102.shr` as described under
   [Methods](#methods).

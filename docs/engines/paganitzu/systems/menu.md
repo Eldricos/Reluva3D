@@ -1,0 +1,83 @@
+# Paganitzu: keys, menu and codes
+
+> **Status:** partial · **Code:** none yet · **Checked against:** the original running · **Confidence:** confirmed unless marked
+
+## Overview
+
+While a room is played, a few keys do more than move Al: a menu, a pause and
+giving up a life. The menu also takes three-digit codes. Addresses are in
+Part 1's `paga1.002`, 1.01.
+
+## How it works
+
+### Keys
+
+The game takes over the keyboard's interrupt and keeps a flag for each key
+it knows, set while the key is down (`0fb9:0004`). It looks at them once in
+each half of [a pass](game-loop.md#a-pass-and-its-two-halves).
+
+| Key | What it does |
+|---|---|
+| Arrows | Move Al |
+| F1, Esc | The menu |
+| P | Pause, until Enter, Space or Esc *(from the code)* |
+| F6 | Gives up a life and starts the room again |
+| Enter, Space | The same, once Al is dead |
+| Ctrl, Alt and Del together | Leaves the game *(from the code)* |
+
+The joystick's button does as F1, or as Enter once Al is dead *(from the
+code)*. A message goes away at Enter, Space or Esc, or by itself after its
+time.
+
+### The menu
+
+At `0986:00c9`. The game stands still behind it.
+
+| Item | What it does |
+|---|---|
+| Save, restore | One of five [saved games](../formats/saves.md) |
+| Help | The keys, message 30 |
+| Sound | Asks whether to have sound |
+| Restart | Asks, then starts a new game in room 1 |
+| Quit | Asks, then goes to the title |
+| Return | Goes on, as Esc does |
+
+The questions have two answers, changed with Up, Down or Tab. When Al is
+dead, the menu opens on *restore*.
+
+A saved game keeps the room as it is, half steps and all, but not the codes
+in use, the sound or the joystick.
+
+### Codes
+
+Ctrl, A and L held together in the menu, unless Al is dead, ask for a
+three-digit code, typed on the row of digits. The menu adds 100 to it, and the
+game compares the sum (`0000:6b23`), so the numbers in the program are 100
+higher than what's typed:
+
+| Typed | What it does |
+|---|---|
+| 701 to 720 | Starts room 1 to 20. The score and lives stay |
+| 325 | 99 lives |
+| 642, 643 | Al can't be killed by creatures; he can again |
+| 822, 723 | [Points](score-and-lives.md#points) are doubled; no longer |
+| 589 | The ending |
+
+Codes last until a new game. Any other number does nothing. The wall of room
+16 kills in spite of 642 *(from the code)*.
+
+## In Reluva
+
+Not done yet: phase 4 of [the plan](../PLAN.md#phases).
+
+## Sources and checks
+
+- **Where the facts come from:** `paga1.002` at the addresses above.
+- **How it was checked:** in the original, the menu was used to load and
+  save about 70 made-up games; codes 712, 325, 822, 642 and 589 were typed.
+  643 and 723 were only read in the code *(from the code)*.
+
+## Open questions
+
+- Parts 2 and 3: this page is Part 1's. They come in phases 6 and 7 of
+  [the plan](../PLAN.md#phases).
