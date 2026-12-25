@@ -74,7 +74,7 @@ void testMissing(const std::filesystem::path &tmp) {
 // What the program needs of the registry to start: its folders, a renderer
 // and the size to draw at.
 void testRegistry(const std::filesystem::path &tmp) {
-    GameProcess process(tmp, {}, {1024, 768});
+    GameProcess process(tmp, {}, {{1024, 768}});
     const std::string root =
         "HKEY_LOCAL_MACHINE\\SOFTWARE\\LucasArts Entertainment Company LLC\\Star Wars Starfighter\\1.0";
     const auto text = [&](const std::string &key, const std::string &name) {

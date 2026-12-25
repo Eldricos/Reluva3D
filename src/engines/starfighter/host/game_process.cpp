@@ -28,9 +28,10 @@ constexpr uint32_t kProgramSize = 0x160000;
 
 } // namespace
 
-GameProcess::GameProcess(std::filesystem::path installDir, std::filesystem::path saveDir, DisplaySize display,
+GameProcess::GameProcess(std::filesystem::path installDir, std::filesystem::path saveDir, const Picture &picture,
                          const ProgKeys &keys)
-    : _dir(std::move(installDir)) {
+    : _dir(std::move(installDir)), _picture(picture) {
+    const DisplaySize display = picture.drawn();
     _cpu = std::make_unique<x86::Cpu>(kMemory);
     _process = std::make_unique<x86::Win32Process>(*_cpu, kProgram, true, true);
     x86::Win32Process &p = *_process;
@@ -52,6 +53,7 @@ GameProcess::GameProcess(std::filesystem::path installDir, std::filesystem::path
     p.addDrive({'C', _dir, std::move(saveDir), kFixedDrive, "", 0x12345678});
     _media = std::make_unique<x86::MediaLibraries>(p, x86::MediaLibraries::Machine{});
     _media->directX().provideDirect3D8();
+    _picture.offer(_media->directX());
     _media->directInput().provideVersion8();
     x86::addMsvcrt(p, true);
     p.provideXpCalls();
@@ -79,6 +81,7 @@ Error GameProcess::loadFile(const std::string &name) {
     const x86::Win32Process::Module *loaded = nullptr;
     if (Error e = _process->load(name, file, loaded))
         return Error::fail(name + ": " + e.message);
+    _picture.adapt(*_process, name, loaded->base);
     if (fs::toLower(name) == kControlsLibrary)
         _maps.watch(*_process, loaded->base);
     if (program)

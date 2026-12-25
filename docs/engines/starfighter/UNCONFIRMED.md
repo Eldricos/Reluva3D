@@ -9,12 +9,12 @@ Reluva runs the game, but nobody has played it to the end of a mission.
   by the Windows version. The trial gave the emulator's version, Windows
   XP's. A trace on Windows 98 would show the other names.
 
-## Seen running, not traced in the code
+- **The same game at each frame rate:** the world moves on by the time each
+  frame took ([graphics.md](systems/graphics.md#time)), but whether every
+  part of it, such as its computer pilots, uses that time wasn't traced. A
+  mission played at 30 and at 60 frames a second would show it.
 
-- **The frame rate:** 38 to 54 frames a second in mission 1, so the game
-  doesn't hold flight to 30, as it does the menus
-  ([running.md](systems/running.md#drawing)). Whether it plays the
-  same at each rate isn't known; its use of the clock would settle it.
+## Seen running, not traced in the code
 
 - **The keyboard steers with a controller connected** in Reluva, where the
   readme says it doesn't ([controls.md](systems/controls.md)). A run on

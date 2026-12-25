@@ -81,7 +81,8 @@ std::optional<std::vector<KeyPress>> parseKeys(const std::string &text) {
     return out;
 }
 
-bool writePicture(const x86::DirectX::Frame &frame, const std::filesystem::path &to) {
+bool writePicture(x86::DirectX::Frame frame, const starfighter::Picture &of, const std::filesystem::path &to) {
+    of.average(frame.pixels, frame.width, frame.height);
     image::Image picture;
     picture.w = frame.width;
     picture.h = frame.height;
@@ -102,7 +103,7 @@ int cmdHost(int argc, char **argv) {
     const char *const usage =
         "usage: reluva-tool starfighter host <game folder> [-seconds N] [-size <width>x<height>] "
         "[-keys \"<seconds>:<key>[:<seconds held>],...\"] [-shots folder] [-every seconds] [-wav file] "
-        "[-write folder] [-gpu] [-pad] [-files] [-registry]\n"
+        "[-write folder] [-gpu] [-smooth] [-pad] [-files] [-registry]\n"
         "a key is a letter, a digit, esc, enter, space, up, down, left or right; with -pad, a controller connected, "
         "also pada, padb, padstart, or padup, paddown, padleft, padright for its left stick\n";
     if (argc < 3) {
@@ -113,7 +114,7 @@ int cmdHost(int argc, char **argv) {
     std::setvbuf(stdout, nullptr, _IOLBF, 1 << 16);
     double seconds = 30;
     double every = 2;
-    starfighter::DisplaySize display;
+    starfighter::Picture picture;
     std::vector<KeyPress> keys;
     std::filesystem::path shots;
     std::string wav;
@@ -131,6 +132,8 @@ int cmdHost(int argc, char **argv) {
             connectPad = true;
         } else if (option == "-gpu") {
             gpu = true;
+        } else if (option == "-smooth") {
+            picture.samples = 2;
         } else if (option == "-registry") {
             listRegistry = true;
         } else if (option == "-seconds" && more) {
@@ -144,7 +147,7 @@ int cmdHost(int argc, char **argv) {
         } else if (option == "-write" && more) {
             writable = argv[++i];
         } else if (option == "-size" && more &&
-                   std::sscanf(argv[i + 1], "%dx%d", &display.width, &display.height) == 2) {
+                   std::sscanf(argv[i + 1], "%dx%d", &picture.shown.width, &picture.shown.height) == 2) {
             ++i;
         } else if (option == "-keys" && more && parseKeys(argv[i + 1])) {
             keys = *parseKeys(argv[++i]);
@@ -158,7 +161,7 @@ int cmdHost(int argc, char **argv) {
         std::filesystem::create_directories(shots, ec);
     }
 
-    GameProcess game(argv[2], writable, display);
+    GameProcess game(argv[2], writable, picture);
     x86::Win32Process &process = game.process();
     process.output = [](const std::string &text) { std::printf("[program] %s\n", text.c_str()); };
     process.messageBox = [](const std::string &caption, const std::string &text) {
@@ -206,7 +209,7 @@ int cmdHost(int argc, char **argv) {
         nextShot = now + every;
         char name[32];
         std::snprintf(name, sizeof name, "%06.1f.tga", now);
-        if (!writePicture(frame, shots / name))
+        if (!writePicture(frame, picture, shots / name))
             std::fprintf(stderr, "Cannot write %s\n", name);
     };
     audio::Mixer mixer(kSoundRate);

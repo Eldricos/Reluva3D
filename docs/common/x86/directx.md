@@ -521,6 +521,16 @@ use.
 - **Attenuation before Direct3D 7:** with d the share of the range left (1
   at the light, 0 at the range), att0 + att1·d + att2·d², at most 1.
 
+### A 4:3 picture on a wide target
+
+An engine that widens a game's world leaves its 2D in a 4:3 viewport in the
+middle. With `DirectX::fillSides`, while the viewport is in the target's
+middle, as tall and narrower: a clear reaches across the target, and so does
+a 2D draw (every `w` 1) as wide as the viewport, if it has no texture or one
+of a single pixel. With a larger texture, and no blending, it has black
+beside it. `starfighter` uses it
+([graphics.md](../../engines/starfighter/systems/graphics.md)).
+
 ### Into 8 bits
 
 Direct3D draws into a palettized surface with the entries the program

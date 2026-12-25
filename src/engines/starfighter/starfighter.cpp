@@ -21,20 +21,9 @@ namespace reluva::starfighter {
 
 namespace {
 
-// Reluva's settings for the game (MetaEngine::engineOptions).
-constexpr const char *kResolution = "resolution";
+// Reluva's settings for the game (MetaEngine::engineOptions), besides the picture's (Picture::options).
 constexpr const char *kDrawing = "drawing";
 constexpr const char *kJoystick = "joystick";
-
-DisplaySize displaySize(const std::map<std::string, std::string> &settings) {
-    const auto it = settings.find(kResolution);
-    DisplaySize chosen;
-    if (it != settings.end() && it->second == "800x600")
-        chosen = {800, 600};
-    else if (it != settings.end() && it->second == "1024x768")
-        chosen = {1024, 768};
-    return chosen;
-}
 
 /**
  * The game running: its program played (Player), its frames shown, the
@@ -63,8 +52,8 @@ public:
 
 private:
     Error play(audio::Mixer *mixer) {
-        const DisplaySize display = displaySize(_target.settings);
-        Player player(_target.path, _target.savePath, display, mixer);
+        const Picture picture = Picture::chosen(_target.settings);
+        Player player(_target.path, _target.savePath, picture, mixer);
         const auto drawing = _target.settings.find(kDrawing);
         player.setGpu(drawing == _target.settings.end() || drawing->second != "processor");
         const auto joystick = _target.settings.find(kJoystick);
@@ -89,7 +78,7 @@ private:
             }
         } windowPolicy{_sys, player};
         _sys.setPauseHandshake([&player](bool suspend) { return player.pause(suspend); });
-        resize(display.width, display.height);
+        resize(picture.shown.width, picture.shown.height);
         _sys.setWindowTitle("Reluva - " + _target.description);
         _sys.updateScreen(_screen); // black while it loads
         bool mouseHeld = false;
@@ -204,8 +193,7 @@ public:
         caps.nativeControls = NativeControls::kLauncherOnly;
         caps.joystickEventMode = JoystickEventMode::kRaw;
         caps.resumeRestriction = "The game loads its own saved games, from its menu.";
-        caps.fpsRestriction = "Whether the game plays the same at every frame rate isn't known yet; it's shown at 60 "
-                              "a second at most.";
+        caps.fpsRestriction = "The game goes as fast as it can be drawn, and is shown at 60 frames a second at most.";
         return caps;
     }
 
@@ -214,11 +202,7 @@ public:
     }
 
     std::vector<GameOption> engineOptions() const override {
-        GameOption resolution;
-        resolution.key = kResolution;
-        resolution.label = "Resolution";
-        resolution.tooltip = "The size the game draws at. Larger ones need a graphics card, or a fast processor.";
-        resolution.choices = {{"640x480", "640x480"}, {"800x600", "800x600"}, {"1024x768", "1024x768"}};
+        std::vector<GameOption> options = Picture::options();
         GameOption drawing;
         drawing.key = kDrawing;
         drawing.label = "3D Drawn By";
@@ -231,7 +215,9 @@ public:
         joystick.tooltip = "Whether the game has the controller, whose sticks steer it only if it's connected as the "
                            "game starts.";
         joystick.choices = {{"on", "Given to the Game"}, {"off", "Left Out"}};
-        return {resolution, drawing, joystick};
+        options.push_back(drawing);
+        options.push_back(joystick);
+        return options;
     }
 
     std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {

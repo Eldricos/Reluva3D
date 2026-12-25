@@ -40,7 +40,8 @@ public:
      * @param saveDir Where what the game writes goes: its saves, and its registry values.
      * @param mixer Where its sound goes; null for none. It must outlive the player.
      */
-    Player(std::filesystem::path installDir, std::filesystem::path saveDir, DisplaySize display, audio::Mixer *mixer);
+    Player(std::filesystem::path installDir, std::filesystem::path saveDir, const Picture &picture,
+           audio::Mixer *mixer);
     /** Stops the game and waits for its thread. */
     ~Player();
 
@@ -92,7 +93,7 @@ private:
 
     std::filesystem::path _dir;
     std::filesystem::path _saveDir;
-    DisplaySize _display;
+    Picture _picture;
     audio::Mixer *_mixer;
     bool _gpu = false;
     std::map<std::string, std::string> _settings;

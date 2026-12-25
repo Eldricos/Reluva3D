@@ -12,6 +12,7 @@
 #include "emulation/x86/win32.h"
 #include "engines/starfighter/host/control_maps.h"
 #include "engines/starfighter/host/controls.h"
+#include "engines/starfighter/host/picture.h"
 #include "engines/starfighter/host/registry.h"
 
 #include <cstdint>
@@ -36,9 +37,10 @@ public:
      * @param installDir The folder with Game in it.
      * @param saveDir Where what the game writes goes, and is read back from
      * first; its registry values too, in registry.txt.
+     * @param picture How large it draws; the frames of missions are to be average()d.
      * @param keys What the player flies with.
      */
-    GameProcess(std::filesystem::path installDir, std::filesystem::path saveDir, DisplaySize display,
+    GameProcess(std::filesystem::path installDir, std::filesystem::path saveDir, const Picture &picture,
                 const ProgKeys &keys = installedKeys());
 
     /** Loads the program, and first the libraries it's linked to. */
@@ -72,6 +74,7 @@ private:
     std::vector<const x86::Win32Process::Module *> _libraries; // each after those it needs
     const x86::Win32Process::Module *_exe = nullptr;
     ControlMaps _maps;
+    Picture _picture;
 };
 
 } // namespace reluva::starfighter

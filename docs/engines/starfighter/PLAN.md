@@ -50,7 +50,7 @@ emulator, the retail program:
 | Saves | A game named and saved, then found and loaded by a second run |
 | Mission 1 | The briefing, the opening scene and flight with its instruments at about 30 frames a second; the ship, left alone, crashed, and the game showed Mission Failed and offered Retry |
 | Sound | The menus, the opening scene and flight gave a signal; nobody has listened to it |
-| 1024 by 768 | The menus at 23 to 29 frames a second; the same mission's opening scene and flight, right to the eye, at 15 to 18 |
+| 1024 by 768 | The menus, which stay at 640 by 480, at 23 to 29 frames a second; the same mission's opening scene and flight, right to the eye, at 15 to 18 |
 
 At 640 by 480 flight took about 18 million instructions a second and the
 menus about 90 million, small loads for an emulator that ran 300 million in
@@ -128,11 +128,14 @@ What it needed, most of it shared code of use to other games:
    verified; and the game-files test's runs of the program.
    *Done when* each item is done or explained. They are, in
    [README.md](README.md#in-the-launcher).
-7. **Enhanced graphics:** larger pictures, smoothing, then widescreen, with
+7. **Enhanced graphics** (done, December 2026;
+   [graphics.md](systems/graphics.md)): larger pictures, smoothing, then widescreen, with
    the instruments and the Flash menus kept in shape. Whether the game's
    timing allows more than 30 frames a second is looked at here, not
-   promised.
-   *Done when* each option has been flown in three missions.
+   promised. It does: a mission goes as fast as it's drawn, and up to 60 are
+   shown.
+   *Done when* each option has been flown in three missions. Each has, for
+   some seconds without steering; playing with them is left to phase 8.
 8. **A full playthrough** by a person, the 14 missions and the bonus ones,
    against the original or a recording of it.
    *Done when* what differs is fixed or on

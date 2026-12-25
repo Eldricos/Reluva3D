@@ -11,6 +11,7 @@
 | `starfighter.unit.models` | Made-up meshes, materials, animations and models, each version; damaged ones refused; a model put together and moved |
 | `starfighter.unit.packfile` | Packfiles of both versions read, from the disk and memory, and damaged ones refused |
 | `starfighter.unit.pages` | A made-up game's files found by name; every page of the data viewer drawn, and given every key |
+| `starfighter.unit.picture` | The sizes for each setting; smoothing's averages; the world, the views, the menus and a movie made to fit, on made-up libraries |
 | `starfighter.unit.player` | Made-up programs run on the player's thread: ending, failing, paused, stopped; the registry kept between runs |
 | `starfighter.unit.texts` | Class files, missions, settings, catalogs and fonts, and damaged ones refused |
 | `starfighter.engine` | A made-up image imported, recognised and verified; starting it, and an empty folder, says why it can't run |
@@ -64,6 +65,14 @@ For phase 5, on a computer with a graphics card:
 reluva-tool starfighter host <game folder> -gpu -size 1024x768 -seconds 160 -write <folder> -keys "13:esc,17:esc,22:esc,26:enter,31:enter,36:enter,41:enter,43:a,46:enter,48:a,51:enter,53:a,56:enter,58:a,61:enter,63:a,66:enter,68:a,71:enter,73:a,76:enter,78:a,81:enter,83:a,86:enter,88:a,91:enter,93:a,96:enter,98:a,101:enter,106:enter,111:enter,116:enter,121:enter"
 ```
 
+For phase 7, on a computer with a graphics card:
+
+- [ ] Fly three missions with *Resolution* at 1440x1080, *Widescreen* at 16:9
+  and *Anti-aliasing* at *2x2*. Nothing appears or vanishes at the sides;
+  marks stay on their targets; the instruments are round.
+- [ ] A movie, a scene, the briefing, the pause menu and a mission's end fill
+  the screen or have black beside them.
+
 In `reluva-viewer`:
 
 - [ ] Go through every page with Tab; play a sound, a line of speech and a
@@ -93,3 +102,4 @@ A second run with the same `-write` folder finds the save.
 | December 2026 | English (US) 1.0 | Linux, no window or loudspeaker | Every file read, and pages of the data viewer drawn and looked at, by `reluva-tool starfighter read` and `page`; its own window opened on a made-up display, no keys pressed |
 | December 2026 | English (US) 1.0 | Linux, no window, Mesa's software Vulkan | The GPU's drawing at 1024 by 768 by `reluva-tool starfighter host -gpu`, in the menus and missions, looked at and compared with the processor's ([running.md](systems/running.md#sources-and-checks)) |
 | December 2026 | English (US) 1.0 | Linux, no window; and a made-up display; no loudspeaker | Controls changed and used, and pausing, by `reluva-tool starfighter play` and in Reluva's window ([controls.md](systems/controls.md#sources-and-checks)) |
+| December 2026 | English (US) 1.0 | Linux, no window or loudspeaker | Widescreen, a larger picture and smoothing in missions `r01`, `n08` and `r23`, by `reluva-tool starfighter host` ([graphics.md](systems/graphics.md#sources-and-checks)) |

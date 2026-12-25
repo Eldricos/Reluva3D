@@ -20,7 +20,6 @@ None yet.
 
 ## Not yet as the original
 
-- **The sizes it can draw at** are 640 by 480, 800 by 600 and 1024 by 768.
 - **Rolling, boosting and braking by a stick or trigger** are all or
   nothing. The original's set-up could give each an axis (`AxisRoll`,
   `AxisBoostBrake`); how the game numbers those isn't known.
@@ -29,5 +28,8 @@ None yet.
 
 - **More inputs for an action:** several at once, the mouse's wheel, a key
   with Ctrl, Shift or Alt, and a direction of a stick or the mouse.
+- **Widescreen, larger pictures and smoothing**, and menus and movies as
+  large as the missions ([graphics.md](systems/graphics.md#in-reluva)).
+  *Resolution* at 640x480, with the other two off, is the game's own.
 - **Pause/Break** stops the game anywhere, where it's turned on in Game
   Settings.

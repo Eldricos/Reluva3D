@@ -66,9 +66,11 @@ about a second later.
   ([directx.md](../../../common/x86/directx.md#drawing-on-the-gpu)).
 - **The menus go at 28.6 frames a second at best.** Their player moves on in
   steps of 35 milliseconds (`Europa.exe`, 0x4299b4, 0x4299c3), one picture a step,
-  the same at 640 by 480 and 1024 by 768, on the processor and the GPU.
+  the same on the processor and the GPU. They have a size of their own
+  ([graphics.md](graphics.md#sizes)).
 - The main loop of a mission (`CTaskManager::Execute`, `LECCore.dll`,
-  0x1002327a) has no such wait: a frame starts as the last one ends.
+  0x1002327a) has no such wait: a frame starts as the last one ends, and the
+  world moves on by the time it took ([graphics.md](graphics.md#time)).
 
 ### Going straight to a mission
 
@@ -99,6 +101,7 @@ without the click.
 | File | What's in it |
 |---|---|
 | `src/engines/starfighter/host/game_process.cpp` | The process: drive, stand-ins, loading, running |
+| `src/engines/starfighter/host/picture.cpp` | The picture's size, shape and smoothing ([graphics.md](graphics.md)) |
 | `src/engines/starfighter/host/registry.cpp` | The registry as the installer leaves it, and what the program adds to it kept |
 | `src/engines/starfighter/host/player.cpp` | The process on a thread of its own: input to it, frames from it, pausing, stopping |
 | `src/engines/starfighter/starfighter.cpp` | The window, the sound, the settings |
@@ -118,8 +121,7 @@ without the click.
   *Left Out* ([controls.md](controls.md#in-reluva)).
 - The program sees a display of 1024 by 768, or larger if it's to draw
   larger, whatever the player's.
-- The sizes it can draw at are the emulator's: 640 by 480, 800 by 600 and
-  1024 by 768. With another it stops with a message.
+- The size and shape it draws at, and smoothing: [graphics.md](graphics.md#in-reluva).
 - `GetOpenFileNameA` and `GetTabbedTextExtentA`, which it imports, aren't
   stood in for. No run has called them.
 
@@ -144,8 +146,8 @@ without the click.
   - sound given out in the logos, menus and flight. Nobody has listened to it.
 - **The GPU's drawing, December 2026**, on a machine without a graphics card,
   by Mesa's software Vulkan:
-  - the menus at 1024 by 768, at 28.6 frames a second for most, down to 15 to
-    18 on the main menu, and the final mission at 8 to 13; the processor's
+  - the menus, at 640 by 480, at 28.6 frames a second for most, down to 15 to
+    18 on the main menu, and the final mission at 1024 by 768 at 8 to 13; the processor's
     drawing, at 13 to 17 in flight, is faster there. The part of a frame a
     graphics card wouldn't take over, readying the triangles and sending
     them, took 2 to 9 milliseconds;

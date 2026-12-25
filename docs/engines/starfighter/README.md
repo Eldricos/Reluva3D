@@ -52,8 +52,9 @@ More is in [research/first-survey.md](research/first-survey.md).
 an `.iso`), or an install, or a folder holding one of these. An install can
 also be added as it is: the folder with `Game` in it.
 
-Settings has the size the game draws at, who draws its 3D, and whether it's
-given the controller. *Game Controls* has its 20 controls
+Settings has the size the game draws at, widescreen and smoothing
+([systems/graphics.md](systems/graphics.md#in-reluva)), who draws its 3D, and
+whether it's given the controller. *Game Controls* has its 20 controls
 ([systems/controls.md](systems/controls.md)).
 
 ```bash
@@ -74,7 +75,7 @@ these, left out because:
 | Item | Why |
 |---|---|
 | Continue Game | The game loads its saves from its own menu, and no way to start in one is known |
-| Frame rate | Whether it plays the same at every rate isn't known ([UNCONFIRMED.md](UNCONFIRMED.md)) |
+| Frame rate | It goes as fast as it's drawn, up to 60 shown a second ([systems/graphics.md](systems/graphics.md#time)); a slower one isn't offered |
 | Discs needed, missing content | The installer copies everything; it runs without the CD |
 | Patches and expansions | None was found in a web search, December 2026. The import takes the CD or an install |
 | Players and driving devices | One player, and no driving |
@@ -107,6 +108,7 @@ times.
 | [PLAN.md](PLAN.md) | How the game will be brought to Reluva, and the trial behind the choice |
 | [systems/game-files.md](systems/game-files.md) | The CD's and the install's files, telling releases apart, importing |
 | [systems/running.md](systems/running.md) | How the retail program is run, its registry, how far it gets |
+| [systems/graphics.md](systems/graphics.md) | The picture's size, widescreen, smoothing, and the game's use of time |
 | [systems/controls.md](systems/controls.md) | Its keys, mouse and controller, and changing them |
 | [formats/pak.md](formats/pak.md) | The packfiles, and what's in them |
 | [formats/mdl.md](formats/mdl.md), [msh.md](formats/msh.md), [mtl.md](formats/mtl.md), [ani.md](formats/ani.md) | Models: their parts, meshes, materials and animations |
@@ -135,6 +137,7 @@ In `src/engines/starfighter/`:
 | `pages/` | The data viewer |
 | `host/player.cpp` | The program on a thread of its own, its input and frames |
 | `host/controls.cpp`, `host/control_maps.cpp` | The player's controls, and telling flight from menus |
+| `host/picture.cpp` | The picture's size, shape and smoothing |
 | `host/game_process.cpp`, `host/registry.cpp` | The retail program in the x86 emulator |
 | `src/engines/starfighter/tools/files.cpp`, `src/engines/starfighter/tools/data.cpp`, `src/engines/starfighter/tools/host.cpp`, `src/engines/starfighter/tools/play.cpp` | The `reluva-tool` commands |
 

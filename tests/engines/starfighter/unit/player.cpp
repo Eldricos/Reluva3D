@@ -94,7 +94,7 @@ void testRegistryKept(const std::filesystem::path &tmp) {
         write(run, own, "consolepos", 4, {9, 0, 0, 0});
         write(run, installed, "DefaultWidth", 4, {1, 0, 0, 0});
     }
-    GameProcess run(tmp, tmp / "saves", {800, 600});
+    GameProcess run(tmp, tmp / "saves", {{800, 600}});
     uint32_t type = 0;
     CHECK(run.process().registryValue(own, "consolepos", &type) == std::vector<uint8_t>({9, 0, 0, 0}) && type == 4);
     CHECK(run.process().registryValue(own + "\\Renderers", "", &type) == std::vector<uint8_t>({'x', 0}) && type == 1);

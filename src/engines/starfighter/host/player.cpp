@@ -22,9 +22,9 @@ constexpr int kFramesPerSecond = 60;
 
 } // namespace
 
-Player::Player(std::filesystem::path installDir, std::filesystem::path saveDir, DisplaySize display,
+Player::Player(std::filesystem::path installDir, std::filesystem::path saveDir, const Picture &picture,
                audio::Mixer *mixer)
-    : _dir(std::move(installDir)), _saveDir(std::move(saveDir)), _display(display), _mixer(mixer) {
+    : _dir(std::move(installDir)), _saveDir(std::move(saveDir)), _picture(picture), _mixer(mixer) {
 }
 
 Player::~Player() {
@@ -112,7 +112,7 @@ void Player::work() {
         _sticks = _pad.has_value();
     }
     _controls.configure(_settings, _sticks);
-    GameProcess game(_dir, _saveDir, _display, _controls.keys());
+    GameProcess game(_dir, _saveDir, _picture, _controls.keys());
     x86::Win32Process &process = game.process();
     process.output = [this](const std::string &text) {
         const std::lock_guard<std::mutex> lock(_mutex);
@@ -131,11 +131,15 @@ void Player::work() {
         if (const uint64_t wait = _pacer.wait(ticks(), kFramesPerSecond))
             std::this_thread::sleep_for(std::chrono::nanoseconds(wait));
         _pacer.submitted(ticks());
+        std::vector<uint32_t> pixels = f.pixels;
+        int width = f.width;
+        int height = f.height;
+        _picture.average(pixels, width, height);
         {
             const std::lock_guard<std::mutex> lock(_mutex);
-            _frame = f.pixels;
-            _width = f.width;
-            _height = f.height;
+            _frame = std::move(pixels);
+            _width = width;
+            _height = height;
             ++_frameNumber;
         }
         drain();

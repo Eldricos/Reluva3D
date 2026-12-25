@@ -22,6 +22,7 @@ reluva_add_engine(starfighter
         host/control_maps.cpp
         host/controls.cpp
         host/game_process.cpp
+        host/picture.cpp
         host/player.cpp
         host/registry.cpp)
 
@@ -60,12 +61,13 @@ reluva_add_engine_tests(starfighter
         ${tests}/unit/models.cpp
         ${tests}/unit/packfile.cpp
         ${tests}/unit/pages.cpp
+        ${tests}/unit/picture.cpp
         ${tests}/unit/player.cpp
         ${tests}/unit/texts.cpp
         ${tests}/engine.cpp
     TOPICS
         unit.controls unit.detection unit.host unit.import unit.models unit.packfile unit.pages
-        unit.player unit.texts engine)
+        unit.picture unit.player unit.texts engine)
 
 # With the game's own files: see docs/engines/starfighter/TESTING.md.
 reluva_add_gamedata_test(starfighter
