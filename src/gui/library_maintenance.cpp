@@ -363,7 +363,7 @@ std::optional<std::string> folderState(const fs::path &dir) {
         const auto st = it->symlink_status(ec);
         if (ec)
             break;
-        const auto name = fs::relative(it->path(), dir, ec).generic_string();
+        const std::string name = reluva::fs::toUtf8(fs::relative(it->path(), dir, ec));
         if (ec)
             break;
         if (fs::is_directory(st)) {

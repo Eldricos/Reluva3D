@@ -66,7 +66,7 @@ std::vector<GamePart> findGameParts(const std::filesystem::path &dir) {
         if (it->is_directory(ec))
             folders.push_back(it->path());
     std::stable_sort(folders.begin(), folders.end(), [](const auto &a, const auto &b) {
-        return fs::windowsNameLess(a.filename().string(), b.filename().string());
+        return fs::windowsNameLess(fs::toUtf8(a.filename()), fs::toUtf8(b.filename()));
     });
     std::vector<GamePart> parts;
     for (const auto &folder : folders) {

@@ -33,7 +33,8 @@ std::string_view withoutIsoVersion(std::string_view name);
 /**
  * Finds a file under `dir` ignoring case, as old Windows and DOS games
  * expect. `relative` may have folders, '/' between them ("data/sound.bin");
- * a name with a CD's ";1" version is found too, if there's none without.
+ * a name with a CD's ";1" version is found too, if there's none without. On
+ * Windows it's in the system's code page, as a game of its time names files.
  */
 std::optional<stdfs::path> findFile(const stdfs::path &dir, std::string_view relative);
 /** The same for a folder. */

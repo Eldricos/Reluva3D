@@ -3,10 +3,12 @@
 
 #include "common/fs.h"
 #include "common/md5.h"
+#include "common/text.h"
 
 #include <algorithm>
 #include <cctype>
 #include <fstream>
+#include <system_error>
 #include <vector>
 
 namespace reluva::fs {
@@ -59,11 +61,19 @@ std::string_view withoutIsoVersion(std::string_view name) {
     return name.substr(0, semi);
 }
 
-static std::optional<stdfs::path> findEntry(const stdfs::path &dir, const std::string &lowerName) {
+static std::optional<stdfs::path> findEntry(const stdfs::path &dir, std::string_view wanted) {
+    // Compared as UTF-8: path::string() throws at a listed name with letters
+    // that Windows' code page hasn't.
+    std::string lowerName;
+    try {
+        lowerName = toLower(toUtf8(stdfs::path(wanted)));
+    } catch (const std::system_error &) {
+        return std::nullopt; // not text in the code page, so no file's name
+    }
     std::error_code ec;
     std::optional<stdfs::path> versioned; // "name;1", from a CD, if there's no plain "name"
     for (stdfs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
-        const std::string name = toLower(it->path().filename().string());
+        const std::string name = toLower(toUtf8(it->path().filename()));
         if (name == lowerName)
             return it->path();
         if (!versioned && withoutIsoVersion(name) == lowerName)
@@ -93,7 +103,7 @@ static std::optional<stdfs::path> findPath(const stdfs::path &dir, std::string_v
                 continue;
             }
 #endif
-            auto found = findEntry(current, toLower(part));
+            auto found = findEntry(current, part);
             if (!found)
                 return std::nullopt;
             current = *found;
@@ -163,8 +173,14 @@ stdfs::path fromUtf8(std::string_view utf8) {
 }
 
 std::string toUtf8(const stdfs::path &path) {
+#ifdef _WIN32
+    // Not u8string, which throws at a name that isn't proper UTF-16: a disk may hold one.
+    const std::wstring &name = path.native();
+    return text::utf16leToUtf8(reinterpret_cast<const uint16_t *>(name.data()), name.size());
+#else
     const std::u8string u = path.u8string();
     return std::string(u.begin(), u.end());
+#endif
 }
 
 std::string fileUrl(const stdfs::path &path) {

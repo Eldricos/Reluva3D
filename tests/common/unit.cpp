@@ -77,6 +77,7 @@
 #include <fstream>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 
 using namespace reluva;
@@ -120,9 +121,22 @@ static void testFsAndDetection(const std::filesystem::path &tmp) {
     CHECK(fs::md5File(*found, kDetectionHashBytes) == "900150983cd24fb0d6963f7d28e17f72");
 
     // A name in Cyrillic and with a space, as text, as a file and as a link.
+    // Not in every Windows' code page: the others in its folder are still found.
     const std::string name = "\xd0\x9d\xd0\xbe\xd1\x87\xd1\x8c 1.mid";
     { std::ofstream(tmp / fs::fromUtf8(name)) << "abc"; }
-    CHECK(fs::findFile(tmp, name) && fs::toUtf8(fs::fromUtf8(name)) == name);
+    CHECK(std::filesystem::exists(tmp / fs::fromUtf8(name)) && fs::toUtf8(fs::fromUtf8(name)) == name);
+    CHECK(fs::findDirectory(tmp, "DATA") && !fs::findFile(tmp, "missing.dat"));
+    // What a game saves under a name with an accent, it finds again.
+    std::string accented;
+    try {
+        accented = fs::fromUtf8("\xc3\xa9t\xc3\xa9.ANT").string();
+    } catch (const std::system_error &) {} // not in this Windows' code page
+    if (!accented.empty()) {
+        {
+            std::ofstream(fs::pathInside(tmp, accented).value()) << "abc";
+        }
+        CHECK(fs::findFile(tmp, fs::toLower(accented)));
+    }
     CHECK(fs::fileUrl(fs::fromUtf8("/a/" + name)) == "file:///a/%D0%9D%D0%BE%D1%87%D1%8C%201.mid");
     CHECK(fs::fileUrl("/a-b_c.d~e") == "file:///a-b_c.d~e");
     CHECK(fs::fileUrl("C:/games") == "file:///C:/games");

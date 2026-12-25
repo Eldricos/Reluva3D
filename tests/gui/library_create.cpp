@@ -106,6 +106,11 @@ void testEngines(const fs::path &tmp) {
             }
             CHECK(made.engineId == engine->id() && made.description == title);
             CHECK(!engine->verifyGameFiles(made.gameId, dir) && engine->missingParts(made.gameId, dir, {}).empty());
+            // What a designer adds to it may have a name that isn't in Windows' code page: every engine is
+            // asked about the folder.
+            fs::create_directories(dir / u8"\u041c\u0443\u0437\u044b\u043a\u0430" / u8"1. \u041d\u043e\u0447\u044c");
+            std::ofstream(dir / u8"\u041d\u043e\u0447\u044c.mid") << "x";
+            CHECK(detectGames(dir).size() == 1);
         }
     }
 }

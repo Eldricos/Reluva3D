@@ -104,6 +104,9 @@ void testFolderState(const fs::path &tmp) {
     fs::create_directory(dir / "Empty");
     CHECK(maintenance::folderState(dir) != state);
     state = maintenance::folderState(dir);
+    writeText(dir / u8"\u041d\u043e\u0447\u044c.mid", "not in every Windows' code page");
+    CHECK(maintenance::folderState(dir) != state);
+    state = maintenance::folderState(dir);
     fs::remove(dir / "JK.EXE");
     CHECK(maintenance::folderState(dir) != state);
 
