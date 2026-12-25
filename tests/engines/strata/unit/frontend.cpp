@@ -4,7 +4,8 @@
 // Strata's front end: menus clicked with the mouse, the options the
 // launcher and the game's own Options menu both set, the tally's pace at
 // any frame rate, the ending, the view following the mouse between
-// ticks, and the world's ticks the same at any frame rate.
+// ticks, the world's ticks the same at any frame rate, and the status bar
+// for a weapon with no ammunition.
 
 #include "common/headless_system.h"
 #include "engines/strata/app/audio_out.h"
@@ -21,6 +22,7 @@
 
 #include <cmath>
 #include <cstdlib>
+#include <fstream>
 #include <map>
 #include <memory>
 #include <string>
@@ -105,7 +107,7 @@ void testLauncherOptions(const std::filesystem::path &tmp) {
     CHECK(back.detail == 0);
 }
 
-// The demo, made in `tmp` and played from New Game, a frame at a time at `fps`.
+// The demo, made in `tmp` with `things` as its things.ini, and played from New Game, a frame at a time at `fps`.
 struct Run {
     Project project;
     Content content;
@@ -117,9 +119,11 @@ struct Run {
     std::unique_ptr<Game> game;
     int fps;
 
-    Run(const std::filesystem::path &tmp, int fps, bool lastMap) : fps(fps) {
+    Run(const std::filesystem::path &tmp, int fps, bool lastMap, const std::string &things = "") : fps(fps) {
         const auto dir = tmp / ("game" + std::to_string(fps) + (lastMap ? "last" : ""));
         CHECK(!writeStarterProject(dir, false));
+        if (!things.empty())
+            std::ofstream(dir / kThingsFile) << things;
         CHECK(!Project::load(dir, project));
         // With the next map gone, the first map's exit ends the game.
         if (lastMap)
@@ -315,6 +319,18 @@ void testFrameRate(const std::filesystem::path &tmp) {
     CHECK(ticks[0].rbegin()->second != ticks[0].begin()->second); // it moved
 }
 
+// The status bar names a weapon with no ammunition to count in the ammunition's slot, whichever weapon it is.
+void testNoAmmoWeapon(const std::filesystem::path &tmp) {
+    const auto bar = [&](const std::string &label) {
+        Run r(tmp / label, 60, false, "[weapon:pistol]\nammo=none\nlabel=" + label + "\n");
+        r.frames(100);
+        CHECK(r.game->world() && r.game->world()->playerState().weapon == kPistol);
+        // Below the weapon's label, at 800 pixels high.
+        return std::vector<uint8_t>(r.screen.row(740), r.screen.row(r.screen.h));
+    };
+    CHECK(bar("Sidearm") != bar("Revolver"));
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -326,4 +342,5 @@ static const reluva::test::Suite
                {"finale", [](const std::filesystem::path &tmp) { testFinale(tmp); }},
                {"mouse view", [](const std::filesystem::path &tmp) { testMouseView(tmp); }},
                {"frame rate", [](const std::filesystem::path &tmp) { testFrameRate(tmp); }},
+               {"no ammunition", [](const std::filesystem::path &tmp) { testNoAmmoWeapon(tmp); }},
            });

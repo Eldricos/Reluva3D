@@ -67,7 +67,8 @@ void drawWeapon(Frame &frame, const World &world, const SpriteSet &sprites, cons
     if (p.health <= 0)
         return;
     const WeaponDef &w = world.catalog().weapon(ps.weapon);
-    const bool firing = ps.flashTics > 0 || (w.melee && ps.cooldown > w.cooldown - 10);
+    // A blow shows for its first 10 ticks, or the whole of a shorter cooldown.
+    const bool firing = ps.flashTics > 0 || (w.melee && ps.cooldown > std::max(0, w.cooldown - 10));
     const std::string *name = &w.frames[0];
     if (firing)
         name = &w.frames[1];

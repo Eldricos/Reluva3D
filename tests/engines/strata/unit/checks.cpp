@@ -444,6 +444,19 @@ void testMadeFrames(const std::filesystem::path &tmp) {
     CHECK(report.errors == guard);
 }
 
+// The frame things.ini gives the editor to show a thing by is checked as the frames of its states are.
+void testEditorFrame(const std::filesystem::path &tmp) {
+    Kit k;
+    const SpriteSet sprites(k.palette);
+    std::ofstream(tmp / "things.ini") << "[grunt]\neditor_frame=NOPE_PORTRAIT\n";
+    ThingCatalog things;
+    CHECK(things.applyOverrides(tmp / "things.ini").empty());
+    const std::string grunt = things[things.find("grunt")].label;
+    const auto problems = checkFrames(things, [&](std::string_view f) { return sprites.has(f); });
+    CHECK(problems.size() == 1);
+    CHECK(count(problems, ("Frame NOPE_PORTRAIT, shown by " + grunt).c_str(), S::kError) == 1);
+}
+
 // A map of n by n square rooms `size` across, each open onto the next, but for every seventh, which is a
 // pillar: built straight, as drawing so many with the editor's operations would take minutes.
 Level gridMap(const Kit &k, int n, float size) {
@@ -516,5 +529,6 @@ static const reluva::test::Suite
                                      {"in the project", [](const std::filesystem::path &tmp) { testInProject(tmp); }},
                                      {"tool", [](const std::filesystem::path &tmp) { testTool(tmp); }},
                                      {"made frames", [](const std::filesystem::path &tmp) { testMadeFrames(tmp); }},
+                                     {"editor frame", [](const std::filesystem::path &tmp) { testEditorFrame(tmp); }},
                                      {"big map", [](const std::filesystem::path &tmp) { testBigMap(tmp); }},
                                  });

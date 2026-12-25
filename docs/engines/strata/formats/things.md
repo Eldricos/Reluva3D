@@ -40,6 +40,7 @@ stays as it is:
 | `radius`, `height` | Its size, in map units | 1 to 256, 1 to 512 |
 | `pain_chance` | Out of 256: how often a hit makes a monster flinch | 0 to 256 |
 | `pellets` | Shots a hit-scan attack fires at once | 0 to 64 |
+| `spread` | Radians each of those shots may stray, either way; twice that at a `shadow` target | 0 to 1 |
 | `damage_min`, `damage_max` | A hit-scan or projectile attack's damage | 0 to 10000, the least no more than the most |
 | `melee_min`, `melee_max` | A close attack's damage | 0 to 10000, the least no more than the most |
 | `splash` | A projectile's or barrel's splash radius | 0 to 1024 |
@@ -166,7 +167,7 @@ A `[weapon:<name>]` section changes one of the player's weapons:
 | `ammo` | What it uses: `bullets`, `shells`, `cells`, `rockets`, or `none` | |
 | `per_shot` | Ammunition a shot uses | 0 to 1000 |
 | `cooldown` | Ticks between shots | 1 to 3600 |
-| `frames` | Its pictures over the view: when idle, firing, and after firing (while the cooldown is above 6 ticks). Two names: the first is shown after firing too; one: all three | Frames' names, of letters, digits and `_` |
+| `frames` | Its pictures over the view: when idle, firing (for the fists, a blow's first 10 ticks, or all of a shorter `cooldown`), and after firing (while the cooldown is above 6 ticks). Two names: the first is shown after firing too; one: all three | Frames' names, of letters, digits and `_` |
 | `damage_min`, `damage_max` | Each pellet's damage, or the blow's | 0 to 10000, the least no more than the most |
 | `pellets` | Shots fired at once | 1 to 64 |
 | `spread` | Radians each pellet may stray, either way | 0 to 1 |
@@ -258,7 +259,8 @@ which its own section sets (`[plasma]`, `[rocket]`): its
 `refire_spread`, `refire_shots`, `steady_first` or `projectile`, and
 only they have `berserk`: each is left out with a warning, as is a
 section naming no weapon. The status bar's count of ammunition turns
-red below five shots' worth.
+red below five shots' worth; a weapon with `ammo=none` is named there
+instead, by its `label`, as the fists are.
 
 Not supported: weapons of a project's own, or more slots; which slot is
 the fists and which key chooses each (1 to 6); the order a weapon is

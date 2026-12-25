@@ -511,8 +511,9 @@ void applyThing(const Reading &r, ThingDef &d, const IniSection &section, bool m
             std::erase_if(runs, [&](const RunSetting &o) { return o.run == rs.run; });
             runs.push_back(std::move(rs));
         } else if (key == "editor_frame") {
-            editorFrame = true;
-            if (!frameNamed(value, d.editorFrame))
+            if (frameNamed(value, d.editorFrame))
+                editorFrame = true;
+            else
                 set.warn(value + " isn't a frame's name");
         } else if (key == "flags") {
             if (place)
@@ -567,6 +568,8 @@ void applyThing(const Reading &r, ThingDef &d, const IniSection &section, bool m
             set.toInt(d.painChance, 0, 256);
         } else if (key == "pellets") {
             set.toInt(d.pellets, 0, 64);
+        } else if (key == "spread") {
+            set.toFloat(d.spread, 0, 1);
         } else if (key == "damage_min") {
             set.toInt(d.damageMin, 0, 10000);
         } else if (key == "damage_max") {
@@ -710,6 +713,16 @@ void buildRuns(ThingDef &d, const std::vector<RunSetting> &runs, std::vector<Sta
             states.back().next = int(states.size());
         }
     }
+    // Before the runs' ends are written, so that one going on to the brute's melee goes on to its new missile.
+    for (const RunSetting &rs : runs) {
+        const int was = old[size_t(rs.run)];
+        if (rs.removed || was < 0)
+            continue;
+        for (int k = 0; k < kRunCount; ++k)
+            if (old[size_t(k)] == was &&
+                std::none_of(runs.begin(), runs.end(), [&](const RunSetting &o) { return o.run == k; }))
+                made[size_t(k)] = made[size_t(rs.run)];
+    }
     for (const RunSetting &rs : runs) {
         if (rs.removed)
             continue;
@@ -724,10 +737,6 @@ void buildRuns(ThingDef &d, const std::vector<RunSetting> &runs, std::vector<Sta
         for (int i = d.firstState; i < d.firstState + d.stateCount; ++i)
             if (states[size_t(i)].next == was)
                 states[size_t(i)].next = made[size_t(rs.run)];
-        for (int k = 0; k < kRunCount; ++k)
-            if (old[size_t(k)] == was &&
-                std::none_of(runs.begin(), runs.end(), [&](const RunSetting &o) { return o.run == k; }))
-                made[size_t(k)] = made[size_t(rs.run)];
     }
     for (int k = 0; k < kRunCount; ++k)
         d.*kRuns[k] = made[size_t(k)];
@@ -1275,10 +1284,13 @@ std::vector<std::string> ThingCatalog::applyOverrides(const std::filesystem::pat
                                                                 frameNamed(frames->value.substr(colon + 1), to);
             if (colon == std::string::npos && named && d.spawn >= 0)
                 from = frameStem(_states[size_t(d.spawn)].frame);
-            if (!named)
+            if (!named) {
+                // OLD may have been read before NEW wasn't: the frames keep their base's names.
+                from.clear();
                 set.warn(frames->value + " isn't a frame's name, or two with : between");
-            else if (from.empty())
+            } else if (from.empty()) {
                 set.warn(f->base->value + "'s frames have no name to change: give the part to change, as OLD:NEW");
+            }
         }
         copyStates(d, from, to);
         _defs.push_back(std::move(d));

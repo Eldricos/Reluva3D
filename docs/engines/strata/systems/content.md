@@ -74,8 +74,10 @@ or a weapon ([things.md](../formats/things.md)). The new sounds are
 numbered after Strata's own, in their names' order, so that the number
 doesn't depend on the order the system lists the folder in; two files
 of one name (`growl.wav`, `growl.ogg`) are one sound, the first of WAV,
-OGG, FLAC, MP3 and VOC there is. A file that can't be read is left out
-with a warning; a new sound of its is silent.
+OGG, FLAC, MP3 and VOC there is that can be read. A file that can't be
+read is left out with a warning, and the next of its name tried; a
+sound none of whose files can be read is Strata's own, or silent if
+it's a new one.
 
 A sound is heard from where it's made: quieter with distance, from
 160 units to silence at 1,800, and to the left or right by its

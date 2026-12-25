@@ -745,8 +745,8 @@ std::vector<Problem> checkFrames(const ThingCatalog &things, const std::function
                                        "picture shows instead."));
     };
     const std::vector<State> &states = things.states();
-    // A thing's picture in the editor is its first state's.
     for (const ThingDef &d : things.defs()) {
+        frame(d.editorFrame, d.label);
         // Each of its runs of states, to where it stops or comes round again.
         for (int first : {d.spawn, d.see, d.melee, d.missile, d.pain, d.death}) {
             std::set<int> seen;

@@ -575,6 +575,18 @@ void testThingsIni(const std::filesystem::path &tmp) {
     CHECK(warned(warnings, "things.ini line 15: [brute] melee_min: "));
 }
 
+// A thing's hit-scan spread, which its shoot uses, set in radians from 0 to 1.
+void testThingSpread(const std::filesystem::path &tmp) {
+    write(tmp / "things.ini", "[grunt]\nspread=0.2\n[enforcer]\nspread=2\n");
+    ThingCatalog things;
+    const float enforcer = things[things.find("enforcer")].spread;
+    const auto warnings = things.applyOverrides(tmp / "things.ini");
+    CHECK(warnings.size() == 1);
+    CHECK(warned(warnings, "things.ini line 4: [enforcer] spread: 2 is outside 0 to 1"));
+    CHECK(things[things.find("grunt")].spread == 0.2f);
+    CHECK(things[things.find("enforcer")].spread == enforcer);
+}
+
 // things.ini's weapon sections: what a weapon can't have, or no weapon has, is left as it was, with a warning.
 void testWeaponsIni(const std::filesystem::path &tmp) {
     ThingCatalog things;
@@ -663,6 +675,26 @@ void testSoundsByName(const std::filesystem::path &tmp) {
     // Without the project's names, only Strata's own sounds are known.
     ThingCatalog plain;
     CHECK(plain.applyOverrides(tmp / "things.ini").size() == 4);
+}
+
+// Files of one sound's name: the first of WAV, OGG, FLAC, MP3 and VOC that can be read is the sound, and with
+// none, a sound of Strata's own stays as it is.
+void testSoundFiles(const std::filesystem::path &tmp) {
+    const auto dir = tmp / "sounds";
+    std::filesystem::create_directories(dir);
+    write(dir / "growl.wav", "not a sound");
+    write(dir / "growl.ogg", wav(300)); // read by what it holds, not by its ending
+    write(dir / "growl.flac", wav(100));
+    write(dir / "pistol.wav", "not a sound either");
+    const SoundBank plain;
+    SoundBank bank;
+    std::vector<std::string> warnings;
+    bank.loadFolder(dir, warnings);
+    CHECK(bank.names().size() == size_t(Sound::kCount) + 1);
+    CHECK(warnings.size() == 2 && warned(warnings, "growl.wav: ") && warned(warnings, "pistol.wav: "));
+    CHECK(bank.get(Sound(size_t(Sound::kCount)))->samples.size() == 300);
+    CHECK(bank.get(Sound::kPistol) != bank.get(Sound::kNone));
+    CHECK(bank.get(Sound::kPistol)->samples == plain.get(Sound::kPistol)->samples);
 }
 
 // things.ini makes new things from others: their states copied with frames renamed, made in the order their
@@ -775,6 +807,24 @@ void testNewThingsRefused(const std::filesystem::path &tmp) {
     CHECK(things[things.find("player1")].flags == ThingCatalog()[things.find("player1")].flags);
 }
 
+// frames=OLD:NEW with a good OLD and no good NEW renames nothing: the new thing's frames are its base's.
+void testFramesWithoutNewPart(const std::filesystem::path &tmp) {
+    write(tmp / "things.ini", "[guard]\nbase=grunt\nframes=GRUNT:\n[sentry]\nbase=grunt\nframes=GRUNT:gu-ard\n"
+                              "[keeper]\nbase=grunt\nframes=GRUNT:KEEPER:X\n");
+    ThingCatalog things;
+    const ThingDef grunt = things[things.find("grunt")];
+    const auto warnings = things.applyOverrides(tmp / "things.ini");
+    CHECK(warned(warnings, "things.ini line 3: [guard] frames: "));
+    CHECK(warned(warnings, "things.ini line 6: [sentry] frames: "));
+    CHECK(warned(warnings, "things.ini line 9: [keeper] frames: "));
+    CHECK(warnings.size() == 3);
+    for (const char *name : {"guard", "sentry", "keeper"}) {
+        const ThingDef &d = things[things.find(name)];
+        CHECK(things.states()[size_t(d.spawn)].frame == "GRUNT_STAND");
+        CHECK(d.editorFrame == grunt.editorFrame);
+    }
+}
+
 // The states along a run: the run's first, then each it goes on to until one it's been at or the end.
 std::vector<const State *> along(const ThingCatalog &things, int run) {
     std::vector<const State *> out;
@@ -829,6 +879,31 @@ void testStatesInData(const std::filesystem::path &tmp) {
     const ThingDef &blinker = things[things.find("blinker")];
     CHECK(blinker.editorFrame == "BLINK_ON" && along(things, blinker.spawn).size() == 2);
     CHECK(things[things.find("drone")].pain == kNone);
+}
+
+// A run going on to the brute's melee, which was its missile, goes on to the new missile, not the old one's copy.
+void testRunToSharedRun(const std::filesystem::path &tmp) {
+    write(tmp / "things.ini",
+          "[brute]\nmissile=NEWAIM 5 face, NEWFIRE 5 missile, see\npain=BRUTE_PAIN 6 pain, melee\n");
+    ThingCatalog things;
+    CHECK(things.applyOverrides(tmp / "things.ini").empty());
+    const ThingDef &brute = things[things.find("brute")];
+    CHECK(brute.melee == brute.missile && things.states()[size_t(brute.missile)].frame == "NEWAIM");
+    const auto pain = along(things, brute.pain);
+    CHECK(pain.size() >= 2 && pain[1] == &things.states()[size_t(brute.melee)]);
+}
+
+// An editor_frame left out leaves the editor showing the new spawn's first frame, as if it weren't given.
+void testRefusedEditorFrame(const std::filesystem::path &tmp) {
+    write(tmp / "things.ini", "[lamp]\neditor_frame=x-y\nspawn=NEWLAMP 5, NEWLAMP2 5, loop\n"
+                              "[guard]\nbase=grunt\neditor_frame=a b\nspawn=GSTAND 10 look, loop\n");
+    ThingCatalog things;
+    const auto warnings = things.applyOverrides(tmp / "things.ini");
+    CHECK(warned(warnings, "things.ini line 2: [lamp] editor_frame: "));
+    CHECK(warned(warnings, "things.ini line 6: [guard] editor_frame: "));
+    CHECK(warnings.size() == 2);
+    CHECK(things[things.find("lamp")].editorFrame == "NEWLAMP");
+    CHECK(things[things.find("guard")].editorFrame == "GSTAND");
 }
 
 // A run of states that can't be read, or would leave its thing stuck, is left out with a warning naming its line.
@@ -1282,11 +1357,16 @@ static const reluva::test::Suite
                {"remove message", [](const std::filesystem::path &tmp) { testRemoveMessage(tmp); }},
                {"new things", [](const std::filesystem::path &tmp) { testNewThings(tmp); }},
                {"new things refused", [](const std::filesystem::path &tmp) { testNewThingsRefused(tmp); }},
+               {"frames without a new part", [](const std::filesystem::path &tmp) { testFramesWithoutNewPart(tmp); }},
                {"states in data", [](const std::filesystem::path &tmp) { testStatesInData(tmp); }},
+               {"run to a shared run", [](const std::filesystem::path &tmp) { testRunToSharedRun(tmp); }},
+               {"refused editor frame", [](const std::filesystem::path &tmp) { testRefusedEditorFrame(tmp); }},
                {"states in data refused", [](const std::filesystem::path &tmp) { testStatesInDataRefused(tmp); }},
                {"sounds by name", [](const std::filesystem::path &tmp) { testSoundsByName(tmp); }},
+               {"sound files", [](const std::filesystem::path &tmp) { testSoundFiles(tmp); }},
                {"weapons in things.ini", [](const std::filesystem::path &tmp) { testWeaponsIni(tmp); }},
                {"things.ini", [](const std::filesystem::path &tmp) { testThingsIni(tmp); }},
+               {"thing spread", [](const std::filesystem::path &tmp) { testThingSpread(tmp); }},
                {"project file", [](const std::filesystem::path &tmp) { testProjectFile(tmp); }},
                {"align across", [](const std::filesystem::path &tmp) { testAlignAcross(tmp); }},
                {"replace texture", [](const std::filesystem::path &tmp) { testReplaceTexture(tmp); }},

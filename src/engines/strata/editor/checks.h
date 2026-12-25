@@ -64,8 +64,8 @@ std::vector<Problem> checkMap(const Level &level, const TextureSet &textures, co
 std::vector<Problem> checkProject(const ProjectFacts &project, const ThingCatalog &things, const SpriteSet &sprites);
 
 /**
- * checkProject()'s frames: those the things' states and the weapons
- * show, for which `has` is false.
+ * checkProject()'s frames: those the things' states, the things in the
+ * editor and the weapons show, for which `has` is false.
  */
 std::vector<Problem> checkFrames(const ThingCatalog &things, const std::function<bool(std::string_view)> &has);
 
