@@ -40,6 +40,10 @@ constexpr int32_t kPersistantOffset = 268;    // playerState persistant[], 1.2's
 constexpr size_t kConfigstringPiece = 1000;   // longer configstrings go in pieces (bcs0, bcs1, bcs2)
 constexpr uint64_t kZombieMs = 2000;
 constexpr uint64_t kChallengeMs = 60000;
+constexpr uint64_t kCommandMs = 1000; // a player's commands are run this far apart
+// Where someone plays on the server, the original has no limit; a player
+// may be this many ahead there, too few to fill the others' queues.
+constexpr uint64_t kCommandsAhead = 4;
 constexpr size_t kMostChallenges = 1024; // so asking from many addresses doesn't use up the memory
 
 } // namespace
@@ -70,6 +74,9 @@ std::vector<std::string> configstringCommands(const std::map<int32_t, std::strin
 NetServer::NetServer(GameHost &game, CvarStore &cvars, std::unique_ptr<reluva::net::UdpSocket> socket)
     : _game(game), _cvars(cvars), _socket(std::move(socket)) {
     _cvars.create("sv_timeout", "200", 0);
+    // As the original sets them up (stvoyHM.exe 0x433f52, 0x434107).
+    _cvars.create("sv_floodProtect", "1", CvarStore::kServerInfo | CvarStore::kArchive);
+    _cvars.create("sv_reconnectlimit", "3", 0);
     _clients.resize(64);
     _dropsSeen = _game.drops().size();
     _random ^= uint32_t(reinterpret_cast<uintptr_t>(this));
@@ -114,10 +121,9 @@ void NetServer::finalMessage(Client &c, const std::string &reason, uint64_t now)
     // As the original: the reason as a command, and twice, a snapshot
     // with it (the client game reads commands as snapshots say they're
     // there; the retail client acts on disconnect only then).
-    if (c.reliableSequence - c.reliableAcknowledge < kMaxReliable) {
-        ++c.reliableSequence;
-        c.reliable[size_t(c.reliableSequence & (kMaxReliable - 1))] = "disconnect " + reason;
-    }
+    // With no room for another, it takes the oldest one's (writeReliable).
+    ++c.reliableSequence;
+    c.reliable[size_t(c.reliableSequence & (kMaxReliable - 1))] = "disconnect " + reason;
     for (int i = 0; i < 2; ++i) {
         if (c.state >= State::kPrimed) {
             sendSnapshot(c, now);
@@ -405,20 +411,30 @@ Error NetServer::connect(const reluva::net::Address &from, const std::string &us
         }
     }
     const auto qport = uint16_t(std::atoi(infoValue(userinfo, "qport").c_str()));
-    // A player connecting again (the same address and qport) keeps their slot.
+    // A player connecting again (the same address and qport) keeps their
+    // slot. Too soon after the last time is ignored, as in the original
+    // (0x42f715), since everyone is told each time; but the answer to the
+    // first may have been lost, if nothing has come from them since.
+    const uint64_t reconnectMs = uint64_t(std::max(0, _cvars.integer("sv_reconnectlimit"))) * 1000;
     int32_t number = -1;
     Client *slot = nullptr;
-    for (Client &c : _clients)
-        if (c.state >= State::kConnected && c.address.ip == from.ip && c.qport == qport) {
-            if (now - c.lastReceived < 3000 && c.state == State::kConnected) {
+    for (Client &c : _clients) {
+        if (c.state == State::kFree || c.address.ip != from.ip || c.qport != qport)
+            continue;
+        if (now - c.connectedMs < reconnectMs) {
+            if (c.state == State::kConnected && c.chan.incomingSequence() == 0)
                 sendText(from, "connectResponse");
-                return Error::success(); // its own repeat
-            }
+            return Error::success();
+        }
+        if (c.state != State::kZombie) {
             number = c.number;
             if (Error err = _game.disconnectClient(number))
                 return err;
-            slot = &c;
+        } else if (_game.clientSlotFree(c.number)) { // no bot has it since
+            number = c.number;
         }
+        slot = &c;
+    }
     const int maxClients = std::clamp(_cvars.integer("sv_maxclients"), 1, 64);
     if (number < 0)
         for (int32_t n = 0; n < maxClients && number < 0; ++n) {
@@ -457,7 +473,7 @@ Error NetServer::connect(const reluva::net::Address &from, const std::string &us
     slot->address = from;
     slot->qport = qport;
     slot->userinfo = info;
-    slot->lastReceived = now;
+    slot->connectedMs = slot->lastReceived = now;
     applyUserinfo(*slot);
     sendText(from, "connectResponse");
     if (print)
@@ -509,6 +525,7 @@ Error NetServer::packet(Client &c, const std::vector<uint8_t> &datagram, uint64_
             sendGamestate(c, now);
         return Error::success();
     }
+    bool waiting = false;
     while (!r.atEnd()) {
         const int32_t op = r.byte();
         if (op == kClcClientCommand) {
@@ -516,14 +533,26 @@ Error NetServer::packet(Client &c, const std::vector<uint8_t> &datagram, uint64_
             const std::string text = r.string();
             if (r.overflowed() || sequence <= c.lastClientCommand)
                 continue;
-            if (sequence > c.lastClientCommand + 1) {
+            if (!waiting && sequence > c.lastClientCommand + 1) {
                 return drop(c, "Lost reliable commands", now);
             }
+            // One too soon is left, with the rest of the message, for the
+            // client to send again, as the original does (stvoyHM.exe
+            // 0x430a10): anyone could otherwise fill everyone's queues.
+            // One who's leaving won't be there to, and would keep their
+            // slot until they timed out.
+            const std::vector<std::string> words = splitCommand(text);
+            const std::string verb = words.empty() ? std::string() : words[0];
+            waiting = waiting || mustWait(c, verb, now);
+            if (waiting && verb != "disconnect")
+                continue;
             c.lastClientCommand = sequence;
             if (Error err = clientCommand(c, text))
                 return err;
             if (c.state == State::kZombie)
                 return Error::success();
+        } else if (waiting) {
+            break;
         } else if (op == kClcMove || op == kClcMoveNoDelta) {
             const int count = r.byte();
             if (count < 1 || count > kMaxPacketCommands)
@@ -574,6 +603,19 @@ Error NetServer::packet(Client &c, const std::vector<uint8_t> &datagram, uint64_
     return Error::success();
 }
 
+bool NetServer::mustWait(Client &c, const std::string &verb, uint64_t now) const {
+    // From someone loading the level, the game hears of nothing but their
+    // user info, though then everyone else does. A download has a command
+    // for each of its blocks, and a map_restart can come while it's on.
+    if (!_cvars.integer("sv_floodProtect") || verb == "nextdl" || (!c.begun && verb != "userinfo"))
+        return false;
+    const uint64_t ahead = _reserved.empty() ? 0 : kCommandsAhead * kCommandMs;
+    if (now + ahead < c.nextCommandMs)
+        return true;
+    c.nextCommandMs = std::max(c.nextCommandMs, now) + kCommandMs;
+    return false;
+}
+
 Error NetServer::clientCommand(Client &c, const std::string &text) {
     // The engine's own, then the game's.
     const std::vector<std::string> words = splitCommand(text);
@@ -587,7 +629,7 @@ Error NetServer::clientCommand(Client &c, const std::string &text) {
         return _game.userinfoChanged(c.number, c.userinfo);
     }
     if (verb == "disconnect")
-        return drop(c, "disconnected", 0);
+        return drop(c, "disconnected", _lastNow);
     // Downloads, as the original's server: a pak asked for (sent from the
     // next frame on), the client's acknowledgement of each block, stopping,
     // and done (the game state again, with any players who joined meanwhile).
@@ -644,14 +686,16 @@ Error NetServer::clientCommand(Client &c, const std::string &text) {
 
 Error NetServer::addReliable(Client &c, const std::string &text) {
     if (c.reliableSequence - c.reliableAcknowledge >= kMaxReliable)
-        return drop(c, "Server command overflow", 0);
+        return drop(c, "Server command overflow", _lastNow);
     ++c.reliableSequence;
     c.reliable[size_t(c.reliableSequence & (kMaxReliable - 1))] = text;
     return Error::success();
 }
 
 void NetServer::writeReliable(Client &c, wire::MessageWriter &w) {
-    for (int32_t i = c.reliableAcknowledge + 1; i <= c.reliableSequence; ++i) {
+    // (More than are kept only when the last is its goodbye.)
+    for (int32_t i = std::max(c.reliableAcknowledge, c.reliableSequence - kMaxReliable) + 1; i <= c.reliableSequence;
+         ++i) {
         w.byte(kSvcServerCommand);
         w.longValue(i);
         w.string(c.reliable[size_t(i & (kMaxReliable - 1))]);
@@ -897,16 +941,19 @@ Error NetServer::drop(Client &c, const std::string &reason, uint64_t now) {
 
 Error NetServer::frame(uint64_t now) {
     _lastNow = now;
-    // Players the game dropped (kicked, a bad password...).
+    // Players the game dropped (kicked, a bad password...). It may drop
+    // others, or send more commands, as it hears of one: both lists grow.
     const auto &drops = _game.drops();
-    for (; _dropsSeen < drops.size(); ++_dropsSeen)
+    for (; _dropsSeen < drops.size(); ++_dropsSeen) {
+        const auto [number, reason] = drops[_dropsSeen];
         for (Client &c : _clients)
-            if (c.state >= State::kConnected && c.number == drops[_dropsSeen].first) {
+            if (c.state >= State::kConnected && c.number == number) {
                 // As the original's engine when the game drops a player:
                 // told why, and the game told they've gone (ClientDisconnect).
-                if (Error err = drop(c, drops[_dropsSeen].second, now))
+                if (Error err = drop(c, reason, now))
                     return err;
             }
+    }
     // Configstrings that changed, to those that have had a game state.
     const std::vector<std::string> changes = configstringCommands(_configstrings, _game.configstrings());
     _configstrings = _game.configstrings();
@@ -918,7 +965,7 @@ Error NetServer::frame(uint64_t now) {
     // The game's commands to players.
     const auto &commands = _game.serverCommands();
     for (; _serverCommandsSeen < commands.size(); ++_serverCommandsSeen) {
-        const auto &[to, text] = commands[_serverCommandsSeen];
+        const auto [to, text] = commands[_serverCommandsSeen];
         for (Client &c : _clients)
             if (c.state >= State::kPrimed && (to == -1 || to == c.number))
                 if (Error err = addReliable(c, text))

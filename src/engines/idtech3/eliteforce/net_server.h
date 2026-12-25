@@ -117,6 +117,7 @@ private:
         std::string userinfo;
         std::string name;
         int snapMs = 50;
+        uint64_t connectedMs = 0;
         uint64_t lastReceived = 0;
         uint64_t zombieSince = 0;
         int32_t nextSnapshotTime = 0;
@@ -131,7 +132,8 @@ private:
         int32_t gamestateMessage = -1;
         uint64_t gamestateMs = 0;
         GameHost::UserCommand lastCommand;
-        bool begun = false; // put in the level (ClientBegin) since it last loaded
+        bool begun = false;         // put in the level (ClientBegin) since it last loaded
+        uint64_t nextCommandMs = 0; // when its next command is due (mustWait)
         // The rate (bytes a second; `unlimited` on the local network), the
         // last datagram sent, and those waiting for the rate.
         int rate = 3000;
@@ -166,6 +168,8 @@ private:
     Error connect(const reluva::net::Address &from, const std::string &userinfo, uint64_t now);
     std::string infoString(const std::string &challenge) const;
     Error packet(Client &c, const std::vector<uint8_t> &datagram, uint64_t now);
+    // Whether the command `verb` from `c` comes too soon after its last; if not, it counts.
+    bool mustWait(Client &c, const std::string &verb, uint64_t now) const;
     Error clientCommand(Client &c, const std::string &text);
     Error addReliable(Client &c, const std::string &text);
     void writeReliable(Client &c, wire::MessageWriter &w);

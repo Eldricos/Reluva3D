@@ -56,6 +56,7 @@
 #include "tests/engines/idtech3/data/qvm/test_vm_qvm.h"
 #include "engines/idtech3/vm/vm_services.h"
 #include "tests/engines/idtech3/fixtures.h"
+#include "tests/engines/idtech3/qvm_asm.h"
 #include "tests/support/test.h"
 #include "tests/support/zip_writer.h"
 
@@ -78,47 +79,6 @@ using namespace reluva;
 using namespace reluva::idtech3;
 namespace q3 = reluva::idtech3;
 using namespace reluva::idtech3::fixtures;
-
-// Builds a QVM from instructions, initialised data and literals.
-struct QvmAsm {
-    std::vector<std::pair<uint8_t, int32_t>> code;
-    std::vector<uint8_t> data;
-    std::vector<uint8_t> lit;
-    int32_t bss = 0;
-    int add(uint8_t op, int32_t operand = 0) {
-        code.emplace_back(op, operand);
-        return int(code.size()) - 1;
-    }
-    std::vector<uint8_t> build(int32_t magic = 0x12721444) const {
-        std::vector<uint8_t> bytes;
-        for (const auto &[op, v] : code) {
-            bytes.push_back(op);
-            const int n = qvmop::operandSize(op);
-            for (int i = 0; i < n; ++i)
-                bytes.push_back(uint8_t(uint32_t(v) >> (8 * i)));
-        }
-        while (bytes.size() % 4)
-            bytes.push_back(0);
-        std::vector<uint8_t> out;
-        auto i32 = [&](int32_t x) {
-            for (int i = 0; i < 4; ++i)
-                out.push_back(uint8_t(uint32_t(x) >> (8 * i)));
-        };
-        const int32_t header = 32;
-        i32(magic);
-        i32(int32_t(code.size()));
-        i32(header);
-        i32(int32_t(bytes.size()));
-        i32(header + int32_t(bytes.size()));
-        i32(int32_t(data.size()));
-        i32(int32_t(lit.size()));
-        i32(bss);
-        out.insert(out.end(), bytes.begin(), bytes.end());
-        out.insert(out.end(), data.begin(), data.end());
-        out.insert(out.end(), lit.begin(), lit.end());
-        return out;
-    }
-};
 
 static void testQvm() {
     using namespace qvmop;
@@ -372,32 +332,7 @@ static void testQvmLimit(const std::filesystem::path &tmp) {
         CHECK(!vm.call(0, {}, r));
 }
 
-// A program that does each command's part of `commands`, then gives 0.
-static std::vector<uint8_t>
-commandProgram(const std::vector<std::pair<int32_t, std::function<void(QvmAsm &)>>> &commands, int32_t memory = 4096) {
-    using namespace qvmop;
-    constexpr int32_t kFrame = 64;
-    QvmAsm a;
-    a.bss = memory;
-    a.add(kEnter, kFrame);
-    for (const auto &[command, part] : commands) {
-        a.add(kLocal, kFrame + 8), a.add(kLoad4), a.add(kConst, command);
-        const int other = a.add(kNe, 0);
-        part(a);
-        a.add(kConst, 0), a.add(kLeave, kFrame);
-        a.code[size_t(other)].second = int32_t(a.code.size());
-    }
-    a.add(kConst, 0), a.add(kLeave, kFrame);
-    return a.build();
-}
-
-// A system call with these arguments, its result dropped; and the same over and over.
-static void systemCall(QvmAsm &a, int32_t number, const std::vector<int32_t> &args) {
-    using namespace qvmop;
-    for (size_t i = 0; i < args.size(); ++i)
-        a.add(kConst, args[i]), a.add(kArg, 8 + 4 * int32_t(i));
-    a.add(kConst, -1 - number), a.add(kCall), a.add(kPop);
-}
+// A system call over and over.
 static void endlessCalls(QvmAsm &a, int32_t number, const std::vector<int32_t> &args) {
     const int loop = int(a.code.size());
     systemCall(a, number, args);

@@ -10,7 +10,7 @@ model: 2 frames 33579a037595c23c
 server.start: level time 150, 3 linked, configstrings 9712507dd018c034
 world.collision: 264 hits 3697b4a46fa2e1eb
 world.game: a932c25b504898ef
-client.connect: 4 frames, configstrings 59c2f0e44c8b6dc5
+client.connect: 4 frames, configstrings 9c8e64284d21e44f
 play.forward.server: 0ede17f2305b8f25
 play.forward.snapshots: 41 f45f2fef6497b83b
 play.forward.cgame: 1b6b9069023cc89f

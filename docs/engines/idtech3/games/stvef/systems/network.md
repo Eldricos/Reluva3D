@@ -143,7 +143,8 @@ identifies its connection even if a NAT changes its source port.
 4. The server checks the challenge for that address (clients on the
    loopback skip this), finds a slot (an existing one for the same
    address and qport or port is reused; reconnecting faster than
-   `sv_reconnectlimit` seconds, 3, is ignored), asks the server game,
+   `sv_reconnectlimit` seconds, 3, is ignored (0x42f715), except that
+   Reluva answers one it has just let in again), asks the server game,
    and answers `connectResponse` (Lilium adds the challenge; the
    retail client needn't check it). A refusal is `print\n<reason>\n`
    (`Server is full.`, `No or bad challenge for your address.`, the
@@ -621,10 +622,24 @@ Quake III's; 5 is never sent in protocol 24 (the message just ends).
   map_restart's and the current one are ignored quietly.
 - **Client commands** are sent until acknowledged (by the reliable
   acknowledge in snapshots): every unacknowledged one in every packet.
-  The server ignores numbers it has executed, drops a client that skips
-  one ("Lost reliable commands"), and executes at most one a second
-  from an active client (flood protection, `sv_floodProtect`); others
-  are passed to the server game later.
+  The server ignores numbers it has executed and drops a client that
+  skips one ("Lost reliable commands").
+- **Too many commands.** With `sv_floodProtect` 1 (the default) and
+  nobody playing on the server itself (`cl_running` 0), the server takes
+  a command from an active client no sooner than a second after the last.
+  One that comes too soon ends the reading of its message there, moves
+  and all, uncounted, so the client sends it again (`stvoyHM.exe`
+  0x430a10). Without a limit, one client's 65 chat lines fill every
+  client's 64 waiting commands, and all of them are dropped ("Server
+  command overflow"). Reluva's server does the same, but:
+  - where someone plays on the server, which the original leaves
+    unprotected, a client can be four commands ahead: five run at once,
+    then one a second;
+  - `userinfo` is held to it from clients still loading the level too:
+    everyone is sent the configstring it changes;
+  - `disconnect` is always taken, as it won't be sent for long;
+  - `nextdl` is always taken: a map_restart makes clients active even
+    while they download.
 - **move (2)** lets the server delta the next snapshot from the one the
   client last received; **moveNoDelta (3)** asks for a full one. The
   client sends 3 when it has no valid snapshot, when the last message

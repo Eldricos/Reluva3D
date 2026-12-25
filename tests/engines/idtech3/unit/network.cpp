@@ -58,6 +58,7 @@
 #include "tests/engines/idtech3/data/qvm/test_vm_qvm.h"
 #include "engines/idtech3/vm/vm_services.h"
 #include "tests/engines/idtech3/fixtures.h"
+#include "tests/engines/idtech3/qvm_asm.h"
 #include "tests/support/test.h"
 #include "tests/support/zip_writer.h"
 
@@ -371,6 +372,160 @@ static void testRefusedPlayers(const std::filesystem::path &tmp) {
     CHECK(first.state() == ef::NetClient::State::kDisconnected && first.message() == "No name given");
     CHECK(second.state() != ef::NetClient::State::kDisconnected && server.players().size() == 1);
     CHECK(game.clientSlotFree(0) != game.clientSlotFree(1));
+    // One who starts again and is back at once, the level changed meanwhile,
+    // gets in when they may, rather than being told they're still in.
+    ef::NetClient third(network->open(30003), {0x7f000001u, 27960}, "\\name\\Third", 73);
+    for (int t = 0; t < 100 && !primed(third); ++t) // the first's slot is kept for 2 seconds
+        tick({&second, &third});
+    CHECK(primed(third));
+    third.setLoaded();
+    for (int t = 0; t < 20; ++t) // many messages, which another's must pass to be heard on the same channel
+        tick({&second, &third});
+    CHECK(!game.changeLevel("borg2", map, 100, players));
+    server.levelStarted();
+    ef::NetClient back(network->open(30004), {0x7f000001u, 27960}, "\\name\\Third", 73);
+    for (int t = 0; t < 100 && !primed(back); ++t)
+        tick({&second, &back});
+    CHECK(primed(back) && server.players().size() == 2);
+    std::filesystem::remove_all(tmp);
+}
+
+// A player who sends many commands at once doesn't fill the others'
+// queues: they're run in order, a second apart where nobody plays on the
+// server, a few at first where someone does, or as they come with
+// sv_floodProtect 0.
+static void testCommandLimit(const std::filesystem::path &tmp) {
+    namespace ef = eliteforce;
+    constexpr int32_t kSendServerCommand = 17;
+    constexpr int32_t kText = 64;
+    // Each command and change of name is told to everyone twice, and a player's leaving many times.
+    auto tellAll = [](int times) {
+        return [times](QvmAsm &a) {
+            for (int i = 0; i < times; ++i)
+                systemCall(a, kSendServerCommand, {-1, kText});
+        };
+    };
+    std::filesystem::remove_all(tmp);
+    test::writeFile(tmp / "BaseEF" / "pak0.pk3",
+                    test::buildZip({{"vm/qagame.qvm",
+                                     commandProgram({{ef::GameHost::kClientCommand, tellAll(2)},
+                                                     {ef::GameHost::kClientUserinfoChanged, tellAll(2)},
+                                                     {ef::GameHost::kClientDisconnect, tellAll(50)}}),
+                                     {}}}));
+    SearchSet set;
+    std::vector<std::string> warnings;
+    CHECK(!mountGameDir(set, tmp, "BaseEF", 0, warnings));
+    enum class Hosting { kAlone, kPlaying, kUnprotected };
+    for (const Hosting hosting : {Hosting::kAlone, Hosting::kPlaying, Hosting::kUnprotected}) {
+        CvarStore cvars;
+        ef::GameHost game(set, cvars);
+        if (game.load() || game.startLevel("borg2", collisionMap(), 9)) {
+            CHECK(false);
+            return;
+        }
+        game.vm().writeString(kText, "print \"said\"", 64);
+        cvars.set("sv_floodProtect", hosting == Hosting::kUnprotected ? "0" : "1");
+        auto network = net::LoopbackNetwork::create();
+        ef::NetServer server(game, cvars, network->open(27960));
+        if (hosting == Hosting::kPlaying)
+            server.reserve(0);
+        server.levelStarted();
+        uint64_t now = 1000;
+        ef::NetClient loud(network->open(0), {0x7f000001u, 27960}, "\\name\\Loud", 71);
+        ef::NetClient other(network->open(0), {0x7f000001u, 27960}, "\\name\\Other", 72);
+        bool answering = true; // the other
+        auto tick = [&] {
+            for (ef::NetClient *client : {&loud, &other}) {
+                if (client == &other && !answering)
+                    continue;
+                ef::GameHost::UserCommand cmd;
+                cmd.serverTime = game.levelTime();
+                client->addCommand(cmd);
+                client->frame(now);
+            }
+            CHECK(!server.receive(now) && !game.runFrame() && !server.frame(now));
+            now += 50;
+        };
+        for (int i = 0; i < 40 && loud.state() != ef::NetClient::State::kActive; ++i) {
+            tick();
+            for (ef::NetClient *client : {&loud, &other})
+                if (client->takeNewGamestate())
+                    client->setLoaded();
+        }
+        tick();
+        CHECK(loud.state() == ef::NetClient::State::kActive && server.players().size() == 2);
+        const auto said = [&] { return game.serverCommands().size() / 2; };
+        if (hosting == Hosting::kUnprotected) {
+            // One who doesn't answer is told once they do, though they already have all they were sent.
+            answering = false;
+            for (int i = 0; i < 40; ++i) {
+                loud.addClientCommand("say " + std::to_string(i));
+                tick();
+            }
+            CHECK(server.players().size() == 1);
+            answering = true;
+            tick();
+            CHECK(other.state() == ef::NetClient::State::kDisconnected && other.message() == "Server command overflow");
+        }
+        for (int i = 0; i < 40; ++i)
+            loud.addClientCommand("say " + std::to_string(i));
+        tick();
+        tick();
+        if (hosting == Hosting::kUnprotected) {
+            // So is one whose queue is filled at once.
+            for (int i = 0; i < 5; ++i)
+                tick();
+            CHECK(server.players().empty() && loud.state() == ef::NetClient::State::kDisconnected &&
+                  loud.message() == "Server command overflow");
+            continue;
+        }
+        const size_t atOnce = hosting == Hosting::kPlaying ? 5 : 1;
+        CHECK(said() == atOnce);
+        for (int i = 0; i < 200; ++i) // 10 seconds
+            tick();
+        CHECK(said() == atOnce + 10 && server.players().size() == 2);
+        // Nor may someone still loading the level tell everyone of name after name.
+        ef::NetClient loading(network->open(0), {0x7f000001u, 27960}, "\\name\\Loading", 73);
+        auto tickAll = [&](int ticks) {
+            for (int i = 0; i < ticks; ++i) {
+                loading.frame(now);
+                tick();
+            }
+        };
+        for (int i = 0; i < 40 && loading.state() != ef::NetClient::State::kPrimed; ++i)
+            tickAll(1);
+        CHECK(loading.state() == ef::NetClient::State::kPrimed);
+        tickAll(100); // so nothing of the others' still waits
+        for (int i = 0; i < 40; ++i)
+            loading.setUserinfo("\\name\\Loading" + std::to_string(i));
+        while (loud.state() == ef::NetClient::State::kActive && said() < 40 + 1)
+            tickAll(1);
+        CHECK(server.players().size() == 3);
+        // What someone leaving sends isn't kept waiting.
+        for (int i = 0; i < 10; ++i)
+            loud.addClientCommand("say more");
+        loud.disconnect();
+        tick();
+        CHECK(server.players().size() == 2 && server.players()[0].second == "Other");
+        // Joining over and over is told to everyone too: ignored but every 3 seconds.
+        auto socket = network->open(0);
+        const auto joinAgain = [&] {
+            const std::string text = "\xff\xff\xff\xff"
+                                     "connect \"\\protocol\\24\\qport\\74\\name\\Again\"";
+            socket->send({0x7f000001u, 27960}, {text.begin(), text.end()});
+            wire::MessageWriter w;
+            for (int i = 0; i < 3; ++i)
+                w.longValue(0);
+            for (const auto &d : wire::Netchan(true, 74).transmit(w.bytes()))
+                socket->send({0x7f000001u, 27960}, d);
+        };
+        for (int i = 0; i < 100; ++i) {
+            joinAgain();
+            if (i % 10 == 0)
+                tick();
+        }
+        CHECK(server.players().size() == 3 && other.state() == ef::NetClient::State::kActive);
+    }
     std::filesystem::remove_all(tmp);
 }
 
@@ -932,6 +1087,7 @@ static const reluva::test::Suite kSuite(
         {"pure server", [](const std::filesystem::path &tmp) { testPureServer(tmp / "pure"); }},
         {"server stops at the limit", [](const std::filesystem::path &tmp) { testServerStopsAtLimit(tmp / "limit"); }},
         {"refused players", [](const std::filesystem::path &tmp) { testRefusedPlayers(tmp / "refused"); }},
+        {"command limit", [](const std::filesystem::path &tmp) { testCommandLimit(tmp / "commands"); }},
         {"snapshot culling", [](const std::filesystem::path &tmp) { testSnapshotCulling(tmp / "culling"); }},
         {"network play", [](const std::filesystem::path &tmp) { testNetworkPlay(tmp / "netplay", false); }},
         {"network play over sockets",
