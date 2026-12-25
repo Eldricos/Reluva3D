@@ -189,7 +189,7 @@ void playPart1(test::Record &rec, const MetaEngine &engine, GameTarget target) {
                                   enter});
     rec.add(target.gameId + ".titled", played(titled, target) + (titled.endedByItself() ? ", ended by itself" : ""));
 
-    // A key, a boulder into water, a gem out of a wall; a pause; saved in the second place; the menu's help.
+    // A key, a boulder into water, a gem out of a wall; a pause; saved in the second place; the menu's help; no game to restore.
     PlayingSystem first(kStart, {escape,
                                  {key::kEscape, kTap, 3000},
                                  {key::kReturn, kTap, kRoom},
@@ -208,6 +208,10 @@ void playPart1(test::Record &rec, const MetaEngine &engine, GameTarget target) {
                                  {key::kReturn, kTap, kPage}, // the help
                                  {key::kEscape, kTap, kPage},
                                  {key::kF1, kTap, kPage},
+                                 down,
+                                 {key::kReturn, kTap, kPage},
+                                 {key::kReturn, kTap, 500}, // the first place, which is empty
+                                 {key::kEscape, kTap, kPage},
                                  {key::kEscape, kTap, kPage}});
     rec.add(target.gameId + ".played", played(first, target));
 

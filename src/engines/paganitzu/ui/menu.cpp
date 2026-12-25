@@ -49,7 +49,6 @@ constexpr Rect kPage(53, 0, 309, 192);
 constexpr Rect kPicture(137, 5, 233, 101);
 constexpr int kPictureTiles = 36;
 constexpr Rect kUnderPicture(57, 99, 307, 183);
-constexpr Rect kErrorArea(175, 125, 304, 164);
 
 constexpr int kMessageMs = 150; // "Saving" and "Loading" would be gone too soon to read
 
@@ -191,64 +190,74 @@ Menu::Answer Menu::ask(int firstTile, int secondTile) {
     return Answer::kNone;
 }
 
-void Menu::listFiles() {
+/** Writes a saved game's name in the list; the pen is left after it. */
+Point Menu::writeFile(int slot, uint8_t color) {
     constexpr int kFilesX = 87;
     constexpr int kFirstFileY = 130;
-    const ProgramTexts &program = _painter.art().program;
+    Point pen(kFilesX, kFirstFileY + (slot - 1) * kLineHeight);
+    for (const MessageLine &line : _painter.art().program.text(ProgramText::kFile))
+        _painter.write(line.text, pen, color);
+    _painter.write(" " + std::to_string(slot), pen, color);
+    return pen;
+}
+
+void Menu::showFiles(int message) {
+    _painter.message(text::kSelectFile);
+    _painter.message(message);
     for (int slot = 1; slot <= SaveSlots::kCount; ++slot) {
-        Point pen(kFilesX, kFirstFileY + (slot - 1) * kLineHeight);
-        const auto writeOn = [&](ProgramText which) {
-            for (const MessageLine &line : program.text(which))
-                _painter.write(line.text, pen, ega::kLightCyan);
-        };
-        writeOn(ProgramText::kFile);
-        _painter.write(" " + std::to_string(slot), pen, ega::kLightCyan);
+        Point pen = writeFile(slot, ega::kLightCyan);
         if (!_slots.find(slot))
             continue;
         _painter.arrowLeft({pen.x + 2, pen.y - 3}, ega::kLightCyan);
         pen.x += 9;
-        writeOn(ProgramText::kUsed);
+        for (const MessageLine &line : _painter.art().program.text(ProgramText::kUsed))
+            _painter.write(line.text, pen, ega::kLightCyan);
     }
+    _painter.message(text::kKeys);
 }
 
-std::optional<int> Menu::chooseFile(int message, int item) {
-    _painter.message(text::kSelectFile);
-    _painter.message(message);
-    listFiles();
-    _painter.message(text::kKeys);
+/** The place chosen, or none to go back. Says what's done with it. */
+std::optional<int> Menu::chooseFile(int item, int message) {
     _console.controls().forget();
-    return choose({1, SaveSlots::kCount, kFilesTop}, item);
+    const std::optional<int> slot = choose({1, SaveSlots::kCount, kFilesTop}, item);
+    if (slot) {
+        writeFile(*slot, ega::kWhite);
+        sayBeside(message);
+        _console.pause(kMessageMs);
+    }
+    return slot;
+}
+
+/** A message to the right of the list, in place of the last one. */
+void Menu::sayBeside(int message) {
+    constexpr Rect kBeside(175, 125, 304, 164);
+    _painter.fill(kBeside, ega::kBlack);
+    _painter.message(message);
 }
 
 void Menu::save() {
     int item = 1;
-    while (const std::optional<int> slot = chooseFile(text::kToSave, item)) {
+    showFiles(text::kToSave);
+    while (const std::optional<int> slot = chooseFile(item, text::kSaving)) {
         item = *slot;
-        _painter.fill(kErrorArea, ega::kBlack);
-        _painter.message(text::kSaving);
-        _console.pause(kMessageMs);
         const Error err = _slots.save(*slot, _state);
         if (!err)
             return;
         log::warning("paganitzu: %s", err.message.c_str());
-        clear();
-        _painter.message(text::kSaveError);
+        sayBeside(text::kSaveError);
     }
 }
 
 bool Menu::load() {
     int item = 1;
-    while (const std::optional<int> slot = chooseFile(text::kToRestore, item)) {
+    showFiles(text::kToRestore);
+    while (const std::optional<int> slot = chooseFile(item, text::kLoading)) {
         item = *slot;
-        _painter.fill(kErrorArea, ega::kBlack);
-        _painter.message(text::kLoading);
-        _console.pause(kMessageMs);
         const Error err = _slots.load(*slot, _state);
         if (!err)
             return true;
         log::warning("paganitzu: %s", err.message.c_str());
-        clear();
-        _painter.message(text::kLoadError);
+        sayBeside(text::kLoadError);
     }
     return false;
 }

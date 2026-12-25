@@ -53,8 +53,10 @@ private:
     void clear();
     std::optional<int> choose(List list, int item);
     Answer ask(int firstTile, int secondTile);
-    std::optional<int> chooseFile(int message, int item);
-    void listFiles();
+    Point writeFile(int slot, uint8_t color);
+    void showFiles(int message);
+    std::optional<int> chooseFile(int item, int message);
+    void sayBeside(int message);
     void save();
     bool load();
     void help();

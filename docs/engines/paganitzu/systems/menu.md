@@ -46,6 +46,10 @@ At `0986:00c9`. The game stands still behind it.
 The questions have two answers, changed with Up, Down or Tab. When Al is
 dead, the menu opens on *restore*.
 
+A saved game's place turns white once chosen. If it can't be written or read, an
+error takes the place of the advice beside the list, and another can be chosen
+(`0000:7350`, `0000:7394`). *(from the code)*
+
 A saved game keeps the room as it is, half steps and all, but not the codes
 in use, the sound or the joystick.
 

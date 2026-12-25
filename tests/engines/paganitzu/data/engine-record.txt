@@ -4,7 +4,7 @@ paganitzu1.games: 1
 paganitzu1.description: Paganitzu Part 1: Romancing the Rose (unknown release)
 paganitzu1.verify: whole
 paganitzu1.titled: 53160 ms, 80ff8fc1eb6e9a0d, ended by itself
-paganitzu1.played: 25511 ms, 4b2b9e80d3e82406
+paganitzu1.played: 29431 ms, d383f8c3786ea706
 paganitzu1.resumed: 16030 ms, 5c6704413a1f726c
 paganitzu1.saved.2: File 2: room 1, 60 points
 paganitzu1.saved.3: File 3: room 2, 1545 points
