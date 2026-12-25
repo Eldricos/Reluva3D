@@ -230,6 +230,8 @@ void NetServer::levelStarted() {
         _cvars.set("sv_pakNames", _pure ? allNames : "", true);
     }
     _cvars.create("sv_allowDownload", "0", CvarStore::kServerInfo);
+    // So the first game states tell of this level's paks, not the last one's.
+    _game.updateInfoConfigstrings();
     // The entities as the level settled are the baselines new players'
     // snapshots are made from, as the original takes them.
     _baselines.clear();

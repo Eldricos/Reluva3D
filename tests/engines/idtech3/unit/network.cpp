@@ -122,6 +122,7 @@ static void testDownloads(const std::filesystem::path &tmp) {
     server.setFiles(&set);
     server.levelStarted();
     CHECK(cvars.string("sv_referencedPakNames") == "BaseEF/zz_custom ");
+    CHECK(infoValue(game.configstrings().at(1), "sv_referencedPakNames") == "BaseEF/zz_custom "); // at once
     uint64_t now = 1000;
     auto tick = [&](ef::NetClient &client) {
         client.frame(now);

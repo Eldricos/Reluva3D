@@ -296,6 +296,8 @@ public:
     ///@}
     /** The configstrings the game has set (0 and 1 the server's info), by index. */
     const std::map<int32_t, std::string> &configstrings() const { return _configstrings; }
+    /** Makes 0 and 1 from the settings now, rather than after the next frame. */
+    void updateInfoConfigstrings();
     /**
      * What the game sent to clients (SendServerCommand), in order: the
      * client (-1 for all) and the command text.
@@ -327,7 +329,6 @@ private:
     std::string nextEntityToken();
     int32_t entityNumber(int32_t address) const;
     std::string infoString(int32_t flag) const;
-    void updateInfoConfigstrings();
     int32_t entityAddress(int32_t number) const;
     Vec3f readVec(int32_t address);
     void writeVec(int32_t address, const Vec3f &v);
