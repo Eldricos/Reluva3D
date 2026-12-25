@@ -1,0 +1,34 @@
+# Clue: Master Detective reverse-engineering tools
+
+The working tools used to find out how the DOS game of 1989 works, kept so
+the findings in [docs/engines/cluemd/](../../docs/engines/cluemd/) can be
+checked and extended. How they were used:
+[REVERSE_ENGINEERING.md](../../docs/engines/cluemd/REVERSE_ENGINEERING.md).
+
+They are research scripts, not part of Reluva: not built by CMake, not
+tested. They read a copy of the game you own; nothing of the game is in this
+folder, and nothing they write (unpacked programs, listings) belongs in the
+repository.
+
+## Setting up
+
+- Python 3 with `capstone`, and `unicorn` for `emu/`
+  (`pip install capstone unicorn`).
+- Run them with `-I` (`python3 -I py/listing.py ...`). The scripts that use
+  another one find it by their own folder.
+
+## The programs (`py/`)
+
+| Tool | What it does |
+|---|---|
+| `unpack.py OUT PROGRAM...` | Takes the EXEPACK packing off `EGACLUE.EXE`, `CGACLUE.EXE` and `TDYCLUE.EXE`, and writes each as it would be in memory. |
+| `listing.py PROGRAM [SEG:OFF...]` | Its disassembly, by function: all of it, or only those named. `--functions` lists where each starts and its size, `--devices` the interrupts and ports it uses. |
+
+## Running the code (`emu/`)
+
+| Tool | What it does |
+|---|---|
+| `original.py` | `EGACLUE.EXE` loaded into Unicorn, its functions called one at a time with arguments; the others build on it. |
+| `random_numbers.py EGACLUE.EXE` | The game's random numbers against the rule in [program.md](../../docs/engines/cluemd/research/program.md#the-random-numbers), and how soon they repeat. |
+
+Addresses are `segment:offset` in the unpacked program, from its first byte.

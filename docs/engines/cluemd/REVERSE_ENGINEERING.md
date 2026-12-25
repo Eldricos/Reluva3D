@@ -50,6 +50,10 @@ No source code of the game, and no other project's reading of it, was used.
 | `files` | Lists a game folder's files, with their sizes |
 | `verify` | Checks a game folder, as *Verify Game Files* does |
 
+The research scripts are in
+[tools/cluemd-re/](../../../tools/cluemd-re/README.md): the unpacker, the
+disassembly, and the calls into the original.
+
 ## Working files not included
 
 - **The unpacked programs and their disassembly:** the scripts make them

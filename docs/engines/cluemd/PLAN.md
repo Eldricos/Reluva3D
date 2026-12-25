@@ -32,14 +32,14 @@ Play the DOS game as it was, from the player's copy, with Reluva's own code:
 Each ends with something that runs, with its tests and its pages. Each is a
 commit or more on `engine/cluemd-new-engine`.
 
-1. **The engine started, and the game recognised.**
+1. **The engine started, and the game recognised** (done).
    - This release is known by its program's signature, and others by their
      files' names, as *unknown release*. Tests make sure that this engine
      and `clue` never take each other's folders.
    - *Verify Game Files* checks each file Reluva reads.
-   - Still to do: the unpacker and the scripts that call the original's
-     functions, in a `cluemd-re` folder under `tools/`.
-2. **Its files read, and a data viewer.**
+   - The unpacker and the scripts that call the original's functions are
+     in [tools/cluemd-re/](../../../tools/cluemd-re/README.md).
+2. **Its files read, and a data viewer** (next).
    - An EXEPACK reader in `src/common/`, with its page: other DOS games
      will need it.
    - Readers for the screens, the cards, the figures and the font, for EGA
