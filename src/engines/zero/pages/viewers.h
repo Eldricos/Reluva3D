@@ -11,8 +11,8 @@
 // Maps:     every map as it starts: ground, water, sky and what's placed in
 //           it. Drag to look, W/A/S/D to move, E and Q for up and down,
 //           Shift to go faster; G, O, V, U, K and F show or hide the ground,
-//           objects, plants, water, sky and fog; R goes back to the start, I shows
-//           or hides the info.
+//           objects, plants, water, sky and fog; M turns its own sounds on
+//           or off; R goes back to the start, I shows or hides the info.
 // Models:   every model in 3D. Drag to turn, wheel or +/- to zoom, R resets
 //           the view, B shows or hides the bones, I the info. C and V pick
 //           the animation, among those made for its bones; Space pauses.
@@ -20,20 +20,28 @@
 //           format, U and D the mip level, N the face or slice.
 // Fonts:    the game's fonts. P shows the pictures instead of the sample.
 // Text:     the game's texts in each language. Up/Down and the wheel scroll.
+// Sounds:   every bank of samples and every stream. Up/Down pick and play a
+//           sound, Space plays or stops it.
 
 #include "engines/zero/formats/animations.h"
 #include "engines/zero/formats/catalog.h"
+#include "engines/zero/formats/packs.h"
 #include "engines/zero/formats/texts.h"
 #include "engines/zero/formats/textures.h"
+#include "engines/zero/media/sound_player.h"
 #include "engines/zero/render/map_scene.h"
+#include "engines/zero/swbf/map_sounds.h"
 
+#include "audio/mixer.h"
 #include "common/events.h"
 #include "common/system.h"
 #include "graphics/gfx3d.h"
 
 #include <cstdint>
+#include <filesystem>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace reluva::zero {
@@ -50,6 +58,8 @@ struct ViewerContext {
     Surface &screen;
     std::string title; ///< The game's, for the window.
     const Catalog &catalog;
+    std::filesystem::path data; ///< The folder the catalog lists.
+    audio::Mixer &mixer;
 };
 
 /** One of the viewer's pages, a list of things shown one at a time. */
@@ -104,6 +114,7 @@ public:
 
 private:
     void show() override;
+    void loadSounds();
     void resetView();
     void drawInfo();
 
@@ -111,6 +122,8 @@ private:
     gfx::Renderer3D *_renderer = nullptr;
     std::unique_ptr<MapScene> _scene;
     MapScene::Shown _shown;
+    std::unique_ptr<SoundPlayer> _player;
+    std::unique_ptr<swbf::MapSounds> _sounds; // what sounds by itself; it plays through _player
     Surface _overlay;
     std::string _error;
     gfx::Vec3 _eye{};
@@ -229,6 +242,29 @@ private:
     std::vector<const CatalogEntry *> _entries;
     std::vector<std::string> _lines;
     int _top = 0;
+};
+
+/** The game's samples and streams (keys in the comment at the top). */
+class SoundPage : public Page {
+public:
+    /** Lists the banks and streams; a sound is read as it's played. */
+    explicit SoundPage(ViewerContext &ctx);
+    ~SoundPage() override { deactivate(); }
+    size_t count() const override { return _packs.size(); }
+    void activate() override;
+    void deactivate() override;
+    void handleEvent(const Event &ev) override;
+    void update(uint64_t nowMs) override;
+
+private:
+    void show() override;
+    void play();
+    void stop();
+
+    std::vector<std::pair<std::string, Pack>> _packs; // with their files
+    size_t _item = 0;
+    audio::SoundHandle _playing = audio::kNoSound;
+    std::string _info;
 };
 
 } // namespace reluva::zero

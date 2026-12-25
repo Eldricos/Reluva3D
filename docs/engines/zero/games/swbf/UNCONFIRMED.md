@@ -14,6 +14,10 @@ No picture of the original has been compared with Reluva's yet.
   scripts' own numbers.
 - **The loading screen** ([loading.md](systems/loading.md)).
 
+- **How sounds fade, give way and move from side to side**
+  ([sound.md](systems/sound.md)). A recording of the original on a map,
+  standing still beside a waterfall, would settle most of it.
+
 ## Seen running, not traced in the code
 
 None yet.
@@ -23,6 +27,8 @@ None yet.
 - **The bank's samples are 16-bit PCM** and **the streams IMA ADPCM**,
   from their sizes and from how smoothly they decode
   ([sounds.md](formats/sounds.md)). Hearing them would settle both.
+- **The listener's rolloff factor is always 10**, and **which of several
+  places for one stream plays** ([sound.md](systems/sound.md)).
 - **Enter is typed as a new line** in the menus
   ([interface.md](systems/interface.md#keys)).
 - **43 of the properties' names are fitted**, not documented, and the

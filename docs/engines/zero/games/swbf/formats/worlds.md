@@ -17,7 +17,8 @@ sky.
 | `NAME`, `TNAM`, `SNAM` | Its name, its terrain's and its sky's. `yav1`'s sky has another name |
 | `INFO` | Not worked out |
 | `inst` | Something placed: an `INFO` and its own properties, a `PROP` each |
-| `regn`, `BARR`, `Hint` | Regions, barriers, and hints for the computer's soldiers *(inferred)*; only counted |
+| `regn` | A region, below |
+| `BARR`, `Hint` | Barriers, and hints for the computer's soldiers *(inferred)*; only counted |
 
 An `inst`'s `INFO` holds its [class](classes.md) (`TYPE`), its name
 (`NAME`) and its place (`XFRM`, as
@@ -26,6 +27,22 @@ An `inst`'s `INFO` holds its [class](classes.md) (`TYPE`), its name
 Its model is the last `GeometryName` of its own properties, or its
 class's, less `.msh`. Of 8,040 things placed, 1,176 have none: sounds,
 places where vehicles come, dust, grass.
+
+### A region (`regn`)
+
+A part of the map, whose name says what it's for: `soundspace cave`,
+`soundstream bes_amb_wind 1.0` ([sound.md](../systems/sound.md)). Its
+`INFO` holds:
+
+| Chunk | Holds |
+|---|---|
+| `TYPE` | `box`, `sphere` or `cylinder` |
+| `NAME` | Its name |
+| `XFRM` | Its place, as an `inst`'s |
+| `SIZE` | Half its size along its own three axes. A sphere's radius is the length of the three together (0x416442) |
+
+A cylinder stands along its second axis, and is as wide as the other two
+sizes' corner (0x606539).
 
 ### Settings (`sky_`, `prp_`, `bnd_`)
 
@@ -62,4 +79,4 @@ they name, in the map's file first; `MapScene` draws the whole, as
 
 ## Open questions
 
-- Regions, barriers, hints, `PATH` and `plan`.
+- Barriers, hints, `PATH` and `plan`, and a region's own properties (`PROP`).

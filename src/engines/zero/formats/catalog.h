@@ -20,6 +20,7 @@ struct CatalogEntry {
     size_t file = 0;     ///< Its file's index.
     uint64_t offset = 0; ///< Of its data, in the file.
     uint32_t size = 0;
+    uint32_t level = 0; ///< The nested level's name, hashed; 0 in the file's own.
 };
 
 /** A chunk's bytes read from its file, and the chunk they are. */

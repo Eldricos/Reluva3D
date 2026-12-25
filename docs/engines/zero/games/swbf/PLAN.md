@@ -63,9 +63,8 @@ The CDs hold an InstallShield 7 setup, the version
   bump, specmap, detail, scroll, refraction, terrain, foliage, water,
   ocean, sky, particles, shield and others. The models use seven.
 - **Model vertices** come in 12 layouts, packed and unpacked.
-- **Sounds:** the bank's sizes are two bytes a sample, so 16-bit PCM
-  *(inferred)*. The streams are about 1.125 bytes for a sample of two channels,
-  as IMA ADPCM in 36-byte blocks would be *(inferred)*.
+- **Sounds** are 16-bit PCM in the bank and IMA ADPCM in the streams
+  ([sounds.md](formats/sounds.md)).
 - **Films** are Bink `BIKi`, 23 with sound, for which
   [bink.md](../../../../common/video/bink.md) describes Reluva's decoder;
   not yet tried on these.
@@ -147,9 +146,11 @@ committed. `nab1` is the map to begin with: it has the fewest models.
    call; the films and the interface's sounds. Gate: from the logos
    through every menu to a map's loading screen, by the game's own
    scripts.
-7. **Sound** (next): banks, streams, sound properties, 3D sound, music and
-   voices. Gate: every sample and stream decodes.
-8. **A soldier on a map:** collision, moving, jumping, crouching, prone
+7. **Sound** (done but for hearing it): banks, streams, sound properties,
+   3D sound, music and voices, and what a map has to sound by itself. What
+   a battle asks for (its music, its triggers, engines) comes with it, in
+   phases 8 to 10. Gate: every sample and stream decodes.
+8. **A soldier on a map** (next): collision, moving, jumping, crouching, prone
    and rolling, the cameras, first-person models, weapons, shots,
    explosions, damage. Gate: each class of each side spawned and fought
    with on `nab1`.

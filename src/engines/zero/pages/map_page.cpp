@@ -66,6 +66,8 @@ void MapPage::activate() {
 }
 
 void MapPage::deactivate() {
+    _sounds.reset();
+    _player.reset();
     _scene.reset();
     _renderer = nullptr;
 }
@@ -76,6 +78,18 @@ void MapPage::show() {
     _error = _scene->load(_files[_index]).message;
     setTitle(_ctx.catalog.files()[_files[_index]]);
     resetView();
+    loadSounds();
+}
+
+// As in the Civil War's battles, or where there are none, the Clone Wars'.
+void MapPage::loadSounds() {
+    _sounds.reset();
+    _player = std::make_unique<SoundPlayer>(_ctx.mixer);
+    const std::string map = std::filesystem::path(_ctx.catalog.files()[_files[_index]]).stem().string();
+    if (swbf::learnMapSounds(*_player, _ctx.catalog, _ctx.data, map, swbf::Era::kCivilWar) ||
+        swbf::learnMapSounds(*_player, _ctx.catalog, _ctx.data, map, swbf::Era::kCloneWars))
+        _sounds = std::make_unique<swbf::MapSounds>(*_player,
+                                                    swbf::mapSoundsOf(_scene->world(), _ctx.catalog, _files[_index]));
 }
 
 void MapPage::resetView() {
@@ -114,6 +128,8 @@ void MapPage::handleEvent(const Event &ev) {
             _shown.sky = !_shown.sky;
         else if (ev.key == 'f')
             _shown.fog = !_shown.fog;
+        else if (ev.key == 'm')
+            _player->setEnabled(!_player->isEnabled());
         else if (ev.key == 'i')
             _showInfo = !_showInfo;
         else if (ev.key == 'r')
@@ -142,7 +158,8 @@ void MapPage::drawInfo() {
     std::snprintf(text, sizeof text, "%zu things placed, %zu with a model; %zu regions, %zu barriers, %zu hints",
                   world.objects.size(), _scene->drawn(), world.regions.size(), world.barriers, world.hints);
     line(text, {230, 230, 230});
-    std::snprintf(text, sizeof text, "at %.0f %.0f %.0f", _eye[0], _eye[1], _eye[2]);
+    std::snprintf(text, sizeof text, "at %.0f %.0f %.0f, with %zu of its own sounds heard", _eye[0], _eye[1], _eye[2],
+                  _sounds ? _sounds->heard() : 0);
     line(text, {230, 230, 230});
     constexpr size_t kMostProblems = 8;
     size_t shown = 0;
@@ -172,6 +189,9 @@ void MapPage::update(uint64_t nowMs) {
     for (size_t i = 0; i < 3; ++i)
         _eye[i] += forward[i] * way(kForward, kBack) + right[i] * way(kRight, kLeft);
     _eye[1] += way(kUp, kDown);
+    if (_sounds)
+        _sounds->update({_eye, right, {}});
+    _player->update(seconds);
 
     const gfx::Mat4 viewProj = gfx::multiply(gfx::perspective(kFov, float(kScreenW) / float(kScreenH), kNear, kFar),
                                              gfx::lookAlong(_eye, forward, {0, 1, 0}));

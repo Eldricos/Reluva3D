@@ -98,6 +98,7 @@ extended. The facts themselves are on their pages, each with its source.
 | `reluva-tool zero check <file or folder>` | reads every chunk, and counts them by kind |
 | `reluva-tool zero properties <file or folder> [unnamed]` | lists the classes' properties, with their names, or those without one |
 | `reluva-tool zero open <folder>` | opens every texture, font, text, model, animation, sky and map, and lists what they name that isn't there |
+| `reluva-tool zero sounds <install>` | decodes every sample and stream, and looks up what the settings and maps name |
 | `reluva-tool zero packs <file>` | lists a file's banks of sounds, streams and films |
 | `reluva-tool zero extract <file> <pack> <item> <out>` | writes one of them out as WAV or Bink |
 | `reluva-tool zero scripts <folder>` | reads every compiled script |

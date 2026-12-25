@@ -17,6 +17,8 @@
 #            chunk of its containers read and counted by kind (check)
 #   open     every texture, font, text, model, animation, sky and map opened,
 #            and what they name that isn't there listed (open)
+#   sounds   every sample and every piece of a stream decoded, and what the
+#            sounds' settings and the maps name looked up (sounds)
 #   scripts  every compiled script read (scripts)
 #   menus    the menus walked by their own scripts, a way at a time, to the
 #            maps they end at, and by chance (menus)
@@ -56,6 +58,8 @@ elseif(STEP STREQUAL "files")
     record_run(chunks "files, " zero check "${game_dir}")
 elseif(STEP STREQUAL "open")
     record_run(open "opened|placed" zero open "${game_dir}")
+elseif(STEP STREQUAL "sounds")
+    record_run(sounds "decoded|looked up" zero sounds "${game_dir}")
 elseif(STEP STREQUAL "scripts")
     record_run(scripts "scripts" zero scripts "${game_dir}")
 elseif(STEP STREQUAL "menus")

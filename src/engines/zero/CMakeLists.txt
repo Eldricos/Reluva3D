@@ -36,6 +36,7 @@ reluva_add_engine(zero
         swbf/detection.cpp
         swbf/files.cpp
         swbf/loading.cpp
+        swbf/map_sounds.cpp
         swbf/profile.cpp
         swbf/shell.cpp
         swbf/shell_controls.cpp
@@ -56,7 +57,8 @@ reluva_add_engine_tools(zero
         tools/files.cpp
         tools/media.cpp
         tools/menus.cpp
-        tools/scripts.cpp)
+        tools/scripts.cpp
+        tools/sounds.cpp)
 
 # Its data viewer, in reluva-viewer.
 reluva_add_engine_viewers(zero
@@ -65,6 +67,7 @@ reluva_add_engine_viewers(zero
         pages/flat_pages.cpp
         pages/map_page.cpp
         pages/model_page.cpp
+        pages/sound_page.cpp
         pages/viewer.cpp)
 
 # Its tests (tests/engines/zero/), in reluva-tests: the unit tests by
@@ -98,4 +101,4 @@ reluva_add_gamedata_test(zero
     GAME swbf
     ENV RELUVA_SWBF
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files open scripts menus import)
+    STEPS release files open sounds scripts menus import)

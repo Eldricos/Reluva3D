@@ -72,6 +72,8 @@ void Catalog::scan(size_t file) {
         _problems.push_back(_files[file] + ": not a ucfb file");
         return;
     }
+    uint32_t level = 0;
+    uint64_t levelEnd = 0;
     for (uint64_t at = 8; at + 8 <= size;) {
         in.seekg(std::streamoff(at));
         if (!in.read(reinterpret_cast<char *>(header), sizeof header))
@@ -83,8 +85,14 @@ void Catalog::scan(size_t file) {
         }
         if (entry.tag == tag("lvl_")) {
             at = entry.offset + 8; // what's in it is listed with the file's own
+            uint8_t name[4] = {};
+            in.read(reinterpret_cast<char *>(name), sizeof name);
+            level = readLE32(name);
+            levelEnd = entry.offset + entry.size;
             continue;
         }
+        if (entry.offset < levelEnd)
+            entry.level = level;
         std::vector<uint8_t> start(std::min<size_t>(entry.size, kPeek));
         in.read(reinterpret_cast<char *>(start.data()), std::streamsize(start.size()));
         entry.name = nameOf({entry.tag, start.data(), start.size()});

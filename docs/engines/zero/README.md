@@ -41,12 +41,12 @@ moves up to this folder once another game is found to share it.
 | Path | What |
 |---|---|
 | `zero.cpp` | The `MetaEngine` (what the launcher asks) and the `Engine` |
-| `swbf/` | Star Wars Battlefront: recognising, importing and checking it, its files' sizes and MD5s; its menus' functions (`shell*`), profiles and loading screen |
+| `swbf/` | Star Wars Battlefront: recognising, importing and checking it, its files' sizes and MD5s; its menus' functions (`shell*`), profiles, loading screen, and what sounds in a map |
 | `metadata/` | What the launcher says of each game |
 | `formats/` | The `ucfb` container, what's in it, and a catalog of it all |
 | `script/` | Runs the game's Lua scripts |
 | `interface/` | The menus' objects and screens, and drawing them |
-| `media/` | Sounds and films by the scripts' names |
+| `media/` | Sounds, music and films by the game's names for them |
 | `render/` | Textures and models uploaded and drawn, and a whole map |
 | `pages/` | The data viewer's pages |
 | `tools/` | `reluva-tool zero` commands (`reluva-tool help zero` lists them) |

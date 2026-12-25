@@ -5,7 +5,9 @@
 
 #include "engines/viewer.h"
 
+#include "audio/mixer.h"
 #include "common/fs.h"
+#include "common/settings.h"
 #include "engines/zero/pages/viewers.h"
 #include "engines/zero/swbf/files.h"
 
@@ -121,13 +123,24 @@ public:
         if (Error err = catalog.open(*dir))
             return err;
         Surface screen;
-        ViewerContext ctx{_sys, screen, _target.description, catalog};
+        audio::Mixer mixer(_sys.audioRate());
+        mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
+        struct AudioStop {
+            System &sys;
+            bool on;
+            ~AudioStop() {
+                if (on)
+                    sys.stopAudio();
+            }
+        } audioStop{_sys, !audio::startMixerOutput(_sys, mixer)};
+        ViewerContext ctx{_sys, screen, _target.description, catalog, *dir, mixer};
         std::vector<std::unique_ptr<Page>> pages;
         pages.push_back(std::make_unique<MapPage>(ctx));
         pages.push_back(std::make_unique<ModelPage>(ctx));
         pages.push_back(std::make_unique<TexturePage>(ctx));
         pages.push_back(std::make_unique<FontPage>(ctx));
         pages.push_back(std::make_unique<TextPage>(ctx));
+        pages.push_back(std::make_unique<SoundPage>(ctx));
         std::erase_if(pages, [](const std::unique_ptr<Page> &page) { return page->count() == 0; });
         if (pages.empty())
             return Error::fail("Nothing to show in " + dir->string());

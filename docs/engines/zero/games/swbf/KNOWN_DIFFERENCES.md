@@ -30,6 +30,10 @@ None yet.
 - **Shadows and effects aren't drawn.** Those of soldiers, vehicles and
   weapons come with them; a map as it starts has only its weather.
 
+- **Nothing echoes.** The original's reverb needs EAX hardware; without it
+  it has none either.
+- **Sound is mixed for two loudspeakers**, whatever the system has.
+
 ## Additions outside the game
 
 - **Import without setup.** Reluva takes the files off the CDs as the

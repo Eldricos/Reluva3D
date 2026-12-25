@@ -16,9 +16,10 @@
 | `zero.unit.maps` | Settings, skies, classes, worlds, what grows, patches of grass and leaves, how water looks, and ground with its textures' shares, holes, water, heights and coarse copy |
 | `zero.unit.models` | Models that bend and that don't, skeletons, animations and their hash |
 | `zero.unit.names` | Each property name is there once and found by its hash, with its source |
-| `zero.unit.packs` | Banks and streams read and decoded, and a sound played by name |
+| `zero.unit.packs` | Banks and streams read and decoded, one sample under two names, and a sound played by name |
 | `zero.unit.script` | What goes between Lua and the program, calls, errors |
 | `zero.unit.shell` | Profiles written and read, no password in them, saved files' names; the loading screen's settings and movement |
+| `zero.unit.sounds` | What sounds are said to be and inherit, graphs; loudness by distance and side, movement; delays, chances, too many at once, one stream's turns, buses that quieten others; music by importance; a map's own sounds |
 | `zero.unit.textures` | A pixel of every format, cubes and volumes, texts, fonts |
 | `zero.unit.ucfb` | The container: chunks, nested levels, an animation's, broken files; hashes and tags |
 
@@ -43,6 +44,7 @@ RELUVA_SWBF=<install> RELUVA_SWBF_CDS=<folder of the CDs> ctest --test-dir build
 | `release` | What the game is taken for |
 | `files` | Every data file is the original's, and every chunk reads: 141 files, 890,423 chunks |
 | `open` | Every texture, font, text, model, animation, sky and map opens; what they name that isn't there: 14 textures |
+| `sounds` | Every sample (1,560) and piece of a stream (1,270) decodes, as long as it should be; what the settings and maps name is looked up, and every sound a map has by itself is there |
 | `scripts` | Lua reads all 151 scripts |
 | `menus` | The menus walked without a window: a player made; Instant Action, a campaign and Galactic Conquest up to the map they start; the options; multiplayer; and 400 clicks and keys by chance. No script may stop with an error |
 | `import` | The game imported from the CDs (`RELUVA_SWBF_CDS`: their images, or a folder each), every file compared with the install's |
@@ -69,6 +71,10 @@ There are no maps to play yet. For the menus:
 The launcher's windows for importing the
 game and checking its files haven't been tried by hand either.
 
+For the sounds, in the data viewer: the *Sounds* page plays every sample
+and stream, and on *Maps* a map's own sounds are heard as you fly about, on
+`yav1` a waterfall, streams and control panels, on `kas1` the water's edge.
+
 ## Last checked
 
 | Date | Release | Platform | What was checked |
@@ -76,3 +82,4 @@ game and checking its files haven't been tried by hand either.
 | 24 December 2026 | English 1.0 | Linux | Import from the three CD images: 193 files, all byte for byte the install's |
 | 24 December 2026 | English 1.0 | Linux, on a virtual display (Xvfb, a software GPU) | The data viewer: every map, the fonts, English texts, and some of the textures, models and animations; `nab1` flown through |
 | 25 December 2026 | English 1.0 | Linux, on a virtual display (Xvfb, a software GPU), without hearing it | The menus from the logos to the loading screen for `bes2` and back, the game options, Galactic Conquest's maps |
+| 25 December 2026 | English 1.0 | Linux, on a virtual display (Xvfb, a software GPU), without hearing it | The data viewer's Sounds page and `bes1`'s wind, their output recorded and not silent |

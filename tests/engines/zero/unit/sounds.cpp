@@ -2,12 +2,13 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Zero's unit tests: what sounds are said to be, how they're heard from
-// where they are, and music.
+// where they are, music, and what a map has to sound by itself.
 
 #include "engines/zero/media/music_player.h"
 #include "engines/zero/media/sound_player.h"
 #include "engines/zero/media/sound_settings.h"
 #include "engines/zero/media/sound_space.h"
+#include "engines/zero/swbf/map_sounds.h"
 
 #include "audio/mixer.h"
 
@@ -300,6 +301,44 @@ void testMusic(const std::filesystem::path &tmp) {
     CHECK(player.isPlaying("calm"));
 }
 
+void testMapSounds(const std::filesystem::path &tmp) {
+    World world;
+    const auto region = [&](const char *name, float x, float radius) {
+        WorldRegion r;
+        r.shape = WorldRegion::Shape::kSphere;
+        r.name = name;
+        r.place = gfx::identity();
+        r.place[12] = x;
+        r.size = {radius, 0, 0};
+        world.regions.push_back(r);
+    };
+    region("soundstream wind  2.0", 0, 100);
+    region("soundstream sea 1", 500, 50);
+    region("soundspace cave", 0, 10);
+    const std::vector<swbf::MapSound> sounds = swbf::mapSoundsOf(world, Catalog(), 0);
+    CHECK(sounds.size() == 2);
+    if (sounds.size() != 2)
+        return;
+    CHECK(sounds[0].sound == hashName("wind") && sounds[0].stream);
+    CHECK(sounds[0].place.minimum == 50.0f && sounds[0].place.maximum == 100.0f);
+
+    audio::Mixer mixer(kRate);
+    SoundPlayer player(mixer);
+    CHECK(!player.addPacks(writtenSounds(tmp)));
+    player.learn(all({stream("wind", "slow", {number("Mode3D", 1), number("Looping", 1)}),
+                      stream("sea", "quick", {number("Mode3D", 1), number("Looping", 1)})}));
+    swbf::MapSounds map(player, sounds);
+    SoundListener listener;
+    map.update(listener);
+    CHECK(map.heard() == 1 && player.isPlaying("wind") && !player.isPlaying("sea"));
+    listener.position = {500, 0, 0};
+    map.update(listener);
+    CHECK(map.heard() == 1 && !player.isPlaying("wind") && player.isPlaying("sea"));
+    listener.position = {250, 0, 0};
+    map.update(listener);
+    CHECK(map.heard() == 0);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("zero.unit.sounds", {
@@ -309,4 +348,5 @@ static const reluva::test::Suite kSuite("zero.unit.sounds", {
                                                                 {"voices", testVoices},
                                                                 {"buses", testBuses},
                                                                 {"music", testMusic},
+                                                                {"map sounds", testMapSounds},
                                                             });
