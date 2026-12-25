@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// reluva-tool's shared commands for Windows programs: reading them, and running
-// them in the x86 interpreter.
+// reluva-tool's shared commands for Windows and DOS programs: reading them, and
+// running Windows' in the x86 interpreter.
 
 #include "devtools/tool.h"
 
+#include "common/mz.h"
 #include "common/ne.h"
 #include "common/pe.h"
+#include "common/stream.h"
 #include "emulation/x86/cpu.h"
 #include "emulation/x86/disasm.h"
 #include "emulation/x86/media_needs.h"
@@ -22,6 +24,7 @@
 #include <fstream>
 #include <iterator>
 #include <set>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -370,6 +373,17 @@ int cmdNeInfo(int argc, char **argv) {
     return 0;
 }
 
+// `count` 16-bit instructions of a segment's code, from an offset in it.
+void print16(const std::string &segment, std::span<const uint8_t> code, size_t offset, int count) {
+    for (int n = 0; n < count && offset < code.size(); ++n) {
+        const reluva::x86::Instruction i =
+            reluva::x86::disassemble(code.data() + offset, code.size() - offset, uint32_t(offset), 16);
+        std::printf("%s:%04zx  %-6s %s\n", segment.c_str(), offset, i.valid ? i.mnemonic.c_str() : "db",
+                    i.operands.c_str());
+        offset += size_t(std::max(i.size, 1));
+    }
+}
+
 // Instructions of one of a 16-bit file's segments, from an offset in it.
 int cmdNeDisasm(int argc, char **argv) {
     if (argc < 5) {
@@ -390,15 +404,58 @@ int cmdNeDisasm(int argc, char **argv) {
         return 1;
     }
     const reluva::NeImage::Segment &segment = ne.segments[number - 1];
-    auto offset = uint32_t(std::strtoul(argv[4], nullptr, 0));
-    const int count = argc > 5 ? std::atoi(argv[5]) : 32;
-    for (int n = 0; n < count && offset < segment.size && segment.offset + offset < d.size(); ++n) {
-        const size_t at = segment.offset + offset;
-        const size_t left = std::min<size_t>(d.size() - at, segment.size - offset);
-        const reluva::x86::Instruction i = reluva::x86::disassemble(d.data() + at, left, offset, 16);
-        std::printf("%zu:%04x  %-6s %s\n", number, offset, i.valid ? i.mnemonic.c_str() : "db", i.operands.c_str());
-        offset += uint32_t(std::max(i.size, 1));
+    const std::span<const uint8_t> file(d);
+    const size_t begin = std::min<size_t>(segment.offset, d.size());
+    print16(std::to_string(number), file.subspan(begin, std::min<size_t>(segment.size, d.size() - begin)),
+            std::strtoul(argv[4], nullptr, 0), argc > 5 ? std::atoi(argv[5]) : 32);
+    return 0;
+}
+
+bool readMz(const char *path, reluva::MzImage &out) {
+    Bytes d;
+    if (!readFile(path, d))
+        return false;
+    const reluva::Error err = reluva::parseMz(d, out);
+    if (err)
+        std::fprintf(stderr, "%s: %s\n", path, err.message.c_str());
+    return !err;
+}
+
+int cmdMzInfo(int argc, char **argv) {
+    if (argc < 3) {
+        std::fprintf(stderr, "usage: reluva-tool mz-info <file> [unpacked file]\n");
+        return 2;
     }
+    reluva::MzImage mz;
+    if (!readMz(argv[2], mz))
+        return 1;
+    std::printf("%s0x%zx bytes in memory, %zu relocations, starts at %04x:%04x, stack %04x:%04x\n",
+                mz.packed ? "packed by EXEPACK; " : "", mz.memory.size(), mz.relocations.size(), mz.start.segment,
+                mz.start.offset, mz.stack.segment, mz.stack.offset);
+    if (argc > 3 && !reluva::writeFile(argv[3], mz.memory)) {
+        std::fprintf(stderr, "%s can't be written\n", argv[3]);
+        return 1;
+    }
+    return 0;
+}
+
+// A DOS program's instructions, from a place in its memory.
+int cmdMzDisasm(int argc, char **argv) {
+    char *colon = nullptr;
+    const size_t segment = argc > 3 ? std::strtoul(argv[3], &colon, 16) : 0;
+    if (!colon || *colon != ':') {
+        std::fprintf(stderr, "usage: reluva-tool mz-disasm <file> <segment:offset, in hex> [count]\n");
+        return 2;
+    }
+    reluva::MzImage mz;
+    if (!readMz(argv[2], mz))
+        return 1;
+    const std::span<const uint8_t> memory(mz.memory);
+    const size_t begin = std::min(segment * 16, memory.size());
+    char name[16];
+    std::snprintf(name, sizeof name, "%04zx", segment);
+    print16(name, memory.subspan(begin, std::min<size_t>(0x10000, memory.size() - begin)),
+            std::strtoul(colon + 1, nullptr, 16), argc > 4 ? std::atoi(argv[4]) : 32);
     return 0;
 }
 
@@ -412,6 +469,13 @@ const Commands kCommands(
          cmdNeInfo},
         {"ne-disasm", "<file> <segment> <offset> [count]",
          "a 16-bit program's or DLL's instructions, from an offset in one of its segments (from 1)", cmdNeDisasm},
+        {"mz-info", "<file> [unpacked file]",
+         "what a DOS program needs to start, unpacked if EXEPACK packed it; writes its memory to a file if asked",
+         cmdMzInfo},
+        {"mz-disasm", "<file> <segment:offset> [count]",
+         "a DOS program's instructions from a place in its memory (hex; loaded at segment 0), unpacked if EXEPACK "
+         "packed it",
+         cmdMzDisasm},
         {"pe-disasm", "<file.dll|file.exe> <address> [count]",
          "a Windows executable's or DLL's instructions from an address (as loaded at its own base)", cmdPeDisasm},
         {"media-needs", "<game folder|file.exe|file.dll> [-all]",

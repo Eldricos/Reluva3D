@@ -90,6 +90,8 @@ Laid out as `src/common/` is, a page per component:
 - **[setup-factory.md](common/setup-factory.md):** Setup Factory 5
   installers, taken apart without running them.
 - **[ne.md](common/ne.md):** 16-bit Windows executables: their resources.
+- **[mz.md](common/mz.md):** DOS programs, and unpacking those packed by
+  EXEPACK.
 - **[truetype.md](common/truetype.md):** TrueType fonts drawn as Windows
   draws them: their hinting programs run by Reluva's own interpreter.
 - **[winhelp.md](common/winhelp.md):** Windows Help files (`.hlp`): their

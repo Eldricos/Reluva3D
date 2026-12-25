@@ -7,7 +7,8 @@ code back into text, in Intel syntax as capstone writes it, for studying a
 game's executable. `reluva-tool pe-disasm <file> <address> [count]` shows
 any executable's or DLL's instructions from an address, as loaded at its
 own base; `reluva-tool ne-disasm <file> <segment> <offset> [count]` those
-of a [16-bit one](../ne.md).
+of a [16-bit one](../ne.md), and `reluva-tool mz-disasm <file>
+<segment:offset> [count]` those of a [DOS program](../mz.md).
 
 ## What Reluva supports
 
