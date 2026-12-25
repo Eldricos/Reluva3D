@@ -1347,10 +1347,9 @@ The titles, and why each is where it is:
 | Ultimate Yahtzee (hosted) | Launcher only | Options → Game Settings holds advice, sound and scoring, no keys (systems/startup.md). No Game Controls, so its controls are fixed |
 | New Worlds | Launcher only | Game Options holds the volumes and the screen size alone; its keys, mouse buttons and wheel turns are fixed, so Game Controls moves them |
 | SimAnt (hosted) | Launcher only | its keys are fixed in its program; Reluva gives it those for what's bound (its systems/controls.md) |
-| Paganitzu Parts 1 and 2 | Launcher only | their keys are fixed in their programs, which ask only for the keyboard or a joystick (their systems/menu.md) |
+| Paganitzu, its three parts | Launcher only | their keys are fixed in their programs, which ask only for the keyboard or a joystick (their systems/menu.md) |
 
-The testbed diagnostic has no group, and nor does Paganitzu's Part 3,
-which can't be played yet.
+The testbed diagnostic has no group.
 
 A *Launcher only* game without Game Controls (LEGO Island, Ultimate
 Yahtzee) shows "None: its controls are fixed" in the details panel, not
@@ -1785,7 +1784,7 @@ remains open.
 | Generations | Yes | Local gameplay | Native cadence |
 | Harbinger | Yes | Local gameplay | 50–60 |
 | SimAnt (hosted) | No | Everywhere | Its program's pace |
-| Paganitzu (Parts 1 and 2) | Yes | Everywhere | 30–240 |
+| Paganitzu | Yes | Everywhere | 30–240 |
 | Unreal (The Fallen) | Yes | Local gameplay | 60–120 |
 | Testbed | No | Diagnostic | 15–360 |
 

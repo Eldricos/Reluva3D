@@ -35,6 +35,8 @@ constexpr int kNextWindow = 67; // to its top from the last one's
 constexpr Rect kTextPage(5, 5, 197, 200);
 constexpr int kPageGrain = 16;
 
+constexpr int kLetterPictures = 5; // of each letter that gleams
+
 std::string sixDigits(int score) {
     std::string digits = std::to_string(score);
     if (digits.size() < 6)
@@ -54,6 +56,24 @@ void blink(Painter &screen, Point left, Point right, uint64_t ticks) {
 Title::Title(Scene &scene, ScoreTable &scores) : _look(titleLook(scene.art().part)), _scene(scene), _scores(scores) {
     for (const GleamStep &step : _look.gleam)
         _gleam.push_back(Scene::load(scene.art().title, step.picture));
+    if (_look.letterPictures)
+        cutLetters();
+}
+
+/** Each letter's pictures one after another. */
+void Title::cutLetters() {
+    constexpr int kApart = 33;
+    constexpr Rect kPicture(0, 0, 25, 25);
+    Painter &page = _scene.page();
+    page.clear();
+    page.picture(Scene::load(_scene.art().title, _look.letterPictures), {});
+    for (const GleamLetter &letter : _look.letters)
+        for (int i = 0; i < kLetterPictures; ++i) {
+            Rect place = kPicture;
+            place.translate(letter.first.x, letter.first.y + i * kApart);
+            _gleam.push_back(page.grab(place));
+        }
+    _letterSteps.assign(_look.letters.size(), 0);
 }
 
 // 0x1113
@@ -189,6 +209,10 @@ void Title::moveGleam() {
     if (now < _gleamMovesAt)
         return;
     _gleamMovesAt = now + kStepTicks;
+    if (!_letterSteps.empty()) {
+        moveLetters();
+        return;
+    }
     if (_look.gleamRests && _gleamStep == lastStep && random::below(_scene.random(), kOdds) != 0)
         return;
     _gleamStep = _gleamStep % lastStep + 1;
@@ -201,7 +225,25 @@ void Title::moveGleam() {
         _scene.screen().fill(place, ega::kBlack);
 }
 
-/** Al's portrait or the dagger, with an empty page for what's beside it. */
+/** Each starts by chance, and goes through its pictures and back (0x3320). */
+void Title::moveLetters() {
+    constexpr int kOdds = 50; // a step
+    constexpr int kSteps = 2 * kLetterPictures - 1;
+    for (int &step : _letterSteps)
+        if (step == 0 && random::below(_scene.random(), kOdds) == 0)
+            step = 1;
+    for (size_t i = 0; i < _letterSteps.size(); ++i) {
+        int &step = _letterSteps.at(i);
+        if (step == 0)
+            continue;
+        const int picture = (step <= kLetterPictures ? step : 2 * kLetterPictures - step) - 1;
+        // These go where they're told to, unlike the other pictures.
+        _scene.screen().picture(_gleam.at(i * size_t(kLetterPictures) + size_t(picture)), _look.letters.at(i).at);
+        step = step == kSteps ? 0 : step + 1;
+    }
+}
+
+/** Al's portrait, the dagger or the skull, with an empty page for what's beside it. */
 void Title::showBesideText() {
     constexpr int kStride = 8;
     constexpr int kStepUs = 11'700; // about, on the PCs the game was made for
@@ -288,7 +330,6 @@ bool Title::waitForEnter() {
 // 0x406a
 void Title::enterScore(int score) {
     constexpr Point kScoreAt(10, 118);
-    constexpr Rect kNameBox(11, 146, 151, 165);
     if (!_scores.takes(score))
         return;
     showBesideText();
@@ -296,7 +337,7 @@ void Title::enterScore(int score) {
     page.message(_look.newScore);
     Point pen = kScoreAt;
     page.write(_scene.art().titleTexts.yourScore + sixDigits(score) + ".", pen, ega::kLightCyan);
-    page.box(kNameBox);
+    page.box(_look.nameBox, _look.nameBoxEdges);
     _scene.showPage(kTextPage, {kTextPage.left, kTextPage.top}, kPageGrain);
     const std::string name = typeName();
     if (_scene.console().isLeaving())

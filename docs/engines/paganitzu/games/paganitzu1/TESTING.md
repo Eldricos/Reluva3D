@@ -14,6 +14,7 @@ files). They cover all three parts:
 | `paganitzu.unit.pictures` | Memory saved by BASIC; tiles for EGA and CGA; rooms, their tables and each part's tiles; picture libraries; each cut short or damaged |
 | `paganitzu.unit.part1_rules` | Part 1's rules on made-up rooms: each thing Al meets, boulders, creatures, points and lives, pads, every room's own event, the codes |
 | `paganitzu.unit.part2_rules` | The same of Part 2's, with its lava, amulets, burners and levers, crawlers and wraiths, hints and dream |
+| `paganitzu.unit.part3_rules` | The same of Part 3's: balls, ooze, one-way passages and statues, worms, shooters, the other world and its devils, the curse; and its saved games |
 | `paganitzu.unit.saved_games` | The saved games of Parts 1 and 2 written and read back, and with each word damaged in turn; the five places |
 | `paganitzu.unit.play` | The controls, typing among them; a key pressed at any moment of a wait; the speaker's waiting; the texts out of the games' programs |
 | `paganitzu.unit.texts` | Messages; `DRAW`, the font and its outlines; saved games and high scores; each part's sounds |
@@ -29,7 +30,7 @@ of its menu; keys, a boulder, a wall, the pause, the menu, saving, *Continue
 Game*, the way out and the room after it, and a life given up; the ending, by
 its code, a name typed for the high scores, and out. Part 2 is played in the
 same way, with its hint, its amulets, the scene after room 10, the dream and its
-own ending. Starting Part 3 says that it can't be played yet.
+own ending. So is Part 3, with its other world and its ending.
 
 ### The game-files test
 
@@ -48,9 +49,9 @@ RELUVA_PAGANITZU1=/path/to/part1 ctest --test-dir build -R paganitzu1.gamedata
 | `files` | Every numbered file reads, with a checksum of what's in it (`reluva-tool paganitzu files`) |
 | `screens` | Every room and message, drawn for EGA and CGA (`reluva-tool paganitzu screens`) |
 | `sounds` | Every sound (`reluva-tool paganitzu sounds`) |
-| `rooms` | Parts 1 and 2: the same keys played in each of its rooms, by the rules alone (`reluva-tool paganitzu play`) |
-| `whole` | Parts 1 and 2: all the 20 rooms, played one after another to the end by the rules alone, with the keys in `tests/engines/paganitzu/data/part1-keys.txt` and `part2-keys.txt` |
-| `run` | Parts 1 and 2, with a checksum of the screen and its colours at each step (`reluva-tool paganitzu run`): the story, the title and its pages; the hint, moving, the pause, the menu's pages, saving, *Continue Game*, a code and a life given up; *Quit*, a name typed for the high scores, the ending from its start to its question, and the file of scores it leaves. Part 2's has [scenes of its own](../paganitzu2/TESTING.md#automated-checks) |
+| `rooms` | The same keys played in each of its rooms, by the rules alone (`reluva-tool paganitzu play`) |
+| `whole` | All the 20 rooms, played one after another to the end by the rules alone, with the keys in `tests/engines/paganitzu/data/part1-keys.txt` and its likes; in Part 3 also room 13 by way of its other world, with `part3-other-world-keys.txt` |
+| `run` | The game with a checksum of its screen and colours at each step (`reluva-tool paganitzu run`): the story, the title and its pages; the hint, moving, the pause, the menu's pages, saving, *Continue Game*, a code and a life given up; *Quit*, a name typed for the high scores, the ending from its start to its end, and the file of scores it leaves. [Part 2's](../paganitzu2/TESTING.md#automated-checks) and [Part 3's](../paganitzu3/TESTING.md#automated-checks) have scenes of their own |
 
 Records are kept of 1.01 and 1.02 of Part 1, and 1.02 of Parts 2 and 3.
 

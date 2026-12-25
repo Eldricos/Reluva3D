@@ -1,0 +1,15 @@
+# Keys that lead Al from the start of room 13 of Paganitzu's Part 3 to its other world and, in the second
+# paragraph, into it, through it and on to room 14, as part3-keys.txt has them.
+
+U.U.R.R.U.U.U.L.R.L.U.U.R.U.U.R.R.R.R.U.U.U.R.R.R.R.R.L.D.L.L.R.U.R.R.R.L.L.L.L.L.U.U.L.L.L.L.L.D.D.
+L.L.L.L.R.U.U.R.R.R.R.R.R.D.U.D.L.D.L.D...L.U.U.R.D.U.U.U.U.L.L.L.L.L.L.D.D.D.U.D.D.L.U.D.U.L.U.D.U.
+L.R.U.R.R.R.R.R.R.D.D.D.D.D.U.D.L.D.D.D.L.R.U.U.U.L.R.D.D.D.L.D.U.U.R.U.U.U.U.U.U.U.L.L.L.L.L.D.D.D.
+R.D.D.L.L.D.D.D.D.R.R.U.L.R.L.L.U.U.U.U.U.
+
+L.D.R.D.R.R.R.R.R.U.D.D.D.L.U.U.U.U.L.U.U.D.R.R.U.U.U.U.R.R.R.D.D.R.L.L.L.L.L.L.L.L.L.U.U.U.D.L.R.R.
+R.R.R.R.R.R.R.R.R.L.L.L.L.L.U.L.U.U.U.U.D.D.L.L.L.L.U.U.L.L.R.R.R.R.R.R.R.R.R.R.R.R.R.U.U.U.U.U.L.D.
+L.D.D.U.U.D.U.L.U.U.U.U.U.U.U.U.U.U.U.U.D.D.D.U.U.U.U.U.U.U.U.U.U.U.D.D.L.L.L.L.D.D.D.D.D.D.R.D.U.U.
+L.L.L.U.L.L.D.L.U.U.R.U.R.R.R.R.U.R.U.D.L.U.R...U.U.U.D.D.D.D.L.U.D.U.D.D.L.D.D.L.L.L.L.L.U.U.U.U.U.
+U.U.U.U.U.U.U.U.U.U.U.U.U.U.U.U.U.U.U.U.U.U.U.U.U.U.U.U.U.U.U.U.R.U.R.U.R.R.R.R.U.L.D.D.D.D.L.R.L.D.
+D.U.D.D.D.D.U.U.U.U.U.U.D.D.L.U.U.U.U.U.U.U.U.U.U.U.D.L.U.U.U.U.U.U.U.U.U.D.D.U.U.U.U.R.R.R.D.R.R.R.
+U.R.D.U.R.D.R.D.R

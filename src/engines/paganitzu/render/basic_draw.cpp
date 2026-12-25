@@ -45,16 +45,25 @@ void basicDraw(Surface &screen, std::string_view commands, Point at) {
     while (!commands.empty()) {
         const char command = commands.front();
         commands.remove_prefix(1);
-        int number = 0;
         bool hasNumber = false;
-        for (; !commands.empty() && commands.front() >= '0' && commands.front() <= '9'; commands.remove_prefix(1)) {
-            number = std::min(number * 10 + (commands.front() - '0'), kFarthest);
-            hasNumber = true;
-        }
+        const auto readNumber = [&] {
+            int read = 0;
+            for (; !commands.empty() && commands.front() >= '0' && commands.front() <= '9'; commands.remove_prefix(1)) {
+                read = std::min(read * 10 + (commands.front() - '0'), kFarthest);
+                hasNumber = true;
+            }
+            return read;
+        };
+        const int number = readNumber();
         if (command == 'C') {
             color = uint8_t(number);
         } else if (command == 'B') {
             isBlank = true;
+        } else if (command == 'M') { // only after a B: no line is drawn to it
+            if (!commands.empty())
+                commands.remove_prefix(1); // the comma
+            at = {number, readNumber()};
+            isBlank = false;
         } else if (command == 'N') {
             comesBack = true;
         } else if (const Point way = directionOf(command); way.x || way.y) {

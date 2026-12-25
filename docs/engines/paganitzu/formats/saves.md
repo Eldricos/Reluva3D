@@ -1,6 +1,6 @@
 # Paganitzu: saved games and high scores (`.SAV`, `.SCO`)
 
-> **Status:** partial · **Code:** `src/engines/paganitzu/formats/saves.cpp`, `src/engines/paganitzu/part1/saved_game.cpp`, `src/engines/paganitzu/part2/saved_game.cpp` · **Checked on:** a player's seven saved games and three tables of scores · **Confidence:** confirmed unless marked
+> **Status:** decoded · **Code:** `src/engines/paganitzu/formats/saves.cpp`, `src/engines/paganitzu/part1/saved_game.cpp`, `src/engines/paganitzu/part2/saved_game.cpp`, `src/engines/paganitzu/part3/saved_game.cpp` · **Checked on:** a player's seven saved games and three tables of scores · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -22,10 +22,7 @@ counted in words from the first:
 | 3 | The room's number |
 | 7 to 12 | The score, a digit each, the ones first |
 
-What else is known of Part 3 is where Al's lives are, a digit each, in words 14
-and 15 *(seen, not traced)*, and the room's cells, in words 20 to 211.
-
-In the tables of Parts 1 and 2, a list's first word is for its number 1, and
+In the tables below, a list's first word is for its number 1, and
 digits have the ones first.
 
 ### The rest of Part 1's
@@ -109,6 +106,44 @@ The program doesn't use words 0, 4, 6, 13, 16, 19, 212 to 244 and 882 to
 The file leaves out which of Al's amulets has a wraith in it, and the codes in
 use. After loading, no amulet has one.
 
+### The rest of Part 3's
+
+Words 5 to 725 are as in [Part 2](#the-rest-of-part-2s), but for these:
+
+| Word | Field |
+|---|---|
+| 294 to 308 | A creature's kind: 0 none, 1 worm, 2 shooter, 3 devil, 5 a worm that's shut in |
+| 519 on | The ooze's cells, for its flow |
+| 716, 717 | Gems left, in digits |
+
+And after them:
+
+| Word | Field |
+|---|---|
+| 726 | How many statues the room started with, but for empty ones |
+| 727 | How many of them are [one-way passages](../systems/al.md#one-way-passages) |
+| 728 | The bonus, as a number |
+| 729 | 100 when Al's dead, else 0 |
+| 730, 731 | The two places in the list of ooze that were shown last |
+| 732 | How far the room's [events](../systems/room-events.md#part-3s-events) have come; 100 as room 20's second half starts |
+| 733 | 1 if Al looks right, 0 left |
+| 734 | The step Al took last: 1, -1, 16 or -16 |
+| 736 to 831 | Where each creature was drawn in the last three half steps, as Part 2's 738 on |
+| 832 to 879 | The last three cells each creature came to, the newest first, 16 words each |
+| 880 to 1071 | The statues' cells |
+| 1073 to 1264 | The passages' cells; 1 for one that's broken |
+| 1266 to 1457 | The way each points: 1 up, 2 left, 3 down, 4 right |
+| 1458 | The [other world](../systems/al.md#the-other-world): 0 no, 1 yes, 2 and 3 as a room starts after it, lost or won |
+| 1459, 1460 | 1 if Al has a red ball, a blue one |
+| 1461 | The [curse](../systems/al.md#the-curse): 0 none, 1 waiting, 2 and 3 struck, by turns |
+| 1462 | The half steps it has lasted; before it, how often the sleeper was touched |
+| 1465 to 1474 | [Room 20's](../systems/room-events.md#part-3s-last-room) moving walls: each one's cell |
+| 1476 to 1485 | Where each was before |
+| 1486 | [Passes](../systems/game-loop.md#a-pass-and-its-two-halves) since the bonus last fell, 0 to 2 |
+
+The program doesn't use words 0, 4, 6, 13, 16, 19, 212 to 245, 718 to 723, 1463
+and 1464, nor the one before each list. *(from the code)*
+
 ### High scores
 
 Text: the five names, then the five scores, each on a line, the best first.
@@ -119,11 +154,14 @@ A score has a space on each side, as BASIC prints numbers.
 The original takes a saved game from another room if word 3 is changed, and
 starts that room when asked to begin it again.
 
-Part 1 checks nothing it loads: a saved game may hold any room, with
-anything in it. It carries the digits of the score and the lives as it does in
-play, and takes one off the bonus. Lists and places left over from another room
-stay until something writes over them. Part 2 does the same. An amulet that lay
-in the room goes off at once, as its time is from another run of the program.
+Part 1 checks nothing it loads: a saved game may hold any room, with anything in
+it. It carries the digits of the score and the lives as it does in play, and
+takes one off the bonus. Lists and places left over from another room stay until
+something writes over them. Parts 2 and 3 do the same. An amulet that lay in the
+room goes off at once, as its time is from another run of the program.
+
+A saved game of Part 3's ordinary world, loaded while Al is in the other, is
+drawn in the original with the other's tiles until the next room.
 
 ## In Reluva
 
@@ -132,6 +170,8 @@ every variable of them, so each of Reluva and the original loads the other's.
 Reluva refuses a file of another length, or with Al or the way out outside the
 room. Words the program doesn't use are written as 0, and so is the time of Part
 2's amulet, which no loaded game can use.
+
+A saved game of Part 3 always shows its own world's tiles.
 
 `SaveSlots` has the menu's five places. Reluva writes in its own folder of
 saves, never beside the game's files. A place empty there shows the original's
@@ -145,21 +185,21 @@ rest.
 
 ## Sources and checks
 
-- **Where the facts come from:** `paga1.002` and `paga2.002`, where they save,
-  load and start a room; the files.
-- **How it was checked:** in all seven saved games, word 1 is the only cell
-  with 67, and word 2 a way out. The scores of each part's first, `046128`,
-  `050396` and `033959`, are what the original shows after loading it.
-  About 70 saved games of Part 1 were then made up, loaded in the original,
-  played for a moment and saved again; every word came out as
-  [the rules](../systems/game-loop.md) say. The same was done with 61 of Part 2.
-- **Reluva's own:** `paganitzu.unit.saved_games` and
-  `paganitzu.unit.part2_rules`, which also change every word of a file in turn,
-  and the TESTING.md of [Part
-  1](../games/paganitzu1/TESTING.md#against-the-original) and [Part
-  2](../games/paganitzu2/TESTING.md#against-the-original).
+- **Where the facts come from:** each part's `.002`, where it saves, loads and
+  starts a room; the files.
+- **How it was checked:** in all seven saved games, word 1 is the only cell with
+  67, and word 2 a way out. The scores of each part's first, `046128`, `050396`
+  and `033959`, are what the original shows after loading it. About 70 saved
+  games of Part 1 were then made up, loaded in the original, played for a moment
+  and saved again; every word came out as [the rules](../systems/game-loop.md)
+  say. The same was done with 61 of Part 2 and 70 of Part 3.
+- **Reluva's own:** `paganitzu.unit.saved_games`, `paganitzu.unit.part2_rules`
+  and `paganitzu.unit.part3_rules`, which also change every word of a file in
+  turn, and the TESTING.md of [Part
+  1](../games/paganitzu1/TESTING.md#against-the-original), [Part
+  2](../games/paganitzu2/TESTING.md#against-the-original) and [Part
+  3](../games/paganitzu3/TESTING.md#against-the-original).
 
 ## Open questions
 
-- The other variables of Part 3. They come with the reading of its code
-  ([PLAN.md](../PLAN.md#phases), phase 7).
+None.

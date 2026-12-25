@@ -27,7 +27,7 @@ protected:
     void prepareGame() override;
     void prepareRoom() override;
     void placeThing(int cell, int what) override;
-    void meet(int cell, int what) override;
+    Outcome meet(int cell, int what) override;
     bool hasCreature(int cell) const override;
     void sinkBoulder(int from, int to) override;
     Outcome creaturesTurn() override;

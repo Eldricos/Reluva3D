@@ -1,14 +1,15 @@
 # Paganitzu: story, title and menu
 
-> **Status:** partial · **Code:** `src/engines/paganitzu/ui/title.cpp`, `src/engines/paganitzu/ui/title_look.cpp`, `src/engines/paganitzu/ui/story.cpp`, `src/engines/paganitzu/ui/scene.cpp`, `src/engines/paganitzu/render/reveal.cpp` · **Checked against:** the original running · **Confidence:** confirmed unless marked
+> **Status:** done · **Code:** `src/engines/paganitzu/ui/title.cpp`, `src/engines/paganitzu/ui/title_look.cpp`, `src/engines/paganitzu/ui/story.cpp`, `src/engines/paganitzu/ui/scene.cpp`, `src/engines/paganitzu/render/reveal.cpp` · **Checked against:** the original running · **Confidence:** confirmed unless marked
 
 ## Overview
 
 Before and between games a part shows its makers' logos, its story and a title
 with a menu. That's a program of its own, such as Part 1's `paga1.001`, which
-starts the game and is started again when the game ends. Parts 1 and 2 go the
-same way, with [other pictures and pages](#part-2s-pictures-and-pages).
-Addresses are in 1.01's `paga1.001`, but in the section on Part 2. What's
+starts the game and is started again when the game ends. The parts go the same
+way, with other pictures and pages ([Part 2](#part-2s-pictures-and-pages),
+[Part 3](#part-3s-pictures-and-pages)). Addresses are in 1.01's `paga1.001`, but
+in those two sections. What's
 written is all [messages](../formats/messages.md), given here by their numbers.
 
 ## How it works
@@ -25,7 +26,9 @@ text, `PAGA1.TMP`:
 | The game (`767b`) | Room 20 left, or the code 589 | The same, and `-KSEND` with the score |
 
 Part 2 does the same with `PAGA2.TMP`, and has a third such message, `-KSMID`,
-for its [scene after room 10](ending.md#part-2s-middle-scene).
+for its [scene after room 10](ending.md#part-2s-middle-scene). In Part 3 the
+line is in `PAGA3.TMP`, and after room 20 the game starts `paga3.018`, the
+ending, which goes on to the title's program.
 
 After `-KSTITLE` the logos and the story are left out. After `-KSEND` the
 [ending](ending.md) comes first. Both then go to the
@@ -116,6 +119,25 @@ In `paga2.001`, from `0000:0b01` on.
 | The prompt under a page | 407 | 200 |
 | A name for the scores | 408 | 121 |
 
+### Part 3's pictures and pages
+
+In `paga3.001`, segment `0000`.
+
+| | Part 3 |
+|---|---|
+| The story (`0a9b`) | Four pictures over the whole screen, and nine pages: `SKULLE` with 1, 7 and 12, `OMIALDAG` with 16, `ALDEAD` with 19 and 23, `GUTS1E` with 28, 39 and 49 |
+| Its text | In a part of each picture: 0, 34 to 319, 86; 0, 150 to 319, 199; 45, 14 to 300, 60; 152, 33 to 315, 141 |
+| The makers | 56 |
+| The gleam | On five letters of the name (`13f0`), each by itself: five pictures of 25 x 25 pixels from `P3TITANI`, and back. Each letter starts with a chance of 1 in 50 a step (`3320`) |
+| About the game (`27b7`) | The skull, `OMISKULL`, at 205, 5, which stays there, with 74 and 91 |
+| How to order (`283e`) | 110; 129 with a picture of cards; 151 with the same |
+| The prompt under a page | 178 |
+| A name for the scores (`447a`) | 179 |
+
+The [name typed](score-and-lives.md#the-high-scores) is in a box of another
+colour in each part: blue, red and magenta, and Part 3's begins 3 pixels further
+left.
+
 ## In Reluva
 
 `TitleLook` has what differs from part to part. `Game` goes from `playStory` to
@@ -136,8 +158,7 @@ appears, in order.
 
 ## Sources and checks
 
-- **Where the facts come from:** `paga1.001` and `paga2.001` at the addresses
-  above.
+- **Where the facts come from:** each part's `.001` at the addresses above.
 - **How it was checked:** the original was filmed in DOSBox, and Reluva's
   screen laid over the film's: the logos where they stop, the story's first
   four pages, the title, its menu, the scores and the four ordering screens are
@@ -149,8 +170,11 @@ appears, in order.
   scores and makers, the pages about the game and on ordering, and the name
   typed were all found in Reluva's ([Part 2's
   TESTING.md](../games/paganitzu2/TESTING.md#against-the-original)).
+- **Part 3's** was filmed alike ([Part 3's
+  TESTING.md](../games/paganitzu3/TESTING.md#against-the-original)). What isn't
+  in Reluva's is the gleam, which comes by chance, and moments at which the
+  original was still drawing.
 
 ## Open questions
 
-- Part 3: this page is Parts 1 and 2's. It comes in phase 7 of
-  [the plan](../PLAN.md#phases).
+None.

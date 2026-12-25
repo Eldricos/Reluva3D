@@ -1,20 +1,20 @@
-# Paganitzu: texts in the programs (`.001`, `.002`)
+# Paganitzu: texts in the programs (`.001`, `.002`, `.018`)
 
-> **Status:** partial · **Code:** `src/engines/paganitzu/formats/program.cpp` · **Checked on:** both releases of Part 1, and Part 2 · **Confidence:** confirmed unless marked
+> **Status:** decoded · **Code:** `src/engines/paganitzu/formats/program.cpp` · **Checked on:** all four releases · **Confidence:** confirmed unless marked
 
 ## Overview
 
 A part's programs, such as `PAGA1.001` for Part 1's title and `PAGA1.002` for
-its game, hold a few of the lines they show, rather than the [file of
-messages](messages.md). Reluva has none of them, so it reads them from the
-player's copy.
+its game, or `PAGA3.018` for Part 3's ending, hold a few of the lines they show,
+rather than the [file of messages](messages.md). Reluva has none of them, so it
+reads them from the player's copy.
 
 ## Layout
 
 Each program is packed by [LZEXE](../../../common/lzexe.md). Unpacked, its data
 has each string of BASIC's as its length and its address, two bytes each, and
-then its characters. `PAGA1.003`, or `PAGA2.003` in Part 2, is among the first.
-In both releases of Part 1 every text is as far from it.
+then its characters. `PAGA1.003`, or `PAGA2.003` and `PAGA3.003` in the others,
+is among the first. In both releases of Part 1 every text is as far from it.
 
 ### Part 1's game
 
@@ -64,12 +64,49 @@ Those with no colour given are white.
 | `0x6b0` | 15 | Before the score, as a name is typed | 10, 118 |
 | `0x668`, `0x67a`, `0x68c`, `0x69a`, `0x6a6` | 13, 14, 10, 7, 5 | The names on the first table of high scores | [Its file](saves.md#high-scores) |
 
+### Part 3's game
+
+| From `PAGA3.003` | Characters | The text | Where it's written, x and y |
+|---|---|---|---|
+| `0x2a4`, `0x300` | 42, 41 | No text: how `DRAW` draws a red ball and a blue one, for the panel | |
+| `0x34a`, `0x380` | 38, 27 | The [sleeper](../systems/al.md#the-curse) wakes | 75, 29; 75, 38 |
+| `0x3ac`, `0x3de` | 34, 24 | It means to punish Al | 73, 29; 73, 38 |
+| `0x406`, `0x434` | 29, 26 | It curses him | 87, 29; 87, 38 |
+| `0x45e`, `0x48e` | 32, 32 | With what | 77, 29; 77, 38 |
+| `0x4be`, `0x4ee` | 32, 30 | It sends him off | 80, 29; 80, 38 |
+| `0x51c` | 7 | It mutters | 91, 42 |
+| `0x534`, `0x564`, `0x594` | 32, 31, 30 | The way out is shut | 76, 10, then 8 rows apart |
+| `0x80c` | 11 | The pause's, in white | 145, 10 |
+| `0x838` | 12 | The points' heading, as a room ends, in white | 144, 95 |
+| `0x848` | 11 | The same for the other world, in white | 148, 95 |
+| `0xaa4`, `0xaf6` | 4, 4 | Before and after a saved game's number, in the menu | |
+
+Those with no colour given are cyan, 3 in EGA.
+
+### Part 3's title
+
+| From `PAGA3.003` | Characters | The text | Where it's written, x and y |
+|---|---|---|---|
+| `0x20e` | 13 | Asks for Enter, under a page | 121, 199 |
+| `0x696` | 15 | Before the score, as a name is typed | 10, 118 |
+| `0x64e`, `0x660`, `0x672`, `0x680`, `0x68c` | 13, 14, 10, 7, 5 | The names on the first table of high scores | [Its file](saves.md#high-scores) |
+
+### Part 3's ending
+
+| From `PAGA3.003` | Characters | The text | Where it's written, x and y |
+|---|---|---|---|
+| `0xd6` | 27 | A silence, in yellow | 85, 13 |
+| `0xfe` | 32 | Another, in yellow | 66, 13 |
+| `0x208` | 21 | A third, in yellow | 104, 13 |
+| `0x1f8` | 11 | Al calls Maria, in white | 19, 98 |
+| `0x818` | 16 | The god's scream, in light red | 200, 133 |
+
 ## In Reluva
 
-`ProgramTexts` and `TitleTexts` unpack a program, find that file's name in it
-and take each text, if the length before it is the one it should be and it's all
-letters and signs. A program with anything else there gives none of them: the
-game plays without those words, and the log says so.
+`ProgramTexts`, `TitleTexts` and `EndingTexts` unpack a program, find that
+file's name in it and take each text, if the length before it is the one it
+should be and it's all letters and signs. A program with anything else there
+gives none of them: the game plays without those words, and the log says so.
 
 ## Sources and checks
 
@@ -77,8 +114,9 @@ game plays without those words, and the log says so.
   text.
 - **How it was checked:** the texts of 1.01 and 1.02 are the same. Each but the
   one on Al's hair and the last of the names was compared with the original's
-  screen. Of Part 2's, those on amulets, the dream and the shut way out were.
+  screen. Of Part 2's, those on amulets, the dream and the shut way
+  out were; of Part 3's, those of the ending.
 
 ## Open questions
 
-- Part 3's texts, for phase 7 of [the plan](../PLAN.md#phases).
+None.

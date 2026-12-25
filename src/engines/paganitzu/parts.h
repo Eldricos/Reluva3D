@@ -15,10 +15,7 @@
 
 namespace reluva::paganitzu {
 
-/** Whether Reluva can play Part `part` (1-3), and so whether the rest here can be made for it. */
-bool isPlayed(int part);
-
-/** The part's game before any is played. */
+/** The game of Part `part` (1-3) before any is played. */
 std::unique_ptr<PartState> makeState(int part);
 
 /** A part's play: its state, the rules that change it, and the stage they're shown on. */

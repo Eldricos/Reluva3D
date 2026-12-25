@@ -1,12 +1,12 @@
 # Paganitzu: keys, menu and codes
 
-> **Status:** partial · **Code:** `src/engines/paganitzu/ui/menu.cpp`, `src/engines/paganitzu/ui/controls.cpp` · **Checked against:** the original running · **Confidence:** confirmed unless marked
+> **Status:** done · **Code:** `src/engines/paganitzu/ui/menu.cpp`, `src/engines/paganitzu/ui/controls.cpp` · **Checked against:** the original running · **Confidence:** confirmed unless marked
 
 ## Overview
 
 While a room is played, a few keys do more than move Al: a menu, a pause and
 giving up a life. The menu also takes three-digit codes. The title has a
-[menu of its own](title.md#the-title). Parts 1 and 2 are alike but where it says
+[menu of its own](title.md#the-title). The parts are alike but where it says
 otherwise. Addresses are in Part 1's `paga1.002`, 1.01.
 
 ## How it works
@@ -22,7 +22,7 @@ each half of [a pass](game-loop.md#a-pass-and-its-two-halves).
 | Arrows | Move Al |
 | F1, Esc | The menu |
 | P | Pause, until Enter, Space or Esc *(from the code)* |
-| F6 | Gives up a life and starts the room again |
+| F6 | Gives up a life and starts the room again. In the [other world](al.md#the-other-world) of Part 3 it goes back, and costs none |
 | Enter, Space | The same, once Al is dead. In Part 2 they also put down an [amulet](al.md#part-2s-amulets) |
 | Ctrl, Alt and Del together | Leaves the game *(from the code)* |
 
@@ -37,7 +37,7 @@ At `0986:00c9`. The game stands still behind it.
 | Item | What it does |
 |---|---|
 | Save, restore | One of five [saved games](../formats/saves.md) |
-| Help | The keys: message 30, or 228 in Part 2 |
+| Help | The keys: message 30, 228 in Part 2 or 219 in Part 3 |
 | Sound | Asks whether to have sound |
 | Restart | Asks, then starts a new game in room 1 |
 | Quit | Asks, then goes to the title |
@@ -60,13 +60,15 @@ three-digit code, typed on the row of digits. The menu adds 100 to it, and the
 game compares the sum (`0000:6b23`), so the numbers in the program are 100
 higher than what's typed:
 
-| Typed | What it does |
-|---|---|
-| 701 to 720 | Starts room 1 to 20. The score and lives stay |
-| 325 | 99 lives |
-| 642, 643 | Al can't be killed by creatures; he can again |
-| 822, and 723 or 823 | [Points](score-and-lives.md#points) are doubled; no longer: 723 in Part 1, 823 in Part 2 |
-| 589 | The ending |
+| Typed | In Part 3 | What it does |
+|---|---|---|
+| 701 to 720 | 801 to 820 | Starts room 1 to 20. The score and lives stay |
+| 325 | 425 | 99 lives |
+| 642, 643 | 742, 743 | Al can't be killed by creatures; he can again |
+| 822, and 723 or 823 | 922, 923 | [Points](score-and-lives.md#points) are doubled; no longer: 723 in Part 1, 823 in Part 2 |
+| 589 | 689 | The ending |
+
+Part 3 compares what's typed as it is (`0000:7cb0`).
 
 Codes last until a new game, and in Part 2 until the
 [scene](ending.md#part-2s-middle-scene) after room 10. Any other number does
@@ -103,15 +105,16 @@ to change them in, so Game Controls does, with these to start with:
 
 ## Sources and checks
 
-- **Where the facts come from:** `paga1.002` at the addresses above, and
-  `paga2.002`, whose codes are at `0000:7eb7`.
+- **Where the facts come from:** `paga1.002` at the addresses above;
+  `paga2.002`, whose codes are at `0000:7eb7`; and `paga3.002`, at
+  `0000:7cb0`.
 - **How it was checked:** in the original, the menu was used to load and save
   about 70 made-up games; codes 712, 325, 822, 642 and 589 were typed. 643 and
   723 were only read in the code *(from the code)*. In Part 2 about 60 more
   games were loaded and saved, and 703, 714, 325, 642, 822, 823 and 589 typed;
-  643 was only read there too.
+  643 was only read there too. In Part 3 about 70 were loaded and saved, and 689
+  typed; the other codes were only read *(from the code)*.
 
 ## Open questions
 
-- Part 3: this page is Parts 1 and 2's. It comes in phase 7 of
-  [the plan](../PLAN.md#phases).
+None.

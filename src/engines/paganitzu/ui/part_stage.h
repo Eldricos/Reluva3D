@@ -31,7 +31,8 @@ struct PartLook {
     int boulder;
     int sunkBoulder;
     std::span<const int> sparkle; ///< A gem's, a half step each.
-    int flows;                    ///< How often in a pass its water or lava flows,
+    int flows;                    ///< How often its water or lava flows in the second half of a pass,
+    bool flowsInBothHalves;       ///< and in the first,
     bool flowsWhenDead;           ///< and whether it still does, once a half, as Al lies dead.
 };
 
@@ -52,7 +53,9 @@ public:
     /** The whole room as it stands, and the numbers. */
     void redraw();
     /** One half step of the gems' sparkling, a new one of them starting if `another`. */
-    void sparkle(bool another);
+    virtual void sparkle(bool another);
+    /** What's drawn a tick into each half step, as the player sees where everything has come to. */
+    virtual void linger(bool /*second*/) {}
     /** What's drawn once at the end of each pass. */
     virtual void endPass() {}
     /** The box that says the game is paused, until a key is pressed. */
@@ -98,10 +101,14 @@ protected:
     virtual int alsTile() const { return kAlTile; }
     /** What's left of Al once he's dead. */
     virtual int remainsTile() const = 0;
+    /** Whether the last room gives way to the next as every room does. */
+    virtual bool vanishes() const { return true; }
+    /** What's written over the points of a room left behind. */
+    virtual ProgramText pointsTitle() const { return ProgramText::kBonusPoints; }
     virtual bool isFlowing(int what) const = 0;
 
     void drawCells(int first, int last);
-    void drawAl();
+    virtual void drawAl();
     void drawRoom();
     void alStands(int cell);
     /** A tile half way: short of the cell by nearly half, the way the step comes from. */
@@ -109,7 +116,9 @@ protected:
     /** Clears what drawHalfWay() left short of the cell, if it's floor there. */
     void clearHalfWay(int cell, int step);
     /** A message's box over the cells from one corner to the other. */
-    void openMessage(int first, int last);
+    void openMessage(int first, int last) { openMessage(first, last, Painter::areaOf(first, last)); }
+    /** The same for a box that isn't quite those cells. */
+    void openMessage(int first, int last, Rect box);
 
     Painter &painter() const { return _painter; }
     Console &console() const { return _console; }

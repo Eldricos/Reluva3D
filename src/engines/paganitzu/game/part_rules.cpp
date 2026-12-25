@@ -13,8 +13,6 @@ namespace reluva::paganitzu {
 namespace {
 
 constexpr int kFirstRoom = 1;
-constexpr int kLastRoom = 20;
-constexpr int kLivesAtStart = 4;
 constexpr int kMostLives = 99;
 constexpr int kBonusAtStart = 500;
 constexpr int kPassesPerBonus = 3;
@@ -28,20 +26,19 @@ constexpr int kRoomPoints = 1000;
 constexpr int kLastRoomPoints = 16000;
 constexpr int kMostCountedAtOnce = 35;
 
-// The codes the menu takes (docs/engines/paganitzu/systems/menu.md#codes).
-constexpr int kRoomCodes = 700; // room 1's, less 1
-constexpr int kLivesCode = 325;
-constexpr int kUnkillableCode = 642;
-constexpr int kKillableCode = 643;
-constexpr int kDoubleCode = 822;
-constexpr int kEndingCode = 589;
+// The codes the menu takes, from room 1's on (docs/engines/paganitzu/systems/menu.md#codes).
+constexpr int kLivesCode = 325 - 701;
+constexpr int kUnkillableCode = 642 - 701;
+constexpr int kKillableCode = 643 - 701;
+constexpr int kDoubleCode = 822 - 701;
+constexpr int kEndingCode = 589 - 701;
 
 } // namespace
 
 void PartRules::startGame() {
     _state.roomNumber = kFirstRoom;
     _state.score = 0;
-    _state.lives = kLivesAtStart;
+    _state.lives = _numbers.lives;
     _unkillable = false;
     _worth = 1;
     prepareGame();
@@ -61,7 +58,10 @@ void PartRules::startRoom() {
         _state.setRoom(*room);
     prepareRoom();
     _show.roomVanishes();
-    for (const uint16_t index : _rooms.drawOrder()) {
+    Room order = _rooms.drawOrder();
+    if (_numbers.lastCellFirst)
+        std::ranges::reverse(order);
+    for (const uint16_t index : order) {
         const int cell = index + 1;
         _show.cellAppears(cell);
         placeThing(cell, _state.cell(cell));
@@ -99,7 +99,7 @@ void PartRules::beginPass() {
 Outcome PartRules::firstHalf(int step) {
     if (const Outcome outcome = alTurn(step); outcome != Outcome::kGoesOn)
         return outcome;
-    _state.setCell(_state.al, thing::kAlStands);
+    closeAlsCell();
     return creaturesTurn();
 }
 
@@ -142,25 +142,26 @@ bool PartRules::startAgain() {
 }
 
 Outcome PartRules::enterCode(int code) {
-    if (code > kRoomCodes && code <= kRoomCodes + kLastRoom) {
+    const int number = code - _numbers.firstCode;
+    if (number >= 0 && number < kLastRoom) {
         _show.sound(SoundEffect::kFanfare);
-        _state.roomNumber = code - kRoomCodes;
+        _state.roomNumber = kFirstRoom + number;
         leaveThingsBehind();
         startRoom();
         return Outcome::kRoomStarts;
     }
-    if (code == kLivesCode) {
+    if (number == kLivesCode) {
         _state.lives = kMostLives;
         _show.panelChanged();
-    } else if (code == kUnkillableCode || code == kKillableCode) {
-        _unkillable = code == kUnkillableCode;
-    } else if (code == kDoubleCode || code == _numbers.singleCode) {
-        _worth = code == kDoubleCode ? 2 : 1;
-    } else if (code != kEndingCode) {
+    } else if (number == kUnkillableCode || number == kKillableCode) {
+        _unkillable = number == kUnkillableCode;
+    } else if (number == kDoubleCode || code == _numbers.singleCode) {
+        _worth = number == kDoubleCode ? 2 : 1;
+    } else if (number != kEndingCode) {
         return Outcome::kGoesOn;
     }
     _show.sound(SoundEffect::kFanfare);
-    return code == kEndingCode ? Outcome::kWon : Outcome::kGoesOn;
+    return number == kEndingCode ? Outcome::kWon : Outcome::kGoesOn;
 }
 
 Outcome PartRules::alTurn(int step) {
@@ -179,13 +180,17 @@ Outcome PartRules::alTurn(int step) {
 
     const int to = _state.al + step;
     const int what = _state.cell(to);
-    if (what == thing::kOpenDoor)
+    if (isOpenDoor(what))
         return leaveRoom();
     if (what == thing::kFloor || (what == _numbers.boulder && pushBoulder(to)))
         setOff();
     else if (what != _numbers.boulder)
-        meet(to, what);
+        return meet(to, what);
     return Outcome::kGoesOn;
+}
+
+void PartRules::closeAlsCell() {
+    _state.setCell(_state.al, _numbers.alStands);
 }
 
 void PartRules::setOff() {

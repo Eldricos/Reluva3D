@@ -5,7 +5,7 @@
 
 namespace reluva::paganitzu {
 
-void openBox(Painter &painter, Console &console, Rect area) {
+void openBox(Painter &painter, Console &console, Rect area, Painter::Edges edges) {
     constexpr int kGrowth = 10;
     constexpr int kPauseMs = 4; // as fast as the PC manages, in the original
     const int x = area.left + (area.width() - 1) / 2;
@@ -20,10 +20,10 @@ void openBox(Painter &painter, Console &console, Rect area) {
             grown.top -= kGrowth;
             grown.bottom += kGrowth;
         }
-        painter.box(grown);
+        painter.box(grown, edges);
         console.pause(kPauseMs);
     }
-    painter.box(area);
+    painter.box(area, edges);
     console.pause(kPauseMs);
 }
 

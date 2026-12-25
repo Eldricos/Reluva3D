@@ -38,6 +38,15 @@ reluva_add_engine(paganitzu
         part2/rules.cpp
         part2/saved_game.cpp
         part2/stage.cpp
+        part3/battle.cpp
+        part3/creatures.cpp
+        part3/ending.cpp
+        part3/room_events.cpp
+        part3/rules.cpp
+        part3/saved_game.cpp
+        part3/stage.cpp
+        part3/teller.cpp
+        part3/warble.cpp
         parts.cpp
         render/artwork.cpp
         render/basic_draw.cpp
@@ -84,26 +93,23 @@ reluva_add_engine_tests(paganitzu
         ${tests}/unit/play.cpp
         ${tests}/unit/part1_rules.cpp
         ${tests}/unit/part2_rules.cpp
+        ${tests}/unit/part3_rules.cpp
         ${tests}/unit/saved_games.cpp
         ${tests}/unit/texts.cpp
         ${tests}/unit/title.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.pictures unit.part1_rules unit.part2_rules unit.play unit.saved_games
-        unit.texts unit.title engine)
+        unit.detection unit.pictures unit.part1_rules unit.part2_rules unit.part3_rules unit.play
+        unit.saved_games unit.texts unit.title engine)
 
 # Its engine tests with the games' own files (tests/engines/paganitzu/gamedata.cmake),
 # one for each part: RELUVA_PAGANITZU1=<the part's folder> ctest -L gamedata.
 # See docs/DEVELOPMENT.md (Engine tests).
 foreach(part 1 2 3)
-    set(steps release files screens sounds)
-    if(part LESS 3)
-        list(APPEND steps rooms whole run)
-    endif()
     reluva_add_gamedata_test(paganitzu
         NAME paganitzu.paganitzu${part}
         GAME paganitzu${part}
         ENV RELUVA_PAGANITZU${part}
         SCRIPT ${tests}/gamedata.cmake
-        STEPS ${steps})
+        STEPS release files screens sounds rooms whole run)
 endforeach()

@@ -9,12 +9,12 @@
 //
 //   reluva-tests paganitzu.engine [--update]
 //
-// Parts 1 and 2 are played: the story and the title gone through, moved in,
+// Each part is played: the story and the title gone through, moved in,
 // saved from the menu, gone on with in the next room, quit, and won by a
 // code, with a name for the high scores; and in Part 2 Al's dream and the
-// middle scene besides. Starting Part 3 only says why it can't be played yet.
-// Every part's files are gone through in the data viewer. Add steps as the
-// engine learns to run its games, then --update and review the record.
+// middle scene, and in Part 3 the other world and the curse besides. Every
+// part's files are gone through in the data viewer. Add steps as the engine
+// learns more of its games, then --update and review the record.
 
 #include "common/headless_system.h"
 #include "common/stream.h"
@@ -174,7 +174,7 @@ void addPlayed(test::Record &rec, const GameTarget &target, const std::string &s
 }
 
 /** Goes on with a saved game, and types a code in its menu, whose keys are held together; then the rest. */
-PlayingSystem withCode(std::string_view code, std::initializer_list<Press> rest) {
+PlayingSystem withCode(std::string_view code, const std::vector<Press> &rest) {
     std::vector<Press> presses{{key::kF1, kTap, 2 * kPage}};
     for (const char digit : code)
         presses.push_back({uint32_t(digit), kTap});
@@ -190,18 +190,22 @@ constexpr Press thenWait(uint64_t milliseconds) {
     return {0, 0, milliseconds};
 }
 
+/** The answer to whether to play another game. */
+constexpr Press kNoMore{'n', kTap, kPage, 'n'};
+
 /** Types a name for the high scores and leaves the title; the table then. */
-void win(test::Record &rec, const GameTarget &target, uint64_t endingMs, const std::string &file) {
-    PlayingSystem won = withCode("589", {thenWait(endingMs),
-                                         {'n', kTap, kPage, 'n'},
-                                         {'a', kTap, 100, 'a'},
-                                         {'1', kTap, 100, '1'},
-                                         {'a', kTap, 100, 'A'},
-                                         {'b', kTap, 100, 'b'},
-                                         {key::kBackspace, kTap, 100},
-                                         kOpen,
-                                         kEscape,
-                                         kEscape});
+void win(test::Record &rec, const GameTarget &target, std::string_view code, std::vector<Press> ending,
+         const std::string &file) {
+    const std::vector<Press> name{{'a', kTap, 100, 'a'},
+                                  {'1', kTap, 100, '1'},
+                                  {'a', kTap, 100, 'A'},
+                                  {'b', kTap, 100, 'b'},
+                                  {key::kBackspace, kTap, 100},
+                                  kOpen,
+                                  kEscape,
+                                  kEscape};
+    ending.insert(ending.end(), name.begin(), name.end());
+    PlayingSystem won = withCode(code, ending);
     addPlayed(rec, target, "won", won);
     std::vector<uint8_t> scores;
     readFile(target.savePath / file, scores);
@@ -279,7 +283,7 @@ void playPart1(test::Record &rec, const MetaEngine &engine, GameTarget target) {
     addSaves(rec, engine, target);
 
     target.resumeSave = "3";
-    win(rec, target, 200'000, "P1_HIGH.SCO");
+    win(rec, target, "589", {thenWait(200'000), kNoMore}, "P1_HIGH.SCO");
 
     // As the launcher starts it.
     PlayingSystem launched(kStart, {kEnter});
@@ -373,7 +377,75 @@ void playPart2(test::Record &rec, const MetaEngine &engine, GameTarget target) {
     PlayingSystem leaving = withCode("710", {thenWait(5000), {key::kLeft, kStep, 500}, {key::kRight, 1200, 200'000}});
     addPlayed(rec, target, "middle", leaving);
 
-    win(rec, target, 330'000, "P2_HIGH.SCO");
+    win(rec, target, "589", {thenWait(330'000), kNoMore}, "P2_HIGH.SCO");
+}
+
+void playPart3(test::Record &rec, const MetaEngine &engine, GameTarget target) {
+    // The logos and the whole story; the title left alone; its scores, and out by its last item.
+    PlayingSystem titled(kStart, {{'x', kTap, 6000}, // too early to turn a page
+                                  {'x', kTap, kPage},
+                                  kOpen,
+                                  kOpen,
+                                  kOpen,
+                                  kOpen,
+                                  kOpen,
+                                  {key::kReturn, kTap, 32000}, // its last page, and the title's others by themselves
+                                  kDown,
+                                  kOpen, // the scores
+                                  kEscape,
+                                  kUp,
+                                  kUp,
+                                  kEnter});
+    addPlayed(rec, target, "titled", titled);
+
+    // What's said as it starts; a red ball and a gem; the ball given for some ooze, and a boulder pushed; saved.
+    PlayingSystem first(kStart, {kEscape,
+                                 {key::kEscape, kTap, 3000},
+                                 {key::kReturn, kTap, kRoom},
+                                 kOpen,
+                                 {key::kLeft, kStep, 1000},
+                                 {key::kRight, 2500},
+                                 kMenu,
+                                 kOpen,
+                                 kDown,
+                                 kOpen,
+                                 kMenu,
+                                 kDown,
+                                 kDown,
+                                 kOpen, // the help
+                                 kBack,
+                                 kBack});
+    addPlayed(rec, target, "played", first);
+
+    // By the way to the other world, a while among its devils, and what's there; the sleeper woken, and Al as a devil; saved.
+    target.resumeSave = "2";
+    PlayingSystem warped = withCode("813", {thenWait(5000),
+                                            {key::kLeft, kStep, 8000},
+                                            {key::kRight, 2500, 12'000},
+                                            {key::kRight, 250, 1500},
+                                            kOpen,
+                                            {key::kRight, 250, 1500},
+                                            kOpen,
+                                            {key::kRight, 250, 1500},
+                                            kOpen,
+                                            kOpen,
+                                            kOpen,
+                                            kOpen,
+                                            kOpen,
+                                            {key::kDown, 1000, 3000},
+                                            kMenu,
+                                            kOpen,
+                                            kDown,
+                                            kDown,
+                                            kOpen});
+    addPlayed(rec, target, "warped", warped);
+    addSaves(rec, engine, target);
+    target.resumeSave = "3";
+
+    // The key that each of its two pages waits for ends any that's only read for a while too.
+    std::vector<Press> ending(22, {'x', kTap, 30'000});
+    ending.push_back(thenWait(200'000));
+    win(rec, target, "689", ending, "P3_HIGH.SCO");
 }
 
 void engineTest(const std::filesystem::path &tmp) {
@@ -403,9 +475,7 @@ void engineTest(const std::filesystem::path &tmp) {
         } else if (id == "paganitzu2") {
             playPart2(rec, *engine, target);
         } else {
-            HeadlessSystem system;
-            const Error err = engine->create(system, target)->run();
-            rec.add(id + ".run", err ? err.message : "ended");
+            playPart3(rec, *engine, target);
         }
 
         // The room in CGA, with its cells' numbers; the first pictures and the last; the message; two sounds.

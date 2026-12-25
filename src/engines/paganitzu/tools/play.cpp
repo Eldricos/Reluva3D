@@ -18,6 +18,9 @@
 #include "engines/paganitzu/part2/rules.h"
 #include "engines/paganitzu/part2/show.h"
 #include "engines/paganitzu/part2/state.h"
+#include "engines/paganitzu/part3/rules.h"
+#include "engines/paganitzu/part3/show.h"
+#include "engines/paganitzu/part3/state.h"
 #include "engines/paganitzu/parts.h"
 #include "engines/paganitzu/tools/support.h"
 
@@ -225,10 +228,48 @@ private:
     part2::Rules _rules;
 };
 
+class Teller3 : public Teller, public part3::Show {
+public:
+    using Teller::message;
+    void message(int number) override { std::printf("  message %d\n", number); }
+    void ballTaken(int cell) override { tell("a ball is taken from", cell); }
+    void oozeGoes(int cell) override { tell("the ooze is gone from", cell); }
+    void oneWayTurns(int cell) override { tell("a one-way passage turns in", cell); }
+    void statueMoves(int /*from*/, int to) override { tell("a statue goes to", to); }
+    void statuesBreak(std::span<const int> cells) override {
+        for (const int cell : cells)
+            tell("a statue breaks in", cell);
+    }
+    void curseTurns() override { std::printf("  the curse comes or goes\n"); }
+    void alShoved(int from) override { tell("Al is shoved from", from); }
+    void worldTurns() override { std::printf("  another world\n"); }
+    void shooterFires(int cell) override { tell("a shot from", cell); }
+    void alDies() override { std::printf("  Al dies\n"); }
+    void wallsVanish(std::span<const int> cells) override {
+        for (const int cell : cells)
+            tell("a wall vanishes from", cell);
+    }
+    void oozeDrains() override { std::printf("  the ooze drains\n"); }
+};
+
+class Player3 : public Player {
+public:
+    explicit Player3(const Rooms &rooms) : _rules(_state, rooms, _teller, kSeed) {}
+    PartState &state() override { return _state; }
+    PartRules &rules() override { return _rules; }
+
+private:
+    part3::State _state;
+    Teller3 _teller;
+    part3::Rules _rules;
+};
+
 std::unique_ptr<Player> makePlayer(int part, const Rooms &rooms) {
     if (part == 1)
         return std::make_unique<Player1>(rooms);
-    return std::make_unique<Player2>(rooms);
+    if (part == 2)
+        return std::make_unique<Player2>(rooms);
+    return std::make_unique<Player3>(rooms);
 }
 
 int cmdPlay(int argc, char **argv) {
@@ -237,8 +278,6 @@ int cmdPlay(int argc, char **argv) {
     const Folder folder(argv[2]);
     if (!folder.part)
         return 1;
-    if (!isPlayed(folder.part->number))
-        return fail("this part can't be played yet");
     Rooms rooms;
     if (!folder.read(".007", [&](const std::vector<uint8_t> &file) { return rooms.read(file); }))
         return 1;

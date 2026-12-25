@@ -26,6 +26,15 @@ enum class ProgramText {
     kOnlyADream,
     kAwake,
     kAmuletDrawing, ///< What BASIC's DRAW is given for each on the panel; it has no place.
+    kSleeper,       ///< Part 3's room 14's, asleep, and what he says once woken: this and the next five.
+    kWoken,
+    kPunished,
+    kCursed,
+    kBecomesDevil,
+    kBegone,
+    kRedBallDrawing, ///< Part 3's, for BASIC's DRAW: the balls beside the room, with their places.
+    kBlueBallDrawing,
+    kWarpBonus, ///< Part 3's, in kBonusPoints' place after its other world.
     kPaused,
     kBonusPoints,
     kFile, ///< Written before a saved game's number, and kUsed after it: neither has a place.
@@ -56,6 +65,18 @@ struct TitleTexts {
 
     /** Fails, leaving every text empty, unless the program is one whose texts are where they're known to be. */
     Error read(int part, std::span<const uint8_t> file);
+};
+
+/** The same of Part 3's ending program, PAGA3.018. */
+struct EndingTexts {
+    MessageLine silence;
+    MessageLine moreSilence;
+    MessageLine stunnedSilence;
+    MessageLine maria; ///< Al's, once she lies there.
+    MessageLine scream;
+
+    /** Fails, leaving every text empty, unless the program is one whose texts are where they're known to be. */
+    Error read(std::span<const uint8_t> file);
 };
 
 } // namespace reluva::paganitzu

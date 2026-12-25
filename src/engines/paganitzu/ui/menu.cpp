@@ -35,7 +35,7 @@ struct MenuTexts {
 
 namespace {
 
-constexpr std::array<MenuTexts, 2> kTexts{{{.items = 1,
+constexpr std::array<MenuTexts, 3> kTexts{{{.items = 1,
                                             .keys = 8,
                                             .noSaving = 10,
                                             .areYouSure = 15,
@@ -66,7 +66,23 @@ constexpr std::array<MenuTexts, 2> kTexts{{{.items = 1,
                                             .saving = 251,
                                             .loading = 252,
                                             .saveError = 253,
-                                            .loadError = 258}}};
+                                            .loadError = 258},
+                                           {.items = 190,
+                                            .keys = 197,
+                                            .noSaving = 199,
+                                            .areYouSure = 204,
+                                            .toRestart = 206,
+                                            .toQuit = 207,
+                                            .soundEffects = 208,
+                                            .enterCode = 210,
+                                            .helpPage = 219,
+                                            .selectFile = 229,
+                                            .toSave = 230,
+                                            .toRestore = 236,
+                                            .saving = 240,
+                                            .loading = 241,
+                                            .saveError = 242,
+                                            .loadError = 247}}};
 
 /** The items, by their lines' numbers. */
 enum Item { kSave = 1, kLoad, kHelp, kSound, kRestart, kQuit, kReturn };

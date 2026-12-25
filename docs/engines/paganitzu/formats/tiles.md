@@ -12,7 +12,7 @@ pixels. Every set comes twice: for EGA's 16 colours and for CGA's 4.
 | The rooms, and what moves in them | `.012`, `.013` | `.012`, `.013` | `.012`, `.013` |
 | The menus and the frames around text | `.010`, `.011` | `.010`, `.011` | `.010`, `.011` |
 | Digits, for the panel beside the room | `.014`, `.015` | `.014`, `.015` | `.014`, `.015` |
-| Acted scenes | `.016`, `.008` | `.016` to `.021` | `.016`, `.017` |
+| Acted scenes; in Part 3 the [other world's](../systems/al.md#the-other-world) rooms | `.016`, `.008` | `.016` to `.021` | `.016`, `.017` |
 | A fire and a pair of eyes, on a story picture | | `.009` | |
 
 The first of each pair is EGA's, and the second CGA's. Part 2's `.009` has

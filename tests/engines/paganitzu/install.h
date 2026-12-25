@@ -17,10 +17,10 @@ namespace reluva::test {
 
 /** What's needed to play a part: enough messages, rooms with a way out and some of most things, and pictures. */
 ///@{
-inline std::vector<uint8_t> makePlayedMessages() {
-    constexpr int kMessages = 420;
+inline std::vector<uint8_t> makePlayedMessages(int part) {
+    const int messages = part == 3 ? 720 : 420;
     FileWriter file;
-    for (int i = 0; i < kMessages; ++i)
+    for (int i = 0; i < messages; ++i)
         file.padTo(size_t(i) * 56).u16(4 + 2).u8(60 + i % 20 * 10).u8(10 + i % 16 * 8).text("AeAB");
     return file.data;
 }
@@ -45,6 +45,20 @@ inline std::vector<uint8_t> makePlayedRooms2() {
     return makeBsave(makeRooms(rooms));
 }
 
+/** Rooms 1, 2, and 13 with the way to its other world beside Al, which is 27; the next has the sleeper beside him. */
+inline std::vector<uint8_t> makePlayedRooms3() {
+    std::vector<paganitzu::Room> rooms(30);
+    const auto make = [](std::initializer_list<std::string_view> rows) { return makeRoom(rows, kThings3); };
+    rooms[1] = make({"RAg.~..O.r...g", "D#.##l########", "w.......P.....", "#####.##.##.##", "Q....l.....E..",
+                     "############.#", "u.d.r.........", "..............", "O##########.##", "...^#........."});
+    rooms[2] = make({"...A.."});
+    rooms[13] = make({"g", "", "", "", "A."});
+    rooms[13][80] = 0;
+    rooms[14] = make({"AE............", "..............", ".............."});
+    rooms[27] = make({"A....g", "", "", "w......"});
+    return makeBsave(makeRooms(rooms));
+}
+
 /** With the pictures of the title, the story and what's told later all in one. */
 inline std::vector<uint8_t> makePlayedLibrary1() {
     return makeLibrary({"P2APOEGA", "P2SOFEGA", "P2PROEGA", "P2PREEGA", "P1_BACKE", "P1_TITEG", "P2BAKTIT",
@@ -58,29 +72,25 @@ inline std::vector<uint8_t> makePlayedLibrary2() {
                         "CARDSE",   "ALTALKE",  "ALSBACKE", "BACK2",    "BLUEAL",   "BLUEOMI",  "ALDEAD",
                         "OMIDAG",   "OMIALDAG", "BLUEDIE",  "ALAWE"});
 }
+inline std::vector<uint8_t> makePlayedLibrary3() {
+    return makeLibrary({"P2APOEGA", "P2SOFEGA", "P2PROEGA", "P2PREEGA", "ALDEAD",   "GUTS1E",  "P3TITE",
+                        "P3TITANI", "OMISKULL", "P2BAKTIT", "CARDSE",   "EGAALSP2", "EGASKSM", "COSMO",
+                        "PAGANITZ", "OMICLOSE", "EXTHUT",   "HUTINT2",  "OMISHOW2", "NIGHT",   "ENDBL1",
+                        "ENDBL2",   "FINALSP",  "SKARENA",  "SUNSET1"});
+}
 ///@}
 
-/** The smallest file that reads as `content`; Parts 1's and 2's can be played with. */
+/** The smallest file that reads as `content`, and can be played with. */
 inline std::vector<uint8_t> makeContent(int part, paganitzu::Content content) {
     switch (content) {
     case paganitzu::Content::kProgram:
-        if (part == 3)
-            return FileWriter().text("MZ made up").data;
-        return part == 1 ? makeProgram1() : makeProgram2();
+        return part == 1 ? makeProgram1() : part == 2 ? makeProgram2() : makeProgram3();
     case paganitzu::Content::kFont:
         return makeFont();
     case paganitzu::Content::kMessages:
-        if (part != 3)
-            return makePlayedMessages();
-        return FileWriter().u16(6).u8(0).u8(0).text("AeHI").data;
-    case paganitzu::Content::kRooms: {
-        if (part != 3)
-            return part == 1 ? makePlayedRooms1() : makePlayedRooms2();
-        paganitzu::Room room{};
-        for (size_t cell = 0; cell < room.size(); ++cell)
-            room[cell] = uint16_t(cell % 40);
-        return makeBsave(makeRooms({{}, room}));
-    }
+        return makePlayedMessages(part);
+    case paganitzu::Content::kRooms:
+        return part == 1 ? makePlayedRooms1() : part == 2 ? makePlayedRooms2() : makePlayedRooms3();
     case paganitzu::Content::kEgaPictures:
     case paganitzu::Content::kCgaPictures: {
         FileWriter tiles;
@@ -89,9 +99,7 @@ inline std::vector<uint8_t> makeContent(int part, paganitzu::Content content) {
         return makeBsave(tiles.data);
     }
     case paganitzu::Content::kPictureLibrary:
-        if (part == 3)
-            return makeLibrary();
-        return part == 1 ? makePlayedLibrary1() : makePlayedLibrary2();
+        return part == 1 ? makePlayedLibrary1() : part == 2 ? makePlayedLibrary2() : makePlayedLibrary3();
     }
     return {};
 }
@@ -106,7 +114,8 @@ inline void makePaganitzu(const std::filesystem::path &dir, const std::string &g
                 const auto content = paganitzu::contentOf(part, std::filesystem::path(file.name).extension().string());
                 if (!content)
                     continue;
-                const std::vector<uint8_t> data = makeContent(part, *content);
+                const bool isEnding = file.name == "paga3.018";
+                const std::vector<uint8_t> data = isEnding ? makeEndingProgram() : makeContent(part, *content);
                 std::ofstream(dir / file.name, std::ios::binary)
                     .write(reinterpret_cast<const char *>(data.data()), std::streamsize(data.size()));
             }

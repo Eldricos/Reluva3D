@@ -25,6 +25,8 @@ TitleLook makeLook1() {
     look.besideTextMovesTo = 197;
     look.about = {303, 320};
     look.newScore = 408;
+    look.nameBox = {11, 146, 151, 165};
+    look.nameBoxEdges = {ega::kBlue, ega::kLightBlue};
     look.cheats = 339;
     look.order = {{{396, 389}, false}, {{358}, false}, {{380}, true}};
     look.pressAKey = 407;
@@ -52,9 +54,42 @@ TitleLook makeLook2() {
     look.besideTextMovesTo = 200;
     look.about = {85, 102};
     look.newScore = 121;
+    look.nameBox = {11, 146, 151, 165};
+    look.nameBoxEdges = {ega::kRed, ega::kLightRed};
     look.cheats = 132;
     look.order = {{{151}, false}, {{173}, true}};
     look.pressAKey = 200;
+    return look;
+}
+
+/** From paga3.001: the story's 0x0a9b, the letters' 0x13f0 and 0x33c1, the skull 0x37d9, and the pages 0x27b7 and 0x283e. */
+TitleLook makeLook3() {
+    constexpr Rect kAll(0, 0, 320, 200);
+    constexpr Rect kOverSkull(0, 34, 320, 87);
+    constexpr Rect kUnderDagger(0, 150, 320, 200);
+    constexpr Rect kOverAl(45, 14, 301, 61);
+    constexpr Rect kInWall(152, 33, 316, 142);
+    TitleLook look;
+    look.story = {{"SKULLE.PCC", {}, kAll, kOverSkull, {kOverSkull.left, kOverSkull.top}, {1, 7, 12}},
+                  {"OMIALDAG.PCX", {}, kAll, kUnderDagger, {kUnderDagger.left, kUnderDagger.top}, {16}},
+                  {"ALDEAD.PCC", {}, kAll, kOverAl, {kOverAl.left, kOverAl.top}, {19, 23}},
+                  {"GUTS1E.PCC", {}, kAll, kInWall, {kInWall.left, kInWall.top}, {28, 39, 49}}};
+    look.title = "P3TITE.PCC";
+    look.makers = 56;
+    look.gleamRests = false;
+    look.letterPictures = "P3TITANI.PCC";
+    look.letters = {
+        {{9, 5}, {34, 52}}, {{45, 3}, {200, 16}}, {{79, 4}, {105, 61}}, {{121, 3}, {226, 65}}, {{156, 6}, {270, 93}}};
+    look.besideText = "OMISKULL.PCC";
+    look.besideTextAt = {205, 5};
+    look.besideTextMovesTo = 205;
+    look.about = {74, 91};
+    look.newScore = 179;
+    look.nameBox = {8, 146, 151, 165};
+    look.nameBoxEdges = {ega::kMagenta, ega::kLightMagenta};
+    look.cheats = 110;
+    look.order = {{{129}, false}, {{151}, true}};
+    look.pressAKey = 178;
     return look;
 }
 
@@ -63,7 +98,8 @@ TitleLook makeLook2() {
 const TitleLook &titleLook(int part) {
     static const TitleLook kLook1 = makeLook1();
     static const TitleLook kLook2 = makeLook2();
-    return part == 1 ? kLook1 : kLook2;
+    static const TitleLook kLook3 = makeLook3();
+    return part == 1 ? kLook1 : part == 2 ? kLook2 : kLook3;
 }
 
 } // namespace reluva::paganitzu

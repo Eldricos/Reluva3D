@@ -20,12 +20,16 @@ enum class Outcome {
 
 /** What differs between the parts in what they do alike. */
 struct PartNumbers {
-    int al; ///< What a cell holds as he comes to it.
+    int al;       ///< What a cell holds as he comes to it,
+    int alStands; ///< and as the creatures move.
+    int lives;    ///< As a game starts.
     int boulder;
     int firstFlowing; ///< What a boulder sinks in: water or lava.
     int lastFlowing;
-    int middleScene; ///< The room that a scene is shown before; 0 for none.
-    int singleCode;  ///< Of the codes the menu takes, the one that ends double points.
+    bool lastCellFirst; ///< A room appears against the rooms file's order, and its lists are in that order too.
+    int middleScene;    ///< The room that a scene is shown before; 0 for none.
+    int firstCode;      ///< Of those the menu takes, room 1's; the others are as far from it in every part, but for
+    int singleCode;     ///< the one that ends double points.
 };
 
 /**
@@ -68,7 +72,7 @@ public:
     /** The creatures' half step while Al is dead. */
     void deadHalf();
     /** Al, dead or not, gives up a life and starts the room again; false when he has none left. */
-    bool startAgain();
+    virtual bool startAgain();
     /**
      * A code typed in the menu.
      * @return kRoomStarts or kWon for a code that leads there; an unknown one does nothing.
@@ -94,16 +98,26 @@ protected:
     virtual void leaveThingsBehind() {}
     /** The last room is behind him. */
     virtual void leaveLastRoom() {}
+    /** Whether the way out stands open in a cell that holds this. */
+    virtual bool isOpenDoor(int what) const { return what == thing::kOpenDoor; }
     /** Al's step leads to a cell with something in it, neither a boulder nor the open door. */
-    virtual void meet(int cell, int what) = 0;
+    virtual Outcome meet(int cell, int what) = 0;
+    /**
+     * Al's step leads against a boulder, which he may push.
+     * @return Whether he goes on into its cell.
+     */
+    virtual bool pushBoulder(int from);
     /** Whether a creature is there, though the cell itself may be empty. */
     virtual bool hasCreature(int cell) const = 0;
-    /** What becomes of the water or lava, and tells the show. */
-    virtual void sinkBoulder(int from, int to) = 0;
+    /** What becomes of the water or lava, and tells the show; only for a part whose boulders sink. */
+    virtual void sinkBoulder(int /*from*/, int /*to*/) {}
     virtual Outcome creaturesTurn() = 0;
     virtual Outcome roomEvent() = 0;
     ///@}
 
+    virtual Outcome alTurn(int step);
+    /** Al's cell is closed to the creatures; in Parts 1 and 2 even once he's dead. */
+    virtual void closeAlsCell();
     virtual void setOff();
     void finishStep();
     /**
@@ -127,12 +141,14 @@ protected:
     void addLife();
 
     bool isUnkillable() const { return _unkillable; }
+    bool isDouble() const { return _worth == 2; }
+    /** Points as they are, a few at a time, into the score. */
+    void count(int points);
+
+    static constexpr int kLastRoom = 20;
 
 private:
-    Outcome alTurn(int step);
-    bool pushBoulder(int from);
     Outcome leaveRoom();
-    void count(int points);
     void add(int points);
 
     PartState &_state;

@@ -1,14 +1,15 @@
 # Paganitzu: the ending, and Part 2's middle scene
 
-> **Status:** partial · **Code:** `src/engines/paganitzu/part1/ending.cpp`, `src/engines/paganitzu/part2/ending.cpp`, `src/engines/paganitzu/part2/middle_scene.cpp`, `src/engines/paganitzu/ui/storyteller.cpp` · **Checked against:** the original running · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/paganitzu/part1/ending.cpp`, `src/engines/paganitzu/part2/ending.cpp`, `src/engines/paganitzu/part2/middle_scene.cpp`, `src/engines/paganitzu/part3/ending.cpp`, `src/engines/paganitzu/part3/battle.cpp`, `src/engines/paganitzu/ui/storyteller.cpp` · **Checked against:** the original running · **Confidence:** confirmed unless marked
 
 ## Overview
 
 A part's ending follows room 20: still pictures and scenes that move, with the
 text typed out as it's told. Part 1's takes nearly five minutes and Part 2's a
-little over three, and no key shortens either. Part 2 has another such scene
-after room 10, of about six minutes. Addresses are in 1.01's `paga1.001`,
-segment `0755`, or Part 2's `paga2.001`, segment `0746`; messages are given by
+little over three, and no key shortens either. Part 3's is a program of its own,
+of about twelve minutes. Part 2 has another such scene after room 10, of about
+six minutes. Addresses are in 1.01's `paga1.001`, segment `0755`, Part 2's
+`paga2.001`, segment `0746`, or Part 3's `paga3.018`; messages are given by
 their [numbers](../formats/messages.md).
 
 ## How it works
@@ -115,11 +116,52 @@ At `0746:00c0`, after room 10. Esc leaves out what's left of it.
 Then the program starts the game again, with the room, score and lives it was
 given.
 
+### Part 3's
+
+In `paga3.018`, segment `0000`, and from the spirit on `08dd`.
+
+| At | What's seen | Messages |
+|---|---|---|
+| `03de` | `EGASKSM`, the skull. Al's ghost walks in from the left | 322 to 335, typed |
+| `0941` | `COSMO`: rings of blue that run outwards, 4 seconds | |
+| `0b7a` | `PAGANITZ`, the pyramid. A white flash, and the ghost is there; Maria comes from the right | 338 |
+| `109c` | `OMICLOSE`, her face | 339 to 346, typed; 349; then 353 on black, until a key |
+| `144b` | `EXTHUT`, a hut | 362, 365, 367, 5 seconds each |
+| `17b1` | `HUTINT2`, inside, with the ghost | 369 to 379, typed; two silences of 10 seconds, whose words blink |
+| `1d44` | The ghost becomes a man, flickering for 2 seconds | 380 |
+| `206c` | A strip of that picture, with pages of text above it | 383, 392, 404 and 414, 25 seconds each; 426 and 431, 10 |
+| `2671` | `OMISHOW2` | 436 and 441, 10; 447, 12 |
+| `2916` | `NIGHT`: a fire burns and a river sparkles | 453 to 493, typed |
+| `3037` | The hut again, a white flash | 507, 509; then 497 on black, until a key |
+| `34f2` | `SKARENA`, the last fight, with two fires: Al and Devasco come | 512 to 524 |
+| `3d08` | The god comes, in Maria's body | 526 to 558 |
+| `4098` | Al lifts the dagger, and lets it fall | 561, 564, 569 |
+| `537f` | She struggles with the god: her face in a window, and a tear | |
+| `08dd:1132` | She falls, and the god's spirit leaves her | 575, 577, 582 |
+| `08dd:19e0` | A pit opens under Devasco, and draws the spirit in | 585, 588 |
+| `08dd:2241` | It struggles, 50 moves, and rises again | 591 to 613 |
+| `08dd:2783` | Devasco leaps at it, and both are gone | |
+| `08dd:2a89` | Al, Maria and the skull | 615 to 684 |
+| `08dd:35c9` | `SUNSET1` | 687 to 711 |
+
+- **Text** is typed a letter a tick, and taken away alike. Where a picture is
+  behind it, it comes at once, outlined.
+- **A key** ends a wait in which nothing moves, but not the pages of the plans,
+  nor anything in the fight.
+- **People** are cut out with masks: the screen is OR'd with the mask, and then
+  XOR'd with the picture, whose colours are opposites for that.
+- **It asks nothing** at its end, and goes on to the
+  [high scores](score-and-lives.md#the-high-scores).
+
+On CGA it's told otherwise, in still pictures (`P3CGA`..., in `.009`) with
+messages 751 to 952, 17 seconds a page *(from the code)*.
+
 ## In Reluva
 
-Each part's `Ending` tells it, and `MiddleScene` the other, on `Storyteller`,
-which has the typing, the lightning and the question. `Scene` has the pictures
-and `Console` the time, the colours and the speaker.
+Each part's `Ending` tells it, with `Battle` for Part 3's fight, and
+`MiddleScene` the other, on `Storyteller`, which has the typing, the lightning
+and the question. `Scene` has the pictures and `Console` the time, the colours
+and the speaker.
 
 - **Every move and letter is a tick here.** On DOSBox at 8,000 cycles the
   original falls 1 to 2% behind, as its drawing takes some of them.
@@ -129,12 +171,14 @@ and `Console` the time, the colours and the speaker.
   never show them.
 - **Al blinks** in Part 2 with a chance of 1 in 6 a tick. The original's depends
   on the PC's speed, and that's near it on DOSBox at 8,000 cycles.
+- **In Part 3** Maria's struggle moves every 30 ms, near the original's on
+  DOSBox at 8,000 cycles, where it goes as fast as the PC can.
 - **The question** also takes Esc as no, and a controller's buttons.
 
 ## Sources and checks
 
-- **Where the facts come from:** `paga1.001` and `paga2.001` at the addresses
-  above.
+- **Where the facts come from:** `paga1.001`, `paga2.001` and `paga3.018` at the
+  addresses above.
 - **How it was checked:** Part 1's ending was filmed whole in DOSBox, and
   each picture in it that stays for a tick, 2,281 of them, looked for in
   Reluva's. All are there, the text's typing included; in the sphere's scene the
@@ -144,9 +188,14 @@ and `Console` the time, the colours and the speaker.
   picture that stays for a tick is in Reluva's, but for one in each, taken in
   the middle of a letter's drawing. See [Part 2's
   TESTING.md](../games/paganitzu2/TESTING.md#against-the-original).
+- **Part 3's** was filmed as far as the pit that draws the spirit in, message
+  588, and compared alike:
+  of 2,261 pictures that stay for a tick, 2,245 are in Reluva's. The others are
+  three pages that a key cut short at another moment, and steps in the middle of
+  a change. The rest of it was read *(from the code)*
+  ([Part 3's TESTING.md](../games/paganitzu3/TESTING.md#against-the-original)).
 - **The sounds** were only read. *(from the code)*
 
 ## Open questions
 
-- Part 3: this page is Parts 1 and 2's. Its ending is a program of its own, and
-  comes in phase 7 of [the plan](../PLAN.md#phases).
+- Part 3's ending on CGA is for phase 8 of [the plan](../PLAN.md#phases).

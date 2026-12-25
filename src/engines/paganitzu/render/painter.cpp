@@ -34,7 +34,7 @@ constexpr Point kKeysPicture(6, 148);
 
 } // namespace
 
-Painter::Painter(const Artwork &art) : _art(art) {
+Painter::Painter(const Artwork &art) : _art(art), _tiles(&art.tiles) {
     draw::create(_screen, kWidth, kHeight);
 }
 
@@ -54,7 +54,20 @@ void Painter::picture(const std::vector<Surface> &pictures, size_t number, Point
 }
 
 void Painter::tile(int number, Point at) {
-    picture(_art.tiles, size_t(number), at);
+    picture(*_tiles, size_t(number), at);
+}
+
+void Painter::tile(int number, int cell, Put how) {
+    if (size_t(number) >= _tiles->size())
+        return;
+    const Surface &tile = (*_tiles)[size_t(number)];
+    const Rect area = areaOf(cell, cell);
+    for (int y = 0; y < std::min(tile.h, area.height()); ++y)
+        for (int x = 0; x < std::min(tile.w, area.width()); ++x) {
+            uint8_t &shown = *draw::at(_screen, area.left + x, area.top + y);
+            const uint8_t color = *draw::at(tile, x, y);
+            shown = how == Put::kOr ? shown | color : how == Put::kAnd ? shown & color : shown ^ color;
+        }
 }
 
 void Painter::invert(Rect area) {
@@ -136,10 +149,14 @@ void Painter::outline(Rect area, uint8_t color) {
 }
 
 // 0986:2ef9
-void Painter::box(Rect area) {
-    const bool isPart1 = _art.part == 1;
-    const uint8_t dark = isPart1 ? ega::kBlue : ega::kRed;
-    const uint8_t bright = isPart1 ? ega::kLightBlue : ega::kLightRed;
+Painter::Edges Painter::edges() const {
+    if (_art.part == 1)
+        return {ega::kBlue, ega::kLightBlue};
+    return {ega::kRed, ega::kLightRed};
+}
+
+void Painter::box(Rect area, Edges edges) {
+    const auto [dark, bright] = edges;
     fill(area, ega::kBlack);
     const int l = area.left;
     const int t = area.top;

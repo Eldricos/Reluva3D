@@ -14,3 +14,5 @@ as the programs hold none.
 | [part1-title-program.md](part1-title-program.md) | The same of Part 1's title and ending, `paga1.001` 1.01 |
 | [part2-game-program.md](part2-game-program.md) | The same of Part 2's game, `paga2.002` 1.02 |
 | [part2-title-program.md](part2-title-program.md) | The same of Part 2's title, middle scene and ending, `paga2.001` 1.02 |
+| [part3-game-program.md](part3-game-program.md) | The same of Part 3's game, `paga3.002` 1.02 |
+| [part3-title-program.md](part3-title-program.md) | The same of Part 3's title, `paga3.001`, and its ending, `paga3.018`, 1.02 |

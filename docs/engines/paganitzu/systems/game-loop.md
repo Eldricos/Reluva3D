@@ -1,15 +1,15 @@
 # Paganitzu: a room, from its start to its end
 
-> **Status:** partial · **Code:** `src/engines/paganitzu/game/part_rules.cpp`, `src/engines/paganitzu/ui/game.cpp`, `src/engines/paganitzu/ui/part_stage.cpp` · **Checked against:** the original running · **Confidence:** confirmed unless marked
+> **Status:** done · **Code:** `src/engines/paganitzu/game/part_rules.cpp`, `src/engines/paganitzu/ui/game.cpp`, `src/engines/paganitzu/ui/part_stage.cpp` · **Checked against:** the original running · **Confidence:** confirmed unless marked
 
 ## Overview
 
-A room starts, runs in steps of about a ninth of a second, and ends as Al
-leaves it, dies or is given up. The puzzles rest on what moves when, so the
-order below matters as much as the rules do. Parts 1 and 2 go alike, but for
-[what's told of Part 2](#part-2s-differences). Addresses are in Part 1's
-`paga1.002`, 1.01, if not said otherwise; the numbers of things are those of the
-[rooms](../formats/rooms.md#part-1s-things).
+A room starts, runs in steps of about a ninth of a second, and ends as Al leaves
+it, dies or is given up. The puzzles rest on what moves when, so the order below
+matters as much as the rules do. The parts go alike, but for what's told of
+[Part 2](#part-2s-differences) and [Part 3](#part-3s-differences). Addresses are
+in Part 1's `paga1.002`, 1.01, if not said otherwise; the numbers of things are
+those of the [rooms](../formats/rooms.md#part-1s-things).
 
 ## How it works
 
@@ -120,9 +120,29 @@ In `paga2.002`: a room starts at `0000:0756`, a pass at `0000:1128`.
 - **What is random:** the gems' sparkling, and what only shows. Nothing that
   changes a room.
 
+### Part 3's differences
+
+In `paga3.002`: a room starts at `0000:046c`, a pass at `0000:0d74`.
+
+- **As a room starts,** no creature moves before Al is there. Balls are gone,
+  and a [curse](al.md#the-curse) waits again.
+- **The other world** comes and goes in a flash of all the colours (`8fd5`,
+  `91fd`, `0c38`), and its room appears over the old one, which isn't taken away
+  first (`0618`). So does room 20's second half.
+- **After the creatures,** in each half, the open way out shows its next picture
+  (`8d36`), and then the curse may strike or let go.
+- **The ooze** flows once a pass, as Part 2's lava.
+- **After Al's death** everything goes on as before, at the same pace, until
+  Enter, Space or F6.
+- **After room 20** the [ending](ending.md#part-3s) follows, a program of its
+  own, `paga3.018`.
+- **What is random:** the curse, where it puts Al, and the places of room 15's
+  way out and room 20's walls. These change a room, so in those two the same
+  keys don't always do.
+
 ## In Reluva
 
-`PartRules` (`game/`), with each part's `Rules` (`part1/`, `part2/`), has the
+`PartRules` (`game/`), with each part's `Rules` (`part1/` to `part3/`), has the
 rules, half step by half step, and knows nothing of time or the screen. It tells
 a `Show` what happens as it does: each part's `Stage`, on `PartStage`
 (`ui/part_stage.cpp`), draws and plays it. `Game` (`ui/game.cpp`) runs the
@@ -147,15 +167,15 @@ passes, waits between the halves and reads the keys.
 | Room 15's water draining, in Part 1 | 22 ms, twice |
 
 - **Chance:** the wig has a generator of its own, apart from the gems' and the
-  drops', so what only shows never changes a game.
+  drops', so what only shows never changes a game. What's random in Part 3's
+  rules has one too, with a seed of its own for each game started.
 - **After the last life, or *Quit*,** the [title](title.md) comes back, and
   after room 20 the [ending](ending.md), in the same program. So does Part 2's
   scene after room 10, and it ends the codes too.
 
 ## Sources and checks
 
-- **Where the facts come from:** `paga1.002` and `paga2.002` at the addresses
-  above.
+- **Where the facts come from:** each part's `.002` at the addresses above.
 - **How it was checked:** Part 1's rules were written as a small model, apart
   from the engine, and compared with the original's
   [saved games](../formats/saves.md), all 815 words of each: see
@@ -174,8 +194,9 @@ passes, waits between the halves and reads the keys.
 - **Part 2** was compared directly, 61 saved games of the original's with those
   the engine makes of the same keys, all 949 words of each: see
   [Part 2's TESTING.md](../games/paganitzu2/TESTING.md#against-the-original).
+- **Part 3** was compared directly too, all 1,487 words of each saved game: see
+  [Part 3's TESTING.md](../games/paganitzu3/TESTING.md#against-the-original).
 
 ## Open questions
 
-- Part 3: this page is Parts 1 and 2's. It comes in phase 7 of
-  [the plan](../PLAN.md#phases).
+None.

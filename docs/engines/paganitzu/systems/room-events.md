@@ -1,21 +1,21 @@
 # Paganitzu: the rooms' own events
 
-> **Status:** partial · **Code:** `src/engines/paganitzu/part1/room_events.cpp`, `src/engines/paganitzu/part2/room_events.cpp`, `src/engines/paganitzu/part2/hint_scene.cpp`, `src/engines/paganitzu/part2/dream.cpp` · **Checked against:** the original running · **Confidence:** confirmed unless marked
+> **Status:** done · **Code:** `src/engines/paganitzu/part1/room_events.cpp`, `src/engines/paganitzu/part2/room_events.cpp`, `src/engines/paganitzu/part2/hint_scene.cpp`, `src/engines/paganitzu/part2/dream.cpp`, `src/engines/paganitzu/part3/room_events.cpp` · **Checked against:** the original running · **Confidence:** confirmed unless marked
 
 ## Overview
 
 Some rooms do something of their own: a hint as they start, a hidden
 inscription, a pipe that breaks. The game looks for these at the end of each
 [pass](game-loop.md#a-pass-and-its-two-halves), by the room's number, from
-`0000:0c63` on in Part 1 and `0000:120c` in Part 2. Cells are counted from 1 at
-the top left, 16 to a row. Addresses are in Part 1's `paga1.002`, 1.01, but in
-the sections on Part 2, which has its own in `paga2.002`. Messages' numbers are
-those of the [messages](../formats/messages.md), as `reluva-tool paganitzu text`
-prints them.
+`0000:0c63` on in Part 1, `0000:120c` in Part 2 and `0000:1154` in Part 3. Cells
+are counted from 1 at the top left, 16 to a row. Addresses are in Part 1's
+`paga1.002`, 1.01, but in the sections on Parts 2 and 3, whose own are in
+`paga2.002` and `paga3.002`. Messages' numbers are those of the
+[messages](../formats/messages.md), as `reluva-tool paganitzu text` prints them.
 
 ## How it works
 
-The first sections are Part 1's.
+The first sections are Part 1's, and the last Part 3's.
 
 ### Hints
 
@@ -154,6 +154,51 @@ The room's creatures go on meanwhile. Esc ends it at any time, with the same
 outcome. An amulet put down just before kills him in the middle of it *(from the
 code)*.
 
+### Part 3's events
+
+None happens in [the other world](al.md#the-other-world), and but for those of
+rooms 8, 15 and 20 none while the [curse](al.md#the-curse) lasts. Each message
+stays until a key or 20 seconds, and the statue that speaks it glints
+meanwhile.
+
+| Room | When | What happens |
+|---|---|---|
+| 1 (`1154`) | It starts | Message 251 |
+| 1 | Al on cell 71 | 254 and 268, on one-way passages |
+| 4 (`1434`) | Al on 104 or 105 | 285 and 290, on statues |
+| 5 (`15c8`) | It starts | 295 |
+| 5 | Al on 146 or 163 | 297 |
+| 6 (`1827`) | Al has a red ball | 305 |
+| 8 (`197d`) | It starts | 311 and 314 |
+| 13 (`1ac8`) | Al on 164 for the second time, having left it | The walls in 83, 82 and 81 vanish, one after another. From 81 he goes to the other world |
+| 14 (`1ce3`) | Al on 84, 99, 101 or 116 | 317, on the statue there |
+| 14 | A loose empty statue on 61, after that | The ooze at the top runs out through the floor: 5 to 12 become walls (49), and 21 to 28 and 37 to 44 floor |
+| 15 (`23b4`) | The way out is open | It goes to another empty cell every 15 passes, drawn by lot from cells 16 to 175 |
+| 19 (`24c4`) | 173 holds nothing while 35 has its gem | From then on, 35 leads to the other world |
+| 20 (`2537`) | From its start | [Its blocks move](#part-3s-last-room) |
+
+Room 14's sleeping statue is on the page on [Al](al.md#the-curse).
+
+### Part 3's last room
+
+Room 20 has two halves.
+
+**In the first** eight walls (49) move about, one in each row from the third to
+the tenth. Every 14 passes each goes to another empty cell of its row, columns 3
+to 14, drawn by lot: it shows there faintly after the tenth pass, more after the
+twelfth, and the old one is gone after the fourteenth. The new place is shut
+from the tenth on, and the old till the fourteenth.
+
+**The row above Al** has its wall to one side of him: in the even ones of the
+eight not to his left, and in the odd ones not to his right (`2568`). It lands
+on anything there but a gem, so on Al's way too.
+
+**Al on cell 163** once the way out is open: message 319, and the second half
+starts, [room 29](../formats/rooms.md#layout) of the file, with 321. There cells
+136 and 137 lead to the other world.
+
+Al can also leave by either half's way out.
+
 ## In Reluva
 
 Each part's `Rules::roomEvent` and what it calls, with `showHint` and `Dream`
@@ -161,13 +206,18 @@ for Part 2's scenes. Part 1's hints of rooms 4 and 5, the shut way out's, the
 one on Al's hair, and in Part 2 the text on amulets and the dream's are the
 [programs' own texts](../formats/programs.md).
 
+**In Part 3's room 20** the last column, 14, will do for a wall that belongs to
+the right of an Al who's further right still. The original looks for a place for
+ever there, and hangs, seen in a run. Neither does a search end in the original
+in a room without any place left; Reluva's gives up and leaves things where
+they are. None of the game's rooms is so full.
+
 A skull's page is turned by one press. In the original a key held down turns
 page after page.
 
 ## Sources and checks
 
-- **Where the facts come from:** `paga1.002` and `paga2.002` at the addresses
-  above.
+- **Where the facts come from:** each part's `.002` at the addresses above.
 - **How it was checked:** each event but those marked was set off in the
   original from a made-up saved game, and the game it saved next compared with
   the rules here ([Part 1's
@@ -175,9 +225,11 @@ page after page.
   every lever of the table, room 3's text, the dream and two hints were set off
   in both ([Part 2's
   TESTING.md](../games/paganitzu2/TESTING.md#against-the-original)). The other
-  hints' cells were read from the program *(from the code)*.
+  hints' cells were read from the program *(from the code)*. In Part 3, the
+  events of rooms 13, 14 and 20 were set off in both, and the rooms with
+  messages run ([Part 3's
+  TESTING.md](../games/paganitzu3/TESTING.md#against-the-original)).
 
 ## Open questions
 
-- Part 3: this page is Parts 1 and 2's. It comes in phase 7 of
-  [the plan](../PLAN.md#phases).
+None.

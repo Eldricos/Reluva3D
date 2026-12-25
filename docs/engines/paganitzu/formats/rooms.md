@@ -16,13 +16,14 @@ word 0 is unused; the cells follow, row by row from the top left.
 
 | Rooms | What they are |
 |---|---|
-| 0 | Empty, but in Part 3 a room |
+| 0 | Empty, but in Part 3 a room much like 12, which the game never shows |
 | 1 to 20 | The part's 20 rooms |
 | 21 | A table: the cells, 1 to 192, in the order a room appears |
 | 22 | A table: how far right each cell is on the screen, 53 + 16 a column |
 | 23 | A table: how far down, 16 a row |
 | 24 | Part 3: empty |
-| 25 to 29 | Part 3: rooms |
+| 25 to 28 | Part 3's [other world](../systems/al.md#the-other-world): 27 is room 13's, 28 room 19's, 26 room 20's, and 25 every other room's (`0000:916f` in `paga3.002`) |
+| 29 | The second half of Part 3's [room 20](../systems/room-events.md#part-3s-last-room) |
 
 ### Part 1's things
 
@@ -93,24 +94,35 @@ room has 37 to 39, 64 or 100.
 
 ### Part 3's things
 
-From `0bc7:2437` in `paga3.002`.
+From the routine that draws a cell, at `0bc7:2437` in `paga3.002`, and the one
+that starts a room, at `0000:046c`. What each does in full is on the pages on
+[Al](../systems/al.md#part-3s-things) and the
+[creatures](../systems/creatures.md).
 
-| Number | Tile | What it shows |
-|---|---|---|
-| 0, 38 to 48, 55 | 99 | Nothing; where Al (39) and the creatures start |
-| 1 to 9, 10 to 19 | 30 to 38, 39 to 48 | Walls, and vines |
-| 20 to 28 | 74, then 58 to 72, even ones | Pink ooze |
-| 29 | 25 | A gem |
-| 30 | 49 | A block |
-| 31 | 86 | A statue with a yellow ball: the way out |
-| 32 to 37, 51 to 54 | 56, 57, 90 to 93, 98, 56, 57, 98 | Other statues, with a ball of some colour or none |
-| 49, 50 | 88, 84 | Rubble, red and blue |
-| 56 | 89 | A white stone |
+| Number | Tile | What it is | What it does |
+|---|---|---|---|
+| 0 | 99 | Floor | Nothing |
+| 1 to 9, 10 to 19 | 30 to 38, 39 to 48 | Walls, and vines | Stops everything |
+| 20 to 28 | 74, then 58 to 72, even ones | Pink ooze | Stops everything, but not a shot; a red ball takes a cell of it away |
+| 29 | 25 | A gem | Taken, for points; the last one opens the way out |
+| 30 | 49 | A boulder, square | Al pushes it |
+| 31 | 86 | The way out, shut: a statue with a yellow ball | Stops everything until the last gem is taken; it's 90 to 100 then, by its picture |
+| 32, 52 | 56 | A statue with a red ball | Al takes it. The first stays where it is; the second can then be pushed |
+| 33, 53 | 57 | The same with a blue ball | The same |
+| 34 to 37 | 90 to 93 | A one-way passage: up, left, down and right | Bars a step the other way; a blue ball turns it |
+| 39 | 99 | Where Al starts | |
+| 40 | 99 | A shooter | Kills Al beside it or in its sight |
+| 41 to 48 | 99 | Worms, or devils in the other world, eight ways | Follow walls. A worm pushes Al, a devil sends him back |
+| 49 | 88 | A wall; room 20 has some that move | Stops everything |
+| 50 | 84 | Rubble | Stops everything but Al, who treads it away |
+| 51 | 98 | A statue with no ball | Stops everything |
+| 54 | 98 | The same, loose | Al pushes it; it breaks beside another statue |
+| 56 | 89 | A grate | Stops everything |
 
-No room has 55.
+38 and 55 show the floor's tile; no room has 55.
 
-What Part 3's things are is told by their pictures; what they do hasn't been
-read yet.
+The other world has the same numbers, but other
+[tiles](tiles.md): `.016` for EGA and `.017` for CGA.
 
 ## Behaviour
 
@@ -126,7 +138,8 @@ read yet.
 - **When a room starts,** the game's own numbers for what moves (Al, the
   creatures) leave the cell they start in. In Part 1's play, Al's cell holds 47
   or 67, and every spider's 40. In Part 2's, a wraith's holds 40, but in room 20
-  0, and the cells that a crawler is in and was in hold 33 and 32.
+  0, and the cells that a crawler is in and was in hold 33 and 32. In Part 3's,
+  a worm's are 43 and 42, and a devil's 40.
 - **Part 2's levers** are drawn as they lean at the time: a number only says how
   one starts. In room 3 two wraiths have moved theirs, and lit a burner, by the
   time the room has appeared.
@@ -145,7 +158,8 @@ the numbers over it.
 
 - **Where the facts come from:** each part's routine that draws a cell,
   followed for every number from 0 to 129; the one that starts a room, at
-  `0000:0555` in Part 1 and `0000:0756` in Part 2; ModdingWiki's
+  `0000:0555` in Part 1, `0000:0756` in Part 2 and `0000:046c` in Part 3;
+  ModdingWiki's
   [level page](https://moddingwiki.shikadi.net/wiki/Paganitzu_Level_Format),
   by K1n9_Duk3, for the 16 x 12 numbers.
 - **How it was checked:** all 66 rooms were started in the original, in
@@ -157,4 +171,4 @@ the numbers over it.
 
 ## Open questions
 
-- What Part 3's rooms 0 and 25 to 29 are for.
+None.

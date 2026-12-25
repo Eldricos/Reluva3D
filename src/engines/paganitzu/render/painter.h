@@ -23,17 +23,22 @@ constexpr uint8_t kBlue = 1;
 constexpr uint8_t kGreen = 2;
 constexpr uint8_t kCyan = 3;
 constexpr uint8_t kRed = 4;
+constexpr uint8_t kMagenta = 5;
 constexpr uint8_t kBrown = 6;
 constexpr uint8_t kGray = 7;
 constexpr uint8_t kLightBlue = 9;
 constexpr uint8_t kLightGreen = 10;
 constexpr uint8_t kLightCyan = 11;
 constexpr uint8_t kLightRed = 12;
+constexpr uint8_t kLightMagenta = 13;
 constexpr uint8_t kYellow = 14;
 constexpr uint8_t kWhite = 15;
 } // namespace ega
 
 enum class PanelNumber { kRoom, kScore, kLives, kBonus, kKeys };
+
+/** How BASIC's PUT brings a picture's colours together with the screen's. */
+enum class Put { kOr, kAnd, kXor };
 
 /** How a part's panel looks where the parts differ. */
 struct PanelLook {
@@ -64,6 +69,9 @@ public:
     ///@{
     void tile(int number, Point at);
     void tile(int number, int cell) { tile(number, placeOf(cell)); }
+    void tile(int number, int cell, Put how);
+    /** From now on they're Part 3's other world's, or the room's own again. */
+    void showOtherTiles(bool on) { _tiles = on ? &_art.otherTiles : &_art.tiles; }
     ///@}
     /** Swaps every pixel for the opposite colour. */
     void invert(Rect area);
@@ -84,8 +92,15 @@ public:
     /** Writes on, from `pen`, its place after it. */
     void write(std::string_view text, Point &pen, uint8_t color) { _art.font.write(_screen, text, pen, color); }
 
-    /** An empty box with the part's edges. */
-    void box(Rect area);
+    struct Edges {
+        uint8_t dark;
+        uint8_t bright;
+    };
+    /** The part's own for its boxes. */
+    Edges edges() const;
+    /** An empty box. */
+    void box(Rect area) { box(area, edges()); }
+    void box(Rect area, Edges edges);
     void fill(Rect area, uint8_t color);
     void line(Point from, Point to, uint8_t color);
     /** The area's edges, a pixel each. */
@@ -117,6 +132,7 @@ public:
 
 private:
     const Artwork &_art;
+    const std::vector<Surface> *_tiles;
     Surface _screen;
 };
 

@@ -10,6 +10,10 @@
 namespace reluva::paganitzu {
 
 /** Opens one of the game's boxes from its middle, ten pixels more on each side at a time (0986:2d7c). */
-void openBox(Painter &painter, Console &console, Rect area);
+void openBox(Painter &painter, Console &console, Rect area, Painter::Edges edges);
+/** With the part's own edges. */
+inline void openBox(Painter &painter, Console &console, Rect area) {
+    openBox(painter, console, area, painter.edges());
+}
 
 } // namespace reluva::paganitzu

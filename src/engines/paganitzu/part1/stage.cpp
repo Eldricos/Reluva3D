@@ -67,6 +67,7 @@ constexpr PartLook kLook{.part = 1,
                          .sunkBoulder = tile::kSunkBoulder,
                          .sparkle = kSparkle,
                          .flows = 8, // the original's flows as often as the PC manages
+                         .flowsInBothHalves = false,
                          .flowsWhenDead = true};
 
 } // namespace

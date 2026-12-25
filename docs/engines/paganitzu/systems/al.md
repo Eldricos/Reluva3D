@@ -1,14 +1,15 @@
 # Paganitzu: Al, and what he walks into
 
-> **Status:** partial · **Code:** `src/engines/paganitzu/game/part_rules.cpp`, `src/engines/paganitzu/part1/rules.cpp`, `src/engines/paganitzu/part2/rules.cpp` · **Checked against:** the original running · **Confidence:** confirmed unless marked
+> **Status:** done · **Code:** `src/engines/paganitzu/game/part_rules.cpp`, `src/engines/paganitzu/part1/rules.cpp`, `src/engines/paganitzu/part2/rules.cpp`, `src/engines/paganitzu/part3/rules.cpp` · **Checked against:** the original running · **Confidence:** confirmed unless marked
 
 ## Overview
 
 Al goes a cell at a time, up, down, left or right. What's in the cell he
-goes for decides what happens. That's the same in Parts 1 and 2, but for the
+goes for decides what happens. That's the same in the three parts, but for the
 things there are. Addresses are in Part 1's `paga1.002`, 1.01, but in the
-sections on Part 2, which has its own in `paga2.002`. The numbers of things are
-those of the [rooms](../formats/rooms.md#part-1s-things).
+sections on Parts 2 and 3, whose own are in `paga2.002` and `paga3.002`. The
+numbers of things are those of the
+[rooms](../formats/rooms.md#part-1s-things).
 
 ## How it works
 
@@ -134,6 +135,86 @@ a step and no other lies in the room.
   that goes off after it's taken lets a [wraith](creatures.md#wraiths) out in
   its cell. One left lying isn't cleared by another.
 
+### Part 3's things
+
+At `0000:3617` and on. Al steps as in the other parts. The room's gems take the
+place of keys: the panel counts them, and the last one opens the way out. For
+the cell he goes for:
+
+| It holds | What happens |
+|---|---|
+| 0, 50 | He goes there. Rubble is trodden away |
+| 1 to 19, 49 | Nothing: walls and vines |
+| 20 to 28 | Nothing, or, if he has a red ball, the ooze is gone and the ball with it. He stays |
+| 29 | The gem is his, for 30 points, or 50 in [the other world](#the-other-world) |
+| 30 | The boulder is pushed, if it can be |
+| 31 | The way out is shut: a message says so, until a key or 15 seconds |
+| 32, 52 | A statue with a red ball. He takes it, if he has no ball yet, and stays |
+| 33, 53 | The same with a blue ball |
+| 34 to 37 | A [one-way passage](#one-way-passages) |
+| 51 | A statue left without its ball: nothing, but in [room 14](room-events.md#part-3s-events) |
+| 54 | A loose one is [pushed](#statues), if it can be |
+| 90 to 100 | He leaves the room |
+
+**Boulders** (`6bb2`) go only onto floor or into a one-way passage from a side
+that lets them in, and never into ooze.
+
+**A ball** is shown on the panel. He has one at a time, and loses it as he
+leaves the room or dies. A statue whose ball is taken holds 51 if it was 32 or
+33, and 54 if it was 52 or 53.
+
+### One-way passages
+
+Statues that can be walked through from three sides. Each bars one:
+
+| Number | Way it points | Can't be entered by a step |
+|---|---|---|
+| 34 | Up | Down |
+| 35 | Left | Right |
+| 36 | Down | Up |
+| 37 | Right | Left |
+
+- **Turned with the blue ball.** Going at the barred side with one, he uses it
+  up, and the passage turns a quarter to the right.
+- **With something in it** its cell holds that. Once that has gone and the cell
+  holds 0, the passage is there again, at the creatures' next turn (`4a6f`).
+  Creatures take it for a wall, but pass while its cell holds 0.
+
+### Statues
+
+At `6e27`. A loose empty statue (54) goes a cell on if there's floor, and Al
+with it. If it then stands beside another statue, above, below, left or right,
+**they break**: it and all those beside it are gone (`714e`). That goes for the
+way out's as well (31, while it's shut), which can't open any more; but its cell
+is then a way to the other world.
+
+### The other world
+
+Each room has one, with gems and devils of its own:
+[another set of cells](../formats/rooms.md#layout). Al goes there (`8fd5`)
+
+- from any room, by the cell of the way out once its statue is broken;
+- in rooms 13, 19 and 20, by [a cell of theirs](room-events.md#part-3s-events).
+
+**Its last gem** wins it (`93c9`): three lives, the
+[points](score-and-lives.md#points-for-a-room) for it, and the next room.
+**Anything else** ends in the room he came from, which starts again, at no cost:
+a [devil](creatures.md#devils) beside him, or F6.
+
+### The curse
+
+In room 14, going at the sleeping statue (51) twice makes it mutter, and the
+third time it wakes (`419b`), and curses Al for the rest of the game. No other
+way leads to it, so a game may go without.
+
+- **It strikes at once,** and later by chance, 1 in 260 at the end of each half
+  step, not in the other world.
+- **While it lasts** Al is a devil. An arrow moves him not that way but to any
+  empty cell or free one-way passage, drawn by lot from cells 16 to 175
+  (`3617`). Shooters don't see him and worms don't push him.
+- **It lets go** after 100 half steps, and comes again.
+- **As a room starts** he's himself.
+
 ## In Reluva
 
 `PartRules::alTurn` and what it calls, with each part's `Rules::meet`. Which way
@@ -145,10 +226,18 @@ of the game's rooms has such a pad.
 At the room's edge it stops at the edge: the original clears cells past it, in
 other variables *(from the code)*.
 
+**Of Part 3** three slips are left out:
+
+- **A half step lost.** When the curse strikes Al half way through a step, the
+  original skips his next turn as well.
+- **Stray tiles** where a boulder is pushed onto a cell whose ooze is gone: the
+  original goes on drawing ooze there.
+- **A dead Al** on the open way out's cell, or one that leads to the other
+  world, stays dead here. The original takes him along *(from the code)*.
+
 ## Sources and checks
 
-- **Where the facts come from:** `paga1.002` and `paga2.002` at the addresses
-  above.
+- **Where the facts come from:** each part's `.002` at the addresses above.
 - **How it was checked:** made-up rooms, with each number of the table in Al's
   way, were played with the same keys in the original and in a model of these
   rules, and the saved games compared ([Part 1's
@@ -156,8 +245,10 @@ other variables *(from the code)*.
   was done with Part 2's, its boulders and amulets, against the engine itself
   ([Part 2's TESTING.md](../games/paganitzu2/TESTING.md#against-the-original)).
   Walking off the top of a made-up room stops the original with an error.
+- **Part 3's** things, balls, passages, statues, the other world and the curse
+  were compared likewise ([Part 3's
+  TESTING.md](../games/paganitzu3/TESTING.md#against-the-original)).
 
 ## Open questions
 
-- Part 3: this page is Parts 1 and 2's. It comes in phase 7 of
-  [the plan](../PLAN.md#phases).
+None.

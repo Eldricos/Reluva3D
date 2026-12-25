@@ -39,5 +39,15 @@ paganitzu2.viewer: 12 514233231c2e214f
 paganitzu3.games: 1
 paganitzu3.description: Paganitzu Part 3: Jewel of the Yucatan (unknown release)
 paganitzu3.verify: whole
-paganitzu3.run: Reluva recognises Paganitzu, but can only play its Parts 1 and 2 yet.
-paganitzu3.viewer: 12 305e4b25db90a55d
+paganitzu3.titled: 51321 ms, 0ac093ca2d69797b
+paganitzu3.played: 23773 ms, 91999d1ae38b8dcf
+paganitzu3.warped: 59080 ms, 1117237df3262cbc
+paganitzu3.saved.2: File 2: room 1, 30 points
+paganitzu3.saved.3: File 3: room 14, 5519 points
+paganitzu3.won: 869560 ms, 5fc75162a480a976, ended by itself
+paganitzu3.score.5555: PPPPPPPPPPPPP
+paganitzu3.score.5519: AA
+paganitzu3.score.4444: QQQQQQQQQQQQQQ
+paganitzu3.score.3333: RRRRRRRRRR
+paganitzu3.score.2222: SSSSSSS
+paganitzu3.viewer: 12 0c76593a71623045

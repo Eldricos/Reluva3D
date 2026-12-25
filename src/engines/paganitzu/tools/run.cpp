@@ -149,8 +149,6 @@ int cmdRun(int argc, char **argv) {
     const Folder folder(argv[2]);
     if (!folder.part)
         return 1;
-    if (!isPlayed(folder.part->number))
-        return fail("this part can't be played yet");
     MovesSystem system;
     for (int i = 5; i < argc; ++i)
         if (!system.read(argv[i]))

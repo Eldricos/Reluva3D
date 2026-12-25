@@ -28,8 +28,8 @@ of 1/18.2 second) or a `PLAY` tune. How those sound is on
 | 5 | `mbl64t255o2fgo1fg` | 100 for 0.2, 50 for 0.2 | as Part 2 |
 | 6 | `mbl64t255o2fgo1fg` | the same | the same |
 | 7 | 4000 for 0.05, 1000 for 0.05 | the same | `mbt255l64o4ceo3ce` |
-| 8 | `mbt255l64o3acego4acego5aceg` | `mbt255l64o3acego2acego1aceg` | none |
-| 9 | 1100, 1200, 1300 for 1 each | 1000 for 0.5, 1900 for 0.5 | none |
+| 8 | `mbt255l64o3acego4acego5aceg` | `mbt255l64o3acego2acego1aceg` | [magic](#magic), high and then low |
+| 9 | 1100, 1200, 1300 for 1 each | 1000 for 0.5, 1900 for 0.5 | magic, low and then high |
 | 10 | 1100, 1200, 1300 for 1 each | the same | the same |
 | 11 | 600, 400, 200 for 0.5 each | the same | the same |
 | 12 | 5000 for 0.05 | the same | the same |
@@ -82,7 +82,38 @@ Its game never plays 5, 7, 9, 13 or 14.
 | 17 | A key taken; a code's digit typed |
 | 19 | Things blown away or turned into others: each of six steps, a note of 40 to 1039 Hz for 0.05, drawn by lot. The routine makes it from no table |
 
-Its game never plays 7, 13 or 18. Those of Part 3 haven't been looked at.
+Its game never plays 7, 13 or 18.
+
+### What each is for, in Part 3
+
+| Number | When |
+|---|---|
+| 1 | A gem taken |
+| 2 | Each step; Al as a devil, moved elsewhere |
+| 3 | A boulder pushed; Al pushed by a worm |
+| 4 | A life; a code taken |
+| 5 | Room 15's way out going elsewhere |
+| 6 | Ooze taken away; statues breaking |
+| 7 | A shooter's shot |
+| 8 | To the other world; the curse letting go |
+| 9 | Back from it, lost or won; the curse striking |
+| 10 | The way out opening |
+| 11 | A one-way passage turned; room 14's floor opening and closing |
+| 12 | Room 13's walls vanishing |
+| 14 | A ball taken |
+| 15 | A puff of dust; Al dying; room 14's ooze running out; room 20's walls in their places |
+| 16 | Points being counted |
+| 17 | A code's digit typed |
+
+Its game never plays 13 or 18.
+
+### Magic
+
+Part 3's 8 and 9 (`0bc7:20cc`, `0bc7:21ce`) are 160 notes of 0.05 each, drawn by
+lot. High: 40 pairs of one from 140 to 239 Hz and one from 350 to 449. Low: 40
+pairs from 40 to 44 and from 100 to 199. That's
+[lightning's](ending.md#lightning) flash and thunder in one. Its ending has the
+same (`5f8f`, `6095` in `paga3.018`).
 
 ### Tunes
 
@@ -98,14 +129,18 @@ too many wait. *(from the code)*
 The title's program has no routine of numbered sounds. It beeps as a
 [name is typed](score-and-lives.md#the-high-scores), and the ending has
 [lightning](ending.md#lightning). In Part 2's ending the dagger strikes with 100
-and then 40 Hz, for 0.5 each (`0746:2f39` in `paga2.001`).
+and then 40 Hz, for 0.5 each (`0746:2f39` in `paga2.001`). In
+[Part 3's](ending.md#part-3s) Al's dagger falls with a note of 40 to 89 Hz, by
+lot, and one of 2000, for 0.05 each; the god is struck with 600, 400 and 200 for
+0.1 each, hums at 225 and 65 by turns, and falls with 200 for 0.05.
 
 ## In Reluva
 
 `makeNotes` gives a sound's notes by its part and number, and `makeSound` the
-sound of them. In the game `Speaker` plays them one after another, and
-holds the game where the original would wait. The data viewer's fourth page
-plays each, and `reluva-tool paganitzu sounds` lists their lengths.
+sound of them; `warble` has the notes of the magic. In the game `Speaker` plays
+them one after another, and holds the game where the original would wait. The
+data viewer's fourth page plays each, and `reluva-tool paganitzu sounds` lists
+their lengths.
 
 ## Sources and checks
 
@@ -117,4 +152,4 @@ plays each, and `reluva-tool paganitzu sounds` lists their lengths.
 
 ## Open questions
 
-- What each sound is for in Part 3.
+None.

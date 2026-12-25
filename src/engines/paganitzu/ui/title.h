@@ -37,6 +37,8 @@ private:
     Answer choose();
     bool readWindow(Window window, int ticks);
     void moveGleam();
+    void moveLetters();
+    void cutLetters();
     void about();
     void order();
     void showBesideText();
@@ -46,9 +48,10 @@ private:
     const TitleLook &_look;
     Scene &_scene;
     ScoreTable &_scores;
-    std::vector<Surface> _gleam; // its steps' pictures
-    int _gleamStep = 0;          // the one shown, from 1; Part 1's tenth clears up, and stays
-    uint64_t _gleamMovesAt = 0;  // in ticks
+    std::vector<Surface> _gleam;   // its steps' pictures
+    int _gleamStep = 0;            // the one shown, from 1; Part 1's tenth clears up, and stays
+    uint64_t _gleamMovesAt = 0;    // in ticks
+    std::vector<int> _letterSteps; // for each of Part 3's letters, the next, from 1; 0 at rest
     int _item = 1;
     bool _scoreIsNew = false;
 };

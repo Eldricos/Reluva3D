@@ -20,10 +20,14 @@ namespace reluva::paganitzu::part1 {
 namespace {
 
 constexpr PartNumbers kNumbers{.al = thing::kAl,
+                               .alStands = paganitzu::thing::kAlStands,
+                               .lives = 4,
                                .boulder = thing::kBoulder,
                                .firstFlowing = thing::kFirstWater,
                                .lastFlowing = thing::kLastWater,
+                               .lastCellFirst = false,
                                .middleScene = 0,
+                               .firstCode = 701,
                                .singleCode = 723};
 
 constexpr int kDarkRoom = 17;
@@ -127,7 +131,7 @@ void Rules::leaveLastRoom() {
         hint(ProgramText::kHairGrows);
 }
 
-void Rules::meet(int cell, int what) {
+Outcome Rules::meet(int cell, int what) {
     if (what == thing::kRubble) {
         setOff();
     } else if (what == thing::kGem) {
@@ -148,6 +152,7 @@ void Rules::meet(int cell, int what) {
     } else if (what == thing::kDoor) {
         hint(ProgramText::kDoorShut);
     }
+    return Outcome::kGoesOn;
 }
 
 void Rules::setOff() {

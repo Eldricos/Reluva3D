@@ -18,6 +18,8 @@ namespace {
 
 constexpr uint8_t kWhite = 15;
 constexpr uint8_t kYellow = 14;
+constexpr uint8_t kCyan = 3;
+constexpr uint8_t kLightRed = 12;
 constexpr uint8_t kCgaCyan = 1;
 constexpr uint8_t kCgaWhite = 3;
 
@@ -80,10 +82,34 @@ constexpr std::array<Line, 29> kLines2{{{ProgramText::kAmulets, 0xbc, 35, 59, 13
                                         {ProgramText::kFile, 0xdb0, 4},
                                         {ProgramText::kUsed, 0xe02, 4}}};
 
+constexpr std::array<Line, 21> kLines3{{{ProgramText::kRedBallDrawing, 0x2a4, 42},
+                                        {ProgramText::kBlueBallDrawing, 0x300, 41},
+                                        {ProgramText::kWoken, 0x34a, 38, 75, 29, kCyan},
+                                        {ProgramText::kWoken, 0x380, 27, 75, 38, kCyan},
+                                        {ProgramText::kPunished, 0x3ac, 34, 73, 29, kCyan},
+                                        {ProgramText::kPunished, 0x3de, 24, 73, 38, kCyan},
+                                        {ProgramText::kCursed, 0x406, 29, 87, 29, kCyan},
+                                        {ProgramText::kCursed, 0x434, 26, 87, 38, kCyan},
+                                        {ProgramText::kBecomesDevil, 0x45e, 32, 77, 29, kCyan},
+                                        {ProgramText::kBecomesDevil, 0x48e, 32, 77, 38, kCyan},
+                                        {ProgramText::kBegone, 0x4be, 32, 80, 29, kCyan},
+                                        {ProgramText::kBegone, 0x4ee, 30, 80, 38, kCyan},
+                                        {ProgramText::kSleeper, 0x51c, 7, 91, 42, kCyan},
+                                        {ProgramText::kDoorShut, 0x534, 32, 76, 10, kCyan},
+                                        {ProgramText::kDoorShut, 0x564, 31, 76, 18, kCyan},
+                                        {ProgramText::kDoorShut, 0x594, 30, 76, 26, kCyan},
+                                        {ProgramText::kPaused, 0x80c, 11, 145, 10},
+                                        {ProgramText::kBonusPoints, 0x838, 12, 144, 95},
+                                        {ProgramText::kWarpBonus, 0x848, 11, 148, 95},
+                                        {ProgramText::kFile, 0xaa4, 4},
+                                        {ProgramText::kUsed, 0xaf6, 4}}};
+
 std::span<const Line> linesOf(int part) {
     if (part == 1)
         return kLines1;
-    return part == 2 ? std::span<const Line>(kLines2) : std::span<const Line>();
+    if (part == 2)
+        return kLines2;
+    return part == 3 ? std::span<const Line>(kLines3) : std::span<const Line>();
 }
 
 bool isText(uint8_t character) {
@@ -139,7 +165,7 @@ Error ProgramTexts::read(int part, std::span<const uint8_t> file) {
         if (!lines.empty())
             lines.back().last = false;
         lines.push_back(
-            {std::move(text), line.x, line.y, line.color, line.color == kYellow ? kCgaCyan : kCgaWhite, true});
+            {std::move(text), line.x, line.y, line.color, line.color == kWhite ? kCgaWhite : kCgaCyan, true});
     }
     _texts = std::move(texts);
     return Error::success();
@@ -151,18 +177,46 @@ Error TitleTexts::read(int part, std::span<const uint8_t> file) {
     if (Error err = data.open(part, file))
         return err;
     TitleTexts texts;
-    const bool isPart1 = part == 1;
+    constexpr std::array<size_t, 3> kPressEnter{0x220, 0x230, 0x20e};
+    constexpr std::array<size_t, 3> kScores{0x696, 0x668, 0x64e}; // the players, and then "your score"
+    const size_t scores = kScores.at(size_t(part - 1));
     const std::array<std::tuple<size_t, size_t, std::string *>, 7> places{
-        {{isPart1 ? 0x220 : 0x230, 13, &texts.pressEnter},
-         {isPart1 ? 0x6de : 0x6b0, 15, &texts.yourScore},
-         {isPart1 ? 0x696 : 0x668, 13, &texts.bestPlayers[0]},
-         {isPart1 ? 0x6a8 : 0x67a, 14, &texts.bestPlayers[1]},
-         {isPart1 ? 0x6ba : 0x68c, 10, &texts.bestPlayers[2]},
-         {isPart1 ? 0x6c8 : 0x69a, 7, &texts.bestPlayers[3]},
-         {isPart1 ? 0x6d4 : 0x6a6, 5, &texts.bestPlayers[4]}}};
+        {{kPressEnter.at(size_t(part - 1)), 13, &texts.pressEnter},
+         {scores + 0x48, 15, &texts.yourScore},
+         {scores, 13, &texts.bestPlayers[0]},
+         {scores + 0x12, 14, &texts.bestPlayers[1]},
+         {scores + 0x24, 10, &texts.bestPlayers[2]},
+         {scores + 0x32, 7, &texts.bestPlayers[3]},
+         {scores + 0x3e, 5, &texts.bestPlayers[4]}}};
     for (const auto &[offset, length, text] : places)
         if (Error err = data.read(offset, length, *text))
             return err;
+    *this = std::move(texts);
+    return Error::success();
+}
+
+Error EndingTexts::read(std::span<const uint8_t> file) {
+    *this = {};
+    Data data;
+    if (Error err = data.open(3, file))
+        return err;
+    EndingTexts texts;
+    struct Place {
+        size_t offset;
+        size_t length;
+        int x;
+        int y;
+        uint8_t color;
+        MessageLine *line;
+    };
+    for (const Place &place :
+         {Place{0xd6, 27, 85, 13, kYellow, &texts.silence}, Place{0xfe, 32, 66, 13, kYellow, &texts.moreSilence},
+          Place{0x208, 21, 104, 13, kYellow, &texts.stunnedSilence}, Place{0x1f8, 11, 19, 98, kWhite, &texts.maria},
+          Place{0x818, 16, 200, 133, kLightRed, &texts.scream}}) {
+        *place.line = {"", place.x, place.y, place.color, kCgaWhite, true};
+        if (Error err = data.read(place.offset, place.length, place.line->text))
+            return err;
+    }
     *this = std::move(texts);
     return Error::success();
 }

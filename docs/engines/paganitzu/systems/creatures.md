@@ -1,16 +1,18 @@
 # Paganitzu: creatures
 
-> **Status:** partial · **Code:** `src/engines/paganitzu/part1/creatures.cpp`, `src/engines/paganitzu/part2/creatures.cpp` · **Checked against:** the original running · **Confidence:** confirmed unless marked
+> **Status:** done · **Code:** `src/engines/paganitzu/part1/creatures.cpp`, `src/engines/paganitzu/part2/creatures.cpp`, `src/engines/paganitzu/part3/creatures.cpp` · **Checked against:** the original running · **Confidence:** confirmed unless marked
 
 ## Overview
 
 Part 1 has three: spiders that follow walls, snakes that shoot along their
 row, and spikes that shoot up from the floor. Part 2 has crawlers and wraiths,
-which follow walls too, and burners. None moves at random. All take their turn
-in the order of their numbers, once in each half of
+which follow walls too, and burners. Part 3 has worms, which push, and
+shooters; and in its other world, devils. None moves at random. All take their
+turn in the order of their numbers, once in each half of
 [a pass](game-loop.md#a-pass-and-its-two-halves): at `0000:4965` in Part 1's
 `paga1.002`, 1.01, and at `0000:4e1c` in Part 2's `paga2.002`. The addresses are
-in the part's that has the creature.
+in the part's that has the creature; Part 3's are in `paga3.002`, segment
+`0000`.
 
 ## How it works
 
@@ -136,6 +138,41 @@ burner 44 in the floor goes with lever 54 on the ceiling, 45 with 55, and burner
 
 Once a creature has killed Al, those after it miss their turn in that half.
 
+### Worms
+
+Part 3's. A worm goes as a [crawler](#crawlers) does, with a tail that shuts the
+way. The cell it's in holds 43 once it has arrived, and the one before 42. Worms
+and devils start alike (`092a`):
+
+| Number | Goes | Turns to |
+|---|---|---|
+| 41 | Up | Left |
+| 42 | Up | Right |
+| 43 | Down | Left |
+| 44 | Down | Right |
+| 45 | Right | Up |
+| 46 | Left | Up |
+| 47 | Right | Down |
+| 48 | Left | Down |
+
+- **It harms nobody.** A worm that arrives where Al is, or beside him while
+  going his way, pushes him a cell on, if that holds 0 (`4f48`, `6544`). One
+  that's shut in pushes him from any side. He's pushed once in a half at most,
+  and can't step back against it in the next.
+
+### Shooters
+
+Part 3's, number 40, at `5ed3`. A shooter stays where it is. It kills Al beside
+it, or in its row or column with nothing in between but floor and ooze: he dies
+at once. A gem, rubble, a boulder or a statue in between saves him.
+
+### Devils
+
+The [other world's](al.md#the-other-world), in Part 3. A devil goes as a
+[spider](#spiders) does, turning back where it must. Its cell holds 40, and so
+stops others. Beside Al, looked at as it sets off and as it arrives, it sends
+him back to the room he came from, which costs no life.
+
 ## In Reluva
 
 Each part's `Rules::creaturesTurn` and what it calls, with
@@ -145,8 +182,8 @@ spider can't leave the room, as what's outside counts as wall.
 
 ## Sources and checks
 
-- **Where the facts come from:** `paga1.002` and `paga2.002` at the addresses
-  above. The spider's part was read twice, once from its instructions.
+- **Where the facts come from:** each part's `.002` at the addresses above. The
+  spider's part was read twice, once from its instructions.
 - **How it was checked:** all 20 rooms as they start, and made-up rooms with
   spiders in corridors, bends, dead ends and the open, trapped ones among
   every number they change, a snake, and spikes at 2, 3 and 8 rows, were run
@@ -156,6 +193,10 @@ spider can't leave the room, as what's outside counts as wall.
   left alone, and made-up ones with a wraith that works levers, one that kills,
   a crawler shut in, one that kills, flames from above and below
   ([Part 2's TESTING.md](../games/paganitzu2/TESTING.md#against-the-original)).
+- **Part 3's** likewise: worms in corridors, bends and shut in, pushing Al from
+  each side, shooters beside him and at a distance, through ooze and past each
+  thing that's in the way, and devils ([Part 3's
+  TESTING.md](../games/paganitzu3/TESTING.md#against-the-original)).
 
 ### Slips in the original
 
@@ -176,5 +217,4 @@ All of these are Part 1's.
 
 ## Open questions
 
-- Part 3: this page is Parts 1 and 2's. It comes in phase 7 of
-  [the plan](../PLAN.md#phases).
+None.

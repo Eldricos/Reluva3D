@@ -54,6 +54,7 @@ constexpr PartLook kLook{.part = 2,
                          .sunkBoulder = tile::kSunkBoulder,
                          .sparkle = kSparkle,
                          .flows = 1,
+                         .flowsInBothHalves = false,
                          .flowsWhenDead = false};
 
 // How long a message stays when no key is pressed, in ticks: 25 and 16 seconds.

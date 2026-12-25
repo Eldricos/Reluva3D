@@ -18,10 +18,14 @@ namespace reluva::paganitzu::part2 {
 namespace {
 
 constexpr PartNumbers kNumbers{.al = thing::kAl,
+                               .alStands = paganitzu::thing::kAlStands,
+                               .lives = 4,
                                .boulder = thing::kBoulder,
                                .firstFlowing = thing::kFirstLava,
                                .lastFlowing = thing::kLastLava,
+                               .lastCellFirst = false,
                                .middleScene = 11,
+                               .firstCode = 701,
                                .singleCode = 823};
 
 constexpr int kAmuletPoints = 20;
@@ -132,7 +136,7 @@ void Rules::placeThing(int cell, int what) {
     }
 }
 
-void Rules::meet(int cell, int what) {
+Outcome Rules::meet(int cell, int what) {
     if (what == thing::kRubble) {
         setOff();
     } else if (what == thing::kGem) {
@@ -160,6 +164,7 @@ void Rules::meet(int cell, int what) {
     } else {
         moveLever(cell);
     }
+    return Outcome::kGoesOn;
 }
 
 /** False if there's no lever in the cell. */

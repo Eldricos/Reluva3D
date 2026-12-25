@@ -121,7 +121,7 @@ void PartStage::roomVanishes() {
     _appeared = 0;
     const Room &order = _painter.art().rooms.drawOrder();
     int count = 0;
-    for (auto cell = order.rbegin(); cell != order.rend(); ++cell) {
+    for (auto cell = order.rbegin(); cell != order.rend() && vanishes(); ++cell) {
         _painter.tile(_look.glow, *cell + 1);
         if (++count % kAtOnce == 0)
             _console.pause(kPauseMs);
@@ -206,7 +206,7 @@ void PartStage::pointsWon(int points) {
     openBox(_painter, _console, {topLeft.x + 10, topLeft.y + 10, end.x + 6, end.y + 6});
     _painter.number(points, kPointsDigits, kPointsAt);
     for (int i = 0; i < kFlashTicks; ++i) {
-        _painter.text(_painter.art().program.text(ProgramText::kBonusPoints), i % 2 ? ega::kRed : ega::kYellow);
+        _painter.text(_painter.art().program.text(pointsTitle()), i % 2 ? ega::kRed : ega::kYellow);
         _console.delay(1);
     }
 }
@@ -231,11 +231,11 @@ void PartStage::lifeWon() {
     _painter.invert(Painter::kLivesPicture);
 }
 
-void PartStage::openMessage(int first, int last) {
+void PartStage::openMessage(int first, int last, Rect box) {
     _boxFirst = first;
     _boxLast = last;
     _console.controls().setInBox(true);
-    openBox(_painter, _console, Painter::areaOf(first, last));
+    openBox(_painter, _console, box);
 }
 
 void PartStage::messagesEnd() {

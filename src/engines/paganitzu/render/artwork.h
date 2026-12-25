@@ -31,12 +31,14 @@ struct Artwork {
     std::vector<Surface> dreamTiles;
     std::vector<Surface> sceneTiles; ///< Part 2's, in its middle scene: flames, and Al's eyes.
     ///@}
+    std::vector<Surface> otherTiles; ///< Part 3's: `tiles` as its other world has them.
     Font font;
     Messages messages;
-    /** The two programs' texts, empty for one that Reluva doesn't know their places in. */
+    /** The programs' texts, empty for one that Reluva doesn't know their places in. */
     ///@{
     ProgramTexts program;
     TitleTexts titleTexts;
+    EndingTexts endingTexts; ///< Part 3's, whose ending is a third program.
     ///@}
     PictureLibrary opening; ///< The logos and the story's backdrop.
     PictureLibrary title;   ///< The title, and the pages from its menu.

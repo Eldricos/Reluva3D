@@ -414,8 +414,7 @@ void testNativeControlsGroups(const fs::path &) {
         {"ishell", "crystalkey", Group::kLauncherOnly},
         {"paganitzu", "paganitzu1", Group::kLauncherOnly},
         {"paganitzu", "paganitzu2", Group::kLauncherOnly},
-        // Not playable yet.
-        {"paganitzu", "paganitzu3", Group::kUnreviewed},
+        {"paganitzu", "paganitzu3", Group::kLauncherOnly},
         // A diagnostic: nothing to say of the game's own.
         {"testbed", "testbed", Group::kUnreviewed},
     };

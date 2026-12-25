@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Paganitzu: the engine's MetaEngine (its three parts and the releases it
-// recognises) and its Engine, which plays Part 1.
+// recognises) and its Engine, which plays them.
 
 #include "engines/engine.h"
 #include "engines/paganitzu/detection.h"
@@ -24,12 +24,6 @@
 namespace reluva::paganitzu {
 
 namespace {
-
-const char *const kNotPlayedYet = "Reluva recognises Paganitzu, but can only play its Parts 1 and 2 yet.";
-
-bool isPlayed(const Part *part) {
-    return part && paganitzu::isPlayed(part->number);
-}
 
 /** The saved games the menu's five places hold; one that can't be read isn't among them. */
 std::vector<SavedGameInfo> listSaves(int part, const GameTarget &target) {
@@ -63,8 +57,8 @@ public:
 
     Error run() override {
         const Part *part = findPart(_target.gameId);
-        if (!isPlayed(part))
-            return Error::fail(kNotPlayedYet);
+        if (!part)
+            return Error::fail("paganitzu: no game " + _target.gameId);
         const std::string &save = _target.resumeSave;
         if (!save.empty() &&
             std::ranges::none_of(listSaves(part->number, _target), [&](const auto &s) { return s.id == save; }))
@@ -117,32 +111,25 @@ public:
 
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
-        const Part *part = findPart(gameId);
-        if (!part)
+        if (!findPart(gameId))
             return caps;
-        if (isPlayed(part)) {
-            caps.nativeControls = NativeControls::kLauncherOnly;
-            caps.actionBindings = true;
-            caps.resume = true;
-            // Everything goes by the system's clock, which the pause stops.
-            caps.manualPause = true;
-            caps.maximumSafeFps = 240;
-            return caps;
-        }
-        caps.resumeRestriction = kNotPlayedYet;
-        caps.pauseRestriction = kNotPlayedYet;
-        caps.fpsRestriction = kNotPlayedYet;
+        caps.nativeControls = NativeControls::kLauncherOnly;
+        caps.actionBindings = true;
+        caps.resume = true;
+        // Everything goes by the system's clock, which the pause stops.
+        caps.manualPause = true;
+        caps.maximumSafeFps = 240;
         return caps;
     }
 
     std::vector<SavedGameInfo> savedGames(const GameTarget &target) const override {
         const Part *part = findPart(target.gameId);
-        return isPlayed(part) ? listSaves(part->number, target) : std::vector<SavedGameInfo>{};
+        return part ? listSaves(part->number, target) : std::vector<SavedGameInfo>{};
     }
 
     std::vector<InputAction> inputActions(const std::string &gameId) const override {
         const Part *part = findPart(gameId);
-        return isPlayed(part) ? playActions(part->number) : std::vector<InputAction>{};
+        return part ? playActions(part->number) : std::vector<InputAction>{};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

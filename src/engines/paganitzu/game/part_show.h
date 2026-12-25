@@ -16,6 +16,7 @@ enum class SoundEffect {
     kFanfare = 4,
     kLever = 5, ///< Part 2's, as kAmulet and kPutDown are.
     kBreak = 6,
+    kShot = 7, ///< Part 3's.
     kSplash = 8,
     kAmulet = 9,
     kDoorOpens = 10,

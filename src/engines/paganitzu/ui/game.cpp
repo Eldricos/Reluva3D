@@ -91,12 +91,13 @@ bool Game::playPass() {
         if (outcome != Outcome::kGoesOn)
             return goesOn(outcome);
         _stage.sparkle(second);
-        if (second) {
+        if (second || _stage.look().flowsInBothHalves) {
             const uint64_t flowing = (start + 1) * Console::kTickClocks;
             for (int i = 0; i < flows; ++i) {
                 _console.waitForClock(flowing + uint64_t(i) * Console::kTickClocks / uint64_t(flows));
                 _rules.flow();
             }
+            _stage.linger(second);
         }
         _console.waitForTick(start + uint64_t(kHalfTicks));
     }

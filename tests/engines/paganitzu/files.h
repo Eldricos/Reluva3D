@@ -99,6 +99,13 @@ constexpr std::array<Thing, 28> kThings2{
      {'^', 44}, // burners and levers: on the floor and then the ceiling, first on
      {'n', 49}, {'T', 54}, {'t', 59}, {'x', 63}, {'D', 65}, {'A', 67}, {'J', 68}, {'j', 73}, {'L', 78}, {'l', 83}}};
 
+/** Of Part 3: 'w' is a runner, off to the right; 'u', 'l', 'd' and 'r' the one-way passages, as they let go. */
+constexpr std::array<Thing, 21> kThings3{{{'.', 0},  {'#', 1},  {'~', 20}, {'g', 29}, {'O', 30},
+                                          {'D', 31}, {'R', 32}, {'B', 33}, // statues that hold a ball, and stay
+                                          {'u', 34}, {'l', 35}, {'d', 36}, {'r', 37}, {'A', 39},
+                                          {'^', 40}, {'w', 45}, {'X', 49}, {':', 50}, {'E', 51}, // an empty one
+                                          {'P', 52}, {'Q', 53}, {'e', 54}}}; // those that may be pushed
+
 /**
  * A room that's all wall but for `rows`, whose first letter is for the
  * second cell of the room's second row, number 18. `.` is a floor, `#` a
@@ -117,16 +124,20 @@ inline paganitzu::Room makeRoom(std::initializer_list<std::string_view> rows,
     return room;
 }
 
-/** The memory of 24 rooms: `rooms` from number 0 on, then empty ones, with the game's three tables. */
+/** The memory of 24 rooms or more: `rooms` from number 0 on, then empty ones, with the game's three tables as 21 to 23. */
 inline std::vector<uint8_t> makeRooms(const std::vector<paganitzu::Room> &rooms) {
     constexpr size_t kRoomBytes = 193 * 2;
     FileWriter out;
-    for (size_t number = 0; number < rooms.size(); ++number) {
-        out.u16(0);
-        for (const uint16_t kind : rooms[number])
-            out.u16(kind);
-    }
-    out.padTo(21 * kRoomBytes);
+    constexpr size_t kTables = 21;
+    const auto add = [&](size_t first, size_t end) {
+        for (size_t number = first; number < std::min(end, rooms.size()); ++number) {
+            out.u16(0);
+            for (const uint16_t kind : rooms[number])
+                out.u16(kind);
+        }
+    };
+    add(0, kTables);
+    out.padTo(kTables * kRoomBytes);
     out.u16(0);
     for (int cell = 0; cell < 192; ++cell)
         out.u16(cell % 2 ? cell : cell + 2); // 2, 1, 4, 3...
@@ -136,6 +147,7 @@ inline std::vector<uint8_t> makeRooms(const std::vector<paganitzu::Room> &rooms)
     out.u16(0);
     for (int cell = 0; cell < 192; ++cell)
         out.u16(cell / 16 * 16);
+    add(kTables + 3, rooms.size());
     return out.data;
 }
 
@@ -191,6 +203,30 @@ inline std::vector<uint8_t> makeProgram2() {
     constexpr size_t kTextsAt = 32;
     std::ranges::copy(std::string_view("R3D3"), program.begin() + kTextsAt + kDrawingAt);
     return program;
+}
+
+/** One with texts where both of Part 3's have theirs, and drawings for the balls that are lines beside the room. */
+inline std::vector<uint8_t> makeProgram3() {
+    constexpr size_t kRedAt = 0x2a4;
+    constexpr size_t kBlueAt = 0x300;
+    constexpr std::array<TextPlace, 28> kTexts{
+        {{0x20e, 13, 'O'}, {kRedAt, 42, ' '}, {kBlueAt, 41, ' '}, {0x34a, 38, 'A'}, {0x380, 27, 'B'}, {0x3ac, 34, 'C'},
+         {0x3de, 24, 'D'}, {0x406, 29, 'E'},  {0x434, 26, 'F'},   {0x45e, 32, 'G'}, {0x48e, 32, 'H'}, {0x4be, 32, 'I'},
+         {0x4ee, 30, 'J'}, {0x51c, 7, 'K'},   {0x534, 32, 'L'},   {0x564, 31, 'M'}, {0x594, 30, 'N'}, {0x64e, 13, 'P'},
+         {0x660, 14, 'Q'}, {0x672, 10, 'R'},  {0x680, 7, 'S'},    {0x68c, 5, 'T'},  {0x696, 15, 'U'}, {0x80c, 11, 'V'},
+         {0x838, 12, 'W'}, {0x848, 11, 'X'},  {0xaa4, 4, 'Y'},    {0xaf6, 4, 'Z'}}};
+    std::vector<uint8_t> program = makeProgram(3, kTexts);
+    constexpr size_t kTextsAt = 32;
+    std::ranges::copy(std::string_view("BM20,40R3D3"), program.begin() + kTextsAt + kRedAt);
+    std::ranges::copy(std::string_view("BM20,60D3R3"), program.begin() + kTextsAt + kBlueAt);
+    return program;
+}
+
+/** The program of Part 3's ending. */
+inline std::vector<uint8_t> makeEndingProgram() {
+    constexpr std::array<TextPlace, 5> kTexts{
+        {{0xd6, 27, 'A'}, {0xfe, 32, 'B'}, {0x1f8, 11, 'C'}, {0x208, 21, 'D'}, {0x818, 16, 'E'}}};
+    return makeProgram(3, kTexts);
 }
 
 /** A PCX picture of 8x1, for EGA (four planes) or CGA. */
