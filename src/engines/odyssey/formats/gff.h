@@ -70,12 +70,14 @@ struct GFFLocString {
         uint32_t id = 0;  // the language times 2, plus 1 for the feminine form
         std::string text; // in the language's code page: Windows-1252 for English
 
+        /** Whether two have the same ID and text. */
         bool operator==(const Substring &) const = default;
     };
 
     uint32_t strRef = kGFFNoStrRef; // into dialog.tlk
     std::vector<Substring> substrings;
 
+    /** Whether two have the same reference and the same strings in order. */
     bool operator==(const GFFLocString &) const = default;
 };
 
@@ -268,9 +270,10 @@ public:
      * is read.
      * @return An error naming the first thing wrong: the file too short, its
      *         version, a section or an offset past the end, an index out of
-     *         range, an unknown type, a struct or field reached twice, field
-     *         data shared by two fields, or structs nested too deep. The tree
-     *         is then empty.
+     *         range, an unknown type, a localised string too short for its
+     *         header, a struct or field reached twice, fields whose data adds
+     *         up to more than the field data, or structs nested too deep. The
+     *         tree is then empty.
      */
     ///@{
     Error read(const uint8_t *data, size_t size);

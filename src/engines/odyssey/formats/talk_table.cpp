@@ -96,7 +96,7 @@ TalkTable::String TalkTable::fetch(uint32_t strref) const {
         return out;
     const Entry e = entry(index);
     if (e.flags & kTLKMissing)
-        return out; // 0x41defc
+        return out; // passed over, as if the table hadn't it (0x41defc)
     out.found = true;
     if (e.flags & kTLKTextPresent)
         out.text = e.text;

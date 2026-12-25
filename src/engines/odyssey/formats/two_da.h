@@ -49,7 +49,8 @@ public:
 
     /**
      * A column's index by its label, or a row's, case ignored as the
-     * program ignores it; the first of a label that's repeated.
+     * program ignores it (0x412f60, 0x413710); the first of a label that's
+     * repeated.
      * @return -1 if it has none.
      */
     ///@{
