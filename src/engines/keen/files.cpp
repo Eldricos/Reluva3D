@@ -7,6 +7,8 @@
 #include "common/stream.h"
 #include "engines/keen/releases.h"
 
+#include <system_error>
+
 namespace reluva::keen {
 
 EpisodeFiles::EpisodeFiles(const std::filesystem::path &dir, int episode)
@@ -36,6 +38,30 @@ Error EpisodeFiles::fault(const std::string &name, const Error &err) const {
 
 Error EpisodeFiles::programFault(const Error &err) const {
     return Error::fail(_program + ": " + err.message);
+}
+
+std::optional<std::filesystem::path> findWritten(const std::filesystem::path &saves, const std::filesystem::path &dir,
+                                                 const std::string &name) {
+    for (const auto &folder : {saves, dir})
+        if (auto file = folder.empty() ? std::nullopt : fs::findFile(folder, name))
+            return file;
+    return std::nullopt;
+}
+
+std::vector<uint8_t> readWritten(const std::filesystem::path &saves, const std::filesystem::path &dir,
+                                 const std::string &name) {
+    std::vector<uint8_t> bytes;
+    if (const auto file = findWritten(saves, dir, name); file && !readFile(*file, bytes))
+        bytes.clear();
+    return bytes;
+}
+
+bool writeWritten(const std::filesystem::path &saves, const std::string &name, const std::vector<uint8_t> &bytes) {
+    if (saves.empty())
+        return false;
+    std::error_code error;
+    std::filesystem::create_directories(saves, error);
+    return writeFile(saves / name, bytes);
 }
 
 } // namespace reluva::keen

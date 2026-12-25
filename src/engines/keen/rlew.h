@@ -23,4 +23,7 @@ namespace reluva::keen {
 Error unpackRlew(std::span<const uint8_t> packed, uint16_t mark, size_t words, std::vector<uint16_t> &out,
                  size_t &used);
 
+/** Packs some the way the games do: a run of four or more, or of the mark, as one. */
+std::vector<uint8_t> packRlew(std::span<const uint16_t> words, uint16_t mark);
+
 } // namespace reluva::keen

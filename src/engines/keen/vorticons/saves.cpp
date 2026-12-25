@@ -4,14 +4,12 @@
 #include "engines/keen/vorticons/saves.h"
 
 #include "common/bytes.h"
-#include "common/fs.h"
-#include "common/stream.h"
+#include "engines/keen/files.h"
 #include "engines/keen/vorticons/episode.h"
 #include "engines/keen/vorticons/game.h"
 
 #include <algorithm>
 #include <array>
-#include <system_error>
 
 namespace reluva::keen::vorticons {
 
@@ -28,32 +26,16 @@ constexpr size_t kKeys = 34;
 constexpr std::array<uint8_t, kKeys> kNoJoystick = {1, 0,  0, 0, 0, 0,  2, 0,  0, 0, 20, 0,  20, 0,  0, 0, 20,
                                                     0, 20, 0, 0, 0, 60, 0, 60, 0, 0, 0,  60, 0,  60, 0, 5, 0};
 
-// One of these files: Reluva's own, or else the one beside the game.
-std::optional<std::filesystem::path> find(const std::filesystem::path &saves, const std::filesystem::path &dir,
-                                          const std::string &name) {
-    for (const auto &folder : {saves, dir})
-        if (auto file = folder.empty() ? std::nullopt : fs::findFile(folder, name))
-            return file;
-    return std::nullopt;
-}
-
 std::string fileName(const std::string &name, int episode) {
     return name + ".CK" + std::to_string(episode);
 }
 
 std::vector<uint8_t> read(const Game &game, const std::string &name) {
-    std::vector<uint8_t> bytes;
-    if (const auto file = find(game.saves, game.dir, name); file && !readFile(*file, bytes))
-        bytes.clear();
-    return bytes;
+    return readWritten(game.saves, game.dir, name);
 }
 
 bool write(const Game &game, const std::string &name, const std::vector<uint8_t> &bytes) {
-    if (game.saves.empty())
-        return false;
-    std::error_code error;
-    std::filesystem::create_directories(game.saves, error);
-    return writeFile(game.saves / name, bytes);
+    return writeWritten(game.saves, name, bytes);
 }
 
 } // namespace
@@ -64,7 +46,7 @@ std::string saveName(int episode, char slot) {
 
 std::optional<std::filesystem::path> findSave(const std::filesystem::path &saves, const std::filesystem::path &dir,
                                               int episode, char slot) {
-    return find(saves, dir, saveName(episode, slot));
+    return findWritten(saves, dir, saveName(episode, slot));
 }
 
 bool hasSave(const Game &game, char slot) {

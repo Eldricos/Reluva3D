@@ -9,6 +9,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -38,5 +39,16 @@ private:
     std::string _ending;
     std::string _program;
 };
+
+// What the games write themselves.
+
+/** One of those files: Reluva's own, or else the one beside the game, where the original leaves its. */
+std::optional<std::filesystem::path> findWritten(const std::filesystem::path &saves, const std::filesystem::path &dir,
+                                                 const std::string &name);
+/** Reads it; nothing if there's none. */
+std::vector<uint8_t> readWritten(const std::filesystem::path &saves, const std::filesystem::path &dir,
+                                 const std::string &name);
+/** Writes Reluva's own; false if it can't be. */
+bool writeWritten(const std::filesystem::path &saves, const std::string &name, const std::vector<uint8_t> &bytes);
 
 } // namespace reluva::keen
