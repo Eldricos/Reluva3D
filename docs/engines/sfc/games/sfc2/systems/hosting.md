@@ -4907,6 +4907,32 @@ disruptors, an ESG and two Ph-2s) and 50 prestige.
       Bloodspiller.
   - Saved by hand after DONE, from the hold to 42,000: 14,096
     prestige, the Scimitar alone, `Uni_10Search` named at 400.
+- **In Search of...** (`Uni_10Search`, written at 1,000) as the Lyrans,
+  with the Scimitar alone: won *(confirmed)*.
+  - The fleet was at (365, 305) on the map. Moves to (450, 260),
+    (450, 355) and (290, 350) offered it, (365, 400) nothing. Taken
+    from (450, 260): MISSIONS at 13,500, ACCEPT (544, 203) at 14,000,
+    READY (598, 501) at 17,000. The battle had begun by 19,400, laid
+    out as for the Hydrans.
+  - The Paladin of Thought turned hostile (relation 6) whether hailed
+    or not. Hailed and then left for Planet #1 (`-hail-at 22200`), it
+    destroyed the Scimitar: "Your forces were destroyed" at 6:54. Its
+    shields stopped most of the Scimitar's fire, which did 102 damage.
+    Attacked from the start, it destroyed the Scimitar as well.
+  - Hailed and then attacked (`-key 19500 I -click 19550 165 113
+    -pilot 19450 -hail 'Paladin of Thought' -attack 'Paladin of
+    Thought'`), it was destroyed at 31,238, the Scimitar at 0.51.
+  - From a snapshot at 31,400, the First Officer's panel opened again
+    (165, 113) and the pilot's hail of Planet #1 from 19.5. It reached
+    19.1 at 53,218, still at speed 3, the HUD naming it "U-Ianna
+    Homeworld". A pressed ten times from 53,225, six frames apart,
+    stopped it 2.27 out. N at 53,800, BEAM OUT (50, 427) at 54,000 and
+    ENERGIZE (62, 380) at 54,040: "survey team away", "Mission
+    complete", "Jackpot... We've found the U-Ianna homeworld!"
+  - "Astounding Victory!" at 22:52, 300 prestige, none lost. As for
+    the Hydrans, the debriefing told of a working Psionic Engine.
+  - Saved by hand after DONE: 14,396 prestige, `Uni_11Wedding` named
+    at 400.
 
 A skirmish is played through DirectPlay, single-player too: starting
 one, the game throws a `TLogicError` naming `fDirectPlayObject` each
