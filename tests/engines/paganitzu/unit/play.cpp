@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// Paganitzu's unit tests: what a part is played by, its controls and its
-// speaker, and the texts read from its program.
+// Paganitzu's unit tests: what Part 1 is played by, its controls, its waits
+// and its speaker, and the texts read from its program.
 
+#include "common/headless_system.h"
 #include "engines/paganitzu/audio/speaker.h"
 #include "engines/paganitzu/formats/program.h"
 #include "engines/paganitzu/game/part_rules.h"
+#include "engines/paganitzu/ui/console.h"
 #include "engines/paganitzu/ui/controls.h"
 
 #include "tests/engines/paganitzu/files.h"
@@ -17,6 +19,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 using namespace reluva;
@@ -168,6 +171,45 @@ void testAnyKey() {
     CHECK(!controls.takeAnyKey());
 }
 
+/** Has a key pressed at one time, and let go right after. */
+class PressingSystem : public HeadlessSystem {
+public:
+    PressingSystem(uint32_t key, uint64_t at) : _key(key), _at(at) {}
+    bool pollEvent(Event &event) override {
+        if (_events == 2 || getMillis() < _at + uint64_t(_events))
+            return false;
+        event = _events++ == 0 ? down(_key) : up(_key);
+        return true;
+    }
+
+private:
+    uint32_t _key;
+    uint64_t _at;
+    int _events = 0;
+};
+
+// A scene that moves waits a little at a time: a key counts at whatever moment it's pressed.
+void testWaits() {
+    constexpr int kWaits = 4;
+    constexpr uint64_t kPressedWithin = 200; // ms, fewer than the waits take
+    Surface screen;
+    screen.create(8, 8, PixelFormat::kCLUT8);
+    for (const auto &[key, expected] :
+         {std::pair(key::kReturn, Console::Answer::kSelect), std::pair(key::kEscape, Console::Answer::kBack)})
+        for (uint64_t at = 0; at < kPressedWithin; ++at) {
+            PressingSystem system(key, at);
+            Console console(system, {}, kPart, screen);
+            console.controls().setInBox(true);
+            Console::Answer answer = Console::Answer::kNone;
+            for (int i = 0; i < kWaits && answer == Console::Answer::kNone; ++i) {
+                answer = console.waitOnForKey(1);
+                if (answer == Console::Answer::kNone)
+                    console.delay(1);
+            }
+            CHECK(answer == expected);
+        }
+}
+
 void testTyping() {
     Controls controls(kPart, {});
     controls.setInBox(true);
@@ -216,5 +258,6 @@ static const reluva::test::Suite
                {"speaker", [](const std::filesystem::path &) { testSpeaker(); }},
                {"the program's texts", [](const std::filesystem::path &) { testProgramTexts(); }},
                {"any key", [](const std::filesystem::path &) { testAnyKey(); }},
+               {"waits", [](const std::filesystem::path &) { testWaits(); }},
                {"typing", [](const std::filesystem::path &) { testTyping(); }},
            });

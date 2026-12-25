@@ -59,6 +59,8 @@ public:
     enum class Answer { kNone, kSelect, kBack };
     /** Waits for a key that closes a box, for so many ticks at most, or for as long as it takes when 0. */
     Answer waitForKey(int ticks = 0);
+    /** Goes on with such a wait, for a scene that moves meanwhile; a key pressed since the last one will do. */
+    Answer waitOnForKey(int ticks) { return wait(ticks, false); }
     /** The same for any key, which goes on unless it goes back; one pressed before and not taken yet will do. */
     Answer nextKey(int ticks = 0);
 

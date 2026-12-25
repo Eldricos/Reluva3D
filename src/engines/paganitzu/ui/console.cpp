@@ -73,14 +73,15 @@ Console::Answer Console::nextKey(int ticks) {
 
 Console::Answer Console::wait(int ticks, bool forAnyKey) {
     const uint64_t until = tick() + uint64_t(ticks);
-    while (!_leaving && (ticks == 0 || tick() < until)) {
+    while (true) {
         if (_controls.take(Command::kBack))
             return Answer::kBack;
         if (forAnyKey ? _controls.takeAnyKey() : _controls.take(Command::kSelect))
             return Answer::kSelect;
+        if (_leaving || (ticks != 0 && tick() >= until))
+            return Answer::kNone;
         pause(int(kLongestMs));
     }
-    return Answer::kNone;
 }
 
 void Console::setColors(const Colors &colors) {
