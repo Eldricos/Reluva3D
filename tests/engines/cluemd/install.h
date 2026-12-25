@@ -17,6 +17,31 @@
 
 namespace reluva::test {
 
+/** What the made-up program has for the messages Reluva asks for (cluemd::Message), and "message 0" and on for the rest. */
+///@{
+constexpr const char *kCluemdNewGame = "[3][|Once more ?|][Yes|No]";
+constexpr const char *kCluemdQuit = "[3][|Enough ?|][Yes|No]";
+constexpr const char *kCluemdExit = "[ Back ]";
+constexpr const char *kCluemdStart = "[ Begin ]";
+constexpr const char *kCluemdTooFew = "[3][|Not enough|of you.][Fine]";
+inline std::string cluemdMessage(int i) {
+    switch (i) {
+    case 1:
+        return kCluemdNewGame;
+    case 2:
+        return kCluemdQuit;
+    case 4:
+        return kCluemdExit;
+    case 7:
+        return kCluemdStart;
+    case 14:
+        return kCluemdTooFew;
+    default:
+        return "message " + std::to_string(i);
+    }
+}
+///@}
+
 /**
  * A made-up EGACLUE.EXE: strings named after their table ("suspect 3"), and
  * a board of places at positions 0 to 191, each with a way to the next.
@@ -38,8 +63,18 @@ inline CluemdProgram cluemdProgram() {
         to.push_back(0);
     };
 
-    constexpr size_t kDataSegment = 0x20;
+    constexpr size_t kDataSegment = 0x40;
     Bytes code = {0xfa, 0xb8, uint8_t(kDataSegment), 0, 0x8e, 0xd8};
+    // The pointers: a glass all colour 6 that shows only its top left pixel,
+    // and an arrow all of colour 9 that shows its top line.
+    for (const auto &[planes, mask] :
+         {std::pair<Bytes, Bytes>{{0, 1, 1, 0}, {0x80, 0}}, {{1, 0, 0, 1}, {0xff, 0xff}}}) {
+        for (int y = 0; y < 16; ++y)
+            for (const uint8_t plane : planes)
+                add16(code, plane ? 0xffff : 0);
+        code.insert(code.end(), mask.begin(), mask.end());
+        code.resize(code.size() + 30);
+    }
     const size_t menusAt = code.size();
     code.push_back(4);
     for (const char *title : {" Menu 0", " Menu 1", " Menu 2", " Menu 3"})
@@ -58,6 +93,7 @@ inline CluemdProgram cluemdProgram() {
                                                    {"prompt", 7}, {"intro", 10}, {"suspect", 10},
                                                    {"room", 13},  {"weapon", 8}, {"remark", 8}};
     size_t boardAt = 0;
+    int message = 0;
     for (const auto &[name, count] : tables) {
         std::vector<size_t> strings;
         for (int i = 0; i < count; ++i) {
@@ -71,7 +107,8 @@ inline CluemdProgram cluemdProgram() {
         }
         // What isn't in a table: some that's text and some that isn't.
         data.insert(data.end(), {0, '<', '<', '~', '<', 0});
-        addString(data, std::string("message after ") + name);
+        for (const int last = message + 5; message < last; ++message)
+            addString(data, cluemdMessage(message));
         if (std::string(name) != "prompt")
             continue;
         boardAt = data.size();
@@ -121,6 +158,14 @@ inline std::vector<uint8_t> cluemdScreen() {
     return file;
 }
 
+/** A font whose letters can be read back off the screen: each one's top line is its code in bits. */
+inline std::vector<uint8_t> cluemdFont() {
+    std::vector<uint8_t> file(size_t(127) * 8);
+    for (size_t c = 0; c < 127; ++c)
+        file[c * 8] = uint8_t(c);
+    return file;
+}
+
 /** Writes the game's files into `dir`, but for those of its set-up. */
 inline void makeCluemd(const std::filesystem::path &dir) {
     const std::vector<uint8_t> program = cluemdProgram().file;
@@ -129,7 +174,7 @@ inline void makeCluemd(const std::filesystem::path &dir) {
     for (const char *name : {"TITLE.EGA", "ALIVE.EGA", "DEAD.EGA", "BOARD.EGA"})
         writeFile(dir / name, cluemdScreen());
     const std::pair<const char *, size_t> filled[] = {
-        {"CARDS.EGA", 34720}, {"SPRITES.EGA", 46592}, {"CHARSET", 1016},    {"TITLE.CGA", 16000},  {"ALIVE.CGA", 16000},
+        {"CARDS.EGA", 34720}, {"SPRITES.EGA", 46592}, {"TITLE.CGA", 16000}, {"ALIVE.CGA", 16000},
         {"DEAD.CGA", 16000},  {"BOARD.CGA", 16000},   {"CARDS.CGA", 17360}, {"SPRITES.CGA", 46592}};
     for (const auto &[name, size] : filled) {
         std::vector<uint8_t> bytes(size);
@@ -137,6 +182,7 @@ inline void makeCluemd(const std::filesystem::path &dir) {
             bytes[i] = uint8_t(i * 7);
         writeFile(dir / name, bytes);
     }
+    writeFile(dir / "CHARSET", cluemdFont());
 }
 
 } // namespace reluva::test

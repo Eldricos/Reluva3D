@@ -73,6 +73,11 @@ int cmdPictures(int argc, char **argv) {
     if (failed(loadFont(argv[2], font)))
         return 1;
     sheets.push_back({"CHARSET", font, kInk, 16});
+    ProgramData program;
+    if (failed(loadProgramData(argv[2], program)))
+        return 1;
+    sheets.push_back(
+        {"pointers", {program.pointers.begin(), program.pointers.end()}, palette(Display::kEga), kPointerShapes});
 
     if (argc > 3) {
         std::error_code ec;
@@ -108,10 +113,10 @@ int cmdText(int argc, char **argv) {
         std::fprintf(stderr, "usage: reluva-tool cluemd text <game folder>\n");
         return 2;
     }
-    GameText text;
-    Board board;
-    if (failed(loadProgramData(argv[2], text, board)))
+    ProgramData program;
+    if (failed(loadProgramData(argv[2], program)))
         return 1;
+    const GameText &text = program.text;
     printStrings("suspects", text.suspects);
     printStrings("introductions", text.introductions);
     printStrings("rooms", text.rooms);
@@ -136,10 +141,10 @@ int cmdBoard(int argc, char **argv) {
         std::fprintf(stderr, "usage: reluva-tool cluemd board <game folder>\n");
         return 2;
     }
-    GameText text;
-    Board board;
-    if (failed(loadProgramData(argv[2], text, board)))
+    ProgramData program;
+    if (failed(loadProgramData(argv[2], program)))
         return 1;
+    const auto &[text, board, pointers] = program;
     for (int i = 0; i < Board::kPlaces; ++i) {
         const Board::Place &place = board.places[size_t(i)];
         std::printf("%3d %-14s at %5s, ways to", i, placeName(text, i).c_str(), at(place.position).c_str());
@@ -216,7 +221,8 @@ const Commands kCommands(
     "cluemd",
     {
         {"pictures", "<game folder> [output folder]",
-         "read every screen, card, figure and letter, for EGA and CGA (and write each file's as a PNG)", cmdPictures},
+         "read every screen, card, figure, letter and pointer, for EGA and CGA (and write each file's as a PNG)",
+         cmdPictures},
         {"text", "<game folder>", "the text in EGACLUE.EXE, table by table", cmdText},
         {"board", "<game folder>", "the board in EGACLUE.EXE: its places, the ways between them, and its rooms",
          cmdBoard},

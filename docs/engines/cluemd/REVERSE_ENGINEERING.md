@@ -42,7 +42,13 @@ No source code of the game, and no other project's reading of it, was used.
   5,000, none different from the rule written down.
 - **DOSBox** was set to `machine=ega`, `core=normal` and `cycles=fixed 3000`,
   and driven by sent clicks and keys. Clicks sent before the set-up screen
-  are lost.
+  are lost. It takes the pointer to a part of its window, not to a pixel of
+  the game's: over the 320 by 200 it was at 0.97 of the x sent, and 0.945 of the
+  y, less a half.
+- **The menus and the screens** were read from the code, then compared with
+  the game's own screens, by sending both the same clicks
+  ([interface.md](systems/interface.md#sources-and-checks)). That caught one
+  mistake in reading the code: where a menu opens.
 
 ## The tools
 
@@ -53,10 +59,11 @@ No source code of the game, and no other project's reading of it, was used.
 |---|---|
 | `files` | Lists a game folder's files, with their sizes |
 | `verify` | Checks a game folder, as *Verify Game Files* does |
-| `pictures` | Reads every picture and the font, and writes each file as a PNG |
+| `pictures` | Reads every picture, the font and the pointers, and writes each file as a PNG |
 | `text` | Prints the text in `EGACLUE.EXE` |
 | `board` | Prints the board in `EGACLUE.EXE` |
 | `page` | Draws one of the data viewer's pages as a PNG |
+| `play` | Plays the game without a window, a step at a time, and keeps its screens as PNGs |
 
 `reluva-tool dos-info` unpacks any of the three programs
 ([dos-programs.md](../../common/dos-programs.md)).

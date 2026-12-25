@@ -6,6 +6,7 @@
 #include "graphics/font.h"
 
 #include <algorithm>
+#include <utility>
 
 namespace reluva::cluemd {
 
@@ -15,7 +16,12 @@ Error ViewerData::load(const std::filesystem::path &dir) {
     hasCga = !loadPictures(dir, Display::kCga, cga);
     if (Error err = loadFont(dir, font))
         return err;
-    return loadProgramData(dir, text, board);
+    ProgramData program;
+    if (Error err = loadProgramData(dir, program))
+        return err;
+    text = std::move(program.text);
+    board = std::move(program.board);
+    return Error::success();
 }
 
 void fillRect(Surface &s, int x, int y, int w, int h, Color c) {

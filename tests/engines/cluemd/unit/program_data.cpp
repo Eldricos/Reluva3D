@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// Clue: Master Detective's text and board, found in a program made up here
+// Clue: Master Detective's text, board and pointers, found in a program made up here
 // (docs/engines/cluemd/formats/program-data.md).
 
+#include "engines/cluemd/formats/pictures.h"
 #include "engines/cluemd/formats/program_data.h"
 #include "tests/engines/cluemd/install.h"
 #include "tests/support/test.h"
@@ -18,11 +19,11 @@ using namespace reluva::cluemd;
 namespace {
 
 void testText() {
-    GameText text;
-    Board board;
-    const Error err = readProgramData(test::cluemdProgram().file, text, board);
+    ProgramData program;
+    const Error err = readProgramData(test::cluemdProgram().file, program);
     if (err)
         return test::fail(err.message);
+    const GameText &text = program.text;
     const auto holds = [](const std::vector<std::string> &strings, size_t count, const std::string &name) {
         return strings.size() == count && strings.front() == name + " 0" &&
                strings.back() == name + " " + std::to_string(count - 1);
@@ -32,8 +33,7 @@ void testText() {
     CHECK(holds(text.players, 5, "player") && holds(text.prompts, 7, "prompt"));
     CHECK(holds(text.remarks, 8, "remark") && holds(text.about, 19, "about"));
     // Only what says something, in the program's order, and nothing from the board.
-    CHECK(text.messages.size() == 9);
-    CHECK(text.messages.front() == "message after about" && text.messages.back() == "message after remark");
+    CHECK(holds(text.messages, 45, "message"));
 
     CHECK(text.menus.size() == 4 && text.menus[0].title == " Menu 0" && text.menus[3].title == " Menu 3");
     CHECK(text.menus.size() == 4 && text.menus[1].items.size() == 5 && text.menus[1].items[0] == "Item 1" &&
@@ -41,9 +41,9 @@ void testText() {
 }
 
 void testBoard() {
-    GameText text;
-    Board board;
-    CHECK(!readProgramData(test::cluemdProgram().file, text, board));
+    ProgramData program;
+    CHECK(!readProgramData(test::cluemdProgram().file, program));
+    const Board &board = program.board;
     CHECK(board.places[5].position == 5 && board.places[5].ways == std::vector<uint8_t>{6});
     CHECK(board.places[191].ways == std::vector<uint8_t>{0});
     CHECK(board.standing[0][1] == 176 && board.standing[0][2] == 173 && board.standing[12][9] == 196);
@@ -52,11 +52,20 @@ void testBoard() {
     CHECK(board.doors[35].place == 35 && board.doors[35].inside == 635);
 }
 
+void testPointers() {
+    ProgramData program;
+    CHECK(!readProgramData(test::cluemdProgram().file, program));
+    const Surface &glass = program.pointers[kMagnifyingGlass];
+    const Surface &arrow = program.pointers[kArrow];
+    CHECK(glass.w == kPointerSize && glass.h == kPointerSize && arrow.w == kPointerSize);
+    CHECK(glass.row(0)[0] == 6 && glass.row(0)[1] == kSeeThrough && glass.row(1)[0] == kSeeThrough);
+    CHECK(arrow.row(0)[0] == 9 && arrow.row(0)[15] == 9 && arrow.row(1)[0] == kSeeThrough);
+}
+
 void testNotFound() {
-    GameText text;
-    Board board;
+    ProgramData out;
     const test::CluemdProgram program = test::cluemdProgram();
-    const auto says = [&](const std::vector<uint8_t> &file) { return readProgramData(file, text, board).message; };
+    const auto says = [&](const std::vector<uint8_t> &file) { return readProgramData(file, out).message; };
     const auto changed = [&](size_t at, uint8_t value) {
         std::vector<uint8_t> file = program.file;
         file[at] = value;
@@ -64,7 +73,7 @@ void testNotFound() {
     };
     CHECK(says({}) == "Not a DOS program (no MZ header)");
     CHECK(says(changed(program.menusAt, 3)) == "Its menus aren't found");
-    CHECK(says(changed(program.menusAt - 6, 0x90)) == "It doesn't start as the game does");
+    CHECK(says(changed(program.menusAt - 320 - 6, 0x90)) == "It doesn't start as the game does");
     // One relocation fewer: a table is cut in two.
     CHECK(says(changed(6, 83)) == "Its text isn't found");
 
@@ -87,5 +96,6 @@ static const test::Suite kSuite("cluemd.unit.program_data",
                                 {
                                     {"text", [](const std::filesystem::path &) { testText(); }},
                                     {"board", [](const std::filesystem::path &) { testBoard(); }},
+                                    {"pointers", [](const std::filesystem::path &) { testPointers(); }},
                                     {"not found", [](const std::filesystem::path &) { testNotFound(); }},
                                 });

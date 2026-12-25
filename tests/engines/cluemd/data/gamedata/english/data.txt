@@ -1,5 +1,5 @@
 release: Clue: Master Detective (English) (en, dos)
-pictures: 38c05c0d32f3b80c | CHARSET      127 of 8x8
+pictures: e2eb4e32109b5b1e | CHARSET      127 of 8x8
 TITLE.EGA: a4b911b9bc8b70eb
 ALIVE.EGA: 3bc1e905ffc191a7
 DEAD.EGA: 2bfca9f73b31075d
@@ -13,5 +13,6 @@ BOARD.CGA: 91e2c2d3386178be
 CARDS.CGA: 372585b384c881d9
 SPRITES.CGA: 44a304ed150e703b
 CHARSET: 8c6aa7ef9a148867
+pointers: 77932aba6f1e02de
 text: 795ab37ea14ff7fa
 board: ef911d9ec5078ed8

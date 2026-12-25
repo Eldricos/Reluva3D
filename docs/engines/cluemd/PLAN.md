@@ -48,10 +48,13 @@ commit or more on `engine/cluemd-new-engine`.
      ([program-data.md](formats/program-data.md)).
    - Pages in `reluva-viewer`, and `reluva-tool` commands to check and
      extract every file.
-3. **The screen and the menus** (next).
+3. **The screen and the menus** (done).
    - The four menus, the alerts, typed names, the magnifying glass.
-   - From the title and the two study scenes to the choice of players.
-4. **The game, for people.**
+   - From the title and the two study scenes to the choice of players
+     ([interface.md](systems/interface.md)).
+   - A `reluva-tool` command that plays it a step at a time, to compare its
+     screens with the original's.
+4. **The game, for people** (next).
    - The deal, the dice, the way shown in dots, the doors, the secret
      passages, the walk round a room on the enlarged board.
    - Snooping, suggesting, answering by hand or by itself, accusing, the
@@ -65,7 +68,8 @@ commit or more on `engine/cluemd-new-engine`.
    - Saved games, the original's layout byte for byte.
    - *Print Note* and *Print Game* write a text file, as today's computers
      have no printer port.
-   - The bell; *Fast Game*, *Comments* and the other options; the CGA look.
+   - The bell; *Fast Game*, *Comments* and the other options; the CGA look,
+     and the picture as tall as a monitor of the time showed it.
 7. **The launcher, and a playthrough.**
    - Whatever is left of [its checklist](#the-launcher), the basic engine
      test and the game-files test in full.
@@ -94,7 +98,7 @@ The scripts and what they need stay outside Reluva; players need neither.
 | Name | *Clue: Master Detective* |
 | Verify Game Files | Done: by each file's hash, or in an unknown release by reading each to its end |
 | Saves | `CLUEGAME.CLU` under `GameTarget::savePath` |
-| Game Controls | The pointer, its button, Escape and Enter, by the shared `AdventurePointer` (`src/common/adventure_pointer.h`), and an action for each menu command worth a key |
+| Game Controls | Done: the pointer, its button, Escape and Enter, by the shared `AdventurePointer` (`src/common/adventure_pointer.h`). Later, an action for each menu command worth a key |
 | The game's own controls | `kLauncherOnly`: it has no controls menu |
 | Import, Discs Needed, Missing Content | None, as said under [Goal](#goal) |
 | Options | *Graphics* (EGA, CGA) and *Random Numbers*, if [decided](#decisions) |

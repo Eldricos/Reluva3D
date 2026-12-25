@@ -1,0 +1,20 @@
+release: Clue: Master Detective (English) (en, dos)
+play: 77c305df5d244753
+title.png: a4b911b9bc8b70eb
+alive.png: 3bc1e905ffc191a7
+dark.png: a7254527fd88fe8c
+dead.png: 2bfca9f73b31075d
+players.png: 0f10b24ddf81c37b
+menu-clue.png: cd27a6675935da29
+about.png: 395c1b074a9f3a59
+menu-file.png: 61094f612910acc3
+menu-options.png: 2624c210bd697e23
+menu-play.png: 010eec3ebbaa735b
+arrow.png: 0dd7572694b70a1c
+too-few.png: 8a4c7d11b23cb2eb
+typing.png: af74f8d74c9b01bb
+chosen.png: bbdd4b593509bc11
+introduction.png: 817dffaae2e9db1c
+new-game.png: 1fd91fd2df59af58
+not-yet.png: ef0dcacdad52cd71
+quit.png: 05f0c17465afaae2

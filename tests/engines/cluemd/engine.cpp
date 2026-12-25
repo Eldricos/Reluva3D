@@ -2,74 +2,31 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Clue: Master Detective as a whole, without the game's files: an install
-// made up here is found and started, and shown in the data viewer. What happens goes in a record
-// (tests/support/record.h), compared with
-// tests/engines/cluemd/data/engine-record.txt.
+// made up here is found, played as far as it goes, and shown in the data
+// viewer. What happens goes in a record (tests/support/record.h), compared
+// with tests/engines/cluemd/data/engine-record.txt.
 //
 //   reluva-tests cluemd.engine [--update]
 
-#include "common/headless_system.h"
 #include "engines/registry.h"
 #include "engines/viewer_registry.h"
 #include "tests/engines/cluemd/install.h"
+#include "tests/engines/cluemd/pressing.h"
 #include "tests/support/record.h"
 #include "tests/support/test.h"
 
 #include <cstdint>
-#include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace reluva;
+using test::click;
+using test::keyDown;
+using test::press;
+using test::tap;
 
 namespace {
-
-// Gives the viewer one event at each look, and keeps every different screen it shows.
-class PressingSystem : public HeadlessSystem {
-public:
-    std::vector<Event> events;
-    test::Hash screens;
-    int changes = 0;
-
-    void updateScreen(const Surface &s) override {
-        HeadlessSystem::updateScreen(s);
-        if (s.pixels == _last)
-            return;
-        _last = s.pixels;
-        screens.bytes(s.pixels);
-        ++changes;
-    }
-    bool pollEvent(Event &ev) override {
-        _look = !_look;
-        if (!_look)
-            return false;
-        if (_next == events.size())
-            throw std::runtime_error("the viewer never ended");
-        ev = events[_next++];
-        return true;
-    }
-
-private:
-    std::vector<uint8_t> _last;
-    size_t _next = 0;
-    bool _look = false;
-};
-
-Event key(uint32_t k) {
-    Event ev;
-    ev.type = EventType::kKeyDown;
-    ev.key = k;
-    return ev;
-}
-
-Event click(int x, int y) {
-    Event ev;
-    ev.type = EventType::kMouseDown;
-    ev.button = MouseButton::kLeft;
-    ev.mouseX = x;
-    ev.mouseY = y;
-    return ev;
-}
 
 void engineTest(const std::filesystem::path &tmp) {
     const std::filesystem::path dir = tmp / "install";
@@ -86,16 +43,39 @@ void engineTest(const std::filesystem::path &tmp) {
     target.gameId = "cluemd";
     target.path = dir;
     target.savePath = tmp / "saves";
-    HeadlessSystem system;
-    rec.add("run.says", engine->create(system, target)->run().message);
+
+    // The opening cut short, two suspects given players and a third one's
+    // kind gone all the way round; not enough to start until a third plays.
+    // Then a new game from the menu, a look at About, and out by Quit.
+    const auto play = [&](const std::string &name, std::vector<test::Step> steps) {
+        test::PressingSystem sys;
+        sys.steps = std::move(steps);
+        const Error err = engine->create(sys, target)->run();
+        rec.add(name + ".result", err ? "error: " + err.message : std::string(sys.done() ? "ok" : "ended early"));
+        rec.add(name + ".screens", std::to_string(sys.changes) + " " + sys.screens.hex());
+        rec.add(name + ".title", sys.title());
+    };
+    std::vector<test::Step> steps = {tap(key::kEscape), press(5, 5), tap(key::kReturn), tap(key::kReturn)};
+    for (const int x : {0, 70, 70, 130, 130, 130, 130, 130})
+        steps.push_back(click(x, 75));
+    steps.insert(steps.end(), {click(150, 100), tap(key::kReturn), click(200, 170), click(150, 100), tap(key::kReturn),
+                               click(84, 3), click(84, 20), tap(key::kReturn), click(12, 3), click(12, 20),
+                               click(150, 180), click(84, 3), click(84, 50), tap(key::kReturn)});
+    play("play", std::move(steps));
+    play("closed", {test::leave()});
 
     // Every page of the viewer, with something chosen on each.
     if (const MetaViewer *viewer = findViewer("cluemd")) {
-        PressingSystem sys;
-        sys.events = {key(key::kRight), key('c'),         key(key::kTab),  key(key::kDown), click(5, 5),
-                      key(key::kTab),   key(key::kDown),  key(key::kTab),  key(key::kTab),  key(key::kPageDown),
-                      key(key::kTab),   key(key::kRight), key(key::kDown), click(90, 30),   click(90, 190),
-                      key('o'),         key(key::kEscape)};
+        test::PressingSystem sys;
+        sys.steps = {keyDown(key::kRight), keyDown('c'),
+                     keyDown(key::kTab),   keyDown(key::kDown),
+                     press(5, 5),          keyDown(key::kTab),
+                     keyDown(key::kDown),  keyDown(key::kTab),
+                     keyDown(key::kTab),   keyDown(key::kPageDown),
+                     keyDown(key::kTab),   keyDown(key::kRight),
+                     keyDown(key::kDown),  press(90, 30),
+                     press(90, 190),       keyDown('o'),
+                     keyDown(key::kEscape)};
         const Error err = viewer->create(sys, target)->run();
         rec.add("viewer.result", err ? "error: " + err.message : std::string("ok"));
         rec.add("viewer.screens", std::to_string(sys.changes) + " " + sys.screens.hex());

@@ -2,7 +2,12 @@
 # Written by `reluva-tests cluemd.engine --update`; review its diff before committing.
 detect.empty: 0
 detect.games: 1
-run.says: This game can't be played yet. Reluva only recognises it, and checks its files.
+play.result: ok
+play.screens: 31 b552e53eea32a086
+play.title: Clue: Master Detective
+closed.result: ok
+closed.screens: 1 5bd90b0c927612d5
+closed.title: Clue: Master Detective
 viewer.result: ok
-viewer.screens: 16 da6afa9f6a3a4a80
+viewer.screens: 17 fa1173a5ffd7d6d0
 viewer.title: Reluva - Clue: Master Detective - Board

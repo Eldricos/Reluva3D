@@ -53,8 +53,24 @@ Error loadFont(const std::filesystem::path &dir, std::vector<Surface> &out) {
     return load(dir, "CHARSET", [&](const auto &bytes) { return readFont(bytes, out); });
 }
 
-Error loadProgramData(const std::filesystem::path &dir, GameText &text, Board &board) {
-    return load(dir, kProgram, [&](const auto &bytes) { return readProgramData(bytes, text, board); });
+Error loadProgramData(const std::filesystem::path &dir, ProgramData &out) {
+    return load(dir, kProgram, [&](const auto &bytes) { return readProgramData(bytes, out); });
+}
+
+Error loadGame(const std::filesystem::path &dir, Display display, GameData &out) {
+    if (Error err = loadPictures(dir, display, out.pictures))
+        return err;
+    if (Error err = loadFont(dir, out.font))
+        return err;
+    if (Error err = loadProgramData(dir, out.program))
+        return err;
+    if (out.program.text.messages.size() != kMessages)
+        return Error::fail(std::string(kProgram) + ": Its messages aren't the ones Reluva knows");
+    return Error::success();
+}
+
+const std::string &message(const GameText &text, Message which) {
+    return text.messages[size_t(which)];
 }
 
 } // namespace reluva::cluemd

@@ -5,6 +5,7 @@
 
 #include "common/bytes.h"
 #include "common/dos_program.h"
+#include "engines/cluemd/formats/pictures.h"
 
 #include <algorithm>
 #include <optional>
@@ -112,8 +113,8 @@ std::vector<std::string> looseStrings(Bytes data, const std::vector<std::vector<
 }
 
 // The menus are with the code that shows them: how many, their titles, then
-// for each how many items and those.
-std::vector<Menu> findMenus(Bytes image) {
+// for each how many items and those. `foundAt` is where they start.
+std::vector<Menu> findMenus(Bytes image, size_t &foundAt) {
     constexpr uint8_t kItems[] = {1, 5, 6, 4};
     const auto readAt = [&](size_t at) {
         std::vector<Menu> menus;
@@ -140,9 +141,33 @@ std::vector<Menu> findMenus(Bytes image) {
     };
     for (size_t at = 0; at < image.size(); ++at)
         if (image[at] == std::size(kItems))
-            if (std::vector<Menu> menus = readAt(at); !menus.empty())
+            if (std::vector<Menu> menus = readAt(at); !menus.empty()) {
+                foundAt = at;
                 return menus;
+            }
     return {};
+}
+
+constexpr size_t kPointerBytes = 160; // a word for each plane of each row, the bright one first; then a mask
+
+// A pointer's picture (drawn at 0ca8:06ef). Its colours' words have the
+// leftmost pixel in their highest bit, its mask's in their low byte's.
+Surface readPointer(const uint8_t *bytes) {
+    constexpr int kPlanes = 4;
+    Surface s;
+    s.create(kPointerSize, kPointerSize, PixelFormat::kCLUT8);
+    const uint8_t *mask = bytes + size_t(kPointerSize) * kPlanes * 2;
+    for (int y = 0; y < kPointerSize; ++y) {
+        for (int x = 0; x < kPointerSize; ++x) {
+            uint8_t &pixel = s.row(y)[x];
+            for (int i = 0; i < kPlanes; ++i)
+                pixel = uint8_t(pixel << 1 | (readLE16(bytes + i * 2) >> (15 - x) & 1));
+            if (!(mask[y * 2 + x / 8] >> (7 - x % 8) & 1))
+                pixel = kSeeThrough;
+        }
+        bytes += kPlanes * 2;
+    }
+    return s;
 }
 
 // The places: a position, how many ways and up to six of them, the rest 0.
@@ -202,8 +227,9 @@ std::optional<size_t> findBoard(Bytes data, Board &out) {
 
 } // namespace
 
-Error readProgramData(const std::vector<uint8_t> &file, GameText &text, Board &board) {
-    text = {};
+Error readProgramData(const std::vector<uint8_t> &file, ProgramData &out) {
+    out = {};
+    GameText &text = out.text;
     DosProgram program;
     if (Error err = readDosProgram(file, program))
         return err;
@@ -236,10 +262,14 @@ Error readProgramData(const std::vector<uint8_t> &file, GameText &text, Board &b
             order[i].first->push_back(*s);
         }
     }
-    text.menus = findMenus(program.image);
-    if (text.menus.empty())
+    size_t menusAt = 0;
+    text.menus = findMenus(program.image, menusAt);
+    if (text.menus.empty() || menusAt < kPointerShapes * kPointerBytes)
         return Error::fail("Its menus aren't found");
-    const std::optional<size_t> boardAt = findBoard(data, board);
+    // The pointers are just before the menus.
+    for (size_t i = 0; i < kPointerShapes; ++i)
+        out.pointers[i] = readPointer(&program.image[menusAt - (kPointerShapes - i) * kPointerBytes]);
+    const std::optional<size_t> boardAt = findBoard(data, out.board);
     if (!boardAt)
         return Error::fail("Its board isn't found");
     text.messages = looseStrings(data, tables, *boardAt);

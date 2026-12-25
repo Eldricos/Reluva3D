@@ -11,8 +11,8 @@
 #include <vector>
 
 // What the game keeps in its program rather than in files of its own: its
-// text and its board (docs/engines/cluemd/formats/program-data.md). Read
-// from the player's own EGACLUE.EXE, since neither is Reluva's to ship.
+// text, its board and its pointers (docs/engines/cluemd/formats/program-data.md).
+// Read from the player's own EGACLUE.EXE, since none is Reluva's to ship.
 
 namespace reluva::cluemd {
 
@@ -88,7 +88,20 @@ struct Board {
     std::array<Door, 36> doors;
 };
 
-/** Reads the text and the board from the program, wherever in it they are; fails if any isn't found. */
-Error readProgramData(const std::vector<uint8_t> &file, GameText &text, Board &board);
+/** The mouse pointer's shapes: 16x16, kSeeThrough round them (pictures.h). */
+///@{
+enum PointerShape : uint8_t { kMagnifyingGlass, kArrow, kPointerShapes };
+constexpr int kPointerSize = 16;
+///@}
+
+/** All that's read from the program. */
+struct ProgramData {
+    GameText text;
+    Board board;
+    std::array<Surface, kPointerShapes> pointers;
+};
+
+/** Reads the program's data, wherever in it that is; fails if any isn't found. */
+Error readProgramData(const std::vector<uint8_t> &file, ProgramData &out);
 
 } // namespace reluva::cluemd

@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// Clue: Master Detective's MetaEngine. The game is recognised and its files
-// checked, but it can't be played yet: docs/engines/cluemd/PLAN.md.
+// Clue: Master Detective's MetaEngine. The game goes as far as the choice of
+// players: docs/engines/cluemd/PLAN.md.
 
+#include "common/adventure_pointer.h"
 #include "engines/cluemd/detection.h"
+#include "engines/cluemd/game/game.h"
 #include "engines/engine.h"
+
+#include <utility>
 
 namespace reluva::cluemd {
 
@@ -13,12 +17,15 @@ namespace {
 
 constexpr const char *kNotYet = "Reluva can't play this game yet.";
 
-/** Stands in for the game until it can be played: it only says so. */
+/** The game, running. */
 class CluemdEngine : public Engine {
 public:
-    Error run() override {
-        return Error::fail("This game can't be played yet. Reluva only recognises it, and checks its files.");
-    }
+    CluemdEngine(System &system, GameTarget target) : _system(system), _target(std::move(target)) {}
+    Error run() override { return play(_system, _target); }
+
+private:
+    System &_system;
+    GameTarget _target;
 };
 
 /** The engine as the launcher sees it. */
@@ -50,14 +57,21 @@ public:
         if (gameId != kGameId)
             return caps;
         caps.nativeControls = NativeControls::kLauncherOnly;
+        caps.actionBindings = true;
+        caps.joystickEventMode = JoystickEventMode::kRaw;
         caps.resumeRestriction = kNotYet;
         caps.pauseRestriction = kNotYet;
         caps.fpsRestriction = kNotYet;
         return caps;
     }
 
-    std::unique_ptr<Engine> create(System & /*system*/, const GameTarget & /*target*/) const override {
-        return std::make_unique<CluemdEngine>();
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        return gameId == kGameId ? input::AdventurePointer::actions(input::PointerCommands::kBasic)
+                                 : std::vector<InputAction>{};
+    }
+
+    std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
+        return std::make_unique<CluemdEngine>(system, target);
     }
 };
 

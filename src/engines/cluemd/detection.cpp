@@ -38,9 +38,8 @@ const std::vector<GameVariant> kFallback = {
 // Another release's files are read as the game would.
 ///@{
 Error testProgram(const std::vector<uint8_t> &bytes) {
-    GameText text;
-    Board board;
-    return readProgramData(bytes, text, board);
+    ProgramData program;
+    return readProgramData(bytes, program);
 }
 
 Error testScreen(const std::vector<uint8_t> &bytes) {

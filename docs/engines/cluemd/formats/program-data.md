@@ -1,10 +1,11 @@
-# Clue: Master Detective: the text and the board (`EGACLUE.EXE`)
+# Clue: Master Detective: the text, the board and the pointers (`EGACLUE.EXE`)
 
 > **Status:** decoded · **Code:** `src/engines/cluemd/formats/program_data.h` · **Checked on:** the English release's three programs · **Confidence:** confirmed unless marked
 
 ## Overview
 
-The game has no files for its text or its board: both are in the program.
+The game has no files for its text, its board or its mouse pointers: they're
+in the program.
 Reluva reads them from the player's own `EGACLUE.EXE` each time.
 `CGACLUE.EXE` and `TDYCLUE.EXE` hold the same, at other addresses.
 
@@ -39,9 +40,20 @@ The suspects, the rooms and the weapons are in the order of their
 Another 45 strings are in no table: the alerts, the windows' titles, parts of
 sentences, and the names of files.
 
-**The menus** are with the code that shows them, at 0ca8:31bd: a byte, how
-many (4); their four titles; then for each, a byte with how many items, and
-those. There are 1, 5, 6 and 4. An item of dashes is a line across.
+**The menus** are with the data of the code that shows them, at 0f01:0c2b: a
+byte, how many (4); their four titles; then for each, a byte with how many
+items, and those. There are 1, 5, 6 and 4. An item of dashes is a line across.
+
+### The pointers
+
+The mouse pointer's two shapes, 16 by 16 pixels, are just before the menus:
+the magnifying glass at 0f01:0aeb, and the arrow at 0f01:0b8b. Each is 160
+bytes (drawn at 0ca8:06ef):
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 16 × 4 words | For each row, a word for each bit of its pixels' colours, the highest first. The leftmost pixel is the word's highest bit |
+| 128 | 16 words | For each row, which pixels are drawn. The leftmost is the highest bit of the word's **low** byte |
 
 ### The board
 
@@ -83,17 +95,20 @@ Kitchen with the Library.
 
 ## In Reluva
 
-- **Read** by `readProgramData`, into a `GameText` and a `Board`. It uses no
-  address: the tables are found by the relocations and known by their
-  lengths, the menus and the board by their shape. So another release may
-  have them elsewhere. If one isn't found, *Verify Game Files* says which.
+- **Read** by `readProgramData`, into a `GameText`, a `Board` and the
+  pointers. It uses no address: the tables are found by the relocations and
+  known by their lengths, the menus and the board by their shape, and the
+  pointers by the menus. So another release may have them elsewhere. If one
+  isn't found, *Verify Game Files* says which.
 - **The strings in no table** are kept in the program's order: each with
-  three letters in a row, outside the board.
+  three letters in a row, outside the board. The game finds the ones it needs
+  by their place among them (`Message` in `game/game_data.h`), and won't start
+  unless there are 45.
 - **Viewer:** *Text*, and *Board*: every place drawn on `BOARD`, with the
   ways from the one chosen, and where people stand and come in if it's a
   room.
 - **Commands:** `reluva-tool cluemd text` and `reluva-tool cluemd board`
-  print them.
+  print them; `reluva-tool cluemd pictures` draws the pointers.
 
 ## Sources and checks
 
@@ -103,7 +118,8 @@ Kitchen with the Library.
   same text but for the names of the picture files. (`TDYCLUE.EXE` also has
   96 runs of bytes in its pictures that pass for strings.) Drawn on `BOARD`,
   each floor and snoop square lies on one of the picture's, and each room's
-  rectangle on that room. The test `cluemd.unit.program_data` reads a program
+  rectangle on that room. Both pointers are the same as the running game's on
+  every pixel ([interface.md](../systems/interface.md#sources-and-checks)). The test `cluemd.unit.program_data` reads a program
   made in the test, and changes its bytes. `cluemd.gamedata.data` reads the
   game's own.
 

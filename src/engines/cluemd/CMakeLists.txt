@@ -10,13 +10,22 @@ reluva_add_engine(cluemd
         detection.cpp
         formats/pictures.cpp
         formats/program_data.cpp
-        game/game_data.cpp)
+        game/game.cpp
+        game/game_data.cpp
+        render/canvas.cpp
+        ui/alert.cpp
+        ui/desk.cpp
+        ui/menu_bar.cpp
+        ui/opening.cpp
+        ui/setup_screen.cpp
+        ui/stage.cpp)
 
 # Its reluva-tool commands (reluva-tool help cluemd lists them).
 reluva_add_engine_tools(cluemd
     SOURCES
         tools/data.cpp
-        tools/files.cpp)
+        tools/files.cpp
+        tools/play.cpp)
 
 # Its data viewer, in reluva-viewer (pages/viewer.cpp).
 reluva_add_engine_viewers(cluemd
@@ -34,16 +43,18 @@ reluva_add_engine_viewers(cluemd
 set(tests ${PROJECT_SOURCE_DIR}/tests/engines/cluemd)
 reluva_add_engine_tests(cluemd
     SOURCES
+        ${tests}/unit/canvas.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/pictures.cpp
         ${tests}/unit/program_data.cpp
+        ${tests}/unit/screens.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.pictures unit.program_data engine)
+        unit.canvas unit.detection unit.pictures unit.program_data unit.screens engine)
 
 # Its engine test with the game's own files (docs/engines/cluemd/TESTING.md).
 reluva_add_gamedata_test(cluemd
     GAME cluemd
     ENV RELUVA_CLUEMD
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release data viewer)
+    STEPS release data play viewer)
