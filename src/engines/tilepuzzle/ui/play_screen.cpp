@@ -389,7 +389,7 @@ private:
         for (int c = 0; c < kKeyColors; ++c) {
             if (world.keys(c) == 0)
                 continue;
-            ctx.art.draw(out, Tile(int(Tile::kKeyRed) + c), left, top + 5);
+            ctx.art.drawKeyed(out, Tile(int(Tile::kKeyRed) + c), c, left, top + 5);
             if (world.keys(c) > 1)
                 text::draw(out, left + 18, top + 8, std::to_string(world.keys(c)), ega::kWhite);
             left += 28;

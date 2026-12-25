@@ -322,6 +322,15 @@ constexpr const char *kGolemRight =
     "..7f77557777...." "..77775d777777.." "..77775577.888.."
     "..7777777......." "...777.777......" "...777.777......"
     "...8888.8888....";
+// The link colours', in their order: shapes not to be taken for one another, nor for a gem's glint.
+constexpr const char *kColorSymbols[] = {
+    "0000000" "0fffff0" "0fffff0" "0fffff0" "0fffff0" "0fffff0" "0000000", // red: a block
+    "0000000" "00fff00" "0f000f0" "0f000f0" "0f000f0" "00fff00" "0000000", // blue: a ring
+    "0000000" "000f000" "000f000" "00fff00" "00fff00" "0fffff0" "0000000", // green: a triangle
+    "0000000" "0fffff0" "0fffff0" "000f000" "000f000" "000f000" "0000000", // yellow: a T
+    "0000000" "0f000f0" "00f0f00" "000f000" "00f0f00" "0f000f0" "0000000", // purple: a cross
+    "0000000" "0fffff0" "0000000" "0000000" "0000000" "0fffff0" "0000000", // cyan: two bars
+};
 constexpr const char *kMedal = // 9 by 9
     "..00000.." ".0XXXXY0." "0XXYYXXY0" "0XYXXXXY0" "0XYXXXXY0"
     "0XXXXXXY0" "0XXXXXYY0" ".0YYYYY0." "..00000..";

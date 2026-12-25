@@ -25,6 +25,8 @@ which is that of the picture the command writes.
 - In gates, burrows, switches, plates, teleporters and golems, magenta (`#AA00AA`) becomes the dark shade of
   their [link colour](../systems/rules.md#link-colours), and pink (`#FF55FF`)
   the bright one.
+- The [symbols](../systems/rules.md#symbols) of the colours aren't in it: they are
+  drawn over the top right corner of a tile, 7 pixels wide and high.
 - Creatures have a picture for each way they face, or for each foot.
 - The last places aren't used.
 

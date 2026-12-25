@@ -55,6 +55,10 @@ does in [rules.md](systems/rules.md). To draw your own pictures, see
 They can be changed under *Game Controls* in the launcher. The editor's
 keys and the mouse are fixed.
 
+The symbols on what goes by its colour
+([rules.md](systems/rules.md#symbols)) are turned off with *Colour Symbols* in
+the launcher's settings for the game.
+
 ## This folder
 
 | Page | What's in it |

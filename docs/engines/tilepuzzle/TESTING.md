@@ -10,7 +10,7 @@
 | Suite | What it checks |
 |---|---|
 | `tilepuzzle.unit.rules` | Each rule on [rules.md](systems/rules.md), in a small level of its own |
-| `tilepuzzle.unit.formats` | Levels, games, tiles and progress written and read back, what's said of files with mistakes, damaged files, finding and verifying a game |
+| `tilepuzzle.unit.formats` | Levels, games, tiles and progress written and read back, the colours' symbols, what's said of files with mistakes, damaged files, finding and verifying a game |
 | `tilepuzzle.unit.audio` | A game's tunes and its own sounds: which play, which are refused, and that one worked on is read again |
 | `tilepuzzle.unit.chapters` | A game's chapters: their file, when each opens, where a player goes next, and the editor's list of the game |
 | `tilepuzzle.unit.stories` | Stories: their files and pictures, what a game does without one, how the text is broken into rows, and writing one |

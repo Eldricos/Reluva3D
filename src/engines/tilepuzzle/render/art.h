@@ -168,6 +168,13 @@ public:
     void drawGhost(Surface &out, Tile tile, int x, int y) const;
     /** Draws a tile of a link colour (tiles.h): its magenta in that colour, its pink in the bright one. */
     void drawLinked(Surface &out, Tile tile, int linkColor, int x, int y) const;
+    /** Draws a door's or a key's tile, of a colour (doorColor, keyColor). */
+    void drawKeyed(Surface &out, Tile tile, int color, int x, int y) const;
+    /** Whether what differs by its colour alone has a symbol for it as well, for eyes that can't tell them apart. */
+    ///@{
+    void setSymbols(bool symbols) { _symbols = symbols; }
+    bool hasSymbols() const { return _symbols; }
+    ///@}
     /** Draws a roller's tile turned on by `shift` pixels the way it goes. */
     void drawRolling(Surface &out, Direction way, int shift, int x, int y) const;
 
@@ -183,8 +190,17 @@ public:
     static Tile groundTile(Ground ground);
 
 private:
+    // A link colour's in a tile's top right corner, if they're shown; doors and keys have the first four.
+    void drawSymbol(Surface &out, int color, int x, int y) const;
+
     std::array<TilePixels, size_t(Tile::kCount)> _tiles;
+    bool _symbols = false;
 };
+
+/** A symbol for a link colour: its width and height in pixels. */
+constexpr int kColorSymbolSize = 7;
+/** Draws a link colour's symbol with its top left at (x, y). */
+void drawColorSymbol(Surface &out, int linkColor, int x, int y);
 
 /** A medal's width and height in pixels; it's no tile, and the same in every game. */
 constexpr int kMedalSize = 9;

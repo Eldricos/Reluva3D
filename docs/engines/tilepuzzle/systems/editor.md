@@ -25,7 +25,7 @@ its ground.
 | I | Pick up the tile under the mouse |
 | C, V | Copy a piece of the level; paste it |
 | T | Turn the creature being painted |
-| 1 to 6 | The [link colour](rules.md#link-colours) to paint with |
+| 1 to 6 | The [link colour](rules.md#link-colours) to paint with, beside its [symbol](rules.md#symbols) |
 | G | Show the grid |
 | Ctrl+Z, Ctrl+Y | Undo, redo |
 | Ctrl+arrows | Move the whole level by a cell; what leaves one side comes in at the other |

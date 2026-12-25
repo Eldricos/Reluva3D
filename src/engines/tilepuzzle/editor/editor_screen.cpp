@@ -879,7 +879,11 @@ private:
             const bool chosen = _brush.linkColor == i;
             draw::fillRect(out, r.left, r.top, r.width(), r.height(), chosen ? ega::kWhite : ega::kBlack);
             draw::fillRect(out, r.left + 2, r.top + 2, r.width() - 4, r.height() - 4, linkDark(i));
-            text::draw(out, r.left + 7, r.top + 3, std::to_string(i + 1), chosen ? ega::kWhite : linkBright(i));
+            const bool symbol = ctx.art.hasSymbols();
+            text::draw(out, r.left + (symbol ? 4 : 7), r.top + 3, std::to_string(i + 1),
+                       chosen ? ega::kWhite : linkBright(i));
+            if (symbol)
+                drawColorSymbol(out, i, r.left + 11, r.top + 3);
         }
         for (int i = 0; i < int(Tool::kCount); ++i) {
             const Rect r = toolArea(i);

@@ -20,6 +20,7 @@ namespace {
 constexpr const char *kGameId = "tilepuzzle";
 constexpr const char *kName = "Tile Puzzle";
 constexpr const char *kMusicVolume = "music_volume";
+constexpr const char *kColorSymbols = "color_symbols";
 constexpr size_t kMostNamed = 4; // of the files that are missing
 // After a long wait (a window being dragged), the game doesn't rush to catch up.
 constexpr uint64_t kMostTicks = 8;
@@ -39,6 +40,8 @@ public:
         if (std::filesystem::exists(tiles, ec))
             if (Error err = art.loadSheet(tiles))
                 return err;
+        const auto symbols = _target.settings.find(kColorSymbols);
+        art.setSymbols(symbols == _target.settings.end() || symbols->second != "off");
         audio::Mixer mixer(_sys.audioRate());
         mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
         const int musicVolume = settings::volume(_target.settings, kMusicVolume);
@@ -215,7 +218,14 @@ public:
                               "empty, Reluva's own instruments, which sound like a sound card of the time.";
         instruments.text = true;
         instruments.fileTypes = "sf2;dls";
-        return {std::move(volume), std::move(instruments)};
+        GameOption symbols;
+        symbols.key = kColorSymbols;
+        symbols.label = "Colour Symbols";
+        symbols.tooltip =
+            "A small shape for each colour on doors, keys, gates and all else that goes by its colour, for "
+            "those who can't tell the colours apart.";
+        symbols.choices = {{"on", "On"}, {"off", "Off"}};
+        return {std::move(volume), std::move(instruments), std::move(symbols)};
     }
 
     GameplayCapabilities gameplayCapabilities(const std::string & /*gameId*/) const override {

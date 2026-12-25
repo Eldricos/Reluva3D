@@ -53,6 +53,8 @@ void drawGround(Surface &out, const Art &art, const World &world, int x, int y, 
         tile = Tile::kExitOpen;
     if (isLinked(g))
         art.drawLinked(out, tile, world.linkColor(x, y), px, py);
+    else if (doorColor(g) >= 0)
+        art.drawKeyed(out, tile, doorColor(g), px, py);
     else
         art.draw(out, tile, px, py);
 }
@@ -93,7 +95,7 @@ void drawWorld(Surface &out, const Art &art, const World &world, const View &vie
         if (item == ThingKind::kGem && second(clock + (x + y) * 7, 30))
             art.draw(out, Tile::kGem2, px, py);
         else if (item != ThingKind::kNone)
-            art.draw(out, Art::thingTile({item, Direction::kNone}), px, py);
+            art.drawThing(out, {item, Direction::kNone}, px, py);
     });
     const auto drawMover = [&](const Mover &m, Tile tile) {
         const Point at = placeOf(m);

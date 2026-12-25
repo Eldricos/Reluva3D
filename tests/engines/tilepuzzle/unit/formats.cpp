@@ -14,6 +14,7 @@
 
 #include <fstream>
 #include <random>
+#include <set>
 
 using namespace reluva;
 using namespace reluva::tilepuzzle;
@@ -302,6 +303,29 @@ void testProgress(const fs::path &tmp) {
     CHECK(movesText(1) == "1 move" && movesText(12) == "12 moves");
 }
 
+// What goes by its colour has a symbol of its own for each, if they're wanted.
+void testColorSymbols() {
+    const auto drawn = [](const Art &art, Ground ground, int color) {
+        Surface out;
+        out.create(kTileSize, kTileSize, PixelFormat::kCLUT8);
+        art.drawGround(out, ground, color, 0, 0);
+        return out.pixels;
+    };
+    Art art;
+    const std::vector<uint8_t> plain = drawn(art, Ground::kPlate, 0);
+    const std::vector<uint8_t> wall = drawn(art, Ground::kWall, 0);
+    art.setSymbols(true);
+    CHECK(drawn(art, Ground::kPlate, 0) != plain && drawn(art, Ground::kWall, 0) == wall);
+    std::set<std::string> symbols;
+    for (int c = 0; c < kLinkColors; ++c) {
+        Surface out;
+        out.create(kColorSymbolSize, kColorSymbolSize, PixelFormat::kCLUT8);
+        drawColorSymbol(out, c, 0, 0);
+        symbols.emplace(out.pixels.begin(), out.pixels.end());
+    }
+    CHECK(symbols.size() == size_t(kLinkColors));
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("tilepuzzle.unit.formats",
@@ -315,4 +339,5 @@ static const reluva::test::Suite kSuite("tilepuzzle.unit.formats",
                                             {"detection", [](const auto &tmp) { testDetection(tmp); }},
                                             {"tiles", [](const auto &tmp) { testTiles(tmp); }},
                                             {"progress", [](const auto &tmp) { testProgress(tmp); }},
+                                            {"colour symbols", [](const auto &) { testColorSymbols(); }},
                                         });

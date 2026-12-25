@@ -331,6 +331,17 @@ void Art::drawLinked(Surface &out, Tile tile, int linkColor, int x, int y) const
                                         : c == ega::kPink  ? linkBright(linkColor)
                                                            : c;
         }
+    drawSymbol(out, linkColor, x, y);
+}
+
+void Art::drawKeyed(Surface &out, Tile tile, int color, int x, int y) const {
+    draw(out, tile, x, y);
+    drawSymbol(out, color, x, y);
+}
+
+void Art::drawSymbol(Surface &out, int color, int x, int y) const {
+    if (_symbols)
+        drawColorSymbol(out, color, x + kTileSize - kColorSymbolSize, y);
 }
 
 void Art::drawRolling(Surface &out, Direction way, int shift, int x, int y) const {
@@ -347,6 +358,8 @@ void Art::drawRolling(Surface &out, Direction way, int shift, int x, int y) cons
 void Art::drawGround(Surface &out, Ground ground, int linkColor, int x, int y) const {
     if (isLinked(ground))
         drawLinked(out, groundTile(ground), linkColor, x, y);
+    else if (doorColor(ground) >= 0)
+        drawKeyed(out, groundTile(ground), doorColor(ground), x, y);
     else
         draw(out, groundTile(ground), x, y);
 }
@@ -354,6 +367,8 @@ void Art::drawGround(Surface &out, Ground ground, int linkColor, int x, int y) c
 void Art::drawThing(Surface &out, Thing thing, int x, int y) const {
     if (isLinked(thing.kind))
         drawLinked(out, thingTile(thing), thing.linkColor, x, y);
+    else if (keyColor(thing.kind) >= 0)
+        drawKeyed(out, thingTile(thing), keyColor(thing.kind), x, y);
     else
         draw(out, thingTile(thing), x, y);
 }
@@ -408,6 +423,13 @@ Tile Art::groundTile(Ground ground) {
     };
     static_assert(std::size(kTiles) == size_t(Ground::kCount));
     return kTiles[size_t(ground)];
+}
+
+void drawColorSymbol(Surface &out, int linkColor, int x, int y) {
+    const char *symbol = pictures::kColorSymbols[linkColor];
+    for (int v = std::max(0, -y); v < std::min(kColorSymbolSize, out.h - y); ++v)
+        for (int u = std::max(0, -x); u < std::min(kColorSymbolSize, out.w - x); ++u)
+            out.row(y + v)[x + u] = symbol[v * kColorSymbolSize + u] == 'f' ? ega::kWhite : ega::kBlack;
 }
 
 void drawMedal(Surface &out, Medal medal, int x, int y) {

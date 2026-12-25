@@ -1,20 +1,20 @@
 # The record of tilepuzzle.engine (tests/engines/tilepuzzle/engine.cpp).
 # Written by `reluva-tests tilepuzzle.engine --update`; review its diff before committing.
 screen.title: 320x200 ec3dd51887ee7f4b
-screen.editor: 640x480 ddf4de3f2eff5c46
+screen.editor: 640x480 01ee355bfd0fa284
 screen.setup: 640x480 ee9b74ad46fcbf54
-screen.drawn: 640x480 e9f37c5187be8621
+screen.drawn: 640x480 1ad291ce8506274b
 screen.found: 640x480 772579677038d776
 screen.found and watched: 640x480 71cff5f5bc797b22
-screen.found and kept: 640x480 3426a44acf690e83
+screen.found and kept: 640x480 eae5da99b8d22f79
 screen.beaten: 320x200 dedf5923fb6399eb
-screen.proven: 640x480 f013af3ff8904e57
-screen.problems: 640x480 7679bf65fb89e6aa
+screen.proven: 640x480 34e2a0a170a8a56d
+screen.problems: 640x480 775783d4e636d799
 screen.watched: 640x480 67328c543fe6df6b
 screen.a move on: 640x480 e2fa27fe57ef24ba
 screen.back by the mouse: 640x480 b5c6d11df170f5ca
 screen.watched to the end: 640x480 884b78efaec8fd9c
-screen.solution broken: 640x480 fab699c6d150fe3e
+screen.solution broken: 640x480 e5b51a173e40964c
 screen.where it breaks: 640x480 3449b5c7255bcc05
 screen.title again: 320x200 837aa410c82123cb
 editor.ended: well
@@ -71,7 +71,7 @@ screen.levels and the ending: 320x200 3c0bd0845e435b9a
 screen.the ending again: 320x200 2763cf00a4429a13
 screen.a level with a story: 320x200 61582636996b032f
 screen.taken off unsaved?: 640x480 2b3888612f49ed52
-screen.another in its place: 640x480 d1bd03f5bddb805d
+screen.another in its place: 640x480 a8e68f2e38c23933
 levels.questions: 0
 levels.second: new
 levels.third: new

@@ -86,6 +86,21 @@ the same colour.
 
 Keys and doors have colours of their own, which link nothing.
 
+### Symbols
+
+For those who can't tell the colours apart, each has a symbol as well, in the
+top right corner of whatever goes by its colour, in the game and the editor.
+*Colour Symbols* in the launcher turns them off.
+
+| Colour | Symbol | On |
+|---|---|---|
+| Red | A block | Links, keys and doors |
+| Blue | A ring | Links, keys and doors |
+| Green | A triangle | Links, keys and doors |
+| Yellow | A T | Links, keys and doors |
+| Purple | A cross | Links |
+| Cyan | Two bars | Links |
+
 ### Things
 
 - **Gems** open the exit once the player has as many as the level asks for.
