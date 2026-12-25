@@ -7,6 +7,7 @@
 #include "engines/paganitzu/detection.h"
 #include "engines/paganitzu/formats/font.h"
 #include "engines/paganitzu/formats/messages.h"
+#include "engines/paganitzu/formats/picture_library.h"
 #include "engines/paganitzu/formats/program.h"
 #include "engines/paganitzu/formats/rooms.h"
 
@@ -15,7 +16,7 @@
 
 namespace reluva::paganitzu {
 
-/** What Part 1's play is drawn with, for an EGA screen. */
+/** What Part 1 is drawn with, for an EGA screen. */
 struct Artwork {
     Rooms rooms;
     std::vector<Surface> tiles;            ///< A room's.
@@ -24,7 +25,14 @@ struct Artwork {
     std::vector<Surface> inscriptionTiles; ///< The stone that inscriptions are on, column by column.
     Font font;
     Messages messages;
-    ProgramTexts program; ///< Empty for a program Reluva doesn't know the texts' places in.
+    /** The two programs' texts, empty for one that Reluva doesn't know their places in. */
+    ///@{
+    ProgramTexts program;
+    TitleTexts titleTexts;
+    ///@}
+    PictureLibrary opening; ///< The logos and the story's backdrop.
+    PictureLibrary title;   ///< The title, and the pages from its menu.
+    PictureLibrary ending;
 
     /** Fails for a file that's missing or can't be read, naming it. */
     Error load(const Part &part, const std::filesystem::path &dir);

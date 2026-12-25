@@ -6,6 +6,7 @@
 #include "engines/paganitzu/game/rules.h"
 
 #include <array>
+#include <string_view>
 #include <utility>
 
 namespace reluva::paganitzu {
@@ -67,6 +68,15 @@ Controls::Controls(const std::map<std::string, std::string> &settings) : _action
 }
 
 void Controls::event(const Event &event) {
+    if (_isTyping && event.type == EventType::kKeyDown) {
+        typeKey(event);
+        return;
+    }
+    if (event.type == EventType::kTextInput) {
+        for (const char character : std::string_view(event.text))
+            _characters.push_back(character);
+        return;
+    }
     _isSettled = false;
     _resolver.event(event);
     const bool repeats = event.type == EventType::kKeyDown && event.repeat;
@@ -76,6 +86,9 @@ void Controls::event(const Event &event) {
         _keys.erase(event.key);
     if (event.type == EventType::kKeyDown) {
         _keys.insert(event.key);
+        // Shift, Ctrl and Alt alone aren't keys to BASIC's INKEY$.
+        if (!repeats && (event.key < key::kLShift || event.key > key::kRAlt))
+            _anyKeyPressed = true;
         if (event.key >= '0' && event.key <= '9' && !repeats)
             _digits.push_back(int(event.key - '0'));
         else if (event.key >= key::kKp0 && event.key <= key::kKp0 + 9 && !repeats)
@@ -83,6 +96,15 @@ void Controls::event(const Event &event) {
     }
     // One held since before a box opened or closed is held there too, but not pressed again.
     sample(!repeats);
+}
+
+void Controls::typeKey(const Event &event) {
+    if ((event.key == key::kReturn || event.key == key::kKpEnter) && !event.repeat)
+        _characters.push_back('\r');
+    else if (event.key == key::kEscape)
+        _characters.push_back('\x1b');
+    else if (event.key == key::kBackspace)
+        _characters.push_back('\b');
 }
 
 void Controls::controller(const GamepadState *state) {
@@ -109,6 +131,11 @@ void Controls::setInBox(bool on) {
     forget();
 }
 
+void Controls::setTyping(bool on) {
+    _isTyping = on;
+    setInBox(true);
+}
+
 int Controls::step() const {
     for (const auto &[id, step] : kSteps)
         if (_resolver.value(id) != 0)
@@ -121,12 +148,24 @@ bool Controls::isHeld(Command command) const {
 }
 
 bool Controls::take(Command command) {
-    return _pressed.erase(idOf(command)) != 0;
+    if (_pressed.erase(idOf(command)) == 0)
+        return false;
+    _anyKeyPressed = false; // or its key would turn the next page too
+    return true;
+}
+
+bool Controls::takeAnyKey() {
+    if (!take(Command::kSelect) && !_anyKeyPressed)
+        return false;
+    forget();
+    return true;
 }
 
 void Controls::forget() {
     _pressed.clear();
+    _anyKeyPressed = false;
     _digits.clear();
+    _characters.clear();
 }
 
 bool Controls::codeKeysHeld() const {
@@ -139,6 +178,14 @@ std::optional<int> Controls::takeDigit() {
     const int digit = _digits.front();
     _digits.pop_front();
     return digit;
+}
+
+std::optional<char> Controls::takeCharacter() {
+    if (_characters.empty())
+        return std::nullopt;
+    const char character = _characters.front();
+    _characters.pop_front();
+    return character;
 }
 
 } // namespace reluva::paganitzu

@@ -125,9 +125,8 @@ waits between the halves and reads the keys.
 
 - **Chance:** the wig has a generator of its own, apart from the gems' and the
   drops', so what only shows never changes a game.
-- **After the last life** a new game starts, and after room 20 the game ends,
-  as the title and the ending are for phase 5 of
-  [the plan](../PLAN.md#phases).
+- **After the last life, or *Quit*,** the [title](title.md) comes back, and after
+  room 20 the [ending](ending.md), in the same program.
 
 ## Sources and checks
 

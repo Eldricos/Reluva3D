@@ -68,7 +68,14 @@ None holds the game: they all play on while it does, the fanfare too, as its
 `mf` has given way to `mb` by its end
 ([the PC speaker's page](../../../common/audio/pc-speaker.md)). *(confirmed)*
 Until the game's first tune, though, a beep waits for the one before it to
-end. *(from the code)*
+end. The title's program starts with `mb`, so its sounds never hold it unless
+too many wait. *(from the code)*
+
+### Around the game
+
+The title's program has no routine of numbered sounds. It beeps as a
+[name is typed](score-and-lives.md#the-high-scores), and the ending has
+[lightning](ending.md#lightning).
 
 ## In Reluva
 

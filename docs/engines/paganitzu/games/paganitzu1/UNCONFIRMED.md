@@ -26,6 +26,11 @@ What the files show, and how sure each fact is, is on their own pages
 - **The text on Al's hair** after room 20
   ([rooms' events](../../systems/room-events.md#after-room-20-als-hair)): how it
   looks.
+- **Some of the title's pages** ([title](../../systems/title.md)): the story's
+  last two, the two about the game, and the spiral in which the story's picture
+  comes. The other pages, made by the same code, were compared.
+- **The ending's lightning** ([ending](../../systems/ending.md#lightning)): its
+  sounds, and so how long each flash lasts.
 - **Codes 643 and 723** ([menu](../../systems/menu.md#codes)), which turn two
   others off, and room 16's wall killing in spite of 642.
 

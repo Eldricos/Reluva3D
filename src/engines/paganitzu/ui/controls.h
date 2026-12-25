@@ -49,11 +49,15 @@ public:
 
     /** Whether a box or the menu is up, rather than the room played. Forgets what was pressed. */
     void setInBox(bool on);
+    /** Whether the keyboard only types text, and moves and selects nothing. Forgets what was pressed. */
+    void setTyping(bool on);
     /** The step the arrows ask for: 1, -1, 16 or -16, or 0. */
     int step() const;
     bool isHeld(Command command) const;
     /** Whether it was pressed since it was last taken. */
     bool take(Command command);
+    /** The same for any key at all, or what selects. Forgets every press. */
+    bool takeAnyKey();
     /** Forgets every press and digit. */
     void forget();
 
@@ -61,17 +65,23 @@ public:
     bool codeKeysHeld() const;
     /** The next digit typed, of those not taken yet. */
     std::optional<int> takeDigit();
+    /** The same of the text typed, with '\r' for Enter, '\b' for Backspace and '\x1b' for Escape. */
+    std::optional<char> takeCharacter();
 
 private:
+    void typeKey(const Event &event);
     void sample(bool remember);
 
     std::vector<input::Action> _actions;
     input::Resolver _resolver;
     input::ActionEdges _edges;
+    bool _isTyping = false;
     bool _isSettled = false; // no controller, and nothing has come since it was last looked for
     std::set<std::string> _pressed;
+    bool _anyKeyPressed = false;
     std::set<uint32_t> _keys;
     std::deque<int> _digits;
+    std::deque<char> _characters;
 };
 
 } // namespace reluva::paganitzu

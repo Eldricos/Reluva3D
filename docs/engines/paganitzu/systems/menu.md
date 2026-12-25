@@ -5,8 +5,9 @@
 ## Overview
 
 While a room is played, a few keys do more than move Al: a menu, a pause and
-giving up a life. The menu also takes three-digit codes. Addresses are in
-Part 1's `paga1.002`, 1.01.
+giving up a life. The menu also takes three-digit codes. The title has a
+[menu of its own](title.md#the-title). Addresses are in Part 1's `paga1.002`,
+1.01.
 
 ## How it works
 
@@ -88,7 +89,8 @@ to change them in, so Game Controls does, with these to start with:
 - **A press is never missed.** The original doesn't look at F1, Esc, P or F6
   while an arrow is down (`0000:29cb`), and misses a press too short for its
   half.
-- **Quit** ends the game, as there's no title yet.
+- **The story, the title and its pages** take the same keys. Any key turns a
+  page where the original's does.
 - **"Saving" and "Loading"** stay for 0.15 seconds, or nobody would see them.
 - **Ctrl, Alt and Del** do nothing.
 

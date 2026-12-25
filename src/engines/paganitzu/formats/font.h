@@ -39,10 +39,12 @@ public:
     Error read(std::span<const uint8_t> file);
     /** The string for a character of the game's text; empty for one the game has none for. */
     const std::string &glyph(char character) const;
-    /** The file's second alphabet: a letter from "A" or a digit. */
-    const std::string &secondGlyph(char character) const;
+    /** The string for a letter's or digit's outline, as the file has it; empty for anything else. */
+    const std::string &outlineGlyph(char character) const;
     /** Writes the text, with its first letter's lower left corner at `pen`; leaves `pen` after it. */
     void write(Surface &out, std::string_view text, Point &pen, uint8_t color) const;
+    /** Draws only the pixels round where write() would have the text. */
+    void outline(Surface &out, std::string_view text, Point pen, uint8_t color) const;
 
 private:
     static constexpr size_t kLetters = 26;

@@ -4,8 +4,12 @@
 #include "engines/paganitzu/ui/game.h"
 
 #include "engines/paganitzu/ui/boxes.h"
+#include "engines/paganitzu/ui/ending.h"
+#include "engines/paganitzu/ui/story.h"
+#include "engines/paganitzu/ui/title.h"
 
 #include <cstdlib>
+#include <utility>
 
 namespace reluva::paganitzu {
 
@@ -20,9 +24,10 @@ constexpr int kPauseLast = 11;
 } // namespace
 
 Game::Game(System &system, const GameTarget &target, const Artwork &art, uint32_t seed)
-    : _target(target), _slots(target.savePath, target.path), _painter(art), _console(system, target, _painter.screen()),
-      _stage(_painter, _console, _state, seed), _rules(_state, art.rooms, _stage, seed + 1),
-      _menu(_painter, _console, _slots, _state, seed + 2) {
+    : _target(target), _slots(target.savePath, target.path), _scores(target.savePath, target.path), _painter(art),
+      _console(system, target, _painter.screen()), _stage(_painter, _console, _state, seed),
+      _rules(_state, art.rooms, _stage, seed + 1), _menu(_painter, _console, _slots, _state, seed + 2),
+      _scene(_painter, _console, seed + 3) {
 }
 
 Error Game::run() {
@@ -32,15 +37,39 @@ Error Game::run() {
             return err;
     if (Error err = _console.open())
         return err;
+    _scores.load(_painter.art().titleTexts.bestPlayers);
     if (slot) {
         _stage.openPanel();
         _rules.resume();
     } else {
-        startGame();
+        _console.controls().setInBox(true);
+        playStory(_scene);
+        if (!visitTitle())
+            return Error::success();
     }
-    while (!_console.isLeaving() && (_state.dead ? playDead() : playPass()))
-        ;
+    while (!_console.isLeaving()) {
+        if (_state.dead ? playDead() : playPass())
+            continue;
+        _console.controls().setInBox(true);
+        _console.startProgram(true);
+        if (std::exchange(_isWon, false))
+            Ending(_scene).play();
+        if (!visitTitle())
+            break;
+    }
     return Error::success();
+}
+
+/** The title, with the last game's score; whether the player starts another. */
+bool Game::visitTitle() {
+    Title title(_scene, _scores);
+    title.enterScore(_state.score);
+    if (title.run() == Title::Choice::kLeave)
+        return false;
+    _console.controls().setInBox(false);
+    _console.startProgram(false);
+    startGame();
+    return true;
 }
 
 void Game::startGame() {
@@ -49,7 +78,7 @@ void Game::startGame() {
     _rules.startGame();
 }
 
-/** False once the game has ended. */
+/** False once the game is over or won. */
 bool Game::playPass() {
     constexpr int kFlows = 8; // the original's water flows as often as the PC manages
     _rules.beginPass();
@@ -65,7 +94,7 @@ bool Game::playPass() {
         }
         const Outcome outcome = second ? _rules.secondHalf(step) : _rules.firstHalf(step);
         if (outcome != Outcome::kGoesOn)
-            return outcome != Outcome::kWon;
+            return goesOn(outcome);
         _stage.sparkle(second);
         if (second) {
             const uint64_t flowing = (start + 1) * Console::kTickClocks;
@@ -78,7 +107,12 @@ bool Game::playPass() {
     }
     const Outcome outcome = _rules.endPass();
     _stage.endPass();
-    return outcome != Outcome::kWon;
+    return goesOn(outcome);
+}
+
+bool Game::goesOn(Outcome outcome) {
+    _isWon = outcome == Outcome::kWon;
+    return !_isWon;
 }
 
 bool Game::playDead() {
@@ -128,6 +162,7 @@ Game::Asked Game::openMenu() {
         case Outcome::kRoomStarts:
             return Asked::kNewPass;
         case Outcome::kWon:
+            _isWon = true;
             return Asked::kEnd;
         default:
             return Asked::kWait;
@@ -141,9 +176,7 @@ Game::Asked Game::startAgain() {
     if (_rules.startAgain())
         return Asked::kNewPass;
     _menu.gameOver();
-    _console.controls().setInBox(false);
-    startGame();
-    return Asked::kNewPass;
+    return Asked::kEnd;
 }
 
 void Game::pause() {

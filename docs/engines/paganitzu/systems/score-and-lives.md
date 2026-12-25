@@ -1,12 +1,13 @@
-# Paganitzu: score, lives and bonus
+# Paganitzu: score, lives and high scores
 
-> **Status:** partial · **Code:** `src/engines/paganitzu/game/rules.cpp` · **Checked against:** the original running · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/paganitzu/game/rules.cpp`, `src/engines/paganitzu/game/score_table.cpp`, `src/engines/paganitzu/ui/title.cpp` · **Checked against:** the original running · **Confidence:** confirmed unless marked
 
 ## Overview
 
 The panel on the left shows the room, the score, the lives, the bonus and
 the keys left. The game keeps each as digits, one to a number, and its rules
-follow from that. Addresses are in Part 1's `paga1.002`, 1.01.
+follow from that. The five best scores are kept with their players' names.
+Addresses are in Part 1's `paga1.002`, 1.01, but where `paga1.001` is named.
 
 ## How it works
 
@@ -52,19 +53,54 @@ For room 20 the program sets out to give 15,000 and the bonus. Taking the
 first 35 from 15,000 borrows once too often from the thousands, so 1,000 more
 are counted: 16,000.
 
+### The high scores
+
+In `paga1.001`. The table is a [file](../formats/saves.md#high-scores) of five
+names and scores. Without one the program writes its own (`0000:3f7d`): five
+names it holds, with 5,555, 4,444, 3,333, 2,222 and 1,111.
+
+When a game ends, by *Quit*, the last life or the [ending](ending.md), its score
+is taken if it's higher than the fifth (`0000:406a`). It goes below any equal to
+it (`46be`). First the player types a name, beside Al's portrait and message
+408 (`437e`):
+
+- Letters, small ones made capitals, the blank and `!`, `?`, `-`, `.` and `$`
+  are taken, up to 15. Each of these keys beeps, 3000 and 4000 Hz, even once the
+  name is full.
+- Backspace takes the last away and beeps 2000 and 1000 Hz. Other keys do
+  nothing.
+- Enter ends it. A name may be empty.
+
+The name is written in the letters the PC's screen has built in, with a dot for
+each place that's left and a line at the next, shown and hidden for 4 ticks
+each. The [title](title.md#the-title) then opens on the table.
+
 ## In Reluva
 
 `Rules::addScore` and `Rules::countPoints`, with the score a number rather than
 digits. Room 20's extra 1,000 are kept.
 
+`ScoreTable` reads the table, from Reluva's own folder or else the game's, and
+writes it in Reluva's own. `Title::enterScore` has the name typed:
+
+- **The letters** are the game's own, not the PC's built-in ones.
+- **A keyboard's own layout** decides what's typed. A controller's select button
+  ends the name.
+- **The first table** is written only once a score is taken.
+
 ## Sources and checks
 
-- **Where the facts come from:** `paga1.002` at the addresses above.
+- **Where the facts come from:** `paga1.002` and `paga1.001` at the addresses
+  above.
 - **How it was checked:** each kind of points, scores across 5,000, 10,000
   and 990,000, and lives across 9 were tried from made-up saved games
   ([Part 1's TESTING.md](../games/paganitzu1/TESTING.md#against-the-original)).
   Room 20 was left twice: from a score of 0 with 297 of the bonus left, for
   16,297, and from 1,000 with none, for 17,000.
+- **The high scores:** names were typed in the original, with small letters,
+  digits, a blank and Backspace, and its file read. Its screen was filmed and
+  Reluva's laid over it: but for the score itself, they differ only in the
+  name's letters.
 
 ## Open questions
 

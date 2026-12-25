@@ -53,7 +53,11 @@ extended. The facts themselves are on their pages, each with its source.
 - **What it draws, and how fast,** was compared by films: DOSBox recorded the
   original's screen from a made-up saved game on, Reluva drew the same, and a
   script looked for each of one's pictures among the other's.
-- **1.02's game** was compared with 1.01's byte by byte, leaving out the
+- **The title's program,** `paga1.001`, was read in the same way. The numbers of
+  pcxLib's effects were matched to what they do by films.
+- **A way through each room** was found by a search over Reluva's own rules, each
+  room starting as the one before had left the game.
+- **1.02's programs** were compared with 1.01's byte by byte, leaving out the
   addresses that DOS or the linker sets.
 
 ## The tools

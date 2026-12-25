@@ -9,6 +9,7 @@
 #include <array>
 #include <cstdint>
 #include <span>
+#include <string>
 #include <vector>
 
 namespace reluva::paganitzu {
@@ -38,6 +39,16 @@ public:
 
 private:
     std::array<std::vector<MessageLine>, size_t(ProgramText::kCount)> _texts;
+};
+
+/** The same of Part 1's title program, PAGA1.001: what's in none of its messages. */
+struct TitleTexts {
+    std::string pressEnter;
+    std::string yourScore;                  ///< Before the score itself.
+    std::array<std::string, 5> bestPlayers; ///< The names on the table of high scores before anyone has played.
+
+    /** Fails, leaving every text empty, unless the program is one whose texts are where they're known to be. */
+    Error read(std::span<const uint8_t> file);
 };
 
 } // namespace reluva::paganitzu

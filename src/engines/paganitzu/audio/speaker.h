@@ -5,11 +5,13 @@
 
 #include "audio/mixer.h"
 #include "engines/paganitzu/game/show.h"
+#include "engines/paganitzu/game/sounds.h"
 
 #include <cstdint>
 #include <deque>
 #include <map>
 #include <memory>
+#include <span>
 
 namespace reluva::paganitzu {
 
@@ -27,13 +29,23 @@ public:
     /** Turned off, it plays nothing, and nothing waits for it. */
     void setOn(bool on) { _on = on; }
     /**
+     * Another of the game's programs starts: from now on beeps are played
+     * in the background, or, until the first tune, each waits for the one before.
+     */
+    void startProgram(bool inBackground) { _inBackground = inBackground; }
+    /**
      * Has a sound played after those that wait.
      * @return When the game goes on: later than `now` for a beep that waits
      *     for the one before, or a sound that has no room yet.
      */
+    ///@{
     uint64_t play(SoundEffect effect, uint64_t now);
+    uint64_t play(std::span<const Beep> beeps, uint64_t now);
+    ///@}
 
 private:
+    uint64_t queue(const Notes &made, uint64_t now);
+
     bool _on = true;
     bool _inBackground = false; // from the first tune on; till then each beep waits for the one before
     std::deque<uint64_t> _ends; // of the note playing and of those that wait

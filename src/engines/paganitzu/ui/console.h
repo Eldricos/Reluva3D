@@ -10,7 +10,9 @@
 #include "engines/paganitzu/game/show.h"
 #include "engines/paganitzu/ui/controls.h"
 
+#include <array>
 #include <cstdint>
+#include <span>
 #include <string>
 
 namespace reluva::paganitzu {
@@ -50,16 +52,33 @@ public:
     void delay(int ticks) { waitForTick(tick() + uint64_t(ticks)); }
     /** For what the original does as fast as it can. */
     void pause(int milliseconds);
+    enum class Answer { kNone, kSelect, kBack };
     /** Waits for a key that closes a box, for so many ticks at most, or for as long as it takes when 0. */
-    void waitForKey(int ticks = 0);
+    Answer waitForKey(int ticks = 0);
+    /** The same for any key, which goes on unless it goes back; one pressed before and not taken yet will do. */
+    Answer nextKey(int ticks = 0);
+
+    /** Which of the display's colours each of the 16 is shown as, as PALETTE changes them. */
+    ///@{
+    using Colors = std::array<uint8_t, 16>;
+    static constexpr Colors kOwnColors{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15};
+    void setColors(const Colors &colors);
+    void setColor(int which, int shownAs);
+    ///@}
 
     void play(SoundEffect effect);
+    void play(std::span<const Beep> beeps);
+    /** Another of the game's programs starts (Speaker::startProgram). */
+    void startProgram(bool soundsInBackground) { _speaker.startProgram(soundsInBackground); }
     bool isSoundOn() const { return _speaker.isOn(); }
     void setSoundOn(bool on) { _speaker.setOn(on); }
 
     Controls &controls() { return _controls; }
+    /** Whether the player types text, for Controls::takeCharacter(). */
+    void setTyping(bool on);
 
 private:
+    Answer wait(int ticks, bool forAnyKey);
     void readControls();
     void show();
 
@@ -69,6 +88,7 @@ private:
     audio::Mixer _mixer;
     Speaker _speaker;
     Controls _controls;
+    Colors _colors = kOwnColors;
     bool _isHeard = false;
     bool _leaving = false;
     uint64_t _shownAt = 0; // in milliseconds

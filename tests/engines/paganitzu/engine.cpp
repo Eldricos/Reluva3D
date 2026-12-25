@@ -9,12 +9,16 @@
 //
 //   reluva-tests paganitzu.engine [--update]
 //
-// Part 1 is played: moved in, saved and quit from its menu, and gone on with
-// in its next room. Starting the others only says why they can't be played
-// yet. Every part's files are gone through in the data viewer. Add steps as
-// the engine learns to run its games, then --update and review the record.
+// Part 1 is played: its story and title gone through, moved in, saved from
+// its menu, gone on with in its next room, quit, and won by a code, with a
+// name for its high scores. Starting the others only says why they can't be
+// played yet. Every part's files are gone through in the data viewer. Add
+// steps as the engine learns to run its games, then --update and review the
+// record.
 
 #include "common/headless_system.h"
+#include "common/stream.h"
+#include "engines/paganitzu/formats/saves.h"
 #include "engines/paganitzu/render/artwork.h"
 #include "engines/paganitzu/ui/game.h"
 #include "engines/registry.h"
@@ -24,6 +28,7 @@
 #include "tests/support/record.h"
 #include "tests/support/test.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <deque>
 #include <initializer_list>
@@ -73,16 +78,30 @@ public:
         uint32_t key;
         uint64_t heldMs;
         uint64_t thenMs = 300;
+        char text = 0; // typed with it
     };
 
     PlayingSystem(uint64_t startMs, std::initializer_list<Press> presses) {
         uint64_t time = startMs;
         for (const Press &press : presses) {
             add(time, EventType::kKeyDown, press.key);
+            if (press.text) {
+                add(time, EventType::kTextInput, 0);
+                _events.back().second.text[0] = press.text;
+            }
             add(time += press.heldMs, EventType::kKeyUp, press.key);
             time += press.thenMs;
         }
         add(time, EventType::kQuit, 0);
+    }
+
+    /** Has these keys held together besides. */
+    void hold(std::initializer_list<uint32_t> keys, uint64_t fromMs, uint64_t forMs) {
+        for (const uint32_t key : keys) {
+            add(fromMs, EventType::kKeyDown, key);
+            add(fromMs + forMs, EventType::kKeyUp, key);
+        }
+        std::ranges::stable_sort(_events, {}, &std::pair<uint64_t, Event>::first);
     }
 
     test::Hash screens;
@@ -90,6 +109,11 @@ public:
     /** Whether the game ended before the player was asked to leave it. */
     bool endedByItself() const { return !_events.empty(); }
 
+    void setPalette(const Color *colors, int start, int count) override {
+        HeadlessSystem::setPalette(colors, start, count);
+        for (int i = 0; i < count; ++i)
+            screens.bytes(std::vector<uint8_t>{colors[i].r, colors[i].g, colors[i].b});
+    }
     void updateScreen(const Surface &screen) override {
         HeadlessSystem::updateScreen(screen);
         if (screen.pixels == _shown)
@@ -130,25 +154,57 @@ std::string played(PlayingSystem &system, const GameTarget &target) {
 
 void playPart1(test::Record &rec, const MetaEngine &engine, GameTarget target) {
     using Press = PlayingSystem::Press;
-    constexpr uint64_t kStart = 2500; // the room has appeared, with its hint
+    constexpr uint64_t kStart = 500;
     constexpr uint64_t kStep = 150;
     constexpr uint64_t kTap = 30;
     constexpr uint64_t kPage = 1500; // for a page to open
+    constexpr uint64_t kRoom = 2500; // for a room to appear, with its hint
     const Press enter{key::kReturn, kTap, 500};
+    const Press escape{key::kEscape, kTap, 500};
+    const Press down{key::kDown, kTap};
+
+    // The logos and the whole story; the title left alone; each of its pages, and out by its last item.
+    PlayingSystem titled(kStart, {{'x', kTap, 6000}, // too early to turn a page
+                                  {'x', kTap, 500},
+                                  {key::kF1, kTap, 500},
+                                  enter,
+                                  enter,
+                                  enter,
+                                  {key::kReturn, kTap, 32000}, // its last page, and the title's others by themselves
+                                  down,
+                                  {key::kReturn, kTap, kPage}, // the scores
+                                  escape,
+                                  down,
+                                  {key::kReturn, kTap, kPage}, // about the game
+                                  enter,
+                                  {key::kReturn, kTap, kPage},
+                                  {key::kUp, kTap},
+                                  {key::kUp, kTap},
+                                  {key::kReturn, kTap, kPage}, // how to order it
+                                  enter,
+                                  {'x', kTap, 500},
+                                  enter,
+                                  {key::kReturn, kTap, kPage},
+                                  {key::kUp, kTap},
+                                  enter});
+    rec.add(target.gameId + ".titled", played(titled, target) + (titled.endedByItself() ? ", ended by itself" : ""));
 
     // A key, a boulder into water, a gem out of a wall; a pause; saved in the second place; the menu's help.
-    PlayingSystem first(kStart, {enter,
+    PlayingSystem first(kStart, {escape,
+                                 {key::kEscape, kTap, 3000},
+                                 {key::kReturn, kTap, kRoom},
+                                 enter,
                                  {key::kRight, 3000},
                                  {'p', kTap, 600},
                                  enter,
                                  {key::kLeft, 400},
                                  {key::kF1, kTap, kPage},
                                  {key::kReturn, kTap, kPage},
-                                 {key::kDown, kTap},
+                                 down,
                                  {key::kReturn, kTap, kPage},
                                  {key::kF1, kTap, kPage},
-                                 {key::kDown, kTap},
-                                 {key::kDown, kTap},
+                                 down,
+                                 down,
                                  {key::kReturn, kTap, kPage}, // the help
                                  {key::kEscape, kTap, kPage},
                                  {key::kF1, kTap, kPage},
@@ -161,13 +217,39 @@ void playPart1(test::Record &rec, const MetaEngine &engine, GameTarget target) {
                                {key::kDown, kStep, 5000},
                                {key::kF1, kTap, kPage},
                                {key::kReturn, kTap, kPage},
-                               {key::kDown, kTap},
-                               {key::kDown, kTap},
+                               down,
+                               down,
                                {key::kReturn, kTap, kPage},
                                {key::kF1 + 5, kTap, 2000}});
     rec.add(target.gameId + ".resumed", played(second, target));
     for (const SavedGameInfo &save : engine.savedGames(target))
         rec.add(target.gameId + ".saved." + save.id, save.label);
+
+    // Won by the last room's code, whose keys are held together; then its points on the table.
+    constexpr uint64_t kEnding = 200'000;
+    target.resumeSave = "3";
+    PlayingSystem won(kRoom, {{key::kF1, kTap, 2 * kPage},
+                              {'5', kTap},
+                              {'8', kTap},
+                              {'9', kTap, kEnding},
+                              {'n', kTap, kPage, 'n'},
+                              {'a', kTap, 100, 'a'},
+                              {'1', kTap, 100, '1'},
+                              {'a', kTap, 100, 'A'},
+                              {'b', kTap, 100, 'b'},
+                              {key::kBackspace, kTap, 100},
+                              {key::kReturn, kTap, kPage},
+                              escape,
+                              escape});
+    won.hold({key::kLCtrl, 'a', 'l'}, kRoom + kPage, 200);
+    rec.add(target.gameId + ".won", played(won, target) + (won.endedByItself() ? ", ended by itself" : ""));
+    std::vector<uint8_t> scores;
+    readFile(target.savePath / "P1_HIGH.SCO", scores);
+    paganitzu::HighScores table;
+    if (const Error err = paganitzu::readHighScores(scores, table))
+        test::fail("the scores: " + err.message);
+    for (const paganitzu::HighScore &score : table)
+        rec.add(target.gameId + ".score." + std::to_string(score.score), score.name);
 
     // As the launcher starts it.
     PlayingSystem launched(kStart, {enter});

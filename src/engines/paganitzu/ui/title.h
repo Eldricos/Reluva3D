@@ -1,0 +1,54 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "engines/paganitzu/game/score_table.h"
+#include "engines/paganitzu/ui/scene.h"
+
+#include <array>
+#include <cstdint>
+#include <string>
+
+namespace reluva::paganitzu {
+
+/**
+ * Part 1's title, its menu and the pages from there
+ * (docs/engines/paganitzu/systems/title.md). All it's given must outlive it.
+ */
+class Title {
+public:
+    enum class Choice { kPlay, kLeave };
+
+    Title(Scene &scene, ScoreTable &scores);
+
+    /** Has the player put their name on the table, if the score is high enough. */
+    void enterScore(int score);
+    /** Shows the title till the player leaves it for the game or for good; a new score's table first. */
+    Choice run();
+
+private:
+    enum class Answer { kChosen, kBack, kNothing };
+    enum class Window { kMenu, kScores, kMakers };
+
+    void draw();
+    void showWindow(Window window);
+    Answer choose();
+    bool readWindow(Window window, int ticks);
+    void moveGleam();
+    void about();
+    void order();
+    void showAl();
+    bool waitForEnter();
+    std::string typeName();
+
+    Scene &_scene;
+    ScoreTable &_scores;
+    std::array<Surface, 9> _gleam; // its steps' pictures
+    int _gleamStep = 0;            // the one shown, from 1; the tenth clears up, and stays
+    uint64_t _gleamMovesAt = 0;    // in ticks
+    int _item = 1;
+    bool _scoreIsNew = false;
+};
+
+} // namespace reluva::paganitzu

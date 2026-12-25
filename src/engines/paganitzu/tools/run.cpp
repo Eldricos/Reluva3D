@@ -32,10 +32,11 @@ using namespace reluva::tool;
 
 constexpr uint32_t kSeed = 1;
 
-const std::map<std::string, uint32_t> kKeys{{"Up", key::kUp},         {"Down", key::kDown},    {"Left", key::kLeft},
-                                            {"Right", key::kRight},   {"Enter", key::kReturn}, {"Space", key::kSpace},
-                                            {"Escape", key::kEscape}, {"Tab", key::kTab},      {"Ctrl", key::kLCtrl},
-                                            {"F1", key::kF1},         {"F6", key::kF1 + 5}};
+const std::map<std::string, uint32_t> kKeys{
+    {"Up", key::kUp},         {"Down", key::kDown},    {"Left", key::kLeft},
+    {"Right", key::kRight},   {"Enter", key::kReturn}, {"Space", key::kSpace},
+    {"Escape", key::kEscape}, {"Tab", key::kTab},      {"Backspace", key::kBackspace},
+    {"Ctrl", key::kLCtrl},    {"F1", key::kF1},        {"F6", key::kF1 + 5}};
 
 uint32_t keyNamed(const std::string &name) {
     if (const auto found = kKeys.find(name); found != kKeys.end())
@@ -56,6 +57,15 @@ public:
         }
         if (word[0] == '=') {
             _moves.push_back({_time, {}, word.substr(1)});
+            return true;
+        }
+        if (word[0] == ':') {
+            for (const char character : word.substr(1)) {
+                Event typed;
+                typed.type = EventType::kTextInput;
+                typed.text[0] = character;
+                _moves.push_back({_time, typed, {}});
+            }
             return true;
         }
         const bool holds = word[0] == '+';
@@ -140,8 +150,9 @@ int cmdRun(int argc, char **argv) {
     MovesSystem system;
     for (int i = 5; i < argc; ++i)
         if (!system.read(argv[i]))
-            return fail(std::string("a move is a time in milliseconds, a key, +key, -key or =picture.png, not ") +
-                        argv[i]);
+            return fail(
+                std::string("a move is a time in milliseconds, a key, +key, -key, :text or =picture.png, not ") +
+                argv[i]);
     system.end();
     GameTarget target;
     target.engineId = "paganitzu";
@@ -160,11 +171,12 @@ int cmdRun(int argc, char **argv) {
     return 0;
 }
 
-const Commands kCommands("paganitzu", {
-                                          {"run", "<game folder> <saves folder> <saved game, or 0> <moves>...",
-                                           "run Part 1, its menu too: a move is a wait in ms, a key pressed (Up, F1, "
-                                           "Enter, p), +key held (+7 for a digit's), -key let go, or =picture.png",
-                                           cmdRun},
-                                      });
+const Commands kCommands("paganitzu",
+                         {
+                             {"run", "<game folder> <saves folder> <saved game, or 0> <moves>...",
+                              "run Part 1, its menu too: a move is a wait in ms, a key pressed (Up, F1, "
+                              "Enter, p), +key held (+7 for a digit's), -key let go, :TEXT typed, or =picture.png",
+                              cmdRun},
+                         });
 
 } // namespace

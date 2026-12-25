@@ -47,8 +47,9 @@ A picture's own palette isn't used: the game shows EGA's in the 16 fixed
 colours and CGA's in black, green, red and brown. Some of the palettes in
 the files would look wrong.
 
-Text on a story picture is outlined in black, a pixel to the left, the
-right, above and below *(seen, not traced)*.
+The library's code, in each program, can also have a picture
+[appear in many ways](../systems/title.md#how-pictures-appear), and puts it only
+at whole bytes of the screen, 8 pixels apart.
 
 ## In Reluva
 
@@ -63,6 +64,6 @@ picture, and the data viewer's second page shows them all.
   the CTPAX-X Team; the files.
 - **How it was checked:** every library ends where its last picture does,
   and all 144 pictures of the parts' ten libraries read to their last row.
-  Two were laid over the original's story screens with the text of the
-  [messages](messages.md): the same but for 27 and 51 pixels, where the
-  letters' outlines meet.
+  Part 1's of `.004`, `.006` and `.009` for EGA were compared with the
+  original's screen, in its [story and title](../systems/title.md) and its
+  [ending](../systems/ending.md).

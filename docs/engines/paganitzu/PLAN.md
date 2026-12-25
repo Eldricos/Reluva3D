@@ -50,8 +50,9 @@ that aren't in the repository. Confidence: confirmed unless marked.
 | PCX pictures | [Read](../../common/graphics/pcx.md), EGA's and CGA's among them |
 | PC speaker sound | [Made](../../common/audio/pc-speaker.md), with BASIC's timing |
 | The game's own files | [Read](formats/), all but some of the variables in Parts 2 and 3's saved games |
-| The programs' own texts | [Read](formats/programs.md) for Part 1, out of its [LZEXE](../../common/lzexe.md) packing |
+| The programs' own texts | [Read](formats/programs.md) for Part 1, out of their [LZEXE](../../common/lzexe.md) packing |
 | The rules | [Known](systems/) and played for Part 1 |
+| Title, story, high scores, ending | [Known](systems/title.md) and shown for Part 1 |
 
 ## Phases
 
@@ -79,9 +80,11 @@ Each phase ends with something that runs, is tested and is committed.
    *Gate:* the same keys, played in Reluva and in the original, give the same
    saved game (see
    [Checking against the original](#checking-against-the-original)).
-5. **Part 1 whole** (next): the title, story scenes, high scores and ending.
-   *Gate:* played from title to ending.
-6. **Part 2,** the same way: only what differs is read and written.
+5. **Part 1 whole** (done): the logos and story, the title with its menu and
+   pages, high scores and the ending. *Gate:* played from title to ending, by a
+   script with keys for all 20 rooms
+   ([TESTING.md](games/paganitzu1/TESTING.md#against-the-original)).
+6. **Part 2** (next), the same way: only what differs is read and written.
 7. **Part 3,** the same way, with its separate ending.
 8. **CGA and the joystick,** as settings: CGA is the same game with its
    other set of pictures.

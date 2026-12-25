@@ -79,12 +79,13 @@ void plot(Surface &out, Point at, uint8_t color) {
         *draw::at(out, at.x, at.y) = color;
 }
 
-// The glyphs that are in the programs rather than the file (0986:3865 in paga1.002, 0cee:53e9 in paga2.002, 0bc7:4e41 in
-// paga3.002). Each part has those its messages use, alike in every part.
+// The glyphs that are in the programs rather than the file (0986:3865 in paga1.002, 0000:4a52 in paga1.001, 0cee:53e9 in
+// paga2.002, 0bc7:4e41 in paga3.002). Each has those its messages use, alike in all of them.
 const std::string &signGlyph(char character) {
-    static const std::array<std::pair<char, std::string>, 12> kSigns{{
+    static const std::array<std::pair<char, std::string>, 14> kSigns{{
         {' ', "BR8"},
         {'!', "BRR0BU2NU4ENU2BD3BR3"},
+        {'$', "BUR2NDREHL2HERNUR2BD5BR2"},
         {',', "BRNUNGBR2"},
         {'-', "BU3R4BD3BR2"},
         {'.', "BRR0BR2"},
@@ -93,7 +94,8 @@ const std::string &signGlyph(char character) {
         {'?', "BU4RUR2FDGLBD2R0BR4"},
         {'`', "BU4EUBR4BD6"}, // an apostrophe
         {'/', "E5BD5BR2"},
-        {'t', "BU5R2LND2RBR2ND2F2E2D2BD3BR3"}, // a trade mark's "TM"
+        {'@', "BU2U2E2R2F2D2G2L2H2BR2NR2U2R2BR3BD4"}, // a copyright sign
+        {'t', "BU5R2LND2RBR2ND2F2E2D2BD3BR3"},        // a trade mark's "TM"
         {0, ""},
     }};
     const auto sign = std::ranges::find_if(kSigns, [&](const auto &s) { return s.first == character; });
@@ -202,7 +204,7 @@ const std::string &Font::glyph(char character) const {
     return signGlyph(character);
 }
 
-const std::string &Font::secondGlyph(char character) const {
+const std::string &Font::outlineGlyph(char character) const {
     if (character >= 'A' && character <= 'Z')
         return _strings.at(kGlyphs + size_t(character - 'A'));
     if (character >= '0' && character <= '9')
@@ -213,6 +215,27 @@ const std::string &Font::secondGlyph(char character) const {
 void Font::write(Surface &out, std::string_view text, Point &pen, uint8_t color) const {
     for (const char character : text)
         drawString(out, glyph(character), pen, color);
+}
+
+void Font::outline(Surface &out, std::string_view text, Point pen, uint8_t color) const {
+    constexpr std::array<Point, 4> kRound{{{0, -1}, {-1, 0}, {1, 0}, {0, 1}}};
+    for (const char character : text) {
+        const std::string &commands = glyph(character);
+        const std::string &own = outlineGlyph(character);
+        if (!own.empty()) {
+            Point from = pen;
+            drawString(out, own, from, color);
+        } else {
+            // The signs' outlines are the program's: just the pixels next to the sign's.
+            for (const Point by : kRound) {
+                Point from(pen.x + by.x, pen.y + by.y);
+                drawString(out, commands, from, color);
+            }
+        }
+        Surface nowhere;
+        draw::create(nowhere, 1, 1);
+        drawString(nowhere, commands, pen, color);
+    }
 }
 
 Surface drawMessage(const Font &font, std::span<const MessageLine> lines, Display display) {

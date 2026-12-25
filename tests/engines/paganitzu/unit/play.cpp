@@ -12,8 +12,11 @@
 #include "tests/engines/paganitzu/files.h"
 #include "tests/support/test.h"
 
+#include <algorithm>
 #include <cstdint>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 using namespace reluva;
@@ -107,8 +110,17 @@ void testSpeaker() {
         ++played;
     CHECK(played > 30 && played < 40);
 
+    // The game's program, started again by the title's, waits for its beeps once more.
+    speaker = {};
+    speaker.startProgram(true);
+    const std::vector<Beep> crackle{{100, 1.0f}, {200, 0.0f}, {300, 0.5f}};
+    CHECK(speaker.play(crackle, 0) == 0);
+    speaker.startProgram(false);
+    const uint64_t goesOn = speaker.play(crackle, 0);
+    CHECK(goesOn > 2 * 65536 && goesOn < 3 * 65536);
+
     speaker.setOn(false);
-    CHECK(!speaker.isOn() && speaker.play(SoundEffect::kStep, 5) == 5);
+    CHECK(!speaker.isOn() && speaker.play(SoundEffect::kStep, 5) == 5 && speaker.play(crackle, 5) == 5);
 }
 
 void testProgramTexts() {
@@ -132,6 +144,65 @@ void testProgramTexts() {
     CHECK(texts.read({}));
 }
 
+void testAnyKey() {
+    Controls controls({});
+    controls.setInBox(true);
+    controls.controller(nullptr);
+    CHECK(!controls.takeAnyKey());
+    controls.event(down(key::kLShift));
+    CHECK(!controls.takeAnyKey());
+    controls.event(down('q'));
+    CHECK(!controls.take(Command::kSelect) && controls.takeAnyKey() && !controls.takeAnyKey());
+    controls.event(down('q', true)); // held, and so not pressed again
+    CHECK(!controls.takeAnyKey());
+    // One that selects counts once.
+    controls.event(down(key::kReturn));
+    CHECK(controls.takeAnyKey() && !controls.take(Command::kSelect));
+    controls.event(up(key::kReturn));
+    controls.event(down(key::kReturn));
+    CHECK(controls.take(Command::kSelect) && !controls.takeAnyKey());
+    controls.event(down('w'));
+    controls.forget();
+    CHECK(!controls.takeAnyKey());
+}
+
+void testTyping() {
+    Controls controls({});
+    controls.setInBox(true);
+    controls.controller(nullptr);
+    controls.event(down(key::kReturn)); // let go once the keyboard types
+    controls.setTyping(true);
+    controls.event(up(key::kReturn));
+    const auto text = [&](const char *typed) {
+        Event event;
+        event.type = EventType::kTextInput;
+        std::ranges::copy(std::string_view(typed), event.text);
+        controls.event(event);
+    };
+    // The keys that select and move only type.
+    controls.event(down(' '));
+    text(" ");
+    controls.event(down('a'));
+    text("a");
+    text("\xc3\xa9");
+    controls.event(down(key::kBackspace));
+    controls.event(down(key::kEscape));
+    controls.event(down(key::kReturn));
+    controls.event(down(key::kReturn, true));
+    CHECK(!controls.take(Command::kSelect) && !controls.take(Command::kBack));
+    std::string typed;
+    while (const std::optional<char> character = controls.takeCharacter())
+        typed += *character;
+    CHECK(typed == " a\xc3\xa9\b\x1b\r");
+
+    text("b");
+    controls.setTyping(false);
+    CHECK(!controls.takeCharacter());
+    controls.controller(nullptr);
+    controls.event(down(key::kReturn));
+    CHECK(controls.take(Command::kSelect));
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -142,4 +213,6 @@ static const reluva::test::Suite
                {"code keys", [](const std::filesystem::path &) { testCodeKeys(); }},
                {"speaker", [](const std::filesystem::path &) { testSpeaker(); }},
                {"the program's texts", [](const std::filesystem::path &) { testProgramTexts(); }},
+               {"any key", [](const std::filesystem::path &) { testAnyKey(); }},
+               {"typing", [](const std::filesystem::path &) { testTyping(); }},
            });

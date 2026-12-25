@@ -111,7 +111,7 @@ void testFont() {
     Font font;
     CHECK(!font.read(test::makeFont()));
     CHECK(font.glyph('A') == "U1BR2BD1" && font.glyph('B') == "BR1" && font.glyph('0') == "R1BR1");
-    CHECK(font.glyph('9') == "BR35" && font.secondGlyph('A') == "BR36" && font.secondGlyph('9') == "BR71");
+    CHECK(font.glyph('9') == "BR35" && font.outlineGlyph('A') == "BR36" && font.outlineGlyph('9') == "BR71");
     CHECK(!font.glyph(' ').empty() && font.glyph('a').empty() && font.glyph('\0').empty());
     Surface out;
     draw::create(out, 16, 4);
@@ -129,6 +129,21 @@ void testFont() {
     damaged[1] = 'Q';
     CHECK(font.read(damaged));
     CHECK(font.read({}));
+}
+
+void testOutlines() {
+    Font font;
+    CHECK(!font.read(test::makeFont()));
+    Surface out;
+    draw::create(out, 24, 8);
+    // Its own string for a letter: the font's second one for A, a move that draws nothing.
+    font.outline(out, "A", {4, 4}, 7);
+    CHECK(std::ranges::count(out.pixels, 0) == int(out.pixels.size()));
+    // A sign's is what's next to its pixels: a full stop's one is at (5, 4).
+    font.outline(out, ".", {4, 4}, 7);
+    CHECK(std::ranges::count(out.pixels, 7) == 4 && *draw::at(out, 5, 4) == 0);
+    CHECK(*draw::at(out, 5, 3) == 7 && *draw::at(out, 4, 4) == 7 && *draw::at(out, 6, 4) == 7);
+    CHECK(*draw::at(out, 5, 5) == 7);
 }
 
 void testSavedGames() {
@@ -172,6 +187,8 @@ void testHighScores() {
     CHECK(readHighScores(bytes(file.substr(0, file.size() - 6)), scores));
     CHECK(readHighScores(bytes("A\r\nB\r\nC\r\nD\r\nE\r\n1x\r\n2\r\n3\r\n4\r\n5\r\n"), scores));
     CHECK(readHighScores({}, scores));
+    const std::vector<uint8_t> written = writeHighScores(scores);
+    CHECK(std::string_view(reinterpret_cast<const char *>(written.data()), written.size()) == file);
 }
 
 void testSounds() {
@@ -197,6 +214,7 @@ static const reluva::test::Suite
                {"damaged messages", [](const std::filesystem::path &) { testDamagedMessages(); }},
                {"draw", [](const std::filesystem::path &) { testDrawString(); }},
                {"font", [](const std::filesystem::path &) { testFont(); }},
+               {"outlines", [](const std::filesystem::path &) { testOutlines(); }},
                {"saved games", [](const std::filesystem::path &) { testSavedGames(); }},
                {"high scores", [](const std::filesystem::path &) { testHighScores(); }},
                {"sounds", [](const std::filesystem::path &) { testSounds(); }},

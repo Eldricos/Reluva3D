@@ -90,8 +90,9 @@ Words the program doesn't use are written as 0.
 saves, never beside the game's files. A place empty there shows the original's
 saved game of that number, if the game's folder has one, and can load it.
 
-`readSavedGame` reads what the three parts share and the room's cells, and
-`readHighScores` the scores, which Reluva doesn't write yet.
+`readSavedGame` reads what the three parts share and the room's cells.
+`readHighScores` and `writeHighScores` are for the scores, which `ScoreTable`
+keeps in Reluva's own folder too; until it has some, the game's own are shown.
 `reluva-tool paganitzu room` draws the room of a saved game and prints the
 rest.
 

@@ -31,8 +31,7 @@ Console::~Console() {
 Error Console::open() {
     if (Error err = _system.initGraphics(_screen.w, _screen.h, PixelFormat::kCLUT8))
         return err;
-    const std::span<const Color> colors = displayColors(Display::kEga);
-    _system.setPalette(colors.data(), 0, int(colors.size()));
+    setColors(kOwnColors);
     _system.setWindowTitle("Reluva - " + _target.description);
     _isHeard = !audio::startMixerOutput(_system, _mixer);
     if (_isHeard)
@@ -62,18 +61,56 @@ void Console::pause(int milliseconds) {
     waitForClock(clock() + uint64_t(milliseconds) * audio::kPcTimerClock / 1000);
 }
 
-void Console::waitForKey(int ticks) {
-    const uint64_t until = tick() + uint64_t(ticks);
+Console::Answer Console::waitForKey(int ticks) {
     _controls.forget();
-    while (!_leaving && !_controls.take(Command::kSelect) && !_controls.take(Command::kBack) &&
-           (ticks == 0 || tick() < until))
+    return wait(ticks, false);
+}
+
+Console::Answer Console::nextKey(int ticks) {
+    return wait(ticks, true);
+}
+
+Console::Answer Console::wait(int ticks, bool forAnyKey) {
+    const uint64_t until = tick() + uint64_t(ticks);
+    while (!_leaving && (ticks == 0 || tick() < until)) {
+        if (_controls.take(Command::kBack))
+            return Answer::kBack;
+        if (forAnyKey ? _controls.takeAnyKey() : _controls.take(Command::kSelect))
+            return Answer::kSelect;
         pause(int(kLongestMs));
+    }
+    return Answer::kNone;
+}
+
+void Console::setColors(const Colors &colors) {
+    _colors = colors;
+    std::array<Color, 16> shown;
+    std::ranges::transform(colors, shown.begin(), [](uint8_t color) { return displayColors(Display::kEga)[color]; });
+    _system.setPalette(shown.data(), 0, int(shown.size()));
+}
+
+void Console::setColor(int which, int shownAs) {
+    Colors colors = _colors;
+    colors.at(size_t(which)) = uint8_t(shownAs);
+    if (colors != _colors)
+        setColors(colors);
 }
 
 void Console::play(SoundEffect effect) {
     const uint64_t now = clock();
     if (const uint64_t goesOn = _speaker.play(effect, now); goesOn > now)
         waitForClock(goesOn);
+}
+
+void Console::play(std::span<const Beep> beeps) {
+    const uint64_t now = clock();
+    if (const uint64_t goesOn = _speaker.play(beeps, now); goesOn > now)
+        waitForClock(goesOn);
+}
+
+void Console::setTyping(bool on) {
+    _system.setTextInput(on);
+    _controls.setTyping(on);
 }
 
 void Console::readControls() {

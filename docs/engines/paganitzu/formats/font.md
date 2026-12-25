@@ -16,7 +16,11 @@ Text, a string in quotation marks to a line.
 |---|---|
 | 1 to 26 | A to Z |
 | 27 to 36 | 0 to 9 |
-| 37 to 72 | A second alphabet, like runes, in the same order *(inferred)* |
+| 37 to 72 | The outlines of the same letters and digits, in the same order |
+
+An outline is drawn in black, and its letter over it. The
+[story](../systems/title.md#before-the-title) has them, as it's written on a
+picture.
 
 Each starts at the letter's lower left and ends where the next begins. A
 string is commands one after another:
@@ -34,8 +38,11 @@ Small and capital letters are the same. A line of 0 draws the pixel the pen
 is on. `DRAW` can also turn and scale, which the game doesn't use.
 
 The signs are in each program, for the characters its messages use: at
-`0986:3865` in `paga1.002`, `0cee:53e9` in `paga2.002` and `0bc7:4e41` in
-`paga3.002`. Where two parts have the same sign, it's the same drawing.
+`0000:4a52` in `paga1.001`, `0986:3865` in `paga1.002`, `0cee:53e9` in
+`paga2.002` and `0bc7:4e41` in `paga3.002`. Where two have the same sign, it's
+the same drawing. The dollar and the copyright sign, `$` and `@` in the
+messages, are in `paga1.001`. It has a sign's outline as well, which is the
+pixels to the left and right of the sign's, above and below.
 
 ## Behaviour
 
@@ -58,6 +65,4 @@ with it.
   [messages](messages.md#sources-and-checks), whose pixels are the
   original's.
 
-## Open questions
-
-- Where the second alphabet is used.
+- **The outlines:** four pages of the story, against the original's screen.

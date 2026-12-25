@@ -16,12 +16,6 @@ namespace reluva::paganitzu {
 
 namespace {
 
-/** What a SOUND statement is given: a frequency in Hz, and ticks of the clock. */
-struct Beep {
-    int frequency;
-    float ticks;
-};
-
 /** Either a PLAY statement's string, or SOUND statements. */
 struct Effect {
     std::string_view play;
@@ -122,16 +116,21 @@ int soundCount(int part) {
 }
 
 Notes makeNotes(int part, int number) {
-    Notes made;
     if (number < 1 || number > soundCount(part))
-        return made;
+        return {};
     const Effect &effect = effects(part)[size_t(number - 1)];
-    audio::BasicSound basic;
-    if (!effect.play.empty()) {
-        basic.play(effect.play, made.notes);
-        made.isTune = true;
-    }
-    for (const Beep &beep : effect.beeps)
+    if (effect.play.empty())
+        return makeNotes(effect.beeps);
+    Notes made;
+    audio::BasicSound().play(effect.play, made.notes);
+    made.isTune = true;
+    return made;
+}
+
+Notes makeNotes(std::span<const Beep> beeps) {
+    Notes made;
+    const audio::BasicSound basic;
+    for (const Beep &beep : beeps)
         if (beep.ticks > 0)
             basic.sound(beep.frequency, beep.ticks, made.notes);
     return made;

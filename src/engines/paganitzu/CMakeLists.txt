@@ -21,16 +21,22 @@ reluva_add_engine(paganitzu
         game/room_events.cpp
         game/rules.cpp
         game/saved_game.cpp
+        game/score_table.cpp
         game/sounds.cpp
         paganitzu.cpp
         render/artwork.cpp
         render/painter.cpp
+        render/reveal.cpp
         ui/boxes.cpp
         ui/console.cpp
         ui/controls.cpp
+        ui/ending.cpp
         ui/game.cpp
         ui/menu.cpp
-        ui/stage.cpp)
+        ui/scene.cpp
+        ui/stage.cpp
+        ui/story.cpp
+        ui/title.cpp)
 
 # Its data viewer, in reluva-viewer (docs/DEVELOPMENT.md, The data viewer).
 reluva_add_engine_viewers(paganitzu
@@ -62,10 +68,11 @@ reluva_add_engine_tests(paganitzu
         ${tests}/unit/rules.cpp
         ${tests}/unit/saved_games.cpp
         ${tests}/unit/texts.cpp
+        ${tests}/unit/title.cpp
         ${tests}/engine.cpp
     TOPICS
         unit.detection unit.pictures unit.play unit.rules unit.saved_games
-        unit.texts engine)
+        unit.texts unit.title engine)
 
 # Its engine tests with the games' own files (tests/engines/paganitzu/gamedata.cmake),
 # one for each part: RELUVA_PAGANITZU1=<the part's folder> ctest -L gamedata.
@@ -73,7 +80,7 @@ reluva_add_engine_tests(paganitzu
 foreach(part 1 2 3)
     set(steps release files screens sounds)
     if(part EQUAL 1)
-        list(APPEND steps rooms run)
+        list(APPEND steps rooms whole run)
     endif()
     reluva_add_gamedata_test(paganitzu
         NAME paganitzu.paganitzu${part}

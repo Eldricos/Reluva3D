@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <span>
 #include <string>
+#include <vector>
 
 namespace reluva::paganitzu {
 
@@ -32,11 +33,15 @@ Error readSavedGame(std::span<const uint8_t> file, int part, SavedGame &out);
 struct HighScore {
     std::string name;
     int score = 0;
+
+    bool operator==(const HighScore &) const = default;
 };
 
 using HighScores = std::array<HighScore, 5>;
 
 /** A part's table, best first; fails unless it's whole. */
 Error readHighScores(std::span<const uint8_t> file, HighScores &out);
+/** The same table as the original writes it. */
+std::vector<uint8_t> writeHighScores(const HighScores &scores);
 
 } // namespace reluva::paganitzu

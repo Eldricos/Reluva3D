@@ -130,6 +130,20 @@ public:
     void arrowLeft(Point tip, uint8_t color);
     ///@}
 
+    void clear() { fill({0, 0, _screen.w, _screen.h}, ega::kBlack); }
+    /** The lines with each letter's edge in black, to be read over a picture. */
+    void outlined(std::span<const MessageLine> lines);
+    /** A line's two arrows, their points towards it. */
+    void arrows(Point left, Point right, uint8_t color);
+    /** A cross of five pixels each way. */
+    void star(Point middle, uint8_t color);
+
+    /** A picture, or a part of one, and a part of the screen as a picture. */
+    ///@{
+    void picture(const Surface &picture, Point at) { part(picture, {0, 0, picture.w, picture.h}, at); }
+    void part(const Surface &picture, Rect part, Point at);
+    Surface grab(Rect area) const;
+    ///@}
     /** A picture's tiles, column by column, from one of the art's lists. */
     void columns(const std::vector<Surface> &tiles, size_t first, Rect area);
     void picture(const std::vector<Surface> &pictures, size_t number, Point at);

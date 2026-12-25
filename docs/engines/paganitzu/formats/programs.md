@@ -1,19 +1,22 @@
-# Paganitzu: texts in the programs (`.002`)
+# Paganitzu: texts in the programs (`.001`, `.002`)
 
 > **Status:** partial · **Code:** `src/engines/paganitzu/formats/program.cpp` · **Checked on:** both releases of Part 1 · **Confidence:** confirmed unless marked
 
 ## Overview
 
-A part's game program, `PAGA1.002` for Part 1, holds a few of the lines the
-game shows, rather than the [file of messages](messages.md). Reluva has none of
-them, so it reads them from the player's copy.
+A part's programs, `PAGA1.001` for Part 1's title and `PAGA1.002` for its game,
+hold a few of the lines they show, rather than the
+[file of messages](messages.md). Reluva has none of them, so it reads them from
+the player's copy.
 
 ## Layout
 
-The program is packed by [LZEXE](../../../common/lzexe.md). Unpacked, its data
+Each program is packed by [LZEXE](../../../common/lzexe.md). Unpacked, its data
 has each string of BASIC's as its length and its address, two bytes each, and
-then its characters. The file names come first, `PAGA1.003` the first of them,
-and in both releases every text is as far from it:
+then its characters. `PAGA1.003` is among the first, and in both releases every
+text is as far from it.
+
+### The game's
 
 | From `PAGA1.003` | Characters | The text | Where it's written, x and y |
 |---|---|---|---|
@@ -28,18 +31,28 @@ and in both releases every text is as far from it:
 
 All are white, 15 in EGA.
 
+### The title's
+
+| From `PAGA1.003` | Characters | The text | Where it's written, x and y |
+|---|---|---|---|
+| `0x220` | 13 | Asks for Enter, under a page | 121, 199 |
+| `0x6de` | 15 | Before the score, as a [name is typed](../systems/score-and-lives.md#the-high-scores) | 10, 118 |
+| `0x696`, `0x6a8`, `0x6ba`, `0x6c8`, `0x6d4` | 13, 14, 10, 7, 5 | The names on the first table of high scores | [Its file](saves.md#high-scores) |
+
 ## In Reluva
 
-`ProgramTexts` unpacks the program, finds `PAGA1.003` in it and takes each
-text, if the length before it is the one it should be and it's all letters and
-signs. A program with anything else there gives none of them: the game plays
-with those boxes empty, and the log says so.
+`ProgramTexts` and `TitleTexts` unpack a program, find `PAGA1.003` in it and take
+each text, if the length before it is the one it should be and it's all letters
+and signs. A program with anything else there gives none of them: the game plays
+without those words, and the log says so.
 
 ## Sources and checks
 
-- **Where the facts come from:** `paga1.002`, where it writes each text.
-- **How it was checked:** the texts of 1.01 and 1.02 are the same, and each but
-  the one on Al's hair was compared with the original's screen.
+- **Where the facts come from:** `paga1.001` and `paga1.002`, where they write
+  each text.
+- **How it was checked:** the texts of 1.01 and 1.02 are the same. Each but the
+  one on Al's hair and the last of the names was compared with the original's
+  screen.
 
 ## Open questions
 

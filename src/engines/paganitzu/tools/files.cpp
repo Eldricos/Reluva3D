@@ -63,11 +63,11 @@ std::string describe(int part, Content content, const std::vector<uint8_t> &file
         font.read(file);
         for (char c = 'A'; c <= 'Z'; ++c) {
             sum.add(font.glyph(c));
-            sum.add(font.secondGlyph(c));
+            sum.add(font.outlineGlyph(c));
         }
         for (char c = '0'; c <= '9'; ++c) {
             sum.add(font.glyph(c));
-            sum.add(font.secondGlyph(c));
+            sum.add(font.outlineGlyph(c));
         }
         return "the font";
     }

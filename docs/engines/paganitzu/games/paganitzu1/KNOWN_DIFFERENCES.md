@@ -10,13 +10,24 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 - **Square pixels.** The picture is 320x200 with pixels as wide as they're
   high; a screen of the time made them a little taller.
 - **One pace on every computer.** What the original does as fast as the PC
-  manages (the water, boxes opening, a room appearing) goes at a set one
-  ([the loop](../../systems/game-loop.md#in-reluva)).
+  manages (the water, boxes opening, a room appearing, the logos and pictures of
+  the title) goes at a set one ([the loop](../../systems/game-loop.md#in-reluva),
+  [the title](../../systems/title.md#in-reluva)).
+- **The ending** doesn't fall behind the clock, as the original does on a slow
+  PC. Its flashes and stars can always be seen, and Esc answers its question as
+  N does ([the ending](../../systems/ending.md#in-reluva)).
+- **A name for the high scores** is written in the game's own letters, not in
+  the PC's ([high scores](../../systems/score-and-lives.md#the-high-scores)).
+- **Back to DOS** ends the game at once. The original leaves a screen of text on
+  how to order.
 - **"Saving" and "Loading"** can be read, for 0.15 seconds.
-- **Saved games** go to Reluva's own folder, in the original's format; those in
-  the game's folder are only read ([saves](../../formats/saves.md#in-reluva)).
+- **Saved games and high scores** go to Reluva's own folder, in the original's
+  format; those in the game's folder are only read
+  ([saves](../../formats/saves.md#in-reluva)).
 - **1.01 plays as 1.02** in the dark room, where a boulder isn't drawn as it's
   pushed. In 1.01 it's seen.
+- **1.02 has 1.01's four screens** on how to order. Its own program leaves out
+  the second.
 
 ## Bugs fixed
 
@@ -27,11 +38,8 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## Not yet as the original
 
-- **No title, story scenes, high scores or ending** (phase 5 of
-  [the plan](../../PLAN.md#phases)). *Quit* and the end of room 20 return to
-  the launcher, and "Game over" starts a new game.
 - **EGA only,** and a controller needs none of the original's calibration:
-  CGA and the joystick are phase 8's.
+  CGA and the joystick are for phase 8 of [the plan](../../PLAN.md#phases).
 - **Sound is on** as the game starts, as `PAGA1.EXE`'s questions aren't asked;
   the menu turns it off.
 

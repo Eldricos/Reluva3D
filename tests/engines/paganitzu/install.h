@@ -31,6 +31,14 @@ inline std::vector<uint8_t> makePlayedRooms() {
                                           "......###r####", "gg............"}),
                                 makeRoom({"...A.."})}));
 }
+
+/** With the pictures of its title, its story and its ending all in one. */
+inline std::vector<uint8_t> makePlayedLibrary() {
+    return makeLibrary({"P2APOEGA", "P2SOFEGA", "P2PROEGA", "P2PREEGA", "P1_BACKE", "P1_TITEG", "P2BAKTIT",
+                        "P1_ROSE1", "P1_ROSE2", "P1_ROSE3", "P1_ROSE4", "P1SPARK1", "P1SPARK2", "P1SPARK3",
+                        "P1ALSPIE", "CARDSE",   "AL_NORM",  "PILLAR1",  "AL_HAPPY", "PILLAR2",  "OMI1",
+                        "OMI2",     "OMI3",     "AL_DUMB",  "AL_HURT",  "AL_POOR",  "AL_MAD"});
+}
 ///@}
 
 /** The smallest file that reads as `content`; Part 1's can be played with. */
@@ -60,7 +68,7 @@ inline std::vector<uint8_t> makeContent(int part, paganitzu::Content content) {
         return makeBsave(tiles.data);
     }
     case paganitzu::Content::kPictureLibrary:
-        return makeLibrary();
+        return part == 1 ? makePlayedLibrary() : makeLibrary();
     }
     return {};
 }

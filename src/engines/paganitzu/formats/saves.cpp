@@ -10,7 +10,6 @@
 #include <charconv>
 #include <cstddef>
 #include <string_view>
-#include <vector>
 
 namespace reluva::paganitzu {
 
@@ -81,6 +80,15 @@ Error readHighScores(std::span<const uint8_t> file, HighScores &out) {
     }
     out = std::move(scores);
     return Error::success();
+}
+
+std::vector<uint8_t> writeHighScores(const HighScores &scores) {
+    std::string text;
+    for (const HighScore &score : scores)
+        text += score.name + "\r\n";
+    for (const HighScore &score : scores)
+        text += " " + std::to_string(score.score) + " \r\n";
+    return {text.begin(), text.end()};
 }
 
 } // namespace reluva::paganitzu

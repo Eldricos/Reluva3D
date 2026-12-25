@@ -190,6 +190,13 @@ void Painter::text(std::span<const MessageLine> lines, int color) {
     }
 }
 
+void Painter::outlined(std::span<const MessageLine> lines) {
+    for (const MessageLine &line : lines) {
+        _art.font.outline(_screen, line.text, {line.x, line.y}, ega::kBlack);
+        text({&line, 1});
+    }
+}
+
 void Painter::fill(Rect area, uint8_t color) {
     draw::fillRect(_screen, area.left, area.top, area.width(), area.height(), color);
 }
@@ -229,6 +236,29 @@ void Painter::arrowRight(Point tip, uint8_t color) {
         line(corners.at(i - 1), corners.at(i), color);
 }
 
+// DRAW's strings at 0x2df3 and 0x2e89 in paga1.001.
+void Painter::arrows(Point left, Point right, uint8_t color) {
+    arrowRight(left, color);
+    const auto [x, y] = right;
+    const std::array<Point, 8> corners{{{x, y},
+                                        {x + 3, y - 3},
+                                        {x + 3, y - 1},
+                                        {x + 10, y - 1},
+                                        {x + 10, y + 1},
+                                        {x + 3, y + 1},
+                                        {x + 3, y + 3},
+                                        right}};
+    for (size_t i = 1; i < corners.size(); ++i)
+        line(corners.at(i - 1), corners.at(i), color);
+}
+
+void Painter::star(Point middle, uint8_t color) {
+    constexpr int kArm = 2;
+    const auto [x, y] = middle;
+    line({x - kArm, y}, {x + kArm, y}, color);
+    line({x, y - kArm}, {x, y + kArm}, color);
+}
+
 void Painter::arrowDown(Point tip, uint8_t color) {
     const auto [x, y] = tip;
     const std::array<Point, 8> corners{
@@ -242,6 +272,24 @@ void Painter::arrowLeft(Point tip, uint8_t color) {
     line(tip, {x + 2, y - 2}, color);
     line(tip, {x + 2, y + 2}, color);
     line(tip, {x + 4, y}, color);
+}
+
+void Painter::part(const Surface &picture, Rect part, Point at) {
+    part.clip({0, 0, picture.w, picture.h});
+    Rect shown(at.x, at.y, at.x + part.width(), at.y + part.height());
+    shown.clip({0, 0, _screen.w, _screen.h});
+    for (int y = shown.top; y < shown.bottom; ++y)
+        std::copy_n(draw::at(picture, part.left + shown.left - at.x, part.top + y - at.y), shown.width(),
+                    draw::at(_screen, shown.left, y));
+}
+
+Surface Painter::grab(Rect area) const {
+    area.clip({0, 0, _screen.w, _screen.h});
+    Surface picture;
+    draw::create(picture, area.width(), area.height());
+    for (int y = 0; y < picture.h; ++y)
+        std::copy_n(draw::at(_screen, area.left, area.top + y), picture.w, draw::at(picture, 0, y));
+    return picture;
 }
 
 void Painter::columns(const std::vector<Surface> &tiles, size_t first, Rect area) {

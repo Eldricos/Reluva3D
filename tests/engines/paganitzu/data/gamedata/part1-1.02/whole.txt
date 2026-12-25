@@ -1,0 +1,1 @@
+whole: 4a9a904b49ffad75 | 6361 half steps: room 21, Al in cell 170, score 51010, lives 9, bonus 404, sum d57149dce25c9d29

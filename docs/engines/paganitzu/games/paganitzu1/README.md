@@ -11,18 +11,18 @@ Game id `paganitzu1`, on the [Paganitzu engine](../../README.md).
 | Any other | `paga1.002` and `paga1.007` by name | Taken for an unknown release |
 
 The version is what `paga1.exe` shows as it starts. The two differ in their
-programs, in 16 cells of room 5 and in a few letters of a message; their
+programs, in 16 cells of room 5 and in the phone number of a message; their
 pictures are the same files. The shareware's readme for buyers outside the
 United States (`foreign.doc`) speaks of a 1.00, of October 1991, which
 hasn't been seen.
 
 ## Where it stands
 
-All 20 rooms can be played, with the menu, codes, saved games and sounds, by
-the original's rules ([systems/](../../systems/)). No person has played it
-through in Reluva yet. The title, the story scenes, the high scores and the
-ending are missing: it starts in room 1, and after room 20 it returns to the
-launcher. [PLAN.md](../../PLAN.md) says what comes next.
+The game can be played whole: its logos and story, the title with its menu, all
+20 rooms, the ending and the high scores, with codes, saved games and sounds, by
+the original's rules ([systems/](../../systems/)). A script has played it through
+in Reluva, from the title to the ending; no person has yet.
+[PLAN.md](../../PLAN.md) says what comes next.
 
 ## Using it
 
@@ -34,8 +34,9 @@ installer, `install.exe`. Reluva doesn't unpack it: add the folder that
 the installer makes.
 
 F1 or Esc opens the game's menu, which has its help.
-[Every key](../../systems/menu.md#in-reluva) can be changed in Game Controls. Saved
-games made in the original's folder can be loaded too.
+[Every key](../../systems/menu.md#in-reluva) can be changed in Game Controls.
+Saved games made in the original's folder can be loaded too, and its high scores
+are shown until Reluva has some of its own.
 
 ## This folder
 

@@ -133,31 +133,26 @@ inline std::vector<uint8_t> makeFont() {
 }
 
 /**
- * A program with texts where Part 1's has its own: how far each is from the
- * name before them, and how long. The first is all A, the next all B.
+ * A program with texts where both of Part 1's have their own: how far each
+ * is from the name before them, how long, and the letter it's made of.
  */
 inline std::vector<uint8_t> makeProgram() {
-    constexpr std::array<std::pair<size_t, int>, 14> kTexts{{{0xea, 29},
-                                                             {0x118, 21},
-                                                             {0x140, 27},
-                                                             {0x16c, 15},
-                                                             {0x322, 29},
-                                                             {0x350, 28},
-                                                             {0x37c, 19},
-                                                             {0x3a8, 29},
-                                                             {0x3d6, 27},
-                                                             {0x402, 19},
-                                                             {0x63c, 11},
-                                                             {0x678, 12},
-                                                             {0x7b8, 4},
-                                                             {0x80a, 4}}};
+    struct Text {
+        size_t offset;
+        int length;
+        char letter;
+    };
+    constexpr std::array<Text, 21> kTexts{
+        {{0xea, 29, 'A'},  {0x118, 21, 'B'}, {0x140, 27, 'C'}, {0x16c, 15, 'D'}, {0x220, 13, 'O'}, {0x322, 29, 'E'},
+         {0x350, 28, 'F'}, {0x37c, 19, 'G'}, {0x3a8, 29, 'H'}, {0x3d6, 27, 'I'}, {0x402, 19, 'J'}, {0x63c, 11, 'K'},
+         {0x678, 12, 'L'}, {0x696, 13, 'P'}, {0x6a8, 14, 'Q'}, {0x6ba, 10, 'R'}, {0x6c8, 7, 'S'},  {0x6d4, 5, 'T'},
+         {0x6de, 15, 'U'}, {0x7b8, 4, 'M'},  {0x80a, 4, 'N'}}};
     FileWriter file;
     file.text("MZ made up").padTo(32);
     const size_t start = file.data.size();
     file.text("PAGA1.003");
-    char letter = 'A';
-    for (const auto &[offset, length] : kTexts)
-        file.padTo(start + offset - 4).u16(length).u16(0).text(std::string(size_t(length), letter++));
+    for (const auto &[offset, length, letter] : kTexts)
+        file.padTo(start + offset - 4).u16(length).u16(0).text(std::string(size_t(length), letter));
     return file.data;
 }
 
@@ -171,16 +166,33 @@ inline std::vector<uint8_t> makePcx(bool cga) {
     return pcx.u8(0xc1).u8(0xff).u8(0).u8(0x0f).u8(0).u8(0).u8(0).u8(0x01).u8(0).data;
 }
 
-/** A library of two of them, SKULLE.PCC for EGA and SKULLC.PCC for CGA. */
-inline std::vector<uint8_t> makeLibrary() {
+/** One of 64x40 for EGA, in stripes of colours that start with `color`. */
+inline std::vector<uint8_t> makeStripedPcx(int color) {
+    constexpr int kLineBytes = 8;
+    FileWriter pcx;
+    pcx.u8(10).u8(5).u8(1).u8(1).u16(0).u16(0).u16(63).u16(39);
+    pcx.padTo(65).u8(4).u16(kLineBytes).padTo(128);
+    for (int y = 0; y < 40; ++y)
+        for (int plane = 0; plane < 4; ++plane)
+            pcx.u8(0xc0 + kLineBytes).u8((color + y / 8) >> plane & 1 ? 0xff : 0);
+    return pcx.data;
+}
+
+/** A library of the first two, SKULLE.PCC for EGA and SKULLC.PCC for CGA, and striped ones by the names given. */
+inline std::vector<uint8_t> makeLibrary(std::initializer_list<std::string_view> striped = {}) {
     FileWriter file;
     file.text("pcxLib").padTo(122);
-    for (const bool cga : {false, true}) {
-        const std::vector<uint8_t> picture = makePcx(cga);
+    const auto add = [&](std::string name, const std::vector<uint8_t> &picture) {
         const size_t start = file.data.size();
-        file.u8(1).text(cga ? "SKULLC  .PCC" : "SKULLE  .PCC").u8(0).u32(uint32_t(picture.size()));
+        name.resize(8, ' ');
+        file.u8(1).text(name).text(".PCC").u8(0).u32(uint32_t(picture.size()));
         file.padTo(start + 84).add(picture);
-    }
+    };
+    add("SKULLE", makePcx(false));
+    add("SKULLC", makePcx(true));
+    int color = 1;
+    for (const std::string_view name : striped)
+        add(std::string(name), makeStripedPcx(color++));
     return file.data;
 }
 

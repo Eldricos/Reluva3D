@@ -3,14 +3,21 @@
 paganitzu1.games: 1
 paganitzu1.description: Paganitzu Part 1: Romancing the Rose (unknown release)
 paganitzu1.verify: whole
-paganitzu1.played: 21421 ms, 1ae0cef1be9b4c69
-paganitzu1.resumed: 16030 ms, a3a65bec1c11845d
+paganitzu1.titled: 53160 ms, 80ff8fc1eb6e9a0d, ended by itself
+paganitzu1.played: 25511 ms, 4b2b9e80d3e82406
+paganitzu1.resumed: 16030 ms, 5c6704413a1f726c
 paganitzu1.saved.2: File 2: room 1, 60 points
 paganitzu1.saved.3: File 3: room 2, 1545 points
+paganitzu1.won: 210460 ms, b9e8c50eaed5b84f, ended by itself
+paganitzu1.score.5555: PPPPPPPPPPPPP
+paganitzu1.score.4444: QQQQQQQQQQQQQQ
+paganitzu1.score.3333: RRRRRRRRRR
+paganitzu1.score.2222: SSSSSSS
+paganitzu1.score.1545: AA
 paganitzu1.run: ended
 paganitzu1.title: Reluva - Paganitzu Part 1: Romancing the Rose (unknown release)
 paganitzu1.no save: paganitzu: no saved game 4
-paganitzu1.viewer: 12 130fc18c32548947
+paganitzu1.viewer: 12 a44aee3d209cb087
 paganitzu2.games: 1
 paganitzu2.description: Paganitzu Part 2: Quest for the Silver Dagger (unknown release)
 paganitzu2.verify: whole

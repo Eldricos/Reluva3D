@@ -10,4 +10,5 @@ as the programs hold none.
 
 | File | Contents |
 |---|---|
+| [part1-title-program.md](part1-title-program.md) | The same of Part 1's title and ending, `paga1.001` 1.01 |
 | [part1-game-program.md](part1-game-program.md) | An address map of Part 1's game, `paga1.002` 1.01: its modules, routines and variables, and the BASIC runtime's calls |

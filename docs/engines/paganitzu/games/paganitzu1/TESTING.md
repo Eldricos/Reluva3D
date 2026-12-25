@@ -14,17 +14,20 @@ files). They cover all three parts:
 | `paganitzu.unit.pictures` | Memory saved by BASIC; tiles for EGA and CGA; rooms, their tables and each part's tiles; picture libraries; each cut short or damaged |
 | `paganitzu.unit.rules` | Part 1's rules on made-up rooms: each thing Al meets, boulders, creatures, points and lives, pads, every room's own event, the codes |
 | `paganitzu.unit.saved_games` | Part 1's saved games written and read back, and with each word damaged in turn; the five places |
-| `paganitzu.unit.play` | The controls, the speaker's waiting, and the texts out of the program |
-| `paganitzu.unit.texts` | Messages; `DRAW` and the font; saved games and high scores; each part's sounds |
+| `paganitzu.unit.play` | The controls, typing among them; the speaker's waiting; the texts out of the game's program |
+| `paganitzu.unit.texts` | Messages; `DRAW`, the font and its outlines; saved games and high scores; each part's sounds |
+| `paganitzu.unit.title` | The texts out of the title's program; the table of high scores; the ways a picture appears |
 
 ### The basic engine test
 
 `paganitzu.engine` (`tests/engines/paganitzu/engine.cpp`), without the
 game's files: a made-up folder of each part, recognised, checked and
 started, and gone through in the data viewer, against its record
-(`data/engine-record.txt`). Part 1 is played there: keys, a boulder, a wall, the
-pause, the menu, saving, *Continue Game*, the way out and the room after it, and
-a life given up. Starting the others says that they can't be played yet.
+(`data/engine-record.txt`). Part 1 is played there: the logos and the story, the
+title left alone and each page of its menu; keys, a boulder, a wall, the pause,
+the menu, saving, *Continue Game*, the way out and the room after it, and a life
+given up; the ending, by its code, a name typed for the high scores, and out.
+Starting the others says that they can't be played yet.
 
 ### The game-files test
 
@@ -44,7 +47,8 @@ RELUVA_PAGANITZU1=/path/to/part1 ctest --test-dir build -R paganitzu1.gamedata
 | `screens` | Every room and message, drawn for EGA and CGA (`reluva-tool paganitzu screens`) |
 | `sounds` | Every sound (`reluva-tool paganitzu sounds`) |
 | `rooms` | Part 1 only: the same keys played in each of its rooms, by the rules alone (`reluva-tool paganitzu play`) |
-| `run` | Part 1 only: the hint, moving, the pause, the menu's pages, saving, *Continue Game*, a code and a life given up, with a checksum of the screen at each (`reluva-tool paganitzu run`) |
+| `whole` | Part 1 only: all its 20 rooms, played one after another to the end by the rules alone, with the keys in `tests/engines/paganitzu/data/part1-keys.txt` |
+| `run` | Part 1 only, with a checksum of the screen at each step (`reluva-tool paganitzu run`): the story, the title and its pages; the hint, moving, the pause, the menu's pages, saving, *Continue Game*, a code and a life given up; *Quit*, a name typed for the high scores, the ending from its start to its question, and the file of scores it leaves |
 
 Records are kept of 1.01 and 1.02 of Part 1, and 1.02 of Parts 2 and 3.
 
@@ -88,19 +92,41 @@ compared with the original in the same way. The model and Reluva then played
 9,600 random games of up to 400 half steps, half in the game's rooms and half in
 made-up ones, and none differed.
 
-**Films.** DOSBox recorded the original's screen in 17 scenes, and Reluva was
-filmed in the same ones: moving, each creature and death, the menu's pages, a
+**Films.** DOSBox recorded the original's screen in 17 scenes of play, and Reluva
+was filmed in the same ones: moving, each creature and death, the menu's pages, a
 code, a room's end, inscriptions, pads, the wig, the pipe, room 16's walls and
 the light. What the original shows is in Reluva's film as well, but for what's
 random or falls at another moment: which gem sparkles, where the water is, the
 picture over the menu. Scenes of several seconds end within a twentieth of the
 original's time.
 
+Five more films are of what's around the game: the logos and the story's first
+four pages, the title with its menu and pages, a name being typed, and the whole
+ending in two. A script looked for each picture of theirs that stays for 4
+frames, a tick of the clock, among Reluva's:
+
+| Film | Pictures | The same | The others |
+|---|---|---|---|
+| The title and its pages | 194 | 191 | The arrows and the gleam fall at other moments |
+| The ending, before the sphere | 517 | 517 | |
+| The ending, to the sphere's third message | 851 | 247 | The five stars are elsewhere, or the sphere glows at another moment |
+| The ending, from there to its question | 913 | 849 | The same |
+
+Those of the logos, the story and the name were compared where they stand still,
+and are the same but for the [name's letters](KNOWN_DIFFERENCES.md#by-choice).
+
+**The whole game.** A script searched each room for a way through, by the rules
+alone, and wrote it down as keys. With those, Reluva was played from its start:
+the logos and the story, skipped, the title, the 20 rooms one after another
+without losing a life, the ending, a name typed, the title again and back to
+DOS. It scored 51,010, as the rules alone do with the same keys. The original
+wasn't played through: its rules were compared as above.
+
 ### What the automated checks don't cover
 
 - A known release's hashes, which only the game's own files match.
 - How it sounds, and how it feels to play in a window.
-- The text after room 20, and a game played from room 1 to 20.
+- The text on Al's hair, after room 20.
 
 ## A playthrough by hand
 
@@ -113,12 +139,20 @@ With a copy of the part:
   and the sounds.
 - [ ] *Verify Game Files* passes, and names a file that is taken away or
   cut short.
-- [ ] *Start* opens room 1 with its hint, and Al moves with the arrows and with
-  a controller.
+- [ ] *Start* shows the logos, the story and the title. Any key turns the
+  story's pages, and Esc skips it.
+- [ ] The title's menu shows the scores, about the game and how to order it. Left
+  alone, it shows the scores and the makers by turns.
+- [ ] *Play the game* opens room 1 with its hint, and Al moves with the arrows
+  and with a controller.
 - [ ] The rooms from 1 to 20 can be solved, each leading to the next.
 - [ ] A spider, a snake, spikes and room 16's wall each kill Al, and Enter
   starts the room again with a life less. After the last life "Game over" shows,
-  and a new game starts.
+  and the title comes back.
+- [ ] A score higher than the fifth asks for a name, which is on the title's table
+  then, and still is after starting Reluva again.
+- [ ] After room 20 the ending plays, with its lightning seen and heard, and asks
+  whether to see it again.
 - [ ] F1 opens the menu. A game saved there can be loaded again, there and by
   *Continue Game*.
 - [ ] The sounds are heard, and *Sound* in the menu turns them off.
@@ -131,7 +165,9 @@ With a copy of the part:
 |---|---|---|---|
 | 25 December 2026 | 1.01 and 1.02 | Linux, in a window (Xvfb) | `reluva-tool detect`; *Add Game...* on each, listed with its name; the details panel; with 1.02, *Verify Game Files* |
 | 25 December 2026 | 1.01 | Linux, in a window (Xvfb) | Started from the launcher's list: room 1's hint, moving, the menu, saving a game, the pause. By script, not by a person |
+| 25 December 2026 | 1.01 and 1.02 | Linux, in a window (Xvfb) | Started from the launcher's list: the logos, the story, the title and room 1; with 1.01, a saved game restored, *Quit*, a name typed for the high scores, and back to the launcher. By script, not by a person |
 | 25 December 2026 | 1.01 and 1.02 | Linux | Every file of both against the table of releases |
 | 25 December 2026 | 1.01 | Linux | Its 20 rooms against the original's in DOSBox, two of them in CGA too; a message, the digits and a story screen; the data viewer, in a window (Xvfb) |
 | 25 December 2026 | 1.01 and 1.02 | Linux | The game-files test |
 | 25 December 2026 | 1.01 | Linux | [Saved games, random games and films](#against-the-original) against the original in DOSBox |
+| 25 December 2026 | 1.01 | Linux | [The whole game](#against-the-original), from the title to the ending, by script |
