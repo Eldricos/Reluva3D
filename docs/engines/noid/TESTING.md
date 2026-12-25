@@ -72,6 +72,8 @@ and go on from those.
       with it all the way, jump, roll, take the stairs, answer a phone.
 - [ ] In Game Controls, put Jump on another key and on a mouse button, and
       play with them.
+- [ ] With Manual Pause on, Pause/Break stops the music and the clock, and
+      starts them again. Leaving the window does too.
 - [ ] Hear another song on each screen, the score climb, the phones ring and
       the Noid laugh. Esc stops the music, and S all of it. The same with
       *Music Played On* set to the PC's speaker.
@@ -107,4 +109,4 @@ and go on from those.
 | 2026-12-25 | 1.1 | Linux, in code | 24 games of 5 minutes with keys at random and sound on, half on each device, under the same sanitizers: nothing found |
 | 2026-12-25 | 1.1 | Linux, in code | Against four films of DOSBox 0.74-3 played by its joystick, a minute and a half ([controls](systems/controls.md#sources-and-checks)) |
 | 2026-12-25 | 1.1 | Linux, in code | 24 games of 4 minutes with keys and a controller at random, under the same sanitizers: nothing found |
-| 2026-12-25 | 1.1 | Linux, on a virtual screen | In Reluva's window, by sent keys and clicks: Game Controls' list, Jump put on Z there and used in play; the window losing the focus. By a virtual controller: past the title, walking, a Noid Avoider, pause and help. Not checked: a real controller, or anything by a person |
+| 2026-12-25 | 1.1 | Linux, on a virtual screen | In Reluva's window, by sent keys and clicks: Game Controls' list, Jump put on Z there and used in play; Manual Pause with the AdLib and the speaker, going on from the same sound, and leaving while paused; the window losing the focus. By a virtual controller: past the title, walking, a Noid Avoider, pause and help. Not checked: a real controller, or anything by a person |

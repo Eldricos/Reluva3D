@@ -54,6 +54,9 @@ keyboard, as in the original.
 
 **Game Controls,** from the game's settings, changes any of these.
 
+**Manual Pause,** there too, has **Pause/Break** stop all of it, sound and
+clock included; Esc is the game's own pause.
+
 **Music Played On,** in the game's settings, chooses an AdLib card or the
 PC's own speaker, which the game had other tunes for.
 

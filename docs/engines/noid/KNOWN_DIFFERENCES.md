@@ -53,6 +53,7 @@ None known. What's left to check is in [PLAN.md](PLAN.md).
 
 - **Game Controls** changes any key, and puts it on a mouse button or
   controller too.
+- **Manual Pause** stops the sound and the clock with the game, at any time.
 - **Verify Game Files** names every damaged file at once. The original
   stops at the first as it loads it, and can't tell for the four files
   without a checksum.

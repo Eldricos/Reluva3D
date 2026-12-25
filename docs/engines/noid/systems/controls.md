@@ -64,6 +64,8 @@ joystick on and off in play (`0525:07a9`) *(from the code)*.
   types a figure at the computer. The code can be typed on a keyboard only.
 - **Held, a key, button or mouse button** bound to one of the keys repeats as
   a held key does ([screens.md](screens.md#keys)).
+- **Pause/Break** stops all of it, sound and clock too, once Manual Pause is
+  on in Game Settings. So does leaving the window.
 
 ## Sources and checks
 

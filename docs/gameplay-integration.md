@@ -1786,7 +1786,7 @@ remains open.
 | Generations | Yes | Local gameplay | Native cadence |
 | Harbinger | Yes | Local gameplay | 50–60 |
 | SimAnt (hosted) | No | Everywhere | Its program's pace |
-| Avoid the Noid | No (the game has no saves) | Not checked yet; its own pause is Esc | Its own 9.1 a second |
+| Avoid the Noid | No (the game has no saves) | Everywhere | Its own 9.1 a second |
 | Unreal (The Fallen) | Yes | Local gameplay | 60–120 |
 | Testbed | No | Diagnostic | 15–360 |
 

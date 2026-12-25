@@ -195,8 +195,8 @@ public:
         caps.actionBindings = true;
         caps.nativeControls = NativeControls::kLauncherOnly; // its keys are fixed (0525:00eb)
         caps.joystickEventMode = JoystickEventMode::kRaw;
+        caps.manualPause = true;
         caps.resumeRestriction = "The game has no saves.";
-        caps.pauseRestriction = "Not checked with this game yet. Its own pause is Esc.";
         caps.fpsRestriction = "The game moves 9.1 times a second, by the PC's clock.";
         return caps;
     }
