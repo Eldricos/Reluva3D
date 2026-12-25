@@ -11,6 +11,7 @@ reluva_add_engine(carmen
         audio/tune_player.cpp
         carmen.cpp
         detection.cpp
+        formats/agents.cpp
         formats/animation.cpp
         formats/font.cpp
         formats/picture.cpp
@@ -19,6 +20,7 @@ reluva_add_engine(carmen
         formats/resources.cpp
         formats/sound.cpp
         formats/text.cpp
+        game/agency.cpp
         game/animate.cpp
         game/game.cpp
         game/lift.cpp
@@ -58,6 +60,7 @@ reluva_add_engine_tools(carmen
 set(tests ${PROJECT_SOURCE_DIR}/tests/engines/carmen)
 reluva_add_engine_tests(carmen
     SOURCES
+        ${tests}/unit/agents.cpp
         ${tests}/unit/controls.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/drawing.cpp
@@ -72,9 +75,9 @@ reluva_add_engine_tests(carmen
         ${tests}/unit/windows.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.controls unit.detection unit.drawing unit.pages unit.pictures
-        unit.playing unit.program unit.resources unit.screen unit.sounds
-        unit.tunes unit.windows
+        unit.agents unit.controls unit.detection unit.drawing unit.pages
+        unit.pictures unit.playing unit.program unit.resources unit.screen
+        unit.sounds unit.tunes unit.windows
         engine)
 
 # Its engine test with the game's own files (docs/engines/carmen/TESTING.md).

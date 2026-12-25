@@ -10,6 +10,7 @@ files):
 
 | Suite | What it checks |
 |---|---|
+| `carmen.unit.agents` | The roster's and the Hall of Fame's files, and damaged ones; names compared and put in order; an agent's floor; hiring and striking off, kept from one time to the next; a folder that can't be written in |
 | `carmen.unit.controls` | What each key, mouse button and controller input gives, as bound at first and by the player; held arrows; the pointer by mouse and stick |
 | `carmen.unit.detection` | Finding a made-up release; not finding it without one of its files, nor taking it for a known one; what the known releases say of themselves; Verify Game Files naming what's missing or damaged |
 | `carmen.unit.drawing` | Pictures drawn in each way and cut at the edges; text broken into lines and set in its area |
