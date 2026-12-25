@@ -110,7 +110,6 @@ void Scene::draw(Page &page, uint32_t clock, int pace, const std::function<void(
         else if (tile.number < tiles.size())
             page.draw(tiles[tile.number], tile.x, tile.y);
     }
-    clear();
 }
 
 } // namespace reluva::keen::vorticons

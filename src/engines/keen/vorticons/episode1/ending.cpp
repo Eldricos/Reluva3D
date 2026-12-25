@@ -54,7 +54,7 @@ void Ending::drawShip(int over) {
 
 void Ending::drawFor(int steps, int over) {
     for (int i = 0; i < steps; ++i) {
-        _console.step();
+        _game.step();
         drawShip(over);
     }
 }
@@ -68,7 +68,7 @@ void Ending::fly(uint16_t at, int framesEach) {
     const Program &program = _game.data.program;
     std::vector<uint16_t> by = program.words(at, 2);
     do {
-        _console.step();
+        _game.step();
         move(int16_t(by[0]), int16_t(by[1]));
         drawShip();
         wait(framesEach);
@@ -98,7 +98,7 @@ void Ending::leaveMars() {
     _y = 39 * kTile;
     _picture = sprite::kMapLeft;
     _console.clearKeys();
-    _console.step();
+    _game.step();
     drawShip();
     wait(300);
     window(5, 15, 42, 20);
@@ -115,25 +115,25 @@ void Ending::flyHome() {
     _x = 0x6400;
     _y = 5 * kTile;
     _picture = sprite::kShipRight;
-    _console.step();
+    _game.step();
     // The ship isn't there until it moves.
     draw();
     _console.fadeIn();
     fly(kStart, 4);
     for (int i = 0; i < 20; ++i) {
-        _console.step();
+        _game.step();
         move(3, 1);
         drawShip();
     }
     for (int i = 0; i < 200; ++i) {
-        _console.step();
+        _game.step();
         _viewX += 3 * kPixel;
         _viewY += kPixel;
         move(3, 1);
         drawShip();
     }
     for (int i = 0; i < 60; ++i) {
-        _console.step();
+        _game.step();
         move(0, 1);
         if (i < 20)
             _viewY += 3 * kPixel;
@@ -144,7 +144,7 @@ void Ending::flyHome() {
     drawFor(30, sprite::kQuestion);
     _picture = sprite::kShipLeft;
     for (int i = 0; i < 50; ++i) {
-        _console.step();
+        _game.step();
         move(-2, 0);
         drawShip();
     }
@@ -207,13 +207,13 @@ void Ending::talk() {
 void Ending::meetMothership() {
     constexpr uint16_t kAway = 0x296a;
     _picture = sprite::kShipLeft;
-    _console.step();
+    _game.step();
     drawShip();
     _console.fadeIn();
     wait(30);
     fly(kAway);
     _picture = sprite::kShipRight;
-    _console.step();
+    _game.step();
     drawShip();
     wait(60);
     window(12, 3, 32, 5);

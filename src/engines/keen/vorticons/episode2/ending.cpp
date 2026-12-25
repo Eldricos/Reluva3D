@@ -47,7 +47,7 @@ bool Ending::flyHome() {
     constexpr int32_t kY = 3 * kTile;
     constexpr int kSteps = 0x78;
     enter(kSpaceLevel);
-    _console.step();
+    _game.step();
     addSprite(kX, kY, sprite::kShip);
     draw();
     window(4, 17, 36, 24);
@@ -59,7 +59,7 @@ bool Ending::flyHome() {
     for (int i = 0; i <= kSteps; ++i) {
         if (skipped())
             return false;
-        _console.step();
+        _game.step();
         _viewX = i * 0x28800 / kSteps;
         _viewY = i * 0x13800 / kSteps;
         addSprite(kX + _viewX, kY + _viewY, sprite::kShip);
@@ -72,7 +72,7 @@ bool Ending::flyHome() {
 
 void Ending::limpBack() {
     constexpr int kSteps = 0x78;
-    _console.step();
+    _game.step();
     _viewX = 0;
     _viewY = 12 * kTile;
     int32_t x = 10 * kTile;
@@ -84,7 +84,7 @@ void Ending::limpBack() {
     say(words::kLimpsBack, 5);
     wait(120);
     for (int i = 0; i < kSteps; ++i) {
-        _console.step();
+        _game.step();
         x -= kPixel;
         y -= kPixel;
         addSprite(x, y, sprite::kMothership);
@@ -138,7 +138,7 @@ private:
 void Explosion::show() {
     constexpr int kFrames = 120;
     enter(kSpaceLevel);
-    _console.step();
+    _game.step();
     draw();
     _console.fadeIn();
     wait(kFrames);
@@ -152,7 +152,7 @@ bool Explosion::shoot() {
     for (int i = 0; i <= kSteps; ++i) {
         if (skipped())
             return false;
-        _console.step();
+        _game.step();
         _viewX = i * 0x29000 / kSteps;
         _viewY = i * 0x11000 / kSteps;
         addSprite(_viewX + 6 * kTile, _viewY + 5 * kTile, sprite::kBeam + i % 2);
@@ -190,7 +190,7 @@ void Explosion::explode() {
     const std::vector<uint16_t> pictures = program.words(0x2756, kSteps);
     _console.play(sound::kExplosion);
     for (int step = 0; step < kSteps; ++step) {
-        _console.step();
+        _game.step();
         const int turn = step / 2 % 4;
         if (step == kCloudStep)
             for (int row = 0; row < kEarthTiles; ++row)

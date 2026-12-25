@@ -38,6 +38,8 @@ struct Game {
     void startNew();
     /** A picture that has the monitor to itself, by its name. */
     void showScreen(const std::string &name);
+    /** Waits for the next step, as Console::step(), which begins with nothing but tiles in the scene. */
+    int step();
 
     const Data &data;
     const Episode &episode;

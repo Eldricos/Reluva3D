@@ -53,7 +53,7 @@ void showGameOver(Game &game) {
 
     // Letters only fit whole tiles.
     game.scene.setView(game.scene.viewX() & ~(kTile - 1), game.scene.viewY() & ~(kTile - 1));
-    console.step();
+    game.step();
     game.scene.draw(game.page, console.lastStep(), Game::kTilePace);
     windows.setPlace(7, 10);
     if (place < Scores::kCount)

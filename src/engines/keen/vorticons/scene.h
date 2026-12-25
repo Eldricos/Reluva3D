@@ -37,10 +37,10 @@ public:
     void addSprite(int32_t x, int32_t y, int picture);
     /** A tile that moves, over all the sprites. */
     void addTile(int32_t x, int32_t y, uint16_t tile);
-    /** Forgets what was added. */
+    /** Forgets what was added, as each step does. */
     void clear();
     /**
-     * Draws the view and what was added, which is then forgotten.
+     * Draws the view and what was added, as often as it's asked to.
      * @param clock In ticks.
      * @param pace  A tile's next picture comes every 1 << pace ticks.
      * @param over  Draws what lies over the level's tiles, but not over what was added.

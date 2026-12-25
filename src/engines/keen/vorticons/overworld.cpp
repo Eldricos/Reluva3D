@@ -54,7 +54,7 @@ void Overworld::play() {
     LevelEnd last = LevelEnd::kDied;
     while (progress.lives > -1) {
         restore();
-        _console.step();
+        _game.step();
         draw();
         if (last == LevelEnd::kDied)
             showLives();
@@ -126,7 +126,7 @@ void Overworld::restore() {
 }
 
 void Overworld::step() {
-    _console.step();
+    _game.step();
     walk(_console.controls());
     notePlace();
     commonKeys(_game, kMapLevel);
@@ -207,7 +207,7 @@ Overworld::Entrance Overworld::entranceUnderKeen() {
 void Overworld::waitForButtons() {
     Controls controls;
     do {
-        _console.step();
+        _game.step();
         controls = _console.controls();
         drawKeen(_keen.picture);
         commonKeys(_game, kMapLevel);

@@ -119,7 +119,7 @@ LevelEnd World::play() {
     placeObjects();
     viewKeen();
 
-    _console.step();
+    _game.step();
     _console.fadeOut();
     draw();
     _console.fadeIn();
@@ -143,7 +143,7 @@ LevelEnd World::play() {
 }
 
 void World::step() {
-    _ticks = _console.step();
+    _ticks = _game.step();
     _controls = _console.controls();
     // By number, as more can come meanwhile. Each acts on a copy, so that its
     // place isn't free for them if it goes.

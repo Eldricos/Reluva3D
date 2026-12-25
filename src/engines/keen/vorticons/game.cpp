@@ -53,4 +53,9 @@ void Game::showScreen(const std::string &name) {
     console.show(page);
 }
 
+int Game::step() {
+    scene.clear();
+    return console.step();
+}
+
 } // namespace reluva::keen::vorticons

@@ -175,7 +175,7 @@ void World::shakeEarth(const Object &o) {
     const int32_t y = _view.y;
     const auto shake = [&](int32_t from) { return from - (_random.upTo(2 * kFurthest) - kFurthest) * kPixel; };
     for (int i = 0; i < kSteps; ++i) {
-        _ticks = _console.step();
+        _ticks = _game.step();
         _view.x = shake(x);
         _view.y = shake(y);
         _game.scene.setView(_view.x, _view.y);

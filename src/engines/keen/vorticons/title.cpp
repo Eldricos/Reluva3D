@@ -73,14 +73,14 @@ void Title::drawPage(const Page &page) {
 }
 
 int Title::stepPage(const Page &page) {
-    const int ticks = _console.step();
+    const int ticks = _game.step();
     drawPage(page);
     functionKey(_game, kTitleLevel);
     return ticks;
 }
 
 void Title::showPage(const Page &page) {
-    _console.step();
+    _game.step();
     drawPage(page);
     _console.fadeIn();
     _console.clearKeys();
@@ -123,7 +123,7 @@ void Title::showOrdering(bool forever) {
     _console.clearKeys();
     int left = kPageTicks;
     for (int step = 0; left > 0; ++step) {
-        const int ticks = _console.step();
+        const int ticks = _game.step();
         _game.scene.setView(page.x, page.y);
         moveFigure(page, step);
         drawPage(page);
@@ -159,7 +159,7 @@ void Title::showCredits() {
     _console.fadeIn();
     _console.clearKeys();
     for (int step = 1; step <= kSteps && !_skipped; ++step) {
-        _console.step();
+        _game.step();
         drawPage(page);
         if (part == kNothing && step == kWait)
             part = kRising;
@@ -183,7 +183,7 @@ void Title::show() {
             showCredits();
         }
         Page page = titlePage();
-        _console.step();
+        _game.step();
         drawPage(page);
         _console.fadeIn();
         _console.clearKeys();
@@ -204,7 +204,7 @@ void Title::show() {
                 number = kTitle;
             }
             page = number == kAbout ? aboutPage() : number == kScores ? scoresPage() : titlePage();
-            _console.step();
+            _game.step();
             drawPage(page);
             _console.fadeIn();
         }

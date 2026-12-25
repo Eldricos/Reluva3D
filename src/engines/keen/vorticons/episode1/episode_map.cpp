@@ -81,7 +81,7 @@ void EpisodeMap::teleportFromLevel() {
     _keen.picture = sprite::kMapDown;
     const Teleporter &there = kTeleporters[kFromLevel];
     moveKeen(there.x, there.y);
-    _console.step();
+    _game.step();
     draw();
     _console.fadeIn();
     flicker(tileOf(there.x), tileOf(there.y), there.light);
@@ -95,7 +95,7 @@ void EpisodeMap::flicker(int x, int y, bool light) {
     constexpr uint16_t kStill = 0x145;
     constexpr uint16_t kStillLight = 0x63;
     for (int i = 0; i < kSteps; ++i) {
-        _console.step();
+        _game.step();
         // The original never says where it starts: it was the first each time it was seen (0xaf8a).
         tileAt(x, y) = uint16_t((light ? kWorkingLight : kWorking) + i / 2 % 4);
         draw();
