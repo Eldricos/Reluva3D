@@ -340,8 +340,120 @@ void testScanner() {
     CHECK(ids["IDirectDraw4"] == Have::kYes && ids["CLSID_DirectPlay"] == Have::kYes);
 }
 
+// A program of DirectX 9's time: importing DirectInput 8, D3DX and Bink,
+// naming Direct3D 9 in 16-bit characters as it loads it, holding DirectPlay
+// 8's IDs and DirectInput 8's; what the loader would leave unbound of its
+// imports; and a DLL that holds its own name.
+void testScannerDirectX9() {
+    std::vector<uint8_t> file;
+    for (const char ch : std::string("\\d3d9.dll")) {
+        file.push_back(uint8_t(ch));
+        file.push_back(0);
+    }
+    file.insert(file.end(), 2, uint8_t(0));
+    x86::Cpu cpu(1u << 20);
+    const uint32_t at = 0x2000;
+    for (const char *id : {"{286f484d-375e-4458-a272-b138e2f80a6a}", "{5102dacf-241b-11d3-aea7-006097b01411}",
+                           "{bf798030-483a-4da2-aa99-5d64ed369700}", "{25e609e4-b259-11cf-bfc7-444553540000}"}) {
+        x86::ComHost::writeGuid(cpu, at, id);
+        file.insert(file.end(), cpu.memory().data() + at, cpu.memory().data() + at + 16);
+    }
+    PeImage pe;
+    pe.imports = {{"DINPUT8.dll", {{"DirectInput8Create"}}},
+                  {"d3dx9_27.dll", {{"D3DXCreateTextureFromFileInMemory"}}},
+                  {"binkw32.dll", {{"_BinkOpen@8"}}},
+                  {"KERNEL32.dll", {{"GetVersion"}, {"NoSuchFunction"}}},
+                  {"MSVCRT.dll", {{"_setjmp3"}}},
+                  {"kernel32", {{"ExitProcess"}}}};
+    const x86::MediaScanner scanner;
+    const x86::MediaNeeds needs = scanner.scan(file, pe);
+
+    using Have = x86::MediaNeeds::Have;
+    std::map<std::string, x86::MediaNeeds::Library> libraries;
+    for (const x86::MediaNeeds::Library &l : needs.libraries)
+        libraries[l.dll] = l;
+    CHECK(libraries.size() == 4);
+    const x86::MediaNeeds::Library &input = libraries["dinput8.dll"];
+    CHECK(input.imported && input.have == Have::kYes && input.functions.size() == 1 &&
+          input.functions[0].have == Have::kYes);
+    CHECK(libraries.count("d3d9.dll") && !libraries["d3d9.dll"].imported && libraries["d3d9.dll"].have == Have::kNo);
+    const x86::MediaNeeds::Library &d3dx = libraries["d3dx9_27.dll"];
+    CHECK(d3dx.imported && d3dx.have == Have::kNo && d3dx.functions.size() == 1 && d3dx.functions[0].have == Have::kNo);
+    CHECK(libraries["binkw32.dll"].imported && libraries["binkw32.dll"].have == Have::kNo);
+    std::map<std::string, Have> ids;
+    for (const x86::MediaNeeds::Id &id : needs.ids)
+        ids[id.name] = id.have;
+    CHECK(ids.size() == 4 && ids.count("CLSID_DirectPlay8Peer") && ids["CLSID_DirectPlay8Peer"] == Have::kNo);
+    CHECK(ids.count("IDirectPlay8Peer") && ids["IDirectPlay8Peer"] == Have::kNo);
+    CHECK(ids.count("IDirectInput8A") && ids["IDirectInput8A"] == Have::kYes);
+    CHECK(ids.count("CLSID_DirectInput8") && ids["CLSID_DirectInput8"] == Have::kYes);
+
+    // Each DLL once, in the program's order, KERNEL32's two lists as one
+    // though one leaves out ".dll"; _setjmp3 is bound once a program
+    // imports it.
+    CHECK(needs.unbound.size() == 5);
+    if (needs.unbound.size() == 5) {
+        CHECK(needs.unbound[0].dll == "DINPUT8.dll" && needs.unbound[0].imports == 1 &&
+              needs.unbound[0].functions.empty());
+        CHECK(needs.unbound[1].functions == std::vector<std::string>{"D3DXCreateTextureFromFileInMemory"});
+        CHECK(needs.unbound[3].dll == "KERNEL32.dll" && needs.unbound[3].imports == 3 &&
+              needs.unbound[3].functions == std::vector<std::string>{"NoSuchFunction"});
+        CHECK(needs.unbound[4].dll == "MSVCRT.dll" && needs.unbound[4].functions.empty());
+    }
+
+    // A DLL holds its own name: it isn't one it loads, with or without
+    // ".dll", as the loader reads a name.
+    const std::string name = "BINKW32.DLL";
+    const std::vector<uint8_t> bink(name.begin(), name.end());
+    PeImage self;
+    CHECK(scanner.scan(bink, self).libraries.size() == 1);
+    self.exportName = "binkw32.dll";
+    CHECK(scanner.scan(bink, self).libraries.empty());
+    self.exportName = "BinkW32";
+    CHECK(scanner.scan(bink, self).libraries.empty());
+}
+
+// Each stand-in a host can ask for is in the scanner's process: an import
+// of each, which only that one gives, isn't unbound. A stand-in before a
+// loaded module's export, as the loader binds them, and a DLL named with no
+// extension the same as one with.
+void testScannerStandIns() {
+    PeImage pe;
+    pe.imports = {
+        {"KERNEL32", {{"SetFileAttributesA"}, {"TlsAlloc"}, {"GetSystemTimeAsFileTime"}}}, // drives, threads, XP
+        {"GDI32.dll", {{"Polyline"}}},                                                     // the era's GDI
+        {"D3D8.dll", {{"Direct3DCreate8"}}},
+        {"DINPUT8.dll", {{"DirectInput8Create"}}},
+        {"DSOUND.dll", {{"DirectSoundCreate8"}}},
+        {"WS2_32.dll", {{"WSAStartup"}}},
+        {"MSVCR70.dll", {{"malloc"}}},
+        {"MSVCR71.dll", {{"malloc"}}},
+        {"MSVCP60.dll", {{"??0?$basic_ios@DU?$char_traits@D@std@@@std@@IAE@XZ"}}}, // Reluva's own image's export
+        {"kernel32.dll", {{"NoSuchFunction"}}},
+    };
+    const x86::MediaNeeds needs = x86::MediaScanner().scan({}, pe);
+    CHECK(needs.unbound.size() == pe.imports.size() - 1);
+    for (const x86::MediaNeeds::Unbound &dll : needs.unbound) {
+        const bool kernel = dll.dll == "KERNEL32";
+        CHECK(dll.imports == (kernel ? 4u : 1u));
+        CHECK(dll.functions == (kernel ? std::vector<std::string>{"NoSuchFunction"} : std::vector<std::string>{}));
+    }
+    using Have = x86::MediaNeeds::Have;
+    std::map<std::string, x86::MediaNeeds::Library> libraries;
+    for (const x86::MediaNeeds::Library &l : needs.libraries)
+        libraries[l.dll] = l;
+    // MSVCP60 is a module loaded, not stood in for; LoadLibrary finds it.
+    CHECK(libraries.count("msvcp60.dll") && libraries["msvcp60.dll"].have == Have::kYes &&
+          libraries["msvcp60.dll"].functions.size() == 1 && libraries["msvcp60.dll"].functions[0].have == Have::kYes);
+    for (const char *dll : {"d3d8.dll", "dinput8.dll", "dsound.dll", "msvcr70.dll", "msvcr71.dll"})
+        CHECK(libraries.count(dll) && libraries[dll].have == Have::kYes && libraries[dll].functions.size() == 1 &&
+              libraries[dll].functions[0].have == Have::kYes);
+}
+
 const test::Suite kSuite("common.unit.media_libraries",
                          {{"missing methods", [](const std::filesystem::path &) { testMissingMethods(); }},
-                          {"scanner", [](const std::filesystem::path &) { testScanner(); }}});
+                          {"scanner", [](const std::filesystem::path &) { testScanner(); }},
+                          {"scanner, DirectX 9's time", [](const std::filesystem::path &) { testScannerDirectX9(); }},
+                          {"scanner, every stand-in", [](const std::filesystem::path &) { testScannerStandIns(); }}});
 
 } // namespace

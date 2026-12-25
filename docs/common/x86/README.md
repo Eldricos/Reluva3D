@@ -21,7 +21,7 @@ documentation. It's all in `src/emulation/x86/`.
 | [jit.md](jit.md) | Native code for the cache's blocks, on x86-64 |
 | [windows.md](windows.md) | A Windows process: loading, KERNEL32, files, the C runtimes (MSVCRT, MSVCR70 and 71), USER32 and GDI32, the registry, COM, input, threads |
 | [exceptions.md](exceptions.md) | Exceptions: C++'s, C's `__try`, `longjmp`, and the program's own faults |
-| [media-libraries.md](media-libraries.md) | The graphics, sound and input libraries given at once, and what a program needs of them |
+| [media-libraries.md](media-libraries.md) | The graphics, sound and input libraries given at once, and what a program needs of them and of every DLL it imports from |
 | [directx.md](directx.md) | DirectDraw, Direct3D 1 to 3, 7 and 8, and DirectInput, to version 8 |
 | [wing.md](wing.md) | WinG's bitmaps, blits, halftone palette and brushes, on GDI |
 | [dciman.md](dciman.md) | DCI: the screen's memory, on DirectDraw's primary surface |
@@ -68,6 +68,11 @@ are in `tests/common/` (`common.unit.x86`, `common.unit.jit`,
   table of functions that print each call made to them. It's for seeing
   how far a game's DLL gets and what it asks of the engine. A failure
   prints the addresses of the last instructions run.
+- `reluva-tool media-needs <folder> [-all] [-unbound]` lists, for each
+  program and DLL in a game's folder, the libraries it needs and which of
+  them Reluva has; with `-unbound`, every import the loader would leave
+  unbound with every stand-in of Reluva's shared code, before anything is
+  run ([media-libraries.md](media-libraries.md)).
 - **Confidence:** published unless marked.
 
 ## Used by

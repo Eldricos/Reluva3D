@@ -12,7 +12,11 @@
 
 namespace reluva::x86 {
 
-/** What a program needs of the graphics, sound and input libraries, and which of it Reluva has. */
+/**
+ * What a program needs of the graphics, sound and input libraries and of
+ * Visual C++'s runtimes, and which of it Reluva has; and of every DLL it
+ * imports from, what nothing stands in for.
+ */
 struct MediaNeeds {
     /** Whether something a program needs is there for it. */
     enum class Have {
@@ -30,7 +34,7 @@ struct MediaNeeds {
         std::string dll; // lower case
         std::string what;
         bool imported = false;
-        Have have = Have::kNo; // kYes: some of its functions are there
+        Have have = Have::kNo; // kYes: LoadLibrary would find it (something of it is provided, or it's loaded)
         std::vector<Function> functions;
     };
     std::vector<Library> libraries;
@@ -40,11 +44,19 @@ struct MediaNeeds {
         Have have = Have::kNo;
     };
     std::vector<Id> ids;
+    /** A DLL the program imports from, and its imports that the loader would leave unbound. */
+    struct Unbound {
+        std::string dll; // as the program first names it
+        size_t imports = 0;
+        std::vector<std::string> functions; // "#5" by ordinal
+    };
+    std::vector<Unbound> unbound; // every DLL imported from, in the program's order
 };
 
 /**
  * Finds programs' MediaNeeds, by a process of its own given every library
- * there is (docs/common/x86/media-libraries.md).
+ * and every stand-in of Reluva's shared code
+ * (docs/common/x86/media-libraries.md).
  */
 class MediaScanner {
 public:

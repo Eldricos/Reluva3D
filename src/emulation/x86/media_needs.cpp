@@ -4,14 +4,20 @@
 #include "emulation/x86/media_needs.h"
 
 #include "audio/mixer.h"
-#include "common/text.h"
 #include "emulation/x86/com.h"
+#include "emulation/x86/directx/dinput.h"
+#include "emulation/x86/directx/directx.h"
+#include "emulation/x86/directx/dsound.h"
 #include "emulation/x86/glide/voodoo.h"
 #include "emulation/x86/media_libraries.h"
+#include "emulation/x86/msvcp60.h"
+#include "emulation/x86/msvcrt.h"
+#include "emulation/x86/winsock.h"
 
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
+#include <iterator>
 #include <set>
 #include <string_view>
 #include <unordered_map>
@@ -21,44 +27,71 @@ namespace reluva::x86 {
 namespace {
 
 struct KnownLibrary {
-    const char *dll;
-    const char *what;
+    std::string dll;
+    std::string what;
 };
-const KnownLibrary kLibraries[] = {
-    {"ddraw.dll", "DirectDraw and Direct3D"},
-    {"d3drm.dll", "Direct3D Retained Mode"},
-    {"d3dim.dll", "Direct3D Immediate Mode"},
-    {"d3dim700.dll", "Direct3D 7 Immediate Mode"},
-    {"d3dxof.dll", "DirectX files"},
-    {"d3d8.dll", "Direct3D 8"},
-    {"dsound.dll", "DirectSound"},
-    {"dinput.dll", "DirectInput"},
-    {"dplay.dll", "DirectPlay"},
-    {"dplayx.dll", "DirectPlay"},
-    {"dsetup.dll", "DirectX set-up"},
-    {"dmusic.dll", "DirectMusic"},
-    {"quartz.dll", "DirectShow"},
-    {"opengl32.dll", "OpenGL"},
-    {"glu32.dll", "OpenGL's utilities"},
-    {"3dfxgl.dll", "3dfx's MiniGL"},
-    {"3dfxvgl.dll", "3dfx's OpenGL"},
-    {"glide.dll", "Glide 2"},
-    {"glide2x.dll", "Glide 2"},
-    {"glide3x.dll", "Glide 3"},
-    {"sst1init.dll", "3dfx's board set-up"},
-    {"wing32.dll", "WinG"},
-    {"dciman32.dll", "DCI"},
-    {"winmm.dll", "Windows multimedia"},
-    {"msacm32.dll", "the Audio Compression Manager"},
-    {"msvfw32.dll", "Video for Windows"},
-    {"avifil32.dll", "Video for Windows' files"},
-    {"avicap32.dll", "Video for Windows' capture"},
-    {"a3d.dll", "Aureal A3D"},
-    {"eax.dll", "Creative EAX"},
-    {"s3dtkw.dll", "S3's S3D Toolkit"},
-    {"ati3dcif.dll", "ATI 3D C Interface"},
-    {"sgl.dll", "PowerVR SGL"},
-};
+// The libraries worth naming, in the order they're listed.
+std::vector<KnownLibrary> knownLibraries() {
+    std::vector<KnownLibrary> all = {
+        {"ddraw.dll", "DirectDraw and Direct3D"},
+        {"d3drm.dll", "Direct3D Retained Mode"},
+        {"d3dim.dll", "Direct3D Immediate Mode"},
+        {"d3dim700.dll", "Direct3D 7 Immediate Mode"},
+        {"d3dxof.dll", "DirectX files"},
+        {"d3d8.dll", "Direct3D 8"},
+        {"d3d9.dll", "Direct3D 9"},
+    };
+    // D3DX for Direct3D 9 as a DLL of its own, numbered by the SDK it came with.
+    for (int number = 24; number <= 43; ++number)
+        all.push_back({"d3dx9_" + std::to_string(number) + ".dll", "Direct3D 9's utilities (D3DX)"});
+    const KnownLibrary more[] = {
+        {"dsound.dll", "DirectSound"},
+        {"dinput.dll", "DirectInput"},
+        {"dinput8.dll", "DirectInput 8"},
+        {"xinput1_1.dll", "XInput"},
+        {"xinput1_2.dll", "XInput"},
+        {"xinput1_3.dll", "XInput"},
+        {"xinput1_4.dll", "XInput"},
+        {"xinput9_1_0.dll", "XInput"},
+        {"dplay.dll", "DirectPlay"},
+        {"dplayx.dll", "DirectPlay"},
+        {"dpnet.dll", "DirectPlay 8"},
+        {"dpvoice.dll", "DirectPlay Voice"},
+        {"dsetup.dll", "DirectX set-up"},
+        {"dmusic.dll", "DirectMusic"},
+        {"quartz.dll", "DirectShow"},
+        {"opengl32.dll", "OpenGL"},
+        {"glu32.dll", "OpenGL's utilities"},
+        {"3dfxgl.dll", "3dfx's MiniGL"},
+        {"3dfxvgl.dll", "3dfx's OpenGL"},
+        {"glide.dll", "Glide 2"},
+        {"glide2x.dll", "Glide 2"},
+        {"glide3x.dll", "Glide 3"},
+        {"sst1init.dll", "3dfx's board set-up"},
+        {"wing32.dll", "WinG"},
+        {"dciman32.dll", "DCI"},
+        {"winmm.dll", "Windows multimedia"},
+        {"msacm32.dll", "the Audio Compression Manager"},
+        {"msvfw32.dll", "Video for Windows"},
+        {"avifil32.dll", "Video for Windows' files"},
+        {"avicap32.dll", "Video for Windows' capture"},
+        {"binkw32.dll", "RAD's Bink video"},
+        {"mss32.dll", "the Miles Sound System"},
+        {"a3d.dll", "Aureal A3D"},
+        {"eax.dll", "Creative EAX"},
+        {"s3dtkw.dll", "S3's S3D Toolkit"},
+        {"ati3dcif.dll", "ATI 3D C Interface"},
+        {"sgl.dll", "PowerVR SGL"},
+        // The runtimes Visual C++ programs came with.
+        {"msvcp60.dll", "Visual C++ 6's C++ library"},
+        {"msvcp70.dll", "Visual C++ .NET 2002's C++ library"},
+        {"msvcp71.dll", "Visual C++ .NET 2003's C++ library"},
+        {"msvcr70.dll", "Visual C++ .NET 2002's C runtime"},
+        {"msvcr71.dll", "Visual C++ .NET 2003's C runtime"},
+    };
+    all.insert(all.end(), std::begin(more), std::end(more));
+    return all;
+}
 
 struct KnownId {
     const char *name;
@@ -66,7 +99,9 @@ struct KnownId {
 };
 // As the Windows SDK's headers have them (ddraw.h, d3d.h, dsound.h,
 // dinput.h, dmusicc.h, dmusici.h, strmif.h, amstream.h), and the DirectX 5 SDK's
-// dplay.h.
+// dplay.h. Direct3D 9's, DirectX 8's classes and DirectPlay 8's (d3d9.h,
+// dsound.h, dinput.h, dplay8.h, dpaddr.h) as mingw-w64's headers have them,
+// checked against Wine's; DirectPlay Voice's as Wine's dvoice.h has them.
 const KnownId kIds[] = {
     {"IDirectDraw", "{6c14db80-a733-11ce-a521-0020af0be560}"},
     {"IDirectDraw2", "{b3a6f3e0-2b43-11cf-a2de-00aa00b93356}"},
@@ -108,9 +143,45 @@ const KnownId kIds[] = {
     {"IDirect3DViewport3", "{b0ab3b61-33d7-11d1-a981-00c04fd7b174}"},
     {"IDirect3DVertexBuffer", "{7a503555-4a83-11d1-a5db-00a0c90367f8}"},
     {"IDirect3DVertexBuffer7", "{f5049e7d-4861-11d2-a407-00a0c90629a8}"},
+    {"IDirect3D9", "{81bdcbca-64d4-426d-ae8d-ad0147f4275c}"},
+    {"IDirect3DDevice9", "{d0223b96-bf7a-43fd-92bd-a43b0d82b9eb}"},
+    {"IDirect3DResource9", "{05eec05d-8f7d-4362-b999-d1baf357c704}"},
+    {"IDirect3DBaseTexture9", "{580ca87e-1d3c-4d54-991d-b7d3e3c298ce}"},
+    {"IDirect3DTexture9", "{85c31227-3de5-4f00-9b3a-f11ac38c18b5}"},
+    {"IDirect3DCubeTexture9", "{fff32f81-d953-473a-9223-93d652aba93f}"},
+    {"IDirect3DVolumeTexture9", "{2518526c-e789-4111-a7b9-47ef328d13e6}"},
+    {"IDirect3DVertexBuffer9", "{b64bb1b5-fd70-4df6-bf91-19d0a12455e3}"},
+    {"IDirect3DIndexBuffer9", "{7c9dd65e-d3f7-4529-acee-785830acde35}"},
+    {"IDirect3DSurface9", "{0cfbaf3a-9ff6-429a-99b3-a2796af8b89b}"},
+    {"IDirect3DVolume9", "{24f416e6-1f67-4aa7-b88e-d33f6f3128a1}"},
+    {"IDirect3DSwapChain9", "{794950f2-adfc-458a-905e-10a10b0b503b}"},
+    {"IDirect3DVertexDeclaration9", "{dd13c59c-36fa-4098-a8fb-c7ed39dc8546}"},
+    {"IDirect3DVertexShader9", "{efc5557e-6265-4613-8a94-43857889eb36}"},
+    {"IDirect3DPixelShader9", "{6d3bdbdc-5b02-4415-b852-ce5e8bccb289}"},
+    {"IDirect3DStateBlock9", "{b07c4fe5-310d-4ba8-a23c-4f0f206f218b}"},
+    {"IDirect3DQuery9", "{d9771460-a695-4f26-bbd3-27b840b541cc}"},
     {"CLSID_DirectPlay", "{d1eb6d20-8923-11d0-9d97-00a0c90a43cb}"},
+    {"CLSID_DirectPlay8Client", "{743f1dc6-5aba-429f-8bdf-c54d03253dc2}"},
+    {"CLSID_DirectPlay8Server", "{da825e1b-6830-43d7-835d-0b5ad82956a2}"},
+    {"CLSID_DirectPlay8Peer", "{286f484d-375e-4458-a272-b138e2f80a6a}"},
+    {"CLSID_DirectPlay8Address", "{934a9523-a3ca-4bc5-ada0-d6d95d979421}"},
+    {"CLSID_DP8SP_TCPIP", "{ebfe7ba0-628d-11d2-ae0f-006097b01411}"},
+    {"CLSID_DP8SP_IPX", "{53934290-628d-11d2-ae0f-006097b01411}"},
+    {"CLSID_DP8SP_MODEM", "{6d4a3650-628d-11d2-ae0f-006097b01411}"},
+    {"CLSID_DP8SP_SERIAL", "{743b5d60-628d-11d2-ae0f-006097b01411}"},
+    {"IDirectPlay8Client", "{5102dacd-241b-11d3-aea7-006097b01411}"},
+    {"IDirectPlay8Server", "{5102dace-241b-11d3-aea7-006097b01411}"},
+    {"IDirectPlay8Peer", "{5102dacf-241b-11d3-aea7-006097b01411}"},
+    {"IDirectPlay8Address", "{83783300-4063-4c8a-9db3-82830a7feb31}"},
+    {"IDirectPlay8AddressIP", "{e5a0e990-2bad-430b-87da-a142cf75de58}"},
+    {"CLSID_DirectPlayVoiceClient", "{b9f3eb85-b781-4ac1-8d90-93a05ee37d7d}"},
+    {"CLSID_DirectPlayVoiceServer", "{d3f5b8e6-9b78-4a4c-94ea-ca2397b663d3}"},
+    {"IDirectPlayVoiceClient", "{1dfdc8ea-bcf7-41d6-b295-ab64b3b23306}"},
+    {"IDirectPlayVoiceServer", "{faa1c173-0468-43b6-8a2a-ea8a4f2076c9}"},
     {"CLSID_DirectSound", "{47d4d946-62e8-11cf-93bc-444553540000}"},
     {"CLSID_DirectSoundCapture", "{b0210780-89cd-11d0-af08-00a0c925cd16}"},
+    {"CLSID_DirectSound8", "{3901cc3f-84b5-4fa4-ba35-aa8172b8a09b}"},
+    {"CLSID_DirectSoundCapture8", "{e4bcac13-7f99-4908-9a8e-74e3bf24b6e1}"},
     {"IDirectSound", "{279afa83-4981-11ce-a521-0020af0be560}"},
     {"IDirectSoundBuffer", "{279afa85-4981-11ce-a521-0020af0be560}"},
     {"IDirectSound3DListener", "{279afa84-4981-11ce-a521-0020af0be560}"},
@@ -132,6 +203,7 @@ const KnownId kIds[] = {
     {"IDirectInputDevice7A", "{57d7c6bc-2356-11d3-8e9d-00c04f6844ae}"},
     {"IDirectInputDevice7W", "{57d7c6bd-2356-11d3-8e9d-00c04f6844ae}"},
     {"IDirectInputEffect", "{e7e1f7c0-88d2-11d0-9ad0-00a0c9a06e35}"},
+    {"CLSID_DirectInput8", "{25e609e4-b259-11cf-bfc7-444553540000}"},
     {"CLSID_DirectMusic", "{636b9f10-0c7d-11d1-95b2-0020afdc7421}"},
     {"CLSID_DirectMusicCollection", "{480ff4b0-28b2-11d1-bef7-00c04fbf8fef}"},
     {"CLSID_DirectMusicSynth", "{58c2b4d0-46e7-11d1-89ac-00a0c9054129}"},
@@ -206,18 +278,12 @@ bool named(std::string_view data, const std::string &dll) {
 } // namespace
 
 struct MediaScanner::State {
-    Cpu cpu{16u << 20, 2 * Cpu::kUsualNatives}; // more than any one PC would have
+    // Room for every stand-in at once, more than any one PC or host has.
+    Cpu cpu{16u << 20, 4 * Cpu::kUsualNatives};
     Win32Process process{cpu};
     audio::Mixer mixer{22050};
-    MediaLibraries media{process, [this] {
-                             MediaLibraries::Machine every;
-                             every.a3d = true;
-                             every.voodooOpenGl = true;
-                             every.voodoo = glide::voodoo2Board();
-                             every.directMusicMixer = &mixer;
-                             every.directShowMixer = &mixer;
-                             return every;
-                         }()};
+    std::unique_ptr<MediaLibraries> media;
+    std::unique_ptr<Winsock> winsock;
     std::set<std::string> stubs; // Glide's, "glide2x.dll!_grSplash@20"
     struct Id {
         std::string name;
@@ -229,7 +295,35 @@ struct MediaScanner::State {
     std::unordered_multimap<uint32_t, const Id *> byFirstWord;
 
     State() {
-        for (const glide::GlideDll *g : media.voodoo()->libraries()) {
+        // Every stand-in a host can ask for, in the order each asks to come
+        // (docs/common/x86/windows.md). No program is run here, so the
+        // drive's folder is never read: only its stand-ins are wanted.
+        process.addDrive({});
+        process.useHostThreads();
+        process.useEraGdi();
+        MediaLibraries::Machine every;
+        every.waveMixer = &mixer;
+        every.midiMixer = &mixer;
+        every.directMusicMixer = &mixer;
+        every.directShowMixer = &mixer;
+        every.a3d = true;
+        every.voodooOpenGl = true;
+        every.voodoo = glide::voodoo2Board();
+        media = std::make_unique<MediaLibraries>(process, every);
+        media->directX().provideDirect3D8();
+        media->directInput().provideVersion8();
+        media->directSound()->provideVersion8();
+        winsock = std::make_unique<Winsock>(process, nullptr); // no network
+        process.provideXpCalls();
+        addMsvcrt(process);
+        addMsvcr70(process);
+        addMsvcr71(process);
+        // Reluva's own image, which fits; were it not loaded, its functions
+        // would read as missing.
+        const Win32Process::Module *msvcp60 = nullptr;
+        loadMsvcp60(process, msvcp60);
+
+        for (const glide::GlideDll *g : media->voodoo()->libraries()) {
             for (const std::string &stub : g->stubs())
                 for (const auto &[name, address] : g->exports())
                     if (name == stub || name.rfind("_" + stub + "@", 0) == 0)
@@ -256,10 +350,13 @@ struct MediaScanner::State {
                 byFirstWord.emplace(firstWord(id.bytes), &id);
     }
 
-    MediaNeeds::Have have(const std::string &dll, const std::string &function) const {
-        if (!process.provides(dll, function))
+    bool unbound(const std::string &dll, const PeImage::Import &f) const {
+        return process.binding(dll, f.name, f.ordinal) == Win32Process::Binding::kNothing;
+    }
+    MediaNeeds::Have have(const std::string &dll, const PeImage::Import &f, const std::string &name) const {
+        if (unbound(dll, f))
             return MediaNeeds::Have::kNo;
-        return stubs.count(dll + "!" + function) ? MediaNeeds::Have::kStub : MediaNeeds::Have::kYes;
+        return stubs.count(dll + "!" + name) ? MediaNeeds::Have::kStub : MediaNeeds::Have::kYes;
     }
 };
 
@@ -273,22 +370,25 @@ MediaNeeds MediaScanner::scan(const std::vector<uint8_t> &file, const PeImage &p
     std::string lower(file.begin(), file.end());
     std::transform(lower.begin(), lower.end(), lower.begin(),
                    [](char ch) { return ch >= 'A' && ch <= 'Z' ? char(ch - 'A' + 'a') : ch; });
+    // A DLL holds its own name, which isn't one it loads.
+    const std::string self = pe.exportName.empty() ? std::string() : Win32Process::dllKey(pe.exportName);
+    static const std::vector<KnownLibrary> kLibraries = knownLibraries();
     for (const KnownLibrary &known : kLibraries) {
         MediaNeeds::Library library;
         library.dll = known.dll;
         library.what = known.what;
         for (const PeImage::ImportedDll &dll : pe.imports) {
-            if (text::toLower(dll.name) != library.dll)
+            if (Win32Process::dllKey(dll.name) != library.dll)
                 continue;
             library.imported = true;
             for (const PeImage::Import &f : dll.functions) {
                 const std::string name = f.name.empty() ? "#" + std::to_string(f.ordinal) : f.name;
-                library.functions.push_back({name, _s->have(library.dll, name)});
+                library.functions.push_back({name, _s->have(library.dll, f, name)});
             }
         }
-        if (!library.imported && !named(lower, library.dll))
+        if (!library.imported && (library.dll == self || !named(lower, library.dll)))
             continue;
-        if (_s->process.providesAny(library.dll))
+        if (_s->process.providesAny(library.dll) || _s->process.module(library.dll))
             library.have = MediaNeeds::Have::kYes;
         needs.libraries.push_back(std::move(library));
     }
@@ -303,6 +403,22 @@ MediaNeeds MediaScanner::scan(const std::vector<uint8_t> &file, const PeImage &p
     for (const State::Id &id : _s->ids)
         if (found.count(&id))
             needs.ids.push_back({id.name, id.have});
+    // Every DLL, the system's too, as the loader names it: what a host
+    // would have to add before the program could be loaded with nothing
+    // missing. Delay-loaded imports are bound by the program's own code,
+    // through LoadLibrary and GetProcAddress, so they aren't here.
+    for (const PeImage::ImportedDll &dll : pe.imports) {
+        const auto same = std::find_if(needs.unbound.begin(), needs.unbound.end(), [&](const MediaNeeds::Unbound &u) {
+            return Win32Process::dllKey(u.dll) == Win32Process::dllKey(dll.name);
+        });
+        MediaNeeds::Unbound &each = same != needs.unbound.end() ? *same : needs.unbound.emplace_back();
+        if (each.dll.empty())
+            each.dll = dll.name;
+        each.imports += dll.functions.size();
+        for (const PeImage::Import &f : dll.functions)
+            if (_s->unbound(dll.name, f))
+                each.functions.push_back(f.name.empty() ? "#" + std::to_string(f.ordinal) : f.name);
+    }
     return needs;
 }
 

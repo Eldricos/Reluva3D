@@ -8,6 +8,7 @@
 
 #include "common/ne.h"
 #include "common/pe.h"
+#include "common/text.h"
 #include "emulation/x86/cpu.h"
 #include "emulation/x86/disasm.h"
 #include "emulation/x86/media_needs.h"
@@ -21,6 +22,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <map>
 #include <set>
 #include <string>
 #include <vector>
@@ -261,15 +263,61 @@ const char *haveText(reluva::x86::MediaNeeds::Have have) {
     return have == Have::kYes ? "" : have == Have::kStub ? " (does nothing)" : " (missing)";
 }
 
+// The names of the files in a folder, in lower case.
+std::set<std::string> fileNames(const std::filesystem::path &folder) {
+    std::set<std::string> names;
+    std::error_code ec;
+    for (std::filesystem::directory_iterator file(folder, ec), end; !ec && file != end; file.increment(ec))
+        names.insert(reluva::text::toLower(file->path().filename().string()));
+    return names;
+}
+
+// What the loader would leave unbound, DLL by DLL, with every stand-in of
+// Reluva's shared code (a host's own may bind more); `beside` is the files
+// beside the program, the game's own DLLs among them. What the media table
+// lists already isn't named again.
+void printUnbound(const reluva::x86::MediaNeeds &needs, const std::set<std::string> &beside, bool all) {
+    size_t unbound = 0;
+    size_t imports = 0;
+    for (const auto &dll : needs.unbound) {
+        unbound += dll.functions.size();
+        imports += dll.imports;
+    }
+    std::printf("  unbound with the shared stand-ins: %zu of %zu imports\n", unbound, imports);
+    for (const auto &dll : needs.unbound) {
+        if (dll.functions.empty() && !all)
+            continue;
+        const std::string lower = reluva::x86::Win32Process::dllKey(dll.dll);
+        const bool listed = std::any_of(needs.libraries.begin(), needs.libraries.end(),
+                                        [&](const auto &library) { return library.dll == lower; });
+        std::printf("    %s: %zu of %zu%s%s\n", dll.dll.c_str(), dll.functions.size(), dll.imports,
+                    beside.count(lower) ? ", in the folder" : "",
+                    listed && !dll.functions.empty() ? ", listed above" : "");
+        if (!listed)
+            for (const std::string &f : dll.functions)
+                std::printf("      %s\n", f.c_str());
+    }
+}
+
 // Every program in a folder, and in those inside it, with the graphics,
 // sound and input libraries it needs and whether Reluva has them: what to
 // add for a game, before trying to run it.
 int cmdMediaNeeds(int argc, char **argv) {
-    if (argc < 3) {
-        std::fprintf(stderr, "usage: reluva-tool media-needs <game folder|file.exe|file.dll> [-all]\n");
+    bool all = false;
+    bool unbound = false;
+    bool usage = argc < 3;
+    for (int a = 3; a < argc; ++a) {
+        if (std::strcmp(argv[a], "-all") == 0)
+            all = true;
+        else if (std::strcmp(argv[a], "-unbound") == 0)
+            unbound = true;
+        else
+            usage = true;
+    }
+    if (usage) {
+        std::fprintf(stderr, "usage: reluva-tool media-needs <game folder|file.exe|file.dll> [-all] [-unbound]\n");
         return 2;
     }
-    const bool all = argc > 3 && std::strcmp(argv[3], "-all") == 0;
     std::error_code ec;
     std::vector<std::filesystem::path> files;
     if (std::filesystem::is_directory(argv[2], ec)) {
@@ -285,6 +333,7 @@ int cmdMediaNeeds(int argc, char **argv) {
     const reluva::x86::MediaScanner scanner;
     using Have = reluva::x86::MediaNeeds::Have;
     int programs = 0;
+    std::map<std::filesystem::path, std::set<std::string>> folders; // each program's, as fileNames() gives it
     for (const std::filesystem::path &path : files) {
         // Read whole only if it starts as a program does.
         std::ifstream in(path, std::ios::binary);
@@ -298,7 +347,7 @@ int cmdMediaNeeds(int argc, char **argv) {
             continue;
         ++programs;
         const reluva::x86::MediaNeeds needs = scanner.scan(d, pe);
-        if (needs.libraries.empty() && needs.ids.empty())
+        if (needs.libraries.empty() && needs.ids.empty() && !unbound)
             continue;
         std::printf("%s\n", path.string().c_str());
         for (const auto &library : needs.libraries) {
@@ -311,6 +360,14 @@ int cmdMediaNeeds(int argc, char **argv) {
         for (const auto &id : needs.ids)
             if (all || id.have != Have::kYes)
                 std::printf("  %s%s\n", id.name.c_str(), haveText(id.have));
+        if (unbound) {
+            // A bare file name is in the current folder.
+            const std::filesystem::path in = path.has_parent_path() ? path.parent_path() : ".";
+            auto [folder, added] = folders.try_emplace(in);
+            if (added)
+                folder->second = fileNames(in);
+            printUnbound(needs, folder->second, all);
+        }
     }
     std::printf("%d Windows programs looked at\n", programs);
     return 0;
@@ -414,9 +471,11 @@ const Commands kCommands(
          "a 16-bit program's or DLL's instructions, from an offset in one of its segments (from 1)", cmdNeDisasm},
         {"pe-disasm", "<file.dll|file.exe> <address> [count]",
          "a Windows executable's or DLL's instructions from an address (as loaded at its own base)", cmdPeDisasm},
-        {"media-needs", "<game folder|file.exe|file.dll> [-all]",
-         "the graphics, sound and input libraries each program in a folder needs, and what of them (their "
-         "functions, the COM interfaces it holds the IDs of) Reluva doesn't have; -all lists what it has too",
+        {"media-needs", "<game folder|file.exe|file.dll> [-all] [-unbound]",
+         "the graphics, sound and input libraries (and Visual C++'s runtimes) each program in a folder needs, "
+         "and what of them (their functions, the COM interfaces it holds the IDs of) Reluva doesn't have; -all "
+         "lists what it has too; -unbound adds, for each DLL it imports from, what the loader would leave "
+         "unbound with every stand-in of Reluva's shared code (a host's own may bind more)",
          cmdMediaNeeds},
         {"x86-run", "<file.dll> [-call Export [arg|table]...]",
          "load a 32-bit Windows DLL into the x86 interpreter, run its start-up and, if asked, one of its "
