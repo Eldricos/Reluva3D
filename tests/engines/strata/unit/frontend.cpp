@@ -220,6 +220,65 @@ void testFinale(const std::filesystem::path &tmp) {
     CHECK(r.game->playing());
 }
 
+// Leaves the tally once it takes a key, onto the next map.
+void throughTally(Run &r) {
+    r.frames(600);
+    r.key(EventType::kKeyDown);
+    r.key(EventType::kKeyUp);
+    r.frames(100);
+}
+
+// From one map to the next the player keeps their health, armour, weapons, ammunition, backpack and the weapon in
+// hand, but not their keys or powerups (gameplay.md).
+void testCarried(const std::filesystem::path &tmp) {
+    Run r(tmp, 60, false);
+    r.frames(100);
+    World &first = *r.game->world();
+    first.giveAll();
+    first.revealMap();
+    TickInput pick;
+    pick.weapon = 4;
+    first.tick(pick);
+    const Inventory had = first.inventory();
+    CHECK(had.weapon == 4 && had.backpack && had.armor == 200);
+    r.exitMap();
+    throughTally(r);
+    CHECK(r.game->playing());
+    const World &next = *r.game->world();
+    CHECK(next.level().info.title == "Reactor Depths");
+    const PlayerState &ps = next.playerState();
+    CHECK(next.player().health == had.health);
+    CHECK(ps.armor == 200 && ps.armorClass == 2);
+    CHECK(ps.weapons == had.weapons);
+    CHECK(ps.ammo == had.ammo && ps.maxAmmo == had.maxAmmo);
+    CHECK(ps.backpack);
+    CHECK(ps.weapon == 4);
+    CHECK(ps.keys == (std::array<bool, 3>{}));
+    CHECK(!ps.scanner);
+    CHECK(ps.kills == 0 && ps.secrets == 0);
+}
+
+// A secret exit goes to the map's secret next map; an ordinary exit of the same map to its next.
+void testSecretExit(const std::filesystem::path &tmp) {
+    for (const bool secret : {false, true}) {
+        Run r(tmp / (secret ? "secret" : "plain"), 60, false);
+        r.frames(100);
+        Level &level = r.game->world()->level();
+        level.info.secretNext = "map03";
+        int exits = 0;
+        for (Wall &w : level.walls)
+            if (w.special.action == Action::kExit && secret) {
+                w.special.action = Action::kSecretExit;
+                ++exits;
+            }
+        CHECK(exits == (secret ? 1 : 0));
+        r.exitMap();
+        throughTally(r);
+        CHECK(r.game->playing());
+        CHECK(r.game->world()->level().info.title == (secret ? "Command Spire" : "Reactor Depths"));
+    }
+}
+
 bool nearly(float a, float b) {
     return std::fabs(a - b) < 1e-4f;
 }
@@ -505,6 +564,8 @@ static const reluva::test::Suite
                {"disabled line", [](const std::filesystem::path &tmp) { testDisabledLine(tmp); }},
                {"launcher options", [](const std::filesystem::path &tmp) { testLauncherOptions(tmp); }},
                {"tally pace", [](const std::filesystem::path &tmp) { testTallyPace(tmp); }},
+               {"carried", [](const std::filesystem::path &tmp) { testCarried(tmp); }},
+               {"secret exit", [](const std::filesystem::path &tmp) { testSecretExit(tmp); }},
                {"finale", [](const std::filesystem::path &tmp) { testFinale(tmp); }},
                {"mouse view", [](const std::filesystem::path &tmp) { testMouseView(tmp); }},
                {"frame rate", [](const std::filesystem::path &tmp) { testFrameRate(tmp); }},
