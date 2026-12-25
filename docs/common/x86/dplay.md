@@ -25,8 +25,10 @@ it doesn't talk to Microsoft's DirectPlay.
   each call lists what has answered so far, and asks again each second);
   `Open` to create one or to join one listed, and `SecureOpen` as `Open`
   when no security is asked for (a secure session it can't make:
-  `DPERR_UNSUPPORTED`); `Close`; `GetSessionDesc`, and `SetSessionDesc`
-  by the host, which reaches everyone. A session with a password is
+  `DPERR_UNSUPPORTED`); `Close`, which first gives the guaranteed
+  messages sent by then up to two seconds to arrive; `GetSessionDesc`, and
+  `SetSessionDesc` by the host, which reaches everyone. A session with a
+  password is
   listed only with `DPENUMSESSIONS_PASSWORDREQUIRED`, and joined only
   with it.
 - **Players and groups:** `CreatePlayer`, `DestroyPlayer`, `CreateGroup`,
@@ -41,7 +43,11 @@ it doesn't talk to Microsoft's DirectPlay.
   `GetPlayerCaps` (`DPCAPS_ISHOST` for the host's players,
   `DPPLAYERCAPS_LOCAL` for this end's), `GetPlayerFlags` and
   `GetGroupFlags` (the flags it was made with, and `DPPLAYER_LOCAL`),
-  `GetGroupParent`.
+  `GetGroupParent`. A session made for so many players (`dwMaxPlayers`; 0
+  for no most) takes no more: `CreatePlayer` answers
+  `DPERR_CANTADDPLAYER`, and of two made at once at different ends, the
+  one the host hears of last is gone again
+  (`DPSYS_DESTROYPLAYERORGROUP`).
 - **Names and data:** `Get`/`SetPlayerName`, `Get`/`SetGroupName`,
   `Get`/`SetPlayerData`, `Get`/`SetGroupData`. Names, and the data
   everyone sees (`DPSET_REMOTE`), are their owner's to change
@@ -62,7 +68,11 @@ it doesn't talk to Microsoft's DirectPlay.
   not; `SendChatMessage`, always guaranteed; `Receive` (from or to a
   player, or peeking); `GetMessageCount`. A message, or a player's or
   group's data, is at most 1,300 bytes (`GetCaps`); a larger one is
-  refused with `DPERR_SENDTOOBIG`.
+  refused with `DPERR_SENDTOOBIG`. A guaranteed `Send`, and any other
+  call that tells the others of a change, waits while 1 MB of this end's
+  isn't acknowledged yet, as DirectPlay's waited for TCP to take it. An
+  end with no room for more messages to `Receive` waits only at 16 MB:
+  ends that all send much before they read would wait for each other.
 - **System messages:** a player or group made or gone
   (`DPSYS_CREATEPLAYERORGROUP`, with the group it was made in, and
   `DPSYS_DESTROYPLAYERORGROUP`); a player added to or taken from a group,
@@ -112,21 +122,55 @@ TCP/IP port; the others use any port.
 - **Finding sessions:** an enumeration request (the application's GUID,
   or none for any) goes to each address of `network.search`: the local
   networks' broadcast addresses, this machine and a host the player
-  named. A host of that application answers with its session (its
-  description and players).
+  named. A host of that application answers with its session: its
+  description and its players' names (the data that goes with them is
+  left empty), as many as go into 1,300 bytes, so the datagram isn't
+  broken up.
 - **Joining:** a join (the session's instance, its password and a number
   of the joiner's) goes to the host, again every half second until it's
   answered, for up to five seconds. The host refuses it (with the
-  HRESULT `Open` returns) or welcomes it with a link number (and its own:
-  1, unless it became the host by migration). Then it sends where each
-  other who joined is, the session's players, groups and memberships,
-  and a last message saying that's all; `Open` returns once it has come.
+  HRESULT `Open` returns) or welcomes it with a link number (and its
+  own: 1, unless it became the host by migration), and sends one small
+  event, again each half second for five seconds, or less often when it
+  waits for more than 256 to answer: 512 a second go to all of them. It
+  tells the joiner where it is itself: something to acknowledge that
+  means nothing to it. Till it has, its address may be made up: it has
+  no link, and nothing else is taken from it. Once it has, the host
+  tells the others of it, and it of the session: the description, where
+  each other who joined is, the players, groups and memberships, and a
+  last message saying that's all, 192 KB of it at once however much the
+  others change meanwhile; `Open` returns once that has come. It gives
+  up, with a goodbye, when nothing more of the session has come for 15
+  seconds, or after two minutes: the largest there is takes up to a
+  minute on a line that loses three datagrams in ten. What changes
+  meanwhile the joiner is told of as it happens, so it may hear of a
+  player twice. Link numbers go up to 65,535 and come round again, past
+  those in use.
 - **Links:** each joiner has one, to the host. Guaranteed messages, and
-  the session's changes, go over it numbered, each resent every quarter
-  second until acknowledged, and taken in order. Other messages go as
-  they are, and may be lost, as DirectPlay's were. A link with nothing to
-  send sends a keep-alive each second; one not heard from for 15 seconds
-  is lost.
+  the session's changes, go over it numbered, and are taken in order.
+  192 KB of them are on their way at once, and the rest wait till those
+  are acknowledged. An end acknowledges the last one taken, once an
+  update, whatever came. One that isn't acknowledged for a quarter of a
+  second goes again, as far as so many may: four for each acknowledged
+  since, and eight each time the first of those on their way is late. So
+  a line that loses many is sent all it needs, and a slow one isn't
+  filled with what it has already. When the first has been late three
+  times and still nothing is acknowledged, only the eight go, and twice
+  as long passes each time, up to two seconds. An end that has no room
+  for an event doesn't acknowledge it, and it comes again. Other
+  messages go as they are, and may be lost, as DirectPlay's were. A link
+  with nothing to send sends a keep-alive each second.
+- **When a link is lost:** when nothing is heard from the other end for
+  15 seconds; and when it's heard from but acknowledges nothing of what
+  waits for that, for 15 seconds, or 30 if it never has since the host
+  changed or it's the host, which may be waiting for another joiner to be
+  lost. One that goes on acknowledging stays, however slow it is and
+  however much waits, unless that holds others up: while this end's own
+  `Send`, or another's event, waits for room, a link that hasn't
+  acknowledged an event for 22.5 seconds since it was queued is lost (45
+  when it's the host). So a program that sends guaranteed messages as
+  fast as it can needs a line to each player that takes some 45 KB a
+  second, 512 bytes more counted for each message.
 - **Players:** an id is the link's number and a count
   (`link << 16 | n`), so each end makes its own without asking. A joiner
   sends its players' changes to the host, which passes them on to the
@@ -144,7 +188,102 @@ TCP/IP port; the others use any port.
   protocol's first form, in the same version: an end of the first form
   passes over the kinds it doesn't know and the fields after those it
   reads, so the two still play together, without what's new.
-- **Leaving:** `Close` says goodbye to the other end. When a joiner leaves
+- **Limits on what's taken,** so that strangers, on every link there is
+  and with addresses that are made up, can't use up an end's memory (tens
+  of MB at the limits below) or its time, nor keep others out for good:
+  - Names, passwords and a session's name are at most 256 letters, data
+    and messages at most 1,300 bytes, as an end sends them. What has a
+    longer one is passed over whole, and the rest goes on.
+  - **Links:** 256, and 64 with one IP. When there are no more, one who
+    joins waits for a place, which its `Open` does for 15 seconds.
+  - **Those welcomed who haven't answered yet:** 8,192, and none of them
+    takes a link's place. When there's no room for more, the older ones
+    are forgotten, about half. So however many join from addresses that
+    are made up, one who joins has a quarter of a second to answer: a
+    system's buffer lets some 16,000 a second through, at 60 updates.
+  - **Players and groups:** 2,048, players only up to the session's most;
+    and 4,096 memberships, of a player or group in a group. The host
+    tells the end whose player or group had no room that it's gone; a
+    membership without room is passed over.
+  - **Waiting to be acknowledged:** 1 MB of an end's own; and at the
+    host as much passed on for each of the others, 8 MB in all, but no
+    more than 192 KB of one's on any link, as what the rest send waits
+    behind it. A link that has left an event unacknowledged for 2
+    seconds is stuck: the others go on without waiting for it, till it
+    has caught up. An event counts for its bytes, 512 more and, in all,
+    40 for each link it goes over. What one who joins is told of the
+    session counts as passed on for it, 192 KB at most. Past that the
+    host takes no more events from the link.
+  - **Waiting for `Receive`:** 16 MB of guaranteed and system messages,
+    and 8 MB of the others.
+  - **Ahead of their turn:** 4 MB on all links. Past that, whoever has
+    the most gives up its last for another with less; it comes again, as
+    it isn't acknowledged.
+  - **Sessions found:** 256, 64 with one IP and one at an address, each
+    with 256 players at most; and only while searching. When there are no
+    more, one makes way for another: of those heard of only once, if
+    there are any, as a host answers each second, the one heard of
+    longest ago; and with 64 of one IP, one of those.
+  - **Answers to strangers:** 64 a second list the players, and any more
+    only the session; and 16 KB a second go to one IP, with the welcomes
+    and the first event after them, as a search or a join may name
+    another's address as its own.
+  - **Time:** an update goes on for some 15 ms, and leaves the rest for
+    the next.
+
+  For players and groups, memberships, events passed on and guaranteed
+  messages, more is kept for links with little of their own: 2, 4 (that
+  the link itself made, whoever's player it is), 12.5 KB (the largest
+  event there is, passed on to all) and 16 KB each. So whoever has taken
+  all the rest, another who joins can still play. An end that joined
+  takes as many players, groups and memberships as its host may have let
+  in, whoever's they are.
+- **What is lost** when a program doesn't read its messages, as while it
+  loads a level: of those not guaranteed, past 8 MB, all that wait from
+  whoever has the most, and from the next till a sixteenth of the 8 MB is
+  free, so a flood pushes out its own. Guaranteed ones, and word of
+  players and groups, aren't: past 16 MB they're not acknowledged, so they
+  come again, and their sender's `Send` waits. But a sender gives up an
+  end that acknowledges nothing for 15 seconds. So when a program has read
+  nothing for 7.5 seconds with no room left, what comes is acknowledged
+  and makes room as the others do, till it reads again: what waits from
+  whoever has the most is lost, and what they send after it, but not
+  what another does; and the program stays in its session. The same goes
+  for ends that all send before they read: more than the 16 MB that wait
+  to be read at one end and the 16 MB that wait to be acknowledged at the
+  other is lost, silently. What a program sends its own players past 16 MB
+  is lost at once.
+- **What a stranger can still do:**
+  - Join, if there's no password, and take the places of the players
+    still to come, as anyone may.
+  - Answer a search with the instance of another's session, so that those
+    who join it come to the stranger instead.
+  - Say what another's address would, if it can send from that address:
+    the protocol has no secret. So it can end that one's link with a
+    goodbye; have a host spend the 16 KB a second for that one's IP on
+    answers, so that nobody joins from there meanwhile; or acknowledge
+    what it can't see and have the host send there what one who joins is
+    sent: 192 KB at once, eight events at a time after that for 15
+    seconds, and more if it acknowledges more.
+  - Do so from many addresses. Joins that are acknowledged unseen, some
+    hundreds a second, take each place as it comes free, and with some 10
+    KB a second it can go on acknowledging and keep all the links it got
+    so: then nobody else joins. With 64 of them to one IP, each message it
+    sends to all goes there 64 times, as the 16 KB a second are only for
+    addresses that haven't answered. Preventing all this takes a number in
+    the welcome that a join's end has to say back, which an end of the
+    present form wouldn't.
+  - Join and acknowledge little or nothing: a program that sends more than
+    1 MB of guaranteed messages at once then waits in `Send` till that
+    link is lost, up to 22.5 seconds (45 if the stranger is the host). And
+    while strangers on nine links or more leave 8 MB unacknowledged,
+    another's guaranteed messages go on 12.5 KB at a time, or, with
+    thousands more who join and leave, not at all till those links are
+    lost; if new ones keep coming to do it, a sound link that's too slow
+    for what waits for it is lost after 22.5 seconds too.
+- **Leaving:** `Close` waits till all that was guaranteed and sent before it
+  is acknowledged, for up to two seconds, and says goodbye to the other
+  end. What isn't acknowledged by then is lost. When a joiner leaves
   or is lost, the host removes its players, tells the others, and tells
   them that link has gone. When the host does, those who joined have
   lost the session, unless it was made with `DPSESSION_MIGRATEHOST`.
@@ -159,8 +298,10 @@ TCP/IP port; the others use any port.
   old host is lost but still holds it on the same machine, the session
   goes on but can't be found). The others link to the new host's
   address, numbering afresh from 1 at both ends. If the one chosen has
-  gone too, the others lose their link to it in 15 seconds and choose
-  again. A change sent to the old host that hadn't reached the others
+  gone too, the others lose their link to it in 30 seconds and choose
+  again: an end new to them has twice as long to answer, as it may notice
+  up to 15 seconds later that the old host has gone. A change sent to the
+  old host that hadn't reached the others
   when it went is lost. A joiner keeps the password it joined with, for
   should it become the host.
 
@@ -177,7 +318,11 @@ or by a test's one thread.
   headers (`dplay.h`, `dplobby.h`): the class and interface identifiers,
   the methods' order and arguments, the structures (`DPSESSIONDESC2`,
   `DPNAME`, `DPCAPS`, `DPCHAT`, `DPCOMPOUNDADDRESSELEMENT`, the system
-  messages), the address data types, flags and error codes. Jedi
+  messages), the address data types, flags and error codes; that a
+  `dwMaxPlayers` of 0 is no most; and that the TCP/IP connection sent
+  guaranteed messages over TCP and the others over UDP. That the host
+  refuses a player past the most is from Microsoft's published
+  specification of its protocol (MC-DPL4CS). Jedi
   Knight's code confirms what it uses: `DPERR_BUFFERTOOSMALL` and
   `DPERR_NOMESSAGES`, the system messages' types and fields it reads,
   the address identifiers and the lobby's interface identifiers in its
@@ -205,6 +350,22 @@ or by a test's one thread.
     leaves, the first who joined hosts and the other plays on through
     it; a newcomer finds and joins the new host; that host leaves, and
     the two left play on.
+  - `directplay strangers`, and the cases after it to `directplay strange
+    host`: one end, with the test for all the others, sending datagrams
+    of its own making and moving the clock on. What no end sends passed
+    over, with what follows still taken; who joins, answering or not, or
+    among thousands who don't, and the whole of a large session reaching
+    them; the limits on players, groups and memberships, on messages
+    nobody reads, on what isn't acknowledged and on what's ahead of its
+    turn, each with what's left for others, and what is lost; a burst of
+    6 MB of guaranteed messages arriving whole; what's sent again, how
+    often, and when a link is lost; what `Close` waits for; an update's
+    time; searches; and the same from a host that's a stranger.
+  - `directplay poor lines`: four ends on a network that loses a fifth of
+    the datagrams (the same each run) and takes 100 ms over the others:
+    all join, 300 guaranteed messages at once arrive in order, 30 a second
+    from each and those sent just before a `Close` all arrive, and a
+    session of 1.3 MB reaches one who joins within 15 seconds.
   - `directplay lobby`: not lobbied, as Jedi Knight asks; no
     applications; an address made, read, made again from its elements
     and taken by `InitializeConnection`.
