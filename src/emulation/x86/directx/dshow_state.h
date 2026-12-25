@@ -275,6 +275,7 @@ struct DirectShow::State {
     Cpu &cpu;
     audio::Mixer &mixer;
     std::shared_ptr<SoundLines> lines;
+    bool mp3 = false;      // whether WAVE files and films' sound in MP3 are heard
     bool isEnding = false; // no more of the program is run
     std::vector<dshow::Graph *> graphs;
     DeviceMessages thread;

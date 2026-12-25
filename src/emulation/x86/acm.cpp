@@ -7,6 +7,7 @@
 #include "emulation/x86/acm.h"
 
 #include "audio/adpcm.h"
+#include "audio/mp3.h"
 #include "common/text.h"
 #include "emulation/x86/multimedia_device.h"
 #include "emulation/x86/win32.h"
@@ -15,6 +16,7 @@
 #include <cmath>
 #include <functional>
 #include <map>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -36,6 +38,7 @@ constexpr uint32_t kUnprepared = 514;
 constexpr uint32_t kPcm = 1;
 constexpr uint32_t kMsAdpcm = 2;
 constexpr uint32_t kImaAdpcm = 0x11;
+constexpr uint32_t kMp3 = 0x55;
 
 constexpr uint32_t kCodec = 1; // ACMDRIVERDETAILS_SUPPORTF_*
 constexpr uint32_t kConverter = 2;
@@ -62,28 +65,48 @@ constexpr Driver kDrivers[] = {
     {0xacd001, kPcm, "PCM Converter", "Reluva PCM Converter"},
     {0xacd002, kMsAdpcm, "MS-ADPCM", "Reluva Microsoft ADPCM Codec"},
     {0xacd003, kImaAdpcm, "IMA-ADPCM", "Reluva IMA ADPCM Codec"},
+    {0xacd004, kMp3, "MPEG Layer-3", "Reluva MPEG Layer-3 Codec"}, // on a machine with it alone
 };
 struct Tag {
     uint32_t tag;
     uint32_t formatSize; // WAVEFORMATEX and what the tag adds
     const char *name;
 };
-constexpr Tag kTags[] = {{kPcm, 16, "PCM"}, {kMsAdpcm, 50, "Microsoft ADPCM"}, {kImaAdpcm, 20, "IMA ADPCM"}};
+// MPEGLAYER3WAVEFORMAT is WAVEFORMATEX and 12 bytes more.
+constexpr Tag kTags[] = {
+    {kPcm, 16, "PCM"}, {kMsAdpcm, 50, "Microsoft ADPCM"}, {kImaAdpcm, 20, "IMA ADPCM"}, {kMp3, 30, "MPEG Layer-3"}};
 
-const Driver *driverOf(uint32_t idOrHandle) {
-    for (const Driver &d : kDrivers)
-        if (d.id == idOrHandle)
-            return &d;
-    return nullptr;
-}
-const Tag *tagOf(uint32_t tag) {
-    for (const Tag &t : kTags)
-        if (t.tag == tag)
-            return &t;
-    return nullptr;
-}
+// The drivers and tags a machine has: those before MP3's, or all of them.
+struct Codecs {
+    std::span<const Driver> drivers;
+    std::span<const Tag> tags;
+
+    explicit Codecs(bool mp3)
+        : drivers(kDrivers, std::size(kDrivers) - (mp3 ? 0 : 1)), tags(kTags, std::size(kTags) - (mp3 ? 0 : 1)) {}
+
+    const Driver *driverOf(uint32_t idOrHandle) const {
+        for (const Driver &d : drivers)
+            if (d.id == idOrHandle)
+                return &d;
+        return nullptr;
+    }
+    const Tag *tagOf(uint32_t tag) const {
+        for (const Tag &t : tags)
+            if (t.tag == tag)
+                return &t;
+        return nullptr;
+    }
+};
+
 bool hasTag(const Driver *driver, uint32_t tag) {
     return !driver || tag == kPcm || driver->tag == tag;
+}
+uint32_t formatSizeOf(uint32_t tag) {
+    return std::find_if(std::begin(kTags), std::end(kTags), [&](const Tag &t) { return t.tag == tag; })->formatSize;
+}
+
+uint32_t mpegFrameSamples(int rate) {
+    return uint32_t(audio::mpegFrameSamples(rate));
 }
 
 // A WAVEFORMATEX the program has or is given.
@@ -94,9 +117,24 @@ struct Format {
     uint32_t align = 0;
     int bits = 0;
     std::vector<audio::AdpcmPredictor> predictors;
+    // MP3's: the bytes a second, and MPEGLAYER3WAVEFORMAT's block and its frames.
+    uint32_t mp3BytesPerSecond = 0;
+    uint32_t mp3BlockSize = 0;
+    uint32_t mp3FramesPerBlock = 0;
 
     static Format pcm(int channels, int rate, int bits) {
         return {kPcm, channels, rate, uint32_t(channels * bits / 8), bits, {}};
+    }
+    // At a bitrate of Reluva's choosing, which rises with the rate. A frame
+    // is a block, of the size the documentation of nBlockSize gives
+    // (without the byte of padding some have).
+    static Format mp3(int channels, int rate) {
+        const uint32_t kbps = uint32_t(channels) * (rate >= 44100 ? 64 : rate >= 22050 ? 32 : rate >= 11025 ? 16 : 8);
+        Format f{kMp3, channels, rate, 1, 0, {}};
+        f.mp3BytesPerSecond = kbps * 125;
+        f.mp3BlockSize = mpegFrameSamples(rate) * f.mp3BytesPerSecond / uint32_t(rate);
+        f.mp3FramesPerBlock = 1;
+        return f;
     }
     // With the block sizes Microsoft's description of the codecs recommends.
     static Format adpcm(uint32_t tag, int channels, int rate) {
@@ -110,6 +148,8 @@ struct Format {
     static Format standard(uint32_t tag, uint32_t index) {
         if (tag == kPcm)
             return pcm(index & 1 ? 2 : 1, kRates[index / 4], index & 2 ? 16 : 8);
+        if (tag == kMp3)
+            return mp3(index & 1 ? 2 : 1, kRates[index / 2]);
         return adpcm(tag, index & 1 ? 2 : 1, kRates[index / 2]);
     }
     static uint32_t standards(uint32_t tag) { return uint32_t(std::size(kRates)) * (tag == kPcm ? 4 : 2); }
@@ -122,24 +162,45 @@ struct Format {
         rate = int(std::min(c.read32(at + 4), 0x7fffffffu));
         align = c.read16(at + 12);
         bits = c.read16(at + 14);
+        mp3BytesPerSecond = c.read32(at + 8);
+        // After cbSize: wID, fdwFlags, nBlockSize and nFramesPerBlock.
+        if (tag == kMp3 && c.valid(at, 28) && c.read16(at + 16) >= 12) {
+            mp3BlockSize = c.read16(at + 24);
+            mp3FramesPerBlock = c.read16(at + 26);
+        }
         if (tag == kMsAdpcm && c.valid(at, 22) && c.read16(at + 16) >= 32 && c.valid(at, 22 + 4 * c.read16(at + 20)))
             for (uint32_t i = 0; i < c.read16(at + 20); ++i)
                 predictors.emplace_back(int16_t(c.read16(at + 22 + 4 * i)), int16_t(c.read16(at + 24 + 4 * i)));
         return true;
     }
-    bool valid() const {
+    // MP3's bits a sample, ID, padding and block aren't asked about: the
+    // frames say what they are.
+    bool valid(const Codecs &codecs) const {
         if (channels < 1 || channels > 2 || rate < 1 || rate > 192000)
             return false;
         if (tag == kPcm)
             return (bits == 8 || bits == 16) && align == uint32_t(channels * bits / 8);
-        return tagOf(tag) && bits == 4 && blockFrames() > 1;
+        if (tag == kMp3)
+            return codecs.tagOf(tag) && audio::isMpegRate(rate) && mp3BytesPerSecond > 0;
+        return codecs.tagOf(tag) && bits == 4 && blockFrames() > 1;
     }
     uint32_t blockFrames() const {
         return uint32_t(tag == kPcm       ? 1
+                        : tag == kMp3     ? mpegFrameSamples(rate) * std::max(1u, mp3FramesPerBlock)
                         : tag == kMsAdpcm ? audio::msAdpcmBlockFrames(channels, align)
                                           : audio::imaBlockFrames(channels, align));
     }
-    uint32_t bytesPerSecond() const { return uint32_t(uint64_t(uint32_t(rate)) * align / blockFrames()); }
+    // An MP3 block's bytes: as the format says, or as many as its bitrate gives one.
+    uint32_t blockBytes() const {
+        if (tag != kMp3)
+            return align;
+        if (mp3BlockSize)
+            return mp3BlockSize;
+        return std::max(1u, uint32_t(uint64_t(blockFrames()) * mp3BytesPerSecond / uint32_t(rate)));
+    }
+    uint32_t bytesPerSecond() const {
+        return tag == kMp3 ? mp3BytesPerSecond : uint32_t(uint64_t(uint32_t(rate)) * align / blockFrames());
+    }
     // As much of it as `size` bytes hold.
     void write(Cpu &c, uint32_t at, uint32_t size) const {
         std::vector<uint8_t> b;
@@ -153,9 +214,16 @@ struct Format {
         put(bytesPerSecond(), 4);
         put(align, 2);
         put(uint32_t(bits), 2);
-        put(tagOf(tag)->formatSize - (tag == kPcm ? 16 : 18), 2);
-        if (tag != kPcm)
+        put(formatSizeOf(tag) - (tag == kPcm ? 16 : 18), 2);
+        if (tag == kMp3) {
+            put(1, 2); // MPEGLAYER3_ID_MPEG
+            put(0, 4); // MPEGLAYER3_FLAG_PADDING_ISO
+            put(mp3BlockSize, 2);
+            put(mp3FramesPerBlock, 2);
+            put(0, 2); // the encoder's delay, not known
+        } else if (tag != kPcm) {
             put(blockFrames(), 2);
+        }
         if (tag == kMsAdpcm) {
             put(uint32_t(audio::msAdpcmPredictors().size()), 2);
             for (const auto &[first, second] : audio::msAdpcmPredictors()) {
@@ -166,24 +234,28 @@ struct Format {
         std::copy_n(b.begin(), std::min<size_t>(size, b.size()), c.memory().data() + at);
     }
     std::string name() const {
+        if (tag == kMp3)
+            return text::format("%u kBit/s, %d.%03d kHz, %s", mp3BytesPerSecond / 125, rate / 1000, rate % 1000,
+                                channels == 1 ? "Mono" : "Stereo");
         return text::format("%d.%03d kHz, %d Bit, %s", rate / 1000, rate % 1000, bits,
                             channels == 1 ? "Mono" : "Stereo");
     }
 };
 
 // Which driver converts one format into another; null if none does.
-const Driver *converting(const Driver *driver, const Format &from, const Format &to) {
-    if (!from.valid() || !to.valid())
+const Driver *converting(const Codecs &codecs, const Driver *driver, const Format &from, const Format &to) {
+    if (!from.valid(codecs) || !to.valid(codecs))
         return nullptr;
     const uint32_t other = from.tag == kPcm ? to.tag : from.tag;
-    if ((from.tag != kPcm && to.tag != kPcm) || (driver && driver->tag != other))
+    // MP3's only decodes.
+    if ((from.tag != kPcm && to.tag != kPcm) || (driver && driver->tag != other) || to.tag == kMp3)
         return nullptr;
     // The codecs don't resample.
     if (other != kPcm && (from.rate != to.rate || from.channels != to.channels))
         return nullptr;
-    const auto *found =
-        std::find_if(std::begin(kDrivers), std::end(kDrivers), [&](const Driver &d) { return d.tag == other; });
-    return found;
+    const auto found =
+        std::find_if(codecs.drivers.begin(), codecs.drivers.end(), [&](const Driver &d) { return d.tag == other; });
+    return found == codecs.drivers.end() ? nullptr : &*found;
 }
 
 std::vector<int16_t> samplesOf(const uint8_t *data, size_t count, int bits) {
@@ -198,6 +270,8 @@ struct Stream : KernelObject {
     Format to;
     DeviceCallback callback;
     double phase = 0; // where the next frame comes from in the source, when resampling
+    audio::Mp3Stream mp3;
+    std::vector<uint8_t> decoded; // of MP3, in `to`, that the destination had no room for yet
 
     // Converts what fits; how much was read, and written.
     std::pair<uint32_t, uint32_t> convert(const uint8_t *source, uint32_t length, uint8_t *out, uint32_t room,
@@ -209,7 +283,55 @@ struct Stream : KernelObject {
         return resample(source, length, out, room);
     }
 
+    // The source is taken 256 bytes at a time until what it decodes to
+    // fills the destination. What isn't a whole frame yet stays in the
+    // stream, and counts as used; at the end, what's left of it is decoded.
+    std::pair<uint32_t, uint32_t> decodeMp3(const uint8_t *source, uint32_t length, uint8_t *out, uint32_t room,
+                                            bool end) {
+        constexpr uint32_t kPiece = 256;
+        const size_t fits = room / to.align * to.align;
+        uint32_t used = 0;
+        std::vector<int16_t> samples;
+        while (decoded.size() < fits && used < length) {
+            const uint32_t piece = std::min(kPiece, length - used);
+            mp3.feed({source + used, piece}, samples);
+            used += piece;
+        }
+        if (end && used == length)
+            mp3.finish(samples);
+        keep(samples);
+        const size_t made = std::min(fits, decoded.size());
+        std::copy_n(decoded.begin(), made, out);
+        decoded.erase(decoded.begin(), decoded.begin() + ptrdiff_t(made));
+        return {used, uint32_t(made)};
+    }
+    void restart() {
+        phase = 0;
+        mp3.reset();
+        decoded.clear();
+    }
+
 private:
+    // Decoded MP3, in the destination's channels.
+    void keep(const std::vector<int16_t> &samples) {
+        const size_t in = size_t(std::max(1, mp3.channels()));
+        const size_t width = size_t(to.bits / 8);
+        for (size_t frame = 0; frame < samples.size() / in; ++frame) {
+            const int16_t *at = &samples[frame * in];
+            const size_t index = decoded.size() / width;
+            decoded.resize(decoded.size() + width * size_t(to.channels));
+            if (to.channels == int(in)) {
+                for (size_t c = 0; c < in; ++c)
+                    writeSample(decoded.data(), index + c, at[c]);
+            } else if (to.channels == 2) {
+                writeSample(decoded.data(), index, at[0]);
+                writeSample(decoded.data(), index + 1, at[0]);
+            } else {
+                writeSample(decoded.data(), index, (at[0] + at[1]) / 2);
+            }
+        }
+    }
+
     void writeSample(uint8_t *out, size_t index, int value) const {
         if (to.bits == 8) {
             out[index] = uint8_t((value >> 8) + 128);
@@ -287,10 +409,11 @@ private:
 
 struct AudioCompression::State {
     Win32Process &process;
+    Codecs codecs;
     DeviceMessages messages;
     std::map<uint32_t, std::shared_ptr<Stream>> streams;
 
-    explicit State(Win32Process &p) : process(p), messages(p, "ACM callbacks") {}
+    State(Win32Process &p, bool mp3) : process(p), codecs(mp3), messages(p, "ACM callbacks") {}
 
     std::shared_ptr<Stream> stream(uint32_t handle) const {
         const auto found = streams.find(handle);
@@ -306,9 +429,9 @@ struct AudioCompression::State {
 
     // --- drivers ---
 
-    static uint32_t driverDetails(Cpu &c) {
+    uint32_t driverDetails(Cpu &c) const {
         constexpr uint32_t kSize = 920;
-        const Driver *d = driverOf(c.arg(0));
+        const Driver *d = codecs.driverOf(c.arg(0));
         if (!d)
             return kInvalidHandle;
         const uint32_t at = c.arg(1);
@@ -336,17 +459,17 @@ struct AudioCompression::State {
         return kOk;
     }
 
-    static uint32_t metrics(Cpu &c) {
+    uint32_t metrics(Cpu &c) const {
         const uint32_t out = c.arg(2);
         if (!out || !c.valid(out, 4))
             return kInvalidParameter;
         uint32_t answer = 0;
         switch (c.arg(1)) {
         case 1: // drivers
-            answer = uint32_t(std::size(kDrivers));
+            answer = uint32_t(codecs.drivers.size());
             break;
         case 2: // codecs
-            answer = 2;
+            answer = uint32_t(codecs.drivers.size()) - 1;
             break;
         case 3: // converters
             answer = 1;
@@ -366,7 +489,7 @@ struct AudioCompression::State {
             break;
         case 100:   // what a driver supports
         case 101: { // and its place
-            const Driver *d = driverOf(c.arg(0));
+            const Driver *d = codecs.driverOf(c.arg(0));
             if (!d)
                 return kInvalidHandle;
             answer = c.arg(1) == 101 ? uint32_t(d - kDrivers) + 1 : d->tag == kPcm ? kConverter : kCodec;
@@ -384,8 +507,8 @@ struct AudioCompression::State {
     static uint32_t supports(const Driver *d, uint32_t tag) {
         return tag == kPcm && (!d || d->tag == kPcm) ? kConverter : kCodec;
     }
-    static const Driver &forTag(const Driver *d, uint32_t tag) {
-        return d ? *d : *std::find_if(std::begin(kDrivers), std::end(kDrivers), [&](const Driver &e) {
+    const Driver &forTag(const Driver *d, uint32_t tag) const {
+        return d ? *d : *std::find_if(codecs.drivers.begin(), codecs.drivers.end(), [&](const Driver &e) {
             return e.tag == tag;
         });
     }
@@ -399,17 +522,17 @@ struct AudioCompression::State {
         c.write32(at + 20, Format::standards(t.tag));
         c.writeString(at + 24, t.name, 48);
     }
-    static std::vector<const Tag *> tagsOf(const Driver *d) {
+    std::vector<const Tag *> tagsOf(const Driver *d) const {
         std::vector<const Tag *> out;
-        for (const Tag &t : kTags)
+        for (const Tag &t : codecs.tags)
             if (hasTag(d, t.tag))
                 out.push_back(&t);
         return out;
     }
     static constexpr uint32_t kTagSize = 72;
 
-    static uint32_t tagDetails(Cpu &c) {
-        const Driver *d = driverOf(c.arg(0));
+    uint32_t tagDetails(Cpu &c) const {
+        const Driver *d = codecs.driverOf(c.arg(0));
         const uint32_t at = c.arg(1);
         if (c.arg(0) && !d)
             return kInvalidHandle;
@@ -444,8 +567,8 @@ struct AudioCompression::State {
         return kOk;
     }
 
-    static uint32_t enumerateTags(Cpu &c) {
-        const Driver *d = driverOf(c.arg(0));
+    uint32_t enumerateTags(Cpu &c) const {
+        const Driver *d = codecs.driverOf(c.arg(0));
         const uint32_t at = c.arg(1);
         if (c.arg(0) && !d)
             return kInvalidHandle;
@@ -475,8 +598,8 @@ struct AudioCompression::State {
                c.read32(at + 16) && c.valid(c.read32(at + 16), c.read32(at + 20));
     }
 
-    static uint32_t formatDetails(Cpu &c) {
-        const Driver *d = driverOf(c.arg(0));
+    uint32_t formatDetails(Cpu &c) const {
+        const Driver *d = codecs.driverOf(c.arg(0));
         const uint32_t at = c.arg(1);
         if (c.arg(0) && !d)
             return kInvalidHandle;
@@ -490,9 +613,9 @@ struct AudioCompression::State {
         case 0: {
             const uint32_t tag = c.read32(at + 8);
             index = c.read32(at + 4);
-            if (!tagOf(tag) || !hasTag(d, tag))
+            if (!codecs.tagOf(tag) || !hasTag(d, tag))
                 return kNotPossible;
-            if (index >= Format::standards(tag) || room < tagOf(tag)->formatSize)
+            if (index >= Format::standards(tag) || room < codecs.tagOf(tag)->formatSize)
                 return kInvalidParameter;
             f = Format::standard(tag, index);
             f.write(c, to, room);
@@ -500,7 +623,7 @@ struct AudioCompression::State {
         }
         case 1:
             f.read(c, to);
-            if (!f.valid() || !hasTag(d, f.tag))
+            if (!f.valid(codecs) || !hasTag(d, f.tag))
                 return kNotPossible;
             break;
         default:
@@ -517,7 +640,7 @@ struct AudioCompression::State {
         constexpr uint32_t kSameBits = 0x80000;
         constexpr uint32_t kConvertible = 0x100000;
         constexpr uint32_t kSuggested = 0x200000;
-        const Driver *d = driverOf(c.arg(0));
+        const Driver *d = codecs.driverOf(c.arg(0));
         const uint32_t at = c.arg(1);
         const uint32_t function = c.arg(2);
         const uint32_t instance = c.arg(3);
@@ -536,7 +659,7 @@ struct AudioCompression::State {
                 if (room < t->formatSize || ((flags & kSameTag) && f.tag != like.tag) ||
                     ((flags & kSameChannels) && f.channels != like.channels) ||
                     ((flags & kSameRate) && f.rate != like.rate) || ((flags & kSameBits) && f.bits != like.bits) ||
-                    ((flags & (kConvertible | kSuggested)) && !converting(d, like, f)))
+                    ((flags & (kConvertible | kSuggested)) && !converting(codecs, d, like, f)))
                     continue;
                 // Suggested are those that keep the wave as it is, or best.
                 if ((flags & kSuggested) && (f.channels != like.channels || f.rate != like.rate || f.bits == 8))
@@ -551,8 +674,8 @@ struct AudioCompression::State {
 
     // What a format is best converted to: PCM of 16 bits for a compressed
     // one, itself for PCM, but for what the program asks of it.
-    static uint32_t suggest(Cpu &c) {
-        const Driver *d = driverOf(c.arg(0));
+    uint32_t suggest(Cpu &c) const {
+        const Driver *d = codecs.driverOf(c.arg(0));
         const uint32_t out = c.arg(2);
         const uint32_t room = c.arg(3);
         const uint32_t flags = c.arg(4);
@@ -562,7 +685,7 @@ struct AudioCompression::State {
         Format asked;
         if (!from.read(c, c.arg(1)) || room < 16 || !c.valid(out, room) || !asked.read(c, out))
             return kInvalidParameter;
-        if (!from.valid())
+        if (!from.valid(codecs))
             return kNotPossible;
         const int channels = flags & 0x20000 ? asked.channels : from.channels;
         const int rate = flags & 0x40000 ? asked.rate : from.rate;
@@ -572,12 +695,13 @@ struct AudioCompression::State {
         else if (d && from.tag == kPcm)
             tag = d->tag;
         const int bits = flags & 0x80000 ? asked.bits : tag != kPcm ? 4 : from.tag == kPcm ? from.bits : 16;
-        if (!tagOf(tag) || channels < 1 || channels > 2 || rate < 1)
+        // Nothing is made MP3.
+        if (!codecs.tagOf(tag) || tag == kMp3 || channels < 1 || channels > 2 || rate < 1)
             return kNotPossible;
         Format to = tag == kPcm ? Format::pcm(channels, rate, bits) : Format::adpcm(tag, channels, rate);
-        if (to.bits != bits || !converting(d, from, to))
+        if (to.bits != bits || !converting(codecs, d, from, to))
             return kNotPossible;
-        if (room < tagOf(tag)->formatSize)
+        if (room < codecs.tagOf(tag)->formatSize)
             return kInvalidParameter;
         to.write(c, out, room);
         return kOk;
@@ -591,13 +715,13 @@ struct AudioCompression::State {
         constexpr uint32_t kAsync = 2;
         const uint32_t out = c.arg(0);
         const uint32_t flags = c.arg(7);
-        const Driver *d = driverOf(c.arg(1));
+        const Driver *d = codecs.driverOf(c.arg(1));
         if (c.arg(1) && !d)
             return kInvalidHandle;
         auto s = std::make_shared<Stream>();
         if (!s->from.read(c, c.arg(2)) || !s->to.read(c, c.arg(3)))
             return kInvalidParameter;
-        if (c.arg(4) || !converting(d, s->from, s->to))
+        if (c.arg(4) || !converting(codecs, d, s->from, s->to))
             return kNotPossible;
         if (flags & kQuery)
             return kOk;
@@ -631,7 +755,13 @@ struct AudioCompression::State {
         const auto toRate = uint64_t(s->to.rate);
         const auto up = [](uint64_t a, uint64_t b) { return (a + b - 1) / b; };
         uint64_t answer = 0;
-        if (query == 0) {
+        if (s->from.tag == kMp3) {
+            // A frame of what was kept before may end in this source: one
+            // more than it holds whole.
+            const uint64_t block = s->from.blockBytes();
+            answer = query == 0 ? (up(bytes, block) + 1) * fromFrames * s->to.align
+                                : bytes / s->to.align / fromFrames * block;
+        } else if (query == 0) {
             const uint64_t frames = up(up(bytes, s->from.align) * fromFrames * toRate, fromRate);
             answer = up(frames, toFrames) * s->to.align;
         } else {
@@ -680,10 +810,12 @@ struct AudioCompression::State {
         if (!c.valid(source, length) || !c.valid(out, room))
             return kInvalidParameter;
         if (flags & kStart)
-            s->phase = 0;
+            s->restart();
         uint8_t *memory = c.memory().data();
         const auto [used, made] =
-            s->convert(memory + source, length, memory + out, room, (flags & kBlockAlign) && !(flags & kEnd));
+            s->from.tag == kMp3
+                ? s->decodeMp3(memory + source, length, memory + out, room, flags & kEnd)
+                : s->convert(memory + source, length, memory + out, room, (flags & kBlockAlign) && !(flags & kEnd));
         c.write32(at + 20, used);
         c.write32(at + 36, made);
         c.write32(at + 4, c.read32(at + 4) | kDone);
@@ -711,13 +843,13 @@ void AudioCompression::State::provide() {
         process.provideStdcall(kDll, name, arguments, std::move(function));
     };
     add("acmGetVersion", 0, [](Cpu &) { return 0x04000000u; });
-    add("acmMetrics", 3, [](Cpu &c) { return metrics(c); });
-    add("acmDriverEnum", 3, [](Cpu &c) {
+    add("acmMetrics", 3, [this](Cpu &c) { return metrics(c); });
+    add("acmDriverEnum", 3, [this](Cpu &c) {
         const uint32_t function = c.arg(0);
         const uint32_t instance = c.arg(1);
         if (!function)
             return kInvalidParameter;
-        for (const Driver &d : kDrivers)
+        for (const Driver &d : codecs.drivers)
             if (!callBack(c, function, {d.id, instance, d.tag == kPcm ? kConverter : kCodec}))
                 break;
         return kOk;
@@ -725,7 +857,7 @@ void AudioCompression::State::provide() {
     // A driver's ID serves as its handle.
     add("acmDriverID", 3, [this](Cpu &c) {
         const auto s = stream(c.arg(0));
-        const Driver *d = s ? converting(nullptr, s->from, s->to) : driverOf(c.arg(0));
+        const Driver *d = s ? converting(codecs, nullptr, s->from, s->to) : codecs.driverOf(c.arg(0));
         if (!d)
             return kInvalidHandle;
         if (!c.arg(1) || !c.valid(c.arg(1), 4))
@@ -733,27 +865,27 @@ void AudioCompression::State::provide() {
         c.write32(c.arg(1), d->id);
         return kOk;
     });
-    add("acmDriverOpen", 3, [](Cpu &c) {
-        if (!driverOf(c.arg(1)))
+    add("acmDriverOpen", 3, [this](Cpu &c) {
+        if (!codecs.driverOf(c.arg(1)))
             return kInvalidHandle;
         if (!c.arg(0) || !c.valid(c.arg(0), 4))
             return kInvalidParameter;
         c.write32(c.arg(0), c.arg(1));
         return kOk;
     });
-    add("acmDriverClose", 2, [](Cpu &c) { return driverOf(c.arg(0)) ? kOk : kInvalidHandle; });
-    add("acmDriverDetailsA", 3, [](Cpu &c) { return driverDetails(c); });
+    add("acmDriverClose", 2, [this](Cpu &c) { return codecs.driverOf(c.arg(0)) ? kOk : kInvalidHandle; });
+    add("acmDriverDetailsA", 3, [this](Cpu &c) { return driverDetails(c); });
     // Drivers of the program's own, another order of them, and messages to them.
     for (const auto &[name, arguments] :
          {std::pair("acmDriverAddA", 5), std::pair("acmDriverRemove", 2), std::pair("acmDriverPriority", 3),
           std::pair("acmDriverMessage", 4), std::pair("acmStreamMessage", 4), std::pair("acmFormatChooseA", 1)})
         add(name, arguments, [](Cpu &) { return kNotSupported; });
 
-    add("acmFormatTagDetailsA", 3, [](Cpu &c) { return tagDetails(c); });
-    add("acmFormatTagEnumA", 5, [](Cpu &c) { return enumerateTags(c); });
-    add("acmFormatDetailsA", 3, [](Cpu &c) { return formatDetails(c); });
+    add("acmFormatTagDetailsA", 3, [this](Cpu &c) { return tagDetails(c); });
+    add("acmFormatTagEnumA", 5, [this](Cpu &c) { return enumerateTags(c); });
+    add("acmFormatDetailsA", 3, [this](Cpu &c) { return formatDetails(c); });
     add("acmFormatEnumA", 5, [this](Cpu &c) { return enumerateFormats(c); });
-    add("acmFormatSuggest", 5, [](Cpu &c) { return suggest(c); });
+    add("acmFormatSuggest", 5, [this](Cpu &c) { return suggest(c); });
     // No filters: none is found, and there's nothing to go through.
     for (const auto &[name, arguments] :
          {std::pair("acmFilterTagDetailsA", 3), std::pair("acmFilterDetailsA", 3), std::pair("acmFilterChooseA", 1)})
@@ -771,7 +903,7 @@ void AudioCompression::State::provide() {
     add("acmStreamReset", 2, [this](Cpu &c) { return stream(c.arg(0)) ? kOk : kInvalidHandle; });
 }
 
-AudioCompression::AudioCompression(Win32Process &process) : _s(std::make_unique<State>(process)) {
+AudioCompression::AudioCompression(Win32Process &process, bool mp3) : _s(std::make_unique<State>(process, mp3)) {
     _s->provide();
 }
 

@@ -16,7 +16,10 @@ or plays its sound through DirectSound. `src/emulation/x86/avi_file.{h,cpp}`
   `AVIFileGetStream`, `AVIFileReadData`, and `AVIMakeFileFromStreams` for
   streams of these.
 - **Streams:** their information, format, header data and samples, key
-  frames found, and samples turned into times and back.
+  frames found, and samples turned into times and back. A sound stream's
+  samples are given as stored: a program decodes ADPCM or MP3 through the
+  [Audio Compression Manager](acm.md) itself, MP3 on a machine with the
+  decoder.
 - **Frames decoded** (`AVIStreamGetFrame`), by the
   [frame decoder](../video/frame-decoder.md), any one asked for: in the
   film's usual format, the best for the screen, or one given, stretched if

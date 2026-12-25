@@ -311,8 +311,9 @@ uint32_t DirectShow::State::give(uint32_t out, const std::shared_ptr<ComObject> 
     return kSOk;
 }
 
-DirectShow::DirectShow(Win32Process &process, audio::Mixer &mixer, std::shared_ptr<SoundLines> lines)
+DirectShow::DirectShow(Win32Process &process, audio::Mixer &mixer, std::shared_ptr<SoundLines> lines, bool mp3)
     : _s(std::make_shared<State>(process, mixer, orOwnLines(std::move(lines)))) {
+    _s->mp3 = mp3;
     const std::weak_ptr<State> weak = _s;
     _s->lines->onChange([weak](SoundLines::Line, bool) {
         if (const auto s = weak.lock())

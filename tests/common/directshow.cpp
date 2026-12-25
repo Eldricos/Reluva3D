@@ -8,12 +8,14 @@
 //   reluva-tests common.unit.directshow
 
 #include "audio/mixer.h"
+#include "audio/mp3.h"
 #include "audio/wav.h"
 #include "common/stream.h"
 #include "common/text.h"
 #include "emulation/x86/com_values.h"
 #include "emulation/x86/media_libraries.h"
 #include "tests/common/com_program.h"
+#include "tests/common/mp3_wave.h"
 #include "tests/common/three_colour_movie.h"
 #include "tests/support/test.h"
 
@@ -63,11 +65,7 @@ std::string numbered(const char *digits) {
 struct Program : test::ComProgram {
     std::filesystem::path folder;
     audio::Mixer mixer{kRate};
-    x86::MediaLibraries media{(process.useHostThreads(), process), [this] {
-                                  x86::MediaLibraries::Machine machine;
-                                  machine.directShowMixer = &mixer;
-                                  return machine;
-                              }()};
+    x86::MediaLibraries media;
     uint32_t clock = 1000;
     int left = 0; // the last millisecond's loudest, on each side
     int right = 0;
@@ -86,9 +84,18 @@ struct Program : test::ComProgram {
     uint32_t video = 0;
     uint32_t sound = 0;
 
-    explicit Program(std::filesystem::path files) : folder(std::move(files)) {
+    // With MP3's decoder, or without.
+    explicit Program(std::filesystem::path files, bool mp3 = false)
+        : folder(std::move(files)), media((process.useHostThreads(), process), [this, mp3] {
+              x86::MediaLibraries::Machine machine;
+              machine.directShowMixer = &mixer;
+              machine.mp3Codec = mp3;
+              return machine;
+          }()) {
         std::filesystem::create_directories(folder);
         CHECK(writeFile(folder / "TONE.WAV", tone()) && writeFile(folder / "FILM.AVI", test::threeColourMovie()));
+        CHECK(writeFile(folder / "MP3.WAV", test::mp3ToneWave()));
+        CHECK(writeFile(folder / "MP3.AVI", test::threeColourMovie(test::mp3ToneFormat(), test::mp3Tone())));
         CHECK(writeFile(folder / "NOTES.TXT", std::vector<uint8_t>(64, 'n')));
         process.mapPath = [this](const std::string &path, bool) -> std::optional<std::filesystem::path> {
             const std::filesystem::path file = folder / text::toUpper(path.substr(path.rfind('\\') + 1));
@@ -371,7 +378,38 @@ void testFilters(const std::filesystem::path &tmp) {
     });
 }
 
+// A WAVE file of MP3 and a film's sound in it, heard with the decoder; with
+// none, the file isn't taken and the film is silent. The tone's first 70 ms
+// or so are the encoder's silence.
+void testMp3(const std::filesystem::path &tmp, bool on) {
+    Program p(tmp, on);
+    p.run([&p, on] {
+        audio::Sound whole;
+        CHECK(!audio::decodeMp3(test::mp3Tone(), whole));
+        CHECK((p.play("mp3.wav") == 0) == on);
+        if (on) {
+            CHECK(std::abs(p.getDouble(p.position, "get_Duration") - double(whole.frames()) / 22050) < 1e-6);
+            CHECK(p.call(p.control, "Run", {}) == 0);
+            p.sleep(120);
+            CHECK(p.left > 2000);
+            p.call(p.control, "Stop", {});
+            CHECK(p.call(p.graph, "EnumFilters", {p.out}) == 0);
+            const uint32_t filters = p.cpu.read32(p.out);
+            CHECK(p.call(filters, "Next", {1, p.out, 0}) == 0);
+            CHECK(p.call(p.graph, "RemoveFilter", {p.cpu.read32(p.out)}) == 0);
+        }
+        CHECK(p.play("mp3.avi") == 0 && p.call(p.control, "Run", {}) == 0);
+        p.sleep(120);
+        CHECK(on ? p.left > 2000 : p.left == 0);
+    });
+}
+
 const test::Suite kSuite("common.unit.directshow",
-                         {{"film", testFilm}, {"window", testWindow}, {"sound", testSound}, {"filters", testFilters}});
+                         {{"film", testFilm},
+                          {"window", testWindow},
+                          {"sound", testSound},
+                          {"filters", testFilters},
+                          {"no mp3", [](const std::filesystem::path &tmp) { testMp3(tmp, false); }},
+                          {"mp3", [](const std::filesystem::path &tmp) { testMp3(tmp, true); }}});
 
 } // namespace

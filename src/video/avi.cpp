@@ -69,6 +69,10 @@ void Decoder::decodeAudio() {
         writeLE16(&_audio[i * 2], uint16_t(sound.samples[i]));
 }
 
+int Decoder::audioTag() const {
+    return _audioFormat.size() >= 2 ? readLE16(_audioFormat.data()) : 0;
+}
+
 void Decoder::readVideoFormat(uint32_t start, uint32_t size) {
     _stream->readUint32LE(); // biSize
     _width = int32_t(_stream->readUint32LE());

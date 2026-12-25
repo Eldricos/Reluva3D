@@ -197,6 +197,7 @@ struct Sound {
     // What the sequencer plays on, in makeSynth's place, if given.
     std::shared_ptr<const audio::MidiInstruments> instruments = nullptr;
     std::shared_ptr<SoundLines> lines = nullptr; // the program's volumes; none: all of it is heard
+    bool mp3 = false;                            // whether WAVE files and films' sound in MP3 are heard
 };
 
 /** What opening a file's device may need. */

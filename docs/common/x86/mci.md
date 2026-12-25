@@ -30,6 +30,11 @@ and played by commands, as numbers (`mciSendCommandA`) or as words
 - **Playing without opening:** "play tone.wav" opens the file and closes
   it at its end; status, capability and info open one for as long as they
   take. Other commands need it open.
+- **MP3:** a WAVE file of MP3 opens on `waveaudio`, and a film's sound in
+  MP3 is heard, only on a machine with the MP3 decoder
+  (`MediaLibraries::Machine::mp3Codec`); without, the file is refused as
+  one it can't read, and the film plays silent. A 16-bit program's MCI
+  never has it, as Windows 3.1 had no such codec.
 - **Volume:** besides setaudio's, the wave, MIDI and CD lines' of the
   [mixer functions](mixer-device.md) hold.
 - **Other functions:** `mciGetDeviceIDA`, `mciGetErrorStringA` and
@@ -77,7 +82,9 @@ The core knows a program only through `mci::Host`
   starts over.
 - `common.unit.mci` opens each kind of device and plays it on a clock of
   its own: each reason to notify, positions in every time format, and the
-  errors. `common.unit.windows` drives the CD as Jedi Knight does.
+  errors; its "mp3" and "no mp3" cases open a WAVE file of MP3 and play a
+  film with MP3 sound, heard with the decoder and not without.
+  `common.unit.windows` drives the CD as Jedi Knight does.
 - No 32-bit game that uses more than the CD has been tried.
 - **Confidence:** published unless marked.
 

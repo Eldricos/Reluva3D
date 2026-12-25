@@ -6,13 +6,16 @@
 //
 //   reluva-tests common.unit.mci
 
+#include "audio/adpcm.h"
 #include "audio/mixer.h"
+#include "audio/mp3.h"
 #include "audio/wav.h"
 #include "common/stream.h"
 #include "common/text.h"
 #include "emulation/x86/cdaudio.h"
 #include "emulation/x86/media_libraries.h"
 #include "tests/common/com_program.h"
+#include "tests/common/mp3_wave.h"
 #include "tests/common/three_colour_movie.h"
 #include "tests/support/test.h"
 
@@ -56,12 +59,7 @@ std::vector<uint8_t> song() {
 struct Program : test::ComProgram {
     std::filesystem::path folder;
     audio::Mixer mixer{kRate};
-    x86::MediaLibraries media{(process.useHostThreads(), process), [this] {
-                                  x86::MediaLibraries::Machine machine;
-                                  machine.midiMixer = &mixer;
-                                  machine.waveMixer = &mixer;
-                                  return machine;
-                              }()};
+    x86::MediaLibraries media;
     uint32_t clock = 1000;
     int heard = 0; // the last millisecond's loudest
     uint32_t window = 0;
@@ -70,11 +68,22 @@ struct Program : test::ComProgram {
     uint32_t colour = 0;
     int drawnWidth = 0;
 
-    explicit Program(const std::filesystem::path &tmp) : folder(tmp) {
+    // With MP3's decoder and the wave mapper through the codecs, or neither.
+    explicit Program(const std::filesystem::path &tmp, bool mp3 = false)
+        : folder(tmp), media((process.useHostThreads(), process), [this, mp3] {
+              x86::MediaLibraries::Machine machine;
+              machine.midiMixer = &mixer;
+              machine.waveMixer = &mixer;
+              machine.mp3Codec = mp3;
+              machine.waveMapper = mp3;
+              return machine;
+          }()) {
         std::filesystem::create_directories(tmp);
         CHECK(writeFile(tmp / "TONE.WAV", tone()) && writeFile(tmp / "SONG.MID", song()));
         CHECK(writeFile(tmp / "MOVIE.AVI", test::threeColourMovie()));
         CHECK(writeFile(tmp / "track02.wav", tone()));
+        CHECK(writeFile(tmp / "MP3.WAV", test::mp3ToneWave()));
+        CHECK(writeFile(tmp / "MP3.AVI", test::threeColourMovie(test::mp3ToneFormat(), test::mp3Tone())));
         process.mapPath = [this](const std::string &path, bool) -> std::optional<std::filesystem::path> {
             const std::filesystem::path file = folder / text::toUpper(path.substr(path.rfind('\\') + 1));
             return std::filesystem::exists(file) ? std::optional(file) : std::nullopt;
@@ -368,6 +377,93 @@ void testWaveOut(const std::filesystem::path &tmp) {
     });
 }
 
+// The tone's MP3 heard through PlaySound, MCI's wave device and its films,
+// and waveOut's mapper, with the decoder; and none of it without, but for
+// the film's pictures. Its first 70 ms or so are the encoder's silence.
+void testMp3(const std::filesystem::path &tmp, bool on) {
+    Program p(tmp, on);
+    p.run([&p, on] {
+        CHECK(p.call("WINMM.dll", "PlaySoundA", {p.text("MP3.WAV"), 0, 0x20001}) == uint32_t(on));
+        p.sleep(120);
+        CHECK(on ? p.heard > 2000 : p.heard == 0);
+        p.sleep(250);
+        CHECK(p.heard == 0);
+        CHECK(p.say("open mp3.wav type waveaudio alias tune") == (on ? "1" : "error 296"));
+        if (on) {
+            CHECK(p.say("status tune samplespersec") == "22050" && p.error("play tune") == 0);
+            p.sleep(120);
+            CHECK(p.heard > 2000 && p.error("close tune") == 0);
+        }
+        CHECK(p.error("open mp3.avi alias film") == 0 && p.error("play film") == 0);
+        p.sleep(120);
+        CHECK(p.colour == 0x00ff00 && (on ? p.heard > 2000 : p.heard == 0));
+        CHECK(p.error("close film") == 0);
+
+        const auto wave = [&p](const char *name, const std::vector<uint32_t> &args) {
+            return p.call("WINMM.dll", name, args);
+        };
+        const std::vector<uint8_t> format = test::mp3ToneFormat();
+        const uint32_t mp3 = p.memory(uint32_t(format.size()));
+        std::copy(format.begin(), format.end(), p.cpu.memory().data() + mp3);
+        // The device itself takes PCM alone; the mapper what the codecs decode, unless it's told not to.
+        const uint32_t out = p.memory(12);
+        CHECK(wave("waveOutOpen", {0, 0xffffffff, mp3, 0, 0, 1}) == (on ? 0u : 32u));
+        CHECK(wave("waveOutOpen", {0, 0, mp3, 0, 0, 1}) == 32 &&
+              wave("waveOutOpen", {0, 0, mp3, 0, 0, 5}) == (on ? 0u : 32u));
+        CHECK(wave("waveOutOpen", {0, 0xffffffff, mp3, 0, 0, 9}) == 32);
+        // IMA ADPCM, at a sample a millisecond, a block of 505 of them: a second of 3000.
+        const std::vector<int16_t> level(1010, 3000);
+        const std::vector<uint8_t> ima = audio::encodeImaAdpcm(level.data(), 1010, 1, 256);
+        const uint32_t adpcm = p.memory(20);
+        p.cpu.write32(adpcm, 1u << 16 | 0x11);
+        p.cpu.write32(adpcm + 4, 1000);
+        p.cpu.write32(adpcm + 8, 507);
+        p.cpu.write32(adpcm + 12, 4u << 16 | 256);
+        p.cpu.write32(adpcm + 16, 2u | 505u << 16);
+        CHECK(wave("waveOutOpen", {out, 0xffffffff, adpcm, 0, 0, 0}) == (on ? 0u : 32u));
+        if (!on)
+            return;
+        uint32_t device = p.cpu.read32(out);
+        const auto queue = [&](const std::vector<uint8_t> &bytes) {
+            const uint32_t header = p.memory(32);
+            const uint32_t data = p.memory(uint32_t(bytes.size()));
+            std::copy(bytes.begin(), bytes.end(), p.cpu.memory().data() + data);
+            p.cpu.write32(header, data);
+            p.cpu.write32(header + 4, uint32_t(bytes.size()));
+            CHECK(wave("waveOutPrepareHeader", {device, header, 32}) == 0);
+            CHECK(wave("waveOutWrite", {device, header, 32}) == 0);
+            return header;
+        };
+        const auto position = [&](uint32_t kind) {
+            p.cpu.write32(out, kind);
+            CHECK(wave("waveOutGetPosition", {device, out, 12}) == 0);
+            return p.cpu.read32(out + 4);
+        };
+        queue(ima);
+        p.sleep(100);
+        CHECK(p.heard > 2500 && p.heard < 3300);
+        CHECK(wave("waveOutReset", {device}) == 0 && wave("waveOutClose", {device}) == 0);
+
+        // MP3 in three buffers, cut inside frames.
+        CHECK(wave("waveOutOpen", {out, 0xffffffff, mp3, 0, 0, 0}) == 0);
+        device = p.cpu.read32(out);
+        const std::vector<uint8_t> tone = test::mp3Tone();
+        std::vector<uint32_t> headers;
+        for (const auto &[from, to] : {std::pair(0, 300), std::pair(300, 750), std::pair(750, int(tone.size()))})
+            headers.push_back(queue({tone.begin() + from, tone.begin() + to}));
+        p.sleep(120);
+        CHECK(p.heard > 2000);
+        p.sleep(300);
+        audio::Sound whole;
+        CHECK(!audio::decodeMp3(tone, whole));
+        for (const uint32_t header : headers)
+            CHECK((p.cpu.read32(header + 16) & 1) != 0);
+        // Bytes are the source's: its 4,000 a second.
+        CHECK(p.heard == 0 && position(2) == whole.frames() && position(4) == whole.frames() * 4000 / 22050);
+        CHECK(wave("waveOutClose", {device}) == 0);
+    });
+}
+
 // The mixer functions: the lines found, their controls, and a volume set
 // by one path heard and read by the others.
 void testMixer(const std::filesystem::path &tmp) {
@@ -472,6 +568,8 @@ const test::Suite kSuite("common.unit.mci",
                           {"cd", [](const std::filesystem::path &tmp) { testCd(tmp / "mci_cd"); }},
                           {"play sound", [](const std::filesystem::path &tmp) { testPlaySound(tmp / "mci_play"); }},
                           {"wave out", [](const std::filesystem::path &tmp) { testWaveOut(tmp / "mci_out"); }},
-                          {"mixer", [](const std::filesystem::path &tmp) { testMixer(tmp / "mci_mixer"); }}});
+                          {"mixer", [](const std::filesystem::path &tmp) { testMixer(tmp / "mci_mixer"); }},
+                          {"no mp3", [](const std::filesystem::path &tmp) { testMp3(tmp / "mci_no_mp3", false); }},
+                          {"mp3", [](const std::filesystem::path &tmp) { testMp3(tmp / "mci_mp3", true); }}});
 
 } // namespace

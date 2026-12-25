@@ -34,6 +34,8 @@ public:
 
     // Where the movies' sound goes; none, and they play in silence.
     audio::Mixer *mixer = nullptr;
+    // Whether sound in MP3 is heard (MediaLibraries::Machine::mp3Codec).
+    bool mp3 = false;
 
     struct State;
 

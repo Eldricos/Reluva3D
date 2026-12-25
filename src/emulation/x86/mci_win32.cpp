@@ -105,8 +105,12 @@ private:
 };
 
 Mci::Mci(Win32Process &process, Options options) : _host(std::make_unique<Host>(process, options)) {
-    _host->sound = {options.mixer, std::move(options.makeSynth), options.midiMixer, std::move(options.instruments),
-                    orOwnLines(std::move(options.lines))};
+    _host->sound = {options.mixer,
+                    std::move(options.makeSynth),
+                    options.midiMixer,
+                    std::move(options.instruments),
+                    orOwnLines(std::move(options.lines)),
+                    options.mp3};
     _state = std::make_unique<State>(*_host, _host->sound);
     State *s = _state.get();
     _host->state = s;

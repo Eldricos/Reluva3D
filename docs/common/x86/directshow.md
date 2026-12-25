@@ -16,7 +16,10 @@ made by `CoCreateInstance`.
 - **Files:** the AVI films of [avi.md](../video/avi.md) that
   [MCI](mci.md) plays, with their sound, and the sound files
   `src/audio/decode.h` reads (WAV, MP3, Ogg Vorbis, FLAC). More than one in
-  a graph play together; the first film is the one shown.
+  a graph play together; the first film is the one shown. A WAVE file of
+  MP3, and a film's sound in MP3, only on a machine with the MP3 decoder
+  (`MediaLibraries::Machine::mp3Codec`): without, the file can't be
+  rendered, and the film is silent.
 - **Playing** (`IMediaControl`, `IMediaFilter`): run, pause and stop, which
   leave it where it is.
 - **Where it is** (`IMediaSeeking`, `IMediaPosition`): moved in whatever
@@ -41,7 +44,8 @@ made by `CoCreateInstance`.
 
 Not supported:
 
-- MPEG films, and sound in an AVI that isn't PCM.
+- MPEG films, and sound in an AVI in a format a [WAV](../audio/wav.md)
+  can't have.
 - Building a graph: a filter of the program's own isn't taken
   (`AddFilter` fails), so it can't be given the frames or the sound, and
   pins can't be connected.
@@ -83,7 +87,11 @@ makes it again: the film's window has another handle after that.
 - `common.unit.directshow` plays a film and a sound on a clock of its own:
   what's drawn and heard, and when; the end by each way of being told;
   moving, stops, rates and formats; the window's place, parent, border,
-  messages and full screen; and files as filters.
+  messages and full screen; and files as filters. Its "mp3" and "no mp3"
+  cases render a WAVE file of MP3 and a film with MP3 sound, heard with
+  the decoder, and refused or silent without.
+- That Windows' DirectShow plays MP3 in a WAVE or AVI file through the
+  Audio Compression Manager's codec, so not without it, is *(guessed)*.
 - No game has been tried with it.
 - **Confidence:** published unless marked.
 

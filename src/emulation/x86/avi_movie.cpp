@@ -3,6 +3,7 @@
 
 #include "emulation/x86/avi_movie.h"
 
+#include "audio/wav.h"
 #include "common/stream.h"
 #include "emulation/x86/win32.h"
 
@@ -16,7 +17,7 @@ bool readProgramFile(const Win32Process &process, const std::string &name, std::
     return path && readFile(*path, out);
 }
 
-bool AviMovie::open(std::vector<uint8_t> file) {
+bool AviMovie::open(std::vector<uint8_t> file, bool mp3) {
     const auto bytes = std::make_shared<const std::vector<uint8_t>>(std::move(file));
     _file = std::make_unique<avi::Decoder>();
     if (!_file->load(std::make_unique<MemoryReadStream>(bytes, 0, uint32_t(bytes->size()))) || _file->frameCount() == 0)
@@ -26,7 +27,8 @@ bool AviMovie::open(std::vector<uint8_t> file) {
     if (!_decoder)
         return false;
     const avi::Decoder &d = *_file;
-    if (!d.hasAudio() || (d.audioBits() != 16 && d.audioBits() != 8) || d.audioChannels() <= 0)
+    if (!d.hasAudio() || (d.audioBits() != 16 && d.audioBits() != 8) || d.audioChannels() <= 0 ||
+        (!mp3 && d.audioTag() == audio::kWaveMpegLayer3))
         return true;
     _sound = std::make_shared<audio::Sound>();
     _sound->rate = d.audioRate();

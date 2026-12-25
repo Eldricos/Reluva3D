@@ -46,6 +46,8 @@ public:
         // Whether the PC has anything to play them on: without, there's no such device.
         bool waveAudio = true;
         bool sequencer = true;
+        // Whether MP3 in WAVE files and films plays (MediaLibraries::Machine::mp3Codec).
+        bool mp3 = false;
     };
     /** Provides the functions to `process`; it and what the options name have to outlive their use. */
     Mci(Win32Process &process, Options options);

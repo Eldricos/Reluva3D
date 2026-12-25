@@ -61,6 +61,8 @@ struct WaveOut::State {
     std::map<uint32_t, std::shared_ptr<WaveDevice>> devices;
     DeviceMessages messages;
     std::shared_ptr<SoundLines> lines;
+    bool mapsCodecs = false; // see mapThroughCodecs
+    bool mapsMp3 = false;
 
     State(Win32Process &process, audio::Mixer *mixer, std::shared_ptr<SoundLines> l)
         : process(process), mixer(mixer), messages(process, "waveOut callbacks"), lines(std::move(l)) {
@@ -112,6 +114,8 @@ WaveOut::WaveOut(Win32Process &process, audio::Mixer *mixer, std::shared_ptr<Sou
     add("waveOutGetNumDevs", 0, [mixer](Cpu &) { return mixer ? 1u : 0u; });
     add("waveOutOpen", 6, [this](Cpu &cpu) {
         constexpr uint32_t kFormatQuery = 1;
+        constexpr uint32_t kMapped = 4;
+        constexpr uint32_t kDirect = 8;
         if (!_state->mixer)
             return kNoDriver;
         if (cpu.arg(1) && cpu.arg(1) != kMapper)
@@ -119,11 +123,19 @@ WaveOut::WaveOut(Win32Process &process, audio::Mixer *mixer, std::shared_ptr<Sou
         const uint32_t format = cpu.arg(2);
         if (!format || !cpu.valid(format, 16))
             return kInvalidParameter;
-        const WavePlayback::Format wanted = {cpu.read16(format), cpu.read16(format + 2), cpu.read32(format + 4),
-                                             cpu.read16(format + 12), cpu.read16(format + 14)};
-        if (!wanted.playable())
-            return kBadFormat;
+        WavePlayback::Format wanted = {cpu.read16(format), cpu.read16(format + 2), cpu.read32(format + 4),
+                                       cpu.read16(format + 12), cpu.read16(format + 14)};
         const uint32_t flags = cpu.arg(5);
+        const bool mapped = _state->mapsCodecs && (cpu.arg(1) == kMapper || flags & kMapped) && !(flags & kDirect);
+        if (!wanted.playable()) {
+            wanted.bytesPerSecond = cpu.read32(format + 8);
+            // Microsoft ADPCM's pairs follow cbSize, the frames to a block and their count.
+            if (wanted.tag == 2 && cpu.valid(format, 22) && cpu.valid(format, 22 + 4 * cpu.read16(format + 20)))
+                for (uint32_t i = 0; i < 2 * cpu.read16(format + 20); ++i)
+                    wanted.coefficients.push_back(int16_t(cpu.read16(format + 22 + 2 * i)));
+            if (!mapped || !wanted.decodable(_state->mapsMp3))
+                return kBadFormat;
+        }
         if (flags & kFormatQuery)
             return 0u;
         if (!_state->process.hostThreads() || !_state->process.currentThread())
@@ -284,6 +296,11 @@ WaveOut::WaveOut(Win32Process &process, audio::Mixer *mixer, std::shared_ptr<Sou
           std::pair("waveInClose", 1), std::pair("waveInGetPosition", 3), std::pair("waveInGetID", 2),
           std::pair("waveInMessage", 4)})
         add(name, arguments, [](Cpu &) { return kInvalidHandle; });
+}
+
+void WaveOut::mapThroughCodecs(bool mp3) {
+    _state->mapsCodecs = true;
+    _state->mapsMp3 = mp3;
 }
 
 WaveOut::~WaveOut() {

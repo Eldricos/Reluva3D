@@ -11,13 +11,18 @@ class Win32Process;
 
 /**
  * Windows' Audio Compression Manager (MSACM32.dll): converts waves between
- * PCM formats, and to and from Microsoft and IMA ADPCM
- * (docs/common/x86/acm.md).
+ * PCM formats, to and from Microsoft and IMA ADPCM, and from MP3 on a
+ * machine with its decoder (docs/common/x86/acm.md).
  */
 class AudioCompression {
 public:
-    /** Provides the functions to `process`, which ends its use of them before this ends. */
-    explicit AudioCompression(Win32Process &process);
+    /**
+     * Provides the functions to `process`, which ends its use of them
+     * before this ends.
+     * @param mp3 Whether there's an MPEG Layer-3 decoder among the drivers,
+     *     as from Windows 98 on.
+     */
+    explicit AudioCompression(Win32Process &process, bool mp3 = false);
     ~AudioCompression();
 
 private:

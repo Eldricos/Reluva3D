@@ -22,6 +22,14 @@ public:
     WaveOut(Win32Process &process, audio::Mixer *mixer, std::shared_ptr<SoundLines> lines = nullptr);
     ~WaveOut();
 
+    /**
+     * Has the wave mapper (WAVE_MAPPER, or WAVE_MAPPED) take what the Audio
+     * Compression Manager's codecs decode, as Windows' does: Microsoft and
+     * IMA ADPCM, and MP3 if `mp3`. Without, it takes PCM alone, as the
+     * device does.
+     */
+    void mapThroughCodecs(bool mp3);
+
 private:
     struct State;
     std::unique_ptr<State> _state;

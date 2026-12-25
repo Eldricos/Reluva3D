@@ -20,9 +20,14 @@ class Win32Process;
  */
 class PlaySound {
 public:
-    /** Provides the functions to `process`; without a mixer, no sound plays. The mixer outlives this. The
-     * volume is `lines`'s wave line, or its own without. */
-    PlaySound(Win32Process &process, audio::Mixer *mixer, std::shared_ptr<SoundLines> lines = nullptr);
+    /**
+     * Provides the functions to `process`; without a mixer, no sound plays.
+     * The mixer outlives this. The volume is `lines`'s wave line, or its own
+     * without.
+     * @param mp3 Whether WAVE files of MP3 play, as with Windows 98's decoder.
+     */
+    PlaySound(Win32Process &process, audio::Mixer *mixer, std::shared_ptr<SoundLines> lines = nullptr,
+              bool mp3 = false);
     ~PlaySound();
 
 private:

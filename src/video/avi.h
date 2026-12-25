@@ -85,6 +85,8 @@ public:
     int audioChannels() const { return _audioChannels; }
     int audioBits() const { return _audioBits; }
     ///@}
+    /** The sound stream's format tag as stored (a WAV tag, audio/wav.h); 0 with none. */
+    int audioTag() const;
 
 private:
     struct Chunk {

@@ -3,6 +3,8 @@
 
 #include "emulation/x86/wave_playback.h"
 
+#include "audio/adpcm.h"
+#include "audio/wav.h"
 #include "common/bytes.h"
 
 #include <algorithm>
@@ -15,8 +17,20 @@ bool WavePlayback::Format::playable() const {
            blockAlign == channels * (bits / 8);
 }
 
+bool WavePlayback::Format::decodable(bool mp3) const {
+    if (channels < 1 || channels > 2 || !rate || rate > 192000)
+        return false;
+    const auto align = size_t(blockAlign);
+    if (tag == audio::kWaveMSADPCM || tag == audio::kWaveIMAADPCM)
+        return bits == 4 && (tag == audio::kWaveMSADPCM ? audio::msAdpcmBlockFrames(channels, align)
+                                                        : audio::imaBlockFrames(channels, align)) > 1;
+    return mp3 && tag == audio::kWaveMpegLayer3 && audio::isMpegRate(int(rate)) && bytesPerSecond;
+}
+
 WavePlayback::WavePlayback(audio::Mixer &mixer, const Format &format, uint32_t volume)
     : _mixer(mixer), _format(format), _volume(volume) {
+    if (format.tag == audio::kWaveMpegLayer3)
+        _mp3 = std::make_unique<audio::Mp3Stream>();
     start();
 }
 
@@ -30,17 +44,49 @@ void WavePlayback::start() {
     setVolume(_volume);
 }
 
+// A buffer of a compressed format: ADPCM's blocks each stand alone, and
+// what's left of MP3's last frame waits for the next buffer.
+std::vector<int16_t> WavePlayback::decode(std::span<const uint8_t> data) {
+    if (!_mp3) {
+        audio::WavFormat format{_format.tag,  _format.channels,    int(_format.rate), size_t(_format.blockAlign),
+                                _format.bits, _format.coefficients};
+        audio::Sound sound;
+        // A damaged block ends it; what's before it is as good as any.
+        (void)audio::decodeWavData(format, data, 0, sound);
+        return std::move(sound.samples);
+    }
+    std::vector<int16_t> samples;
+    _mp3->feed(data, samples);
+    if (_mp3->channels() == _format.channels || samples.empty())
+        return samples;
+    // Frames of the other number of channels than the format says.
+    std::vector<int16_t> out;
+    if (_format.channels == 2) {
+        for (const int16_t s : samples)
+            out.insert(out.end(), {s, s});
+    } else {
+        for (size_t i = 0; i + 1 < samples.size(); i += 2)
+            out.push_back(int16_t((samples[i] + samples[i + 1]) / 2));
+    }
+    return out;
+}
+
 bool WavePlayback::write(uint32_t header, std::span<const uint8_t> data, uint32_t flags, uint32_t loops) {
-    if (data.empty() || data.size() % size_t(_format.blockAlign))
+    const bool pcm = _format.tag == audio::kWavePCM;
+    if (data.empty() || (pcm && data.size() % size_t(_format.blockAlign)))
         return false;
     auto sound = std::make_shared<audio::Sound>();
     sound->rate = int(_format.rate);
     sound->channels = _format.channels;
-    sound->sourceBits = _format.bits;
-    sound->samples.resize(data.size() / size_t(_format.bits / 8));
-    for (size_t i = 0; i < sound->samples.size(); ++i)
-        sound->samples[i] =
-            _format.bits == 16 ? int16_t(readLE16(data.data() + i * 2)) : int16_t((int(data[i]) - 128) * 256);
+    sound->sourceBits = pcm ? _format.bits : 16;
+    if (pcm) {
+        sound->samples.resize(data.size() / size_t(_format.bits / 8));
+        for (size_t i = 0; i < sound->samples.size(); ++i)
+            sound->samples[i] =
+                _format.bits == 16 ? int16_t(readLE16(data.data() + i * 2)) : int16_t((int(data[i]) - 128) * 256);
+    } else {
+        sound->samples = decode(data);
+    }
     _pending.push_back(header);
     const bool begins = flags & kBeginLoop && _held.empty();
     const bool ends = (flags & kEndLoop) != 0;
@@ -67,6 +113,8 @@ std::vector<uint32_t> WavePlayback::finished() {
 std::vector<uint32_t> WavePlayback::reset() {
     _mixer.stop(_output);
     _held.clear();
+    if (_mp3)
+        _mp3->reset();
     start();
     const std::deque<uint32_t> pending = std::exchange(_pending, {});
     return {pending.begin(), pending.end()};
@@ -91,6 +139,8 @@ uint32_t WavePlayback::position(uint32_t &kind) const {
     if (kind == kSamples)
         return uint32_t(frames);
     kind = kBytes;
+    if (_format.tag != audio::kWavePCM)
+        return uint32_t(frames * _format.bytesPerSecond / _format.rate);
     return uint32_t(frames * uint64_t(_format.blockAlign));
 }
 

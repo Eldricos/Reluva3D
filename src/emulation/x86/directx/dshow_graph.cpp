@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "audio/decode.h"
+#include "audio/wav.h"
 #include "common/maths.h"
 #include "common/text.h"
 #include "emulation/x86/com_values.h"
@@ -60,13 +61,14 @@ uint32_t Source::open(std::vector<uint8_t> file) {
         file.size() >= 12 && !std::memcmp(file.data(), "RIFF", 4) && !std::memcmp(file.data() + 8, "AVI ", 4);
     if (isAvi) {
         movie = std::make_shared<AviMovie>();
-        if (!movie->open(std::move(file)))
+        if (!movie->open(std::move(file), _s->mp3))
             return kCannotRender;
         sound = movie->sound();
         return kSOk;
     }
     auto decoded = std::make_shared<audio::Sound>();
-    if (audio::decodeSound(file, *decoded) || decoded->rate <= 0 || !decoded->frames())
+    if ((!_s->mp3 && audio::wavFormatTag(file) == audio::kWaveMpegLayer3) || audio::decodeSound(file, *decoded) ||
+        decoded->rate <= 0 || !decoded->frames())
         return kUnknownFileType;
     sound = std::move(decoded);
     return kSOk;

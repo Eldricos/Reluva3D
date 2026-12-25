@@ -23,8 +23,13 @@ bool readProgramFile(const Win32Process &process, const std::string &name, std::
 /** An AVI movie shown in the program's windows (MciWnd, Mci, DirectShow): its pictures, by number, and its sound. */
 class AviMovie {
 public:
-    /** Reads the file; false if it isn't a movie in a codec decoded here (video/frame_decoder.h). */
-    bool open(std::vector<uint8_t> file);
+    /**
+     * Reads the file; false if it isn't a movie in a codec decoded here
+     * (video/frame_decoder.h).
+     * @param mp3 Whether sound in MP3 is heard: a machine without the
+     *     decoder has the film silent.
+     */
+    bool open(std::vector<uint8_t> file, bool mp3 = false);
 
     /** Its size, frames, and milliseconds a frame. */
     ///@{

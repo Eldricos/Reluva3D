@@ -367,7 +367,9 @@ bool Win16Multimedia::playSound(FarPointer name, uint16_t flags) {
         return true;
     auto sound = std::make_shared<audio::Sound>();
     const std::vector<uint8_t> bytes = findSound(name, flags);
-    if (bytes.empty() || audio::decodeWav(bytes, *sound) || sound->rate <= 0 || !sound->frames())
+    // Windows 3.1 has no MP3 decoder.
+    if (bytes.empty() || audio::wavFormatTag(bytes) == audio::kWaveMpegLayer3 || audio::decodeWav(bytes, *sound) ||
+        sound->rate <= 0 || !sound->frames())
         return false;
     // The whole of it is repeated, whatever loop the file has.
     sound->loopStart = 0;

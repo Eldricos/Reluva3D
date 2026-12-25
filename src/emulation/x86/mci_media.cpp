@@ -9,6 +9,7 @@
 #include "audio/midi.h"
 #include "audio/midi_file.h"
 #include "audio/mixer.h"
+#include "audio/wav.h"
 #include "common/stream.h"
 #include "common/types.h"
 #include "emulation/x86/avi_movie.h"
@@ -499,7 +500,7 @@ private:
 class AviVideo : public MediaDevice {
 public:
     AviVideo(Host &host, Win32Process &process, const Sound &sound, std::string file)
-        : MediaDevice(host, sound, SoundLines::kWave, std::move(file)), _process(process) {
+        : MediaDevice(host, sound, SoundLines::kWave, std::move(file)), _process(process), _mp3(sound.mp3) {
         _format = kFrames;
     }
     ~AviVideo() override {
@@ -562,6 +563,7 @@ private:
     Rect whole() const { return {0, 0, _movie.width(), _movie.height()}; }
 
     Win32Process &_process;
+    bool _mp3;
     AviMovie _movie;
     int _volume = 1000;
     uint32_t _ownWindow = 0;
@@ -572,7 +574,7 @@ private:
 };
 
 uint32_t AviVideo::load(const OpenRequest &request, std::vector<uint8_t> bytes) {
-    if (!_movie.open(std::move(bytes)))
+    if (!_movie.open(std::move(bytes), _mp3))
         return kErrInvalidFile;
     constexpr uint32_t kPopup = 0x80000000;
     constexpr const char *kClass = "ReluvaVideo";
@@ -765,7 +767,8 @@ uint32_t openMedia(Host &host, const Sound &sound, uint32_t type, const OpenRequ
         return kErrFileNotFound;
     if (type == kWaveAudio) {
         audio::Sound wave;
-        if (audio::decodeSound(bytes, wave) || wave.rate <= 0 || !wave.frames())
+        if ((!sound.mp3 && audio::wavFormatTag(bytes) == audio::kWaveMpegLayer3) || audio::decodeSound(bytes, wave) ||
+            wave.rate <= 0 || !wave.frames())
             return kErrInvalidFile;
         out = std::make_shared<WaveAudio>(host, sound, request.file, std::move(wave));
         return 0;

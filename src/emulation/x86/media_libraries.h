@@ -80,6 +80,17 @@ public:
         // their tests' records have.
         bool directX8 = false;
         bool a3d = false; // a card with Aureal A3D
+        // The Fraunhofer MPEG Layer-3 decoder Windows 98 and later ship:
+        // MP3 among the Audio Compression Manager's drivers, and heard in
+        // WAVE files and films (PlaySound, MCI, MCIWnd, DirectShow). Off by
+        // default, as Windows 95 has none, and a program that lists the
+        // drivers runs more of its code for one more.
+        bool mp3Codec = false;
+        // The wave mapper as Windows' is: waveOut's WAVE_MAPPER takes what
+        // the Audio Compression Manager's codecs decode (Microsoft and IMA
+        // ADPCM, and MP3 with mp3Codec), decoding each buffer as it's
+        // written. Off, it takes PCM alone, as the tests' records have it.
+        bool waveMapper = false;
         // A Voodoo's OpenGL drivers, 3dfxgl.dll and 3dfxvgl.dll, which a game
         // may look for before opengl32.dll. In their place, not on a card.
         bool voodooOpenGl = false;

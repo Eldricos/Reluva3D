@@ -84,7 +84,7 @@ were low, and the figures here are the corrected ones.
 ### Quick wins
 
 Small, independent and visible. Each is one pull request, and none needs
-another. E1, E6, E7, E9, A1, A2, F1, F4, C1, C2, C3, B2, B3 and G1 are done, and E2
+another. E1, E6, E7, E9, A1, A2, F1, F4, F5, C1, C2, C3, B2, B3 and G1 are done, and E2
 to the AMD-K6; what is left of each is under its section.
 
 | Item | What it gives | Effort |
@@ -486,7 +486,7 @@ from the game's own DirectX installer.
 | F2 | Direct3D 8's gaps: swap chains and `ProcessVertices`, which end the run, and clip planes, which are taken but don't clip; its modes are [B3](#b-higher-resolution-and-anti-aliasing)'s (done), its video memory [C7](#c-choosing-the-graphics-api-and-the-voodoo-look)'s | M |
 | F3 | Vertex blending (skinning) in Direct3D 7 and 8's fixed function | S |
 | F4 | DirectSound 8's missing answers: device IDs, speaker set-up, more channels, float and 24-bit buffers. Done ([dsound.md](common/x86/dsound.md)): `GetDeviceID`, the card listed and made by its own GUID, the speakers kept and read back, buffers of 24 and 32 bits, floating point and up to 8 channels, mixed to stereo by Reluva's own downmix. Left out: the speakers set change nothing heard, as the card stays stereo, and `GetCaps` says 8 and 16 bits still | S |
-| F5 | ACM's MPEG Layer-3 decoder, the wave mapper through ACM, MP3 in WAV and AVI | S |
+| F5 | ACM's MPEG Layer-3 decoder, the wave mapper through ACM, MP3 in WAV and AVI. Done ([acm.md](common/x86/acm.md), [wave-out.md](common/x86/wave-out.md), [mp3.md](common/audio/mp3.md)), behind `Machine::mp3Codec` and `Machine::waveMapper`: a decode-only MPEG Layer-3 driver, its tag and formats, MP3 streams decoded across buffers as they would be whole; the mapper playing ADPCM and MP3; WAVE files and films with MP3 sound heard through PlaySound, MCI, MCIWnd and DirectShow. Left out: encoding MP3, resampling or changing channels in the same stream as decoding, free-format MP3 in a stream, 16-bit programs (Windows 3.1 had no codec), and any host turning them on | S |
 
 **Phase 2.** F6: a benchmark of the Direct3D back ends, before choosing
 one (S). F7: fast A8R8G8B8 and 15-bit render targets on the processor and

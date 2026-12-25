@@ -5,6 +5,7 @@
 
 #include "audio/decode.h"
 #include "audio/mixer.h"
+#include "audio/wav.h"
 #include "emulation/x86/avi_movie.h"
 #include "emulation/x86/sound_lines.h"
 #include "emulation/x86/win32.h"
@@ -32,6 +33,7 @@ struct PlaySound::State {
     Win32Process &process;
     audio::Mixer *mixer;
     std::shared_ptr<SoundLines> lines;
+    bool mp3 = false; // whether WAVE files of MP3 play
     audio::SoundHandle sound = audio::kNoSound;
     bool on = false; // one is playing, heard or not, until `endsAt`
     bool loops = false;
@@ -102,7 +104,8 @@ struct PlaySound::State {
         }
         auto wave = std::make_shared<audio::Sound>();
         // Not even Windows's default sound is here to play instead.
-        if (file.empty() || audio::decodeSound(file, *wave) || wave->rate <= 0 || !wave->frames())
+        if (file.empty() || (!mp3 && audio::wavFormatTag(file) == audio::kWaveMpegLayer3) ||
+            audio::decodeSound(file, *wave) || wave->rate <= 0 || !wave->frames())
             return false;
         // The whole of it is repeated, whatever loop the file has.
         wave->loopStart = 0;
@@ -123,8 +126,8 @@ struct PlaySound::State {
     }
 };
 
-PlaySound::PlaySound(Win32Process &process, audio::Mixer *mixer, std::shared_ptr<SoundLines> lines)
-    : _s(std::make_unique<State>(State{process, mixer, orOwnLines(std::move(lines))})) {
+PlaySound::PlaySound(Win32Process &process, audio::Mixer *mixer, std::shared_ptr<SoundLines> lines, bool mp3)
+    : _s(std::make_unique<State>(State{process, mixer, orOwnLines(std::move(lines)), mp3})) {
     State *s = _s.get();
     s->lines->onChange([s](SoundLines::Line, bool) { s->applyVolume(); });
     for (const char *name : {"PlaySoundA", "PlaySound"})

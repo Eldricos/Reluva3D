@@ -133,7 +133,7 @@ struct MciWnd::State {
         if (!readProgramFile(process, name, bytes))
             return mci::kErrFileNotFound;
         Movie m;
-        if (!m.movie.open(std::move(bytes)))
+        if (!m.movie.open(std::move(bytes), owner.mp3))
             return mci::kErrInvalidFile;
         // The window takes the movie's size unless its style says not to;
         // a child made at CW_USEDEFAULT goes to its parent's corner.

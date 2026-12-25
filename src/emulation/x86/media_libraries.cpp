@@ -40,6 +40,9 @@ MediaLibraries::MediaLibraries(Win32Process &process, const Machine &machine)
       _directPlay(std::make_unique<DirectPlay>(process)), _joysticks(std::make_unique<Joysticks>(process)),
       _cdAudio(std::make_unique<CdAudio>(process, _lines)), _movies(std::make_unique<MciWnd>(process, _lines)),
       _waveOut(std::make_unique<WaveOut>(process, machine.waveMixer, _lines)) {
+    _movies->mp3 = machine.mp3Codec;
+    if (machine.waveMapper)
+        _waveOut->mapThroughCodecs(machine.mp3Codec);
     if (machine.voodooOpenGl)
         for (const char *name : {"3dfxgl.dll", "3dfxvgl.dll"})
             process.provideSame("opengl32.dll", name);
@@ -54,20 +57,20 @@ MediaLibraries::MediaLibraries(Win32Process &process, const Machine &machine)
         _midiOut = std::make_unique<MidiOut>(process, *machine.midiMixer, instruments, _lines);
     _mci = std::make_unique<Mci>(process, Mci::Options{machine.waveMixer, nullptr, _cdAudio.get(), machine.midiMixer,
                                                        instruments, _lines, machine.waveMixer != nullptr,
-                                                       machine.midiMixer != nullptr});
-    _playSound = std::make_unique<PlaySound>(process, machine.waveMixer, _lines);
+                                                       machine.midiMixer != nullptr, machine.mp3Codec});
+    _playSound = std::make_unique<PlaySound>(process, machine.waveMixer, _lines, machine.mp3Codec);
     // DirectSound's card has its volumes too.
     const bool wave =
         machine.waveMixer || machine.directSound || machine.a3d || machine.directMusicMixer || machine.directShowMixer;
     _mixerDevice = std::make_unique<MixerDevice>(
         process, _lines, MixerDevice::Card{wave || machine.midiMixer, wave, machine.midiMixer != nullptr});
-    _audioCompression = std::make_unique<AudioCompression>(process);
+    _audioCompression = std::make_unique<AudioCompression>(process, machine.mp3Codec);
     if (machine.a3d)
         _a3d = std::make_unique<A3d>(process, _lines);
     if (machine.directMusicMixer)
         _directMusic = std::make_unique<DirectMusic>(process, *machine.directMusicMixer, instruments, _lines);
     if (machine.directShowMixer)
-        _directShow = std::make_unique<DirectShow>(process, *machine.directShowMixer, _lines);
+        _directShow = std::make_unique<DirectShow>(process, *machine.directShowMixer, _lines, machine.mp3Codec);
     if (machine.voodoo)
         _voodoo = std::make_unique<glide::Voodoo>(process, *_directX, *machine.voodoo, machine.voodooDrawing);
     if (machine.directX8) {

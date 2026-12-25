@@ -33,6 +33,17 @@ reads which of them a program needs before it's run.
   interfaces take room in the process's memory, and a program of the
   1990s run without them keeps the addresses its tests' records have.
   No host turns them on yet.
+- **MP3 and the wave mapper** (`Machine::mp3Codec`, `Machine::waveMapper`):
+  the MPEG Layer-3 decoder Windows 98 and later have, among the
+  [Audio Compression Manager](acm.md)'s drivers, and with it WAVE files
+  and films' sound in MP3 heard through [PlaySound](play-sound.md),
+  [MCI](mci.md), MCIWnd and [DirectShow](directshow.md); and the wave
+  mapper taking what the codecs decode ([waveOut](wave-out.md)). Two
+  switches, as the mapper's conversion is older than MP3's codec (Windows
+  95 had it, with ADPCM's *(guessed)*), and a game may want either alone. Both are off
+  by default: a program that lists the drivers, or tries formats on the
+  mapper, runs more of its code for more, and the tests' records keep
+  theirs. No host turns them on yet.
 - **More display modes** (`Machine::displayModes`): later monitors'
   sizes, widescreen among them, up to the desktop's
   (`DisplayModeChoice::desktop`), through `EnumDisplaySettings`,
@@ -79,7 +90,9 @@ theirs, as the last stand-in for a function is the one that's called.
   has the list of those that would end a program's run, which only gets
   shorter; and reads a made-up program's needs. It checks DirectX 8's
   three libraries are there only on an XP-era PC, each making its object,
-  and that the scanner finds them.
+  and that the scanner finds them. `common.unit.acm`, `common.unit.mci` and
+  `common.unit.directshow` check MP3 and the mapper with the switches on
+  and off.
 - **Confidence:** published for the IDs. The file names of the card
   makers' libraries are from memory of the games that shipped them, and
   unconfirmed until one is seen.

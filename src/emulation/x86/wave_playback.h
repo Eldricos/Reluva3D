@@ -4,6 +4,7 @@
 #pragma once
 
 #include "audio/mixer.h"
+#include "audio/mp3.h"
 
 #include <cstdint>
 #include <deque>
@@ -27,8 +28,16 @@ public:
         uint32_t rate = 0;
         int blockAlign = 0;
         int bits = 0;
+        uint32_t bytesPerSecond = 0;
+        std::vector<int16_t> coefficients; // Microsoft ADPCM's own, in pairs; none for the standard ones
         /** Whether it can be played: PCM of 8 or 16 bits, in one channel or two. */
         bool playable() const;
+        /**
+         * Whether it can be played once decoded, as the wave mapper does
+         * through the Audio Compression Manager's codecs: Microsoft or IMA
+         * ADPCM, or MP3 if `mp3`.
+         */
+        bool decodable(bool mp3) const;
     };
     /** The headers' flags that are the program's. */
     ///@{
@@ -36,7 +45,7 @@ public:
     static constexpr uint32_t kEndLoop = 8;
     ///@}
 
-    /** At a volume (setVolume); the mixer has to outlive this. */
+    /** At a volume (setVolume); the mixer has to outlive this. A format that isn't PCM is decoded as it's written. */
     WavePlayback(audio::Mixer &mixer, const Format &format, uint32_t volume);
     ~WavePlayback();
     WavePlayback(const WavePlayback &) = delete;
@@ -47,7 +56,7 @@ public:
      * are finished together, when it's done.
      * @param flags The header's.
      * @param loops How often a loop that begins here plays.
-     * @return False if it isn't whole samples.
+     * @return False if it isn't whole samples (of PCM).
      */
     bool write(uint32_t header, std::span<const uint8_t> data, uint32_t flags, uint32_t loops);
     /** Whether any have been played that finished() hasn't given. */
@@ -70,12 +79,14 @@ public:
     void breakLoop() { _queue->breakLoop(); }
     /**
      * How far it has played, in the units of an MMTIME's kind: milliseconds
-     * or samples, or bytes for any other, which then becomes bytes'.
+     * or samples, or bytes for any other, which then becomes bytes'. A
+     * decoded format's bytes are its bytes a second's share of the time.
      */
     uint32_t position(uint32_t &kind) const;
 
 private:
     void start();
+    std::vector<int16_t> decode(std::span<const uint8_t> data);
 
     audio::Mixer &_mixer;
     Format _format;
@@ -88,6 +99,7 @@ private:
     };
     std::vector<Held> _held;
     audio::SoundHandle _output = audio::kNoSound;
+    std::unique_ptr<audio::Mp3Stream> _mp3; // MP3's frames carry on from one buffer to the next
     uint32_t _volume;
 };
 

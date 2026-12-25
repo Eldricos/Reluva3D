@@ -5,12 +5,18 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <vector>
 
 namespace reluva::test {
 
-/** An AVI of 8 by 4 pixels in Microsoft Video 1, a frame each 100 ms: red, green, blue. */
-inline std::vector<uint8_t> threeColourMovie() {
+/**
+ * An AVI of 8 by 4 pixels in Microsoft Video 1, a frame each 100 ms: red,
+ * green, blue; with a sound stream of `sound` in `soundFormat` (a
+ * WAVEFORMATEX), in one chunk, if they're given.
+ */
+inline std::vector<uint8_t> threeColourMovie(std::span<const uint8_t> soundFormat = {},
+                                             std::span<const uint8_t> sound = {}) {
     std::vector<uint8_t> b;
     auto u32 = [&](uint32_t v) {
         for (int i = 0; i < 4; ++i)
@@ -54,6 +60,18 @@ inline std::vector<uint8_t> threeColourMovie() {
     b.resize(b.size() + 20);
     end();
     end();
+    if (!soundFormat.empty()) {
+        begin("LIST", "strl");
+        begin("strh", nullptr);
+        tag("auds");
+        u32(0);
+        b.resize(b.size() + 44);
+        end();
+        begin("strf", nullptr);
+        b.insert(b.end(), soundFormat.begin(), soundFormat.end());
+        end();
+        end();
+    }
     end();
     begin("LIST", "movi");
     // A block of one colour: the colour with its top bit set, as b >= 0x80.
@@ -64,6 +82,13 @@ inline std::vector<uint8_t> threeColourMovie() {
             b.push_back(uint8_t(colour >> 8));
         }
         end();
+    }
+    if (!sound.empty()) {
+        begin("01wb", nullptr);
+        b.insert(b.end(), sound.begin(), sound.end());
+        end();
+        if (sound.size() & 1)
+            b.push_back(0);
     }
     end();
     end();

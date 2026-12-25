@@ -29,7 +29,8 @@ public:
      * program's use of them. The sound goes to `mixer`, at the volume of
      * `lines`'s wave line (or its own without).
      */
-    DirectShow(Win32Process &process, audio::Mixer &mixer, std::shared_ptr<SoundLines> lines = nullptr);
+    DirectShow(Win32Process &process, audio::Mixer &mixer, std::shared_ptr<SoundLines> lines = nullptr,
+               bool mp3 = false);
     ~DirectShow();
 
     struct State;

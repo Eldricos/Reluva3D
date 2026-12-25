@@ -4,8 +4,9 @@
 
 `src/audio/mp3.{h,cpp}`: MPEG audio, layers I to III, decoded with
 minimp3 (`third_party/minimp3`, public domain). `decodeMp3` decodes a file
-whole; `Mp3Stream` decodes a stream handed over in pieces, as a program hands
-Windows its sound a buffer at a time.
+whole; `Mp3Stream` decodes a stream handed over in pieces, as Windows'
+[Audio Compression Manager](../x86/acm.md) and [wave mapper](../x86/wave-out.md)
+are given it.
 
 ## What Reluva supports
 
@@ -73,3 +74,5 @@ is decoded by `Mp3Stream` and not by `decodeMp3`.
 
 - `audio::decodeSound`, and so every engine that reads sound files: MP3
   files, and MP3 in WAVE files and films.
+- [The Audio Compression Manager](../x86/acm.md) and
+  [the wave mapper](../x86/wave-out.md).
