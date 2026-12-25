@@ -1133,9 +1133,23 @@ fields, and there was no saved game of the program's to check one on.
   were made while the yards held them and bid for nothing, and its
   saves keep no pairings, so Reluva's loader pairs them afresh. Played
   from the start, Reluva's force comes later, 182 by the turret at
-  527.8, and four new ships, made one squad at 544, bid for the moon
-  before its first loss at 548, so it keeps its strength and stays
-  *(confirmed)*. The other
+  527.8. It too falls short, at 500.9, four ships at 1125, but a cruiser
+  alone on a 2900 attack, the least of the goals short, is let go and
+  makes it five at the next plan; the program has no ship spare
+  *(confirmed)*. The lateness starts at the player's base. The
+  program's east group, `bbattle9`, `bcruise210`, `bdestroy11` and
+  `bdestroy12`, flies through it in formation, and `bdestroy11`, at the
+  formation's front left, is dead by 424.6; the moon's attack is then
+  short a ship, and `bcruise117`, standing at (2151, 1383) since 412, is
+  sent there at 424.6 *(confirmed)*. Reluva's group, the same four in
+  the same slots at 415, is fighting the turret at (3589, 4669) by
+  420.9, and its destroyer, on a route of three points, swings east to
+  (3709, 4521) by 424.9; the battleship is left nearest the player's
+  ships and turrets, all take it as their nearest, and the destroyer,
+  untouched till 437, is dead at 442.9. Its moon attack has four ships
+  meanwhile, so its `bcruise117`, alone on the (5000, 4600) attack,
+  waits there till 436.9 *(confirmed)*. What turns the destroyer east
+  is open. The other
   missions' reruns with it, cut short at 829 to 1239 seconds where
   they ran 14 at once on four processors, part from the run before
   within 30 to 120 seconds, mostly by their freighters; Federation 2
