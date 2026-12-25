@@ -24,7 +24,7 @@ doors, water, ice, rollers, gates, teleporters, things to wear, crumbling
 floors, powder kegs, burrows, signs, time limits and six creatures, with music
 and sound effects, chapters that open as one plays, stories, going back a move
 at a time, medals for few moves, and replays and a ghost of the best run,
-and going on with a level that was left. The
+a map of the whole level, and going on with a level that was left. The
 editor draws, tests and saves levels of up to 128 by 128 cells, says what's
 wrong with them, and writes the stories. What it doesn't do yet is in
 [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#not-yet-as-the-original).
@@ -50,6 +50,7 @@ does in [rules.md](systems/rules.md). To draw your own pictures, see
 | Move | Arrows, or W A S D | D-pad or left stick |
 | Select | Enter or Space | Bottom button |
 | Rewind | Backspace or Z | Left shoulder button |
+| Map of the level | M or Tab | Back |
 | Restart the level | R | Top button |
 | Menu or back | Escape | Start |
 
@@ -71,7 +72,7 @@ the launcher's settings for the game.
 | [formats/tiles.md](formats/tiles.md) | `tiles.png`, a game's own pictures |
 | [formats/sounds.md](formats/sounds.md) | A game's music, and sounds of its own |
 | [systems/rules.md](systems/rules.md) | What every tile, thing and creature does, and when |
-| [systems/play.md](systems/play.md) | Playing: chapters, stories, going back a move, leaving and coming back, medals, the best run and what's kept |
+| [systems/play.md](systems/play.md) | Playing: chapters, stories, going back a move, the map, leaving and coming back, medals, the best run and what's kept |
 | [systems/editor.md](systems/editor.md) | The level editor, its tools and checks |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | What it doesn't do yet |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been tried yet |
@@ -87,7 +88,7 @@ the launcher's settings for the game.
 | `formats/` | Reading and writing levels, stories and games |
 | `render/` | The pictures, the text, the view of a level and the pages of a story |
 | `audio/` | The sound effects and the music |
-| `ui/` | The controls, the title, the lists of chapters and levels, playing a level, telling a story, progress and the games left unfinished |
+| `ui/` | The controls, the title, the lists of chapters and levels, playing a level, the map, telling a story, progress and the games left unfinished |
 | `editor/` | The level editor: its changes to a level (`level_edit.h`), a story (`story_edit.h`) and the game (`game_list.h`), its screens and its dialogs |
 | `starter/` | The starter game |
 | `tools/` | `reluva-tool tilepuzzle` commands (`reluva-tool help tilepuzzle` lists them) |

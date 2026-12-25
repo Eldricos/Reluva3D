@@ -28,7 +28,7 @@ level.solution: W4R70
 level.solved: yes
 screen.levels: 320x200 cc06b5301fe70ea6
 screen.intro: 320x200 513b04e9e8e45874
-screen.paused: 320x200 a92a985617a541a7
+screen.paused: 320x200 db565f11b965ae76
 screen.rewound: 320x200 ee94175e0728d5a7
 screen.won: 320x200 3aa19a1ef0e0fa93
 screen.levels again: 320x200 104d85b011c2b4d4
@@ -40,6 +40,8 @@ screen.race: 320x200 c245339f8f32742e
 screen.a level left: 320x200 441d25b169b05208
 screen.the card of one left: 320x200 8ce3dd8d12d5923d
 screen.gone on with: 320x200 455087c7811a6b6e
+screen.the map: 640x400 8ae5d346741d2b98
+screen.the map while paused: 640x400 8ae5d346741d2b98
 screen.left again: 320x200 441d25b169b05208
 left.game: 2 moves, W61R15
 screen.not saved: 640x480 3ef0bb81fcd4004f

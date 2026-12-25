@@ -25,6 +25,7 @@
 #include <cstring>
 #include <filesystem>
 #include <memory>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -302,6 +303,38 @@ void testLeaving(const fs::path &tmp) {
     CHECK(makeResumedScreen(winning.ctx, "a.txt") == nullptr && makeResumedScreen(winning.ctx, "b.txt") == nullptr);
 }
 
+// The map stops the game, at whatever size its level is drawn.
+void testMap(const fs::path &tmp) {
+    for (const auto &[w, h] : {std::pair(20, 12), std::pair(60, 40), std::pair(kMaxLevelSize, kMaxLevelSize)}) {
+        Stage stage(tmp / std::to_string(w));
+        Level level(w, h);
+        level.setThing(1, 1, {ThingKind::kPlayer, Direction::kDown});
+        level.setThing(w - 2, h - 2, {ThingKind::kGem, Direction::kNone});
+        level.setThing(1, 6, {ThingKind::kBeetle, Direction::kRight});
+        level.setGround(w - 1, h - 1, Ground::kExit);
+        stage.ctx.pack.levels.push_back({"a.txt", level, {}});
+        stage.open(makePlayScreen(stage.ctx, 0));
+        stage.play(key::kReturn, 40);
+        stage.play('m', 1);
+        CHECK(stage.open() == 2 && stage.picture().size() == size_t(640) * 400);
+        const std::vector<uint8_t> map = stage.picture();
+        CHECK(std::set<uint8_t>(map.begin(), map.end()).size() > 4);
+        stage.play(key::kLShift, 119); // to the same moment of all that flashes
+        CHECK(stage.picture() == map);
+        stage.play('m', 1);
+        CHECK(stage.open() == 1);
+        stage.play(key::kLShift, 100);
+        stage.play('m', 1);
+        CHECK(stage.picture() == map);
+        stage.click(5, 5);
+        CHECK(stage.open() == 1);
+        // It goes on with the first move.
+        stage.play(key::kRight, 60);
+        stage.play('m', 1);
+        CHECK(stage.picture() != map);
+    }
+}
+
 // A page with nothing left on it once its picture can't be shown is passed over.
 void testTelling(const fs::path &tmp) {
     Stage stage(tmp);
@@ -422,6 +455,7 @@ static const reluva::test::Suite kSuite("tilepuzzle.unit.screens",
                                             {"the card", [](const auto &tmp) { testCard(tmp); }},
                                             {"losing", [](const auto &tmp) { testLosing(tmp); }},
                                             {"leaving a level", [](const auto &tmp) { testLeaving(tmp); }},
+                                            {"the map", [](const auto &tmp) { testMap(tmp); }},
                                             {"telling a story", [](const auto &tmp) { testTelling(tmp); }},
                                             {"the story editor", [](const auto &tmp) { testStoryEditor(tmp); }},
                                             {"the whole game's", [](const auto &tmp) { testGameScreen(tmp); }},

@@ -29,6 +29,13 @@ Point placeOf(const Mover &mover);
 void drawWorld(Surface &out, const Art &art, const World &world, const View &view, int clock);
 /** Another run's player, over the game: thin and pale. */
 void drawGhost(Surface &out, const Art &art, const Mover &player, const View &view);
+/**
+ * All of a level as it stands, as large as it fits: its tiles, or with less
+ * room half of each, or a plain colour for each cell. The player has a frame.
+ */
+void drawMap(Surface &out, const Art &art, const World &world, const Rect &area, int clock);
+/** The colour of a cell that's too small to be more, where a thing goes before the ground. */
+uint8_t mapColor(Ground ground, ThingKind thing);
 /** A level as it's designed. */
 void drawLevel(Surface &out, const Art &art, const Level &level, const View &view);
 

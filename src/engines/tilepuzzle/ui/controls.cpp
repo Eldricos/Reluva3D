@@ -24,6 +24,7 @@ std::vector<input::Action> gameActions() {
         {"right", "Move Right", kContext, {"key:RightArrow", "key:D", "pad:GamepadDpadRight", "axis:0+"}},
         {"select", "Select", kContext, {"key:Enter", "key:Space", "pad:GamepadFaceDown"}},
         {"rewind", "Rewind", kContext, {"key:Backspace", "key:Z", "pad:GamepadL1"}},
+        {"map", "Level Map", kContext, {"key:M", "key:Tab", "pad:GamepadBack"}},
         {"restart", "Restart Level", kContext, {"key:R", "pad:GamepadFaceUp"}},
         {"menu", "Menu or Back", kContext, {"key:Escape", "pad:GamepadStart"}},
     };

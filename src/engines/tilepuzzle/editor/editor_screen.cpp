@@ -87,36 +87,6 @@ Rect buttonArea(int i) {
 }
 
 // What a cell looks like on the small map.
-uint8_t miniColor(Ground ground, Thing thing) {
-    if (thing.kind == ThingKind::kPlayer)
-        return ega::kWhite;
-    if (isCreature(thing.kind))
-        return ega::kLightRed;
-    if (thing.kind == ThingKind::kGem)
-        return ega::kLightCyan;
-    if (isPushed(thing.kind))
-        return ega::kGrey;
-    if (thing.kind != ThingKind::kNone || doorColor(ground) >= 0)
-        return ega::kYellow;
-    if (isWall(ground))
-        return ega::kBrown;
-    if (isLinked(ground))
-        return ega::kMagenta;
-    switch (ground) {
-    case Ground::kWater:
-        return ega::kBlue;
-    case Ground::kIce:
-        return ega::kCyan;
-    case Ground::kExit:
-        return ega::kLightGreen;
-    case Ground::kFloor:
-    case Ground::kFlagstones:
-        return ega::kBlack;
-    default:
-        return ega::kDarkGrey;
-    }
-}
-
 class EditorScreen : public Screen {
 public:
     explicit EditorScreen(const Context &ctx)
@@ -907,7 +877,7 @@ private:
         for (int y = 0; y < level().height(); ++y)
             for (int x = 0; x < level().width(); ++x)
                 draw::fillRect(out, r.left + x * scale, r.top + y * scale, scale, scale,
-                               miniColor(level().ground(x, y), level().thing(x, y)));
+                               mapColor(level().ground(x, y), level().thing(x, y).kind));
         Rect seen(_scroll.x * scale / kTileSize, _scroll.y * scale / kTileSize,
                   (_scroll.x + kMap.width()) * scale / kTileSize, (_scroll.y + kMap.height()) * scale / kTileSize);
         seen.clip({0, 0, r.width(), r.height()});

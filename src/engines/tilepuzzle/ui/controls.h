@@ -31,9 +31,10 @@ public:
     void endFrame(System &sys, int ticks);
     ///@}
 
-    /** Whether it was pressed this frame: the menu, restart or select control. */
+    /** Whether it was pressed this frame: the menu, map, restart or select control. */
     ///@{
     bool menu() const { return _pressed.count("menu") != 0; }
+    bool map() const { return _pressed.count("map") != 0; }
     bool restart() const { return _pressed.count("restart") != 0; }
     bool select() const { return _pressed.count("select") != 0; }
     ///@}

@@ -524,7 +524,7 @@ void engineTest(const std::filesystem::path &tmp) {
         (void)engine->create(player, target)->run();
     }
 
-    // The race ended with the window closed: it's gone on with, and left again.
+    // The race ended with the window closed: it's gone on with, looked at from above, and left again.
     {
         Player player(rec);
         player.press(key::kReturn);
@@ -533,7 +533,15 @@ void engineTest(const std::filesystem::path &tmp) {
         player.look("the card of one left");
         player.press(key::kReturn, 300);
         player.look("gone on with");
+        player.press(key::kTab);
+        player.look("the map");
+        player.press(key::kTab);
         player.press(key::kEscape);
+        player.press(key::kDown);
+        player.press(key::kReturn);
+        player.look("the map while paused");
+        player.press(key::kReturn);
+        player.press(key::kUp);
         player.press(key::kUp);
         player.press(key::kReturn);
         player.look("left again");

@@ -145,6 +145,73 @@ void drawGhost(Surface &out, const Art &art, const Mover &player, const View &vi
     art.drawGhost(out, playerTile(player), view.origin.x + at.x, view.origin.y + at.y);
 }
 
+void drawMap(Surface &out, const Art &art, const World &world, const Rect &area, int clock) {
+    const int w = world.width();
+    const int h = world.height();
+    const int most = std::min(area.width() / w, area.height() / h);
+    const int scale = most >= kTileSize ? kTileSize : most >= kTileSize / 2 ? kTileSize / 2 : most;
+    const int left = area.left + (area.width() - w * scale) / 2;
+    const int top = area.top + (area.height() - h * scale) / 2;
+    if (scale == kTileSize) {
+        drawWorld(out, art, world, {area, {left, top}}, clock);
+    } else if (scale == kTileSize / 2) {
+        Surface whole;
+        whole.create(w * kTileSize, h * kTileSize, PixelFormat::kCLUT8);
+        drawWorld(whole, art, world, {{0, 0, whole.w, whole.h}, {0, 0}}, clock);
+        for (int y = 0; y < h * scale; ++y)
+            for (int x = 0; x < w * scale; ++x)
+                out.row(top + y)[left + x] = whole.row(y * 2 + 1)[x * 2 + 1];
+    } else {
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x) {
+                const Ground g = world.ground(x, y);
+                const uint8_t color = isLinked(g) ? linkBright(world.linkColor(x, y)) : mapColor(g, world.item(x, y));
+                draw::fillRect(out, left + x * scale, top + y * scale, scale, scale, color);
+            }
+        for (const Mover &m : world.movers())
+            if (!m.gone)
+                draw::fillRect(out, left + m.x * scale, top + m.y * scale, scale, scale,
+                               mapColor(Ground::kFloor, m.kind));
+        draw::fillRect(out, left + world.player().x * scale, top + world.player().y * scale, scale, scale, ega::kWhite);
+    }
+    if (second(clock, kTicksPerSecond / 3))
+        return;
+    const Point at = placeOf(world.player());
+    for (int edge = 2; edge <= 3; ++edge)
+        draw::frameRect(out, left + at.x * scale / kTileSize - edge, top + at.y * scale / kTileSize - edge,
+                        scale + 2 * edge, scale + 2 * edge, edge == 2 ? ega::kYellow : ega::kLightRed);
+}
+
+uint8_t mapColor(Ground ground, ThingKind thing) {
+    if (thing == ThingKind::kPlayer)
+        return ega::kWhite;
+    if (isCreature(thing))
+        return ega::kLightRed;
+    if (thing == ThingKind::kGem)
+        return ega::kLightCyan;
+    if (isPushed(thing))
+        return ega::kGrey;
+    if (thing != ThingKind::kNone || doorColor(ground) >= 0)
+        return ega::kYellow;
+    if (isWall(ground))
+        return ega::kBrown;
+    if (isLinked(ground))
+        return ega::kMagenta;
+    switch (ground) {
+    case Ground::kWater:
+        return ega::kBlue;
+    case Ground::kIce:
+        return ega::kCyan;
+    case Ground::kExit:
+        return ega::kLightGreen;
+    case Ground::kFloor:
+    case Ground::kFlagstones:
+        return ega::kBlack;
+    default:
+        return ega::kDarkGrey;
+    }
+}
+
 void drawLevel(Surface &out, const Art &art, const Level &level, const View &view) {
     eachCell(view, level.width(), level.height(), [&](int x, int y, int px, int py) {
         art.drawGround(out, level.ground(x, y), level.linkColor(x, y), px, py);

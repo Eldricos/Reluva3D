@@ -5,8 +5,8 @@
 ## Overview
 
 What the game does around the [rules](rules.md): picking a level, stories,
-going back a move, leaving and coming back, medals, and the player's best run,
-to be watched or raced against.
+going back a move, a map, leaving and coming back, medals, and the player's best
+run, to be watched or raced against.
 
 ## How it works
 
@@ -68,6 +68,17 @@ doesn't give.
 
 A win counts as if the moves taken back had never been made: they aren't in the
 recording, nor in the count of moves.
+
+### The map
+
+*Level Map* shows the whole level as it stands, with a flashing frame around
+the player. The game stands still meanwhile, and until the player moves
+afterwards. It works from the card at the start too, while paused and after
+losing; *Select*, *Menu* or a click goes back. A paused game offers it as well.
+
+It's drawn at twice the game's resolution: with whole tiles up to 40 by 24
+cells, half of each pixel row and column up to 80 by 48, and beyond that a
+plain colour for each cell, as on the editor's small map.
 
 ### Leaving and coming back
 
@@ -168,7 +179,7 @@ each tick, for the ghost. `medalMoves` and `medalFor` (`game/medals.h`) give
 the medals, and `Progress` (`ui/progress.h`) keeps the rest.
 `Unfinished` (`ui/unfinished.h`) keeps the games left: `resumed` plays one again up to
 where it was, and refuses it if the moves don't add up, as after a change to
-the rules. Which chapters are
+the rules. `drawMap` (`render/view.h`) draws the map. Which chapters are
 open isn't kept: `standing` (`ui/standing.h`) works it out from what's been won.
 
 ## Sources and checks
@@ -180,7 +191,7 @@ open isn't kept: `standing` (`ui/standing.h`) works it out from what's been won.
   and the ghost's path; `tilepuzzle.unit.formats` checks what's kept, old
   files and changed levels among it. `tilepuzzle.unit.formats` and
   `tilepuzzle.unit.screens` leave games, lost ones too, and go on with them, from
-  the launcher as well.
+  the launcher as well, and look at the map at each of its sizes.
   `tilepuzzle.unit.chapters` checks when a
   chapter opens and where a player goes next. `tilepuzzle.engine` goes back,
   watches and races with the keys, opens a chapter, and is told stories.

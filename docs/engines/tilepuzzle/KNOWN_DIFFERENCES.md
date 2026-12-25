@@ -26,6 +26,8 @@ What the engine doesn't do yet:
   [the palette](formats/tiles.md#the-palette).
 - A level has one game left in it at a time: leaving it again takes the place of
   the one before.
+- On the map of a level too large for whole tiles, the
+  [symbols](systems/rules.md#symbols) can't be told from one another.
 
 ## Additions outside the game
 

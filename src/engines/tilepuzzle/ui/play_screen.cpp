@@ -7,6 +7,7 @@
 #include "engines/tilepuzzle/game/playthrough.h"
 #include "engines/tilepuzzle/render/text.h"
 #include "engines/tilepuzzle/render/view.h"
+#include "engines/tilepuzzle/ui/map_screen.h"
 #include "engines/tilepuzzle/ui/standing.h"
 #include "engines/tilepuzzle/ui/story_screen.h"
 
@@ -32,6 +33,7 @@ constexpr int kFastReplay = 4;
 enum class Choice {
     kPlay,
     kResume,
+    kMap,
     kRace,
     kWatchBest,
     kReadStory,
@@ -48,6 +50,8 @@ const char *choiceText(Choice choice) {
         return "Play";
     case Choice::kResume:
         return "Go on where you left";
+    case Choice::kMap:
+        return "Look at the map";
     case Choice::kRace:
         return "Race your best run";
     case Choice::kWatchBest:
@@ -118,6 +122,8 @@ public:
     void leaving(Context &ctx) override { keep(ctx); }
 
     void shown(Context &ctx) override {
+        if (std::exchange(_looking, false))
+            return;
         if (!_index)
             return;
         if (_telling) {
@@ -166,6 +172,8 @@ public:
             return restart();
         if (controls.rewind() && (_state == State::kPlaying || _state == State::kWaiting || _state == State::kDied))
             return rewind(ctx);
+        if (controls.map() && _state != State::kWon && _state != State::kWatching)
+            return look(ctx);
         if (controls.menu())
             return menu(ctx);
         if (controls.select())
@@ -293,6 +301,14 @@ private:
         _kept = err.ok;
     }
 
+    // Shows the map. The game stands still until the player, back from it, moves.
+    void look(Context &ctx) {
+        _looking = true;
+        if (_state == State::kPlaying)
+            enter(State::kWaiting);
+        ctx.push(makeMapScreen(shown(), _level.title));
+    }
+
     void pick(Context &ctx, const Controls &controls) {
         const int choices = int(card().choices.size());
         // Moving is as good as a key to start with, where it doesn't pick anything.
@@ -319,6 +335,8 @@ private:
             return enter(State::kPlaying);
         case Choice::kResume:
             return resume();
+        case Choice::kMap:
+            return look(ctx);
         case Choice::kRace:
             _ghost = playerPath(_level, _best.run);
             return enter(State::kPlaying);
@@ -520,7 +538,7 @@ private:
             c.heading = "Paused";
             if (_index && _game.world().moves() > 0)
                 c.lines = {_kept ? "Leaving keeps your place" : "Your place can't be kept"};
-            c.choices = {Choice::kGoOn, Choice::kRestart, Choice::kLeave};
+            c.choices = {Choice::kGoOn, Choice::kMap, Choice::kRestart, Choice::kLeave};
             break;
         case State::kDied:
             c.heading = deathText(_game.world().death());
@@ -599,7 +617,8 @@ private:
     bool _ending = false;  // the win was the game's last
     bool _telling = false; // a story is over this screen
     bool _justTold = false;
-    bool _kept = true; // the game could be, when it was paused
+    bool _looking = false; // the map is over this screen
+    bool _kept = true;     // the game could be, when it was paused
     std::optional<Replay> _replay;
     State _watchedIn = State::kIntro;
     std::vector<Mover> _ghost; // where the best run's player is on each tick; empty without a race
