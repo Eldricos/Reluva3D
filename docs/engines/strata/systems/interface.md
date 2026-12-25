@@ -34,16 +34,21 @@ Monster** and **Reveal the Map**.
 degrees), *Mouse Speed*, *Mouse Look*, *Invert Mouse*, *Always Run*,
 *Autoaim*, *Crosshair*, *Frames a Second*, *Effects Volume* and *Music
 Volume*, kept in the save folder's `options.ini`
-([saves.md](../formats/saves.md#optionsini)).
+([saves.md](../formats/saves.md#optionsini)). The launcher's **Game
+Options** set *Detail*, *Always Run*, *Autoaim* and *Mouse Look* too: one
+changed in the game holds until it's changed in the launcher again.
 
 Menus answer the keys, the mouse (pointing and clicking, the wheel) and
-a gamepad.
+a gamepad. A line that can't be chosen, such as an empty save slot to
+load, does nothing when clicked. The title's backdrop, the blinking and
+the tally's lines keep time by the clock, at any frame rate.
 
 ### The status bar
 
 The bar along the bottom shows health, armour, the weapon in hand and
 its ammunition, which of the six weapons are carried, the keycards, and
-every kind of ammunition against what can be carried. Over the view: a
+every kind of ammunition against what can be carried. Each keycard's
+slot has its letter, R, B or Y, as well as its colour. Over the view: a
 crosshair, messages for a few seconds, the time left on powerups, and
 the screen tinted red when hurt, gold on a pickup, green in the hazard
 suit and pale blue with the shield, blinking in a powerup's last four
@@ -53,8 +58,10 @@ seconds.
 
 Tab shows the map from above over the view, north up and centred on the
 player: the walls they've seen, coloured by what they are (solid, steps,
-doors, keyed doors in their colour, teleporters, secrets shown as solid
-walls), the player as an arrow, and the kills, items, secrets and time.
+doors, teleporters, secrets shown as solid walls), the player as an
+arrow, and the kills, items, secrets and time. A keyed door is drawn
+thicker, in its key's colour and with its letter, so the red one isn't
+mistaken for a wall.
 With the map scanner, the walls not yet seen show grey. The zoom keys
 change its scale.
 
@@ -68,7 +75,9 @@ down.
 
 After an exit, the tally shows a line at a time the kills, items and secrets as
 shares of the map's totals, and the time against the par; use or fire
-goes on. After an episode's last map, its ending plays to `@victory`.
+goes on, though not in its first half second. After an episode's last
+map, its ending plays to `@victory`; a key goes on to the title after its
+first second.
 
 ### Controls
 

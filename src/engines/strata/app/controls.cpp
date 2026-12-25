@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <utility>
 
 namespace reluva::strata {
 
@@ -81,6 +82,17 @@ bool toBool(const std::string &s, bool fallback) {
     return s.empty() ? fallback : s != "0" && s != "false" && s != "off";
 }
 
+// The options the launcher sets too, by its setting and the file's key.
+constexpr std::pair<const char *, const char *> kShared[] = {{"strata_detail", "detail"},
+                                                             {"strata_always_run", "always_run"},
+                                                             {"strata_autoaim", "autoaim"},
+                                                             {"strata_mouse_look", "mouse_look"}};
+
+// The file's key for the launcher's own value of an option, as it was when the file was written.
+std::string launcherKey(const char *key) {
+    return std::string("launcher_") + key;
+}
+
 } // namespace
 
 void Options::load(const std::map<std::string, std::string> &settings, const std::filesystem::path &file) {
@@ -93,23 +105,40 @@ void Options::load(const std::map<std::string, std::string> &settings, const std
     alwaysRun = toBool(get("strata_always_run"), alwaysRun);
     autoaim = toBool(get("strata_autoaim"), autoaim);
     mouseLook = toBool(get("strata_mouse_look"), mouseLook);
+    fromLauncher.clear();
+    for (const auto &[setting, key] : kShared)
+        fromLauncher[key] = get(setting);
 
     Config ini;
     std::error_code ec;
     if (!std::filesystem::is_regular_file(file, ec) || ini.load(file))
         return;
     const std::string s = "options";
-    detail = toInt(ini.get(s, "detail"), detail, 0, 2);
+    // Changed in the launcher since the game saved it: the launcher's wins, and the file is written again to
+    // say so, or changing the launcher back would bring the game's old value back with it.
+    bool launcherChanged = false;
+    const auto mine = [&](const char *key) {
+        const bool same = ini.get(s, launcherKey(key)) == fromLauncher[key];
+        launcherChanged = launcherChanged || !same;
+        return same;
+    };
+    if (mine("detail"))
+        detail = toInt(ini.get(s, "detail"), detail, 0, 2);
     fov = toInt(ini.get(s, "fov"), fov, 60, 120);
     sensitivity = toInt(ini.get(s, "sensitivity"), sensitivity, 1, 10);
     invertMouse = toBool(ini.get(s, "invert_mouse"), invertMouse);
-    alwaysRun = toBool(ini.get(s, "always_run"), alwaysRun);
-    autoaim = toBool(ini.get(s, "autoaim"), autoaim);
-    mouseLook = toBool(ini.get(s, "mouse_look"), mouseLook);
+    if (mine("always_run"))
+        alwaysRun = toBool(ini.get(s, "always_run"), alwaysRun);
+    if (mine("autoaim"))
+        autoaim = toBool(ini.get(s, "autoaim"), autoaim);
+    if (mine("mouse_look"))
+        mouseLook = toBool(ini.get(s, "mouse_look"), mouseLook);
     crosshair = toBool(ini.get(s, "crosshair"), crosshair);
     showFps = toBool(ini.get(s, "show_fps"), showFps);
     effectsVolume = toInt(ini.get(s, "effects_volume"), effectsVolume, 0, 100);
     musicVolume = toInt(ini.get(s, "music_volume"), musicVolume, 0, 100);
+    if (launcherChanged)
+        save(file);
 }
 
 void Options::save(const std::filesystem::path &file) const {
@@ -129,6 +158,10 @@ void Options::save(const std::filesystem::path &file) const {
     ini.set(s, "show_fps", showFps ? "1" : "0");
     ini.set(s, "effects_volume", std::to_string(effectsVolume));
     ini.set(s, "music_volume", std::to_string(musicVolume));
+    for (const auto &[setting, key] : kShared) {
+        const auto it = fromLauncher.find(key);
+        ini.set(s, launcherKey(key), it == fromLauncher.end() ? std::string() : it->second);
+    }
     ini.save();
 }
 

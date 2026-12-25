@@ -36,8 +36,14 @@ struct Options {
     bool showFps = false;
     int effectsVolume = 80; // 0 to 100
     int musicVolume = 60;
+    /** The launcher's own values of the options it shares (detail, always_run, autoaim, mouse_look), as loaded. */
+    std::map<std::string, std::string> fromLauncher;
 
-    /** The launcher's settings for this game first, then the file's over them. */
+    /**
+     * The launcher's settings for this game first, then the file's over
+     * them; but of the options the launcher shares, the file's only while
+     * the launcher's are what they were when it was saved.
+     */
     void load(const std::map<std::string, std::string> &settings, const std::filesystem::path &file);
     void save(const std::filesystem::path &file) const;
 };

@@ -140,6 +140,7 @@ private:
     float _horizon = 0;
     uint32_t _tick = 0;
     int _skyTex = kNone;
+    uint8_t _skyTop = 0;
     Frame *_out = nullptr;
     const Level *_level = nullptr;
     std::vector<float> _depth;

@@ -132,7 +132,10 @@ private:
     uint64_t _lastMillis = 0;
     double _ticksDue = 0;
     float _frac = 0;
-    uint32_t _frameTick = 0; // for the title's and menus' own animation
+    // The title's, menus' and tally's own clock: milliseconds, and the same in 60ths of a second, so they
+    // keep their pace at any frame rate.
+    uint64_t _uiMillis = 0;
+    uint32_t _uiTick = 0;
     bool _automap = false;
     float _mapZoom = 0.35f; // screen pixels a map unit, on an 800-high screen
     int _fpsFrames = 0;

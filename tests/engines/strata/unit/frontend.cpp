@@ -1,0 +1,214 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// Strata's front end: menus clicked with the mouse, the options the
+// launcher and the game's own Options menu both set, the tally's pace at
+// any frame rate, and the ending.
+
+#include "common/headless_system.h"
+#include "engines/strata/app/audio_out.h"
+#include "engines/strata/app/canvas.h"
+#include "engines/strata/app/content.h"
+#include "engines/strata/app/controls.h"
+#include "engines/strata/app/game.h"
+#include "engines/strata/app/menu.h"
+#include "engines/strata/project.h"
+#include "engines/strata/starter/demo.h"
+
+#include "tests/support/test.h"
+
+#include <cstdlib>
+#include <map>
+#include <memory>
+#include <string>
+
+using namespace reluva;
+using namespace reluva::strata;
+
+namespace {
+
+// A line that can't be chosen chooses nothing when clicked: not the line selected before it.
+void testDisabledLine(const std::filesystem::path &) {
+    Canvas canvas;
+    CHECK(!canvas.init());
+    Surface screen;
+    screen.create(1280, 800, PixelFormat::kRGBA32);
+    canvas.target(screen);
+    std::string chosen;
+    MenuStack menus;
+    Menu m;
+    m.title = "Load Game";
+    for (const char *name : {"Slot 1", "Slot 2", "Slot 3"}) {
+        MenuItem item;
+        item.label = name;
+        item.choose = [&chosen, name] { chosen = name; };
+        item.enabled = std::string(name) != "Slot 2";
+        m.items.push_back(item);
+    }
+    menus.push(m);
+    menus.draw(canvas);
+    // Clicked all the way down the middle, with Slot 1 selected each time.
+    int one = 0;
+    int three = 0;
+    for (int y = 0; y < 800; ++y) {
+        chosen.clear();
+        menus.top().selected = 0;
+        menus.click(640, y);
+        one += chosen == "Slot 1" ? 1 : 0;
+        three += chosen == "Slot 3" ? 1 : 0;
+    }
+    CHECK(one > 0 && three > 0);
+    CHECK(std::abs(one - three) <= 1); // Slot 2's line chose neither
+
+    // A menu just opened has no lines drawn to click yet.
+    menus.push(m);
+    for (int y = 0; y < 800; ++y)
+        CHECK(!menus.click(640, y));
+}
+
+// The launcher's options start the game's; one changed in the game holds until the launcher's changes.
+void testLauncherOptions(const std::filesystem::path &tmp) {
+    const auto file = tmp / "options.ini";
+    std::map<std::string, std::string> launcher{{"strata_detail", "low"}, {"strata_autoaim", "0"}};
+    Options o;
+    o.load(launcher, file);
+    CHECK(o.detail == 0);
+    CHECK(!o.autoaim);
+    // Changed in the game, with something else: kept over the launcher's next time.
+    o.detail = 2;
+    o.musicVolume = 30;
+    o.save(file);
+    Options again;
+    again.load(launcher, file);
+    CHECK(again.detail == 2);
+    CHECK(!again.autoaim);
+    CHECK(again.musicVolume == 30);
+    // The launcher's changed since: it wins, for that option only.
+    launcher["strata_autoaim"] = "1";
+    Options after;
+    after.load(launcher, file);
+    CHECK(after.autoaim);
+    CHECK(after.detail == 2);
+    launcher["strata_detail"] = "high";
+    Options last;
+    last.load(launcher, file);
+    CHECK(last.detail == 1);
+    CHECK(last.musicVolume == 30);
+    // Back in the launcher to what it was when the game changed it: the launcher's latest still wins.
+    launcher["strata_detail"] = "low";
+    Options back;
+    back.load(launcher, file);
+    CHECK(back.detail == 0);
+}
+
+// The demo, made in `tmp` and played from New Game, a frame at a time at `fps`.
+struct Run {
+    Project project;
+    Content content;
+    Canvas canvas;
+    Surface screen;
+    GameTarget target;
+    HeadlessSystem sys;
+    AudioOut audio;
+    std::unique_ptr<Game> game;
+    int fps;
+
+    Run(const std::filesystem::path &tmp, int fps, bool lastMap) : fps(fps) {
+        const auto dir = tmp / ("game" + std::to_string(fps) + (lastMap ? "last" : ""));
+        CHECK(!writeStarterProject(dir, false));
+        CHECK(!Project::load(dir, project));
+        // With the next map gone, the first map's exit ends the game.
+        if (lastMap)
+            std::filesystem::remove(project.mapFile("map02"));
+        content.load(project);
+        CHECK(!canvas.init());
+        screen.create(1280, 800, PixelFormat::kRGBA32);
+        canvas.target(screen);
+        target.path = dir;
+        target.savePath = dir / "saves"; // the next map's autosave goes there, not in the working folder
+        game = std::make_unique<Game>(sys, content, target, audio, canvas);
+        CHECK(!game->newGame(0, 0));
+    }
+
+    void frames(uint64_t millis) {
+        for (const uint64_t end = sys.getMillis() + millis; sys.getMillis() < end;) {
+            sys.delayMillis(1000 / uint32_t(fps));
+            game->update(sys.getMillis());
+            game->draw(screen);
+        }
+    }
+
+    void key(EventType type) const {
+        Event e;
+        e.type = type;
+        e.key = key::kReturn;
+        game->event(e);
+    }
+
+    // Enter pressed and held a while, as a key is, then let go.
+    void tap() {
+        key(EventType::kKeyDown);
+        frames(60);
+        key(EventType::kKeyUp);
+        frames(60);
+    }
+
+    // The exit switch used, as map01's test uses it.
+    void exitMap() {
+        frames(100);
+        World &world = *game->world();
+        world.placePlayer({832, 830}, kPi / 2);
+        TickInput use;
+        use.use = true;
+        world.tick(use);
+        frames(100);
+    }
+};
+
+// The tally takes no key to go on for its first half second, at 30 frames a second as at 240.
+void testTallyPace(const std::filesystem::path &tmp) {
+    for (const int fps : {30, 240}) {
+        Run r(tmp, fps, false);
+        r.exitMap();
+        CHECK(!r.game->playing());
+        r.frames(200);
+        r.key(EventType::kKeyDown);
+        r.key(EventType::kKeyUp);
+        r.frames(50);
+        CHECK(!r.game->playing());
+        r.frames(300);
+        r.key(EventType::kKeyDown);
+        r.key(EventType::kKeyUp);
+        r.frames(100);
+        CHECK(r.game->playing());
+    }
+}
+
+// The ending holds its first second, though the key that left the tally is still down; then a key goes on.
+void testFinale(const std::filesystem::path &tmp) {
+    Run r(tmp, 60, true);
+    r.exitMap();
+    r.frames(600);
+    r.tap();
+    CHECK(!r.game->playing());
+    // Had the ending gone by, these would be New Game and its skill on the title.
+    r.tap();
+    r.tap();
+    CHECK(!r.game->playing());
+    r.frames(1000);
+    r.tap();
+    r.tap();
+    r.tap();
+    CHECK(r.game->playing());
+}
+
+} // namespace
+
+static const reluva::test::Suite
+    kSuite("strata.unit.frontend",
+           {
+               {"disabled line", [](const std::filesystem::path &tmp) { testDisabledLine(tmp); }},
+               {"launcher options", [](const std::filesystem::path &tmp) { testLauncherOptions(tmp); }},
+               {"tally pace", [](const std::filesystem::path &tmp) { testTallyPace(tmp); }},
+               {"finale", [](const std::filesystem::path &tmp) { testFinale(tmp); }},
+           });

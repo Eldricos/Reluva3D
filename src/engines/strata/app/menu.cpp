@@ -8,6 +8,8 @@
 namespace reluva::strata {
 
 void MenuStack::push(Menu m) {
+    // The boxes drawn were the menu below's: a click before the next draw mustn't land on them.
+    _hits.clear();
     m.selected = std::clamp(m.selected, 0, std::max(0, int(m.items.size()) - 1));
     if (!m.items.empty() && !m.items[size_t(m.selected)].enabled) {
         _menus.push_back(std::move(m));
@@ -89,9 +91,14 @@ bool MenuStack::hover(int x, int y) {
 }
 
 bool MenuStack::click(int x, int y) {
+    if (_menus.empty())
+        return false;
     for (const Hit &h : _hits)
         if (x >= h.x && y >= h.y && x < h.x + h.w && y < h.y + h.h) {
-            hover(x, y);
+            // A line that's off chooses nothing: not the one selected before.
+            if (size_t(h.index) >= top().items.size() || !top().items[size_t(h.index)].enabled)
+                return false;
+            top().selected = h.index;
             return choose();
         }
     return false;

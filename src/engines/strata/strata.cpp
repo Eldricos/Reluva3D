@@ -270,8 +270,9 @@ public:
         caps.nativeControls = NativeControls::kLauncherOnly;
         caps.pauseRestriction = "Escape opens the game's own menu, which pauses it; the launcher's pause hasn't "
                                 "been checked by hand yet.";
-        caps.fpsRestriction = "The game ticks 60 times a second whatever the frame rate, drawing between ticks; "
-                              "a frame cap hasn't been tried on displays yet.";
+        caps.fpsRestriction = "The game ticks 60 times a second whatever the frame rate, drawing between ticks, "
+                              "and its title, menus and tally keep time by the clock; a frame cap hasn't been "
+                              "tried on displays yet.";
         return caps;
     }
 

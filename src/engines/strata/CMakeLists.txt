@@ -54,8 +54,9 @@ reluva_add_engine_tests(strata
     SOURCES
         ${tests}/unit/detection.cpp
         ${tests}/unit/editor.cpp
+        ${tests}/unit/frontend.cpp
         ${tests}/unit/maps.cpp
         ${tests}/unit/world.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.editor unit.maps unit.world engine)
+        unit.detection unit.editor unit.frontend unit.maps unit.world engine)

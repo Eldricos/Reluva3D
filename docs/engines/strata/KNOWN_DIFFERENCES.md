@@ -41,8 +41,8 @@ What games of the kind had that Strata doesn't:
 - **No sloped floors, and no rooms over rooms.** A place on a map is in
   one sector, with one floor and one ceiling.
 - **No swimming:** water and slime are floors that can hurt.
-- **The launcher's pause and frame cap aren't offered**; Escape pauses the
-  game in its menu.
+- **The launcher's pause and frame cap aren't offered**, not yet having
+  been tried by hand on displays; Escape pauses the game in its menu.
 
 ## Additions outside the game
 

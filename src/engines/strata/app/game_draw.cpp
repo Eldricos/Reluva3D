@@ -25,6 +25,8 @@ constexpr Rgba kLabel{150, 190, 185, 255};
 constexpr Rgba kNumber{255, 222, 140, 255};
 constexpr Rgba kLow{255, 90, 70, 255};
 constexpr Rgba kKeyColours[3] = {{230, 50, 40, 255}, {60, 110, 255, 255}, {250, 215, 40, 255}};
+// Each key's letter beside its colour, for those who can't tell the colours apart.
+constexpr const char *kKeyLetters[3] = {"R", "B", "Y"};
 constexpr const char *kAmmoNames[kAmmoTypes] = {"Bullets", "Shells", "Cells", "Rockets"};
 constexpr const char *kWeaponNames[kWeapons] = {"Fists", "Pistol", "Scattergun", "Autorifle", "Plasma Gun", "Launcher"};
 
@@ -235,10 +237,13 @@ void Game::drawHud() {
     c.text(keyX, labelY, "KEYS", small, kLabel, true);
     for (int k = 0; k < 3; ++k) {
         const int x = keyX + k * int(26 * u);
-        if (ps.keys[size_t(k)])
+        const bool have = ps.keys[size_t(k)];
+        if (have)
             c.fill(x, numberY + int(6 * u), int(18 * u), int(28 * u), kKeyColours[k]);
         else
             c.frame(x, numberY + int(6 * u), int(18 * u), int(28 * u), {70, 80, 80, 255}, std::max(1, int(u)));
+        c.centred(x + int(9 * u), numberY + int(10 * u), kKeyLetters[k], 16 * u,
+                  have ? Rgba{10, 14, 16, 255} : Rgba{70, 80, 80, 255}, true);
     }
 
     // All the ammo.
@@ -274,12 +279,15 @@ void Game::drawAutomap() {
         if (!mapped && !ps.scanner)
             continue;
         Rgba col{210, 70, 60, 255}; // a solid wall
+        int key = 0;                // a key door's, 1 to 3
         if (w.twoSided() && !(w.flags & wallflag::kSecret)) {
             const Sector &f = level.sectors[size_t(w.front)];
             const Sector &b = level.sectors[size_t(w.back)];
             const LineSpecial *sp = lineSpecial(w.special);
             if (sp && (sp->action == Action::kDoor || sp->action == Action::kDoorOpen) && sp->key != KeyColor::kNone)
-                col = kKeyColours[int(sp->key) - 1];
+                key = int(sp->key);
+            if (key)
+                col = kKeyColours[key - 1];
             else if (sp && sp->action == Action::kTeleport)
                 col = {200, 90, 255, 255};
             else if (std::fabs(f.floorZ - b.floorZ) > 0.5f)
@@ -294,6 +302,16 @@ void Game::drawAutomap() {
         const Vec2 a = toScreen(level.vertices[size_t(w.v1)]);
         const Vec2 b = toScreen(level.vertices[size_t(w.v2)]);
         c.line(a.x, a.y, b.x, b.y, col);
+        if (key && mapped) {
+            // Thicker than a wall, and lettered: red against a wall's red is close.
+            const Vec2 along = b - a;
+            const float len = length(along);
+            const Vec2 side = len > 0 ? Vec2{-along.y / len, along.x / len} : Vec2{};
+            for (float o : {-1.5f, -0.75f, 0.75f, 1.5f})
+                c.line(a.x + side.x * o * u, a.y + side.y * o * u, b.x + side.x * o * u, b.y + side.y * o * u, col);
+            const Vec2 mid = (a + b) * 0.5f + side * (10 * u);
+            c.centred(int(mid.x), int(mid.y - 8 * u), kKeyLetters[key - 1], 14 * u, col, true);
+        }
     }
 
     // The player, as an arrow.
@@ -351,7 +369,7 @@ void Game::drawTerminal() {
             at += c.lineHeight(size);
         start = end + 1;
     }
-    const bool blink = (_frameTick / 30) % 2 == 0;
+    const bool blink = (_uiTick / 30) % 2 == 0;
     c.text(x + int(24 * u), y + h - int(40 * u), blink ? "Use or fire to close _" : "Use or fire to close", 18 * u,
            {80, 200, 120, 255});
 }
@@ -361,14 +379,14 @@ void Game::drawTally() {
     const float u = float(c.height()) / 800.0f;
     c.fill(0, 0, c.width(), c.height(), {10, 16, 22, 255});
     // A slow scanline drift behind it.
-    for (int y = int(_frameTick % 8); y < c.height(); y += 8)
+    for (int y = int(_uiTick % 8); y < c.height(); y += 8)
         c.fill(0, y, c.width(), 1, {20, 40, 44, 255});
     const Tally &t = _tally;
     const int cx = c.width() / 2;
     c.centred(cx, int(110 * u), t.title, 44 * u, {255, 220, 120, 255}, true);
     c.centred(cx, int(170 * u), "Completed", 24 * u, kLabel);
 
-    const uint32_t shown = _frameTick - t.shownSince;
+    const uint32_t shown = _uiTick - t.shownSince;
     const int rows = std::min<int>(5, int(shown / 20));
     const std::string lines[5][2] = {
         {"Kills", fraction(t.kills, t.totalKills)},
@@ -385,7 +403,7 @@ void Game::drawTally() {
     if (rows == 5) {
         const std::string next = t.next.empty() ? "The end of the episode" : "Next: " + t.nextTitle;
         c.centred(cx, int(560 * u), next, 28 * u, {255, 255, 255, 255}, true);
-        if ((_frameTick / 30) % 2 == 0)
+        if ((_uiTick / 30) % 2 == 0)
             c.centred(cx, int(640 * u), "Press a key to go on", 20 * u, kLabel);
     }
 }
@@ -400,7 +418,7 @@ void Game::drawFinale() {
     c.centred(cx, int(220 * u), episode, 46 * u, {255, 220, 120, 255}, true);
     c.centred(cx, int(300 * u), "is over. Well fought.", 28 * u, {230, 230, 230, 255});
     c.centred(cx, int(380 * u), "Difficulty: " + std::string(skillName(_skill)), 22 * u, kLabel);
-    if (_frameTick > 60 && (_frameTick / 30) % 2 == 0)
+    if (_uiTick > 60 && (_uiTick / 30) % 2 == 0)
         c.centred(cx, int(560 * u), "Press a key for the title", 20 * u, kLabel);
 }
 
@@ -417,7 +435,7 @@ void Game::drawTitle(Surface &screen) {
         cam.angle += _titleAngle;
         _renderer.fov = float(_options.fov);
         _sprites.clear();
-        _renderer.render(*_titleLevel, cam, _sprites, _frameTick, _frame);
+        _renderer.render(*_titleLevel, cam, _sprites, _uiTick, _frame);
         c.picture(_frame, _content.palette, 0, 0, scale, {0, 0, 0, 120});
     } else {
         c.fill(0, 0, screen.w, screen.h, {10, 14, 20, 255});

@@ -88,9 +88,9 @@ void Game::event(const Event &e) {
         return;
     }
     const bool click = e.type == EventType::kMouseDown || (e.type == EventType::kKeyDown && !e.repeat);
-    if (click && _mode == Mode::kTally && _frameTick - _tally.shownSince > 30)
+    if (click && _mode == Mode::kTally && _uiTick - _tally.shownSince > 30)
         leaveTally();
-    else if (click && _mode == Mode::kFinale && _frameTick > 60)
+    else if (click && _mode == Mode::kFinale && _uiTick > 60)
         showTitle();
 }
 
@@ -99,7 +99,8 @@ void Game::update(uint64_t millis) {
         _lastMillis = millis;
     const uint64_t elapsed = std::min<uint64_t>(millis - _lastMillis, 250);
     _lastMillis = millis;
-    ++_frameTick;
+    _uiMillis += elapsed;
+    _uiTick = uint32_t(_uiMillis * 60 / 1000);
     ++_fpsFrames;
     if (millis - _fpsSince >= 1000) {
         _fps = _fpsFrames;
@@ -140,9 +141,9 @@ void Game::update(uint64_t millis) {
     case Mode::kTally:
     case Mode::kFinale: {
         const bool go = pressed("menu_select") || pressed("menu_back");
-        if (go && _mode == Mode::kTally && _frameTick - _tally.shownSince > 30)
+        if (go && _mode == Mode::kTally && _uiTick - _tally.shownSince > 30)
             leaveTally();
-        else if (go && _mode == Mode::kFinale)
+        else if (go && _mode == Mode::kFinale && _uiTick > 60)
             showTitle();
         break;
     }
@@ -315,7 +316,7 @@ void Game::endMap() {
     t.totalSecrets = _world->totalSecrets();
     t.ticks = _world->time();
     t.par = _level->info.par;
-    t.shownSince = _frameTick;
+    t.shownSince = _uiTick;
     t.inventory = _world->inventory();
     if (!t.next.empty()) {
         Level next;
@@ -333,7 +334,8 @@ void Game::endMap() {
 void Game::leaveTally() {
     if (_tally.next.empty()) {
         _mode = Mode::kFinale;
-        _frameTick = 0;
+        _uiMillis = 0;
+        _uiTick = 0;
         _world.reset();
         _level.reset();
         return;

@@ -40,7 +40,10 @@ public:
     size_t size() const { return _menus.size(); }
     void push(Menu m);
     void pop();
-    void clear() { _menus.clear(); }
+    void clear() {
+        _menus.clear();
+        _hits.clear();
+    }
 
     /** Up or down a line (skipping ones that can't be chosen), and the rest; each says whether it did anything. */
     ///@{

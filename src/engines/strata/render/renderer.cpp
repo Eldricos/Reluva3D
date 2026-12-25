@@ -6,6 +6,7 @@
 #include "common/maths.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <numeric>
 
@@ -61,11 +62,18 @@ void Renderer::render(const Level &level, const Camera &camera, std::span<const 
         _skyTex = _textures.find("SKY1");
     _skyColumn.resize(size_t(w));
     if (_skyTex != kNone) {
-        const int sw = _textures[_skyTex].width;
+        const Texture &sky = _textures[_skyTex];
+        const int sw = sky.width;
         for (int x = 0; x < w; ++x) {
             const float a = camera.angle - float(maths::atan((float(x) + 0.5f - float(w) / 2) / _focal));
             _skyColumn[size_t(x)] = int(std::floor(-a / (2 * kPi) * float(sw))) & (sw - 1);
         }
+        // Above its top the sky is one colour, its top row's commonest: that row repeated would streak.
+        std::array<int, 256> count{};
+        const uint8_t *px = sky.pixels(_tick);
+        for (int x = 0; x < sw; ++x)
+            ++count[px[size_t(x) * size_t(sky.height)]];
+        _skyTop = uint8_t(std::max_element(count.begin(), count.end()) - count.begin());
     }
     _seenWalls.assign(level.walls.size(), 0);
     _cam.sector = level.sectorAt(camera.pos, camera.sector);
@@ -297,14 +305,16 @@ void Renderer::drawSky(int x, int y0, int y1, uint32_t pickId) {
     }
     const Texture &tex = _textures[_skyTex];
     const uint8_t *column = tex.pixels(_tick) + size_t(_skyColumn[size_t(x)] * tex.height);
-    // The texture's lowest rows at the horizon, its top a little over two
-    // thirds of the picture above it.
-    const float scale = float(tex.height) / (float(_out->h) * 0.7f);
+    // The texture's lowest rows at the horizon, its top the same angle above
+    // it at any field of view or shape of picture: at Full detail and 90
+    // degrees, a little over two thirds of the picture up.
+    constexpr float kSkyRise = 0.7744f; // its height in pixels, per pixel of focal length
+    const float scale = float(tex.height) / (_focal * kSkyRise);
     const float atHorizon = float(tex.height) - 8;
     for (int y = y0; y < y1; ++y) {
-        const int v = std::clamp(int(atHorizon + (float(y) + 0.5f - _horizon) * scale), 0, tex.height - 1);
+        const float v = atHorizon + (float(y) + 0.5f - _horizon) * scale;
         const size_t at = size_t(y) * size_t(w) + size_t(x);
-        _out->px[at] = column[v];
+        _out->px[at] = v < 0 ? _skyTop : column[std::min(int(v), tex.height - 1)];
         if (picking)
             _pick[at] = pickId;
     }
