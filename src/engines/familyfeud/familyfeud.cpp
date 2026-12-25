@@ -199,6 +199,7 @@ public:
         caps.resumeRestriction = "The game has no saved games: it keeps only its champions.";
         caps.actionBindings = true;
         caps.nativeControls = NativeControls::kLauncherOnly; // the game has no menu for them
+        caps.joystickEventMode = JoystickEventMode::kRaw;
         caps.manualPause = true;
         caps.maximumSafeFps = 240;
         return caps;
