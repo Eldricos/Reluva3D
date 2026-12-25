@@ -1046,6 +1046,10 @@ is loaded, so the version's loader holds for all of them, and leaves the
 call out where it's unset. How each game plays under any version hasn't
 been tried. Yahtzee and NFS aren't offered it, as their own answers
 above would stay as they are.
+`common.unit.hosted_machine` checks the row and how the setting and the
+tools' `-windows` are read, `gui.unit.labels` that only these engines
+offer it, and each engine's own test the process told of it
+([processor profiles](cpu-profiles.md#used-by)).
 
 [MS-RPRN]: https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-rprn/
 [osversioninfoa]: https://learn.microsoft.com/en-us/windows/win32/api/winnt/ns-winnt-osversioninfoa

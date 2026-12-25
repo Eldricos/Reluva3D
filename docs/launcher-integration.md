@@ -57,7 +57,10 @@ doesn't say it already.
   a CD to copy, a patch or an expansion. Without them, none is offered.
 - [ ] [Options](#options): `options` and `engineOptions`, where the game or
   its engine has choices to offer; the machine's (`hostedMachineOptions`)
-  where its host runs the game's program on Reluva's Windows.
+  where its host runs the game's program on Reluva's Windows, unless the
+  host answers `GetVersion` or the processor's calls itself, as NFS's
+  and Yahtzee's do
+  ([processor profiles](common/x86/cpu-profiles.md#used-by)).
 - [ ] [Documents](#documents): `documents`, where a manual or readme is
   known.
 - [ ] [Players and driving devices](#players-and-driving-devices):
@@ -265,9 +268,14 @@ the CD, not broken, and how to get it.
   and gives them to `setCpuProfile` and `setWindowsVersion` as soon as
   it makes the process, leaving each call out where it's unset; its tool
   takes them as `-cpu`, `-mhz` and `-windows` (`hostedMachineArgument`).
-  LEGO Island, LEGO Alpha Team, Scooby-Doo and Sith offer them, and
-  `gui.unit.labels` checks that those, and only those, have the shared
-  rows ([processor profiles](common/x86/cpu-profiles.md#used-by),
+  A host that answers `GetVersion` or the processor's calls itself
+  offers none of them, as the three come together and one would reach
+  only part of what it names; its game's docs say so, as NFS III's and
+  Ultimate Yahtzee's do. LEGO Island, LEGO Alpha Team, Scooby-Doo and
+  Sith offer them. `common.unit.hosted_machine` checks the rows, how the
+  settings and the tools' arguments are read, and `gui.unit.labels` that
+  those engines, and only those, have the shared rows, all three or none
+  ([processor profiles](common/x86/cpu-profiles.md#used-by),
   [Windows versions](common/x86/windows.md#windows-versions)).
 - The engine reads every setting from `GameTarget::settings`, already
   merged: the game's, then the engine's, then every game's.

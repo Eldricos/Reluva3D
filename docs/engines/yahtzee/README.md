@@ -52,6 +52,11 @@ Open **This game's settings** for Ultimate Yahtzee in the launcher.
 Set **Display Colors** to **High Color (16-bit)** for the next launch.
 The default is **256 Colors**. In player setup, click the arrow beside a
 name to choose a human or computer player, or click the name to type one.
+Its settings have no *Processor*, *Processor Clock (MHz)* or *Windows
+Version*: the host answers `GetVersion` and `GetVersionExA` itself, as
+Windows 95, which a release of Windows chosen wouldn't change, and the
+three come together
+([processor profiles](../../common/x86/cpu-profiles.md#used-by)).
 
 From a table, choose **Help → Yahtzee Rules** or press **F1** to open the
 retail help topics. [Windows Help](systems/help.md)

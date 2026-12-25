@@ -249,8 +249,13 @@ whose hosts run their whole program on Reluva's own Windows stand-ins
 ([launcher-integration.md](../../launcher-integration.md#options),
 `src/engines/hosted_machine.h`). Each host gives them to `setCpuProfile`
 as soon as it makes the process, and leaves the call out where neither
-is set, so unset nothing changes. How each game plays under a profile,
-or at another clock, hasn't been tried.
+is set, so unset nothing changes. A clock of 0 is the default, as an
+empty one is: in a game's settings, where an empty field takes a clock
+set for all the engine's games, 0 gives the default over it.
+`common.unit.hosted_machine` checks the rows and how the settings and
+the tools' `-cpu` and `-mhz` are read, and `gui.unit.labels` that the
+engines below, and only those, offer them. How each game plays under a
+profile, or at another clock, hasn't been tried.
 
 - **`legoisland`**, **`netimmerse`** (LEGO Alpha Team) and **`scoobydoo`**
   (Jinx at the Sphinx) count `RDTSC` by the process's clock
@@ -272,9 +277,13 @@ or at another clock, hasn't been tried.
   and `IsProcessorFeaturePresent`, and counts `RDTSC` at its own 300 MHz
   (`src/engines/nfs/host/game_host.cpp`; why, in
   [NFS III's plan](../../engines/nfs/games/nfs3/PLAN.md)), none of which
-  `setCpuProfile` changes, so a profile would reach only `CPUID`.
+  `setCpuProfile` changes, so a profile would reach only `CPUID` and the
+  registry's processor key.
   Ultimate Yahtzee's host answers `GetVersion` and `GetVersionExA`
-  itself ([windows.md](windows.md#what-doesnt-follow-the-version)) and
-  is offered neither setting, though a profile would reach its `CPUID`
-  and `GetSystemInfo`. The engines whose own code plays the game, with
-  only some of its DLLs hosted (`idtech3`, `awe`), don't offer it either.
+  itself, as Windows 95, which a Windows version doesn't change
+  ([windows.md](windows.md#what-doesnt-follow-the-version)), though it
+  would change how the program's modules are loaded. A profile would
+  reach its `CPUID`, `GetSystemInfo` and the registry's processor key,
+  but the three rows come together, so it's offered none. The engines
+  whose own code plays the game, with only some of its DLLs hosted
+  (`idtech3`, `awe`), don't offer it either.

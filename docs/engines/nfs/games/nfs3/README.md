@@ -160,7 +160,12 @@ machine's (`cdpath`, `serial`, `modem`, `wheelpedals`, `glidedll`) go in
 the game's section of `reluva.ini`, as does `glide_lod_bias`, which
 changes nothing for the game's textures of one level. A `glideboard` with
 options (`voodoo1,tmu=4`) is kept as typed. The master volume is the
-launcher's, as every engine's.
+launcher's, as every engine's. Its settings have no *Processor*,
+*Processor Clock (MHz)* or *Windows Version*: the host answers
+`GetVersion`, `GetVersionExA`, `GetSystemInfo` and
+`IsProcessorFeaturePresent` itself, as Windows 98 on a Pentium, and
+counts `RDTSC` at its own 300 MHz, none of which they would change
+([processor profiles](../../../../common/x86/cpu-profiles.md#used-by)).
 
 ## This folder
 
