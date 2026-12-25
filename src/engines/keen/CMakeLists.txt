@@ -64,7 +64,9 @@ reluva_add_engine_viewers(keen
 reluva_add_engine_tools(keen
     SOURCES
         tools/data.cpp
-        tools/files.cpp)
+        tools/files.cpp
+        tools/play.cpp
+        tools/record.cpp)
 
 # Its tests (tests/engines/keen/), in reluva-tests: the unit tests by
 # topic, and the engine test, without game files (its record in
@@ -87,10 +89,14 @@ reluva_add_engine_tests(keen
 # ctest -L gamedata, and so on to RELUVA_KEEN5. See docs/DEVELOPMENT.md
 # (Engine tests).
 foreach(episode RANGE 1 5)
+    set(steps release import damaged data)
+    if(episode EQUAL 1)
+        list(APPEND steps play)
+    endif()
     reluva_add_gamedata_test(keen
         NAME keen.keen${episode}
         GAME keen${episode}
         ENV RELUVA_KEEN${episode}
         SCRIPT ${tests}/gamedata.cmake
-        STEPS release import damaged data)
+        STEPS ${steps})
 endforeach()

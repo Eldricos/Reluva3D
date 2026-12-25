@@ -1,0 +1,185 @@
+# Keys chosen at random; the original and Reluva go the same way with them.
+level 11
+wait 3
+press c t space
+answer enter
+release c t space
+press g o d
+answer enter
+release g o d
+wait 2
+press ctrl
+wait 5
+release ctrl
+wait 1
+press ctrl alt
+wait 1
+release ctrl alt
+wait 7
+press right
+wait 23
+tap alt
+wait 13
+wait 9
+tap alt
+wait 7
+press ctrl
+wait 4
+release ctrl
+wait 3
+tap alt
+wait 11
+press ctrl
+wait 4
+release ctrl
+wait 10
+press ctrl alt
+wait 3
+release ctrl alt
+wait 6
+press ctrl
+wait 8
+release ctrl
+wait 4
+tap alt
+wait 10
+press ctrl alt
+wait 2
+release ctrl alt
+wait 6
+press ctrl alt
+wait 3
+release ctrl alt
+wait 9
+press ctrl
+wait 2
+release ctrl
+wait 4
+press ctrl
+wait 1
+release ctrl
+wait 9
+release right
+press left
+wait 20
+press ctrl alt
+wait 2
+release ctrl alt
+wait 8
+press ctrl
+wait 2
+release ctrl
+wait 11
+ticks 6
+release left
+press right
+wait 10
+tap alt
+wait 4
+wait 6
+wait 9
+tap alt
+wait 6
+press ctrl
+wait 5
+release ctrl
+wait 12
+wait 14
+press ctrl
+wait 1
+release ctrl
+wait 8
+press ctrl
+wait 7
+release ctrl
+wait 5
+tap alt
+wait 10
+release right
+press left
+wait 19
+release left
+press right
+wait 5
+tap alt
+wait 10
+wait 9
+press ctrl alt
+wait 3
+release ctrl alt
+wait 8
+ticks 6
+press ctrl
+wait 8
+release ctrl
+wait 6
+press ctrl alt
+wait 2
+release ctrl alt
+wait 5
+wait 25
+wait 8
+tap alt
+wait 19
+wait 25
+release right
+wait 15
+press ctrl alt
+wait 3
+release ctrl alt
+wait 9
+tap alt
+wait 14
+press ctrl
+wait 6
+release ctrl
+wait 7
+press ctrl
+wait 3
+release ctrl
+wait 6
+press ctrl
+wait 6
+release ctrl
+wait 1
+wait 3
+press left
+wait 22
+release left
+press right
+wait 13
+release right
+press left
+wait 10
+release left
+press right
+wait 7
+press ctrl
+wait 4
+release ctrl
+wait 12
+press ctrl
+wait 5
+release ctrl
+wait 6
+press ctrl alt
+wait 1
+release ctrl alt
+wait 8
+release right
+wait 20
+press ctrl
+wait 8
+release ctrl
+wait 11
+press ctrl alt
+wait 3
+release ctrl alt
+wait 5
+wait 13
+press ctrl alt
+wait 1
+release ctrl alt
+wait 9
+press right
+wait 9

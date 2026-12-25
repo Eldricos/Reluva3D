@@ -63,11 +63,23 @@ A command to a line; `#` starts a comment. `keys/` has a few.
 | `press <key>...`, `release <key>...` | Holds keys down, and lets them go |
 | `tap <key>...` | Holds keys for one step |
 | `answer <key>...` | Finishes a step that stops to ask or tell something, with a key for each |
+| `place <column> <row>` | Puts Keen on another tile of the level, with the view around him. Episodes 1 to 3 |
 | `finish` | Goes on to the end of the demo |
 
 The keys are named in `original.py` (`KEYS`): `ctrl` jumps and `alt` is the
 pogo stick, and both together shoot in episodes 1 to 3, where `space` does
 in 4 and 5.
+
+### The same keys in Reluva
+
+`reluva-tool keen record <game's folder> keen1 <keys> <record> <seed>` plays the
+list in Reluva, and writes the record that `record.py` does. Give both the same
+`--seed`, then see where they part:
+
+    python3 -I harness/compare.py /tmp/original /tmp/reluva
+
+The lists that were tried so, one to a level and one for the map, are in
+[tests/engines/keen/data/keys/](../../tests/engines/keen/data/keys/), at seed 11.
 
 ### A record
 

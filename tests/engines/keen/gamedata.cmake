@@ -22,6 +22,9 @@
 #            each (keen verify)
 #   data     every file read to its end (keen check): what's in each, and a
 #            digest of it unpacked, a line to a file
+#   play     episode 1 alone: each list of keys in data/keys/ played (keen
+#            record), with how many steps it took and a digest of each step's
+#            state
 # What each prints is checksummed, with a summary line, into a record (what
 # the last does, whole):
 # tests/engines/keen/data/gamedata/<game>-<release>/<step>.txt. The step
@@ -106,6 +109,20 @@ elseif(STEP STREQUAL "damaged")
 elseif(STEP STREQUAL "data")
     run_tool(record keen check "${game_dir}" ${GAME})
     string(REGEX REPLACE "  +" "  " record "${record}")
+elseif(STEP STREQUAL "play")
+    file(GLOB lists "${CMAKE_CURRENT_LIST_DIR}/data/keys/*.keys")
+    list(SORT lists)
+    foreach(keys IN LISTS lists)
+        get_filename_component(name "${keys}" NAME_WE)
+        set(steps "${OUTPUT}/${name}.txt")
+        # The place in the random numbers at which these were compared with the original.
+        run_tool(played keen record "${game_dir}" ${GAME} "${keys}" "${steps}" 11)
+        string(REGEX REPLACE " written to [^\n]*" "" played "${played}")
+        string(STRIP "${played}" played)
+        string(REPLACE "\n" ", " played "${played}")
+        file(MD5 "${steps}" digest)
+        string(APPEND record "${name}: ${played}, ${digest}\n")
+    endforeach()
 else()
     message(FATAL_ERROR "No step ${STEP}")
 endif()

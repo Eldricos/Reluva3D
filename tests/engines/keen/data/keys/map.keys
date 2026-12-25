@@ -1,0 +1,184 @@
+# Keys chosen at random; the original and Reluva go the same way with them.
+wait 5
+press right
+wait 17
+release right
+wait 1
+press left down
+wait 19
+release left down
+wait 1
+press right
+wait 11
+release right
+wait 1
+press down right
+wait 10
+release down right
+wait 2
+press down
+wait 7
+release down
+wait 1
+press right
+wait 9
+release right
+wait 2
+press left down
+wait 8
+release left down
+wait 3
+press up
+wait 22
+release up
+wait 2
+press down
+wait 8
+release down
+wait 1
+press right
+wait 15
+release right
+wait 1
+press down
+wait 22
+release down
+wait 3
+press left
+wait 13
+release left
+wait 3
+press right
+wait 15
+release right
+wait 1
+press right
+wait 11
+release right
+wait 1
+press right
+wait 18
+release right
+wait 3
+press left
+wait 8
+release left
+wait 1
+press up left
+wait 4
+release up left
+wait 3
+press down
+wait 21
+release down
+wait 2
+press up
+wait 18
+release up
+wait 1
+press down
+wait 4
+release down
+wait 2
+press right
+wait 7
+release right
+wait 3
+press right
+wait 4
+release right
+wait 3
+press right
+wait 4
+release right
+wait 1
+press up
+wait 4
+release up
+wait 1
+press up
+wait 11
+release up
+wait 1
+press right up
+wait 20
+release right up
+wait 2
+press right
+wait 19
+release right
+wait 1
+press right
+wait 7
+release right
+wait 1
+press left
+wait 15
+release left
+wait 2
+press down
+wait 10
+release down
+wait 1
+press up
+wait 11
+release up
+wait 2
+ticks 6
+press left up
+wait 15
+release left up
+wait 1
+press left
+wait 3
+release left
+wait 1
+press left
+wait 17
+release left
+wait 1
+press up
+wait 3
+release up
+wait 3
+press down
+wait 8
+release down
+wait 3
+ticks 6
+press left
+wait 15
+release left
+wait 1
+press right up
+wait 9
+release right up
+wait 1
+press left up
+wait 17
+release left up
+wait 3
+press up
+wait 12
+release up
+wait 1
+press down
+wait 15
+release down
+wait 2
+press up
+wait 5
+release up
+wait 1
+press up
+wait 21
+release up
+wait 1
+press up
+wait 6
+release up
+wait 3
+press down
+wait 20
+release down
+wait 3

@@ -1,0 +1,17 @@
+level01: 711 steps, a056eae09e9a36765551bb629fae8e58
+level02: 711 steps, 064fdbc1f07bd9c7d982a0dd690431b7
+level03: 512 steps, 26a54d060a316d70183cb4622839c0a7
+level04: 725 steps, 37bb573e0f3eb1fc2b5ba07ff956d7f1
+level05: the level ended, 680 steps, c267f3013ffaf8357584ae8c04f97f65
+level06: 724 steps, e398c9fedcde99009a05ecf9e57b8e26
+level07: the level ended, 579 steps, 09e3d70b3008e94985b66fe07a841535
+level08: 710 steps, 16657c3a79ba638c1af0a73e5b235739
+level09: 718 steps, 6a5cc6c52b90683e698d5bd21b3c23bc
+level10: the level ended, 266 steps, 698bab6862602dae2967374bb6f7fcb2
+level11: 715 steps, fa711862ae8b415d09f77e36abc3f208
+level12: 714 steps, c35dfd259d735265a1ce8066ea81edb2
+level13: 708 steps, 495d2eb216ff454aad6bbbe7b8aaf5c2
+level14: the level ended, 476 steps, 65ac16b44251f2786e610eb762846849
+level15: 708 steps, 68d7997680fb13ae39f96454e8fdc72a
+level16: 724 steps, fa45c6451a2bb7ea45397966288529e9
+map: 622 steps, 02dcc855f483bd33bfd538b3f2e36e20

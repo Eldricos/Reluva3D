@@ -23,7 +23,7 @@ from programs import PROGRAMS
 KEYS = {
     "esc": 0x01, "enter": 0x1C, "ctrl": 0x1D, "alt": 0x38, "space": 0x39, "home": 0x47, "up": 0x48, "pageup": 0x49,
     "left": 0x4B, "right": 0x4D, "end": 0x4F, "down": 0x50, "pagedown": 0x51, "y": 0x15, "n": 0x31, "c": 0x2E,
-    "t": 0x14}  # yapf: disable
+    "d": 0x20, "g": 0x22, "o": 0x18, "t": 0x14}  # yapf: disable
 
 _CONFIGURATION = """[sdl]
 output=surface
@@ -105,6 +105,20 @@ class Original:
     def set_data(self, at, value):
         """Writes to the data segment."""
         self._write(self.program.data + (at & 0xFFFF), value)
+
+    def place(self, column, row):
+        """Puts Keen, and the view around him, at a tile of a level; episodes 1 to 3."""
+        p = self.program
+        if p.far:
+            raise Stuck("Keen can't be put elsewhere in episodes 4 and 5")
+        tile = 4096
+        width, height = (self.number(at) for at in p.size)
+        self.set_data(p.objects + 4, struct.pack("<2i", column * tile, row * tile))
+        # As a level starts, in episode 1.
+        view_x = max(2 * tile, min(column - 10, width - 22) * tile)
+        view_y = max(2 * tile, min((row - 5) * tile, (height - 15) * tile + tile // 2))
+        for (_, at, size), value in zip(p.numbers, (view_x, view_y)):
+            self.set_data(at, value.to_bytes(size, "little", signed=True))
 
     def number(self, at, size=2, signed=False):
         """A number of the data segment."""

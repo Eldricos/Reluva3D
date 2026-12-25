@@ -27,7 +27,7 @@ def read_keys(path):
             if not words:
                 continue
             name, arguments = words[0], words[1:]
-            counted = {"level": 1, "demo": 1, "ticks": 1, "wait": 1, "finish": 0}
+            counted = {"level": 1, "demo": 1, "ticks": 1, "wait": 1, "place": 2, "finish": 0}
             named = {"press", "release", "tap", "answer"}
             if name in counted and len(arguments) == counted[name] and all(a.isdigit() for a in arguments):
                 commands.append((number, name, [int(a) for a in arguments]))
@@ -148,6 +148,8 @@ def play(original, commands, out):
                 ticks = arguments[0]
             elif name == "wait":
                 steps(arguments[0])
+            elif name == "place":
+                original.place(*arguments)
             elif name == "finish":
                 while original.wait() == original.program.level_step and original.in_demo():
                     original.go(3)
