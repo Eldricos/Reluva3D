@@ -62,6 +62,11 @@ air.
 - With the cheat that keeps him alive on, the jump button holds him at 200
   upwards.
 
+On the ground he's drawn as the picture after the last one that a crouch or a
+hop started from. In his first hop of a level that's from the level before, as
+[a level's start](vorticons-steps.md#a-levels-start) leaves it: a walking
+picture in a game's first level, else most often one of the pogo stick's.
+
 ### Shooting
 
 Both buttons at once. After more than 1 tick a shot goes, or a click with

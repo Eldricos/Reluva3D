@@ -73,6 +73,13 @@ The level ends when the game is told to leave it (data `0x6c60`), or when
 Keen's kind is 0. On the world map (`0x7c04`) the same step function is
 used, with Keen alone.
 
+#### A level's start
+
+Keen stands, facing right, without speed. The rest of his record and the
+buttons of the last step stay as the level before left them: so a button held
+since then isn't pressed anew, and
+[a picture](vorticons-keen.md#the-pogo-stick) can be from there.
+
 ### Objects
 
 A table of 54 bytes each. Places and speeds are in 4,096ths of a tile.

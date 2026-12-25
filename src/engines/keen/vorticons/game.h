@@ -7,6 +7,7 @@
 
 #include "engines/keen/vorticons/console.h"
 #include "engines/keen/vorticons/data.h"
+#include "engines/keen/vorticons/objects.h"
 #include "engines/keen/vorticons/page.h"
 #include "engines/keen/vorticons/progress.h"
 #include "engines/keen/vorticons/random.h"
@@ -48,9 +49,14 @@ struct Game {
     Windows windows;
 
     Progress progress;
-    int32_t lastExtraLife = 0; ///< The score at which there was one.
-    bool god = false;          ///< Nothing kills Keen.
-    bool toTitle = false;      ///< The player has asked to leave for the title.
+    /** What a level leaves behind for the next, which starts with it. */
+    ///@{
+    Object keen;
+    Controls lastControls;
+    ///@}
+    int32_t lastExtraLife = 0;    ///< The score at which there was one.
+    bool god = false;             ///< Nothing kills Keen.
+    bool toTitle = false;         ///< The player has asked to leave for the title.
 };
 
 } // namespace reluva::keen::vorticons

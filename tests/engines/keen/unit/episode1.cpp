@@ -10,6 +10,7 @@
 #include "common/stream.h"
 #include "engines/keen/vorticons/common_keys.h"
 #include "engines/keen/vorticons/data.h"
+#include "engines/keen/vorticons/episode1.h"
 #include "engines/keen/vorticons/episode1_game.h"
 #include "engines/keen/vorticons/game.h"
 #include "engines/keen/vorticons/movement.h"
@@ -276,6 +277,50 @@ void testCreatures(const std::filesystem::path &tmp) {
     CHECK(world.play() == LevelEnd::kToTitle);
 }
 
+// What's left of a level in the next: the pictures Keen went through, and the buttons held.
+void testNextLevel(const std::filesystem::path &tmp) {
+    Played played(tmp);
+    Game &game = *played.game;
+    game.progress.pogo = true;
+    std::unique_ptr<World> world;
+    const auto tap = [&](int step) {
+        played.at[step] = [&] { played.system.key(key::kLAlt, true); };
+        played.at[step + 1] = [&] { played.system.key(key::kLAlt, false); };
+    };
+    int first = -1;
+    const auto look = [&] {
+        const Object &o = world->objects().front();
+        if (first < 0 && o.action == Action::kPogoGround && o.time > 0)
+            first = o.picture;
+    };
+    tap(20);
+    for (int step = 22; step < 60; ++step)
+        played.at[step] = look;
+    // Held as the level's left.
+    played.at[60] = [&] { played.system.key(key::kLAlt, true); };
+    played.at[62] = [&] { game.toTitle = true; };
+    world = std::make_unique<World>(game, 1);
+    CHECK(world->play() == LevelEnd::kToTitle);
+    CHECK(first == 1);
+
+    game.toTitle = false;
+    played.steps = 0;
+    played.at.clear();
+    first = -1;
+    // Still held, so it isn't pressed again.
+    played.at[8] = [&] {
+        CHECK(world->objects().front().action == Action::kWalk);
+        played.system.key(key::kLAlt, false);
+    };
+    tap(20);
+    for (int step = 22; step < 60; ++step)
+        played.at[step] = look;
+    played.at[60] = [&] { game.toTitle = true; };
+    world = std::make_unique<World>(game, 1);
+    CHECK(world->play() == LevelEnd::kToTitle);
+    CHECK(first == sprite::kPogoRight + 1);
+}
+
 // From the map into the first level and out of it again.
 void testMap(const std::filesystem::path &tmp) {
     Played played(tmp / "game", tmp / "saves");
@@ -462,6 +507,7 @@ static const reluva::test::Suite
                                      {"a death", [](const std::filesystem::path &tmp) { testDeath(tmp); }},
                                      {"a jump", [](const std::filesystem::path &tmp) { testJump(tmp); }},
                                      {"a creature shot", [](const std::filesystem::path &tmp) { testCreatures(tmp); }},
+                                     {"the next level", [](const std::filesystem::path &tmp) { testNextLevel(tmp); }},
                                      {"the map", [](const std::filesystem::path &tmp) { testMap(tmp); }},
                                      {"saves", [](const std::filesystem::path &tmp) { testSaves(tmp); }},
                                      {"keys", [](const std::filesystem::path &tmp) { testKeys(tmp); }},

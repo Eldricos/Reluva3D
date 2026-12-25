@@ -87,6 +87,13 @@ void World::placeObjects() {
 // The original's loop (0x4b69).
 LevelEnd World::play() {
     Object &o = addObject();
+    // Only what follows is set anew (0x4b69): his first hop on the pogo stick
+    // shows a picture of what he did last in the level before.
+    o = _game.keen;
+    _lastControls = _game.lastControls;
+    o.awake = true;
+    o.speedX = 0;
+    o.speedY = 0;
     o.kind = Kind::kKeen;
     o.action = Action::kWalk;
     o.contact = Contact::kKeen;
@@ -109,6 +116,8 @@ LevelEnd World::play() {
     _viewTileY = tileOf(_view.y);
     while (!_game.toTitle && !_leaving && keen().kind != Kind::kNone)
         step();
+    _game.keen = keen();
+    _game.lastControls = _lastControls;
     if (_game.toTitle)
         return LevelEnd::kToTitle;
 
