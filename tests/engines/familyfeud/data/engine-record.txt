@@ -1,0 +1,5 @@
+# The record of familyfeud.engine (tests/engines/familyfeud/engine.cpp).
+# Written by `reluva-tests familyfeud.engine --update`; review its diff before committing.
+detect.empty: 0
+detect.games: 1
+run.frames: 0

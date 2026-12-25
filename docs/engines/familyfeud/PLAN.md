@@ -1,9 +1,7 @@
 # Family Feud: plan
 
-A draft, for review before any code is written. It becomes the engine's
-own `PLAN.md` in phase 1: the template that starts an engine
-([ADDING_AN_ENGINE.md](ADDING_AN_ENGINE.md)) won't run where the engine's
-docs folder is there already.
+What the engine is to do, in what order, and what's been decided. What works
+now is in the [README](README.md).
 
 ## Goal
 
@@ -14,7 +12,7 @@ champions.
 
 "Done" is both kinds of game played from the title to the ending by a
 person, with the original's rules, pictures, timing and sound, and every
-item of the [launcher checklist](launcher-integration.md#checklist) done or
+item of the [launcher checklist](../../launcher-integration.md#checklist) done or
 explained.
 
 ### What the files show
@@ -87,7 +85,7 @@ Confidence: from the code unless marked.
 ### The game's text, tunes and tables stay out of the repository
 
 Its messages, tunes, picture sizes and respelling tables are in `menu.exe`,
-not in files of their own. [CONTRIBUTING.md](../CONTRIBUTING.md) allows no
+not in files of their own. [CONTRIBUTING.md](../../../CONTRIBUTING.md) allows no
 game's text or audio in the repository, so the engine reads them from the
 player's `menu.exe` as it starts, at addresses kept for each release in the
 detection table. A `menu.exe` that isn't in the table is searched for the
@@ -97,11 +95,11 @@ same tables, and the player is told why if they can't be found.
 
 Each phase ends with something that runs, is tested and is committed.
 
-1. **The engine's start** (next): the template, engine `familyfeud`; its
+1. **The engine's start** (done): the template, engine `familyfeud`; its
    standard pages; this page moved; detection by `menu.exe` and the data
    files; the game's metadata. *Gate:* **Add Game...** finds the game in
    its folder, a played and an unplayed copy alike, and the tests pass.
-2. **The files:** a reader for each format and for the data in `menu.exe`,
+2. **The files** (next): a reader for each format and for the data in `menu.exe`,
    with its page, its unit tests on made-up data, a command that checks it,
    and pages in the data viewer. Fonts go in as `common/` work of their
    own. *Gate:* every file reads to its end, and each picture matches the
@@ -170,8 +168,8 @@ Each phase ends with something that runs, is tested and is committed.
 ### Sources
 
 - The player's copy: `menu.exe`, MD5 `b2419a8e5a75b5ab3569374b194da564`,
-  read with a disassembler and run in DOSBox. The other files' hashes go in
-  the engine's detection table in phase 1.
+  read with a disassembler and run in DOSBox. The other files' hashes are
+  in `src/engines/familyfeud/familyfeud.cpp`.
 - ModdingWiki's [Family Feud](https://moddingwiki.shikadi.net/wiki/Family_Feud),
   [question](https://moddingwiki.shikadi.net/wiki/Family_Feud_Question_Format),
   [flags](https://moddingwiki.shikadi.net/wiki/Family_Feud_Question_Flag_Format)
@@ -191,8 +189,8 @@ read, and none is to be.
 | Date | Decision | Why |
 |---|---|---|
 | December 2026 | No import | Asked for by the project's owner: the game came on floppies, and its folder is the game |
-| December 2026 | Proposed: write the game anew, rather than host its program | Hosting would need a real-mode PC, with its CGA, timer and speaker, which the [16-bit emulator](common/x86/cpu16.md) leaves out. The game's own code is 32 KB |
-| December 2026 | Proposed: an engine for one game, `familyfeud` | ShareData's other game shows may share code, but none is at hand to compare. If one does, the engine moves to the layout for several games |
-| December 2026 | Proposed: the original's oddities kept | Which answers count is the game. Any that's fixed is listed in the engine's known differences |
-| December 2026 | Proposed: text, tunes and tables read from `menu.exe` | The repository may hold none of a game's own |
-| December 2026 | Proposed: the matcher before the screens | It's the part most easily got wrong, and can be checked whole without them |
+| December 2026 | Write the game anew, rather than host its program | Hosting would need a real-mode PC, with its CGA, timer and speaker, which the [16-bit emulator](../../common/x86/cpu16.md) leaves out. The game's own code is 32 KB |
+| December 2026 | An engine for one game, `familyfeud` | ShareData's other game shows may share code, but none is at hand to compare. If one does, the engine moves to the layout for several games |
+| December 2026 | The original's oddities kept | Which answers count is the game. Any that's fixed is listed in the engine's known differences |
+| December 2026 | Text, tunes and tables read from `menu.exe` | The repository may hold none of a game's own |
+| December 2026 | The matcher before the screens | It's the part most easily got wrong, and can be checked whole without them |
