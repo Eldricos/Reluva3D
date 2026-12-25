@@ -11,6 +11,7 @@ namespace reluva::keen::galaxy::episode4 {
 
 /** What Object::kind has, besides what both episodes do. */
 namespace kind {
+constexpr int16_t kItem = 4;
 constexpr int16_t kSlug = 5;
 constexpr int16_t kCouncilMember = 6;
 constexpr int16_t kEgg = 8;
@@ -36,6 +37,7 @@ constexpr int16_t kEagle = 27;
 constexpr int16_t kWetsuit = 30;
 constexpr int16_t kMissile = 31;
 constexpr int16_t kMine = 32;
+constexpr int16_t kStunned = 33;
 constexpr int16_t kFlag = 34;
 } // namespace kind
 

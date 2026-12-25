@@ -64,7 +64,7 @@ bool cheat(World &world) {
         tell(game, 12, 3, words.freeItems);
         game.progress.keys.fill(kPlenty);
         game.progress.shots = kPlenty;
-        game.progress.wetsuit = true;
+        game.progress.gear = true;
         world.addScore(3000);
     } else if (held(scan::kJ)) {
         turn(world.freeJumps, 18, 3, words.jumpOn, words.jumpOff);
@@ -78,8 +78,7 @@ bool cheat(World &world) {
         constexpr int kMost = 8;
         game.extraFrames = askNumber(game, 30, words.extraFrames, kMost).value_or(game.extraFrames);
     } else if (held(scan::kW)) {
-        constexpr int kLast = 18;
-        if (const auto level = askNumber(game, 26, words.warp, kLast); level && *level > 0) {
+        if (const auto level = askNumber(game, 26, words.warp, game.episode.lastLevel); level && *level > 0) {
             game.progress.level = *level;
             world.leaving = Leaving::kReplay;
         }
@@ -108,6 +107,7 @@ void giveCheat(Game &game) {
     game.progress.shots = kPlenty;
     ++game.progress.lives;
     game.progress.keys.fill(1);
+    game.progress.gear = game.progress.gear || !game.episode.keepsGear; // a keycard is a key too
 }
 
 } // namespace
@@ -167,8 +167,7 @@ void hearKeys(World &world) {
         showAgain();
     } else if (keyboard.held(scan::kE) && keyboard.held(scan::kN) && keyboard.held(scan::kD)) {
         // The way to see the ending at once.
-        game.progress.rescued = game.episode.toRescue - 1;
-        world.leaving = Leaving::kRescued;
+        game.episode.win(world);
     }
 }
 

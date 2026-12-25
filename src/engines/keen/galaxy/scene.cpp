@@ -65,7 +65,7 @@ void drawLevel(const World &world, Page &page) {
     if (world.game.showsScores) {
         // They're written on the tiles.
         Canvas canvas(world.game.console, graphics, page);
-        drawScores(world.game.scores, canvas);
+        drawScores(world.game, canvas);
     }
     for (const Layer layer : {Layer::kBack, Layer::kMiddle, Layer::kFront, Layer::kTop}) {
         if (layer == Layer::kTop)

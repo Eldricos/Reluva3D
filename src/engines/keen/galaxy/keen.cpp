@@ -41,10 +41,13 @@ constexpr int kFirstItemNumber = 4;
 constexpr int kLastItem = 28;
 constexpr int kWideDoor = 32;
 
-// Items by number: a key of each colour, points, a life and ammunition.
+// Items by number: a key of each colour, points, a life, ammunition and episode 5's keycard.
 constexpr int kLifeItem = 10;
 constexpr int kAmmoItem = 11;
+constexpr int kKeycardItem = 12;
 
+// Episode 5's fuses.
+constexpr int kFuse = 0x39;
 // Ground that moves whoever stands on it.
 constexpr int kSlidesRight = 0x29;
 constexpr int kSlidesLeft = 0x31;
@@ -107,11 +110,9 @@ bool useBehind(World &world, Object &keen) {
         // Both are two tiles wide.
         const int before = behaviourAt(world, column - 1, row);
         const int x = column * kTile + 0x60 - (before == kDoor || before == kWideDoor ? kTile : 0);
-        if (!goTo(x)) {
-            constexpr int kSafe = 110;
-            world.safeTicks = kSafe;
-            keen.state = states(world).enter;
-            keen.layer = Layer::kBack;
+        if (!goTo(x) && !world.game.episode.openDoor(world, keen, what == kWideDoor)) {
+            world.buttons.upUsed = true;
+            return false;
         }
     } else {
         return false;
@@ -120,8 +121,15 @@ bool useBehind(World &world, Object &keen) {
     return true;
 }
 
+// What moves under him stands him another way.
+void standCarried(const World &world, Object &keen) {
+    if (states(world).carried && keen.ground == kCarried)
+        keen.state = states(world).carried;
+}
+
 // What the buttons do as he stands.
 void standUp(World &world, Object &keen) {
+    standCarried(world, keen);
     if (world.controls.x != 0) {
         keen.state = states(world).walk[0];
         keen_actions::walk(world, keen);
@@ -205,6 +213,7 @@ void usePole(World &world, Object &keen) {
 namespace keen_actions {
 
 void stand(World &world, Object &keen) {
+    standCarried(world, keen);
     int16_t &waited = keen.own[0];
     int16_t &stage = keen.own[1];
     if (world.controls.moving() || world.buttons.any()) {
@@ -225,7 +234,7 @@ void stand(World &world, Object &keen) {
         keen.state = states(world).wait;
         break;
     case 1:
-        if (world.moon == 1) {
+        if (states(world).moon && world.moon == 1) {
             world.moon = 2;
             keen.state = states(world).moon;
         } else {
@@ -363,8 +372,12 @@ void useSwitch(World &world, Object &keen) {
     level.change(Plane::kFront, column, row, tile + level.tile(tile).next);
     world.sound(sound::kClick);
     if (Level::behaviour(level.tile(tile)) != kBridgeSwitch) {
-        // A platform's block, on or off.
-        level.set(Plane::kInfo, toX, toY, level.info(toX, toY) ^ 0x1f);
+        // The way of a platform's track, turned round, or a platform's block, on or off.
+        constexpr int kFirstWay = 0x5b;
+        constexpr int kWays = 8;
+        const int to = level.info(toX, toY);
+        const bool isWay = to >= kFirstWay && to < kFirstWay + kWays;
+        level.set(Plane::kInfo, toX, toY, isWay ? ((to - kFirstWay) ^ 2) + kFirstWay : to ^ 0x1f);
         return;
     }
     for (int y = toY; y < toY + 2; ++y)
@@ -385,7 +398,7 @@ void useKey(World &world, Object &keen) {
     const int row = keen.tiles.bottom;
     const int info = level.info(column, row);
     level.change(Plane::kFront, column, row, level.front(column, row) + kFilled);
-    world.sound(sound::kOpenDoor);
+    world.sound(world.game.episode.holderSound);
     Object &door = world.add();
     door.x = uint16_t(info >> 8);
     door.y = uint16_t(info & 0xff);
@@ -417,6 +430,13 @@ void otherStepIn(World &world, Object & /*keen*/) {
 
 void enter(World &world, Object &keen) {
     const int to = world.level.info(keen.tiles.left, keen.tiles.bottom);
+    constexpr int kOut = 0;
+    constexpr int kOutAndDone = 0xb1b1;
+    if (states(world).gone && (to == kOut || to == kOutAndDone)) {
+        world.leaving = to == kOut ? Leaving::kDoneBeyond : Leaving::kDone;
+        keen.state = states(world).gone;
+        return;
+    }
     keen.y = uint16_t((to & 0xff) * kTile - kTile + 0xf);
     keen.x = uint16_t((to >> 8) * kTile);
     keen.layer = Layer::kMiddle;
@@ -674,10 +694,7 @@ void drawWalking(World &world, Object &keen) {
 
 } // namespace keen_actions
 
-namespace {
-
-// What a wall and a ceiling do to him in the air.
-void hitInAir(World &world, Object &keen) {
+void stopInAir(World &world, Object &keen) {
     if ((keen.wallLeft && keen.facingX == -1) || (keen.wallRight && keen.facingX == 1))
         keen.speedX = 0;
     if (keen.ceiling == kPoleHole) {
@@ -691,6 +708,8 @@ void hitInAir(World &world, Object &keen) {
         world.rise = 0;
     }
 }
+
+namespace {
 
 // Whether he takes hold of a ledge he falls past: the corner of a tile with nothing over it.
 bool takeLedge(World &world, Object &keen) {
@@ -723,11 +742,13 @@ namespace keen_actions {
 
 void drawInAir(World &world, Object &keen) {
     const KeenStates &states = galaxy::states(world);
-    hitInAir(world, keen);
+    stopInAir(world, keen);
     if (keen.ground == 0) {
         takeLedge(world, keen);
     } else {
         keen.moveY = 0;
+        if (keen.ground == kFuse && world.game.episode.breakFuse)
+            world.sound(sound::kFuseHolds);
         if (deadly(keen.ground)) {
             kill(world);
         } else if (keen.ground != kCarried || world.rise == 0) {
@@ -744,9 +765,18 @@ void drawInAir(World &world, Object &keen) {
 }
 
 void drawPogo(World &world, Object &keen) {
-    hitInAir(world, keen);
+    stopInAir(world, keen);
     if (keen.ground) {
         keen.moveY = 0;
+        if (keen.ground == kFuse && world.game.episode.breakFuse) {
+            constexpr int kHard = 0x30;
+            if (keen.speedY >= kHard) {
+                world.game.episode.breakFuse(world, keen);
+                world.draw(keen);
+                return;
+            }
+            world.sound(sound::kFuseHolds);
+        }
         if (deadly(keen.ground)) {
             kill(world);
         } else if (keen.ground != kCarried || world.rise == 0) {
@@ -865,6 +895,13 @@ void drawShot(World &world, Object &shot) {
 
 // What befalls him.
 
+void goThroughDoor(World &world, Object &keen) {
+    constexpr int kSafe = 110;
+    world.safeTicks = kSafe;
+    keen.state = states(world).enter;
+    keen.layer = Layer::kBack;
+}
+
 void spawnKeen(World &world, int x, int y, int facing) {
     Object &keen = world.keen;
     keen.kind = kind::kKeen;
@@ -899,10 +936,11 @@ namespace {
 
 // What an item does, besides its look.
 void giveItem(World &world, int item) {
-    constexpr std::array<int, 12> kSounds = {sound::kKey,    sound::kKey,    sound::kKey,       sound::kKey,
-                                             sound::kPoints, sound::kPoints, sound::kPoints,    sound::kPoints,
-                                             sound::kPoints, sound::kPoints, sound::kExtraLife, sound::kAmmo};
-    constexpr std::array<int, 12> kPoints = {0, 0, 0, 0, 100, 200, 500, 1000, 2000, 5000, 0, 0};
+    constexpr std::array<int, kItemCount> kSounds = {sound::kKey,    sound::kKey,    sound::kKey,       sound::kKey,
+                                                     sound::kPoints, sound::kPoints, sound::kPoints,    sound::kPoints,
+                                                     sound::kPoints, sound::kPoints, sound::kExtraLife, sound::kAmmo,
+                                                     sound::kKeycard};
+    constexpr std::array<int, kItemCount> kPoints = {0, 0, 0, 0, 100, 200, 500, 1000, 2000, 5000, 0, 0, 0};
     constexpr std::array<int, 4> kAmmo = {0, 8, 5, 5};
     Progress &progress = world.game.progress;
     world.sound(kSounds[size_t(item)]);
@@ -913,6 +951,8 @@ void giveItem(World &world, int item) {
         ++progress.lives;
     else if (item == kAmmoItem)
         progress.shots += kAmmo[size_t(progress.difficulty)];
+    else if (item == kKeycardItem)
+        progress.gear = true;
 }
 
 // Has something go up from a place, to show what it was worth.
@@ -960,7 +1000,7 @@ void takeDrop(World &world, int column, int row) {
 void takeItem(World &world, Object &item) {
     const int16_t number = item.own[0];
     const auto &worth = world.game.episode.items.worth;
-    if (number < 0 || size_t(number) >= worth.size())
+    if (number < 0 || size_t(number) >= worth.size() || worth[size_t(number)] == 0)
         return;
     item.kind = kind::kScenery;
     item.layer = Layer::kTop;

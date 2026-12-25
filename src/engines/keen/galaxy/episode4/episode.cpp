@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "engines/keen/galaxy/creatures.h"
-#include "engines/keen/galaxy/episode.h"
+#include "engines/keen/galaxy/episode4/episode.h"
 #include "engines/keen/galaxy/episode4/creatures.h"
 #include "engines/keen/galaxy/episode4/messages.h"
 #include "engines/keen/galaxy/episode4/numbers.h"
@@ -12,12 +12,12 @@
 #include "engines/keen/galaxy/episode4/words.h"
 #include "engines/keen/galaxy/game.h"
 #include "engines/keen/galaxy/keen.h"
+#include "engines/keen/galaxy/sound_numbers.h"
+#include "engines/keen/galaxy/things.h"
 
 #include <array>
 
-namespace reluva::keen::galaxy {
-
-namespace episode4 {
+namespace reluva::keen::galaxy::episode4 {
 
 namespace {
 
@@ -28,7 +28,7 @@ constexpr uint16_t kLetGo = 0x11a2;
 
 void keenTouch(World &world, Object &keen, Object &other) {
     switch (other.kind) {
-    case galaxy::kind::kItem:
+    case kind::kItem:
         takeItem(world, other);
         break;
     case kind::kCouncilMember:
@@ -45,7 +45,7 @@ void keenTouch(World &world, Object &keen, Object &other) {
     case kind::kBounder:
         world.blockBy(keen, other);
         break;
-    case galaxy::kind::kStunned:
+    case kind::kStunned:
         if (other.own[3] != kind::kBounder)
             break;
         [[fallthrough]];
@@ -134,10 +134,62 @@ constexpr KeenStates kKeen = {.stand = 0x98c,
                               .burst = 0x17b0,
                               .holder = 0x17ec};
 
-constexpr ItemStates kItems = {.rising = 0x1f28,
+constexpr ItemStates kItems = {.kind = kind::kItem,
+                               .lying = 0x1eec,
+                               .rising = 0x1f28,
                                .splash = 0x1f46,
                                .life = 225,
+                               .pictures = {242, 244, 246, 248, 227, 229, 231, 233, 235, 237, 239, 251},
                                .worth = {250, 250, 250, 250, 219, 220, 221, 222, 223, 224, 225, 226}};
+
+constexpr PlatformStates kPlatforms = {.kind = kind::kPlatform, .waits = 0x3188, .sinks = 0x31a6, .rises = 0x31c4};
+
+constexpr MapStates kMap = {.stands = 0x14ec, .walks = 0x15a0, .pictures = {259, 274, 256, 265, 262, 268, 253, 271}};
+
+constexpr Screens kScreens = {
+    .title = 0x6d,
+    .story = 0x6c,
+    .storySong = 12,
+    .endingSong = 7,
+    .entering = 0x73,
+    .helpHand = 0x2d,
+    .endingKey = 0x2f,
+    .panel = 0x58,
+    .box = 0x79,
+    .paddleSounds = 0x2f,
+    .lettersColors = 0x208,
+    .whiteLettersColors = 0x219,
+    .storyColors = 0x1ee,
+    .scores = {.level = 0x13, .left = 0x18, .top = 0x33, .right = 0x128, .color = 15, .showsRescued = true}};
+
+// How the game goes on.
+
+constexpr int kToRescue = 8;
+
+size_t endingText(const Game & /*game*/) {
+    return 0x1287;
+}
+
+bool thank(Game &game, int /*level*/) {
+    thankKeen(game);
+    return game.progress.rescued == kToRescue;
+}
+
+void win(World &world) {
+    world.game.progress.rescued = kToRescue - 1;
+    world.leaving = Leaving::kRescued;
+}
+
+bool openDoor(World &world, Object &keen, bool /*wide*/) {
+    goThroughDoor(world, keen);
+    return true;
+}
+
+// A platform's two flames.
+void restore(Object &object) {
+    if (object.kind == kind::kPlatform)
+        object.own[1] = object.own[2] = 0;
+}
 
 WholeSize wholeSize(int kind) {
     switch (kind) {
@@ -361,15 +413,25 @@ const Episode &episode() {
                                      .words = words(),
                                      .keen = kKeen,
                                      .items = kItems,
+                                     .stunnedKind = kind::kStunned,
+                                     .awakeRange = 4,
                                      .waterLevel = kWaterLevel,
-                                     .twicePictured = 0x14,
+                                     .lastLevel = 18,
+                                     .keepsGear = true,
+                                     .holderSound = galaxy::sound::kOpenDoor,
                                      .story = 0x1ee40,
                                      .openings = {0x1280, 0x1281},
                                      .credits = {0x68, 0x69, 0x6a, 0x6b},
                                      .helpTexts = {0x1283, 0x1285, 0x1284, 0x1289, 0x1286},
-                                     .endingText = 0x1287,
-                                     .toRescue = 8,
-                                     .thank = thankKeen,
+                                     .platforms = kPlatforms,
+                                     .map = kMap,
+                                     .screens = kScreens,
+                                     .endingText = endingText,
+                                     .goOn = thank,
+                                     .endGame = sayGameOver,
+                                     .win = win,
+                                     .openDoor = openDoor,
+                                     .restore = restore,
                                      .wholeSize = wholeSize,
                                      .spawn = spawn,
                                      .scoreBox = 0x1456,
@@ -382,10 +444,4 @@ const Episode &episode() {
     return kEpisode;
 }
 
-} // namespace episode4
-
-const Episode &episodeOf(int /*number*/) {
-    return episode4::episode();
-}
-
-} // namespace reluva::keen::galaxy
+} // namespace reluva::keen::galaxy::episode4

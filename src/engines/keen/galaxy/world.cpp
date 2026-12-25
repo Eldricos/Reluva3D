@@ -20,9 +20,8 @@ namespace reluva::keen::galaxy {
 
 namespace {
 
-// In tiles: how far from the view things wake, and how far they stay awake.
+// How far from the view things wake, in tiles.
 constexpr int kWakeRange = 1;
-constexpr int kAwakeRange = 4;
 
 // How far down the screen Keen is kept, in pixels.
 constexpr int kUsualPlace = 0x8c;
@@ -37,8 +36,8 @@ Does find(std::span<const Function<Does>> functions, uint32_t at) {
 
 } // namespace
 
-World::World(Game &gameNow, const Map &map, bool onFoot)
-    : game(gameNow), level(gameNow.data.program, map), keen(objects.add()), scoreBox(objects.add()), byFoot(onFoot) {
+World::World(Game &gameNow, const Map &map, Leaving how)
+    : game(gameNow), level(gameNow.data.program, map), keen(objects.add()), scoreBox(objects.add()), before(how) {
     game.world = this;
     game.startRandom();
     scoreBox.kind = kind::kScenery;
@@ -46,6 +45,7 @@ World::World(Game &gameNow, const Map &map, bool onFoot)
     scoreBox.activity = Activity::kAlways;
     scoreBox.clipping = Clipping::kNone;
     scoreBox.own.fill(-1);
+    game.progress.fuses = 0;
     setState(scoreBox, game.demo.demo ? game.episode.demoBox : game.episode.scoreBox);
     for (int y = 0; y < level.height(); ++y)
         for (int x = 0; x < level.width(); ++x)
@@ -73,11 +73,12 @@ World::World(Game &gameNow, const Map &map, const SavedGame &saved) : World(game
         object.previous = place.previous;
         object.changed = true;
         // What was the place of a second picture is of no use.
-        if (object.kind == kind::kStunned)
+        if (object.kind == game.episode.stunnedKind)
             object.own[2] = 0;
-        else if (object.kind == game.episode.twicePictured)
-            object.own[1] = object.own[2] = 0;
+        else
+            game.episode.restore(object);
     }
+    game.progress.fuses = saved.progress.fuses;
     scoreBox.own.fill(-1);
     restored = paused = true;
     // From the control panel the picture is still lit.
@@ -319,7 +320,7 @@ void World::runAll() {
             o->changed = true;
             o->activity = Activity::kAwake;
         }
-        if (!within(*o, kAwakeRange)) {
+        if (!within(*o, game.episode.awakeRange)) {
             if (o->activity == Activity::kUntilOutside) {
                 remove(*o);
                 continue;

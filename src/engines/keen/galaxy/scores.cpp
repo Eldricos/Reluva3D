@@ -24,14 +24,11 @@ constexpr size_t kRescued = 62;
 constexpr size_t kLongestName = 57;
 
 // On the screen, in pixels.
-constexpr int kNames = 0x18;
 constexpr int kNameWidth = 0x70;
 constexpr int kPictures = 0x98;
-constexpr int kScoresEnd = 0x128;
-int lineOf(size_t place) {
-    constexpr int kTop = 0x33;
+int lineOf(const ScorePlaces &places, size_t place) {
     constexpr int kApart = 16;
-    return kTop + int(place) * kApart;
+    return places.top + int(place) * kApart;
 }
 
 } // namespace
@@ -71,27 +68,28 @@ Scores Scores::load(std::span<const uint8_t> bytes) {
     return scores;
 }
 
-void drawScores(const Scores &scores, Canvas &canvas) {
+void drawScores(const Game &game, Canvas &canvas) {
     // The font's own digits for them, all as wide.
     constexpr int kFirstDigit = '0' + 0x51;
     constexpr int kFace = 0x47;
     constexpr int kFaceWidth = 8;
-    canvas.setColor(Canvas::kBlackOnWhite);
+    const ScorePlaces &places = game.episode.screens.scores;
+    canvas.setColor(places.color);
     for (size_t i = 0; i < Scores::kCount; ++i) {
-        const Scores::Entry &entry = scores.entries[i];
-        const int y = lineOf(i);
-        canvas.write(kNames, y, entry.name);
-        for (int face = 0; face < entry.rescued; ++face)
+        const Scores::Entry &entry = game.scores.entries[i];
+        const int y = lineOf(places, i);
+        canvas.write(places.left, y, entry.name);
+        for (int face = 0; places.showsRescued && face < entry.rescued; ++face)
             canvas.glyph(kFace, kPictures + face * kFaceWidth, y + 1);
         std::string digits = std::to_string(entry.score);
         for (char &digit : digits)
             digit = char(uint8_t(digit - '0' + kFirstDigit));
-        canvas.write(kScoresEnd - canvas.measure(digits).width, y, digits);
+        canvas.write(places.right - canvas.measure(digits).width, y, digits);
     }
 }
 
 void enterScore(Game &game) {
-    constexpr int kScoresLevel = 0x13;
+    const ScorePlaces &places = game.episode.screens.scores;
     const Scores::Entry entry = {"", game.progress.score, uint16_t(game.progress.rescued)};
     const size_t place = game.scores.placeOf(entry);
     if (place == Scores::kCount)
@@ -99,11 +97,11 @@ void enterScore(Game &game) {
     game.scores.insert(place, entry);
     game.showsScores = true;
     game.console.fadeOut();
-    World(game, game.map(kScoresLevel)).showStill();
+    World(game, game.map(places.level)).showStill();
     Canvas canvas(game.console, game.data.graphics, game.page);
     game.console.fadeIn();
     const Canvas::Limits limits = {.characters = kLongestName, .width = kNameWidth};
-    if (const auto name = canvas.type(kNames, lineOf(place), "", limits))
+    if (const auto name = canvas.type(places.left, lineOf(places, place), "", limits))
         game.scores.entries[place].name = *name;
     game.showsScores = false;
     game.world = nullptr;

@@ -53,7 +53,6 @@ void showPage(Game &game, const TextPage &page, const std::string &number) {
 // The text chosen; none to leave.
 std::optional<size_t> chooseText(Game &game) {
     constexpr size_t kHeading = 6;
-    constexpr size_t kHand = 0x2d;
     constexpr int kHandLeft = 0x30;
     constexpr int kHandTop = 0x30;
     constexpr int kApart = 0x18;
@@ -68,7 +67,7 @@ std::optional<size_t> chooseText(Game &game) {
         canvas.picture(frame + 2, 0x138, 8);
         canvas.picture(frame + 4, 8, 0xc0);
         canvas.picture(kHeading, 0x60, 8);
-        canvas.picture(kHand, kHandLeft, kHandTop + int(game.helpLine) * kApart);
+        canvas.picture(game.episode.screens.helpHand, kHandLeft, kHandTop + int(game.helpLine) * kApart);
         canvas.show();
         console.untilKey();
         const uint8_t key = console.key();
@@ -116,27 +115,27 @@ void readPages(Game &game, const std::vector<TextPage> &pages) {
 
 void showHelp(Game &game) {
     game.page.setPan(0, 0);
+    if (game.episode.screens.helpSong >= 0)
+        game.console.startSong(game.data.program.levelSong(game.episode.screens.helpSong));
     while (const auto text = chooseText(game))
         readPages(game, readText(game, *text));
+    game.console.stopSong();
 }
 
 void showEnding(Game &game) {
-    // Two pictures of the key to press, in turn.
-    constexpr size_t kKeyUp = 0x2f;
-    constexpr size_t kKeyDown = 0x30;
     constexpr int kKeyFrames = 0x46;
-    constexpr int kSongLevel = 7; // the one that has its song
+    const Screens &screens = game.episode.screens;
     Console &console = game.console;
     game.page.setPan(0, 0);
-    console.startSong(game.data.program.levelSong(kSongLevel));
+    console.startSong(game.data.program.levelSong(screens.endingSong));
     Canvas canvas(console, game.data.graphics, game.page);
-    for (const TextPage &page : readText(game, game.episode.endingText)) {
+    for (const TextPage &page : readText(game, game.episode.endingText(game))) {
         console.setLight(Light::kNormal);
         showPage(game, page, "");
         console.forgetKeys();
         for (int frame = 0; !console.key(); ++frame) {
             if (frame % kKeyFrames == 0) {
-                canvas.picture(frame / kKeyFrames % 2 == 0 ? kKeyUp : kKeyDown, 0x12a, 0xb8);
+                canvas.picture(screens.endingKey + size_t(frame / kKeyFrames % 2), 0x12a, 0xb8);
                 canvas.show();
             }
             console.frames(1);

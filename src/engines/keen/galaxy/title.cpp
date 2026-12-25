@@ -26,18 +26,13 @@ namespace reluva::keen::galaxy {
 
 namespace {
 
-constexpr size_t kTitlePicture = 0x6d;
 constexpr int kTitleTicks = 0x1a4;
 constexpr int kWidth = Page::kScreenWidth;
 constexpr int kHeight = Page::kScreenHeight;
 
-// Where the program has the colours of each part, as the card's registers.
-constexpr size_t kLettersColors = 0x208;
-constexpr size_t kWhiteLettersColors = 0x219;
-constexpr size_t kStoryColors = 0x1ee;
-constexpr size_t kColors = 16;
-
+// Has the colours of a part, which the program keeps as the card's registers.
 void setColors(Game &game, size_t at) {
+    constexpr size_t kColors = 16;
     game.console.setColors(game.data.program.data(at, kColors));
 }
 
@@ -64,7 +59,7 @@ void answerKey(Game &game) {
 
 void showTitle(Game &game) {
     clearPage(game);
-    game.page.draw(pictureOf(game, kTitlePicture), 0, 0);
+    game.page.draw(pictureOf(game, game.episode.screens.title), 0, 0);
     game.console.show(game.page);
     game.console.setLight(Light::kNormal);
 }
@@ -185,7 +180,7 @@ void shrinkLetters(Game &game, const GiantLetters &first, const GiantLetters &na
     constexpr int kApart = 80;
     constexpr uint8_t kColor = 15;
     Console &console = game.console;
-    setColors(game, kWhiteLettersColors);
+    setColors(game, game.episode.screens.whiteLettersColors);
     uint32_t then = console.clock();
     for (int ticks = 1; !console.key();) {
         const int scale = kWhole - (kWhole - kSmallest) * ticks / kTicks;
@@ -224,7 +219,7 @@ void dissolveTitle(Game &game) {
     }
     std::array<int, kHeight> next{};
     std::copy_n(places.begin(), next.size(), next.begin());
-    const Picture &title = pictureOf(game, kTitlePicture);
+    const Picture &title = pictureOf(game, game.episode.screens.title);
     Console &console = game.console;
     console.setLight(Light::kNormal);
     for (int frame = 0; frame < kFrames; ++frame) {
@@ -249,7 +244,7 @@ void showOpening(Game &game) {
     constexpr int kShown = 120;
     clearPage(game);
     game.console.show(game.page);
-    setColors(game, kLettersColors);
+    setColors(game, game.episode.screens.lettersColors);
     const GiantLetters first(game, game.episode.openings[0]);
     const GiantLetters name(game, game.episode.openings[1]);
     const int left = kShown - first.width();
@@ -345,23 +340,22 @@ std::array<StoryRow, kHeight> leanStory() {
 }
 
 void showStory(Game &game) {
-    constexpr size_t kPicture = 0x6c;
-    constexpr int kSong = 12;
     constexpr uint8_t kLetters = 8; // the bit of the colours that are them
     constexpr int kShift = 11;
     constexpr int kAfter = 400; // rows until it's out of sight
     constexpr uint32_t kMostTicks = 20;
     constexpr uint32_t kTicksToRow = 4;
+    const Screens &screens = game.episode.screens;
     Console &console = game.console;
     const std::vector<uint8_t> dots = writeStory(game);
     const int height = int(dots.size() / Page::kWidth);
     const std::array<StoryRow, kHeight> rows = leanStory();
     clearPage(game);
-    game.page.draw(pictureOf(game, kPicture), 0, 0);
+    game.page.draw(pictureOf(game, screens.story), 0, 0);
     const Page empty = game.page;
     console.show(game.page);
-    setColors(game, kStoryColors);
-    console.startSong(kSong);
+    setColors(game, screens.storyColors);
+    console.startSong(game.data.program.levelSong(screens.storySong));
     uint32_t then = console.clock();
     uint32_t ticks = 0;
     for (int at = 0; at <= height + kAfter && !console.key();) {

@@ -47,7 +47,7 @@ void stun(World &world, Object &creature, Object &shot, uint16_t state) {
     burst(world, shot);
     creature.own = {0, 0, 0, creature.kind};
     world.changeState(creature, state);
-    creature.kind = kind::kStunned;
+    creature.kind = world.game.episode.stunnedKind;
 }
 
 namespace creature_actions {

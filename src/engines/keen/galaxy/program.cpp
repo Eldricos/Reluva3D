@@ -32,6 +32,9 @@ struct Places {
     size_t mapHead; // the tiles' lists follow it
     size_t startScreen;
     size_t sounds;
+    size_t levelSongs; // in the data, as the next two
+    int animations;
+    int objects;
     GraphicsLayout layout;
 };
 
@@ -49,6 +52,9 @@ const std::array<Places, 2> &places() {
          0x24830,
          0x1fe40,
          52,
+         0x396,
+         0xddae,
+         0xa807,
          {4751,
           521,
           523,
@@ -68,6 +74,9 @@ const std::array<Places, 2> &places() {
          0x25990,
          0x20cd0,
          64,
+         0x33a,
+         0xd4dc,
+         0x9e6f,
          {4931,
           448,
           450,
@@ -104,6 +113,9 @@ Error Program::load(std::span<const uint8_t> file, int episode) {
     _sounds = at.sounds;
     _data = at.data;
     _random = at.randomNumbers;
+    _levelSongs = at.levelSongs;
+    _animations = at.animations;
+    _objects = at.objects;
 
     for (size_t i = 0; i <= _layout.chunks; ++i) {
         const uint8_t *entry = &image[at.graphicsHead + i * 3];

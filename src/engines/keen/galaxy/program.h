@@ -129,16 +129,21 @@ public:
     /** A state, by its place. */
     State state(uint16_t at) const;
     /** Which song a level has, or the map as 0; -1 for none. */
-    int levelSong(int level) const { return word(kLevelSongs + size_t(level) * 2); }
+    int levelSong(int level) const { return word(_levelSongs + size_t(level) * 2); }
+    /** Where the program keeps what each moving tile is now, which the info layer has for them. */
+    int animationsPlace() const { return _animations; }
+    /** Where the program keeps the level's objects. */
+    int objectsPlace() const { return _objects; }
     /** The table of random numbers. */
     std::span<const uint8_t> randomNumbers() const;
 
 private:
-    static constexpr size_t kLevelSongs = 0x396; // in episode 4's data
-
     std::vector<uint8_t> _image;
     size_t _data = 0; // where the data begins in it
     size_t _random = 0;
+    size_t _levelSongs = 0; // in the data, as the next two
+    int _animations = 0;
+    int _objects = 0;
     GraphicsLayout _layout;
     std::vector<uint32_t> _graphicsOffsets;
     std::vector<uint32_t> _audioOffsets;

@@ -16,7 +16,6 @@ namespace reluva::keen::galaxy::episode4 {
 
 namespace {
 
-using galaxy::kind::kItem;
 using galaxy::kind::kKeen;
 using galaxy::kind::kScenery;
 using galaxy::kind::kShot;
@@ -172,7 +171,7 @@ void eaterJump(World &world, Object &eater) {
         eater.speedY = int16_t(speedY);
     };
     for (const Object *o = world.keen.next; o; o = o->next)
-        if (o->kind == kItem && o->activity == Activity::kAwake && o->box.right > eater.box.left &&
+        if (o->kind == kind::kItem && o->activity == Activity::kAwake && o->box.right > eater.box.left &&
             o->box.left < eater.box.right && o->box.bottom < eater.box.top &&
             uint16_t(o->box.bottom + 0x300) > eater.box.top) {
             jump(0, -0x30);
@@ -207,7 +206,7 @@ void eaterJump(World &world, Object &eater) {
 void eaterGo(World &world, Object &eater) {
     eater.own[0] = 0;
     for (const Object *o = world.keen.next; o; o = o->next)
-        if (o->kind == kItem) {
+        if (o->kind == kind::kItem) {
             eater.x = uint16_t(o->x - 0x80);
             eater.y = o->y;
             world.setState(eater, kEaterAppears);
@@ -217,7 +216,7 @@ void eaterGo(World &world, Object &eater) {
 }
 
 void eaterTouch(World &world, Object &eater, Object &other) {
-    if (other.kind == kItem) {
+    if (other.kind == kind::kItem) {
         other.kind = kScenery;
         other.layer = Layer::kTop;
         world.changeState(other, kEatenItem);

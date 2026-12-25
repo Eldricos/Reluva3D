@@ -19,6 +19,8 @@ namespace reluva::keen::galaxy {
 
 struct Game;
 struct KeyChoice;
+struct Screens;
+struct Words;
 
 /** The panel. It remembers which line of each menu was chosen. */
 class ControlPanel {
@@ -118,6 +120,7 @@ private:
 
     Game &_game;
     const Words &_words;
+    const Screens &_screens;
     Canvas _canvas;
     std::vector<MenuPage> _menus;
     std::vector<Menu> _path;

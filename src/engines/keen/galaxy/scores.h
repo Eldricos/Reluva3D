@@ -40,7 +40,7 @@ struct Scores {
 };
 
 /** Writes them over the level that's made for them. */
-void drawScores(const Scores &scores, Canvas &canvas);
+void drawScores(const Game &game, Canvas &canvas);
 /** Puts the player's among them if it's good enough, and asks for a name. */
 void enterScore(Game &game);
 

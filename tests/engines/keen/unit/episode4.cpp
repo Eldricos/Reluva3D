@@ -202,7 +202,7 @@ void testSaves(const std::filesystem::path &tmp) {
     game.progress.score = 123456;
     game.progress.keys = {1, 0, 2, 0};
     game.progress.done[3] = true;
-    game.progress.wetsuit = true;
+    game.progress.gear = true;
     World &world = played.start(1);
     played.system.key(key::kRight, true);
     CHECK(played.play(40) == Leaving::kNot);
@@ -215,7 +215,7 @@ void testSaves(const std::filesystem::path &tmp) {
     if (!kept)
         return;
     CHECK(kept->progress.score == game.progress.score && kept->progress.keys == game.progress.keys);
-    CHECK(kept->progress.done == game.progress.done && kept->progress.wetsuit && kept->progress.level == 1);
+    CHECK(kept->progress.done == game.progress.done && kept->progress.gear && kept->progress.level == 1);
     CHECK(kept->planes[1] == world.level.plane(Plane::kFront));
 
     // Going on from it is as if nothing had been.

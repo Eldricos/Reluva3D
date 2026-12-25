@@ -5,6 +5,7 @@
 
 #include "engines/keen/galaxy/canvas.h"
 #include "engines/keen/galaxy/game.h"
+#include "engines/keen/galaxy/session.h"
 
 #include <algorithm>
 #include <string>
@@ -66,7 +67,8 @@ void drawWindow(const Game &game, Canvas &canvas) {
     constexpr int kWhole = 0xa0;
     centred(words.location, kFirst, 0x1c, kWhole);
     canvas.fill({0x4f, 0x26, 0xa2, 0x14}, kWhite);
-    const std::string name = game.data.program.farText(words.levelNames + size_t(progress.level) * 4);
+    const std::string name = game.data.program.farText(isBelow(game) ? size_t(words.belowName)
+                                                                     : words.levelNames + size_t(progress.level) * 4);
     canvas.setArea({kFirst, (0x14 - canvas.measure(name).height) / 2 + 0x26, kWhole, 0});
     canvas.printCentred(name);
 
@@ -77,11 +79,19 @@ void drawWindow(const Game &game, Canvas &canvas) {
     canvas.fill({0xaf, 0x47, 0x42, 0xa}, kBlack);
     number(progress.nextLife, kSecond, 0x48, 8);
 
-    centred(words.rescued, kFirst, 0x55, kColumn);
-    canvas.fill({0x4f, 0x5f, 0x42, 0xa}, kBlack);
-    constexpr int kFace = 0x28;
-    for (int i = 0; i < progress.rescued; ++i)
-        canvas.glyph(kFace, kFirst + i * kGlyph, 0x60);
+    // Those rescued, or in the same place the keycard.
+    constexpr int kOwnPicture = 0x28;
+    if (words.rescued != 0) {
+        centred(words.rescued, kFirst, 0x55, kColumn);
+        canvas.fill({0x4f, 0x5f, 0x42, 0xa}, kBlack);
+        for (int i = 0; i < progress.rescued; ++i)
+            canvas.glyph(kOwnPicture, kFirst + i * kGlyph, 0x60);
+    } else {
+        canvas.write(kFirst, 0x5c, game.words(words.keycard));
+        canvas.fill({0x87, 0x5b, 0xa, 0xa}, kBlack);
+        if (progress.gear)
+            canvas.glyph(kOwnPicture, 0x88, 0x5c);
+    }
     centred(words.level, kSecond, 0x55, kColumn);
     canvas.fill({0xaf, 0x5f, 0x42, 0xa}, kWhite);
     if (progress.difficulty != Difficulty::kNone)
@@ -104,13 +114,16 @@ void drawWindow(const Game &game, Canvas &canvas) {
     canvas.fill({0xe0, 0x7f, 0x10, 0xa}, kBlack);
     number(progress.drops, 0xe0, 0x80, 2);
 
-    canvas.fill({0x4f, 0x8f, 0x42, 0xa}, kWhite);
-    centred(progress.wetsuit ? words.wetsuit : words.noWetsuit, kFirst, 0x90, kColumn);
+    if (words.wetsuit != 0) {
+        canvas.fill({0x4f, 0x8f, 0x42, 0xa}, kWhite);
+        centred(progress.gear ? words.wetsuit : words.noWetsuit, kFirst, 0x90, kColumn);
+    }
+    const int picturesLeft = words.wetsuit != 0 ? 0xa0 : 0x78;
     constexpr std::array<int, 2> kPictureRows = {0x48, 0x52};
     constexpr int kPictureColumns = 10;
     for (size_t row = 0; row < kPictureRows.size(); ++row)
         for (int i = 0; i < kPictureColumns; ++i)
-            canvas.glyph(kPictureRows[row] + i, 0xa0 + i * kGlyph, 0x8c + int(row) * kGlyph);
+            canvas.glyph(kPictureRows[row] + i, picturesLeft + i * kGlyph, 0x8c + int(row) * kGlyph);
 }
 
 } // namespace
@@ -123,9 +136,9 @@ void showStatus(Game &game) {
     constexpr int kSoundDown = 0x22;
     constexpr int kSoundUp = 0x23;
     // What it hangs on, and what's left of it (0x80f3).
-    constexpr size_t kPost = 0x7a;
+    const size_t post = game.episode.screens.box + 1;
     constexpr int kPostLeft = 0x28;
-    constexpr size_t kRope = 0x7b;
+    const size_t rope = post + 1;
     constexpr int kRopeLeft = 0x88;
     constexpr int kPostLength = 0x48;
 
@@ -137,12 +150,12 @@ void showStatus(Game &game) {
     const auto show = [&](int bottom) {
         game.page = under;
         if (bottom > kHeight)
-            canvas.picture(kRope, kRopeLeft, bottom - kDown);
+            canvas.picture(rope, kRopeLeft, bottom - kDown);
         const int rows = std::min(bottom, kHeight);
         const int left = kLeft + (under.panX() & kGlyph);
         game.page.copy(whole, left, under.panY() + kDown - rows, kWidth, rows, under.panY() + bottom - rows);
         if (bottom >= kPostLength)
-            canvas.picture(kPost, kPostLeft, bottom - kDown);
+            canvas.picture(post, kPostLeft, bottom - kDown);
         canvas.show();
     };
     const auto slide = [&](int from, int to) {

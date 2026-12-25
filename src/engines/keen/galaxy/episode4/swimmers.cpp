@@ -17,7 +17,6 @@ namespace reluva::keen::galaxy::episode4 {
 
 namespace {
 
-using galaxy::kind::kItem;
 using galaxy::kind::kKeen;
 using galaxy::kind::kScenery;
 
@@ -97,7 +96,7 @@ void swimStroke(World &world, Object &keen) {
 }
 
 void swimmerTouch(World &world, Object & /*keen*/, Object &other) {
-    if (other.kind == kItem)
+    if (other.kind == kind::kItem)
         takeItem(world, other);
     else if (other.kind == kind::kCouncilMember)
         world.leaving = Leaving::kRescued;

@@ -38,17 +38,17 @@ enum class Leaving : uint8_t {
     kLoaded, ///< A saved game goes on instead.
     kFlown,  ///< Carried elsewhere on the map by the foot.
     kToTitle,
-    kSkipped = 13, ///< By a cheat.
+    kDoneBeyond = 13, ///< Through a door that leads to another part of the map.
+    kFused,           ///< With its machine broken.
+    kWon,
 };
 
-/** Kinds that both episodes have. */
+/** Kinds that have the same number in both episodes. */
 namespace kind {
 constexpr int16_t kNone = 0; ///< Nothing: it has just been taken out.
 constexpr int16_t kScenery = 1;
 constexpr int16_t kKeen = 2;
 constexpr int16_t kShot = 3; ///< Keen's.
-constexpr int16_t kItem = 4;
-constexpr int16_t kStunned = 0x21; ///< A creature with stars over it.
 } // namespace kind
 
 /** What an object clipped whole is taken to be, in 16ths of a pixel. */
@@ -59,8 +59,8 @@ struct WholeSize {
 
 /** A level as it's played. Its numbers are as wide as the program's where they can go round. */
 struct World {
-    /** Puts everything that starts there in the level; `onFoot` has Keen carried over the map by the foot. */
-    World(Game &game, const Map &map, bool onFoot = false);
+    /** Puts everything that starts there in the level; `before` is how the last one ended. */
+    World(Game &game, const Map &map, Leaving before = Leaving::kNot);
     /** Goes on with a saved one, of whose map `map` is the original. */
     World(Game &game, const Map &map, const SavedGame &saved);
     World(const World &) = delete;
@@ -72,6 +72,8 @@ struct World {
     void showStill();
     /** Shows it as it is, over what was there, for the time of two steps. */
     void showAgain();
+    /** Shows it as it is, and goes on to the next step's time. */
+    void nextStep();
 
     // What functions of states use.
 
@@ -101,6 +103,10 @@ struct World {
     void placeKeen(int column, int row);
     /** Shows the part of the level where Keen is. */
     void centreView();
+    /** Has the view follow Keen as it does on the map. */
+    void followOnMap();
+    /** Shows the score box where the view is by now, with what has changed. */
+    void updateScoreBox();
     /** Adds points, and a life when there are enough. */
     void addScore(int points);
     /** Whether an object would touch no tile that stops anything if it had a state's picture. */
@@ -151,6 +157,7 @@ struct World {
     int ticks = 3;      ///< Of this step.
     uint32_t clock = 3; ///< After this step.
     Leaving leaving = Leaving::kNot;
+    Leaving before; ///< How the level played before this one ended.
     /** How far the object being run is to go in this step. */
     ///@{
     int goX = 0;
@@ -169,7 +176,6 @@ struct World {
     bool viewHeld = false;     ///< The view doesn't follow him.
     bool slopesOff = false;    ///< He isn't kept on slopes.
     bool freeJumps = false;    ///< A cheat: he jumps in the air.
-    bool byFoot = false;       ///< He's carried over the map by the foot.
     bool restored = false;     ///< In the first step after a saved game is loaded.
     bool paused = false;       ///< To be, once it's shown: so a saved game goes on.
     bool dark = true;          ///< Until the second step is shown, if it began so.
@@ -213,9 +219,6 @@ private:
     void keepOnSlope(Object &object, int bottomMoved) const;
     void keepUnderSlope(Object &object, int topMoved) const;
     void followKeen();
-    void followOnMap();
-    void updateScoreBox();
-    void nextStep();
     void lightUp();
 
     int _shown = 0; ///< Steps shown, until it's lit.

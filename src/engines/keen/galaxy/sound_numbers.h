@@ -28,5 +28,10 @@ constexpr int kFall = 20;
 constexpr int kClick = 21; ///< A switch, or nothing to shoot with.
 constexpr int kDie = 23;
 constexpr int kShotHit = 25;
+/** Episode 5's. */
+///@{
+constexpr int kKeycard = 55;
+constexpr int kFuseHolds = 57;
+///@}
 
 } // namespace reluva::keen::galaxy::sound

@@ -125,6 +125,16 @@ void thankKeen(Game &game) {
     console.stopSong();
 }
 
+void sayGameOver(Game &game) {
+    constexpr int kTicks = 0x118;
+    Canvas canvas(game.console, game.data.graphics, game.page);
+    canvas.open(16, 3);
+    canvas.printInMiddle(game.words(game.episode.words.gameOver));
+    canvas.show();
+    game.console.forgetKeys();
+    game.console.waitForKey(kTicks);
+}
+
 void refuseSwimming(Game &game) {
     game.console.waitForSound();
     keenSays(game, game.words(0x1bcd));

@@ -10,9 +10,7 @@ namespace reluva::keen::galaxy {
 
 namespace {
 
-// In the info layer, the place in the program's data that has what a moving
-// tile is now, for the first of them.
-constexpr int kAnimationsPlace = 0xddae;
+// The size of what the program keeps for a tile that moves.
 constexpr int kAnimationSize = 4;
 
 } // namespace
@@ -88,14 +86,14 @@ void Level::findAnimations(bool front) {
             ++i;
         if (i == _animations.size())
             _animations.push_back({front, number, tile.ticks});
-        _map.info[place] = uint16_t(kAnimationsPlace + int(i) * kAnimationSize);
+        _map.info[place] = uint16_t(_program.animationsPlace() + int(i) * kAnimationSize);
     }
 }
 
 void Level::watch(int x, int y) {
     if (x < viewLeft() || x > viewRight() || y < viewTop() || y > viewBottom())
         return;
-    const int animation = info(x, y) - kAnimationsPlace;
+    const int animation = info(x, y) - _program.animationsPlace();
     if (animation < 0 || size_t(animation / kAnimationSize) >= _animations.size())
         return;
     const auto moves = [](int ticks, int next) { return ticks != 0 && next != 0; };

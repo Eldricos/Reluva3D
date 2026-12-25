@@ -61,8 +61,8 @@ Leaving Game::playDemo(int number) {
     progress = {};
     progress.level = keys.level;
     demo = {.demo = &keys};
-    enterLevel(*this);
     World level(*this, map(keys.level));
+    enterLevel(*this);
     const Leaving how = level.play();
     world = nullptr;
     demo = {};

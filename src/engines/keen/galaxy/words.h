@@ -30,6 +30,8 @@ struct Words {
     // While a level's played, and between levels.
     uint16_t levelNames = 0; ///< A table: where the words are in the program, by level.
     uint16_t entering = 0;   ///< The same for what a level starts with.
+    uint16_t belowName = 0;  ///< Where the first table has the name of the map's lower part.
+    uint16_t enteringBelow = 0;
     uint16_t demo = 0;
     uint16_t oneMoment = 0;
     uint16_t notPast = 0;
@@ -42,7 +44,8 @@ struct Words {
     uint16_t location = 0;
     uint16_t score = 0;
     uint16_t extra = 0;
-    uint16_t rescued = 0;
+    uint16_t rescued = 0; ///< 0 where the keycard is shown instead.
+    uint16_t keycard = 0;
     uint16_t level = 0;
     std::array<uint16_t, 3> difficulties = {};
     uint16_t keys = 0;

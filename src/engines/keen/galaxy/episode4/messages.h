@@ -19,6 +19,8 @@ void meetJanitor(Game &game);
 void thankKeen(Game &game);
 void refuseSwimming(Game &game);
 void findWetsuit(Game &game);
+/** Once no lives are left. */
+void sayGameOver(Game &game);
 ///@}
 
 } // namespace reluva::keen::galaxy::episode4

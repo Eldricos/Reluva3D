@@ -56,6 +56,10 @@ namespace reluva::keen::galaxy {
 void spawnKeen(World &world, int x, int y, int facing);
 /** Kills him, unless he's safe. */
 void kill(World &world);
+/** Has him go through the door he's at. */
+void goThroughDoor(World &world, Object &keen);
+/** What a wall and a ceiling do to him in the air. */
+void stopInAir(World &world, Object &keen);
 /** What tiles do to him, at each step. */
 void touchTiles(World &world, Object &keen);
 /** Has him pick up an item, by its number, which becomes what it was worth. */

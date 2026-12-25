@@ -16,9 +16,9 @@ namespace reluva::keen::galaxy {
 
 namespace {
 
-// Pictures, by chunk.
-constexpr size_t kBack = 0x67;
-constexpr size_t kBoxBack = 0x79;
+// Pictures, from the panel's first: each menu's own come first.
+constexpr size_t kPaddleWar = 12;
+constexpr size_t kBack = 15;
 
 // Glyphs of the lines' icons.
 constexpr int kIcon = 0x5c; // the next is the same, lit
@@ -60,7 +60,8 @@ int centredLeft(int width) {
 } // namespace
 
 ControlPanel::ControlPanel(Game &game)
-    : _game(game), _words(game.episode.words), _canvas(game.console, game.data.graphics, game.page) {
+    : _game(game), _words(game.episode.words), _screens(game.episode.screens),
+      _canvas(game.console, game.data.graphics, game.page) {
     _canvas.setLetters(Letters::kSmall);
     addMenus();
 }
@@ -86,17 +87,17 @@ void ControlPanel::addMenus() {
     const auto does = [&](uint8_t key, uint16_t text, Does what) {
         return Line{.key = key, .text = words(text), .does = what};
     };
-    add(Menu::kMain, 0x20, 4, 0x58,
+    add(Menu::kMain, 0x20, 4, 0,
         {opens(scan::kN, _words.newGame, Menu::kNewGame), opens(scan::kL, _words.loadGame, Menu::kLoad),
          opens(scan::kS, _words.saveGame, Menu::kSave), opens(scan::kC, _words.configure, Menu::kConfigure),
          does(scan::kR, _words.returnToGame, Does::kReturns), does(scan::kE, _words.endGame, Does::kEnds),
          does(scan::kP, _words.paddleWar, Does::kPlaysPaddleWar), does(scan::kQ, _words.quit, Does::kQuits)});
-    add(Menu::kNewGame, 8, 0, 0x59,
+    add(Menu::kNewGame, 8, 0, 1,
         {does(scan::kE, _words.easy, Does::kEasy), does(scan::kN, _words.normal, Does::kNormal),
          does(scan::kH, _words.hard, Does::kHard)},
         1);
     for (const auto &[which, picture, what] :
-         {std::tuple(Menu::kLoad, 0x5a, Does::kLoads), std::tuple(Menu::kSave, 0x5b, Does::kSaves)}) {
+         {std::tuple(Menu::kLoad, 2, Does::kLoads), std::tuple(Menu::kSave, 3, Does::kSaves)}) {
         std::vector<Line> slots;
         for (int i = 0; i < kSlots; ++i)
             slots.push_back({.key = uint8_t(scan::k1 + i), .text = "", .does = what});
@@ -112,25 +113,25 @@ void ControlPanel::addMenus() {
     Line joystick2 = opens(scan::k1 + 1, _words.useJoystick[1], Menu::kConfigure);
     Line gamepad = opens(scan::kG, _words.useGamepad, Menu::kConfigure);
     joystick1.off = joystick2.off = gamepad.off = true;
-    add(Menu::kConfigure, 0, 0, 0x5c,
+    add(Menu::kConfigure, 0, 0, 4,
         {opens(scan::kS, _words.sound, Menu::kSound), opens(scan::kM, _words.music, Menu::kMusic),
          opens(scan::kO, _words.options, Menu::kOptions), keyboard, joystick1, joystick2, gamepad});
-    add(Menu::kSound, 8, 0, 0x5d,
+    add(Menu::kSound, 8, 0, 5,
         {does(scan::kN, _words.noSound, Does::kPicks), does(scan::kP, _words.speaker, Does::kPicks),
          does(scan::kA, _words.adLib, Does::kPicks), does(scan::kQ, _words.quietAdLib, Does::kPicks)});
-    add(Menu::kMusic, 8, 0, 0x5e,
+    add(Menu::kMusic, 8, 0, 6,
         {does(scan::kN, _words.noMusic, Does::kPicks), does(scan::kA, _words.adLib, Does::kPicks)});
-    add(Menu::kOptions, 8, 0, 0x63,
+    add(Menu::kOptions, 8, 0, 11,
         {does(scan::kS, _words.scoreBox.on, Does::kTurnsOption),
          does(scan::kT, _words.twoButtons.on, Does::kTurnsOption), does(scan::kM, _words.smooth.on, Does::kTurnsOption),
          does(scan::kC, _words.svga.on, Does::kTurnsOption)});
-    add(Menu::kKeyboard, 8, 0, 0x5f,
+    add(Menu::kKeyboard, 8, 0, 7,
         {opens(scan::kM, _words.movement, Menu::kMovement), opens(scan::kB, _words.buttonsMenu, Menu::kButtons)});
     std::vector<Line> directions;
     for (const uint16_t text : _words.directions)
         directions.push_back(does(0, text, Does::kSetsKey));
-    add(Menu::kMovement, 0, 0, 0x60, std::move(directions));
-    add(Menu::kButtons, 0, 0, 0x61,
+    add(Menu::kMovement, 0, 0, 8, std::move(directions));
+    add(Menu::kButtons, 0, 0, 9,
         {does(scan::kJ, _words.buttons[0], Does::kSetsKey), does(scan::kP, _words.buttons[1], Does::kSetsKey),
          does(scan::kF, _words.buttons[2], Does::kSetsKey)});
 }
@@ -166,14 +167,14 @@ void ControlPanel::refresh() {
 
 void ControlPanel::drawBack() {
     _game.page.fill(0, 0, Page::kWidth, Page::kHeight, kAround);
-    _canvas.picture(kBack, 0, 0);
+    _canvas.picture(_screens.panel + kBack, 0, 0);
 }
 
 void ControlPanel::draw() {
     const MenuPage &page = now();
     drawBack();
     _canvas.across(kLineLeft, kLineRight, 0x37, kGreen);
-    _canvas.picture(page.picture, 0x50, kTop);
+    _canvas.picture(_screens.panel + page.picture, 0x50, kTop);
     for (size_t i = 0; i < page.lines.size(); ++i)
         drawLine(page.lines[i], i == page.at);
     if (isIn(Menu::kConfigure)) {
@@ -246,7 +247,7 @@ void ControlPanel::drawKeyLine(const Line &line, bool lit) {
 // Boxes over it.
 
 Canvas::Area ControlPanel::drawBox(int width, int height) {
-    _canvas.picture(kBoxBack, kLeft, kTop);
+    _canvas.picture(_screens.box, kLeft, kTop);
     const Canvas::Area box = {centredLeft(width), kTop + (kHeight - height) / 2, width, height};
     _canvas.fill({box.left, box.top, width + 1, height + 1}, kDark);
     const int right = box.left + width + 1;
@@ -611,17 +612,18 @@ void ControlPanel::playPaddleWar() {
     constexpr int kComputerRow = 0x42;
     constexpr int kKeenRow = 0x87;
     constexpr int kPointsToWin = 21;
-    constexpr size_t kPaddle = 0x7c;
-    constexpr size_t kBall = 0x7d;
-    enum { kHitByKeen = 0x2f, kHitWall, kHitByComputer, kPointLost, kPointWon };
+    const size_t paddlePicture = _screens.box + 3;
+    const size_t ballPicture = paddlePicture + 1;
+    enum { kHitByKeen, kHitWall, kHitByComputer, kPointLost, kPointWon };
 
     drawBack();
-    _canvas.picture(0x64, 0x82, kTop);
+    _canvas.picture(_screens.panel + kPaddleWar, 0x82, kTop);
     _canvas.across(kLineLeft, kLineRight, 0x3c, kGreen);
     _canvas.across(kLineLeft, kLineRight, 0x8f, kGreen);
     drawPoints(0, 0);
 
     Console &console = _game.console;
+    const auto play = [&](int sound) { console.play(_screens.paddleSounds + sound); };
     int keen = 0x94;
     int computer = 0x94;
     int keenPoints = 0;
@@ -670,7 +672,7 @@ void ControlPanel::playPaddleWar() {
             ballY = 0x63 * 4;
         }
         if ((ballX + speedX) / 4 > 0xe4 || (ballX + speedX) / 4 < kFieldLeft) {
-            console.play(kHitWall);
+            play(kHitWall);
             speedX = -speedX;
         }
         ballX += speedX;
@@ -680,7 +682,7 @@ void ControlPanel::playPaddleWar() {
             towardsComputer = !lost;
             int &points = lost ? computerPoints : keenPoints;
             ++points;
-            console.play(lost ? kPointLost : kPointWon);
+            play(lost ? kPointLost : kPointWon);
             drawPoints(keenPoints, computerPoints);
             if (points == kPointsToWin) {
                 tell(lost ? _words.lost : _words.won);
@@ -696,14 +698,14 @@ void ControlPanel::playPaddleWar() {
         int hitter = 0;
         if (speedY < 0 && row >= kComputerRow && row < kComputerRow + 3 && hits(computer)) {
             hitter = computer;
-            console.play(kHitByComputer);
+            play(kHitByComputer);
         } else if (speedY > 0 && row >= kKeenRow - 3 && row < kKeenRow && hits(keen)) {
             if (speedY / 4 < 3 && --hitsToSpeedUp == 0) {
                 hitsToSpeedUp = 10;
                 ++speedY;
             }
             hitter = keen;
-            console.play(kHitByKeen);
+            play(kHitByKeen);
         }
         if (hitter != 0) {
             speedX = (x + 5 - hitter) / 2 - 4;
@@ -730,9 +732,9 @@ void ControlPanel::playPaddleWar() {
         _game.page = empty;
         drawPoints(keenPoints, computerPoints);
         if (served)
-            _canvas.sprite(kBall + size_t(ballX / 4 % 2), ballX / 4, ballY / 4);
-        _canvas.sprite(kPaddle, computer, kComputerRow);
-        _canvas.sprite(kPaddle, keen, kKeenRow);
+            _canvas.sprite(ballPicture + size_t(ballX / 4 % 2), ballX / 4, ballY / 4);
+        _canvas.sprite(paddlePicture, computer, kComputerRow);
+        _canvas.sprite(paddlePicture, keen, kKeenRow);
         _canvas.show();
         console.frames(1);
     }

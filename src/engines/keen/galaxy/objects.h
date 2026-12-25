@@ -75,7 +75,7 @@ struct Object {
     /** What's shown of it. */
     SpriteHandle sprite;
     /** What a few creatures have besides. */
-    std::array<SpriteHandle, 2> extras;
+    std::array<SpriteHandle, 4> extras;
     /** Its neighbours in the list. */
     ///@{
     Object *next = nullptr;

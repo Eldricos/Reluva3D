@@ -16,6 +16,8 @@ struct Game;
  * @param level Where a new one begins: 0 for the map, as it does for a player.
  */
 void playGame(Game &game, int level = 0);
+/** Whether the level is the lower part of a map that has two. */
+bool isBelow(const Game &game);
 /** Says which level comes, over what's shown, and goes to black. */
 void enterLevel(Game &game);
 

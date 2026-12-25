@@ -75,16 +75,6 @@ bool triesAgain(Game &game) {
     }
 }
 
-void sayGameOver(Game &game) {
-    constexpr int kTicks = 0x118;
-    Canvas canvas(game.console, game.data.graphics, game.page);
-    canvas.open(16, 3);
-    canvas.printInMiddle(game.words(game.episode.words.gameOver));
-    canvas.show();
-    game.console.forgetKeys();
-    game.console.waitForKey(kTicks);
-}
-
 void sayOneMoment(Game &game) {
     Canvas canvas(game.console, game.data.graphics, game.page);
     canvas.open(26, 8);
@@ -95,31 +85,35 @@ void sayOneMoment(Game &game) {
 
 } // namespace
 
+bool isBelow(const Game &game) {
+    return game.progress.level == 0 && game.episode.isBelow && game.episode.isBelow(*game.world);
+}
+
 void enterLevel(Game &game) {
     // The picture beside the words, and those of a spinning part of it.
-    constexpr size_t kPicture = 0x73;
-    constexpr size_t kFirstPart = 0x74;
     constexpr int kParts = 5;
     // The original shows them as its files are read; here each is there for as long.
     constexpr int kPartFrames = 8;
     constexpr int kPictureWidth = 0x30;
+    const size_t picture = game.episode.screens.entering;
     Console &console = game.console;
     if (!game.showsScores) {
         const Words &words = game.episode.words;
         Canvas canvas(console, game.data.graphics, game.page);
         canvas.open(26, 8);
         Canvas::Area area = canvas.area();
-        canvas.picture(kPicture, area.left, area.top);
+        canvas.picture(picture, area.left, area.top);
         area.left += kPictureWidth;
         area.width -= kPictureWidth;
-        const std::string text = game.demo.demo
-                                     ? game.words(words.demo)
+        const std::string text = game.demo.demo ? game.words(words.demo)
+                                 : isBelow(game)
+                                     ? game.words(words.enteringBelow)
                                      : game.data.program.farText(words.entering + size_t(game.progress.level) * 4);
         canvas.setArea(area);
         canvas.setY(area.top + (area.height - canvas.measure(text).height) / 2 - 4);
         canvas.printCentred(text);
         for (int i = 0; i < kParts; ++i) {
-            canvas.picture(kFirstPart + size_t(i), area.left - 0x18, area.top + 0x28);
+            canvas.picture(picture + 1 + size_t(i), area.left - 0x18, area.top + 0x28);
             canvas.show();
             console.frames(kPartFrames);
         }
@@ -146,22 +140,29 @@ void playGame(Game &game, int firstLevel) {
                 game.lastDone = -1;
                 how = Leaving::kNewGame;
             }
+            world.emplace(game, game.map(progress.level), how);
             enterLevel(game);
-            world.emplace(game, game.map(progress.level), how == Leaving::kFlown);
         }
         game.console.waitForSound();
         // The map puts the level that he enters into the progress.
         const int level = world->level.number();
         how = world->play();
         game.world = nullptr;
-        if (how != Leaving::kLoaded)
+        if (how != Leaving::kLoaded) {
             progress.keys = {};
+            progress.gear = progress.gear && game.episode.keepsGear;
+        }
         game.lastDone = -1;
         const auto finish = [&] {
             game.console.play(kDoneSound);
             game.lastDone = level;
-            progress.done[size_t(level)] = true;
+            progress.done[size_t(level)] = how == Leaving::kFused ? kFusedLevel : 1;
             progress.level = 0;
+        };
+        const auto win = [&] {
+            game.console.fadeOut();
+            showEnding(game);
+            enterScore(game);
         };
         switch (how) {
         case Leaving::kDied:
@@ -169,18 +170,19 @@ void playGame(Game &game, int firstLevel) {
                 progress.level = 0;
             break;
         case Leaving::kRescued:
+        case Leaving::kFused:
             finish();
-            game.episode.thank(game);
-            if (progress.rescued == game.episode.toRescue) {
-                game.console.fadeOut();
-                showEnding(game);
-                enterScore(game);
+            if (game.episode.goOn(game, level)) {
+                win();
                 return;
             }
             break;
+        case Leaving::kWon:
+            win();
+            return;
         case Leaving::kDone:
         case Leaving::kFlown:
-        case Leaving::kSkipped:
+        case Leaving::kDoneBeyond:
             if (level != 0)
                 finish();
             else
@@ -192,7 +194,7 @@ void playGame(Game &game, int firstLevel) {
             break;
         }
         if (progress.lives < 0) {
-            sayGameOver(game);
+            game.episode.endGame(game);
             enterScore(game);
             return;
         }

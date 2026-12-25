@@ -20,6 +20,7 @@ reluva_add_engine(keen
         galaxy/control_panel.cpp
         galaxy/creatures.cpp
         galaxy/data.cpp
+        galaxy/episode.cpp
         galaxy/episode4/episode.cpp
         galaxy/episode4/fliers.cpp
         galaxy/episode4/jumpers.cpp
@@ -37,6 +38,7 @@ reluva_add_engine(keen
         galaxy/keys.cpp
         galaxy/level.cpp
         galaxy/level_keys.cpp
+        galaxy/map_walk.cpp
         galaxy/maps.cpp
         galaxy/movement.cpp
         galaxy/objects.cpp
@@ -49,6 +51,7 @@ reluva_add_engine(keen
         galaxy/sprites.cpp
         galaxy/status.cpp
         galaxy/text.cpp
+        galaxy/things.cpp
         galaxy/title.cpp
         galaxy/world.cpp
         vorticons/common_keys.cpp

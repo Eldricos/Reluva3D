@@ -34,8 +34,6 @@ constexpr size_t kName = 8;
 
 constexpr uint16_t kRun = 0xabcd;
 constexpr size_t kObjectSize = 76;
-// Where the program has the list's objects, for their places in it.
-constexpr int kObjectsPlace = 0xa807;
 
 // Goes over numbers as the program has them one after another, to read them or to write them.
 class Reader {
@@ -74,10 +72,16 @@ private:
     std::vector<uint8_t> &_bytes;
 };
 
+// Of the progress, in episode 4; episode 5's has the number of fuses besides.
 constexpr size_t kProgressSize = 86;
+constexpr int kWithFuses = 5;
+
+size_t progressSize(int episode) {
+    return kProgressSize + (episode == kWithFuses ? 2 : 0);
+}
 
 template<typename Pass, typename Of>
-void passProgress(Pass &pass, Of &progress) {
+void passProgress(Pass &pass, Of &progress, int episode) {
     pass.word(progress.mapX);
     pass.word(progress.mapY);
     for (auto &done : progress.done)
@@ -86,8 +90,10 @@ void passProgress(Pass &pass, Of &progress) {
     pass.doubleWord(progress.nextLife);
     pass.word(progress.shots);
     pass.word(progress.drops);
-    pass.word(progress.wetsuit);
+    pass.word(progress.gear);
     pass.word(progress.rescued);
+    if (episode == kWithFuses)
+        pass.word(progress.fuses);
     for (auto &key : progress.keys)
         pass.word(key);
     pass.word(progress.level);
@@ -134,8 +140,8 @@ void passObject(Pass &pass, Of &o) {
         pass.word(own);
 }
 
-int placeOf(const Object *object) {
-    return object ? kObjectsPlace + object->number * int(kObjectSize) : 0;
+int placeOf(const Object *object, const Program &program) {
+    return object ? program.objectsPlace() + object->number * int(kObjectSize) : 0;
 }
 
 // Whether an object from a file is one that a level can have.
@@ -166,7 +172,7 @@ std::vector<uint8_t> packGame(const World &world, const std::string &name) {
     writeLE16(&file[kUsed], 1);
     std::copy_n(name.begin(), std::min(name.size(), kLongestSaveName), file.begin() + ptrdiff_t(kName));
     Writer writer(file);
-    passProgress(writer, game.progress);
+    passProgress(writer, game.progress, game.data.episode);
     writer.word(0);
     for (const Plane plane : {Plane::kBack, Plane::kFront, Plane::kInfo}) {
         const std::vector<uint8_t> packed = packRlew(world.level.plane(plane), kRun);
@@ -176,21 +182,21 @@ std::vector<uint8_t> packGame(const World &world, const std::string &name) {
     for (const Object *o = world.objects.first(); o; o = o->next) {
         passObject(writer, *o);
         writer.word(0);
-        writer.word(placeOf(o->next));
-        writer.word(placeOf(o->previous));
+        writer.word(placeOf(o->next, game.data.program));
+        writer.word(placeOf(o->previous, game.data.program));
     }
     return file;
 }
 
 bool unpackStart(const std::vector<uint8_t> &file, int episode, SavedGame &out) {
     const std::string mark = markOf(episode);
-    if (file.size() < kStartSize + kProgressSize || !std::equal(mark.begin(), mark.end(), file.begin()) ||
+    if (file.size() < kStartSize + progressSize(episode) || !std::equal(mark.begin(), mark.end(), file.begin()) ||
         readLE16(&file[kSign]) != kIsGame)
         return false;
     const auto name = file.begin() + ptrdiff_t(kName);
     out.name = std::string(name, std::find(name, name + ptrdiff_t(kLongestSaveName), uint8_t(0)));
     Reader reader(std::span<const uint8_t>(file).subspan(kStartSize));
-    passProgress(reader, out.progress);
+    passProgress(reader, out.progress, episode);
     const Progress &progress = out.progress;
     return progress.level >= 0 && size_t(progress.level) < progress.done.size() &&
            progress.difficulty <= Difficulty::kHard;
@@ -199,7 +205,7 @@ bool unpackStart(const std::vector<uint8_t> &file, int episode, SavedGame &out) 
 bool unpackGame(const std::vector<uint8_t> &file, const Data &data, SavedGame &out) {
     if (!unpackStart(file, data.episode, out))
         return false;
-    std::span<const uint8_t> left = std::span(file).subspan(kStartSize + kProgressSize);
+    std::span<const uint8_t> left = std::span(file).subspan(kStartSize + progressSize(data.episode));
     const auto map = std::ranges::find(data.maps, out.progress.level, &Map::number);
     if (map == data.maps.end())
         return false;

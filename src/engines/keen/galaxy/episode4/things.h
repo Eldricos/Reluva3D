@@ -13,11 +13,8 @@ namespace reluva::keen::galaxy::episode4 {
 
 /** Things, each put in the level at a tile. */
 ///@{
-void addItem(World &world, int x, int y, int number);
 /** A platform that goes to and fro. @param way Up, right, down or left, from 0. */
 void addPlatform(World &world, int x, int y, int way);
-/** One that sinks under Keen. */
-void addSinkingPlatform(World &world, int x, int y);
 /** A mine that goes as a platform does. */
 void addMine(World &world, int x, int y, int way);
 /** Something in the wall that shoots darts. */
