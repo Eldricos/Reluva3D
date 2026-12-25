@@ -53,7 +53,9 @@ struct VersionValue {
  * the block and the structure holding it: a structure running past its
  * parent is cut to it, and one shorter than its 6-byte header ends its
  * parent's list.
- * @return Nothing if a name isn't there, or the block is too short for what it says it holds.
+ * @return Nothing if a name isn't there, or a structure's header or key
+ * isn't all in the block; a value running past the block is cut to it
+ * (VersionValue::bytes).
  */
 std::optional<VersionValue> findVersionValue(std::span<const uint8_t> block, std::string_view subBlock);
 

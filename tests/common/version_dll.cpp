@@ -301,6 +301,51 @@ void testQuery(const stdfs::path &tmp) {
     for (uint32_t i = 0; i < resource.size(); ++i)
         same &= m.cpu.read8(wideBlock + i) == resource[i];
     CHECK(same);
+
+    // A filled buffer another block is put in later is read as that block.
+    const std::vector<uint8_t> other = versionResource(0x00030000, "a longer version, 3.0");
+    const uint32_t reused = m.filled(uint32_t(2 * other.size()));
+    CHECK(m.call("GetFileVersionInfoA", {name, 0, uint32_t(resource.size()), reused}) == 1);
+    for (uint32_t i = 0; i < other.size(); ++i)
+        m.cpu.write8(reused + i, other[i]);
+    q = m.query(reused, "\\StringFileInfo\\040904b0\\FileVersion");
+    CHECK(q.result == 1 && m.cpu.string(q.at) == "a longer version, 3.0");
+    // One filled over is forgotten: a copy put where it was is whole.
+    const uint32_t over = m.filled(4 * size);
+    CHECK(m.call("GetFileVersionInfoA", {name, 0, 60, over + size}) == 1);
+    CHECK(m.call("GetFileVersionInfoA", {name, 0, 4 * size, over}) == 1);
+    for (uint32_t i = 0; i < resource.size(); ++i)
+        m.cpu.write8(over + size + i, resource[i]);
+    CHECK(m.query(over + size, "\\").result == 1);
+
+    // A resource in a module's image, as LockResource gives it, has no room
+    // past it for the A form's copies, and what follows it is left alone.
+    test::TestPe own;
+    own.base = 0x01000000;
+    own.version = resource;
+    const Module *module = nullptr;
+    CHECK(!m.process.load("own.dll", test::writePe(own), module) && module);
+    uint32_t inImage = 0;
+    for (uint32_t at = module ? module->base : 0;
+         module && !inImage && at + resource.size() <= module->base + module->size; ++at) {
+        bool here = true;
+        for (uint32_t i = 0; here && i < resource.size(); ++i)
+            here = m.cpu.read8(at + i) == resource[i];
+        if (here)
+            inImage = at;
+    }
+    CHECK(inImage != 0);
+    if (inImage) {
+        const auto around = [&] {
+            const uint8_t *at = m.cpu.memory().data() + inImage;
+            return std::vector<uint8_t>(at, at + 2 * resource.size());
+        };
+        const std::vector<uint8_t> before = around();
+        CHECK(m.query(inImage, "\\").result == 1);
+        CHECK(m.query(inImage, "\\StringFileInfo\\040904b0\\FileVersion", true).result == 1);
+        CHECK(m.query(inImage, "\\StringFileInfo\\040904b0\\FileVersion").result == 0);
+        CHECK(around() == before);
+    }
 }
 
 // Where a file is looked for, and the errors.
@@ -314,6 +359,9 @@ void testSearch(const stdfs::path &tmp) {
     write(tmp / "WORK" / "win.dll", dll(resource(6)));
     write(tmp / "WORK" / "cur.dll", dll(resource(7)));
     write(tmp / "WORK" / "sub" / "deep.dll", dll(resource(8)));
+    write(tmp / "GAME" / "bin" / "engine.dll", dll(resource(12)));
+    write(tmp / "WORK" / "bin" / "engine.dll", dll(resource(13)));
+    write(tmp / "GAME" / "only" / "here.dll", dll(resource(14)));
     write(tmp / "GAME" / "plain.dll", dll({}));
     write(tmp / "GAME" / "readme.txt", {'h', 'i'});
     test::TestModule old;
@@ -339,6 +387,9 @@ void testSearch(const stdfs::path &tmp) {
     CHECK(version("C:\\WINDOWS\\SYSTEM\\both.dll") == 2);
     CHECK(version("sub\\deep.dll") == 8); // a relative path, from the current folder
     CHECK(version("..\\WINDOWS\\sys.dll") == 4);
+    CHECK(version("bin\\engine.dll") == 12);   // from the program's folder before the current one
+    CHECK(version("only/here.dll") == 14);     // from the program's folder alone
+    CHECK(version("\\WINDOWS\\sys.dll") == 4); // the current drive's
     CHECK(read == 0 && opened == 0);
 
     // A module loaded already, by its name or the path GetModuleFileNameA gives.
@@ -460,7 +511,7 @@ void testResource() {
     auto var = findVersionValue(r, "\\VarFileInfo\\Translation");
     CHECK(var && !var->text && var->bytes == 4 && r[var->offset] == 0x07 && word(r, var->offset + 2) == 0x04e4);
     CHECK(!findVersionValue(r, "\\StringFileInfo\\040904b0") && !findVersionValue(r, "\\Translation"));
-    // Cut short anywhere, a value is found only where all of its structure is.
+    // Cut short anywhere, a value found lies within what's left.
     for (size_t n = 0; n < r.size(); ++n) {
         const std::vector<uint8_t> cut(r.begin(), r.begin() + std::ptrdiff_t(n));
         for (const char *sub : {"\\", "\\VarFileInfo\\Translation", "\\StringFileInfo\\040704e4\\FileVersion"})

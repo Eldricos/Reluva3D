@@ -445,6 +445,8 @@ public:
      * or _chdir changes it).
      */
     std::string fullPath(const std::string &path) const;
+    /** The same, a relative path taken from `folder`, a full one. */
+    static std::string fullPathFrom(const std::string &folder, const std::string &path);
     /** The current folder, ending in a backslash; set, it is made full first. */
     ///@{
     std::string currentFolder() const { return _currentFolder; }

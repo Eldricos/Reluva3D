@@ -1107,13 +1107,17 @@ void Win32Process::addDriveStandIns() {
 // Files found through mapPath.
 
 std::string Win32Process::fullPath(const std::string &path) const {
+    return fullPathFrom(_currentFolder, path);
+}
+
+std::string Win32Process::fullPathFrom(const std::string &folder, const std::string &path) {
     std::string p = path;
     std::replace(p.begin(), p.end(), '/', '\\');
     if (p.size() >= 2 && p[1] == ':')
         return p;
     if (!p.empty() && p[0] == '\\')
-        return _currentFolder.substr(0, 2) + p;
-    std::string full = _currentFolder;
+        return folder.substr(0, 2) + p;
+    std::string full = folder;
     if (!full.empty() && full.back() != '\\')
         full += '\\';
     // ".\" and "..\" as Windows resolves them.

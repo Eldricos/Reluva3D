@@ -464,26 +464,36 @@ and without one.
 
 - **`GetFileVersionInfoSizeA` and `W`** ([its page][gfvis]) find the
   file by `LoadLibrary`'s search order, as the page says, with no
-  extension added to the name. By a bare name: a module of that name
-  loaded already, else the program's folder, the system folder
-  (`C:\WINDOWS\SYSTEM`), the Windows folder (`C:\WINDOWS`) and the
-  current folder, the order [Microsoft's page][search] gives desktop
-  programs with known DLLs, the 16-bit system folder and `PATH` left
-  out. By a path: that file, else a module loaded already that
-  `GetModuleFileNameA` says is there. Files are read through `mapPath`
-  (the [drives](#drives-adddrive), or the engine's own), not by the
-  program's file functions, so `fileOpened` and `fileRead` aren't told.
+  extension added to the name *(inferred)*: the page names only the
+  search order, and [`LoadLibrary`'s own][loadlibrary] adds `.DLL` to a
+  bare name. By a bare name: a module of that name loaded already, else
+  the program's folder, the system folder (`C:\WINDOWS\SYSTEM`), the
+  Windows folder (`C:\WINDOWS`) and the current folder, the order
+  [Microsoft's page][search] gives desktop programs with known DLLs, the
+  16-bit system folder and `PATH` left out. By a relative path
+  (`BIN\ENGINE.DLL`, `..\SYS.DLL`): the path from each of those folders
+  in turn, as `LoadLibrary`'s page says "the entire relative path is
+  appended to every token in the DLL search path list". By a full path:
+  that path alone. Wherever a path leads, it's that file, else a module
+  loaded already that `GetModuleFileNameA` says is there. Files are read
+  through `mapPath` (the [drives](#drives-adddrive), or the engine's
+  own), not by the program's file functions, so `fileOpened` and
+  `fileRead` aren't told.
   - The size is twice the resource's *(inferred)*: the page says only
     that it's the size `GetFileVersionInfo` needs, and the second half is
     where `VerQueryValueA` puts its copies of text (below), as NFS's host
     has it.
   - `lpdwHandle`, where it's given, is set to 0, as the page says.
   - Failing, it gives 0 and sets the last error: 2
-    (`ERROR_FILE_NOT_FOUND`) where there's no such file, 1813
-    (`ERROR_RESOURCE_TYPE_NOT_FOUND`) where the file isn't a PE image or
-    has no version resource, and 87 (`ERROR_INVALID_PARAMETER`) for a
-    null name. The codes are [Microsoft's][errors]; which one each case
-    sets is *(inferred)* from their names.
+    (`ERROR_FILE_NOT_FOUND`) where there's no such file, and 87
+    (`ERROR_INVALID_PARAMETER`) for a null name, *(inferred)* from the
+    codes' names on [Microsoft's list][errors]. A file that isn't a PE
+    image, one with no resource section and one with no version resource
+    all give 1813 (`ERROR_RESOURCE_TYPE_NOT_FOUND`, "the specified
+    resource type cannot be found in the image file") *(guessed)*: no
+    page says which code these set, and 1812's
+    (`ERROR_RESOURCE_DATA_NOT_FOUND`), "the specified image file did not
+    contain a resource section", would fit an image with none.
 - **`GetFileVersionInfoA` and `W`** ([its page][gfvi]) find the file as
   above, ignore `dwHandle` and copy the resource into the buffer, cut to
   the buffer's size where that's short, as the page says. The rest of
@@ -518,12 +528,17 @@ and without one.
     last error *(inferred)*: the page names no error for it.
   - In a buffer `GetFileVersionInfo` cut short, a value past what it
     copied isn't there, nor is an A form's copy that wouldn't fit in the
-    buffer it was given. A block it didn't fill (a copy, or a resource
-    the program found itself) is read as far as its root's `wLength`,
-    with room for the copies to twice that *(inferred)*.
+    buffer it was given. A buffer it filled is known by its address and
+    its root's `wLength`, and filling another over it forgets it. A
+    block it didn't fill is read as far as its root's `wLength`. A copy
+    of one has room for the copies to twice that *(inferred)*, the size
+    `GetFileVersionInfoSize` gives. One in a module's image, as a
+    resource the program found itself with `LockResource` is, has none,
+    so the A form gives 0 for its text rather than writing past it
+    *(guessed)*: the page asks for a block `GetFileVersionInfo` filled.
 - **`VerLanguageNameA` and `W`** ([its page][vln]) give a language's
   name. The page gives "Spanish (Traditional Sort)" for 0x040A and
-  "Language Neutral" for an identifier it doesn't know; ten more are
+  "Language Neutral" for an identifier it doesn't know; nine more are
   [MS-LCID]'s language and location in the same form *(inferred)*:
   0x0407 German (Germany), 0x0409 English (United States), 0x040C French
   (France), 0x0410 Italian (Italy), 0x0411 Japanese (Japan), 0x0413
@@ -572,6 +587,7 @@ Left out:
 [varfileinfo]: https://learn.microsoft.com/en-us/windows/win32/menurc/varfileinfo
 [var]: https://learn.microsoft.com/en-us/windows/win32/menurc/var-str
 [search]: https://learn.microsoft.com/en-us/windows/win32/dlls/dynamic-link-library-search-order
+[loadlibrary]: https://learn.microsoft.com/en-us/windows/win32/api/libloaderapi/nf-libloaderapi-loadlibrarya
 [errors]: https://learn.microsoft.com/en-us/windows/win32/debug/system-error-codes
 [MS-LCID]: https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-lcid/
 
@@ -1321,8 +1337,10 @@ always at its end). Calling one names it as missing.
   where it would be. Then the values: the block, the root, the
   translation, text in code page 1252 for the A form and in UTF-16 for
   the W form, an empty value, a structure without one, names that aren't
-  there, and buffers cut short. Then the search: each folder before the
-  next, names ignoring case, paths, modules loaded already by name and
+  there, buffers cut short, a filled buffer another block is put in and
+  one filled over, and a resource in a module's image. Then the search:
+  each folder before the next, names ignoring case, full paths, relative
+  ones from each folder, modules loaded already by name and
   by path, no file hook told, the errors, `mapPath` without drives, and
   the system's DLLs under every version. Last, `VerLanguageName`'s names
   and their cutting. `tests/engines/nfs/unit/host.cpp`

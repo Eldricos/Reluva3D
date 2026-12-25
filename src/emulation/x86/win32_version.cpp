@@ -114,12 +114,15 @@ std::vector<uint8_t> fileVersion(const std::vector<uint8_t> &file) {
 }
 
 // A file's version resource, searched for as LoadLibrary searches for a
-// DLL, but with no extension added to a name. By a bare name: the module of
-// that name loaded already, else the program's folder, the system folder,
-// the Windows folder and the current folder. By a path: that file, else the
-// module GetModuleFileNameA says is there. Files are read through mapPath,
-// not the program's file functions, so no fileOpened or fileRead hook hears
-// of them.
+// DLL, but with no extension added to a name (inferred: GetFileVersionInfo's
+// page names only LoadLibrary's search order, and LoadLibrary's own adds
+// .DLL to a bare name). By a bare name: the module of that name loaded
+// already, else the program's folder, the system folder, the Windows folder
+// and the current folder. By a relative path: the path from each of those
+// folders, as LoadLibrary's page appends it to each. Each path leads to that
+// file, else the module GetModuleFileNameA says is there. Files are read
+// through mapPath, not the program's file functions, so no fileOpened or
+// fileRead hook hears of them.
 std::vector<uint8_t> findFileVersion(const Win32Process &process, Cpu &cpu, const std::string &name, uint32_t &error) {
     error = kFileNotFound;
     if (name.empty())
@@ -134,25 +137,28 @@ std::vector<uint8_t> findFileVersion(const Win32Process &process, Cpu &cpu, cons
         error = resource.empty() ? kNoVersion : 0;
         return resource;
     };
-    if (name.find_first_of("\\/:") == std::string::npos) {
+    const auto at = [&](const std::string &path) -> std::optional<std::vector<uint8_t>> {
+        if (const auto file = read(path))
+            return found(fileVersion(*file));
+        for (const Win32Process::Module *m : process.modules())
+            if (text::equalsIgnoreCase(process.programFolder() + m->name, path))
+                return found(moduleVersion(cpu, *m));
+        return std::nullopt;
+    };
+    if (name.find_first_of("\\/:") == std::string::npos)
         for (const Win32Process::Module *m : process.modules())
             if (text::equalsIgnoreCase(m->name, name))
                 return found(moduleVersion(cpu, *m));
-        for (std::string folder : {process.programFolder(), std::string(kSystemFolder), std::string(kWindowsFolder),
-                                   process.currentFolder()}) {
-            if (!folder.empty() && folder.back() != '\\')
-                folder += '\\';
-            if (const auto file = read(folder + name))
-                return found(fileVersion(*file));
-        }
-        return {};
+    const bool full = (name.size() >= 2 && name[1] == ':') || name[0] == '\\' || name[0] == '/';
+    if (full)
+        return at(process.fullPath(name)).value_or(std::vector<uint8_t>());
+    for (std::string folder :
+         {process.programFolder(), std::string(kSystemFolder), std::string(kWindowsFolder), process.currentFolder()}) {
+        if (!folder.empty() && folder.back() != '\\')
+            folder += '\\';
+        if (auto resource = at(Win32Process::fullPathFrom(folder, name)))
+            return *resource;
     }
-    const std::string path = process.fullPath(name);
-    if (const auto file = read(path))
-        return found(fileVersion(*file));
-    for (const Win32Process::Module *m : process.modules())
-        if (text::equalsIgnoreCase(process.programFolder() + m->name, path))
-            return found(moduleVersion(cpu, *m));
     return {};
 }
 
@@ -170,11 +176,14 @@ void Win32Process::addVersionStandIns() {
             return pop;
         });
     };
-    // The blocks GetFileVersionInfo filled, by address: the bytes copied and
-    // the buffer's size, past which VerQueryValue doesn't look.
+    // The blocks GetFileVersionInfo filled, by address: the bytes copied, the
+    // buffer's size, past which VerQueryValue doesn't look, and the root's
+    // wLength, so a block of another length put there later isn't taken
+    // for it.
     struct Filled {
         uint32_t copied = 0;
         uint32_t room = 0;
+        uint16_t rootLength = 0;
     };
     auto filled = std::make_shared<std::map<uint32_t, Filled>>();
 
@@ -213,7 +222,9 @@ void Win32Process::addVersionStandIns() {
         }
         const auto copied = uint32_t(std::min<size_t>(resource.size(), room));
         std::copy_n(resource.begin(), copied, c.memory().begin() + data);
-        (*filled)[data] = {copied, room};
+        // Blocks filled before in the buffer are written over.
+        filled->erase(filled->lower_bound(data), filled->lower_bound(data + room));
+        (*filled)[data] = {copied, room, c.read16(data)};
         return 1;
     };
     lazy(v, "GetFileVersionInfoA", 4, [info](Cpu &c) { return info(c, c.string(c.arg(0))); });
@@ -224,16 +235,21 @@ void Win32Process::addVersionStandIns() {
     // code page 1252, with its NUL, at the root's length past its structure.
     // The length is the value's bytes, or its characters with the NUL; a
     // name with no value gives 0, its place and a length of 0.
-    const auto query = [filled](Cpu &c, const std::string &subBlock, bool wide) -> uint32_t {
+    const auto query = [this, filled](Cpu &c, const std::string &subBlock, bool wide) -> uint32_t {
         const uint32_t block = c.arg(0);
         const uint32_t out = c.arg(2);
         const uint32_t length = c.arg(3);
         if (!c.valid(block, 6) || !c.arg(1) || !c.valid(out, 4))
             return 0;
-        const uint32_t rootLength = c.read16(block);
-        Filled extent{rootLength, 2 * rootLength};
-        if (const auto it = filled->find(block); it != filled->end())
-            extent = {std::min(it->second.copied, rootLength), it->second.room};
+        const uint16_t rootLength = c.read16(block);
+        // A block GetFileVersionInfo didn't fill: a copy of one, room to
+        // twice its length; a resource in a module's image, none past it.
+        Filled extent{rootLength, 2u * rootLength};
+        for (const Module *m : modules())
+            if (block >= m->base && block - m->base < m->size)
+                extent.room = rootLength;
+        if (const auto it = filled->find(block); it != filled->end() && it->second.rootLength == rootLength)
+            extent = {std::min<uint32_t>(it->second.copied, rootLength), it->second.room};
         if (!c.valid(block, extent.copied))
             return 0;
         const std::span<const uint8_t> bytes(c.memory().data() + block, extent.copied);
