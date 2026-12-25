@@ -3,10 +3,12 @@
 
 // Layout from PKWARE's published APPNOTE.TXT (the .ZIP file format
 // specification), sections 4.3.7 (local file header), 4.3.12 (central
-// directory header) and 4.3.16 (end of central directory record).
+// directory header), 4.3.16 (end of central directory record) and 4.4.4
+// (general purpose bit flag).
 
 #include "common/zip.h"
 
+#include "common/explode.h"
 #include "stb_image.h" // inflate only; stb_image.cpp holds the implementation
 
 #include <algorithm>
@@ -148,6 +150,7 @@ Error ZipArchive::open(const std::filesystem::path &path) {
         Entry e;
         e.name.assign(reinterpret_cast<const char *>(h + kCentralSize), nameLen);
         e.method = le16(h + 10);
+        e.flags = flags;
         e.crc = le32(h + 16);
         e.compressedSize = le32(h + 20);
         e.size = le32(h + 24);
@@ -219,6 +222,10 @@ Error ZipArchive::readUnchecked(const Entry &e, std::vector<uint8_t> &out, bool 
         if (e.compressedSize != e.size)
             return Error::fail(where + ": stored sizes disagree");
         out = std::move(raw);
+    } else if (e.method == 6) {
+        const ImplodeKind kind{(e.flags & 2) != 0, (e.flags & 4) != 0};
+        if (Error err = explode(raw.data(), raw.size(), e.size, kind, out))
+            return Error::fail(where + ": " + err.message);
     } else if (e.method == 8) {
         if (Error err = inflateRaw(raw.data(), raw.size(), e.size, out))
             return Error::fail(where + ": " + err.message);

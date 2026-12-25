@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Builds small .zip files for tests: stored entries, or entries whose
-// deflated bytes the test supplies.
+// compressed bytes the test supplies.
 
 #pragma once
 
@@ -19,8 +19,10 @@ namespace reluva::test {
 /** A file to put in the .zip. */
 struct ZipFile {
     std::string name;
-    std::vector<uint8_t> data;     // uncompressed contents
-    std::vector<uint8_t> deflated; // if not empty: stored with method 8 as these bytes
+    std::vector<uint8_t> data;   // uncompressed contents
+    std::vector<uint8_t> packed; // if not empty: stored with `method` as these bytes
+    uint16_t method = 8;         // for `packed`: deflate, unless said
+    uint16_t flags = 0;          // for `packed`
 };
 
 /** A string's bytes, without a terminating 0. */
@@ -41,14 +43,14 @@ inline std::vector<uint8_t> buildZip(const std::vector<ZipFile> &files, const st
         put16(v, x >> 16);
     };
     for (const ZipFile &f : files) {
-        const bool deflate = !f.deflated.empty();
-        const std::vector<uint8_t> &body = deflate ? f.deflated : f.data;
+        const bool packed = !f.packed.empty();
+        const std::vector<uint8_t> &body = packed ? f.packed : f.data;
         const uint32_t crc = crc32(f.data.data(), f.data.size());
         const uint32_t offset = uint32_t(out.size());
         put32(out, 0x04034b50);
         put16(out, 20);
-        put16(out, 0);
-        put16(out, deflate ? 8 : 0);
+        put16(out, packed ? f.flags : 0);
+        put16(out, packed ? f.method : 0);
         put16(out, 0);
         put16(out, 0);
         put32(out, crc);
@@ -62,8 +64,8 @@ inline std::vector<uint8_t> buildZip(const std::vector<ZipFile> &files, const st
         put32(dir, 0x02014b50);
         put16(dir, 20);
         put16(dir, 20);
-        put16(dir, 0);
-        put16(dir, deflate ? 8 : 0);
+        put16(dir, packed ? f.flags : 0);
+        put16(dir, packed ? f.method : 0);
         put16(dir, 0);
         put16(dir, 0);
         put32(dir, crc);

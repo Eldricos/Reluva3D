@@ -28,6 +28,7 @@
 #include "graphics/cursor.h"
 #include "common/dcl.h"
 #include "common/detection.h"
+#include "common/explode.h"
 #include "graphics/draw.h"
 #include "graphics/font.h"
 #include "common/fs.h"
@@ -62,6 +63,7 @@
 #include "common/wise.h"
 #include "tests/support/big_endian_writer.h"
 #include "tests/support/damage.h"
+#include "tests/support/implode.h"
 #include "tests/support/installshield_writer.h"
 #include "tests/support/iso_writer.h"
 #include "tests/support/setup_factory_writer.h"
@@ -1394,6 +1396,52 @@ static void testDcl() {
     CHECK(!decompressDCL(bad, sizeof(bad), out));
 }
 
+// Each kind of imploded data, with what a real stream has: zeros copied
+// from before its start, long copies and far ones, and bytes of no use to
+// copy.
+static void testExplode(const std::filesystem::path &tmp) {
+    std::vector<uint8_t> data(400, 0);
+    uint32_t state = 1;
+    for (int i = 0; i < 5200; ++i) {
+        state = state * 1103515245 + 12345;
+        data.push_back(uint8_t((state >> 16) % (i / 400 % 2 ? 256 : 7)));
+    }
+    data.insert(data.end(), data.begin() + 500, data.begin() + 900);
+    data.insert(data.end(), 700, uint8_t(9));
+
+    std::vector<test::ZipFile> files;
+    std::vector<uint8_t> out;
+    for (const uint16_t flags : std::initializer_list<uint16_t>{0, 2, 4, 6}) { // as a zip has them
+        const ImplodeKind kind{(flags & 2) != 0, (flags & 4) != 0};
+        const std::vector<uint8_t> packed = test::implode(data, kind);
+        CHECK(packed.size() < data.size());
+        CHECK(!explode(packed.data(), packed.size(), data.size(), kind, out) && out == data);
+        // Cut short, in the trees or after them.
+        for (const size_t size : {size_t(0), size_t(3), size_t(12), packed.size() / 2, packed.size() - 1})
+            CHECK(explode(packed.data(), size, data.size(), kind, out) && out.size() < data.size());
+        files.push_back({std::to_string(flags), data, packed, 6, flags});
+    }
+
+    // The first tree, of 4 runs of 16: with codes left over, and too many;
+    // with too many symbols, and too few.
+    const std::vector<uint8_t> packed = test::implode(data);
+    CHECK(!explode(packed.data(), packed.size(), 0, {}, out) && out.empty());
+    CHECK(packed[0] == 3 && packed[1] == 0xf4);
+    for (const auto &[at, value] : std::vector<std::pair<size_t, uint8_t>>{{1, 0xf5}, {1, 0xf3}, {0, 4}, {0, 2}}) {
+        std::vector<uint8_t> damaged = packed;
+        damaged[at] = value;
+        CHECK(explode(damaged.data(), damaged.size(), data.size(), {}, out) && out.empty());
+    }
+    // A copy that runs past the end.
+    CHECK(explode(packed.data(), packed.size(), data.size() - 1, {}, out));
+
+    test::writeFile(tmp / "old.zip", test::buildZip(files));
+    ZipArchive zip;
+    CHECK(!zip.open(tmp / "old.zip") && zip.entries().size() == files.size());
+    for (const test::ZipFile &file : files)
+        CHECK(!zip.read(file.name, out) && out == data);
+}
+
 static void testSetupFactory(const std::filesystem::path &tmp) {
     const std::vector<uint8_t> first = test::toBytes("module oFirst is cBox");
     const std::vector<uint8_t> installer =
@@ -1918,6 +1966,7 @@ static const reluva::test::Suite kArchivesSuite(
         {"installshield", [](const std::filesystem::path &tmp) { testInstallShield(tmp / "is"); }},
         {"InstallShield .Z", [](const std::filesystem::path &tmp) { testInstallShieldZ(tmp / "is-z"); }},
         {"dcl", [](const std::filesystem::path &) { testDcl(); }},
+        {"explode", [](const std::filesystem::path &tmp) { testExplode(tmp / "explode"); }},
         {"setup factory", [](const std::filesystem::path &tmp) { testSetupFactory(tmp / "setup"); }},
         {"cd images", [](const std::filesystem::path &tmp) { testCue(tmp / "cue"); }},
         {"mixed-mode CD import", [](const std::filesystem::path &tmp) { testCdImport(tmp / "cd-import"); }},

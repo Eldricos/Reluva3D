@@ -15,9 +15,10 @@ namespace reluva {
 
 /**
  * A .zip archive (also .pk3 and the like), read from its central directory.
- * Files stored uncompressed or with deflate are supported, checked against
- * their CRC-32 when read; encrypted entries, multi-disk and Zip64 archives
- * are not. Folder entries are left out of list().
+ * Files stored uncompressed, imploded (as PKZIP 1 did) or with deflate are
+ * supported, checked against their CRC-32 when read; encrypted entries,
+ * multi-disk and Zip64 archives are not. Folder entries are left out of
+ * list().
  *
  * Only the directory is read by open(): each file's data is read from the
  * archive on disk when asked for, so the file must stay where it is. Each
@@ -29,7 +30,8 @@ public:
     /** A file in the central directory. */
     struct Entry {
         std::string name;    // as stored
-        uint16_t method = 0; // 0 stored, 8 deflate
+        uint16_t method = 0; // 0 stored, 6 imploded, 8 deflate
+        uint16_t flags = 0;  // for imploded: bit 1 an 8 KB window, bit 2 literals coded
         uint32_t crc = 0;
         uint32_t compressedSize = 0;
         uint32_t size = 0;
