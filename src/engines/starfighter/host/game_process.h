@@ -10,6 +10,8 @@
 #include "emulation/x86/directx/dsound.h"
 #include "emulation/x86/media_libraries.h"
 #include "emulation/x86/win32.h"
+#include "engines/starfighter/host/control_maps.h"
+#include "engines/starfighter/host/controls.h"
 #include "engines/starfighter/host/registry.h"
 
 #include <cstdint>
@@ -34,8 +36,10 @@ public:
      * @param installDir The folder with Game in it.
      * @param saveDir Where what the game writes goes, and is read back from
      * first; its registry values too, in registry.txt.
+     * @param keys What the player flies with.
      */
-    GameProcess(std::filesystem::path installDir, std::filesystem::path saveDir, DisplaySize display);
+    GameProcess(std::filesystem::path installDir, std::filesystem::path saveDir, DisplaySize display,
+                const ProgKeys &keys = installedKeys());
 
     /** Loads the program, and first the libraries it's linked to. */
     Error load();
@@ -55,6 +59,8 @@ public:
     ///@}
     /** Whether the game reads the mouse's movement, with Windows' pointer hidden. */
     bool mouseHeld() const { return _media->directInput().mouseHeld() || !_process->cursorShown(); }
+    /** Whether the player is flying, or watching the credits, rather than in a menu. */
+    bool inFlight() const { return _maps.flight(); }
 
 private:
     Error loadFile(const std::string &name);
@@ -65,6 +71,7 @@ private:
     std::unique_ptr<x86::MediaLibraries> _media;
     std::vector<const x86::Win32Process::Module *> _libraries; // each after those it needs
     const x86::Win32Process::Module *_exe = nullptr;
+    ControlMaps _maps;
 };
 
 } // namespace reluva::starfighter

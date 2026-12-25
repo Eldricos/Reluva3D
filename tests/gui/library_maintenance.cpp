@@ -407,7 +407,7 @@ void testNativeControlsGroups(const fs::path &) {
         {"yahtzee", "yahtzee", Group::kLauncherOnly},
         // Viewer-only, not playable yet or a diagnostic: nothing to say of the game's own.
         {"newworlds", "newworlds", Group::kUnreviewed},
-        {"starfighter", "starfighter", Group::kUnreviewed},
+        {"starfighter", "starfighter", Group::kLauncherOnly},
         {"ishell", "crystalkey", Group::kLauncherOnly},
         {"testbed", "testbed", Group::kUnreviewed},
     };

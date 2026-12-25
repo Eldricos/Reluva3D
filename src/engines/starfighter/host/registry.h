@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "engines/starfighter/host/controls.h"
+
 #include <filesystem>
 #include <string>
 
@@ -23,7 +25,8 @@ struct DisplaySize {
  * `gameFolder` (the one with Europa.exe, no backslash at its end). Without
  * these the engine has no renderer, sound or input to load.
  */
-void installRegistry(x86::Win32Process &process, const std::string &gameFolder, DisplaySize display);
+void installRegistry(x86::Win32Process &process, const std::string &gameFolder, DisplaySize display,
+                     const ProgKeys &keys = installedKeys());
 
 /**
  * Keeps what the program itself writes under its key of HKEY_CURRENT_USER

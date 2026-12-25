@@ -5,6 +5,7 @@
 
 #include "common/events.h"
 #include "common/frame_pacer.h"
+#include "engines/starfighter/host/controls.h"
 #include "engines/starfighter/host/registry.h"
 
 #include <array>
@@ -16,6 +17,7 @@
 #include <optional>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace reluva::audio {
@@ -44,14 +46,15 @@ public:
 
     /** Whether the 3D is drawn on the GPU (DirectX::DrawThreads::kGpu), the processor where there's none; before start(). */
     void setGpu(bool on) { _gpu = on; }
+    /** The player's settings, for the bindings in them (Controls); before start(). */
+    void controls(std::map<std::string, std::string> settings) { _settings = std::move(settings); }
     /** Starts the game's thread, which loads and runs the program; call once. */
     void start();
     /** Queues an input event, which the game takes at its next frame or when it finds no message. */
     void input(const Event &event);
     /**
      * The controller as it is now, or null for none. The game looks for one
-     * only as it starts, so one it's to have is given before start(); with
-     * it, the game doesn't steer by the keyboard.
+     * only as it starts, so one whose sticks are to steer is given before start().
      */
     void gamepad(const GamepadState *pad);
     /**
@@ -63,6 +66,8 @@ public:
     uint64_t framesShown();
     /** Whether the game holds the mouse, reading its movement, rather than Windows' pointer being shown. */
     bool mouseHeld();
+    /** Whether the player is flying, rather than in a menu (GameProcess::inFlight). */
+    bool inFlight();
     /**
      * Whether the program has stopped.
      * @param error Set to why, if it neither left by itself nor was stopped.
@@ -81,6 +86,7 @@ private:
     void work();
     // On the game's threads:
     void drain();
+    void press(uint32_t code, bool down);
     void letGo();
     void moveMouse(const Event &event);
 
@@ -89,10 +95,13 @@ private:
     DisplaySize _display;
     audio::Mixer *_mixer;
     bool _gpu = false;
+    std::map<std::string, std::string> _settings;
     std::thread _thread;
 
     // The game's threads' alone, a drain at a time (_draining).
     std::mutex _draining;
+    Controls _controls;
+    bool _sticks = false;                   // whether the game started with a controller
     std::map<uint32_t, uint32_t> _heldKeys; // virtual key, scan code
     std::array<bool, 3> _heldButtons{};     // left, right, middle
     float _pendingX = 0;                    // movement of less than a pixel, kept for later
@@ -109,6 +118,7 @@ private:
     uint64_t _frameNumber = 0;
     uint64_t _frameTaken = 0;
     bool _mouseHeld = false;
+    bool _inFlight = false;
     bool _stopping = false;
     bool _finished = false;
     std::string _error;

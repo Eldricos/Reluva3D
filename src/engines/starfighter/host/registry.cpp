@@ -13,7 +13,6 @@
 #include <cstdint>
 #include <cstdlib>
 #include <fstream>
-#include <iterator>
 #include <memory>
 #include <utility>
 #include <vector>
@@ -105,13 +104,10 @@ constexpr NumberValue kNumbers[] = {
     {"Resources", "MaxCache", 8 << 20},
 };
 
-// The keys, as DirectInput's codes: progkey_0 and on.
-constexpr uint32_t kKeys[] = {57, 45, 32, 46, 16,  2,   3,   4,   5,   255, 31, 255,
-                              17, 1,  41, 82, 255, 203, 205, 208, 200, 19,  18};
-
 } // namespace
 
-void installRegistry(x86::Win32Process &process, const std::string &gameFolder, DisplaySize display) {
+void installRegistry(x86::Win32Process &process, const std::string &gameFolder, DisplaySize display,
+                     const ProgKeys &keys) {
     const auto keyOf = [](const std::string &key) { return key.empty() ? kRoot : kRoot + ("\\" + key); };
     const auto text = [&](const std::string &key, const std::string &name, const std::string &value) {
         process.setRegistryString(keyOf(key), name, value);
@@ -124,8 +120,8 @@ void installRegistry(x86::Win32Process &process, const std::string &gameFolder, 
         text(v.key, v.name, v.value);
     for (const NumberValue &v : kNumbers)
         number(v.key, v.name, v.value);
-    for (uint32_t i = 0; i < std::size(kKeys); ++i)
-        number("InputDevices", "progkey_" + std::to_string(i), kKeys[i]);
+    for (uint32_t i = 0; i < keys.size(); ++i)
+        number("InputDevices", "progkey_" + std::to_string(i), keys[i]);
 
     text("", "Install Path", gameFolder.substr(0, gameFolder.rfind('\\')));
     for (const char *name : {"GameDir", "Install Game Path", "ClassLibs"})

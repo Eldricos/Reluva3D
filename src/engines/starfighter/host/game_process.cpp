@@ -18,6 +18,7 @@ namespace {
 
 constexpr uint32_t kMemory = 512u << 20;
 constexpr const char *kProgram = "Europa.exe";
+constexpr const char *kControlsLibrary = "lecgame.dll";
 constexpr const char *kGameFolder = "C:\\Game";
 constexpr uint32_t kFixedDrive = 3; // DRIVE_FIXED
 // Where the program goes, by its header; it has no relocations, and each of
@@ -27,7 +28,8 @@ constexpr uint32_t kProgramSize = 0x160000;
 
 } // namespace
 
-GameProcess::GameProcess(std::filesystem::path installDir, std::filesystem::path saveDir, DisplaySize display)
+GameProcess::GameProcess(std::filesystem::path installDir, std::filesystem::path saveDir, DisplaySize display,
+                         const ProgKeys &keys)
     : _dir(std::move(installDir)) {
     _cpu = std::make_unique<x86::Cpu>(kMemory);
     _process = std::make_unique<x86::Win32Process>(*_cpu, kProgram, true, true);
@@ -44,7 +46,7 @@ GameProcess::GameProcess(std::filesystem::path installDir, std::filesystem::path
         std::error_code ec;
         std::filesystem::create_directories(saveDir, ec);
     }
-    installRegistry(p, kGameFolder, display);
+    installRegistry(p, kGameFolder, display, keys);
     if (!saveDir.empty())
         keepRegistry(p, saveDir / "registry.txt");
     p.addDrive({'C', _dir, std::move(saveDir), kFixedDrive, "", 0x12345678});
@@ -77,6 +79,8 @@ Error GameProcess::loadFile(const std::string &name) {
     const x86::Win32Process::Module *loaded = nullptr;
     if (Error e = _process->load(name, file, loaded))
         return Error::fail(name + ": " + e.message);
+    if (fs::toLower(name) == kControlsLibrary)
+        _maps.watch(*_process, loaded->base);
     if (program)
         _exe = loaded;
     else

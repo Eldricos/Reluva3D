@@ -75,6 +75,7 @@ private:
                 player.gamepad(_sys.readGamepad(pad) ? &pad : nullptr);
         };
         passPad();
+        player.controls(_target.settings);
         player.start();
         // Pausing stops the program and its clock, on their own thread, not
         // only the frames shown.
@@ -198,11 +199,18 @@ public:
         GameplayCapabilities caps;
         if (gameId != kGameId)
             return caps;
+        caps.actionBindings = true;
+        caps.manualPause = true;
+        caps.nativeControls = NativeControls::kLauncherOnly;
+        caps.joystickEventMode = JoystickEventMode::kRaw;
         caps.resumeRestriction = "The game loads its own saved games, from its menu.";
-        caps.pauseRestriction = "Pause with the game's own key, Esc; losing focus pauses it too.";
         caps.fpsRestriction = "Whether the game plays the same at every frame rate isn't known yet; it's shown at 60 "
                               "a second at most.";
         return caps;
+    }
+
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        return gameId == kGameId ? Controls::actions() : std::vector<InputAction>{};
     }
 
     std::vector<GameOption> engineOptions() const override {
@@ -220,9 +228,9 @@ public:
         GameOption joystick;
         joystick.key = kJoystick;
         joystick.label = "Game Controller";
-        joystick.tooltip = "Offer the controller connected as the game starts. With one, the game steers by it, and "
-                           "no longer by the keyboard.";
-        joystick.choices = {{"on", "Offered to the Game"}, {"off", "Left Out, to Steer by the Keyboard"}};
+        joystick.tooltip = "Whether the game has the controller, whose sticks steer it only if it's connected as the "
+                           "game starts.";
+        joystick.choices = {{"on", "Given to the Game"}, {"off", "Left Out"}};
         return {resolution, drawing, joystick};
     }
 

@@ -75,6 +75,11 @@ bool Player::mouseHeld() {
     return _mouseHeld;
 }
 
+bool Player::inFlight() {
+    const std::lock_guard<std::mutex> lock(_mutex);
+    return _inFlight;
+}
+
 bool Player::finished(std::string &error) {
     const std::lock_guard<std::mutex> lock(_mutex);
     error = _error;
@@ -102,7 +107,12 @@ bool Player::pause(bool suspend) {
 }
 
 void Player::work() {
-    GameProcess game(_dir, _saveDir, _display);
+    {
+        const std::lock_guard<std::mutex> lock(_mutex);
+        _sticks = _pad.has_value();
+    }
+    _controls.configure(_settings, _sticks);
+    GameProcess game(_dir, _saveDir, _display, _controls.keys());
     x86::Win32Process &process = game.process();
     process.output = [this](const std::string &text) {
         const std::lock_guard<std::mutex> lock(_mutex);
@@ -157,6 +167,11 @@ void Player::work() {
         _error = e.message;
 }
 
+void Player::press(uint32_t code, bool down) {
+    constexpr uint32_t kNoVirtualKey = 0xff; // the game reads keys by their codes alone
+    _game->process().key(kNoVirtualKey, (code & 0x7f) | (code & 0x80 ? 0x100 : 0), down);
+}
+
 void Player::letGo() {
     x86::Win32Process &p = _game->process();
     for (const auto &[key, scan] : std::exchange(_heldKeys, {}))
@@ -196,6 +211,7 @@ void Player::drain() {
         return;
     std::deque<Event> events;
     std::optional<GamepadState> pad;
+    bool flight = false;
     {
         const std::lock_guard<std::mutex> lock(_mutex);
         if (!_game)
@@ -203,10 +219,17 @@ void Player::drain() {
         events.swap(_events);
         pad = _pad;
         _mouseHeld = _game->mouseHeld();
+        _inFlight = flight = _game->inFlight();
     }
-    _game->directInput().setGamepad(0, pad ? &*pad : nullptr);
     x86::Win32Process &p = _game->process();
-    for (const Event &event : events) {
+    const Controls::Send send = [this](uint32_t code, bool down) { press(code, down); };
+    _controls.setFlight(flight, send);
+    const GamepadState given = _controls.controller(pad ? &*pad : nullptr);
+    // One the game started with stays, let go of, when it's unplugged.
+    _game->directInput().setGamepad(0, pad || _sticks ? &given : nullptr);
+    for (Event &event : events) {
+        if (!_controls.event(event, send))
+            continue;
         switch (event.type) {
         // What was held as the window lost focus was let go of where the
         // game couldn't see it.
@@ -250,6 +273,8 @@ void Player::drain() {
             break;
         }
     }
+    using namespace std::chrono;
+    _controls.update(uint32_t(duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count()), send);
 }
 
 } // namespace reluva::starfighter
