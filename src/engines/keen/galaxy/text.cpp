@@ -114,6 +114,7 @@ private:
         if (_done)
             return;
         _page->words.push_back({_x, _y, _color, std::move(text)});
+        _page->order.push_back(TextPage::Part::kWord);
         for (_x += width; peek() == ' '; ++_at)
             _x += kSpace;
     }
@@ -152,6 +153,7 @@ private:
             bar.width = number();
             bar.height = number();
             _page->bars.push_back(bar);
+            _page->order.push_back(TextPage::Part::kBar);
             skipLine();
             return;
         }
@@ -180,6 +182,7 @@ private:
             return;
         }
         _page->images.push_back(image);
+        _page->order.push_back(TextPage::Part::kImage);
         if (timed)
             return;
         // The lines beside it are cut short, on the side it's nearer to.
@@ -245,21 +248,35 @@ Error layOutText(std::span<const uint8_t> text, const Graphics &graphics, std::v
     return Error::success();
 }
 
-Picture drawPage(const TextPage &page, const Graphics &graphics, size_t frame) {
+Picture drawPage(const TextPage &page, const Graphics &graphics, size_t frame, bool numbered, size_t parts) {
     Picture screen{kScreenWidth, kScreenHeight, std::vector<uint8_t>(size_t(kScreenWidth) * kScreenHeight, kPageColor)};
-    constexpr std::array<std::pair<int, int>, 4> kFrame = {{{0, 0}, {0, 8}, {312, 8}, {8, 176}}};
+    constexpr std::array<std::pair<int, int>, 5> kFrame = {{{0, 0}, {0, 8}, {312, 8}, {8, 176}, {8, 192}}};
+    constexpr size_t kWithNumber = 3;
+    constexpr size_t kWithout = 4;
     for (size_t i = 0; i < kFrame.size(); ++i) {
         const size_t picture = frame - Graphics::kFirstPicture + i;
-        if (picture < graphics.pictures.size())
+        if (picture < graphics.pictures.size() && i != (numbered ? kWithout : kWithNumber))
             draw(graphics.pictures[picture], kFrame[i].first, kFrame[i].second, screen);
     }
-    for (const TextPage::Bar &bar : page.bars)
-        draw({bar.width, bar.height, std::vector<uint8_t>(size_t(bar.width) * size_t(bar.height), kPageColor)}, bar.x,
-             bar.y, screen);
-    for (const TextPage::Image &image : page.images)
-        draw(graphics.pictures[image.picture], image.x, image.y, screen);
-    for (const TextPage::Word &word : page.words)
-        draw(graphics.fonts.front(), word, screen);
+    auto word = page.words.begin();
+    auto image = page.images.begin();
+    auto bar = page.bars.begin();
+    for (const TextPage::Part part : std::span(page.order).first(std::min(parts, page.order.size()))) {
+        switch (part) {
+        case TextPage::Part::kWord:
+            draw(graphics.fonts.front(), *word++, screen);
+            break;
+        case TextPage::Part::kImage:
+            draw(graphics.pictures[image->picture], image->x, image->y, screen);
+            ++image;
+            break;
+        case TextPage::Part::kBar:
+            draw({bar->width, bar->height, std::vector<uint8_t>(size_t(bar->width) * size_t(bar->height), kPageColor)},
+                 bar->x, bar->y, screen);
+            ++bar;
+            break;
+        }
+    }
     return screen;
 }
 

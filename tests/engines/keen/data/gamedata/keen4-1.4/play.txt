@@ -1,0 +1,25 @@
+demo0: the game ended, 812 steps, 679fe9440a212ddad84d28c696ce3063
+demo1: the game ended, 687 steps, 95911f866d1f5d26b77aade2bf473d5f
+demo2: the game ended, 749 steps, 0f54007934b1ab2310c6031f1d9273a7
+demo3: the game ended, 645 steps, 7952dda1c28fa3f5090493919715caaf
+dying: 55 steps, 7795cf50382c4e38ffb9f42aa4b68465
+game: 2469 steps, a96fab2d4cc16c4a9f88c440b73e5778
+level01: 348 steps, 49dc96ef5a7777afae0083eefcbd2556
+level02: 327 steps, 6ad881ac151318bdf100ab9131fe66ad
+level03: 440 steps, d72e2df47b58e419ea93082baeee27c4
+level04: 176 steps, dbd1ab21c57166535e4a3b1964fb390e
+level05: 318 steps, e3fc07a313e502f1d3e5b071f071aacb
+level06: 174 steps, efa1fe39358677f14ab49bfe9fda0def
+level07: 89 steps, 231769f6a316d90a288663535d30878a
+level08: 338 steps, 87cefade116451d2a4648254e25914fb
+level09: 109 steps, b521b5d3e41cf11b31e528b182b2afdb
+level10: 124 steps, b4e81bd9c38900388bee7cdf821d2b21
+level11: 503 steps, 21c390fbf5e260c9f62602605e3c1f1a
+level12: 31 steps, d112e6947bb46688749a0e8f8969dd1a
+level13: 421 steps, 2171129e29fdc4422558ed2c3ecad491
+level14: 86 steps, 59b3078c2c54284167e668f0e4dfdd72
+level15: 241 steps, d9ec2b0e59ab93efb8d99cb37076af56
+level16: 43 steps, 87ef25319c410628caae092dade5ee55
+level17: 202 steps, a8dd68a6ab90709bbc34433048f29905
+map: 654 steps, d4edf79d902a4d625cba0182569744b9
+over: the game ended, 44 steps, c3ec69799c6ba5e623ffa8e328c3dfcb

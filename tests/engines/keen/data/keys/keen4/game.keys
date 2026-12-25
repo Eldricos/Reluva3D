@@ -1,0 +1,240 @@
+# The whole of episode 4: into every level and to its way out, with a door or a council member's
+# place gone to at once, and to the ending.
+wait 5
+# Level 1.
+place 53 33
+wait 1
+tap ctrl
+wait 12
+place 104 39
+press right
+wait 70
+release right
+wait 2
+# Level 2.
+place 49 25
+wait 1
+tap ctrl
+wait 12
+place 138 19
+press right
+wait 70
+release right
+wait 2
+# Level 3.
+place 46 41
+wait 1
+tap ctrl
+wait 12
+place 7 22
+wait 3
+press up
+wait 30
+release up
+wait 20
+place 19 77
+wait 16
+answer enter enter enter enter enter enter enter enter enter enter
+wait 73
+# Level 4.
+place 20 6
+wait 1
+tap ctrl
+wait 12
+place 38 52
+wait 3
+press up
+wait 30
+release up
+wait 20
+place 4 6
+wait 58
+answer enter enter enter enter enter enter enter enter enter enter
+wait 112
+# Level 5.
+place 36 5
+wait 1
+tap ctrl
+wait 12
+place 112 21
+press right
+wait 70
+release right
+wait 2
+# Level 6.
+place 44 7
+wait 1
+tap ctrl
+wait 12
+place 73 103
+wait 3
+press up
+wait 30
+release up
+wait 20
+place 72 115
+wait 51
+answer enter enter enter enter enter enter enter enter enter enter
+wait 78
+# Level 7.
+place 34 28
+wait 1
+tap ctrl
+wait 12
+place 90 23
+wait 90
+place 90 23
+answer enter enter enter enter enter enter enter enter enter enter
+wait 1
+place 90 23
+wait 2
+place 90 23
+wait 2
+place 90 23
+wait 2
+place 90 23
+wait 2
+place 90 23
+wait 2
+place 90 23
+wait 2
+place 90 23
+wait 2
+place 90 23
+wait 2
+place 142 21
+press right
+wait 70
+release right
+wait 2
+# Level 8.
+place 6 28
+wait 1
+tap ctrl
+wait 12
+place 80 23
+press right
+wait 70
+release right
+wait 2
+# Level 9.
+place 29 63
+wait 1
+tap ctrl
+wait 12
+place 68 24
+wait 46
+answer enter enter enter enter enter enter enter enter enter enter
+wait 43
+# Level 10.
+place 5 14
+wait 1
+tap ctrl
+wait 12
+place 28 24
+wait 3
+press up
+wait 30
+release up
+wait 20
+place 50 72
+wait 29
+answer enter enter enter enter enter enter enter enter enter enter
+wait 69
+# Level 11.
+place 11 40
+wait 1
+tap ctrl
+wait 12
+place 92 71
+press right
+wait 70
+release right
+wait 2
+# Level 12.
+place 30 44
+wait 1
+tap ctrl
+wait 12
+place 92 71
+wait 3
+press up
+wait 30
+release up
+wait 20
+place 92 89
+wait 71
+answer enter enter enter enter enter enter enter enter enter enter
+wait 34
+# Level 13.
+place 12 51
+wait 1
+tap ctrl
+wait 12
+place 11 91
+wait 3
+press up
+wait 30
+release up
+wait 20
+place 6 105
+wait 71
+answer enter enter enter enter enter enter enter enter enter enter
+wait 46
+# Level 14.
+place 35 53
+wait 1
+tap ctrl
+wait 12
+place 56 19
+wait 3
+press up
+wait 25
+answer enter enter enter enter enter enter enter enter enter enter
+wait 4
+release up
+wait 20
+place 80 34
+wait 106
+place 92 39
+press right
+wait 70
+release right
+wait 2
+# Level 15.
+place 54 44
+wait 1
+tap ctrl
+wait 12
+place 104 3
+press right
+wait 70
+release right
+wait 2
+# Level 16.
+place 49 55
+wait 1
+tap ctrl
+wait 12
+place 133 39
+wait 112
+answer enter enter enter enter enter enter enter enter enter enter
+wait 33
+# Level 18.
+place 57 38
+wait 1
+tap ctrl
+wait 12
+place 16 7
+press right
+wait 70
+release right
+wait 2
+# Level 17.
+place 55 55
+wait 1
+tap ctrl
+wait 12
+place 50 11
+wait 28
+answer enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter

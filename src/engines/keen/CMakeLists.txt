@@ -15,12 +15,42 @@ reluva_add_engine(keen
         releases.cpp
         rlew.cpp
         galaxy/audio.cpp
+        galaxy/canvas.cpp
+        galaxy/console.cpp
+        galaxy/control_panel.cpp
+        galaxy/creatures.cpp
         galaxy/data.cpp
+        galaxy/episode4/episode.cpp
+        galaxy/episode4/fliers.cpp
+        galaxy/episode4/jumpers.cpp
+        galaxy/episode4/messages.cpp
+        galaxy/episode4/overworld.cpp
+        galaxy/episode4/swimmers.cpp
+        galaxy/episode4/things.cpp
+        galaxy/episode4/walkers.cpp
+        galaxy/episode4/words.cpp
+        galaxy/game.cpp
         galaxy/graphics.cpp
+        galaxy/help.cpp
         galaxy/huffman.cpp
+        galaxy/keen.cpp
+        galaxy/keys.cpp
+        galaxy/level.cpp
+        galaxy/level_keys.cpp
         galaxy/maps.cpp
+        galaxy/movement.cpp
+        galaxy/objects.cpp
+        galaxy/page.cpp
         galaxy/program.cpp
+        galaxy/saves.cpp
+        galaxy/scene.cpp
+        galaxy/scores.cpp
+        galaxy/session.cpp
+        galaxy/sprites.cpp
+        galaxy/status.cpp
         galaxy/text.cpp
+        galaxy/title.cpp
+        galaxy/world.cpp
         vorticons/common_keys.cpp
         vorticons/console.cpp
         vorticons/cutscene.cpp
@@ -84,7 +114,9 @@ reluva_add_engine_tools(keen
         tools/data.cpp
         tools/files.cpp
         tools/play.cpp
-        tools/record.cpp)
+        tools/record.cpp
+        tools/record_galaxy.cpp
+        tools/record_vorticons.cpp)
 
 # Its tests (tests/engines/keen/), in reluva-tests: the unit tests by
 # topic, and the engine test, without game files (its record in
@@ -97,12 +129,14 @@ reluva_add_engine_tests(keen
         ${tests}/unit/episode1.cpp
         ${tests}/unit/episode2.cpp
         ${tests}/unit/episode3.cpp
+        ${tests}/unit/episode4.cpp
         ${tests}/unit/galaxy.cpp
         ${tests}/unit/import.cpp
         ${tests}/unit/vorticons.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.import unit.vorticons unit.episode1 unit.episode2 unit.episode3 unit.galaxy engine)
+        unit.detection unit.import unit.vorticons unit.galaxy unit.episode1 unit.episode2 unit.episode3 unit.episode4
+        engine)
 
 # Its engine test with the games' own files, a game at a time
 # (tests/engines/keen/gamedata.cmake): RELUVA_KEEN1=<a folder with episode 1>
@@ -110,7 +144,7 @@ reluva_add_engine_tests(keen
 # (Engine tests).
 foreach(episode RANGE 1 5)
     set(steps release import damaged data)
-    if(episode LESS_EQUAL 3)
+    if(episode LESS_EQUAL 4)
         list(APPEND steps play)
     endif()
     reluva_add_gamedata_test(keen

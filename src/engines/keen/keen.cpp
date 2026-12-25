@@ -7,6 +7,11 @@
 #include "common/stream.h"
 #include "engines/engine.h"
 #include "engines/keen/detection.h"
+#include "engines/keen/galaxy/console.h"
+#include "engines/keen/galaxy/data.h"
+#include "engines/keen/galaxy/game.h"
+#include "engines/keen/galaxy/saves.h"
+#include "engines/keen/galaxy/title.h"
 #include "engines/keen/releases.h"
 #include "engines/keen/vorticons/console.h"
 #include "engines/keen/vorticons/data.h"
@@ -28,7 +33,8 @@ namespace reluva::keen {
 
 namespace {
 
-constexpr int kPlayed = 3; // episodes, from the first
+constexpr int kPlayed = 4;      // episodes, from the first
+constexpr int kFirstGalaxy = 4; // the first with the second engine
 constexpr const char *kNotPlayed = "This episode can't be played in Reluva yet";
 
 // Which episode a game is, or 0 for one that can't be played.
@@ -58,6 +64,17 @@ public:
         const int episode = playedEpisode(_target.gameId);
         if (!episode)
             return Error::fail(std::string(kNotPlayed) + ": it's only recognised and imported.");
+        _sys.setWindowTitle("Reluva - " + _target.description);
+        _sys.setMouseCursorVisible(false);
+        try {
+            return episode < kFirstGalaxy ? runVorticons(episode) : runGalaxy(episode);
+        } catch (const GameLeft &) {
+            return Error::success();
+        }
+    }
+
+private:
+    Error runVorticons(int episode) {
         vorticons::Data data;
         if (Error err = vorticons::load(_target.path, episode, data))
             return err;
@@ -67,23 +84,35 @@ public:
                                    [this](bool toLauncher) { return confirmQuit(toLauncher); });
         if (Error err = console.start())
             return err;
-        _sys.setWindowTitle("Reluva - " + _target.description);
-        _sys.setMouseCursorVisible(false);
         vorticons::Game game(data, console, startRandom(data.program), _target.path, _target.savePath);
         std::optional<char> slot;
         if (!_target.resumeSave.empty()) {
             slot = _target.resumeSave[0];
             if (!vorticons::loadGame(game, *slot))
-                return Error::fail("Saved game " + _target.resumeSave + " can't be read.");
+                return unreadable();
         }
-        try {
-            vorticons::play(game, slot);
-        } catch (const GameLeft &) {
-            return Error::success();
-        }
+        vorticons::play(game, slot);
     }
 
-private:
+    Error runGalaxy(int episode) {
+        galaxy::Data data;
+        if (Error err = galaxy::load(_target.path, episode, data))
+            return err;
+        galaxy::Console console(_sys, _target.settings, data.audio,
+                                [this](bool toLauncher) { return confirmQuit(toLauncher); });
+        if (Error err = console.start())
+            return err;
+        galaxy::Game game(data, console, _target.path, _target.savePath);
+        if (!_target.resumeSave.empty()) {
+            game.request.load = galaxy::loadGame(game, _target.resumeSave[0] - '1');
+            if (!game.request.load)
+                return unreadable();
+        }
+        galaxy::runTitle(game);
+    }
+
+    Error unreadable() const { return Error::fail("Saved game " + _target.resumeSave + " can't be read."); }
+
     bool confirmQuit(bool toLauncher) {
         return _sys.confirmQuit(_target.description + " is still running. What hasn't been saved will be lost.\n\n" +
                                     (toLauncher ? "Return to the launcher anyway?" : "Quit anyway?"),
@@ -94,29 +123,46 @@ private:
     GameTarget _target;
 };
 
-// The games saved on the map, by the digits the player gave them.
+// A saved game as the launcher lists it.
+SavedGameInfo describeSave(const std::string &id, const std::string &name, const std::string &progress,
+                           const std::filesystem::path &file) {
+    SavedGameInfo save;
+    save.id = id;
+    save.label = name + ": " + progress;
+    std::error_code error;
+    if (const auto when = std::filesystem::last_write_time(file, error); !error)
+        save.modified =
+            std::chrono::duration_cast<std::chrono::seconds>(when - std::filesystem::file_time_type::clock::now() +
+                                                             std::chrono::system_clock::now().time_since_epoch())
+                .count();
+    return save;
+}
+
+// By the digits that the game or its player has for them.
 std::vector<SavedGameInfo> listSaves(const GameTarget &target) {
     std::vector<SavedGameInfo> saves;
     const int episode = playedEpisode(target.gameId);
     if (!episode)
         return saves;
-    for (char slot = '1'; slot <= '9'; ++slot) {
+    const auto say = [](int32_t score, int done) {
+        return std::to_string(score) + " points, " + std::to_string(done) +
+               (done == 1 ? " level done" : " levels done");
+    };
+    std::vector<uint8_t> bytes;
+    for (int slot = 0; episode >= kFirstGalaxy && slot < galaxy::kSlots; ++slot) {
+        const auto file = galaxy::findSave(target.savePath, target.path, episode, slot);
+        galaxy::SavedGame game;
+        if (file && readFile(*file, bytes) && galaxy::unpackStart(bytes, episode, game))
+            saves.push_back(describeSave(std::to_string(slot + 1), game.name,
+                                         say(game.progress.score, int(std::ranges::count(game.progress.done, true))),
+                                         *file));
+    }
+    for (char slot = '1'; episode < kFirstGalaxy && slot <= '9'; ++slot) {
         const auto file = vorticons::findSave(target.savePath, target.path, episode, slot);
-        std::vector<uint8_t> bytes;
         vorticons::Progress progress;
-        if (!file || !readFile(*file, bytes) || !vorticons::Progress::load(bytes, progress))
-            continue;
-        SavedGameInfo save;
-        save.id = slot;
-        save.label = "Game " + save.id + ": " + std::to_string(progress.score) + " points, " +
-                     std::to_string(std::ranges::count(progress.done, true)) + " levels done";
-        std::error_code error;
-        if (const auto when = std::filesystem::last_write_time(*file, error); !error)
-            save.modified =
-                std::chrono::duration_cast<std::chrono::seconds>(when - std::filesystem::file_time_type::clock::now() +
-                                                                 std::chrono::system_clock::now().time_since_epoch())
-                    .count();
-        saves.push_back(std::move(save));
+        if (file && readFile(*file, bytes) && vorticons::Progress::load(bytes, progress))
+            saves.push_back(describeSave(std::string(1, slot), std::string("Game ") + slot,
+                                         say(progress.score, int(std::ranges::count(progress.done, true))), *file));
     }
     return saves;
 }
@@ -160,14 +206,17 @@ public:
         GameplayCapabilities caps;
         if (!findGame(gameId))
             return caps;
-        if (playedEpisode(gameId)) {
+        if (const int episode = playedEpisode(gameId)) {
+            const bool isGalaxy = episode >= kFirstGalaxy;
             caps.resume = true;
             caps.actionBindings = true;
             caps.nativeControls = NativeControls::kLimited;
-            caps.nativeControlsNotice = "Keys chosen in the game's own keyboard window (F3) work as well as the "
-                                        "launcher's, and don't change those.";
+            caps.nativeControlsNotice = std::string("Keys chosen in the game's own ") +
+                                        (isGalaxy ? "control panel" : "keyboard window (F3)") +
+                                        " work as well as the launcher's, and don't change those.";
             caps.manualPause = true;
-            caps.fpsRestriction = "The game draws a picture for each of its own steps, about 24 a second.";
+            caps.fpsRestriction = std::string("The game draws a picture for each of its own steps, ") +
+                                  (isGalaxy ? "at most 35 a second." : "about 24 a second.");
             return caps;
         }
         caps.resumeRestriction = kNotPlayed;
@@ -179,7 +228,10 @@ public:
     std::vector<SavedGameInfo> savedGames(const GameTarget &target) const override { return listSaves(target); }
 
     std::vector<InputAction> inputActions(const std::string &gameId) const override {
-        return playedEpisode(gameId) ? actionsOf(vorticons::controlKeys()) : std::vector<InputAction>{};
+        const int episode = playedEpisode(gameId);
+        if (!episode)
+            return {};
+        return actionsOf(episode < kFirstGalaxy ? vorticons::controlKeys() : galaxy::controlKeys());
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

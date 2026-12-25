@@ -11,8 +11,9 @@
 //
 // Each game is found, imported and its files checked; the data viewer goes
 // through made-up games' data; and made-up episodes 1 to 3 are played: the
-// title, the map, a level, a saved game gone back to, the high scores. The
-// others say that they can't be played. Add steps as the engine learns to run
+// title, the map, a level, a saved game gone back to, the high scores; and so
+// is a made-up episode 4, with its control panel and its demos. Episode 5
+// says that it can't be played. Add steps as the engine learns to run
 // its games (see tests/engines/idtech3/engine.cpp), then --update and review
 // the record.
 
@@ -170,23 +171,31 @@ private:
     bool _left = false;
 };
 
-void playTest(const std::filesystem::path &tmp, int episode, const MetaEngine &engine, test::Record &rec) {
+// Plays a part of a made-up game, and records what's seen of it and its saved games.
+void playPart(const MetaEngine &engine, const GameTarget &target, const std::string &part, PlayingSystem &system,
+              test::Record &rec) {
+    const std::string name = target.gameId + "." + part;
+    const Error err = engine.create(system, target)->run();
+    rec.add(name + ".ended", err ? "error: " + err.message : std::string("ok"));
+    for (const auto &[what, hash] : system.seen)
+        rec.add(name + "." + what, hash);
+    for (const SavedGameInfo &save : engine.savedGames(target))
+        rec.add(name + ".save." + save.id, save.label);
+}
+
+GameTarget playedTarget(const std::filesystem::path &tmp, int episode) {
     GameTarget target;
     target.gameId = "keen" + std::to_string(episode);
     target.description = "Keen";
     target.path = tmp / ("played" + target.gameId);
     target.savePath = tmp / ("saves" + target.gameId);
-    keen::test::makePlayable(target.path, episode);
     std::filesystem::create_directories(target.savePath);
-    const auto play = [&](const std::string &part, PlayingSystem &system) {
-        const std::string name = target.gameId + "." + part;
-        const Error err = engine.create(system, target)->run();
-        rec.add(name + ".ended", err ? "error: " + err.message : std::string("ok"));
-        for (const auto &[what, hash] : system.seen)
-            rec.add(name + "." + what, hash);
-        for (const SavedGameInfo &save : engine.savedGames(target))
-            rec.add(name + ".save." + save.id, save.label);
-    };
+    return target;
+}
+
+void playVorticons(const std::filesystem::path &tmp, int episode, const MetaEngine &engine, test::Record &rec) {
+    GameTarget target = playedTarget(tmp, episode);
+    keen::test::makePlayable(target.path, episode);
 
     // Past the credits, a new game, a save, then through the first level.
     PlayingSystem first({{2500, 2600, key::kSpace},
@@ -199,19 +208,78 @@ void playTest(const std::filesystem::path &tmp, int episode, const MetaEngine &e
                         32000);
     first.looks = {{4900, "title"},  {4950, "menu"},   {10900, "map"}, {11900, "asked"},
                    {12900, "saved"}, {18000, "level"}, {31000, "done"}};
-    play("play", first);
+    playPart(engine, target, "play", first, rec);
 
-    // From the save: the status, then out to the title, by way of the high scores.
+    // From the save, which waits for a key: the status, then out to the title, by way of the high scores.
     target.resumeSave = "3";
     PlayingSystem again(
         {{6000, 6100, key::kSpace}, {7000, 7100, key::kSpace}, {8000, 8100, key::kEscape}, {9000, 9100, uint32_t('t')}},
         20000);
     again.looks = {{5900, "map"}, {6900, "status"}, {8900, "asked"}, {13000, "over"}, {19000, "scores"}};
-    play("resume", again);
+    playPart(engine, target, "resume", again, rec);
 
     target.resumeSave = "4";
     PlayingSystem missing({}, 1000);
-    play("missing", missing);
+    playPart(engine, target, "missing", missing, rec);
+}
+
+void playGalaxy(const std::filesystem::path &tmp, const MetaEngine &engine, test::Record &rec) {
+    GameTarget target = playedTarget(tmp, 4);
+    keen::test::makePlayableGalaxy(target.path);
+    const auto tap = [](uint64_t at, uint32_t code) { return PlayingSystem::Press{at, at + 100, code}; };
+
+    // Past the opening, a new game, a save from the control panel, the help, and through the first level.
+    PlayingSystem first({tap(500, key::kSpace),
+                         tap(1100, key::kSpace),
+                         tap(2700, key::kReturn),
+                         tap(3300, key::kReturn),
+                         tap(9000, key::kEscape),
+                         tap(10000, 's'),
+                         tap(10300, key::kReturn),
+                         tap(10900, key::kReturn),
+                         tap(11200, 'h'),
+                         tap(11400, 'i'),
+                         tap(11600, key::kReturn),
+                         tap(12200, key::kEscape),
+                         tap(12800, 'r'),
+                         tap(13100, key::kReturn),
+                         tap(14000, key::kF1),
+                         tap(16000, key::kEscape),
+                         {17000, 17500, key::kRight},
+                         tap(17700, key::kLCtrl),
+                         {23000, 31000, key::kRight},
+                         tap(23200, key::kLCtrl)},
+                        36000);
+    first.looks = {{450, "opening"}, {1000, "title"},  {2600, "menu"},  {8900, "map"},
+                   {9900, "panel"},  {12100, "saved"}, {15900, "help"}, {22900, "level"},
+                   {23600, "jump"},  {27000, "right"}, {35900, "done"}};
+    playPart(engine, target, "play", first, rec);
+
+    // From the save: the status, then into the second level, to what's deadly in it.
+    target.resumeSave = "1";
+    PlayingSystem again({tap(2000, key::kSpace),
+                         tap(3000, key::kReturn),
+                         tap(5000, key::kSpace),
+                         {6000, 7200, key::kRight},
+                         tap(7400, key::kLCtrl),
+                         {13000, 16000, key::kRight},
+                         tap(21000, key::kDown),
+                         tap(21500, key::kReturn)},
+                        26000);
+    again.looks = {{1900, "paused"}, {2900, "map"},   {4900, "status"},
+                   {12900, "level"}, {20000, "died"}, {25000, "map again"}};
+    playPart(engine, target, "resume", again, rec);
+
+    target.resumeSave = "4";
+    PlayingSystem missing({}, 1000);
+    playPart(engine, target, "missing", missing, rec);
+
+    // Left alone, the title goes round its demos and the high scores.
+    target.resumeSave.clear();
+    PlayingSystem alone({}, 80000);
+    for (uint64_t at = 8000; at < 80000; at += 8000)
+        alone.looks[at] = std::to_string(at / 1000);
+    playPart(engine, target, "alone", alone, rec);
 }
 
 void engineTest(const std::filesystem::path &tmp) {
@@ -235,7 +303,8 @@ void engineTest(const std::filesystem::path &tmp) {
     }
     viewerTest(tmp, rec);
     for (const int episode : {1, 2, 3})
-        playTest(tmp, episode, *engine, rec);
+        playVorticons(tmp, episode, *engine, rec);
+    playGalaxy(tmp, *engine, rec);
     rec.check(RELUVA_SOURCE_DIR "/tests/engines/keen/data/engine-record.txt", "keen.engine",
               "tests/engines/keen/engine.cpp");
 }

@@ -420,7 +420,7 @@ void testNativeControlsGroups(const fs::path &) {
         {"keen", "keen1", Group::kLimited},
         {"keen", "keen2", Group::kLimited},
         {"keen", "keen3", Group::kLimited},
-        {"keen", "keen4", Group::kUnreviewed},
+        {"keen", "keen4", Group::kLimited},
         {"keen", "keen5", Group::kUnreviewed},
         // A diagnostic: nothing to say of the game's own.
         {"testbed", "testbed", Group::kUnreviewed},

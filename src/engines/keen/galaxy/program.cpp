@@ -7,7 +7,9 @@
 #include "common/lzexe.h"
 #include "engines/keen/dos_screen.h"
 
+#include <algorithm>
 #include <array>
+#include <cstddef>
 #include <utility>
 
 namespace reluva::keen::galaxy {
@@ -20,6 +22,8 @@ constexpr uint32_t kNoMap = 0xffffffff;
 // Where everything is in a release's unpacked program.
 struct Places {
     size_t programSize;
+    size_t data;
+    size_t randomNumbers;
     size_t graphicsHead;
     size_t graphicsDictionary;
     size_t audioHead;
@@ -35,6 +39,8 @@ const std::array<Places, 2> &places() {
     using enum ExtraKind;
     static const std::array<Places, 2> kPlaces = {{
         {0x3d740,
+         0x2ee70,
+         0x1ed32,
          0x21080,
          0x358f6,
          0x20df0,
@@ -52,6 +58,8 @@ const std::array<Places, 2> &places() {
            kDemo, kDemo, kDemo},
           80}},
         {0x3e370,
+         0x30340,
+         0x1fcd2,
          0x21fc0,
          0x362c4,
          0x21c80,
@@ -72,6 +80,11 @@ const std::array<Places, 2> &places() {
     return kPlaces;
 }
 
+// Where something is in the program, from its segment and its place there.
+uint32_t farPlace(const uint8_t *pointer) {
+    return uint32_t(readLE16(pointer + 2)) * 16 + readLE16(pointer);
+}
+
 } // namespace
 
 Error Program::load(std::span<const uint8_t> file, int episode) {
@@ -89,6 +102,8 @@ Error Program::load(std::span<const uint8_t> file, int episode) {
     const std::span<const uint8_t> image = _image;
     _layout = at.layout;
     _sounds = at.sounds;
+    _data = at.data;
+    _random = at.randomNumbers;
 
     for (size_t i = 0; i <= _layout.chunks; ++i) {
         const uint8_t *entry = &image[at.graphicsHead + i * 3];
@@ -119,6 +134,51 @@ Error Program::load(std::span<const uint8_t> file, int episode) {
     }
     _startScreen = readDosScreen(image.subspan(at.startScreen));
     return Error::success();
+}
+
+std::span<const uint8_t> Program::data(size_t at, size_t size) const {
+    return std::span<const uint8_t>(_image).subspan(_data + at, size);
+}
+
+uint16_t Program::unsignedWord(size_t at) const {
+    return readLE16(data(at, 2).data());
+}
+
+std::string Program::textInImage(size_t at) const {
+    const auto start = _image.begin() + std::ptrdiff_t(at);
+    return {start, std::find(start, _image.end(), uint8_t(0))};
+}
+
+std::string Program::text(size_t at) const {
+    return textInImage(_data + at);
+}
+
+std::string Program::farText(size_t at) const {
+    return textInImage(farPlace(data(at, 4).data()));
+}
+
+State Program::state(uint16_t at) const {
+    const std::span<const uint8_t> line = data(at, kStateSize);
+    const auto number = [&](size_t i) { return readLE16(&line[i]); };
+    State out;
+    out.left = int16_t(number(0));
+    out.right = int16_t(number(2));
+    out.runs = Runs(number(4));
+    out.passes = number(6) != 0;
+    out.pressed = number(8) != 0;
+    out.ticks = int16_t(number(10));
+    out.moveX = int16_t(number(12));
+    out.moveY = int16_t(number(14));
+    out.think = farPlace(&line[16]);
+    out.contact = farPlace(&line[20]);
+    out.draw = farPlace(&line[24]);
+    out.next = number(28);
+    return out;
+}
+
+std::span<const uint8_t> Program::randomNumbers() const {
+    constexpr size_t kNumbers = 256;
+    return std::span<const uint8_t>(_image).subspan(_random, kNumbers);
 }
 
 } // namespace reluva::keen::galaxy

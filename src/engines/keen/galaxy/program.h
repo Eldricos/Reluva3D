@@ -13,6 +13,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <string>
 #include <vector>
 
 namespace reluva::keen::galaxy {
@@ -49,6 +50,29 @@ struct FrontTile {
     uint8_t ticks = 0;     ///< As BackTile's.
 };
 
+/** How a state is run: whether it moves by itself and when its function is called (galaxy-steps.md). */
+enum class Runs : uint8_t { kOnce, kMoving, kEachStep, kOnceAndEachStep, kMovingAndEachStep };
+
+/** What an object does for a while: a line of the program's own table. */
+struct State {
+    int16_t left = 0;  ///< The picture facing left, or neither way; -1 for none.
+    int16_t right = 0; ///< Facing right; 0 leaves the object the one it has.
+    Runs runs = Runs::kOnce;
+    bool passes = false;  ///< A long step may go over it.
+    bool pressed = false; ///< The object is kept on the ground.
+    int16_t ticks = 0;    ///< How long it lasts; 0 for ever.
+    int16_t moveX = 0;    ///< The way it faces, as `moveY`.
+    int16_t moveY = 0;
+    // Its functions' places in the program, 0 for none.
+    uint32_t think = 0;
+    uint32_t contact = 0;
+    uint32_t draw = 0;
+    uint16_t next = 0; ///< The state after it, by its place in the data; 0 for none.
+};
+
+/** The place of the state after one, where the program's functions count on it. */
+constexpr uint16_t kStateSize = 30;
+
 /** A program unpacked, and what Reluva reads from it. */
 class Program {
 public:
@@ -82,8 +106,39 @@ public:
     /** The text screen it starts with: 25 rows of 80 characters, each with its colours. */
     std::span<const uint8_t> startScreen() const { return _startScreen; }
 
+    // Its data, by the places the program itself has for them.
+
+    /** A word, as the program counts with it: signed. */
+    int16_t word(size_t at) const { return int16_t(unsignedWord(at)); }
+    /** The same, unsigned. */
+    uint16_t unsignedWord(size_t at) const;
+    /** A byte, unsigned. */
+    uint8_t byte(size_t at) const { return data(at, 1)[0]; }
+    /** Some bytes. */
+    std::span<const uint8_t> data(size_t at, size_t size) const;
+    /** Words up to a 0. */
+    std::string text(size_t at) const;
+    /** The same where the program's place for them, outside its data, is kept at `at`. */
+    std::string farText(size_t at) const;
+    /** Words by their place in the whole program. */
+    std::string textInImage(size_t at) const;
+    /** The words whose place in the data is kept at `at`. */
+    std::string textAt(size_t at) const { return text(unsignedWord(at)); }
+    /** Whether there can be a state at a place. */
+    bool isState(uint16_t at) const { return at == 0 || _data + at + kStateSize <= _image.size(); }
+    /** A state, by its place. */
+    State state(uint16_t at) const;
+    /** Which song a level has, or the map as 0; -1 for none. */
+    int levelSong(int level) const { return word(kLevelSongs + size_t(level) * 2); }
+    /** The table of random numbers. */
+    std::span<const uint8_t> randomNumbers() const;
+
 private:
+    static constexpr size_t kLevelSongs = 0x396; // in episode 4's data
+
     std::vector<uint8_t> _image;
+    size_t _data = 0; // where the data begins in it
+    size_t _random = 0;
     GraphicsLayout _layout;
     std::vector<uint32_t> _graphicsOffsets;
     std::vector<uint32_t> _audioOffsets;

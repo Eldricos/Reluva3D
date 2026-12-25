@@ -15,7 +15,7 @@ keen3.run: KEEN3.EXE: it isn't from a release Reluva knows
 keen4.import.files: 4
 keen4.detect: Commander Keen 4: Secret of the Oracle (unknown release)
 keen4.verify: passes
-keen4.run: This episode can't be played in Reluva yet: it's only recognised and imported.
+keen4.run: KEEN4E.EXE: it isn't from a release Reluva knows
 keen5.import.files: 4
 keen5.detect: Commander Keen 5: The Armageddon Machine (unknown release)
 keen5.verify: passes
@@ -90,3 +90,37 @@ keen3.resume.scores: 175614e84f2fabdd
 keen3.resume.save.3: Game 3: 0 points, 0 levels done
 keen3.missing.ended: error: Saved game 4 can't be read.
 keen3.missing.save.3: Game 3: 0 points, 0 levels done
+keen4.play.ended: ok
+keen4.play.opening: 14595a7134b01bcd
+keen4.play.title: d4ae2bd9355e74c5
+keen4.play.menu: c9481548f334946b
+keen4.play.map: 43a622ac81624e45
+keen4.play.panel: 0fc8b43304cd3873
+keen4.play.saved: 2039288083897a3d
+keen4.play.help: fa26893bdfab682d
+keen4.play.level: d2387bcb9ca62cc5
+keen4.play.jump: 39d2761b4a282a9d
+keen4.play.right: c931eafd17910215
+keen4.play.done: 47e6259843ebdf21
+keen4.play.save.1: hi: 0 points, 0 levels done
+keen4.resume.ended: ok
+keen4.resume.paused: c492c52daf1a6dc5
+keen4.resume.map: 43a622ac81624e45
+keen4.resume.status: 0005cac91fbf0b39
+keen4.resume.level: f461edb57166dbb9
+keen4.resume.died: 4b92b909dcdd285d
+keen4.resume.map again: 8b9e11b0b2abd165
+keen4.resume.save.1: hi: 0 points, 0 levels done
+keen4.missing.ended: error: Saved game 4 can't be read.
+keen4.missing.save.1: hi: 0 points, 0 levels done
+keen4.alone.ended: ok
+keen4.alone.8: d259afcab38fccdc
+keen4.alone.16: cbbb4ee1cf9c5779
+keen4.alone.24: 653a07a46fb6d245
+keen4.alone.32: 653a07a46fb6d245
+keen4.alone.40: 653a07a46fb6d245
+keen4.alone.48: e74dafde15d204ad
+keen4.alone.56: bf3a05378ec73d65
+keen4.alone.64: 3d96f0f015821f71
+keen4.alone.72: ec27d6b4f0af2bb5
+keen4.alone.save.1: hi: 0 points, 0 levels done

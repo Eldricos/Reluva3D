@@ -121,6 +121,9 @@ void testPages() {
     CHECK(pages[0].bars[0].y == 1 && pages[0].bars[0].x == 2 && pages[0].bars[0].width == 3);
     CHECK(pages[0].images[0].x == 16 && pages[0].images[0].ticks == 70);
 
+    using enum galaxy::TextPage::Part;
+    CHECK(pages[0].order == std::vector({kWord, kBar, kImage}));
+
     // What doesn't fit on 18 lines is left out.
     CHECK(!layOut("^P\n" + std::string(25, '\n') + "gone\n^P\nseen\n^E", pages));
     CHECK(pages.size() == 2 && pages[0].words.empty() && pages[1].words.size() == 1);
@@ -134,6 +137,11 @@ void testPages() {
     const Picture drawn = galaxy::drawPage(pages[0], graphics, 1000);
     CHECK(drawn.width == 320 && drawn.height == 200);
     CHECK(drawn.at(0, 0) == galaxy::kPageColor && drawn.at(9, 10) == 1 && drawn.at(56, 10) == 14);
+    CHECK(galaxy::drawPage(pages[0], graphics, 1000, true, 1).at(56, 10) == galaxy::kPageColor);
+    // A bar clears only what was there before it.
+    CHECK(!layOut("^P\nab\n^B 10,10,20,10\n^L 10,30\nab\n^E", pages));
+    const Picture cleared = galaxy::drawPage(pages[0], graphics, 1000);
+    CHECK(cleared.at(10, 10) == galaxy::kPageColor && cleared.at(30, 10) == 14);
 }
 
 void testSong() {

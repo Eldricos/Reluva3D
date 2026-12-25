@@ -30,7 +30,7 @@ struct TextPage {
         int x = 0;
         int y = 0;
         size_t picture = 0; ///< In Graphics::pictures.
-        int ticks = 0;      ///< How long after the last one it comes, in 70ths of a second.
+        int ticks = 0;      ///< How long after what's before it it comes, in 70ths of a second.
     };
     /** A part of the page that's cleared. */
     struct Bar {
@@ -41,7 +41,10 @@ struct TextPage {
     };
     std::vector<Word> words;
     std::vector<Image> images;
-    std::vector<Bar> bars; ///< In the background's colour, under the rest.
+    std::vector<Bar> bars; ///< In the background's colour.
+    /** The order they're drawn in: each is the next of its list. */
+    enum class Part : uint8_t { kWord, kImage, kBar };
+    std::vector<Part> order;
 };
 
 /** What a page is drawn on. */
@@ -51,10 +54,12 @@ constexpr uint8_t kPageColor = 4;
 Error layOutText(std::span<const uint8_t> text, const Graphics &graphics, std::vector<TextPage> &out);
 
 /**
- * Draws a page as it is once all its pictures have come, in the frame that
- * the help has round it.
- * @param frame GraphicsLayout::frame.
+ * Draws a page in the frame that the help has round it.
+ * @param frame    GraphicsLayout::frame.
+ * @param numbered Whether the frame has a place for the page's number.
+ * @param parts    How many of its parts to draw, of TextPage::order.
  */
-Picture drawPage(const TextPage &page, const Graphics &graphics, size_t frame);
+Picture drawPage(const TextPage &page, const Graphics &graphics, size_t frame, bool numbered = true,
+                 size_t parts = SIZE_MAX);
 
 } // namespace reluva::keen::galaxy

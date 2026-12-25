@@ -1,0 +1,312 @@
+# Places on the map and keys chosen at random; the original and Reluva go the same way with them.
+wait 3
+place 9 53
+ticks 3
+press left up
+wait 8
+release left up
+wait 3
+ticks 3
+press up
+wait 7
+release up
+wait 1
+ticks 4
+press right
+wait 10
+release right
+wait 3
+ticks 3
+press right down
+wait 16
+release right down
+wait 4
+ticks 4
+press down
+wait 4
+release down
+wait 4
+ticks 5
+press down
+wait 2
+release down
+wait 1
+place 32 50
+ticks 3
+press left up
+wait 16
+release left up
+wait 2
+ticks 3
+press right down
+wait 14
+release right down
+wait 3
+ticks 3
+press right
+wait 14
+release right
+wait 2
+ticks 4
+press right up
+wait 14
+release right up
+wait 1
+ticks 5
+press right
+wait 14
+release right
+wait 1
+ticks 5
+press right
+wait 10
+release right
+wait 1
+place 6 44
+ticks 3
+press right down
+wait 13
+release right down
+wait 5
+ticks 2
+press right
+wait 11
+release right
+wait 1
+ticks 3
+press down
+wait 12
+release down
+wait 5
+ticks 4
+press right down
+wait 7
+release right down
+wait 2
+ticks 3
+press left up
+wait 6
+release left up
+wait 5
+ticks 5
+press up
+wait 3
+release up
+wait 4
+place 35 6
+ticks 5
+press right up
+wait 11
+release right up
+wait 2
+ticks 5
+press left down
+wait 2
+release left down
+wait 1
+ticks 5
+press right up
+wait 5
+release right up
+wait 5
+ticks 2
+press up
+wait 2
+release up
+wait 2
+ticks 2
+press right
+wait 5
+release right
+wait 1
+ticks 4
+press up
+wait 3
+release up
+wait 3
+place 51 27
+ticks 3
+press right
+wait 5
+release right
+wait 1
+ticks 4
+press right
+wait 8
+release right
+wait 2
+ticks 5
+press right up
+wait 16
+release right up
+wait 2
+ticks 4
+press right
+wait 2
+release right
+wait 2
+ticks 3
+press up
+wait 11
+release up
+wait 5
+ticks 5
+press left up
+wait 13
+release left up
+wait 2
+place 31 44
+ticks 2
+press up
+wait 15
+release up
+wait 4
+ticks 3
+press right up
+wait 6
+release right up
+wait 2
+ticks 3
+press up
+wait 2
+release up
+wait 1
+ticks 4
+press left
+wait 5
+release left
+wait 2
+ticks 3
+press down
+wait 6
+release down
+wait 5
+ticks 5
+press down
+wait 4
+release down
+wait 3
+place 52 29
+ticks 2
+press left up
+wait 13
+release left up
+wait 4
+ticks 3
+press up
+wait 15
+release up
+wait 2
+ticks 2
+press right down
+wait 8
+release right down
+wait 1
+ticks 2
+press down
+wait 2
+release down
+wait 4
+ticks 4
+press right down
+wait 6
+release right down
+wait 1
+ticks 5
+press right
+wait 5
+release right
+wait 3
+place 30 52
+ticks 5
+press left up
+wait 11
+release left up
+wait 3
+ticks 2
+press left
+wait 8
+release left
+wait 3
+ticks 5
+press up
+wait 4
+release up
+wait 1
+ticks 2
+press right down
+wait 12
+release right down
+wait 3
+ticks 2
+press left down
+wait 10
+release left down
+wait 5
+ticks 3
+press left down
+wait 8
+release left down
+wait 4
+place 37 49
+ticks 5
+press down
+wait 13
+release down
+wait 3
+ticks 5
+press right down
+wait 13
+release right down
+wait 4
+ticks 3
+press down
+wait 2
+release down
+wait 3
+ticks 4
+press up
+wait 5
+release up
+wait 4
+ticks 5
+press right
+wait 6
+release right
+wait 1
+ticks 2
+press right
+wait 4
+release right
+wait 3
+place 29 44
+ticks 4
+press left down
+wait 7
+release left down
+wait 2
+ticks 2
+press right up
+wait 6
+release right up
+wait 2
+ticks 4
+press right up
+wait 8
+release right up
+wait 5
+ticks 2
+press left up
+wait 3
+release left up
+wait 2
+ticks 3
+press right
+wait 8
+release right
+wait 1
+ticks 3
+press left
+wait 10
+release left
+wait 4

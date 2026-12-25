@@ -1,0 +1,51 @@
+# Keys chosen at random; the original and Reluva go the same way with them.
+level 16
+wait 2
+place 63 23
+ticks 4
+press space
+wait 13
+release space
+wait 4
+ticks 4
+press right
+wait 10
+release right
+wait 3
+ticks 3
+press right
+wait 1
+release right
+wait 6
+ticks 3
+press ctrl right up
+wait 9
+release ctrl right up
+wait 2
+ticks 5
+press left
+wait 10
+release left
+wait 3
+ticks 2
+press ctrl alt
+wait 10
+release ctrl
+wait 7
+release alt
+wait 5
+ticks 4
+press alt left
+wait 12
+release alt left
+wait 5
+ticks 3
+press up ctrl
+wait 12
+release up ctrl
+wait 5
+ticks 4
+press ctrl
+wait 4
+release ctrl
+wait 5

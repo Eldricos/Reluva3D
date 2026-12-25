@@ -4,6 +4,7 @@
 #include "tests/engines/keen/fake_data.h"
 
 #include "common/bytes.h"
+#include "engines/keen/galaxy/episode.h"
 #include "engines/keen/galaxy/program.h"
 #include "engines/keen/vorticons/episode.h"
 #include "tests/support/lzexe_writer.h"
@@ -12,6 +13,8 @@
 #include <algorithm>
 #include <array>
 #include <functional>
+#include <map>
+#include <utility>
 
 namespace reluva::keen::test {
 
@@ -238,7 +241,16 @@ const std::string kPages =
     "room for.\r\nA new line.\r\n^L 100,50\r\nLower.\r\n^P\r\n^B 30,40,50,60\r\n^T 60,16,7,35\r\n"
     "^CfWhite  words.\r\n^E\r\n";
 
-void makeEgaGraph(const GalaxyPlaces &at, int episode, ChunkFile &file) {
+// What a made-up game of episode 4 or 5 has.
+struct GalaxyParts {
+    size_t pictures = 2; // of each kind, with none for the rest
+    size_t tiles = 4;    // of each layer
+    int glyphs = 6;
+    bool plainTiles = false; // each of one colour, so that what's on them shows
+    Bytes demo = {1, 0, 4, 0, 30, 5, 10, 6, 99};
+};
+
+void makeEgaGraph(const GalaxyPlaces &at, int episode, const GalaxyParts &parts, ChunkFile &file) {
     using galaxy::ExtraKind;
     std::array<Bytes, 3> tables;
     for (size_t i = 0; i < at.pictures; ++i) {
@@ -256,10 +268,9 @@ void makeEgaGraph(const GalaxyPlaces &at, int episode, ChunkFile &file) {
         file.addChunk(table);
     for (int i = 0; i < 3; ++i)
         file.addChunk(makeFont());
-    // Two of each kind of picture, and none for the rest.
     const auto addPictures = [&](size_t count, int width, int height, Mask mask) {
         for (size_t i = 0; i < count; ++i)
-            if (i < 2)
+            if (i < parts.pictures)
                 file.addChunk(toPlanes(makePicture(width, height, int(i), mask != Mask::kNone), mask));
             else
                 file.addUnused();
@@ -269,7 +280,7 @@ void makeEgaGraph(const GalaxyPlaces &at, int episode, ChunkFile &file) {
     addPictures(at.sprites, 16, 12, Mask::kFirst);
     const auto addGlyphs = [&](Mask mask) {
         Bytes glyphs;
-        for (int i = 0; i < 6; ++i)
+        for (int i = 0; i < parts.glyphs; ++i)
             add(glyphs, toPlanes(makePicture(8, 8, i, mask != Mask::kNone), mask));
         Bytes packed = packWithDictionary(glyphs);
         packed.resize(packed.size() + 4);
@@ -279,10 +290,14 @@ void makeEgaGraph(const GalaxyPlaces &at, int episode, ChunkFile &file) {
     addGlyphs(Mask::kFirst);
     const auto addTiles = [&](size_t count, Mask mask) {
         for (size_t i = 0; i < count; ++i)
-            if (i < 4)
-                file.addStored(packWithDictionary(toPlanes(makePicture(16, 16, int(i), mask != Mask::kNone), mask)));
-            else
+            if (i < parts.tiles) {
+                Picture tile = makePicture(16, 16, int(i), mask != Mask::kNone);
+                if (parts.plainTiles)
+                    std::fill(tile.pixels.begin(), tile.pixels.end(), uint8_t(mask == Mask::kNone ? i : i + 8));
+                file.addStored(packWithDictionary(toPlanes(tile, mask)));
+            } else {
                 file.addUnused();
+            }
     };
     addTiles(at.tileCount, Mask::kNone);
     addTiles(at.maskedCount, Mask::kFirst);
@@ -291,13 +306,12 @@ void makeEgaGraph(const GalaxyPlaces &at, int episode, ChunkFile &file) {
     for (const int start : {100, 3, 200, -3})
         for (int i = 0; i < 4000; ++i)
             add16(stars, start * (i % 50));
-    const Bytes demo = {1, 0, 4, 0, 30, 5, 10, 6, 99};
     const auto addExtra = [&](ExtraKind kind) {
         file.addChunk(kind == ExtraKind::kText        ? fromText(kPages)
                       : kind == ExtraKind::kLetters   ? makeLetters()
                       : kind == ExtraKind::kDosScreen ? makeDosScreen('G')
                       : kind == ExtraKind::kStars     ? stars
-                                                      : demo);
+                                                      : parts.demo);
     };
     using enum ExtraKind;
     const std::vector<ExtraKind> first = {kDosScreen, kLetters, kLetters, kDosScreen};
@@ -361,21 +375,23 @@ void makeAudio(const GalaxyPlaces &at, ChunkFile &file) {
     }
 }
 
-// Episodes 4 and 5's levels, two of them, and where each one's header is.
-Bytes makeGameMaps(std::vector<size_t> &headers) {
+// A level of episodes 4 and 5: the words of its back, front and info layers, row by row.
+struct GalaxyLevel {
+    int width = 0;
+    std::array<std::vector<uint16_t>, 3> planes;
+};
+
+// Levels by their numbers, and where each one's header is; 0 for none.
+Bytes makeGameMaps(const std::map<size_t, GalaxyLevel> &levels, std::vector<size_t> &headers) {
     Bytes file = fromText("TED5v1.0");
-    for (const int width : {5, 3}) {
-        constexpr int kHeight = 4;
-        const size_t cells = size_t(width) * kHeight;
+    for (const auto &[number, level] : levels) {
+        const size_t cells = level.planes[0].size();
         std::array<size_t, 3> starts{};
         std::array<size_t, 3> sizes{};
         for (size_t plane = 0; plane < 3; ++plane) {
-            std::vector<uint16_t> words(cells, plane == 0 ? 2 : 0);
-            words[1] = plane == 2 ? 0xa701 : 1;
-            words[2] = plane == 2 ? 0xabcd : 3;
             Bytes runs;
             add16(runs, int(cells * 2));
-            add(runs, packRlew(words, 0xabcd));
+            add(runs, packRlew(level.planes[plane], 0xabcd));
             starts[plane] = file.size();
             add16(file, int(runs.size()));
             for (size_t i = 0; i < runs.size(); i += 2)
@@ -385,14 +401,15 @@ Bytes makeGameMaps(std::vector<size_t> &headers) {
                     add(file, {runs[i], runs[i + 1]});
             sizes[plane] = file.size() - starts[plane];
         }
-        headers.push_back(file.size());
+        headers.resize(number + 1);
+        headers[number] = file.size();
         for (const size_t start : starts)
             add32(file, start);
         for (const size_t size : sizes)
             add16(file, int(size));
-        add16(file, width);
-        add16(file, kHeight);
-        addName(file, "Level " + std::to_string(width), 16);
+        add16(file, level.width);
+        add16(file, int(cells / size_t(level.width)));
+        addName(file, "Level " + std::to_string(level.width), 16);
     }
     return file;
 }
@@ -694,7 +711,12 @@ void makePlayable(const std::filesystem::path &dir, int episode) {
     writeFile(dir / ("LEVEL80" + ending), makeLevel(rows, {{'K', 255}, {'1', 1}, {'2', 0x8002}, {'s', 0x14}}));
 }
 
-void makeGalaxy(const std::filesystem::path &dir, int episode) {
+namespace {
+
+// A whole game. `lists` is what the tiles do; `change` puts more in its program.
+void writeGalaxy(const std::filesystem::path &dir, int episode, const GalaxyParts &parts,
+                 const std::map<size_t, GalaxyLevel> &levels, const Bytes &lists,
+                 const std::function<void(Bytes &)> &change) {
     const std::string ending = ".CK" + std::to_string(episode);
     const GalaxyPlaces &at = kGalaxy[size_t(episode - 4)];
     Bytes image(at.size);
@@ -703,7 +725,7 @@ void makeGalaxy(const std::filesystem::path &dir, int episode) {
     put(image, at.startScreen, makeDosScreen('G'));
 
     ChunkFile graphics;
-    makeEgaGraph(at, episode, graphics);
+    makeEgaGraph(at, episode, parts, graphics);
     graphics.offsets.push_back(graphics.bytes.size());
     for (size_t i = 0; i < graphics.offsets.size(); ++i)
         for (size_t byte = 0; byte < 3; ++byte)
@@ -718,16 +740,156 @@ void makeGalaxy(const std::filesystem::path &dir, int episode) {
     writeFile(dir / ("AUDIO" + ending), audio.bytes);
 
     std::vector<size_t> headers;
-    writeFile(dir / ("GAMEMAPS" + ending), makeGameMaps(headers));
+    writeFile(dir / ("GAMEMAPS" + ending), makeGameMaps(levels, headers));
     Bytes mapHead;
     add16(mapHead, 0xabcd);
     for (size_t i = 0; i < 100; ++i)
-        add32(mapHead, i < headers.size() ? headers[i] : i < 20 ? 0xffffffff : 0);
-    const size_t lists = at.tileCount * 2 + at.maskedCount * 7;
-    for (size_t i = 0; i < lists; ++i)
-        mapHead.push_back(uint8_t(i % 11));
+        add32(mapHead, i < headers.size() && headers[i] ? headers[i] : i < 20 ? 0xffffffff : 0);
+    add(mapHead, lists);
     put(image, at.mapHead, mapHead);
+    change(image);
     writeFile(dir / ("KEEN" + std::to_string(episode) + "E.EXE"), makePlainLzexe(image));
+}
+
+// Layers from drawings: '#' is ground, '$' points, '!' deadly, and what's in
+// `infos` starts something.
+GalaxyLevel drawnLevel(const std::vector<std::string> &rows, const std::map<char, uint16_t> &infos) {
+    GalaxyLevel level;
+    level.width = int(rows[0].size());
+    for (const std::string &row : rows)
+        for (const char c : row) {
+            const auto info = infos.find(c);
+            level.planes[0].push_back(1);
+            level.planes[1].push_back(c == '#' ? 1 : c == '$' ? 2 : c == '!' ? 3 : 0);
+            level.planes[2].push_back(info == infos.end() ? 0 : info->second);
+        }
+    return level;
+}
+
+// A line of episode 4's table of states: how it's run is as the reader's Runs.
+struct MadeState {
+    int at;
+    int left;
+    int right;
+    int runs;
+    bool pressed;
+    int ticks;
+    int move;
+    uint32_t think;
+    uint32_t contact;
+    uint32_t draw;
+    int next;
+};
+
+Bytes stateLine(const MadeState &state) {
+    Bytes line;
+    for (const int word : {state.left, state.right, state.runs, 0, int(state.pressed), state.ticks, state.move, 0})
+        add16(line, word);
+    for (const uint32_t place : {state.think, state.contact, state.draw}) {
+        add16(line, int(place & 0xf));
+        add16(line, int(place >> 4));
+    }
+    add16(line, state.next);
+    return line;
+}
+
+} // namespace
+
+void makeGalaxy(const std::filesystem::path &dir, int episode) {
+    const GalaxyPlaces &at = kGalaxy[size_t(episode - 4)];
+    std::map<size_t, GalaxyLevel> levels;
+    for (const int width : {5, 3}) {
+        GalaxyLevel &level = levels[levels.size()];
+        level.width = width;
+        for (size_t plane = 0; plane < 3; ++plane) {
+            level.planes[plane].assign(size_t(width) * 4, plane == 0 ? 2 : 0);
+            level.planes[plane][1] = plane == 2 ? 0xa701 : 1;
+            level.planes[plane][2] = plane == 2 ? 0xabcd : 3;
+        }
+    }
+    Bytes lists;
+    for (size_t i = 0; i < at.tileCount * 2 + at.maskedCount * 7; ++i)
+        lists.push_back(uint8_t(i % 11));
+    writeGalaxy(dir, episode, {}, levels, lists, [](Bytes &) {});
+}
+
+void makePlayableGalaxy(const std::filesystem::path &dir) {
+    const GalaxyPlaces &at = kGalaxy[0];
+    // The sides and the behaviours of ground, points and what's deadly.
+    Bytes lists(at.tileCount * 2 + at.maskedCount * 7);
+    for (size_t side = 0; side < 4; ++side)
+        lists[at.tileCount * 2 + at.maskedCount * side + 1] = 1;
+    const size_t behaviours = at.tileCount * 2 + at.maskedCount * 5;
+    lists[behaviours + 2] = 21;
+    lists[behaviours + 3] = 3;
+
+    constexpr int kWidth = 40;
+    const std::string wall(kWidth, '#');
+    const std::string air = "##" + std::string(kWidth - 4, ' ') + "##";
+    // One's way out is at its right.
+    const std::string open = "##" + std::string(kWidth - 2, ' ');
+    std::vector<std::string> rows(24, air);
+    for (const size_t row : {0, 1, 21, 22, 23})
+        rows[row] = wall;
+    const std::map<char, uint16_t> infos = {{'K', 1}, {'M', 3}, {'1', 0xc001}, {'2', 0xc002}};
+    std::map<size_t, GalaxyLevel> levels;
+    rows[10] = "##    M  1    2                       ##";
+    levels[0] = drawnLevel(rows, infos);
+    for (const size_t row : {10, 17, 18, 19, 20})
+        rows[row] = open;
+    rows[20] = "##   K      $ $                         ";
+    levels[1] = drawnLevel(rows, infos);
+    rows[20] = "##   K         !!!!!!                   ";
+    levels[2] = drawnLevel(rows, infos);
+    rows[20] = "##   K                                  ";
+    levels[19] = drawnLevel(rows, infos);
+
+    // Keen's states at their places, in the ways that the test needs, with the program's functions for them.
+    constexpr uint32_t kTouch = 0xcca9;
+    constexpr uint32_t kPlain = 0xb52e;
+    const std::vector<MadeState> states = {
+        {0x98c, 124, 125, 3, true, 4, 0, 0xbb95, kTouch, 0xd2a2, 0x98c},      // stands
+        {0x9aa, 126, 126, 3, true, 60, 0, 0xbb95, kTouch, 0xd2a2, 0x98c},     // waits
+        {0x1094, 127, 128, 4, true, 6, 0x18, 0xbe2c, kTouch, 0xd35f, 0x1094}, // walks
+        {0x1166, 129, 130, 2, false, 0, 0, 0xc35b, kTouch, 0xd448, 0x1184},   // jumps
+        {0x1184, 129, 130, 2, false, 0, 0, 0xc35b, kTouch, 0xd448, 0x11a2},   // then higher
+        {0x11a2, 131, 132, 3, false, 50, 0, 0xc35b, kTouch, 0xd448, 0x11a2},  // falls
+        {0xd6a, 133, 134, 0, true, 9, 0, 0xc995, kTouch, 0xd2a2, 0xd88},      // shoots
+        {0xd88, 133, 134, 0, true, 6, 0, 0, kTouch, 0xd2a2, 0x98c},
+        {0x1738, 135, 135, 1, false, 6, 0x40, 0xe65a, 0, 0xe722, 0x1738}, // a shot
+        {0x17b0, 136, 136, 0, false, 12, 0, 0, 0, kPlain, 0},
+        {0xcf2, 137, 137, 2, false, 100, 0, 0xcbb9, 0, kPlain, 0xcf2}, // dies
+        {0xd10, 137, 137, 2, false, 100, 0, 0xcbb9, 0, kPlain, 0xd10},
+        {0x1f28, 0, 0, 1, false, 20, 0, 0, 0, kPlain, 0},              // worth points
+        {0x14ec, 0, 0, 3, false, 0x168, 0, 0xdf9f, 0, kPlain, 0x14ec}, // on the map
+        {0x15a0, 0, 0, 1, false, 4, 0x18, 0xdfe0, 0, kPlain, 0x15a0},
+        {0x15ee, 138, 138, 0, false, 10, 0, 0, 0, kPlain, 0x15ee}, // a flag, then on its way
+        {0x1666, 138, 138, 2, false, 6, 0, 0xe4b4, 0, kPlain, 0x1684},
+        {0x1684, 138, 138, 4, false, 60, 0, 0xe4df, 0, kPlain, 0x15ee},
+        {0x1456, 0, 0, 2, false, 0, 0, 0, 0, 0, 0},
+        {0x1474, 129, 129, 2, false, 0, 0, 0, 0, 0, 0}};
+    const auto change = [&](Bytes &image) {
+        constexpr size_t kData = 0x2ee70;
+        for (const MadeState &state : states)
+            put(image, kData + size_t(state.at), stateLine(state));
+        const galaxy::Words &words = galaxy::episodeOf(4).words;
+        for (const auto &[place, text] :
+             {std::pair(words.newGame, "NEW"), {words.loadGame, "LOAD"}, {words.quit, "QUIT"}, {words.empty, "-"}})
+            put(image, kData + place, fromText(text));
+        for (size_t i = 0; i < 256; ++i)
+            image[0x1ed32 + i] = uint8_t(i * 167);
+        // The colours of the opening and the story, each as itself.
+        for (const size_t colors : {0x1ee, 0x208, 0x219})
+            for (size_t i = 0; i < ega::kColors; ++i)
+                image[kData + colors + i] = uint8_t(i);
+    };
+    // A demo of the first level, in which he walks and jumps.
+    const GalaxyParts parts = {.pictures = 400,
+                               .tiles = 4,
+                               .glyphs = 110,
+                               .plainTiles = true,
+                               .demo = {1, 0, 8, 0, 30, 9, 10, 0x19, 60, 9, 20, 5}};
+    writeGalaxy(dir, 4, parts, levels, lists, change);
 }
 
 } // namespace reluva::keen::test

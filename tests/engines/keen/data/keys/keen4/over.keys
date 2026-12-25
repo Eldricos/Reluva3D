@@ -1,0 +1,20 @@
+# Dying until no life is left.
+level 2
+wait 8
+place 23 31
+wait 2
+answer enter enter
+wait 8
+place 23 31
+wait 2
+answer enter enter
+wait 8
+place 23 31
+wait 2
+answer enter enter
+wait 8
+place 23 31
+wait 2
+answer enter enter
+answer enter enter enter enter enter enter enter enter enter enter
+wait 5
