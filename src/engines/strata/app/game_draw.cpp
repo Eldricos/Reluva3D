@@ -284,12 +284,12 @@ void Game::drawAutomap() {
         if (w.twoSided() && !(w.flags & wallflag::kSecret)) {
             const Sector &f = level.sectors[size_t(w.front)];
             const Sector &b = level.sectors[size_t(w.back)];
-            const LineSpecial *sp = lineSpecial(w.special);
-            if (sp && (sp->action == Action::kDoor || sp->action == Action::kDoorOpen) && sp->key != KeyColor::kNone)
-                key = int(sp->key);
+            const Special &sp = w.special;
+            if ((sp.action == Action::kDoor || sp.action == Action::kDoorOpen) && sp.key != KeyColor::kNone)
+                key = int(sp.key);
             if (key)
                 col = kKeyColours[key - 1];
-            else if (sp && sp->action == Action::kTeleport)
+            else if (sp.action == Action::kTeleport)
                 col = {200, 90, 255, 255};
             else if (std::fabs(f.floorZ - b.floorZ) > 0.5f)
                 col = {170, 120, 70, 255};

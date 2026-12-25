@@ -366,11 +366,11 @@ void testCopyPaste(const std::filesystem::path &) {
     for (Wall &w : level.walls) {
         // A switch on A's west wall raising B; a teleporter in A's opening onto B.
         if (level.start(w).x == 0 && level.end(w).x == 0) {
-            w.special = lineSpecialId("floor_raise_switch");
+            w.special = *specialNamed("floor_raise_switch");
             w.tag = 7;
         }
         if (w.twoSided() && level.start(w).x == 256) {
-            w.special = lineSpecialId("teleport");
+            w.special = *specialNamed("teleport");
             w.tag = 3;
         }
     }
@@ -393,7 +393,7 @@ void testCopyPaste(const std::filesystem::path &) {
         if (copy.start(w).x == 256 && copy.end(w).x == 256 && std::min(copy.start(w).y, copy.end(w).y) == 64) {
             ++solid;
             CHECK(!w.twoSided() && w.front == 0 && w.frontSide.middle == wall);
-            CHECK(w.special == lineSpecialId("teleport") && w.tag == 3);
+            CHECK(w.special == *specialNamed("teleport") && w.tag == 3);
         }
     CHECK(solid == 1);
     CHECK(facesRight(copy));
@@ -414,11 +414,11 @@ void testCopyPaste(const std::filesystem::path &) {
     std::vector<int> switches;
     std::vector<int> teleporters;
     for (const Wall &w : level.walls) {
-        if (w.special == lineSpecialId("lift"))
+        if (w.special == *specialNamed("lift"))
             CHECK(w.tag == level.sectors[size_t(w.front == a || w.back == a ? lift : newLift)].tag);
-        if (w.special == lineSpecialId("floor_raise_switch"))
+        if (w.special == *specialNamed("floor_raise_switch"))
             switches.push_back(w.tag);
-        if (w.special == lineSpecialId("teleport"))
+        if (w.special == *specialNamed("teleport"))
             teleporters.push_back(w.tag);
     }
     CHECK(switches == std::vector<int>({7, 7}));
@@ -529,7 +529,7 @@ void testRemoveMessage(const std::filesystem::path &) {
     level.things.push_back({"terminal", {64, 64}, 0, thingflag::kAllSkills, 3});
     level.things.push_back({"terminal", {96, 64}, 0, thingflag::kAllSkills, 2});
     level.things.push_back({"teleport_dest", {128, 64}, 0, thingflag::kAllSkills, 3});
-    level.walls[0].special = lineSpecialId("message");
+    level.walls[0].special = *specialNamed("message");
     level.walls[0].tag = 3;
     edit::removeMessage(level, 1, k.things);
     CHECK(level.info.messages == std::vector<std::string>({"one", "three"}));
@@ -665,7 +665,7 @@ void testDoorAndLift(const std::filesystem::path &) {
     int faces = 0;
     for (int wi : d.walls)
         if (level.walls[size_t(wi)].twoSided()) {
-            CHECK(level.walls[size_t(wi)].special == lineSpecialId("door_blue"));
+            CHECK(level.walls[size_t(wi)].special == specialNamed("door_blue"));
             ++faces;
         }
     CHECK(faces == 2);
@@ -676,7 +676,7 @@ void testDoorAndLift(const std::filesystem::path &) {
     edit::makeLift(lifts, lift, k.textures);
     CHECK(lifts.sectors[size_t(lift)].tag != 0);
     for (int wi : lifts.sectors[size_t(lift)].walls)
-        CHECK(lifts.walls[size_t(wi)].special == lineSpecialId("lift"));
+        CHECK(lifts.walls[size_t(wi)].special == specialNamed("lift"));
 }
 
 // The checks: what stops a map playing, and what's likely a mistake.
@@ -698,8 +698,8 @@ void testChecks(const std::filesystem::path &) {
     level.things.push_back({"grunt", {1000, 1000}, 0, thingflag::kAllSkills, 0});
     level.things.push_back({"no_such_thing", {64, 64}, 0, thingflag::kAllSkills, 0});
     level.things.push_back({"grunt", {4, 128}, 0, thingflag::kAllSkills, 0});
-    level.walls[0].special = lineSpecialId("door_red");
-    level.walls[1].special = lineSpecialId("floor_raise_switch");
+    level.walls[0].special = *specialNamed("door_red");
+    level.walls[1].special = *specialNamed("floor_raise_switch");
     level.walls[1].tag = 9;
     problems = checkMap(level, k.textures, k.things);
     CHECK(!has(problems, "no player start", Problem::Severity::kError));
@@ -854,6 +854,37 @@ void testReplaceTexture(const std::filesystem::path &) {
     CHECK(level.walls[size_t(opening)].frontSide.lower == tech);
 }
 
+// A pasted room's monsters keep the tag of the wall their deaths set off, renumbered with it.
+void testPasteKilled(const std::filesystem::path &) {
+    Kit k;
+    std::string error;
+    Level level;
+    const int room = edit::drawRectangle(level, {0, 0}, {256, 256}, k.style(), error);
+    const int bridge = edit::drawRectangle(level, {96, 96}, {160, 160}, k.style(-64), error);
+    level.sectors[size_t(bridge)].tag = 5;
+    for (Wall &w : level.walls)
+        if (!w.twoSided() && level.start(w).y == 0 && level.end(w).y == 0) {
+            w.special = {Trigger::kKilled, Action::kFloorRaise};
+            w.tag = 5;
+        }
+    level.things.push_back({"grunt", {32, 32}, 0, thingflag::kAllSkills, 5});
+    level.rebuild();
+
+    const Level copy = edit::copySectors(level, {room, bridge}, k.things, k.textures.find("SUPPORT"));
+    CHECK(edit::pasteSectors(level, copy, {512, 0}, k.things, error).size() == 2);
+    const int pasted = level.sectorAt({640, 128});
+    const int tag = level.sectors[size_t(pasted)].tag;
+    CHECK(tag != 5 && tag != 0);
+    int killed = 0;
+    for (const Wall &w : level.walls)
+        if (w.special.trigger == Trigger::kKilled) {
+            CHECK(w.tag == (level.start(w).x >= 512 ? tag : 5));
+            ++killed;
+        }
+    CHECK(killed == 2);
+    CHECK(level.things.size() == 2 && level.things[0].tag == 5 && level.things[1].tag == tag);
+}
+
 // Pasting a wall's look part by part: a solid wall keeps a texture, an opening its upper and lower and its back;
 // pasting everything takes its special, tag and flags too. A sector's look is its floor and ceiling.
 void testPasteLook(const std::filesystem::path &) {
@@ -897,12 +928,12 @@ void testPasteLook(const std::filesystem::path &) {
     CHECK(w.backSide.upper == metal && w.frontSide.lower == tech && w.frontSide.middle == kNone);
 
     from = opening;
-    from.special = lineSpecialId("door");
+    from.special = *specialNamed("door");
     from.tag = 3;
     from.flags = wallflag::kBlockMonsters;
     w = solid;
     edit::pasteWall(w, from, false);
-    CHECK(w.special == 0 && w.tag == 0 && w.flags == 0);
+    CHECK(!w.special && w.tag == 0 && w.flags == 0);
     edit::pasteWall(w, from, true);
     CHECK(w.special == from.special && w.tag == 3 && w.flags == wallflag::kBlockMonsters);
     CHECK(w.frontSide.middle == step);
@@ -941,5 +972,6 @@ static const reluva::test::Suite
                {"project file", [](const std::filesystem::path &tmp) { testProjectFile(tmp); }},
                {"align across", [](const std::filesystem::path &tmp) { testAlignAcross(tmp); }},
                {"replace texture", [](const std::filesystem::path &tmp) { testReplaceTexture(tmp); }},
+               {"paste killed", [](const std::filesystem::path &tmp) { testPasteKilled(tmp); }},
                {"paste the look", [](const std::filesystem::path &tmp) { testPasteLook(tmp); }},
            });

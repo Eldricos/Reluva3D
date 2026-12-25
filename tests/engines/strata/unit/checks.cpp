@@ -55,7 +55,7 @@ struct Kit {
         std::string error;
         edit::drawRectangle(level, {0, 0}, {256, 256}, style(), error);
         level.things.push_back({"player1", {128, 128}, 0, thingflag::kAllSkills, 0});
-        level.walls[0].special = lineSpecialId("exit");
+        level.walls[0].special = *specialNamed("exit");
         level.rebuild();
         return level;
     }
@@ -263,7 +263,7 @@ void testHeights(const std::filesystem::path &) {
     const int pad = edit::drawRectangle(teleport, {16, 16}, {48, 48}, k.style(), error);
     CHECK(pad != kNone);
     for (int wi : teleport.sectors[size_t(pad)].walls) {
-        teleport.walls[size_t(wi)].special = lineSpecialId("teleport");
+        teleport.walls[size_t(wi)].special = *specialNamed("teleport");
         teleport.walls[size_t(wi)].tag = 1;
     }
     teleport.things.push_back({"teleport_dest", {216, 128}, 0, thingflag::kAllSkills, 1});
@@ -309,7 +309,7 @@ void testNames(const std::filesystem::path &tmp) {
     CHECK(k.check(sky).empty());
 
     Level secret = k.room();
-    secret.walls[1].special = lineSpecialId("exit_secret");
+    secret.walls[1].special = *specialNamed("exit_secret");
     CHECK(count(k.check(secret), "Wall 1 is a secret exit, but the map has no secret next map", S::kWarning) == 1);
     secret.info.secretNext = "map02";
     CHECK(k.check(secret, &facts).empty());
@@ -457,7 +457,7 @@ Level gridMap(const Kit &k, int n, float size) {
     for (int x = 0; x <= n; ++x)
         for (int y = 0; y < n; ++y)
             wall(vertex(x, y), vertex(x, y + 1), at(x - 1, y), at(x, y));
-    level.walls[0].special = lineSpecialId("exit");
+    level.walls[0].special = *specialNamed("exit");
     level.things.push_back({"player1", {size / 2, size / 2}, 0, thingflag::kAllSkills, 0});
     level.rebuild();
     return level;

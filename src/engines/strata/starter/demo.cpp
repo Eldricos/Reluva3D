@@ -148,7 +148,7 @@ public:
         for (int wi : openings(p)) {
             if (_level.walls[size_t(wi)].front == p)
                 edit::flipWall(_level, wi);
-            _level.walls[size_t(wi)].special = lineSpecialId(special);
+            _level.walls[size_t(wi)].special = specialNamed(special).value_or(Special());
             _level.walls[size_t(wi)].tag = tag;
         }
         return p;
@@ -172,7 +172,7 @@ public:
         if (back != kNone) {
             Wall &w = _level.walls[size_t(back)];
             w.frontSide.middle = tex("SWITCH_OFF");
-            w.special = lineSpecialId(special);
+            w.special = specialNamed(special).value_or(Special());
             w.tag = tag;
         }
         return a;
@@ -370,7 +370,7 @@ Level map02(TextureSet &textures) {
 
 // Command Spire: an arena under the open sky with the brute in it, a
 // trench of fire beyond, and a bridge raised by the switch in the
-// arena's west wall; the end of the episode.
+// arena's west wall, or by the brute's death; the end of the episode.
 Level map03(TextureSet &textures) {
     Level level;
     level.info.title = "Command Spire";
@@ -378,7 +378,8 @@ Level map03(TextureSet &textures) {
     level.info.sky = "SKY3";
     level.info.par = 150;
     level.info.messages = {"COMMAND SPIRE||What broke the outpost waits in the arena.||Raise the bridge over the "
-                           "trench with the switch in the arena's west wall, and get out."};
+                           "trench with the switch in the arena's west wall, or by bringing down what waits, "
+                           "and get out."};
     Builder b(level, textures);
 
     b.room(0, 0, 256, 256, b.style(0, 128, "MARBLE", "CEIL_LIGHT", "MARBLE", 192));
@@ -387,7 +388,7 @@ Level map03(TextureSet &textures) {
     level.sectors[size_t(vault)].flags |= sectorflag::kSecret;
     b.room(96, 256, 160, 512, b.style(0, 128, "MARBLE", "CEIL_LIGHT", "MARBLE", 176));
     b.door(96, 512, 160, 528);
-    b.room(-256, 528, 512, 1056, b.style(0, 384, "DIRT", kSkyTexture, "SANDSTONE", 208));
+    const int arena = b.room(-256, 528, 512, 1056, b.style(0, 384, "DIRT", kSkyTexture, "SANDSTONE", 208));
     b.pillar(-128, 656, -64, 720, "STONE");
     b.pillar(320, 656, 384, 720, "STONE");
     b.pillar(-128, 912, -64, 976, "STONE");
@@ -405,8 +406,12 @@ Level map03(TextureSet &textures) {
     const int tag = b.newTag();
     level.sectors[size_t(bridge)].tag = tag;
     for (Wall &w : level.walls)
-        if (w.special == lineSpecialId("floor_raise_switch"))
+        if (w.special == specialNamed("floor_raise_switch"))
             w.tag = tag;
+    // For a player who'd sooner fight than look for the switch; the brute has the bridge's tag too.
+    Wall &edge = level.walls[size_t(b.wallsBetween(arena, bridge).at(0))];
+    edge.special = {Trigger::kKilled, Action::kFloorRaise};
+    edge.tag = tag;
     b.room(-256, 1120, 512, 1376, b.style(0, 384, "STONE", kSkyTexture, "SANDSTONE", 208));
     b.pad(96, 1296, 160, 1360, b.style(0, 384, "TELEPORT", kSkyTexture, "SANDSTONE", 255), "exit_walk", 0);
 
@@ -418,7 +423,7 @@ Level map03(TextureSet &textures) {
     b.thing("plasma_gun", 128, 400);
     b.thing("armor_heavy", -88, 128);
     b.thing("adrenaline", -120, 190);
-    b.thing("brute", 128, 900, 270);
+    b.thing("brute", 128, 900, 270, kAll, tag);
     b.thing("grunt", -180, 600, 45);
     b.thing("grunt", 440, 600, 135);
     b.thing("enforcer", -180, 1000, 315, kNotEasy);

@@ -4,6 +4,7 @@
 #pragma once
 
 #include "engines/strata/world/geometry.h"
+#include "engines/strata/world/specials.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -89,8 +90,8 @@ struct Wall {
     Side frontSide;
     Side backSide;
     uint32_t flags = 0; // wallflag bits
-    int special = 0;    // a LineSpecial's id (specials.h), 0 for none
-    int tag = 0;        // the sectors (or, for some specials, things) it acts on
+    Special special;
+    int tag = 0; // the sectors (or, for some specials, things) it acts on; the monsters that set off a killed one
 
     /** Whether it's an opening between two sectors rather than a solid wall. */
     bool twoSided() const { return back != kNone; }
@@ -126,7 +127,7 @@ struct Thing {
     Vec2 pos;
     float angle = 0;                        // degrees, 0 east, counter-clockwise
     uint32_t flags = thingflag::kAllSkills; // thingflag bits
-    int tag = 0;                            // a teleport destination's, or a terminal's message
+    int tag = 0; // a teleport destination's, a terminal's message, or a monster's for walls set off when killed
 };
 
 /** The facts about a map beside its shapes. */

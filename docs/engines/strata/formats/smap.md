@@ -69,7 +69,11 @@ A ceiling texture of `SKY` shows the map's sky.
 |---|---|
 | `back=` | The sector on its other side; without one, the wall is solid |
 | `flags=` | Any of `impassable`, `blockmonsters`, `blocksound`, `upperunpegged`, `lowerunpegged`, `secret` (shown as a solid wall on the automap), `hidden` (not on the automap), joined with `,` |
-| `special=` | What it does ([gameplay.md](../systems/gameplay.md#specials)); `none` for nothing |
+| `special=` | What it does: an action, or one of the names from before `trigger=` ([Specials](#specials)); `none` for nothing |
+| `trigger=` | What sets its special off ([Specials](#specials)) |
+| `key=` | The keycard its special asks for: `red`, `blue`, `yellow` or `none` |
+| `speed=` | How fast its special moves what it moves, in units a second (a scroll's texture, in texels a second), from 1 to 4096 |
+| `wait=` | How long its special's door stays open, or lift down, in seconds, from 0.01 to 3600 |
 | `tag=` | The sectors its special works on, by their tag |
 | `fu=`, `fm=`, `fl=` | The front side's upper, middle and lower textures |
 | `bu=`, `bm=`, `bl=` | The back side's |
@@ -101,6 +105,68 @@ second's offset across is the first's plus the first's length, give or
 take the texture's width; the editor's *Align across* sets them so
 ([editor.md](../systems/editor.md#lining-textures-up)).
 
+### Specials
+
+A wall's special is an action (`special=`), what sets it off
+(`trigger=`) and the keycard it asks for (`key=`), in any combination:
+`special=lift trigger=shoot_repeat key=blue` is a lift that comes down
+each time the wall is shot, if the player has the blue keycard. What
+each action does is in [gameplay.md](../systems/gameplay.md#specials).
+Without `trigger=` a special has its action's own; without `key=` it asks
+for none. The keys may come in any order on the line.
+
+| `special=` | Its own trigger |
+|---|---|
+| `door`, `lift`, `lights_on`, `lights_off`, `message` | `use_repeat` |
+| `door_open`, `floor_raise`, `floor_lower`, `exit`, `exit_secret` | `use_once` |
+| `door_close`, `crusher` | `walk_once` |
+| `teleport` | `walk_repeat` |
+| `scroll` | `none` |
+
+| `trigger=` | What sets it off |
+|---|---|
+| `walk_once`, `walk_repeat` | The player crossing the wall |
+| `use_once`, `use_repeat` | The player using it |
+| `shoot_once`, `shoot_repeat` | A shot of the player's hitting it or passing through it |
+| `killed` | The last living monster with the wall's tag dying, once; its `key=` does nothing |
+| `none` | Nothing: a scroll's, which scrolls from the start |
+
+A `_once` trigger is used up the first time its special does something;
+a `_repeat` one stays. Without `speed=` or `wait=`, a special moves and
+waits as its action does
+([gameplay.md](../systems/gameplay.md#specials)); `speed=0`, `wait=0`
+and values past their range are refused, as the least ones are the
+least a map writes with three decimals. A `trigger=`, `key=`, `speed=`
+or `wait=` on a wall with no special is refused, as is a name the engine
+doesn't have.
+
+Maps written before `trigger=` named a whole special at once. Those
+names are read as they always were, and written the new way:
+
+| Old name | Read as |
+|---|---|
+| `door`, `door_red`, `door_blue`, `door_yellow` | `door`, with `key=` the colour |
+| `door_open_switch`, `door_open_red_switch`, `door_open_blue_switch`, `door_open_yellow_switch` | `door_open`, with `key=` the colour |
+| `door_open_walk`, `door_open_shoot` | `door_open`, with `walk_once` or `shoot_once` |
+| `door_close_walk` | `door_close` |
+| `lift`, `lift_walk` | `lift`, with `use_repeat` or `walk_repeat` |
+| `floor_raise_switch`, `floor_raise_walk` | `floor_raise`, with `use_once` or `walk_once` |
+| `floor_lower_switch`, `floor_lower_walk` | `floor_lower`, with `use_once` or `walk_once` |
+| `crusher_walk` | `crusher` |
+| `lights_on_switch`, `lights_off_switch` | `lights_on`, `lights_off` |
+| `lights_off_walk` | `lights_off`, with `walk_once` |
+| `teleport` | `teleport` |
+| `exit`, `exit_walk` | `exit`, with `use_once` or `walk_once` |
+| `exit_secret` | `exit_secret` |
+| `message`, `message_walk` | `message`, with `use_repeat` or `walk_once` |
+| `scroll` | `scroll` |
+
+A map is written with `special=` the action, `trigger=` only where it
+isn't the action's own, and `key=`, `speed=` and `wait=` only where
+there's one, so a plain door is still `special=door`. A Strata from before `trigger=` knows
+only the old names, and skips `trigger=` and `key=` as keys it doesn't
+know: a map written now may be refused there, or play otherwise.
+
 ### Things
 
 `thing <type> <x> <y> angle=<degrees>`, then any of:
@@ -108,7 +174,7 @@ take the texture's width; the editor's *Align across* sets them so
 | Key | What |
 |---|---|
 | `flags=` | Any of `easy`, `medium`, `hard` (the skills it's on: [gameplay.md](../systems/gameplay.md#skills)) and `ambush` (a monster that waits to see the player, whatever it hears); without it, every skill |
-| `tag=` | For a terminal, its message; for a teleport destination, the teleporters that go to it |
+| `tag=` | For a terminal, its message; for a teleport destination, the teleporters that go to it; for a monster, the walls with `trigger=killed` its death, with the others so tagged, sets off |
 
 The types are the engine's ([things.md](things.md)); angles are 0 east,
 90 north.

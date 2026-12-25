@@ -291,8 +291,8 @@ void checkHeights(const Level &level, const ThingCatalog &things, std::vector<Pr
     std::set<int> tags;
     for (size_t i = 0; i < level.walls.size(); ++i) {
         const Wall &w = level.walls[i];
-        const LineSpecial *sp = lineSpecial(w.special);
-        if (!sp || !moves(sp->action))
+        const Special &sp = w.special;
+        if (!sp || !moves(sp.action))
             continue;
         if (w.tag == 0)
             moving[i] = true;
@@ -369,7 +369,7 @@ void checkHeights(const Level &level, const ThingCatalog &things, std::vector<Pr
         const int s = queue[n];
         for (int wi : level.sectors[size_t(s)].walls) {
             const Wall &w = level.walls[size_t(wi)];
-            if (const LineSpecial *sp = lineSpecial(w.special); sp && sp->action == Action::kTeleport)
+            if (const Special &sp = w.special; sp && sp.action == Action::kTeleport)
                 for (int d : destinations[w.tag])
                     reach(d);
             if (walkable(size_t(wi), s, w.other(s)))
@@ -468,8 +468,8 @@ void checkNames(const Level &level, const TextureSet &textures, const ProjectFac
 
     bool secretExit = false;
     for (size_t i = 0; i < level.walls.size(); ++i) {
-        const LineSpecial *sp = lineSpecial(level.walls[i].special);
-        if (!sp || sp->action != Action::kSecretExit)
+        const Special &sp = level.walls[i].special;
+        if (!sp || sp.action != Action::kSecretExit)
             continue;
         secretExit = true;
         if (info.secretNext.empty())
@@ -498,6 +498,65 @@ void checkNames(const Level &level, const TextureSet &textures, const ProjectFac
             add(S::kError, W::kMap, kNone, {},
                 "The map's music, " + info.music +
                     ", is neither one of Strata's own nor a file in music/, so the map is silent.");
+    }
+}
+
+// Specials whose trigger, action and key can't all work together.
+void checkCombinations(const Level &level, std::vector<Problem> &out) {
+    for (size_t i = 0; i < level.walls.size(); ++i) {
+        const Wall &w = level.walls[i];
+        const Special &sp = w.special;
+        if (!sp)
+            continue;
+        const std::string name = "Wall " + std::to_string(i) + " (" + specialLabel(sp) + ")";
+        auto warn = [&](const std::string &text) {
+            out.push_back({Problem::Severity::kWarning, Problem::Where::kWall, int(i), middle(level, w), name + text});
+        };
+        const bool walk = sp.trigger == Trigger::kWalkOnce || sp.trigger == Trigger::kWalkRepeat;
+        if (sp.action == Action::kScroll) {
+            if (sp.trigger != Trigger::kNone || sp.key != KeyColor::kNone)
+                warn(" scrolls from the start: its trigger and key do nothing.");
+        } else if (sp.trigger == Trigger::kNone) {
+            warn(" has no trigger, so nothing sets it off.");
+        } else if (walk && (!w.twoSided() || (w.flags & wallflag::kImpassable))) {
+            warn(" is set off by walking over it, but nothing can cross it.");
+        }
+        if (sp.speed > 0 && !takesSpeed(sp.action))
+            warn(" has a speed, but its action moves nothing.");
+        if (sp.wait > 0 && !takesWait(sp.action))
+            warn(" has a wait, but only a door or a lift waits.");
+    }
+}
+
+// The walls set off when their tagged monsters die, at each skill only if a monster with the tag is on it.
+void checkKilled(const Level &level, const ThingCatalog &things, std::vector<Problem> &out) {
+    std::map<int, uint32_t> skills; // by tag: the thingflag skill bits its monsters are on
+    for (const Thing &t : level.things)
+        if (const int def = things.find(t.type); def != kNone && things[def].kind == ThingKind::kMonster && t.tag != 0)
+            skills[t.tag] |= t.flags & thingflag::kAllSkills;
+    for (size_t i = 0; i < level.walls.size(); ++i) {
+        const Wall &w = level.walls[i];
+        if (w.special.trigger != Trigger::kKilled || !w.special)
+            continue;
+        const std::string name = "Wall " + std::to_string(i) + " (" + specialLabel(w.special) + ")";
+        auto add = [&](Problem::Severity sev, const std::string &text) {
+            out.push_back({sev, Problem::Where::kWall, int(i), middle(level, w), name + text});
+        };
+        const uint32_t on = skills[w.tag];
+        if (w.tag == 0)
+            add(Problem::Severity::kError, " is set off when its tagged monsters die, but has tag 0, so it never is.");
+        else if (on == 0)
+            add(Problem::Severity::kError,
+                " is set off when the monsters with tag " + std::to_string(w.tag) + " die, but none has it.");
+        else
+            for (const auto &[bit, skill] :
+                 {std::pair{thingflag::kEasy, "the easy skills"}, std::pair{thingflag::kMedium, "Standard issue"},
+                  std::pair{thingflag::kHard, "the hard skills"}})
+                if (!(on & bit))
+                    add(Problem::Severity::kWarning, std::string(" never goes off on ") + skill +
+                                                         ", where no monster has tag " + std::to_string(w.tag) + ".");
+        if (w.special.key != KeyColor::kNone)
+            add(Problem::Severity::kWarning, " has a key, but monsters dying set it off whoever holds what.");
     }
 }
 
@@ -624,14 +683,9 @@ std::vector<Problem> checkMap(const Level &level, const TextureSet &textures, co
             steps(w.frontSide, f, b, "front");
             steps(w.backSide, b, f, "back");
         }
-        if (w.special == 0)
+        if (!w.special)
             continue;
-        const LineSpecial *sp = lineSpecial(w.special);
-        if (!sp) {
-            add(S::kError, W::kWall, int(i), at,
-                name + " has special " + std::to_string(w.special) + ", which Strata doesn't have.");
-            continue;
-        }
+        const Special *sp = &w.special;
         if (sp->action == Action::kExit || sp->action == Action::kSecretExit)
             exit = true;
         if (sp->key != KeyColor::kNone)
@@ -643,10 +697,12 @@ std::vector<Problem> checkMap(const Level &level, const TextureSet &textures, co
         } else if (actsOnSectors(sp->action)) {
             if (w.tag == 0 && !w.twoSided())
                 add(S::kError, W::kWall, int(i), at,
-                    name + " (" + sp->label + ") has tag 0, so it acts on the sector across it, but it has none.");
+                    name + " (" + specialLabel(*sp) +
+                        ") has tag 0, so it acts on the sector across it, but it has none.");
             else if (w.tag != 0 && !sectorTags.contains(w.tag))
                 add(S::kError, W::kWall, int(i), at,
-                    name + " (" + sp->label + ") acts on tag " + std::to_string(w.tag) + ", which no sector has.");
+                    name + " (" + specialLabel(*sp) + ") acts on tag " + std::to_string(w.tag) +
+                        ", which no sector has.");
         } else if ((sp->action == Action::kMessage) && (w.tag < 1 || size_t(w.tag) > level.info.messages.size())) {
             add(S::kWarning, W::kWall, int(i), at,
                 name + " shows message " + std::to_string(w.tag) + ", which the map doesn't have.");
@@ -665,6 +721,8 @@ std::vector<Problem> checkMap(const Level &level, const TextureSet &textures, co
     checkGeometry(level, out);
     checkHeights(level, things, out);
     checkNames(level, textures, project, out);
+    checkCombinations(level, out);
+    checkKilled(level, things, out);
 
     // Errors first, each kind in the order found.
     std::stable_sort(out.begin(), out.end(), [](const Problem &a, const Problem &b) {

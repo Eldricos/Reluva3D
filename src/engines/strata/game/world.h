@@ -23,6 +23,15 @@ namespace reluva::strata {
 /** Game ticks a second: everything in play moves by these. */
 constexpr int kTicRate = 60;
 
+/**
+ * How fast a special's mover goes, in map units a tick (a scroll, in
+ * texels): its own speed, else its action's; 0 for an action that moves
+ * nothing.
+ */
+float specialSpeed(const Special &s);
+/** How long a special's door stays open or lift down, in ticks: its own wait, else its action's; 0 for others. */
+int specialWait(const Special &s);
+
 /** The skills, from easiest. */
 enum Skill { kTrainee, kEasy, kStandard, kHardened, kRelentless, kSkills };
 
@@ -109,6 +118,7 @@ struct Mover {
     float speed = 1;   // map units a tick
     int direction = 1; // 1 up, -1 down, 0 waiting
     int wait = 0;      // ticks left waiting
+    int hold = 0;      // ticks a door waits open or a lift down, each time
     bool done = false;
 };
 
@@ -304,6 +314,11 @@ private:
     void hitscan(int shooter, float angle, float slope, float range, int damage);
     void damage(int target, int inflictor, int source, int amount);
     void kill(int target, int source);
+    // Notes a monster's death that leaves none living with its tag, for fireDeaths().
+    void noteDeath(int actor);
+    // Sets off the walls whose tagged monsters are all dead, once the tick's moves are done: a death within
+    // them, under a crusher, mustn't start a mover midway.
+    void fireDeaths();
     void splash(int center, int source, int radius, int amount);
     int fireProjectile(int shooter, const std::string &projectile, float angle, float slope);
     void explodeProjectile(int actor);
@@ -319,9 +334,9 @@ private:
     int doorBeyond(int side, int across) const;
     // After sync() has loaded: whether every number used as an index names something there is.
     bool loadedInRange() const;
-    bool startDoor(int sector, Action action, bool manual);
+    bool startDoor(int sector, const Special &sp, bool manual);
     bool startMover(const Mover &m);
-    bool startLift(int sector);
+    bool startLift(int sector, const Special &sp);
     bool teleport(int actor, int tag);
     bool touchesSector(const Actor &a, int sector) const;
     void switchTexture(int wall, int sideSector, bool repeat);
@@ -365,6 +380,7 @@ private:
     };
     std::vector<SwitchBack> _switchBacks;
     std::vector<SoundEvent> _sounds;
+    std::vector<int> _deaths;          // tags noteDeath() found the last of, empty but within a tick: not saved
     std::vector<int> _near;            // scratch for wallsNear
     mutable std::vector<int> _scratch; // the same, for the const traces
     int _teleports = 0;                // counted, so a move that set off a teleport stops there

@@ -269,6 +269,11 @@ private:
         std::string bad;
         if (!pairs(w, 3, kv, bad))
             return fail("not key=value: " + bad);
+        // Put on after special=, wherever they're written: it gives a trigger and key of its own, which these change.
+        std::optional<Trigger> trigger;
+        std::optional<KeyColor> key;
+        float speed = 0;
+        float wait = 0;
         for (const auto &[k, v] : kv) {
             bool ok = true;
             Side &side = k[0] == 'b' && k.size() == 2 ? wall.backSide : wall.frontSide;
@@ -279,9 +284,18 @@ private:
             else if (k == "flags")
                 ok = parseFlags(v, kWallFlags, wall.flags);
             else if (k == "special") {
-                wall.special = lineSpecialId(v);
-                ok = wall.special != 0 || v == "none";
-            } else if (k == "tag")
+                const std::optional<Special> named = specialNamed(v);
+                ok = named.has_value();
+                wall.special = named.value_or(Special());
+            } else if (k == "trigger")
+                ok = (trigger = triggerFromName(v)).has_value();
+            else if (k == "key")
+                ok = (key = keyFromName(v)).has_value();
+            else if (k == "speed")
+                ok = toFloat(v, speed) && speed != 0 && validSpeed(speed);
+            else if (k == "wait")
+                ok = toFloat(v, wait) && wait != 0 && validWait(wait);
+            else if (k == "tag")
                 ok = toInt(v, wall.tag);
             else if (k.size() == 2 && (k[0] == 'f' || k[0] == 'b')) {
                 switch (k[1]) {
@@ -307,6 +321,12 @@ private:
             if (!ok)
                 return fail("wall's " + k + " can't be " + v);
         }
+        if ((trigger || key || speed > 0 || wait > 0) && !wall.special)
+            return fail("wall has a trigger, key, speed or wait but no special");
+        wall.special.trigger = trigger.value_or(wall.special.trigger);
+        wall.special.key = key.value_or(wall.special.key);
+        wall.special.speed = speed;
+        wall.special.wait = wait;
         _out.walls.push_back(wall);
         return Error::success();
     }
@@ -442,8 +462,17 @@ std::string writeMap(const Level &level, const TextureSet &textures) {
             out += " back=" + std::to_string(w.back);
         if (w.flags & wallflag::kSaved)
             out += " flags=" + flagList(w.flags & wallflag::kSaved, kWallFlags);
-        if (const LineSpecial *s = lineSpecial(w.special))
-            out += std::string(" special=") + s->name;
+        if (const Special &sp = w.special) {
+            out += std::string(" special=") + actionName(sp.action);
+            if (sp.trigger != defaultTrigger(sp.action))
+                out += std::string(" trigger=") + triggerName(sp.trigger);
+            if (sp.key != KeyColor::kNone)
+                out += std::string(" key=") + keyName(sp.key);
+            if (sp.speed > 0)
+                out += " speed=" + number(sp.speed);
+            if (sp.wait > 0)
+                out += " wait=" + number(sp.wait);
+        }
         if (w.tag)
             out += " tag=" + std::to_string(w.tag);
         writeSide(out, 'f', w.frontSide, textures, w.back == kNone);

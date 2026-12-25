@@ -91,10 +91,11 @@ cover a wall or a whole sector, is refused, saying why.
   face, seen from the room it opens onto) aren't kept: a door pasted on
   its own keeps its special, but needs **Door** again for its face.
 - **Tags:** a tag a copied sector has gets a number no tag in the map
-  has, and the copied walls naming it follow, so a copied lift or door
-  with its switch works by itself, not with the one it was copied from;
-  so does a copied teleport destination's tag, with the teleporters
-  naming it. A tag naming a sector that wasn't copied is kept: a copied
+  has, and the copied walls and monsters naming it follow, so a copied
+  lift or door with its switch works by itself, not with the one it was
+  copied from, and a copied bridge rises when the copied guards die
+  ([gameplay.md](gameplay.md#when-tagged-monsters-die)); so does a copied teleport destination's
+  tag, with the teleporters naming it. A tag naming a sector that wasn't copied is kept: a copied
   switch works what it worked.
 - **Messages:** a copied terminal or message wall shows the same text:
   the map's message with that text, or a message added at the end. One
@@ -128,6 +129,15 @@ all, which a typed filter narrows. With nothing selected, the panel shows
 the map's counts, the tools for
 [replacing and finding textures](#replacing-and-finding-textures), and
 the settings new sectors and things are made with.
+
+A wall's special is chosen as **Ready-made**, from a list of the usual
+ones (a door, a key door, a lift, an exit switch...), or a part at a
+time: what it **Does**, what it's **Set off by** and the **Key** it
+wants, each clicked, or turned with the wheel, through its choices
+([gameplay.md](gameplay.md#specials)), and its **Speed** and **Wait**,
+typed or turned, where its action has them: typed as 0, the action's
+own. A new action keeps what of these it can use, gives a special that
+had no trigger the action's own, and a scroll none.
 
 PageUp and PageDown move the selected floors by 8 (Shift: by 1; Alt: the
 ceilings); `=` and `-` change their light; `,` and `.` turn things.
@@ -254,15 +264,17 @@ one selects what's at fault and goes to it.
 | A sector with no walls, or whose floor is above its ceiling | A terminal's message missing |
 | A sector not closed (a vertex with an odd number of its walls) | A missing lower or upper texture on a step; a sector with no floor or ceiling texture |
 | A wall of no length, or with no front | A solid wall with no texture; a key door with no keycard on the map |
-| An unknown special; a teleporter with no destination; a special's tag no sector has | No exit |
+| A teleporter with no destination; a special's tag no sector has | No exit |
 | Walls that cross, or lie along each other | Two vertices in the same place but not joined; a vertex on a wall that isn't split there |
 | A wall whose front sector isn't on its left, or back sector on its right; a solid wall with a sector behind it, which lies on that sector rather than being cut out of it | An opening too low for the player (56) to get through; a step up higher than the player can climb (24), where nothing else leads up |
 | A texture neither Strata's own nor a picture in `textures/`, said once with how many places have it; a sky that's no texture | A secret exit on a map with no secret next map, which goes where the exit does; a secret next map with no secret exit to it |
 | A next or secret next map that isn't in `maps/`, so the exit ends the episode; music neither Strata's own nor a file in `music/` | |
 | The project's: an episode starting at a map that isn't in `maps/`; a frame a thing or a weapon shows that's neither Strata's own nor a picture in `sprites/` | |
+| A wall set off when its tagged monsters die with tag 0, or a tag no monster has | A special with no trigger; a walk trigger on a wall nothing can cross; a scroll with a trigger or key; a speed or wait its action doesn't use |
+| | A wall set off when its tagged monsters die on a skill none of them is on, or with a key |
 
-A name that names nothing is an error, as a thing or special Strata
-doesn't know is: it's never meant, and play makes do without it (a
+A name that names nothing is an error, as a thing Strata doesn't
+know is: it's never meant, and play makes do without it (a
 warning pattern, the first sky, silence, the episode's end). Maps and
 music files are found in any case, as play finds them. A music file
 that's there but can't be played isn't found by the checks. Today every

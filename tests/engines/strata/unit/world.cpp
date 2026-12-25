@@ -242,13 +242,21 @@ void testExit(const std::filesystem::path &) {
     CHECK(p.world->exit() == Exit::kNormal);
 }
 
-// The switch in the arena's wall raises the bridge over the trench.
+// The switch in the arena's wall raises the bridge over the trench, and so does the brute's death.
 void testBridge(const std::filesystem::path &) {
     Play p("map03");
     p.at(-236, 800, kWest);
     CHECK(p.sector(128, 1088).floorZ == -64);
     p.use(120);
     CHECK(p.sector(128, 1088).floorZ == 0);
+
+    Play q("map03");
+    q.world->god = true;
+    q.run(60);
+    CHECK(q.sector(128, 1088).floorZ == -64);
+    q.world->killAll();
+    q.run(120);
+    CHECK(q.sector(128, 1088).floorZ == 0);
 }
 
 // Walking onto the reactor's pad goes to the hub.

@@ -124,7 +124,7 @@ void removeMessage(Level &level, size_t index, const ThingCatalog &things) {
             renumber(t.tag);
     }
     for (Wall &w : level.walls)
-        if (const LineSpecial *sp = lineSpecial(w.special); sp && sp->action == Action::kMessage)
+        if (w.special.action == Action::kMessage)
             renumber(w.tag);
 }
 
@@ -411,7 +411,7 @@ int mergePair(Level &level, int keep, int other, Joined &joined) {
         joined.removed += 2;
         return 2;
     }
-    if (k.special == 0) {
+    if (!k.special) {
         k.special = o.special;
         k.tag = o.tag;
     }
@@ -593,16 +593,16 @@ namespace {
 enum class TagOf { kSectors, kDestination, kMessage };
 
 TagOf wallTag(const Wall &w) {
-    const LineSpecial *sp = lineSpecial(w.special);
-    if (sp && sp->action == Action::kTeleport)
+    const Special &sp = w.special;
+    if (sp && sp.action == Action::kTeleport)
         return TagOf::kDestination;
-    if (sp && sp->action == Action::kMessage)
+    if (sp && sp.action == Action::kMessage)
         return TagOf::kMessage;
     return TagOf::kSectors;
 }
 
-// A thing's tag names its message for a terminal, else its teleporters for a destination; kSectors for the rest,
-// whose tags name nothing.
+// A thing's tag names its message for a terminal, else its teleporters for a destination; kSectors for the rest:
+// a monster's names the walls its death sets off, which act on the sectors with that tag.
 TagOf thingTag(const Thing &t, const ThingCatalog &things) {
     const int def = things.find(t.type);
     if (def != kNone && things[def].kind == ThingKind::kTerminal)
@@ -789,6 +789,8 @@ std::vector<int> pasteSectors(Level &level, const Level &piece, Vec2 offset, con
             t.tag = messageTag(t.tag, messageTo);
         else if (kind == TagOf::kDestination)
             t.tag = retag(t.tag, destinationTags);
+        else
+            t.tag = retag(t.tag, sectorTags);
         work.things.push_back(t);
     }
 
@@ -985,16 +987,29 @@ void flipWall(Level &level, int wall) {
     level.rebuild();
 }
 
+void setAction(Special &special, Action action) {
+    special.action = action;
+    if (action == Action::kNone || action == Action::kScroll) {
+        special.trigger = Trigger::kNone;
+        special.key = KeyColor::kNone;
+    } else if (special.trigger == Trigger::kNone) {
+        special.trigger = defaultTrigger(action);
+    }
+    if (!takesSpeed(action))
+        special.speed = 0;
+    if (!takesWait(action))
+        special.wait = 0;
+}
+
 void makeDoor(Level &level, int sector, const TextureSet &textures, int key) {
     static const char *kTextures[] = {"DOOR", "DOOR_RED", "DOOR_BLUE", "DOOR_YELLOW"};
-    static const char *kSpecials[] = {"door", "door_red", "door_blue", "door_yellow"};
     key = std::clamp(key, 0, 3);
     Sector &s = level.sectors[size_t(sector)];
     s.ceilZ = s.floorZ;
     s.ceilTex = textures.find("CEIL_METAL");
     const int door = textures.find(kTextures[key]);
     const int track = textures.find("DOOR_TRACK");
-    const int special = lineSpecialId(kSpecials[key]);
+    const Special special{Trigger::kUseRepeat, Action::kDoor, KeyColor(key)};
     for (int wi : s.walls) {
         Wall &w = level.walls[size_t(wi)];
         if (w.twoSided() && w.front != w.back) {
@@ -1018,7 +1033,7 @@ void makeLift(Level &level, int sector, const TextureSet &textures) {
     Sector &s = level.sectors[size_t(sector)];
     s.tag = tag;
     const int metal = textures.find("SUPPORT");
-    const int special = lineSpecialId("lift");
+    const Special special{Trigger::kUseRepeat, Action::kLift};
     for (int wi : s.walls) {
         Wall &w = level.walls[size_t(wi)];
         if (!w.twoSided() || w.front == w.back)

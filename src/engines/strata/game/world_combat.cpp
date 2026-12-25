@@ -22,6 +22,10 @@ bool alive(const ThingDef &d, const Actor &a) {
     return (d.flags & defflag::kShootable) && !(a.flags & (actorflag::kCorpse | actorflag::kRemoved)) && a.health > 0;
 }
 
+bool isShot(Trigger t) {
+    return t == Trigger::kShoot || t == Trigger::kShootRepeat;
+}
+
 } // namespace
 
 bool World::lookForPlayer(int actor, bool allAround) {
@@ -276,11 +280,10 @@ World::Trace World::trace(int shooter, Vec2 from, float z, float angle, float sl
         if (plane(sector, t))
             return r;
         const Wall &w = _level.walls[size_t(wi)];
-        if (w.special && r.shootWall == kNone)
-            if (const LineSpecial *sp = lineSpecial(w.special); sp && sp->trigger == Trigger::kShoot) {
-                r.shootWall = wi;
-                r.shootSide = sector;
-            }
+        if (isShot(w.special.trigger) && r.shootWall == kNone) {
+            r.shootWall = wi;
+            r.shootSide = sector;
+        }
         const float zt = z + slope * t;
         const Sector &here = _level.sectors[size_t(sector)];
         bool blocked = !w.twoSided();
@@ -435,6 +438,7 @@ void World::kill(int target, int source) {
         _player.terminal = 0;
         return;
     }
+    noteDeath(target);
     if (!d.drop.empty())
         if (const int drop = _catalog.find(d.drop); drop >= 0) {
             const int k = spawn(drop, t.pos, t.z + 8, 0);
@@ -446,6 +450,17 @@ void World::kill(int target, int source) {
         setState(target, d.death);
     else
         remove(target);
+}
+
+void World::noteDeath(int actor) {
+    const Actor &a = _actors[size_t(actor)];
+    if (a.tag == 0 || _catalog[a.def].kind != ThingKind::kMonster)
+        return;
+    for (const Actor &o : _actors)
+        if (o.tag == a.tag && !(o.flags & (actorflag::kCorpse | actorflag::kRemoved)) &&
+            _catalog[o.def].kind == ThingKind::kMonster)
+            return;
+    _deaths.push_back(a.tag);
 }
 
 void World::splash(int center, int source, int radius, int amount) {
@@ -533,12 +548,11 @@ void World::tickProjectile(int actor) {
                     return;
                 }
             }
-            if (a.owner == 0 && w.special)
-                if (const LineSpecial *sp = lineSpecial(w.special); sp && sp->trigger == Trigger::kShoot) {
-                    const Vec2 s = _level.start(w);
-                    const int side = cross(_level.end(w) - s, from - s) > 0 ? w.front : w.back;
-                    activate(wi, 0, Trigger::kShoot, side);
-                }
+            if (a.owner == 0 && isShot(w.special.trigger)) {
+                const Vec2 s = _level.start(w);
+                const int side = cross(_level.end(w) - s, from - s) > 0 ? w.front : w.back;
+                activate(wi, 0, Trigger::kShoot, side);
+            }
             explodeProjectile(actor);
             return;
         }
