@@ -173,7 +173,8 @@ public:
     /**
      * Applies a things.ini: [name] sections, each changing a thing's
      * health, speed, radius, height, damage and the like.
-     * @return Lines about what couldn't be used, empty when all was.
+     * @return Lines about what couldn't be used, each naming the file and
+     *     its line, empty when all was.
      */
     std::vector<std::string> applyOverrides(const std::filesystem::path &file);
 

@@ -233,13 +233,19 @@ void testRemoveMessage(const std::filesystem::path &) {
     CHECK(level.walls[0].tag == 2);
 }
 
-// things.ini: what's out of range, the wrong way round or naming nothing is left as it was, with a warning.
+// Whether one of `warnings` starts with `start`.
+bool warned(const std::vector<std::string> &warnings, const std::string &start) {
+    return std::any_of(warnings.begin(), warnings.end(), [&](const std::string &w) { return w.rfind(start, 0) == 0; });
+}
+
+// things.ini: what's out of range, the wrong way round or naming nothing is left as it was, with a warning
+// naming its line.
 void testThingsIni(const std::filesystem::path &tmp) {
     ThingCatalog things;
     const ThingDef grunt = things[things.find("grunt")];
     const ThingDef brute = things[things.find("brute")];
-    write(tmp / "things.ini", "[grunt]\nhealth=40\ndamage_min=1e20\npellets=nan\nspeed=inf\nradius=-3\n"
-                              "drop=no_such_thing\nprojectile=medkit\n"
+    write(tmp / "things.ini", "speed=2\n[grunt]\nhealth=40\ndamage_min=1e20\npellets=nan\nspeed=inf\nradius=-3\n"
+                              "drop=no_such_thing\nprojectile=medkit\njust words\n"
                               "[brute]\ndamage_min=50\ndamage_max=40\nmelee_min=9\nmelee_max=8\n");
     const auto warnings = things.applyOverrides(tmp / "things.ini");
     const ThingDef &g = things[things.find("grunt")];
@@ -253,7 +259,13 @@ void testThingsIni(const std::filesystem::path &tmp) {
     CHECK(g.projectile == grunt.projectile);
     CHECK(b.damageMin == brute.damageMin && b.damageMax == brute.damageMax);
     CHECK(b.meleeMin == brute.meleeMin && b.meleeMax == brute.meleeMax);
-    CHECK(warnings.size() == 8);
+    CHECK(warnings.size() == 10);
+    CHECK(warned(warnings, "things.ini line 1: "));
+    CHECK(warned(warnings, "things.ini line 4: [grunt] damage_min: 1e20 is outside 0 to 10000"));
+    CHECK(warned(warnings, "things.ini line 9: [grunt] projectile: "));
+    CHECK(warned(warnings, "things.ini line 10: "));
+    CHECK(warned(warnings, "things.ini line 13: [brute] damage_min: "));
+    CHECK(warned(warnings, "things.ini line 15: [brute] melee_min: "));
 }
 
 // strata.ini: a lone episode's own title and keys Strata doesn't know survive a save, and a start

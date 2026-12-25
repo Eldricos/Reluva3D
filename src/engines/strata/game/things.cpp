@@ -3,11 +3,13 @@
 
 #include "engines/strata/game/things.h"
 
-#include "common/config.h"
+#include "common/text.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdlib>
+#include <fstream>
 #include <initializer_list>
 #include <utility>
 
@@ -61,6 +63,174 @@ constexpr WeaponDef kWeaponDefs[kWeapons] = {
     {"plasma_gun", kCells, 1, 6, {"PLASMAGUN", "PLASMAGUN_FIRE", "PLASMAGUN"}},
     {"launcher", kRockets, 1, 36, {"LAUNCHER", "LAUNCHER_FIRE", "LAUNCHER"}},
 };
+
+// A things.ini as written: its sections in their order, and the line of each value, for warnings that say where.
+struct IniValue {
+    std::string key;
+    std::string value;
+    int line = 0;
+};
+
+struct IniSection {
+    std::string name;
+    int line = 0;
+    std::vector<IniValue> values;
+};
+
+// What isn't a section or a setting gets a warning, as does a setting before any section; a section named
+// twice is one, its values in the order they come.
+Error readIni(const std::filesystem::path &file, std::vector<IniSection> &out, std::vector<std::string> &warnings) {
+    std::ifstream in(file, std::ios::binary);
+    if (!in)
+        return Error::fail("can't be read");
+    const std::string where = file.filename().string() + " line ";
+    std::string text;
+    int number = 0;
+    IniSection *section = nullptr;
+    while (std::getline(in, text)) {
+        ++number;
+        const std::string line = text::trim(text);
+        if (line.empty() || line[0] == '#' || line[0] == ';')
+            continue;
+        if (line.front() == '[' && line.back() == ']') {
+            const std::string name = text::trim(line.substr(1, line.size() - 2));
+            const auto same = std::find_if(out.begin(), out.end(), [&](const IniSection &s) { return s.name == name; });
+            if (same != out.end()) {
+                section = &*same;
+            } else {
+                out.push_back({name, number, {}});
+                section = &out.back();
+            }
+            continue;
+        }
+        const size_t eq = line.find('=');
+        if (eq == std::string::npos)
+            warnings.push_back(where + std::to_string(number) + ": not a [section] or a key=value");
+        else if (!section)
+            warnings.push_back(where + std::to_string(number) + ": a setting before any [section]");
+        else
+            section->values.push_back({text::trim(line.substr(0, eq)), text::trim(line.substr(eq + 1)), number});
+    }
+    return Error::success();
+}
+
+// One setting of a section, read as a number or a word, with warnings that name the file, line, section and key.
+class Setting {
+public:
+    Setting(const IniValue &v, const std::string &file, const std::string &section, std::vector<std::string> &warnings)
+        : _v(v), _where(file + " line " + std::to_string(v.line) + ": [" + section + "] " + v.key + ": "),
+          _warnings(warnings) {}
+
+    void warn(const std::string &what) const { _warnings.push_back(_where + what); }
+
+    // A finite number from `low` to `high` sets the field; anything else is a warning, the field left as it was.
+    bool toFloat(float &field, float low, float high) const {
+        float number = 0;
+        if (!readNumber(number))
+            return false;
+        if (number < low || number > high) {
+            warn(_v.value + " is outside " + text::format("%g", double(low)) + " to " +
+                 text::format("%g", double(high)));
+            return false;
+        }
+        field = number;
+        return true;
+    }
+    bool toInt(int &field, int low, int high) const {
+        float number = 0;
+        if (!toFloat(number, float(low), float(high)))
+            return false;
+        field = int(number);
+        return true;
+    }
+
+private:
+    bool readNumber(float &number) const {
+        char *end = nullptr;
+        number = std::strtof(_v.value.c_str(), &end);
+        if (end != _v.value.c_str() && *end == '\0' && std::isfinite(number))
+            return true;
+        warn("not something that can be set to \"" + _v.value + "\"");
+        return false;
+    }
+
+    const IniValue &_v;
+    std::string _where;
+    std::vector<std::string> &_warnings;
+};
+
+// A section's settings for a thing that's there: Strata's own, or one made by an earlier section.
+void applyThing(const ThingCatalog &catalog, ThingDef &d, const std::string &fileName, const IniSection &section,
+                std::vector<std::string> &warnings) {
+    const ThingDef before = d;
+    // Where each range's ends were last set, for a warning about the pair.
+    int damageLine = section.line;
+    int meleeLine = section.line;
+    for (const IniValue &v : section.values) {
+        Setting set(v, fileName, section.name, warnings);
+        const std::string &key = v.key;
+        const std::string &value = v.value;
+        if (key == "damage_min" || key == "damage_max")
+            damageLine = v.line;
+        if (key == "melee_min" || key == "melee_max")
+            meleeLine = v.line;
+        if (key == "label") {
+            d.label = value;
+        } else if (key == "message") {
+            d.message = value;
+        } else if (key == "drop") {
+            if (value == "-")
+                d.drop.clear();
+            else if (catalog.find(value) >= 0)
+                d.drop = value;
+            else
+                set.warn("no thing called " + value);
+        } else if (key == "projectile") {
+            const int p = catalog.find(value);
+            if (p >= 0 && catalog[p].kind == ThingKind::kProjectile)
+                d.projectile = value;
+            else
+                set.warn(value + " isn't a projectile");
+        } else if (key == "health") {
+            set.toInt(d.health, 1, 1000000);
+        } else if (key == "speed") {
+            set.toFloat(d.speed, 0, 64);
+        } else if (key == "radius") {
+            set.toFloat(d.radius, 1, 256);
+        } else if (key == "height") {
+            set.toFloat(d.height, 1, 512);
+        } else if (key == "pain_chance") {
+            set.toInt(d.painChance, 0, 256);
+        } else if (key == "pellets") {
+            set.toInt(d.pellets, 0, 64);
+        } else if (key == "damage_min") {
+            set.toInt(d.damageMin, 0, 10000);
+        } else if (key == "damage_max") {
+            set.toInt(d.damageMax, 0, 10000);
+        } else if (key == "melee_min") {
+            set.toInt(d.meleeMin, 0, 10000);
+        } else if (key == "melee_max") {
+            set.toInt(d.meleeMax, 0, 10000);
+        } else if (key == "splash") {
+            set.toInt(d.splash, 0, 1024);
+        } else if (key == "amount") {
+            set.toInt(d.amount, 0, 1000000);
+        } else {
+            set.warn("no such setting");
+        }
+    }
+    // A range the wrong way round would draw nonsense: both ends stay as they were.
+    if (d.damageMin > d.damageMax) {
+        Setting({"damage_min", "", damageLine}, fileName, section.name, warnings).warn("more than damage_max");
+        d.damageMin = before.damageMin;
+        d.damageMax = before.damageMax;
+    }
+    if (d.meleeMin > d.meleeMax) {
+        Setting({"melee_min", "", meleeLine}, fileName, section.name, warnings).warn("more than melee_max");
+        d.meleeMin = before.meleeMin;
+        d.meleeMax = before.meleeMax;
+    }
+}
 
 ThingDef makeDef(std::string name, std::string label, std::string category, ThingKind kind, float radius,
                  float height) {
@@ -452,98 +622,20 @@ int ThingCatalog::find(std::string_view name) const {
 
 std::vector<std::string> ThingCatalog::applyOverrides(const std::filesystem::path &file) {
     std::vector<std::string> warnings;
-    Config ini;
-    if (const Error e = ini.load(file)) {
+    std::vector<IniSection> ini;
+    if (const Error e = readIni(file, ini, warnings)) {
         warnings.push_back(file.filename().string() + ": " + e.message);
         return warnings;
     }
-    for (const std::string &section : ini.targets()) {
-        const int i = find(section);
+    const std::string fileName = file.filename().string();
+    for (const IniSection &section : ini) {
+        const int i = find(section.name);
         if (i < 0) {
-            warnings.push_back(file.filename().string() + ": no thing called [" + section + "]");
+            warnings.push_back(fileName + " line " + std::to_string(section.line) + ": no thing called [" +
+                               section.name + "]");
             continue;
         }
-        ThingDef &d = _defs[size_t(i)];
-        const ThingDef before = d;
-        const std::string where = "[" + section + "] ";
-        for (const auto &[key, value] : ini.values(section)) {
-            char *end = nullptr;
-            const float number = std::strtof(value.c_str(), &end);
-            const bool isNumber = end != value.c_str() && *end == '\0' && std::isfinite(number);
-            // A number in its range, or a warning and the setting left as it was.
-            const auto inRange = [&](float low, float high) {
-                if (number >= low && number <= high)
-                    return true;
-                warnings.push_back(where + key + ": " + value + " is outside " + std::to_string(int(low)) + " to " +
-                                   std::to_string(int(high)));
-                return false;
-            };
-            const auto setInt = [&](int &field, int low, int high) {
-                if (inRange(float(low), float(high)))
-                    field = int(number);
-            };
-            const auto setFloat = [&](float &field, float low, float high) {
-                if (inRange(low, high))
-                    field = number;
-            };
-            if (key == "label") {
-                d.label = value;
-            } else if (key == "message") {
-                d.message = value;
-            } else if (key == "drop") {
-                if (value == "-")
-                    d.drop.clear();
-                else if (find(value) >= 0)
-                    d.drop = value;
-                else
-                    warnings.push_back(where + "drop: no thing called " + value);
-            } else if (key == "projectile") {
-                const int p = find(value);
-                if (p >= 0 && _defs[size_t(p)].kind == ThingKind::kProjectile)
-                    d.projectile = value;
-                else
-                    warnings.push_back(where + "projectile: " + value + " isn't a projectile");
-            } else if (!isNumber) {
-                warnings.push_back(where + key + ": not something that can be set to \"" + value + "\"");
-            } else if (key == "health") {
-                setInt(d.health, 1, 1000000);
-            } else if (key == "speed") {
-                setFloat(d.speed, 0, 64);
-            } else if (key == "radius") {
-                setFloat(d.radius, 1, 256);
-            } else if (key == "height") {
-                setFloat(d.height, 1, 512);
-            } else if (key == "pain_chance") {
-                setInt(d.painChance, 0, 256);
-            } else if (key == "pellets") {
-                setInt(d.pellets, 0, 64);
-            } else if (key == "damage_min") {
-                setInt(d.damageMin, 0, 10000);
-            } else if (key == "damage_max") {
-                setInt(d.damageMax, 0, 10000);
-            } else if (key == "melee_min") {
-                setInt(d.meleeMin, 0, 10000);
-            } else if (key == "melee_max") {
-                setInt(d.meleeMax, 0, 10000);
-            } else if (key == "splash") {
-                setInt(d.splash, 0, 1024);
-            } else if (key == "amount") {
-                setInt(d.amount, 0, 1000000);
-            } else {
-                warnings.push_back(where + key + ": no such setting");
-            }
-        }
-        // A range the wrong way round would draw nonsense: both ends stay as they were.
-        if (d.damageMin > d.damageMax) {
-            warnings.push_back(where + "damage_min is more than damage_max");
-            d.damageMin = before.damageMin;
-            d.damageMax = before.damageMax;
-        }
-        if (d.meleeMin > d.meleeMax) {
-            warnings.push_back(where + "melee_min is more than melee_max");
-            d.meleeMin = before.meleeMin;
-            d.meleeMax = before.meleeMax;
-        }
+        applyThing(*this, _defs[size_t(i)], fileName, section, warnings);
     }
     return warnings;
 }

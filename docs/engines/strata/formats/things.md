@@ -58,12 +58,16 @@ message=Picked up a field kit.
 
 ## Behaviour
 
-A section naming no thing, a key that isn't one, a value that isn't
-a number where one is wanted or is out of its range, and a `drop` or
-`projectile` naming no such thing, is left out with a warning; so are
-both ends of a damage range whose least is more than its most. The
-warnings are counted on the title screen and listed in the editor's map
-info. Saved games keep things by type, so a project that changes its
+The file is read line by line, in its order: `[name]` begins a
+section, `key=value` sets something in it, and lines starting `#` or `;`
+are comments. A section named twice is read as one. A section naming no
+thing, a key that isn't one, a value that isn't a number where one is
+wanted or is out of its range, a `drop` or `projectile` naming no such
+thing, a setting before any section, and a line that is neither, is left
+out with a warning naming the file and the line (`things.ini line 4:
+[grunt] damage_min: 1e20 is outside 0 to 10000`); so are both ends of a
+damage range whose least is more than its most. The warnings are counted
+on the title screen and listed in the editor's map info. Saved games keep things by type, so a project that changes its
 `things.ini` still loads its saves.
 
 ## In Reluva
