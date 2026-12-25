@@ -585,11 +585,23 @@ renderer and compares them with the reference frames there:
   back to SDL's usual renderer: 2D still works, and 3D pages say 3D isn't
   available. Setting `SDL_RENDER_DRIVER` to another renderer (e.g.
   `opengl`) forces that fallback.
-- **Shaders.** They are compiled into
-  `src/backends/graphics/sdl3/shaders/compiled.h`, which is committed. Only after
-  changing `draw.vert` or `draw.frag`, run
-  `src/backends/graphics/sdl3/shaders/build.sh`. It needs `glslang-tools` and
-  `spirv-cross`.
+- **Shaders.** The GLSL shaders are compiled into headers beside them,
+  which are committed: the 3D renderer's (`draw.vert`, `draw.frag` into
+  `src/backends/graphics/sdl3/shaders/compiled.h`) and the Glide and
+  Direct3D compute rasterizers' (`rasterize.comp` into `glide_kernels.h`
+  and `dx_kernels.h`). Building Reluva doesn't need the tools. After
+  changing a shader, run `python3 tools/shaders.py`, which builds every
+  header in its list (or `python3 tools/shaders.py <file>` for one).
+  - **The tools are pinned:** glslang 15.1.0 and spirv-cross 2021.01.15,
+    Ubuntu 24.04's (`sudo apt install glslang-tools spirv-cross`), as
+    another version gives other bytes. Each header names them.
+  - **`--check`** says, without the tools, which headers don't match
+    their sources: each records a SHA-256 of its sources and of its
+    entry in the list. **`--verify`** builds every header again and
+    compares it byte for byte. CI's style job runs both.
+  - **A new shader** gets an entry in the script's `HEADERS`, and its
+    code is made into an `SDL_GPUShader` or compute kernel through
+    `sdl_shader.h`, which picks SPIR-V or Metal for the device.
 
 ## Cursors
 

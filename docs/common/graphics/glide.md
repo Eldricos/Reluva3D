@@ -164,7 +164,7 @@ Settled from the documents (November 2026):
 | Pipeline core | `pipeline.h/.cpp`: `Board`, `State`, `Vertex`, `Pipeline` (buffers, TMU memory, LFB, output), `Renderer` interface | the above, `common/types.h` |
 | Set-up | `raster_setup.h/.cpp`: snapping, culling, the fill rule's spans, the planes, lines' and points' pixels; `antialias.cpp`: the anti-aliased primitives' coverage pixels | the core |
 | Software rasterizer | `software_renderer.cpp`: the reference `Renderer` | the set-up |
-| GPU backend | `gpu_renderer.h/.cpp`, `shaders/rasterize.comp` (built into `shaders/glide_kernels.h` by `shaders/build.sh`): a `Renderer` on `gfx::Compute`, and the comparing renderer | the set-up, `graphics/gpu_compute.h` |
+| GPU backend | `gpu_renderer.h/.cpp`, `shaders/rasterize.comp` (built into `shaders/glide_kernels.h` by `tools/shaders.py`): a `Renderer` on `gfx::Compute`, and the comparing renderer | the set-up, `graphics/gpu_compute.h` |
 | Glide 2 front end | `glide2.h/.cpp`: `Glide2`, each Glide 2.x function on host values, the texture manager | the core |
 | Utility library | `glide_utils.h/.cpp`: `.3df` files, RLE16, endian swaps | the texture tables |
 | Glide 3 front end | `glide3.h/.cpp`: `Glide3`, what Glide 3 changed; the rest through a `Glide2` | the Glide 2 front end |

@@ -32,7 +32,9 @@
 # 18) on every file (fix: python3 tools/format.py --changed, and commit),
 # and clang-tidy 18 (tools/tidy.py: names, nullptr, const...) on the files
 # the push or pull request changes (python3 tools/tidy.py --changed shows
-# the same). The counts are in the run's summary.
+# the same). It also checks that the committed shader headers are built
+# from their sources by the pinned tools (python3 tools/shaders.py --verify).
+# The counts are in the run's summary.
 #
 # The "docs" job checks the documentation against
 # docs/DOCUMENTATION_STANDARD.md: tools/check-docs.py (links, each engine's
@@ -580,7 +582,7 @@ jobs:
       - name: Packages
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build clang-format-18 clang-tidy-18 python3-clang-18
+          sudo apt-get install -y ninja-build clang-format-18 clang-tidy-18 python3-clang-18 glslang-tools spirv-cross
       - name: Formatting
         # bash with pipefail (not the default's plain -e), so | tee keeps
         # the check's exit status.
@@ -630,6 +632,15 @@ jobs:
         if: always()
         shell: bash
         run: python3 tools/check-maths.py --github | tee maths.txt
+      - name: Shader headers
+        # The headers built from the GLSL shaders (tools/shaders.py): first
+        # that each records its sources as they are, then that the pinned
+        # tools, Ubuntu 24.04's, build each again to the same bytes.
+        if: always()
+        shell: bash
+        run: |
+          python3 tools/shaders.py --check | tee shaders.txt
+          python3 tools/shaders.py --verify | tee -a shaders.txt
       - name: Launcher labels
         # Every launcher and viewer file: a label in Title Case
         # (docs/CODING_GUIDE.md); the engines' settings and actions are
@@ -657,6 +668,8 @@ jobs:
             tail -n 1 maths.txt 2> /dev/null || echo "not run"
             echo "### Launcher labels (tools/check-labels.py)"
             tail -n 1 labels.txt 2> /dev/null || echo "not run"
+            echo "### Shader headers (tools/shaders.py)"
+            tail -n 2 shaders.txt 2> /dev/null || echo "not run"
           } >> "$GITHUB_STEP_SUMMARY"
 
   commits:

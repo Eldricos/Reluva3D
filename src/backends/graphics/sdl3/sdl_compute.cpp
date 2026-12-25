@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "backends/graphics/sdl3/sdl_compute.h"
+#include "backends/graphics/sdl3/sdl_shader.h"
 
 #include <SDL3/SDL.h>
 
@@ -58,21 +59,15 @@ public:
     }
 
     Error createKernel(const gfx::ComputeKernelCode &code, gfx::ComputeKernel &out) override {
-        SDL_GPUComputePipelineCreateInfo info{};
-        const SDL_GPUShaderFormat formats = SDL_GetGPUShaderFormats(_device);
-        if (formats & SDL_GPU_SHADERFORMAT_SPIRV) {
-            info.format = SDL_GPU_SHADERFORMAT_SPIRV;
-            info.code = code.spirv;
-            info.code_size = code.spirvSize;
-            info.entrypoint = "main";
-        } else if ((formats & SDL_GPU_SHADERFORMAT_MSL) && code.msl) {
-            info.format = SDL_GPU_SHADERFORMAT_MSL;
-            info.code = reinterpret_cast<const Uint8 *>(code.msl);
-            info.code_size = std::strlen(code.msl);
-            info.entrypoint = "main0";
-        } else {
+        const GpuShaderCode shader =
+            gpuShaderCode(SDL_GetGPUShaderFormats(_device), code.spirv, code.spirvSize, code.msl);
+        if (shader.format == SDL_GPU_SHADERFORMAT_INVALID)
             return Error::fail("The GPU takes no shader format Reluva has");
-        }
+        SDL_GPUComputePipelineCreateInfo info{};
+        info.format = shader.format;
+        info.code = shader.code;
+        info.code_size = shader.size;
+        info.entrypoint = shader.entrypoint;
         info.num_readonly_storage_buffers = code.readOnlyBuffers;
         info.num_readwrite_storage_buffers = code.readWriteBuffers;
         info.num_uniform_buffers = code.uniformBuffers;

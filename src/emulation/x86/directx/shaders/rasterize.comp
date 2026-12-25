@@ -9,7 +9,7 @@
 // takes the tile's triangles in the order they were drawn, so depth and
 // blending see what the earlier ones wrote, as the software one does.
 //
-// Rebuild dx_kernels.h with build.sh after changing this file.
+// Rebuild dx_kernels.h with tools/shaders.py after changing this file.
 
 #version 450
 

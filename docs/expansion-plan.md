@@ -84,7 +84,7 @@ were low, and the figures here are the corrected ones.
 ### Quick wins
 
 Small, independent and visible. Each is one pull request, and none needs
-another. E1, E6, E7, E9, A1, F1, C1, C2, C3, B2 and B3 are done, and E2
+another. E1, E6, E7, E9, A1, A2, F1, C1, C2, C3, B2 and B3 are done, and E2
 to the AMD-K6; what is left of each is under its section.
 
 | Item | What it gives | Effort |
@@ -97,7 +97,7 @@ to the AMD-K6; what is left of each is under its section.
 | [B2](#b-higher-resolution-and-anti-aliasing) Any-size overlay | The HUD drawn at its own size over a larger 3D picture, so Sith and NFS stop enlarging it on the processor | S |
 | [B3](#b-higher-resolution-and-anti-aliasing) More display modes | Widescreen and higher modes offered to hosted games: the cheapest higher resolution of all, for games that already support it, with their own HUD layout | S |
 | [E2](#e-xp-era-games-the-processor-and-windows), [E6](#e-xp-era-games-the-processor-and-windows), [E7](#e-xp-era-games-the-processor-and-windows), [E9](#e-xp-era-games-the-processor-and-windows) Machine identity | CPU profiles, a Windows version profile, VERSION.dll, static TLS | S each |
-| [A2](#a-the-picture-scaling-and-crt-filters) Shader builds | `build.sh` over a list of shaders, with the tools' versions pinned and a CI check that the committed headers match | S |
+| [A2](#a-the-picture-scaling-and-crt-filters) Shader builds | One build over a list of shaders, with the tools' versions pinned and a CI check that the committed headers match | S |
 | [G1](#g-shared-services-and-other-ideas) Launcher rows | Sliders, an Advanced section, rows that say why they're off | S |
 | [F3](#f-xp-era-games-graphics-sound-films-and-installers), [F4](#f-xp-era-games-graphics-sound-films-and-installers), [F5](#f-xp-era-games-graphics-sound-films-and-installers) Sound and skinning | DirectSound 8's missing answers, ACM's MP3, Direct3D's vertex blending | S each |
 | [D8](#d-dos-games) The OPL chip | Nuked OPL3 as a chip with its timers, tested on its own; programs reach it once D3 and D4 are in | S |
@@ -118,7 +118,7 @@ can't do falls back and says so.
 | Item | What | Effort | Needs |
 |---|---|---|---|
 | A1 | "Pixels" (sharp, nearest, smooth) for 3D frames and the overlay too; Fit (letterbox, stretch, fill); window size to 8x in the launcher; the old `smooth` key moved to `pixels` once, at every level, by library maintenance. Done | S | |
-| A2 | Shader builds from a list, the tools' versions pinned and recorded in the headers, a CI check that the headers match their sources; one shared helper for making GPU shaders | S | |
+| A2 | Shader builds from a list, the tools' versions pinned and recorded in the headers, a CI check that the headers match their sources; one shared helper for making GPU shaders. Done: `tools/shaders.py` builds the three headers (the 3D renderer's and the Glide and Direct3D compute rasterizers') with glslang 15.1.0 and spirv-cross 2021.01.15, to the bytes the three `build.sh` scripts gave; CI's style job checks each header's recorded sources and builds it again; `sdl_shader.h` picks SPIR-V or Metal for the renderer and the kernels ([DEVELOPMENT.md](DEVELOPMENT.md#3d-rendering-and-shaders)) | S | |
 | A3 | The presentation stage, in two PRs: (a) the layout, SDL-free and unit-tested (aspect correction: auto, square or 4:3 from a table of the modes a 4:3 tube showed and a new `System::setDisplayAspect`; whole multiples per axis or vertically only; overscan crop; zoom), with mouse and cursor mapping; (b) a presenter in `src/backends/platform/sdl3/` taking over every place a game picture is drawn | L | A1 |
 | A4 | The 3D frame and an overlay of any size composed into one picture | S | A3, B2 |
 | A5 | One table of in-game shortcuts with one on-screen toast, used by every track (filters, pixels, speed, recording); the screenshot key matched with its exact modifiers, which it isn't today | S | A3 |

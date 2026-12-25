@@ -11,7 +11,7 @@
 // buffer is 16-bit as on the board (one 32-bit word a pixel here), so
 // blending reads 5:6:5 and every write is dithered as the software one is.
 //
-// Rebuild glide_kernels.h with build.sh after changing this file.
+// Rebuild glide_kernels.h with tools/shaders.py after changing this file.
 
 #version 450
 

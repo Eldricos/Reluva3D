@@ -21,7 +21,7 @@ Every game built on the Quake III Arena engine, Elite Force first (see
    `System::init3D`. The SDL3 backend implements it with SDL's GPU API
    (`src/backends/graphics/sdl3/sdl_gpu.cpp`) on the same GPU device as SDL's
    renderer, which the launcher keeps using. Shaders: see
-   `src/backends/graphics/sdl3/shaders/build.sh`. Vulkan is tested: Mesa's software driver on Linux, and an
+   `tools/shaders.py` ([DEVELOPMENT.md](../../DEVELOPMENT.md#3d-rendering-and-shaders)). Vulkan is tested: Mesa's software driver on Linux, and an
    NVIDIA RTX 2080 on Windows (Visual Studio 2022 build), where retail maps
    run at the monitor's 144 Hz with about 1.2 ms of CPU time per frame.
    The Metal path

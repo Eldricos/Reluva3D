@@ -13,6 +13,8 @@
 
 # Generated (each names the script that writes it)
 src/backends/graphics/sdl3/shaders/compiled.h
+src/emulation/x86/directx/shaders/dx_kernels.h
+src/graphics/glide/shaders/glide_kernels.h
 src/emulation/x86/runtime/msvcp60_dll.h
 src/video/indeo5_tables.cpp
 src/engines/stgenerations/formats/opcodes.cpp

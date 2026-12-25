@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "backends/graphics/sdl3/sdl_gpu.h"
+#include "backends/graphics/sdl3/sdl_shader.h"
 #include "backends/graphics/sdl3/shaders/compiled.h"
 
 #include <algorithm>
@@ -258,23 +259,17 @@ Error SdlGpuRenderer::init(int width, int height) {
     const SDL_GPUShaderFormat formats = SDL_GetGPUShaderFormats(_device);
     auto makeShader = [&](SDL_GPUShaderStage stage, const uint8_t *spirv, size_t spirvSize, const char *msl,
                           uint32_t samplers) -> SDL_GPUShader * {
+        const GpuShaderCode code = gpuShaderCode(formats, spirv, spirvSize, msl);
+        if (code.format == SDL_GPU_SHADERFORMAT_INVALID)
+            return nullptr;
         SDL_GPUShaderCreateInfo info{};
         info.stage = stage;
         info.num_samplers = samplers;
         info.num_uniform_buffers = 1;
-        if (formats & SDL_GPU_SHADERFORMAT_SPIRV) {
-            info.format = SDL_GPU_SHADERFORMAT_SPIRV;
-            info.code = spirv;
-            info.code_size = spirvSize;
-            info.entrypoint = "main";
-        } else if (formats & SDL_GPU_SHADERFORMAT_MSL) {
-            info.format = SDL_GPU_SHADERFORMAT_MSL;
-            info.code = reinterpret_cast<const uint8_t *>(msl);
-            info.code_size = std::strlen(msl);
-            info.entrypoint = "main0";
-        } else {
-            return nullptr;
-        }
+        info.format = code.format;
+        info.code = code.code;
+        info.code_size = code.size;
+        info.entrypoint = code.entrypoint;
         return SDL_CreateGPUShader(_device, &info);
     };
     _vertexShader = makeShader(SDL_GPU_SHADERSTAGE_VERTEX, shaders::kDrawVertexSpirv, sizeof(shaders::kDrawVertexSpirv),
