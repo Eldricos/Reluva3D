@@ -91,7 +91,8 @@ read for standing, walking, running and flying (`0069:10d2`), doors
 
 - `noid::readProgram` reads them all, and fails if one makes no sense.
 - `noid::drawFloor` draws a floor as it's first seen.
-- `reluva-tool noid pictures` saves every floor so drawn.
+- The data viewer's Floors page marks what's where, and its Animations page
+  plays every animation.
 
 ## Sources and checks
 

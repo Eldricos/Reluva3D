@@ -10,20 +10,11 @@ run.
 
 ### What the game is made of
 
-Read from the player's copy: `NOID.EXE` (106,292 bytes, MD5
-`6559aa513f6fb521bd2c02a944cd7a88`) and 31 data files. Every file name in
-the program is there, and it starts and plays in DOSBox from them, with no
-copy protection. Addresses are `segment:offset` in the load image;
-`DS` is segment `0x1131`. These move to their own pages as each is done.
-
-| Part | What it is | Confidence |
-|---|---|---|
-| `.XYZ`, `.XXZ` (all but `PHONE.XYZ`) | Packed: [packed.md](formats/packed.md) | confirmed |
-| The pictures in them, and `PHONE.XYZ` (not packed) | Borland `getimage` blocks end to end: width-1, height-1, four one-bit planes a row, a spare word. 674 pictures in 28 files, each file read to its last byte | confirmed |
-| `MAN.XXZ`, `NOID.XXZ` | The player's and the Noids' sprites, each followed by its one-plane mask, as the loader pairs them in `.XXZ` files (`03be:05c9`) | confirmed |
-| `MDIDF.BIN` | 14 packed parts: one of 21 AdLib instruments, 13 songs in AdLib's published `.MUS` format, in its percussion mode | sizes and CRCs confirmed; the instruments' layout inferred |
-| `SOUNDS.SND`, `LAUGH2` | Speaker effects and a one-bit digitised laugh, by the program's loader (`0a04:000e`) | inferred |
-| Tables in `NOID.EXE` | What stands on each floor and where (read by `0969:0006`), the animations, the speaker's tunes | from the code; which table holds what inferred |
+`NOID.EXE` (106,292 bytes, MD5 `6559aa513f6fb521bd2c02a944cd7a88`) and 31
+data files. Every file name in the program is there, and it starts and
+plays in DOSBox from them, with no copy protection. What each file holds is
+on the [format pages](README.md#this-folder). Addresses are
+`segment:offset` in the load image; `DS` is segment `0x1131`.
 
 The program is Turbo C 2.0, not packed: 70 KB of code, of which 39 KB in
 about 116 functions is the game itself. The rest is the C library, the
@@ -53,12 +44,13 @@ them or from anyone else's.
    *Verify Game Files* names a damaged file, by the CRC-32 each packed one
    carries. That needed PKZIP's implode, in shared code and now for `.zip`
    files too ([explode.md](../../common/explode.md)).
-2. **Read every file** (next). In the engine: pictures, songs and their
-   instruments, speaker sounds, and the tables in `NOID.EXE`. `reluva-tool`
-   commands that check them all, data viewer pages for pictures,
-   animations, floors and sounds. *Ends with:* every file seen or heard in
-   the viewer.
-3. **Title to the first floors.** The 320x200, 16-colour screen, title and
+2. **Read every file** (done, 2026-12-25).
+   [Pictures](formats/pictures.md), [songs and sounds](formats/sounds.md),
+   and the [tables in `NOID.EXE`](formats/program.md), with `reluva-tool`
+   commands and data viewer pages for all of them. The players for
+   [AdLib songs](../../common/audio/adlib-song.md) and
+   [the PC speaker](../../common/audio/pc-speaker.md) are in shared code.
+3. **Title to the first floors** (next). The 320x200, 16-colour screen, title and
    credits, the fades between screens (eleven, by the published notes), the
    status bar, the street; the player walking, running, jumping, rolling
    and ducking from the program's own animation tables; going from floor to
@@ -70,11 +62,9 @@ them or from anyone else's.
 5. **The ending.** Floor 29's computer, the roof with the plane and its
    water balloons, the last scene and the bonus score. *Ends with:* a game
    won.
-6. **Sound.** In shared code: AdLib `.MUS` songs with their own
-   instruments on the OPL chip Reluva has, and the PC speaker (tones and
-   one-bit samples). Then the songs by floor, effects, laugh, and the
-   speaker's tunes for a PC without an AdLib. *Ends with:* it sounds as
-   the original does in DOSBox.
+6. **Sound.** The songs by floor, effects, laughs, the phones' rings, and
+   the speaker's tunes for a PC without an AdLib, on the players there are
+   since phase 2. *Ends with:* it sounds as the original does in DOSBox.
 7. **The launcher.** The whole
    [checklist](../../launcher-integration.md#checklist); see
    [Launcher](#launcher).
@@ -100,9 +90,10 @@ test, and a step in the game-files test (`RELUVA_NOID`).
 
 ### Risks
 
-- **The laugh's speed and the fades.** Both are timed by loops the
-  original calibrates to the PC. They have to be matched to DOSBox, or a
-  recording, not read from the code.
+- **The fades' speed.** They're timed by loops the original calibrates to
+  the PC. They have to be matched to DOSBox, or a recording, not read from
+  the code. The laugh's was
+  ([sounds.md](formats/sounds.md#behaviour)).
 - **Rules that hang on order.** Which random draw goes to what decides
   where Noids come from. The draws are kept in the original's order, so a
   run can be compared step by step.
@@ -120,3 +111,4 @@ test, and a step in the game-files test (`RELUVA_NOID`).
 | 2026-12-25 | No import | The files come from floppies as one folder; there is nothing to unpack or merge |
 | 2026-12-25 | EGA first; CGA perhaps later; Hercules not | EGA is what this release is for. The program makes its CGA pictures from the same files as it loads them (`03be:0bd5`; seen in DOSBox), so it can follow cheaply |
 | 2026-12-25 | Unpacking, `.MUS` songs and the PC speaker go in shared code | Other DOS games will need them |
+| 2026-12-25 | Effects and laughs at the speed the game aims for, not one PC's | It plays them faster the faster the PC is; the aim is one number, and close to a PC of its day |

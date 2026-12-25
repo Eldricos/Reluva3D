@@ -57,7 +57,8 @@ player (`02ba:0c36`) and on the phone *(from the code)*.
 
 ## In Reluva
 
-- `reluva-tool noid sounds` saves all 40.
+- The data viewer's Sounds page plays all 40; `reluva-tool noid sounds`
+  saves them.
 - The sampled ones play at 16,576 bits a second, the speed the game aims
   for.
 

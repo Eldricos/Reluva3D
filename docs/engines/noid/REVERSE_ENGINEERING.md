@@ -80,6 +80,7 @@ repository, as the game does.
 |---|---|
 | `check <game folder>` | Reads everything in the files, and lists it with checksums |
 | `files <game folder>` | Lists the files, with the size and CRC-32 of what each packed one holds |
+| `page <game folder> <page> <out.png> [key...]` | Draws a page of the data viewer, after the keys given |
 | `pictures <game folder> <output folder>` | Saves every picture, sprite and floor as a PNG |
 | `sounds <game folder> <output folder>` | Saves every song, tune and speaker sound as a WAV |
 | `unpack <game folder> <output folder>` | Unpacks each packed file, and each part of the music's |

@@ -1,7 +1,7 @@
 # The Avoid the Noid engine
 
 For Avoid the Noid, the pizza delivery game of 1989 for DOS, and no other
-game. It can't be played yet: Reluva finds it, checks its files and reads
+game. It can't be played yet: Reluva finds it, checks its files and shows
 what's in them. It's to run on code of Reluva's own, not its own program.
 Engine id `noid`, in `src/engines/noid/`.
 
@@ -21,6 +21,8 @@ by Eli's Software Encyclopedia; neither has been seen here. The Commodore
 - **Add Game...** finds it, and shows its name, version and details.
 - **Verify Game Files** checks every file of version 1.1, and names each
   that's missing or damaged.
+- **The data viewer** shows every picture, animation and floor, and plays
+  every song, tune and sound.
 - Starting it only says that it can't be played yet. What comes next is in
   [PLAN.md](PLAN.md).
 
@@ -29,6 +31,22 @@ by Eli's Software Encyclopedia; neither has been seen here. The Commodore
 **Add Game...** with the folder holding `NOID.EXE`. The game came on
 floppies as one folder of files, so there's nothing to install or import:
 copy the disk's files into a folder.
+
+**The data viewer** opens in `reluva-viewer`, not in the game: from its
+list, or as `reluva-viewer <folder>`. **Tab** switches between its pages:
+
+- **Pictures:** each picture and sprite. Up/Down choose the file,
+  Left/Right the picture, Home/End the first and last; **B** changes the
+  colour behind a sprite.
+- **Animations:** the player's or the Noids' (Left/Right), one at a time
+  (Up/Down), at the game's speed. **Space** stops it and **Enter** steps it
+  a frame.
+- **Floors:** each screen as it's first seen (Left/Right), with the shut
+  doors, phones, keys, trap doors and where Noids come in marked (**M**).
+  **Space** opens the doors and trap doors and rings the phones.
+- **Sounds:** the AdLib songs, the speaker's tunes, the effects and the
+  laughs. Up/Down choose one, PageUp/PageDown go a kind at a time, and
+  **Space** plays or stops it.
 
 ## This folder
 
@@ -55,6 +73,7 @@ copy the disk's files into a folder.
 | `formats/speaker_sounds.cpp` | Reading the effects and laughs |
 | `formats/program.cpp` | Reading the tables in `NOID.EXE` |
 | `game_data.cpp` | All of the above from one folder, and drawing a floor |
+| `pages/` | The data viewer's pages (in `reluva-viewer`) |
 | `tools/` | `reluva-tool noid` commands (`reluva-tool help noid` lists them) |
 
 ## Tests

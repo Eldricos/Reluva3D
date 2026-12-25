@@ -17,7 +17,19 @@ reluva_add_engine(noid
 reluva_add_engine_tools(noid
     SOURCES
         tools/contents.cpp
-        tools/files.cpp)
+        tools/files.cpp
+        tools/page.cpp)
+
+# Its data viewer, in reluva-viewer (pages/viewer.cpp).
+reluva_add_engine_viewers(noid
+    ACCESSOR noidMetaViewer
+    SOURCES
+        pages/animation_page.cpp
+        pages/floor_page.cpp
+        pages/pages.cpp
+        pages/picture_page.cpp
+        pages/sound_page.cpp
+        pages/viewer.cpp)
 
 # Its tests (tests/engines/noid/), in reluva-tests: the unit tests by
 # topic, and the engine test, without game files (its record in
@@ -27,11 +39,12 @@ reluva_add_engine_tests(noid
     SOURCES
         ${tests}/unit/detection.cpp
         ${tests}/unit/packed.cpp
+        ${tests}/unit/pages.cpp
         ${tests}/unit/pictures.cpp
         ${tests}/unit/program.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.packed unit.pictures unit.program engine)
+        unit.detection unit.packed unit.pictures unit.program unit.pages engine)
 
 # Its engine test with the game's own files (docs/engines/noid/TESTING.md).
 reluva_add_gamedata_test(noid

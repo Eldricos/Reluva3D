@@ -13,6 +13,7 @@ files):
 | `noid.unit.packed` | Unpacking files and banks of each kind, and refusing damaged ones |
 | `noid.unit.pictures` | Reading pictures, masks and sampled sounds, refusing damaged ones, and drawing |
 | `noid.unit.program` | Reading the program's tables, and refusing ones that make no sense |
+| `noid.unit.pages` | The data viewer's pages, by their keys, and the engine having a viewer |
 
 The songs and the speaker are shared code, tested by
 `common.unit.adlib_song` and `common.unit.pc_speaker`.
@@ -37,7 +38,7 @@ RELUVA_NOID=/path/to/noid ctest --test-dir build -R '^noid\.gamedata' --output-o
 
 ### What the automated checks don't cover
 
-- How the launcher shows it.
+- How the launcher shows it, and the data viewer in its window.
 - How the sounds sound.
 
 There's no game to play yet.
@@ -48,6 +49,8 @@ There's no game to play yet.
       icon the launcher draws.
 - [ ] Verify Game Files passes. With a file renamed, it names it.
 - [ ] Start it: it says it can't be played yet.
+- [ ] In `reluva-viewer`, every page: pictures, animations and floors look
+      right, and songs, tunes, effects and laughs sound right.
 
 ## Last checked
 
@@ -56,3 +59,4 @@ There's no game to play yet.
 | 2026-12-25 | 1.1 | Linux | In code, on a copy: each of the 32 files deleted, cut short, and changed in four places. Verify Game Files named it every time |
 | 2026-12-25 | 1.1 | Linux, on a virtual screen | In Reluva's window, by sent clicks: its name, icon and details; what Start says; Verify Game Files on a whole copy, and on one with a file missing and one damaged. Not checked: Add Game's own dialog, or by a person |
 | 2026-12-25 | 1.1 | Linux, in code | Against DOSBox 0.74-3: all 12 screens' pictures, all 13 songs' register writes and all 13 tunes' notes. What was compared, and how closely, is on their pages ([pictures](formats/pictures.md#sources-and-checks), [songs](../../common/audio/adlib-song.md#sources-and-checks), [tunes](../../common/audio/pc-speaker.md#sources-and-checks)) |
+| 2026-12-25 | 1.1 | Linux, on a virtual screen | `reluva-viewer`'s four pages, by sent keys: what they show. Not checked: the sounds by ear, or anything by a person |

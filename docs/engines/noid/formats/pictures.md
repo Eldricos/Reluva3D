@@ -65,7 +65,8 @@ for: a key's, a sign's and a van's.
 - `noid::readPictures` and `noid::readSprites`; `copyPicture`,
   `maskPicture`, `addPicture` and `drawSprite` draw them.
 - The steps of 8 pixels at the screen's sides aren't done yet.
-- `reluva-tool noid pictures` saves them all.
+- The data viewer's Pictures page shows every one; `reluva-tool noid
+  pictures` saves them all.
 
 ## Sources and checks
 
