@@ -337,7 +337,7 @@ void Editor::mouseDown(const Event &e) {
     }
     if (e.button != MouseButton::kLeft)
         return;
-    const Vec2 at = toMap(float(e.mouseX), float(e.mouseY));
+    const Vec2 at = clampToMap(toMap(float(e.mouseX), float(e.mouseY)));
     _cursor = at;
     if (_tool == Tool::kPolygon) {
         const Vec2 p = snapped(at);
@@ -454,7 +454,7 @@ void Editor::mouseMove(const Event &e) {
         }
         return;
     }
-    _cursor = toMap(float(e.mouseX), float(e.mouseY));
+    _cursor = clampToMap(toMap(float(e.mouseX), float(e.mouseY)));
     if (_panning) {
         _centre = _panFromCentre + Vec2{-(float(e.mouseX) - _panFromX) / _zoom, (float(e.mouseY) - _panFromY) / _zoom};
         return;
@@ -473,6 +473,12 @@ void Editor::mouseMove(const Event &e) {
     if (length(delta) < 0.01f && !_drag.moved)
         return;
     _drag.moved = true;
+    Box box;
+    for (const Vec2 &p : _drag.vertexFrom)
+        box.add(p);
+    for (const Vec2 &p : _drag.thingFrom)
+        box.add(p);
+    delta = clampMove(box, delta);
     for (size_t i = 0; i < _drag.vertices.size(); ++i)
         _level.vertices[size_t(_drag.vertices[i])] = _drag.vertexFrom[i] + delta;
     for (size_t i = 0; i < _drag.things.size(); ++i)

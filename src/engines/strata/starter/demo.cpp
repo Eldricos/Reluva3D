@@ -7,6 +7,7 @@
 
 #include "engines/strata/starter/demo.h"
 
+#include "common/fs.h"
 #include "engines/strata/content/palette.h"
 #include "engines/strata/content/textures.h"
 #include "engines/strata/editor/edit_ops.h"
@@ -503,6 +504,12 @@ Demo Demo::build(TextureSet &textures) {
 
 Error writeStarterProject(const std::filesystem::path &dir, bool empty) {
     std::error_code ec;
+    if (std::filesystem::exists(dir / kProjectFile, ec))
+        return Error::fail(dir.string() + " already has a project: a new one goes in a folder of its own");
+    for (const auto &entry : std::filesystem::directory_iterator(dir / kMapsFolder, ec))
+        if (fs::toLower(entry.path().extension().string()) == kMapExtension) // found in any case, so written over
+            return Error::fail(dir.string() + " already has maps: a new project goes in a folder of its own");
+    ec.clear();
     std::filesystem::create_directories(dir / kMapsFolder, ec);
     if (ec)
         return Error::fail(dir.string() + ": " + ec.message());

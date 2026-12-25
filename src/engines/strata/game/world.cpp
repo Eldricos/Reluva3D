@@ -766,6 +766,26 @@ void World::sync(Serializer &s) {
         s.syncAsInt(_ceilMover[i], 4);
         s.syncAsInt(_noise[i], 4);
     }
+    // Textures by name: what the project's textures/ holds, and so their numbers, can change between saving
+    // and loading. One gone since leaves the side as the map has it.
+    std::vector<std::string> textureNames;
+    if (!s.isLoading())
+        for (int i = 0; i < _textures.size(); ++i)
+            textureNames.push_back(_textures.name(i));
+    s.syncVector(textureNames, [](Serializer &s, std::string &name) { s.syncString(name); });
+    const auto syncTexture = [&](int &texture) {
+        int stored = texture;
+        s.syncAsInt(stored, 4);
+        if (!s.isLoading() || s.err())
+            return;
+        if (stored < kNone || stored >= int(textureNames.size())) {
+            s.fail();
+            return;
+        }
+        const int now = stored == kNone ? kNone : _textures.find(textureNames[size_t(stored)]);
+        if (stored == kNone || now != kNone)
+            texture = now;
+    };
     s.syncCount(uint32_t(_level.walls.size()));
     for (Wall &w : _level.walls) {
         if (s.err())
@@ -774,9 +794,9 @@ void World::sync(Serializer &s) {
         s.syncAsInt(w.special, 2);
         s.syncAsInt(w.tag, 4);
         for (Side *side : {&w.frontSide, &w.backSide}) {
-            s.syncAsInt(side->upper, 4);
-            s.syncAsInt(side->middle, 4);
-            s.syncAsInt(side->lower, 4);
+            syncTexture(side->upper);
+            syncTexture(side->middle);
+            syncTexture(side->lower);
             syncFloat(s, side->offsetX);
         }
     }
@@ -807,8 +827,6 @@ void World::sync(Serializer &s) {
         }
         _actors.resize(count);
     }
-    const int states = int(_catalog.states().size());
-    const int defs = int(_catalog.defs().size());
     for (Actor &a : _actors) {
         if (s.err())
             return;
@@ -846,9 +864,6 @@ void World::sync(Serializer &s) {
         if (s.isLoading()) {
             a.prevPos = a.pos;
             a.prevZ = a.z;
-            const int n = int(count);
-            if (a.state < 0 || a.state >= states || a.def >= defs || a.target >= n || a.owner >= n)
-                s.fail();
         }
     }
 
@@ -888,12 +903,41 @@ void World::sync(Serializer &s) {
     s.syncAsBool(p.jumpHeld);
     s.syncAsBool(god);
     s.syncAsBool(noclip);
-    if (s.isLoading() && (p.weapon < 0 || p.weapon >= kWeapons || p.pendingWeapon >= kWeapons))
+    if (s.isLoading() && !s.err() && !loadedInRange())
         s.fail();
     if (s.isLoading()) {
         p.useHeld = true;
         _sounds.clear();
     }
+}
+
+bool World::loadedInRange() const {
+    const auto in = [](int value, int low, int end) { return value >= low && value < end; };
+    const int sectors = int(_level.sectors.size());
+    const int movers = int(_movers.size());
+    const int actors = int(_actors.size());
+    for (size_t i = 0; i < _level.sectors.size(); ++i)
+        if (!in(_floorMover[i], kNone, movers) || !in(_ceilMover[i], kNone, movers))
+            return false;
+    for (const Mover &m : _movers)
+        if (!in(m.sector, 0, sectors) || !in(int(m.kind), Mover::kDoor, Mover::kCrusher + 1) || !in(m.direction, -1, 2))
+            return false;
+    for (const SwitchBack &b : _switchBacks)
+        if (!in(b.wall, 0, int(_level.walls.size())) || !in(b.sideSector, kNone, sectors))
+            return false;
+    for (const Actor &a : _actors) {
+        if (a.flags & actorflag::kRemoved)
+            continue;
+        if (!in(a.state, 0, int(_catalog.states().size())) || !in(a.def, 0, int(_catalog.defs().size())) ||
+            !in(a.sector, kNone, sectors) || !in(a.target, kNone, actors) || !in(a.owner, kNone, actors) ||
+            !in(a.moveDir, 0, 9))
+            return false;
+    }
+    if (_actors.front().flags & actorflag::kRemoved || _actors.front().def != _defPlayer)
+        return false;
+    const PlayerState &p = _player;
+    return in(p.weapon, 0, kWeapons) && in(p.pendingWeapon, -1, kWeapons) && in(p.attacker, kNone, actors) &&
+           in(p.armorClass, 0, 3) && p.terminal >= 0;
 }
 
 } // namespace reluva::strata

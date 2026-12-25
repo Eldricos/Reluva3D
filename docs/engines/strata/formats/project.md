@@ -55,6 +55,12 @@ A file in `textures/`, `sprites/` or `sounds/` that can't be read is left
 out, and the title screen says how many such warnings there were; the
 editor's map info lists them.
 
+An episode whose `start` isn't a map's name (letters, digits, `_` and
+`-`, 1 to 32 of them) is left out. Writing `strata.ini` back keeps the
+sections and keys Strata doesn't read, and refuses a `start` no map
+could have. A single episode titled as the game is written as
+`[game]`'s `start`; one with a title of its own keeps its section.
+
 ## In Reluva
 
 `Project::load` and `Project::save` (`src/engines/strata/project.cpp`)
@@ -64,7 +70,8 @@ Verify Game Files fails where an episode's first map isn't there or any
 map doesn't read. The editor's **Project** panel changes the title,
 author, version, description and episodes, and makes new maps.
 `reluva-tool strata new` makes a project: the demo, or with `empty` one
-room to start from, each with its `icon.png` and `readme.txt`.
+room to start from, each with its `icon.png` and `readme.txt`; it
+refuses a folder that already has a `strata.ini` or maps.
 
 ## Sources and checks
 
@@ -72,4 +79,6 @@ room to start from, each with its `icon.png` and `readme.txt`.
   own.
 - **How it was checked:** the `strata.unit.detection` tests find the demo
   and an empty project, and fail Verify Game Files on a broken map and
-  a missing first map ([TESTING.md](../TESTING.md#unit-tests)).
+  a missing first map; `strata.unit.maps` writes `strata.ini` back with
+  keys of its own, and refuses a bad start and a second `new` in one
+  folder ([TESTING.md](../TESTING.md#unit-tests)).

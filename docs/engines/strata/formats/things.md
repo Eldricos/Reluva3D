@@ -29,21 +29,21 @@ shows each by its label, in its category.
 A section a thing, by its type, with any of these keys; what isn't given
 stays as it is:
 
-| Key | What |
-|---|---|
-| `label` | The name in the editor |
-| `message` | What picking it up says |
-| `drop` | The thing a monster leaves when it dies, or `-` for none |
-| `projectile` | What a monster fires, by type (`bolt`, `rocket`) |
-| `health` | A monster's health, or what an item gives |
-| `speed` | Map units a tick |
-| `radius`, `height` | Its size, in map units |
-| `pain_chance` | Out of 256: how often a hit makes a monster flinch |
-| `pellets` | Shots a hit-scan attack fires at once |
-| `damage_min`, `damage_max` | A hit-scan or projectile attack's damage |
-| `melee_min`, `melee_max` | A close attack's damage |
-| `splash` | A projectile's or barrel's splash radius |
-| `amount` | What an item gives: health, armour, ammunition, or a powerup's ticks |
+| Key | What | Range |
+|---|---|---|
+| `label` | The name in the editor | |
+| `message` | What picking it up says | |
+| `drop` | The thing a monster leaves when it dies, or `-` for none | A thing's type |
+| `projectile` | What a monster fires, by type (`bolt`, `rocket`) | A projectile's type |
+| `health` | A monster's or barrel's health | 1 to 1000000 |
+| `speed` | Map units a tick | 0 to 64 |
+| `radius`, `height` | Its size, in map units | 1 to 256, 1 to 512 |
+| `pain_chance` | Out of 256: how often a hit makes a monster flinch | 0 to 256 |
+| `pellets` | Shots a hit-scan attack fires at once | 0 to 64 |
+| `damage_min`, `damage_max` | A hit-scan or projectile attack's damage | 0 to 10000, the least no more than the most |
+| `melee_min`, `melee_max` | A close attack's damage | 0 to 10000, the least no more than the most |
+| `splash` | A projectile's or barrel's splash radius | 0 to 1024 |
+| `amount` | What an item gives: health, armour, ammunition, or a powerup's ticks | 0 to 1000000 |
 
 ```ini
 [grunt]
@@ -58,11 +58,13 @@ message=Picked up a field kit.
 
 ## Behaviour
 
-A section naming no thing, a key that isn't one, or a value that isn't
-a number where one is wanted, is left out with a warning, which the
-title screen counts and the editor's map info lists. Saved games keep
-things by type, so a project that changes its `things.ini` still loads
-its saves.
+A section naming no thing, a key that isn't one, a value that isn't
+a number where one is wanted or is out of its range, and a `drop` or
+`projectile` naming no such thing, is left out with a warning; so are
+both ends of a damage range whose least is more than its most. The
+warnings are counted on the title screen and listed in the editor's map
+info. Saved games keep things by type, so a project that changes its
+`things.ini` still loads its saves.
 
 ## In Reluva
 

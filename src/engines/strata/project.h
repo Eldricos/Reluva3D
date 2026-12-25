@@ -6,7 +6,9 @@
 #include "common/types.h"
 
 #include <filesystem>
+#include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace reluva::strata {
@@ -41,13 +43,18 @@ struct Project {
     std::string version;
     std::string description;
     std::vector<Episode> episodes; // at least one once loaded
+    /** What strata.ini holds that Strata doesn't read, by section: kept as it was by save(). */
+    std::vector<std::pair<std::string, std::map<std::string, std::string>>> unknown;
 
     /**
      * Reads the project in `dir`.
      * @return An error saying what's missing or wrong with its strata.ini.
      */
     static Error load(const std::filesystem::path &dir, Project &out);
-    /** Writes the project's strata.ini back, as load() reads it. */
+    /**
+     * Writes the project's strata.ini back, as load() reads it.
+     * @return An error, writing nothing, if an episode starts at a name no map can have.
+     */
     Error save() const;
 
     /** The names of the maps in its maps/ folder, sorted. */

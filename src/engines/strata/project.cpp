@@ -29,6 +29,23 @@ Error Project::load(const std::filesystem::path &dir, Project &out) {
     out.author = ini.get("game", "author");
     out.version = ini.get("game", "version");
     out.description = ini.get("game", "description");
+    std::vector<std::string> sections = ini.targets();
+    if (ini.hasSection(Config::kGlobalSection))
+        sections.push_back(Config::kGlobalSection);
+    for (const std::string &section : sections) {
+        const bool episode =
+            section.size() == 8 && section.rfind("episode", 0) == 0 && section[7] >= '1' && section[7] <= '9';
+        std::map<std::string, std::string> rest = ini.values(section);
+        if (section == "game") {
+            for (const char *known : {"title", "author", "version", "description", "start"})
+                rest.erase(known);
+        } else if (episode) {
+            rest.erase("title");
+            rest.erase("start");
+        }
+        if (!rest.empty())
+            out.unknown.emplace_back(section, std::move(rest));
+    }
     for (int i = 1; i <= 9; ++i) {
         const std::string section = "episode" + std::to_string(i);
         if (!ini.hasSection(section))
@@ -49,6 +66,9 @@ Error Project::load(const std::filesystem::path &dir, Project &out) {
 }
 
 Error Project::save() const {
+    for (const Episode &e : episodes)
+        if (!validMapName(e.start))
+            return Error::fail("\"" + e.start + "\" can't name a map: letters, digits, _ and - only");
     std::string text = "[game]\n";
     text += "title=" + title + "\n";
     if (!author.empty())
@@ -57,12 +77,32 @@ Error Project::save() const {
         text += "version=" + version + "\n";
     if (!description.empty())
         text += "description=" + description + "\n";
-    if (episodes.size() == 1) {
+    const auto extra = [&](const std::string &section) {
+        for (const auto &[name, values] : unknown)
+            if (name == section)
+                for (const auto &[key, value] : values)
+                    text += key + "=" + value + "\n";
+    };
+    // One episode named as the game needs no section of its own: load() makes it from [game].
+    const bool plain = episodes.size() == 1 && episodes[0].title == title;
+    if (plain)
         text += "start=" + episodes[0].start + "\n";
-    } else {
-        for (size_t i = 0; i < episodes.size(); ++i)
-            text += "\n[episode" + std::to_string(i + 1) + "]\ntitle=" + episodes[i].title +
-                    "\nstart=" + episodes[i].start + "\n";
+    extra("game");
+    if (!plain) {
+        for (size_t i = 0; i < episodes.size(); ++i) {
+            const std::string section = "episode" + std::to_string(i + 1);
+            text += "\n[" + section + "]\ntitle=" + episodes[i].title + "\nstart=" + episodes[i].start + "\n";
+            extra(section);
+        }
+    }
+    for (const auto &[name, values] : unknown) {
+        const bool written = name == "game" || (!plain && name.rfind("episode", 0) == 0 && name.size() == 8 &&
+                                                size_t(name[7] - '1') < episodes.size());
+        if (written)
+            continue;
+        text += "\n[" + name + "]\n";
+        for (const auto &[key, value] : values)
+            text += key + "=" + value + "\n";
     }
     if (!replaceSaveFile(dir / kProjectFile, std::span(reinterpret_cast<const uint8_t *>(text.data()), text.size())))
         return Error::fail(std::string(kProjectFile) + " can't be written");

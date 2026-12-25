@@ -800,9 +800,12 @@ void Editor::drawPopup() {
             row(label + ":  " + (typing ? _typing->text + "_" : value), "", typing ? kAccent : kText,
                 [this, label, &value] {
                     startTyping(label, value, [this, &value](const std::string &s) {
+                        const std::string was = value;
                         value = s;
-                        if (Error e = _content.project.save())
+                        if (Error e = _content.project.save()) {
+                            value = was;
                             status("Couldn't save strata.ini: " + e.message);
+                        }
                     });
                 });
         };

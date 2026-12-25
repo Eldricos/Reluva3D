@@ -184,6 +184,7 @@ int cmdCheck(int argc, char **argv) {
     TextureSet textures(palette);
     ThingCatalog things;
     std::vector<std::pair<std::string, Level>> maps;
+    int errors = 0;
     if (std::strcmp(argv[2], "demo") == 0) {
         maps = Demo::build(textures).maps;
     } else {
@@ -205,12 +206,12 @@ int cmdCheck(int argc, char **argv) {
             Level level;
             if (Error e = loadMap(project.mapFile(name), textures, level)) {
                 std::printf("%s: error: %s\n", name.c_str(), e.message.c_str());
+                ++errors;
                 continue;
             }
             maps.emplace_back(name, std::move(level));
         }
     }
-    int errors = 0;
     for (const auto &[name, level] : maps) {
         const auto problems = checkMap(level, textures, things);
         for (const Problem &p : problems) {

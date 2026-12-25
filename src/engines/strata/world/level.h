@@ -5,6 +5,7 @@
 
 #include "engines/strata/world/geometry.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -13,6 +14,26 @@ namespace reluva::strata {
 
 /** No sector, texture, special or thing: the index used where there's none. */
 constexpr int kNone = -1;
+
+/** How far from 0 a map's corners may be, either way: 512 grid cells across at most. */
+constexpr float kMaxCoordinate = 32768;
+
+/** `p` moved, if it must be, to within kMaxCoordinate of 0. */
+inline Vec2 clampToMap(Vec2 p) {
+    return {std::clamp(p.x, -kMaxCoordinate, kMaxCoordinate), std::clamp(p.y, -kMaxCoordinate, kMaxCoordinate)};
+}
+
+/**
+ * `delta` cut short, if it must be, so that `box` moved by it stays within
+ * kMaxCoordinate of 0: what's moved together stops at the edge together,
+ * where each point clamped on its own would squash against it.
+ */
+inline Vec2 clampMove(const Box &box, Vec2 delta) {
+    if (box.empty())
+        return delta;
+    return {std::max(-kMaxCoordinate - box.min.x, std::min(delta.x, kMaxCoordinate - box.max.x)),
+            std::max(-kMaxCoordinate - box.min.y, std::min(delta.y, kMaxCoordinate - box.max.y))};
+}
 
 /** Bits of Wall::flags. */
 namespace wallflag {

@@ -45,8 +45,8 @@ with care.
 
 | Command | What it does |
 |---|---|
-| `reluva-tool strata new <folder> [empty]` | Makes a project: the demo, or one room to start from |
-| `reluva-tool strata check <project folder\|demo>` | Lists every map's problems |
+| `reluva-tool strata new <folder> [empty]` | Makes a project: the demo, or one room to start from; not in a folder that has one |
+| `reluva-tool strata check <project folder\|demo>` | Lists every map's problems; exits 1 if any map doesn't read or has an error |
 | `reluva-tool strata plan <project folder\|demo> <map> <out.png>` | Draws a map from above: walls, openings, specials and things |
 | `reluva-tool strata render <project folder\|demo> <map> <out.png>` | Draws a map's view from its player start, or from a place given |
 | `reluva-tool strata sprites <out.png>` | Draws every built-in sprite on one sheet |

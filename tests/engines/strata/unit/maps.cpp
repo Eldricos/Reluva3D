@@ -2,7 +2,8 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Strata's maps: the .smap format read back as written, the editor's
-// operations on shapes, and the checks it lists.
+// operations on shapes, and the checks it lists; and a project's
+// things.ini and strata.ini read, checked and written back.
 
 #include "engines/strata/content/palette.h"
 #include "engines/strata/content/textures.h"
@@ -10,12 +11,15 @@
 #include "engines/strata/editor/edit_ops.h"
 #include "engines/strata/formats/map_file.h"
 #include "engines/strata/game/things.h"
+#include "engines/strata/project.h"
 #include "engines/strata/starter/demo.h"
 #include "engines/strata/world/specials.h"
 
 #include "tests/support/test.h"
 
 #include <algorithm>
+#include <chrono>
+#include <fstream>
 
 using namespace reluva;
 using namespace reluva::strata;
@@ -76,6 +80,16 @@ void testBadMaps(const std::filesystem::path &) {
     CHECK(out.walls.empty());
     // A newer version of the format isn't read as this one.
     CHECK(parseMap("strata-map 2\n", k.textures, out));
+    // Corners far out would make a wall grid too big to hold: refused.
+    const Error far = parseMap("strata-map 1\nvertex -9999999 0\nvertex 9999999 9999999\n", k.textures, out);
+    CHECK(far && far.message.find("line 2") != std::string::npos);
+    CHECK(!parseMap("strata-map 1\nvertex -32768 0\nvertex 32768 32768\n", k.textures, out));
+    // And a level that has them anyway builds its grid at once, at no great size.
+    Level wide;
+    wide.vertices = {{-9999999, 0}, {9999999, 9999999}};
+    const auto start = std::chrono::steady_clock::now();
+    wide.rebuild();
+    CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds(1));
 }
 
 // A texture name none has is kept, and written back, so nothing is lost.
@@ -91,6 +105,102 @@ void testUnknownTexture(const std::filesystem::path &) {
     Level back;
     CHECK(!parseMap(text, k.textures, back));
     CHECK(k.textures[back.walls[0].frontSide.middle].missing);
+
+    // A name with a space, as a project's "my wall.png" makes, goes in quotes and reads back.
+    s.wall = k.textures.findOrAdd("MY WALL");
+    s.sector.floorTex = k.textures.findOrAdd("MY FLOOR");
+    Level spaced;
+    CHECK(edit::drawRectangle(spaced, {0, 0}, {128, 128}, s, error) == 0);
+    const std::string quoted = writeMap(spaced, k.textures);
+    CHECK(quoted.find("fm=\"MY WALL\"") != std::string::npos);
+    Level again;
+    CHECK(!parseMap(quoted, k.textures, again));
+    CHECK(k.textures.name(again.walls[0].frontSide.middle) == "MY WALL");
+    CHECK(k.textures.name(again.sectors[0].floorTex) == "MY FLOOR");
+    CHECK(writeMap(again, k.textures) == quoted);
+}
+
+void write(const std::filesystem::path &file, const std::string &text) {
+    std::ofstream(file, std::ios::binary) << text;
+}
+
+std::string read(const std::filesystem::path &file) {
+    std::ifstream in(file, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+// A selection dragged to the map's edge stops there whole, keeping its shape.
+void testDragToEdge(const std::filesystem::path &) {
+    Box room;
+    room.add({32444, 0});
+    room.add({32700, 256});
+    CHECK(clampMove(room, {400, 0}) == Vec2(68, 0));
+    CHECK(clampMove(room, {-100, -50}) == Vec2(-100, -50));
+    CHECK(clampMove(room, {0, 1e6f}) == Vec2(0, kMaxCoordinate - 256));
+    CHECK(clampMove(Box(), {5, 5}) == Vec2(5, 5));
+}
+
+// things.ini: what's out of range, the wrong way round or naming nothing is left as it was, with a warning.
+void testThingsIni(const std::filesystem::path &tmp) {
+    ThingCatalog things;
+    const ThingDef grunt = things[things.find("grunt")];
+    const ThingDef brute = things[things.find("brute")];
+    write(tmp / "things.ini", "[grunt]\nhealth=40\ndamage_min=1e20\npellets=nan\nspeed=inf\nradius=-3\n"
+                              "drop=no_such_thing\nprojectile=medkit\n"
+                              "[brute]\ndamage_min=50\ndamage_max=40\nmelee_min=9\nmelee_max=8\n");
+    const auto warnings = things.applyOverrides(tmp / "things.ini");
+    const ThingDef &g = things[things.find("grunt")];
+    const ThingDef &b = things[things.find("brute")];
+    CHECK(g.health == 40);
+    CHECK(g.damageMin == grunt.damageMin);
+    CHECK(g.pellets == grunt.pellets);
+    CHECK(g.speed == grunt.speed);
+    CHECK(g.radius == grunt.radius);
+    CHECK(g.drop == grunt.drop);
+    CHECK(g.projectile == grunt.projectile);
+    CHECK(b.damageMin == brute.damageMin && b.damageMax == brute.damageMax);
+    CHECK(b.meleeMin == brute.meleeMin && b.meleeMax == brute.meleeMax);
+    CHECK(warnings.size() == 8);
+}
+
+// strata.ini: a lone episode's own title and keys Strata doesn't know survive a save, and a start
+// no map can have is refused.
+void testProjectFile(const std::filesystem::path &tmp) {
+    const auto dir = tmp / "game";
+    std::filesystem::create_directories(dir / kMapsFolder);
+    write(dir / kProjectFile, "[game]\ntitle=Game\nwebsite=example\n\n[episode1]\ntitle=Part One\nstart=map01\n"
+                              "colour=red\n\n[credits]\nmusic=Someone\n");
+    Project p;
+    CHECK(!Project::load(dir, p));
+    CHECK(p.episodes.size() == 1 && p.episodes[0].title == "Part One");
+    CHECK(!p.save());
+    Project back;
+    CHECK(!Project::load(dir, back));
+    CHECK(back.episodes.size() == 1 && back.episodes[0].title == "Part One");
+    const std::string text = read(dir / kProjectFile);
+    CHECK(text.find("website=example") != std::string::npos);
+    CHECK(text.find("colour=red") != std::string::npos);
+    CHECK(text.find("[credits]\nmusic=Someone") != std::string::npos);
+    // Named as the game, it needs no section of its own.
+    back.episodes[0].title = "Game";
+    CHECK(!back.save());
+    CHECK(read(dir / kProjectFile).find("[episode1]\ntitle") == std::string::npos);
+    back.episodes[0].start = "map 2";
+    CHECK(back.save());
+    CHECK(read(dir / kProjectFile).find("map 2") == std::string::npos);
+
+    // A new project isn't written over one that's there.
+    const auto made = tmp / "made";
+    CHECK(!writeStarterProject(made, true));
+    const std::string before = read(made / kProjectFile);
+    CHECK(writeStarterProject(made, false));
+    CHECK(read(made / kProjectFile) == before);
+    // Nor are maps with no project, whatever the case of their names, as they're found in any case.
+    const auto loose = tmp / "loose";
+    std::filesystem::create_directories(loose / kMapsFolder);
+    std::ofstream(loose / kMapsFolder / "MAP01.SMAP") << "mine";
+    CHECK(writeStarterProject(loose, false));
+    CHECK(read(loose / kMapsFolder / "MAP01.SMAP") == "mine");
 }
 
 // Two rooms side by side share their wall as an opening; one inside another is a platform in it.
@@ -220,4 +330,7 @@ static const reluva::test::Suite
                {"deleting", [](const std::filesystem::path &tmp) { testDeleting(tmp); }},
                {"door and lift", [](const std::filesystem::path &tmp) { testDoorAndLift(tmp); }},
                {"checks", [](const std::filesystem::path &tmp) { testChecks(tmp); }},
+               {"drag to the edge", [](const std::filesystem::path &tmp) { testDragToEdge(tmp); }},
+               {"things.ini", [](const std::filesystem::path &tmp) { testThingsIni(tmp); }},
+               {"project file", [](const std::filesystem::path &tmp) { testProjectFile(tmp); }},
            });

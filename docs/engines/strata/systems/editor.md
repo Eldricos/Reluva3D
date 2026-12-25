@@ -22,7 +22,9 @@ or L), **Sectors** (3 or S) and **Things** (4 or T). A click selects
 what's under the mouse, Shift+click adds to the selection, a drag on
 nothing selects what's in its box, and a drag on what's selected moves
 it, snapped to the grid (G turns snapping off, `[` and `]` make the grid
-finer and coarser). A vertex dropped on another joins them. Ctrl+A
+finer and coarser). A vertex dropped on another joins them. What's
+dragged stops whole at the map's edge, 32768 from 0 each way, keeping
+its shape. Ctrl+A
 selects everything. The right or middle button drags the view; the wheel
 zooms.
 
@@ -106,7 +108,8 @@ editor as it was. Quitting with the map unsaved asks first.
 `src/engines/strata/editor/editor_panel.cpp`); the operations on maps,
 which the tests use too, in `src/engines/strata/editor/edit_ops.cpp`, and
 the checks in `src/engines/strata/editor/checks.cpp`.
-`reluva-tool strata check` runs the checks on every map of a project.
+`reluva-tool strata check` runs the checks on every map of a project,
+exiting with 1 if a map doesn't read or has an error.
 
 ## Sources and checks
 

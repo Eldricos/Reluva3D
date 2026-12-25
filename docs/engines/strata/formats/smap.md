@@ -22,7 +22,9 @@ The file is UTF-8 text, a line a record. The first line is
 `strata-map 1`, the format and its version. Blank lines, and lines
 starting with `#`, are left out. A line is words between spaces; a word
 with spaces is in double quotes, with `\"` for a quote and `\\` for a
-backslash. Numbers are decimal, written with up to three decimals.
+backslash; a quote can open in the middle of a word, so a texture with
+a space in its name is written `fm="MY WALL"`. Numbers are decimal,
+written with up to three decimals.
 
 The order is the map's details, then vertices, sectors, walls and
 things. Vertices and sectors are numbered from 0 in the order they're
@@ -33,7 +35,7 @@ written, and walls name them by those numbers.
 | Line | What |
 |---|---|
 | `title "<text>"` | The name shown on the automap and the tally |
-| `music "<name>"` | A tune made by the engine (`@pulse`, `@drift`, `@siege`, `@depths`, `@victory`) or a file in `music/`, without its ending ([content.md](../systems/content.md#music)) |
+| `music "<name>"` | A tune made by the engine (`@pulse`, `@drift`, `@siege`, `@depths`, `@victory`) or a file in `music/`, by its whole name with its ending (`theme.ogg`) ([content.md](../systems/content.md#music)) |
 | `sky "<texture>"` | The texture seen where a ceiling is `SKY` |
 | `next "<map>"` | The map the exit goes to; none ends the episode |
 | `secretnext "<map>"` | The map a secret exit goes to |
@@ -42,7 +44,8 @@ written, and walls name them by those numbers.
 
 ### Vertices
 
-`vertex <x> <y>`
+`vertex <x> <y>`, each from -32768 to 32768: a map with a corner
+further out is refused, since its wall grid would be too big to hold.
 
 ### Sectors
 
@@ -51,7 +54,7 @@ then any of:
 
 | Key | What |
 |---|---|
-| `lightfx=` | `flicker`, `strobe`, `strobe_slow` or `glow` |
+| `lightfx=` | `flicker`, `strobe`, `strobe_slow` or `glow`; any other word is read as none |
 | `damage=` | Health a second lost standing on its floor, without the hazard suit |
 | `secret=1` | Entering it counts a secret found |
 | `tag=` | The number specials name it by |
@@ -99,7 +102,10 @@ order: the engine finds which walls bound each sector by their `front=`
 and `back=`. A sector may have holes (a pillar is a hole in a room's
 floor), and may be more than one piece. Where a texture is named that
 neither the engine nor the project has, the wall shows a checkerboard,
-and the name is kept and written back as it was.
+and the name is kept and written back as it was. A line or a key the
+engine doesn't know is skipped, so that a map from a later version
+still reads; a typo in a key's name is skipped the same way, without a
+word.
 
 ## In Reluva
 

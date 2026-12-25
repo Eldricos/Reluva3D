@@ -3,6 +3,7 @@
 
 #include "engines/strata/world/level.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace reluva::strata {
@@ -34,9 +35,12 @@ void Level::rebuild() {
     _gridW = _gridH = 0;
     if (_bounds.empty())
         return;
-    _gridOrigin = _bounds.min - Vec2{1, 1};
-    _gridW = int((_bounds.max.x - _gridOrigin.x) / kCell) + 1;
-    _gridH = int((_bounds.max.y - _gridOrigin.y) / kCell) + 1;
+    // Corners past the limit (an editor's slip; map files refuse them) share the edge cells.
+    const Vec2 low{std::max(_bounds.min.x, -kMaxCoordinate), std::max(_bounds.min.y, -kMaxCoordinate)};
+    const Vec2 high{std::min(_bounds.max.x, kMaxCoordinate), std::min(_bounds.max.y, kMaxCoordinate)};
+    _gridOrigin = low - Vec2{1, 1};
+    _gridW = std::max(1, int((high.x - _gridOrigin.x) / kCell) + 1);
+    _gridH = std::max(1, int((high.y - _gridOrigin.y) / kCell) + 1);
     _grid.assign(size_t(_gridW) * size_t(_gridH), {});
     for (size_t i = 0; i < walls.size(); ++i) {
         const Vec2 a = start(walls[i]) - _gridOrigin;

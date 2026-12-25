@@ -6,6 +6,7 @@
 #include "common/config.h"
 
 #include <array>
+#include <cmath>
 #include <cstdlib>
 #include <initializer_list>
 #include <utility>
@@ -463,47 +464,85 @@ std::vector<std::string> ThingCatalog::applyOverrides(const std::filesystem::pat
             continue;
         }
         ThingDef &d = _defs[size_t(i)];
+        const ThingDef before = d;
+        const std::string where = "[" + section + "] ";
         for (const auto &[key, value] : ini.values(section)) {
             char *end = nullptr;
             const float number = std::strtof(value.c_str(), &end);
-            const bool isNumber = end != value.c_str() && *end == '\0';
-            const auto setInt = [&](int &field) { field = int(number); };
-            if (key == "label")
+            const bool isNumber = end != value.c_str() && *end == '\0' && std::isfinite(number);
+            // A number in its range, or a warning and the setting left as it was.
+            const auto inRange = [&](float low, float high) {
+                if (number >= low && number <= high)
+                    return true;
+                warnings.push_back(where + key + ": " + value + " is outside " + std::to_string(int(low)) + " to " +
+                                   std::to_string(int(high)));
+                return false;
+            };
+            const auto setInt = [&](int &field, int low, int high) {
+                if (inRange(float(low), float(high)))
+                    field = int(number);
+            };
+            const auto setFloat = [&](float &field, float low, float high) {
+                if (inRange(low, high))
+                    field = number;
+            };
+            if (key == "label") {
                 d.label = value;
-            else if (key == "message")
+            } else if (key == "message") {
                 d.message = value;
-            else if (key == "drop")
-                d.drop = value == "-" ? std::string() : value;
-            else if (key == "projectile" && find(value) >= 0)
-                d.projectile = value;
-            else if (!isNumber)
-                warnings.push_back("[" + section + "] " + key + ": not something that can be set to \"" + value + "\"");
-            else if (key == "health")
-                setInt(d.health);
-            else if (key == "speed")
-                d.speed = number;
-            else if (key == "radius")
-                d.radius = number;
-            else if (key == "height")
-                d.height = number;
-            else if (key == "pain_chance")
-                setInt(d.painChance);
-            else if (key == "pellets")
-                setInt(d.pellets);
-            else if (key == "damage_min")
-                setInt(d.damageMin);
-            else if (key == "damage_max")
-                setInt(d.damageMax);
-            else if (key == "melee_min")
-                setInt(d.meleeMin);
-            else if (key == "melee_max")
-                setInt(d.meleeMax);
-            else if (key == "splash")
-                setInt(d.splash);
-            else if (key == "amount")
-                setInt(d.amount);
-            else
-                warnings.push_back("[" + section + "] " + key + ": no such setting");
+            } else if (key == "drop") {
+                if (value == "-")
+                    d.drop.clear();
+                else if (find(value) >= 0)
+                    d.drop = value;
+                else
+                    warnings.push_back(where + "drop: no thing called " + value);
+            } else if (key == "projectile") {
+                const int p = find(value);
+                if (p >= 0 && _defs[size_t(p)].kind == ThingKind::kProjectile)
+                    d.projectile = value;
+                else
+                    warnings.push_back(where + "projectile: " + value + " isn't a projectile");
+            } else if (!isNumber) {
+                warnings.push_back(where + key + ": not something that can be set to \"" + value + "\"");
+            } else if (key == "health") {
+                setInt(d.health, 1, 1000000);
+            } else if (key == "speed") {
+                setFloat(d.speed, 0, 64);
+            } else if (key == "radius") {
+                setFloat(d.radius, 1, 256);
+            } else if (key == "height") {
+                setFloat(d.height, 1, 512);
+            } else if (key == "pain_chance") {
+                setInt(d.painChance, 0, 256);
+            } else if (key == "pellets") {
+                setInt(d.pellets, 0, 64);
+            } else if (key == "damage_min") {
+                setInt(d.damageMin, 0, 10000);
+            } else if (key == "damage_max") {
+                setInt(d.damageMax, 0, 10000);
+            } else if (key == "melee_min") {
+                setInt(d.meleeMin, 0, 10000);
+            } else if (key == "melee_max") {
+                setInt(d.meleeMax, 0, 10000);
+            } else if (key == "splash") {
+                setInt(d.splash, 0, 1024);
+            } else if (key == "amount") {
+                setInt(d.amount, 0, 1000000);
+            } else {
+                warnings.push_back(where + key + ": no such setting");
+            }
+        }
+        // A range the wrong way round would draw nonsense: both ends stay as they were.
+        if (d.damageMin > d.damageMax) {
+            warnings.push_back(where + "damage_min is more than damage_max");
+            d.damageMin = before.damageMin;
+            d.damageMax = before.damageMax;
+        }
+        if (d.meleeMin > d.meleeMax) {
+            warnings.push_back(where + "melee_min is more than melee_max");
+            d.meleeMin = before.meleeMin;
+            d.meleeMax = before.meleeMax;
         }
     }
     return warnings;

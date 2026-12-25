@@ -32,10 +32,10 @@ struct Demo {
 constexpr const char *kReadmeFile = "readme.txt";
 
 /**
- * Writes a new project into `dir` (which should be empty or not yet
- * there): the demo's maps with their strata.ini, or with `empty`, one
- * room to start from; with either, a readme and the launcher's icon, a
- * view of its first map.
+ * Writes a new project into `dir`: the demo's maps with their strata.ini,
+ * or with `empty`, one room to start from; with either, a readme and the
+ * launcher's icon, a view of its first map.
+ * @return An error, writing nothing, if `dir` already has a strata.ini or maps.
  */
 Error writeStarterProject(const std::filesystem::path &dir, bool empty);
 

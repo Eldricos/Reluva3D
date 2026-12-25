@@ -31,7 +31,7 @@ frame a few ticks), and three skies. Their names are what maps use:
 `BARS`, `BLUE_PANEL`, `BRICK`, `BRICK_BROWN`, `BRICK_GRAY`,
 `CARPET_BLUE`, `CARPET_RED`, `CEIL_LIGHT`, `CEIL_METAL`, `CEIL_TILE`,
 `COMPUTER`, `CONCRETE`, `CRATE`, `DIRT`, `DOOR`, `DOOR_BLUE`,
-`DOOR_RED`, `DOOR_TRACK`, `DOOR_YELLOW`, `EXIT`, `EXIT_SIGN`, `FLESH`,
+`DOOR_RED`, `DOOR_TRACK`, `DOOR_YELLOW`, `EXIT_SIGN`, `FLESH`,
 `FLOOR_CONCRETE`, `FLOOR_GRATE`, `FLOOR_PLATE`, `FLOOR_TILE`,
 `FLOOR_WOOD`, `GRASS`, `GRATE`, `HAZARD`, `LAB_STRIPE`, `LAB_TILE`,
 `LAVA`, `LIGHT_PANEL`, `MARBLE`, `METAL`, `METAL_RUST`, `PIPES`,
@@ -74,7 +74,8 @@ direction. A monster's new cry cuts off its last.
 
 ### Music
 
-A map's `music` is one of Strata's own pieces or a file in `music/`.
+A map's `music` is one of Strata's own pieces or a file in `music/`,
+named with its ending.
 The pieces (`@pulse`, `@drift`, `@siege`, `@depths`, and `@victory` for
 the ending) are composed as they're asked for, by rules and a seed from
 their names: a chord progression with a bass line, drums, a pad, and a

@@ -7,7 +7,9 @@
 #include "engines/strata/content/textures.h"
 #include "engines/strata/world/specials.h"
 
+#include <algorithm>
 #include <charconv>
+#include <cmath>
 #include <cstdio>
 #include <fstream>
 #include <iterator>
@@ -57,6 +59,14 @@ std::string quote(std::string_view s) {
         out += c == '\n' ? ' ' : c;
     }
     return out + "\"";
+}
+
+// A name as one word: in quotes if it has a space or anything else words() would split or drop.
+std::string oneWord(std::string_view s) {
+    const bool plain = !s.empty() && std::all_of(s.begin(), s.end(), [](char c) {
+        return c != ' ' && c != '\t' && c != '\r' && c != '\n' && c != '"' && c != '\\' && c != '#';
+    });
+    return plain ? std::string(s) : quote(s);
 }
 
 std::string number(float v) {
@@ -173,6 +183,8 @@ public:
             Vec2 v;
             if (w.size() != 3 || !toFloat(w[1], v.x) || !toFloat(w[2], v.y))
                 return fail("vertex takes x and y");
+            if (std::fabs(v.x) > kMaxCoordinate || std::fabs(v.y) > kMaxCoordinate)
+                return fail("vertex further from 0 than " + std::to_string(int(kMaxCoordinate)));
             _out.vertices.push_back(v);
             return Error::success();
         }
@@ -331,7 +343,7 @@ private:
 void writeSide(std::string &out, char which, const Side &side, const TextureSet &textures, bool always) {
     auto tex = [&](char part, int t) {
         if (always || t != kNone)
-            out += std::string(" ") + which + part + "=" + textures.name(t);
+            out += std::string(" ") + which + part + "=" + oneWord(textures.name(t));
     };
     tex('u', side.upper);
     tex('m', side.middle);
@@ -410,7 +422,7 @@ std::string writeMap(const Level &level, const TextureSet &textures) {
     out += "\n# sectors, numbered from 0\n";
     for (const Sector &s : level.sectors) {
         out += "sector floor=" + number(s.floorZ) + " ceiling=" + number(s.ceilZ) +
-               " floortex=" + textures.name(s.floorTex) + " ceiltex=" + textures.name(s.ceilTex) +
+               " floortex=" + oneWord(textures.name(s.floorTex)) + " ceiltex=" + oneWord(textures.name(s.ceilTex)) +
                " light=" + std::to_string(s.light);
         if (s.lightFx != LightFx::kNone)
             out += std::string(" lightfx=") + lightFxName(s.lightFx);
@@ -442,7 +454,7 @@ std::string writeMap(const Level &level, const TextureSet &textures) {
 
     out += "\n# things: type x y\n";
     for (const Thing &t : level.things) {
-        out += "thing " + t.type + " " + number(t.pos.x) + " " + number(t.pos.y) + " angle=" + number(t.angle);
+        out += "thing " + oneWord(t.type) + " " + number(t.pos.x) + " " + number(t.pos.y) + " angle=" + number(t.angle);
         if (t.flags != thingflag::kAllSkills)
             out += " flags=" + flagList(t.flags, kThingFlags);
         if (t.tag)

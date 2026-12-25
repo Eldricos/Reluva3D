@@ -19,7 +19,7 @@ bytes, a float its 4 bytes as IEEE 754, a flag 1 byte.
 | Offset | Size | Field |
 |---|---|---|
 | 0 | 8 | `STRATASV` |
-| 8 | 4 | The format's version: 1 |
+| 8 | 4 | The format's version: 2 (1 kept wall textures by their numbers) |
 | 12 | | The header (below) |
 | | | The inventory the player started the map with: health, armour, ammunition, weapons, keys, the weapon in hand |
 | | | The world |
@@ -41,12 +41,18 @@ bytes, a float its 4 bytes as IEEE 754, a flag 1 byte.
 
 What play has changed of the map, and everything moving on it: the
 time, the random state, the skill and the totals; each sector's heights,
-light and what's moving it; each wall's flags, special, tag and
-textures; the movers and the switches due to go back; every actor, by
+light and what's moving it; the names of every texture, then each
+wall's flags, special, tag and textures, as places in that list; the
+movers and the switches due to go back; every actor, by
 its thing's type, with its state, place, speed, health, target and
 timers; and the player's armour, ammunition, weapons, keys, powerups,
 view and counts. The map's shape isn't saved: it's read from its
 `.smap`, and each part's count is saved to check it's the same map.
+Textures are kept by name because their numbers depend on what the
+project's `textures/` holds and on the order maps were read in; a
+texture gone since leaves that wall as its map has it. Actors' states
+are numbers in the engine's own list, which only a new version of the
+format changes.
 
 ### `options.ini`
 
@@ -61,8 +67,11 @@ A save is written to a new file first, then over the old one, so a
 failed save leaves the last one as it was. A save of another project is
 left out of the lists; a save whose map has changed shape since, or a
 damaged one, is refused when loaded, saying so, and the game goes on as
-it was. Loading starts the save's map afresh from its file, then puts
-back the world; the player's starting inventory is kept so that dying
+it was: so is one with any number naming a sector, wall, mover, actor,
+state or weapon the game doesn't have, or a wall's texture past the
+save's own list of names. A texture named there that the game no longer
+has isn't refused: that wall keeps its map's. Loading starts the save's
+map afresh from its file, then puts back the world; the player's starting inventory is kept so that dying
 starts the map again as it was first entered.
 
 ## In Reluva
@@ -78,6 +87,7 @@ slot's label, map and time ([interface.md](../systems/interface.md#menus)).
   own.
 - **How it was checked:** `strata.unit.world` saves a world in the middle
   of a fight, loads it into a new one and plays both on, checking they
-  stay the same tick for tick, and refuses a save of another map;
+  stay the same tick for tick, refuses a save of another map, loads one
+whose textures were numbered otherwise, and refuses damaged ones;
   `strata.engine` quicksaves and continues from it
   ([TESTING.md](../TESTING.md#automated-checks)).

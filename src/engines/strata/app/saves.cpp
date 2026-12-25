@@ -21,7 +21,7 @@ namespace reluva::strata {
 namespace {
 
 constexpr char kMagic[8] = {'S', 'T', 'R', 'A', 'T', 'A', 'S', 'V'};
-constexpr uint32_t kVersion = 1;
+constexpr uint32_t kVersion = 2; // 2: wall textures by name
 constexpr const char *kExtension = ".ssav";
 
 void syncHeader(Serializer &s, SaveHeader &h) {
@@ -50,7 +50,7 @@ void syncInventory(Serializer &s, Inventory &inv) {
     }
     s.syncAsBool(inv.backpack);
     s.syncAsInt(inv.weapon, 1);
-    if (s.isLoading() && (inv.weapon < 0 || inv.weapon >= kWeapons))
+    if (s.isLoading() && (inv.weapon < 0 || inv.weapon >= kWeapons || inv.armorClass < 0 || inv.armorClass > 2))
         s.fail();
 }
 

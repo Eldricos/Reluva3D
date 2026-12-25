@@ -20,6 +20,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <memory>
 #include <vector>
 
@@ -474,6 +475,68 @@ void testSaveOfAnotherMap(const std::filesystem::path &) {
     CHECK(load.err());
 }
 
+// A save keeps textures by name: a world whose textures are numbered otherwise loads it right.
+void testSaveTexturesByName(const std::filesystem::path &) {
+    Play a("map01");
+    const int extra = a.textures.findOrAdd("EXTRA ONE");
+    a.level.walls[0].frontSide.middle = extra;
+    MemoryWriteStream out;
+    Serializer save(nullptr, &out);
+    a.world->sync(save);
+
+    Play b("map01");
+    b.textures.findOrAdd("EXTRA ZERO"); // takes the number EXTRA ONE had
+    const int there = b.textures.findOrAdd("EXTRA ONE");
+    CHECK(there != extra);
+    MemoryReadStream in(out.data());
+    Serializer load(&in, nullptr);
+    b.world->sync(load);
+    CHECK(!load.err());
+    CHECK(b.level.walls[0].frontSide.middle == there);
+}
+
+// A save damaged anywhere is refused or loads into a world that plays on; never more than that.
+void testDamagedSaves(const std::filesystem::path &) {
+    Play a("map01");
+    a.world->god = true;
+    a.at(700, 192, kEast);
+    TickInput in;
+    in.fire = true;
+    a.run(120, in);
+    MemoryWriteStream out;
+    Serializer save(nullptr, &out);
+    a.world->sync(save);
+    const std::vector<uint8_t> good = out.data();
+
+    Play b("map01");
+    int refused = 0;
+    const size_t step = std::max<size_t>(1, good.size() / 300);
+    for (size_t at = 0; at < good.size(); at += step) {
+        std::vector<uint8_t> bad = good;
+        bad[at] ^= 0xa5;
+        Level level = b.level;
+        World world(level, b.things, b.textures, kStandard, Inventory(), 1234);
+        MemoryReadStream bytes(std::move(bad));
+        Serializer load(&bytes, nullptr);
+        world.sync(load);
+        if (load.err()) {
+            ++refused;
+            continue;
+        }
+        for (int i = 0; i < 10; ++i)
+            world.tick(in);
+    }
+    CHECK(refused > 0);
+    // Cut short, it's refused.
+    std::vector<uint8_t> half(good.begin(), good.begin() + std::ptrdiff_t(good.size() / 2));
+    Level level = b.level;
+    World world(level, b.things, b.textures, kStandard, Inventory(), 1234);
+    MemoryReadStream bytes(std::move(half));
+    Serializer load(&bytes, nullptr);
+    world.sync(load);
+    CHECK(load.err());
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -498,4 +561,6 @@ static const reluva::test::Suite
                {"skills", [](const std::filesystem::path &tmp) { testSkills(tmp); }},
                {"save goes on", [](const std::filesystem::path &tmp) { testSaveGoesOn(tmp); }},
                {"save of another map", [](const std::filesystem::path &tmp) { testSaveOfAnotherMap(tmp); }},
+               {"save textures by name", [](const std::filesystem::path &tmp) { testSaveTexturesByName(tmp); }},
+               {"damaged saves", [](const std::filesystem::path &tmp) { testDamagedSaves(tmp); }},
            });
