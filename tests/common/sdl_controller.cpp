@@ -1580,6 +1580,60 @@ void testNetImmerseShortInput() {
     CHECK(sink.events.size() == 1 && sink.events[0].type == EventType::kKeyDown && sink.events[0].key == key::kTab);
 }
 
+// Commands only one game has: each press is one, however long it's held.
+void testAdventurePointerOwnCommands() {
+    CHECK(SDL_Init(SDL_INIT_GAMEPAD));
+    SdlSystem sys;
+    input::AdventurePointer pointer;
+    input::Action notes;
+    notes.id = "notes";
+    notes.context = "interface";
+    input::Action map = notes;
+    map.id = "map";
+    pointer.configure(input::PointerCommands::kBasic,
+                      {{"binding.interface.notes", "key:N"}, {"binding.interface.map", "wheel:up"}}, {notes, map});
+    SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);
+    using Commands = std::vector<std::string>;
+    int events = 0;
+    const auto step = [&] {
+        SDL_Delay(2);
+        Event out{};
+        for (events = 0; events < 128 && pointer.poll(sys, out, 640, 480);)
+            ++events;
+        return pointer.takeCommands();
+    };
+    const auto push = [](SDL_EventType type) {
+        SDL_Event ev{};
+        ev.type = type;
+        if (type == SDL_EVENT_KEY_DOWN || type == SDL_EVENT_KEY_UP)
+            ev.key.key = SDLK_N;
+        if (type == SDL_EVENT_MOUSE_WHEEL)
+            ev.wheel.y = 1, ev.wheel.integer_y = 1;
+        CHECK(SDL_PushEvent(&ev));
+    };
+    CHECK(step().empty()); // establish neutral input
+    push(SDL_EVENT_KEY_DOWN);
+    CHECK(step() == Commands{"notes"} && events == 0);
+    CHECK(step().empty());
+    push(SDL_EVENT_KEY_UP);
+    CHECK(step().empty() && events == 0);
+    push(SDL_EVENT_KEY_DOWN); // both within one look
+    push(SDL_EVENT_KEY_UP);
+    push(SDL_EVENT_MOUSE_WHEEL);
+    CHECK(step() == (Commands{"notes", "map"}));
+
+    // What's still held when typing ends isn't a new press.
+    pointer.textInput(true);
+    push(SDL_EVENT_KEY_DOWN);
+    CHECK(step().empty() && events == 1);
+    pointer.textInput(false);
+    CHECK(step().empty());
+    push(SDL_EVENT_KEY_UP);
+    CHECK(step().empty());
+    push(SDL_EVENT_KEY_DOWN);
+    CHECK(step() == Commands{"notes"});
+}
+
 void testAdventurePointerShortInput() {
     CHECK(SDL_Init(SDL_INIT_GAMEPAD));
     SdlSystem sys;
@@ -2088,6 +2142,7 @@ static const reluva::test::Suite kSuite(
         {"adventure pointer short input", [](const std::filesystem::path &) { testAdventurePointerShortInput(); }},
         {"adventure pointer ownership", [](const std::filesystem::path &) { testAdventurePointerOwnership(); }},
         {"Alt in a shortcut", [](const std::filesystem::path &) { testAltInShortcut(); }},
+        {"adventure pointer own commands", [](const std::filesystem::path &) { testAdventurePointerOwnCommands(); }},
         {"adventure pointer basic set", [](const std::filesystem::path &) { testAdventurePointerBasic(); }},
         {"NetImmerse short input", [](const std::filesystem::path &) { testNetImmerseShortInput(); }},
         {"NetImmerse pointer ownership", [](const std::filesystem::path &) { testNetImmersePointerOwnership(); }},

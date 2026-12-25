@@ -9,6 +9,9 @@
 #include <cmath>
 #include <deque>
 #include <map>
+#include <string>
+#include <utility>
+#include <vector>
 
 namespace reluva::input {
 
@@ -48,10 +51,19 @@ public:
         return result;
     }
 
-    /** Configure the adapter only for actual game launches, not viewers/tests. */
-    void configure(PointerCommands commands, const std::map<std::string, std::string> &settings) {
+    /** Configure the adapter only for actual game launches, not viewers/tests.
+     * `own` are commands only this game has, in the same context as the rest:
+     * takeCommands() says when they're given.
+     */
+    void configure(PointerCommands commands, const std::map<std::string, std::string> &settings,
+                   const std::vector<Action> &own = {}) {
         _commands = commands;
         _actions = actions(commands);
+        _ownHeld.clear();
+        for (const Action &action : own) {
+            _actions.push_back(action);
+            _ownHeld[action.id] = false;
+        }
         _reserved.clear();
         for (auto &action : _actions) {
             action.exclusive = true;
@@ -167,6 +179,9 @@ public:
         return true;
     }
 
+    /** The game's own commands given since this was last asked, by their ids; to ask after poll(). */
+    std::vector<std::string> takeCommands() { return std::exchange(_given, {}); }
+
     /** Coordinates of the last mapped pointer event, in game pixels. */
     bool virtualPointer() const { return _virtualPointer; }
     /** Draw the controller marker directly into a presentation copy, never game state.
@@ -250,6 +265,9 @@ private:
             sendKey(i);
         }
         _wheelUp = _wheelDown = false;
+        for (auto &[id, held] : _ownHeld)
+            held = false;
+        _given.clear();
     }
     void syncDigital() {
         auto value = [&](const char *id) { return _armed && !_text ? std::abs(_resolver.value(id)) : 0.0f; };
@@ -268,6 +286,12 @@ private:
         for (int i = 0; i < 5; ++i) {
             _held[i] = !_text && value(ids[i]) != 0;
             sendKey(i);
+        }
+        for (auto &[id, held] : _ownHeld) {
+            const bool down = value(id.c_str()) != 0;
+            if (down && !held)
+                _given.push_back(id);
+            held = down;
         }
         if (_commands == PointerCommands::kGenerations) {
             const bool up = value("wheel_up") != 0;
@@ -327,6 +351,8 @@ private:
     std::vector<Action> _actions;
     std::vector<std::string> _reserved;
     std::deque<Event> _pending;
+    std::map<std::string, bool> _ownHeld; // the game's own commands, and whether each is held
+    std::vector<std::string> _given;
     bool _enabled = false;
     PointerCommands _commands = PointerCommands::kBasic;
     bool _focused = true;
