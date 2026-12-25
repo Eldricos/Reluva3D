@@ -3550,6 +3550,26 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
     Not won outright: one ship, phasers only, can't bring down two
     battleships in the 10,000 frames before they leave, and towing the
     transport takes the ship off the map rather than holding them.
+  - The surrender path, tried again from the same save (`save-T1`'s
+    fleet: Bold, Acceptor, Purview):
+    - The demand's two tests (0x10002170) *(from the code)*:
+      - The Federation ship must be within 50.0 (0x10043160).
+      - The average, over the Federation ships still in the battle, of
+        a value the game returns for request 0x400000 (0x10017850, 100
+        when unanswered) must be at least 80.0 (0x10043168).
+    - Fought with phasers from 16,900 (`-attack 'USS Clark' -standoff
+      1 4`), Clark was at 0.99 health at 24,800, 0.93 at 26,500 and
+      0.86 at 31,500, its repairs undoing much of the damage. Dr.
+      Sevrin showed relation 2 by 28,000 *(seen, not traced)*.
+    - Hailed from 10.8, the menu offered only HAIL. Hailed from 3.0
+      (`-hail-within 3`, from 34,446), DEMAND SURRENDER was under HAIL
+      at 34,560 and gone by 34,620 *(confirmed)*. With the ships
+      unharmed refusing before, the value is likely damage, beyond
+      what phasers do here *(inferred)*.
+
+    Not won outright: the surrender that would drop the Federation
+    ships' shields wants them badly damaged first, and the heavy
+    weapons can't be used on them.
 - **A Thief In The Night** (`ISC_X4M1BThief`), named in another copy,
   the Federation's mission from the other side: four unmanned ISC
   transports, each by an ISC Defense Platform, and two Hydran ships
