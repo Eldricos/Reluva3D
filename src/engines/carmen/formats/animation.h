@@ -27,7 +27,7 @@ struct Animation {
         kNext,    ///< Steps to go by from here, signed, while there are times left.
         kWait,    ///< Ticks, 16 bits.
         kCall,    ///< One of the program's functions.
-        kShowAll, ///< Has the next frame bring all of the area to the screen, not only what changed.
+        kShowAll, ///< Shows the whole area as it was before, with none of the pictures.
         kColor,   ///< Sprite, then 0: every pixel; -1: see-through; else a shape in the colour before it.
         kSound,   ///< Which, and whether to wait for it.
         kMode,    ///< Sprite, how its pixels are combined.

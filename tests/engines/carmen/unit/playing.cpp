@@ -22,11 +22,11 @@ namespace {
 
 using Ids = std::vector<uint16_t>;
 
-constexpr uint16_t kBell = 10010;    // the speaker's and a digitised one
-constexpr uint16_t kMoving = 10225;  // no notes for the speaker, and a digitised one that repeats
-constexpr uint16_t kOpening = 10250; // the speaker's alone
-constexpr uint16_t kTitle = 13000;   // the speaker's and a tune
-constexpr uint16_t kLooped = 10005;  // the speaker's alone, and repeats
+constexpr uint16_t kBell = 10010;               // the speaker's and a digitised one
+constexpr uint16_t kMoving = 10225;             // no notes for the speaker, and a digitised one that repeats
+constexpr uint16_t kOpening = 10250;            // the speaker's alone
+constexpr uint16_t kTitle = 13000;              // the speaker's and a tune
+constexpr uint16_t kLooped = test::kCarmenLoop; // the speaker's alone, and repeats
 
 struct Fixture {
     GameData data;

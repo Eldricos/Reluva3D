@@ -69,13 +69,19 @@ void testProgram(const std::filesystem::path &tmp) {
     const carmen::Pointer &pointer = program.pointer();
     CHECK(pointer.hotX == 1 && pointer.hotY == 2 && pointer.inside[2] == 0x4000 && pointer.around[1] == 0x1fff);
     CHECK(program.titleGlow()[25].r == carmen::vgaColor(25, 0, 0).r && program.titleGlow()[25].g == 0);
-    CHECK(program.titleAnimation().steps.size() == 4);
+    CHECK(program.scene(carmen::Scene::kTitle).at(0).steps.size() == 4);
 
     using carmen::TextGroup;
     CHECK(program.text(TextGroup::kFloors, 2) == "AB" && program.text(TextGroup::kSuspects, 15) == "Hugo Mann");
     CHECK(program.text(TextGroup::kFloors, 4).empty() && program.text(TextGroup::kFloors, -1).empty());
     CHECK(program.beep() == test::makeBeep(10) && program.promotions()[6] == 80);
-    CHECK(program.labAnimation().steps.size() == 5 && program.loungeAnimations()[2].steps.size() == 4);
+    CHECK(program.scene(carmen::Scene::kLab).at(0).steps.size() == 5);
+    CHECK(program.scene(carmen::Scene::kLounge).at(2).steps.size() == 4);
+    CHECK(program.menu(carmen::Menu::kSearch).size() == 4 && program.menu(carmen::Menu::kSearch)[3] == "AAAA");
+    CHECK(program.menu(carmen::Menu::kDossiers, 3)[1] == "BAAAA");
+    CHECK(program.suspects().size() == 16);
+    CHECK((program.suspects()[5].traits == std::array<uint8_t, 5>{2, 3, 1, 2, 2}));
+    CHECK(program.hours(6).middle == 46 && program.hours(6).spread == 2);
 
     CHECK(program.open(tmp / "NONE.EXE", release.program));
     CHECK(program.open(tmp / "CAR4.DAT", release.program));
@@ -90,10 +96,20 @@ void testProgram(const std::filesystem::path &tmp) {
     wrong.titleGlow = wrong.texts[carmen::Text::kAbout]; // letters are brighter than any colour
     CHECK(program.open(tmp / carmen::kProgram, wrong));
     wrong = release.program;
-    wrong.titleAnimation = 0xffff;
+    wrong.scenes[carmen::Scene::kTitle] = {0xffff};
     CHECK(program.open(tmp / carmen::kProgram, wrong));
     wrong = release.program;
-    wrong.labAnimation = 0xffff;
+    wrong.suspects = wrong.texts[carmen::Text::kAbout]; // letters, higher than any kind of a trait
+    CHECK(program.open(tmp / carmen::kProgram, wrong));
+    wrong.suspects = 0xffff;
+    CHECK(program.open(tmp / carmen::kProgram, wrong));
+    wrong = release.program;
+    wrong.hours = wrong.hoursSpread; // none left for some
+    CHECK(program.open(tmp / carmen::kProgram, wrong));
+    wrong.hours = 0xffff;
+    CHECK(program.open(tmp / carmen::kProgram, wrong));
+    wrong = release.program;
+    wrong.menus[carmen::Menu::kData] = {0x100};
     CHECK(program.open(tmp / carmen::kProgram, wrong));
     wrong = release.program;
     wrong.beep = 0x200;

@@ -59,8 +59,6 @@ constexpr Rect kForm{164, 40, 318, 190};     // DS:3436
 constexpr Rect kFormText{172, 46, 312, 186}; // DS:343e
 constexpr Rect kNameLine{198, 74, 286, 84};  // DS:3446
 constexpr Rect kUnderName{196, 84, 288, 85}; // DS:344e
-constexpr uint8_t kAgentName = 6;            // of the names that texts call for
-constexpr uint8_t kAgentRank = 7;
 
 // The Lab and the Lounge.
 constexpr uint16_t kLabSet = 200;
@@ -299,11 +297,11 @@ void Rooms::sayOnFile(const Agent &agent) {
 }
 
 void Rooms::lab() {
-    playScene(kLabSet, _screen.data().program().labAnimation(), kLabSayings);
+    playScene(kLabSet, _screen.data().program().scene(Scene::kLab).at(0), kLabSayings);
 }
 
 void Rooms::lounge() {
-    const auto &animations = _screen.data().program().loungeAnimations();
+    const auto &animations = _screen.data().program().scene(Scene::kLounge);
     const int which = _chance.upTo(int(animations.size()) - 1);
     playScene(kLoungeSet, animations[size_t(which)], uint16_t(kLoungeSayings + which));
 }

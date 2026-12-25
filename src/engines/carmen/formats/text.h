@@ -23,7 +23,19 @@ struct TextList {
 
 Error readTexts(std::span<const uint8_t> data, TextList &out);
 
-/** The words that change with the game, such as a country's name, by the number texts call them by. */
+/** The numbers that texts call words by which change with the game. */
+///@{
+constexpr uint8_t kThiefPronoun = 1; ///< "He" at a sentence's start, "he", "his", "him" and "man", or a woman's.
+constexpr int kThiefPronouns = 5;
+constexpr uint8_t kAgentName = 6;
+constexpr uint8_t kAgentRank = 7;
+constexpr uint8_t kThiefName = 8;
+constexpr uint8_t kSceneName = 9; ///< The country that something was stolen from.
+constexpr uint8_t kTreasureName = 10;
+constexpr uint8_t kPlaceName = 11; ///< The country the agent is in.
+///@}
+
+/** Those words, by their numbers. */
 using Names = std::map<uint8_t, std::string>;
 
 /**

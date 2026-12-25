@@ -242,14 +242,14 @@ void testAnimation(const std::filesystem::path &tmp) {
     uint64_t start = player.getMillis();
     shownAfter({{Op::kSound, {12, 1}}});
     CHECK(player.getMillis() - start >= 40 && player.getMillis() - start < 80 && sounds.playing().empty());
-    sounds.play(10005);
+    sounds.play(test::kCarmenLoop);
     shownAfter({{Op::kSound, {99, 0}}, {Op::kPlay, {1, 9}}});
     CHECK(sounds.playing().size() == 1);
     shownAfter({{Op::kSound, {255, 0}}});
     CHECK(sounds.playing().empty());
     // Whatever the player does stops one that's waited for.
     start = player.getMillis();
-    sounds.play(10005);
+    sounds.play(test::kCarmenLoop);
     player.press(start + 100, 'x');
     shownAfter({{Op::kSound, {254, 0}}});
     CHECK(player.getMillis() - start < 200);

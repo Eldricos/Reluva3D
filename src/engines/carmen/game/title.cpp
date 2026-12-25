@@ -199,7 +199,7 @@ void Title::name() {
                 _screen.setColor(logoReds + int(i), vgaColor(level, 0, 0));
         _screen.wait(4);
     }
-    animate(_screen, _sounds, program.titleAnimation(), pictures);
+    animate(_screen, _sounds, program.scene(Scene::kTitle).at(0), pictures);
     notice.run(2);
     credits(pictures);
     _screen.fadeOut({kStar, kDimmestStar, kDimStar});

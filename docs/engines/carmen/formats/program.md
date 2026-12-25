@@ -48,6 +48,14 @@ are: the names of files, C's own messages and some chance ones too.
 | DS:208c | What the Hall of Fame says when it's empty |
 | DS:2532 to DS:273d | The desks and their duty rosters |
 | DS:276c | San Francisco, on the Chronoskimmer |
+| DS:2a34 to DS:2a7b | What the [Chronoskimmer](../systems/chronoskimmer.md) says as it checks itself |
+| DS:2b75 | The USA with its article, for the alert |
+| DS:2c8b to DS:2ee3 | The alert, and the trips |
+| DS:2811 to DS:2865, DS:3152, DS:31a2 | Giving a case up, saving it, and going home |
+| DS:0356 to DS:03ce, DS:0d9b | Searching; "Continue" is at DS:2a06 |
+| DS:300a to DS:30ef | The evidence computer and its warrants |
+| DS:0daa to DS:0f22 | The Capture Robot |
+| DS:03db to DS:08f2 | What the Chief says at the end of a case |
 | DS:3218 to DS:36ff | Personnel: what Diane says, the form, and the names it doesn't take |
 
 Some go together, one for each floor or button, and are found by a table of
@@ -61,6 +69,16 @@ their offsets:
 | DS:2550 | 4 | How each greets |
 | DS:273e | 4 | What each says with the Chronoskimmer. The agent's name and rank go in as in a file's text ([text.md](text.md#in-a-string)) |
 | DS:3514 | 4 | Their names |
+
+A menu is a byte, how many buttons it has words for, and then those, the
+bottom button's first *(confirmed)*:
+
+| Place | Menu |
+|---|---|
+| DS:277a | Search |
+| DS:279a | Data |
+| DS:27b2 | Abort |
+| DS:2ef9, DS:2f3d, DS:2f83, DS:2fbe | The dossiers' four pages |
 
 ### The font
 
@@ -126,16 +144,30 @@ At DS:3b8, seven bytes: how many cases an agent has solved when they go up
 from each rank: 1, 6, 15, 25, 35, 50 and 80 (0166:0975) *(from the code)*.
 The ranks' names are text 8003 ([text.md](text.md#where-the-texts-are)).
 
+### The hours
+
+At DS:2e84, seven bytes, the middle of the hours a case can have at each
+rank, and at DS:2e8c seven more, how many more or fewer it can be: 34 and 6,
+34 and 8, 39 and 7, 44 and 6, 48 and 5, 52 and 4, 55 and 3 (0560:1568).
+Those of ranks 2 to 6 haven't been seen in a case *(from the code)*.
+
 ### Animations
 
 Scripts that move up to five sprites, whose pictures are a set's
-(0857:1524). Those read so far:
+(0857:1524):
 
 | Place | What | Its set |
 |---|---|---|
 | DS:14bc | The title's letters | 40 |
 | DS:1967 | The Lab | 200 |
 | DS:1762, DS:1845, DS:1924 | The Lounge: a drink, one spilt, and none | 220 |
+| DS:12b2 | The scanner's ray | 780 |
+| DS:12dd, DS:1358, DS:1383, DS:13ae, DS:1b80, DS:1abd, DS:1bef | The seven henchmen | 400, and each 20 on |
+| DS:1429, DS:14d7, DS:1592, DS:15c1, DS:15f8, DS:167b | The six accomplices | 560, and each 20 on |
+| DS:1a02 | The Capture Robot, put together | 900 |
+| DS:1c1a, DS:1c3d, DS:1c78, DS:1cab, DS:1d35, DS:1d8b | The thief found: turning, looking about, twice, and running left, right, and to a stop | 960, or 980 for a woman |
+| DS:1cea, DS:1d6c | The Capture Robot, flying in, and after them | 920 |
+| DS:1df2, DS:1e49 | The robot coming down over them, and going up | 900 |
 
 | Offset | Size | Field |
 |---|---|---|
@@ -154,11 +186,11 @@ Scripts that move up to five sprites, whose pictures are a set's
 | 6 | count | How many times step 7 is to go back |
 | 7 | `i8` | Goes so many steps on or back, while there are times left |
 | 8 | `i16` | Waits so many ticks |
-| 9 | | Calls one of the program's functions *(from the code)* |
-| 10 | | Has the next frame bring the whole area to the screen, not only what changed |
+| 9 | | Calls one of the program's functions *(from the code)*. None of the scripts above has it |
+| 10 | | Shows the whole area as it was before the animation, at once, which takes its pictures off again *(confirmed)* |
 | 11 | sprite, colour | 0: draws it with every pixel; -1: without those of colour 0; else as a shape, in this colour less 1 |
 | 12 | which, whether to wait | Plays a [sound](../systems/sound.md#what-plays-when), and waits till it's over. 254 only waits, and 255 stops them |
-| 13 | sprite, mode | Sets how its pixels are combined with those there *(from the code)*. The Lounge has it for the drink as it's poured, which looks the same without it |
+| 13 | sprite, mode | Sets how its pixels are combined with those there *(from the code)*. The Lounge and the Capture Robot have it, and look the same without it *(confirmed)* |
 
 ### The suspects
 
@@ -171,7 +203,8 @@ At DS:1154, 16 records of 8 bytes *(from the code)*:
 | 6 | 2 | where the name is, in the data segment |
 
 The portraits are 850 to 865 of `DOSSIERS.DAT`, in the same order; the
-first suspect's is 866 instead in a case at rank 6 (02fb:00ca).
+first suspect's is 866 instead for an agent of rank 6 (02fb:00ca).
+Each stands in its colours *(confirmed)*.
 
 ## Behaviour
 
@@ -194,9 +227,8 @@ first suspect's is 866 instead in a case at rank 6 (02fb:00ca).
 pointer, the title's colours and animation, and the texts from it by their
 places, which `releases()` in `src/engines/carmen/detection.cpp` holds for
 each release. The texts and tables above have theirs there: each of the
-others is added with the part of the game that shows it. Of the suspects'
-table only the names are read yet. `animate` plays the animations, but for
-steps 9 and 13.
+others is added with the part of the game that shows it. `animate` plays the
+animations, but for steps 9 and 13.
 
 ## Sources and checks
 

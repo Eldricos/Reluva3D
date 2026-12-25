@@ -73,6 +73,80 @@ enum class Text {
     kNoAgents,
 
     kHome, ///< Where the Chronoskimmer is at first.
+
+    // What the panel of the Chronoskimmer says. Most have names in them, which are filled in as they're shown.
+    kSystemCheck, ///< The first three an agent sees, once a run.
+    kDiagnostics,
+    kNoAnomalies,
+    kTheUSA, ///< The one country that needs an article.
+    kCrimeAlert,
+    kTheft, ///< A year is put in.
+    kSomeoneSeen,
+    kHoursGiven, ///< Their number is put in.
+    kCountingOnYou,
+    kPrepareToJump, ///< A year is put in.
+    kActivatingWarp,
+    kCoordinatesLocked,
+    kWarpSequencing,
+    kLaunch,
+    kReturning,
+    kNowhere,     ///< Where an agent goes who has given a case up.
+    kWastingTime, ///< Said to them there.
+    kContinue,    ///< The button to go on.
+    kMore,        ///< The same, when there's more to read.
+    kEndProgram,  ///< Asks whether to.
+    kEndYes,      ///< Its buttons.
+    kEndNo,       ///< @copydoc kEndYes
+    kSaveCase,    ///< Shown while it's done.
+    kCaseNotSaved,
+
+    // Searching.
+    kHenchman,
+    kRightTrack,
+    kObjectFound,
+    kScanFurther,
+    kBackground, ///< What the object says of its time is put in.
+
+    // The evidence computer.
+    kCompute,
+    kInputRequired,
+    kWarrantEntered,
+    kWarrantIssued, ///< A name is put in.
+    kWarrantCanceled,
+    kRobotActivated,
+    kInsufficientData,
+    kPossibleSuspects,
+    kNoSuspects,
+
+    // The end of a case: the Capture Robot, then the Chief.
+    kSuspectLocated,
+    kBayDoorsOpen,
+    kRobotLaunched,
+    kRobotLocked,
+    kSuspectTracked,
+    kRobotDisengaged,
+    kNoArrest,
+    kFalseArrest,
+    kStandBy,
+    kFromTheChief, ///< Begins the next one's text.
+    kOutOfTime,
+    kUnsolved,
+    kCaseSolved,
+    kReturned, ///< A year is put in.
+    kPrison,
+    kCaptured,
+    kNoWarrant,
+    kTrailed,
+    kWrongWarrant, ///< A name is put in.
+    kOnYourRecord,
+    kCommendation,
+    kNextCase, ///< Asks for it.
+    kNextYes,  ///< Its buttons.
+    kNextNo,   ///< @copydoc kNextYes
+    kGoodWork,
+    kRest,
+    kStudy,
+    kGoodbye,
 };
 
 /** Texts that go together, one for each of what they're about. */
@@ -84,6 +158,50 @@ enum class TextGroup {
     kFloorAgents,   ///< Who's on each floor.
     kRosterButtons, ///< The roster's four, from the left.
     kSuspects,      ///< The names of all.
+};
+
+/** Animations that belong together. */
+enum class Scene {
+    kTitle,       ///< The title's letters growing.
+    kLab,         ///< The one there is.
+    kLounge,      ///< Any of these may play.
+    kHenchmen,    ///< One of each.
+    kAccomplices, ///< One of each.
+    kScan,        ///< The scanner's ray over the view.
+    kWarrant,     ///< The Capture Robot being got ready.
+    kArrest,      ///< Those of the thief's arrest, by Arrest.
+};
+
+/** The animations of an arrest, by their place among Scene::kArrest's: what the thief does, and the Capture Robot. */
+enum class Arrest {
+    kTurns,
+    kLooksAbout,
+    kRunsLeft,
+    kRobotFliesIn,
+    kRunsRight,
+    kRobotFollows,
+    kStops,
+    kLooksAgain,
+    kRobotLowers,
+    kRobotRises,
+};
+
+/** What the buttons beside the Chronoskimmer's panel are for at a time: the one at the bottom, then from the top. */
+enum class Menu { kSearch, kData, kAbort, kDossiers };
+
+constexpr int kSuspects = 16;
+constexpr int kMostHours = 99; // that a case can have, as the clock has two figures
+constexpr int kTraits = 5;     // what's known of a suspect: sex, hair, eyes, favourite artist and author
+
+/** A suspect, whose name is in TextGroup::kSuspects. */
+struct Suspect {
+    std::array<uint8_t, kTraits> traits{}; // each by its place among what it can be, from 1
+};
+
+/** How many hours a case can be given, at a rank. */
+struct Hours {
+    int middle = 0;
+    int spread = 0; // so many more or fewer
 };
 
 /** The mouse pointer: 16 rows of 16 pixels, a bit each, the leftmost the highest. */
@@ -114,11 +232,13 @@ struct ProgramLayout {
     uint16_t font = 0;
     uint16_t palette = 0;
     uint16_t titleGlow = 0;
-    uint16_t titleAnimation = 0;
-    uint16_t labAnimation = 0;
-    std::array<uint16_t, 3> loungeAnimations{};
+    std::map<Scene, std::vector<uint16_t>> scenes;
     uint16_t promotions = 0;
+    uint16_t suspects = 0;
+    uint16_t hours = 0;       // the middle of each rank's
+    uint16_t hoursSpread = 0; // and how far from it they go
     std::map<Text, uint16_t> texts;
+    std::map<Menu, std::vector<uint16_t>> menus; // one that has pages has more than one
     std::map<TextGroup, TextGroupLayout> textGroups;
 };
 
@@ -137,36 +257,38 @@ public:
     const Pointer &pointer() const { return _pointer; }
     /** The colours that run through the title's letters. */
     const Glow &titleGlow() const { return _titleGlow; }
-    /** The title's letters growing. */
-    const Animation &titleAnimation() const { return _titleAnimation; }
-    /** What plays in the lab, and what may in the lounge. */
-    ///@{
-    const Animation &labAnimation() const { return _labAnimation; }
-    const std::array<Animation, 3> &loungeAnimations() const { return _loungeAnimations; }
-    ///@}
+    /** A scene's animations; none if the release's layout doesn't have them. */
+    const std::vector<Animation> &scene(Scene id) const;
     /** The PC speaker's sound for what the player can't do, as a file of sounds would hold it. */
     const std::vector<uint8_t> &beep() const { return _beep; }
     /** How many cases an agent has solved when each rank ends, from the first. */
     const std::array<uint8_t, kRanks> &promotions() const { return _promotions; }
+    /** All suspects, in the order of their names. */
+    const std::vector<Suspect> &suspects() const { return _suspects; }
+    /** How many hours an agent of that rank can be given. */
+    const Hours &hours(int rank) const { return _hours.at(size_t(rank)); }
     /** The text's bytes, or none if the release's layout doesn't have it. */
     const std::string &text(Text id) const;
     /** The same for one of a group. */
     const std::string &text(TextGroup group, int i) const;
     /** All of a group's. */
     const std::vector<std::string> &texts(TextGroup group) const;
+    /** What a menu's buttons say, on one of its pages. */
+    const std::vector<std::string> &menu(Menu id, int page = 0) const;
 
 private:
     Font _font;
     Colors _colors{};
     Pointer _pointer;
     Glow _titleGlow{};
-    Animation _titleAnimation;
-    Animation _labAnimation;
-    std::array<Animation, 3> _loungeAnimations;
+    std::map<Scene, std::vector<Animation>> _scenes;
     std::vector<uint8_t> _beep;
     std::array<uint8_t, kRanks> _promotions{};
+    std::vector<Suspect> _suspects;
+    std::array<Hours, kRanks> _hours{};
     std::map<Text, std::string> _texts;
     std::map<TextGroup, std::vector<std::string>> _textGroups;
+    std::map<Menu, std::vector<std::vector<std::string>>> _menus;
 };
 
 } // namespace reluva::carmen

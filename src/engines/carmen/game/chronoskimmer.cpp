@@ -40,7 +40,7 @@ enum Panel { kCase, kWorks, kLid, kScreen };
 constexpr uint16_t kHomeSet = 67; // the view at Acme's
 constexpr int kPlaceBank = 6;
 constexpr Point kPlaceAt{8, 32};
-constexpr Rect kPlaceName{3, 6, 153, 17}; // DS:29fe
+constexpr Rect kNamePlate{3, 6, 153, 17}; // DS:29fe
 
 constexpr int kFirstYear = 1990; // when the game is from; it takes an earlier one for a clock that isn't set
 constexpr int kYearDigits = 4;
@@ -96,8 +96,8 @@ void Chronoskimmer::open(int year) {
 // By 0560:267f and 0560:0762.
 void Chronoskimmer::drawPlace(Canvas &canvas, uint16_t set, const std::string &name) {
     canvas.picture(kPlaceAt.x, kPlaceAt.y, _screen.load(DataFile::kInterface, set, kPlaceBank)[0]);
-    canvas.fill(kPlaceName, _parts.color(kPlateColor));
-    write(canvas, _screen.font(), name, kPlaceName, Along::kCenter, Along::kCenter, kBlack);
+    canvas.fill(kNamePlate, _parts.color(kPlateColor));
+    write(canvas, _screen.font(), name, kNamePlate, Along::kCenter, Along::kCenter, kBlack);
 }
 
 // By 0560:0643.

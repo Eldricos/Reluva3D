@@ -21,12 +21,36 @@ constexpr uint8_t kNoPicture = 255;
 constexpr uint8_t kStopSounds = 255;
 constexpr uint8_t kWaitForSounds = 254;
 
-// The sounds that steps give by number, from the 11th on: those of the lab and the lounge (0000:0f12).
-constexpr size_t kFirstSound = 11;
-constexpr std::array<uint16_t, 7> kSounds = {10950, 10150, 10051, 10052, 10050, 10252, 10024};
-// The lab's bang is another if it can't be digitised.
-constexpr uint16_t kBang = 10252;
-constexpr uint16_t kSpeakerBang = 10800;
+// A sound, and another for where it can't be digitised.
+struct EitherSound {
+    uint16_t digitised = 0;
+    uint16_t other = 0;
+    int rate = 0; // of the first, if it isn't its own
+};
+constexpr EitherSound same(uint16_t id) {
+    return {id, id};
+}
+
+// The sounds that steps give by number: those of the accomplices and the henchmen, then those of the lab and the
+// lounge (0000:0f12).
+constexpr std::array<EitherSound, 18> kSounds = {{{10009, 10015, 5500},
+                                                  same(10325),
+                                                  {10009, 10375, 16000},
+                                                  same(10450),
+                                                  {10252, 10800},
+                                                  same(10256),
+                                                  same(10410),
+                                                  same(10009),
+                                                  same(10380),
+                                                  same(10257),
+                                                  {10270, 10257},
+                                                  same(10950),
+                                                  same(10150),
+                                                  same(10051),
+                                                  same(10052),
+                                                  same(10050),
+                                                  {10252, 10800},
+                                                  same(10024)}};
 
 struct Sprite {
     bool shown = false;
@@ -50,9 +74,10 @@ Rect joined(const Rect &a, const Rect &b) {
 
 class Player {
 public:
-    Player(Screen &screen, Sounds &sounds, const Animation &animation, const PictureBank &pictures)
-        : _screen(screen), _sounds(sounds), _animation(animation), _pictures(pictures), _background(screen.canvas()),
-          _drawn(animation.area) {
+    Player(Screen &screen, Sounds &sounds, const Animation &animation, const PictureBank &pictures,
+           std::span<const uint16_t> own)
+        : _screen(screen), _sounds(sounds), _animation(animation), _pictures(pictures), _own(own),
+          _background(screen.canvas()), _drawn(animation.area) {
         if (animation.background)
             _background.fill(animation.area, uint8_t(animation.background - 1));
         _next = _background;
@@ -70,6 +95,7 @@ private:
     Sounds &_sounds;
     const Animation &_animation;
     const PictureBank &_pictures;
+    std::span<const uint16_t> _own;
     Canvas _background;
     Canvas _next;
     Rect _drawn;   // what differs from the background on the screen
@@ -104,7 +130,8 @@ void Player::step(const Animation::Step &step) {
         _screen.wait(step.word(0));
         return;
     case Op::kShowAll:
-        _drawn = _animation.area;
+        _screen.canvas().copy(_background, _animation.area);
+        _drawn = {};
         return;
     case Op::kSound:
         sound(args[0], args[1]);
@@ -146,9 +173,14 @@ void Player::sound(uint8_t which, bool wait) {
         _sounds.stop();
         return;
     }
-    if (which >= kFirstSound && which < kFirstSound + kSounds.size()) {
-        const uint16_t id = kSounds[which - kFirstSound];
-        _sounds.play(id == kBang && !_sounds.digitised() ? kSpeakerBang : id);
+    if (which < kSounds.size()) {
+        const EitherSound &sound = kSounds[which];
+        if (_sounds.digitised())
+            _sounds.play(sound.digitised, sound.rate);
+        else
+            _sounds.play(sound.other);
+    } else if (which - kSounds.size() < _own.size()) {
+        _sounds.play(_own[which - kSounds.size()]);
     }
     if (wait || which == kWaitForSounds)
         waitForSounds(_screen, _sounds);
@@ -198,8 +230,9 @@ void waitForSounds(Screen &screen, Sounds &sounds) {
             sounds.stop();
 }
 
-void animate(Screen &screen, Sounds &sounds, const Animation &animation, const PictureBank &pictures) {
-    Player(screen, sounds, animation, pictures).play();
+void animate(Screen &screen, Sounds &sounds, const Animation &animation, const PictureBank &pictures,
+             std::span<const uint16_t> own) {
+    Player(screen, sounds, animation, pictures, own).play();
 }
 
 } // namespace reluva::carmen

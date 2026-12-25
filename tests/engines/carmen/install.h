@@ -15,6 +15,7 @@
 #include "tests/support/big_endian_writer.h"
 #include "tests/support/mz_writer.h"
 
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <map>
@@ -177,6 +178,9 @@ inline CarmenBytes makeRecording(int hundredths, bool repeats = false) {
     return out;
 }
 
+/** A sound of the playable install's that the speaker repeats till it's told to stop, and that the game never plays. */
+constexpr uint16_t kCarmenLoop = 10001;
+
 /**
  * Makes the install, and gives the release it is: every file with its own
  * hashes, as the known releases have.
@@ -184,6 +188,8 @@ inline CarmenBytes makeRecording(int hundredths, bool repeats = false) {
  */
 inline carmen::Release makeCarmen(const std::filesystem::path &dir, bool playable = false) {
     using namespace std::string_literals;
+    using carmen::Menu;
+    using carmen::Scene;
     using carmen::Text;
     using carmen::TextGroup;
     std::filesystem::create_directories(dir);
@@ -197,14 +203,23 @@ inline carmen::Release makeCarmen(const std::filesystem::path &dir, bool playabl
                              .font = 0x10,
                              .palette = 0xa0,
                              .titleGlow = 0x180,
-                             .titleAnimation = 0x1d0,
-                             .labAnimation = 0x480,
-                             .loungeAnimations = {0x4b0, 0x4b0, 0x4b0},
+                             .scenes = {{Scene::kTitle, {0x1d0}},
+                                        {Scene::kLab, {0x480}},
+                                        {Scene::kLounge, {0x4b0, 0x4b0, 0x4b0}},
+                                        {Scene::kHenchmen, std::vector<uint16_t>(7, 0x4b0)},
+                                        {Scene::kAccomplices, std::vector<uint16_t>(6, 0x4b0)},
+                                        {Scene::kScan, {0x4b0}},
+                                        {Scene::kWarrant, {0x4b0}},
+                                        {Scene::kArrest, std::vector<uint16_t>(10, 0x4b0)}},
                              .promotions = 0x520,
+                             .suspects = 0x230,
+                             .hours = 0x528,
+                             .hoursSpread = 0x530,
                              .texts = {{Text::kAbout, 0x60}},
+                             .menus = {},
                              .textGroups = {}}};
     MzImage program;
-    program.memory.resize(0x2000);
+    program.memory.resize(0x4000);
     const auto place = [&](size_t offset, const CarmenBytes &bytes) {
         std::copy(bytes.begin(), bytes.end(), program.memory.begin() + ptrdiff_t(0x20 + offset));
     };
@@ -216,11 +231,16 @@ inline carmen::Release makeCarmen(const std::filesystem::path &dir, bool playabl
         glow.insert(glow.end(), {uint8_t(i), 0, 0});
     place(0x180, glow);
     place(0x1d0, makeAnimation());
+    for (int i = 0; i < carmen::kSuspects; ++i) // no two the same
+        place(0x230 + size_t(i) * 8,
+              {uint8_t(i % 2 + 1), uint8_t(i / 2 % 4 + 1), uint8_t(i / 8 + 1), uint8_t(i % 4 + 1), uint8_t(i / 4 + 1)});
     place(0x400, makePointer());
     place(0x480, makeAnimation(12));
     place(0x4b0, makeAnimation());
     place(0x508, makeBeep(10));
     place(0x520, {1, 6, 15, 25, 35, 50, 80});
+    place(0x528, {40, 41, 42, 43, 44, 45, 46});
+    place(0x530, {2, 2, 2, 2, 2, 2, 2});
     // A text's length tells which it is, as the font has no more than two letters to show.
     uint16_t next = 0x540;
     for (const auto &[id, words] : std::map<Text, std::string>{{Text::kCopyright, "AAAAA"},
@@ -264,11 +284,47 @@ inline carmen::Release makeCarmen(const std::filesystem::path &dir, bool playabl
                                                                {Text::kFloorColumn, "BB"},
                                                                {Text::kHasCase, " A"},
                                                                {Text::kNoAgents, "AABBA"},
-                                                               {Text::kHome, "ABABA"}}) {
+                                                               {Text::kHome, "ABABA"},
+                                                               {Text::kTheUSA, "the Country 3"},
+                                                               {Text::kTheft, "BA \xff\x0a AB \xff\x09 %d"},
+                                                               {Text::kSomeoneSeen, "AB \xff\x05 BA"},
+                                                               {Text::kHoursGiven, "AB %d BA"},
+                                                               {Text::kPrepareToJump, "BB \xff\x0b %d"},
+                                                               {Text::kContinue, "ABB"},
+                                                               {Text::kMore, "BBAB"},
+                                                               {Text::kBackground, "AB %s"},
+                                                               {Text::kWarrantIssued, "BAB %s"},
+                                                               {Text::kPossibleSuspects, "ABBA\r"},
+                                                               {Text::kFromTheChief, "BB\r\r"},
+                                                               {Text::kReturned, "\xff\x0a BA %d"},
+                                                               {Text::kWrongWarrant, "BAB %s"},
+                                                               {Text::kOnYourRecord, "AB \xff\x07 \xff\x06"}}) {
         release.program.texts[id] = next;
         place(next, textBytes(words));
         next = uint16_t(next + words.size() + 1);
     }
+    // The rest of what a case says, which is all by the program's own order.
+    for (int i = int(Text::kSystemCheck); i <= int(Text::kGoodbye); ++i) {
+        const auto id = Text(i);
+        if (release.program.texts.contains(id))
+            continue;
+        std::string words;
+        for (int bits = i; bits; bits /= 2)
+            words += bits % 2 ? "A" : "B";
+        release.program.texts[id] = next;
+        place(next, textBytes(words));
+        next = uint16_t(next + words.size() + 1);
+    }
+    for (const auto &[id, pages] : std::map<Menu, std::vector<std::string>>{
+             {Menu::kSearch, {"\4A\0AA\0AAA\0AAAA"s}},
+             {Menu::kData, {"\3A\0B\0BB"s}},
+             {Menu::kAbort, {"\4A\0AB\0ABB\0ABBB"s}},
+             {Menu::kDossiers, {"\2A\0BA"s, "\2A\0BAA"s, "\2A\0BAAA"s, "\2A\0BAAAA"s}}})
+        for (const std::string &page : pages) {
+            release.program.menus[id].push_back(next);
+            place(next, textBytes(page));
+            next = uint16_t(next + page.size() + 1);
+        }
     std::vector<std::string> suspects(16, "Somebody");
     suspects.back() = "Hugo Mann";
     for (const auto &[id, all] : std::map<TextGroup, std::vector<std::string>>{
@@ -345,6 +401,39 @@ inline carmen::Release makeCarmen(const std::filesystem::path &dir, bool playabl
         addPictureSet(main, 67, 1); // the Chronoskimmer
         addPictureSet(main, 300, 34, 6, 9);
         addPictureSet(main, 350, 4);
+        for (uint16_t id = 400; id <= 520; id = uint16_t(id + 20)) // the henchmen, the accomplices, the scanner's ray
+            addPictureSet(main, id, 4);
+        for (uint16_t id = 560; id <= 660; id = uint16_t(id + 20))
+            addPictureSet(main, id, 4);
+        addPictureSet(main, 780, 4);
+        addPictureSet(main, 900, 6); // the Capture Robot, near and far, and the thief
+        addPictureSet(main, 920, 4);
+        addPictureSet(main, 960, 18);
+        addPictureSet(main, 980, 18);
+        // What the case's phrases are made of; those about the thief say which trait and which of its kinds.
+        const auto list = [&](int id, std::initializer_list<const char *> strings) {
+            CarmenBytes all = {uint8_t(strings.size())};
+            for (const char *words : strings)
+                all = joined({all, textBytes(words)});
+            main[uint16_t(id)] = all;
+        };
+        for (int i = 0; i < 16; ++i)
+            main[uint16_t(8010 + i)] =
+                joined({{1}, textBytes(std::string(size_t(i / 4 + 1), 'A') + std::string(size_t(i % 4 + 1), 'B'))});
+        list(8030, {"AB", "BA"});
+        for (int i = 0; i < 3; ++i) {
+            list(8032 + i, {"AAA", "BBB"});
+            main[uint16_t(8036 + i)] = joined({{2}, textBytes("A \0 A\0B \0 B"s)});
+        }
+        list(8035, {"BAAB", "ABBA"});
+        list(8040, {"He", "he", "his", "him", "man"});
+        list(8041, {"She", "she", "her", "her", "woman"});
+        list(8045, {"AB ", "BA "});
+        list(9000, {"A", "B"});
+        for (int i = 1; i < 5; ++i)
+            list(9000 + i, {"A", "B", "AA", "BB"});
+        list(9005, {"AAAA", "A", "B", "AB", "BA", "BAB"});
+        main[9015] = joined({{16}, textBytes("A\0B\0A\0B\0A\0B\0A\0B\0A\0B\0A\0B\0A\0B\0A\0B"s)});
         bubble[65476] = {7, 1};
         for (int i = 0; i < 7; ++i)
             bubble[uint16_t(65477 + i)] = makeBlock(i + 1);
@@ -372,7 +461,10 @@ inline carmen::Release makeCarmen(const std::filesystem::path &dir, bool playabl
                                  "When"s)}));
     }
     write("COUNTRY.DAT", makeResourceFile(places));
-    write("DOSSIERS.DAT", makeResourceFile({{850, makePicture()}}));
+    std::map<uint16_t, CarmenBytes> dossiers;
+    for (int i = 0; i < (playable ? 17 : 1); ++i)
+        dossiers[uint16_t(850 + i)] = makePicture();
+    write("DOSSIERS.DAT", makeResourceFile(dossiers));
     write("BUBBLE.DAT", makeResourceFile(bubble));
     // Two notes and a rest, over and over: a tenth of a second at 100 ticks.
     std::map<uint16_t, CarmenBytes> speaker = {{10005, {0x80, 100, 0, 0xb8, 0x01, 5, 0, 0, 3, 0x70, 0x03, 2, 0x12, 0}}};
@@ -387,7 +479,17 @@ inline carmen::Release makeCarmen(const std::filesystem::path &dir, bool playabl
         for (const int id : {10150, 10260, 10261, 10262, 10263, 10300})
             speaker[uint16_t(id)] = makeBeep(5);
         speaker[10302] = {0x80, 100, 0, 0xb8, 0x01, 5, 0x12, 0};
+        speaker[kCarmenLoop] = speaker[10005];
+        // A case's: its buttons, a trip, a search, and its end.
+        for (const int id : {10005, 10012, 10280, 10750, 10850, 10900, 10035, 10255, 10390})
+            speaker[uint16_t(id)] = makeBeep(5);
+        for (const int id : {10040, 10303, 10350, 10025, 10400, 10022, 10030, 10800})
+            speaker[uint16_t(id)] = makeBeep(100);
         tunes[12020] = makeTune(4);
+        for (const int id : {12000, 12001, 12002, 12003, 12004, 12040, 12060})
+            tunes[uint16_t(id)] = makeTune();
+        for (const int id : {11001, 11002, 11003})
+            digitised[uint16_t(id)] = makeRecording(10);
         digitised[10260] = makeRecording(5);
         digitised[10010] = makeRecording(30);
         digitised[10200] = makeRecording(80);
