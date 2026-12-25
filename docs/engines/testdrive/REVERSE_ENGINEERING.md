@@ -43,12 +43,39 @@ extended. The facts themselves are on their pages, each with its source.
   first worked out with: the program unpacks to the same bytes, and the
   shapes, the roads' lengths and the tunes' notes are as many. Every
   exported picture was looked at.
-- **The driving** was run from the unpacked program, without the rest of
-  the game: a stage set up by the program's own code (`0x1f4e`, `0x1f93`),
-  then its tick (`0x3b1f`) called over and over, with a script of keys
-  answering its keyboard calls. The gear, revs, speed and place on the
-  road, read after each step, come out the same every time. Reluva's own
-  driving is to be checked against that.
+- **The driving** was read from its code, written anew, and compared with
+  the original's.
+
+### The driving, compared
+
+With [tools/testdrive-re/](../../../tools/testdrive-re/README.md), on a copy
+of the game:
+
+- The unpacked program runs in an emulator without the rest of the game: a
+  stage set up by its own code (`0x1f4e`, `0x1f93`), then its tick
+  (`0x3b1f`) called over and over, with a script's keys answering its
+  keyboard calls.
+- Reluva drives by the same script. After every step the whole state is
+  compared: speed, revs, gears, the lever, place, steering, tyres, limit,
+  every car, the radar, the police and the random numbers' place, 105
+  numbers in all. Those of things that aren't there are left out.
+- The original's copying of the state for its drawing (`0x2013`), and the
+  random number its drawing takes, are done once a step.
+- **The scripts** are of four made-up drivers (`reluva-tool testdrive
+  drive-run`): one careful, one fast, one who stops for the police, and one
+  who presses anything. Two whole games, of 15 stages each, were also driven
+  without a new start: 72,485 steps, no differences.
+- **The made-up states** are for what drives seldom reach: steep angles,
+  crashes, the police at each thing they do, the list of cars full. They
+  keep to what the game can come to. A gear ratio no car has, for one,
+  gives revs that don't fit the original's 16 bits, and there the two
+  differ.
+- **Whether it would notice** a difference was tried by changing the
+  original's code: one number or one branch at a time, 462 of them. Each
+  that can show in a drive was noticed, the last few by states put just at
+  their limits. The rest were looked at one by one: they come to the same
+  thing, change only what's drawn or heard, or need what no road or car
+  has.
 
 ## The tools
 
@@ -59,6 +86,8 @@ extended. The facts themselves are on their pages, each with its source.
 |---|---|
 | `files` | Lists a game folder's files, with their sizes |
 | `check` | Reads every file, and says how much is in each, with a checksum of what was read |
+| `drive` | Drives by a script, and prints every number of the state after each of its lines |
+| `drive-run` | Has four made-up drivers take every car over every stage: how each went, and a checksum of its numbers. Given a folder, it writes their scripts there |
 | `export` | Writes every picture as a PNG, and the cars, the roads, the tunes and the scores as text |
 | `viewer-run` | Runs the data viewer without a window, over every page, and gives a checksum of its screens; `-shots` writes them as PNGs |
 
@@ -78,6 +107,6 @@ and each has its keys on its bottom line:
 
 - **The unpacked program and its disassembly,** made with a short Python
   script for EXEPACK and Capstone.
-- **The driving run alone,** a short Python script on Unicorn, as described
-  under Methods.
+- **The changes to the original's code** that the comparison was tried
+  with, and the drivers' scripts, which `drive-run` writes again.
 - **The pictures as sheets,** and the pictures of the original's screen.
