@@ -1431,6 +1431,39 @@ are unchanged.
 Not done in T19 for these games: the pictures with words in them, and
 the voices' sound.
 
+**T19, Elite Force: what its programs read, measured** (2026-12-25,
+the patched 1.2 release; its adapter still to come). Its text is in
+`ext_data/*.dat` in the pk3s, which the game's code reads through
+Reluva's own file system, so a pack's copies can be laid over them
+there, as Generations' are:
+
+- **Which file**: the code asks for `<name>.dat` when `g_language` is
+  empty or `ENGLISH`, else `<name>_<g_language>.dat`, and `<name>.dat`
+  when that isn't found (qagame.qvm 7547 to 7648). The German and
+  French copies are the game's own.
+- **The files**: the menus' `mp_normaltext` and `mp_buttontext` (a
+  button and its description on a line) and the client's
+  `mp_ingametext`, strings in quotes one after another; `mp_itemnames`,
+  `objectives` and `tactical`, a key and its string; `items` and
+  `infostrings`, blocks with a `pickupname` or `infostring`. Single
+  player's `sp_normaltext`, `sp_buttontext` and `sp_ingametext` are
+  read by its DLLs; the Expansion adds `sp_logs`, `sp_library` and
+  others.
+- **Their limits**: a larger file isn't read, and a larger
+  `mp_normaltext` is a fatal error: `mp_normaltext`
+  and `mp_buttontext` 15,000 bytes (ui.qvm 8953, 9236),
+  `mp_ingametext` 5,000 (cgame.qvm 5121), `mp_itemnames` 5,000
+  (qagame.qvm 7687); `sp_buttontext` 11,000, of which 10,999 are read
+  (efuix86.dll 0x40006793, 0x400067b2), `sp_normaltext` 55,000
+  (0x40006942), `sp_ingametext` 4,000 (efgamex86.dll 0x2002a2c8). The
+  others' not yet found.
+- **The fonts**: `ext_data/fonts.dat` maps each byte to a glyph of the
+  tiny, medium and big fonts (`{x, y, length}`, -1 for none): all three
+  have ASCII and every Latin-1 letter, and nothing from 128 to 160, so
+  no curly quotes, `€` or `Œ`.
+- **To be seen**: `ui-run` reports every picture the menus draw, which
+  serves as their screen for the made-up pack's check.
+
 ### Decisions
 
 | Date | Decision | Why |
