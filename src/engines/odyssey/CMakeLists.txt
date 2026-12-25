@@ -8,6 +8,7 @@ reluva_add_engine(odyssey
     SOURCES
         odyssey.cpp
         formats/erf_archive.cpp
+        formats/gff.cpp
         formats/key.cpp
         formats/resource_archive.cpp
         formats/resource_type.cpp
@@ -17,7 +18,8 @@ reluva_add_engine(odyssey
 reluva_add_engine_tools(odyssey
     SOURCES
         tools/archives.cpp
-        tools/files.cpp)
+        tools/files.cpp
+        tools/gff.cpp)
 
 # Its tests (tests/engines/odyssey/), in reluva-tests: the unit tests by
 # topic, and the engine test, without game files (its record in
@@ -27,9 +29,10 @@ reluva_add_engine_tests(odyssey
     SOURCES
         ${tests}/unit/archives.cpp
         ${tests}/unit/detection.cpp
+        ${tests}/unit/gff.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.archives unit.detection engine)
+        unit.archives unit.detection unit.gff engine)
 
 # Its engine test with the game's own files, when it has one (see
 # docs/DEVELOPMENT.md, Engine tests):

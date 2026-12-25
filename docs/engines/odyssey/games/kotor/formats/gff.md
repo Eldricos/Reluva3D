@@ -1,6 +1,6 @@
 # Knights of the Old Republic: GFF structures
 
-> **Status:** partial · **Code:** none yet · **Checked on:** US 1.0, all 11,136 GFF files, the 84 `.gui` layouts among them · **Confidence:** confirmed unless marked
+> **Status:** decoded · **Code:** `src/engines/odyssey/formats/gff.{h,cpp}`, `src/engines/odyssey/tools/gff.cpp` · **Checked on:** US 1.0, all 11,136 GFF files, the 84 `.gui` layouts among them · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -99,6 +99,24 @@ offsets rather than reading the runs in turn.
 For each list, a u32 count, then that many u32 struct indices. 15 files
 have bytes here that belong to no list, in one gap or several: 11 GITs
 and 4 palettes.
+
+### The order of the records
+
+Files differ in the order they number their structs and fields and lay
+out their indices. In every file the labels come in the order the fields
+first use them, and the field data in the fields' order; the rest
+follows one of these orders, each kind of file one or a few. Several
+writers seem to have made them *(inferred)*.
+
+| Order | Files |
+|---|---|
+| **A walk down the tree:** a struct, then each of its fields in turn, numbered as the walk meets them; a Struct field's struct, or a List's structs one by one, walked as the field is met, before the struct's next field. The field indices in the structs' order, the list indices in the fields' order, an empty list a count of 0, no gaps | 9,891: every ARE, BTC, BTI, IFO, JRL, UTC, UTD, UTE, UTI, UTP, UTS, UTT and UTW; 156 DLG, 106 GIT, 38 PTH (those with no points), 22 UTM, 4 FAC, 3 ITP, 1 GUI |
+| The walk, but each entry's and reply's `SoundExists`, the last field of its struct, numbered after every other field of the file; where structs have six, the first of each struct's numbered, then the second of each, and so on. A field added after the rest *(inferred)* | 1,011 DLG, every one with `SoundExists`, the 29 with six among them; 2 have gaps in their field indices too |
+| The walk, but the structs of a struct's lists walked after its last field; those of its Struct fields as the walk meets them | 81 GUI |
+| A list's structs numbered together, as the list is met, before any struct inside them | 2 GUI; and 8 ITP, whose field indices are laid out as the walk reaches each struct's last field, as the FAC's are |
+| The root's two fields numbered first; then each path point, followed by its connections from the other list, struct and field, before the point's own fields | 94 PTH, every one with points |
+| The walk, but each struct's field indices laid out as the walk reaches its last field, before that field's structs are walked, so after those of the structs in its other fields | 16 FAC, 1 ITP |
+| The walk, with gaps in the field or list indices ([the field indices](#the-field-indices), [the list indices](#the-list-indices)), and the runs out of the structs' or the lists' order | 16 UTM, 11 GIT, 4 ITP, 1 BIC |
 
 ### The field types
 
@@ -206,7 +224,70 @@ file type in lower case: `.are`, `.git` and so on.
 
 ## In Reluva
 
-Not read yet: [phase 2](../PLAN.md#phases).
+`GFF` (`src/engines/odyssey/formats/gff.h`) reads a whole file into a
+tree, and writes a tree back:
+
+- **The tree:** the file's kind (`UTC `) and version; `GFFStruct`s with
+  their type and their fields in order; each `GFFField` with its label,
+  type and value, of every one of [the field types](#the-field-types),
+  16 and 17 among them: integers, floats, strings and ResRefs as their
+  bytes (no code page applied), a `GFFLocString` with its string
+  reference and its strings in order, each with its ID, VOID data as
+  bytes, a struct, a list of structs. A FLOAT's bits, and type 16's and
+  17's, are kept, so a value is written as it was read.
+- **For the engine:** a struct's field by its label (`find`, the first
+  of a repeated label, as of the six `SoundExists`), and getters with a
+  default for a missing label or another type (`getInt` for types 0 to
+  7, `getFloat`, `getString` for CExoStrings and ResRefs, `getLocString`,
+  `getStruct`, `getList` and the rest); a tree built in code with
+  `addByte` to `addList`. A localised string's reference isn't looked up
+  here: [the string table](tlk.md) does that.
+- **What it rejects,** with an error saying which: a file shorter than
+  its header; a version other than `V3.2`; a section past the end of
+  the file; a field's data, a struct's field indices or a list past
+  their section; an index of a struct, a field or a label out of range;
+  a type over 17; a localised string whose strings run past its size; a
+  struct or a field reached twice, which a cycle or one shared by two
+  structs or fields would be; fields whose data adds up to more than
+  the field data, which only data shared between fields could; structs
+  nested over 1,024 deep (the files go 4), as the tree is read, written
+  and freed by recursion. None of these is in the game's files; without
+  the checks for what's reached twice or shared, a file of a megabyte
+  could have the reader copy gigabytes. It doesn't check what a kind's
+  fields are, nor that a struct's labels differ.
+- **What it writes:** the sections in the header's order from byte 56,
+  laid out in [the walk's order](#the-order-of-the-records), the
+  commonest: each label once, in the order the fields first use it. A
+  value kept in the field itself (types 0 to 5 and 8) is written as its
+  own bytes with zeros above them; for a negative CHAR or SHORT, which
+  no file has, that's a guess *(guessed)*. A struct with no fields,
+  which no file has either, is given `0xffffffff` for its field
+  *(guessed)*, which the reader doesn't read. Writing fails
+  for a kind or version that isn't four bytes, a label over 16
+  characters, a type over 17, a ResRef over 255, structs nested over
+  1,024 deep, or a file over 4 GB.
+- **The game's files written back:** all 11,136 read, and each written
+  and read again gives the same tree. 9,891 are written byte for byte as
+  they are; the other 1,245 are the files of [the other
+  orders](#the-order-of-the-records), whose numbering, index runs or
+  gaps the writer doesn't keep, so the 34 with gaps come out shorter.
+- `reluva-tool odyssey gff <file>` prints a file's tree as indented text:
+  each field's label, type and value, a localised string's reference and
+  its strings with their IDs (the language, and whether it's the
+  feminine form), VOID data as its size and MD5.
+- `reluva-tool odyssey gff-check [--differing] <folder>...` reads every
+  GFF file in the folders, found by its signature whatever its name,
+  writes each back and reads it again. It prints the files of each kind
+  and how many are written byte for byte as they were, the structs and
+  fields of each type they hold, where the others first differ
+  (`--differing` names each), and every failure.
+- **Tests:** `odyssey.unit.gff` (`tests/engines/odyssey/unit/gff.cpp`)
+  reads a file built by hand with a field of every type, its field and
+  list indices after gaps; checks the writer's layout record by record;
+  writes every type and reads it back, NaNs and −0 kept; checks the
+  getters' defaults; and has a case for each thing the reader rejects
+  and the writer refuses, with that file cut short at every length, and
+  counts, sizes and offsets of `0xffffffff`.
 
 ## Sources and checks
 
@@ -223,6 +304,21 @@ Not read yet: [phase 2](../PLAN.md#phases).
   offset; every struct, field and label used once; the field data covered
   with no gap or overlap; and each localised string's size. The counts
   are its own.
+- **How the code was checked:** every GFF resource of the BIFs and RIMs
+  was copied out to a folder outside the repository, by the survey's
+  list of resources, and `reluva-tool odyssey gff-check` run over it.
+  It read all 11,136, of the 21 kinds in [the kinds](#the-kinds), with
+  the counts on this page: 235,325 structs, 1,845,627 fields, each
+  type's count, structs four deep and a list of 790. Each read back the
+  same once written. The orders in [the order of the
+  records](#the-order-of-the-records) were found by a throwaway script
+  that laid each file out again in each order and compared the bytes:
+  each file is laid out byte for byte by its row's order, but the 34
+  with gaps, whose structs and fields are numbered as their row's order
+  numbers them. The writer follows the commonest. 100,000 damaged copies
+  of the files were read too, with the compiler's address and
+  undefined-behaviour checks on: each was turned away with its reason,
+  or read, written and read back as the same tree.
 
 ## Open questions
 
@@ -233,3 +329,5 @@ Not read yet: [phase 2](../PLAN.md#phases).
   `SoundExists` alike, either does for these files.
 - Which struct types the program reads, and what UTC's
   `Equip_ItemList` types are.
+- In which order the program lays out the GFF files it writes, its saves
+  among them; none is to hand.
