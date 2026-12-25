@@ -5,10 +5,11 @@
 
 #include "common/fs.h"
 #include "common/maths.h"
+#include "engines/zero/battle/settings.h"
+#include "engines/zero/battle/vehicle_class.h"
 
 #include <algorithm>
 #include <cctype>
-#include <cstdlib>
 #include <sstream>
 #include <type_traits>
 #include <utility>
@@ -16,63 +17,6 @@
 namespace reluva::zero {
 
 namespace {
-
-constexpr float kDegree = 0.0174533f; // as the program has it
-
-float number(const std::string &value) {
-    return std::strtof(value.c_str(), nullptr);
-}
-
-int whole(const std::string &value) {
-    return int(number(value));
-}
-
-float degrees(const std::string &value) {
-    return number(value) * kDegree;
-}
-
-bool truth(const std::string &value) {
-    return whole(value) != 0;
-}
-
-std::vector<float> numbers(const std::string &value) {
-    std::vector<float> out;
-    const char *at = value.c_str();
-    char *end = nullptr;
-    for (float v = std::strtof(at, &end); end != at; v = std::strtof(at, &end)) {
-        out.push_back(v);
-        at = end;
-    }
-    return out;
-}
-
-gfx::Vec3 vector(const std::string &value) {
-    std::vector<float> all = numbers(value);
-    all.resize(3);
-    return {all[0], all[1], all[2]};
-}
-
-// Four numbers up to 255; without the fourth it's full.
-std::array<float, 4> color(const std::string &value) {
-    std::vector<float> all = numbers(value);
-    if (all.size() == 3)
-        all.push_back(255);
-    all.resize(4);
-    return {all[0] / 255, all[1] / 255, all[2] / 255, all[3] / 255};
-}
-
-// A sound's name, without what some have after it ("defer").
-std::string firstWord(const std::string &value) {
-    return value.substr(0, value.find(' '));
-}
-
-HealthType healthTypeOf(const std::string &value) {
-    static constexpr const char *kNames[kHealthTypes] = {"person", "animal", "droid", "vehicle", "building"};
-    for (size_t i = 0; i < kHealthTypes; ++i)
-        if (fs::toLower(value) == kNames[i])
-            return HealthType(i);
-    return HealthType::kPerson;
-}
 
 // The setting for how much one kind is hurt; null for any other setting.
 float *scaleOf(uint32_t property, std::array<float, kHealthTypes> &scales) {
@@ -1008,6 +952,24 @@ const OrdnanceClass *ClassBook::ordnance(const std::string &name, size_t file) {
 
 const ExplosionClass *ClassBook::explosion(const std::string &name, size_t file) {
     return find(_explosions, tag("expc"), name, file, readExplosionClass);
+}
+
+const VehicleClass *ClassBook::vehicle(const std::string &name, size_t file) {
+    const CatalogEntry *entry = name.empty() ? nullptr : _catalog.find(tag("entc"), name, file);
+    if (!entry)
+        return nullptr;
+    const auto [it, added] = _vehicles.try_emplace(entry);
+    if (added) {
+        LoadedChunk loaded;
+        ObjectClass type;
+        if (!_catalog.load(*entry, loaded) && !readClass(loaded.chunk(), type) && isVehicle(type)) {
+            auto made = std::make_shared<VehicleClass>(readVehicleClass(type));
+            made->file = entry->file;
+            loadVehicleModel(_catalog, *made);
+            it->second = std::move(made);
+        }
+    }
+    return it->second.get();
 }
 
 } // namespace reluva::zero

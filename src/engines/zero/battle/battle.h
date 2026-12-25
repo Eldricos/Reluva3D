@@ -7,6 +7,7 @@
 #include "engines/zero/battle/collision_world.h"
 #include "engines/zero/battle/mission.h"
 #include "engines/zero/battle/soldier.h"
+#include "engines/zero/battle/vehicle.h"
 #include "engines/zero/battle/weapon.h"
 
 #include <array>
@@ -40,6 +41,10 @@ struct Fighter {
     int target = -1;
     float targetTime = 0;
 
+    int vehicle = -1; ///< What they're in; -1 for nothing.
+    int seat = 0;     ///< And which of its seats.
+    bool useWas = false;
+
     /** The weapon they show in their hands; null without one. */
     const Weapon *shown() const;
     /** What they aim with is zoomed by. */
@@ -56,14 +61,15 @@ struct Shot {
     gfx::Vec3 velocity{};
     gfx::Vec3 up{0, 1, 0}; ///< What it lies on.
     int owner = -1;
+    int from = -1; ///< The vehicle it was shot from, which it doesn't hit; -1 for none.
     int team = 0;
-    int target = -1; ///< Whom it follows.
+    int target = -1; ///< Whom or what it follows.
     float age = 0;
     float health = 0;
     float strength = 1;
     int bounces = 0;
     bool resting = false;
-    int stuckTo = -1; ///< A fighter; it moves with them.
+    int stuckTo = -1; ///< A fighter or a vehicle; it moves with them.
     gfx::Vec3 stuckAt{};
     bool gone = false;
 };
@@ -82,11 +88,21 @@ struct BattleEvent {
         kDeath,
         kPickup, ///< `fighter` took `ordnance`.
         kStrike, ///< A blade hit `fighter`, or something else at `place`.
+        kEnter,  ///< `fighter` got into `vehicle`, or changed seats.
+        kLeave,
+        kVehicle,       ///< `vehicleEvent` happened to `vehicle`.
+        kVehicleHurt,   ///< `vehicle` lost `amount`.
+        kVehicleBroken, ///< It lost the last of its health,
+        kVehicleGone,   ///< and blew up.
+        kVehicleBack,   ///< A building stands again.
+        kRecharge,      ///< The recharge droid `vehicle` gave something.
     };
 
     Kind kind;
     int fighter = -1;
     int by = -1; ///< Who did it.
+    int vehicle = -1;
+    VehicleEvent vehicleEvent = VehicleEvent::kCrash;
     gfx::Vec3 place{};
     gfx::Vec3 to{};
     gfx::Vec3 normal{0, 1, 0};
@@ -106,11 +122,42 @@ struct BattleEvent {
  */
 class Battle {
 public:
+    /** The map and the vehicles on it but for one, for what moves among them. The battle must outlive it. */
+    class Surroundings : public Obstacles {
+    public:
+        Surroundings(const Battle &battle, int but) : _battle(battle), _but(but) {}
+        std::optional<RayHit> ray(const gfx::Vec3 &from, const gfx::Vec3 &to, Stops what) const override {
+            return _battle.ray(from, to, what, _but);
+        }
+        std::vector<Contact> ball(const gfx::Vec3 &centre, float radius, Stops what) const override;
+
+    private:
+        const Battle &_battle;
+        int _but;
+    };
+
+    /** A fighter or a vehicle, as something to shoot at. */
+    struct Target {
+        int id = -1;
+        int team = 0;
+        gfx::Vec3 place{};
+        gfx::Vec3 middle{};
+        gfx::Vec3 velocity{};
+        HealthType type = HealthType::kPerson;
+        float width = 0.6f; ///< Half of it.
+        bool vehicle = false;
+    };
+
     /** Everything given must outlive it. */
     Battle(ClassBook &book, const CollisionWorld &world, uint32_t seed);
 
     /** How high the water is; without any, nothing splashes. */
     void setWater(std::optional<float> height) { _water = height; }
+    std::optional<float> water() const { return _water; }
+    /** Between which heights flyers stay, and up to which one a player's does. */
+    void setFlyHeights(float lowest, float highest, float highestForPlayers) {
+        _flyHeights = {lowest, highest, highestForPlayers};
+    }
 
     /** How a team takes another; at first each is every other's enemy. */
     ///@{
@@ -130,6 +177,40 @@ public:
     const Fighter *fighter(int id) const;
     const std::vector<std::unique_ptr<Fighter>> &fighters() const { return _fighters; }
     const std::vector<Shot> &shots() const { return _shots; }
+    /**
+     * Puts a vehicle or a fixed gun on the map, for a team's soldiers, or 0 for anyone's.
+     * @return Its number, which no soldier has too, or -1 where there's no such class.
+     */
+    int addVehicle(const std::string &type, size_t file, int team, const gfx::Mat4 &place);
+    void removeVehicle(int vehicle);
+    Vehicle *vehicle(int id);
+    const Vehicle *vehicle(int id) const;
+    const std::vector<std::unique_ptr<Vehicle>> &vehicles() const { return _vehicles; }
+    /** A recharge droid gives those around it what it has for them (0x4fad30). */
+    void recharge(Vehicle &station);
+    /** Puts something to pick up on the map, for as long as nobody takes it. */
+    void drop(const std::string &type, size_t file, const gfx::Vec3 &place);
+    /** Whether a fighter may take a seat of it. */
+    bool mayEnter(const Fighter &fighter, const Vehicle &vehicle) const;
+    /** The vehicle with a free seat within a fighter's reach; -1 without one. */
+    int vehicleBeside(const Fighter &fighter) const;
+    /** Puts a fighter in one's first free seat. @return Whether they got in. */
+    bool enter(Fighter &fighter, int vehicle);
+    void leave(Fighter &fighter);
+    /** What a fighter's in; null for those on foot. */
+    ///@{
+    const Vehicle *vehicleOf(const Fighter &fighter) const;
+    const Seat *seatOf(const Fighter &fighter) const;
+    ///@}
+    /** What stops things here: the map, and the vehicles on it but for one. */
+    std::optional<RayHit> ray(const gfx::Vec3 &from, const gfx::Vec3 &to, Stops what, int but = -1) const;
+    /** Whether nothing's in the way of a shot from `from` to a fighter's or vehicle's middle. */
+    bool canReach(const gfx::Vec3 &from, int target, int but = -1) const;
+    /** One that's there, alive and can be shot at. */
+    std::optional<Target> target(int id) const;
+    /** The middle of a fighter or a vehicle that's there and alive. */
+    std::optional<gfx::Vec3> middleOf(int target) const;
+
     /** What happened since the last time this was asked. */
     std::vector<BattleEvent> takeEvents();
 
@@ -138,6 +219,16 @@ public:
     /** Hurts a fighter: their shield first. @return Whether they died of it. */
     bool hurt(Fighter &whom, float amount, const std::array<float, kHealthTypes> &scales, float shieldScale, int by,
               const gfx::Vec3 &way);
+    /** Hurts a vehicle. @return Whether that broke it. */
+    bool hurtVehicle(Vehicle &what, float amount, const std::array<float, kHealthTypes> &scales, int by);
+    /** The weapon a fighter shoots with: their seat's in a vehicle, or their own. */
+    const Weapon *heldBy(const Fighter &fighter) const;
+    /** What a weapon shoots; null for nothing. */
+    const OrdnanceClass *ordnanceOf(const WeaponClass &weapon) const {
+        return _book.ordnance(weapon.ordnance, weapon.file);
+    }
+    /** Where a fighter looks from: their own eyes, or their seat's. */
+    gfx::Vec3 eyeOf(const Fighter &fighter) const;
     /** Where a fighter's shots come from. */
     gfx::Vec3 muzzleOf(const Fighter &fighter) const;
     /** What a fighter aims at. */
@@ -150,19 +241,36 @@ private:
         gfx::Vec3 point{};
         gfx::Vec3 normal{0, 1, 0};
         Fighter *fighter = nullptr;
+        Vehicle *vehicle = nullptr;
         bool shield = false;
         ImpactOn on = ImpactOn::kStatic;
     };
 
-    std::optional<Met> meet(const gfx::Vec3 &from, const gfx::Vec3 &to, int owner, bool water) const;
+    /** Which way a shot goes, from where, and what it has of its shooter's speed. */
+    struct Source {
+        Fighter &fighter;
+        gfx::Vec3 place{};
+        gfx::Vec3 way{};
+        gfx::Vec3 velocity{};
+    };
+    // What a shot by `owner`, from the vehicle `but`, meets.
+    std::optional<Met> meet(const gfx::Vec3 &from, const gfx::Vec3 &to, int owner, int but, bool water) const;
+    void updateVehicle(Vehicle &vehicle, float seconds);
+    void updateRider(Fighter &fighter, float seconds);
+    void useSeat(Fighter &fighter);
+    void crash(Vehicle &vehicle);
+    void runOver(Vehicle &vehicle);
+    void blowUp(Vehicle &vehicle);
+    void rebuild(Vehicle &vehicle, float amount);
+    void tellWeapon(const Fighter &fighter, Weapon &weapon, const gfx::Vec3 &place);
     void updateFighter(Fighter &fighter, float seconds);
     void changeWeapons(Fighter &fighter) const;
     void lockOn(Fighter &fighter, float seconds) const;
-    void release(Fighter &fighter, Fighter::Carried &carried, const Release &what);
-    void launch(Fighter &fighter, const Release &what, const OrdnanceClass &type, const gfx::Vec3 &way);
+    void release(const Source &source, const Weapon &weapon, const Release &what);
+    void launch(const Source &source, const Release &what, const OrdnanceClass &type, const gfx::Vec3 &way);
     void strike(Fighter &fighter, const WeaponClass &type);
     void repair(const Fighter &fighter, const Release &what);
-    void lightning(Fighter &fighter, const Release &what, const OrdnanceClass &type, const gfx::Vec3 &way);
+    void lightning(const Source &source, const Release &what, const OrdnanceClass &type, const gfx::Vec3 &way);
     void keepWithin(const Fighter &fighter, const WeaponClass &weapon, const OrdnanceClass &type);
 
     void updateShot(Shot &shot, float seconds);
@@ -182,11 +290,13 @@ private:
     const CollisionWorld &_world;
     std::mt19937 _random;
     std::optional<float> _water;
+    std::array<float, 3> _flyHeights{-1e6f, 1e6f, 1e6f}; // the lowest, the highest, and that for players
     std::array<std::array<Relation, kTeams>, kTeams> _relations{};
     std::vector<std::unique_ptr<Fighter>> _fighters;
+    std::vector<std::unique_ptr<Vehicle>> _vehicles;
     std::vector<Shot> _shots;
     std::vector<BattleEvent> _events;
-    int _nextFighter = 0;
+    int _next = 0; // a fighter's or a vehicle's number
     int _nextShot = 0;
 };
 

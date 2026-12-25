@@ -6,6 +6,7 @@
 #include "engines/zero/battle/battlefield.h"
 
 #include <random>
+#include <vector>
 
 namespace reluva::zero {
 
@@ -22,8 +23,16 @@ struct Heading {
  */
 class Navigator {
 public:
-    /** The field must outlive it. */
-    explicit Navigator(const Battlefield &field) : _field(&field) {}
+    /** What it finds the way for. */
+    struct Mover {
+        MoverSize size = MoverSize::kSoldier;
+        float radius = 0; ///< In metres, of a vehicle.
+    };
+    /** Everything given must outlive it. `world` is what's in the way: the field's own, or more. */
+    Navigator(const Battlefield &field, const Obstacles &world, const Mover &mover)
+        : _field(&field), _world(&world), _mover(mover) {}
+    /** For a soldier, with only the map in the way. */
+    explicit Navigator(const Battlefield &field) : Navigator(field, field.world(), {}) {}
 
     /** Sets out for somewhere, unless it's on its way there already. */
     void setGoal(const gfx::Vec3 &goal);
@@ -41,10 +50,16 @@ private:
     int hubNearest(const gfx::Vec3 &place) const;
     int firstHub(const gfx::Vec3 &place, int goal) const;
     bool leadsBy(int from, int goal, int connection) const;
+    bool isClear(const gfx::Vec3 &from, const gfx::Vec3 &to) const;
+    bool isBarred(const gfx::Vec3 &from, const gfx::Vec3 &to) const;
+    bool findWayRound(const gfx::Vec3 &place);
+    float leanAt(const gfx::Vec3 &place, const gfx::Vec3 &way);
     void watch(float seconds, const gfx::Vec3 &place, std::mt19937 &random);
     gfx::Vec3 steer(float seconds, const gfx::Vec3 &place, const gfx::Vec3 &way);
 
     const Battlefield *_field;
+    const Obstacles *_world;
+    Mover _mover;
     gfx::Vec3 _goal{};
     int _goalHub = -1;
     int _hub = -1; // the one it's going to; -1 straight for the goal
@@ -53,10 +68,16 @@ private:
     gfx::Vec3 _point{};
     float _side = 1; // which way round things it goes: 1 left
     float _sideTime = 0;
+    float _lookIn = 0;
+    float _lean = 0;  // radians, off its way, since it last looked
     gfx::Vec3 _was{}; // the last place it got to
     float _stuckTime = 0;
     float _freeTime = 0; // while it goes any way that's open
     gfx::Vec3 _freeWay{};
+    float _nearest = 0; // to its point, in metres, so far
+    float _noGainTime = 0;
+    float _searchIn = 0;           // seconds before it may look for a way round again
+    std::vector<gfx::Vec3> _round; // the places on its way round something, last first
 };
 
 } // namespace reluva::zero

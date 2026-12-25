@@ -24,6 +24,8 @@ struct Controls {
     bool fireOther = false; ///< The other hand's: grenades and the like.
     bool reload = false;
     bool zoom = false;
+    bool use = false;    ///< Gets into the vehicle or gun beside them, or out.
+    int changeSeat = 0;  ///< To the next free seat of their vehicle (1).
     int change = 0;      ///< To the next weapon (1) or the last (-1).
     int changeOther = 0; ///< The same, of the other hand's.
 };
@@ -46,6 +48,7 @@ enum class SoldierState : uint8_t {
     kFold = 12,
     kBall = 13,
     kUnfold = 14,
+    kRide = 15, ///< In a vehicle, which moves them.
 };
 
 /** Something that happened to a soldier, for its sounds and the like. */
@@ -69,7 +72,11 @@ public:
     Soldier(const SoldierClass &type, const gfx::Vec3 &place, float yaw);
 
     /** Moves on, by what the world has in the way. `zoom` is how much slower it turns. */
-    void update(float seconds, const Controls &controls, const CollisionWorld &world, float zoom = 1);
+    void update(float seconds, const Controls &controls, const Obstacles &world, float zoom = 1);
+    /** Puts them in a vehicle, or keeps them with it: where they sit, and which way they aim. */
+    void ride(const gfx::Mat4 &frame, const gfx::Vec3 &aim, const gfx::Vec3 &velocity);
+    /** Puts them down out of one. */
+    void alight(const gfx::Vec3 &place, const gfx::Vec3 &velocity);
     /** Takes health away. @return Whether that was the end of them. */
     bool hurt(float amount);
     /** Gives some back, to the class's most. */
@@ -109,23 +116,23 @@ public:
     std::vector<SoldierEvent> takeEvents();
 
 private:
-    void step(float seconds, const Controls &controls, const CollisionWorld &world);
+    void step(float seconds, const Controls &controls, const Obstacles &world);
     void enter(SoldierState state);
-    void changeState(float seconds, const Controls &controls, const CollisionWorld &world);
-    void changeOnGround(const Controls &controls, const CollisionWorld &world);
+    void changeState(float seconds, const Controls &controls, const Obstacles &world);
+    void changeOnGround(const Controls &controls, const Obstacles &world);
     void changeInAir(const Controls &controls);
-    void getUp(const CollisionWorld &world);
-    void takePosture(const Controls &controls, const CollisionWorld &world);
+    void getUp(const Obstacles &world);
+    void takePosture(const Controls &controls, const Obstacles &world);
     void changeDroideka(const Controls &controls);
     void jump(const Controls &controls);
     void startJet(const Controls &controls);
     void flyJet(float seconds, const Controls &controls);
     void walk(float seconds, const Controls &controls);
     void rollBall(float seconds, const Controls &controls);
-    void meetWorld(const CollisionWorld &world);
+    void meetWorld(const Obstacles &world);
     void pushOut(const std::vector<Contact> &contacts, bool upper);
-    void keepToGround(const CollisionWorld &world);
-    bool hasRoom(float height, const CollisionWorld &world) const;
+    void keepToGround(const Obstacles &world);
+    bool hasRoom(float height, const Obstacles &world) const;
     bool isAirborne() const;
 
     const SoldierClass *_type;
@@ -134,6 +141,7 @@ private:
     gfx::Vec3 _normal{0, 1, 0}; // of the ground
     float _yaw;
     float _pitch = 0;
+    gfx::Mat4 _seat{}; // where they sit, as they ride
     SoldierState _state = SoldierState::kStand;
     SoldierState _before = SoldierState::kStand; // a roll
     float _stateTime = 0;

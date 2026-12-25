@@ -320,6 +320,8 @@ ExplosionClass readExplosionClass(const ObjectClass &type);
 /** How much of something is left at a distance: all within `inner`, none from `outer` on (0x49e110). */
 float falloff(float distance, float inner, float outer);
 
+struct VehicleClass;
+
 /** A game's classes, each read once, as it's asked for; null where there's none. */
 class ClassBook {
 public:
@@ -331,6 +333,8 @@ public:
     /** What's shot, or of the kinds that lie about. */
     const OrdnanceClass *ordnance(const std::string &name, size_t file);
     const ExplosionClass *explosion(const std::string &name, size_t file);
+    /** A vehicle's or a gun's, with its model; null for any other thing's. */
+    const VehicleClass *vehicle(const std::string &name, size_t file);
 
 private:
     template<typename Class>
@@ -344,6 +348,7 @@ private:
     Shelf<WeaponClass> _weapons;
     Shelf<OrdnanceClass> _ordnance;
     Shelf<ExplosionClass> _explosions;
+    std::map<const CatalogEntry *, std::shared_ptr<const VehicleClass>> _vehicles;
 };
 
 } // namespace reluva::zero

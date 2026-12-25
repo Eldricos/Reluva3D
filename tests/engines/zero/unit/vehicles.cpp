@@ -1,0 +1,238 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// Zero's unit tests: vehicles, fixed guns, and what else a map puts in a battle.
+
+#include "engines/zero/battle/fixtures.h"
+
+#include "tests/engines/zero/unit/chunks.h"
+#include "tests/support/test.h"
+
+#include <cmath>
+#include <fstream>
+#include <memory>
+#include <string>
+#include <utility>
+
+using namespace reluva;
+using namespace reluva::zero;
+using namespace reluva::zero::testing;
+
+namespace {
+
+constexpr float kStep = 1.0f / 30;
+constexpr std::array<float, kHealthTypes> kPlain{1, 1, 1, 1, 1};
+
+gfx::Mat4 at(float x, float y, float z) {
+    return {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1};
+}
+
+// A ball of 2 metres for a model, a metre up.
+Data ballFor(const std::string &model) {
+    const Data place = floats({1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0});
+    return chunk(tag("prim"), join({chunk(tag("INFO"), text(model)), chunk(tag("NAME"), text("p_body")),
+                                    chunk(tag("PRNT"), text("root")), chunk(tag("XFRM"), place),
+                                    chunk(tag("DATA"), join({u32s({0}), floats({2, 2, 2})}))}));
+}
+
+struct Level {
+    explicit Level(const std::filesystem::path &dir) {
+        const Settings gun = {{"WeaponName", "gun"}, {"WeaponAmmo", "2"}};
+        Settings tank = {{"GeometryName", "tank"}, {"MaxHealth", "500"},      {"ForwardSpeed", "10"},
+                         {"SetAltitude", "0.5"},   {"PitchLimits", "-20 20"}, {"YawLimits", "0 0"},
+                         {"ExplosionName", "bang"}};
+        tank.insert(tank.end(), gun.begin(), gun.end());
+        const Data all = chunk(
+            tag("ucfb"),
+            join({classOf(tag("entc"), "soldier", "man", {{"MaxHealth", "100"}}), ballFor("tank"),
+                  classOf(tag("entc"), "hover", "tank", tank),
+                  classOf(tag("entc"), "flyer", "plane",
+                          {{"GeometryName", "tank"},
+                           {"MaxHealth", "300"},
+                           {"MinSpeed", "10"},
+                           {"MidSpeed", "20"},
+                           {"MaxSpeed", "30"},
+                           {"TakeoffHeight", "5"},
+                           {"TakeoffTime", "1"},
+                           {"LandingTime", "2"},
+                           {"LandingSpeed", "5"}}),
+                  classOf(tag("entc"), "commandhover", "base",
+                          {{"GeometryName", "tank"},
+                           {"MaxHealth", "900"},
+                           {"SpawnPointLocation", "8 0 0 90"},
+                           {"ValueBleed", "10"},
+                           {"Value_ATK_Empire", "7"}}),
+                  classOf(
+                      tag("entc"), "powerupstation", "medic",
+                      {{"GeometryName", "tank"}, {"MaxHealth", "80"}, {"PowerupDelay", "1"}, {"SoldierHealth", "15"}}),
+                  classOf(tag("wpnc"), "cannon", "gun", {{"OrdnanceName", "bolt"}, {"ShotDelay", "0.2"}}),
+                  classOf(tag("ordc"), "bolt", "bolt",
+                          {{"Velocity", "100"}, {"LifeSpan", "2"}, {"MaxDamage", "40"}, {"Damage", "40"}}),
+                  classOf(tag("expc"), "explosion", "bang", {{"Damage", "10"}, {"DamageRadius", "1"}})}));
+        std::filesystem::create_directories(dir);
+        std::ofstream(dir / "level.lvl", std::ios::binary)
+            .write(reinterpret_cast<const char *>(all.data()), std::streamsize(all.size()));
+        CHECK(!catalog.open(dir));
+        book = std::make_unique<ClassBook>(catalog);
+        world.addFace({{-400, 0, -400}, {-400, 0, 400}, {400, 0, 400}, {400, 0, -400}}, Stops::kAll, -1);
+        world.finish();
+        battle = std::make_unique<Battle>(*book, world, 1);
+        battle->setRelation(1, 1, Relation::kFriend);
+        battle->setRelation(2, 2, Relation::kFriend);
+        battle->setRelation(1, 2, Relation::kEnemy);
+        battle->setRelation(2, 1, Relation::kEnemy);
+    }
+
+    void run(float seconds) const {
+        for (float t = 0; t < seconds - kStep / 2; t += kStep)
+            battle->update(kStep);
+    }
+
+    Catalog catalog;
+    std::unique_ptr<ClassBook> book;
+    CollisionWorld world;
+    std::unique_ptr<Battle> battle;
+};
+
+void testRide(const std::filesystem::path &dir) {
+    const Level level(dir);
+    Battle &battle = *level.battle;
+    const int tank = battle.addVehicle("tank", 0, 1, at(0, 0, 0));
+    CHECK(tank >= 0);
+    CHECK(battle.addVehicle("man", 0, 1, at(0, 0, 0)) < 0);
+    Fighter &man = *battle.fighter(battle.spawn("man", 0, 1, {3, 0, 0}, 0));
+    Fighter &enemy = *battle.fighter(battle.spawn("man", 0, 2, {0, 0, 30}, 0));
+    level.run(0.5f);
+    CHECK(battle.vehicleBeside(man) == tank);
+    CHECK(battle.vehicleBeside(enemy) < 0);
+    CHECK(!battle.mayEnter(enemy, *battle.vehicle(tank)));
+
+    man.controls.use = true;
+    level.run(0.1f);
+    CHECK(man.vehicle == tank && battle.vehicle(tank)->driver() == man.id);
+    CHECK(man.body.state() == SoldierState::kRide);
+
+    // Hidden inside it, and it's what the enemy sees.
+    CHECK(!battle.target(man.id).has_value());
+    CHECK(battle.target(tank)->team == 1);
+
+    // Its gun hits what's ahead, and not the tank.
+    const float whole = battle.vehicle(tank)->health();
+    man.controls = {};
+    man.controls.fire = true;
+    level.run(2);
+    CHECK(enemy.body.health() < 100);
+    CHECK(battle.vehicle(tank)->health() == whole);
+
+    man.controls = {};
+    man.controls.forward = 1;
+    level.run(2);
+    CHECK(battle.vehicle(tank)->place()[2] > 8);
+    CHECK(std::abs(man.body.place()[2] - battle.vehicle(tank)->place()[2]) < 3);
+
+    man.controls = {};
+    man.controls.use = true;
+    level.run(0.1f);
+    CHECK(man.vehicle < 0 && battle.vehicle(tank)->isEmpty());
+    level.run(1);
+    CHECK(man.body.alive() && man.body.onGround());
+}
+
+void testBreak(const std::filesystem::path &dir) {
+    const Level level(dir);
+    Battle &battle = *level.battle;
+    const int tank = battle.addVehicle("tank", 0, 1, at(0, 0, 0));
+    Fighter &man = *battle.fighter(battle.spawn("man", 0, 1, {3, 0, 0}, 0));
+    level.run(0.3f);
+    CHECK(battle.enter(man, tank));
+    CHECK(!battle.hurtVehicle(*battle.vehicle(tank), 499, kPlain, -1));
+    battle.takeEvents();
+    CHECK(battle.hurtVehicle(*battle.vehicle(tank), 2, kPlain, -1));
+    CHECK(!man.body.alive() && man.vehicle < 0);
+    int gone = 0;
+    for (const BattleEvent &event : battle.takeEvents())
+        gone += event.kind == BattleEvent::Kind::kVehicleGone && event.vehicle == tank;
+    CHECK(gone == 1);
+    level.run(11);
+    CHECK(battle.vehicle(tank) == nullptr);
+}
+
+void testFlight(const std::filesystem::path &dir) {
+    const Level level(dir);
+    Battle &battle = *level.battle;
+    battle.setFlyHeights(-1e6f, 40, 60);
+    const int plane = battle.addVehicle("plane", 0, 1, at(0, 0, 0));
+    Fighter &man = *battle.fighter(battle.spawn("man", 0, 1, {3, 0, 0}, 0));
+    level.run(0.3f);
+    CHECK(battle.enter(man, plane));
+    man.controls.jump = true;
+    level.run(0.1f);
+    CHECK(battle.vehicle(plane)->flight() == Flight::kTakingOff);
+    man.controls.jump = false;
+    level.run(5);
+    CHECK(battle.vehicle(plane)->flight() == Flight::kFlying);
+    // As high as the map lets the computer's go.
+    for (int i = 0; i < 300; ++i) {
+        man.controls.look = 0.02f;
+        battle.update(kStep);
+    }
+    CHECK(battle.vehicle(plane)->place()[1] <= 40.01f);
+    CHECK(battle.vehicle(plane)->place()[1] > 30);
+}
+
+void testRecharge(const std::filesystem::path &dir) {
+    const Level level(dir);
+    Battle &battle = *level.battle;
+    const int medic = battle.addVehicle("medic", 0, 0, at(0, 0, 0));
+    Fighter &man = *battle.fighter(battle.spawn("man", 0, 1, {3, 0, 0}, 0));
+    Fighter &far = *battle.fighter(battle.spawn("man", 0, 1, {30, 0, 0}, 0));
+    battle.hurt(man, 50, kPlain, 0, -1, {0, 0, 1});
+    battle.hurt(far, 50, kPlain, 0, -1, {0, 0, 1});
+    battle.recharge(*battle.vehicle(medic));
+    CHECK(std::abs(man.body.health() - 65) < 0.5f);
+    CHECK(std::abs(far.body.health() - 50) < 0.5f);
+    CHECK(!battle.mayEnter(man, *battle.vehicle(medic)));
+}
+
+void testSpawns(const std::filesystem::path &dir) {
+    const Level level(dir);
+    WorldObject object;
+    object.type = "com_item_vehicle_spawn";
+    object.place = at(50, 0, 0);
+    for (const auto &[name, value] : Settings{{"SpawnTime", "2"}, {"ClassAllATK", "tank"}, {"ClassImpDEF", "base"}})
+        object.properties.emplace_back(hashName(name), value);
+    const VehicleSpawn read = readVehicleSpawn(object);
+    CHECK(read.classes[size_t(Side::kAlliance)][1] == "tank");
+    CHECK(read.classes[size_t(Side::kEmpire)][2] == "base");
+    CHECK(read.classes[size_t(Side::kEmpire)][1].empty());
+    CHECK(read.delay == 2);
+}
+
+void testMovingPost(const std::filesystem::path &dir) {
+    const Level level(dir);
+    Battle &battle = *level.battle;
+    CommandPost post(std::make_shared<const PostSetup>());
+    CHECK(post.isGone() && post.team() == 0);
+    Vehicle &base = *battle.vehicle(battle.addVehicle("base", 0, 2, at(50, 0, 0)));
+    post.become(base);
+    CHECK(!post.isGone() && post.team() == 2 && post.bleedValue() == 10);
+    CHECK(post.attackValue(Side::kEmpire) == 7);
+    CHECK(post.spawns().size() == 1 && std::abs(post.spawns()[0].place[0] - 58) < 0.1f);
+    std::array<int, kTeams> near{};
+    near[1] = 9;
+    CHECK(post.update(100, near) == CommandPost::Change::kNone);
+    battle.hurtVehicle(base, 1000, kPlain, -1);
+    post.follow(&base);
+    CHECK(post.isGone() && post.team() == 0 && post.spawns().empty());
+}
+
+const test::Suite kSuite("zero.unit.vehicles", {
+                                                   {"ride", testRide},
+                                                   {"break", testBreak},
+                                                   {"flight", testFlight},
+                                                   {"recharge", testRecharge},
+                                                   {"spawns", testSpawns},
+                                                   {"moving-post", testMovingPost},
+                                               });
+
+} // namespace

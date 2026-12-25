@@ -8,6 +8,7 @@
 
 #include <array>
 #include <map>
+#include <memory>
 #include <random>
 #include <vector>
 
@@ -35,7 +36,7 @@ public:
 private:
     // One soldier's, for one life.
     struct Mind {
-        explicit Mind(const Battlefield &field) : navigator(field) {}
+        explicit Mind(const Navigator &way) : navigator(way) {}
 
         Navigator navigator;
         int post = -1; // where they're going
@@ -57,18 +58,38 @@ private:
         float throwIn = 0;
         float throwing = 0;
         bool trigger = false;
+
+        int ride = -1;                                // the vehicle they're going to, or in
+        float rideFor = 0;                            // since they chose it, or got in
+        float noRide = 0;                             // seconds until they choose one again
+        std::unique_ptr<Battle::Surroundings> around; // for what they drive
+        bool lands = false;                           // flies to where it's going to get out there
+        float landing = 0;                            // seconds since it began to
+        float awayFor = 0;                            // breaks off, to come round again
+        gfx::Vec3 awayWay{};
+        float idle = 0; // with nobody to shoot at
+        bool tapped = false;
     };
 
     void think(Fighter &fighter, int character, Mind &mind, float seconds);
     void chooseGoal(int character, Mind &mind);
     void lookAround(const Fighter &fighter, Mind &mind, float seconds);
-    bool canSee(const Fighter &fighter, const Fighter &other) const;
+    bool canSee(const Fighter &fighter, int other) const;
+    bool canHurt(const Fighter &fighter, const Battle::Target &enemy) const;
     void go(Fighter &fighter, Mind &mind, float seconds, bool facing);
-    void fight(Fighter &fighter, const Fighter &enemy, Mind &mind, float seconds);
-    void moveInFight(Fighter &fighter, const Fighter &enemy, Mind &mind, float seconds);
-    void chooseWeapon(Fighter &fighter, const Fighter &enemy, float far) const;
-    void throwAt(Fighter &fighter, const Fighter &enemy, Mind &mind, float far, float seconds);
+    void fight(Fighter &fighter, const Battle::Target &enemy, Mind &mind, float seconds);
+    void moveInFight(Fighter &fighter, const Battle::Target &enemy, Mind &mind, float seconds);
+    void chooseWeapon(Fighter &fighter, const Battle::Target &enemy, float far) const;
+    void throwAt(Fighter &fighter, const Battle::Target &enemy, Mind &mind, float far, float seconds);
     void aim(Fighter &fighter, const gfx::Vec3 &at, Mind &mind, float seconds);
+    // Vehicles and guns (computer_riders.cpp).
+    bool chooseRide(const Fighter &fighter, Mind &mind);
+    bool goToRide(Fighter &fighter, Mind &mind, float seconds);
+    void ride(Fighter &fighter, Mind &mind, float seconds);
+    void drive(Fighter &fighter, const Vehicle &in, Mind &mind, float seconds);
+    void fly(Fighter &fighter, const Vehicle &in, Mind &mind, float seconds);
+    void useGuns(Fighter &fighter, const Seat &seat, const Battle::Target &enemy, Mind &mind, float seconds);
+    static void tap(bool &control, Mind &mind);
     void takePosture(Fighter &fighter, bool crouch) const;
     void walk(Fighter &fighter, const gfx::Vec3 &way) const;
 
@@ -77,6 +98,7 @@ private:
     const Conquest &_conquest;
     std::array<int, kTeams> _skills;
     std::mt19937 _random;
+    Battle::Surroundings _around;
     std::map<int, Mind> _minds; // by fighter
 };
 

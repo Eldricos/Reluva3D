@@ -71,7 +71,7 @@ void PostHolograms::draw(const gfx::Vec3 &eye, int team, const Light &light, Pas
         const Image &image = _images[i];
         const std::string icon = iconModelOf(_conquest.sideOf(image.team));
         const float shown = std::clamp((image.since - image.delay) / std::max(0.01f, image.fadeIn), 0.0f, 1.0f);
-        if (image.team == 0 || icon.empty() || shown <= 0)
+        if (image.team == 0 || _conquest.posts()[i].vehicle() >= 0 || icon.empty() || shown <= 0)
             continue;
         const gfx::Vec3 at = plus(originOf(_conquest.posts()[i].place()), {0, image.height, 0});
         const float left = (1 - length(minus(at, eye)) / image.visible) / kFadeOver;

@@ -45,6 +45,8 @@ public:
     std::optional<float> water() const { return _water; }
     /** What's placed on it, by the numbers the world has them under. */
     const std::vector<WorldObject> &objects() const { return _map.objects; }
+    /** What kind of thing one of those is in the program, in lower case: "vehiclespawn"; empty if it isn't known. */
+    std::string baseOf(size_t object) const { return object < _bases.size() ? _bases[object] : std::string(); }
     const std::vector<PostSetup> &posts() const { return _posts; }
     const std::vector<WorldBarrier> &barriers() const { return _map.barriers; }
     const std::vector<WorldHint> &hints() const { return _map.hints; }
@@ -71,9 +73,7 @@ private:
     std::vector<MapPath> _paths;
     RoutePlan _plan;
     std::vector<PostSetup> _posts;
+    std::vector<std::string> _bases; // of each object
 };
-
-/** What a model is bumped into as; empty where it has nothing for it. */
-CollisionModel loadCollision(const Catalog &catalog, const std::string &model, size_t file);
 
 } // namespace reluva::zero

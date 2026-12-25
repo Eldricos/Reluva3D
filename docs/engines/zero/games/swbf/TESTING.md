@@ -12,6 +12,8 @@
 | `zero.unit.battle` | A soldier runs, jumps, crouches, falls and flies; a weapon's rounds, heat and strength; shots, grenades, mines and shields in a battle; what classes say |
 | `zero.unit.catalog` | What files hold, listed by kind and name, and which of two with one name is found |
 | `zero.unit.collision` | Collision meshes and shapes read; what lines and balls meet; which shapes stop what |
+| `zero.unit.computers` | The computer's soldiers find their way round walls, barriers and out of dead ends; how good they are |
+| `zero.unit.conquest` | Posts taken and lost, soldiers coming and running out, who wins |
 | `zero.unit.detection` | The engine is registered, and takes no empty folder for a game |
 | `zero.unit.effects` | Effects read; their particles given off, moved, changed and over; shields and lightning; what bodies sound like on which ground; poses mixed |
 | `zero.unit.hud` | What a battle's screens are given: keys held by a profile, colours, soldiers' names, the map's posts under the mouse, the statistics |
@@ -26,6 +28,7 @@
 | `zero.unit.sounds` | What sounds are said to be and inherit, graphs; loudness by distance and side, movement; delays, chances, too many at once, one stream's turns, buses that quieten others; music by importance; a map's own sounds |
 | `zero.unit.textures` | A pixel of every format, cubes and volumes, texts, fonts |
 | `zero.unit.ucfb` | The container: chunks, nested levels, an animation's, broken files; hashes and tags |
+| `zero.unit.vehicles` | Getting in, driving, shooting and out; breaking; take-off and how high a map lets it go; recharge droids; which vehicle comes for whom; posts that move |
 
 ### The basic engine test
 
@@ -50,9 +53,10 @@ RELUVA_SWBF=<install> RELUVA_SWBF_CDS=<folder of the CDs> ctest --test-dir build
 | `open` | Every texture, font, text, model, animation, sky, effect and map opens; every effect goes on till it's over; what they name that isn't there: 14 textures |
 | `sounds` | Every sample (1,560) and piece of a stream (1,270) decodes, as long as it should be; what the settings and maps name is looked up, and every sound a map has by itself, or for soldiers on its ground, is there |
 | `scripts` | Lua reads all 151 scripts, and all 44 missions' set their battles up |
-| `battle` | `nab1c` fought to its end between the computer's soldiers, twice: each side wins when its soldiers are the good ones |
+| `battles-<planet>` | Every one of the 44 missions, by planet, fought to its end between the computer's soldiers, vehicles and guns, twice: each side wins when its soldiers are the good ones and mend as they go |
 | `won`, `lost` | `nab1c` played through the game's own screens without a window, by a player who chooses a soldier each time and stands still: won with the better soldiers and lost with the worse, up to leaving the statistics, with no error in a script |
 | `fight` | Every class of soldier put on `nab1`, moved every way it can with its animations, and each of its weapons used on an enemy, a wound or whoever else it's for |
+| `drive` | Every class of vehicle and fixed gun on a plain: driven, turned, flown up and landed, and each gun shot; that each does what its settings say |
 | `menus` | The menus walked without a window: a player made; Instant Action, a campaign and Galactic Conquest up to the map they start; the options; multiplayer; and 400 clicks and keys by chance. No script may stop with an error |
 | `import` | The game imported from the CDs (`RELUVA_SWBF_CDS`: their images, or a folder each), every file compared with the install's |
 

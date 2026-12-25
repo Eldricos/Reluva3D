@@ -10,6 +10,7 @@
 #include <array>
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <random>
 #include <string>
 #include <vector>
@@ -24,6 +25,17 @@ public:
 
     /** The field must outlive it. */
     CommandPost(const PostSetup &setup, const Battlefield &field);
+
+    /** One that isn't there yet: a vehicle will be it. */
+    explicit CommandPost(std::shared_ptr<const PostSetup> nothing);
+    /** Makes it a vehicle, a post for the soldiers of its side. */
+    void become(const Vehicle &vehicle);
+    /** Goes where that is; null once it's gone, and the post with it. */
+    void follow(const Vehicle *vehicle);
+    /** The vehicle it is; -1 for a post that stands still. */
+    int vehicle() const { return _vehicle; }
+    /** Whether it's a vehicle's that isn't there. */
+    bool isGone() const { return _isGone; }
 
     /**
      * Goes on, with this many soldiers near it of each side
@@ -67,10 +79,13 @@ public:
 
 private:
     const PostSetup *_setup;
+    std::shared_ptr<const PostSetup> _own; // a vehicle's
+    int _vehicle = -1;
+    bool _isGone = false;
     std::string _name;
     std::string _label;
     gfx::Mat4 _place;
-    int _object;
+    int _object = -1;
     int _team = 0;
     int _taker = 0;
     float _taking = 0; // seconds
@@ -159,6 +174,10 @@ public:
     void choose(int character, int unit, int post);
     /** Takes a player's choice back, until they choose again. */
     void withdraw(int character);
+    /** Makes room for a post that's a vehicle, which isn't there yet. @return Its number. */
+    int addMovingPost();
+    /** Makes that post a vehicle, until it's broken. */
+    void setMovingPost(int post, int vehicle);
     /** Goes on after the battle has, with what happened in it. */
     void update(float seconds, const std::vector<BattleEvent> &events);
 
@@ -166,6 +185,8 @@ public:
     const Character &character(int number) const { return _characters[size_t(number)]; }
     const std::vector<CommandPost> &posts() const { return _posts; }
     const std::array<Team, kTeams> &teams() const { return _teams; }
+    /** What the mission's script said. */
+    const MissionSetup &setup() const { return _setup; }
     const Team &team(int number) const { return _teams[size_t(number)]; }
     Side sideOf(int team) const { return _teams[size_t(team)].setup->side; }
     /** The fighter of a character on the map; null while they aren't. */

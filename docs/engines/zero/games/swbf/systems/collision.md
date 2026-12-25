@@ -21,8 +21,8 @@ A model's mesh stops everything. Its shapes stop what its class says
 
 A class with none of a kind has all its shapes stop that kind. `NONE`,
 `CLEAR` or `CollisionMesh` in place of a name leaves it to the mesh.
-`TerrainCollision`, `BuildingCollision` and `TargetableCollision` are for
-things that move and aren't used yet.
+`TerrainCollision` and `BuildingCollision` name the balls a vehicle meets the
+ground and buildings with. `TargetableCollision` isn't used yet.
 
 A soldier meets the map as two balls, one at the feet and one at the head
 ([soldiers.md](soldiers.md#meeting-the-ground-and-walls)). A shot is a line
@@ -33,7 +33,8 @@ from where it was to where it is (0x4d5190).
 `Battlefield` loads a map's ground and everything placed on it into a
 `CollisionWorld`: about 140,000 faces and shapes for `nab1`. They're found
 by squares of 8 metres. `ray` gives the first thing in a line's way, and
-`ball` everything a ball is in.
+`ball` everything a ball is in. Both are asked through `Obstacles`, which a
+battle answers for the map and its vehicles together.
 
 ## Sources and checks
 

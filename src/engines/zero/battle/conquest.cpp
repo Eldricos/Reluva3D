@@ -65,6 +65,47 @@ CommandPost::CommandPost(const PostSetup &setup, const Battlefield &field)
         _allySpawns = path->nodes;
 }
 
+CommandPost::CommandPost(std::shared_ptr<const PostSetup> nothing)
+    : _setup(nothing.get()), _own(std::move(nothing)), _isGone(true) {
+}
+
+void CommandPost::become(const Vehicle &vehicle) {
+    auto setup = std::make_shared<PostSetup>();
+    setup->properties = vehicle.type().settings.properties;
+    setup->file = vehicle.type().file;
+    _setup = setup.get();
+    _own = std::move(setup);
+    _vehicle = vehicle.id();
+    _isGone = false;
+    _label = _setup->value("Label");
+    _team = vehicle.team;
+    _bleedValue = vehicle.type().bleedValue;
+    for (size_t side = 1; side < kSides; ++side) {
+        _attackValues[side] = numberOf(_setup->value(std::string("Value_ATK_") + kSideNames[side]), 10);
+        _defendValues[side] = numberOf(_setup->value(std::string("Value_DEF_") + kSideNames[side]), 0);
+    }
+    follow(&vehicle);
+}
+
+void CommandPost::follow(const Vehicle *vehicle) {
+    if (!vehicle || !vehicle->alive()) {
+        _isGone = true;
+        _vehicle = -1;
+        _team = 0;
+        _spawns.clear();
+        return;
+    }
+    _place = vehicle->frame();
+    _spawns.clear();
+    const gfx::Mat4 frame = vehicle->frame();
+    for (const auto &[at, yaw] : vehicle->type().spawns) {
+        MapPath::Node node;
+        node.place = gfx::transformPoint(frame, at);
+        node.yaw = vehicle->yaw() + yaw;
+        _spawns.push_back(node);
+    }
+}
+
 float CommandPost::taken() const {
     return std::clamp(_taking / _captureTime, 0.0f, 1.0f);
 }
@@ -75,6 +116,8 @@ float CommandPost::lost() const {
 
 // (0x4f45c0)
 CommandPost::Change CommandPost::update(float seconds, const std::array<int, kTeams> &near) {
+    if (_own) // nobody takes a vehicle this way
+        return Change::kNone;
     int sides = 0;
     int alone = 0;
     for (int team = 1; team < int(kTeams); ++team)
@@ -149,6 +192,16 @@ Conquest::Conquest(Battle &battle, const Battlefield &field, const MissionSetup 
             _characters.push_back(character);
         }
     }
+}
+
+int Conquest::addMovingPost() {
+    _posts.emplace_back(std::make_shared<const PostSetup>());
+    return int(_posts.size()) - 1;
+}
+
+void Conquest::setMovingPost(int post, int vehicle) {
+    if (const Vehicle *what = std::as_const(_battle).vehicle(vehicle))
+        _posts[size_t(post)].become(*what);
 }
 
 int Conquest::addPlayer(int team) {
@@ -290,6 +343,10 @@ void Conquest::takeDeath(const BattleEvent &event) {
 void Conquest::updatePosts(float seconds) {
     for (size_t i = 0; i < _posts.size(); ++i) {
         CommandPost &post = _posts[i];
+        if (post.vehicle() >= 0)
+            post.follow(std::as_const(_battle).vehicle(post.vehicle()));
+        if (post.isGone())
+            continue;
         std::array<int, kTeams> near{};
         std::vector<Character *> takers;
         for (Character &who : _characters) {
@@ -297,6 +354,8 @@ void Conquest::updatePosts(float seconds) {
             const int side = _teams[size_t(who.team)].capturesFor;
             if (!fighter || side == 0 || !fighter->body.type().capturesPosts || !fighter->body.alive() ||
                 !post.isNear(fighter->body.place()))
+                continue;
+            if (const Seat *seat = _battle.seatOf(*fighter); seat && !seat->type->capturesPosts)
                 continue;
             ++near[size_t(side)];
             takers.push_back(&who);
@@ -329,7 +388,7 @@ void Conquest::updateTeam(float seconds, int number) {
     int held = 0;
     for (const CommandPost &post : _posts) {
         // A post that's nobody's counts for one each way.
-        value += post.team() == number ? post.bleedValue() : (post.team() == 0 ? 1 : 0);
+        value += post.team() == number ? post.bleedValue() : (post.team() == 0 && !post.isGone() ? 1 : 0);
         held += post.team() == number;
     }
     team.bleedRate = 0;

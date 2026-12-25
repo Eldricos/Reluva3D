@@ -30,8 +30,10 @@ The way there is by the map's plan ([routes.md](../formats/routes.md)):
 
 Reluva's own, between those points: they look 3 metres ahead for walls,
 barriers, edges and deep water, and turn by the least that's open. They
-jump on what's low. Stuck for 2 seconds, they go any open way for a
-moment, and after 10 they choose another post.
+jump on what's low. Stuck for 2 seconds, or no nearer for 6, they search
+the ground around them for a way round (A*, 800 places 1.5 metres apart).
+If there's none they go any open way for a moment, and after 10 seconds
+they choose another post.
 
 ### Whom they see
 
@@ -70,6 +72,20 @@ begin to slow down is Reluva's own.
   rule, go on towards the post while they shoot.
 - **Grenades** are thought of every 10 to 19 seconds.
 
+### Vehicles and guns
+
+All of this is Reluva's own *(guessed)*, but for how far they go for one
+(0x4ab7e0): 45 metres, or what the mission's `SetAIVehicleNotifyRadius` says.
+
+- As they choose where to go, and every 4 seconds on the way, they take the
+  nearest vehicle that has a seat nobody is on the way to, and every fourth time a fixed gun.
+  They leave the last seat to a player where `ReserveOneForPlayer` says so.
+- Who drives goes along the routes wide enough for the vehicle's
+  `AISizeType`, and gets out at a post to take it. The others shoot.
+- Pilots go at an enemy and break off 60 metres before them. Half of them
+  land at the post they go to.
+- They leave a gun after 20 seconds with nobody to shoot at.
+
 ## In Reluva
 
 `ComputerSoldiers` sets the controls a player would, for each of them, so
@@ -84,6 +100,6 @@ seed always gives the same battle.
 
 ## Open questions
 
-- The original's hints (cover, sniping, patrols), jet packs, repairs,
-  mines and vehicles in battle aren't used yet.
+- The original's hints (cover, sniping, patrols), jet packs, repairs and
+  mines aren't used yet.
 - How the original goes round what's in the way (0x4cd350) isn't read.

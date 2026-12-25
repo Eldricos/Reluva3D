@@ -34,9 +34,10 @@ void Battle::updateShot(Shot &shot, float seconds) {
     const float part = std::min(seconds, left);
     shot.age += seconds;
     if (shot.stuckTo >= 0) {
-        const Fighter *held = fighter(shot.stuckTo);
-        if (held)
+        if (const Fighter *held = fighter(shot.stuckTo))
             shot.place = gfx::transformPoint(held->body.frame(), shot.stuckAt);
+        else if (const Vehicle *on = vehicle(shot.stuckTo))
+            shot.place = gfx::transformPoint(on->frame(), shot.stuckAt);
     } else if (!shot.resting && part > 0) {
         steer(shot, part);
         fly(shot, part);
@@ -62,8 +63,16 @@ void Battle::updateLying(Shot &shot, float seconds) {
         return;
     constexpr float kReach = 1;
     const float reach = mine ? type.triggerRadius : kReach;
+    for (const auto &each : _vehicles) {
+        // Vehicles set mines off, but don't take what's dropped.
+        if (!mine || each->type().isBuilding() || !each->alive() || areFriends(each->team, shot.team) ||
+            each->team == 0 || each->ball(shot.place, reach, Stops::kVehicles).empty())
+            continue;
+        end(shot, type.triggerExplosion, shot.up);
+        return;
+    }
     for (const auto &each : _fighters) {
-        if (!each->body.alive() || (mine && areFriends(each->team, shot.team)))
+        if (!each->body.alive() || each->vehicle >= 0 || (mine && areFriends(each->team, shot.team)))
             continue;
         const gfx::Vec3 to = minus(each->body.place(), shot.place);
         if (maths::hypot(to[0], to[2]) > reach || std::abs(to[1]) > each->body.height())
@@ -113,11 +122,9 @@ void Battle::steer(Shot &shot, float seconds) const {
         way = unit(along(along(way, side, maths::cos(round) * type.waverTurn * seconds * 0.2f), up,
                          maths::sin(round) * type.waverTurn * seconds * 0.2f));
     }
-    const Fighter *target = shot.target >= 0 ? fighter(shot.target) : nullptr;
-    if (target && target->body.alive() && type.turnRate > 0) {
-        gfx::Vec3 at = target->body.place();
-        at[1] += target->body.height() / 2;
-        const gfx::Vec3 wanted = unit(minus(at, shot.place));
+    const std::optional<gfx::Vec3> at = shot.target >= 0 ? middleOf(shot.target) : std::nullopt;
+    if (at && type.turnRate > 0) {
+        const gfx::Vec3 wanted = unit(minus(*at, shot.place));
         const float angle = maths::acos(std::clamp(dot(way, wanted), -1.0f, 1.0f));
         const float turn = type.turnRate * seconds;
         way = angle <= turn ? wanted : unit(along(times(way, 1 - turn / angle), wanted, turn / angle));
@@ -130,7 +137,7 @@ void Battle::fly(Shot &shot, float seconds) {
     const OrdnanceClass &type = *shot.type;
     const gfx::Vec3 to = along(shot.place, shot.velocity, seconds);
     // What it's thrown by doesn't stop it.
-    const std::optional<Met> met = meet(shot.place, to, shot.owner, true);
+    const std::optional<Met> met = meet(shot.place, to, shot.owner, shot.from, true);
     if (!lies(type) && type.damage > 0)
         hitLying(shot.place, met ? met->point : to, type.damage);
     if (!met) {
@@ -167,8 +174,9 @@ void Battle::hitLying(const gfx::Vec3 &from, const gfx::Vec3 &to, float amount) 
 // (0x4db2d0, 0x4de940, 0x47a870)
 void Battle::bounce(Shot &shot, const Met &met) {
     const OrdnanceClass &type = *shot.type;
-    const bool sticks = met.fighter ? type.sticksTo[size_t(met.fighter->body.type().healthType)]
-                                    : (met.on == ImpactOn::kTerrain ? type.sticksToGround : type.sticksTo[4]);
+    const bool sticks = met.fighter   ? type.sticksTo[size_t(met.fighter->body.type().healthType)]
+                        : met.vehicle ? type.sticksTo[size_t(met.vehicle->type().healthType)]
+                                      : (met.on == ImpactOn::kTerrain ? type.sticksToGround : type.sticksTo[4]);
     shot.place = along(met.point, met.normal, 0.02f);
     if (met.fighter && type.damage > 0) { // a stone or a spear
         const gfx::Vec3 way = unit(shot.velocity);
@@ -181,6 +189,9 @@ void Battle::bounce(Shot &shot, const Met &met) {
         if (met.fighter) {
             shot.stuckTo = met.fighter->id;
             shot.stuckAt = gfx::transformPoint(undone(met.fighter->body.frame()), shot.place);
+        } else if (met.vehicle) {
+            shot.stuckTo = met.vehicle->id();
+            shot.stuckAt = gfx::transformPoint(undone(met.vehicle->frame()), shot.place);
         }
         return;
     }
@@ -213,6 +224,10 @@ void Battle::hit(Shot &shot, const Met &met) {
     told.on = met.on;
     told.normal = met.normal;
     told.by = shot.owner;
+    if (met.vehicle) {
+        told.vehicle = met.vehicle->id();
+        hurtVehicle(*met.vehicle, type.damage, type.scales, shot.owner);
+    }
     if (met.fighter) {
         told.fighter = met.fighter->id;
         const gfx::Vec3 way = unit(shot.velocity);

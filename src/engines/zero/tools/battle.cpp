@@ -8,6 +8,7 @@
 #include "devtools/tool.h"
 #include "engines/zero/battle/computer_soldiers.h"
 #include "engines/zero/battle/conquest.h"
+#include "engines/zero/battle/fixtures.h"
 #include "engines/zero/battle/vectors.h"
 #include "engines/zero/render/map_scene.h"
 #include "engines/zero/swbf/files.h"
@@ -16,7 +17,9 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace reluva;
@@ -27,6 +30,7 @@ namespace {
 
 namespace stdfs = std::filesystem;
 
+constexpr float kMends = 0.08f; // of their health a second, for who is helped
 constexpr float kStep = 1.0f / 30;
 constexpr float kLongest = 40 * 60;
 constexpr float kReport = 60;
@@ -39,15 +43,24 @@ struct Tally {
     int spawned = 0;
 };
 
-void report(float time, const Conquest &conquest) {
+struct Rides {
+    int entered = 0;
+    int broken = 0;
+};
+
+void report(float time, const Battle &battle, const Conquest &conquest) {
+    const auto riders = std::count_if(battle.fighters().begin(), battle.fighters().end(),
+                                      [](const auto &each) { return each->vehicle >= 0; });
     std::printf("  %2d:%02d ", int(time) / 60, int(time) % 60);
     for (const int team : {1, 2})
         std::printf(" %s %d left, %d on the map;", conquest.team(team).setup->name.c_str(),
                     conquest.team(team).reinforcements, conquest.team(team).living);
-    std::printf(" posts");
+    std::printf(" %d riding; posts", int(riders));
     for (const CommandPost &post : conquest.posts())
-        std::printf(" %s:%d", post.name().c_str(), post.team());
+        if (!post.isGone())
+            std::printf(" %s:%d", post.vehicle() >= 0 ? "moving" : post.name().c_str(), post.team());
     std::printf("\n");
+    std::fflush(stdout);
 }
 
 int cmdBattle(int argc, char **argv) {
@@ -82,21 +95,35 @@ int cmdBattle(int argc, char **argv) {
     Battle battle(book, field.world(), seed);
     battle.setWater(field.water());
     Conquest conquest(battle, field, setup, map, seed + 1);
-    // The one helped shoots much better than the other.
+    // The one helped shoots much better than the other, and mends as it goes.
     std::array<int, kTeams> skills = skillsOf(setup, Difficulty::kMedium, 1);
     if (helped == 1 || helped == 2) {
         skills.fill(1);
         skills[size_t(helped)] = 20;
     }
+    Fixtures fixtures(battle, book, field, conquest, setup, map);
+    battle.setFlyHeights(setup.minFlyHeight, setup.maxFlyHeight, setup.maxPlayerFlyHeight);
     ComputerSoldiers minds(battle, field, conquest, skills, seed + 2);
     std::printf("%s: %zu posts, %zu soldiers\n", mission.c_str(), conquest.posts().size(),
                 conquest.characters().size());
     std::array<Tally, kTeams> tallies{};
+    std::map<std::string, Rides> rides;
     float time = 0;
     for (float next = 0; time < kLongest && conquest.winner() == 0; time += kStep) {
         battle.update(kStep);
+        for (const auto &fighter : battle.fighters())
+            if (helped != 0 && fighter->team == helped && fighter->body.health() > 0)
+                fighter->body.heal(kMends * fighter->body.type().maxHealth * kStep);
         const std::vector<BattleEvent> events = battle.takeEvents();
         conquest.update(kStep, events);
+        fixtures.update(kStep);
+        for (const BattleEvent &event : events) {
+            if (event.kind != BattleEvent::Kind::kEnter && event.kind != BattleEvent::Kind::kVehicleBroken)
+                continue;
+            const Vehicle *what = std::as_const(battle).vehicle(event.vehicle);
+            Rides &tally = rides[what ? what->type().name : "gone"];
+            ++(event.kind == BattleEvent::Kind::kEnter ? tally.entered : tally.broken);
+        }
         const std::vector<ConquestEvent> news = conquest.takeEvents();
         minds.update(kStep, events, news);
         for (const ConquestEvent &event : news) {
@@ -112,16 +139,18 @@ int cmdBattle(int argc, char **argv) {
             tally.lost += event.kind == ConquestEvent::Kind::kPost && event.change == CommandPost::Change::kLost;
         }
         if (time >= next) {
-            report(time, conquest);
+            report(time, battle, conquest);
             next += kReport;
         }
     }
-    report(time, conquest);
+    report(time, battle, conquest);
     for (int team = 1; team < int(kTeams); ++team)
         if (const Tally &tally = tallies[size_t(team)]; tally.spawned > 0)
             std::printf("  %s: came %d times, killed %d, died %d times, took %d posts and lost %d\n",
                         setup.teams[size_t(team)].name.c_str(), tally.spawned, tally.kills, tally.deaths,
                         tally.captures, tally.lost);
+    for (const auto &[name, tally] : rides)
+        std::printf("  %s: got into %d times, broken %d times\n", name.c_str(), tally.entered, tally.broken);
     if (conquest.winner() == 0) {
         std::printf("nobody won\n");
         return 1;

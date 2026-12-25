@@ -1,1 +1,1 @@
-fight: 9711cfc2ff31d80f | 60 classes of soldier fought, 0 of them wrong
+fight: a1d8f905a52a5bcb | 60 classes of soldier fought, 0 of them wrong

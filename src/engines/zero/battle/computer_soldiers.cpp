@@ -41,12 +41,8 @@ float mostRange(const WeaponClass &weapon) {
     return weapon.rangeMost > 0 ? weapon.rangeMost : kPlainRange;
 }
 
-bool isFor(const WeaponClass &weapon, const Fighter &enemy) {
-    return weapon.forEnemies && weapon.forTypes[size_t(enemy.body.type().healthType)];
-}
-
-gfx::Vec3 middleOf(const Soldier &body) {
-    return plus(body.place(), {0, body.height() * 0.6f, 0});
+bool isFor(const WeaponClass &weapon, const Battle::Target &enemy) {
+    return weapon.forEnemies && weapon.forTypes[size_t(enemy.type)];
 }
 
 float turnTo(const Fighter &fighter, const gfx::Vec3 &way) {
@@ -72,7 +68,7 @@ std::array<int, kTeams> skillsOf(const MissionSetup &setup, Difficulty difficult
 
 ComputerSoldiers::ComputerSoldiers(Battle &battle, const Battlefield &field, const Conquest &conquest,
                                    const std::array<int, kTeams> &skills, uint32_t seed)
-    : _battle(battle), _field(field), _conquest(conquest), _skills(skills), _random(seed) {
+    : _battle(battle), _field(field), _conquest(conquest), _skills(skills), _random(seed), _around(battle, -1) {
 }
 
 void ComputerSoldiers::update(float seconds, const std::vector<BattleEvent> &events,
@@ -94,8 +90,12 @@ void ComputerSoldiers::update(float seconds, const std::vector<BattleEvent> &eve
         if (it == _minds.end() || !by || it->second.enemy >= 0 ||
             !_battle.areEnemies(_battle.fighter(event.fighter)->team, by->team))
             continue;
-        it->second.enemy = by->id;
-        it->second.seenAt = middleOf(by->body);
+        const int id = by->vehicle >= 0 ? by->vehicle : by->id;
+        const std::optional<Battle::Target> from = _battle.target(id);
+        if (!from || !canHurt(*_battle.fighter(event.fighter), *from))
+            continue;
+        it->second.enemy = id;
+        it->second.seenAt = from->middle;
         it->second.unseen = 0;
     }
     for (int i = 0; i < int(_conquest.characters().size()); ++i) {
@@ -103,7 +103,7 @@ void ComputerSoldiers::update(float seconds, const std::vector<BattleEvent> &eve
         Fighter *fighter = who.fighter < 0 || who.player ? nullptr : _battle.fighter(who.fighter);
         if (!fighter || !fighter->body.alive())
             continue;
-        const auto [it, added] = _minds.try_emplace(fighter->id, _field);
+        const auto [it, added] = _minds.try_emplace(fighter->id, Navigator(_field, _around, {}));
         if (added) {
             it->second.look = random::between(_random, 0.0f, kLookEach);
             it->second.throwIn = random::between(_random, 10.0f, 19.0f);
@@ -114,15 +114,29 @@ void ComputerSoldiers::update(float seconds, const std::vector<BattleEvent> &eve
 
 void ComputerSoldiers::think(Fighter &fighter, int character, Mind &mind, float seconds) {
     fighter.controls = {};
+    if (fighter.vehicle >= 0) {
+        ride(fighter, mind, seconds);
+        return;
+    }
     if (fighter.body.type().kind == SoldierClass::Kind::kDroideka && !fighter.body.canFire()) {
         // Unfolds where it is.
         fighter.controls.posture = fighter.body.state() == SoldierState::kBall;
         return;
     }
-    if (mind.post < 0)
+    mind.noRide -= seconds;
+    if (mind.post < 0) {
         chooseGoal(character, mind);
+        chooseRide(fighter, mind);
+    }
     lookAround(fighter, mind, seconds);
-    const Fighter *enemy = mind.enemy < 0 ? nullptr : std::as_const(_battle).fighter(mind.enemy);
+    if (mind.ride < 0 && mind.enemy < 0 && mind.noRide <= 0) { // others may have come since
+        constexpr float kLookAgain = 4;
+        chooseRide(fighter, mind);
+        mind.noRide = kLookAgain;
+    }
+    if (goToRide(fighter, mind, seconds))
+        return;
+    const std::optional<Battle::Target> enemy = _battle.target(mind.enemy);
     if (enemy)
         fight(fighter, *enemy, mind, seconds);
     else
@@ -137,16 +151,18 @@ void ComputerSoldiers::chooseGoal(int character, Mind &mind) {
     float total = 0;
     for (const CommandPost &post : _conquest.posts()) {
         const bool own = post.team() != 0 && _battle.areFriends(post.team(), team);
-        const float value = own            ? 0
-                            : forTeam == 1 ? post.attackValue(_conquest.sideOf(1))
-                                           : post.defendValue(_conquest.sideOf(forTeam));
+        const float value = own || post.isGone() ? 0
+                            : forTeam == 1       ? post.attackValue(_conquest.sideOf(1))
+                                                 : post.defendValue(_conquest.sideOf(forTeam));
         values.push_back(value);
         total += value;
     }
     if (values.empty())
         return;
     if (total <= 0) {
-        mind.post = int(random::below(_random, uint32_t(values.size())));
+        do
+            mind.post = int(random::below(_random, uint32_t(values.size())));
+        while (_conquest.posts()[size_t(mind.post)].isGone() && values.size() > 1);
     } else {
         float at = random::between(_random, 0.0f, total);
         mind.post = 0;
@@ -161,45 +177,59 @@ void ComputerSoldiers::chooseGoal(int character, Mind &mind) {
     mind.navigator.setGoal(plus(centre, {maths::sin(angle) * out, 0, maths::cos(angle) * out}));
 }
 
-bool ComputerSoldiers::canSee(const Fighter &fighter, const Fighter &other) const {
-    return !_field.world().ray(fighter.body.eye(), middleOf(other.body), Stops::kShots) ||
-           !_field.world().ray(fighter.body.eye(), other.body.eye(), Stops::kShots);
+bool ComputerSoldiers::canSee(const Fighter &fighter, int other) const {
+    return _battle.canReach(_battle.eyeOf(fighter), other, fighter.vehicle);
+}
+
+// Whether anything they have is for that.
+bool ComputerSoldiers::canHurt(const Fighter &fighter, const Battle::Target &enemy) const {
+    if (const Seat *seat = _battle.seatOf(fighter))
+        return std::any_of(seat->guns.begin(), seat->guns.end(),
+                           [&](const Gun &gun) { return isFor(gun.weapon.type(), enemy); });
+    return std::any_of(fighter.weapons.begin(), fighter.weapons.end(), [&](const Fighter::Carried &carried) {
+        return isFor(carried.weapon.type(), enemy) && !carried.weapon.isEmpty();
+    });
 }
 
 void ComputerSoldiers::lookAround(const Fighter &fighter, Mind &mind, float seconds) {
-    if (const Fighter *enemy = mind.enemy < 0 ? nullptr : std::as_const(_battle).fighter(mind.enemy)) {
-        mind.unseen += seconds;
-        if (!enemy->body.alive() || mind.unseen > kForgetAfter)
-            mind.enemy = -1;
-    } else {
+    mind.unseen += seconds;
+    if (mind.unseen > kForgetAfter || !_battle.target(mind.enemy))
         mind.enemy = -1;
-    }
     mind.look -= seconds;
     if (mind.look > 0)
         return;
     mind.look += kLookEach;
-    if (mind.enemy >= 0 && canSee(fighter, *std::as_const(_battle).fighter(mind.enemy)))
+    if (mind.enemy >= 0 && canSee(fighter, mind.enemy))
         mind.unseen = 0;
-    const Weapon *weapon = fighter.shown();
+    const Weapon *weapon = _battle.heldBy(fighter);
     const float furthest = std::clamp(weapon ? mostRange(weapon->type()) : 0, kNearestLook, kFurthestLook);
-    std::vector<std::pair<float, const Fighter *>> near;
-    for (const auto &other : _battle.fighters()) {
-        if (!other->body.alive() || !_battle.areEnemies(fighter.team, other->team))
-            continue;
-        const gfx::Vec3 to = minus(other->body.place(), fighter.body.place());
-        const float far = length(to);
-        if (far < furthest && std::abs(turnTo(fighter, to)) < kWidestLook)
-            near.emplace_back(far, other.get());
-    }
+    std::vector<std::pair<float, int>> near;
+    const auto consider = [&](int id, const gfx::Vec3 &place) {
+        const gfx::Vec3 to = minus(place, fighter.body.place());
+        if (const float far = length(to); far < furthest && std::abs(turnTo(fighter, to)) < kWidestLook)
+            near.emplace_back(far, id);
+    };
+    for (const auto &other : _battle.fighters())
+        if (other->body.alive() && other->vehicle < 0 && _battle.areEnemies(fighter.team, other->team))
+            consider(other->id, other->body.place());
+    for (const auto &other : _battle.vehicles())
+        if (other->alive() && (!other->isEmpty() || other->type().isPost) &&
+            _battle.areEnemies(fighter.team, other->team))
+            consider(other->id(), other->place());
     std::stable_sort(near.begin(), near.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
-    constexpr size_t kMostLooks = 4;
-    near.resize(std::min(near.size(), kMostLooks));
+    int looks = 0;
+    constexpr int kMostLooks = 4;
     for (const auto &[far, other] : near) {
-        if (other->id == mind.enemy)
+        if (other == mind.enemy)
             return; // nobody nearer is in sight
-        if (!canSee(fighter, *other))
+        const std::optional<Battle::Target> there = _battle.target(other);
+        if (!there || !canHurt(fighter, *there))
             continue;
-        mind.enemy = other->id;
+        if (++looks > kMostLooks)
+            return;
+        if (!canSee(fighter, other))
+            continue;
+        mind.enemy = other;
         mind.unseen = 0;
         mind.aimFor = 0;
         return;
@@ -245,7 +275,8 @@ void ComputerSoldiers::go(Fighter &fighter, Mind &mind, float seconds, bool faci
         gfx::Vec3 from = minus(fighter.body.place(), other->body.place());
         from[1] = 0;
         const float far = length(from);
-        if (other->id != fighter.id && other->body.alive() && far < kRoom && far > 0.01f && !arrived)
+        if (other->id != fighter.id && other->body.alive() && other->vehicle < 0 && far < kRoom && far > 0.01f &&
+            !arrived)
             way = along(way, from, (1 - far / kRoom) / far);
     }
     if (facing) {
@@ -266,7 +297,7 @@ void ComputerSoldiers::aim(Fighter &fighter, const gfx::Vec3 &at, Mind &mind, fl
     const int skill = _skills[size_t(fighter.team)];
     const float most = bySkill({{{1, 0.8f}, {14, 1.9f}, {20, 20}}}, skill);
     const float damping = bySkill({{{1, 0.8f}, {14, 1.9f}, {20, 2.4f}}}, skill);
-    const gfx::Vec3 to = minus(at, fighter.body.eye());
+    const gfx::Vec3 to = minus(at, _battle.eyeOf(fighter));
     const float across = turnTo(fighter, to);
     const float up = maths::atan2(to[1], maths::hypot(to[0], to[2])) - fighter.body.pitch();
     const auto spring = [&](float &speed, float error) {
@@ -282,7 +313,7 @@ void ComputerSoldiers::aim(Fighter &fighter, const gfx::Vec3 &at, Mind &mind, fl
 }
 
 // The one best for how far it is, and for whom (0x4ae5a0).
-void ComputerSoldiers::chooseWeapon(Fighter &fighter, const Fighter &enemy, float far) const {
+void ComputerSoldiers::chooseWeapon(Fighter &fighter, const Battle::Target &enemy, float far) const {
     int best = -1;
     float least = 0;
     for (int i = 0; i < int(fighter.weapons.size()); ++i) {
@@ -303,7 +334,7 @@ void ComputerSoldiers::chooseWeapon(Fighter &fighter, const Fighter &enemy, floa
         fighter.held[0] = best;
 }
 
-void ComputerSoldiers::throwAt(Fighter &fighter, const Fighter &enemy, Mind &mind, float far, float seconds) {
+void ComputerSoldiers::throwAt(Fighter &fighter, const Battle::Target &enemy, Mind &mind, float far, float seconds) {
     mind.throwIn -= seconds;
     if (mind.throwing > 0) {
         mind.throwing -= seconds;
@@ -326,7 +357,7 @@ void ComputerSoldiers::throwAt(Fighter &fighter, const Fighter &enemy, Mind &min
 }
 
 // Not a still target (0x4c4ca0).
-void ComputerSoldiers::moveInFight(Fighter &fighter, const Fighter &enemy, Mind &mind, float seconds) {
+void ComputerSoldiers::moveInFight(Fighter &fighter, const Battle::Target &enemy, Mind &mind, float seconds) {
     constexpr float kPattern = 3;
     mind.patternFor -= seconds;
     if (mind.patternFor <= 0) {
@@ -338,7 +369,7 @@ void ComputerSoldiers::moveInFight(Fighter &fighter, const Fighter &enemy, Mind 
         mind.crouch = chance == 0;
         mind.roll = chance == 1 ? 0.1f : 0;
     }
-    const gfx::Vec3 to = minus(enemy.body.place(), fighter.body.place());
+    const gfx::Vec3 to = minus(enemy.place, fighter.body.place());
     const float far = length(to);
     const Weapon *weapon = fighter.shown();
     const float least = weapon ? weapon->type().rangeLeast : 0;
@@ -367,9 +398,9 @@ void ComputerSoldiers::moveInFight(Fighter &fighter, const Fighter &enemy, Mind 
     }
 }
 
-void ComputerSoldiers::fight(Fighter &fighter, const Fighter &enemy, Mind &mind, float seconds) {
+void ComputerSoldiers::fight(Fighter &fighter, const Battle::Target &enemy, Mind &mind, float seconds) {
     if (mind.unseen < kLookEach * 1.5f)
-        mind.seenAt = middleOf(enemy.body);
+        mind.seenAt = enemy.middle;
     mind.aimFor -= seconds;
     if (mind.aimFor <= 0) {
         // Somewhere about them (0x4aac80).
@@ -382,8 +413,7 @@ void ComputerSoldiers::fight(Fighter &fighter, const Fighter &enemy, Mind &mind,
     moveInFight(fighter, enemy, mind, seconds);
     throwAt(fighter, enemy, mind, far, seconds);
 
-    constexpr float kHalfWidth = 0.6f;
-    gfx::Vec3 at = plus(mind.seenAt, {mind.aimAt[0] * kHalfWidth, mind.aimAt[1] * 0.5f, mind.aimAt[2] * kHalfWidth});
+    gfx::Vec3 at = plus(mind.seenAt, {mind.aimAt[0] * enemy.width, mind.aimAt[1] * 0.5f, mind.aimAt[2] * enemy.width});
     if (mind.throwing > 0) // higher, for how it falls
         at = plus(at, {0, far * 0.15f, 0});
     aim(fighter, at, mind, seconds);

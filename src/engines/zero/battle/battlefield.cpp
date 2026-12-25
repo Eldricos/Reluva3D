@@ -6,6 +6,7 @@
 #include "common/fs.h"
 #include "common/maths.h"
 #include "engines/zero/battle/vectors.h"
+#include "engines/zero/battle/vehicle_class.h"
 #include "engines/zero/formats/models.h"
 #include "engines/zero/render/map_scene.h"
 
@@ -17,33 +18,11 @@
 
 namespace reluva::zero {
 
-CollisionModel loadCollision(const Catalog &catalog, const std::string &model, size_t file) {
-    CollisionModel out;
-    LoadedChunk loaded;
-    if (const CatalogEntry *entry = catalog.find(tag("coll"), model, file); entry && !catalog.load(*entry, loaded)) {
-        CollisionMesh mesh;
-        if (!readCollisionMesh(loaded.chunk(), mesh))
-            out.meshes.push_back(std::move(mesh));
-    }
-    if (const CatalogEntry *entry = catalog.find(tag("prim"), model, file); entry && !catalog.load(*entry, loaded)) {
-        std::string name;
-        if (readCollisionShapes(loaded.chunk(), name, out.shapes))
-            out.shapes.clear();
-    }
-    if (out.shapes.empty())
-        return out;
-    Skeleton skeleton;
-    if (const CatalogEntry *entry = catalog.find(tag("skel"), model, file); entry && !catalog.load(*entry, loaded))
-        if (readSkeleton(loaded.chunk(), skeleton))
-            skeleton = {};
-    placeShapes(out.shapes, skeleton);
-    return out;
-}
-
 Error Battlefield::load(const Catalog &catalog, size_t file) {
     _world.clear();
     _water.reset();
     _posts.clear();
+    _bases.clear();
     _paths.clear();
     _plan = {};
     _map = {};
@@ -82,15 +61,20 @@ Error Battlefield::load(const Catalog &catalog, size_t file) {
             const CatalogEntry *entry = catalog.find(tag("entc"), object.type, file);
             if (entry && !catalog.load(*entry, loaded) && readClass(loaded.chunk(), kind.type))
                 kind.type = {};
-            if (const std::string geometry = geometryOf(object, kind.type); !geometry.empty())
+            if (const std::string geometry = geometryOf(object, kind.type); !geometry.empty()) {
                 kind.model = loadCollision(catalog, geometry, file);
+                placeShapes(catalog, geometry, file, kind.model);
+            }
         }
         if (fs::toLower(kind.type.base) == "commandpost") {
             PostSetup post{object.name, file, int(i), object.place, kind.type.properties};
             post.properties.insert(post.properties.end(), object.properties.begin(), object.properties.end());
             _posts.push_back(std::move(post));
         }
-        _world.addObject(kind.model, kind.type, object.place, int(i));
+        // What moves or breaks is the battle's to put there.
+        if (!isVehicle(kind.type))
+            _world.addObject(kind.model, kind.type, object.place, int(i));
+        _bases.push_back(fs::toLower(kind.type.base));
     }
     _world.finish();
     return Error::success();
@@ -103,6 +87,7 @@ void Battlefield::take(CollisionWorld world, World map, std::vector<MapPath> pat
     _paths = std::move(paths);
     _plan = {};
     _posts = std::move(posts);
+    _bases.clear();
 }
 
 const WorldRegion *Battlefield::region(const std::string &name) const {

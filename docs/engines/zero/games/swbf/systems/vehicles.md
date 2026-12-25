@@ -1,0 +1,150 @@
+# Star Wars Battlefront: vehicles, guns and recharge droids
+
+> **Status:** partial · **Code:** `src/engines/zero/battle/vehicle_class.cpp`, `src/engines/zero/battle/vehicle.cpp`, `src/engines/zero/battle/riding.cpp`, `src/engines/zero/battle/fixtures.cpp`, `src/engines/zero/battle/computer_riders.cpp` · **Checked on:** English 1.0, every class of vehicle, and every map · **Confidence:** confirmed unless marked
+
+## Overview
+
+What soldiers ride in, the guns fixed on maps, and the droids that heal
+and rearm: how each moves, aims, comes to a map and breaks. The settings
+are [classes](../formats/classes.md).
+
+## How it works
+
+### Kinds
+
+| Base class | What it is | Moves by |
+|---|---|---|
+| `hover`, `commandhover` | Speeders, tanks, the MTT | Springs, or a ray down (0x473250) |
+| `flyer` | Fighters, bombers, gunships | Speed and turning (0x465650) |
+| `walker`, `commandwalker` | AT-ST, spider walker, animals, AT-AT, AT-TE | Its own animations (0x499da0) |
+| `armedbuilding` | Fixed guns | Nothing |
+| `powerupstation` | Recharge droids | Nothing |
+
+### Hovers
+
+- With `AddSpringBody`, balls hold it up, each on a spring of
+  `BodySpringLength`. Without, it's held `SetAltitude` over what's below.
+  Water holds it up as ground does.
+- It speeds up by `Acceleration` and slows by `Deceleration`. `Traction`
+  says how soon it goes the way it points. It turns by `SpinRate` standing
+  and `TurnRate` at full speed.
+- How far a spring's push turns it is evened out by how far it is from the
+  middle *(guessed)*.
+
+### Flyers
+
+- Jump takes off, by `TakeoffTime`, `TakeoffSpeed` and `TakeoffHeight`, and
+  lands again by the same of `Landing`. How fast it climbs in between is
+  *(guessed)*. One left in the air lands by itself.
+- Between `MinSpeed` and `MaxSpeed`, forward and back choose. Left alone it
+  goes at `MidSpeed`.
+- A mission's `SetMaxFlyHeight`, `SetMaxPlayerFlyHeight` and
+  `SetMinFlyHeight` are heights of the map it can't leave.
+
+### Walkers
+
+- The bone `DummyRoot` of the walk's animations carries it. The next one is
+  chosen as each ends (0x499580): `idle`, `idle_to_leftfoot`,
+  `walk_leftfoot_rightfoot`, `walk_rightfoot_leftfoot`, one to stop from
+  each foot, and `turnl` and `turnr`.
+- It turns by `StoppedTurnSpeed`. `ForwardTurnSpeed` isn't used by this.
+- In deep water it loses `WaterDamageAmount` each `WaterDamageInterval`.
+
+### Seats and guns
+
+- Settings after `FLYERSECTION`, `WALKERSECTION` or `BUILDINGSECTION` are for
+  its body or a turret (0x4b03e0). Each is a seat. `PassengerSlots` adds
+  seats without guns.
+- `PitchLimits` and `YawLimits` are how far a seat turns. For a vehicle
+  they're from the way it goes, for a building from how its turret stands.
+  Positive pitch is down *(inferred: the limits of the fixed guns' seats and
+  aimers only fit each other that way)*.
+- A gun has aimers, each with barrels (0x4d1980). They turn to what the
+  rider aims at by 2 radians a second across and 1 up and down, within
+  `AimerPitchLimits` and `AimerYawLimits`. A barrel jumps back by
+  `BarrelRecoil` and comes back, soon at first and then slower: a share of 4 a
+  second.
+- Shots come from each barrel in turn. A bomb falls on at the speed of what
+  dropped it.
+- A rider can be shot only where the seat's pose shows them. A soldier gets
+  in within 2 metres of its side, and out beside it, or from under it in the
+  air *(guessed)*.
+- Its team is its riders'. An empty one that `AvailableForAnyTeam` says is
+  anyone's is nobody's (0x4b2370), and so is an empty fixed gun.
+
+### Damage
+
+- What hurts it is scaled by its `HealthType`, as for soldiers
+  ([weapons.md](weapons.md)). It heals by `AddHealth`, by a repair tool, and
+  by who drives it, where `PilotSkillRepairScale` is set.
+- Hitting something faster than `CollisionThreshold` costs it
+  `CollisionScale` times the square of what's over that *(guessed)*. So does
+  hurting those on foot it runs over: 20 for each metre a second over 5
+  *(guessed)*.
+- Broken, it takes its riders with it. A walker falls first, with
+  `DeathAnimationExplosion`, and ends with `FinalExplosion`. The others end
+  with `ExplosionName`, flyers after falling *(guessed)*.
+- A building leaves `DestroyedGeometryName`. It's whole again after
+  `RespawnTime`, or once a repair tool has given it all its health.
+
+### Vehicles that come
+
+A `vehiclespawn` on a map (0x4fee90):
+
+| Property | Meaning |
+|---|---|
+| `ControlZone` | The post whose holders it's for; without one, `Team` |
+| `ClassAllATK`, `ClassAllDEF`, `ClassAll` | What comes for the Alliance as team 1, as team 2, and as any. `Imp`, `Rep`, `CIS` and `Loc` are the other sides' (0x6dbaf0) |
+| `ClassHisATK`, `ClassHisDEF`, `ClassHis` | The same for both teams, where the mission calls `SetHistorical` |
+| `SpawnTime` | Seconds from when one is gone to the next, less `LandingTime` for flyers |
+| `ExpireTimeEnemy`, `0x937e6a7d` | How long one stands alone before it's destroyed: while its post is the other side's, and anywhere else |
+
+The names with `ATK`, `DEF` and `His` were found by trying words against the
+hashes. The program takes team 1 for `ATK` and team 2 for `DEF`, whichever
+attacks.
+
+The first come at once, and after a post changes hands, after `SpawnTime`.
+One comes once nothing is within 2 metres of its place. A flyer comes down
+from half of `LandingTime` times `LandingSpeed` up (0x4fead0). One is alone
+when nobody rides it or is within 10 metres, unless it's where it came and
+its side still has the post (0x4ff060).
+
+### Posts that move
+
+`commandwalker` and `commandhover` are posts for their side as long as they
+last: soldiers come from `SpawnPointLocation`, a place and an angle in
+degrees. They count `ValueBleed` against bleeding. Nobody takes them.
+
+### Recharge droids
+
+Each `PowerupDelay` one gives everybody on foot within `Radius` 5 (the
+vehicles' one, 15) `SoldierHealth` and `SoldierAmmo` clips, and vehicles
+`VehicleHealth` and `VehicleAmmo` (0x4fad30, 0x4fb700). It can be destroyed
+and mended.
+
+## In Reluva
+
+- `VehicleClass` is what a class says, and `Vehicle` one on the map. It's
+  told what's in its way as `Obstacles`, so it knows nothing of the battle.
+- `Battle` holds the vehicles beside the soldiers. Their numbers are from
+  one count, so that a target or a culprit is one number.
+- `Fixtures` puts on the map what it places: guns, droids, things to pick
+  up, and each vehicle as its time comes.
+- A soldier in a seat has the state `kRide`, and their controls are the
+  vehicle's.
+
+## Sources and checks
+
+- **Where the facts come from:** the program, at the addresses given, and
+  the classes' settings.
+- **How it was checked:** the unit tests `zero.unit.vehicles`; the step
+  `drive` of the game-files test, which drives, flies and shoots with every
+  class ([TESTING.md](../TESTING.md)).
+
+## Open questions
+
+- How the computer's soldiers of the original choose a vehicle
+  (`SetAIVehicleNotifyRadius`, `VehicleType`, `NoCombatInterrupt`).
+- How far the original lets a soldier reach to get in.
+- What `CockpitTension` and `ScanningRange` do.
+- `all_fly_kwing` names a model that isn't among the files.

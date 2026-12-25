@@ -89,6 +89,7 @@ PageUp and PageDown go by 10, Home and End to the ends.
 | [systems/plants.md](systems/plants.md) | Grass, bushes and trees' crowns |
 | [systems/soldiers.md](systems/soldiers.md) | How soldiers move, and what they're hit as |
 | [systems/sound.md](systems/sound.md) | How sounds are chosen, placed and mixed; music; a map's own sounds |
+| [systems/vehicles.md](systems/vehicles.md) | Vehicles, fixed guns and recharge droids: how they move, aim, come and break |
 | [systems/weapons.md](systems/weapons.md) | Weapons, shots, explosions and damage |
 | [PLAN.md](PLAN.md) | The plan, its phases and decisions |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |

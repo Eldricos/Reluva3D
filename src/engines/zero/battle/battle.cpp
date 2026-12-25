@@ -17,6 +17,9 @@ namespace reluva::zero {
 namespace {
 
 constexpr float kAimReach = 200;
+constexpr float kMiddle = 0.55f; // of a soldier, from the ground up
+constexpr float kVehicleShove = 0.2f;
+constexpr float kForgotten = 10; // seconds after a vehicle broke
 
 // Where a way first comes within `radius` of the line from `low` to `high`,
 // as a fraction of it; above 1 where it doesn't.
@@ -73,9 +76,9 @@ gfx::Vec3 nearestOn(const BodyPart &part, const gfx::Vec3 &point) {
     return along(part.low, line, at);
 }
 
-gfx::Vec3 middleOf(const Soldier &body) {
+gfx::Vec3 middleOfBody(const Soldier &body) {
     gfx::Vec3 out = body.place();
-    out[1] += body.height() * 0.55f;
+    out[1] += body.height() * kMiddle;
     return out;
 }
 
@@ -109,7 +112,7 @@ int Battle::spawn(const std::string &type, size_t file, int team, const gfx::Vec
     const SoldierClass *known = _book.soldier(type, file);
     if (!known)
         return -1;
-    auto made = std::make_unique<Fighter>(Fighter{.id = _nextFighter++,
+    auto made = std::make_unique<Fighter>(Fighter{.id = _next++,
                                                   .team = team,
                                                   .player = false,
                                                   .body = Soldier(*known, place, yaw),
@@ -136,12 +139,17 @@ void Battle::setRelation(int team, int other, Relation relation) {
 }
 
 Relation Battle::relation(int team, int other) const {
-    if (size_t(std::max(team, other)) >= kTeams || std::min(team, other) < 0)
+    // Team 0 is nobody.
+    if (size_t(std::max(team, other)) >= kTeams || std::min(team, other) <= 0)
         return Relation::kNeutral;
     return _relations[size_t(team)][size_t(other)];
 }
 
 void Battle::remove(int fighter) {
+    for (const auto &vehicle : _vehicles)
+        for (Seat &seat : vehicle->seats())
+            if (seat.rider == fighter)
+                seat.rider = -1;
     std::erase_if(_fighters, [fighter](const auto &each) { return each->id == fighter; });
 }
 
@@ -171,6 +179,11 @@ void Battle::update(float seconds) {
         const float part = std::min(left, kLongest);
         for (const auto &each : _fighters)
             updateFighter(*each, part);
+        for (const auto &each : _vehicles)
+            updateVehicle(*each, part);
+        std::erase_if(_vehicles, [](const auto &each) {
+            return !each->alive() && !each->isDying() && !each->type().isBuilding() && each->deadTime() > kForgotten;
+        });
         // What goes off can set others off, and throw more.
         for (size_t i = 0; i < _shots.size(); ++i)
             if (!_shots[i].gone)
@@ -198,9 +211,19 @@ void Battle::changeWeapons(Fighter &fighter) const {
 }
 
 void Battle::updateFighter(Fighter &fighter, float seconds) {
-    changeWeapons(fighter);
+    useSeat(fighter);
     const bool wasAlive = fighter.body.alive();
-    fighter.body.update(seconds, fighter.controls, _world, fighter.zoom());
+    if (fighter.vehicle >= 0) {
+        if (!wasAlive)
+            return;
+        fighter.body.update(seconds, fighter.controls, _world);
+        fighter.body.takeEvents();
+        lockOn(fighter, seconds);
+        updateRider(fighter, seconds);
+        return;
+    }
+    changeWeapons(fighter);
+    fighter.body.update(seconds, fighter.controls, Surroundings(*this, -1), fighter.zoom());
     fighter.controls.turn = 0; // these are moves, not places
     fighter.controls.look = 0;
     for (const SoldierEvent event : fighter.body.takeEvents()) {
@@ -209,7 +232,7 @@ void Battle::updateFighter(Fighter &fighter, float seconds) {
         told.soldier = event;
     }
     if (wasAlive && !fighter.body.alive())
-        tell(BattleEvent::Kind::kDeath, middleOf(fighter.body)).fighter = fighter.id;
+        tell(BattleEvent::Kind::kDeath, middleOfBody(fighter.body)).fighter = fighter.id;
     if (!fighter.body.alive())
         return;
     lockOn(fighter, seconds);
@@ -226,36 +249,50 @@ void Battle::updateFighter(Fighter &fighter, float seconds) {
                                 .ready = held && fighter.body.canFire(),
                                 .moving = moving,
                                 .posture = fighter.body.posture()};
-        for (const Release &what : weapon.update(seconds, hold))
-            release(fighter, carried, what);
-        for (const WeaponEvent event : weapon.takeEvents()) {
-            BattleEvent &told = tell(BattleEvent::Kind::kWeapon, muzzleOf(fighter));
-            told.fighter = fighter.id;
-            told.weapon = &weapon.type();
-            told.weaponEvent = event;
+        for (const Release &what : weapon.update(seconds, hold)) {
+            const gfx::Vec3 place = muzzleOf(fighter);
+            release({fighter, place, unit(minus(aimedAt(fighter), place), fighter.body.aim()), velocity}, weapon, what);
         }
+        tellWeapon(fighter, weapon, muzzleOf(fighter));
+    }
+}
+
+void Battle::tellWeapon(const Fighter &fighter, Weapon &weapon, const gfx::Vec3 &place) {
+    for (const WeaponEvent event : weapon.takeEvents()) {
+        BattleEvent &told = tell(BattleEvent::Kind::kWeapon, place);
+        told.fighter = fighter.id;
+        told.vehicle = fighter.vehicle;
+        told.weapon = &weapon.type();
+        told.weaponEvent = event;
     }
 }
 
 // (0x4ea770)
 void Battle::lockOn(Fighter &fighter, float seconds) const {
-    const Weapon *weapon = fighter.shown();
+    const Weapon *weapon = heldBy(fighter);
     const bool locks = weapon && weapon->type().kind == WeaponKind::kLauncher && weapon->type().lockRange > 0;
     int best = -1;
     if (locks) {
-        const gfx::Vec3 from = fighter.body.eye();
+        const gfx::Vec3 from = eyeOf(fighter);
         const gfx::Vec3 way = fighter.body.aim();
         const float narrowest = maths::cos(std::max(weapon->type().lockAngle, 0.02f));
         float nearest = weapon->type().lockRange;
-        for (const auto &each : _fighters) {
-            const gfx::Vec3 to = minus(middleOf(each->body), from);
+        const auto consider = [&](int id, int team, HealthType type) {
+            const std::optional<gfx::Vec3> at = middleOf(id);
+            if (!at || !areEnemies(team, fighter.team) || !weapon->type().forTypes[size_t(type)])
+                return;
+            const gfx::Vec3 to = minus(*at, from);
             const float far = length(to);
-            if (!areEnemies(each->team, fighter.team) || !each->body.alive() || far >= nearest || far <= 0 ||
-                dot(to, way) < narrowest * far || _world.ray(from, middleOf(each->body), Stops::kShots))
-                continue;
+            if (far >= nearest || far <= 0 || dot(to, way) < narrowest * far || !canReach(from, id, fighter.vehicle))
+                return;
             nearest = far;
-            best = each->id;
-        }
+            best = id;
+        };
+        for (const auto &each : _fighters)
+            if (each->vehicle < 0)
+                consider(each->id, each->team, each->body.type().healthType);
+        for (const auto &each : _vehicles)
+            consider(each->id(), each->team, each->type().healthType);
     }
     fighter.targetTime = best >= 0 && best == fighter.target ? fighter.targetTime + seconds : 0;
     fighter.target = best;
@@ -263,6 +300,13 @@ void Battle::lockOn(Fighter &fighter, float seconds) const {
 
 // Up the body and ahead of it, about where the animations hold a rifle's end.
 gfx::Vec3 Battle::muzzleOf(const Fighter &fighter) const {
+    if (const Seat *seat = seatOf(fighter)) {
+        const Vehicle &in = *vehicleOf(fighter);
+        if (seat->held[0] < 0)
+            return in.eyeOf(*seat);
+        const gfx::Vec3 at = along(in.eyeOf(*seat), axisOf(in.viewOf(*seat), 2), kAimReach);
+        return in.muzzleOf(*seat, seat->guns[size_t(seat->held[0])], at).place;
+    }
     static constexpr gfx::Vec3 kPlaces[kPostures] = {{-0.15f, 1.4f, 0.8f}, {-0.15f, 0.95f, 0.8f}, {-0.1f, 0.35f, 1.3f}};
     const Soldier &body = fighter.body;
     const gfx::Vec3 &place = kPlaces[size_t(body.posture())];
@@ -277,9 +321,9 @@ gfx::Vec3 Battle::muzzleOf(const Fighter &fighter) const {
 // (0x485430)
 gfx::Vec3 Battle::aimedAt(const Fighter &fighter) const {
     const gfx::Vec3 way = fighter.body.aim();
-    const gfx::Vec3 from = fighter.aimFrom.value_or(fighter.body.eye());
+    const gfx::Vec3 from = fighter.aimFrom.value_or(eyeOf(fighter));
     const gfx::Vec3 to = along(from, way, kAimReach);
-    const std::optional<Met> met = meet(from, to, fighter.id, false);
+    const std::optional<Met> met = meet(from, to, fighter.id, fighter.vehicle, false);
     if (!met)
         return to;
     // What's between the camera and the soldier isn't what they aim at.
@@ -288,7 +332,8 @@ gfx::Vec3 Battle::aimedAt(const Fighter &fighter) const {
     return dot(ahead, way) > 0.5f ? at : to;
 }
 
-std::optional<Battle::Met> Battle::meet(const gfx::Vec3 &from, const gfx::Vec3 &to, int owner, bool water) const {
+std::optional<Battle::Met> Battle::meet(const gfx::Vec3 &from, const gfx::Vec3 &to, int owner, int but,
+                                        bool water) const {
     const gfx::Vec3 way = minus(to, from);
     std::optional<Met> best;
     if (const std::optional<RayHit> wall = _world.ray(from, to, Stops::kShots))
@@ -301,8 +346,21 @@ std::optional<Battle::Met> Battle::meet(const gfx::Vec3 &from, const gfx::Vec3 &
         if (!best || at < best->fraction)
             best = Met{.fraction = at, .point = along(from, way, at), .on = ImpactOn::kWater};
     }
+    for (const auto &each : _vehicles) {
+        if (each->id() == but)
+            continue;
+        const std::optional<RayHit> hit = each->ray(from, to, Stops::kShots);
+        if (hit && (!best || hit->fraction < best->fraction))
+            best = Met{.fraction = hit->fraction,
+                       .point = hit->point,
+                       .normal = hit->normal,
+                       .vehicle = each.get(),
+                       .on = ImpactOn::kRigid};
+    }
     for (const auto &each : _fighters) {
         if (each->id == owner || !each->body.alive())
+            continue;
+        if (const Seat *seat = seatOf(*each); seat && (!seat->type->isExposed || each->vehicle == but))
             continue;
         const auto take = [&](const BodyPart &part, bool shield) {
             const float at = meetsRound(from, way, part.low, part.high, part.radius);
@@ -350,7 +408,10 @@ bool Battle::hurt(Fighter &whom, float amount, const std::array<float, kHealthTy
     else
         whom.body.setFell(aside < 0 ? 2 : 3);
     const bool died = whom.body.hurt(lost);
-    BattleEvent &told = tell(died ? BattleEvent::Kind::kDeath : BattleEvent::Kind::kHurt, middleOf(whom.body));
+    if (died && whom.vehicle >= 0)
+        leave(whom);
+    BattleEvent &told = tell(died ? BattleEvent::Kind::kDeath : BattleEvent::Kind::kHurt, whom.body.place());
+    told.place[1] += whom.body.height() * kMiddle;
     told.fighter = whom.id;
     told.by = by;
     told.amount = lost;
@@ -359,7 +420,7 @@ bool Battle::hurt(Fighter &whom, float amount, const std::array<float, kHealthTy
 
 void Battle::shove(Fighter &whom, const gfx::Vec3 &push) {
     // Shields and droidekas' weight keep them where they are.
-    if (whom.body.type().kind == SoldierClass::Kind::kDroideka)
+    if (whom.body.type().kind == SoldierClass::Kind::kDroideka || whom.vehicle >= 0)
         return;
     const float chance = random::unit(_random);
     whom.body.throwAt(push, chance);
@@ -374,18 +435,32 @@ void Battle::explode(const ExplosionClass &type, const gfx::Vec3 &place, const g
     const float reach = std::max(type.damageOuter, type.pushOuter);
     const gfx::Vec3 from = along(place, normal, 0.1f);
     for (const auto &each : _fighters) {
-        if (!each->body.alive())
+        if (const Seat *seat = seatOf(*each); !each->body.alive() || (seat && !seat->type->isExposed))
             continue;
         float far = reach;
         for (const BodyPart &part : each->body.body())
             far = std::min(far, std::max(0.0f, length(minus(nearestOn(part, place), place)) - part.radius));
-        const gfx::Vec3 middle = middleOf(each->body);
-        if (far >= reach || _world.ray(from, middle, Stops::kShots))
+        const gfx::Vec3 middle = middleOfBody(each->body);
+        if (far >= reach || ray(from, middle, Stops::kShots))
             continue;
         const gfx::Vec3 way = unit(minus(middle, place));
         hurt(*each, type.damage * falloff(far, type.damageInner, type.damageOuter), type.scales, 1, by, way);
         if (const float push = type.push * falloff(far, type.pushInner, type.pushOuter); push > 0)
             shove(*each, times(way, push));
+    }
+    for (const auto &each : _vehicles) {
+        const gfx::Vec3 to = minus(each->middle(), place);
+        if (!each->alive() || length(to) > reach + each->type().radius + each->type().height)
+            continue;
+        // How far off its nearest side is.
+        float far = reach;
+        for (const Contact &contact : each->ball(place, reach, Stops::kShots))
+            far = std::min(far, std::max(0.0f, reach - contact.depth));
+        if (far >= reach)
+            continue;
+        if (const float push = type.push * falloff(far, type.pushInner, type.pushOuter); push > 0)
+            each->push(times(unit(to), push * kVehicleShove));
+        hurtVehicle(*each, type.damage * falloff(far, type.damageInner, type.damageOuter), type.scales, by);
     }
     // Mines beside it are hurt too.
     for (Shot &shot : _shots)
@@ -393,7 +468,8 @@ void Battle::explode(const ExplosionClass &type, const gfx::Vec3 &place, const g
             shot.health -= type.damage * falloff(length(minus(shot.place, place)), type.damageInner, type.damageOuter);
 }
 
-void Battle::release(Fighter &fighter, Fighter::Carried &carried, const Release &what) {
+void Battle::release(const Source &source, const Weapon &weapon, const Release &what) {
+    Fighter &fighter = source.fighter;
     const WeaponClass &type = *what.type;
     if (type.kind == WeaponKind::kMelee) {
         strike(fighter, type);
@@ -409,7 +485,7 @@ void Battle::release(Fighter &fighter, Fighter::Carried &carried, const Release 
     // One draw a statement, so that every compiler makes them in the same order.
     const float yawOff = random::between(_random, -1.0f, 1.0f) * what.yawSpread;
     const float pitchOff = random::between(_random, -1.0f, 1.0f) * what.pitchSpread;
-    const gfx::Vec3 straight = unit(minus(aimedAt(fighter), muzzleOf(fighter)), fighter.body.aim());
+    const gfx::Vec3 &straight = source.way;
     float yaw = maths::atan2(straight[0], straight[2]) + yawOff;
     float pitch = maths::asin(std::clamp(straight[1], -1.0f, 1.0f)) + pitchOff + type.elevation;
     if (!type.pattern.empty()) {
@@ -419,35 +495,39 @@ void Battle::release(Fighter &fighter, Fighter::Carried &carried, const Release 
     }
     const gfx::Vec3 way{maths::sin(yaw) * maths::cos(pitch), maths::sin(pitch), maths::cos(yaw) * maths::cos(pitch)};
     if (ordnance->kind == OrdnanceKind::kArc)
-        lightning(fighter, what, *ordnance, way);
+        lightning(source, what, *ordnance, way);
     else if (ordnance->kind != OrdnanceKind::kDroid)
-        launch(fighter, what, *ordnance, way);
-    keepWithin(fighter, carried.weapon.type(), *ordnance);
+        launch(source, what, *ordnance, way);
+    keepWithin(fighter, weapon.type(), *ordnance);
 }
 
-void Battle::launch(Fighter &fighter, const Release &what, const OrdnanceClass &type, const gfx::Vec3 &way) {
+void Battle::launch(const Source &source, const Release &what, const OrdnanceClass &type, const gfx::Vec3 &way) {
+    const Fighter &fighter = source.fighter;
     const WeaponClass &weapon = *what.type;
     Shot shot;
     shot.id = _nextShot++;
     shot.type = &type;
     shot.owner = fighter.id;
+    shot.from = fighter.vehicle;
     shot.team = fighter.team;
-    shot.place = muzzleOf(fighter);
+    shot.place = source.place;
     shot.health = type.maxHealth;
     shot.strength = what.strength;
     switch (weapon.kind) {
     case WeaponKind::kGrenade: {
         const float strength = weapon.strengthLeast + (weapon.strengthMost - weapon.strengthLeast) * what.strength;
-        shot.velocity = plus(times(way, type.speed * strength), fighter.body.velocity()); // (0x4e8f20)
+        shot.velocity = plus(times(way, type.speed * strength), source.velocity); // (0x4e8f20)
         break;
     }
     case WeaponKind::kDispenser:
         // Put down just ahead.
-        shot.velocity = along(fighter.body.velocity(), fighter.body.aim(), 2);
+        shot.velocity = along(source.velocity, fighter.body.aim(), 2);
         shot.up = {0, 1, 0};
         break;
     default:
         shot.velocity = times(way, type.speed);
+        if (type.kind == OrdnanceKind::kShell) // a bomb falls on ahead
+            shot.velocity = plus(shot.velocity, source.velocity);
         break;
     }
     if (weapon.kind == WeaponKind::kLauncher && fighter.targetTime >= weapon.lockTime)
@@ -474,12 +554,12 @@ void Battle::strike(Fighter &fighter, const WeaponClass &type) {
     gfx::Vec3 at = along(fighter.body.place(), axisOf(fighter.body.frame(), 2), kReach);
     at[1] += 1.2f;
     for (const auto &each : _fighters) {
-        if (each->id == fighter.id || !areEnemies(each->team, fighter.team) || !each->body.alive())
+        if (each->id == fighter.id || !areEnemies(each->team, fighter.team) || !each->body.alive() ||
+            each->vehicle >= 0)
             continue;
         for (const BodyPart &part : each->body.body()) {
             const gfx::Vec3 point = nearestOn(part, at);
-            if (length(minus(point, at)) > kRadius + part.radius ||
-                _world.ray(fighter.body.eye(), point, Stops::kShots))
+            if (length(minus(point, at)) > kRadius + part.radius || ray(fighter.body.eye(), point, Stops::kShots))
                 continue;
             BattleEvent &told = tell(BattleEvent::Kind::kStrike, point);
             told.fighter = each->id;
@@ -489,30 +569,46 @@ void Battle::strike(Fighter &fighter, const WeaponClass &type) {
             break;
         }
     }
+    for (const auto &each : _vehicles) {
+        if (!each->alive() || each->ball(at, kRadius, Stops::kShots).empty() || areFriends(each->team, fighter.team))
+            continue;
+        BattleEvent &told = tell(BattleEvent::Kind::kStrike, at);
+        told.vehicle = each->id();
+        told.by = fighter.id;
+        told.weapon = &type;
+        hurtVehicle(*each, kDamage, kScales, fighter.id);
+    }
 }
 
 // (0x4ec400)
 void Battle::repair(const Fighter &fighter, const Release &what) {
     constexpr float kReach = 2.5f;
     const gfx::Vec3 from = fighter.body.eye();
-    const std::optional<Met> met = meet(from, along(from, fighter.body.aim(), kReach), fighter.id, false);
-    if (met && met->fighter && areFriends(met->fighter->team, fighter.team))
-        met->fighter->body.heal(what.type->repairs[size_t(met->fighter->body.type().healthType)] *
-                                what.type->shotDelay);
+    const std::optional<Met> met = meet(from, along(from, fighter.body.aim(), kReach), fighter.id, -1, false);
+    if (!met)
+        return;
+    const auto given = [&](HealthType type) { return what.type->repairs[size_t(type)] * what.type->shotDelay; };
+    if (met->fighter && areFriends(met->fighter->team, fighter.team))
+        met->fighter->body.heal(given(met->fighter->body.type().healthType));
+    if (met->vehicle && !areEnemies(met->vehicle->team, fighter.team))
+        met->vehicle->heal(given(met->vehicle->type().healthType));
+    if (met->vehicle && !met->vehicle->alive())
+        rebuild(*met->vehicle, given(met->vehicle->type().healthType));
 }
 
 // (0x4d8c20)
-void Battle::lightning(Fighter &fighter, const Release &what, const OrdnanceClass &type, const gfx::Vec3 &way) {
-    gfx::Vec3 from = muzzleOf(fighter);
+void Battle::lightning(const Source &source, const Release &what, const OrdnanceClass &type, const gfx::Vec3 &way) {
+    const Fighter &fighter = source.fighter;
+    gfx::Vec3 from = source.place;
     float damage = type.damage + (std::max(type.maxDamage, type.damage) - type.damage) * what.strength;
     std::vector<int> struck{fighter.id};
     const auto next = [&](bool first) -> Fighter * {
         Fighter *best = nullptr;
         float nearest = first ? type.coneLength : type.jumpDistance;
         for (const auto &each : _fighters) {
-            const gfx::Vec3 to = minus(middleOf(each->body), from);
+            const gfx::Vec3 to = minus(middleOfBody(each->body), from);
             const float far = length(to);
-            if (!areEnemies(each->team, fighter.team) || !each->body.alive() || far >= nearest ||
+            if (!areEnemies(each->team, fighter.team) || !each->body.alive() || each->vehicle >= 0 || far >= nearest ||
                 std::find(struck.begin(), struck.end(), each->id) != struck.end())
                 continue;
             if (first) {
@@ -520,7 +616,7 @@ void Battle::lightning(Fighter &fighter, const Release &what, const OrdnanceClas
                 if (ahead <= 0 || length(along(to, way, -ahead)) > type.coneSine * far)
                     continue;
             }
-            if (_world.ray(from, middleOf(each->body), Stops::kShots))
+            if (ray(from, middleOfBody(each->body), Stops::kShots))
                 continue;
             nearest = far;
             best = each.get();
@@ -537,7 +633,7 @@ void Battle::lightning(Fighter &fighter, const Release &what, const OrdnanceClas
         Fighter *target = next(i == 0);
         if (!target)
             break;
-        const gfx::Vec3 to = middleOf(target->body);
+        const gfx::Vec3 to = middleOfBody(target->body);
         bolt(to);
         struck.push_back(target->id);
         const gfx::Vec3 along = unit(minus(to, from));

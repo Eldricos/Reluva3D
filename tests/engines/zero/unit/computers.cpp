@@ -70,6 +70,14 @@ void testBarrier(const std::filesystem::path &) {
     CHECK(arrives(field, {39, 0, 25}, {39, 0, 60}, 20));
 }
 
+void testDeadEnd(const std::filesystem::path &) {
+    const auto at = [](float x, float z) { return gfx::Mat4{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, z, 1}; };
+    const Battlefield field = makeField(
+        100,
+        {{"end", at(40, 60), {12, 0, 1}, 1}, {"side", at(28, 50), {1, 0, 11}, 1}, {"side", at(52, 50), {1, 0, 11}, 1}});
+    CHECK(arrives(field, {39, 0, 45}, {39, 0, 80}, 40));
+}
+
 void testSkills(const std::filesystem::path &) {
     MissionSetup setup;
     setup.teams[3].relations[1] = Relation::kFriend;
@@ -84,6 +92,7 @@ void testSkills(const std::filesystem::path &) {
 const test::Suite kSuite("zero.unit.computers", {
                                                     {"round", testRound},
                                                     {"barrier", testBarrier},
+                                                    {"dead-end", testDeadEnd},
                                                     {"skills", testSkills},
                                                 });
 

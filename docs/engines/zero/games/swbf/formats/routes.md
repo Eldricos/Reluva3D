@@ -71,5 +71,10 @@ again rather than go back the way it came. 0 means there's no way.
 
 ## Open questions
 
+- Where the program takes the heights of some hubs from: in the files, all
+  of `bes1`'s and `kam1`'s are within a few centimetres of 0, a hundred
+  metres below the platforms, and those of `bes2`'s upper floor are 17 metres
+  below it. Reluva goes by how far they are across, and counts a hub under
+  or over somebody as theirs.
 - The 0x20 of the connections' flags, and `INFO`'s other numbers.
 - `boundary1`, a path in five maps: what it does.

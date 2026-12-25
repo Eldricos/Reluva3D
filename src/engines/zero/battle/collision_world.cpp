@@ -5,6 +5,8 @@
 
 #include "common/maths.h"
 #include "engines/zero/battle/vectors.h"
+#include "engines/zero/formats/catalog.h"
+#include "engines/zero/formats/models.h"
 
 #include <algorithm>
 #include <cmath>
@@ -217,6 +219,33 @@ void placeShapes(std::vector<CollisionShape> &shapes, const Skeleton &skeleton) 
             shape.place = gfx::multiply(rest[size_t(bone)], shape.place);
 }
 
+CollisionModel loadCollision(const Catalog &catalog, const std::string &model, size_t file) {
+    CollisionModel out;
+    LoadedChunk loaded;
+    if (const CatalogEntry *entry = catalog.find(tag("coll"), model, file); entry && !catalog.load(*entry, loaded)) {
+        CollisionMesh mesh;
+        if (!readCollisionMesh(loaded.chunk(), mesh))
+            out.meshes.push_back(std::move(mesh));
+    }
+    if (const CatalogEntry *entry = catalog.find(tag("prim"), model, file); entry && !catalog.load(*entry, loaded)) {
+        std::string name;
+        if (readCollisionShapes(loaded.chunk(), name, out.shapes))
+            out.shapes.clear();
+    }
+    return out;
+}
+
+void placeShapes(const Catalog &catalog, const std::string &model, size_t file, CollisionModel &out) {
+    if (out.shapes.empty())
+        return;
+    LoadedChunk loaded;
+    Skeleton skeleton;
+    if (const CatalogEntry *entry = catalog.find(tag("skel"), model, file); entry && !catalog.load(*entry, loaded))
+        if (readSkeleton(loaded.chunk(), skeleton))
+            skeleton = {};
+    placeShapes(out.shapes, skeleton);
+}
+
 void CollisionWorld::clear() {
     _points.clear();
     _items.clear();
@@ -359,6 +388,23 @@ bool CollisionWorld::rayShape(const Item &item, const gfx::Vec3 &from, const gfx
     return true;
 }
 
+bool CollisionWorld::isNear(const Item &item, const gfx::Vec3 &from, const gfx::Vec3 &way, float most) {
+    float in = 0;
+    float out = most;
+    for (size_t axis = 0; axis < 3; ++axis) {
+        if (std::abs(way[axis]) < 1e-9f) {
+            if (from[axis] < item.low[axis] || from[axis] > item.high[axis])
+                return false;
+            continue;
+        }
+        const float one = (item.low[axis] - from[axis]) / way[axis];
+        const float other = (item.high[axis] - from[axis]) / way[axis];
+        in = std::max(in, std::min(one, other));
+        out = std::min(out, std::max(one, other));
+    }
+    return in <= out + 1e-4f;
+}
+
 std::optional<RayHit> CollisionWorld::ray(const gfx::Vec3 &from, const gfx::Vec3 &to, Stops what) const {
     if (_starts.empty())
         return std::nullopt;
@@ -383,8 +429,9 @@ std::optional<RayHit> CollisionWorld::ray(const gfx::Vec3 &from, const gfx::Vec3
         const size_t square = size_t(cell[1]) * size_t(_across[0]) + size_t(cell[0]);
         for (uint32_t i = _starts[square]; i < _starts[square + 1]; ++i) {
             const Item &item = _items[_inCells[i]];
-            if (item.stops & uint8_t(what))
-                found |= item.corners ? rayFace(item, from, way, best) : rayShape(item, from, way, best);
+            if ((item.stops & uint8_t(what)) == 0 || !(item.corners || isNear(item, from, way, best.fraction)))
+                continue;
+            found |= item.corners ? rayFace(item, from, way, best) : rayShape(item, from, way, best);
         }
         size_t axis = next[0] < next[1] ? 0 : 1;
         if (cell[axis] == last[axis])

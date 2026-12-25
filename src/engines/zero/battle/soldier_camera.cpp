@@ -11,7 +11,7 @@
 
 namespace reluva::zero {
 
-void SoldierCamera::update(float seconds, const Fighter &fighter, const CollisionWorld &world, bool firstPerson) {
+void SoldierCamera::update(float seconds, const Fighter &fighter, const Obstacles &world, bool firstPerson) {
     const Soldier &body = fighter.body;
     const SoldierClass &type = body.type();
     const bool zoomed = fighter.zoom() > 1;

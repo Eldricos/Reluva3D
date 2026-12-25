@@ -35,13 +35,11 @@ constexpr const char *kStart = "ScriptInit";
 // Those that change nothing here: how much memory to keep for things, and
 // what isn't in a battle yet.
 constexpr const char *kUnused[] = {
-    "SetMemoryPoolSize",     "SetModelMemory",        "SetLevelModelMem",         "ClearWalkers",
-    "AddWalkerType",         "SetHistorical",         "SetUrbanEnvironment",      "SetDenseEnvironment",
-    "SetMinFlyHeight",       "SetMaxFlyHeight",       "SetMinPlayerFlyHeight",    "SetMaxPlayerFlyHeight",
-    "SetNumBirdTypes",       "SetBirdType",           "SetBirdFlockMinHeight",    "SetNumFishTypes",
-    "SetFishType",           "SetStayInTurrets",      "SetAIVehicleNotifyRadius", "SetAIFormationRadius",
-    "SetAllowBlindJetJumps", "SetStationaryWaitTime", "SetCarrierClass",          "SetPlanetaryBonusVoiceOver",
-    "ActivateBonus"};
+    "SetMemoryPoolSize",     "SetModelMemory",      "SetLevelModelMem",           "ClearWalkers",
+    "AddWalkerType",         "SetUrbanEnvironment", "SetDenseEnvironment",        "SetMinPlayerFlyHeight",
+    "SetNumBirdTypes",       "SetBirdType",         "SetBirdFlockMinHeight",      "SetNumFishTypes",
+    "SetFishType",           "SetStayInTurrets",    "SetAIFormationRadius",       "SetAllowBlindJetJumps",
+    "SetStationaryWaitTime", "SetCarrierClass",     "SetPlanetaryBonusVoiceOver", "ActivateBonus"};
 
 class SetupFunctions {
 public:
@@ -109,6 +107,15 @@ private:
     void addNumbers() {
         addPlain("SetAttackingTeam",
                  [](MissionSetup &setup, const ScriptArgs &args) { setup.attacker = int(args.number(0)); });
+        addPlain("SetHistorical", [](MissionSetup &setup, const ScriptArgs &) { setup.historical = true; });
+        addPlain("SetMaxFlyHeight",
+                 [](MissionSetup &setup, const ScriptArgs &args) { setup.maxFlyHeight = args.number(0); });
+        addPlain("SetMaxPlayerFlyHeight",
+                 [](MissionSetup &setup, const ScriptArgs &args) { setup.maxPlayerFlyHeight = args.number(0); });
+        addPlain("SetMinFlyHeight",
+                 [](MissionSetup &setup, const ScriptArgs &args) { setup.minFlyHeight = args.number(0); });
+        addPlain("SetAIVehicleNotifyRadius",
+                 [](MissionSetup &setup, const ScriptArgs &args) { setup.vehicleReach = args.number(0); });
         addPlain("SetSpawnDelay", [](MissionSetup &setup, const ScriptArgs &args) {
             setup.spawnPeriod = std::max(args.number(0), 0.1f);
             setup.spawnStep = std::clamp(args.number(1), 0.01f, setup.spawnPeriod);

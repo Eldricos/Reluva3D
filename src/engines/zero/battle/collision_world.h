@@ -14,13 +14,16 @@
 
 namespace reluva::zero {
 
+class Catalog;
+struct Skeleton;
+
 /** The kinds of things a class can stop, a bit each. */
 enum class Stops : uint8_t { kSoldiers = 1, kShots = 2, kVehicles = 4, kAll = 7 };
 
 /** What a model is bumped into as. */
 struct CollisionModel {
     std::vector<CollisionMesh> meshes;
-    std::vector<CollisionShape> shapes; ///< In the model's space, not their bones'.
+    std::vector<CollisionShape> shapes; ///< In the model's space, once placed; until then in their bones'.
 };
 
 /** Where something moving first meets what's fixed. */
@@ -38,11 +41,21 @@ struct Contact {
     int object = -1;
 };
 
+/** What stops things moving. */
+class Obstacles {
+public:
+    virtual ~Obstacles() = default;
+    /** The first thing in the way that stops `what`. */
+    virtual std::optional<RayHit> ray(const gfx::Vec3 &from, const gfx::Vec3 &to, Stops what) const = 0;
+    /** Everything that stops `what` a ball is in. */
+    virtual std::vector<Contact> ball(const gfx::Vec3 &centre, float radius, Stops what) const = 0;
+};
+
 /**
  * What of a map stands still and stops things: its ground, and what's
  * placed on it (docs/engines/zero/games/swbf/systems/collision.md).
  */
-class CollisionWorld {
+class CollisionWorld : public Obstacles {
 public:
     /** Adds the ground's faces; there are none where it has holes. */
     void addGround(const Terrain &terrain);
@@ -52,6 +65,8 @@ public:
      * @param object What to know it by in what's found.
      */
     void addObject(const CollisionModel &model, const ObjectClass &type, const gfx::Mat4 &place, int object);
+    /** Adds a shape stopping `stops`, a mask of Stops. */
+    void addShape(const CollisionShape &shape, const gfx::Mat4 &place, uint8_t stops, int object);
     /** Adds a face stopping `stops`, flat and convex, its corners in order. */
     void addFace(const std::vector<gfx::Vec3> &corners, Stops stops, int object);
     /** Must follow the last thing added, before anything is looked for. */
@@ -59,10 +74,8 @@ public:
     /** Lets it all go. */
     void clear();
 
-    /** The first thing in the way that stops `what`. */
-    std::optional<RayHit> ray(const gfx::Vec3 &from, const gfx::Vec3 &to, Stops what) const;
-    /** Everything that stops `what` a ball is in. */
-    std::vector<Contact> ball(const gfx::Vec3 &centre, float radius, Stops what) const;
+    std::optional<RayHit> ray(const gfx::Vec3 &from, const gfx::Vec3 &to, Stops what) const override;
+    std::vector<Contact> ball(const gfx::Vec3 &centre, float radius, Stops what) const override;
     size_t size() const { return _items.size(); }
 
 private:
@@ -80,8 +93,9 @@ private:
         gfx::Vec3 high{};
     };
 
-    void addShape(const CollisionShape &shape, const gfx::Mat4 &place, uint8_t stops, int object);
     bool rayFace(const Item &item, const gfx::Vec3 &from, const gfx::Vec3 &way, RayHit &best) const;
+    // Whether a ray goes through the box round something, before it's looked at closely.
+    static bool isNear(const Item &item, const gfx::Vec3 &from, const gfx::Vec3 &way, float most);
     static bool rayShape(const Item &item, const gfx::Vec3 &from, const gfx::Vec3 &way, RayHit &best);
     bool ballFace(const Item &item, const gfx::Vec3 &centre, float radius, Contact &out) const;
     static bool ballShape(const Item &item, const gfx::Vec3 &centre, float radius, Contact &out);
@@ -101,5 +115,9 @@ std::vector<uint8_t> shapeStops(const ObjectClass &type, const std::vector<Colli
 
 /** Puts shapes given in their bones' spaces in the model's. */
 void placeShapes(std::vector<CollisionShape> &shapes, const Skeleton &skeleton);
+/** What a model is bumped into as, its shapes by their bones; empty where it has nothing for it. */
+CollisionModel loadCollision(const Catalog &catalog, const std::string &model, size_t file);
+/** Puts those where the model's skeleton at rest has them. */
+void placeShapes(const Catalog &catalog, const std::string &model, size_t file, CollisionModel &out);
 
 } // namespace reluva::zero

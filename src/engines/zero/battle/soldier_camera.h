@@ -11,7 +11,7 @@ namespace reluva::zero {
 class SoldierCamera {
 public:
     /** Moves it with a fighter; what's in the way of it brings it nearer. */
-    void update(float seconds, const Fighter &fighter, const CollisionWorld &world, bool firstPerson);
+    void update(float seconds, const Fighter &fighter, const Obstacles &world, bool firstPerson);
     /** Puts it where it belongs at once the next time. */
     void reset() { _settled = false; }
 

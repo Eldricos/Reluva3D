@@ -89,6 +89,8 @@ BattleMap::BattleMap(const Catalog &catalog, const Battle &battle, const Conques
     std::array<float, 2> most{};
     bool any = false;
     for (const CommandPost &post : conquest.posts()) {
+        if (post.isGone())
+            continue;
         const std::array<float, 2> at{post.place()[12], post.place()[14]};
         for (size_t i = 0; i < 2; ++i) {
             least[i] = any ? std::min(least[i], at[i]) : at[i];
@@ -175,6 +177,8 @@ void BattleMap::addPosts(InterfaceObject &to, const Window &window, const Viewer
     const float edge = window.across / 2;
     for (size_t i = 0; i < _conquest.posts().size(); ++i) {
         const CommandPost &post = _conquest.posts()[i];
+        if (post.isGone())
+            continue;
         std::array<float, 2> at = placeOn(window, originOf(post.place()));
         // Those beyond it are at its edge, the way to them.
         const float far = maths::hypot(at[0], at[1]);
@@ -238,7 +242,7 @@ int BattleMap::postAt(float x, float y, float width, float height) const {
     for (size_t i = 0; i < _conquest.posts().size(); ++i) {
         const std::array<float, 2> post = placeOn(_window, originOf(_conquest.posts()[i].place()));
         const float far = maths::hypot((*at)[0] - post[0], (*at)[1] - post[1]);
-        if (far < nearest) {
+        if (far < nearest && !_conquest.posts()[i].isGone()) {
             nearest = far;
             best = int(i);
         }

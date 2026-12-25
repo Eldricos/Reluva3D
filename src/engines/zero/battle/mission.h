@@ -75,8 +75,16 @@ struct CameraShot {
 struct MissionSetup {
     std::array<TeamSetup, kTeams> teams;
     int attacker = 0;
-    float spawnPeriod = 15; ///< Seconds between waves of soldiers,
-    float spawnStep = 0.5f; ///< and between the parts of one.
+    bool historical = false; ///< Whether the locals of the map's time have their vehicles.
+    /** How high flyers may go on this map, the computer's and the player's, and how low. */
+    ///@{
+    float maxFlyHeight = 1e6f;
+    float maxPlayerFlyHeight = 1e6f;
+    float minFlyHeight = -1e6f;
+    ///@}
+    float spawnPeriod = 15;  ///< Seconds between waves of soldiers,
+    float spawnStep = 0.5f;  ///< and between the parts of one.
+    float vehicleReach = 45; ///< How far the computer's soldiers go for a vehicle, in metres (0x4ab7e0).
     float attackerSnipeRange = 140;
     float defenderSnipeRange = 140;
     std::vector<std::string> deathRegions;

@@ -132,6 +132,8 @@ gfx::Vec3 Soldier::aim() const {
 }
 
 gfx::Mat4 Soldier::frame() const {
+    if (_state == SoldierState::kRide)
+        return _seat;
     const float s = maths::sin(_yaw);
     const float c = maths::cos(_yaw);
     return frameOf({c, 0, -s}, {0, 1, 0}, {s, 0, c}, _place);
@@ -193,6 +195,28 @@ void Soldier::heal(float amount) {
         _health = std::min(_health + amount, _type->maxHealth);
 }
 
+void Soldier::ride(const gfx::Mat4 &frame, const gfx::Vec3 &aim, const gfx::Vec3 &velocity) {
+    if (!alive())
+        return;
+    if (_state != SoldierState::kRide)
+        enter(SoldierState::kRide);
+    _seat = frame;
+    _place = originOf(frame);
+    _velocity = velocity;
+    _yaw = maths::atan2(aim[0], aim[2]);
+    _pitch = maths::asin(std::clamp(aim[1], -1.0f, 1.0f));
+    _onGround = false;
+}
+
+void Soldier::alight(const gfx::Vec3 &place, const gfx::Vec3 &velocity) {
+    _place = place;
+    _velocity = velocity;
+    _pitch = std::clamp(_pitch, kLowestPitch, kHighestPitch);
+    _airTime = 0;
+    if (alive())
+        enter(SoldierState::kFall);
+}
+
 void Soldier::throwAt(const gfx::Vec3 &velocity, float chance) {
     _chance = chance;
     _velocity = plus(_velocity, velocity);
@@ -201,7 +225,7 @@ void Soldier::throwAt(const gfx::Vec3 &velocity, float chance) {
         enter(SoldierState::kThrown);
 }
 
-bool Soldier::hasRoom(float height, const CollisionWorld &world) const {
+bool Soldier::hasRoom(float height, const Obstacles &world) const {
     for (float up = kBall; up <= height - kBall; up += kBall)
         for (const Contact &contact :
              world.ball({_place[0], _place[1] + up + 0.1f, _place[2]}, kBall - 0.1f, Stops::kSoldiers))
@@ -210,7 +234,12 @@ bool Soldier::hasRoom(float height, const CollisionWorld &world) const {
     return true;
 }
 
-void Soldier::update(float seconds, const Controls &controls, const CollisionWorld &world, float zoom) {
+void Soldier::update(float seconds, const Controls &controls, const Obstacles &world, float zoom) {
+    if (_state == SoldierState::kRide) { // the vehicle does the rest
+        _stateTime += seconds;
+        heal(_type->addHealth * seconds);
+        return;
+    }
     const Answer answer = answerOf(_state);
     if (alive()) {
         const float turn = answer.turn / std::max(zoom, 1.0f);
@@ -232,7 +261,7 @@ void Soldier::update(float seconds, const Controls &controls, const CollisionWor
     }
 }
 
-void Soldier::step(float seconds, const Controls &controls, const CollisionWorld &world) {
+void Soldier::step(float seconds, const Controls &controls, const Obstacles &world) {
     _stateTime += seconds;
     _airTime = _onGround ? 0 : _airTime + seconds;
     if (alive())
@@ -254,7 +283,7 @@ void Soldier::step(float seconds, const Controls &controls, const CollisionWorld
         hurt(_health + 1);
 }
 
-void Soldier::changeState(float seconds, const Controls &controls, const CollisionWorld &world) {
+void Soldier::changeState(float seconds, const Controls &controls, const Obstacles &world) {
     if (_type->kind == SoldierClass::Kind::kDroideka) {
         _postureTime = controls.posture ? _postureTime + seconds : 0;
         changeDroideka(controls);
@@ -274,7 +303,7 @@ void Soldier::changeState(float seconds, const Controls &controls, const Collisi
 
 // A tap goes between standing and crouching, or gets up; holding it goes
 // down flat (0x490851).
-void Soldier::takePosture(const Controls &controls, const CollisionWorld &world) {
+void Soldier::takePosture(const Controls &controls, const Obstacles &world) {
     const bool tapped = !controls.posture && _postureWas && !_postureUsed;
     if (!controls.posture)
         _postureUsed = false;
@@ -291,7 +320,7 @@ void Soldier::takePosture(const Controls &controls, const CollisionWorld &world)
     }
 }
 
-void Soldier::getUp(const CollisionWorld &world) {
+void Soldier::getUp(const Obstacles &world) {
     if (hasRoom(1.9f, world))
         enter(SoldierState::kStand);
     else if (_state == SoldierState::kProne && hasRoom(1.6f, world))
@@ -301,7 +330,7 @@ void Soldier::getUp(const CollisionWorld &world) {
     _events.push_back(SoldierEvent::kStood);
 }
 
-void Soldier::changeOnGround(const Controls &controls, const CollisionWorld &world) {
+void Soldier::changeOnGround(const Controls &controls, const Obstacles &world) {
     constexpr float kFallAfter = 1; // seconds off the ground
     constexpr float kJumpWithin = 0.3f;
     if (_airTime > kFallAfter) {
@@ -510,7 +539,7 @@ void Soldier::pushOut(const std::vector<Contact> &contacts, bool upper) {
 }
 
 // (0x4840d0, 0x484d60)
-void Soldier::meetWorld(const CollisionWorld &world) {
+void Soldier::meetWorld(const Obstacles &world) {
     _onGround = false;
     _landed = 0;
     const bool ball = _state == SoldierState::kBall;
@@ -524,7 +553,7 @@ void Soldier::meetWorld(const CollisionWorld &world) {
 }
 
 // Going down a slope or a step their feet stay on it.
-void Soldier::keepToGround(const CollisionWorld &world) {
+void Soldier::keepToGround(const Obstacles &world) {
     constexpr float kStep = 0.35f;
     gfx::Vec3 from = _place;
     from[1] += kBall;
