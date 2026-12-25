@@ -1043,13 +1043,11 @@ void Launcher::drawAppearanceSettings() {
         for (const auto &[key, rgb] : palette)
             for (int i = 0; i < 3; ++i)
                 _config.set(section, std::string("theme_") + key + "_" + std::to_string(i), std::to_string(rgb[i]));
-        if (Error err = _config.save())
-            _status = err.message;
+        saveConfig();
     }
     if (ImGui::Checkbox("Minimise Launcher to System Tray", &_minimizeToTray)) {
         _config.set(Config::kGlobalSection, "minimize_to_tray", _minimizeToTray ? "1" : "0");
-        if (Error err = _config.save())
-            _status = err.message;
+        saveConfig();
     }
 }
 
@@ -1108,8 +1106,7 @@ void Launcher::saveLauncherSession() {
     _config.set(section, "launcher_position_valid", _windowPositionValid ? "1" : "0");
     _config.set(section, "launcher_maximized", _windowMaximized ? "1" : "0");
     _config.set(section, "sidebar_width", std::to_string(_sidebarWidth));
-    if (Error err = _config.save())
-        _status = err.message;
+    saveConfig();
 }
 
 bool Launcher::hideToTray() {
