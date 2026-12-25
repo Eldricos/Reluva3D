@@ -52,6 +52,12 @@ constexpr int kMovingPictures = 3;
 constexpr std::array<Point, 2> kMovingAt = {{{178, 137}, {142, 62}}};
 constexpr std::array<int, 2> kMovingTicks = {20, 10};
 
+// The sounds. The doors have one for opening only if it can't be digitised (0444:0053).
+constexpr uint16_t kBell = 10010;
+constexpr uint16_t kClosing = 10200;
+constexpr uint16_t kMoving = 10225;
+constexpr uint16_t kOpening = 10250;
+
 constexpr int kDoorStep = 8;
 constexpr int kDoorTicks = 6;
 
@@ -101,6 +107,8 @@ void Lift::hall() {
         lamp(_floor, false);
         --_floor;
         lamp(_floor, true);
+        if (_floor == kLobby)
+            _sounds.play(kBell);
         _screen.wait(kHallTicks);
     }
     canvas.picture(kCallAt.x, kCallAt.y, pictures[kCallButton]);
@@ -164,6 +172,7 @@ void Lift::ride(int floor) {
         return;
     }
     closeDoors(_doors);
+    _sounds.play(kMoving);
     _screen.setIdle({});
 
     Canvas &canvas = _screen.canvas();
@@ -181,6 +190,7 @@ void Lift::ride(int floor) {
             break;
         _screen.wait(kFloorTicks);
     }
+    ringAndWait();
     lightButton(floor, false);
     _screen.setIdle(floorLife());
     openDoors(_doors);
@@ -189,6 +199,14 @@ void Lift::ride(int floor) {
 // The rooms come later (docs/engines/carmen/PLAN.md), so a door says so.
 void Lift::enter(int /*button*/) {
     _windows.message("This room isn't in Reluva yet.");
+}
+
+// By 0857:001e: nothing else happens till it's over, or the player does something.
+void Lift::ringAndWait() {
+    _sounds.play(kBell);
+    while (!_sounds.playing().empty())
+        if (_screen.poll() != Input::kNone)
+            _sounds.stop();
 }
 
 void Lift::drawDoors(Canvas &canvas, const Doors &doors, int apart) const {
@@ -216,17 +234,21 @@ void Lift::slideDoors(const Doors &doors, int apart) {
 }
 
 void Lift::openDoors(const Doors &doors) {
+    _sounds.play(_sounds.digitised() ? kClosing : kOpening);
     for (int apart = kDoorStep; apart < doors.full(); apart += kDoorStep)
         slideDoors(doors, apart);
     slideDoors(doors, doors.full());
     // Back a little, where they stay.
     showDoors(doors, doors.open());
+    _sounds.stop();
 }
 
 void Lift::closeDoors(const Doors &doors) {
+    _sounds.play(kClosing);
     for (int apart = doors.full() - kDoorStep; apart > 0; apart -= kDoorStep)
         slideDoors(doors, apart);
     slideDoors(doors, 0);
+    _sounds.stop();
 }
 
 void Lift::drawArrow(Canvas &canvas, bool up, bool lit) const {

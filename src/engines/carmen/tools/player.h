@@ -11,6 +11,7 @@
 #include <functional>
 #include <map>
 #include <utility>
+#include <vector>
 
 namespace reluva::carmen {
 
@@ -79,6 +80,15 @@ public:
     const Surface &screen() const { return _screen; }
     const std::array<Color, 256> &colors() const { return _colors; }
     ///@}
+    /**
+     * Has the sound kept from the start on: kRate frames a second, left and
+     * right. Without this there's no sound output, which is quicker.
+     */
+    ///@{
+    void keepSound() { _keepsSound = true; }
+    const std::vector<int16_t> &sound() const { return _sound; }
+    static constexpr int kRate = 44100;
+    ///@}
     /** A checksum of every screen shown so far, each with its colours and time (FNV-1a). */
     uint64_t checksum() const { return _checksum; }
 
@@ -95,6 +105,23 @@ public:
                 add(level);
         for (int bits = 0; bits < 32; bits += 8)
             add(uint8_t(getMillis() >> bits));
+    }
+    int audioRate() const override { return kRate; }
+    Error startAudio(AudioCallback callback) override {
+        if (!_keepsSound)
+            return HeadlessSystem::startAudio(std::move(callback));
+        _speaker = std::move(callback);
+        return Error::success();
+    }
+    void stopAudio() override { _speaker = nullptr; }
+    void delayMillis(uint32_t ms) override {
+        HeadlessSystem::delayMillis(ms);
+        const size_t before = _sound.size() / 2;
+        const auto now = size_t(getMillis() * kRate / 1000);
+        if (!_speaker || now <= before)
+            return;
+        _sound.resize(now * 2);
+        _speaker(&_sound[before * 2], int(now - before));
     }
     bool pollEvent(Event &event) override {
         while (!_plan.empty() && _plan.begin()->first <= getMillis()) {
@@ -114,6 +141,9 @@ private:
     Surface _screen;
     std::array<Color, 256> _colors{};
     uint64_t _checksum = 0xcbf29ce484222325;
+    bool _keepsSound = false;
+    AudioCallback _speaker;
+    std::vector<int16_t> _sound;
 };
 
 } // namespace reluva::carmen

@@ -45,16 +45,18 @@ void showBuilding(Screen &screen) {
 
 } // namespace
 
-Error play(System &sys, const GameData &data, const std::map<std::string, std::string> &settings, uint32_t seed) {
+Error play(System &sys, const GameData &data, Sounds &sounds, const std::map<std::string, std::string> &settings,
+           uint32_t seed) {
     try {
         Screen screen(sys, data, settings);
         if (Error err = screen.open())
             return err;
         Chance chance(seed);
-        Title(screen, chance).run();
+        Title(screen, sounds, chance).run();
+        sounds.stop();
         showBuilding(screen);
-        Windows windows(screen);
-        Lift(screen, windows, chance).run();
+        Windows windows(screen, sounds);
+        Lift(screen, sounds, windows, chance).run();
     } catch (const Ending &ending) {
         return ending.why;
     }

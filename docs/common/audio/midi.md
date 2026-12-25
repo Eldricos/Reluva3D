@@ -58,5 +58,7 @@ drums are moved to channel 10.
 
 ## Used by
 
+- **`carmen`**: `readMidi` alone, for the
+  [tunes](../../engines/carmen/systems/sound.md) its own player plays.
 - **`simant`**: SimAnt's music, through
   [MMSYSTEM](../x86/win16-multimedia.md).

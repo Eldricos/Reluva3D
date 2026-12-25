@@ -55,7 +55,9 @@ const std::vector<Release> &releases() {
                     {Text::kNo, 0x4989},
                     {Text::kPressAnyKey, 0x42c4},
                     {Text::kMouseMode, 0x1ea0},
-                    {Text::kKeyboardMode, 0x1ebb}}}},
+                    {Text::kKeyboardMode, 0x1ebb},
+                    {Text::kSoundOn, 0x1ece},
+                    {Text::kSoundOff, 0x1ed8}}}},
     };
     return kReleases;
 }

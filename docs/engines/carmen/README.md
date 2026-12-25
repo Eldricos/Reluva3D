@@ -9,7 +9,7 @@ way. Engine id `carmen`, in `src/engines/carmen/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| Where in Time is Carmen Sandiego | `carmentime` | Brøderbund, 1989 | DOS | "IBM Version 1.1", English, copyright 1989 and 1990 | Its title, credits and lift run; its rooms and cases aren't there yet, so it can't be played |
+| Where in Time is Carmen Sandiego | `carmentime` | Brøderbund, 1989 | DOS | "IBM Version 1.1", English, copyright 1989 and 1990 | Its title, credits and lift run, with their sounds; its rooms and cases aren't there yet, so it can't be played |
 
 ## Where it stands
 
@@ -20,8 +20,10 @@ all 927 resources, and the font and the palette in its program. The
 Started, the game goes from its [title and credits](systems/title.md),
 through Acme's building at night, to the [lift](systems/lift.md), which
 rides to every floor. Every screen compared so far is the original's to the
-pixel. The rooms behind the doors only say they aren't there yet, and
-there's no sound. What comes next is in [PLAN.md](PLAN.md).
+pixel, and its [sounds and tunes](systems/sound.md) are the original's, as
+a Sound Blaster, an AdLib or the PC's speaker plays them. The rooms behind
+the doors only say they aren't there yet. What comes next is in
+[PLAN.md](PLAN.md).
 
 ## Using it
 
@@ -38,6 +40,14 @@ Another version isn't recognised, as where its program keeps the texts and
 the font isn't known. To add one, unpack its program with `reluva-tool
 mz-info`, find those places, and list them with its files in `releases()`.
 
+### Options
+
+In the launcher's *Game Settings*:
+
+| Option | What it does |
+|---|---|
+| *Sound Device* | What the sounds and tunes play on: Sound Blaster (at first), with digitised sounds; AdLib, with the PC speaker's sounds and the same tunes; or PC Speaker, for all of them |
+
 ### Controls
 
 Each can be changed in the launcher's *Game Controls*, to any key, mouse or
@@ -51,6 +61,7 @@ controller input.
 | To the button at a side | The arrow keys, or a controller's d-pad |
 | To the next button | Space, or a controller's right shoulder |
 | Mouse or keyboard mode | Tab |
+| Sound on or off | Ctrl+S |
 | Show the version | Ctrl+V |
 | Quit | Ctrl+Q |
 
@@ -68,9 +79,9 @@ time. Tab goes to the next page, and Esc leaves.
 | Texts | The program's version, then every list of texts, written out | Left and Right: the list; Up, Down, Page Up and Page Down: its lines |
 | Sounds | Every sound and tune | Up, Down, Page Up and Page Down: the sound; Space: play or stop |
 
-On every page Home and End go to the first and last. The tunes for sound
-cards are listed but not played yet
-([formats/sounds.md](formats/sounds.md#in-reluva)).
+On every page Home and End go to the first and last. One sound isn't
+played, as the game gives it one of four speeds
+([systems/sound.md](systems/sound.md#digitised-sounds)).
 
 `reluva-tool carmen page` writes a page as a PNG, after the keys given.
 
@@ -88,6 +99,7 @@ cards are listed but not played yet
 | [formats/saves.md](formats/saves.md) | The roster, the Hall of Fame and saved cases |
 | [formats/program.md](formats/program.md) | The program: its packing, and the texts and font in it |
 | [systems/screen.md](systems/screen.md) | The screen, its windows and bubbles, the controls, time and chance |
+| [systems/sound.md](systems/sound.md) | The sound: its devices, what plays when, and the tunes' driver |
 | [systems/title.md](systems/title.md) | The title, the credits and the building |
 | [systems/lift.md](systems/lift.md) | The hall and the lift |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
@@ -103,6 +115,7 @@ cards are listed but not played yet
 | `detection.cpp` | The releases: their files, and where their programs keep what Reluva reads; finding and verifying them |
 | `game_data.cpp` | The game's files opened together: what each resource is, and the colours of each picture |
 | `formats/` | Readers: the program and what's in it (the font, the pointer, texts, an animation), the resource files, pictures and palettes, texts, places, sounds |
+| `audio/` | The sounds and tunes as each device plays them, and AdLib's driver |
 | `game/` | The game as it's played: the screen and its time, the title, the lift, animations, chance |
 | `render/` | Drawing: pictures and text on a canvas |
 | `ui/` | The controls, the windows and the speech bubbles |

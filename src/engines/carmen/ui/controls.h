@@ -28,6 +28,7 @@ enum class Input {
     kNext, ///< Moves the pointer to the next button of all there are.
     kMode, ///< Goes between the mouse and the keyboard.
     kVersion,
+    kSound, ///< Turns the sound on or off.
     kQuit,
     kOther, ///< A key that does nothing else, for "press any key".
 };

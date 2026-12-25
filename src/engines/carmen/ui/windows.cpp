@@ -74,7 +74,8 @@ private:
     Canvas _under;
 };
 
-Windows::Windows(Screen &screen) : _screen(screen), _bubble(screen.load(DataFile::kBubbles, kBubbleSet)) {
+Windows::Windows(Screen &screen, Sounds &sounds)
+    : _screen(screen), _sounds(sounds), _bubble(screen.load(DataFile::kBubbles, kBubbleSet)) {
 }
 
 // By 0857:0d6d: the middle of a large one; low and to the right in a small one, so that the pointer doesn't hide it.
@@ -131,6 +132,10 @@ int Windows::choose(std::span<const Button> buttons, int current) {
             break;
         case Input::kVersion:
             message(_screen.data().program().text(Text::kAbout));
+            break;
+        case Input::kSound:
+            _sounds.turn(!_sounds.on());
+            message(_screen.data().program().text(_sounds.on() ? Text::kSoundOn : Text::kSoundOff));
             break;
         default:
             break;

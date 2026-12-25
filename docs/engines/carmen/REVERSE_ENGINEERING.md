@@ -51,6 +51,10 @@ folder.
   colours' own numbers and their palette. Each was looked for among every
   screen Reluva showed when it was played the same way, by comparing
   numbers and colours both, with the pointer left out by its own shape.
+- **The sounds** were recorded there too: by DOSBox's recording of its own
+  output, on a Sound Blaster, on an AdLib and on the speaker, and by its log
+  of what's written to the FM chip. For the log each tune was put in the
+  place of the title's, in a copy of the files.
 - **The title's stars** gave the seed of the original's run: of the 65,536
   there can be, one strews them where the photographs have them.
 
@@ -88,7 +92,7 @@ Both make the original quicker to compare with, and are *(from the code)*:
 
 Two more words on the command line: `bypass` starts the game without
 checking for enough memory, and the sound's are in
-[formats/sounds.md](formats/sounds.md#behaviour).
+[systems/sound.md](systems/sound.md#the-devices).
 
 ## The tools
 
@@ -104,7 +108,8 @@ checking for enough memory, and the sound's are in
 | `reluva-tool carmen check` | Reads every resource, and says what can't be read |
 | `reluva-tool carmen extract` | Writes the pictures, texts, sounds and tunes out as PNG, text, WAV and MIDI files |
 | `reluva-tool carmen page` | Writes a page of the [data viewer](README.md#the-data-viewer) as a PNG |
-| `reluva-tool carmen play` | Plays the game without a window, by keys and clicks at the times given, and writes its screen as PNGs |
+| `reluva-tool carmen play` | Plays the game without a window, by keys and clicks at the times given, and writes its screen as PNGs and its sound as WAV files |
+| `reluva-tool carmen tunes` | Lists what each tune writes to AdLib's chip, by checksum, and writes it out with the tune as a WAV file if asked |
 | `reluva-tool mz-info` | Unpacks the program, and writes out its memory if asked |
 | `reluva-tool mz-disasm` | Shows the program's instructions, from any segment:offset in these pages |
 

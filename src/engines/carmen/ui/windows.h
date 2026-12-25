@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "engines/carmen/audio/sounds.h"
 #include "engines/carmen/game/screen.h"
 #include "engines/carmen/render/canvas.h"
 #include "graphics/draw.h"
@@ -32,7 +33,7 @@ enum class Tail { kBottom, kLeft, kRight };
  */
 class Windows {
 public:
-    explicit Windows(Screen &screen);
+    Windows(Screen &screen, Sounds &sounds);
 
     /**
      * Has the player choose one of the buttons.
@@ -63,6 +64,7 @@ private:
     void changeMode();
 
     Screen &_screen;
+    Sounds &_sounds;
     PictureBank _bubble; // its corners, then its three tails
     bool _keyboard = false;
 };

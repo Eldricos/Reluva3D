@@ -146,18 +146,36 @@ inline CarmenBytes makeAnimation() {
     return out.data();
 }
 
-/** A tune of one note, half a second long. */
-inline CarmenBytes makeTune() {
+/** A tune of one note, a quarter long, and as many quarters of nothing after it. */
+inline CarmenBytes makeTune(int rest = 0) {
+    const int ticks = rest * 480;
     BigEndianWriter midi;
     midi.u8(2).tag("MThd").u32(6).u16(1).u16(1).u16(480);
-    midi.tag("MTrk").u32(13).add({0, 0x90, 60, 100, 0x83, 0x60, 0x80, 60, 0, 0, 0xff, 0x2f, 0});
+    midi.tag("MTrk").u32(15).add({0, 0x90, 60, 100, 0x83, 0x60, 0x80, 60, 0});
+    midi.add({uint8_t(0x80 | ticks >> 14), uint8_t(0x80 | (ticks >> 7 & 0x7f)), uint8_t(ticks & 0x7f), 0xff, 0x2f, 0});
     return midi.data;
+}
+
+/** A sound for the speaker: a note of 440 Hz, as long as so many hundredths of a second. */
+inline CarmenBytes makeBeep(int hundredths) {
+    return {0, 100, 0, 0xb8, 0x01, uint8_t(hundredths), 0x12, 0};
+}
+
+/** A digitised sound, half a wave to a sample, as long as so many hundredths of a second. */
+inline CarmenBytes makeRecording(int hundredths, bool repeats = false) {
+    constexpr int kRate = 8000;
+    const int samples = kRate / 100 * hundredths;
+    CarmenBytes out = {
+        uint8_t(repeats ? 0x81 : 1), kRate & 0xff, kRate >> 8, uint8_t(samples), uint8_t(samples >> 8), 0, 0, 8};
+    for (int i = 0; i < samples; ++i)
+        out.push_back(i / 8 % 2 ? 0xc0 : 0x40);
+    return out;
 }
 
 /**
  * Makes the install, and gives the release it is: every file with its own
  * hashes, as the known releases have.
- * @param playable With every set of pictures the game loads as it's played.
+ * @param playable With every set of pictures the game loads as it's played, and every sound it plays.
  */
 inline carmen::Release makeCarmen(const std::filesystem::path &dir, bool playable = false) {
     using namespace std::string_literals;
@@ -196,7 +214,9 @@ inline carmen::Release makeCarmen(const std::filesystem::path &dir, bool playabl
                                                                {Text::kNo, "AA"},
                                                                {Text::kPressAnyKey, "BBB"},
                                                                {Text::kMouseMode, "B"},
-                                                               {Text::kKeyboardMode, "BB"}}) {
+                                                               {Text::kKeyboardMode, "BB"},
+                                                               {Text::kSoundOn, "BA"},
+                                                               {Text::kSoundOff, "BAA"}}) {
         release.program.texts[id] = next;
         place(next, textBytes(words));
         next = uint16_t(next + words.size() + 1);
@@ -209,8 +229,10 @@ inline carmen::Release makeCarmen(const std::filesystem::path &dir, bool playabl
     };
     write(carmen::kProgram, packMz(program));
 
-    CarmenBytes instruments(1 + 12 * 16, 7);
-    instruments[0] = 12;
+    // All the same: a plain sine wave.
+    CarmenBytes instruments = {12};
+    for (int i = 0; i < 12; ++i)
+        instruments = joined({instruments, {0, 0, 0, 0x21, 0x3f, 0xf0, 0x0f, 0, 0x21, 0, 0xf0, 0x0f, 0, 0, 0, 0}});
     CarmenBytes people;
     for (int i = 0; i < 6; ++i)
         people = joined({people, makePalette(10 + i)});
@@ -271,10 +293,24 @@ inline carmen::Release makeCarmen(const std::filesystem::path &dir, bool playabl
     write("DOSSIERS.DAT", makeResourceFile({{850, makePicture()}}));
     write("BUBBLE.DAT", makeResourceFile(bubble));
     // Two notes and a rest, over and over: a tenth of a second at 100 ticks.
-    write("IBM_SND.DAT", makeResourceFile({{10005, {0x80, 100, 0, 0xb8, 0x01, 5, 0, 0, 3, 0x70, 0x03, 2, 0x12, 0}}}));
+    std::map<uint16_t, CarmenBytes> speaker = {{10005, {0x80, 100, 0, 0xb8, 0x01, 5, 0, 0, 3, 0x70, 0x03, 2, 0x12, 0}}};
+    std::map<uint16_t, CarmenBytes> digitised = {{10260, {0x81, 0, 0, 1, 0, 0, 0, 8, 0x80}}};
+    std::map<uint16_t, CarmenBytes> tunes = {{11000, makeTune()}};
+    if (playable) {
+        speaker[10010] = makeBeep(20);  // the lift's bell
+        speaker[10200] = makeBeep(100); // its doors, closing and opening
+        speaker[10250] = makeBeep(50);
+        speaker[10225] = {0, 100, 0, 0x12, 0}; // the lift on its way
+        speaker[13000] = makeBeep(200);        // the title's tune, which lasts as long as the title or longer
+        digitised[10010] = makeRecording(30);
+        digitised[10200] = makeRecording(80);
+        digitised[10225] = makeRecording(10, true);
+        tunes[13000] = makeTune(64);
+    }
+    write("IBM_SND.DAT", makeResourceFile(speaker));
     write("DIGISND1.DAT", makeResourceFile({{10009, {1, 0xf8, 0x2a, 3, 0, 0, 0, 8, 0x80, 0xff, 0}}}));
-    write("DIGISND2.DAT", makeResourceFile({{10260, {0x81, 0, 0, 1, 0, 0, 0, 8, 0x80}}}));
-    write("MIDISND.DAT", makeResourceFile({{11000, makeTune()}}));
+    write("DIGISND2.DAT", makeResourceFile(digitised));
+    write("MIDISND.DAT", makeResourceFile(tunes));
     return release;
 }
 

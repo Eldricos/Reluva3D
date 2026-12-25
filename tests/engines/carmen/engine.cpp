@@ -3,7 +3,8 @@
 
 // Carmen Sandiego as a whole, without the game's files: a game made up of
 // blocks of colour, played from its title to the way out by a player who
-// does the same each time. What's on the screen as they go is in a record
+// does the same each time. What's on the screen as they go, and which
+// sounds are playing, is in a record
 // (tests/support/record.h), compared with
 // tests/engines/carmen/data/engine-record.txt.
 //
@@ -47,30 +48,40 @@ void playThrough(const carmen::GameData &data, test::Record &rec) {
     player.note(2000, "title.crowns");
     player.note(8000, "title.name");
     player.note(20000, "title.credits");
-    player.note(35000, "title.again");
-    player.press(36000, 'x');
-    player.note(38000, "building");
-    player.note(40000, "building.where");
-    player.note(41500, "hall");
-    player.click(42000, 250, 120); // the button that calls the lift
-    player.note(42300, "hall.called");
-    player.note(47000, "lift.lobby");
-    player.click(48000, 255, 176); // the basement
-    player.note(48500, "lift.closing");
-    player.note(53000, "lift.basement");
-    player.click(53500, 140, 130); // its way in, which isn't there yet
-    player.note(54000, "lift.basement.room");
-    player.press(54500, 'x');
-    player.click(55000, 255, 164); // back to the lobby
-    player.click(60000, 170, 100); // the way out
-    player.note(60500, "lift.leave");
-    player.press(61000, key::kEscape); // no
-    player.press(62000, key::kReturn);
-    player.press(62500, key::kLeft); // from No to Yes
-    player.press(62600, key::kLeft);
-    player.press(63000, key::kReturn);
+    player.note(34000, "title.waiting"); // for its tune to end
+    player.note(37000, "title.again");
+    player.press(38000, 'x');
+    player.note(40000, "building");
+    player.note(42000, "building.where");
+    player.note(43500, "hall");
+    player.click(44000, 250, 120); // the button that calls the lift
+    player.note(44300, "hall.called");
+    player.note(49000, "lift.lobby");
+    player.click(50000, 255, 176); // the basement
+    player.note(50500, "lift.closing");
+    player.note(55000, "lift.basement");
+    player.click(55500, 140, 130); // its way in, which isn't there yet
+    player.note(56000, "lift.basement.room");
+    player.press(56500, 'x');
+    player.click(57000, 255, 164); // back to the lobby
+    player.click(62000, 170, 100); // the way out
+    player.note(62500, "lift.leave");
+    player.press(63000, key::kEscape); // no
+    player.press(64000, key::kReturn);
+    player.press(64500, key::kLeft); // from No to Yes
+    player.press(64600, key::kLeft);
+    player.press(65000, key::kReturn);
     player.leave(120000); // which it shouldn't come to
-    const Error err = carmen::play(player, data, {}, 1);
+    carmen::Sounds sounds(player, data, {});
+    for (const uint64_t millis :
+         {3000, 8000, 34000, 37000, 44500, 45700, 46500, 50400, 50800, 51400, 51900, 52500, 53200, 55000})
+        player.at(millis, [&rec, &sounds, millis] {
+            std::string ids;
+            for (const uint16_t id : sounds.playing())
+                ids += " " + std::to_string(id);
+            rec.add("playing." + std::to_string(millis), ids.empty() ? "none" : ids.substr(1));
+        });
+    const Error err = carmen::play(player, data, sounds, {}, 1);
     CHECK(!err);
     rec.add("left", std::to_string(player.getMillis() / 100) + " tenths of a second");
 }

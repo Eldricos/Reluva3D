@@ -168,11 +168,11 @@ Error read(const GameData &data, const Resource &resource, Read &out) {
     case ResourceKind::kDigitisedSound:
         return readSound(data, resource, out);
     case ResourceKind::kTune: {
-        audio::MidiFile tune;
+        Tune tune;
         if (Error err = readTune(bytes, tune))
             return err;
         char length[32];
-        std::snprintf(length, sizeof length, "%.2f s", tune.seconds);
+        std::snprintf(length, sizeof length, "%.2f s", tune.midi.seconds);
         out.what = length;
         out.extension = ".mid";
         out.file.assign(bytes.begin() + 1, bytes.end());

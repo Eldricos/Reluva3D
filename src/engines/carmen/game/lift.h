@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "engines/carmen/audio/sounds.h"
 #include "engines/carmen/game/chance.h"
 #include "engines/carmen/game/screen.h"
 #include "engines/carmen/ui/windows.h"
@@ -18,7 +19,8 @@ namespace reluva::carmen {
  */
 class Lift {
 public:
-    Lift(Screen &screen, Windows &windows, Chance &chance) : _screen(screen), _windows(windows), _chance(chance) {}
+    Lift(Screen &screen, Sounds &sounds, Windows &windows, Chance &chance)
+        : _screen(screen), _sounds(sounds), _windows(windows), _chance(chance) {}
 
     /** From the hall, waiting for the lift, till the player leaves the building. */
     void run();
@@ -42,6 +44,7 @@ private:
     void arrive(int floor);
     void ride(int floor);
     void enter(int button);
+    void ringAndWait();
 
     void drawDoors(Canvas &canvas, const Doors &doors, int apart) const;
     void showDoors(const Doors &doors, int apart);
@@ -58,6 +61,7 @@ private:
     Screen::Idle floorLife();
 
     Screen &_screen;
+    Sounds &_sounds;
     Windows &_windows;
     Chance &_chance;
 

@@ -1,8 +1,9 @@
 # Carmen Sandiego: unconfirmed items
 
 What hasn't been checked against the running original. Of these, Reluva's
-code has the colours, the sounds, the bubbles' tails and the arrow keys'
-ways; the rest are facts it will rest on.
+code has the colours, the sounds that repeat, the tunes' loudness, the
+bubbles' tails and the arrow keys' ways; the rest are facts it will rest
+on.
 
 ## Read from the code, not seen running
 
@@ -18,9 +19,11 @@ ways; the rest are facts it will rest on.
 - **An animation's steps** that the title's doesn't have
   ([formats/program.md](formats/program.md#animations)). Each comes up
   with the part of the game that plays it.
-- **The PC speaker's sounds:** the notes' frequencies and lengths, and the
-  eight sounds that repeat. A recording of the original would settle them
-  ([formats/sounds.md](formats/sounds.md)).
+- **The PC speaker's eight sounds that repeat:** that they go on from their
+  first note. They come with the rooms that play them
+  ([systems/sound.md](systems/sound.md#on-the-pc-speaker)).
+- **The other rooms' sounds,** and the four rates of the one that has none
+  ([systems/sound.md](systems/sound.md#digitised-sounds)).
 - **What the game writes:** the roster's rank and number of cases, and a
   saved case. Playing a case, saving it, and comparing the files would
   settle it ([formats/saves.md](formats/saves.md)).
@@ -28,8 +31,8 @@ ways; the rest are facts it will rest on.
   agent started near one, as
   [REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md#the-developers-shortcuts)
   says, would settle each.
-- **Which instruments each sound card uses**
-  ([formats/sounds.md](formats/sounds.md)).
+- **Which instruments Covox and Tandy use**
+  ([formats/sounds.md](formats/sounds.md#the-instruments)).
 
 ## Seen running, not traced in the code
 
@@ -44,7 +47,6 @@ ways; the rest are facts it will rest on.
 - **Travel follows the places' joins** ([formats/places.md](formats/places.md)).
 - **The shapes** of one bit a pixel are drawn in a colour the game chooses
   ([formats/pictures.md](formats/pictures.md#a-picture)).
-
 - **The 100 random numbers drawn before the title's stars** are for the
   joins between the places ([systems/title.md](systems/title.md#in-reluva)).
 
@@ -52,6 +54,9 @@ ways; the rest are facts it will rest on.
 
 - **A copy never played** may have the three saved files empty, or not at
   all.
+- **How loud the tunes are** beside the digitised sounds: as DOSBox has
+  them. A recording of a real Sound Blaster would settle it
+  ([systems/sound.md](systems/sound.md#in-reluva)).
 
 ## Settled
 
@@ -63,6 +68,10 @@ ways; the rest are facts it will rest on.
   the text lists ([formats/places.md](formats/places.md#layout)).
 - **The high bit of a sound's first byte** asks for it to be repeated, by
   the code that plays it ([formats/sounds.md](formats/sounds.md#layout)).
+- **The PC speaker's notes,** their frequencies and lengths, by recordings
+  ([systems/sound.md](systems/sound.md#sources-and-checks)).
+- **AdLib's instruments,** by all that the tunes write to its chip
+  ([systems/sound.md](systems/sound.md#sources-and-checks)).
 - **See-through pixels** are those of colour 0, where the drawing leaves
   them out; the pictures don't say
   ([formats/pictures.md](formats/pictures.md#behaviour)).

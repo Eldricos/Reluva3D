@@ -39,6 +39,18 @@ elseif(STEP STREQUAL "viewer")
         run_tool(out carmen page "${game_dir}" ${page} "${dir}/${shot}.png" ${${shot}})
         record_file(${shot}.png "${dir}/${shot}.png")
     endforeach()
+elseif(STEP STREQUAL "sound")
+    # What every tune writes to AdLib's chip; then, on each device, which
+    # sounds are playing from the title on, which goes round once, by the lift
+    # to the Lab, and with the sound off.
+    record_run(tunes "" carmen tunes "${game_dir}")
+    foreach(device sblast adlib stdsnd)
+        record_run(${device} "" carmen play "${game_dir}" "${OUTPUT}" 7 device=${device}
+            3000:playing 5000:playing 33000:playing 34000:playing 35000:playing 38000:playing 41000:playing
+            42000:key=return 52000:click=252,120 52900:playing 53100:playing 53600:playing 54200:playing
+            60000:click=255,139 60300:playing 61000:playing 61900:playing 62500:playing 63000:playing
+            66000:key=ctrl+s 71000:click=255,175 71300:playing 75000:leave)
+    endforeach()
 elseif(STEP STREQUAL "play")
     # Played from the title: by the lift to every floor, the question whether
     # to leave, answered no, and the messages of two keys. The mouse is out of

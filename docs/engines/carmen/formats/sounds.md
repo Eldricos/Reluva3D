@@ -6,7 +6,7 @@
 
 Four of the [resource files](dat.md) are sounds. A sound has the same id
 in each file that has it, and the program plays the one that suits the
-computer's sound *(from the code)*.
+[computer's sound](../systems/sound.md).
 
 | File | Sounds | For |
 |---|---|---|
@@ -44,7 +44,7 @@ any other ends the sound (0857:8e49).
 | Offset | Size | Field |
 |---|---|---|
 | 0 | 1 | 1, or 0x81 in three that repeat |
-| 1 | 2 | samples a second: 5,500, 7,000, 8,000, 11,000 or 22,000, and 0 in one sound, 10260 |
+| 1 | 2 | samples a second: 5,500, 7,000, 8,000, 11,000 or 22,000, and 0 in one sound, 10260, which the program gives a rate *(from the code)* |
 | 3 | 4 | how many samples |
 | 7 | 1 | bits a sample: 8 |
 | 8 | | the samples, unsigned |
@@ -53,11 +53,25 @@ any other ends the sound (0857:8e49).
 
 A byte, 2, then a standard MIDI file: format 1, 480 ticks to a quarter
 note, a track for the tempo and six to nine for the parts, each on a
-channel of its own.
+channel of its own. No tune has the bit to be repeated.
 
 **The parts' programs aren't General MIDI's.** They are 0 to 11, numbers
 in the game's own table of instruments, so on a General MIDI device the
-tunes would play with the wrong ones.
+tunes would play with the wrong ones. A part that names none has the one of
+its channel's number (0857:813e).
+
+**Exclusive messages** at a tune's start are for the game's own drivers:
+`f0 00 00 34`, then 1 for AdLib's, a command and its value, `f7`
+(0857:80f4). Another first number is for another card's.
+
+| Command | What |
+|---|---|
+| 0 | every key is that many half tones higher |
+| 1 | a channel is turned off |
+| 2 | and on again |
+
+Tunes 12040 and 13000 are an octave higher by one. Five have others for a
+number 2, which AdLib's driver passes over.
 
 ### The instruments
 
@@ -65,11 +79,11 @@ Resources 1, 2 and 3 of `CAR4.DAT`: a byte, 12, then 12 instruments.
 
 | Id | Bytes each | For |
 |---|---|---|
-| 1 | 16 | AdLib, Game Blaster and Sound Blaster *(from the code)* |
+| 1 | 16 | AdLib, Sound Blaster, and Game Blaster *(from the code)* |
 | 2 | 6 | Covox *(from the code)* |
 | 3 | 5 | Tandy *(from the code)* |
 
-One of AdLib's is registers of its OPL2 chip (0857:8332) *(from the code)*:
+One of AdLib's is registers of its OPL2 chip (0857:8332):
 
 | Offset | Size | Register |
 |---|---|---|
@@ -82,31 +96,19 @@ One of AdLib's is registers of its OPL2 chip (0857:8332) *(from the code)*:
 
 ## Behaviour
 
-**On the PC speaker** a note's frequency divides 1,193,180, for the timer
-that drives the speaker (0857:8df5) *(from the code)*.
-
-The program chooses the device at 0000:13a6 *(from the code)*. A word on
-its command line names one: `adlib` (1), `gblast` (2), `sblast` (3),
-`covox` (4) or `tandysnd` (6), by the numbers it uses inside. `gblast` and
-`sblast` can end in the card's port, 21 to 26 for 0x210 to 0x260. With
-none, or if the card isn't there, it looks for one itself. It then loads
-the instruments for that device, by the table above.
-
-`stdsnd` clears a byte that says something else about the sound (DS:4eab),
-not traced yet.
+Which device there is, which version of a sound it plays, and how each kind
+is played are in [systems/sound.md](../systems/sound.md).
 
 ## In Reluva
 
 Reluva reads the speaker's sounds, the digitised ones, the tunes and
 AdLib's instruments; of the other two tables it only checks the size. The
-data viewer's *Sounds* page plays the first two kinds, a speaker's sound as
-a square wave.
+data viewer's *Sounds* page plays them, a speaker's sound as a square wave
+and a tune as AdLib does.
 
-It lists the tunes for sound cards without playing them: the shared FM
-synth ([fm.md](../../../common/audio/fm.md)) has General MIDI's
-instruments, and is to take the game's in phase 5 of the
-[plan](../PLAN.md). The vibrato isn't there, as no sound uses it: a sound
-that asked for it would be refused.
+The vibrato isn't there, as no sound uses it: a sound that asked for it
+would be refused. So would a tune timed in a film's frames, which the
+program doesn't take, or one over ten minutes.
 
 ## Sources and checks
 
@@ -115,13 +117,10 @@ that asked for it would be refused.
 - **How it was checked:** `reluva-tool carmen check` reads all 100 to their
   exact ends, and each MIDI file's every event. The digitised sounds and
   the tunes it writes out are the same as those of a prototype in Python
-  written apart from it. None has been compared with the original by ear.
+  written apart from it. How they sound was compared with recordings of the
+  original: [systems/sound.md](../systems/sound.md#sources-and-checks).
 
 ## Open questions
 
-- The sound with no sample rate, which Reluva doesn't play: whether the
-  original ever does, and how fast.
 - The fields of a Covox and a Tandy instrument, and what Game Blaster takes
   from table 1, whose chip isn't an OPL2.
-- Which effects are played from which of the two digitised files, and
-  when.

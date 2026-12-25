@@ -121,11 +121,14 @@ void testSounds(const std::filesystem::path &tmp) {
     page->handleKey(key::kReturn);
     CHECK(heard());
     // The one that doesn't say its rate, and the tune.
-    for (const uint32_t key : {key::kDown, key::kDown}) {
-        page->handleKey(key);
-        page->handleKey(key::kSpace);
-        CHECK(!heard());
-    }
+    page->handleKey(key::kDown);
+    page->handleKey(key::kSpace);
+    CHECK(!heard());
+    page->handleKey(key::kDown);
+    page->handleKey(key::kSpace);
+    CHECK(heard());
+    page->leave();
+    CHECK(!heard());
 }
 
 void testViewer(const std::filesystem::path &tmp) {

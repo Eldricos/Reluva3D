@@ -6,6 +6,7 @@
 #include "audio/wav.h"
 #include "common/bytes.h"
 
+#include <algorithm>
 #include <cmath>
 #include <utility>
 
@@ -20,6 +21,20 @@ constexpr uint8_t kDigitised = 1;
 constexpr uint8_t kMidi = 2;
 constexpr uint8_t kRepeats = 0x80;
 
+// Seconds: the game's longest is half a minute, and a damaged sound could ask for days.
+constexpr int kLongest = 600;
+
+// The PC's timer, in Hz. The program divides it by what it takes the clock to be, for how often its notes are counted
+// down (0857:8fab) and for the frequency of each (0857:8df5).
+constexpr double kTimer = 1193182;
+constexpr int kTimerForTicks = 1193181;
+constexpr int kTimerForNotes = 1193180;
+
+// How long a sound's tick is, in the timer's counts.
+int tickLength(const SpeakerSound &sound) {
+    return kTimerForTicks / sound.ticksPerSecond;
+}
+
 bool isKind(std::span<const uint8_t> data, uint8_t kind) {
     return !data.empty() && (data[0] & kKind) == kind;
 }
@@ -31,8 +46,6 @@ Error readSpeakerSound(std::span<const uint8_t> data, SpeakerSound &out) {
     constexpr size_t kNote = 3;
     constexpr int kLowest = 19; // Hz, by the program's own check (0857:8de1); below, but for 0, are its commands
     constexpr int kEnd = 18;
-    // Seconds: the game's longest is half a minute, and a damaged sound could ask for days.
-    constexpr int kLongest = 600;
     if (data.size() < kHeader + 2 || !isKind(data, kSpeaker))
         return Error::fail("It isn't a sound for the speaker");
     SpeakerSound sound;
@@ -56,6 +69,13 @@ Error readSpeakerSound(std::span<const uint8_t> data, SpeakerSound &out) {
     return Error::success();
 }
 
+double lengthOf(const SpeakerSound &sound) {
+    int64_t ticks = 0;
+    for (const SpeakerSound::Note &note : sound.notes)
+        ticks += note.ticks;
+    return double(ticks * tickLength(sound)) / kTimer;
+}
+
 audio::Sound playOnSpeaker(const SpeakerSound &sound, int rate) {
     constexpr double kLoudness = 6000;
     audio::Sound out;
@@ -67,8 +87,8 @@ audio::Sound playOnSpeaker(const SpeakerSound &sound, int rate) {
     const auto area = [](double at) { return at < 0.5 ? at : 1 - at; };
     for (const SpeakerSound::Note &note : sound.notes) {
         ticks += note.ticks;
-        const auto end = size_t(ticks * rate / sound.ticksPerSecond);
-        const double step = double(note.frequency) / rate;
+        const auto end = size_t(std::llround(double(ticks * tickLength(sound)) / kTimer * rate));
+        const double step = note.frequency ? kTimer / (kTimerForNotes / note.frequency) / rate : 0;
         while (out.samples.size() < end) {
             if (!note.frequency) {
                 out.samples.push_back(0);
@@ -101,10 +121,21 @@ Error readDigitisedSound(std::span<const uint8_t> data, DigitisedSound &out) {
     return Error::success();
 }
 
-Error readTune(std::span<const uint8_t> data, audio::MidiFile &out) {
+int soundBlasterRate(int rate) {
+    // Its time constant is a sample's length in whole microseconds (1696:0388).
+    constexpr int kSecond = 1000000;
+    return rate > 0 ? int(std::lround(double(kSecond) / (kSecond / std::min(rate, kSecond)))) : 0;
+}
+
+Error readTune(std::span<const uint8_t> data, Tune &out) {
     if (!isKind(data, kMidi))
         return Error::fail("It isn't a tune for a sound card");
-    return audio::readMidi(data.subspan(1), out);
+    if (Error err = audio::readMidi(data.subspan(1), out.midi))
+        return err;
+    if (!out.midi.ticksPerQuarter || out.midi.seconds > kLongest)
+        return Error::fail("The tune is damaged");
+    out.repeats = data[0] & kRepeats;
+    return Error::success();
 }
 
 Error readFmInstruments(std::span<const uint8_t> data, std::array<audio::FMInstrument, kInstruments> &out) {

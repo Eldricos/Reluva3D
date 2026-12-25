@@ -21,8 +21,8 @@ By 0444:0000. All its pictures are in `CAR4.DAT`:
 ### The hall
 
 The lift waits at floor 4 or 5, by chance. Clicked, its button is pressed,
-and the lamps over the door go down a floor every 36 ticks, to the lobby.
-Then the button is let go and the doors open.
+and the lamps over the door go down a floor every 36 ticks, to the lobby,
+where a bell rings. Then the button is let go and the doors open.
 
 ### The doors
 
@@ -37,9 +37,13 @@ DS:2040).
   arrow over them for the way it's going lights up.
 - The lamp for the floor left stays lit for 36 ticks, then goes out as the
   next floor's comes on, and every floor on the way takes 54.
-- Then the panel's button goes out and the doors open.
+- Then the bell rings. Once it's over, or a key is pressed, the panel's
+  button goes out and the doors open.
 - For the floor the lift is at, the button lights for 12 ticks and nothing
   else happens.
+
+The sounds of the bell, the doors and the ride are in
+[sound.md](sound.md#what-plays-when).
 
 ### The floors
 
@@ -69,6 +73,8 @@ DS:2040).
 
 - **The rooms aren't there yet:** each way out but the street door says so
   in a message, and the lift stays where it is.
+- **A click ends the bell's wait** too, or a controller's button, where
+  the original only takes a key.
 - **Loading takes no time.** In the original the panel's button can be seen
   still lit after the lamp over the doors has come on, while the floor's
   picture is read from the disk.

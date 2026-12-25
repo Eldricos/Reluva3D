@@ -8,6 +8,7 @@
 #include "engines/carmen/pages/pages.h"
 
 #include "common/events.h"
+#include "engines/carmen/audio/tune_player.h"
 #include "engines/carmen/formats/sound.h"
 
 #include <algorithm>
@@ -39,7 +40,14 @@ public:
 
     const char *name() const override { return "Sounds"; }
 
-    void leave() override { stop(); }
+    ~SoundPage() override { takeCardOut(); }
+    SoundPage(const SoundPage &) = delete;
+    SoundPage &operator=(const SoundPage &) = delete;
+
+    void leave() override {
+        stop();
+        takeCardOut();
+    }
 
     void handleKey(uint32_t key) override {
         const int before = _current;
@@ -64,7 +72,7 @@ public:
             break;
         case key::kSpace:
         case key::kReturn:
-            if (_mixer && _mixer->isPlaying(_playing))
+            if (playing())
                 stop();
             else
                 play();
@@ -80,10 +88,9 @@ public:
     void draw(Surface &screen) override {
         fillRect(screen, {0, 0, kPageW, kViewH}, {24, 24, 32});
         _list.draw(screen, _current);
-        const bool playing = _mixer && _mixer->isPlaying(_playing);
         drawInfo(screen,
                  std::to_string(_current + 1) + "/" + std::to_string(_sounds.size()) + "   " +
-                     (playing ? "playing" : _why),
+                     (playing() ? "playing" : _why),
                  "Up/Down: sound   Space: play or stop   Tab: next page");
     }
 
@@ -104,20 +111,26 @@ private:
             std::snprintf(about, sizeof about, "digitised, %d Hz%s", sound.sound.rate,
                           sound.repeats ? ", repeats" : "");
         } else if (resource.kind == ResourceKind::kTune) {
-            audio::MidiFile tune;
+            Tune tune;
             if (Error err = readTune(_data.bytes(resource), tune))
                 return err.message;
-            std::snprintf(about, sizeof about, "tune for a sound card, %.1f s", tune.seconds);
+            std::snprintf(about, sizeof about, "tune for a sound card, %.1f s", TunePlayer::length(tune.midi));
         } else {
             return {};
         }
         return about;
     }
 
+    bool playing() const { return (_card && _card->playing()) || (_mixer && _mixer->isPlaying(_playing)); }
+
     void play() {
         stop();
         if (_sounds.empty())
             return;
+        if (!_mixer) {
+            _why = "no sound output";
+            return;
+        }
         const Resource &resource = _sounds[size_t(_current)];
         auto sound = std::make_shared<audio::Sound>();
         bool repeats = false;
@@ -130,21 +143,40 @@ private:
             DigitisedSound digitised;
             if (!readDigitisedSound(_data.bytes(resource), digitised))
                 *sound = std::move(digitised.sound);
+            sound->rate = soundBlasterRate(sound->rate);
             repeats = digitised.repeats;
         } else {
-            // On General MIDI's instruments it would be another tune.
-            _why = "not played yet: it needs the game's own instruments";
+            playTune(resource);
             return;
         }
         if (!sound->rate)
-            _why = "not played: it doesn't say its rate";
-        else if (!_mixer)
-            _why = "no sound output";
+            _why = "not played: the game gives it one of four rates as it plays it";
         else
             _playing = _mixer->play(sound, audio::SoundType::kEffects, audio::kMaxVolume, 0, repeats);
     }
 
+    void playTune(const Resource &resource) {
+        Tune tune;
+        AdLib::Instruments instruments{};
+        if (readTune(_data.bytes(resource), tune) ||
+            readFmInstruments(_data.file(DataFile::kInterface).get(kFmInstruments), instruments))
+            return;
+        if (!_card) {
+            _card = std::make_shared<FMCard>(instruments, _mixer->outputRate());
+            _cardPlaying = _mixer->playOutput(_card, audio::SoundType::kMusic);
+        }
+        _card->play(tune.midi, tune.repeats);
+    }
+
+    void takeCardOut() {
+        if (_card)
+            _mixer->stop(_cardPlaying);
+        _card.reset();
+    }
+
     void stop() {
+        if (_card)
+            _card->stop();
         if (_mixer && _playing != audio::kNoSound)
             _mixer->stop(_playing);
         _playing = audio::kNoSound;
@@ -157,6 +189,8 @@ private:
     std::vector<Resource> _sounds;
     int _current = 0;
     audio::SoundHandle _playing = audio::kNoSound;
+    std::shared_ptr<FMCard> _card; // for the tunes, once one has been played
+    audio::SoundHandle _cardPlaying = audio::kNoSound;
     std::string _why; // it isn't playing, if it was asked to
 };
 

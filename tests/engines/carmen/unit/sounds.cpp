@@ -10,6 +10,7 @@
 #include "tests/support/test.h"
 
 #include <algorithm>
+#include <cmath>
 
 using namespace reluva;
 using namespace reluva::carmen;
@@ -34,6 +35,8 @@ void testSpeaker() {
     CHECK(rises(0, 800) >= 9 && rises(0, 800) <= 10);
     CHECK(std::all_of(played.samples.begin() + 800, played.samples.begin() + 1200, [](int16_t v) { return v == 0; }));
     CHECK(rises(1200, 1600) >= 19 && rises(1200, 1600) <= 20);
+
+    CHECK(std::abs(lengthOf(sound) - 0.2) < 1e-4);
 
     // A length of 0 is the longest.
     CHECK(!readSpeakerSound(std::vector<uint8_t>{0, 72, 0, 19, 0, 0, 0x12, 0}, sound) && !sound.repeats &&
@@ -64,14 +67,23 @@ void testDigitised() {
         CHECK(readDigitisedSound(std::span(data).first(size), sound));
     other[7] = 16;
     CHECK(readDigitisedSound(other, sound));
+
+    // A Sound Blaster takes a sample's length in whole microseconds.
+    CHECK(soundBlasterRate(8000) == 8000 && soundBlasterRate(5500) == 5525 && soundBlasterRate(11000) == 11111);
+    CHECK(soundBlasterRate(0) == 0);
 }
 
 void testTunes() {
-    audio::MidiFile tune;
-    CHECK(!readTune(test::makeTune(), tune) && tune.events.size() == 2 && tune.ticksPerQuarter == 480);
+    Tune tune;
+    CHECK(!readTune(test::makeTune(), tune) && !tune.repeats);
+    CHECK(tune.midi.events.size() == 2 && tune.midi.ticksPerQuarter == 480);
     std::vector<uint8_t> bad = test::makeTune();
     bad[0] = 0;
     CHECK(readTune(bad, tune) && readTune({}, tune));
+    bad[0] = 0x82;
+    CHECK(!readTune(bad, tune) && tune.repeats);
+    bad[13] = 0xe7; // time in a film's frames, which the program doesn't take
+    CHECK(readTune(bad, tune));
 
     std::vector<uint8_t> data(1 + 12 * 16);
     data[0] = 12;

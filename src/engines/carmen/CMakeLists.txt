@@ -6,6 +6,9 @@
 reluva_add_engine(carmen
     ACCESSOR carmenMetaEngine
     SOURCES
+        audio/adlib.cpp
+        audio/sounds.cpp
+        audio/tune_player.cpp
         carmen.cpp
         detection.cpp
         formats/animation.cpp
@@ -46,7 +49,8 @@ reluva_add_engine_tools(carmen
         tools/pages.cpp
         tools/play.cpp
         tools/program.cpp
-        tools/resources.cpp)
+        tools/resources.cpp
+        tools/tunes.cpp)
 
 # Its tests (tests/engines/carmen/), in reluva-tests: the unit tests by
 # topic, and the engine test, without game files (its record in
@@ -59,15 +63,18 @@ reluva_add_engine_tests(carmen
         ${tests}/unit/drawing.cpp
         ${tests}/unit/pages.cpp
         ${tests}/unit/pictures.cpp
+        ${tests}/unit/playing.cpp
         ${tests}/unit/program.cpp
         ${tests}/unit/resources.cpp
         ${tests}/unit/screen.cpp
         ${tests}/unit/sounds.cpp
+        ${tests}/unit/tunes.cpp
         ${tests}/unit/windows.cpp
         ${tests}/engine.cpp
     TOPICS
         unit.controls unit.detection unit.drawing unit.pages unit.pictures
-        unit.program unit.resources unit.screen unit.sounds unit.windows
+        unit.playing unit.program unit.resources unit.screen unit.sounds
+        unit.tunes unit.windows
         engine)
 
 # Its engine test with the game's own files (docs/engines/carmen/TESTING.md).
@@ -75,4 +82,4 @@ reluva_add_gamedata_test(carmen
     GAME carmentime
     ENV RELUVA_CARMEN
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release program resources viewer play)
+    STEPS release program resources viewer sound play)

@@ -5,6 +5,7 @@
 // window, on a clock that moves only as the game waits, so that a run is
 // the same on every machine.
 
+#include "audio/wav.h"
 #include "common/events.h"
 #include "common/stream.h"
 #include "devtools/tool.h"
@@ -19,6 +20,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -44,8 +47,22 @@ bool writeShot(const Player &player, const std::filesystem::path &file) {
     return false;
 }
 
+/** The game being played, with what the command's steps need of it. */
+struct Run {
+    std::filesystem::path folder; // where it writes to
+    Player player;
+    std::map<std::string, std::string> settings;
+    std::optional<Sounds> sounds;
+    bool written = true; // whether all it wrote was
+};
+
 // Plans one of the command's steps, such as 1500:click=10,20; false if it isn't one.
-bool plan(Player &player, const std::string &step, const std::filesystem::path &folder, bool &written) {
+bool plan(Run &run, const std::string &step) {
+    Player &player = run.player;
+    if (step.starts_with("device=")) {
+        run.settings[kSoundDevice] = step.substr(step.find('=') + 1);
+        return true;
+    }
     char *rest = nullptr;
     const uint64_t when = std::strtoull(step.c_str(), &rest, 10);
     if (rest == step.c_str() || *rest != ':')
@@ -70,8 +87,28 @@ bool plan(Player &player, const std::string &step, const std::filesystem::path &
         return true;
     }
     if (verb == "shot" && !object.empty()) {
-        player.at(when, [&player, &written, file = folder / (object + ".png")] {
-            written = writeShot(player, file) && written;
+        player.at(when, [&run, file = run.folder / (object + ".png")] {
+            run.written = writeShot(run.player, file) && run.written;
+        });
+        return true;
+    }
+    if (verb == "sound" && !object.empty()) {
+        player.keepSound();
+        player.at(when, [&run, file = run.folder / (object + ".wav")] {
+            audio::Sound sound;
+            sound.rate = Player::kRate;
+            sound.channels = 2;
+            sound.samples = run.player.sound();
+            run.written = writeFile(file.string().c_str(), audio::encodePcmWav(sound)) && run.written;
+        });
+        return true;
+    }
+    if (verb == "playing") {
+        player.at(when, [&run, when] {
+            std::printf("%.1f s:", double(when) / 1000);
+            for (const uint16_t id : run.sounds->playing())
+                std::printf(" %d", int(id));
+            std::printf("\n");
         });
         return true;
     }
@@ -88,8 +125,11 @@ int cmdPlay(int argc, char **argv) {
                      "usage: reluva-tool carmen play <game folder> <output folder> <seed> <step>...\n"
                      "  a step: how many milliseconds after the start, a colon, and one of\n"
                      "    key=<name>, or key=ctrl+<name>: %s\n"
-                     "    click=<x>,<y>  move=<x>,<y>  shot=<name>  leave\n",
-                     kKeyNames);
+                     "    click=<x>,<y>  move=<x>,<y>  shot=<name>  leave\n"
+                     "    sound=<name>: writes all that has been heard till then\n"
+                     "    playing: says which sounds are\n"
+                     "  or device=%s, %s or %s: what sounds play on, from the start\n",
+                     kKeyNames, kSoundBlasterWord, kAdLibWord, kSpeakerWord);
         return 2;
     }
     GameData data;
@@ -97,30 +137,33 @@ int cmdPlay(int argc, char **argv) {
         std::fprintf(stderr, "%s\n", err.message.c_str());
         return 1;
     }
-    Player player;
-    bool written = true;
+    Run run;
+    run.folder = argv[3];
     uint64_t last = 0;
     for (int i = 5; i < argc; ++i) {
-        if (!plan(player, argv[i], argv[3], written)) {
+        if (!plan(run, argv[i])) {
             std::fprintf(stderr, "no step %s\n", argv[i]);
             return 2;
         }
         last = std::max(last, uint64_t(std::strtoull(argv[i], nullptr, 10)));
     }
     // So that a run without one ends too.
+    Player &player = run.player;
     player.leave(last + 1000);
-    const Error err = play(player, data, {}, uint32_t(parseNumber(argv[4])));
+    run.sounds.emplace(player, data, run.settings);
+    const Error err = play(player, data, *run.sounds, run.settings, uint32_t(parseNumber(argv[4])));
     std::printf("%s\n", err ? err.message.c_str() : "left");
     std::printf("%d screens, %.1f seconds, checksum %016" PRIx64 "\n", player.frames(),
                 double(player.getMillis()) / 1000, player.checksum());
-    return err || !written ? 1 : 0;
+    return err || !run.written ? 1 : 0;
 }
 
 const Commands kCommands(
     "carmen",
     {
         {"play", "<game folder> <output folder> <seed> <step>...",
-         "the game played without a window: keys and clicks at the times given, and the screen as a PNG", cmdPlay},
+         "the game played without a window: keys and clicks at the times given, the screen (PNG) and the sound (WAV)",
+         cmdPlay},
     });
 
 } // namespace

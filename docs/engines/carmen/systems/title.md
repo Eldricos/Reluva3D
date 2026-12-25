@@ -40,6 +40,8 @@ By 0000:05cd. All its pictures are in `CAR4.DAT`:
 
 ### The name
 
+- The [tune](sound.md#what-plays-when) starts as soon as the screen is
+  there.
 - The stars come up from black to white, a step of 63 every four ticks
   (0000:1594); then the three reds of the name's first line, up to 56, 40
   and 24, a step every four ticks.
@@ -61,7 +63,8 @@ By 0000:05cd. All its pictures are in `CAR4.DAT`:
   four pixels every seven ticks (eight, as it comes out), 534 in all.
 - They're drawn over the name and the stars, which are there again after
   they've gone by.
-- Then the stars go down to black, and it starts again with the crowns.
+- Then the stars go down to black, the tune comes to its end, and it starts
+  again with the crowns.
 
 ### Acme's building
 
@@ -72,8 +75,7 @@ the building comes. After 144 ticks its line of text comes up over it
 ## In Reluva
 
 `Title` does it all, over and over, until the player does something;
-`play` in `src/engines/carmen/game/game.cpp` has the building. There's no
-sound yet.
+`play` in `src/engines/carmen/game/game.cpp` has the building.
 
 - **The seed** is a random number of 16 bits, where the original counts its
   timer.

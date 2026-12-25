@@ -21,6 +21,8 @@ constexpr uint16_t kLogoSet = 30;
 constexpr int kLogoBank = 5;
 constexpr uint16_t kNameSet = 40;
 
+constexpr uint16_t kTune = 13000;
+
 // In the crowns' set, after the crown.
 constexpr int kMakers = 1;
 constexpr int kSparkle = 2;
@@ -87,7 +89,7 @@ private:
 
 } // namespace
 
-Title::Title(Screen &screen, Chance &chance) : _screen(screen), _chance(chance) {
+Title::Title(Screen &screen, Sounds &sounds, Chance &chance) : _screen(screen), _sounds(sounds), _chance(chance) {
     // On even places, so that none are side by side.
     const auto even = [&](int most) {
         const int drawn = _chance.upTo(most);
@@ -176,6 +178,7 @@ void Title::name() {
     _screen.setColor(kDimStar, program.colors()[8]);
     _screen.setColor(kDimmestStar, program.colors()[7]);
     _screen.reveal(next);
+    _sounds.play(kTune);
     stars.run(4);
 
     const PictureBank pictures = _screen.load(DataFile::kInterface, kNameSet);
@@ -200,6 +203,8 @@ void Title::name() {
     notice.run(2);
     credits(pictures);
     _screen.fadeOut({kStar, kDimmestStar, kDimStar});
+    while (!_sounds.playing().empty())
+        _screen.idle();
 }
 
 void Title::credits(const PictureBank &pictures) {

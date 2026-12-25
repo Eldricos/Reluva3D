@@ -4,6 +4,7 @@
 // Carmen Sandiego: the engine's MetaEngine, and its Engine, which opens
 // the game's files and plays the game.
 
+#include "engines/carmen/audio/sounds.h"
 #include "engines/carmen/detection.h"
 #include "engines/carmen/game/game.h"
 #include "engines/carmen/game_data.h"
@@ -28,7 +29,8 @@ public:
         _sys.setWindowTitle(("Reluva - " + _target.description).c_str());
         // As wide as the original's, which is a timer's count as it starts.
         const auto seed = uint16_t(std::random_device{}());
-        return play(_sys, data, _target.settings, seed);
+        Sounds sounds(_sys, data, _target.settings);
+        return play(_sys, data, sounds, _target.settings, seed);
     }
 
 private:
@@ -60,6 +62,18 @@ public:
     // A DOS program has no icon, so the launcher draws one.
     std::vector<std::string> iconCandidates(const std::string &gameId) const override {
         return gameId == kGameId ? std::vector<std::string>{kProgram} : std::vector<std::string>{};
+    }
+
+    std::vector<GameOption> engineOptions() const override {
+        return {
+            {kSoundDevice,
+             "Sound Device",
+             "What the game's sounds and tunes play on. Sound Blaster has digitised sounds. AdLib has the same tunes, "
+             "with the PC speaker's sounds. PC Speaker has its own version of both.",
+             false,
+             {{kSoundBlasterWord, "Sound Blaster"}, {kAdLibWord, "AdLib"}, {kSpeakerWord, "PC Speaker"}},
+             false,
+             {}}};
     }
 
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {

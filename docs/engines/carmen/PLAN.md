@@ -92,14 +92,14 @@ Each phase ends with something that runs, is tested and is committed.
    comes with the form at Personnel.
    *Gate:* the title, the credits and the lift, each still screen equal
    pixel for pixel to one taken from the original in DOSBox.
-5. **Sound** (next). Digitised sounds; the PC speaker's square wave; tunes on
-   the shared OPL3 chip (`src/audio/fm_synth.h`) with the game's own
-   instruments, which needs that synth to take a bank from an engine. A
-   *Sound Device* option for the choices the original has on its command
-   line. Which sound plays when, and on which device, traced, from the
-   title and the lift on; and Ctrl-S, which turns it on or off.
-   *Gate:* each kind compared with a recording of the original.
-6. **Acme's building.** Personnel, the Lab, the Lounge, the Hall of Fame
+5. **Sound** (done). Digitised sounds; the PC speaker's square wave; tunes
+   on the shared FM chip (`src/audio/opl_chip.h`) by the game's own
+   [driver](systems/sound.md#the-fm-chips-driver). The *Sound Device*
+   option, for a Sound Blaster, an AdLib or the speaker. The title's and the
+   lift's sounds, and Ctrl-S. The other rooms' come with them.
+   *Gate:* each kind compared with a recording of the original
+   ([how](systems/sound.md#sources-and-checks)).
+6. **Acme's building** (next). Personnel, the Lab, the Lounge, the Hall of Fame
    and the roster, written in the original's own formats under the
    player's saves folder; and typing a name. *Gate:* a new agent signs in, is still there
    after a restart, and gets the Chronoskimmer.
@@ -133,7 +133,7 @@ and Covox sound; and other releases, as copies are found.
 | Verify Game Files | Done: sizes and hashes, to the last byte, of the nine files the game reads. The three it writes aren't looked at: Reluva will keep its own in the saves folder |
 | Saves | Roster, Hall of Fame and cases under `GameTarget::savePath`; the game's folder is never written to |
 | Controls | Done: the original's keys, the pointer, choosing and going back, each an action for any input. The original has no controls menu: `kLauncherOnly` |
-| Options | *Sound Device*, and what is decided for the encyclopedia question. Not *MIDI Instruments*: General MIDI's would be the wrong ones |
+| Options | *Sound Device*, done, and what is decided for the encyclopedia question. Not *MIDI Instruments*: General MIDI's would be the wrong ones |
 | Documents | None in the files |
 | Continue Game | Each agent's saved case, listed by name, if resuming can start past the lift; otherwise its reason |
 | Manual pause, frame rate | Decided in phase 9. The game's clock counts actions and not seconds, as far as seen, so a pause should be safe |
@@ -151,9 +151,6 @@ and Covox sound; and other releases, as copies are found.
 - **Timing.** The original has been seen only in DOSBox, whose speed is a
   setting. All that has been traced so far waits for the timer; what waits
   only for the processor or the disk has no one right speed.
-- **The AdLib tunes.** Six to nine tracks go to a chip of nine voices, by
-  the sound driver's own choices of voice and volume. A recording of the
-  original is needed to compare.
 - **The encyclopedia question** asks for a word on a page of the book
   sold with the game. The program ends after five wrong answers, so a
   player without the book can't be promoted. See Decisions.

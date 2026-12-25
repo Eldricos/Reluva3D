@@ -27,13 +27,15 @@ struct Fixture {
     GameData data;
     Player player;
     std::optional<Screen> screen;
+    std::optional<Sounds> sounds;
     std::optional<Windows> windows;
 
     explicit Fixture(const std::filesystem::path &tmp) {
         CHECK(!data.open({test::makeCarmen(tmp, true)}, tmp));
         screen.emplace(player, data, std::map<std::string, std::string>{});
         CHECK(!screen->open());
-        windows.emplace(*screen);
+        sounds.emplace(player, data, std::map<std::string, std::string>{});
+        windows.emplace(*screen, *sounds);
         screen->canvas().fill(kWholeScreen, 7);
         player.leave(kLongest);
     }
@@ -101,6 +103,17 @@ void testModes(const std::filesystem::path &tmp) {
     f.player.at(from + 100 + 3100, [&] { white += 100 * f.shown(53, 65); });
     f.player.press(from + 4000, key::kEscape);
     CHECK(f.windows->choose(kButtons, 0) == -1 && white == 15 + 700 && f.untouched());
+}
+
+void testSoundKey(const std::filesystem::path &tmp) {
+    Fixture f(tmp);
+    f.player.press(100, 's', keymod::kCtrl);
+    f.player.at(300, [&] { CHECK(!f.sounds->on() && f.shown(53, 65) == 15); });
+    f.player.press(400, 'x'); // its message goes
+    f.player.press(500, 's', keymod::kCtrl);
+    f.player.press(800, 'x');
+    f.player.press(1000, key::kEscape);
+    CHECK(f.windows->choose(kButtons, 0) == -1 && f.sounds->on() && f.now() < 1100 && f.untouched());
 }
 
 void testQuestions(const std::filesystem::path &tmp) {
@@ -171,6 +184,7 @@ void testBubbles(const std::filesystem::path &tmp) {
 
 static const test::Suite kSuite("carmen.unit.windows", {{"choosing", testChoosing},
                                                         {"modes", testModes},
+                                                        {"sound key", testSoundKey},
                                                         {"questions", testQuestions},
                                                         {"messages", testMessages},
                                                         {"bubbles", testBubbles}});

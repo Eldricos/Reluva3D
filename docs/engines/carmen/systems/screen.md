@@ -55,7 +55,7 @@ Keys that work wherever there's something to choose (0349:0006):
 | Key | What it does |
 |---|---|
 | Tab | Goes between the mouse, the keyboard and a joystick, and says which |
-| Ctrl-S | Turns the sound on or off, and says which |
+| Ctrl-S | Turns the [sound](sound.md#turning-it-off) on or off, and says which |
 | Ctrl-V | Shows the game's title and version |
 
 With the keyboard, the pointer goes to the first button by itself, and
@@ -136,7 +136,7 @@ the title.
   the two ways Tab is at, so there's no joystick mode.
 - **A held arrow key** repeats after half a second, then 11 times a second,
   as the PC's keyboard does by itself.
-- **Not done yet:** Ctrl-S, which comes with the sound; typing; the
+- **Not done yet:** typing; the
   animations' steps for sounds, for functions of the program and for other
   ways of combining pixels, which the title's doesn't have.
 

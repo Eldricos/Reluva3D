@@ -27,6 +27,8 @@ enum class Text {
     kPressAnyKey,  ///< In a box of its own.
     kMouseMode,    ///< Says what the pointer is moved by now.
     kKeyboardMode, ///< @copydoc kMouseMode
+    kSoundOn,      ///< Says whether there's sound from now on.
+    kSoundOff,     ///< @copydoc kSoundOn
 };
 
 /** The mouse pointer: 16 rows of 16 pixels, a bit each, the leftmost the highest. */

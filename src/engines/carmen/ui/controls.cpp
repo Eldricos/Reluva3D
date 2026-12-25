@@ -24,7 +24,7 @@ constexpr uint64_t kFirstRepeat = 500;
 constexpr uint64_t kNextRepeat = 92;
 
 // The actions that give an input each.
-constexpr std::array<std::pair<const char *, Input>, 10> kDigital = {{{"choose", Input::kChoose},
+constexpr std::array<std::pair<const char *, Input>, 11> kDigital = {{{"choose", Input::kChoose},
                                                                       {"cancel", Input::kCancel},
                                                                       {"button_left", Input::kLeft},
                                                                       {"button_right", Input::kRight},
@@ -33,6 +33,7 @@ constexpr std::array<std::pair<const char *, Input>, 10> kDigital = {{{"choose",
                                                                       {"next_button", Input::kNext},
                                                                       {"keyboard_mode", Input::kMode},
                                                                       {"version", Input::kVersion},
+                                                                      {"sound", Input::kSound},
                                                                       {"quit", Input::kQuit}}};
 
 // The mouse's buttons don't, so what chooses doesn't either, whatever it's bound to.
@@ -62,6 +63,7 @@ std::vector<input::Action> playActions() {
         {"next_button", "Next Button", kContext, {"key:Space", "pad:GamepadR1"}},
         {"keyboard_mode", "Mouse or Keyboard Mode", kContext, {"key:Tab"}},
         {"version", "Show the Version", kContext, {"key:Ctrl+V"}},
+        {"sound", "Sound On or Off", kContext, {"key:Ctrl+S"}},
         {"quit", "Quit", kContext, {"key:Ctrl+Q"}}};
 }
 
