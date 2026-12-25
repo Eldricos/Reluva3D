@@ -12,101 +12,25 @@ and PC speaker sound.
 
 ### What the files show
 
-From a first look at one copy's 15 files, its program disassembled, and
-that program run in DOSBox. A prototype outside the repository reads
-everything marked *confirmed* from start to end with nothing left over.
-Each fact moves to its own page, with its source, in phases 1 to 3.
+Worked out in phase 1, each on its page:
 
-| File | Size | MD5 | What it is |
-|---|---|---|---|
-| `CARMEN.EXE` | 119,257 | `7a9c0d1ad2785a5ae860d84e33b53cff` | The program |
-| `CAR4.DAT` | 119,946 | `410efae41a4c91908fe5d0314a20fef4` | Interface pictures, text, instruments |
-| `COUNTRY.DAT` | 305,267 | `842496a8b6c6dbcd1e14ad58ae7b45d3` | The 48 places: pictures and clues |
-| `DOSSIERS.DAT` | 18,076 | `2bdf30421cb1476072a82b5ccd6bbec2` | The suspects' portraits |
-| `BUBBLE.DAT` | 570 | `4ca3f94ca3c174c2cf1a33444e0395c6` | Pointers and small pictures |
-| `DIGISND1.DAT` | 11,995 | `47520b960bf962bc5c29ccdec49b45bf` | Digitised sounds |
-| `DIGISND2.DAT` | 93,975 | `1a2e765a3096a12680178246d7015e16` | Digitised sounds |
-| `IBM_SND.DAT` | 10,383 | `1b86456cc799164a1f80c0beae427b8c` | PC speaker sounds and tunes |
-| `MIDISND.DAT` | 14,038 | `755c15ea70bb144ba6d50ea3e55d5ccb` | Tunes for sound cards |
-| `DETECTIV.DAT`, `HALLFAME.DAT`, `SAVEGAME.DAT` | 554, 482, 6,241 | Change with play | Written by the game |
-| `INSTALL.EXE`, `INSTALL.PDM`, `DESKTOPD.CFG` | 10,525, 4,227, 55 | Not needed | The installer, and Tandy DeskMate's part |
-
-- **There is nothing to unpack.** The installer only copies the files
-  *(from the code)*, so an installed folder and the floppies' files are
-  the same.
-- **One container for all the game's data** *(confirmed)*. The eight data
-  files hold 927 resources: `u32` size of the data and `u16` size of the
-  index, then the resources, each after a byte that is the inverse of its
-  bytes' sum, then the index: `u16` count, and for each a `u16` id, `u32`
-  offset of its checksum byte and `u16` size, in order of id. All 927
-  checksums match.
-- **Pictures** *(confirmed)*: `u16` height, width and flags, then rows of
-  packed pixels. Bit 15 of the flags says there may be more than one bit a
-  pixel, bits 12 to 14 how many less one, and bits 8 to 11 the method: 0
-  raw, 1 run-length by rows, 2 the same down columns of bytes, 3 LZSS by
-  rows, 4 LZSS down columns. All 388 decode.
-  - Run-length: a byte n under 128 is followed by n + 1 bytes to copy; any
-    other repeats the next byte 256 - n times.
-  - LZSS: a byte of flags, lowest bit first, where 1 is a byte to copy and
-    0 a big-endian word: its top 6 bits are the length less 3, its low 10
-    a place in a 1 KB window, which starts as zeros and is written from
-    0x3be.
-- **Palettes** *(from the code)*: 99 bytes, with 16 colours for VGA and
-  tables that turn them into CGA, Hercules, EGA and Tandy colours. One set
-  of pictures serves every display. On VGA each set of pictures takes a
-  bank of 16 of the 256 colours while it's loaded.
-- **Text** *(confirmed)*: a count, then strings ending in 0. A byte of
-  0x80 or more stands for a piece of a word, from a dictionary in
-  `CAR4.DAT` (resource 7001, entry 252 less the byte); 0xff starts a
-  control code, such as the place for a country's name.
-- **Places** *(confirmed)*: 12 countries in four eras. Each of the 48 has
-  nine resources: its name, palette, picture and small picture, three
-  descriptions, three treasures, two sets of nine clues with their years,
-  and the clues for objects.
-- **Sounds** *(confirmed)*. A sound has the same id in each file, whichever
-  device plays it.
-  - 62 for the PC speaker: a byte of flags, `u16` ticks a second, then a
-    `u16` frequency (0 for a rest) and `u8` length for each note, up to a
-    byte 0x12.
-  - 25 digitised: a byte, `u16` samples a second (5,500 to 22,000; 0 in
-    one), `u32` length, a byte 8, then unsigned 8-bit samples.
-  - 13 tunes: a byte 2, then a standard MIDI file.
-- **The MIDI files use the game's own instruments, not General MIDI's.**
-  Their programs are all from 0 to 11, and `CAR4.DAT` has three tables of
-  12 instruments: 16 bytes each, for AdLib *(from the code)*, and 6 and 5
-  bytes each, for other devices *(inferred)*.
-- **What the game writes** *(from the code)*: the roster, a `u16` count
-  and 24 records of 23 bytes; the Hall of Fame, a `u16` count and 480
-  bytes; and 24 saved cases of 260 bytes, and a byte.
-- **Part of the game's data is only in `CARMEN.EXE`:** about 175 texts
-  (8.5 KB: the staff's lines, letters and case messages), its tables, and
-  a proportional font, whose letters show when its data is drawn. The
-  program is packed with Microsoft's EXEPACK. All of it has to be read
-  from the player's own copy, and none of it can go in the repository.
-- **This copy has been played:** its roster has agents in it. A fresh copy
-  may have these three files empty, or not at all *(guessed)*.
-
-### How the program is laid out
-
-The unpacked program is 16-bit real mode code from Microsoft C, with no
-overlays. Its game rules are small. Addresses are segment:offset in the
-unpacked program, loaded at segment 0; its data segment is 17d6.
-
-| Segment | Bytes | What it does *(from the code)* |
-|---|---|---|
-| 0000 | 5,728 | Start-up, display and sound choice (13a6), the main loop |
-| 0166 | 6,480 | Clues (150b, 17b6), promotions, the encyclopedia question (185a) |
-| 02fb, 031b | 1,248 | Small helpers; the 48 places' records |
-| 0349 | 4,016 | The roster (04fa), the Hall of Fame, saved cases (read 068b, written 07cb) |
-| 0444, 0560 | 14,512 | The building, the Chronoskimmer and its screens |
-| 07cf, 0822 | 2,176 | Personnel, and more of the screens |
-| 0857 | 45,920 | The library, for five displays: data files (opened b052, read b1aa), pictures (ab63), sets of pictures (1d4a), text (0480), random numbers (0370), windows and input |
-| 138d | 10,400 | Microsoft's C runtime; nothing of the game's |
-| 1617 to 1726 | 7,152 | Sound drivers, some of them Covox's |
-
-About 34 KB is the game's own logic. The library is larger, but most of
-it draws the same thing for each display, and only its results have to be
-matched.
+- **There is nothing to unpack.** The installer only copies the files, so
+  an installed folder and the floppies' files are the same.
+- **All the game's data can be read:** 927 resources in eight files of one
+  layout ([dat.md](formats/dat.md)), with every
+  [picture](formats/pictures.md), [text](formats/text.md),
+  [place](formats/places.md) and [sound](formats/sounds.md) in them.
+- **The tunes use the game's own 12 instruments,** not General MIDI's.
+- **Part of the data is only in `CARMEN.EXE`,** which is packed: about 175
+  texts, its tables and its font ([program.md](formats/program.md)). All of
+  it has to be read from the player's own copy, and none of it can go in
+  the repository.
+- **The game's own rules and screens are about 34 KB** of compiled C
+  ([its modules](REVERSE_ENGINEERING.md#the-programs-modules)). The
+  library under them is larger, but most of it draws the same thing for
+  each of five displays, and only its results have to be matched.
+- **Three files change with play** ([saves.md](formats/saves.md)), so a
+  release can't be recognised by them.
 
 ### How a game goes
 
@@ -131,7 +55,8 @@ after is from the program's texts and code.
 5. With warrant data for one suspect, the Capture Robot makes the arrest.
    A wrong warrant, none, or no time left loses the case.
 6. After enough cases comes a promotion, with a question on the
-   encyclopedia the game was sold with, up to the Hall of Fame.
+   encyclopedia the game was sold with, up to the Hall of Fame. The ranks
+   go up at 1, 6, 15, 25, 35, 50 and 80 cases.
 
 The mouse, a joystick and the keyboard all work. The arrow keys jump the
 pointer from one hot spot to the next, Return presses, and Esc goes back.
@@ -140,11 +65,11 @@ pointer from one hot spot to the next, Return presses, and Esc goes back.
 
 Each phase ends with something that runs, is tested and is committed.
 
-1. **The engine's start** (next). The template (`cmake/NewEngine.cmake`,
-   engine `carmen`, "Carmen Sandiego"), laid out as an engine for one
-   game; the five standard pages; the rows in the READMEs' tables; and the
-   format facts above on their own pages in `formats/`.
-2. **The player's program, and detection.** A shared reader for DOS
+1. **The engine's start** (done). The engine made from the template, laid
+   out as an engine for one game; its standard pages; its row in the
+   README's table; and a page for each of the game's formats. It builds
+   and its tests pass, but it recognises nothing yet.
+2. **The player's program, and detection** (next). A shared reader for DOS
    programs, unpacking EXEPACK, in `src/common/` with its page in
    `docs/common/` and tests on a program packed in the test itself.
    `kVariants` for version 1.1, by its program and data files, never by
@@ -216,9 +141,9 @@ and Covox sound; and other releases, as copies are found.
   own offsets, and isn't recognised until then.
 - **The case rules are the heart of the game,** and only partly read.
   They're about 21 KB of plain compiled C, so the risk is a detail
-  missed. The original started with `lkg` on its command line adds each
-  clue's country and era to it *(from the code)*, which makes a case easy
-  to compare.
+  missed. The developers' [shortcuts](REVERSE_ENGINEERING.md#the-developers-shortcuts)
+  make the original quicker to compare with: they show each clue's country
+  and era, and start an agent near a promotion.
 - **Timing.** Text speed, screen changes and the moving colours have been
   seen only in DOSBox, whose speed is a setting. What waits for the timer
   and what only for the processor has to be traced; the second has no one
@@ -242,5 +167,5 @@ and Covox sound; and other releases, as copies are found.
 | December 2026 | The 256-colour display first, the others later if at all | It's the best the game has, and the others show the same pictures with fewer colours |
 | December 2026 | Texts, tables and font read from the player's `CARMEN.EXE` | They're the game's own content, which the repository can't hold ([CONTRIBUTING.md](../../../CONTRIBUTING.md)) |
 | December 2026 | Saves in the original's formats, in the player's saves folder | A roster can go between the original and Reluva, and Backup and Restore takes it. Agents already in a copy's folder aren't taken over without the player asking |
-| December 2026 | Facts from the game's files, its program and watching it run; articles only for the metadata. No other project's code is read | [CONTRIBUTING.md](../../../CONTRIBUTING.md). One search found no published description of these formats |
+| December 2026 | Facts from the game's files, its program and watching it run; articles only for the metadata. No other project's code is read | [CONTRIBUTING.md](../../../CONTRIBUTING.md) |
 | December 2026 | **Open:** the encyclopedia question. Asked as in the original, with its answer shown below it unless the player turns that off (proposed); left out; or exactly as it was | It's a scene in the game, but also its copy check, and Reluva leaves out other games' CD checks ([Birth of the Federation](../botf/KNOWN_DIFFERENCES.md), [New Worlds](../newworlds/KNOWN_DIFFERENCES.md)). To be settled before phase 8 |
