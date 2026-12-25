@@ -694,6 +694,13 @@ void Editor::keyDown(const Event &e) {
 
 void Editor::key3D(const Event &e) {
     const uint32_t k = e.key;
+    // Sectors are pasted where the mouse is on the map, which 3D doesn't show; copied, they're those selected.
+    if (ctrl(e) && shift(e) && (k == 'v' || k == 'p')) {
+        status("Sectors and prefabs are pasted in the map view, at the mouse: Tab back to it.");
+        return;
+    }
+    if (ctrl(e) && shift(e) && geometryKey(k))
+        return;
     if (ctrl(e)) {
         if (k == 'c')
             copyProperties();

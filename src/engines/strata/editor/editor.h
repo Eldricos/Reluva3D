@@ -161,7 +161,8 @@ private:
     void toggle(int &y, const std::string &label, bool on, std::function<void()> flip);
     void buttonRow(int &y, const std::vector<std::pair<std::string, std::function<void()>>> &buttons);
     bool button(int x, int y, int w, int h, const std::string &label, std::function<void()> click, bool on = false);
-    void chooseTexture(std::function<void(int)> then, bool flats, std::string title = {});
+    // With `missing`, also the textures no file provides that the map has, to find them by.
+    void chooseTexture(std::function<void(int)> then, bool flats, std::string title = {}, bool missing = false);
     void chooseThing(std::function<void(const std::string &)> then);
     void chooseSpecial(std::function<void(const Special &)> then);
     void openMapInfo(); // the Map popup, its messages scrolled to the top
@@ -267,6 +268,7 @@ private:
     std::set<int> _panelFor;
     Mode _panelMode = Mode::kVertices;
     bool _flatsOnly = false;
+    bool _listMissing = false;
     std::string _textureTitle; // the texture popup's, if not the usual
     std::function<void(int)> _onTexture;
     std::function<void(const std::string &)> _onThing;

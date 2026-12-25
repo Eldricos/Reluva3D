@@ -507,13 +507,15 @@ void Editor::pasteProperties(bool everything) {
 }
 
 void Editor::alignFrom(edit::SideRef side, edit::Part part, bool matchY) {
-    change();
-    const std::vector<edit::SideRef> reached = edit::alignAcross(_level, side, part, _content.textures, matchY);
+    // Lined up on a copy, so that nothing lined up leaves the undo and redo steps as they were.
+    Level next = _level;
+    const std::vector<edit::SideRef> reached = edit::alignAcross(next, side, part, _content.textures, matchY);
     if (reached.size() < 2) {
-        _undo.pop_back();
         status(reached.empty() ? "That part has no texture to line up." : "No wall joins this one with its texture.");
         return;
     }
+    change();
+    _level = std::move(next);
     changed();
     status("Lined the texture up across " + several(reached.size() - 1, "more wall") + ".");
 }
@@ -523,23 +525,24 @@ void Editor::alignSelected(bool back, bool matchY) {
     const std::set<int> only = _selection.size() > 1 ? _selection : std::set<int>{};
     std::set<int> done;
     size_t lined = 0;
-    change();
+    Level next = _level;
     for (int wi : _selection) {
         const edit::SideRef from{wi, back};
-        const std::optional<edit::Part> part = edit::shownPart(_level, from);
+        const std::optional<edit::Part> part = edit::shownPart(next, from, _content.textures);
         if (done.contains(wi) || !part)
             continue;
         const std::vector<edit::SideRef> reached =
-            edit::alignAcross(_level, from, *part, _content.textures, matchY, only);
+            edit::alignAcross(next, from, *part, _content.textures, matchY, only);
         for (const edit::SideRef &s : reached)
             done.insert(s.wall);
         lined += reached.empty() ? 0 : reached.size() - 1;
     }
     if (lined == 0) {
-        _undo.pop_back();
         status("No wall joins these with its texture.");
         return;
     }
+    change();
+    _level = std::move(next);
     changed();
     status("Lined the texture up across " + several(lined, "more wall") + ".");
 }
@@ -553,7 +556,7 @@ void Editor::replaceTexture(int from, bool inSelection) {
                 else
                     replaceTexture(tex, inSelection);
             },
-            _mode == Mode::kSectors, "Replace which texture?");
+            _mode == Mode::kSectors, "Replace which texture?", true);
         return;
     }
     const std::string name = _content.textures.name(from);
@@ -571,14 +574,15 @@ void Editor::replaceTexture(int from, bool inSelection) {
                 else if (_mode == Mode::kSectors)
                     scope.sectors = _selection;
             }
-            change();
-            const edit::Replaced r = edit::replaceTexture(_level, from, to, scope);
+            Level next = _level;
+            const edit::Replaced r = edit::replaceTexture(next, from, to, scope);
             const std::string where = inSelection ? " in the selection." : ".";
             if (r.walls + r.sectors == 0) {
-                _undo.pop_back();
                 status("No " + name + " to replace" + where);
                 return;
             }
+            change();
+            _level = std::move(next);
             changed();
             status("Replaced " + name + " with " + _content.textures.name(to) + " on " +
                    several(size_t(r.walls), "wall") + " and " + several(size_t(r.sectors), "sector") + where);
@@ -604,7 +608,7 @@ void Editor::selectUsing(bool sectors) {
             status(several(found.size(), sectors ? "sector" : "wall") + (found.size() == 1 ? " has " : " have ") +
                    name + ".");
         },
-        sectors, sectors ? "Select the sectors with" : "Select the walls with");
+        sectors, sectors ? "Select the sectors with" : "Select the walls with", true);
 }
 
 } // namespace reluva::strata

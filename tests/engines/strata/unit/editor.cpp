@@ -777,6 +777,131 @@ void testSpecialFields(const std::filesystem::path &tmp) {
     CHECK((level.walls[size_t(exit)].special == Special{Trigger::kShoot, Action::kExit, KeyColor::kRed}));
 }
 
+// Lining up and replacing that change nothing leave the undo and redo steps as they were: no MARBLE to replace,
+// and a wall alone with its texture lined up from, on the panel and in 3D (wall 1, which the camera shows at
+// (470, 400)).
+void testRefusedKeepsRedo(const std::filesystem::path &tmp) {
+    Kit k(tmp);
+    Level map;
+    CHECK(!loadMap(k.content.project.mapFile("map01"), k.content.textures, map));
+    int lone = kNone;
+    for (int i : clearWalls(map))
+        if (i != 1 && !map.walls[size_t(i)].twoSided() && lone == kNone)
+            lone = i;
+    CHECK(lone != kNone && !map.walls[1].twoSided());
+    if (lone == kNone)
+        return;
+    map.walls[1].frontSide.middle = k.content.textures.find("SANDSTONE");
+    map.walls[size_t(lone)].frontSide.middle = k.content.textures.find("HAZARD");
+    CHECK(!saveMap(k.content.project.mapFile("map01"), map, k.content.textures));
+    k.editor->open("map01");
+    k.frame();
+    CHECK(edit::wallsUsing(k.editor->level(), k.content.textures.find("MARBLE")).empty());
+
+    // Something to redo.
+    k.click(1100, 227);
+    chooseTexture(k, "LAB_STRIPE");
+    chooseTexture(k, "MARBLE");
+    const std::string replaced = mapText(k);
+    k.key('z', keymod::kCtrl);
+    const std::string before = mapText(k);
+    CHECK(replaced != before);
+    const auto redoes = [&](const char *refused) {
+        CHECK(k.editor->statusText().find(refused) != std::string::npos);
+        CHECK(mapText(k) == before);
+        k.key('y', keymod::kCtrl);
+        CHECK(mapText(k) == replaced);
+        k.key('z', keymod::kCtrl);
+    };
+
+    k.click(1100, 227);
+    chooseTexture(k, "MARBLE");
+    chooseTexture(k, "LAB_STRIPE");
+    redoes("No MARBLE to replace.");
+
+    // Selected by its texture, as a click would start a drag, which is a step of its own.
+    k.click(1028, 259);
+    chooseTexture(k, "HAZARD");
+    CHECK(k.editor->statusText() == "1 wall has HAZARD.");
+    k.click(1028, 253);
+    redoes("No wall joins these with its texture.");
+
+    k.key(key::kTab);
+    Event e;
+    e.type = EventType::kMouseMove;
+    e.mouseX = 470;
+    e.mouseY = 400;
+    k.send(e);
+    k.key('l');
+    redoes("No wall joins this one with its texture.");
+}
+
+// A texture the map names but no file provides, which the checks say is there, is listed to replace and to
+// select by, though never to put on a surface.
+void testMissingTexture(const std::filesystem::path &tmp) {
+    Kit k(tmp);
+    Level map;
+    CHECK(!loadMap(k.content.project.mapFile("map01"), k.content.textures, map));
+    const int foo = k.content.textures.findOrAdd("FOO");
+    CHECK(k.content.textures[foo].missing);
+    int one = kNone;
+    for (int i : clearWalls(map))
+        if (!map.walls[size_t(i)].twoSided() && one == kNone)
+            one = i;
+    CHECK(one != kNone);
+    if (one == kNone)
+        return;
+    map.walls[size_t(one)].frontSide.middle = foo;
+    CHECK(!saveMap(k.content.project.mapFile("map01"), map, k.content.textures));
+    k.editor->open("map01");
+    k.frame();
+    CHECK(edit::wallsUsing(k.editor->level(), foo) == std::vector<int>{one});
+
+    k.click(1028, 259);
+    chooseTexture(k, "FOO");
+    CHECK(k.editor->statusText() == "1 wall has FOO.");
+    k.key(key::kEscape);
+
+    k.click(1100, 227);
+    chooseTexture(k, "FOO");
+    chooseTexture(k, "FOO");
+    CHECK(k.editor->statusText() != "That's the same texture.");
+    k.key(key::kEscape);
+    k.click(1100, 227);
+    chooseTexture(k, "FOO");
+    chooseTexture(k, "MARBLE");
+    CHECK(edit::wallsUsing(k.editor->level(), foo).empty());
+    CHECK(k.editor->level().walls[size_t(one)].frontSide.middle == k.content.textures.find("MARBLE"));
+}
+
+// In 3D, Ctrl+Shift+C copies the sectors selected, as in the map view, and Ctrl+Shift+V and Ctrl+Shift+P, which
+// paste where the mouse is on the map, say to go back to it: none copies or pastes settings.
+void testCopyPaste3D(const std::filesystem::path &tmp) {
+    Kit k(tmp);
+    const uint16_t both = keymod::kCtrl | keymod::kShift;
+    const std::string before = mapText(k);
+    k.key(key::kTab);
+    // A wall clicked, then a floor, which selects its sector in Sectors mode.
+    k.click(470, 400);
+    k.key('c', both);
+    CHECK(k.editor->statusText().rfind("Select sectors, in Sectors mode", 0) == 0);
+    k.click(470, 650);
+    k.key('c', both);
+    CHECK(k.editor->statusText().rfind("Copied 1 sector and ", 0) == 0);
+    k.click(470, 400);
+    for (const uint32_t letter : {'v', 'p'}) {
+        k.key(letter, both);
+        CHECK(k.editor->statusText() ==
+              "Sectors and prefabs are pasted in the map view, at the mouse: Tab back to it.");
+    }
+    CHECK(mapText(k) == before);
+    // Ctrl+Shift+Z is still redo.
+    k.key('z', keymod::kCtrl);
+    CHECK(k.editor->statusText() == "Nothing to undo.");
+    k.key('z', both);
+    CHECK(k.editor->statusText() == "Nothing to redo.");
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -796,4 +921,7 @@ static const reluva::test::Suite
                {"prefabs", [](const std::filesystem::path &tmp) { testPrefabPopup(tmp); }},
                {"special fields where taken", [](const std::filesystem::path &tmp) { testSpecialFields(tmp); }},
                {"prefab while naming", [](const std::filesystem::path &tmp) { testPrefabNaming(tmp); }},
+               {"refused keeps redo", [](const std::filesystem::path &tmp) { testRefusedKeepsRedo(tmp); }},
+               {"missing texture", [](const std::filesystem::path &tmp) { testMissingTexture(tmp); }},
+               {"copy and paste in 3D", [](const std::filesystem::path &tmp) { testCopyPaste3D(tmp); }},
            });

@@ -195,9 +195,10 @@ void Editor::startTyping(const std::string &label, const std::string &text,
     _sys.setTextInput(true);
 }
 
-void Editor::chooseTexture(std::function<void(int)> then, bool flats, std::string title) {
+void Editor::chooseTexture(std::function<void(int)> then, bool flats, std::string title, bool missing) {
     _onTexture = std::move(then);
     _flatsOnly = flats;
+    _listMissing = missing;
     _textureTitle = std::move(title);
     _popup = Popup::kTextures;
     _filter.clear();
@@ -725,11 +726,16 @@ void Editor::drawPopup() {
         // The kind wanted first.
         std::vector<int> order;
         const TextureSet &ts = _content.textures;
+        // The set holds the missing names of every map opened, so only this one's are listed.
+        const auto listed = [&](int i) {
+            return !ts[i].missing ||
+                   (_listMissing && (!edit::wallsUsing(_level, i).empty() || !edit::sectorsUsing(_level, i).empty()));
+        };
         for (int pass = 0; pass < 2; ++pass)
             for (int i = 0; i < ts.size(); ++i) {
                 const TextureUse use = ts.use(i);
                 const bool wanted = _flatsOnly ? use != TextureUse::kWall : use == TextureUse::kWall;
-                if (wanted == (pass == 0) && !ts[i].missing && matches(ts[i].name, _filter))
+                if (wanted == (pass == 0) && matches(ts[i].name, _filter) && listed(i))
                     order.push_back(i);
             }
         order.insert(order.begin(), kNone);
@@ -753,7 +759,8 @@ void Editor::drawPopup() {
             std::string name = tex == kNone ? "(none)" : ts[tex].name;
             while (name.size() > 1 && c.textWidth(name, 13 * _u) > cell - 6)
                 name.pop_back();
-            c.centred(cx + cell / 2, cy + cell - int(20 * _u), name, 13 * _u, hot ? kValue : kText);
+            const bool missing = tex != kNone && ts[tex].missing;
+            c.centred(cx + cell / 2, cy + cell - int(20 * _u), name, 13 * _u, hot ? kValue : missing ? kError : kText);
             _nextHits.push_back({cx,
                                  cy,
                                  cell,
@@ -1051,7 +1058,7 @@ void Editor::drawPopup() {
             {"Double-click, Insert", "A thing (Things mode), or a vertex on a wall"},
             {"Delete", "Delete what's selected"},
             {"Drag and drop", "What's dropped joins what it touches"},
-            {"Ctrl+Shift+C, Ctrl+Shift+V", "Copy the sectors selected, paste them at the mouse"},
+            {"Ctrl+Shift+C, Ctrl+Shift+V", "Copy the sectors selected, paste them at the mouse on the map"},
             {"Ctrl+Shift+P", "Prefabs: save what's copied as one, insert one"},
             {"Right-drag, arrows, wheel", "Pan and zoom"},
             {"G, [ and ]", "Snap to the grid on or off, the grid finer or coarser"},

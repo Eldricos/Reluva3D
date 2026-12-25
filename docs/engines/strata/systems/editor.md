@@ -86,7 +86,10 @@ walls, their corners and the things standing in them; Ctrl+Shift+V
 pastes them at the mouse (at the middle of the view when the mouse is
 off the map), and selects them. They're moved by whole grid steps, so
 what was on the grid stays on it. This is apart from Ctrl+C and Ctrl+V,
-which copy settings ([The panel](#the-panel)).
+which copy settings ([The panel](#the-panel)). In 3D, Ctrl+Shift+C
+copies the sectors selected too, as a floor or ceiling clicked selects
+its sector; the mouse isn't on the map there, so Ctrl+Shift+V and
+Ctrl+Shift+P say to go back to the map view, and change nothing.
 
 A paste is joined to what it touches as a drop is
 ([Joining what's dropped](#joining-whats-dropped)), and its walls that
@@ -207,8 +210,8 @@ carries on from one to the next without a seam: on the walls panel, for
 each side, from the selected wall; in 3D, L, from the wall part under
 the mouse. **Across and up**, and Shift+L, also line up the heights of
 the texture's rows. It's one step of undo, and the status line says how
-many walls it lined up. The side started from keeps its offsets; from
-it:
+many walls it lined up; lining nothing up is no step, and leaves what
+there is to redo. The side started from keeps its offsets; from it:
 
 - **The way a texture runs.** A texel is a map unit along a wall, and a
   side's texture runs from its start, `fx` (`bx`) texels in, to its end
@@ -219,14 +222,17 @@ it:
   keeps it. As textures repeat, each offset is brought between 0 and the
   texture's width (an offset up, its height), which looks the same.
 - **Which walls.** A side goes on from another if it shows the texture
-  on a part the map draws (a solid wall's middle, an opening's upper,
-  lower or grate). Where several go on from one vertex, the straightest
-  is taken, so a room's wall runs on past where the sectors in front of
-  it change; of two as straight, the one facing the same sector. The
-  walk goes on from the side's end, then back from its start, and stops
-  at a wall it has lined up already, so round a closed room the seam is
-  where it comes back to the start. It never turns round onto the other
-  side of a wall it has been along.
+  on a part the map draws: a solid wall's middle; an opening's upper
+  where the ceiling beyond is lower, unless both are the sky, its lower
+  where the floor beyond is higher, and its grate. A texture on a part
+  the map doesn't draw, such as a doorway's upper between ceilings of
+  one height, is left alone. Where several go on from one vertex, the
+  straightest is taken, so a room's wall runs on past where the sectors
+  in front of it change; of two as straight, the one facing the same
+  sector. The walk goes on from the side's end, then back from its
+  start, and stops at a wall it has lined up already, so round a closed
+  room the seam is where it comes back to the start. It never turns
+  round onto the other side of a wall it has been along.
 - **The heights.** With Across and up, each side's offset up puts the
   texture's rows at the heights they are at on the side started from,
   from where each part's texture hangs (the table in
@@ -253,10 +259,15 @@ lines nothing up, and the editor says so.
   both sides; on the sectors panel, only on the sectors selected, their
   floors and ceilings and the sides of walls facing them. It's one step
   of undo, and the status line says how many walls and sectors it
-  changed.
+  changed; finding nothing to replace is no step, and leaves what there
+  is to redo.
 - **Select walls**, **Select sectors** and **Select by texture** select
   every wall with a texture chosen on any part of a side, or every sector
   with it on its floor or ceiling, and say how many.
+- **Missing textures**, which the map names but no file provides and the
+  checks report, are listed in red when choosing the texture to replace
+  or to select by, those the map has only; never where a texture is put
+  on, a replace's new one included.
 
 Both look at a wall's parts whether the map shows them or not, so a
 texture left on a solid wall's upper part is replaced and found too.
@@ -285,8 +296,8 @@ mouse, and the panel shows it. In 3D, PageUp and PageDown move the floor
 or ceiling under the mouse, the arrows shift a wall's texture, T chooses
 its texture, U unpegs it, L (Shift+L) lines it up across the walls it
 runs on to, R replaces it across the map, Ctrl+C and Ctrl+V copy and
-paste a surface's texture, and Enter plays from the camera. Tab or
-Escape goes back to the map.
+paste a surface's texture, Ctrl+Shift+C copies the sectors selected,
+and Enter plays from the camera. Tab or Escape goes back to the map.
 
 ### Checks
 
@@ -295,7 +306,7 @@ one selects what's at fault and goes to it.
 
 | Error: the map can't be played right | Warning: likely a mistake |
 |---|---|
-| No player start | More than one player start; a thing on no skill |
+| No player start | More than one player start; a thing on no skill; a thing `things.ini` makes from a place, which does nothing |
 | A thing of no kind Strata has, or outside the map | A thing stuck in a wall or too big for its sector |
 | A sector with no walls, or whose floor is above its ceiling | A terminal's message missing |
 | A sector not closed (a vertex with an odd number of its walls) | A missing lower or upper texture on a step; a sector with no floor or ceiling texture |
@@ -340,14 +351,25 @@ though its floors are within a step of each other; with a sill too high
 to climb as well, it's a window, which the player can't reach to try.
 A step is found by walking the map from the first player start: up 24 at
 most, down any height, through openings 56 high, and by teleporters to
-their destinations. A sector reached across no opening but one too high
-to climb, which the player fits, is said once, at the first such wall.
+the first destination with their tag, as play takes them. A sector
+reached across no opening but one too high to climb, which the player
+fits, is said once, at the first such wall.
 Jumps aren't counted, so a ledge meant to be jumped onto is warned of.
-Openings that are impassable are left out, as are those onto a sector a
-special moves (tagged by a door, lift, floor or crusher special) or with
-such a special and no tag: they're low or high until they move, and
-count as a way through. Making an opening impassable says it's meant to
-stop the player, as a window does.
+Openings that are impassable are left out, as are those with a door,
+lift, floor or crusher special and no tag, and those of a sector such a
+special moves: they're low or high until they move, and count as a way
+through. With a tag, a special moves the sectors tagged so. With none, a
+door moves the closed sector beside it, which it opens from the other
+side, and a lift, floor or crusher the sector across from where the walk
+can set it off, if play would move that sector from the heights the map
+gives it: a lift down to a floor beside it more than half a unit lower,
+a lowered floor to any lower one, a raised floor to a higher one, and a
+crusher's ceiling down to 8 above its floor. One that goes off once is
+used up the first time it moves something. So the room a special is set
+off from is still checked unless play can move it too: a lift used from
+on top finds nothing lower beside the room below to take it to. Making
+an opening impassable says it's meant to stop the player, as a window
+does.
 
 ### Undo, saving and testing
 

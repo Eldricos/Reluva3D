@@ -82,7 +82,10 @@ The new frames' pictures are the project's, in `sprites/` by their names
 ([content.md](../systems/content.md#sprites)); until there's one, a frame
 is drawn as the engine's missing-picture sign. The editor lists the new
 things with Strata's, maps place them by type, and the editor's checks
-and `reluva-tool strata check` know them.
+and `reluva-tool strata check` know them. One made from a place does
+nothing: play starts the player at the first `player1` and teleports to
+the first `teleport_dest` with the teleporter's tag, by those types, and
+the checks warn of one on a map.
 
 ```ini
 [guard]
