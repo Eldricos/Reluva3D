@@ -16,10 +16,11 @@ Glide21Dll::Glide21Dll(Cpu &cpu, x86::Arena &memory, Board board) : Glide2Dll(cp
 
 // grSstOpen(resolution, refresh, colour format, origin, smoothing, buffers).
 // It has no count of auxiliary buffers, so there's one wherever the memory
-// allows. Smoothing is the video output's filter, which isn't drawn.
+// allows. Smoothing asks for the video output's filter (Board::videoFilter).
 bool Glide21Dll::open(const Cpu &c) {
     for (const int aux : {1, 0})
         if (glide().sstWinOpen(0, int(c.arg(0)), int(c.arg(1)), int(c.arg(2)), int(c.arg(3)), int(c.arg(5)), aux)) {
+            glide().pipeline().setVideoSmoothing(c.arg(4) == kSmoothingEnable);
             _readBuffer = _writeBuffer = kBufferBack;
             _writeMode = kLfb565;
             _origin = 0;

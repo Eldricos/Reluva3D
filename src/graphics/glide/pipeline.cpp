@@ -5,6 +5,7 @@
 
 #include "common/maths.h"
 #include "graphics/glide/raster_setup.h"
+#include "graphics/glide/video_filter.h"
 
 #include <algorithm>
 #include <cmath>
@@ -105,6 +106,11 @@ Board bansheeBoard() {
     return b;
 }
 
+bool hasVideoFilter(const Board &board) {
+    return board.generation == Generation::kVoodoo2 || board.generation == Generation::kBanshee ||
+           board.generation == Generation::kVoodoo3;
+}
+
 bool boardByName(const std::string &spec, Board &out, bool *desktopClamped) {
     // The name, then options that change the sizes ("voodoo1,tmu=4": the
     // 6 MB card) or the desktop.
@@ -143,6 +149,16 @@ bool boardByName(const std::string &spec, Board &out, bool *desktopClamped) {
         else if (key == "tmurev" && value >= 0) {
             out.tmuRevision = value;
             out.palette = value >= 1 && out.generation != Generation::kVoodooRush;
+        } else if (key == "filter") {
+            const std::string v = option.substr(eq + 1);
+            if (v == "off")
+                out.videoFilter = VideoFilter::kOff;
+            else if (v == "on")
+                out.videoFilter = VideoFilter::kOn;
+            else if (v == "game")
+                out.videoFilter = VideoFilter::kGame;
+            else
+                return false;
         } else if (key == "desktop") {
             // WxHxBITS, or 0 for none: set after the loop, so against the
             // memory "fb=" gives in whatever order they come.
@@ -273,6 +289,7 @@ bool Pipeline::open(int width, int height, int colorBuffers, int auxBuffers, boo
     _colorBuffers = colorBuffers;
     _windowed = windowed;
     _hasAuxAsked = auxBuffers > 0;
+    _videoSmoothing = false;
     // The auxiliary buffer is always kept: a board with room for it has it
     // (the application only chooses whether Glide checks for it).
     _hasAux = true;
@@ -654,6 +671,11 @@ void Pipeline::loadGammaTable(int n, const uint32_t *r, const uint32_t *g, const
     _gammaLoaded = true;
 }
 
+bool Pipeline::filtersVideo() const {
+    return hasVideoFilter(_board) &&
+           (_board.videoFilter == VideoFilter::kOn || (_board.videoFilter == VideoFilter::kGame && _videoSmoothing));
+}
+
 void Pipeline::present(Surface &out) {
     if (_open)
         _renderer->syncBuffer(*this, kBufferFront);
@@ -680,6 +702,10 @@ void Pipeline::present(Surface &out) {
     const uint16_t *src = _color[size_t(_front)].data();
     if (outputFilter) {
         outputFilter(src, _width, _height, gamma, out);
+        return;
+    }
+    if (filtersVideo()) {
+        videoFilter(src, _width, _height, _state.dither, kVideoFilterDelta, gamma, out);
         return;
     }
     for (int y = 0; y < _height; ++y) {

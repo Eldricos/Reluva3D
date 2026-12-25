@@ -13,6 +13,8 @@
 #include "emulation/x86/glide/glide3_x86.h"
 #include "graphics/glide/glide_utils.h"
 #include "graphics/glide/pipeline.h"
+#include "graphics/glide/pixel.h"
+#include "graphics/glide/video_filter.h"
 #include "tests/support/test.h"
 
 #include <filesystem>
@@ -587,6 +589,78 @@ void testClipCoordinates() {
 
 } // namespace
 
+// The video filter: a flat colour's dither smoothed back to it, an edge
+// kept, the last row and column as they are; on a board that has one,
+// when the player or the game turns it on.
+void testVideoFilter() {
+    Pipeline::GammaTables same{};
+    for (auto &channel : same)
+        for (int i = 0; i < 256; ++i)
+            channel[size_t(i)] = uint8_t(i);
+    const int w = 16;
+    const int h = 8;
+    std::vector<uint16_t> frame(size_t(w * h));
+    reluva::Surface out;
+    const int colour[3] = {100, 150, 37};
+    for (const int mode : {int(kDither2x2), int(kDither4x4)}) {
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x)
+                frame[size_t(y * w + x)] = to565(colour[0], colour[1], colour[2], x, y, mode);
+        int worstRaw = 0;
+        int worst = 0;
+        videoFilter(frame.data(), w, h, mode, kVideoFilterDelta, same, out);
+        for (int y = 0; y + 1 < h; ++y)
+            for (int x = 0; x + 1 < w; ++x) {
+                const Rgba raw = from565(frame[size_t(y * w + x)]);
+                const int rawChannels[3] = {raw.r, raw.g, raw.b};
+                for (int ch = 0; ch < 3; ++ch) {
+                    worstRaw = std::max(worstRaw, std::abs(rawChannels[ch] - colour[ch]));
+                    worst = std::max(worst, std::abs(out.row(y)[x * 4 + ch] - colour[ch]));
+                }
+            }
+        // Dithered, a 5-bit channel is a step (8 levels) off; filtered, a
+        // 2x2 window holds the whole 2x2 matrix, and a quarter of the 4x4.
+        CHECK(worstRaw >= 4 && worst <= (mode == kDither2x2 ? 1 : 2));
+    }
+    // An edge, black to white, undithered: neither side is blurred into the other.
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x)
+            frame[size_t(y * w + x)] = x < w / 2 ? 0 : 0xffff;
+    videoFilter(frame.data(), w, h, kDitherDisable, kVideoFilterDelta, same, out);
+    CHECK(out.row(2)[(w / 2 - 1) * 4] == 0 && out.row(2)[(w / 2) * 4] == 255);
+    // The last column and row are the pixel's own, through the gamma table.
+    frame[size_t((h - 1) * w + w - 1)] = 0;
+    Pipeline::GammaTables dark = same;
+    dark[0][0] = 7;
+    videoFilter(frame.data(), w, h, kDitherDisable, kVideoFilterDelta, dark, out);
+    CHECK(out.row(h - 1)[(w - 1) * 4] == 7 && out.row(h - 1)[(w - 2) * 4] == 255);
+
+    Board b;
+    CHECK(boardByName("voodoo3,filter=on", b) && b.videoFilter == VideoFilter::kOn);
+    CHECK(boardByName("voodoo2,filter=game", b) && b.videoFilter == VideoFilter::kGame);
+    CHECK(boardByName("voodoo2", b) && b.videoFilter == VideoFilter::kOff);
+    CHECK(!boardByName("voodoo3,filter=yes", b));
+    CHECK(!hasVideoFilter(voodoo1Board()) && !hasVideoFilter(voodooRushBoard()) && hasVideoFilter(voodoo2Board()) &&
+          hasVideoFilter(bansheeBoard()) && hasVideoFilter(voodoo3Board()));
+    // Glide 3 smooths unless the game turns it off; the board follows that only when told to.
+    Board asked = voodoo3Board();
+    asked.videoFilter = VideoFilter::kGame;
+    Glide3 v3(asked);
+    CHECK(v3.sstWinOpen(0, 7, 0, kColorArgb, 0, 2, 1));
+    CHECK(v3.core().pipeline().videoSmoothing() && v3.core().pipeline().filtersVideo());
+    v3.disable(g3::kVideoSmoothing);
+    CHECK(!v3.core().pipeline().filtersVideo());
+    v3.enable(g3::kVideoSmoothing);
+    CHECK(v3.core().pipeline().filtersVideo());
+    Glide3 plain;
+    CHECK(plain.sstWinOpen(0, 7, 0, kColorArgb, 0, 2, 1) && !plain.core().pipeline().filtersVideo());
+    // A Voodoo Graphics has no filter to turn on.
+    Board first = voodoo1Board();
+    first.videoFilter = VideoFilter::kOn;
+    Glide2 v1(first);
+    CHECK(v1.sstWinOpen(0, 7, 0, kColorArgb, 0, 2, 1) && !v1.pipeline().filtersVideo());
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -599,4 +673,5 @@ static const reluva::test::Suite
                {"utilities", [](const std::filesystem::path &) { testUtilities(); }},
                {"boards", [](const std::filesystem::path &) { testBoards(); }},
                {"clip coordinates", [](const std::filesystem::path &) { testClipCoordinates(); }},
+               {"video filter", [](const std::filesystem::path &) { testVideoFilter(); }},
            });

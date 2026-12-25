@@ -180,6 +180,13 @@ inline bool compare(int func, int a, int b) {
 }
 
 /**
+ * The ordered (Bayer) dither matrices' entries k, of 16 and of 4: the 4x4's
+ * by (y & 3) * 4 + (x & 3), the 2x2's by (y & 1) * 2 + (x & 1).
+ */
+inline constexpr int kBayer4x4[16] = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5};
+inline constexpr int kBayer2x2[4] = {0, 2, 3, 1};
+
+/**
  * to565's dithered results, tabulated once (kDitherTables): the 5- and
  * 6-bit value of each 8-bit level at each position of the 4x4 and 2x2
  * matrices.

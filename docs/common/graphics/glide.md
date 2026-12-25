@@ -69,8 +69,9 @@ edges included, are carried out too.
 - **Register level**: the state maps to `fbzMode`, `fbzColorPath`,
   `alphaMode`, `fogMode`, `textureMode` and `tLOD` bit for bit; a register
   front end could feed the same `State`.
-- **Video output**: `Pipeline::outputFilter` for the Voodoo2/3 video
-  filter and the hardware gamma table.
+- **Video output**: `Pipeline::outputFilter` for another way of showing
+  the frame (the hardware gamma table, the 4x1 tap filter), in place of
+  the video filter (Video filter, below).
 
 ### Open questions
 
@@ -223,8 +224,9 @@ same in both APIs and are used as they are.
   `grGammaCorrectionValue` sets all three, Glide 3's `guGammaCorrectionRGB`
   each), or the table Glide 3's `grLoadGammaTable` loaded: the board's
   entries (32 or 256), read by interpolating between them as the Voodoo2's
-  `clutData` describes ("the 3 LSBs ... used to linearly interpolate"). `outputFilter` can replace that step: the
-  place for the Voodoo2/3 video filter later.
+  `clutData` describes ("the 3 LSBs ... used to linearly interpolate"),
+  and through the video filter where the board has one and it's on (Video
+  filter, below). `outputFilter` can replace that step.
 
 ### The software rasterizer
 
@@ -478,7 +480,7 @@ front end, and the functions 3dfx's release notes list as removed in Glide
 
 | Function | What it does |
 |---|---|
-| `grSstOpen(resolution, refresh, colour format, origin, smoothing, buffers)` | `grSstWinOpen` with no window. An auxiliary buffer is counted if the memory has room for it *(inferred)*, as there's no argument for one. Smoothing, the video output's filter, isn't drawn |
+| `grSstOpen(resolution, refresh, colour format, origin, smoothing, buffers)` | `grSstWinOpen` with no window. An auxiliary buffer is counted if the memory has room for it *(inferred)*, as there's no argument for one. Smoothing (`GR_SMOOTHING_ENABLE`, 1) asks for the video output's filter, which the board's heeds with `filter=game` (Video filter, below) |
 | `grSstPassthruMode(mode)` | Which card's picture the monitor has: 0 the VGA's, 1 the Voodoo's *(inferred)*, from the constants' order. With the VGA's, swaps aren't shown |
 | `grLfbBegin()`, `grLfbEnd()` | Before and after the program reads and writes through the pointers |
 | `grLfbGetReadPtr(buffer)` | A pointer to read 5:6:5 pixels at (the auxiliary buffer's 16 bits) |
@@ -549,8 +551,10 @@ what changed, from the Glide 3.0 Reference Manual:
   the template's fields (`GR_QUERY_ANY` for any).
 - **Modes.** `grEnable`/`grDisable`: `GR_ALLOW_MIPMAP_DITHER` (until it,
   `GR_MIPMAP_NEAREST_DITHER` is plain nearest, as `grTexMipMapMode`'s page
-  says), `GR_AA_ORDERED` (Anti-aliasing, below), the rest kept and logged
-  once where they'd change the picture (`GR_VIDEO_SMOOTHING`).
+  says), `GR_AA_ORDERED` (Anti-aliasing, below), `GR_VIDEO_SMOOTHING` (on
+  from `grSstWinOpen` on, as the Programming Guide's table 12.4 gives its
+  default; the board's filter heeds it with `filter=game`, Video filter,
+  below), the rest kept.
 - **Clip coordinates clipped** against the view volume before the
   division by w (Clip coordinates, below).
 - **Contexts.** `grSstWinOpen` returns a context (nonzero),
@@ -812,7 +816,8 @@ bytes, as the names say.
 
 `Board` and its makers (`voodoo1Board()`, `voodooRushBoard()`,
 `voodoo2Board()`, `bansheeBoard()`, `voodoo3Board()`; `boardByName("voodoo1,
-tmu=4")` with `tmu=`, `fb=` (MB), `tmus=`, `tmurev=`):
+tmu=4")` with `tmu=`, `fb=` (MB), `tmus=`, `tmurev=`, `desktop=`, and
+`filter=` for the video filter below):
 
 | | Voodoo Graphics | Voodoo Rush | Voodoo2 | Banshee | Voodoo3 |
 |---|---|---|---|---|---|
@@ -979,6 +984,62 @@ From the documents:
   `Glide2` reads a coordinate in [2^19, 2^20) so (Reluva's reading of how
   that board's Glide took them); others as they are.
 
+### Video filter
+
+A 16-bit frame is drawn dithered: each pixel is a step of its 5- or 6-bit
+channel too high or too low, in the matrix's pattern, so that a flat area
+averages to the colour asked for. The later boards' video output takes
+that pattern back out as it scans the frame to the monitor, which gives
+their picture its smoother look.
+
+- **The boards that have it** (`hasVideoFilter`): the Voodoo2 (`fbiInit1`
+  bit 25, "Enable video edge detection filtering", with `maxRgbDelta`;
+  `fbiInit2` bit 0 disables "video dither subtraction"), the Banshee and
+  the Voodoo3 (`vidProcCfg` bits 17:16, the overlay's filter mode: point
+  sampling, "2x2 dither subtract followed by 2x2 box filter (for 3d only)",
+  "4x4 dither subtract followed by 4x1 tap filter (for 3d only)", or
+  bilinear scaling; `vidMaxRgbDelta`). The Voodoo Graphics and Voodoo Rush
+  specifications have no filter.
+- **When** (`Board::videoFilter`, `boardByName`'s `filter=`): `off`, the
+  default, as Reluva has always shown the frame; `on`, every frame; `game`,
+  when the game asks: Glide 3's `GR_VIDEO_SMOOTHING` (on unless the game
+  turns it off: the Programming Guide's table 12.4 gives its default as
+  "enabled", and the Reference Manual says it "reduces dithering artifacts
+  but may result in a slightly blurrier image"), or Glide 2.1's
+  `grSstOpen` smoothing. Glide 2's `grSstWinOpen` has no argument for it,
+  and `game` leaves it off there *(guessed)*. A board without a filter
+  ignores the setting.
+- **The kernel** (`videoFilter`, `video_filter.cpp`), the Banshee's and
+  Voodoo3's mode 1 as its name gives it:
+  - *Dither subtract*: each channel has the dither it was drawn with taken
+    back out. The frame was dithered by adding (2k + 1) / (2n) of a step
+    before truncating (`to565`), which keeps half a step on average; so
+    (2k + 1 - n) / (2n) of a step comes off, by the matrix entry k of the
+    pixel's place in the n-entry matrix of the pipeline's current
+    `grDitherMode` *(inferred)*. With dithering off nothing comes off.
+  - *2x2 box*: the pixel averaged with its right, lower and lower-right
+    neighbours *(inferred)*: the specifications name the box, not which
+    four pixels it covers.
+  - *Thresholds*: a neighbour's channel more than the delta from the
+    pixel's is replaced by the pixel's, as `vidMaxRgbDelta` says: "Each of
+    the three neighbor pixels is compared with the center pixel, and if any
+    of the RGB or YCbCr components exceed that of the center pixel by
+    +delta or -delta, that color component will be replaced by that of the
+    center pixel in the filter." So an edge stays sharp. The delta is 16
+    of 255 (`kVideoFilterDelta`), two steps of a 5-bit channel *(guessed)*:
+    the register's range is 1 to 63 and what Glide programs isn't given.
+  - *Edges*: the last column and row are the pixel's own, as the filter
+    "performs point sampling on the edges of the source surface".
+  - Then the gamma table.
+- **Not modelled**: mode 2's 4x1 tap filter, whose weights aren't given;
+  the Voodoo2's kernel, as its `maxRgbDelta` is described only as "FIXME",
+  so it has the same one *(guessed)*; the filter's resampling when the
+  overlay is scaled (Reluva's own scaling does that).
+
+Over flat colours dithered 2x2 the filter comes within 1 of 255 of the
+colour asked for, and dithered 4x4 within 2, against 7 and 8 unfiltered
+(`common.unit.glide_more`).
+
 ### Clip coordinates
 
 Glide 3's `GR_CLIP_COORDS` vertices are divided by w and put through the
@@ -1021,7 +1082,10 @@ other wrapper or emulator.
 - **Glide 3's behaviour**: the *Glide 3.0 Reference Manual* and *Glide 3.0
   Programming Guide* (3dfx, June 1998, bitsavers `components/3dfx/`), and
   the *Voodoo3* specification (revision 1.0, November 1999) for the
-  board's fog table (64 entries, its `fogTable` register).
+  board's fog table (64 entries, its `fogTable` register) and its video
+  filter (`vidProcCfg`, `vidMaxRgbDelta`; the Banshee's specification
+  gives the same, and the Voodoo2's `fbiInit1`, `fbiInit2` and
+  `maxRgbDelta`). Read in December 2026 for the video filter.
 - **The other boards**: the *SST-1 Graphics Engine* specification
   (Voodoo Graphics, revision 1.61, December 1999), the *SST-96*
   specification (Voodoo Rush, revision 2.2, November 1999) and the
@@ -1045,6 +1109,8 @@ other wrapper or emulator.
   (`contrib/3dfx/sdk3x.tgz`, headers only: `GrTexInfo` with log2 LODs,
   `GrResolution`, `GrLfbInfo_t`, the `GR_PARAM_*`, `grGet` and
   `grGetString` numbers, the renumbered fog modes and texture bases).
+  `GR_SMOOTHING_DISABLE` 0 and `GR_SMOOTHING_ENABLE` 1 are the Glide 2
+  headers'.
   `glide_defs.h` restates the values in Reluva's own names (Glide 3's in
   namespace `g3`). No header is copied into the repository.
 - **What NFS III needs**: both `voodoo2a.dll` versions read with `pefile`
@@ -1100,7 +1166,11 @@ interpreter with a host file reader; the boards (sizes and resolutions,
 `GR_RESOLUTION_NONE` on the Rush, no palette, the Voodoo3's unified
 memory and its grGet answers, `grLoadGammaTable`, `boardByName`); clip
 coordinates clipped (behind the eye, beyond the far plane, half through
-it, a line through w = 0, a point outside).
+it, a line through w = 0, a point outside); the video filter (a flat
+colour's 2x2 and 4x4 dither smoothed back to it, an edge kept, the last
+row and column point sampled through the gamma table, `filter=`, which
+boards have one, Glide 3's `GR_VIDEO_SMOOTHING` on by default and turned
+off and on, none on a Voodoo Graphics).
 
 `tests/common/glide_boards.cpp` (`common.unit.glide_boards`): the Rush's
 desktop memory against the SST-96 specification's table totals, the

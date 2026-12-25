@@ -189,12 +189,10 @@ Rgba blendPixel(const Rgba &src, const Rgba &dst, const Rgba &prefog, int rgbSrc
 // position: (v * (2^bits - 1) * 2n + (2k + 1) * 255) / (255 * 2n),
 // tabulated once.
 DitherTables::DitherTables() {
-    static constexpr int kBayer4[16] = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5};
-    static constexpr int kBayer2[4] = {0, 2, 3, 1};
     for (int m = 0; m < 2; ++m) {
         const int n = m == 0 ? 16 : 4;
         for (int pos = 0; pos < 16; ++pos) {
-            const int k = m == 0 ? kBayer4[pos] : kBayer2[((pos >> 2) & 1) * 2 + (pos & 1)];
+            const int k = m == 0 ? kBayer4x4[pos] : kBayer2x2[((pos >> 2) & 1) * 2 + (pos & 1)];
             const int t = (2 * k + 1) * 255;
             const int scale = 255 * 2 * n;
             for (int v = 0; v < 256; ++v) {

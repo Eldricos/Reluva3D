@@ -38,6 +38,7 @@ add_library(reluva_graphics STATIC
     glide/gpu_renderer.cpp
     glide/pipeline.cpp
     glide/pixel.cpp
+    glide/video_filter.cpp
     glide/raster_setup.cpp
     glide/software_renderer.cpp
     glide/textures.cpp)

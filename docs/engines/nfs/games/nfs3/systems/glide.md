@@ -127,7 +127,11 @@ The DLLs run unchanged: `GameHost` loads them on the stand-in
 host` runs them with `-glide`, `-glidedll` and `-glideboard`, on the GPU
 with `-glidegpu`, and compares them with `-glidecompare` and
 `-glidegpucompare`; the Play page with `renderer=glide`, `glidedll=` and
-`glideboard=`.
+`glideboard=`. On a Voodoo2 or Voodoo3 board, `,filter=on` (as in
+`glideboard=voodoo2,filter=on`) shows the frame through the board's video
+filter, which smooths the dither away (glide.md, Video filter); with
+`,filter=game` it filters when the game's Glide asks for smoothing (Glide
+3's is on unless the game turns it off).
 
 ## Sources and checks
 

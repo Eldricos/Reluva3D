@@ -81,6 +81,9 @@ enum DepthMode : int {
 /** grDitherMode. */
 enum DitherMode : int { kDitherDisable = 0x0, kDither2x2 = 0x1, kDither4x4 = 0x2 };
 
+/** grSstOpen's smoothing. */
+enum SmoothingMode : int { kSmoothingDisable = 0x0, kSmoothingEnable = 0x1 };
+
 /** grFogMode: one of the first four, optionally with kFogMult2 or kFogAdd2. */
 enum FogMode : int {
     kFogDisable = 0x0,

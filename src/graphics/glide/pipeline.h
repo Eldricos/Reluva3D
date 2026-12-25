@@ -31,6 +31,16 @@ constexpr int kMaxTmus = 3;
 /** Which Voodoo (docs/common/graphics/glide.md, Boards). */
 enum class Generation { kVoodoo1, kVoodooRush, kVoodoo2, kBanshee, kVoodoo3 };
 
+/**
+ * Whether the picture goes through the video output's filter, which smooths
+ * the dither away (Board::videoFilter).
+ */
+enum class VideoFilter {
+    kOff,
+    kOn,
+    kGame ///< as the game asks: Glide 3's GR_VIDEO_SMOOTHING, Glide 2.1's grSstOpen smoothing
+};
+
 /** Glide 3's extensions a board's hardware has (Board::extensions' bits). */
 enum Extension : uint32_t { kExtChromaRange = 1, kExtTexMirror = 2, kExtPalette6666 = 4 };
 
@@ -52,6 +62,10 @@ struct Board {
     // SST-96 specification's texture formats leave both out).
     bool palette = true;
     bool sli = false;
+    // The video filter (video_filter.h): off unless the player says, as
+    // Reluva always showed the frame unfiltered. Only a board that has one
+    // (hasVideoFilter) heeds it.
+    VideoFilter videoFilter = VideoFilter::kOff;
     int maxWidth = 1024;
     int maxHeight = 768;
     // GR_RESOLUTION_NONE (the application's window) allowed: the Voodoo
@@ -140,11 +154,18 @@ Board bansheeBoard();
 Board voodoo3Board();
 ///@}
 /**
+ * Whether the board's video output has a filter for the dither: the
+ * Voodoo2 (fbiInit1's "video edge detection filtering"), Banshee and
+ * Voodoo3 (vidProcCfg's filter modes), by their specifications.
+ */
+bool hasVideoFilter(const Board &board);
+/**
  * A board by name: "voodoo1" (or "voodoo", "sst1"), "rush" (or "sst96"),
  * "voodoo2", "banshee", "voodoo3", then optionally ",tmu=MB", ",fb=MB"
  * (each 1-16), ",tmus=N", ",tmurev=N", ",desktop=WxHxBITS" (the Rush's 2D
  * desktop as setDesktop takes it, applied after the other options;
- * "desktop=0" for none), as in "voodoo1,tmu=4".
+ * "desktop=0" for none), ",filter=off|on|game" (Board::videoFilter), as in
+ * "voodoo1,tmu=4".
  * @param desktopClamped If not null, set when setDesktop didn't take the
  *        desktop as given.
  * @return False for another name, an option it doesn't know, or a desktop
@@ -559,11 +580,16 @@ public:
 
     /**
      * The front buffer as the monitor would show it: widened to 8 bits a
-     * channel, through the gamma table. outputFilter, if set, takes over
-     * the conversion (a later Voodoo2/3 video filter belongs there).
+     * channel, through the gamma table, and through the video filter where
+     * filtersVideo(). outputFilter, if set, takes over the conversion.
      * Nothing while it's closed.
      */
     void present(Surface &out);
+    /** What the game asked of the video filter; open() turns it off. */
+    void setVideoSmoothing(bool on) { _videoSmoothing = on; }
+    bool videoSmoothing() const { return _videoSmoothing; }
+    /** Whether present() filters: the board has a filter, and it's on, or the game asked for it. */
+    bool filtersVideo() const;
     /** A table for each channel: red, green, blue. */
     using GammaTables = std::array<std::array<uint8_t, 256>, 3>;
     /**
@@ -594,6 +620,7 @@ private:
     bool _hasAux = false;
     bool _windowed = false;
     bool _hasAuxAsked = false;
+    bool _videoSmoothing = false;
     uint32_t _textureBase = 0;
     bool _gammaLoaded = false;
     std::array<std::vector<uint8_t>, 3> _gammaTable;

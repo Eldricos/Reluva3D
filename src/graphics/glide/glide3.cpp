@@ -39,8 +39,10 @@ int paramBytes(uint32_t param) {
 
 Glide3::Glide3(Board board) : _board(board), _core(board) {
     _core.logName = "glide3x";
-    // Glide 3's defaults: window coordinates, nothing in the layout.
+    // Glide 3's defaults: window coordinates, nothing in the layout, video
+    // smoothing on (Glide 3.0 Programming Guide, table 12.4).
     _layout.space = g3::kWindowCoords;
+    _enabled[g3::kVideoSmoothing] = true;
 }
 
 uint32_t Glide3::get(uint32_t pname, uint32_t bytes, int32_t *out) {
@@ -266,6 +268,7 @@ uint32_t Glide3::sstWinOpen(uint32_t hwnd, int resolution, int refresh, int colo
     _viewport[0] = _viewport[1] = 0;
     _viewport[2] = _core.pipeline().width();
     _viewport[3] = _core.pipeline().height();
+    _core.pipeline().setVideoSmoothing(_enabled[g3::kVideoSmoothing]);
     _lastMode = 0xffffffffu;
     _mipmapAsked.fill(kMipmapDisable);
     _context = _context + 1 ? _context + 1 : 1;
@@ -287,7 +290,7 @@ void Glide3::enable(uint32_t mode) {
         for (int i = 0; i < kMaxTmus; ++i)
             texMipMapMode(i, _mipmapAsked[size_t(i)], _lodBlend[size_t(i)]);
     else if (mode == g3::kVideoSmoothing)
-        notImplemented("grEnable(GR_VIDEO_SMOOTHING)", "the video filter isn't modelled");
+        _core.pipeline().setVideoSmoothing(true);
 }
 
 void Glide3::disable(uint32_t mode) {
@@ -296,6 +299,8 @@ void Glide3::disable(uint32_t mode) {
     if (mode == g3::kAllowMipmapDither)
         for (int i = 0; i < kMaxTmus; ++i)
             texMipMapMode(i, _mipmapAsked[size_t(i)], _lodBlend[size_t(i)]);
+    else if (mode == g3::kVideoSmoothing)
+        _core.pipeline().setVideoSmoothing(false);
 }
 
 void Glide3::coordinateSpace(uint32_t mode) {
