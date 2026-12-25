@@ -410,7 +410,8 @@ private:
     std::vector<GameOption> _options;
     /** The selected game's own options, read again when Game Settings shows another game. */
     void loadOptions();
-    void drawOptionList();
+    // The game's own options (MetaEngine::options): the advanced ones, or the rest.
+    void drawOptionList(bool advanced);
     void drawGameSettingsWindow();
     void drawControllerProfiles();
     void drawAssignedInputMonitor();
@@ -528,6 +529,17 @@ private:
     // ("default", "every game's", "engine's").
     std::string inheritedValue(const std::string &section, const std::string &engineId, const GameOption &option,
                                std::string &from) const;
+    // drawSetting for each of `rows`, the advanced ones under their heading
+    // after the rest; `gameOptions`, the game's own, are drawn first in each part.
+    void drawSettings(const std::string &section, const std::string &engineId, const std::vector<GameOption> &rows,
+                      bool gameOptions = false);
+    // drawSetting's row for `option` (with choices), `off` the reason it's drawn off, if it is.
+    bool drawSettingControl(const std::string &section, const std::string &engineId, const GameOption &option,
+                            const std::string &off, const char *button);
+    // The reason `option` is drawn off at `section`, by its requirement; empty if it isn't.
+    std::string offReason(const std::string &section, const std::string &engineId, const GameOption &option) const;
+    // A slider being dragged, by its section and key: saved once it's let go.
+    std::map<std::string, int> _sliderHeld;
 };
 
 /** A configured game as the engines take it, its settings merged (Config::settingsFor); no save folder yet. */

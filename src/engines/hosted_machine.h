@@ -19,6 +19,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 namespace reluva {
@@ -102,8 +103,19 @@ inline std::vector<GameOption> hostedMachineOptions(TimeStampCount count) {
                   ", and puts no processor in Windows' registry. How the game plays with any other hasn't been "
                   "tried.";
     cpu.choices = {{std::string(x86::kLegacyCpu), "Reluva's Usual"}};
-    for (const x86::CpuProfile &profile : x86::cpuProfiles())
+    for (const x86::CpuProfile &profile : x86::cpuProfiles()) {
         cpu.choices.emplace_back(profile.id, std::string(profile.name) + " (" + std::to_string(profile.mhz) + " MHz)");
+        std::string features;
+        for (const auto &[bit, name] : {std::pair{x86::kCpuidFpu, "FPU"}, std::pair{x86::kCpuidTsc, "TSC"},
+                                        std::pair{x86::kCpuidCx8, "CMPXCHG8B"}, std::pair{x86::kCpuidCmov, "CMOV"},
+                                        std::pair{x86::kCpuidMmx, "MMX"}})
+            if (profile.features() & bit)
+                features += std::string(features.empty() ? "" : ", ") + name;
+        cpu.choiceTooltips[std::string(profile.id)] =
+            profile.vendor() + ", family " + std::to_string(profile.family()) + ", model " +
+            std::to_string(profile.model()) + ", stepping " + std::to_string(profile.stepping()) + ", at " +
+            std::to_string(profile.mhz) + " MHz unless Processor Clock gives another. CPUID reports " + features + ".";
+    }
     GameOption mhz;
     mhz.key = settings::kCpuMhz;
     mhz.label = "Processor Clock (MHz)";
@@ -120,6 +132,13 @@ inline std::vector<GameOption> hostedMachineOptions(TimeStampCount count) {
                       "; 0, or empty where the level above sets none, its own. With Reluva's Usual it changes "
                       "nothing. This game's time stamp counter (RDTSC) counts the instructions run, whatever the "
                       "clock. How the game plays at another hasn't been tried.";
+    if (!byClock)
+        mhz.requirement = GameOption::Requirement{
+            settings::kCpu,
+            std::string(x86::kLegacyCpu),
+            {std::string(x86::kLegacyCpu)},
+            "with Reluva's Usual processor, the clock reaches nothing: this game's time stamp counter counts "
+            "instructions, and Windows names no processor to give it to. Choose a Processor first."};
     GameOption windows;
     windows.key = settings::kWindowsVersion;
     windows.label = "Windows Version";
@@ -133,6 +152,8 @@ inline std::vector<GameOption> hostedMachineOptions(TimeStampCount count) {
     windows.choices = {{std::string(x86::kLegacyWindows), "Reluva's Usual"}};
     for (const x86::WindowsVersion &version : x86::windowsVersions())
         windows.choices.emplace_back(version.id, version.name);
+    // Only for finding out how a game takes another machine: what it's played on is Reluva's usual.
+    cpu.advanced = mhz.advanced = windows.advanced = true;
     return {cpu, mhz, windows};
 }
 

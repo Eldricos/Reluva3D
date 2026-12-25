@@ -34,8 +34,8 @@ the prison) at full whatever the sliders.
 original's `Prefs.ini` the first time. Keeping them in Reluva's own
 `preferences.ini` is listed in [KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md).
 
-Over all of these, Reluva's launcher has its own **Master Volume** (0% to
-200%, a setting every engine has): it scales everything the game plays,
+Over all of these, Reluva's launcher has its own **Master Volume** (a
+slider from 0% to 200%, a setting every engine has): it scales everything the game plays,
 the music and the videos included. The original has nothing like it; at
 100% (its default) the game sounds as the original does.
 

@@ -84,7 +84,7 @@ were low, and the figures here are the corrected ones.
 ### Quick wins
 
 Small, independent and visible. Each is one pull request, and none needs
-another. E1, E6, E7, E9, A1, A2, F1, C1, C2, C3, B2 and B3 are done, and E2
+another. E1, E6, E7, E9, A1, A2, F1, C1, C2, C3, B2, B3 and G1 are done, and E2
 to the AMD-K6; what is left of each is under its section.
 
 | Item | What it gives | Effort |
@@ -551,7 +551,7 @@ meanings.
 
 | Item | What | Effort |
 |---|---|---|
-| G1 | `GameOption` gets a slider range, an Advanced flag, a requirement (drawn off, with its reason) and tooltips per choice | S |
+| G1 | `GameOption` gets a slider range, an Advanced flag, a requirement (drawn off, with its reason) and tooltips per choice. Done ([launcher-integration.md](launcher-integration.md#options)): *Master Volume* is a slider; the machine's rows are under *Advanced*, each processor with its tooltip, and Jedi Knight's clock is drawn off without a processor profile. A game's own rows (`options`) have no sliders | S |
 | G2 | One audio start for every engine (31 places start the mixer by hand now), with music, effects and speech volumes and surround for every game. Harbinger's rows of those names become the shared ones; Generations' keys of the same names (where its menu starts) are renamed first | M |
 | G3 | A sweep of the docs that no longer match the code: `docs/common/x86/cpu.md`'s CMOV and FCOMI, the Windows 95 plan's Direct3D 8, and engines' pages that called finished work unfinished. Done | S |
 | G4 | Frame pacing at VGA's 70.086 Hz and other rational rates, and "as the display"; adaptive vsync only where SDL accepts it, which its GPU renderer doesn't | S |

@@ -39,6 +39,18 @@ struct SettingEntry {
  */
 std::vector<SettingEntry> settingEntries(const GameOption &o, const std::string &inherited,
                                          const std::string &inheritedText);
+/**
+ * A slider's value from what's stored: its default unless that's a whole
+ * number, else the nearest of its steps between its ends.
+ */
+int sliderValue(const GameOption::Slider &slider, const std::string &stored);
+/** A slider's value as it's shown: the number and its unit. */
+std::string sliderText(const GameOption::Slider &slider, int value);
+/**
+ * Whether a row is drawn off by its requirement.
+ * @param value the other setting as the row's level has it; null where no level sets it.
+ */
+bool requirementOff(const GameOption::Requirement &requirement, const std::string *value);
 /** Which controller settings a level of the settings offers. */
 struct ControllerScope {
     int players = 1;      ///< 1 or 2

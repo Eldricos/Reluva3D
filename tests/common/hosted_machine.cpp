@@ -131,6 +131,36 @@ void testCounts() {
     }
 }
 
+// Under Advanced, each processor with what CPUID reports of it, and the
+// clock drawn off with Reluva's usual processor only where it would reach
+// nothing.
+void testLauncherFields() {
+    for (const TimeStampCount count : {TimeStampCount::kByClock, TimeStampCount::kByInstructions}) {
+        const std::vector<GameOption> rows = hostedMachineOptions(count);
+        CHECK(rows.size() == 3);
+        if (rows.size() != 3)
+            return;
+        for (const GameOption &row : rows)
+            CHECK(row.advanced && !row.slider);
+        CHECK(rows[0].choiceTooltips.size() == x86::cpuProfiles().size() && !rows[0].choiceTooltips.count("legacy"));
+        CHECK(rows[2].choiceTooltips.empty() && !rows[0].requirement && !rows[2].requirement);
+        const bool byClock = count == TimeStampCount::kByClock;
+        CHECK(rows[1].requirement.has_value() == !byClock);
+        if (rows[1].requirement) {
+            const GameOption::Requirement &r = *rows[1].requirement;
+            CHECK(r.key == settings::kCpu && r.whenUnset == "legacy");
+            CHECK(r.offWhen == std::vector<std::string>{"legacy"} && !r.reason.empty());
+        }
+    }
+    const std::map<std::string, std::string> tips = hostedMachineOptions(TimeStampCount::kByClock)[0].choiceTooltips;
+    CHECK(tips.at("pentium-mmx") == "GenuineIntel, family 5, model 4, stepping 3, at 200 MHz unless Processor Clock "
+                                    "gives another. CPUID reports FPU, TSC, CMPXCHG8B, MMX.");
+    CHECK(tips.at("pentium") == "GenuineIntel, family 5, model 2, stepping 12, at 133 MHz unless Processor Clock "
+                                "gives another. CPUID reports FPU, TSC, CMPXCHG8B.");
+    CHECK(tips.at("k6").rfind("AuthenticAMD, family 5, model 6,", 0) == 0);
+    CHECK(tips.at("pentium-ii").find("CMOV, MMX") != std::string::npos);
+}
+
 // A tool's -cpu, -mhz and -windows, from the argument before the value.
 void testArguments() {
     auto take = [](std::vector<std::string> words, HostedMachine &machine, std::string &error, int &at) {
@@ -170,4 +200,5 @@ static const test::Suite
             {"a clock over the engine's", [](const std::filesystem::path &) { testClockOverEngine(); }},
             {"the rows", [](const std::filesystem::path &) { testRows(); }},
             {"either count", [](const std::filesystem::path &) { testCounts(); }},
-            {"a tool's arguments", [](const std::filesystem::path &) { testArguments(); }}});
+            {"a tool's arguments", [](const std::filesystem::path &) { testArguments(); }},
+            {"the launcher's fields", [](const std::filesystem::path &) { testLauncherFields(); }}});

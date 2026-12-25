@@ -11,6 +11,7 @@
 #include <filesystem>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -39,9 +40,25 @@ struct GameTarget {
 
 /**
  * A choice the launcher offers for a game, stored with it as `key` = "1"
- * or "0"; or one of a list, or a line of text.
+ * or "0"; or one of a list, a line of text, or a number on a slider.
  */
 struct GameOption {
+    /** A whole number between two, kept as its decimal digits. */
+    struct Slider {
+        int lowest = 0;
+        int highest = 100;
+        int step = 1; ///< values lie this far apart, from `lowest`
+        int defaultValue = 0;
+        std::string unit; ///< shown after the number ("%")
+    };
+    /** Another setting this one does nothing without. */
+    struct Requirement {
+        std::string key;
+        std::string whenUnset;            ///< its value where no level sets it
+        std::vector<std::string> offWhen; ///< values of it under which this row is drawn off
+        std::string reason;               ///< shown with the row while it's off
+    };
+
     std::string key;
     std::string label;
     std::string tooltip;
@@ -55,6 +72,16 @@ struct GameOption {
     // With `text`: it's a file, which the launcher can browse for, with these
     // endings ("sf2;dls").
     std::string fileTypes;
+    // A slider instead (an engine's own settings, engineOptions, and the
+    // shared ones): `choices`, `text` and `defaultOn` aren't used.
+    std::optional<Slider> slider;
+    // Kept under its page's Advanced heading, closed until opened, with
+    // the other advanced rows after the rest.
+    bool advanced = false;
+    std::optional<Requirement> requirement;
+    // What a choice does, by its value, shown when it's pointed at in the
+    // list; a choice without one has the row's tooltip alone.
+    std::map<std::string, std::string> choiceTooltips;
 };
 
 /** Installed add-on status, determined from the actual game files.

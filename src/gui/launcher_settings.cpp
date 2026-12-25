@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdlib>
 #include <exception>
 #include <imgui.h>
 #include <utility>
@@ -105,12 +106,12 @@ const std::vector<GameOption> &launcher_parts::sharedSettings() {
                      "Include the measured frame presentation rate in windowed mode.",
                      false,
                      {{"0", "No"}, {"1", "Yes"}}});
-        GameOption volume{
-            settings::kMasterVolume, "Master Volume", "Every sound, as a share of how the game plays it.", true, {}};
-        volume.choices.push_back({"100", "100%"});
-        for (int p = 0; p <= 200; p += 10)
-            if (p != 100)
-                volume.choices.push_back({std::to_string(p), std::to_string(p) + "%"});
+        GameOption volume;
+        volume.key = settings::kMasterVolume;
+        volume.label = "Master Volume";
+        volume.tooltip = "Every sound, as a share of how the game plays it.";
+        // settings::volume's range; any whole percent in it is played.
+        volume.slider = GameOption::Slider{0, 200, 5, 100, "%"};
         v.push_back(volume);
         return v;
     }();
@@ -121,7 +122,7 @@ namespace {
 
 // A checkbox option as a list, for showing it beside its inherited value.
 GameOption asChoices(const GameOption &o) {
-    if (!o.choices.empty() || o.text)
+    if (!o.choices.empty() || o.text || o.slider)
         return o;
     GameOption c = o;
     c.choices = o.defaultOn ? std::vector<std::pair<std::string, std::string>>{{"1", "On"}, {"0", "Off"}}
@@ -130,10 +131,28 @@ GameOption asChoices(const GameOption &o) {
 }
 
 std::string shownValue(const GameOption &o, const std::string &value) {
+    if (o.slider)
+        return launcher_parts::sliderText(*o.slider, launcher_parts::sliderValue(*o.slider, value));
     for (const auto &[v, text] : o.choices)
         if (v == value)
             return text;
     return value;
+}
+
+// A row's tooltip, with why it's drawn off first if it is.
+std::string rowTooltip(const GameOption &o, const std::string &off, const char *more) {
+    std::string tip = off.empty() ? std::string() : "Off: " + off;
+    for (const std::string &part : {o.tooltip, std::string(more ? more : "")})
+        if (!part.empty())
+            tip += (tip.empty() ? "" : "\n\n") + part;
+    return tip;
+}
+
+// A choice's own tooltip while it's pointed at in its list.
+void choiceTooltip(const GameOption &o, const std::string &value) {
+    const auto it = o.choiceTooltips.find(value);
+    if (it != o.choiceTooltips.end() && ImGui::IsItemHovered())
+        ImGui::SetTooltip("%s", it->second.c_str());
 }
 
 // Where a setting's control starts, beside its label, from the left of the
@@ -152,7 +171,8 @@ bool labelRow(const char *label) {
     if (column > 0)
         ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted(label);
-    const bool hovered = ImGui::IsItemHovered();
+    // A row drawn off still says why when its label is pointed at.
+    const bool hovered = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
     if (column > 0)
         ImGui::SameLine(column);
     ImGui::SetNextItemWidth(-1);
@@ -193,6 +213,31 @@ std::vector<SettingEntry> launcher_parts::settingEntries(const GameOption &o, co
     for (const auto &[v, text] : o.choices)
         entries.push_back(v == inherited ? SettingEntry{v, inheritedText, true} : SettingEntry{v, text, false});
     return entries;
+}
+
+int launcher_parts::sliderValue(const GameOption::Slider &slider, const std::string &stored) {
+    char *end = nullptr;
+    const long n = std::strtol(stored.c_str(), &end, 10);
+    if (stored.empty() || !end || *end)
+        return slider.defaultValue;
+    const long lowest = slider.lowest;
+    const long highest = std::max(slider.lowest, slider.highest);
+    const long step = std::max(1, slider.step);
+    const long from = std::clamp(n, lowest, highest) - lowest;
+    // Halfway between two steps goes to the higher, as rounding does.
+    long snapped = lowest + (from + step / 2) / step * step;
+    if (snapped > highest)
+        snapped -= step;
+    return int(snapped);
+}
+
+std::string launcher_parts::sliderText(const GameOption::Slider &slider, int value) {
+    return std::to_string(value) + slider.unit;
+}
+
+bool launcher_parts::requirementOff(const GameOption::Requirement &requirement, const std::string *value) {
+    const std::string &is = value ? *value : requirement.whenUnset;
+    return std::find(requirement.offWhen.begin(), requirement.offWhen.end(), is) != requirement.offWhen.end();
 }
 
 ControllerScope launcher_parts::controllerScope(const std::vector<GameplayCapabilities> &games, bool drivingLevel,
@@ -236,24 +281,32 @@ void Launcher::loadOptions() {
         _options.clear();
 }
 
-void Launcher::drawOptionList() {
+void Launcher::drawOptionList(bool advanced) {
+    const std::string engineId = _config.get(_gameSettingsTarget, "engine");
     for (const GameOption &o : _options) {
+        if (o.advanced != advanced)
+            continue;
+        const std::string off = offReason(_gameSettingsTarget, engineId, o);
+        ImGui::BeginDisabled(!off.empty());
         if (!o.choices.empty()) {
             const std::string value = _config.get(_gameSettingsTarget, o.key, o.choices.front().first);
             std::string shown = o.choices.front().second;
             for (const auto &[v, text] : o.choices)
                 if (v == value)
                     shown = text;
-            if (labelRow(o.label.c_str()) && !o.tooltip.empty())
-                ImGui::SetTooltip("%s", o.tooltip.c_str());
+            if (labelRow(o.label.c_str()) && (!o.tooltip.empty() || !off.empty()))
+                ImGui::SetTooltip("%s", rowTooltip(o, off, nullptr).c_str());
             if (ImGui::BeginCombo(("##" + o.key).c_str(), shown.c_str())) {
-                for (const auto &[v, text] : o.choices)
+                for (const auto &[v, text] : o.choices) {
                     if (ImGui::Selectable(text.c_str(), v == value)) {
                         saveSetting(_gameSettingsTarget, o.key, v);
                         _listOptions.erase(_gameSettingsTarget);
                     }
+                    choiceTooltip(o, v);
+                }
                 ImGui::EndCombo();
             }
+            ImGui::EndDisabled();
             continue;
         }
         bool on = _config.get(_gameSettingsTarget, o.key, o.defaultOn ? "1" : "0") != "0";
@@ -261,9 +314,43 @@ void Launcher::drawOptionList() {
             saveSetting(_gameSettingsTarget, o.key, on ? "1" : "0");
             _listOptions.erase(_gameSettingsTarget);
         }
-        if (!o.tooltip.empty() && ImGui::IsItemHovered())
-            ImGui::SetTooltip("%s", o.tooltip.c_str());
+        if ((!o.tooltip.empty() || !off.empty()) && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+            ImGui::SetTooltip("%s", rowTooltip(o, off, nullptr).c_str());
+        ImGui::EndDisabled();
     }
+}
+
+void Launcher::drawSettings(const std::string &section, const std::string &engineId,
+                            const std::vector<GameOption> &rows, bool gameOptions) {
+    if (gameOptions)
+        drawOptionList(false);
+    for (const GameOption &o : rows)
+        if (!o.advanced)
+            drawSetting(section, engineId, o);
+    const auto advanced = [](const GameOption &o) { return o.advanced; };
+    const bool any = std::any_of(rows.begin(), rows.end(), advanced) ||
+                     (gameOptions && std::any_of(_options.begin(), _options.end(), advanced));
+    if (!any || !ImGui::CollapsingHeader(("Advanced##" + section).c_str()))
+        return;
+    if (gameOptions)
+        drawOptionList(true);
+    for (const GameOption &o : rows)
+        if (o.advanced)
+            drawSetting(section, engineId, o);
+}
+
+std::string Launcher::offReason(const std::string &section, const std::string &engineId,
+                                const GameOption &option) const {
+    if (!option.requirement)
+        return {};
+    const GameOption::Requirement &r = *option.requirement;
+    // The other setting as this level has it: here, else the levels above.
+    const std::string engineSection = engineId.empty() ? std::string() : Config::engineSection(engineId);
+    std::optional<std::string> value;
+    for (const std::string &level : {section, engineSection, std::string(Config::kGlobalSection)})
+        if (!value && !level.empty() && _config.has(level, r.key))
+            value = _config.get(level, r.key);
+    return launcher_parts::requirementOff(r, value ? &*value : nullptr) ? r.reason : std::string();
 }
 
 void Launcher::drawControllerSettings(const std::string &section, const std::string &engineId,
@@ -659,14 +746,11 @@ void Launcher::drawGameSettingsWindow() {
             // The game's own options and its engine's, where it has any.
             loadOptions();
             if ((!_options.empty() || !own.empty()) && beginPage("Game")) {
-                drawOptionList();
-                for (const GameOption &o : own)
-                    drawSetting(_gameSettingsTarget, engineId, o);
+                drawSettings(_gameSettingsTarget, engineId, own, true);
                 endPage();
             }
             if (beginPage("Display and Sound")) {
-                for (const GameOption &o : sharedSettings())
-                    drawSetting(_gameSettingsTarget, engineId, o);
+                drawSettings(_gameSettingsTarget, engineId, sharedSettings());
                 endPage();
             }
             if (beginPage("Controllers")) {
@@ -695,12 +779,23 @@ std::string Launcher::inheritedValue(const std::string &section, const std::stri
         return _config.get(Config::kGlobalSection, o.key);
     }
     from = "default";
+    if (o.slider)
+        return std::to_string(o.slider->defaultValue);
     return o.text ? std::string() : o.choices.front().first;
 }
 
 bool Launcher::drawSetting(const std::string &section, const std::string &engineId, const GameOption &option,
                            const char *button) {
     const GameOption o = asChoices(option);
+    const std::string off = offReason(section, engineId, o);
+    ImGui::BeginDisabled(!off.empty());
+    const bool pressed = drawSettingControl(section, engineId, o, off, button);
+    ImGui::EndDisabled();
+    return pressed;
+}
+
+bool Launcher::drawSettingControl(const std::string &section, const std::string &engineId, const GameOption &o,
+                                  const std::string &off, const char *button) {
     const bool set = _config.has(section, o.key);
     std::string from;
     const std::string inherited = inheritedValue(section, engineId, o, from);
@@ -709,12 +804,47 @@ bool Launcher::drawSetting(const std::string &section, const std::string &engine
     const std::string value = _config.get(section, o.key);
     // Set here to what the level above has: shown as the one entry for it.
     const std::string shown = set && value != inherited ? shownValue(o, value) : inheritedText;
+    if (o.slider) {
+        // Dragged, it's held here and saved once let go; Reset follows the level above again.
+        const char *reset = "Reset";
+        if (labelRow(o.label.c_str()))
+            ImGui::SetTooltip("%s", rowTooltip(o, off,
+                                               set ? "Set here; Reset takes the level above's again."
+                                                   : "Not set here: as the level above has it (engine's: all this "
+                                                     "engine's games; every game's: Settings..., Every game).")
+                                        .c_str());
+        const std::string id = section + "\n" + o.key;
+        const auto held = _sliderHeld.find(id);
+        int now =
+            held != _sliderHeld.end() ? held->second : launcher_parts::sliderValue(*o.slider, set ? value : inherited);
+        const ImGuiStyle &style = ImGui::GetStyle();
+        if (set)
+            ImGui::SetNextItemWidth(-(ImGui::CalcTextSize(reset).x + 2 * style.FramePadding.x + style.ItemSpacing.x));
+        // ImGui's format: the number, then its unit and where it's from, any % doubled.
+        std::string format = "%d";
+        for (const char c : o.slider->unit + (set ? "" : " (" + from + ")"))
+            format += c == '%' ? std::string("%%") : std::string(1, c);
+        if (ImGui::SliderInt(("##" + section + o.key).c_str(), &now, o.slider->lowest, o.slider->highest,
+                             format.c_str(), ImGuiSliderFlags_AlwaysClamp))
+            _sliderHeld[id] = launcher_parts::sliderValue(*o.slider, std::to_string(now));
+        if (ImGui::IsItemDeactivatedAfterEdit()) {
+            saveSetting(section, o.key, std::to_string(_sliderHeld.count(id) ? _sliderHeld[id] : now));
+            _sliderHeld.erase(id);
+        }
+        if (set) {
+            ImGui::SameLine();
+            if (ImGui::Button((std::string(reset) + "##" + section + o.key).c_str()))
+                saveSetting(section, o.key, std::nullopt);
+        }
+        return false;
+    }
     if (o.text) {
         // Typed in, kept as it's typed; emptied, the level above's again.
         if (labelRow(o.label.c_str()))
-            ImGui::SetTooltip("%s%s", o.tooltip.empty() ? "" : (o.tooltip + "\n\n").c_str(),
-                              "Left empty: as the level above has it (engine's: all this engine's games; every "
-                              "game's: Settings..., Every game).");
+            ImGui::SetTooltip("%s", rowTooltip(o, off,
+                                               "Left empty: as the level above has it (engine's: all this engine's "
+                                               "games; every game's: Settings..., Every game).")
+                                        .c_str());
         std::array<char, 512> line{};
         (set ? value : std::string()).copy(line.data(), line.size() - 1);
         const std::string hint = inherited.empty() ? "Not set" : inherited + " (" + from + ")";
@@ -736,18 +866,22 @@ bool Launcher::drawSetting(const std::string &section, const std::string &engine
         return false;
     }
     if (labelRow(o.label.c_str()))
-        ImGui::SetTooltip("%s%s", o.tooltip.empty() ? "" : (o.tooltip + "\n\n").c_str(),
-                          set ? "Set here; the choice marked with where it comes from takes the level above's again."
-                              : "Not set here: as the level above has it (engine's: all this engine's games; "
-                                "every game's: Settings..., Every game).");
+        ImGui::SetTooltip("%s", rowTooltip(o, off,
+                                           set ? "Set here; the choice marked with where it comes from takes the "
+                                                 "level above's again."
+                                               : "Not set here: as the level above has it (engine's: all this "
+                                                 "engine's games; every game's: Settings..., Every game).")
+                                    .c_str());
     const ImGuiStyle &style = ImGui::GetStyle();
     if (button)
         ImGui::SetNextItemWidth(-(ImGui::CalcTextSize(button).x + 2 * style.FramePadding.x + style.ItemSpacing.x));
     if (ImGui::BeginCombo(("##" + section + o.key).c_str(), shown.c_str())) {
         const std::string current = set ? value : inherited;
-        for (const SettingEntry &entry : settingEntries(o, inherited, inheritedText))
+        for (const SettingEntry &entry : settingEntries(o, inherited, inheritedText)) {
             if (ImGui::Selectable((entry.text + "##" + entry.value).c_str(), entry.value == current))
                 saveSetting(section, o.key, entry.inherit ? std::nullopt : std::optional<std::string>(entry.value));
+            choiceTooltip(o, entry.value);
+        }
         ImGui::EndCombo();
     }
     if (!button)
@@ -793,14 +927,12 @@ void Launcher::drawSettingsWindow() {
         const auto own = engine ? engine->engineOptions() : std::vector<GameOption>{};
         if (!own.empty() && beginPage(engine->name())) {
             settingsFor();
-            for (const GameOption &o : own)
-                drawSetting(section, engineId, o);
+            drawSettings(section, engineId, own);
             endPage();
         }
         if (beginPage("Display and Sound")) {
             settingsFor();
-            for (const GameOption &o : sharedSettings())
-                drawSetting(section, engineId, o);
+            drawSettings(section, engineId, sharedSettings());
             endPage();
         }
         if (beginPage("Controllers")) {

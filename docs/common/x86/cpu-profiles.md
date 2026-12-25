@@ -244,7 +244,9 @@ more of the processor first:
 ## Used by
 
 The launcher offers a profile and a clock, the *Processor* and
-*Processor Clock (MHz)* settings (`cpu` and `cpu_mhz`), for the games
+*Processor Clock (MHz)* settings (`cpu` and `cpu_mhz`), under each page's
+*Advanced* heading, each processor's tooltip naming its vendor, family,
+model, stepping and the features CPUID reports, for the games
 whose hosts run their whole program on Reluva's own Windows stand-ins
 ([launcher-integration.md](../../launcher-integration.md#options),
 `src/engines/hosted_machine.h`). Each host gives them to `setCpuProfile`

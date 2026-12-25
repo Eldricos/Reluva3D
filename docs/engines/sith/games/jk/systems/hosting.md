@@ -685,7 +685,8 @@ where the player points on it, within the game's window
   processor of no profile and of no clock, and Windows XP's numbers. Its
   `RDTSC` counts the instructions run, whatever the clock, so a clock
   reaches only the registry's `CentralProcessor\0` `~MHz`, which there
-  is only with a profile.
+  is only with a profile: the launcher draws the clock off until a
+  *Processor* is chosen.
   Whether the game reads `RDTSC`, `CPUID`, that key or its Windows
   version at all hasn't been looked into, and it hasn't been played
   under any but Reluva's usual. Mysteries of the Sith's are the same.

@@ -10,9 +10,11 @@
 #include "gui/game_metadata.h"
 #include "gui/launcher_parts.h"
 #include "gui/title_case.h"
+#include "common/settings.h"
 
 #include "tests/support/test.h"
 
+#include <algorithm>
 #include <filesystem>
 #include <set>
 #include <string>
@@ -196,6 +198,110 @@ void testHostedMachine(const std::filesystem::path &tmp) {
             test::fail(engineId + " offers the machine's rows; add it to the hosts here and to its docs");
 }
 
+// Every row's new fields as the launcher can draw them: a slider's default
+// one of its steps, a choice's tooltip for a choice it has, and a
+// requirement naming a row of the same page level with its values.
+void checkFields(const std::string &who, const std::vector<GameOption> &rows) {
+    const auto findRow = [&](const std::string &key) -> const GameOption * {
+        for (const std::vector<GameOption> *list : {&rows, &launcher_parts::sharedSettings()})
+            for (const GameOption &row : *list)
+                if (row.key == key)
+                    return &row;
+        return nullptr;
+    };
+    for (const GameOption &row : rows) {
+        const std::string name = who + ": " + row.label;
+        if (row.slider) {
+            const GameOption::Slider &s = *row.slider;
+            if (s.step < 1 || s.lowest >= s.highest || s.defaultValue < s.lowest || s.defaultValue > s.highest ||
+                (s.defaultValue - s.lowest) % s.step)
+                test::fail(name + ": a slider's range, step or default isn't one it can show");
+            if (!row.choices.empty() || row.text)
+                test::fail(name + ": a slider with choices or text");
+        }
+        for (const auto &[value, tip] : row.choiceTooltips)
+            if (tip.empty() ||
+                std::none_of(row.choices.begin(), row.choices.end(), [&](const auto &c) { return c.first == value; }))
+                test::fail(name + ": a tooltip for \"" + value + "\", which isn't one of its choices");
+        if (!row.requirement)
+            continue;
+        const GameOption::Requirement &r = *row.requirement;
+        const GameOption *other = findRow(r.key);
+        if (!other || other == &row) {
+            test::fail(name + ": requires " + r.key + ", which its page doesn't offer");
+            continue;
+        }
+        const auto offered = [&](const std::string &value) {
+            return std::any_of(other->choices.begin(), other->choices.end(),
+                               [&](const auto &c) { return c.first == value; });
+        };
+        if (r.reason.empty() || r.offWhen.empty() || other->choices.empty() ||
+            r.whenUnset != other->choices.front().first || !std::all_of(r.offWhen.begin(), r.offWhen.end(), offered))
+            test::fail(name + ": its requirement on " + r.key + " isn't of that row's choices and default");
+    }
+}
+
+void testFields(const std::filesystem::path &tmp) {
+    checkFields("shared settings", launcher_parts::sharedSettings());
+    std::set<std::string> engines;
+    for (const auto &[engineId, gameId] : metadata::games()) {
+        const MetaEngine *engine = findEngine(engineId);
+        if (!engine)
+            continue;
+        if (engines.insert(engineId).second)
+            checkFields(engineId, engine->engineOptions());
+        // A game's own rows have no sliders (the launcher draws none there).
+        const std::vector<GameOption> own = engine->options(gameId, tmp);
+        checkFields(engineId + "/" + gameId, own);
+        for (const GameOption &row : own)
+            if (row.slider)
+                test::fail(engineId + "/" + gameId + ": " + row.label + " is a slider among a game's own rows");
+    }
+}
+
+// A slider's stored value read back, and a requirement's test.
+void testSliderAndRequirement(const std::filesystem::path &) {
+    const GameOption::Slider volume{0, 200, 5, 100, "%"};
+    CHECK(launcher_parts::sliderValue(volume, "") == 100);
+    CHECK(launcher_parts::sliderValue(volume, "loud") == 100);
+    CHECK(launcher_parts::sliderValue(volume, "50%") == 100);
+    CHECK(launcher_parts::sliderValue(volume, "85") == 85);
+    CHECK(launcher_parts::sliderValue(volume, "87") == 85);
+    CHECK(launcher_parts::sliderValue(volume, "88") == 90);
+    CHECK(launcher_parts::sliderValue(volume, "-20") == 0);
+    CHECK(launcher_parts::sliderValue(volume, "900") == 200);
+    CHECK(launcher_parts::sliderText(volume, 85) == "85%");
+    // A range that isn't a whole number of steps keeps to its steps.
+    const GameOption::Slider odd{10, 18, 5, 10, ""};
+    CHECK(launcher_parts::sliderValue(odd, "18") == 15);
+    CHECK(launcher_parts::sliderValue(odd, "12") == 10);
+    CHECK(launcher_parts::sliderText(odd, 15) == "15");
+    // Ten steps: halfway goes up.
+    CHECK(launcher_parts::sliderValue({0, 100, 10, 0, ""}, "45") == 50);
+
+    const GameOption::Requirement r{"cpu", "legacy", {"legacy"}, "why"};
+    const std::string legacy = "legacy";
+    const std::string k6 = "k6";
+    CHECK(launcher_parts::requirementOff(r, nullptr));
+    CHECK(launcher_parts::requirementOff(r, &legacy));
+    CHECK(!launcher_parts::requirementOff(r, &k6));
+    const GameOption::Requirement unsetOn{"cpu", "k6", {"legacy"}, "why"};
+    CHECK(!launcher_parts::requirementOff(unsetOn, nullptr));
+}
+
+// Master Volume is a slider over settings::volume's range.
+void testMasterVolume(const std::filesystem::path &) {
+    const GameOption *volume = nullptr;
+    for (const GameOption &row : launcher_parts::sharedSettings())
+        if (row.key == std::string(settings::kMasterVolume))
+            volume = &row;
+    CHECK(volume && volume->slider && volume->choices.empty());
+    if (volume && volume->slider) {
+        CHECK(volume->slider->lowest == 0 && volume->slider->highest == 200 && volume->slider->defaultValue == 100);
+        CHECK(volume->slider->unit == "%");
+    }
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("gui.unit.labels", {
@@ -207,4 +313,7 @@ static const reluva::test::Suite kSuite("gui.unit.labels", {
                                                                {"controller settings shown", testControllerScope},
                                                                {"driving games", testDrivingGames},
                                                                {"the hosted machine", testHostedMachine},
+                                                               {"rows' fields", testFields},
+                                                               {"sliders and requirements", testSliderAndRequirement},
+                                                               {"master volume", testMasterVolume},
                                                            });

@@ -243,8 +243,25 @@ the CD, not broken, and how to get it.
   engine's tab in Settings, and join the game's in Game Settings.
 - A `GameOption` is a checkbox (`defaultOn`), a list (`choices`, the
   first the default) or a line typed in (`text`, empty by default); with
-  `fileTypes`, that line is a file, and has a *Browse...* button.
+  `fileTypes`, that line is a file, and has a *Browse...* button. In
+  `engineOptions` and the shared settings, it can be a slider instead
+  (`slider`: its ends, step, default and unit; kept as the whole number
+  chosen, saved once the slider is let go), as *Master Volume* is.
   Labels in Title Case; `tools/check-labels.py` checks them.
+  - **`advanced`** puts a row under its page's *Advanced* heading,
+    closed until opened, after the rest, as the machine's rows are.
+  - **`requirement`** draws a row off while another setting (`key`,
+    taken as `whenUnset` where no level sets it) is one of `offWhen`,
+    and its tooltip starts with the `reason`, as Jedi Knight's
+    *Processor Clock (MHz)* is without a processor profile.
+  - **`choiceTooltips`** says what a choice does, by its value, when
+    it's pointed at in the list, as each processor's family, model and
+    features are.
+  - `gui.unit.labels` checks every engine's rows: a slider's default
+    one of its steps, each choice tooltip for a choice the row has, and
+    each requirement naming a row of the same settings, with that
+    row's values and default. A game's own rows (`options`) have no
+    sliders.
 - An engine that plays MIDI offers `settings::kMidiInstruments` and gives
   the file to `audio::loadInstruments`, as SimAnt does.
 - An engine that hosts Glide offers `settings::kGlideBoard` and those of
@@ -262,9 +279,11 @@ the CD, not broken, and how to get it.
   `hostedMachineOptions` (`src/engines/hosted_machine.h`) gives
   *Processor* (`settings::kCpu`), *Processor Clock (MHz)*
   (`settings::kCpuMhz`, typed in) and *Windows Version*
-  (`settings::kWindowsVersion`), each first with Reluva's usual, and
-  their tooltips say what the clock reaches by how the host's `RDTSC`
-  counts (`TimeStampCount`). The engine reads them with `hostedMachine`
+  (`settings::kWindowsVersion`), each first with Reluva's usual, under
+  the page's *Advanced* heading, and their tooltips say what the clock
+  reaches by how the host's `RDTSC` counts (`TimeStampCount`); where it
+  counts instructions, the clock is drawn off without a processor
+  profile, as it reaches nothing then. The engine reads them with `hostedMachine`
   and gives them to `setCpuProfile` and `setWindowsVersion` as soon as
   it makes the process, leaving each call out where it's unset; its tool
   takes them as `-cpu`, `-mhz` and `-windows` (`hostedMachineArgument`).
