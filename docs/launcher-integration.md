@@ -248,6 +248,11 @@ the CD, not broken, and how to get it.
   `glide::playerOptions` to its board, as NFS does (it leaves
   `glide_lod_bias` to `reluva.ini`:
   [the player's overrides](common/graphics/glide.md#the-players-overrides)).
+- An engine whose hosted game chooses its own resolution from the modes
+  it's offered can offer `settings::kDisplayModes`, and give
+  `MediaLibraries::Machine::displayModes` the desktop's mode
+  (`System::desktopMode`) with it, as LEGO Alpha Team's does
+  ([display modes](common/x86/windows.md#display-modes)).
 - The engine reads every setting from `GameTarget::settings`, already
   merged: the game's, then the engine's, then every game's.
 

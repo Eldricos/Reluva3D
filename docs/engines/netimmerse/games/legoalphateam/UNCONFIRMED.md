@@ -61,6 +61,15 @@ would confirm it. Known differences are in
 
 ## Inferred
 
+- **More screen resolutions** (Screen Resolutions, `display_modes`):
+  the Options screen offers the modes DirectDraw lists, as the six it
+  offers are the six listed by default. Not tried: whether it lists
+  them all with more (the game reads `AllVideoModes` from `Config.txt`,
+  whose meaning isn't known), and how its screens and its view look at
+  sizes it wasn't made for. To confirm: set it to more, then check the
+  Options screen's list, and play a mission at a widescreen size
+  ([systems/options.md](systems/options.md#in-reluva)).
+
 - **3D Sound** follows A3D's documented distance model, Doppler shift and
   cones; the volumes, pans and pitches haven't been compared by ear with
   A3D hardware, and the shift, the cones and the

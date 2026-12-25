@@ -1716,25 +1716,20 @@ void Win32Process::addUserStandIns() {
         }
         return 0u;
     });
-    // EnumDisplaySettingsA(device, number, DEVMODEA*): the sizes every card
-    // of the time had, at each depth; -1 is the mode it's in and -2 the
-    // registry's, which here are one.
+    // EnumDisplaySettingsA(device, number, DEVMODEA*): displayModes by
+    // number; -1 is the mode it's in and -2 the registry's, which here are one.
     stdcall(u, "EnumDisplaySettingsA", 3, [this](Cpu &c) {
-        constexpr std::array<std::array<int, 2>, 3> kSizes = {{{640, 480}, {800, 600}, {1024, 768}}};
-        constexpr std::array<int, 3> kDepths = {8, 16, 32};
         constexpr uint32_t kFields = 0x5c0000; // bits, width, height and frequency
         const uint32_t number = c.arg(1);
         const uint32_t mode = c.arg(2);
         const bool current = number >= uint32_t(-2);
-        if (!c.valid(mode, 124) || (!current && number >= kSizes.size() * kDepths.size()))
+        if (!c.valid(mode, 124) || (!current && number >= displayModes.size()))
             return 0u;
-        const std::array<int, 2> size =
-            current ? std::array{screenWidth, screenHeight} : kSizes[number % kSizes.size()];
-        const int bits = current ? screenBits : kDepths[number / kSizes.size()];
+        const DisplayMode shown = current ? DisplayMode{screenWidth, screenHeight, screenBits} : displayModes[number];
         c.write32(mode + 40, kFields);
-        c.write32(mode + 104, uint32_t(bits));
-        c.write32(mode + 108, uint32_t(size[0]));
-        c.write32(mode + 112, uint32_t(size[1]));
+        c.write32(mode + 104, uint32_t(shown.bits));
+        c.write32(mode + 108, uint32_t(shown.width));
+        c.write32(mode + 112, uint32_t(shown.height));
         c.write32(mode + 116, 0);
         c.write32(mode + 120, 60);
         return 1u;

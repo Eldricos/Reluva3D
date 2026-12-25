@@ -1136,7 +1136,7 @@ std::optional<uint32_t> Clipper::invoke(const ComInterface &iface, int index, Cp
 namespace reluva::x86 {
 
 uint32_t DirectX::State::allocate(dx::SurfaceData &d) {
-    d.pitch = int((d.format.rowBytes(d.width) + 7) & ~7u);
+    d.pitch = int(d.format.pitch(d.width));
     d.memory = process.memory().alloc(d.size(), 16);
     if (d.memory && (d.caps[0] & dx::kCapsVideoMemory))
         videoUsed += d.size();

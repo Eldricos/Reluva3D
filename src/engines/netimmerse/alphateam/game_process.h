@@ -35,8 +35,11 @@ public:
      * Sets up the process, its files and the DirectX, DirectInput and A3D
      * stand-ins; nothing is loaded until load().
      * @param memoryMb The program's memory, in MB (the archives are mapped into it).
+     * @param modes The display modes its Options screen can choose from.
      */
-    GameProcess(std::filesystem::path gameDir, uint32_t memoryMb = 1024);
+    GameProcess(std::filesystem::path gameDir, uint32_t memoryMb = kMemoryMb, x86::DisplayModeChoice modes = {});
+    /** The program's memory the player gives it, in MB. */
+    static constexpr uint32_t kMemoryMb = 1024;
 
     /**
      * Where what the program writes in its install folder goes, and is
@@ -49,6 +52,8 @@ public:
      * Reads and loads LEGOATeam.exe and every DLL it needs from the game
      * folder, in an order where each comes after those it imports from.
      * Our stand-in for Visual C++ 6's C++ library is loaded before them.
+     * Before them, the display mode Game.txt keeps is added to those
+     * offered, in its place among them.
      */
     Error load();
     /** Runs each DLL's start-up, in load order; stops at the first that fails. */
@@ -70,6 +75,8 @@ public:
     const std::vector<std::string> &loadOrder() const { return _order; }
 
 private:
+    void offerSavedMode();
+
     std::filesystem::path _dir;
     std::filesystem::path _saveDir;
     std::unique_ptr<x86::Cpu> _cpu;

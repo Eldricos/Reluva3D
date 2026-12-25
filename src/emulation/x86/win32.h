@@ -9,6 +9,7 @@
 #include "common/pe.h"
 #include "common/types.h"
 #include "emulation/x86/cpu.h"
+#include "emulation/x86/display_modes.h"
 
 #include <array>
 #include <atomic>
@@ -658,6 +659,12 @@ public:
     int screenWidth = 800;
     int screenHeight = 600;
     int screenBits = 16;
+    // The modes EnumDisplaySettings lists, by bits, then width, then height:
+    // the sizes every card of the time had, at each depth (provideXpCalls
+    // adds the larger ones of XP's time).
+    std::vector<DisplayMode> displayModes = {{640, 480, 8},  {800, 600, 8},  {1024, 768, 8},
+                                             {640, 480, 16}, {800, 600, 16}, {1024, 768, 16},
+                                             {640, 480, 32}, {800, 600, 32}, {1024, 768, 32}};
     /** A window the program made. */
     struct Window {
         std::string className;

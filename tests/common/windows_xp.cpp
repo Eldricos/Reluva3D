@@ -406,6 +406,11 @@ void testDisplay() {
             set = h.call(kUser, "ChangeDisplaySettingsExW", {0, mode, 0, 4, 0}) == 0;
     CHECK(count == 15 && set);
     CHECK(h.process.screenWidth == 1024 && h.process.screenHeight == 768 && h.process.screenBits == 32);
+    // Windows 95's EnumDisplaySettingsA, kept, lists the same modes.
+    uint32_t narrow = 0;
+    while (h.call(kUser, "EnumDisplaySettingsA", {0, narrow, mode}))
+        ++narrow;
+    CHECK(narrow == 15 && cpu.read32(mode + 108) == 1600 && cpu.read32(mode + 104) == 32);
 
     const uint32_t monitor = h.call(kUser, "MonitorFromPoint", {2000, 0, 2});
     CHECK(monitor && h.call(kUser, "MonitorFromPoint", {2000, 0, 0}) == 0);

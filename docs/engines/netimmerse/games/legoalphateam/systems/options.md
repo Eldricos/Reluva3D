@@ -18,6 +18,12 @@ and the advanced options.
     kept in `Game.txt` as `Width`, `Height` and `BPP` (all players
     share it), so a run can start at it: `Width  1024`, `Height  768`,
     `BPP  32` there, and the route's points scaled by 1.6.
+    The game sets that mode at its start.
+  - The resolutions it offers are the modes DirectDraw lists *(inferred)*:
+    the six it lists by default, 640x480 to 1024x768 at 16 and 32 bits,
+    are the six the screen offers. It reads a key of its own from
+    `Config.txt`, `AllVideoModes` ([camera.md](camera.md)), whose
+    meaning isn't known: it may be what lets the screen list more.
   - Screen brightness and gamma: the game sets the display's gamma ramp
     through `IDirectDrawGammaControl`, asked of the primary surface.
     Reluva offers that interface and applies the ramp to each frame
@@ -38,7 +44,30 @@ out: the display mode and the gamma ramp in its DirectDraw
 frame, and the display modes, are in
 [KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md).
 
+More resolutions: the game's **Screen Resolutions** setting in Reluva
+(`display_modes`), set to *More, to the Desktop's*, has DirectDraw list
+the sizes of later monitors too, widescreen among them, up to the
+desktop's own ([display modes](../../../../../common/x86/windows.md#display-modes)).
+`at-run -moremodes` does the same, to 1920x1200 or to the size given with
+`-desktop WIDTHxHEIGHT`.
+
+The mode `Game.txt` keeps is offered with the others, whatever the
+setting and the desktop (`GameProcess::load`), if it's 640x480 to
+4096x4096 at 16 or 32 bits. DirectDraw refuses a mode it doesn't list,
+so without it, one chosen from more would be refused at the game's
+start once the setting was turned off or the window was on a smaller
+screen. A mode outside those bounds, typed into `Game.txt`, is still
+refused; what the game does then hasn't been tried.
+
+Not tried in the game:
+
+- whether the Options screen lists all the modes more offers;
+- how it lays out its screens and its view at sizes it wasn't made for.
+
 ## Sources and checks
 
 - **How it was checked:** each option set in the game in Reluva, one by
-  one (above).
+  one (above). The modes DirectDraw lists with more, and their sizes the
+  same through each library, are checked by `common.unit.display_modes`,
+  and the mode `Game.txt` keeps offered with them by
+  `netimmerse.unit.game_process`; the game with them hasn't been run.

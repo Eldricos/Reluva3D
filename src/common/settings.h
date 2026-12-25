@@ -251,6 +251,10 @@ constexpr const char *kManualPause = "manual_pause";
 constexpr const char *kAudioDevice = "audio_device";
 constexpr const char *kScreenshotKey = "screenshot_key";
 constexpr const char *kRememberGameWindow = "remember_game_window";
+// The display modes a hosted game is offered, for the engines whose games
+// choose from them (x86::MediaLibraries::Machine::displayModes):
+constexpr const char *kDisplayModes = "display_modes"; // "game" (default): those of its time;
+                                                       // "more": later monitors' too, to the desktop's
 // Sound (applied by each engine to its Mixer):
 constexpr const char *kMasterVolume = "master_volume"; // percent, 0..200 (default 100)
 // A sound font (.sf2) or DLS file MIDI music plays on, for the engines that

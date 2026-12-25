@@ -100,9 +100,11 @@ What the launcher offers for the game, item by item
   isn't beside the program.
 - **Import:** the install and the CD, as above. No patch or expansion is
   known, so none is offered.
-- **Options:** none in the launcher: the game has its own Options screen
-  ([systems/options.md](systems/options.md)), and keeps its choices in
-  `Game.txt` with the saves.
+- **Options:** Screen Resolutions (`display_modes`): the resolutions
+  of the game's time, or more, to the desktop's
+  ([systems/options.md](systems/options.md#in-reluva)). The game's
+  other choices are on its own Options screen, kept in `Game.txt` with
+  the saves.
 - **Saves:** `Game.txt` is written to the game's save folder, never the
   install ([systems/saves.md](systems/saves.md)), so Backup and Restore
   take it.

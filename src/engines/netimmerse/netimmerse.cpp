@@ -15,6 +15,7 @@
 #include "engines/netimmerse/alphateam/player.h"
 #include "engines/netimmerse/formats/pac_archive.h"
 #include "engines/netimmerse/pointer_input.h"
+#include "emulation/x86/display_modes.h"
 #include "audio/mixer.h"
 #include "common/detection.h"
 #include "common/fs.h"
@@ -105,7 +106,13 @@ private:
     // The game, until it ends or the player leaves. The mouse is held by
     // the window (the game reads its movement and draws its own pointer).
     Error play() {
-        netimmerse::alphateam::Player player(_target.path, _target.savePath, _audioOut ? _mixer.get() : nullptr);
+        x86::DisplayModeChoice modes;
+        if (const auto chosen = _target.settings.find(settings::kDisplayModes); chosen != _target.settings.end())
+            modes.more = chosen->second == "more";
+        if (int w = 0, h = 0, bits = 0; modes.more && _sys.desktopMode(w, h, bits))
+            modes.desktop = x86::DisplayMode{w, h, bits};
+        netimmerse::alphateam::Player player(_target.path, _target.savePath, _audioOut ? _mixer.get() : nullptr,
+                                             std::move(modes));
         netimmerse::PointerInput<netimmerse::alphateam::Player> input(_target.settings);
         player.start();
         struct PauseHandshakeScope {
@@ -414,6 +421,23 @@ public:
 
     std::vector<InputAction> inputActions(const std::string &gameId) const override {
         return gameplayCapabilities(gameId).actionBindings ? netimmerse::pointerActions() : std::vector<InputAction>{};
+    }
+
+    // Its Options screen offers, it seems, the resolutions DirectDraw lists
+    // (docs/engines/netimmerse/games/legoalphateam/systems/options.md).
+    std::vector<GameOption> options(const std::string &gameId, const std::filesystem::path & /*dir*/) const override {
+        if (gameId != "legoalphateam")
+            return {};
+        GameOption modes;
+        modes.key = settings::kDisplayModes;
+        modes.label = "Screen Resolutions";
+        modes.tooltip = "The resolutions offered to the game, whose Options screen chooses from them: those of its "
+                        "time, 640x480 to 1024x768, or more, as later monitors had, widescreen among them, up to the "
+                        "desktop's own. The resolution the game last chose stays offered, as it starts at it: "
+                        "choose another on its Options screen to leave it. Whether the game lists them all, and how "
+                        "it lays out its screens at resolutions it wasn't made for, hasn't been tried.";
+        modes.choices = {{"game", "As the Game Had"}, {"more", "More, to the Desktop's"}};
+        return {modes};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

@@ -146,8 +146,8 @@ C++ library have pages of their own ([directx.md](directx.md),
     areas and the screen;
   - `ChangeDisplaySettingsA` sets the desktop's size and depth to what
     it's asked (unless `CDS_TEST`), from 320 by 200 up, at 8, 16, 24 or
-    32 bits; `EnumDisplaySettingsA` lists 640 by 480, 800 by 600 and 1024
-    by 768, at 8, 16 and 32 bits and 60 Hz, and gives the mode it's in;
+    32 bits; `EnumDisplaySettingsA` lists the
+    [display modes](#display-modes), at 60 Hz, and gives the mode it's in;
   - `DispatchMessageA` and `TranslateMessage` (a key that types makes
     `WM_CHAR`: letters, digits, the marks and the keypad's, unshifted, as
     on a US keyboard);
@@ -436,6 +436,72 @@ executable's entry point on the main thread until it ends the process.
   `glide2x.dll` so, reading the structures its arguments point at from
   guest memory ([the Glide stand-in](../graphics/glide.md)).
 
+### Display modes
+
+The modes a program is offered when it lists them to choose one:
+
+- **Two lists**, by bits, then width, then height:
+  - `Win32Process::displayModes`, for every form of `EnumDisplaySettings`;
+  - `DirectX::modes`, for DirectDraw's `EnumDisplayModes` and, its 16-
+    and 32-bit ones, Direct3D 8's `EnumAdapterModes`
+    ([DirectX](directx.md)).
+
+  A mode is an `x86::DisplayMode` (`src/emulation/x86/display_modes.h`).
+  A host can put its own anywhere in them: Jedi Knight's widescreen
+  modes go last.
+- **By default, those of the program's time:** 640x480, 800x600 and
+  1024x768.
+  - Windows lists them at 8, 16 and 32 bits. DirectX lists them at 16 and
+    32 bits, and at 8 too once an engine asks (`DirectX::offerPalettized`).
+  - [`provideXpCalls`](#windows-xps-calls-providexpcalls) adds 1280x1024
+    and 1600x1200 at each depth to Windows's list, which Windows 95's
+    `EnumDisplaySettingsA` reads too.
+  - The sizes and depths are Reluva's own choice *(guessed)*: each card
+    listed its own.
+- **More, where a host asks** (`MediaLibraries::Machine::displayModes`,
+  and the `display_modes` setting where an engine offers it). Both lists
+  gain the sizes of later monitors, at each depth each has:
+  - 4:3, 5:4, 5:3, 16:10 and 16:9 sizes, from 640x480 to 3840x2160, up
+    to the desktop's in both directions. The desktop is the one
+    `System::desktopMode` gives, where the window is: on a Mac's Retina
+    display, its size in points, as SDL gives it *(inferred)*;
+  - with no desktop known, as in a tool's run with no window, they stop
+    at 1920x1200;
+  - the desktop's own size, unless it is under 640x480 or past 4096, the
+    most `ChangeDisplaySettingsA` and Direct3D 8 take.
+
+  The list of sizes is Reluva's own *(guessed)*: the common ones of
+  monitors and panels from the VGA's to 4K's. Each mode goes in before
+  the first that sorts after it, so the modes already there keep their
+  order.
+- **Off by default.** A program that lists the modes runs more of its own
+  code for more. The tests' records of LEGO Island and Alpha Team count
+  its instructions or hash its memory, and they keep their values.
+- **Each mode's pitch,** in DirectDraw's list and `GetDisplayMode`, is
+  the one its surfaces are made with, the row rounded up to 8 bytes
+  ([DirectX](directx.md)). It differs from the row only where the row
+  isn't a multiple of 8 bytes. Of the lists hosts offer unasked, that's
+  at Jedi Knight's 16:9 width, 854: 856 bytes at 8 bits, 1712 at 16. A
+  mode a host adds of the game's own choosing can be such a width too,
+  as Alpha Team's from `Game.txt` can.
+- **What more leaves as it is:**
+  - the desktop a program starts on, 800x600 at 16 bits;
+  - the video memory DirectX says the card has (`DirectX::videoMemory`,
+    32 MB). A game's buffers at the largest sizes can use all of it, and
+    the free memory then reads 0;
+  - `offerPalettized`, which puts in its own five 8-bit modes, not more.
+- **Who asks:** LEGO Alpha Team, whose Options screen chooses from
+  DirectDraw's list *(inferred)*
+  ([its options](../../engines/netimmerse/games/legoalphateam/systems/options.md#in-reluva)).
+  These don't ask, and why:
+  - Jedi Knight and its expansion keep the mode chosen as its place in
+    their sorted list of modes, and have a widescreen setting of their
+    own ([hosting](../../engines/sith/games/jk/systems/hosting.md#its-start-up-as-run),
+    item 24);
+  - LEGO Island's display settings choose its depth, not its size
+    ([running it](../../engines/legoisland/systems/running.md#how-far-it-gets));
+  - the Need for Speed games have a DirectDraw of their own.
+
 ### Windows XP's calls (`provideXpCalls`)
 
 Programs of Windows XP's early years, and Visual C++ 7 to 9's C runtimes,
@@ -478,9 +544,9 @@ the engine tests' records hold stay as they are. No engine asks for it yet.
   `LoadCursorA` do; for bitmaps and files it fails, saying so to
   `output`.
 - **The display:** one monitor, `\\.\DISPLAY1`, all of it free for
-  windows. `EnumDisplaySettings` lists 640x480, 800x600, 1024x768,
-  1280x1024 and 1600x1200, at 8, 16 and 32 bits and 60 Hz: Reluva's own
-  choice, as is the display's description, `Reluva`.
+  windows. `EnumDisplaySettings`, in all four forms, lists the
+  [display modes](#display-modes), with 1280x1024 and 1600x1200 added,
+  at 60 Hz. The display's description is Reluva's own, `Reluva`.
 - **The keyboard:** the US layout, whatever the host's: `MapVirtualKey`,
   `GetKeyNameText`, `ToAscii`, `ToUnicode`, `VkKeyScan`. Of the keys
   typed with Ctrl, only letters give a character. A keypad's scan code
@@ -612,6 +678,16 @@ always at its end). Calling one names it as missing.
   - `FillRect` and `PatBlt` within a clipping rectangle and by a window
     origin, and `GetObjectA`.
   - [MCIWnd](mciwnd.md) and [MCI](mci.md) playing a movie.
+- `tests/common/display_modes.cpp` (`common.unit.display_modes`) checks
+  the [display modes](#display-modes):
+  - a mode added before the first after it, none twice, and XP's fifteen
+    in order;
+  - more up to a laptop's 1366x768, to 1920x1200 with no desktop, and a
+    desktop too large or too small;
+  - with more, the same sizes through `EnumDisplaySettingsA`, DirectDraw
+    and Direct3D 8, each listed pitch the one a primary surface has
+    (2736 bytes at 1366x768 at 16 bits);
+  - without, the lists of nine and six, and 1280x720 refused.
 - `tests/common/windows_xp.cpp` (`common.unit.windows_xp`) checks
   `provideXpCalls`: that it replaces nothing and adds nothing unasked;
   the version and its comparison; text; files, INI files and times, with

@@ -108,7 +108,7 @@ uint32_t DirectDraw::enumModes(Cpu &c, const ComInterface &iface) {
         c.write32(desc + 4, kSdWidth | kSdHeight | kSdPitch | kSdPixelFormat | kSdRefreshRate);
         c.write32(desc + 8, uint32_t(mode.height));
         c.write32(desc + 12, uint32_t(mode.width));
-        c.write32(desc + 16, uint32_t(mode.width) * format.bytes());
+        c.write32(desc + 16, format.pitch(mode.width)); // the primary's, as made
         c.write32(desc + 24, 60);
         format.write(c, desc + 72);
         uint32_t keepGoing = 0;
@@ -245,7 +245,7 @@ std::optional<uint32_t> DirectDraw::invoke(const ComInterface &iface, int index,
         c.write32(p + 4, kSdWidth | kSdHeight | kSdPitch | kSdPixelFormat | kSdRefreshRate);
         c.write32(p + 8, uint32_t(h));
         c.write32(p + 12, uint32_t(w));
-        c.write32(p + 16, uint32_t(w) * format.bytes());
+        c.write32(p + 16, format.pitch(w));
         c.write32(p + 24, 60);
         format.write(c, p + 72);
         return kDDOk;

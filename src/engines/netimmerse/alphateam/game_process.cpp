@@ -5,6 +5,7 @@
 
 #include "common/fs.h"
 #include "common/pe.h"
+#include "emulation/x86/display_modes.h"
 #include "emulation/x86/msvcp60.h"
 #include "emulation/x86/msvcrt.h"
 
@@ -13,7 +14,10 @@
 #include <functional>
 #include <iterator>
 #include <map>
+#include <optional>
 #include <set>
+#include <sstream>
+#include <string>
 
 namespace reluva::netimmerse::alphateam {
 
@@ -31,7 +35,8 @@ Error readFile(const std::filesystem::path &path, std::vector<uint8_t> &out) {
 
 } // namespace
 
-GameProcess::GameProcess(std::filesystem::path gameDir, uint32_t memoryMb) : _dir(std::move(gameDir)) {
+GameProcess::GameProcess(std::filesystem::path gameDir, uint32_t memoryMb, x86::DisplayModeChoice modes)
+    : _dir(std::move(gameDir)) {
     _cpu = std::make_unique<x86::Cpu>(memoryMb << 20);
     _process = std::make_unique<x86::Win32Process>(*_cpu, kProgram, true, true);
     _process->setProgram(kProgram, kInstallFolder);
@@ -78,12 +83,50 @@ GameProcess::GameProcess(std::filesystem::path gameDir, uint32_t memoryMb) : _di
     x86::MediaLibraries::Machine machine;
     machine.directSound = false;
     machine.a3d = true;
+    machine.displayModes = std::move(modes);
     _media = std::make_unique<x86::MediaLibraries>(*_process, machine);
     // Checked with these alone; what it would choose among them all isn't known.
     directX().formats = x86::DirectX::Formats::kPlain;
 }
 
+// The game sets the mode Game.txt keeps (Width, Height and BPP) at its
+// start, and DirectDraw refuses a mode it doesn't list: one chosen from
+// more modes would be, once fewer are offered (the setting turned off, or
+// a smaller desktop). A mode already listed changes nothing.
+void GameProcess::offerSavedMode() {
+    std::optional<std::filesystem::path> file;
+    if (!_saveDir.empty())
+        file = fs::findFile(_saveDir, "Game.txt");
+    if (!file)
+        file = fs::findFile(_dir, "Game.txt");
+    if (!file)
+        return;
+    std::ifstream in(*file);
+    x86::DisplayMode saved;
+    std::string line;
+    while (std::getline(in, line)) {
+        std::istringstream words(line);
+        std::string key;
+        int value = 0;
+        if (!(words >> key >> value))
+            continue;
+        if (key == "Width")
+            saved.width = value;
+        else if (key == "Height")
+            saved.height = value;
+        else if (key == "BPP")
+            saved.bits = value;
+    }
+    // Within what more would offer, at the depths its Options screen has.
+    if (saved.width < 640 || saved.height < 480 || saved.width > 4096 || saved.height > 4096 ||
+        (saved.bits != 16 && saved.bits != 32))
+        return;
+    x86::addDisplayModes(directX().modes, {saved});
+    x86::addDisplayModes(_process->displayModes, {saved});
+}
+
 Error GameProcess::load() {
+    offerSavedMode();
     // The program and every DLL it needs that's in the game folder, found
     // by following imports; the others (Windows', the C runtime's) are
     // stood in for.

@@ -14,8 +14,11 @@ are the SDK headers' (`directx/interfaces.cpp`).
 
 - **DirectDraw:**
   - one adapter with 3D;
-  - the modes `DirectX::modes` lists, those of 8 bits among them once an
-    engine asks for them (`DirectX::offerPalettized`);
+  - the modes `DirectX::modes` lists
+    ([display modes](windows.md#display-modes)), those of 8 bits among
+    them once an engine asks for them (`DirectX::offerPalettized`);
+  - each mode listed with the pitch a surface that wide is made with, its
+    row rounded up to 8 bytes (2736 at 1366 wide at 16 bits);
   - surfaces in the program's memory, as programs lock them and write to
     them;
   - blits (stretching, colour keys, colour and depth fills) and flipping
@@ -280,7 +283,8 @@ have in their tests' records. No engine asks for it yet.
   (`dx::Surface`) with Direct3D 8's interfaces: a texture's first level is
   the same object as the texture, with one reference count for both.
 - **What it says it does:** one adapter, with the 16- and 32-bit modes of
-  `DirectX::modes`, and one hardware device that transforms and lights,
+  `DirectX::modes` ([display modes](windows.md#display-modes)), and one
+  hardware device that transforms and lights,
   with 8 texture stages and 8 streams. It has vertex shaders of version
   1.1 with 96 constants, and pixel shaders of version 1.4 with registers
   that hold -8 to 8.

@@ -351,7 +351,8 @@ int cmdAtRun(int argc, char **argv) {
             "usage: reluva-tool netimmerse at-run <game folder> [-v] [-limit instructions] [-trace count] "
             "[-memory MB] [-log] [-files] [-save folder] [-from frame] [-profile from-to] [-profile-addresses] [-present-late] [-shots folder] [-every frames] [-click frame[@x,y]]... [-move frame@dx,dy]... "
             "[-key frame@vk]... [-quit frame] [-fixed-clock] [-clock-rate frame@n] [-watch dll!export]... [-point frame@x,y]... "
-            "[-calls frame@dll!export] [-dump frame@address,bytes]... [-solved space] [-until-advance]\n");
+            "[-calls frame@dll!export] [-dump frame@address,bytes]... [-solved space] [-until-advance] "
+            "[-moremodes] [-desktop WIDTHxHEIGHT]\n");
         return 2;
     }
     bool verbose = false;
@@ -400,6 +401,9 @@ int cmdAtRun(int argc, char **argv) {
     std::vector<uint64_t> buttonFrames;
     uint64_t limit = 4000000000ull;
     uint32_t memoryMb = 1024;
+    // -moremodes: the display modes of later monitors too, to 1920x1200 or
+    // to -desktop's size (x86::moreDisplayModes).
+    reluva::x86::DisplayModeChoice modes;
     bool log = false;
     std::string shots;
     // -profile from-to: where the program is, sampled every millisecond
@@ -580,10 +584,22 @@ int cmdAtRun(int argc, char **argv) {
             traceCount = std::atoi(argv[++a]);
         else if (arg == "-memory" && a + 1 < argc)
             memoryMb = uint32_t(std::atoi(argv[++a]));
+        else if (arg == "-moremodes")
+            modes.more = true;
+        else if (arg == "-desktop" && a + 1 < argc) {
+            int w = 0;
+            int h = 0;
+            if (std::sscanf(argv[++a], "%dx%d", &w, &h) != 2 || w <= 0 || h <= 0) {
+                std::fprintf(stderr, "-desktop: WIDTHxHEIGHT, not %s\n", argv[a]);
+                return 2;
+            }
+            modes.more = true;
+            modes.desktop = reluva::x86::DisplayMode{w, h, 32};
+        }
     }
     using reluva::netimmerse::alphateam::GameProcess;
     using reluva::x86::Cpu;
-    GameProcess game(argv[2], std::min<uint32_t>(memoryMb, 3072));
+    GameProcess game(argv[2], std::min<uint32_t>(memoryMb, 3072), modes);
     Cpu &cpu = game.cpu();
     if (!saveDir.empty())
         game.setSaveFolder(saveDir);

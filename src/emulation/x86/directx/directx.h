@@ -156,12 +156,10 @@ public:
     enum class Formats { kAll, kPlain } formats = Formats::kAll;
 
     /** A display mode offered: its size, and bits per pixel. */
-    struct Mode {
-        int width;
-        int height;
-        int bits;
-    };
-    // The display modes offered; the desktop's comes from the process.
+    using Mode = DisplayMode;
+    // The display modes DirectDraw and Direct3D 8 offer (EnumDisplaySettings
+    // has the process's own, Win32Process::displayModes); the desktop's
+    // comes from the process.
     std::vector<Mode> modes = {{640, 480, 16}, {800, 600, 16}, {1024, 768, 16},
                                {640, 480, 32}, {800, 600, 32}, {1024, 768, 32}};
     /**

@@ -40,7 +40,12 @@ hardware.
 - **Gamma and brightness** are applied to each frame shown, in place of
   the display's gamma ramp.
 - **Display modes:** the game's choice of resolution and colour depth
-  (640x480 to 1024x768, 16 or 32 bits) is drawn at that size. In exclusive fullscreen, a mode change takes the
+  (640x480 to 1024x768, 16 or 32 bits) is drawn at that size. Its
+  *Screen Resolutions* setting in Reluva, set to more, offers it more
+  than those six, widescreen sizes among them; untried in the game. The
+  mode `Game.txt` keeps is offered too, whatever the setting, so the
+  game can set it again at its start
+  ([options](systems/options.md#in-reluva)). In exclusive fullscreen, a mode change takes the
   desktop's size, as DirectDraw does.
 
 ### Timing and speed

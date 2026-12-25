@@ -23,6 +23,11 @@ Run by `ctest` (and CI) with everything else, or alone with
   the window title's language from the locale archive (one, none, two,
   and a folder that's gone), and the intro movie reported as missing
   content until it's beside the program.
+- **`netimmerse.unit.game_process`** (`tests/engines/netimmerse/unit/game_process.cpp`):
+  the mode `Game.txt` keeps offered with the six of the game's time and
+  with more up to a smaller desktop, and not when it's listed already,
+  too large or 8-bit; the save folder's `Game.txt` read before the
+  install's; and the launcher's Screen Resolutions row.
 - What the game runs on is tested with the shared code:
   `common.unit.jit` (the x86 instructions with the decoded-instruction
   cache and the JIT on and off, 3000 random instruction sequences compared
@@ -169,6 +174,10 @@ For each one, give:
       offered.
 - [ ] Options: each screen resolution and colour depth (640x480 to
       1024x768, 16 and 32 bits); the picture fits the window after each.
+- [ ] Screen Resolutions set to *More, to the Desktop's*: the Options
+      screen lists the larger sizes, up to the desktop's; one of them,
+      widescreen, chosen, a mission played; then the setting turned
+      back, and the game starts at that size still.
 - [ ] Options: brightness and gamma visibly change the picture.
 - [ ] Options: music, voice-over and sound effects volumes each change
       only their own sounds.

@@ -231,15 +231,6 @@ uint32_t typed(const Cpu &c, uint32_t code, uint32_t state) {
 constexpr uint32_t kMonitor = 0x10008; // the one HMONITOR
 constexpr std::string_view kDisplayName = "\\\\.\\DISPLAY1";
 constexpr uint32_t kRefresh = 60;
-constexpr std::array<std::array<int, 2>, 5> kSizes = {
-    {{640, 480}, {800, 600}, {1024, 768}, {1280, 1024}, {1600, 1200}}};
-constexpr std::array<int, 3> kDepths = {8, 16, 32};
-
-struct DisplayMode {
-    int width;
-    int height;
-    int bits;
-};
 
 // Where DEVMODE's display fields are, in each form.
 struct ModeLayout {
@@ -583,8 +574,15 @@ void Win32Process::addXpUserCalls() {
 
 void Win32Process::addXpDisplayCalls() {
     const char *u = kUser;
-    // EnumDisplaySettings(device, number, DEVMODE*): a mode by its number,
-    // or the desktop's own (-1, and -2 the registry's).
+    // The larger sizes of XP's time, in the one list, which the Windows 95
+    // EnumDisplaySettingsA that addMissing keeps reads too.
+    std::vector<DisplayMode> larger;
+    for (const int bits : {8, 16, 32})
+        for (const auto &[width, height] : {std::pair{1280, 1024}, std::pair{1600, 1200}})
+            larger.push_back({width, height, bits});
+    addDisplayModes(displayModes, larger);
+    // EnumDisplaySettings(device, number, DEVMODE*): displayModes by
+    // number, or the desktop's own (-1, and -2 the registry's).
     const auto enumMode = [this](Cpu &c, const ModeLayout &layout) {
         const uint32_t out = c.arg(2);
         if (!c.valid(out, layout.size))
@@ -592,10 +590,9 @@ void Win32Process::addXpDisplayCalls() {
         DisplayMode mode{screenWidth, screenHeight, screenBits};
         const uint32_t number = c.arg(1);
         if (number < uint32_t(-2)) {
-            if (number >= kSizes.size() * kDepths.size())
+            if (number >= displayModes.size())
                 return 0u;
-            const auto &size = kSizes[number % kSizes.size()];
-            mode = {size[0], size[1], kDepths[number / kSizes.size()]};
+            mode = displayModes[number];
         }
         c.write32(out + layout.fields, 0x7c0000); // DM_BITSPERPEL to DM_DISPLAYFREQUENCY
         const uint32_t values[] = {uint32_t(mode.bits), uint32_t(mode.width), uint32_t(mode.height), 0, kRefresh};

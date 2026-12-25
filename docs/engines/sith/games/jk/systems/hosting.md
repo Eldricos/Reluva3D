@@ -396,7 +396,10 @@ Windows does when it fails, and dialog boxes are made but not drawn
     `qsort` at `0x4258e0`, comparing with `0x427b00`), not as DirectDraw
     listed them: a mode of 854 by 480, offered after the others, is the
     sixth, between 800 by 600 and 1024 by 768, and the game, given the
-    index it would have unsorted, took 1024 by 768.
+    index it would have unsorted, took 1024 by 768. DirectDraw lists the
+    854-wide modes with the pitch their surfaces have, rows rounded up
+    to 8 bytes: 856 at 8 bits and 1712 at 16, not 854 and 1708
+    ([display modes](../../../../../common/x86/windows.md#display-modes)).
 
     As it is, the view is cut down from above and below: the 3D's focal
     length is half the view's width over the tangent of half its field

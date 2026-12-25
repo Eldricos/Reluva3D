@@ -76,6 +76,10 @@ MediaLibraries::MediaLibraries(Win32Process &process, const Machine &machine)
         if (_directSound)
             _directSound->provideVersion8();
     }
+    if (machine.displayModes.more) {
+        process.displayModes = moreDisplayModes(std::move(process.displayModes), machine.displayModes.desktop);
+        _directX->modes = moreDisplayModes(std::move(_directX->modes), machine.displayModes.desktop);
+    }
 }
 
 MediaLibraries::~MediaLibraries() = default;

@@ -113,6 +113,8 @@ struct PixelFormat {
     uint32_t rowBytes(int width) const;
     int rows(int height) const { return compressed() ? (height + 3) / 4 : height; }
     ///@}
+    /** The pitch a surface `width` pixels wide is made with: its row, rounded up to 8 bytes. */
+    uint32_t pitch(int width) const { return (rowBytes(width) + 7) & ~7u; }
     /** Where pixel `x`, `y`, or the block it's in, starts, with rows `pitch` bytes apart. */
     uint32_t offset(int x, int y, int pitch) const;
     /** The DDPIXELFORMAT at `p` in the process's memory, and one written there (with its dwSize, 32). */

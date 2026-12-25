@@ -40,9 +40,10 @@ reluva_add_engine_tests(netimmerse
         ${tests}/unit/formats.cpp
         ${tests}/unit/import.cpp
         ${tests}/unit/launcher.cpp
+        ${tests}/unit/game_process.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.formats unit.import unit.launcher engine)
+        unit.formats unit.import unit.launcher unit.game_process engine)
 
 # Its engine test with the game's own files (tests/engines/netimmerse/
 # gamedata.cmake): RELUVA_ALPHATEAM=<the game's folder> ctest -L gamedata.

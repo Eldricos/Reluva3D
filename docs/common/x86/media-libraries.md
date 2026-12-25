@@ -33,6 +33,13 @@ reads which of them a program needs before it's run.
   interfaces take room in the process's memory, and a program of the
   1990s run without them keeps the addresses its tests' records have.
   No host turns them on yet.
+- **More display modes** (`Machine::displayModes`): later monitors'
+  sizes, widescreen among them, up to the desktop's
+  (`DisplayModeChoice::desktop`), through `EnumDisplaySettings`,
+  DirectDraw and Direct3D 8 alike
+  ([display modes](windows.md#display-modes)). Off by default, for the
+  tests' records; LEGO Alpha Team's host turns it on when the player
+  asks.
 - **`x86::MediaScanner`**, and `reluva-tool media-needs <folder>` with it:
   for each program and DLL in a folder,
   - the libraries it imports, and those it only names in its data, in 8-bit

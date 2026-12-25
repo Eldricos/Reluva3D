@@ -9,6 +9,7 @@ add_library(reluva_emulation STATIC
     x86/a3d.cpp
     x86/dciman.cpp
     x86/dib.cpp
+    x86/display_modes.cpp
     x86/video_compression.cpp
     x86/wing.cpp
     x86/a3d_echoes.cpp

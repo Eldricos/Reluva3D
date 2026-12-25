@@ -84,7 +84,7 @@ were low, and the figures here are the corrected ones.
 ### Quick wins
 
 Small, independent and visible. Each is one pull request, and none needs
-another. E1, A1, F1, C1, C2, C3 and B2 are done; what is left of each
+another. E1, A1, F1, C1, C2, C3, B2 and B3 are done; what is left of each
 is under its section.
 
 | Item | What it gives | Effort |
@@ -187,7 +187,7 @@ There are three kinds of games:
 |---|---|---|---|
 | B1 | `GraphicsCapabilities` on `MetaEngine` and one set of graphics keys (a capability-gated Graphics page), with multisampling 2, 4 or 8 and texture quality (forced trilinear, anisotropy, LOD bias, applied in `draw.frag` as Metal's samplers have no bias) for every Renderer3D engine | M | the [key register](#shared-rules) |
 | B2 | Renderer3D's overlay of any size; Sith and NFS stop enlarging theirs. Done: an overlay of another size is brought to the frame's size on the GPU, by the nearest pixel, before it's scaled into the window, so it looks as one the engine enlarged by whole pixels itself would, in every *Pixels* mode; the render check compares it with one enlarged on the processor. A HUD scaling of its own (`hud_scaling`) is still to come | S | |
-| B3 | One list of display modes, with more, widescreen and the desktop's own (from `System::desktopMode`), offered per game through `EnumDisplaySettings`, DirectDraw and Direct3D 8 | S | |
+| B3 | One list of display modes, with more, widescreen and the desktop's own (from `System::desktopMode`), offered per game through `EnumDisplaySettings`, DirectDraw and Direct3D 8. Done: `MediaLibraries::Machine::displayModes` adds later monitors' sizes, up to the desktop's, to the lists Windows and DirectX offer, each mode before the first that sorts after it; every form of `EnumDisplaySettings` reads one list, and DirectDraw lists the pitch its surfaces have (at Jedi Knight's 854 wide too). LEGO Alpha Team offers it as `display_modes`, with the mode its `Game.txt` keeps always offered, untried in the game; Jedi Knight keeps its own widescreen setting, as it saves the mode chosen as its place in the list ([display modes](common/x86/windows.md#display-modes)). The video memory said (C7) is still 32 MB | S | |
 | B4 | `System` keeps the picture's size apart from its logical size | S | A3 |
 | B5 | Render scale inside the GPU renderer, 1x to 4x or "as the window", for every Renderer3D engine; Sith and NFS move onto it | M | B1, B2, B4 |
 | B6 | The compute rasterizer's GPU copies keyed by their guest memory block, so they follow a flip, with rows brought back by a set rather than one range | M | |
@@ -483,7 +483,7 @@ from the game's own DirectX installer.
 | Item | What | Effort |
 |---|---|---|
 | F1 | An "XP-era PC": `MediaLibraries::Machine` switches for Direct3D 8, DirectInput 8 and DirectSound 8, off by default, and a preset turning them on with DirectShow, DirectMusic and the larger mode list; `reluva-tool media-needs` checks with them, and knows `dinput8.dll`. Done (`Machine::directX8`, one switch for the three), but for the preset, which waits for a host to use it | S |
-| F2 | Direct3D 8's gaps: swap chains and `ProcessVertices`, which end the run, and clip planes, which are taken but don't clip; modes and video memory from [B3](#b-higher-resolution-and-anti-aliasing) | M |
+| F2 | Direct3D 8's gaps: swap chains and `ProcessVertices`, which end the run, and clip planes, which are taken but don't clip; its modes are [B3](#b-higher-resolution-and-anti-aliasing)'s (done), its video memory [C7](#c-choosing-the-graphics-api-and-the-voodoo-look)'s | M |
 | F3 | Vertex blending (skinning) in Direct3D 7 and 8's fixed function | S |
 | F4 | DirectSound 8's missing answers: device IDs, speaker set-up, more channels, float and 24-bit buffers | S |
 | F5 | ACM's MPEG Layer-3 decoder, the wave mapper through ACM, MP3 in WAV and AVI | S |

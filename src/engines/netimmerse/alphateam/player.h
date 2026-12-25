@@ -5,6 +5,7 @@
 
 #include "common/events.h"
 #include "common/frame_pacer.h"
+#include "emulation/x86/display_modes.h"
 
 #include <chrono>
 #include <cstdint>
@@ -34,8 +35,10 @@ public:
     /**
      * What it writes (its settings and progress) goes to `saveDir`; its
      * sound goes to `mixer`, if there's one, which must outlive the player.
+     * Its Options screen chooses from `modes`.
      */
-    Player(std::filesystem::path gameDir, std::filesystem::path saveDir, audio::Mixer *mixer = nullptr);
+    Player(std::filesystem::path gameDir, std::filesystem::path saveDir, audio::Mixer *mixer = nullptr,
+           x86::DisplayModeChoice modes = {});
     /** Stops the game and waits for its thread. */
     ~Player();
 
@@ -72,6 +75,7 @@ private:
     std::filesystem::path _dir;
     std::filesystem::path _saveDir;
     audio::Mixer *_mixer;
+    x86::DisplayModeChoice _modes;
     GameProcess *_game = nullptr; // the game thread's, while it runs
     std::thread _thread;
     std::mutex _mutex;

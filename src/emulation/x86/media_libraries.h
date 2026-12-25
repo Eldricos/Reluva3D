@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "emulation/x86/display_modes.h"
 #include "graphics/glide/pipeline.h"
 
 #include <memory>
@@ -89,6 +90,13 @@ public:
         // Voodoo::onComparison). The processor's drawing is the same on
         // every machine, as tests' records need.
         glide::Drawing voodooDrawing = glide::Drawing::kProcessor;
+        // The display modes offered through EnumDisplaySettings, DirectDraw
+        // and Direct3D 8 alike: with `more`, the sizes of later monitors,
+        // widescreen among them, up to the desktop's
+        // (x86::moreDisplayModes), at each depth each offers. Off by
+        // default, as a program that lists the modes runs more of its code
+        // for more: the tests' records keep theirs.
+        DisplayModeChoice displayModes;
     };
     /**
      * Provides the libraries to `process`. They have to outlive the
