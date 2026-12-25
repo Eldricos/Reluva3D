@@ -19,6 +19,17 @@ reluva_add_engine_tools(wof
         tools/data.cpp
         tools/files.cpp)
 
+# Its data viewer, in reluva-viewer (pages/viewer.cpp).
+reluva_add_engine_viewers(wof
+    ACCESSOR wofMetaViewer
+    SOURCES
+        pages/champion_page.cpp
+        pages/hostess_page.cpp
+        pages/puzzle_page.cpp
+        pages/tune_page.cpp
+        pages/viewer.cpp
+        pages/wheel_page.cpp)
+
 # Its tests (tests/engines/wof/), in reluva-tests: the unit tests by
 # topic, and the engine test, without game files (its record in
 # data/engine-record.txt). See docs/DEVELOPMENT.md (Tests).

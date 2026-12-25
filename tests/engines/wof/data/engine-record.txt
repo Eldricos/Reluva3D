@@ -4,3 +4,8 @@ detect.empty: 0
 detect.games: 1
 verify.whole: 1
 run.refused: 1
+viewer.result: ok
+viewer.left: by Esc
+viewer.size: 320x200 at 4:3
+viewer.screens: 36 544e8314d6a1d2c3
+viewer.titles: Wheel of Fortune: Wheel, Round 1 / Wheel of Fortune: Wheel, Round 2 / Wheel of Fortune: Hostess, Picture 0 / Wheel of Fortune: Hostess, Mask 0 / Wheel of Fortune: Hostess, Mask 1 / Wheel of Fortune: Tunes, Tick / Wheel of Fortune: Tunes, Letter Found / Wheel of Fortune: Tunes, Turn Lost / Wheel of Fortune: Tunes, Solved / Wheel of Fortune: Puzzles, Game 0 / Wheel of Fortune: Puzzles, Game 1 / Wheel of Fortune: Puzzles, Game 0 / Wheel of Fortune: Champions / Wheel of Fortune: Wheel, Round 2
