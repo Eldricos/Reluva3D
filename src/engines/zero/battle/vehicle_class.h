@@ -55,14 +55,14 @@ struct SeatClass {
         kPosed,    ///< Is held in a frame of `pose` by which way they aim: 3 across by 3 up and down.
     };
 
-    std::string label;  ///< Its name's key: "common.vehiclepositions.pilot".
-    gfx::Vec3 eye{};    ///< From the seat's middle, turned with it.
-    gfx::Vec3 centre{}; ///< The same, what a camera outside looks at,
-    gfx::Vec3 offset{}; ///< and from there, along the view: right, up, back.
-    float tilt = 0;     ///< How far that looks down, in radians.
-    float firstPersonFov = 1.2217305f;
-    float thirdPersonFov = 1.134464f; ///< Radians, both.
-    std::string firstPerson;          ///< The inside, as seen from the eye.
+    std::string label;                ///< Its name's key: "common.vehiclepositions.pilot".
+    gfx::Vec3 eye{};                  ///< From the seat's middle, turned with it.
+    gfx::Vec3 centre{};               ///< The same, what a camera outside looks at,
+    gfx::Vec3 offset{};               ///< and from there, along the view: right, up, back.
+    float tilt = 0;                   ///< How far that looks down, in radians.
+    float firstPersonFov = 0.837758f; ///< Radians, both (0x4b1610).
+    float thirdPersonFov = 0.837758f;
+    std::string firstPerson; ///< The inside, as seen from the eye.
 
     std::string turretNode; ///< What turns with it; empty for the vehicle itself.
     AimLimits limits{{0, 0}, {0, 0}};
@@ -160,8 +160,8 @@ struct VehicleClass {
         gfx::Vec3 place{};
         float radius = 1;
         float length = 1; ///< How far the spring goes in.
-        float pitch = 1;  ///< Of what it turns it by, up and down,
-        float roll = 1;   ///< and over.
+        float pitch = 0;  ///< Of what it turns it by, the nose down,
+        float roll = 0;   ///< and to its left side down.
     };
     std::vector<SpringBody> springs;
     float altitude = 0.5f; ///< A hover's without those, in metres.

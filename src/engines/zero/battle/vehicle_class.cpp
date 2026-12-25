@@ -337,8 +337,15 @@ private:
             return set(_out.crashSpeed);
         case hashName("AddSpringBody"): {
             const std::vector<float> given = numbers(value);
-            if (given.size() >= 4)
-                _out.springs.push_back({{given[0], given[1], given[2]}, given[3]});
+            if (given.size() < 4)
+                return true;
+            // Away from the ground, until told otherwise (0x472750).
+            const auto away = [](float from) { return from > 0.1f ? -1.0f : from < -0.1f ? 1.0f : 0.0f; };
+            _out.springs.push_back({.place = {given[0], given[1], given[2]},
+                                    .radius = given[3],
+                                    .length = given[3] / 2,
+                                    .pitch = away(given[2]),
+                                    .roll = away(given[0])});
             return true;
         }
         case hashName("BodySpringLength"):

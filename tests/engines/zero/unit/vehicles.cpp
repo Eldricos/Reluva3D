@@ -46,6 +46,20 @@ struct Level {
             tag("ucfb"),
             join({classOf(tag("entc"), "soldier", "man", {{"MaxHealth", "100"}}), ballFor("tank"),
                   classOf(tag("entc"), "hover", "tank", tank),
+                  classOf(tag("entc"), "hover", "bike",
+                          {{"GeometryName", "tank"},
+                           {"MaxHealth", "100"},
+                           {"VelocitySpring", "20"},
+                           {"VelocityDamp", "4"},
+                           {"OmegaXSpring", "3"},
+                           {"OmegaXDamp", "2.5"},
+                           {"OmegaZSpring", "5"},
+                           {"OmegaZDamp", "2"},
+                           {"LevelSpring", "10"},
+                           {"AddSpringBody", "0 0.7 1.5 1.4"},
+                           {"BodyOmegaXSpringFactor", "-2"},
+                           {"AddSpringBody", "-0.5 0.7 -1 1.4"},
+                           {"AddSpringBody", "0.5 0.7 -1 1.4"}}),
                   classOf(tag("entc"), "flyer", "plane",
                           {{"GeometryName", "tank"},
                            {"MaxHealth", "300"},
@@ -138,6 +152,20 @@ void testRide(const std::filesystem::path &dir) {
     CHECK(man.body.alive() && man.body.onGround());
 }
 
+// One ball ahead bears as much as the two behind, by the factors they have untold.
+void testSprings(const std::filesystem::path &dir) {
+    const Level level(dir);
+    const VehicleClass *type = level.book->vehicle("bike", 0);
+    CHECK(type && type->springs.size() == 3);
+    CHECK(type->springs[0].pitch == -2 && type->springs[0].roll == 0);
+    CHECK(type->springs[1].pitch == 1 && type->springs[1].roll == 1 && type->springs[2].roll == -1);
+    CHECK(std::abs(type->springs[0].length - 0.7f) < 0.001f);
+    const Vehicle &bike = *level.battle->vehicle(level.battle->addVehicle("bike", 0, 1, at(0, 0.5f, 0)));
+    level.run(4);
+    CHECK(bike.frame()[5] > 0.99f);
+    CHECK(bike.place()[1] > -0.7f && bike.place()[1] < 1.5f);
+}
+
 void testBreak(const std::filesystem::path &dir) {
     const Level level(dir);
     Battle &battle = *level.battle;
@@ -228,6 +256,7 @@ void testMovingPost(const std::filesystem::path &dir) {
 
 const test::Suite kSuite("zero.unit.vehicles", {
                                                    {"ride", testRide},
+                                                   {"springs", testSprings},
                                                    {"break", testBreak},
                                                    {"flight", testFlight},
                                                    {"recharge", testRecharge},

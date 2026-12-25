@@ -135,8 +135,9 @@ bool Drive::run() {
     const gfx::Vec3 from = _vehicle.place();
     hold(1, {});
     const float drift = length(minus(_vehicle.place(), from));
-    std::printf("  rests %.2f m up, drifting %.2f m a second;", rest, drift);
-    bool right = drift < 0.3f && rest > -1 && rest < 4;
+    const float level = axisOf(_vehicle.frame(), 1)[1]; // 1 is upright
+    std::printf("  rests %.2f m up, %.2f upright, drifting %.2f m a second;", rest, level, drift);
+    bool right = drift < 0.3f && rest > -1 && rest < 4 && level > 0.95f;
     if (_type.kind == VehicleClass::Kind::kFlyer) {
         right = fly() && right;
     } else if (!_type.isBuilding()) {

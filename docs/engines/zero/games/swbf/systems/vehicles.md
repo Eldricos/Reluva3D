@@ -28,8 +28,10 @@ are [classes](../formats/classes.md).
 - It speeds up by `Acceleration` and slows by `Deceleration`. `Traction`
   says how soon it goes the way it points. It turns by `SpinRate` standing
   and `TurnRate` at full speed.
-- How far a spring's push turns it is evened out by how far it is from the
-  middle *(guessed)*.
+- A spring's push turns it, by `BodyOmegaXSpringFactor` and
+  `BodyOmegaZSpringFactor`: positive is the nose down. Without them it's 1
+  away from the side the ball is on, or nothing for a ball in the middle
+  (0x472750). Its length without `BodySpringLength` is half its radius.
 
 ### Flyers
 
@@ -122,6 +124,13 @@ vehicles' one, 15) `SoldierHealth` and `SoldierAmmo` clips, and vehicles
 `VehicleHealth` and `VehicleAmmo` (0x4fad30, 0x4fb700). It can be destroyed
 and mended.
 
+### Sounds
+
+`EngineSound` is heard while somebody drives, by its speed, between
+`TurnOnSound` and `TurnOffSound`. `TakeoffSound`, `LandSound`, `DeathSound`,
+`VehicleCollisionSound`, `FootstepSound0` and `PowerupSound` are heard as
+they say.
+
 ## In Reluva
 
 - `VehicleClass` is what a class says, and `Vehicle` one on the map. It's
@@ -146,5 +155,7 @@ and mended.
 - How the computer's soldiers of the original choose a vehicle
   (`SetAIVehicleNotifyRadius`, `VehicleType`, `NoCombatInterrupt`).
 - How far the original lets a soldier reach to get in.
+- When turrets' and walkers' legs' sounds are heard (`TurretYawSound`,
+  `HydraulicSound`). Reluva leaves them out.
 - What `CockpitTension` and `ScanningRange` do.
 - `all_fly_kwing` names a model that isn't among the files.

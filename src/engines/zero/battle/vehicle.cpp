@@ -294,13 +294,6 @@ void Vehicle::spring(float seconds, const Obstacles &world, std::optional<float>
     _pitch -= _pitch * level * (1 - _grounded);
     _roll -= _roll * level * (1 - _grounded);
 
-    // How far out each is, of the furthest: what turns it.
-    float ahead = 0.1f;
-    float aside = 0.1f;
-    for (const VehicleClass::SpringBody &each : type.springs) {
-        ahead = std::max(ahead, std::abs(each.place[2]));
-        aside = std::max(aside, std::abs(each.place[0]));
-    }
     const gfx::Mat4 frame = _frame;
     bool touches = false;
     float deepest = 0;
@@ -322,8 +315,8 @@ void Vehicle::spring(float seconds, const Obstacles &world, std::optional<float>
         const float in = std::min(1.0f, depth / size);
         deepest = std::max(deepest, depth - size);
         _velocity[1] += (type.velocitySpring * in - type.velocityDamp * falling * (1 - in)) * seconds;
-        pitching += each.pitch * type.pitchSpring * in * each.place[2] / ahead;
-        rolling -= each.roll * type.rollSpring * in * each.place[0] / aside;
+        pitching -= each.pitch * type.pitchSpring * in;
+        rolling += each.roll * type.rollSpring * in;
     }
     if (deepest > 0) { // right in: the ground itself holds it
         _place[1] += deepest;
