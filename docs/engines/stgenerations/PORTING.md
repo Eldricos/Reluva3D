@@ -115,10 +115,10 @@ changing what was there (each engine's tests and records are the same):
 | `--viewer` | `reluva-viewer <entry>` or `reluva-viewer <folder>` ([below](#the-resource-viewer)) |
 | `--story=<section>`, `--combat=<n>` | `story=`, `combat=` in reluva.ini |
 | `-d<level> --debugflags=...` | Developer settings *Console output* and *about* (`debug_level`, `debug_channels`) |
-| `-f`, `--filtering`, `--integer-scaling` | Reluva's display settings: full screen, smooth, whole multiples |
+| `-f`, `--filtering`, `--integer-scaling` | Reluva's display settings: full screen, *Pixels* smoothed, whole multiples |
 | `--engine=stg --game=stg` (forcing the engine) | Not needed: any folder with the game's executable is found, as a release Reluva doesn't know |
 | `stg --help`, `--version`, `--list-engines`, `--list-games` | The launcher; `reluva-tool help stgenerations` |
-| Ctrl+Alt+F (filtering) | Not kept: the *Smooth* display setting |
+| Ctrl+Alt+F (filtering) | Not kept: the *Pixels* display setting |
 | Alt+Enter (full screen) | The same |
 
 ### Settings and saves

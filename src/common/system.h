@@ -25,6 +25,18 @@ namespace reluva {
  */
 struct DisplayOptions {
     static constexpr int kAutoScale = -1;
+    /** How the picture fills the window, unless integerScaling. */
+    enum class Fit {
+        kLetterbox, ///< as large as fits, its shape kept, with borders
+        kStretch,   ///< the whole window, its shape not kept
+        kFill       ///< the whole window, its shape kept, its edges cut off
+    };
+    /** How its pixels are drawn when it's scaled. */
+    enum class Pixels {
+        kSharp,   ///< each as wide as the next at any scale, their edges blended
+        kNearest, ///< each the nearest: at an uneven scale, some a column or row wider
+        kSmooth   ///< smoothed (linear)
+    };
     std::string fullscreenMode = "borderless"; ///< Desktop or exclusive fullscreen, when fullscreen is active.
     int fpsLimit = 0;                          ///< Zero leaves the engine's presentation rate unchanged.
     bool confineMouse = false;                 ///< Confine the visible pointer while the game has focus.
@@ -33,9 +45,10 @@ struct DisplayOptions {
     bool fullscreen = false;                   // start in full screen (Alt+Enter still switches)
     int windowScale = 0;                       // the window as a multiple of the game's size; 0: as it is;
                                                // kAutoScale: 2 where it fits, else 1
-    bool integerScaling = false;               // whole multiples only, with borders
-    bool smooth = false;                       // smoothed (linear) instead of sharp pixels, when scaled
-    bool pauseOnFocusLoss = true;              // suspend gameplay when the window loses focus
+    Fit fit = Fit::kLetterbox;
+    bool integerScaling = false; // whole multiples only, with borders
+    Pixels pixels = Pixels::kSharp;
+    bool pauseOnFocusLoss = true; // suspend gameplay when the window loses focus
     bool titleLanguage = false;
     bool titleVersion = false;
     bool titleFps = false;

@@ -265,6 +265,13 @@ std::map<std::string, std::string> Config::settingsFor(const std::string &target
     return out;
 }
 
+std::vector<std::string> Config::sections() const {
+    std::vector<std::string> out;
+    for (const auto &[name, values] : _sections)
+        out.push_back(name);
+    return out;
+}
+
 std::vector<std::string> Config::targets() const {
     std::vector<std::string> out;
     for (const auto &[name, values] : _sections)

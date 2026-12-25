@@ -35,6 +35,8 @@ public:
 
     /** Makes the shaders, the frame of `width` x `height` and its depth buffer. */
     Error init(int width, int height);
+    /** How the frame, and the overlay over it, are scaled into the window (sharp until it's set). */
+    void setScaleMode(SDL_ScaleMode mode);
     /**
      * Called after each frame is drawn into the window, before it's
      * presented (in the frame's coordinates): the backend's software cursor.
@@ -179,6 +181,7 @@ private:
     SDL_GPUTexture *_msaaDepth = nullptr;
     SDL_Texture *_colorView = nullptr;
     SDL_Texture *_overlay = nullptr;
+    SDL_ScaleMode _scaleMode = SDL_SCALEMODE_PIXELART;
     std::function<void()> _beforePresent;
     bool _lastBrightened = false;
     bool _lastOverlay = false;

@@ -93,6 +93,8 @@ int main(int argc, char **argv) {
 
     Config config;
     config.load(dataDir() / "reluva.ini");
+    if (settings::moveOldKeys(config))
+        config.save();
     desktop::resolvePortablePaths(config, dataDir());
 
     std::optional<GameTarget> direct;

@@ -65,6 +65,8 @@ public:
     ///@}
     /** The game targets' sections, sorted: every section but the global and engine ones. */
     std::vector<std::string> targets() const;
+    /** Every section, sorted. */
+    std::vector<std::string> sections() const;
     /** Every key and value of a section (none if there's no such section). */
     std::map<std::string, std::string> values(const std::string &section) const;
     /**

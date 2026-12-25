@@ -4,6 +4,7 @@
 #include "common/settings.h"
 
 #include "audio/mixer.h"
+#include "common/config.h"
 #include "common/maths.h"
 
 #include <algorithm>
@@ -697,14 +698,34 @@ DisplayOptions display(const std::map<std::string, std::string> &s) {
         d.audioDevice = *v;
     if (const std::string *v = find(s, kWindowScale))
         d.windowScale = *v == "auto" ? DisplayOptions::kAutoScale : std::clamp(std::atoi(v->c_str()), 0, 8);
+    if (const std::string *v = find(s, kFit))
+        d.fit = *v == "stretch" ? DisplayOptions::Fit::kStretch
+                : *v == "fill"  ? DisplayOptions::Fit::kFill
+                                : DisplayOptions::Fit::kLetterbox;
     d.integerScaling = flag(s, kIntegerScaling, d.integerScaling);
-    d.smooth = flag(s, kSmooth, d.smooth);
+    if (const std::string *v = find(s, kPixels))
+        d.pixels = *v == "nearest"  ? DisplayOptions::Pixels::kNearest
+                   : *v == "smooth" ? DisplayOptions::Pixels::kSmooth
+                                    : DisplayOptions::Pixels::kSharp;
     d.pauseOnFocusLoss = flag(s, kPauseOnFocusLoss, d.pauseOnFocusLoss);
     d.titleLanguage = flag(s, kTitleLanguage, d.titleLanguage);
     d.titleVersion = flag(s, kTitleVersion, d.titleVersion);
     d.titleFps = flag(s, kTitleFps, d.titleFps);
     d.vsync = flag(s, kVsync, d.vsync);
     return d;
+}
+
+bool moveOldKeys(Config &config) {
+    bool moved = false;
+    for (const std::string &section : config.sections()) {
+        if (!config.has(section, kOldSmooth))
+            continue;
+        if (!config.has(section, kPixels))
+            config.set(section, kPixels, flag(config.values(section), kOldSmooth, false) ? "smooth" : "sharp");
+        config.unset(section, kOldSmooth);
+        moved = true;
+    }
+    return moved;
 }
 
 int volume(const std::map<std::string, std::string> &s, const char *key, int fallbackPercent) {

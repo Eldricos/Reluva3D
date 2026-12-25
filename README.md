@@ -291,14 +291,17 @@ changes. The settings every engine has:
 | Setting | Choices | Default |
 |---|---|---|
 | Start in | a window, full screen | a window |
-| Window size | as it is, 2x where it fits, 1x to 4x the game's picture | as it is |
-| Scaling | any size (letterboxed), whole multiples only | any size |
-| Pixels | sharp, smoothed | sharp |
+| Window size | as it is, 2x where it fits, 1x to 8x the game's picture | as it is |
+| Fit | letterbox, stretch (its shape not kept), fill (its edges cut off) | letterbox |
+| Scaling | any size, whole multiples only (over Fit) | any size |
+| Pixels | sharp, nearest, smoothed: 2D and 3D pictures alike | sharp |
 | Vertical sync | on, off | on |
 | Master volume | 0% to 200% | 100% |
 
 They're stored in `reluva.ini`: every game's in `[reluva]`, an engine's in
-`[engine:<engine>]`, a game's in its own section.
+`[engine:<engine>]`, a game's in its own section. An older Reluva's
+`smooth` key becomes `pixels` (`smooth=1` is `pixels=smooth`) the first
+time this one starts, and in a library export or game backup it restores.
 
 In a game:
 

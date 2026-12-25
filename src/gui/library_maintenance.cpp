@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "gui/library_maintenance.h"
+#include "common/settings.h"
 #include "common/stream.h"
 #include "common/text.h"
 #include "common/winwrite.h"
@@ -112,7 +113,11 @@ Error readRecord(const fs::path &file, Config &record) {
     std::error_code ec;
     if (!fs::is_regular_file(fs::symlink_status(file, ec)) || ec)
         return failure("Cannot read record", file, ec);
-    return record.load(file);
+    if (Error err = record.load(file))
+        return err;
+    // An export or a backup an older Reluva made.
+    settings::moveOldKeys(record);
+    return Error::success();
 }
 
 void removeStaging(const fs::path &path) {

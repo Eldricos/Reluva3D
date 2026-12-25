@@ -195,23 +195,44 @@ static void testConfig(const std::filesystem::path &tmp) {
     c.set("foo", "engine", "eng");
     c.set("bar", "engine", "other");
     c.set(Config::kGlobalSection, settings::kVsync, "0");
-    c.set(Config::kGlobalSection, settings::kSmooth, "1");
-    c.set(Config::engineSection("eng"), settings::kSmooth, "0");
+    c.set(Config::kGlobalSection, settings::kPixels, "smooth");
+    c.set(Config::engineSection("eng"), settings::kPixels, "sharp");
     c.set(Config::engineSection("eng"), settings::kWindowScale, "auto");
     c.set("foo", settings::kWindowScale, "3");
     CHECK(c.targets().size() == 2 && Config::isEngineSection(Config::engineSection("eng")));
     auto foo = c.settingsFor("foo");
     auto bar = c.settingsFor("bar");
-    CHECK(foo[settings::kVsync] == "0" && foo[settings::kSmooth] == "0" && foo[settings::kWindowScale] == "3");
-    CHECK(bar[settings::kSmooth] == "1" && bar.count(settings::kWindowScale) == 0);
+    CHECK(foo[settings::kVsync] == "0" && foo[settings::kPixels] == "sharp" && foo[settings::kWindowScale] == "3");
+    CHECK(bar[settings::kPixels] == "smooth" && bar.count(settings::kWindowScale) == 0);
     c.unset("foo", settings::kWindowScale);
     CHECK(!c.has("foo", settings::kWindowScale) && c.settingsFor("foo")[settings::kWindowScale] == "auto");
 
     // As the frontend and engines read them: unset is Reluva's default.
     CHECK(settings::display({}) == DisplayOptions{});
     const DisplayOptions d = settings::display(c.settingsFor("foo"));
-    CHECK(!d.fullscreen && d.windowScale == DisplayOptions::kAutoScale && !d.integerScaling && !d.smooth && !d.vsync);
+    CHECK(!d.fullscreen && d.windowScale == DisplayOptions::kAutoScale && !d.integerScaling &&
+          d.pixels == DisplayOptions::Pixels::kSharp && d.fit == DisplayOptions::Fit::kLetterbox && !d.vsync);
     CHECK(settings::display({{settings::kWindowScale, "2"}, {settings::kIntegerScaling, "1"}}).windowScale == 2);
+    CHECK(settings::display({{settings::kWindowScale, "8"}}).windowScale == 8);
+    CHECK(settings::display({{settings::kFit, "stretch"}}).fit == DisplayOptions::Fit::kStretch);
+    CHECK(settings::display({{settings::kFit, "fill"}}).fit == DisplayOptions::Fit::kFill);
+    CHECK(settings::display({{settings::kFit, "zoom"}}).fit == DisplayOptions::Fit::kLetterbox);
+    CHECK(settings::display({{settings::kPixels, "nearest"}}).pixels == DisplayOptions::Pixels::kNearest);
+    CHECK(settings::display({{settings::kPixels, "smooth"}}).pixels == DisplayOptions::Pixels::kSmooth);
+    CHECK(settings::display({{settings::kPixels, "1"}}).pixels == DisplayOptions::Pixels::kSharp);
+    // An older Reluva's smooth, at any level, becomes pixels once; a level's own pixels is kept.
+    Config old;
+    old.set(Config::kGlobalSection, settings::kOldSmooth, "1");
+    old.set(Config::engineSection("eng"), settings::kOldSmooth, "0");
+    old.set("foo", "engine", "eng");
+    old.set("foo", settings::kOldSmooth, "1");
+    old.set("foo", settings::kPixels, "nearest");
+    CHECK(settings::moveOldKeys(old) && !settings::moveOldKeys(old));
+    CHECK(old.get(Config::kGlobalSection, settings::kPixels) == "smooth");
+    CHECK(old.get(Config::engineSection("eng"), settings::kPixels) == "sharp");
+    CHECK(old.get("foo", settings::kPixels) == "nearest");
+    for (const std::string &section : old.sections())
+        CHECK(!old.has(section, settings::kOldSmooth));
     CHECK(settings::volume({}, settings::kMasterVolume) == audio::kMaxVolume);
     CHECK(settings::volume({{settings::kMasterVolume, "200"}}, settings::kMasterVolume) == audio::kMaxBoostVolume);
     CHECK(settings::volume({{settings::kMasterVolume, "50"}}, settings::kMasterVolume) == audio::kMaxVolume / 2);

@@ -5,6 +5,10 @@
 
 #include "common/system.h"
 
+namespace reluva {
+class Config;
+} // namespace reluva
+
 #include <array>
 #include <vector>
 #include <utility>
@@ -227,11 +231,14 @@ private:
 // Each constant is a key; the comment beside it, its values.
 
 // Display (applied by the frontend, System::setDisplayOptions):
-constexpr const char *kFullscreen = "fullscreen";                // "1": start in full screen (default "0")
-constexpr const char *kWindowScale = "window_scale";             // "" (default): leave the window as it is;
-                                                                 // "auto": 2x where it fits, else 1x; "1".."4"
-constexpr const char *kIntegerScaling = "integer_scaling";       // "1": whole multiples only, with borders
-constexpr const char *kSmooth = "smooth";                        // "1": smooth the picture when scaled
+constexpr const char *kFullscreen = "fullscreen";          // "1": start in full screen (default "0")
+constexpr const char *kWindowScale = "window_scale";       // "" (default): leave the window as it is;
+                                                           // "auto": 2x where it fits, else 1x; "1".."8"
+constexpr const char *kFit = "fit";                        // "letterbox" (default), "stretch", "fill"
+constexpr const char *kIntegerScaling = "integer_scaling"; // "1": whole multiples only, with borders
+constexpr const char *kPixels = "pixels";                  // "sharp" (default), "nearest", "smooth"
+// The key pixels replaced ("1": smooth), which moveOldKeys moves.
+constexpr const char *kOldSmooth = "smooth";
 constexpr const char *kVsync = "vsync";                          // "0": don't wait for the display (default "1")
 constexpr const char *kPauseOnFocusLoss = "pause_on_focus_loss"; // "0": no (default "1")
 constexpr const char *kTitleLanguage = "title_language";
@@ -252,6 +259,14 @@ constexpr const char *kMidiInstruments = "midi_instruments";
 
 /** The display settings in `settings`, each one unset at its default. A flag is on for any value but "0". */
 DisplayOptions display(const std::map<std::string, std::string> &settings);
+
+/**
+ * Moves the keys an older Reluva kept to the ones that replaced them, in
+ * every section that has one: kOldSmooth to kPixels. A section that has
+ * both keeps its kPixels.
+ * @return Whether anything moved.
+ */
+bool moveOldKeys(Config &config);
 /**
  * A percentage setting (0..200; `fallbackPercent` when unset or not a
  * number) on the Mixer's scale, where audio::kMaxVolume is 100%.

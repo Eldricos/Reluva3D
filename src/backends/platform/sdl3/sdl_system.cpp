@@ -101,6 +101,19 @@ MouseButton translateButton(uint8_t b) {
     }
 }
 
+// PIXELART rather than nearest for sharp: the same at a whole scale, but at
+// one that isn't, each pixel as wide as the next, its edges blended.
+SDL_ScaleMode scaleMode(DisplayOptions::Pixels pixels) {
+    switch (pixels) {
+    case DisplayOptions::Pixels::kNearest:
+        return SDL_SCALEMODE_NEAREST;
+    case DisplayOptions::Pixels::kSmooth:
+        return SDL_SCALEMODE_LINEAR;
+    default:
+        return SDL_SCALEMODE_PIXELART;
+    }
+}
+
 } // namespace
 
 SdlSystem::SdlSystem() = default;
@@ -179,6 +192,7 @@ Error SdlSystem::init3D(int width, int height, gfx::Renderer3D *&out) {
     }
     _gameW = _gameH = 0;
     auto r = std::make_unique<SdlGpuRenderer>(_gpu, _renderer);
+    r->setScaleMode(scaleMode(_display.pixels));
     if (Error err = r->init(width, height))
         return err;
     _framePacer.reset();
@@ -280,9 +294,7 @@ Error SdlSystem::initGraphics(int width, int height, PixelFormat format) {
     _gameTexture = SDL_CreateTexture(_renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, width, height);
     if (!_gameTexture)
         return Error::fail(std::string("SDL_CreateTexture failed: ") + SDL_GetError());
-    // Unsmoothed, PIXELART rather than nearest: the same as it at a whole
-    // scale, but at one that isn't, each pixel as wide as the next.
-    SDL_SetTextureScaleMode(_gameTexture, _display.smooth ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_PIXELART);
+    SDL_SetTextureScaleMode(_gameTexture, scaleMode(_display.pixels));
 
     _gameW = width;
     _gameH = height;
@@ -320,11 +332,16 @@ void SdlSystem::applyPresentation(int width, int height) {
             }
         }
     }
-    // Scale the frame into the window at any size (letterboxed), or by whole
-    // multiples only, and map mouse coordinates back into its pixels.
-    SDL_SetRenderLogicalPresentation(_renderer, width, height,
-                                     _display.integerScaling ? SDL_LOGICAL_PRESENTATION_INTEGER_SCALE
-                                                             : SDL_LOGICAL_PRESENTATION_LETTERBOX);
+    // Scale the frame into the window as the player chose, and map mouse
+    // coordinates back into its pixels.
+    SDL_RendererLogicalPresentation mode = SDL_LOGICAL_PRESENTATION_LETTERBOX;
+    if (_display.integerScaling)
+        mode = SDL_LOGICAL_PRESENTATION_INTEGER_SCALE;
+    else if (_display.fit == DisplayOptions::Fit::kStretch)
+        mode = SDL_LOGICAL_PRESENTATION_STRETCH;
+    else if (_display.fit == DisplayOptions::Fit::kFill)
+        mode = SDL_LOGICAL_PRESENTATION_OVERSCAN;
+    SDL_SetRenderLogicalPresentation(_renderer, width, height, mode);
     refreshCursor();
 }
 
@@ -1158,13 +1175,14 @@ void SdlSystem::refreshCursor() {
     if (!software) {
         if (_sdlCursor && _sdlCursorScale == pixelScale)
             return;
-        const Cursor points = cursor::scaled(*_cursor, pointScale, _display.smooth);
+        const bool smooth = _display.pixels == DisplayOptions::Pixels::kSmooth;
+        const Cursor points = cursor::scaled(*_cursor, pointScale, smooth);
         SDL_Surface *surface = SDL_CreateSurfaceFrom(points.w, points.h, SDL_PIXELFORMAT_RGBA32,
                                                      const_cast<uint8_t *>(points.rgba.data()), points.w * 4);
         Cursor pixels;
         SDL_Surface *dense = nullptr;
         if (surface && density != 1) {
-            pixels = cursor::scaled(*_cursor, pixelScale, _display.smooth);
+            pixels = cursor::scaled(*_cursor, pixelScale, smooth);
             dense = SDL_CreateSurfaceFrom(pixels.w, pixels.h, SDL_PIXELFORMAT_RGBA32, pixels.rgba.data(), pixels.w * 4);
             if (dense)
                 SDL_AddSurfaceAlternateImage(surface, dense);
@@ -1206,7 +1224,7 @@ void SdlSystem::refreshCursor() {
         }
     }
     if (_cursorTexture)
-        SDL_SetTextureScaleMode(_cursorTexture, _display.smooth ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_PIXELART);
+        SDL_SetTextureScaleMode(_cursorTexture, scaleMode(_display.pixels));
     _softwareCursor = true;
     if (!_mouseInside)
         _mouseInside = SDL_GetMouseFocus() == _window;

@@ -95,6 +95,8 @@ int main(int argc, char **argv) {
 
     Config config;
     config.load(configPath());
+    if (settings::moveOldKeys(config))
+        config.save();
     desktop::resolvePortablePaths(config, dataDir());
     setDeveloperMode(config.get(Config::kGlobalSection, "developer_mode", "0") == "1");
 

@@ -55,18 +55,30 @@ const std::vector<GameOption> &launcher_parts::sharedSettings() {
                       {"1", "1x"},
                       {"2", "2x"},
                       {"3", "3x"},
-                      {"4", "4x"}}});
+                      {"4", "4x"},
+                      {"5", "5x"},
+                      {"6", "6x"},
+                      {"7", "7x"},
+                      {"8", "8x"}}});
+        v.push_back({settings::kFit,
+                     "Fit",
+                     "How the picture fills the window or screen. Stretch changes its shape; Fill keeps it and cuts "
+                     "off what's beyond the window's edges. Whole multiples, below, win over this.",
+                     true,
+                     {{"letterbox", "Letterbox"}, {"stretch", "Stretch"}, {"fill", "Fill, Edges Cut Off"}}});
         v.push_back({settings::kIntegerScaling,
                      "Scaling",
                      "Whole multiples keep every pixel sharp, with black borders.\n"
                      "They only show where the picture is scaled by an uneven amount (most full screens).",
                      true,
-                     {{"0", "Any Size, Letterboxed"}, {"1", "Whole Multiples Only"}}});
-        v.push_back({settings::kSmooth,
+                     {{"0", "Any Size"}, {"1", "Whole Multiples Only"}}});
+        v.push_back({settings::kPixels,
                      "Pixels",
-                     "Smoothing only shows where the picture is scaled by an uneven amount.",
+                     "How the picture's pixels look when it's scaled by an uneven amount. Sharp keeps each as wide "
+                     "as the next; Nearest leaves some a column wider, and shrinks a picture drawn larger than the "
+                     "window without smoothing it; Smoothed blurs them.",
                      true,
-                     {{"0", "Sharp"}, {"1", "Smoothed"}}});
+                     {{"sharp", "Sharp"}, {"nearest", "Nearest"}, {"smooth", "Smoothed"}}});
         v.push_back({settings::kVsync,
                      "Vertical Sync",
                      "Wait for the display's refresh: no tearing.",

@@ -238,6 +238,13 @@ SDL_GPURenderPass *SdlGpuRenderer::beginPass(const SDL_FColor *clear, bool keepS
     return SDL_BeginGPURenderPass(_cmd, &color, 1, &depth);
 }
 
+void SdlGpuRenderer::setScaleMode(SDL_ScaleMode mode) {
+    _scaleMode = mode;
+    for (SDL_Texture *t : {_colorView, _gammaView, _overlay})
+        if (t)
+            SDL_SetTextureScaleMode(t, mode);
+}
+
 Error SdlGpuRenderer::init(int width, int height) {
     _width = width;
     _height = height;
@@ -333,6 +340,7 @@ Error SdlGpuRenderer::init(int width, int height) {
     if (!_colorView)
         return sdlError("Cannot show the 3D frame");
     SDL_SetTextureBlendMode(_colorView, SDL_BLENDMODE_NONE);
+    SDL_SetTextureScaleMode(_colorView, _scaleMode);
 
     // The brightness pass: a second frame, the first as a texture to draw
     // from, and a quad covering it (clip space; v down the frame).
@@ -352,6 +360,7 @@ Error SdlGpuRenderer::init(int width, int height) {
     if (!_gammaView)
         return sdlError("Cannot show the 3D frame");
     SDL_SetTextureBlendMode(_gammaView, SDL_BLENDMODE_NONE);
+    SDL_SetTextureScaleMode(_gammaView, _scaleMode);
     _frameTexture = _nextId++;
     _textures[_frameTexture] = Texture{_color, 1}; // clamped, no mipmaps
 
@@ -359,9 +368,7 @@ Error SdlGpuRenderer::init(int width, int height) {
     if (!_overlay)
         return sdlError("Cannot create the overlay");
     SDL_SetTextureBlendMode(_overlay, SDL_BLENDMODE_BLEND);
-    // Sharp pixels, the same size each at a scale that isn't whole (nearest
-    // makes a one-pixel stroke one pixel or two by where it falls).
-    SDL_SetTextureScaleMode(_overlay, SDL_SCALEMODE_PIXELART);
+    SDL_SetTextureScaleMode(_overlay, _scaleMode);
 
     const uint8_t white[4] = {255, 255, 255, 255};
     gfx::TextureParams wp;
