@@ -1,6 +1,6 @@
 # Wheel of Fortune: puzzles (`ANSWERS.DAT`)
 
-> **Status:** partial · **Checked on:** the 1987 release's one file, all 1,008 puzzles · **Confidence:** confirmed unless marked
+> **Status:** decoded · **Checked on:** the 1987 release's one file, all 1,008 puzzles · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -45,7 +45,14 @@ is XORed with one of four in the program, a row each (`0x016c` in
 
 ## In Reluva
 
-Not read yet. Only the size is checked: that it's what the count says.
+`src/engines/wof/formats/puzzles.cpp` reads them, and can change the marks.
+
+- **What's refused:** a file whose size isn't what the count says, and a
+  puzzle with anything but the letters above or with a category past `J`.
+  Verify Game Files says so too: the file can't be checked by its contents,
+  as the game writes to it.
+- `reluva-tool wof puzzles` lists them, with those that have been played, and
+  the data viewer's Puzzles page shows them a game at a time.
 
 ## Sources and checks
 

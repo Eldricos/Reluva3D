@@ -1,6 +1,6 @@
 # Wheel of Fortune: champions (`CLIST.DAT`)
 
-> **Status:** partial · **Checked on:** a list with two champions, and ones the original wrote · **Confidence:** confirmed
+> **Status:** decoded · **Checked on:** a list with two champions, and ones the original wrote · **Confidence:** confirmed
 
 ## Overview
 
@@ -29,7 +29,10 @@ Places are in order of winnings, the most first.
 
 ## In Reluva
 
-Not read yet.
+`src/engines/wof/formats/champions.cpp` reads and writes it. A list that says
+it has more than ten, or is cut short, is refused. What the original leaves
+after a name isn't kept: Reluva writes zeros there. `reluva-tool wof champions`
+lists them, and the data viewer's Champions page shows them.
 
 ## Sources and checks
 

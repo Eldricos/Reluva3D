@@ -40,5 +40,5 @@ isn't the same pixel for pixel.
 ## Used by
 
 - The testbed: D for its DOS screen (`reluva-viewer testbed`).
-- No engine yet. Wheel of Fortune's will
+- Wheel of Fortune, so far in its data viewer
   ([screen.md](../../engines/wof/systems/screen.md#letters)).

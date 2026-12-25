@@ -1,6 +1,6 @@
 # Wheel of Fortune: sound and time
 
-> **Status:** not started · **Checked against:** what the running original told its speaker, and the code · **Confidence:** from the code unless marked
+> **Status:** partial · **Checked against:** what the running original told its speaker, and the code · **Confidence:** from the code unless marked
 
 ## Overview
 
@@ -44,8 +44,9 @@ a tune starts. After that the timer is only given each note's divisor
 
 ## In Reluva
 
-Not done yet. [pc-speaker.md](../../../common/audio/pc-speaker.md)'s code
-plays such tunes.
+Not in the game yet. The data viewer's Tunes page plays them, with
+[pc-speaker.md](../../../common/audio/pc-speaker.md)'s code, and
+`reluva-tool wof tune` saves one as a WAVE file.
 
 ## Sources and checks
 

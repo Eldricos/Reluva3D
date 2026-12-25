@@ -30,11 +30,11 @@ Each ends with something that runs, with its tests and docs.
      pixels look squat.
 
    `reluva-viewer testbed` shows them: press D.
-3. **The files read** (next). A reader for each format, commands in `reluva-tool`,
-   and data viewer pages for the wheel, wedges, hostess, tunes and
-   puzzles. Text, tunes and tables are read from the player's `MENU.EXE`,
-   never copied into our source.
-4. **The screen.** The board, letters, hostess, wheel and score table, drawn
+3. **The files read** (done). A reader for each format, commands in
+   `reluva-tool`, and data viewer pages for the wheel, wedges, hostess,
+   tunes, puzzles and champions. Text, tunes and tables are read from the
+   player's `MENU.EXE`, never copied into our source.
+4. **The screen** (next). The board, letters, hostess, wheel and score table, drawn
    natively and compared pixel by pixel with the original's memory, text
    apart.
 5. **The rules.** Turns, spinning, vowels, solving, free spins, bankruptcy,

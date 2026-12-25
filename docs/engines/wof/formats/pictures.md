@@ -1,6 +1,6 @@
 # Wheel of Fortune: pictures (`WHEELS.DAT`, `VALUES.DAT`, `CHAMPS.DAT`, `GIRL.DAT`)
 
-> **Status:** partial · **Checked on:** the 1987 release's four files, every record · **Confidence:** layout confirmed; behaviour from the code
+> **Status:** decoded · **Checked on:** the 1987 release's four files, every record · **Confidence:** layout confirmed; behaviour from the code
 
 ## Overview
 
@@ -22,12 +22,18 @@ other from the top, with nothing between them. The four colours are in
 | 0 | 2 | Width in bits, twice the pixels |
 | 2 | 2 | Height in rows |
 | 4 | width / 8 × height | The pixels |
+| then | 0 or 1 | A 0, if that makes the record's size even: only a wedge's 379 bytes need it |
 
 | File | Records | Bytes each | Pixels | What |
 |---|---|---|---|---|
 | `WHEELS.DAT` | 144 | 1,300 | 72x72 | The wheel, turned: 48 for each of three rounds |
 | `VALUES.DAT` | 72 | 380 | 20x75 | The wedge at the pointer: 24 for each round |
 | `CHAMPS.DAT` | 1 | 2,564 | 320x32 | The champions screen's heading |
+
+- **The wheel's pictures** are in the order of their numbers.
+- **The wedges** are, in each round, from the last to the first: number 23
+  comes first (`0x0efc`). Their numbers are those of
+  [the wheel's values](menu-exe.md#tables-in-its-data).
 
 `CHAMPS.DAT` is 2,688 bytes: the 124 after its picture are zeros, and the
 game doesn't read them (`0x14c3`).
@@ -58,15 +64,19 @@ in turn while the wheel spins.
 - **The wheel and wedges** for a round are read as it starts, one round's
   after another's in each file (`0x0d77`). The wheel turns by going
   down through its pictures, and the wedge goes down one each time the
-  wheel comes to an even one (`0x0bd4`): it's half the wheel's number,
-  rounded up, and 47's is 0.
+  wheel comes to an odd one (`0x0c8c`): it's half the wheel's number,
+  rounded down *(confirmed)*. 0 and 1 show wedge 0, 46 and 47 wedge 23.
 - **The hostess** is drawn through her mask: a pixel is what was there AND
   the mask, OR the picture (`0x283d`).
 
 ## In Reluva
 
-Not read yet. The pixels are as [cga.md](../../../common/graphics/cga.md)'s
-code reads them.
+- `src/engines/wof/formats/pictures.cpp` reads them all, the pixels with
+  [cga.md](../../../common/graphics/cga.md)'s code, and draws the hostess
+  through her mask. `src/engines/wof/game_data.cpp` sorts them by round and
+  number.
+- `reluva-tool wof pictures` saves them, and the data viewer's Wheel,
+  Hostess and Champions pages show them.
 
 ## Sources and checks
 
@@ -76,3 +86,8 @@ code reads them.
   says, the records fill the first two exactly, and the hostess's 40
   pictures and masks fill hers. All were seen on the screen of the running
   original.
+- **The wedges** each say what the program's table has at their number, all
+  72. Which one goes with which picture of the wheel was read from the
+  original's memory at eight moments of a spin.
+- **Reluva's 237 pictures** are the same, pixel for pixel, as a separate
+  script's reading of the files.

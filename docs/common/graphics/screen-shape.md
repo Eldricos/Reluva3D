@@ -14,8 +14,8 @@ window the screen's shape with `System::setScreenShape`
 - The mouse is still given in the game's own pixels, and the game's own
   pointer is stretched as the picture is.
 
-Not for 3D pictures, which are drawn at whatever size the window needs, nor
-for the engines' data viewers. The player has no setting for it.
+Not for 3D pictures, which are drawn at whatever size the window needs. The
+player has no setting for it.
 
 ## How it works
 
@@ -46,5 +46,5 @@ An engine calls `setScreenShape(4, 3)` before `initGraphics(320, 200, ...)`:
 ## Used by
 
 - The testbed: D for its DOS screen (`reluva-viewer testbed`).
-- No engine yet. Wheel of Fortune's will
+- Wheel of Fortune, so far in its data viewer
   ([screen.md](../../engines/wof/systems/screen.md#colours)).

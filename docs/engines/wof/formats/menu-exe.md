@@ -1,6 +1,6 @@
 # Wheel of Fortune: the program (`MENU.EXE`)
 
-> **Status:** partial · **Checked on:** the 1987 release's one file · **Confidence:** confirmed unless marked
+> **Status:** decoded · **Checked on:** the 1987 release's one file · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -69,11 +69,20 @@ the start-up code (`0x97ae`).
 | `0x058c` | The 21 consonants, the same |
 | `0x0d7e` to `0x117e` | The tunes and effects ([sound.md](../systems/sound.md)) |
 
+The tables' texts are ended by a 0. The categories and the title's rows are
+as wide as the board, 13 letters, with spaces to place them.
+
 ## In Reluva
 
-Not read yet. The text, tunes and tables will be read from the player's
-own copy, unpacked by [mz.md](../../../common/mz.md)'s code; `reluva-tool
-mz-info` does that by hand.
+- `src/engines/wof/formats/program.cpp` unpacks the player's own copy, with
+  [mz.md](../../../common/mz.md)'s code, and reads the tables above. Any
+  other text is read by its offset.
+- **The offsets hold for this one program.** Every table is checked for
+  being one: the names are capitals, the two orders of letters make the
+  alphabet, the tunes end. Any other program is refused, and said not to be
+  the 1987 release's.
+- `reluva-tool wof program` prints the wheels, the tunes' lengths and every
+  text with its offset.
 
 ## Sources and checks
 

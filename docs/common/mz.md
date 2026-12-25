@@ -94,5 +94,5 @@ many and then their offsets.
 
 ## Used by
 
-- No engine yet. Wheel of Fortune's will read its text, tunes and tables
-  with it ([menu-exe.md](../engines/wof/formats/menu-exe.md)).
+- Wheel of Fortune, for the game's text, tunes and tables
+  ([menu-exe.md](../engines/wof/formats/menu-exe.md)).

@@ -51,5 +51,5 @@ Its pixels weren't square: see [screen-shape.md](screen-shape.md).
 ## Used by
 
 - The testbed: D for its DOS screen (`reluva-viewer testbed`).
-- No engine yet. Wheel of Fortune's will
+- Wheel of Fortune, for its pictures
   ([pictures.md](../../engines/wof/formats/pictures.md)).

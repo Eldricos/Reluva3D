@@ -49,6 +49,14 @@ extended. The facts themselves are on their pages, each with its source.
 | Command | What it does |
 |---|---|
 | `files` | Lists a game folder's files, with their sizes |
+| `program` | Prints the wheels, the tunes' lengths, and every text with its offset |
+| `puzzles` | Lists the puzzles, and which have been played |
+| `champions` | Lists the champions |
+| `pictures` | Saves the wheel, wedges, hostess and heading as PNG files |
+| `tune` | Saves a tune as a WAVE file, as the PC's speaker plays it |
+
+What the last two save, and what the others print, is the game's: keep it out
+of the repository.
 
 The research scripts are in
 [tools/wof-re/](../../../tools/wof-re/README.md): they unpack, disassemble

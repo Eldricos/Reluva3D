@@ -52,5 +52,5 @@ done. Nor is how the small speaker itself coloured the sound.
 ## Used by
 
 - The testbed: D for its DOS screen, then Space (`reluva-viewer testbed`).
-- No engine yet. Wheel of Fortune's will
+- Wheel of Fortune, so far in its data viewer
   ([sound.md](../../engines/wof/systems/sound.md)).

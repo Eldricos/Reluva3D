@@ -15,6 +15,8 @@ release*. ShareData's later editions haven't been looked at.
 ## Where it stands
 
 - The game is recognised, and Verify Game Files checks it.
+- All its files are read, and the [data viewer](#the-data-viewer) shows what
+  they hold.
 - Starting it says that it can't be played yet.
 - How the original works is written up, most of it from its code, in
   [formats/](#this-folder) and [systems/](#this-folder). What's next is in
@@ -31,6 +33,19 @@ import: copy them off their floppy disk into any folder.
 - **A copy that's been played** is as good as a new one: the game marks its
   puzzles as used in `ANSWERS.DAT`, so that file isn't expected to be as it
   was sold.
+
+## The data viewer
+
+`reluva-viewer <game folder>` shows what the files hold, on a screen like the
+game's. Tab goes to the next page, Esc leaves.
+
+| Page | What | Keys |
+|---|---|---|
+| Wheel | Each round's wheel, the wedge at its pointer, and the program's list of them | Left/Right: turn it; Up/Down: the round; Space: turn it by itself |
+| Hostess | Her 20 pictures, through their masks | Left/Right: the one named; B: what's behind them; M: the masks |
+| Tunes | The tunes and effects, a bar for each note | Up/Down: the tune; Space or Enter: play or stop |
+| Puzzles | A game's four puzzles, and whether they've been played | Left/Right: the game; Page Up/Down: ten games; Home/End: first/last |
+| Champions | The champions list, under its heading | |
 
 ## This folder
 
@@ -58,6 +73,9 @@ import: copy them off their floppy disk into any folder.
 | Path | What |
 |---|---|
 | `wof.cpp` | The `MetaEngine`: recognising the game, checking its files |
+| `game_data.cpp` | Everything read from the game's folder |
+| `formats/` | The readers: the program, the pictures, the puzzles, the champions |
+| `pages/` | The data viewer's pages |
 | `metadata/` | The game's details, for the launcher |
 | `tools/` | `reluva-tool wof` commands (`reluva-tool help wof` lists them) |
 
