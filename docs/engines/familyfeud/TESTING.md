@@ -166,6 +166,8 @@ Then in the game, once alone and once as two families:
 - On the board the clock counts 30 seconds, one tune a second; three strikes
   give the others their chance.
 - F1 turns the sound off and on.
+- A key, mouse button or controller button added in **Game Controls** does what
+  it's set to, and one that spells a letter still types it in a name.
 - Pause/Break, once turned on in Settings, stops the clock and the tune. The
   picture is black against the clock, and dimmed where there's no limit. So
   does losing the focus.
@@ -189,6 +191,7 @@ With the tools:
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 2026-12-25 | ShareData, 1987 | Linux, on a virtual screen | [The launcher's list](../../launcher-integration.md#checklist), by scripted clicks and screenshots: the details, Game Settings' tabs, a key and a mouse button added in Game Controls and used in the game, a key already taken refused; the window's title with its options; the window losing the focus at an answer without a limit (dimmed) and against the clock (black), silent, the clock going on from the same second; Pause/Break, F12 (nothing taken while paused), resizing; times launched and played; a backup restored over spoilt saves; a file missing and one cut short, told and then repaired; the folder moved and located; and a whole game lost to the computer, no champion written, and `N` going back to the launcher. Not yet: a real display, speakers and controller, fullscreen, the computer's excuse (the scripted keys passed over it), a whole game by a person |
 | 2026-12-25 | ShareData, 1987 | Linux, on a virtual screen | Three whole games by scripted keys, with questions made up and Reluva started with the game: two families, and one family that wins and one that loses against the computer. Fast Money with the big prize, a pause in it, F1 with the music, the champions written with the saves and offered in the next game, `Y` and `N` |
 | 2026-12-25 | ShareData, 1987 | Linux, on a virtual screen | The game's beginnings, by scripted keys and screenshots: names, face-offs alone and as two families, families in turn, the clock's seconds by the sound written to a file, pausing against the clock and without one, and leaving; with frame caps of 30 and 240, and VSync on and off. Not yet: losing the focus, a real display and speakers, a whole game by a person |
 | 2026-12-25 | ShareData, 1987 | Linux, on a virtual screen | The list above, in the launcher, by scripted clicks and screenshots: the played copy, one without the two files play writes, and one with `qs7.ff` taken out and `logo.cut` cut short |

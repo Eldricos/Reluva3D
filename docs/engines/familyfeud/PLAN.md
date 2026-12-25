@@ -78,8 +78,10 @@ Each phase ends with something that runs, is tested and is committed.
    *Gate:* played from title to ending both ways. How it was met: every
    picture, wait and tune of whole sittings, and three games in the real
    window by scripted keys ([TESTING.md](TESTING.md#against-the-originals-own-code)).
-7. **The launcher checklist and playthroughs** (next): the game-files test, and a
-   whole game of each kind by a person.
+7. **The launcher checklist and playthroughs** (under way): the game-files test
+   and the launcher's list are done ([TESTING.md](TESTING.md#last-checked)).
+   *Gate:* a whole game of each kind, against the computer and of two families,
+   played by a person.
 
 ### Checking against the original
 
@@ -106,7 +108,9 @@ Each phase ends with something that runs, is tested and is committed.
 | Icon | A DOS program has none: the generated one |
 | Saves and backups | `champs.lst` and `flags.ff`, kept under the save path. The first run starts from the game folder's, and never writes to them |
 | Remapping controls | Every key the game asks for by itself. Names and answers are typed, so there letters stay letters. The game has no controls menu |
+| Documents | None: the folder holds no manual or readme |
 | Players | One set of controls: two families take turns at one keyboard |
+| Joystick events | Taken as they come, only through the bindings: the original knows no joystick |
 | Continue Game | Not offered: the original can't save a game under way |
 | Options | Sound, and `mono`'s drawing, in place of the command line's words |
 | Pause | Offered. The picture is black where a question could be thought over with the clock stopped |
