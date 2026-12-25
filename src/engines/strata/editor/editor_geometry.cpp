@@ -162,6 +162,13 @@ void Editor::insertPrefab(const std::string &name) {
         status("Can't insert " + name + ": " + e.message);
         return;
     }
+    // Refused on an empty map, it would be refused anywhere: not kept to paste at the mouse.
+    std::string error;
+    Level empty;
+    if (edit::pasteSectors(empty, prefab, {}, _content.things, error).empty()) {
+        status("Can't insert " + name + ", which can't be pasted anywhere: " + error);
+        return;
+    }
     _geometry = std::move(prefab);
     _geometryName = "the prefab " + name;
     _popup = Popup::kNone;

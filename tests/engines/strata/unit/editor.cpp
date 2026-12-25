@@ -375,6 +375,17 @@ void testPrefabPopup(const std::filesystem::path &tmp) {
     k.editor->event(e);
     CHECK(k.editor->statusText().find("Can't insert crate: crate.smap: can't be opened") != std::string::npos);
     CHECK(writeMap(level, k.content.textures) == now);
+
+    // One that reads but has no area is refused as it is clicked, not offered to paste elsewhere.
+    std::ofstream(folder / "flat.smap") << "strata-map 1\nvertex 0 0\nvertex 64 0\n"
+                                           "sector floor=0 ceiling=128 floortex=- ceiltex=- light=1\n"
+                                           "wall 0 1 front=0 fm=TECH\nwall 1 0 front=0 fm=TECH\n";
+    k.key(key::kEscape);
+    k.key('p', both);
+    k.click(kPrefabX, prefabRowY(1));
+    CHECK(k.editor->statusText() ==
+          "Can't insert flat, which can't be pasted anywhere: The pasted sectors have no area.");
+    CHECK(writeMap(level, k.content.textures) == now);
 }
 
 // A prefab clicked while a name is being typed for one is inserted, and the name dropped: the next click on the

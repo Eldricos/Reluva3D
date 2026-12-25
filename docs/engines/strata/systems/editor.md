@@ -138,8 +138,9 @@ copied (Ctrl+Shift+C) as a prefab, by a name of letters, digits, `_` and
 `-`, asking before it replaces one. Clicking a prefab inserts it at the
 middle of the view as a paste is, selected to be dragged where it goes;
 where it can't go, the status line says why, and Ctrl+Shift+V pastes it
-at the mouse instead. A prefab that doesn't read, or has nothing to
-insert, is refused with the reason, the map left as it was. A prefab
+at the mouse instead. A prefab that doesn't read, has nothing to
+insert, or couldn't be pasted anywhere (its sectors have no area, say)
+is refused with the reason, the map left as it was. A prefab
 isn't changed by inserting it: to change one, insert it, change it, copy
 it and save it again by its name.
 
