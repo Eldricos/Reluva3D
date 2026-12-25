@@ -33,13 +33,12 @@ namespace reluva::keen {
 
 namespace {
 
-constexpr int kPlayed = 4;      // episodes, from the first
+constexpr int kEpisodes = 5;
 constexpr int kFirstGalaxy = 4; // the first with the second engine
-constexpr const char *kNotPlayed = "This episode can't be played in Reluva yet";
 
-// Which episode a game is, or 0 for one that can't be played.
-int playedEpisode(const std::string &gameId) {
-    for (int episode = 1; episode <= kPlayed; ++episode)
+// Which episode a game is, or 0 for none.
+int episodeOf(const std::string &gameId) {
+    for (int episode = 1; episode <= kEpisodes; ++episode)
         if (gameId == "keen" + std::to_string(episode))
             return episode;
     return 0;
@@ -61,9 +60,9 @@ public:
     KeenEngine(System &system, const GameTarget &target) : _sys(system), _target(target) {}
 
     Error run() override {
-        const int episode = playedEpisode(_target.gameId);
+        const int episode = episodeOf(_target.gameId);
         if (!episode)
-            return Error::fail(std::string(kNotPlayed) + ": it's only recognised and imported.");
+            return Error::fail("There's no such episode of Commander Keen: " + _target.gameId);
         _sys.setWindowTitle("Reluva - " + _target.description);
         _sys.setMouseCursorVisible(false);
         try {
@@ -141,7 +140,7 @@ SavedGameInfo describeSave(const std::string &id, const std::string &name, const
 // By the digits that the game or its player has for them.
 std::vector<SavedGameInfo> listSaves(const GameTarget &target) {
     std::vector<SavedGameInfo> saves;
-    const int episode = playedEpisode(target.gameId);
+    const int episode = episodeOf(target.gameId);
     if (!episode)
         return saves;
     const auto say = [](int32_t score, int done) {
@@ -153,9 +152,11 @@ std::vector<SavedGameInfo> listSaves(const GameTarget &target) {
         const auto file = galaxy::findSave(target.savePath, target.path, episode, slot);
         galaxy::SavedGame game;
         if (file && readFile(*file, bytes) && galaxy::unpackStart(bytes, episode, game))
-            saves.push_back(describeSave(std::to_string(slot + 1), game.name,
-                                         say(game.progress.score, int(std::ranges::count(game.progress.done, true))),
-                                         *file));
+            saves.push_back(
+                describeSave(std::to_string(slot + 1), game.name,
+                             say(game.progress.score,
+                                 int(std::ranges::count_if(game.progress.done, [](int how) { return how != 0; }))),
+                             *file));
     }
     for (char slot = '1'; episode < kFirstGalaxy && slot <= '9'; ++slot) {
         const auto file = vorticons::findSave(target.savePath, target.path, episode, slot);
@@ -204,31 +205,26 @@ public:
 
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
-        if (!findGame(gameId))
+        const int episode = episodeOf(gameId);
+        if (!episode)
             return caps;
-        if (const int episode = playedEpisode(gameId)) {
-            const bool isGalaxy = episode >= kFirstGalaxy;
-            caps.resume = true;
-            caps.actionBindings = true;
-            caps.nativeControls = NativeControls::kLimited;
-            caps.nativeControlsNotice = std::string("Keys chosen in the game's own ") +
-                                        (isGalaxy ? "control panel" : "keyboard window (F3)") +
-                                        " work as well as the launcher's, and don't change those.";
-            caps.manualPause = true;
-            caps.fpsRestriction = std::string("The game draws a picture for each of its own steps, ") +
-                                  (isGalaxy ? "at most 35 a second." : "about 24 a second.");
-            return caps;
-        }
-        caps.resumeRestriction = kNotPlayed;
-        caps.pauseRestriction = kNotPlayed;
-        caps.fpsRestriction = kNotPlayed;
+        const bool isGalaxy = episode >= kFirstGalaxy;
+        caps.resume = true;
+        caps.actionBindings = true;
+        caps.nativeControls = NativeControls::kLimited;
+        caps.nativeControlsNotice = std::string("Keys chosen in the game's own ") +
+                                    (isGalaxy ? "control panel" : "keyboard window (F3)") +
+                                    " work as well as the launcher's, and don't change those.";
+        caps.manualPause = true;
+        caps.fpsRestriction = std::string("The game draws a picture for each of its own steps, ") +
+                              (isGalaxy ? "at most 35 a second." : "about 24 a second.");
         return caps;
     }
 
     std::vector<SavedGameInfo> savedGames(const GameTarget &target) const override { return listSaves(target); }
 
     std::vector<InputAction> inputActions(const std::string &gameId) const override {
-        const int episode = playedEpisode(gameId);
+        const int episode = episodeOf(gameId);
         if (!episode)
             return {};
         return actionsOf(episode < kFirstGalaxy ? vorticons::controlKeys() : galaxy::controlKeys());

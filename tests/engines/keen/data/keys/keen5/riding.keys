@@ -1,0 +1,101 @@
+# Four levels, by which an elevator opens; then every elevator, each way, and the teleporter.
+wait 5
+# Level 4.
+place 9 55
+wait 1
+tap ctrl
+wait 12
+tap alt
+wait 3
+place 57 2
+wait 18
+tap alt
+wait 3
+place 57 4
+wait 14
+answer enter enter enter enter enter enter enter enter enter enter
+wait 40
+# Level 6.
+place 24 67
+wait 1
+tap ctrl
+wait 12
+tap alt
+wait 3
+place 34 26
+wait 14
+tap alt
+wait 3
+place 34 28
+wait 14
+tap alt
+wait 3
+place 34 30
+wait 68
+answer enter enter enter enter enter enter enter enter enter enter
+wait 40
+# Level 8.
+place 39 55
+wait 1
+tap ctrl
+wait 12
+tap alt
+wait 3
+place 11 56
+wait 29
+answer enter enter enter enter enter enter enter enter enter enter
+wait 40
+# Level 10.
+place 24 41
+wait 1
+tap ctrl
+wait 12
+tap alt
+wait 3
+place 28 55
+wait 38
+answer enter enter enter enter enter enter enter enter enter enter
+wait 40
+# Up to the top of the base, and down.
+place 26 57
+wait 12
+place 26 57
+wait 2
+press up
+wait 8
+release up
+wait 110
+place 24 32
+wait 12
+place 24 32
+wait 2
+press up
+wait 8
+release up
+wait 110
+# Down to its lowest part, and up.
+place 22 57
+wait 12
+place 22 57
+wait 2
+press up
+wait 8
+release up
+wait 110
+place 24 78
+wait 12
+place 24 78
+wait 2
+press up
+wait 8
+release up
+wait 110
+# From the moon.
+place 44 107
+wait 12
+place 44 107
+wait 2
+press up
+wait 8
+release up
+wait 110

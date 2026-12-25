@@ -19,7 +19,7 @@ keen4.run: KEEN4E.EXE: it isn't from a release Reluva knows
 keen5.import.files: 4
 keen5.detect: Commander Keen 5: The Armageddon Machine (unknown release)
 keen5.verify: passes
-keen5.run: This episode can't be played in Reluva yet: it's only recognised and imported.
+keen5.run: KEEN5E.EXE: it isn't from a release Reluva knows
 keen1.viewer: ok
 keen1.viewer.screens: 67 0b172c19b52758ae
 keen1.viewer.heard: yes
@@ -124,3 +124,37 @@ keen4.alone.56: bf3a05378ec73d65
 keen4.alone.64: 3d96f0f015821f71
 keen4.alone.72: ec27d6b4f0af2bb5
 keen4.alone.save.1: hi: 0 points, 0 levels done
+keen5.play.ended: ok
+keen5.play.opening: 3454751ea1d892cd
+keen5.play.title: 790f095ec2a1acc5
+keen5.play.menu: b3337b34aad1dbcb
+keen5.play.map: cea1bdec29bb9815
+keen5.play.panel: f9b41a1ebc6a7fd3
+keen5.play.saved: da31531548c5d130
+keen5.play.help: 754c524eb9db3bad
+keen5.play.level: ae58cb9d1a46eead
+keen5.play.jump: 913c9e6b8ff8349d
+keen5.play.right: d50eb4f4d45d852d
+keen5.play.done: 4f602d5f960076e1
+keen5.play.save.1: hi: 0 points, 0 levels done
+keen5.resume.ended: ok
+keen5.resume.paused: 72fe76003f2fdd0d
+keen5.resume.map: cea1bdec29bb9815
+keen5.resume.status: 62001fef8a7921e9
+keen5.resume.level: f84ca250b232f0c1
+keen5.resume.died: 610604b4832b0791
+keen5.resume.map again: f76a6dd198c3fb55
+keen5.resume.save.1: hi: 0 points, 0 levels done
+keen5.missing.ended: error: Saved game 4 can't be read.
+keen5.missing.save.1: hi: 0 points, 0 levels done
+keen5.alone.ended: ok
+keen5.alone.8: 76ba8d5040d304dc
+keen5.alone.16: 201ba040d0b64159
+keen5.alone.24: 926f093b8978bf85
+keen5.alone.32: 926f093b8978bf85
+keen5.alone.40: 926f093b8978bf85
+keen5.alone.48: 84804e0d62e08a6d
+keen5.alone.56: 9c2ec081c1270311
+keen5.alone.64: 249a2099671bfcf1
+keen5.alone.72: 1351e7613f06ba65
+keen5.alone.save.1: hi: 0 points, 0 levels done

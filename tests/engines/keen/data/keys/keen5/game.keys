@@ -1,0 +1,855 @@
+# The whole of episode 5: into every level and to its way out or its fuses, gone to at once, and
+# to the ending.
+wait 5
+# Level 1.
+place 23 84
+wait 1
+tap ctrl
+wait 12
+place 34 8
+wait 8
+press up
+wait 18
+release up
+wait 34
+# Level 2.
+place 24 79
+wait 1
+tap ctrl
+wait 12
+place 4 18
+wait 7
+place 4 18
+wait 7
+place 4 18
+wait 7
+place 4 18
+wait 7
+place 4 18
+wait 7
+place 4 18
+wait 7
+place 4 18
+wait 7
+place 4 18
+wait 7
+place 4 23
+wait 6
+place 4 23
+wait 6
+place 63 9
+wait 8
+press up
+wait 18
+release up
+wait 34
+# Level 3.
+place 12 55
+wait 1
+tap ctrl
+wait 12
+place 141 12
+wait 7
+place 141 12
+wait 7
+place 141 12
+wait 7
+place 141 12
+wait 7
+place 141 12
+wait 7
+place 141 12
+wait 7
+place 141 12
+wait 7
+place 141 12
+wait 7
+place 141 17
+wait 6
+place 141 17
+wait 6
+place 9 3
+wait 7
+place 9 3
+wait 7
+place 9 3
+wait 7
+place 9 3
+wait 7
+place 9 3
+wait 7
+place 9 3
+wait 7
+place 9 3
+wait 7
+place 9 3
+wait 7
+place 9 3
+wait 7
+place 9 3
+wait 7
+place 9 3
+wait 7
+place 9 3
+wait 7
+place 9 3
+wait 7
+place 9 3
+wait 7
+place 9 3
+wait 7
+place 9 3
+wait 7
+place 9 8
+wait 8
+press up
+wait 18
+release up
+wait 34
+# Level 4.
+place 9 55
+wait 1
+tap ctrl
+wait 12
+tap alt
+wait 3
+place 57 2
+wait 18
+tap alt
+wait 3
+place 57 4
+wait 14
+answer enter enter enter enter enter enter enter enter enter enter
+wait 40
+# Level 5.
+place 24 61
+wait 1
+tap ctrl
+wait 12
+place 195 3
+wait 7
+place 195 3
+wait 7
+place 195 3
+wait 7
+place 195 3
+wait 7
+place 195 3
+wait 7
+place 195 3
+wait 7
+place 195 3
+wait 7
+place 195 3
+wait 7
+place 195 3
+wait 7
+place 195 3
+wait 7
+place 195 3
+wait 7
+place 195 3
+wait 7
+place 195 3
+wait 7
+place 195 3
+wait 7
+place 195 3
+wait 7
+place 195 3
+wait 7
+place 195 3
+wait 7
+place 195 3
+wait 7
+place 195 3
+wait 7
+place 195 3
+wait 7
+place 195 3
+wait 7
+place 195 3
+wait 7
+place 195 3
+wait 7
+place 195 3
+wait 7
+place 195 3
+wait 7
+place 195 3
+wait 7
+place 195 3
+wait 7
+place 195 2
+wait 6
+place 195 2
+wait 6
+place 193 18
+wait 8
+press up
+wait 18
+release up
+wait 34
+# Level 6.
+place 24 67
+wait 1
+tap ctrl
+wait 12
+tap alt
+wait 3
+place 34 26
+wait 14
+tap alt
+wait 3
+place 34 28
+wait 14
+tap alt
+wait 3
+place 34 30
+wait 68
+answer enter enter enter enter enter enter enter enter enter enter
+wait 40
+# Level 8.
+place 39 55
+wait 1
+tap ctrl
+wait 12
+tap alt
+wait 3
+place 11 56
+wait 29
+answer enter enter enter enter enter enter enter enter enter enter
+wait 40
+# Level 10.
+place 24 41
+wait 1
+tap ctrl
+wait 12
+tap alt
+wait 3
+place 28 55
+wait 38
+answer enter enter enter enter enter enter enter enter enter enter
+wait 40
+# Level 11.
+place 24 19
+wait 1
+tap ctrl
+wait 12
+place 7 33
+wait 8
+press up
+wait 18
+release up
+wait 34
+# Level 13.
+place 38 107
+wait 1
+tap ctrl
+wait 12
+tap alt
+wait 3
+place 22 2
+wait 31
+answer enter enter enter enter enter enter enter enter enter enter
+wait 40
+# Level 7.
+place 33 55
+wait 1
+tap ctrl
+wait 12
+place 113 4
+wait 7
+place 113 4
+wait 7
+place 113 4
+wait 7
+place 113 4
+wait 7
+place 113 4
+wait 7
+place 113 4
+wait 7
+place 113 4
+wait 7
+place 113 4
+wait 7
+place 113 4
+wait 7
+place 113 4
+wait 7
+place 113 4
+wait 7
+place 113 4
+wait 7
+place 113 4
+wait 7
+place 113 4
+wait 7
+place 113 4
+wait 7
+place 113 8
+wait 6
+place 113 8
+wait 6
+place 194 6
+wait 7
+place 194 6
+wait 7
+place 194 6
+wait 7
+place 194 6
+wait 7
+place 194 6
+wait 7
+place 194 6
+wait 7
+place 194 6
+wait 7
+place 194 6
+wait 7
+place 194 6
+wait 7
+place 194 11
+wait 8
+press up
+wait 18
+release up
+wait 34
+# Level 9.
+place 24 44
+wait 1
+tap ctrl
+wait 12
+place 100 5
+wait 7
+place 100 5
+wait 7
+place 100 5
+wait 7
+place 100 5
+wait 7
+place 100 5
+wait 7
+place 100 5
+wait 7
+place 100 5
+wait 7
+place 100 5
+wait 7
+place 100 5
+wait 7
+place 100 5
+wait 7
+place 100 5
+wait 7
+place 100 5
+wait 7
+place 100 5
+wait 7
+place 24 4
+wait 7
+place 24 4
+wait 7
+place 24 4
+wait 7
+place 24 4
+wait 7
+place 24 4
+wait 7
+place 24 4
+wait 7
+place 24 4
+wait 7
+place 24 4
+wait 7
+place 24 4
+wait 7
+place 24 4
+wait 7
+place 24 4
+wait 7
+place 24 4
+wait 7
+place 24 4
+wait 7
+place 24 4
+wait 7
+place 24 5
+wait 6
+place 24 5
+wait 6
+place 5 7
+wait 8
+press up
+wait 18
+release up
+wait 34
+# Level 12: a key opens the way, then a mine is led to the machine, which it blows up.
+place 24 15
+wait 1
+tap ctrl
+wait 12
+place 26 63
+wait 6
+place 26 63
+wait 6
+place 26 63
+wait 6
+place 26 63
+wait 6
+place 53 5
+wait 70
+place 53 5
+wait 4
+press up
+wait 12
+release up
+wait 10
+place 55 5
+wait 6
+place 54 4
+wait 16
+place 55 4
+wait 58
+place 54 5
+wait 4
+place 53 5
+wait 10
+place 52 5
+wait 10
+place 51 5
+wait 10
+place 50 5
+wait 4
+place 49 5
+wait 10
+place 48 5
+wait 10
+place 47 5
+wait 10
+place 46 5
+wait 4
+place 45 5
+wait 10
+place 44 5
+wait 10
+place 43 5
+wait 10
+place 42 5
+wait 4
+place 41 5
+wait 10
+place 40 5
+wait 10
+place 39 5
+wait 10
+place 38 5
+wait 4
+place 37 5
+wait 4
+place 37 5
+wait 4
+place 37 5
+wait 4
+place 36 5
+wait 4
+place 36 5
+wait 4
+place 35 5
+wait 4
+place 35 5
+wait 4
+place 35 5
+wait 4
+place 35 5
+wait 4
+place 35 5
+wait 4
+place 35 5
+wait 4
+place 35 5
+wait 4
+place 35 5
+wait 4
+place 35 5
+wait 4
+place 35 6
+wait 4
+place 35 6
+wait 4
+place 35 6
+wait 4
+place 35 6
+wait 4
+place 35 6
+wait 4
+place 35 6
+wait 4
+place 34 6
+wait 4
+place 34 6
+wait 4
+place 34 6
+wait 4
+place 34 6
+wait 4
+place 34 6
+wait 4
+place 34 6
+wait 4
+place 34 6
+wait 4
+place 34 6
+wait 4
+place 34 6
+wait 4
+place 34 6
+wait 4
+place 34 7
+wait 4
+place 34 7
+wait 4
+place 34 7
+wait 4
+place 34 7
+wait 4
+place 34 7
+wait 4
+place 34 7
+wait 4
+place 33 7
+wait 4
+place 33 7
+wait 4
+place 32 7
+wait 4
+place 32 7
+wait 4
+place 31 7
+wait 4
+place 31 7
+wait 4
+place 30 7
+wait 4
+place 30 7
+wait 4
+place 29 7
+wait 4
+place 29 7
+wait 4
+place 28 7
+wait 4
+place 28 7
+wait 4
+place 27 7
+wait 4
+place 27 7
+wait 4
+place 27 7
+wait 4
+place 26 7
+wait 4
+place 26 7
+wait 4
+place 25 7
+wait 4
+place 25 7
+wait 4
+place 24 7
+wait 4
+place 24 7
+wait 4
+place 23 7
+wait 4
+place 23 7
+wait 4
+place 23 7
+wait 4
+place 23 7
+wait 4
+place 23 7
+wait 4
+place 23 7
+wait 4
+place 23 7
+wait 4
+place 23 7
+wait 4
+place 23 7
+wait 4
+place 23 8
+wait 4
+place 23 8
+wait 4
+place 23 8
+wait 4
+place 23 8
+wait 4
+place 23 8
+wait 4
+place 23 8
+wait 4
+place 22 8
+wait 4
+place 22 8
+wait 4
+place 21 8
+wait 4
+place 21 8
+wait 4
+place 21 8
+wait 4
+place 21 8
+wait 4
+place 21 8
+wait 4
+place 21 8
+wait 4
+place 21 8
+wait 4
+place 21 8
+wait 4
+place 21 8
+wait 4
+place 21 8
+wait 4
+place 21 9
+wait 4
+place 21 9
+wait 4
+place 21 9
+wait 4
+place 21 9
+wait 4
+place 21 9
+wait 4
+place 21 9
+wait 4
+place 20 9
+wait 4
+place 20 9
+wait 4
+place 19 9
+wait 4
+place 19 9
+wait 4
+place 19 9
+wait 4
+place 19 9
+wait 4
+place 19 9
+wait 4
+place 19 9
+wait 4
+place 19 9
+wait 4
+place 19 9
+wait 4
+place 19 8
+wait 4
+place 19 8
+wait 4
+place 19 7
+wait 4
+place 19 7
+wait 4
+place 19 7
+wait 4
+place 19 7
+wait 4
+place 19 7
+wait 4
+place 19 7
+wait 4
+place 19 7
+wait 4
+place 19 7
+wait 4
+place 18 7
+wait 4
+place 18 7
+wait 4
+place 18 7
+wait 4
+place 18 7
+wait 4
+place 18 7
+wait 4
+place 18 7
+wait 4
+place 18 7
+wait 4
+place 18 7
+wait 4
+place 18 7
+wait 4
+place 18 7
+wait 4
+place 18 8
+wait 4
+place 18 8
+wait 4
+place 18 8
+wait 4
+place 18 8
+wait 4
+place 18 8
+wait 4
+place 18 8
+wait 4
+place 17 8
+wait 4
+place 17 8
+wait 4
+place 17 8
+wait 4
+place 17 8
+wait 4
+place 17 8
+wait 4
+place 17 8
+wait 4
+place 17 8
+wait 4
+place 17 8
+wait 4
+place 17 8
+wait 4
+place 17 9
+wait 4
+place 17 9
+wait 4
+place 17 9
+wait 4
+place 17 9
+wait 4
+place 17 9
+wait 4
+place 17 9
+wait 4
+place 16 9
+wait 4
+place 16 9
+wait 4
+place 16 9
+wait 4
+place 16 9
+wait 4
+place 16 9
+wait 4
+place 16 9
+wait 4
+place 16 9
+wait 4
+place 16 9
+wait 4
+place 16 9
+wait 4
+place 16 9
+wait 4
+place 16 10
+wait 4
+place 16 10
+wait 4
+place 16 10
+wait 4
+place 16 10
+wait 4
+place 16 10
+wait 4
+place 16 10
+wait 4
+place 16 10
+wait 4
+place 16 10
+wait 4
+place 16 10
+wait 4
+place 16 10
+wait 4
+place 16 10
+wait 4
+place 16 10
+wait 4
+place 16 10
+wait 4
+place 16 10
+wait 4
+place 16 10
+wait 4
+place 16 10
+wait 4
+place 16 10
+wait 4
+place 16 10
+wait 4
+place 16 9
+wait 4
+place 16 9
+wait 4
+place 16 8
+wait 4
+place 16 8
+wait 4
+place 16 7
+wait 4
+place 16 7
+wait 4
+place 16 7
+wait 4
+place 16 7
+wait 4
+place 16 7
+wait 4
+place 16 7
+wait 4
+place 16 7
+wait 4
+place 16 7
+wait 4
+place 16 7
+wait 4
+place 16 7
+wait 4
+place 16 7
+wait 4
+place 16 7
+wait 4
+place 17 13
+wait 4
+place 17 13
+wait 4
+place 17 13
+wait 4
+place 17 13
+wait 4
+place 17 13
+wait 4
+place 17 13
+wait 4
+place 17 13
+wait 4
+place 17 13
+wait 4
+place 17 13
+wait 4
+place 17 13
+wait 4
+place 17 13
+wait 4
+place 17 13
+wait 4
+place 17 13
+wait 4
+place 17 13
+wait 4
+place 17 13
+wait 4
+place 17 13
+wait 4
+place 17 7
+wait 3
+place 30 5
+wait 37
+answer enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter enter

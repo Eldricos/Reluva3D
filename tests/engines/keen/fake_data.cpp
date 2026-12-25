@@ -5,6 +5,8 @@
 
 #include "common/bytes.h"
 #include "engines/keen/galaxy/episode.h"
+#include "engines/keen/galaxy/keen.h"
+#include "engines/keen/galaxy/map_walk.h"
 #include "engines/keen/galaxy/program.h"
 #include "engines/keen/vorticons/episode.h"
 #include "tests/support/lzexe_writer.h"
@@ -766,7 +768,8 @@ GalaxyLevel drawnLevel(const std::vector<std::string> &rows, const std::map<char
     return level;
 }
 
-// A line of episode 4's table of states: how it's run is as the reader's Runs.
+// A line of episode 4 or 5's table of states: how it's run is as the reader's Runs, and what it does by where the
+// program has that, or 0.
 struct MadeState {
     int at;
     int left;
@@ -813,8 +816,8 @@ void makeGalaxy(const std::filesystem::path &dir, int episode) {
     writeGalaxy(dir, episode, {}, levels, lists, [](Bytes &) {});
 }
 
-void makePlayableGalaxy(const std::filesystem::path &dir) {
-    const GalaxyPlaces &at = kGalaxy[0];
+void makePlayableGalaxy(const std::filesystem::path &dir, int episode) {
+    const GalaxyPlaces &at = kGalaxy[size_t(episode - 4)];
     // The sides and the behaviours of ground, points and what's deadly.
     Bytes lists(at.tileCount * 2 + at.maskedCount * 7);
     for (size_t side = 0; side < 4; ++side)
@@ -845,43 +848,62 @@ void makePlayableGalaxy(const std::filesystem::path &dir) {
     levels[19] = drawnLevel(rows, infos);
 
     // Keen's states at their places, in the ways that the test needs, with the program's functions for them.
-    constexpr uint32_t kTouch = 0xcca9;
-    constexpr uint32_t kPlain = 0xb52e;
-    const std::vector<MadeState> states = {
-        {0x98c, 124, 125, 3, true, 4, 0, 0xbb95, kTouch, 0xd2a2, 0x98c},      // stands
-        {0x9aa, 126, 126, 3, true, 60, 0, 0xbb95, kTouch, 0xd2a2, 0x98c},     // waits
-        {0x1094, 127, 128, 4, true, 6, 0x18, 0xbe2c, kTouch, 0xd35f, 0x1094}, // walks
-        {0x1166, 129, 130, 2, false, 0, 0, 0xc35b, kTouch, 0xd448, 0x1184},   // jumps
-        {0x1184, 129, 130, 2, false, 0, 0, 0xc35b, kTouch, 0xd448, 0x11a2},   // then higher
-        {0x11a2, 131, 132, 3, false, 50, 0, 0xc35b, kTouch, 0xd448, 0x11a2},  // falls
-        {0xd6a, 133, 134, 0, true, 9, 0, 0xc995, kTouch, 0xd2a2, 0xd88},      // shoots
-        {0xd88, 133, 134, 0, true, 6, 0, 0, kTouch, 0xd2a2, 0x98c},
-        {0x1738, 135, 135, 1, false, 6, 0x40, 0xe65a, 0, 0xe722, 0x1738}, // a shot
-        {0x17b0, 136, 136, 0, false, 12, 0, 0, 0, kPlain, 0},
-        {0xcf2, 137, 137, 2, false, 100, 0, 0xcbb9, 0, kPlain, 0xcf2}, // dies
-        {0xd10, 137, 137, 2, false, 100, 0, 0xcbb9, 0, kPlain, 0xd10},
-        {0x1f28, 0, 0, 1, false, 20, 0, 0, 0, kPlain, 0},              // worth points
-        {0x14ec, 0, 0, 3, false, 0x168, 0, 0xdf9f, 0, kPlain, 0x14ec}, // on the map
-        {0x15a0, 0, 0, 1, false, 4, 0x18, 0xdfe0, 0, kPlain, 0x15a0},
-        {0x15ee, 138, 138, 0, false, 10, 0, 0, 0, kPlain, 0x15ee}, // a flag, then on its way
-        {0x1666, 138, 138, 2, false, 6, 0, 0xe4b4, 0, kPlain, 0x1684},
-        {0x1684, 138, 138, 4, false, 60, 0, 0xe4df, 0, kPlain, 0x15ee},
-        {0x1456, 0, 0, 2, false, 0, 0, 0, 0, 0, 0},
-        {0x1474, 129, 129, 2, false, 0, 0, 0, 0, 0, 0}};
+    const galaxy::Episode &game = galaxy::episodeOf(episode);
+    const auto place = [&](galaxy::Action action) {
+        const auto found =
+            std::ranges::find_if(game.actions, [&](const auto &function) { return function.does == action; });
+        return found == game.actions.end() ? 0 : uint32_t(found->at);
+    };
+    namespace actions = galaxy::keen_actions;
+    const galaxy::KeenStates &keen = game.keen;
+    const uint32_t touch = uint32_t(game.contacts.front().at);
+    const uint32_t standing = place(actions::drawStanding);
+    const uint32_t inAir = place(actions::drawInAir);
+    const uint32_t plain = place(galaxy::drawPlain);
+    const uint32_t fly = place(actions::air);
+    constexpr int kStateLine = 0x1e;
+    std::vector<MadeState> states = {
+        {keen.stand, 124, 125, 3, true, 4, 0, place(actions::stand), touch, standing, keen.stand},
+        {keen.wait, 126, 126, 3, true, 60, 0, place(actions::stand), touch, standing, keen.stand},
+        {keen.walk[0], 127, 128, 4, true, 6, 0x18, place(actions::walk), touch, place(actions::drawWalking),
+         keen.walk[0]},
+        {keen.jump, 129, 130, 2, false, 0, 0, fly, touch, inAir, keen.jump + kStateLine},
+        {keen.jump + kStateLine, 129, 130, 2, false, 0, 0, fly, touch, inAir, keen.fall[0]},
+        {keen.fall[0], 131, 132, 3, false, 50, 0, fly, touch, inAir, keen.fall[0]},
+        {keen.shoot, 133, 134, 0, true, 9, 0, place(actions::shoot), touch, standing, keen.shoot + kStateLine},
+        {keen.shoot + kStateLine, 133, 134, 0, true, 6, 0, 0, touch, standing, keen.stand},
+        {keen.shot, 135, 135, 1, false, 6, 0x40, place(galaxy::flyShot), 0, place(galaxy::drawShot), keen.shot},
+        {keen.burst, 136, 136, 0, false, 12, 0, 0, 0, plain, 0},
+        {keen.die[0], 137, 137, 2, false, 100, 0, place(actions::die), 0, plain, keen.die[0]},
+        {keen.die[1], 137, 137, 2, false, 100, 0, place(actions::die), 0, plain, keen.die[1]},
+        {game.items.rising, 0, 0, 1, false, 20, 0, 0, 0, plain, 0},
+        {game.map.stands, 0, 0, 3, false, 0x168, 0, place(galaxy::map_actions::stand), 0, plain, game.map.stands},
+        {game.map.walks, 0, 0, 1, false, 4, 0x18, place(galaxy::map_actions::walk), 0, plain, game.map.walks},
+        {game.scoreBox, 0, 0, 2, false, 0, 0, 0, 0, 0, 0},
+        {game.demoBox, 129, 129, 2, false, 0, 0, 0, 0, 0, 0}};
+    // A flag, which in episode 4 first flies to its place.
+    const int flag = episode == 4 ? 0x15ee : 0x148a;
+    states.push_back({flag, 138, 138, 0, false, 10, 0, 0, 0, plain, flag});
+    if (episode == 4) {
+        states.push_back({0x1666, 138, 138, 2, false, 6, 0, 0xe4b4, 0, plain, 0x1684});
+        states.push_back({0x1684, 138, 138, 4, false, 60, 0, 0xe4df, 0, plain, flag});
+    }
     const auto change = [&](Bytes &image) {
-        constexpr size_t kData = 0x2ee70;
+        const size_t data = episode == 4 ? 0x2ee70 : 0x30340;
+        const size_t randomNumbers = episode == 4 ? 0x1ed32 : 0x1fcd2;
         for (const MadeState &state : states)
-            put(image, kData + size_t(state.at), stateLine(state));
-        const galaxy::Words &words = galaxy::episodeOf(4).words;
-        for (const auto &[place, text] :
+            put(image, data + size_t(state.at), stateLine(state));
+        const galaxy::Words &words = game.words;
+        for (const auto &[at, text] :
              {std::pair(words.newGame, "NEW"), {words.loadGame, "LOAD"}, {words.quit, "QUIT"}, {words.empty, "-"}})
-            put(image, kData + place, fromText(text));
+            put(image, data + at, fromText(text));
         for (size_t i = 0; i < 256; ++i)
-            image[0x1ed32 + i] = uint8_t(i * 167);
+            image[randomNumbers + i] = uint8_t(i * 167);
         // The colours of the opening and the story, each as itself.
-        for (const size_t colors : {0x1ee, 0x208, 0x219})
+        for (const size_t colors :
+             {game.screens.storyColors, game.screens.lettersColors, game.screens.whiteLettersColors})
             for (size_t i = 0; i < ega::kColors; ++i)
-                image[kData + colors + i] = uint8_t(i);
+                image[data + colors + i] = uint8_t(i);
     };
     // A demo of the first level, in which he walks and jumps.
     const GalaxyParts parts = {.pictures = 400,
@@ -889,7 +911,7 @@ void makePlayableGalaxy(const std::filesystem::path &dir) {
                                .glyphs = 110,
                                .plainTiles = true,
                                .demo = {1, 0, 8, 0, 30, 9, 10, 0x19, 60, 9, 20, 5}};
-    writeGalaxy(dir, 4, parts, levels, lists, change);
+    writeGalaxy(dir, episode, parts, levels, lists, change);
 }
 
 } // namespace reluva::keen::test

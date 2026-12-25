@@ -1,0 +1,188 @@
+# Places on the map and keys chosen at random; the original and Reluva go the same way with them.
+wait 3
+place 26 58
+ticks 4
+press right down
+wait 20
+release right down
+wait 2
+ticks 5
+press up
+wait 3
+release up
+wait 2
+ticks 3
+press up
+wait 4
+release up
+wait 1
+ticks 3
+press left
+wait 11
+release left
+wait 4
+ticks 3
+press up
+wait 21
+release up
+wait 4
+ticks 2
+press up
+wait 4
+release up
+wait 1
+place 25 33
+ticks 3
+press left
+wait 8
+release left
+wait 4
+ticks 2
+press left
+wait 3
+release left
+wait 2
+ticks 4
+press right up
+wait 26
+release right up
+wait 2
+ticks 3
+press up
+wait 12
+release up
+wait 5
+ticks 5
+press up
+wait 15
+release up
+wait 3
+ticks 3
+press up
+wait 13
+release up
+wait 1
+place 28 17
+ticks 3
+press left
+wait 4
+release left
+wait 2
+ticks 2
+press right up
+wait 11
+release right up
+wait 3
+ticks 2
+press up
+wait 16
+release up
+wait 3
+ticks 4
+press left up
+wait 16
+release left up
+wait 4
+ticks 5
+press up
+wait 6
+release up
+wait 2
+ticks 4
+press right up
+wait 15
+release right up
+wait 5
+place 27 58
+ticks 2
+press left up
+wait 4
+release left up
+wait 3
+ticks 3
+press up
+wait 10
+release up
+wait 3
+ticks 4
+press left up
+wait 3
+release left up
+wait 1
+ticks 3
+press up
+wait 11
+release up
+wait 1
+ticks 4
+press up
+wait 15
+release up
+wait 2
+ticks 3
+press left
+wait 3
+release left
+wait 3
+place 39 108
+ticks 5
+press left
+wait 24
+release left
+wait 1
+ticks 3
+press up
+wait 4
+release up
+wait 4
+ticks 5
+press left down
+wait 21
+release left down
+wait 4
+ticks 3
+press up
+wait 19
+release up
+wait 3
+ticks 3
+press up
+wait 5
+release up
+wait 1
+ticks 2
+press left up
+wait 12
+release left up
+wait 3
+place 22 58
+ticks 3
+press right
+wait 12
+release right
+wait 2
+ticks 4
+press down
+wait 11
+release down
+wait 5
+ticks 4
+press left down
+wait 14
+release left down
+wait 4
+ticks 2
+press down
+wait 16
+release down
+wait 1
+ticks 3
+press left down
+wait 25
+release left down
+wait 4
+ticks 3
+press right down
+wait 15
+release right down
+wait 2

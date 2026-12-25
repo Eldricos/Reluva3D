@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// reluva-tool's `keen record` for episode 4.
+// reluva-tool's `keen record` for episodes 4 and 5.
 
 #include "engines/keen/galaxy/console.h"
 #include "engines/keen/galaxy/data.h"
@@ -24,7 +24,7 @@ namespace {
 
 using namespace reluva::keen::galaxy;
 
-/** Writes down each step of episode 4. */
+/** Writes down each step of episodes 4 and 5. */
 class GalaxyRecorder : public Recorder {
 public:
     GalaxyRecorder(const RecordOrder &order, Game &game, PlayedSystem &system, std::ostream &out)
@@ -63,7 +63,7 @@ private:
         std::set<std::string> there;
         for (const Object *o = world.objects.first(); o; o = o->next) {
             // By the place the program has for it.
-            const std::string name = "object " + hex(0xa807 + o->number * 0x4c, 4);
+            const std::string name = "object " + hex(int(_game.data.program.objectsPlace()) + o->number * 0x4c, 4);
             there.insert(name);
             put(name, describe(*o));
         }

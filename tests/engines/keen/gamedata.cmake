@@ -22,7 +22,7 @@
 #            each (keen verify)
 #   data     every file read to its end (keen check): what's in each, and a
 #            digest of it unpacked, a line to a file
-#   play     episodes 1 to 4: each list of keys in data/keys/<game>/ played
+#   play     each list of keys in data/keys/<game>/ played
 #            (keen record), with how many steps it took and a digest of each
 #            step's state
 # What each prints is checksummed, with a summary line, into a record (what

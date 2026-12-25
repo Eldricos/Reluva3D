@@ -416,12 +416,12 @@ void testNativeControlsGroups(const fs::path &) {
         // Game Options holds the volumes and the screen size, no keys.
         {"newworlds", "newworlds", Group::kLauncherOnly},
         {"ishell", "crystalkey", Group::kLauncherOnly},
-        // Each can redefine its keys, which isn't reviewed until it's played.
+        // Each can redefine its keys.
         {"keen", "keen1", Group::kLimited},
         {"keen", "keen2", Group::kLimited},
         {"keen", "keen3", Group::kLimited},
         {"keen", "keen4", Group::kLimited},
-        {"keen", "keen5", Group::kUnreviewed},
+        {"keen", "keen5", Group::kLimited},
         // A diagnostic: nothing to say of the game's own.
         {"testbed", "testbed", Group::kUnreviewed},
     };

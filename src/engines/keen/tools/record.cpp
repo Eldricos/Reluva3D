@@ -182,8 +182,8 @@ std::vector<Command> readCommands(std::istream &in) {
 
 int cmdRecord(int argc, char **argv) {
     const std::string gameId = argc < 6 ? "" : argv[3];
-    if (gameId != "keen1" && gameId != "keen2" && gameId != "keen3" && gameId != "keen4") {
-        std::fprintf(stderr, "usage: reluva-tool keen record <game folder> <keen1 to 4> <keys file> <record> [seed]\n");
+    if (gameId != "keen1" && gameId != "keen2" && gameId != "keen3" && gameId != "keen4" && gameId != "keen5") {
+        std::fprintf(stderr, "usage: reluva-tool keen record <game folder> <keen1 to 5> <keys file> <record> [seed]\n");
         return 2;
     }
     RecordOrder order;
@@ -204,7 +204,7 @@ int cmdRecord(int argc, char **argv) {
 }
 
 const reluva::tool::Commands
-    kCommands("keen", {{"record", "<game folder> <keen1 to 4> <keys file> <record> [seed]",
+    kCommands("keen", {{"record", "<game folder> <keen1 to 5> <keys file> <record> [seed]",
                         "play a level, or from the map on, from a list of keys, and write down each step", cmdRecord}});
 
 } // namespace

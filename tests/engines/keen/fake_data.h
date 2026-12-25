@@ -63,8 +63,8 @@ Bytes makeLevel(const std::vector<std::string> &rows, const std::map<char, uint1
 /** One of episodes 1 to 3's whole games as makeVorticons() has it, but with levels, tiles and pictures enough to play. */
 void makePlayable(const std::filesystem::path &dir, int episode);
 
-/** The same of episode 4: a map, two levels of it, one with something deadly, and a demo. */
-void makePlayableGalaxy(const std::filesystem::path &dir);
+/** The same of episode 4 or 5: a map, two levels of it, one with something deadly, and a demo. */
+void makePlayableGalaxy(const std::filesystem::path &dir, int episode);
 
 /** One of episodes 1 to 3's whole games, or 4 or 5's, in `dir`. */
 ///@{

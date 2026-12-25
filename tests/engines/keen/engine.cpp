@@ -12,10 +12,9 @@
 // Each game is found, imported and its files checked; the data viewer goes
 // through made-up games' data; and made-up episodes 1 to 3 are played: the
 // title, the map, a level, a saved game gone back to, the high scores; and so
-// is a made-up episode 4, with its control panel and its demos. Episode 5
-// says that it can't be played. Add steps as the engine learns to run
-// its games (see tests/engines/idtech3/engine.cpp), then --update and review
-// the record.
+// are made-up episodes 4 and 5, with their control panels and their demos. Add
+// steps as the engine learns more (see tests/engines/idtech3/engine.cpp), then
+// --update and review the record.
 
 #include "common/headless_system.h"
 #include "engines/registry.h"
@@ -223,9 +222,9 @@ void playVorticons(const std::filesystem::path &tmp, int episode, const MetaEngi
     playPart(engine, target, "missing", missing, rec);
 }
 
-void playGalaxy(const std::filesystem::path &tmp, const MetaEngine &engine, test::Record &rec) {
-    GameTarget target = playedTarget(tmp, 4);
-    keen::test::makePlayableGalaxy(target.path);
+void playGalaxy(const std::filesystem::path &tmp, const MetaEngine &engine, int episode, test::Record &rec) {
+    GameTarget target = playedTarget(tmp, episode);
+    keen::test::makePlayableGalaxy(target.path, episode);
     const auto tap = [](uint64_t at, uint32_t code) { return PlayingSystem::Press{at, at + 100, code}; };
 
     // Past the opening, a new game, a save from the control panel, the help, and through the first level.
@@ -304,7 +303,8 @@ void engineTest(const std::filesystem::path &tmp) {
     viewerTest(tmp, rec);
     for (const int episode : {1, 2, 3})
         playVorticons(tmp, episode, *engine, rec);
-    playGalaxy(tmp, *engine, rec);
+    for (const int episode : {4, 5})
+        playGalaxy(tmp, *engine, episode, rec);
     rec.check(RELUVA_SOURCE_DIR "/tests/engines/keen/data/engine-record.txt", "keen.engine",
               "tests/engines/keen/engine.cpp");
 }

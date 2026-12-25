@@ -1,0 +1,306 @@
+# Keys chosen at random; the original and Reluva go the same way with them.
+level 9
+wait 2
+place 110 16
+ticks 2
+press space down
+wait 12
+release space
+wait 9
+release down
+wait 3
+ticks 4
+press space
+wait 2
+release space
+wait 4
+ticks 4
+press alt right
+wait 13
+release alt right
+wait 6
+ticks 3
+press ctrl alt
+wait 5
+release ctrl
+wait 5
+release alt
+wait 1
+ticks 3
+press ctrl
+wait 3
+release ctrl
+wait 6
+ticks 2
+press right
+wait 9
+release right
+wait 1
+ticks 4
+press alt right
+wait 8
+release alt right
+wait 1
+ticks 2
+press up ctrl
+wait 7
+release up
+wait 1
+release ctrl
+wait 5
+ticks 3
+press space down
+wait 5
+release space down
+wait 1
+ticks 3
+press ctrl left
+wait 3
+release ctrl
+wait 1
+release left
+wait 6
+ticks 3
+press space down
+wait 14
+release space
+wait 8
+release down
+wait 4
+ticks 3
+press alt
+wait 6
+release alt
+wait 4
+place 203 5
+ticks 3
+press alt left
+wait 14
+release alt left
+wait 3
+ticks 3
+press alt
+wait 7
+release alt
+wait 2
+ticks 3
+press ctrl right
+wait 5
+release ctrl right
+wait 3
+ticks 2
+press up ctrl
+wait 12
+release up
+wait 7
+release ctrl
+wait 5
+ticks 3
+press ctrl left
+wait 13
+release ctrl left
+wait 6
+ticks 4
+press alt right
+wait 7
+release alt
+wait 9
+release right
+wait 2
+ticks 2
+press left
+wait 5
+release left
+wait 6
+ticks 3
+press right
+wait 10
+release right
+wait 3
+ticks 3
+press ctrl
+wait 8
+release ctrl
+wait 1
+ticks 3
+press ctrl left up
+wait 6
+release ctrl
+wait 4
+release left up
+wait 5
+ticks 2
+press left
+wait 2
+release left
+wait 1
+ticks 2
+press right
+wait 13
+release right
+wait 2
+ticks 2
+press ctrl left up
+wait 14
+release ctrl left up
+wait 6
+ticks 4
+press left
+wait 1
+release left
+wait 1
+ticks 3
+press alt right
+wait 5
+release alt right
+wait 4
+ticks 3
+press up
+wait 14
+release up
+wait 2
+ticks 2
+press ctrl right
+wait 3
+release ctrl right
+wait 1
+ticks 5
+press alt left
+wait 11
+release alt left
+wait 2
+ticks 3
+press space
+wait 3
+release space
+wait 3
+ticks 3
+press alt right
+wait 6
+release alt right
+wait 6
+ticks 3
+press alt
+wait 8
+release alt
+wait 2
+ticks 5
+press left
+wait 12
+release left
+wait 3
+place 130 5
+ticks 3
+press alt right
+wait 6
+release alt
+wait 5
+release right
+wait 5
+ticks 2
+press down ctrl
+wait 12
+release down ctrl
+wait 1
+ticks 3
+press up
+wait 6
+release up
+wait 3
+ticks 3
+press left
+wait 12
+release left
+wait 5
+ticks 3
+press down ctrl
+wait 1
+release down ctrl
+wait 5
+ticks 3
+press space down
+wait 10
+release space down
+wait 6
+ticks 3
+press up ctrl
+wait 8
+release up
+wait 7
+release ctrl
+wait 3
+ticks 4
+press alt right
+wait 6
+release alt
+wait 2
+release right
+wait 3
+ticks 3
+press down
+wait 9
+release down
+wait 6
+ticks 3
+press left
+wait 6
+release left
+wait 1
+ticks 3
+press ctrl alt
+wait 7
+release ctrl
+wait 5
+release alt
+wait 2
+ticks 3
+press ctrl alt
+wait 14
+release ctrl
+wait 8
+release alt
+wait 5
+ticks 3
+press ctrl alt
+wait 3
+release ctrl alt
+wait 3
+ticks 3
+press right
+wait 12
+release right
+wait 1
+ticks 3
+press down ctrl
+wait 9
+release down
+wait 2
+release ctrl
+wait 5
+ticks 3
+press alt left
+wait 13
+release alt left
+wait 6
+ticks 3
+press left
+wait 2
+release left
+wait 3
+ticks 3
+press alt right
+wait 3
+release alt right
+wait 2
+ticks 2
+press ctrl alt
+wait 3
+release ctrl
+wait 9
+release alt
+wait 3
+ticks 2
+press ctrl left up
+wait 8
+release ctrl left up
+wait 4

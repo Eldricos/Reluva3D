@@ -30,6 +30,15 @@ reluva_add_engine(keen
         galaxy/episode4/things.cpp
         galaxy/episode4/walkers.cpp
         galaxy/episode4/words.cpp
+        galaxy/episode5/episode.cpp
+        galaxy/episode5/fliers.cpp
+        galaxy/episode5/machines.cpp
+        galaxy/episode5/messages.cpp
+        galaxy/episode5/overworld.cpp
+        galaxy/episode5/shikadi.cpp
+        galaxy/episode5/things.cpp
+        galaxy/episode5/walkers.cpp
+        galaxy/episode5/words.cpp
         galaxy/game.cpp
         galaxy/graphics.cpp
         galaxy/help.cpp
@@ -133,27 +142,24 @@ reluva_add_engine_tests(keen
         ${tests}/unit/episode2.cpp
         ${tests}/unit/episode3.cpp
         ${tests}/unit/episode4.cpp
+        ${tests}/unit/episode5.cpp
         ${tests}/unit/galaxy.cpp
         ${tests}/unit/import.cpp
         ${tests}/unit/vorticons.cpp
         ${tests}/engine.cpp
     TOPICS
         unit.detection unit.import unit.vorticons unit.galaxy unit.episode1 unit.episode2 unit.episode3 unit.episode4
-        engine)
+        unit.episode5 engine)
 
 # Its engine test with the games' own files, a game at a time
 # (tests/engines/keen/gamedata.cmake): RELUVA_KEEN1=<a folder with episode 1>
 # ctest -L gamedata, and so on to RELUVA_KEEN5. See docs/DEVELOPMENT.md
 # (Engine tests).
 foreach(episode RANGE 1 5)
-    set(steps release import damaged data)
-    if(episode LESS_EQUAL 4)
-        list(APPEND steps play)
-    endif()
     reluva_add_gamedata_test(keen
         NAME keen.keen${episode}
         GAME keen${episode}
         ENV RELUVA_KEEN${episode}
         SCRIPT ${tests}/gamedata.cmake
-        STEPS ${steps})
+        STEPS release import damaged data play)
 endforeach()

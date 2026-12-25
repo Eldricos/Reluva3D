@@ -7,13 +7,10 @@
 //
 //   reluva-tests keen.unit.episode4
 
-#include "engines/keen/galaxy/console.h"
-#include "engines/keen/galaxy/data.h"
 #include "engines/keen/galaxy/game.h"
 #include "engines/keen/galaxy/saves.h"
 #include "engines/keen/galaxy/world.h"
-#include "tests/engines/keen/fake_data.h"
-#include "tests/engines/keen/played.h"
+#include "tests/engines/keen/played_galaxy.h"
 #include "tests/support/test.h"
 
 #include <algorithm>
@@ -28,55 +25,9 @@
 
 using namespace reluva;
 using namespace reluva::keen::galaxy;
+using reluva::keen::test::PlayedGalaxy;
 
 namespace {
-
-// Thrown at the last step that a test wants.
-struct Enough {};
-
-// The made-up game, with steps of 3 ticks however fast it's run.
-struct Played {
-    explicit Played(const std::filesystem::path &dir, const std::filesystem::path &saves = {})
-        : console(system, {}, data.audio, [](bool) { return true; }) {
-        if (!std::filesystem::exists(dir / "KEEN4E.EXE"))
-            keen::test::makePlayableGalaxy(dir);
-        CHECK(!load(dir, 4, data));
-        CHECK(!console.start());
-        game = std::make_unique<Game>(data, console, dir, saves);
-        game->seed = 0;
-        console.setPace([this] {
-            if (++steps > mostSteps)
-                throw Enough{};
-            return kTicks;
-        });
-    }
-
-    // Starts a level; Keen stands at column 5 of the row above the ground.
-    World &start(int level) {
-        world = std::make_unique<World>(*game, game->map(level));
-        return *world;
-    }
-
-    // Plays some steps more.
-    Leaving play(int count) {
-        steps = 0;
-        mostSteps = count;
-        try {
-            return world->play();
-        } catch (const Enough &) {
-            return Leaving::kNot;
-        }
-    }
-
-    static constexpr int kTicks = 3;
-    int mostSteps = 0;
-    int steps = 0;
-    keen::test::KeySystem system;
-    Data data;
-    Console console;
-    std::unique_ptr<Game> game;
-    std::unique_ptr<World> world;
-};
 
 void testObjects() {
     Objects objects;
@@ -138,7 +89,7 @@ void testScores() {
 
 // Keen walks to the points, and out at the level's right edge.
 void testWalk(const std::filesystem::path &tmp) {
-    Played played(tmp);
+    PlayedGalaxy played(tmp, 4);
     World &world = played.start(1);
     CHECK(played.play(30) == Leaving::kNot); // until he has landed
     const uint16_t startX = world.keen.x;
@@ -153,7 +104,7 @@ void testWalk(const std::filesystem::path &tmp) {
 }
 
 void testWall(const std::filesystem::path &tmp) {
-    Played played(tmp);
+    PlayedGalaxy played(tmp, 4);
     World &world = played.start(1);
     played.system.key(key::kLeft, true);
     CHECK(played.play(100) == Leaving::kNot);
@@ -164,7 +115,7 @@ void testWall(const std::filesystem::path &tmp) {
 void testJump(const std::filesystem::path &tmp) {
     std::array<int, 2> highest{};
     for (const bool isLong : {false, true}) {
-        Played played(tmp);
+        PlayedGalaxy played(tmp, 4);
         const World &world = played.start(1);
         CHECK(played.play(10) == Leaving::kNot);
         const int ground = world.keen.y;
@@ -184,7 +135,7 @@ void testJump(const std::filesystem::path &tmp) {
 
 void testDeath(const std::filesystem::path &tmp) {
     for (const bool isGod : {false, true}) {
-        Played played(tmp);
+        PlayedGalaxy played(tmp, 4);
         World &world = played.start(2);
         played.game->god = isGod;
         CHECK(played.play(10) == Leaving::kNot);
@@ -196,7 +147,7 @@ void testDeath(const std::filesystem::path &tmp) {
 void testSaves(const std::filesystem::path &tmp) {
     const std::filesystem::path saves = tmp / "saves";
     std::filesystem::create_directories(saves);
-    Played played(tmp / "game", saves);
+    PlayedGalaxy played(tmp / "game", 4, saves);
     Game &game = *played.game;
     game.progress.level = 1;
     game.progress.score = 123456;
@@ -251,7 +202,7 @@ void testSettings(const std::filesystem::path &tmp) {
     const std::filesystem::path saves = tmp / "saves";
     std::filesystem::create_directories(saves);
     {
-        Played played(tmp / "game", saves);
+        PlayedGalaxy played(tmp / "game", 4, saves);
         Game &game = *played.game;
         game.scores.entries[2] = {"Third", 777, 4};
         game.options.scoreBox = false;
@@ -264,7 +215,7 @@ void testSettings(const std::filesystem::path &tmp) {
         played.console.setSoundCard(SoundCard::kSpeaker);
         saveSettings(game);
     }
-    Played played(tmp / "game", saves);
+    PlayedGalaxy played(tmp / "game", 4, saves);
     const Game &game = *played.game;
     CHECK(game.scores.entries[2].name == "Third" && game.scores.entries[2].score == 777);
     CHECK(!game.options.scoreBox && game.options.twoButtons && !game.options.smooth);

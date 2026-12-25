@@ -1,0 +1,19 @@
+# Dying: twice to try again, then back to the map.
+level 2
+wait 8
+place 33 33
+wait 2
+answer enter enter
+wait 8
+place 33 33
+wait 2
+answer enter enter
+wait 8
+place 33 33
+wait 2
+answer down enter enter
+wait 6
+press right
+wait 10
+release right
+wait 5
