@@ -127,7 +127,7 @@ for none. The keys may come in any order on the line.
 |---|---|
 | `walk_once`, `walk_repeat` | The player crossing the wall |
 | `use_once`, `use_repeat` | The player using it |
-| `shoot_once`, `shoot_repeat` | A shot of the player's hitting it or passing through it |
+| `shoot_once`, `shoot_repeat` | A shot of the player's hitting it, or a hit-scan shot (not a bolt or rocket) passing through it |
 | `killed` | The last living monster with the wall's tag dying, once; its `key=` does nothing |
 | `none` | Nothing: a scroll's, which scrolls from the start |
 

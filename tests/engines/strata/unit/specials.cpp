@@ -189,6 +189,40 @@ void testEveryPairing(const std::filesystem::path &) {
         }
 }
 
+// A shoot wall is set off by a hit-scan shot of the player's passing through its opening, but by a bolt or
+// rocket only hitting it: here above the opening, the room past it brought down to 16 high.
+void testShotThrough(const std::filesystem::path &) {
+    for (const int weapon : {int(kPistol), int(kPlasmaGun), int(kLauncher)})
+        for (const bool through : {true, false}) {
+            Rooms r;
+            r.special().special = {Trigger::kShoot, Action::kDoorOpen};
+            r.special().tag = 1;
+            r.sector(r.target).ceilZ = 0;
+            if (!through)
+                r.sector(r.level.sectorAt({192, 64})).ceilZ = 16;
+            Inventory inv;
+            inv.weapons.fill(true);
+            inv.ammo.fill(50);
+            inv.weapon = weapon;
+            r.world = std::make_unique<World>(r.level, r.things, r.textures, kStandard, inv, 1234);
+            r.world->deafMonsters = true;
+            r.world->god = true;
+            r.world->placePlayer({100, 64}, kEast);
+            TickInput in;
+            in.fire = true;
+            r.run(1, in);
+            const auto &actors = r.world->actors();
+            CHECK(weapon == kPistol || std::any_of(actors.begin(), actors.end(), [&](const Actor &a) {
+                      return r.world->catalog()[a.def].kind == ThingKind::kProjectile;
+                  }));
+            r.run(60);
+            const bool opened = r.sector(r.target).ceilZ > 0;
+            if (opened != (weapon == kPistol || !through))
+                test::fail("weapon " + std::to_string(weapon) + (through ? " through" : " at") +
+                           " the opening: " + (opened ? "opened" : "nothing"));
+        }
+}
+
 // Set off again, a repeating special does it again; one that goes once doesn't.
 void testRepeats(const std::filesystem::path &) {
     for (const Trigger t : kTriggers) {
@@ -1002,6 +1036,7 @@ static const reluva::test::Suite
     kSuite("strata.unit.specials",
            {
                {"every pairing", [](const std::filesystem::path &tmp) { testEveryPairing(tmp); }},
+               {"shot through", [](const std::filesystem::path &tmp) { testShotThrough(tmp); }},
                {"repeats", [](const std::filesystem::path &tmp) { testRepeats(tmp); }},
                {"keys", [](const std::filesystem::path &tmp) { testKeys(tmp); }},
                {"old names", [](const std::filesystem::path &tmp) { testOldNames(tmp); }},

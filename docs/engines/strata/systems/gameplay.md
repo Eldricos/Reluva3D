@@ -33,8 +33,8 @@ What a wall does: an action, set off by a trigger, perhaps wanting a
 keycard, in any combination, named in its map by `special=`, `trigger=`
 and `key=` ([smap.md](../formats/smap.md#specials)). *Use* triggers are
 set off by using the wall, *walk* ones by the player crossing it,
-*shoot* ones by a shot of the player's hitting it or passing through it,
-and *killed* ones by the death of the monsters with its tag
+*shoot* ones by a shot of the player's hitting it, or passing through it
+if hit-scan, and *killed* ones by the death of the monsters with its tag
 ([below](#when-tagged-monsters-die)); a *once* trigger is used up the
 first time its special does something, a *repeat* one stays. A special
 that wants a keycard the player doesn't carry does nothing, and says

@@ -540,6 +540,7 @@ void World::tickProjectile(int actor) {
                 const Sector &f = _level.sectors[size_t(w.front)];
                 const Sector &b = _level.sectors[size_t(w.back)];
                 const float top = std::min(f.ceilZ, b.ceilZ);
+                // Through the opening: unlike a hit-scan shot, a projectile sets off a shoot wall only by hitting it.
                 if (z >= std::max(f.floorZ, b.floorZ) && z + d.height <= top)
                     continue;
                 // Into the sky above a lower roof: gone, without a bang.
