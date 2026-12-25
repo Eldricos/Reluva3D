@@ -4,7 +4,10 @@
 // Recorded solutions and the search for them; and the starter game, each of
 // whose levels has to be one that can be beaten.
 
+#include "engines/tilepuzzle/audio/music.h"
+#include "engines/tilepuzzle/editor/game_list.h"
 #include "engines/tilepuzzle/editor/level_edit.h"
+#include "engines/tilepuzzle/formats/game_files.h"
 #include "engines/tilepuzzle/formats/pack.h"
 #include "engines/tilepuzzle/game/breakage.h"
 #include "engines/tilepuzzle/game/check.h"
@@ -12,7 +15,12 @@
 #include "engines/tilepuzzle/game/playthrough.h"
 #include "engines/tilepuzzle/game/solution.h"
 #include "engines/tilepuzzle/game/solver.h"
+#include "engines/tilepuzzle/render/story_page.h"
 #include "tests/engines/tilepuzzle/pictures.h"
+#include "tests/support/test.h"
+
+#include <set>
+#include <string>
 
 using namespace reluva;
 using namespace reluva::tilepuzzle;
@@ -269,6 +277,38 @@ void testStarterGame() {
     }
 }
 
+// Its chapters can all be opened, and what's beside its levels is there and can be shown and played.
+void testStarterStories() {
+    Pack pack;
+    if (const Error err = Pack::load(RELUVA_SOURCE_DIR "/src/engines/tilepuzzle/starter", pack))
+        return test::fail(err.message);
+    for (const GameProblem &problem : checkGame(pack))
+        test::fail(problem.text);
+    CHECK(pack.chapters.size() >= 3 && pack.ending.ready());
+    std::set<std::string> tunes{pack.titleTune()};
+    for (size_t i = 0; i < pack.levels.size(); ++i)
+        tunes.insert(pack.levelTune(i));
+    for (const Tale *tale : pack.tales()) {
+        CHECK(tale->ready());
+        if (!tale->story.music.empty())
+            tunes.insert(tale->story.music);
+        for (const StoryPage &page : tale->story.pages) {
+            Surface picture;
+            if (!page.picture.empty())
+                if (const Error err = loadPicture(pathOf(pack.folder, page.picture), picture))
+                    test::fail(page.picture + ": " + err.message);
+            // Each page fits on one screen.
+            CHECK(!page.empty() && storyRows(page).size() <= storyRoom(!page.picture.empty()));
+        }
+    }
+    CHECK(tunes.size() >= 4 && !tunes.contains(""));
+    for (const std::string &file : tunes) {
+        Tune tune;
+        if (const Error err = loadTune(pathOf(pack.folder, file), tune))
+            test::fail(file + ": " + err.message);
+    }
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("tilepuzzle.unit.solutions",
@@ -283,4 +323,5 @@ static const reluva::test::Suite kSuite("tilepuzzle.unit.solutions",
                                             {"breakage", [](const auto &) { testBreakage(); }},
                                             {"solver", [](const auto &) { testSolver(); }},
                                             {"starter game", [](const auto &) { testStarterGame(); }},
+                                            {"starter stories", [](const auto &) { testStarterStories(); }},
                                         });

@@ -1,0 +1,6 @@
+tilepuzzle story 1
+music: music/tale.mid
+picture: pictures/depths.png
+text: The stair goes on down, past the last of the light.
+text:
+text: Something down there has heard you. A good many somethings, going by the eyes.

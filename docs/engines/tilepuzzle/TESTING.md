@@ -16,7 +16,7 @@
 | `tilepuzzle.unit.stories` | Stories: their files and pictures, what a game does without one, how the text is broken into rows, and writing one |
 | `tilepuzzle.unit.screens` | Single screens: which row the lists start on, pages passed over, and what the editor's list, forms and questions do to a game |
 | `tilepuzzle.unit.editing` | The editor's changes to a level, undoing them, and what it finds wrong with one |
-| `tilepuzzle.unit.solutions` | Recorded solutions, going back a move at a time, replays, where a change breaks a solution, medals, the solver, and that every level of the starter game can be beaten |
+| `tilepuzzle.unit.solutions` | Recorded solutions, going back a move at a time, replays, where a change breaks a solution, medals, the solver, and that every level of the starter game can be beaten, every chapter opened, and its tunes, stories and pictures read |
 
 ### The basic engine test
 
@@ -42,13 +42,16 @@ None: there are no original files. The starter game is checked by
 ## A playthrough by hand
 
 1. Add a copy of the starter game's folder in the launcher, and start it.
-2. Play *First Steps* to its end. Walk with the arrows, then with W A S D;
+2. Look at the chapters: only the first is open. Play *First Steps*, whose
+   story is told first, to its end. Walk with the arrows, then with W A S D;
    stand on the sign; pause and restart from the menu. Drown, and hold
    *Rewind*.
-3. Leave, start again: the level shows its medal, moves and best time, and the
+3. Leave, start again: its story isn't told by itself any more, but can be read
+   from its card. The level shows its medal, moves and best time, and the
    next one is picked. Play it again: watch the best run, then race it.
-4. In *The Temple*, walk to each side: the view follows, and stops at the
-   level's edges.
+4. *The Temple* is in a chapter that's still shut, but the editor opens it
+   (F3) and plays it (F5): walk to each side. The view follows, and stops at
+   the level's edges.
 5. Make a game with *Create Game...* in the launcher, and start it. In the
    editor, make a new level (F3, N), draw a room, put in a creature
    and turn it, undo and redo, and copy a piece of it. Let F8 look for a
@@ -70,3 +73,4 @@ None: there are no original files. The starter game is checked by
 | 24 December 2026 | The starter game | Linux, without a display | The title, the list of levels, playing, pausing, and the editor with each of its dialogs, in pictures taken by a script |
 | 25 December 2026 | The starter game | Linux, without a display | The new pieces, signs, going back, medals, watching and racing the best run, and *The Lower Halls*, in pictures taken by a script |
 | 25 December 2026 | The starter game, a new game | Linux, on a virtual display | *Create Game...* in the launcher, starting the new game and opening its editor; and, in pictures taken by a script, the list of problems, watching a solution and one that breaks, and F8's three endings |
+| 25 December 2026 | The starter game | Linux, on a virtual display, without sound | From the launcher: the chapters, the story before *First Steps* and into the level; in the editor, the list of the whole game, and a story changed, seen told and saved. In pictures taken by a script, the card as a chapter opens |

@@ -14,7 +14,7 @@ game id, and each is listed under the title its own file gives.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| The Sunken Temple | `tilepuzzle` | The starter game, in `src/engines/tilepuzzle/starter/` | Reluva | Any | Playable: fourteen levels, each with a solution that is checked |
+| The Sunken Temple | `tilepuzzle` | The starter game, in `src/engines/tilepuzzle/starter/` | Reluva | Any | Playable: fourteen levels in four chapters, each with a solution that is checked, and a story |
 | Your own | `tilepuzzle` | You | Reluva | Any | |
 
 ## Where it stands
@@ -42,7 +42,7 @@ the launcher the same way.
 How the editor works is in [editor.md](systems/editor.md), what every tile
 does in [rules.md](systems/rules.md). To draw your own pictures, see
 [tiles.md](formats/tiles.md); for music and sounds of your own,
-[sounds.md](formats/sounds.md).
+[sounds.md](formats/sounds.md); for stories, [story.md](formats/story.md).
 
 | Control | Keyboard | Controller |
 |---|---|---|

@@ -1,0 +1,14 @@
+tilepuzzle story 1
+music: music/tale.mid
+picture: pictures/arrival.png
+text: Once in a hundred years the lake goes down, and the temple comes up out of it for a single night.
+text:
+text: You have walked nine days to be here tonight.
+page:
+text: The old stories agree on three things.
+text:
+text: Its gems open its doors.
+text:
+text: It was built to keep something in, not to keep anyone out.
+text:
+text: And when the sun comes up, so does the water.

@@ -1,0 +1,6 @@
+tilepuzzle story 1
+text: Behind you the mummy sits down, like someone at the end of a very long day.
+text:
+text: Under the great hall there is one door more. It isn't on any map.
+text:
+text: They say it opens only to those who didn't waste their steps on the way here.

@@ -1,0 +1,6 @@
+tilepuzzle story 1
+music: music/tale.mid
+picture: pictures/lights.png
+text: Nobody has lit a torch in these halls for an age, and yet they are bright.
+text:
+text: The light hums. When you tread on a plate, some of it goes out, and something comes on elsewhere.

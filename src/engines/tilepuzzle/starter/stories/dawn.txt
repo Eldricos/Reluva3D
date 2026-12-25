@@ -1,0 +1,12 @@
+tilepuzzle story 1
+music: music/dawn.mid
+picture: pictures/dawn.png
+text: The sun comes up, and the temple goes down. By the time you are ashore, half of it is under water.
+text:
+text: You have kept one gem. Nobody was counting.
+page:
+text: The lake will be here in a hundred years. So will the temple, and whoever comes next.
+text:
+text: You have left them your footprints. It's more than you had.
+text:
+text:                     THE END

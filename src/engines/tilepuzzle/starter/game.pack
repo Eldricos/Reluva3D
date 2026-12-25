@@ -1,17 +1,34 @@
 tilepuzzle pack 1
 title: The Sunken Temple
 author: The Reluva contributors
+music: music/title.mid
+ending: stories/dawn.txt
+chapter: The Upper Halls
+music: music/halls.mid
 level: levels/01-first-steps.txt
+before: stories/arrival.txt
 level: levels/02-stepping-stones.txt
 level: levels/03-locked-rooms.txt
 level: levels/04-cold-floor.txt
 level: levels/05-weight.txt
+chapter: The Halls of Light
+needs: 3 levels
+music: music/light.mid
 level: levels/06-line-of-sight.txt
+before: stories/lights.txt
 level: levels/07-colour-code.txt
 level: levels/08-doors-of-light.txt
 level: levels/09-dressed-for-it.txt
 level: levels/10-mind-your-step.txt
+chapter: The Deep
+needs: 7 levels
+music: music/deep.mid
 level: levels/11-powder.txt
+before: stories/depths.txt
 level: levels/12-the-burrows.txt
 level: levels/13-the-temple.txt
+after: stories/one-door-more.txt
+chapter: The Lower Halls
+needs: 6 silver
+music: music/deep.mid
 level: levels/14-the-lower-halls.txt
