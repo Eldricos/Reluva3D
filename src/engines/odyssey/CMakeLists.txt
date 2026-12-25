@@ -6,11 +6,17 @@
 reluva_add_engine(odyssey
     ACCESSOR odysseyMetaEngine
     SOURCES
-        odyssey.cpp)
+        odyssey.cpp
+        formats/erf_archive.cpp
+        formats/key.cpp
+        formats/resource_archive.cpp
+        formats/resource_type.cpp
+        formats/rim_archive.cpp)
 
 # Its reluva-tool commands (reluva-tool help odyssey lists them).
 reluva_add_engine_tools(odyssey
     SOURCES
+        tools/archives.cpp
         tools/files.cpp)
 
 # Its tests (tests/engines/odyssey/), in reluva-tests: the unit tests by
@@ -19,10 +25,11 @@ reluva_add_engine_tools(odyssey
 set(tests ${PROJECT_SOURCE_DIR}/tests/engines/odyssey)
 reluva_add_engine_tests(odyssey
     SOURCES
+        ${tests}/unit/archives.cpp
         ${tests}/unit/detection.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection engine)
+        unit.archives unit.detection engine)
 
 # Its engine test with the game's own files, when it has one (see
 # docs/DEVELOPMENT.md, Engine tests):

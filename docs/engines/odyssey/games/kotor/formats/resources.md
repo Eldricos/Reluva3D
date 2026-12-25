@@ -1,6 +1,6 @@
 # Knights of the Old Republic: resources and their types
 
-> **Status:** partial · **Code:** none yet · **Checked on:** US 1.0, the 78,004 resources in the BIF, ERF, MOD and RIM archives, and the 15,026 files in `Override/`, the stream folders and `movies/` · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/odyssey/formats/resource_type.cpp` · **Checked on:** US 1.0, the 78,004 resources in the BIF, ERF, MOD and RIM archives, and the 15,026 files in `Override/`, the stream folders and `movies/` · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -23,7 +23,8 @@ archives are of 38 types.
 
 The program's own table pairs 86 type numbers with extensions, from 0
 (`res`) to 9999 (`key`), and 0xffff with none (0x5e3900) *(from the code)*.
-These 38 are used:
+[The program's table](#the-programs-table) lists them all; these 38 are
+used:
 
 | Number | Extension | What | Resources | Where | Page |
 |---|---|---|---|---|---|
@@ -84,6 +85,118 @@ These 38 are used:
   resources here: 2018 `tlk` ([the string table](tlk.md)), 2011 `mod`,
   3002 `rim`, 9997 `erf`, 9998 `bif` and 9999 `key` *(from the code)*.
 
+### The program's table
+
+The code at 0x5e3900 makes room for 87 numbers and 87 strings, and stores
+each pair in turn: the number into its slot, then the extension's string,
+from the program's data, into its own. In that order, with the
+instruction that stores the number and the string's place in the data:
+
+| Order | Number | Extension | Stored at | String at |
+|---|---|---|---|---|
+| 0 | 0 | `res` | 0x5e3972 | 0x7459a0 |
+| 1 | 1 | `bmp` | 0x5e398f | 0x74599c |
+| 2 | 2 | `mve` | 0x5e39a8 | 0x745998 |
+| 3 | 3 | `tga` | 0x5e39c1 | 0x745994 |
+| 4 | 4 | `wav` | 0x5e39da | 0x744f24 |
+| 5 | 7 | `ini` | 0x5e39f3 | 0x745990 |
+| 6 | 10 | `txt` | 0x5e3a0c | 0x74598c |
+| 7 | 2022 | `txi` | 0x5e3a25 | 0x745988 |
+| 8 | 9999 | `key` | 0x5e3a3e | 0x745984 |
+| 9 | 9998 | `bif` | 0x5e3a57 | 0x745980 |
+| 10 | 9997 | `erf` | 0x5e3a70 | 0x74597c |
+| 11 | 2000 | `plh` | 0x5e3a89 | 0x745978 |
+| 12 | 2001 | `tex` | 0x5e3aa2 | 0x745974 |
+| 13 | 2002 | `mdl` | 0x5e3abb | 0x745970 |
+| 14 | 2007 | `lua` | 0x5e3ad4 | 0x74596c |
+| 15 | 2003 | `thg` | 0x5e3aed | 0x745968 |
+| 16 | 2008 | `slt` | 0x5e3b06 | 0x745964 |
+| 17 | 2009 | `nss` | 0x5e3b22 | 0x745960 |
+| 18 | 2010 | `ncs` | 0x5e3b3e | 0x74595c |
+| 19 | 2011 | `mod` | 0x5e3b5a | 0x745958 |
+| 20 | 2012 | `are` | 0x5e3b76 | 0x745954 |
+| 21 | 2013 | `set` | 0x5e3b92 | 0x745950 |
+| 22 | 2014 | `ifo` | 0x5e3bae | 0x74594c |
+| 23 | 2015 | `bic` | 0x5e3bca | 0x745948 |
+| 24 | 2016 | `wok` | 0x5e3be6 | 0x745944 |
+| 25 | 6 | `plt` | 0x5e3c02 | 0x745940 |
+| 26 | 2005 | `fnt` | 0x5e3c1e | 0x74593c |
+| 27 | 2017 | `2da` | 0x5e3c3a | 0x745938 |
+| 28 | 2018 | `tlk` | 0x5e3c56 | 0x745934 |
+| 29 | 8 | `mp3` | 0x5e3c72 | 0x745930 |
+| 30 | 9 | `mpg` | 0x5e3c8e | 0x74592c |
+| 31 | 2024 | `bti` | 0x5e3caa | 0x745928 |
+| 32 | 2025 | `uti` | 0x5e3cc6 | 0x745924 |
+| 33 | 2026 | `btc` | 0x5e3ce2 | 0x745920 |
+| 34 | 2027 | `utc` | 0x5e3cfe | 0x74591c |
+| 35 | 2031 | `btt` | 0x5e3d1a | 0x745918 |
+| 36 | 2032 | `utt` | 0x5e3d36 | 0x745914 |
+| 37 | 2023 | `git` | 0x5e3d52 | 0x745910 |
+| 38 | 2029 | `dlg` | 0x5e3d6e | 0x74590c |
+| 39 | 2030 | `itp` | 0x5e3d8a | 0x745908 |
+| 40 | 2033 | `dds` | 0x5e3da6 | 0x745904 |
+| 41 | 2034 | `bts` | 0x5e3dc2 | 0x745900 |
+| 42 | 2035 | `uts` | 0x5e3dde | 0x7458fc |
+| 43 | 2036 | `ltr` | 0x5e3dfa | 0x7458f8 |
+| 44 | 2037 | `gff` | 0x5e3e16 | 0x7458f4 |
+| 45 | 2038 | `fac` | 0x5e3e32 | 0x7458f0 |
+| 46 | 2039 | `bte` | 0x5e3e4e | 0x7458ec |
+| 47 | 2040 | `ute` | 0x5e3e6a | 0x7458e8 |
+| 48 | 2041 | `btd` | 0x5e3e86 | 0x7458e4 |
+| 49 | 2042 | `utd` | 0x5e3ea2 | 0x7458e0 |
+| 50 | 2043 | `btp` | 0x5e3ebe | 0x7458dc |
+| 51 | 2044 | `utp` | 0x5e3eda | 0x7458d8 |
+| 52 | 2045 | `dft` | 0x5e3ef6 | 0x7458d4 |
+| 53 | 2046 | `gic` | 0x5e3f12 | 0x7458d0 |
+| 54 | 2047 | `gui` | 0x5e3f2e | 0x7458cc |
+| 55 | 2048 | `css` | 0x5e3f4a | 0x7458c8 |
+| 56 | 2049 | `ccs` | 0x5e3f66 | 0x7458c4 |
+| 57 | 2050 | `btm` | 0x5e3f82 | 0x7458c0 |
+| 58 | 2051 | `utm` | 0x5e3f9e | 0x7458bc |
+| 59 | 2052 | `dwk` | 0x5e3fba | 0x7458b8 |
+| 60 | 2053 | `pwk` | 0x5e3fd6 | 0x7458b4 |
+| 61 | 2054 | `btg` | 0x5e3ff2 | 0x7458b0 |
+| 62 | 2055 | `utg` | 0x5e400e | 0x7458ac |
+| 63 | 2056 | `jrl` | 0x5e402a | 0x7458a8 |
+| 64 | 2057 | `sav` | 0x5e4046 | 0x7458a4 |
+| 65 | 2058 | `utw` | 0x5e4065 | 0x7458a0 |
+| 66 | 2059 | `4pc` | 0x5e4084 | 0x74589c |
+| 67 | 2060 | `ssf` | 0x5e40a3 | 0x745898 |
+| 68 | 2061 | `hak` | 0x5e40c2 | 0x745894 |
+| 69 | 3000 | `lyt` | 0x5e40e1 | 0x745890 |
+| 70 | 3001 | `vis` | 0x5e4100 | 0x74588c |
+| 71 | 3002 | `rim` | 0x5e411f | 0x745888 |
+| 72 | 11 | `wma` | 0x5e413e | 0x745884 |
+| 73 | 3003 | `pth` | 0x5e415d | 0x745880 |
+| 74 | 3005 | `BWM` | 0x5e417c | 0x74587c |
+| 75 | 12 | `wmv` | 0x5e419b | 0x745878 |
+| 76 | 3004 | `lip` | 0x5e41ba | 0x745874 |
+| 77 | 2062 | `nwm` | 0x5e41d9 | 0x745870 |
+| 78 | 2063 | `bik` | 0x5e41f8 | 0x74586c |
+| 79 | 3006 | `txb` | 0x5e4217 | 0x745868 |
+| 80 | 3007 | `tpc` | 0x5e4236 | 0x745864 |
+| 81 | 3008 | `mdx` | 0x5e4255 | 0x745860 |
+| 82 | 3009 | `rsv` | 0x5e4274 | 0x74585c |
+| 83 | 3010 | `sig` | 0x5e4293 | 0x745858 |
+| 84 | 13 | `xmv` | 0x5e42b2 | 0x745854 |
+| 85 | 3011 | `XBX` | 0x5e42d1 | 0x745850 |
+| 86 | 0xffff | none (`""`) | 0x5e42f0 | 0x7356e4 |
+
+- Two are in capitals: 3005 `BWM`, the walkmeshes' signature, which no
+  archive uses as a type, and 3011 `XBX`.
+- No number and no extension is there twice, even with case ignored.
+- A number's extension is found by going through the numbers in this
+  order; one that isn't there gets the last string, the empty one
+  (0x5e45c0). An extension's number is found the same way, comparing with
+  A to Z taken as a to z and nothing else folded (0x5e4600, 0x5e3020); one
+  that isn't there gets 0xffff *(from the code)*.
+- The 48 not in [the list of those used](#type-numbers) aren't in the
+  install's archives.
+- BioWare's key document lists 39 of the 86, with the same numbers and
+  extensions: the 30 it has of those used, and `bmp`, `plt`, `ini`,
+  `txt`, `set`, `dds`, `gff`, `dft` and `gic`. It also lists three the
+  program hasn't: 2064 `ndb`, 2065 `ptm` and 2066 `ptt` *(published)*.
+
 ### Resrefs
 
 - **Length:** 1 to 16 characters, in 16 bytes, with NULs after a shorter
@@ -135,20 +248,42 @@ These 38 are used:
 
 ## In Reluva
 
-Not read yet: [phase 2](../PLAN.md#phases).
+- `src/engines/odyssey/formats/resource_type.h` has the program's table,
+  in its order: `resourceExtension()` gives a number's extension, and
+  `resourceTypeOf()` an extension's number, case ignored as the program
+  ignores it, with `kResourceTypeNone` (0xffff) for one it hasn't.
+- Every archive's resources are named `<resref>.<extension>`
+  (`resourceName()`), and found by that name with case ignored, so the
+  archives can be a `SearchSet`'s. A type the table has no extension for
+  is named by its number, `<resref>.4000`, and an extension of digits
+  alone is read as the number it spells: so `resref.3` finds
+  `resref.tga` too. No resource in the install needs it.
+- The archives are read by `KeyArchive` ([the key](key.md#in-reluva)),
+  `ERFArchive` ([ERF](erf.md#in-reluva)) and `RIMArchive`
+  ([RIM](rim.md#in-reluva)).
+- Not yet: the game's order of search between `Override/`, the archives
+  and the stream folders ([phase 2](../PLAN.md#phases)).
+- `reluva-tool odyssey archives <game folder>` reads every resource of
+  every archive and counts them by type: the 38 types and their counts
+  in [the list of those used](#type-numbers) are its. The table, the
+  lookups and the names are tested by `odyssey.unit.archives`.
 
 ## Sources and checks
 
 - **Where the facts come from:** the archives and folders; the program's
-  table of types, read in `swkotor.exe` from the code that fills it,
-  and its strings, at the addresses given; BioWare's *Key and BIF File
+  table of types, read in `swkotor.exe` from the code that fills it
+  (each store of a number and of a string's address, in a disassembly of
+  0x5e3900 to 0x5e4306), its strings, and the two lookups, at the
+  addresses given; BioWare's *Key and BIF File
   Formats* (`KeyBIF_Format.pdf`), section 1.2 for Aurora's order of search
   and 1.3 for the types it lists, and Torlack's *NWN Data File Basics*, as
   leads *(published)*.
 - **How it was checked:** a throwaway reader listed every resource in
   every archive, with its type, place and first bytes; every resref's
   length, characters and case were counted; each loose folder was walked.
-  The counts are the reader's.
+  The counts are the reader's. Reluva's readers list the same 78,004
+  resources, each with the survey's archive, resref, type, offset and
+  size, and `reluva-tool odyssey archives` gives the same counts.
 
 ## Open questions
 

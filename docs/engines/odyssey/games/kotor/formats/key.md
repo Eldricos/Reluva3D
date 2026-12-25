@@ -1,6 +1,6 @@
 # Knights of the Old Republic: the key and its archives (`.key`, `.bif`)
 
-> **Status:** partial · **Code:** none yet · **Checked on:** US 1.0, `chitin.key` and its 26 BIFs (25,836 resources) · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/odyssey/formats/key.cpp` · **Checked on:** US 1.0, `chitin.key` and its 26 BIFs (25,836 resources) · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -34,6 +34,9 @@ version (0x40fae7, 0x40faf8) *(from the code)*.
 | 28 | 4 | Build day: 309, in days from 1 January, so 6 November 2003 *(published)* |
 | 32 | 32 | NULs |
 
+The program refuses a key with neither BIFs nor resources (0x40fb02)
+*(from the code)*.
+
 ### The BIF table
 
 At 64, 12 bytes for each BIF:
@@ -62,6 +65,10 @@ At 847, 22 bytes for each resource, to the end of the file:
 - The entries are in the order of their ids: BIF by BIF, and in each in
   the BIF's own order. The highest index in a BIF is 6,443, in
   `models.bif`.
+- The program keeps an id's low 30 bits (0x40feb0), and takes the BIF
+  from bits 20 to 29 (0x40842a) and the index in it from bits 0 to 13
+  (0x40d85d) *(from the code)*. So it tells at most 1,024 BIFs apart, and
+  16,384 resources in one; the install has 26, and 6,444 in the largest.
 - Every entry's id names a resource that's there, of the type the BIF
   gives it, and every resource in the BIFs has one entry.
 - No two entries have the same resref and type, even with case ignored.
@@ -99,6 +106,10 @@ At 20, 16 bytes for each resource:
   a signature start with it.
 - 387 resources are empty, all of them MDX: 368 in `models.bif` and 19 in
   `items.bif`.
+- The program reads a BIF's header and table once, when they're first
+  needed: the code that reads them returns at once if they're read
+  already (0x40d733). It then finds a resource by its index alone, and
+  reads neither the table's id nor its type (0x40d85d) *(from the code)*.
 
 ### What each BIF holds
 
@@ -138,20 +149,54 @@ come last.
 
 ## In Reluva
 
-Not read yet: [phase 2](../PLAN.md#phases).
+- `KeyFile` (`src/engines/odyssey/formats/key.h`) reads the key's header
+  and its two tables, and `BIFFile` a BIF's header and table.
+  `KeyArchive` is the key with its BIFs as one `Archive`, its resources
+  named `<resref>.<extension>` ([resources](resources.md#in-reluva)), so
+  a `SearchSet` can hold it.
+- Only the tables are kept in memory. A BIF's is read the first time one
+  of its resources is, and each read opens the BIF and seeks to the
+  resource. A BIF's name is found under the key's folder with case
+  ignored; one that would reach out of it, with a `..`, isn't followed.
+- An id is split as [the resource table](#the-resource-table) says, 12
+  bits of BIF and 20 of index, not the program's 10 and 14: they differ
+  only past 1,024 BIFs, or 16,384 resources in one.
+- It refuses, with a message naming the file and why: a key or a BIF
+  shorter than its header; a signature other than `KEY ` or `BIFF`, or a
+  version other than `V1  `; a table, a BIF's name or a resource that
+  runs past the end of its file; a resource whose BIF isn't in the key's
+  list, or whose index is past its BIF's table, which is found when it's
+  read. A key with no BIFs and no resources is taken.
+- Kept but not used: the drives, the build date, the BIF's count of fixed
+  resources, and the id and type a BIF's table gives each resource, which
+  only the check compares.
+- `reluva-tool odyssey archives <game folder>` reads every resource
+  through the key, and checks each BIF's size against the key's, each BIF
+  entry's id and type against the key's, and that every entry of every
+  BIF is named once. `reluva-tool odyssey list <archive file>` lists the
+  key's BIFs and every resource with its BIF, index, offset and size, or
+  a BIF's own table; `reluva-tool odyssey extract <archive file>
+  <resref.ext> <out file>` writes one out.
+- `odyssey.unit.archives` builds a key and two BIFs and reads them back,
+  names in other case, a resref and type twice, tables where the headers
+  put them and a BIF read only when needed, and checks each refusal, with
+  counts and offsets that would wrap past 2^32 and files cut short.
 
 ## Sources and checks
 
 - **Where the facts come from:** the key and the BIFs, with BioWare's
   *Key and BIF File Formats* (`KeyBIF_Format.pdf`) and Torlack's
   notes on the KEY and BIF files as leads *(published)*. The program's
-  checks of the signatures were read in `swkotor.exe` at the addresses
-  given.
+  checks of the signatures, and how it splits an id and reads a BIF, were
+  read in `swkotor.exe` at the addresses given.
 - **How it was checked:** a throwaway reader over the key and all 26
   BIFs: every header field and reserved byte, the names' table, every key
   entry and BIF entry, each resource's id, type, offset and size, the
   bytes between resources, and each BIF's size against its file. The
-  counts are the reader's.
+  counts are the reader's. Reluva's reader lists the same 25,836
+  resources, each with the throwaway reader's BIF, resref, type, offset
+  and size, and reads each with its size; `reluva-tool odyssey archives`
+  finds the BIFs' sizes, ids and types as the key gives them.
 
 ## Open questions
 

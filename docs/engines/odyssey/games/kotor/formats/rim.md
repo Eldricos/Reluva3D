@@ -1,6 +1,6 @@
 # Knights of the Old Republic: RIM archives (`.rim`)
 
-> **Status:** partial · **Code:** none yet · **Checked on:** US 1.0, all 246 RIM files (22,509 resources) · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/odyssey/formats/rim_archive.cpp` · **Checked on:** US 1.0, all 246 RIM files (22,509 resources) · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -124,7 +124,26 @@ The 234 files are 72,465,113 bytes, with 20,573 resources.
 
 ## In Reluva
 
-Not read yet: [phase 2](../PLAN.md#phases).
+- `RIMArchive` (`src/engines/odyssey/formats/rim_archive.h`) reads the header and
+  the resource table, and is an `Archive` of the resources, named
+  `<resref>.<extension>` ([resources](resources.md#in-reluva)). Only the
+  table is kept in memory: each read opens the file and seeks to the
+  resource, by the table's offset and size alone.
+- It keeps the word at 20 and each entry's id, and takes a type from its
+  word's low 16 bits, as a type is 16 bits in the other archives; the top
+  two bytes are 0 in every file.
+- It refuses, with a message naming the file and why: a file shorter
+  than the 120-byte header; a signature other than `RIM ` or a version
+  other than `V1.0`; a table or a resource that runs past the end of the
+  file. Where each resource starts, and the NULs between them, aren't
+  checked: [the rule](#the-resources-bytes) matters only for writing one.
+- `reluva-tool odyssey archives <game folder>` reads every resource of
+  `modules/` and `rims/`. `reluva-tool odyssey list <archive file>` prints
+  each resource's id, offset, size and type, and `reluva-tool odyssey
+  extract <archive file> <resref.ext> <out file>` writes one out.
+- `odyssey.unit.archives` builds a module's RIM, a dx twin and one whose
+  table isn't at 120, reads them back, and checks each refusal, with
+  counts and offsets that would wrap past 2^32 and a file cut short.
 
 ## Sources and checks
 
@@ -136,7 +155,9 @@ Not read yet: [phase 2](../PLAN.md#phases).
   each resource starts tested on all 22,267 that follow another; the
   modules' pairs compared by type, `rims/`' twins by name and MD5, and
   `rims/`' resources with the key's by name and type. The counts are the
-  reader's.
+  reader's. Reluva's reader lists the same 22,509 resources, each with
+  the throwaway reader's resref, type, offset and size, and reads each
+  with its size.
 
 ## Open questions
 
@@ -144,5 +165,7 @@ Not read yet: [phase 2](../PLAN.md#phases).
   resources start on multiples of 128.
 - How the program reads a RIM. Its code compares no word with `RIM `, as
   it does the key's, the BIFs' and the ERFs' signatures, and its data
-  holds no `RIM V1.0` *(from the code)*.
+  holds no `RIM V1.0` *(from the code)*. One function opens a name as a
+  file of type 3002, `rim`, and reads it whole into memory (0x40e70c,
+  0x40e79e) *(from the code)*. Where its table is read isn't found.
 - When the game reads `miniglobal.rim` rather than `global.rim`.
