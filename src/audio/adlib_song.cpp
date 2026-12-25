@@ -43,6 +43,10 @@ constexpr int kNotes = 96; // the chip's eight octaves
 constexpr int kNoBend = 0x2000;
 constexpr int kLoudest = 127;
 
+// The chip leaves room for all its voices at their loudest, which songs
+// hardly use; this makes them as loud as MIDI music on it (fm_synth.cpp).
+constexpr int kOutputGain = 3;
+
 // An instrument's values for an operator, in the order they're stored.
 enum Value {
     kKeyScaleLevel,
@@ -472,7 +476,7 @@ int AdLibPlayer::read(int16_t *out, int samples) {
         if (ended())
             break;
         // Notes let go of die away, held or not.
-        out[written++] = _chip.next()[0];
+        out[written++] = int16_t(std::clamp(_chip.next()[0] * kOutputGain, -32768, 32767));
         if (!held)
             --_untilStep;
     }
