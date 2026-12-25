@@ -96,15 +96,17 @@ struct Joined {
  * the move) the wall between that sector's neighbours, or nothing. The
  * wall kept is the lower numbered, with its flags, special and tag, or
  * the other's special and tag where it has none. A sector left with no
- * walls goes, and so do vertices no wall uses. Walls that cross aren't
- * joined.
+ * walls goes, and so do vertices the join leaves unused. Walls that cross
+ * aren't joined, nor walls elsewhere: only those that moved, the halves
+ * of those split, and those ending where a vertex merged.
  */
 Joined joinMoved(Level &level, const std::vector<int> &moved);
 
 /**
  * Sectors of `level` as a map of their own, to paste: their walls and
  * vertices, the things standing in them, and the messages those things
- * and walls show, numbered from 1 in the map's order. An opening onto a
+ * and walls show, numbered from 1 in the map's order, the monsters whose
+ * deaths set off a message wall renumbered with it. An opening onto a
  * sector not copied becomes a solid wall, keeping the side facing the
  * copy, with `wall` as its texture where that side has none.
  */
@@ -115,15 +117,21 @@ Level copySectors(const Level &level, const std::vector<int> &sectors, const Thi
  * `offset`, and joins it to what it touches (joinMoved()). Its solid
  * walls that lie over a sector open onto it, as a sector drawn there
  * would. A sector tag in the piece, and a teleport destination's, gets a
- * number no tag in `level` has, and the piece's walls that name it
- * follow, so a copied lift or teleporter works by itself; other tags are
- * kept, so a copied switch still works what it worked. A terminal or
- * message wall shows the same text: the map's message with that text,
- * else one added.
+ * number no tag in `level` or the piece has (one number for both where
+ * they share it), and the piece's walls that name it follow, so a copied
+ * lift or teleporter works by itself; other tags are kept, so a copied
+ * switch still works what it worked. A terminal or message wall shows the
+ * same text: the map's message with that text, else one added; a message
+ * wall set off by its monsters' deaths, where monsters of the map, or of
+ * another such wall pasted, have that message's number, shows another
+ * message with the text, or the text added as often as it takes, whose
+ * number none has. The monsters whose deaths set off a wall have its tag
+ * after, whatever its action.
  * @param joined If not null, what the join did.
  * @return The new sectors, lowest first; none, `level` left as it was,
- *         with why in `error`, if the piece has no sectors, or would
- *         cross a wall or cover a wall or a sector.
+ *         with why in `error`, if the piece has no sectors, or none with
+ *         any area once joined, or would cross a wall or cover a wall, a
+ *         part of one between its corners, or a sector.
  */
 std::vector<int> pasteSectors(Level &level, const Level &piece, Vec2 offset, const ThingCatalog &things,
                               std::string &error, Joined *joined = nullptr);
@@ -176,7 +184,10 @@ std::vector<int> splitInHalf(Level &level, const std::vector<int> &walls);
 
 /**
  * Removes the map's message `index` (from 0), renumbering the terminals'
- * and message walls' tags after it; those that showed it get tag 0.
+ * and message walls' tags after it, and the monsters' whose deaths set off
+ * such a wall with it; those that showed it get tag 0. The monsters with
+ * its number keep it, unless a killed message wall moves onto it and no
+ * other killed wall has it: then they take a number no tag has.
  */
 void removeMessage(Level &level, size_t index, const ThingCatalog &things);
 

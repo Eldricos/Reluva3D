@@ -10,7 +10,10 @@
 #include <algorithm>
 #include <cstddef>
 #include <cmath>
+#include <cstdint>
 #include <map>
+#include <set>
+#include <unordered_map>
 #include <utility>
 
 namespace reluva::strata::edit {
@@ -49,18 +52,17 @@ void renumberSectorsAfterRemoving(Level &level, int removed) {
 }
 
 // Erases `walls`, giving each wall's number after: the others keep their order.
-std::vector<int> eraseWalls(Level &level, std::vector<int> walls) {
+std::vector<int> eraseWalls(Level &level, const std::vector<int> &walls) {
     std::vector<int> where(level.walls.size(), 0);
     for (int w : walls)
         where[size_t(w)] = kNone;
-    int n = 0;
-    for (int &w : where)
-        if (w != kNone)
-            w = n++;
-    std::stable_sort(walls.begin(), walls.end(), [](int a, int b) { return a > b; });
-    walls.erase(std::unique(walls.begin(), walls.end()), walls.end());
-    for (int w : walls)
-        level.walls.erase(level.walls.begin() + w);
+    size_t n = 0;
+    for (size_t i = 0; i < where.size(); ++i)
+        if (where[i] != kNone) {
+            level.walls[n] = level.walls[i];
+            where[i] = int(n++);
+        }
+    level.walls.resize(n);
     return where;
 }
 
@@ -70,8 +72,8 @@ void follow(std::vector<int> &numbers, const std::vector<int> &where) {
         n = n >= 0 && size_t(n) < where.size() ? where[size_t(n)] : kNone;
 }
 
-// removeUnusedVertices(), giving each vertex's number after.
-std::vector<int> sweepVertices(Level &level) {
+// removeUnusedVertices(), giving each vertex's number after; given `only`, of the vertices it marks.
+std::vector<int> sweepVertices(Level &level, const std::vector<char> *only = nullptr) {
     std::vector<int> remap(level.vertices.size(), kNone);
     for (const Wall &w : level.walls) {
         remap[size_t(w.v1)] = 0;
@@ -79,7 +81,7 @@ std::vector<int> sweepVertices(Level &level) {
     }
     std::vector<Vec2> kept;
     for (size_t i = 0; i < level.vertices.size(); ++i)
-        if (remap[i] == 0) {
+        if (remap[i] == 0 || (only && !(*only)[i])) {
             remap[i] = int(kept.size());
             kept.push_back(level.vertices[i]);
         }
@@ -89,6 +91,116 @@ std::vector<int> sweepVertices(Level &level) {
     }
     level.vertices = std::move(kept);
     return remap;
+}
+
+// Vertices by squares of the map, to find those near a point or a wall without looking at every one.
+class VertexGrid {
+public:
+    VertexGrid(const Level &level, std::vector<int> vertices) : _vertices(std::move(vertices)) {
+        for (int v : _vertices) {
+            const Vec2 p = level.vertices[size_t(v)];
+            _squares[key(square(p.x), square(p.y))].push_back(v);
+        }
+    }
+
+    // Those in the squares the box around `a` and `b`, `margin` out, overlaps, each once: some further off too.
+    void near(Vec2 a, Vec2 b, float margin, std::vector<int> &out) const {
+        const int x0 = square(std::min(a.x, b.x) - margin);
+        const int x1 = square(std::max(a.x, b.x) + margin);
+        const int y0 = square(std::min(a.y, b.y) - margin);
+        const int y1 = square(std::max(a.y, b.y) + margin);
+        // Over more squares than there are vertices (a long slanting wall), every vertex is quicker.
+        if ((int64_t(x1) - x0 + 1) * (int64_t(y1) - y0 + 1) > int64_t(_vertices.size())) {
+            out = _vertices;
+            return;
+        }
+        out.clear();
+        for (int y = y0; y <= y1; ++y)
+            for (int x = x0; x <= x1; ++x)
+                if (const auto it = _squares.find(key(x, y)); it != _squares.end())
+                    out.insert(out.end(), it->second.begin(), it->second.end());
+    }
+
+private:
+    static constexpr float kSize = 64;     // map units
+    static constexpr int kLimit = 1 << 20; // squares from 0 each way, far past the map's edge
+
+    static int square(float c) {
+        const float f = std::floor(c / kSize);
+        return f >= float(kLimit) ? kLimit : f >= float(-kLimit) ? int(f) : -kLimit;
+    }
+    static int64_t key(int x, int y) { return (int64_t(x) + kLimit) * (int64_t(2) * kLimit + 1) + y + kLimit; }
+
+    std::vector<int> _vertices;
+    std::unordered_map<int64_t, std::vector<int>> _squares;
+};
+
+// The sector a point is in, as Level::sectorAt() finds it with no hint: looked for only among the sectors whose
+// bounds take in the point's square of the map.
+class SectorFinder {
+public:
+    explicit SectorFinder(const Level &level) : _level(level), _box(level.bounds()) {
+        if (_box.empty())
+            return;
+        _w = square(_box.max.x - _box.min.x) + 1;
+        _h = square(_box.max.y - _box.min.y) + 1;
+        _squares.resize(size_t(_w) * size_t(_h));
+        for (size_t s = 0; s < level.sectors.size(); ++s) {
+            const Box &b = level.sectors[s].bounds;
+            if (b.empty())
+                continue;
+            for (int y = square(b.min.y - _box.min.y); y <= square(b.max.y - _box.min.y); ++y)
+                for (int x = square(b.min.x - _box.min.x); x <= square(b.max.x - _box.min.x); ++x)
+                    _squares[size_t(y) * size_t(_w) + size_t(x)].push_back(int(s));
+        }
+    }
+
+    int at(Vec2 p) const {
+        if (_squares.empty() || !_box.contains(p))
+            return kNone;
+        const size_t i = size_t(square(p.y - _box.min.y)) * size_t(_w) + size_t(square(p.x - _box.min.x));
+        for (int s : _squares[i])
+            if (_level.insideSector(s, p))
+                return s;
+        return kNone;
+    }
+
+private:
+    static constexpr float kSize = 256; // map units
+
+    // From the box's corner; a corner past the map's edge (an editor's slip) shares the last squares.
+    static int square(float d) { return int(std::clamp(d, 0.0f, 2 * kMaxCoordinate) / kSize); }
+
+    const Level &_level;
+    Box _box;
+    int _w = 0;
+    int _h = 0;
+    std::vector<std::vector<int>> _squares;
+};
+
+// Segment a-b cut to the part inside `box`, `margin` out; false if none of it is.
+bool clipToBox(Vec2 &a, Vec2 &b, const Box &box, float margin) {
+    const Vec2 d = b - a;
+    float t0 = 0;
+    float t1 = 1;
+    // Where the segment is on the inside of one edge: p t <= q.
+    const auto edge = [&t0, &t1](float p, float q) {
+        if (p == 0)
+            return q >= 0;
+        const float t = q / p;
+        if (p < 0)
+            t0 = std::max(t0, t);
+        else
+            t1 = std::min(t1, t);
+        return t0 <= t1;
+    };
+    if (!edge(-d.x, a.x - box.min.x + margin) || !edge(d.x, box.max.x + margin - a.x) ||
+        !edge(-d.y, a.y - box.min.y + margin) || !edge(d.y, box.max.y + margin - a.y))
+        return false;
+    const Vec2 from = a;
+    a = from + d * t0;
+    b = from + d * t1;
+    return true;
 }
 
 } // namespace
@@ -105,27 +217,6 @@ std::vector<int> splitInHalf(Level &level, const std::vector<int> &walls) {
             made.push_back(splitWall(level, i, (a + b) * 0.5f));
     }
     return made;
-}
-
-void removeMessage(Level &level, size_t index, const ThingCatalog &things) {
-    if (index >= level.info.messages.size())
-        return;
-    level.info.messages.erase(level.info.messages.begin() + std::ptrdiff_t(index));
-    const int gone = int(index) + 1;
-    const auto renumber = [gone](int &tag) {
-        if (tag == gone)
-            tag = 0;
-        else if (tag > gone)
-            --tag;
-    };
-    for (Thing &t : level.things) {
-        const int def = things.find(t.type);
-        if (def >= 0 && things[def].kind == ThingKind::kTerminal)
-            renumber(t.tag);
-    }
-    for (Wall &w : level.walls)
-        if (w.special.action == Action::kMessage)
-            renumber(w.tag);
 }
 
 float polygonArea(const std::vector<Vec2> &points) {
@@ -466,24 +557,36 @@ Joined joinMoved(Level &level, const std::vector<int> &moved) {
     std::vector<char> used(nv, 0);
     for (const Wall &w : level.walls)
         used[size_t(w.v1)] = used[size_t(w.v2)] = 1;
+    // Only what moved is joined, with what it touches: walls elsewhere are left as they are, joined or not.
+    const std::vector<char> usedBefore = used;
+    if (std::none_of(moved.begin(), moved.end(), [&](int v) { return v >= 0 && size_t(v) < nv && used[size_t(v)]; }))
+        return joined;
     const std::vector<int> wallsBefore = wallsPerSector(level);
 
     // Vertices onto vertices: each merged into `into`, followed to the end of the chain.
     std::vector<int> into(nv);
-    for (size_t v = 0; v < nv; ++v)
+    std::vector<int> usedList;
+    for (size_t v = 0; v < nv; ++v) {
         into[v] = int(v);
+        if (used[v])
+            usedList.push_back(int(v));
+    }
+    const VertexGrid usedGrid(level, std::move(usedList));
+    std::vector<int> near;
     for (size_t v = 0; v < nv; ++v) {
         if (!isMoved[v] || !used[v] || into[v] != int(v))
             continue;
+        // The nearest; of those as near, the lowest numbered, whatever order the grid gives them in.
         int best = kNone;
         float bestD = kMerge;
-        for (size_t o = 0; o < nv; ++o) {
-            if (o == v || !used[o] || into[o] != int(o))
+        usedGrid.near(level.vertices[v], level.vertices[v], kMerge, near);
+        for (int o : near) {
+            if (o == int(v) || into[size_t(o)] != o)
                 continue;
-            const float d = length(level.vertices[o] - level.vertices[v]);
-            if (d < bestD) {
+            const float d = length(level.vertices[size_t(o)] - level.vertices[v]);
+            if (d < bestD || (best != kNone && d == bestD && o < best)) {
                 bestD = d;
-                best = int(o);
+                best = o;
             }
         }
         if (best == kNone)
@@ -517,6 +620,8 @@ Joined joinMoved(Level &level, const std::vector<int> &moved) {
     std::vector<char> touched;
     for (const Wall &w : level.walls)
         touched.push_back(isMoved[size_t(w.v1)] || isMoved[size_t(w.v2)]);
+    const VertexGrid allGrid(level, std::move(all));
+    const VertexGrid movedGrid(level, std::move(movedOnly));
     // Splitting adds the second half at the end, where this loop comes to it too.
     for (size_t wi = 0; wi < level.walls.size(); ++wi) {
         for (bool again = true; again;) {
@@ -529,37 +634,48 @@ Joined joinMoved(Level &level, const std::vector<int> &moved) {
             Box box;
             box.add(a);
             box.add(b);
-            for (int v : touched[wi] ? all : movedOnly) {
+            // At the lowest numbered vertex on it first, whatever order the grid gives them in.
+            int at = kNone;
+            (touched[wi] ? allGrid : movedGrid).near(a, b, kMerge, near);
+            for (int v : near) {
                 const Vec2 p = level.vertices[size_t(v)];
-                if (v == w.v1 || v == w.v2 || !box.contains(p, kMerge) || length(p - a) < kMerge ||
-                    length(p - b) < kMerge || distanceToSegment(p, a, b) >= kMerge)
+                if (v == w.v1 || v == w.v2 || (at != kNone && v > at) || !box.contains(p, kMerge) ||
+                    length(p - a) < kMerge || length(p - b) < kMerge || distanceToSegment(p, a, b) >= kMerge)
                     continue;
-                splitWallAt(level, int(wi), v);
-                const char moves = touched[wi];
-                touched.push_back(moves);
-                ++joined.splits;
-                again = true;
-                break;
+                at = v;
             }
+            if (at == kNone)
+                break;
+            splitWallAt(level, int(wi), at);
+            const char moves = touched[wi];
+            touched.push_back(moves);
+            ++joined.splits;
+            again = true;
         }
     }
 
-    // Walls of no length go; two between the same vertices become one, or none.
+    // Walls of no length go; two between the same vertices become one, or none. Of the walls the move changed:
+    // those that moved, the halves of those split, and those a vertex merged onto another ends.
+    std::vector<char> changed(level.walls.size(), 0);
+    for (size_t wi = 0; wi < level.walls.size(); ++wi) {
+        const Wall &w = level.walls[wi];
+        changed[wi] = touched[wi] || isMoved[size_t(w.v1)] || isMoved[size_t(w.v2)];
+    }
     std::vector<char> erased(level.walls.size(), 0);
     std::map<std::pair<int, int>, std::vector<int>> between;
     for (size_t wi = 0; wi < level.walls.size(); ++wi) {
         const Wall &w = level.walls[wi];
-        if (w.v1 == w.v2) {
+        if (w.v1 != w.v2)
+            between[{std::min(w.v1, w.v2), std::max(w.v1, w.v2)}].push_back(int(wi));
+        else if (changed[wi]) {
             erased[wi] = 1;
             ++joined.removed;
-        } else {
-            between[{std::min(w.v1, w.v2), std::max(w.v1, w.v2)}].push_back(int(wi));
         }
     }
     for (const auto &[ends, list] : between)
         for (size_t x = 0; x < list.size(); ++x)
             for (size_t y = x + 1; y < list.size() && !erased[size_t(list[x])]; ++y) {
-                if (erased[size_t(list[y])])
+                if (erased[size_t(list[y])] || (!changed[size_t(list[x])] && !changed[size_t(list[y])]))
                     continue;
                 const int merged = mergePair(level, list[x], list[y], joined);
                 if (merged >= 1)
@@ -582,7 +698,7 @@ Joined joinMoved(Level &level, const std::vector<int> &moved) {
             renumberSectorsAfterRemoving(level, s);
             joined.goneSectors.insert(joined.goneSectors.begin(), s);
         }
-    sweepVertices(level);
+    sweepVertices(level, &usedBefore);
     level.rebuild();
     return joined;
 }
@@ -602,7 +718,7 @@ TagOf wallTag(const Wall &w) {
 }
 
 // A thing's tag names its message for a terminal, else its teleporters for a destination; kSectors for the rest:
-// a monster's names the walls its death sets off, which act on the sectors with that tag.
+// a monster's names the walls its death sets off, which act with that tag on what their action does.
 TagOf thingTag(const Thing &t, const ThingCatalog &things) {
     const int def = things.find(t.type);
     if (def != kNone && things[def].kind == ThingKind::kTerminal)
@@ -617,17 +733,84 @@ int messageTag(int tag, const std::vector<int> &to) {
     return tag >= 1 && size_t(tag) <= to.size() ? to[size_t(tag) - 1] : 0;
 }
 
-// Whether `p` lies inside one of `piece`'s sectors, further than kMerge from its walls.
-bool covered(const Level &piece, Vec2 p) {
+// Of a sector's, a wall's or a thing's: one past it is a tag nothing in `l` has.
+int highestTag(const Level &l) {
+    int top = 0;
+    for (const Sector &s : l.sectors)
+        top = std::max(top, s.tag);
+    for (const Wall &w : l.walls)
+        top = std::max(top, w.tag);
+    for (const Thing &t : l.things)
+        top = std::max(top, t.tag);
+    return top;
+}
+
+bool killedWall(const Wall &w) {
+    return w.special && w.special.trigger == Trigger::kKilled;
+}
+
+// Wall `w`, renumbered from tag `was`: if its monsters' deaths set it off, they're to follow it, as its tag names
+// them too. Where walls with one tag are renumbered apart, the first decides; one left with tag 0 takes none.
+void noteKilled(const Wall &w, int was, std::map<int, int> &killedTo) {
+    if (killedWall(w) && w.tag != 0)
+        killedTo.try_emplace(was, w.tag);
+}
+
+// Gives a monster the tag noteKilled() saw the walls its death sets off take; false if it saw none.
+bool followKilled(Thing &t, const ThingCatalog &things, const std::map<int, int> &killedTo) {
+    const auto it = killedTo.find(t.tag);
+    if (thingTag(t, things) != TagOf::kSectors || it == killedTo.end())
+        return false;
+    t.tag = it->second;
+    return true;
+}
+
+// Whether `p` lies inside one of `piece`'s sectors (as `sectors` finds them), further than kMerge from its walls.
+bool covered(const Level &piece, const SectorFinder &sectors, Vec2 p, std::vector<int> &near) {
     if (!piece.bounds().contains(p))
         return false;
-    for (const Wall &w : piece.walls)
+    piece.wallsNear(p, kMerge, near);
+    for (int wi : near) {
+        const Wall &w = piece.walls[size_t(wi)];
         if (distanceToSegment(p, piece.start(w), piece.end(w)) < kMerge)
             return false;
-    return piece.sectorAt(p) != kNone;
+    }
+    return sectors.at(p) != kNone;
 }
 
 } // namespace
+
+void removeMessage(Level &level, size_t index, const ThingCatalog &things) {
+    if (index >= level.info.messages.size())
+        return;
+    level.info.messages.erase(level.info.messages.begin() + std::ptrdiff_t(index));
+    const int gone = int(index) + 1;
+    const auto renumber = [gone](int &tag) {
+        if (tag == gone)
+            tag = 0;
+        else if (tag > gone)
+            --tag;
+    };
+    const int top = highestTag(level);
+    std::map<int, int> killedTo;
+    bool onto = false;
+    for (Wall &w : level.walls) {
+        const int was = w.tag;
+        if (wallTag(w) == TagOf::kMessage)
+            renumber(w.tag);
+        noteKilled(w, was, killedTo);
+        onto = onto || (killedWall(w) && w.tag == gone && was != gone);
+    }
+    // Monsters left on the number removed, no killed wall keeping it, would join the group of a killed message wall
+    // moving onto it: they take a number no tag has, together.
+    for (Thing &t : level.things) {
+        const TagOf kind = thingTag(t, things);
+        if (kind == TagOf::kMessage)
+            renumber(t.tag);
+        else if (!followKilled(t, things, killedTo) && kind == TagOf::kSectors && onto && t.tag == gone)
+            t.tag = top + 1;
+    }
+}
 
 Level copySectors(const Level &level, const std::vector<int> &sectors, const ThingCatalog &things, int wall) {
     Level out;
@@ -690,12 +873,18 @@ Level copySectors(const Level &level, const std::vector<int> &sectors, const Thi
             out.info.messages.push_back(level.info.messages[m]);
             messageTo[m] = int(out.info.messages.size());
         }
-    for (Wall &w : out.walls)
+    std::map<int, int> killedTo;
+    for (Wall &w : out.walls) {
+        const int was = w.tag;
         if (wallTag(w) == TagOf::kMessage)
             w.tag = messageTag(w.tag, messageTo);
+        noteKilled(w, was, killedTo);
+    }
     for (Thing &t : out.things)
         if (thingTag(t, things) == TagOf::kMessage)
             t.tag = messageTag(t.tag, messageTo);
+        else
+            followKilled(t, things, killedTo);
     out.rebuild();
     return out;
 }
@@ -713,47 +902,123 @@ std::vector<int> pasteSectors(Level &level, const Level &piece, Vec2 offset, con
         t.pos += offset;
     moved.rebuild();
     level.rebuild();
-    for (const Wall &p : moved.walls)
-        for (const Wall &w : level.walls)
+    // Each pasted wall compared only with the map's walls in the squares of its grid the wall passes through.
+    std::vector<int> near;
+    for (const Wall &p : moved.walls) {
+        Vec2 a = moved.start(p);
+        Vec2 b = moved.end(p);
+        // Within the map's grid, where wallsAlong() goes the whole way.
+        if (!clipToBox(a, b, level.bounds(), 1))
+            continue;
+        level.wallsAlong(a, b, near);
+        for (int wi : near) {
+            const Wall &w = level.walls[size_t(wi)];
             if (properlyCross(moved.start(p), moved.end(p), level.start(w), level.end(w))) {
                 error = "The pasted sectors would cross a wall.";
                 return {};
             }
+        }
+    }
+    const SectorFinder movedSectors(moved);
     for (const Wall &w : level.walls)
         for (Vec2 p : {level.start(w), level.end(w), (level.start(w) + level.end(w)) * 0.5f})
-            if (covered(moved, p)) {
+            if (covered(moved, movedSectors, p, near)) {
                 error = "The pasted sectors would cover a wall.";
                 return {};
             }
+    // A wall can go in and out of the piece through its corners, its ends and middle outside: the join would split
+    // it at those corners, so each part between them is tested too. By wall, how far along it each corner is.
+    std::vector<std::pair<int, float>> cuts;
+    for (const Vec2 &p : moved.vertices) {
+        level.wallsNear(p, kMerge, near);
+        for (int wi : near) {
+            const Wall &w = level.walls[size_t(wi)];
+            const Vec2 a = level.start(w);
+            const Vec2 b = level.end(w);
+            float along;
+            if (length(p - a) >= kMerge && length(p - b) >= kMerge &&
+                length(closestOnSegment(p, a, b, &along) - p) < kMerge)
+                cuts.emplace_back(wi, along);
+        }
+    }
+    std::stable_sort(cuts.begin(), cuts.end(), [](const auto &x, const auto &y) {
+        return x.first != y.first ? x.first < y.first : x.second < y.second;
+    });
+    for (size_t i = 0; i < cuts.size();) {
+        const int wi = cuts[i].first;
+        const Vec2 a = level.start(level.walls[size_t(wi)]);
+        const Vec2 b = level.end(level.walls[size_t(wi)]);
+        for (float from = 0;; ++i) {
+            const bool more = i < cuts.size() && cuts[i].first == wi;
+            const float to = more ? cuts[i].second : 1;
+            if (covered(moved, movedSectors, a + (b - a) * ((from + to) / 2), near)) {
+                error = "The pasted sectors would cover a wall.";
+                return {};
+            }
+            if (!more)
+                break;
+            from = to;
+        }
+    }
 
     Level work = level;
     const int v0 = int(work.vertices.size());
     const int s0 = int(work.sectors.size());
     const size_t w0 = work.walls.size();
-    // New tags count on from the highest of any kind, so none can be taken for another's.
-    int top = 0;
-    for (const Sector &s : work.sectors)
-        top = std::max(top, s.tag);
+    // New tags count on from the highest of any kind, the piece's too, so none can be taken for another's nor
+    // for one the piece keeps (a switch naming a sector not copied).
+    int top = std::max(highestTag(work), highestTag(moved));
+    std::vector<int> messageTo;
+    for (const std::string &m : moved.info.messages) {
+        const auto same = std::find(work.info.messages.begin(), work.info.messages.end(), m);
+        // Numbered before it's added: adding can move the messages, leaving `same` pointing at nothing.
+        messageTo.push_back(int(same - work.info.messages.begin()) + 1);
+        if (same == work.info.messages.end())
+            work.info.messages.push_back(m);
+    }
+    // A message wall set off by its monsters' deaths has the message's number as their tag too: where that's
+    // already a group's (the map's own, the room copied pasted back; or another pasted with the same text), it
+    // shows another message with the text, or the text added as often as it takes, at a number no group has, so
+    // the groups stay apart. New tags count on past it.
+    std::set<int> groups;
     for (const Wall &w : work.walls)
-        top = std::max(top, w.tag);
+        if (killedWall(w))
+            groups.insert(w.tag);
     for (const Thing &t : work.things)
-        top = std::max(top, t.tag);
+        if (thingTag(t, things) == TagOf::kSectors)
+            groups.insert(t.tag);
+    std::vector<char> killedShows(messageTo.size(), 0);
+    for (const Wall &w : moved.walls)
+        if (killedWall(w) && wallTag(w) == TagOf::kMessage && w.tag >= 1 && size_t(w.tag) <= messageTo.size())
+            killedShows[size_t(w.tag) - 1] = 1;
+    std::vector<int> killedMessageTo = messageTo;
+    for (size_t m = 0; m < killedShows.size(); ++m) {
+        if (!killedShows[m])
+            continue;
+        int &to = killedMessageTo[m];
+        const std::string &text = moved.info.messages[m];
+        for (size_t i = 0; groups.contains(to) && i < work.info.messages.size(); ++i)
+            if (work.info.messages[i] == text)
+                to = int(i) + 1;
+        while (groups.contains(to)) {
+            work.info.messages.push_back(text);
+            to = int(work.info.messages.size());
+        }
+        groups.insert(to);
+        top = std::max(top, to);
+    }
+    // A sector and a destination with the same tag keep sharing one, as a monster whose death sets off walls
+    // naming either can have only one.
     std::map<int, int> sectorTags;
     std::map<int, int> destinationTags;
     for (const Sector &s : moved.sectors)
         if (s.tag != 0 && !sectorTags.contains(s.tag))
             sectorTags[s.tag] = ++top;
     for (const Thing &t : moved.things)
-        if (t.tag != 0 && thingTag(t, things) == TagOf::kDestination && !destinationTags.contains(t.tag))
-            destinationTags[t.tag] = ++top;
-    std::vector<int> messageTo;
-    for (const std::string &m : moved.info.messages) {
-        const auto same = std::find(work.info.messages.begin(), work.info.messages.end(), m);
-        if (same == work.info.messages.end())
-            work.info.messages.push_back(m);
-        messageTo.push_back(same == work.info.messages.end() ? int(work.info.messages.size())
-                                                             : int(same - work.info.messages.begin()) + 1);
-    }
+        if (t.tag != 0 && thingTag(t, things) == TagOf::kDestination && !destinationTags.contains(t.tag)) {
+            const auto shared = sectorTags.find(t.tag);
+            destinationTags[t.tag] = shared != sectorTags.end() ? shared->second : ++top;
+        }
     const auto retag = [](int tag, const std::map<int, int> &to) {
         const auto it = to.find(tag);
         return it == to.end() ? tag : it->second;
@@ -764,12 +1029,14 @@ std::vector<int> pasteSectors(Level &level, const Level &piece, Vec2 offset, con
         s.tag = retag(s.tag, sectorTags);
         work.sectors.push_back(s);
     }
+    std::map<int, int> killedTo;
     for (Wall w : moved.walls) {
         w.v1 += v0;
         w.v2 += v0;
         w.front += s0;
         if (w.back != kNone)
             w.back += s0;
+        const int was = w.tag;
         switch (wallTag(w)) {
         case TagOf::kSectors:
             w.tag = retag(w.tag, sectorTags);
@@ -778,9 +1045,10 @@ std::vector<int> pasteSectors(Level &level, const Level &piece, Vec2 offset, con
             w.tag = retag(w.tag, destinationTags);
             break;
         case TagOf::kMessage:
-            w.tag = messageTag(w.tag, messageTo);
+            w.tag = messageTag(w.tag, killedWall(w) ? killedMessageTo : messageTo);
             break;
         }
+        noteKilled(w, was, killedTo);
         work.walls.push_back(w);
     }
     for (Thing t : moved.things) {
@@ -789,13 +1057,14 @@ std::vector<int> pasteSectors(Level &level, const Level &piece, Vec2 offset, con
             t.tag = messageTag(t.tag, messageTo);
         else if (kind == TagOf::kDestination)
             t.tag = retag(t.tag, destinationTags);
-        else
+        else if (!followKilled(t, things, killedTo))
             t.tag = retag(t.tag, sectorTags);
         work.things.push_back(t);
     }
 
     // Over a sector, a solid wall opens onto it, as a platform drawn in it does: found by the point just inside
     // the wall, so one lying along the sector's own side opens too, and the join then takes that side's place.
+    const SectorFinder levelSectors(level);
     for (size_t i = w0; i < work.walls.size(); ++i) {
         Wall &w = work.walls[i];
         if (w.twoSided())
@@ -803,7 +1072,7 @@ std::vector<int> pasteSectors(Level &level, const Level &piece, Vec2 offset, con
         const Vec2 a = work.start(w);
         const Vec2 b = work.end(w);
         const Vec2 inside = (a + b) * 0.5f + normalized(Vec2{a.y - b.y, b.x - a.x});
-        const int under = level.sectorAt(inside);
+        const int under = levelSectors.at(inside);
         if (under == kNone)
             continue;
         w.back = under;
@@ -825,6 +1094,10 @@ std::vector<int> pasteSectors(Level &level, const Level &piece, Vec2 offset, con
     }
     if (!join.goneSectors.empty() && join.goneSectors.front() < s0) {
         error = "The pasted sectors would cover a sector.";
+        return {};
+    }
+    if (made.empty()) {
+        error = "The pasted sectors have no area.";
         return {};
     }
     level = std::move(work);

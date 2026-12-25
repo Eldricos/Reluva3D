@@ -165,6 +165,8 @@ void Editor::insertPrefab(const std::string &name) {
     _geometry = std::move(prefab);
     _geometryName = "the prefab " + name;
     _popup = Popup::kNone;
+    // A name being typed for a prefab is dropped: with the popup closed, the next click would save this one by it.
+    _typing.reset();
     _sys.setTextInput(false);
     // At the middle of the view, selected, to be dragged where it goes.
     if (!pasteGeometryAt(_centre))

@@ -33,7 +33,8 @@ zooms.
 ### Joining what's dropped
 
 Whatever is dragged, in any mode, is joined to what it touches where
-it's dropped, in the same undo step as the drag:
+it's dropped, in the same undo step as the drag (things dragged in
+Things mode join nothing):
 
 - A corner dropped within half a unit of another becomes that one.
 - A wall is split where a dropped corner lies on it, and a dropped wall
@@ -50,8 +51,16 @@ it's dropped, in the same undo step as the drag:
   special and tag, or the other's special and tag where it has none.
 
 Walls that cross aren't joined, nor two sectors dropped one over the
-other: their walls, facing the same way, stay two. The status line says
-what was joined.
+other: their walls, facing the same way, stay two. Nor is anything
+elsewhere, though it would join: two walls back to back that the drop
+doesn't touch stay two, and vertices no wall used before stay. The
+status line says what was joined.
+
+What's dropped or pasted is compared only with what's near it, by
+squares of the map, so the whole of a map of 45,000 walls dragged a
+step, or a copy of it pasted, is joined in about a tenth of a second in
+a release build, where comparing each of its vertices and walls with
+every other takes from seconds to more than a minute.
 
 ### Drawing
 
@@ -83,23 +92,39 @@ A paste is joined to what it touches as a drop is
 ([Joining what's dropped](#joining-whats-dropped)), and its walls that
 lie over a sector open onto it, as a sector drawn there would: a crate
 pasted in a room is a platform in it. One that would cross a wall, or
-cover a wall or a whole sector, is refused, saying why.
+cover a wall, a part of one between its corners or a whole sector, or
+whose sectors are all left with no area once joined, is refused, saying
+why.
 
 - **What's copied:** an opening onto a sector not copied becomes a solid
   wall, keeping the side facing the copy, with the *new sector* walls'
   texture where that side has none. Its other side's textures (a door's
   face, seen from the room it opens onto) aren't kept: a door pasted on
   its own keeps its special, but needs **Door** again for its face.
-- **Tags:** a tag a copied sector has gets a number no tag in the map
-  has, and the copied walls and monsters naming it follow, so a copied
-  lift or door with its switch works by itself, not with the one it was
-  copied from, and a copied bridge rises when the copied guards die
-  ([gameplay.md](gameplay.md#when-tagged-monsters-die)); so does a copied teleport destination's
-  tag, with the teleporters naming it. A tag naming a sector that wasn't copied is kept: a copied
-  switch works what it worked.
+- **Tags:** a tag a copied sector or teleport destination has gets a
+  number no tag in the map or the copy has (one number for both where
+  they share it), and the copied walls naming it follow, so a copied
+  lift or door with its switch, or a teleporter with its destination,
+  works by itself, not with the one it was copied from. A tag naming a
+  sector or destination that wasn't copied is kept: a copied switch
+  works what it worked.
+- **Monsters:** a wall set off when its tagged monsters die
+  ([gameplay.md](gameplay.md#when-tagged-monsters-die)) names them by
+  the tag its action works with, so the copied monsters take the copied
+  wall's tag, whatever its action: a copied bridge rises, or a copied
+  teleport goes off, when the copied guards die. A monster has one tag:
+  where the walls its death sets off would be given different numbers
+  (a message's and a sector's, say), it takes the lowest numbered one's.
 - **Messages:** a copied terminal or message wall shows the same text:
   the map's message with that text, or a message added at the end. One
-  naming no message shows none.
+  naming no message shows none. A message wall set off by its monsters'
+  deaths has its message's number as their tag: where monsters in the
+  map, or other pasted ones, already have that number (the room copied,
+  pasted back; two groups whose messages read the same), it shows
+  another message with its text whose number no group has, or else its
+  text added again, as many times as it takes to reach such a number, so
+  the groups stay apart. Where its number is one another group copied
+  with it keeps (a killed exit's, say), the two become one.
 
 ### Prefabs
 
@@ -241,8 +266,15 @@ nothing: the editor says so and changes nothing.
 ### The map's and the project's settings
 
 **Map** (H): the map's title, music, sky, next map, secret next map, par
-time and its messages. **Project** (Ctrl+O): the game's title, author,
-version, description and episodes, the maps, and a new map.
+time and its messages. Removing a message renumbers what shows those
+after it: terminals, message walls, and the monsters whose deaths set
+off a message wall, as its number is their tag too, so a group of
+monsters moved onto another's number becomes one with it. What showed
+the message removed shows none. Its monsters keep their tag, unless a
+killed message wall's group moves onto it and no other killed wall has
+it: then they take a number no tag has, so the two stay apart.
+**Project** (Ctrl+O): the game's title, author, version, description
+and episodes, the maps, and a new map.
 
 ### The 3D view
 
