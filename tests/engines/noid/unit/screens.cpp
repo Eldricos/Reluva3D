@@ -53,11 +53,6 @@ std::vector<Command> takeKeys(Console &console) {
 }
 
 void testKeys(const std::filesystem::path &) {
-    CHECK(commandOf(key::kLeft, 0) == Command::kLeft && commandOf(key::kKp0 + 7, 0) == Command::kJumpLeft);
-    CHECK(commandOf('x', keymod::kAlt) == Command::kQuit && commandOf('x', 0) == Command::kOther);
-    CHECK(commandOf('r', 0) == Command::kAvoider && commandOf(key::kKpMinus, 0) == Command::kAvoider);
-    CHECK(!commandOf(key::kLShift, 0));
-
     test::NoidPlayer system;
     system.press(100, key::kRight);
     system.press(120, key::kSpace, 1000);
@@ -218,7 +213,7 @@ void testTyping(const std::filesystem::path &) {
         for (const uint32_t key : then)
             system.press(at += 200, key);
         system.add(48000, EventType::kQuit);
-        Console console(system);
+        Console console(system, Controls());
         CHECK(!console.open());
         Session session(console, data, 1);
         session.run(kLockedDoorFloor);

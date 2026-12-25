@@ -122,7 +122,10 @@ private:
 
     // player.cpp
     bool free() const;
-    void chain();
+    bool byDoor() const;
+    int upstairs() const;
+    bool chain(bool jump, bool roll);
+    void steer(Host &host, const Stick &stick);
     void obey(Host &host, Command command);
     void speedUp(int by);
     void turn(int facing);
@@ -187,6 +190,7 @@ private:
     Figure _player;
     bool _jumpNext = false; // straight out of the roll that's under way
     bool _rollNext = false; // the same out of a jump
+    bool _steered = false;  // the joystick set their speed, and no key has since
     std::array<Noid, kMostFigures> _noids;
     int _planeFacing = 1; // the last one's
 

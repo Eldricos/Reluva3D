@@ -72,7 +72,7 @@ millisecond for each byte instead *(from the code)*.
 | F4 | Tones |
 | F5 | Clipping: a tune's notes last one tick, then silence (`0cc8:00fd`). Off at first |
 | F6 | Sampled sounds *(from the code)* |
-| F9, S | Tones, with the music and the sampled sounds made the same |
+| F9, S, Ctrl-S | Tones, with the music and the sampled sounds made the same |
 
 The same can be chosen as the game starts, on its command line.
 

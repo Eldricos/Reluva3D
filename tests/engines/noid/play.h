@@ -16,7 +16,9 @@
 #include <algorithm>
 #include <cstdint>
 #include <deque>
+#include <functional>
 #include <initializer_list>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <utility>
@@ -145,6 +147,7 @@ inline noid::GameData makeNoidData() {
 class NoidHost : public noid::Host {
 public:
     std::deque<noid::Command> keys; ///< Pressed and not taken yet.
+    noid::Stick joystick;           ///< As it's held.
     std::vector<std::string> done;
     noid::Picture lastBox;
     std::optional<int> typed; ///< At the computer.
@@ -163,6 +166,7 @@ public:
         keys.pop_front();
         return command;
     }
+    noid::Stick stick() override { return joystick; }
     void dropKeys() override { keys.clear(); }
     void pause() override { done.emplace_back("pause"); }
     void tone(int hz) override { pitch = hz; }
@@ -247,6 +251,17 @@ class NoidPlayer : public HeadlessSystem {
 public:
     audio::Mixer *mixer = nullptr; ///< What's heard, all of it kept; null to do without.
     std::vector<int16_t> heard;    ///< Left and right by turns.
+    /** A controller, as it is from each of those times on; none for one that's never there. */
+    std::vector<std::pair<uint64_t, GamepadState>> pads;
+    std::function<void()> watch; ///< Called each time the screen is shown.
+
+    bool readGamepad(GamepadState &out) override {
+        const auto next = std::ranges::upper_bound(pads, getMillis(), {}, [](const auto &p) { return p.first; });
+        if (next == pads.begin())
+            return false;
+        out = std::prev(next)->second;
+        return true;
+    }
 
     void delayMillis(uint32_t ms) override {
         HeadlessSystem::delayMillis(ms);
@@ -279,6 +294,8 @@ public:
     }
     void updateScreen(const Surface &s) override {
         HeadlessSystem::updateScreen(s);
+        if (watch)
+            watch();
         const std::pair<uint8_t, uint8_t> corners(s.row(0)[160], s.row(100)[160]);
         if (_shown.empty() || _shown.back() != corners)
             _shown.push_back(corners);

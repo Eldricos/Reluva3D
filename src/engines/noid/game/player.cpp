@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// The player: the keys, and what they do
+// The player: the keys and the joystick, and what they do
 // (docs/engines/noid/systems/player.md).
 
 #include "engines/noid/game/game.h"
@@ -20,6 +20,10 @@ constexpr int kRoofY = 145;
 constexpr int kSpeedStep = 4;
 constexpr int kTopSpeed = 8;
 constexpr int kLeapSpeed = 6; // of one from standing still
+// How far the stick is from its middle, of all it can be, for walking and for
+// running or climbing (0525:0bca).
+constexpr float kStickWalks = 1 / 3.0f;
+constexpr float kStickRuns = 2 / 3.0f;
 constexpr int kFallSpeed = 10;
 constexpr int kFlailingHeight = 35; // the player flails about until the floor is this near
 
@@ -44,6 +48,13 @@ constexpr int kBangEffect = 1;
 constexpr int kBlownUpEffect = 2;
 constexpr int kFallingEffect = 4;
 
+// The speed a stick held that way gives.
+int speedOf(float way) {
+    const float far = std::abs(way);
+    const int speed = far > kStickRuns ? kTopSpeed : far > kStickWalks ? kSpeedStep : 0;
+    return way < 0 ? -speed : speed;
+}
+
 } // namespace
 
 // Whether the player can start something new.
@@ -52,23 +63,63 @@ bool Game::free() const {
     return animation < kJumping || (animation >= kUnlocking && animation <= kTurningAway + 1);
 }
 
-// A jump straight out of a roll, or a roll out of a jump, asked for while
-// it was under way.
-void Game::chain() {
+bool Game::byDoor() const {
+    return _player.x < kLeftDoorX || _player.x > kRightDoorX;
+}
+
+// The middle storey's stairs go up on the left, the others' on the right.
+int Game::upstairs() const {
+    return _player.storey == 2 ? -1 : 1;
+}
+
+// A jump straight out of a roll, or a roll out of a jump, if it's asked for
+// and the time for it: whether it was.
+bool Game::chain(bool jump, bool roll) {
     Figure &p = _player;
     if (p.step != 9)
-        return;
-    if (_jumpNext && p.is(kRolling)) {
+        return false;
+    if (jump && p.is(kRolling)) {
         p.animation = p.facingRow(kJumping);
         p.step = 1;
         p.riseAndFall();
-        _jumpNext = false;
-    } else if (_rollNext && p.is(kJumping)) {
+        return true;
+    }
+    if (roll && p.is(kJumping)) {
         p.animation = p.facingRow(kRolling);
         p.step = 4;
         p.vy = 0;
-        _rollNext = false;
+        return true;
     }
+    return false;
+}
+
+// 0525:08fd. There, a stick in its middle holds the player still whatever
+// the keys do; here only until a key sets their speed.
+void Game::steer(Host &host, const Stick &stick) {
+    Figure &p = _player;
+    int speed = speedOf(stick.x);
+    if (byDoor() && std::abs(stick.y) > kStickRuns)
+        speed = (stick.y < 0 ? kTopSpeed : -kTopSpeed) * upstairs();
+    _steered = _steered || speed != 0;
+    if (_steered && p.vx != speed && free()) {
+        p.vx = speed;
+        if (speed != 0)
+            p.facing = speed > 0 ? 1 : -1;
+        stand();
+    }
+    if (stick.button1 && stick.button2) {
+        useAvoider(host);
+        return;
+    }
+    if (stick.button1) {
+        const bool roll = stick.y > kStickWalks;
+        if (free())
+            leap(roll ? kRolling : kJumping, p.facing);
+        else
+            chain(!roll, roll);
+    }
+    if (stick.button2)
+        use(host);
 }
 
 // 0525:00eb.
@@ -79,9 +130,6 @@ void Game::obey(Host &host, Command command) {
     const int animation = _player.animation;
     const bool jumping = _player.is(kJumping);
     const bool rolling = _player.is(kRolling);
-    const bool byDoor = _player.x < kLeftDoorX || _player.x > kRightDoorX;
-    // The middle storey's stairs go up on the left, the others' on the right.
-    const int upstairs = _player.storey == 2 ? -kSpeedStep : kSpeedStep;
 
     switch (command) {
     case Command::kLeft:
@@ -91,16 +139,16 @@ void Game::obey(Host &host, Command command) {
         speedUp(kSpeedStep);
         break;
     case Command::kUp:
-        if (free() && byDoor)
-            speedUp(upstairs);
+        if (free() && byDoor())
+            speedUp(kSpeedStep * upstairs());
         else if (free())
             leap(kJumping, _player.facing);
         else
             _jumpNext = rolling;
         break;
     case Command::kDown:
-        if (free() && byDoor)
-            speedUp(-upstairs);
+        if (free() && byDoor())
+            speedUp(-kSpeedStep * upstairs());
         else if (free())
             leap(kRolling, _player.facing);
         else
@@ -158,6 +206,7 @@ void Game::speedUp(int by) {
     Figure &p = _player;
     if (p.animation >= kJumping && !p.is(kUnlocking))
         return;
+    _steered = false;
     const int speed = p.vx + by;
     p.vx = std::clamp(speed, -kTopSpeed, kTopSpeed);
     if (p.vx != 0)

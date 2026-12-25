@@ -27,8 +27,10 @@ by Eli's Software Encyclopedia; neither has been seen here. The Commodore
   the street, the building with its Noids, rockets, trap doors, keys, doors
   and phones, floor 29's computer, the roof with its plane, and the last
   door, with the music on an AdLib or the PC's speaker.
-- **Still to come** is what [PLAN.md](PLAN.md) has next: the launcher's
-  controls, pause and other settings.
+- **Game Controls** puts every key, and the joystick, on any key, mouse
+  button or controller.
+- **Still to come** is what [PLAN.md](PLAN.md) has next: more of the launcher's
+  settings, and a whole game played by a person, beside the original.
 
 ## Using it
 
@@ -43,6 +45,14 @@ its help, **Esc** to pause and **Alt-X** to leave. Floor 29's computer takes
 its code by the digits and **Enter**. **S** turns all the sound off and on,
 **F3** the music and **F4** the tones
 ([the others](systems/sound.md#the-keys)).
+
+**A controller** is the game's joystick ([how](systems/controls.md)): the
+left stick or D-pad to walk, run and take the stairs, **A** to jump (or roll,
+with the stick down), **B** for a door or phone, both or **Y** for a Noid
+Avoider, **Start** to pause. Floor 29's code still has to be typed on a
+keyboard, as in the original.
+
+**Game Controls,** from the game's settings, changes any of these.
 
 **Music Played On,** in the game's settings, chooses an AdLib card or the
 PC's own speaker, which the game had other tunes for.
@@ -72,8 +82,9 @@ list, or as `reluva-viewer <folder>`. **Tab** switches between its pages:
 | [formats/pictures.md](formats/pictures.md) | Its pictures, sprites and their masks |
 | [formats/sounds.md](formats/sounds.md) | Its songs, tunes, effects and laughs |
 | [formats/program.md](formats/program.md) | The tables in its program: floors, animations, phones |
-| [systems/screens.md](systems/screens.md) | The title, fades, clock, keyboard, status bar |
+| [systems/screens.md](systems/screens.md) | The title, fades, clock, keys, status bar |
 | [systems/player.md](systems/player.md) | How the player moves, and from floor to floor |
+| [systems/controls.md](systems/controls.md) | The joystick, and what Game Controls does |
 | [systems/noids.md](systems/noids.md) | The Noids, their rockets, their plane and Noid Avoiders |
 | [systems/building.md](systems/building.md) | Doors, keys, trap doors, phones, the computer, the clock, and a game's end, lost or won |
 | [systems/sound.md](systems/sound.md) | What's heard when: music, tones, sampled sounds, and the keys for them |
@@ -94,12 +105,13 @@ list, or as `reluva-viewer <folder>`. **Tab** switches between its pages:
 | `formats/program.cpp` | Reading the tables in `NOID.EXE` |
 | `game_data.cpp` | All of the above from one folder, and drawing a floor |
 | `game/game.cpp` | The game in play: a frame of it, from floor to floor, what's drawn |
-| `game/player.cpp` | The player: the keys, and what they do |
+| `game/player.cpp` | The player: the keys and the joystick, and what they do |
 | `game/noids.cpp` | The Noids, their rockets and their plane |
 | `game/building.cpp` | Doors, keys, trap doors, phones, the computer and the last door |
 | `game/status_bar.cpp` | The status bar |
 | `game/fade.cpp` | The fades |
-| `game/console.cpp` | The PC's screen, clock and keyboard, on Reluva's `System` |
+| `game/console.cpp` | The PC's screen, clock, keyboard and joystick, on Reluva's `System` |
+| `game/controls.cpp` | The game's keys and joystick, on the inputs the player has them |
 | `game/session.cpp` | From the title to leaving, on those |
 | `game/game_sound.cpp` | The AdLib and the PC's speaker, on Reluva's mixer |
 | `pages/` | The data viewer's pages (in `reluva-viewer`) |

@@ -38,7 +38,7 @@ void Game::start(Host &host, int floor) {
     _climbing = false;
     _untilSecond = kFramesASecond - 1;
     _highestFloor = 1;
-    _jumpNext = _rollNext = false;
+    _jumpNext = _rollNext = _steered = false;
     _noids = {};
     _player = {};
     _player.x = kStartX;
@@ -57,7 +57,9 @@ void Game::start(Host &host, int floor) {
 // The steps in the order the game takes them (0069:0494).
 bool Game::step(Host &host) {
     tick();
-    chain();
+    if (chain(_jumpNext, _rollNext))
+        _jumpNext = _rollNext = false;
+    steer(host, host.stick());
     while (const std::optional<Command> command = host.key())
         obey(host, *command);
     if (!_won) {

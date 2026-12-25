@@ -17,7 +17,8 @@ twelve, as [elsewhere](../README.md#terms), and a *storey* one of its three.
 
 In this order (`0069:0494`):
 
-1. The [clock](building.md#the-clock), then the keys.
+1. The [clock](building.md#the-clock), then the
+   [joystick](controls.md#the-joystick), then the keys.
 2. [Noids coming in](noids.md#coming-in). Then each in turn: what it does
    about the player, moving, the next step of its animation.
 3. The player moving, and the next step of their animation.
@@ -39,7 +40,7 @@ In this order (`0069:0494`):
 | Insert | Roll the way the player faces |
 | End, PageDown | Roll left, roll right |
 | Enter, A | Use the [phone](building.md#phones) or [door](building.md#doors) there |
-| R, minus, equals | Use a [Noid Avoider](noids.md#noid-avoiders) |
+| R, minus, equals, plus | Use a [Noid Avoider](noids.md#noid-avoiders) |
 
 - **At a door** is left of 12 or right of 280. The stairs up are on the
   right, but on the middle storey, on the left.
@@ -139,5 +140,4 @@ beyond 300 and -8 it climbs or sinks a pixel for each they go
 
 ## Open questions
 
-- Whether `0525:00eb` treats a joystick just as it does the keys: not read
-  yet.
+None.

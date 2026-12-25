@@ -19,7 +19,9 @@
 
 #include <algorithm>
 #include <array>
+#include <string>
 #include <utility>
+#include <vector>
 
 namespace reluva::noid {
 
@@ -113,7 +115,7 @@ public:
         if (Error e = loadGameData(_target.path, data))
             return e;
         _sys.setWindowTitle("Avoid the Noid");
-        Console console(_sys);
+        Console console(_sys, Controls(_target.settings));
         if (Error e = console.open())
             return e;
         audio::Mixer mixer(_sys.audioRate());
@@ -182,11 +184,17 @@ public:
                  {}}};
     }
 
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        return gameId == kGameId ? controlActions() : std::vector<InputAction>{};
+    }
+
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
         if (gameId != kGameId)
             return caps;
+        caps.actionBindings = true;
         caps.nativeControls = NativeControls::kLauncherOnly; // its keys are fixed (0525:00eb)
+        caps.joystickEventMode = JoystickEventMode::kRaw;
         caps.resumeRestriction = "The game has no saves.";
         caps.pauseRestriction = "Not checked with this game yet. Its own pause is Esc.";
         caps.fpsRestriction = "The game moves 9.1 times a second, by the PC's clock.";

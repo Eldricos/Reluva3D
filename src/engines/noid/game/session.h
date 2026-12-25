@@ -50,6 +50,7 @@ private:
     void play(int floor);
 
     std::optional<Command> key() override;
+    Stick stick() override { return _console.stick(); }
     void dropKeys() override { _console.dropKeys(); }
     void pause() override;
     void tone(int pitch) override { _sound.tone(pitch); }

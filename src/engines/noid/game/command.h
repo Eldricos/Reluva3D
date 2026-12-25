@@ -31,4 +31,12 @@ enum class Command {
     kQuit,
 };
 
+/** How the joystick is held (0525:08fd): each way from -1 to 1, left and up below 0. */
+struct Stick {
+    float x = 0;
+    float y = 0;
+    bool button1 = false; ///< Jumps, or rolls with the stick down. With the other, a Noid Avoider.
+    bool button2 = false; ///< A door or a phone.
+};
+
 } // namespace reluva::noid

@@ -8,7 +8,7 @@
 #include "engines/noid/game/pc_clock.h"
 
 #include <algorithm>
-#include <utility>
+#include <array>
 
 namespace reluva::noid {
 
@@ -30,72 +30,6 @@ constexpr int64_t kShowEvery = 15 * kMillisecond;
 constexpr int64_t kMostBehind = 250 * kMillisecond;
 
 } // namespace
-
-std::optional<Command> commandOf(uint32_t key, uint16_t mods) {
-    if (key >= key::kLShift && key <= key::kRAlt)
-        return std::nullopt;
-    if (key == 'x' && (mods & keymod::kAlt))
-        return Command::kQuit;
-    // The keypad as it is without Num Lock.
-    switch (key) {
-    case key::kLeft:
-    case key::kKp0 + 4:
-        return Command::kLeft;
-    case key::kRight:
-    case key::kKp0 + 6:
-        return Command::kRight;
-    case key::kUp:
-    case key::kKp0 + 8:
-        return Command::kUp;
-    case key::kDown:
-    case key::kKp0 + 2:
-        return Command::kDown;
-    case key::kSpace:
-        return Command::kJump;
-    case key::kHome:
-    case key::kKp0 + 7:
-        return Command::kJumpLeft;
-    case key::kPageUp:
-    case key::kKp0 + 9:
-        return Command::kJumpRight;
-    case key::kInsert:
-    case key::kKp0:
-        return Command::kRoll;
-    case key::kEnd:
-    case key::kKp0 + 1:
-        return Command::kRollLeft;
-    case key::kPageDown:
-    case key::kKp0 + 3:
-        return Command::kRollRight;
-    case key::kReturn:
-    case key::kKpEnter:
-    case 'a':
-        return Command::kUse;
-    case 'r':
-    case '-':
-    case '=':
-    case key::kKpMinus:
-    case key::kKpPlus:
-        return Command::kAvoider;
-    case key::kF1:
-        return Command::kHelp;
-    case key::kEscape:
-        return Command::kPause;
-    case key::kF1 + 2:
-        return Command::kMusic;
-    case key::kF1 + 3:
-        return Command::kTones;
-    case key::kF1 + 4:
-        return Command::kClipTunes;
-    case key::kF1 + 5:
-        return Command::kSamples;
-    case key::kF1 + 8:
-    case 's':
-        return Command::kAllSound;
-    default:
-        return Command::kOther;
-    }
-}
 
 Error Console::open() {
     _sys.setPixelHeight(1.2f); // the screen filled a 4:3 monitor
@@ -152,39 +86,38 @@ KeyPress Console::takeKey() {
     return press;
 }
 
-void Console::press(const KeyPress &press) {
-    if (_keys.size() < kMostKeys)
-        _keys.push_back(press);
+void Console::dropKeys() {
+    _keys.clear();
+    _controls.dropButtons();
+}
+
+void Console::press(const std::vector<KeyPress> &presses) {
+    for (const KeyPress &press : presses)
+        if (_keys.size() < kMostKeys)
+            _keys.push_back(press);
 }
 
 void Console::takeEvents() {
+    const auto take = [&](const std::vector<KeyPress> &presses) {
+        press(presses);
+        if (!presses.empty())
+            _nextRepeat = now() + kRepeatDelay;
+    };
     Event event;
     while (_sys.pollEvent(event)) {
-        switch (event.type) {
-        case EventType::kQuit:
-        case EventType::kReturnToLauncher:
+        if (event.type == EventType::kQuit || event.type == EventType::kReturnToLauncher)
             _left = true;
-            break;
-        case EventType::kKeyDown:
-            if (const auto command = commandOf(event.key, event.mods); command && !event.repeat) {
-                _held = {event.key, *command};
-                press(_held);
-                _nextRepeat = now() + kRepeatDelay;
-            }
-            break;
-        case EventType::kKeyUp:
-            if (event.key == _held.key)
-                _held = {};
-            break;
-        case EventType::kFocusLost:
-            _held = {};
-            break;
-        default:
-            break;
-        }
+        else
+            take(_controls.event(event));
     }
-    for (; _held.key != key::kUnknown && now() >= _nextRepeat; _nextRepeat += kRepeatEvery)
-        press(_held);
+    std::array<GamepadState, 2> states;
+    std::array<const GamepadState *, 2> pads = {};
+    for (size_t i = 0; i < pads.size(); ++i)
+        if (_sys.readGamepad(int(i), states[i]))
+            pads[i] = &states[i];
+    take(_controls.controllers(pads));
+    for (; _controls.held() && now() >= _nextRepeat; _nextRepeat += kRepeatEvery)
+        press({*_controls.held()});
 }
 
 } // namespace reluva::noid

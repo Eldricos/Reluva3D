@@ -11,7 +11,7 @@
 namespace reluva::noid {
 
 /**
- * What a game in play needs of the world: keys, and somebody to see to
+ * What a game in play needs of the world: keys, a joystick, and somebody to see to
  * what stops it for a while. Each of these returns when it's over, and
  * starts from the game's screen as it is then.
  */
@@ -21,7 +21,9 @@ public:
 
     /** The next key pressed, if there is one. */
     virtual std::optional<Command> key() = 0;
-    /** Forgets those not taken yet. */
+    /** How the joystick is held, with each button that was pressed since the last frame. */
+    virtual Stick stick() = 0;
+    /** Forgets the keys not taken yet, and the buttons. */
     virtual void dropKeys() = 0;
     /** Waits for a key, and drops the others. */
     virtual void pause() = 0;

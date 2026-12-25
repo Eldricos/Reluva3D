@@ -15,9 +15,19 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   slower
   ([screens.md](systems/screens.md#time)).
 - **The AdLib or the speaker is a setting,** where the original looks for a
-  card, or goes by its command line. The rest of that command line, which
-  starts it with some of the sound off, isn't offered: the keys do the same
-  ([sound.md](systems/sound.md#the-keys)).
+  card, or goes by its command line. The rest of that command line isn't
+  offered. Most of it starts the game with some of the sound off, which the
+  keys do too ([sound.md](systems/sound.md#the-keys)).
+- **The joystick needs no question and no setting up,** and can't be turned
+  off with Ctrl-J. A controller's middle and ends are known, or set in the
+  launcher's controller profiles ([controls.md](systems/controls.md)).
+- **The keys work beside the joystick.** In the original, a joystick in its
+  middle holds the player still, whatever the keys do. In Reluva, it only
+  stops a player it set going.
+- **A quick press of a joystick's button counts.** The original looks at the
+  buttons once a frame, and misses one pressed and let go in between.
+- **Shift, Ctrl or Alt with a key** makes it another key, as Game Controls
+  has it: Shift-R does nothing, where the original takes it for R.
 - **Loading takes no time.** The original shows the title while it starts,
   and stops for up to a few seconds after the fade to each floor.
 - **Alt-X goes back to the launcher,** where the original goes back to DOS.
@@ -37,13 +47,12 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## Not yet as the original
 
-The game can be played from its title to its end
-([PLAN.md](PLAN.md) has what comes next):
-
-- **No joystick** or controller, and the keys can't be changed.
+None known. What's left to check is in [PLAN.md](PLAN.md).
 
 ## Additions outside the game
 
+- **Game Controls** changes any key, and puts it on a mouse button or
+  controller too.
 - **Verify Game Files** names every damaged file at once. The original
   stops at the first as it loads it, and can't tell for the four files
   without a checksum.

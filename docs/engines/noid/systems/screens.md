@@ -83,7 +83,8 @@ The times were measured in DOSBox at 3,000 cycles. The title's specks take
 
 `0525:00eb` reads the BIOS's queue of 15 keys, once a frame, and takes all
 of them. A held key counts only as the keyboard repeats it. What each does
-is on [the player's page](player.md#keys).
+is on [the player's page](player.md#keys). Where a key is waited for, a
+[joystick's button](controls.md#the-joystick) does as well.
 
 - **F1** shows the help, `HELPSCR.XYZ`, in the middle of the screen
   (`0069:1907`): it comes and goes by a fade, and the game waits for a key.
@@ -122,7 +123,7 @@ Each part is drawn again by itself as it changes, over the white marks that
 ## In Reluva
 
 - `noid::Session` runs it all, on a `noid::Console`: the PC's screen,
-  clock and keyboard as the game sees them. `noid::Fade` is a fade, and
+  clock, keyboard and joystick as the game sees them. `noid::Fade` is a fade, and
   `drawStatusBar` the bar.
 - `System::setPixelHeight` gives the window its tall pixels.
 - The fades and waits last what they do in DOSBox at 3,000 cycles, on any

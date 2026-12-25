@@ -7,6 +7,10 @@ What Reluva does that hasn't been checked against the running original.
 - **F6, and how long the game waits in place of a sampled sound**
   ([sound.md](systems/sound.md#the-keys)). A film with only those off would
   settle it.
+- **The joystick held part of the way over,** and its Ctrl-J
+  ([controls.md](systems/controls.md)). DOSBox works its joystick by keys all
+  the way over; a real one, or a controller DOSBox can see, would settle the
+  first, and a film with the key the other.
 - **AdLib drums, bends and songs without percussion.** This game's songs
   have none, so only other games' could settle it
   ([adlib-song.md](../../common/audio/adlib-song.md#sources-and-checks)).

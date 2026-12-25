@@ -13,7 +13,8 @@ files):
 | `noid.unit.packed` | Unpacking files and banks of each kind, and refusing damaged ones |
 | `noid.unit.pictures` | Reading pictures, masks and sampled sounds, refusing damaged ones, and drawing |
 | `noid.unit.program` | Reading the program's tables, and refusing ones that make no sense |
-| `noid.unit.game` | The player walking, leaping, climbing and at doors; the score, the status bar and what's drawn |
+| `noid.unit.game` | The player walking, leaping, climbing and at doors, by keys and by joystick; the score, the status bar and what's drawn |
+| `noid.unit.controls` | Every control bound, and to nothing twice; keys, held keys and rebound ones, on the keyboard, mouse and controller; the joystick; a start by controller, with a pause |
 | `noid.unit.dangers` | Noids coming in, walking, leaping and pouncing; rockets, and how near they have to come; trap doors, keys and doors, each kind of phone, Noid Avoiders, the clock, and Game Over |
 | `noid.unit.ending` | The computer, with the right code and a wrong one; the last door's locks and winning; the roof's keys, its plane and its water balloons |
 | `noid.unit.screens` | The fades, the keyboard and clock, the title, the help, the pause and what else stops the game, typing the access code, and from the last door to the title, on a made-up game |
@@ -67,6 +68,10 @@ and go on from those.
       again, until a key.
 - [ ] On the street: walk, run, jump and roll, with each key.
 - [ ] F1 shows the help, Esc pauses, Alt-X goes back to the launcher.
+- [ ] The same with a controller: walk with the stick a little way over, run
+      with it all the way, jump, roll, take the stairs, answer a phone.
+- [ ] In Game Controls, put Jump on another key and on a mouse button, and
+      play with them.
 - [ ] Hear another song on each screen, the score climb, the phones ring and
       the Noid laugh. Esc stops the music, and S all of it. The same with
       *Music Played On* set to the PC's speaker.
@@ -100,3 +105,6 @@ and go on from those.
 | 2026-12-25 | 1.1 | Linux, in code | 48 more such games, most from floors 28 to 30 and the roof, with keys and the access code handed out now and then; 9 of them won: nothing found |
 | 2026-12-25 | 1.1 | Linux, in code | Against 14 films of DOSBox 0.74-3 with their sound, over 8 minutes: tones, tunes, songs, effects and laughs, and F3, F4, F5, S and Esc ([sound](systems/sound.md#sources-and-checks)). Not checked: F6, or anything by ear |
 | 2026-12-25 | 1.1 | Linux, in code | 24 games of 5 minutes with keys at random and sound on, half on each device, under the same sanitizers: nothing found |
+| 2026-12-25 | 1.1 | Linux, in code | Against four films of DOSBox 0.74-3 played by its joystick, a minute and a half ([controls](systems/controls.md#sources-and-checks)) |
+| 2026-12-25 | 1.1 | Linux, in code | 24 games of 4 minutes with keys and a controller at random, under the same sanitizers: nothing found |
+| 2026-12-25 | 1.1 | Linux, on a virtual screen | In Reluva's window, by sent keys and clicks: Game Controls' list, Jump put on Z there and used in play; the window losing the focus. By a virtual controller: past the title, walking, a Noid Avoider, pause and help. Not checked: a real controller, or anything by a person |

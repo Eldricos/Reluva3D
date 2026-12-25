@@ -149,6 +149,75 @@ void testDoors(const std::filesystem::path &) {
     CHECK(p.x == 12 && p.animation == kStanding + 1);
 }
 
+void testJoystick(const std::filesystem::path &) {
+    Play play(1);
+    Game &game = play.game;
+    const Figure &p = play.p;
+    Stick &stick = play.host.joystick;
+    const auto hold = [&](const Stick &held) {
+        stick = held;
+        play.step();
+    };
+    // The speed goes by how far it's held, at once, and back to none.
+    hold({0.3f, 0});
+    CHECK(p.vx == 0 && p.animation == kStanding);
+    hold({0.5f, 0});
+    CHECK(p.vx == 4 && p.animation == kWalking && p.x == 154);
+    hold({1, 0});
+    CHECK(p.vx == 8 && p.animation == kRunning);
+    hold({-1, 0});
+    CHECK(p.vx == -8 && p.facing == -1 && p.animation == kRunning + 1);
+    hold({});
+    CHECK(p.vx == 0 && p.animation == kStanding + 1);
+    // Let go in a jump, it stops the player as they land.
+    hold({1, 0});
+    hold({1, 0, true});
+    CHECK(p.animation == kJumping && p.vx == 8);
+    hold({});
+    CHECK(play.until([&] { return !p.is(kJumping); }) == 12 && p.vx == 8);
+    play.step();
+    CHECK(p.animation == kStanding && p.vx == 0);
+
+    // In its middle it leaves the keys alone.
+    play.step({Command::kLeft});
+    for (int i = 0; i < 3; ++i)
+        play.step();
+    CHECK(p.vx == -4);
+
+    // Down, the button rolls; held, one leap follows another.
+    hold({0, 1, true});
+    CHECK(p.animation == kRolling + 1 && p.vx == -4);
+    stick = {0, 0, true};
+    CHECK(play.until([&] { return p.is(kJumping); }) == 9 && p.step == 2 && p.vy == -9);
+    stick = {0, 1, true};
+    CHECK(play.until([&] { return p.is(kRolling); }) == 8 && p.step == 5);
+    // Let go before that, nothing does.
+    hold({});
+    CHECK(play.until([&] { return !p.is(kRolling); }) > 0 && p.animation == kWalking + 1);
+
+    // By a door, up and down take the stairs, whichever way it's held besides.
+    play.start(1);
+    game.player().x = 284;
+    hold({-1, -1});
+    CHECK(p.vx == 8);
+    hold({0, 1});
+    CHECK(p.vx == -8);
+    game.player().storey = 2;
+    game.player().x = 4;
+    hold({0, 1});
+    CHECK(p.vx == 8);
+    game.player().x = 4;
+    hold({0, -1});
+    CHECK(p.vx == -8);
+
+    // The other button is Enter, and both a Noid Avoider.
+    play.start(1);
+    hold({0, 0, false, true});
+    CHECK(p.is(kTurningAway));
+    hold({0, 0, true, true});
+    CHECK(play.host.count("avoider") == 1 && game.status().avoiders == 4 && !p.is(kJumping));
+}
+
 void testScore(const std::filesystem::path &) {
     Play play(1);
     Game &game = play.game;
@@ -241,6 +310,7 @@ static const test::Suite kSuite("noid.unit.game", {{"walking", testWalking},
                                                    {"turning away", testTurningAway},
                                                    {"climbing", testClimbing},
                                                    {"doors", testDoors},
+                                                   {"joystick", testJoystick},
                                                    {"score", testScore},
                                                    {"picture", testPicture},
                                                    {"status bar", testStatusBar}});

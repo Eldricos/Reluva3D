@@ -14,6 +14,7 @@ reluva_add_engine(noid
         formats/speaker_sounds.cpp
         game/building.cpp
         game/console.cpp
+        game/controls.cpp
         game/fade.cpp
         game/game.cpp
         game/game_sound.cpp
@@ -47,6 +48,7 @@ reluva_add_engine_viewers(noid
 set(tests ${PROJECT_SOURCE_DIR}/tests/engines/noid)
 reluva_add_engine_tests(noid
     SOURCES
+        ${tests}/unit/controls.cpp
         ${tests}/unit/dangers.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/ending.cpp
@@ -60,7 +62,7 @@ reluva_add_engine_tests(noid
         ${tests}/engine.cpp
     TOPICS
         unit.detection unit.packed unit.pictures unit.program unit.pages unit.game unit.dangers unit.ending
-        unit.screens unit.sound engine)
+        unit.controls unit.screens unit.sound engine)
 
 # Its engine test with the game's own files (docs/engines/noid/TESTING.md).
 reluva_add_gamedata_test(noid
