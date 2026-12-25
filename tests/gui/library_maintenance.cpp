@@ -418,8 +418,8 @@ void testNativeControlsGroups(const fs::path &) {
         {"ishell", "crystalkey", Group::kLauncherOnly},
         // Each can redefine its keys, which isn't reviewed until it's played.
         {"keen", "keen1", Group::kLimited},
-        {"keen", "keen2", Group::kUnreviewed},
-        {"keen", "keen3", Group::kUnreviewed},
+        {"keen", "keen2", Group::kLimited},
+        {"keen", "keen3", Group::kLimited},
         {"keen", "keen4", Group::kUnreviewed},
         {"keen", "keen5", Group::kUnreviewed},
         // A diagnostic: nothing to say of the game's own.
