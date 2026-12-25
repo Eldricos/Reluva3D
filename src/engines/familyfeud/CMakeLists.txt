@@ -6,7 +6,19 @@
 reluva_add_engine(familyfeud
     ACCESSOR familyfeudMetaEngine
     SOURCES
-        familyfeud.cpp)
+        familyfeud.cpp
+        game_data.cpp
+        formats/pictures.cpp
+        formats/player_files.cpp
+        formats/program.cpp
+        formats/questions.cpp)
+
+# Its data viewer (pictures, questions, fonts, tunes, words), in reluva-viewer.
+reluva_add_engine_viewers(familyfeud
+    ACCESSOR familyfeudMetaViewer
+    SOURCES
+        pages/viewer.cpp
+        pages/pages.cpp)
 
 # Its reluva-tool commands (reluva-tool help familyfeud lists them).
 reluva_add_engine_tools(familyfeud
@@ -20,9 +32,14 @@ set(tests ${PROJECT_SOURCE_DIR}/tests/engines/familyfeud)
 reluva_add_engine_tests(familyfeud
     SOURCES
         ${tests}/unit/detection.cpp
+        ${tests}/unit/game_data.cpp
+        ${tests}/unit/pictures.cpp
+        ${tests}/unit/player_files.cpp
+        ${tests}/unit/program.cpp
+        ${tests}/unit/questions.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection engine)
+        unit.detection unit.game_data unit.pictures unit.player_files unit.program unit.questions engine)
 
 # Its engine test with the game's own files, when it has one (see
 # docs/DEVELOPMENT.md, Engine tests):

@@ -3,3 +3,7 @@
 detect.empty: 0
 detect.games: 1
 run.frames: 0
+viewer.result: ok
+viewer.frames: 23
+viewer.screens: 23 ba5d633f47854ee5
+viewer.titles: Family Feud: Pictures / Family Feud: Questions / Family Feud: Fonts / Family Feud: Tunes / Family Feud: Words / Family Feud: Pictures

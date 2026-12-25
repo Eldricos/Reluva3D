@@ -48,10 +48,12 @@ round and round over all of them, not afresh at each.
   used.
 - What the first three bytes do *(from the code)*: Family Feud's `menu.exe`
   takes the first from the height a character is drawn at (`0x856d`), and
-  finds a character by the other two (`0x863a`).
+  finds a character by the other two (`0x863a`). `menu.exe` is described in
+  [the engine's pages](../../engines/familyfeud/formats/menu-exe.md).
 - **Checked** by `common.unit.esi_font` on a font built in the test, whole
   and cut at every length; and on Family Feud's two fonts, against the
-  characters its own code draws.
+  characters its own code draws
+  ([how](../../engines/familyfeud/TESTING.md#against-the-originals-own-code)).
 
 ## Used by
 

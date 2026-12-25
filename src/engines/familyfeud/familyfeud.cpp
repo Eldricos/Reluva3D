@@ -7,6 +7,9 @@
 #include "common/stream.h"
 #include "common/verify.h"
 #include "engines/engine.h"
+#include "engines/familyfeud/formats/program.h"
+#include "engines/familyfeud/formats/questions.h"
+#include "graphics/esi_font.h"
 
 namespace reluva::familyfeud {
 
@@ -15,8 +18,6 @@ namespace {
 constexpr const char *kGameId = "familyfeud";
 constexpr const char *kRelease = "Family Feud (ShareData, 1987)";
 constexpr const char *kProgram = "menu.exe";
-constexpr int kRoundFiles = 46;     // qs1.ff to qs46.ff
-constexpr int kFastMoneyFiles = 30; // fq1.ff to fq30.ff
 
 const FileSignature kReleaseProgram = {kProgram, "4d1bd4a92d89ae1e06db7969eb90ebc5", 69372};
 
@@ -65,11 +66,28 @@ const std::vector<FileSignature> kFixedFiles = {
     {"mono.esi", "33b382a89fecc0f4405d2454421c5e6d", 1629},
 };
 
-std::string testProgram(const std::filesystem::path &file) {
-    std::vector<uint8_t> bytes;
-    if (!readFile(file, bytes) || bytes.size() < 2 || bytes[0] != 'M' || bytes[1] != 'Z')
-        return "isn't a DOS program";
-    return {};
+// What a reader says is wrong with a file, or nothing.
+template<typename Read>
+FileTest readsWith(Read read) {
+    return [read](const std::filesystem::path &file) -> std::string {
+        std::vector<uint8_t> bytes;
+        if (!readFile(file, bytes))
+            return "it can't be read";
+        return read(bytes).message;
+    };
+}
+
+// A file of a release that isn't listed. Its program has to have its tables
+// where the listed one's are, and so its pictures' sizes are the same.
+FileTest testUnlisted(const FileSignature &file) {
+    const std::string extension = std::filesystem::path(file.name).extension().string();
+    if (extension == ".exe")
+        return readsWith([](const std::vector<uint8_t> &bytes) { return Program().load(bytes); });
+    if (extension == ".esi")
+        return readsWith([](const std::vector<uint8_t> &bytes) { return EsiFont().load(bytes); });
+    return readsWith([size = size_t(file.size)](const std::vector<uint8_t> &bytes) {
+        return bytes.size() < size ? Error::fail("it's cut short") : Error::success();
+    });
 }
 
 bool isListed(const std::filesystem::path &dir) {
@@ -79,7 +97,7 @@ bool isListed(const std::filesystem::path &dir) {
 /** The game, which so far only says it can't be played. */
 class FamilyfeudEngine : public Engine {
 public:
-    Error run() override { return Error::fail("It can't be played yet: so far Reluva only recognises it."); }
+    Error run() override { return Error::fail("It can't be played yet: so far Reluva only reads its files."); }
 };
 
 /** The engine as the launcher sees it. */
@@ -93,20 +111,22 @@ public:
         return found.empty() ? detectFromTable(id(), kFallback, dir) : found;
     }
 
-    // Every file it came with, by name; in the listed release, all but the
-    // questions by size and hash too.
+    // Every file it came with: the questions read through, as a player may
+    // change them, and the rest by size and hash in the listed release.
     Error verifyGameFiles(const std::string & /*gameId*/, const std::filesystem::path &dir) const override {
         std::vector<FileCheck> checks;
-        if (isListed(dir)) {
+        if (isListed(dir))
             checks = releaseChecks({{kGameId, kRelease, "en", "dos", kFixedFiles}}, kGameId, dir);
-        } else {
+        else
             for (const FileSignature &file : kFixedFiles)
-                checks.push_back({file.name, file.name == kProgram ? FileTest(testProgram) : FileTest()});
-        }
-        for (int i = 1; i <= kRoundFiles; ++i)
-            checks.push_back({"qs" + std::to_string(i) + ".ff", {}});
-        for (int i = 1; i <= kFastMoneyFiles; ++i)
-            checks.push_back({"fq" + std::to_string(i) + ".ff", {}});
+                checks.push_back({file.name, testUnlisted(file)});
+        const FileTest testQuestions = readsWith([](const std::vector<uint8_t> &bytes) {
+            QuestionFile questions;
+            return readQuestions(bytes, questions);
+        });
+        for (const bool fastMoney : {false, true})
+            for (int i = 1; i <= (fastMoney ? kFastMoneyFiles : kRoundFiles); ++i)
+                checks.push_back({questionFileName(fastMoney, i), testQuestions});
         return verifyFiles(dir, checks);
     }
 
