@@ -9,6 +9,7 @@
 #include "engines/zero/formats/animations.h"
 #include "engines/zero/formats/catalog.h"
 #include "engines/zero/formats/config.h"
+#include "engines/zero/formats/effects.h"
 #include "engines/zero/formats/foliage.h"
 #include "engines/zero/formats/sky.h"
 #include "engines/zero/formats/terrain.h"
@@ -17,6 +18,7 @@
 #include "engines/zero/formats/water.h"
 #include "engines/zero/formats/worlds.h"
 #include "engines/zero/render/map_scene.h"
+#include "engines/zero/render/particles.h"
 #include "engines/zero/swbf/files.h"
 
 #include <algorithm>
@@ -85,6 +87,25 @@ Error decodeAll(const Texture &texture, size_t &pictures) {
                     if (Error err = decodeTexture(image, face, level, slice, out))
                         return Error::fail(texture.name + ": " + err.message);
     return Error::success();
+}
+
+// Lets an effect go on until it's over, or for a while and then stopped.
+// The most particles it had at once.
+size_t runEffect(const Effect &effect, size_t &stopped) {
+    constexpr float kStep = 1.0f / 30;
+    constexpr int kLongest = 300; // steps
+    Particles particles(1);
+    const int id = particles.start(effect, 0, gfx::identity());
+    size_t most = 0;
+    for (int i = 0; i < kLongest && particles.size() > 0; ++i) {
+        particles.update(kStep, {});
+        most = std::max(most, particles.seen({}).size());
+    }
+    if (particles.size() > 0) {
+        ++stopped;
+        particles.stop(id);
+    }
+    return most;
 }
 
 int cmdOpen(int argc, char **argv) {
@@ -172,10 +193,33 @@ int cmdOpen(int argc, char **argv) {
         return err;
     });
     std::map<size_t, WaterLook> waters; // by file
+    size_t effects = 0;
+    size_t givers = 0;
+    size_t stopped = 0;
+    size_t most = 0;
     opener.open(tag("fx__"), [&](const CatalogEntry &entry, const UcfbChunk &chunk) {
         ConfigItem settings;
         Error err = readConfig(chunk, settings);
-        waters[entry.file] = readWaterLook(settings);
+        // Beside a map's water are effects, which are others' settings.
+        const Effect effect = readEffect(settings);
+        if (effect.emitters.empty() && !effect.shield && !effect.bolt) {
+            waters[entry.file] = readWaterLook(settings);
+            return err;
+        }
+        ++effects;
+        most = std::max(most, runEffect(effect, stopped));
+        for (const std::string &texture : {effect.shield ? effect.shield->texture : std::string(),
+                                           effect.bolt ? effect.bolt->texture : std::string()})
+            opener.want(tag("tex_"), texture, entry.file);
+        const std::function<void(const std::vector<EffectEmitter> &)> look = [&](const auto &emitters) {
+            for (const EffectEmitter &emitter : emitters) {
+                ++givers;
+                opener.want(tag("tex_"), emitter.texture, entry.file);
+                opener.want(tag("modl"), emitter.model, entry.file);
+                look(emitter.carried);
+            }
+        };
+        look(effect.emitters);
         return err;
     });
     size_t plants = 0;
@@ -220,6 +264,8 @@ int cmdOpen(int argc, char **argv) {
         std::printf("missing: %s\n", name.c_str());
     std::printf("%zu pictures, %zu characters, %zu texts, %zu bones, %zu triangles, %zu animations\n", pictures,
                 characters, texts, bones, triangles, animations);
+    std::printf("%zu effects of %zu emitters, %zu of them without an end; at most %zu particles at once\n", effects,
+                givers, stopped, most);
     std::printf("%zu plants placed, and %zu triangles of coarse ground\n", plants, coarse);
     std::printf("%zu things placed, %zu with a model; %zu couldn't be opened, %zu missing\n", objects, shown,
                 opener.bad(), opener.missing().size());

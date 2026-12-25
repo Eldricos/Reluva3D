@@ -21,6 +21,7 @@ struct CatalogEntry {
     uint64_t offset = 0; ///< Of its data, in the file.
     uint32_t size = 0;
     uint32_t level = 0; ///< The nested level's name, hashed; 0 in the file's own.
+    uint32_t hash = 0;  ///< Its name's (hashName); 0 without one.
 };
 
 /** A chunk's bytes read from its file, and the chunk they are. */
@@ -65,12 +66,15 @@ public:
 
 private:
     void scan(size_t file);
+    template<typename Range>
+    const CatalogEntry *nearest(const Range &range, size_t file) const;
 
     std::filesystem::path _dir;
     std::vector<std::string> _files;
     std::vector<CatalogEntry> _entries;
     std::vector<std::string> _problems;
     std::multimap<std::pair<uint32_t, std::string>, size_t> _byName; // the names in lower case
+    std::multimap<std::pair<uint32_t, uint32_t>, size_t> _byHash;
 };
 
 } // namespace reluva::zero

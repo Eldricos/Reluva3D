@@ -15,7 +15,7 @@ namespace reluva::zero {
 /**
  * A setting, from a chunk of them (sky_, fx__, prp_, load...): a name,
  * hashed, its values, and the settings within it
- * (docs/engines/zero/games/swbf/formats/config.md).
+ * (docs/engines/zero/games/swbf/formats/worlds.md).
  */
 struct ConfigItem {
     uint32_t name = 0;

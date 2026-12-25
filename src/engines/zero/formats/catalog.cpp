@@ -18,23 +18,32 @@ namespace stdfs = std::filesystem;
 // Enough of a chunk for its name, which comes first or, in a class, second.
 constexpr size_t kPeek = 256;
 
-std::string nameOf(const UcfbChunk &chunk) {
+// Sets an entry's name from the start of its chunk, and its hash, which is all some kinds keep.
+void takeName(const UcfbChunk &chunk, CatalogEntry &out) {
+    bool hashed = false;
     switch (chunk.tag) {
     case tag("sky_"):
     case tag("bnd_"):
     case tag("prp_"):
     case tag("fx__"):
-        return {}; // a hash
+        hashed = true;
+        break;
     default:
         break;
     }
     UcfbReader reader(chunk);
     UcfbChunk c;
     while (reader.next(c)) {
-        if (chunk.tag == tag("skel") ? c.tag == tag("INFO") : c.tag == tag("NAME") || c.tag == tag("TYPE"))
-            return c.text();
+        if (hashed && c.tag == tag("NAME")) {
+            out.hash = c.u32(0);
+            return;
+        }
+        if (chunk.tag == tag("skel") ? c.tag == tag("INFO") : c.tag == tag("NAME") || c.tag == tag("TYPE")) {
+            out.name = c.text();
+            out.hash = out.name.empty() ? 0 : hashName(out.name);
+            return;
+        }
     }
-    return {};
 }
 
 std::string folderOf(const std::string &file) {
@@ -57,8 +66,11 @@ Error Catalog::open(const stdfs::path &dir) {
     std::stable_sort(_files.begin(), _files.end());
     for (size_t i = 0; i < _files.size(); ++i)
         scan(i);
-    for (size_t i = 0; i < _entries.size(); ++i)
+    for (size_t i = 0; i < _entries.size(); ++i) {
         _byName.emplace(std::pair(_entries[i].tag, fs::toLower(_entries[i].name)), i);
+        if (_entries[i].hash)
+            _byHash.emplace(std::pair(_entries[i].tag, _entries[i].hash), i);
+    }
     return Error::success();
 }
 
@@ -95,17 +107,17 @@ void Catalog::scan(size_t file) {
             entry.level = level;
         std::vector<uint8_t> start(std::min<size_t>(entry.size, kPeek));
         in.read(reinterpret_cast<char *>(start.data()), std::streamsize(start.size()));
-        entry.name = nameOf({entry.tag, start.data(), start.size()});
+        takeName({entry.tag, start.data(), start.size()}, entry);
         at = (entry.offset + entry.size + 3) & ~uint64_t(3);
         _entries.push_back(std::move(entry));
     }
 }
 
-const CatalogEntry *Catalog::find(uint32_t wanted, const std::string &name, size_t file) const {
-    const auto [first, last] = _byName.equal_range(std::pair(wanted, fs::toLower(name)));
+template<typename Range>
+const CatalogEntry *Catalog::nearest(const Range &range, size_t file) const {
     const CatalogEntry *best = nullptr;
     int nearest = -1;
-    for (auto it = first; it != last; ++it) {
+    for (auto it = range.first; it != range.second; ++it) {
         const CatalogEntry &e = _entries[it->second];
         const int near = e.file == file ? 2 : folderOf(_files[e.file]) == folderOf(_files[file]) ? 1 : 0;
         if (near > nearest) {
@@ -116,11 +128,12 @@ const CatalogEntry *Catalog::find(uint32_t wanted, const std::string &name, size
     return best;
 }
 
+const CatalogEntry *Catalog::find(uint32_t wanted, const std::string &name, size_t file) const {
+    return nearest(_byName.equal_range(std::pair(wanted, fs::toLower(name))), file);
+}
+
 const CatalogEntry *Catalog::findHashed(uint32_t wanted, uint32_t name, size_t file) const {
-    const auto it = std::find_if(_entries.begin(), _entries.end(), [&](const CatalogEntry &e) {
-        return e.tag == wanted && !e.name.empty() && hashName(e.name) == name;
-    });
-    return it == _entries.end() ? nullptr : find(wanted, it->name, file);
+    return nearest(_byHash.equal_range(std::pair(wanted, name)), file);
 }
 
 Error Catalog::load(const CatalogEntry &entry, LoadedChunk &out) const {

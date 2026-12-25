@@ -17,6 +17,7 @@ reluva_add_engine(zero
         formats/catalog.cpp
         formats/collision.cpp
         formats/config.cpp
+        formats/effects.cpp
         formats/foliage.cpp
         formats/models.cpp
         formats/packs.cpp
@@ -39,6 +40,7 @@ reluva_add_engine(zero
         media/sound_space.cpp
         render/assets.cpp
         render/map_scene.cpp
+        render/particles.cpp
         render/plant_patch.cpp
         script/host.cpp
         swbf/detection.cpp
@@ -89,6 +91,7 @@ reluva_add_engine_tests(zero
         ${tests}/unit/catalog.cpp
         ${tests}/unit/collision.cpp
         ${tests}/unit/detection.cpp
+        ${tests}/unit/effects.cpp
         ${tests}/unit/import.cpp
         ${tests}/unit/interface.cpp
         ${tests}/unit/maps.cpp
@@ -102,7 +105,7 @@ reluva_add_engine_tests(zero
         ${tests}/unit/ucfb.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.battle unit.catalog unit.collision unit.detection unit.import unit.interface unit.maps unit.models unit.names unit.packs
+        unit.battle unit.catalog unit.collision unit.detection unit.effects unit.import unit.interface unit.maps unit.models unit.names unit.packs
         unit.script unit.shell unit.sounds unit.textures unit.ucfb engine)
 
 # Its test with the game's own files (tests/engines/zero/gamedata.cmake):
