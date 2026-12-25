@@ -38,7 +38,7 @@ struct Scores {
     static constexpr size_t kSize = 204;
     /** As the original's file has them, with a number for each that's always 0. */
     std::vector<uint8_t> save() const;
-    /** False if `file` isn't kSize long. */
+    /** False if `file` isn't kSize long, or one less, as episode 3 writes it. */
     static bool load(std::span<const uint8_t> file, Scores &out);
 };
 

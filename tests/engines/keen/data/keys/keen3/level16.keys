@@ -1,0 +1,293 @@
+# Mortimer's machine, taken apart at random.
+level 16
+answer space
+wait 2
+press c t space
+answer enter
+release c t space
+press g o d
+answer enter
+release g o d
+wait 2
+ticks 6
+place 8 4
+tap right
+press ctrl alt
+wait 3
+release ctrl alt
+wait 14
+ticks 7
+place 8 3
+tap right
+press ctrl alt
+wait 3
+release ctrl alt
+wait 14
+ticks 6
+place 14 4
+tap left
+press ctrl alt
+wait 3
+release ctrl alt
+wait 14
+ticks 7
+place 14 3
+tap left
+press ctrl alt
+wait 3
+release ctrl alt
+wait 14
+ticks 6
+place 10 4
+tap right
+press ctrl alt
+wait 3
+release ctrl alt
+wait 14
+ticks 7
+place 10 3
+tap right
+press ctrl alt
+wait 3
+release ctrl alt
+wait 14
+ticks 6
+place 16 4
+tap left
+press ctrl alt
+wait 3
+release ctrl alt
+wait 14
+ticks 7
+place 16 3
+tap left
+press ctrl alt
+wait 3
+release ctrl alt
+wait 14
+ticks 6
+place 6 6
+tap right
+press ctrl alt
+wait 3
+release ctrl alt
+wait 14
+ticks 7
+place 6 5
+tap right
+press ctrl alt
+wait 3
+release ctrl alt
+wait 14
+ticks 6
+place 12 6
+tap left
+press ctrl alt
+wait 3
+release ctrl alt
+wait 14
+ticks 7
+place 12 5
+tap left
+press ctrl alt
+wait 3
+release ctrl alt
+wait 14
+ticks 6
+place 12 6
+tap right
+press ctrl alt
+wait 3
+release ctrl alt
+wait 14
+ticks 7
+place 12 5
+tap right
+press ctrl alt
+wait 3
+release ctrl alt
+wait 14
+ticks 6
+place 18 6
+tap left
+press ctrl alt
+wait 3
+release ctrl alt
+wait 14
+ticks 7
+place 18 5
+tap left
+press ctrl alt
+wait 3
+release ctrl alt
+wait 14
+ticks 6
+place 6 13
+tap right
+press ctrl alt
+wait 3
+release ctrl alt
+wait 14
+ticks 7
+place 6 12
+tap right
+press ctrl alt
+wait 3
+release ctrl alt
+wait 14
+ticks 6
+place 12 13
+tap left
+press ctrl alt
+wait 3
+release ctrl alt
+wait 14
+ticks 7
+place 12 12
+tap left
+press ctrl alt
+wait 3
+release ctrl alt
+wait 14
+ticks 6
+place 12 13
+tap right
+press ctrl alt
+wait 3
+release ctrl alt
+wait 14
+ticks 7
+place 12 12
+tap right
+press ctrl alt
+wait 3
+release ctrl alt
+wait 14
+ticks 6
+place 18 13
+tap left
+press ctrl alt
+wait 3
+release ctrl alt
+wait 14
+ticks 7
+place 18 12
+tap left
+press ctrl alt
+wait 3
+release ctrl alt
+wait 14
+ticks 9
+place 7 5
+tap right
+press ctrl alt
+wait 3
+release ctrl alt
+wait 14
+ticks 10
+place 7 5
+tap right
+press ctrl alt
+wait 3
+release ctrl alt
+wait 14
+ticks 11
+place 7 5
+tap right
+press ctrl alt
+wait 3
+release ctrl alt
+wait 14
+ticks 12
+place 7 5
+tap right
+press ctrl alt
+wait 3
+release ctrl alt
+wait 14
+ticks 13
+place 7 5
+tap right
+press ctrl alt
+wait 3
+release ctrl alt
+wait 14
+ticks 9
+place 17 5
+tap left
+press ctrl alt
+wait 3
+release ctrl alt
+wait 14
+ticks 10
+place 17 5
+tap left
+press ctrl alt
+wait 3
+release ctrl alt
+wait 14
+ticks 11
+place 17 5
+tap left
+press ctrl alt
+wait 3
+release ctrl alt
+wait 14
+ticks 12
+place 17 5
+tap left
+press ctrl alt
+wait 3
+release ctrl alt
+wait 14
+ticks 13
+place 17 5
+tap left
+press ctrl alt
+wait 3
+release ctrl alt
+wait 14
+wait 80
+ticks 6
+place 10 8
+tap right
+press ctrl alt
+wait 3
+release ctrl alt
+wait 14
+ticks 6
+place 14 8
+tap left
+press ctrl alt
+wait 3
+release ctrl alt
+wait 14
+ticks 6
+place 10 7
+tap right
+press ctrl alt
+wait 3
+release ctrl alt
+wait 14
+ticks 6
+place 14 7
+tap left
+press ctrl alt
+wait 3
+release ctrl alt
+wait 14
+ticks 6
+place 10 9
+tap right
+press ctrl alt
+wait 3
+release ctrl alt
+wait 14
+ticks 6
+place 14 9
+tap left
+press ctrl alt
+wait 3
+release ctrl alt
+wait 14
+wait 250

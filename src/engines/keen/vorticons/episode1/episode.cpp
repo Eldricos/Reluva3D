@@ -73,6 +73,7 @@ public:
     const Words &words() const override { return kWords; }
     const Pictures &pictures() const override { return kPictures; }
     size_t lastSprite() const override { return size_t(sprite::kQuestion); }
+    size_t lastTile() const override { return tile::kLast; }
     void equip(Progress &) const override {}
     std::unique_ptr<World> level(Game &game, int number) const override {
         return std::make_unique<EpisodeWorld>(game, number);

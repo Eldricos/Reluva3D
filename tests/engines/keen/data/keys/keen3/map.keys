@@ -1,0 +1,23 @@
+# Keen's ship, and what he thinks beside it.
+wait 5
+press left
+wait 4
+release left
+press down
+wait 4
+release down
+press ctrl
+answer ctrl
+release ctrl
+wait 5
+press up
+wait 10
+release up
+press left
+wait 5
+release left
+wait 200
+press up right
+wait 30
+release up right
+wait 10

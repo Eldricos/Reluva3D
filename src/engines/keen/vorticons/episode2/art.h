@@ -74,6 +74,7 @@ constexpr uint16_t kBrokenSide = 0x1ec;
 constexpr uint16_t kBrokenStem = 0x1f9;
 constexpr uint16_t kBrokenBarrel = 0x225;
 constexpr uint16_t kBrokenEnd = 0x215;
+constexpr uint16_t kLast = 688;
 } // namespace tile
 
 } // namespace reluva::keen::vorticons::episode2

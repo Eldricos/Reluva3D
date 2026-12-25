@@ -1,0 +1,119 @@
+# Keys chosen at random; the original and Reluva go the same way with them.
+level 15
+wait 2
+press c t space
+answer enter
+release c t space
+press g o d
+answer enter
+release g o d
+wait 2
+place 22 91
+wait 4
+press left
+wait 6
+release left right
+tap ctrl
+wait 5
+place 70 77
+wait 2
+press right
+wait 6
+release left right
+tap ctrl
+wait 5
+place 122 56
+wait 3
+press left
+wait 6
+release left right
+tap ctrl
+wait 5
+place 56 100
+wait 5
+press left
+wait 6
+release left right
+tap ctrl
+wait 5
+place 95 35
+wait 3
+press right
+wait 6
+release left right
+tap ctrl
+wait 5
+place 95 42
+wait 2
+press right
+wait 6
+release left right
+tap ctrl
+wait 5
+place 100 42
+wait 3
+press right
+wait 6
+release left right
+tap ctrl
+wait 5
+place 122 1
+wait 2
+press right
+wait 6
+release left right
+tap ctrl
+wait 5
+place 54 83
+wait 3
+press right
+wait 6
+release left right
+tap ctrl
+wait 5
+place 42 21
+wait 2
+press left
+wait 6
+release left right
+tap ctrl
+wait 5
+place 109 113
+press right
+wait 45
+release right
+wait 3
+place 111 113
+press right
+wait 45
+release right
+wait 3
+place 113 113
+press right
+wait 45
+release right
+wait 3
+place 115 113
+press right
+wait 45
+release right
+wait 3
+place 48 72
+wait 3
+press right
+wait 6
+release left right
+tap ctrl
+wait 5
+place 41 108
+wait 2
+press left
+wait 6
+release left right
+tap ctrl
+wait 5
+place 119 41
+press right
+wait 90
+release right
+wait 3

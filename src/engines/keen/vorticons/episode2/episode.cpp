@@ -68,6 +68,7 @@ public:
     const Words &words() const override { return kWords; }
     const Pictures &pictures() const override { return kPictures; }
     size_t lastSprite() const override { return size_t(sprite::kShip); }
+    size_t lastTile() const override { return tile::kLast; }
 
     void equip(Progress &progress) const override {
         constexpr int16_t kShots = 3;

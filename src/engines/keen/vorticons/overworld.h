@@ -55,6 +55,12 @@ protected:
 
     // What each episode has of its own.
 
+    /** Something else moves on the map, before Keen does; gives whether it carries him. */
+    virtual bool moveOthers() { return false; }
+    /** Keen has walked, but not yet gone into anything. */
+    virtual void meetOthers() {}
+    /** What else is drawn, over Keen. */
+    virtual void drawOthers() {}
     /** Goes into one that isn't a level's; false for a level's. */
     virtual bool useEntrance(const Entrance &entrance) = 0;
     /** After a level that wasn't left for the title; gives whether that ends the game, once its ending is over. */
@@ -66,8 +72,8 @@ protected:
     void waitForButtons();
     /** Puts him somewhere else, with the view around him. */
     void moveKeen(int32_t x, int32_t y);
-    /** Shows the map, with him in it by one of his sprites. */
-    void drawKeen(int picture);
+    /** One of his sprites, where he is, for the next draw(). */
+    void addKeen(int picture);
     /** Shows the map, with the sprites given since the last time. */
     void draw();
     /** The map's planes at a tile; outside them, one that stands for nothing. */

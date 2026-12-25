@@ -112,6 +112,7 @@ LevelEnd World::play() {
     o.x = _progress.mapX;
     o.y = _progress.mapY;
     _game.god = false;
+    _game.ankh = 0;
     _game.scene.setLevel(_level);
     _game.world = this;
     _console.setClock(0);
@@ -175,6 +176,10 @@ void World::step() {
                 continue;
             meet(one, other);
             meet(other, one);
+            if (_keenAlone) {
+                _objects.resize(1);
+                _keenAlone = false;
+            }
         }
     }
 

@@ -90,13 +90,28 @@ constexpr std::array kActions = std::to_array<Address<Action>>({
     {Action::kGuardWalk, {0, 0x4539, 0}},
     {Action::kGuardTurn, {0, 0x4647, 0}},
     {Action::kGuardShoot, {0, 0x45b0, 0}},
-    {Action::kSparkFly, {0, 0x46df, 0}},
+    {Action::kSparkFly, {0, 0x46df, 0x4e02}},
+    {Action::kMotherWalk, {0, 0, 0x440c}},
+    {Action::kMotherShoot, {0, 0, 0x44b9}},
+    {Action::kFireFly, {0, 0, 0x466e}},
+    {Action::kMeepWalk, {0, 0, 0x4746}},
+    {Action::kMeepSing, {0, 0, 0x47d3}},
+    {Action::kWaveFly, {0, 0, 0x48d2}},
+    {Action::kNinjaStand, {0, 0, 0x48f7}},
+    {Action::kNinjaJump, {0, 0, 0x499d}},
+    {Action::kFoobWalk, {0, 0, 0x4a0c}},
+    {Action::kFoobScared, {0, 0, 0x4b2c}},
+    {Action::kFoobRun, {0, 0, 0x4ad8}},
+    {Action::kBallFly, {0, 0, 0x4c0b}},
+    {Action::kJackFly, {0, 0, 0x4bbd}},
+    {Action::kCannonFly, {0, 0, 0x4cf2}},
+    {Action::kHeartBeat, {0, 0, 0x4ea6}},
 });
 constexpr std::array kContacts = std::to_array<Address<Contact>>({
     {Contact::kNothing, {0x3360, 0x61a2, 0x6a00}},
     {Contact::kKeen, {0x45c4, 0x73ba, 0x7c53}},
     {Contact::kShot, {0x4849, 0x75a8, 0x7e6b}},
-    {Contact::kEnemyShot, {0x4a00, 0x775f, 0}},
+    {Contact::kEnemyShot, {0x4a00, 0x775f, 0x46c6}},
     {Contact::kVorticon, {0x1d6e, 0x3f8c, 0x42d0}},
     {Contact::kYorp, {0x1a68, 0, 0}},
     {Contact::kGarg, {0x1bce, 0, 0}},
@@ -107,7 +122,12 @@ constexpr std::array kContacts = std::to_array<Address<Contact>>({
     {Contact::kYouth, {0, 0x4093, 0x43d9}},
     {Contact::kElite, {0, 0x4283, 0}},
     {Contact::kScrub, {0, 0x4507, 0}},
-    {Contact::kSpark, {0, 0x4716, 0}},
+    {Contact::kSpark, {0, 0x4716, 0x4e19}},
+    {Contact::kMother, {0, 0, 0x470c}},
+    {Contact::kMeep, {0, 0, 0x4898}},
+    {Contact::kNinja, {0, 0, 0x49cd}},
+    {Contact::kFoob, {0, 0, 0x4b7e}},
+    {Contact::kHeart, {0, 0, 0x4ebe}},
 });
 constexpr std::array kThingActions = std::to_array<Address<ThingAction>>({
     {ThingAction::kNothing, {0x3360, 0x61a2, 0x6a00}},
@@ -118,6 +138,13 @@ constexpr std::array kThingActions = std::to_array<Address<ThingAction>>({
     {ThingAction::kThrow, {0x204a, 0, 0}},
     {ThingAction::kDrop, {0x2369, 0, 0}},
     {ThingAction::kBreakUp, {0, 0x4860, 0}},
+    {ThingAction::kShootRight, {0, 0, 0x4d34}},
+    {ThingAction::kShootDown, {0, 0, 0x4d9b}},
+    {ThingAction::kStamp, {0, 0, 0x50f4}},
+    {ThingAction::kReach, {0, 0, 0x52f1}},
+    {ThingAction::kHold, {0, 0, 0x552e}},
+    {ThingAction::kLoseLegs, {0, 0, 0x4fb6}},
+    {ThingAction::kLoseRest, {0, 0, 0x5063}},
 });
 
 template<typename Table, typename Does>
@@ -334,6 +361,8 @@ private:
         // Until his first step Keen's box is the one from the map.
         for (size_t i = played() ? 0 : 1; i < objects.size(); ++i)
             put("object " + std::to_string(i), describe(world, objects[i]));
+        for (size_t i = objects.size(); _last.erase("object " + std::to_string(i)); ++i)
+            _out << "  object " << i << " gone\n";
         const auto &things = world.things();
         for (size_t i = 0; i < things.size(); ++i)
             put("thing " + std::to_string(i), describe(world, things[i]));
@@ -396,8 +425,8 @@ private:
 
 int cmdRecord(int argc, char **argv) {
     const std::string gameId = argc < 6 ? "" : argv[3];
-    if (gameId != "keen1" && gameId != "keen2") {
-        std::fprintf(stderr, "usage: reluva-tool keen record <game folder> keen1|keen2 <keys file> <record> [seed]\n");
+    if (gameId != "keen1" && gameId != "keen2" && gameId != "keen3") {
+        std::fprintf(stderr, "usage: reluva-tool keen record <game folder> <keen1 to 3> <keys file> <record> [seed]\n");
         return 2;
     }
     const int episode = gameId.back() - '0';
@@ -451,7 +480,7 @@ int cmdRecord(int argc, char **argv) {
 }
 
 const reluva::tool::Commands
-    kCommands("keen", {{"record", "<game folder> keen1|keen2 <keys file> <record> [seed]",
+    kCommands("keen", {{"record", "<game folder> <keen1 to 3> <keys file> <record> [seed]",
                         "play a level, or from the map on, from a list of keys, and write down each step", cmdRecord}});
 
 } // namespace

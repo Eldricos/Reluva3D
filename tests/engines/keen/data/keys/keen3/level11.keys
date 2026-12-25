@@ -1,0 +1,13 @@
+# Vorticon youths run into Keen, and stun him.
+level 11
+wait 2
+place 13 9
+wait 30
+press right
+wait 20
+release right
+press left
+wait 40
+release left
+ticks 9
+wait 40

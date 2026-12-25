@@ -10,7 +10,7 @@
 //   reluva-tests keen.engine [--update]
 //
 // Each game is found, imported and its files checked; the data viewer goes
-// through made-up games' data; and made-up episodes 1 and 2 are played: the
+// through made-up games' data; and made-up episodes 1 to 3 are played: the
 // title, the map, a level, a saved game gone back to, the high scores. The
 // others say that they can't be played. Add steps as the engine learns to run
 // its games (see tests/engines/idtech3/engine.cpp), then --update and review
@@ -234,7 +234,7 @@ void engineTest(const std::filesystem::path &tmp) {
         rec.add(id + ".run", engine->create(system, target)->run().message);
     }
     viewerTest(tmp, rec);
-    for (const int episode : {1, 2})
+    for (const int episode : {1, 2, 3})
         playTest(tmp, episode, *engine, rec);
     rec.check(RELUVA_SOURCE_DIR "/tests/engines/keen/data/engine-record.txt", "keen.engine",
               "tests/engines/keen/engine.cpp");

@@ -17,6 +17,17 @@ void World::burst(Object &shot) {
     shot.picture = _random.next() > 0x80 ? _rules.burstOne : _rules.burstOther;
 }
 
+// (0x47ee in episodes 2 and 3)
+void World::burstTile(int x, int y, uint16_t tile) {
+    _console.play(sound::kShotHits);
+    Object &o = addObject();
+    o.kind = Kind::kSpent;
+    o.x = x * kTile;
+    o.y = y * kTile;
+    burst(o);
+    setTile(x, y, tile);
+}
+
 // (0x46ba)
 void World::startShot(Object &shot, int32_t x, int32_t y, int speed) {
     shot.speedX = int16_t(speed);

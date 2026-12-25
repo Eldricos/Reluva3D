@@ -42,7 +42,16 @@ enum class Kind : uint8_t {
     kElite, ///< A Vorticon that shoots.
     kScrub, ///< What walks round everything, and carries Keen.
     kGuard, ///< The robot that shoots.
-    kSpark, ///< What to shoot so that a city is saved.
+    kSpark, ///< What to shoot so that a city is saved; in episode 3, what keeps the machine up.
+    // Episode 3's.
+    kMother, ///< The Vorticon that breathes fire.
+    kMeep,
+    kWave, ///< What a meep sings.
+    kNinja,
+    kFoob,
+    kBall,
+    kJack,
+    kHeart, ///< Of Mortimer's machine.
 };
 
 /** What an object does at each step. */
@@ -100,6 +109,22 @@ enum class Action : uint8_t {
     kGuardTurn,
     kGuardShoot,
     kSparkFly,
+    // Episode 3's.
+    kMotherWalk,
+    kMotherShoot,
+    kFireFly,
+    kMeepWalk,
+    kMeepSing,
+    kWaveFly,
+    kNinjaStand,
+    kNinjaJump,
+    kFoobWalk,
+    kFoobScared,
+    kFoobRun,
+    kBallFly,
+    kJackFly,
+    kCannonFly,
+    kHeartBeat,
 };
 
 /** What an object does when it touches another. */
@@ -121,6 +146,12 @@ enum class Contact : uint8_t {
     kElite,
     kScrub,
     kSpark,
+    // Episode 3's.
+    kMother,
+    kMeep,
+    kNinja,
+    kFoob,
+    kHeart,
 };
 
 /** The sides of an object that met a wall. */
@@ -167,6 +198,13 @@ enum class ThingKind : uint8_t {
     kStone, ///< The one that falls on the last Vorticon.
     // Episode 2's.
     kWeapon, ///< The Vorticons', breaking up.
+    // Episode 3's.
+    kCannon,
+    // Mortimer's machine.
+    kLeg,
+    kArm,
+    kLegsEnd, ///< The legs, breaking up.
+    kEnd,     ///< The rest, breaking up.
 };
 
 /** What a thing does at each step. */
@@ -181,20 +219,29 @@ enum class ThingAction : uint8_t {
     kDrop,
     // Episode 2's.
     kBreakUp,
+    // Episode 3's.
+    kShootRight,
+    kShootDown,
+    kStamp,
+    kReach,
+    kHold, ///< An arm that's down.
+    kLoseLegs,
+    kLoseRest,
 };
 
 /** Something of a level that changes its tiles, or comes from one. */
 struct Thing {
     ThingKind kind = ThingKind::kNone;
-    // In tiles, but a door's: kTile to a tile.
+    // In tiles, but a door's and a cannon's in episode 3: kTile to a tile.
     int32_t x = 0;
     int32_t y = 0;
-    int16_t time = 0; ///< In ticks; the direction of an ice cannon.
+    int16_t time = 0; ///< In ticks; the direction of an ice cannon; 1 for a leg or an arm that goes down, -1 for up.
     /**
      * A door's tiles: the lowest, the one over it, and the top one of the
      * two that slide. A bridge's direction, the tile it's over and its
      * length. When a cannon or a stone last did something. How many steps
-     * the weapon has gone through.
+     * the weapon has gone through. How long a leg or an arm has waited, and
+     * a leg's time between two steps or an arm's side.
      */
     int16_t own[3] = {};
     ThingAction action = ThingAction::kNothing;

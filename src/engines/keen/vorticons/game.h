@@ -64,6 +64,7 @@ struct Game {
     const World *world = nullptr; ///< The level being played, if there is one, for a record of what happens.
     int32_t lastExtraLife = 0;    ///< The score at which there was one.
     bool god = false;             ///< Nothing kills Keen.
+    int16_t ankh = 0;             ///< The ticks left for which nothing kills him either, in episode 3.
     bool toTitle = false;         ///< The player has asked to leave for the title.
 };
 

@@ -1,0 +1,9 @@
+game: 26916 steps, af4bd52b64120f281d23b9a3a6f6b9fc
+level05: the level ended, 329 steps, 4bfaa8b868916e31d8b7ca8d94460252
+level06: 614 steps, 65848f9b02cacfe7afa861b48a06490a
+level11: the level ended, 117 steps, 426e865a15fdecd56381fde69a6cde17
+level12: the level ended, 478 steps, 847b4e3cc4ebbad35975b5b23b5749c2
+level14: the level ended, 348 steps, 20524ae48de4eb4cd940b3ebaea69061
+level15: the level ended, 434 steps, 4b6280f030b82f9cfe885fd802354feb
+level16: the level ended, 776 steps, dbb00b06d12bb24cbd25cfb5eaaf0f51
+map: 275 steps, 46ba3691e152f401f7e5908ba7905289

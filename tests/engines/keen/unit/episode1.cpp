@@ -90,6 +90,8 @@ void testScores() {
     Scores again;
     CHECK(Scores::load(file, again));
     CHECK(again.entries[2].name == "TWELVE CHARS" && again.entries[2].parts[1] && again.entries[2].score == 600);
+    again = {};
+    CHECK(Scores::load(std::span(file).first(Scores::kSize - 1), again) && again.entries[6].name == "NAME5");
     CHECK(!Scores::load(std::span(file).first(10), again));
 }
 

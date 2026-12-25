@@ -28,7 +28,7 @@ namespace reluva::keen {
 
 namespace {
 
-constexpr int kPlayed = 2; // episodes, from the first
+constexpr int kPlayed = 3; // episodes, from the first
 constexpr const char *kNotPlayed = "This episode can't be played in Reluva yet";
 
 // Which episode a game is, or 0 for one that can't be played.

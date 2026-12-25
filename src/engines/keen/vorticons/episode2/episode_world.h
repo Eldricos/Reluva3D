@@ -38,7 +38,6 @@ private:
     void sparkFly(Object &o);
     void breakSpark(Object &o);
     void breakUp(Thing &thing);
-    void burstTile(int x, int y, uint16_t tile);
     void setCity(bool saved);
 };
 

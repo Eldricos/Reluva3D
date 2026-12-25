@@ -54,7 +54,7 @@ std::vector<uint8_t> Scores::save() const {
 }
 
 bool Scores::load(std::span<const uint8_t> file, Scores &out) {
-    if (file.size() != kSize)
+    if (file.size() != kSize && file.size() != kSize - 1)
         return false;
     for (size_t i = 0; i < kCount; ++i) {
         Entry &entry = out.entries[i];

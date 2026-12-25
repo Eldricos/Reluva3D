@@ -1,0 +1,141 @@
+# Keys chosen at random; the original and Reluva go the same way with them.
+level 5
+wait 2
+press c t space
+answer enter
+release c t space
+press g o d
+answer enter
+release g o d
+wait 2
+place 130 31
+wait 4
+press left
+wait 6
+release left right
+tap ctrl
+wait 5
+place 123 31
+wait 4
+press right
+wait 6
+release left right
+tap ctrl
+wait 5
+place 88 8
+wait 4
+press right
+wait 6
+release left right
+tap ctrl
+wait 5
+place 80 19
+wait 2
+press right
+wait 6
+release left right
+tap ctrl
+wait 5
+place 118 6
+wait 2
+press left
+wait 6
+release left right
+tap ctrl
+wait 5
+place 25 2
+wait 2
+press left
+wait 6
+release left right
+tap ctrl
+wait 5
+place 24 2
+wait 4
+press left
+wait 6
+release left right
+tap ctrl
+wait 5
+place 111 12
+wait 4
+press left
+wait 6
+release left right
+tap ctrl
+wait 5
+place 131 8
+wait 2
+press right
+wait 6
+release left right
+tap ctrl
+wait 5
+place 119 12
+wait 4
+press right
+wait 6
+release left right
+tap ctrl
+wait 5
+place 135 7
+wait 5
+press left
+wait 6
+release left right
+tap ctrl
+wait 5
+place 134 16
+wait 3
+press right
+wait 6
+release left right
+tap ctrl
+wait 5
+place 108 16
+wait 2
+press left
+wait 6
+release left right
+tap ctrl
+wait 5
+place 32 10
+wait 3
+press right
+wait 6
+release left right
+tap ctrl
+wait 5
+place 31 9
+wait 4
+press right
+wait 6
+release left right
+tap ctrl
+wait 5
+place 35 16
+wait 4
+press left
+wait 6
+release left right
+tap ctrl
+wait 5
+place 114 5
+wait 5
+press right
+wait 6
+release left right
+tap ctrl
+wait 5
+place 115 5
+wait 5
+press right
+wait 6
+release left right
+tap ctrl
+wait 5
+place 144 22
+press right
+wait 90
+release right
+wait 3

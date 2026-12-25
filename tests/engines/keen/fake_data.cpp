@@ -646,6 +646,8 @@ void makePlayable(const std::filesystem::path &dir, int episode) {
                 return touching(22);
             case 'T':
                 return touching(24);
+            case 'B': // since taking it leaves the one before
+                return touching(27);
             case '~': // in front of sprites
                 return touching(-1);
             case kLightSwitch:
@@ -661,7 +663,7 @@ void makePlayable(const std::filesystem::path &dir, int episode) {
          {words.whichSave, "Which?"},
          {words.enterName, "Name:"}});
     Pictures counts;
-    counts.tiles = kVorticons[size_t(episode - 1)].tileCount;
+    counts.tiles = rules.lastTile() + 1;
     counts.widths.assign(size_t(rules.pictures().last) + 1, 24);
     counts.spriteHeights.assign(rules.lastSprite() + 1, 24);
     // Shots are smaller than who shoots them.

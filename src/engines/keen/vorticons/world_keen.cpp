@@ -339,7 +339,7 @@ void World::keepOnMap(Object &o) {
 }
 
 void World::killKeen() {
-    if (_game.god)
+    if (isSafe())
         return;
     Object &o = keen();
     o.action = Action::kDie;

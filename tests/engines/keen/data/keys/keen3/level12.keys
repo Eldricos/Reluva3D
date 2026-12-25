@@ -1,0 +1,179 @@
+# Keys chosen at random; the original and Reluva go the same way with them.
+level 12
+wait 2
+press c t space
+answer enter
+release c t space
+press g o d
+answer enter
+release g o d
+wait 2
+place 50 19
+wait 3
+press right
+wait 6
+release left right
+tap ctrl
+wait 5
+place 12 9
+wait 4
+press right
+wait 6
+release left right
+tap ctrl
+wait 5
+place 18 8
+wait 4
+press left
+wait 6
+release left right
+tap ctrl
+wait 5
+place 19 8
+wait 5
+press left
+wait 6
+release left right
+tap ctrl
+wait 5
+place 17 8
+wait 3
+press right
+wait 6
+release left right
+tap ctrl
+wait 5
+place 3 6
+wait 5
+press left
+wait 6
+release left right
+tap ctrl
+wait 5
+place 23 34
+wait 4
+press left
+wait 6
+release left right
+tap ctrl
+wait 5
+place 25 35
+wait 3
+press left
+wait 6
+release left right
+tap ctrl
+wait 5
+place 14 39
+wait 3
+press right
+wait 6
+release left right
+tap ctrl
+wait 5
+place 17 39
+wait 5
+press right
+wait 6
+release left right
+tap ctrl
+wait 5
+place 15 39
+wait 3
+press left
+wait 6
+release left right
+tap ctrl
+wait 5
+place 37 21
+wait 2
+press left
+wait 6
+release left right
+tap ctrl
+wait 5
+place 46 19
+wait 2
+press left
+wait 6
+release left right
+tap ctrl
+wait 5
+place 45 19
+wait 5
+press left
+wait 6
+release left right
+tap ctrl
+wait 5
+place 45 16
+wait 4
+press right
+wait 6
+release left right
+tap ctrl
+wait 5
+place 37 8
+wait 5
+press right
+wait 6
+release left right
+tap ctrl
+wait 5
+place 4 2
+wait 3
+press right
+wait 6
+release left right
+tap ctrl
+wait 5
+place 36 9
+wait 2
+press left
+wait 6
+release left right
+tap ctrl
+wait 5
+place 37 6
+wait 3
+press right
+wait 6
+release left right
+tap ctrl
+wait 5
+place 36 6
+wait 5
+press right
+wait 6
+release left right
+tap ctrl
+wait 5
+place 27 28
+press right
+wait 45
+release right
+wait 3
+place 23 28
+press right
+wait 45
+release right
+wait 3
+place 47 42
+wait 5
+press right
+wait 6
+release left right
+tap ctrl
+wait 5
+place 12 19
+wait 2
+press left
+wait 6
+release left right
+tap ctrl
+wait 5
+place 44 3
+press right
+wait 90
+release right
+wait 3

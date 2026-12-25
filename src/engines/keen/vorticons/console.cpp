@@ -35,6 +35,8 @@ uint8_t inLight(int color, Light light) {
         return uint8_t(bright ? hue | kIntense : 0);
     case Light::kDim:
         return uint8_t(bright ? hue : 0);
+    case Light::kFlash:
+        return uint8_t(hue | kIntense);
     case Light::kBlack:
         break;
     }

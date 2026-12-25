@@ -35,6 +35,13 @@ reluva_add_engine(keen
         vorticons/episode2/episode_map.cpp
         vorticons/episode2/episode_title.cpp
         vorticons/episode2/episode_world.cpp
+        vorticons/episode3/ending.cpp
+        vorticons/episode3/episode.cpp
+        vorticons/episode3/episode_creatures.cpp
+        vorticons/episode3/episode_map.cpp
+        vorticons/episode3/episode_title.cpp
+        vorticons/episode3/episode_world.cpp
+        vorticons/episode3/mortimer.cpp
         vorticons/game.cpp
         vorticons/game_over.cpp
         vorticons/graphics.cpp
@@ -88,12 +95,13 @@ reluva_add_engine_tests(keen
         ${tests}/unit/detection.cpp
         ${tests}/unit/episode1.cpp
         ${tests}/unit/episode2.cpp
+        ${tests}/unit/episode3.cpp
         ${tests}/unit/galaxy.cpp
         ${tests}/unit/import.cpp
         ${tests}/unit/vorticons.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.import unit.vorticons unit.episode1 unit.episode2 unit.galaxy engine)
+        unit.detection unit.import unit.vorticons unit.episode1 unit.episode2 unit.episode3 unit.galaxy engine)
 
 # Its engine test with the games' own files, a game at a time
 # (tests/engines/keen/gamedata.cmake): RELUVA_KEEN1=<a folder with episode 1>
@@ -101,7 +109,7 @@ reluva_add_engine_tests(keen
 # (Engine tests).
 foreach(episode RANGE 1 5)
     set(steps release import damaged data)
-    if(episode LESS_EQUAL 2)
+    if(episode LESS_EQUAL 3)
         list(APPEND steps play)
     endif()
     reluva_add_gamedata_test(keen

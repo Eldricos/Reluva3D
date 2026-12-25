@@ -148,14 +148,20 @@ protected:
     void fall(Object &o) const;
     /** Moves it by its speed, but not into walls; gives the Sides that met one. */
     unsigned move(Object &o) const;
+    /** Shows the level, with the sprites given since the last time. */
+    void draw();
 
     // Keen (world_keen.cpp).
-    /** Unless nothing does. */
+    /** Whether nothing kills him. */
+    bool isSafe() const { return _game.god || _game.ankh; }
+    /** Unless he's safe. */
     void killKeen();
     /** Something that moves pushes him along. */
     void pushKeen(Object &o, const Object &other);
     /** Something holds him up if he's over it, and otherwise is in his way. */
     void carryKeen(Object &o, const Object &other);
+    /** Moves him by his move once more, for something that he touches, and the view with him. */
+    void moveKeen(Object &o);
     /** He takes on another's speeds, and can do nothing for so long. */
     void freezeKeen(Object &o, const Object &other, int ticks);
 
@@ -170,6 +176,10 @@ protected:
     void startShot(Object &shot, int32_t x, int32_t y, int speed);
     /** Has it show that it has hit something, and then go. */
     void burst(Object &shot);
+    /** The same where a tile is, which another takes the place of. */
+    void burstTile(int x, int y, uint16_t tile);
+    /** Any shot's flight, until a wall. */
+    void flyShot(Object &o);
 
     // Creatures of more than one episode (world_creatures.cpp).
     /** Whether it's a shot, whoever's. */
@@ -220,6 +230,8 @@ protected:
     int _viewTileX = 0;
     int _viewTileY = 0;
     int _leaving = 0;
+    bool _keenAlone = false; // whether every other object goes, once the two that touch have met
+    Controls _lastControls;  // the step's before
 
 private:
     void placeObjects();
@@ -230,7 +242,6 @@ private:
     bool comesIntoView(const Object &o) const;
     void viewKeen();
     void scroll();
-    void draw();
     void setBox(Object &o) const;
     static bool touch(const Box &a, const Box &b);
     void act(Object &o);
@@ -258,8 +269,6 @@ private:
     void startShooting(Object &o) const;
     void startPogo(Object &o) const;
     void keepOnMap(Object &o);
-    /** Moves him by his move once more, for something that he touches, and the view with him. */
-    void moveKeen(Object &o);
     bool pogoPressed() const { return _controls.pogo && !_lastControls.pogo; }
 
     void touchTiles();
@@ -273,7 +282,6 @@ private:
     void showMessage();
 
     void addKeenShot(const Object &o);
-    void flyShot(Object &o);
     void shotMeets(Object &o, const Object &other);
 
     void vorticonWalk(Object &o, int16_t first);
@@ -283,7 +291,6 @@ private:
     const LevelRules &_rules;
     Level _level;
     Controls _controls;
-    Controls _lastControls;
     View _view;
     int32_t _keenRight = 0;
     int32_t _keenBottom = 0;

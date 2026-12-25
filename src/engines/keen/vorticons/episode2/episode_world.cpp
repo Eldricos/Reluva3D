@@ -444,17 +444,6 @@ void EpisodeWorld::breakSpark(Object &o) {
     flashBorder();
 }
 
-// (0x47ee)
-void EpisodeWorld::burstTile(int x, int y, uint16_t tile) {
-    _console.play(sound::kShotHits);
-    Object &o = addObject();
-    o.kind = Kind::kSpent;
-    o.x = x * kTile;
-    o.y = y * kTile;
-    burst(o);
-    setTile(x, y, tile);
-}
-
 // The weapon, from its spark outwards, and at last the end that points at the earth (0x4860).
 void EpisodeWorld::breakUp(Thing &thing) {
     constexpr int kStepTicks = 40;

@@ -67,6 +67,7 @@ constexpr uint16_t kSpentBlue = 0x1b2;
 // The stone over the last Vorticon: its left end; then its middle and its right end.
 constexpr uint16_t kStoneTop = 0x1dc;
 constexpr uint16_t kStoneBottom = 0x1e9;
+constexpr uint16_t kLast = 610;
 } // namespace tile
 
 } // namespace reluva::keen::vorticons::episode1

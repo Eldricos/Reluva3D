@@ -78,6 +78,7 @@ enum class Light {
     kBright, ///< Only the bright ones, a fade's first step.
     kDim,    ///< The bright ones as the dark ones, the rest black: a dark room, or a fade's second step.
     kBlack,
+    kFlash, ///< All of them as their bright ones: a camera's.
 };
 
 /** The keys the games let the player choose, by number: directions as Controls has them, then the two buttons. */

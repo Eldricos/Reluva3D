@@ -57,8 +57,11 @@ public:
     virtual const Words &words() const = 0;
     /** Where the pictures are that the others have elsewhere. */
     virtual const Pictures &pictures() const = 0;
-    /** The last of the sprites that it uses. */
+    /** The last of the sprites, and of the tiles, that it uses: episode 3's table has more tiles than are drawn. */
+    ///@{
     virtual size_t lastSprite() const = 0;
+    virtual size_t lastTile() const = 0;
+    ///@}
 
     /** Gives a new player what the episode starts with, besides lives. */
     virtual void equip(Progress &progress) const = 0;

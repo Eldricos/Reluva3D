@@ -11,7 +11,7 @@ keen2.run: KEEN2.EXE: it isn't from a release Reluva knows
 keen3.import.files: 24
 keen3.detect: Commander Keen 3: Keen Must Die! (unknown release)
 keen3.verify: passes
-keen3.run: This episode can't be played in Reluva yet: it's only recognised and imported.
+keen3.run: KEEN3.EXE: it isn't from a release Reluva knows
 keen4.import.files: 4
 keen4.detect: Commander Keen 4: Secret of the Oracle (unknown release)
 keen4.verify: passes
@@ -72,3 +72,21 @@ keen2.resume.scores: 688821fe2f74519d
 keen2.resume.save.3: Game 3: 0 points, 0 levels done
 keen2.missing.ended: error: Saved game 4 can't be read.
 keen2.missing.save.3: Game 3: 0 points, 0 levels done
+keen3.play.ended: ok
+keen3.play.title: dbb683b06b4b98cd
+keen3.play.menu: dbb683b06b4b98cd
+keen3.play.map: a585719fb4fadb05
+keen3.play.asked: 5c171e1b9d597235
+keen3.play.saved: 6891f3467cf47d15
+keen3.play.level: 8d213f15cfe0bb87
+keen3.play.done: 4eb0778cb0c3e835
+keen3.play.save.3: Game 3: 0 points, 0 levels done
+keen3.resume.ended: ok
+keen3.resume.map: a585719fb4fadb05
+keen3.resume.status: 7e869b6aaee68515
+keen3.resume.asked: 508ff17ba48e19b5
+keen3.resume.over: 0cb3d188f1407d65
+keen3.resume.scores: 175614e84f2fabdd
+keen3.resume.save.3: Game 3: 0 points, 0 levels done
+keen3.missing.ended: error: Saved game 4 can't be read.
+keen3.missing.save.3: Game 3: 0 points, 0 levels done

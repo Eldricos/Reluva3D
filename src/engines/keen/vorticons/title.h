@@ -63,6 +63,8 @@ protected:
     void drawPicture(int column, int y, int number) const;
     /** Every score's name from a column on, and its number up to another. */
     void printScores(const Scores &scores, int name, int end) const;
+    /** A page as it stands, with no step before it. */
+    void drawPage(const Page &page);
     /** The words that begin at `at` in the program, their empty lines among them. */
     void printLines(uint16_t at, std::span<const Lines> parts, int row) const;
 
@@ -78,7 +80,6 @@ private:
     Page titlePage() const;
     Page aboutPage() const;
 
-    void drawPage(const Page &page);
     /** A step of one; gives its ticks. */
     int stepPage(const Page &page);
     /** Shows one until the player presses something. */

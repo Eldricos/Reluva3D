@@ -127,7 +127,10 @@ void Overworld::restore() {
 
 void Overworld::step() {
     _game.step();
-    walk(_console.controls());
+    if (!moveOthers())
+        walk(_console.controls());
+    drawOthers();
+    draw();
     notePlace();
     commonKeys(_game, kMapLevel);
 }
@@ -187,7 +190,8 @@ void Overworld::walk(const Controls &controls) {
     if (walking && (clock >> 3 & 3) == 0)
         _console.play(walls ? sound::kMapBump : sound::kMapStep);
     _view.follow(_keen);
-    drawKeen(_keen.picture + (walking ? int(clock >> 4 & 3) : 0));
+    addKeen(_keen.picture + (walking ? int(clock >> 4 & 3) : 0));
+    meetOthers();
     if (entrance.number && !useEntrance(entrance))
         _entering = entrance.number & 0xff;
 }
@@ -209,7 +213,8 @@ void Overworld::waitForButtons() {
     do {
         _game.step();
         controls = _console.controls();
-        drawKeen(_keen.picture);
+        addKeen(_keen.picture);
+        draw();
         commonKeys(_game, kMapLevel);
     } while (controls.button());
 }
@@ -236,10 +241,9 @@ void Overworld::moveKeen(int32_t x, int32_t y) {
     notePlace();
 }
 
-void Overworld::drawKeen(int picture) {
+void Overworld::addKeen(int picture) {
     _game.scene.setView(_view.x, _view.y);
     _game.scene.addSprite(_keen.x, _keen.y, picture);
-    draw();
 }
 
 void Overworld::draw() {
