@@ -320,6 +320,8 @@ void testRadar() {
     CHECK(!fast.state().policeSent);
     until(Police::kChasing, kNothing);
     CHECK(fast.state().policeSent);
+    Driving next = fast.driving;
+    CHECK(next.nextCar() && !next.state().policeSent && next.state().police == Police::kNone);
     CHECK(fast.state().policePlace == fast.state().place - 10 && fast.state().policeSpeed == 60);
     until(Police::kPassing, kBrake);
     // From here the throttle does nothing, and the car goes over to the edge.

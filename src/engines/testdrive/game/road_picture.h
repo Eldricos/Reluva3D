@@ -35,6 +35,8 @@ public:
     Error load(size_t car);
     /** For a new car on the road: looks at it afresh. */
     void reset();
+    /** The police car sets off after us, whether that step is drawn or not. */
+    void sendPolice();
     /** The view after a step. */
     void draw(const DrivingState &state);
     /**

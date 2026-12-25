@@ -209,6 +209,12 @@ void RoadPicture::reset() {
     _behind.reset();
 }
 
+// By 0x465b.
+void RoadPicture::sendPolice() {
+    constexpr int kSentTo = 5;
+    _policeSlice = kSentTo;
+}
+
 // By the loop's 0x1e25 to 0x1e44.
 void RoadPicture::draw(const DrivingState &state) {
     _ahead.look(state);
@@ -230,9 +236,6 @@ void RoadPicture::drawCracks(const DrivingState &state, size_t moment) {
 }
 
 void RoadPicture::drawView(const DrivingState &state) {
-    constexpr int kPoliceSentTo = 5;
-    if (state.policeSent)
-        _policeSlice = kPoliceSentTo; // (0x465b)
     _canvas.setWindow({0, kTop, kWidth, kBottom});
     _canvas.fill(kNoPlanes);
     drawSky();

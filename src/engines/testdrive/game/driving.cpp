@@ -102,6 +102,7 @@ void Driving::resetCar() {
     _s.skidding = false;
     _s.started = false;
     _s.police = Police::kNone;
+    _s.policeSent = false;
     _s.oncomingCars = 0;
     _s.sameWayCars = 0;
     _s.wheelspin = 0;

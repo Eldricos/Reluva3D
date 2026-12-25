@@ -36,6 +36,8 @@ void DrivingScreen::startCar(const DrivingState &state) {
 // step comes by the timer while the original is drawing, and there's no
 // more of that after it (0x1e69).
 void DrivingScreen::draw(const DrivingState &state) {
+    if (state.policeSent)
+        _road.sendPolice();
     if (state.outcome == Outcome::kDriving || state.outcome == Outcome::kRoadEnd) {
         _road.draw(state);
         showRoad();
