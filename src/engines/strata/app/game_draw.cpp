@@ -28,7 +28,6 @@ constexpr Rgba kKeyColours[3] = {{230, 50, 40, 255}, {60, 110, 255, 255}, {250, 
 // Each key's letter beside its colour, for those who can't tell the colours apart.
 constexpr const char *kKeyLetters[3] = {"R", "B", "Y"};
 constexpr const char *kAmmoNames[kAmmoTypes] = {"Bullets", "Shells", "Cells", "Rockets"};
-constexpr const char *kWeaponNames[kWeapons] = {"Fists", "Pistol", "Scattergun", "Autorifle", "Plasma Gun", "Launcher"};
 
 // The HUD's bar along the bottom: the view is above it.
 int barHeight(int screenH) {
@@ -210,9 +209,9 @@ void Game::drawHud() {
     stat(int(24 * u), "HEALTH", std::max(0, p.health), p.health <= 25);
     stat(int(190 * u), ps.armorClass == 2 ? "ARMOR (HEAVY)" : "ARMOR", ps.armor, false);
 
-    const WeaponDef &wd = weaponDef(ps.weapon);
+    const WeaponDef &wd = world.catalog().weapon(ps.weapon);
     const int ammoX = int(400 * u);
-    c.text(ammoX, labelY, kWeaponNames[ps.weapon], small, kLabel, true);
+    c.text(ammoX, labelY, wd.label, small, kLabel, true);
     if (wd.ammo >= 0)
         c.text(ammoX, numberY, std::to_string(ps.ammo[size_t(wd.ammo)]), big,
                ps.ammo[size_t(wd.ammo)] < wd.perShot * 5 ? kLow : kNumber, true);

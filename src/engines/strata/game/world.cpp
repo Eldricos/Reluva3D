@@ -389,7 +389,7 @@ void World::tickPlayer(const TickInput &input) {
 }
 
 bool World::hasAmmoFor(int weapon) const {
-    const WeaponDef &w = weaponDef(weapon);
+    const WeaponDef &w = _catalog.weapon(weapon);
     return w.ammo < 0 || _player.ammo[size_t(w.ammo)] >= w.perShot;
 }
 
@@ -457,70 +457,46 @@ void World::tickWeapon(const TickInput &input) {
 void World::fireWeapon() {
     PlayerState &ps = _player;
     Actor &p = _actors[0];
-    const WeaponDef &w = weaponDef(ps.weapon);
+    const WeaponDef &w = _catalog.weapon(ps.weapon);
     if (w.ammo >= 0)
         ps.ammo[size_t(w.ammo)] -= w.perShot;
     ps.cooldown = w.cooldown;
+    ps.flashTics = w.flash;
     noiseAlert(0);
 
     int victim = kNone;
     float slope = aimSlope(0, p.angle, rules::kHitscanRange, victim);
     if (victim == kNone)
         slope = ps.pitch * rules::kPitchSlope;
-    switch (ps.weapon) {
-    case kFist: {
-        int hurt = random::between(_rng, 2, 18);
+    if (w.melee) {
+        int hurt = random::between(_rng, w.damageMin, w.damageMax);
         if (ps.berserk)
-            hurt *= 8;
+            hurt *= w.berserk;
         int near = kNone;
         const float meleeSlope = aimSlope(0, p.angle, rules::kMeleeRange, near);
         const Trace t = trace(0, p.pos, p.z + rules::kPlayerHeight * 0.6f, p.angle, near != kNone ? meleeSlope : slope,
                               rules::kMeleeRange);
         if (t.actor != kNone) {
-            sound(Sound::kPunch, 0);
+            sound(w.sound, 0);
             p.angle = angleOf(_actors[size_t(t.actor)].pos - p.pos);
         }
         hitscan(0, p.angle, near != kNone ? meleeSlope : slope, rules::kMeleeRange, hurt);
-        break;
+        return;
     }
-    case kPistol: {
-        ps.flashTics = 6;
-        sound(Sound::kPistol, 0);
+    sound(w.sound, 0);
+    // Held down, the trigger fires wilder shot by shot.
+    const float spread = w.spread + w.refireSpread * float(std::min(ps.refire, w.refireShots));
+    const bool aimed = (w.spread > 0 || w.refireSpread > 0) && !(w.steadyFirst && ps.refire == 0);
+    for (int i = 0; i < w.pellets; ++i) {
         float angle = p.angle;
-        if (ps.refire > 0)
-            angle += random::between(_rng, -0.04f, 0.04f);
-        const int hurt = random::between(_rng, 5, 15);
-        hitscan(0, angle, slope, rules::kHitscanRange, hurt);
-        break;
-    }
-    case kScattergun:
-        ps.flashTics = 8;
-        sound(Sound::kShotgun, 0);
-        for (int i = 0; i < 7; ++i) {
-            const float off = random::between(_rng, -0.09f, 0.09f);
-            const int hurt = random::between(_rng, 5, 15);
-            hitscan(0, p.angle + off, slope, rules::kHitscanRange, hurt);
+        if (aimed)
+            angle += random::between(_rng, -spread, spread);
+        if (!w.projectile.empty()) {
+            fireProjectile(0, w.projectile, angle, slope);
+            continue;
         }
-        break;
-    case kRifle: {
-        ps.flashTics = 4;
-        sound(Sound::kRifle, 0);
-        const float wild = 0.015f * float(std::min(ps.refire, 4));
-        const float off = random::between(_rng, -wild, wild);
-        const int hurt = random::between(_rng, 5, 15);
-        hitscan(0, p.angle + off, slope, rules::kHitscanRange, hurt);
-        break;
-    }
-    case kPlasmaGun:
-        ps.flashTics = 4;
-        fireProjectile(0, "plasma", p.angle, slope);
-        break;
-    case kLauncher:
-        ps.flashTics = 8;
-        fireProjectile(0, "rocket", p.angle, slope);
-        break;
-    default:
-        break;
+        const int hurt = random::between(_rng, w.damageMin, w.damageMax);
+        hitscan(0, angle, slope, rules::kHitscanRange, hurt);
     }
 }
 
@@ -567,7 +543,7 @@ bool World::givePickup(const Actor &item) {
         // Out of ammo with the fist or pistol up: the weapon this ammo is for, if they have it.
         if (!had && (ps.weapon == kFist || ps.weapon == kPistol))
             for (int w = kWeapons - 1; w > kPistol; --w)
-                if (ps.weapons[size_t(w)] && weaponDef(w).ammo == type && w != kLauncher) {
+                if (ps.weapons[size_t(w)] && _catalog.weapon(w).ammo == type && w != kLauncher) {
                     ps.pendingWeapon = w;
                     ps.switchTics = rules::kSwitchTics;
                     break;
@@ -600,7 +576,8 @@ bool World::givePickup(const Actor &item) {
         return giveAmmo(d.sub, d.amount);
     case Pickup::kWeapon: {
         const bool had = ps.weapons[size_t(d.sub)];
-        const bool gotAmmo = giveAmmo(weaponDef(d.sub).ammo, d.amount);
+        const int ammo = _catalog.weapon(d.sub).ammo;
+        const bool gotAmmo = ammo >= 0 && giveAmmo(ammo, d.amount);
         if (had)
             return gotAmmo;
         ps.weapons[size_t(d.sub)] = true;

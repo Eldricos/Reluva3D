@@ -56,6 +56,51 @@ amount=30
 message=Picked up a field kit.
 ```
 
+### Weapons
+
+A `[weapon:<name>]` section changes one of the player's weapons:
+`fist`, `pistol`, `scattergun`, `autorifle`, `plasma_gun` or
+`launcher`. Any of these keys; what isn't given stays as it is:
+
+| Key | What | Range |
+|---|---|---|
+| `label` | The name on the status bar | |
+| `ammo` | What it uses: `bullets`, `shells`, `cells`, `rockets`, or `none` | |
+| `per_shot` | Ammunition a shot uses | 0 to 1000 |
+| `cooldown` | Ticks between shots | 1 to 3600 |
+| `frames` | Its pictures over the view: when idle, firing, and after firing (while the cooldown is above 6 ticks). Two names: the first is shown after firing too; one: all three | Frames' names, of letters, digits and `_` |
+| `damage_min`, `damage_max` | Each pellet's damage, or the blow's | 0 to 10000, the least no more than the most |
+| `pellets` | Shots fired at once | 1 to 64 |
+| `spread` | Radians each pellet may stray, either way | 0 to 1 |
+| `refire_spread`, `refire_shots` | Radians more for each shot fired with the trigger held down, counting up to that many shots | 0 to 1, 0 to 64 |
+| `steady_first` | 1: the first shot of a burst goes where it's aimed, whatever the spread | 0 or 1 |
+| `projectile` | A projectile fired for each pellet, rather than a hit-scan shot; `-` for none | A projectile's type |
+| `sound` | Its sound as it fires (the fists': as a blow lands); `-` for none | A sound's name ([content.md](../systems/content.md#sounds)) |
+| `flash` | Ticks of muzzle flash | 0 to 60 |
+| `berserk` | How many times as hard the fists hit with adrenaline | 1 to 100 |
+
+Strata's own:
+
+| Weapon | `ammo`, `per_shot` | `cooldown` | Damage | `pellets` | `spread` | `refire_spread`, `refire_shots` | `steady_first` | `projectile` | `sound` | `flash` |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `fist` | `none`, 0 | 24 | 2 to 18, `berserk` 8 | | | | | | `punch` | 0 |
+| `pistol` | `bullets`, 1 | 22 | 5 to 15 | 1 | 0 | 0.04, 1 | 1 | | `pistol` | 6 |
+| `scattergun` | `shells`, 1 | 52 | 5 to 15 | 7 | 0.09 | 0, 0 | 0 | | `shotgun` | 8 |
+| `autorifle` | `bullets`, 1 | 7 | 5 to 15 | 1 | 0 | 0.015, 4 | 0 | | `rifle` | 4 |
+| `plasma_gun` | `cells`, 1 | 6 | `plasma`'s | 1 | 0 | 0, 0 | 0 | `plasma` | | 4 |
+| `launcher` | `rockets`, 1 | 36 | `rocket`'s | 1 | 0 | 0, 0 | 0 | `rocket` | | 8 |
+
+```ini
+[weapon:scattergun]
+pellets=9
+spread=0.12
+cooldown=60
+
+[weapon:pistol]
+label=Revolver
+frames=REVOLVER REVOLVER_FIRE
+```
+
 ## Behaviour
 
 The file is read line by line, in its order: `[name]` begins a
@@ -70,11 +115,34 @@ damage range whose least is more than its most. The warnings are counted
 on the title screen and listed in the editor's map info. Saved games keep things by type, so a project that changes its
 `things.ini` still loads its saves.
 
+A weapon fires its pellets one after another: for each, if it has any
+spread (`spread` or `refire_spread`), a random number for its angle,
+even when the spread comes to 0 on that shot (the autorifle's first),
+but not on the first shot of a burst when it's `steady_first`; then,
+for a hit-scan shot, one for its damage. A blow takes one for its
+damage. A weapon that fires a projectile does the projectile's damage,
+which its own section sets (`[plasma]`, `[rocket]`): its
+`damage_min` and `damage_max` are kept but unused until its
+`projectile` is `-`. The fists have no `pellets`, `spread`,
+`refire_spread`, `refire_shots`, `steady_first` or `projectile`, and
+only they have `berserk`: each is left out with a warning, as is a
+section naming no weapon. The status bar's count of ammunition turns
+red below five shots' worth.
+
+Not supported: weapons of a project's own, or more slots; which slot is
+the fists and which key chooses each (1 to 6); the order a weapon is
+chosen when the one in hand runs dry (the plasma gun, the autorifle,
+the scattergun, the pistol, the fists, never the launcher); and a
+weapon's reach, which is the map's for a shot and a short arm's for a
+blow.
+
 ## In Reluva
 
 `ThingCatalog` (`src/engines/strata/game/things.cpp`) holds the built-in
-things, their frames and their states; `ThingCatalog::applyOverrides`
-reads `things.ini`. Each thing's frames are drawn by the engine
+things, their frames and their states, and the weapons
+(`WeaponDef`); `ThingCatalog::applyOverrides` reads `things.ini`, and
+`World::fireWeapon` (`src/engines/strata/game/world.cpp`) fires a
+weapon by its numbers. Each thing's frames are drawn by the engine
 ([content.md](../systems/content.md#sprites)) until the project's
 `sprites/` has one of the same name.
 

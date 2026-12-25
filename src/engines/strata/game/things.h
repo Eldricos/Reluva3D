@@ -5,6 +5,7 @@
 
 #include "common/types.h"
 
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <string>
@@ -161,6 +162,35 @@ struct ThingDef {
     std::string editorFrame; // the picture the editor shows
 };
 
+/** The player's weapons, by slot (keys 1 to 6). */
+enum Weapon { kFist, kPistol, kScattergun, kRifle, kPlasmaGun, kLauncher, kWeapons };
+
+/**
+ * The weapon in a slot: what it fires and how. The slots, and which
+ * weapon is the fists, are Strata's own; the rest a project's things.ini
+ * can change, in [weapon:`<name>`] sections.
+ */
+struct WeaponDef {
+    std::string name;  // in things.ini
+    std::string label; // on the status bar
+    int ammo = -1;     // an AmmoType, -1 for none
+    int perShot = 1;
+    int cooldown = 1;                  // ticks between shots
+    std::array<std::string, 3> frames; // idle, firing, then while the cooldown is above 6 ticks
+    bool melee = false;                // a blow at arm's reach, not a shot: the fists
+    int pellets = 1;
+    int damageMin = 0; // each pellet's, or the blow's; a projectile does its own
+    int damageMax = 0;
+    float spread = 0;           // radians either way, of every pellet
+    float refireSpread = 0;     // radians more for each shot fired with the trigger held,
+    int refireShots = 0;        // counting up to this many
+    bool steadyFirst = false;   // the first shot of a burst goes where it's aimed, whatever the spread
+    std::string projectile;     // a thing fired for each pellet, rather than a hit-scan shot
+    Sound sound = Sound::kNone; // as it fires; a blow's as it lands
+    int flash = 0;              // ticks of muzzle flash
+    int berserk = 1;            // a blow's damage times this, with adrenaline
+};
+
 /**
  * Every kind of thing, with its states: Strata's own, with what a
  * project's things.ini changes (docs/engines/strata/formats/things.md).
@@ -187,25 +217,13 @@ public:
     int find(std::string_view name) const;
     /** A kind by index. */
     const ThingDef &operator[](int i) const { return _defs[size_t(i)]; }
+    /** The weapon in a slot, 0 to kWeapons - 1. */
+    const WeaponDef &weapon(int slot) const { return _weapons[size_t(slot)]; }
 
 private:
     std::vector<ThingDef> _defs;
     std::vector<State> _states;
+    std::array<WeaponDef, kWeapons> _weapons;
 };
-
-/** The player's weapons, by slot (keys 1 to 7). */
-enum Weapon { kFist, kPistol, kScattergun, kRifle, kPlasmaGun, kLauncher, kWeapons };
-
-/** A weapon's facts. */
-struct WeaponDef {
-    const char *name;
-    int ammo; // an AmmoType, -1 for none
-    int perShot;
-    int cooldown;          // ticks between shots
-    const char *frames[3]; // idle, firing, after firing
-};
-
-/** The weapon in a slot. */
-const WeaponDef &weaponDef(int weapon);
 
 } // namespace reluva::strata

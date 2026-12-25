@@ -80,7 +80,9 @@ counts as found the first time it's entered, with a sound and a message.
 | Plasma gun | Cells | Fast bolts that fly |
 | Rocket launcher | Rockets | A rocket that splashes where it hits, the player too |
 
-Shots are hit-scan (they hit at once) but for bolts and rockets. With
+Shots are hit-scan (they hit at once) but for bolts and rockets. Their
+numbers, and what a project's `things.ini` changes of them, are in
+[things.md](../formats/things.md#weapons). With
 *Autoaim*, a shot goes up or down to the nearest monster in line,
 whatever the view's pitch; without it, along the view. Weapons are taken
 out of the way and the new one brought up when changed. A backpack

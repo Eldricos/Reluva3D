@@ -9,6 +9,7 @@
 #include <array>
 #include <cmath>
 #include <cstdlib>
+#include <cstring>
 #include <fstream>
 #include <initializer_list>
 #include <utility>
@@ -16,6 +17,9 @@
 namespace reluva::strata {
 
 namespace {
+
+// What a section about a weapon begins with: [weapon:pistol].
+constexpr const char *kWeaponSection = "weapon:";
 
 // Where a run of states goes after its last.
 constexpr int kLoop = -2; // back to its first
@@ -55,14 +59,63 @@ constexpr std::array kSoundNames = {
 };
 static_assert(kSoundNames.size() == size_t(Sound::kCount));
 
-constexpr WeaponDef kWeaponDefs[kWeapons] = {
-    {"fist", -1, 0, 24, {"FIST", "FIST_HIT", "FIST"}},
-    {"pistol", kBullets, 1, 22, {"PISTOL", "PISTOL_FIRE", "PISTOL"}},
-    {"scattergun", kShells, 1, 52, {"SCATTER", "SCATTER_FIRE", "SCATTER_PUMP"}},
-    {"autorifle", kBullets, 1, 7, {"RIFLE", "RIFLE_FIRE", "RIFLE"}},
-    {"plasma_gun", kCells, 1, 6, {"PLASMAGUN", "PLASMAGUN_FIRE", "PLASMAGUN"}},
-    {"launcher", kRockets, 1, 36, {"LAUNCHER", "LAUNCHER_FIRE", "LAUNCHER"}},
-};
+WeaponDef makeWeapon(const char *name, const char *label, int ammo, int cooldown, const char *idle, const char *fire,
+                     const char *after) {
+    WeaponDef w;
+    w.name = name;
+    w.label = label;
+    w.ammo = ammo;
+    w.cooldown = cooldown;
+    w.frames = {idle, fire, after};
+    return w;
+}
+
+// Strata's own arsenal. A weapon with any spread takes a random number for each pellet's angle, even when its
+// spread is 0 on that shot (the autorifle's first), unless it's steady on the first shot (the pistol's).
+std::array<WeaponDef, kWeapons> builtInWeapons() {
+    std::array<WeaponDef, kWeapons> w;
+    w[kFist] = makeWeapon("fist", "Fists", -1, 24, "FIST", "FIST_HIT", "FIST");
+    w[kFist].perShot = 0;
+    w[kFist].melee = true;
+    w[kFist].damageMin = 2;
+    w[kFist].damageMax = 18;
+    w[kFist].sound = Sound::kPunch;
+    w[kFist].berserk = 8;
+
+    w[kPistol] = makeWeapon("pistol", "Pistol", kBullets, 22, "PISTOL", "PISTOL_FIRE", "PISTOL");
+    w[kPistol].damageMin = 5;
+    w[kPistol].damageMax = 15;
+    w[kPistol].refireSpread = 0.04f;
+    w[kPistol].refireShots = 1;
+    w[kPistol].steadyFirst = true;
+    w[kPistol].sound = Sound::kPistol;
+    w[kPistol].flash = 6;
+
+    w[kScattergun] = makeWeapon("scattergun", "Scattergun", kShells, 52, "SCATTER", "SCATTER_FIRE", "SCATTER_PUMP");
+    w[kScattergun].pellets = 7;
+    w[kScattergun].damageMin = 5;
+    w[kScattergun].damageMax = 15;
+    w[kScattergun].spread = 0.09f;
+    w[kScattergun].sound = Sound::kShotgun;
+    w[kScattergun].flash = 8;
+
+    w[kRifle] = makeWeapon("autorifle", "Autorifle", kBullets, 7, "RIFLE", "RIFLE_FIRE", "RIFLE");
+    w[kRifle].damageMin = 5;
+    w[kRifle].damageMax = 15;
+    w[kRifle].refireSpread = 0.015f;
+    w[kRifle].refireShots = 4;
+    w[kRifle].sound = Sound::kRifle;
+    w[kRifle].flash = 4;
+
+    w[kPlasmaGun] = makeWeapon("plasma_gun", "Plasma Gun", kCells, 6, "PLASMAGUN", "PLASMAGUN_FIRE", "PLASMAGUN");
+    w[kPlasmaGun].projectile = "plasma";
+    w[kPlasmaGun].flash = 4;
+
+    w[kLauncher] = makeWeapon("launcher", "Launcher", kRockets, 36, "LAUNCHER", "LAUNCHER_FIRE", "LAUNCHER");
+    w[kLauncher].projectile = "rocket";
+    w[kLauncher].flash = 8;
+    return w;
+}
 
 // A things.ini as written: its sections in their order, and the line of each value, for warnings that say where.
 struct IniValue {
@@ -141,6 +194,14 @@ public:
         if (!toFloat(number, float(low), float(high)))
             return false;
         field = int(number);
+        return true;
+    }
+    bool toFlag(bool &field) const {
+        if (_v.value != "0" && _v.value != "1") {
+            warn(_v.value + " isn't 0 or 1");
+            return false;
+        }
+        field = _v.value == "1";
         return true;
     }
 
@@ -232,6 +293,124 @@ void applyThing(const ThingCatalog &catalog, ThingDef &d, const std::string &fil
     }
 }
 
+// A built-in sound by its name; kNone's empty name isn't one.
+bool soundNamed(std::string_view name, Sound &sound) {
+    for (size_t i = 1; i < kSoundNames.size(); ++i)
+        if (name == kSoundNames[i]) {
+            sound = Sound(i);
+            return true;
+        }
+    return false;
+}
+
+// A frame's name as the sprites have it: in capitals, of letters, digits and '_' (a picture's file name).
+bool frameNamed(std::string_view value, std::string &frame) {
+    std::string name = text::toUpper(value);
+    if (name.empty() || !std::all_of(name.begin(), name.end(), [](char c) {
+            return (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_';
+        }))
+        return false;
+    frame = std::move(name);
+    return true;
+}
+
+constexpr std::array kAmmoNames = {"bullets", "shells", "cells", "rockets"};
+static_assert(kAmmoNames.size() == size_t(kAmmoTypes));
+
+// A [weapon:<name>] section's settings.
+void applyWeapon(const ThingCatalog &catalog, WeaponDef &w, const std::string &fileName, const IniSection &section,
+                 std::vector<std::string> &warnings) {
+    const WeaponDef before = w;
+    int damageLine = section.line;
+    for (const IniValue &v : section.values) {
+        Setting set(v, fileName, section.name, warnings);
+        const std::string &key = v.key;
+        const std::string &value = v.value;
+        // What the fists' blow doesn't have, and what only it has.
+        const bool shotOnly = key == "pellets" || key == "spread" || key == "refire_spread" || key == "refire_shots" ||
+                              key == "steady_first" || key == "projectile";
+        if (shotOnly && w.melee) {
+            set.warn("the fists strike rather than shoot");
+            continue;
+        }
+        if (key == "berserk" && !w.melee) {
+            set.warn("only the fists' blows are stronger with adrenaline");
+            continue;
+        }
+        if (key == "damage_min" || key == "damage_max")
+            damageLine = v.line;
+        if (key == "label") {
+            w.label = value;
+        } else if (key == "ammo") {
+            const auto it = std::find(kAmmoNames.begin(), kAmmoNames.end(), value);
+            if (value == "none")
+                w.ammo = -1;
+            else if (it != kAmmoNames.end())
+                w.ammo = int(it - kAmmoNames.begin());
+            else
+                set.warn(value + " isn't bullets, shells, cells, rockets or none");
+        } else if (key == "per_shot") {
+            set.toInt(w.perShot, 0, 1000);
+        } else if (key == "cooldown") {
+            set.toInt(w.cooldown, 1, 3600);
+        } else if (key == "frames") {
+            std::vector<std::string> names;
+            for (const std::string &word : text::split(value, ' '))
+                if (!word.empty())
+                    names.push_back(word);
+            std::array<std::string, 3> frames;
+            bool good = !names.empty() && names.size() <= 3;
+            for (size_t i = 0; i < 3 && good; ++i)
+                good = frameNamed(names[std::min(i, names.size() - 1)], frames[i]);
+            // Two names: the first is shown after firing too.
+            if (good && names.size() == 2)
+                frames[2] = frames[0];
+            if (good)
+                w.frames = frames;
+            else
+                set.warn(value + " isn't one to three frames' names");
+        } else if (key == "pellets") {
+            set.toInt(w.pellets, 1, 64);
+        } else if (key == "damage_min") {
+            set.toInt(w.damageMin, 0, 10000);
+        } else if (key == "damage_max") {
+            set.toInt(w.damageMax, 0, 10000);
+        } else if (key == "spread") {
+            set.toFloat(w.spread, 0, 1);
+        } else if (key == "refire_spread") {
+            set.toFloat(w.refireSpread, 0, 1);
+        } else if (key == "refire_shots") {
+            set.toInt(w.refireShots, 0, 64);
+        } else if (key == "steady_first") {
+            set.toFlag(w.steadyFirst);
+        } else if (key == "projectile") {
+            const int p = catalog.find(value);
+            if (value == "-")
+                w.projectile.clear();
+            else if (p >= 0 && catalog[p].kind == ThingKind::kProjectile)
+                w.projectile = value;
+            else
+                set.warn(value + " isn't a projectile");
+        } else if (key == "sound") {
+            if (value == "-")
+                w.sound = Sound::kNone;
+            else if (!soundNamed(value, w.sound))
+                set.warn("no sound called " + value);
+        } else if (key == "flash") {
+            set.toInt(w.flash, 0, 60);
+        } else if (key == "berserk") {
+            set.toInt(w.berserk, 1, 100);
+        } else {
+            set.warn("no such setting");
+        }
+    }
+    if (w.damageMin > w.damageMax) {
+        Setting({"damage_min", "", damageLine}, fileName, section.name, warnings).warn("more than damage_max");
+        w.damageMin = before.damageMin;
+        w.damageMax = before.damageMax;
+    }
+}
+
 ThingDef makeDef(std::string name, std::string label, std::string category, ThingKind kind, float radius,
                  float height) {
     ThingDef d;
@@ -250,11 +429,7 @@ const char *soundName(Sound s) {
     return kSoundNames[size_t(s)];
 }
 
-const WeaponDef &weaponDef(int weapon) {
-    return kWeaponDefs[weapon];
-}
-
-ThingCatalog::ThingCatalog() {
+ThingCatalog::ThingCatalog() : _weapons(builtInWeapons()) {
     StateBuilder b(_states);
     auto add = [&](ThingDef d) -> ThingDef & {
         if (d.editorFrame.empty() && d.spawn >= 0)
@@ -629,6 +804,17 @@ std::vector<std::string> ThingCatalog::applyOverrides(const std::filesystem::pat
     }
     const std::string fileName = file.filename().string();
     for (const IniSection &section : ini) {
+        if (section.name.rfind(kWeaponSection, 0) == 0) {
+            const std::string_view name = std::string_view(section.name).substr(std::strlen(kWeaponSection));
+            const auto w =
+                std::find_if(_weapons.begin(), _weapons.end(), [&](const WeaponDef &d) { return d.name == name; });
+            if (w == _weapons.end())
+                warnings.push_back(fileName + " line " + std::to_string(section.line) + ": no weapon called [" +
+                                   section.name + "]");
+            else
+                applyWeapon(*this, *w, fileName, section, warnings);
+            continue;
+        }
         const int i = find(section.name);
         if (i < 0) {
             warnings.push_back(fileName + " line " + std::to_string(section.line) + ": no thing called [" +

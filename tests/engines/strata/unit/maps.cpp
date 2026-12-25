@@ -268,6 +268,32 @@ void testThingsIni(const std::filesystem::path &tmp) {
     CHECK(warned(warnings, "things.ini line 15: [brute] melee_min: "));
 }
 
+// things.ini's weapon sections: what a weapon can't have, or no weapon has, is left as it was, with a warning.
+void testWeaponsIni(const std::filesystem::path &tmp) {
+    ThingCatalog things;
+    const WeaponDef fist = things.weapon(kFist);
+    const WeaponDef pistol = things.weapon(kPistol);
+    write(tmp / "things.ini", "[weapon:sword]\ndamage_min=1\n"
+                              "[weapon:fist]\npellets=3\nprojectile=rocket\nberserk=4\n"
+                              "[weapon:pistol]\nberserk=2\nammo=gold\nframes=A B C D\nsound=no_such_sound\n"
+                              "projectile=medkit\nspread=2\nsteady_first=2\ncooldown=0\n"
+                              "damage_min=20\ndamage_max=10\nframes=BAD-NAME\n");
+    const auto warnings = things.applyOverrides(tmp / "things.ini");
+    CHECK(warned(warnings, "things.ini line 1: no weapon called [weapon:sword]"));
+    CHECK(warned(warnings, "things.ini line 4: [weapon:fist] pellets: "));
+    CHECK(warned(warnings, "things.ini line 5: [weapon:fist] projectile: "));
+    CHECK(warned(warnings, "things.ini line 8: [weapon:pistol] berserk: "));
+    CHECK(warned(warnings, "things.ini line 17: [weapon:pistol] damage_min: more than damage_max"));
+    CHECK(warnings.size() == 13);
+    const WeaponDef &f = things.weapon(kFist);
+    CHECK(f.pellets == fist.pellets && f.projectile.empty() && f.berserk == 4);
+    const WeaponDef &w = things.weapon(kPistol);
+    CHECK(w.berserk == pistol.berserk && w.ammo == pistol.ammo && w.frames == pistol.frames);
+    CHECK(w.sound == pistol.sound && w.projectile == pistol.projectile && w.spread == pistol.spread);
+    CHECK(w.steadyFirst == pistol.steadyFirst && w.cooldown == pistol.cooldown);
+    CHECK(w.damageMin == pistol.damageMin && w.damageMax == pistol.damageMax);
+}
+
 // strata.ini: a lone episode's own title and keys Strata doesn't know survive a save, and a start
 // no map can have is refused.
 void testProjectFile(const std::filesystem::path &tmp) {
@@ -438,6 +464,7 @@ static const reluva::test::Suite
                {"drag to the edge", [](const std::filesystem::path &tmp) { testDragToEdge(tmp); }},
                {"many walls", [](const std::filesystem::path &tmp) { testManyWalls(tmp); }},
                {"remove message", [](const std::filesystem::path &tmp) { testRemoveMessage(tmp); }},
+               {"weapons in things.ini", [](const std::filesystem::path &tmp) { testWeaponsIni(tmp); }},
                {"things.ini", [](const std::filesystem::path &tmp) { testThingsIni(tmp); }},
                {"project file", [](const std::filesystem::path &tmp) { testProjectFile(tmp); }},
            });

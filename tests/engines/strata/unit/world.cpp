@@ -21,6 +21,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <fstream>
 #include <memory>
 #include <vector>
 
@@ -125,6 +126,13 @@ void arm(const Play &p) {
     TickInput in;
     in.weapon = kLauncher;
     p.run(kTicRate, in);
+}
+
+// The catalog changed by a things.ini of `text`, and the world started again with it.
+void retune(Play &p, const std::filesystem::path &tmp, const std::string &text) {
+    std::ofstream(tmp / "things.ini", std::ios::binary) << text;
+    CHECK(p.things.applyOverrides(tmp / "things.ini").empty());
+    p.start(kStandard);
 }
 
 const Actor *find(const Play &p, const char *type) {
@@ -403,6 +411,50 @@ void testKnockback(const std::filesystem::path &) {
     CHECK(furthest < 256);
 }
 
+// things.ini's weapon sections change what a weapon does, from the next shot.
+void testWeaponsInData(const std::filesystem::path &tmp) {
+    // The pistol made a heavy gun firing shells: one shot kills a grunt.
+    Play p({512}, 0, {thing("player1", 64, 0), thing("grunt", 300, 180)});
+    retune(p, tmp,
+           "[weapon:pistol]\ndamage_min=100\ndamage_max=100\nammo=shells\nper_shot=2\ncooldown=3\nsound=bolt\n"
+           "label=Hand Cannon\nframes=CANNON CANNON_FIRE\n");
+    p.world->giveAll();
+    const PlayerState &ps = p.world->playerState();
+    const int bullets = ps.ammo[kBullets];
+    const int shells = ps.ammo[kShells];
+    TickInput fire;
+    fire.fire = true;
+    p.world->takeSounds();
+    p.run(1, fire);
+    const auto sounds = p.world->takeSounds();
+    CHECK(std::any_of(sounds.begin(), sounds.end(), [](const SoundEvent &e) { return e.sound == Sound::kBolt; }));
+    CHECK(ps.cooldown == 3);
+    p.run(10);
+    CHECK(ps.kills == 1);
+    CHECK(ps.ammo[kBullets] == bullets);
+    CHECK(ps.ammo[kShells] == shells - 2);
+    const WeaponDef &w = p.things.weapon(kPistol);
+    CHECK(w.label == "Hand Cannon");
+    CHECK(w.frames[0] == "CANNON" && w.frames[1] == "CANNON_FIRE" && w.frames[2] == "CANNON");
+
+    // Firing rockets instead of bullets, three at a time.
+    Play r({512}, 0, {thing("player1", 64, 0)});
+    retune(r, tmp, "[weapon:pistol]\nprojectile=rocket\npellets=3\nspread=0.2\n");
+    r.run(1, fire);
+    int rockets = 0;
+    for (const Actor &a : r.world->actors())
+        rockets += !(a.flags & actorflag::kRemoved) && r.things[a.def].name == "rocket" ? 1 : 0;
+    CHECK(rockets == 3);
+
+    // A launcher needing no ammunition is still picked up, giving none.
+    Play l({512}, 0, {thing("player1", 64, 0), thing("launcher", 100, 0)});
+    retune(l, tmp, "[weapon:launcher]\nammo=none\n");
+    const auto ammo = l.world->playerState().ammo;
+    l.walk(20);
+    CHECK(l.world->playerState().weapons[kLauncher]);
+    CHECK(l.world->playerState().ammo == ammo);
+}
+
 // A terminal is read in reach, and not through a wall.
 void testTerminal(const std::filesystem::path &) {
     Play near({128}, 0, {thing("player1", 64, 0), thing("terminal", 110, 180, 1)});
@@ -557,6 +609,7 @@ static const reluva::test::Suite
                {"reaction", [](const std::filesystem::path &tmp) { testReaction(tmp); }},
                {"brute splash", [](const std::filesystem::path &tmp) { testBruteSplash(tmp); }},
                {"knockback", [](const std::filesystem::path &tmp) { testKnockback(tmp); }},
+               {"weapons in data", [](const std::filesystem::path &tmp) { testWeaponsInData(tmp); }},
                {"terminal", [](const std::filesystem::path &tmp) { testTerminal(tmp); }},
                {"skills", [](const std::filesystem::path &tmp) { testSkills(tmp); }},
                {"save goes on", [](const std::filesystem::path &tmp) { testSaveGoesOn(tmp); }},
