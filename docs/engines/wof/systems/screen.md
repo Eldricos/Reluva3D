@@ -1,6 +1,6 @@
 # Wheel of Fortune: the screen
 
-> **Status:** partial · **Checked against:** the running original's screen memory, pixel by pixel, and the code · **Confidence:** confirmed unless marked
+> **Status:** done · **Checked against:** the running original's screen memory, pixel by pixel, and the code · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -143,22 +143,56 @@ winner's total has its colours turned over.
 `_` for each one hidden. A `*` marks the one to type next; Backspace goes
 back to the one before and empties it (`0x3034`).
 
-### Still to be written up
+### The title
 
-The title, the players' names, the bonus round's own parts and the
-champions list: each with the phase that builds it
-([PLAN.md](../PLAN.md#phases)).
+`0x1f28`: the board with the game's name, and under it any key asked for in
+red, then who made it, in yellow, red and green lines. The hostess turns
+every letter, without a ding. If a key is pressed, she stops after the letter
+she's at, and leaves.
+
+### The players' questions
+
+- They're in black on a green box, 35 high, at the foot (`0x36a7`,
+  `0x373c`).
+- **A name** (`0x3bdd`) is typed on ten green lines, 11 apart from
+  (106, 140): yellow letters, and a red `*` at the next.
+
+### The champions
+
+`0x4561`: a screen of its own. `CHAMPS.DAT`'s heading is at row 20, the
+columns' names in green, then a yellow line for each, 10 apart from 72:
+the name at 32, visits at 148, winnings at 236. The one chosen has its
+colours turned over, 90 wide from 28 (`0x3802`).
+
+### The bonus round's parts
+
+- **The prizes** (`0x4001`) are green lines under the board, 10 apart from
+  160. The one chosen is turned over.
+- **The letters** (`0x41f6`, `0x4101`) are in boxes of 13x13, 16 apart from
+  (1, 160): five yellow ones, then a red one for the vowel.
+- **How it came out** (`0x2079`), or why the computer won't play
+  (`0x3e22`), is in lines of the four colours under the board.
+- **What can be done next** is in a yellow box across the foot, from row 179
+  (`0x3f1a`).
+
+### Leaving
+
+`0x2f7e`: a yellow box of 206x59 at (56, 28), over the board. When the game
+goes on, the top 100 rows are put back as they're kept, without the hostess:
+she's gone until she next moves.
 
 ## In Reluva
 
-- `src/engines/wof/game/screen.cpp` draws each part and knows none of the
-  rules. `shapes.cpp` has the ovals and the letters, `hostess.cpp` the
-  hostess and what's behind her.
+- `src/engines/wof/game/screen.cpp` draws a round's parts and `panels.cpp`
+  what's around the rounds. They know none of the rules. `shapes.cpp` has the
+  ovals and the letters, `hostess.cpp` the hostess and what's behind her.
 - What takes time is made as a list of steps, each a picture, its ticks and a
   sound; `steps.cpp` plays one by the clock. So the same drawing serves the
   game, the data viewer and the tests.
-- A round is played on it ([playing.md](playing.md#in-reluva)): the data
-  viewer's Round page has one.
+- The game is played on it ([playing.md](playing.md#in-reluva)), and the data
+  viewer's Round page has a round.
+- "Please stand by" isn't shown: the original has it up while it reads its
+  files, which takes Reluva no time.
 - The letters are [Reluva's own](../../../common/graphics/pc-font.md), and so
   differ from the PC's. The colours are
   [cga.md](../../../common/graphics/cga.md)'s, shown in
@@ -179,9 +213,9 @@ champions list: each with the phase that builds it
   1,820 drawings, none has a pixel that differs.
 - **The times** are the same, for each screen and for each whole
   walk or spin.
-- **Whole rounds** were compared after that, one with two free spins held
-  ([playing.md](playing.md#sources-and-checks)).
-- **What the runs didn't show:** the bonus round's six letters more than once.
+- **Whole games** were compared after that, by the keys alone
+  ([playing.md](playing.md#sources-and-checks)): everything on this page came
+  up.
 
 ## Open questions
 

@@ -37,7 +37,7 @@ is XORed with one of four in the program, a row each (`0x016c` in
 - **Which four** (`0x4384`): a random game from 0 to 251, then the next
   one not used, going round from the last to the first. Its bit is set and
   the 32 bytes written back at once. When all are used, they're all
-  cleared and a new random one is taken *(from the code)*.
+  cleared and a new random one is taken.
 - **The first game is predictable.** The random numbers start the same each
   time the program does ([playing.md](../systems/playing.md#random-numbers)),
   so the first pick is always 239, and what's played is the first unused
@@ -61,4 +61,5 @@ is XORed with one of four in the program, a row each (`0x016c` in
 - **How it was checked:** all 1,008 decode to letters, spaces, `-` and `'`,
   with a category from `A` to `J`. A game played in the original showed the
   four expected, and set the expected bit. With no bits set, two runs with
-  different clocks, speeds and players both took 239.
+  different clocks, speeds and players both took 239. With all of them set,
+  they were cleared and one was taken, the same that Reluva takes.

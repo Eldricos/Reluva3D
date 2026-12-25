@@ -1,6 +1,6 @@
 # Wheel of Fortune: playing
 
-> **Status:** partial · **Checked against:** the running original, whole rounds to the tick, and the code · **Confidence:** a round is confirmed; the rest is from the code unless marked
+> **Status:** done · **Checked against:** the running original, whole games to the tick, and the code · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -17,24 +17,25 @@ in ticks, 64 to a second ([sound.md](sound.md#the-timer)).
 
 From `0x0043`, over and over until the player leaves:
 
-1. **The title** is shown once, as the program starts (`0x1f28`).
+1. **The title** is shown once, as the program starts (`0x1f28`): the hostess
+   turns the game's name over on the board, then any key begins. One pressed
+   before that ends it, once she has turned the letter she's at and left.
 2. **The players** (`0x36a7`): how many people, F1, F3 or F5 for one, two
-   or three. Then for each, whether they're a returning champion, if the
-   list has any ([champions.md](champions.md)), or their name.
+   or three. Then for each, whether they're a returning champion, F1 or F3,
+   if the list has any ([champions.md](champions.md)), or their name.
 3. **The rest are the computer's,** named from its 14 names: a random one,
    then the next ones, passing over any a person has taken (`0x392b`).
 4. **Three rounds** (`0x00cc`). Player 1 starts the first, player 2 the
    second, player 3 the third.
 5. **The bonus round** (`0x2079`), or none.
 6. **Again, or not** (`0x3f1a`): A plays again from the players, E leaves to
-   DOS, Space shows the champions.
-
-*(confirmed)*, but for returning champions.
+   DOS, Space shows the champions, once.
 
 ### Names
 
-Up to ten letters; a space can't be the tenth. Backspace, Left and Delete
-take the last one back. Return is ignored until there's one (`0x39fb`).
+Up to ten letters and spaces; the tenth can't be a space, the first can.
+Backspace, Left and Delete take the last one back. Return is ignored until
+there's one (`0x39fb`). Two people can have the same name.
 
 ### A round
 
@@ -50,7 +51,7 @@ take the last one back. Return is ignored until there's one (`0x39fb`).
 
 ### A turn
 
-The player chooses, within 10 seconds *(confirmed)* (`0x0153`):
+The player chooses, within 10 seconds (`0x0153`):
 
 | Key | Choice | Offered while |
 |---|---|---|
@@ -95,8 +96,7 @@ The player chooses, within 10 seconds *(confirmed)* (`0x0153`):
 ### Solving
 
 `0x0589`. The board's squares are shown again as a text, the letters still
-hidden as gaps. The player types those only, within 30 seconds
-*(confirmed)*.
+hidden as gaps. The player types those only, within 30 seconds.
 
 - The cursor goes to the next gap by itself; Backspace, Left and Delete go
   back one.
@@ -120,6 +120,7 @@ What's drawn stands for a while before the game goes on, in ticks:
 | Solve chosen, before the answer is asked for | 128 |
 | Yes or No to a free spin | 100 |
 | A round solved with every letter already shown | 320 |
+| The bonus round's answer wrong, after the letters left are shown | 100 |
 
 - **The 200 are two pauses of 100** (`0x1cc3`), and each starts the game's
   count of ticks again. Solve's 128 are counted from wherever that count last
@@ -135,7 +136,7 @@ What's drawn stands for a while before the game goes on, in ticks:
 ### Scores
 
 - **Solving a round** adds that player's score for the round to their total,
-  counting it as $200 if it's less (`0x31e0`) *(confirmed)*. The others'
+  counting it as $200 if it's less (`0x31e0`). The others'
   scores for the round are lost.
 - **Free spins** are kept from round to round, and even into the next game,
   with whoever is in the same seat. Only a bonus round that's won clears
@@ -144,16 +145,20 @@ What's drawn stands for a while before the game goes on, in ticks:
 ### The bonus round
 
 - **Who plays it** is the one player whose total is more than both others'
-  (`0x3d87`). A tie for the most has no winner: the game ends there, and
-  nothing is saved.
-- **The computer never plays it.** If it wins, one of three excuses is given
-  (`0x3e22`).
-- **A person** (`0x2079`) *(confirmed)*:
+  (`0x3d87`). A tie for the most has no winner: the players are told, any key
+  starts another game, and nothing is saved.
+- **The computer never plays it.** If it wins, one of three excuses is given,
+  at random, and the round's scores are cleared (`0x3e22`).
+- **A person** (`0x2079`):
   1. chooses one of four prizes with Up and Down, then Return: worth $8,000,
      $10,500, $9,750 and $11,200;
   2. gets a fourth puzzle, and gives five different consonants, then a vowel.
-     They can be taken back until Return;
-  3. sees where those are, then has 30 seconds to solve it, once.
+     A consonant is taken back as in a name; for the vowel, another takes
+     its place, and only Backspace takes it away. Return goes on, once
+     they're all there;
+  3. sees where those are, then has 30 seconds to solve it, once. If they
+     were all the puzzle's letters, it's solved: in this file four games
+     have such a puzzle.
 - **Winning** adds the prize to their total. Win or lose, they're a champion
   ([champions.md](champions.md)).
 
@@ -175,44 +180,59 @@ What's drawn stands for a while before the game goes on, in ticks:
 - Letters are taken in either case.
 - **Keys typed ahead are thrown away** between one step and the next
   (`0x240e`), and always before a question *(confirmed)*.
-- **End** among those, or pressed when the game looks for them, asks whether
-  to leave: End again leaves, any other key goes on (`0x2f7e`).
+- **End** among those asks whether to leave: End again leaves, any other
+  key goes on (`0x2f7e`). It ends the tune that's playing. So End works while
+  something is shown, once that's over; at a question it's a key like any
+  other.
+- Two waits don't look for End themselves: before an answer is asked for and
+  before a right one is applauded, what's said comes first, then the
+  question.
 - Ctrl+C does nothing (`0x4cba`).
 
 ## In Reluva
 
-A round is done, and nothing around it: the title, the players' names, three
-rounds in a row, the bonus round and leaving. The game can't be played yet, but
-the data viewer's Round page plays any puzzle as any of the three rounds.
+All of it, in `src/engines/wof/game/`:
 
-- `src/engines/wof/game/rules.cpp` has the rules of a round, with no screen
-  and no clock: whose turn it is, what can be chosen, what a letter does,
-  scores. `answer.cpp` is what's typed to solve it.
-- `round_play.cpp` plays one: it's given keys and the time, asks, waits and
-  draws with `screen.cpp`. It's looked at as often as the program likes: it
-  goes on from when each wait was over, not from when that was noticed.
+- `game.cpp` goes from the title to leaving, game after game. Its parts are
+  `new_players.cpp`, `round_play.cpp` and `bonus_play.cpp`; `solving.cpp` is
+  the answer, for the last two.
+- `flow.cpp` is what they're all played by: they show something for some
+  ticks and say what follows, or ask something and say what's done with a
+  key. It's looked at as often as the program likes: it goes on from when each
+  wait was over, not from when that was noticed. End is there too.
+- `rules.cpp` has the rules, with no screen and no clock: whose turn it is,
+  what can be chosen, what a letter does, scores, the champions' places.
+  `answer.cpp` is what's typed to solve a puzzle.
+- `screen.cpp` and `panels.cpp` draw ([screen.md](screen.md#in-reluva)).
 - `chance.h` has the random numbers. They're seeded at the same moments, but
   from how long people have taken to choose, in milliseconds
   ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md#by-choice)).
+- **The puzzles used** are remembered while the program runs, and not
+  saved yet.
 
 ## Sources and checks
 
 - **Where the facts come from:** the program's code, at the addresses given.
-- **How it was checked:** a whole game by three people was played in the
-  original, run by `tools/wof-re/pc.py`: a letter, three rounds solved, and
-  a bonus round won. Two shorter ones had the computer's players in them.
-- **Rounds were compared with Reluva's** by `reluva-tool wof rounds`, given the
-  same keys and the same seeds ([TESTING.md](../TESTING.md#comparing-it-with-the-original)).
-  In 15, played by one to three people, every screen, sound and time was
-  the same: 17,534 screens and 11,420 sounds. So were 39 recorded while it was
-  built, and 8 made to have a player hold two free spins. Between them,
-  everything a round has on this page came up.
-- In three of those, keys were typed at set times, during the waits too: of
-  1,881, the original took 73 and Reluva does the same with them.
+- **How it was checked:** games were played in the original, run by
+  `tools/wof-re/screens.py`, and again in Reluva by `reluva-tool wof games`,
+  with the same keys, typed at the same times, and the same seeds
+  ([TESTING.md](../TESTING.md#comparing-it-with-the-original)). In 22 runs,
+  every screen, sound and time was the same: 31,713 screens and 16,534 sounds.
+  So were the puzzles marked as used and the champions saved. 15 of the runs
+  go from the title to leaving, the others are turns taken at random.
+- **Between them** they have a bonus round won, lost and run out of time; a
+  tie; the computer winning; names typed in every way; returning champions; a
+  list with and without a place for the winner; all the puzzles used; free
+  spins kept into the next game, after a bonus round that was lost; and End
+  pressed during the title, a spin, a letter called, an answer right and
+  wrong, time running out, a round's start and end, and the bonus round.
+- 62 rounds were compared by themselves before that. In three of them, keys
+  were typed at set times, during the waits too: of 1,881, the original took 73
+  and Reluva does the same with them.
 - The steps' lengths were worked out from the formula, and the tables read
   from the file.
 
 ## Open questions
 
-- Whether free spins going into the next game was meant. It's what the code
-  does; it hasn't been seen.
+- Whether free spins going into the next game was meant. It's what the
+  original does.

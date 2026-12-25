@@ -7,7 +7,7 @@ program. It's for this one game. Engine id `wof`, in `src/engines/wof/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| Wheel of Fortune | `wof` | ShareData, 1987 | DOS | The first edition, English (`MENU.EXE` of 7 May 1987, 61,172 bytes) | Recognised; not playable yet |
+| Wheel of Fortune | `wof` | ShareData, 1987 | DOS | The first edition, English (`MENU.EXE` of 7 May 1987, 61,172 bytes) | Played from its title to leaving; nothing is saved yet |
 
 A folder with the same six files, but other contents, is taken as *unknown
 release*. ShareData's later editions haven't been looked at.
@@ -17,11 +17,14 @@ release*. ShareData's later editions haven't been looked at.
 - The game is recognised, and Verify Game Files checks it.
 - All its files are read, and the [data viewer](#the-data-viewer) shows what
   they hold.
-- A round can be played in the data viewer, by people and the computer. It goes
-  as the original's does, to the tick, and looks the same to the pixel but for
-  its letters.
-- Starting the game says that it can't be played yet: what's around the rounds
-  is missing.
+- The game can be played: the title, one to three people and the computer in
+  the empty seats, three rounds, the bonus round, the champions list, and
+  another game. It goes as the original's does, to the tick, and looks the
+  same to the pixel but for its letters.
+- What's played isn't saved: the puzzles used and the champions are forgotten
+  when it's left.
+- No person has played it through yet, or heard its sounds beside the
+  original's.
 - How the original works is written up, most of it from its code, in
   [formats/](#this-folder) and [systems/](#this-folder). What's next is in
   the [plan](PLAN.md).
@@ -37,6 +40,16 @@ import: copy them off their floppy disk into any folder.
 - **A copy that's been played** is as good as a new one: the game marks its
   puzzles as used in `ANSWERS.DAT`, so that file isn't expected to be as it
   was sold.
+
+### Playing
+
+Everything is on the keyboard, and what can be pressed is on the screen:
+
+- F1, F3 and F5 choose; in a turn they're Spin, Buy a Vowel and Solve.
+- Letters are typed. Backspace, Left or Delete takes one back, and Enter
+  ends what's typed.
+- Up, Down and Enter pick a champion or a prize.
+- **End,** while something is being shown, asks whether to leave.
 
 ## The data viewer
 
@@ -77,10 +90,11 @@ game's. Tab goes to the next page, Esc leaves.
 
 | Path | What |
 |---|---|
-| `wof.cpp` | The `MetaEngine`: recognising the game, checking its files |
+| `wof.cpp` | The `MetaEngine`: recognising the game, checking its files, and running it |
+| `output.cpp` | The game's screen and speaker, for the game and the data viewer |
 | `game_data.cpp` | Everything read from the game's folder |
 | `formats/` | The readers: the program, the pictures, the puzzles, the champions |
-| `game/` | A round: its rules, the computer's players, how it's played by the clock, and its screen |
+| `game/` | The game: its rules, the computer's players, how it's played by the clock, and its screen ([playing.md](systems/playing.md#in-reluva)) |
 | `pages/` | The data viewer's pages |
 | `metadata/` | The game's details, for the launcher |
 | `tools/` | `reluva-tool wof` commands (`reluva-tool help wof` lists them) |

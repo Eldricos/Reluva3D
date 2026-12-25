@@ -1,6 +1,6 @@
 # Wheel of Fortune: sound and time
 
-> **Status:** partial · **Checked against:** what the running original told its speaker, and the code · **Confidence:** from the code unless marked
+> **Status:** done · **Checked against:** what the running original told its speaker, and when, and the code · **Confidence:** from the code unless marked
 
 ## Overview
 
@@ -17,8 +17,9 @@ it adds one to a count, which every wait in the game is measured by, and
 goes on with the tune.
 
 It's stopped while files are read as a round starts, and while the players
-are asked for: nothing plays then. As it stops, the program works out the
-time that passed and sets DOS's clock right.
+are asked for: nothing plays then, and a tune that was playing doesn't come
+back. The title's ends this way. As it stops, the program works out the time
+that passed and sets DOS's clock right.
 
 ### A tune
 
@@ -44,10 +45,12 @@ a tune starts. After that the timer is only given each note's divisor
 
 ## In Reluva
 
-Not in the game yet. The data viewer's Tunes page plays them, with
-[pc-speaker.md](../../../common/audio/pc-speaker.md)'s code, and its Round
-page those of a round, where the game does. `reluva-tool wof tune` saves
-one as a WAVE file.
+All of them are played where the game does, with
+[pc-speaker.md](../../../common/audio/pc-speaker.md)'s code, through the
+mixer: `src/engines/wof/output.cpp`. The data viewer's Tunes page plays each
+by itself, and `reluva-tool wof tune` saves one as a WAVE file.
+
+The timer's stops need nothing in Reluva but the end of the tune.
 
 ## Sources and checks
 
@@ -56,3 +59,5 @@ one as a WAVE file.
 - **How it was checked:** what a whole game in the original told the timer
   and the speaker was logged by `tools/wof-re/pc.py`. It was read, not
   heard.
+- **When each is played** was compared with Reluva's over whole games
+  ([playing.md](playing.md#sources-and-checks)) *(confirmed)*.

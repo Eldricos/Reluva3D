@@ -38,7 +38,7 @@ extended. The facts themselves are on their pages, each with its source.
 - **Its screen was recorded** as each drawing function ran, with what the
   function was given, and Reluva made to draw the same
   ([screen.md](systems/screen.md#sources-and-checks)).
-- **Then whole rounds were,** with their keys, sounds and random seeds, and
+- **Then whole games were,** with their keys, sounds and random seeds, and
   Reluva made to play them again
   ([playing.md](systems/playing.md#sources-and-checks)).
 - **What it can't show:** text is in another font, as a PC's letters are in
@@ -62,7 +62,7 @@ extended. The facts themselves are on their pages, each with its source.
 | `tune` | Saves a tune as a WAVE file, as the PC's speaker plays it |
 | `font` | Saves Reluva's letters as a PC's ROM has its own, for the scripts |
 | `screens` | Has Reluva draw what a script recorded, and compares each screen and its time |
-| `rounds` | Has Reluva play the rounds a script recorded, with the same keys, and compares every screen, sound and time |
+| `games` | Has Reluva play what a script recorded, from the title on, with the same keys, and compares every screen, sound and time, and what was saved |
 
 But for `font`'s, what they save and print is the game's: keep it out of the
 repository.

@@ -43,9 +43,10 @@ Each ends with something that runs, with its tests and docs.
    are tested without the game's files. Whole rounds were compared with the
    original's, by the same keys: every screen, sound and time. The data
    viewer has a round to play.
-6. **A whole game** (next). The title, players and names, three rounds, the bonus
-   round, the champions list, leaving, and all the sound.
-7. **The launcher**, by [its checklist](../../launcher-integration.md#checklist):
+6. **A whole game** (done). The title, players and names, three rounds, the
+   bonus round, the champions list, leaving, and all the sound. Whole games
+   were compared with the original's, by the same keys.
+7. **The launcher** (next), by [its checklist](../../launcher-integration.md#checklist):
    - Used puzzles and champions are saved in Reluva's folder for the game,
      starting from the copy's own, which is never written to.
    - Spin, Buy Vowel, Solve and the rest can be remapped; letters are
