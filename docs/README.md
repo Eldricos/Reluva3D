@@ -57,7 +57,8 @@ Laid out as `src/common/` is, a page per component:
   [IMA 4:1](common/audio/ima4.md); [ADPCM](common/audio/adpcm.md) sounds;
   [the mixer](common/audio/mixer.md)'s filters, reverb and muffling;
   [environments](common/audio/environments.md), EAX's reverberating places;
-  and [the PC speaker](common/audio/pc-speaker.md), as DOS games drove it.
+  and what DOS games drove themselves, [the PC speaker](common/audio/pc-speaker.md)
+  and [AdLib's registers](common/audio/adlib.md).
 - **[video/](common/video/):** [Bink](common/video/bink.md),
   [Smacker](common/video/smacker.md),
   [SMUSH](common/video/smush.md),
