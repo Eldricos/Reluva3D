@@ -9,14 +9,14 @@ way. Engine id `carmen`, in `src/engines/carmen/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| Where in Time is Carmen Sandiego | `carmentime` | Brøderbund, 1989 | DOS | "IBM Version 1.1", English, copyright 1989 and 1990 | Recognised and checked; not playable yet |
+| Where in Time is Carmen Sandiego | `carmentime` | Brøderbund, 1989 | DOS | "IBM Version 1.1", English, copyright 1989 and 1990 | Recognised and checked, its files shown in the data viewer; not playable yet |
 
 ## Where it stands
 
-Reluva recognises the game, checks its files, and reads the font from its
-program. Started, it only says it can't be played yet. The rest of the
-game's files are worked out ([formats/](#this-folder)), but not yet read by
-Reluva. What comes next is in [PLAN.md](PLAN.md).
+Reluva recognises the game, checks its files, and reads everything in them:
+all 927 resources, and the font and the palette in its program. The
+[data viewer](#the-data-viewer) shows them. Started, the game only says it
+can't be played yet. What comes next is in [PLAN.md](PLAN.md).
 
 ## Using it
 
@@ -33,6 +33,24 @@ or damaged. The three files it writes aren't looked at.
 Another version isn't recognised, as where its program keeps the texts and
 the font isn't known. To add one, unpack its program with `reluva-tool
 mz-info`, find those places, and list them with its files in `releases()`.
+
+## The data viewer
+
+`reluva-viewer <game folder>` shows what's in the game's files, a page at a
+time. Tab goes to the next page, and Esc leaves.
+
+| Page | What it shows | Keys |
+|---|---|---|
+| Places | Each place with its picture, its object and all its texts | Left and Right: the place; Up, Down, Page Up and Page Down: its texts |
+| Pictures | Every picture in its colours, with the file, id and set it's from | Left and Right: the picture; Page Up and Page Down: the set, or ten on where there's none; Up and Down: the file; Z: the size; B: colour 0 left out |
+| Texts | The program's version, then every list of texts, written out | Left and Right: the list; Up, Down, Page Up and Page Down: its lines |
+| Sounds | Every sound and tune | Up, Down, Page Up and Page Down: the sound; Space: play or stop |
+
+On every page Home and End go to the first and last. The tunes for sound
+cards are listed but not played yet
+([formats/sounds.md](formats/sounds.md#in-reluva)).
+
+`reluva-tool carmen page` writes a page as a PNG, after the keys given.
 
 ## This folder
 
@@ -58,7 +76,9 @@ mz-info`, find those places, and list them with its files in `releases()`.
 |---|---|
 | `carmen.cpp` | The `MetaEngine`, as the launcher sees the game, and the `Engine` |
 | `detection.cpp` | The releases: their files, and where their programs keep what Reluva reads; finding and verifying them |
-| `formats/` | Readers: the program, and the font in it |
+| `game_data.cpp` | The game's files opened together: what each resource is, and the colours of each picture |
+| `formats/` | Readers: the program and the font in it, the resource files, pictures and palettes, texts, places, sounds |
+| `pages/` | The data viewer's pages |
 | `metadata/` | The game's details for the launcher |
 | `tools/` | `reluva-tool carmen` commands (`reluva-tool help carmen` lists them) |
 

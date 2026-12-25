@@ -24,7 +24,7 @@ public:
         if (Error err = data.open(releases(), _target.path))
             return err;
         return Error::fail(std::string(kNotPlayable) +
-                           " So far it only recognises the game and checks its files.");
+                           " So far it checks the game's files, and its data viewer shows what's in them.");
     }
 
 private:

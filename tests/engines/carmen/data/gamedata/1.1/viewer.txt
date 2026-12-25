@@ -1,0 +1,6 @@
+place.png: 32e783d8f8ec5961
+set_picture.png: 2f17d4121fa2ce73
+shape.png: 8af8a6225532cb5d
+suspect.png: 8026bec37fb619aa
+texts.png: 1a7d90ef96d38a44
+sounds.png: 55802cd8a3dd4062

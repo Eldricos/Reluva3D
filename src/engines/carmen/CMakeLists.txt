@@ -17,10 +17,22 @@ reluva_add_engine(carmen
         formats/text.cpp
         game_data.cpp)
 
+# Its data viewer (reluva-viewer).
+reluva_add_engine_viewers(carmen
+    ACCESSOR carmenMetaViewer
+    SOURCES
+        pages/pages.cpp
+        pages/picture_page.cpp
+        pages/place_page.cpp
+        pages/sound_page.cpp
+        pages/text_page.cpp
+        pages/viewer.cpp)
+
 # Its reluva-tool commands (reluva-tool help carmen lists them).
 reluva_add_engine_tools(carmen
     SOURCES
         tools/files.cpp
+        tools/pages.cpp
         tools/program.cpp
         tools/resources.cpp)
 
@@ -31,13 +43,14 @@ set(tests ${PROJECT_SOURCE_DIR}/tests/engines/carmen)
 reluva_add_engine_tests(carmen
     SOURCES
         ${tests}/unit/detection.cpp
+        ${tests}/unit/pages.cpp
         ${tests}/unit/pictures.cpp
         ${tests}/unit/program.cpp
         ${tests}/unit/resources.cpp
         ${tests}/unit/sounds.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.pictures unit.program unit.resources
+        unit.detection unit.pages unit.pictures unit.program unit.resources
         unit.sounds engine)
 
 # Its engine test with the game's own files (docs/engines/carmen/TESTING.md).
@@ -45,4 +58,4 @@ reluva_add_gamedata_test(carmen
     GAME carmentime
     ENV RELUVA_CARMEN
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release program resources)
+    STEPS release program resources viewer)

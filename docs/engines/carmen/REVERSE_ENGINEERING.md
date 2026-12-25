@@ -36,8 +36,9 @@ folder.
 ## Methods
 
 - **The data files** were compared with each other, then with the parts of
-  the program that load them. A prototype in Python read every resource,
-  as each format's page says.
+  the program that load them. A prototype in Python read every resource
+  first; Reluva's readers were written from the format pages, and what they
+  give was compared with the prototype's.
 - **The program** was unpacked ([formats/program.md](formats/program.md)),
   then disassembled a segment at a time with Capstone. Running through a
   segment in order loses its place where there's data between the
@@ -57,7 +58,7 @@ code)*.
 |---|---|---|
 | 0000 | 5,728 | Starting, the display and sound (13a6), the main loop |
 | 0166 | 6,480 | The end of a case and promotions (07f7), clues (150b, 17b6), the encyclopedia question (185a) |
-| 02fb | 512 | Small helpers |
+| 02fb | 512 | The case's thief: the pronouns and the name (0046), the portrait (00a0) |
 | 031b | 736 | The places, and the joins between them (0004, 0096) |
 | 0349 | 4,016 | The roster and the Hall of Fame (read 05e7, written 04fa), saved cases (read 068b, written 07cb) |
 | 0444, 0560 | 14,512 | Acme's building, the Chronoskimmer and its screens |
@@ -93,6 +94,10 @@ checking for enough memory, and the sound's are in
 | `reluva-tool carmen files` | Lists every file in a game's folder, with its size |
 | `reluva-tool carmen texts` | Lists every text in the program, with its offset in the data segment |
 | `reluva-tool carmen font` | Writes words in the game's font |
+| `reluva-tool carmen list` | Lists every resource of the game's files: its file, id, size and what it is |
+| `reluva-tool carmen check` | Reads every resource, and says what can't be read |
+| `reluva-tool carmen extract` | Writes the pictures, texts, sounds and tunes out as PNG, text, WAV and MIDI files |
+| `reluva-tool carmen page` | Writes a page of the [data viewer](README.md#the-data-viewer) as a PNG |
 | `reluva-tool mz-info` | Unpacks the program, and writes out its memory if asked |
 | `reluva-tool mz-disasm` | Shows the program's instructions, from any segment:offset in these pages |
 
@@ -100,6 +105,5 @@ checking for enough memory, and the sound's are in
 
 - **The unpacked program and its disassembly.** The two last commands above
   make them again from your own copy.
-- **The Python prototypes.** The format pages say all that they did; the
-  engine's own readers and commands take their place in phase 3 of the
-  [plan](PLAN.md).
+- **The Python prototypes.** The format pages say all that they did, and
+  the commands above do the same.

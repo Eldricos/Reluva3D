@@ -77,13 +77,13 @@ Each phase ends with something that runs, is tested and is committed.
    text and table gets its place with the part of the game that uses it.
    The [launcher checklist](#the-launcher-checklist-for-this-game)'s first
    items.
-3. **Readers, tools and the data viewer** (next). The container, pictures,
+3. **Readers, tools and the data viewer** (done). The container, pictures,
    palettes, texts, places, speaker sounds, digitised sounds and
    instruments, with `reluva-tool` commands to list, extract and check
    them, and viewer pages for places, pictures, texts and sounds.
    *Gate:* the check command passes all 927 resources, and every picture
    and place can be seen in the viewer.
-4. **The screen and its controls.** Pictures in palette banks, the font,
+4. **The screen and its controls** (next). Pictures in palette banks, the font,
    speech bubbles, text that types itself, buttons, dialogs, the pointer
    by mouse, controller and arrow keys, and the palette's moving colours.
    *Gate:* the title, the credits and the lift, each still screen equal
