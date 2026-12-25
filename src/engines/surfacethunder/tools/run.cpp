@@ -67,7 +67,7 @@ int cmdRun(int argc, char **argv) {
             stderr,
             "usage: reluva-tool surfacethunder run <game folder> [-log] [-log-from frame] [-files] [-limit instructions] "
             "[-calls count] [-memory MB] [-save folder] [-shots folder] [-every frames] [-shots-from frame] "
-            "[-click|-press|-release|-move frame@x,y]... [-key frame@key,frames]... [-pad frame@x,y,buttons,frames]... [-dump frame@address,size,file]... [-watch frame@address,size[,frames]]... [-sail|-sail-back frame@x,z/x,z...] [-fixed-clock instructions-per-ms] "
+            "[-click|-press|-release|-move frame@x,y]... [-key frame@key,frames]... [-pad frame@x,y,buttons,frames]... [-dump frame@address,size,file]... [-watch frame@address,size[,frames]]... [-sail|-sail-back frame@x,z/x,z...] [-aim from,to]... [-fixed-clock instructions-per-ms] "
             "[-until frame] [-limit-from frame@instructions] [-one-draw-thread] [-args \"...\"]\n");
         return 2;
     }
@@ -164,6 +164,16 @@ int cmdRun(int argc, char **argv) {
     size_t legAt = 0;
     size_t sailNext = 0;
     int sailTurn = 0; // -1 Left held, 1 Right, 0 neither
+    // -aim: between two frames, fires whichever of the ship's sides would
+    // reach a live target (Arcade): A to port and D to starboard, where the
+    // shells fall 8 off, W ahead and S astern, 6 off (ShipData.ini's
+    // SideFireRadius and FrontBackFireRadius).
+    struct AimSpan {
+        uint64_t from;
+        uint64_t to;
+    };
+    std::vector<AimSpan> aims;
+    uint64_t aimPressed[4] = {}; // the frame each of A, D, W and S went down, 0 while up
     auto keyNamed = [](const std::string &n) -> uint32_t {
         static const std::map<std::string, uint32_t> kNames = {
             {"up", key::kUp},       {"down", key::kDown},     {"left", key::kLeft},     {"right", key::kRight},
@@ -249,6 +259,11 @@ int cmdRun(int argc, char **argv) {
                     ++p;
                 }
             }
+        } else if (arg == "-aim" && a + 1 < argc) {
+            unsigned long long from = 0;
+            unsigned long long to = 0;
+            if (std::sscanf(argv[++a], "%llu,%llu", &from, &to) == 2)
+                aims.push_back({from, to});
         } else if (arg == "-watch" && a + 1 < argc) {
             unsigned long long frame = 0;
             unsigned address = 0;
@@ -334,12 +349,16 @@ int cmdRun(int argc, char **argv) {
     // +0x20, heading in degrees at +0x34, 0 along +x and growing to the left.
     // Which entry it is the game keeps at 0xbb41e8: the first in the first
     // two missions, not in the third.
-    auto sail = [&] {
+    auto playerObject = [&] {
         constexpr uint32_t kTable = 0xc104e8;
         constexpr uint32_t kEntry = 0x2f0;
         uint32_t player = cpu.read32(0xbb41e8);
         if (player < kTable || (player - kTable) % kEntry != 0 || player - kTable >= 256 * kEntry)
             player = kTable;
+        return player;
+    };
+    auto sail = [&] {
+        const uint32_t player = playerObject();
         const float x = std::bit_cast<float>(cpu.read32(player + 0x1c));
         const float z = std::bit_cast<float>(cpu.read32(player + 0x20));
         const float heading = std::bit_cast<float>(cpu.read32(player + 0x34));
@@ -371,6 +390,53 @@ int cmdRun(int argc, char **argv) {
         if (sailNext == course.size()) {
             ++legAt;
             sailNext = 0;
+        }
+    };
+    // Targets are the second table's entries (0xc3f4e8, 0x100 each: flags at
+    // +0, x and z at +0x1c, health at +0x4c): those flagged 0x1000, turrets,
+    // towers and radars, less those also flagged 0x4000, crates, mines and
+    // flags. A shell hits the first thing along its flight, so a target is
+    // in reach within 2 of the line out to where the shells fall.
+    static constexpr const char *kAimKeys[4] = {"a", "d", "w", "s"};
+    auto aimLetGo = [&] {
+        for (int k = 0; k < 4; ++k) {
+            uint32_t vk = 0;
+            uint32_t scan = 0;
+            if (aimPressed[k] && frames >= aimPressed[k] + 2 && x86::windowsKey(keyNamed(kAimKeys[k]), vk, scan)) {
+                process.key(vk, scan, false);
+                aimPressed[k] = 0;
+            }
+        }
+    };
+    auto aim = [&] {
+        static constexpr float kTurn[4] = {90, -90, 0, 180};
+        static constexpr float kReach[4] = {8.5f, 8.5f, 6.5f, 6.5f};
+        const uint32_t player = playerObject();
+        const float x = std::bit_cast<float>(cpu.read32(player + 0x1c));
+        const float z = std::bit_cast<float>(cpu.read32(player + 0x20));
+        const float heading = std::bit_cast<float>(cpu.read32(player + 0x34));
+        for (int k = 0; k < 4; ++k) {
+            if (aimPressed[k] || frames % 3 != 0)
+                continue;
+            const float angle = (heading + kTurn[k]) / 57.29578f;
+            const float ax = std::cos(angle);
+            const float az = std::sin(angle);
+            bool reach = false;
+            for (uint32_t e = 0xc3f4e8; e < 0xc3f4e8 + 210 * 0x100 && !reach; e += 0x100) {
+                const uint32_t flags = cpu.read32(e);
+                if (!(flags & 0x1000) || (flags & 0x4000) || std::bit_cast<float>(cpu.read32(e + 0x4c)) <= 0)
+                    continue;
+                const float dx = std::bit_cast<float>(cpu.read32(e + 0x1c)) - x;
+                const float dz = std::bit_cast<float>(cpu.read32(e + 0x20)) - z;
+                const float along = dx * ax + dz * az;
+                reach = along > 1 && along < kReach[k] && std::fabs(dz * ax - dx * az) < 2;
+            }
+            uint32_t vk = 0;
+            uint32_t scan = 0;
+            if (reach && x86::windowsKey(keyNamed(kAimKeys[k]), vk, scan)) {
+                process.key(vk, scan, true);
+                aimPressed[k] = frames;
+            }
         }
     };
     process.onSlice = [&](x86::Cpu &) {
@@ -446,6 +512,12 @@ int cmdRun(int argc, char **argv) {
         }
         if (legAt < legs.size() && frames >= legs[legAt].frame)
             sail();
+        aimLetGo();
+        for (const AimSpan &span : aims)
+            if (frames >= span.from && frames <= span.to) {
+                aim();
+                break;
+            }
         for (KeyPress &k : keys)
             if (frames == k.frame) {
                 process.key(k.vk, k.scan, true);

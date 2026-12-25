@@ -1576,6 +1576,14 @@ each of its threads was doing.
   the places, Left and Right swapped as the game turns the bow under
   way astern. The camera, behind the bow, then looks away from where
   the ship goes.
+- `-aim <from>,<to>`: between those frames, the guns fired only where
+  they would reach something: A (to port), D (to starboard), W (ahead)
+  or S (astern) pressed for 2 frames, at most every 3, while a live
+  entry of the second table flagged 0x1000 and not 0x4000 (a turret,
+  tower or radar, not a crate, mine or flag) lies within 2 of that
+  side's line, out to 8.5 abeam or 6.5 ahead or astern, as the shells
+  fall at 8 and 6 and hit the first thing in their way. The keys
+  follow the ship's heading, read as `-sail` reads it.
 - `-limit-from <frame>@<instructions>`: the run stopped so many
   instructions after a frame, saying where the program was: for one
   that has stopped showing frames.
