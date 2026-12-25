@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace reluva::test {
@@ -114,6 +115,65 @@ inline std::vector<uint8_t> makeIsoImage(const std::vector<IsoEntry> &files, con
         out.insert(out.end(), sector.begin(), sector.end());
     }
     return out;
+}
+
+/**
+ * makeIsoImage's track, of 2048-byte sectors, with Joliet's names beside
+ * the primary volume's, as a disc mastered for Windows has them. `files`
+ * are at the root, named as the primary volume has them ("STARTR~1.MSI");
+ * `longNames` names each in turn as Windows shows it ("Star Trek
+ * Legacy.msi"), in ASCII.
+ */
+inline std::vector<uint8_t> makeJolietIsoImage(const std::vector<IsoEntry> &files,
+                                               const std::vector<std::string> &longNames, const std::string &volume) {
+    constexpr size_t kSector = 2048;
+    std::vector<uint8_t> image = makeIsoImage(files, volume);
+    const auto le32 = [&](size_t at) {
+        return uint32_t(image[at]) | uint32_t(image[at + 1]) << 8 | uint32_t(image[at + 2]) << 16 |
+               uint32_t(image[at + 3]) << 24;
+    };
+    // The primary root's files, in the order written: where each is, and its size.
+    std::vector<std::pair<uint32_t, uint32_t>> extents;
+    const size_t root = size_t(le32(16 * kSector + 156 + 2)) * kSector;
+    for (size_t at = root; at < root + kSector && image[at] != 0; at += image[at])
+        if (!(image[at + 25] & 2))
+            extents.emplace_back(le32(at + 2), le32(at + 10));
+
+    const uint32_t longRoot = uint32_t(image.size() / kSector);
+    image.resize(image.size() + kSector);
+    const auto record = [&](uint8_t *p, uint32_t sector, uint32_t size, bool folder, const std::string &name) {
+        const size_t length = (33 + name.size() + 1) & ~size_t(1);
+        p[0] = uint8_t(length);
+        for (int i = 0; i < 4; ++i) {
+            p[2 + i] = p[9 - i] = uint8_t(sector >> (8 * i));
+            p[10 + i] = p[17 - i] = uint8_t(size >> (8 * i));
+        }
+        p[25] = folder ? 2 : 0;
+        p[28] = 1;
+        p[31] = 1;
+        p[32] = uint8_t(name.size());
+        std::copy(name.begin(), name.end(), p + 33);
+        return length;
+    };
+    uint8_t *p = &image[size_t(longRoot) * kSector];
+    size_t at = record(p, longRoot, kSector, true, std::string(1, '\0'));
+    at += record(p + at, longRoot, kSector, true, std::string(1, '\1'));
+    for (size_t i = 0; i < extents.size() && i < longNames.size(); ++i) {
+        std::string ucs2;
+        for (const char c : longNames[i] + ";1") {
+            ucs2 += '\0';
+            ucs2 += c;
+        }
+        at += record(p + at, extents[i].first, extents[i].second, false, ucs2);
+    }
+    // Joliet's descriptor, in the terminator's place: a reader stops at
+    // the first sector that isn't one, the root folder's.
+    uint8_t *joliet = &image[17 * kSector];
+    std::copy_n(&image[16 * kSector], kSector, joliet);
+    joliet[0] = 2;
+    std::copy_n("%/E", 3, joliet + 88);
+    record(joliet + 156, longRoot, kSector, true, std::string(1, '\0'));
+    return image;
 }
 
 } // namespace reluva::test
