@@ -182,10 +182,55 @@ void testFamilies(const std::filesystem::path &tmp) {
     CHECK(faceOff.picture().pixels != waiting.pixels);
 }
 
+void testFastMoney(const std::filesystem::path &tmp) {
+    const GameData data = madeUp(tmp);
+    // Ten places are covered: the last of each column isn't used.
+    Screen all(data, false);
+    all.board(12);
+    Screen screen(data, false);
+    screen.fastMoneyBoard();
+    CHECK(changed(all.picture(), screen.picture()).top >= 56 && changed(all.picture(), screen.picture()).bottom <= 63);
+
+    // A single digit is further right than two, unless it's to be where two
+    // would. The made-up letters are larger than the game's.
+    const Surface board = screen.picture();
+    Surface opened[3];
+    const std::pair<int, bool> kPoints[] = {{7, false}, {7, true}, {71, false}};
+    for (size_t i = 0; i < std::size(opened); ++i) {
+        Screen open(data, false);
+        open.fastMoneyBoard();
+        open.openFastMoneyPlace(8, "", kPoints[i].first, kPoints[i].second);
+        opened[i] = open.picture();
+        CHECK(within(changed(board, opened[i]), {160, 32, 295, 40}));
+    }
+    CHECK(changed(opened[1], opened[2]).left > changed(opened[0], opened[1]).left);
+
+    // The second member stands as the first does, on the other side; some higher up.
+    const Surface empty = Screen(data, false).picture();
+    for (const int member : {0, 1}) {
+        Box at[2];
+        for (const int player : {0, 1}) {
+            Screen stands(data, false);
+            stands.fastMoneyMember(1, member, player);
+            at[player] = changed(empty, stands.picture());
+        }
+        CHECK(at[1].left - at[0].left == 168 && at[1].top == at[0].top);
+        CHECK(at[0].top == data.program().people()[size_t(5 + member)].picture.y - (member == 1 ? 8 : 0));
+    }
+
+    screen.fill(0, 70, kScreenW - 1, kScreenH - 1, Ink::kRed);
+    screen.banner(true);
+    CHECK(screen.picture().row(71)[0] == 2 && screen.picture().row(72)[0] == 0 && screen.picture().row(160)[0] == 2);
+    const Surface big = screen.picture();
+    screen.banner(false);
+    CHECK(within(changed(big, screen.picture()), {36, 100, 283, 129}));
+}
+
 } // namespace
 
 static const test::Suite kSuite("familyfeud.unit.screen", {{"fills", testFills},
                                                            {"letters", testLetters},
                                                            {"the board", testBoard},
                                                            {"strikes", testStrikes},
-                                                           {"families", testFamilies}});
+                                                           {"families", testFamilies},
+                                                           {"Fast Money", testFastMoney}});

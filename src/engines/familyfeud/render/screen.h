@@ -53,6 +53,8 @@ public:
 
     /** The board with that many of its places covered, and the others unused; what's written over it stays. */
     void board(size_t answers);
+    /** The same for Fast Money: five covered in either column. */
+    void fastMoneyBoard();
     /** Keeps the board as it is now, with what's written on and over it, and puts it back. */
     ///@{
     void keepBoard() { copyBoard(_picture, _board); }
@@ -60,6 +62,11 @@ public:
     ///@}
     /** Opens a place on the board, and writes its answer there. */
     void openAnswer(size_t place, const Answer &answer);
+    /**
+     * Opens a place there, and writes a member's answer and its points in it.
+     * @param wide Whether a single digit goes where the first of two would.
+     */
+    void openFastMoneyPlace(size_t place, const std::string &answer, int points, bool wide);
     /** What's in the pot, and each family's points, on the board's three windows. */
     ///@{
     void pot(int32_t points);
@@ -90,6 +97,11 @@ public:
     void clearDeskName(const std::string &name);
     ///@}
 
+    /** One of the family at Fast Money's desk: on the left the one who plays first, on the right the second. */
+    void fastMoneyMember(int family, int member, int player);
+    /** The banner over the winnings, for the big prize or without it, in place of the people. */
+    void banner(bool bigPrize);
+
     /** The two who face off, of the member that does in this round; and one of them ringing. */
     ///@{
     void faceOff(int round);
@@ -98,6 +110,7 @@ public:
 
 private:
     void blit(const Surface &from, int x, int y);
+    int openPlace(size_t place);
     void smallNumber(int32_t number, int x, int y, int step);
     static void copyBoard(const Surface &from, Surface &to);
 

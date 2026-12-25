@@ -20,6 +20,9 @@ constexpr int kBoardRows = 70;
 constexpr int kPlacesPerColumn = 6;
 constexpr size_t kPlaces = size_t(kPlacesPerColumn) * 2;
 constexpr int kPlaceStep = 8;
+constexpr int kAnswersLeft[] = {37, 165}; // by column
+constexpr int kPointsLeft[] = {152, 280}; // of a single digit
+constexpr int kDigitStep = 6;
 
 struct Place {
     int column;
@@ -75,8 +78,9 @@ void Screen::writeSmall(const std::string &text, Ink ink, int x, int y) {
 }
 
 void Screen::blit(const Surface &from, int x, int y) {
-    for (int row = 0; row < from.h; ++row)
-        std::copy_n(from.row(row), from.w, _picture.row(y + row) + x);
+    const int width = std::min(from.w, _picture.w - x);
+    for (int row = std::max(0, -y); row < from.h && y + row < _picture.h; ++row)
+        std::copy_n(from.row(row), width, _picture.row(y + row) + x);
 }
 
 void Screen::draw(PictureId id) {
@@ -99,14 +103,38 @@ void Screen::board(size_t answers) {
     }
 }
 
-void Screen::openAnswer(size_t place, const Answer &answer) {
+void Screen::fastMoneyBoard() {
+    board(kPlaces);
+    const Surface unused = _data.picture(_mono ? PictureId::kMonoPlaceUnused : PictureId::kPlaceUnused);
+    const PictureSpec &first = fixedPicture(PictureId::kPlaceUnused).spec;
+    for (const int column : {0, 1})
+        blit(unused, first.x + column * unused.w, first.y + (kPlacesPerColumn - 1) * kPlaceStep);
+}
+
+// Gives the line its text stands on (0x3fc0).
+int Screen::openPlace(size_t place) {
     const Place at = placeAt(place);
     const Surface open = _data.picture(_mono ? PictureId::kMonoPlaceOpen : PictureId::kPlaceOpen);
     const PictureSpec &first = fixedPicture(PictureId::kPlaceOpen).spec;
-    blit(open, first.x + at.column * open.w, first.y + at.row * kPlaceStep);
-    const int y = 24 + at.row * kPlaceStep;
-    writeSmall(shownAnswer(answer.pattern), Ink::kYellow, at.column == 0 ? 37 : 165, y);
-    smallNumber(answer.points, at.column == 0 ? 152 : 280, y, 6);
+    const int y = first.y + at.row * kPlaceStep;
+    blit(open, first.x + at.column * open.w, y);
+    return y + kPlaceStep;
+}
+
+void Screen::openAnswer(size_t place, const Answer &answer) {
+    const int y = openPlace(place);
+    const Place at = placeAt(place);
+    writeSmall(shownAnswer(answer.pattern), Ink::kYellow, kAnswersLeft[at.column], y);
+    smallNumber(answer.points, kPointsLeft[at.column], y, kDigitStep);
+}
+
+// (0x29c1)
+void Screen::openFastMoneyPlace(size_t place, const std::string &answer, int points, bool wide) {
+    const int y = openPlace(place);
+    const Place at = placeAt(place);
+    const std::string digits = std::to_string(points);
+    writeSmall(answer, Ink::kYellow, kAnswersLeft[at.column], y);
+    writeSmall(digits, Ink::kYellow, kPointsLeft[at.column] - (wide || digits.size() > 1 ? kDigitStep : 0), y);
 }
 
 // A window has room for three digits, and shows nothing of a longer number.
@@ -201,6 +229,24 @@ void Screen::deskName(const std::string &name) {
 void Screen::clearDeskName(const std::string &name) {
     const int left = deskNameLeft(name);
     fill(left, kDeskLine - 8, left + int(name.size() + 2) * kLetterStep - 2, kDeskLine, Ink::kYellow);
+}
+
+// (0x3c17)
+void Screen::fastMoneyMember(int family, int member, int player) {
+    constexpr int kApart = 168;
+    constexpr int kRaised = 8; // for the mother and the sister
+    const PictureSpec &desk = fixedPicture(PictureId::kFastMoneyDesk).spec;
+    const int x = desk.x + player * kApart;
+    blit(_data.picture(PictureId::kFastMoneyDesk), x, desk.y);
+    const int person = family * kPeoplePerFamily + member;
+    const int y = _data.program().people()[size_t(person)].picture.y;
+    blit(_data.person(person, 0), x, member == 1 || member == 3 ? y - kRaised : y);
+}
+
+// (0x3ca8)
+void Screen::banner(bool bigPrize) {
+    fill(0, 72, kScreenW - 1, 159, Ink::kBlack);
+    draw(bigPrize ? PictureId::kHooray : PictureId::kOooh);
 }
 
 void Screen::faceOff(int round) {
