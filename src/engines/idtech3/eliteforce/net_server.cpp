@@ -71,6 +71,7 @@ NetServer::NetServer(GameHost &game, CvarStore &cvars, std::unique_ptr<reluva::n
     : _game(game), _cvars(cvars), _socket(std::move(socket)) {
     _cvars.create("sv_timeout", "200", 0);
     _clients.resize(64);
+    _dropsSeen = _game.drops().size();
     _random ^= uint32_t(reinterpret_cast<uintptr_t>(this));
 }
 
@@ -231,7 +232,6 @@ void NetServer::levelStarted() {
             _baselines[n] = std::move(s);
     _configstrings = _game.configstrings();
     _serverCommandsSeen = _game.serverCommands().size();
-    _dropsSeen = _game.drops().size();
     ++_levelCount;
     _restartsSeen = _game.restarts();
     _restartedIds.clear();
@@ -446,12 +446,12 @@ Error NetServer::connect(const reluva::net::Address &from, const std::string &us
     }
     std::string info = userinfo;
     setInfoValue(info, "ip", from.toString());
+    *slot = Client{}; // free if they're refused, whoever had it
     std::string refused;
     if (Error err = _game.connectClient(number, info, refused); err || !refused.empty()) {
         sendText(from, "print\n" + (err ? err.message : refused) + "\n");
         return err;
     }
-    *slot = Client{};
     slot->state = State::kConnected;
     slot->number = number;
     slot->address = from;

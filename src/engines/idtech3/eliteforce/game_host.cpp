@@ -197,12 +197,21 @@ Error GameHost::connectClient(int32_t clientNum, const std::string &userinfo, st
     refused.clear();
     _userinfo[clientNum] = userinfo;
     _clientsInUse.insert(clientNum);
+    _dropped.erase(clientNum); // whoever had the slot before
     int32_t reason = 0;
     if (Error err = call(kClientConnect, {clientNum, 1, 0}, reason)) // first time, not a bot
         return err;
     if (reason)
         refused = _vm.string(reason, 1024);
+    if (!refused.empty())
+        freeSlot(clientNum);
     return Error::success();
+}
+
+void GameHost::freeSlot(int32_t clientNum) {
+    _clientsInUse.erase(clientNum);
+    _userinfo.erase(clientNum);
+    _commands.erase(clientNum);
 }
 
 Error GameHost::reloadGame() {
@@ -414,9 +423,7 @@ std::vector<uint8_t> GameHost::entityState(int32_t number) {
 Error GameHost::disconnectClient(int32_t clientNum) {
     int32_t ignored = 0;
     Error err = call(kClientDisconnect, {clientNum}, ignored);
-    _clientsInUse.erase(clientNum);
-    _userinfo.erase(clientNum);
-    _commands.erase(clientNum);
+    freeSlot(clientNum);
     return err;
 }
 

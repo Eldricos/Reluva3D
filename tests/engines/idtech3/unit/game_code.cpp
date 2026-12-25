@@ -201,7 +201,7 @@ static void testGameHost(const std::filesystem::path &tmp) {
 
     // A player joins: refused without a name, then let in and placed.
     std::string refused;
-    CHECK(!game.connectClient(0, "", refused) && refused == "No name given");
+    CHECK(!game.connectClient(0, "", refused) && refused == "No name given" && game.clientSlotFree(0));
     CHECK(!game.connectClient(0, "\\name\\Reluva\\model\\munro", refused) && refused.empty());
     CHECK(!game.beginClient(0));
     CHECK(!game.call(31, {}, r) && r == 4 && game.linked().count(4));

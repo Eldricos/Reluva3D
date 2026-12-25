@@ -346,6 +346,8 @@ private:
     // `handled`: whether it's one of the engine's own commands.
     Error engineCommand(const std::vector<std::string> &words, bool &handled);
     Error reloadGame();
+    // What's kept of a client who has gone, or was refused.
+    void freeSlot(int32_t clientNum);
     Error reconnectClients(const std::set<int32_t> &clients, bool beginHumans);
     std::vector<int32_t> botSnapshotEntities(int32_t clientNum);
     // What a snapshot for a player holds (in entity order), and from where

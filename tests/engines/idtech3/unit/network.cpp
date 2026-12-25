@@ -312,6 +312,68 @@ static void testServerStopsAtLimit(const std::filesystem::path &tmp) {
     std::filesystem::remove_all(tmp);
 }
 
+// Players the game refuses, as they join or as the level changes, leave
+// their slot to others.
+static void testRefusedPlayers(const std::filesystem::path &tmp) {
+    namespace ef = eliteforce;
+    std::filesystem::remove_all(tmp);
+    test::writeFile(
+        tmp / "BaseEF" / "pak0.pk3",
+        test::buildZip(
+            {{"vm/qagame.qvm", std::vector<uint8_t>(std::begin(kFakeGameQvm), std::end(kFakeGameQvm)), {}}}));
+    SearchSet set;
+    std::vector<std::string> warnings;
+    CHECK(!mountGameDir(set, tmp, "BaseEF", 0, warnings));
+    CvarStore cvars;
+    cvars.create("sv_maxclients", "2", CvarStore::kServerInfo);
+    ef::GameHost game(set, cvars);
+    auto map = collisionMap();
+    map->entities = "{\n\"classname\" \"worldspawn\"\n}\n{\n\"classname\" \"info_player_deathmatch\"\n"
+                    "\"origin\" \"0 0 300\"\n}\n";
+    if (game.load() || game.startLevel("borg2", map, 9)) {
+        CHECK(false);
+        return;
+    }
+    auto network = net::LoopbackNetwork::create();
+    ef::NetServer server(game, cvars, network->open(27960));
+    server.levelStarted();
+    uint64_t now = 1000;
+    auto tick = [&](std::initializer_list<ef::NetClient *> clients) {
+        for (ef::NetClient *client : clients)
+            client->frame(now);
+        CHECK(!server.receive(now) && !game.runFrame() && !server.frame(now));
+        now += 50;
+    };
+    // The fake game refuses players without a name.
+    for (uint16_t i = 0; i < 3; ++i) {
+        ef::NetClient nameless(network->open(0), {0x7f000001u, 27960}, "\\snaps\\20", uint16_t(90 + i));
+        for (int t = 0; t < 5; ++t)
+            tick({&nameless});
+        CHECK(nameless.message() == "No name given" && server.players().empty());
+    }
+    CHECK(game.clientSlotFree(0) && game.clientSlotFree(1));
+    ef::NetClient first(network->open(0), {0x7f000001u, 27960}, "\\name\\First", 71);
+    ef::NetClient second(network->open(0), {0x7f000001u, 27960}, "\\name\\Second", 72);
+    auto primed = [](const ef::NetClient &client) { return client.state() == ef::NetClient::State::kPrimed; };
+    for (int t = 0; t < 40 && !(primed(first) && primed(second)); ++t)
+        tick({&first, &second});
+    CHECK(primed(first) && primed(second) && server.players().size() == 2);
+    // Without one as the level changes, they're told and the other stays.
+    first.setUserinfo("\\snaps\\20");
+    for (int t = 0; t < 25; ++t) // while loading, a client sends once a second
+        tick({&first, &second});
+    std::vector<int32_t> players;
+    CHECK(!game.serverCommand("map borg2") && !game.changeLevel(game.takeRequestedMap(), map, 99, players));
+    CHECK(players.size() == 1);
+    server.levelStarted();
+    for (int t = 0; t < 5; ++t)
+        tick({&first, &second});
+    CHECK(first.state() == ef::NetClient::State::kDisconnected && first.message() == "No name given");
+    CHECK(second.state() != ef::NetClient::State::kDisconnected && server.players().size() == 1);
+    CHECK(game.clientSlotFree(0) != game.clientSlotFree(1));
+    std::filesystem::remove_all(tmp);
+}
+
 // What a snapshot holds: the fake game's level on a map cut in two at
 // x = 0, each half its own cluster and area; the player on the +x side.
 static void testSnapshotCulling(const std::filesystem::path &tmp) {
@@ -869,6 +931,7 @@ static const reluva::test::Suite kSuite(
         {"downloads", [](const std::filesystem::path &tmp) { testDownloads(tmp / "downloads"); }},
         {"pure server", [](const std::filesystem::path &tmp) { testPureServer(tmp / "pure"); }},
         {"server stops at the limit", [](const std::filesystem::path &tmp) { testServerStopsAtLimit(tmp / "limit"); }},
+        {"refused players", [](const std::filesystem::path &tmp) { testRefusedPlayers(tmp / "refused"); }},
         {"snapshot culling", [](const std::filesystem::path &tmp) { testSnapshotCulling(tmp / "culling"); }},
         {"network play", [](const std::filesystem::path &tmp) { testNetworkPlay(tmp / "netplay", false); }},
         {"network play over sockets",

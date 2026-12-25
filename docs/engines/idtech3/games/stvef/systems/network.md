@@ -664,7 +664,9 @@ Commands the engine handles (others go to the server game):
 - After a map change every connected client goes back to connected
   (bots straight to active), and the server sends a new game state when
   their next packet arrives. Until the client acknowledges it, its
-  snapshots carry the server time as if the map hadn't changed.
+  snapshots carry the server time as if the map hadn't changed. Reluva's
+  server drops those the server game refuses as it connects them again
+  (`g_password` changed...), with its reason.
 - Timeouts: the server frees the slot of a client it hasn't heard from
   in `sv_timeout` seconds (200), without a zombie stage. A client that
   disconnects or is kicked is kept as a zombie for `sv_zombietime`
