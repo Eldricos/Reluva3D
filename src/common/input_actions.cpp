@@ -261,6 +261,12 @@ bool reservesNativeKey(const std::vector<std::string> &bindings, uint32_t key) {
            });
 }
 
+uint32_t plainKey(const std::string &token) {
+    uint16_t mods = 0;
+    const uint32_t key = token.starts_with("key:") ? parseKey(token.substr(4), mods) : 0;
+    return mods ? 0 : key;
+}
+
 float unreservedMouseMotion(const std::vector<std::string> &bindings, char axis, float delta) {
     if (delta == 0 || (axis != 'x' && axis != 'y'))
         return delta;

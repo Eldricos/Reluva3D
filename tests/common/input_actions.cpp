@@ -852,6 +852,8 @@ void testNativeKeyReservation() {
     CHECK(input::reservesNativeKey(reserved, key::kLCtrl));
     CHECK(!input::reservesNativeKey(reserved, key::kRCtrl));
     CHECK(!input::reservesNativeKey(reserved, 's'));
+    CHECK(input::plainKey("key:W") == 'w' && input::plainKey("key:LeftArrow") == key::kLeft);
+    CHECK(!input::plainKey("key:Ctrl+W") && !input::plainKey("pad:GamepadStart") && !input::plainKey("key:Nothing"));
     CHECK(!input::reservesNativeKey(reserved, 0));
     CHECK(!input::reservesNativeKey({}, 'w'));
 }

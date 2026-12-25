@@ -62,6 +62,9 @@ bool reservesNativeBinding(const std::vector<std::string> &bindings, const std::
 /** Whether a physical key is reserved by a binding, including a modified chord. */
 bool reservesNativeKey(const std::vector<std::string> &bindings, uint32_t key);
 
+/** The key a `key:` token names; 0 for one with modifiers, or another input's. */
+uint32_t plainKey(const std::string &token);
+
 /** Preserve unclaimed mouse motion directions for native gameplay. */
 float unreservedMouseMotion(const std::vector<std::string> &bindings, char axis, float delta);
 
