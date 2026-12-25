@@ -73,7 +73,7 @@ std::vector<uint8_t> meshData(PackageWriter &w, bool lod, int32_t textureRef, in
         // Some of the block's other contents (names, counts), then the
         // vertex arrays: (count, count, 1) and the packed vertices.
         o.u32(1), o.u16(4), o.u8('n'), o.u8('a'), o.u8('m'), o.u8('e'), o.u32(3), o.f32(0.5f);
-        if (importBlock == 4 || importBlock == 5) {
+        if (importBlock == 4 || importBlock == 5 || importBlock == 7) {
             // A skeleton: "root", no vertices, placed 10 up, and its one
             // child "b", placed 10 up from it, with the first frame's
             // vertices (by Scale 2) 20 below it, their weights and indices.
@@ -96,12 +96,17 @@ std::vector<uint8_t> meshData(PackageWriter &w, bool lod, int32_t textureRef, in
                     o.vec(1, 0, 0), o.vec(0, 1, 0), o.vec(0, 0, 1), o.vec(0, 0, m ? 10.0f : 0.0f);
                     o.u32(m ? 4 : 7);
                 }
-                // A clip, without keys (5: the child's clips not understood).
-                if (importBlock == 5 && !child)
-                    o.u32(1), o.u32(2), o.u32(1);
-                else
-                    o.u32(1), o.u32(1), o.u32(1);
-                o.u32(0), o.u32(0), o.u32(32), o.u32(0), o.u32(0), o.u32(32), o.u32(0), o.u32(0);
+                // A clip, without keys (5: the child's clips not understood;
+                // 7: many, each with a position key at an absurd time).
+                const uint32_t clips = importBlock == 7 ? 400 : 1;
+                o.u32(clips), o.u32(importBlock == 5 && !child ? 2 : clips), o.u32(1);
+                for (uint32_t c = 0; c < clips; ++c) {
+                    const uint32_t keys = importBlock == 7 ? 1 : 0;
+                    o.u32(keys), o.u32(keys), o.u32(32);
+                    if (keys)
+                        o.f32(1e9f), o.vec(0, 0, 0);
+                    o.u32(0), o.u32(0), o.u32(32), o.u32(0), o.u32(0);
+                }
                 o.u32(child ? 1 : 0), o.u32(child ? 1 : 0), o.u32(4); // children
             };
             // After a bone's children: a matrix, 7, 10 floats and two
@@ -280,6 +285,41 @@ void testAnimationSet() {
     for (int32_t f = 0; f < 3 && m.verts.size() == 9; ++f)
         CHECK(std::equal(asked.frame(f), asked.frame(f) + 3, m.frame(f)));
     CHECK(bool(borrowAnimation(set, 1, seq, asked)));
+}
+
+void testSharedClips() {
+    // Damaged: each bone's first clip says it has position keys right up
+    // to the same run of zeros, which reads as all its other clips.
+    PackageWriter w;
+    const int32_t meshClass = w.addImport("Engine", "Class", 0, "Mesh");
+    Bytes s;
+    endProps(s, w);
+    constexpr uint32_t kBones = 8;
+    constexpr uint32_t kClips = 100;
+    constexpr uint32_t kBoneKeys = 12; // a bone's bytes below, as so many 16-byte keys
+    for (uint32_t b = 0; b < kBones; ++b) {
+        s.u16(10);
+        for (int i = 0; i < 10; ++i)
+            s.u8(uint8_t('a' + b));
+        s.u32(1), s.u32(1), s.u32(8), s.u32(0);
+        for (int a = 0; a < 3; ++a)
+            s.u32(0), s.u32(0), s.u32(128);
+        for (int m = 0; m < 2; ++m) {
+            s.vec(1, 0, 0), s.vec(0, 1, 0), s.vec(0, 0, 1), s.vec(0, 0, 0);
+            s.u32(m ? 4 : 7);
+        }
+        s.u32(kClips), s.u32(kClips), s.u32(1);
+        const uint32_t keys = kBoneKeys * (kBones - 1 - b);
+        s.u32(keys), s.u32(keys), s.u32(32);
+    }
+    s.bytes(std::vector<uint8_t>(32 * kClips));
+    w.addExport(meshClass, 0, "Male", s.b);
+    Package p;
+    CHECK(!p.openMemory(w.build(), "Shared"));
+    AnimationSet set;
+    CHECK(bool(readAnimationSet(p, 0, set)));
+    const auto lines = describeBones(p, 0);
+    CHECK(!lines.empty() && lines.back().find("0 bones; at +") == 0);
 }
 
 // A renderer that keeps the vertices it's given, and nothing else.
@@ -473,6 +513,27 @@ void testImportedMeshBlock() {
         for (int32_t f = 0; f < 3 && !err; ++f)
             CHECK(whole.frame(f)[0][2] == heights[f] && asked.frame(f)[0][2] == heights[f]);
     }
+    {
+        // Keys at absurd times, as in a damaged file: read at once, as a
+        // mesh whose clips don't add up to its frames.
+        PackageWriter w;
+        const int32_t meshClass = w.addImport("Engine", "Class", 0, "LodMesh");
+        w.addExport(meshClass, 0, "Triangle", meshData(w, true, 2, 7));
+        Package p;
+        CHECK(!p.openMemory(w.build(), "Meshes"));
+        Mesh m;
+        CHECK(!readMesh(p, 0, m) && m.bones == 2 && m.animFrames == 2 && m.verts.size() == 6);
+        AnimationSet set;
+        CHECK(!readAnimationSet(p, 0, set) && set.frames() > 400'000'000);
+        // Nor can a mesh borrow them without end.
+        MeshAnimSeq seq;
+        seq.name = "Endless";
+        CHECK(!readMesh(p, 0, m, MeshVertices::kAsNeeded));
+        int borrowed = 0;
+        while (borrowed < 10 && !borrowAnimation(set, borrowed, seq, m))
+            ++borrowed;
+        CHECK(borrowed == 3);
+    }
     PackageWriter w;
     const int32_t meshClass = w.addImport("Engine", "Class", 0, "Mesh");
     w.addExport(meshClass, 0, "Triangle", meshData(w, false, 0, 1));
@@ -594,6 +655,7 @@ static const reluva::test::Suite kSuite(
     {
         {"meshes", [](const std::filesystem::path &) { testMeshes(); }},
         {"animation set", [](const std::filesystem::path &) { testAnimationSet(); }},
+        {"shared clips", [](const std::filesystem::path &) { testSharedClips(); }},
         {"mesh frames", [](const std::filesystem::path &) { testMeshFrames(); }},
         {"imported mesh block", [](const std::filesystem::path &) { testImportedMeshBlock(); }},
         {"class defaults and mesh actors", [](const std::filesystem::path &) { testClassDefaultsAndMeshActors(); }},

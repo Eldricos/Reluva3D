@@ -15,6 +15,7 @@
 #include <cmath>
 #include <cstring>
 #include <functional>
+#include <limits>
 #include <map>
 #include <optional>
 
@@ -79,6 +80,8 @@ struct MeshTail {
     std::vector<MeshTri> tris;
 };
 
+constexpr int64_t kMostVertices = 10'000'000; // in all of a mesh's frames; more is a damaged file
+
 Error readTail(Reader &r, int ver, bool lod, MeshTail &out) {
     auto fail = [&](const char *why) { return Error::fail(why); };
     skipArray(r, 25); // per-frame bounding boxes
@@ -86,7 +89,7 @@ Error readTail(Reader &r, int ver, bool lod, MeshTail &out) {
     out.frameVerts = r.i32();
     out.animFrames = r.i32();
     // Before the rest, as most places readMesh looks for a tail in stop here.
-    if (out.frameVerts <= 0 || out.animFrames <= 0 || int64_t(out.frameVerts) * out.animFrames > 10000000)
+    if (out.frameVerts <= 0 || out.animFrames <= 0 || int64_t(out.frameVerts) * out.animFrames > kMostVertices)
         return fail("the frame counts make no sense");
     r.u32(); // AND of the triangles' flags
     r.u32(); // OR
@@ -415,12 +418,29 @@ struct BoneReader {
     // Returns whether all were.
     bool all(std::vector<BoneRecord> &out) {
         out.clear();
+        // A damaged mesh's bones can all take the same bytes for their
+        // clips or vertices; a sound one's each have their own.
+        constexpr size_t kLeastClip = 32; // its keys' headers
+        constexpr size_t kVertex = 20;    // its place, weight and index
+        size_t left = to - from;
+        const auto keep = [&](BoneRecord &&b) {
+            const size_t taken = b.clipList.size() * kLeastClip + size_t(b.vertices) * kVertex;
+            if (taken > left)
+                return false;
+            left -= taken;
+            out.push_back(std::move(b));
+            return true;
+        };
         for (size_t at = first(); at; at = first(at + 1)) {
             BoneRecord b;
             if (!record(at, b))
                 continue;
-            out.push_back(b);
             at = b.indices; // past its name and arrays' headers
+            failedAt = b.start;
+            if (!keep(std::move(b))) {
+                out.clear();
+                return false;
+            }
         }
         std::map<size_t, int> byStart;
         for (size_t i = 0; i < out.size(); ++i)
@@ -451,12 +471,11 @@ struct BoneReader {
                 if (it == byStart.end()) {
                     // A bone the search for names missed (an empty name).
                     BoneRecord nb;
-                    if (!record(p, nb)) {
+                    if (!record(p, nb) || !keep(std::move(nb))) {
                         if (!failedAt)
                             failedAt = p;
                         return 0;
                     }
-                    out.push_back(nb);
                     reached.push_back(false);
                     it = byStart.emplace(p, int(out.size() - 1)).first;
                 }
@@ -506,7 +525,7 @@ struct BoneReader {
             newIndex[order[i]] = int(i);
         std::vector<BoneRecord> sorted;
         for (size_t i : order) {
-            sorted.push_back(out[i]);
+            sorted.push_back(std::move(out[i]));
             if (sorted.back().parent >= 0)
                 sorted.back().parent = newIndex[size_t(sorted.back().parent)];
         }
@@ -907,13 +926,18 @@ bool planFromBones(const BoneReader &r, const MeshSkeleton &skeleton, const Mesh
     bool clipsRead = clips > 0;
     for (const BoneRecord &b : bones)
         clipsRead = clipsRead && b.clipList.size() == clips;
-    std::vector<MeshPoses::Frame> frames;
+    // Counted before any is made: a damaged key's time gives a clip a million.
+    size_t total = 0;
     if (clipsRead)
+        for (size_t c = 0; c < clips; ++c)
+            total += size_t(poser.clipFrames(c));
+    animated = clipsRead && total == size_t(t.animFrames);
+    std::vector<MeshPoses::Frame> frames;
+    if (animated)
         for (size_t c = 0; c < clips; ++c)
             for (int f = 0, n = poser.clipFrames(c); f < n; ++f)
                 frames.push_back({MeshPoses::From::kBones, c, float(f) / 30});
-    animated = clipsRead && frames.size() == size_t(t.animFrames);
-    if (!animated)
+    else
         frames.assign(size_t(t.animFrames), {clipsRead ? MeshPoses::From::kBones : MeshPoses::From::kBind, 0, 0});
     poses.frames = std::move(frames);
     return true;
@@ -938,6 +962,8 @@ int planFromClips(const MeshSkeleton &skeleton, const Mesh &mesh, MeshPoses &pos
             ++c;
         if (c == clips.size() || (clips[c].keys.empty() && !bonesUsable))
             continue;
+        if (filled + a.numFrames > kMostVertices) // damaged: the same frames over and over
+            break;
         const auto from = clips[c].keys.empty() ? MeshPoses::From::kBones : MeshPoses::From::kKeys;
         for (int f = 0; f < a.numFrames; ++f)
             poses.frames[size_t(a.startFrame + f)] = {from, c, float(f) / 30};
@@ -1552,6 +1578,8 @@ Error readAnimationSet(const Package &package, int index, AnimationSet &out) {
     for (size_t c = 0; c < clips; ++c) {
         impl->clipStart.push_back(start);
         impl->clipFrames.push_back(poser.clipFrames(c));
+        if (impl->clipFrames.back() > std::numeric_limits<int>::max() - start)
+            return Error::fail(package.path(index + 1) + ": its clips are too long");
         start += impl->clipFrames.back();
     }
     if (clips == 0)
@@ -1585,6 +1613,8 @@ Error borrowAnimation(const AnimationSet &set, int clip, const MeshAnimSeq &seq,
     if (matched * 2 < bones.size())
         return Error::fail("the mesh's bones aren't the set's");
     const int n = set.impl->clipFrames[size_t(clip)];
+    if (int64_t(mesh.frameVerts) * (int64_t(mesh.animFrames) + n) > kMostVertices)
+        return Error::fail("too many frames");
     for (int f = 0; f < n; ++f)
         poses->frames.push_back({MeshPoses::From::kBones, size_t(clip), float(f) / 30});
     MeshAnimSeq a = seq;
@@ -2086,7 +2116,10 @@ std::unique_ptr<LayeredPoser> LayeredPoser::open(const Package &package, int ind
     int start = 0;
     for (size_t c = 0; c < impl->bones[0].clipList.size(); ++c) {
         impl->clipStart.push_back(start);
-        start += poser.clipFrames(c);
+        const int frames = poser.clipFrames(c);
+        if (frames > std::numeric_limits<int>::max() - start)
+            return nullptr;
+        start += frames;
     }
     const auto frame = size_t(impl->mesh.frameVerts);
     impl->bound = BoundVertices(r, impl->bones, frame);
@@ -2125,10 +2158,10 @@ std::unique_ptr<LayeredPoser> LayeredPoser::open(const Package &package, int ind
             at += 12;
             for (uint32_t j = 0; ok && j < k; ++j) {
                 uint32_t m = 0;
-                const float time = r.f32(at);
                 ok = r.header(at + 4, m, f) && m == n && at + 16 + 12 * size_t(m) <= r.to;
                 if (!ok)
                     break;
+                const float time = r.f32(at);
                 std::vector<Vec3f> places(m);
                 for (uint32_t q = 0; q < m; ++q)
                     places[q] = {r.f32(at + 16 + 12 * size_t(q)), r.f32(at + 20 + 12 * size_t(q)),
