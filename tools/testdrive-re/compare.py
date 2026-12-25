@@ -5,9 +5,12 @@
 original's own code and in Reluva, and compares every number after every
 step. Says nothing of what the numbers are, but where they differ.
 
-    python3 -I compare.py <reluva-tool> <game folder> <script>...
-    python3 -I compare.py <reluva-tool> <game folder> -random <how many> [seed]
+    python3 -I compare.py [-pictures | -ega] <reluva-tool> <game folder> <script>...
+    python3 -I compare.py [-pictures | -ega] <reluva-tool> <game folder> -random <how many> [seed]
 
+-pictures compares the whole screen after every step too; -ega does it on a
+made-up EGA instead of in plain memory, which is slower and should be the
+same. reluva-tool testdrive drive-picture writes Reluva's side of one.
 -random puts both in made-up states instead, ones the scripts seldom reach,
 and takes a few steps from each."""
 
@@ -16,10 +19,11 @@ import random
 import subprocess
 import sys
 import tempfile
+import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from original import Original  # noqa: E402
+from original import Original, Screen  # noqa: E402
 
 # Keys as the BIOS gives them: the arrows and the others around the 5, by
 # direction from 1, and with the button, the digits that stand for them.
@@ -67,23 +71,39 @@ def unlike(ours, theirs):
     return out
 
 
+def muddled(numbers, needles):
+    """Whether the original draws shapes that aren't meant, and Reluva doesn't: with a car in the obstacle's place,
+    which no drive came to, or digits for 200 miles an hour and more."""
+    misplaced = numbers['things.12.into'] != 0 or numbers['things.12.kind'] > 3
+    return numbers['things.12.place'] != 0 and misplaced or not needles and numbers['speed'] >= 200 * 256
+
+
 def run(tool, game, original, lines, title):
-    """Runs one script in both. Returns how many steps, and whether they were alike."""
+    """Runs one script in both. Returns how many steps, the pictures left out, and whether they were alike."""
+    drawn = isinstance(original, Screen)
     with tempfile.NamedTemporaryFile('w', suffix='.txt', delete=False) as script:
         script.write('\n'.join(lines) + '\n')
-    done = subprocess.run([tool, 'testdrive', 'drive', game, script.name], capture_output=True, text=True, check=False)
+    done = subprocess.run([tool, 'testdrive', 'drive', game, script.name] + ['pictures'] * drawn, capture_output=True,
+                          text=True, check=False)
     os.unlink(script.name)
     if done.returncode != 0:
         raise SystemExit(done.stderr)
     printed = done.stdout.splitlines()
     names = printed[0].split()
     steps = 0
+    left_out = 0
     for number, line in enumerate(lines):
         words = line.split()
+        before = []
         if words[0] == 'stage':
             original.start(int(words[1]), int(words[2]), 'demonstration' in words)
         elif words[0] == 'car':
+            if drawn:
+                before = original.wreck()
             original.next_car()
+        elif words[0] == 'arrive':
+            if drawn:
+                before = original.arrive()
         elif words[0] == 'set':
             for name, value in zip(words[1::2], words[2::2]):
                 original.set(name, int(value))
@@ -91,15 +111,24 @@ def run(tool, game, original, lines, title):
             original.step(key_for(words), 'joystick' in words)
             steps += 1
         ours = dict(zip(names, map(int, printed[number + 1].split())))
+        picture = ours.pop('picture', None)
         wrong = unlike(ours, original.numbers())
+        if drawn and muddled(ours, original.has_needles()):
+            left_out += 1
+        elif drawn and words[0] != 'set':
+            checksum = 0
+            for pixels in before + [original.picture()]:
+                checksum = zlib.crc32(pixels, checksum)
+            if checksum != picture:
+                wrong.append('the picture')
         if wrong:
             print('%s: line %d, "%s": %s' % (title, number + 1, line[:60], '; '.join(wrong[:8])))
-            return steps, False
-    return steps, True
+            return steps, left_out, False
+    return steps, left_out, True
 
 
-def made_up(rnd, stage, roads, ratios):
-    """A state the game could be in, near enough."""
+def made_up(rnd, stage, roads, ratios, furthest):
+    """A state the game could be in, near enough. The wheel is turned `furthest` at most."""
     busy, size = roads[stage - 1]
     # After a wreck past the road's end the original reads on: into the next
     # road, where there's nothing for a while, but after the last one into
@@ -111,7 +140,6 @@ def made_up(rnd, stage, roads, ratios):
     place = min(max(place, 45), size - 41)
     gear = rnd.randrange(len(ratios))
     across = rnd.choice([rnd.randrange(-566, 613), rnd.randrange(-160, -90), rnd.randrange(30, 115)])
-    furthest = rnd.choice([3776, 3776, 17900])  # as far as a drive steers, and as the sines go
     out = {'place': place, 'into': rnd.randrange(90), 'across': across, 'time': rnd.randrange(9000), 'started': 1,
            'gear': gear, 'ratio': ratios[gear], 'speed': rnd.choice([0, rnd.randrange(47000), rnd.randrange(20000)]),
            'revs': rnd.randrange(800, 9000), 'steering': furthest * rnd.randrange(-100, 101) // 100,
@@ -136,17 +164,21 @@ def made_up(rnd, stage, roads, ratios):
     out['carsBetween'] = rnd.randrange(1, 6) if out['police'] == 2 else rnd.randrange(6)
     out['things.11.place'] = rnd.choice([0, place + rnd.randrange(80)])
     out['things.12.place'] = rnd.choice([0, place + rnd.randrange(40)])
+    out['things.12.into'] = 0
     out['things.12.kind'] = rnd.randrange(4)
     out['things.12.across'] = rnd.randrange(4)
     return out
 
 
-def random_lines(rnd, roads, ratios):
+def random_lines(rnd, roads, ratios, drawn):
     """A script of one made-up state and a few steps from it."""
     stage = rnd.randrange(1, 6)
     car = rnd.randrange(len(ratios))
     lines = ['stage %d %d%s' % (car + 1, stage, rnd.choice(['', '', '', ' demonstration']))]
-    lines.append('set ' + ' '.join('%s %d' % item for item in made_up(rnd, stage, roads, ratios[car]).items()))
+    # As far as a drive steers, and the wheel's picture goes, or as the sines do.
+    furthest = 3776 if drawn else rnd.choice([3776, 3776, 17900])
+    state = made_up(rnd, stage, roads, ratios[car], furthest)
+    lines.append('set ' + ' '.join('%s %d' % item for item in state.items()))
     # A key ends a demonstration.
     quiet = lines[0].endswith('demonstration')
     for _ in range(rnd.randrange(1, 12) if rnd.randrange(8) else 60):
@@ -154,7 +186,8 @@ def random_lines(rnd, roads, ratios):
         if not quiet:
             line += rnd.choice(['', '', '', ' button', ' button', ' button joystick', ' joystick'])
         if rnd.randrange(12) == 0:
-            line = rnd.choice(['step 0 leave', 'step 0 key 4209', 'step 0 key 7181', 'step 0 lever key 6255'])
+            line = rnd.choice(['step 0 leave', 'step 0 key 4209', 'step 0 key 7181', 'step 0 lever key 6255',
+                               'step 0 show key 8292'])
         lines.append(line)
         if 'leave' in line or (quiet and line != 'step 0'):
             break  # the game takes no more steps
@@ -162,34 +195,38 @@ def random_lines(rnd, roads, ratios):
 
 
 def main():
-    if len(sys.argv) < 4 or (sys.argv[3] == '-random' and len(sys.argv) < 5):
+    given = sys.argv[1:]
+    way = given.pop(0) if given and given[0] in ('-pictures', '-ega') else ''
+    if len(given) < 3 or (given[2] == '-random' and len(given) < 4):
         raise SystemExit(__doc__)
-    tool, game = sys.argv[1:3]
-    total = 0
-    differ = 0
-    if sys.argv[3] == '-random':
-        seed = int(sys.argv[5]) if len(sys.argv) > 5 else 1
+    tool, game = given[:2]
+
+    def another():
+        return Screen(game, way == '-ega') if way else Original(game)
+
+    results = []
+    if given[2] == '-random':
+        seed = int(given[4]) if len(given) > 4 else 1
         rnd = random.Random(seed)
         original = Original(game)
         roads = [original.busy(stage) for stage in range(1, 6)]
         ratios = [original.ratios(car + 1) for car in range(len(original.cars))]
         # Many to a script, each a stage of its own.
         many = 100
-        for part in range(0, int(sys.argv[4]), many):
+        for part in range(0, int(given[3]), many):
             lines = []
             for _ in range(many):
-                lines += random_lines(rnd, roads, ratios)
-            steps, alike = run(tool, game, Original(game), lines, 'seed %d, part %d' % (seed, part // many + 1))
-            total += steps
-            differ += not alike
+                lines += random_lines(rnd, roads, ratios, bool(way))
+            results.append(run(tool, game, another(), lines, 'seed %d, part %d' % (seed, part // many + 1)))
     else:
-        for path in sys.argv[3:]:
+        for path in given[2:]:
             with open(path, encoding='ascii') as f:
                 lines = f.read().splitlines()
-            steps, alike = run(tool, game, Original(game), lines, os.path.basename(path))
-            total += steps
-            differ += not alike
-    print('%d steps compared, %d differences' % (total, differ))
+            results.append(run(tool, game, another(), lines, os.path.basename(path)))
+    steps, left_out, alike = zip(*results)
+    differ = alike.count(False)
+    print('%d steps compared%s, %d differences' %
+          (sum(steps), ', but for %d pictures' % sum(left_out) if any(left_out) else '', differ))
     return 1 if differ else 0
 
 
