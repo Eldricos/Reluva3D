@@ -4386,6 +4386,128 @@ seen only on MISSIONS, which stays unlit when there is none:
     base station was destroyed or counted lost another way wasn't
     traced.
 
+The rest of the generic missions were played as the Lyrans, after
+White Wedding, each named in a copy of one save at 1,000:
+
+- **The save:** the one after White Wedding, moved two hexes west.
+  The first hex offered a Patrol with FORFEIT, and forfeiting it took
+  the battleship: "In forfeiting, you have lost your most powerful ship
+  and suffered a loss of prestige", 14,696 to 14,596 *(confirmed)*. The
+  fleet was then the dreadnought Lightningclaw (an L-DNP+, trade-in
+  value 2,170, repair cost 0) at a Lyran base. A grey base a hex away
+  was hostile: moving there offered a Base Assault with ACCEPT alone.
+  The save was made by hand at the base.
+- **Offered as written:** `Met_10Patrol` and `Met_14Enigma`, both
+  "Patrol", and `Met_3Ambushee`, "Scout", have the offer bit set
+  ([scr.md](../formats/scr.md#how-a-story-mission-is-offered)). They
+  were offered on the first move, (440, 305) from the base.
+- **Offered once patched:** the other eight set the word to 0x60, in
+  the same instruction (`c7 85 d4 00 00 00 60 00 00 00`), and Base and
+  Ship Defense through esi (`c7 86`). Changed to 0x61 in a hard-linked
+  copy of the import, seven were offered on the same move. Convoy
+  Raid, Convoy Escort and Base Defense came under their own names,
+  `Met_16ShipDefense` as "Shipyard Defense", `Met_1Scout` as "Scout",
+  `Met_17Patrol` as "Patrol" and `Met_19Scan` as "Scan" *(confirmed)*.
+  `Met_6Patrol` brought a Base Assault on that move. It brought a
+  Patrol on the hex at (440, 215), whose one enemy is named "Default".
+  That this Patrol is `Met_6Patrol`'s is *(inferred)*.
+- **The pilot's attack:** `-attack` takes a ship's name. Given none,
+  it took the next option as the name, so the speed cap or stand-off
+  after it was lost. That way the battleship lost all three missions,
+  and so did the dreadnought *(confirmed)*. Each battle below was
+  fought from a snapshot at 19,400, the pilot from 19,450.
+- **Patrol** (`Met_10Patrol`): won *(confirmed)*.
+  - The battle: Lightningclaw at (-500, 200) against one Mirak ship,
+    Ancient Kings, at (387, -248). The briefing says "If you are
+    heavily outnumbered you should disengage. Sometimes survival is its
+    own reward."
+  - Attacked by name: "Astounding Victory" at 5:46, 300 prestige,
+    none lost. Capped at 12 it won the same way at 8:05. Held off at 12
+    to 20 it was a "Victory", 150, at 7:20.
+- **Enigma** (`Met_14Enigma`): won *(confirmed)*.
+  - The battle: as Patrol's, with a third ship, "Unknown", at
+    (-100, 100) in its own team ("Enigma Team").
+  - Ancient Kings and Unknown attacked in either order: Unknown was
+    gone by 22,192, and the battle ended at 6:39 or 7:33. "Astounding
+    Victory", 300 prestige, none lost.
+- **Scout** (`Met_1Scout`, patched): won *(confirmed)*.
+  - The briefing: "Your sole assignment is to scan as many units as you
+    can, then disengage from the area. Use your deep scanners at a range
+    less than 10".
+  - The battle: Lightningclaw at (-1,100, 0), Ancient Kings at
+    (-418, -417).
+  - The deep scanners on (I, at 19,500) and the pilot's hail of Ancient
+    Kings (`-reach 8`) passed it at 6 by 21,804. By 22,000 the Science
+    Officer said: "We have complete scan of target", then "we have all
+    the required data. We may disengage now".
+  - Flown off the map from there, by `-via -3500 0` or `-via 3500
+    -400` with the hail: "Astounding Victory! Congratulations, you did
+    quite well today", 300 prestige, none lost, at 5:12 and 7:50.
+  - Fighting on, or flying straight on at full speed (S forty times),
+    the ship was lost.
+- **Patrol** (`Met_17Patrol`, patched): won *(confirmed)*.
+  - The battle: as `Met_10Patrol`'s, against Judgment.
+  - Capped at 12: "Astounding Victory", 300, at 5:18. Held off at 12
+    to 20: the same at 6:00. Attacked at full speed, the ship was at
+    0.03 by 39,205 and the battle still on at 90,000.
+- **Scan** (`Met_19Scan`, patched): won *(confirmed)*.
+  - The briefing: "You are to scan the planet in this sector and then
+    retreat. You may defend yourself if attacked. To complete the scan,
+    get to within a distance of 10 and scan with your deep scanners."
+  - The battle: Lightningclaw at (-700, 200), Ancient Kings at
+    (398, -253), and Target Planet (radius 150) at (100, 800).
+  - The scanners were on from 19,500 and Ancient Kings attacked first;
+    it was gone by 27,886. With no enemy left, the pilot stopped
+    steering, and the ship flew off the map at 34,255: a "Draw", 5
+    prestige and 180 bonus, at 12:22 and 10:12.
+  - From a snapshot at 28,000 the pilot hailed the planet (`-reach 20
+    -hail-slow 30`). At range 19.7 the battle ended: "Victory", 20
+    prestige and 180 bonus, at 10:13, none lost. With I pressed again at
+    28,100 the scanners went off, and the ship circled the planet to
+    90,000.
+- **Convoy Escort** (`Met_12ConvoyEscort`, patched): won
+  *(confirmed)*.
+  - The battle: Lightningclaw among six ships of its own side at about
+    (0 to 330, 100 to 300). Two Mirak, Hunt King and Python, came from
+    (-581, -309) and (-431, -205).
+  - Python then Hunt King attacked: "Astounding Victory" at 8:07, 300
+    prestige: "You managed to get the convoy through without a single
+    loss. This is an outstanding performance." One Burning Carrier was
+    gone at 26,925, yet allied losses were 51.
+- **Scout** (`Met_3Ambushee`): not won *(confirmed)*.
+  - Lightningclaw at (0, 0) between Star Hunter (-454, 0, with
+    fighters) and War Lust (682, -7).
+  - Attacked in either order, capped at 12, or held off at 12 to 20:
+    lost by 27,000 to 31,300, each time with one enemy at 0.87 or above.
+    The stand-off left Star Hunter at 0.48.
+  - Flying off by `-via` alone, the pilot fought as before: it flies
+    to the place only on an approach or a hail.
+- **Base Defense** (`Met_15BaseDefense`, patched): not won
+  *(confirmed)*.
+  - The battle: Lightningclaw at (400, 400) and Slaughterer, on our
+    side, at (800, 800), against Wind Chime and Star Hunter.
+  - Attacked, capped at 12 or held off: lost by 24,700 to 27,100: "the
+    enemy got the best of the base. Live to fight another day", no
+    prestige lost.
+- **Shipyard Defense** (`Met_16ShipDefense`, patched): not won
+  *(confirmed)*.
+  - The battle: Lightningclaw at (200, 200), IKV Courageous and three
+    Spacedocks on our side, against Deadlands and Sinew Bow.
+  - Attacked, capped at 12 or held off: lost by 27,400 to 27,900, the
+    enemy at 0.78 or above.
+- **Convoy Raid** (`Met_11ConvoyRaid`, patched): not won *(confirmed)*.
+  - The briefing: "Intercept and destroy as many freighters as you
+    can, then disengage."
+  - The battle: four cargo ships at about (20 to 220, 100 to 300), two
+    armed ones, Suprise and Revelation, and Blood Cry at (376, 411).
+    Lightningclaw was at (-700, -400).
+  - The cargo ships ran east, past 1,500. Chasing them, and attacking
+    the escorts first, with and without a stand-off: lost by 29,400 to
+    36,800, "Devastating Defeat", 75 prestige lost.
+- **Patrol** (the "Default" one): not won *(confirmed)*.
+  - Attacked, and held off at 12 to 20: lost at 5:48 and 6:07, the
+    enemy at 0.95 and 0.88.
+
 The bonus Conquest campaigns *(confirmed)*. The install has eight more
 campaign lists, `Assets/Scripts/Campaigns/ConquestBonus/Conquest <empire>
 .mct` (the space before `.mct` is in the names), one an empire, each "the
