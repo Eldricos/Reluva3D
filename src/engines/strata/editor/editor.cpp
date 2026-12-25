@@ -556,7 +556,7 @@ void Editor::replaceTexture(int from, bool inSelection) {
                 else
                     replaceTexture(tex, inSelection);
             },
-            _mode == Mode::kSectors, "Replace which texture?");
+            _mode == Mode::kSectors, "Replace which texture?", true);
         return;
     }
     const std::string name = _content.textures.name(from);
@@ -608,7 +608,7 @@ void Editor::selectUsing(bool sectors) {
             status(several(found.size(), sectors ? "sector" : "wall") + (found.size() == 1 ? " has " : " have ") +
                    name + ".");
         },
-        sectors, sectors ? "Select the sectors with" : "Select the walls with");
+        sectors, sectors ? "Select the sectors with" : "Select the walls with", true);
 }
 
 } // namespace reluva::strata

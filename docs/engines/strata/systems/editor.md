@@ -232,6 +232,10 @@ lines nothing up, and the editor says so.
 - **Select walls**, **Select sectors** and **Select by texture** select
   every wall with a texture chosen on any part of a side, or every sector
   with it on its floor or ceiling, and say how many.
+- **Missing textures**, which the map names but no file provides and the
+  checks report, are listed in red when choosing the texture to replace
+  or to select by, those the map has only; never where a texture is put
+  on, a replace's new one included.
 
 Both look at a wall's parts whether the map shows them or not, so a
 texture left on a solid wall's upper part is replaced and found too.

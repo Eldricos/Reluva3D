@@ -741,6 +741,44 @@ void testRefusedKeepsRedo(const std::filesystem::path &tmp) {
     redoes("No wall joins this one with its texture.");
 }
 
+// A texture the map names but no file provides, which the checks say is there, is listed to replace and to
+// select by, though never to put on a surface.
+void testMissingTexture(const std::filesystem::path &tmp) {
+    Kit k(tmp);
+    Level map;
+    CHECK(!loadMap(k.content.project.mapFile("map01"), k.content.textures, map));
+    const int foo = k.content.textures.findOrAdd("FOO");
+    CHECK(k.content.textures[foo].missing);
+    int one = kNone;
+    for (int i : clearWalls(map))
+        if (!map.walls[size_t(i)].twoSided() && one == kNone)
+            one = i;
+    CHECK(one != kNone);
+    if (one == kNone)
+        return;
+    map.walls[size_t(one)].frontSide.middle = foo;
+    CHECK(!saveMap(k.content.project.mapFile("map01"), map, k.content.textures));
+    k.editor->open("map01");
+    k.frame();
+    CHECK(edit::wallsUsing(k.editor->level(), foo) == std::vector<int>{one});
+
+    k.click(1028, 259);
+    chooseTexture(k, "FOO");
+    CHECK(k.editor->statusText() == "1 wall has FOO.");
+    k.key(key::kEscape);
+
+    k.click(1100, 227);
+    chooseTexture(k, "FOO");
+    chooseTexture(k, "FOO");
+    CHECK(k.editor->statusText() != "That's the same texture.");
+    k.key(key::kEscape);
+    k.click(1100, 227);
+    chooseTexture(k, "FOO");
+    chooseTexture(k, "MARBLE");
+    CHECK(edit::wallsUsing(k.editor->level(), foo).empty());
+    CHECK(k.editor->level().walls[size_t(one)].frontSide.middle == k.content.textures.find("MARBLE"));
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -759,4 +797,5 @@ static const reluva::test::Suite
                {"copy and paste sectors", [](const std::filesystem::path &tmp) { testCopyPasteKeys(tmp); }},
                {"prefabs", [](const std::filesystem::path &tmp) { testPrefabPopup(tmp); }},
                {"refused keeps redo", [](const std::filesystem::path &tmp) { testRefusedKeepsRedo(tmp); }},
+               {"missing texture", [](const std::filesystem::path &tmp) { testMissingTexture(tmp); }},
            });
