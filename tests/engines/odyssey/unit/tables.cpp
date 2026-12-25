@@ -171,6 +171,17 @@ void testBinaryLabels() {
     data.insert(data.begin() + 9, {'\r', '\n', ' ', '\t', '\n'});
     CHECK(!blank.parse(data));
     CHECK(blank.columns() == std::vector<std::string>({" a", "b"}) && blank.cell(0, "b") == "y");
+
+    // The byte after the labels counted is passed over whatever it is, so a
+    // line end there, which ends the line they're counted on, reads as the
+    // list's NUL.
+    for (const uint8_t end : {uint8_t('\n'), uint8_t('\r')}) {
+        TwoDA lineEnd;
+        Bytes ended = binaryTable(kColumns, kRows, kCells);
+        ended[9 + std::string_view("label\tstrref\tmodel\t").size()] = end;
+        CHECK(!lineEnd.parse(ended));
+        checkSample(lineEnd);
+    }
 }
 
 // Each cell is held as its place in the table's text, which is held once,
@@ -319,6 +330,12 @@ void testRejects() {
     // Labels the program would count otherwise than they're laid out.
     fails(bytesOf(std::string_view("2DA V2.b\na\t\tb\t\0", 15)), "count its column labels as 2, not 3");
     fails(bytesOf(std::string_view("2DA V2.b\na b\t\0", 14)), "count its column labels as 2, not 1");
+    // A CR LF after the labels: the program passes over the CR, and takes
+    // the LF into the row count.
+    Bytes crlf = binaryTable({"a", "b"}, {"0"}, {{"x", "y"}});
+    crlf[13] = '\r';
+    crlf.insert(crlf.begin() + 14, '\n');
+    fails(crlf, "266 rows of 2 columns run past the end");
     fails(binaryTable({"\"a", "b\""}, {"0"}, {{"x", "y"}}), "count its column labels as 1, not 2");
     fails(binaryTable({"DEFAULT:", "a"}, {"0"}, {{"x", "y"}}), "first column label is DEFAULT:");
     fails(bytesOf(std::string_view("2DA V2.b\n\0\0\0\0\0", 14)), "no column labels");

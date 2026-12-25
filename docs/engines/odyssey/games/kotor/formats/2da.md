@@ -52,10 +52,14 @@ Nothing follows the strings in any table.
   the list; a word that starts with a double quote runs on to the next
   quote (0x413640, 0x414291) *(from the code)*.
 - Then it takes that many labels, each to its tab or NUL, passes over the
-  byte after them, the list's NUL, and reads the rest with no check of
-  the table's size (0x4142e2 to 0x41438d). A label with a space or a
-  quote first, or an empty one between two tabs, would make the count and
-  the labels disagree *(from the code)*.
+  byte after them, whatever it is, and reads the rest with no check of
+  the table's size (0x4142e2 to 0x41438d) *(from the code)*. In every
+  table that byte is the list's NUL. A line end there, which ends the
+  labels' line, would be passed over as the NUL is. Of a CR LF only the
+  CR would be, and the LF read as the row count's first byte
+  *(from the code)*.
+- A label with a space or a quote first, or an empty one between two
+  tabs, would make the count and the labels disagree *(from the code)*.
 
 ### The strings
 
@@ -199,8 +203,9 @@ this form, so none of it has been checked on the files.
   columns counted as its words.
 - A binary table's labels end at a tab or a NUL, so the 13 tables parted
   by NULs read as their copies in `2da.bif`, and `partedByNuls()` says
-  which they are. Each cell is read to its NUL. The strings' size is kept
-  (`stringsField()`) but not used.
+  which they are. A line end after the last label counted ends the list
+  as its NUL does, as in the program. Each cell is read to its NUL. The
+  strings' size is kept (`stringsField()`) but not used.
 - The text form is read as [the text form](#the-text-form) says, its
   words split, its quotes and the default's line taken as the program
   takes them. Where the program would overrun its stack, with a word

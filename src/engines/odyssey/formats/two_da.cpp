@@ -245,6 +245,13 @@ Error TwoDA::parseBinary(const uint8_t *data, size_t size, size_t p, size_t colu
     std::string_view label;
     bool endsInNul = false;
     for (;;) {
+        // The program passes over the byte after the labels it counted,
+        // whatever it is (0x41432a): a line end there, which ends the line
+        // they're counted on, does as the list's NUL.
+        if (_columns.size() == columns && p < size && isLineEnd(data[p])) {
+            ++p;
+            break;
+        }
         if (!nextLabel(data, p, size, label, endsInNul))
             return Error::fail("its column labels run past the end");
         if (label.empty() && endsInNul)

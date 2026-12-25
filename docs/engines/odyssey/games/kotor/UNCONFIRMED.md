@@ -32,8 +32,10 @@ rest.
   its id's low 14 bits ([erf.md](formats/erf.md#the-key-list)).
 - **How a table is read and looked up:** a label ends at a tab or a NUL,
   the binary form's first line checked for `DEFAULT` too, its strings'
-  size unread; columns and rows found by label with case ignored, a row
-  or column the table lacks giving the default
+  size unread; the byte after the labels counted passed over whatever it
+  is, so a line end there ends the list as its NUL would; columns and
+  rows found by label with case ignored, a row or column the table lacks
+  giving the default
   ([2da.md](formats/2da.md#behaviour),
   [the column labels](formats/2da.md#the-column-labels)). The text form
   is read as the program's loader reads it, but only unit tests have
