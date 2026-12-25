@@ -3,8 +3,6 @@
 
 #include "engines/testdrive/game/player_driver.h"
 
-#include "common/events.h"
-
 namespace reluva::testdrive {
 
 PlayerDriver::PlayerDriver(Display &display, const GameData &data)
@@ -18,9 +16,13 @@ Error PlayerDriver::drive(const StageStart &start, StageEnd &end) {
     if (Error err = _screen.start(start.car, _driving.state()))
         return err;
     _keys.releaseAll();
-    _isPaused = false;
+    setPaused(false);
+    Sound &sound = _display.sound();
+    sound.cut();
+    sound.startDriving(_driving.state());
     show();
     end.way = driveOn();
+    sound.stopDriving();
     if (end.way == StageEnd::Way::kDone && start.stage + 1 == Program::kStages) {
         // By 0x38eb.
         _screen.drawDealership();
@@ -39,14 +41,18 @@ Error PlayerDriver::drive(const StageStart &start, StageEnd &end) {
 // past the road's end.
 StageEnd::Way PlayerDriver::driveOn() {
     constexpr int kDemonstrationSteps = 720;
+    const DrivingState &state = _driving.state();
     while (waitForTick()) {
-        while (_isPaused && waitForStep())
+        while (_isPaused && waitForTick())
             ;
-        if (!_driving.tick(_keys.controls()))
+        const bool isStep = _driving.tick(_keys.controls());
+        _display.sound().follow(state);
+        if (!isStep)
             continue;
         _keys.endStep();
-        const DrivingState &state = _driving.state();
         _screen.draw(state);
+        if (Dashboard::isRadarNear(state))
+            _display.sound().beep();
         show();
         if (state.outcome == Outcome::kLeft || (state.demonstration && state.time > kDemonstrationSteps))
             return StageEnd::Way::kLeft;
@@ -61,6 +67,7 @@ StageEnd::Way PlayerDriver::driveOn() {
 // By 0x1ec0 and 0x392c. The original cracks the windscreen as fast as it
 // can draw it.
 bool PlayerDriver::changeCar() {
+    _display.sound().stopDriving();
     for (size_t moment = 0; moment < Program::kCracks; ++moment) {
         _screen.drawCracks(_driving.state(), moment);
         show();
@@ -75,9 +82,10 @@ bool PlayerDriver::changeCar() {
         return false;
     }
     _screen.startCar(_driving.state());
+    _display.sound().startDriving(_driving.state());
     show();
     _keys.endStep();
-    _isPaused = false;
+    setPaused(false);
     return !_display.isClosed();
 }
 
@@ -98,7 +106,7 @@ bool PlayerDriver::waitForTick() {
         else if (event.type == EventType::kKeyDown && event.repeat)
             _keys.repeat(event.key);
         else if (event.type == EventType::kKeyDown)
-            takeKey(event.key);
+            takeKey(event);
     }
     return !_display.isClosed();
 }
@@ -120,19 +128,28 @@ bool PlayerDriver::waitForKey() {
     return true;
 }
 
-// Any key ends a pause, and one that's typed does nothing else (0x5d47).
-void PlayerDriver::takeKey(uint32_t key) {
-    if (key >= key::kLShift)
+// Any key ends a pause (0x5d47), and one that's typed does nothing else,
+// but for the sound's, which don't end it.
+void PlayerDriver::takeKey(const Event &event) {
+    if (event.key >= key::kLShift)
         return;
-    const bool isTyped = DrivingKeys::isTyped(key);
-    _isKeyTyped = _isKeyTyped || isTyped;
-    if (!_isPaused && key == 'p') {
-        _isPaused = true;
+    const bool isSound = _display.takeSoundKey(event);
+    if (isSound && _isPaused)
+        return;
+    const bool isTyped = DrivingKeys::isTyped(event.key);
+    _isKeyTyped = _isKeyTyped || (isTyped && !isSound);
+    if (!_isPaused && event.key == 'p') {
+        setPaused(true);
         return;
     }
     if (!_isPaused || !isTyped)
-        _keys.press(key);
-    _isPaused = false;
+        _keys.press(event.key, (event.mods & keymod::kCtrl) != 0);
+    setPaused(false);
+}
+
+void PlayerDriver::setPaused(bool isPaused) {
+    _isPaused = isPaused;
+    _display.sound().setPaused(isPaused);
 }
 
 } // namespace reluva::testdrive

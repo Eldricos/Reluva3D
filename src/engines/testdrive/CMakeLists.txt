@@ -32,7 +32,9 @@ reluva_add_engine(testdrive
         game/road_sight.cpp
         game/score_screens.cpp
         game/shape_finder.cpp
-        game/traffic.cpp)
+        game/sound.cpp
+        game/traffic.cpp
+        game/tune_player.cpp)
 
 # Its data viewer, in reluva-viewer (docs/DEVELOPMENT.md, The data viewer).
 reluva_add_engine_viewers(testdrive
@@ -67,9 +69,11 @@ reluva_add_engine_tests(testdrive
         ${tests}/unit/playing.cpp
         ${tests}/unit/program.cpp
         ${tests}/unit/screens.cpp
+        ${tests}/unit/sound.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.drawing unit.driving unit.formats unit.playing unit.program unit.screens engine)
+        unit.detection unit.drawing unit.driving unit.formats unit.playing unit.program unit.screens unit.sound
+        engine)
 
 # Its engine test with the game's own files (docs/engines/testdrive/TESTING.md).
 reluva_add_gamedata_test(testdrive

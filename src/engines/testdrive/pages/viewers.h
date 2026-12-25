@@ -92,7 +92,7 @@ private:
     size_t _at = 0;
 };
 
-/** The tunes, as notes across the screen. Nothing plays them yet. */
+/** The tunes, as notes across the screen. */
 class TunePage : public ViewerPage {
 public:
     using ViewerPage::ViewerPage;

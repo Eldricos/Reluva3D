@@ -6,6 +6,7 @@
 // A stage as it's played, by the player or as the demonstration. See
 // docs/engines/testdrive/systems/driving.md.
 
+#include "common/events.h"
 #include "common/types.h"
 #include "engines/testdrive/game/display.h"
 #include "engines/testdrive/game/driving.h"
@@ -36,7 +37,8 @@ private:
     bool waitForTick();
     bool waitForStep();
     bool waitForKey();
-    void takeKey(uint32_t key);
+    void takeKey(const Event &event);
+    void setPaused(bool isPaused);
 
     Display &_display;
     const GameData &_data;

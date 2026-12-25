@@ -17,6 +17,12 @@ namespace {
 constexpr int kScreenWidth = 320;
 constexpr int kScreenHeight = 200;
 
+// The radar detector's lights go off for 8 steps in 16.
+bool isRadarLit(const DrivingState &state) {
+    constexpr int kBlink = 8;
+    return (state.time & kBlink) != 0;
+}
+
 } // namespace
 
 // By 0x4792, whose names are at DS:0xefd and 0xf62.
@@ -73,17 +79,19 @@ void Dashboard::draw(Canvas &screen, const DrivingState &state) {
     drawLever(screen, state);
 }
 
-// Its lights go off for 8 steps in 16, and more are lit the nearer the radar is.
-void Dashboard::drawRadar(Canvas &screen, const DrivingState &state) const {
-    constexpr int kBlink = 8;
-    constexpr int kStretchesPerLight = 16;
-    const Shape *shape = _radarOn;
+bool Dashboard::isRadarNear(const DrivingState &state) {
     const RoadThing &radar = state.things[DrivingState::kRadar];
-    const int away = radar.place - 1 - state.place;
-    if ((state.time & kBlink) == 0)
-        shape = _radarOff;
-    else if (radar.place != 0 && away >= 0)
+    return isRadarLit(state) && radar.place != 0 && radar.place > state.place;
+}
+
+// More of its lights are lit the nearer the radar is.
+void Dashboard::drawRadar(Canvas &screen, const DrivingState &state) const {
+    constexpr int kStretchesPerLight = 16;
+    const Shape *shape = isRadarLit(state) ? _radarOn : _radarOff;
+    if (isRadarNear(state)) {
+        const int away = state.things[DrivingState::kRadar].place - 1 - state.place;
         shape = _radarNear[size_t(std::min(away / kStretchesPerLight, int(kRadarLights) - 1))];
+    }
     screen.drawInPlace(*shape, Canvas::Way::kCopy);
 }
 

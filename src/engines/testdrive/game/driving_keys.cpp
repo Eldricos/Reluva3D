@@ -75,7 +75,7 @@ uint16_t dosKey(uint32_t key) {
 
 } // namespace
 
-void DrivingKeys::press(uint32_t key) {
+void DrivingKeys::press(uint32_t key, bool withControl) {
     constexpr std::array kDigitDirections = {0, 6, 5, 4, 7, 0, 3, 8, 1, 2}; // DS:0x63c4
     constexpr int kUpAGear = 1;
     constexpr int kDownAGear = 5;
@@ -87,6 +87,11 @@ void DrivingKeys::press(uint32_t key) {
     if (!isTyped(key))
         return;
     _typed = {};
+    if (withControl && key >= 'a' && key <= 'z') {
+        constexpr uint16_t kControl = 0xff1f;
+        _typed.strayKey = dosKey(key) & kControl;
+        return;
+    }
     if (key == key::kEscape)
         _typed.leave = true;
     else if (key == 'a')

@@ -4,6 +4,9 @@
 // Test Drive's MetaEngine (the releases it recognises, checking their
 // files) and its Engine.
 
+#include "audio/mixer.h"
+#include "audio/pc_speaker.h"
+#include "common/settings.h"
 #include "common/verify.h"
 #include "engines/engine.h"
 #include "engines/testdrive/formats/program.h"
@@ -12,6 +15,8 @@
 #include "engines/testdrive/game/player_driver.h"
 #include "engines/testdrive/game_data.h"
 #include "engines/testdrive/game_files.h"
+
+#include <memory>
 
 namespace reluva::testdrive {
 
@@ -47,22 +52,32 @@ const std::vector<GameVariant> kFallback = {
 class TestdriveEngine : public Engine {
 public:
     TestdriveEngine(System &system, const GameTarget &target)
-        : _system(system), _dir(target.path), _saves(target.savePath) {}
+        : _system(system), _dir(target.path), _saves(target.savePath),
+          _volume(settings::volume(target.settings, settings::kMasterVolume)) {}
 
     Error run() override {
         GameData data;
         if (Error err = data.open(_dir))
             return err;
         _system.setWindowTitle(kTitle);
-        Display display(_system, data);
+        const auto speaker = std::make_shared<audio::PcSpeaker>(Display::kTicksPerSecond);
+        audio::Mixer mixer(_system.audioRate());
+        mixer.setMasterVolume(_volume);
+        mixer.playOutput(speaker, audio::SoundType::kEffects);
+        const bool isHeard = !audio::startMixerOutput(_system, mixer);
+        Display display(_system, data, [&](const audio::SpeakerTone &tone) { speaker->step(tone); });
         PlayerDriver driver(display, data);
-        return Game(display, data, driver, _saves).run();
+        const Error err = Game(display, data, driver, _saves).run();
+        if (isHeard)
+            _system.stopAudio();
+        return err;
     }
 
 private:
     System &_system;
     std::filesystem::path _dir;
     std::filesystem::path _saves; ///< Where the scores are kept.
+    int _volume;
 };
 
 /** The engine as the launcher sees it. */

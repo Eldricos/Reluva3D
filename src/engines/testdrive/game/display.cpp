@@ -6,12 +6,13 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <utility>
 
 namespace reluva::testdrive {
 
 namespace {
 
-constexpr uint64_t kTickMillis = 10;
+constexpr uint64_t kTickMillis = 1000 / Display::kTicksPerSecond;
 
 // By 0x68f4, which knows a key without a letter by where it is. The pad's
 // are what they are without Num Lock.
@@ -68,7 +69,8 @@ DosKey dosKey(const Event &event, bool isTyping) {
 
 } // namespace
 
-Display::Display(System &system, const GameData &data) : _system(system), _data(data), _screen(kWidth, kHeight) {
+Display::Display(System &system, const GameData &data, Speaker speaker)
+    : _system(system), _data(data), _screen(kWidth, kHeight), _sound(data), _speaker(std::move(speaker)) {
 }
 
 Error Display::open() {
@@ -152,6 +154,9 @@ bool Display::waitForTick() {
         _system.delayMillis(uint32_t(due - now));
     else if (now > due + kMostLate)
         _start += now - due;
+    const audio::SpeakerTone tone = _sound.tick();
+    if (_speaker)
+        _speaker(tone);
     return true;
 }
 
@@ -172,29 +177,44 @@ void Display::takeKeys() {
     Event event;
     while (nextEvent(event)) {
         if (event.type == EventType::kKeyDown) {
-            takeKey(dosKey(event, _isTyping));
+            takeKey(event);
         } else if (event.type == EventType::kTextInput && _isTyping) {
             for (const char *letter = event.text; *letter != 0; ++letter)
-                if (uint8_t(*letter) < key::kDelete)
-                    takeKey(DosKey(*letter));
+                if (uint8_t(*letter) >= key::kSpace && uint8_t(*letter) < key::kDelete)
+                    _keys.push_back(DosKey(*letter));
         }
     }
+    if (!_isPaused)
+        return;
     // By 0x68df: time goes on meanwhile, so a wait is over sooner.
+    _sound.setPaused(true);
     while (_isPaused && waitForTick())
         while (nextEvent(event))
-            if (event.type == EventType::kKeyDown && dosKey(event, false) != doskey::kNone)
+            if (event.type == EventType::kKeyDown && !takeSoundKey(event) && dosKey(event, false) != doskey::kNone)
                 _isPaused = false;
+    _sound.setPaused(false);
 }
 
 // By 0x6852, which acts on some of the control keys itself. Ctrl+P is a
-// pause until the next key; the others are for the joystick and the sound.
-void Display::takeKey(DosKey key) {
-    constexpr std::array<DosKey, 4> kOwn = {0x0a, 0x0b, 0x11, 0x13};
+// pause until the next key; Ctrl+J and Ctrl+K are for the joystick.
+void Display::takeKey(const Event &event) {
     constexpr DosKey kPause = 0x10;
+    constexpr DosKey kJoystick = 0x0a;
+    constexpr DosKey kKeyboard = 0x0b;
+    if (takeSoundKey(event))
+        return;
+    const DosKey key = dosKey(event, _isTyping);
     if (key == kPause)
         _isPaused = true;
-    else if (key != doskey::kNone && std::ranges::find(kOwn, key) == kOwn.end())
+    else if (key != doskey::kNone && key != kJoystick && key != kKeyboard)
         _keys.push_back(key);
+}
+
+bool Display::takeSoundKey(const Event &event) {
+    if ((event.mods & keymod::kCtrl) == 0 || (event.key != 's' && event.key != 'q'))
+        return false;
+    _sound.setOn(event.key == 's');
+    return true;
 }
 
 } // namespace reluva::testdrive

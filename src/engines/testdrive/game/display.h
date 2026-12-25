@@ -6,14 +6,17 @@
 // The game's window, the clock it goes by and the keys typed in it:
 // docs/engines/testdrive/systems/screens.md.
 
+#include "audio/pc_speaker.h"
 #include "common/events.h"
 #include "common/system.h"
 #include "common/types.h"
 #include "engines/testdrive/game/canvas.h"
+#include "engines/testdrive/game/sound.h"
 #include "engines/testdrive/game_data.h"
 
 #include <cstdint>
 #include <deque>
+#include <functional>
 
 namespace reluva::testdrive {
 
@@ -38,21 +41,27 @@ constexpr DosKey kClosed = 0xffff; ///< None: the player has closed the game.
  * The picture on the screen, which one screen of the game leaves to the
  * next, and the waits between its changes. It's shown as time passes, so
  * a wait has to follow each change. Once the player has closed the game no
- * wait takes any time, and those for a key give kClosed.
+ * wait takes any time, and those for a key give kClosed. The sound goes by
+ * the same clock.
  */
 class Display {
 public:
     static constexpr int kWidth = 320;
     static constexpr int kHeight = 200;
+    static constexpr int kTicksPerSecond = 100;
+
+    /** Is given what the speaker is, once a tick. */
+    using Speaker = std::function<void(const audio::SpeakerTone &)>;
 
     /** `system` and `data` have to outlive this. */
-    Display(System &system, const GameData &data);
+    Display(System &system, const GameData &data, Speaker speaker = {});
 
     /** Opens the window. */
     Error open();
     bool isClosed() const { return _isClosed; }
 
     Canvas &screen() { return _screen; }
+    Sound &sound() { return _sound; }
 
     /** Starts a wait of so many ticks, 100 a second, in place of the one there was. */
     void startWait(int ticks) { _waitEnd = _tick + uint64_t(ticks); }
@@ -72,15 +81,19 @@ public:
     bool waitForTick();
     /** The next thing that's happened, but for the game's closing; false if there's none. */
     bool nextEvent(Event &event);
+    /** Ctrl-S and Ctrl-Q turn the sound on and off, everywhere. Whether it was one of them. */
+    bool takeSoundKey(const Event &event);
 
 private:
     void takeKeys();
-    void takeKey(DosKey key);
+    void takeKey(const Event &event);
     void show();
 
     System &_system;
     const GameData &_data;
     Canvas _screen;
+    Sound _sound;
+    Speaker _speaker;
     Surface _picture; ///< What's shown.
     uint64_t _tick = 0;
     uint64_t _start = 0;   ///< When the first tick was, by the system's clock.

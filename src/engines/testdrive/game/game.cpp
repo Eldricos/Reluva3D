@@ -7,6 +7,7 @@
 #include "common/save_replace.h"
 #include "common/stream.h"
 #include "engines/testdrive/game/driving.h"
+#include "engines/testdrive/game/sound.h"
 #include "engines/testdrive/game_files.h"
 
 #include <algorithm>
@@ -72,7 +73,9 @@ Error Game::run() {
 
 // A player who does nothing is shown the rest, and a demonstration.
 Game::Next Game::showIntro() {
+    _display.sound().playTune(Sound::Screen::kIntro);
     const DosKey key = _intro.play();
+    _display.sound().stopTune();
     _isDemonstration = key == doskey::kNone;
     if (key == doskey::kEscape)
         return Next::kLeave;
@@ -94,7 +97,9 @@ Game::Next Game::showScores() {
 }
 
 void Game::enterScore() {
+    _display.sound().playTune(Sound::Screen::kName);
     const std::string name = _scoreScreens.askName(_car);
+    _display.sound().stopTune();
     addScore(_scores,
              {name.substr(0, name.find_last_not_of(' ') + 1), ScoreScreens::nameInTable(_data.cars[_car]), _points});
     if (!_saves.empty() && !replaceSaveFile(_saves / kScores, writeScores(_scores)))
@@ -121,7 +126,9 @@ bool Game::chooseCar() {
         if (isSame)
             return true;
     }
+    _display.sound().playTune(Sound::Screen::kCars);
     const CarPages::Choice choice = _carPages.choose(_isDemonstration, _seed);
+    _display.sound().stopTune();
     if (choice.key == doskey::kEscape)
         return false;
     _car = choice.car;
@@ -167,6 +174,7 @@ StageEnd::Way Game::driveStages(Error &error) {
             return StageEnd::Way::kLeft;
         StageEnd end;
         error = _driver.drive({_car, stage, _isDemonstration, carsLeft}, end);
+        _display.sound().cut();
         _display.screen().openWindow();
         if (error || _display.isClosed())
             return StageEnd::Way::kLeft;
@@ -184,7 +192,9 @@ StageEnd::Way Game::driveStages(Error &error) {
         if (stage == kLast)
             return end.way;
         carsLeft = end.carsLeft + kMoreCars;
+        _display.sound().playTune(Sound::Screen::kGasStation);
         _gasStation.visit(_car, report, _seed);
+        _display.sound().stopTune();
         if (report.isTooSlow())
             return StageEnd::Way::kGameOver;
     }

@@ -33,6 +33,9 @@ public:
     /** What a step changed. Each step has to be drawn, as it draws over the one before. */
     void draw(Canvas &screen, const DrivingState &state);
 
+    /** Whether the radar detector is lit for a radar ahead, which it is for 8 steps in 16. */
+    static bool isRadarNear(const DrivingState &state);
+
 private:
     enum class Wheel : uint8_t { kLeft, kStraight, kRight };
     static constexpr size_t kWheels = 3;

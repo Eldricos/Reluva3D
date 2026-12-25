@@ -19,9 +19,9 @@ namespace reluva::testdrive {
  */
 class DrivingKeys {
 public:
-    /** A key (common/events.h) goes down, or up. */
+    /** A key (common/events.h) goes down, or up. A letter with Ctrl is one that does nothing here. */
     ///@{
-    void press(uint32_t key);
+    void press(uint32_t key, bool withControl = false);
     void release(uint32_t key);
     ///@}
     /** A key is still down: this counts only for a direction held since before the drive. */
