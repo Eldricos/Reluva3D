@@ -226,7 +226,112 @@ struct Reading {
     std::string file; // its name
     std::vector<std::string> sounds;
     std::vector<std::string> &warnings;
+    // The new things this file makes, with their kinds, for settings that name one before it's made.
+    std::vector<std::pair<std::string, ThingKind>> coming;
+
+    ThingKind kindOf(const std::string &name, bool &found) const {
+        const int i = catalog.find(name);
+        found = i >= 0;
+        if (found)
+            return catalog[i].kind;
+        for (const auto &[n, kind] : coming)
+            if (n == name) {
+                found = true;
+                return kind;
+            }
+        return ThingKind::kDecoration;
+    }
+    bool isThing(const std::string &name) const {
+        bool found = false;
+        kindOf(name, found);
+        return found;
+    }
+    bool isProjectile(const std::string &name) const {
+        bool found = false;
+        return kindOf(name, found) == ThingKind::kProjectile && found;
+    }
 };
+
+struct FlagName {
+    const char *name;
+    uint32_t bit;
+};
+
+constexpr FlagName kFlagNames[] = {
+    {"solid", defflag::kSolid},     {"shootable", defflag::kShootable}, {"flying", defflag::kFlying},
+    {"hanging", defflag::kHanging}, {"countkill", defflag::kCountKill}, {"countitem", defflag::kCountItem},
+    {"noblood", defflag::kNoBlood}, {"shadow", defflag::kShadow},       {"boss", defflag::kBoss},
+};
+
+// A flags= value: names that set the flags, or names each after + or - that add to or take from `flags`.
+bool parseThingFlags(const std::string &value, uint32_t &flags) {
+    std::vector<std::string> words;
+    for (std::string &w : text::split(value, ','))
+        for (std::string &part : text::split(text::trim(w), ' '))
+            if (!part.empty())
+                words.push_back(part);
+    if (words.empty())
+        return false;
+    if (words.size() == 1 && words[0] == "none") {
+        flags = 0;
+        return true;
+    }
+    const bool changes = words[0][0] == '+' || words[0][0] == '-';
+    uint32_t out = changes ? flags : 0;
+    for (const std::string &w : words) {
+        const bool sign = w[0] == '+' || w[0] == '-';
+        if (sign != changes)
+            return false;
+        const std::string name = sign ? w.substr(1) : w;
+        const auto f = std::find_if(std::begin(kFlagNames), std::end(kFlagNames),
+                                    [&](const FlagName &n) { return name == n.name; });
+        if (f == std::end(kFlagNames))
+            return false;
+        if (w[0] == '-')
+            out &= ~f->bit;
+        else
+            out |= f->bit;
+    }
+    flags = out;
+    return true;
+}
+
+// The kinds a new thing may be made, from one of them.
+constexpr std::pair<const char *, ThingKind> kKindNames[] = {
+    {"monster", ThingKind::kMonster},
+    {"item", ThingKind::kPickup},
+    {"decoration", ThingKind::kDecoration},
+    {"terminal", ThingKind::kTerminal},
+};
+
+bool changeableKind(ThingKind kind) {
+    return std::any_of(std::begin(kKindNames), std::end(kKindNames), [&](const auto &k) { return k.second == kind; });
+}
+
+// A new thing's name, as maps write it: lower-case letters, digits and '_'.
+bool thingNamed(std::string_view name) {
+    return !name.empty() && std::all_of(name.begin(), name.end(), [](char c) {
+        return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_';
+    });
+}
+
+// What frames=<to> renames by default: the base's first frame up to its first '_' or digit (GRUNT of GRUNT_STAND).
+std::string frameStem(const std::string &frame) {
+    size_t n = 0;
+    while (n < frame.size() && frame[n] != '_' && !(frame[n] >= '0' && frame[n] <= '9'))
+        ++n;
+    return frame.substr(0, n);
+}
+
+// A frame renamed if it starts with `from` as a word: GRUNT_WALK1 and GRUNT2, not GRUNTS.
+std::string renamed(const std::string &frame, const std::string &from, const std::string &to) {
+    if (from.empty() || frame.compare(0, from.size(), from) != 0)
+        return frame;
+    if (frame.size() > from.size() && frame[from.size()] != '_' &&
+        !(frame[from.size()] >= '0' && frame[from.size()] <= '9'))
+        return frame;
+    return to + frame.substr(from.size());
+}
 
 // A sound by its name, in any case; kNone's empty name isn't one.
 bool soundNamed(const Reading &r, std::string_view value, Sound &sound) {
@@ -253,10 +358,10 @@ bool frameNamed(std::string_view value, std::string &frame) {
 constexpr std::array kAmmoNames = {"bullets", "shells", "cells", "rockets"};
 static_assert(kAmmoNames.size() == size_t(kAmmoTypes));
 
-// A section's settings for a thing that's there: Strata's own, or one made by an earlier section.
-void applyThing(const Reading &r, ThingDef &d, const IniSection &section) {
-    const ThingCatalog &catalog = r.catalog;
+// A section's settings for a thing: Strata's own, or a new one (`made`) whose base= and frames= are already used.
+void applyThing(const Reading &r, ThingDef &d, const IniSection &section, bool made) {
     const ThingDef before = d;
+    const bool place = d.kind == ThingKind::kPlayerStart || d.kind == ThingKind::kTeleportDest;
     // Where each range's ends were last set, for a warning about the pair.
     int damageLine = section.line;
     int meleeLine = section.line;
@@ -268,20 +373,43 @@ void applyThing(const Reading &r, ThingDef &d, const IniSection &section) {
             damageLine = v.line;
         if (key == "melee_min" || key == "melee_max")
             meleeLine = v.line;
-        if (key == "label") {
+        if (key == "base" || key == "frames") {
+            if (!made)
+                set.warn("[" + section.name + "] is one of Strata's own; " + key + "= is for a new thing");
+        } else if (key == "label") {
             d.label = value;
         } else if (key == "message") {
             d.message = value;
+        } else if (key == "category") {
+            d.category = value;
+        } else if (key == "editor_frame") {
+            if (!frameNamed(value, d.editorFrame))
+                set.warn(value + " isn't a frame's name");
+        } else if (key == "flags") {
+            if (place)
+                set.warn("a place's flags stay as they are");
+            else if (!parseThingFlags(value, d.flags))
+                set.warn(value + " isn't a list of flags, or of flags each after + or -");
+        } else if (key == "kind") {
+            const auto k = std::find_if(std::begin(kKindNames), std::end(kKindNames),
+                                        [&](const auto &n) { return value == n.first; });
+            if (!made)
+                set.warn("only a new thing's kind can be changed");
+            else if (!changeableKind(d.kind))
+                set.warn("a projectile's, an effect's or a place's kind stays as it is");
+            else if (k == std::end(kKindNames))
+                set.warn(value + " isn't monster, item, decoration or terminal");
+            else
+                d.kind = k->second;
         } else if (key == "drop") {
             if (value == "-")
                 d.drop.clear();
-            else if (catalog.find(value) >= 0)
+            else if (r.isThing(value))
                 d.drop = value;
             else
                 set.warn("no thing called " + value);
         } else if (key == "projectile") {
-            const int p = catalog.find(value);
-            if (p >= 0 && catalog[p].kind == ThingKind::kProjectile)
+            if (r.isProjectile(value))
                 d.projectile = value;
             else
                 set.warn(value + " isn't a projectile");
@@ -808,6 +936,51 @@ ThingCatalog::ThingCatalog() : _weapons(builtInWeapons()) {
         d.spawn = s;
         add(d);
     }
+    for (ThingDef &d : _defs)
+        measureStates(d);
+}
+
+void ThingCatalog::measureStates(ThingDef &d) const {
+    std::vector<int> todo;
+    for (const int run : {d.spawn, d.see, d.melee, d.missile, d.pain, d.death})
+        if (run >= 0)
+            todo.push_back(run);
+    std::vector<bool> seen(_states.size());
+    int low = int(_states.size());
+    int high = -1;
+    while (!todo.empty()) {
+        const int st = todo.back();
+        todo.pop_back();
+        if (seen[size_t(st)])
+            continue;
+        seen[size_t(st)] = true;
+        low = std::min(low, st);
+        high = std::max(high, st);
+        if (_states[size_t(st)].next >= 0)
+            todo.push_back(_states[size_t(st)].next);
+    }
+    d.firstState = high >= 0 ? low : 0;
+    d.stateCount = high >= 0 ? high - low + 1 : 0;
+}
+
+void ThingCatalog::copyStates(ThingDef &d, const std::string &from, const std::string &to) {
+    const int first = d.firstState;
+    const int count = d.stateCount;
+    const int at = int(_states.size());
+    // Within the run, a state goes on to its copy; one not on the kind's way that went beyond it stops.
+    const auto moved = [&](int st) { return st >= first && st < first + count ? st - first + at : kStop; };
+    for (int i = 0; i < count; ++i) {
+        State st = _states[size_t(first + i)];
+        st.frame = renamed(st.frame, from, to);
+        if (st.next >= 0)
+            st.next = moved(st.next);
+        _states.push_back(std::move(st));
+    }
+    for (int *run : {&d.spawn, &d.see, &d.melee, &d.missile, &d.pain, &d.death})
+        if (*run >= 0)
+            *run = moved(*run);
+    d.firstState = at;
+    d.editorFrame = renamed(d.editorFrame, from, to);
 }
 
 int ThingCatalog::find(std::string_view name) const {
@@ -826,28 +999,117 @@ std::vector<std::string> ThingCatalog::applyOverrides(const std::filesystem::pat
         return warnings;
     }
     const std::string fileName = file.filename().string();
-    Reading r{*this, fileName, sounds, warnings};
+    Reading r{*this, fileName, sounds, warnings, {}};
     if (r.sounds.empty())
         r.sounds.assign(kSoundNames.begin(), kSoundNames.end());
+    const auto warn = [&](int line, const std::string &what) {
+        warnings.push_back(fileName + " line " + std::to_string(line) + ": " + what);
+    };
+    const auto isWeapon = [](const IniSection &section) { return section.name.rfind(kWeaponSection, 0) == 0; };
+    const auto lastValue = [](const IniSection &section, const char *key) -> const IniValue * {
+        const IniValue *found = nullptr;
+        for (const IniValue &v : section.values)
+            if (v.key == key)
+                found = &v;
+        return found;
+    };
+
+    // Sections naming no thing there is make new ones, each from its base.
+    struct Fresh {
+        const IniSection *section;
+        const IniValue *base;
+        bool ready = false;
+    };
+    std::vector<Fresh> fresh;
     for (const IniSection &section : ini) {
-        if (section.name.rfind(kWeaponSection, 0) == 0) {
-            const std::string_view name = std::string_view(section.name).substr(std::strlen(kWeaponSection));
-            const auto w =
-                std::find_if(_weapons.begin(), _weapons.end(), [&](const WeaponDef &d) { return d.name == name; });
-            if (w == _weapons.end())
-                warnings.push_back(fileName + " line " + std::to_string(section.line) + ": no weapon called [" +
-                                   section.name + "]");
-            else
-                applyWeapon(r, *w, section);
+        if (isWeapon(section) || find(section.name) >= 0)
+            continue;
+        const IniValue *base = lastValue(section, "base");
+        if (!base)
+            warn(section.line, "no thing called [" + section.name + "]; a new thing needs base= to start from");
+        else if (!thingNamed(section.name))
+            warn(section.line, "[" + section.name + "]: a new thing's name is of lower-case letters, digits and _");
+        else
+            fresh.push_back({&section, base});
+    }
+    const auto freshNamed = [&](const std::string &name) {
+        return std::find_if(fresh.begin(), fresh.end(), [&](const Fresh &f) { return f.section->name == name; });
+    };
+    // Each after its base, so one may be made from another made here, whatever their order in the file.
+    std::vector<const Fresh *> order;
+    for (bool more = true; more;) {
+        more = false;
+        for (Fresh &f : fresh) {
+            const auto base = freshNamed(f.base->value);
+            if (!f.ready && (find(f.base->value) >= 0 || (base != fresh.end() && base->ready))) {
+                f.ready = more = true;
+                order.push_back(&f);
+            }
+        }
+    }
+    for (const Fresh &f : fresh) {
+        if (f.ready)
+            continue;
+        // Made from nothing there is, or from itself by way of others; or from one that can't be made itself.
+        Setting set(*f.base, fileName, f.section->name, warnings);
+        auto b = freshNamed(f.base->value);
+        if (b == fresh.end()) {
+            set.warn("no thing called " + f.base->value);
             continue;
         }
-        const int i = find(section.name);
-        if (i < 0) {
-            warnings.push_back(fileName + " line " + std::to_string(section.line) + ": no thing called [" +
-                               section.name + "]");
-            continue;
+        std::string path = f.section->name;
+        bool loop = false;
+        for (size_t steps = 0; b != fresh.end() && steps <= fresh.size() && !loop; ++steps) {
+            path += " from " + b->section->name;
+            loop = b->section->name == f.section->name;
+            b = freshNamed(b->base->value);
         }
-        applyThing(r, _defs[size_t(i)], section);
+        set.warn(loop ? "made from itself: " + path : f.base->value + " can't be made");
+    }
+    for (const Fresh *f : order) {
+        // Kinds can't change to or from a projectile's, so the base's says whether it's one.
+        bool found = false;
+        r.coming.emplace_back(f->section->name, r.kindOf(f->base->value, found));
+    }
+
+    for (const IniSection &section : ini)
+        if (!isWeapon(section) && find(section.name) >= 0)
+            applyThing(r, _defs[size_t(find(section.name))], section, false);
+    for (const Fresh *f : order) {
+        const IniSection &section = *f->section;
+        ThingDef d = _defs[size_t(find(f->base->value))];
+        d.name = section.name;
+        d.label = section.name;
+        std::string from;
+        std::string to;
+        if (const IniValue *frames = lastValue(section, "frames")) {
+            const Setting set(*frames, fileName, section.name, warnings);
+            const size_t colon = frames->value.find(':');
+            const bool named = colon == std::string::npos ? frameNamed(frames->value, to)
+                                                          : frameNamed(frames->value.substr(0, colon), from) &&
+                                                                frameNamed(frames->value.substr(colon + 1), to);
+            if (colon == std::string::npos && named && d.spawn >= 0)
+                from = frameStem(_states[size_t(d.spawn)].frame);
+            if (!named)
+                set.warn(frames->value + " isn't a frame's name, or two with : between");
+            else if (from.empty())
+                set.warn(f->base->value + "'s frames have no name to change: give the part to change, as OLD:NEW");
+        }
+        copyStates(d, from, to);
+        _defs.push_back(std::move(d));
+        applyThing(r, _defs.back(), section, true);
+    }
+
+    for (const IniSection &section : ini) {
+        if (!isWeapon(section))
+            continue;
+        const std::string_view name = std::string_view(section.name).substr(std::strlen(kWeaponSection));
+        const auto w =
+            std::find_if(_weapons.begin(), _weapons.end(), [&](const WeaponDef &d) { return d.name == name; });
+        if (w == _weapons.end())
+            warn(section.line, "no weapon called [" + section.name + "]");
+        else
+            applyWeapon(r, *w, section);
     }
     return warnings;
 }

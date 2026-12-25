@@ -359,6 +359,116 @@ void testSoundsByName(const std::filesystem::path &tmp) {
     CHECK(plain.applyOverrides(tmp / "things.ini").size() == 4);
 }
 
+// things.ini makes new things from others: their states copied with frames renamed, made in the order their
+// bases need whatever the file's, and with the settings only a new thing may have.
+void testNewThings(const std::filesystem::path &tmp) {
+    write(tmp / "things.ini", "[captain]\nbase=guard\nlabel=Captain\n"
+                              "[guard]\nbase=grunt\nframes=GUARD\nhealth=45\nflags=+shadow,-countkill\n"
+                              "category=Guards\nsight_sound=human_pain\neditor_frame=guard_aim\n"
+                              "[grunt]\ndrop=gem\n"
+                              "[dead_guard]\nbase=dead_grunt\nframes=GUARD\n"
+                              "[gem]\nbase=key_red\nframes=KEY_RED:GEM\nkind=decoration\nflags=solid\n"
+                              "[orb]\nbase=plasma\nframes=ORB\n"
+                              "[drone]\nprojectile=orb\n[weapon:plasma_gun]\nprojectile=orb\n");
+    ThingCatalog things;
+    const ThingDef grunt = things[things.find("grunt")];
+    CHECK(things.applyOverrides(tmp / "things.ini").empty());
+    CHECK(things.find("guard") >= 0 && things.find("captain") >= 0 && things.find("gem") >= 0);
+    if (things.find("guard") < 0 || things.find("captain") < 0 || things.find("gem") < 0 || things.find("orb") < 0)
+        return;
+    const ThingDef &guard = things[things.find("guard")];
+    const auto &states = things.states();
+    CHECK(guard.kind == ThingKind::kMonster && guard.health == 45 && guard.label == "guard");
+    CHECK(guard.flags == ((grunt.flags | defflag::kShadow) & ~defflag::kCountKill));
+    CHECK(guard.category == "Guards" && guard.editorFrame == "GUARD_AIM");
+    CHECK(guard.sightSound == Sound::kHumanPain && guard.deathSound == grunt.deathSound);
+    CHECK(guard.damageMin == grunt.damageMin && guard.drop == "gem"); // as its base is in this project
+    CHECK(guard.stateCount == grunt.stateCount && guard.firstState != grunt.firstState);
+    for (int i = 0; i < guard.stateCount; ++i) {
+        const State &mine = states[size_t(guard.firstState + i)];
+        const State &its = states[size_t(grunt.firstState + i)];
+        CHECK(mine.frame == "GUARD" + its.frame.substr(5));
+        CHECK(mine.tics == its.tics && mine.act == its.act);
+        CHECK(mine.next == (its.next < 0 ? its.next : its.next - grunt.firstState + guard.firstState));
+    }
+    CHECK(guard.see - guard.firstState == grunt.see - grunt.firstState);
+
+    const ThingDef &captain = things[things.find("captain")];
+    CHECK(captain.label == "Captain" && captain.health == 45 && captain.firstState != guard.firstState);
+    CHECK(states[size_t(captain.spawn)].frame == "GUARD_STAND");
+    CHECK(states[size_t(things[things.find("dead_guard")].spawn)].frame == "GUARD_DEAD");
+    const ThingDef &gem = things[things.find("gem")];
+    CHECK(gem.kind == ThingKind::kDecoration && gem.flags == defflag::kSolid && gem.editorFrame == "GEM");
+    CHECK(states[size_t(gem.spawn)].frame == "GEM" && states[size_t(states[size_t(gem.spawn)].next)].frame == "GEM2");
+    CHECK(things[things.find("orb")].kind == ThingKind::kProjectile);
+    CHECK(states[size_t(things[things.find("orb")].spawn)].frame == "ORB1");
+    CHECK(things[things.find("drone")].projectile == "orb" && things.weapon(kPlasmaGun).projectile == "orb");
+
+    // A map may hold them, and the editor's checks know them.
+    Kit k;
+    Level level;
+    std::string error;
+    CHECK(edit::drawRectangle(level, {0, 0}, {256, 256}, k.style(), error) != kNone);
+    level.things.push_back({"player1", {64, 64}, 0, thingflag::kAllSkills, 0});
+    level.things.push_back({"guard", {128, 128}, 0, thingflag::kAllSkills, 0});
+    level.rebuild();
+    Level back;
+    CHECK(!parseMap(writeMap(level, k.textures), k.textures, back));
+    CHECK(back.things.size() == 2 && back.things[1].type == "guard");
+    back.rebuild();
+    for (const Problem &p : checkMap(back, k.textures, things))
+        CHECK(p.text.find("isn't a kind of thing") == std::string::npos);
+    bool unknown = false;
+    for (const Problem &p : checkMap(back, k.textures, k.things))
+        unknown = unknown || p.text.find("isn't a kind of thing") != std::string::npos;
+    CHECK(unknown);
+}
+
+// What a new thing can't be made from, or can't have, is left out with a warning naming its line.
+void testNewThingsRefused(const std::filesystem::path &tmp) {
+    write(tmp / "things.ini", "[nobase]\nhealth=3\n"                                                     // 1-2
+                              "[Bad Name]\nbase=grunt\n"                                                 // 3-4
+                              "[a]\nbase=b\n[b]\nbase=a\n"                                               // 5-8
+                              "[c]\nbase=a\n[d]\nbase=nothing\n"                                         // 9-12
+                              "[e]\nbase=grunt\nframes=bad-name\nflags=+shadow,solid\nkind=projectile\n" // 13-17
+                              "editor_frame=a b\n"                                                       // 18
+                              "[f]\nbase=rocket\nkind=monster\n"                                         // 19-21
+                              "[grunt]\nbase=crawler\nframes=X\nkind=decoration\nflags=+nothing\n"       // 22-26
+                              "[player1]\nflags=solid\n");                                               // 27-28
+    ThingCatalog things;
+    const ThingDef grunt = things[things.find("grunt")];
+    const auto warnings = things.applyOverrides(tmp / "things.ini");
+    CHECK(warned(warnings, "things.ini line 1: no thing called [nobase]"));
+    CHECK(warned(warnings, "things.ini line 3: [Bad Name]: "));
+    CHECK(warned(warnings, "things.ini line 6: [a] base: made from itself: a from b from a"));
+    CHECK(warned(warnings, "things.ini line 8: [b] base: made from itself: b from a from b"));
+    CHECK(warned(warnings, "things.ini line 10: [c] base: a can't be made"));
+    CHECK(warned(warnings, "things.ini line 12: [d] base: no thing called nothing"));
+    CHECK(warned(warnings, "things.ini line 15: [e] frames: "));
+    CHECK(warned(warnings, "things.ini line 16: [e] flags: "));
+    CHECK(warned(warnings, "things.ini line 17: [e] kind: "));
+    CHECK(warned(warnings, "things.ini line 18: [e] editor_frame: "));
+    CHECK(warned(warnings, "things.ini line 21: [f] kind: "));
+    CHECK(warned(warnings, "things.ini line 23: [grunt] base: "));
+    CHECK(warned(warnings, "things.ini line 24: [grunt] frames: "));
+    CHECK(warned(warnings, "things.ini line 25: [grunt] kind: "));
+    CHECK(warned(warnings, "things.ini line 26: [grunt] flags: "));
+    CHECK(warned(warnings, "things.ini line 28: [player1] flags: "));
+    CHECK(warnings.size() == 16);
+    for (const char *never : {"nobase", "Bad Name", "a", "b", "c", "d"})
+        CHECK(things.find(never) < 0);
+    // What's wrong in a new thing's section leaves it made, as its base.
+    CHECK(things.find("e") >= 0 && things.find("f") >= 0);
+    if (things.find("e") >= 0) {
+        const ThingDef &e = things[things.find("e")];
+        CHECK(e.kind == grunt.kind && e.flags == grunt.flags && e.editorFrame == grunt.editorFrame);
+        CHECK(things.states()[size_t(e.spawn)].frame == "GRUNT_STAND");
+    }
+    const ThingDef &now = things[things.find("grunt")];
+    CHECK(now.kind == grunt.kind && now.flags == grunt.flags && now.spawn == grunt.spawn);
+    CHECK(things[things.find("player1")].flags == ThingCatalog()[things.find("player1")].flags);
+}
+
 // strata.ini: a lone episode's own title and keys Strata doesn't know survive a save, and a start
 // no map can have is refused.
 void testProjectFile(const std::filesystem::path &tmp) {
@@ -529,6 +639,8 @@ static const reluva::test::Suite
                {"drag to the edge", [](const std::filesystem::path &tmp) { testDragToEdge(tmp); }},
                {"many walls", [](const std::filesystem::path &tmp) { testManyWalls(tmp); }},
                {"remove message", [](const std::filesystem::path &tmp) { testRemoveMessage(tmp); }},
+               {"new things", [](const std::filesystem::path &tmp) { testNewThings(tmp); }},
+               {"new things refused", [](const std::filesystem::path &tmp) { testNewThingsRefused(tmp); }},
                {"sounds by name", [](const std::filesystem::path &tmp) { testSoundsByName(tmp); }},
                {"weapons in things.ini", [](const std::filesystem::path &tmp) { testWeaponsIni(tmp); }},
                {"things.ini", [](const std::filesystem::path &tmp) { testThingsIni(tmp); }},

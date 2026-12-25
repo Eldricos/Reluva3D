@@ -8,8 +8,8 @@ Everything on a map that isn't a wall or a sector is a *thing*: the
 player's start, monsters, items, weapons, keys, decorations, terminals
 and teleport destinations. Their kinds are the engine's own; a map names
 them by type ([smap.md](smap.md#things)), and a project changes their
-numbers and words in its `things.ini`. The editor's **Things** list
-shows each by its label, in its category.
+numbers and words in its `things.ini`, and makes new things from them.
+The editor's **Things** list shows each by its label, in its category.
 
 ## Layout
 
@@ -45,6 +45,9 @@ stays as it is:
 | `splash` | A projectile's or barrel's splash radius | 0 to 1024 |
 | `amount` | What an item gives: health, armour, ammunition, or a powerup's ticks | 0 to 1000000 |
 | `sight_sound`, `pain_sound`, `death_sound` | A monster's sound as it wakes, as it flinches, and as it dies (a projectile's as it bursts, a barrel's as it explodes); `-` for none | A sound's name ([content.md](../systems/content.md#sounds)), in any case |
+| `flags` | What it is: `solid` (blocks movement), `shootable` (takes damage), `flying` (no gravity), `hanging` (placed at the ceiling), `countkill`, `countitem` (counted on the tally), `noblood` (sparks when hit), `shadow` (nearly invisible, and shots at it go wide), `boss` (no blast damage from its own kind). Names between commas set its flags to those; names each after `+` or `-` add to or take from its own; `none` for none | Not for `player1` or `teleport_dest` |
+| `category` | Its heading in the editor's **Things** list; empty, it isn't in the list | |
+| `editor_frame` | The frame the editor shows it by | A frame's name, of letters, digits and `_` |
 | `active_sound`, `attack_sound` | A monster's sound now and then as it hunts, and as it strikes or shoots (one firing projectiles is heard by its projectile's, which is heard as it's fired); `-` for none | A sound's name |
 
 ```ini
@@ -56,6 +59,41 @@ drop=-
 [medkit]
 amount=30
 message=Picked up a field kit.
+```
+
+### New things
+
+A section naming no thing there is makes one, from the thing its `base`
+names: one of Strata's own, or one another section makes, before or
+after it in the file. It starts as its base is in the project (the
+base's own section applied), with its name as its label and copies of
+its base's states, and then the rest of its section changes it as any
+thing's would. Its name, the type a map gives it, is of lower-case
+letters, digits and `_`.
+
+| Key | What | Range |
+|---|---|---|
+| `base` | The thing it's made from | A thing's type |
+| `frames` | Renames the copies' frames: `frames=GUARD` changes the start of every frame that starts as its base's first frame does up to its first `_` or digit (`GRUNT` of `GRUNT_STAND`), so `GRUNT_WALK1` is `GUARD_WALK1`; `frames=KEY_RED:GEM` changes `KEY_RED` instead, so `KEY_RED2` is `GEM2`. Only a frame that starts with the part as a whole word, followed by `_`, a digit or nothing, is changed: the explosion a rocket shares with the barrel (`BOOM1`) isn't | A frame's name, or two with `:` between |
+| `kind` | What it is in play and in the editor: `monster`, `item`, `decoration` or `terminal` | A new thing made from one of those |
+
+The new frames' pictures are the project's, in `sprites/` by their names
+([content.md](../systems/content.md#sprites)); until there's one, a frame
+is drawn as the engine's missing-picture sign. The editor lists the new
+things with Strata's, maps place them by type, and the editor's checks
+and `reluva-tool strata check` know them.
+
+```ini
+[guard]
+base=grunt
+frames=GUARD
+label=Guard (pistol)
+health=40
+sight_sound=guard_halt
+
+[dead_guard]
+base=dead_grunt
+frames=GUARD
 ```
 
 ### Weapons
@@ -108,7 +146,7 @@ frames=REVOLVER REVOLVER_FIRE
 The file is read line by line, in its order: `[name]` begins a
 section, `key=value` sets something in it, and lines starting `#` or `;`
 are comments. A section named twice is read as one. A section naming no
-thing, a key that isn't one, a value that isn't a number where one is
+thing and giving no `base`, a key that isn't one, a value that isn't a number where one is
 wanted or is out of its range, a `drop` or `projectile` naming no such
 thing, a sound no file or built-in sound has, a setting before any
 section, and a line that is neither, is left
@@ -117,6 +155,23 @@ out with a warning naming the file and the line (`things.ini line 4:
 damage range whose least is more than its most. The warnings are counted
 on the title screen and listed in the editor's map info. Saved games keep things by type, so a project that changes its
 `things.ini` still loads its saves.
+
+A section that would make a new thing but has no `base`, a new thing's
+name of other characters, a `base` naming no thing, and things made from
+each other in a ring (`[a] base=b`, `[b] base=a`), make nothing, with a
+warning; so does a thing made from one of those. In a section of
+Strata's own things, `base`, `frames` and `kind` are left out with a
+warning, as are `flags` for `player1` and `teleport_dest`, and a `kind`
+for a new thing made from a projectile, an effect or a place: those
+keep theirs. Anything else wrong in a new thing's section is left out as
+in any other, the thing still made.
+
+Not supported: states of a new thing's own (its frames are its base's
+renamed, each shown as long and doing what its base's did); a new item
+giving something no built-in item gives (it gives what its base does,
+`amount` changing how much); a new player start or teleport
+destination; and renaming the frames of Strata's own things, whose
+pictures are replaced by putting ones of the same names in `sprites/`.
 
 A weapon fires its pellets one after another: for each, if it has any
 spread (`spread` or `refire_spread`), a random number for its angle,

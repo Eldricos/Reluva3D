@@ -34,7 +34,7 @@ enum class Act : uint8_t {
 
 /** A step of a thing's animation: its picture, how long it shows, what it does, and what comes after. */
 struct State {
-    const char *frame;
+    std::string frame;
     int tics; // game ticks (1/60 s); -1 for ever
     Act act;
     int next;    // the state after; -1: the thing goes
@@ -143,6 +143,10 @@ struct ThingDef {
     int missile = -1;
     int pain = -1;
     int death = -1;
+    // The run of states its own go through: every state it can be in is in it, so a save keeps a state as a place
+    // in it. Another kind's may share it (a stalker's is a crawler's).
+    int firstState = 0;
+    int stateCount = 0;
     Sound sightSound = Sound::kNone;
     Sound painSound = Sound::kNone;
     Sound deathSound = Sound::kNone;
@@ -196,7 +200,9 @@ struct WeaponDef {
 
 /**
  * Every kind of thing, with its states: Strata's own, with what a
- * project's things.ini changes (docs/engines/strata/formats/things.md).
+ * project's things.ini changes and adds
+ * (docs/engines/strata/formats/things.md). The states, and their frames'
+ * names, live as long as the catalog.
  */
 class ThingCatalog {
 public:
@@ -205,7 +211,8 @@ public:
 
     /**
      * Applies a things.ini: [name] sections, each changing a thing's
-     * health, speed, radius, height, damage and the like.
+     * health, speed, radius, height, damage and the like, or making a new
+     * thing from another (`base=`).
      * @param sounds Every sound's name by its number (SoundBank::names()),
      *     for the settings that name one; empty for Strata's own only.
      * @return Lines about what couldn't be used, each naming the file and
@@ -227,6 +234,11 @@ public:
     const WeaponDef &weapon(int slot) const { return _weapons[size_t(slot)]; }
 
 private:
+    // Finds the run of states a kind's go through.
+    void measureStates(ThingDef &d) const;
+    // Gives a kind copies of its states, of its own at the end, the frames starting `from` renamed to start `to`.
+    void copyStates(ThingDef &d, const std::string &from, const std::string &to);
+
     std::vector<ThingDef> _defs;
     std::vector<State> _states;
     std::array<WeaponDef, kWeapons> _weapons;

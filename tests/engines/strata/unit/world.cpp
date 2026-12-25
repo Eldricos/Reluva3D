@@ -455,6 +455,33 @@ void testWeaponsInData(const std::filesystem::path &tmp) {
     CHECK(l.world->playerState().ammo == ammo);
 }
 
+// A thing things.ini makes from a grunt plays as one, in frames and states of its own, and isn't counted when
+// its flags say so.
+void testNewThingInPlay(const std::filesystem::path &tmp) {
+    Play p({512}, 0, {thing("player1", 64, 0), thing("guard", 300, 180)});
+    retune(p, tmp, "[guard]\nbase=grunt\nframes=GUARD\nflags=-countkill\nhealth=500\n");
+    const Actor *guard = find(p, "guard");
+    CHECK(guard != nullptr);
+    if (!guard)
+        return;
+    const ThingDef &d = p.things[guard->def];
+    CHECK(guard->health == 500);
+    CHECK(p.world->totalKills() == 0);
+    p.world->god = true;
+    bool fired = false;
+    bool own = true;
+    for (int i = 0; i < kTicRate * 4; ++i) {
+        p.run(1);
+        const std::string &frame = p.things.states()[size_t(guard->state)].frame;
+        fired = fired || frame == "GUARD_FIRE";
+        own = own && frame.rfind("GUARD_", 0) == 0 && guard->state >= d.firstState &&
+              guard->state < d.firstState + d.stateCount;
+    }
+    CHECK(guard->target == 0);
+    CHECK(fired);
+    CHECK(own);
+}
+
 // A terminal is read in reach, and not through a wall.
 void testTerminal(const std::filesystem::path &) {
     Play near({128}, 0, {thing("player1", 64, 0), thing("terminal", 110, 180, 1)});
@@ -610,6 +637,7 @@ static const reluva::test::Suite
                {"brute splash", [](const std::filesystem::path &tmp) { testBruteSplash(tmp); }},
                {"knockback", [](const std::filesystem::path &tmp) { testKnockback(tmp); }},
                {"weapons in data", [](const std::filesystem::path &tmp) { testWeaponsInData(tmp); }},
+               {"new thing in play", [](const std::filesystem::path &tmp) { testNewThingInPlay(tmp); }},
                {"terminal", [](const std::filesystem::path &tmp) { testTerminal(tmp); }},
                {"skills", [](const std::filesystem::path &tmp) { testSkills(tmp); }},
                {"save goes on", [](const std::filesystem::path &tmp) { testSaveGoesOn(tmp); }},
