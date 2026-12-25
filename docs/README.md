@@ -83,6 +83,7 @@ Laid out as `src/common/` is, a page per component:
 - **[dcl.md](common/dcl.md):** PKWARE DCL ("implode") compression.
 - **[ms-compress.md](common/ms-compress.md):** setup disks' compressed
   files (SZDD and KWAJ: `SETUP.EX_`).
+- **[lzexe.md](common/lzexe.md):** DOS programs packed by LZEXE.
 - **[wise.md](common/wise.md):** Wise installers, taken apart without
   running them.
 - **[installshield.md](common/installshield.md):** InstallShield
