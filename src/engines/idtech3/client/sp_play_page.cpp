@@ -28,7 +28,13 @@ namespace {
 
 constexpr float kServerBudgetMs = 40; // of the game's frames, each page frame
 
-bool badSaveName(const std::string &name); // below
+bool badSaveName(const std::string &name); // both below
+bool badSavePath(const std::string &path);
+
+// The save the player leaves the tour's decks in as they move between them.
+std::string hubSave(const std::string &map) {
+    return "hub/" + map;
+}
 
 // Whether a shader the game registers can be drawn: a script of that name,
 // or an image (its own file type, or .tga or .jpg in its place).
@@ -370,30 +376,22 @@ void SpPlayPage::runCommand(const std::string &line, bool fromGame) {
     _lastCommand = line;
     _lastCommandMs = _nowMs;
     const std::string cmd = fs::toLower(w[0]);
-    if (cmd == "map" || cmd == "devmap" || cmd == "spmap" || cmd == "maptransition") {
+    if (cmd == "map" || cmd == "devmap" || cmd == "spmap" || cmd == "maptransition" || cmd == "loadtransition") {
         if (w.size() < 2)
             return;
-        if (cmd == "maptransition" && _game && !_runningTransition) {
+        const bool carried = cmd == "maptransition" || cmd == "loadtransition";
+        if (carried && _game && !_runningTransition) {
             // The level's last frame first, for the next one's loading
             // screen (taken as this frame is drawn; see update()).
             _pendingTransition = line;
             return;
         }
-        // A level change carries the player over (maptransition); a new
-        // start doesn't, and forgets the last level's autosave.
-        if (_ui)
-            _ui->setCapture({}); // the loading screen shows the level's picture
-        if (cmd != "maptransition")
-            _nextScreenShot.clear(); // and the client game's, nothing in its place
-        if (cmd == "maptransition" && _game) {
+        // A level change carries the player over; a new start doesn't, and
+        // forgets the last level's autosave.
+        if (carried && _game)
             _game->savePlayer();
-        } else {
+        else
             _cvars.set("playersave", "");
-            if (w[1][0] != '_' && !_saveDir.empty()) {
-                std::error_code ec;
-                std::filesystem::remove(_saveDir / "auto.sav", ec);
-            }
-        }
         std::string map = fs::toLower(w[1]);
         if (map.size() > 4 && map.compare(map.size() - 4, 4, ".bsp") == 0)
             map.resize(map.size() - 4);
@@ -402,11 +400,28 @@ void SpPlayPage::runCommand(const std::string &line, bool fromGame) {
             _error = "There's no map " + map;
             return;
         }
-        _nextSpawnTarget = cmd == "maptransition" && w.size() >= 3 ? w[2] : std::string();
-        _nextLoadTransition = cmd == "maptransition";
+        _spawnTarget = carried && w.size() >= 3 ? w[2] : std::string();
+        // loadtransition, between the tour's decks: the one left is kept as
+        // it is, and one been to before comes back as it was.
+        _loadTransition = cmd == "loadtransition";
+        _carried = carried && _game;
+        if (_loadTransition && _game) {
+            saveGame(hubSave(_map), false);
+            std::vector<uint8_t> file;
+            if (_game && readSave(hubSave(map), file))
+                return startSaved(hubSave(map), std::move(file));
+        }
+        if (_ui)
+            _ui->setCapture({}); // the loading screen shows the level's picture
+        if (!carried)
+            _nextScreenShot.clear(); // and the client game's, nothing in its place
+        if ((!carried || !_game) && w[1][0] != '_' && !_saveDir.empty()) {
+            std::error_code ec;
+            std::filesystem::remove(_saveDir / "auto.sav", ec);
+        }
         start(int(it - _names.begin()));
     } else if (cmd == "disconnect") {
-        endGame();
+        leaveGame();
         if (_ui)
             if (Error err = _ui->setActiveMenu("main"))
                 menusStopped(err);
@@ -433,10 +448,18 @@ void SpPlayPage::runCommand(const std::string &line, bool fromGame) {
             return true;
         });
     } else if (cmd == "save") {
-        if (w.size() == 2)
-            saveGame(w[1], false);
-        else
+        if (w.size() != 2) {
             _lastCommand = "USAGE: save <filename>";
+        } else {
+            // F9's "quik*" is saved as "quik", but in the tour as "virtual"
+            // (0x426ad0).
+            const bool quick = fs::toLower(w[1]) == "quik*";
+            const std::string name = !quick ? w[1] : _cvars.integer("cg_virtualvoyager") ? "virtual" : "quik";
+            if (badSaveName(name))
+                _lastCommand = "Bad savegame name.";
+            else
+                saveGame(name, false);
+        }
     } else if (cmd == "load") {
         if (w.size() == 2)
             loadGame(w[1]);
@@ -446,9 +469,11 @@ void SpPlayPage::runCommand(const std::string &line, bool fromGame) {
         const std::string name = w.size() == 2 ? fs::toLower(w[1]) : std::string();
         if (name.empty() || name == "auto" || name == "exitholodeck" || _saveDir.empty()) {
             _lastCommand = "Can't wipe 'auto' or 'exitholodeck'";
-        } else if (badSaveName(w[1])) {
+        } else if (badSavePath(name)) {
             _lastCommand = "Bad savegame name.";
         } else {
+            // (With a folder too: the menus wipe the tour's hub/ saves as
+            // it's started again.)
             std::error_code ec;
             std::filesystem::remove(_saveDir / (w[1] + ".sav"), ec);
         }
@@ -497,6 +522,13 @@ void SpPlayPage::stop(const std::string &why) {
     endGame();
 }
 
+void SpPlayPage::leaveGame() {
+    if (_game && _game->clientGameRunning())
+        if (Error err = _game->endLevel())
+            std::fprintf(stderr, "The game's shutdown: %s\n", err.message.c_str());
+    endGame();
+}
+
 void SpPlayPage::endGame() {
     _game.reset();
     _recording.close();
@@ -515,7 +547,12 @@ void SpPlayPage::start(int index, int32_t loadMode, raven::SaveReader *save) {
         return;
     _index = index;
     _error.clear();
-    endGame();
+    // A player already in a game stays joined as the original's server
+    // changes level, so the game takes up what the last one's Shutdown left.
+    // Not for a game begun anew, which would have the last one's objectives.
+    const bool carried = std::exchange(_carried, false);
+    const bool joined = _game && _game->clientGameRunning() && (carried || save);
+    leaveGame();
     // The menus close as a level loads (SetActiveMenu(0)).
     if (_ui) {
         if (Error err = _ui->setActiveMenu(""))
@@ -574,14 +611,11 @@ void SpPlayPage::start(int index, int32_t loadMode, raven::SaveReader *save) {
     // the level started, then (but for an autosave) its time and
     // configstrings, then the game's own.
     _game->setSaveStream(nullptr, save);
-    _game->spawnTarget = std::exchange(_nextSpawnTarget, std::string());
-    _game->loadTransition = std::exchange(_nextLoadTransition, false);
+    _game->spawnTarget = _spawnTarget;
+    const bool loadTransition = std::exchange(_loadTransition, false);
+    _game->loadTransition = loadTransition;
     if ((err = _game->startLevel(map, bsp, eliteforce::SpGameHost::mapChecksum(data), 0, loadMode)))
         return stop("The game couldn't start the level: " + err.message);
-    if (save)
-        if ((err = eliteforce::readSaveLevel(*save, *_game, loadMode == 2)))
-            return stop("The saved game couldn't be read: " + err.message);
-    _game->setSaveStream(nullptr, nullptr);
     std::string refused;
     // The player as the original's engine describes them: the userinfo
     // cvars, with the models for the sex chosen.
@@ -594,10 +628,20 @@ void SpPlayPage::start(int index, int32_t loadMode, raven::SaveReader *save) {
     for (const CvarStore::Cvar &cv : _cvars.all())
         if (cv.flags & CvarStore::kUserInfo)
             userinfo += "\\" + cv.name + "\\" + cv.value;
-    if ((err = _game->connectPlayer(userinfo, refused, loadMode)))
+    // One already joined comes before the saved game is read, which then
+    // has the last word on them; a new one after it (0x425bba, 0x424772).
+    if (joined && (err = _game->clientConnect(userinfo, refused, 0, false)))
+        return stop("The player couldn't join: " + err.message);
+    if (save)
+        if ((err = eliteforce::readSaveLevel(*save, *_game, loadMode == 2)))
+            return stop("The saved game couldn't be read: " + err.message);
+    _game->setSaveStream(nullptr, nullptr);
+    if (!joined && (err = _game->clientConnect(userinfo, refused, loadMode, true)))
         return stop("The player couldn't join: " + err.message);
     if (!refused.empty())
         return stop("The game refused the player: " + refused);
+    if ((err = _game->clientBegin(loadMode)))
+        return stop("The player couldn't join: " + err.message);
     _scene->setHandles({&_game->models(), &_game->skins(), &_game->shaders()});
     // As it loads, the client game asks for the screen: its loading screen
     // (the level's picture, what's loading) under the menus' text.
@@ -612,8 +656,17 @@ void SpPlayPage::start(int index, int32_t loadMode, raven::SaveReader *save) {
     _clientTime = _game->levelTime();
     // A new level (not one loaded) is saved as "auto" as the player joins,
     // as the original's (but the holodeck's and the brig's, "_" maps).
-    if (loadMode == 0 && !map.empty() && map[0] != '_')
+    if (map.empty() || map[0] == '_')
+        return;
+    if (loadTransition) {
+        // Between the tour's decks: whole saves (0x424ecd).
+        saveGame(hubSave(map), false);
+        saveGame("auto", false);
+        if (_cvars.integer("cg_virtualvoyager"))
+            saveGame("virtual", false);
+    } else if (loadMode == 0) {
         saveGame("auto", true);
+    }
 }
 
 bool SpPlayPage::readSave(const std::string &name, std::vector<uint8_t> &file) const {
@@ -710,6 +763,22 @@ bool badSaveName(const std::string &name) {
            name.find_first_of("/\\:") != std::string::npos;
 }
 
+// As badSaveName(), but for a name in a folder of the saves' (hub/tour/deck02).
+bool badSavePath(const std::string &path) {
+    return path.empty() || path.front() == '/' || path.find("..") != std::string::npos ||
+           path.find_first_of("\\:") != std::string::npos;
+}
+
+// The level a saved game is of, or empty if it can't be told.
+std::string savedMap(std::vector<uint8_t> file) {
+    raven::SaveReader r(std::move(file));
+    std::vector<uint8_t> skip;
+    std::string map;
+    if (!r.next(raven::chunkId("COMM"), skip) && !r.next(raven::chunkId("SHOT"), skip))
+        r.nextText(raven::chunkId("MPCM"), map);
+    return map;
+}
+
 } // namespace
 
 void SpPlayPage::saveGame(const std::string &name, bool autosave) {
@@ -727,10 +796,6 @@ void SpPlayPage::saveGame(const std::string &name, bool autosave) {
         }
         if (_game->playerHealth() <= 0) {
             _lastCommand = "Can't savegame while dead!";
-            return;
-        }
-        if (badSaveName(name)) {
-            _lastCommand = "Bad savegame name.";
             return;
         }
     }
@@ -774,12 +839,12 @@ void SpPlayPage::saveGame(const std::string &name, bool autosave) {
         return stop("The game couldn't save: " + err.message);
     // Stage the complete save before replacing the previous slot.
     std::error_code ec;
-    std::filesystem::create_directories(_saveDir, ec);
+    const std::filesystem::path file = _saveDir / (name + ".sav");
+    std::filesystem::create_directories(file.parent_path(), ec);
     if (ec) {
         _lastCommand = "Couldn't create save directory: " + ec.message();
         return;
     }
-    const std::filesystem::path file = _saveDir / (name + ".sav");
     if (!replaceSaveFile(file, w.bytes())) {
         _lastCommand = "Couldn't write " + file.string();
         return;
@@ -793,19 +858,13 @@ void SpPlayPage::loadGame(std::string name, bool localOnly) {
     // started for them and the game's own (start()).
     using raven::chunkId;
     if (!localOnly && name == "*respawn") {
-        // After dying: the saved game last loaded, if it's of this level;
-        // else the level's start.
-        std::string loadedMap;
+        // After dying: the autosave if it's of this level, or of the one
+        // left for the brig; else the saved game last loaded (0x426a35).
         std::vector<uint8_t> file;
-        if (!_lastLoaded.empty() && readSave(_lastLoaded, file)) {
-            raven::SaveReader r(std::move(file));
-            std::vector<uint8_t> skip;
-            if (!r.next(chunkId("COMM"), skip) && !r.next(chunkId("SHOT"), skip))
-                r.nextText(chunkId("MPCM"), loadedMap);
-        }
-        name = !_lastLoaded.empty() && loadedMap == _map ? _lastLoaded : "auto";
-    }
-    if (badSaveName(name)) {
+        const std::string autosaved = readSave("auto", file) ? fs::toLower(savedMap(std::move(file))) : std::string();
+        const bool fromAutosave = !autosaved.empty() && (_map == "_brig" || autosaved == _map);
+        name = fromAutosave || _lastLoaded.empty() ? "auto" : _lastLoaded;
+    } else if (badSaveName(name)) {
         _lastCommand = "Bad loadgame name.";
         return;
     }
@@ -819,6 +878,15 @@ void SpPlayPage::loadGame(std::string name, bool localOnly) {
                                           : " was saved with the Expansion Pack, and can't be loaded with it off");
         return;
     }
+    _loadTransition = false;
+    startSaved(name, std::move(file));
+    if (!localOnly && _game && !_saveDir.empty()) {
+        _recording.open(_saveDir / (name + ".input"), std::ios::trunc);
+        _recording << "# reluva input recording: serverTime buttons weapon pitch yaw roll forward right up\n";
+    }
+}
+
+void SpPlayPage::startSaved(const std::string &name, std::vector<uint8_t> file) {
     raven::SaveReader r(std::move(file));
     eliteforce::SaveHeader header;
     if (Error err = eliteforce::readSaveHeader(r, _cvars, header)) {
@@ -839,10 +907,6 @@ void SpPlayPage::loadGame(std::string name, bool localOnly) {
         _ui->setCapture(shot); // the loading screen shows it
     _nextScreenShot = shot;    // and so does the client game's
     start(int(it - _names.begin()), autosave ? 2 : 1, &r);
-    if (!localOnly && _game && !_saveDir.empty()) {
-        _recording.open(_saveDir / (name + ".input"), std::ios::trunc);
-        _recording << "# reluva input recording: serverTime buttons weapon pitch yaw roll forward right up\n";
-    }
 }
 
 void SpPlayPage::runPendingTransition() {

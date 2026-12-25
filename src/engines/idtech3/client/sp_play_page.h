@@ -68,6 +68,7 @@ private:
     // wipe commands; an autosave ("auto") as each new level starts.
     void saveGame(const std::string &name, bool autosave);
     void loadGame(std::string name, bool localOnly = false);
+    void startSaved(const std::string &name, std::vector<uint8_t> file);
     bool readSave(const std::string &name, std::vector<uint8_t> &file) const;
     // Whether the game code running can read a saved game: 1.x's and the
     // Expansion Pack's can't read each other's (eliteforce::saveKind);
@@ -94,6 +95,9 @@ private:
     };
     std::unique_ptr<Cinematic> _cinematic;
     bool _introShown = false;
+    // endGame() after the game's own Shutdown, which keeps the objectives
+    // for the next level; without it where the game code has failed.
+    void leaveGame();
     void endGame();
     void runGame(uint64_t nowMs);
     void runBinding(const std::string &line, int32_t key, bool down);
@@ -165,10 +169,12 @@ private:
     // SpGameHost::screenShot), and a level change waiting for the frame
     // it's taken from.
     std::vector<uint8_t> _nextScreenShot;
-    // The next level's arrival point and whether it's a level change (the
-    // Expansion Pack's maptransition <map> <spawn target>).
-    std::string _nextSpawnTarget;
-    bool _nextLoadTransition = false;
+    // The arrival point the last level change named, for a level's saves
+    // too, and whether the next level is a loadtransition's (the Expansion
+    // Pack's maptransition and loadtransition <map> <spawn target>).
+    std::string _spawnTarget;
+    bool _loadTransition = false;
+    bool _carried = false; // the next level is reached by either, in play
     std::string _pendingTransition;
     bool _runningTransition = false;
     float _menuMouseX = 0;

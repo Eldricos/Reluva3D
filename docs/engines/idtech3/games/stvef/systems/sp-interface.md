@@ -93,7 +93,13 @@ comparing each slot's code, and the DLLs' own `Init` and `ReadLevel`.
   checksum, entities, levelTime, randomSeed, globalTime, savegameLoaded,
   loadTransition)`. The DLL (0x20068ef0) reads the checksum third and
   tests the second as a string; the eighth and ninth it keeps.
-- **`ReadLevel(autosave, loadTransition)`:** one more argument.
+  `loadTransition` is 1 only after a `loadtransition` (0x4256b0), not a
+  `maptransition`.
+- **`ReadLevel(autosave, loadTransition)`:** one more argument. With it 1,
+  the game (0x20079c60) reads the saved player and drops them, so the one
+  who arrives keeps their own health and objectives.
+- **`loadtransition <map> <spawntarget>`** is new: Virtual Voyager's way
+  between decks ("Between levels" below).
 - **`maptransition <map> <spawntarget>`:** the game names where the
   player arrives (1.x's: `maptransition <map>`), which `Init` is handed.
 
@@ -669,10 +675,17 @@ optional read (slot 19). Reluva's host serves both as described above.
 5. For a normal save only: the time and configstrings, replacing every
    configstring.
 6. The game's `ReadLevel(autosave)`.
-7. The player joins.
+7. The player joins. One already in a game (a level was running) joined
+   before step 6 instead, so what is read has the last word on them
+   (0x425bba, 1.1's 0x428daa).
 
-`load *respawn`, sent after dying, picks what to load: the save last
-loaded if it is of the same map, else `auto`.
+`load *respawn`, sent after dying, picks what to load (0x426a35, 1.1's
+0x429bc6): `auto` if it is of the same map, or if the player is in the
+brig; else the save last loaded.
+
+`save quik*`, the quick save key's, writes `quik`, or `virtual` in Virtual
+Voyager (0x426ad0). `wipe` removes a save but `auto` and `exitholodeck`
+(0x426870).
 
 #### Autosaves and level changes
 
@@ -689,6 +702,25 @@ loaded if it is of the same map, else `auto`.
   - `borgadapt<n>`: +0x18c, 32 ints.
 
   The game reads these back as the next level starts.
+
+#### Between levels
+
+- **The level left is shut down** (the game's `Shutdown`, 0x20069170). It
+  writes the player's session (0x2007a140): the cvars `session`,
+  `session0` and, in `sessionobj0`, the objectives.
+- **The player stays joined.** `ClientConnect` on the next level is told
+  it isn't their first time, and reads the session back (0x2007a010). For
+  a new player (0x424772) it makes an empty one (0x2007a110), as it would
+  if the engine left `Shutdown` out.
+- **`loadtransition`** (0x423fc0), Virtual Voyager's, keeps each deck:
+  - the deck left is saved as `hub/<map>`, and the player stored as by
+    `maptransition`;
+  - if there is a `hub/` save of the deck gone to, it is loaded, with
+    `loadTransition` 1, else the deck starts as new;
+  - on arriving, the engine writes `hub/<map>` and `auto`, whole saves,
+    and `virtual` if `cg_virtualvoyager` isn't 0 (0x424ecd).
+
+  The menus wipe the `hub/` saves as a tour starts.
 
 #### The menus' functions for saved games
 

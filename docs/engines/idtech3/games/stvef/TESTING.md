@@ -72,9 +72,11 @@ save folder help.
    - the save's picture and description appear in the Load menu;
    - loading returns to the same place, with the same health, ammo and
      weapons.
-6. Autosaves when a level starts. Dying then reloads the last save of
-   that level (`load *respawn`), or the autosave.
-7. Changing level keeps health, ammo, weapons and Borg adaptation.
+6. Autosaves when a level starts. Dying then reloads the autosave
+   (`load *respawn`), even with a later save of that level.
+7. Changing level keeps health, ammo, weapons, Borg adaptation and the
+   objectives: with Foster saved at the end of the first level, they are
+   there in the later ones.
 8. The settings menus: video, sound, controls (rebinding keys) and
    brightness. They should still apply after quitting and starting again.
 
@@ -87,6 +89,8 @@ save folder help.
    library, logs, PADDs).
    - Dischler should appear on deck 15. He comes from the Expansion's extra
      NPC file.
+   - A deck come back to is as it was left, and the objectives found
+     so far stay in the list.
 3. **The holodeck missions** (the `_holodeck_*` maps).
    - Boothby should appear in the garden.
    - The Warlord mission (`_holodeck_warlord`): its seven chairs should be

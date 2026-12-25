@@ -113,8 +113,8 @@ public:
     Error load(const std::vector<uint8_t> &dll);
     // For the Expansion Pack's game code, which Init tells more: where in
     // the level the player arrives (the spawn target maptransition named:
-    // "maptransition <map> <target>"), and whether the level was reached
-    // by a level change.
+    // "maptransition <map> <target>"), and whether the player moved between
+    // the tour's decks (loadtransition), which brings them as they were.
     std::string spawnTarget;
     bool loadTransition = false;
     /** Whether the game code is the Expansion Pack's (known once loaded). */
@@ -141,8 +141,21 @@ public:
     /**
      * The player joining (ClientConnect, then ClientBegin); `refused` gets
      * the game's reason if it says no.
+     * @param firstTime False after a level change: the game then takes up
+     *        what endLevel() left, the objectives above all.
      */
-    Error connectPlayer(const std::string &userinfo, std::string &refused, int32_t loadMode = 0);
+    Error connectPlayer(const std::string &userinfo, std::string &refused, int32_t loadMode = 0, bool firstTime = true);
+    /** connectPlayer()'s two steps, for a saved game read between them. */
+    ///@{
+    Error clientConnect(const std::string &userinfo, std::string &refused, int32_t loadMode, bool firstTime);
+    Error clientBegin(int32_t loadMode);
+    ///@}
+    /**
+     * The game's Shutdown, before a level change: it leaves the player's
+     * objectives in the session cvars for the next level. Nothing else may
+     * be called after it.
+     */
+    Error endLevel() { return callGame(kShutdown, {}); }
     /**
      * One server frame: the level time moves on and the game's RunFrame;
      * then, if `snapshot`, what the player sees is sent (made into a

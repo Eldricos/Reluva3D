@@ -266,7 +266,7 @@ Error SpGameHost::startLevel(const std::string &mapName, std::shared_ptr<const B
     // Init(mapname, checksum, entity text, level time, random seed, global
     // time, a saved game just loaded: no).
     // The Expansion Pack's (as Jedi Outcast's): the spawn target after the
-    // map's name, and whether this is a level change last.
+    // map's name, and whether this is a loadtransition last (0x4256b0).
     const std::vector<uint32_t> args =
         _expansion ? std::vector<uint32_t>{text(mapName),
                                            text(spawnTarget),
@@ -298,16 +298,24 @@ Error SpGameHost::startLevel(const std::string &mapName, std::shared_ptr<const B
     return Error::success();
 }
 
-Error SpGameHost::connectPlayer(const std::string &userinfo, std::string &refused, int32_t loadMode) {
+Error SpGameHost::connectPlayer(const std::string &userinfo, std::string &refused, int32_t loadMode, bool firstTime) {
+    if (Error e = clientConnect(userinfo, refused, loadMode, firstTime))
+        return e;
+    return refused.empty() ? clientBegin(loadMode) : Error::success();
+}
+
+Error SpGameHost::clientConnect(const std::string &userinfo, std::string &refused, int32_t loadMode, bool firstTime) {
     _userinfo[0] = userinfo;
     uint32_t reason = 0;
     // ClientConnect(client, first time, saved game loaded)
-    if (Error e = callGame(kClientConnect, {0, 1, uint32_t(loadMode)}, &reason))
+    if (Error e = callGame(kClientConnect, {0, firstTime ? 1u : 0u, uint32_t(loadMode)}, &reason))
         return e;
-    if (reason) {
+    if (reason)
         refused = _cpu->string(reason, 1024);
-        return Error::success();
-    }
+    return Error::success();
+}
+
+Error SpGameHost::clientBegin(int32_t loadMode) {
     // ClientBegin(client, usercmd, saved game loaded): an empty command.
     const uint32_t cmd = _process->memory().alloc(64);
     _cpu->write32(cmd, uint32_t(_levelTime));
@@ -408,7 +416,7 @@ Error SpGameHost::writeLevel(bool autosave) {
 }
 
 Error SpGameHost::readLevel(bool autosave) {
-    // (The Expansion Pack's: and whether it's a level change's.)
+    // (The Expansion Pack's: and whether it's a loadtransition's.)
     if (_expansion)
         return callGame(kReadLevel, {autosave ? 1u : 0u, loadTransition ? 1u : 0u});
     return callGame(kReadLevel, {autosave ? 1u : 0u});
