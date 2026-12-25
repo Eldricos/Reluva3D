@@ -610,9 +610,9 @@ struct DirectX::State {
     std::map<dx::Device *, uint64_t> lateDraws;
     /**
      * With DirectX::DrawThreads::kGpu, the GPU drawing the devices'
-     * triangles: made when first wanted; null if there's no GPU, when
-     * DirectX::drawThreads becomes kAuto. (Before com too: a device going
-     * waits for its draws there.)
+     * triangles: made when first wanted; null if there's no GPU or it
+     * failed, when DirectX::drawThreads becomes kAuto. (Before com too: a
+     * device going waits for its draws there.)
      */
     dx::GpuRaster *gpuRaster();
     std::shared_ptr<dx::GpuRaster> gpu; // (shared: its type is gpu_raster.h's)
