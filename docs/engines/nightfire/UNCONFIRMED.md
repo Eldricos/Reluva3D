@@ -14,9 +14,12 @@ What Reluva does that hasn't been checked against the running original.
 - **The CD key.** For network play the engine asks its launcher for a CD
   key, into a 256-byte buffer (engine.dll 0x430316f7), hashes it with
   MD5 and sends the hash to the server, which may refuse it. Reluva is to
-  pass only the key the player types, or nothing
-  ([PLAN.md](PLAN.md#decisions)); what an empty answer does is under
-  [Guessed](#guessed).
+  pass it only the key the player enters, and to offer network play only
+  with one ([PLAN.md](PLAN.md#decisions)), so nothing rests on what the
+  engine does with an empty answer; that hasn't been followed from the
+  request. Settled by watching the original's network play with a key;
+  what an empty answer does, by following the request and by trying a
+  listen server and a dedicated one with no key.
 
 ## Seen running, not traced in the code
 
@@ -72,13 +75,6 @@ None yet.
   prompt, has been looked at. Settled by running the original with the
   movies taken out of an install; if it stops, Discs Needed takes Missing
   Content's place.
-- **An empty CD key.** Without a key from the player, Reluva is to give
-  the engine's request nothing, taking it that the engine then goes on
-  as it would with none typed: single player unaffected, and only a
-  server that checks keys refusing it. What the engine does with an
-  empty answer hasn't been followed from its request (engine.dll
-  0x430316f7). Settled by following it, and by trying a listen server
-  and a dedicated one with no key.
 
 ## Settled
 

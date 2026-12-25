@@ -65,9 +65,13 @@ Nightfire doesn't have in Reluva, and why:
 - **EA's support programs** (`EA Support/` but its readme) aren't copied
   or offered: they're EA's registration, system information and help,
   not the game's.
-- **The CD key:** Reluva passes the engine only a key the player types in,
-  never one it makes up, and never changes the engine's or a server's
-  check of it. Play against copies of the original isn't promised until
+- **Network play without a CD key:** the player must enter a valid CD
+  key, their own copy's; without one, network play isn't offered, and
+  the reason is stated. Reluva passes the engine only the key the player
+  enters, never makes one up or shares one, and never works around the
+  engine's or a server's check of it. It doesn't judge whether a key is
+  valid, which would need the key algorithm: the engine and the servers
+  check keys. Play against copies of the original isn't promised until
   it has been tried with a real key ([PLAN.md](PLAN.md#decisions)).
 - **GameSpy's server list:** the game's Internet listing went with
   GameSpy's servers; only network play by the LAN browser and by direct

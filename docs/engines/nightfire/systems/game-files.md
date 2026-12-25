@@ -196,13 +196,21 @@ through the same routine.
 - **`Bond.exe` is no key:** SafeDisc wraps it, so Reluva takes no
   signature of it, and an official patch's launcher may differ from
   1.0's. A folder without it is still
-  found; one without any of the four isn't.
+  found; one without any of the four isn't. It isn't hashed, whole or in
+  part: a signature's first 5,000 bytes would reach past its headers into
+  its encrypted `.text`, which starts at file offset 0x1000
+  ([PLAN.md](../PLAN.md#decisions)).
 - **Not found:** the game a folder further down (so not CD 1's top,
   though its `Nightfire/` is found, as an install without `Bond.exe`
   is), `bond/`'s files laid out at the top, and CD 2 or a copy of it.
   Names match in any letter case, folders' too.
 - **Its icon** is `Bond.exe`'s, from its resource section, which
   SafeDisc leaves plain; engine.dll's serves a copy without `Bond.exe`.
+  Reluva's icon reader (`decodeGameIcon`, `src/gui/game_icon.cpp`) loads
+  the file and parses only its headers, its section table and its
+  resource tree, and decodes the icon that tree points to. In `Bond.exe`
+  the tree and the three resources it names (the icon, its group and a
+  dialog) all lie in `.rsrc`, at file offsets 0x1a000–0x1b000.
 
 ### Importing it
 
