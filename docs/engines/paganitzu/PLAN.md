@@ -1,10 +1,5 @@
 # Paganitzu: plan
 
-A draft, for review before any code is written. It becomes the engine's
-own `PLAN.md` in phase 1: the template that starts an engine
-([ADDING_AN_ENGINE.md](ADDING_AN_ENGINE.md)) won't run where the engine's
-docs folder is there already.
-
 ## Goal
 
 The three parts of Paganitzu (Keith Schuler, published by Apogee, 1991,
@@ -17,7 +12,7 @@ DOS), played from a copy of their files, with no emulator and no DOS:
 "Done" is each part played from its title to its ending by a person, every
 room behaving as the original's, with its story scenes, messages, sounds,
 high scores and saved games, and every item of the
-[launcher checklist](launcher-integration.md#checklist) done or explained.
+[launcher checklist](../../launcher-integration.md#checklist) done or explained.
 
 ### What the files show
 
@@ -87,16 +82,17 @@ is done. Confidence: confirmed on every file of its kind unless marked.
 
 Each phase ends with something that runs, is tested and is committed.
 
-1. **The engine's start** (next): the template, engine `paganitzu`, with
-   `paganitzu1`, `paganitzu2` and `paganitzu3` as its games; each one's
-   standard pages; this page moved; detection of the four releases, with
-   anything else taken as an unknown release. *Gate:* **Add Game...** finds
-   each part in its folder, and the tests pass.
-2. **The files:** a reader for each format, with its page, its unit tests
-   on made-up data, a `reluva-tool` command that checks it, and pages in
-   the data viewer. PCX and the PC speaker go in as `common/` work of
-   their own. *Gate:* every file of the three parts reads, and each room
-   drawn matches the original's screen.
+1. **The engine's start** (done): engine `paganitzu`, with
+   [`paganitzu1`](games/paganitzu1/README.md),
+   [`paganitzu2`](games/paganitzu2/README.md) and
+   [`paganitzu3`](games/paganitzu3/README.md) as its games; detection of the
+   four releases, with anything else taken as an unknown release. *Gate:*
+   **Add Game...** finds each part in its folder, and the tests pass.
+2. **The files** (next): a reader for each format, with its page, its unit
+   tests on made-up data, a `reluva-tool` command that checks it, and
+   pages in the data viewer. PCX and the PC speaker go in as `common/`
+   work of their own. *Gate:* every file of the three parts reads, and
+   each room drawn matches the original's screen.
 3. **Part 1's program, read:** the BASIC runtime's calls named, the game's
    variables and subroutines mapped, and a table of the room codes with
    what each does. The notes go in `research/`, the results on the
@@ -153,7 +149,7 @@ Each phase ends with something that runs, is tested and is committed.
 ### Sources
 
 - The player's copy of the three parts. Their files' hashes go in the
-  engine's detection table in phase 1.
+  engine's detection table (`src/engines/paganitzu/detection.cpp`).
 - ModdingWiki's [Paganitzu](https://moddingwiki.shikadi.net/wiki/Paganitzu),
   [level](https://moddingwiki.shikadi.net/wiki/Paganitzu_Level_Format) and
   [graphics](https://moddingwiki.shikadi.net/wiki/Paganitzu_Graphics_Format)
@@ -174,9 +170,9 @@ remake. None has been read, and none is to be.
 
 | Date | Decision | Why |
 |---|---|---|
-| December 2026 | Proposed: write the game anew, rather than host its program | Hosting would need a real-mode PC, with its EGA, CGA, timer and speaker, which the [16-bit emulator](common/x86/cpu16.md) leaves out. The game's own code is small, its rules work on cells, and it keeps time by the clock |
-| December 2026 | Proposed: one engine, three games | Each part is a program of its own, with its own folder, saves and high scores, and Part 1 was given away alone. One entry for all three would need them in one folder, where the player's aren't |
-| December 2026 | Proposed: no import | Floppy games: the folder is the game |
-| December 2026 | Proposed: saves in the original's format | A player's old saves then load, and comparing them is the best check there is |
-| December 2026 | Proposed: Part 1 whole before Part 2 | The parts share a design, so Part 1 settles most of it, and it can be played early |
-| December 2026 | Proposed: EGA first, CGA later | The rules are the same; only the pictures differ |
+| December 2026 | Write the game anew, rather than host its program | Hosting would need a real-mode PC, with its EGA, CGA, timer and speaker, which the [16-bit emulator](../../common/x86/cpu16.md) leaves out. The game's own code is small, its rules work on cells, and it keeps time by the clock |
+| December 2026 | One engine, three games | Each part is a program of its own, with its own folder, saves and high scores, and Part 1 was given away alone. One entry for all three would need them in one folder, where the player's aren't |
+| December 2026 | No import | Floppy games: the folder is the game |
+| December 2026 | Saves in the original's format | A player's old saves then load, and comparing them is the best check there is |
+| December 2026 | Part 1 whole before Part 2 | The parts share a design, so Part 1 settles most of it, and it can be played early |
+| December 2026 | EGA first, CGA later | The rules are the same; only the pictures differ |

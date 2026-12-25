@@ -275,6 +275,9 @@ void testMetadata(const fs::path &) {
                                                             {"newworlds", "newworlds"},
                                                             {"nfs", "nfs2se"},
                                                             {"nfs", "nfs3"},
+                                                            {"paganitzu", "paganitzu1"},
+                                                            {"paganitzu", "paganitzu2"},
+                                                            {"paganitzu", "paganitzu3"},
                                                             {"phoenixvr", "shmummy"},
                                                             {"scoobydoo", "jinx"},
                                                             {"simant", "simant"},
@@ -358,6 +361,9 @@ const std::vector<KnownGame> &everyGame() {
         {"ishell", "crystalkey", "The Crystal Key"},
         {"scoobydoo", "jinx", "Scooby-Doo! Jinx at the Sphinx"},
         {"simant", "simant", "SimAnt"},
+        {"paganitzu", "paganitzu1", "Paganitzu Part 1: Romancing the Rose"},
+        {"paganitzu", "paganitzu2", "Paganitzu Part 2: Quest for the Silver Dagger"},
+        {"paganitzu", "paganitzu3", "Paganitzu Part 3: Jewel of the Yucatan"},
         {"testbed", "testbed", "", false}};
     return kGames;
 }
@@ -406,6 +412,10 @@ void testNativeControlsGroups(const fs::path &) {
         // Game Options holds the volumes and the screen size, no keys.
         {"newworlds", "newworlds", Group::kLauncherOnly},
         {"ishell", "crystalkey", Group::kLauncherOnly},
+        // Not playable yet.
+        {"paganitzu", "paganitzu1", Group::kUnreviewed},
+        {"paganitzu", "paganitzu2", Group::kUnreviewed},
+        {"paganitzu", "paganitzu3", Group::kUnreviewed},
         // A diagnostic: nothing to say of the game's own.
         {"testbed", "testbed", Group::kUnreviewed},
     };
@@ -542,8 +552,8 @@ void testVerifyEmpty(const fs::path &tmp) {
 // Settings offers "All <engine> Games" only for an engine made for several
 // games; one with more than one game's record must say it is.
 void testSeveralGames(const fs::path &) {
-    const std::set<std::string> several = {"age", "awe",       "idtech3", "ishell", "netimmerse",
-                                           "nfs", "phoenixvr", "sith",    "unreal"};
+    const std::set<std::string> several = {"age", "awe",       "idtech3",   "ishell", "netimmerse",
+                                           "nfs", "paganitzu", "phoenixvr", "sith",   "unreal"};
     std::map<std::string, std::set<std::string>> records;
     for (const auto &[engine, game] : metadata::games())
         records[engine].insert(game);

@@ -1,0 +1,14 @@
+# The record of paganitzu.engine (tests/engines/paganitzu/engine.cpp).
+# Written by `reluva-tests paganitzu.engine --update`; review its diff before committing.
+paganitzu1.games: 1
+paganitzu1.description: Paganitzu Part 1: Romancing the Rose (unknown release)
+paganitzu1.verify: whole
+paganitzu1.run: Reluva recognises Paganitzu, but can't play it yet.
+paganitzu2.games: 1
+paganitzu2.description: Paganitzu Part 2: Quest for the Silver Dagger (unknown release)
+paganitzu2.verify: whole
+paganitzu2.run: Reluva recognises Paganitzu, but can't play it yet.
+paganitzu3.games: 1
+paganitzu3.description: Paganitzu Part 3: Jewel of the Yucatan (unknown release)
+paganitzu3.verify: whole
+paganitzu3.run: Reluva recognises Paganitzu, but can't play it yet.
