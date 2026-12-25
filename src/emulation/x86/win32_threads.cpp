@@ -25,7 +25,6 @@ constexpr uint32_t kCurrentThread = 0xfffffffeu;
 constexpr uint32_t kCurrentProcess = 0xffffffffu;
 constexpr uint32_t kWaitTimeout = 0x102;
 constexpr uint32_t kWaitFailed = 0xffffffffu;
-constexpr uint32_t kThreadStack = 1u << 20;
 
 struct EventObject : KernelObject {
     bool manualReset = false;
@@ -92,13 +91,13 @@ bool Win32Process::setHostEvent(uint32_t handle) {
 }
 
 std::shared_ptr<Win32Process::Thread> Win32Process::createThread(std::function<uint32_t()> body, bool suspended,
-                                                                 std::string name, bool notifies) {
+                                                                 std::string name, bool notifies, uint32_t stackSize) {
     // Threads that have ended give back their host thread and memory.
     for (auto it = _threads.begin(); it != _threads.end();) {
         Thread &old = **it;
         if (old.finished && old.host.joinable()) {
             old.host.join();
-            _arena->free(old.stackTop - kThreadStack);
+            _arena->free(old.stackTop - old.stackSize);
             freeTls(old.tib);
             _arena->free(old.tib);
             it = _threads.erase(it);
@@ -112,8 +111,11 @@ std::shared_ptr<Win32Process::Thread> Win32Process::createThread(std::function<u
     t->body = std::move(body);
     t->suspendCount = suspended ? 1 : 0;
     t->notifies = notifies;
-    const uint32_t stack = _arena->alloc(kThreadStack, 0x10000);
-    t->stackTop = stack + kThreadStack;
+    const uint32_t stack = _arena->alloc(stackSize, 0x10000);
+    if (!stack)
+        return nullptr;
+    t->stackSize = stackSize;
+    t->stackTop = stack + stackSize;
     t->tib = allocTib(t->stackTop, stack, t->id);
     t->context.reg[Cpu::ESP] = t->stackTop - 16;
     t->context.fsBase = t->tib;
@@ -356,6 +358,7 @@ Error Win32Process::run(const Module &exe, uint32_t &exitCode) {
     exitCode = 0;
     if (!exe.entry)
         return Error::fail(exe.name + " has no entry point");
+    sizeMainStack(exe);
     // The main thread is the caller's.
     auto main = std::make_shared<Thread>();
     main->id = 0x104;
@@ -468,8 +471,10 @@ void Win32Process::addThreadStandIns() {
     stdcall(k, "GetCurrentThread", 0, [](Cpu &) { return kCurrentThread; });
 
     // CreateThread(security, stackSize, start, parameter, flags, id*): the
-    // thread runs start(parameter); CREATE_SUSPENDED (4) holds it.
+    // thread runs start(parameter); CREATE_SUSPENDED (4) holds it. Its
+    // stack is 1 MB, or under a memory profile as its size and flags ask.
     stdcall(k, "CreateThread", 6, [this](Cpu &c) {
+        const uint32_t stackSize = _memoryProfile ? threadStackSize(c.arg(1), c.arg(4)) : kThreadStackSize;
         const uint32_t start = c.arg(2);
         const uint32_t parameter = c.arg(3);
         std::shared_ptr<Thread> t;
@@ -485,7 +490,7 @@ void Win32Process::addThreadStandIns() {
                 }
                 return result;
             },
-            (c.arg(4) & 4) != 0, "thread", true);
+            (c.arg(4) & 4) != 0, "thread", true, stackSize);
         if (!t) {
             _lastError = 8; // ERROR_NOT_ENOUGH_MEMORY
             return 0u;

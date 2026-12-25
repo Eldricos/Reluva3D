@@ -32,6 +32,8 @@ struct PeImage {
     uint32_t sectionAlignment = 0;
     uint32_t fileAlignment = 0;
     uint16_t subsystem = 0;
+    uint64_t stackReserve = 0; // SizeOfStackReserve: the main thread's stack, and a thread's unless it asks for more
+    uint64_t stackCommit = 0;  // SizeOfStackCommit: how much of it is committed at first
     std::string linkerVersion;
 
     /** A section of the image (.text, .data...): where it goes, and where its data is in the file. */

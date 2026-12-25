@@ -77,10 +77,12 @@ C++ library have pages of their own ([directx.md](directx.md),
   its image, other memory of the process committed, the rest free);
   `VirtualLock` and `VirtualProtect` need nothing, as every page is
   readable and writable and stays in memory. `GlobalSize` gives a
-  block's size.
+  block's size. A [memory profile](#memory-under-a-profile) keeps pages
+  reserved and committed, reports its memory, and sizes the stacks.
 - **`win32_system.cpp`: the system.** System information (one processor,
   a Pentium II's family unless a [profile](#the-processor) says
-  otherwise; 256 MB), the performance counter (microseconds),
+  otherwise; 256 MB, or a [profile's](#memory-under-a-profile)), the
+  performance counter (microseconds),
   `MulDiv`, the computer's name, `GetDateFormatA`/`GetTimeFormatA` with
   English (United States) pictures, and `GetProfileStringA`: WIN.INI
   holds nothing, so each key reads as its default. The time and the time zone are the
@@ -1283,6 +1285,172 @@ offer it, and each engine's own test the process told of it
 [platformid]: https://learn.microsoft.com/en-us/dotnet/api/system.platformid
 [crt2008]: https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-2008/ms235497(v=vs.90)
 
+### Memory under a profile
+
+What a program is told of the machine's memory, and how its addresses
+are given out (`win32_memory.cpp`):
+
+- **`setMemoryProfile(profile)`** tells it the machine has one of the
+  memories below (`src/emulation/x86/memory_profile.h`).
+  `x86::memoryProfiles()` lists them smallest first, and
+  `x86::findMemoryProfile(id)` finds one by the
+  [`memory`](../../launcher-integration.md#options) setting's value; it
+  finds none for `legacy` (`x86::kLegacyMemory`) or an id no profile
+  has. A process under one is meant to have the 2 GB a program's
+  addresses reach (`x86::kProfileMemorySize`), which
+  `x86::memorySizeFor(profile, usual)` gives a host to make its `Cpu`
+  with, and the host's usual size without one. With less, the answers
+  are the profile's, but there's only that much room.
+  `setMemoryProfile` adds no function and takes no memory: the stand-ins
+  it changes keep their addresses, and `GlobalMemoryStatusEx` is
+  provided only when a program imports it.
+- **Without one** (`legacy`, the default) the answers are those the
+  engine tests' records rest on, pinned by `common.unit.windows_memory`:
+  - `GlobalMemoryStatus` reports 256 MB, a page file twice that, the
+    address space 0x7FFE0000 bytes, and as free, of all three, the
+    arena's free bytes;
+  - `VirtualAlloc` gives a block from the arena, 64 KB aligned, and a
+    commit inside a block gives its pages back as they are; at an
+    address it takes the 64 KB boundary below, whether reserving or
+    committing, so committing pages never reserved works. `VirtualFree`
+    frees a block given out with `MEM_RELEASE`, and says yes to anything;
+  - `VirtualQuery` describes a block as committed from the page asked to
+    its end, a module as its image, every page in memory as one page
+    committed, and any page past memory as one page free;
+  - the main thread's stack is 4 MB, whatever the EXE's header asks, and
+    each of `CreateThread`'s is 1 MB, whatever size it's given.
+- **Under a profile:**
+  - `GlobalMemoryStatus` and `GlobalMemoryStatusEx` report the profile's
+    memory, and as in use the system's quarter of it *(guessed)* and
+    what the process has committed: what its arena has given out, less
+    the pages reserved and not committed. What's free is the rest, but
+    never under a sixteenth of the memory, as Windows pages out rather
+    than run out *(guessed)*; `dwMemoryLoad` is the share in use, in
+    whole percent, rounded down. The commit limit (`dwTotalPageFile`)
+    is the memory and the page file, which is half as large again, as
+    Windows XP's setup makes it *(inferred)*: Microsoft's
+    [MEMORYSTATUS][ms] page calls it "physical memory plus the size of
+    the page file, minus a small overhead", taken here as none. What
+    can still be committed is the limit less what's in use. The address
+    space (`dwTotalVirtual`) is NT's 0x7FFE0000 bytes, 64 KB to
+    0x7FFEFFFF as `GetSystemInfo` gives it, or 95 to Me's 0x7FC00000, 4
+    MB to 2 GB *(inferred)*; what's free of it is the arena's free bytes;
+  - `GlobalMemoryStatus`'s 32 bits: over 2 GB and under 4 GB, the
+    memory and what's free of it read as 2 GB unless the EXE is linked
+    `/LARGEADDRESSAWARE`, and a count of 4 GB or more as -1, as
+    Microsoft's [GlobalMemoryStatus][gms] page says. Which counts the
+    -1 reaches is *(inferred)*: the page names no member, so every one
+    that overflows does, the commit limit of the 2 GB and 3 GB profiles
+    among them;
+  - `GlobalMemoryStatusEx` gives the counts whole, in 64 bits, its
+    `ullAvailExtendedVirtual` 0 ([MEMORYSTATUSEX][msx]), and fails with
+    `ERROR_INVALID_PARAMETER` (87) unless `dwLength` is 64. It's there
+    under no version and under 2000 and later, not under 95 to NT 4.0
+    *(inferred)*: Microsoft's pages today give XP, the oldest release
+    they list for anything, and that it came with 2000 is from the
+    function's age, not from a page. `provideXpCalls` adds it under any
+    version, as before;
+  - `VirtualAlloc` keeps each page reserved or committed, as its
+    [page][va] has it: a reservation of free pages, anywhere at 64 KB or
+    at the 64 KB boundary below the address asked, ending at the last
+    page the range touches; a commit of pages all in one reservation,
+    those committed already kept as they are; or both at once, and
+    `MEM_COMMIT` alone with no address reserves too. A commit of pages
+    not all reserved fails with `ERROR_INVALID_ADDRESS` (487), as does
+    a reservation where something is; a size or protection of 0, or
+    no `MEM_COMMIT` or `MEM_RESERVE`, with 87; a range below 64 KB or
+    past the address space with 87 *(inferred)*; and a reservation anywhere with no room
+    with `ERROR_NOT_ENOUGH_MEMORY` (8) *(inferred)*. `MEM_RESET` keeps
+    the pages as they are, which its page allows, and `MEM_TOP_DOWN` is
+    ignored: the lowest room is taken;
+  - `VirtualFree`'s `MEM_DECOMMIT` gives pages back to being reserved,
+    zeroed, a size of 0 at a reservation's start meaning all of it;
+    `MEM_RELEASE` frees a whole reservation, from its start with a size
+    of 0 ([VirtualFree][vf]). Other sizes, addresses, or both flags or
+    neither, fail with 87, and an address in no reservation with 487;
+  - `VirtualQuery` describes, as [MEMORY_BASIC_INFORMATION][mbi] has
+    it, the run of pages from the one asked with the same state and
+    protection in its reservation (reserved pages' protection 0), the
+    reservation's start and protection as the allocation's; a module as
+    its image; the free run of the arena the page is in, the first 64 KB
+    and everything past the emulated memory as free (`PAGE_NOACCESS`,
+    no allocation); and a page of the process's other memory (its heap,
+    stacks and blocks) as one page committed, as without a profile. Past
+    the address space it fails with 87, and with a size under 28 bytes
+    with `ERROR_BAD_LENGTH` (24) *(inferred)*;
+  - the main thread's stack is as large as the EXE's
+    `SizeOfStackReserve` ([PE format][pe-optional]), rounded up to 64
+    KB, at most 256 MB, made again by `start` and `run` before the
+    program's entry if nothing is on it yet. Where the stack was made at
+    the top of memory with the thread's blocks (`stackAtTop`), the old 4
+    MB stays given out. The thread's block's `StackLimit` is the bottom
+    of the reserve, not of what Windows would have committed;
+  - `CreateThread`'s stack, by Microsoft's
+    ["Thread Stack Size"][stacksize]: the EXE's reserve (1 MB without
+    one), unless the size asked is as large or larger, rounded up to 1
+    MB then; with `STACK_SIZE_PARAM_IS_A_RESERVATION` (0x10000), under
+    no version or XP and later, the size asked rounded up to 64 KB
+    *(guessed)*: [CreateThread][createthread]'s page today names no
+    release for the flag, and 2000 and earlier are taken to lack it.
+    With no room for it, the thread isn't made, and the error is 8.
+
+  The profiles, their page files half as large again:
+
+  | `id` | Name | Memory | Page file |
+  |---|---|---|---|
+  | `16mb` | 16 MB | 16 MB | 24 MB |
+  | `32mb` | 32 MB | 32 MB | 48 MB |
+  | `64mb` | 64 MB | 64 MB | 96 MB |
+  | `128mb` | 128 MB | 128 MB | 192 MB |
+  | `256mb` | 256 MB | 256 MB | 384 MB |
+  | `512mb` | 512 MB | 512 MB | 768 MB |
+  | `1gb` | 1 GB | 1 GB | 1.5 GB |
+  | `2gb` | 2 GB | 2 GB | 3 GB |
+  | `3gb` | 3 GB | 3 GB | 4.5 GB |
+
+  None is over 4 GB, which a 32-bit Windows of the time couldn't use.
+- **The host's memory.** The arena zeroes what it gives out with
+  `zeroPages`, which on Linux hands a large run's whole pages back with
+  `madvise(MADV_DONTNEED)`, the system giving them zeroed when next
+  touched ([cpu.md](cpu.md)); a 512 MB reservation, or a decommit,
+  takes nothing then. On macOS and Windows it's a memset, as their calls
+  of the kind don't promise zeros.
+
+What's left out, under every profile:
+
+- **Committing the emulated memory as it's used on a Windows host.** It
+  stays reserved and committed at once, so 2 GB counts against the
+  host's commit limit from the start, though only the pages touched
+  take its memory. Committing on first touch would need a handler of
+  the host's access faults, and the host's own `ReadFile`, which the
+  file stand-ins read into the program's memory with, fails on pages not
+  committed rather than faulting, so no handler would see them.
+- The 3 GB a large-address-aware program has under 4GT, and 95 to Me's
+  shared memory above 2 GB: the address space is 2 GB under every
+  version.
+- Pages' protection: it's kept for `VirtualQuery` alone, every page
+  stays readable and writable, reserved ones too, `VirtualProtect`
+  changes nothing, and there are no guard pages: a stack doesn't grow
+  a page at a time, and a program reading past its stack's end doesn't
+  fault there.
+- `MEM_TOP_DOWN`'s placement, `MEM_WRITE_WATCH`, `MEM_PHYSICAL` and
+  `MEM_LARGE_PAGES`.
+- Heaps' sizes: `HeapCreate`'s maximum isn't kept, and a heap's blocks,
+  like `GlobalAlloc`'s and `LocalAlloc`'s, are the arena's, so
+  `VirtualQuery` sees them as single committed pages.
+- `SizeOfStackCommit`, which is read from the header but changes
+  nothing, as every page of a stack is there from the start.
+
+[gms]: https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-globalmemorystatus
+[ms]: https://learn.microsoft.com/en-us/windows/win32/api/winbase/ns-winbase-memorystatus
+[msx]: https://learn.microsoft.com/en-us/windows/win32/api/sysinfoapi/ns-sysinfoapi-memorystatusex
+[va]: https://learn.microsoft.com/en-us/windows/win32/api/memoryapi/nf-memoryapi-virtualalloc
+[vf]: https://learn.microsoft.com/en-us/windows/win32/api/memoryapi/nf-memoryapi-virtualfree
+[mbi]: https://learn.microsoft.com/en-us/windows/win32/api/winnt/ns-winnt-memory_basic_information
+[pe-optional]: https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#optional-header-windows-specific-fields-image-only
+[stacksize]: https://learn.microsoft.com/en-us/windows/win32/procthread/thread-stack-size
+[createthread]: https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-createthread
+
 ### Windows XP's calls (`provideXpCalls`)
 
 Programs of Windows XP's early years, and Visual C++ 7 to 9's C runtimes,
@@ -1401,6 +1569,11 @@ always at its end). Calling one names it as missing.
   `VerSetConditionMask`, its print system protocol, Windows Installer's
   property values and .NET's `PlatformID`; for 95 to Me, its Knowledge
   Base and Win32 reference of the time, read in archived copies.
+- **[Memory under a profile](#memory-under-a-profile):** Microsoft's
+  pages for `GlobalMemoryStatus`, `MEMORYSTATUS`, `MEMORYSTATUSEX`,
+  `VirtualAlloc`, `VirtualFree`, `MEMORY_BASIC_INFORMATION`,
+  `CreateThread` and "Thread Stack Size", and the PE format's optional
+  header; the section tags what's inferred or guessed beyond them.
 - **[The system under a version](#the-system-under-a-version):**
   - the environment's calls are from Microsoft's pages for
     `GetEnvironmentVariable`, `SetEnvironmentVariable`,
@@ -1593,6 +1766,30 @@ always at its end). Calling one names it as missing.
   through a temporary file: a key, values and deletions kept, a default
   deleted staying deleted, the engine's values not written, a key's
   deletion kept, and a file that doesn't read refused.
+- `tests/common/windows_memory.cpp` (`common.unit.windows_memory`)
+  checks [memory under a profile](#memory-under-a-profile), each call
+  made as a program makes it. First without one, pinned as the records
+  have it: `GlobalMemoryStatus`'s eight counts before and after a
+  reservation and a commit, the addresses `VirtualAlloc` gives, what
+  `VirtualQuery` says of a block, the first 64 KB, memory not given out
+  and past memory, and that setting none adds no function; the stacks,
+  4 MB for the main thread whatever the EXE asks and 1 MB for a thread
+  asking 8 MB. That the arena gives a block written over and freed again
+  zeroed, and `zeroPages` on a run not on pages. Then every profile's
+  counts, both functions, against its memory and page file; a fresh 64
+  MB process's, pinned, and how a reservation and commits move them, to
+  the least it leaves; the 3 GB profile's 2 GB and -1, and its memory
+  whole once the EXE is large-address aware; 98's address space;
+  `GlobalMemoryStatusEx` bound to a program importing it under 2000 and
+  XP and missing under 95 to NT 4.0, the version set before the profile
+  or after. 512 MB reserved, committed in pieces and queried, pages
+  committed again kept and decommitted zeroed, 256 MB committed and
+  decommitted, each failure's error, a release, a reservation at an
+  address committed at once, and `VirtualQuery` past the address space;
+  a profile in the host's usual memory. Last the stacks: the header's
+  fields read, the main thread's from the EXE's reserve, `CreateThread`'s
+  under it, over it, as a reservation, under 98 without the flag, and
+  too large to make; the main thread's at most 256 MB through `start`.
 - `tests/common/windows_tls.cpp` (`common.unit.windows_tls`) checks the
   [loader](#the-threads-block-and-static-tls) on small images it makes,
   with a template, an index and callbacks, and code that reads its block

@@ -31,6 +31,13 @@ namespace reluva::x86 {
 void *allocatePages(size_t bytes);
 void freePages(void *p, size_t bytes);
 ///@}
+/**
+ * Zeroes `bytes` from `p`, in memory allocatePages() gave, as memset
+ * would. On Linux a large run's whole pages go back to the system, which
+ * gives them zeroed again when they're next touched, so a large block made
+ * and never used takes none of the host's memory.
+ */
+void zeroPages(void *p, size_t bytes);
 
 /**
  * An allocator of such memory: elements made without a value are left as

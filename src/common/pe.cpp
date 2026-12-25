@@ -79,6 +79,8 @@ Error parsePe(const std::vector<uint8_t> &file, PeImage &out) {
     out.imageSize = r.u32(opt + 56);
     out.headersSize = r.u32(opt + 60);
     out.subsystem = r.u16(opt + 68);
+    out.stackReserve = out.pe32Plus ? r.u64(opt + 72) : r.u32(opt + 72);
+    out.stackCommit = out.pe32Plus ? r.u64(opt + 80) : r.u32(opt + 76);
     const size_t dirs = opt + (out.pe32Plus ? 112 : 96);
     const uint32_t dirCount = std::min<uint32_t>(r.u32(dirs - 4), 16);
     auto dir = [&](int i) -> std::pair<uint32_t, uint32_t> {

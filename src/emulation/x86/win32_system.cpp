@@ -375,11 +375,16 @@ void Win32Process::addSystemStandIns() {
         }
         return 0u;
     });
-    // 256 MB of memory, as much free as the process's memory has.
+    // 256 MB of memory, as much free as the process's memory has; or a
+    // profile's (win32_memory.cpp).
     stdcall(k, "GlobalMemoryStatus", 1, [this](Cpu &c) {
         const uint32_t p = c.arg(0);
         if (!c.valid(p, 32))
             return 0u;
+        if (_memoryProfile) {
+            writeMemoryStatus(c, p);
+            return 0u;
+        }
         const uint32_t total = 256u << 20;
         const uint32_t free = std::min(memory().freeBytes(), total);
         c.write32(p, 32);

@@ -31,6 +31,7 @@
 
 namespace reluva::x86 {
 
+struct MemoryProfile;
 struct WindowsVersion;
 
 /**
@@ -56,6 +57,11 @@ public:
     uint32_t size(uint32_t address) const;
     /** The bytes free, in all. */
     uint32_t freeBytes() const;
+    /**
+     * The free block `address` is in: its start and size.
+     * @return False if `address` is in a block given out, or outside what the arena hands out.
+     */
+    bool freeBlock(uint32_t address, uint32_t &start, uint32_t &size) const;
 
 private:
     Cpu &_cpu;
@@ -121,6 +127,8 @@ struct DeviceObject : KernelObject {
 class Win32Process {
 public:
     static constexpr uint32_t kStackSize = 4u << 20;
+    /** A thread's stack, but under a memory profile (setMemoryProfile()). */
+    static constexpr uint32_t kThreadStackSize = 1u << 20;
 
     /**
      * A process in `cpu`'s memory, all of it the process's.
@@ -406,6 +414,22 @@ public:
     /** The version setWindowsVersion() gave; null for the default's answers. */
     const WindowsVersion *windowsVersion() const { return _windowsVersion; }
     /**
+     * Has the program told its machine has `profile`'s memory
+     * (memory_profile.h, docs/common/x86/windows.md#memory-under-a-profile):
+     * GlobalMemoryStatus and GlobalMemoryStatusEx report it, VirtualAlloc
+     * and VirtualFree keep each page reserved or committed as VirtualQuery
+     * then tells, the main thread's stack is as large as the EXE's header
+     * asks and CreateThread's as its size does. Under a Windows version
+     * of 2000 or later, or none, GlobalMemoryStatusEx is there once
+     * imported. Null gives the default's answers, which the engine tests'
+     * records rest on. It adds no function and takes no memory; it's for
+     * before the program runs, the emulated memory sized by
+     * memorySizeFor(), and the profile must outlive the process.
+     */
+    void setMemoryProfile(const MemoryProfile *profile);
+    /** The profile setMemoryProfile() gave; null for the default's answers. */
+    const MemoryProfile *memoryProfile() const { return _memoryProfile; }
+    /**
      * Has `update` called each time setWindowsVersion() changes the
      * version, for a stand-in that keeps the version in the program's
      * memory (MSVCR71's `_osver`). It's kept by the process alone.
@@ -604,6 +628,7 @@ public:
     struct Thread : KernelObject {
         uint32_t id = 0;
         uint32_t stackTop = 0;
+        uint32_t stackSize = 0;
         uint32_t tib = 0;
         Cpu::Context context;
         std::function<uint32_t()> body; // runs on its host thread
@@ -636,9 +661,11 @@ public:
      * @param notifies Whether the modules are told of its start and end
      *        (its TLS callbacks and DllMain, under a loader() that has
      *        them): for the program's threads, not those a stand-in runs.
+     * @param stackSize Its stack's, in bytes; a multiple of 64 KB.
+     * @return Null if there's no room for its stack and blocks.
      */
     std::shared_ptr<Thread> createThread(std::function<uint32_t()> body, bool suspended, std::string name,
-                                         bool notifies = false);
+                                         bool notifies = false, uint32_t stackSize = kThreadStackSize);
     /** Takes one from the thread's suspend count. */
     void resumeThread(Thread &t);
     /** The thread running, or null if none runs on a host thread. */
@@ -1407,6 +1434,43 @@ private:
     const Module *loadFromDisk(const std::string &name);
     mutable std::vector<std::string> _standInDlls; // lower-case names, by handle
     std::map<uint32_t, uint32_t> _virtualBlocks;   // VirtualAlloc's: start -> size
+
+    // Memory under a profile (win32_memory.cpp).
+    const MemoryProfile *_memoryProfile = nullptr;
+    // A reservation VirtualAlloc made: the protection it was asked for, and
+    // each page's, 0 for a page reserved and not committed.
+    struct Reservation {
+        uint32_t size = 0;
+        uint32_t protect = 0;
+        std::vector<uint32_t> pages;
+    };
+    std::map<uint32_t, Reservation> _reservations; // by start
+    uint32_t _reservedPages = 0;                   // the reservations' pages not committed, in all
+    bool _offersMemoryStatusEx = false;            // GlobalMemoryStatusEx is given when imported
+    // The 64-bit counts GlobalMemoryStatusEx gives; GlobalMemoryStatus's from them.
+    struct MemoryStatus {
+        uint32_t load = 0;
+        uint64_t totalPhys = 0;
+        uint64_t availPhys = 0;
+        uint64_t totalPageFile = 0;
+        uint64_t availPageFile = 0;
+        uint64_t totalVirtual = 0;
+        uint64_t availVirtual = 0;
+    };
+    MemoryStatus memoryStatus() const;
+    void writeMemoryStatus(Cpu &c, uint32_t status) const;
+    uint32_t memoryStatusEx(Cpu &c);
+    void offerMemoryCalls();
+    uint32_t reserveOrCommit(Cpu &c);
+    uint32_t decommitOrRelease(Cpu &c);
+    uint32_t queryRegion(Cpu &c, uint32_t address, uint32_t info, uint32_t size);
+    // The top of the address space a program reaches, one past its last byte.
+    uint32_t addressSpaceEnd() const;
+    // CreateThread's stack, for its size and flags, under a profile.
+    uint32_t threadStackSize(uint32_t asked, uint32_t flags) const;
+    // The main thread's stack, made as large as `exe`'s header asks, under a profile.
+    void sizeMainStack(const Module &exe);
+    const Module *exeModule() const;
     void stdcall(const char *dll, const char *name, int args, std::function<uint32_t(Cpu &)> fn);
     // The executable's base: the first module loaded that isn't a DLL.
     uint32_t exeBase() const;

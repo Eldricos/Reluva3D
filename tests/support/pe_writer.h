@@ -36,6 +36,9 @@ struct TestPe {
     std::string exportName = "test.dll";
     // An RT_VERSION resource, number 1 in language 0x0409, if not empty.
     std::vector<uint8_t> version;
+    uint32_t stackReserve = 0; // SizeOfStackReserve and SizeOfStackCommit
+    uint32_t stackCommit = 0;
+    bool largeAddressAware = false; // IMAGE_FILE_LARGE_ADDRESS_AWARE
 };
 
 /**
@@ -181,7 +184,8 @@ inline std::vector<uint8_t> writePe(const TestPe &pe) {
     set16(f, 0x84, 0x14c);
     set16(f, 0x86, uint32_t(sections.size()));
     set16(f, 0x94, 224);
-    set16(f, 0x96, pe.dll ? 0x2102 : 0x0102); // executable, 32-bit, a DLL or not; relocations not stripped
+    // executable, 32-bit, a DLL or not; relocations not stripped
+    set16(f, 0x96, (pe.dll ? 0x2102 : 0x0102) | (pe.largeAddressAware ? 0x20 : 0));
     const size_t opt = 0x98;
     set16(f, opt, 0x10b);
     set32(f, opt + 28, pe.base);
@@ -190,6 +194,8 @@ inline std::vector<uint8_t> writePe(const TestPe &pe) {
     set32(f, opt + 56, nextRva);
     set32(f, opt + 60, 0x400);
     set16(f, opt + 68, 2); // the Windows GUI subsystem
+    set32(f, opt + 72, pe.stackReserve);
+    set32(f, opt + 76, pe.stackCommit);
     set32(f, opt + 92, 16);
     for (const Section &s : sections)
         if (s.directory >= 0) {

@@ -418,8 +418,11 @@ void Win32Process::addXpProcessCalls() {
     addMissing(k, "IsBadStringPtrA", 2, [](Cpu &c) { return c.arg(1) && !c.valid(c.arg(0), 1) ? 1u : 0u; });
     addMissing(k, "IsBadStringPtrW", 2, [](Cpu &c) { return c.arg(1) && !c.valid(c.arg(0), 2) ? 1u : 0u; });
     // GlobalMemoryStatusEx(MEMORYSTATUSEX*): GlobalMemoryStatus's in 64
-    // bits. Its size has to be filled in.
+    // bits, or a profile's whole (win32_memory.cpp). Its size has to be
+    // filled in.
     addMissing(k, "GlobalMemoryStatusEx", 1, [this](Cpu &c) {
+        if (_memoryProfile)
+            return memoryStatusEx(c);
         const uint32_t out = c.arg(0);
         if (!c.valid(out, 64) || c.read32(out) != 64) {
             _lastError = kErrorInvalidParameter;

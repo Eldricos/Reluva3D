@@ -133,7 +133,7 @@ uint32_t Arena::alloc(uint32_t size, uint32_t align) {
         if (aligned - start + size < length)
             addFree(aligned + size, length - (aligned - start) - size);
         _used[aligned] = size;
-        std::memset(_cpu.memory().data() + aligned, 0, size);
+        zeroPages(_cpu.memory().data() + aligned, size);
         _cpu.noteWrite(aligned, size);
         return aligned;
     }
@@ -156,7 +156,7 @@ bool Arena::claim(uint32_t address, uint32_t size) {
     if (address + size < start + length)
         addFree(address + size, start + length - address - size);
     _used[address] = size;
-    std::memset(_cpu.memory().data() + address, 0, size);
+    zeroPages(_cpu.memory().data() + address, size);
     _cpu.noteWrite(address, size);
     return true;
 }
@@ -173,6 +173,18 @@ void Arena::free(uint32_t address) {
 uint32_t Arena::size(uint32_t address) const {
     auto it = _used.find(address);
     return it == _used.end() ? 0 : it->second;
+}
+
+bool Arena::freeBlock(uint32_t address, uint32_t &start, uint32_t &size) const {
+    auto it = _free.upper_bound(address);
+    if (it == _free.begin())
+        return false;
+    --it;
+    if (address - it->first >= it->second)
+        return false;
+    start = it->first;
+    size = it->second;
+    return true;
 }
 
 uint32_t Arena::freeBytes() const {
@@ -253,10 +265,6 @@ Win32Process::~Win32Process() {
 }
 
 // Threads.
-
-namespace {
-constexpr uint32_t kThreadStackSize = 1u << 20;
-} // namespace
 
 uint32_t Win32Process::startThread(uint32_t start, uint32_t arg) {
     // Its stack, and a thread information block like the main one's.
@@ -503,6 +511,7 @@ void Win32Process::setWindowsVersion(const WindowsVersion *version) {
     if (version && version->nt() && version->major < 5)
         loader.tlsIndexes = 64;
     setLoader(loader);
+    offerMemoryCalls();
     for (const std::function<void()> &update : _windowsFollowers)
         update();
 }
@@ -799,6 +808,7 @@ Error Win32Process::start(const Module &exe, uint32_t &exitCode) {
         suspensionCheckpoint();
         return true;
     });
+    sizeMainStack(exe);
     Error e = processStarts(exe);
     if (!e)
         e = _cpu.call(exe.entry, {}, exitCode);
@@ -971,6 +981,8 @@ void Win32Process::addStandIns() {
     // the program tries elsewhere). Committing pages of a block reserved
     // before gives them back as they are.
     stdcall(k, "VirtualAlloc", 4, [this](Cpu &c) {
+        if (_memoryProfile)
+            return reserveOrCommit(c);
         const uint32_t size = (c.arg(1) + 0xfff) & ~0xfffu;
         if (!c.arg(0)) {
             const uint32_t a = _arena->alloc(size, 0x10000);
@@ -997,6 +1009,8 @@ void Win32Process::addStandIns() {
         return base; // a reservation starts on the 64 KB boundary below
     });
     stdcall(k, "VirtualFree", 3, [this](Cpu &c) {
+        if (_memoryProfile)
+            return decommitOrRelease(c);
         if (c.arg(2) & 0x8000) { // MEM_RELEASE
             _arena->free(c.arg(0));
             _virtualBlocks.erase(c.arg(0));
@@ -1007,6 +1021,8 @@ void Win32Process::addStandIns() {
     // round an address: a block VirtualAlloc gave, a module's image, a page
     // of the process's other memory (committed), or free.
     auto virtualQuery = [this](Cpu &c, uint32_t address, uint32_t info, uint32_t size) -> uint32_t {
+        if (_memoryProfile)
+            return queryRegion(c, address, info, size);
         constexpr uint32_t kInfoSize = 28;
         if (size < kInfoSize || !c.valid(info, kInfoSize))
             return 0u;

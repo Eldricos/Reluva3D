@@ -140,7 +140,17 @@ The processor's memory is one block from the system, `Cpu::Memory`: a
 `std::vector` with `PageAllocator`, which takes it from `mmap` or
 `VirtualAlloc`. Those give it zeroed a page at a time as it's first
 touched, and the allocator leaves the zeros unwritten, so a program given
-1 GB costs only what it uses.
+1 GB costs only the host's memory it uses. On Windows the block is
+reserved and committed at once, so all of it counts against the host's
+commit limit from the start; committing it as it's used is left out
+([windows.md](windows.md#memory-under-a-profile) has why).
+`zeroPages`, with which the Windows stand-ins' arena zeroes what it gives
+out, clears a run as memset would; on Linux a run of 256 KB or more
+gives its whole pages back with `madvise(MADV_DONTNEED)`, which leaves
+a private anonymous mapping's pages to come back zeroed when next
+touched (Linux's `madvise(2)`), so a large block given out and never
+used costs nothing. macOS's and Windows' calls of the kind don't promise
+zeros, so there it's a memset.
 
 A block keeps its instructions' bytes and is made again when they're not
 what they were. That's checked when it runs, a few 64-bit compares, but

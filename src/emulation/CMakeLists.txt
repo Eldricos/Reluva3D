@@ -75,6 +75,7 @@ add_library(reluva_emulation STATIC
     x86/win32_gdi_era.cpp
     x86/reg_file.cpp
     x86/win32_registry.cpp
+    x86/win32_memory.cpp
     x86/win32_profile.cpp
     x86/win32_system.cpp
     x86/win32_threads.cpp
@@ -86,6 +87,7 @@ add_library(reluva_emulation STATIC
     x86/win32_xp.cpp
     x86/win32_xp_user.cpp
     x86/windows_version.cpp
+    x86/memory_profile.cpp
     x86/wide_text.cpp
     x86/winsock.cpp
     x86/winsock_names.cpp

@@ -19,6 +19,7 @@
 #include <windows.h>
 #else
 #include <sys/mman.h>
+#include <unistd.h>
 #endif
 
 namespace reluva::x86 {
@@ -72,6 +73,27 @@ void freePages(void *p, size_t bytes) {
 #else
     munmap(p, bytes);
 #endif
+}
+
+void zeroPages(void *p, size_t bytes) {
+    auto *start = static_cast<uint8_t *>(p);
+#if defined(__linux__)
+    // Below this a memset costs less than the pages' faults after.
+    constexpr size_t kLargeRun = 256 << 10;
+    // MADV_DONTNEED leaves a private anonymous mapping's pages zero-filled
+    // on demand (Linux's madvise(2)); macOS's and Windows' calls of the kind
+    // don't promise zeros, so there it's a memset.
+    const auto page = uintptr_t(sysconf(_SC_PAGESIZE));
+    const uintptr_t first = (uintptr_t(start) + page - 1) & ~(page - 1);
+    const uintptr_t last = (uintptr_t(start) + bytes) & ~(page - 1);
+    if (bytes >= kLargeRun && last > first &&
+        madvise(reinterpret_cast<void *>(first), last - first, MADV_DONTNEED) == 0) {
+        std::memset(start, 0, first - uintptr_t(start));
+        std::memset(reinterpret_cast<void *>(last), 0, uintptr_t(start) + bytes - last);
+        return;
+    }
+#endif
+    std::memset(start, 0, bytes);
 }
 
 // The memory comes zeroed from the system: only the pages the program
