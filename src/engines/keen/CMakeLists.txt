@@ -7,8 +7,19 @@ reluva_add_engine(keen
     ACCESSOR keenMetaEngine
     SOURCES
         detection.cpp
+        dos_screen.cpp
+        files.cpp
         keen.cpp
-        releases.cpp)
+        picture.cpp
+        releases.cpp
+        rlew.cpp
+        galaxy/audio.cpp
+        galaxy/data.cpp
+        galaxy/graphics.cpp
+        galaxy/huffman.cpp
+        galaxy/maps.cpp
+        galaxy/program.cpp
+        galaxy/text.cpp)
 
 # Its reluva-tool commands (reluva-tool help keen lists them).
 reluva_add_engine_tools(keen
@@ -21,11 +32,13 @@ reluva_add_engine_tools(keen
 set(tests ${PROJECT_SOURCE_DIR}/tests/engines/keen)
 reluva_add_engine_tests(keen
     SOURCES
+        ${tests}/fake_data.cpp
         ${tests}/unit/detection.cpp
+        ${tests}/unit/galaxy.cpp
         ${tests}/unit/import.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.import engine)
+        unit.detection unit.import unit.galaxy engine)
 
 # Its engine test with the games' own files, a game at a time
 # (tests/engines/keen/gamedata.cmake): RELUVA_KEEN1=<a folder with episode 1>
