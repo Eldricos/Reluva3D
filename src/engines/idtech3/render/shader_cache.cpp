@@ -8,6 +8,7 @@
 
 #include "engines/idtech3/render/shader_cache.h"
 
+#include "common/log.h"
 #include "common/maths.h"
 #include "image/image.h"
 
@@ -147,7 +148,7 @@ gfx::TextureId ShaderCache::white() {
         const uint8_t px[4] = {255, 255, 255, 255};
         gfx::TextureParams p;
         p.mipmaps = false;
-        _r.createTexture(1, 1, px, p, _whiteTexture);
+        log::warnIfFailed(_r.createTexture(1, 1, px, p, _whiteTexture), "the plain white picture");
     }
     return _whiteTexture;
 }
@@ -168,7 +169,7 @@ gfx::TextureId ShaderCache::image(const std::string &name, bool clamp, bool mipm
         }
         gfx::TextureParams p;
         p.nearest = true;
-        _r.createTexture(8, 8, px, p, _missingTexture);
+        log::warnIfFailed(_r.createTexture(8, 8, px, p, _missingTexture), "the missing pictures' own");
     }
     gfx::TextureId id = _missingTexture;
     std::vector<uint8_t> data;

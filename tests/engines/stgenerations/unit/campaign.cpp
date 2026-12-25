@@ -6,6 +6,7 @@
 // combat.
 
 #include "tests/engines/stgenerations/support.h"
+#include "tests/support/damage.h"
 #include "tests/support/native_binding_contract.h"
 
 #include "common/bytes.h"
@@ -448,6 +449,66 @@ static void campaignSavedInACombatStartsItAgain() {
     CHECK_EQUAL(n, 2);
 }
 
+static void campaignRefusesDamagedSaves() {
+    const char *const script = "[Start]\nCall Fight\nMovie 2\n[Fight]\nSpaceCombat 5 Won Start\n[Won]\nReturn\n";
+    Campaign c;
+    HiddenBridge bridge;
+    c.load(script);
+    c.setWorld(&bridge);
+    c.start("Start");
+    CHECK_EQUAL(next(c), Campaign::Action::kSpaceCombat);
+    MemoryWriteStream out;
+    Serializer save(nullptr, &out);
+    c.sync(save);
+    const std::vector<uint8_t> sound = out.data();
+    // Plays what loads to its end.
+    auto plays = [&](const std::vector<uint8_t> &bytes) {
+        Campaign d;
+        d.load(script);
+        d.setWorld(&bridge);
+        MemoryReadStream in(bytes);
+        Serializer load(&in, nullptr);
+        d.sync(load);
+        if (load.err())
+            return false;
+        d.restartSection();
+        for (int i = 0; i < 20 && d.isRunning(); i++) {
+            if (d.next().type == Campaign::Action::kSpaceCombat)
+                d.combatEnded(Campaign::kCombatWon);
+        }
+        return true;
+    };
+    auto with = [&](size_t at, uint32_t value) {
+        std::vector<uint8_t> bytes = sound;
+        writeLE32(&bytes[at], value);
+        return bytes;
+    };
+    CHECK(plays(sound));
+    // The line it's on, after its section's name; one past the last is its end.
+    const size_t line = 4 + 5;
+    CHECK_EQUAL(readLE32(&sound[line]), (uint32_t)1);
+    CHECK(!plays(with(line, 2)));
+    // The fight, after the mission: its number is counted from 100 once it's over.
+    const size_t combat = line + 4 + 1 + 4;
+    CHECK_EQUAL(readLE32(&sound[combat]), (uint32_t)5);
+    CHECK(!plays(with(combat, INT32_MAX)));
+    // The line to return to, before the clue, two names that are empty and
+    // the wait's stardate.
+    const size_t back = sound.size() - 8 - 4 - 4 - 1 - 4;
+    CHECK_EQUAL(readLE32(&sound[back]), (uint32_t)0);
+    for (uint32_t bad : {3u, 0x7FFFFFFFu, 0xFFFFFFFFu})
+        CHECK(!plays(with(back, bad)));
+    // A stardate that isn't a number never comes.
+    CHECK(!plays(with(sound.size() - 4, 0x7FF80000)));
+
+    for (size_t at = 0; at + 4 <= sound.size(); at++) {
+        for (uint32_t bad : {0u, 0x7FFFFFFFu, 0x80000000u, 0xFFFFFFFFu})
+            plays(with(at, bad));
+    }
+    reluva::test::eachDamaged(sound, 500, plays);
+    CHECK(plays(sound));
+}
+
 static void resumeDiscovery(const std::filesystem::path &tmp) {
     CHECK(Generations::localSaves(tmp).empty());
     CHECK(Generations::resumeSlot("stg.s00") == 0);
@@ -494,4 +555,5 @@ static const reluva::test::Suite
                {"options menu controls", [](const std::filesystem::path &) { optionsMenuControls(); }},
                {"campaign saved in a combat starts it again",
                 [](const std::filesystem::path &) { campaignSavedInACombatStartsItAgain(); }},
+               {"campaign refuses damaged saves", [](const std::filesystem::path &) { campaignRefusesDamagedSaves(); }},
            });

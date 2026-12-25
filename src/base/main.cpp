@@ -94,7 +94,12 @@ int main(int argc, char **argv) {
     }
 
     Config config;
-    config.load(configPath());
+    std::string unread; // why the player's settings aren't there
+    if (Error err = config.load(configPath())) {
+        unread = "Your games and settings can't be read, so changes aren't kept: " + err.message;
+        log::warning("%s", unread.c_str());
+        config.freeze(unread);
+    }
     desktop::resolvePortablePaths(config, dataDir());
     setDeveloperMode(config.get(Config::kGlobalSection, "developer_mode", "0") == "1");
 
@@ -113,6 +118,8 @@ int main(int argc, char **argv) {
 
     Launcher launcher(system, config);
     launcher.setLibraryDir(dataDir() / "library");
+    if (!unread.empty())
+        launcher.setStatus(unread);
     while (auto target = direct ? direct : launcher.run()) {
         const MetaEngine *meta = findEngine(target->engineId);
         if (!meta) {

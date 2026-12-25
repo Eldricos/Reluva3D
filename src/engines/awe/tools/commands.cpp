@@ -5,6 +5,7 @@
 // Murder on the Orient Express, And Then There Were None): see
 // docs/engines/awe/README.md.
 
+#include "common/log.h"
 #include "engines/awe/tools/tools.h"
 #include "engines/awe/games.h"
 #include "engines/awe/attwn/files.h"
@@ -833,7 +834,7 @@ int cmdAweActs(int argc, char **argv) {
         std::vector<uint8_t> data;
         std::vector<awe::ActRow> rows;
         if (game && game->flow.readActs)
-            game->flow.readActs(files, rows);
+            reluva::log::warnIfFailed(game->flow.readActs(files, rows), "the acts aren't read");
         else if (!files.read("text/acts.txt", data))
             rows = awe::readActs(awe::parseTable(awe::decodeText(data)));
         for (const awe::ActRow &r : rows)

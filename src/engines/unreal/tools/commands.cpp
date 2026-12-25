@@ -4,6 +4,7 @@
 // reluva-tool's commands for Unreal Engine 1 games (Star Trek: Deep Space
 // Nine - The Fallen): see docs/engines/unreal/README.md.
 
+#include "common/log.h"
 #include "common/maths.h"
 #include "devtools/tool.h"
 
@@ -1902,15 +1903,12 @@ int cmdUeCheck(int argc, char **argv) {
                         auto played = animPlayed.find(key);
                         if (played == animPlayed.end()) {
                             Mesh m;
-                            readMesh(*a.mesh.package, a.mesh.exportIndex, m);
+                            reluva::log::warnIfFailed(readMesh(*a.mesh.package, a.mesh.exportIndex, m), mesh.c_str());
                             int how = m.findAnim(a.animSequence) ? 1 : 0;
                             if (!how) {
                                 if (!animationSets)
                                     animationSets = findAnimationSets(set);
-                                how = borrowNamedAnimation(*a.mesh.package, a.mesh.exportIndex, *animationSets,
-                                                           a.animSequence, m)
-                                          ? 2
-                                          : 0;
+                                how = borrowNamedAnimation(*animationSets, a.animSequence, m) ? 2 : 0;
                                 const std::string lower = reluva::fs::toLower(a.animSequence);
                                 if (!how && std::none_of(m.otherAnims.begin(), m.otherAnims.end(), [&](const auto &s) {
                                         return reluva::fs::toLower(s.name) == lower;

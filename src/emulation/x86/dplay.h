@@ -49,9 +49,13 @@ public:
     // Set before the program lists its connections; without `open` there's
     // no connection to offer.
     Network network;
-    // Called while a call waits on the network (Open joining a session):
-    // for a test to answer for the host. Unset, the thread sleeps a little.
+    // Called while a call waits on the network (Open, Close, or one that has
+    // sent more than was acknowledged): for a test to answer for the others.
+    // Unset, the thread sleeps a little.
     std::function<void()> waiting;
+    // The time in milliseconds, for a test to move on; unset, the system's
+    // steady clock.
+    std::function<uint64_t()> clock;
     // Told of each session made, joined, left or lost, and each player come
     // or gone, as a line; for tools.
     std::function<void(const std::string &line)> log;

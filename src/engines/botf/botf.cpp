@@ -141,7 +141,7 @@ bool playOpening(System &sys, const GameFiles &files, audio::Mixer *mixer) {
             options.soundtrack = std::move(sound);
     }
     bool quit = false;
-    video::playMovie(sys, mixer, *movie, quit, options);
+    log::warnIfFailed(video::playMovie(sys, mixer, *movie, quit, options), "the intro isn't shown");
     return !quit;
 }
 
@@ -200,7 +200,7 @@ public:
         // Without lexicon.dic the screens show their English words.
         std::vector<uint8_t> data;
         if (!_stbof.read("lexicon.dic", data))
-            _lexicon.load(data);
+            log::warnIfFailed(_lexicon.load(data), "lexicon.dic");
         _options = optionsFromIni(files.ini());
         // A new game's setup starts from the last one: Stbof.ini's, then the
         // last accepted.

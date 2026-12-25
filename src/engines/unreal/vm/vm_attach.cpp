@@ -144,7 +144,7 @@ ScriptLevel::ActorMesh *ScriptLevel::actorMesh(VmObject *a) {
     auto it = _actorMeshes.find(m);
     if (it == _actorMeshes.end()) {
         auto am = std::make_shared<ActorMesh>();
-        if (readMesh(*m->package, m->exportIndex, am->mesh)) {
+        if (readMesh(*m->package, m->exportIndex, am->mesh, MeshVertices::kAsNeeded)) {
             am.reset();
         } else if (am->mesh.bones) {
             if (!_animationSets)
@@ -242,18 +242,20 @@ const std::vector<ScriptLevel::Vec> *ScriptLevel::posedVertices(VmObject *a, Act
             return &verts;
     }
     // Between its frames (its own animations).
-    const Mesh &mesh = m.mesh;
+    Mesh &mesh = m.mesh;
     const MeshAnimSeq *anim = seq.empty() ? nullptr : mesh.findAnim(seq);
     const Value *loop = prop(a, "bAnimLoop");
     const MeshPose pose = poseAtFraction(mesh, anim, frame, loop && loop->asBool());
     const auto n = size_t(mesh.frameVerts);
-    if (n == 0 || size_t(pose.next + 1) * n > mesh.verts.size() || size_t(pose.frame + 1) * n > mesh.verts.size())
+    if (n == 0)
         return nullptr;
+    const Vec3f *from = mesh.frame(pose.frame);
+    const Vec3f *to = mesh.frame(pose.next);
     verts.resize(n);
     for (size_t v = 0; v < n; ++v)
         for (size_t c = 0; c < 3; ++c) {
-            const float x0 = mesh.verts[size_t(pose.frame) * n + v][c];
-            const float x1 = mesh.verts[size_t(pose.next) * n + v][c];
+            const float x0 = from[v][c];
+            const float x1 = to[v][c];
             verts[v][c] = x0 + (x1 - x0) * pose.lerp;
         }
     return &verts;

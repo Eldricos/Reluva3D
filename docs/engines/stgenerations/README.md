@@ -183,6 +183,14 @@ save). The format is STG-Engine's: its saves (`<target>.s00` and so on, in
 `stg.s<nn>`. STG-Engine's `stg.ini` isn't read; set its volumes and
 difficulty again in the menu.
 
+A damaged save doesn't load: one cut short, or with a value that no save
+of the game's has (a floor the level lacks, a place that isn't a number, a
+line past the end of its part of the story). The player is told, and the
+menu opens again; started with such a save, the game says so and ends.
+The bridge can be gone back to, and so can a mission being played, unless
+the damage is in the save's own mission, which is only read once its level
+has taken over. A space fight can't.
+
 The original keeps its saves in its install folder, as
 `SAVEGAME\GENSAVE.DA0` to `GENSAVE.DA9` (9 the automatic save), and its
 settings in `SGENS.CFG` there

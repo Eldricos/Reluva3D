@@ -12,6 +12,9 @@
 #include <cmath>
 #include <vector>
 
+#include "common/serializer.h"
+#include "engines/stgenerations/formats/bitmap.h"
+#include "engines/stgenerations/formats/framedimage.h"
 #include "engines/stgenerations/game/dissolve.h"
 #include "engines/stgenerations/game/helditem.h"
 #include "engines/stgenerations/game/hud.h"
@@ -114,6 +117,63 @@ static void hudEffects() {
     hud.setEffect(3, 0, 0, 200, 30, 0, 0, 0, 0);
     hud.update(10000, 0, 0);
     CHECK_EQUAL(hud.getEffectWeight(3, r, g, b), 38);
+}
+
+static void hudRefusesDamagedSaves() {
+    auto nobody = [](uint16_t, uint16_t, const std::vector<int16_t> &) {};
+    Hud hud(nobody);
+    hud.showPanel(0xA004, 12, 0, 10, 10);
+    hud.animatePanel(0xA004, 0, 3, 0, 100);
+    hud.setMarker(0xA004, Hud::kMarkerTrilithium, 0);
+    MemoryWriteStream out;
+    Serializer save(nullptr, &out);
+    hud.sync(save);
+    const std::vector<uint8_t> sound = out.data();
+    auto loads = [&](size_t at, uint32_t value) {
+        std::vector<uint8_t> bytes = sound;
+        writeLE32(&bytes[at], value);
+        Hud copy(nobody);
+        MemoryReadStream in(bytes);
+        Serializer load(&in, nullptr);
+        copy.sync(load);
+        return !load.err();
+    };
+    // An animation's frame takes time, or its loop never ends.
+    const size_t frameMs = 69;
+    CHECK_EQUAL(readLE32(&sound[frameMs]), (uint32_t)100);
+    CHECK(loads(frameMs, 100));
+    CHECK(!loads(frameMs, 0));
+    CHECK(!loads(frameMs + 4, 100)); // a whole frame already gone
+    // There are three kinds of marker, each with its filter on the map.
+    const size_t kind = 94;
+    CHECK_EQUAL(readLE32(&sound[kind]), (uint32_t)Hud::kMarkerTrilithium);
+    for (uint32_t bad : {3u, 0x80000000u, 0xFFFFFFFFu})
+        CHECK(!loads(kind, bad));
+    // The high half of a zoom, 0.5: a million, infinity and not a number.
+    const size_t zoom = 154;
+    CHECK_EQUAL(readLE32(&sound[zoom]), 0x3FE00000u);
+    for (uint32_t bad : {0x412E8480u, 0x7FF00000u, 0x7FF80000u})
+        CHECK(!loads(zoom, bad));
+}
+
+static void framedImageEndsWithItsPicture() {
+    // A panel's button may be taller than its picture.
+    BitmapDecoder decoder;
+    MemoryReadStream file(stgtest::makeBMP8(4, 3, std::vector<uint8_t>(12, 1), false));
+    CHECK(decoder.loadStream(file));
+    Palette palette;
+    palette.setColor(7, 255, 128, 0);
+    FramedImage image;
+    image.set(decoder, palette, 1000);
+    Canvas screen;
+    screen.create(8, 1200, Canvas::kClut8);
+    image.draw(screen, 0, 2, 1);
+    int drawn = 0;
+    for (int y = 0; y < screen.h; y++) {
+        for (int x = 0; x < screen.w; x++)
+            drawn += screen.getPixel(x, y) == 7;
+    }
+    CHECK_EQUAL(drawn, 12);
 }
 
 static void hudDragItems() {
@@ -237,6 +297,8 @@ static const reluva::test::Suite
                {"hud inventory", [](const std::filesystem::path &) { hudInventory(); }},
                {"hud panels", [](const std::filesystem::path &) { hudPanels(); }},
                {"hud effects", [](const std::filesystem::path &) { hudEffects(); }},
+               {"hud refuses damaged saves", [](const std::filesystem::path &) { hudRefusesDamagedSaves(); }},
+               {"framed image", [](const std::filesystem::path &) { framedImageEndsWithItsPicture(); }},
                {"hud drag items", [](const std::filesystem::path &) { hudDragItems(); }},
                {"held item follows the cursor", [](const std::filesystem::path &) { heldItemFollowsTheCursor(); }},
                {"level unproject", [](const std::filesystem::path &) { levelUnproject(); }},

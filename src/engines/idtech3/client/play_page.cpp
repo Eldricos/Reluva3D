@@ -13,6 +13,7 @@
 // electricity and beams with their shaders and colours; mirrors and
 // portals through their cameras. Other kinds aren't drawn yet.
 
+#include "common/log.h"
 #include "engines/idtech3/eliteforce/cgame_host.h"
 #include "engines/idtech3/eliteforce/game_host.h"
 #include "engines/idtech3/formats/entities.h"
@@ -78,7 +79,8 @@ bool PlayPage::setUpGraphics() {
     _ctx.sys.setVideoMode(_frameW, _frameH, video.fullscreen);
     if (Error err = _ctx.sys.init3D(_frameW, _frameH, _renderer)) {
         _renderer = nullptr;
-        _ctx.sys.initGraphics(_ctx.screen.w, _ctx.screen.h, PixelFormat::kRGBA32);
+        log::warnIfFailed(_ctx.sys.initGraphics(_ctx.screen.w, _ctx.screen.h, PixelFormat::kRGBA32),
+                          "nor a flat picture");
         clear(16, 18, 24);
         text(4, 4, "The Play page needs 3D rendering, which isn't available:", {255, 120, 120});
         text(4, 4 + font::kLineHeight, err.message);
@@ -480,7 +482,7 @@ bool PlayPage::finishDownload(const std::string &name, const std::vector<uint8_t
     if (!_downloads.empty())
         _client->download(_downloads.front().first);
     else
-        _client->addClientCommand("donedl"); // the game state again
+        _client->finishDownloads();
     return true;
 }
 
@@ -929,20 +931,18 @@ void PlayPage::consoleCommand(const std::string &text) {
     // Settings, after the client game's own commands as the original's
     // console: set (seta, sets, setu) name value, or a setting's name
     // alone (shows it) or with a value.
-    if ((verb == "set" || verb == "seta" || verb == "sets" || verb == "setu") && w.size() >= 3) {
-        const int32_t flags = verb == "seta"   ? CvarStore::kArchive
-                              : verb == "sets" ? CvarStore::kServerInfo
-                              : verb == "setu" ? CvarStore::kUserInfo
-                                               : 0;
-        _cvars.create(w[1], w[2], flags);
-        setFromConsole(w[1], w[2]);
+    if (setCommand(w, _cvars)) {
+        if (w.size() > 1)
+            sayIfWaiting(w[1]);
         return;
     }
     if (const CvarStore::Cvar *cv = _cvars.find(w[0])) {
-        if (w.size() == 1)
+        if (w.size() == 1) {
             addPrint("\"" + cv->name + "\" is \"" + cv->value + "\"\n", false);
-        else
-            setFromConsole(w[0], w[1]);
+        } else {
+            _cvars.set(w[0], w[1]);
+            sayIfWaiting(w[0]);
+        }
         return;
     }
     // On someone else's server, the rest goes to it as the player's.
@@ -964,12 +964,11 @@ void PlayPage::consoleCommand(const std::string &text) {
         stop("The server game stopped: " + err.message);
 }
 
-void PlayPage::setFromConsole(const std::string &name, const std::string &value) {
-    // As the original's console: a variable that only changes with a new
-    // level (the game type, the Holomatch modes) says so.
-    _cvars.set(name, value);
-    if (_cvars.hasLatched(name))
-        addPrint(name + " will be changed upon restarting.\n", false);
+void PlayPage::sayIfWaiting(const std::string &variable) {
+    // As the original's console, for one that only changes with a new
+    // level (the game type, the Holomatch modes).
+    if (_cvars.hasLatched(variable))
+        addPrint(variable + " will be changed upon restarting.\n", false);
 }
 
 void PlayPage::openMenu() {

@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 
 namespace reluva::audio {
 
@@ -436,7 +437,8 @@ void Mixer::mixStream(Channel &c, int frames, int64_t gain) {
     Stream &s = *c.stream;
     // In 16.16 fixed point: how far each output frame moves through the
     // stream's, and the gains (65536 is as recorded).
-    const uint32_t step = uint32_t((uint64_t(s.rate()) << 16) / uint64_t(_outputRate));
+    const uint64_t own = (uint64_t(s.rate()) << 16) / uint64_t(_outputRate);
+    const uint32_t step = uint32_t(std::min(double(own) * c.rate, double(UINT32_MAX)));
     const int64_t gainL = c.pan > 0 ? gain * (kMaxPan - c.pan) / kMaxPan : gain;
     const int64_t gainR = c.pan < 0 ? gain * (kMaxPan + c.pan) / kMaxPan : gain;
     if (!c.primed) {

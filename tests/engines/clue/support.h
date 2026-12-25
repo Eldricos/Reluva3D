@@ -369,4 +369,16 @@ inline Level boardLevel() {
     return level;
 }
 
+/** boardLevel() as clue.lvl: its objects' names and their placements, in the order given. */
+inline Bytes boardFile() {
+    const Level level = boardLevel();
+    std::vector<const char *> names;
+    for (const std::string &n : level.objects)
+        names.push_back(n.c_str());
+    std::vector<TestPlacement> placements;
+    for (const Placement &p : level.placements)
+        placements.push_back({0x40, 0, int(p.object), int(p.x), int(p.y), -1, int(p.layer), {}});
+    return levelFile(names, placements);
+}
+
 } // namespace reluva::clue::testing

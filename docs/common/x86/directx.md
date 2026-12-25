@@ -390,7 +390,9 @@ software rasterizer's own rules (`dx::GpuRaster`, `directx/gpu_raster.cpp`,
 does ([glide.md](../graphics/glide.md#the-gpu-backend)), through
 `gfx::Compute` on a GPU device of its own. Where there's none, the first
 draw finds out, says so in the process's output (as it names the GPU when
-there is one), and `drawThreads` becomes `kAuto`. LEGO Island uses it unless
+there is one), and `drawThreads` becomes `kAuto`. The same if the GPU fails
+later (its memory full, say): what it was drawing is lost, and the next
+draws are the processor's. LEGO Island uses it unless
 its *3D Drawn By* setting is *The Processor*; `reluva-tool legoisland run -gpu`
 does too.
 
@@ -605,7 +607,8 @@ drawn with, `D3DPAL_RESERVED` may not, and any other is free to be set.
   `testDirectX`: the same 35 random triangles, textured, blended and
   depth tested, with a clear, a colour fill and a keyed copy among them,
   each pixel at most a 565 step apart (without a GPU they're drawn as with
-  one thread). On LEGO Island, run on the fixed clock with
+  one thread). `testGpuFailing`'s GPU fails at the first pixels asked
+  back: that's said once, and what's drawn next is as on one thread. On LEGO Island, run on the fixed clock with
   `-gpu`, the Information Center's frames (2001, 4001) are the same to the
   pixel, and the island's (6001) a step apart in 2,267 of 307,200.
 

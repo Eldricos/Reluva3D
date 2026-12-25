@@ -238,6 +238,12 @@ static void testBotCharacter() {
     CHECK(c && chars.string(c, 0) == "Default" && chars.floatValue(c, 1) == 1.0f);
     CHECK(chars.boundedFloat(a, 1, 0.5f, 1) == 0.5f && chars.boundedInteger(a, 2, 0, 5) == 5);
     CHECK(!chars.load(load, "bots/none_c.c", 1) == false); // falls back to the default character
+    // One for each client at the most; a freed one is used again.
+    for (size_t i = 4; i < BotCharacters::kMostHandles; ++i)
+        CHECK(chars.load(load, "bots/test_c.c", 1) == int(i) + 1);
+    CHECK(!chars.load(load, "bots/test_c.c", 1));
+    chars.free(b);
+    CHECK(chars.load(load, "bots/test_c.c", 1) == b && !chars.load(load, "bots/test_c.c", 1));
 }
 
 static void testBotAi() {
@@ -368,6 +374,31 @@ static void testBotAi() {
     CHECK(cm.stopEvent == stopevent::kEnterArea && cm.endArea == 3 && std::fabs(cm.endPos[0] - 200) < 1);
 }
 
+// The library has a state of each kind for every client, and no more.
+static void testBotStates() {
+    using namespace reluva::idtech3::botlib;
+    BotLibrary lib;
+    for (int i = 1; i <= BotLibrary::kMaxClients; ++i)
+        CHECK(lib.allocGoalState(i) == i && lib.allocWeaponState() == i && lib.allocMoveState() == i);
+    CHECK(!lib.allocGoalState(0) && !lib.allocWeaponState() && !lib.allocMoveState());
+    lib.freeGoalState(5);
+    CHECK(lib.allocGoalState(0) == 5 && !lib.allocGoalState(0));
+
+    // The game only shuts the library down as a level ends: every handle is free again.
+    const BotScript::Loader load = [](const std::string &, std::string &text) {
+        text = "skill 1 { 0 \"Default\" }\n";
+        return true;
+    };
+    for (int level = 0; level < 3; ++level) {
+        for (int i = 1; i <= BotLibrary::kMaxClients; ++i)
+            CHECK(lib.characters().load(load, "bots/default_c.c", 1) == i && lib.chat.allocState() == i);
+        std::string log;
+        CHECK(!lib.characters().load(load, "bots/default_c.c", 1, &log) && !log.empty() && !lib.chat.allocState());
+        lib.shutdown();
+        CHECK(lib.allocGoalState(0) == 1 && lib.allocWeaponState() == 1 && lib.allocMoveState() == 1);
+    }
+}
+
 static void testBotChat() {
     using namespace reluva::idtech3::botlib;
     const std::map<std::string, std::string> files = {
@@ -420,6 +451,12 @@ static void testBotChat() {
     CHECK(chat.numConsoleMessages(cs) == 2 && chat.nextConsoleMessage(cs)->text == "first");
     chat.removeConsoleMessage(cs, chat.nextConsoleMessage(cs)->handle);
     CHECK(chat.nextConsoleMessage(cs)->text == "second");
+    // One for each client at the most; a freed one is used again.
+    for (size_t i = 1; i < BotChat::kMostStates; ++i)
+        CHECK(chat.allocState() == int(i) + 1);
+    CHECK(!chat.allocState());
+    chat.freeState(cs);
+    CHECK(chat.allocState() == cs && !chat.allocState());
 }
 
 static const reluva::test::Suite
@@ -428,5 +465,6 @@ static const reluva::test::Suite
                                     {"bot script", [](const std::filesystem::path &) { testBotScript(); }},
                                     {"bot character", [](const std::filesystem::path &) { testBotCharacter(); }},
                                     {"bot ai", [](const std::filesystem::path &) { testBotAi(); }},
+                                    {"bot states", [](const std::filesystem::path &) { testBotStates(); }},
                                     {"bot chat", [](const std::filesystem::path &) { testBotChat(); }},
                                 });
