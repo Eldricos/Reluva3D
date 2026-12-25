@@ -58,6 +58,24 @@ void testSteps() {
     CHECK(controls.step() == 0);
 }
 
+void testJoystick() {
+    Controls controls(kPart, {});
+    GamepadState pad;
+    pad.axes[0] = 1;
+    pad.axes[1] = -1;
+    controls.controller(&pad);
+    CHECK(controls.step() == kStepRight); // sideways comes first, unlike on the keyboard
+    pad.axes[0] = 0;
+    controls.controller(&pad);
+    CHECK(controls.step() == kStepUp);
+    pad.axes[1] = -0.1F; // a worn stick at rest
+    controls.controller(&pad);
+    CHECK(controls.step() == 0);
+    pad.buttons = 1U << kPadEast;
+    controls.controller(&pad);
+    CHECK(controls.step() == 0 && controls.take(Command::kMenu));
+}
+
 void testCommands() {
     Controls controls(kPart, {});
     controls.controller(nullptr);
@@ -253,6 +271,7 @@ static const reluva::test::Suite
     kSuite("paganitzu.unit.play",
            {
                {"steps", [](const std::filesystem::path &) { testSteps(); }},
+               {"joystick", [](const std::filesystem::path &) { testJoystick(); }},
                {"commands", [](const std::filesystem::path &) { testCommands(); }},
                {"code keys", [](const std::filesystem::path &) { testCodeKeys(); }},
                {"speaker", [](const std::filesystem::path &) { testSpeaker(); }},

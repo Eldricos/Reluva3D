@@ -26,9 +26,23 @@ each half of [a pass](game-loop.md#a-pass-and-its-two-halves).
 | Enter, Space | The same, once Al is dead. In Part 2 they also put down an [amulet](al.md#part-2s-amulets) |
 | Ctrl, Alt and Del together | Leaves the game *(from the code)* |
 
-The joystick's button does as F1, or as Enter once Al is dead; in Part 2 its
-first button puts down an amulet *(from the code)*. A message goes away at
-Enter, Space or Esc, or by itself after its time.
+A message goes away at Enter, Space or Esc, or by itself after its time.
+
+### The joystick
+
+Where the player asked for one, the title first has it held still, and takes 20
+to each side of where it stands as its limits (`0000:59c3` in `paga1.001`). The
+arrows then don't move Al.
+
+| | Part 1 | Part 2 | Part 3 |
+|---|---|---|---|
+| First button | The menu | Puts down an amulet | |
+| Second button | The menu | The menu | The menu |
+| First button, once Al is dead | Starts the room again | The same | The same |
+
+In the menu up and down move, and either button chooses; either also closes a
+message. In the title's menu the first chooses, and the second does as Esc.
+Parts 2 and 3 are *(from the code)*.
 
 ### The menu
 
@@ -83,7 +97,7 @@ to change them in, so Game Controls does, with these to start with:
 | Action | Keys | Controller |
 |---|---|---|
 | Up, Down, Left, Right | The arrows | D-pad, left stick |
-| Game Menu | F1, Esc | Start |
+| Game Menu | F1, Esc | Start, right button |
 | Pause | P | Back |
 | Give Up a Life and Start the Room Again | F6 | Top button |
 | Start the Room Again Once Dead | Enter, Space | Bottom button |
@@ -93,6 +107,8 @@ to change them in, so Game Controls does, with these to start with:
 | Select, or Close a Message | Enter, Space | Bottom button |
 | Go Back, or Close a Message | Esc | Right button |
 
+- **A controller plays as the joystick does:** what goes sideways counts before
+  up and down, and a stick only past a fifth of its way.
 - **Ctrl, A and L, and a code's digits** are the keyboard's own and can't be
   moved. The digits of the number pad do as well.
 - **A press is never missed.** The original doesn't look at F1, Esc, P or F6

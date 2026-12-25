@@ -6,6 +6,7 @@
 #include "engines/paganitzu/game/part_state.h"
 
 #include <algorithm>
+#include <cmath>
 #include <array>
 #include <string_view>
 #include <utility>
@@ -43,9 +44,14 @@ const char *idOf(Command command) {
     return "";
 }
 
-// The program looks at them in this order (0x29cb).
-constexpr std::array<std::pair<const char *, int>, 4> kSteps{
+// The program looks at them in these orders, the keyboard's (0x29cb) and the joystick's (0x2a2d).
+constexpr std::array<std::pair<const char *, int>, 4> kKeySteps{
     {{"up", kStepUp}, {"down", kStepDown}, {"right", kStepRight}, {"left", kStepLeft}}};
+constexpr std::array<std::pair<const char *, int>, 4> kJoystickSteps{
+    {{"left", kStepLeft}, {"right", kStepRight}, {"up", kStepUp}, {"down", kStepDown}}};
+
+// How far a stick has to go from its middle to count: 20 of the 100 or so that BASIC gives half its way (0x59c3 in the title).
+constexpr float kStickMiddle = 0.2F;
 
 } // namespace
 
@@ -55,7 +61,7 @@ std::vector<input::Action> playActions(int part) {
         {"down", "Down", kPlay, {"key:DownArrow", "pad:GamepadDpadDown", "axis:1+"}},
         {"left", "Left", kPlay, {"key:LeftArrow", "pad:GamepadDpadLeft", "axis:0-"}},
         {"right", "Right", kPlay, {"key:RightArrow", "pad:GamepadDpadRight", "axis:0+"}},
-        {"menu", "Game Menu", kPlay, {"key:F1", "key:Escape", "pad:GamepadStart"}},
+        {"menu", "Game Menu", kPlay, {"key:F1", "key:Escape", "pad:GamepadStart", "pad:GamepadFaceRight"}},
         {"pause", "Pause", kPlay, {"key:P", "pad:GamepadBack"}},
         {"give_up", "Give Up a Life and Start the Room Again", kPlay, {"key:F6", "pad:GamepadFaceUp"}},
         {"start_again", "Start the Room Again Once Dead", kPlay, {"key:Enter", "key:Space", "pad:GamepadFaceDown"}},
@@ -124,7 +130,14 @@ void Controls::controller(const GamepadState *state) {
     // Asked far more often than a key is pressed.
     if (!state && _isSettled)
         return;
-    _resolver.controller(0, state);
+    if (state) {
+        GamepadState steady = *state;
+        for (float &axis : steady.axes)
+            axis = std::abs(axis) < kStickMiddle ? 0 : axis;
+        _resolver.controller(0, &steady);
+    } else {
+        _resolver.controller(0, nullptr);
+    }
     sample(true);
     _resolver.beginFrame();
     _isSettled = !state;
@@ -150,7 +163,7 @@ void Controls::setTyping(bool on) {
 }
 
 int Controls::step() const {
-    for (const auto &[id, step] : kSteps)
+    for (const auto &[id, step] : _keys.empty() ? kJoystickSteps : kKeySteps)
         if (_resolver.value(id) != 0)
             return step;
     return 0;

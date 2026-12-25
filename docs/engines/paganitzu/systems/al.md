@@ -18,8 +18,8 @@ numbers of things are those of the
 At `0000:298b`, once in each half of [a
 pass](game-loop.md#a-pass-and-its-two-halves) that doesn't find him half way. If
 several arrows are held, the first of Up, Down, Right, Left counts; on the
-joystick, the first of left, right, up, down *(from the code)*. Left and right
-also turn the way he looks, which stays as he goes up or down.
+[joystick](menu.md#the-joystick), the first of left, right, up, down. Left and
+right also turn the way he looks, which stays as he goes up or down.
 
 A step can't be taken back: once begun, its second half follows whatever is
 held.
