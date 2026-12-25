@@ -9,7 +9,7 @@ Engine id `zero`, in `src/engines/zero/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| [Star Wars Battlefront](games/swbf/README.md) | `swbf` | LucasArts, 2004 | Windows | English 1.0 | *Naboo: Plains* can be played in Instant Action; the other maps lack their vehicles, turrets and heroes |
+| [Star Wars Battlefront](games/swbf/README.md) | `swbf` | LucasArts, 2004 | Windows | English 1.0 | Every map can be played in Instant Action; the campaigns and Galactic Conquest haven't been played through, and there's no multiplayer |
 
 Star Wars Battlefront II (2005) is said to use the engine too
 *(published)*. No copy has been checked.
@@ -19,8 +19,8 @@ Star Wars Battlefront II (2005) is said to use the engine too
 It recognises Star Wars Battlefront, imports it from its three CDs and
 checks its files. The data viewer shows its pictures, texts, models,
 animations and maps, and puts soldiers on a map to fight. Started, it runs
-the game's menus and missions by their own scripts, and one map can be
-played to its end. The plan is in [games/swbf/PLAN.md](games/swbf/PLAN.md).
+the game's menus and missions by their own scripts, and every map can be
+fought to its end. The plan is in [games/swbf/PLAN.md](games/swbf/PLAN.md).
 
 ## Using it
 

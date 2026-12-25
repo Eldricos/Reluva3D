@@ -25,6 +25,10 @@ No picture of the original has been compared with Reluva's yet.
   ([battle-drawing.md](systems/battle-drawing.md),
   [animation.md](systems/animation.md), [effects.md](formats/effects.md)).
 
+- **How vehicles move, break and are driven by the computer**
+  ([vehicles.md](systems/vehicles.md)), and **how the weather looks**
+  ([air.md](systems/air.md)).
+
 - **The rules of a battle** ([battles.md](systems/battles.md)), and **what
   its screens show and where** ([hud.md](systems/hud.md)). A recording of
   one battle on `nab1` would settle most of both.

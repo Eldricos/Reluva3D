@@ -12,15 +12,17 @@ Game id `swbf`, on the [Zero engine](../../README.md). Its own code is in
 
 ## Where it stands
 
-*Naboo: Plains* can be played in Instant Action, on foot, against and beside
-the computer's soldiers: from the menus, through choosing a side, class and
-command post, to victory or defeat, the statistics, and the menus again. The
-menus and missions are run by the game's own scripts.
+Every map can be played in Instant Action, against and beside the computer's
+soldiers: from the menus, through choosing a side, class and command post, to
+victory or defeat, the statistics, and the menus again. Vehicles, fixed guns,
+droids, heroes, natives and each map's weather are there. The menus and
+missions are run by the game's own scripts, and in a test between the
+computer's soldiers, all 44 missions are fought to an end, won by each side.
 
-The other maps open too, but without their vehicles, turrets, heroes and
-natives. In a test between the computer's soldiers, some weren't fought to
-an end. Playing with others isn't there. The game is imported from its CDs
-and its files checked. The plan is in [PLAN.md](PLAN.md).
+The campaigns and Galactic Conquest start, but haven't been played through.
+Playing with others isn't there. Nothing has been compared with the original
+running yet. The game is imported from its CDs and its files checked. The
+plan is in [PLAN.md](PLAN.md).
 
 ## Using it
 

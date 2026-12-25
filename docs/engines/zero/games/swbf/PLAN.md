@@ -112,7 +112,7 @@ SecuROM's `CmdLineExt` library inside.
 | 3D drawing | `gfx3d.h`: textures, blending, stencil, lights, fixed draw states, and draws of several textures with light and fog of their own | The kinds of shading not drawn yet ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md)) |
 | Scripts | Lua 4.0.1, and the menus' and missions' functions | Nothing |
 | Network | `net.h`, `meeting.h`, `crypto.h` | A session protocol for 32 players |
-| World | Terrain, collision, skeletal animation, soldiers and the computer's | Vehicles, turrets, heroes and natives |
+| World | Terrain, collision, skeletal animation, soldiers and the computer's, vehicles, guns, heroes, weather | What [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) lists |
 
 ## Phases
 
@@ -158,10 +158,10 @@ committed. `nab1` is the map to begin with: it has the fewest models.
    scripts' functions, command posts, reinforcements, spawning, the HUD and
    map, computer soldiers on the map's own paths and hints. Gate: Instant
    Action on `nab1` won and lost.
-10. **Every map** (next): walkers, hovercraft, flyers, turrets, droids, heroes,
+10. **Every map** (done but for the comparison, and hearing it): walkers, hovercraft, flyers, turrets, droids, heroes,
     natives, and each map's own features. Gate: every mission script runs
     to a win and a loss.
-11. **The whole single-player game:** both campaigns, Galactic Conquest,
+11. **The whole single-player game** (next): both campaigns, Galactic Conquest,
     difficulty, profiles, statistics and saves. Gate: each played to its
     end.
 12. **Multiplayer:** Reluva to Reluva over a LAN and the Internet.
