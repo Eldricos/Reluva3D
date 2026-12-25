@@ -87,6 +87,7 @@ private:
 
     std::vector<Score> _scores;
     size_t _car = 0;
+    size_t _carLastSeen = 0;   ///< On the cars' pages.
     bool _isCarChosen = false; ///< By the player, who can keep it for the next game.
     bool _isDemonstration = false;
     int _points = 0;

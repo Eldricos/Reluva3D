@@ -171,6 +171,9 @@ the same games.
 - **A key while the intro's car is there** leaves the drawing kept to that
   part of the screen. After Esc, and not Y, the ball isn't seen in the next
   intro.
+- **The wrong car at the gas station:** its picture is by the name that the
+  last page seen has left (`0xba6`, `0x19b6`). After Esc from another car's
+  page, not Y, and *the same car*, it's the other's.
 - **Without a `SCORES`** it says so and stops (`0x143d`) *(from the code)*.
 
 ## In Reluva

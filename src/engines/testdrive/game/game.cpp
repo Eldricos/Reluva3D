@@ -129,6 +129,7 @@ bool Game::chooseCar() {
     _display.sound().playTune(Sound::Screen::kCars);
     const CarPages::Choice choice = _carPages.choose(_isDemonstration, _seed);
     _display.sound().stopTune();
+    _carLastSeen = choice.car;
     if (choice.key == doskey::kEscape)
         return false;
     _car = choice.car;
@@ -193,7 +194,8 @@ StageEnd::Way Game::driveStages(Error &error) {
             return end.way;
         carsLeft = end.carsLeft + kMoreCars;
         _display.sound().playTune(Sound::Screen::kGasStation);
-        _gasStation.visit(_car, report, _seed);
+        // The original finds the picture by the name that its page left (0x19b6).
+        _gasStation.visit(_carLastSeen, report, _seed);
         _display.sound().stopTune();
         if (report.isTooSlow())
             return StageEnd::Way::kGameOver;

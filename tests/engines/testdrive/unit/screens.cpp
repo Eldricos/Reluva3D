@@ -39,6 +39,10 @@ public:
     uint64_t tick() const { return getMillis() / kTickMillis; }
     bool isTyping() const { return _isTyping; }
     void setTextInput(bool on) override { _isTyping = on; }
+    void updateScreen(const Surface &screen) override {
+        HeadlessSystem::updateScreen(screen);
+        last = screen.pixels;
+    }
     bool pollEvent(Event &event) override {
         if (tick() >= _until) {
             event = Event{EventType::kQuit};
@@ -61,6 +65,8 @@ public:
         _keys.pop_front();
         return true;
     }
+
+    std::vector<uint8_t> last; ///< The picture shown.
 
 private:
     std::deque<Key> _keys;
@@ -297,6 +303,39 @@ void testLeft(const std::filesystem::path &tmp) {
     CHECK(played.driver.starts[0].car == 1 && played.driver.starts[1].car == 1 && played.driver.starts[2].car == 0);
 }
 
+// The gas station has the car whose page was seen last, though Esc left it
+// and the same car as before was driven.
+void testOtherCarAtStation(const std::filesystem::path &tmp) {
+    GameData data = makeGame(tmp);
+    for (auto &pictures : data.pictures)
+        if (pictures.file == "BETASB.PES")
+            for (Shape &shape : pictures.shapes)
+                if (shape.name == "gcar")
+                    std::ranges::fill(shape.pixels, uint8_t(9));
+    const auto station = [&](std::initializer_list<KeysSystem::Key> keys, std::initializer_list<StageEnd> ends) {
+        const Played played(data, "", keys, 6000, ends);
+        CHECK(played.driver.starts.size() == ends.size());
+        std::vector<uint8_t> pixels = played.system.last;
+        pixels.resize(size_t(Display::kWidth) * 170); // without what's said
+        return std::pair(played.driver.starts.back().car, pixels);
+    };
+    const auto alpha = station({{10, key::kSpace}, {1000, key::kReturn}}, {kDone});
+    const auto beta = station({{10, key::kSpace}, {500, key::kUp}, {1000, key::kReturn}}, {kDone});
+    const auto mixed = station({{10, key::kSpace},
+                                {500, key::kUp},
+                                {1000, key::kReturn},
+                                {3000, key::kSpace},
+                                {3100, key::kDown},
+                                {3200, key::kReturn},
+                                {3400, key::kEscape},
+                                {3500, 'n'},
+                                {3600, key::kSpace},
+                                {3700, key::kReturn}},
+                               {kLeft, kDone});
+    CHECK(alpha.first == 0 && beta.first == 1 && alpha.second != beta.second);
+    CHECK(mixed.first == 1 && mixed.second == alpha.second);
+}
+
 void testNoPicture(const std::filesystem::path &tmp) {
     for (const auto &[file, picture] : {std::pair("ACCOLADE.PES", "bull"),
                                         {"TESTDRV.PES", "wndR"},
@@ -324,4 +363,5 @@ static const test::Suite kSuite("testdrive.unit.screens",
                                  {"played", [](const std::filesystem::path &tmp) { testPlayed(tmp); }},
                                  {"too slow", [](const std::filesystem::path &tmp) { testTooSlow(tmp); }},
                                  {"left", [](const std::filesystem::path &tmp) { testLeft(tmp); }},
+                                 {"another car at the station", testOtherCarAtStation},
                                  {"no picture", [](const std::filesystem::path &tmp) { testNoPicture(tmp); }}});
