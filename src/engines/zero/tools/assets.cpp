@@ -11,6 +11,7 @@
 #include "engines/zero/formats/config.h"
 #include "engines/zero/formats/effects.h"
 #include "engines/zero/formats/foliage.h"
+#include "engines/zero/formats/routes.h"
 #include "engines/zero/formats/sky.h"
 #include "engines/zero/formats/terrain.h"
 #include "engines/zero/formats/texts.h"
@@ -236,12 +237,32 @@ int cmdOpen(int argc, char **argv) {
         plants += placePlants(terrain.foliage, growing[entry.file]).size();
         return err;
     });
+    size_t paths = 0;
+    opener.open(tag("PATH"), [&](const CatalogEntry &, const UcfbChunk &chunk) {
+        std::vector<MapPath> read;
+        const Error err = readPaths(chunk, read);
+        paths += read.size();
+        return err;
+    });
+    size_t hubs = 0;
+    size_t ways = 0;
+    opener.open(tag("plan"), [&](const CatalogEntry &, const UcfbChunk &chunk) {
+        RoutePlan plan;
+        const Error err = plan.read(chunk);
+        hubs += plan.hubs().size();
+        ways += plan.connections().size();
+        return err;
+    });
     size_t objects = 0;
     size_t shown = 0;
+    size_t barriers = 0;
+    size_t hints = 0;
     opener.open(tag("wrld"), [&](const CatalogEntry &entry, const UcfbChunk &chunk) {
         World world;
         if (Error err = readWorld(chunk, world))
             return err;
+        barriers += world.barriers.size();
+        hints += world.hints.size();
         for (const WorldObject &object : world.objects) {
             ++objects;
             opener.want(tag("entc"), object.type, entry.file);
@@ -267,6 +288,8 @@ int cmdOpen(int argc, char **argv) {
     std::printf("%zu effects of %zu emitters, %zu of them without an end; at most %zu particles at once\n", effects,
                 givers, stopped, most);
     std::printf("%zu plants placed, and %zu triangles of coarse ground\n", plants, coarse);
+    std::printf("%zu paths; %zu hubs of routes, with %zu ways between them; %zu barriers, %zu hints\n", paths, hubs,
+                ways, barriers, hints);
     std::printf("%zu things placed, %zu with a model; %zu couldn't be opened, %zu missing\n", objects, shown,
                 opener.bad(), opener.missing().size());
     return opener.bad() || !catalog.problems().empty() ? 1 : 0;

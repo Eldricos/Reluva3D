@@ -24,6 +24,7 @@ reluva_add_engine(zero
         formats/models.cpp
         formats/packs.cpp
         formats/property_names.cpp
+        formats/routes.cpp
         formats/sky.cpp
         formats/water.cpp
         formats/terrain.cpp

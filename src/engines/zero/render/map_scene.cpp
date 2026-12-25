@@ -84,7 +84,7 @@ std::vector<size_t> mapFiles(const Catalog &catalog) {
 }
 
 std::string geometryOf(const WorldObject &object, const ObjectClass &type) {
-    std::string name = ObjectClass{{}, {}, object.properties}.value("GeometryName");
+    std::string name = valueOf(object.properties, "GeometryName");
     if (name.empty())
         name = type.value("GeometryName");
     if (fs::toLower(name).ends_with(kModelExtension))

@@ -17,7 +17,17 @@ void addProperty(const UcfbChunk &chunk, Properties &out) {
         out.emplace_back(chunk.u32(0), chunk.text(4));
 }
 
-bool readObject(const UcfbChunk &chunk, WorldObject &out) {
+// What an "inst", "regn", "BARR" or "Hint" holds, in much the same way.
+struct Placed {
+    std::string type;
+    std::string name;
+    gfx::Mat4 place{};
+    gfx::Vec3 size{};
+    uint32_t flags = 0;
+    Properties properties;
+};
+
+bool readPlaced(const UcfbChunk &chunk, Placed &out) {
     UcfbReader reader(chunk);
     UcfbChunk c;
     bool placed = false;
@@ -29,36 +39,8 @@ bool readObject(const UcfbChunk &chunk, WorldObject &out) {
         UcfbReader info(c);
         UcfbChunk part;
         while (info.next(part)) {
-            if (part.tag == tag("TYPE"))
-                out.type = part.text();
-            else if (part.tag == tag("NAME"))
-                out.name = part.text();
-            else if (part.tag == tag("XFRM") && part.size >= kTransformSize) {
-                out.place = readTransform(part, 0);
-                placed = true;
-            }
-        }
-        if (info.err())
-            return false;
-    }
-    return !reader.err() && placed && !out.type.empty();
-}
-
-bool readRegion(const UcfbChunk &chunk, WorldRegion &out) {
-    UcfbReader reader(chunk);
-    UcfbChunk c;
-    bool placed = false;
-    while (reader.next(c)) {
-        if (c.tag != tag("INFO"))
-            continue;
-        UcfbReader info(c);
-        UcfbChunk part;
-        while (info.next(part)) {
             if (part.tag == tag("TYPE")) {
-                const std::string shape = fs::toLower(part.text());
-                out.shape = shape == "sphere"     ? WorldRegion::Shape::kSphere
-                            : shape == "cylinder" ? WorldRegion::Shape::kCylinder
-                                                  : WorldRegion::Shape::kBox;
+                out.type = part.text();
             } else if (part.tag == tag("NAME")) {
                 out.name = part.text();
             } else if (part.tag == tag("XFRM") && part.size >= kTransformSize) {
@@ -66,12 +48,25 @@ bool readRegion(const UcfbChunk &chunk, WorldRegion &out) {
                 placed = true;
             } else if (part.tag == tag("SIZE") && part.size >= 12) {
                 out.size = {part.f32(0), part.f32(4), part.f32(8)};
+            } else if (part.tag == tag("FLAG")) {
+                out.flags = part.u32(0);
             }
         }
         if (info.err())
             return false;
     }
     return !reader.err() && placed;
+}
+
+WorldRegion::Shape shapeOf(const std::string &type) {
+    const std::string shape = fs::toLower(type);
+    return shape == "sphere"     ? WorldRegion::Shape::kSphere
+           : shape == "cylinder" ? WorldRegion::Shape::kCylinder
+                                 : WorldRegion::Shape::kBox;
+}
+
+WorldHint::Kind hintOf(const std::string &type) {
+    return WorldHint::Kind(type.empty() ? 0 : type.front() - '0');
 }
 
 } // namespace
@@ -94,12 +89,16 @@ bool WorldRegion::contains(const gfx::Vec3 &point) const {
     return std::abs(along(0)) < size[0] && std::abs(along(2)) < size[2];
 }
 
-std::string ObjectClass::value(std::string_view property) const {
-    const uint32_t hash = hashName(property);
+std::string valueOf(const Properties &properties, std::string_view name) {
+    const uint32_t hash = hashName(name);
     for (auto it = properties.rbegin(); it != properties.rend(); ++it)
         if (it->first == hash)
             return it->second;
     return {};
+}
+
+std::string ObjectClass::value(std::string_view property) const {
+    return valueOf(properties, property);
 }
 
 Error readClass(const UcfbChunk &chunk, ObjectClass &out) {
@@ -128,21 +127,25 @@ Error readWorld(const UcfbChunk &chunk, World &out) {
             out.terrain = c.text();
         else if (c.tag == tag("SNAM"))
             out.sky = c.text();
-        else if (c.tag == tag("BARR"))
-            ++out.barriers;
-        else if (c.tag == tag("Hint"))
-            ++out.hints;
-        else if (c.tag == tag("regn")) {
-            WorldRegion region;
-            if (!readRegion(c, region))
-                return Error::fail(out.name + ": a region in it has no place");
-            out.regions.push_back(std::move(region));
-        } else if (c.tag == tag("inst")) {
-            WorldObject object;
-            if (!readObject(c, object))
-                return Error::fail(out.name + ": something in it has no place");
-            out.objects.push_back(std::move(object));
-        }
+        const bool thing = c.tag == tag("inst");
+        const bool region = c.tag == tag("regn");
+        const bool barrier = c.tag == tag("BARR");
+        if (!thing && !region && !barrier && c.tag != tag("Hint"))
+            continue;
+        Placed placed;
+        if (!readPlaced(c, placed) || (thing && placed.type.empty()))
+            return Error::fail(out.name + ": " + (region ? "a region" : "something") + " in it has no place");
+        if (region)
+            out.regions.push_back({shapeOf(placed.type), std::move(placed.name), placed.place, placed.size,
+                                   std::move(placed.properties)});
+        else if (barrier)
+            out.barriers.push_back({std::move(placed.name), placed.place, placed.size, placed.flags});
+        else if (thing)
+            out.objects.push_back(
+                {std::move(placed.type), std::move(placed.name), placed.place, std::move(placed.properties)});
+        else
+            out.hints.push_back(
+                {hintOf(placed.type), std::move(placed.name), placed.place, std::move(placed.properties)});
     }
     return reader.err() ? Error::fail(out.name + ": it's cut short") : Error::success();
 }

@@ -156,7 +156,8 @@ void MapPage::drawInfo() {
         line(_error, {255, 120, 120});
     char text[160];
     std::snprintf(text, sizeof text, "%zu things placed, %zu with a model; %zu regions, %zu barriers, %zu hints",
-                  world.objects.size(), _scene->drawn(), world.regions.size(), world.barriers, world.hints);
+                  world.objects.size(), _scene->drawn(), world.regions.size(), world.barriers.size(),
+                  world.hints.size());
     line(text, {230, 230, 230});
     std::snprintf(text, sizeof text, "at %.0f %.0f %.0f, with %zu of its own sounds heard", _eye[0], _eye[1], _eye[2],
                   _sounds ? _sounds->heard() : 0);

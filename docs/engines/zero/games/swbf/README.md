@@ -72,6 +72,7 @@ PageUp and PageDown go by 10, Home and End to the ends.
 | [formats/sky.md](formats/sky.md) | A map's light, fog and far distance |
 | [formats/water.md](formats/water.md) | How a map's water looks |
 | [formats/worlds.md](formats/worlds.md) | What's placed in a map, and the layout of settings |
+| [formats/routes.md](formats/routes.md) | A map's paths, and the plan the computer's soldiers find their way by |
 | [formats/sounds.md](formats/sounds.md) | Sample banks, streams, and what the settings say of sounds |
 | [formats/movies.md](formats/movies.md) | The films' file |
 | [systems/animation.md](systems/animation.md) | Which animations soldiers show, and how they're mixed |

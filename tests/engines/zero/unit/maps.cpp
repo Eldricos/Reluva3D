@@ -6,6 +6,7 @@
 #include "common/maths.h"
 #include "engines/zero/formats/config.h"
 #include "engines/zero/formats/foliage.h"
+#include "engines/zero/formats/routes.h"
 #include "engines/zero/formats/sky.h"
 #include "engines/zero/formats/terrain.h"
 #include "engines/zero/formats/water.h"
@@ -89,13 +90,27 @@ void testWorld() {
                      chunk(tag("INFO"), join({chunk(tag("TYPE"), text(shape)), chunk(tag("NAME"), text(name)),
                                               chunk(tag("XFRM"), place), chunk(tag("SIZE"), floats({3, 4, 12}))})));
     };
-    const Data good = join({chunk(tag("NAME"), text("town")), chunk(tag("TNAM"), text("sand")),
-                            chunk(tag("SNAM"), text("blue")), instance(chunk(tag("XFRM"), place)),
-                            region("Box", "soundspace cave"), region("sphere", "soundstream wind 1.0")});
+    const Data good =
+        join({chunk(tag("NAME"), text("town")), chunk(tag("TNAM"), text("sand")), chunk(tag("SNAM"), text("blue")),
+              instance(chunk(tag("XFRM"), place)), region("Box", "soundspace cave"),
+              region("sphere", "soundstream wind 1.0"),
+              chunk(tag("BARR"),
+                    chunk(tag("INFO"), join({chunk(tag("NAME"), text("wall")), chunk(tag("XFRM"), place),
+                                             chunk(tag("SIZE"), floats({5, 0, 1})), chunk(tag("FLAG"), u32s({3}))}))),
+              chunk(tag("Hint"),
+                    join({chunk(tag("INFO"), join({chunk(tag("TYPE"), text("2")), chunk(tag("NAME"), text("nook")),
+                                                   chunk(tag("XFRM"), place)})),
+                          property("Radius", "2.5")}))});
     World world;
     CHECK(!readWorld(as(tag("wrld"), good), world));
     CHECK(world.terrain == std::string("sand"));
     CHECK(world.sky == std::string("blue"));
+    CHECK(world.barriers.size() == 1 && world.hints.size() == 1);
+    if (world.barriers.size() == 1 && world.hints.size() == 1) {
+        CHECK(world.barriers[0].size[0] == 5 && world.barriers[0].flags == 3);
+        CHECK(world.hints[0].kind == WorldHint::Kind::kCover && world.hints[0].name == "nook");
+        CHECK(valueOf(world.hints[0].properties, "radius") == "2.5");
+    }
     CHECK(world.regions.size() == 2);
     if (world.regions.size() != 2)
         return;
@@ -406,6 +421,63 @@ void testPatches() {
         CHECK(std::abs(v.pos[2]) < 1); // it spreads along x alone
 }
 
+Data name16(const std::string &name) {
+    Data out = text(name);
+    out.resize(16);
+    return out;
+}
+
+void testPaths() {
+    const float half = std::sqrt(0.5f); // a quarter turn about the upright
+    const Data nodes = floats({1, 2, 3, 1, 0, 0, 0, 4, 5, 6, half, 0, half, 0});
+    const auto paths = [&](int count) {
+        return chunk(tag("path"), join({chunk(tag("NAME"), text("start")), chunk(tag("INFO"), u16s({count, 0, 3})),
+                                        chunk(tag("PROP"), {}), chunk(tag("PNTS"), nodes)}));
+    };
+    std::vector<MapPath> read;
+    const Data good = paths(2);
+    CHECK(!readPaths(as(tag("PATH"), good), read));
+    CHECK(read.size() == 1 && read[0].name == "start" && read[0].nodes.size() == 2);
+    if (read.size() != 1 || read[0].nodes.size() != 2)
+        return;
+    CHECK(read[0].nodes[1].place[1] == 5 && std::abs(read[0].nodes[0].yaw) < 0.001f);
+    CHECK(std::abs(read[0].nodes[1].yaw - maths::atan2(1.0f, 0.0f)) < 0.001f);
+    const Data bad = paths(3);
+    CHECK(bool(readPaths(as(tag("PATH"), bad), read)));
+}
+
+// Three hubs in a row: a - b - c, the second way for soldiers alone.
+void testRoutes() {
+    const auto hub = [](const char *name, float x, const Data &ways, std::initializer_list<uint32_t> next) {
+        Data all = ways;
+        all.resize(8, 0xff);
+        return join({name16(name), floats({x, 0, 0, 4}), all, u32s(next)});
+    };
+    const auto way = [](const char *name, uint8_t from, uint8_t to, uint32_t flags) {
+        return join({name16(name), {from, to}, u32s({flags})});
+    };
+    // Two sizes, and what each hub has for the three it may be going to.
+    const Data hubs =
+        join({hub("a", 0, {0}, {0, 0xf8, 0xf8, 0, 0xf8, 0}), hub("b", 10, {0, 1}, {0xf8, 0, 0x49b0, 0xf8, 0, 0}),
+              hub("c", 20, {1}, {0xf8, 0xf8, 0, 0, 0, 0})});
+    const auto plan = [&](uint8_t last) {
+        return join({chunk(tag("INFO"), u16s({3, 2, 2})), chunk(tag("NODE"), hubs),
+                     chunk(tag("ARCS"), join({way("ab", 0, 1, 3), way("bc", 1, last, 1)}))});
+    };
+    RoutePlan routes;
+    const Data good = plan(2);
+    CHECK(!routes.read(as(tag("plan"), good)));
+    CHECK(routes.hubs().size() == 3 && routes.connections().size() == 2);
+    const auto on = routes.choices(0, 2, MoverSize::kSoldier);
+    CHECK(on.size() == 1 && on[0].connection == 0 && on[0].share == 31);
+    CHECK(routes.connections()[0].other(1) == 0);
+    CHECK(routes.choices(0, 2, MoverSize::kHover).empty());
+    const auto split = routes.choices(1, 2, MoverSize::kSoldier);
+    CHECK(split.size() == 2 && split[0].share == 22 && split[1].connection == 1 && split[1].share == 9);
+    const Data bad = plan(3);
+    CHECK(bool(routes.read(as(tag("plan"), bad))));
+}
+
 const test::Suite kSuite("zero.unit.maps", {
                                                {"config", [](const auto &) { testConfig(); }},
                                                {"world", [](const auto &) { testWorld(); }},
@@ -416,6 +488,8 @@ const test::Suite kSuite("zero.unit.maps", {
                                                {"water", [](const auto &) { testWater(); }},
                                                {"foliage", [](const auto &) { testFoliage(); }},
                                                {"patches", [](const auto &) { testPatches(); }},
+                                               {"paths", [](const auto &) { testPaths(); }},
+                                               {"routes", [](const auto &) { testRoutes(); }},
                                            });
 
 } // namespace

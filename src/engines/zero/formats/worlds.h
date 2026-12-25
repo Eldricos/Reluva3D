@@ -6,6 +6,7 @@
 #include "engines/zero/formats/models.h"
 
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -43,12 +44,34 @@ struct WorldRegion {
     std::string name;
     gfx::Mat4 place{};
     gfx::Vec3 size{}; ///< Half its size along its own axes, in metres.
+    Properties properties;
 
     /** The length of `size`, which is a sphere's radius. */
     float radius() const;
     /** Whether a point is in it. */
     bool contains(const gfx::Vec3 &point) const;
 };
+
+/** An oblong on the ground that the computer's soldiers don't cross. */
+struct WorldBarrier {
+    std::string name;
+    gfx::Mat4 place{};
+    gfx::Vec3 size{};   ///< Half its size along its own axes; its height is 0.
+    uint32_t flags = 0; ///< A bit for each size it stops (MoverSize).
+};
+
+/** Somewhere the computer's soldiers can make use of. */
+struct WorldHint {
+    /** What for, by its number in the file. The last three names are inferred. */
+    enum class Kind : uint8_t { kSnipe = 0, kPatrol = 1, kCover = 2, kJump = 4, kMine = 5, kDefend = 6 };
+    Kind kind = Kind::kSnipe;
+    std::string name;
+    gfx::Mat4 place{};
+    Properties properties;
+};
+
+/** The last value of a property in a list; empty without it. */
+std::string valueOf(const Properties &properties, std::string_view name);
 
 /** A "wrld" chunk: the things a map starts with. */
 struct World {
@@ -57,11 +80,11 @@ struct World {
     std::string sky;     ///< Its "sky_", by name.
     std::vector<WorldObject> objects;
     std::vector<WorldRegion> regions;
-    size_t barriers = 0;
-    size_t hints = 0;
+    std::vector<WorldBarrier> barriers;
+    std::vector<WorldHint> hints;
 };
 
-/** Reads a "wrld" chunk; its barriers and hints are only counted. */
+/** Reads a "wrld" chunk. */
 Error readWorld(const UcfbChunk &chunk, World &out);
 
 } // namespace reluva::zero
