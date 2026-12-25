@@ -87,10 +87,13 @@ struct MissionSetup {
     float maxPlayerFlyHeight = 1e6f;
     float minFlyHeight = -1e6f;
     ///@}
-    float spawnPeriod = 15;   ///< Seconds between waves of soldiers,
-    float spawnStep = 0.5f;   ///< and between the parts of one.
-    float vehicleReach = 45;  ///< How far the computer's soldiers go for a vehicle, in metres (0x4ab7e0).
-    bool staysInGuns = false; ///< Whether those at guns stay there with nobody about.
+    std::string birds; ///< The texture of the birds that fly by; empty for none.
+    float birdSize = 1;
+    float birdsLowest = -1e6f; ///< No flock flies lower.
+    float spawnPeriod = 15;    ///< Seconds between waves of soldiers,
+    float spawnStep = 0.5f;    ///< and between the parts of one.
+    float vehicleReach = 45;   ///< How far the computer's soldiers go for a vehicle, in metres (0x4ab7e0).
+    bool staysInGuns = false;  ///< Whether those at guns stay there with nobody about.
     float attackerSnipeRange = 140;
     float defenderSnipeRange = 140;
     std::vector<std::string> deathRegions;

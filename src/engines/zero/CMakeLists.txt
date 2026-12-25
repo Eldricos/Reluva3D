@@ -23,6 +23,7 @@ reluva_add_engine(zero
         battle/vehicle.cpp
         battle/vehicle_class.cpp
         battle/weapon.cpp
+        formats/air.cpp
         formats/animations.cpp
         formats/catalog.cpp
         formats/collision.cpp
@@ -54,6 +55,7 @@ reluva_add_engine(zero
         render/assets.cpp
         render/battle_scene.cpp
         render/battle_sprites.cpp
+        render/map_air.cpp
         render/map_scene.cpp
         render/particles.cpp
         render/plant_patch.cpp

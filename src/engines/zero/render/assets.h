@@ -90,7 +90,7 @@ public:
     void draw(const DrawnModel &model, const gfx::Mat4 &place, const std::vector<gfx::Mat4> &pose, const Light &light,
               Pass pass, const std::array<float, 4> &tint = {1, 1, 1, 1});
     /** Draws a model behind everything drawn after it, with nothing of the light. */
-    void drawSky(const DrawnModel &model, const gfx::Mat4 &place);
+    void drawSky(const DrawnModel &model, const gfx::Mat4 &place, float brightness = 1);
     /**
      * Draws a plant, both its sides, with no light but the fog and distances
      * of `light`, its picture times `color`.

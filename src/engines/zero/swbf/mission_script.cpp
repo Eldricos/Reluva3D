@@ -34,12 +34,24 @@ constexpr const char *kStart = "ScriptInit";
 
 // Those that change nothing here: how much memory to keep for things, and
 // what isn't in a battle yet.
-constexpr const char *kUnused[] = {
-    "SetMemoryPoolSize",     "SetModelMemory",      "SetLevelModelMem",           "ClearWalkers",
-    "AddWalkerType",         "SetUrbanEnvironment", "SetDenseEnvironment",        "SetMinPlayerFlyHeight",
-    "SetNumBirdTypes",       "SetBirdType",         "SetBirdFlockMinHeight",      "SetNumFishTypes",
-    "SetFishType",           "SetStayInTurrets",    "SetAIFormationRadius",       "SetAllowBlindJetJumps",
-    "SetStationaryWaitTime", "SetCarrierClass",     "SetPlanetaryBonusVoiceOver", "ActivateBonus"};
+constexpr const char *kUnused[] = {"SetMemoryPoolSize",
+                                   "SetModelMemory",
+                                   "SetLevelModelMem",
+                                   "ClearWalkers",
+                                   "AddWalkerType",
+                                   "SetUrbanEnvironment",
+                                   "SetDenseEnvironment",
+                                   "SetMinPlayerFlyHeight",
+                                   "SetNumBirdTypes",
+                                   "SetNumFishTypes",
+                                   "SetFishType",
+                                   "SetStayInTurrets",
+                                   "SetAIFormationRadius",
+                                   "SetAllowBlindJetJumps",
+                                   "SetStationaryWaitTime",
+                                   "SetCarrierClass",
+                                   "SetPlanetaryBonusVoiceOver",
+                                   "ActivateBonus"};
 
 class SetupFunctions {
 public:
@@ -111,6 +123,12 @@ private:
     void addNumbers() {
         addPlain("SetAttackingTeam",
                  [](MissionSetup &setup, const ScriptArgs &args) { setup.attacker = int(args.number(0)); });
+        addPlain("SetBirdType", [](MissionSetup &setup, const ScriptArgs &args) {
+            setup.birdSize = args.number(1, 1);
+            setup.birds = args.text(2);
+        });
+        addPlain("SetBirdFlockMinHeight",
+                 [](MissionSetup &setup, const ScriptArgs &args) { setup.birdsLowest = args.number(0); });
         addPlain("SetHistorical", [](MissionSetup &setup, const ScriptArgs &) { setup.historical = true; });
         addPlain("SetMaxFlyHeight",
                  [](MissionSetup &setup, const ScriptArgs &args) { setup.maxFlyHeight = args.number(0); });

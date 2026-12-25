@@ -71,6 +71,8 @@ None yet.
 
 ## Guessed
 
+- **How high birds fly and how they flap**, how a bolt of lightning bends and
+  how far off it strikes, and how a bonfire flickers ([air.md](systems/air.md)).
 - **After a death it's 4 seconds** until the player can choose again.
 - **How far the mouse turns a soldier** at each speed.
 - **When enemies show on the map.**

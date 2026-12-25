@@ -321,7 +321,11 @@ void testTrap(const std::filesystem::path &dir) {
     VehicleClass type;
     type.kind = VehicleClass::Kind::kBuilding;
     type.maxHealth = 100;
-    type.motion = MotionClass{.act = "trigger", .mend = "reset", .isTrap = true, .strikesAt = 0.1f};
+    MotionClass &motion = type.motion.emplace();
+    motion.act = "trigger";
+    motion.mend = "reset";
+    motion.isTrap = true;
+    motion.strikesAt = 0.1f;
     type.walk.animations = {still("trigger"), still("reset")};
     Vehicle trap(1, type, *level.book, at(0, 0, 0));
     const auto run = [&](int frames) {

@@ -9,6 +9,7 @@
 #include "engines/zero/formats/config.h"
 
 #include <algorithm>
+#include <sstream>
 #include <array>
 #include <cmath>
 #include <cstdio>
@@ -121,29 +122,27 @@ Error MapScene::load(size_t file, bool forBattle) {
     if (Error err = loadWater(terrain, file))
         return err;
 
-    std::map<std::string, ObjectClass> types;
+    ConfigItem effects;
+    settings(tag("fx__"), file, effects);
+    _air.load(readAir(effects), _world, terrain, _sky.toSun, file);
+
     for (const WorldObject &object : _world.objects) {
-        const auto [it, added] = types.try_emplace(object.type);
-        if (added)
-            if (const CatalogEntry *entry = _catalog.find(tag("entc"), object.type, file)) {
-                if (Error err = _catalog.load(*entry, loaded))
-                    return err;
-                if (Error err = readClass(loaded.chunk(), it->second))
-                    return err;
-            }
+        const ObjectClass &type = *classOf(object.type, file);
         for (size_t i = 0; i < 3; ++i)
             _middle[i] += object.place[12 + i] / float(_world.objects.size());
-        const std::string base = fs::toLower(it->second.base);
+        _air.place(object, type);
+        addLamp(type, object.place);
+        const std::string base = fs::toLower(type.base);
         if (base == "grasspatch" || base == "leafpatch") {
             growPatch(patchOf(object.type, file), {object.place[12], object.place[13], object.place[14]});
             continue;
         }
-        const std::string geometry = geometryOf(object, it->second);
-        if (geometry.empty() || (forBattle && isVehicle(it->second)))
+        const std::string geometry = geometryOf(object, type);
+        if (geometry.empty() || (forBattle && isVehicle(type)))
             continue;
         if (const DrawnModel *model = _assets.model(geometry, file)) {
             _objects.push_back({model, _assets.farModel(geometry, file), 0, object.place});
-            hangPatches(it->second, *model, object.place, file);
+            hang(type, *model, object.place, file);
         }
     }
     std::map<const void *, size_t> kinds;
@@ -317,16 +316,89 @@ void MapScene::growPatch(const Patch *patch, const gfx::Vec3 &at) {
     _plants.push_back(one);
 }
 
-void MapScene::hangPatches(const ObjectClass &type, const DrawnModel &model, const gfx::Mat4 &place, size_t file) {
-    const Patch *patch = nullptr;
+void MapScene::hang(const ObjectClass &type, const DrawnModel &model, const gfx::Mat4 &place, size_t file) {
+    std::string effect;
+    std::string thing;
     for (const auto &[name, value] : type.properties) {
         if (name == hashName("AttachODF")) {
-            patch = patchOf(value, file);
+            thing = value;
+            effect.clear();
+        } else if (name == hashName("AttachEffect")) {
+            effect = value;
+            thing.clear();
         } else if (name == hashName("AttachToHardPoint")) {
-            const int bone = model.skeleton.find(value);
-            const gfx::Vec3 at = bone < 0 ? gfx::Vec3{} : gfx::transformPoint(model.rest[size_t(bone)], {});
-            growPatch(patch, gfx::transformPoint(place, at));
+            const int bone = model.skeleton.find(value.substr(0, value.find(' ')));
+            const gfx::Mat4 at = bone < 0 ? place : gfx::multiply(place, model.rest[size_t(bone)]);
+            if (!effect.empty())
+                _effects.push_back({effect, at});
+            if (thing.empty())
+                continue;
+            growPatch(patchOf(thing, file), {at[12], at[13], at[14]});
+            const ObjectClass &hung = *classOf(thing, file);
+            addLamp(hung, at);
+            WorldObject object;
+            object.type = thing;
+            object.place = at;
+            _air.place(object, hung);
         }
+    }
+}
+
+const ObjectClass *MapScene::classOf(const std::string &name, size_t file) {
+    const auto [it, added] = _types.try_emplace(fs::toLower(name));
+    if (!added)
+        return &it->second;
+    LoadedChunk loaded;
+    if (const CatalogEntry *entry = _catalog.find(tag("entc"), name, file)) {
+        Error err = _catalog.load(*entry, loaded);
+        if (!err)
+            err = readClass(loaded.chunk(), it->second);
+        if (err)
+            _assets.report(name + ": " + err.message);
+    }
+    return &it->second;
+}
+
+// A `Light`'s light all round. What's `Static` is in the models' own colours
+// already.
+void MapScene::addLamp(const ObjectClass &type, const gfx::Mat4 &place) {
+    if (fs::toLower(type.base) != "light" || type.value("Static") == "1")
+        return;
+    Lamp lamp;
+    std::istringstream(type.value("OmniRadius")) >> lamp.light.radius;
+    if (lamp.light.radius <= 0)
+        return;
+    lamp.light.position = {place[12], place[13], place[14]};
+    std::istringstream color(type.value("Color"));
+    for (float &part : lamp.light.color) {
+        color >> part;
+        part /= 255;
+    }
+    if (type.value("FlickerType") == "Flicker")
+        std::istringstream(type.value("FlickerPeriod")) >> lamp.flicker;
+    _ownLamps.push_back(lamp);
+}
+
+void MapScene::addLamps(const gfx::Vec3 &eye, Light &light) const {
+    constexpr float kFar = 100; // from the edge of its light
+    constexpr float kLeast = 0.6f;
+    std::vector<std::pair<float, const Lamp *>> near;
+    for (const Lamp &lamp : _ownLamps)
+        if (const float away = distance(lamp.light.position, eye) - lamp.light.radius; away < kFar)
+            near.emplace_back(away, &lamp);
+    std::stable_sort(near.begin(), near.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
+    for (const auto &[away, lamp] : near) {
+        if (size_t(light.lampCount) >= light.lamps.size())
+            return;
+        gfx::VertexLight &out = light.lamps[size_t(light.lampCount++)];
+        out = lamp->light;
+        if (lamp->flicker <= 0)
+            continue;
+        // Two waves that don't fit together look like chance.
+        const float time = light.seconds / lamp->flicker;
+        const float wave = (maths::sin(time) + maths::sin(time * 1.7f)) / 4 + 0.5f;
+        for (float &part : out.color)
+            part *= kLeast + (1 - kLeast) * wave;
     }
 }
 
@@ -574,7 +646,7 @@ void MapScene::draw(const gfx::Vec3 &eye, const Facing &facing, const Shown &sho
             for (size_t i = 0; i < 3; ++i)
                 place[12 + i] = eye[i] * dome.movement;
             place[13] += dome.offset * (1 - dome.movement);
-            _assets.drawSky(*dome.model, place);
+            _assets.drawSky(*dome.model, place, shown.air ? _air.sky() : 1);
         }
 
     Light near;
@@ -583,6 +655,8 @@ void MapScene::draw(const gfx::Vec3 &eye, const Facing &facing, const Shown &sho
     near.sun = _sky.sun;
     near.toSun = _sky.toSun;
     near.seconds = seconds;
+    if (shown.air)
+        _air.shine(near);
     // Two scenes, the far one coarse and fogged; the near one fades out
     // over it.
     if (_sky.hasFar()) {
@@ -605,6 +679,7 @@ void MapScene::draw(const gfx::Vec3 &eye, const Facing &facing, const Shown &sho
     for (const gfx::VertexLight &lamp : _lamps)
         if (size_t(near.lampCount) < near.lamps.size())
             near.lamps[size_t(near.lampCount++)] = lamp;
+    addLamps(eye, near);
     if (shown.ground)
         drawGround(near);
     if (shown.objects)
@@ -617,8 +692,12 @@ void MapScene::draw(const gfx::Vec3 &eye, const Facing &facing, const Shown &sho
         drawSea(near);
     if (shown.objects)
         drawObjects(eye, facing, near, 0, _sky.nearEnd, Pass::kTranslucent);
+    if (shown.air)
+        _air.drawFar(eye, facing, near);
     if (others)
         others(near, Pass::kTranslucent);
+    if (shown.air)
+        _air.drawRain(eye, facing, near);
 }
 
 void MapScene::clear() {
@@ -641,6 +720,10 @@ void MapScene::clear() {
     _patches.clear();
     _objects.clear();
     _domes.clear();
+    _effects.clear();
+    _ownLamps.clear();
+    _types.clear();
+    _air.clear();
     _assets.clear();
     _world = {};
     _sky = {};

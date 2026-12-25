@@ -36,9 +36,12 @@ None yet.
   drawn instead), Kamino's waves and foam (its sea is flat), bumps on the ground, decals, the two
   shadings `Refraction` and `Detail`, trees as flat pictures far off, falling leaves,
   birds that fly up, and ships passing overhead.
-- **Of effects, those of soldiers and their weapons are drawn**, and not a
-  map's own or its weather. Particles with the blending `BLUR` are left
-  out. Explosions leave no marks, and soldiers no footprints.
+- **Particles with the blending `BLUR` are left out.** Explosions leave no
+  marks, and soldiers no footprints.
+- **Heat doesn't shimmer, and nothing blurs the picture or changes its
+  colours.** The sun has no flare, lamps no cones of light
+  ([air.md](systems/air.md)).
+- **Kashyyyk's fish don't leap**, and birds don't fly up from the ground.
 - **Soldiers' shots start from a fixed place by their posture**, not from
   the weapon as it's drawn, so that a battle doesn't depend on drawing.
 - **Nothing helps a player aim**, and the droid some send off isn't there.

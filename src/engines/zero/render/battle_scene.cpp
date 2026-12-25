@@ -85,6 +85,11 @@ void BattleScene::startEffect(const std::string &name, size_t file, const gfx::V
         _particles.start(*effect, file, standingOn(place, up));
 }
 
+void BattleScene::startEffect(const std::string &name, const gfx::Mat4 &place) {
+    if (const Effect *effect = _effects.find(name, _file))
+        _particles.start(*effect, _file, place);
+}
+
 // Starts an effect as something comes on, moves it, and stops it.
 void BattleScene::follow(int &effect, bool on, const std::string &name, size_t file, const gfx::Mat4 &place) {
     if (on && !effect) {

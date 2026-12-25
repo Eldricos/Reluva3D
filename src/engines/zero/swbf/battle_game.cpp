@@ -107,6 +107,7 @@ Error BattleGame::start() {
         return err;
     if (Error err = _field.load(_catalog, _file))
         return err;
+    _scene.air().setBirds(_setup.birds, _setup.birdSize, _setup.birdsLowest);
     if (learnMapSounds(_shell.sounds(), _catalog, _shell.state().data, map, eraOf(_mission.map)))
         _mapSounds = std::make_unique<MapSounds>(_shell.sounds(), mapSoundsOf(_scene.world(), _catalog, _file));
     _team = _mission.side == 2 ? 2 : 1;
@@ -125,6 +126,8 @@ Error BattleGame::begin() {
     fight.minds = std::make_unique<ComputerSoldiers>(
         fight.battle, _field, fight.conquest, _skills ? *_skills : skillsOf(_setup, difficulty, _team), seed + 2);
     fight.scene = std::make_unique<BattleScene>(_renderer, _catalog, _scene.assets(), _file);
+    for (const MapScene::Attached &attached : _scene.effects())
+        fight.scene->startEffect(attached.effect, attached.place);
     fight.holograms = std::make_unique<PostHolograms>(_catalog, _scene.assets(), fight.conquest, _setup, _file);
     fight.sounds =
         std::make_unique<BattleSounds>(_shell.sounds(), _catalog, _field, _file,
@@ -384,8 +387,34 @@ void BattleGame::step(float seconds) {
     fight.scene->update(seconds, fight.battle, events, view(fov).eye);
     fight.holograms->update(seconds);
     fight.hud->update(seconds, _player, events, news);
+    updateAir(seconds);
     updateSounds(events);
     fight.voices->update(seconds, _team, _player, news);
+}
+
+void BattleGame::updateAir(float seconds) {
+    float fov = 0;
+    const BattleView from = view(fov);
+    MapAir &air = _scene.air();
+    air.update(seconds, from.eye, from.facing);
+    for (const std::string &sound : air.sounds())
+        _shell.sounds().play(sound);
+    if (!air.look().rain || air.look().rain->splash.empty())
+        return;
+    // Where rain lands: on the first thing under a place ahead.
+    constexpr float kAbove = 100;
+    const RainLook &rain = *air.look().rain;
+    for (_splashes += rain.splashes * seconds; _splashes >= 1; --_splashes) {
+        const float far = std::sqrt(random::unit(_random)) * rain.splashSpread;
+        const float side = random::between(_random, -far, far);
+        gfx::Vec3 at = along(along(from.eye, from.facing.back, -far), from.facing.right, side);
+        at[1] = from.eye[1];
+        const gfx::Vec3 high = along(at, {0, 1, 0}, kAbove);
+        const gfx::Vec3 low = along(at, {0, 1, 0}, -kAbove);
+        const auto hit = _field.world().ray(high, low, Stops::kSoldiers);
+        if (hit && !air.isSheltered(hit->point))
+            _fight->scene->startEffect(rain.splash, hit->point, hit->normal);
+    }
 }
 
 void BattleGame::updateSounds(const std::vector<BattleEvent> &events) {
@@ -433,7 +462,8 @@ void BattleGame::drawWorld() {
     float fov = 0;
     BattleView from = view(fov);
     // Turned a little about each of its axes (0x4406c4).
-    if (const float shake = _paused ? 0 : fight.scene->shake(from.eye) * 0.1f; shake > 0) {
+    if (const float shake = _paused ? 0 : std::max(fight.scene->shake(from.eye), _scene.air().shake()) * 0.1f;
+        shake > 0) {
         const float yaw = random::between(_random, -shake, shake);
         const float pitch = random::between(_random, -shake, shake);
         const float roll = random::between(_random, -shake, shake);

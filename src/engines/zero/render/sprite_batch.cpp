@@ -13,17 +13,17 @@ namespace {
 
 constexpr size_t kSpritesInMesh = 1024;
 
-gfx::Vertex cornerOf(const Sprite &sprite, size_t i) {
+} // namespace
+
+gfx::Vertex Sprite::corner(size_t i) const {
     gfx::Vertex out{};
-    std::copy(sprite.corners[i].begin(), sprite.corners[i].end(), out.pos);
-    std::copy(sprite.uv[i].begin(), sprite.uv[i].end(), out.uv);
+    std::copy(corners[i].begin(), corners[i].end(), out.pos);
+    std::copy(uv[i].begin(), uv[i].end(), out.uv);
     out.normal[1] = 1;
     for (size_t k = 0; k < 4; ++k)
-        out.color[k] = uint8_t(std::clamp(sprite.colors[i / 2][k], 0.0f, 1.0f) * 255 + 0.5f);
+        out.color[k] = uint8_t(std::clamp(colors[i / 2][k], 0.0f, 1.0f) * 255 + 0.5f);
     return out;
 }
-
-} // namespace
 
 void Sprite::setCorners(const gfx::Vec3 &middle, const gfx::Vec3 &across, const gfx::Vec3 &along) {
     corners = {minus(plus(middle, along), across), plus(plus(middle, along), across),
@@ -79,7 +79,7 @@ Error SpriteBatch::draw(const gfx::Vec3 &eye, const Light &light) {
         vertices.reserve(count * 4);
         for (size_t i = 0; i < count; ++i)
             for (size_t corner = 0; corner < 4; ++corner)
-                vertices.push_back(cornerOf(*order[first + i].second, corner));
+                vertices.push_back(order[first + i].second->corner(corner));
         if ((result = _renderer.setMeshVertices(mesh, vertices)))
             break;
         for (size_t from = 0; from < count;) {

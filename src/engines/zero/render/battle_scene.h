@@ -52,6 +52,12 @@ public:
     std::vector<gfx::VertexLight> lamps(const gfx::Vec3 &eye) const;
     /** How hard explosions shake what's seen from a place now: the most turn of a camera, in tenths of a radian. */
     float shake(const gfx::Vec3 &eye) const;
+    /** Starts an effect of the map's, if it has it. @param up What its y stands along. */
+    void startEffect(const std::string &name, const gfx::Vec3 &place, const gfx::Vec3 &up) {
+        startEffect(name, _file, place, up);
+    }
+    /** The same along the axes of a place. */
+    void startEffect(const std::string &name, const gfx::Mat4 &place);
     /** Which of a fighter's feet has come down in the last update. */
     SoldierAnimator::Step stepOf(int fighter) const;
     /** Lets everything go. */

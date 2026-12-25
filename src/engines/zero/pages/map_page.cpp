@@ -197,6 +197,7 @@ void MapPage::update(uint64_t nowMs) {
     const gfx::Mat4 viewProj = gfx::multiply(gfx::perspective(kFov, float(kScreenW) / float(kScreenH), kNear, kFar),
                                              gfx::lookAlong(_eye, forward, {0, 1, 0}));
     _renderer->beginFrame(viewProj, _eye, _scene->farColor());
+    _scene->air().update(seconds, _eye, {right, up, back});
     _scene->draw(_eye, {right, up, back}, _shown, _seconds);
     drawInfo();
     _renderer->endFrame(&_overlay);

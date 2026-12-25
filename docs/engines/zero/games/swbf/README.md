@@ -82,6 +82,7 @@ PageUp and PageDown go by 10, Home and End to the ends.
 | [systems/battle-drawing.md](systems/battle-drawing.md) | The cameras, the first person's arms, shots, flashes, blades and shadows |
 | [systems/collision.md](systems/collision.md) | What stops soldiers and shots |
 | [systems/computer-soldiers.md](systems/computer-soldiers.md) | Where the computer's soldiers go, whom they see, how they fight |
+| [systems/air.md](systems/air.md) | Rain, snow, fog, dust, rays of light, storms, birds, and what hangs on buildings |
 | [systems/drawing.md](systems/drawing.md) | How a map is drawn: light, shading, near and far |
 | [systems/interface.md](systems/interface.md) | The menus: objects, texts, screens, keys, and what the scripts ask for |
 | [systems/hud.md](systems/hud.md) | A battle's screens: choosing a soldier, health and weapons, the map, messages, the statistics |

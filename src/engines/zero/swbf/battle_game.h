@@ -148,6 +148,7 @@ private:
     void takeChoice();
     void step(float seconds);
     void updateStage(float seconds);
+    void updateAir(float seconds);
     void updateSounds(const std::vector<BattleEvent> &events);
     void control(Fighter &self, float seconds);
     Fighter *self();
@@ -168,6 +169,7 @@ private:
     std::unique_ptr<Fight> _fight;
     std::optional<std::array<int, kTeams>> _skills;
     std::mt19937 _random;
+    float _splashes = 0; // how many of the rain's are due
 
     Stage _stage = Stage::kChoosing;
     float _stageTime = 0;

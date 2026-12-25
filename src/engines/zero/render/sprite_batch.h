@@ -29,6 +29,8 @@ struct Sprite {
     void setCorners(const gfx::Vec3 &middle, const gfx::Vec3 &across, const gfx::Vec3 &along);
     /** Makes it a line that faces the eye. */
     void setLine(const gfx::Vec3 &from, const gfx::Vec3 &to, float width, const gfx::Vec3 &eye);
+    /** One of its four, to draw. */
+    gfx::Vertex corner(size_t i) const;
 };
 
 /** Sprites gathered for a view, then drawn: the furthest first, and those that only add light last. */

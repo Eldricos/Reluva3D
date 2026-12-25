@@ -4,6 +4,8 @@
 // Zero's unit tests: settings, skies, classes, worlds, ground and what grows, on data made here.
 
 #include "common/maths.h"
+#include "engines/zero/battle/vectors.h"
+#include "engines/zero/formats/air.h"
 #include "engines/zero/formats/config.h"
 #include "engines/zero/formats/foliage.h"
 #include "engines/zero/formats/routes.h"
@@ -11,6 +13,7 @@
 #include "engines/zero/formats/terrain.h"
 #include "engines/zero/formats/water.h"
 #include "engines/zero/formats/worlds.h"
+#include "engines/zero/render/map_air.h"
 #include "engines/zero/render/map_scene.h"
 #include "engines/zero/render/plant_patch.h"
 
@@ -309,6 +312,73 @@ void testWater() {
     CHECK(readWaterLook({}).texture.empty());
 }
 
+void testAir() {
+    const Data on = setting("Enable", {bits(1)}, "");
+    const Data rain = join({on, setting("Type", {4}, "Streaks"), setting("Range", {bits(12)}, ""),
+                            setting("ParticleDensity", {bits(50)}, ""), setting("AlphaMinMax", {bits(0.3f)}, ""),
+                            setting("StreakLength", {bits(1.5f)}, "")});
+    const Data rays =
+        join({on, setting("MaxViewDistance", {bits(150)}, ""), setting("MaxViewDistance", {bits(130)}, ""),
+              setting("MaxRaysPerGodray", {bits(12)}, ""), setting("OffsetAngle", {bits(90)}, "")});
+    const Data storm =
+        join({on, setting("TimeBetweenFlashesMinMax", {bits(3), bits(5)}, ""),
+              setting("NumSubFlashesMinMax", {bits(2), bits(2)}, ""), setting("SoundCrack", {4}, "boom")});
+    const Data all = join({setting("Effect", {4}, "Precipitation"), within(rain), setting("Effect", {4}, "Godray"),
+                           within(rays), setting("Effect", {4}, "Lightning"), within(storm),
+                           setting("Effect", {4}, "FogCloud"), within(setting("Enable", {bits(0)}, "")),
+                           setting("LightningBolt", {4}, "skybolt"), within(setting("Width", {bits(30)}, ""))});
+    ConfigItem config;
+    CHECK(!readConfig(as(tag("fx__"), all), config));
+    const AirLook look = readAir(config);
+    CHECK(look.rain && look.rain->streaks && look.rain->range == 12.0f && look.rain->count == 50);
+    CHECK(look.rain && look.rain->alphaMax == 0.3f && std::abs(look.rain->streak - 0.05f) < 0.001f);
+    CHECK(look.godrays && look.godrays->far == 130.0f && look.godrays->beamsMax == 8); // the last one, and no more
+    CHECK(look.godrays && look.godrays->texture == std::string("fx_godray"));
+    CHECK(look.godrays && std::abs(look.godrays->angle - 1.5708f) < 0.001f);
+    CHECK(look.storm && look.storm->crack == std::string("boom") && look.storm->pause[1] == 5.0f);
+    CHECK(!look.clouds); // not enabled
+    CHECK(look.skyBolt && look.skyBolt->width == 30.0f);
+
+    WorldObject object;
+    object.properties = {{hashName("Alpha"), "0.25"}};
+    ObjectClass type;
+    type.properties = {{hashName("Alpha"), "0.5"}, {hashName("MinPos"), "-5 1 -6"}, {hashName("MaxSize"), "20"}};
+    const DustLook dust = readDust(object, type);
+    CHECK(dust.alpha == 0.25f && dust.placeMin[2] == -6.0f && dust.size[1] == 20.0f && dust.size[0] == 10.0f);
+}
+
+void testStorm() {
+    StormLook look;
+    look.pause = {3, 3};
+    look.flicker = {0.5f, 0.5f};
+    look.flashes = {2, 2};
+    look.brightnessMin = 1;
+    Storm storm(look);
+    std::mt19937 random(1);
+    std::vector<int> struck;
+    float brightest = 0;
+    for (int i = 0; i < 1200; ++i) {
+        storm.update(0.01f, random);
+        brightest = std::max(brightest, storm.light());
+        if (storm.struck())
+            struck.push_back(storm.struck());
+    }
+    // From 7 seconds on: two flashes, and three seconds until the next two.
+    CHECK((struck == std::vector<int>{1, 2, 1, 2}));
+    CHECK(brightest > 0.9f);
+    CHECK(storm.towards()[1] >= 0.49f && storm.towards()[1] <= 0.87f);
+    CHECK(storm.light() == 0.0f && storm.sky() == look.skyLight);
+
+    Light light;
+    const Light before = light;
+    storm.shine(light);
+    CHECK(light.sun == before.sun);
+    while (!storm.struck())
+        storm.update(0.01f, random);
+    storm.shine(light);
+    CHECK(light.sun[0] > before.sun[0] && dot(light.toSun, storm.towards()) > 0.99f);
+}
+
 void testFoliage() {
     const auto mesh = [&](const Data &settings) { return join({setting("Mesh", {}, ""), within(settings)}); };
     const Data grass = join({setting(0x156b70a1, {123, bits(80)}, ""), setting("File", {456, bits(30)}, ""),
@@ -487,6 +557,8 @@ const test::Suite kSuite("zero.unit.maps", {
                                                {"heights", [](const auto &) { testHeights(); }},
                                                {"sky", [](const auto &) { testSky(); }},
                                                {"water", [](const auto &) { testWater(); }},
+                                               {"air", [](const auto &) { testAir(); }},
+                                               {"storm", [](const auto &) { testStorm(); }},
                                                {"foliage", [](const auto &) { testFoliage(); }},
                                                {"patches", [](const auto &) { testPatches(); }},
                                                {"paths", [](const auto &) { testPaths(); }},

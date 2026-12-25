@@ -9,6 +9,7 @@
 #include "engines/zero/formats/water.h"
 #include "engines/zero/formats/worlds.h"
 #include "engines/zero/render/assets.h"
+#include "engines/zero/render/map_air.h"
 #include "engines/zero/render/plant_patch.h"
 
 #include <array>
@@ -42,12 +43,13 @@ public:
         bool plants = true;
         bool water = true;
         bool sky = true;
+        bool air = true;
         bool fog = true;
     };
 
     /** Both must outlive it. */
     MapScene(gfx::Renderer3D &renderer, const Catalog &catalog)
-        : _renderer(renderer), _catalog(catalog), _assets(renderer, catalog) {}
+        : _renderer(renderer), _catalog(catalog), _assets(renderer, catalog), _air(renderer, _assets) {}
     ~MapScene() { clear(); }
     MapScene(const MapScene &) = delete;
     MapScene &operator=(const MapScene &) = delete;
@@ -57,6 +59,13 @@ public:
      * out what a battle puts on it itself: guns and droids, which can break.
      */
     Error load(size_t file, bool forBattle = false);
+    /** An effect that something placed gives off all the time: steam, a flame. */
+    struct Attached {
+        std::string effect;
+        gfx::Mat4 place{};
+    };
+    /** What to start for all to see once a battle begins. */
+    const std::vector<Attached> &effects() const { return _effects; }
     /** Draws it, in the frame begun, as seen from `eye`, `seconds` after some start. */
     void draw(const gfx::Vec3 &eye, const Facing &facing, const Shown &shown, float seconds) {
         draw(eye, facing, shown, seconds, {});
@@ -64,13 +73,15 @@ public:
     /** Something to draw with it: first with what's solid, then with what's seen through. */
     using Others = std::function<void(const Light &, Pass)>;
     void draw(const gfx::Vec3 &eye, const Facing &facing, const Shown &shown, float seconds, const Others &others);
-    /** Up to four lights that shine on it for the next draws. */
+    /** Up to four lights that shine on it for the next draws; with fewer, its own nearest shine too. */
     void setLamps(const std::vector<gfx::VertexLight> &lamps);
     /** Lets it go. */
     void clear();
 
     /** Its models and textures, for others on it. */
     Assets &assets() { return _assets; }
+    /** What's in its air. */
+    MapAir &air() { return _air; }
     /** Its world, as read. */
     const World &world() const { return _world; }
     /** How many of its objects have a model. */
@@ -126,6 +137,11 @@ private:
         gfx::Vec3 color{1, 1, 1};
         gfx::Mat4 place{};
     };
+    // A light of its own.
+    struct Lamp {
+        gfx::VertexLight light;
+        float flicker = 0; // seconds; 0: steady
+    };
     struct Dome {
         const DrawnModel *model = nullptr;
         float offset = 0;
@@ -139,8 +155,13 @@ private:
     void loadPlants(const Terrain &terrain, size_t file);
     // A class of grass or leaves by its name, in any case; null if it's neither.
     const Patch *patchOf(const std::string &name, size_t file);
-    // The patches that hang on the bones of something placed.
-    void hangPatches(const ObjectClass &type, const DrawnModel &model, const gfx::Mat4 &place, size_t file);
+    // What hangs on the bones of something placed: patches, lights, effects,
+    // rays.
+    void hang(const ObjectClass &type, const DrawnModel &model, const gfx::Mat4 &place, size_t file);
+    // The class of something; null if it can't be read.
+    const ObjectClass *classOf(const std::string &name, size_t file);
+    void addLamp(const ObjectClass &type, const gfx::Mat4 &place);
+    void addLamps(const gfx::Vec3 &eye, Light &light) const;
     void growPatch(const Patch *patch, const gfx::Vec3 &at);
     // The first chunk of settings of a kind in a file; false without one.
     bool settings(uint32_t wanted, size_t file, ConfigItem &out) const;
@@ -155,6 +176,7 @@ private:
     gfx::Renderer3D &_renderer;
     const Catalog &_catalog;
     Assets _assets;
+    MapAir _air;
     std::vector<gfx::VertexLight> _lamps;
     World _world;
     Sky _sky;
@@ -170,6 +192,9 @@ private:
     std::vector<Growing> _plants;
     std::map<std::string, Patch> _patches; // by name, in small letters
     std::vector<Dome> _domes;
+    std::vector<Attached> _effects;
+    std::vector<Lamp> _ownLamps;
+    std::map<std::string, ObjectClass> _types; // by name
     gfx::Vec3 _middle{};
 };
 

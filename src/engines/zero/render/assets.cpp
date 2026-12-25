@@ -304,7 +304,7 @@ void Assets::draw(const DrawnModel &model, const gfx::Mat4 &place, const std::ve
     }
 }
 
-void Assets::drawSky(const DrawnModel &model, const gfx::Mat4 &place) {
+void Assets::drawSky(const DrawnModel &model, const gfx::Mat4 &place, float brightness) {
     for (size_t i = 0; i < model.parts.size(); ++i) {
         const DrawnModel::Part &part = model.parts[i];
         const ModelSegment &segment = model.model.segments[i];
@@ -319,6 +319,7 @@ void Assets::drawSky(const DrawnModel &model, const gfx::Mat4 &place) {
         call.texture = part.texture;
         call.model = part.bone >= 0 ? gfx::multiply(place, model.rest[size_t(part.bone)]) : place;
         call.shading = &shading;
+        call.color = {brightness, brightness, brightness, 1};
         if (seenThrough(segment)) {
             call.state.src = gfx::Blend::kSrcAlpha;
             call.state.dst = gfx::Blend::kOneMinusSrcAlpha;
