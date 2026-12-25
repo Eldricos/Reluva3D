@@ -9,23 +9,23 @@ files):
 
 | Suite | What it checks |
 |---|---|
-| `cluemd.unit.canvas` | Letters, frames and boxes in the screen's cells, and off its edges |
+| `cluemd.unit.canvas` | Letters, frames and boxes in the screen's cells, and off its edges; EGA's colours turned into CGA's |
 | `cluemd.unit.computers` | The computer players on a small board: what follows from what they know, what they learn from suggestions with none, some or three answers, where they go, what they suggest at both kinds of levels, snooping, and what they say |
 | `cluemd.unit.detection` | Recognising a made-up install, its names in either case; that no other engine takes its folder, nor it the 1998 Clue's; and Verify Game Files naming what's missing, damaged or cut short |
 | `cluemd.unit.match` | The rules without a screen: both kinds of random numbers, a deal the same as the original's, every card dealt once, the way across a small board, who can answer, and whose turn is next |
 | `cluemd.unit.pictures` | The screens, the cards, the figures with each suspect's colours, and the font, for EGA and CGA; files too short, and lines too long |
-| `cluemd.unit.program_data` | The text, the menus, the board, its small pictures and the pointers found in a made-up program; and programs with a wrong byte, refused or read but never crashing |
+| `cluemd.unit.program_data` | The text, the menus, the board, its small pictures and the pointers found in a made-up program, EGA's and CGA's; and programs with a wrong byte, refused or read but never crashing |
 | `cluemd.unit.saves` | A saved game's layout, there and back, and with each byte changed: refused or read, but never crashing; names, the folder and what else may be in it; the box to choose from; and each part of a turn gone on with |
 | `cluemd.unit.screens` | The alerts, their layout and every way to answer them; the menus and what each command does; the pointer; players chosen and names typed, with keys bound to the pointer too |
-| `cluemd.unit.turns` | Turns on the screen: moving, suggesting, replying by hand, nobody answering, snooping, accusing rightly and wrongly, the notes and the cards, stopping behind somebody, and computer players' turns between people's |
+| `cluemd.unit.turns` | Turns on the screen: moving, suggesting, replying by hand, nobody answering, snooping, accusing rightly and wrongly, the notes and the cards, stopping behind somebody, computer players' turns between people's, and the dice on CGA |
 
 ### The basic engine test
 
 `cluemd.engine` (`tests/engines/cluemd/engine.cpp`), without the game's
 files: a made-up install is found and played by mouse and keyboard, from the
 title to *Quit*, against its record (`data/engine-record.txt`). Then a game is
-played to its solution, by the original's random numbers, and another between
-computer players for some turns. One is saved, and gone on with as the
+played to its solution, by the original's random numbers, another between
+computer players for some turns, and the start of one on CGA. One is saved, and gone on with as the
 launcher's *Continue Game* does. Every page of the
 data viewer is shown too, with keys and clicks.
 
@@ -41,6 +41,7 @@ RELUVA_CLUEMD=/path/to/clue ctest --test-dir build -R '^cluemd\.gamedata' --outp
 | `data` | Reads every picture for EGA and CGA, the font, the pointers, the board's small pictures, the text and the board, and compares their checksums |
 | `play` | Goes from the title to the choice of players and to *Quit*, and compares a picture of each scene, menu and alert |
 | `game` | Plays a game for three people to its end, by the original's random numbers, and compares 28 pictures of it |
+| `cga` | Plays the start of a game with the CGA pictures, and compares 10 pictures of it |
 | `saves` | Saves the game above twice on its way, compares the files, and goes on with one after a new start and then the other |
 | `computers` | Plays four games between computer players, by the original's random numbers, and compares all that's said and known in them; and pictures of a fifth, to its end |
 | `viewer` | Draws each of the data viewer's pages |
@@ -105,6 +106,8 @@ reluva-tool cluemd games /path/to/clue 1000 1113330000 fast levels
 - [ ] Play one until a computer player accuses: it shows how it was done.
 - [ ] Save a game under a name of your own and quit. *Continue Game* lists it,
       and goes on just where it was. Load another from the File menu.
+- [ ] Set *Graphics* to CGA in the launcher: the game has four colours, from the
+      title on.
 - [ ] File → Quit goes back to the launcher.
 - [ ] Switch to another window during the title: it's paused until you're
       back.

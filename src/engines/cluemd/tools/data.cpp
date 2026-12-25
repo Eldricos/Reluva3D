@@ -73,20 +73,25 @@ int cmdPictures(int argc, char **argv) {
     if (failed(loadFont(argv[2], font)))
         return 1;
     sheets.push_back({"CHARSET", font, kInk, 16});
-    ProgramData program;
-    if (failed(loadProgramData(argv[2], program)))
-        return 1;
-    sheets.push_back(
-        {"pointers", {program.pointers.begin(), program.pointers.end()}, palette(Display::kEga), kPointerShapes});
-    const auto pieces = [&](const char *name, int first, int count, int columns) {
-        const auto start = program.pieces.begin() + first;
-        sheets.push_back({name, {start, start + count}, palette(Display::kEga), columns});
-    };
-    pieces("tokens", kToken, kDiceNumber, kSuspects);
-    pieces("numbers", kDiceNumber, kDicePanel - kDiceNumber, kDicePanel - kDiceNumber);
-    pieces("panels", kDicePanel, kRollingDice - kDicePanel, 1);
-    pieces("dice", kRollingDice, kStepToCome - kRollingDice, kStepToCome - kRollingDice);
-    pieces("steps", kStepToCome, kPieces - kStepToCome, kPieces - kStepToCome);
+    for (const Display display : {Display::kEga, Display::kCga}) {
+        ProgramData program;
+        if (failed(loadProgramData(argv[2], display, program)))
+            return 1;
+        const std::string extension = display == Display::kEga ? ".EGA" : ".CGA";
+        sheets.push_back({"pointers" + extension,
+                          {program.pointers.begin(), program.pointers.end()},
+                          palette(display),
+                          kPointerShapes});
+        const auto pieces = [&](const char *name, int first, int count, int columns) {
+            const auto start = program.pieces.begin() + first;
+            sheets.push_back({name + extension, {start, start + count}, palette(display), columns});
+        };
+        pieces("tokens", kToken, kDiceNumber, kSuspects);
+        pieces("numbers", kDiceNumber, kDicePanel - kDiceNumber, kDicePanel - kDiceNumber);
+        pieces("panels", kDicePanel, kRollingDice - kDicePanel, 1);
+        pieces("dice", kRollingDice, kStepToCome - kRollingDice, kStepToCome - kRollingDice);
+        pieces("steps", kStepToCome, kPieces - kStepToCome, kPieces - kStepToCome);
+    }
 
     if (argc > 3) {
         std::error_code ec;
@@ -123,7 +128,7 @@ int cmdText(int argc, char **argv) {
         return 2;
     }
     ProgramData program;
-    if (failed(loadProgramData(argv[2], program)))
+    if (failed(loadProgramData(argv[2], Display::kEga, program)))
         return 1;
     const GameText &text = program.text;
     printStrings("suspects", text.suspects);
@@ -151,7 +156,7 @@ int cmdBoard(int argc, char **argv) {
         return 2;
     }
     ProgramData program;
-    if (failed(loadProgramData(argv[2], program)))
+    if (failed(loadProgramData(argv[2], Display::kEga, program)))
         return 1;
     const auto &[text, board, pieces, pointers] = program;
     for (int i = 0; i < Board::kPlaces; ++i) {

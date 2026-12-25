@@ -16,6 +16,9 @@ constexpr const char *kOriginalNumbers = "original";
 constexpr const char *kComputerLevels = "computer_levels"; ///< kOneLevel, or kThreeLevels.
 constexpr const char *kOneLevel = "one";
 constexpr const char *kThreeLevels = "three";
+constexpr const char *kGraphics = "graphics"; ///< kEgaGraphics, or kCgaGraphics.
+constexpr const char *kEgaGraphics = "ega";
+constexpr const char *kCgaGraphics = "cga";
 constexpr const char *kSeed = "seed"; ///< A number to start them from, for tests; otherwise it's a new one each time.
 ///@}
 

@@ -77,6 +77,11 @@ public:
     }
 
     std::vector<GameOption> engineOptions() const override {
+        GameOption graphics;
+        graphics.key = kGraphics;
+        graphics.label = "Graphics";
+        graphics.tooltip = "The game has two sets of pictures, for the two graphics cards most PCs had in 1989.";
+        graphics.choices = {{kEgaGraphics, "EGA, 16 Colours"}, {kCgaGraphics, "CGA, 4 Colours"}};
         GameOption numbers;
         numbers.key = kRandomNumbers;
         numbers.label = "Random Numbers";
@@ -89,7 +94,7 @@ public:
         levels.tooltip = "Comp 1, 2 and 3 play all alike in the original, which never tells its computer players their "
                          "level. Told, they suggest different things, but win about as often.";
         levels.choices = {{kOneLevel, "All Alike, as the Original"}, {kThreeLevels, "Different"}};
-        return {numbers, levels};
+        return {graphics, numbers, levels};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

@@ -58,6 +58,9 @@ std::span<const Color> palette(Display display);
 /** A picture held plane by plane, the lowest bit's first, each whole before the next; `w` is a multiple of 8. */
 Surface planarPicture(const uint8_t *bytes, int planes, int w, int h);
 
+/** A CGA picture: two bits a pixel, its lines in order; `w` is a multiple of 4. */
+Surface cgaPicture(const uint8_t *bytes, int w, int h);
+
 /** Reads TITLE, ALIVE, DEAD or BOARD. */
 Error readScreen(const std::vector<uint8_t> &file, Display display, Surface &out);
 

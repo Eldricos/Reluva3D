@@ -98,13 +98,13 @@ inline std::string cluemdMessage(int i) {
 ///@}
 
 /**
- * A made-up EGACLUE.EXE: strings named after their table ("suspect 3"), the
+ * A made-up EGACLUE.EXE, or CGACLUE.EXE: strings named after their table ("suspect 3"), the
  * board's small pictures each all of colour cluemdPieceColour, and a board
  * of places at positions 0 to 191, each with a way to the next, but for
  * those of cluemdWays.
  */
-inline uint8_t cluemdPieceColour(int piece) {
-    return uint8_t(piece % 15 + 1);
+inline uint8_t cluemdPieceColour(int piece, bool cga = false) {
+    return uint8_t(cga ? (piece + 1) % 3 + 1 : piece % 15 + 1); // on CGA, never letters just before a zero
 }
 /** From the Cloak Room (187) along a line of squares, past a room (175) and a place to snoop (166). */
 inline std::vector<uint8_t> cluemdWays(size_t place) {
@@ -129,7 +129,7 @@ struct CluemdProgram {
     size_t boardAt = 0;
 };
 
-inline CluemdProgram cluemdProgram() {
+inline CluemdProgram cluemdProgram(bool cga = false) {
     using Bytes = std::vector<uint8_t>;
     const auto add16 = [](Bytes &to, size_t v) {
         to.push_back(uint8_t(v));
@@ -143,14 +143,26 @@ inline CluemdProgram cluemdProgram() {
     constexpr size_t kDataSegment = 0x40;
     Bytes code = {0xfa, 0xb8, uint8_t(kDataSegment), 0, 0x8e, 0xd8};
     // The pointers: a glass all colour 6 that shows only its top left pixel,
-    // and an arrow all of colour 9 that shows its top line.
-    for (const auto &[planes, mask] :
-         {std::pair<Bytes, Bytes>{{0, 1, 1, 0}, {0x80, 0}}, {{1, 0, 0, 1}, {0xff, 0xff}}}) {
-        for (int y = 0; y < 16; ++y)
-            for (const uint8_t plane : planes)
-                add16(code, plane ? 0xffff : 0);
-        code.insert(code.end(), mask.begin(), mask.end());
-        code.resize(code.size() + 30);
+    // and an arrow all of colour 9 that shows its top line. On CGA the glass
+    // shows two, of colour 3, 16 apart, and the arrow is of colour 2.
+    if (cga) {
+        for (const auto &[line, stays] :
+             {std::pair<Bytes, Bytes>{{0xc0, 0, 0, 0, 0xc0}, {0x3f, 0xff, 0xff, 0xff, 0x3f}},
+              {{0xaa, 0xaa, 0xaa, 0xaa, 0xaa}, {0, 0, 0, 0, 0}}}) {
+            code.insert(code.end(), line.begin(), line.end());
+            code.resize(code.size() + 75);
+            code.insert(code.end(), stays.begin(), stays.end());
+            code.insert(code.end(), 75, 0xff);
+        }
+    } else {
+        for (const auto &[planes, mask] :
+             {std::pair<Bytes, Bytes>{{0, 1, 1, 0}, {0x80, 0}}, {{1, 0, 0, 1}, {0xff, 0xff}}}) {
+            for (int y = 0; y < 16; ++y)
+                for (const uint8_t plane : planes)
+                    add16(code, plane ? 0xffff : 0);
+            code.insert(code.end(), mask.begin(), mask.end());
+            code.resize(code.size() + 30);
+        }
     }
     const size_t menusAt = code.size();
     code.push_back(4);
@@ -167,10 +179,14 @@ inline CluemdProgram cluemdProgram() {
     // has its size, or shifts by it, and then where it starts.
     Bytes data = {3, 0};
     const auto addPiece = [&](int piece, size_t bytes) {
-        for (int plane = 0; plane < 4; ++plane)
+        if (cga)
+            data.insert(data.end(), bytes, uint8_t(cluemdPieceColour(piece, true) * 0x55));
+        for (int plane = 0; plane < 4 && !cga; ++plane)
             data.insert(data.end(), bytes / 4, cluemdPieceColour(piece) >> plane & 1 ? 0xff : 0);
     };
-    const std::tuple<int, int, size_t> sized[] = {{22, 7, 80}, {29, 2, 1088}, {31, 6, 624}};
+    const std::vector<std::tuple<int, int, size_t>> sized =
+        cga ? std::vector<std::tuple<int, int, size_t>>{{22, 7, 40}, {29, 2, 544}, {31, 5, 260}}
+            : std::vector<std::tuple<int, int, size_t>>{{22, 7, 80}, {29, 2, 1088}, {31, 6, 624}};
     for (const auto &[first, count, size] : sized) {
         code.push_back(0xbb);
         add16(code, size);
@@ -179,10 +195,15 @@ inline CluemdProgram cluemdProgram() {
         for (int i = 0; i < count; ++i)
             addPiece(first + i, size);
     }
-    code.insert(code.end(), {0xb1, 3, 0xd3, 0xe0, 0x8c, 0xdb, 0xb9});
+    if (cga)
+        addPiece(36, 312);
+    code.insert(code.end(), {0xb1, uint8_t(cga ? 4 : 3), 0xd3, 0xe0, 0x8c, 0xdb, 0xb9});
     add16(code, data.size());
-    for (const uint8_t mark : {0x7f, 0xfe}) // black at the top left, and at the top right
-        data.insert(data.end(), {mark, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff});
+    for (const bool left : {true, false}) { // black at the top left, and at the top right
+        const size_t at = data.size();
+        data.insert(data.end(), cga ? 16 : 8, 0xff);
+        data[at + (cga && !left ? 1 : 0)] ^= uint8_t(cga ? (left ? 0xc0 : 3) : (left ? 0x80 : 1));
+    }
     code.resize(kDataSegment * 16);
 
     std::vector<size_t> relocated; // in the data
@@ -209,7 +230,7 @@ inline CluemdProgram cluemdProgram() {
         if (std::string(name) != "prompt")
             continue;
         for (int piece = 0; piece < 22; ++piece)
-            addPiece(piece, 32);
+            addPiece(piece, cga ? 16 : 32);
         boardAt = data.size();
         for (size_t i = 0; i < 192; ++i) {
             const std::vector<uint8_t> ways = cluemdWays(i);
@@ -271,8 +292,9 @@ inline std::vector<uint8_t> cluemdFont() {
 /** Writes the game's files into `dir`, but for those of its set-up. */
 inline void makeCluemd(const std::filesystem::path &dir) {
     const std::vector<uint8_t> program = cluemdProgram().file;
-    for (const char *name : {"CLUE.EXE", "EGACLUE.EXE", "CGACLUE.EXE", "TDYCLUE.EXE"})
+    for (const char *name : {"CLUE.EXE", "EGACLUE.EXE", "TDYCLUE.EXE"})
         writeFile(dir / name, program);
+    writeFile(dir / "CGACLUE.EXE", cluemdProgram(true).file);
     for (const char *name : {"TITLE.EGA", "ALIVE.EGA", "DEAD.EGA", "BOARD.EGA"})
         writeFile(dir / name, cluemdScreen());
     const std::pair<const char *, size_t> filled[] = {

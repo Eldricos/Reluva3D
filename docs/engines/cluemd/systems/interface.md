@@ -13,7 +13,8 @@ does everything, but for typing names.
 
 The screen is EGA's 320 by 200 in 16 colours. All but the pictures is in
 cells of 8 by 8 pixels, 40 to a row and 25 rows, written in `CHARSET`'s
-letters, with black behind each. Columns and rows are counted from 0.
+letters, with black behind each. Columns and rows are counted from 0. What's
+different on CGA is [below](#cga).
 
 ### The opening
 
@@ -143,6 +144,24 @@ While a name is typed (0152:127b) the pointer is away and only the keyboard
 is heard: Backspace takes the last character off, and Enter ends it. A `_` shows
 where the next goes, and dots fill the rest.
 
+### CGA
+
+`CGACLUE.EXE` is the same game with four colours: black, green, red and brown.
+Its pictures are its own ([pictures.md](../formats/pictures.md)), and its small
+ones too, some in other places
+([program-data.md](../formats/program-data.md#in-cgaclueexe)). What is written
+and framed on EGA in colours 1, 2 and 3 is in the same here. The rest:
+
+| What | EGA | CGA |
+|---|---|---|
+| The menus' titles and items | 15, 4 | 2 |
+| What can't be chosen | 6 | 3 |
+| The alerts | 7 | 3 |
+| An item under the pointer | 15 less each colour | 3 less it |
+
+Everything else is alike: the cells, the clicks, the times and the random
+numbers.
+
 ## In Reluva
 
 - **The canvas,** `Canvas` in `render/canvas.h`: letters, frames and
@@ -153,6 +172,8 @@ where the next goes, and dots fill the rest.
 - **The menus and what they do,** `MenuBar` and `Desk`; **the alerts,**
   `ask` in `ui/alert.h`; **the screens,** `ui/opening.h` and
   `ui/setup_screen.h`; **the box to save and load,** `ui/save_dialog.h`.
+- **CGA's look** is an option of the game's, *Graphics*. `Canvas` turns EGA's colour
+  numbers into CGA's, so the screens needn't know which it is.
 - **By command:** `reluva-tool cluemd play` plays it without a window, a
   step at a time, and keeps pictures of its screens.
 - **Different here:**
@@ -168,5 +189,12 @@ where the next goes, and dots fill the rest.
   each, with every menu open, items lit, both pointers, five alerts, About,
   names being typed and players chosen. Every pixel of all 70 is the same.
   The opening was timed in DOSBox, 40 looks a second.
+- **CGA:** 35 screens of `CGACLUE.EXE` the same way: two of the opening, players
+  chosen, three menus, four kinds of alert, About, moving, a walk into a room,
+  suggesting, the notes, the cards, and a right accusation to its end. Every
+  pixel is the same, but for three things. DOSBox put the pointer up to 3 pixels
+  from where it was sent. The box to save in is different here
+  ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md#by-choice)). Two walks were
+  caught at another moment; frames a little before or after are the same.
 - **By tests:** `cluemd.unit.canvas` and `cluemd.unit.screens`, on data made
   in the tests; `cluemd.gamedata.play`, on the game's own.

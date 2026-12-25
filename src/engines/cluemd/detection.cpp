@@ -37,20 +37,22 @@ const std::vector<GameVariant> kFallback = {
 
 // Another release's files are read as the game would.
 ///@{
+template<Display Shown>
 Error testProgram(const std::vector<uint8_t> &bytes) {
     ProgramData program;
-    return readProgramData(bytes, program);
+    return readProgramData(bytes, Shown, program);
 }
 
+template<Display Shown>
 Error testScreen(const std::vector<uint8_t> &bytes) {
     Surface screen;
-    return readScreen(bytes, Display::kEga, screen);
+    return readScreen(bytes, Shown, screen);
 }
 
-template<Error (*Read)(const std::vector<uint8_t> &, Display, std::vector<Surface> &)>
+template<Error (*Read)(const std::vector<uint8_t> &, Display, std::vector<Surface> &), Display Shown>
 Error testPictures(const std::vector<uint8_t> &bytes) {
     std::vector<Surface> pictures;
-    return Read(bytes, Display::kEga, pictures);
+    return Read(bytes, Shown, pictures);
 }
 
 Error testFont(const std::vector<uint8_t> &bytes) {
@@ -67,14 +69,21 @@ struct GameFile {
 };
 
 constexpr GameFile kFiles[] = {
-    {kProgram, "0a7845d0f6edd72c4225b6da60808ecc", 76532, testProgram},
-    {"TITLE.EGA", "8dcbee0fb85b814589bf9c8580fd3e97", 14299, testScreen},
-    {"ALIVE.EGA", "1127fed6a10552fd9455dd496fa9e2c3", 17978, testScreen},
-    {"DEAD.EGA", "e12ec6b4a9481d877c9d5309a953b789", 18346, testScreen},
-    {kBoard, "a63f1ecba3dbcb91db2242fe87783584", 20202, testScreen},
-    {"CARDS.EGA", "b3ea93dbabc7f9777fb9c5bd793b8524", 34720, testPictures<readCards>},
-    {"SPRITES.EGA", "411dff45e819c2bca5852d6373f66e5d", 46592, testPictures<readFigures>},
+    {kProgram, "0a7845d0f6edd72c4225b6da60808ecc", 76532, testProgram<Display::kEga>},
+    {"TITLE.EGA", "8dcbee0fb85b814589bf9c8580fd3e97", 14299, testScreen<Display::kEga>},
+    {"ALIVE.EGA", "1127fed6a10552fd9455dd496fa9e2c3", 17978, testScreen<Display::kEga>},
+    {"DEAD.EGA", "e12ec6b4a9481d877c9d5309a953b789", 18346, testScreen<Display::kEga>},
+    {kBoard, "a63f1ecba3dbcb91db2242fe87783584", 20202, testScreen<Display::kEga>},
+    {"CARDS.EGA", "b3ea93dbabc7f9777fb9c5bd793b8524", 34720, testPictures<readCards, Display::kEga>},
+    {"SPRITES.EGA", "411dff45e819c2bca5852d6373f66e5d", 46592, testPictures<readFigures, Display::kEga>},
     {"CHARSET", "6320dfc527c3f86cefd4a170265e31e8", 1016, testFont},
+    {kCgaProgram, "a3e7b85622d6395c5f5bcad3d29b76c2", 72056, testProgram<Display::kCga>},
+    {"TITLE.CGA", "dc95be7b855603ff92a5490b36a95e0a", 16000, testScreen<Display::kCga>},
+    {"ALIVE.CGA", "9e90e781e79a9242dc550e535ef28bc3", 16000, testScreen<Display::kCga>},
+    {"DEAD.CGA", "5f7e3bde2cf4887326ba78ff77b4f592", 16000, testScreen<Display::kCga>},
+    {"BOARD.CGA", "4cf48d2b2718f027dcd62d6150fba645", 16000, testScreen<Display::kCga>},
+    {"CARDS.CGA", "39c75ba87e9446cb5e33866fd4a5d10b", 17360, testPictures<readCards, Display::kCga>},
+    {"SPRITES.CGA", "e14f4c1cdcfc851b99a159c14cc417fa", 46592, testPictures<readFigures, Display::kCga>},
 };
 
 std::string testKnown(const GameFile &file, const std::filesystem::path &path) {

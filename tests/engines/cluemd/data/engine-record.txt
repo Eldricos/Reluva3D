@@ -14,6 +14,9 @@ game.title: Clue: Master Detective
 reluva-numbers.result: ok
 reluva-numbers.screens: 31 b7022ec2d26ded34
 reluva-numbers.title: Clue: Master Detective
+cga.result: ok
+cga.screens: 17 2b8e301d86255283
+cga.title: Clue: Master Detective
 saving.result: ok
 saving.screens: 33 6edacef63fc93fa3
 saving.title: Clue: Master Detective

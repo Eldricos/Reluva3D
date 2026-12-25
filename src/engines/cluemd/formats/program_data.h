@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/types.h"
+#include "engines/cluemd/formats/pictures.h"
 
 #include <array>
 #include <cstdint>
@@ -12,7 +13,8 @@
 
 // What the game keeps in its program rather than in files of its own: its
 // text, its board, and the small pictures that go on it (docs/engines/cluemd/formats/program-data.md).
-// Read from the player's own EGACLUE.EXE, since none is Reluva's to ship.
+// Read from the player's own EGACLUE.EXE or CGACLUE.EXE, since none is Reluva's
+// to ship. They differ only in the small pictures and the pointers.
 
 namespace reluva::cluemd {
 
@@ -99,7 +101,7 @@ struct Board {
     std::array<Door, 36> doors;
 };
 
-/** The mouse pointer's shapes: 16x16, kSeeThrough round them (pictures.h). */
+/** The mouse pointer's shapes: 16 lines of 16 pixels, or of 20 on CGA, kSeeThrough round them (pictures.h). */
 ///@{
 enum PointerShape : uint8_t { kMagnifyingGlass, kArrow, kPointerShapes };
 constexpr int kPointerSize = 16;
@@ -114,7 +116,7 @@ constexpr int kEmptyToken = 21;   // what a token flashes with
 constexpr int kDiceNumber = 22;   // 0 to 6
 constexpr int kDicePanel = 29;
 constexpr int kSuggestPanel = 30;
-constexpr int kRollingDice = 31; // 5, the last without numbers
+constexpr int kRollingDice = 31; // 5, the last without numbers; narrower on CGA
 constexpr int kTurnDone = 36;
 constexpr int kStepToCome = 37; // over a square, black where it isn't kSeeThrough
 constexpr int kStepTaken = 38;
@@ -129,7 +131,7 @@ struct ProgramData {
     std::array<Surface, kPointerShapes> pointers;
 };
 
-/** Reads the program's data, wherever in it that is; fails if any isn't found. */
-Error readProgramData(const std::vector<uint8_t> &file, ProgramData &out);
+/** Reads the data of the program for `display`, wherever in it that is; fails if any isn't found. */
+Error readProgramData(const std::vector<uint8_t> &file, Display display, ProgramData &out);
 
 } // namespace reluva::cluemd

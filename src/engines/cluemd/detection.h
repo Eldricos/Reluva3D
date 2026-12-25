@@ -18,6 +18,8 @@ constexpr const char *kGameId = "cluemd";
 constexpr const char *kTitle = "Clue: Master Detective";
 /** The game for EGA, which holds its text and its board. */
 constexpr const char *kProgram = "EGACLUE.EXE";
+/** The same for CGA. */
+constexpr const char *kCgaProgram = "CGACLUE.EXE";
 
 /** Whether `dir` holds a release that's been checked, by its program. */
 bool isKnownRelease(const std::filesystem::path &dir);

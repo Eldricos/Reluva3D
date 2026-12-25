@@ -10,13 +10,17 @@ namespace reluva::cluemd {
 
 namespace {
 
-// The panels' top left corners, and what's in them from there (0152:213a).
+// The panels' top left corners, and what's in them from there (0152:213a; in
+// CGACLUE.EXE, 0156:1c64).
 constexpr Point kDiceAt = {256, 24};
 constexpr Point kSuggestAt = {256, 152};
-constexpr Point kRollingFrom = {8, 5};
 constexpr Point kDoneFrom = {8, 4};
-constexpr Point kFirstNumberFrom = {16, 7};
-constexpr Point kSecondNumberFrom = {32, 16};
+struct DicePlaces {
+    Point rolling;
+    Point numbers[2];
+};
+constexpr DicePlaces kEgaDice = {{8, 5}, {{16, 7}, {32, 16}}};
+constexpr DicePlaces kCgaDice = {{16, 5}, {{20, 6}, {36, 16}}};
 
 // How long the dice, and a token, take to change (05fb:000f, 04b9:000f).
 constexpr int kRollFrames = 6;
@@ -34,14 +38,20 @@ void BoardView::token(int number, int position) {
 
 void BoardView::drawDice() {
     piece(kDicePanel, kDiceAt.x, kDiceAt.y);
-    piece(kRollingDice + 4, kDiceAt.x + kRollingFrom.x, kDiceAt.y + kRollingFrom.y);
+    drawRolling(4);
     drawNumbers();
+}
+
+void BoardView::drawRolling(int which) {
+    const Point from = (_desk.data().display == Display::kEga ? kEgaDice : kCgaDice).rolling;
+    piece(kRollingDice + which, kDiceAt.x + from.x, kDiceAt.y + from.y);
 }
 
 void BoardView::drawNumbers() {
     const Dice dice = _match.walk.dice();
-    piece(kDiceNumber + dice.first, kDiceAt.x + kFirstNumberFrom.x, kDiceAt.y + kFirstNumberFrom.y);
-    piece(kDiceNumber + dice.second, kDiceAt.x + kSecondNumberFrom.x, kDiceAt.y + kSecondNumberFrom.y);
+    const auto &from = (_desk.data().display == Display::kEga ? kEgaDice : kCgaDice).numbers;
+    piece(kDiceNumber + dice.first, kDiceAt.x + from[0].x, kDiceAt.y + from[0].y);
+    piece(kDiceNumber + dice.second, kDiceAt.x + from[1].x, kDiceAt.y + from[1].y);
 }
 
 void BoardView::draw() {
@@ -92,7 +102,7 @@ Outcome BoardView::roll() {
     for (int i = 0; i < 5; ++i) {
         if (const Outcome outcome = _desk.hold(frames(kRollFrames)); outcome != Outcome::kGoOn)
             return outcome;
-        piece(kRollingDice + i, kDiceAt.x + kRollingFrom.x, kDiceAt.y + kRollingFrom.y);
+        drawRolling(i);
     }
     draw();
     return Outcome::kGoOn;

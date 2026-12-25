@@ -23,6 +23,8 @@ public:
 
     void draw();
     /** Draws what's left of the dice over whatever is there. */
+    /** Draws the dice as they roll, 0 to 4, the last with its numbers still to come. */
+    void drawRolling(int which);
     void drawNumbers();
     /** The place at a pixel, which may be one of the panels; -1 if there's none. */
     int placeAt(Point pixel) const;

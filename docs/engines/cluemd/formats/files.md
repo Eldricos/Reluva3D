@@ -37,9 +37,8 @@ folder and no `EGACLUE.EXE`, and this one's the reverse.
 
 - **Recognised** by `EGACLUE.EXE` and `BOARD.EGA`: this release by the first's
   size and hash, any other as *unknown release*, by the two names.
-- **Read:** the `.EGA` files, `CHARSET` and `EGACLUE.EXE`. The data viewer
-  shows the `.CGA` files too, if they're there; the game will use them for
-  the CGA look ([PLAN.md](../PLAN.md)). Nothing else is needed.
+- **Read:** the `.EGA` files, `CHARSET` and `EGACLUE.EXE`; for the CGA look, the
+  `.CGA` files and `CGACLUE.EXE` in their place. Nothing else is needed.
 - ***Verify Game Files*** checks each file Reluva reads. In this release each
   must be the same to the last byte. In another, each is read to its end as
   the game would read it, and the text and the board must be found in the

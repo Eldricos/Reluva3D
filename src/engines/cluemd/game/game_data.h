@@ -37,11 +37,12 @@ Error loadPictures(const std::filesystem::path &dir, Display display, Pictures &
 /** Reads CHARSET, as readFont does. */
 Error loadFont(const std::filesystem::path &dir, std::vector<Surface> &out);
 
-/** Reads EGACLUE.EXE's data, as readProgramData does. */
-Error loadProgramData(const std::filesystem::path &dir, ProgramData &out);
+/** Reads the data of EGACLUE.EXE or CGACLUE.EXE, as readProgramData does. */
+Error loadProgramData(const std::filesystem::path &dir, Display display, ProgramData &out);
 
 /** What the game is played with. */
 struct GameData {
+    Display display = Display::kEga;
     Pictures pictures;
     std::vector<Surface> font;
     ProgramData program;

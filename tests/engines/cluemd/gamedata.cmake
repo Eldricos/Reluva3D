@@ -24,14 +24,11 @@ if(STEP STREQUAL "data")
     set(dir "${OUTPUT}/data")
     record_run(pictures "CHARSET" cluemd pictures "${game_dir}" "${dir}")
     foreach(display EGA CGA)
-        foreach(picture TITLE ALIVE DEAD BOARD CARDS SPRITES)
+        foreach(picture TITLE ALIVE DEAD BOARD CARDS SPRITES pointers tokens numbers panels dice steps)
             record_file(${picture}.${display} "${dir}/${picture}.${display}.png")
         endforeach()
     endforeach()
     record_file(CHARSET "${dir}/CHARSET.png")
-    foreach(picture pointers tokens numbers panels dice steps)
-        record_file(${picture} "${dir}/${picture}.png")
-    endforeach()
     record_run(text "^messages" cluemd text "${game_dir}")
     record_run(board "" cluemd board "${game_dir}")
 endif()
@@ -55,6 +52,23 @@ if(STEP STREQUAL "play")
     record_run(play "" cluemd play "${game_dir}" "${dir}" ${steps})
     foreach(shot title alive dark dead players menu-clue about menu-file menu-options menu-play arrow too-few typing
             chosen introduction new-game quit)
+        record_file(${shot}.png "${dir}/${shot}.png")
+    endforeach()
+endif()
+
+# The CGA program's pictures and colours instead, in some of the same places.
+if(STEP STREQUAL "cga")
+    set(record "release: ${release}\n")
+    set(dir "${OUTPUT}/cga")
+    set(steps
+        set:graphics=cga set:random_numbers=original set:seed=7
+        wait:500 shot:title key:enter wait:500 shot:alive key:enter key:enter key:enter wait:500 click:30,75
+        click:90,75 click:150,75 click:160,3 move:160,44 shot:menu click:160,52 click:160,100 wait:500 shot:begins
+        key:enter wait:5000 shot:thrown click:156,76 click:156,68 click:164,68 click:172,68 click:180,68 click:188,68
+        click:188,36 shot:way click:292,40 wait:3500 shot:entering wait:6000 shot:room click:292,168 click:100,44
+        click:100,140 shot:answers click:144,108 shot:suggested)
+    record_run(play "" cluemd play "${game_dir}" "${dir}" ${steps})
+    foreach(shot title alive menu begins thrown way entering room answers suggested)
         record_file(${shot}.png "${dir}/${shot}.png")
     endforeach()
 endif()

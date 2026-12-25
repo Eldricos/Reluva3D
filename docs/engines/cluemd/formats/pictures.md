@@ -114,9 +114,10 @@ character, 0x7f, has none.
   Plum's and Green's, walking each way, were found on the game's screen with
   every pixel the same.
 - **CGA:** `CGACLUE.EXE`'s `TITLE`, `ALIVE` and `DEAD`, in DOSBox, are the
-  same on all 64,000 pixels too.
-- **Looked at only:** the other figures and cards, the font, and CGA's
-  `BOARD`, cards and figures.
+  same on all 64,000 pixels too, and so are its `BOARD`, 19 of its cards (the
+  back, the suspects and the weapons) and four of its figures, in the screens
+  compared for [interface.md](../systems/interface.md#cga).
+- **Looked at only:** the other figures and cards.
 - **Tests:** `cluemd.unit.pictures`, on pictures made in the test, and
   `cluemd.gamedata.data`, on the game's own
   ([TESTING.md](../TESTING.md)).

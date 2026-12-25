@@ -38,6 +38,8 @@ which this doesn't run.
   ([printing.md](systems/printing.md)).
 - The computer's bell, the only sound there is, rings when something that
   can't be chosen is clicked.
+- It can look as it did on EGA, or on CGA
+  ([interface.md](systems/interface.md#cga)).
 - What comes next: [PLAN.md](PLAN.md).
 
 ## Using it
@@ -60,7 +62,9 @@ installed to (`\CLUE`), or the floppies' files copied into one folder.
   under Reluva's saved games, is listed with the rest.
 - **To print:** Options → Print Note, or Print Game. The files are in `printed`,
   in the folder that *Open Save Folder* opens.
-- **Random Numbers,** in the game's options: Reluva's own, or the original's,
+- **Graphics,** in the game's options: EGA's 16 colours, or the game's other
+  pictures, for CGA's four.
+- **Random Numbers,** there too: Reluva's own, or the original's,
   which give the same few games again and again.
 - **Computer Players' Levels,** there too: *Comp 1* to *3* play all alike, as in
   the original, or differently

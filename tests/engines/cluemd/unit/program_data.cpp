@@ -23,7 +23,7 @@ namespace {
 
 void testText() {
     ProgramData program;
-    const Error err = readProgramData(test::cluemdProgram().file, program);
+    const Error err = readProgramData(test::cluemdProgram().file, Display::kEga, program);
     if (err)
         return test::fail(err.message);
     const GameText &text = program.text;
@@ -45,7 +45,7 @@ void testText() {
 
 void testBoard() {
     ProgramData program;
-    CHECK(!readProgramData(test::cluemdProgram().file, program));
+    CHECK(!readProgramData(test::cluemdProgram().file, Display::kEga, program));
     const Board &board = program.board;
     CHECK(board.places[5].position == 5 && board.places[5].ways == std::vector<uint8_t>{6});
     CHECK(board.places[191].ways == std::vector<uint8_t>{0});
@@ -61,7 +61,7 @@ void testBoard() {
 
 void testPieces() {
     ProgramData program;
-    CHECK(!readProgramData(test::cluemdProgram().file, program));
+    CHECK(!readProgramData(test::cluemdProgram().file, Display::kEga, program));
     if (program.pieces.size() != size_t(kPieces))
         return test::fail("not all the pieces");
     for (int i = 0; i < kStepToCome; ++i) {
@@ -81,7 +81,7 @@ void testPieces() {
 
 void testPointers() {
     ProgramData program;
-    CHECK(!readProgramData(test::cluemdProgram().file, program));
+    CHECK(!readProgramData(test::cluemdProgram().file, Display::kEga, program));
     const Surface &glass = program.pointers[kMagnifyingGlass];
     const Surface &arrow = program.pointers[kArrow];
     CHECK(glass.w == kPointerSize && glass.h == kPointerSize && arrow.w == kPointerSize);
@@ -89,10 +89,40 @@ void testPointers() {
     CHECK(arrow.row(0)[0] == 9 && arrow.row(0)[15] == 9 && arrow.row(1)[0] == kSeeThrough);
 }
 
+// CGACLUE.EXE's own pictures; the rest is as in the other.
+void testCga() {
+    ProgramData program;
+    ProgramData ega;
+    const std::vector<uint8_t> file = test::cluemdProgram(true).file;
+    CHECK(!readProgramData(file, Display::kCga, program));
+    CHECK(!readProgramData(test::cluemdProgram().file, Display::kEga, ega));
+    if (program.pieces.size() != size_t(kPieces))
+        return test::fail("not all the pieces");
+    CHECK(program.text.messages == ega.text.messages && program.board.views == ega.board.views);
+    for (int i = 0; i < kStepToCome; ++i) {
+        const Surface &piece = program.pieces[size_t(i)];
+        CHECK(piece.row(0)[0] == test::cluemdPieceColour(i, true));
+        CHECK(piece.row(piece.h - 1)[piece.w - 1] == test::cluemdPieceColour(i, true));
+    }
+    CHECK(program.pieces[kRollingDice + 4].w == 40 && program.pieces[kTurnDone].w == 48);
+    CHECK(program.pieces[kStepToCome].row(0)[0] == 0 && program.pieces[kStepToCome].row(0)[7] == kSeeThrough);
+    CHECK(program.pieces[kStepTaken].row(0)[7] == 0 && program.pieces[kStepTaken].row(1)[7] == kSeeThrough);
+    const Surface &glass = program.pointers[kMagnifyingGlass];
+    CHECK(glass.w == 20 && glass.h == kPointerSize);
+    CHECK(glass.row(0)[0] == 3 && glass.row(0)[16] == 3 && glass.row(0)[1] == kSeeThrough);
+    CHECK(program.pointers[kArrow].row(0)[15] == 2 && program.pointers[kArrow].row(1)[0] == kSeeThrough);
+
+    // Neither's pictures are the other's.
+    CHECK(bool(readProgramData(file, Display::kEga, program)));
+    CHECK(bool(readProgramData(test::cluemdProgram().file, Display::kCga, program)));
+}
+
 void testNotFound() {
     ProgramData out;
     const test::CluemdProgram program = test::cluemdProgram();
-    const auto says = [&](const std::vector<uint8_t> &file) { return readProgramData(file, out).message; };
+    const auto says = [&](const std::vector<uint8_t> &file) {
+        return readProgramData(file, Display::kEga, out).message;
+    };
     const auto changed = [&](size_t at, uint8_t value) {
         std::vector<uint8_t> file = program.file;
         file[at] = value;
@@ -130,5 +160,6 @@ static const test::Suite kSuite("cluemd.unit.program_data",
                                     {"board", [](const std::filesystem::path &) { testBoard(); }},
                                     {"pieces", [](const std::filesystem::path &) { testPieces(); }},
                                     {"pointers", [](const std::filesystem::path &) { testPointers(); }},
+                                    {"CGA", [](const std::filesystem::path &) { testCga(); }},
                                     {"not found", [](const std::filesystem::path &) { testNotFound(); }},
                                 });

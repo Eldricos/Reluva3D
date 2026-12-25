@@ -75,7 +75,8 @@ commit or more on `engine/cluemd-new-engine`.
      have no printer port. The game's end asks about it too (done,
      [printing.md](systems/printing.md)).
    - The bell, and *Sounds* (done, [interface.md](systems/interface.md#the-bell)).
-   - The CGA look, and the picture as tall as a monitor of the time showed it.
+   - The CGA look, as an option (done, [interface.md](systems/interface.md#cga)).
+   - The picture as tall as a monitor of the time showed it.
 7. **The launcher, and a playthrough.**
    - Whatever is left of [its checklist](#the-launcher), the basic engine
      test and the game-files test in full.
@@ -107,7 +108,7 @@ The scripts and what they need stay outside Reluva; players need neither.
 | Game Controls | Done: the pointer, its button, Escape and Enter, by the shared `AdventurePointer` (`src/common/adventure_pointer.h`). Later, an action for each menu command worth a key |
 | The game's own controls | `kLauncherOnly`: it has no controls menu |
 | Import, Discs Needed, Missing Content | None, as said under [Goal](#goal) |
-| Options | *Random Numbers* and *Computer Players' Levels* done; *Graphics* (EGA, CGA) later |
+| Options | *Graphics*, *Random Numbers* and *Computer Players' Levels* done |
 | Documents | None in this copy |
 | Players | One set of controls: people take turns |
 | Continue Game | Done: from any saved game |

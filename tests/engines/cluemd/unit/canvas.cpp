@@ -31,7 +31,7 @@ uint8_t dot(const Canvas &canvas, int column, int row, int c) {
 
 void testWriting() {
     const std::vector<Surface> font = dots();
-    Canvas canvas(font);
+    Canvas canvas(font, Display::kEga);
     Surface card;
     draw::create(card, kCardW, kCardH, 9);
     canvas.picture(card, 8, 8);
@@ -50,7 +50,7 @@ void testWriting() {
 
 void testBoxes() {
     const std::vector<Surface> font = dots();
-    Canvas canvas(font);
+    Canvas canvas(font, Display::kEga);
     const Cells box(2, 3, 5, 5);
     canvas.frame(box, Frame::kButton, 4);
     const auto piece = [&](int column, int row, int which) { return dot(canvas, column, row, 16 + which) == 4; };
@@ -71,10 +71,24 @@ void testBoxes() {
     CHECK(!piece(1, 2, 0));
 }
 
+// The same letters in CGA's four colours.
+void testCga() {
+    const std::vector<Surface> font = dots();
+    Canvas canvas(font, Display::kCga);
+    const std::pair<uint8_t, uint8_t> colours[] = {{1, 1}, {2, 2}, {3, 3}, {4, 2}, {6, 3}, {7, 3}, {15, 2}};
+    for (const auto &[ega, cga] : colours) {
+        canvas.write(0, 0, ega, "2");
+        CHECK(dot(canvas, 0, 0, '2') == cga);
+    }
+    canvas.invert({0, 0, 1, 1});
+    CHECK(dot(canvas, 0, 0, '2') == 1 && dot(canvas, 0, 0, 0) == 3);
+}
+
 } // namespace
 
 static const test::Suite kSuite("cluemd.unit.canvas",
                                 {
                                     {"writing", [](const std::filesystem::path &) { testWriting(); }},
                                     {"boxes", [](const std::filesystem::path &) { testBoxes(); }},
+                                    {"four colours", [](const std::filesystem::path &) { testCga(); }},
                                 });

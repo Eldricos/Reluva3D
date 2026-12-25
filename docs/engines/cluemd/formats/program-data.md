@@ -6,8 +6,9 @@
 
 The game has no files for its text, its board, or the small pictures on it
 and the mouse pointers: they're in the program.
-Reluva reads them from the player's own `EGACLUE.EXE` each time.
-`CGACLUE.EXE` and `TDYCLUE.EXE` hold the same, at other addresses.
+Reluva reads them from the player's own `EGACLUE.EXE` each time, or
+`CGACLUE.EXE` for the CGA look. That one and `TDYCLUE.EXE` hold the same at
+other addresses, but CGA's [small pictures](#in-cgaclueexe) are its own.
 
 The addresses are in `EGACLUE.EXE` once unpacked
 ([dos-programs.md](../../../common/dos-programs.md)). `ds:` is its data
@@ -73,6 +74,36 @@ first, but for the marks:
 | 36 | | 48 × 26 | *NEXT PLAYER* |
 | 37, 38 | ds:334c | 8 × 8 | Marks over a square: a step to come, and one taken. One bit a pixel: 0 is black, 1 is left as it was |
 
+### In `CGACLUE.EXE`
+
+The same pictures, drawn again in CGA's four colours, and each held as
+[CGA's others](pictures.md) are: two bits a pixel, line by line. `ds:` is 1399
+here.
+
+| Numbers | Address | Size | Different from EGA's |
+|---|---|---|---|
+| 0 to 21 | ds:09c2 | 8 × 8 | Right before the board, at ds:0b22 |
+| 22 to 28 | ds:24f8 | 16 × 10 | |
+| 29, 30 | ds:169a | 64 × 34 | |
+| 31 to 35 | ds:1ada | 40 × 26 | 8 pixels narrower |
+| 36 | ds:1fee | 48 × 26 | |
+| 37, 38 | ds:24d8 | 8 × 8 | Two bits a pixel: 0 is black, 3 is left as it was |
+
+They're drawn by 0156:1c64, some of them elsewhere on the panel under the dice.
+From its top left corner:
+
+| What | EGA | CGA |
+|---|---|---|
+| The dice rolling | (8, 5) | (16, 5) |
+| The first number | (16, 7) | (20, 6) |
+| The second | (32, 16) | (36, 16) |
+| *NEXT PLAYER* | (8, 4) | (8, 4) |
+
+**The pointers** are at 0e85:09df and 0e85:0a7f, 160 bytes each, and drawn at
+0c25:06f5: 16 lines of 20 pixels, then as many for what stays of the screen
+under them, 3 where it does and 0 where it's covered. The glass's handle ends in
+the 17th column.
+
 ### The board
 
 At ds:0d02, 192 places, then four tables for the rooms. A **position** is a
@@ -113,7 +144,7 @@ Kitchen with the Library.
 
 ## In Reluva
 
-- **Read** by `readProgramData`, into a `GameText`, a `Board`, the small
+- **Read** by `readProgramData`, for either display, into a `GameText`, a `Board`, the small
   pictures and the pointers. It uses no address: the tables are found by the
   relocations and known by their lengths, the menus and the board by their
   shape, the pointers by the menus, the tokens by the board, and the rest of
@@ -129,7 +160,7 @@ Kitchen with the Library.
   room.
 - **Commands:** `reluva-tool cluemd text` and `reluva-tool cluemd board`
   print them; `reluva-tool cluemd pictures` draws the pointers and the small
-  pictures.
+  pictures, EGA's and CGA's.
 
 ## Sources and checks
 
@@ -141,6 +172,7 @@ Kitchen with the Library.
   each floor and snoop square lies on one of the picture's, and each room's
   rectangle on that room. Both pointers are the same as the running game's on
   every pixel ([interface.md](../systems/interface.md#sources-and-checks)),
-  and so are the small pictures ([playing.md](../systems/playing.md#sources-and-checks)). The test `cluemd.unit.program_data` reads a program
+  and so are the small pictures ([playing.md](../systems/playing.md#sources-and-checks)),
+  and CGA's ([interface.md](../systems/interface.md#sources-and-checks)). The test `cluemd.unit.program_data` reads a program
   made in the test, and changes its bytes. `cluemd.gamedata.data` reads the
   game's own.

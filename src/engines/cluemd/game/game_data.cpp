@@ -53,19 +53,22 @@ Error loadFont(const std::filesystem::path &dir, std::vector<Surface> &out) {
     return load(dir, "CHARSET", [&](const auto &bytes) { return readFont(bytes, out); });
 }
 
-Error loadProgramData(const std::filesystem::path &dir, ProgramData &out) {
-    return load(dir, kProgram, [&](const auto &bytes) { return readProgramData(bytes, out); });
+Error loadProgramData(const std::filesystem::path &dir, Display display, ProgramData &out) {
+    return load(dir, display == Display::kEga ? kProgram : kCgaProgram,
+                [&](const auto &bytes) { return readProgramData(bytes, display, out); });
 }
 
 Error loadGame(const std::filesystem::path &dir, Display display, GameData &out) {
+    out.display = display;
     if (Error err = loadPictures(dir, display, out.pictures))
         return err;
     if (Error err = loadFont(dir, out.font))
         return err;
-    if (Error err = loadProgramData(dir, out.program))
+    if (Error err = loadProgramData(dir, display, out.program))
         return err;
     if (out.program.text.messages.size() != kMessages)
-        return Error::fail(std::string(kProgram) + ": Its messages aren't the ones Reluva knows");
+        return Error::fail(std::string(display == Display::kEga ? kProgram : kCgaProgram) +
+                           ": Its messages aren't the ones Reluva knows");
     return Error::success();
 }
 

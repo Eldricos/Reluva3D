@@ -67,7 +67,7 @@ void printMatch(const Match &match, const Computers::Knowledge &known) {
 
 // Reads the game's program and a saved game; false, having said why, if it can't.
 bool load(const char *folder, const char *file, ProgramData &program, std::vector<uint8_t> &bytes, SavedGame &game) {
-    Error err = loadProgramData(folder, program);
+    Error err = loadProgramData(folder, Display::kEga, program);
     if (!err)
         err = readFile(file, bytes) ? readSavedGame(bytes, program.board, game) : Error::fail("can't be read");
     if (err)

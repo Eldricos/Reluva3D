@@ -98,7 +98,7 @@ Error storeSavedGame(const stdfs::path &folder, std::string_view name, const Sav
 std::vector<SavedGameInfo> describeSavedGames(const stdfs::path &dir, const stdfs::path &folder) {
     std::vector<SavedGameInfo> out;
     ProgramData program;
-    if (folder.empty() || loadProgramData(dir, program))
+    if (folder.empty() || loadProgramData(dir, Display::kEga, program))
         return out;
     for (const std::string &name : saveNames(folder, program.board)) {
         SavedGame game;

@@ -5,7 +5,15 @@
 
 namespace reluva::cluemd {
 
-Canvas::Canvas(const std::vector<Surface> &font) : _font(font) {
+namespace {
+
+// What CGACLUE.EXE writes and frames in where EGACLUE.EXE has each colour. 0 for
+// those it never has.
+constexpr uint8_t kCgaColours[16] = {0, 1, 2, 3, 2, 0, 3, 3, 0, 0, 0, 0, 0, 0, 0, 2};
+
+} // namespace
+
+Canvas::Canvas(const std::vector<Surface> &font, Display display) : _font(font), _display(display) {
     draw::create(_surface, kScreenW, kScreenH);
 }
 
@@ -21,6 +29,8 @@ void Canvas::clear(const Cells &cells) {
 void Canvas::glyph(int column, int row, uint8_t colour, uint8_t c) {
     if (c >= _font.size() || !Cells(0, 0, kColumns, kRows).contains(column, row))
         return;
+    if (_display == Display::kCga)
+        colour = kCgaColours[colour & 15];
     for (int y = 0; y < kLetterSize; ++y)
         for (int x = 0; x < kLetterSize; ++x)
             _surface.row(row * kLetterSize + y)[column * kLetterSize + x] = _font[c].row(y)[x] ? colour : 0;
@@ -52,9 +62,10 @@ void Canvas::frame(const Cells &inside, Frame frame, uint8_t colour) {
 void Canvas::invert(const Cells &cells) {
     Rect r = cells.pixels();
     r.clip({0, 0, kScreenW, kScreenH});
+    const auto every = uint8_t(palette(_display).size() - 1);
     for (int y = r.top; y < r.bottom; ++y)
         for (int x = r.left; x < r.right; ++x)
-            _surface.row(y)[x] ^= 15;
+            _surface.row(y)[x] ^= every;
 }
 
 void Canvas::picture(const Surface &picture, int x, int y) {

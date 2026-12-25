@@ -149,11 +149,12 @@ std::vector<Menu> findMenus(Bytes image, size_t &foundAt) {
     return {};
 }
 
-constexpr size_t kPointerBytes = 160; // a word for each plane of each row, the bright one first; then a mask
+constexpr size_t kPointerBytes = 160;
 
-// A pointer's picture (drawn at 0ca8:06ef). Its colours' words have the
-// leftmost pixel in their highest bit, its mask's in their low byte's.
-Surface readPointer(const uint8_t *bytes) {
+// An EGA pointer's picture (drawn at 0ca8:06ef): a word for each plane of each
+// row, the bright one first, then a mask. Its colours' words have the leftmost
+// pixel in their highest bit, its mask's in their low byte's.
+Surface readEgaPointer(const uint8_t *bytes) {
     constexpr int kPlanes = 4;
     Surface s;
     s.create(kPointerSize, kPointerSize, PixelFormat::kCLUT8);
@@ -168,6 +169,20 @@ Surface readPointer(const uint8_t *bytes) {
         }
         bytes += kPlanes * 2;
     }
+    return s;
+}
+
+// A CGA one (CGACLUE.EXE's 0c25:06f5): its picture, then what stays of the
+// screen under it. The glass's handle goes on into the 17th column.
+Surface readCgaPointer(const uint8_t *bytes) {
+    constexpr int kWidth = 20;
+    const Surface picture = cgaPicture(bytes, kWidth, kPointerSize);
+    const Surface stays = cgaPicture(bytes + kPointerBytes / 2, kWidth, kPointerSize);
+    Surface s;
+    s.create(kWidth, kPointerSize, PixelFormat::kCLUT8);
+    for (int y = 0; y < kPointerSize; ++y)
+        for (int x = 0; x < kWidth; ++x)
+            s.row(y)[x] = stays.row(y)[x] ? kSeeThrough : picture.row(y)[x];
     return s;
 }
 
@@ -218,51 +233,66 @@ bool readRooms(const uint8_t *bytes, Board &out) {
     return ok;
 }
 
-// The board's small pictures (0152:213a). The tokens are just before the
-// board; the code that draws the others has each kind's size, by which it
-// multiplies a picture's number, and then where they start.
-bool readPieces(Bytes image, Bytes data, size_t boardAt, std::vector<Surface> &out) {
+// The board's small pictures (0152:213a; in CGACLUE.EXE, 0156:1c64). The
+// tokens are just before the board; the code that draws the others has each
+// kind's size, by which it multiplies a picture's number, and then where they
+// start.
+bool readPieces(Bytes image, Bytes data, size_t boardAt, Display display, std::vector<Surface> &out) {
     struct Kind {
         int first;
         int count;
         int width;
         int height;
     };
+    const bool ega = display == Display::kEga;
+    const auto sizeOf = [ega](const Kind &kind) { return size_t(kind.width) * size_t(kind.height) / (ega ? 2 : 4); };
     constexpr Kind kTokens = {kToken, kDiceNumber, 8, 8};
-    constexpr Kind kSized[] = {{kDiceNumber, 7, 16, 10}, {kDicePanel, 2, 64, 34}, {kRollingDice, 6, 48, 26}};
-    constexpr int kPlanes = 4;
-    constexpr size_t kMarkSize = 8; // a bit for each pixel
+    constexpr Kind kNumbers = {kDiceNumber, 7, 16, 10};
+    constexpr Kind kPanels = {kDicePanel, 2, 64, 34};
+    const Kind rolling = {kRollingDice, ega ? 6 : 5, ega ? 48 : 40, 26};
 
     out.resize(kPieces);
     const auto read = [&](const Kind &kind, size_t at) {
-        const size_t size = size_t(kind.width) * size_t(kind.height) / 2;
+        const size_t size = sizeOf(kind);
         if (at > data.size() || size * size_t(kind.count) > data.size() - at)
             return false;
-        for (int i = 0; i < kind.count; ++i)
-            out[size_t(kind.first + i)] = planarPicture(&data[at + size * size_t(i)], kPlanes, kind.width, kind.height);
+        for (int i = 0; i < kind.count; ++i) {
+            const uint8_t *bytes = &data[at + size * size_t(i)];
+            out[size_t(kind.first + i)] =
+                ega ? planarPicture(bytes, 4, kind.width, kind.height) : cgaPicture(bytes, kind.width, kind.height);
+        }
         return true;
     };
-    const size_t tokensSize = size_t(kTokens.count) * size_t(kTokens.width) * size_t(kTokens.height) / 2;
+    const size_t tokensSize = sizeOf(kTokens) * size_t(kTokens.count);
     if (boardAt < tokensSize || !read(kTokens, boardAt - tokensSize))
         return false;
 
-    // MOV BX, size; IMUL BX, or for the marks SHL AX, 3; then MOV BX, DS; MOV CX, where.
+    // MOV BX, size; IMUL BX, or for the marks SHL AX, CL; then MOV BX, DS; MOV CX, where.
     const auto startAfter = [&](std::initializer_list<uint8_t> code) -> size_t {
         const auto found = std::ranges::search(image, code);
         const size_t end = size_t(found.end() - image.begin());
         return found.empty() || end + 2 > image.size() ? data.size() : readLE16(&image[end]);
     };
-    for (const Kind &kind : kSized) {
-        const int size = kind.width * kind.height / 2;
-        if (!read(kind, startAfter({0xbb, uint8_t(size), uint8_t(size >> 8), 0xf7, 0xeb, 0x8c, 0xdb, 0xb9})))
+    const auto startOf = [&](const Kind &kind) {
+        const size_t size = sizeOf(kind);
+        return startAfter({0xbb, uint8_t(size), uint8_t(size >> 8), 0xf7, 0xeb, 0x8c, 0xdb, 0xb9});
+    };
+    for (const Kind &kind : {kNumbers, kPanels, rolling})
+        if (!read(kind, startOf(kind)))
             return false;
-    }
-    const size_t marks = startAfter({0xb1, 3, 0xd3, 0xe0, 0x8c, 0xdb, 0xb9});
-    if (marks + kMarkSize * 2 > data.size())
+    // On CGA the one after the dice is wider than they are.
+    if (!ega && !read({kTurnDone, 1, 48, 26}, startOf(rolling) + sizeOf(rolling) * size_t(rolling.count)))
+        return false;
+
+    // The marks: a bit for each pixel, or two that are both set or neither.
+    const size_t markSize = ega ? 8 : 16;
+    const size_t marks = startAfter({0xb1, uint8_t(ega ? 3 : 4), 0xd3, 0xe0, 0x8c, 0xdb, 0xb9});
+    if (marks + markSize * 2 > data.size())
         return false;
     for (const int mark : {kStepToCome, kStepTaken}) {
         Surface &picture = out[size_t(mark)];
-        picture = planarPicture(&data[marks + kMarkSize * size_t(mark - kStepToCome)], 1, kLetterSize, kLetterSize);
+        const uint8_t *bytes = &data[marks + markSize * size_t(mark - kStepToCome)];
+        picture = ega ? planarPicture(bytes, 1, kLetterSize, kLetterSize) : cgaPicture(bytes, kLetterSize, kLetterSize);
         for (uint8_t &pixel : picture.pixels)
             pixel = pixel ? kSeeThrough : 0;
     }
@@ -292,7 +322,7 @@ int Board::placeAt(int position) const {
     return -1;
 }
 
-Error readProgramData(const std::vector<uint8_t> &file, ProgramData &out) {
+Error readProgramData(const std::vector<uint8_t> &file, Display display, ProgramData &out) {
     out = {};
     GameText &text = out.text;
     DosProgram program;
@@ -332,12 +362,14 @@ Error readProgramData(const std::vector<uint8_t> &file, ProgramData &out) {
     if (text.menus.empty() || menusAt < kPointerShapes * kPointerBytes)
         return Error::fail("Its menus aren't found");
     // The pointers are just before the menus.
-    for (size_t i = 0; i < kPointerShapes; ++i)
-        out.pointers[i] = readPointer(&program.image[menusAt - (kPointerShapes - i) * kPointerBytes]);
+    for (size_t i = 0; i < kPointerShapes; ++i) {
+        const uint8_t *bytes = &program.image[menusAt - (kPointerShapes - i) * kPointerBytes];
+        out.pointers[i] = display == Display::kEga ? readEgaPointer(bytes) : readCgaPointer(bytes);
+    }
     const std::optional<size_t> boardAt = findBoard(data, out.board);
     if (!boardAt)
         return Error::fail("Its board isn't found");
-    if (!readPieces(program.image, data, *boardAt, out.pieces))
+    if (!readPieces(program.image, data, *boardAt, display, out.pieces))
         return Error::fail("The board's small pictures aren't found");
     text.messages = looseStrings(data, tables, *boardAt);
     return Error::success();

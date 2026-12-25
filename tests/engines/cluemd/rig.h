@@ -19,12 +19,13 @@ namespace reluva::test {
 
 /** The game's data and a stage of its own, for one case. */
 struct Rig {
-    explicit Rig(const std::filesystem::path &tmp, const std::map<std::string, std::string> &settings = {})
-        : stage(system, loaded(tmp), settings) {}
+    explicit Rig(const std::filesystem::path &tmp, const std::map<std::string, std::string> &settings = {},
+                 cluemd::Display display = cluemd::Display::kEga)
+        : stage(system, loaded(tmp, display), settings) {}
 
-    const cluemd::GameData &loaded(const std::filesystem::path &tmp) {
+    const cluemd::GameData &loaded(const std::filesystem::path &tmp, cluemd::Display display) {
         makeCluemd(tmp);
-        if (const Error err = cluemd::loadGame(tmp, cluemd::Display::kEga, data))
+        if (const Error err = cluemd::loadGame(tmp, display, data))
             fail(err.message);
         return data;
     }

@@ -81,4 +81,4 @@ reluva_add_gamedata_test(cluemd
     GAME cluemd
     ENV RELUVA_CLUEMD
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release data play game saves computers viewer)
+    STEPS release data play cga game saves computers viewer)

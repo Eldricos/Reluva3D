@@ -17,7 +17,7 @@ Error ViewerData::load(const std::filesystem::path &dir) {
     if (Error err = loadFont(dir, font))
         return err;
     ProgramData program;
-    if (Error err = loadProgramData(dir, program))
+    if (Error err = loadProgramData(dir, Display::kEga, program))
         return err;
     text = std::move(program.text);
     board = std::move(program.board);

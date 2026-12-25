@@ -23,7 +23,8 @@ constexpr int kGlassMiddle = 6;
 } // namespace
 
 Stage::Stage(System &system, const GameData &data, const std::map<std::string, std::string> &settings)
-    : _system(system), _pointers(data.program.pointers), _bell(system, settings), _canvas(data.font), _pointer(kStart) {
+    : _system(system), _pointers(data.program.pointers), _bell(system, settings), _canvas(data.font, data.display),
+      _pointer(kStart) {
     _source.configure(input::PointerCommands::kBasic, settings);
     _keysBound = std::ranges::any_of(settings, [](const auto &setting) {
         return setting.first.starts_with("binding.") && setting.second.find("key:") != std::string::npos;

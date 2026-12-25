@@ -1,23 +1,29 @@
 release: Clue: Master Detective (English) (en, dos)
-pictures: 322dbeca13dc619c | CHARSET      127 of 8x8
+pictures: db2cf147f4a1e156 | CHARSET      127 of 8x8
 TITLE.EGA: a4b911b9bc8b70eb
 ALIVE.EGA: 3bc1e905ffc191a7
 DEAD.EGA: 2bfca9f73b31075d
 BOARD.EGA: d801b6c69adc9b32
 CARDS.EGA: 3eec49d6c256af0c
 SPRITES.EGA: 14e613bfc73e2dfd
+pointers.EGA: 77932aba6f1e02de
+tokens.EGA: f225c709bbc77914
+numbers.EGA: 931cca3b897501d8
+panels.EGA: af9cf8fd876b1f39
+dice.EGA: 6a1e9abfaac2d616
+steps.EGA: 512616463681af84
 TITLE.CGA: 52c716d3e6422668
 ALIVE.CGA: 7086977c8d30b47c
 DEAD.CGA: fb13afebfd118711
 BOARD.CGA: 91e2c2d3386178be
 CARDS.CGA: 372585b384c881d9
 SPRITES.CGA: 44a304ed150e703b
+pointers.CGA: 484aaef795f112eb
+tokens.CGA: 113d24059e58c61e
+numbers.CGA: 2d6b7bf192d6b5c1
+panels.CGA: b706c328927522ba
+dice.CGA: a9a8ea06e01e3002
+steps.CGA: 645234d56fd29f6c
 CHARSET: 8c6aa7ef9a148867
-pointers: 77932aba6f1e02de
-tokens: f225c709bbc77914
-numbers: 931cca3b897501d8
-panels: af9cf8fd876b1f39
-dice: 6a1e9abfaac2d616
-steps: 512616463681af84
 text: 795ab37ea14ff7fa
 board: ef911d9ec5078ed8

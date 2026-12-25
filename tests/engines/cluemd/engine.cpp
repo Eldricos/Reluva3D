@@ -96,6 +96,11 @@ void engineTest(const std::filesystem::path &tmp) {
                  {shows("goes first."), tap(key::kReturn), pause(5), click(230, 3), click(230, 36), test::leave()});
     target.settings = {{"seed", "7"}};
     play("reluva-numbers", std::move(steps));
+    steps = begun;
+    steps.insert(steps.end(), {tap(key::kReturn), pause(5), click(4, 28), click(160, 3), test::leave()});
+    target.settings["graphics"] = "cga";
+    play("cga", std::move(steps));
+    target.settings.erase("graphics");
 
     // One saved, gone on with from the launcher, and one that isn't there.
     steps = begun;

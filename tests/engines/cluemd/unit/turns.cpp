@@ -43,8 +43,9 @@ Players three(PlayerKind others = PlayerKind::kHuman) {
 // cards are 21 26 6 25 9 13 10 17 14, 1 5 2 3 15 19 29 8 18 and 20 7 27 12
 // 30 24 22 4 28.
 struct Table : test::Rig {
-    explicit Table(const std::filesystem::path &tmp, PlayerKind others = PlayerKind::kHuman)
-        : Rig(tmp), desk(stage, data, tmp / "saves"), match(data.program.board, three(others), chance) {}
+    explicit Table(const std::filesystem::path &tmp, PlayerKind others = PlayerKind::kHuman,
+                   Display display = Display::kEga)
+        : Rig(tmp, {}, display), desk(stage, data, tmp / "saves"), match(data.program.board, three(others), chance) {}
 
     Outcome play(const std::vector<test::Step> &steps) {
         system.steps.insert(system.steps.end(), steps.begin(), steps.end());
@@ -120,6 +121,19 @@ void testMoving(const std::filesystem::path &tmp) {
                     shows("goes on."), tap(key::kReturn), pause(5), test::leave()});
     CHECK(outcome == Outcome::kLeave);
     CHECK(table.match.seats[0].place == 129 && table.match.current == 1 && table.match.history.empty());
+}
+
+// On CGA the numbers are elsewhere in the panel, and the dice narrower.
+void testCgaDice(const std::filesystem::path &tmp) {
+    Table table(tmp, PlayerKind::kHuman, Display::kCga);
+    const auto at = [](int x, int y, int number) {
+        return test::Step(
+            [=](const Surface &shown) { CHECK(shown.row(y)[x] == test::cluemdPieceColour(number, true)); });
+    };
+    table.play({tap(key::kReturn), pause(5), at(275, 30, kRollingDice + 4), at(276, 30, kDiceNumber + 5),
+                at(291, 39, kDiceNumber + 5), at(276, 40, kRollingDice + 4), at(292, 40, kDiceNumber + 3),
+                at(271, 40, kDicePanel), at(272, 40, kRollingDice + 4), at(311, 54, kRollingDice + 4),
+                at(312, 54, kDicePanel), test::leave()});
 }
 
 // The bell, for what can't be chosen, while Sounds is ticked.
@@ -379,6 +393,7 @@ static const test::Suite kSuite("cluemd.unit.turns", {
                                                          {"nobody answers", testNobodyAnswers},
                                                          {"snooping", testSnooping},
                                                          {"accusing", testAccusing},
+                                                         {"dice on CGA", testCgaDice},
                                                          {"bell", testBell},
                                                          {"notes and cards", testNotesAndCards},
                                                          {"stopping behind", testStoppingBehind},

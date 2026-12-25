@@ -44,12 +44,13 @@ Chance startChance(const std::map<std::string, std::string> &settings) {
 } // namespace
 
 Error play(System &system, const GameTarget &target) {
+    const Display display = setting(target.settings, kGraphics) == kCgaGraphics ? Display::kCga : Display::kEga;
     GameData data;
-    if (Error err = loadGame(target.path, Display::kEga, data))
+    if (Error err = loadGame(target.path, display, data))
         return err;
     if (Error err = system.initGraphics(kScreenW, kScreenH, PixelFormat::kCLUT8))
         return err;
-    const std::span<const Color> colours = palette(Display::kEga);
+    const std::span<const Color> colours = palette(display);
     system.setPalette(colours.data(), 0, int(colours.size()));
     system.setWindowTitle(kTitle);
     system.setMouseCursorVisible(false);

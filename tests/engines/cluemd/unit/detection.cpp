@@ -68,6 +68,9 @@ void testVerify(const std::filesystem::path &tmp) {
     test::makeCluemd(tmp / "other");
     test::checkVerifyGameFiles("cluemd", "cluemd", tmp / "other", "TITLE.EGA", "EGACLUE.EXE", "BOARD.EGA");
 
+    test::makeCluemd(tmp / "cga");
+    test::checkVerifyGameFiles("cluemd", "cluemd", tmp / "cga", "TITLE.CGA", "CGACLUE.EXE", "CARDS.CGA");
+
     // The screens and the text are read to their end, whatever the release.
     test::makeCluemd(tmp / "damaged");
     std::filesystem::resize_file(tmp / "damaged" / "DEAD.EGA", 500);

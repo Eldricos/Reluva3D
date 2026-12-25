@@ -49,16 +49,6 @@ void addPlane(const uint8_t *bytes, int plane, int width, uint8_t *pixels) {
         pixels[x] |= uint8_t((bytes[x / 8] >> (7 - x % 8) & 1) << plane);
 }
 
-// A CGA picture: two bits a pixel, its lines in order.
-Surface cgaPicture(const uint8_t *bytes, int w, int h) {
-    Surface s;
-    s.create(w, h, PixelFormat::kCLUT8);
-    for (int y = 0; y < h; ++y, bytes += w / 4)
-        for (int x = 0; x < w; ++x)
-            s.row(y)[x] = bytes[x / 4] >> (6 - x % 4 * 2) & 3;
-    return s;
-}
-
 // An EGA screen: each line's bytes run-length coded, and the change from the
 // line before (0bf8:0a36).
 Error readEgaScreen(const std::vector<uint8_t> &file, Surface &out) {
@@ -93,6 +83,15 @@ Surface planarPicture(const uint8_t *bytes, int planes, int w, int h) {
     for (int plane = 0; plane < planes; ++plane)
         for (int y = 0; y < h; ++y, bytes += w / 8)
             addPlane(bytes, plane, w, s.row(y));
+    return s;
+}
+
+Surface cgaPicture(const uint8_t *bytes, int w, int h) {
+    Surface s;
+    s.create(w, h, PixelFormat::kCLUT8);
+    for (int y = 0; y < h; ++y, bytes += w / 4)
+        for (int x = 0; x < w; ++x)
+            s.row(y)[x] = bytes[x / 4] >> (6 - x % 4 * 2) & 3;
     return s;
 }
 
