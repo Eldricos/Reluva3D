@@ -71,7 +71,8 @@ save folder help.
 5. Saving from the in-game menu, and loading:
    - the save's picture and description appear in the Load menu;
    - loading returns to the same place, with the same health, ammo and
-     weapons.
+     weapons;
+   - F9 saves without the menu, and F10 loads that save.
 6. Autosaves when a level starts. Dying then reloads the autosave
    (`load *respawn`), even with a later save of that level.
 7. Changing level keeps health, ammo, weapons, Borg adaptation and the

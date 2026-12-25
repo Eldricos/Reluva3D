@@ -32,6 +32,11 @@ constexpr float kServerBudgetMs = 40; // of the game's frames, each page frame
 bool badSaveName(const std::string &name); // both below
 bool badSavePath(const std::string &path);
 
+// The name the quick save command gives, for quickSaveName()'s.
+constexpr const char *kQuickSave = "quik*";
+constexpr int32_t kF9 = q3key::kF1 + 8;
+constexpr int32_t kF10 = q3key::kF1 + 9;
+
 // The save the player leaves the tour's decks in as they move between them.
 std::string hubSave(const std::string &map) {
     return "hub/" + map;
@@ -459,18 +464,16 @@ void SpPlayPage::runCommand(const std::string &line, bool fromGame) {
         if (w.size() != 2) {
             _lastCommand = "USAGE: save <filename>";
         } else {
-            // F9's "quik*" is saved as "quik", but in the tour as "virtual"
-            // (0x426ad0).
-            const bool quick = fs::toLower(w[1]) == "quik*";
-            const std::string name = !quick ? w[1] : _cvars.integer("cg_virtualvoyager") ? "virtual" : "quik";
-            if (badSaveName(name))
+            if (fs::toLower(w[1]) == kQuickSave)
+                _pendingQuickSave = true; // once there's a picture for it (see update())
+            else if (badSaveName(w[1]))
                 _lastCommand = "Bad savegame name.";
             else
-                saveGame(name, false);
+                saveGame(w[1], false);
         }
     } else if (cmd == "load") {
         if (w.size() == 2)
-            loadGame(w[1]);
+            loadGame(fs::toLower(w[1]) == kQuickSave ? quickSaveName() : w[1]);
         else
             _lastCommand = "USAGE: load <filename>";
     } else if (cmd == "wipe") {
@@ -589,6 +592,7 @@ void SpPlayPage::start(int index, int32_t loadMode, raven::SaveReader *save) {
     _map = map;
     _gameCommandsRun = 0;
     _pendingMenu.clear();
+    _pendingQuickSave = false;
     _capturing = false;
     setTitle(map);
 
@@ -936,6 +940,20 @@ void SpPlayPage::runPendingTransition() {
     _runningTransition = false;
 }
 
+std::string SpPlayPage::quickSaveName() const {
+    return _cvars.integer("cg_virtualvoyager") ? "virtual" : "quik";
+}
+
+void SpPlayPage::runPendingQuickSave() {
+    if (!std::exchange(_pendingQuickSave, false))
+        return;
+    const std::string name = quickSaveName();
+    // Not under the last description typed (0x426c13).
+    if (_ui && name == "quik")
+        _ui->saveComment.clear();
+    saveGame(name, false);
+}
+
 void SpPlayPage::runGameCommands() {
     // What the game sent to the console (a level change, a load after
     // dying...), run as the original's console would.
@@ -954,7 +972,18 @@ void SpPlayPage::runGameCommands() {
 }
 
 void SpPlayPage::runBinding(const std::string &line, int32_t key, bool down) {
+    // The game leaves F9 and F10 without a use (default.cfg).
+    if (line.empty() && down && (key == kF9 || key == kF10))
+        return runCommand(std::string(key == kF9 ? "save " : "load ") + kQuickSave);
     _input.runBinding(line, key, down, [this](const std::string &text) {
+        // Of the engine's commands only these: a key that changed the level
+        // would earn achievements.
+        const std::vector<std::string> w = splitCommand(text);
+        const std::string cmd = w.empty() ? std::string() : fs::toLower(w[0]);
+        if (cmd == "save" || cmd == "load")
+            return runCommand(text);
+        if (cmd == "echo" || cmd == "wait")
+            return; // beside those, in the game's own examples (oz.cfg)
         if (_game)
             if (Error err = _game->clientConsoleCommand(text))
                 stop("The game stopped: " + err.message);
@@ -1266,7 +1295,7 @@ void SpPlayPage::update(uint64_t nowMs) {
     if (_capturing) {
         // The last frame was kept: the save menu's picture, at 256 x 256,
         // then the menu the player asked for; or the next level's loading
-        // screen's, then the level change.
+        // screen's, then the level change; or a quick save's.
         _capturing = false;
         std::vector<uint8_t> rgba;
         std::vector<uint8_t> shot;
@@ -1279,6 +1308,9 @@ void SpPlayPage::update(uint64_t nowMs) {
                     std::memcpy(&shot[size_t((255 - y) * 256 + x) * 4],
                                 &rgba[(size_t(y * h / 256) * size_t(w) + size_t(x * w / 256)) * 4], 4);
         }
+        if (_ui && _pendingQuickSave)
+            _ui->setCapture(shot);
+        runPendingQuickSave();
         if (!_pendingTransition.empty()) {
             _nextScreenShot = shot;
             runPendingTransition();
@@ -1368,7 +1400,7 @@ void SpPlayPage::update(uint64_t nowMs) {
         drawMenus(float(nowMs - _startMs) / 1000.0f);
     _timing.draw = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - drawStart).count();
     drawOverlay();
-    if ((!_pendingMenu.empty() || !_pendingTransition.empty()) && !_capturing) {
+    if ((!_pendingMenu.empty() || !_pendingTransition.empty() || _pendingQuickSave) && !_capturing) {
         _renderer->captureNextFrame();
         _capturing = true;
     }

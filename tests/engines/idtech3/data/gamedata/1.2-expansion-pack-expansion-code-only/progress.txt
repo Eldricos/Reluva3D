@@ -47,6 +47,22 @@ story: > load *respawn
 story: level: borg2, last: Loaded here
 story: > wait 0.5
 story: level: borg2, last: Loaded here
+story: > key f9
+story: level: borg2, last: Saved quik
+story: > map borg1
+story: [progress] level: 1
+story: [progress] foster: 0
+story: [progress] odell: 0
+story: level: borg1, last: map borg1
+story: > wait 0.5
+story: level: borg1, last: map borg1
+story: > key f10
+story: [progress] level: 2
+story: [progress] foster: 1
+story: [progress] odell: 2
+story: level: borg2, last: Loaded quik
+story: > wait 0.5
+story: level: borg2, last: Loaded quik
 story: > maptransition scavboss
 story: [progress] level: 21
 story: [progress] earned: That Wasn't In The Manual
@@ -114,6 +130,12 @@ tour: level: tour/deck15, last: Loaded auto
 tour: > wait 0.5
 tour: level: tour/deck15, last: Loaded auto
 tour: > load virtual
+tour: level: tour/deck15, last: Loaded virtual
+tour: > wait 0.5
+tour: level: tour/deck15, last: Loaded virtual
+tour: > key f9
+tour: level: tour/deck15, last: Saved virtual
+tour: > key f10
 tour: level: tour/deck15, last: Loaded virtual
 tour: > wait 0.5
 tour: level: tour/deck15, last: Loaded virtual

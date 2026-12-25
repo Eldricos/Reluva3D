@@ -197,15 +197,16 @@ elseif(STEP STREQUAL "play-files" OR STEP STREQUAL "progress" OR STEP STREQUAL "
                     "maptransition borg2" "wait 0.5")
     else()
         # Foster saved and Odell lost, which the levels after still know; a
-        # saved game loaded over a new game; a death; the brig.
+        # saved game loaded over a new game; a death; F9 and F10; the brig.
         record_play(story ${without} "map borg1" "wait 1" "setobjective 1 0 1" "setobjective 2 0 2" "wait 0.2"
                     "maptransition borg2" "wait 0.5" "save here" "map holodeck" "wait 0.5" "load here" "wait 0.5"
-                    "load *respawn" "wait 0.5" "maptransition scavboss" "wait 0.5" "maptransition voy9" "wait 0.5"
+                    "load *respawn" "wait 0.5" "key f9" "map borg1" "wait 0.5" "key f10" "wait 0.5"
+                    "maptransition scavboss" "wait 0.5" "maptransition voy9" "wait 0.5"
                     "maptransition _brig" "wait 0.5" "load *respawn" "wait 0.5")
         if(NOT xp_dll STREQUAL "")
             record_play(tour "set cg_virtualvoyager 1" "map tour/deck01" "wait 1" "loadtransition tour/deck15" "wait 1"
                         "loadtransition tour/deck04" "wait 1" "loadtransition tour/deck15" "wait 1" "load *respawn"
-                        "wait 0.5" "load virtual" "wait 0.5")
+                        "wait 0.5" "load virtual" "wait 0.5" "key f9" "key f10" "wait 0.5")
         endif()
     endif()
 else()

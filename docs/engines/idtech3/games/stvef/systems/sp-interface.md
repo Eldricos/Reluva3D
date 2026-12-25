@@ -683,8 +683,11 @@ optional read (slot 19). Reluva's host serves both as described above.
 0x429bc6): `auto` if it is of the same map, or if the player is in the
 brig; else the save last loaded.
 
-`save quik*`, the quick save key's, writes `quik`, or `virtual` in Virtual
-Voyager (0x426ad0). `wipe` removes a save but `auto` and `exitholodeck`
+`save quik*`, the quick save's in the menus' Controls, writes `quik`, or
+`virtual` in Virtual Voyager (0x426ad0); for `quik`, the engine first
+captures the screen and empties the description. `load quik*` loads
+`virtual` there too (0x426a03). The game gives neither a key: only an
+example in its paks does, `oz.cfg`, F9 and F10. `wipe` removes a save but `auto` and `exitholodeck`
 (0x426870).
 
 #### Autosaves and level changes

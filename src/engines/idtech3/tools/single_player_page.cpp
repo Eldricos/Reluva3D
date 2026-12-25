@@ -71,7 +71,7 @@ int cmdSpPlay(int argc, char **argv) {
     }
     if (argc < 5 || steps.empty()) {
         std::fprintf(stderr, "usage: reluva-tool idtech3 sp-play <install> <save folder> [-noexpansion] [-fair] "
-                             "\"<console command>\" | \"wait <seconds>\"...\n");
+                             "\"<console command>\" | \"wait <seconds>\" | \"key f<number>\"...\n");
         return 2;
     }
     const GameInfo &game = *findGame("stvef");
@@ -150,6 +150,15 @@ int cmdSpPlay(int argc, char **argv) {
         if (step.rfind("wait ", 0) == 0) {
             for (int ms = int(std::atof(step.c_str() + 5) * 1000); ms > 0; ms -= int(kFrameMs))
                 frame();
+        } else if (step.rfind("key f", 0) == 0) {
+            Event key;
+            key.type = EventType::kKeyDown;
+            key.key = key::kF1 + uint32_t(std::atoi(step.c_str() + 5)) - 1;
+            page.handleEvent(key);
+            frame();
+            key.type = EventType::kKeyUp;
+            page.handleEvent(key);
+            frame();
         } else {
             page.console(step);
             // A level change waits one, for the picture of the last.
@@ -167,7 +176,8 @@ const Commands kCommands(
     {
         {"play-files", "<install> [-noexpansion]",
          "the files fair play checks in Elite Force's single player, and the release they are", cmdPlayFiles},
-        {"sp-play", "<install> <save folder> [-noexpansion] [-fair] \"<console command>\" | \"wait <seconds>\"...",
+        {"sp-play",
+         "<install> <save folder> [-noexpansion] [-fair] \"<console command>\" | \"wait <seconds>\" | \"key f<number>\"...",
          "play Elite Force's single player without a window, by console commands, as its page does: what achievements "
          "are judged by, as it changes, and those earned",
          cmdSpPlay},

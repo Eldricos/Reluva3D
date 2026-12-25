@@ -79,6 +79,9 @@ private:
     void saveGame(const std::string &name, bool autosave);
     void loadGame(std::string name, bool localOnly = false);
     void startSaved(const std::string &name, std::vector<uint8_t> file);
+    // The quick save's: the tour has its own (0x426ad0, and 0x426960 to load it).
+    std::string quickSaveName() const;
+    void runPendingQuickSave();
     bool readSave(const std::string &name, std::vector<uint8_t> &file) const;
     // Whether the game code running can read a saved game: 1.x's and the
     // Expansion Pack's can't read each other's (eliteforce::saveKind);
@@ -191,6 +194,7 @@ private:
     bool _carried = false; // the next level is reached by either, in play
     bool _credits = false; // the closing credits were asked for
     std::string _pendingTransition;
+    bool _pendingQuickSave = false; // waits for a frame too, for its picture
     bool _runningTransition = false;
     float _menuMouseX = 0;
     float _menuMouseY = 0;

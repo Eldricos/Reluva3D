@@ -200,6 +200,12 @@ confirmed are in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## Not yet as the original
 
+### Single player
+
+- **Keys bound to the engine's commands** run only `save` and `load`, not
+  `map`, `exec`, `vstr` and the rest. In a fair session a key that changed
+  the level would earn achievements.
+
 ### Rendering
 
 - **Not drawn yet:**
@@ -230,6 +236,9 @@ Ctrl+Esc.
 
 ### Single player
 
+- **F9 saves quickly and F10 loads it,** in every build, where they
+  aren't bound to something else; the original has no keys for them until
+  the player binds some. In Virtual Voyager they use the tour's own save.
 - **The Single Player page's own keys:**
   - Ctrl+R restarts the level;
   - Ctrl+PgUp and Ctrl+PgDn change map;
