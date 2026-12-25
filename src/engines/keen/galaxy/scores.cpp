@@ -100,6 +100,7 @@ void enterScore(Game &game) {
     World(game, game.map(places.level)).showStill();
     Canvas canvas(game.console, game.data.graphics, game.page);
     game.console.fadeIn();
+    canvas.setColor(places.color);
     const Canvas::Limits limits = {.characters = kLongestName, .width = kNameWidth};
     if (const auto name = canvas.type(places.left, lineOf(places, place), "", limits))
         game.scores.entries[place].name = *name;

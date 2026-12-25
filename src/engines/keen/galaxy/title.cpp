@@ -254,10 +254,12 @@ void showOpening(Game &game) {
     if (!game.console.key()) {
         dissolveTitle(game);
     } else if (game.console.key() != scan::kF1) {
-        // Skipped, the title is there at once, until another key.
+        // Skipped, the title is there at once, until another key: whatever it is, it brings the menus.
         showTitle(game);
         game.console.forgetKeys();
         game.console.untilKey();
+        game.panel->open();
+        return;
     }
     answerKey(game);
 }
