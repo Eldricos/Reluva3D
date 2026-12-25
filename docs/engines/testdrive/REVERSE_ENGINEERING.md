@@ -23,7 +23,9 @@ extended. The facts themselves are on their pages, each with its source.
 - **The original's driving running alone** in an emulator (see Methods).
 - **Published:** [DOS Days' page on the game](https://dosdays.co.uk/topics/Games/game_td.php),
   for the disks' files, their sizes and dates, the keys, and how the disk
-  check works.
+  check works. What was read on the packing is on
+  [arc.md](../../common/arc.md#sources-and-checks) and
+  [dos-exe.md](../../common/dos-exe.md#sources-and-checks).
 - **Not found:** any published description of this game's files. The
   [Stunts Wiki](https://wiki.stunts.hu/wiki/Resource_file_format)
   describes those of a later game from Distinctive, whose shapes look
@@ -37,6 +39,10 @@ extended. The facts themselves are on their pages, each with its source.
   its whole relocation table read.
 - **Pictures** were drawn and compared, pixel by pixel, with the original's
   screen in DOSBox ([pes.md](formats/pes.md#sources-and-checks)).
+- **Reluva's readers** were checked against the scripts these pages were
+  first worked out with: the program unpacks to the same bytes, and the
+  shapes, the roads' lengths and the tunes' notes are as many. Every
+  exported picture was looked at.
 - **The driving** was run from the unpacked program, without the rest of
   the game: a stage set up by the program's own code (`0x1f4e`, `0x1f93`),
   then its tick (`0x3b1f`) called over and over, with a script of keys
@@ -52,6 +58,21 @@ extended. The facts themselves are on their pages, each with its source.
 | Command | What it does |
 |---|---|
 | `files` | Lists a game folder's files, with their sizes |
+| `check` | Reads every file, and says how much is in each, with a checksum of what was read |
+| `export` | Writes every picture as a PNG, and the cars, the roads, the tunes and the scores as text |
+| `viewer-run` | Runs the data viewer without a window, over every page, and gives a checksum of its screens; `-shots` writes them as PNGs |
+
+`reluva-viewer` on the game's folder shows its data
+([DEVELOPMENT.md](../../DEVELOPMENT.md#the-data-viewer)). Tab goes on to the next page,
+and each has its keys on its bottom line:
+
+| Page | What it shows |
+|---|---|
+| Pictures | Every shape in every picture file, at its place on the screen |
+| Cars | A car from inside, with its figures, its needles and its gear lever; or the page it's chosen on, its window and wheels moving |
+| Roads | A stage from above and from the side, and its curves, slopes and what stands there, stretch by stretch. How far a curve turns the road isn't known, so the shape from above is only roughly the road's |
+| Tunes | The notes of each, by length and height, with its repeats |
+| Tables | The letters and the 16 colours, then the scores |
 
 ## Working files not included
 

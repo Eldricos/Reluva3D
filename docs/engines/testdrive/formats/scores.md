@@ -1,6 +1,6 @@
 # Test Drive: the score table (`SCORES`)
 
-> **Status:** partial · **Code:** none yet · **Checked on:** 1.1's EGA disk, a played copy · **Confidence:** confirmed unless marked
+> **Status:** decoded · **Code:** `src/engines/testdrive/formats/scores.cpp` · **Checked on:** 1.1's EGA disk, a played copy · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -17,14 +17,16 @@ Two lines to a score, ended by CR LF:
 | 2 | A checksum of the first line, in hexadecimal |
 
 The checksum (`0x8d8c`) is 8 bits, starting from the score's place in the
-table, 0 to 7. For each byte of the line, a line feed at its end included,
+table, 0 to 7, counting only the good ones before it (`0x1425`). For each byte of the line, a line feed at its end included,
 it's XORed with the byte, then shifted right 8 times, XORed with `0xb8`
 each time a 1 comes off. A score whose checksum is wrong is passed over
 *(from the code)*.
 
 ## In Reluva
 
-Nothing reads it yet.
+`readScores` reads them, passing over those whose checksum is wrong, as the
+original does. The data viewer's last page shows them, and
+`reluva-tool testdrive export` writes them as text. Nothing writes the file.
 
 ## Sources and checks
 

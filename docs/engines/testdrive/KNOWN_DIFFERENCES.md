@@ -15,8 +15,10 @@ None yet.
 
 ## Not yet as the original
 
-- The game can't be played: Reluva recognises it and checks its files.
+- The game can't be played: Reluva recognises it, and reads and checks its
+  files.
 
 ## Additions outside the game
 
-- Verify Game Files, which names each file that's missing or cut short.
+- Verify Game Files, which names each file that's missing or damaged. The
+  original checks only the scores.

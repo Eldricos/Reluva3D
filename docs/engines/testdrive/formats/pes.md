@@ -1,6 +1,6 @@
 # Test Drive: pictures (`*.PES`)
 
-> **Status:** partial · **Code:** `src/engines/testdrive/game_files.cpp` (the header only) · **Checked on:** 1.1's EGA disk, all 18 files · **Confidence:** confirmed unless marked
+> **Status:** decoded · **Code:** `src/engines/testdrive/formats/pictures.cpp` · **Checked on:** 1.1's EGA disk, all 18 files · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -26,21 +26,12 @@ Every picture in the game: 18 files, each a packed set of named shapes.
 | 4 | 4 | Size packed: the file's, less this header's 16 |
 | 8 | 4 | Size unpacked |
 | 12 | 2 | Method: 4 or 8, below |
-| 14 | 2 | CRC-16 of the unpacked bytes: polynomial `0xa001`, starting from 0 |
+| 14 | 2 | The unpacked bytes' [checksum](../../../common/arc.md#the-checksum) |
 | 16 | | The packed bytes |
 
-The methods are the ARC archiver's, by its numbers:
-
-- **4, squeezed** (`TESTDRV.PES` alone): Huffman codes, their tree first: a
-  16-bit count of nodes, then two 16-bit children each. A child below 0
-  stands for the byte -(child + 1), 256 being the end. Codes are read from
-  each byte's lowest bit up.
-- **8, crunched** (the rest): LZW. The first byte is the longest code, 12
-  bits; codes start at 9, 256 clears the table, and at each clear or
-  lengthening the rest of the group of 8 codes is skipped.
-
-What comes out of either is run-length coded: `0x90` and a count repeat the
-byte before to that many in all, and `0x90` 0 is a `0x90` itself.
+The methods are the ARC archiver's, by its numbers
+([arc.md](../../../common/arc.md#the-format)): 4 for `TESTDRV.PES`, 8 for
+the rest.
 
 ### Unpacked
 
@@ -48,7 +39,7 @@ byte before to that many in all, and `0x90` 0 is a `0x90` itself.
 |---|---|---|
 | 0 | 4 | Size, all of it |
 | 4 | 2 | How many shapes, *n* |
-| 6 | 4*n* | Their names, four letters each |
+| 6 | 4*n* | Their names, four letters each; shorter ones end in spaces or a 0 |
 | 6 + 4*n* | 4*n* | Where each starts, from the end of this table |
 
 ### A shape
@@ -62,29 +53,56 @@ byte before to that many in all, and `0x90` 0 is a `0x90` itself.
 | 12 | 4 | What the screen's four colour planes get, below |
 | 16 | | The stored planes, one after another: width × height bytes each, the leftmost pixel in the top bit |
 
-Each of the four bytes at 12 is for one stored plane, and 0 ends them.
-The low half's bits are the screen's planes that the stored plane is drawn
-to; the high half's are planes cleared, with nothing stored for them. A
-byte with an empty low half stores no plane. Across a shape's bytes, each
-of the screen's planes is named exactly once, in every shape there is.
-`01 02 04 08` is a full picture; `2d` is one stored plane drawn to three,
-with the other cleared.
+The four bytes at 12 say two things, in their halves:
 
-Many shapes for the road come with an outline, its name ending in `m`
-(`tk0m` for `trk0`), to cut the shape out of what's behind it
-*(inferred)*.
+- **The low halves,** one byte after another: the bits are the screen's
+  planes that a stored plane is drawn to. The first that's 0 ends the
+  stored planes (`0x6ed3`).
+- **The high half of the first byte** is planes that are 0 throughout, with
+  nothing stored for them (`0x6f16`), **and of the second byte,** planes
+  that are 1 throughout (`0x6f6a`), even if that byte's low half is 0. The
+  other two bytes' are 0 in every file.
+
+Between them, each of the screen's planes is named exactly once, in all 541
+shapes *(confirmed)*. There are 23 ways in use, these among them:
+
+| Bytes | Shapes | What |
+|---|---|---|
+| `01 02 04 08` | 117 | A full picture |
+| `07 80 00 00` | 97 | One stored plane drawn to three, and the fourth 1: an outline |
+| `2d 00 00 00` | 9 | One drawn to three, and the fourth 0 |
+| `f0 00 00 00` | 11 | All 0: black, and nothing stored |
+
+### Ways of drawing
+
+| Way | From | What it does |
+|---|---|---|
+| Copy | `0x6d1c`, `0x6cbe` | What was there is gone |
+| AND | `0x7c3b`, `0x8308` | Keeps what was there where the shape is 1 in every plane, colour 15 |
+| OR | `0x7a37`, `0x4df1` | Adds the shape's bits to what was there |
+
+A shape that moves over a picture comes with an outline: 15 all round, and
+black where the shape goes. The outline is drawn by AND, then the shape
+into it by OR, as the gear lever's knob is (`gnab`, then `gnob`: `0x3563`).
+The road's outlines have names ending in `m` (`tk0m` for `trk0`). The
+mirror (`mirr`) is one alone: its frame is colour 8, which the palette has
+as black, and inside it is 15, through which its view shows *(confirmed)*.
 
 ### The palette
 
 The screen is EGA's mode 0Dh, 320×200 in 16 colours (set at `0x4d96`). The
 program gives it a palette of its own, 16 bytes at `DS:0xcc`: bits 0 to 2
 are blue, green and red, and bit 4 makes them bright. 6 is brown, as on the
-screens of the time.
+screens of the time. Colours 0 and 8 are both black.
 
 ## In Reluva
 
-Nothing draws them yet. Verify Game Files checks each file's name and
-size against its header.
+`readPictures` reads a file into shapes of colours 0 to 15, and refuses one
+that doesn't match its checksum, or holds a shape larger than the screen.
+Verify Game Files reads every one. The data viewer's first page shows each
+shape at its place; `reluva-tool testdrive check` counts them, and
+`reluva-tool testdrive export` writes them as PNGs. The game itself doesn't
+draw them yet.
 
 ## Sources and checks
 
@@ -94,9 +112,5 @@ size against its header.
   state. Drawn and compared with the original's screen in DOSBox: the
   Countach's roof, all 6,080 pixels the same; its dashboard, 28,429 of
   28,480, the rest being the needles and the shift light drawn over it;
-  its page's `name`, with a cleared plane, all 1,672.
-
-## Open questions
-
-- The mirror (`mirr`) isn't on the original's screen as it's stored: what
-  is drawn over it, or how, isn't known.
+  its page's `name`, with a plane that's 0, all 1,672; and its mirror's
+  frame, all 447.

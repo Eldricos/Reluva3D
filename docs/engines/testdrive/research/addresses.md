@@ -27,13 +27,19 @@ Entry at `0xa50c`, stack `14a5:0800`, 47 relocations.
 | `0x1f4e`, `0x1f93` | Set up a stage |
 | `0x2013` | Copies the driving's state for drawing |
 | `0x351a` | Draws or clears the gear lever |
+| `0x3653` | The mark on the steering wheel; from `0x36e0` the needles, from `0x37dd` the Corvette's digits |
 | `0x3b1f` | The driving's tick; its simulation from `0x3bea` |
 | `0x3bb4` | D and O while driving |
 | `0x4200` | The next stretch of road; `0x4241` looks 40 further on |
+| `0x4b98` | Clears the screen |
+| `0x4bd0` | Draws text; `0x9507` in the middle, `0x6c85` sets its colours |
+| `0x4d84` | Sets a palette |
 | `0x4d96` | Sets the screen's mode |
 | `0x5c24` | A key or the joystick, as a direction |
 | `0x5d47` | Pause |
 | `0x6a1f` | The timer's interrupt: tunes; its commands' table at `0x6b42` |
+| `0x6d1c`, `0x6cbe` | Copy a shape to the screen; `0x7a37` and `0x4df1` OR it, `0x7c3b` and `0x8308` AND it |
+| `0x6eab` | Which planes a shape's are; `0x6f16` those of 0, `0x6f6a` those of 1 |
 | `0x8baf` | The driving's random numbers |
 | `0x8d8c` | The score lines' checksum |
 | `0x8dc7` | The disk check |
@@ -57,7 +63,7 @@ Entry at `0xa50c`, stack `14a5:0800`, 47 relocations.
 | `DS:0x919` | The road's curve here, times 64 |
 | `DS:0x91b` | Revs; `DS:0x91d` the revs the engine's note is at |
 | `DS:0x921` | The joystick moves the gear lever itself (O) |
-| `DS:0x927` | Speed; its high byte in miles an hour? |
+| `DS:0x927` | Speed; its high byte in miles an hour |
 | `DS:0x929` | Driving 0, left 1, stage ended 2, crashed or blown up 3 |
 | `DS:0x93a` | Ticks |
 | `DS:0x945`, `DS:0x96d` | Oncoming cars, and cars going our way: 8 bytes each |
@@ -66,9 +72,12 @@ Entry at `0xa50c`, stack `14a5:0800`, 47 relocations.
 | `DS:0x2077` | The engine's note, by its revs |
 | `DS:0x2b71` | The kinds of road |
 | `DS:0x6361` | Where each stage's road starts |
+| `DS:0x637c` | The EGA's usual palette |
 | `DS:0x6424` | Paused |
 | `DS:0x6452` | The notes, as the timer chip's divisors |
 | `DS:0x6520` | Place in the 256 random numbers at `DS:0x6522` |
+| `DS:0x690e`, `DS:0x6910` | The text's colours |
+| `DS:0x6b44` | The letters; `DS:0x6e2c` where each is |
 | `DS:0x66e8` | The joystick is on; `DS:0x66e9` it has been calibrated? |
 | `DS:0x78e6` | Cars left, 5 at first |
 | `DS:0x7b16` | Stage, 0 to 4 |

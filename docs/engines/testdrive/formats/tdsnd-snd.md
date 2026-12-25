@@ -1,6 +1,6 @@
 # Test Drive: tunes (`TDSND.SND`)
 
-> **Status:** partial · **Code:** `src/engines/testdrive/game_files.cpp` (its names only) · **Checked on:** 1.1's EGA disk · **Confidence:** from the code unless marked
+> **Status:** decoded · **Code:** `src/engines/testdrive/formats/tunes.cpp` · **Checked on:** 1.1's EGA disk · **Confidence:** from the code unless marked
 
 ## Overview
 
@@ -10,7 +10,7 @@ Four tunes for the PC speaker, one note at a time.
 
 | Offset | Size | Field |
 |---|---|---|
-| 0 | 4 | 1,265: not worked out; the file is 2,679 bytes |
+| 0 | 4 | The size of what's used, 1,265: the last tune ends there. The other 1,414 bytes aren't part of any *(confirmed)* |
 | 4 | 2 | How many tunes: 4 |
 | 6 | 4 each | Their names: `sng1`, `sng2`, `sng4`, `sng3` |
 | 22 | 4 each | Where each starts, from the end of this table |
@@ -29,9 +29,15 @@ Below 0 it's a command (the table at `0x6b42`):
 | -6, -7, -8 | | That repeat's end: back to its start while there are times left |
 | -9, -10, -11 | | If this is the repeat's last time, on to its end |
 
+Each of the four is one repeat, played 400 times more: 36, 113, 147 and 87
+notes, in the order they're in.
+
 ## In Reluva
 
-Verify Game Files checks that the names are there. Nothing plays them yet.
+`readTunes` reads them all, and refuses a file with a tune that doesn't
+come to its end or has a byte that isn't a step. The data viewer's page for
+tunes draws them, and `reluva-tool testdrive export` writes them as text.
+Nothing plays them yet.
 
 ## Sources and checks
 
@@ -41,5 +47,4 @@ Verify Game Files checks that the names are there. Nothing plays them yet.
 
 ## Open questions
 
-- The number at 0.
 - Which tune is played where.

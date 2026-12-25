@@ -1,12 +1,12 @@
 # Test Drive: the program (`TDEGA.EXE`)
 
-> **Status:** partial · **Code:** none yet · **Checked on:** 1.1's EGA disk · **Confidence:** from the code unless marked
+> **Status:** partial · **Code:** `src/engines/testdrive/formats/program.cpp` · **Checked on:** 1.1's EGA disk · **Confidence:** from the code unless marked
 
 ## Overview
 
 The EGA game's program, 66,517 bytes, written in Microsoft C and
-assembler. The five stages' roads are in it, not in files of their own, so
-Reluva will read them from the player's copy.
+assembler. The five stages' roads are in it, not in files of their own, and
+so are the letters, the colours and the notes.
 
 `TD.EXE` asks which screen the computer has, and starts it with an
 argument it looks for (`DS:0xde`): started alone, it leaves at once.
@@ -15,11 +15,8 @@ argument it looks for (`DS:0xde`): started alone, it leaves at once.
 
 ### Packed
 
-An MZ executable packed by Microsoft's EXEPACK, 81,424 bytes unpacked. The
-program's own start, stack and size are in EXEPACK's header, before its
-code; the bytes are unpacked from the end back, runs (`0xb0`) and copies
-(`0xb2`), the lowest bit marking the last; the relocations follow the words
-`Packed file is corrupt`, in 16 lists by segment.
+A DOS program packed by Microsoft's EXEPACK
+([dos-exe.md](../../../common/dos-exe.md#exepack)), 81,424 bytes unpacked.
 
 Addresses in these pages are in the program unpacked: code from 0, data as
 its place in the data segment, which starts at `0xc9a0`.
@@ -27,7 +24,9 @@ its place in the data segment, which starts at `0xc9a0`.
 ### The roads
 
 Each stage is a string of bytes, one for each stretch of road, ended by
-`0xff`. `DS:0x6361` has where the five start. A byte is a kind of road.
+`0xff`. They lie one after another, and straight after the last, at
+`DS:0x6361`, are five words with where each starts. A byte is a kind of
+road.
 
 | Stage | Starts at | Stretches |
 |---|---|---|
@@ -50,6 +49,26 @@ the first road starts (`0x20cc`, `0x420e`):
 The car starts 45 stretches in. A stretch is 90 units long. What's 40
 stretches ahead is brought into play as it comes into reach (`0x4241`).
 
+### The letters
+
+Letters of 8 by 8 pixels, a byte a row, the leftmost pixel in the top bit:
+93 of them from `DS:0x6b44`, from the space to `|` by ASCII. `DS:0x6e2c`
+has where each is, by ASCII from 0, the first 32 being none. The brackets,
+the backslash and `^` are symbols of the game's own instead. They're drawn
+at `0x4bd0`, in the colours set at `0x6c85`.
+
+### The colours
+
+16 bytes at `DS:0xcc`, one for each of the screen's colours, and a 17th for
+its border: [the palette](pes.md#the-palette). The EGA's usual ones, at
+`DS:0x637c`, are set with the screen's mode, and these after (`0x4d84`).
+
+### The notes
+
+At `DS:0x6452`, the timer chip's divisor for each note a
+[tune](tdsnd-snd.md) can have, 16 bits each: 0 for silence, then 92 up by
+semitones. The last few are all 568.
+
 ### The disk check
 
 At `0x8dc7`: it looks for a sector of the game's own disk that ordinary
@@ -60,15 +79,33 @@ known.
 
 ## In Reluva
 
-Its start and size tell the release. Nothing in it is read yet, and the
-disk check won't be there.
+Its start and size tell the release. `readProgram` finds the roads, their
+kinds, the letters, the colours and the notes by what they look like, not
+by these addresses, so that an unknown release reads too:
+
+- **the roads** are five strings of bytes under 110, one after another,
+  with a table after them of where each starts, which also tells where the
+  data segment is;
+- **the letters** are a table of 32 empty words, then of places 8 apart;
+- **the colours** are 16 bytes that could be colours, at least 14 of them
+  different, and a black border, that aren't the EGA's usual ones;
+- **the notes** are a 0, and at least 71 numbers that each fall by a
+  semitone.
+
+A folder whose program doesn't have all of them isn't taken for the game.
+None of it is in Reluva: it's read from the player's copy each time. The
+data viewer has pages for the roads and for the letters and colours, and
+`reluva-tool testdrive export` writes the roads as a table. The disk check
+isn't there.
 
 ## Sources and checks
 
 - **Where the facts come from:** the program, disassembled; for the disk
   check, also [DOS Days](https://dosdays.co.uk/topics/Games/game_td.php).
 - **How it was checked:** it unpacks to its end, with 47 relocations read.
-  Every road's bytes are under 110, the number of kinds.
+  Every road's bytes are under 110, the number of kinds. In the viewer
+  each stage's curves make a road that could be driven, and the letters
+  read as letters.
 
 ## Open questions
 

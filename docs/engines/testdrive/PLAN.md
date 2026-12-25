@@ -28,25 +28,17 @@ the files' headers, the game's details, and its entry in the launcher's
 tests. What was found out for the plan is on its own pages
 ([README.md](README.md#this-folder)).
 
-### 2. Reading every file (next)
+### 2. Reading every file (done)
 
-- In the shared code, as other DOS games will need them, each with its
-  page in `docs/common/`: a reader for DOS programs with EXEPACK
-  undone, and ARC's two methods.
-- In the engine: shapes, cars, animations, tunes, scores, and the tables
-  in the program (roads, road kinds, palette, letters), read from the
-  player's copy at run time and never put in Reluva.
-- An unknown release is taken as playable by its road tables being found
-  and whole, not by names alone; Verify Game Files checks each picture
-  file's CRC.
-- Commands to list, check and export the files, and data viewer pages for
-  pictures, cars, roads and tunes.
-- Unit tests on files made in the tests, damaged ones included.
+The shared readers for DOS programs
+([dos-exe.md](../../common/dos-exe.md)) and ARC's methods
+([arc.md](../../common/arc.md)); the engine's for its pictures, cars,
+animations, tunes, scores and the program's tables; Verify Game Files and
+unknown releases by them; the commands and the data viewer
+([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md#the-tools)); and their
+tests ([TESTING.md](TESTING.md#automated-checks)).
 
-Done when: every file reads, every picture shows in the viewer, and the
-game-files test records them.
-
-### 3. The driving, without a picture
+### 3. The driving, without a picture (next)
 
 - The step at `0x3b1f` written anew: throttle, gears, clutch, revs, grip,
   the road, traffic, police, potholes and crashes, with the original's

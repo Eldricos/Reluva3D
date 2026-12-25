@@ -8,9 +8,11 @@ game. Engine id `testdrive`, in `src/engines/testdrive/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| Test Drive | `testdrive` | Accolade, 1987 | DOS | 1.1, English, the EGA disk | Recognised, and its files checked; not playable yet |
+| Test Drive | `testdrive` | Accolade, 1987 | DOS | 1.1, English, the EGA disk | Recognised, and its files read and checked; not playable yet |
 
-Another release for EGA is taken as *unknown release*, by its files' names.
+Another release for EGA is taken as *unknown release*, if its files' names
+are there and its program has the game's roads, letters, colours and notes
+([tdega-exe.md](formats/tdega-exe.md#in-reluva)).
 CGA and Hercules have a program of their own, `TDCGA.EXE`, on the game's
 other disk; this doesn't run it, and a folder with only that isn't
 recognised.
@@ -36,6 +38,8 @@ are past those bytes)*.
 
 - The launcher finds the game, names it, shows its details and checks its
   files.
+- Every file the game has is read, and the data viewer shows what's in it
+  ([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md#the-tools)).
 - Starting it says that it can't be played yet.
 
 The plan is in [PLAN.md](PLAN.md).
@@ -73,6 +77,9 @@ that asks which screen the computer has, isn't needed, and nor is `SCORES`.
 |---|---|
 | `testdrive.cpp` | The `MetaEngine` (the releases, checking files, what the launcher offers) and the `Engine` |
 | `game_files.cpp` | The files the game needs, and whether each is whole |
+| `game_data.cpp` | All of them, read |
+| `formats/` | A reader for each kind of file |
+| `pages/` | The data viewer |
 | `metadata/` | The details the launcher shows |
 | `tools/` | `reluva-tool testdrive` commands (`reluva-tool help testdrive` lists them) |
 

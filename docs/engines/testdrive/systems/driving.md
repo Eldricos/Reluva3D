@@ -25,6 +25,12 @@ The screen is drawn by a loop of its own (`0x1e22`) from a copy of the
 state (`0x2013`), as often as the computer can, without waiting for the
 screen. How fast that is doesn't change the driving.
 
+### Speed and revs
+
+The speed's high byte (`DS:0x928`) is miles an hour: the Corvette's
+dashboard shows it as digits, beside `mph` (`0x385d`). The revs
+(`DS:0x91b`) are a minute's.
+
 ### The road
 
 The car's place is a stretch of the stage's road and how far into it, of
@@ -57,5 +63,4 @@ Not done yet.
 
 ## Open questions
 
-- The speed's unit: its high byte looks like miles an hour *(inferred)*.
 - How the police and the traffic decide.
