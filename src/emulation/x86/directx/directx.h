@@ -195,6 +195,14 @@ public:
     // drawing and shows it at once, which tests and frame counts need.
     bool presentLate = false;
     /**
+     * For a game whose 4:3 pictures are shown in the middle of a wider
+     * target, its viewport as tall as that but narrower: a clear reaches
+     * across the target; so does a 2D draw as wide as the viewport if it's
+     * of one colour (a fade, the bars of a film), and it has black beside it
+     * if it's an opaque picture.
+     */
+    bool fillSides = false;
+    /**
      * Direct3D's triangles drawn into the display's flipping chain drawn
      * here (kNone); kept for the engine (Frame::scene) instead (kInstead),
      * the buffer filled with a colour of its own where the scene is drawn,

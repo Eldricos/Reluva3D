@@ -1281,7 +1281,47 @@ void Device::submit(Draw draw, std::vector<std::array<ClipVertex, 3>> triangles)
 // threads, in turn with the draws before them, while the program goes on
 // (setting them up here took a fifth of LEGO Island's thread); with
 // DirectX::DrawThreads::kOne, here and now.
+bool Device::inMiddle() const {
+    return target && viewport.x > 0 && viewport.x * 2 + viewport.width == target->d.width && viewport.y == 0 &&
+           viewport.height == target->d.height;
+}
+
+bool Device::spansViewport(const std::vector<ClipVertex> &vertices) const {
+    constexpr float kEdge = 0.999f; // of 1, the clip volume's
+    float left = 0;
+    float right = 0;
+    for (const ClipVertex &v : vertices) {
+        if (v.w != 1)
+            return false;
+        left = std::min(left, v.x);
+        right = std::max(right, v.x);
+    }
+    return !_projected && left <= -kEdge && right >= kEdge;
+}
+
+void Device::fillSides(uint32_t primitive, const std::vector<ClipVertex> &vertices,
+                       const std::vector<uint32_t> &order) {
+    const Viewport middle = viewport;
+    const std::array<Viewport, 2> sides = {Viewport{0, middle.y, middle.x, middle.height, middle.minZ, middle.maxZ},
+                                           Viewport{middle.x + middle.width, middle.y,
+                                                    target->d.width - middle.x - middle.width, middle.height,
+                                                    middle.minZ, middle.maxZ}};
+    const bool picture = textures[0] && (textures[0]->d.width > 1 || textures[0]->d.height > 1);
+    for (const Viewport &side : sides) {
+        if (side.width <= 0)
+            continue;
+        viewport = side;
+        if (!picture)
+            drawTriangles(primitive, vertices, order);
+        else if (!renderStates[kAlphaBlendEnable])
+            clear(0, 0, 1, 0xff000000, 0, 0);
+    }
+    viewport = middle;
+}
+
 void Device::drawTriangles(uint32_t primitive, std::vector<ClipVertex> vertices, std::vector<uint32_t> order) {
+    if (s->owner.fillSides && inMiddle() && spansViewport(vertices))
+        fillSides(primitive, vertices, order);
     drawBatch();
     const DirectX::DrawThreads mode = drawMode();
     // Set up here for the GPU, or for a scene kept, which takes them as set up.
@@ -2823,7 +2863,9 @@ void Device::configure8() {
 // stencil (flag 4), within the viewport.
 void Device::clear(uint32_t count, uint32_t rects, uint32_t flags, uint32_t color, float z, uint32_t stencil) {
     Cpu &c = s->cpu;
-    const Rect vp{viewport.x, viewport.y, viewport.x + viewport.width, viewport.y + viewport.height};
+    Rect vp{viewport.x, viewport.y, viewport.x + viewport.width, viewport.y + viewport.height};
+    if (s->owner.fillSides && inMiddle())
+        vp.left = 0, vp.right = target->d.width;
     if (DirectX::Scene *scene = capturing(); scene && (flags & 3)) {
         DirectX::Scene::Step step;
         step.first = uint32_t(scene->vertices.size());

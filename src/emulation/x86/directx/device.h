@@ -637,6 +637,9 @@ private:
     DirectX::DrawThreads drawMode() const; // DirectX::drawThreads, kGpu only if there's a GPU
     bool drawOnGpu(const Draw &d, const std::vector<std::array<ClipVertex, 3>> &triangles);
     void drawTriangles(uint32_t primitive, std::vector<ClipVertex> vertices, std::vector<uint32_t> order);
+    bool inMiddle() const;                                             // the viewport, of a wider target as tall
+    bool spansViewport(const std::vector<ClipVertex> &vertices) const; // a 2D draw's
+    void fillSides(uint32_t primitive, const std::vector<ClipVertex> &vertices, const std::vector<uint32_t> &order);
     const DecodedTexture *texture(int stage);
     // The draw as the states are now.
     Draw current() const;

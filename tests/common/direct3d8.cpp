@@ -704,6 +704,52 @@ void testStates(Threads threads) {
 
 // Targets, depth buffers and textures made where others were let go of:
 // what the GPU keeps of those isn't taken for the new ones'.
+// A 4:3 picture's 2D in the middle of a wide target, with DirectX::fillSides.
+void testSides(Threads threads) {
+    Harness h(threads);
+    h.state(7, 0);                               // ZENABLE
+    CHECK(h.on(kSetVertexShader, {0x142}) == 0); // XYZ, DIFFUSE, TEX1
+    const auto view = [&](uint32_t left, uint32_t width) {
+        CHECK(h.on(kSetViewport, {h.words({left, 0, width, kHeight, 0, bits(1)})}) == 0);
+    };
+    // The target grey, then the middle's strip `reach` of its width drawn green.
+    const auto draw = [&](float reach) {
+        view(0, kWidth);
+        h.clear(0x808080);
+        view(160, 320);
+        std::vector<uint32_t> v;
+        for (const auto &[x, y] : {std::pair{-reach, 1.0f}, {reach, 1.0f}, {-reach, 0.0f}, {reach, 0.0f}})
+            for (const uint32_t w : {bits(x), bits(y), bits(0.5f), 0xff00ff00u, bits(0), bits(0)})
+                v.push_back(w);
+        CHECK(h.on(kDrawPrimitiveUP, {5, 2, h.words(v), 24}) == 0);
+        CHECK(h.drawn(320, 100) == 0x00ff00 && h.drawn(320, 400) == 0x808080);
+    };
+    draw(1);
+    CHECK(h.drawn(10, 100) == 0x808080);
+    h.dx.fillSides = true;
+    draw(1);
+    CHECK(h.drawn(10, 100) == 0x00ff00 && h.drawn(630, 100) == 0x00ff00);
+    CHECK(h.drawn(10, 400) == 0x808080);
+    draw(0.9f);
+    CHECK(h.drawn(10, 100) == 0x808080);
+    view(160, 320);
+    h.clear(0x112233);
+    CHECK(h.drawn(10, 100) == 0x112233 && h.drawn(630, 400) == 0x112233);
+    view(100, 320); // not the middle
+    h.clear(0x445566);
+    CHECK(h.drawn(10, 100) == 0x112233 && h.drawn(320, 100) == 0x445566);
+    // A picture isn't stretched: black beside it, unless it's blended with what's there.
+    const uint32_t picture = h.texture(2, 2, 1, kA8R8G8B8, [&](uint32_t, uint32_t) {});
+    CHECK(h.on(kSetTexture, {0, picture}) == 0);
+    draw(1);
+    CHECK(h.drawn(10, 100) == 0 && h.drawn(630, 100) == 0);
+    h.state(27, 1); // ALPHABLENDENABLE
+    h.state(19, 2); // SRCBLEND: ONE
+    h.state(20, 1); // DESTBLEND: ZERO
+    draw(1);
+    CHECK(h.drawn(10, 100) == 0x808080);
+}
+
 void testRemade(Threads threads) {
     Harness h(threads);
     const uint32_t back = h.made(kGetBackBuffer, {0, 0});
@@ -1702,6 +1748,7 @@ const test::Suite kSuite("common.unit.direct3d8", {
                                                       {"targets", onBoth<testTargets>},
                                                       {"remade", onBoth<testRemade>},
                                                       {"states", onBoth<testStates>},
+                                                      {"sides", onBoth<testSides>},
                                                       {"instructions", onBoth<testInstructions>},
                                                       {"vertexshaders", onBoth<testVertexShaders>},
                                                       {"shaderobjects", onBoth<testShaderObjects>},
