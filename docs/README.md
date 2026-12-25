@@ -9,6 +9,7 @@ requirements, building, running and contributing. The rest is here.
 | [ci-optimization.md](ci-optimization.md) | CI optimization plan and benchmark results |
 | [graphics-audio-plan.md](graphics-audio-plan.md) | Plan for the graphics and sound systems of Windows 95 and 98 games: what there is, what's missing, and in what order |
 | [win31-media.md](win31-media.md) | Windows 3.1 graphics and audio: what Reluva has, what's missing, and the plan to add it |
+| [cluemd-plan.md](cluemd-plan.md) | Clue: Master Detective (DOS, 1989): the plan for its engine, not started yet |
 | [ADDING_AN_ENGINE.md](ADDING_AN_ENGINE.md) | Starting a new engine from the template, and taking it to a game that runs |
 | [CODING_GUIDE.md](CODING_GUIDE.md) | How Reluva's code is written: names, braces, spacing, comments |
 | [DOCUMENTATION_STANDARD.md](DOCUMENTATION_STANDARD.md) | How the docs are laid out, named and written |
