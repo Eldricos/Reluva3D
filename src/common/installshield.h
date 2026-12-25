@@ -47,8 +47,9 @@ struct InstallShieldVolume {
 /**
  * An InstallShield cabinet, as games' CDs held their files (And Then There
  * Were None's): a header (data1.hdr) listing the files and their groups,
- * and their data in volumes (data1.cab, data2.cab...), one CD's or two.
- * Only the layout of version 7's header is read.
+ * and their data in volumes (data1.cab, data2.cab...), on one CD or
+ * several. Only the layout of version 7's header is read, which 6.31's
+ * (Knights of the Old Republic's) shares.
  */
 struct InstallShieldCabinet {
     std::filesystem::path header;

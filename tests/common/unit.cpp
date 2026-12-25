@@ -757,6 +757,15 @@ static void testInstallShield(const std::filesystem::path &tmp) {
 
     test::writeFile(tmp / "bad" / "data1.hdr", toBytes("not a cabinet"));
     CHECK(readInstallShieldCabinet(tmp / "bad" / "data1.hdr", cab));
+
+    // Knights of the Old Republic's version word, 6's, laid out as 7's;
+    // another version isn't read.
+    test::writeCabinet({tmp / "six"}, {files[0], files[1]}, {{"Game", 0, 1}}, 0x0100600c);
+    CHECK(!readInstallShieldCabinet(tmp / "six" / "data1.hdr", other) && other.files.size() == 2);
+    CHECK(!extractInstallShieldFile(other, 1, out) && out == toBytes("the first file's bytes"));
+    test::writeCabinet({tmp / "five"}, {files[0], files[1]}, {{"Game", 0, 1}}, 0x01005000);
+    const Error five = readInstallShieldCabinet(tmp / "five" / "data1.hdr", other);
+    CHECK(five && five.message.find("version") != std::string::npos);
 }
 
 static void testInstallShieldZ(const std::filesystem::path &tmp) {

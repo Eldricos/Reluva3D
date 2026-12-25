@@ -131,8 +131,10 @@ Error readInstallShieldCabinet(const std::filesystem::path &header, InstallShiel
     if (b.u32(0) != kSignature)
         return Error::fail(name + " isn't an InstallShield cabinet");
     // The version is 0x01007000 for InstallShield 7's, its 7 in bits 12-15.
+    // Knights of the Old Republic's is 0x0100600c, made by 6.31 and laid out
+    // as 7's.
     const uint32_t version = b.u32(4);
-    if (version >> 24 != 1 || (version >> 12 & 0xf) != 7)
+    if (version >> 24 != 1 || ((version >> 12 & 0xf) != 7 && (version >> 12 & 0xf) != 6))
         return Error::fail(name + " is an InstallShield cabinet of a version Reluva doesn't read");
     const size_t cd = b.u32(12); // the cab descriptor
     const size_t table = cd + b.u32(cd + 0x0c);
