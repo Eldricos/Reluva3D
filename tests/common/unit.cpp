@@ -2087,6 +2087,9 @@ static void testCursors() {
     base.setMouseCursorVisible(false);
     base.setMouseCursor(nullptr);
     CHECK(sys.cursor().empty() && !sys.cursorVisible() && sys.cursorChanges() == 2);
+    base.setPictureShape(4, 3);
+    CHECK(!base.initGraphics(320, 200, PixelFormat::kCLUT8) && sys.pictureShape() == std::pair(4, 3));
+    CHECK(!base.initGraphics(320, 200, PixelFormat::kCLUT8) && sys.pictureShape() == std::pair(0, 0));
 }
 
 static void testTiff() {

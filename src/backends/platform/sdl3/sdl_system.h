@@ -139,6 +139,7 @@ public:
 
     // System's.
     Error initGraphics(int width, int height, PixelFormat format) override;
+    void setPictureShape(int across, int down) override;
     void setPalette(const Color *colors, int start, int count) override;
     void updateScreen(const Surface &surface) override;
     void setWindowTitle(const std::string &title) override;
@@ -205,6 +206,8 @@ private:
     // The game's picture, width x height, shown as _display says: scaled
     // into the window (and the window sized, if asked).
     void applyPresentation(int width, int height);
+    // Moves a mouse event from the picture as it's shown to its own pixels.
+    void toGamePixels(SDL_Event &ev) const;
     // The game's cursor (setMouseCursor) made again for how the picture is
     // scaled now: as the system's pointer, or drawn by us (software).
     void refreshCursor();
@@ -301,6 +304,13 @@ private:
     SDL_Texture *_gameTexture = nullptr;
     int _gameW = 0;
     int _gameH = 0;
+    // setPictureShape's, for the next picture; 0, 0 for square pixels.
+    int _shapeAcross = 0;
+    int _shapeDown = 0;
+    // The size of one of the picture's pixels, as it's shown: 1 by 1, or
+    // longer one way.
+    float _pixelW = 1;
+    float _pixelH = 1;
     PixelFormat _gameFormat = PixelFormat::kCLUT8;
     uint32_t _palette[256] = {};          // RGBA32, byte order R,G,B,A
     std::vector<uint32_t> _convertBuffer; // CLUT8 -> RGBA32 staging
@@ -313,7 +323,7 @@ private:
     SDL_Texture *_cursorTexture = nullptr;
     bool _cursorVisible = true; // setMouseCursorVisible
     bool _mouseInside = false;  // the mouse is over the window
-    // in the picture's coordinates
+    // in the picture's own pixels
     float _mouseX = 0;
     float _mouseY = 0;
     uint64_t _lastPresent = 0; // when the 2D picture was last shown (ms)

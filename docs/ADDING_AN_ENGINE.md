@@ -76,6 +76,9 @@ before the game is finished.
   indices with `cursor::fromIndexed`). The backend shows it as the
   system's pointer, scaled as the picture is, so it moves as smoothly as
   any; the engine needn't draw it into its frames.
+- **A picture for a monitor of its time**, with pixels that weren't square,
+  gets its shape by `System::setPictureShape`
+  ([DEVELOPMENT.md](DEVELOPMENT.md#the-pictures-shape)).
 - **Code layout.** Every engine has the same inside, so anyone who knows
   one can find their way around another:
 

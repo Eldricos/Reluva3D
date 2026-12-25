@@ -67,6 +67,14 @@ public:
 
     /** Sets up a game framebuffer of the given size, which is scaled to the window. */
     virtual Error initGraphics(int width, int height, PixelFormat format) = 0;
+    /**
+     * The shape of the next initGraphics()'s picture on the screen, for one
+     * whose pixels weren't square on the monitors of its time: 4, 3 for DOS's
+     * 320x200. Everything else, the mouse too, stays in the picture's own
+     * pixels. That picture only: without this its pixels are square. A
+     * backend without a window ignores it.
+     */
+    virtual void setPictureShape(int across, int down) { (void)across, (void)down; }
     /** Sets `count` colours of a kCLUT8 framebuffer's palette, from index `start`. */
     virtual void setPalette(const Color *colors, int start, int count) = 0;
     /** Copies the surface to the screen and presents it. */

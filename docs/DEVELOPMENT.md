@@ -588,13 +588,24 @@ renderer and compares them with the reference frames there:
   `src/backends/graphics/sdl3/shaders/build.sh`. It needs `glslang-tools` and
   `spirv-cross`.
 
+## The picture's shape
+
+- **Pixels that weren't square** on the monitors of a game's time, as DOS's 320
+  by 200 on a screen of 4 by 3: `System::setPictureShape(4, 3)`, before
+  `initGraphics`. The picture is stretched the way that makes it larger, and
+  the mouse stays in its own pixels.
+- **Whole multiples only** (*Integer Scaling*) then counts them of the
+  picture as it's shown, 320 by 240.
+- **3D pictures** have no shape of their own: `init3D` is told the size.
+
 ## Cursors
 
 - **A game's own pointer** (`System::setMouseCursor`) becomes the system's
   pointer, made again whenever the picture's scale changes (the window
   resized, full screen, another display), with a second, sharper picture
   for high-density screens.
-- **Where a system can't show it** (too large, say), the backend draws it
+- **Where a system can't show it** (too large, say), or the picture's pixels
+  aren't square, the backend draws it
   over the picture itself. `RELUVA_SOFTWARE_CURSOR=1` forces that, to try
   it. The testbed shows both: press C in it.
 

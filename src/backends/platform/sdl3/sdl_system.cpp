@@ -178,6 +178,8 @@ Error SdlSystem::init3D(int width, int height, gfx::Renderer3D *&out) {
         _gameTexture = nullptr;
     }
     _gameW = _gameH = 0;
+    _shapeAcross = _shapeDown = 0;
+    _pixelW = _pixelH = 1;
     auto r = std::make_unique<SdlGpuRenderer>(_gpu, _renderer);
     if (Error err = r->init(width, height))
         return err;
@@ -268,6 +270,8 @@ void SdlSystem::resetForLauncher() {
         _gameTexture = nullptr;
     }
     _gameW = _gameH = 0;
+    _shapeAcross = _shapeDown = 0;
+    _pixelW = _pixelH = 1;
     SDL_SetRenderLogicalPresentation(_renderer, 0, 0, SDL_LOGICAL_PRESENTATION_DISABLED);
     SDL_SetWindowTitle(_window, "Reluva");
 }
@@ -291,8 +295,36 @@ Error SdlSystem::initGraphics(int width, int height, PixelFormat format) {
     for (int i = 0; i < 256; ++i)
         _palette[i] = packRgba(0, 0, 0, 255);
 
-    applyPresentation(width, height);
+    // Of another shape, it's stretched the way that makes it larger, so that
+    // no line or column of it is lost.
+    int shownW = width;
+    int shownH = height;
+    if (_shapeAcross > 0 && _shapeDown > 0) {
+        shownW = std::max(width, int(std::lround(double(height) * _shapeAcross / _shapeDown)));
+        shownH = std::max(height, int(std::lround(double(width) * _shapeDown / _shapeAcross)));
+    }
+    _shapeAcross = _shapeDown = 0;
+    _pixelW = float(shownW) / float(width);
+    _pixelH = float(shownH) / float(height);
+    applyPresentation(shownW, shownH);
     return Error::success();
+}
+
+void SdlSystem::setPictureShape(int across, int down) {
+    _shapeAcross = across;
+    _shapeDown = down;
+}
+
+void SdlSystem::toGamePixels(SDL_Event &ev) const {
+    if (ev.type == SDL_EVENT_MOUSE_MOTION) {
+        ev.motion.x /= _pixelW;
+        ev.motion.y /= _pixelH;
+        ev.motion.xrel /= _pixelW;
+        ev.motion.yrel /= _pixelH;
+    } else if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN || ev.type == SDL_EVENT_MOUSE_BUTTON_UP) {
+        ev.button.x /= _pixelW;
+        ev.button.y /= _pixelH;
+    }
 }
 
 void SdlSystem::applyPresentation(int width, int height) {
@@ -837,8 +869,10 @@ bool SdlSystem::pollEvent(Event &out) {
             if (window && window != _window)
                 continue;
         }
-        if (_renderer)
+        if (_renderer) {
             SDL_ConvertEventToRenderCoordinates(_renderer, &ev);
+            toGamePixels(ev);
+        }
         out = Event{};
         // FocusLost is a release boundary for engines. Do not forward
         // gameplay input queued while unfocused, even without auto-pause.
@@ -1154,7 +1188,8 @@ void SdlSystem::refreshCursor() {
 
     // RELUVA_SOFTWARE_CURSOR=1 draws it ourselves, to try that path.
     const char *forced = SDL_getenv("RELUVA_SOFTWARE_CURSOR");
-    const bool software = forced && *forced && std::strcmp(forced, "0") != 0;
+    // The system's can't be stretched along with pixels that aren't square.
+    const bool software = (forced && *forced && std::strcmp(forced, "0") != 0) || _pixelW != _pixelH;
     if (!software) {
         if (_sdlCursor && _sdlCursorScale == pixelScale)
             return;
@@ -1216,8 +1251,9 @@ void SdlSystem::refreshCursor() {
 void SdlSystem::drawSoftwareCursor() {
     if (!_softwareCursor || !_cursorTexture || !_cursor || !_cursorVisible || !_mouseInside || _relativeMouse)
         return;
-    const SDL_FRect dst{std::floor(_mouseX) - float(_cursor->hotX), std::floor(_mouseY) - float(_cursor->hotY),
-                        float(_cursor->w), float(_cursor->h)};
+    const SDL_FRect dst{(std::floor(_mouseX) - float(_cursor->hotX)) * _pixelW,
+                        (std::floor(_mouseY) - float(_cursor->hotY)) * _pixelH, float(_cursor->w) * _pixelW,
+                        float(_cursor->h) * _pixelH};
     SDL_RenderTexture(_renderer, _cursorTexture, nullptr, &dst);
 }
 

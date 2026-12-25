@@ -7,6 +7,7 @@
 
 #include <cstdint>
 #include <string>
+#include <utility>
 
 namespace reluva {
 
@@ -21,8 +22,10 @@ public:
     Error initGraphics(int width, int height, PixelFormat) override {
         _width = width;
         _height = height;
+        _shape = std::exchange(_nextShape, {});
         return Error::success();
     }
+    void setPictureShape(int across, int down) override { _nextShape = {across, down}; }
     void setPalette(const Color *, int, int) override {}
     void updateScreen(const Surface &) override { ++_frames; }
     void setWindowTitle(const std::string &title) override { _title = title; }
@@ -43,6 +46,8 @@ public:
     int width() const { return _width; }
     int height() const { return _height; }
     ///@}
+    /** The setPictureShape() that initGraphics() had; 0, 0 for square pixels. */
+    std::pair<int, int> pictureShape() const { return _shape; }
     /** How many times updateScreen() was called. */
     int frames() const { return _frames; }
     /** The last setWindowTitle()'s. */
@@ -58,6 +63,8 @@ public:
     ///@}
 
 private:
+    std::pair<int, int> _nextShape = {};
+    std::pair<int, int> _shape = {};
     int _width = 0;
     int _height = 0;
     int _frames = 0;
