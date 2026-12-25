@@ -18,9 +18,6 @@ None yet.
 - **`CONFIG.CK5` holds the settings,** by its name in the program. A copy
   written by the original would settle it
   ([files.md](../../formats/files.md#what-the-games-write)).
-- **Which buttons a demo's bits are,** and what its lengths count. Phase 3 of
-  the [plan](../../PLAN.md#phases) settles it
-  ([demos](../../formats/galaxy-graphics.md#demos)).
 
 ## Guessed
 
@@ -32,3 +29,6 @@ None yet.
   help, taken in DOSBox, match Reluva's pixel for pixel.
 - **The rate and pitch of its sounds** are the original's: a song and one of its sounds,
   recorded in DOSBox, match ([sounds](../../formats/galaxy-audio.md#sources-and-checks)).
+- **Which buttons a demo's bits are,** and that its lengths count steps of 3
+  ticks: demo 0, played by the original, had the controls its recording gives
+  at each of its 842 steps ([demos](../../systems/galaxy-steps.md#demos)).

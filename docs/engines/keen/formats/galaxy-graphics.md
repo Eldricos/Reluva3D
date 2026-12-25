@@ -81,11 +81,13 @@ was held for it:
 
 | Bits | What |
 |---|---|
-| 0, 1 | left or right: 0, 1 for neither, 2 |
-| 2, 3 | up or down, the same |
-| 4 on | the buttons *(inferred)* |
+| 0, 1 | up or down: 0, 1 for neither, 2 |
+| 2, 3 | left or right, the same |
+| 4 | jump |
+| 5 | pogo; with jump, shoot |
 
-What a length counts isn't known yet.
+A length counts the game's steps, each 3 ticks long:
+[how episodes 4 and 5 run](../systems/galaxy-steps.md#demos).
 
 ## In Reluva
 
@@ -109,6 +111,4 @@ Seen in the data viewer; `reluva-tool keen check` lists it, and
 
 ## Open questions
 
-- What a demo's lengths count, and which bits are which buttons: for
-  phase 3, with the games' clock.
 - Why the code asks for 4 tiles more than episode 4's 8 × 8 part has.

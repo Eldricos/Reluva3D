@@ -94,7 +94,8 @@ struct Demo {
     /** Keys, and how many of the game's steps they're held for. */
     struct Keys {
         uint8_t steps = 0;
-        uint8_t held = 0; ///< Left, middle or right (0 to 2) in bits 0 and 1, up to down in 2 and 3, then buttons.
+        /** Up, neither or down (0 to 2) in bits 0 and 1, left to right in 2 and 3, jump in 4, pogo in 5. */
+        uint8_t held = 0;
     };
     int level = 0;
     std::vector<Keys> keys;
