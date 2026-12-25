@@ -440,13 +440,139 @@ executable's entry point on the main thread until it ends the process.
   by default nothing is done with it: its index, its blocks, its TLS
   callbacks and `DllMain`'s thread notifications are the
   [loader's](#the-threads-block-and-static-tls), under NT's or 95's;
-- resources can be read (`findResource` in `src/common/pe.cpp`: the
-  version information, for one);
+- resources can be read (`findResource` in `src/common/pe.cpp`:
+  [files' versions](#files-versions-versiondll), for one);
 - `VirtualProtect` succeeds (every page is readable and writable);
 - a library a program loads can be a set of native functions under its
   exports' names: `src/emulation/x86/glide/glide2_x86.h` serves 3dfx's
   `glide2x.dll` so, reading the structures its arguments point at from
   guest memory ([the Glide stand-in](../graphics/glide.md)).
+
+### Files' versions (VERSION.dll)
+
+Every process has VERSION.dll's functions for files' version resources
+(`src/emulation/x86/win32_version.cpp`), but none takes a native address
+till a program's import asks for it (`provideWhenImported`), and then it
+takes the one a missing import's stub would have had. A process whose
+program imports none of them has no native address and no memory taken
+for them; one that imports them has each at its stub's address, with the
+function in place of a stub that ends the run, and `missingImports()`
+doesn't list them. They're the same under every [Windows version](#windows-versions),
+and without one.
+
+- **`GetFileVersionInfoSizeA` and `W`** ([its page][gfvis]) find the
+  file by `LoadLibrary`'s search order, as the page says, with no
+  extension added to the name. By a bare name: a module of that name
+  loaded already, else the program's folder, the system folder
+  (`C:\WINDOWS\SYSTEM`), the Windows folder (`C:\WINDOWS`) and the
+  current folder, the order [Microsoft's page][search] gives desktop
+  programs with known DLLs, the 16-bit system folder and `PATH` left
+  out. By a path: that file, else a module loaded already that
+  `GetModuleFileNameA` says is there. Files are read through `mapPath`
+  (the [drives](#drives-adddrive), or the engine's own), not by the
+  program's file functions, so `fileOpened` and `fileRead` aren't told.
+  - The size is twice the resource's *(inferred)*: the page says only
+    that it's the size `GetFileVersionInfo` needs, and the second half is
+    where `VerQueryValueA` puts its copies of text (below), as NFS's host
+    has it.
+  - `lpdwHandle`, where it's given, is set to 0, as the page says.
+  - Failing, it gives 0 and sets the last error: 2
+    (`ERROR_FILE_NOT_FOUND`) where there's no such file, 1813
+    (`ERROR_RESOURCE_TYPE_NOT_FOUND`) where the file isn't a PE image or
+    has no version resource, and 87 (`ERROR_INVALID_PARAMETER`) for a
+    null name. The codes are [Microsoft's][errors]; which one each case
+    sets is *(inferred)* from their names.
+- **`GetFileVersionInfoA` and `W`** ([its page][gfvi]) find the file as
+  above, ignore `dwHandle` and copy the resource into the buffer, cut to
+  the buffer's size where that's short, as the page says. The rest of
+  the buffer is left as it was. A null buffer, a size of 0 or a buffer
+  not all in memory fails with 87 *(inferred)*.
+- **`VerQueryValueA` and `W`** ([its page][vqv]) find the value the
+  names name (`\`, `\VarFileInfo\Translation`,
+  `\StringFileInfo\040904b0\FileVersion`) in the tree of
+  [`VS_VERSIONINFO`][vsversioninfo], [`StringFileInfo`][stringfileinfo],
+  [`StringTable`][stringtable], [`String`][string],
+  [`VarFileInfo`][varfileinfo] and [`Var`][var] that the pages lay out
+  (`src/common/version_resource.h`), each length checked against the
+  block and the structure holding it.
+  - Names are matched ignoring ASCII's case, and empty ones between
+    backslashes are skipped *(inferred)*: the page's example asks for a
+    table with `%04x`, in lower case, and `StringTable`'s page doesn't say
+    which case its key's hexadecimal digits are in.
+  - The root's [`VS_FIXEDFILEINFO`][vsfixedfileinfo] and a `Var`'s array
+    are given where they are in the block, their length in bytes (52 for
+    the root).
+  - Text, under the W form, is given where it is, its length in
+    characters with its NUL. Under the A form it's copied in code page
+    1252 (`?` for a character it hasn't), with a NUL, to the root's
+    `wLength` past the `String`'s own place in the block, and its length
+    counts the NUL *(inferred)*: the page says only that the length is in
+    characters, and NFS's host counts it.
+  - A structure with no value, a `StringTable` say, gives 0, its value's
+    place and a length of 0, as the page says no value is available
+    where the length is 0 *(inferred)*.
+  - A name that isn't there, a null name, or a block or pointer for the
+    answer not in memory gives 0 and writes nothing. No case sets the
+    last error *(inferred)*: the page names no error for it.
+  - In a buffer `GetFileVersionInfo` cut short, a value past what it
+    copied isn't there, nor is an A form's copy that wouldn't fit in the
+    buffer it was given. A block it didn't fill (a copy, or a resource
+    the program found itself) is read as far as its root's `wLength`,
+    with room for the copies to twice that *(inferred)*.
+- **`VerLanguageNameA` and `W`** ([its page][vln]) give a language's
+  name. The page gives "Spanish (Traditional Sort)" for 0x040A and
+  "Language Neutral" for an identifier it doesn't know; ten more are
+  [MS-LCID]'s language and location in the same form *(inferred)*:
+  0x0407 German (Germany), 0x0409 English (United States), 0x040C French
+  (France), 0x0410 Italian (Italy), 0x0411 Japanese (Japan), 0x0413
+  Dutch (Netherlands), 0x041D Swedish (Sweden), 0x0809 English (United
+  Kingdom) and 0x0C0A Spanish (Spain). Any other is "Language Neutral",
+  so another language a game names is shown as that. The name is cut to
+  the room, with its NUL *(inferred)*: the page says it's cut to the
+  buffer's length. The length returned is without the NUL; a null buffer
+  or a room of 0 gives 0.
+
+NFS's host provides its own `GetFileVersionInfoSizeA`,
+`GetFileVersionInfoA` and `VerQueryValueA`, which its program is given in
+their place, as what's provided binds first; how they differ is in
+[NFS III's known differences](../../engines/nfs/games/nfs3/KNOWN_DIFFERENCES.md#not-yet-as-the-original).
+
+Left out:
+
+- `VerFindFile` and `VerInstallFile` ([VerFindFileA][verfindfile]), the
+  installers' functions, and Windows Vista's `GetFileVersionInfoSizeEx`
+  and `GetFileVersionInfoEx` ([GetFileVersionInfoSizeExW][gfvisex]), are
+  missing imports; `VerLanguageName` is VERSION.dll's alone, not
+  KERNEL32's too.
+- A 16-bit image's version resource isn't read: its file gives 1813,
+  though [the page][vqv] says the functions work on 16-bit images.
+- The system's DLLs Reluva stands in for (`DDRAW.DLL`, `DSOUND.DLL`...)
+  have no file, so no version: 2, under every Windows version. A program
+  that reads DirectX's version from `ddraw.dll`'s resource is told it
+  hasn't one.
+- `LoadLibraryA("version.dll")` and `GetProcAddress` find VERSION.dll
+  only once the program imports something of it, as any DLL with an
+  import bound, and then only the functions imported. A program that
+  loads it by name alone, as Scooby-Doo and the Jinx's does
+  ([its files](../../engines/scoobydoo/games/jinx/research/files.md)),
+  is refused (126), which the engine tests' records rest on.
+
+[gfvis]: https://learn.microsoft.com/en-us/windows/win32/api/winver/nf-winver-getfileversioninfosizea
+[gfvi]: https://learn.microsoft.com/en-us/windows/win32/api/winver/nf-winver-getfileversioninfoa
+[vqv]: https://learn.microsoft.com/en-us/windows/win32/api/winver/nf-winver-verqueryvaluea
+[vln]: https://learn.microsoft.com/en-us/windows/win32/api/winver/nf-winver-verlanguagenamea
+[gfvisex]: https://learn.microsoft.com/en-us/windows/win32/api/winver/nf-winver-getfileversioninfosizeexw
+[verfindfile]: https://learn.microsoft.com/en-us/windows/win32/api/winver/nf-winver-verfindfilea
+[vsversioninfo]: https://learn.microsoft.com/en-us/windows/win32/menurc/vs-versioninfo
+[vsfixedfileinfo]: https://learn.microsoft.com/en-us/windows/win32/api/verrsrc/ns-verrsrc-vs_fixedfileinfo
+[stringfileinfo]: https://learn.microsoft.com/en-us/windows/win32/menurc/stringfileinfo
+[stringtable]: https://learn.microsoft.com/en-us/windows/win32/menurc/stringtable
+[string]: https://learn.microsoft.com/en-us/windows/win32/menurc/string-str
+[varfileinfo]: https://learn.microsoft.com/en-us/windows/win32/menurc/varfileinfo
+[var]: https://learn.microsoft.com/en-us/windows/win32/menurc/var-str
+[search]: https://learn.microsoft.com/en-us/windows/win32/dlls/dynamic-link-library-search-order
+[errors]: https://learn.microsoft.com/en-us/windows/win32/debug/system-error-codes
+[MS-LCID]: https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-lcid/
 
 ### The thread's block and static TLS
 
@@ -843,6 +969,9 @@ The NT releases are the editions for a desktop: NT 4.0 Workstation,
   too.
 - The registry has no `CurrentVersion` key for it, and the process's
   environment block holds no version.
+- [VERSION.dll's functions](#files-versions-versiondll), the UTF-16
+  forms too, are the same under every version, and the system's DLLs
+  have no version under any.
 - A program reads the first page of memory, as 95 to Me let it, only
   where an engine sets `Cpu::readableFirstPage` (NFS's and Yahtzee's
   hosts), not by the version.
@@ -928,9 +1057,9 @@ the engine tests' records hold stay as they are. No engine asks for it yet.
   there's no input method.
 
 Not there yet: raw input, the clipboard, waitable timers and timer
-queues, completion ports, the lists of processes, files' version
-information, CryptoAPI, tokens and security, `VARIANT`s and `BSTR`s,
-running a file by the shell (`ShellExecute`), and XInput.
+queues, completion ports, the lists of processes, CryptoAPI, tokens and
+security, `VARIANT`s and `BSTR`s, running a file by the shell
+(`ShellExecute`), and XInput.
 
 ### Visual C++ .NET's runtimes (MSVCR70 and MSVCR71)
 
@@ -993,6 +1122,13 @@ always at its end). Calling one names it as missing.
   `TlsGetValue`, `TlsSetValue`, `TlsFree` and `GetLastError`. The
   templates' ends were read with `pe-info` from images other linkers
   made. What they don't give is marked there.
+- **[Files' versions](#files-versions-versiondll)** are from Microsoft's
+  pages for `GetFileVersionInfoSize`, `GetFileVersionInfo`,
+  `VerQueryValue`, `VerLanguageName`, the resource's structures
+  (`VS_VERSIONINFO`, `VS_FIXEDFILEINFO`, `StringFileInfo`, `StringTable`,
+  `String`, `VarFileInfo`, `Var`), the DLL search order, the system error
+  codes and [MS-LCID]'s language identifiers. What they don't give is
+  marked there.
 - **Visual C++ .NET's runtimes** are from Microsoft's C run-time library
   reference. Which names each DLL exports was checked against mingw-w64's
   lists of them (`msvcr70.def.in`, `msvcr71.def.in`). The type
@@ -1113,6 +1249,26 @@ always at its end). Calling one names it as missing.
   again reading 0 in every thread, the errors; each thread's last error.
   Last, 95's: static TLS without callbacks, and none for `LoadLibraryA`'s
   DLL.
+- `tests/common/version_dll.cpp` (`common.unit.version_dll`) checks
+  [files' versions](#files-versions-versiondll) through the import table
+  of a small program it makes. First the parser and builder alone
+  (`src/common/version_resource.h`): a resource read back, names in
+  either case, a block cut short at every byte, a child of length 0 and
+  one running past its parent, and the 64 KB limit. Then that nothing is
+  there after a process is made, `LoadLibraryA("version.dll")` failing
+  with 126, and each function imported taking the address and the name a
+  missing import's stub has in a process that imports `NOSUCH.dll`, the
+  Vista and installer forms left missing and the next function provided
+  where it would be. Then the values: the block, the root, the
+  translation, text in code page 1252 for the A form and in UTF-16 for
+  the W form, an empty value, a structure without one, names that aren't
+  there, and buffers cut short. Then the search: each folder before the
+  next, names ignoring case, paths, modules loaded already by name and
+  by path, no file hook told, the errors, `mapPath` without drives, and
+  the system's DLLs under every version. Last, `VerLanguageName`'s names
+  and their cutting. `tests/engines/nfs/unit/host.cpp`
+  (`nfs.unit.host`, `version`) checks that NFS's own three answer as
+  they did, and are what a program importing them is given.
 - `tests/common/msvcr7.cpp` (`common.unit.msvcr7`) checks both of Visual
   C++ .NET's runtimes: each under its own name and with its own state;
   arguments; `longjmp`, in machine code; casts to

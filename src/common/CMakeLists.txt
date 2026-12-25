@@ -16,6 +16,7 @@ add_library(reluva_common STATIC
     dcl.cpp
     detection.cpp
     verify.cpp
+    version_resource.cpp
     fs.cpp
     inflate.cpp
     installshield.cpp

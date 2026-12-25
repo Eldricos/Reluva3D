@@ -4,13 +4,15 @@
 // What the games' programs are given in the x86 emulator: force feedback,
 // the sound, THRASH's DLLs told apart, THRASH's fog, Direct3D look and blending (NFS
 // III's), and the keyboard hook, drawing into a flipping pair's front and
-// the joystick count NFS II SE's program needs.
+// the joystick count NFS II SE's program needs, and files' versions.
 //
 //   reluva-tests nfs.unit.host
 
 #include "common/maths.h"
+#include "common/version_resource.h"
 #include "engines/nfs/host/game_host.h"
 #include "tests/engines/nfs/fixtures.h"
+#include "tests/support/pe_writer.h"
 
 #include <chrono>
 #include <thread>
@@ -691,6 +693,90 @@ void testThrashDetection() {
     CHECK(!reluva::nfs::isThrashRenderer(dll({})));
 }
 
+// The host's own VERSION.dll, which nfs3.exe reads its version through
+// (net.md) and the records were made with: the size twice the resource's,
+// a text copied into the second half at the root's length past its
+// structure, its NUL counted, Latin-1 with '?' for the rest, and the root's
+// 52 bytes in place. The shared one (common.unit.version_dll) differs.
+void testVersion(const stdfs::path &tmp) {
+    using reluva::x86::Cpu;
+    reluva::FixedFileInfo fixed;
+    fixed.fileVersionMs = 0x00020000;
+    const std::vector<uint8_t> resource = reluva::makeVersionResource(
+        fixed, 0x0409, 0x04b0, {{"FileVersion", "27, 2.0"}, {"ProductName", "Need\xe2\x84\xa2 \xc3\xa9 \xe2\x82\xac"}});
+    reluva::test::TestPe pe;
+    pe.version = resource;
+    const std::vector<uint8_t> file = reluva::test::writePe(pe);
+    std::ofstream(tmp / "ver.dll", std::ios::binary)
+        .write(reinterpret_cast<const char *>(file.data()), std::streamsize(file.size()));
+    reluva::nfs::GameFolders folders;
+    folders.install = tmp;
+    reluva::nfs::GameHost::Options options;
+    options.saveFolder = tmp / "saves";
+    reluva::nfs::GameHost host(folders, options);
+    Cpu &cpu = host.cpu();
+    auto &process = host.process();
+    auto call = [&](const char *name, const std::vector<uint32_t> &args) {
+        uint32_t result = 0;
+        CHECK(!cpu.call(process.provided("VERSION.dll", name), args, result));
+        return result;
+    };
+    auto text = [&](const std::string &s) {
+        const uint32_t at = process.memory().alloc(uint32_t(s.size() + 1));
+        cpu.writeString(at, s, uint32_t(s.size() + 1));
+        return at;
+    };
+    const uint32_t path = text("C:\\ver.dll");
+    const uint32_t handle = process.memory().alloc(4);
+    cpu.write32(handle, 0x1234);
+    const uint32_t size = call("GetFileVersionInfoSizeA", {path, handle});
+    CHECK(size == 2 * resource.size() && cpu.read32(handle) == 0);
+    process.setLastError(0x1234);
+    CHECK(call("GetFileVersionInfoSizeA", {text("C:\\none.dll"), 0}) == 0 && process.lastError() == 0x1234);
+
+    const uint32_t block = process.memory().alloc(size);
+    for (uint32_t i = 0; i < size; ++i)
+        cpu.write8(block + i, 0xaa);
+    CHECK(call("GetFileVersionInfoA", {path, 0, size, block}) == 1);
+    bool same = true;
+    for (uint32_t i = 0; i < size; ++i)
+        same &= cpu.read8(block + i) == (i < resource.size() ? resource[i] : 0xaa);
+    CHECK(same);
+
+    const uint32_t out = process.memory().alloc(8);
+    auto query = [&](const std::string &sub) {
+        cpu.write32(out, 0);
+        cpu.write32(out + 4, 0);
+        return call("VerQueryValueA", {block, text(sub), out, out + 4});
+    };
+    CHECK(query("\\") == 1 && cpu.read32(out) == block + 40 && cpu.read32(out + 4) == 52);
+    CHECK(cpu.read32(block + 40) == reluva::FixedFileInfo::kSignature && cpu.read32(block + 48) == 0x00020000);
+    const auto translation = reluva::findVersionValue(resource, "\\VarFileInfo\\Translation");
+    CHECK(translation && query("\\VarFileInfo\\Translation") == 1);
+    CHECK(translation && cpu.read32(out) == block + translation->offset && cpu.read32(out + 4) == 4);
+    CHECK(cpu.read32(cpu.read32(out)) == 0x04b00409);
+    const auto name = reluva::findVersionValue(resource, "\\StringFileInfo\\040904b0\\ProductName");
+    CHECK(name && query("\\STRINGFILEINFO\\040904B0\\productname") == 1);
+    CHECK(name && cpu.read32(out) == block + uint32_t(resource[0] | resource[1] << 8) + name->node);
+    CHECK(cpu.string(cpu.read32(out)) == "Need? \xe9 ?" && cpu.read32(out + 4) == 10);
+    CHECK(query("\\StringFileInfo\\040904b0\\FileVersion") == 1 && cpu.string(cpu.read32(out)) == "27, 2.0");
+    CHECK(cpu.read32(out + 4) == 8);
+    CHECK(query("\\StringFileInfo\\040904b0\\Comments") == 0 && cpu.read32(out) == 0);
+
+    // A program importing them is given these, not the stand-ins every
+    // process has, and nothing else of VERSION.dll's is there till imported.
+    reluva::test::TestPe program;
+    program.dll = false;
+    program.base = 0x00400000;
+    program.imports = {{"VERSION.dll", {"GetFileVersionInfoSizeA", "GetFileVersionInfoA", "VerQueryValueA"}}};
+    CHECK(!process.provides("VERSION.dll", "VerQueryValueW") && !process.provides("VERSION.dll", "VerLanguageNameA"));
+    const reluva::x86::Win32Process::Module *exe = nullptr;
+    CHECK(!process.load("game.exe", reluva::test::writePe(program), exe) && exe);
+    if (exe)
+        for (const reluva::PeImage::Import &f : exe->image.imports[0].functions)
+            CHECK(cpu.read32(exe->base + f.iatRva) == process.provided("VERSION.dll", f.name));
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -703,4 +789,5 @@ static const reluva::test::Suite
                                 {"windows", [](const stdfs::path &tmp) { testHostWindows(tmp); }},
                                 {"sound", [](const stdfs::path &tmp) { testSound(tmp); }},
                                 {"guest transmission", [](const stdfs::path &tmp) { testGuestTransmission(tmp); }},
+                                {"version", [](const stdfs::path &tmp) { testVersion(tmp); }},
                             });

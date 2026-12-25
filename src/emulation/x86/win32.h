@@ -1068,6 +1068,8 @@ private:
     void addFileStandIns();
     void addSystemStandIns();
     void addResourceStandIns();
+    // VERSION.dll's, taking no native address till a program imports them (win32_version.cpp).
+    void addVersionStandIns();
     uint32_t findModuleResource(const Module &module, uint32_t type, uint32_t name) const;
     std::pair<uint32_t, uint32_t> resourceData(const Module &module, uint32_t handle) const;
     void addUserStandIns();

@@ -894,7 +894,8 @@ void GameHost::addSystem() {
 
     // File versions, from the files' version resources. The size asked for
     // is twice the resource's: VerQueryValueA writes text values, converted
-    // to ANSI, into the second half, as Windows NT does.
+    // to ANSI, into the second half, as Windows NT does. Kept over the shared
+    // stand-ins, which bind only after what's provided, as the records rest on it.
     auto versionInfo = [this](const std::string &windowsPath) {
         std::ifstream in(_process->hostPath(windowsPath, false), std::ios::binary);
         const std::vector<uint8_t> file((std::istreambuf_iterator<char>(in)), {});

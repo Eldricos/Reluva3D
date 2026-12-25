@@ -1387,6 +1387,7 @@ void Win32Process::addStandIns() {
             c.write32(c.arg(7), usedDefault ? 1 : 0);
         return uint32_t(n);
     });
+    addVersionStandIns();
     (void)c;
 }
 

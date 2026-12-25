@@ -42,6 +42,17 @@ None yet.
 - The computer cars' model on the Tracks page (not the hosted game, which
   runs the game's own) still parts from the game's after about a minute
   ([PLAN.md](PLAN.md), Open questions).
+- **Files' versions.** The host's own `GetFileVersionInfoSizeA`,
+  `GetFileVersionInfoA` and `VerQueryValueA` (`src/engines/nfs/host/game_host.cpp`)
+  are kept for the game, in place of the
+  [shared ones](../../../../common/x86/windows.md#files-versions-versiondll),
+  as its records were made with them. They read a file only by the path
+  given, through the drives, and set no last error. The size they ask for
+  is twice the resource's, with text copied into the second half, which
+  the host's comment gives as Windows NT's layout *(inferred)*, though
+  the game is told it runs on Windows 98. Text is copied as Latin-1, `?`
+  for a character past U+00FF, not in code page 1252, and its length
+  counts the NUL.
 
 ## Additions outside the game
 

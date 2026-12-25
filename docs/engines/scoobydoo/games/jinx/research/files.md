@@ -62,9 +62,12 @@ and no string in it names them.
 - Imports: KERNEL32 (106 functions), USER32 (72), GDI32 (21), MSVFW32
   (`DrawDibOpen`, `DrawDibDraw`, `DrawDibClose`, `DrawDibSetPalette`,
   `MCIWndRegisterClass`), WINMM (`timeGetTime`). ADVAPI32, SHELL32,
-  SHFOLDER and VERSION are loaded by name. `DSOUND.DLL` and
-  `DirectSoundCreate` are named as strings, so DirectSound is loaded
-  at run time. No DirectDraw or Direct3D.
+  SHFOLDER and VERSION are loaded by name. VERSION isn't found so,
+  though every process has its
+  [functions](../../../../../common/x86/windows.md#files-versions-versiondll)
+  for a program that imports them, and the records rest on that.
+  `DSOUND.DLL` and `DirectSoundCreate` are named as strings, so
+  DirectSound is loaded at run time. No DirectDraw or Direct3D.
 - Class names: the framework's (`MM2DPlanarView`, `MMEncodedImage`,
   `MMVisualCursor`, `UUBufferedInput`, `UUSwapWordsFromBufferedInput`,
   `UUSoundBytesUncompressFromBufferedInput`, `DecompressFromBufferedInput`
