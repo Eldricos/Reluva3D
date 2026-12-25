@@ -596,6 +596,22 @@ renderer and compares them with the reference frames there:
   over the picture itself. `RELUVA_SOFTWARE_CURSOR=1` forces that, to try
   it. The testbed shows both: press C in it.
 
+## File names on Windows
+
+Plain strings are UTF-8, a path's `string()` too, as on Linux and macOS:
+`cmake/windows.manifest`, which Visual Studio's linker puts into each program,
+asks Windows for that. So a folder picked in a dialog, which SDL gives in UTF-8,
+can be made a path as it is. `reluva.ini` from before that may have a path in the
+system's code page; `Config` reads it as such.
+
+A game of its time writes a file's name in the system's code page. Give such a
+name to `fs::fromGame`, and the game a name from `fs::toGame`: a path made from
+it directly throws an exception at a letter with an accent. `fs::findFile` and
+`fs::pathInside` take it as it is.
+
+Windows before 10's version 1903 doesn't know the manifest's setting. There,
+`string()` still throws at a name the code page can't write.
+
 ## Floating point
 
 The build turns off fused multiply-add (`-ffp-contract=off` with GCC and

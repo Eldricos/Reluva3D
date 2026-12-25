@@ -137,6 +137,12 @@ static void testFsAndDetection(const std::filesystem::path &tmp) {
         }
         CHECK(fs::findFile(tmp, fs::toLower(accented)));
     }
+    CHECK(fs::fromGame(name) == fs::fromUtf8(name) && fs::asUtf8(name) == name);
+#ifdef _WIN32
+    // As a game of its time names it, on a Western Windows.
+    if (fs::toGame(fs::fromUtf8("\xc3\xa9.sav")) == "\xe9.sav")
+        CHECK(fs::asUtf8("\xe9.sav") == "\xc3\xa9.sav" && fs::toUtf8(fs::fromGame("\xe9.sav")) == "\xc3\xa9.sav");
+#endif
     CHECK(fs::fileUrl(fs::fromUtf8("/a/" + name)) == "file:///a/%D0%9D%D0%BE%D1%87%D1%8C%201.mid");
     CHECK(fs::fileUrl("/a-b_c.d~e") == "file:///a-b_c.d~e");
     CHECK(fs::fileUrl("C:/games") == "file:///C:/games");
@@ -151,6 +157,28 @@ static void testFsAndDetection(const std::filesystem::path &tmp) {
     CHECK(!results.empty() && results[0].gameId == "good");
 
     std::filesystem::remove_all(tmp);
+}
+
+// A game from one folder to another, both named in letters that not every Windows' code page has, by the plain
+// strings a folder dialog and reluva.ini give.
+static void testImportNames(const std::filesystem::path &tmp) {
+    const std::string night = "\xd0\x9d\xd0\xbe\xd1\x87\xd1\x8c"; // in Cyrillic
+    const std::string from = fs::toUtf8(tmp) + "/CD " + night;
+    const std::string to = fs::toUtf8(tmp) + "/games/" + night + "/game";
+    std::filesystem::create_directories(fs::fromUtf8(from) / "Data");
+    { std::ofstream(fs::fromUtf8(from) / "Data" / fs::fromUtf8(night + ".txt")) << "abc"; }
+    { std::ofstream(fs::fromUtf8(from) / "GAME.DAT") << "abc"; }
+
+    ImportPlan plan;
+    CHECK(addFolderToImport(plan, from) == 2);
+    CHECK(plan.files.size() == 2 && plan.files[0].to == "Data/" + night + ".txt");
+    CHECK(!runImport(plan, to, nullptr));
+    CHECK(fs::findFile(to, "data/" + night + ".txt") && fs::findFile(to, "game.dat"));
+    CHECK(std::filesystem::path(to).string() == to && std::filesystem::exists(fs::fromUtf8(to) / "GAME.DAT"));
+    // What fails says so, with the name.
+    plan.files.push_back({fs::fromUtf8(from) / "gone", night + "/gone", 1});
+    const Error err = runImport(plan, to + "-2", nullptr);
+    CHECK(err && err.message.find(night) != std::string::npos);
 }
 
 // An install and a copy of its CD joined in one import: the CD's folders
@@ -2014,6 +2042,7 @@ static const reluva::test::Suite kFilesSuite(
         {"filesystem and detection", [](const std::filesystem::path &tmp) { testFsAndDetection(tmp / "fs"); }},
         {"import language choices", [](const std::filesystem::path &) { testImportLanguageChoices(); }},
         {"folder into an import", [](const std::filesystem::path &tmp) { testAddFolderToImport(tmp / "add"); }},
+        {"names in an import", [](const std::filesystem::path &tmp) { testImportNames(tmp / "names"); }},
         {"config", [](const std::filesystem::path &tmp) { testConfig(tmp / "cfg"); }},
         {"search set", [](const std::filesystem::path &tmp) { testSearchSet(tmp / "search"); }},
         {"verify game files", [](const std::filesystem::path &tmp) { testVerify(tmp / "verify"); }},

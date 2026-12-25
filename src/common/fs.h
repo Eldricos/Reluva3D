@@ -33,8 +33,8 @@ std::string_view withoutIsoVersion(std::string_view name);
 /**
  * Finds a file under `dir` ignoring case, as old Windows and DOS games
  * expect. `relative` may have folders, '/' between them ("data/sound.bin");
- * a name with a CD's ";1" version is found too, if there's none without. On
- * Windows it's in the system's code page, as a game of its time names files.
+ * a name with a CD's ";1" version is found too, if there's none without. It's
+ * taken as fromGame takes it.
  */
 std::optional<stdfs::path> findFile(const stdfs::path &dir, std::string_view relative);
 /** The same for a folder. */
@@ -61,12 +61,25 @@ std::string normalizeDosPath(std::string_view path);
 std::optional<std::string> md5File(const stdfs::path &file, uint64_t maxBytes);
 
 /**
- * A path from UTF-8 text, and as it: a name keeps its characters whatever
- * the system's code page, as a path's plain strings don't on Windows.
+ * A path from UTF-8 text, and as it. A path's plain strings are UTF-8 as well,
+ * but on a Windows older than cmake/windows.manifest asks for, which has them
+ * in the system's code page.
  */
 ///@{
 stdfs::path fromUtf8(std::string_view utf8);
 std::string toUtf8(const stdfs::path &path);
+///@}
+
+/** Text as UTF-8: as it is if it's that; else, on Windows, from the system's own code page. */
+std::string asUtf8(std::string_view text);
+/**
+ * A file's name as a game gives it, and one as it's told to a game. A game of
+ * its time writes them in the system's code page, on Windows; elsewhere the
+ * bytes are kept.
+ */
+///@{
+stdfs::path fromGame(std::string_view name);
+std::string toGame(const stdfs::path &name);
 ///@}
 
 /** An absolute path as a "file://" URL, for the program the system opens it with. */

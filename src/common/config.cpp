@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "common/config.h"
+#include "common/fs.h"
 
 #include <fstream>
 #include <iterator>
@@ -72,7 +73,8 @@ Error Config::load(const std::filesystem::path &path) {
     std::string line;
     std::string section;
     while (std::getline(in, line)) {
-        line = trim(line);
+        // A path that Reluva wrote on Windows before its plain strings were UTF-8.
+        line = fs::asUtf8(trim(line));
         if (line.empty() || line[0] == '#' || line[0] == ';')
             continue;
         if (line.front() == '[' && line.back() == ']') {

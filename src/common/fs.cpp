@@ -11,6 +11,12 @@
 #include <system_error>
 #include <vector>
 
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#endif
+
 namespace reluva::fs {
 
 std::string toLower(std::string_view s) {
@@ -62,14 +68,7 @@ std::string_view withoutIsoVersion(std::string_view name) {
 }
 
 static std::optional<stdfs::path> findEntry(const stdfs::path &dir, std::string_view wanted) {
-    // Compared as UTF-8: path::string() throws at a listed name with letters
-    // that Windows' code page hasn't.
-    std::string lowerName;
-    try {
-        lowerName = toLower(toUtf8(stdfs::path(wanted)));
-    } catch (const std::system_error &) {
-        return std::nullopt; // not text in the code page, so no file's name
-    }
+    const std::string lowerName = toLower(asUtf8(wanted));
     std::error_code ec;
     std::optional<stdfs::path> versioned; // "name;1", from a CD, if there's no plain "name"
     for (stdfs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
@@ -138,7 +137,7 @@ std::optional<stdfs::path> pathInside(const stdfs::path &dir, std::string_view r
         if (part == "." || part == ".." || part.find_first_of(":\\") != std::string_view::npos)
             return std::nullopt;
         if (!part.empty()) {
-            out /= part;
+            out /= fromGame(part);
             named = true;
         }
         start = slash + 1;
@@ -182,6 +181,55 @@ std::string toUtf8(const stdfs::path &path) {
     return std::string(u.begin(), u.end());
 #endif
 }
+
+#ifdef _WIN32
+namespace {
+
+// The code page Windows has for programs that don't ask for UTF-8.
+UINT systemCodePage() {
+    DWORD page = 0;
+    GetLocaleInfoEx(LOCALE_NAME_SYSTEM_DEFAULT, LOCALE_IDEFAULTANSICODEPAGE | LOCALE_RETURN_NUMBER,
+                    reinterpret_cast<LPWSTR>(&page), sizeof page / sizeof(wchar_t));
+    return page != 0 && page != CP_UTF8 ? page : 1252; // some languages have none
+}
+
+} // namespace
+
+std::string asUtf8(std::string_view text) {
+    const int size = int(text.size());
+    if (size == 0 || MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text.data(), size, nullptr, 0) > 0)
+        return std::string(text);
+    const UINT page = systemCodePage();
+    std::wstring wide(size_t(MultiByteToWideChar(page, 0, text.data(), size, nullptr, 0)), L'\0');
+    MultiByteToWideChar(page, 0, text.data(), size, wide.data(), int(wide.size()));
+    return toUtf8(stdfs::path(wide));
+}
+
+stdfs::path fromGame(std::string_view name) {
+    return fromUtf8(asUtf8(name));
+}
+
+std::string toGame(const stdfs::path &name) {
+    const std::wstring &wide = name.native();
+    const UINT page = systemCodePage();
+    std::string text(size_t(WideCharToMultiByte(page, 0, wide.data(), int(wide.size()), nullptr, 0, nullptr, nullptr)),
+                     '\0');
+    WideCharToMultiByte(page, 0, wide.data(), int(wide.size()), text.data(), int(text.size()), nullptr, nullptr);
+    return text;
+}
+#else
+std::string asUtf8(std::string_view text) {
+    return std::string(text);
+}
+
+stdfs::path fromGame(std::string_view name) {
+    return stdfs::path(name);
+}
+
+std::string toGame(const stdfs::path &name) {
+    return name.string();
+}
+#endif
 
 std::string fileUrl(const stdfs::path &path) {
     const std::u8string utf8 = path.generic_u8string();

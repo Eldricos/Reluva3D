@@ -141,19 +141,13 @@ namespace {
 // A plan's name for a file, from a disc's or an installer's listing, must
 // stay inside the folder it's written to.
 bool insideFolder(const std::string &relative) {
-    const std::filesystem::path path(relative);
+    const std::filesystem::path path = fs::fromGame(relative);
     if (relative.empty() || path.is_absolute() || path.has_root_name() || path.has_root_directory())
         return false;
     for (const auto &part : path)
         if (part == "..")
             return false;
     return true;
-}
-
-// Where a file of the plan goes, under the folder. An installer
-// archive's names are UTF-8.
-std::filesystem::path relativePath(const ImportPlan::File &f) {
-    return f.archiveFile ? std::filesystem::path(std::u8string(f.to.begin(), f.to.end())) : std::filesystem::path(f.to);
 }
 
 // Writes one file of the plan to `part`; false from `progress` cancels.
@@ -271,7 +265,7 @@ Error runImport(const ImportPlan &plan, const std::filesystem::path &dest,
         return err;
     };
     for (const ImportPlan::File &f : plan.files) {
-        const fs::path to = dest / relativePath(f);
+        const fs::path to = dest / reluva::fs::fromGame(f.to);
         std::error_code ec;
         fs::create_directories(to.parent_path(), ec);
         if (ec)
@@ -295,7 +289,7 @@ Error runImport(const ImportPlan &plan, const std::filesystem::path &dest,
                 fs::remove(part, ec);
                 return undo(Error::fail(to.string() + " isn't a file; left as it is"));
             }
-            const auto original = kept / relativePath(f);
+            const auto original = kept / reluva::fs::fromGame(f.to);
             fs::create_directories(original.parent_path(), ec);
             if (!ec)
                 fs::rename(to, original, ec);

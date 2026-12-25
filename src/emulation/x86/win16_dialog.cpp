@@ -6,6 +6,7 @@
 #include "emulation/x86/win16_block.h"
 
 #include "common/bytes.h"
+#include "common/fs.h"
 #include "common/text.h"
 
 #include <algorithm>
@@ -467,7 +468,7 @@ uint16_t Win16User::listFiles(uint16_t window, const std::string &spec, uint16_t
         paths = {*path};
     for (const std::filesystem::path &path : paths)
         for (const auto &entry : std::filesystem::directory_iterator(path, ec)) {
-            const std::string name = text::toUpper(entry.path().filename().string());
+            const std::string name = text::toUpper(fs::toGame(entry.path().filename()));
             const size_t dot = name.find('.');
             const bool dosName = !name.empty() && name[0] != '.' && std::min(dot, name.size()) <= 8 &&
                                  (dot == std::string::npos || name.size() - dot <= 4);

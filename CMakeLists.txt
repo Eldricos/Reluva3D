@@ -253,3 +253,12 @@ reluva_finish_tests()
 if(RELUVA_BUILD_TESTS)
     target_link_libraries(reluva-tests PRIVATE reluva_test_runs reluva_gui)
 endif()
+
+# Visual Studio's linker puts it into each program.
+if(MSVC)
+    foreach(program reluva reluva-viewer reluva-tool reluva-render-check reluva-tests)
+        if(TARGET ${program})
+            target_sources(${program} PRIVATE ${PROJECT_SOURCE_DIR}/cmake/windows.manifest)
+        endif()
+    endforeach()
+endif()

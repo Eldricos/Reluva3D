@@ -14,6 +14,8 @@
 
 #include "emulation/x86/win32.h"
 
+#include "common/fs.h"
+
 #include <algorithm>
 #include <cctype>
 #include <chrono>
@@ -212,9 +214,9 @@ stdfs::path resolve(const stdfs::path &base, const std::vector<std::string> &nam
             {
                 // On Windows and macOS exists() ignores case too, so the folder
                 // is read for the name as it is spelled there.
-                const std::string want = lower(n);
+                const std::string want = lower(fs::asUtf8(n));
                 for (const auto &e : stdfs::directory_iterator(p, ec))
-                    if (lower(e.path().filename().string()) == want) {
+                    if (lower(fs::toUtf8(e.path().filename())) == want) {
                         found = e.path();
                         break;
                     }
@@ -225,7 +227,7 @@ stdfs::path resolve(const stdfs::path &base, const std::vector<std::string> &nam
             }
             exists = false;
         }
-        p /= n;
+        p /= fs::fromGame(n);
     }
     return p;
 }
@@ -325,7 +327,7 @@ stdfs::path Win32Process::hostPath(const std::string &windowsPath, bool forWriti
         // so that a copy written is the file's twin.
         std::vector<std::string> spelled;
         for (const auto &part : resolve(drive->root, names).lexically_relative(drive->root))
-            spelled.push_back(part.string());
+            spelled.push_back(fs::toUtf8(part));
         if (spelled.size() == names.size())
             names = spelled;
         const stdfs::path copy = resolve(drive->writable, names);
@@ -759,7 +761,7 @@ void Win32Process::addDriveStandIns() {
         for (const stdfs::path &d : dirs) {
             std::error_code ec;
             for (const auto &e : stdfs::directory_iterator(d, ec)) {
-                const std::string name = e.path().filename().string();
+                const std::string name = fs::toGame(e.path().filename());
                 if (!matches(pattern.c_str(), name.c_str()) ||
                     std::find(seen.begin(), seen.end(), lower(name)) != seen.end())
                     continue;
@@ -1435,7 +1437,7 @@ void Win32Process::addFileStandIns() {
             c.write32(data + 8 + 8 * i, uint32_t(t >> 32));
         }
         c.write32(data + 32, dir ? 0 : uint32_t(e.file_size(ec)));
-        c.writeString(data + 44, e.path().filename().string(), 260);
+        c.writeString(data + 44, fs::toGame(e.path().filename()), 260);
     };
     stdcall(k, "FindFirstFileA", 2, [this, fill](Cpu &c) {
         const std::string full = fullPath(c.string(c.arg(0)));
@@ -1447,7 +1449,7 @@ void Win32Process::addFileStandIns() {
         std::error_code ec;
         if (host)
             for (std::filesystem::directory_iterator it(*host, ec), end; !ec && it != end; it.increment(ec))
-                if (wildcard(pattern, it->path().filename().string()))
+                if (wildcard(pattern, fs::toGame(it->path().filename())))
                     s.entries.push_back(*it);
         std::sort(s.entries.begin(), s.entries.end());
         if (s.entries.empty()) {
