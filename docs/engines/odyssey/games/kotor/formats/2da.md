@@ -60,6 +60,10 @@ Nothing follows the strings in any table.
   *(from the code)*.
 - A label with a space or a quote first, or an empty one between two
   tabs, would make the count and the labels disagree *(from the code)*.
+- It keeps where each column label and each row label starts in 16
+  bits, counted from the first column label (0x4142e6, 0x414303,
+  0x414353) *(from the code)*. The labels run furthest in globalcat,
+  whose last starts 4,825 bytes after the first.
 
 ### The strings
 
@@ -108,7 +112,10 @@ its copy in `2da.bif`. The program ends a label at either byte
 | `rims/miniglobal.rim` | The same 153 |
 
 56 names are only in `2da.bif`. Apart from the 13 parted by NULs, a
-name's three copies are byte for byte the same.
+name's three copies are byte for byte the same. The program asks
+`rims/global.rim` before the key, so a table in both is read from
+`global.rim` ([the order of search](resources.md#the-order-of-search))
+*(from the code)*.
 
 ### The largest
 
@@ -129,7 +136,7 @@ baseitems, the most columns are feat's 60, spells' 53 and classes' 49.
 
 ### The text form
 
-BioWare's document describes it *(published)*; what the program's loader
+BioWare's document describes it *(published)*. What the program's loader
 does besides (0x4140a0) was read in its code. No table of the game's is in
 this form, so none of it has been checked on the files.
 
@@ -188,6 +195,12 @@ this form, so none of it has been checked on the files.
 - A cell of a row or column the table doesn't have reads as the table's
   default, "" when it has none, and the read is reported failed; so is an
   empty cell's (0x412ff0, 0x4130d0) *(from the code)*.
+- In a binary table the lookups by label read each label at its 16-bit
+  place ([the column labels](#the-column-labels)), adding it to the first
+  column label's address (0x412f8e, 0x41373e). So for a label that
+  starts 65,536 bytes or more after the first they would read the wrong
+  bytes: they would miss it, and could find it when asked for another
+  *(from the code)*.
 
 ## In Reluva
 
@@ -195,9 +208,11 @@ this form, so none of it has been checked on the files.
   either form from its bytes or a file: the column labels, the row
   labels, and each cell as text, "" for an empty one. `cell()` gives a
   cell by its row and its column's index or label; `columnIndex()` and
-  `rowIndex()` find a label, case ignored, the first of one repeated. A
-  row or column the table doesn't have gives its default, as
-  [Behaviour](#behaviour) says.
+  `rowIndex()` find a label, case ignored, the first of one repeated.
+  They find it wherever it lies, where in a binary table the program
+  would miss one 65,536 bytes or more after the first column label; no
+  table of the game's comes near. A row or column the table doesn't
+  have gives its default, as [Behaviour](#behaviour) says.
 - The first lines of both forms are read as the program reads them: line
   ends and blank lines passed over, the default line looked for, and the
   columns counted as its words.
@@ -252,7 +267,7 @@ this form, so none of it has been checked on the files.
   labels among them, and reads them. It checks that a text table asking
   for many defaults, and a binary one whose cells read tails of one
   string, hold a few times their size, and it checks each reject and each
-  of the text form's turns above.
+  of [the text form](#the-text-form)'s turns.
 
 ## Sources and checks
 
@@ -265,7 +280,9 @@ this form, so none of it has been checked on the files.
   each label's end, every cell's offset (each at a string's start), the
   size of the strings against the file's end, the strings' order and
   uniqueness. The copies were compared byte for byte, and those parted by
-  NULs again with their tabs put back. The counts are its own.
+  NULs again with their tabs put back. The counts are its own. How far
+  the labels run was measured over `2da.bif`'s 209 tables by another
+  throwaway script.
 - **Reluva's reader** was run over the 515 copies, taken from the
   archives by the survey's list: each prints, by `reluva-tool odyssey
   2da`, as two more throwaway readers read it, and `tables-check` gives
@@ -275,7 +292,5 @@ this form, so none of it has been checked on the files.
 
 ## Open questions
 
-- Which copy of a table the program reads, the global archives' or
-  `2da.bif`'s: the order of search, for [phase 2](../PLAN.md#phases).
 - Which table the two functions that look rows up by label (0x673420,
   0x6735c0) read.

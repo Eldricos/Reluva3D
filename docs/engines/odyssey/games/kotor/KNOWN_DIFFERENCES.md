@@ -68,6 +68,13 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 - **An ERF's resource is found by its whole id**, not by its low 14 bits
   (0x40e49e); the two are the same in every file of the game
   ([erf.md](formats/erf.md#in-reluva)).
+- **A binary table's labels are found wherever they lie.** The program
+  keeps each label's place as 16 bits counted from the first column
+  label, so its lookups by label would miss one that starts 65,536 bytes
+  or more after it, and could find it when asked for another (0x412f8e,
+  0x41373e). Reluva's `columnIndex()` and `rowIndex()` find it. No table
+  of the game's comes near: `globalcat.2da`'s last label starts 4,825
+  bytes after the first ([2da.md](formats/2da.md#behaviour)).
 - **GFF is written in one layout**, the one 9,891 of the game's 11,136
   files use, so a file read and written again can differ in its bytes,
   though not in what it holds ([gff.md](formats/gff.md#in-reluva)).

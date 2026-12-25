@@ -244,20 +244,22 @@ tree, and writes a tree back:
   here: [the string table](tlk.md) does that.
 - **What it rejects,** with an error saying which: a file shorter than
   its header; a version other than `V3.2`; a section past the end of
-  the file; a field's data, a struct's field indices or a list past
-  their section; an index of a struct, a field or a label out of range;
-  a type over 17; a localised string whose strings run past its size; a
-  struct or a field reached twice, which a cycle or one shared by two
-  structs or fields would be; fields whose data adds up to more than
-  the field data, which only data shared between fields could; structs
-  nested over 1,024 deep (the files go 4), as the tree is read, written
-  and freed by recursion. None of these is in the game's files; without
-  the checks for what's reached twice or shared, a file of a megabyte
-  could have the reader copy gigabytes. Nor is room made for a struct's
-  fields or a list's structs before they're read: 1,025 structs nested
-  in each other could each claim a million fields, or a list of theirs a
-  million structs. It doesn't check what a kind's fields are, nor that a
-  struct's labels differ.
+  the file; a file with no structs, so no root; a field's data, a
+  struct's field indices or a list past their section; an index of a
+  struct, a field or a label out of range; a type over 17; a localised
+  string too short for its string reference and count (under 8 bytes),
+  or whose strings run past its size; a struct or a field reached
+  twice, which a cycle or one shared by two structs or fields would be;
+  fields whose data adds up to more than the field data, which only
+  data shared between fields could; structs nested over 1,024 deep (the
+  files go 4), as the tree is read, written and freed by recursion.
+  None of these is in the game's files; without the checks for what's
+  reached twice or shared, a file of a megabyte could have the reader
+  copy gigabytes. Nor is room made for a struct's fields or a list's
+  structs before they're read: 1,025 structs nested in each other could
+  each claim a million fields, or a list of theirs a million structs.
+  It doesn't check what a kind's fields are, nor that a struct's labels
+  differ.
 - **What it writes:** the sections in the header's order from byte 56,
   laid out in [the walk's order](#the-order-of-the-records), the
   commonest: each label once, in the order the fields first use it. A
@@ -265,10 +267,10 @@ tree, and writes a tree back:
   own bytes with zeros above them; for a negative CHAR or SHORT, which
   no file has, that's a guess *(guessed)*. A struct with no fields,
   which no file has either, is given `0xffffffff` for its field
-  *(guessed)*, which the reader doesn't read. Writing fails
-  for a kind or version that isn't four bytes, a label over 16
-  characters, a type over 17, a ResRef over 255, structs nested over
-  1,024 deep, or a file over 4 GB.
+  *(guessed)*. The reader doesn't read it. Writing fails for a kind or
+  version that isn't four bytes, a label over 16 characters, a type
+  over 17, a ResRef over 255, structs nested over 1,024 deep, or a file
+  over 4 GB.
 - **The game's files written back:** all 11,136 read, and each written
   and read again gives the same tree. 9,891 are written byte for byte as
   they are; the other 1,245 are the files of [the other

@@ -117,12 +117,12 @@ underscore, one is found.
 
 How the program fetches a string by its reference (0x41ddf0):
 
-- 0xFFFFFFFF, BioWare's reference for none *(published)*, gives no text
-  and no sound, and the fetch reports it found (0x41de50, 0x41e135)
+- BioWare's reference for none is 0xFFFFFFFF *(published)*. It gives no
+  text and no sound, and the fetch reports it found (0x41de50, 0x41e135)
   *(from the code)*.
 - Any other loses its top 8 bits (0x41dea9) *(from the code)*. BioWare's
-  document has bit 24 choose a module's own talk table *(published)*;
-  this program doesn't look at it *(from the code)*.
+  document has bit 24 choose a module's own talk table *(published)*.
+  This program doesn't look at it *(from the code)*.
 - The reference is looked up in each talk table loaded, up to seven, in
   turn (0x41de71). A table it's past the end of, whose entry can't be
   read, or whose entry is flagged 0x8000, is passed over. If none has it,
@@ -132,7 +132,7 @@ How the program fetches a string by its reference (0x41ddf0):
 - Beside each table it tries one of the same name with `F` after it, for
   the feminine text, and uses the first for both when there's none
   (0x41d680) *(from the code)*. BioWare's document has `dialogf.tlk` so
-  *(published)*; this release has none.
+  *(published)*. This release has none.
 - A string the feminine tables haven't got is fetched again from the
   others (0x41df4c) *(from the code)*.
 - The text is read only where bit 0 is set (0x41dfd2), and its tokens
@@ -201,7 +201,7 @@ How the program fetches a string by its reference (0x41ddf0):
 
 - Why 205 strings are flagged 0x8000, which makes the program pass them
   over. Its data holds the words 1, 2, 4 and 0x8000 in a row, between
-  `TLK ` and `V3.0` (0x736c70 to 0x736c97) *(from the code)*; what reads
+  `TLK ` and `V3.0` (0x736c70 to 0x736c97) *(from the code)*. What reads
   them isn't found.
 - Which talk tables the program loads besides `dialog.tlk`, into its
   seven places.
