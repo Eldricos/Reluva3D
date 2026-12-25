@@ -91,6 +91,13 @@ frame kept. A step passes when its record is the one committed.
   and the drawing: those must leave `mission-one` and `mission-one-1024`
   as recorded (frames to the byte, the same instruction count) unless
   the change is meant to alter what the game does.
+- **They hold for one way of installing the game.** What is in
+  `Config.txt`, and whether the CD's `lmiintro.avi` is in the folder,
+  changes how many instructions the program runs, and so the moment each
+  frame shows. The records of the runs were made from an install with the
+  installer's `Config.txt` and the movie. With another, `start`,
+  `mission-one`, `mission-one-1024` and `progress` can differ with nothing
+  broken: keep a baseline of your own, as below.
 - **On Windows and macOS** the records may differ with nothing broken:
   the game's code calls the x87's `sin`, `cos` and the like, which Reluva
   works out with the system's maths library, and the last bit of those
