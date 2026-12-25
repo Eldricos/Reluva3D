@@ -40,6 +40,7 @@ stays as it is:
 | `radius`, `height` | Its size, in map units | 1 to 256, 1 to 512 |
 | `pain_chance` | Out of 256: how often a hit makes a monster flinch | 0 to 256 |
 | `pellets` | Shots a hit-scan attack fires at once | 0 to 64 |
+| `spread` | Radians each of those shots may stray, either way; twice that at a `shadow` target | 0 to 1 |
 | `damage_min`, `damage_max` | A hit-scan or projectile attack's damage | 0 to 10000, the least no more than the most |
 | `melee_min`, `melee_max` | A close attack's damage | 0 to 10000, the least no more than the most |
 | `splash` | A projectile's or barrel's splash radius | 0 to 1024 |

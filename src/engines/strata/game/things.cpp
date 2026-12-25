@@ -568,6 +568,8 @@ void applyThing(const Reading &r, ThingDef &d, const IniSection &section, bool m
             set.toInt(d.painChance, 0, 256);
         } else if (key == "pellets") {
             set.toInt(d.pellets, 0, 64);
+        } else if (key == "spread") {
+            set.toFloat(d.spread, 0, 1);
         } else if (key == "damage_min") {
             set.toInt(d.damageMin, 0, 10000);
         } else if (key == "damage_max") {

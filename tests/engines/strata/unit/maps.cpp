@@ -575,6 +575,18 @@ void testThingsIni(const std::filesystem::path &tmp) {
     CHECK(warned(warnings, "things.ini line 15: [brute] melee_min: "));
 }
 
+// A thing's hit-scan spread, which its shoot uses, set in radians from 0 to 1.
+void testThingSpread(const std::filesystem::path &tmp) {
+    write(tmp / "things.ini", "[grunt]\nspread=0.2\n[enforcer]\nspread=2\n");
+    ThingCatalog things;
+    const float enforcer = things[things.find("enforcer")].spread;
+    const auto warnings = things.applyOverrides(tmp / "things.ini");
+    CHECK(warnings.size() == 1);
+    CHECK(warned(warnings, "things.ini line 4: [enforcer] spread: 2 is outside 0 to 1"));
+    CHECK(things[things.find("grunt")].spread == 0.2f);
+    CHECK(things[things.find("enforcer")].spread == enforcer);
+}
+
 // things.ini's weapon sections: what a weapon can't have, or no weapon has, is left as it was, with a warning.
 void testWeaponsIni(const std::filesystem::path &tmp) {
     ThingCatalog things;
@@ -1333,6 +1345,7 @@ static const reluva::test::Suite
                {"sounds by name", [](const std::filesystem::path &tmp) { testSoundsByName(tmp); }},
                {"weapons in things.ini", [](const std::filesystem::path &tmp) { testWeaponsIni(tmp); }},
                {"things.ini", [](const std::filesystem::path &tmp) { testThingsIni(tmp); }},
+               {"thing spread", [](const std::filesystem::path &tmp) { testThingSpread(tmp); }},
                {"project file", [](const std::filesystem::path &tmp) { testProjectFile(tmp); }},
                {"align across", [](const std::filesystem::path &tmp) { testAlignAcross(tmp); }},
                {"replace texture", [](const std::filesystem::path &tmp) { testReplaceTexture(tmp); }},
