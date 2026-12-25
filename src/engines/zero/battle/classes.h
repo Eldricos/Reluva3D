@@ -102,6 +102,8 @@ enum class WeaponKind : uint8_t {
     kOther,
 };
 
+struct WeaponCharge;
+
 /** A class of weapon. */
 struct WeaponClass {
     std::string name;
@@ -185,11 +187,17 @@ struct WeaponClass {
      * What it's like held longer: each a copy with what differs, from a
      * strength (0 to 1) on, the weakest first.
      */
-    std::vector<std::pair<float, WeaponClass>> charges;
+    std::vector<WeaponCharge> charges;
     /** What it is at a strength. */
     const WeaponClass &at(float strength) const;
     /** Whether it uses rounds. */
     bool hasClip() const { return rounds > 0; }
+};
+
+/** A weapon as it is from some strength on. */
+struct WeaponCharge {
+    float from = 0;
+    WeaponClass weapon;
 };
 
 /** How something shot moves and ends. */

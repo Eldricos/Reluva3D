@@ -175,7 +175,7 @@ void testWeapon() {
     charged.pressedTime = 1;
     WeaponClass full = charged;
     full.shots = 3;
-    charged.charges.emplace_back(0.9f, full);
+    charged.charges.push_back({0.9f, full});
     Weapon bow(charged, 0);
     hold.pressed = true;
     CHECK(shotsOf(bow, 1.5f, hold) == 0);

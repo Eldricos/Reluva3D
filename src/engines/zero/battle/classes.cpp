@@ -822,12 +822,12 @@ WeaponClass readWeaponClass(const ObjectClass &type) {
     out.name = type.name;
     out.kind = weaponKindOf(type.base);
     // Where the settings are for: the weapon, then each of its charges in turn.
-    std::vector<std::pair<float, WeaponClass>> charges;
+    std::vector<WeaponCharge> charges;
     for (const auto &[property, value] : type.properties) {
         if (property == hashName("NextCharge"))
-            charges.emplace_back(number(value), charges.empty() ? out : charges.back().second);
+            charges.push_back({number(value), charges.empty() ? out : charges.back().weapon});
         else
-            takeWeapon(property, value, charges.empty() ? out : charges.back().second);
+            takeWeapon(property, value, charges.empty() ? out : charges.back().weapon);
     }
     out.charges = std::move(charges);
     return out;
