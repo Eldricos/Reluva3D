@@ -320,7 +320,7 @@ void BattlePage::step(float seconds) {
             if (const SoldierAnimator::Step foot = fight.scene->stepOf(fighter->id);
                 foot != SoldierAnimator::Step::kNone)
                 fight.sounds->step(*fighter, foot == SoldierAnimator::Step::kLeft);
-        fight.sounds->update(battle, events);
+        fight.sounds->update(seconds, battle, events);
     }
     _player->setListener({fight.camera.eye(), fight.camera.right(), self.body.velocity()});
     _player->update(seconds);

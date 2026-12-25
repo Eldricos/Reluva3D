@@ -149,7 +149,7 @@ private:
     void step(float seconds);
     void updateStage(float seconds);
     void updateAir(float seconds);
-    void updateSounds(const std::vector<BattleEvent> &events);
+    void updateSounds(float seconds, const std::vector<BattleEvent> &events);
     void control(Fighter &self, float seconds);
     Fighter *self();
     BattleView view(float &fov);

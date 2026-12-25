@@ -13,11 +13,15 @@ namespace {
 // Whose loops are whose.
 ///@{
 constexpr int kVehicles = 1 << 24;
+constexpr int kTurrets = 1 << 25;
 int ofShot(int id) {
     return -1 - id;
 }
 int ofVehicle(int id) {
     return kVehicles + id;
+}
+int ofTurret(int id, size_t seat, size_t way) {
+    return kTurrets + (id * 8 + int(seat)) * 2 + int(way);
 }
 ///@}
 
@@ -165,10 +169,11 @@ void BattleSounds::takeVehicle(const Battle &battle, const BattleEvent &event) {
         play(type.recharge ? type.recharge->sound : std::string(), event.place);
     } else if (event.kind == BattleEvent::Kind::kVehicle) {
         static const std::string kNone;
-        const std::array<const std::string *, 6> sounds{&type.takeoffSound,
+        const std::array<const std::string *, 7> sounds{&type.takeoffSound,
                                                         &type.landSound,
                                                         &type.collisionSound,
                                                         &type.stepSound,
+                                                        &type.liftSound,
                                                         type.motion ? &type.motion->sound : &kNone,
                                                         &kNone};
         play(*sounds[size_t(event.vehicleEvent)], event.place);
@@ -191,6 +196,45 @@ void BattleSounds::keepVehicles(const Battle &battle) {
         }
     }
     std::erase_if(_running, [&](const auto &item) { return !battle.vehicle(item.first); });
+}
+
+// A turret sounds louder and higher the faster it turns (0x49e8c0).
+void BattleSounds::keepTurrets(float seconds, const Battle &battle) {
+    constexpr float kGrows = 3; // a second: 0.1 each thirtieth
+    constexpr float kFades = 10;
+    if (seconds <= 0)
+        return;
+    for (const auto &vehicle : battle.vehicles())
+        for (size_t i = 0; i < vehicle->seats().size(); ++i) {
+            const Seat &seat = vehicle->seats()[i];
+            const SeatClass &type = *seat.type;
+            if (type.yawSound.empty() && type.pitchSound.empty())
+                continue;
+            const auto [it, added] = _aims.try_emplace({vehicle->id(), i}, Aim{seat.yaw, seat.pitch, {}});
+            Aim &last = it->second;
+            const std::array<float, 2> turned{std::abs(std::remainder(seat.yaw - last.yaw, 6.2831853f)),
+                                              std::abs(seat.pitch - last.pitch)};
+            last.yaw = seat.yaw;
+            last.pitch = seat.pitch;
+            const std::array<float, 2> most{type.turnRate, type.pitchRate};
+            const std::array<const std::string *, 2> sounds{&type.yawSound, &type.pitchSound};
+            const std::array<float, 2> slow{type.yawSoundPitch, type.pitchSoundPitch};
+            for (size_t way = 0; way < 2; ++way) {
+                const float speed = std::clamp(turned[way] / seconds / std::max(most[way], 0.01f), 0.0f, 1.0f);
+                float &gain = last.gain[way];
+                if (speed > gain)
+                    gain = std::min(gain + kGrows * seconds, speed);
+                else
+                    gain = std::max(gain - kFades * seconds, speed);
+                if (gain <= 0.001f || !vehicle->alive())
+                    continue;
+                const int owner = ofTurret(vehicle->id(), i, way);
+                keep(owner, *sounds[way], vehicle->place(), vehicle->velocity());
+                if (const auto loop = _loops.find({owner, *sounds[way]}); loop != _loops.end())
+                    _player.tune(loop->second.playing, gain, slow[way] + (1 - slow[way]) * speed);
+            }
+        }
+    std::erase_if(_aims, [&](const auto &item) { return !battle.vehicle(item.first.first); });
 }
 
 void BattleSounds::take(const Battle &battle, const BattleEvent &event) {
@@ -239,7 +283,7 @@ void BattleSounds::take(const Battle &battle, const BattleEvent &event) {
     }
 }
 
-void BattleSounds::update(const Battle &battle, const std::vector<BattleEvent> &events) {
+void BattleSounds::update(float seconds, const Battle &battle, const std::vector<BattleEvent> &events) {
     for (const BattleEvent &event : events)
         take(battle, event);
     for (auto &[key, loop] : _loops)
@@ -261,6 +305,7 @@ void BattleSounds::update(const Battle &battle, const std::vector<BattleEvent> &
             keep(fighter->id, weapon->type().fireLoopSound, body.place(), body.velocity());
     }
     keepVehicles(battle);
+    keepTurrets(seconds, battle);
     for (const Shot &shot : battle.shots())
         if (!shot.resting)
             keep(ofShot(shot.id), shot.type->sound, shot.place, shot.velocity);

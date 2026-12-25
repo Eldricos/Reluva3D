@@ -203,6 +203,9 @@ void testPlaying(const std::filesystem::path &tmp) {
     player.fade(id, 1, 0.5f, 0);
     player.update(0);
     CHECK(std::abs(heard(mixer).first - 2500) < 50);
+    player.tune(id, 0.5f, 1);
+    player.update(0);
+    CHECK(std::abs(heard(mixer).first - 1250) < 50);
     player.stop(id);
     place.position = {200, 0, 0};
     CHECK(player.play(hashName("placed"), place) == kNotPlayed); // too far to be heard

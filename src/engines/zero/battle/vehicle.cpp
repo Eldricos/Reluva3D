@@ -574,11 +574,14 @@ void Vehicle::stride(float seconds, const Controls &controls, const Obstacles &w
         const float rate = _stance == Stance::kIdle ? 1 : std::max(std::abs(forward), 0.5f) * type.animationSpeed;
         const float from = _stepAt;
         const float last = float(_step->frames - 1);
+        constexpr float kLifts = 0.25f; // of a step
         _stepAt = std::min(_stepAt + seconds * kFrameRate * rate, last);
         const gfx::Vec3 moved = minus(rootAt(*_step, type.skeleton, _stepAt), rootAt(*_step, type.skeleton, from));
         const gfx::Mat4 way = turnOf(_yaw, 0, 0);
         const float sign = forward < 0 ? -1.0f : 1.0f;
         _velocity = times(plus(times(axisOf(way, 0), moved[0]), times(axisOf(way, 2), moved[2] * sign)), 1 / seconds);
+        if (_stance != Stance::kIdle && from < last * kLifts && _stepAt >= last * kLifts)
+            _events.push_back(VehicleEvent::kLift);
         if (_stepAt >= last)
             nextStep(walking, turn);
     }

@@ -19,7 +19,8 @@ enum class VehicleEvent : uint8_t {
     kTakeOff,
     kLand,
     kCrash, ///< Hit something hard enough to hurt.
-    kStep,  ///< A walker put a foot down.
+    kStep,  ///< A walker put a foot down,
+    kLift,  ///< or takes one up.
     kAct,   ///< A trap or a machine was set off,
     kTrap,  ///< and a trap hit what's below.
 };

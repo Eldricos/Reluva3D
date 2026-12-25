@@ -263,7 +263,8 @@ void SoundPlayer::place(Playing &playing) {
     SoundFactors factors;
     if (const auto inputs = _inputs.find(playing.id); playing.graphs && inputs != _inputs.end())
         factors = _settings.factors(*playing.graphs, playing.layer, inputs->second);
-    float gain = std::clamp(playing.gain * factors.gain, 0.0f, 1.0f) * distanceGain(sound, playing.place, factors);
+    float gain = std::clamp(playing.gain * playing.ownGain * factors.gain, 0.0f, 1.0f) *
+                 distanceGain(sound, playing.place, factors);
     playing.rank = rankOf(sound, gain);
     if (const auto fade = _fades.find(playing.id); fade != _fades.end())
         gain *= fade->second.now;
@@ -272,7 +273,7 @@ void SoundPlayer::place(Playing &playing) {
         placed ? speakersFor(_listener, playing.place->position) : speakersFor(sound.pan * factors.pan);
     const float louder = std::max(to.left, to.right);
     const float pan = to.right >= to.left ? 1 - to.left / louder : to.right / louder - 1;
-    float pitch = playing.pitch * factors.pitch;
+    float pitch = playing.pitch * playing.ownPitch * factors.pitch;
     if (placed && sound.doppler)
         pitch *= dopplerOf(_listener, *playing.place);
     _mixer.setPan(playing.handle, int(std::lround(pan * float(audio::kMaxPan))));
@@ -333,6 +334,14 @@ void SoundPlayer::move(PlayId id, const SoundPlace &place) {
     for (Request &request : _delayed)
         if (request.id == id)
             request.place = place;
+}
+
+void SoundPlayer::tune(PlayId id, float gain, float pitch) {
+    for (Playing &playing : _playing)
+        if (playing.id == id) {
+            playing.ownGain = gain;
+            playing.ownPitch = pitch;
+        }
 }
 
 void SoundPlayer::setInput(PlayId id, const std::string &input, float value) {

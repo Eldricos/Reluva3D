@@ -186,6 +186,13 @@ each second, and the other beast's weapon refills it within its
 `VehicleCollisionSound`, `FootstepSound0` and `PowerupSound` are heard as
 they say.
 
+While a seat's gun turns, `TurretYawSound` is heard, and `TurretPitchSound`
+while it goes up or down: as loud as its speed is of its fastest, coming in
+within a third of a second, and as high, from `TurretYawSoundPitch` and
+`TurretPitchSoundPitch` up (0x49e8c0). As a walker takes up a leg,
+`HydraulicSound` is heard; Reluva plays it a quarter into each step
+*(guessed)*.
+
 ## In Reluva
 
 - `VehicleClass` is what a class says, and `Vehicle` one on the map. It's
@@ -210,8 +217,8 @@ they say.
 - How the computer's soldiers of the original choose a vehicle
   (`SetAIVehicleNotifyRadius`, `VehicleType`, `NoCombatInterrupt`).
 - How far the original lets a soldier reach to get in.
-- When turrets' and walkers' legs' sounds are heard (`TurretYawSound`,
-  `HydraulicSound`). Reluva leaves them out.
+- When exactly a leg's `HydraulicSound` is heard: by the foot's height over
+  `HydraulicSoundHeight`, presumably.
 - Whether enough shots at once bring a fambaa's shield down before it's
   refilled. In Reluva none do.
 - What `CockpitTension` and `ScanningRange` do.

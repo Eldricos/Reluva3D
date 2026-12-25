@@ -178,6 +178,18 @@ private:
         case hashName("VehiclePosition"):
             out.label = value;
             return true;
+        case hashName("TurretYawSound"):
+            out.yawSound = firstWord(value);
+            return true;
+        case hashName("TurretPitchSound"):
+            out.pitchSound = firstWord(value);
+            return true;
+        case hashName("TurretYawSoundPitch"):
+            out.yawSoundPitch = number(value);
+            return true;
+        case hashName("TurretPitchSoundPitch"):
+            out.pitchSoundPitch = number(value);
+            return true;
         case hashName("EyePointOffset"):
             out.eye = vector(value);
             return true;
@@ -619,6 +631,8 @@ private:
         case hashName("FootstepSound0"):
         case hashName("FootstepSound1"):
             return text(_out.stepSound);
+        case hashName("HydraulicSound"):
+            return text(_out.liftSound);
         default:
             return;
         }

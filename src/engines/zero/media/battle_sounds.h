@@ -8,6 +8,7 @@
 #include "engines/zero/formats/foley.h"
 #include "engines/zero/media/sound_player.h"
 
+#include <array>
 #include <map>
 #include <set>
 #include <string>
@@ -25,8 +26,8 @@ public:
     BattleSounds(const BattleSounds &) = delete;
     BattleSounds &operator=(const BattleSounds &) = delete;
 
-    /** Goes on after the battle has, with what happened in it; before the player's own. */
-    void update(const Battle &battle, const std::vector<BattleEvent> &events);
+    /** Goes on by `seconds` after the battle has, with what happened in it; before the player's own. */
+    void update(float seconds, const Battle &battle, const std::vector<BattleEvent> &events);
     /** Someone's foot comes down. */
     void step(const Fighter &fighter, bool left);
     /** The sounds asked for that the map's sound level doesn't have. */
@@ -46,6 +47,7 @@ private:
     void takeVehicle(const Battle &battle, const BattleEvent &event);
     void takeSoldier(const Battle &battle, const BattleEvent &event);
     void keepVehicles(const Battle &battle);
+    void keepTurrets(float seconds, const Battle &battle);
     void keep(int owner, const std::string &name, const gfx::Vec3 &place, const gfx::Vec3 &velocity);
     void playFoley(const Fighter &fighter, FoleyMove move);
     const std::string &groundUnder(const Fighter &fighter);
@@ -57,7 +59,13 @@ private:
     Foley _foley;
     std::map<std::pair<int, std::string>, Loop> _loops; // by whose and the name
     std::map<int, SoldierState> _states;                // droidekas', the last time
-    std::map<int, bool> _running;                       // vehicles' engines, the last time
+    struct Aim {                                        // of a seat, the last time
+        float yaw = 0;
+        float pitch = 0;
+        std::array<float, 2> gain{}; // how loud it turns, across and up or down
+    };
+    std::map<std::pair<int, size_t>, Aim> _aims; // by vehicle and seat
+    std::map<int, bool> _running;                // vehicles' engines, the last time
     std::set<std::string> _unknown;
     std::map<int, std::string> _grounds; // things' groups, by their number
 };

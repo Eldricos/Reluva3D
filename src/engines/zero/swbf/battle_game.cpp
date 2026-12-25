@@ -388,7 +388,7 @@ void BattleGame::step(float seconds) {
     fight.holograms->update(seconds);
     fight.hud->update(seconds, _player, events, news);
     updateAir(seconds);
-    updateSounds(events);
+    updateSounds(seconds, events);
     fight.voices->update(seconds, _team, _player, news);
 }
 
@@ -417,12 +417,12 @@ void BattleGame::updateAir(float seconds) {
     }
 }
 
-void BattleGame::updateSounds(const std::vector<BattleEvent> &events) {
+void BattleGame::updateSounds(float seconds, const std::vector<BattleEvent> &events) {
     Fight &fight = *_fight;
     for (const auto &fighter : fight.battle.fighters())
         if (const SoldierAnimator::Step foot = fight.scene->stepOf(fighter->id); foot != SoldierAnimator::Step::kNone)
             fight.sounds->step(*fighter, foot == SoldierAnimator::Step::kLeft);
-    fight.sounds->update(fight.battle, events);
+    fight.sounds->update(seconds, fight.battle, events);
     float fov = 0;
     const BattleView from = view(fov);
     SoundListener listener{from.eye, from.facing.right, {}};

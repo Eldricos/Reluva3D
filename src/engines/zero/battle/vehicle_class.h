@@ -76,6 +76,13 @@ struct SeatClass {
     std::string pose;
     bool isExposed = false; ///< Whether they can be shot.
     bool capturesPosts = false;
+    /** What sounds while it turns across and up or down, and how high when it turns slowly (0 to 1). */
+    ///@{
+    std::string yawSound;
+    std::string pitchSound;
+    float yawSoundPitch = 1;
+    float pitchSoundPitch = 1;
+    ///@}
     bool isAutomatic = false; ///< Whether its weapons work by themselves, and nobody sits there.
     std::vector<MountedWeapon> weapons;
 };
@@ -251,6 +258,7 @@ struct VehicleClass {
     std::string ambientSound;
     std::string collisionSound;
     std::string stepSound;
+    std::string liftSound; ///< As a leg goes up.
 
     /** A ball it meets the ground, buildings and others with, in its own space. */
     struct Bumper {

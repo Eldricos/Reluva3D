@@ -70,6 +70,8 @@ public:
     void move(PlayId id, const SoundPlace &place);
     /** Gives a sound's graphs an input: "Speed", "Health". */
     void setInput(PlayId id, const std::string &input, float value);
+    /** Makes a sound louder or quieter, and higher or lower, than it would be: times as much. */
+    void tune(PlayId id, float gain, float pitch);
     /** Moves a sound's own loudness to `gain` (0 to 1) over some seconds, from `from`. */
     void fade(PlayId id, float from, float gain, float seconds);
     /** Says who hears what has a place. */
@@ -133,6 +135,8 @@ private:
         const Sound *graphs = nullptr; // a parameterized sound's, for its layer
         float gain = 1;
         float pitch = 1;
+        float ownGain = 1; // by tune()
+        float ownPitch = 1;
         std::optional<SoundPlace> place;
         float rank = 0; // how much it matters now
     };
