@@ -3,21 +3,45 @@
 
 // James Bond 007: Nightfire: the engine's MetaEngine (its name, the releases it recognises,
 // making an Engine to run one) and its Engine. Started from the template
-// (cmake/NewEngine.cmake): so far it recognises nothing and shows an empty
+// (cmake/NewEngine.cmake): so far it recognises the game and shows an empty
 // screen.
 
+#include "common/detection.h"
 #include "engines/engine.h"
 
 namespace reluva::nightfire {
 
 namespace {
 
-// The releases it recognises: files that must be there, with the MD5 of
-// their start and their size, as `reluva --hash <files...>` prints them.
-// A folder matching every file of a variant is that release.
+// Detection keys on the engine, the two game DLLs and the archive. Bond.exe
+// is left out: SafeDisc wraps it, so Reluva takes no signature of it, and
+// an official patch's launcher may differ from 1.0's.
 const std::vector<GameVariant> kVariants = {
-    // {"<game id>", "<Game name> (<release>)", "en", "windows",
-    //  {{"<file>", "<md5>", <size>}, {"<other file>", "", -1}}},
+    // The English retail release, 1.0 by its readme and by the version
+    // engine.dll reports when no patch has left a sierra.inf (0x43057ea0).
+    {"nightfire",
+     "James Bond 007: Nightfire",
+     "en",
+     "windows",
+     {{"engine.dll", "3a4b749e458ab7be25e2229c323cfe2e", 1273856},
+      {"bond/dlls/game.dll", "37935962d917807a817bf4b92e231b8c", 1560576},
+      {"bond/cl_dlls/client.dll", "48ac138394fdf7fb26b135cc2924605e", 708608},
+      {"bond/assets.007", "dcde817196271f1afeb8f282e3eec64e", 484612793}}},
+};
+
+// The same game by its files' names alone, for releases not in kVariants:
+// used only when nothing there matches. It can't run without any of the
+// four; bond/assets.007, the game's own archive, is what keeps another
+// game with an engine.dll from being taken for it.
+const std::vector<GameVariant> kFallback = {
+    {"nightfire",
+     "James Bond 007: Nightfire (unknown release)",
+     "",
+     "windows",
+     {{"engine.dll", "", -1},
+      {"bond/dlls/game.dll", "", -1},
+      {"bond/cl_dlls/client.dll", "", -1},
+      {"bond/assets.007", "", -1}}},
 };
 
 /**
@@ -61,12 +85,12 @@ public:
     const char *name() const override { return "James Bond 007: Nightfire"; }
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
-        return detectFromTable(id(), kVariants, dir);
+        auto found = detectFromTable(id(), kVariants, dir);
+        if (found.empty())
+            found = detectFromTable(id(), kFallback, dir);
+        return found;
     }
 
-    // Before adding a game to kVariants, follow the launcher integration
-    // checklist in docs/launcher-integration.md: metadata/<game-id>.ini,
-    // iconCandidates, addons/addToImport and titleInfo as applicable.
     // Use the shared System clock and focus-pause policy in gameplay.
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
         return std::make_unique<NightfireEngine>(system, target);

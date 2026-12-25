@@ -12,14 +12,14 @@ Engine id `nightfire`, in `src/engines/nightfire/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| | | | | | Not yet recognised |
+| James Bond 007: Nightfire | `nightfire` | Electronic Arts, 2002 | Windows | English 1.0 (`engine.dll`, the two game DLLs, `assets.007`); any other by its files' names, as an unknown release | Recognised; not played yet |
 
 ## Where it stands
 
 <!-- What works now, in a few lines, kept up to date. Plans, phases and
 dated progress go in PLAN.md (docs/templates/plan.md), not here. -->
-Started from the template: it recognises nothing yet, and shows an empty
-screen.
+Started from the template: it recognises the game in the folder it was
+installed to, and shows an empty screen.
 
 ## Using it
 
