@@ -22,7 +22,8 @@ namespace reluva::familyfeud {
 constexpr int kFamilies = 2;
 constexpr int kPeoplePerFamily = 5;
 constexpr int kPeople = kFamilies * kPeoplePerFamily;
-constexpr int kFaceOffMembers = 4;  // those who have pictures for a face-off: dad, mom, brother and sister
+constexpr int kFaceOffMembers = 4; // those who have pictures for a face-off: dad, mom, brother and sister
+constexpr int kComputerNames = 5;
 constexpr int kTicksPerSecond = 64; // the game's clock, which its tunes and delays count in
 
 /** One of the ten people behind the desks: the frames f1.cut and f2.cut have of them. */
@@ -102,6 +103,8 @@ public:
     /** Those who face off, in the order they do. */
     const std::array<FaceOffMember, kFaceOffMembers> &faceOffMembers() const { return _members; }
 
+    /** The names the computer's family may have. */
+    const std::array<std::string, kComputerNames> &computerNames() const { return _computerNames; }
     /** What comes before a question's text, with its space ("NAME A "): by Question::opener. */
     const std::array<std::string, kOpeners> &openers() const { return _openers; }
     /** Letters exchanged in a typed answer that isn't right as it is: a letter, then what it's tried as. */
@@ -121,6 +124,7 @@ private:
     std::array<std::array<int, 7>, kFamilies> _sorry{};
     std::array<std::array<int, 8>, kFamilies> _turning{};
     std::array<FaceOffMember, kFaceOffMembers> _members;
+    std::array<std::string, kComputerNames> _computerNames;
     std::array<std::string, kOpeners> _openers;
     std::vector<std::string> _letterSwaps;
     std::vector<std::string> _pairSwaps;

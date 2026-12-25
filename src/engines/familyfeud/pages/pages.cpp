@@ -222,6 +222,8 @@ private:
 class WordPage : public Page {
 public:
     explicit WordPage(const GameData &data) {
+        for (const std::string &name : data.program().computerNames())
+            _rows.push_back("Computer's family: " + name);
         for (const std::string &opener : data.program().openers())
             _rows.push_back("Opening: \"" + opener + "\"");
         for (const std::string &swap : data.program().letterSwaps())
@@ -234,7 +236,7 @@ public:
     void draw(Surface &screen) const override {
         drawList(screen, _rows, _current);
         drawInfo(screen, "menu.exe: " + ofCount(_current, _rows.size()),
-                 "How questions open, and what's exchanged in a typed answer that isn't right");
+                 "The computer's names, how questions open, and what's exchanged in a typed answer that isn't right");
     }
     void handleKey(uint32_t key) override {
         if (key == key::kUp || key == key::kDown)

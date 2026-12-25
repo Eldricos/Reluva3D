@@ -25,6 +25,7 @@ constexpr size_t kMoveCountsAt = 0x15E6;
 constexpr size_t kFirstMovesAt = 0x15EE;
 constexpr size_t kStandingAt = 0x15F6;
 constexpr size_t kMovesAt = 0x1692;
+constexpr size_t kNamesAt = 0x4A2;       // (0x4fbb)
 constexpr size_t kOpenersAt = 0x4E0;     // (0x3116)
 constexpr size_t kLetterSwapsAt = 0x516; // (0x7b04), as the next
 constexpr size_t kPairSwapsAt = 0x58E;
@@ -33,7 +34,8 @@ constexpr size_t kPersonSize = 10;
 constexpr size_t kStandingSize = 12;
 constexpr size_t kMoveSize = 14;
 constexpr int kMovesPerFamily = 22;
-constexpr int kMaxSwaps = 100; // far more than there are, to stop at in a table that has no end
+constexpr size_t kNameRoom = 15; // letters of a family's name
+constexpr int kMaxSwaps = 100;   // far more than there are, to stop at in a table that has no end
 constexpr int kMaxNotes = 1000;
 
 // The files in the order their pictures' tables have them (0x37b3).
@@ -215,6 +217,11 @@ Error Program::load(std::span<const uint8_t> file) {
             }
     }
 
+    for (size_t i = 0; i < _computerNames.size(); ++i) {
+        _computerNames[i] = data.text(kNamesAt + i * 2);
+        if (_computerNames[i].empty() || _computerNames[i].size() > kNameRoom)
+            return misplaced("the computer's names");
+    }
     for (size_t i = 0; i < _openers.size(); ++i) {
         _openers[i] = data.text(kOpenersAt + i * 2);
         if (_openers[i].size() > kQuestionRoom || _openers[i].empty() != (i == 0))

@@ -33,6 +33,7 @@ void testTables(const std::filesystem::path & /*tmp*/) {
     CHECK(sister.moves[0].size() == 2 && sister.moves[0][0].offset == 16 && sister.moves[0][1].offset == 36);
     CHECK(sister.moves[1][0].offset == 36 && sister.moves[1][0].x == 32);
 
+    CHECK(program.computerNames()[0] == "ONES" && program.computerNames()[4] == "FIVES");
     CHECK(program.openers()[0].empty() && program.openers()[5] == "SHOW ME ");
     CHECK(program.letterSwaps() == std::vector<std::string>({"XY", "VW"}));
     CHECK(program.pairSwaps().size() == 3 && program.pairSwaps()[2] == "ZZSS");
@@ -69,6 +70,7 @@ void testOthers(const std::filesystem::path & /*tmp*/) {
         {0x15E6 + 2, 0, "face-off's moves"},
         {0x15EE + 6, 21, "face-off's moves"},
         {0x1692 + 10, 2, "face-off's moves"},
+        {0x4A2 + 8, 0x4A1, "computer's names"},
         {0x4E0, 0x4E0, "questions' openings"},
         {0x4E2, 0xFFFF, "questions' openings"},
         {0x516, 0x3000, "letters it exchanges"},

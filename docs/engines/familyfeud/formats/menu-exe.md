@@ -93,11 +93,12 @@ nine of them copies of these to the byte.
 
 | Offset | What |
 |---|---|
+| 0x4a2 | Pointers to the five names the computer's family may have ([champions.md](../systems/champions.md#names)) |
 | 0x4e0 | Pointers to the six ways a question opens, the first of them empty ([ff.md](ff.md)) |
 | 0x516 | Pointers to 14 texts of two letters: a letter, and what it's exchanged for in an answer that isn't right as it's typed |
 | 0x58e | Pointers to 18 texts of four letters: the same for pairs of letters |
 
-A pointer to an empty text ends each of the last two. The answer matcher
+A pointer to an empty text ends each of the last two tables. The answer matcher
 uses them ([answers.md](../systems/answers.md#the-tries)).
 
 ## In Reluva

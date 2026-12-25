@@ -49,6 +49,7 @@ public:
                 for (const int family : {0, 1})
                     words(0x1692 + size_t(family * 22 + move) * 14, {60, 7 + family, 4, 1, 16, i ^ family, 1});
         }
+        pointers(0x4A2, {"ONES", "TWOS", "THREES", "FOURS", "FIVES"});
         const std::array<const char *, 6> openers = {"", "PICK A ", "SAY ", "GUESS A ", "GUESS AN ", "SHOW ME "};
         for (size_t i = 0; i < openers.size(); ++i)
             pointer(0x4E0 + i * 2, openers[i]);
