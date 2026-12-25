@@ -6,7 +6,6 @@
 #include "common/log.h"
 #include "engines/paganitzu/formats/pictures.h"
 
-#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <string>
@@ -37,8 +36,10 @@ const PictureLibrary::Entry *Artwork::find(const PictureLibrary &library, std::s
         return library.find(name);
     if (&library == &ending && part == 1)
         return library.find(std::string(name.substr(0, name.find('.'))) + ".CGA");
-    const auto *const named = std::ranges::find(kCgaNames, name, &decltype(kCgaNames)::value_type::first);
-    return library.find(named == kCgaNames.end() ? name : named->second);
+    for (const auto &[ega, cga] : kCgaNames)
+        if (name == ega)
+            return library.find(cga);
+    return library.find(name);
 }
 
 Error Artwork::load(const Part &part, const std::filesystem::path &dir, Display display) {
