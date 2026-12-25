@@ -28,10 +28,16 @@ reluva_add_engine(jedi
         game/cut_scenes.cpp
         game/film_player.cpp
         game/film_sounds.cpp
+        game/front_end.cpp
         game/player_files.cpp
         game/scene_music.cpp
         game/text_crawl.cpp
-        game/transition.cpp)
+        game/transition.cpp
+        menus/agent_menu.cpp
+        menus/briefing_menu.cpp
+        menus/menu.cpp
+        menus/menu_screen.cpp
+        menus/mission_menu.cpp)
 
 # Its data viewer, for reluva-viewer only: reluva, which players get,
 # doesn't link it. See docs/DEVELOPMENT.md (The data viewer).
@@ -52,8 +58,10 @@ reluva_add_engine_tools(jedi
     SOURCES
         tools/files.cpp
         tools/formats.cpp
+        tools/menus.cpp
         tools/pages.cpp
-        tools/scenes.cpp)
+        tools/scenes.cpp
+        tools/shots.cpp)
 
 # Its tests (tests/engines/jedi/), in reluva-tests: the unit tests by
 # topic, and the engine test, without game files (its record in
@@ -65,12 +73,13 @@ reluva_add_engine_tests(jedi
         ${tests}/unit/cut_scenes.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/films.cpp
+        ${tests}/unit/menus.cpp
         ${tests}/unit/pictures.cpp
         ${tests}/unit/player_files.cpp
         ${tests}/unit/texts.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.archives unit.cut_scenes unit.detection unit.films unit.pictures unit.player_files
+        unit.archives unit.cut_scenes unit.detection unit.films unit.menus unit.pictures unit.player_files
         unit.texts engine)
 
 # Its engine test with the game's own files, a ctest test per step: skipped
@@ -81,4 +90,4 @@ reluva_add_gamedata_test(jedi
     GAME darkforces
     ENV RELUVA_DARKFORCES
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release formats scenes)
+    STEPS release formats scenes menus)

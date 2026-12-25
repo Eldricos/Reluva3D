@@ -13,6 +13,7 @@
 | `jedi.unit.cut_scenes` | Cuts, every way the picture and the colours change; what stays on the screen; a film's frames, commands and crawling text; sounds, their volumes and the player's, pans, fades and ends; the music's cues; one scene after another, keys, missing archives and lists that go round; a whole scene heard and seen |
 | `jedi.unit.detection` | Recognising the game, by names in capitals or small letters, with and without the added opening scene's files; not taking the demo, or an install without its levels, for it; its title; Verify Game Files on a whole copy, a damaged one, one with a file missing, and one with an archive cut short |
 | `jedi.unit.films` | Films and music files: each as it should come out, cut short at each byte, and damaged |
+| `jedi.unit.menus` | Each menu on pictures and keys made up for it: agents made, sorted, chosen and removed, by keys and mouse; a briefing's text, how far it scrolls, and its difficulties; the menu in a mission and its questions; every row of the settings, by keys and mouse, and the joystick's steps; how a message's lines break; pictures that are missing |
 | `jedi.unit.pictures` | Textures, sprites, the cut scenes' pictures, fonts, palettes and sounds: each as it should come out, cut short at each byte, and damaged |
 | `jedi.unit.player_files` | The agents' file and the settings': written and read again, cut short at each byte, damaged, and with numbers out of their ranges; where each is read from, that the install's is never written, and a folder that can't be |
 | `jedi.unit.texts` | How lines and numbers are read; levels, objects, scripts, goals, models, paths, messages and lists: each as it should come out, wrong in ways the game would stop at, and damaged |
@@ -21,10 +22,13 @@
 
 `jedi.engine` (`tests/engines/jedi/engine.cpp`), without the game's files:
 a made-up game is found and started, and plays its opening, made for the
-test, to the end, or until the player leaves; with a `CUTSCENE.LST` added
-beside it; and with an instrument file that isn't there, which the player is
-told of. What it showed and how long it took is compared with its record
-(`data/engine-record.txt`).
+test, to the end, or until the player leaves. The player makes an agent, sees
+the first mission's scene and briefing and what's there in place of the
+mission, changes a setting and leaves; the next time the agent is there still.
+It's also played with a `CUTSCENE.LST` added beside it; with an instrument
+file that isn't there, and a folder that can't be written, which the player is
+told of; and without a file the menus need. What it showed and how long it took
+is compared with its record (`data/engine-record.txt`).
 
 ### The game-files test
 
@@ -36,6 +40,7 @@ has it ([DEVELOPMENT.md](../../../../DEVELOPMENT.md#engine-tests)).
 |---|---|
 | `jedi.gamedata.release` | Which release it is |
 | `jedi.gamedata.formats` | Every file of the kinds Reluva reads, in all the archives, read to its end: how many of each kind, and a checksum of what they hold |
+| `jedi.gamedata.menus` | The menus, with an agent made up for it who has come to the last mission: what each shows, and every mission's briefing, at its top and its end |
 | `jedi.gamedata.scenes` | The cut scenes from the opening on, and then every other in the list, played at once without a window: when each came on, how long it took and what it showed |
 
 There's no record in the repository yet. A record is kept for a release,
@@ -54,22 +59,35 @@ copy of your own, outside the repository, name a folder for it in
 
 ## A playthrough by hand
 
-Only the opening plays yet. In the launcher, with a real copy:
+The missions can't be played yet. In the launcher, with a real copy:
 
 - **Add Game...** finds "Star Wars: Dark Forces (1.0, English)", or
   "(unknown release)" for a copy with changed levels; and finds the same
   with `CUTSCENE.LST` and `LFD/GEARUP.LFD` as without them.
-- The details panel says *Detection only*, and that only the opening plays,
-  with a generated icon.
+- The details panel says *Detection only*, and that the missions can't be
+  played yet, with a generated icon.
 - **Verify Game Files** passes; with a file taken out, or cut short, it
   names that file.
 - **Play** shows the opening with music and sound: the LucasArts logo, the
   Star Wars logo, the crawling text, the ship over the planet, and the title
   with its credits; with the added files, Kyle arming himself before the
-  title. Then it says that only the opening plays yet, and the launcher goes
-  on.
+  title. Then comes the agent menu.
 - In the opening, Space or the left mouse button goes to the next scene, and
   Esc, Enter or the right mouse button ends it.
+- **New Agent** takes a typed name, and the agent is in the list. *Remove
+  Agent* asks, and takes one away. The arrows, Tab and the mouse choose.
+- **Begin Mission** shows the briefing. Its text scrolls with the arrows, Page
+  Up, Page Down, and the two buttons, also held; Easy, Med and Hard light up as
+  they're chosen. *Cancel* goes back to the agents.
+- *OK* there says that missions can't be played yet, and then shows the menu
+  that Esc opens in one. *Configuration* changes by the arrows and by dragging
+  a bar, *Calibrate Joystick* goes through its three steps with Space, and
+  *Abort Mission* goes back to the agents.
+- **DOS** in the agent menu asks, and goes back to the launcher. Started again,
+  the game has the same agents, difficulty and settings; the install's folder
+  has nothing new in it.
+- The cut scenes' music and sounds are as loud as *Configuration* says from
+  the next scene on.
 - With a sound font set as *Music Instruments*, the music plays on it.
 
 ## Last checked
@@ -81,3 +99,4 @@ Only the opening plays yet. In the launcher, with a real copy:
 | 2026-12-25 | English, with levels a fan has changed; and the same without the files added to it | Linux, `reluva-tool` | Every file of the kinds read (`formats`), none refused; each page of the viewer drawn (`page`) and looked at, on some of its files; `reluva-viewer` run on a virtual screen, its pages turned and a sound played; Verify Game Files' own check on a copy with `SOUNDS.GOB` and `JABBA1.LFD` cut short and `PIT.LFD` taken out, which names the three |
 | 2026-12-25 | The same two copies | Linux, on a virtual screen, its sound to a file | The opening played from the game's entry, with the added scene in the one and without it in the other: each scene gone on from with Space, the last ended with Esc, then the message, by scripted keys and screenshots; music and sounds in the file. Not tried with a sound font, nor heard through speakers |
 | 2026-12-25 | The same two copies, and four lists of our own for the scenes of the missions | Linux, `reluva-tool`, against the original in DOSBox | Every cut scene's pictures, notes and sounds ([how it came out](systems/cut-scenes.md#sources-and-checks)); the viewer's *Films* and *Music* pages looked at, and played on a virtual screen; keys pressed on each file's page, and the scenes played, under the address and undefined-behaviour sanitizers |
+| 2026-12-25 | English, with levels a fan has changed; and the stand-in for the English release | Linux, `reluva-tool`, against the original in DOSBox; and the launcher on a virtual screen | Every menu and briefing, pixel by pixel ([how it came out](systems/menus.md#sources-and-checks)), and agents and settings taken from each to the other. In the launcher, by scripted keys, typing and mouse: agents made and removed, a briefing, the message, the settings by keys and by dragging, the joystick's steps with Space, and both files kept in Reluva's folder while the install's stayed as it was. Not tried with a joystick, nor the volumes heard through speakers |

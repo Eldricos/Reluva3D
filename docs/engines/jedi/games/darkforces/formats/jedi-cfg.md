@@ -5,7 +5,7 @@
 ## Overview
 
 What the player has set in the game's *Configuration* menu
-and in `INSTALL.EXE`: how much
+([menus.md](../systems/menus.md#configuration)) and in `INSTALL.EXE`: how much
 is drawn, the volumes, and the keys. It's beside `DARK.EXE`.
 
 ## Layout
@@ -107,6 +107,7 @@ keys they have at first:
   action had another key, which shows which is which.
 - **How it was checked:** every row changed in Reluva, and the file opened
   in the original, whose menu showed the same, but for the joystick, which it
-  turns off where there is none. The same keys pressed in both
+  turns off where there is none
+  ([menus.md](../systems/menus.md#the-joystick)). The same keys pressed in both
   menus wrote the same settings. And `jedi.unit.player_files`: whole, cut
   short at each byte, damaged, and with numbers out of their ranges.

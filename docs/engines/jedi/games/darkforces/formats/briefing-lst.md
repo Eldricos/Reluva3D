@@ -25,7 +25,8 @@ count, so the last is never seen.
 
 `parseBriefings` (`src/engines/jedi/formats/lists.h`) reads it. The data
 viewer's *Texts* page shows it, and `reluva-tool jedi formats <install> lst`
-reads it. No briefing is shown yet.
+reads it. How a briefing is shown is in
+[menus.md](../systems/menus.md#the-briefing).
 
 ## Sources and checks
 

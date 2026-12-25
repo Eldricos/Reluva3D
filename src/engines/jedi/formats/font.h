@@ -31,6 +31,8 @@ struct Font {
         const int i = int(uint8_t(c)) - first;
         return i >= 0 && size_t(i) < glyphs.size() ? &glyphs[size_t(i)] : nullptr;
     }
+    /** How wide a text is, a pixel between its letters. */
+    int width(std::string_view text) const;
 };
 
 /** An .fnt, whose pixels are the palette's colours (docs/engines/jedi/games/darkforces/formats/fnt.md). */

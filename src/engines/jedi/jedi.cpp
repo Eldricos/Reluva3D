@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // The Jedi engine's MetaEngine: what the launcher knows of its games; and
-// the Engine that starts them. Only the opening plays yet
+// the Engine that starts them. The missions don't play yet
 // (docs/engines/jedi/games/darkforces/PLAN.md).
 
 #include "audio/mixer.h"
@@ -11,15 +11,17 @@
 #include "engines/engine.h"
 #include "engines/jedi/detection.h"
 #include "engines/jedi/game/cut_scenes.h"
+#include "engines/jedi/game/front_end.h"
+#include "engines/jedi/game/player_files.h"
 #include "engines/jedi/game_files.h"
 
 namespace reluva::jedi {
 
 namespace {
 
-constexpr const char *kNotYet = "Only the opening plays in Reluva yet, not the menus or the missions.";
+constexpr const char *kNotYet = "The missions can't be played in Reluva yet, only what comes before them.";
 
-/** The game, which so far is its opening. */
+/** The game, up to its missions. */
 class JediEngine : public Engine {
 public:
     JediEngine(System &system, GameTarget target) : _sys(system), _target(std::move(target)) {}
@@ -46,7 +48,13 @@ private:
         CutScenes scenes(_sys, files, mixer, mixer ? instruments() : audio::MidiPlayer::MakeSynth());
         if (Error err = scenes.open())
             return err;
-        return scenes.play(CutScenes::kOpening) ? Error::fail(kNotYet) : Error::success();
+        PlayerFiles player(_target.path, _target.savePath);
+        player.read();
+        FrontEnd frontEnd(_sys, files, scenes, player);
+        if (Error err = frontEnd.open())
+            return err;
+        frontEnd.run();
+        return Error::success();
     }
 
     // What the music plays on: the player's own instruments, or nothing for

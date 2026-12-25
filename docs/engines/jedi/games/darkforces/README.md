@@ -30,11 +30,13 @@ listing is, is in
 - Its files are read, and can be looked at in the data viewer
   (`reluva-viewer`,
   [DEVELOPMENT.md](../../../../DEVELOPMENT.md#the-data-viewer)).
-- Starting it plays the opening, with its sound and music, and then says that
-  the menus and missions aren't there yet. The way there, in phases, is in
-  [PLAN.md](PLAN.md).
-- All of its other cut scenes play too, but only in the engine's tools:
-  the missions are what they belong to.
+- Starting it plays the opening, with its sound and music. Then agents can be
+  made and chosen, each mission's cut scene and briefing seen, and the game's
+  settings changed.
+- The missions can't be played yet: where one would start, the game says so.
+  The way there, in phases, is in [PLAN.md](PLAN.md).
+- The cut scenes that follow a mission play too, but only in the engine's
+  tools.
 
 ## Using it
 
@@ -58,6 +60,12 @@ edition's folder.
   instruments, which sound like a sound card of the time.
 - **In a cut scene,** Space or the left mouse button goes to the next, and
   Esc, Enter or the right mouse button leaves them all.
+- **Your agents and settings** are kept in Reluva's own folder for the game,
+  as `DARKPILO.CFG` and `JEDI.CFG`. Until there are any, the install's are
+  read; Reluva never writes those. The original can read Reluva's: copy them
+  beside `DARK.EXE`.
+- **In the menus,** the mouse, the arrows and Tab choose, and each button has
+  its underlined letter. Enter goes on, and Esc goes back.
 - **Manual and Documents** offers the digital edition's `Manual.pdf`, and
   `README.TXT`, where they are.
 - **The icon** is one the launcher draws, as a DOS program has none.
@@ -70,6 +78,7 @@ edition's folder.
 | [PLAN.md](PLAN.md) | The phases, what each must show, and the decisions |
 | [systems/game-files.md](systems/game-files.md) | The game's files, telling its releases apart, and how the program finds a file |
 | [systems/cut-scenes.md](systems/cut-scenes.md) | How a cut scene plays: time, pictures, cuts, the crawling text, sounds and music |
+| [systems/menus.md](systems/menus.md) | The agent menu, the briefings, the menu in a mission and the settings |
 | [formats/](#file-formats) | A page for each kind of file |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |

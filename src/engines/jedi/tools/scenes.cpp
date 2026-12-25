@@ -7,16 +7,14 @@
 #include "audio/midi_synth.h"
 #include "audio/mixer.h"
 #include "audio/wav.h"
-#include "common/headless_system.h"
 #include "common/stream.h"
 #include "devtools/tool.h"
 #include "engines/jedi/formats/settings.h"
 #include "engines/jedi/game/cut_scenes.h"
 #include "engines/jedi/pages/describe.h"
-#include "image/image.h"
+#include "engines/jedi/tools/shots.h"
 
 #include <algorithm>
-#include <array>
 #include <cinttypes>
 #include <cstdio>
 #include <cstdlib>
@@ -86,7 +84,7 @@ struct Shown {
 };
 
 /** The screen and the speakers. */
-class RecordingSystem : public reluva::HeadlessSystem {
+class RecordingSystem : public jedi::ShotSystem {
 public:
     /** Every so many milliseconds; 0: each time the screen changes. */
     void takeShots(std::filesystem::path folder, uint64_t every) {
@@ -99,28 +97,24 @@ public:
     const std::map<int, Shown> &shown() const { return _shown; }
     const std::vector<int16_t> &heard() const { return _heard; }
 
-    void setPalette(const reluva::Color *colors, int start, int count) override {
-        std::copy_n(colors, count, _palette.begin() + start);
-    }
     void updateScreen(const reluva::Surface &screen) override {
-        HeadlessSystem::updateScreen(screen);
-        _screen = screen;
+        ShotSystem::updateScreen(screen);
         Shown &scene = _shown[_scenes->current()];
         if (scene.pictures++ == 0)
             scene.from = getMillis();
         scene.to = getMillis();
         scene.sum.add(getMillis() - scene.from);
         scene.sum.add(screen.pixels);
-        for (const reluva::Color &c : _palette)
+        for (const reluva::Color &c : palette())
             scene.sum.add(uint64_t(c.r) << 16 | uint64_t(c.g) << 8 | c.b);
         if (!_shots.empty() && !_every)
-            shoot(getMillis());
+            shootAt(getMillis());
     }
 
     void delayMillis(uint32_t ms) override {
         const uint64_t end = getMillis() + ms;
         for (; _every && _next <= end; _next += _every)
-            shoot(_next);
+            shootAt(_next);
         HeadlessSystem::delayMillis(ms);
         const size_t samples = size_t(getMillis() * uint64_t(audioRate()) / 1000) * 2;
         if (!_mixer || samples <= _heard.size())
@@ -131,18 +125,10 @@ public:
     }
 
 private:
-    void shoot(uint64_t time) const {
-        reluva::image::Image image;
-        image.w = _screen.w;
-        image.h = _screen.h;
-        for (const uint8_t pixel : _screen.pixels) {
-            const reluva::Color &c = _palette[pixel];
-            image.rgba.insert(image.rgba.end(), {c.r, c.g, c.b, 255});
-        }
+    void shootAt(uint64_t time) const {
         char name[32];
         std::snprintf(name, sizeof name, "%07" PRIu64 ".png", time);
-        if (image.w && !reluva::writeFile(_shots / name, reluva::image::encodePng(image)))
-            std::fprintf(stderr, "can't write %s\n", name);
+        write(_shots / name, picture());
     }
 
     std::filesystem::path _shots;
@@ -152,8 +138,6 @@ private:
     const jedi::CutScenes *_scenes = nullptr;
     std::map<int, Shown> _shown;
     std::vector<int16_t> _heard;
-    std::array<reluva::Color, 256> _palette{};
-    reluva::Surface _screen;
 };
 
 int cmdScenes(int argc, char **argv) {

@@ -2,20 +2,18 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Dark Forces as a whole, without the game's files: a folder made up here,
-// with an opening of its own. What happens goes in a record
-// (tests/support/record.h), compared with
+// with an opening and menus of its own, and a player who makes an agent and
+// goes up to the first mission, which can't be played yet. What happens goes
+// in a record (tests/support/record.h), compared with
 // tests/engines/jedi/data/engine-record.txt.
 //
 //   reluva-tests jedi.engine [--update]
-//
-// Only the opening plays yet, so once it's over the game says so.
 
-#include "common/events.h"
-#include "common/headless_system.h"
 #include "common/settings.h"
 #include "engines/registry.h"
 #include "tests/engines/jedi/films.h"
 #include "tests/engines/jedi/install.h"
+#include "tests/engines/jedi/menus.h"
 #include "tests/support/record.h"
 #include "tests/support/test.h"
 
@@ -26,25 +24,16 @@ using namespace reluva;
 
 namespace {
 
-// A computer with sound, and a player who may close the window after a while.
-class Computer : public HeadlessSystem {
+// A computer with sound, and a player who closes the window once done.
+class Computer : public test::MenuPlayer {
 public:
-    explicit Computer(uint64_t closes = 0) : _closes(closes) {}
-
     void setPalette(const Color *colors, int, int count) override {
         for (int i = 0; i < count; ++i)
             screens.i32(colors[i].r << 16 | colors[i].g << 8 | colors[i].b);
     }
     void updateScreen(const Surface &screen) override {
-        HeadlessSystem::updateScreen(screen);
+        MenuPlayer::updateScreen(screen);
         screens.i32(int32_t(getMillis())).bytes(screen.pixels);
-    }
-    bool pollEvent(Event &event) override {
-        if (!_closes || getMillis() < _closes)
-            return false;
-        event = {};
-        event.type = EventType::kQuit;
-        return true;
     }
     Error startAudio(AudioCallback) override { return Error::success(); }
     void showError(const std::string &, const std::string &text) override { told = text; }
@@ -52,9 +41,6 @@ public:
     /** What was shown, and when. */
     test::Hash screens;
     std::string told;
-
-private:
-    uint64_t _closes;
 };
 
 // Two scenes, a picture that comes out of black, with music, and the text
@@ -84,9 +70,10 @@ void makeOpening(const std::filesystem::path &dir) {
                         {"p.PLTT", ramp},
                         {"textcraw.DELT", makeDelta(0, 0, 298, 440, 0xff)}}));
     writeBytes(dir / "DARK.GOB",
-               makeGob({{"CUTSCENE.LST", bytesOf("CUT 1.0\r\nCUTS 3\r\n10: logo.lfd logo 10 20 30 1 100\r\n"
+               makeGob({{"CUTSCENE.LST", bytesOf("CUT 1.0\r\nCUTS 4\r\n10: logo.lfd logo 10 20 30 1 100\r\n"
                                                  "20: gearup.lfd gearup 10 30 0 0 100\r\n"
-                                                 "30: ftextcra.lfd text 10 0 0 0 100\r\n")},
+                                                 "30: ftextcra.lfd text 10 0 0 0 100\r\n"
+                                                 "100: logo.lfd logo 10 0 0 1 100\r\n")},
                         {"CUTMUSE.TXT", bytesOf("SEQUENCE: 1\r\nCUE: one\r\nA 1 A 1\r\n")},
                         {"ONE.GMD", makeMusic({{0, 0xc0, 0, 0, 0x90, 60, 100, 0x83, 0x60, 0x80, 60, 0}})}}));
 }
@@ -101,6 +88,7 @@ void engineTest(const std::filesystem::path &tmp) {
     rec.add("detect.empty", static_cast<int64_t>(engine->detect(dir).size()));
     test::makeDarkForces(dir);
     makeOpening(dir);
+    test::makeMenus(dir);
     const auto found = engine->detect(dir);
     rec.add("detect.games", static_cast<int64_t>(found.size()));
     if (found.empty())
@@ -117,17 +105,47 @@ void engineTest(const std::filesystem::path &tmp) {
         rec.add(name + ".screens", system.screens.hex());
         return err;
     };
-    Computer whole;
-    const Error err = run("run", whole);
-    CHECK(err && err.message.find("Only the opening plays") != std::string::npos);
     // Closing the window ends it with nothing to say.
-    Computer closed(500);
+    Computer closed;
+    closed.wait(300);
     CHECK(!run("closed", closed));
+
+    // The whole opening, a new agent, the first mission's scene and briefing,
+    // the message there is instead of it, the settings, and back to leave.
+    target.savePath = tmp / "saves";
+    Computer whole;
+    whole.wait(3400)
+        .type("Tester")
+        .press({key::kReturn, 'b'})
+        .wait(2000)
+        .press({'h', 'o', 'o', 'c', key::kLeft, 'o', 'a', 'y'})
+        .look([&] { CHECK(whole.at(21, 34) == test::kBarColor); })
+        .press({'d', 'y'});
+    CHECK(!run("run", whole) && whole.idle() && whole.told.empty());
+    CHECK(std::filesystem::file_size(target.savePath / "DARKPILO.CFG") == 14943);
+    CHECK(std::filesystem::file_size(target.savePath / "JEDI.CFG") == 258);
+    CHECK(!std::filesystem::exists(dir / "DARKPILO.CFG") && !std::filesystem::exists(dir / "JEDI.CFG"));
+
+    // The next time the agent is there, and so is what was chosen for the mission.
+    Computer again;
+    again.press({key::kEscape})
+        .wait(300)
+        .press({key::kEscape})
+        .wait(300)
+        .press({'b'})
+        .wait(300)
+        .press({key::kEscape})
+        .wait(300)
+        .look([&] { CHECK(again.at(255, 185) == 66); })
+        .press({'c', 'r', 'y'})
+        .look([&] { CHECK(again.at(21, 34) == test::kBarColor && again.at(24, 38) == test::kBarColor); })
+        .press({key::kEscape, 'y'});
+    CHECK(!run("again", again) && again.idle());
 
     // Instruments that can't be used are said to be, and it still plays.
     for (const std::string file : {"", "none.sf2"}) {
         target.settings[settings::kMidiInstruments] = file;
-        Computer system(500);
+        Computer system;
         CHECK(!engine->create(system, target)->run());
         CHECK(file.empty() ? system.told.empty() : system.told.find(file) != std::string::npos);
     }
@@ -137,7 +155,21 @@ void engineTest(const std::filesystem::path &tmp) {
                      test::bytesOf("CUT 1.0\r\nCUTS 1\r\n10: ftextcra.lfd text 10 0 0 0 100\r\n"));
     target.settings.clear();
     Computer added;
-    CHECK(run("added", added));
+    added.wait(2000);
+    CHECK(!run("added", added));
+
+    // What can't be kept is told.
+    test::writeBytes(tmp / "file", test::bytesOf("not a folder"));
+    target.savePath = tmp / "file";
+    Computer unkept;
+    unkept.press({key::kEscape}).type("Tester").press({key::kReturn, key::kEscape, 'y'});
+    CHECK(!engine->create(unkept, target)->run() && unkept.told.find("DARKPILO.CFG") != std::string::npos);
+
+    // Without the menus' files it isn't started.
+    std::filesystem::remove(dir / "HOTKEYS.MSG");
+    Computer poor;
+    const Error err = engine->create(poor, target)->run();
+    CHECK(err && err.message.find("HOTKEYS.MSG") != std::string::npos && poor.frames() == 0);
     rec.check(RELUVA_SOURCE_DIR "/tests/engines/jedi/data/engine-record.txt", "jedi.engine",
               "tests/engines/jedi/engine.cpp");
 }

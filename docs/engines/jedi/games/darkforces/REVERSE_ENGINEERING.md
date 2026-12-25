@@ -55,6 +55,12 @@ extended. The facts themselves are on their pages, each with its source.
   same picture, every pixel, among those Reluva shows at that time in the
   scene. Copies of the game with a `CUTSCENE.LST` of our own play the scenes
   that belong to missions.
+- **The menus** were given the same keys, typing and clicks in both, by
+  scripts, and a picture taken after each was compared, every pixel. A copy
+  of the game with a `DARKPILO.CFG` of our own shows the menu with as many
+  agents, and as far in the game, as wanted.
+- **The player's files** were read by changing one thing at a time in the
+  original's menus and comparing the bytes before and after.
 - **Its music** was compared as the messages the General MIDI driver sends,
   which DOSBox records to a file: note by note, with the instrument, volume
   and pan each had. A driver for FM doesn't show them.

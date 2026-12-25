@@ -6,7 +6,8 @@
 
 The players' agents, 14 at most: a name, how far each has come, and what
 they had at the start of each mission. The game keeps the file beside
-`DARK.EXE`, and has no other saved games.
+`DARK.EXE`, and has no other saved games. How the menus use it is in
+[menus.md](../systems/menus.md).
 
 ## Layout
 

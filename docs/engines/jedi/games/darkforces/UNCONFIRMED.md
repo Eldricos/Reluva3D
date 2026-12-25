@@ -18,12 +18,18 @@ What Reluva does that hasn't been checked against the running original.
   cues ([cutmuse-txt.md](formats/cutmuse-txt.md#behaviour)), and iMUSE's hook
   `0x80` ([imuse.md](../../../../common/audio/imuse.md)). A film or list made
   for it, played in the original, would settle each.
+- **What an agent carries** and the supplies, by mission
+  ([darkpilo-cfg.md](formats/darkpilo-cfg.md#record)): Reluva writes what the
+  original has for a new agent. It shows in phase 7.
+- **The settings no menu has,** and the numbers of the joystick
+  ([jedi-cfg.md](formats/jedi-cfg.md#layout)). They show in phases 6 and 7.
 - **The search order's place for the archives:** that the GOBs may be on
   the CD ([game-files.md](systems/game-files.md#in-reluva)).
 
 ## Seen running, not traced in the code
 
-None yet.
+- **Which keys and clicks the menus take,** for the most part: what each does
+  was tried, not every way there read ([menus.md](systems/menus.md)).
 
 ## Inferred
 
@@ -35,7 +41,9 @@ None yet.
 - **Other releases.** The other languages, and an earlier CD if there was
   one, are taken for the game by its files' names, and called an unknown
   release. A copy of one would settle it.
-
+- **Two of the keys in `JEDI.CFG`,** those for strafing in strafe mode
+  ([jedi-cfg.md](formats/jedi-cfg.md#fourth-part-the-controls)): they have the
+  turning keys at first. A mission played with others there would settle it.
 - **A level's `MUSIC` line** isn't its music ([lev.md](formats/lev.md#head)).
   Playing a level in the original with another name there would settle it.
 

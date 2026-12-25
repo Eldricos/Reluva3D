@@ -83,11 +83,13 @@ its facts on their own pages.
    Each was compared with the original in DOSBox: its pictures pixel by
    pixel, its notes, its sounds and its times
    ([how it came out](systems/cut-scenes.md#sources-and-checks)).
-4. **The front end** (next): the agent menu, the briefings, the options, the
-   agents' file (`DARKPILO.CFG`) and settings (`JEDI.CFG`).
-   *Done when* an agent made in Reluva opens in the original, and one of
-   the original's in Reluva.
-5. **The world drawn:** sectors and walls, slopes in height, skies,
+4. **The front end** (done): the agent menu, the briefings, the options
+   ([menus.md](systems/menus.md)), the agents' file
+   ([darkpilo-cfg.md](formats/darkpilo-cfg.md)) and settings
+   ([jedi-cfg.md](formats/jedi-cfg.md)). An agent made in Reluva opens in the
+   original, and one of the original's in Reluva, and so do the settings. The
+   menus and briefings were compared with the original's, pixel by pixel.
+5. **The world drawn** (next): sectors and walls, slopes in height, skies,
    sprites and 3DO models, light and the colormaps; in software at 320 by
    200 first, as the original draws it.
    *Done when* still frames match the original's in chosen places in all
@@ -145,8 +147,8 @@ choice. The rest are done as the page says.
 |---|---|
 | Import, Discs Needed | Both. The *Standard* install leaves the levels, textures, sprites and cut scenes on the CD (9 MB of 67), so such a folder needs its CD, and *Import Game...* copies the CD's `DARK/` |
 | Verify Game Files | Whole files' MD5s, for the known release (done). Of any other, every archive is read to its end, so that one cut short is told (done) |
-| Continue Game | An agent's next mission. The game saves only between missions |
-| The game's own controls | It has a controls menu, kept in `JEDI.CFG`: aim for `kSynced`, once its layout is known |
+| Continue Game | An agent's next mission, once one can be played. The game saves only between missions |
+| The game's own controls | `INSTALL.EXE` sets them, and keeps them in `JEDI.CFG`, whose layout is known ([jedi-cfg.md](formats/jedi-cfg.md#fourth-part-the-controls)): aim for `kSynced`, once the missions use them |
 | Joystick | The original reads one (port `0x201`); a controller stands in for it |
 | Manual pause, frame rate | Offered once phases 7 and 11 have shown them safe; until then the reason is given |
 | Options | *Music Instruments*, as SimAnt has (done) |
@@ -155,8 +157,7 @@ choice. The rest are done as the page says.
 
 - **A copy as it was sold**, for its `DARK.GOB` (14,244,049 bytes, MD5
   `4ea874b38b1272db67b6e04401bd4274`): the CD, its image, or the digital
-  edition, which has the same file. Phases 3 and 4 can go ahead without it.
-  From phase 5 on it's what the levels are checked against, and no release
+  edition, which has the same file. From phase 5 on it's what the levels are checked against, and no release
   can be called supported until it has been.
 - **A recording of the original played**, or someone who knows it well,
   for phases 7 to 9. DOSBox can be scripted for screens and doors, hardly

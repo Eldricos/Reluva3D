@@ -31,7 +31,8 @@ pixel, and a bit set is one that's drawn.
 
 ## In Reluva
 
-`parseMenuFont` (`src/engines/jedi/formats/font.h`) reads one. The data
+`parseMenuFont` (`src/engines/jedi/formats/font.h`) reads one. The menus write
+in `font8`, a pixel between letters ([menus.md](../systems/menus.md)). The data
 viewer's *Fonts* page shows them, and
 `reluva-tool jedi formats <install> font` reads them all.
 

@@ -14,8 +14,21 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   polygon to a corner. The original follows it wherever it leads. None of
   the game's files do it.
 - **A cut scene that can't be played is passed over,** and those after it
-  play. The original ends them all there. It happens only with a
-  `CUTSCENE.LST` of the player's own, or a file that's missing.
+  play. The original says that it can't load it, and ends them all there. It
+  happens only with a `CUTSCENE.LST` of the player's own, or a file that's
+  missing.
+- **The player's files are Reluva's own.** The agents and settings are kept in
+  Reluva's folder for the game. The install's are read until there are some,
+  and never written. One that's damaged is passed over, where the original
+  replaces it with an empty one.
+- **Agents with the same name** keep the order the file has them in. In the
+  original they can change places each time the list is sorted.
+- **The cut scenes' music at volume 0** is silent. The original then plays it
+  at the missions' music volume.
+- **A joystick's places aren't measured.** *Calibrate Joystick* goes through
+  its steps and turns the joystick on, but leaves the numbers in `JEDI.CFG`
+  as they are. Without one, the original turns it off as it starts, and
+  Reluva doesn't.
 - **The music's instruments** are Reluva's own, or the player's. The
   original's sound card drivers for FM bring theirs, which can't be copied.
 - **Sounds and music are added up as they are.** The original's sound engine
@@ -28,10 +41,11 @@ None yet.
 
 ## Not yet as the original
 
-- **Only the opening plays.** Starting the game plays it, then says that the
-  menus and missions aren't there yet, and returns to the launcher.
-- **The player's volumes** for music and sounds, in `JEDI.CFG`, aren't read.
-  The launcher's are used.
+- **The missions can't be played.** Where one would start, a message says so,
+  and then comes the menu that Esc opens in a mission, over black.
+- **Most of the settings do nothing.** They're kept, but only the cut scenes'
+  two volumes are about something that's there. The launcher's volumes count
+  as well.
 - **A *Standard* install isn't found.** The original reads what such an
   install lacks from the CD. The CD's own `DARK` folder is found.
 

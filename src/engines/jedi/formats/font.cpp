@@ -18,6 +18,14 @@ constexpr size_t kMenuFontHeaderSize = 12;
 
 } // namespace
 
+int Font::width(std::string_view text) const {
+    int width = 0;
+    for (const char c : text)
+        if (const Glyph *glyph = find(c))
+            width += glyph->w + 1;
+    return std::max(width - 1, 0);
+}
+
 Error parseFont(const std::vector<uint8_t> &data, Font &out) {
     out = {};
     if (data.size() < kFontHeaderSize || std::memcmp(data.data(), "FNT\x15", 4) != 0)

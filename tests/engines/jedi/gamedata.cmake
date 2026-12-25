@@ -18,6 +18,9 @@
 #   scenes   every cut scene of the game's list, played with no window: when
 #            each came on, for how long, how many pictures it showed, and a
 #            checksum of them, their colours and times (jedi scenes)
+#   menus    the menus, with an agent made up for it who has reached the last
+#            mission: a checksum of what each shows, every mission's briefing
+#            at its top and its end among them (jedi menus)
 #
 # A command that fails fails the step. The records, in
 # tests/engines/jedi/data/gamedata/<release>/<step>.txt, hold only counts,
@@ -46,6 +49,27 @@ elseif(STEP STREQUAL "formats")
     record_run(formats "voc  +[0-9]+ files" jedi formats "${game_dir}" -q -hash)
 elseif(STEP STREQUAL "scenes")
     record_run(scenes "logo +from +[0-9]+ ms" jedi scenes "${game_dir}")
+elseif(STEP STREQUAL "menus")
+    # Out of the opening; the agent's name, and the questions there are.
+    set(actions key:escape wait:500 shot:agents key:n type:Second shot:name key:enter key:r wait:300 shot:remove key:y
+        wait:300 key:tab)
+    foreach(mission RANGE 13)
+        list(APPEND actions key:up)
+    endforeach()
+    foreach(mission RANGE 1 14)
+        # Escape ends the scene that some missions have; without one it
+        # leaves the briefing, so that it's come back to.
+        list(APPEND actions key:enter wait:300)
+        if(mission MATCHES "^(2|5|6|8|10|14)$")
+            list(APPEND actions key:escape wait:300)
+        endif()
+        list(APPEND actions shot:briefing${mission} key:pagedown key:pagedown key:pagedown key:pagedown key:pagedown
+             key:pagedown key:pagedown shot:end${mission} key:c wait:300 key:down)
+    endforeach()
+    list(APPEND actions key:enter wait:300 key:escape wait:300 key:o wait:300 shot:message key:o wait:300 shot:mission
+         key:a wait:300 shot:abort key:n key:q wait:300 shot:quit key:n key:c wait:300 shot:settings key:j wait:300
+         shot:joystick)
+    record_run(menus "joystick +[0-9a-f]+" jedi menus "${game_dir}" --agent First:14 ${actions})
 else()
     message(FATAL_ERROR "Unknown step ${STEP}")
 endif()
