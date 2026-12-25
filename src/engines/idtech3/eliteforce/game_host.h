@@ -334,8 +334,9 @@ private:
     // The bot library's calls (game_bots.cpp).
     int32_t botCall(Qvm &vm, int number, const int32_t *args);
     Error runBotFrame();
-    void runQueuedConsoleCommands();
-    bool engineCommand(const std::vector<std::string> &words);
+    Error runQueuedConsoleCommands();
+    // `handled`: whether it's one of the engine's own commands.
+    Error engineCommand(const std::vector<std::string> &words, bool &handled);
     Error reloadGame();
     Error reconnectClients(const std::set<int32_t> &clients, bool beginHumans);
     std::vector<int32_t> botSnapshotEntities(int32_t clientNum);

@@ -64,6 +64,7 @@
 #include <cstdio>
 #include <cstring>
 #include <fstream>
+#include <functional>
 #include <iterator>
 #include <map>
 #include <random>
@@ -371,47 +372,120 @@ static void testQvmLimit(const std::filesystem::path &tmp) {
         CHECK(!vm.call(0, {}, r));
 }
 
-// The programs' hosts keep the limit; and bots whose code never ends stop
-// the level's frame with an error, rather than each frame from then on
-// taking as long as the limit lets them.
-static void testHostsKeepLimit(const std::filesystem::path &tmp) {
+// A program that does each command's part of `commands`, then gives 0.
+static std::vector<uint8_t>
+commandProgram(const std::vector<std::pair<int32_t, std::function<void(QvmAsm &)>>> &commands) {
     using namespace qvmop;
+    constexpr int32_t kFrame = 64;
+    QvmAsm a;
+    a.bss = 4096;
+    a.add(kEnter, kFrame);
+    for (const auto &[command, part] : commands) {
+        a.add(kLocal, kFrame + 8), a.add(kLoad4), a.add(kConst, command);
+        const int other = a.add(kNe, 0);
+        part(a);
+        a.add(kConst, 0), a.add(kLeave, kFrame);
+        a.code[size_t(other)].second = int32_t(a.code.size());
+    }
+    a.add(kConst, 0), a.add(kLeave, kFrame);
+    return a.build();
+}
+
+// A system call with these arguments, its result dropped.
+static void systemCall(QvmAsm &a, int32_t number, const std::vector<int32_t> &args) {
+    using namespace qvmop;
+    for (size_t i = 0; i < args.size(); ++i)
+        a.add(kConst, args[i]), a.add(kArg, 8 + 4 * int32_t(i));
+    a.add(kConst, -1 - number), a.add(kCall), a.add(kPop);
+}
+
+static void endlessLoop(QvmAsm &a) {
+    const int loop = int(a.code.size());
+    a.add(qvmop::kConst, loop), a.add(qvmop::kJump);
+}
+
+static bool stoppedAtLimit(const Error &err) {
+    return err && err.message.find("instruction limit") != std::string::npos;
+}
+
+// The programs' hosts keep the limit, and whatever part of the game's code
+// never ends stops the level's frame, or the command it was run for, with
+// an error, rather than each frame from then on taking as long as the
+// limit lets it.
+static void testHostsKeepLimit(const std::filesystem::path &tmp) {
     namespace ef = eliteforce;
     constexpr int32_t kAddBot = 99;
-    constexpr int32_t kSetup = 200;   // system calls: BotLibSetup
-    constexpr int32_t kAllocate = 34; // BotAllocateClient
-    QvmAsm a;
-    a.add(kEnter, 16);
-    a.add(kLocal, 24), a.add(kLoad4), a.add(kConst, ef::GameHost::kBotAiStartFrame);
-    const int notThinking = a.add(kNe, 0);
-    const int loop = int(a.code.size());
-    a.add(kConst, loop), a.add(kJump);
-    a.code[size_t(notThinking)].second = int32_t(a.code.size());
-    a.add(kLocal, 24), a.add(kLoad4), a.add(kConst, kAddBot);
-    const int other = a.add(kNe, 0);
-    a.add(kConst, -1 - kSetup), a.add(kCall), a.add(kPop);
-    a.add(kConst, -1 - kAllocate), a.add(kCall), a.add(kLeave, 16);
-    a.code[size_t(other)].second = int32_t(a.code.size());
-    a.add(kConst, 0), a.add(kLeave, 16);
+    constexpr int32_t kSetup = 200;       // system calls: BotLibSetup
+    constexpr int32_t kAllocate = 34;     // BotAllocateClient
+    constexpr int32_t kUserCommand = 211; // BotUserCommand
+    constexpr int32_t kCommand = 407;     // EA_Command
+    constexpr int32_t kSendConsoleCommand = 14;
+    constexpr int32_t kCommandText = 64;
+    using Commands = std::vector<std::pair<int32_t, std::function<void(QvmAsm &)>>>;
+    auto addBot = [&](QvmAsm &a) { systemCall(a, kSetup, {}), systemCall(a, kAllocate, {}); };
+    auto queueCommand = [&](QvmAsm &a) { systemCall(a, kSendConsoleCommand, {0, kCommandText}); };
 
-    std::filesystem::remove_all(tmp);
-    test::writeFile(tmp / "BaseEF" / "pak0.pk3", test::buildZip({{"vm/qagame.qvm", a.build(), {}}}));
     SearchSet set;
-    std::vector<std::string> warnings;
-    CHECK(!mountGameDir(set, tmp, "BaseEF", 0, warnings));
     CvarStore cvars;
-    ef::GameHost game(set, cvars);
+    std::unique_ptr<ef::GameHost> game;
+    // A level started with this game code, the limit then lowered.
+    auto start = [&](const Commands &commands) {
+        game.reset();
+        set = SearchSet{};
+        std::filesystem::remove_all(tmp);
+        test::writeFile(tmp / "BaseEF" / "pak0.pk3", test::buildZip({{"vm/qagame.qvm", commandProgram(commands), {}}}));
+        std::vector<std::string> warnings;
+        CHECK(!mountGameDir(set, tmp, "BaseEF", 0, warnings));
+        game = std::make_unique<ef::GameHost>(set, cvars);
+        CHECK(!game->load() && !game->startLevel("borg2", collisionMap()));
+        game->vm().setInstructionLimit(100'000);
+        game->vm().writeString(kCommandText, "nothing much", 64);
+    };
+
+    start({{ef::GameHost::kBotAiStartFrame, endlessLoop}, {kAddBot, addBot}});
+    CHECK(!game->runFrame()); // no bots yet
+    int32_t ignored = 0;
+    CHECK(!game->call(kAddBot, {}, ignored) && stoppedAtLimit(game->runFrame()));
+
+    // A console command, typed at the server or queued by the game itself.
+    start({{ef::GameHost::kConsoleCommand, endlessLoop}});
+    CHECK(!game->runFrame() && stoppedAtLimit(game->serverCommand("nothing much")));
+    start({{ef::GameHost::kRunFrame,
+            [&](QvmAsm &a) {
+                // Once the level has settled.
+                a.add(qvmop::kLocal, 64 + 12), a.add(qvmop::kLoad4), a.add(qvmop::kConst, 1000);
+                const int late = a.add(qvmop::kGei, 0);
+                a.add(qvmop::kConst, 0), a.add(qvmop::kLeave, 64);
+                a.code[size_t(late)].second = int32_t(a.code.size());
+                queueCommand(a);
+            }},
+           {ef::GameHost::kConsoleCommand, endlessLoop}});
+    Error err;
+    for (int i = 0; i < 100 && !err; ++i)
+        err = game->runFrame();
+    CHECK(stoppedAtLimit(err) && game->consoleCommands().size() == 1);
+
+    // The engine's own commands that run the game's code.
+    start({{ef::GameHost::kShutdown, endlessLoop}});
+    CHECK(stoppedAtLimit(game->serverCommand("map_restart 0")));
+    start({{ef::GameHost::kClientDisconnect, endlessLoop}, {kAddBot, addBot}});
+    CHECK(!game->call(kAddBot, {}, ignored) && stoppedAtLimit(game->serverCommand("clientkick 0")));
+
+    // Whatever else is wrong with what a bot has the game do for it stops it as well.
+    const auto fault = [](QvmAsm &a) { a.add(qvmop::kConst, 1 << 20), a.add(qvmop::kJump); };
+    start({{ef::GameHost::kBotAiStartFrame, [&](QvmAsm &a) { systemCall(a, kUserCommand, {0, kCommandText}); }},
+           {ef::GameHost::kClientThink, fault},
+           {kAddBot, addBot}});
+    CHECK(!game->call(kAddBot, {}, ignored) && bool(game->runFrame()));
+    start({{ef::GameHost::kBotAiStartFrame, [&](QvmAsm &a) { systemCall(a, kCommand, {0, kCommandText}); }},
+           {ef::GameHost::kClientCommand, fault},
+           {kAddBot, addBot}});
+    CHECK(!game->call(kAddBot, {}, ignored) && bool(game->runFrame()));
+
     ef::CgameHost cgame(set, cvars);
     ef::UiHost ui(set, cvars);
-    CHECK(game.vm().instructionLimit() == Qvm::kCallLimit && cgame.vm().instructionLimit() == Qvm::kCallLimit &&
-          ui.vm().instructionLimit() == Qvm::kCallLimit);
-    CHECK(!game.load() && !game.startLevel("borg2", collisionMap()));
-    game.vm().setInstructionLimit(100'000);
-    CHECK(!game.runFrame()); // no bots yet
-    int32_t client = -1;
-    CHECK(!game.call(kAddBot, {}, client) && client == 0);
-    const Error err = game.runFrame();
-    CHECK(err && err.message.find("instruction limit") != std::string::npos);
+    CHECK(ef::GameHost(set, cvars).vm().instructionLimit() == Qvm::kCallLimit &&
+          cgame.vm().instructionLimit() == Qvm::kCallLimit && ui.vm().instructionLimit() == Qvm::kCallLimit);
     std::filesystem::remove_all(tmp);
 }
 

@@ -316,7 +316,8 @@ Error NetServer::receive(uint64_t now) {
     std::vector<uint8_t> d;
     while (_socket->receive(from, d)) {
         if (d.size() >= 4 && d[0] == 0xff && d[1] == 0xff && d[2] == 0xff && d[3] == 0xff) {
-            outOfBand(from, std::string(d.begin() + 4, d.end()), now);
+            if (Error err = outOfBand(from, std::string(d.begin() + 4, d.end()), now))
+                return err;
             continue;
         }
         uint16_t qport = 0;
@@ -338,13 +339,13 @@ NetServer::Client *NetServer::clientFor(const reluva::net::Address &from, uint16
     return nullptr;
 }
 
-void NetServer::outOfBand(const reluva::net::Address &from, const std::string &text, uint64_t now) {
+Error NetServer::outOfBand(const reluva::net::Address &from, const std::string &text, uint64_t now) {
     std::string line = text;
     if (const size_t nl = line.find('\n'); nl != std::string::npos)
         line.resize(nl);
     const std::vector<std::string> words = splitCommand(line);
     if (words.empty())
-        return;
+        return Error::success();
     const std::string &verb = words[0];
     // A master checking on the server after a heartbeat (the community's
     // ask with getinfo, Raven's with getstatus): it can reach it.
@@ -383,23 +384,24 @@ void NetServer::outOfBand(const reluva::net::Address &from, const std::string &t
             ch = {int32_t(nextRandom() & 0x7fffffff) | 1, now};
         sendText(from, "challengeResponse " + std::to_string(ch.value));
     } else if (verb == "connect" && words.size() >= 2) {
-        connect(from, words[1], now);
+        return connect(from, words[1], now);
     }
     // "disconnect" and anything else: nothing to answer.
+    return Error::success();
 }
 
-void NetServer::connect(const reluva::net::Address &from, const std::string &userinfo, uint64_t now) {
+Error NetServer::connect(const reluva::net::Address &from, const std::string &userinfo, uint64_t now) {
     const std::string protocol = infoValue(userinfo, "protocol");
     if (protocol != "24") {
         sendText(from, "print\nServer uses protocol version 24 (yours is " + protocol + ").\n");
-        return;
+        return Error::success();
     }
     // Clients on the same machine needn't have asked for a challenge.
     if (!from.isLoopback()) {
         const auto it = _challenges.find(from);
         if (it == _challenges.end() || std::atoi(infoValue(userinfo, "challenge").c_str()) != it->second.value) {
             sendText(from, "print\nNo or bad challenge for your address.\n");
-            return;
+            return Error::success();
         }
     }
     const auto qport = uint16_t(std::atoi(infoValue(userinfo, "qport").c_str()));
@@ -410,10 +412,11 @@ void NetServer::connect(const reluva::net::Address &from, const std::string &use
         if (c.state >= State::kConnected && c.address.ip == from.ip && c.qport == qport) {
             if (now - c.lastReceived < 3000 && c.state == State::kConnected) {
                 sendText(from, "connectResponse");
-                return; // its own repeat
+                return Error::success(); // its own repeat
             }
             number = c.number;
-            _game.disconnectClient(number);
+            if (Error err = _game.disconnectClient(number))
+                return err;
             slot = &c;
         }
     const int maxClients = std::clamp(_cvars.integer("sv_maxclients"), 1, 64);
@@ -429,7 +432,7 @@ void NetServer::connect(const reluva::net::Address &from, const std::string &use
         }
     if (number < 0) {
         sendText(from, "print\nServer is full.\n");
-        return;
+        return Error::success();
     }
     if (!slot)
         for (Client &c : _clients)
@@ -439,14 +442,14 @@ void NetServer::connect(const reluva::net::Address &from, const std::string &use
             }
     if (!slot) {
         sendText(from, "print\nServer is full.\n");
-        return;
+        return Error::success();
     }
     std::string info = userinfo;
     setInfoValue(info, "ip", from.toString());
     std::string refused;
     if (Error err = _game.connectClient(number, info, refused); err || !refused.empty()) {
         sendText(from, "print\n" + (err ? err.message : refused) + "\n");
-        return;
+        return err;
     }
     *slot = Client{};
     slot->state = State::kConnected;
@@ -459,6 +462,7 @@ void NetServer::connect(const reluva::net::Address &from, const std::string &use
     sendText(from, "connectResponse");
     if (print)
         print(slot->name + " connected from " + from.toString() + "\n");
+    return Error::success();
 }
 
 void NetServer::applyUserinfo(Client &c) {
@@ -513,8 +517,7 @@ Error NetServer::packet(Client &c, const std::vector<uint8_t> &datagram, uint64_
             if (r.overflowed() || sequence <= c.lastClientCommand)
                 continue;
             if (sequence > c.lastClientCommand + 1) {
-                drop(c, "Lost reliable commands", now);
-                return Error::success();
+                return drop(c, "Lost reliable commands", now);
             }
             c.lastClientCommand = sequence;
             if (Error err = clientCommand(c, text))
@@ -550,8 +553,7 @@ Error NetServer::packet(Client &c, const std::vector<uint8_t> &datagram, uint64_
                 c.begun = true;
             }
             if (_pure && !c.pureValid) {
-                drop(c, "Cannot validate pure client!", now);
-                return Error::success();
+                return drop(c, "Cannot validate pure client!", now);
             }
             if (c.state != State::kActive)
                 break;
@@ -584,10 +586,8 @@ Error NetServer::clientCommand(Client &c, const std::string &text) {
         applyUserinfo(c);
         return _game.userinfoChanged(c.number, c.userinfo);
     }
-    if (verb == "disconnect") {
-        drop(c, "disconnected", 0);
-        return Error::success();
-    }
+    if (verb == "disconnect")
+        return drop(c, "disconnected", 0);
     // Downloads, as the original's server: a pak asked for (sent from the
     // next frame on), the client's acknowledgement of each block, stopping,
     // and done (the game state again, with any players who joined meanwhile).
@@ -600,10 +600,8 @@ Error NetServer::clientCommand(Client &c, const std::string &text) {
         const int block = words.size() > 1 ? std::atoi(words[1].c_str()) : -1;
         if (c.download.name.empty())
             return Error::success();
-        if (block != c.download.clientBlock) {
-            drop(c, "broken download", _lastNow);
-            return Error::success();
-        }
+        if (block != c.download.clientBlock)
+            return drop(c, "broken download", _lastNow);
         if (block + 1 >= downloadBlocks(c.download.data.size())) {
             if (print)
                 print(c.name + " downloaded " + c.download.name + "\n");
@@ -632,7 +630,7 @@ Error NetServer::clientCommand(Client &c, const std::string &text) {
         c.pureAnswered = true;
         c.pureValid = pureAnswerValid(words, _pureCgame, _pureUi, _purePaks, _checksumFeed);
         if (!c.pureValid)
-            drop(c, "Unpure client detected. Invalid .PK3 files referenced!", _lastNow);
+            return drop(c, "Unpure client detected. Invalid .PK3 files referenced!", _lastNow);
         return Error::success();
     }
     if (verb == "vdr") {
@@ -644,13 +642,12 @@ Error NetServer::clientCommand(Client &c, const std::string &text) {
     return _game.clientCommand(c.number, text);
 }
 
-void NetServer::addReliable(Client &c, const std::string &text) {
-    if (c.reliableSequence - c.reliableAcknowledge >= kMaxReliable) {
-        drop(c, "Server command overflow", 0);
-        return;
-    }
+Error NetServer::addReliable(Client &c, const std::string &text) {
+    if (c.reliableSequence - c.reliableAcknowledge >= kMaxReliable)
+        return drop(c, "Server command overflow", 0);
     ++c.reliableSequence;
     c.reliable[size_t(c.reliableSequence & (kMaxReliable - 1))] = text;
+    return Error::success();
 }
 
 void NetServer::writeReliable(Client &c, wire::MessageWriter &w) {
@@ -885,16 +882,17 @@ void NetServer::sendDownload(Client &c, uint64_t now) {
     d.sendTime = now;
 }
 
-void NetServer::drop(Client &c, const std::string &reason, uint64_t now) {
+Error NetServer::drop(Client &c, const std::string &reason, uint64_t now) {
     if (c.state <= State::kZombie)
-        return;
+        return Error::success();
     // Its last message, while it's still in the game, then out.
     finalMessage(c, reason, now);
-    _game.disconnectClient(c.number);
+    Error err = _game.disconnectClient(c.number);
     if (print)
         print(c.name + " " + reason + "\n");
     c.state = State::kZombie;
     c.zombieSince = now;
+    return err;
 }
 
 Error NetServer::frame(uint64_t now) {
@@ -906,7 +904,8 @@ Error NetServer::frame(uint64_t now) {
             if (c.state >= State::kConnected && c.number == drops[_dropsSeen].first) {
                 // As the original's engine when the game drops a player:
                 // told why, and the game told they've gone (ClientDisconnect).
-                drop(c, drops[_dropsSeen].second, now);
+                if (Error err = drop(c, drops[_dropsSeen].second, now))
+                    return err;
             }
     // Configstrings that changed, to those that have had a game state.
     const std::vector<std::string> changes = configstringCommands(_configstrings, _game.configstrings());
@@ -914,14 +913,16 @@ Error NetServer::frame(uint64_t now) {
     for (Client &c : _clients)
         if (c.state >= State::kPrimed)
             for (const std::string &change : changes)
-                addReliable(c, change);
+                if (Error err = addReliable(c, change))
+                    return err;
     // The game's commands to players.
     const auto &commands = _game.serverCommands();
     for (; _serverCommandsSeen < commands.size(); ++_serverCommandsSeen) {
         const auto &[to, text] = commands[_serverCommandsSeen];
         for (Client &c : _clients)
             if (c.state >= State::kPrimed && (to == -1 || to == c.number))
-                addReliable(c, text);
+                if (Error err = addReliable(c, text))
+                    return err;
     }
     // A map_restart: everyone is told, and is back in the level (the game
     // has put them there), as the original's server does.
@@ -932,7 +933,8 @@ Error NetServer::frame(uint64_t now) {
         for (Client &c : _clients) {
             if (c.state < State::kConnected)
                 continue;
-            addReliable(c, "map_restart");
+            if (Error err = addReliable(c, "map_restart"))
+                return err;
             c.begun = true;
             c.deltaMessage = -1;
             if (c.state == State::kPrimed)
@@ -962,7 +964,8 @@ Error NetServer::frame(uint64_t now) {
         if (c.state == State::kFree)
             continue;
         if (now - c.lastReceived > timeoutMs) {
-            drop(c, "timed out", now);
+            if (Error err = drop(c, "timed out", now))
+                return err;
             continue;
         }
         // As the original: snapshots to those loading the level too

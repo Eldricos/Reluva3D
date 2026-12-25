@@ -252,6 +252,66 @@ static void testPureServer(const std::filesystem::path &tmp) {
     std::filesystem::remove_all(tmp);
 }
 
+// Game code that never ends as a player joins, leaves or times out stops
+// the server's game, rather than taking as long again for the next.
+static void testServerStopsAtLimit(const std::filesystem::path &tmp) {
+    namespace ef = eliteforce;
+    std::filesystem::remove_all(tmp);
+    test::writeFile(
+        tmp / "BaseEF" / "pak0.pk3",
+        test::buildZip(
+            {{"vm/qagame.qvm", std::vector<uint8_t>(std::begin(kFakeGameQvm), std::end(kFakeGameQvm)), {}}}));
+    SearchSet set;
+    std::vector<std::string> warnings;
+    CHECK(!mountGameDir(set, tmp, "BaseEF", 0, warnings));
+    CvarStore cvars;
+    ef::GameHost game(set, cvars);
+    auto map = collisionMap();
+    map->entities = "{\n\"classname\" \"worldspawn\"\n}\n{\n\"classname\" \"info_player_deathmatch\"\n"
+                    "\"origin\" \"0 0 300\"\n}\n";
+    if (game.load() || game.startLevel("borg2", map, 9)) {
+        CHECK(false);
+        return;
+    }
+    auto network = net::LoopbackNetwork::create();
+    ef::NetServer server(game, cvars, network->open(27960));
+    server.levelStarted();
+    uint64_t now = 1000;
+    // Any call at all of the game's then takes too long.
+    auto endless = [&](bool on) { game.vm().setInstructionLimit(on ? 1 : Qvm::kCallLimit); };
+    auto received = [&](ef::NetClient &client) {
+        Error err;
+        for (int i = 0; i < 10 && !err; ++i, now += 50) {
+            client.frame(now);
+            err = server.receive(now);
+        }
+        return err.message.find("instruction limit") != std::string::npos;
+    };
+    auto join = [&](ef::NetClient &client) {
+        for (int i = 0; i < 40 && client.state() != ef::NetClient::State::kPrimed; ++i, now += 50) {
+            client.frame(now);
+            CHECK(!server.receive(now) && !game.runFrame() && !server.frame(now));
+        }
+        CHECK(client.state() == ef::NetClient::State::kPrimed && !server.players().empty());
+    };
+    ef::NetClient first(network->open(0), {0x7f000001u, 27960}, "\\name\\First", 71);
+    endless(true);
+    CHECK(received(first) && server.players().empty());
+    endless(false);
+    ef::NetClient second(network->open(0), {0x7f000001u, 27960}, "\\name\\Second", 72);
+    join(second);
+    endless(true);
+    second.disconnect();
+    CHECK(received(second) && server.players().empty());
+    endless(false);
+    ef::NetClient third(network->open(0), {0x7f000001u, 27960}, "\\name\\Third", 73);
+    join(third);
+    endless(true);
+    const Error err = server.frame(now + 1'000'000);
+    CHECK(err && err.message.find("instruction limit") != std::string::npos && server.players().empty());
+    std::filesystem::remove_all(tmp);
+}
+
 // What a snapshot holds: the fake game's level on a map cut in two at
 // x = 0, each half its own cluster and area; the player on the +x side.
 static void testSnapshotCulling(const std::filesystem::path &tmp) {
@@ -798,20 +858,21 @@ static void testServerCommands() {
     CHECK(ServerCommands(-7).last() == 0);
 }
 
-static const reluva::test::Suite
-    kSuite("idtech3.unit.network",
-           {
-               {"server commands", [](const std::filesystem::path &) { testServerCommands(); }},
-               {"messages", [](const std::filesystem::path &) { testNetMessages(); }},
-               {"deltas", [](const std::filesystem::path &) { testNetDeltas(); }},
-               {"pure check", [](const std::filesystem::path &tmp) { testPureCheck(tmp / "pure"); }},
-               {"server browser", [](const std::filesystem::path &) { testServerBrowser(); }},
-               {"downloads", [](const std::filesystem::path &tmp) { testDownloads(tmp / "downloads"); }},
-               {"pure server", [](const std::filesystem::path &tmp) { testPureServer(tmp / "pure"); }},
-               {"snapshot culling", [](const std::filesystem::path &tmp) { testSnapshotCulling(tmp / "culling"); }},
-               {"network play", [](const std::filesystem::path &tmp) { testNetworkPlay(tmp / "netplay", false); }},
-               {"network play over sockets",
-                [](const std::filesystem::path &tmp) { testNetworkPlay(tmp / "netplay-udp", true); }},
-               {"network play at a rate",
-                [](const std::filesystem::path &tmp) { testNetworkPlay(tmp / "netplay-rate", false, true); }},
-           });
+static const reluva::test::Suite kSuite(
+    "idtech3.unit.network",
+    {
+        {"server commands", [](const std::filesystem::path &) { testServerCommands(); }},
+        {"messages", [](const std::filesystem::path &) { testNetMessages(); }},
+        {"deltas", [](const std::filesystem::path &) { testNetDeltas(); }},
+        {"pure check", [](const std::filesystem::path &tmp) { testPureCheck(tmp / "pure"); }},
+        {"server browser", [](const std::filesystem::path &) { testServerBrowser(); }},
+        {"downloads", [](const std::filesystem::path &tmp) { testDownloads(tmp / "downloads"); }},
+        {"pure server", [](const std::filesystem::path &tmp) { testPureServer(tmp / "pure"); }},
+        {"server stops at the limit", [](const std::filesystem::path &tmp) { testServerStopsAtLimit(tmp / "limit"); }},
+        {"snapshot culling", [](const std::filesystem::path &tmp) { testSnapshotCulling(tmp / "culling"); }},
+        {"network play", [](const std::filesystem::path &tmp) { testNetworkPlay(tmp / "netplay", false); }},
+        {"network play over sockets",
+         [](const std::filesystem::path &tmp) { testNetworkPlay(tmp / "netplay-udp", true); }},
+        {"network play at a rate",
+         [](const std::filesystem::path &tmp) { testNetworkPlay(tmp / "netplay-rate", false, true); }},
+    });

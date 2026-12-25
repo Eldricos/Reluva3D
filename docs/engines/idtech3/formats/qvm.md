@@ -102,6 +102,11 @@ counted rather than timed so that a slow computer or disk never stops a
 game that works. A loop of slow system calls takes longer to be stopped:
 half a minute or so for one listing files, and longer for the slowest that
 count only as 256 (the bots' routes, say). The original has no such limit.
+
+Whatever part of the server's game is stopped, the level ends with the
+error: its frame, a console command typed or queued by the game itself, or
+a player joining, leaving or timing out over the network.
+
 The heaviest call seen in Elite Force's Holomatch (December 2026: 1.2 and
 the Expansion Pack, all 33 maps with six bots) counts 60 million, the
 server's game loading a level; in play, the heaviest frame counts under 2.

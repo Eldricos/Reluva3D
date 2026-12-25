@@ -176,9 +176,7 @@ Error GameHost::runFrame() {
     int32_t ignored = 0;
     Error err = call(kRunFrame, {_levelTime}, ignored);
     updateInfoConfigstrings();
-    if (!err)
-        runQueuedConsoleCommands();
-    return err;
+    return err ? err : runQueuedConsoleCommands();
 }
 
 void GameHost::updateInfoConfigstrings() {
@@ -320,11 +318,12 @@ Error GameHost::changeLevel(const std::string &mapName, std::shared_ptr<const Bs
     return Error::success();
 }
 
-bool GameHost::engineCommand(const std::vector<std::string> &w) {
+Error GameHost::engineCommand(const std::vector<std::string> &w, bool &handled) {
     // The original engine's own console commands that the game runs
     // (SendConsoleCommand) or a player types at the server.
+    handled = !w.empty();
     if (w.empty())
-        return false;
+        return Error::success();
     std::string verb = w[0];
     for (char &ch : verb)
         ch = char(std::tolower(static_cast<unsigned char>(ch)));
@@ -334,16 +333,13 @@ bool GameHost::engineCommand(const std::vector<std::string> &w) {
         // the client game to count down.
         const int delay = w.size() > 1 ? std::atoi(w[1].c_str()) : 5;
         if (_restartTime)
-            return true;
+            return Error::success();
         if (delay > 0 && !_cvars.integer("g_doWarmup")) {
             _restartTime = _levelTime + delay * 1000;
             _configstrings[5] = std::to_string(_restartTime);
-            return true;
+            return Error::success();
         }
-        if (Error err = restartLevel())
-            if (print)
-                print("map_restart: " + err.message + "\n");
-        return true;
+        return restartLevel();
     }
     if (verb == "map" || verb == "devmap" || verb == "spmap" || verb == "spdevmap") {
         if (w.size() > 1) {
@@ -351,18 +347,18 @@ bool GameHost::engineCommand(const std::vector<std::string> &w) {
             _killBots = applyMapCommand(_cvars, verb);
             _cvars.set("nextmap", "map_restart 0", true);
         }
-        return true;
+        return Error::success();
     }
     if (verb == "vstr") {
         // A variable's text run as commands (the game's nextmap).
         if (w.size() > 1)
             _consoleCommands.push_back(_cvars.string(w[1]));
-        return true;
+        return Error::success();
     }
     if (verb == "kick" || verb == "clientkick") {
         // By number (clientkick, or kick with a number), or by name.
         if (w.size() < 2)
-            return true;
+            return Error::success();
         int32_t target = -1;
         const std::string &who = w[1];
         if (verb == "clientkick" || (!who.empty() && std::isdigit(static_cast<unsigned char>(who[0]))))
@@ -374,29 +370,28 @@ bool GameHost::engineCommand(const std::vector<std::string> &w) {
                     target = c;
             }
         if (target < 0 || !_clientsInUse.count(target))
-            return true;
-        if (_botClients.count(target)) {
-            disconnectClient(target);
-        } else {
-            // Players: the network server sends them off and disconnects them.
-            _dropped[target] = "was kicked";
-            _drops.emplace_back(target, "was kicked");
-        }
-        return true;
+            return Error::success();
+        if (_botClients.count(target))
+            return disconnectClient(target);
+        // Players: the network server sends them off and disconnects them.
+        _dropped[target] = "was kicked";
+        _drops.emplace_back(target, "was kicked");
+        return Error::success();
     }
     if (verb == "set" || verb == "seta" || verb == "sets" || verb == "setu") {
         if (w.size() > 2)
             _cvars.set(w[1], w[2]);
-        return true;
+        return Error::success();
     }
     if (verb == "wait")
-        return true;
+        return Error::success();
     // A variable's name and a value sets it, as the original's console.
     if (w.size() == 2 && _cvars.find(w[0])) {
         _cvars.set(w[0], w[1]);
-        return true;
+        return Error::success();
     }
-    return false;
+    handled = false;
+    return Error::success();
 }
 
 Error GameHost::userinfoChanged(int32_t clientNum, const std::string &userinfo) {

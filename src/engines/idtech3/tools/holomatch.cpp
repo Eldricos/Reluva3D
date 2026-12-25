@@ -758,9 +758,11 @@ int cmdGameRun(int argc, char **argv) {
                                                  : fireWeapon;
                     idle.weapon = uint8_t(fireButtons ? (weaponNow ? weaponNow : std::max(fireWeapon, 1)) : 0);
                     idle.buttons = firing ? fireButtons : 0;
-                    if (fireButtons)
-                        game.clientThink(0, idle);
-                    game.runFrame();
+                    reluva::Error err = fireButtons ? game.clientThink(0, idle) : reluva::Error::success();
+                    if (err || (err = game.runFrame())) {
+                        std::printf("game frame %d: %s\n", f, err.message.c_str());
+                        break;
+                    }
                 }
                 if (fireButtons && (f == 0 || f == kIdleFrames)) {
                     // The player state's start, word by word: the client game
@@ -809,6 +811,8 @@ int cmdGameRun(int argc, char **argv) {
                     std::printf("cgame DrawActiveFrame(%d): %s after %llu instructions, %zu pictures\n",
                                 game.levelTime(), frame ? frame.message.c_str() : "ok",
                                 static_cast<unsigned long long>(cgame.vm().executed()), cgame.pictures().size());
+                if (frame)
+                    break;
                 if (!watchModel.empty()) {
                     // Which bots the snapshot carries, and how many entities
                     // with the watched model the client game added (a bot

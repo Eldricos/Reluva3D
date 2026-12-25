@@ -181,10 +181,11 @@ constexpr int32_t kMatchSize = 328;      // bot_match_t: text, type, subtype, 8 
 
 Error GameHost::serverCommand(const std::string &text, bool *handled) {
     // The engine's own commands first (map_restart, map, kick...).
-    if (engineCommand(splitCommand(text))) {
+    bool ours = false;
+    if (Error err = engineCommand(splitCommand(text), ours); err || ours) {
         if (handled)
-            *handled = true;
-        return Error::success();
+            *handled = ours;
+        return err;
     }
     _args = splitCommand(text);
     int32_t result = 0;
@@ -195,7 +196,7 @@ Error GameHost::serverCommand(const std::string &text, bool *handled) {
     return err;
 }
 
-void GameHost::runQueuedConsoleCommands() {
+Error GameHost::runQueuedConsoleCommands() {
     // What the game asked the server to run (SendConsoleCommand): the
     // engine's own commands, and the rest back to the game as a console
     // command (addbot...), as the original does with commands it doesn't
@@ -208,11 +209,13 @@ void GameHost::runQueuedConsoleCommands() {
             if (command.empty())
                 continue;
             bool handled = false;
-            serverCommand(command, &handled);
+            if (Error err = serverCommand(command, &handled))
+                return err;
             if (!handled && print)
                 print("(console command not run: " + command + ")\n");
         }
     }
+    return Error::success();
 }
 
 std::vector<int32_t> GameHost::botSnapshotEntities(int32_t clientNum) {
@@ -367,7 +370,10 @@ int32_t GameHost::botCall(Qvm &vm, int number, const int32_t *a) {
             _filesRead.insert(path);
             return true;
         };
-        b.clientCommand = [this](int client, const std::string &text) { clientCommand(client, text); };
+        b.clientCommand = [this](int client, const std::string &text) {
+            if (Error err = clientCommand(client, text))
+                _vm.abort(err.message);
+        };
         b.print = [this](const std::string &text) {
             if (print)
                 print(text);
@@ -473,7 +479,8 @@ int32_t GameHost::botCall(Qvm &vm, int number, const int32_t *a) {
         cmd.forward = int8_t(vm.memory()[size_t(a[1] + 20)]);
         cmd.right = int8_t(vm.memory()[size_t(a[1] + 21)]);
         cmd.up = int8_t(vm.memory()[size_t(a[1] + 22)]);
-        clientThink(a[0], cmd);
+        if (Error err = clientThink(a[0], cmd))
+            vm.abort(err.message);
         return 0;
     }
 
