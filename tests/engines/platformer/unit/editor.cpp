@@ -354,7 +354,8 @@ void testTileSettings(const std::filesystem::path &tmp) {
     // A tiles.ini that can't be read isn't here to be saved again: saving asks before writing over it.
     std::string text;
     CHECK(readText(e.target.path / "tiles.ini", text));
-    const std::string broken = text + "2=sollid\n";
+    std::string broken = text;
+    broken.insert(broken.find("[tiles]\n") + 8, "2=sollid\n");
     CHECK(!writeText(e.target.path / "tiles.ini", broken));
     Editing unread(tmp, true);
     Editor &u = unread.ed();

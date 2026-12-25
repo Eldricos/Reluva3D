@@ -95,7 +95,7 @@ std::vector<std::string> Art::load(const std::filesystem::path &gameDir) {
             own.info.assign(size_t(count), TileInfo{});
             std::string text;
             if (const auto ini = fs::findFile(gameDir, "tiles.ini"); ini && readText(*ini, text)) {
-                if (const Error e = parseTileInfo(text, own.info))
+                if (const Error e = parseTileInfo(text, own.info, &own.groups))
                     _tilesProblem = "tiles.ini: " + e.message;
             }
             _tiles = std::move(own);
@@ -107,23 +107,31 @@ std::vector<std::string> Art::load(const std::filesystem::path &gameDir) {
     if (!_tilesProblem.empty())
         problems.push_back(_tilesProblem);
     problem.clear();
+    _spritesProblem.clear();
     image::Image sprites;
     if (readImage(gameDir, "sprites.png", sprites, problem)) {
         std::string text;
         const auto ini = fs::findFile(gameDir, "sprites.ini");
         if (!ini || !readText(*ini, text)) {
-            problems.push_back("sprites.png has no sprites.ini to say where its frames are");
+            _spritesProblem = "sprites.png has no sprites.ini to say where its frames are";
         } else if (const Error e = parseSpriteFrames(text, sprites.w, sprites.h, _sprites.frames)) {
-            problems.push_back("sprites.ini: " + e.message);
+            _spritesProblem = "sprites.ini: " + e.message;
             _sprites.frames.clear();
         } else {
             _sprites.image = std::move(sprites);
             _reach = std::max(_reach, frameReach(_sprites.frames));
         }
-    } else if (!problem.empty()) {
-        problems.push_back(problem);
+    } else {
+        _spritesProblem = problem;
     }
+    if (!_spritesProblem.empty())
+        problems.push_back(_spritesProblem);
     return problems;
+}
+
+void Art::setOwnSprites(SpriteSheet sprites) {
+    _sprites = std::move(sprites);
+    _reach = std::max(frameReach(builtinSprites().frames), frameReach(_sprites.frames));
 }
 
 std::vector<std::string> Art::unknownFrames() const {

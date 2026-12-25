@@ -9,10 +9,13 @@ reluva_add_engine(platformer
     SOURCES
         platformer.cpp
         audio/sound.cpp
+        editor/autotile.cpp
         editor/edit_history.cpp
         editor/editor.cpp
         editor/editor_draw.cpp
+        editor/editor_pixels.cpp
         editor/level_files.cpp
+        editor/pixel_edit.cpp
         editor/reach.cpp
         editor/text_edit.cpp
         formats/level.cpp
@@ -43,6 +46,7 @@ reluva_add_engine_tools(platformer
 set(tests ${PROJECT_SOURCE_DIR}/tests/engines/platformer)
 reluva_add_engine_tests(platformer
     SOURCES
+        ${tests}/unit/autotile.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/editor.cpp
         ${tests}/unit/editortools.cpp
@@ -50,8 +54,9 @@ reluva_add_engine_tests(platformer
         ${tests}/unit/levelfiles.cpp
         ${tests}/unit/gameplay.cpp
         ${tests}/unit/physics.cpp
+        ${tests}/unit/pixels.cpp
         ${tests}/unit/view.cpp
         ${tests}/unit/worldmap.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.editor unit.editortools unit.formats unit.levelfiles unit.gameplay unit.physics unit.view unit.worldmap engine)
+        unit.autotile unit.detection unit.editor unit.editortools unit.formats unit.levelfiles unit.gameplay unit.physics unit.pixels unit.view unit.worldmap engine)

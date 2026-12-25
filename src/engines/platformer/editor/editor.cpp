@@ -236,6 +236,8 @@ void Editor::key(const Event &ev) {
             _choices.clear();
         return;
     }
+    if (_panel == Panel::kPixels && pixelKey(ev))
+        return;
     if (ctrl) {
         if (ev.key == 'z')
             shift ? redo() : undo();
@@ -276,7 +278,9 @@ void Editor::key(const Event &ev) {
     case key::kPageUp:
     case key::kPageDown: {
         const int page =
-            _panel == Panel::kOpen || _panel == Panel::kCheck || _panel == Panel::kArt ? _panelPage : kPaletteRows;
+            _panel == Panel::kOpen || _panel == Panel::kCheck || _panel == Panel::kArt || _panel == Panel::kGroups
+                ? _panelPage
+                : kPaletteRows;
         scrollPanel(ev.key == key::kPageUp ? -page : page);
         break;
     }
@@ -312,6 +316,24 @@ void Editor::key(const Event &ev) {
         break;
     case 'e':
         setTool(Tool::kErase);
+        break;
+    case 'a':
+        // The group shown in the Groups panel, or back to the brush's tiles.
+        if (groupBrush()) {
+            setBrushGroup(-1);
+            message("Painting with tiles");
+        } else if (_art.tiles().groups.empty()) {
+            message("No tile groups yet: the Groups panel makes them");
+        } else {
+            setBrushGroup(std::clamp(_groupShown, 0, int(_art.tiles().groups.size()) - 1));
+        }
+        break;
+    case 'i':
+        if (_panel == Panel::kArt) {
+            const std::vector<FrameGroup> frames = frameGroups(builtinSprites().frames, _art.ownFrames());
+            editFramePixels(!_artFrame.empty() || frames.empty() ? _artFrame : frames.front().frames.front());
+        } else
+            editTilePixels(_tileShown);
         break;
     case 's':
         // A region is of the planes, whichever is edited: from the objects, to the front one.
@@ -393,6 +415,14 @@ void Editor::mouseDown(const Event &ev) {
     }
     if (!_choices.empty())
         return;
+    if (_panel == Panel::kPixels) {
+        // Over the picture, the mouse draws on it; the level isn't shown, nor edited.
+        if (ev.button != MouseButton::kMiddle && _mouseX < kMapW && _mouseY >= kMapTop) {
+            (right ? _rightDown : _leftDown) = true;
+            pixelMouse(_mouseX, _mouseY, right, true);
+        }
+        return;
+    }
     if (ev.button == MouseButton::kMiddle) {
         _middleDown = true;
         return;
@@ -443,6 +473,11 @@ void Editor::mouseMove(const Event &ev) {
     const int dy = ev.mouseY - _mouseY;
     _mouseX = ev.mouseX;
     _mouseY = ev.mouseY;
+    if (_panel == Panel::kPixels) {
+        if (_leftDown || _rightDown)
+            pixelMouse(_mouseX, _mouseY, _rightDown, false);
+        return;
+    }
     if (_middleDown) {
         // In the level's pixels times zoomIn(), so that a slow drag zoomed in moves the view in the end.
         _panRestX -= dx * zoomOut();
@@ -509,6 +544,11 @@ void Editor::mouseUp(const Event &ev) {
         _middleDown = false;
         return;
     }
+    if (_panel == Panel::kPixels) {
+        _leftDown = _rightDown = false;
+        _pixStroke = false;
+        return;
+    }
     if (_minimapDrag || _measuring) {
         _minimapDrag = _measuring = false;
         return;
@@ -528,6 +568,7 @@ void Editor::mouseUp(const Event &ev) {
             }
         _brushW = c1 - c0 + 1;
         _brushH = r1 - r0 + 1;
+        _brushGroup = -1;
         _tileShown = from;
         if (_tool == Tool::kPick || _tool == Tool::kErase || _tool == Tool::kSelect)
             setTool(Tool::kDraw);
@@ -582,6 +623,8 @@ void Editor::wheel(const Event &ev) {
         scrollPanel(-ev.wheelY);
         return;
     }
+    if (_panel == Panel::kPixels)
+        return;
     if (ctrl)
         zoomBy(ev.wheelY > 0 ? 1 : -1);
     else if (shift)
@@ -728,6 +771,7 @@ void Editor::objectClick(int tx, int ty, bool right, bool first) {
 }
 
 void Editor::setLayer(Layer layer) {
+    closePixels();
     _layer = layer;
     _picking = false;
     // The planes have the region, the Objects layer the objects chosen.
@@ -747,7 +791,109 @@ void Editor::setTool(Tool tool) {
 void Editor::setBrush(uint16_t tile) {
     _brush = {tile};
     _brushW = _brushH = 1;
+    _brushGroup = -1;
     _tileShown = tile;
+}
+
+void Editor::setBrushGroup(int group) {
+    const std::vector<TileGroup> &groups = _art.tiles().groups;
+    _brushGroup = group >= 0 && group < int(groups.size()) ? group : -1;
+    if (_brushGroup < 0)
+        return;
+    _groupShown = _brushGroup;
+    if (_tool == Tool::kPick || _tool == Tool::kSelect)
+        setTool(Tool::kDraw);
+    message("Painting with " + groups[size_t(_brushGroup)].name + ": its tiles picked by their neighbours");
+}
+
+const TileGroup *Editor::groupBrush() const {
+    const std::vector<TileGroup> &groups = _art.tiles().groups;
+    return _brushGroup >= 0 && _brushGroup < int(groups.size()) ? &groups[size_t(_brushGroup)] : nullptr;
+}
+
+void Editor::autoPaint(const std::vector<PlacedTile> &painted) {
+    const std::vector<PlacedTile> changes = autotile(_level, plane(), _art.tiles().groups, groupBrush(), painted);
+    bool any = false;
+    for (const PlacedTile &c : changes) {
+        // A group may name a tile the picture no longer has, put back by undo after it was made smaller.
+        if (c.tile >= _art.tiles().count())
+            continue;
+        if (!any)
+            edit();
+        any = true;
+        _level.setTile(plane(), c.x, c.y, c.tile);
+    }
+}
+
+std::string Editor::groupName(const std::string &typed) {
+    const std::string name = text::trim(typed);
+    if (name.empty() || int(name.size()) > kMaxGroupName || name.find_first_of("[]") != std::string::npos) {
+        message(text::format("A group's name is 1 to %d characters, without [ or ]", kMaxGroupName));
+        return {};
+    }
+    return name;
+}
+
+int Editor::addGroup(const std::string &typed) {
+    std::vector<TileGroup> &groups = _art.tiles().groups;
+    const std::string name = groupName(typed);
+    if (name.empty())
+        return -1;
+    if (std::any_of(groups.begin(), groups.end(), [&](const TileGroup &g) { return g.name == name; })) {
+        message("There's a group named " + name + " already");
+        return -1;
+    }
+    if (int(groups.size()) >= kMaxGroups) {
+        message(text::format("A game has at most %d groups", kMaxGroups));
+        return -1;
+    }
+    edit(Part::kTiles);
+    TileGroup group;
+    group.name = name;
+    // Painted, it puts down the tile shown, till it has rules of its own.
+    const int tile = std::clamp(_tileShown, 1, std::max(1, _art.tiles().count() - 1));
+    group.rules.push_back({0, 0, {uint16_t(tile)}});
+    groups.push_back(std::move(group));
+    _groupShown = int(groups.size()) - 1;
+    _ruleShown = 0;
+    message("Made the group " + name);
+    return _groupShown;
+}
+
+bool Editor::setGroup(int index, const TileGroup &group) {
+    std::vector<TileGroup> &groups = _art.tiles().groups;
+    if (index < 0 || index >= int(groups.size()))
+        return false;
+    if (group.name != groups[size_t(index)].name) {
+        if (groupName(group.name) != group.name)
+            return false;
+        for (size_t i = 0; i < groups.size(); ++i)
+            if (int(i) != index && groups[i].name == group.name) {
+                message("There's a group named " + group.name + " already");
+                return false;
+            }
+    }
+    if (group == groups[size_t(index)])
+        return true;
+    edit(Part::kTiles);
+    groups[size_t(index)] = group;
+    return true;
+}
+
+void Editor::deleteGroup(int index) {
+    std::vector<TileGroup> &groups = _art.tiles().groups;
+    if (index < 0 || index >= int(groups.size()))
+        return;
+    edit(Part::kTiles);
+    const std::string name = groups[size_t(index)].name;
+    groups.erase(groups.begin() + index);
+    if (_brushGroup == index)
+        _brushGroup = -1;
+    else if (_brushGroup > index)
+        --_brushGroup;
+    _groupShown = std::clamp(_groupShown, 0, std::max(0, int(groups.size()) - 1));
+    _ruleShown = 0;
+    message("Deleted the group " + name + "; the level's tiles stay as they are");
 }
 
 Plane Editor::plane() const {
@@ -757,6 +903,14 @@ Plane Editor::plane() const {
 void Editor::paint(int tx, int ty) {
     if (_layer == Layer::kObjects)
         return;
+    if (const TileGroup *group = groupBrush()) {
+        if (!_level.inside(tx, ty))
+            return;
+        // A piece of the group already is picked again; anything else is made one first.
+        const uint16_t there = _level.tile(plane(), tx, ty);
+        autoPaint({{tx, ty, group->isPiece(there) ? there : groupTile(*group)}});
+        return;
+    }
     bool any = false;
     for (int j = 0; j < _brushH; ++j)
         for (int i = 0; i < _brushW; ++i) {
@@ -773,6 +927,10 @@ void Editor::paint(int tx, int ty) {
 void Editor::eraseTile(int tx, int ty) {
     if (_layer == Layer::kObjects || !_level.inside(tx, ty) || _level.tile(plane(), tx, ty) == 0)
         return;
+    if (groupBrush()) {
+        autoPaint({{tx, ty, 0}});
+        return;
+    }
     edit();
     _level.setTile(plane(), tx, ty, 0);
 }
@@ -790,9 +948,10 @@ void Editor::fill(int tx, int ty, bool erase) {
     const uint16_t from = _level.tile(p, tx, ty);
     if (erase && from == 0)
         return;
-    if (!erase && _brushW == 1 && _brushH == 1 && _brush[0] == from)
+    const TileGroup *group = groupBrush();
+    if (!erase && !group && _brushW == 1 && _brushH == 1 && _brush[0] == from)
         return;
-    edit();
+    std::vector<PlacedTile> filled;
     std::vector<uint8_t> seen(size_t(_level.width) * size_t(_level.height), 0);
     std::vector<std::pair<int, int>> todo = {{tx, ty}};
     while (!todo.empty()) {
@@ -801,12 +960,19 @@ void Editor::fill(int tx, int ty, bool erase) {
         if (!_level.inside(x, y) || seen[size_t(y) * size_t(_level.width) + size_t(x)] || _level.tile(p, x, y) != from)
             continue;
         seen[size_t(y) * size_t(_level.width) + size_t(x)] = 1;
-        _level.setTile(p, x, y, erase ? 0 : brushAt(x, y, tx, ty));
+        filled.push_back({x, y, erase ? uint16_t(0) : group ? groupTile(*group) : brushAt(x, y, tx, ty)});
         todo.push_back({x + 1, y});
         todo.push_back({x - 1, y});
         todo.push_back({x, y + 1});
         todo.push_back({x, y - 1});
     }
+    if (group) {
+        autoPaint(filled);
+        return;
+    }
+    edit();
+    for (const PlacedTile &f : filled)
+        _level.setTile(p, f.x, f.y, f.tile);
 }
 
 void Editor::rectangle(int x0, int y0, int x1, int y1, bool erase) {
@@ -818,6 +984,14 @@ void Editor::rectangle(int x0, int y0, int x1, int y1, bool erase) {
     const int bottom = std::min(_level.height - 1, std::max(y0, y1));
     if (left > right || top > bottom)
         return;
+    if (const TileGroup *group = groupBrush()) {
+        std::vector<PlacedTile> box;
+        for (int y = top; y <= bottom; ++y)
+            for (int x = left; x <= right; ++x)
+                box.push_back({x, y, erase ? uint16_t(0) : groupTile(*group)});
+        autoPaint(box);
+        return;
+    }
     edit();
     for (int y = top; y <= bottom; ++y)
         for (int x = left; x <= right; ++x)
@@ -837,6 +1011,7 @@ void Editor::pickBrush(int x0, int y0, int x1, int y1) {
             _brush.push_back(_level.tile(plane(), x, y));
     _brushW = right - left + 1;
     _brushH = bottom - top + 1;
+    _brushGroup = -1;
     _tileShown = _brush.front();
     setTool(Tool::kDraw);
     message(_brushW * _brushH == 1 ? text::format("Picked tile %d", _brush.front())
@@ -1407,7 +1582,7 @@ void Editor::edit(Part part) {
     if (_inStroke && _strokeSaved)
         return;
     _strokeSaved = _inStroke;
-    _history.begin(_level, _art.tiles().info, _project);
+    _history.begin(_level, _art.tiles(), _project);
 }
 
 bool &Editor::dirtyFlag(Part part) {
@@ -1417,11 +1592,11 @@ bool &Editor::dirtyFlag(Part part) {
 void Editor::takeStep() {
     // What a held button does after this is a step of its own.
     _strokeSaved = false;
-    _history.take(_level, _art.tiles().info, _project);
+    _history.take(_level, _art.tiles(), _project);
 }
 
 void Editor::undo() {
-    const Parts changed = _history.undo(_level, _art.tiles().info, _project);
+    const Parts changed = _history.undo(_level, _art.tiles(), _project);
     if (changed == 0) {
         message("Nothing to undo");
         return;
@@ -1430,7 +1605,7 @@ void Editor::undo() {
 }
 
 void Editor::redo() {
-    const Parts changed = _history.redo(_level, _art.tiles().info, _project);
+    const Parts changed = _history.redo(_level, _art.tiles(), _project);
     if (changed == 0) {
         message("Nothing to redo");
         return;
@@ -1490,7 +1665,10 @@ bool Editor::save() {
         _projectDirty = false;
         _history.saved(Part::kGame);
     }
-    if (_tilesDirty && !saveTiles())
+    // The sprites first: reading the tiles back after their save reads the sprites too.
+    if (_spritesDirty && !saveSprites())
+        return false;
+    if ((_tilesDirty || _tilePixelsDirty) && !saveTiles())
         return false;
     message("Saved " + _file);
     return true;
@@ -1509,36 +1687,123 @@ bool Editor::saveTiles() {
                  {"Don't Save", [this] { message("The tiles' settings aren't saved"); }}});
         return false;
     }
-    // The engine's tiles are copied into the game to keep settings of the game's own with them.
-    if (!_art.ownTiles() && !writeFile(_dir / "tiles.png", image::encodePng(_art.tiles().image))) {
+    // The engine's tiles are copied into the game to keep settings of the game's own with them; drawn on, the
+    // picture's saved.
+    if ((!_art.ownTiles() || _tilePixelsDirty) &&
+        !writeFile(_dir / "tiles.png", image::encodePng(_art.tiles().image))) {
         message("Couldn't save tiles.png");
         return false;
     }
-    const std::string text = writeTileInfo(_art.tiles().info);
-    const auto ini = fs::findFile(_dir, "tiles.ini");
-    if (const Error e = writeText(ini ? *ini : _dir / "tiles.ini", text)) {
-        message("Couldn't save tiles.ini: " + e.message);
-        return false;
+    if (_tilesDirty || !_art.ownTiles()) {
+        const std::string text = writeTileInfo(_art.tiles().info, _art.tiles().groups);
+        const auto ini = fs::findFile(_dir, "tiles.ini");
+        if (const Error e = writeText(ini ? *ini : _dir / "tiles.ini", text)) {
+            message("Couldn't save tiles.ini: " + e.message);
+            return false;
+        }
     }
-    // Read back as the game will read it, so that a file it wouldn't take is told of now.
-    const std::vector<TileInfo> kept = _art.tiles().info;
-    _artProblems = _art.load(_dir);
-    std::vector<TileInfo> &info = _art.tiles().info;
-    const size_t both = std::min(kept.size(), info.size());
-    const bool same = std::equal(kept.begin(), kept.begin() + std::ptrdiff_t(both), info.begin());
-    // The settings stay as they were set, for each tile the picture still has: saved, or to be saved again.
-    std::copy_n(kept.begin(), both, info.begin());
-    _history.retile(info);
-    ++_revision;
-    computeTileColours();
-    if (same) {
+    if (readArtBack(true, false)) {
         _tilesDirty = false;
+        _tilePixelsDirty = false;
         _history.saved(Part::kTiles);
         return true;
     }
     message("tiles.ini doesn't read back as it was set" +
             (_artProblems.empty() ? std::string() : ": " + _artProblems.front()));
     return false;
+}
+
+bool Editor::saveSprites() {
+    if (!_art.spritesProblem().empty() && !std::exchange(_overwriteSprites, false)) {
+        message(_art.spritesProblem());
+        confirm("The game's sprites couldn't be read. Save over them with the frames drawn here?",
+                {{"Save Over",
+                  [this] {
+                      _overwriteSprites = true;
+                      save();
+                  }},
+                 {"Don't Save", [this] { message("The sprites drawn aren't saved"); }}});
+        return false;
+    }
+    const SpriteSheet &own = _art.ownSprites();
+    const auto png = fs::findFile(_dir, "sprites.png");
+    if (!writeFile(png ? *png : _dir / "sprites.png", image::encodePng(own.image))) {
+        message("Couldn't save sprites.png");
+        return false;
+    }
+    // sprites.ini is written only when it doesn't say where each frame is already: a frame new, moved or resized,
+    // or a handle moved.
+    const auto ini = fs::findFile(_dir, "sprites.ini");
+    std::string text;
+    SpriteFrames there;
+    if (!ini || !readText(*ini, text) || parseSpriteFrames(text, own.image.w, own.image.h, there) ||
+        there != own.frames) {
+        if (const Error e = writeText(ini ? *ini : _dir / "sprites.ini", writeSpriteFrames(own.frames))) {
+            message("Couldn't save sprites.ini: " + e.message);
+            return false;
+        }
+    }
+    if (readArtBack(false, true)) {
+        _spritesDirty = false;
+        return true;
+    }
+    message("sprites.png doesn't read back as it was drawn" +
+            (_artProblems.empty() ? std::string() : ": " + _artProblems.front()));
+    return false;
+}
+
+bool Editor::readArtBack(bool tilesSaved, bool spritesSaved) {
+    const TileSet kept = _art.tiles();
+    const SpriteSheet keptSprites = _art.ownSprites();
+    _artProblems = _art.load(_dir);
+    TileSet &tiles = _art.tiles();
+    const size_t both = std::min(kept.info.size(), tiles.info.size());
+    bool same = true;
+    if (tilesSaved) {
+        // The groups as the file can have them: without tiles the picture hasn't.
+        std::vector<TileGroup> groups = kept.groups;
+        for (TileGroup &g : groups) {
+            std::erase_if(g.joins, [&](uint16_t t) { return t >= tiles.count(); });
+            for (TileRule &r : g.rules)
+                std::erase_if(r.tiles, [&](uint16_t t) { return t >= tiles.count(); });
+            std::erase_if(g.rules, [](const TileRule &r) { return r.tiles.empty(); });
+        }
+        same = std::equal(kept.info.begin(), kept.info.begin() + std::ptrdiff_t(both), tiles.info.begin()) &&
+               groups == tiles.groups &&
+               (!_tilePixelsDirty || (kept.image.w == tiles.image.w && kept.image.h == tiles.image.h &&
+                                      kept.image.rgba == tiles.image.rgba));
+    }
+    if (spritesSaved)
+        same = keptSprites.frames == _art.ownFrames() && keptSprites.image.rgba == _art.ownSprites().image.rgba;
+    // What was set or drawn stays as it was, for each tile the picture still has: saved, or to be saved again.
+    std::copy_n(kept.info.begin(), both, tiles.info.begin());
+    tiles.groups = kept.groups;
+    if ((tilesSaved || _tilePixelsDirty) && kept.image.w == tiles.image.w && kept.image.h == tiles.image.h)
+        tiles.image = kept.image;
+    if (spritesSaved || _spritesDirty)
+        _art.setOwnSprites(keptSprites);
+    _history.retile(tiles);
+    ++_revision;
+    computeTileColours();
+    return same;
+}
+
+bool Editor::parseTileNumbers(const std::string &text, std::vector<uint16_t> &out) {
+    std::vector<std::string> words;
+    out.clear();
+    if (!splitWords(text, words) || int(words.size()) > kMaxRuleTiles) {
+        message(text::format("Up to %d tile numbers, spaces between", kMaxRuleTiles));
+        return false;
+    }
+    for (const std::string &word : words) {
+        int tile = 0;
+        if (!parseNumber(word, tile, 1, _art.tiles().count() - 1)) {
+            message(text::format("Tiles are numbered 1 to %d", _art.tiles().count() - 1));
+            return false;
+        }
+        out.push_back(uint16_t(tile));
+    }
+    return true;
 }
 
 std::vector<std::string> Editor::levelFiles() const {
@@ -1588,7 +1853,7 @@ bool Editor::openLevel(const std::string &file) {
     _fileChosen.clear();
     _rulerLine.reset();
     // The history is the level's: game.ini's and the tiles' changes not saved stay, to be saved with it.
-    _history.reset(_level, _art.tiles().info, _project);
+    _history.reset(_level, _art.tiles(), _project);
     for (const Part part : {Part::kLevel, Part::kTiles, Part::kGame})
         if (!dirty(part))
             _history.saved(part);
@@ -1883,6 +2148,8 @@ void Editor::askDelete(const std::string &file) {
 }
 
 void Editor::showPanel(Panel panel) {
+    if (_panel == Panel::kPixels)
+        closePixels();
     _panel = _panel == panel ? Panel::kPalette : panel;
     if (_panel == Panel::kCheck)
         checkNow();
@@ -2101,6 +2368,8 @@ void Editor::scrollPanel(int by) {
         _checkTop = std::clamp(_checkTop + by, 0, std::max(0, int(_problems.size()) - 1));
     else if (_panel == Panel::kArt)
         _artTop = std::max(0, _artTop + by); // drawArt keeps it within the list
+    else if (_panel == Panel::kGroups)
+        _rulesTop = std::max(0, _rulesTop + by); // drawGroups keeps it within the list
     else if (_layer != Layer::kObjects && _panel == Panel::kPalette)
         _paletteTop = std::clamp(_paletteTop + by, 0, std::max(0, paletteRows() - 1));
 }

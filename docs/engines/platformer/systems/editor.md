@@ -1,11 +1,12 @@
 # Platformer: the level editor
 
-> **Status:** done · **Code:** `src/engines/platformer/editor/editor.cpp`, `src/engines/platformer/editor/editor_draw.cpp`, `src/engines/platformer/editor/edit_history.cpp`, `src/engines/platformer/editor/reach.cpp`, `src/engines/platformer/editor/text_edit.cpp`, `src/engines/platformer/editor/level_files.cpp` · **Checked against:** the code only · **Confidence:** Reluva's own
+> **Status:** done · **Code:** `src/engines/platformer/editor/editor.cpp`, `src/engines/platformer/editor/editor_draw.cpp`, `src/engines/platformer/editor/edit_history.cpp`, `src/engines/platformer/editor/reach.cpp`, `src/engines/platformer/editor/text_edit.cpp`, `src/engines/platformer/editor/level_files.cpp`, `src/engines/platformer/editor/autotile.cpp`, `src/engines/platformer/editor/pixel_edit.cpp`, `src/engines/platformer/editor/editor_pixels.cpp` · **Checked against:** the code only · **Confidence:** Reluva's own
 
 ## Overview
 
 The editor makes and changes a game's levels and world maps, its
-game.ini and what its tiles do, and tries any level at once. It opens
+game.ini, what its tiles do and the groups they're painted in, the
+pictures of its tiles and sprite frames, and tries any level at once. It opens
 from the main menu's Level Editor, or from the launcher with the game's
 option Start In: Level Editor, in a 640 x 400 window: a toolbar along the
 top, the level on the left, a panel on the right, and a status line.
@@ -31,8 +32,9 @@ region. A tool's button on the Objects layer, and S there, go to the front
 plane. The palette on the right is the
 tileset: a click takes a tile, a drag a rectangle of them as the brush,
 which Draw, Box and Fill repeat (with Select, Pick or Erase, it goes back
-to Draw). PgUp and PgDn scroll it, or the panel
-shown, Open's or Check's.
+to Draw). The brush can be a tile group instead, whose tiles are picked
+by their neighbours ([below](#tile-groups)). PgUp and PgDn scroll it, or
+the panel shown, Open's, Check's, Art's or Groups'.
 
 The back plane can be edited with the front one dimmed over it. The
 arrows (with Shift, further), the wheel (with Shift, across) or the
@@ -271,6 +273,129 @@ game, or last read them back, has settings in its files that aren't in
 the editor: saving asks before writing over them (Save Over or Don't
 Save), and the level is saved either way.
 
+### Tile groups
+
+A tile group is tiles that go together, such as a ground's grassy top,
+its two ends and the dirt inside, and rules for which goes where by the
+neighbours ([tiles-ini.md](../formats/tiles-ini.md#groups)). The tile
+panel's Group Brush row (left-click for the next group, right-click for
+the one before, each way round to Off), the Groups panel's Paint, or A
+for the group the Groups panel shows, makes a group the brush; choosing
+tiles in the palette, or with Pick, makes the brush tiles again. The
+group's tiles are framed in the palette.
+
+With a group as the brush, Draw puts down a tile of the group at each
+place the mouse goes over, and then gives it and each of the eight
+places round it that's a piece of a group the tile its group's first
+fitting rule picks, by which of their neighbours are the group's: its
+pieces, and the tiles it joins. Box and Fill put down the group across
+the box or the tiles filled, and pick them and those round them so. A
+place that's already a piece of the group keeps its place in it, picked
+again. Erasing, with the right button, the Erase tool, or a box or fill
+of the right button, takes the tiles away and picks those round them
+again, so that a ground's new edge gets its edge tiles. A place no rule
+fits keeps the tile it has. A rule's tiles are picked among by the
+place, the same each time, as the sample's levels pick the dirt with
+stones. A stroke of the mouse is one step to undo, however many tiles
+it put down and picked.
+
+The engine's own tiles have groups for its grounds (Grass, Cave Floor,
+Base Floor, Moon), its pole and its lava and water, by the same rules
+the sample game's levels are made by ([art.md](art.md#the-tiles)): a
+ground's top where nothing of it, or of another ground, is above, its
+ends where nothing is beside; a pole's top and base; lava's and water's
+surface. Painted with them, a level's ground comes out as the sample's
+does.
+
+The Groups button, in the tile panel, opens the Groups panel: Group
+chooses the group shown (left-click next, right-click before); New
+makes one, its name typed (1 to 32 characters, without `[` or `]`, not
+another's), with one rule giving the tile shown everywhere; Rename,
+Delete (asking first; the level's tiles stay as they are) and Paint.
+Joins takes the tiles, by number, that count as the group's beside it
+without being its own; Level's Edge says whether past the level's edge
+is the group's (so ground going on past the edge has no end there) or
+open. Below, the group's rules, first to last, each its neighbours in
+small and its tiles: a click chooses one. The rule chosen shows its
+neighbours as a 3 x 3 grid round its first tile: each a click turns
+from either (`?`) to the group's (`G`) to not (`x`), a right-click
+back. Add puts a new rule after it, giving the tile shown; Delete, Up
+and Down; Tiles takes its tiles typed, by number, picked among by the
+place (one listed twice comes twice as often); Brush's Tiles gives it the
+tiles of the brush, a drag across the palette for several. Each change
+to a group is a step of the tiles' settings, to undo and to save with
+tiles.ini.
+
+### The Pixels panel
+
+Draw Pixels, in the tile panel, or I, draws the tile shown; in the Art
+panel, its Draw Pixels or I draws the frame shown. The Pixels panel puts
+the picture over the level, as big as fits, at most 16 times (a tile is
+16 times, 256 pixels square; a frame of 32 x 32, 9 times), with a grid
+between its pixels, stronger every eighth, and clear pixels as a grey
+checkerboard. Beside it, a tile is shown nine times over at twice its
+size, to see how it joins its copies, and as it is; a frame is shown at
+twice its size where it fits, standing on its handle, with its
+animation's frames in turn, six a second.
+
+On the right: the tile or frame, `[` and `]` (or the row, left and
+right) going to the one before or after, round all the tiles but 0 or all
+the frames either art has; the tools, Pencil (D), Fill (F), Pick (P) and,
+for a frame, Handle (H); Flip, which turns the picture round left to
+right, its handle with it; Undo and Redo. The palette is clear first,
+then the engine's 16 colours and its skin tone, then the colours the
+picture has, the most used first. Drawing With is the colour, typed as
+`#rrggbb` (empty for clear), and Red, Green and Blue each step it by 17,
+left-click up and right-click down, so that the EGA's colours are on
+the steps. A frame has Size, typed as its width and height (1 to 512
+each; made bigger, the new pixels are clear, its top left where it was)
+and Handle, typed or put with the Handle tool, which a click or a drag
+puts on the pixel under the mouse, inside the frame or out.
+
+The Pencil draws the colour on each pixel the mouse is dragged over,
+however quickly; Fill gives the colour to the pixels of the one clicked's
+colour joined to it across and down, every clear pixel counting as one
+colour; Pick takes a pixel's colour. The right button draws clear, with
+the Pencil and Fill. A click and what it's held for, a flip, a size or a
+handle typed is one step of the panel's own undo, which Ctrl+Z and
+Ctrl+Y (and the toolbar's Undo and Redo) are while the panel is open: the
+level's history is left as it is. Undo goes back to the tile or frame
+the step was on; a frame of the engine's drawn on and undone back to
+before is the engine's again. The panel keeps 200 steps, the oldest
+going first.
+
+What's drawn is in the game's art at once: the level, the palette, a
+level tried and the Art panel show it, and a frame of the engine's is the
+game's own as soon as it's drawn on. Save (or Ctrl+S, which saves the
+level and everything else changed) writes it, after the level and
+game.ini, the sprites first:
+
+- **A tile**: `tiles.png`, the whole picture. A game without a
+  `tiles.png` of its own gets the engine's tiles written out, with the
+  tile drawn, and `tiles.ini` with their settings and groups, as saving
+  the tiles' settings does ([below](#tiles)); a game with its own keeps
+  its `tiles.ini` as it is, unless the settings changed too.
+- **A frame**: `sprites.png`, the game's own frames, and `sprites.ini`
+  if it doesn't say where each is already. A frame of the engine's goes
+  into the game's sheet, as it is drawn, alone: the game's other frames
+  stay the engine's. A frame as big as it was is drawn where it is; one
+  new to the sheet, or made another size, goes in the first place with
+  room, top first, among the corners the other frames make, the sheet
+  made taller (256 pixels wide, for a sheet that's new) or wider for a
+  frame wider than it, and the place it had is cleared unless another
+  frame shares it. A handle moved writes sprites.ini too.
+
+Then the editor reads the game's art back as the game will, so that the
+level, the palette and the Art panel show what the files hold; what
+isn't saved yet (the tiles' settings, or the other picture) stays as it
+was drawn. If what was saved doesn't read back the same, the status line
+says so and it stays to be saved again. A `tiles.png`, `tiles.ini`,
+`sprites.png` or `sprites.ini` the editor couldn't read is saved over
+only once the maker says to, asked as each save comes to it (Save Over
+or Don't Save); the level is saved either way. Leaving with pictures not
+saved asks, as with any change. Esc, Done, or a panel's, layer's or
+tool's button on the toolbar goes back to the level.
+
 ### Undo, saving and leaving
 
 Ctrl+Z undoes and Ctrl+Y (or Ctrl+Shift+Z) redoes. A step is a click, a
@@ -293,6 +418,7 @@ A step keeps only what it changed, as it was and as it became:
 | Objects | Those from the first that changed to the last, before and after; none when none changed |
 | The level's settings | Its name, kind, size, music, sky, backdrop layers, next level, Wins Game, par and the keys it doesn't know, before and after |
 | A tile's settings | That tile's, before and after |
+| The tile groups | All of them, before and after |
 | game.ini | Its values, before and after |
 
 The history keeps up to 1000 steps and 32 MiB, counting the steps' tiles,
@@ -307,8 +433,9 @@ the next level saved.
 Undone or redone, the level, the tiles' settings and game.ini are each
 marked as changed, to be saved, unless the step brings it back to where
 it was last saved (or opened), with no step between that changed it.
-Ctrl+S, or Save, writes the level, game.ini if it changed and tiles.ini
-if it did. The keys and sections of
+Ctrl+S, or Save, writes the level, game.ini if it changed, tiles.ini
+if the tiles' settings or groups did, and the pictures drawn in the
+Pixels panel ([above](#the-pixels-panel)). The keys and sections of
 the level and game.ini that the engine doesn't know are written back as
 they were; their comments are not
 ([lvl.md](../formats/lvl.md#other-sections)). Opening another level,
@@ -338,7 +465,13 @@ and writes it with `saveLevel`; trying a level runs the game's own `World`.
 `reachPaths` (`src/engines/platformer/editor/reach.cpp`) runs a copy of
 the `World` for each path; `TextEdit` (`text_edit.cpp`) is the text
 being typed with its cursor; `level_files.cpp` finds and changes the
-names of a level in levels, game.ini and saved games.
+names of a level in levels, game.ini and saved games. `autotile`
+(`autotile.cpp`) works out what painting with a group changes, from the
+level as it is, without changing it, so that the editor can tell the
+history before it does. `pixel_edit.cpp` holds the picture operations,
+`putFrame` and the Pixels panel's history, `PixelHistory`, which keeps
+each step's tile or frame whole, as they're small; `editor_pixels.cpp`
+is the panel.
 `EditHistory` (`src/engines/platformer/editor/edit_history.cpp`) is undo
 and redo. The editor tells it before each change; it keeps a copy of the
 level, the tiles' settings and game.ini as the last step left them, and
@@ -358,4 +491,12 @@ the next step.
   the planes hidden, the backdrop, the minimap, the screen frame, Reach
   (its heights the physics tests' jumps), the ruler, typing in the box
   and on the status line, and the Art panel; the engine test clicks and
-  types through it, saves and tries a level (`platformer.engine`).
+  types through it, saves and tries a level (`platformer.engine`);
+  `platformer.unit.autotile` paints, boxes, fills and erases with
+  groups through the calls and the mouse, a stroke one step to undo,
+  makes, changes, saves and deletes a group through the Groups panel
+  and the calls, and checks the engine's groups against the sample's
+  levels; `platformer.unit.pixels` draws, fills, picks, flips and
+  undoes on a tile and on frames through the mouse and the keys, saves
+  them, reads the PNGs and sprites.ini back, and asks before saving over
+  files it couldn't read.

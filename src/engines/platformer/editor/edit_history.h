@@ -16,7 +16,7 @@
 
 namespace reluva::platformer {
 
-/** What a change in the editor is to: the level open, the tiles' settings (tiles.ini), game.ini. */
+/** What a change in the editor is to: the level open, the tiles' settings and groups (tiles.ini), game.ini. */
 enum class Part { kLevel, kTiles, kGame };
 /** How many Parts there are. */
 constexpr int kParts = 3;
@@ -30,8 +30,8 @@ constexpr Parts partBit(Part part) {
 /**
  * The editor's undo and redo. Each step keeps only what it changed: the
  * runs of tiles that changed alike, the objects from the first changed to
- * the last, the level's own settings, tiles' settings and game.ini, each
- * as it was and as it became (docs/engines/platformer/systems/editor.md).
+ * the last, the level's own settings, tiles' settings, the tile groups and
+ * game.ini, each as it was and as it became (docs/engines/platformer/systems/editor.md).
  * What a step changed is found by comparing what's edited with a copy of
  * it as the last step left it, so that no change can be missed.
  */
@@ -43,30 +43,34 @@ public:
     static constexpr size_t kMaxBytes = size_t(32) << 20;
     ///@}
 
-    /** Starts afresh from what's edited as it is: nothing to undo or redo, and nothing marked saved. */
-    void reset(const Level &level, const std::vector<TileInfo> &tiles, const Project &game);
+    /**
+     * Starts afresh from what's edited as it is: nothing to undo or redo,
+     * and nothing marked saved. Of the tiles, only their settings and
+     * groups are kept, never their picture.
+     */
+    void reset(const Level &level, const TileSet &tiles, const Project &game);
     /** A change begins: all that changes from here until it's taken is one step. One under way is taken first. */
-    void begin(Level &level, std::vector<TileInfo> &tiles, Project &game);
+    void begin(Level &level, TileSet &tiles, Project &game);
     /**
      * Takes the change under way, if any, as a step; one that changed
      * nothing is dropped. What was undone can't be redone after a step.
      */
-    void take(Level &level, std::vector<TileInfo> &tiles, Project &game);
+    void take(Level &level, TileSet &tiles, Project &game);
     /**
      * Undoes the last step, or redoes the last undone, the change under
      * way taken first.
      * @return What it changed; none with nothing to undo or redo.
      */
     ///@{
-    Parts undo(Level &level, std::vector<TileInfo> &tiles, Project &game);
-    Parts redo(Level &level, std::vector<TileInfo> &tiles, Project &game);
+    Parts undo(Level &level, TileSet &tiles, Project &game);
+    Parts redo(Level &level, TileSet &tiles, Project &game);
     ///@}
     /** Marks the part as saved as it is now, with no change under way. */
     void saved(Part part);
     /** Whether the part is as it was when marked saved: no step done or undone since then changed it. */
     bool isSaved(Part part) const;
-    /** The tiles' settings, read again from their files, as they are now; no step. */
-    void retile(const std::vector<TileInfo> &tiles);
+    /** The tiles' settings and groups, read again from their files, as they are now; no step. */
+    void retile(const TileSet &tiles);
 
     /** Whether a change is under way, not taken yet. */
     bool changing() const { return _changing; }
@@ -108,11 +112,14 @@ private:
         std::vector<LevelObject> objectsBefore;
         std::vector<LevelObject> objectsAfter;
         std::vector<TileChange> tiles;
+        std::optional<std::vector<TileGroup>> groupsBefore; // whole, as there are few
+        std::optional<std::vector<TileGroup>> groupsAfter;
         std::optional<Project> gameBefore;
         std::optional<Project> gameAfter;
     };
 
-    static void apply(const Step &step, bool forward, Level &level, std::vector<TileInfo> &tiles, Project &game);
+    static void apply(const Step &step, bool forward, Level &level, std::vector<TileInfo> &tiles,
+                      std::vector<TileGroup> &groups, Project &game);
     static size_t bytesOf(const Step &step);
     void trim();
     uint64_t now() const { return _undo.empty() ? _baseId : _undo.back().id; }
@@ -120,6 +127,7 @@ private:
     // What's edited as the last step left it.
     Level _level;
     std::vector<TileInfo> _tiles;
+    std::vector<TileGroup> _groups;
     Project _game;
     bool _changing = false;
     std::deque<Step> _undo;

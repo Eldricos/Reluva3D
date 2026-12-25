@@ -59,6 +59,12 @@ ground drawn on it looks like ground, and the player falls through it.
   panel under the tiles names the tile clicked. Box (B) draws a rectangle
   of it, dragged corner to corner, and Fill (F) fills the tiles alike and
   touching the one clicked. The right button, or Erase (E), erases.
+- A (or the Group Brush row, under the tile's settings) paints with the
+  Grass group instead: Draw, Box and Fill put down grass with its edges
+  and dirt below, each tile picked by those round it, and erasing gives
+  the ground left its new edges. Groups, beside it, chooses another
+  group (the caves' floor, a pole, lava) and makes groups of a game's own
+  tiles ([editor.md](editor.md#tile-groups)).
 - Erase a gap of three tiles in the ground, and draw planks (tile 10, the
   first of the second row) over it, a few tiles up: planks are stood on,
   and jumped up through from below.
@@ -288,6 +294,15 @@ writes the engine's own art into the game's folder, to draw over:
 Draw over `tiles.png` in any paint program. The editor reads the pictures
 as it opens: Esc, with nothing left to put down, leaves it for the title
 screen, and the main menu's Level Editor opens it again.
+
+Or draw in the editor itself: Draw Pixels, under a tile's settings (or
+I), puts the tile over the level, 16 times its size, with a pencil, a
+fill, a colour picker, the engine's colours and the tile's own, and its
+own undo; the Art panel's Draw Pixels does the same for a sprite frame,
+with its animation playing beside it. Save writes `tiles.png`, or
+`sprites.png` and `sprites.ini` with the frame drawn, the engine's
+tiles copied in first for a game without its own
+([editor.md](editor.md#the-pixels-panel)).
 
 What a tile does is set in the editor: right-click it on the right, and
 its settings show under the tiles: Solid from the Top, Bot, Lft and Rgt,

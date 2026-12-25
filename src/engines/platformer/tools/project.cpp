@@ -48,7 +48,7 @@ int cmdExportArt(int argc, char **argv) {
     std::filesystem::create_directories(dir, ec);
     const TileSet &tiles = builtinTiles();
     const SpriteSheet &sprites = builtinSprites();
-    const std::string tileInfo = writeTileInfo(tiles.info);
+    const std::string tileInfo = writeTileInfo(tiles.info, tiles.groups);
     const std::string frames = writeSpriteFrames(sprites.frames);
     if (!writePng(dir / "tiles.png", tiles.image) || !writePng(dir / "sprites.png", sprites.image) ||
         !writeFile(dir / "tiles.ini", std::vector<uint8_t>(tileInfo.begin(), tileInfo.end())) ||

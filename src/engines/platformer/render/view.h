@@ -40,6 +40,10 @@ public:
     bool ownFrame(std::string_view name) const { return _sprites.find(name) != nullptr; }
     /** The game's own frames, as its sprites.ini names them. */
     const SpriteFrames &ownFrames() const { return _sprites.frames; }
+    /** The game's own sprites: its sprites.png and where its frames are, as read. */
+    const SpriteSheet &ownSprites() const { return _sprites; }
+    /** Gives the game sprites of its own, all it has, for the editor: as drawn, not yet saved. */
+    void setOwnSprites(SpriteSheet sprites);
     /**
      * The game's own frames whose names the engine never draws (those its
      * own art hasn't): misspelt, they leave the engine's frame in their place.
@@ -63,6 +67,11 @@ public:
      * nothing is.
      */
     const std::string &tilesProblem() const { return _tilesProblem; }
+    /**
+     * What's wrong with the game's sprites.png or sprites.ini, there but not
+     * read, so that none of its frames are the game's own; empty when nothing is.
+     */
+    const std::string &spritesProblem() const { return _spritesProblem; }
 
 private:
     TileSet _tiles;
@@ -70,6 +79,7 @@ private:
     int _reach = 0;
     bool _ownTiles = false;
     std::string _tilesProblem;
+    std::string _spritesProblem;
     std::filesystem::path _dir;
     mutable std::map<std::string, image::Image> _backdrops;
 };

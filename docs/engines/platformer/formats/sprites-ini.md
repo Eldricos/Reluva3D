@@ -71,7 +71,12 @@ sprites.ini, with every frame's place.
 
 `parseSpriteFrames` and `writeSpriteFrames` (`src/engines/platformer/formats/tileset.cpp`);
 `Art::frame` (`src/engines/platformer/render/view.cpp`) looks a frame up,
-the game's then the engine's.
+the game's then the engine's. The editor's Pixels panel draws a frame, the
+game's or the engine's, and saves `sprites.png` with the game's frames,
+and `sprites.ini` when a frame is new to it, moved, made another size or
+its handle moved; a frame of the engine's drawn on goes into the game's
+sheet alone, where there's room
+([editor.md](../systems/editor.md#the-pixels-panel)).
 
 ## Sources and checks
 

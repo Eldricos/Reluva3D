@@ -38,6 +38,11 @@ const Color kWhite = {255, 255, 255};
 const Color kBlack = {0, 0, 0};
 const Color kRed = {255, 96, 96};
 
+// A rule's neighbours as a 3 x 3 grid, row by row, its place in the middle (0).
+constexpr uint8_t kRuleCells[9] = {
+    neighbour::kUpLeft, neighbour::kUp,       neighbour::kUpRight, neighbour::kLeft,     0,
+    neighbour::kRight,  neighbour::kDownLeft, neighbour::kDown,    neighbour::kDownRight};
+
 std::vector<std::string> wrapText(const std::string &text, int columns) {
     std::vector<std::string> lines;
     for (const std::string &paragraph : text::split(text, '\n')) {
@@ -142,7 +147,10 @@ int Editor::row(int x, int y, int w, const std::string &label, const std::string
 void Editor::draw() {
     _buttons.clear();
     canvas::fill(_screen, 0, 0, _screen.w, _screen.h, kBackground);
-    drawMap();
+    if (_panel == Panel::kPixels)
+        drawPixels();
+    else
+        drawMap();
     drawToolbar();
     drawPanel();
     drawStatus();
@@ -175,14 +183,15 @@ void Editor::drawToolbar() {
                  {"Pick", Tool::kPick}, {"Erase", Tool::kErase}, {"Select", Tool::kSelect}};
     for (const auto &t : tools)
         add(t.label, _tool == t.tool && _layer != Layer::kObjects, [this, tool = t.tool] {
+            closePixels();
             if (_layer == Layer::kObjects)
                 setLayer(Layer::kFront);
             setTool(tool);
         });
     x += 4;
     add("View", _panel == Panel::kView, [this] { showPanel(Panel::kView); });
-    add("Undo", false, [this] { undo(); });
-    add("Redo", false, [this] { redo(); });
+    add("Undo", false, [this] { _panel == Panel::kPixels ? undoPixels() : undo(); });
+    add("Redo", false, [this] { _panel == Panel::kPixels ? redoPixels() : redo(); });
     x += 4;
     add("Level", _panel == Panel::kLevel, [this] { showPanel(Panel::kLevel); });
     add("Game", _panel == Panel::kGame, [this] { showPanel(Panel::kGame); });
@@ -320,7 +329,7 @@ void Editor::drawMap() {
             const int top = std::min(ty, _dragY);
             canvas::frame(m, ox + left * ts, oy + top * ts, (std::abs(tx - _dragX) + 1) * ts,
                           (std::abs(ty - _dragY) + 1) * ts, _tool == Tool::kRect && !_marking ? kWhite : kYellow);
-        } else if (_layer != Layer::kObjects && _tool == Tool::kDraw) {
+        } else if (_layer != Layer::kObjects && _tool == Tool::kDraw && !groupBrush()) {
             canvas::frame(m, ox + tx * ts, oy + ty * ts, _brushW * ts, _brushH * ts, kWhite);
         } else {
             canvas::frame(m, ox + tx * ts, oy + ty * ts, ts, ts, kWhite);
@@ -492,6 +501,12 @@ void Editor::drawPanel() {
     case Panel::kArt:
         drawArt(x + 4, y + 4, w - 8, h - 8);
         break;
+    case Panel::kGroups:
+        drawGroups(x + 4, y + 4, w - 8, h - 8);
+        break;
+    case Panel::kPixels:
+        drawPixelPanel(x + 4, y + 4, w - 8, h - 8);
+        break;
     }
 }
 
@@ -506,7 +521,9 @@ void Editor::drawPalette() {
             const int py = kPaletteY + r * kCell;
             canvas::fill(_screen, px, py, kTileSize, kTileSize, kBlack);
             drawTile(_screen, tiles, uint16_t(t), px, py);
-            const bool inBrush = std::find(_brush.begin(), _brush.end(), uint16_t(t)) != _brush.end();
+            const TileGroup *group = groupBrush();
+            const bool inBrush = group ? group->isPiece(uint16_t(t))
+                                       : std::find(_brush.begin(), _brush.end(), uint16_t(t)) != _brush.end();
             if (_paletteFrom >= 0) {
                 const int c0 = std::min(_paletteFrom % kPaletteColumns, _paletteTo % kPaletteColumns);
                 const int c1 = std::max(_paletteFrom % kPaletteColumns, _paletteTo % kPaletteColumns);
@@ -617,6 +634,26 @@ void Editor::drawTileInfo(int x, int y, int w) {
                  });
     });
     y += 4;
+    const std::vector<TileGroup> &groups = tiles.groups;
+    const TileGroup *brush = groupBrush();
+    // Left goes on through the groups, then back to tiles; right goes the other way.
+    const auto turn = [this, count = int(groups.size())](int by) {
+        setBrushGroup((_brushGroup + 1 + by + count + 1) % (count + 1) - 1);
+        if (_brushGroup < 0)
+            message("Painting with tiles");
+    };
+    y = row(
+        x, y, w, "Group Brush",
+        brush            ? brush->name
+        : groups.empty() ? "None made"
+                         : "Off",
+        [turn] { turn(1); }, [turn] { turn(-1); });
+    y += 2;
+    button(x, y, 64, "Groups", false, [this] { showPanel(Panel::kGroups); });
+    button(x + 68, y, 82, "Draw Pixels", false, [this, t] { editTilePixels(t); });
+    y += kRowH + 7;
+    if (_tool == Tool::kSelect)
+        return;
     canvas::text(_screen, x, y, "Right-click a tile to see it", kLabelColour);
     canvas::text(_screen, x, y + kRowH, "without drawing with it.", kLabelColour);
 }
@@ -1362,42 +1399,6 @@ void Editor::drawView(int x, int y, int w) {
     }
 }
 
-namespace {
-
-// A sprite frame, or an animation's frames, for the Art panel: its frames' names, in order.
-struct FrameGroup {
-    std::string label;
-    std::vector<std::string> frames;
-};
-
-// The engine's frames and the game's, an animation's together: frames named as one with a digit at the end, from 0
-// ("walker0", "walker1"), but not those whose names end in a number ("item.100").
-std::vector<FrameGroup> frameGroups(const Art &art) {
-    std::set<std::string> names;
-    for (const auto &[name, f] : builtinSprites().frames)
-        names.insert(name);
-    for (const auto &[name, f] : art.ownFrames())
-        names.insert(name);
-    std::vector<FrameGroup> groups;
-    std::set<std::string> grouped;
-    for (const std::string &name : names) {
-        if (grouped.count(name))
-            continue;
-        const std::string stem = name.substr(0, name.size() - 1);
-        const bool first = name.size() > 1 && name.back() == '0' && !std::isdigit(uint8_t(stem.back()));
-        FrameGroup group{name, {name}};
-        for (int n = 1; first && n <= 9 && names.count(stem + std::to_string(n)); ++n) {
-            group.frames.push_back(stem + std::to_string(n));
-            grouped.insert(group.frames.back());
-            group.label = stem + text::format("0-%d", n);
-        }
-        groups.push_back(std::move(group));
-    }
-    return groups;
-}
-
-} // namespace
-
 void Editor::drawArt(int x, int y, int w, int h) {
     const int foot = y + h;
     canvas::text(_screen, x, y, "Art and Sound", kYellow);
@@ -1425,7 +1426,7 @@ void Editor::drawArt(int x, int y, int w, int h) {
         }
     };
     if (_artPage == 0) {
-        const std::vector<FrameGroup> groups = frameGroups(_art);
+        const std::vector<FrameGroup> groups = frameGroups(builtinSprites().frames, _art.ownFrames());
         int own = 0;
         for (const auto &[name, f] : builtinSprites().frames)
             own += _art.ownFrame(name) ? 1 : 0;
@@ -1470,7 +1471,9 @@ void Editor::drawArt(int x, int y, int w, int h) {
             if (f)
                 canvas::text(_screen, x, y, text::format("%d x %d, handle %d, %d", f->w, f->h, f->handleX, f->handleY),
                              kLabelColour);
-            y += kRowH + 3;
+            y += kRowH + 2;
+            button(x, y, 82, "Draw Pixels", false, [this, first = g.frames.front()] { editFramePixels(first); });
+            y += kRowH + 6;
         }
         list(int(groups.size()), [&](int i, int ry) {
             const FrameGroup &g = groups[size_t(i)];
@@ -1513,6 +1516,223 @@ void Editor::drawArt(int x, int y, int w, int h) {
     }
 }
 
+void Editor::drawGroups(int x, int y, int w, int h) {
+    const int foot = y + h;
+    const std::vector<TileGroup> &groups = _art.tiles().groups;
+    canvas::text(_screen, x, y, "Tile Groups", kYellow);
+    canvas::text(_screen, x + 72, y, text::format("%d made", int(groups.size())), kLabelColour);
+    y += kRowH + 2;
+    const auto askNew = [this] {
+        typeInto("The new group's name", "", [this](const std::string &name) {
+            if (addGroup(name) >= 0)
+                setBrushGroup(_groupShown);
+        });
+    };
+    if (groups.empty()) {
+        for (const std::string &line :
+             wrapText("A group is tiles that go together, such as a ground's top, edges and inside. Painted with, "
+                      "each place is given the tile of the first rule its neighbours fit.",
+                      w / font::kAdvance)) {
+            canvas::text(_screen, x, y, line, kLabelColour);
+            y += kRowH;
+        }
+        button(x, y + 4, 80, "New Group", false, askNew);
+        return;
+    }
+    _groupShown = std::clamp(_groupShown, 0, int(groups.size()) - 1);
+    const int index = _groupShown;
+    const TileGroup &group = groups[size_t(index)];
+    const int count = int(groups.size());
+    y = row(
+        x, y, w, "Group", group.name,
+        [this, count] {
+            _groupShown = (_groupShown + 1) % count;
+            _ruleShown = _rulesTop = 0;
+        },
+        [this, count] {
+            _groupShown = (_groupShown + count - 1) % count;
+            _ruleShown = _rulesTop = 0;
+        });
+    y += 2;
+    button(x, y, 30, "New", false, askNew);
+    button(x + 32, y, 46, "Rename", false, [this, index, name = group.name] {
+        typeInto("The group's name", name, [this, index](const std::string &typed) {
+            TileGroup changed = _art.tiles().groups[size_t(index)];
+            changed.name = text::trim(typed);
+            if (setGroup(index, changed))
+                message("Renamed the group " + changed.name);
+        });
+    });
+    button(x + 80, y, 46, "Delete", false, [this, index, name = group.name] {
+        confirm("Delete the group " + name + "? The level's tiles stay as they are.",
+                {{"Delete", [this, index] { deleteGroup(index); }}, {"Keep", [] {}}});
+    });
+    button(x + 128, y, w - 128, "Paint", _brushGroup == index, [this, index] {
+        setBrushGroup(_brushGroup == index ? -1 : index);
+        if (_brushGroup < 0)
+            message("Painting with tiles");
+    });
+    y += kRowH + 5;
+    std::string joins;
+    for (const uint16_t t : group.joins)
+        joins += (joins.empty() ? "" : " ") + std::to_string(t);
+    y = row(x, y, w, "Joins", joins.empty() ? "None" : joins, [this, index, joins] {
+        typeInto("Tiles that count as the group's beside it (numbers, spaces between)", joins,
+                 [this, index](const std::string &text) {
+                     TileGroup changed = _art.tiles().groups[size_t(index)];
+                     if (!parseTileNumbers(text, changed.joins))
+                         return;
+                     setGroup(index, changed);
+                 });
+    });
+    y = row(x, y, w, "Level's Edge", group.openEdge ? "Open" : "The Group's", [this, index] {
+        TileGroup changed = _art.tiles().groups[size_t(index)];
+        changed.openEdge = !changed.openEdge;
+        setGroup(index, changed);
+    });
+    y += 3;
+    canvas::text(_screen, x, y, "Rules, the first that fits:", kLabelColour);
+    y += kRowH + 1;
+    // Each rule: its neighbours small, then its tiles; clicked, it's the one edited below.
+    constexpr int kRuleH = 18;
+    constexpr int kRuleBoxH = 84;
+    const int rules = int(group.rules.size());
+    const int shown = std::max(1, (foot - kRuleBoxH - y) / kRuleH);
+    _panelPage = shown;
+    _ruleShown = std::clamp(_ruleShown, 0, std::max(0, rules - 1));
+    _rulesTop = std::clamp(_rulesTop, 0, std::max(0, rules - shown));
+    for (int r = _rulesTop; r < rules && r < _rulesTop + shown; ++r) {
+        const TileRule &rule = group.rules[size_t(r)];
+        const bool hover = _mouseX >= x && _mouseY >= y && _mouseX < x + w && _mouseY < y + kRuleH;
+        if (r == _ruleShown || hover)
+            canvas::fill(_screen, x, y, w, kRuleH - 1, r == _ruleShown ? kButtonOn : kButtonColour);
+        for (int cell = 0; cell < 9; ++cell) {
+            const int bit = kRuleCells[cell];
+            const Color c = bit == 0                  ? kWhite
+                            : (rule.same & bit) != 0  ? Color{85, 255, 85}
+                            : (rule.other & bit) != 0 ? Color{170, 0, 0}
+                                                      : Color{96, 96, 112};
+            canvas::fill(_screen, x + 2 + (cell % 3) * 5, y + 1 + (cell / 3) * 5, 4, 4, c);
+        }
+        int tx = x + 22;
+        for (size_t i = 0; i < rule.tiles.size(); ++i) {
+            if (tx + kTileSize > x + w - 14) {
+                canvas::text(_screen, tx, y + 4, text::format("+%d", int(rule.tiles.size() - i)), kLabelColour);
+                break;
+            }
+            drawTile(_screen, _art.tiles(), rule.tiles[i], tx, y);
+            tx += kTileSize + 1;
+        }
+        _buttons.push_back({x, y, w, kRuleH - 1, [this, r] { _ruleShown = r; }, {}});
+        y += kRuleH;
+    }
+    if (rules > shown)
+        canvas::text(_screen, x, y,
+                     text::format("Rules %d-%d of %d", _rulesTop + 1, std::min(rules, _rulesTop + shown), rules),
+                     kLabelColour);
+    drawRule(x, foot - kRuleBoxH, index, _ruleShown);
+}
+
+void Editor::drawRule(int x, int y, int index, int r) {
+    const TileGroup &group = _art.tiles().groups[size_t(index)];
+    const int rules = int(group.rules.size());
+    // Changes the rule's copy and gives the group it, as one change.
+    const auto change = [this, index](const std::function<void(TileGroup &)> &how) {
+        TileGroup changed = _art.tiles().groups[size_t(index)];
+        how(changed);
+        setGroup(index, changed);
+    };
+    button(x, y, 40, "Add", false, [this, change, r, index] {
+        const uint16_t tile = uint16_t(std::clamp(_tileShown, 1, std::max(1, _art.tiles().count() - 1)));
+        change([&](TileGroup &g) {
+            const size_t at = g.rules.empty() ? 0 : size_t(r) + 1;
+            g.rules.insert(g.rules.begin() + std::ptrdiff_t(at), TileRule{0, 0, {tile}});
+        });
+        _ruleShown = std::min(r + 1, int(_art.tiles().groups[size_t(index)].rules.size()) - 1);
+    });
+    if (rules == 0)
+        return;
+    const TileRule &rule = group.rules[size_t(r)];
+    button(x + 42, y, 46, "Delete", false, [this, change, r] {
+        change([&](TileGroup &g) { g.rules.erase(g.rules.begin() + r); });
+        _ruleShown = std::max(0, r - 1);
+    });
+    button(x + 90, y, 38, "Up", false, [this, change, r] {
+        if (r == 0)
+            return;
+        change([&](TileGroup &g) { std::swap(g.rules[size_t(r)], g.rules[size_t(r) - 1]); });
+        _ruleShown = r - 1;
+    });
+    button(x + 130, y, 42, "Down", false, [this, change, r, rules] {
+        if (r + 1 >= rules)
+            return;
+        change([&](TileGroup &g) { std::swap(g.rules[size_t(r)], g.rules[size_t(r) + 1]); });
+        _ruleShown = r + 1;
+    });
+    y += kRowH + 6;
+    // Its neighbours, round its first tile: a click goes from the group's to not to either, a right-click back.
+    constexpr int kCellSize = 17;
+    for (int cell = 0; cell < 9; ++cell) {
+        const int cx = x + (cell % 3) * kCellSize;
+        const int cy = y + (cell / 3) * kCellSize;
+        const uint8_t bit = kRuleCells[cell];
+        if (bit == 0) {
+            canvas::fill(_screen, cx, cy, kTileSize, kTileSize, kBlack);
+            drawTile(_screen, _art.tiles(), rule.tiles.empty() ? 0 : rule.tiles.front(), cx, cy);
+            continue;
+        }
+        const bool same = (rule.same & bit) != 0;
+        const bool other = (rule.other & bit) != 0;
+        canvas::fill(_screen, cx, cy, kTileSize, kTileSize,
+                     same    ? Color{40, 150, 40}
+                     : other ? Color{120, 30, 30}
+                             : kButtonColour);
+        canvas::text(_screen, cx + 5, cy + 4, same ? "G" : other ? "x" : "?", kTextColour);
+        const auto turn = [change, r, bit](int by) {
+            change([&](TileGroup &g) {
+                TileRule &t = g.rules[size_t(r)];
+                // 0 either, 1 the group's, 2 not.
+                const int state = (t.same & bit) != 0 ? 1 : (t.other & bit) != 0 ? 2 : 0;
+                const int next = (state + by + 3) % 3;
+                t.same = uint8_t(next == 1 ? t.same | bit : t.same & ~bit);
+                t.other = uint8_t(next == 2 ? t.other | bit : t.other & ~bit);
+            });
+        };
+        _buttons.push_back({cx, cy, kTileSize, kTileSize, [turn] { turn(1); }, [turn] { turn(-1); }});
+    }
+    const int rx = x + 3 * kCellSize + 4;
+    const int rw = kPanelW - 8 - (rx - x);
+    std::string tiles;
+    for (const uint16_t t : rule.tiles)
+        tiles += (tiles.empty() ? "" : " ") + std::to_string(t);
+    canvas::text(_screen, rx, y, "G: the group's", kLabelColour);
+    canvas::text(_screen, rx, y + kRowH, "x: not; ?: either", kLabelColour);
+    row(x, y + 3 * kCellSize + 2, kPanelW - 8, "Tiles", tiles, [this, change, r, tiles] {
+        typeInto("The rule's tiles, one picked by the place (numbers, spaces between)", tiles,
+                 [this, change, r](const std::string &text) {
+                     std::vector<uint16_t> list;
+                     if (!parseTileNumbers(text, list))
+                         return;
+                     if (list.empty()) {
+                         message("A rule gives at least one tile");
+                         return;
+                     }
+                     change([&](TileGroup &g) { g.rules[size_t(r)].tiles = list; });
+                 });
+    });
+    button(rx, y + 2 * kRowH + 6, rw, "Brush's Tiles", false, [this, change, r] {
+        std::vector<uint16_t> list;
+        for (const uint16_t t : _brush)
+            if (t != 0)
+                list.push_back(t);
+        if (list.empty()) {
+            message("The brush has no tiles to give the rule");
+            return;
+        }
+        change([&](TileGroup &g) { g.rules[size_t(r)].tiles = list; });
+    });
+}
+
 void Editor::drawHelp() {
     const std::vector<std::string> lines = {
         "Mouse: left draws or places, right erases or deletes,",
@@ -1525,6 +1745,8 @@ void Editor::drawHelp() {
         "",
         "1 2 3 or Tab   Back, Front, Objects",
         "D B F P E S    Draw, Box, Fill, Pick, Erase, Select",
+        "A              Paint with the tile group shown, or not",
+        "I              Draw the tile's pixels (in Art: the frame's)",
         "Arrows         Move the view (Shift: further)",
         "+ -            Zoom in and out, 25% to 400%",
         "G  O  K        Grid; show the objects; the backdrop",
@@ -1533,12 +1755,14 @@ void Editor::drawHelp() {
         "R  M           Reach from the mouse; the ruler",
         "Ctrl+Z, Ctrl+Y Undo, redo",
         "Ctrl+C X V     Copy, cut, paste at the mouse",
-        "Ctrl+S         Save the level (and game.ini, tiles.ini)",
+        "Ctrl+S         Save the level, and the game's files changed",
         "Ctrl+O         The game's levels",
         "Delete         Delete the region or the chosen objects",
         "F5             Try the level (Shift+F5: from the mouse)",
         "Esc            Back; then leave the editor",
         "",
+        "Pixels: D pencil, F fill, P pick, H handle, [ ] the",
+        "tile or frame before or after; Esc back to the level.",
         "The back plane is scenery; the front plane is what the",
         "player stands on, and its tiles' settings say how.",
     };

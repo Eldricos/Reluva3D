@@ -217,6 +217,16 @@ void drawTiles(image::Image &img) {
                 p.set(15 - x, y, x == 0 ? 'k' : 'g');
     }
     {
+        // A column's top, open both sides: the grass turned down each.
+        Painter p = at(tile::kGrassBoth);
+        grassTop(p, 9);
+        for (int y = 0; y < 12; ++y)
+            for (int x = 0; x < 3 - y / 5; ++x) {
+                p.set(x, y, x == 0 ? 'G' : 'g');
+                p.set(15 - x, y, x == 0 ? 'k' : 'g');
+            }
+    }
+    {
         Painter p = at(tile::kStone);
         stoneBlock(p);
     }
@@ -435,6 +445,20 @@ void drawTiles(image::Image &img) {
         return rock(x, y, 57, 'K', 'k', 'W');
     });
     at(tile::kCaveRock).each([](int x, int y) { return rock(x, y, 58, 'K', 'k', 'W'); });
+    // The floor's ends: its top edge turned down the open side, the corner cut round.
+    for (const int t : {tile::kCaveFloorLeft, tile::kCaveFloorRight}) {
+        const bool left = t == tile::kCaveFloorLeft;
+        at(t).each([&](int x, int y) {
+            const int side = left ? x : 15 - x;
+            if ((side == 0 && y < 2) || (side == 1 && y == 0))
+                return '.';
+            if (y == 0 || side == 0 || (side == 1 && y < 3))
+                return 'W';
+            if (y == 1 || side == 1)
+                return noise(x, y, t) % 3 ? 'W' : 'K';
+            return rock(x, y, 57, 'K', 'k', 'W');
+        });
+    }
 
     // The world map's, from above.
     at(tile::kMapGrass).each([](int x, int y) { return noise(x, y, 64) % 13 == 0 ? 'G' : 'g'; });
@@ -507,6 +531,17 @@ void drawTiles(image::Image &img) {
         p.rect(0, 0, 16, 2, 'w');
         for (int x = 0; x < 16; x += 4)
             p.rect(x, 2, 2, 1, 'Y');
+    }
+    // The floor's ends: a striped post at the open side.
+    for (const int t : {tile::kBaseFloorLeft, tile::kBaseFloorRight}) {
+        Painter p = at(t);
+        metalPlate(p, 'W', 'w', 'K');
+        p.rect(0, 0, 16, 2, 'w');
+        for (int x = 0; x < 16; x += 4)
+            p.rect(x, 2, 2, 1, 'Y');
+        const int x = t == tile::kBaseFloorLeft ? 0 : 13;
+        for (int y = 0; y < 16; ++y)
+            p.rect(x, y, 3, 1, (y / 3) % 2 ? 'k' : 'Y');
     }
     {
         Painter p = at(tile::kBaseBlock);
@@ -639,11 +674,13 @@ void describeTiles(std::vector<TileInfo> &info) {
         info[size_t(t)].slope = slope;
         info[size_t(t)].kind = kind;
     };
-    for (const int t : {tile::kGrass,       tile::kDirt,      tile::kDirtStones, tile::kGrassLeft,  tile::kGrassRight,
-                        tile::kStone,       tile::kBrick,     tile::kMetal,      tile::kCrate,      tile::kDoorRed,
-                        tile::kDoorBlue,    tile::kDoorGreen, tile::kDoorYellow, tile::kDoorPlain,  tile::kCaveFloor,
-                        tile::kCaveRock,    tile::kBaseFloor, tile::kBaseBlock,  tile::kBaseStripe, tile::kMoonRock,
-                        tile::kMoonSurface, tile::kSpring})
+    for (const int t :
+         {tile::kGrass,         tile::kDirt,          tile::kDirtStones, tile::kGrassLeft,     tile::kGrassRight,
+          tile::kStone,         tile::kBrick,         tile::kMetal,      tile::kCrate,         tile::kDoorRed,
+          tile::kDoorBlue,      tile::kDoorGreen,     tile::kDoorYellow, tile::kDoorPlain,     tile::kCaveFloor,
+          tile::kCaveRock,      tile::kBaseFloor,     tile::kBaseBlock,  tile::kBaseStripe,    tile::kMoonRock,
+          tile::kMoonSurface,   tile::kSpring,        tile::kGrassBoth,  tile::kCaveFloorLeft, tile::kCaveFloorRight,
+          tile::kBaseFloorLeft, tile::kBaseFloorRight})
         set(t, side::kAll);
     set(tile::kIce, side::kAll, Slope::kNone, TileKind::kIce);
     for (const int t : {tile::kPlank, tile::kGirder, tile::kCloud, tile::kBridge, tile::kBaseLedge})
@@ -1301,6 +1338,66 @@ void drawMechanisms(SheetBuilder &b) {
     }
 }
 
+// The groups the editor paints the engine's ground, poles, lava and water with, by the rules the sample's levels
+// are made by: a ground's top where nothing of it is above, its ends where nothing is beside.
+std::vector<TileGroup> describeGroups() {
+    using Rules = std::initializer_list<std::pair<const char *, std::vector<uint16_t>>>;
+    const auto group = [](const char *name, Rules rules, std::vector<uint16_t> joins = {}) {
+        TileGroup g;
+        g.name = name;
+        g.joins = std::move(joins);
+        for (const auto &[pattern, tiles] : rules) {
+            TileRule rule;
+            parsePattern(pattern, rule);
+            rule.tiles = tiles;
+            g.rules.push_back(std::move(rule));
+        }
+        std::erase_if(g.joins, [&](uint16_t t) { return g.isPiece(t); });
+        return g;
+    };
+    // Every ground, what else is solid all round, and slopes, count as ground beside ground: the sample's levels
+    // are made so.
+    const std::vector<uint16_t> ground = {tile::kGrass,        tile::kDirt,          tile::kDirtStones,
+                                          tile::kGrassLeft,    tile::kGrassRight,    tile::kGrassBoth,
+                                          tile::kStone,        tile::kBrick,         tile::kMetal,
+                                          tile::kCrate,        tile::kSlopeUp,       tile::kSlopeDown,
+                                          tile::kSlopeUpLow,   tile::kSlopeUpHigh,   tile::kSlopeDownHigh,
+                                          tile::kSlopeDownLow, tile::kIce,           tile::kCaveFloor,
+                                          tile::kCaveRock,     tile::kCaveFloorLeft, tile::kCaveFloorRight,
+                                          tile::kCaveSlopeUp,  tile::kCaveSlopeDown, tile::kBaseFloor,
+                                          tile::kBaseBlock,    tile::kBaseFloorLeft, tile::kBaseFloorRight,
+                                          tile::kBaseSlopeUp,  tile::kBaseSlopeDown, tile::kMoonRock,
+                                          tile::kMoonSurface,  tile::kCrackedBrick,  tile::kCrackedRock,
+                                          tile::kSecretDirt,   tile::kSecretStone};
+    // Dirt with stones in one place of five, as the sample's.
+    const std::vector<uint16_t> dirt = {tile::kDirtStones, tile::kDirt, tile::kDirt, tile::kDirt, tile::kDirt};
+    return {
+        group("Grass",
+              {{"00*0", {tile::kGrassBoth}},
+               {"0**0", {tile::kGrassLeft}},
+               {"00**", {tile::kGrassRight}},
+               {"0***", {tile::kGrass}},
+               {"****", dirt}},
+              ground),
+        group("Cave Floor",
+              {{"0**0", {tile::kCaveFloorLeft}},
+               {"00**", {tile::kCaveFloorRight}},
+               {"0***", {tile::kCaveFloor}},
+               {"****", {tile::kCaveRock}}},
+              ground),
+        group("Base Floor",
+              {{"0**0", {tile::kBaseFloorLeft}},
+               {"00**", {tile::kBaseFloorRight}},
+               {"0***", {tile::kBaseFloor}},
+               {"****", {tile::kBaseBlock}}},
+              ground),
+        group("Moon", {{"0***", {tile::kMoonSurface}}, {"****", {tile::kMoonRock}}}, ground),
+        group("Pole", {{"0***", {tile::kPoleTop}}, {"1*0*", {tile::kPoleBase}}, {"****", {tile::kPole}}}),
+        group("Lava", {{"0***", {tile::kLava}}, {"****", {tile::kLavaDeep}}}, {tile::kLava2}),
+        group("Water", {{"0***", {tile::kWater}}, {"****", {tile::kWaterDeep}}}, {tile::kWater2}),
+    };
+}
+
 TileSet makeTiles() {
     TileSet set;
     set.image.w = kTilesAcross * kTileSize;
@@ -1309,6 +1406,7 @@ TileSet makeTiles() {
     drawTiles(set.image);
     set.info.assign(size_t(tile::kCount), TileInfo());
     describeTiles(set.info);
+    set.groups = describeGroups();
     return set;
 }
 

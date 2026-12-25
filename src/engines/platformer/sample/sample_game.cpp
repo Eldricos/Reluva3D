@@ -17,10 +17,9 @@ namespace {
 
 enum class Theme { kMeadow, kCaves, kBase, kClouds };
 
+// The tile groups' own, so that a group painted in the editor picks among its tiles as the levels here do.
 uint32_t hash(int x, int y, int seed) {
-    uint32_t h = uint32_t(x) * 374761393u + uint32_t(y) * 668265263u + uint32_t(seed) * 2246822519u;
-    h = (h ^ (h >> 13)) * 1274126177u;
-    return h ^ (h >> 16);
+    return placeHash(x, y, seed);
 }
 
 // A level drawn in letters first, then made into the theme's tiles:

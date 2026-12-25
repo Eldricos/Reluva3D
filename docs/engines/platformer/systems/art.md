@@ -32,13 +32,35 @@ characters, one a pixel. There are no picture files in the repository.
 | 26 | Ice |
 | 27-31 | Doors' tiles: red, blue, green, yellow and plain |
 | 32-60 | Scenery: caves, walls, windows, stars, trees, bushes and tall grass (drawn in front), fences, pipes, lamps, chains, mushrooms, crystals, torches, hills; and a bridge's planks (49), stood on and jumped through, and the caves' floor, rock and slopes (57-60), solid |
+| 61-63 | The ends of ground, solid: grass on a column one tile wide, turned down both sides (61), and the caves' floor's left and right ends (62, 63) |
 | 64-75 | The world map's: grass, paths, water, trees, rocks, sand, bridges, flowers, hills, fences, gates |
-| 80-92 | The moon base's: floors, blocks, walls, ledges, grates, screens, windows, moon rock, slopes |
+| 80-94 | The moon base's: floors, blocks, walls, ledges, grates, screens, windows, moon rock, slopes, and the floor's left and right ends (93, 94), a striped post at the open side |
 | 96-99 | Conveyors, carrying left (96, 97) and right (98, 99), their chevrons and rollers turning by two pictures 6 ticks each |
 | 100 | A spring, on a base |
 | 101-103 | Water: its top, its ripples moving (101, 102), and deeper water (103), a half see-through dither drawn in front |
 | 104-105 | Breakable cracked brick and cracked rock |
 | 106-107 | Hidden dirt and hidden stone: looking as dirt (2) and stone (3) do, but drawn in front and not solid, for a secret area's wall |
+
+The engine's tiles have tile groups, for the editor to paint with
+([tiles-ini.md](../formats/tiles-ini.md#groups)):
+
+| Group | Its tiles, by where they are |
+|---|---|
+| Grass | Open above and both sides, 61; above and left, 4; above and right, 5; above, 1; inside, dirt 2, or dirt with stones 3 in one place of five |
+| Cave Floor | Open above and left, 62; above and right, 63; above, 57; inside, 58 |
+| Base Floor | Open above and left, 93; above and right, 94; above, 80; inside, 81 |
+| Moon | Open above, 90; inside, 89 |
+| Pole | Open above, its top 14; the pole above and not below, its base 15; between, 13 |
+| Lava | Open above, its surface 23; below, 25; it joins 24, the surface's other picture |
+| Water | Open above, its top 101; below, 103; it joins 102 |
+
+Each ground counts every other ground, the other tiles solid all round
+(stone, brick, metal, crates, ice, the breakable and hidden tiles) and
+the slopes as its own beside it, so that grass meeting a cave's floor or
+a crate has no edge there. Grass, the pole and lava pick as the sample
+game's levels are made, but that its builder puts dirt under a pole's
+base; its caves' and base's floors have no ends, tiles 62, 63, 93 and 94
+being newer than they.
 
 ### The sprites
 
@@ -105,3 +127,6 @@ PNG files and their .ini files, to start a game's own art from.
   that a sprite whose box is outside the view but whose picture reaches
   in is drawn, and a beam longer than the view. The engine test's
   screens didn't change when drawing went by the view.
+  `platformer.unit.autotile` checks the engine's groups against every
+  grass, pole and lava tile of the sample's levels; the new ends were
+  looked at painted in the editor.

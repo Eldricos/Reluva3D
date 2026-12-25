@@ -58,9 +58,16 @@ Not applicable: there is no original.
 - **Only a flat top breaks under the pogo stick.** A breakable slope is
   broken by shots alone ([physics.md](systems/physics.md#the-pogo-stick)).
 - **One player only;** no two-player mode.
-- **The editor can't draw pictures.** A game's own tiles and sprites are
-  drawn in another program; the editor sets what each tile does
-  ([editor.md](systems/editor.md)).
+- **The editor draws pixels, not whole pictures.** Its Pixels panel draws
+  one tile or sprite frame at a time with a pencil, a fill and a picker,
+  and turns it round; it has no lines, shapes, copying between tiles,
+  see-through colours but clear, nor more tiles added to `tiles.png`:
+  those are for another program
+  ([editor.md](systems/editor.md#the-pixels-panel)).
+- **Tile groups pick by the group alone.** A rule asks whether each
+  neighbour is the group's or not, never which tile it is: the sample's
+  levels have dirt under a pole's base where its grass group puts grass
+  ([editor.md](systems/editor.md#tile-groups)).
 - **Sounds are WAV and music MIDI only** ([sound.md](systems/sound.md)).
 
 ## Additions outside the game

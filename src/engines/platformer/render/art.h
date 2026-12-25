@@ -80,6 +80,10 @@ enum : uint16_t {
     kCaveRock = 58,
     kCaveSlopeUp = 59,
     kCaveSlopeDown = 60,
+    // The ends of grass and of the caves' floor, for the tile groups.
+    kGrassBoth = 61,
+    kCaveFloorLeft = 62,
+    kCaveFloorRight = 63,
     // The world map's.
     kMapGrass = 64,
     kMapPath = 65,
@@ -107,6 +111,8 @@ enum : uint16_t {
     kMoonSurface = 90,
     kBaseSlopeUp = 91,
     kBaseSlopeDown = 92,
+    kBaseFloorLeft = 93,
+    kBaseFloorRight = 94,
     // That do more: conveyors, a spring, water (drawn in front, half see-through), breakable blocks, and walls
     // drawn in front of the player, for a secret area's way in.
     kConveyorLeft = 96,

@@ -8,7 +8,9 @@
 #include "common/types.h"
 #include "engines/engine.h"
 #include "engines/platformer/audio/sound.h"
+#include "engines/platformer/editor/autotile.h"
 #include "engines/platformer/editor/edit_history.h"
+#include "engines/platformer/editor/pixel_edit.h"
 #include "engines/platformer/editor/reach.h"
 #include "engines/platformer/editor/text_edit.h"
 #include "engines/platformer/formats/level.h"
@@ -79,10 +81,12 @@ public:
     const Project &project() const { return _project; }
     const TileSet &tiles() const { return _art.tiles(); }
     ///@}
+    /** The game's art as the editor shows and plays it, its pictures as they've been drawn. */
+    const Art &art() const { return _art; }
     /** Its file, in the game's levels/. */
     const std::string &file() const { return _file; }
-    /** Whether the level, game.ini or the tiles' settings have changes not saved. */
-    bool dirty() const { return _dirty || _projectDirty || _tilesDirty; }
+    /** Whether the level, game.ini, the tiles' settings or the art's pictures have changes not saved. */
+    bool dirty() const { return _dirty || _projectDirty || _tilesDirty || _tilePixelsDirty || _spritesDirty; }
     /** Whether that part has changes not saved. */
     bool dirty(Part part) const {
         return part == Part::kLevel ? _dirty : part == Part::kTiles ? _tilesDirty : _projectDirty;
@@ -160,7 +164,28 @@ public:
     void setLayer(Layer layer);
     /** Any tool but Select drops the region. */
     void setTool(Tool tool);
+    /** The brush is the tile alone; a tile group's brush is put away. */
     void setBrush(uint16_t tile);
+    /**
+     * The tile group the brush paints, by its place in tiles().groups; -1
+     * when it paints tiles. Draw, Box and Fill put down the group's tiles
+     * picked by their neighbours, and pick again those around them; erasing,
+     * with either button, picks those around again too.
+     */
+    ///@{
+    int brushGroup() const { return _brushGroup; }
+    void setBrushGroup(int group);
+    ///@}
+    /**
+     * A new tile group, with one rule giving the tile shown in the palette
+     * wherever it's painted, as one change to the tiles' settings.
+     * @return Its place in tiles().groups; -1 if the name is taken, empty or too long, or there are as many as
+     *         there can be, which the status line says.
+     */
+    int addGroup(const std::string &name);
+    /** Gives a group new rules, joins, name or edge, as one change; false, said why, for a name it can't have. */
+    bool setGroup(int index, const TileGroup &group);
+    void deleteGroup(int index);
     void paint(int tx, int ty);
     void fill(int tx, int ty, bool erase = false);
     void rectangle(int x0, int y0, int x1, int y1, bool erase = false);
@@ -237,9 +262,71 @@ public:
     const SoundPlayer &sounds() const { return _sounds; }
     ///@}
 
+    /** What the Pixels panel's left button does on the picture. */
+    enum class PixelTool { kPencil, kFill, kPicker, kHandle };
+    /**
+     * The Pixels panel: a tile's or a sprite frame's picture drawn over the
+     * level, zoomed, pixel by pixel. What's drawn is in the game's art at
+     * once, the level and the panels showing it, and saved with the rest; a
+     * frame of the engine's is the game's own once it's drawn on
+     * (docs/engines/platformer/systems/editor.md#the-pixels-panel).
+     * @return Whether it's open on it: not for tile 0, always empty, or a frame neither art has.
+     */
+    ///@{
+    bool editTilePixels(int tile);
+    bool editFramePixels(const std::string &frame);
+    ///@}
+    /** Closes the Pixels panel, back to the palette. */
+    void closePixels();
+    /** Whether the Pixels panel is open, and what it's drawing on. */
+    ///@{
+    bool drawingPixels() const { return _panel == Panel::kPixels; }
+    const PixelTarget &pixelTarget() const { return _pixTarget; }
+    ///@}
+    /** The picture being drawn, as it is now, and a frame's handle. */
+    ///@{
+    const image::Image &pixels() const { return _pixels; }
+    std::pair<int, int> pixelHandle() const { return {_pixHandleX, _pixHandleY}; }
+    ///@}
+    /** The tool, and the colour it draws with: clear (alpha 0) to rub out. */
+    ///@{
+    PixelTool pixelTool() const { return _pixTool; }
+    void setPixelTool(PixelTool tool);
+    Rgba pixelColour() const { return _pixColour; }
+    void setPixelColour(Rgba colour);
+    ///@}
+    /**
+     * The tool on a pixel of the picture: the right button draws clear, or
+     * picks as the left does. `first`: the button has just gone down; each
+     * press and what it's held for is one step to undo.
+     */
+    void pixelClick(int px, int py, bool right, bool first);
+    /** Turns the picture round left to right, a step of its own. */
+    void flipPixels();
+    /** Makes a frame's picture another size, its top left kept, the rest clear: false for a tile, or no size. */
+    bool resizeFrame(int w, int h);
+    /** Moves a frame's handle, from its top left. */
+    void setFrameHandle(int x, int y);
+    /** The Pixels panel's own undo and redo, which Ctrl+Z and Ctrl+Y are while it's open. */
+    ///@{
+    void undoPixels();
+    void redoPixels();
+    const PixelHistory &pixelHistory() const { return _pixHistory; }
+    ///@}
+    /** Where the picture is drawn on the screen, in its pixels, and how many of them a pixel of it takes. */
+    ///@{
+    Region pixelBox() const;
+    int pixelZoom() const;
+    ///@}
+    /** Whether tiles.png's or sprites.png's pictures have been drawn on and not saved. */
+    ///@{
+    bool tilePixelsDirty() const { return _tilePixelsDirty; }
+    bool spritesDirty() const { return _spritesDirty; }
+    ///@}
+
 private:
     static inline const std::string kNoQuestion;
-    enum class Panel { kPalette, kLevel, kGame, kOpen, kCheck, kView, kArt };
+    enum class Panel { kPalette, kLevel, kGame, kOpen, kCheck, kView, kArt, kGroups, kPixels };
     using Choice = std::pair<std::string, std::function<void()>>;
     struct Button {
         int x;
@@ -309,6 +396,10 @@ private:
     Plane plane() const;
     void eraseTile(int tx, int ty);
     uint16_t brushAt(int x, int y, int fromX, int fromY) const;
+    const TileGroup *groupBrush() const; // null when the brush is tiles
+    // What's painted with the group brush (a tile of 0 erases), and its neighbours picked again, as one change.
+    void autoPaint(const std::vector<PlacedTile> &painted);
+    std::string groupName(const std::string &typed); // empty, said on the status line, when it can't be one
     void pickBrush(int x0, int y0, int x1, int y1);
     void setArea(int index, int w, int h);
     std::string nextId(const std::string &type) const;
@@ -340,6 +431,11 @@ private:
     std::vector<std::string> allFiles(const char *folder, const char *extension) const;
     std::vector<std::string> gameFiles(const char *folder, const char *extension) const;
     bool saveTiles();
+    bool saveSprites();
+    // The game's art read again after a save, what's not saved kept as it's been made.
+    // @return Whether what was saved reads back as it was.
+    bool readArtBack(bool tilesSaved, bool spritesSaved);
+    bool parseTileNumbers(const std::string &text, std::vector<uint16_t> &out); // said on the status line if not
     bool saveAs(const std::string &file);
     // A level's file name as typed, with .lvl, if the game can use it; empty, said on the status line, if not.
     std::string newFileName(const std::string &typed);
@@ -368,6 +464,19 @@ private:
     void endField();
     void message(const std::string &text) { _status = text; }
 
+    // The Pixels panel (editor_pixels.cpp).
+    bool openPixels(const PixelTarget &target);
+    PixelState pixelState() const;                       // what's drawn now, as undo keeps it
+    PixelState stateOf(const PixelTarget &target) const; // as the art has it
+    void setPixelState(const PixelState &state);
+    void pixelsChanged();    // what's drawn put into the art, and marked to save
+    void stepPixels(int by); // to the next tile or frame
+    bool pixelKey(const Event &ev);
+    bool toPixel(int sx, int sy, int &px, int &py) const;
+    void pixelMouse(int sx, int sy, bool right, bool first);
+    void drawPixels();
+    void drawPixelPanel(int x, int y, int w, int h);
+
     // Trying a level.
     void stopTest(const std::string &why);
     void testEvent(const Event &ev);
@@ -391,6 +500,8 @@ private:
     void drawCheck(int x, int y, int w, int h);
     void drawView(int x, int y, int w);
     void drawArt(int x, int y, int w, int h);
+    void drawGroups(int x, int y, int w, int h);
+    void drawRule(int x, int y, int group, int rule); // its neighbours, a 3 x 3 grid of buttons, and its tile
     void drawBackdrop(int ox, int oy, int ts);
     void drawMinimap();
     void drawOverlays(int ox, int oy); // the screen frame, the reach and the ruler
@@ -433,6 +544,10 @@ private:
     Tool _tool = Tool::kDraw;
     Panel _panel = Panel::kPalette;
     std::vector<uint16_t> _brush = {1}; // _brushW x _brushH tiles, rows top first
+    int _brushGroup = -1;               // the tile group painted with instead, by its place in the tiles' groups
+    int _groupShown = 0;                // the Groups panel's group, and its rule
+    int _ruleShown = 0;
+    int _rulesTop = 0; // its rules scrolled past
     int _brushW = 1;
     int _brushH = 1;
     int _paletteTop = 0;   // rows scrolled past
@@ -463,7 +578,20 @@ private:
     int _artPage = 0;        // the Art panel's: sprite frames, sounds, music
     int _artTop = 0;         // its list's rows scrolled past
     std::string _artFrame;   // the frame, or the first of the animation, it shows
-    int _viewX = 0;          // the level's pixel at the top left of the view
+    PixelTarget _pixTarget;  // the Pixels panel's, and the picture as it's drawn
+    image::Image _pixels;
+    int _pixHandleX = 0;
+    int _pixHandleY = 0;
+    PixelTool _pixTool = PixelTool::kPencil;
+    Rgba _pixColour = {255, 255, 255, 255};
+    PixelHistory _pixHistory;
+    bool _pixStroke = false; // the stroke's step is kept
+    int _pixLastX = -1;      // the pixel it was last on
+    int _pixLastY = -1;
+    bool _tilePixelsDirty = false;
+    bool _spritesDirty = false;
+    bool _overwriteSprites = false; // the maker said to save over sprite files that couldn't be read, once
+    int _viewX = 0;                 // the level's pixel at the top left of the view
     int _viewY = 0;
     int _openTop = 0;   // the Open panel's rows scrolled past
     int _checkTop = 0;  // Check's problems scrolled past

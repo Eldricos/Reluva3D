@@ -61,6 +61,16 @@ size_t sizeOf(const Level &settings) {
            sizeOf(settings.unused);
 }
 
+size_t sizeOf(const std::vector<TileGroup> &groups) {
+    size_t n = 0;
+    for (const TileGroup &g : groups) {
+        n += sizeof(g) + g.name.size() + g.joins.size() * sizeof(uint16_t);
+        for (const TileRule &r : g.rules)
+            n += sizeof(r) + r.tiles.size() * sizeof(uint16_t);
+    }
+    return n;
+}
+
 size_t sizeOf(const Project &game) {
     return sizeof(game) + game.title.size() + game.author.size() + game.start.size() + game.goalName.size() +
            game.titleMusic.size() + game.mapMusic.size() + sizeOf(game.unused);
@@ -68,9 +78,10 @@ size_t sizeOf(const Project &game) {
 
 } // namespace
 
-void EditHistory::reset(const Level &level, const std::vector<TileInfo> &tiles, const Project &game) {
+void EditHistory::reset(const Level &level, const TileSet &tiles, const Project &game) {
     _level = level;
-    _tiles = tiles;
+    _tiles = tiles.info;
+    _groups = tiles.groups;
     _game = game;
     _changing = false;
     _undo.clear();
@@ -81,12 +92,12 @@ void EditHistory::reset(const Level &level, const std::vector<TileInfo> &tiles, 
     _savedAt.fill(0);
 }
 
-void EditHistory::begin(Level &level, std::vector<TileInfo> &tiles, Project &game) {
+void EditHistory::begin(Level &level, TileSet &tiles, Project &game) {
     take(level, tiles, game);
     _changing = true;
 }
 
-void EditHistory::take(Level &level, std::vector<TileInfo> &tiles, Project &game) {
+void EditHistory::take(Level &level, TileSet &tiles, Project &game) {
     if (!_changing)
         return;
     _changing = false;
@@ -137,9 +148,13 @@ void EditHistory::take(Level &level, std::vector<TileInfo> &tiles, Project &game
     step.objectsAt = head;
     step.objectsBefore.assign(was.begin() + std::ptrdiff_t(head), was.end() - std::ptrdiff_t(tail));
     step.objectsAfter.assign(is.begin() + std::ptrdiff_t(head), is.end() - std::ptrdiff_t(tail));
-    for (size_t t = 0; t < std::min(_tiles.size(), tiles.size()); ++t)
-        if (_tiles[t] != tiles[t])
-            step.tiles.push_back({int(t), _tiles[t], tiles[t]});
+    for (size_t t = 0; t < std::min(_tiles.size(), tiles.info.size()); ++t)
+        if (_tiles[t] != tiles.info[t])
+            step.tiles.push_back({int(t), _tiles[t], tiles.info[t]});
+    if (_groups != tiles.groups) {
+        step.groupsBefore = _groups;
+        step.groupsAfter = tiles.groups;
+    }
     if (_game != game) {
         step.gameBefore = _game;
         step.gameAfter = game;
@@ -147,13 +162,13 @@ void EditHistory::take(Level &level, std::vector<TileInfo> &tiles, Project &game
     const bool levelChanged = step.whole || step.settingsBefore || !step.objectsBefore.empty() ||
                               !step.objectsAfter.empty() ||
                               std::any_of(step.runs.begin(), step.runs.end(), [](const auto &r) { return !r.empty(); });
-    step.changes =
-        Parts((levelChanged ? partBit(Part::kLevel) : 0) | (!step.tiles.empty() ? partBit(Part::kTiles) : 0) |
-              (step.gameBefore ? partBit(Part::kGame) : 0));
+    step.changes = Parts((levelChanged ? partBit(Part::kLevel) : 0) |
+                         (!step.tiles.empty() || step.groupsBefore ? partBit(Part::kTiles) : 0) |
+                         (step.gameBefore ? partBit(Part::kGame) : 0));
     if (step.changes == 0)
         return;
     step.bytes = bytesOf(step);
-    apply(step, true, _level, _tiles, _game);
+    apply(step, true, _level, _tiles, _groups, _game);
     for (const Step &undone : _redo)
         _bytes -= undone.bytes;
     _redo.clear();
@@ -163,27 +178,27 @@ void EditHistory::take(Level &level, std::vector<TileInfo> &tiles, Project &game
     trim();
 }
 
-Parts EditHistory::undo(Level &level, std::vector<TileInfo> &tiles, Project &game) {
+Parts EditHistory::undo(Level &level, TileSet &tiles, Project &game) {
     take(level, tiles, game);
     if (_undo.empty())
         return 0;
     Step step = std::move(_undo.back());
     _undo.pop_back();
-    apply(step, false, level, tiles, game);
-    apply(step, false, _level, _tiles, _game);
+    apply(step, false, level, tiles.info, tiles.groups, game);
+    apply(step, false, _level, _tiles, _groups, _game);
     const Parts changes = step.changes;
     _redo.push_back(std::move(step));
     return changes;
 }
 
-Parts EditHistory::redo(Level &level, std::vector<TileInfo> &tiles, Project &game) {
+Parts EditHistory::redo(Level &level, TileSet &tiles, Project &game) {
     take(level, tiles, game);
     if (_redo.empty())
         return 0;
     Step step = std::move(_redo.back());
     _redo.pop_back();
-    apply(step, true, level, tiles, game);
-    apply(step, true, _level, _tiles, _game);
+    apply(step, true, level, tiles.info, tiles.groups, game);
+    apply(step, true, _level, _tiles, _groups, _game);
     const Parts changes = step.changes;
     _undo.push_back(std::move(step));
     return changes;
@@ -210,11 +225,13 @@ bool EditHistory::isSaved(Part part) const {
     return false;
 }
 
-void EditHistory::retile(const std::vector<TileInfo> &tiles) {
-    _tiles = tiles;
+void EditHistory::retile(const TileSet &tiles) {
+    _tiles = tiles.info;
+    _groups = tiles.groups;
 }
 
-void EditHistory::apply(const Step &step, bool forward, Level &level, std::vector<TileInfo> &tiles, Project &game) {
+void EditHistory::apply(const Step &step, bool forward, Level &level, std::vector<TileInfo> &tiles,
+                        std::vector<TileGroup> &groups, Project &game) {
     if (step.settingsBefore)
         putSettings(level, forward ? *step.settingsAfter : *step.settingsBefore);
     if (step.whole)
@@ -232,6 +249,8 @@ void EditHistory::apply(const Step &step, bool forward, Level &level, std::vecto
     for (const TileChange &change : step.tiles)
         if (size_t(change.tile) < tiles.size())
             tiles[size_t(change.tile)] = forward ? change.after : change.before;
+    if (step.groupsBefore)
+        groups = forward ? *step.groupsAfter : *step.groupsBefore;
     if (step.gameBefore)
         game = forward ? *step.gameAfter : *step.gameBefore;
 }
@@ -246,6 +265,9 @@ size_t EditHistory::bytesOf(const Step &step) {
     for (const std::vector<LevelObject> *objects : {&step.objectsBefore, &step.objectsAfter})
         for (const LevelObject &o : *objects)
             n += sizeOf(o);
+    for (const auto *groups : {&step.groupsBefore, &step.groupsAfter})
+        if (*groups)
+            n += sizeOf(**groups);
     if (step.gameBefore)
         n += sizeOf(*step.gameBefore) + sizeOf(*step.gameAfter);
     return n;

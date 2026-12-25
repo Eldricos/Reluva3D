@@ -75,13 +75,86 @@ bool parseSlope(std::string_view name, Slope &out);
 bool parseTileKind(std::string_view name, TileKind &out);
 ///@}
 
+/** A tile's neighbours, a bit each, for a TileRule: the sides, then the corners. */
+namespace neighbour {
+constexpr uint8_t kUp = 1;
+constexpr uint8_t kRight = 2;
+constexpr uint8_t kDown = 4;
+constexpr uint8_t kLeft = 8;
+constexpr uint8_t kUpRight = 16;
+constexpr uint8_t kDownRight = 32;
+constexpr uint8_t kDownLeft = 64;
+constexpr uint8_t kUpLeft = 128;
+constexpr uint8_t kSides = 15;
+} // namespace neighbour
+
 /**
- * A game's tiles: their picture, 16 tiles a row of 16x16 pixels each, and
- * what each does. Tile 0 is empty, whatever the picture has there.
+ * One of a tile group's rules: which neighbours must be the group's, which
+ * mustn't, and the tiles it gives a place whose neighbours are so.
+ */
+struct TileRule {
+    uint8_t same = 0;  // neighbour:: bits
+    uint8_t other = 0; // neighbour:: bits, none of them in `same`
+    // Picked among by the place, the same each time: one listed twice comes twice as often.
+    std::vector<uint16_t> tiles;
+
+    /** Whether a place with these neighbours of the group (neighbour:: bits) is one it's for. */
+    bool matches(uint8_t neighbours) const { return (neighbours & same) == same && (neighbours & other) == 0; }
+    /** Equal when every field is. */
+    bool operator==(const TileRule &) const = default;
+};
+
+/**
+ * Tiles that go together, such as a ground's top, edges and inside: what a
+ * place is given of them by its neighbours, first rule that matches first
+ * (docs/engines/platformer/formats/tiles-ini.md#groups).
+ */
+struct TileGroup {
+    std::string name;
+    std::vector<TileRule> rules;
+    std::vector<uint16_t> joins; // tiles that aren't its own but count as the group's, as neighbours
+    bool openEdge = false;       // past the level's edges is not the group's; else it is, as ground goes on
+
+    /** Whether the tile is one of its rules'. */
+    bool isPiece(uint16_t tile) const;
+    /** Whether the tile counts as the group's for its neighbours: a piece, or one it joins. */
+    bool has(uint16_t tile) const;
+    /** The tile for (x, y), its neighbours of the group (neighbour:: bits) as they are; 0 when no rule is for it. */
+    uint16_t pick(uint8_t neighbours, int x, int y) const;
+    /** Equal when every field is. */
+    bool operator==(const TileGroup &) const = default;
+};
+
+/** The most groups a tileset has, characters a group's name, rules a group, and tiles a rule. */
+///@{
+constexpr int kMaxGroups = 64;
+constexpr int kMaxGroupName = 32;
+constexpr int kMaxRules = 256;
+constexpr int kMaxRuleTiles = 64;
+///@}
+
+/** A number for a place in a level, the same each time: what picks among a rule's tiles. */
+uint32_t placeHash(int x, int y, int seed);
+
+/**
+ * A rule's neighbours as tiles.ini has them: the four sides, from the top
+ * round to the left, then, where any is set, the four corners, from the
+ * top right round; `1` the group's, `0` not, `*` either.
+ */
+///@{
+std::string writePattern(const TileRule &rule);
+bool parsePattern(std::string_view text, TileRule &out);
+///@}
+
+/**
+ * A game's tiles: their picture, 16 tiles a row of 16x16 pixels each, what
+ * each does, and the groups the editor paints with. Tile 0 is empty,
+ * whatever the picture has there.
  */
 struct TileSet {
     image::Image image;
     std::vector<TileInfo> info; // one for each tile of the picture
+    std::vector<TileGroup> groups;
 
     /** How many tiles there are. */
     int count() const { return int(info.size()); }
@@ -97,16 +170,19 @@ int tilesInImage(int width, int height);
 
 /**
  * Reads tiles.ini: a [tiles] section with a line for each tile that does
- * anything, `<tile>=<words>` (docs/engines/platformer/formats/tiles-ini.md).
+ * anything, `<tile>=<words>`, and a [group <name>] section for each group
+ * (docs/engines/platformer/formats/tiles-ini.md).
  * `info` keeps its size: a line for a tile past its end, or an animation
- * into one, is passed over, so that a picture made smaller keeps the
- * settings of the tiles it still has. It's changed only when the whole
- * file is good, so that an error leaves it as it was.
+ * into one, is passed over, as is such a tile in a group, so that a
+ * picture made smaller keeps the settings of the tiles it still has.
+ * They're changed only when the whole file is good, so that an error
+ * leaves them as they were.
+ * @param groups Where its groups go, all it has; null to pass them over.
  */
-Error parseTileInfo(std::string_view text, std::vector<TileInfo> &info);
+Error parseTileInfo(std::string_view text, std::vector<TileInfo> &info, std::vector<TileGroup> *groups = nullptr);
 
 /** tiles.ini as parseTileInfo reads it back. */
-std::string writeTileInfo(const std::vector<TileInfo> &info);
+std::string writeTileInfo(const std::vector<TileInfo> &info, const std::vector<TileGroup> &groups = {});
 
 /** Where one sprite's frame is in its picture, and its handle. */
 struct SpriteFrame {
@@ -116,6 +192,9 @@ struct SpriteFrame {
     int h = 0;
     int handleX = 0; // the point put on the thing's feet: its middle, at the bottom, mostly
     int handleY = 0;
+
+    /** Equal when every field is. */
+    bool operator==(const SpriteFrame &) const = default;
 };
 
 /** Sprite frames by name, found by any string without making one. */
