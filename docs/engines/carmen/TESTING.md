@@ -14,7 +14,7 @@ files):
 | `carmen.unit.career` | A solved case counted; every promotion with its test and texts; right, wrong and hidden answers, and five wrong ones; the leader and the Hall of Fame; retiring; a case saved, gone on with, given up, and damaged |
 | `carmen.unit.cases` | Taking turns; the joins between the places; the trail, and clues at every rank; the last place, and who hides the thief; evidence and whom it fits; which thief comes when |
 | `carmen.unit.chronoskimmer` | The Chronoskimmer opening; its menus by mouse and by keys; the scanner's object; henchmen and accomplices; computing, warrants and dossiers; another case; one won, and one lost in each way |
-| `carmen.unit.controls` | What each key, mouse button and controller input gives, as bound at first and by the player; held arrows; the pointer by mouse and stick; typing |
+| `carmen.unit.controls` | What each key, mouse button and controller input gives, as bound at first and by the player; held arrows, and a pause letting go of them; the pointer by mouse and stick; typing |
 | `carmen.unit.detection` | Finding a made-up release; not finding it without one of its files, nor taking it for a known one; what the known releases say of themselves; Verify Game Files naming what's missing or damaged |
 | `carmen.unit.drawing` | Pictures drawn in each way and cut at the edges; text broken into lines and set in its area |
 | `carmen.unit.pages` | The data viewer's pages from a made-up game: each key changing what's shown, texts cut into lines, sounds and tunes starting and stopping |
@@ -102,7 +102,8 @@ sounds sound to a person, in the game and in the data viewer.
    and retire one of rank 6.
 10. Do 2, 4 and 6 with the arrow keys and Enter, then with a controller.
 11. Press Tab twice, Ctrl+V, and Ctrl+S twice, with a ride between.
-12. Leave the window for a while in the middle of a ride, and come back.
+12. Leave the window for a while in the middle of a ride, and come back. Turn
+    *Manual Pause* on in *Game Settings*, and pause a tune with Pause/Break.
 13. Choose the street door: No, then Yes.
 14. Do 1 to 4 again with each *Sound Device* in *Game Settings*.
 
@@ -117,3 +118,4 @@ sounds sound to a person, in the game and in the data viewer.
 | 2026-12-25 | 1.1 | Linux, on a virtual screen | The game started from the launcher, by sent clicks and keys: an agent hired in Personnel, their name typed with a letter taken back, and the Chronoskimmer opening. Out by the street door, the launcher ended and started again: the agent in the records and on floor 2's duty roster, signed in, and given the Chronoskimmer. Not with a controller, not by ear, and not by a person |
 | 2026-12-25 | 1.1 | Linux, on a virtual screen | The game started from the launcher, by sent clicks: an agent hired, and four cases played by reading the screen as a player does. One won, by its clues to places and to the thief; one lost with nobody named, one with somebody else named, and one on trips till no hours were left. The dossiers, the scanner's object with both hints, and the trip home; the roster then had the agent with one case solved. Not with a controller, not by ear, and not by a person |
 | 2026-12-25 | 1.1 | Linux, on a virtual screen | *Show Encyclopedia Answers* in Game Settings, on and off. The game started from the launcher, by sent clicks and keys, with made-up agents and saved cases one search from the end: a case gone on with and won, the question with its answer below, answered, and the new rank; another case, saved, and the game left. Started again with the option off: that one won, the question without its answer, five wrong ones, and the launcher back with the case not counted. Another agent caught the leader, went home, and was in the Hall of Fame. Not with a controller, not by ear, and not by a person |
+| 2026-12-25 | 1.1 | Linux, on a virtual screen, its sound output kept in a file | The launcher checklist, by sent clicks and keys. *Manual Pause* on in Game Settings: a pause in the middle of the title held the picture, took no key or click, and went on where it was, its tune to a tenth of a millisecond; left with Ctrl+F5 while paused. Another window given the keyboard: held, and went on. A narrower window with bars above and below, fullscreen and back, and a screenshot. Choose moved to another key, with the mouse button then doing nothing. A backup made, the saves taken away, and restored the same. The game's folder renamed, and found with Locate Game. Play time and launches counted; the reasons in Reluva Capabilities. Not with a controller, not by ear, and not by a person |

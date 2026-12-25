@@ -1785,6 +1785,7 @@ remains open.
 | Harbinger | Yes | Local gameplay | 50–60 |
 | SimAnt (hosted) | No | Everywhere | Its program's pace |
 | Unreal (The Fallen) | Yes | Local gameplay | 60–120 |
+| Where in Time is Carmen Sandiego | No (a saved case can be gone on with only once) | Everywhere | Its own clock |
 | Testbed | No | Diagnostic | 15–360 |
 
 Ranges are provisional explicit presentation limits, not measured FPS or

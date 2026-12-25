@@ -44,5 +44,8 @@ Nothing that's known of.
 ## Additions outside the game
 
 - **The *Show Encyclopedia Answers* option,** above.
+- **Pausing,** by Pause/Break or by leaving the window: the game's clock, its
+  sounds and what's held stop till it goes on
+  ([systems/screen.md](systems/screen.md#in-reluva)).
 - **Controllers,** and Game Controls, where every control can be put on any
   input ([README.md](README.md#controls)).

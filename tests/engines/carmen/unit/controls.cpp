@@ -124,6 +124,20 @@ void testRepeats() {
     };
     CHECK(held(key::kRight) == 6); // at once, after 500 ms, then every 100: 92, by steps of 10
     CHECK(held(key::kReturn) == 1 && held(key::kEscape) == 1 && held(key::kTab) == 1);
+
+    // A pause lets go of what's held, as its release then goes unseen.
+    Player player;
+    Controls controls({});
+    Event event;
+    event.type = EventType::kKeyDown;
+    event.key = key::kRight;
+    player.at(0, event);
+    event = {};
+    event.type = EventType::kFocusLost;
+    player.at(100, event);
+    event.type = EventType::kFocusGained;
+    player.at(120, event);
+    CHECK(played(player, controls, 1000).size() == 1);
 }
 
 void testPointer() {

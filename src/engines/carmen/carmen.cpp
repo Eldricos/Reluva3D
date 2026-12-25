@@ -105,8 +105,8 @@ public:
         caps.joystickEventMode = JoystickEventMode::kRaw;
         caps.nativeControls = NativeControls::kLauncherOnly;
         caps.resumeRestriction =
-            "A saved case belongs to an agent, who goes on with it after signing in at their desk.";
-        caps.pauseRestriction = "Leaving the window pauses the game; Pause/Break hasn't been checked with it yet.";
+            "A saved case can be resumed only once, so the game asks its agent about it when they sign in.";
+        caps.manualPause = true;
         caps.fpsRestriction =
             "It draws only when its picture changes, by its own clock, so a cap would change nothing.";
         return caps;

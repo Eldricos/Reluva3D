@@ -118,11 +118,12 @@ Each phase ends with something that runs, is tested and is committed.
    it](systems/case.md#saving-a-case-and-going-on-with-it).
    *Gate:* an agent taken from the first rank to the last, by a
    [scripted test](TESTING.md#the-game-files-test).
-9. **The launcher checklist and a playthrough** (next). Each item of the
-   [launcher checklist](../../launcher-integration.md#checklist), as
-   below; the engine test on a small made-up game; the game-files test
-   (`RELUVA_CARMEN`); a whole career by a person, compared with the
-   original.
+9. **The launcher checklist and a playthrough** (next: the playthrough).
+   Each item of the
+   [launcher checklist](../../launcher-integration.md#checklist) is done or
+   explained, [as below](#the-launcher-checklist-for-this-game). To come: a
+   whole career [by a person](TESTING.md#a-playthrough-by-hand), with a real
+   mouse, controller and ears, after which the game can be called complete.
 
 Once that's done, and only if wanted: the EGA, Tandy, CGA and Hercules
 displays, which the same pictures already hold; the Tandy, Game Blaster
@@ -130,17 +131,19 @@ and Covox sound; and other releases, as copies are found.
 
 ### The launcher checklist, for this game
 
-| Item | What it will be |
+| Item | What it is |
 |---|---|
-| Game details, name, icon | `carmentime`'s metadata record, each fact with its source. A DOS program has no icon, so the generated one, unless the game is found to hold a picture that suits *(guessed)*. Done, but for its compatibility, which goes with what works |
+| Game details, name, icon | `carmentime`'s metadata record, each fact with its source. A DOS program has no icon, so the launcher draws one. Its compatibility stays *Partial* until a person has played it through |
 | Import, Discs Needed, Missing content | None: Add Game on the folder is enough. A folder without a file the game needs isn't taken for the game: *Discs Needed*, which would name the file, needs an import to go on to |
-| Verify Game Files | Done: sizes and hashes, to the last byte, of the nine files the game reads. The three it writes aren't looked at: Reluva will keep its own in the saves folder |
-| Saves | Done: the roster, the Hall of Fame and the cases under `GameTarget::savePath`; the game's folder is never written to |
-| Controls | Done: the original's keys, the pointer, choosing and going back, each an action for any input. The original has no controls menu: `kLauncherOnly` |
-| Options | Done: *Sound Device* and *Show Encyclopedia Answers*. Not *MIDI Instruments*: General MIDI's would be the wrong ones |
+| Verify Game Files | Sizes and hashes, to the last byte, of the nine files the game reads. The three it writes aren't looked at, as Reluva keeps its own in the saves folder |
+| Saves | The roster, the Hall of Fame and the cases, under `GameTarget::savePath`; the game's folder is never written to. Backup and Restore takes them |
+| Controls | The original's keys, the pointer, choosing and going back, each an action for any input. The original has no controls menu: `kLauncherOnly` |
+| Options | *Sound Device* and *Show Encyclopedia Answers*. Not *MIDI Instruments*: General MIDI's would be the wrong ones |
 | Documents | None in the files |
-| Continue Game | Its reason, done: a saved case belongs to an agent, who goes on with it after signing in. Phase 9 looks at whether it can be listed by the agent's name instead |
-| Manual pause, frame rate | Decided in phase 9. The game's clock counts actions and not seconds, as far as seen, so a pause should be safe |
+| Continue Game | Not offered, and the launcher says why. Going on with a case uses it up, by the game's own rule ([case.md](systems/case.md#saving-a-case-and-going-on-with-it)), while Continue Game may not write to a save. Nor do the files say when each agent's case was saved, so with two agents it could go on with the wrong one |
+| Manual pause | Offered everywhere: every wait and sound goes by the system's time, which a pause stops |
+| Frame rate | Not offered, and the launcher says why: the game draws only when its picture changes |
+| Two players, driving devices, several games | None |
 
 ### Risks
 

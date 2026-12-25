@@ -153,6 +153,9 @@ the title.
   the two ways Tab is at, so there's no joystick mode.
 - **A held arrow key** repeats after half a second, then 11 times a second,
   as the PC's keyboard does by itself.
+- **A pause,** by Pause/Break or by leaving the window, stops the game's
+  clock and its sounds, as every wait goes by the system's time. It lets go
+  of what's held.
 - **While a name is typed** the keys only type, whatever they're bound to
   otherwise. A controller can choose and go back, but has no letters.
 - **Left out:** the animations' steps for functions of the program, which
