@@ -1,0 +1,52 @@
+# Platformer: known differences from the original
+
+The engine is Reluva's own, so there is no original game to differ from.
+This page says instead what it doesn't do yet, what it does on purpose
+unlike the games of its genre, and what it adds around a game. What
+hasn't been checked by a person playing goes in [UNCONFIRMED.md](UNCONFIRMED.md).
+
+## By choice
+
+- **Its own design throughout.** Its rules, art, sounds and music are
+  new, not taken from any game of the genre ([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md#sources)).
+- **A game is plain text files.** Levels, settings and saved games are
+  text, to be read and changed by hand or kept in version control, not
+  packed binary files ([lvl.md](formats/lvl.md)).
+- **Saving in a level goes back to its start.** A saved game keeps where
+  the player was on the map, but in a level only which level; loaded, the
+  level starts again, with what the player had when they came in
+  ([sav.md](formats/sav.md)).
+- **A checkpoint keeps the level as it was.** Losing a life after
+  touching one goes back to the level as it was then, with one life fewer,
+  not to the level's start ([objects.md](systems/objects.md#the-player)).
+- **No score is a high score.** A game ended with a score of 0 doesn't
+  go in the table ([front-end.md](systems/front-end.md#high-scores)).
+
+## Bugs fixed
+
+Not applicable: there is no original.
+
+## Not yet as the original
+
+- **No parallax beyond one backdrop.** A level has a sky colour and one
+  backdrop picture at half speed; there are no further layers.
+- **No scripted cut scenes.** The story and ending are pages of text
+  ([front-end.md](systems/front-end.md)).
+- **No custom enemy types.** A game chooses from the engine's seven kinds
+  of enemy and sets their numbers; it can't add behaviour of its own
+  ([objects.md](systems/objects.md#enemies)).
+- **One player only;** no two-player mode.
+- **The editor can't draw pictures.** A game's own tiles and sprites are
+  drawn in another program; the editor sets what each tile does
+  ([editor.md](systems/editor.md)).
+- **Sounds are WAV and music MIDI only** ([sound.md](systems/sound.md)).
+
+## Additions outside the game
+
+- **The level editor** in the engine, with trying any level at once
+  ([editor.md](systems/editor.md)).
+- **`reluva-tool platformer` commands:** making a new game, writing out
+  the engine's art, checking a game and drawing a level to a picture
+  ([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md#the-tools)).
+- **The launcher's Game Controls, Continue Game, pause and frame cap**
+  work as for any game of Reluva's.

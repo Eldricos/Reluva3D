@@ -1,0 +1,162 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "engines/platformer/formats/save.h"
+
+#include "common/text.h"
+#include "engines/platformer/formats/text_file.h"
+
+#include <charconv>
+
+namespace reluva::platformer {
+
+namespace {
+
+bool parseBig(std::string_view text, int64_t &out) {
+    const char *end = text.data() + text.size();
+    const auto [ptr, ec] = std::from_chars(text.data(), end, out);
+    return ec == std::errc() && ptr == end && !text.empty() && out >= 0 && out < (int64_t(1) << 50);
+}
+
+std::set<std::string> parseList(const std::string &value, bool &good) {
+    std::set<std::string> out;
+    for (const std::string &item : text::split(value, ',')) {
+        const std::string name = text::trim(item);
+        if (name.empty())
+            continue;
+        // "<level>#<object>" for a goal item; a level's file alone otherwise.
+        const size_t hash = name.find('#');
+        int object = 0;
+        if (!plainFileName(name.substr(0, hash)) ||
+            (hash != std::string::npos && !parseNumber(std::string_view(name).substr(hash + 1), object, 0, 1 << 20)))
+            good = false;
+        out.insert(name);
+    }
+    return out;
+}
+
+std::string writeList(const std::set<std::string> &items) {
+    std::string out;
+    for (const std::string &item : items)
+        out += (out.empty() ? "" : ",") + item;
+    return out;
+}
+
+} // namespace
+
+Error parseProgress(std::string_view text, Progress &out) {
+    out = Progress();
+    std::vector<TextSection> sections;
+    if (Error err = splitSections(text, sections, 1u << 20))
+        return err;
+    if (sections.empty() || sections[0].name != "saved game")
+        return Error::fail("it isn't a saved game");
+    Progress p;
+    const TextSection &s = sections[0];
+    for (size_t i = 0; i < s.lines.size(); ++i) {
+        std::string key;
+        std::string value;
+        if (!keyValue(s.lines[i], key, value))
+            return Error::fail(text::format("line %d: a value is key=value", s.lineNumbers[i]));
+        bool good = true;
+        if (key == "name")
+            p.name = value.substr(0, 40);
+        else if (key == "skill")
+            good = parseNumber(value, p.skill, 0, 2);
+        else if (key == "score")
+            good = parseBig(value, p.score);
+        else if (key == "next_life")
+            good = parseBig(value, p.nextLife);
+        else if (key == "lives")
+            good = parseNumber(value, p.lives, 0, 99);
+        else if (key == "ammo")
+            good = parseNumber(value, p.ammo, 0, 99);
+        else if (key == "drops")
+            good = parseNumber(value, p.drops, 0, 100000);
+        else if (key == "goals")
+            good = parseNumber(value, p.goals, 0, 100000);
+        else if (key == "map")
+            good = (p.map = value).empty() || plainFileName(value);
+        else if (key == "map_x")
+            good = parseNumber(value, p.mapX, 0, 1 << 20);
+        else if (key == "map_y")
+            good = parseNumber(value, p.mapY, 0, 1 << 20);
+        else if (key == "level")
+            good = (p.level = value).empty() || plainFileName(value);
+        else if (key == "done")
+            p.done = parseList(value, good);
+        else if (key == "taken")
+            p.taken = parseList(value, good);
+        else if (key == "saved")
+            good = parseBig(value, p.saved);
+        if (!good)
+            return Error::fail(
+                text::format("line %d: %s can't be \"%s\"", s.lineNumbers[i], key.c_str(), value.c_str()));
+    }
+    if (p.map.empty() && p.level.empty())
+        return Error::fail("it says neither the map nor the level it was saved in");
+    out = std::move(p);
+    return Error::success();
+}
+
+std::string writeProgress(const Progress &p) {
+    std::string out = "# A saved game of a Reluva platformer game (docs/engines/platformer/formats/sav.md).\n"
+                      "[saved game]\n";
+    out += "name=" + p.name + "\n";
+    out += text::format("skill=%d\nscore=%lld\nnext_life=%lld\nlives=%d\nammo=%d\ndrops=%d\ngoals=%d\n", p.skill,
+                        static_cast<long long>(p.score), static_cast<long long>(p.nextLife), p.lives, p.ammo, p.drops,
+                        p.goals);
+    if (!p.map.empty())
+        out += text::format("map=%s\nmap_x=%d\nmap_y=%d\n", p.map.c_str(), p.mapX, p.mapY);
+    if (!p.level.empty())
+        out += "level=" + p.level + "\n";
+    out += "done=" + writeList(p.done) + "\n";
+    out += "taken=" + writeList(p.taken) + "\n";
+    out += text::format("saved=%lld\n", static_cast<long long>(p.saved));
+    return out;
+}
+
+std::filesystem::path saveFile(const std::filesystem::path &savePath, int slot) {
+    return savePath / "saves" / ("slot" + std::to_string(slot) + ".sav");
+}
+
+std::vector<HighScore> parseHighScores(std::string_view text) {
+    std::vector<HighScore> out;
+    std::vector<TextSection> sections;
+    if (splitSections(text, sections, 1u << 16))
+        return out;
+    for (const TextSection &s : sections) {
+        if (s.name != "scores")
+            continue;
+        for (const std::string &line : s.lines) {
+            // <score> <goals> <name...>
+            std::vector<std::string> words;
+            HighScore h;
+            if (!splitWords(line, words) || words.size() != 3 || !parseBig(words[0], h.score) ||
+                !parseNumber(words[1], h.goals, 0, 100000))
+                continue;
+            h.name = words[2].substr(0, 24);
+            if (int(out.size()) < kHighScores)
+                out.push_back(h);
+        }
+    }
+    return out;
+}
+
+std::string writeHighScores(const std::vector<HighScore> &scores) {
+    std::string out = "# The best scores of a Reluva platformer game: <score> <goals> <name>.\n[scores]\n";
+    for (const HighScore &h : scores)
+        out += text::format("%lld %d %s\n", static_cast<long long>(h.score), h.goals, quoteWord(h.name).c_str());
+    return out;
+}
+
+int highScorePlace(const std::vector<HighScore> &scores, int64_t score) {
+    if (score <= 0)
+        return -1;
+    for (size_t i = 0; i < scores.size(); ++i)
+        if (score > scores[i].score)
+            return int(i);
+    return int(scores.size()) < kHighScores ? int(scores.size()) : -1;
+}
+
+} // namespace reluva::platformer

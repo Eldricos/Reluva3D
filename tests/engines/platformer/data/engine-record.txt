@@ -1,0 +1,39 @@
+# The record of platformer.engine (tests/engines/platformer/engine.cpp).
+# Written by `reluva-tests platformer.engine --update`; review its diff before committing.
+empty.games: 0
+empty.verified: no
+sample.games: 1
+sample.game: platformer "Skyseed Valley"
+sample.verified: yes
+sample.title: Skyseed Valley
+play.result: ok
+play.titles: 1
+play.shot0: ed8e1e9ba681e16a
+play.shot1: 7f3f65ff68439954
+play.shot2: baadb6e384b5f11e
+play.shot3: ea4d3d56bdb70702
+play.shot4: 06daff7c05338467
+play.shot5: c43c6424b1b23ca1
+play.shot6: b8e508e3528ee57c
+play.shot7: 28280374992c2ed4
+play.shot8: b6f2b7d9e8521a5e
+play.shot9: e5b8d939e6bb90ca
+play.text_inputs: 1
+saves.count: 1
+saves.slot1: Meadow test
+resume.result: ok
+resume.shot0: 05f8507613547658
+resume.missing: failed
+editor.result: ok
+editor.shot0: 79ff6abf973a7c47
+editor.shot1: a07f8c00c54cfe11
+editor.shot2: 6fa5c0e031ab363a
+editor.shot3: 4eb219b6f909fc96
+editor.shot4: 285dca3f70b898e4
+editor.shot5: 0ebb2353ebaba2f2
+editor.shot6: 9f38e1885d72778c
+editor.shot7: 34da7f609e69bb41
+editor.shot8: 66f5b3a5d17a590a
+editor.shot9: b0a218cf0d84caca
+editor.title: Skyseed Valley - Level Editor
+editor.saved: readable

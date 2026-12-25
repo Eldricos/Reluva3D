@@ -1,0 +1,83 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "common/types.h"
+#include "engines/platformer/formats/tileset.h"
+#include "engines/platformer/game/world.h"
+
+#include <filesystem>
+#include <map>
+#include <string>
+#include <vector>
+
+namespace reluva::platformer {
+
+/**
+ * A game's art: its own tiles.png and sprites.png where it has them, else
+ * the engine's (systems/art.md), and the levels' backdrops as they're asked for.
+ */
+class Art {
+public:
+    /** The engine's own art alone. */
+    Art();
+    /**
+     * Reads the game's art from its folder; what's missing or unreadable is
+     * the engine's own.
+     * @return The problems met, a sentence each, for the log and the editor.
+     */
+    std::vector<std::string> load(const std::filesystem::path &gameDir);
+
+    /** The tiles, as the game plays them. */
+    const TileSet &tiles() const { return _tiles; }
+    /** Changes what a tile does, for the editor. */
+    TileSet &tiles() { return _tiles; }
+    /** A sprite frame and the picture it's in: the game's own, else the engine's; null when neither has it. */
+    const SpriteFrame *frame(const std::string &name, const image::Image **image) const;
+    /** A level's backdrop picture, read the first time; null when there's none. */
+    const image::Image *backdrop(const std::string &file) const;
+    /** Whether the game has its own tiles. */
+    bool ownTiles() const { return _ownTiles; }
+
+private:
+    TileSet _tiles;
+    SpriteSheet _sprites; // the game's; the engine's are builtinSprites()
+    bool _ownTiles = false;
+    std::filesystem::path _dir;
+    mutable std::map<std::string, image::Image> _backdrops;
+};
+
+/** The tile a tile is shown as at a time, after its animation (TileInfo::animNext). */
+uint16_t animatedTile(const TileSet &tiles, uint16_t tile, uint64_t ticks);
+
+/** Draws one tile with its top left at (x, y); `scale` pixels to the tileset's each. */
+void drawTile(Surface &s, const TileSet &tiles, uint16_t tile, int x, int y, int scale = 1);
+
+/** Draws a sprite frame by its handle at (x, y); false when the art hasn't it. */
+bool drawSprite(Surface &s, const Art &art, const std::string &frame, int x, int y, bool flip = false, int scale = 1);
+
+/** Where the view of a world is, in pixels; it follows the player as the game's does. */
+struct Camera {
+    int x = 0;
+    int y = 0;
+
+    /**
+     * Moves the view on a tick towards the player.
+     * @param snap Straight there, as when a level starts.
+     */
+    void follow(const World &world, int viewW, int viewH, bool snap);
+};
+
+/** The sprite frame an actor is drawn with now; empty for one that isn't drawn. */
+std::string actorFrame(const Actor &a, uint64_t ticks);
+/** The sprite frame the player is drawn with now; empty when not drawn. */
+std::string playerFrame(const Player &p);
+
+/** Draws the world as the camera sees it into `s`, all of it. */
+void drawWorld(Surface &s, const World &world, const Art &art, const Camera &camera);
+
+/** Draws the score box: the score, lives and shots, at the top left. */
+void drawScoreBox(Surface &s, const World &world, const Art &art);
+
+} // namespace reluva::platformer

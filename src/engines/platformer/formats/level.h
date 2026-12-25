@@ -1,0 +1,116 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "common/types.h"
+
+#include <array>
+#include <cstdint>
+#include <filesystem>
+#include <map>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace reluva::platformer {
+
+/** A tile's size, in pixels, each way. */
+constexpr int kTileSize = 16;
+/** The most tiles a level has each way. */
+constexpr int kMaxLevelSize = 1024;
+/** The most tiles a tileset has; 0 is always the empty one. */
+constexpr int kMaxTiles = 4096;
+/** The most objects a level has. */
+constexpr int kMaxObjects = 20000;
+
+/** A level's two planes of tiles: the one behind, and the one in front that's solid. */
+enum Plane { kBackPlane, kFrontPlane, kPlanes };
+
+/** What a level is: one played from the side, or a world map walked over from above. */
+enum class LevelKind { kLevel, kMap };
+
+/**
+ * A thing placed in a level, at a tile: the player's start, an item, an
+ * enemy, a mechanism. What each type is and which properties it takes is
+ * game/objects.h's.
+ */
+struct LevelObject {
+    std::string type;
+    int x = 0; // in tiles, its top left
+    int y = 0;
+    int w = 1; // in tiles: a door's or a bridge's area; 1 for most
+    int h = 1;
+    std::map<std::string, std::string> props;
+
+    /** A property's value, or `fallback` when it isn't set. */
+    std::string prop(const std::string &key, const std::string &fallback = {}) const;
+    /** A property as a whole number, or `fallback` when it isn't set or isn't one. */
+    int number(const std::string &key, int fallback) const;
+    /** Equal when every field is. */
+    bool operator==(const LevelObject &) const = default;
+};
+
+/** One level or world map of a game, as its .lvl file holds it. */
+struct Level {
+    std::string name = "Untitled";
+    LevelKind kind = LevelKind::kLevel;
+    int width = 0;
+    int height = 0;
+    std::string music;     // a file in the project's music/ folder; empty: none
+    Color sky = {0, 0, 0}; // behind every tile
+    std::string backdrop;  // a picture in the project's folder, scrolled at half speed; empty: none
+    std::string next;      // the level that follows, in a game without a map
+    bool final = false;    // leaving it by its exit wins the game
+    std::array<std::vector<uint16_t>, kPlanes> planes; // width x height tile numbers, rows top first
+    std::vector<LevelObject> objects;
+
+    /** Makes it `w` x `h` tiles, every one empty, with no objects. */
+    void create(int w, int h);
+    /**
+     * Makes it `w` x `h` tiles, keeping the tiles and objects that still
+     * fit, moved by (`dx`, `dy`) tiles: grown on the left by giving dx > 0.
+     */
+    void resize(int w, int h, int dx = 0, int dy = 0);
+
+    /** Whether (x, y) is a tile of the level. */
+    bool inside(int x, int y) const { return x >= 0 && y >= 0 && x < width && y < height; }
+    /** A plane's tile at (x, y); 0 outside the level. */
+    uint16_t tile(Plane plane, int x, int y) const {
+        return inside(x, y) ? planes[plane][size_t(y) * size_t(width) + size_t(x)] : 0;
+    }
+    /** Sets a plane's tile at (x, y); nothing outside the level. */
+    void setTile(Plane plane, int x, int y, uint16_t tile) {
+        if (inside(x, y))
+            planes[plane][size_t(y) * size_t(width) + size_t(x)] = tile;
+    }
+
+    /** Equal when every field is. */
+    bool operator==(const Level &) const = default;
+};
+
+/**
+ * Reads a level from its text: a [level] section of properties, a
+ * [background] and a [foreground] section of rows of tile numbers, and an
+ * [objects] section, a line for each (docs/engines/platformer/formats/lvl.md).
+ * @param tiles How many tiles the tileset has: a larger number is refused.
+ * @return An error naming the line at fault; `out` is then empty.
+ */
+Error parseLevel(std::string_view text, Level &out, int tiles = kMaxTiles);
+
+/** A level as parseLevel reads it back. */
+std::string writeLevel(const Level &level);
+
+/** Reads a level's file; the same as parseLevel, its name in the message. */
+Error loadLevel(const std::filesystem::path &file, Level &out, int tiles = kMaxTiles);
+
+/** Writes a level's file, the old one replaced only once the new one is whole. */
+Error saveLevel(const std::filesystem::path &file, const Level &level);
+
+/** The name for a LevelKind in a level's file, and back. */
+///@{
+const char *levelKindName(LevelKind kind);
+bool parseLevelKind(std::string_view name, LevelKind &out);
+///@}
+
+} // namespace reluva::platformer

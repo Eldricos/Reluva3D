@@ -1,0 +1,596 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "engines/platformer/game/world.h"
+
+#include <algorithm>
+
+namespace reluva::platformer {
+
+namespace {
+
+// How far the feet follow the ground up and down from one tick to the next.
+constexpr int kStepUp = 6 * kUnit;
+constexpr int kStepDown = 8 * kUnit;
+// How much of the bottom walls don't stop, walking: enough for a 45-degree slope under half the width.
+constexpr int kWalkMargin = kPlayerHalfWidth + kUnit;
+// The hands, below the top of the head.
+constexpr int kHands = 4 * kUnit;
+// Held this long, up or down moves the view.
+constexpr int kLookAfter = 20;
+constexpr int kLookUp = 64; // pixels
+constexpr int kLookDown = 72;
+constexpr int kShootShow = 10;
+constexpr int kShootEvery = 14;
+constexpr int kClimbTicks = 24;
+constexpr int kDoorTicks = 30;
+constexpr int kDeathTicks = 100;
+constexpr int kMapSpeed = 20;
+constexpr int kMapDiagonal = 14;
+
+int toward(int value, int target, int step) {
+    return value < target ? std::min(value + step, target) : std::max(value - step, target);
+}
+
+} // namespace
+
+void World::tickPlayer(const Controls &in) {
+    Player &p = _player;
+    ++p.stateTicks;
+    if (p.cooldown > 0)
+        --p.cooldown;
+    if (p.shootTicks > 0)
+        --p.shootTicks;
+    if (p.noGrab > 0)
+        --p.noGrab;
+    const int want = in.left == in.right ? 0 : in.left ? -1 : 1;
+    const PlayerState was = p.state;
+    switch (p.state) {
+    case PlayerState::kGround:
+        tickGround(in, want);
+        break;
+    case PlayerState::kAir:
+    case PlayerState::kPogo:
+        tickAir(in, want);
+        break;
+    case PlayerState::kPole:
+        tickPole(in, want);
+        break;
+    case PlayerState::kHang:
+        tickHang(in, want);
+        break;
+    case PlayerState::kClimb:
+        tickClimb();
+        break;
+    case PlayerState::kDoor:
+        if (p.stateTicks >= kDoorTicks)
+            _outcome = Outcome::kExited;
+        break;
+    case PlayerState::kDead:
+        tickDead();
+        return;
+    case PlayerState::kMap:
+        tickMap(in);
+        return;
+    }
+    if (p.state != was)
+        p.stateTicks = 0;
+
+    // The view follows up and down held, standing still.
+    int lookTarget = 0;
+    if (p.state == PlayerState::kGround && want == 0 && in.up != in.down) {
+        p.lookTicks = in.up ? std::min(p.lookTicks, 0) - 1 : std::max(p.lookTicks, 0) + 1;
+        if (p.lookTicks <= -kLookAfter)
+            lookTarget = -kLookUp;
+        if (p.lookTicks >= kLookAfter)
+            lookTarget = kLookDown;
+    } else {
+        p.lookTicks = 0;
+    }
+    p.look = toward(p.look, lookTarget, 3);
+
+    if (p.state != PlayerState::kDead && p.state != PlayerState::kDoor)
+        touch();
+    if (p.state != PlayerState::kDead && p.y - kPlayerHeight > _level.height * kTileUnits) {
+        p.fell = true;
+        kill();
+    }
+}
+
+bool World::onLedgeTile() const {
+    // Down and jump drop through a floor that's only a floor: one stood on, and nothing else.
+    const Player &p = _player;
+    if (p.platform >= 0)
+        return true;
+    const int row = p.y >> 8;
+    if (p.y != row * kTileUnits)
+        return false;
+    bool any = false;
+    for (int tx = (p.x - kPlayerHalfWidth) >> 8; tx <= (p.x + kPlayerHalfWidth - 1) >> 8; ++tx) {
+        const TileInfo &info = tileAt(tx, row);
+        if (info.solid & ~side::kTop)
+            return false;
+        any = any || info.solid;
+    }
+    return any;
+}
+
+bool World::onIce() const {
+    const Player &p = _player;
+    return tileAt(p.x >> 8, p.y >> 8).kind == TileKind::kIce;
+}
+
+void World::tickGround(const Controls &in, int want) {
+    Player &p = _player;
+    const Tuning &t = _project->tuning;
+    if (want != 0)
+        p.dir = want;
+
+    if (pressed(in.jump, _was.jump)) {
+        if (in.down && onLedgeTile()) {
+            p.y += 4 * kUnit;
+            p.vy = 0;
+            p.platform = -1;
+            p.state = PlayerState::kAir;
+            return;
+        }
+        p.vy = -t.jump;
+        p.jumpTicks = t.jumpHold;
+        p.vx = want * t.walk;
+        p.platform = -1;
+        p.state = PlayerState::kAir;
+        sound(Sfx::kJump);
+        return;
+    }
+    if (pressed(in.pogo, _was.pogo)) {
+        p.vy = -(in.jump ? t.pogoHigh : t.pogo);
+        p.jumpTicks = in.jump ? t.pogoHold : 0;
+        p.vx = want * t.walk;
+        p.platform = -1;
+        p.state = PlayerState::kPogo;
+        sound(Sfx::kPogo);
+        return;
+    }
+    if (pressed(in.shoot, _was.shoot))
+        shoot(in, false);
+    if (pressed(in.up, _was.up) && pressUp())
+        return;
+    if (p.noGrab == 0 && ((in.up && !in.down && tryGrabPole(false)) || (in.down && !in.up && tryGrabPole(true))))
+        return;
+
+    // A shot stops the player a moment; ice keeps them sliding.
+    const int target = p.shootTicks > 0 ? 0 : want * t.walk;
+    p.vx = onIce() ? toward(p.vx, target, 1) : target;
+    if (p.vx != 0 && moveAcross(p.x, p.y, kPlayerHalfWidth, kPlayerHeight, p.vx, kWalkMargin))
+        p.vx = 0;
+    p.walkTicks = p.vx != 0 ? p.walkTicks + 1 : 0;
+
+    int platform = -1;
+    const int floor = floorBetween(p.x, kPlayerHalfWidth, p.y - kStepUp, p.y + kStepDown, &platform);
+    if (floor < 0) {
+        p.vy = 0;
+        p.jumpTicks = 0;
+        p.platform = -1;
+        p.state = PlayerState::kAir;
+        return;
+    }
+    p.y = floor;
+    p.platform = platform;
+}
+
+void World::tickAir(const Controls &in, int want) {
+    Player &p = _player;
+    const Tuning &t = _project->tuning;
+    const bool pogo = p.state == PlayerState::kPogo;
+    if (pressed(in.pogo, _was.pogo)) {
+        p.state = pogo ? PlayerState::kAir : PlayerState::kPogo;
+        p.jumpTicks = 0;
+    }
+    if (want != 0)
+        p.dir = want;
+    if (pressed(in.shoot, _was.shoot))
+        shoot(in, true);
+
+    // Steered in the air; on the pogo stick it keeps going when let go.
+    if (want != 0)
+        p.vx = toward(p.vx, want * t.walk, t.air);
+    else if (!pogo)
+        p.vx = toward(p.vx, 0, 1);
+    if (p.jumpTicks > 0 && in.jump) {
+        --p.jumpTicks;
+    } else {
+        p.jumpTicks = 0;
+        p.vy = std::min(p.vy + t.gravity, t.maxFall);
+    }
+
+    const bool against = moveAcross(p.x, p.y, kPlayerHalfWidth, kPlayerHeight, p.vx != 0 ? p.vx : want, 0);
+    if (against)
+        p.vx = 0;
+
+    const int oldTop = p.y - kPlayerHeight;
+    if (p.vy < 0) {
+        if (moveUp(p.x, p.y, kPlayerHalfWidth, kPlayerHeight, p.vy)) {
+            p.vy = 0;
+            p.jumpTicks = 0;
+            sound(Sfx::kBump);
+        }
+    } else {
+        int platform = -1;
+        const int floor = floorBetween(p.x, kPlayerHalfWidth, p.y, p.y + p.vy, &platform);
+        if (floor >= 0) {
+            p.y = floor;
+            p.platform = platform;
+            if (p.state == PlayerState::kPogo) {
+                p.vy = -(in.jump ? t.pogoHigh : t.pogo);
+                p.jumpTicks = in.jump ? t.pogoHold : 0;
+                p.platform = -1;
+                sound(Sfx::kPogo);
+            } else {
+                if (p.vy > t.maxFall / 2)
+                    sound(Sfx::kLand);
+                p.vy = 0;
+                p.state = PlayerState::kGround;
+            }
+            return;
+        }
+        p.y += p.vy;
+    }
+
+    if (p.state == PlayerState::kAir && against && want == p.dir && p.vy > 0 && p.noGrab == 0 &&
+        tryGrabLedge(want, oldTop))
+        return;
+    if (p.noGrab == 0 && in.up && !in.down)
+        tryGrabPole(false);
+}
+
+bool World::tryGrabLedge(int want, int oldTop) {
+    Player &p = _player;
+    const int column = want > 0 ? (p.x + kPlayerHalfWidth) >> 8 : ((p.x - kPlayerHalfWidth) >> 8) - 1;
+    const int hands = p.y - kPlayerHeight + kHands;
+    const int row = hands >> 8;
+    const int ledge = row * kTileUnits;
+    if (ledge < oldTop + kHands || ledge > hands)
+        return false;
+    const TileInfo &edge = tileAt(column, row);
+    const uint8_t wall = want > 0 ? side::kLeft : side::kRight;
+    if (!(edge.solid & side::kTop) || !(edge.solid & wall) || edge.slope != Slope::kNone)
+        return false;
+    // Room to stand on it, and nothing in the way of the hands.
+    if (tileAt(column, row - 1).solid || tileAt(column, row - 2).solid)
+        return false;
+    p.x = want > 0 ? column * kTileUnits - kPlayerHalfWidth : (column + 1) * kTileUnits + kPlayerHalfWidth;
+    p.y = ledge - kHands + kPlayerHeight;
+    p.vx = 0;
+    p.vy = 0;
+    p.ledgeX = want > 0 ? column * kTileUnits + kPlayerHalfWidth + 2 * kUnit
+                        : (column + 1) * kTileUnits - kPlayerHalfWidth - 2 * kUnit;
+    p.ledgeY = ledge;
+    p.state = PlayerState::kHang;
+    p.stateTicks = 0;
+    sound(Sfx::kLedge);
+    return true;
+}
+
+void World::tickHang(const Controls &in, int want) {
+    Player &p = _player;
+    if (in.down || want == -p.dir) {
+        p.state = PlayerState::kAir;
+        p.noGrab = 20;
+        return;
+    }
+    if (in.up || pressed(in.jump, _was.jump)) {
+        p.fromX = p.x;
+        p.fromY = p.y;
+        p.state = PlayerState::kClimb;
+    }
+}
+
+void World::tickClimb() {
+    // Up beside the ledge first, then across onto it: never into the wall.
+    Player &p = _player;
+    const int half = kClimbTicks / 2;
+    const int t = std::min(p.stateTicks + 1, kClimbTicks);
+    if (t <= half) {
+        p.y = p.fromY + (p.ledgeY - p.fromY) * t / half;
+    } else {
+        p.y = p.ledgeY;
+        p.x = p.fromX + (p.ledgeX - p.fromX) * (t - half) / half;
+    }
+    if (t >= kClimbTicks) {
+        p.x = p.ledgeX;
+        p.y = p.ledgeY;
+        p.state = PlayerState::kGround;
+        p.noGrab = 10;
+    }
+}
+
+bool World::tryGrabPole(bool below) {
+    Player &p = _player;
+    const int column = p.x >> 8;
+    const int at = below ? p.y + kUnit : p.y - kPlayerHeight / 2;
+    if (tileAt(column, at >> 8).kind != TileKind::kPole)
+        return false;
+    const int middle = column * kTileUnits + kTileUnits / 2;
+    int x = p.x;
+    if (moveAcross(x, p.y, kPlayerHalfWidth, kPlayerHeight, middle - p.x, 0))
+        return false;
+    p.x = middle;
+    if (below)
+        p.y += 4 * kUnit;
+    p.vx = 0;
+    p.vy = 0;
+    p.jumpTicks = 0;
+    p.platform = -1;
+    p.state = PlayerState::kPole;
+    p.stateTicks = 0;
+    return true;
+}
+
+void World::tickPole(const Controls &in, int want) {
+    Player &p = _player;
+    const Tuning &t = _project->tuning;
+    if (want != 0)
+        p.dir = want;
+    if (pressed(in.jump, _was.jump)) {
+        p.vy = -t.jump;
+        p.jumpTicks = t.jumpHold / 2;
+        p.vx = want * t.walk;
+        p.noGrab = 15;
+        p.state = PlayerState::kAir;
+        sound(Sfx::kJump);
+        return;
+    }
+    if (pressed(in.shoot, _was.shoot))
+        shoot(in, true);
+    if (p.shootTicks > 0)
+        return;
+    const int column = p.x >> 8;
+    if (in.up && !in.down) {
+        const int y = p.y - t.climb;
+        if (tileAt(column, (y - kPlayerHeight + kHands) >> 8).kind == TileKind::kPole) {
+            int moved = p.y;
+            moveUp(p.x, moved, kPlayerHalfWidth, kPlayerHeight, -t.climb);
+            p.y = moved;
+        }
+        ++p.walkTicks;
+    } else if (in.down && !in.up) {
+        const int y = p.y + t.slide;
+        const int floor = floorBetween(p.x, kPlayerHalfWidth, p.y, y);
+        if (floor >= 0 && tileAt(column, floor >> 8).kind != TileKind::kPole) {
+            p.y = floor;
+            p.state = PlayerState::kGround;
+            return;
+        }
+        p.y = y;
+        if (tileAt(column, (p.y - kUnit) >> 8).kind != TileKind::kPole) {
+            p.vy = 0;
+            p.noGrab = 10;
+            p.state = PlayerState::kAir;
+        }
+        ++p.walkTicks;
+    }
+}
+
+void World::shoot(const Controls &in, bool canShootDown) {
+    Player &p = _player;
+    if (p.cooldown > 0)
+        return;
+    p.cooldown = kShootEvery;
+    if (_carried.ammo <= 0) {
+        sound(Sfx::kNoAmmo);
+        return;
+    }
+    --_carried.ammo;
+    p.shootTicks = kShootShow;
+    p.shootDir = in.up && !in.down ? -1 : in.down && !in.up && canShootDown ? 1 : 0;
+    const int speed = _project->tuning.shot;
+    Actor shot;
+    shot.type = ActorType::kShot;
+    shot.halfWidth = 3 * kUnit;
+    shot.height = 6 * kUnit;
+    shot.timer = _project->tuning.shotTicks;
+    if (p.shootDir < 0) {
+        shot.x = p.x + p.dir * 2 * kUnit;
+        shot.y = p.y - kPlayerHeight;
+        shot.vy = -speed;
+    } else if (p.shootDir > 0) {
+        shot.x = p.x + p.dir * 2 * kUnit;
+        shot.y = p.y + shot.height;
+        shot.vy = speed;
+    } else {
+        shot.x = p.x + p.dir * 8 * kUnit;
+        shot.y = p.y - 10 * kUnit;
+        shot.vx = p.dir * speed;
+    }
+    shot.dir = p.dir;
+    add(shot);
+    sound(Sfx::kShoot);
+}
+
+void World::kill() {
+    Player &p = _player;
+    if (p.state == PlayerState::kDead || p.state == PlayerState::kDoor)
+        return;
+    p.state = PlayerState::kDead;
+    p.stateTicks = 0;
+    p.vx = -p.dir * 12;
+    p.vy = -40;
+    sound(Sfx::kDie);
+}
+
+void World::tickDead() {
+    Player &p = _player;
+    // Thrown up and off the screen, through everything; out of the bottom, just gone.
+    if (!p.fell) {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy = std::min(p.vy + 2, 64);
+    }
+    if (p.stateTicks >= (p.fell ? kDeathTicks / 2 : kDeathTicks))
+        _outcome = Outcome::kDied;
+}
+
+bool World::pressUp() {
+    const Box body = _player.box();
+    for (Actor &a : _actors) {
+        if (!a.alive || !body.overlaps(a.box()))
+            continue;
+        if (a.type == ActorType::kExit) {
+            _player.x = a.x;
+            _player.vx = 0;
+            _player.state = PlayerState::kDoor;
+            _player.stateTicks = 0;
+            sound(Sfx::kExit);
+            return true;
+        }
+        if (a.type == ActorType::kSwitch) {
+            a.on = !a.on;
+            sound(Sfx::kSwitch);
+            work(a.target);
+            return true;
+        }
+        if (a.type == ActorType::kSign) {
+            _message = a.text;
+            return true;
+        }
+    }
+    return false;
+}
+
+void World::touch() {
+    Player &p = _player;
+    const Box body = p.box();
+    // A little smaller for what hurts, so that a near miss is a miss.
+    const Box hurt = {body.left + 2 * kUnit, body.top + 3 * kUnit, body.right - 2 * kUnit, body.bottom - kUnit};
+    for (int tx = hurt.left >> 8; tx <= (hurt.right - 1) >> 8; ++tx)
+        for (int ty = hurt.top >> 8; ty <= hurt.bottom >> 8; ++ty)
+            if (tileAt(tx, ty).kind == TileKind::kHazard) {
+                kill();
+                return;
+            }
+    const Box reach = {body.left - 2 * kUnit, body.top, body.right + 2 * kUnit, body.bottom};
+    for (Actor &a : _actors) {
+        if (!a.alive)
+            continue;
+        switch (a.type) {
+        case ActorType::kItem:
+            if (body.overlaps(a.box()))
+                collect(a);
+            break;
+        case ActorType::kWalker:
+        case ActorType::kHopper:
+        case ActorType::kFlyer:
+        case ActorType::kCharger:
+        case ActorType::kDropper:
+        case ActorType::kGuard:
+            if (a.state != kStunned && hurt.overlaps(a.box()) &&
+                !(a.type == ActorType::kDropper && a.state == kHanging)) {
+                kill();
+                return;
+            }
+            break;
+        case ActorType::kDart:
+            if (hurt.overlaps(a.box())) {
+                kill();
+                return;
+            }
+            break;
+        case ActorType::kZapper:
+            if (zapperLit(a) && hurt.overlaps(beamBox(a))) {
+                kill();
+                return;
+            }
+            break;
+        case ActorType::kCheckpoint:
+            if (!a.on && body.overlaps(a.box())) {
+                a.on = true;
+                _checkpoint = true;
+                _respawnX = a.x;
+                _respawnY = a.y;
+                sound(Sfx::kCheckpoint);
+            }
+            break;
+        case ActorType::kDoor:
+            if (a.on && a.kind >= 0 && _keys[size_t(a.kind)] > 0 && reach.overlaps(a.box())) {
+                --_keys[size_t(a.kind)];
+                openArea(a);
+            }
+            break;
+        case ActorType::kHolder:
+            if (!a.on && a.kind >= 0 && _keys[size_t(a.kind)] > 0 && body.overlaps(a.box())) {
+                --_keys[size_t(a.kind)];
+                a.on = true;
+                sound(Sfx::kKey);
+                work(a.target);
+            }
+            break;
+        default:
+            break;
+        }
+    }
+}
+
+void World::tickMap(const Controls &in) {
+    Player &p = _player;
+    const int dx = int(in.right) - int(in.left);
+    const int dy = int(in.down) - int(in.up);
+    if (dx != 0 || dy != 0) {
+        p.mapDx = dx;
+        p.mapDy = dy;
+        const int speed = dx != 0 && dy != 0 ? kMapDiagonal : kMapSpeed;
+        moveAcross(p.x, p.y, kMapHalfWidth, kMapHeight, dx * speed, 0);
+        if (dy < 0) {
+            moveUp(p.x, p.y, kMapHalfWidth, kMapHeight, -speed);
+        } else if (dy > 0) {
+            // From above, any solid tile is in the way, whatever its sides.
+            const int y = p.y + speed;
+            bool blocked = false;
+            for (int tx = (p.x - kMapHalfWidth) >> 8; tx <= (p.x + kMapHalfWidth - 1) >> 8; ++tx)
+                for (int ty = ((p.y - 1) >> 8) + 1; ty <= (y - 1) >> 8; ++ty)
+                    if (tileAt(tx, ty).solid) {
+                        p.y = ty * kTileUnits;
+                        blocked = true;
+                    }
+            if (!blocked)
+                p.y = y;
+        }
+        ++p.walkTicks;
+    } else {
+        p.walkTicks = 0;
+    }
+    if (pressed(in.jump, _was.jump) || pressed(in.shoot, _was.shoot) || pressed(in.pogo, _was.pogo))
+        mapAction();
+}
+
+void World::mapAction() {
+    const Box feet = _player.box();
+    for (const Actor &a : _actors) {
+        if (!a.alive || !feet.overlaps(a.box()))
+            continue;
+        if (a.type == ActorType::kEntrance) {
+            if (!a.on && a.value == 0) {
+                sound(Sfx::kBump);
+                return;
+            }
+            _enter = a.text;
+            _outcome = Outcome::kEnter;
+            sound(Sfx::kEnter);
+            return;
+        }
+        if (a.type == ActorType::kTeleport) {
+            for (const Actor &to : _actors)
+                if (to.alive && to.type == ActorType::kTeleport && !a.target.empty() && to.id == a.target) {
+                    _player.x = to.x;
+                    _player.y = to.y;
+                    sound(Sfx::kTeleport);
+                    return;
+                }
+        }
+        if (a.type == ActorType::kSign) {
+            _message = a.text;
+            return;
+        }
+    }
+}
+
+} // namespace reluva::platformer

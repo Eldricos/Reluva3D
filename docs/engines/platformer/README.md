@@ -1,0 +1,108 @@
+# The Platformer engine
+
+An engine of Reluva's own, not a reimplementation: for side-scrolling
+platform games in the style of the early-1990s PC shareware platformers,
+with a world map between levels, a pogo stick, poles and ledges to climb,
+key gems and switches, and enemies a shot stuns. Each game is a folder of
+plain files, made and changed in the engine's own level editor. It comes
+with a sample game, Skyseed Valley. Engine id `platformer`, in
+`src/engines/platformer/`.
+
+Everything here (its code, art, sounds, music and levels) is new: no other
+game's names, characters, pictures, music or levels are used or copied,
+and it reads no other game's files.
+
+## Games
+
+Any folder whose `game.ini` says `engine=platformer` is a game of this
+engine's ([game-ini.md](formats/game-ini.md)), listed in the library by
+the title in it. The engine runs any number of them.
+
+| Game | Game id | Publisher, year | Platform | Releases recognised | State |
+|---|---|---|---|---|---|
+| A game made with the engine | `platformer` | Its maker's | Any Reluva runs on | Any folder with an engine=platformer `game.ini` | Partial: plays, saves, edits; see [Where it stands](#where-it-stands) |
+| Skyseed Valley, the sample | `platformer` | The Reluva contributors, 2026 | Any Reluva runs on | Written by `reluva-tool platformer new-game` | Its four levels and map play in scripted runs |
+
+## Where it stands
+
+- **Playing:** the title screen, the main menu (new game at three
+  difficulties, six saved games, options, the story, high scores), the
+  world map with level entrances, gates and teleporters, and levels with
+  every object type of [objects.md](systems/objects.md). The status
+  window, the score box, signs' messages, checkpoints, extra lives, the
+  ending, and high scores at the end of a game.
+- **Moving:** walking, jumping higher the longer jump is held, the pogo
+  stick, poles, grabbing ledges, slopes, ice, platforms that stand up or
+  fall through, looking up and down ([physics.md](systems/physics.md)).
+- **The level editor:** both planes of tiles and the objects, drawn with
+  a pencil, a box or a fill, brushes of several tiles, undo, every
+  object's settings, the level's and game.ini's, the tiles' own, a check
+  for problems, and any level tried at once ([editor.md](systems/editor.md)).
+- **Sound:** sound effects of the engine's own or the game's WAV files,
+  and MIDI music through Reluva's FM synthesiser ([sound.md](systems/sound.md)).
+- **Not yet:** see [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#not-yet-as-the-original).
+  No game has been played through by a person.
+
+## Using it
+
+- **A new game:** `reluva-tool platformer new-game <folder> "<title>"`
+  writes the sample game into a new folder (`--empty` for a game.ini and
+  one level only). Add the folder to Reluva's library as any game's.
+- **The editor:** the main menu's Level Editor, or the launcher's game
+  option Start In: Level Editor. F1 in the editor lists its keys.
+- **The keys, playing:** arrows to walk and look, Up to use a door, a
+  switch or a sign; Ctrl (or Z) to jump, Alt (or X) for the pogo stick,
+  Space (or C) to shoot; Enter for the status window, Esc for the menu.
+  A gamepad's D-pad, A, B, X and Y do the same. The launcher's Game
+  Controls change any of them.
+- **A game's own art and sound:** a game's folder can hold its own
+  `tiles.png` and `tiles.ini`, `sprites.png` and `sprites.ini`, sounds
+  in `sounds/` and music in `music/`; the engine's own are used for
+  what it hasn't ([art.md](systems/art.md)). `reluva-tool platformer
+  export-art <folder>` writes the engine's own art out to start from.
+- **Saved games** are in the game's save folder, `saves/slot1.sav` to
+  `slot6.sav`; the launcher's Continue Game goes on with them.
+
+## This folder
+
+| Page | What's in it |
+|---|---|
+| This page | The games, where the engine stands, how to use it |
+| [formats/](formats/) | The game's files: [game-ini.md](formats/game-ini.md), [lvl.md](formats/lvl.md), [tiles-ini.md](formats/tiles-ini.md), [sprites-ini.md](formats/sprites-ini.md), [sav.md](formats/sav.md) |
+| [systems/](systems/) | How it plays: [physics.md](systems/physics.md), [objects.md](systems/objects.md), [front-end.md](systems/front-end.md), [editor.md](systems/editor.md), [art.md](systems/art.md), [sound.md](systems/sound.md), [sample-game.md](systems/sample-game.md) |
+| [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | What it doesn't do yet, and what it adds |
+| [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been checked by a person playing |
+| [TESTING.md](TESTING.md) | The tests, and what to check by hand |
+| [REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md) | Where its design came from: no other game's code or data |
+
+## Code
+
+| Path | What |
+|---|---|
+| `platformer.cpp` | The `MetaEngine` (finding a game by its game.ini, saved games, options) and the `Engine`, going between the game and the editor |
+| `formats/` | The files: `level`, `project` (game.ini), `tileset` (tiles.ini, sprites.ini), `save` (saved games, high scores), `text_file` (what they share) |
+| `game/` | The game's rules: `world` (a level or map being played), `player`, `actors` (everything else in it), `objects` (the object types and their settings) |
+| `frontend/` | `game` (the screens and menus, saves, high scores) and `controls` (the launcher's bindings) |
+| `editor/` | The level editor: `editor` (editing, files, trying a level) and `editor_draw` (its screen) |
+| `render/` | `canvas` (drawing into the screen), `art` (the engine's own tiles and sprites, drawn in code), `view` (the camera, the world and the score box) |
+| `audio/` | `sound`: the engine's own sound effects, and playing a game's sounds and music |
+| `sample/` | The sample game: `sample_game` (its levels, game.ini and texts) and `music` (its tunes, written as MIDI files) |
+| `tools/` | `reluva-tool platformer` commands (`reluva-tool help platformer` lists them) |
+
+## Tests
+
+- `reluva-tests platformer` runs its unit tests and its engine test
+  (`tests/engines/platformer/`).
+- A game-files test: none, as there are no files but the engine's own.
+- What they cover, and what to check by hand: [TESTING.md](TESTING.md).
+
+## Terms
+
+- **Plane:** a level's layer of tiles: the back plane is scenery, the
+  front plane what the player stands on and bumps into ([lvl.md](formats/lvl.md)).
+- **Object:** anything in a level that isn't a tile: the start, items,
+  enemies, platforms, switches ([objects.md](systems/objects.md)).
+- **Tick:** a sixtieth of a second, the step the game moves in
+  ([physics.md](systems/physics.md)).
+- **Unit:** a sixteenth of a pixel, what positions and speeds are counted
+  in ([physics.md](systems/physics.md)).

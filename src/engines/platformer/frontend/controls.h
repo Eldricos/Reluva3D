@@ -1,0 +1,67 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "common/events.h"
+#include "common/input_actions.h"
+#include "common/system.h"
+#include "engines/platformer/game/world.h"
+
+#include <map>
+#include <string>
+#include <vector>
+
+namespace reluva::platformer {
+
+/** The game's controls, for the launcher's Game Controls: playing, and in its menus. */
+std::vector<input::Action> controlActions();
+
+/** What a menu is told to do. */
+enum class MenuKey { kUp, kDown, kLeft, kRight, kAccept, kBack, kCount };
+
+/**
+ * The player's controls through the launcher's bindings: read each frame,
+ * as the World's Controls in play and as key presses, repeated while held,
+ * in the menus.
+ */
+class ControlInput {
+public:
+    /** Sets up the bindings from the game's settings. */
+    void configure(const std::map<std::string, std::string> &settings);
+    /** Playing or in the menus: what's held is let go on changing. */
+    void setPlaying(bool playing);
+    /** Takes an event, before the frame is read. */
+    void event(const Event &event);
+    /** Reads the controllers and works out the frame's presses; then poll the events of the next. */
+    void frame(System &sys, uint64_t millis);
+
+    /** The controls as they're held, in play. */
+    Controls controls() const;
+    /** Whether the status window or the menu was newly asked for, in play. */
+    ///@{
+    bool statusPressed() const { return _statusPressed; }
+    bool menuPressed() const { return _menuPressed; }
+    ///@}
+    /** Whether a menu key was pressed (or held long enough to repeat) this frame. */
+    bool pressed(MenuKey key) const { return _pressed[size_t(key)]; }
+    /** Whether any key or button was newly pressed this frame, for "press a key". */
+    bool anyPressed() const { return _any; }
+    /** Forgets what's held: after a dialog, say, so that its key isn't taken again. */
+    void clear();
+
+private:
+    input::Resolver _resolver;
+    bool _playing = false;
+    bool _statusWas = false;
+    bool _menuWas = false;
+    bool _statusPressed = false;
+    bool _menuPressed = false;
+    bool _held[size_t(MenuKey::kCount)] = {};
+    uint64_t _repeatAt[size_t(MenuKey::kCount)] = {};
+    bool _pressed[size_t(MenuKey::kCount)] = {};
+    bool _anyEvent = false;
+    bool _any = false;
+};
+
+} // namespace reluva::platformer

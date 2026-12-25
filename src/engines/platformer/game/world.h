@@ -1,0 +1,362 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "engines/platformer/audio/sound.h"
+#include "engines/platformer/formats/level.h"
+#include "engines/platformer/formats/project.h"
+#include "engines/platformer/formats/tileset.h"
+
+#include <array>
+#include <cstdint>
+#include <random>
+#include <set>
+#include <string>
+#include <vector>
+
+namespace reluva::platformer {
+
+/** The world's distances are in 16ths of a pixel: a tile is 256 of them. */
+///@{
+constexpr int kUnit = 16;
+constexpr int kTileUnits = kTileSize * kUnit;
+///@}
+/** The game's ticks a second: the world moves on by one each tick. */
+constexpr int kTicksPerSecond = 60;
+
+/** The player's size, in units: in a level, and walking a map (just the feet). */
+///@{
+constexpr int kPlayerHalfWidth = 5 * kUnit;
+constexpr int kPlayerHeight = 22 * kUnit;
+constexpr int kMapHalfWidth = 5 * kUnit;
+constexpr int kMapHeight = 8 * kUnit;
+///@}
+
+/** A rectangle in the world's units: left and top inside, right and bottom outside. */
+struct Box {
+    int left = 0;
+    int top = 0;
+    int right = 0;
+    int bottom = 0;
+
+    /** Whether the two share any of the world. */
+    bool overlaps(const Box &o) const { return left < o.right && o.left < right && top < o.bottom && o.top < bottom; }
+};
+
+/** What a thing in a level is, once it's playing. */
+enum class ActorType : uint8_t {
+    kItem,
+    kShot,
+    kDart,
+    kZap,   // a shot's flash where it hit
+    kPopup, // the points an item was worth, rising
+    kWalker,
+    kHopper,
+    kFlyer,
+    kCharger,
+    kDropper,
+    kGuard,
+    kShooter,
+    kPlatform,
+    kFallPlatform,
+    kSwitch,
+    kBridge,
+    kDoor,
+    kHolder,
+    kZapper,
+    kCheckpoint,
+    kSign,
+    kExit,
+    kEntrance,
+    kGate,
+    kTeleport,
+};
+
+/** What an item is: an ActorType::kItem's Actor::kind. */
+enum class ItemKind : uint8_t { kPoints, kDrop, kLife, kAmmo, kKey, kGoal };
+
+/** What an enemy is doing: its Actor::state. */
+enum EnemyState : uint8_t {
+    kMoving,
+    kStunned,  // for good, harmless
+    kCharging, // a charger, at the player
+    kPaused,   // a guard, shot
+    kHanging,  // a dropper, on its ceiling
+    kDropping,
+    kLanded,
+    kRising,
+};
+
+/**
+ * A thing in a level as it plays: an item, an enemy, a platform, a
+ * mechanism. Placed by its feet: x the middle, y the bottom.
+ */
+struct Actor {
+    ActorType type = ActorType::kItem;
+    int object = -1; // its object's number in the level; -1 for one made in play (a shot)
+    int x = 0;       // the world's units
+    int y = 0;
+    int vx = 0;
+    int vy = 0;
+    int halfWidth = 0;
+    int height = 0;
+    int dir = 1; // facing: -1 left, 1 right
+    int state = 0;
+    int timer = 0;
+    int health = 1;
+    int kind = -1; // an item's ItemKind; a door's or holder's colour (-1 none)
+    int value = 0; // an item's points, shots or colour; a shooter's or zapper's interval
+    int homeX = 0; // where it started, for those that go back
+    int homeY = 0;
+    int dx = 0; // a platform's or shooter's way
+    int dy = 0;
+    int speed = 0;
+    bool on = true; // a switch, a bridge, a platform moving, a zapper working, a door closed, a map's entrance not done
+    bool alive = true;
+    bool ground = false;
+    std::string id;     // its name, for links
+    std::string target; // the id of what it works
+    std::string text;   // a sign's message; an entrance's or gate's level
+    int areaW = 0;      // a door's, bridge's, gate's or zapper's area, in tiles
+    int areaH = 0;
+    std::vector<uint16_t> saved; // a bridge's front tiles, while it's gone
+
+    /** The space it takes up in the world. */
+    Box box() const { return {x - halfWidth, y - height, x + halfWidth, y}; }
+};
+
+/** What the player is doing. */
+enum class PlayerState : uint8_t {
+    kGround,
+    kAir,
+    kPogo,
+    kPole,
+    kHang,  // from a ledge
+    kClimb, // up onto a ledge
+    kDoor,  // going in at the exit
+    kDead,
+    kMap, // walking a world map
+};
+
+/** The player, in the world's units, by the feet. */
+struct Player {
+    int x = 0;
+    int y = 0;
+    int vx = 0;
+    int vy = 0;
+    int dir = 1;
+    PlayerState state = PlayerState::kGround;
+    int stateTicks = 0; // in this state
+    int jumpTicks = 0;  // left of a jump's (or bounce's) speed kept while it's held
+    int shootTicks = 0; // left of showing the shot
+    int shootDir = 0;   // -1 up, 0 ahead, 1 down
+    int cooldown = 0;   // before the next shot
+    int walkTicks = 0;  // walking, for the frames
+    int lookTicks = 0;  // up held (negative) or down held
+    int look = 0;       // how far the view is moved for it, in pixels
+    int platform = -1;  // the actor stood on
+    int noGrab = 0;     // ticks before a ledge or a pole can be caught again
+    int ledgeX = 0;     // where it ends up, climbing onto a ledge
+    int ledgeY = 0;
+    int fromX = 0; // where it hung from, climbing
+    int fromY = 0;
+    bool fell = false; // out of the level, dying
+    int mapDx = 0;     // facing on the map
+    int mapDy = 1;
+
+    /** The space it takes up in the world. */
+    Box box() const;
+};
+
+/** What the player carries from level to level. */
+struct Carried {
+    int64_t score = 0;
+    int64_t nextLife = 0; // the score that gives the next life
+    int lives = 3;
+    int ammo = 5;
+    int drops = 0;
+    int goals = 0;
+
+    /** Equal when every field is. */
+    bool operator==(const Carried &) const = default;
+};
+
+/** The player's controls, as the game reads them each tick. */
+struct Controls {
+    bool left = false;
+    bool right = false;
+    bool up = false;
+    bool down = false;
+    bool jump = false;
+    bool pogo = false;
+    bool shoot = false;
+};
+
+/** How a level's play has ended, if it has. */
+enum class Outcome {
+    kPlaying,
+    kExited, // by its exit door
+    kDied,   // the player lost a life
+    kEnter,  // a map's entrance taken: enterLevel() says which level
+};
+
+/**
+ * A level or world map, playing: its tiles as they are now, the things
+ * in it, the player. Copied whole for a checkpoint. Moves on a tick at a
+ * time, the same for the same controls (docs/engines/platformer/systems/physics.md).
+ */
+class World {
+public:
+    /**
+     * A level starting: its objects placed (those for the difficulty),
+     * the player at its start.
+     * @param file The level's file, naming its goal items in `taken`.
+     * @param taken Goal items collected already, which aren't placed again.
+     * @param done Levels finished, for a map's entrances and gates.
+     */
+    World(const Level &level, const std::string &file, const TileSet &tiles, const Project &project, int skill,
+          const Carried &carried, const std::set<std::string> &taken = {}, const std::set<std::string> &done = {});
+
+    /** Moves the world on one tick. */
+    void tick(const Controls &in);
+
+    /** The level as it is now: its tiles opened, bridged and cleared. */
+    const Level &level() const { return _level; }
+    /** Its file's name. */
+    const std::string &file() const { return _file; }
+    /** The things in it, the player apart; those no longer there aren't `alive`. */
+    const std::vector<Actor> &actors() const { return _actors; }
+    /** The player. */
+    ///@{
+    const Player &player() const { return _player; }
+    Player &player() { return _player; }
+    ///@}
+    /** What the player carries. */
+    ///@{
+    const Carried &carried() const { return _carried; }
+    Carried &carried() { return _carried; }
+    ///@}
+    /** Key gems held, by colour. */
+    const std::array<int, 4> &keys() const { return _keys; }
+    /** Goal items collected, as "<file>#<object>". */
+    const std::set<std::string> &taken() const { return _taken; }
+    /** Ticks since it began. */
+    uint64_t ticks() const { return _ticks; }
+    /** Whether it's a world map. */
+    bool isMap() const { return _level.kind == LevelKind::kMap; }
+
+    /** How it has ended, if it has. */
+    Outcome outcome() const { return _outcome; }
+    /** The level a map's entrance leads to, after Outcome::kEnter. */
+    const std::string &enterLevel() const { return _enter; }
+    /** Takes back an Outcome::kEnter, the player left on the entrance. */
+    void cancelEnter();
+    /** A sign's message read, for the front end to show; empty when none. Taking it clears it. */
+    std::string takeMessage();
+    /** The sounds made since the last call. */
+    std::vector<Sfx> takeSounds();
+    /** Whether a checkpoint was touched since the last call: the world is then worth copying. */
+    bool takeCheckpoint();
+
+    /** Puts the player at (x, y), standing (or walking the map), as at the level's start. */
+    void placePlayer(int x, int y);
+    /** Puts the player back at the last checkpoint touched, or the start, playing again. */
+    void respawn();
+    /** Starts the player somewhere else, and back there after losing a life: the editor's "try from here". */
+    void startAt(int x, int y);
+    /** The player's start: the first start object's feet, else the top left. */
+    void startPosition(int &x, int &y) const;
+    /** Whether a zapper's beam is on now. */
+    bool zapperLit(const Actor &a) const;
+    /** A zapper's beam: the part of its area that kills. */
+    static Box beamBox(const Actor &a);
+
+    /** The front tile's info at a tile: outside the level, a wall at the sides (and all round a map). */
+    const TileInfo &tileAt(int tx, int ty) const;
+    /**
+     * The highest floor between heights `from` and `to` under a thing at
+     * `x`, `halfWidth` either side, in units. On a slope only the tile
+     * under the middle counts, so that the feet follow it.
+     * @param platform Where to say which platform it is, if platforms count.
+     * @return -1 when there's none.
+     */
+    int floorBetween(int x, int halfWidth, int from, int to, int *platform = nullptr) const;
+    /**
+     * Moves a thing across by `dx`, stopping it at the first wall.
+     * @param margin How much of its bottom walls don't stop, so that it
+     *     walks up slopes onto the ground beside them.
+     * @return Whether it met a wall.
+     */
+    bool moveAcross(int &x, int y, int halfWidth, int height, int dx, int margin) const;
+    /** Moves a thing up by -`dy`, stopping it at the first ceiling. @return Whether it met one. */
+    bool moveUp(int x, int &y, int halfWidth, int height, int dy) const;
+
+private:
+    // The player: player.cpp.
+    void tickPlayer(const Controls &in);
+    void tickGround(const Controls &in, int want);
+    void tickAir(const Controls &in, int want);
+    void tickPole(const Controls &in, int want);
+    void tickHang(const Controls &in, int want);
+    void tickClimb();
+    void tickDead();
+    void tickMap(const Controls &in);
+    bool tryGrabPole(bool below);
+    bool tryGrabLedge(int want, int oldTop);
+    bool onLedgeTile() const;
+    bool onIce() const;
+    void shoot(const Controls &in, bool canShootDown);
+    void kill();
+    void touch();
+    bool pressUp();
+    void mapAction();
+    bool pressed(bool now, bool was) const { return now && !was; }
+
+    // What's in the level: actors.cpp.
+    void spawn(const LevelObject &object, int index, const std::set<std::string> &done);
+    void tickActor(size_t index);
+    void tickEnemy(Actor &a);
+    void tickPlatform(Actor &a, int index);
+    void tickShot(Actor &a);
+    bool walk(Actor &a, int speed, bool turnAtEdges) const;
+    void fall(Actor &a) const;
+    bool hitEnemy(Actor &a);
+    void hitShot(Actor &a);
+    void collect(Actor &a);
+    void addScore(int points, int x, int y);
+    void addLife();
+    void work(const std::string &target);
+    void setBridge(Actor &a, bool on);
+    void openArea(Actor &a);
+    void fireDart(const Actor &shooter);
+    Actor *findById(const std::string &id);
+    void add(const Actor &a) { _spawned.push_back(a); }
+    void sound(Sfx sfx) { _sounds.push_back(sfx); }
+    uint32_t below(uint32_t n);
+
+    Level _level;
+    std::string _file;
+    const TileSet *_tiles;
+    const Project *_project;
+    int _skill;
+    Carried _carried;
+    std::array<int, 4> _keys{};
+    std::set<std::string> _taken;
+    std::vector<Actor> _actors;
+    std::vector<Actor> _spawned; // made this tick, added at its end
+    std::vector<int8_t> _arrows; // each tile's arrow: 1 + (dx + 1) + 3 * (dy + 1); 0 for none
+    Player _player;
+    Controls _was; // last tick's, for what's newly pressed
+    std::mt19937 _random;
+    uint64_t _ticks = 0;
+    Outcome _outcome = Outcome::kPlaying;
+    std::string _enter;
+    std::string _message;
+    std::vector<Sfx> _sounds;
+    bool _checkpoint = false;
+    int _respawnX = 0;
+    int _respawnY = 0;
+};
+
+} // namespace reluva::platformer

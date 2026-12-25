@@ -1,0 +1,33 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "common/types.h"
+#include "engines/platformer/formats/level.h"
+#include "engines/platformer/formats/project.h"
+
+#include <filesystem>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace reluva::platformer {
+
+/**
+ * The sample game, Skyseed Valley: every part of it the engine's own, made
+ * here (docs/engines/platformer/systems/sample-game.md). Its game.ini.
+ */
+Project sampleProject(const std::string &title);
+
+/** Its levels and world map, by file name; the map first. */
+std::vector<std::pair<std::string, Level>> sampleLevels();
+
+/**
+ * Writes a new game into `dir`, which is made if it isn't there: the
+ * sample game, or with `empty` just a game.ini and a small level to start
+ * from. A folder that has a game.ini already is left as it is.
+ */
+Error writeNewGame(const std::filesystem::path &dir, const std::string &title, bool empty);
+
+} // namespace reluva::platformer

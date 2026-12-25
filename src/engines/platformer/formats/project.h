@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "common/types.h"
+
+#include <filesystem>
+#include <string>
+#include <string_view>
+
+namespace reluva::platformer {
+
+/** The file that makes a folder a game of this engine's. */
+constexpr const char *kProjectFile = "game.ini";
+/** A game's folders: its levels and maps, its music, and its own sounds. */
+///@{
+constexpr const char *kLevelsFolder = "levels";
+constexpr const char *kMusicFolder = "music";
+constexpr const char *kSoundsFolder = "sounds";
+///@}
+
+/**
+ * How the player moves: speeds in 16ths of a pixel each of the game's
+ * ticks (60 a second), accelerations in those each tick, times in ticks.
+ * A game can change any of them in its game.ini's [player].
+ */
+struct Tuning {
+    int walk = 24;      // the speed walking
+    int air = 2;        // how quickly the speed in the air changes towards walk
+    int jump = 56;      // the speed going up, jumping
+    int jumpHold = 10;  // the longest the jump keeps that speed while held
+    int gravity = 4;    // added to the speed down each tick
+    int maxFall = 72;   // the fastest fall
+    int pogo = 52;      // a bounce on the pogo stick
+    int pogoHigh = 62;  // a bounce with jump held
+    int pogoHold = 14;  // the longest a bounce keeps its speed while jump is held
+    int climb = 16;     // up a pole
+    int slide = 40;     // down a pole
+    int shot = 80;      // a shot's speed
+    int shotTicks = 90; // how long a shot flies, at most
+
+    /** Equal when every field is. */
+    bool operator==(const Tuning &) const = default;
+};
+
+/** A game made with the engine: its game.ini (docs/engines/platformer/formats/game-ini.md). */
+struct Project {
+    std::string title = "Untitled Game";
+    std::string author;
+    std::string start = "world.lvl"; // the map or level a new game starts in, in levels/
+    int lives = 3;                   // at the start of a game
+    int extraLife = 20000;           // a life each time the score passes a multiple of this; 0: never
+    int dropsForLife = 100;          // a life for collecting this many drops; 0: never
+    int ammo = 5;                    // shots at the start of a game
+    int goalCount = 0;               // goal items to collect to win; 0: the game is won otherwise
+    std::string goalName = "goal items";
+    std::string titleMusic; // files in music/
+    std::string mapMusic;
+    bool editor = true; // whether the main menu offers the level editor
+    Tuning tuning;
+
+    /** Equal when every field is. */
+    bool operator==(const Project &) const = default;
+};
+
+/**
+ * Whether `text` is a game.ini of this engine's: a [game] section saying
+ * `engine=platformer`. Read for every folder the launcher looks in.
+ */
+bool isProjectText(std::string_view text);
+
+/** Reads a game.ini. @return An error naming the line at fault. */
+Error parseProject(std::string_view text, Project &out);
+
+/** A game.ini as parseProject reads it back. */
+std::string writeProject(const Project &project);
+
+/** Reads a game's game.ini from its folder. */
+Error loadProject(const std::filesystem::path &dir, Project &out);
+
+} // namespace reluva::platformer

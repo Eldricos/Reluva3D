@@ -1,0 +1,61 @@
+# Platformer: the sprites (`sprites.png`, `sprites.ini`)
+
+> **Status:** decoded · **Code:** `src/engines/platformer/formats/tileset.cpp`, `src/engines/platformer/render/view.cpp` · **Checked on:** the engine's own sprites · **Confidence:** Reluva's own
+
+## Overview
+
+Everything drawn that isn't a tile (the player, enemies, items, platforms,
+switches, shots) is a frame of a sprite sheet: a picture, `sprites.png`,
+and `sprites.ini`, which says where each frame is in it. A game's own
+frames are used where it has them, and the engine's for the rest
+([art.md](../systems/art.md)), so a game can change only its hero, say.
+
+## Layout
+
+### sprites.png
+
+Any PNG; a pixel whose alpha is under 128 is clear.
+
+### sprites.ini
+
+A `[frames]` section with a line for each frame:
+`<name>=<x> <y> <w> <h> <handle x> <handle y>`, the frame's rectangle in
+the picture, and its handle: the point of it put at the object's
+position, from the frame's top left. Most frames' handle is the middle of
+their bottom, where they stand; shots' and darts' is their middle.
+
+```ini
+[frames]
+player.stand=0 0 16 24 8 24
+walker0=0 64 16 14 8 14
+```
+
+Frames face right; the game turns them round for left. A frame off the
+picture refuses the file.
+
+### The frames
+
+| Names | What |
+|---|---|
+| `player.stand`, `walk0`-`walk3`, `jump`, `fall`, `shoot`, `shootup`, `shootdown`, `lookup`, `lookdown`, `back`, `die0`-`die1`, `hang`, `climb0`-`climb1`, `pole0`-`pole1`, `poleshoot`, `pogo0`-`pogo1` | The player in a level (after `player.`) |
+| `map.down0`-`1`, `map.up0`-`1`, `map.side0`-`1` | The player on the world map |
+| `walker0`-`1`, `hopper0`-`1`, `flyer0`-`1`, `charger0`-`1`, `charger.run0`-`1`, `dropper0`-`1`, `guard0`-`1`, `shooter`, `shooter.up`, `shooter.down` | Enemies; `<enemy>.stun` stunned |
+| `dart0`-`1`, `dart.v0`-`1`, `shot0`-`1`, `zap0`-`1`, `stars0`-`2` | Darts across and up or down, the player's shots and their hits, a stunned enemy's stars |
+| `item.100` ... `item.5000`, `item.drop0`-`1`, `item.life`, `item.ammo`, `item.key.<colour>`, `item.goal0`-`1` | Items |
+| `platform`, `fallplat`, `switch.off`/`on`, `holder.empty`, `holder.<colour>`, `checkpoint.off`/`on`, `sign`, `exit`, `teleport0`-`1`, `entrance`, `entrance.done` | Everything else |
+
+`reluva-tool platformer export-art` writes the engine's own sheet and its
+sprites.ini, with every frame's place.
+
+## In Reluva
+
+`parseSpriteFrames` and `writeSpriteFrames` (`src/engines/platformer/formats/tileset.cpp`);
+`Art::frame` (`src/engines/platformer/render/view.cpp`) looks a frame up,
+the game's then the engine's.
+
+## Sources and checks
+
+- **Where the facts come from:** the engine's own design.
+- **How it was checked:** `platformer.unit.formats` writes the engine's
+  frames and reads them back, refuses frames off the picture, and checks
+  that every object type's icon is a frame.

@@ -1,0 +1,72 @@
+# Platformer: the tiles and what they do (`tiles.png`, `tiles.ini`)
+
+> **Status:** decoded · **Code:** `src/engines/platformer/formats/tileset.cpp`, `src/engines/platformer/render/view.cpp` · **Checked on:** the engine's own tiles · **Confidence:** Reluva's own
+
+## Overview
+
+A game's tiles are a picture, `tiles.png`, cut into squares of 16 x 16
+pixels, numbered from 0 at the top left, row by row; and `tiles.ini`,
+which says what each does. Without a `tiles.png` of its own a game uses
+the engine's ([art.md](../systems/art.md)). Up to 4096 tiles.
+
+## Layout
+
+### tiles.png
+
+Any PNG, its width and height multiples of 16 (what's left over is
+unused). Tile 0 is always empty, whatever the picture has there. A pixel
+whose alpha is under 128 is clear.
+
+### tiles.ini
+
+A `[tiles]` section with a line for each tile that does something, its
+number then `=` and words between spaces:
+
+| Word | What the tile does |
+|---|---|
+| `solid` | Solid from every side |
+| `top`, `bottom`, `left`, `right` | Solid from that side only: `top` alone is a floor the player can jump up through |
+| `slope=<s>` | A sloped floor, from one side of the tile to the other: `up` (rising to the right, the full tile), `down`, or half a tile, `up-low`, `up-high`, `down-high`, `down-low`. With `top` |
+| `kind=pole` | A pole to climb |
+| `kind=hazard` | Fatal to touch: spikes, fire |
+| `kind=ice` | Slippery: the player slides on it |
+| `front` | Drawn in front of the player and the objects: grass tufts, bushes |
+| `anim=<tile>:<ticks>` | Turns into that tile after so many ticks, 1 to 6000: a loop of frames, each naming the next |
+
+```ini
+[tiles]
+1=solid
+10=top
+16=top slope=up
+22=kind=hazard
+23=kind=hazard anim=24:14
+24=kind=hazard anim=23:14
+```
+
+A tile not listed does nothing: scenery, which the player passes in front
+of. A tile number the picture hasn't, or a word not in the table, refuses
+the file.
+
+## Behaviour
+
+What the player does on each kind of tile is in
+[physics.md](../systems/physics.md). Tiles do what they do in the front
+plane only; the back plane is drawn and nothing more. A level's edges
+left and right are walls; above and below they are open, and below is a
+fall out of the level ([physics.md](../systems/physics.md#hazards)).
+
+## In Reluva
+
+`parseTileInfo` and `writeTileInfo` (`src/engines/platformer/formats/tileset.cpp`);
+`Art::load` (`src/engines/platformer/render/view.cpp`) reads both files.
+The editor sets each tile's settings and saves `tiles.ini`; for a game
+using the engine's tiles it saves them as `tiles.png` first, so that the
+settings go with the tiles they're for ([editor.md](../systems/editor.md#tiles)).
+`reluva-tool platformer export-art` writes the engine's own.
+
+## Sources and checks
+
+- **Where the facts come from:** the engine's own design.
+- **How it was checked:** `platformer.unit.formats` writes and reads back
+  settings, and the engine's own tiles' whole tiles.ini; the physics tests
+  play on them.

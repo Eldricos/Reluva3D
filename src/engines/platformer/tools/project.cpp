@@ -1,0 +1,200 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// reluva-tool's platformer commands: for making a game's files and
+// checking them (docs/engines/platformer/README.md, Making a game).
+
+#include "devtools/tool.h"
+
+#include "common/fs.h"
+#include "common/stream.h"
+#include "engines/platformer/formats/project.h"
+#include "engines/platformer/formats/text_file.h"
+#include "engines/platformer/formats/tileset.h"
+#include "engines/platformer/game/objects.h"
+#include "engines/platformer/game/world.h"
+#include "engines/platformer/render/art.h"
+#include "engines/platformer/render/view.h"
+#include "engines/platformer/sample/sample_game.h"
+
+#include <algorithm>
+#include <cstdio>
+#include <cstring>
+#include <filesystem>
+#include <string>
+
+namespace {
+
+using namespace reluva;
+using namespace reluva::platformer;
+using namespace reluva::tool;
+
+bool writePng(const std::filesystem::path &file, const image::Image &img) {
+    if (!writeFile(file, image::encodePng(img))) {
+        std::fprintf(stderr, "%s: can't be written\n", file.string().c_str());
+        return false;
+    }
+    return true;
+}
+
+// The engine's own art as a game's files, to draw over: tiles.png and
+// tiles.ini, sprites.png and sprites.ini.
+int cmdExportArt(int argc, char **argv) {
+    if (argc < 3) {
+        std::fprintf(stderr, "usage: reluva-tool platformer export-art <folder>\n");
+        return 2;
+    }
+    const std::filesystem::path dir = argv[2];
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
+    const TileSet &tiles = builtinTiles();
+    const SpriteSheet &sprites = builtinSprites();
+    const std::string tileInfo = writeTileInfo(tiles.info);
+    const std::string frames = writeSpriteFrames(sprites.frames);
+    if (!writePng(dir / "tiles.png", tiles.image) || !writePng(dir / "sprites.png", sprites.image) ||
+        !writeFile(dir / "tiles.ini", std::vector<uint8_t>(tileInfo.begin(), tileInfo.end())) ||
+        !writeFile(dir / "sprites.ini", std::vector<uint8_t>(frames.begin(), frames.end()))) {
+        std::fprintf(stderr, "%s: can't be written\n", dir.string().c_str());
+        return 1;
+    }
+    std::printf("%d tiles and %zu sprite frames written to %s\n", tiles.count(), sprites.frames.size(),
+                dir.string().c_str());
+    return 0;
+}
+
+// A new game in a folder: the sample game, or with --empty one level to start from.
+int cmdNewGame(int argc, char **argv) {
+    std::vector<std::string> words;
+    bool empty = false;
+    for (int i = 2; i < argc; ++i) {
+        if (std::strcmp(argv[i], "--empty") == 0)
+            empty = true;
+        else
+            words.push_back(argv[i]);
+    }
+    if (words.empty() || words.size() > 2) {
+        std::fprintf(stderr, "usage: reluva-tool platformer new-game <folder> [title] [--empty]\n");
+        return 2;
+    }
+    const std::filesystem::path dir = words[0];
+    if (const Error e = writeNewGame(dir, words.size() > 1 ? words[1] : "", empty)) {
+        std::fprintf(stderr, "%s\n", e.message.c_str());
+        return 1;
+    }
+    std::printf("%s written to %s: add the folder to Reluva to play it, or open its level editor\n",
+                empty ? "A new game" : "The sample game", dir.string().c_str());
+    return 0;
+}
+
+bool loadGame(const std::filesystem::path &dir, Project &project) {
+    if (const Error e = loadProject(dir, project)) {
+        std::fprintf(stderr, "%s: %s\n", dir.string().c_str(), e.message.c_str());
+        return false;
+    }
+    return true;
+}
+
+// Reads every level of a game and says what checkLevel finds wrong with each.
+int cmdCheck(int argc, char **argv) {
+    if (argc != 3) {
+        std::fprintf(stderr, "usage: reluva-tool platformer check <folder>\n");
+        return 2;
+    }
+    const std::filesystem::path dir = argv[2];
+    Project project;
+    if (!loadGame(dir, project))
+        return 1;
+    Art art;
+    int problems = 0;
+    for (const std::string &problem : art.load(dir)) {
+        std::printf("art: %s\n", problem.c_str());
+        ++problems;
+    }
+    const auto levels = fs::findDirectory(dir, kLevelsFolder);
+    const auto exists = [&](const std::string &file) {
+        return levels && plainFileName(file) && fs::findFile(*levels, file).has_value();
+    };
+    if (!exists(project.start)) {
+        std::printf("game.ini: the start level, %s, isn't in levels/\n", project.start.c_str());
+        ++problems;
+    }
+    int count = 0;
+    if (levels) {
+        std::vector<std::filesystem::path> files;
+        std::error_code ec;
+        for (const auto &entry : std::filesystem::directory_iterator(*levels, ec))
+            if (entry.path().extension() == ".lvl")
+                files.push_back(entry.path());
+        std::stable_sort(files.begin(), files.end());
+        for (const auto &file : files) {
+            ++count;
+            Level level;
+            if (const Error e = loadLevel(file, level, art.tiles().count())) {
+                std::printf("%s: %s\n", file.filename().string().c_str(), e.message.c_str());
+                ++problems;
+                continue;
+            }
+            for (const std::string &problem : checkLevel(level, exists)) {
+                std::printf("%s: %s\n", file.filename().string().c_str(), problem.c_str());
+                ++problems;
+            }
+        }
+    }
+    std::printf("%d levels, %d problems\n", count, problems);
+    return problems == 0 ? 0 : 1;
+}
+
+// A whole level as a picture, as it is when it starts.
+int cmdRender(int argc, char **argv) {
+    if (argc != 5) {
+        std::fprintf(stderr, "usage: reluva-tool platformer render <folder> <level.lvl> <out.png>\n");
+        return 2;
+    }
+    const std::filesystem::path dir = argv[2];
+    Project project;
+    if (!loadGame(dir, project))
+        return 1;
+    Art art;
+    art.load(dir);
+    const auto levels = fs::findDirectory(dir, kLevelsFolder);
+    const auto file = levels ? fs::findFile(*levels, argv[3]) : std::nullopt;
+    Level level;
+    if (!file) {
+        std::fprintf(stderr, "%s isn't in %s's levels/\n", argv[3], dir.string().c_str());
+        return 1;
+    }
+    if (const Error e = loadLevel(*file, level, art.tiles().count())) {
+        std::fprintf(stderr, "%s\n", e.message.c_str());
+        return 1;
+    }
+    const World world(level, argv[3], art.tiles(), project, kHard, Carried{});
+    Surface surface;
+    surface.create(level.width * kTileSize, level.height * kTileSize, PixelFormat::kRGBA32);
+    drawWorld(surface, world, art, Camera{});
+    image::Image img;
+    img.w = surface.w;
+    img.h = surface.h;
+    img.rgba = surface.pixels;
+    if (!writePng(argv[4], img))
+        return 1;
+    std::printf("%s: %dx%d tiles, %zu objects\n", argv[3], level.width, level.height, level.objects.size());
+    return 0;
+}
+
+const Commands kCommands("platformer",
+                         {
+                             {"new-game", "<folder> [title] [--empty]",
+                              "write the sample game, Skyseed Valley, into a folder to play and change; with "
+                              "--empty, just a game.ini and one level to start a game of one's own from",
+                              cmdNewGame},
+                             {"check", "<folder>",
+                              "read a game's game.ini, art and every level, and say what's wrong with them", cmdCheck},
+                             {"render", "<folder> <level.lvl> <out.png>",
+                              "draw a whole level as it is when it starts, every object in it, to a PNG", cmdRender},
+                             {"export-art", "<folder>",
+                              "write the engine's own tiles and sprites as tiles.png, tiles.ini, sprites.png and "
+                              "sprites.ini, to draw over for a game of one's own",
+                              cmdExportArt},
+                         });
+
+} // namespace

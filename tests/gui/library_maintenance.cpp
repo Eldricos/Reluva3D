@@ -276,6 +276,7 @@ void testMetadata(const fs::path &) {
                                                             {"nfs", "nfs2se"},
                                                             {"nfs", "nfs3"},
                                                             {"phoenixvr", "shmummy"},
+                                                            {"platformer", "platformer"},
                                                             {"scoobydoo", "jinx"},
                                                             {"simant", "simant"},
                                                             {"sith", "jk"},
@@ -358,6 +359,8 @@ const std::vector<KnownGame> &everyGame() {
         {"ishell", "crystalkey", "The Crystal Key"},
         {"scoobydoo", "jinx", "Scooby-Doo! Jinx at the Sphinx"},
         {"simant", "simant", "SimAnt"},
+        // A game made with the engine; without its game.ini, the library's name for one.
+        {"platformer", "platformer", "Platformer Game"},
         {"testbed", "testbed", "", false}};
     return kGames;
 }
@@ -395,6 +398,7 @@ void testNativeControlsGroups(const fs::path &) {
         {"phoenixvr", "shmummy", Group::kLauncherOnly},
         {"scoobydoo", "jinx", Group::kLauncherOnly},
         {"simant", "simant", Group::kLauncherOnly},
+        {"platformer", "platformer", Group::kLauncherOnly},
         {"stgenerations", "stgenerations", Group::kSynced},
         {"sith", "jk", Group::kSynced},
         {"sith", "mots", Group::kSynced},
@@ -478,6 +482,7 @@ void testDocuments(const fs::path &tmp) {
                                                             {"stgenerations", "stgenerations"},
                                                             {"stharbinger", "ds9harbinger"},
                                                             {"unreal", "ds9fallen"},
+                                                            {"platformer", "platformer"},
                                                             {"yahtzee", "yahtzee"}}) {
         const auto *meta = builtEngine(engine);
         if (!meta)
@@ -542,8 +547,8 @@ void testVerifyEmpty(const fs::path &tmp) {
 // Settings offers "All <engine> Games" only for an engine made for several
 // games; one with more than one game's record must say it is.
 void testSeveralGames(const fs::path &) {
-    const std::set<std::string> several = {"age", "awe",       "idtech3", "ishell", "netimmerse",
-                                           "nfs", "phoenixvr", "sith",    "unreal"};
+    const std::set<std::string> several = {"age", "awe",       "idtech3",    "ishell", "netimmerse",
+                                           "nfs", "phoenixvr", "platformer", "sith",   "unreal"};
     std::map<std::string, std::set<std::string>> records;
     for (const auto &[engine, game] : metadata::games())
         records[engine].insert(game);

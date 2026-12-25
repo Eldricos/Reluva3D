@@ -1,0 +1,256 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "engines/platformer/game/world.h"
+
+#include "common/random.h"
+#include "engines/platformer/game/objects.h"
+
+#include <algorithm>
+
+namespace reluva::platformer {
+
+namespace {
+
+const TileInfo kWall = {side::kAll};
+const TileInfo kOpen = {};
+
+// The height of a floor tile's top at `x`, in units.
+int surfaceOf(const TileInfo &info, int tx, int ty, int x) {
+    if (info.slope == Slope::kNone)
+        return ty * kTileUnits;
+    const int px = std::clamp((x >> 4) - tx * kTileSize, 0, kTileSize - 1);
+    return ty * kTileUnits + slopeHeight(info.slope, px) * kUnit;
+}
+
+// How far a platform can have risen past the feet in a tick and still catch them.
+constexpr int kPlatformGrace = 5 * kUnit;
+
+} // namespace
+
+Box Player::box() const {
+    if (state == PlayerState::kMap)
+        return {x - kMapHalfWidth, y - kMapHeight, x + kMapHalfWidth, y};
+    return {x - kPlayerHalfWidth, y - kPlayerHeight, x + kPlayerHalfWidth, y};
+}
+
+World::World(const Level &level, const std::string &file, const TileSet &tiles, const Project &project, int skill,
+             const Carried &carried, const std::set<std::string> &taken, const std::set<std::string> &done)
+    : _level(level), _file(file), _tiles(&tiles), _project(&project), _skill(skill), _carried(carried), _taken(taken) {
+    // Seeded by the level's name, so a level plays the same each time.
+    uint32_t seed = 1;
+    for (const char c : file)
+        seed = seed * 31 + uint8_t(c);
+    _random.seed(seed);
+    if (project.extraLife > 0 && _carried.nextLife <= _carried.score)
+        _carried.nextLife = (_carried.score / project.extraLife + 1) * project.extraLife;
+    _arrows.assign(size_t(_level.width) * size_t(_level.height), 0);
+    for (size_t i = 0; i < _level.objects.size(); ++i)
+        spawn(_level.objects[i], int(i), done);
+    _actors.insert(_actors.end(), _spawned.begin(), _spawned.end());
+    _spawned.clear();
+    startPosition(_respawnX, _respawnY);
+    placePlayer(_respawnX, _respawnY);
+}
+
+uint32_t World::below(uint32_t n) {
+    return random::below(_random, n);
+}
+
+void World::startPosition(int &x, int &y) const {
+    for (const LevelObject &object : _level.objects)
+        if (object.type == "start") {
+            x = object.x * kTileUnits + kTileUnits / 2;
+            y = (object.y + 1) * kTileUnits;
+            return;
+        }
+    x = kTileUnits / 2;
+    y = kTileUnits;
+}
+
+void World::placePlayer(int x, int y) {
+    const int dir = _player.dir;
+    _player = Player{};
+    _player.x = x;
+    _player.y = y;
+    _player.dir = dir;
+    _player.state = isMap() ? PlayerState::kMap : PlayerState::kGround;
+}
+
+void World::respawn() {
+    placePlayer(_respawnX, _respawnY);
+    _outcome = Outcome::kPlaying;
+    _enter.clear();
+}
+
+void World::startAt(int x, int y) {
+    _respawnX = x;
+    _respawnY = y;
+    respawn();
+}
+
+void World::cancelEnter() {
+    if (_outcome == Outcome::kEnter)
+        _outcome = Outcome::kPlaying;
+    _enter.clear();
+}
+
+std::string World::takeMessage() {
+    std::string message;
+    message.swap(_message);
+    return message;
+}
+
+std::vector<Sfx> World::takeSounds() {
+    std::vector<Sfx> sounds;
+    sounds.swap(_sounds);
+    return sounds;
+}
+
+bool World::takeCheckpoint() {
+    const bool touched = _checkpoint;
+    _checkpoint = false;
+    return touched;
+}
+
+void World::tick(const Controls &in) {
+    if (_outcome != Outcome::kPlaying)
+        return;
+    ++_ticks;
+    for (size_t i = 0; i < _actors.size(); ++i)
+        if (_actors[i].alive)
+            tickActor(i);
+    tickPlayer(in);
+    _was = in;
+    // Into the places of those gone, so that a long level's shots don't pile up.
+    size_t free = 0;
+    for (const Actor &a : _spawned) {
+        while (free < _actors.size() && (_actors[free].alive || _actors[free].object >= 0))
+            ++free;
+        if (free < _actors.size())
+            _actors[free] = a;
+        else
+            _actors.push_back(a);
+    }
+    _spawned.clear();
+}
+
+const TileInfo &World::tileAt(int tx, int ty) const {
+    if (tx < 0 || tx >= _level.width)
+        return kWall;
+    if (ty < 0 || ty >= _level.height)
+        return isMap() ? kWall : kOpen;
+    return _tiles->at(_level.tile(kFrontPlane, tx, ty));
+}
+
+int World::floorBetween(int x, int halfWidth, int from, int to, int *platform) const {
+    if (platform)
+        *platform = -1;
+    if (to < from)
+        return -1;
+    int best = -1;
+    const int firstRow = from >> 8;
+    const int lastRow = to >> 8;
+    const int middle = x >> 8;
+    for (int ty = firstRow; ty <= lastRow && best < 0; ++ty) {
+        const TileInfo &info = tileAt(middle, ty);
+        if (info.slope == Slope::kNone || !(info.solid & side::kTop))
+            continue;
+        const int s = surfaceOf(info, middle, ty, x);
+        if (s >= from && s <= to)
+            best = s;
+    }
+    if (best < 0) {
+        const int left = (x - halfWidth) >> 8;
+        const int right = (x + halfWidth - 1) >> 8;
+        for (int ty = firstRow; ty <= lastRow && best < 0; ++ty) {
+            const int s = ty * kTileUnits;
+            if (s < from || s > to)
+                continue;
+            for (int tx = left; tx <= right; ++tx) {
+                const TileInfo &info = tileAt(tx, ty);
+                if ((info.solid & side::kTop) && info.slope == Slope::kNone) {
+                    best = s;
+                    break;
+                }
+            }
+        }
+    }
+    if (!platform)
+        return best;
+    for (size_t i = 0; i < _actors.size(); ++i) {
+        const Actor &a = _actors[i];
+        if (!a.alive || (a.type != ActorType::kPlatform && a.type != ActorType::kFallPlatform))
+            continue;
+        const int top = a.y - a.height;
+        if (top < from - kPlatformGrace || top > to || x + halfWidth <= a.x - a.halfWidth ||
+            x - halfWidth >= a.x + a.halfWidth)
+            continue;
+        if (best < 0 || top < best) {
+            best = top;
+            *platform = int(i);
+        }
+    }
+    return best;
+}
+
+bool World::moveAcross(int &x, int y, int halfWidth, int height, int dx, int margin) const {
+    if (dx == 0)
+        return false;
+    const int top = (y - height) >> 8;
+    const int bottom = (y - 1 - margin) >> 8;
+    if (dx > 0) {
+        const int edge = x + halfWidth - 1;
+        for (int tx = (edge >> 8) + 1; tx <= (edge + dx) >> 8; ++tx)
+            for (int ty = top; ty <= bottom; ++ty)
+                if (tileAt(tx, ty).solid & side::kLeft) {
+                    x = tx * kTileUnits - halfWidth;
+                    return true;
+                }
+    } else {
+        const int edge = x - halfWidth;
+        for (int tx = (edge >> 8) - 1; tx >= (edge + dx) >> 8; --tx)
+            for (int ty = top; ty <= bottom; ++ty)
+                if (tileAt(tx, ty).solid & side::kRight) {
+                    x = (tx + 1) * kTileUnits + halfWidth;
+                    return true;
+                }
+    }
+    x += dx;
+    return false;
+}
+
+bool World::moveUp(int x, int &y, int halfWidth, int height, int dy) const {
+    const int top = y - height;
+    const int left = (x - halfWidth) >> 8;
+    const int right = (x + halfWidth - 1) >> 8;
+    for (int ty = (top >> 8) - 1; ty >= (top + dy) >> 8; --ty)
+        for (int tx = left; tx <= right; ++tx)
+            if (tileAt(tx, ty).solid & side::kBottom) {
+                y = (ty + 1) * kTileUnits + height;
+                return true;
+            }
+    y += dy;
+    return false;
+}
+
+bool World::zapperLit(const Actor &a) const {
+    if (!a.on)
+        return false;
+    const int on = std::max(1, a.value);
+    const int period = on + std::max(0, a.speed);
+    const uint64_t delay = uint64_t(std::max(0, a.timer)) % uint64_t(period);
+    return (_ticks + uint64_t(period) - delay) % uint64_t(period) < uint64_t(on);
+}
+
+Box World::beamBox(const Actor &a) {
+    const Box area = a.box();
+    // Across a wide area, along a tall one; a few pixels thick.
+    if (a.areaW > a.areaH) {
+        const int middle = (area.top + area.bottom) / 2;
+        return {area.left, middle - 3 * kUnit, area.right, middle + 3 * kUnit};
+    }
+    return {a.x - 3 * kUnit, area.top, a.x + 3 * kUnit, area.bottom};
+}
+
+} // namespace reluva::platformer

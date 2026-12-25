@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 The Reluva contributors
+
+# Platformer (docs/engines/platformer/): an engine of Reluva's own for
+# side-scrolling platform games and their world maps, with a level editor.
+# See docs/ADDING_AN_ENGINE.md.
+reluva_add_engine(platformer
+    ACCESSOR platformerMetaEngine
+    SOURCES
+        platformer.cpp
+        audio/sound.cpp
+        editor/editor.cpp
+        editor/editor_draw.cpp
+        formats/level.cpp
+        formats/project.cpp
+        formats/save.cpp
+        formats/text_file.cpp
+        formats/tileset.cpp
+        frontend/controls.cpp
+        frontend/game.cpp
+        game/actors.cpp
+        game/objects.cpp
+        game/player.cpp
+        game/world.cpp
+        render/art.cpp
+        render/canvas.cpp
+        render/view.cpp
+        sample/music.cpp
+        sample/sample_game.cpp)
+
+# Its reluva-tool commands (reluva-tool help platformer lists them).
+reluva_add_engine_tools(platformer
+    SOURCES
+        tools/project.cpp)
+
+# Its tests (tests/engines/platformer/), in reluva-tests: the unit tests by
+# topic, and the engine test (its record in data/engine-record.txt). See
+# docs/DEVELOPMENT.md (Tests).
+set(tests ${PROJECT_SOURCE_DIR}/tests/engines/platformer)
+reluva_add_engine_tests(platformer
+    SOURCES
+        ${tests}/unit/detection.cpp
+        ${tests}/unit/editor.cpp
+        ${tests}/unit/formats.cpp
+        ${tests}/unit/gameplay.cpp
+        ${tests}/unit/physics.cpp
+        ${tests}/engine.cpp
+    TOPICS
+        unit.detection unit.editor unit.formats unit.gameplay unit.physics engine)

@@ -1,0 +1,637 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "engines/platformer/game/objects.h"
+#include "engines/platformer/game/world.h"
+
+#include <algorithm>
+
+namespace reluva::platformer {
+
+namespace {
+
+constexpr int kGravity = 4;
+constexpr int kMaxFall = 72;
+constexpr int kStep = 6 * kUnit;
+constexpr int kDartSpeed = 48;
+constexpr int kDartTicks = 600;
+constexpr int kZapTicks = 10;
+constexpr int kPopupTicks = 40;
+
+// A smooth wave from -amplitude to amplitude and back over `period` ticks; whole numbers, the same everywhere.
+int wave(uint64_t ticks, int period, int amplitude) {
+    const int half = period / 2;
+    const int p = int(ticks % uint64_t(period));
+    const int q = p % half;
+    const int v = 4 * q * (half - q) * amplitude / (half * half);
+    return p < half ? v : -v;
+}
+
+bool isEnemy(ActorType type) {
+    switch (type) {
+    case ActorType::kWalker:
+    case ActorType::kHopper:
+    case ActorType::kFlyer:
+    case ActorType::kCharger:
+    case ActorType::kDropper:
+    case ActorType::kGuard:
+    case ActorType::kShooter:
+        return true;
+    default:
+        return false;
+    }
+}
+
+} // namespace
+
+void World::spawn(const LevelObject &o, int index, const std::set<std::string> &done) {
+    if (!objectAtSkill(o, _skill))
+        return;
+    Actor a;
+    a.object = index;
+    const int left = o.x * kTileUnits;
+    const int top = o.y * kTileUnits;
+    a.x = left + kTileUnits / 2;
+    a.y = top + kTileUnits;
+    a.halfWidth = kTileUnits / 2;
+    a.height = kTileUnits;
+    a.id = o.prop("id");
+    a.target = o.prop("target");
+    a.dir = objectProp(o, "dir") == "right" ? 1 : -1;
+    a.health = std::max(1, objectNumber(o, "shots", 1));
+    const auto area = [&](ActorType type) {
+        a.type = type;
+        a.areaW = std::max(1, o.w);
+        a.areaH = std::max(1, o.h);
+        a.halfWidth = a.areaW * kTileUnits / 2;
+        a.height = a.areaH * kTileUnits;
+        a.x = left + a.halfWidth;
+        a.y = top + a.height;
+    };
+    const auto item = [&](ItemKind kind, int value, int halfWidth, int height) {
+        a.type = ActorType::kItem;
+        a.kind = int(kind);
+        a.value = value;
+        a.halfWidth = halfWidth * kUnit;
+        a.height = height * kUnit;
+        a.y = top + kTileUnits - 2 * kUnit;
+    };
+    const auto enemy = [&](ActorType type, int halfWidth, int height) {
+        a.type = type;
+        a.halfWidth = halfWidth * kUnit;
+        a.height = height * kUnit;
+        a.homeX = a.x;
+        a.homeY = a.y;
+    };
+    const std::string &type = o.type;
+    if (type == "points") {
+        item(ItemKind::kPoints, objectNumber(o, "value", 100), 6, 12);
+    } else if (type == "drop") {
+        item(ItemKind::kDrop, 0, 5, 10);
+    } else if (type == "life") {
+        item(ItemKind::kLife, 0, 7, 13);
+    } else if (type == "ammo") {
+        item(ItemKind::kAmmo, std::clamp(objectNumber(o, "amount", 5), 1, 99), 5, 14);
+    } else if (type == "key") {
+        item(ItemKind::kKey, std::max(0, keyColor(objectProp(o, "color"))), 6, 12);
+    } else if (type == "goal") {
+        if (_taken.count(_file + "#" + std::to_string(index)))
+            return;
+        item(ItemKind::kGoal, 0, 7, 16);
+    } else if (type == "walker") {
+        enemy(ActorType::kWalker, 6, 14);
+    } else if (type == "hopper") {
+        enemy(ActorType::kHopper, 6, 14);
+        a.timer = 30;
+    } else if (type == "flyer") {
+        enemy(ActorType::kFlyer, 6, 12);
+    } else if (type == "charger") {
+        enemy(ActorType::kCharger, 6, 16);
+    } else if (type == "dropper") {
+        enemy(ActorType::kDropper, 6, 12);
+        a.y = top + a.height;
+        a.homeY = a.y;
+        a.state = kHanging;
+    } else if (type == "guard") {
+        enemy(ActorType::kGuard, 6, 22);
+    } else if (type == "shooter") {
+        a.type = ActorType::kShooter;
+        Direction d;
+        if (!parseDirection(objectProp(o, "dir"), d) || (d.dx == 0 && d.dy == 0) || (d.dx != 0 && d.dy != 0))
+            d = {-1, 0};
+        a.dx = d.dx;
+        a.dy = d.dy;
+        a.dir = d.dx > 0 ? 1 : -1;
+        a.value = std::max(20, objectNumber(o, "interval", 120));
+        a.timer = a.value;
+    } else if (type == "platform" || type == "fallplat") {
+        a.type = type == "platform" ? ActorType::kPlatform : ActorType::kFallPlatform;
+        a.halfWidth = kTileUnits;
+        a.height = kTileUnits / 2;
+        a.x = left + kTileUnits;
+        a.y = top + a.height;
+        a.homeX = a.x;
+        a.homeY = a.y;
+        Direction d;
+        if (parseDirection(objectProp(o, "dir"), d)) {
+            a.dx = d.dx;
+            a.dy = d.dy;
+        }
+        a.speed = std::clamp(objectNumber(o, "speed", 12), 1, 64);
+    } else if (type == "arrow") {
+        Direction d;
+        if (_level.inside(o.x, o.y) && parseDirection(objectProp(o, "dir"), d))
+            _arrows[size_t(o.y) * size_t(_level.width) + size_t(o.x)] = int8_t(1 + (d.dx + 1) + 3 * (d.dy + 1));
+        return;
+    } else if (type == "switch") {
+        a.type = ActorType::kSwitch;
+        a.on = false;
+    } else if (type == "bridge") {
+        area(ActorType::kBridge);
+        for (int ty = o.y; ty < o.y + a.areaH; ++ty)
+            for (int tx = o.x; tx < o.x + a.areaW; ++tx)
+                a.saved.push_back(_level.tile(kFrontPlane, tx, ty));
+        a.on = true;
+        if (objectProp(o, "on") != "on")
+            setBridge(a, false);
+    } else if (type == "door") {
+        area(ActorType::kDoor);
+        a.kind = keyColor(objectProp(o, "color"));
+    } else if (type == "holder") {
+        a.type = ActorType::kHolder;
+        a.kind = std::max(0, keyColor(objectProp(o, "color")));
+        a.on = false;
+    } else if (type == "zapper") {
+        area(ActorType::kZapper);
+        a.value = std::max(1, objectNumber(o, "on_ticks", 90));
+        a.speed = std::max(0, objectNumber(o, "off_ticks", 90));
+        a.timer = std::max(0, objectNumber(o, "delay", 0));
+    } else if (type == "checkpoint" || type == "exit") {
+        a.type = type == "exit" ? ActorType::kExit : ActorType::kCheckpoint;
+        a.height = 2 * kTileUnits;
+        a.y = top + a.height;
+        a.on = false;
+    } else if (type == "sign") {
+        a.type = ActorType::kSign;
+        a.text = objectProp(o, "text");
+    } else if (type == "entrance") {
+        a.type = ActorType::kEntrance;
+        a.text = objectProp(o, "level");
+        a.on = !done.count(a.text);
+        a.value = objectProp(o, "replay") == "yes" ? 1 : 0;
+    } else if (type == "gate") {
+        area(ActorType::kGate);
+        a.text = objectProp(o, "level");
+        if (done.count(a.text))
+            openArea(a);
+    } else if (type == "teleport") {
+        a.type = ActorType::kTeleport;
+    } else {
+        return; // the start, and types the engine doesn't know (checkLevel names them)
+    }
+    _actors.push_back(std::move(a));
+}
+
+Actor *World::findById(const std::string &id) {
+    if (id.empty())
+        return nullptr;
+    for (Actor &a : _actors)
+        if (a.alive && a.id == id)
+            return &a;
+    return nullptr;
+}
+
+void World::work(const std::string &target) {
+    Actor *a = findById(target);
+    if (!a)
+        return;
+    switch (a->type) {
+    case ActorType::kBridge:
+        setBridge(*a, !a->on);
+        break;
+    case ActorType::kDoor:
+        if (a->on)
+            openArea(*a);
+        break;
+    case ActorType::kPlatform:
+    case ActorType::kZapper:
+        a->on = !a->on;
+        break;
+    default:
+        break;
+    }
+}
+
+void World::setBridge(Actor &a, bool on) {
+    const Box box = a.box();
+    const int left = box.left >> 8;
+    const int top = box.top >> 8;
+    size_t i = 0;
+    for (int ty = top; ty < top + a.areaH; ++ty)
+        for (int tx = left; tx < left + a.areaW; ++tx, ++i)
+            _level.setTile(kFrontPlane, tx, ty, on && i < a.saved.size() ? a.saved[i] : 0);
+    a.on = on;
+}
+
+void World::openArea(Actor &a) {
+    const Box box = a.box();
+    for (int ty = box.top >> 8; ty < (box.top >> 8) + a.areaH; ++ty)
+        for (int tx = box.left >> 8; tx < (box.left >> 8) + a.areaW; ++tx)
+            _level.setTile(kFrontPlane, tx, ty, 0);
+    a.on = false;
+    if (a.type == ActorType::kDoor)
+        sound(Sfx::kDoor);
+}
+
+void World::tickActor(size_t index) {
+    Actor &a = _actors[index];
+    switch (a.type) {
+    case ActorType::kShot:
+    case ActorType::kDart:
+        tickShot(a);
+        break;
+    case ActorType::kZap:
+        if (--a.timer <= 0)
+            a.alive = false;
+        break;
+    case ActorType::kPopup:
+        a.y -= kUnit / 2;
+        if (--a.timer <= 0)
+            a.alive = false;
+        break;
+    case ActorType::kPlatform:
+    case ActorType::kFallPlatform:
+        tickPlatform(a, int(index));
+        break;
+    default:
+        if (isEnemy(a.type))
+            tickEnemy(a);
+        break;
+    }
+}
+
+bool World::walk(Actor &a, int speed, bool turnAtEdges) const {
+    bool turn = moveAcross(a.x, a.y, a.halfWidth, a.height, a.dir * speed, a.ground ? a.halfWidth + kUnit : 0);
+    if (!turn && turnAtEdges && a.ground) {
+        const int ahead = a.x + a.dir * a.halfWidth;
+        turn = floorBetween(ahead, kUnit, a.y - kStep, a.y + kStep) < 0;
+    }
+    if (turn)
+        a.dir = -a.dir;
+    return turn;
+}
+
+void World::fall(Actor &a) const {
+    if (a.ground) {
+        const int floor = floorBetween(a.x, a.halfWidth, a.y - kStep, a.y + kStep);
+        if (floor >= 0) {
+            a.y = floor;
+            a.vy = 0;
+            return;
+        }
+        a.ground = false;
+    }
+    a.vy = std::min(a.vy + kGravity, kMaxFall);
+    if (a.vy < 0) {
+        if (moveUp(a.x, a.y, a.halfWidth, a.height, a.vy))
+            a.vy = 0;
+    } else {
+        const int floor = floorBetween(a.x, a.halfWidth, a.y, a.y + a.vy);
+        if (floor >= 0) {
+            a.y = floor;
+            a.vy = 0;
+            a.ground = true;
+        } else {
+            a.y += a.vy;
+        }
+    }
+    if (a.y - a.height > _level.height * kTileUnits)
+        a.alive = false;
+}
+
+void World::tickEnemy(Actor &a) {
+    const Player &p = _player;
+    if (a.state == kStunned) {
+        fall(a);
+        return;
+    }
+    switch (a.type) {
+    case ActorType::kWalker:
+        walk(a, 8, true);
+        fall(a);
+        break;
+    case ActorType::kGuard:
+        if (a.state == kPaused) {
+            if (--a.timer <= 0)
+                a.state = kMoving;
+        } else {
+            walk(a, 10, true);
+        }
+        fall(a);
+        break;
+    case ActorType::kHopper:
+        if (a.ground) {
+            if (--a.timer <= 0) {
+                a.dir = p.x < a.x ? -1 : 1;
+                a.vy = -36 - int(below(16));
+                a.timer = 30 + int(below(40));
+                a.ground = false;
+            }
+        } else {
+            walk(a, 16, false);
+        }
+        fall(a);
+        break;
+    case ActorType::kFlyer: {
+        // Waves along, its middle height drifting towards a player nearby.
+        if (moveAcross(a.x, a.y, a.halfWidth, a.height, a.dir * 10, 0))
+            a.dir = -a.dir;
+        if (std::abs(p.x - a.x) < 10 * kTileUnits)
+            a.homeY += p.y - kPlayerHeight / 2 > a.homeY ? 2 : -2;
+        const int y = a.homeY + wave(_ticks + uint64_t(a.homeX), 90, 12 * kUnit);
+        int moved = a.y;
+        if (y < a.y) {
+            if (moveUp(a.x, moved, a.halfWidth, a.height, y - a.y))
+                a.homeY += 2;
+        } else if (floorBetween(a.x, a.halfWidth, a.y, y) < 0) {
+            moved = y;
+        } else {
+            a.homeY -= 2;
+        }
+        a.y = moved;
+        break;
+    }
+    case ActorType::kCharger:
+        if (a.state == kCharging) {
+            if (walk(a, 32, true) || --a.timer <= 0)
+                a.state = kMoving;
+        } else {
+            walk(a, 8, true);
+            const int ahead = (p.x - a.x) * a.dir;
+            if (p.state != PlayerState::kDead && ahead > 0 && ahead < 8 * kTileUnits &&
+                std::abs(p.y - a.y) < 2 * kTileUnits) {
+                a.state = kCharging;
+                a.timer = 120;
+            }
+        }
+        fall(a);
+        break;
+    case ActorType::kDropper:
+        switch (a.state) {
+        case kHanging:
+            if (p.state != PlayerState::kDead && std::abs(p.x - a.x) < 2 * kTileUnits && p.y > a.y &&
+                p.y - a.y < 10 * kTileUnits) {
+                a.state = kDropping;
+                a.ground = false;
+            }
+            break;
+        case kDropping:
+            fall(a);
+            if (a.ground) {
+                a.state = kLanded;
+                a.timer = 60;
+            }
+            break;
+        case kLanded:
+            if (--a.timer <= 0) {
+                a.state = kRising;
+                a.ground = false;
+            }
+            break;
+        case kRising:
+            a.y = std::max(a.y - kUnit, a.homeY);
+            if (a.y == a.homeY)
+                a.state = kHanging;
+            break;
+        default:
+            break;
+        }
+        break;
+    case ActorType::kShooter:
+        if (--a.timer <= 0) {
+            a.timer = a.value;
+            fireDart(a);
+        }
+        break;
+    default:
+        break;
+    }
+}
+
+void World::fireDart(const Actor &s) {
+    Actor dart;
+    dart.type = ActorType::kDart;
+    dart.dx = s.dx;
+    dart.dy = s.dy;
+    dart.vx = s.dx * kDartSpeed;
+    dart.vy = s.dy * kDartSpeed;
+    dart.dir = s.dx > 0 ? 1 : -1;
+    dart.timer = kDartTicks;
+    if (s.dy == 0) {
+        dart.halfWidth = 4 * kUnit;
+        dart.height = 4 * kUnit;
+        dart.x = s.x + s.dx * (kTileUnits / 2 + dart.halfWidth);
+        dart.y = s.y - kTileUnits / 2 + dart.height / 2;
+    } else {
+        dart.halfWidth = 2 * kUnit;
+        dart.height = 8 * kUnit;
+        dart.x = s.x;
+        dart.y = s.dy < 0 ? s.y - kTileUnits : s.y + dart.height;
+    }
+    add(dart);
+}
+
+void World::tickShot(Actor &a) {
+    if (--a.timer <= 0) {
+        a.alive = false;
+        return;
+    }
+    // In steps under half a tile, so as not to pass through a wall or an enemy.
+    const int steps = std::max(1, (std::abs(a.vx) + std::abs(a.vy) + 63) / 64);
+    const uint8_t face = a.vx > 0 ? side::kLeft : a.vx < 0 ? side::kRight : a.vy > 0 ? side::kTop : side::kBottom;
+    for (int i = 0; i < steps; ++i) {
+        a.x += a.vx / steps;
+        a.y += a.vy / steps;
+        const int cx = a.x;
+        const int cy = a.y - a.height / 2;
+        const int tx = cx >> 8;
+        const int ty = cy >> 8;
+        const TileInfo &info = tileAt(tx, ty);
+        bool hit = (info.solid & face) != 0;
+        if (!hit && info.slope != Slope::kNone && (info.solid & side::kTop)) {
+            const int px = std::clamp((cx >> 4) - tx * kTileSize, 0, kTileSize - 1);
+            hit = cy >= ty * kTileUnits + slopeHeight(info.slope, px) * kUnit;
+        }
+        if (!hit && a.type == ActorType::kShot) {
+            for (Actor &e : _actors)
+                if (e.alive && isEnemy(e.type) && e.box().overlaps(a.box()) && hitEnemy(e)) {
+                    hit = true;
+                    break;
+                }
+        }
+        if (!hit && (a.y < 0 || a.y - a.height > _level.height * kTileUnits))
+            a.alive = false;
+        if (hit) {
+            hitShot(a);
+            return;
+        }
+        if (!a.alive)
+            return;
+    }
+}
+
+void World::hitShot(Actor &a) {
+    Actor zap;
+    zap.type = ActorType::kZap;
+    zap.x = a.x;
+    zap.y = a.y - a.height / 2 + 4 * kUnit;
+    zap.halfWidth = 4 * kUnit;
+    zap.height = 8 * kUnit;
+    zap.timer = kZapTicks;
+    add(zap);
+    a.alive = false;
+    if (a.type == ActorType::kShot)
+        sound(Sfx::kShotHit);
+}
+
+bool World::hitEnemy(Actor &e) {
+    if (e.state == kStunned)
+        return false;
+    if (e.type == ActorType::kShooter)
+        return true;
+    if (e.type == ActorType::kGuard) {
+        e.state = kPaused;
+        e.timer = 40;
+        return true;
+    }
+    if (--e.health > 0) {
+        sound(Sfx::kStun);
+        return true;
+    }
+    e.state = kStunned;
+    e.vy = -24;
+    e.ground = false;
+    sound(Sfx::kStun);
+    return true;
+}
+
+void World::tickPlatform(Actor &a, int index) {
+    int dx = 0;
+    int dy = 0;
+    const bool ridden = _player.state == PlayerState::kGround && _player.platform == index;
+    if (a.type == ActorType::kPlatform) {
+        if (!a.on || (a.dx == 0 && a.dy == 0))
+            return;
+        dx = a.dx * a.speed;
+        dy = a.dy * a.speed;
+        // Arrows turn it when the middle of its left half reaches theirs.
+        const int gx = a.x - a.halfWidth + kTileUnits / 2;
+        const int gy = a.y - a.height + kTileUnits / 2;
+        const int tx = (gx + dx) >> 8;
+        const int ty = (gy + dy) >> 8;
+        const int tile = _level.inside(tx, ty) ? ty * _level.width + tx : -1;
+        if (tile < 0) {
+            a.dx = -a.dx;
+            a.dy = -a.dy;
+            return;
+        }
+        if (a.state != tile + 1)
+            a.state = 0;
+        const int arrow = _arrows[size_t(tile)];
+        if (arrow != 0 && a.state == 0) {
+            const int cx = tx * kTileUnits + kTileUnits / 2;
+            const int cy = ty * kTileUnits + kTileUnits / 2;
+            const auto crossed = [](int from, int to, int at, int step) {
+                return step == 0 || (from - at) * (to - at) <= 0;
+            };
+            if (crossed(gx, gx + dx, cx, dx) && crossed(gy, gy + dy, cy, dy)) {
+                dx = cx - gx;
+                dy = cy - gy;
+                a.dx = (arrow - 1) % 3 - 1;
+                a.dy = (arrow - 1) / 3 - 1;
+                a.state = tile + 1;
+            }
+        }
+    } else {
+        // Sinks while stood on, and comes back up after.
+        if (ridden && a.y - a.height < (_level.height + 2) * kTileUnits)
+            dy = kUnit;
+        else if (!ridden && a.y > a.homeY)
+            dy = -std::min(kUnit / 2, a.y - a.homeY);
+    }
+    a.x += dx;
+    a.y += dy;
+    if (!ridden)
+        return;
+    Player &p = _player;
+    moveAcross(p.x, p.y, kPlayerHalfWidth, kPlayerHeight, dx, kPlayerHalfWidth + kUnit);
+    const int top = a.y - a.height;
+    if (top < p.y) {
+        int y = p.y;
+        if (moveUp(p.x, y, kPlayerHalfWidth, kPlayerHeight, top - p.y)) {
+            p.y = y;
+            p.platform = -1;
+            return;
+        }
+    }
+    p.y = top;
+}
+
+void World::collect(Actor &a) {
+    const Project &project = *_project;
+    switch (ItemKind(a.kind)) {
+    case ItemKind::kPoints:
+        addScore(a.value, a.x, a.y - a.height);
+        sound(Sfx::kPoints);
+        break;
+    case ItemKind::kDrop:
+        ++_carried.drops;
+        if (project.dropsForLife > 0 && _carried.drops >= project.dropsForLife) {
+            _carried.drops -= project.dropsForLife;
+            addLife();
+        } else {
+            sound(Sfx::kDrop);
+        }
+        break;
+    case ItemKind::kLife:
+        addLife();
+        break;
+    case ItemKind::kAmmo:
+        _carried.ammo = std::min(99, _carried.ammo + a.value);
+        sound(Sfx::kAmmo);
+        break;
+    case ItemKind::kKey:
+        ++_keys[size_t(std::clamp(a.value, 0, kKeyColors - 1))];
+        sound(Sfx::kKey);
+        break;
+    case ItemKind::kGoal:
+        ++_carried.goals;
+        _taken.insert(_file + "#" + std::to_string(a.object));
+        sound(Sfx::kGoal);
+        break;
+    }
+    a.alive = false;
+}
+
+void World::addScore(int points, int x, int y) {
+    _carried.score += points;
+    const int every = _project->extraLife;
+    while (every > 0 && _carried.score >= _carried.nextLife) {
+        _carried.nextLife += every;
+        addLife();
+    }
+    Actor popup;
+    popup.type = ActorType::kPopup;
+    popup.x = x;
+    popup.y = y;
+    popup.value = points;
+    popup.timer = kPopupTicks;
+    add(popup);
+}
+
+void World::addLife() {
+    _carried.lives = std::min(99, _carried.lives + 1);
+    sound(Sfx::kLife);
+}
+
+} // namespace reluva::platformer
