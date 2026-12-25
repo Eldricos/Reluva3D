@@ -59,8 +59,9 @@ its `Scooby\` folder (0x43fee0, with the names from 0x42e730 and
 - **The program's own folder:** `object.ini`, read from the CD's
   `Scooby` folder when it isn't there (0x40ae67). It also writes its
   settings to `Scooby.ini` there (0x42e7d5) *(inferred: the folder is
-  the one `object.ini` is tried in first)*. Its saves are `.sav` files
-  (0x422fd1), in a folder not yet traced.
+  the one `object.ini` is tried in first)*. Its saves are not here, but
+  in the player's documents folder
+  ([running.md](running.md#how-far-it-gets)).
 - **The CD's `Scooby` folder:** the art file, `TGIFILE.ART`, or
   `TGIFILE1.ART` to `TGIFILE5.ART` where it's split (0x433618); the
   films, `BK.001` to `BK.999` (0x437348); the three `.dat` files
@@ -118,6 +119,5 @@ for. The program runs with `cd/` as its CD drive
 ## Open questions
 
 - What the `.dat` files and the art file hold, and how.
-- Which folder the saves go to.
 - Which releases there are besides the GSP CD, and whether their
   programs differ.

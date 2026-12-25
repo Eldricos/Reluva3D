@@ -513,8 +513,9 @@ reluva-tool terraglyph play <game folder> -for 110 -save <folder> -shots <folder
   skips them doesn't reach the program.
 - A white band across the top of TerraGlyph's logo, as it turns red:
   whether the film has it *(seen, not traced)*.
-- What the four sound streams each play; and whether what comes out
-  sounds right: it hasn't been listened to.
+- Which of the four sound streams plays what: the voices and the
+  music are found in the recording, but not which stream each came
+  through.
 - Which settings file it reads, and what else it writes.
 - What the jester's poem says: it's only heard, and the shots don't
   show it.
