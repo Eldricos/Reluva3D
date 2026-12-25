@@ -364,6 +364,23 @@ static void testMp3() {
     Sound t;
     CHECK(!decodeSound(tagged, t) && t.samples == s.samples);
     CHECK(bool(decodeMp3(std::vector<uint8_t>(100, 0), t))); // no frames
+
+    // Decoded as it's read: the same samples, from the start or a place
+    // within it, a few at a time, and round again if it loops.
+    const auto shared = std::make_shared<const std::vector<uint8_t>>(tagged);
+    std::shared_ptr<Mp3Stream> stream;
+    CHECK(!Mp3Stream::open(shared, false, 0, stream) && stream->rate() == 22050 && !stream->stereo());
+    CHECK(readAll(*stream) == s.samples && stream->ended());
+    CHECK(!Mp3Stream::open(shared, false, 0.1, stream));
+    CHECK(readAll(*stream) == std::vector<int16_t>(s.samples.begin() + 2205, s.samples.end()));
+    CHECK(!Mp3Stream::open(shared, false, 5, stream) && stream->ended() && readAll(*stream).empty());
+    CHECK(!Mp3Stream::open(shared, true, 5, stream) && !stream->ended());
+    std::vector<int16_t> twice(s.samples.size() * 2 + 10);
+    for (size_t at = 0; at < twice.size(); at += 7)
+        CHECK(stream->read(twice.data() + at, int(std::min<size_t>(7, twice.size() - at))) > 0);
+    CHECK(std::equal(s.samples.begin(), s.samples.end(), twice.begin()) &&
+          std::equal(s.samples.begin(), s.samples.end(), twice.begin() + long(s.samples.size())));
+    CHECK(bool(Mp3Stream::open(std::make_shared<const std::vector<uint8_t>>(100, uint8_t(0)), true, 0, stream)));
 }
 
 // The same tone as Ogg Vorbis and as FLAC: their rate, length and
