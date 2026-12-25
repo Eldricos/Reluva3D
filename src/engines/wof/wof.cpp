@@ -15,6 +15,7 @@
 #include "engines/wof/game/game.h"
 #include "engines/wof/game_data.h"
 #include "engines/wof/output.h"
+#include "engines/wof/saves.h"
 
 #include <utility>
 
@@ -99,19 +100,24 @@ public:
         GameData data;
         if (Error e = data.open(_target.path))
             return e;
+        const Saves saves(_target.savePath);
+        if (Error e = saves.load(data))
+            return e;
         Output output(_sys, _target.settings);
         if (Error e = output.open())
             return e;
         _sys.setWindowTitle("Reluva - " + _target.description);
-        Game game(data, {[&](TuneId id) { output.play(data.program.tune(id)); }, [&] { output.speaker().stop(); }});
+        Game game(data, {[&](TuneId id) { output.play(data.program.tune(id)); }, [&] { output.speaker().stop(); }},
+                  {[&](const Puzzles &puzzles) { saves.keep(puzzles); },
+                   [&](const std::vector<Champion> &champions) { saves.keep(champions); }});
         game.start(_sys.getMillis());
         while (!game.left()) {
-            Event ev;
-            while (_sys.pollEvent(ev)) {
-                if (ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher)
+            Event event;
+            while (_sys.pollEvent(event)) {
+                if (event.type == EventType::kQuit || event.type == EventType::kReturnToLauncher)
                     return Error::success();
-                if (ev.type == EventType::kKeyDown)
-                    game.handleKey(ev.key, _sys.getMillis());
+                if (event.type == EventType::kKeyDown)
+                    game.handleKey(event.key, _sys.getMillis());
             }
             game.update(_sys.getMillis());
             _sys.updateScreen(game.screen());
@@ -163,7 +169,8 @@ public:
         GameplayCapabilities caps;
         if (gameId != kGameId)
             return caps;
-        caps.resumeRestriction = "The game has no saves: it's played through in one go.";
+        caps.resumeRestriction = "The game has no saves: it's played through in one go. The champions and the puzzles "
+                                 "played are kept.";
         caps.pauseRestriction =
             "Pausing with Pause/Break hasn't been checked with the game yet; losing focus pauses it.";
         caps.fpsRestriction = "The game keeps to its own timer, 64 ticks a second; a shared frame cap hasn't been "

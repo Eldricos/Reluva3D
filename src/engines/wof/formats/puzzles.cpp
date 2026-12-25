@@ -76,4 +76,16 @@ void Puzzles::setUsed(int game, bool used) {
     marks = uint8_t(used ? marks | bit : marks & ~bit);
 }
 
+std::vector<uint8_t> Puzzles::marks() const {
+    return {_bytes.begin(), _bytes.begin() + std::ptrdiff_t(kMarks + kMarkBytes)};
+}
+
+Error Puzzles::takeMarks(std::span<const uint8_t> marks) {
+    if (marks.size() != kMarks + kMarkBytes)
+        return Error::fail("It isn't a whole record of the puzzles played (cut short or damaged)");
+    if (std::equal(marks.begin(), marks.begin() + kMarks, _bytes.begin()))
+        std::copy(marks.begin(), marks.end(), _bytes.begin());
+    return Error::success();
+}
+
 } // namespace reluva::wof

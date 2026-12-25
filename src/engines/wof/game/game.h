@@ -14,9 +14,16 @@
 #include "engines/wof/game_data.h"
 
 #include <cstdint>
+#include <functional>
 #include <vector>
 
 namespace reluva::wof {
+
+/** Told what goes on from one run to the next, each time the original writes it to its files. */
+struct Keeper {
+    std::function<void(const Puzzles &)> puzzles = [](const Puzzles &) {};
+    std::function<void(const std::vector<Champion> &)> champions = [](const std::vector<Champion> &) {};
+};
 
 /**
  * Wheel of Fortune from its title until the player leaves: game after game,
@@ -24,8 +31,8 @@ namespace reluva::wof {
  */
 class Game {
 public:
-    /** `data` must outlive it. The puzzles played and the champions are kept here, and not written anywhere. */
-    Game(const GameData &data, Sounds sounds);
+    /** `data` must outlive it, and isn't changed. */
+    Game(const GameData &data, Sounds sounds, Keeper keeper = {});
 
     /** Shows the title. */
     void start(uint64_t nowMs);
@@ -40,16 +47,12 @@ public:
     Question question() const { return _stage.flow.question(); }
     /** Whether the player has left. */
     bool left() const { return _stage.flow.left(); }
+    /** Whether a puzzle is being played, which someone who stops the clock could go on thinking about. */
+    bool isPuzzleOpen() const { return _puzzleOpen; }
     /** Who's playing. */
     const Players &players() const { return _stage.players; }
     /** The random numbers, for tools that need to know them. */
     Chance &chance() { return _stage.chance; }
-
-    /** What goes on from game to game. */
-    ///@{
-    const Puzzles &puzzles() const { return _puzzles; }
-    const std::vector<Champion> &champions() const { return _champions; }
-    ///@}
 
 private:
     void showTitle();
@@ -64,6 +67,7 @@ private:
     void showChampions();
 
     Stage _stage;
+    Keeper _keeper;
     Panels _panels;
     Puzzles _puzzles;
     std::vector<Champion> _champions; // as the original's file has them
@@ -72,6 +76,7 @@ private:
     RoundPlay _round;
     BonusPlay _bonus;
     int _game = 0; // the puzzles'
+    bool _puzzleOpen = false;
 };
 
 } // namespace reluva::wof

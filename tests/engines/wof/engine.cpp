@@ -14,6 +14,7 @@
 #include "common/stream.h"
 #include "engines/registry.h"
 #include "engines/viewer_registry.h"
+#include "engines/wof/formats/champions.h"
 #include "tests/engines/wof/install.h"
 #include "tests/support/record.h"
 #include "tests/support/test.h"
@@ -118,15 +119,38 @@ void engineTest(const std::filesystem::path &tmp) {
     rec.add("run.screens", std::to_string(playing.shown) + " " + playing.screens.hex());
     rec.add("run.titles", playing.titles.empty() ? "" : playing.titles.back());
     CHECK(playing.titles.size() == 1);
-    // Nothing is kept yet, and the game's own files are as they were.
-    CHECK(!std::filesystem::exists(target.savePath) && !std::filesystem::exists(dir / "CLIST.DAT"));
-    std::vector<uint8_t> puzzles;
-    CHECK(readFile(dir / "ANSWERS.DAT", puzzles) && puzzles == test::wofPuzzles());
+    // The puzzles played are kept, but the game's own files are as they were.
+    const std::filesystem::path used = target.savePath / "USED.DAT";
+    std::vector<uint8_t> bytes;
+    CHECK(readFile(used, bytes) && bytes.size() == 34 && bytes[2] == 3);
+    CHECK(!std::filesystem::exists(target.savePath / "CLIST.DAT") && !std::filesystem::exists(dir / "CLIST.DAT"));
+    CHECK(readFile(dir / "ANSWERS.DAT", bytes) && bytes == test::wofPuzzles());
 
-    // A copy without one of them says so.
+    // Again: the champions kept are asked for, and as all the puzzles were played they begin again.
+    const std::vector<wof::Champion> champions = {{"SAVED", 1, 5000}};
+    test::writeBytes(target.savePath / "CLIST.DAT", wof::writeChampions(champions));
+    keys.clear();
+    press('x');
+    press(key::kF1 + 4, 10);
+    for (const uint32_t name : {'a', 'b', 'c'}) {
+        press(key::kF1 + 2);
+        press(name);
+        press(key::kReturn);
+    }
+    press('x');
+    press(key::kEnd);
+    press(key::kEnd, 4);
+    PressingSystem again(keys);
+    CHECK(!engine->create(again, target)->run() && !again.overran);
+    CHECK(readFile(used, bytes) && (bytes[2] == 1 || bytes[2] == 2));
+
+    // What was kept isn't lost if it's damaged, and a copy without one of its files says so.
+    HeadlessSystem system;
+    test::writeBytes(used, {1});
+    CHECK(engine->create(system, target)->run().message.find("USED.DAT") != std::string::npos);
+    std::filesystem::remove(used);
     std::filesystem::create_directories(tmp / "damaged");
     target.path = tmp / "damaged";
-    HeadlessSystem system;
     CHECK(!engine->create(system, target)->run().message.empty());
     target.path = dir;
 

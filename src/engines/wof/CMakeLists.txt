@@ -9,6 +9,7 @@ reluva_add_engine(wof
         wof.cpp
         game_data.cpp
         output.cpp
+        saves.cpp
         formats/champions.cpp
         formats/pictures.cpp
         formats/program.cpp
@@ -61,10 +62,11 @@ reluva_add_engine_tests(wof
         ${tests}/unit/game.cpp
         ${tests}/unit/round.cpp
         ${tests}/unit/rules.cpp
+        ${tests}/unit/saves.cpp
         ${tests}/unit/screen.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.formats unit.game unit.round unit.rules unit.screen engine)
+        unit.detection unit.formats unit.game unit.round unit.rules unit.saves unit.screen engine)
 
 # Its engine test with the game's own files, when it has one (see
 # docs/DEVELOPMENT.md, Engine tests):

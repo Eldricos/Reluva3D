@@ -10,6 +10,7 @@
 #include "tests/support/test.h"
 
 #include <algorithm>
+#include <span>
 
 using namespace reluva;
 using namespace reluva::wof;
@@ -128,9 +129,18 @@ void testPuzzles() {
     puzzles.setUsed(1, false);
     puzzles.setUsed(2, true);
     CHECK(puzzles.used(0) && !puzzles.used(1) && puzzles.bytes()[2] == 1);
+    const Bytes marks = puzzles.marks();
     puzzles.setUsed(0, false);
     file[2] = 0;
     CHECK(puzzles.bytes() == file);
+    // By themselves, taken again; not if they're cut short, or of another number of puzzles.
+    CHECK(marks.size() == 34 && !puzzles.takeMarks(marks) && puzzles.used(0) && !puzzles.used(1));
+    CHECK(puzzles.takeMarks({}) && puzzles.takeMarks(std::span(marks).first(33)) && puzzles.used(0));
+    Bytes others = marks;
+    others[0] = 12;
+    others[2] = 0;
+    CHECK(!puzzles.takeMarks(others) && puzzles.used(0) && puzzles.count() == 8);
+    puzzles.setUsed(0, false);
 
     // A letter that can't be on the board, and a category there isn't.
     constexpr size_t kPuzzle = 52;

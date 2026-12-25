@@ -26,9 +26,9 @@ constexpr size_t kExitKey = 0xc57;
 
 } // namespace
 
-Game::Game(const GameData &data, Sounds sounds)
-    : _stage(data, std::move(sounds)), _panels(_stage.screen.surface(), data), _puzzles(data.puzzles),
-      _champions(data.champions), _newPlayers(_stage, _others), _round(_stage), _bonus(_stage) {
+Game::Game(const GameData &data, Sounds sounds, Keeper keeper)
+    : _stage(data, std::move(sounds)), _keeper(std::move(keeper)), _panels(_stage.screen.surface(), data),
+      _puzzles(data.puzzles), _champions(data.champions), _newPlayers(_stage, _others), _round(_stage), _bonus(_stage) {
 }
 
 void Game::start(uint64_t nowMs) {
@@ -75,6 +75,7 @@ void Game::pickPuzzles() {
         _game = _stage.chance.between(0, games - 1);
     }
     _puzzles.setUsed(_game, true);
+    _keeper.puzzles(_puzzles);
 }
 
 Puzzle Game::puzzle(int number) const {
@@ -85,6 +86,7 @@ Puzzle Game::puzzle(int number) const {
 }
 
 void Game::playRound(int number) {
+    _puzzleOpen = true;
     _round.start(puzzle(number), number, [this, number] {
         if (number + 1 < kRounds)
             playRound(number + 1);
@@ -95,6 +97,7 @@ void Game::playRound(int number) {
 
 // 0x2079
 void Game::endRounds() {
+    _puzzleOpen = false;
     Flow &flow = _stage.flow;
     flow.say(kAnyKeyFor, kBonusRound);
     flow.ask(Question::kAfterRounds, [this, &flow](uint32_t) {
@@ -109,10 +112,14 @@ void Game::endRounds() {
 }
 
 void Game::playBonus(int winner) {
+    _puzzleOpen = true;
     _bonus.start(puzzle(kRounds), winner, [this, winner] {
+        _puzzleOpen = false;
         // Without a place in the list, it stays as it was before the game (0x4818).
-        if (addChampion(_others, champion(_stage.players[size_t(winner)])))
+        if (addChampion(_others, champion(_stage.players[size_t(winner)]))) {
             _champions = _others;
+            _keeper.champions(_champions);
+        }
         askAgain();
     });
 }
@@ -120,6 +127,7 @@ void Game::playBonus(int winner) {
 // 0x3e22
 void Game::decline(int winner) {
     _champions = _others;
+    _keeper.champions(_champions);
     _panels.clearUnderBoard();
     for (Player &player : _stage.players)
         player.score = 0;

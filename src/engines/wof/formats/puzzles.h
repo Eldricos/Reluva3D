@@ -8,6 +8,7 @@
 
 #include <array>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -46,6 +47,15 @@ public:
     ///@{
     bool used(int game) const;
     void setUsed(int game, bool used);
+    ///@}
+    /**
+     * The marks alone: the file's first bytes, which are how many puzzles there are and a bit for each game.
+     * takeMarks() sets them again; those of a file with another number of puzzles are left alone.
+     * @return An error if they aren't whole.
+     */
+    ///@{
+    std::vector<uint8_t> marks() const;
+    Error takeMarks(std::span<const uint8_t> marks);
     ///@}
     /** The file, with the marks as they are now. */
     const std::vector<uint8_t> &bytes() const { return _bytes; }

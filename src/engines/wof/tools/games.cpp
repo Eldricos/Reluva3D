@@ -153,8 +153,10 @@ Recorded readGames(const wof::Recording &recording) {
 class Replay {
 public:
     Replay(const wof::GameData &data, const wof::Recording &recording)
-        : _recording(recording),
-          _game(data, {[this](wof::TuneId id) { note(soundName(id)); }, [this] { note(kSilence); }}) {}
+        : _recording(recording), _puzzles(data.puzzles), _champions(data.champions),
+          _game(data, {[this](wof::TuneId id) { note(soundName(id)); }, [this] { note(kSilence); }},
+                {[this](const wof::Puzzles &puzzles) { _puzzles = puzzles; },
+                 [this](const std::vector<wof::Champion> &champions) { _champions = champions; }}) {}
 
     // Plays them, and says what first differs from the recorded ones, or nothing if they're the same.
     std::string play(const Recorded &recorded) {
@@ -200,11 +202,11 @@ public:
         return {};
     }
 
-    // What's in the original's files at the end, against what Reluva would have there.
+    // What's in the original's files at the end, against what Reluva would have saved.
     std::string compareKept(const std::filesystem::path &files) const {
         std::vector<uint8_t> bytes;
         const auto puzzles = fs::findFile(files, "ANSWERS.DAT");
-        if (!puzzles || !readFile(*puzzles, bytes) || bytes != _game.puzzles().bytes())
+        if (!puzzles || !readFile(*puzzles, bytes) || bytes != _puzzles.bytes())
             return "the puzzles marked as used differ";
         std::vector<wof::Champion> champions;
         const auto list = fs::findFile(files, "CLIST.DAT");
@@ -213,7 +215,7 @@ public:
         const auto same = [](const wof::Champion &a, const wof::Champion &b) {
             return a.name == b.name && a.visits == b.visits && a.winnings == b.winnings;
         };
-        if (!std::equal(champions.begin(), champions.end(), _game.champions().begin(), _game.champions().end(), same))
+        if (!std::equal(champions.begin(), champions.end(), _champions.begin(), _champions.end(), same))
             return "the champions differ";
         return {};
     }
@@ -278,6 +280,9 @@ private:
     }
 
     const wof::Recording &_recording;
+    // As they were last saved.
+    wof::Puzzles _puzzles;
+    std::vector<wof::Champion> _champions;
     std::vector<Shown> _shown;
     std::vector<Sound> _sounds;
     int _tick = 0;

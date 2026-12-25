@@ -62,7 +62,16 @@ struct Desk {
 };
 
 struct Machine : Desk<Machine> {
-    explicit Machine(const GameData &data) : game(data, test::soundsTo(sounds)) {}
+    explicit Machine(const GameData &data)
+        : puzzles(data.puzzles), champions(data.champions), game(data, test::soundsTo(sounds),
+                                                                 {[this](const Puzzles &kept) {
+                                                                      puzzles = kept;
+                                                                      saved += 'p';
+                                                                  },
+                                                                  [this](const std::vector<Champion> &kept) {
+                                                                      champions = kept;
+                                                                      saved += 'c';
+                                                                  }}) {}
 
     void handleKey(uint32_t key, uint64_t nowMs) { game.handleKey(key, nowMs); }
     void update(uint64_t nowMs) { game.update(nowMs); }
@@ -115,6 +124,10 @@ struct Machine : Desk<Machine> {
         return all;
     }
 
+    // As they were last saved, and what has been, in order.
+    Puzzles puzzles;
+    std::vector<Champion> champions;
+    std::string saved;
     Game game;
 };
 
@@ -334,17 +347,19 @@ void testWholeGame(const std::filesystem::path &tmp) {
     Machine machine(data);
     machine.begin(3);
     // The second game was played before.
-    CHECK(!data.puzzles.used(0) && machine.game.puzzles().used(0) && machine.game.puzzles().used(1));
+    CHECK(!data.puzzles.used(0) && machine.puzzles.used(0) && machine.puzzles.used(1));
+    CHECK(machine.saved == "p" && machine.game.isPuzzleOpen());
     machine.playRounds({0, 0, 0});
-    CHECK(machine.game.players()[0].total == 3 * kLeastWin);
+    CHECK(machine.game.players()[0].total == 3 * kLeastWin && !machine.game.isPuzzleOpen());
     machine.press('x');
-    CHECK(machine.question() == Question::kPrize);
+    CHECK(machine.question() == Question::kPrize && machine.game.isPuzzleOpen());
     machine.type(".tnrsl.");
     machine.type("e.");
     machine.waitFor(Question::kAnswer);
     machine.type(Machine::answer(3, "TNRSLE") + '.');
     machine.waitFor(Question::kAgain);
-    const auto &champions = machine.game.champions();
+    CHECK(machine.saved == "pc" && !machine.game.isPuzzleOpen());
+    const auto &champions = machine.champions;
     CHECK(champions.size() == 1 && champions[0].name == "A" && champions[0].visits == 1);
     CHECK(champions[0].winnings == 3 * kLeastWin + kPrizeWorth[0]);
 
@@ -362,9 +377,9 @@ void testWholeGame(const std::filesystem::path &tmp) {
     machine.press(key::kReturn);
     CHECK(machine.question() == Question::kStart);
     CHECK(machine.game.players()[0].name == "A" && machine.game.players()[0].winnings == champions[0].winnings);
-    CHECK(machine.game.puzzles().used(0) != machine.game.puzzles().used(1));
+    CHECK(machine.puzzles.used(0) != machine.puzzles.used(1));
     // Who's playing is on the list until they've won.
-    CHECK(champions.size() == 1 && !machine.game.players()[0].total);
+    CHECK(champions.size() == 1 && !machine.game.players()[0].total && machine.saved == "pcp");
 }
 
 void testTie(const std::filesystem::path &tmp) {
@@ -375,7 +390,7 @@ void testTie(const std::filesystem::path &tmp) {
     machine.press('x');
     CHECK(machine.question() == Question::kAfterRounds);
     machine.press('x');
-    CHECK(machine.question() == Question::kPeople && machine.game.champions().empty());
+    CHECK(machine.question() == Question::kPeople && machine.saved == "p");
 }
 
 void testNoPlace(const std::filesystem::path &tmp) {
@@ -412,12 +427,12 @@ void testNoPlace(const std::filesystem::path &tmp) {
     };
     Machine none(data);
     play(none, false);
-    CHECK(none.game.champions().size() == 10 && none.game.champions()[9].name == "RJ");
+    CHECK(none.champions.size() == 10 && none.champions[9].name == "RJ" && none.saved == "p");
     // Their place is free for the winner.
     Machine one(data);
     play(one, true);
-    CHECK(one.game.champions().size() == 10 && one.game.champions()[0].name == "RB");
-    CHECK(one.game.champions()[9].name == "A" && one.game.champions()[9].winnings == 3 * kLeastWin);
+    CHECK(one.champions.size() == 10 && one.champions[0].name == "RB");
+    CHECK(one.champions[9].name == "A" && one.champions[9].winnings == 3 * kLeastWin);
 }
 
 void testComputerWins(const std::filesystem::path &tmp) {
@@ -435,7 +450,8 @@ void testComputerWins(const std::filesystem::path &tmp) {
     const auto winner = winnerOf(machine.game.players());
     CHECK(winner && *winner > 0);
     machine.press('x');
-    CHECK(machine.question() == Question::kAgain && machine.game.champions().empty());
+    // Saved, though there's nobody on it.
+    CHECK(machine.question() == Question::kAgain && machine.champions.empty() && machine.saved == "pc");
     for (const Player &player : machine.game.players())
         CHECK(!player.score);
     machine.press('e');
