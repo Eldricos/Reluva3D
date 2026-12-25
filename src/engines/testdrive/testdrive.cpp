@@ -2,11 +2,13 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Test Drive's MetaEngine (the releases it recognises, checking their
-// files) and its Engine, which can't play the game yet.
+// files) and its Engine, which so far has the driving alone.
 
 #include "common/verify.h"
 #include "engines/engine.h"
 #include "engines/testdrive/formats/program.h"
+#include "engines/testdrive/game/journey.h"
+#include "engines/testdrive/game_data.h"
 #include "engines/testdrive/game_files.h"
 
 namespace reluva::testdrive {
@@ -39,12 +41,23 @@ const std::vector<GameVariant> kFallback = {
      {{kProgram, "", -1}, {kCarList, "", -1}, {kTitlePictures, "", -1}, {kTunes, "", -1}}},
 };
 
-/** The game, which so far only says it can't be played. */
+/** The game, which so far is its five stages in the first of its cars. */
 class TestdriveEngine : public Engine {
 public:
+    TestdriveEngine(System &system, std::filesystem::path dir) : _system(system), _dir(std::move(dir)) {}
+
     Error run() override {
-        return Error::fail("The game can't be played yet: so far Reluva only recognises it and checks its files.");
+        constexpr size_t kFirstCar = 0;
+        GameData data;
+        if (Error err = data.open(_dir))
+            return err;
+        _system.setWindowTitle(kTitle);
+        return Journey(_system, data, kFirstCar).run();
     }
+
+private:
+    System &_system;
+    std::filesystem::path _dir;
 };
 
 /** The engine as the launcher sees it. */
@@ -88,13 +101,13 @@ public:
         if (gameId != kGameId)
             return caps;
         caps.resumeRestriction = "The game has no saved games.";
-        caps.pauseRestriction = "The game can't be played in Reluva yet.";
-        caps.fpsRestriction = "The game can't be played in Reluva yet.";
+        caps.pauseRestriction = "Not offered yet. The game's own P key pauses it.";
+        caps.fpsRestriction = "The game draws 12.5 pictures a second, as many as its driving has steps.";
         return caps;
     }
 
-    std::unique_ptr<Engine> create(System &, const GameTarget &) const override {
-        return std::make_unique<TestdriveEngine>();
+    std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
+        return std::make_unique<TestdriveEngine>(system, target.path);
     }
 };
 

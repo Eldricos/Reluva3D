@@ -2,7 +2,9 @@
 # Written by `reluva-tests testdrive.engine --update`; review its diff before committing.
 detect.empty: 0
 detect.games: 1
-run: The game can't be played yet: so far Reluva only recognises it and checks its files.
+run: ok
+run.title: Test Drive
+run.screens: 4 bb48e44af2250065
 viewer.result: ok
 viewer.left: by Esc
 viewer.screens: 25 1d2320daa7ff9341

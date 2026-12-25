@@ -17,7 +17,9 @@ reluva_add_engine(testdrive
         game/canvas.cpp
         game/dashboard.cpp
         game/driving.cpp
+        game/driving_keys.cpp
         game/driving_screen.cpp
+        game/journey.cpp
         game/road_picture.cpp
         game/road_sight.cpp
         game/traffic.cpp)
@@ -38,6 +40,7 @@ reluva_add_engine_tools(testdrive
     SOURCES
         tools/driving.cpp
         tools/files.cpp
+        tools/playing.cpp
         tools/viewer.cpp)
 
 # Its tests (tests/engines/testdrive/), in reluva-tests: the unit tests by
@@ -50,14 +53,15 @@ reluva_add_engine_tests(testdrive
         ${tests}/unit/drawing.cpp
         ${tests}/unit/driving.cpp
         ${tests}/unit/formats.cpp
+        ${tests}/unit/playing.cpp
         ${tests}/unit/program.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.drawing unit.driving unit.formats unit.program engine)
+        unit.detection unit.drawing unit.driving unit.formats unit.playing unit.program engine)
 
 # Its engine test with the game's own files (docs/engines/testdrive/TESTING.md).
 reluva_add_gamedata_test(testdrive
     GAME testdrive
     ENV RELUVA_TESTDRIVE
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files viewer driving)
+    STEPS release files viewer driving playing)

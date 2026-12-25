@@ -113,8 +113,12 @@ void engineTest(const std::filesystem::path &tmp) {
     target.gameId = "testdrive";
     target.path = dir;
     target.savePath = tmp / "saves";
-    HeadlessSystem system;
-    rec.add("run", engine->create(system, target)->run().message);
+    // Off in first gear, and out of the game by Esc a moment later.
+    PressingSystem system({key::kUp, 'a', key::kEscape});
+    const Error err = engine->create(system, target)->run();
+    rec.add("run", err ? "error: " + err.message : std::string("ok"));
+    rec.add("run.title", system.title());
+    rec.add("run.screens", system.screens());
     viewerTest(target, rec);
     rec.check(RELUVA_SOURCE_DIR "/tests/engines/testdrive/data/engine-record.txt", "testdrive.engine",
               "tests/engines/testdrive/engine.cpp");
