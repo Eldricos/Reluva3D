@@ -1,0 +1,3 @@
+# The record of noid.engine (tests/engines/noid/engine.cpp).
+# Written by `reluva-tests noid.engine --update`; review its diff before committing.
+detect.games: 0
