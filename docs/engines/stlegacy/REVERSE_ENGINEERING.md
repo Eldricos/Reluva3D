@@ -55,7 +55,17 @@ extended. The facts themselves are on their pages, each with its source.
 - **A second look:** each fact the plan leans on was worked out again,
   independently, from the files. Where the second count differed, the
   notes give the second, and say so.
-- **Signatures** for the table of releases, with `reluva --hash`.
+- **Signatures** for the table of releases, with `reluva --hash`: on the
+  install, and on folders made of it with each patch's files laid over it
+  (each file put where the patch's setup database's File, Component and
+  Directory tables put it; the files first checked against the database's
+  sizes and hashes).
+- **Detection and import,** with `reluva --detect` (what *Add Game...*
+  finds) and `reluva-tool import` (what *Import Game...* copies, and with a
+  destination, the copy) on the install, those folders, the DVD's files
+  and its image; a copy compared with the install by its files' sizes and
+  a sample of their MD5s
+  ([systems/game-files.md](systems/game-files.md#sources-and-checks)).
 - `reluva-tool media-needs` on the install, for what of DirectX and
   Windows the program asks for that the x86 emulator has.
 
@@ -67,6 +77,11 @@ extended. The facts themselves are on their pages, each with its source.
 | Command | What it does |
 |---|---|
 | `files` | Lists a game folder's files, with their sizes |
+| `verify` | Verify Game Files, as the launcher runs it: whether the files detection knows the game by are there |
+
+`reluva-tool detect <folder>` and
+`reluva-tool import <folder> [destination]` are every engine's: what the
+launcher finds in a folder, and what it would import from one.
 
 ## Working files not included
 

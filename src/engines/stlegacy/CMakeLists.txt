@@ -6,6 +6,7 @@
 reluva_add_engine(stlegacy
     ACCESSOR stlegacyMetaEngine
     SOURCES
+        detection.cpp
         stlegacy.cpp)
 
 # Its reluva-tool commands (reluva-tool help stlegacy lists them).
@@ -20,14 +21,15 @@ set(tests ${PROJECT_SOURCE_DIR}/tests/engines/stlegacy)
 reluva_add_engine_tests(stlegacy
     SOURCES
         ${tests}/unit/detection.cpp
+        ${tests}/unit/import.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection engine)
+        unit.detection unit.import engine)
 
-# Its engine test with the game's own files, when it has one (see
-# docs/DEVELOPMENT.md, Engine tests):
-# reluva_add_gamedata_test(stlegacy
-#     GAME <game id>
-#     ENV RELUVA_<GAME>
-#     SCRIPT ${tests}/gamedata.cmake
-#     STEPS release ...)
+# Its engine test with the game's own files (see docs/DEVELOPMENT.md,
+# Engine tests): what the game is, and what its import copies.
+reluva_add_gamedata_test(stlegacy
+    GAME stlegacy
+    ENV RELUVA_STLEGACY
+    SCRIPT ${tests}/gamedata.cmake
+    STEPS release import)

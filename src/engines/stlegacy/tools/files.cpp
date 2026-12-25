@@ -5,11 +5,14 @@
 // function and a line in the table at the end (src/devtools/tool.h); add a
 // file to reluva_add_engine_tools in the engine's CMakeLists.txt.
 
+#include "common/verify.h"
 #include "devtools/tool.h"
+#include "engines/stlegacy/detection.h"
 
 #include <cstdio>
 #include <filesystem>
 #include <system_error>
+#include <vector>
 
 namespace {
 
@@ -34,9 +37,28 @@ int cmdFiles(int argc, char **argv) {
     return 0;
 }
 
+// Verify Game Files as the launcher runs it: only a missing file fails it
+// (gameFileChecks says why).
+int cmdVerify(int argc, char **argv) {
+    if (argc < 3) {
+        std::fprintf(stderr, "usage: reluva-tool stlegacy verify <game folder>\n");
+        return 2;
+    }
+    const std::filesystem::path dir = argv[2];
+    const std::vector<reluva::FileCheck> checks = reluva::stlegacy::gameFileChecks(dir);
+    if (reluva::Error e = reluva::verifyFiles(dir, checks)) {
+        std::printf("%s\n", e.message.c_str());
+        return 1;
+    }
+    std::printf("%zu files checked, all there\n", checks.size());
+    return 0;
+}
+
 const Commands kCommands("stlegacy",
                          {
                              {"files", "<game folder>", "list every file in a game's folder, with its size", cmdFiles},
+                             {"verify", "<game folder>",
+                              "Verify Game Files: whether the files detection knows the game by are there", cmdVerify},
                          });
 
 } // namespace

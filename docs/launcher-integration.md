@@ -262,8 +262,8 @@ viewer, or says where the game shows the document itself. Tested by
 - Offered now: Midtown Madness 2, both Agatha Christie games, Birth of the
   Federation, Elite Force, Jedi Knight, LEGO Alpha Team, LEGO Island,
   Mysteries of the Sith, Need for Speed III, New Worlds, SimAnt, Star Trek:
-  Generations, Harbinger, The Fallen and Ultimate Yahtzee. What other
-  games ship and why it isn't offered is in
+  Generations, Star Trek: Legacy, Harbinger, The Fallen and Ultimate
+  Yahtzee. What other games ship and why it isn't offered is in
   [Manuals](gameplay-integration.md#manuals-the-games-ship).
 
 ## Files and saves

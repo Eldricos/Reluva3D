@@ -1,75 +1,88 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// Star Trek: Legacy: the engine's MetaEngine (its name, the releases it recognises,
-// making an Engine to run one) and its Engine. Started from the template
-// (cmake/NewEngine.cmake): so far it recognises nothing and shows an empty
-// screen.
+// Star Trek: Legacy: the engine's MetaEngine (its name, the releases it
+// recognises, importing them, making an Engine to run one) and its Engine,
+// which can't play the game yet.
 
+#include "common/verify.h"
 #include "engines/engine.h"
+#include "engines/stlegacy/detection.h"
 
 namespace reluva::stlegacy {
 
 namespace {
 
-// The releases it recognises: files that must be there, with the MD5 of
-// their start and their size, as `reluva --hash <files...>` prints them.
-// A folder matching every file of a variant is that release.
-const std::vector<GameVariant> kVariants = {
-    // {"<game id>", "<Game name> (<release>)", "en", "windows",
-    //  {{"<file>", "<md5>", <size>}, {"<other file>", "", -1}}},
-};
+const char *const kNotPlayed = "Reluva can't play Star Trek: Legacy yet.";
 
-/**
- * The game running: for now an empty screen until the player quits.
- */
+/** The game, which Reluva can't play yet: it says so, for the launcher to show. */
 class StlegacyEngine : public Engine {
 public:
-    StlegacyEngine(System &system, const GameTarget &target) : _sys(system), _target(target) {}
-
     Error run() override {
-        if (Error err = _sys.initGraphics(kWidth, kHeight, PixelFormat::kCLUT8))
-            return err;
-        Surface screen;
-        screen.create(kWidth, kHeight, PixelFormat::kCLUT8);
-        for (bool running = true; running;) {
-            Event ev;
-            while (_sys.pollEvent(ev))
-                if (ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher ||
-                    (ev.type == EventType::kKeyDown && ev.key == key::kEscape))
-                    running = false;
-            _sys.updateScreen(screen);
-            _sys.delayMillis(1);
-        }
-        return Error::success();
+        return Error::fail("Reluva can't play Star Trek: Legacy yet: it only recognises the game and imports it.");
     }
-
-private:
-    static constexpr int kWidth = 640;
-    static constexpr int kHeight = 480;
-    System &_sys;
-    GameTarget _target;
 };
 
 /**
  * The engine as the launcher sees it: its name, the releases it
- * recognises, and making a StlegacyEngine to run one.
+ * recognises, importing them, and what it says of the game.
  */
 class StlegacyMetaEngine : public MetaEngine {
 public:
     const char *id() const override { return "stlegacy"; }
     const char *name() const override { return "Star Trek: Legacy"; }
 
-    std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
-        return detectFromTable(id(), kVariants, dir);
+    std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override { return detectGame(id(), dir); }
+
+    std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {
+        return stlegacy::planImport(id(), source);
     }
 
-    // Before adding a game to kVariants, follow the launcher integration
-    // checklist in docs/launcher-integration.md: metadata/<game-id>.ini,
-    // iconCandidates, addons/addToImport and titleInfo as applicable.
-    // Use the shared System clock and focus-pause policy in gameplay.
-    std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
-        return std::make_unique<StlegacyEngine>(system, target);
+    bool addToImport(ImportPlan &plan, const std::filesystem::path &file, std::string &message) const override {
+        return stlegacy::addToImport(id(), plan, file, message);
+    }
+
+    // The files detection knows: no more is known of a whole install until
+    // the setup's own hashes can be read (docs/engines/stlegacy/PLAN.md, phase 6).
+    Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
+        if (gameId != kGameId)
+            return MetaEngine::verifyGameFiles(gameId, dir);
+        return verifyFiles(dir, gameFileChecks(dir));
+    }
+
+    std::vector<std::string> iconCandidates(const std::string &gameId) const override {
+        return gameId == kGameId ? std::vector<std::string>{"Legacy.exe"} : std::vector<std::string>{};
+    }
+
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path &dir) const override {
+        return gameId == kGameId ? gameTitle(folderLookup(dir)) : GameTitleInfo{};
+    }
+
+    // What the setup copies beside the program, and what patch 1.2 adds
+    // (docs/engines/stlegacy/systems/game-files.md).
+    std::vector<GameDocument> documents(const std::string &gameId) const override {
+        if (gameId != kGameId)
+            return {};
+        return {{"Readme.txt", "Readme", ""},
+                {"STLegacy_1.2_Notes.txt", "1.2 Patch Notes", ""},
+                {"license-enus.rtf", "License", ""}};
+    }
+
+    // It has a controls screen and key files of its own (ui/controls.xml,
+    // Input.map), not looked at for the launcher yet.
+    GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
+        GameplayCapabilities caps;
+        if (gameId != kGameId)
+            return caps;
+        caps.nativeControls = NativeControls::kUnreviewed;
+        caps.resumeRestriction = kNotPlayed;
+        caps.pauseRestriction = kNotPlayed;
+        caps.fpsRestriction = kNotPlayed;
+        return caps;
+    }
+
+    std::unique_ptr<Engine> create(System & /*system*/, const GameTarget & /*target*/) const override {
+        return std::make_unique<StlegacyEngine>();
     }
 };
 

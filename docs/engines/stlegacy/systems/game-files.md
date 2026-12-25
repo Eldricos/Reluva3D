@@ -1,0 +1,189 @@
+# Star Trek: Legacy: the game's files
+
+> **Status:** partial · **Code:** `src/engines/stlegacy/detection.cpp`, `src/engines/stlegacy/stlegacy.cpp` · **Checked against:** the English DVD's image, a fresh install of it, and the patches 1.1 and 1.2 taken apart; nothing was run · **Confidence:** confirmed unless marked
+
+## Overview
+
+Where the game's files are, how a release is told apart, and what Reluva
+copies of them: the DVD's setup installs the whole game, and leaves
+nothing on the disc, so an installed folder is all the game needs.
+
+## How it works
+
+### The install
+
+The DVD's setup is InstallShield 11 over Windows Installer: the files are
+packed in a Microsoft cabinet over two volumes (`Data1.cab`,
+`Data11.cab`), named by the setup database's keys. It copies all 14,529
+files, 3,384,646,953 bytes, into one folder: 25 files at its top, the
+rest in 51 folders (18 at the top); nothing is optional
+([research/disc-and-install.md](../research/disc-and-install.md#the-installed-tree)).
+The install this page was checked on is a fresh one of the DVD: its files
+are the setup database's File table exactly, byte for byte the cabinets'.
+
+| Where | What |
+|---|---|
+| `Legacy.exe` | The game's program; its icon (one group of eight pictures, 16 and 32 pixels) |
+| `NetworkManager.dll` | The game's network library: GameSpy and DirectPlay 8 |
+| `db.pak` | The object definitions, packed ([research/data-files.md](../research/data-files.md)) |
+| `binkw32.dll`, `d3dx9_27.dll`, `msvcp71.dll`, `msvcr71.dll`, `xinput9_1_0.dll` | Libraries beside the program: RAD's Bink and Microsoft's |
+| `I AM AN ENGLISH FILE.txt` | 44 bytes, the setup's `EnglishOnly` component's one file, installed only for English (`ProductLanguage` 1033) |
+| `Readme.txt` | The release notes of retail release 1.0, which the Start menu has a shortcut to |
+| `license-enus.rtf` | Bethesda's licence agreement |
+| `STLegacy_1.2_Notes.txt` | Patch 1.2's notes, put beside the program by the patch, by its File and Component tables; no patched install was seen *(inferred)* |
+| `AI/`, `animations/`, `campaign/`, `M3D/`, `missions/`, `odf/`, `Shaders/`, `sol/`, `sounds/`, `Textures/`, `ui/` and six more | The game's data ([research/](../research/README.md)) |
+| `DirectX/` | 40 files, 58,202,042 bytes: Microsoft's DirectX setup (`DXSETUP.exe` and its cabinets), which the setup runs after copying the game (its `DirectX` custom action); nothing of the game's |
+
+No manual is on the DVD or in the install: the setup database's File table
+has no PDF, HTML or help file. The strings are English only (the
+`*_EN.xml` tables).
+
+### Where the game looks
+
+As `Legacy.exe` 1.0 does it *(from the code)*:
+
+- **No disc.** The routine at `0x61efe0`, called once at start-up, marks
+  each CD-ROM drive, and nothing reads the marks. Neither the program,
+  `NetworkManager.dll` nor a mission DLL imports GetVolumeInformation,
+  DeviceIoControl or an `mci` function, and no copy protection is on
+  them.
+- **The registry:** `0x478a40` reads HKLM `Software\Bethesda
+  Softworks\Legacy\Settings` `ProductLanguage` (`EN`, as the setup
+  writes it), making the key if it's missing.
+- **The player's folder:** `STLSave` in My Documents (`0x4679ea`,
+  `0x467a2d`), for saves and profiles; `config.cfg` and `myconfig.cfg` are
+  read by bare name just before, from a folder not traced.
+- The game's data is found from the folder it starts in, which the
+  shortcut sets to the install *(inferred)*.
+
+### Telling releases apart
+
+The version resource reads 43.0.0.0 in all three programs, so a release
+is told only by its files. The signatures, as `reluva --hash` prints them:
+the MD5 of the first 5,000 bytes, and the size. 1.1's and 1.2's files are
+the ones in the patches' cabinets.
+
+| Release | File | MD5 (first 5,000 bytes) | Bytes | Whole-file MD5 |
+|---|---|---|---|---|
+| 1.0 | `Legacy.exe` | `ba69137eba0564162f2423c8f58da575` | 3,592,192 | `14395a155509f6be878146da9852225a` |
+| 1.1 | `Legacy.exe` | `b2dfae81f32f005ebdd31ec389fc3116` | 3,584,000 | `f3940a0a85eef4c737a41df16f899565` |
+| 1.2 | `Legacy.exe` | `eb87e13e6fcba4f018afdad77a9f45d8` | 3,584,000 | `853616c05b540bf81afbd6e7b738d2f0` |
+| 1.0, 1.1 | `NetworkManager.dll` | `c18b1c707dee93163cd975c7b3e1e829` | 335,872 | `a76019558cc249bd24d153111a0d99e9` |
+| 1.2 | `NetworkManager.dll` | `b898dab051d2dd289cf9246946159c0a` | 278,528 | `6d72d1a97818d7d4fa16388d15fbc2bb` |
+| all | `db.pak` | `4cdad12df4644099dd6f3957e2ed3e66` | 2,586,851 | `9411bd8f5df37415c2c21de845655531` |
+| all | `I AM AN ENGLISH FILE.txt` | `ff6da2a496bc0d5566098c06ea6929dd` | 44 | the same |
+
+- 1.1's and 1.2's programs have one size; their first 5,000 bytes differ
+  in the headers (the time each was linked among them) and at the start
+  of the code.
+- **Patch 1.1** replaces `Legacy.exe`, `Input.map` and five files of
+  `ui/`. **Patch 1.2** replaces those again, `NetworkManager.dll`, five
+  effects in `Shaders/PostProcess/` and `Shaders/Warp.fx` (byte for byte
+  1.0's), and adds `STLegacy_1.2_Notes.txt`. Every file a patch replaces
+  is in the 1.0 install once, at the same path and in the same case
+  ([research/disc-and-install.md](../research/disc-and-install.md#the-patches)).
+  So a 1.1 install has 1.0's 14,529 files, and a 1.2 install 14,530; no
+  install a patch made was seen *(inferred)*.
+- No patch changes `db.pak`, a mission, a model, a texture or a sound.
+
+### Editions not seen
+
+- **German**, published by Ubisoft on 21 December 2006 *(published)*. The
+  patches carry a German transform and an empty `GermanOnly` component, so
+  its install may lack `I AM AN ENGLISH FILE.txt` *(guessed)*.
+- **Direct2Drive's download:** patch 1.1 is said not to fit it
+  *(published)*.
+
+Their files' signatures are unknown.
+
+## In Reluva
+
+### Recognising it
+
+`kReleases` in `src/engines/stlegacy/detection.cpp` holds English 1.0, 1.1
+and 1.2, each by `Legacy.exe`, `NetworkManager.dll`, `db.pak` and
+`I AM AN ENGLISH FILE.txt` (their sizes and the MD5s of their first 5,000
+bytes): described as "Star Trek: Legacy (English 1.0)" and so on, in
+English (`en`), with the version and language in the window title and the
+library.
+
+Any other folder holding `Legacy.exe`, `NetworkManager.dll` and `db.pak`,
+in any case, is the game as an unknown release ("Star Trek: Legacy
+(unknown release)", no language and no version), and only when no known
+release matches: a half-patched folder, an edition not seen, a changed
+file. It is added and imported all the same, never refused; the
+description says it's unknown, and the import's notes say why. `Legacy.exe`
+alone, a name other programs have too, isn't the game.
+
+A known release whose files change once it's in the library keeps its
+description there: the launcher takes a new one only in the same
+language (`Launcher::launchTarget`), and an unknown release has none. Its
+version goes from the library's columns, which read the files each time.
+
+### Importing it
+
+*Import Game...* (and `reluva-tool import`) on an installed folder, known
+or unknown, copies every file but the top-level `DirectX/`, in any case,
+with `addFolderToImport`: for 1.0, 14,489 files, 3,326,444,911 bytes. The
+copy is found again as the same release. Reluva stands in for DirectX
+([PLAN.md](../PLAN.md#decisions)), and the game doesn't read the folder
+*(inferred)*, so nothing of the game's is left behind. Anything else put
+in the folder, a copy of the DVD or its image say, is copied with it.
+
+*Import Game...* (or *Add Game...*) on the DVD, its files, or a folder
+holding its image (`Star Trek Legacy.msi` and `Data1.cab` found by name,
+in any case; in an image, by its Joliet names where it has them, as a
+primary volume can't hold those) gives a plan of no files, which can't
+be imported as it is: its note says to install the game with the DVD's
+own setup, and *Add Installed Game...* adds the installed folder to it.
+Reluva can't read the setup database or the cabinets yet (phase 6 of the
+[plan](../PLAN.md#phases)).
+
+No patch is applied: the patches are LZX cabinets in a setup database in
+an InstallShield 11 launcher, none of which Reluva reads yet. *Add Patch...*
+isn't offered, and a patch given to `reluva-tool import -patch` is refused.
+Patch the game on Windows first, then add or import its folder.
+
+### Checking it
+
+*Verify Game Files* finds a missing `Legacy.exe`, `NetworkManager.dll` or
+`db.pak`, and nothing else. A known release's files, with
+`I AM AN ENGLISH FILE.txt`, are checked by size and hash too, but they
+always match, as that is how the release was found: a damaged or changed
+one makes the folder an unknown release instead, whose files are checked
+by name only, as a file unlike every release's may be another edition's.
+So a damaged file shows in the description ("unknown release") and the
+title (no version), not in the check. `reluva-tool stlegacy verify` runs
+the same check.
+
+The rest of the install waits for the setup database's own hashes, in
+phase 6. Its `MsiFileHash` table has one for every file but the 24 the
+database gives a version: 18 of them in `DirectX/`, which the import
+leaves out, and of the game's own, `Legacy.exe` and the five libraries
+beside it.
+
+## Sources and checks
+
+- **Where the facts come from:** the DVD's image, its setup database's
+  tables (File, Component, Directory, Media, Shortcut, CustomAction,
+  MsiFileHash), and its cabinets, unpacked and compared with the install
+  file by file; the patches' launchers, setup databases and cabinets,
+  taken apart; `Legacy.exe` 1.0's code, by a linear disassembly, and the
+  three programs' resources (their icons); all read
+  by readers written for the first look and never run
+  ([research/disc-and-install.md](../research/disc-and-install.md)). The
+  German edition and Direct2Drive's download are from
+  [PC Games](https://www.pcgames.de/Star-Trek-Legacy-Spiel-34883/)
+  ([research/public-sources.md](../research/public-sources.md)).
+- **How it was checked:** `reluva --hash` on the install and on folders
+  made of it with each patch's files laid over it; `reluva --detect` and
+  `reluva-tool import` on them, the DVD's files and its image; one import
+  of the 1.0 install, compared with it; the unit suites and the
+  game-files test ([TESTING.md](../TESTING.md)).
+
+## Open questions
+
+- The German edition's and Direct2Drive's files, to add them as releases.
+- What an install a patch made holds, beside the patch's files: whether
+  the patches remove anything (their RemoveFile tables weren't read).
+- Whether the DVD's setup runs under Wine, as a way to install it on Linux.

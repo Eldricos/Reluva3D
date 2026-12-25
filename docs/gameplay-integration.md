@@ -1316,8 +1316,8 @@ and regression fixtures still require compiled and practical acceptance.
 
 Every game's controls can be customized in Reluva (Stage 3). Where a game
 has a key configuration of its own, Stage 4 keeps it and the launcher in
-step, so the player can change controls either way. Each title is in one
-of three groups, reported by its engine
+step, so the player can change controls either way. Each title reviewed
+is in one of three groups, reported by its engine
 (`GameplayCapabilities::nativeControls`) and shown in the launcher's
 controls editor; `gui.unit.library_maintenance` pins each title's group.
 
@@ -1348,7 +1348,9 @@ The titles, and why each is where it is:
 | New Worlds | Launcher only | Game Options holds the volumes and the screen size alone; its keys, mouse buttons and wheel turns are fixed, so Game Controls moves them |
 | SimAnt (hosted) | Launcher only | its keys are fixed in its program; Reluva gives it those for what's bound (its systems/controls.md) |
 
-The testbed diagnostic has no group.
+The testbed diagnostic has no group. Nor has Star Trek: Legacy yet: it
+isn't played, so its own controls screen and key files aren't reviewed
+([its README](engines/stlegacy/README.md#in-the-launcher)).
 
 A *Launcher only* game without Game Controls (LEGO Island, Ultimate
 Yahtzee) shows "None: its controls are fixed" in the details panel, not
@@ -2211,9 +2213,9 @@ and the games that still need one, are in
 
 ## Manuals the games ship
 
-The launcher's *Manual and Documents* (`MetaEngine::documents`) offered
-the files of six games. More games ship readmes, but each file has to
-be recorded where an install has it, not guessed.
+The launcher's *Manual and Documents* (`MetaEngine::documents`) offers
+the files listed as added below. More games ship readmes, but each file
+has to be recorded where an install has it, not guessed.
 
 - **Added:**
   - **Murder on the Orient Express** and **And Then There Were None:**
@@ -2258,6 +2260,11 @@ be recorded where an install has it, not guessed.
     file, by listings of a retail install and CD
     ([mm2](engines/age/games/mm2/README.md#the-install-and-the-cd)). The
     CD has the first two at its top, which its import copies too.
+  - **Star Trek: Legacy:** `Readme.txt` and `license-enus.rtf`, beside
+    the program in a fresh install of the DVD, and patch 1.2's
+    `STLegacy_1.2_Notes.txt`, which its setup database puts there too
+    (inferred: no patched install seen). The import copies all three
+    ([game-files.md](engines/stlegacy/systems/game-files.md#the-install)).
 - **Not added, and why:**
   - **LEGO Island's `W95TECHS.HLP`:** on the CD only, Mindscape's
     Windows 95 troubleshooting guide for its games, not the game's.
@@ -2275,8 +2282,8 @@ be recorded where an install has it, not guessed.
 ## Import for more games
 
 *Import Game...* copies a game into Reluva's library folder from its CD
-and install, so the entry plays from one folder of its own. Four more
-games have it, each copying only files recorded in its docs. The folder
+and install, so the entry plays from one folder of its own. The games
+below have it, each copying only files recorded in its docs. The folder
 copy they share (`addFolderToImport`, `common/detection.h`) keeps the
 spelling of a folder already in the plan, so a CD in capitals merged
 into a mixed-case install makes one folder, not two, and drops the CD's
@@ -2306,6 +2313,11 @@ into a mixed-case install makes one folder, not two, and drops the CD's
   The game finds them beside it, so Missing Content goes. The CD alone
   is incomplete (Reluva doesn't install the game); an install alone
   isn't, as it plays silent, but its note asks for the CD.
+- **Star Trek: Legacy:** the installed folder, copied whole but for its
+  `DirectX/` folder, Microsoft's DirectX setup. The DVD's files are in its
+  setup's cabinets, which aren't read yet, so the DVD alone is a plan of
+  no files, incomplete until *Add Installed Game...* adds the install
+  ([game-files.md](engines/stlegacy/systems/game-files.md#importing-it)).
 - **Not added: The Fallen.** Which of its files are on the CD only, and
   where, isn't recorded, so there's nothing to copy that wouldn't be a
   guess.
@@ -2315,10 +2327,12 @@ into a mixed-case install makes one folder, not two, and drops the CD's
 - **Tested** by common.unit.files' "folder into an import" (the merged
   spelling, `;1`, a folder skipped), age.unit.detection's "import",
   netimmerse.unit.import, nfs.unit.detection's "import" and "nfs2se
-  import" (the folder then played from: its tracks and 3dfx program found), and
-  botf.unit.detection's "import": each with made-up files, from the
-  install and the CD apart and together, then imported and found again.
-  None has been tried with a real CD.
+  import" (the folder then played from: its tracks and 3dfx program found),
+  botf.unit.detection's "import", and stlegacy.unit.import: each with
+  made-up files, from the install and the CD apart and together, then
+  imported and found again. None has been tried with a real CD; Star
+  Trek: Legacy's was run on a real install of its DVD
+  ([TESTING.md](engines/stlegacy/TESTING.md#last-checked)).
 
 ## Patches and versions
 

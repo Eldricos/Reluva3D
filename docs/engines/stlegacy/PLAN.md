@@ -69,20 +69,21 @@ and never run. The details, each with its source and confidence, are in
   That DLL talks to GameSpy (shut down in 2014) and DirectPlay 8 with
   DirectPlay Voice ([program.md](research/program.md#networking)).
 - **The DVD is an InstallShield 11 setup over Windows Installer.** The
-  files are in a Microsoft cabinet spanning two volumes, compressed with
-  MSZIP and named by the MSI's keys. The setup copies all 14,529 files
-  (3.4 GB), so nothing is left on the disc. The install supplied for this
-  work equals a fresh install of the DVD, byte for byte
+  setup copies all 14,529 files (3.4 GB), so nothing is left on the disc,
+  and the program checks for no disc
+  ([systems/game-files.md](systems/game-files.md#the-install)). For
+  phase 6: the files are in a Microsoft cabinet spanning two volumes,
+  compressed with MSZIP and named by the MSI's keys
   ([disc-and-install.md](research/disc-and-install.md)).
-- **There are three releases.** The patches 1.1 (December 2006) and 1.2
-  (February 2007) replace `Legacy.exe` and some interface files; 1.2 also
-  replaces `NetworkManager.dll` and the five full-screen effects. The
-  executable's version resource never changes, so releases are told
-  apart by size and hash
-  ([disc-and-install.md](research/disc-and-install.md#releases)). No
-  patch changes the missions, and each program has the same 420-entry
-  `ScriptInterface` and asks the missions for the same version, so one
-  mission host should serve all three *(inferred)*.
+- **There are three releases,** told apart by their files' sizes and
+  hashes, as the version resource never changes
+  ([systems/game-files.md](systems/game-files.md#telling-releases-apart)).
+  The patches 1.1 (December 2006) and 1.2 (February 2007) replace
+  `Legacy.exe` and some interface files; 1.2 also replaces
+  `NetworkManager.dll` and the five full-screen effects. No patch changes
+  the missions, and each program has the same 420-entry `ScriptInterface`
+  and asks the missions for the same version, so one mission host should
+  serve all three *(inferred)*.
 - **Players save between missions, not in them**: an autosave, the
   campaign's state and profiles, in `My Documents\STLSave`; the save
   button in a mission shows only with a setting that is off by default
@@ -97,18 +98,20 @@ Shared code goes on `common/...` branches and pull requests of its own
 ([COMMIT_STANDARD.md](../../COMMIT_STANDARD.md)), each with its page in
 `docs/common/` and unit tests on data made in code.
 
-1. **The engine's start** (in progress): the template, these pages, the
+1. **The engine's start** (done): the template, these pages, the
    first look's notes in [research/](research/README.md), and the
    engine's row in the main README.
-2. **Detection** (next): `kVariants` for 1.0, 1.1 and 1.2, keyed on
-   `Legacy.exe`, `NetworkManager.dll` and `db.pak`
-   ([signatures](research/disc-and-install.md#releases)), for *Add Game...*
-   on an installed folder; a folder that isn't one of them is still found,
-   as an unknown release, and warned of. *Import Game...* from an
-   installed folder copies it, `DirectX/` left out
-   (`addFolderToImport`).
-3. **Probes**, cheap, to size what each [way](#two-ways-to-play-it) needs
-   before the large shared work:
+2. **Detection** (done, [systems/game-files.md](systems/game-files.md)):
+   a table of releases (`kReleases`) for 1.0, 1.1 and 1.2, keyed on
+   `Legacy.exe`, `NetworkManager.dll`, `db.pak` and the English edition's
+   marker file ([signatures](systems/game-files.md#telling-releases-apart)),
+   for *Add Game...* on an installed folder; a folder that isn't one of
+   them is still found, as an unknown release, and warned of. *Import
+   Game...* from an installed folder copies it, `DirectX/` left out
+   (`addFolderToImport`); the DVD is recognised, and its import waits for
+   the installed folder.
+3. **Probes** (next), cheap, to size what each
+   [way](#two-ways-to-play-it) needs before the large shared work:
    - `reluva-tool media-needs` learns the libraries it doesn't know yet
      (Direct3D 9, D3DX9, DirectInput 8, DirectPlay 8, MSVCP71 and
      `binkw32.dll`), and to ask the loader what it leaves unbound with the
@@ -288,3 +291,7 @@ missions run on.
 | December 2026 | Bethesda's Legacy Mission Editor isn't read: neither its headers nor its missions' sources. Before this was decided, its file listing, its licence, one project file and a count of the keywords in two of its sources were looked at; nothing from inside it is used | Its licence allows only personal, non-commercial use with the game. Elite Force's plan treats Raven's published game source, whose licence also restricts it, like the leaked source [CONTRIBUTING.md](../../../CONTRIBUTING.md) warns about ([PLAN.md](../idtech3/PLAN.md#game-code-open-questions)). The mission DLLs run as they are, so the interface is worked out from the program and the DLLs |
 | December 2026 | Addresses in these pages are 1.0's, the DVD's, unless a release is named. Reluva plays as the release it is given, with that release's data; where one must be chosen (a native engine's defaults, the tests), it is 1.2, and each way 1.0 differs is listed. A network game is between players of one release | The three programs are one source tree built three times, with the same mission interface; about 90 of some 17,600 functions differ ([program.md](research/program.md#what-the-patches-change)). 1.2 is the last, and fixed network play's losses of sync, the cameras and the mouse's lag *(published)*. But 1.1 also stopped damaged parts being hidden, which modders report as nacelles no longer breaking off *(published)*, so taking 1.2 alone would drop something players of 1.0 see |
 | December 2026 | The official patches 1.1 and 1.2 are recognised and imported from the player's own copies; none is in the repository | No game file is committed ([COMMIT_STANDARD.md](../../COMMIT_STANDARD.md#what-a-commit-holds)) |
+| December 2026 | A folder holding `Legacy.exe`, `NetworkManager.dll` and `db.pak` that matches no known release is added and imported as an unknown release, and said to be one; never refused | [ADDING_AN_ENGINE.md](../../ADDING_AN_ENGINE.md#2-recognise-the-game): releases not in the table are allowed but not supported. The German edition and Direct2Drive's download haven't been seen |
+| December 2026 | An import leaves out the install's `DirectX/` | It is Microsoft's DirectX setup, which the game's setup runs; Reluva stands in for DirectX, and the game doesn't read the folder *(inferred)* |
+| December 2026 | Until the DVD can be unpacked (phase 6), it is recognised by its file names and gives a plan of no files that waits for the installed folder (*Add Installed Game...*) | *Add Game...* on it would otherwise say no game was found there; the plan says what to do, as Birth of the Federation's and LEGO Alpha Team's CDs do alone |
+| December 2026 | Started before it can be played, the game ends at once with the reason, rather than showing an empty screen | The player is told at once, rather than facing a black window; no play time is counted; it can be tested without a window |

@@ -54,3 +54,4 @@ big-endian UCS-2, up to 64 characters.
 
 - Ultimate Yahtzee [imports CD images and plays their tracks](../engines/yahtzee/systems/audio.md).
 - The Crystal Key [imports its CDs](../engines/ishell/games/crystalkey/README.md#using-it) by their long names.
+- Star Trek: Legacy [recognises its DVD's image](../engines/stlegacy/systems/game-files.md#importing-it) by its long names, and asks for the installed game instead.

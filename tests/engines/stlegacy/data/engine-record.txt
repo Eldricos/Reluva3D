@@ -1,3 +1,18 @@
 # The record of stlegacy.engine (tests/engines/stlegacy/engine.cpp).
 # Written by `reluva-tests stlegacy.engine --update`; review its diff before committing.
-detect.games: 0
+detect.empty: 0
+import.empty: 0
+detect.install: 1
+detect.install.game: stlegacy Star Trek: Legacy (unknown release) (, windows)
+title: Star Trek: Legacy; version ''; language ''
+import.plans: 1
+import.game: Star Trek: Legacy (unknown release)
+import.files: 9 68 22510937464ffa2a
+import.directx: 0
+import.note: The installed game's folder, copied whole but for a DirectX folder, if there is one: Microsoft's DirectX setup, which the game's own setup runs. Reluva stands in for DirectX, so the game doesn't need it.
+import.note: Its files aren't those of a release Reluva knows (English 1.0, 1.1 or 1.2, told by Legacy.exe, NetworkManager.dll, db.pak and I AM AN ENGLISH FILE.txt): another edition, or files changed since. It's imported as an unknown release.
+import.labels: ||
+imported: ok
+imported.detect: stlegacy Star Trek: Legacy (unknown release) (, windows)
+imported.verify: passes
+run: Reluva can't play Star Trek: Legacy yet: it only recognises the game and imports it.

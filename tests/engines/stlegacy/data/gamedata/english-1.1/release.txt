@@ -1,0 +1,2 @@
+release: 6d4d91facd4b3828 | stlegacy/stlegacy: Star Trek: Legacy (English 1.1) (en, windows)
+verify: 931579391ce71603 | 4 files checked, all there

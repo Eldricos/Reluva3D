@@ -1,27 +1,75 @@
 # The Star Trek: Legacy engine
 
 For *Star Trek: Legacy* (Mad Doc Software, Bethesda Softworks, 2006), a
-real-time strategy game of fleets in space, and for that one game: its
+real-time tactics game of fleets in space, and for that one game: its
 program is Mad Doc's own. Engine id `stlegacy`, in `src/engines/stlegacy/`.
 
 ## Games
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| Star Trek: Legacy | `stlegacy` | Bethesda Softworks, 2006 | Windows, one DVD | None yet: English 1.0, 1.1 and 1.2 to come | Not yet recognised |
+| Star Trek: Legacy | `stlegacy` | Bethesda Softworks, 2006 | Windows, one DVD | English 1.0, 1.1 and 1.2 ([signatures](systems/game-files.md#telling-releases-apart)); any other by its files' names, as an unknown release | Recognised, and imported from an installed folder; not played yet |
 
 The Xbox 360 version is another program, which this won't run.
 
 ## Where it stands
 
-Started from the template: it recognises nothing yet, and shows an empty
-screen. The first look at the game's files is done, and the plan made
-from it ([PLAN.md](PLAN.md)): detection and import from the DVD come
-next.
+Recognised, as release 1.0, 1.1 or 1.2, and imported from an installed
+folder ([systems/game-files.md](systems/game-files.md)). It isn't played
+yet: started, it says so, and the launcher shows that. The first look at
+the game's files is done, and the plan made from it
+([PLAN.md](PLAN.md)): probes, to size what playing it needs, come next.
 
 ## Using it
 
-Nothing yet: the game isn't recognised.
+Install the game from its DVD with the DVD's own setup, on Windows, and
+patch it there with the official patch for 1.1 or 1.2 if you want one.
+Then, in the launcher:
+
+- ***Add Game...*** with the installed folder (the one holding
+  `Legacy.exe`) adds it where it is.
+- ***Import Game...*** with it copies it into a folder of its own:
+  every file but `DirectX/`, Microsoft's DirectX setup, which the game
+  doesn't need in Reluva. For 1.0, 14,489 files, 3,172 MB.
+- **The DVD** (a drive, its files or its image) can't be imported yet: its
+  cabinets aren't read. *Add Game...* or *Import Game...* on it says to
+  install the game with the DVD's own setup, and *Add Installed Game...*
+  takes the installed folder.
+- **The patches** can't be applied by Reluva yet: patch the installed game
+  first.
+- **Another release's folder** (the German edition, Direct2Drive's
+  download, or a changed file) is added as "Star Trek: Legacy (unknown
+  release)", with no version, and its import says why.
+
+### In the launcher
+
+- **Details:** from `src/engines/stlegacy/metadata/stlegacy.ini`; the
+  compatibility is *Detection only*.
+- **Icon:** `Legacy.exe`'s own.
+- **Window title:** "Star Trek: Legacy", with the version (1.0, 1.1 or
+  1.2) and "English" for a known release; the name alone for an unknown
+  one.
+- **Manual and Documents:** `Readme.txt`, 1.2's `STLegacy_1.2_Notes.txt`
+  where the patch put it, and `license-enus.rtf`. There is no manual file.
+- **Verify Game Files:** that the three files detection knows the game by
+  are there; a damaged one makes the folder an unknown release instead
+  ([systems/game-files.md](systems/game-files.md#checking-it)).
+- **Starting it:** it can't be played yet, and says so. Continue Game,
+  manual pause and the frame cap aren't offered, each with that reason.
+- **Game Controls:** none: the game isn't played, so there's nothing to
+  remap yet. Its own controls screen and key files (`ui/controls.xml`,
+  `Input.map`) aren't reviewed (*Not reviewed*).
+- **Saves:** none yet. The original keeps its saves and profiles in
+  `My Documents\STLSave`; once the game plays they go under Reluva's save
+  folder for it.
+- **Discs Needed, Missing content:** not needed. The setup copies the
+  whole game, and the program checks for no disc.
+- **Patches and expansions:** none is offered (*Not supported / not
+  detected*), as the patches can't be read yet; no expansion is known.
+- **Players and controllers:** one player at the computer; its
+  multiplayer is over the network. Joystick events aren't declared, as
+  nothing is read yet.
+- **Settings:** none of its own yet, for the game or the engine.
 
 ## This folder
 
@@ -29,28 +77,31 @@ Nothing yet: the game isn't recognised.
 |---|---|
 | This page | The game, where the engine stands, how to use it |
 | [PLAN.md](PLAN.md) | The goal, the phases and the decisions |
+| [systems/game-files.md](systems/game-files.md) | The game's files: the install, its releases and how they're told apart, what an import copies |
 | [research/](research/README.md) | Working notes of the first look at the game's files: the program, the missions, the data, graphics, sound and movies, the disc and install, published sources |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
 | [TESTING.md](TESTING.md) | The tests, and what to check by hand |
 | [REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md) | How it was worked out, and the tools |
 
-Pages in `formats/` and `systems/` come as the code that relies on them
-is written.
+Pages in `formats/`, and more in `systems/`, come as the code that relies
+on them is written.
 
 ## Code
 
 | Path | What |
 |---|---|
-| `stlegacy.cpp` | The `MetaEngine` (name, detection table, making an `Engine`) and the `Engine` |
+| `stlegacy.cpp` | The `MetaEngine` (name, what the launcher says of the game, making an `Engine`) and the `Engine`, which says the game can't be played yet |
+| `detection.cpp`, `detection.h` | The releases' table, an unknown release, the import from an installed folder or the DVD, and Verify Game Files' checks |
+| `metadata/` | The game's details for the launcher (`stlegacy.ini`) |
 | `tools/` | `reluva-tool stlegacy` commands (`reluva-tool help stlegacy` lists them) |
 
 ## Tests
 
 - `reluva-tests stlegacy` runs its unit tests and its engine test
   (`tests/engines/stlegacy/`).
-- A game-files test, when it has one: see
-  [docs/DEVELOPMENT.md](../../DEVELOPMENT.md#engine-tests).
+- Its game-files test, with your own install:
+  [TESTING.md](TESTING.md#the-game-files-test).
 - What they cover, and what to check by hand: [TESTING.md](TESTING.md).
 
 ## Terms

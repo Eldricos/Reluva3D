@@ -1,0 +1,72 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 The Reluva contributors
+
+# Star Trek: Legacy's engine test with the game's own files: one step each
+# time ctest runs this script (cmake -P), as registered by
+# reluva_add_gamedata_test in src/engines/stlegacy/CMakeLists.txt. See
+# docs/DEVELOPMENT.md (Engine tests) and docs/engines/stlegacy/TESTING.md.
+#
+# The game's folder (an install, or Reluva's import of one: the one holding
+# Legacy.exe and db.pak) comes from the environment variable named by
+# GAME_ENV (RELUVA_STLEGACY), or the launcher's entry for the game. Without
+# either the step is skipped. Nothing is written there.
+#
+# Each step runs reluva-tool on the game:
+#   release  what the game is (detect), and Verify Game Files
+#            (stlegacy verify)
+#   import   what Import Game would copy (import, with no destination):
+#            every file but DirectX/'s, counted against the folder's own
+# What each prints (the game's folder taken out) is checksummed, with a
+# summary line, into a record: tests/engines/stlegacy/data/gamedata/
+# <release>/<step>.txt. The step passes when its record is the same as the
+# committed one. Records so far, made on Linux: english-1.0 (a fresh install
+# of the DVD, never run), english-1.1 and english-1.2 (that install with
+# each patch's files laid over it, by hand: TESTING.md). An unknown release
+# is unknown-release, with no committed records: make your own
+# (RELUVA_GAMEDATA_RECORDS, RELUVA_GAMEDATA_UPDATE=1).
+#
+# Environment: RELUVA_STLEGACY, the game's folder; and those of the shared
+# helpers (cmake/ReluvaGamedata.cmake): RELUVA_GAMEDATA_UPDATE=1,
+# RELUVA_GAMEDATA_RECORDS.
+
+include("${HELPERS}")
+gamedata_begin("an install or an import of one, the one holding Legacy.exe and db.pak")
+
+# The record's folder is named after the release ("english-1.0",
+# "unknown-release").
+run_tool(detected detect "${game_dir}")
+string(REGEX MATCH "stlegacy/stlegacy: Star Trek: Legacy \\(([^)]*)\\)" found "${detected}")
+if(NOT found)
+    message(FATAL_ERROR "Star Trek: Legacy isn't found in ${game_dir}:\n${detected}")
+endif()
+set(release "${CMAKE_MATCH_1}")
+string(TOLOWER "${release}" slug)
+string(REPLACE " " "-" slug "${slug}")
+
+if(STEP STREQUAL "release")
+    record_run(release "stlegacy/stlegacy" detect "${game_dir}")
+    record_run(verify "all there" stlegacy verify "${game_dir}")
+elseif(STEP STREQUAL "import")
+    record_run(import " files, " import "${game_dir}")
+    file(READ "${OUTPUT}/${STEP}/import.txt" planned)
+    if(planned MATCHES "\n  [Dd][Ii][Rr][Ee][Cc][Tt][Xx]/")
+        message(FATAL_ERROR "The import takes DirectX/, the setup's own: ${OUTPUT}/${STEP}/import.txt")
+    endif()
+    string(REGEX MATCH ": ([0-9]+) files, " counted "${planned}")
+    set(planned_files "${CMAKE_MATCH_1}")
+    file(GLOB_RECURSE all RELATIVE "${game_dir}" "${game_dir}/*")
+    list(LENGTH all install_files)
+    list(FILTER all INCLUDE REGEX "^[Dd][Ii][Rr][Ee][Cc][Tt][Xx]/")
+    list(LENGTH all directx_files)
+    math(EXPR expected "${install_files} - ${directx_files}")
+    # The counts are checked, not recorded, so that an import of the
+    # install, without DirectX/, has the install's record.
+    if(NOT planned_files EQUAL expected)
+        message(FATAL_ERROR "${planned_files} files planned, of the folder's ${install_files}, "
+                            "${directx_files} of them in DirectX/")
+    endif()
+else()
+    message(FATAL_ERROR "Unknown step ${STEP}")
+endif()
+
+gamedata_end("${release}" "${slug}")
