@@ -7,11 +7,16 @@ reluva_add_engine(noid
     ACCESSOR noidMetaEngine
     SOURCES
         noid.cpp
-        formats/packed.cpp)
+        game_data.cpp
+        formats/packed.cpp
+        formats/picture.cpp
+        formats/program.cpp
+        formats/speaker_sounds.cpp)
 
 # Its reluva-tool commands (reluva-tool help noid lists them).
 reluva_add_engine_tools(noid
     SOURCES
+        tools/contents.cpp
         tools/files.cpp)
 
 # Its tests (tests/engines/noid/), in reluva-tests: the unit tests by
@@ -22,13 +27,15 @@ reluva_add_engine_tests(noid
     SOURCES
         ${tests}/unit/detection.cpp
         ${tests}/unit/packed.cpp
+        ${tests}/unit/pictures.cpp
+        ${tests}/unit/program.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.packed engine)
+        unit.detection unit.packed unit.pictures unit.program engine)
 
 # Its engine test with the game's own files (docs/engines/noid/TESTING.md).
 reluva_add_gamedata_test(noid
     GAME noid
     ENV RELUVA_NOID
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files)
+    STEPS release files contents)

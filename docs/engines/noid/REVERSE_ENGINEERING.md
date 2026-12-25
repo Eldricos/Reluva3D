@@ -18,12 +18,14 @@ extended. The facts themselves are on their pages, each with its source.
 - **The program,** disassembled with Capstone, following its calls and
   jumps from its start.
 - **The original running,** in DOSBox 0.74-3, as EGA and as CGA: the title,
-  the credits, the street and the first floors.
+  the credits and all 12 screens, with its songs and speaker recorded.
 - **Published notes,** read for facts only:
   - SFProd's page on the game's cheats
     (<https://sfprod.shikadi.net/games/noid.htm>).
   - TASVideos submission 3553 (<https://tasvideos.org/3553S>).
   - PKWARE's `APPNOTE.TXT`, for the packing.
+  - The ModdingWiki's pages on AdLib's songs and instruments, linked from
+    [adlib-song.md](../../common/audio/adlib-song.md#sources-and-checks).
   - PixelatedArcade and Eli's Software Encyclopedia, for its releases.
 
 ## Methods
@@ -52,6 +54,23 @@ SFProd's changes to version 1.1's bytes, and TASVideos' addresses for the
 random numbers and floor 29's code, fall in this copy where they should. So
 they describe the same program.
 
+### Seeing every floor and hearing every song
+
+The game was run on copies of the player's `NOID.EXE`, each with a few
+bytes changed so that it starts on the screen wanted, or plays the song or
+tune wanted at the street. DOSBox saved its screen, what was written to the
+AdLib's registers, and the speaker's sound. The copies stay out of the
+repository, as the game does.
+
+- **Floors:** each screen was compared, pixel by pixel, with Reluva's.
+- **Songs:** the registers written, in order and in time, were compared with
+  `AdLibSequencer`'s.
+- **Tunes:** each note's pitch and start, measured in the recording, were
+  compared with the table's.
+- **Speed of the sampled sounds:** effect 2, made from its bits at many
+  speeds, was looked for in recordings with DOSBox at several speeds; the
+  best match gives the speed it played at.
+
 ## The tools
 
 `reluva-tool help noid` lists the engine's commands
@@ -59,10 +78,14 @@ they describe the same program.
 
 | Command | What it does |
 |---|---|
+| `check <game folder>` | Reads everything in the files, and lists it with checksums |
 | `files <game folder>` | Lists the files, with the size and CRC-32 of what each packed one holds |
+| `pictures <game folder> <output folder>` | Saves every picture, sprite and floor as a PNG |
+| `sounds <game folder> <output folder>` | Saves every song, tune and speaker sound as a WAV |
 | `unpack <game folder> <output folder>` | Unpacks each packed file, and each part of the music's |
 
 ## Working files not included
 
 - **The disassembly:** made again with any disassembler from `NOID.EXE`.
 - **The unpacked pictures and songs:** `reluva-tool noid unpack`.
+- **The recordings and pictures of DOSBox's screen:** made again as above.

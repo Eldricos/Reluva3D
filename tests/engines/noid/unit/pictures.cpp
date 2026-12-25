@@ -1,0 +1,97 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// Avoid the Noid's pictures, sprites and speaker sounds, on made-up files.
+
+#include "engines/noid/formats/picture.h"
+#include "engines/noid/formats/speaker_sounds.h"
+#include "tests/engines/noid/install.h"
+#include "tests/support/test.h"
+
+#include <span>
+
+using namespace reluva;
+using namespace reluva::noid;
+
+namespace {
+
+using Bytes = std::vector<uint8_t>;
+
+Bytes join(std::initializer_list<Bytes> parts) {
+    Bytes all;
+    for (const Bytes &part : parts)
+        all.insert(all.end(), part.begin(), part.end());
+    return all;
+}
+
+// 10 wide, so that a row's second byte is only part used.
+const Bytes kStripes = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6};
+
+void testPictures(const std::filesystem::path &) {
+    const Bytes file = join({test::makeNoidPicture(10, kStripes), test::makeNoidPicture(1, {5, 6, 7})});
+    std::vector<Picture> out;
+    CHECK(!readPictures(file, out) && out.size() == 2);
+    CHECK(out[0].w == 10 && out[0].h == 2 && out[0].pixels == kStripes);
+    CHECK(out[1].w == 1 && out[1].h == 3 && out[1].at(0, 2) == 7);
+    CHECK(!readPictures({}, out) && out.empty());
+    const size_t first = test::makeNoidPicture(10, kStripes).size();
+    for (size_t size = 1; size < file.size(); ++size)
+        CHECK(bool(readPictures(std::span(file).first(size), out)) == (size != first));
+    Bytes huge = file;
+    huge[1] = 0xff;
+    CHECK(readPictures(huge, out).message == "a picture is larger than the screen");
+}
+
+void testSprites(const std::filesystem::path &) {
+    const Bytes clear = {1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1};
+    const Bytes file = join({test::makeNoidPicture(10, kStripes), test::makeNoidMask(10, clear)});
+    std::vector<Sprite> out;
+    CHECK(!readSprites(file, out) && out.size() == 1);
+    CHECK(out[0].picture.pixels == kStripes && out[0].clear == clear);
+    CHECK(readSprites(test::makeNoidPicture(10, kStripes), out).message == "a picture has no mask");
+    CHECK(readSprites(join({test::makeNoidPicture(10, kStripes), test::makeNoidMask(20, Bytes(40))}), out).message ==
+          "a mask isn't its picture's size");
+    // Six rows need room for eight, two of a picture's.
+    const Bytes tall = test::makeNoidPicture(10, Bytes(60, 3));
+    CHECK(readSprites(join({tall, test::makeNoidMask(10, Bytes(40))}), out));
+    CHECK(!readSprites(join({tall, test::makeNoidMask(10, Bytes(60, 1))}), out) && out[0].clear == Bytes(60, 1));
+}
+
+void testDrawing(const std::filesystem::path &) {
+    const Picture picture = {4, 1, {1, 2, 3, 4}};
+    Picture screen = Picture::blank(12, 3);
+    copyPicture(screen, picture, 7, 1); // as at 4
+    CHECK(screen.at(3, 1) == 0 && screen.at(4, 1) == 1 && screen.at(7, 1) == 4 && screen.at(8, 1) == 0);
+    // Off each edge: only what's on the screen is drawn.
+    for (const auto &[x, y] : {std::pair{-4, 0}, std::pair{12, 0}, std::pair{0, -1}, std::pair{0, 3}})
+        copyPicture(screen, picture, x, y);
+    CHECK(screen.pixels == (Bytes{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2,
+                                  3, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}));
+    copyPicture(screen, {4, 3, Bytes(12, 9)}, -8, 0);
+    CHECK(screen.at(0, 0) == 0);
+
+    screen.pixels.assign(screen.pixels.size(), 6);
+    maskPicture(screen, {4, 1, {15, 0, 2, 0}}, 0, 0);
+    CHECK(screen.at(0, 0) == 6 && screen.at(1, 0) == 0 && screen.at(2, 0) == 2);
+    addPicture(screen, {4, 1, {1, 5, 0, 3}}, 0, 0);
+    CHECK(screen.at(0, 0) == 7 && screen.at(1, 0) == 5 && screen.at(2, 0) == 2 && screen.at(3, 0) == 3);
+    Sprite sprite;
+    sprite.picture = {4, 1, {0, 1, 0, 1}};
+    sprite.clear = {1, 0, 0, 1};
+    drawSprite(screen, sprite, 8, 2);
+    CHECK(screen.at(8, 2) == 6 && screen.at(9, 2) == 1 && screen.at(10, 2) == 0 && screen.at(11, 2) == 6);
+}
+
+void testSpeakerSounds(const std::filesystem::path &) {
+    std::vector<SpeakerSound> out;
+    const Bytes file = {2, 0, 0xaa, 0x55, 0, 0, 1, 0, 0xff};
+    CHECK(!readSpeakerSounds(file, out) && out == (std::vector<SpeakerSound>{{0xaa, 0x55}, {}, {0xff}}));
+    CHECK(readSpeakerSounds(std::span(file).first(8), out) && readSpeakerSounds(std::span(file).first(5), out));
+}
+
+} // namespace
+
+static const test::Suite kSuite("noid.unit.pictures", {{"pictures", testPictures},
+                                                       {"sprites", testSprites},
+                                                       {"drawing", testDrawing},
+                                                       {"speaker sounds", testSpeakerSounds}});

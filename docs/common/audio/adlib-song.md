@@ -104,4 +104,5 @@ What the driver does with them:
 
 ## Used by
 
-Nothing yet. It's for `noid`: Avoid the Noid's music.
+- **`noid`**: Avoid the Noid's music
+  ([sounds.md](../../engines/noid/formats/sounds.md)).

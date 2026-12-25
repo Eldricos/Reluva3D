@@ -17,6 +17,8 @@ if(STEP STREQUAL "release")
     set(record "release: ${release}\n")
 elseif(STEP STREQUAL "files")
     record_run(files "damaged" noid files "${game_dir}")
+elseif(STEP STREQUAL "contents")
+    record_run(contents "pictures in all" noid check "${game_dir}")
 endif()
 
 gamedata_end("${release}" "1.1")

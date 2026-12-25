@@ -1,15 +1,15 @@
 # The Avoid the Noid engine
 
 For Avoid the Noid, the pizza delivery game of 1989 for DOS, and no other
-game. It can't be played yet: Reluva finds it and checks its files. It's to
-run on code of Reluva's own, not its own program. Engine id `noid`, in
-`src/engines/noid/`.
+game. It can't be played yet: Reluva finds it, checks its files and reads
+what's in them. It's to run on code of Reluva's own, not its own program.
+Engine id `noid`, in `src/engines/noid/`.
 
 ## Games
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| Avoid the Noid | `noid` | ShareData, 1989 | DOS | 1.1, EGA, English | Not playable yet: found, and its files checked |
+| Avoid the Noid | `noid` | ShareData, 1989 | DOS | 1.1, EGA, English | Not playable yet: found, its files checked, and all of them read |
 
 Another release for DOS is taken as *unknown release*, by its files' names.
 A version 1.0 is listed by PixelatedArcade, and a box for CGA and Hercules
@@ -36,6 +36,9 @@ copy the disk's files into a folder.
 |---|---|
 | This page | The games, where the engine stands, how to use it |
 | [formats/packed.md](formats/packed.md) | How its pictures and music are packed |
+| [formats/pictures.md](formats/pictures.md) | Its pictures, sprites and their masks |
+| [formats/sounds.md](formats/sounds.md) | Its songs, tunes, effects and laughs |
+| [formats/program.md](formats/program.md) | The tables in its program: floors, animations, phones |
 | [PLAN.md](PLAN.md) | What's to be done, in what order, and what was decided |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
@@ -48,6 +51,10 @@ copy the disk's files into a folder.
 |---|---|
 | `noid.cpp` | The `MetaEngine` (detection, checking files) and the `Engine` |
 | `formats/packed.cpp` | Unpacking its files |
+| `formats/picture.cpp` | Reading and drawing pictures and sprites |
+| `formats/speaker_sounds.cpp` | Reading the effects and laughs |
+| `formats/program.cpp` | Reading the tables in `NOID.EXE` |
+| `game_data.cpp` | All of the above from one folder, and drawing a floor |
 | `tools/` | `reluva-tool noid` commands (`reluva-tool help noid` lists them) |
 
 ## Tests
@@ -60,3 +67,10 @@ copy the disk's files into a folder.
 ## Terms
 
 - **Bank:** `MDIDF.BIN`, the music's instruments and songs in one file.
+- **Screen:** one of 12: the street, ten of three floors each, the roof. The
+  code calls it a floor, as the program numbers them.
+- **Storey:** one of a screen's three, 1 at the bottom.
+- **Tune:** a list of notes for the PC speaker, where a *song* is the
+  AdLib's.
+- **Wave:** a place Noids come in: which storey and side, what kind, how
+  often.

@@ -7,8 +7,7 @@
 Every picture file but `PHONE.XYZ` is packed, and so is each part of the
 music. The packing is PKZIP 1's implode
 ([explode.md](../../../common/explode.md)), behind a header of the game's
-own. What's inside is pictures or music, whose pages come with phase 2 of
-the [plan](../PLAN.md).
+own. What's inside is [pictures](pictures.md) or [music](sounds.md).
 
 Nothing in a file says whether it's packed: the program knows for each file
 it opens, and passes it on (`03be:009f`). `PHONE.XYZ`, `SOUNDS.SND` and

@@ -38,4 +38,5 @@ and rings at some pitches.
 
 ## Used by
 
-Nothing yet. It's for `noid`: Avoid the Noid's tunes, effects and laughs.
+- **`noid`**: Avoid the Noid's tunes, effects and laughs
+  ([sounds.md](../../engines/noid/formats/sounds.md)).

@@ -10,6 +10,7 @@
 #include "common/zip.h"
 #include "engines/engine.h"
 #include "engines/noid/formats/packed.h"
+#include "engines/noid/formats/program.h"
 
 #include <algorithm>
 #include <array>
