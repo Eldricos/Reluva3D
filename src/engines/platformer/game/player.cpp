@@ -213,7 +213,8 @@ void World::tickGround(const Controls &in, int want) {
         startJump(want);
         return;
     }
-    if (pressed(in.pogo, _was.pogo)) {
+    // No bounce starts in water, where it would throw the player out higher than any stroke.
+    if (pressed(in.pogo, _was.pogo) && !p.water) {
         p.vy = -(in.jump ? t.pogoHigh : t.pogo);
         p.jumpTicks = in.jump ? t.pogoHold : 0;
         p.vx = want * t.walk;
@@ -291,7 +292,7 @@ void World::tickAir(const Controls &in, int want) {
     const Tuning &t = _project->tuning;
     const bool pogo = p.state == PlayerState::kPogo;
     p.platform = -1;
-    if (pressed(in.pogo, _was.pogo)) {
+    if (pressed(in.pogo, _was.pogo) && !p.water) {
         p.state = pogo ? PlayerState::kAir : PlayerState::kPogo;
         p.jumpTicks = 0;
     }

@@ -2,9 +2,9 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Platformer's unit tests: what the view of a world shows, as
-// render/view.cpp draws it: the backdrop layers behind a level, and the
-// camera on a screen wider than the genre's
-// (docs/engines/platformer/formats/lvl.md#backdrops, systems/front-end.md).
+// render/view.cpp draws it: the backdrop layers behind a level
+// (docs/engines/platformer/formats/lvl.md#backdrops). The camera on a
+// wider screen is the engine suite's.
 
 #include "common/stream.h"
 #include "engines/platformer/formats/level.h"

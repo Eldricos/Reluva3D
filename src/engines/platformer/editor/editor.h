@@ -420,6 +420,7 @@ private:
     void askArrivals(const std::string &from, const std::string &to); // and the exits elsewhere that arrive at it
     void takeStep();                                                  // the change under way, a step of its own
     void undone(Parts changed);                                       // after an undo or a redo
+    void keepBrushGroup(const std::string &name); // the group brush found again by its name after an undo or a redo
     bool &dirtyFlag(Part part);
     void newStroke(); // what a held button does next is a step of its own: after an undo, a paste, a delete
 

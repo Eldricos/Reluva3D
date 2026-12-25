@@ -702,8 +702,9 @@ void World::findSecret(Actor &a) {
     for (int p = 0; p < kPlanes; ++p)
         for (int ty = top; ty < top + a.areaH; ++ty)
             for (int tx = left; tx < left + a.areaW; ++tx, ++i) {
+                // Only what's there to hide the way in: water, say, is drawn in front too, and stays.
                 const uint16_t tile = _level.tile(Plane(p), tx, ty);
-                if (tile == 0 || !_tiles->at(tile).front)
+                if (tile == 0 || !_tiles->at(tile).front || _tiles->at(tile).kind != TileKind::kNone)
                     continue;
                 a.saved[i] = tile;
                 _level.setTile(Plane(p), tx, ty, 0);

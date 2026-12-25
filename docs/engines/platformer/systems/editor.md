@@ -324,7 +324,9 @@ and Down; Tiles takes its tiles typed, by number, picked among by the
 place (one listed twice comes twice as often); Brush's Tiles gives it the
 tiles of the brush, a drag across the palette for several. Each change
 to a group is a step of the tiles' settings, to undo and to save with
-tiles.ini.
+tiles.ini. The group brush stays the group it was, by its name, across
+an undo or a redo that adds or takes away another; one that takes it
+away makes the brush tiles again.
 
 ### The Pixels panel
 

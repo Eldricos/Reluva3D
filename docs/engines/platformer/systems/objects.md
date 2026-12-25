@@ -122,7 +122,7 @@ reaches its own.
 | `switch` | | Up at it, or a shot, as `by` says, switches its target; with `ticks` set, its target switches back that many ticks after | `target`, `by`: up, shot or either (up), `ticks` (0: it stays) |
 | `plate` | | A floor plate: while the player stands on it, or a stunned enemy lies on it, its target is switched; once they leave, it switches back, `ticks` later | `target`, `ticks` (0: at once) |
 | `bridge` | 4 x 1 | The front tiles in its area come and go with a switch | `id`, `on`: off or on at first (off) |
-| `secret` | 3 x 2 | A secret area: once the player's body first touches it, the tiles drawn in front of the player (`front`, [tiles-ini.md](../formats/tiles-ini.md)) in its area go, from both planes, fading out over half a second, with a sound, and it counts as found | |
+| `secret` | 3 x 2 | A secret area: once the player's body first touches it, the tiles drawn in front of the player (`front`, [tiles-ini.md](../formats/tiles-ini.md)) in its area that do nothing else (of no `kind`: not water) go, from both planes, fading out over half a second, with a sound, and it counts as found | |
 | `holder` | | Takes a key gem of its colour, touched, and works its target, once | `color`, `target` |
 | `door` | 1 x 3 | Its front tiles go when the player touches it with a key gem of its colour, or a switch, plate or holder opens it; `color=none` takes no key | `id`, `color` (none) |
 | `zapper` | 1 x 4 | A beam along its area (down a tall one, across a wide one), fatal while lit: on for `on_ticks`, off for `off_ticks`, starting `delay` ticks late; a switch turns it off and on, and with `on=off` it starts off | `id`, `on` (on), `on_ticks` (90), `off_ticks` (90), `delay` (0) |
@@ -157,7 +157,7 @@ for good; Check says so.
 A secret area hides a room behind tiles that look like a wall but are
 drawn in front and aren't solid: the engine's hidden dirt and stone
 ([art.md](art.md)). Its other tiles stay, so its walls and floor can be
-in it too. The status window counts the level's secrets found, and the
+in it too, and so can water, which is drawn in front as well. The status window counts the level's secrets found, and the
 level's end gives game.ini's `secret_bonus` for each
 ([front-end.md](front-end.md#finishing)). A breakable wall
 ([tiles-ini.md](../formats/tiles-ini.md)) can close one off as well.
@@ -220,8 +220,9 @@ around, and what would keep it from being finished. In a level:
 - a gate that needs a mark no exit makes, more levels done than the game
   has, or more goal items than its levels have;
 - an exit whose Arrive At names nothing on the map it goes to (its Leads
-  To when that's a map; else any map with an entrance to its level), or
-  that leads to a level, where there's nowhere to arrive.
+  To when that's a map; else any map the level is played from: one with
+  an entrance to it, or to a level whose exit's Leads To leads on to it),
+  or that leads to a level, where there's nowhere to arrive.
 
 In the game as a whole:
 

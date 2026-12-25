@@ -371,6 +371,19 @@ void testEditorGroups(const std::filesystem::path &tmp) {
     CHECK(ed.level().tile(kFrontPlane, 2, 2) == tile::kBrick);
     ed.undo();
     CHECK(ed.tiles().groups.size() == builtin + 1);
+    // The brush is the group it was across an undo or a redo that moves the groups, and none once it's gone.
+    ed.setBrushGroup(made);
+    ed.deleteGroup(0);
+    CHECK(ed.brushGroup() == made - 1);
+    ed.undo();
+    CHECK(ed.brushGroup() == made && ed.tiles().groups[size_t(made)].name == "Bricks");
+    ed.redo();
+    CHECK(ed.brushGroup() == made - 1 && ed.tiles().groups[size_t(made - 1)].name == "Bricks");
+    ed.undo();
+    const int stones = ed.addGroup("Stones");
+    ed.setBrushGroup(stones);
+    ed.undo();
+    CHECK(ed.tiles().groups.size() == builtin + 1 && ed.brushGroup() == -1);
 }
 
 } // namespace

@@ -98,7 +98,8 @@ they walk at `water_walk`, and steer to it in the air; they sink by
 `water_gravity` a tick to at most `water_fall`, and a faster fall slows to
 it by 6 a tick, with a splash. A jump in water is a stroke up at `swim`,
 pressed as often as wanted; with the head out of the water, at its top,
-it's a whole jump, to leave it. The pogo stick stops in water. Enemies,
+it's a whole jump, to leave it. The pogo stick stops in water, and
+pogo pressed there doesn't start it. Enemies,
 shots and darts go through water as through air. Water isn't fatal:
 fatal water is tiles drawn as water whose kind is `hazard`.
 

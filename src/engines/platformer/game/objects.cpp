@@ -261,7 +261,7 @@ std::vector<ObjectSpec> makeSpecs() {
          3,
          2,
          "",
-         "Its tiles drawn in front go once the player comes in, and it counts as found",
+         "Its tiles drawn in front that do nothing else go once the player comes in, and it counts as found",
          {}},
         {"holder",
          "Gem Holder",
@@ -636,6 +636,30 @@ std::vector<Problem> checkGame(const Project &project, const std::vector<std::pa
         return std::any_of(map.objects.begin(), map.objects.end(),
                            [&](const LevelObject &o) { return o.prop("id") == id; });
     };
+    // The maps each level is played from, by its name in lower case: those with an entrance to it, and those of a
+    // level whose exit leads on to it, as the game goes back to the map it came from.
+    std::map<std::string, std::vector<const Level *>> fromMaps;
+    for (const auto &entry : levels) {
+        const Level &map = entry.second;
+        if (map.kind != LevelKind::kMap)
+            continue;
+        std::vector<std::string> todo;
+        for (const LevelObject &o : map.objects)
+            if (o.type == "entrance")
+                todo.push_back(text::toLower(objectProp(o, "level")));
+        std::set<std::string> seen;
+        while (!todo.empty()) {
+            const std::string name = todo.back();
+            todo.pop_back();
+            const auto found = byFile.find(name);
+            if (found == byFile.end() || found->second->kind != LevelKind::kLevel || !seen.insert(name).second)
+                continue;
+            fromMaps[name].push_back(&map);
+            for (const LevelObject &o : found->second->objects)
+                if (o.type == "exit" && !objectProp(o, "to").empty())
+                    todo.push_back(text::toLower(objectProp(o, "to")));
+        }
+    }
     bool wins = false;
     for (const auto &entry : levels) {
         const std::string &file = entry.first;
@@ -671,14 +695,9 @@ std::vector<Problem> checkGame(const Project &project, const std::vector<std::pa
                     add(the + " arrives at " + arrive + ", but leads to a level, not a map", int(i));
                 else if (!to.empty())
                     there = target == byFile.end() || named(*target->second, arrive);
-                else
-                    for (const auto &[mapFile, map] : levels)
-                        there =
-                            there || (map.kind == LevelKind::kMap && named(map, arrive) &&
-                                      std::any_of(map.objects.begin(), map.objects.end(), [&](const LevelObject &o) {
-                                          return o.type == "entrance" &&
-                                                 text::toLower(objectProp(o, "level")) == text::toLower(file);
-                                      }));
+                else if (const auto maps = fromMaps.find(text::toLower(file)); maps != fromMaps.end())
+                    there = std::any_of(maps->second.begin(), maps->second.end(),
+                                        [&](const Level *map) { return named(*map, arrive); });
                 if (!there && (to.empty() || target == byFile.end() || target->second->kind == LevelKind::kMap))
                     add(the + " arrives at " + arrive + ", which isn't the name of anything on the map it goes to",
                         int(i));

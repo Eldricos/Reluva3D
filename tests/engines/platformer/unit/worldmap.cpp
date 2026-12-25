@@ -189,6 +189,20 @@ void testCheckLinks() {
     CHECK(has(found, "a.lvl: The Exit Door at 8,0 arrives at west, but leads to a level, not a map"));
     CHECK(found.size() == 9);
 
+    // A level played from the map by way of another's Leads To goes back to that map: its Arrive At is on it.
+    Level home = mapLevel();
+    home.objects.push_back(object("entrance", 5, 3, {{"level", "a.lvl"}, {"id", "west"}}));
+    Level first = plainLevel();
+    first.objects[1].props = {{"to", "b.lvl"}};
+    Level second = plainLevel();
+    second.final = true;
+    second.objects[1].props = {{"arrive", "west"}};
+    second.objects.push_back(object("exit", 6, 0, {{"arrive", "north"}}));
+    const std::vector<std::string> onward =
+        lines(checkGame(project, {{"world.lvl", home}, {"a.lvl", first}, {"b.lvl", second}}, all));
+    CHECK((onward == std::vector<std::string>{"b.lvl: The Exit Door at 6,0 arrives at north, which isn't the name of "
+                                              "anything on the map it goes to"}));
+
     // Without a map: a level whose every exit leads somewhere of its own needs no Next Level, and what they lead
     // to is reached, so asked about too.
     Level one = plainLevel();

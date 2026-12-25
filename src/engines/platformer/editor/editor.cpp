@@ -1596,21 +1596,34 @@ void Editor::takeStep() {
 }
 
 void Editor::undo() {
+    const std::string brush = groupBrush() ? groupBrush()->name : std::string();
     const Parts changed = _history.undo(_level, _art.tiles(), _project);
     if (changed == 0) {
         message("Nothing to undo");
         return;
     }
+    keepBrushGroup(brush);
     undone(changed);
 }
 
 void Editor::redo() {
+    const std::string brush = groupBrush() ? groupBrush()->name : std::string();
     const Parts changed = _history.redo(_level, _art.tiles(), _project);
     if (changed == 0) {
         message("Nothing to redo");
         return;
     }
+    keepBrushGroup(brush);
     undone(changed);
+}
+
+void Editor::keepBrushGroup(const std::string &name) {
+    // By its name, as a group made or deleted moves the others; gone, the brush is tiles again.
+    if (name.empty())
+        return;
+    const std::vector<TileGroup> &groups = _art.tiles().groups;
+    const auto it = std::find_if(groups.begin(), groups.end(), [&](const TileGroup &g) { return g.name == name; });
+    _brushGroup = it == groups.end() ? -1 : int(it - groups.begin());
 }
 
 void Editor::undone(Parts changed) {

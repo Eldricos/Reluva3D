@@ -1388,6 +1388,7 @@ void testSecret() {
         for (int y = 10; y < 12; ++y)
             level.setTile(kFrontPlane, x, y, tile::kSecretDirt);
     level.setTile(kBackPlane, 11, 10, tile::kCave);
+    level.setTile(kFrontPlane, 11, 11, tile::kWater);       // drawn in front too, but it's water: it stays
     level.setTile(kFrontPlane, 13, 11, tile::kSecretStone); // outside it
     level.objects.push_back(object("secret", 10, 10, {}, 3, 2));
     Play play(level);
@@ -1401,6 +1402,7 @@ void testSecret() {
     CHECK(std::count(sounds.begin(), sounds.end(), Sfx::kSecret) == 1);
     CHECK(play.world.level().tile(kFrontPlane, 12, 11) == 0 && play.world.level().tile(kFrontPlane, 10, 10) == 0);
     CHECK(play.world.level().tile(kBackPlane, 11, 10) == tile::kCave);
+    CHECK(play.world.level().tile(kFrontPlane, 11, 11) == tile::kWater);
     CHECK(play.world.level().tile(kFrontPlane, 13, 11) == tile::kSecretStone);
     const Actor *secret = play.find(ActorType::kSecret);
     CHECK(secret && !secret->on && secret->timer > 0);

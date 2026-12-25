@@ -789,6 +789,29 @@ void testWater() {
     p.state = PlayerState::kPogo;
     play.run(1);
     CHECK(play.p().state == PlayerState::kAir);
+    // Nor does it start there: on the floor, or landing on it, pogo pressed is no bounce out.
+    for (const bool landing : {false, true}) {
+        Play pool(level);
+        Player &q = pool.world.player();
+        q.x = 15 * kTileUnits;
+        pool.run(30);
+        CHECK(pool.p().state == PlayerState::kGround && pool.p().y == kFloor);
+        if (landing) {
+            q.y = kFloor - t.waterFall;
+            q.vy = t.waterFall;
+            q.state = PlayerState::kAir;
+        }
+        pool.world.takeSounds();
+        pool.run(1, press(&Controls::pogo));
+        int top = pool.p().y;
+        for (int i = 0; i < 120; ++i) {
+            pool.run(1);
+            top = std::min(top, pool.p().y);
+            CHECK(pool.p().state != PlayerState::kPogo);
+        }
+        const std::vector<Sfx> heard = pool.world.takeSounds();
+        CHECK(kFloor - top < kTileUnits && std::count(heard.begin(), heard.end(), Sfx::kPogo) == 0);
+    }
     // At the top, the head out of it: a whole jump, out.
     p.y = 4 * kTileUnits + kPlayerHeight / 2 + kTileUnits / 4;
     p.vy = 0;
