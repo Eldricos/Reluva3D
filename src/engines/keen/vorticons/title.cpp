@@ -57,8 +57,7 @@ void Title::printLines(uint16_t at, std::span<const Lines> parts, int row) const
         for (int i = 0; i < part.count; ++i) {
             std::string line = _game.data.program.string(at);
             at = uint16_t(at + line.size() + 1);
-            const auto ends = std::ranges::count(line, '\n');
-            std::erase(line, '\n');
+            const auto ends = std::erase(line, '\n');
             windows.setPlace(part.column, row);
             windows.print(line, Letters::kHighlit);
             row += int(ends);
@@ -104,10 +103,12 @@ Title::Page Title::aboutPage() const {
                 constexpr uint16_t kLineSize = 40;
                 Windows &windows = _game.windows;
                 drawPicture(17, 23, picture::kMakers);
+                int row = 9;
                 for (int i = 0; i < kLines; ++i) {
-                    windows.setPlace(7, 9 + i);
+                    windows.setPlace(7, row);
                     std::string line = _game.data.program.string(uint16_t(_game.episode.words().about + i * kLineSize));
-                    std::erase(line, '\n');
+                    // The last one of a paragraph has two.
+                    row += int(std::erase(line, '\n'));
                     windows.print(line, Letters::kHighlit);
                 }
             }};
