@@ -1,0 +1,3 @@
+# The record of testdrive.engine (tests/engines/testdrive/engine.cpp).
+# Written by `reluva-tests testdrive.engine --update`; review its diff before committing.
+detect.games: 0
