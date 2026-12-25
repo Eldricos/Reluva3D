@@ -1065,7 +1065,26 @@ fields, and there was no saved game of the program's to check one on.
   fall at about 642, `fturret28` at 786 and the yard at 844; the
   program's saves lose the first two between 744 and 788 and keep the
   others to 965 *(confirmed)*. Its battleship dies at 443 by (3541,
-  5012), where the program's goes on east and is by the yard at 478. The other
+  5012), where the program's goes on east and is by the yard at 478.
+  The yard's loss at 844 is the next wave's, four built at 747.7 by
+  (6480, 640 to 964) in both, sent through `borg_gate1` (6086, 866) to
+  the gate at (4354, 4695). The program's, read every 2 seconds from
+  752 to 764, fly in a line west, the cruiser `bcruise158` at 754
+  at (6369, 781) and 756 at (6225, 828) already in the gate, and all
+  four go in heading west (−1.2 to −1.9), and come out west of the far
+  gate, at least 545 from `fturret28` (4772, 4537); they stand there to
+  965, still, the battleship at full health, having fired at nothing. Reluva's
+  cruisers are pushed apart: the one from (6483, 747), 76 south of the
+  battleship and flying at it, steers 36° south of its queue point by
+  755 and is 66 south of the program's by 756, so it passes the point,
+  turns back north-east into the gate and comes out heading north-east;
+  so do the other cruiser and the destroyer. Those three come out 360
+  to 410 from that turret, take it as their target at 767.7, then the
+  yard. Where the program's join the queue, on their way or once
+  stopped, the dumps 2 seconds apart don't tell; Reluva's never come
+  within its 50 of their points before they turn *(confirmed)*. What
+  keeps the program's line apart and on its way, against Reluva's
+  avoidance, is open. The other
   missions' reruns with it, cut short at 829 to 1239 seconds where
   they ran 14 at once on four processors, part from the run before
   within 30 to 120 seconds, mostly by their freighters; Federation 2
