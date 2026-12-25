@@ -10,8 +10,10 @@
 #include <algorithm>
 #include <cstddef>
 #include <cmath>
+#include <cstdint>
 #include <map>
 #include <set>
+#include <unordered_map>
 #include <utility>
 
 namespace reluva::strata::edit {
@@ -50,18 +52,17 @@ void renumberSectorsAfterRemoving(Level &level, int removed) {
 }
 
 // Erases `walls`, giving each wall's number after: the others keep their order.
-std::vector<int> eraseWalls(Level &level, std::vector<int> walls) {
+std::vector<int> eraseWalls(Level &level, const std::vector<int> &walls) {
     std::vector<int> where(level.walls.size(), 0);
     for (int w : walls)
         where[size_t(w)] = kNone;
-    int n = 0;
-    for (int &w : where)
-        if (w != kNone)
-            w = n++;
-    std::stable_sort(walls.begin(), walls.end(), [](int a, int b) { return a > b; });
-    walls.erase(std::unique(walls.begin(), walls.end()), walls.end());
-    for (int w : walls)
-        level.walls.erase(level.walls.begin() + w);
+    size_t n = 0;
+    for (size_t i = 0; i < where.size(); ++i)
+        if (where[i] != kNone) {
+            level.walls[n] = level.walls[i];
+            where[i] = int(n++);
+        }
+    level.walls.resize(n);
     return where;
 }
 
@@ -90,6 +91,116 @@ std::vector<int> sweepVertices(Level &level, const std::vector<char> *only = nul
     }
     level.vertices = std::move(kept);
     return remap;
+}
+
+// Vertices by squares of the map, to find those near a point or a wall without looking at every one.
+class VertexGrid {
+public:
+    VertexGrid(const Level &level, std::vector<int> vertices) : _vertices(std::move(vertices)) {
+        for (int v : _vertices) {
+            const Vec2 p = level.vertices[size_t(v)];
+            _squares[key(square(p.x), square(p.y))].push_back(v);
+        }
+    }
+
+    // Those in the squares the box around `a` and `b`, `margin` out, overlaps, each once: some further off too.
+    void near(Vec2 a, Vec2 b, float margin, std::vector<int> &out) const {
+        const int x0 = square(std::min(a.x, b.x) - margin);
+        const int x1 = square(std::max(a.x, b.x) + margin);
+        const int y0 = square(std::min(a.y, b.y) - margin);
+        const int y1 = square(std::max(a.y, b.y) + margin);
+        // Over more squares than there are vertices (a long slanting wall), every vertex is quicker.
+        if ((int64_t(x1) - x0 + 1) * (int64_t(y1) - y0 + 1) > int64_t(_vertices.size())) {
+            out = _vertices;
+            return;
+        }
+        out.clear();
+        for (int y = y0; y <= y1; ++y)
+            for (int x = x0; x <= x1; ++x)
+                if (const auto it = _squares.find(key(x, y)); it != _squares.end())
+                    out.insert(out.end(), it->second.begin(), it->second.end());
+    }
+
+private:
+    static constexpr float kSize = 64;     // map units
+    static constexpr int kLimit = 1 << 20; // squares from 0 each way, far past the map's edge
+
+    static int square(float c) {
+        const float f = std::floor(c / kSize);
+        return f >= float(kLimit) ? kLimit : f >= float(-kLimit) ? int(f) : -kLimit;
+    }
+    static int64_t key(int x, int y) { return (int64_t(x) + kLimit) * (int64_t(2) * kLimit + 1) + y + kLimit; }
+
+    std::vector<int> _vertices;
+    std::unordered_map<int64_t, std::vector<int>> _squares;
+};
+
+// The sector a point is in, as Level::sectorAt() finds it with no hint: looked for only among the sectors whose
+// bounds take in the point's square of the map.
+class SectorFinder {
+public:
+    explicit SectorFinder(const Level &level) : _level(level), _box(level.bounds()) {
+        if (_box.empty())
+            return;
+        _w = square(_box.max.x - _box.min.x) + 1;
+        _h = square(_box.max.y - _box.min.y) + 1;
+        _squares.resize(size_t(_w) * size_t(_h));
+        for (size_t s = 0; s < level.sectors.size(); ++s) {
+            const Box &b = level.sectors[s].bounds;
+            if (b.empty())
+                continue;
+            for (int y = square(b.min.y - _box.min.y); y <= square(b.max.y - _box.min.y); ++y)
+                for (int x = square(b.min.x - _box.min.x); x <= square(b.max.x - _box.min.x); ++x)
+                    _squares[size_t(y) * size_t(_w) + size_t(x)].push_back(int(s));
+        }
+    }
+
+    int at(Vec2 p) const {
+        if (_squares.empty() || !_box.contains(p))
+            return kNone;
+        const size_t i = size_t(square(p.y - _box.min.y)) * size_t(_w) + size_t(square(p.x - _box.min.x));
+        for (int s : _squares[i])
+            if (_level.insideSector(s, p))
+                return s;
+        return kNone;
+    }
+
+private:
+    static constexpr float kSize = 256; // map units
+
+    // From the box's corner; a corner past the map's edge (an editor's slip) shares the last squares.
+    static int square(float d) { return int(std::clamp(d, 0.0f, 2 * kMaxCoordinate) / kSize); }
+
+    const Level &_level;
+    Box _box;
+    int _w = 0;
+    int _h = 0;
+    std::vector<std::vector<int>> _squares;
+};
+
+// Segment a-b cut to the part inside `box`, `margin` out; false if none of it is.
+bool clipToBox(Vec2 &a, Vec2 &b, const Box &box, float margin) {
+    const Vec2 d = b - a;
+    float t0 = 0;
+    float t1 = 1;
+    // Where the segment is on the inside of one edge: p t <= q.
+    const auto edge = [&t0, &t1](float p, float q) {
+        if (p == 0)
+            return q >= 0;
+        const float t = q / p;
+        if (p < 0)
+            t0 = std::max(t0, t);
+        else
+            t1 = std::min(t1, t);
+        return t0 <= t1;
+    };
+    if (!edge(-d.x, a.x - box.min.x + margin) || !edge(d.x, box.max.x + margin - a.x) ||
+        !edge(-d.y, a.y - box.min.y + margin) || !edge(d.y, box.max.y + margin - a.y))
+        return false;
+    const Vec2 from = a;
+    a = from + d * t0;
+    b = from + d * t1;
+    return true;
 }
 
 } // namespace
@@ -454,20 +565,28 @@ Joined joinMoved(Level &level, const std::vector<int> &moved) {
 
     // Vertices onto vertices: each merged into `into`, followed to the end of the chain.
     std::vector<int> into(nv);
-    for (size_t v = 0; v < nv; ++v)
+    std::vector<int> usedList;
+    for (size_t v = 0; v < nv; ++v) {
         into[v] = int(v);
+        if (used[v])
+            usedList.push_back(int(v));
+    }
+    const VertexGrid usedGrid(level, std::move(usedList));
+    std::vector<int> near;
     for (size_t v = 0; v < nv; ++v) {
         if (!isMoved[v] || !used[v] || into[v] != int(v))
             continue;
+        // The nearest; of those as near, the lowest numbered, whatever order the grid gives them in.
         int best = kNone;
         float bestD = kMerge;
-        for (size_t o = 0; o < nv; ++o) {
-            if (o == v || !used[o] || into[o] != int(o))
+        usedGrid.near(level.vertices[v], level.vertices[v], kMerge, near);
+        for (int o : near) {
+            if (o == int(v) || into[size_t(o)] != o)
                 continue;
-            const float d = length(level.vertices[o] - level.vertices[v]);
-            if (d < bestD) {
+            const float d = length(level.vertices[size_t(o)] - level.vertices[v]);
+            if (d < bestD || (best != kNone && d == bestD && o < best)) {
                 bestD = d;
-                best = int(o);
+                best = o;
             }
         }
         if (best == kNone)
@@ -501,6 +620,8 @@ Joined joinMoved(Level &level, const std::vector<int> &moved) {
     std::vector<char> touched;
     for (const Wall &w : level.walls)
         touched.push_back(isMoved[size_t(w.v1)] || isMoved[size_t(w.v2)]);
+    const VertexGrid allGrid(level, std::move(all));
+    const VertexGrid movedGrid(level, std::move(movedOnly));
     // Splitting adds the second half at the end, where this loop comes to it too.
     for (size_t wi = 0; wi < level.walls.size(); ++wi) {
         for (bool again = true; again;) {
@@ -513,18 +634,23 @@ Joined joinMoved(Level &level, const std::vector<int> &moved) {
             Box box;
             box.add(a);
             box.add(b);
-            for (int v : touched[wi] ? all : movedOnly) {
+            // At the lowest numbered vertex on it first, whatever order the grid gives them in.
+            int at = kNone;
+            (touched[wi] ? allGrid : movedGrid).near(a, b, kMerge, near);
+            for (int v : near) {
                 const Vec2 p = level.vertices[size_t(v)];
-                if (v == w.v1 || v == w.v2 || !box.contains(p, kMerge) || length(p - a) < kMerge ||
-                    length(p - b) < kMerge || distanceToSegment(p, a, b) >= kMerge)
+                if (v == w.v1 || v == w.v2 || (at != kNone && v > at) || !box.contains(p, kMerge) ||
+                    length(p - a) < kMerge || length(p - b) < kMerge || distanceToSegment(p, a, b) >= kMerge)
                     continue;
-                splitWallAt(level, int(wi), v);
-                const char moves = touched[wi];
-                touched.push_back(moves);
-                ++joined.splits;
-                again = true;
-                break;
+                at = v;
             }
+            if (at == kNone)
+                break;
+            splitWallAt(level, int(wi), at);
+            const char moves = touched[wi];
+            touched.push_back(moves);
+            ++joined.splits;
+            again = true;
         }
     }
 
@@ -639,14 +765,17 @@ bool followKilled(Thing &t, const ThingCatalog &things, const std::map<int, int>
     return true;
 }
 
-// Whether `p` lies inside one of `piece`'s sectors, further than kMerge from its walls.
-bool covered(const Level &piece, Vec2 p) {
+// Whether `p` lies inside one of `piece`'s sectors (as `sectors` finds them), further than kMerge from its walls.
+bool covered(const Level &piece, const SectorFinder &sectors, Vec2 p, std::vector<int> &near) {
     if (!piece.bounds().contains(p))
         return false;
-    for (const Wall &w : piece.walls)
+    piece.wallsNear(p, kMerge, near);
+    for (int wi : near) {
+        const Wall &w = piece.walls[size_t(wi)];
         if (distanceToSegment(p, piece.start(w), piece.end(w)) < kMerge)
             return false;
-    return piece.sectorAt(p) != kNone;
+    }
+    return sectors.at(p) != kNone;
 }
 
 } // namespace
@@ -773,15 +902,27 @@ std::vector<int> pasteSectors(Level &level, const Level &piece, Vec2 offset, con
         t.pos += offset;
     moved.rebuild();
     level.rebuild();
-    for (const Wall &p : moved.walls)
-        for (const Wall &w : level.walls)
+    // Each pasted wall compared only with the map's walls in the squares of its grid the wall passes through.
+    std::vector<int> near;
+    for (const Wall &p : moved.walls) {
+        Vec2 a = moved.start(p);
+        Vec2 b = moved.end(p);
+        // Within the map's grid, where wallsAlong() goes the whole way.
+        if (!clipToBox(a, b, level.bounds(), 1))
+            continue;
+        level.wallsAlong(a, b, near);
+        for (int wi : near) {
+            const Wall &w = level.walls[size_t(wi)];
             if (properlyCross(moved.start(p), moved.end(p), level.start(w), level.end(w))) {
                 error = "The pasted sectors would cross a wall.";
                 return {};
             }
+        }
+    }
+    const SectorFinder movedSectors(moved);
     for (const Wall &w : level.walls)
         for (Vec2 p : {level.start(w), level.end(w), (level.start(w) + level.end(w)) * 0.5f})
-            if (covered(moved, p)) {
+            if (covered(moved, movedSectors, p, near)) {
                 error = "The pasted sectors would cover a wall.";
                 return {};
             }
@@ -889,6 +1030,7 @@ std::vector<int> pasteSectors(Level &level, const Level &piece, Vec2 offset, con
 
     // Over a sector, a solid wall opens onto it, as a platform drawn in it does: found by the point just inside
     // the wall, so one lying along the sector's own side opens too, and the join then takes that side's place.
+    const SectorFinder levelSectors(level);
     for (size_t i = w0; i < work.walls.size(); ++i) {
         Wall &w = work.walls[i];
         if (w.twoSided())
@@ -896,7 +1038,7 @@ std::vector<int> pasteSectors(Level &level, const Level &piece, Vec2 offset, con
         const Vec2 a = work.start(w);
         const Vec2 b = work.end(w);
         const Vec2 inside = (a + b) * 0.5f + normalized(Vec2{a.y - b.y, b.x - a.x});
-        const int under = level.sectorAt(inside);
+        const int under = levelSectors.at(inside);
         if (under == kNone)
             continue;
         w.back = under;

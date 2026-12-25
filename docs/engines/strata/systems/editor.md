@@ -56,6 +56,12 @@ elsewhere, though it would join: two walls back to back that the drop
 doesn't touch stay two, and vertices no wall used before stay. The
 status line says what was joined.
 
+What's dropped or pasted is compared only with what's near it, by
+squares of the map, so the whole of a map of 45,000 walls dragged a
+step, or a copy of it pasted, is joined in about a tenth of a second in
+a release build, where comparing each of its vertices and walls with
+every other takes from seconds to more than a minute.
+
 ### Drawing
 
 - **Draw** (D): a sector corner by corner, each click a corner, closed by

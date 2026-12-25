@@ -385,6 +385,66 @@ void testJoinOnlyMoved(const std::filesystem::path &) {
     CHECK(level.walls.size() == 15 && level.vertices.size() == 14);
 }
 
+// `n` by `n` rooms 64 square, 64 apart, none touching another.
+Level separateRooms(const Kit &k, int n) {
+    Level level;
+    for (int y = 0; y < n; ++y)
+        for (int x = 0; x < n; ++x) {
+            const int s = int(level.sectors.size());
+            level.sectors.push_back(k.style().sector);
+            const int v = int(level.vertices.size());
+            const float x0 = float(x * 128);
+            const float y0 = float(y * 128);
+            for (Vec2 p : {Vec2{x0, y0}, Vec2{x0 + 64, y0}, Vec2{x0 + 64, y0 + 64}, Vec2{x0, y0 + 64}})
+                level.vertices.push_back(p);
+            for (int i = 0; i < 4; ++i) {
+                Wall w;
+                w.v1 = v + i;
+                w.v2 = v + (i + 1) % 4;
+                w.front = s;
+                w.frontSide.middle = k.style().wall;
+                level.walls.push_back(w);
+            }
+        }
+    level.rebuild();
+    return level;
+}
+
+// A map of 45,000 walls dragged whole a step, and a copy of it pasted beside it and into the gaps between its
+// rooms, opening onto each, are each joined at once: wall by wall, they would take a minute.
+void testJoinBigMap(const std::filesystem::path &) {
+    Kit k;
+    std::string error;
+    const int n = 106;
+    Level level = separateRooms(k, n);
+    CHECK(level.walls.size() > 44000);
+    std::vector<int> all(level.sectors.size());
+    for (size_t s = 0; s < all.size(); ++s)
+        all[s] = int(s);
+    const Level copy = edit::copySectors(level, all, k.things, k.style().wall);
+    std::vector<int> moved(level.vertices.size());
+    for (size_t v = 0; v < moved.size(); ++v) {
+        moved[v] = int(v);
+        level.vertices[v] += Vec2{8, 0};
+    }
+    level.rebuild();
+    const auto took = [](auto start) { return std::chrono::steady_clock::now() - start; };
+    auto start = std::chrono::steady_clock::now();
+    CHECK(!edit::joinMoved(level, moved).any());
+    CHECK(took(start) < std::chrono::seconds(1));
+
+    start = std::chrono::steady_clock::now();
+    CHECK(edit::pasteSectors(level, copy, {float(n * 128 + 512), 0}, k.things, error).size() == size_t(n * n));
+    CHECK(took(start) < std::chrono::seconds(1));
+
+    Level gaps = separateRooms(k, n);
+    edit::Joined joined;
+    start = std::chrono::steady_clock::now();
+    CHECK(edit::pasteSectors(gaps, copy, {64, 0}, k.things, error, &joined).size() == size_t(n * n));
+    CHECK(took(start) < std::chrono::seconds(1));
+    CHECK(joined.openings == n * (2 * n - 1) && countTwoSided(gaps) == joined.openings);
+}
+
 // Copied sectors keep their walls, things and messages, an opening onto what isn't copied made solid; pasted,
 // they join what they touch, their own tags renumbered and the others kept; a paste that would cross or cover
 // what's there is refused, and one inside a room opens onto it.
@@ -1592,6 +1652,7 @@ static const reluva::test::Suite
                {"many walls", [](const std::filesystem::path &tmp) { testManyWalls(tmp); }},
                {"joining", [](const std::filesystem::path &tmp) { testJoining(tmp); }},
                {"joining only what moved", [](const std::filesystem::path &tmp) { testJoinOnlyMoved(tmp); }},
+               {"joining a big map", [](const std::filesystem::path &tmp) { testJoinBigMap(tmp); }},
                {"copy and paste", [](const std::filesystem::path &tmp) { testCopyPaste(tmp); }},
                {"paste message tag", [](const std::filesystem::path &tmp) { testPasteMessageTag(tmp); }},
                {"paste kept tag", [](const std::filesystem::path &tmp) { testPasteKeptTag(tmp); }},
