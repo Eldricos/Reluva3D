@@ -37,7 +37,8 @@ public:
     double position() const { return _position; }
     /**
      * Goes to a place in the music: every note is let go, and the channels are
-     * set as they would be had it played up to there.
+     * set as they would be had it played up to there. One that's less than
+     * half as loud where it leaves as where it goes is cut, not left to ring.
      */
     void seek(double seconds);
     /** Lets go of every note. */
@@ -48,6 +49,9 @@ public:
     void setSpeed(double speed);
 
 private:
+    // Sets a channel as a synthesizer has it at the start, but for how its notes are heard.
+    void resetChannel(int channel, uint8_t volume, uint8_t expression, uint8_t pan);
+
     std::shared_ptr<const MidiFile> _file;
     Sink _sink;
     size_t _next = 0; // the next event

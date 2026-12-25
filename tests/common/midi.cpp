@@ -219,12 +219,70 @@ void testSequencer() {
     CHECK(near(player.position(), 0.35) && !player.finished());
     CHECK(sent.front() == Message({0x90, 62, 100}));
     // A seek restores the volume but starts no notes.
-    CHECK(std::count(sent.begin(), sent.end(), Message({0xb0, 7, 90})) == 1);
+    CHECK(std::count(sent.begin(), sent.end(), Message({0xb0, 7, 90})) > 0);
+    CHECK(std::count(sent.begin(), sent.end(), Message({0xb0, 7, 100})) == 0);
     CHECK(std::count(sent.begin(), sent.end(), Message({0x90, 60, 100})) == 0);
     CHECK(std::count(sent.begin(), sent.end(), Message({0xb3, 123, 0})) == 1);
     player.setLoop(false);
     player.advance(5);
     CHECK(player.finished() && near(player.position(), 1.5) && player.untilNext() == 0);
+    // Back at the start, each channel is as it was there, whatever has been changed since.
+    auto fading = std::make_shared<MidiFile>();
+    CHECK(!readMidi(midi(0, 100, {{0, 0x91, 60, 100, 100, 0xb1, 7, 0, 0, 0xc1, 40, 10, 0x91, 60, 0, 0, 0xff, 0x2f, 0}}),
+                    *fading));
+    MidiPlayer looping(fading, [](int rate) { return std::make_unique<FMSynth>(rate); });
+    looping.setLoop(true);
+    const auto loudest = [&looping](double seconds) {
+        std::vector<int16_t> out(size_t(seconds * 22050) * 2);
+        looping.read(out.data(), int(out.size() / 2), 22050);
+        return *std::max_element(out.begin(), out.end());
+    };
+    // The same part of the note both times: the tune is 0.55 s long.
+    (void)loudest(0.1);
+    const int first = loudest(0.35);
+    (void)loudest(0.2);
+    CHECK(first > 100 && std::abs(loudest(0.35) - first) < first / 4);
+    // What was faded out and still rings doesn't come back with the volume.
+    auto held = std::make_shared<MidiFile>();
+    CHECK(!readMidi(midi(0, 100, {{0, 0xc1, 48, 100, 0x91, 60, 100, 100, 0xb1, 7, 10, 10, 7, 0, 0, 0xff, 0x2f, 0}}),
+                    *held));
+    MidiPlayer fadingAway(held, [](int rate) { return std::make_unique<FMSynth>(rate); });
+    fadingAway.setLoop(true);
+    std::vector<int16_t> pass(size_t(1.05 * 22050) * 2);
+    const auto from = [&pass](double seconds) { return pass.begin() + std::ptrdiff_t(seconds * 22050) * 2; };
+    fadingAway.read(pass.data(), int(pass.size() / 2), 22050);
+    CHECK(*std::max_element(from(0.6), from(1)) > 1000);
+    fadingAway.read(pass.data(), int(pass.size() / 2), 22050);
+    CHECK(*std::max_element(from(0.02), from(0.45)) < 100); // the half second before the note
+    // One that's only quiet rings on into the next time round, and no louder, though the tune takes a moment
+    // to say how loud it is.
+    auto steady = std::make_shared<MidiFile>();
+    CHECK(!readMidi(midi(0, 100, {{0, 0xc1, 48, 10, 0xb1, 11, 40, 50, 0x91, 60, 100, 50, 0xff, 0x2f, 0}}), *steady));
+    MidiPlayer ringing(steady, [](int rate) { return std::make_unique<FMSynth>(rate); });
+    ringing.setLoop(true);
+    pass.resize(size_t(steady->seconds * 22050) * 2);
+    ringing.read(pass.data(), int(pass.size() / 2), 22050);
+    const int last = *std::max_element(from(0.5), pass.end());
+    ringing.read(pass.data(), int(pass.size() / 2), 22050);
+    CHECK(last > 100 && *std::max_element(from(0.02), from(0.07)) > last / 4);
+    const auto [low, high] = std::minmax_element(pass.begin(), from(0.07));
+    CHECK(*high < last * 5 / 4 && *low > -last * 5 / 4);
+    // Nor does it crackle, or jump to the other side: here all is heard on the left.
+    auto smooth = std::make_shared<MidiFile>();
+    CHECK(!readMidi(midi(0, 100, {{0, 0xc1, 48, 0, 0xb1, 10, 0, 50, 0x91, 60, 100, 100, 0xff, 0x2f, 0}}), *smooth));
+    MidiPlayer left(smooth, [](int rate) { return std::make_unique<FMSynth>(rate); });
+    left.setLoop(true);
+    pass.resize(size_t(smooth->seconds * 22050) * 2);
+    const auto bend = [&pass](size_t first, size_t end) { // the wave's sharpest
+        int most = 0;
+        for (size_t i = first + 4; i < end; i += 2)
+            most = std::max(most, std::abs(pass[i] - 2 * pass[i - 2] + pass[i - 4]));
+        return most;
+    };
+    left.read(pass.data(), int(pass.size() / 2), 22050);
+    const int usual = bend(pass.size() - 1000, pass.size());
+    left.read(pass.data(), int(pass.size() / 2), 22050);
+    CHECK(usual > 100 && bend(0, 1000) < usual * 3 / 2 && bend(1, 1000) < usual / 10);
     // A loop with no length ends.
     player.seek(0);
     player.setLoop(true, 9);
