@@ -3,6 +3,7 @@
 
 #include "common/save_replace.h"
 #include "engines/idtech3/eliteforce/sp_game_host.h"
+#include "engines/idtech3/eliteforce/sp_progress.h"
 #include "engines/idtech3/formats/entities.h"
 #include "engines/idtech3/games.h"
 #include "engines/idtech3/client/sp_play_page.h"
@@ -428,6 +429,13 @@ void SpPlayPage::runCommand(const std::string &line, bool fromGame) {
     } else if (cmd == "quit") {
         endGame();
         _ctx.requestPage = "Start";
+    } else if (cmd == "ui_closingcredits") {
+        // The menus' command, which the game gives as the story ends.
+        _credits = true;
+        judge();
+        if (_ui)
+            if (Error err = _ui->consoleCommand(line))
+                menusStopped(err);
     } else if (cmd == "turboliftmenu") {
         if (_ui && _game)
             if (Error err = _ui->setActiveMenu("turbolift"))
@@ -553,6 +561,14 @@ void SpPlayPage::start(int index, int32_t loadMode, raven::SaveReader *save) {
     const bool carried = std::exchange(_carried, false);
     const bool joined = _game && _game->clientGameRunning() && (carried || save);
     leaveGame();
+    // What a saved game or a level started afresh brings isn't earned now.
+    _credits = false;
+    if (_ctx.achievements) {
+        if (!carried)
+            _ctx.achievements->interrupt();
+        if (_ctx.achievements->play() == achievements::Play::kFair)
+            eliteforce::keepRulesFair(_cvars, carried || loadMode != 0);
+    }
     // The menus close as a level loads (SetActiveMenu(0)).
     if (_ui) {
         if (Error err = _ui->setActiveMenu(""))
@@ -670,7 +686,8 @@ void SpPlayPage::start(int index, int32_t loadMode, raven::SaveReader *save) {
 }
 
 bool SpPlayPage::readSave(const std::string &name, std::vector<uint8_t> &file) const {
-    // Those written here first, then the game folder's own.
+    // Those written here first, then the game folder's own: not in a fair
+    // session, whose saves are all its own.
     if (!_saveDir.empty()) {
         std::ifstream in(_saveDir / (name + ".sav"), std::ios::binary);
         if (in) {
@@ -678,6 +695,8 @@ bool SpPlayPage::readSave(const std::string &name, std::vector<uint8_t> &file) c
             return true;
         }
     }
+    if (_ctx.achievements && _ctx.achievements->play() == achievements::Play::kFair)
+        return false;
     return !_ctx.files.read("saves/" + name + ".sav", file);
 }
 
@@ -1126,6 +1145,7 @@ void SpPlayPage::runGame(uint64_t nowMs) {
     while (_game->levelTime() <= _clientTime) {
         if (Error err = _game->runFrame(false))
             return stop("The game stopped: " + err.message);
+        judge();
         ran = true;
         if (ms(serverStart) > kServerBudgetMs && _game->levelTime() <= _clientTime) {
             _clientTime = _game->levelTime() - 1;
@@ -1162,6 +1182,34 @@ void SpPlayPage::runGame(uint64_t nowMs) {
     _timing.client = ms(clientStart);
     if (_soundSystem)
         _soundSystem->endFrame();
+}
+
+std::string SpPlayPage::report() const {
+    const bool running = _game && _game->clientGameRunning();
+    return "level: " + (running ? _map : "none") + (_error.empty() ? "" : "; " + _error) +
+           (_lastCommand.empty() ? "" : "; last: " + _lastCommand);
+}
+
+void SpPlayPage::judge() {
+    if (!_ctx.achievements || !_game || !_game->clientGameRunning())
+        return;
+    eliteforce::SpProgress::Source source;
+    source.map = _map;
+    const auto player = _game->entityInt(0, eliteforce::SpEntityLayout{}.client);
+    source.player = [this, player](int32_t offset) {
+        return int32_t(_game->cpu().read32(uint32_t(player) + uint32_t(offset)));
+    };
+    source.cvars = &_cvars;
+    source.expansion = _expansion;
+    source.credits = _credits;
+    if (_watchProgress)
+        for (const std::string &name : eliteforce::SpProgress::facts()) {
+            const std::optional<int64_t> now = eliteforce::SpProgress::fact(source, name);
+            const auto [last, first] = _lastProgress.try_emplace(name, now);
+            if (first ? now.has_value() : std::exchange(last->second, now) != now)
+                _watchProgress(name, now);
+        }
+    _ctx.achievements->tick([&source](const std::string &name) { return eliteforce::SpProgress::fact(source, name); });
 }
 
 void SpPlayPage::pollJoystick() {

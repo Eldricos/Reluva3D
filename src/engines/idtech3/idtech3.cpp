@@ -20,6 +20,8 @@
 #include "engines/idtech3/client/session.h"
 #include "engines/idtech3/client/sp_play_page.h"
 #include "engines/idtech3/client/player_input.h"
+#include "engines/idtech3/eliteforce/play_files.h"
+#include "engines/idtech3/eliteforce/sp_progress.h"
 #include "engines/idtech3/filesystem.h"
 #include "engines/idtech3/games.h"
 
@@ -338,9 +340,24 @@ public:
         caps.maximumSafeFps = caps.actionBindings ? 120 : 0;
         if (caps.actionBindings)
             caps.joystickEventMode = JoystickEventMode::kRaw;
-        caps.achievementsRestriction =
-            "None have been made yet: the game's logic, as Reluva runs it, doesn't report its progress for them.";
+        if (gameId == "stvef")
+            caps.achievementFacts = eliteforce::SpProgress::facts();
         return caps;
+    }
+
+    std::vector<std::string> fairPlayProblems(const GameTarget &target) const override {
+        const auto setting = [&target](const char *key) {
+            const auto it = target.settings.find(key);
+            return it == target.settings.end() ? std::string() : it->second;
+        };
+        std::vector<std::string> problems =
+            alteredPlayFiles(eliteforce::playFiles(target.path, target.savePath, setting("expansion") != "0"),
+                             eliteforce::playReleases());
+        for (const std::string &name : eliteforce::looseData(target.path, target.savePath))
+            problems.push_back("The game could read \"" + name + "\" in place of its own data: move it away.");
+        if (!setting("mod").empty())
+            problems.emplace_back("Its Mod setting has a mod to play: choose None.");
+        return problems;
     }
 
     std::vector<SavedGameInfo> savedGames(const GameTarget &target) const override {

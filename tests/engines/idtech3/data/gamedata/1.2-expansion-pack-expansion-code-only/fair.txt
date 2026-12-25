@@ -1,0 +1,30 @@
+fair: > set g_spskill 1
+fair: level: none, last: set g_spskill 1
+fair: > map borg1
+fair: [progress] level: 1
+fair: [progress] skill: 1
+fair: [progress] brig: 0
+fair: [progress] credits: 0
+fair: [progress] hirogen: 0
+fair: [progress] foster: 0
+fair: [progress] odell: 0
+fair: [progress] csatlos: 0
+fair: [progress] imod: 0
+fair: [progress] harvesters: 0
+fair: [progress] isodesium: 0
+fair: level: borg1, last: map borg1
+fair: > wait 1
+fair: level: borg1, last: map borg1
+fair: > god
+fair: Cheats are not enabled on this server.
+fair: level: borg1, last: god
+fair: > setobjective 6 1 1
+fair: Cheats are not enabled on this server.
+fair: level: borg1, last: setobjective 6 1 1
+fair: > wait 0.2
+fair: level: borg1, last: setobjective 6 1 1
+fair: > maptransition borg2
+fair: [progress] level: 2
+fair: level: borg2, last: maptransition borg2
+fair: > wait 0.5
+fair: level: borg2, last: maptransition borg2

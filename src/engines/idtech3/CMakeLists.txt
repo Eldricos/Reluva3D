@@ -44,7 +44,9 @@ reluva_add_engine(idtech3
         eliteforce/net_client.cpp
         eliteforce/net_fields.cpp
         eliteforce/net_server.cpp
+        eliteforce/play_files.cpp
         eliteforce/sp_game_host.cpp
+        eliteforce/sp_progress.cpp
         eliteforce/sp_ui_host.cpp
         eliteforce/ui_host.cpp
         formats/bsp.cpp
@@ -91,6 +93,7 @@ reluva_add_engine_tools(idtech3
         tools/holomatch.cpp
         tools/network.cpp
         tools/single_player.cpp
+        tools/single_player_page.cpp
         tools/cinematics.cpp)
 
 # Its tests (tests/engines/idtech3/), in reluva-tests: the unit tests by
@@ -100,6 +103,7 @@ reluva_add_engine_tools(idtech3
 set(tests ${PROJECT_SOURCE_DIR}/tests/engines/idtech3)
 reluva_add_engine_tests(idtech3
     SOURCES
+        ${tests}/unit/achievements.cpp
         ${tests}/unit/formats.cpp
         ${tests}/unit/files.cpp
         ${tests}/unit/qvm.cpp
@@ -111,8 +115,8 @@ reluva_add_engine_tests(idtech3
         ${tests}/unit/game_code.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.formats unit.files unit.qvm unit.collision unit.sound unit.input unit.bots unit.network
-        unit.game-code engine)
+        unit.achievements unit.formats unit.files unit.qvm unit.collision unit.sound unit.input unit.bots
+        unit.network unit.game-code engine)
 
 # The engine test with Elite Force's own files: skipped unless RELUVA_STVEF
 # names the game's folder (ctest -L gamedata). See gamedata.cmake there.
@@ -120,4 +124,5 @@ reluva_add_gamedata_test(idtech3
     GAME stvef
     ENV RELUVA_STVEF
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release maps shaders models images holomatch menus single_player expansion cinematics)
+    STEPS release maps shaders models images holomatch menus single_player expansion cinematics
+          play-files progress fair)

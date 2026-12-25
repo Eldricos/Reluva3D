@@ -11,9 +11,9 @@ What can be checked by a program is checked automatically:
   render check, run by CI on every push.
 - **With your copy of the game:** the game-files test runs every map,
   model and shader, the game's code on several maps (Holomatch, single
-  player and the Expansion Pack, with saving and loading), the menus and
-  the videos, and compares the results with records. Run it after any
-  change:
+  player and the Expansion Pack, with saving and loading), what the
+  achievements are judged by, the menus and the videos, and compares the
+  results with records. Run it after any change:
 
   ```sh
   RELUVA_STVEF=/path/to/EliteForce ctest --test-dir build -L gamedata
@@ -138,6 +138,17 @@ save folder help.
 6. Joining a server running a mod. Reluva should switch to the mod and join
    again. If the player doesn't have the mod, it should download its paks
    (with `cl_allowDownload 1`).
+
+### Achievements
+
+With *Fair Play* on, and with it off:
+
+1. Playing a mission earns its achievements as it ends, once.
+2. Loading a saved game earns nothing by itself.
+3. With *Fair Play* on, a key bound to `god` in `efconfig.cfg` answers
+   *Cheats are not enabled on this server.*
+4. The holodeck's programs, and Virtual Voyager's: what each needs is on
+   [their page](systems/achievements.md).
 
 ### Input
 

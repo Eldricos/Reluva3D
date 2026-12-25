@@ -21,8 +21,10 @@
 #include <array>
 #include <chrono>
 #include <fstream>
+#include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -58,6 +60,14 @@ public:
     void update(uint64_t nowMs) override;
     bool uses3D() const override { return _renderer != nullptr; }
     bool takesKey(const Event &ev) const override;
+    /** Runs a command as typed at the original's console, for reluva-tool. */
+    void console(const std::string &line) { runCommand(line); }
+    /** For reluva-tool too: told of each fact the achievements are judged by, as it changes. */
+    void watchProgress(std::function<void(const std::string &fact, std::optional<int64_t> value)> watch) {
+        _watchProgress = std::move(watch);
+    }
+    /** For reluva-tool too: the level running and what was last reported, on a line. */
+    std::string report() const;
 
 private:
     // A level: new (loadMode 0), or a saved game's (1, or 2 for an
@@ -95,6 +105,10 @@ private:
     };
     std::unique_ptr<Cinematic> _cinematic;
     bool _introShown = false;
+    // How far the player is, to the achievements.
+    void judge();
+    std::function<void(const std::string &, std::optional<int64_t>)> _watchProgress;
+    std::map<std::string, std::optional<int64_t>> _lastProgress; // what it was last told
     // endGame() after the game's own Shutdown, which keeps the objectives
     // for the next level; without it where the game code has failed.
     void leaveGame();
@@ -175,6 +189,7 @@ private:
     std::string _spawnTarget;
     bool _loadTransition = false;
     bool _carried = false; // the next level is reached by either, in play
+    bool _credits = false; // the closing credits were asked for
     std::string _pendingTransition;
     bool _runningTransition = false;
     float _menuMouseX = 0;

@@ -81,6 +81,7 @@ what they do:
 | `x86-run`, `pe-info` | A DLL's exports and imports, and one of its functions run in the interpreter |
 | `ui-run` | The menus (QVM or DLL), with clicks, key presses, cvar sets and screenshots |
 | `game-run`, `sp-run` | Holomatch's server game, or single player's game, on a map: entities, frames, a joining player, saving and loading (`-saveload`), traces of every engine call (`-trace`) |
+| `sp-play`, `play-files` | Single player's page itself, given console commands and waits, with what the achievements are judged by as it changes; and the digests of the files fair play checks |
 | `demo-run`, `net-run`, `net-find`, `net-master` | Recorded matches; hosting or joining a server; the network's server lists |
 
 These runs report calls the host doesn't answer yet ("? not answered

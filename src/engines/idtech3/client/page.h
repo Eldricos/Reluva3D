@@ -32,6 +32,7 @@
 #include "engines/idtech3/render/model_cache.h"
 #include "engines/idtech3/render/world_renderer.h"
 
+#include "common/achievements.h"
 #include "common/archive.h"
 #include "audio/mixer.h"
 #include "common/events.h"
@@ -93,6 +94,8 @@ struct PageContext {
     // vid_restart run: the engine starts the game's files again if fs_game
     // changed (the menus' Mods screens), as Elite Force's engines do.
     bool requestRestart = false;
+    // The player's achievements (GameTarget::achievements), or null.
+    achievements::Session *achievements = nullptr;
     std::map<std::string, std::string> actionSettings;
     std::filesystem::path configSnapshotPath;
     std::string configSnapshotBytes;

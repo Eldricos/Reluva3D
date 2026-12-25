@@ -108,6 +108,9 @@ confirmed are in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 - **Cinematics** play under their plain names. The original also looks for
   `_lo` versions on slow machines, and has a check for the German release.
+- **In a fair session** (Reluva's own achievements), cheats and the makers'
+  settings do nothing, and the install's own saved games aren't seen. See
+  [achievements.md](systems/achievements.md#in-reluva).
 - **The `STRP` save chunk**, an engine table of the client's, is written
   empty and skipped when read.
 - **The game's code runs in an x86 interpreter,** not natively:

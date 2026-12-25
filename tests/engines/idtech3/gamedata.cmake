@@ -24,6 +24,13 @@
 #   expansion      the Expansion Pack's single player: Virtual Voyager and a
 #                  holodeck mission, saved and loaded (sp-run)
 #   cinematics     the videos decoded (bink-decode)
+#   play-files     the files fair play checks in single player, and the
+#                  release they are (play-files)
+#   progress       what achievements are judged by as it changes, and those
+#                  earned (sp-play), by console commands and cheats: levels
+#                  changed, saved, loaded and died on, and with the Expansion
+#                  Pack, Virtual Voyager's decks
+#   fair           a fair session, where the cheats do nothing (-fair)
 # A command that fails fails the step. What each prints (paths and timings
 # taken out) is checksummed, with a summary line, into a record:
 # tests/engines/idtech3/data/gamedata/<release>/<step>.txt. The step passes when
@@ -99,6 +106,24 @@ elseif(sp_dll STREQUAL "")
     string(APPEND slug "-no-single-player")
 endif()
 
+# Single player as it's played (idtech3 sp-play), kept as <name>: each
+# command, what it changes for the achievements and the level it leaves.
+# Not the rest: what the game prints as it starts a level varies.
+function(record_play name)
+    set(saves "${OUTPUT}/${STEP}/saves")
+    file(REMOVE_RECURSE "${saves}")
+    file(MAKE_DIRECTORY "${saves}")
+    run_tool(log idtech3 sp-play "${game_dir}" "${saves}" ${ARGN})
+    file(REMOVE_RECURSE "${saves}")
+    file(WRITE "${OUTPUT}/${STEP}/${name}.txt" "${log}")
+    string(REPLACE ";" "," log "${log}")
+    string(REGEX MATCHALL "(> |\\[progress\\] |level: |Cheats are)[^\n]*" lines "${log}")
+    foreach(line IN LISTS lines)
+        set(record "${record}${name}: ${line}\n")
+    endforeach()
+    set(record "${record}" PARENT_SCOPE)
+endfunction()
+
 if(STEP STREQUAL "release")
     string(STRIP "${detected}" detected)
     set(record "release: ${detected}\n")
@@ -155,6 +180,34 @@ elseif(STEP STREQUAL "cinematics")
         record_file(${video}.sound "${pcm}")
         file(REMOVE "${yuv}" "${pcm}")
     endforeach()
+elseif(STEP STREQUAL "play-files" OR STEP STREQUAL "progress" OR STEP STREQUAL "fair")
+    # With the Expansion Pack or, where its own code isn't there, without.
+    if(sp_dll STREQUAL "" AND xp_dll STREQUAL "")
+        message("SKIPPED: no single-player game code (efgamex86.dll) in ${game_dir}")
+        return()
+    endif()
+    set(without "")
+    if(xp_dll STREQUAL "")
+        set(without -noexpansion)
+    endif()
+    if(STEP STREQUAL "play-files")
+        record_run(play-files "release: " idtech3 play-files "${game_dir}" ${without})
+    elseif(STEP STREQUAL "fair")
+        record_play(fair ${without} -fair "set g_spskill 1" "map borg1" "wait 1" "god" "setobjective 6 1 1" "wait 0.2"
+                    "maptransition borg2" "wait 0.5")
+    else()
+        # Foster saved and Odell lost, which the levels after still know; a
+        # saved game loaded over a new game; a death; the brig.
+        record_play(story ${without} "map borg1" "wait 1" "setobjective 1 0 1" "setobjective 2 0 2" "wait 0.2"
+                    "maptransition borg2" "wait 0.5" "save here" "map holodeck" "wait 0.5" "load here" "wait 0.5"
+                    "load *respawn" "wait 0.5" "maptransition scavboss" "wait 0.5" "maptransition voy9" "wait 0.5"
+                    "maptransition _brig" "wait 0.5" "load *respawn" "wait 0.5")
+        if(NOT xp_dll STREQUAL "")
+            record_play(tour "set cg_virtualvoyager 1" "map tour/deck01" "wait 1" "loadtransition tour/deck15" "wait 1"
+                        "loadtransition tour/deck04" "wait 1" "loadtransition tour/deck15" "wait 1" "load *respawn"
+                        "wait 0.5" "load virtual" "wait 0.5")
+        endif()
+    endif()
 else()
     message(FATAL_ERROR "No step \"${STEP}\"")
 endif()

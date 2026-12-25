@@ -96,10 +96,14 @@ Error Session::run() {
         if (Error err = zip->open(path))
             return err;
         _files.add(std::move(zip), kDownloadPriority + ++added);
+        // Single player would read it too.
+        if (_target.achievements)
+            _target.achievements->becomeCasual("The game downloaded files from a server.");
         _shaders.load(_files, nullptr);
         return Error::success();
     };
     ctx.actionSettings = _target.settings;
+    ctx.achievements = _target.achievements;
     startSettings(ctx);
     // Opt in per target. Mods have separate native configuration and must
     // not share a baseline with the unmodified game.
@@ -188,6 +192,8 @@ Error Session::run() {
             return err;
         added = 0;
         ctx.gameDir = next;
+        if (_target.achievements && !next.empty())
+            _target.achievements->becomeCasual("A mod was chosen in the game's menus.");
         ctx.savePath = modSavePath(_target.savePath, next);
         ctx.cvars = CvarStore();
         ctx.bindings = KeyBindings();

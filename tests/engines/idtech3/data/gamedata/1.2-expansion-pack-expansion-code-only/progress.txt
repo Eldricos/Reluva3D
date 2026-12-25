@@ -1,0 +1,119 @@
+story: > map borg1
+story: [progress] level: 1
+story: [progress] skill: 0
+story: [progress] brig: 0
+story: [progress] credits: 0
+story: [progress] hirogen: 0
+story: [progress] foster: 0
+story: [progress] odell: 0
+story: [progress] csatlos: 0
+story: [progress] imod: 0
+story: [progress] harvesters: 0
+story: [progress] isodesium: 0
+story: level: borg1, last: map borg1
+story: > wait 1
+story: level: borg1, last: map borg1
+story: > setobjective 1 0 1
+story: [progress] foster: 1
+story: [progress] earned: Leave No One Behind
+story: level: borg1, last: setobjective 1 0 1
+story: > setobjective 2 0 2
+story: [progress] odell: 2
+story: level: borg1, last: setobjective 2 0 2
+story: > wait 0.2
+story: level: borg1, last: setobjective 2 0 2
+story: > maptransition borg2
+story: [progress] level: 2
+story: level: borg2, last: maptransition borg2
+story: > wait 0.5
+story: level: borg2, last: maptransition borg2
+story: > save here
+story: level: borg2, last: Saved here
+story: > map holodeck
+story: [progress] level: 3
+story: [progress] foster: 0
+story: [progress] odell: 0
+story: level: holodeck, last: map holodeck
+story: > wait 0.5
+story: level: holodeck, last: map holodeck
+story: > load here
+story: [progress] level: 2
+story: [progress] foster: 1
+story: [progress] odell: 2
+story: level: borg2, last: Loaded here
+story: > wait 0.5
+story: level: borg2, last: Loaded here
+story: > load *respawn
+story: level: borg2, last: Loaded here
+story: > wait 0.5
+story: level: borg2, last: Loaded here
+story: > maptransition scavboss
+story: [progress] level: 21
+story: [progress] earned: That Wasn't In The Manual
+story: [progress] earned: Not On My Ship
+story: [progress] earned: Sleepwalker
+story: level: scavboss, last: maptransition scavboss
+story: > wait 0.5
+story: level: scavboss, last: maptransition scavboss
+story: > maptransition voy9
+story: [progress] level: 22
+story: [progress] earned: Finders Keepers
+story: level: voy9, last: inGameCinematic st_10
+story: > wait 0.5
+story: level: voy9, last: inGameCinematic st_10
+story: > maptransition _brig
+story: [progress] level: none
+story: [progress] brig: 1
+story: [progress] earned: Conduct Unbecoming
+story: level: _brig, last: maptransition _brig
+story: > wait 0.5
+story: level: _brig, last: maptransition _brig
+story: > load *respawn
+story: [progress] level: 22
+story: [progress] brig: 0
+story: level: voy9, last: inGameCinematic st_10
+story: > wait 0.5
+story: level: voy9, last: inGameCinematic st_10
+tour: > set cg_virtualvoyager 1
+tour: level: none, last: set cg_virtualvoyager 1
+tour: > map tour/deck01
+tour: [progress] skill: 0
+tour: [progress] brig: 0
+tour: [progress] credits: 0
+tour: [progress] tour-figures: 0
+tour: [progress] tour-secrets: 0
+tour: [progress] tour-holodeck: 0
+tour: [progress] tour-transporter: 0
+tour: [progress] tour-deck-15: 0
+tour: [progress] tour-astrometrics: 0
+tour: [progress] tour-codes: 0
+tour: [progress] tour-shuttle: 0
+tour: [progress] tour-done: 0
+tour: [progress] warlord: 0
+tour: [progress] proton: 0
+tour: [progress] seven: 0
+tour: level: tour/deck01, last: map tour/deck01
+tour: > wait 1
+tour: level: tour/deck01, last: map tour/deck01
+tour: > loadtransition tour/deck15
+tour: [progress] tour-deck-15: 1
+tour: [progress] earned: Lower Decks
+tour: level: tour/deck15, last: Saved virtual
+tour: > wait 1
+tour: level: tour/deck15, last: Saved virtual
+tour: > loadtransition tour/deck04
+tour: level: tour/deck04, last: Saved virtual
+tour: > wait 1
+tour: level: tour/deck04, last: Saved virtual
+tour: > loadtransition tour/deck15
+tour: level: tour/deck15, last: Saved virtual
+tour: > wait 1
+tour: level: tour/deck15, last: Saved virtual
+tour: > load *respawn
+tour: level: tour/deck15, last: Loaded auto
+tour: > wait 0.5
+tour: level: tour/deck15, last: Loaded auto
+tour: > load virtual
+tour: level: tour/deck15, last: Loaded virtual
+tour: > wait 0.5
+tour: level: tour/deck15, last: Loaded virtual
