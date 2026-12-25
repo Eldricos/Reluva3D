@@ -2,11 +2,10 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Carmen Sandiego: the engine's MetaEngine, and its Engine, which so far
-// only reads the game's program and says it can't be played.
+// only reads the game's files and says it can't be played.
 
-#include "common/fs.h"
 #include "engines/carmen/detection.h"
-#include "engines/carmen/formats/program.h"
+#include "engines/carmen/game_data.h"
 #include "engines/engine.h"
 
 namespace reluva::carmen {
@@ -21,16 +20,11 @@ public:
     explicit CarmenEngine(const GameTarget &target) : _target(target) {}
 
     Error run() override {
-        const Release *release = findRelease(releases(), _target.path);
-        const auto file = fs::findFile(_target.path, kProgram);
-        if (!release || !file)
-            return Error::fail("The game's files in " + _target.path.string() +
-                               " are missing, damaged or of a release Reluva doesn't know. Verify Game Files, in the "
-                               "launcher, says which.");
-        Program program;
-        if (Error err = program.open(*file, release->program))
-            return Error::fail(std::string(kProgram) + ": " + err.message);
-        return Error::fail(std::string(kNotPlayable) + " So far it only recognises the game and checks its files.");
+        GameData data;
+        if (Error err = data.open(releases(), _target.path))
+            return err;
+        return Error::fail(std::string(kNotPlayable) +
+                           " So far it only recognises the game and checks its files.");
     }
 
 private:

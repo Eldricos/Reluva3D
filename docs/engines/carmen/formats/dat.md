@@ -1,6 +1,6 @@
 # Carmen Sandiego: resource files (`.DAT`)
 
-> **Status:** partial · **Code:** none yet · **Checked on:** version 1.1, all eight files, 927 resources · **Confidence:** confirmed unless marked
+> **Status:** decoded · **Code:** `src/engines/carmen/formats/resources.cpp`, `src/engines/carmen/game_data.cpp` · **Checked on:** version 1.1, all eight files, 927 resources · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -54,11 +54,11 @@ aren't. No bytes are left between them.
 | Ids | What |
 |---|---|
 | 1 to 3 | The tunes' instruments, a table for each kind of sound card ([sounds.md](sounds.md#the-instruments)) |
-| 30 to 998 | Sets of pictures: a set's own resource, then its pictures at the ids that follow ([pictures.md](pictures.md#a-set-of-pictures)) |
+| 30 to 998 | 36 sets of pictures, 282 in all: a set's own resource, then its pictures at the ids that follow ([pictures.md](pictures.md#a-set-of-pictures)) |
 | 71 to 75 | In no set: Acme's staff, in the colours of 800 |
 | 800, 6500 | Palettes alone, six and five of them, one after another |
-| 7001 | The dictionary the texts are written with ([text.md](text.md#the-dictionary)) |
-| 7050 to 9020 | Texts ([text.md](text.md#where-the-texts-are)) |
+| 7001 | A text: the dictionary the texts are written with ([text.md](text.md#the-dictionary)) |
+| 7050 to 9020 | 41 texts ([text.md](text.md#where-the-texts-are)) |
 
 ## Behaviour
 
@@ -69,12 +69,19 @@ are looked for by name in the current folder.
 
 ## In Reluva
 
-Not read yet: phase 3 of the [plan](../PLAN.md).
+`ResourceFile` reads a file whole and checks all of it as it's opened: the
+sizes, the order of the ids and every checksum. `GameData` opens the eight
+files and lists what each resource is, by the tables on this page. A
+damaged file is refused, by name, and the player is told of *Verify Game
+Files*.
+
+`reluva-tool carmen list` lists the resources, `carmen check` reads every
+one, and `carmen extract` writes them out as PNG, text, WAV and MIDI files.
 
 ## Sources and checks
 
 - **Where the facts come from:** the files compared, and the loader in
   `CARMEN.EXE` at the addresses above.
-- **How it was checked:** a prototype read all 927 resources. Every
-  checksum matches, each file's size is the sum of its header's two, and
+- **How it was checked:** `reluva-tool carmen check` reads all 927
+  resources, each to its exact end. Every checksum matches, each file's size is the sum of its header's two, and
   the resources fill their part of the file with nothing left over.

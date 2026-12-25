@@ -65,6 +65,26 @@ Character 0x1f is ø, as in the copyright's Brøderbund (DS:01a5).
 Characters 0x7f to 0x87 are drawings, such as an arrow, and not letters
 *(inferred)*.
 
+### The palette
+
+At DS:435e, a [palette](pictures.md#a-palette) of the 16 standard EGA
+colours, loaded as the game starts (0857:252e) *(from the code)*. It's what
+is on the screen before any set of pictures, and the one `BUBBLE.DAT`'s
+pictures are drawn in.
+
+### The suspects
+
+At DS:1154, 16 records of 8 bytes *(from the code)*:
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 5 | the suspect's traits: which string of each of [texts](text.md#where-the-texts-are) 9000 to 9004, from 1 |
+| 5 | 1 | which palette of `CAR4.DAT`'s 800 the portrait is in: 5 in all |
+| 6 | 2 | where the name is, in the data segment |
+
+The portraits are 850 to 865 of `DOSSIERS.DAT`, in the same order; the
+first suspect's is 866 instead in a case at rank 6 (02fb:00ca).
+
 ## Behaviour
 
 *(from the code)*, but for what's said to have been seen.
@@ -82,11 +102,11 @@ Characters 0x7f to 0x87 are drawings, such as an arrow, and not letters
 
 ## In Reluva
 
-`carmen::Program` unpacks the program and takes the font and the texts from
-it by their places, which `releases()` in
+`carmen::Program` unpacks the program and takes the font, the palette and
+the texts from it by their places, which `releases()` in
 `src/engines/carmen/detection.cpp` holds for each release. So far only the
 text above has its place there: each is added with the part of the game
-that shows it, and so is each table.
+that shows it, and so is each table. The suspects' isn't read yet.
 
 ## Sources and checks
 

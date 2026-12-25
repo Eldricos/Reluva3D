@@ -28,6 +28,9 @@ Error Program::open(const std::filesystem::path &file, const ProgramLayout &layo
     Font font;
     if (Error err = readFont(from(layout.font), font))
         return err;
+    Colors colors;
+    if (Error err = readPalette(from(layout.palette), colors))
+        return err;
     std::map<Text, std::string> texts;
     for (const auto &[id, offset] : layout.texts) {
         const auto rest = from(offset);
@@ -37,6 +40,7 @@ Error Program::open(const std::filesystem::path &file, const ProgramLayout &layo
         texts[id].assign(rest.begin(), end);
     }
     _font = std::move(font);
+    _colors = colors;
     _texts = std::move(texts);
     return Error::success();
 }

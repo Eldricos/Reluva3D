@@ -22,6 +22,8 @@ elseif(STEP STREQUAL "program")
     # Every letter and figure.
     record_run(font "characters from" carmen font "${game_dir}"
         "ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789")
+elseif(STEP STREQUAL "resources")
+    record_run(check " problems" carmen check "${game_dir}")
 endif()
 
 gamedata_end("${release}" "${version}")

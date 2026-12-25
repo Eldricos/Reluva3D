@@ -1,6 +1,6 @@
 # Carmen Sandiego: texts
 
-> **Status:** partial · **Code:** none yet · **Checked on:** version 1.1, every text of `CAR4.DAT` and `COUNTRY.DAT` · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/carmen/formats/text.cpp` · **Checked on:** version 1.1, every text of `CAR4.DAT` and `COUNTRY.DAT` · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -14,20 +14,30 @@ rest of the game's words are in its program
 ### A list of strings
 
 A byte, the count, then the strings, each ending in 0. Some lists have
-more strings than their count says: the program takes the count as how
-many there are to choose from, and finds the others by their place
-*(inferred)*.
+more strings than their count says: 8036 and 8037 have four and count two,
+8038 has six and counts three, and each place's objects are 12 and count
+nine. The program takes the count as how many there are to choose from, and
+finds the others by their place *(inferred)*. The dictionary has fewer than
+its count.
 
 ### In a string
 
 | Byte | What it stands for |
 |---|---|
-| 1 to 127 | itself, in ASCII |
+| 1 to 127 | itself, in ASCII; 31 is ø |
 | 128 to 254 | string 256 - byte of the dictionary, counting from 1 |
 | 255, then n | string n of a table in the program's memory (DS:59ec), which it fills in as it goes, and which is itself read this way *(from the code)* |
 
-Four values of n are used: 2, 3, 4 and 11. 11 is a country's name
-*(inferred)*.
+The strings of that table *(from the code)*; the texts use 2, 3, 4 and 11:
+
+| n | What | Filled in at |
+|---|---|---|
+| 1 to 5 | the thief's "he" at a sentence's start, "he", "his", "him" and "man", or the same for a woman: texts 8040 and 8041 | 02fb:0088 |
+| 8 | the thief's name | 02fb:005a |
+| 11 | a country's name | 0560:16c8 |
+
+The first five have their spaces with them, so a text has none beside the
+two bytes.
 
 ### The dictionary
 
@@ -42,10 +52,10 @@ In `CAR4.DAT`:
 | Ids | Strings | What |
 |---|---|---|
 | 7050 to 7053 | 3 each | What is said in the Lounge |
-| 8003 to 8045 | 2 to 22 each | Phrases the clues are made with, and the scanner's |
+| 8003 to 8045 | 2 to 22 each | Phrases the clues are made with, and the scanner's; the thief's pronouns (8040, 8041) |
 | 9000 to 9004 | 2, then 4 each | The suspects' traits: sex, hair, eyes, favourite artist, favourite author |
 | 9005 | 6 | Labels |
-| 9010 | 3 | Not known |
+| 9010 | 3 | Ends of sentences about going to a place *(inferred)* |
 | 9015 | 16 | The suspects |
 | 9020 | 24 | The answers to the encyclopedia question |
 
@@ -61,17 +71,19 @@ In `COUNTRY.DAT`, each place has five ([places.md](places.md)).
 
 ## In Reluva
 
-Not read yet: phase 3 of the [plan](../PLAN.md).
+`readTexts` reads a list, and `writeOut` puts in the dictionary's pieces and
+the names its caller gives. The data viewer and `reluva-tool` have no case
+to take the names from, and show `{he}`, `{his}`, `{him}` and `{country}`.
 
 ## Sources and checks
 
 - **Where the facts come from:** the files, and `CARMEN.EXE` at the
   addresses above.
-- **How it was checked:** a prototype wrote out every text of both files.
-  They read as clean English, with no byte left unexplained but the four
-  that take a string from memory.
+- **How it was checked:** `reluva-tool carmen extract` writes out every text
+  of both files, the same as a prototype in Python written apart from it.
+  They read as clean English, with no byte left unexplained.
 
 ## Open questions
 
-- What strings 2, 3 and 4 of the program's table are, and what text 9010
-  is for.
+- What the other strings of the program's table are, and where text 9010 is
+  used.

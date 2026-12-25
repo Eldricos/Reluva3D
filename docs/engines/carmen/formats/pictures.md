@@ -1,17 +1,17 @@
 # Carmen Sandiego: pictures and palettes
 
-> **Status:** partial · **Code:** none yet · **Checked on:** version 1.1, all 388 pictures · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/carmen/formats/picture.cpp`, `src/engines/carmen/game_data.cpp` · **Checked on:** version 1.1, all 407 pictures · **Confidence:** confirmed unless marked
 
 ## Overview
 
 Every picture is a resource of a [`.DAT` file](dat.md), with a header of
-six bytes and one of five packings. All are of 16 colours. The same ones
-serve each of the game's five displays: a palette says what its 16 colours
+six bytes and one of five packings. Nine are shapes of one colour; the
+rest are of 16. The same ones serve each of the game's five displays: a palette says what its 16 colours
 become on CGA, Hercules, EGA or Tandy, and MCGA or VGA.
 
 | File | Pictures |
 |---|---|
-| `CAR4.DAT` | 268 |
+| `CAR4.DAT` | 287 |
 | `COUNTRY.DAT` | 96 |
 | `DOSSIERS.DAT` | 17 |
 | `BUBBLE.DAT` | 7 |
@@ -40,15 +40,20 @@ The flags *(from the code)*:
 Unpacked, the rows follow each other from the top, each a whole number of
 bytes. At four bits a pixel, the left pixel is in a byte's high bits.
 
+**The shapes**, at one bit a pixel, are `CAR4.DAT`'s 45 (the credits), 52
+to 56 and 307 to 309. For VGA they're unpacked to 0 or 255 a pixel
+(0857:a19f), so they have no colour of their own: the game gives them one
+*(inferred)*.
+
 ### The packings
 
 | Packing | What | Pictures |
 |---|---|---|
-| 0 | none | 9 |
-| 1 | run-length, row by row | 12 |
-| 2 | run-length, down columns of bytes | 11 |
-| 3 | LZSS, row by row | 118 |
-| 4 | LZSS, down columns of bytes | 238 |
+| 0 | none | 12 |
+| 1 | run-length, row by row | 13 |
+| 2 | run-length, down columns of bytes | 16 |
+| 3 | LZSS, row by row | 124 |
+| 4 | LZSS, down columns of bytes | 242 |
 
 Down columns, the first bytes are the first byte of each row from top to
 bottom, then the second byte of each, and so on.
@@ -73,7 +78,7 @@ and the first byte goes to place 0x3be.
 
 | Offset | Size | Field |
 |---|---|---|
-| 0 | 2 | 0; in memory, the VGA colours it was given |
+| 0 | 2 | 0; in memory, a bit for each bank it was given |
 | 2 | 1 | how many colours: 16 |
 | 3 | 48 | for VGA: red, green and blue for each, 0 to 63 |
 | 51 | 16 | for CGA and Hercules: a byte for each colour |
@@ -90,32 +95,57 @@ that follow:
 | 1 | 1 | 0: a palette follows; else the set uses the one already loaded |
 | 2 | 99 | the palette, if there is one |
 
-`BUBBLE.DAT`'s set is the only one without a palette. The places' pictures,
-the suspects' and the staff's aren't in sets.
+`CAR4.DAT` has 36 sets. `BUBBLE.DAT`'s is the only one without a palette.
+
+### Which palette a picture is in
+
+*(from the code)*
+
+| Pictures | Palette |
+|---|---|
+| A set's | the set's own; for `BUBBLE.DAT`'s, the [program's](program.md#the-palette) |
+| A place's picture (+ 2) | the place's (+ 1) |
+| The object of a place (+ 3) | one of the five in `CAR4.DAT`'s 6500, by the place's number (0166:166f) |
+| The suspects, in `DOSSIERS.DAT` | the last of the six in `CAR4.DAT`'s 800 (02fb:00a0) |
+| Acme's staff, `CAR4.DAT`'s 71 to 75 | the first five of 800, one each (07cf:0011, 0444:102e) |
 
 ## Behaviour
 
-A set is loaded at 0857:1d4a and let go at 0857:1ebe *(from the code)*. On
-VGA each set takes 16 of the 256 colours, the first bank that's free, so
-sets on the screen together keep their own; the game stops with an error
-if there's none. A picture is unpacked at 0857:ab63.
+*(from the code)*
+
+- **Loading:** a set is loaded at 0857:1d4a and let go at 0857:1ebe, a
+  palette loaded at 0857:af08, and a picture unpacked at 0857:ab63.
+- **Banks:** on VGA each palette takes 16 of the 256 colours, the first
+  bank that's free (0857:a942), so sets on the screen together keep their
+  own; the game stops with an error if there's none. The program's own
+  palette has bank 0 from the start (0857:252e).
+- **Colour 0** isn't moved into the palette's bank (0857:a285), so on
+  screen it's always the first of VGA's 256: black, as it is in every
+  palette of the game.
+- **What's see-through** is up to how a picture is drawn, and the picture
+  doesn't say: one routine leaves out the pixels of colour 0 (0857:191d,
+  0857:3a26), another draws them.
 
 ## In Reluva
 
-Not read yet: phase 3 of the [plan](../PLAN.md). Only the VGA colours are
-planned for.
+`readPicture` unpacks any of them to a byte a pixel, and refuses one that
+isn't exactly its size. `GameData` lists every picture with the set it's
+in, and gives its colours by the table above. Only the VGA colours are
+read. In the data viewer, *B* leaves colour 0 out, and a shape is white.
 
 ## Sources and checks
 
 - **Where the facts come from:** the pictures themselves, and the loader
   and the unpackers in `CARMEN.EXE` (0857:a670, 0857:9fce, 0857:a004,
   0857:a3e2, 0857:a495).
-- **How it was checked:** a prototype unpacked all 388, each to its exact
-  size with no bytes left over. The 48 places' pictures were looked at, in
-  their VGA colours, and are whole.
+- **How it was checked:** `reluva-tool carmen check` unpacks all 407, each
+  to its exact size with no bytes left over, and a prototype in Python,
+  written apart from it, gives the same pixels and colours for every one.
+  All were looked at, in the colours above, and are whole.
 
 ## Open questions
 
 - What the two bytes a colour are for EGA and Tandy, and the byte for CGA
   and Hercules: needed only for those displays.
-- Which of a picture's colours is see-through, and how a picture says so.
+- Which pictures the game draws with colour 0 left out, and what colour it
+  gives each shape: each with its screen.

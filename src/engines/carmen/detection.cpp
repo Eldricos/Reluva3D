@@ -41,7 +41,7 @@ const std::vector<Release> &releases() {
           {"DIGISND1.DAT", 11995, "c899e59a3cc8d8d09cc441780e29d96f", "47520b960bf962bc5c29ccdec49b45bf"},
           {"DIGISND2.DAT", 93975, "a4aa35e73a8dbe8355fcb587755bc08d", "1a2e765a3096a12680178246d7015e16"},
           {"MIDISND.DAT", 14038, "42aa0ee2be2b265476937d17cd847a63", "755c15ea70bb144ba6d50ea3e55d5ccb"}},
-         {0x17d6, 0x3aea, {{Text::kAbout, 0x1ee4}}}},
+         {0x17d6, 0x3aea, 0x435e, {{Text::kAbout, 0x1ee4}}}},
     };
     return kReleases;
 }

@@ -5,6 +5,7 @@
 
 #include "common/types.h"
 #include "engines/carmen/formats/font.h"
+#include "engines/carmen/formats/picture.h"
 
 #include <cstdint>
 #include <filesystem>
@@ -22,6 +23,7 @@ enum class Text {
 struct ProgramLayout {
     uint16_t dataSegment = 0;
     uint16_t font = 0;
+    uint16_t palette = 0;
     std::map<Text, uint16_t> texts;
 };
 
@@ -35,11 +37,14 @@ public:
     Error open(const std::filesystem::path &file, const ProgramLayout &layout);
 
     const Font &font() const { return _font; }
+    /** The program's own colours, for the pictures that come with none. */
+    const Colors &colors() const { return _colors; }
     /** The text's bytes, or none if the release's layout doesn't have it. */
     const std::string &text(Text id) const;
 
 private:
     Font _font;
+    Colors _colors{};
     std::map<Text, std::string> _texts;
 };
 
