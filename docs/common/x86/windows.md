@@ -375,9 +375,14 @@ a host folder:
   and a name with a colon in it is no file's;
 - what the program writes can be kept in a folder of its own
   (`Drive::writable`), so the game's folder stays as it was; a file
-  changed is copied there at its first write, and a search lists both. A
-  file opened for writing that's never written isn't copied: Jedi Knight
-  opens its 150 MB of archives so, and only reads them;
+  changed is copied there at its first write. A file opened for writing
+  that's never written isn't copied: Jedi Knight opens its 150 MB of
+  archives so, and only reads them. A search is meant to list both
+  folders, but lists the writable one's alone once it has a copy of the
+  folder searched, as the root's always is: `FindFirstFileA` asks
+  `hostPath` for the drive's own folder, which gives the copy where
+  there is one. Changing it would change what the engines' programs
+  find, so it waits for a fix of its own, with their tests;
 - a CD drive is read-only, with its label and serial;
 - the stand-ins cover files (`CreateFileA` with each disposition's errors,
   a new file only in a folder that's there, `NUL`), searches, folders,
