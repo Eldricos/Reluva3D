@@ -492,7 +492,8 @@ With a module loaded from `modules/`, the order is this:
 - **How the order was checked:** the note's addresses were each read
   twice. `reluva-tool odyssey resources -modules` loads every module of
   the install and reads each resource each state supplies, and `find`
-  gives the overlaps in [the order of search](#the-order-of-search).
+  gives the overlaps in [the order of search](#the-order-of-search). The
+  game-files test records both (`tests/engines/odyssey/gamedata.cmake`).
 
 ## Open questions
 

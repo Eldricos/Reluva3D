@@ -229,6 +229,11 @@ this form, so none of it has been checked on the files.
   113,546 of them empty, 471 copies (189 names) labelled 0 on, no size
   that differs, none with a default, and globalcat's 1,185 rows and 17,629
   bytes of strings, appearance's 80 columns.
+- `reluva-tool odyssey formats <game folder> [-hash]` reads every table
+  of an install where it lies, in the archives and `Override/`, and
+  gives the same: 515 tables of 209 names, 19,838 rows, 4,268 columns,
+  313,749 cells. `-hash` adds an MD5 of every table as `2da` prints it,
+  which the game-files test records.
 - `odyssey.unit.tables` (`tests/engines/odyssey/unit/tables.cpp`) builds
   tables of both forms, those parted by NULs and with words for row
   labels among them, reads them, and checks each reject and each of the

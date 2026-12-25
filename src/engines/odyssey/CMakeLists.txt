@@ -26,6 +26,7 @@ reluva_add_engine_tools(odyssey
         tools/archives.cpp
         tools/checks.cpp
         tools/files.cpp
+        tools/formats.cpp
         tools/gff.cpp
         tools/resources.cpp
         tools/tables.cpp)
@@ -45,10 +46,10 @@ reluva_add_engine_tests(odyssey
     TOPICS
         unit.archives unit.detection unit.gff unit.resources unit.tables engine)
 
-# Its engine test with the game's own files, when it has one (see
-# docs/DEVELOPMENT.md, Engine tests):
-# reluva_add_gamedata_test(odyssey
-#     GAME <game id>
-#     ENV RELUVA_<GAME>
-#     SCRIPT ${tests}/gamedata.cmake
-#     STEPS release ...)
+# Its engine test with KotOR's own files, each step a test
+# (tests/engines/odyssey/gamedata.cmake; docs/DEVELOPMENT.md, Engine tests).
+reluva_add_gamedata_test(odyssey
+    GAME kotor
+    ENV RELUVA_KOTOR
+    SCRIPT ${tests}/gamedata.cmake
+    STEPS release archives formats resources)

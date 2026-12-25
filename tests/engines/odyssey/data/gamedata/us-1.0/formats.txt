@@ -1,0 +1,1 @@
+formats: 528d889dd45180a6 | formats: 78004 resources and 76 files, 11136 GFF, 515 2DA and 1 TLK decoded, 66428 of other kinds, 0 failures

@@ -281,6 +281,12 @@ tree, and writes a tree back:
   and how many are written byte for byte as they were, the structs and
   fields of each type they hold, where the others first differ
   (`--differing` names each), and every failure.
+- `reluva-tool odyssey formats <game folder> [-hash]` does the same for
+  every GFF of an install where it lies, in the archives and
+  `Override/`, with no copying out. Over US 1.0 it gives this page's
+  counts: 11,136 files of 21 kinds, 235,325 structs, 1,845,627 fields,
+  9,891 written byte for byte. `-hash` adds an MD5 of every tree as `gff`
+  prints it, which the game-files test records.
 - **Tests:** `odyssey.unit.gff` (`tests/engines/odyssey/unit/gff.cpp`)
   reads a file built by hand with a field of every type, its field and
   list indices after gaps; checks the writer's layout record by record;

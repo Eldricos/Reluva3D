@@ -171,6 +171,11 @@ How the program fetches a string by its reference (0x41ddf0):
   flags' three values with their texts and sounds, 3,418,564 bytes of
   text with 5,133 line feeds and none above 0x7f, and no length or
   variance but 0.
+- `reluva-tool odyssey formats <game folder> [-hash]` reads the
+  install's `dialog.tlk` with its other formats and gives the same
+  49,138 strings, 48,535 with text and 32,853 with a sound. `-hash` adds
+  an MD5 of every string as `tlk` prints it, which the game-files test
+  records.
 - `odyssey.unit.tables` (`tests/engines/odyssey/unit/tables.cpp`) builds
   talk tables, reads them, fetches each kind of string and of reference,
   and checks each reject.
