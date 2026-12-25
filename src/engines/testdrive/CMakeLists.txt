@@ -7,7 +7,13 @@ reluva_add_engine(testdrive
     ACCESSOR testdriveMetaEngine
     SOURCES
         testdrive.cpp
-        game_files.cpp)
+        game_data.cpp
+        game_files.cpp
+        formats/car.cpp
+        formats/pictures.cpp
+        formats/program.cpp
+        formats/scores.cpp
+        formats/tunes.cpp)
 
 # Its reluva-tool commands (reluva-tool help testdrive lists them).
 reluva_add_engine_tools(testdrive
@@ -21,9 +27,11 @@ set(tests ${PROJECT_SOURCE_DIR}/tests/engines/testdrive)
 reluva_add_engine_tests(testdrive
     SOURCES
         ${tests}/unit/detection.cpp
+        ${tests}/unit/formats.cpp
+        ${tests}/unit/program.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection engine)
+        unit.detection unit.formats unit.program engine)
 
 # Its engine test with the game's own files (docs/engines/testdrive/TESTING.md).
 reluva_add_gamedata_test(testdrive

@@ -3,13 +3,14 @@
 
 #pragma once
 
-// The files of an install: which the game needs, and whether each is whole.
+// The files of an install: which there are, which the game needs, and
+// whether each is whole.
 
+#include "common/types.h"
 #include "common/verify.h"
 
 #include <cstdint>
 #include <filesystem>
-#include <span>
 #include <string>
 #include <vector>
 
@@ -23,13 +24,14 @@ constexpr const char *kCarList = "CARS.TXT";
 constexpr const char *kTitlePictures = "TESTDRV.PES";
 /** The tunes. */
 constexpr const char *kTunes = "TDSND.SND";
+/** The best scores, which the game is played without if there are none. */
+constexpr const char *kScores = "SCORES";
 
-/**
- * The cars named in a CARS.TXT, in upper case: each is what its files'
- * names start with ("COUNTA" for COUNTA.PES). A line that can't be part of
- * a DOS file's name is left out.
- */
-std::vector<std::string> readCarList(std::span<const uint8_t> text);
+/** Every picture file: those that aren't one car's, then two for each of `cars`, as CARS.TXT names them. */
+std::vector<std::string> pictureFiles(const std::vector<std::string> &cars);
+
+/** Reads a file of the install in `dir`, its name in any case. The error names it. */
+Error readGameFile(const std::filesystem::path &dir, const std::string &name, std::vector<uint8_t> &out);
 
 /** Every file the game needs of the install in `dir`, those of the cars its list names among them. */
 std::vector<FileCheck> neededFiles(const std::filesystem::path &dir);

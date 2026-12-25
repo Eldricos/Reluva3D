@@ -1,0 +1,195 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "engines/testdrive/formats/program.h"
+
+#include "common/bytes.h"
+#include "common/dos_exe.h"
+
+#include <algorithm>
+#include <cstdlib>
+#include <functional>
+#include <optional>
+
+namespace reluva::testdrive {
+
+namespace {
+
+using Bytes = std::span<const uint8_t>;
+
+constexpr uint8_t kRoadEnd = 0xff;
+constexpr size_t kKindSize = 4;
+
+// Where the five roads and their kinds are, from the data segment's start.
+struct RoadTables {
+    Bytes data; // the data segment
+    std::array<size_t, Program::kStages> start{};
+    std::array<size_t, Program::kStages> length{};
+    size_t kinds = 0;
+};
+
+// The words at `at`, if they could be where the five roads start: the roads
+// are one after another, each ended by 0xff, and these words follow the last.
+// That tells where the data segment starts, which the words count from.
+std::optional<RoadTables> roadsBefore(Bytes image, size_t at) {
+    constexpr size_t kParagraph = 16;
+    RoadTables tables;
+    for (size_t i = 0; i < Program::kStages; ++i)
+        tables.start[i] = readLE16(&image[at + i * 2]);
+    if (std::ranges::adjacent_find(tables.start, std::greater_equal()) != tables.start.end())
+        return {};
+    size_t last = at - 1;
+    while (last > 0 && image[last - 1] != kRoadEnd)
+        last--;
+    if (last < tables.start.back() || (last - tables.start.back()) % kParagraph != 0)
+        return {};
+    tables.data = image.subspan(last - tables.start.back());
+    for (size_t i = 0; i < Program::kStages; ++i) {
+        const size_t end = i + 1 < Program::kStages ? tables.start[i + 1] : at - (image.size() - tables.data.size());
+        tables.length[i] = end - 1 - tables.start[i];
+        const Bytes road = tables.data.subspan(tables.start[i], tables.length[i]);
+        if (road.empty() || tables.data[end - 1] != kRoadEnd ||
+            std::ranges::any_of(road, [](uint8_t kind) { return kind >= Program::kRoadKinds; }))
+            return {};
+    }
+    // The kinds end where the first road starts.
+    if (tables.start[0] < Program::kRoadKinds * kKindSize)
+        return {};
+    tables.kinds = tables.start[0] - Program::kRoadKinds * kKindSize;
+    return tables;
+}
+
+bool readKinds(const RoadTables &tables, Program &out) {
+    constexpr int kSharpest = 20;
+    constexpr std::array kSlopes = {0, 8, 16, 32, 64};
+    for (size_t i = 0; i < Program::kRoadKinds; ++i) {
+        const auto field = [&](size_t n) { return int(int8_t(tables.data[tables.kinds + i * kKindSize + n])); };
+        out.roadKinds[i] = {field(0), field(1), field(2), field(3)};
+        if (std::abs(out.roadKinds[i].curve) > kSharpest ||
+            std::ranges::find(kSlopes, std::abs(out.roadKinds[i].slope)) == kSlopes.end())
+            return false;
+    }
+    return true;
+}
+
+bool findRoads(Bytes image, Program &out, Bytes &data) {
+    constexpr size_t kStarts = Program::kStages * 2;
+    for (size_t at = 1; at + kStarts <= image.size(); ++at) {
+        if (image[at - 1] != kRoadEnd)
+            continue;
+        const std::optional<RoadTables> tables = roadsBefore(image, at);
+        if (!tables || !readKinds(*tables, out))
+            continue;
+        for (size_t i = 0; i < Program::kStages; ++i) {
+            const Bytes road = tables->data.subspan(tables->start[i], tables->length[i]);
+            out.roads[i].assign(road.begin(), road.end());
+        }
+        data = tables->data;
+        return true;
+    }
+    return false;
+}
+
+// Where each letter is, by ASCII: nothing for the 32 control codes, then one
+// letter after another from the space on.
+bool findLetters(Bytes data, Program &out) {
+    constexpr size_t kControls = 32;
+    constexpr size_t kLetter = 8;
+    constexpr size_t kLeast = 'z' - ' ' + 1;
+    size_t none = 0; // words of 0 before
+    for (size_t at = 0; at + out.letters.size() * 2 <= data.size(); at += 2) {
+        const auto word = [&](size_t i) { return size_t(readLE16(&data[at + i * 2])); };
+        const size_t first = word(0);
+        if (first == 0) {
+            none++;
+            continue;
+        }
+        size_t count = 0;
+        if (none >= kControls)
+            while (kControls + count < out.letters.size() && word(count) == first + count * kLetter)
+                count++;
+        none = 0;
+        if (count < kLeast || first + count * kLetter > data.size())
+            continue;
+        for (size_t i = 0; i < count; ++i)
+            std::copy_n(&data[first + i * kLetter], kLetter, out.letters[kControls + i].begin());
+        return true;
+    }
+    return false;
+}
+
+// Sixteen colours and a black border. The EGA's usual ones, which the
+// program sets up the screen with, are there too.
+bool findPalette(Bytes data, Program &out) {
+    constexpr size_t kBorder = 16;
+    constexpr uint8_t kNotColour = 0xe8;
+    constexpr size_t kMostDifferent = 14; // at least so many
+    constexpr std::array<uint8_t, 16> kUsual = {0, 1, 2, 3, 4, 5, 6, 7, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17};
+    for (size_t at = 0; at + kBorder < data.size(); ++at) {
+        const Bytes colours = data.subspan(at, kBorder);
+        if (colours[0] != 0 || data[at + kBorder] != 0 ||
+            std::ranges::any_of(colours, [](uint8_t c) { return (c & kNotColour) != 0; }) ||
+            std::ranges::equal(colours, kUsual))
+            continue;
+        std::ranges::copy(colours, out.palette.begin());
+        std::array<uint8_t, 16> sorted = out.palette;
+        std::ranges::sort(sorted);
+        if (size_t(std::ranges::unique(sorted).begin() - sorted.begin()) >= kMostDifferent)
+            return true;
+    }
+    return false;
+}
+
+// Silence, then notes that each fall short of the one before by about a
+// semitone, for six octaves and more; the highest are all alike.
+bool findNotes(Bytes data, Program &out) {
+    constexpr size_t kLeast = 72;
+    constexpr size_t kMost = 128; // a note is a byte below that
+    constexpr double kSemitone = 1.0594630943592953;
+    constexpr double kNear = 0.01;
+    const auto word = [&](size_t at) { return readLE16(&data[at]); };
+    for (size_t at = 0; at + kMost * 2 <= data.size(); ++at) {
+        if (word(at) != 0)
+            continue;
+        size_t count = 1;
+        while (count < kMost) {
+            const double ratio = word(at + count * 2) / std::max(1.0, double(word(at + count * 2 + 2)));
+            if (ratio < kSemitone - kNear || ratio > kSemitone + kNear)
+                break;
+            count++;
+        }
+        if (count < kLeast)
+            continue;
+        out.noteDivisors = {0};
+        for (size_t i = 1; i < kMost && word(at + i * 2) != 0; ++i)
+            out.noteDivisors.push_back(word(at + i * 2));
+        return true;
+    }
+    return false;
+}
+
+} // namespace
+
+Error readProgram(std::span<const uint8_t> file, Program &out) {
+    out = {};
+    DosProgram program;
+    if (Error err = readDosProgram(file, program))
+        return err;
+    Bytes data;
+    if (!findRoads(program.image, out, data))
+        return Error::fail("the roads aren't in the program");
+    if (!findLetters(data, out) || !findPalette(data, out) || !findNotes(data, out))
+        return Error::fail("the letters, colours or notes aren't in the program");
+    return Error::success();
+}
+
+Color egaColor(uint8_t bits) {
+    constexpr uint8_t kBrown = 6;
+    // The screens of the time showed dark yellow as brown.
+    if ((bits & 0x17) == kBrown)
+        return {0xaa, 0x55, 0};
+    const auto level = [&](int bit) { return uint8_t((bits >> bit & 1 ? 0xaa : 0) + (bits & 0x10 ? 0x55 : 0)); };
+    return {level(2), level(1), level(0)};
+}
+
+} // namespace reluva::testdrive

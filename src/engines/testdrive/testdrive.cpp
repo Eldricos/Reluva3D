@@ -6,6 +6,7 @@
 
 #include "common/verify.h"
 #include "engines/engine.h"
+#include "engines/testdrive/formats/program.h"
 #include "engines/testdrive/game_files.h"
 
 namespace reluva::testdrive {
@@ -28,7 +29,8 @@ const std::vector<GameVariant> kVariants = {
       {kTunes, "eb3215bf93e4d7ddf29bd7f147facbac", 2679}}},
 };
 
-// Releases not listed yet, by their files alone; used only when nothing there matches.
+// Releases not listed yet, by their files alone; used only when nothing
+// there matches, and the program reads (TestdriveMetaEngine::detect).
 const std::vector<GameVariant> kFallback = {
     {kGameId,
      "Test Drive (EGA, unknown release)",
@@ -53,7 +55,16 @@ public:
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
         std::vector<DetectedGame> found = detectFromTable(id(), kVariants, dir);
-        return found.empty() ? detectFromTable(id(), kFallback, dir) : found;
+        if (!found.empty())
+            return found;
+        found = detectFromTable(id(), kFallback, dir);
+        // The game rests on the tables in its program, so a release whose
+        // aren't found can't be played, whatever its files are called.
+        std::vector<uint8_t> bytes;
+        Program program;
+        if (!found.empty() && (readGameFile(dir, kProgram, bytes) || readProgram(bytes, program)))
+            found.clear();
+        return found;
     }
 
     Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {

@@ -1,0 +1,99 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// The tables in Test Drive's program, found in ones made here
+// (tests/engines/testdrive/install.h).
+
+#include "engines/testdrive/formats/program.h"
+#include "tests/engines/testdrive/install.h"
+#include "tests/support/damage.h"
+#include "tests/support/test.h"
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+
+using namespace reluva;
+using testdrive::Program;
+
+namespace {
+
+void testTables() {
+    // Wherever its data is, packed or not.
+    for (const uint16_t segment : {uint16_t(1), uint16_t(0x40), uint16_t(0x1234)})
+        for (const bool packed : {false, true}) {
+            DosProgram image = test::makeProgramImage(segment);
+            image.relocations.clear();
+            Program program;
+            CHECK(!readProgram(packed ? test::writePackedDosProgram(image, 0) : test::writeDosProgram(image), program));
+            CHECK(program.roads[0].size() == 60 && program.roads[4].size() == 64);
+            CHECK(program.roads[0][39] == 98 && program.roads[2][40] == 2 && program.roads[4][63] == 27);
+            CHECK(program.roadKinds[0].special == -1 && program.roadKinds[0].curve == -20);
+            CHECK(program.roadKinds[0].slope == -8 && program.roadKinds[109].slope == 8);
+            CHECK(program.roadKinds[109].object == 109);
+            CHECK(program.letters[' '][0] == 0 && program.letters['A'][7] == 33 && program.letters['|'][0] == 92);
+            CHECK(program.letters[31][0] == 0 && program.letters[125][0] == 0);
+            CHECK(program.palette[7] == 0x16 && program.palette[15] == 0x17);
+            CHECK(program.noteDivisors.size() == 82 && program.noteDivisors[0] == 0);
+            CHECK(program.noteDivisors[1] == 61000 && program.noteDivisors[81] == 600);
+        }
+}
+
+// Each table spoilt in turn: the program is told from one that's whole.
+void testMissing() {
+    const DosProgram whole = test::makeProgramImage();
+    const auto start = [&](std::initializer_list<uint8_t> bytes) {
+        const auto found = std::search(whole.image.begin(), whole.image.end(), bytes.begin(), bytes.end());
+        CHECK(found != whole.image.end());
+        return size_t(found - whole.image.begin());
+    };
+    const auto spoilt = [&](size_t at, uint8_t byte) {
+        DosProgram copy = whole;
+        copy.image[at] = byte;
+        Program program;
+        return readProgram(test::writeDosProgram(copy), program).message;
+    };
+    const std::string noRoads = "the roads aren't in the program";
+    const size_t kinds = start({0xff, uint8_t(-20), 0xf8, 0});
+    const size_t road = kinds + Program::kRoadKinds * 4;
+    CHECK(spoilt(road, 98).empty());
+    CHECK(spoilt(road + 5, 110) == noRoads);  // a kind there isn't
+    CHECK(spoilt(road + 5, 0xff) == noRoads); // an end too soon
+    CHECK(spoilt(road + 60, 0) == noRoads);   // no end
+    CHECK(spoilt(kinds + 1, 21) == noRoads);  // a curve too sharp
+    CHECK(spoilt(kinds + 2, 9) == noRoads);   // a slope no road has
+    const std::string noOthers = "the letters, colours or notes aren't in the program";
+    CHECK(spoilt(start({5, 7, 0x16, 0, 0x10}), 0x20) == noOthers);
+    CHECK(spoilt(start({uint8_t(61000 & 0xff), uint8_t(61000 >> 8)}) + 1, 0) == noOthers);
+    Program program;
+    CHECK(readProgram({}, program).message == "not a DOS program");
+}
+
+void testDamaged() {
+    Program program;
+    test::eachDamaged(test::writePackedDosProgram(test::makeProgramImage(), 0), 300, [&](const test::TdBytes &copy) {
+        if (readProgram(copy, program))
+            return;
+        for (const auto &road : program.roads)
+            CHECK(!road.empty() && std::ranges::max(road) < Program::kRoadKinds);
+    });
+}
+
+void testColours() {
+    const auto is = [](uint8_t bits, int r, int g, int b) {
+        const Color c = testdrive::egaColor(bits);
+        return c.r == r && c.g == g && c.b == b;
+    };
+    CHECK(is(0, 0, 0, 0) && is(1, 0, 0, 0xaa) && is(4, 0xaa, 0, 0) && is(6, 0xaa, 0x55, 0));
+    CHECK(is(7, 0xaa, 0xaa, 0xaa) && is(0x10, 0x55, 0x55, 0x55) && is(0x16, 0xff, 0xff, 0x55));
+    CHECK(is(0x17, 0xff, 0xff, 0xff));
+}
+
+} // namespace
+
+static const test::Suite kSuite("testdrive.unit.program",
+                                {{"tables", [](const std::filesystem::path &) { testTables(); }},
+                                 {"tables missing", [](const std::filesystem::path &) { testMissing(); }},
+                                 {"damaged", [](const std::filesystem::path &) { testDamaged(); }},
+                                 {"colours", [](const std::filesystem::path &) { testColours(); }}});
