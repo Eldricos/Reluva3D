@@ -38,6 +38,8 @@ public:
     Error run() override {
         if (Error err = _game.open(_target.path))
             return err;
+        copySavesOnce(kMotherGooseName, _target.path, _target.savePath);
+        _game.setSaves(_target.savePath);
         if (Error err = _sys.initGraphics(kScreenWidth, kScreenHeight, PixelFormat::kCLUT8))
             return err;
         _sys.setPalette(kColours.data(), 0, int(kColours.size()));
@@ -141,7 +143,8 @@ public:
         // Its menus have none: Special holds the sound, the monitor and the joystick.
         caps.nativeControls = NativeControls::kLauncherOnly;
         caps.actionBindings = true;
-        caps.resumeRestriction = "Reluva can't save or load this game yet.";
+        caps.resumeRestriction =
+            "The game asks who is playing when it starts, and goes on from that child's saved game.";
         caps.pauseRestriction = "Pausing hasn't been tried with this game yet.";
         caps.fpsRestriction = "The game moves in steps of its own, as fast as its Speed menu says.";
         return caps;

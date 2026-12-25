@@ -47,35 +47,28 @@ private:
         in._stage.setView(figure(in, number), view, in._library.view(view));
     }
 
-    static void unload(Interpreter &in, ResourceType type, uint8_t number) {
-        if (!in._library.loaded(type, number))
-            return in._state.fail(std::string(resourceTypeName(type)) + " " + std::to_string(number) +
-                                  " is discarded, but isn't loaded.");
-        in._library.unload(type, number);
-        in._stage.redraw();
-    }
-
     static void drawPicture(Interpreter &in, uint8_t number) {
-        if (!in._library.loaded(ResourceType::kPicture, number))
-            return in._state.fail(numbered("Picture", number) + " is drawn, but isn't loaded.");
-        in._stage.drawPicture(*in._library.picture(number));
+        in.keepEvent({SavedEvent::Kind::kDrawPicture, number});
+        in.drawPicture(number);
     }
 
     static void addToPicture(Interpreter &in, Arguments a) {
-        const uint8_t loop = a[1];
-        const uint8_t cel = a[2];
-        const std::shared_ptr<const View> view = in._library.view(a[0]);
-        if (!view || !in._library.loaded(ResourceType::kView, a[0]) || loop >= view->loops.size() ||
-            cel >= view->loops[loop].cels.size())
-            return in._state.fail(numbered("View", a[0]) + " has nothing to add to the picture.");
-        in._stage.addToPicture(view->loops[loop].cels[cel], a[3], a[4], a[5], a[6]);
+        const auto priorityAndMargin = uint8_t(a[5] | a[6] << 4);
+        in.keepEvent({SavedEvent::Kind::kAddToPicture, 0, {a[0], a[1], a[2], a[3], a[4], priorityAndMargin}});
+        in.addToPicture(a[0], a[1], a[2], a[3], a[4], priorityAndMargin);
+    }
+
+    static void discard(Interpreter &in, ResourceType type, uint8_t number) {
+        in.keepEvent(
+            {type == ResourceType::kView ? SavedEvent::Kind::kDiscardView : SavedEvent::Kind::kDiscardPicture, number});
+        in.discard(type, number);
     }
 
     static void quit(Interpreter &in, uint8_t withoutAsking) {
         in.stopSound();
         if (withoutAsking != 1) {
             in.closeWindow();
-            in._screen.openWindow("Press ENTER to quit.\nPress ESC to keep playing.", {}, in);
+            in._screen.openWindow(in._texts.quit, {}, in);
             const bool sure = in.waitAtWindow();
             in.closeWindow();
             if (!sure)
@@ -115,12 +108,12 @@ const std::array<Interpreter::Actions::Entry, 116> Interpreter::Actions::kEntrie
 
     // Rooms, and other scripts.
     {"new.room", [](In &in, Arguments a) { in.changeRoom(a[0]); }},
-    {"load.logics", [](In &in, Arguments a) { in.load(ResourceType::kLogic, a[0]); }},
+    {"load.logics", [](In &in, Arguments a) { in.loadForRoom(ResourceType::kLogic, a[0]); }},
     {"call", [](In &in, Arguments a) { in.runScript(a[0]); }},
     {"call.v", [](In &in, Arguments a) { in.runScript(variable(in, a[0])); }},
 
     // Pictures and views.
-    {"load.pic", [](In &in, Arguments a) { in.load(ResourceType::kPicture, variable(in, a[0])); }},
+    {"load.pic", [](In &in, Arguments a) { in.loadForRoom(ResourceType::kPicture, variable(in, a[0])); }},
     {"draw.pic", [](In &in, Arguments a) { drawPicture(in, variable(in, a[0])); }},
     {"show.pic",
      [](In &in, Arguments) {
@@ -128,10 +121,10 @@ const std::array<Interpreter::Actions::Entry, 116> Interpreter::Actions::kEntrie
          in.closeWindow();
          in._stage.showPicture();
      }},
-    {"discard.pic", [](In &in, Arguments a) { unload(in, ResourceType::kPicture, variable(in, a[0])); }},
-    {"load.view", [](In &in, Arguments a) { in.load(ResourceType::kView, a[0]); }},
-    {"load.view.v", [](In &in, Arguments a) { in.load(ResourceType::kView, variable(in, a[0])); }},
-    {"discard.view", [](In &in, Arguments a) { unload(in, ResourceType::kView, a[0]); }},
+    {"discard.pic", [](In &in, Arguments a) { discard(in, ResourceType::kPicture, variable(in, a[0])); }},
+    {"load.view", [](In &in, Arguments a) { in.loadForRoom(ResourceType::kView, a[0]); }},
+    {"load.view.v", [](In &in, Arguments a) { in.loadForRoom(ResourceType::kView, variable(in, a[0])); }},
+    {"discard.view", [](In &in, Arguments a) { discard(in, ResourceType::kView, a[0]); }},
     {"add.to.pic", [](In &in, Arguments a) { addToPicture(in, a); }},
 
     // Figures: how they look.
@@ -234,7 +227,7 @@ const std::array<Interpreter::Actions::Entry, 116> Interpreter::Actions::kEntrie
      }},
 
     // Sounds.
-    {"load.sound", [](In &in, Arguments a) { in.load(ResourceType::kSound, a[0]); }},
+    {"load.sound", [](In &in, Arguments a) { in.loadForRoom(ResourceType::kSound, a[0]); }},
     {"sound", [](In &in, Arguments a) { in.playSound(a[0], a[1]); }},
     {"stop.sound", [](In &in, Arguments) { in.stopSound(); }},
 
@@ -259,8 +252,8 @@ const std::array<Interpreter::Actions::Entry, 116> Interpreter::Actions::kEntrie
      }},
     {"configure.screen",
      [](In &in, Arguments a) {
-         // The second is the row the player types in, which this game never lets them do.
          in._screen.setPictureRow(a[0]);
+         in._typingRow = a[1];
          in._statusRow = a[2];
      }},
     {"status.line.on",
@@ -309,15 +302,25 @@ const std::array<Interpreter::Actions::Entry, 116> Interpreter::Actions::kEntrie
 
     // The game itself.
     {"quit", [](In &in, Arguments a) { quit(in, a[0]); }},
-    // Saving and loading aren't here yet. Without a saved game there's
-    // nothing to load, and the player goes on to a new one.
-    {"save.game", [](In &, Arguments) {}},
-    {"restore.game", [](In &, Arguments) {}},
-    {"set.simple", [](In &, Arguments) {}},
-    // These mean nothing here: how much memory to keep for what is loaded,
-    // which game this is, and which of a CGA's two monitors is used.
-    {"script.size", [](In &, Arguments) {}},
-    {"set.game.id", [](In &, Arguments) {}},
+    {"save.game", [](In &in, Arguments) { in.saveGame(); }},
+    {"restore.game", [](In &in, Arguments) { in.restoreGame(); }},
+    {"set.simple",
+     [](In &in, Arguments a) {
+         constexpr size_t kLongest = 30;
+         in._saveName = in.string(a[0]).substr(0, kLongest);
+     }},
+    {"set.game.id",
+     [](In &in, Arguments a) {
+         constexpr size_t kLongest = 6;
+         in._gameId = in.messageText(a[0]).substr(0, kLongest);
+     }},
+    // There's always room for more here; a saved game says how much there was.
+    {"script.size",
+     [](In &in, Arguments a) {
+         in._mostEvents = a[0];
+         in._events.clear();
+     }},
+    // There's only one: a CGA has two.
     {"toggle.monitor", [](In &, Arguments) {}},
 }};
 

@@ -3,9 +3,12 @@
 
 #pragma once
 
+#include "engines/agi/formats/save.h"
+
 #include <cstdint>
 #include <deque>
 #include <optional>
+#include <utility>
 #include <vector>
 
 namespace reluva::agi {
@@ -64,17 +67,19 @@ private:
 /** Which keys work which controllers: `set.key`'s. */
 class KeyMap {
 public:
+    KeyMap() = default;
+    /** As a saved game has them. */
+    explicit KeyMap(std::vector<SavedKey> keys) : _keys(std::move(keys)) {}
+
     /** Gives a key to a controller; a key given twice stays the first one's. */
     void add(uint16_t key, uint8_t controller);
     /** The controller a key works, if it's one's. */
     std::optional<uint8_t> find(uint16_t key) const;
+    /** All of them, in the order given. */
+    const std::vector<SavedKey> &all() const { return _keys; }
 
 private:
-    struct Entry {
-        uint16_t key;
-        uint8_t controller;
-    };
-    std::vector<Entry> _entries;
+    std::vector<SavedKey> _keys;
 };
 
 } // namespace reluva::agi

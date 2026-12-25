@@ -184,9 +184,6 @@ do nothing:
 
 | Action | Why |
 |---|---|
-| `save.game`, `restore.game`, `set.simple` | Saving and loading come in phase 6 of [the plan](../PLAN.md#phases) |
-| `script.size` | It says how much memory to keep for what is loaded |
-| `set.game.id` | It's for the names of saved games, and for refusing another game's data |
 | `toggle.monitor` | There's one display |
 | `prevent.input` | Letting the player type between cycles, which it ends, is an action this game doesn't use |
 

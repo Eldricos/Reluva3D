@@ -26,6 +26,9 @@ reluva_add_engine(agi
         game/library.cpp
         game/menus.cpp
         game/motion.cpp
+        game/own_texts.cpp
+        game/save_folder.cpp
+        game/saving.cpp
         game/sound_output.cpp
         game/sound_player.cpp
         game/stage.cpp
@@ -67,6 +70,8 @@ reluva_add_engine_tests(agi
         ${tests}/unit/picture.cpp
         ${tests}/unit/resources.cpp
         ${tests}/unit/save.cpp
+        ${tests}/unit/save_folder.cpp
+        ${tests}/unit/saving.cpp
         ${tests}/unit/screen.cpp
         ${tests}/unit/sound.cpp
         ${tests}/unit/sound_player.cpp
@@ -78,7 +83,7 @@ reluva_add_engine_tests(agi
         ${tests}/engine.cpp
     TOPICS
         unit.canvas unit.code unit.detection unit.input unit.interpreter unit.logic unit.menus
-        unit.picture unit.resources unit.save unit.screen unit.sound unit.sound_player
+        unit.picture unit.resources unit.save unit.save_folder unit.saving unit.screen unit.sound unit.sound_player
         unit.stage unit.text unit.typed_words unit.view unit.words_objects engine)
 
 # Its engine test with Mixed-Up Mother Goose's own files (see

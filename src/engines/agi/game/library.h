@@ -41,6 +41,8 @@ public:
     Error load(ResourceType type, uint8_t number);
     /** Whether a resource counts as loaded. */
     bool loaded(ResourceType type, uint8_t number) const { return _loaded[size_t(type)][number]; }
+    /** The numbers of all of a kind that do. */
+    std::vector<uint8_t> loadedOf(ResourceType type) const;
     /** Makes a resource count as not loaded. */
     void unload(ResourceType type, uint8_t number) { _loaded[size_t(type)][number] = false; }
     /** The same for them all but logic 0, as for a new room. */

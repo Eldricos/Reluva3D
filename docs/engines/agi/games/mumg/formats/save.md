@@ -1,6 +1,6 @@
 # Mixed-Up Mother Goose: saved games (`MGSG.1`)
 
-> **Status:** decoded · **Code:** `src/engines/agi/formats/save.cpp` · **Checked on:** the English DOS release, one saved game · **Confidence:** confirmed unless marked
+> **Status:** decoded · **Code:** `src/engines/agi/formats/save.cpp` · **Checked on:** the English DOS release, saved games of its own and of Reluva's · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -126,13 +126,20 @@ A byte for its kind, and one for the number of what was loaded or drawn
 
 For each script in memory, its number and how far into its code it starts, 2
 bytes each: `set.scan.start` can move it from 0. `FFFF` ends them, with 2
-bytes after it that mean nothing (`0x1364`).
+bytes after it that mean nothing (`0x1364`). The original's list begins with
+script 0 twice, as the head of its list of scripts counts as one.
 
 ## In Reluva
 
-`parseSave` reads a saved game into what it stands for, without the places
-in memory and the text's settings. `reluva-tool agi save` prints it. Saving
-and loading come in phase 6 of [the plan](../PLAN.md#phases).
+`parseSave` reads a saved game into what it stands for, and `writeSave`
+writes one. How the game saves and loads is in
+[saving.md](../systems/saving.md). `reluva-tool agi save` prints what's in
+one.
+
+What means nothing to the original when it loads a game is written as 0: the
+places in memory, how many loops and cels a figure's view has, what is left
+over after a string's end and after the events used. Script 0 is in the last
+part once.
 
 ## Sources and checks
 
@@ -141,8 +148,13 @@ and loading come in phase 6 of [the plan](../PLAN.md#phases).
 - **How it was checked:** the saved game that came with this copy was read
   to its last byte. The child's name in it is also its string 6; its picture
   is its room's number and the last its events draw; the figures drawn have
-  views its events load. `agi.unit.save`, on a made-up save.
+  views its events load.
+- It was then written again by `writeSave`: as long, and the same but for
+  what means nothing. The original loads what Reluva writes
+  ([saving.md](../systems/saving.md#sources-and-checks)).
+- `agi.unit.save`, on a made-up save.
 
 ## Open questions
 
-- The state's `0x12f` and `0x13f`. No command here reads or sets them.
+- The state's `0x12f` and `0x13f`. No command here reads or sets them. In
+  the save that came with this copy the second is 15, and Reluva writes that.

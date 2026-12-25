@@ -143,10 +143,14 @@ void Screen::fillFramed(const Rect &part, uint8_t line) {
     fillPart({inside.right - 1, inside.top, inside.right, inside.bottom}, line);
 }
 
-void Screen::openWindow(std::string_view message, const WindowPlace &place, const TextValues &values) {
+Rect Screen::openWindow(std::string_view message, const WindowPlace &place, const TextValues &values) {
     // A width of 0 is the usual one (0x1cbf).
     const int width = place.width.value_or(0);
     TextBlock block = layOutText(message, width > 0 ? width : kUsualWidth, values);
+    if (place.lines) {
+        block.lines = *place.lines;
+        block.columns = width;
+    }
     // The original shows a message about its length in its place (0x1e10).
     block.lines = std::min(block.lines, kMostWindowLines);
     const int row = place.row.value_or((kMostWindowLines - block.lines) / 2 + 1);
@@ -161,6 +165,7 @@ void Screen::openWindow(std::string_view message, const WindowPlace &place, cons
     setTextColours(kBlack, kWhite);
     write(_pictureRow + row, column, block.text, column);
     _colours = colours;
+    return {column, _pictureRow + row, column + block.columns, _pictureRow + row + block.lines};
 }
 
 void Screen::closeWindow(const Canvas &canvas) {

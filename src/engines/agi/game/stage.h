@@ -11,56 +11,18 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <vector>
 
 namespace reluva::agi {
 
-/** How a figure's cels follow each other. */
-enum class Cycling : uint8_t { kForward, kToLast, kToFirst, kBackward };
-
-/** A figure: the player, or anything else that a room's scripts can move. */
-struct Figure {
-    uint8_t number = 0; ///< 0 is the player.
-    /** Its left edge and its lowest row, in a picture's pixels; and where it was before its last step. */
-    ///@{
-    int x = 0;
-    int y = 0;
-    int lastX = 0;
-    int lastY = 0;
-    ///@}
-    uint8_t view = 0;
-    uint8_t loop = 0;
-    uint8_t cel = 0;
+/** A figure as it's played with: what a saved game has of it, and what it's drawn by. */
+struct Figure : SavedFigure {
     std::shared_ptr<const View> drawings; ///< Its view; null until it's given one.
     std::shared_ptr<const Cel> drawn;     ///< Its cel, and the one it had when it was last shown.
     std::shared_ptr<const Cel> lastDrawn;
-    int width = 0; ///< Its cel's; kept from the last one while it has none.
-    int height = 0;
-    uint8_t priority = 0;
-    uint8_t direction = 0; ///< 0 standing still; 1 up, and on clockwise to 8, up and left.
-    Motion motion = Motion::kNormal;
-    Cycling cycling = Cycling::kForward;
-    uint8_t stepSize = 0;
-    /** Cycles from one step, or cel, to the next, and how many are left. */
-    ///@{
-    uint8_t stepTime = 0;
-    uint8_t stepsLeft = 0;
-    uint8_t celTime = 0;
-    uint8_t celsLeft = 0;
-    ///@}
-    uint16_t flags = 0; ///< Bits as in save.h.
-    /**
-     * What it was told, by a command that gives it something to do. As in
-     * the original they share these bytes, so that one can spoil another's:
-     * - end.of.loop, reverse.loop: the flag to set at the end.
-     * - move.obj: x, y, the step size to go back to, the flag to set there.
-     * - follow.ego: how near to come, the flag to set there, and how far
-     *   it still goes another way, having been in something's way.
-     * - wander: how many steps it still goes this way.
-     */
-    std::array<uint8_t, 4> told{};
 
     /** Whether it has every one of some flags. */
     bool has(uint16_t bits) const { return (flags & bits) == bits; }
@@ -102,10 +64,28 @@ public:
     /** Draws every figure again, though only to be seen where it's next shown, as the original does at each load. */
     void redraw();
 
-    /** Sets the row that figures' feet stay under. */
+    /** The row that figures' feet stay under. */
+    ///@{
     void setHorizon(int row) { _horizon = row; }
-    /** Sets the block: a part of the picture that figures don't walk into, or out of; none for an empty one. */
+    int horizon() const { return _horizon; }
+    ///@}
+    /** The block: a part of the picture that figures don't walk into, or out of; none for an empty one. */
+    ///@{
     void setBlock(const Rect &block) { _block = block; }
+    const Rect &block() const { return _block; }
+    ///@}
+
+    /**
+     * Goes back to a saved game's figures, without drawing them. What the
+     * game had loaded and drawn is then to be loaded and drawn again.
+     */
+    void startRestoring(const std::vector<SavedFigure> &figures);
+    /**
+     * Draws the figures given to startRestoring, once that is done.
+     * @param viewOf A view that's loaded; null for any other.
+     */
+    void finishRestoring(const std::vector<SavedFigure> &figures,
+                         const std::function<std::shared_ptr<const View>(uint8_t)> &viewOf);
 
     /** What the commands of these names do with a figure. */
     ///@{

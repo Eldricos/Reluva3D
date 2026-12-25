@@ -57,9 +57,10 @@ struct TextColours {
 
 /** Where a message's window goes. What isn't given is worked out from the message. */
 struct WindowPlace {
-    std::optional<int> row;    // of the first line, from the picture's first
-    std::optional<int> column; // of its left edge
-    std::optional<int> width;  // the widest a line may be, in letters
+    std::optional<int> row;     // of the first line, from the picture's first
+    std::optional<int> column;  // of its left edge
+    std::optional<int> width;   // the widest a line may be, in letters
+    std::optional<int> lines{}; // how many there's room for; it's then as wide as `width`, whatever the message
 };
 
 /** The screen as an EGA shows it: the picture, and letters and messages over it. */
@@ -73,6 +74,8 @@ public:
 
     /** Puts the picture's top at a row of letters, as `configure.screen` does. */
     void setPictureRow(int row) { _pictureRow = row; }
+    /** That row. */
+    int pictureRow() const { return _pictureRow; }
 
     /** Which half of a canvas's pixels is shown. */
     enum class Shown { kColours, kPriorities };
@@ -117,8 +120,11 @@ public:
     /** Whether the text screen is shown. */
     bool textScreenOpen() const { return _textScreen; }
 
-    /** Shows a message in a window, in place of one that's open. */
-    void openWindow(std::string_view message, const WindowPlace &place, const TextValues &values);
+    /**
+     * Shows a message in a window, in place of one that's open.
+     * @return Where its letters are: the rows and columns inside its edge.
+     */
+    Rect openWindow(std::string_view message, const WindowPlace &place, const TextValues &values);
     /** Takes it away, if one is open: what's under it is drawn again. */
     void closeWindow(const Canvas &canvas);
     /** Whether a message is shown. */

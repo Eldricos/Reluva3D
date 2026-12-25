@@ -21,6 +21,18 @@ play.13: e3bfa1d9ac30f0d1
 play.14: e3bfa1d9ac30f0d1
 play.end: quit after 3200 ms, Reluva - A game made up
 play.heard: loudest 10336, 379f6ae60ffe9f09
+save.0: dd14fcc6528cab25
+save.1: 411c893555a4e546
+save.2: 411c893555a4e546
+save.3: 38c71e89eee1465d
+save.4: 38c71e89eee1465d
+load.0: dd14fcc6528cab25
+load.1: a2aa0eeecf951cf0
+load.2: a2aa0eeecf951cf0
+load.3: e1874bf448b10d25
+load.4: e1874bf448b10d25
+load.5: e1874bf448b10d25
+load.6: e1874bf448b10d25
 viewer.0: A game made up: Pictures d5488bacce57a0fb
 viewer.1: A game made up: Pictures 51ee0ccde7a7e9ed
 viewer.2: A game made up: Pictures aefb0f29738213ed

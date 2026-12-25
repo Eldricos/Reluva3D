@@ -14,6 +14,11 @@ namespace reluva::agi {
 
 /** Mixed-Up Mother Goose's game id. */
 constexpr const char *kMotherGooseId = "mumg";
+/**
+ * What Mixed-Up Mother Goose calls itself, for its saved games' names: its
+ * first script's first message, which that script gives the interpreter.
+ */
+constexpr const char *kMotherGooseName = "MG";
 
 /** A file of a release that has been checked, known by its size and MD5s. */
 struct ReleaseFile {

@@ -61,6 +61,15 @@ Error Library::load(ResourceType type, uint8_t number) {
     return Error::success();
 }
 
+std::vector<uint8_t> Library::loadedOf(ResourceType type) const {
+    std::vector<uint8_t> numbers;
+    const auto &loaded = _loaded[size_t(type)];
+    for (size_t number = 0; number < loaded.size(); ++number)
+        if (loaded[number])
+            numbers.push_back(uint8_t(number));
+    return numbers;
+}
+
 void Library::unloadAll() {
     const bool main = loaded(ResourceType::kLogic, 0);
     _loaded = {};

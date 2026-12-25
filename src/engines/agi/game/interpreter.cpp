@@ -39,6 +39,7 @@ Interpreter::Interpreter(Host &host, uint16_t seed, SoundDevice device)
 Error Interpreter::open(const std::filesystem::path &dir) {
     if (Error err = _library.open(dir))
         return err;
+    _texts = readOwnTexts(dir);
     std::vector<uint8_t> file;
     const auto read = [&](const char *name, const auto &parse) {
         if (!readFile(dir / name, file))
@@ -63,18 +64,24 @@ void Interpreter::start() {
     _stage.setFigures(size_t(std::max(_objects.figures, 1)));
     _stage.clear();
     _screen.setTextColours(kWhite, kBlack);
-    // 0x1080
-    const bool tandy = _player.device() == SoundDevice::kTandy;
-    value(variable::kComputer) = tandy ? kTandy : kPC;
-    value(variable::kVoices) = tandy ? kChipVoices : kSpeakerVoices;
-    _state.flags[flag::kThreeVoices] = tandy;
-    value(variable::kDisplay) = kEGA;
+    tellComputer();
     value(variable::kMostTyped) = kMostTyped;
     _state.flags[flag::kNewRoom] = true;
     _state.flags[flag::kSound] = true;
     load(ResourceType::kLogic, kMainScript);
 }
 
+// 0x1080, and 0x264f for a saved game, which may be from another computer.
+void Interpreter::tellComputer() {
+    const bool tandy = _player.device() == SoundDevice::kTandy;
+    value(variable::kComputer) = tandy ? kTandy : kPC;
+    value(variable::kVoices) = tandy ? kChipVoices : kSpeakerVoices;
+    if (tandy)
+        _state.flags[flag::kThreeVoices] = true;
+    value(variable::kDisplay) = kEGA;
+}
+
+// 0x7e21
 bool Interpreter::tick() {
     if (!going())
         return false;
@@ -84,9 +91,12 @@ bool Interpreter::tick() {
     }
     _askedForKey = false;
     _timesBack = 0;
-    ++_ticksOfCycle;
-    if (++_ticks % kTicksPerSecond == 0) {
-        // Seconds, minutes, hours and days (0x7e21).
+    ++_ticks;
+    if (!_clockStopped)
+        ++_ticksOfCycle;
+    if (!_clockStopped && ++_ticksOfSecond == kTicksPerSecond) {
+        _ticksOfSecond = 0;
+        // Seconds, minutes, hours and days.
         constexpr std::array<uint8_t, 4> kEachHas = {60, 60, 24, 0};
         for (size_t i = 0; i < kEachHas.size(); ++i) {
             uint8_t &count = value(uint8_t(variable::kSeconds + i));
@@ -194,7 +204,8 @@ void Interpreter::changeRoom(uint8_t room) {
     value(variable::kEdgeFigure) = 0;
     value(variable::kFigureEdge) = 0;
     value(variable::kPlayerView) = _stage.figure(0).view;
-    load(ResourceType::kLogic, room);
+    _events.clear();
+    loadForRoom(ResourceType::kLogic, room);
     _stage.enter(value(variable::kPlayerEdge));
     value(variable::kPlayerEdge) = edge::kNone;
     _state.flags[flag::kNewRoom] = true;
@@ -212,6 +223,29 @@ bool Interpreter::load(ResourceType type, uint8_t number) {
     }
     _stage.redraw();
     return true;
+}
+
+void Interpreter::drawPicture(uint8_t number) {
+    if (!_library.loaded(ResourceType::kPicture, number))
+        return _state.fail("Picture " + std::to_string(number) + " is drawn, but isn't loaded.");
+    _picture = number;
+    _stage.drawPicture(*_library.picture(number));
+}
+
+void Interpreter::addToPicture(uint8_t view, uint8_t loop, uint8_t cel, int x, int y, uint8_t priorityAndMargin) {
+    const std::shared_ptr<const View> from = _library.view(view);
+    if (!from || !_library.loaded(ResourceType::kView, view) || loop >= from->loops.size() ||
+        cel >= from->loops[loop].cels.size())
+        return _state.fail("View " + std::to_string(view) + " has nothing to add to the picture.");
+    _stage.addToPicture(from->loops[loop].cels[cel], x, y, priorityAndMargin & 0xf, priorityAndMargin >> 4);
+}
+
+void Interpreter::discard(ResourceType type, uint8_t number) {
+    if (!_library.loaded(type, number))
+        return _state.fail(std::string(resourceTypeName(type)) + " " + std::to_string(number) +
+                           " is discarded, but isn't loaded.");
+    _library.unload(type, number);
+    _stage.redraw();
 }
 
 // 0x12ae

@@ -41,14 +41,14 @@ std::optional<uint16_t> InputQueue::takeKey() {
 
 void KeyMap::add(uint16_t key, uint8_t controller) {
     constexpr size_t kMost = 39; // the original's table (0x145 in agidata.ovl)
-    if (_entries.size() < kMost)
-        _entries.push_back({key, controller});
+    if (_keys.size() < kMost)
+        _keys.push_back({key, controller});
 }
 
 std::optional<uint8_t> KeyMap::find(uint16_t key) const {
-    for (const Entry &entry : _entries)
-        if (entry.key == key)
-            return entry.controller;
+    for (const SavedKey &known : _keys)
+        if (known.key == key)
+            return uint8_t(known.controller);
     return std::nullopt;
 }
 

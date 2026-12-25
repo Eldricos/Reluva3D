@@ -3,14 +3,15 @@
 
 // AGI as a whole, without any game's files: the basic engine test, run by
 // ctest and CI. It makes a small game of its own, has the engine find it and
-// check its files; plays another; and goes through the pages of its data
-// viewer on a third.
+// check its files; plays another; saves and loads in one more; and goes
+// through the pages of its data viewer on the last.
 // What happens is compared with its record
 // (tests/engines/agi/data/engine-record.txt).
 //
 //   reluva-tests agi.engine [--update]
 
 #include "common/headless_system.h"
+#include "engines/agi/game/save_folder.h"
 #include "engines/agi/game/state.h"
 #include "engines/registry.h"
 #include "engines/viewer_registry.h"
@@ -21,6 +22,7 @@
 #include "tests/support/test.h"
 
 #include <algorithm>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -147,7 +149,8 @@ public:
         uint64_t to;
     };
 
-    Player(test::Record &record, const std::vector<Held> &keys) : _record(record) {
+    Player(test::Record &record, std::string name, const std::vector<Held> &keys)
+        : _record(record), _name(std::move(name)) {
         for (const Held &held : keys) {
             _moves.push_back({held.from, held.key, true});
             _moves.push_back({held.to, held.key, false});
@@ -192,7 +195,7 @@ public:
         if (_next == _moves.size() || getMillis() < _moves[_next].at)
             return false;
         const Move &move = _moves[_next];
-        _record.add("play." + std::to_string(_next++), _screen);
+        _record.add(_name + "." + std::to_string(_next++), _screen);
         event.type = move.down ? EventType::kKeyDown : EventType::kKeyUp;
         event.key = move.key;
         if (move.down && move.key >= ' ' && move.key < 0x7f)
@@ -208,6 +211,7 @@ private:
     };
 
     test::Record &_record;
+    std::string _name;
     std::vector<Move> _moves;
     size_t _next = 0;
     char _typed = 0; // by the last key
@@ -220,14 +224,15 @@ private:
 void playTest(const MetaEngine &engine, const std::filesystem::path &tmp, test::Record &rec) {
     const std::filesystem::path dir = tmp / "played";
     playedGame().write(dir);
-    Player system(rec, {{'m', 500, 560},
-                        {'o', 600, 660},
-                        {key::kReturn, 800, 860},
-                        {key::kReturn, 1200, 1260}, // the greeting is up
-                        {key::kRight, 1500, 2100},
-                        {key::kDown, 1900, 2500},
-                        {key::kEscape, 2800, 2860},
-                        {key::kReturn, 3200, 3260}}); // the menu is
+    Player system(rec, "play",
+                  {{'m', 500, 560},
+                   {'o', 600, 660},
+                   {key::kReturn, 800, 860},
+                   {key::kReturn, 1200, 1260}, // the greeting is up
+                   {key::kRight, 1500, 2100},
+                   {key::kDown, 1900, 2500},
+                   {key::kEscape, 2800, 2860},
+                   {key::kReturn, 3200, 3260}}); // the menu is
     GameTarget target;
     target.engineId = "agi";
     target.description = "A game made up";
@@ -236,6 +241,64 @@ void playTest(const MetaEngine &engine, const std::filesystem::path &tmp, test::
     rec.add("play.end",
             (err ? err.message : "quit") + " after " + std::to_string(system.getMillis()) + " ms, " + system.title());
     rec.add("play.heard", system.heard());
+}
+
+/** A game that is saved with F5, loaded with F7, and left with Esc; it counts in a variable how often it was loaded. */
+test::AgiGame savedGame() {
+    using agi::ResourceType;
+    using test::action;
+    using test::all;
+    using test::when;
+    const test::Bytes code = all({
+        when(test::isUnset(50), all({action("set", {50}), action("set.game.id", {1}), action("set.string", {6, 2}),
+                                     action("set.simple", {6}), action("set.key", {0, 0x3f, 8}),
+                                     action("set.key", {0, 0x41, 9}), action("set.key", {27, 0, 10})})),
+        when(test::isSet(agi::flag::kRestored), action("increment", {100})),
+        when(test::worked(8), action("save.game")),
+        when(test::worked(9), action("restore.game")),
+        when(test::worked(10), action("quit", {1})),
+        {agi::kReturnAction},
+    });
+    test::AgiGame game;
+    game.add(ResourceType::kLogic, 0, 0, test::makeLogic(code, {"MG", "Ann"}));
+    return game;
+}
+
+/** A save from the original in the game's folder is loaded, and the folder is left as it was. */
+void savesTest(const MetaEngine &engine, const std::filesystem::path &tmp, test::Record &rec) {
+    constexpr uint32_t kF5 = key::kF1 + 4;
+    constexpr uint32_t kF7 = key::kF1 + 6;
+    const std::filesystem::path dir = tmp / "saved";
+    savedGame().write(dir);
+    GameTarget target;
+    target.engineId = "agi";
+    target.description = "A game made up";
+    target.path = dir;
+    target.savePath = tmp / "first";
+    Player first(rec, "save", {{kF5, 300, 360}, {key::kReturn, 600, 660}, {key::kEscape, 900, 960}});
+    CHECK(!engine.create(first, target)->run());
+
+    const auto filesIn = [](const std::filesystem::path &folder) {
+        std::set<std::string> names;
+        for (const auto &file : std::filesystem::directory_iterator(folder))
+            names.insert(file.path().filename().string());
+        return names;
+    };
+    CHECK(filesIn(target.savePath) == std::set<std::string>{"MGSG.1"} && !filesIn(dir).contains("MGSG.1"));
+    std::filesystem::copy_file(target.savePath / "MGSG.1", dir / "MGSG.1");
+    const std::set<std::string> before = filesIn(dir);
+    target.savePath = tmp / "second";
+    Player second(rec, "load",
+                  {{kF7, 300, 360}, {key::kReturn, 600, 660}, {kF5, 900, 960}, {key::kEscape, 1200, 1260}});
+    CHECK(!engine.create(second, target)->run());
+
+    agi::SaveFolder folder;
+    agi::SavedGame inGame;
+    agi::SavedGame inSaves;
+    folder.setPath(dir);
+    CHECK(filesIn(dir) == before && !folder.read("MG", 1, inGame) && inGame.variables[100] == 0);
+    folder.setPath(target.savePath);
+    CHECK(!folder.read("MG", 1, inSaves) && inSaves.variables[100] == 1);
 }
 
 void engineTest(const std::filesystem::path &tmp) {
@@ -256,6 +319,7 @@ void engineTest(const std::filesystem::path &tmp) {
     std::ranges::replace(message, '\n', ' ');
     rec.add("verify.short", message);
     playTest(*engine, tmp, rec);
+    savesTest(*engine, tmp, rec);
     viewerTest(tmp, rec);
     rec.check(RELUVA_SOURCE_DIR "/tests/engines/agi/data/engine-record.txt", "agi.engine",
               "tests/engines/agi/engine.cpp");
@@ -263,7 +327,7 @@ void engineTest(const std::filesystem::path &tmp) {
 
 } // namespace
 
-static const reluva::test::Suite
-    kSuite("agi.engine", {
-                             {"find, check, play and view", [](const std::filesystem::path &tmp) { engineTest(tmp); }},
-                         });
+static const reluva::test::Suite kSuite("agi.engine", {
+                                                          {"find, check, play, save and view",
+                                                           [](const std::filesystem::path &tmp) { engineTest(tmp); }},
+                                                      });

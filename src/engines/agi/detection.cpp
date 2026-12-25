@@ -19,10 +19,6 @@ namespace reluva::agi {
 
 namespace {
 
-// What Mixed-Up Mother Goose calls itself, for its saved games' names: its
-// first script's first message, which that script gives the interpreter.
-constexpr const char *kMotherGooseName = "MG";
-
 // The interpreter's own files aren't among them: Reluva doesn't use them.
 std::vector<GameVariant> variants() {
     GameVariant motherGoose{kMotherGooseId, "Mixed-Up Mother Goose (English, DOS, AGI 2.915)", "en", "dos", {}};

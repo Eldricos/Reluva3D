@@ -8,6 +8,8 @@
 #include "engines/agi/game/input.h"
 #include "engines/agi/game/library.h"
 #include "engines/agi/game/menus.h"
+#include "engines/agi/game/own_texts.h"
+#include "engines/agi/game/save_folder.h"
 #include "engines/agi/game/sound_player.h"
 #include "engines/agi/game/stage.h"
 #include "engines/agi/game/state.h"
@@ -19,6 +21,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -64,6 +67,8 @@ public:
 
     /** Reads the game's files. @return An error naming one that's missing or damaged. */
     Error open(const std::filesystem::path &dir);
+    /** Where games are saved; until it's told, none can be. */
+    void setSaves(const std::filesystem::path &dir) { _saves.setPath(dir); }
     /** Plays until the game or the host ends it. @return An error if the game can't go on, saying why. */
     Error run();
 
@@ -97,6 +102,9 @@ private:
 
     // The scripts.
     bool load(ResourceType type, uint8_t number);
+    void drawPicture(uint8_t number);
+    void addToPicture(uint8_t view, uint8_t loop, uint8_t cel, int x, int y, uint8_t priorityAndMargin);
+    void discard(ResourceType type, uint8_t number);
     void runScript(uint8_t number);
     void follow(const Script &script);
     void act(const Instruction &instruction);
@@ -117,6 +125,19 @@ private:
     bool haveKey();
     void understand(const std::string &line);
 
+    // Saving and loading (saving.cpp).
+    void keepEvent(const SavedEvent &event);
+    bool loadForRoom(ResourceType type, uint8_t number);
+    void saveGame();
+    void restoreGame();
+    void tell(const std::string &message);
+    std::optional<int> chooseSlot(bool toSave);
+    std::optional<size_t> chooseFrom(const std::vector<SaveFolder::Slot> &slots, const std::string &message);
+    SavedGame gameNow();
+    Error goBackTo(const SavedGame &game);
+    Error doAgain(const SavedEvent &event);
+
+    void tellComputer();
     void playSound(uint8_t number, uint8_t doneFlag);
     void stopSound();
     void endSound();
@@ -160,8 +181,20 @@ private:
     uint32_t _cycles = 0;
     uint32_t _ticks = 0;
     uint32_t _ticksOfCycle = 0;
+    int _ticksOfSecond = 0;
+    bool _clockStopped = false; // but for _ticks, while a game is saved or loaded
     bool _statusShown = false;
     int _statusRow = 0;
+    int _typingRow = 0;
+
+    SaveFolder _saves;
+    OwnTexts _texts;
+    std::string _gameId;
+    std::string _saveName; // the player's game's
+    bool _slotsListed = false;
+    std::vector<SavedEvent> _events; // in this room, to be done again
+    int _mostEvents = 0;
+    int _picture = 0; // the last drawn
 
     bool _sounding = false;
     uint8_t _soundDone = 0; // the flag to set at its end

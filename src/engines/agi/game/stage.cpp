@@ -67,6 +67,40 @@ void Stage::clear() {
     _block = {};
 }
 
+// 0x6741: while the picture is drawn again there are no figures on it.
+void Stage::startRestoring(const std::vector<SavedFigure> &figures) {
+    _figures.assign(figures.size(), {});
+    for (size_t i = 0; i < figures.size(); ++i) {
+        static_cast<SavedFigure &>(_figures[i]) = figures[i];
+        _figures[i].number = uint8_t(i);
+        if (_figures[i].has(kAnimated))
+            _figures[i].flags &= uint16_t(~kDrawn);
+    }
+    _shown = false;
+}
+
+void Stage::finishRestoring(const std::vector<SavedFigure> &figures,
+                            const std::function<std::shared_ptr<const View>(uint8_t)> &viewOf) {
+    // How far a figure that follows the child goes out of its way is worked out anew.
+    constexpr uint8_t kNotYet = 0xff;
+    for (size_t i = 0; i < figures.size(); ++i) {
+        Figure &figure = _figures[i];
+        const uint16_t flags = figures[i].flags;
+        if (const std::shared_ptr<const View> view = viewOf(figure.view))
+            setView(figure, figure.view, view);
+        if (!(flags & kAnimated))
+            continue;
+        if (flags & kDrawn) {
+            draw(figure);
+            if (figure.motion == Motion::kFollowPlayer)
+                figure.told[2] = kNotYet;
+            if (!(flags & kUpdated))
+                setUpdated(figure, false);
+        }
+        figure.flags = flags;
+    }
+}
+
 void Stage::enter(uint8_t edgeLeft) {
     Figure &player = figure(0);
     switch (edgeLeft) {
