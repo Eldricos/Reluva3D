@@ -344,6 +344,8 @@ LEGO Alpha Team (`netimmerse`, `RELUVA_ALPHATEAM`, see
 [its TESTING.md](engines/netimmerse/games/legoalphateam/TESTING.md)),
 LEGO Island (`legoisland`, `RELUVA_LEGOISLAND`, see
 [its TESTING.md](engines/legoisland/TESTING.md)),
+Mixed-Up Mother Goose (`agi`, `RELUVA_MUMG`, see
+[its TESTING.md](engines/agi/games/mumg/TESTING.md)),
 Need for Speed III and II SE (`nfs`, `RELUVA_NFS3` and `RELUVA_NFS2SE`, see
 [NFS III's TESTING.md](engines/nfs/games/nfs3/TESTING.md) and
 [NFS II SE's](engines/nfs/games/nfs2se/TESTING.md)), Scooby-Doo: Jinx at

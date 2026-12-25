@@ -10,9 +10,8 @@ loading, and the ending.
 
 ### What the files show
 
-From a first look at a folder copied from the floppies. Where the resources
-are and how a script is laid out are on their own pages
-([formats/](formats/resources.md)); the rest move to theirs in phase 2.
+From a folder copied from the floppies. How each file is laid out is on its
+own page ([README.md](README.md#this-folder)).
 Addresses in `agi` are offsets into the program after its 512-byte header.
 
 - **The game is data for a general interpreter.** `agi` is the interpreter
@@ -25,27 +24,23 @@ Addresses in `agi` are offsets into the program after its 512-byte header.
   doesn't need it.
 - **The copy is whole.** Every resource the directories name was read to
   its end: 73 scripts, 49 pictures, 100 views (1,519 cels) and 53 sounds.
-- **The interpreter's own tables give the script language.** In
-  `agidata.ovl`: `0x61d` has 174 actions and `0x8f5` has 19 conditions,
-  each with its code's address and its arguments. The program's reader of
-  actions (`0x2c4`) refuses any number past 173. With these tables all 73
-  scripts decode to their last byte, every jump landing on a command.
-- **The game uses 117 of the 174 actions and 11 of the 19 conditions.**
+- **The interpreter's own tables give the script language**
+  ([commands.md](formats/commands.md)). The game uses 117 of its 174 actions
+  and 11 of its 19 tests.
 - **The player types almost nothing:** a name for a new child, and "yes" to
   start again, the only one of `words.tok`'s 28 words the scripts look for.
   They never use the interpreter's own inventory, and `object` is all but
   empty.
-- **The music is written in parts.** 38 of the 53 sounds have three
-  melodic parts, 12 use the noise part as well, and 3 have one part.
+- **The music is written in parts**, for the Tandy's and the PCjr's sound
+  chip ([sound.md](formats/sound.md)). A PC's speaker plays only the first.
 - **Which rhyme lacks what is drawn at random** as a game starts, by the
   main script (script 0), from the interpreter's generator (`0x4f40`).
 - **The scripts ask what machine they're on.** 11 of them test for a
   Hercules display *(published)*, and two look at the kind of computer.
 - **Text has no font of its own but for Hercules** (`hgc_font`). On other
   displays the letters are the computer's own *(inferred)*.
-- **A save is five blocks** after a 31-byte name. The one that came with
-  this copy (`MGSG.1`) has 1,505, 3,913, 5, 220 and 16 bytes. The second is
-  91 records of 43, one for each thing on the screen *(inferred)*.
+- **A save is the interpreter's memory** as it was, in five parts
+  ([save.md](formats/save.md)). One, `MGSG.1`, came with this copy.
 - **The original runs in DOSBox** (0.74-3) from these files, with `agi`
   started directly: through the title, the list of saved games, loading
   `MGSG.1`, walking, and the menu. So what Reluva does can be compared with it.
@@ -64,12 +59,12 @@ Each phase ends with something that runs, is tested and is committed.
    `metadata/mumg.ini`; Verify Game Files, reading every resource's header.
    Gate: *Add Game...* finds the game, and a missing or damaged volume is
    named.
-2. **The files** (next): readers in `formats/` for the directories and
+2. **The files** (done, December 2026): readers in `formats/` for the directories and
    volumes, scripts, pictures, views, sounds, words, objects and saves, each
    with its page and unit tests on data made in code; `reluva-tool agi`
    commands to list, print and check each kind; the game-files test
    (`RELUVA_MUMG`). Gate: every resource read to its end by the tool.
-3. **Drawing** (after 2): pictures with their priority, views on them, text and
+3. **Drawing** (next): pictures with their priority, views on them, text and
    its windows, and the data viewer's pages for pictures, views, sounds,
    scripts and words. The 8 x 8 letters go in `src/graphics/`, drawn for
    Reluva. Gate: all 49 pictures the same, pixel for pixel, as the original

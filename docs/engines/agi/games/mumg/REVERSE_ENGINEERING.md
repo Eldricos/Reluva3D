@@ -31,8 +31,14 @@ extended. The facts themselves are on their pages, each with its source.
 - **The interpreter** is a plain 16-bit DOS program, not packed or
   encrypted in this copy. It was disassembled with `ndisasm`, and the code
   for a file found by where its name is used.
-- **The formats** were checked by reading every resource of the game to its
-  end, by a script of our own and then by `reluva-tool agi resources`.
+- **The commands** were found in the interpreter's tables of them
+  ([commands.md](formats/commands.md#the-interpreters-tables)). Each one's
+  code was read to see what it does with its arguments, and matched with the
+  help's page for it.
+- **The formats** were read from the code that loads and uses each file.
+  They were checked by reading every resource of the game to its end, by a
+  script of our own and then by `reluva-tool agi check`, with the same
+  counts.
 
 ## The tools
 
@@ -42,6 +48,14 @@ extended. The facts themselves are on their pages, each with its source.
 | Command | What it does |
 |---|---|
 | `reluva-tool agi resources <game folder>` | lists every script, picture, view and sound, checking each is whole |
+| `reluva-tool agi check <game folder>` | reads every resource, the words and the items to their ends, with counts and checksums |
+| `reluva-tool agi logic <game folder> <number>` | prints a script's code and messages |
+| `reluva-tool agi picture <game folder> <number>` | lists the steps that draw a picture |
+| `reluva-tool agi view <game folder> <number> [folder]` | lists a view's cels, and writes each as a PNG |
+| `reluva-tool agi sound <game folder> <number>` | lists a sound's notes |
+| `reluva-tool agi words <game folder>` | lists the words with their groups |
+| `reluva-tool agi objects <game folder>` | lists the inventory |
+| `reluva-tool agi save <file>` | prints what's in a saved game |
 
 ## Working files not included
 

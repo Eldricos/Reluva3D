@@ -6,19 +6,9 @@
 #include "engines/agi/formats/logic.h"
 
 #include "common/bytes.h"
-
-#include <algorithm>
-#include <string_view>
+#include "engines/agi/formats/scramble.h"
 
 namespace reluva::agi {
-
-namespace {
-
-// What the messages' bytes are XORed with, over and over (0x7ab; the text is
-// at 0x8e9 in agidata.ovl).
-constexpr std::string_view kKey = "Avis Durgan";
-
-} // namespace
 
 Error parseLogic(std::span<const uint8_t> resource, Logic &out) {
     out = {};
@@ -43,9 +33,9 @@ Error parseLogic(std::span<const uint8_t> resource, Logic &out) {
     const size_t textEnd = readLE16(area.data());
     if (textEnd < textStart || textEnd > area.size())
         return cutShort;
-    std::string text(area.begin() + ptrdiff_t(textStart), area.begin() + ptrdiff_t(textEnd));
-    for (size_t i = 0; i < text.size(); ++i)
-        text[i] = char(text[i] ^ kKey[i % kKey.size()]);
+    std::vector<uint8_t> bytes(area.begin() + ptrdiff_t(textStart), area.begin() + ptrdiff_t(textEnd));
+    scramble(bytes);
+    const std::string text(bytes.begin(), bytes.end());
 
     out.messages.resize(count);
     for (size_t i = 0; i < count; ++i) {

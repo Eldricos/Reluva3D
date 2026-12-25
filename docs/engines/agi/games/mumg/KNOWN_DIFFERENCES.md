@@ -18,10 +18,12 @@ None yet.
 
 ## Not yet as the original
 
-- **The game can't be played.** Reluva only recognises it and checks its
+- **The game can't be played.** Reluva only recognises it, and reads its
   files ([PLAN.md](PLAN.md#phases)).
 
 ## Additions outside the game
 
 - **Checking the game's files**, with *Verify Game Files* in the launcher
-  and with `reluva-tool agi resources`.
+  and with `reluva-tool agi check`.
+- **Looking into its files**, with `reluva-tool agi`
+  ([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md#the-tools)).

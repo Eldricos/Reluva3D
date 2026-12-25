@@ -8,8 +8,17 @@ reluva_add_engine(agi
     SOURCES
         agi.cpp
         detection.cpp
+        formats/code.cpp
+        formats/commands.cpp
         formats/logic.cpp
-        formats/resources.cpp)
+        formats/objects.cpp
+        formats/picture.cpp
+        formats/resources.cpp
+        formats/save.cpp
+        formats/scramble.cpp
+        formats/sound.cpp
+        formats/view.cpp
+        formats/words.cpp)
 
 # Its reluva-tool commands (reluva-tool help agi lists them).
 reluva_add_engine_tools(agi
@@ -22,17 +31,24 @@ reluva_add_engine_tools(agi
 set(tests ${PROJECT_SOURCE_DIR}/tests/engines/agi)
 reluva_add_engine_tests(agi
     SOURCES
+        ${tests}/unit/code.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/logic.cpp
+        ${tests}/unit/picture.cpp
         ${tests}/unit/resources.cpp
+        ${tests}/unit/save.cpp
+        ${tests}/unit/sound.cpp
+        ${tests}/unit/view.cpp
+        ${tests}/unit/words_objects.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.logic unit.resources engine)
+        unit.code unit.detection unit.logic unit.picture unit.resources unit.save
+        unit.sound unit.view unit.words_objects engine)
 
-# Its engine test with the game's own files, when it has one (see
-# docs/DEVELOPMENT.md, Engine tests):
-# reluva_add_gamedata_test(agi
-#     GAME <game id>
-#     ENV RELUVA_<GAME>
-#     SCRIPT ${tests}/gamedata.cmake
-#     STEPS release ...)
+# Its engine test with Mixed-Up Mother Goose's own files (see
+# docs/engines/agi/games/mumg/TESTING.md).
+reluva_add_gamedata_test(agi
+    GAME mumg
+    ENV RELUVA_MUMG
+    SCRIPT ${tests}/gamedata.cmake
+    STEPS release files)

@@ -10,7 +10,7 @@ reimplements it natively, for a family of games; each game's pages are in
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| [Mixed-Up Mother Goose](games/mumg/README.md) | `mumg` | Sierra On-Line, 1987 | DOS | English, AGI 2.915 | Recognised, and its files checked; not yet playable |
+| [Mixed-Up Mother Goose](games/mumg/README.md) | `mumg` | Sierra On-Line, 1987 | DOS | English, AGI 2.915 | Recognised, and all its files read; not yet playable |
 
 Sierra made over a dozen games on AGI *(published)*. No other has been
 looked at; each would get a folder in `games/` once a copy has been
@@ -18,8 +18,8 @@ checked. A game that isn't in the table isn't recognised.
 
 ## Where it stands
 
-Reluva finds Mixed-Up Mother Goose and checks its files. Starting it only
-says that it can't be played yet. The plan is in
+Reluva finds Mixed-Up Mother Goose, checks its files, and reads all that's
+in them. Starting it only says that it can't be played yet. The plan is in
 [games/mumg/PLAN.md](games/mumg/PLAN.md).
 
 ## Using it
@@ -43,7 +43,7 @@ moves up to this folder once another game is found to share it.
 |---|---|
 | `agi.cpp` | The `MetaEngine` (what the launcher asks of the engine) and the `Engine` |
 | `detection.cpp`, `detection.h` | The releases it recognises, and checking an install's files |
-| `formats/` | Reading the games' files: the directories and volumes (`resources`), the scripts (`logic`) |
+| `formats/` | Reading the games' files: the directories and volumes (`resources`), the scripts (`logic`, `code`, `commands`), pictures, views, sounds, words, objects and saved games |
 | `metadata/` | What the launcher says of each game |
 | `tools/` | `reluva-tool agi` commands (`reluva-tool help agi` lists them) |
 
@@ -60,6 +60,9 @@ moves up to this folder once another game is found to share it.
   ([resources.md](games/mumg/formats/resources.md)).
 - **Logic:** a script, with the messages it shows
   ([logic.md](games/mumg/formats/logic.md)).
-- **View:** a figure or a thing, in the drawings it's animated with.
+- **Picture:** a room's background, as the steps that draw it
+  ([picture.md](games/mumg/formats/picture.md)).
+- **View:** a figure or a thing, in the drawings it's animated with: cels,
+  in loops ([view.md](games/mumg/formats/view.md)).
 - **Volume:** a file resources are kept in (`vol.0`, `vol.1`...), first
   made to fit a floppy disk *(inferred)*.
