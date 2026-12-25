@@ -31,6 +31,7 @@ reluva_add_engine_viewers(wof
         pages/champion_page.cpp
         pages/hostess_page.cpp
         pages/puzzle_page.cpp
+        pages/screen_page.cpp
         pages/tune_page.cpp
         pages/viewer.cpp
         pages/wheel_page.cpp)

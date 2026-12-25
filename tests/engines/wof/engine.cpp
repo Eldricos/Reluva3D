@@ -97,9 +97,11 @@ void engineTest(const std::filesystem::path &tmp) {
     const MetaViewer *viewer = findViewer("wof");
     if (!viewer)
         return test::fail("wof has no viewer");
-    PressingSystem viewing({key::kDown, key::kRight, key::kSpace,  key::kTab, 'b',        'm',         key::kRight,
-                            key::kTab,  key::kDown,  key::kReturn, key::kEnd, key::kDown, key::kDown,  key::kSpace,
-                            key::kTab,  key::kRight, key::kHome,   key::kTab, key::kTab,  key::kEscape});
+    PressingSystem viewing({'x',        'a',        key::kReturn, key::kDown,  key::kSpace, key::kRight,
+                            'p',        key::kTab,  key::kDown,   key::kRight, key::kSpace, key::kTab,
+                            'b',        'm',        key::kRight,  key::kTab,   key::kDown,  key::kReturn,
+                            key::kEnd,  key::kDown, key::kDown,   key::kSpace, key::kTab,   key::kRight,
+                            key::kHome, key::kTab,  key::kTab,    key::kEscape});
     const Error viewed = viewer->create(viewing, target)->run();
     rec.add("viewer.result", viewed ? "error: " + viewed.message : std::string("ok"));
     rec.add("viewer.left", viewing.overran ? "not by Esc" : "by Esc");

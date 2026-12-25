@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// Wheel of Fortune's data viewer, in reluva-viewer: the wheel, the
-// hostess, the tunes, the puzzles and the champions. Tab goes to the next
-// page, Esc leaves; each page's file has its other keys.
+// Wheel of Fortune's data viewer, in reluva-viewer: the game's screen, the
+// wheel, the hostess, the tunes, the puzzles and the champions. Tab goes to
+// the next page, Esc leaves; each page's file has its other keys.
 
 #include "audio/mixer.h"
 #include "common/settings.h"
@@ -26,6 +26,7 @@ void drawText(Surface &screen, int column, int row, const std::string &text, Ink
 
 std::vector<std::unique_ptr<Page>> makePages(Surface &screen, const GameData &data, audio::PCSpeaker &speaker) {
     std::vector<std::unique_ptr<Page>> pages;
+    pages.push_back(makeScreenPage(screen, data, speaker));
     pages.push_back(makeWheelPage(screen, data));
     pages.push_back(makeHostessPage(screen, data));
     pages.push_back(makeTunePage(screen, data, speaker));
