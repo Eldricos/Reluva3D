@@ -7,7 +7,8 @@ chose on 2026-12-23. Other scripts, other games and subtitles drawn over
 a game come after it works there.
 
 Status: the first phase (T1 to T7, Orient Express in Latin-script
-languages) accepted by the owner on 2026-12-24.
+languages) accepted by the owner on 2026-12-24; the second (T8 to T14,
+the five other games whose text Reluva draws) on 2026-12-25.
 
 ## What it is
 
@@ -849,7 +850,8 @@ then other scripts.
 
 Started 2026-12-24, with the plan's defaults (*Start T8*): the same
 packs, tools, launcher and checks for the five other games whose text
-Reluva draws, still in Latin-script languages. T8 to T14 done 2026-12-24.
+Reluva draws, still in Latin-script languages. T8 to T14 done 2026-12-24,
+accepted 2026-12-25.
 
 **Audit** (2026-12-24, by reading each install and Reluva's code; the
 ATTWN fonts' letters counted again by hand):
@@ -997,6 +999,7 @@ stays English.
 | 2026-12-24 | Harbinger's labels too long past 24 bytes | The game copies a label into a 25-byte buffer: its menu shows no more |
 | 2026-12-24 | `HAN.FNT`'s `` @ ^ _ ` { \| } ~ `` not letters | They are other shapes (™, ©, underlined letters): a circumflex built of its `^` would be a blank |
 | 2026-12-24 | T14's shots taken with the made-up pack written in each font's letters | A letter no font has, nor its parts, is the check's to name; drawn, it is a blank, which hides whether the rest is the pack's |
+| 2026-12-25 | The second phase (T8 to T14) accepted | Each of the five other games shows a pack's text in Latin-script languages, seen on screen with a made-up pack; ATTWN played to each coda with one |
 | 2026-12-23 | Orient Express's packs fill the tables' Translation cells as the game reads them | The game's own reading shows them, as the original program's does; no table replaced, so the mods' other changes stand |
 | 2026-12-23 | A line keyed by its row's naming cells and its place among rows that share them | No column names a dialogue row alone; the place among a thread's lines changes only if lines are added to that thread |
 | 2026-12-23 | A shared profile's translation is one of its mods' slots | Matching, locating and drafts are the mods'; a section of its own, a required feature, keeps an older Reluva from enabling it |
