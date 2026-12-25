@@ -72,6 +72,8 @@ and the frame cap aren't offered, each with its reason in the details
 panel. With the launcher's mouse confinement on, the window holds the
 pointer only in play and while the right button looks around in the
 editor's 3D view; the menus and the rest of the editor let it go.
+Controllers are read as SDL gives their events, so Game Controls can
+tell when two bindings are the same input.
 
 ## This folder
 

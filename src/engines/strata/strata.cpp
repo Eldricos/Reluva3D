@@ -271,6 +271,8 @@ public:
         caps.resume = true;
         caps.actionBindings = true;
         caps.nativeControls = NativeControls::kLauncherOnly;
+        // Every event goes to the bindings as SDL gives it, never calibrated.
+        caps.joystickEventMode = JoystickEventMode::kRaw;
         caps.pauseRestriction = "Escape opens the game's own menu, which pauses it; the launcher's pause hasn't "
                                 "been checked by hand yet.";
         caps.fpsRestriction = "The game ticks 60 times a second whatever the frame rate, drawing between ticks, "

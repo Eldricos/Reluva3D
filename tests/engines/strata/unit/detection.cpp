@@ -91,6 +91,7 @@ void testLauncherHooks(const std::filesystem::path &) {
     const auto caps = engine->gameplayCapabilities("project");
     CHECK(caps.resume && caps.actionBindings);
     CHECK(caps.nativeControls == NativeControls::kLauncherOnly);
+    CHECK(caps.joystickEventMode == JoystickEventMode::kRaw);
     CHECK(!caps.pauseRestriction.empty() && !caps.fpsRestriction.empty());
     const auto actions = engine->inputActions("project");
     CHECK(actions.size() > 20);
