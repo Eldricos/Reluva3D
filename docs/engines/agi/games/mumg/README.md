@@ -9,7 +9,7 @@ rhyme's people back what they've lost. Game id `mumg`, run by
 
 | Release | Recognised by | State |
 |---|---|---|
-| English, DOS, interpreter 2.915 | the nine files the game itself is in, by size and MD5 (`motherGooseFiles`, `src/engines/agi/detection.cpp`) | Recognised, all its files read, and its pictures, views and text drawn; not yet playable |
+| English, DOS, interpreter 2.915 | the nine files the game itself is in, by size and MD5 (`motherGooseFiles`, `src/engines/agi/detection.cpp`) | Partly playable: from the title through a new child and about Mother Goose Land, with its keys, menus and messages; silent, and without saving or loading; a data viewer of its files |
 
 A game that calls itself `MG` in its first script, as this one does
 ([logic.md](formats/logic.md#behaviour)), but whose files are others, is
@@ -21,8 +21,14 @@ later remakes on Sierra's next engine, haven't been looked at.
 It can be added to the launcher, which shows its details and checks its
 files. `reluva-tool agi` reads everything in them: scripts, pictures, views,
 sounds, words, items and saved games. The data viewer shows them, the
-pictures and views as the original draws them. Starting the game only says
-that it can't be played yet. What comes next is in [PLAN.md](PLAN.md).
+pictures and views as the original draws them.
+
+The game can be started and walked about in: its title, choosing and naming
+a new child, the dream and Mother Goose's welcome, and the rooms, with its
+keys, menus and messages. What was compared looks the same as the original,
+frame for frame ([TESTING.md](TESTING.md#against-the-original)). It's
+silent, and can't yet save or load. The rhymes haven't been tried one by
+one. What comes next is in [PLAN.md](PLAN.md).
 
 ## Using it
 
@@ -41,7 +47,7 @@ floppies as they're used.
 |---|---|
 | This page | The game's releases, where it stands, how to add it |
 | `formats/` | The game's own files, a page each: [where everything is](formats/resources.md), [scripts](formats/logic.md) and [their commands](formats/commands.md), [pictures](formats/picture.md), [views](formats/view.md), [sounds](formats/sound.md), [words](formats/words.md), [inventory](formats/objects.md), [saved games](formats/save.md) |
-| `systems/` | How the game behaves as it runs, a page each: [drawing](systems/drawing.md) and [text](systems/text.md) |
+| `systems/` | How the game behaves as it runs, a page each: [running the scripts](systems/scripts.md), [figures](systems/figures.md), [keys and typing](systems/input.md), [menus](systems/menus.md), [drawing](systems/drawing.md) and [text](systems/text.md) |
 | [PLAN.md](PLAN.md) | The plan, its risks and decisions |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |

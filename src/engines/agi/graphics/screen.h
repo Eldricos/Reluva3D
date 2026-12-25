@@ -47,6 +47,14 @@ inline constexpr std::array<Color, 16> kColours = {{
     {0xff, 0xff, 0xff},
 }};
 
+/** The colours letters are written in, kept to be set again. */
+struct TextColours {
+    uint8_t ink = 0;
+    uint8_t paper = 0;
+    int foreground = 0; ///< As they were asked for, which is what matters when the text screen comes or goes.
+    int background = 0;
+};
+
 /** Where a message's window goes. What isn't given is worked out from the message. */
 struct WindowPlace {
     std::optional<int> row;    // of the first line, from the picture's first
@@ -79,10 +87,35 @@ public:
      * foreground's colour on black.
      */
     void setTextColours(int foreground, int background);
+    /** The colours now, and to go back to them. */
+    ///@{
+    const TextColours &textColours() const { return _colours; }
+    void setTextColours(const TextColours &colours) { _colours = colours; }
+    ///@}
     /** Writes from a cell on. A line that's full goes on in the next row, at the first column. */
     void write(int row, int column, std::string_view text) { write(row, column, text, 0); }
     /** Clears whole cells, the last row and column among them: white for any colour but 0. */
     void clearCells(int top, int left, int bottom, int right, int colour);
+    /** Clears one cell, in the colour behind the letters. */
+    void clearCell(int row, int column);
+    /** Writes with every other pixel white, for what can't be chosen in a menu. */
+    void writeFaint(int row, int column, std::string_view text);
+
+    /** Draws a white box with a black line around it, for a menu; the rectangle is in cells. */
+    void drawBox(const Rect &cells);
+    /** Takes a box away: the picture under it is shown again. */
+    void eraseBox(const Rect &cells, const Canvas &canvas);
+
+    /**
+     * Shows a screen for letters alone (`text.screen`): empty, and in the
+     * colours set for them, of which any will do for either. The picture
+     * isn't shown there.
+     */
+    void openTextScreen();
+    /** Goes back to the picture (`graphics`). */
+    void closeTextScreen(const Canvas &canvas);
+    /** Whether the text screen is shown. */
+    bool textScreenOpen() const { return _textScreen; }
 
     /** Shows a message in a window, in place of one that's open. */
     void openWindow(std::string_view message, const WindowPlace &place, const TextValues &values);
@@ -94,13 +127,17 @@ public:
 private:
     void write(int row, int column, std::string_view text, int firstColumn);
     int pictureTop() const;
-    /** Fills a rectangle given in a picture's pixels. */
+    /** Fills a rectangle given in a picture's pixels, from its top. */
     void fillPart(Rect part, uint8_t colour);
+    /** The same in white, with a line around it a pixel in from its edge. */
+    void fillFramed(const Rect &part, uint8_t line);
+    /** Cells as a rectangle in a picture's pixels, from its top. */
+    Rect partOf(const Rect &cells) const;
 
     Surface _surface;
     int _pictureRow = 0;
-    uint8_t _ink = 0;
-    uint8_t _paper = 0;
+    TextColours _colours;
+    bool _textScreen = false;
     Rect _window; // in a picture's pixels, from its top
 };
 

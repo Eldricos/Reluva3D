@@ -17,6 +17,23 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   ([cell-font.md](../../../../common/graphics/cell-font.md)).
 - **A message too long for its window** is cut to 19 lines. The original
   shows one of its own that says so. This game has none.
+- **The text screen,** which only the help uses, has the game's own letters
+  and stays still. On an EGA the original's are of the computer's text mode,
+  taller, and blink ([text.md](systems/text.md#the-text-screen)).
+- **The Fastest speed** is 20 cycles a second, the same as Fast. The
+  original's is as fast as the computer
+  ([scripts.md](systems/scripts.md#time)).
+- **Two arrow keys together** walk slantwise. In the original the last one
+  pressed counts, and slantwise is on the number pad alone, which works here
+  too ([input.md](systems/input.md#in-reluva)).
+- **A quick tap on an arrow** always moves the child, or the choice of one,
+  by a cycle. In the original it can be lost, or go on after it's over
+  ([input.md](systems/input.md#the-queue)).
+- **The Joystick item and *Ctrl+J*, and *Ctrl+R*,** do nothing. Controllers
+  need no setting up, and there's one display.
+- **A figure with no place to be** on the whole picture stops the game with
+  a message. The original looks for one for ever. None in this game is known
+  to.
 
 ## Bugs fixed
 
@@ -31,11 +48,18 @@ None of these shows in this game.
 
 ## Not yet as the original
 
-- **The game can't be played.** Reluva recognises it, reads its files, and
-  draws its pictures ([PLAN.md](PLAN.md#phases)).
+- **There's no sound** ([PLAN.md](PLAN.md#phases), phase 5). What waits for
+  one to end waits as long as on a PC with its own speaker.
+- **Nothing can be saved or loaded** (phase 6). *Put away my game* asks, and
+  then does nothing. On the way in the original shows a list of the saved
+  games; Reluva goes straight to the name of a new child, as the original
+  does when *Esc* is pressed at that list.
 
 ## Additions outside the game
 
+- **Its keys can be changed**, and a controller used, in *Game Controls*
+  ([input.md](systems/input.md#in-reluva)).
+- **Playing from a list of keys**, with `reluva-tool agi play`.
 - **Checking the game's files**, with *Verify Game Files* in the launcher
   and with `reluva-tool agi check`.
 - **Looking into its files**, with `reluva-tool agi`

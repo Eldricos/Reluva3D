@@ -81,7 +81,7 @@ mean nothing once the game is loaded.
 
 ### A figure's flags
 
-Each is set by one command, and most are cleared by its opposite.
+Each of these is set by one command, and most are cleared by its opposite.
 
 | Bit | Set by |
 |---|---|
@@ -93,8 +93,17 @@ Each is set by one command, and most are cleared by its opposite.
 | `0x0020` | `start.cycling` |
 | `0x0040` | `animate.obj` |
 | `0x0200` | `ignore.objs` |
-| `0x0400` | `reposition.to` |
 | `0x2000` | `fix.loop` |
+
+These are the interpreter's own, for moving and drawing
+([figures.md](../systems/figures.md)) *(from the code)*:
+
+| Bit | What it says |
+|---|---|
+| `0x0080` | A block stopped it (`0x6d9`) |
+| `0x0400` | It was put somewhere, and doesn't move with its next step (`0x150a`) |
+| `0x1000` | Its cel stays for one more change (`0x48b1`) |
+| `0x4000` | Its last step left it where it was (`0x488`) |
 
 ### An event
 
@@ -137,5 +146,3 @@ and loading come in phase 6 of [the plan](../PLAN.md#phases).
 ## Open questions
 
 - The state's `0x12f` and `0x13f`. No command here reads or sets them.
-- The flags' other bits. They are the interpreter's own, for moving and
-  drawing, and come with phases 3 and 4.

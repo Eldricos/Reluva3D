@@ -10,7 +10,7 @@ reimplements it natively, for a family of games; each game's pages are in
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| [Mixed-Up Mother Goose](games/mumg/README.md) | `mumg` | Sierra On-Line, 1987 | DOS | English, AGI 2.915 | Recognised, all its files read, and its pictures, views and text drawn; not yet playable |
+| [Mixed-Up Mother Goose](games/mumg/README.md) | `mumg` | Sierra On-Line, 1987 | DOS | English, AGI 2.915 | Partly playable: from the title through a new child and about Mother Goose Land, with its keys, menus and messages; silent, and without saving or loading; a data viewer of its files |
 
 Sierra made over a dozen games on AGI *(published)*. No other has been
 looked at; each would get a folder in `games/` once a copy has been
@@ -18,10 +18,10 @@ checked. A game that isn't in the table isn't recognised.
 
 ## Where it stands
 
-Reluva finds Mixed-Up Mother Goose, checks its files, and reads all that's
-in them. It draws its pictures, its views and its messages as the original
-does, in the data viewer so far: starting the game only says that it can't
-be played yet. The plan is in
+Reluva finds Mixed-Up Mother Goose, checks its files, and runs its scripts:
+the title, a new child, and walking about its rooms, with the game's own
+keys, menus and messages. There's no sound yet, nor saving or loading, and
+no whole game has been played through. The plan is in
 [games/mumg/PLAN.md](games/mumg/PLAN.md).
 
 ## Using it
@@ -45,6 +45,8 @@ moves up to this folder once another game is found to share it.
 |---|---|
 | `agi.cpp` | The `MetaEngine` (what the launcher asks of the engine) and the `Engine` |
 | `detection.cpp`, `detection.h` | The releases it recognises, and checking an install's files |
+| `controls.cpp`, `controls.h` | The player's keys and controllers, as *Game Controls* has them |
+| `game/` | Running the game: the interpreter's cycle and script machine (`interpreter`), what each command does (`actions`), the figures (`stage`, `motion`), the menus, what the player does (`input`) and types (`typed_words`), and what is loaded (`library`) |
 | `formats/` | Reading the games' files: the directories and volumes (`resources`), the scripts (`logic`, `code`, `commands`), pictures, views, sounds, words, objects and saved games |
 | `graphics/` | Drawing: pictures and cels on the canvas, the screen, and messages laid out and in their windows |
 | `metadata/` | What the launcher says of each game |
@@ -73,5 +75,13 @@ moves up to this folder once another game is found to share it.
   ground, 0 to 15 ([drawing.md](games/mumg/systems/drawing.md#priorities)).
 - **View:** a figure or a thing, in the drawings it's animated with: cels,
   in loops ([view.md](games/mumg/formats/view.md)).
+- **Cycle:** what the interpreter does over and over: take what the player
+  did, run the scripts, move and draw the figures
+  ([scripts.md](games/mumg/systems/scripts.md#the-cycle)).
+- **Tick:** a twentieth of a second, which cycles are counted in.
+- **Figure:** whatever moves on the picture, the player's among them
+  ([figures.md](games/mumg/systems/figures.md)).
+- **Controller:** a number that a key or a menu's item stands for, which
+  scripts ask about ([input.md](games/mumg/systems/input.md#the-queue)).
 - **Volume:** a file resources are kept in (`vol.0`, `vol.1`...), first
   made to fit a floppy disk *(inferred)*.

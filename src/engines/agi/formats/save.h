@@ -15,7 +15,7 @@
 
 namespace reluva::agi {
 
-/** Bits of SavedFigure::flags, each with the command that sets it. */
+/** Bits of a figure's flags: those that a command sets, and those the interpreter does. */
 ///@{
 constexpr uint16_t kDrawn = 0x1;            ///< draw
 constexpr uint16_t kIgnoresBlocks = 0x2;    ///< ignore.blocks
@@ -24,8 +24,12 @@ constexpr uint16_t kIgnoresHorizon = 0x8;   ///< ignore.horizon
 constexpr uint16_t kUpdated = 0x10;         ///< start.update
 constexpr uint16_t kCycling = 0x20;         ///< start.cycling
 constexpr uint16_t kAnimated = 0x40;        ///< animate.obj
+constexpr uint16_t kBlocked = 0x80;         ///< It has stopped at the edge of the block.
 constexpr uint16_t kIgnoresObjects = 0x200; ///< ignore.objs
+constexpr uint16_t kPlaced = 0x400;         ///< It was just put somewhere, and its next step is none.
+constexpr uint16_t kKeepsCel = 0x1000;      ///< Its next change of cel is none.
 constexpr uint16_t kFixedLoop = 0x2000;     ///< fix.loop
+constexpr uint16_t kStuck = 0x4000;         ///< Its last step didn't move it.
 ///@}
 
 /** How a figure moves by itself. */

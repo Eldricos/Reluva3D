@@ -13,13 +13,18 @@ files):
 | `agi.unit.canvas` | Drawing each kind of a picture's steps: slanted and very long lines, fills, each sort of pen; cels behind and in front of things, over marks on the ground and off the edges; a thing added to a picture with the outline round its feet |
 | `agi.unit.code` | Reading a script's code into instructions, and printing them; code that is cut short, has unknown commands or jumps to nowhere |
 | `agi.unit.detection` | Recognising an unknown release, leaving another AGI game alone; checking the files of a listed release and of an unknown one, whole, missing and damaged |
+| `agi.unit.input` | The queue of what the player did; keys, walking, controllers and the wheel, as bound by default and by the player; typing |
+| `agi.unit.interpreter` | Made-up games played from their files: sums and calls, changing rooms, keys and waiting for one, messages, a line typed, how long sounds take, a figure, and what stops the game |
 | `agi.unit.logic` | Reading a script's code and messages, whole and damaged |
+| `agi.unit.menus` | Where the menus are, going through them, choosing, and items turned off |
 | `agi.unit.picture` | Reading each kind of a picture's steps, points kept inside it, data no step takes; damaged pictures |
 | `agi.unit.resources` | Reading the directories and volumes, whole and damaged |
 | `agi.unit.save` | Reading each part of a saved game; damaged ones, and one of another interpreter's |
-| `agi.unit.screen` | Showing a picture and its priorities; writing and clearing letters; a message's window, its place and its closing |
+| `agi.unit.screen` | Showing a picture and its priorities; writing and clearing letters; a message's window, its place and its closing; the text screen; a menu's box |
 | `agi.unit.sound` | Reading a sound's notes, whole and damaged |
+| `agi.unit.stage` | Figures drawn, animated and moved: steps, edges, bumping, marks on the ground, blocks, each kind of motion, and finding a place |
 | `agi.unit.text` | Laying out messages: where lines break, and what each code stands for |
+| `agi.unit.typed_words` | Finding what was typed among the words, and `said` |
 | `agi.unit.view` | Reading a view's cels, as they are and mirrored; damaged views |
 | `agi.unit.words_objects` | Reading the word list and the inventory, whole and damaged |
 
@@ -27,9 +32,10 @@ files):
 
 `agi.engine` (`tests/engines/agi/engine.cpp`), without the
 game's files: a small game made up in code is found and its files checked,
-whole and with a volume cut short. Another is opened in the data viewer,
-and each of its pages looked at. What happens is compared with its record
-(`data/engine-record.txt`).
+whole and with a volume cut short. Another is played through the engine:
+a name is typed, a message closed, the player walked, and the menu used to
+quit. It's then opened in the data viewer, and each of its pages looked at.
+What happens is compared with its record (`data/engine-record.txt`).
 
 ### The launcher's tests
 
@@ -53,9 +59,54 @@ RELUVA_MUMG="$HOME/Games/Mother Goose" ctest --test-dir build -R agi.gamedata
 | `agi.gamedata.release` | The game is found, as the release it is |
 | `agi.gamedata.files` | Every script, picture, view, sound, word and item is read to its end, and as what it was read before (`reluva-tool agi check`) |
 | `agi.gamedata.drawings` | Every picture, and every view's cels, are drawn as they were before (`reluva-tool agi drawings`): the pictures as compared with the original |
+| `agi.gamedata.walk` | The game played from its title through a new child, into another room and back, by `data/walk.moves`: every screen is as it was before, when it was [compared with the original](#against-the-original) |
 
 After a change that is meant to alter a record, make it again with
 `RELUVA_GAMEDATA_UPDATE=1`, and look at the difference.
+
+### Playing from a list of keys
+
+`reluva-tool agi play <game folder> [list or - [seed]]` plays the game
+without a window, as fast as it can, and prints each room it comes to. The
+list is a file, or typed in with `-`. The same list and seed always give the
+same game. A line each:
+
+| Line | What it does |
+|---|---|
+| `wait N` | Lets *N* ticks go by, a twentieth of a second each |
+| `at T` | Waits until tick *T* |
+| `room N` | Waits until the child is in room *N*, for a minute at most |
+| `key K` | Presses a key: `enter`, `escape`, `backspace`, `space`, or its number |
+| `type TEXT` | Types letters |
+| `go D` | Holds a direction, 1 to 8, up and on clockwise; 0 lets go |
+| `shot FILE` | Writes the screen as a PNG |
+| `record FOLDER` | From here on, writes a PNG for each change of the screen, named by its tick |
+| `look` | Prints the variables and flags that are set, and the figures drawn |
+| `#` | Starts a note |
+
+### Against the original
+
+The original was recorded in DOSBox and compared with Reluva, playing the
+same keys with the same seed
+([how](REVERSE_ENGINEERING.md#comparing-the-game-as-its-played)). Every
+frame that the original showed was looked for among Reluva's of the same
+moment:
+
+| What was played | Frames | The same | But for letters' shapes | Between two | Other |
+|---|---|---|---|---|---|
+| The title, 65 seconds | 771 | 644 | 0 | 127 | 0 |
+| Naming a child, the dream, Mother Goose's welcome | 620 | 475 | 40 | 102 | 3 |
+| The same again | 681 | 523 | 60 | 91 | 7 |
+| Walking to another room and back | 230 | 171 | 0 | 56 | 3 |
+| The menus, a slower speed, and the questions before a new game, saving and quitting | 104 | 56 | 18 | 12 | 18 |
+| "Yes" to a new game, back to the title | 111 | 99 | 2 | 3 | 7 |
+
+- **Between two:** caught while the original was drawing. Each pixel is from
+  one or the other of two frames of Reluva's that follow each other.
+- **Other:** caught while a window, a menu or a new room was being drawn, or
+  with its letters half written.
+- Rows 0 and 22 to 24 were left out where only their letters differ. The
+  help was compared by eye: its lines are in the same places.
 
 ### What the automated checks don't cover
 
@@ -67,13 +118,26 @@ After a change that is meant to alter a record, make it again with
 
 ## A playthrough by hand
 
-The game can't be played yet. With your own copy, check that:
+With your own copy, check that:
 
 - [ ] *Add Game...* finds it, as "Mixed-Up Mother Goose (English, DOS, AGI
   2.915)".
 - [ ] *Verify Game Files* passes; and in a copy with `vol.2` taken out, or
   changed, names `vol.2`.
-- [ ] Starting it says that it can't be played yet.
+- [ ] Starting it shows the title. Any key goes on to a name for a new
+  child, *Enter* to choosing which child, with the arrows, and *Enter* again
+  to the bedroom and the dream.
+- [ ] Before the cottage the child walks while an arrow is held, slantwise
+  with two, and stops at what is in the way.
+- [ ] Off the picture's edge is another room, and going back leads to the
+  first.
+- [ ] *Esc* opens the menus; *Speed* makes the child slower and faster.
+- [ ] *F1* shows the help, *F2* turns the sound on and off in the top row,
+  and *F9*, "yes" and *Enter* go back to the title.
+- [ ] *Alt+Z* asks before it quits; *Esc* goes on, *Enter* goes back to the
+  launcher.
+- [ ] A controller's d-pad and stick walk the child, and *Game Controls* can
+  change every key.
 - [ ] `reluva-viewer` opens it. *Tab* goes through the pictures, views,
   sounds, scripts and words, and *Space* on the first page draws a picture
   step by step.
@@ -87,3 +151,6 @@ The game can't be played yet. With your own copy, check that:
 | 25 December 2026 | English, DOS | Linux, `reluva-tool` | `agi check`: everything read to its end, 0 damaged; the cels of 4 views as pictures; `agi save` on a saved game of the original's |
 | 25 December 2026 | English, DOS | Linux, `reluva-viewer` (Xvfb) | Every page of the data viewer |
 | 25 December 2026 | English, DOS | Linux, against DOSBox 0.74-3 | All 49 pictures, their colours and priorities, the same pixel for pixel; cels added to them, made-up pictures, and messages ([drawing.md](systems/drawing.md#sources-and-checks), [text.md](systems/text.md#sources-and-checks)) |
+| 25 December 2026 | English, DOS | Linux, in a window (Xvfb) | Played from the launcher's list: the title, a name, choosing a child, the welcome, the menus, walking, the help, and quitting |
+| 25 December 2026 | English, DOS | Linux, against DOSBox 0.74-3 | The game as it's played ([Against the original](#against-the-original)) |
+| 25 December 2026 | English, DOS | Linux, `reluva-tool agi play` | 100 games of keys at random, 1,000 to 1,500 steps each, 40 of them with the compiler's address and undefined-behaviour checks: 42 rooms, and nothing stopped the game |

@@ -3,19 +3,81 @@
 
 // Sierra's Adventure Game Interpreter: the engine's MetaEngine, and its Engine.
 
+#include "engines/agi/controls.h"
 #include "engines/agi/detection.h"
+#include "engines/agi/game/interpreter.h"
 #include "engines/engine.h"
+
+#include <algorithm>
 
 namespace reluva::agi {
 
 namespace {
 
-constexpr const char *kNotYetPlayable = "Reluva can't play the game yet, only find it and check its files.";
-
-/** The game running: so far only the reason why it can't. */
-class AgiEngine : public Engine {
+/** The game running, until the player or the game itself quits. */
+class AgiEngine : public Engine, private Host {
 public:
-    Error run() override { return Error::fail(kNotYetPlayable); }
+    AgiEngine(System &system, const GameTarget &target)
+        : _sys(system), _target(target), _controls(target.settings), _game(*this, uint16_t(system.getMillis())) {}
+
+    Error run() override {
+        if (Error err = _game.open(_target.path))
+            return err;
+        if (Error err = _sys.initGraphics(kScreenWidth, kScreenHeight, PixelFormat::kCLUT8))
+            return err;
+        _sys.setPalette(kColours.data(), 0, int(kColours.size()));
+        _sys.setWindowTitle("Reluva - " + _target.description);
+        _sys.setTextInput(true); // the player's name is typed
+        _next = _sys.getMillis();
+        const Error err = _game.run();
+        _sys.setTextInput(false);
+        return err;
+    }
+
+private:
+    bool nextTick(const Surface &screen) override {
+        constexpr uint64_t kTick = 1000 / kTicksPerSecond;
+        constexpr uint64_t kMostBehind = 4 * kTick;
+        constexpr uint64_t kPollEvery = 5;
+        _sys.updateScreen(screen);
+        _next += kTick;
+        // After a hold-up the game goes on from where it was, rather than catch up.
+        if (const uint64_t now = _sys.getMillis(); now > _next + kMostBehind)
+            _next = now;
+        while (takeInput()) {
+            const uint64_t now = _sys.getMillis();
+            if (now >= _next)
+                break;
+            _sys.delayMillis(uint32_t(std::min(_next - now, kPollEvery)));
+        }
+        return !_quit;
+    }
+
+    // False when the player is leaving.
+    bool takeInput() {
+        _controls.setTyping(_game.typing());
+        Event event;
+        while (_sys.pollEvent(event)) {
+            if (event.type == EventType::kQuit || event.type == EventType::kReturnToLauncher)
+                _quit = true;
+            else
+                _controls.event(event, _game.input());
+        }
+        std::array<GamepadState, 2> states;
+        std::array<const GamepadState *, 2> pads{};
+        for (int player = 0; player < 2; ++player)
+            if (_sys.readGamepad(player, states[size_t(player)]))
+                pads[size_t(player)] = &states[size_t(player)];
+        _controls.step(pads, _game.input());
+        return !_quit;
+    }
+
+    System &_sys;
+    GameTarget _target;
+    Controls _controls;
+    Interpreter _game;
+    uint64_t _next = 0; // when the next tick is due, in milliseconds
+    bool _quit = false;
 };
 
 /** The engine as the launcher sees it. */
@@ -52,14 +114,19 @@ public:
             return caps;
         // Its menus have none: Special holds the sound, the monitor and the joystick.
         caps.nativeControls = NativeControls::kLauncherOnly;
-        caps.resumeRestriction = kNotYetPlayable;
-        caps.pauseRestriction = kNotYetPlayable;
-        caps.fpsRestriction = kNotYetPlayable;
+        caps.actionBindings = true;
+        caps.resumeRestriction = "Reluva can't save or load this game yet.";
+        caps.pauseRestriction = "Pausing hasn't been tried with this game yet.";
+        caps.fpsRestriction = "The game moves in steps of its own, as fast as its Speed menu says.";
         return caps;
     }
 
-    std::unique_ptr<Engine> create(System & /*system*/, const GameTarget & /*target*/) const override {
-        return std::make_unique<AgiEngine>();
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        return gameId == kMotherGooseId ? playActions() : std::vector<InputAction>{};
+    }
+
+    std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
+        return std::make_unique<AgiEngine>(system, target);
     }
 };
 

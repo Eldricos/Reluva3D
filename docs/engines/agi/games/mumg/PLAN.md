@@ -70,14 +70,14 @@ Each phase ends with something that runs, is tested and is committed.
    `src/graphics/`, drawn for Reluva. Gate: all 49 pictures the same, pixel
    for pixel, as the original interpreter draws them in DOSBox, shown one by
    one by a script of our own.
-4. **The interpreter** (next): the script machine with the actions and
+4. **The interpreter** (done, December 2026): the script machine with the actions and
    conditions this game uses, each page and comment giving the address it
    was read at; the cycle and its speeds; moving, animating and bumping
    into things; changing rooms; keys, menus and the name prompt. An action
    the game doesn't use stops it with its number, rather than pass unseen.
    Gate: from the title through a new child to walking between rooms, with
    the same frames as the original.
-5. **Sound** (after 4): the Tandy and PCjr's sound chip as a component in
+5. **Sound** (next): the Tandy and PCjr's sound chip as a component in
    `src/audio/`, with its page in `docs/common/audio/`, and the PC speaker's
    single part. Gate: all 53 sounds last as long as in the original, note
    for note.

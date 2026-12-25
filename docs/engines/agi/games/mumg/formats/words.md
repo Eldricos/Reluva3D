@@ -38,8 +38,8 @@ matched *(from the code)*.
 ## In Reluva
 
 `parseWords` reads the words with their groups, and `reluva-tool agi words`
-lists them. What the player types isn't looked up yet: that is phase 4 of
-[the plan](../PLAN.md#phases).
+lists them. How what the player types is looked up in them is in
+[input.md](../systems/input.md#understanding-it).
 
 ## Sources and checks
 

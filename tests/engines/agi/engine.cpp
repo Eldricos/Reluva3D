@@ -3,17 +3,20 @@
 
 // AGI as a whole, without any game's files: the basic engine test, run by
 // ctest and CI. It makes a small game of its own, has the engine find it and
-// check its files, and goes through the pages of its data viewer on another.
+// check its files; plays another; and goes through the pages of its data
+// viewer on a third.
 // What happens is compared with its record
 // (tests/engines/agi/data/engine-record.txt).
 //
 //   reluva-tests agi.engine [--update]
 
 #include "common/headless_system.h"
+#include "engines/agi/game/state.h"
 #include "engines/registry.h"
 #include "engines/viewer_registry.h"
 
 #include "tests/engines/agi/install.h"
+#include "tests/engines/agi/script.h"
 #include "tests/support/record.h"
 #include "tests/support/test.h"
 
@@ -84,6 +87,133 @@ void viewerTest(const std::filesystem::path &tmp, test::Record &rec) {
         test::fail("the viewer: " + err.message);
 }
 
+/**
+ * A game that asks for a name and greets it, on a green picture; then the
+ * player walks as the arrows say, and leaves by the menu.
+ */
+test::AgiGame playedGame() {
+    using agi::ResourceType;
+    using test::action;
+    using test::all;
+    using test::when;
+    test::AgiGame game;
+    const test::Bytes start = all({
+        action("set", {50}),
+        action("hold.key"),
+        action("set.menu", {1}),
+        action("set.menu.item", {2, 9}),
+        action("submit.menu"),
+        action("set.key", {27, 0, 8}),
+        action("set", {agi::flag::kMenus}),
+        action("assignn", {agi::variable::kMostScore, 5}),
+        action("configure.screen", {1, 23, 0}),
+        action("status.line.on"),
+        action("assignn", {90, 1}),
+        action("load.pic", {90}),
+        action("draw.pic", {90}),
+        action("load.view", {0}),
+        action("animate.obj", {0}),
+        action("position", {0, 50, 100}),
+        action("set.view", {0, 0}),
+        action("draw", {0}),
+        action("show.pic"),
+        action("set.cursor.char", {4}),
+        action("get.string", {6, 3, 5, 3, 8}),
+        action("print", {5}),
+        action("addn", {agi::variable::kScore, 2}),
+    });
+    const test::Bytes code = all({
+        when(test::isUnset(50), start),
+        when(test::worked(8), action("menu.input")),
+        when(test::worked(9), action("quit", {1})),
+        {agi::kReturnAction},
+    });
+    game.add(ResourceType::kLogic, 0, 0, test::makeLogic(code, {" Game ", "Quit", "Your name: ", "_", "Hello, %s6!"}));
+    game.add(ResourceType::kPicture, 1, 0, {0xf0, 2, 0xf8, 50, 70, 0xff});
+    game.add(ResourceType::kView, 0, 0, test::makeTwoWayView());
+    return game;
+}
+
+/** A player who holds keys down for a time, notes what the screen shows at each change, and leaves in the end. */
+class Player : public HeadlessSystem {
+public:
+    /** A key, and from when to when it's held, in milliseconds. */
+    struct Held {
+        uint32_t key;
+        uint64_t from;
+        uint64_t to;
+    };
+
+    Player(test::Record &record, const std::vector<Held> &keys) : _record(record) {
+        for (const Held &held : keys) {
+            _moves.push_back({held.from, held.key, true});
+            _moves.push_back({held.to, held.key, false});
+        }
+        std::ranges::stable_sort(_moves, {}, &Move::at);
+    }
+
+    void updateScreen(const Surface &screen) override {
+        HeadlessSystem::updateScreen(screen);
+        _screen = test::Hash().bytes(screen.pixels).hex();
+    }
+    bool pollEvent(Event &event) override {
+        constexpr uint64_t kLongest = 20000;
+        if (getMillis() > kLongest) {
+            event.type = EventType::kQuit;
+            return true;
+        }
+        if (_typed != 0) {
+            event.type = EventType::kTextInput;
+            event.text[0] = _typed;
+            event.text[1] = 0;
+            _typed = 0;
+            return true;
+        }
+        if (_next == _moves.size() || getMillis() < _moves[_next].at)
+            return false;
+        const Move &move = _moves[_next];
+        _record.add("play." + std::to_string(_next++), _screen);
+        event.type = move.down ? EventType::kKeyDown : EventType::kKeyUp;
+        event.key = move.key;
+        if (move.down && move.key >= ' ' && move.key < 0x7f)
+            _typed = char(move.key);
+        return true;
+    }
+
+private:
+    struct Move {
+        uint64_t at;
+        uint32_t key;
+        bool down;
+    };
+
+    test::Record &_record;
+    std::vector<Move> _moves;
+    size_t _next = 0;
+    char _typed = 0; // by the last key
+    std::string _screen;
+};
+
+void playTest(const MetaEngine &engine, const std::filesystem::path &tmp, test::Record &rec) {
+    const std::filesystem::path dir = tmp / "played";
+    playedGame().write(dir);
+    Player system(rec, {{'m', 500, 560},
+                        {'o', 600, 660},
+                        {key::kReturn, 800, 860},
+                        {key::kReturn, 1200, 1260}, // the greeting is up
+                        {key::kRight, 1500, 2100},
+                        {key::kDown, 1900, 2500},
+                        {key::kEscape, 2800, 2860},
+                        {key::kReturn, 3200, 3260}}); // the menu is
+    GameTarget target;
+    target.engineId = "agi";
+    target.description = "A game made up";
+    target.path = dir;
+    const Error err = engine.create(system, target)->run();
+    rec.add("play.end",
+            (err ? err.message : "quit") + " after " + std::to_string(system.getMillis()) + " ms, " + system.title());
+}
+
 void engineTest(const std::filesystem::path &tmp) {
     const std::filesystem::path dir = tmp / "install";
     test::madeUpGame("MG").write(dir);
@@ -101,6 +231,7 @@ void engineTest(const std::filesystem::path &tmp) {
     std::string message = engine->verifyGameFiles("mumg", dir).message;
     std::ranges::replace(message, '\n', ' ');
     rec.add("verify.short", message);
+    playTest(*engine, tmp, rec);
     viewerTest(tmp, rec);
     rec.check(RELUVA_SOURCE_DIR "/tests/engines/agi/data/engine-record.txt", "agi.engine",
               "tests/engines/agi/engine.cpp");
@@ -110,5 +241,5 @@ void engineTest(const std::filesystem::path &tmp) {
 
 static const reluva::test::Suite
     kSuite("agi.engine", {
-                             {"find, check and view", [](const std::filesystem::path &tmp) { engineTest(tmp); }},
+                             {"find, check, play and view", [](const std::filesystem::path &tmp) { engineTest(tmp); }},
                          });

@@ -22,6 +22,8 @@ struct Command {
     std::string_view arguments;
 };
 
+/** The action that ends a script. */
+constexpr uint8_t kReturnAction = 0;
 /** The test whose arguments are words, a byte with how many first. */
 constexpr uint8_t kSaidTest = 14;
 

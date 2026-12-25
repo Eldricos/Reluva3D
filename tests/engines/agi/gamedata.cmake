@@ -15,6 +15,8 @@
 #   files    every script, picture, view, sound, word and item read to its
 #            end, counted and checksummed (agi check)
 #   drawings every picture drawn, and every view's cels (agi drawings)
+#   walk     played from the title to a walk between rooms, by the moves in
+#            data/walk.moves (agi play)
 # What each prints is checksummed, with a summary line, into a record:
 # tests/engines/agi/data/gamedata/<release>/<step>.txt. The step passes when
 # its record is the same as the committed one. Records so far, made on
@@ -46,6 +48,8 @@ elseif(STEP STREQUAL "files")
     record_run(files "damaged" agi check "${game_dir}")
 elseif(STEP STREQUAL "drawings")
     record_run(drawings "" agi drawings "${game_dir}")
+elseif(STEP STREQUAL "walk")
+    record_run(walk "checksum" agi play "${game_dir}" "${CMAKE_CURRENT_LIST_DIR}/data/walk.moves" 12345)
 else()
     message(FATAL_ERROR "No step ${STEP}")
 endif()

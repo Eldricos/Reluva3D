@@ -4,7 +4,19 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Read from the code, not seen running
 
-None yet.
+- **What these commands do:** `addv`, `subv`, `block`, `unblock`,
+  `current.loop`, `get.dir`, `get.priority`, `set.priority.v`,
+  `start.update`, `force.update`, `observe.objs`, `position.v`,
+  `follow.ego`, `normal.motion`, `load.logics`, `discard.pic`,
+  `discard.view`, `display.v`, `enable.item`, `disable.item`, `init.joy`,
+  `toggle.monitor`; and the tests `greaterv`, `lessv` and `posn`. No
+  recording of the original that was compared with Reluva goes through them
+  ([scripts.md](systems/scripts.md#sources-and-checks)). Comparing more of
+  the game, rhyme by rhyme, would settle most.
+- **How long a sound is waited for:** a sixtieth of a second more than the
+  first part's notes, on a PC ([scripts.md](systems/scripts.md#sounds)).
+  The recordings were made with no sound played, but with the game waiting
+  for them as ever. Phase 5 will settle it, note for note.
 
 ## Seen running, not traced in the code
 

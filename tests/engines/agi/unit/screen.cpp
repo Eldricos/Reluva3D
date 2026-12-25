@@ -116,6 +116,61 @@ void testPlacedWindow() {
     CHECK(screen.windowOpen() && pixel(screen, 160, 176) == kBlack);
 }
 
+void testTextScreen() {
+    constexpr uint8_t kGrey = 7;
+    Screen screen;
+    const Canvas canvas = greenDot();
+    screen.showPicture(canvas);
+    screen.setTextColours(kBlack, kWhite);
+    screen.openTextScreen();
+    // White is light grey there, for what's behind the letters.
+    CHECK(screen.textScreenOpen() && pixel(screen, 0, 0) == kGrey && pixel(screen, 319, 199) == kGrey);
+    screen.write(3, 4, "a");
+    CHECK(hasLetter(screen, 3, 4, 'a', kBlack, kGrey));
+    screen.clearCell(3, 4);
+    CHECK(!hasLetter(screen, 3, 4, 'a', kBlack, kGrey));
+    // The picture stays away until it's gone.
+    screen.showPart(canvas, {0, 0, 10, 10});
+    CHECK(pixel(screen, 6, 2) == kGrey);
+    screen.closeTextScreen(canvas);
+    CHECK(!screen.textScreenOpen() && pixel(screen, 6, 2) == 2 && pixel(screen, 100, 190) == kBlack);
+}
+
+void testBox() {
+    Screen screen;
+    const Canvas canvas = greenDot();
+    screen.setPictureRow(1);
+    screen.showPicture(canvas);
+    screen.setTextColours(kRed, kBlack);
+    const std::vector<uint8_t> before = screen.surface().pixels;
+    screen.drawBox({0, 1, 4, 3});
+    CHECK(pixel(screen, 0, 8) == kWhite && pixel(screen, 6, 10) != 2);
+    // Its line is black all the way round, inside its edge.
+    CHECK(pixel(screen, 2, 16) == kBlack && pixel(screen, 29, 16) == kBlack);
+    CHECK(pixel(screen, 16, 9) == kBlack && pixel(screen, 16, 22) == kBlack && pixel(screen, 16, 16) == kWhite);
+    screen.eraseBox({0, 1, 4, 3}, canvas);
+    CHECK(screen.surface().pixels == before && screen.textColours().foreground == kRed);
+}
+
+void testFaintLetters() {
+    Screen screen;
+    screen.setTextColours(kBlack, kWhite);
+    screen.writeFaint(0, 0, "M");
+    Screen plain;
+    plain.setTextColours(kBlack, kWhite);
+    plain.write(0, 0, "M");
+    int faint = 0;
+    int full = 0;
+    for (int y = 0; y < 8; ++y) {
+        for (int x = 0; x < 8; ++x) {
+            faint += pixel(screen, x, y) == kBlack;
+            full += pixel(plain, x, y) == kBlack;
+            CHECK(pixel(screen, x, y) == kWhite || pixel(plain, x, y) == kBlack);
+        }
+    }
+    CHECK(faint > 0 && faint < full);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -124,4 +179,7 @@ static const reluva::test::Suite
                                   {"letters", [](const std::filesystem::path &) { testLetters(); }},
                                   {"window", [](const std::filesystem::path &) { testWindow(); }},
                                   {"placed window", [](const std::filesystem::path &) { testPlacedWindow(); }},
+                                  {"text screen", [](const std::filesystem::path &) { testTextScreen(); }},
+                                  {"box", [](const std::filesystem::path &) { testBox(); }},
+                                  {"faint letters", [](const std::filesystem::path &) { testFaintLetters(); }},
                               });

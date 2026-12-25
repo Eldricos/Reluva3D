@@ -68,7 +68,32 @@ copies that part from the memory before its canvas, and it comes out black
 A message of more than 19 lines isn't shown: the original has one of its
 own in its place, that it is too long (`0x1e10`). None in this game is.
 
-How long a window stays, and which keys close it, isn't on this page.
+#### How long a window stays
+
+- **With flag 15 set**, `print` clears the flag and goes on, and the window
+  stays until `close.window`, `show.pic` or another message takes it away.
+- **Otherwise** `print` waits (`0x1ce6`). What the player pressed before is
+  forgotten, and *Enter* or *Esc* closes it. Other keys do nothing.
+- **With a number in variable 21**, it also closes by itself after so many
+  half seconds *(from the code)*.
+
+### The status line
+
+The top row, black on white, with "Score:" and "Sound:on" or "Sound:off" at
+column 30 (`0x34bb`). It's written again when either changes, after a menu
+and in each new room, if `status.line.on` is in force. `status.line.off`
+makes the row black.
+
+### The text screen
+
+`text.screen` puts a screen for letters alone in place of the picture, and
+`graphics` goes back (`0x7627`). This game uses it for its help.
+
+On an EGA it's the computer's text mode, of 640 by 350 pixels and 25 rows of
+40 letters, 14 pixels high. Any of the 16 colours can be the letters' there,
+and the first 8 the background's. The highest bit of a background's number
+makes the letters blink instead. So the help, which asks for black on white,
+is black letters blinking on light grey.
 
 ### Letters over the picture
 
@@ -95,11 +120,13 @@ These differ on purpose:
 - The original goes on to print a laid-out message as a format of C's, so a
   `%` kept with `\` can still be taken for a code, as in `\%s`. In Reluva
   it's shown as it is.
+- The text screen is of the same 320 by 200 pixels as the game, with the same
+  letters, and nothing blinks on it.
 - After a line break in a message, the original can still break the next
   line at a space before it, which shows a window of the wrong size
   *(from the code)*. Reluva doesn't.
 
-None of this game's messages does any of these.
+But for the text screen, none of these shows in this game.
 
 ## Sources and checks
 
@@ -112,6 +139,9 @@ None of this game's messages does any of these.
   and for each letter that DOSBox showed one shape for it, always the same,
   and unlike the others'. 313 were the same. The other 7 have a `\%`
   before a letter of C's formats, or end in a `%`.
+- The game's own messages, its help, its status line and the question before
+  a new game were compared with recordings of the original
+  ([TESTING.md](../TESTING.md#against-the-original)).
 - `agi.unit.text` and `agi.unit.screen`, on made-up messages.
 
 ## Open questions

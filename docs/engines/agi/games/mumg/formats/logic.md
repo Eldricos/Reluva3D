@@ -66,8 +66,8 @@ then each word's group in 2 bytes ([words.md](words.md)).
 ## In Reluva
 
 - `parseLogic` reads a script's code and messages, and `parseCode` the
-  code's instructions. The code isn't run yet: that is phase 4 of
-  [the plan](../PLAN.md#phases).
+  code's instructions. How they're run is in
+  [scripts.md](../systems/scripts.md).
 - `reluva-tool agi logic` prints a script's code, with the messages in their
   places.
 - Detection reads logic 0's message 1, to know a release that isn't listed.

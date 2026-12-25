@@ -1,0 +1,34 @@
+# From the title to a new child, their bedroom and dream, the cottage, and a
+# walk to the next room and back: as it was played in the original to compare
+# them, with 12345 for the random numbers' seed (TESTING.md).
+at 114
+key space
+wait 20
+type anna
+wait 4
+key enter
+wait 30
+go 3
+wait 2
+go 0
+wait 14
+key enter
+room 201
+at 2103
+go 5
+at 2123
+go 0
+at 2131
+go 3
+at 2382
+go 0
+at 2394
+go 5
+at 2408
+go 0
+at 2418
+go 7
+at 2502
+go 0
+at 2560
+look

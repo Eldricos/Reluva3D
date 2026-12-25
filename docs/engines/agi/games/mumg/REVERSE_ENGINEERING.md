@@ -66,6 +66,30 @@ What was compared so, and what came of it, is on the pages:
 [drawing.md](systems/drawing.md#sources-and-checks) and
 [text.md](systems/text.md#sources-and-checks).
 
+### Comparing the game as it's played
+
+The same seed and the same keys at the same times give the same game, so a
+recording of the original can be compared with Reluva's frames:
+
+1. In a copy of the game's folder, without saved games, write the seed to be
+   used in the word at `0x1707` of `agidata.ovl`. The interpreter takes the
+   clock's only if it's 0.
+2. Run it in DOSBox as above, with a fixed number of cycles (30,000 were
+   used), and record its screen with DOSBox's own recorder while a script
+   presses the keys (`xdotool`) at set times. The recording has each of the
+   EGA's frames as it was.
+3. Play the same keys, at the same twentieths of a second, with
+   `reluva-tool agi play <game folder> <list> <seed>`, whose `record` writes
+   a PNG for each change of the screen, named by its tick.
+4. Go through the recording's frames in order, and look for each among
+   Reluva's of about that time. The original draws straight to the screen,
+   so some of its frames are caught half drawn: every pixel is then from
+   one or the other of two that follow each other. The letters are other
+   ones, so cells that differ only in the shape of a letter are counted
+   apart.
+
+What came of it is in [TESTING.md](TESTING.md#against-the-original).
+
 ## The tools
 
 `reluva-tool help agi` lists the engine's commands
@@ -83,6 +107,7 @@ What was compared so, and what came of it, is on the pages:
 | `reluva-tool agi words <game folder>` | lists the words with their groups |
 | `reluva-tool agi objects <game folder>` | lists the inventory |
 | `reluva-tool agi save <file>` | prints what's in a saved game |
+| `reluva-tool agi play <game folder> [list or - [seed]]` | plays the game without a window, from a list of keys ([TESTING.md](TESTING.md#playing-from-a-list-of-keys)) |
 
 `reluva-viewer <game folder>` opens the data viewer
 (`src/engines/agi/pages/`): the pictures, drawn step by step, and their

@@ -4,6 +4,22 @@ detect.games: 1
 detect.description: Mixed-Up Mother Goose (unknown release)
 verify.whole: whole
 verify.short: A file the game needs is missing or damaged: vol.2: view 2 runs past the end of vol.2
+play.0: b42efd94174a6831
+play.1: c07c5678a4d7a58e
+play.2: c07c5678a4d7a58e
+play.3: ab9657e9f9d8c56a
+play.4: ab9657e9f9d8c56a
+play.5: 26a8b5c1da2f2f53
+play.6: 26a8b5c1da2f2f53
+play.7: bc25069778004d2f
+play.8: bc25069778004d2f
+play.9: d8da23ad273cb12f
+play.10: f9cfee55aed0c32f
+play.11: 0a04947e4def432f
+play.12: 0a04947e4def432f
+play.13: e3bfa1d9ac30f0d1
+play.14: e3bfa1d9ac30f0d1
+play.end: quit after 3200 ms, Reluva - A game made up
 viewer.0: A game made up: Pictures d5488bacce57a0fb
 viewer.1: A game made up: Pictures 51ee0ccde7a7e9ed
 viewer.2: A game made up: Pictures aefb0f29738213ed
