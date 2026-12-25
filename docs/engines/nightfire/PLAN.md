@@ -1,0 +1,143 @@
+# James Bond 007: Nightfire: plan
+
+## Goal
+
+The English retail release, 1.0, played from its own files with its own
+code: the intro and the menus, all 9 missions (35 maps) from start to
+finish with saving, loading, movies, music and sound, and multiplayer
+(combat training, team combat training and capture the flag) between
+copies of Reluva, with bots, through the LAN browser and by direct
+connection. Other releases are found, and run as the player's own copy,
+with no claim.
+
+The game's engine, renderer, menus, sound and its two game DLLs are plain
+x86 code; only its launcher, `Bond.exe`, is wrapped by SafeDisc. So
+Reluva hosts every one of the game's DLLs in its x86 emulator and plays
+the launcher's part itself, in native code, never running `Bond.exe`
+([Decisions](#decisions)). What the game's files are is in
+[systems/game-files.md](systems/game-files.md).
+
+## Phases
+
+Each phase ends with something that runs, is tested and is committed.
+
+0. **The decisions** (in progress): the rows in
+   [Decisions](#decisions). Still to come: the gate's reference machine
+   (CPU, cores, GPU, operating system), and the official 1.1 patch and
+   the demo, whose launchers are checked by their section tables alone:
+   if they're plain, the launcher's part can be written from them.
+1. **The engine's start, detection and import** (in progress): the
+   template; the 1.0 release recognised by four files, any other by
+   their names; the launcher's details, icon, name, Verify Game Files and
+   capability reasons; Import Game from the install and CD 2, Missing
+   Content for the mission movies, and the readme; these pages
+   ([systems/game-files.md](systems/game-files.md),
+   [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md),
+   [UNCONFIRMED.md](UNCONFIRMED.md), [TESTING.md](TESTING.md)). Still to
+   come: the research notes, how the facts were found
+   ([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md)) and the survey
+   scripts. Done when Add Game finds an install, Import copies it, Verify
+   names a missing file, and every check of the repository passes.
+2. **The archive** (next): a reader for `bond/assets.007` (names in any
+   case, its directory's MD5 checked) with the loose files of `bond/`
+   above it, a page for its format, tests on archives made in code (a
+   bad header, a bad digest, cut short, a bad zlib stream, a wrong size),
+   an engine command to list, extract and check it, Verify Game Files
+   inflating every entry, and the game-files test's first steps.
+3. **A staged spike, then the gate:** time-boxed, the box fixed here when
+   the phase starts.
+   - **First, in the shared emulator,** each its own commit with docs and
+     tests: the 8 Windows functions the game imports that Reluva lacks,
+     with a new OLEAUT32 stand-in; `SystemParametersInfoA`'s mouse
+     settings; a main thread started without an EXE; guest instructions
+     counted by module; and a Direct3D 8 option to report fewer
+     capabilities.
+   - **Every module loaded,** in order, with saves and every file the game
+     writes under the save folder, the registry seeded, and Winsock made
+     without a network (the engine starts it in single player too). The
+     memory layout chosen and recorded here.
+   - **A level from the command line:** `m1_austria01`, then a map heavy
+     with shaders, without the menus. The gate is measured here
+     ([The gate](#the-gate)).
+   - **Optionally, a dedicated server** on a deathmatch map with bots: the
+     server's cost without Direct3D.
+4. **The launcher's part and the menus** (after a go): the GUI's and the
+   engine's host tables mapped, each slot with its meaning and
+   confidence, on a systems page of its own; the menu scripts the
+   launcher opens, in its order; movies skipped cleanly at first; keys;
+   every way out writing `config.cfg` and shutting down; the engine's
+   errors returned to the launcher. Done when the intro, the menus, a new
+   game, the Escape menu and quitting work, one level change works inside
+   mission 1, and a save and a load work through the menus.
+5. **Single player,** in four steps: mission 1 played through, with
+   input, sound, pacing and screenshots; saves, Continue Game, settings,
+   controls and pause; movies; then all 35 maps. Done when all 9
+   missions play from start to finish on the reference machine.
+   **Alongside Phases 4 and 5,** after the gate, because the hosted game
+   reads its own data: the data viewer's pages, and a reader for the
+   maps (BSP version 42).
+6. **Multiplayer:** Winsock on real sockets, the LAN browser, direct
+   connection, listen servers and bots; the CD key as decided; the
+   dedicated server's form chosen; GameSpy's listing stated unsupported.
+7. **Finishing:** the rest of the
+   [launcher checklist](../../launcher-integration.md#checklist), a whole
+   playthrough by a person recorded in [TESTING.md](TESTING.md), these
+   pages completed, and the compatibility set from it.
+8. **Later:** patch 1.1's maps and its dedicated server, the demo, a
+   wider field of view, and native stand-ins for the hot code the gate
+   didn't call for.
+
+### The gate
+
+Fixed before anything is measured.
+
+- **Setup:** the reference machine; a Release build with native code for
+  the x86 blocks on; a stated number of draw threads; 640×480 and
+  1024×768; sound and music on.
+- **Scenes:** `m1_austria01` from its start, and one shader-heavy map
+  (`m4_infiltrate05` or `m6_escape01`), each for 300 frames after loading
+  with no input, on the instruction clock and on the wall clock; and the
+  load time, from the map command to the first frame, for `m1_austria01`
+  and the largest map, `m7_island03`, with native code for the blocks and
+  without.
+- **Three capability profiles:** Reluva's Direct3D 8 as it is; no pixel
+  shaders and no cube render targets; one texture at a time. The renderer
+  logs which technique each material gets under each.
+- **Recorded:** guest instructions a frame, by module; millions of
+  instructions a second; native milliseconds a frame for vertex shading
+  and for drawing; draws run on the processor for pixel shaders and cube
+  maps; the worst frame; sound underruns; every Direct3D 8 call refused or
+  ending the run.
+- **The budget:** at 30 frames a second and about 300 million
+  instructions a second, about 10 million guest instructions a frame.
+- **A go:** on both maps under one profile, at least 30 frames a second
+  at 640×480 on both clocks, the worst frame under 50 ms, no underruns,
+  and loads under a limit set beforehand (30 seconds proposed).
+- **A no-go:** under 15 frames a second on either map under every
+  profile, after the cheap remedies.
+- **Between the two:** the remedy the profile names, then measured again.
+  Where the time goes picks it: Reluva's own Direct3D 8 (the profile,
+  draw threads, the GPU, vertex shaders on the draw threads, the GPU's
+  pixel shading), the renderer's own code (native stand-ins for its hot
+  routines, matched by their bytes), the engine's code (native code for
+  the blocks, then the native engine), the game DLLs' (native code for
+  the blocks only), or the sound threads (a native `Audio.dll` first).
+
+## Decisions
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-12-25 | **Hosted, with Reluva as the launcher** (approach A): every game DLL runs in the x86 emulator, as shipped, and Reluva's native code does what `Bond.exe` does. A native engine with the game DLLs hosted (approach B) is a separate plan, taken only if the gate shows the engine's own code is the cost. A whole native rewrite (approach C) isn't taken | The game then behaves as shipped by construction: its rules, AI, missions, gadgets, menus, saves and network protocol. What Reluva lacks for it is small, and shared code other engines gain from. `game.dll` and `client.dll`, about 1.6 MB of code, needn't be understood beyond their interfaces. A native engine would have to match 146 engine functions for `game.dll` alone, from their call sites; it wouldn't help if the cost is in the game DLLs. `game.dll` is plain code that runs as it is, and it descends from code a clean rewrite couldn't use |
+| 2026-12-25 | **The order of the phases:** the archive alone before the spike, the spike and its gate before the launcher's part, and the data viewer, the map reader and the models after the gate | The hosted game reads its own data, so Reluva's readers are needed only for Verify Game Files, the viewer and the tests. Speed, the launcher's part and the movies are the unknowns, hardest first, so they're settled before work that rests on them |
+| 2026-12-25 | **The gate is numbers,** fixed in [The gate](#the-gate) before anything is measured, and a failing gate's remedy is chosen from the measured profile | So the go or no-go doesn't move with the results, and the remedy goes where the time goes |
+| 2026-12-25 | **`Bond.exe`:** only its PE headers, its resource section (the icon) and the strings and data tables of its unencrypted `.rdata` (file offsets 0x14000–0x19000) are read, and its import table, which lies in `stxt371` and is read there only as far as its descriptors, thunks and names; nothing else of `stxt371` and nothing of `stxt774`. Its `.text` (file offsets 0x1000–0x14000), its `.data` and its overlay are never read, and nothing of it is dumped, disassembled, decrypted or run. SafeDisc's other files (`Secdrv.sys`, `DrvMgt.dll`, `00000000.016`, `00000000.256`, the discs' `.TMP` files) are known by name, size and hash alone. No tool scans it beyond those parts, and no list of its strings is committed. A fact resting on `.rdata` is marked so, and confirmed from the callee's side where it can be | SafeDisc encrypts the launcher's code: reading it would mean getting round the protection. Its plain parts, the data and what the DLLs need from their caller are enough, as for Birth of the Federation's `trek.exe` ([botf](../botf/PLAN.md#decisions)) |
+| 2026-12-25 | **The launcher's part** is written from what engine.dll, GUI.dll and RenderD3D.dll need from their caller, the data, and recordings of the original. Starting the unprotected DLLs without `Bond.exe` is taken as not getting round SafeDisc; that is the maintainer's reading, not legal advice. Reluva has no SafeDisc, no CD check and no CD 2 prompt ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#by-choice)) | Elite Force's precedent: Reluva replaces its program and hosts its game DLLs; LEGO Alpha Team's host answers its CD check. Birth of the Federation's notes call it a legal question each contributor settles where they live |
+| 2026-12-25 | **The CD key:** the engine's request for one gets only a key the player types into a Reluva option, from their own copy; without one it gets nothing, and the engine's own behaviour stands. The key is kept in the save folder alone, and never logged, shown, recorded or committed. Reluva never makes up, ships or shares a key, nor changes the engine's key handling or a server's check of it; tests use an obviously fake key or none. Play against original copies is promised only once it's been tried with a real key. A random identity per install was proposed and not taken | The key is the player's proof of their copy: a made-up one, random or not, would be a forged key |
+| 2026-12-25 | **Releases:** a no-CD, cracked or third-party `Bond.exe`, the unofficial 5.9x patch and the rebuilt binaries of community sites are never used. Research, recorded checksums and tests use only the retail 1.0 files and the official 1.1 patch. An unknown release is run as the player's own copy, with no claim, and its modules aren't read. An official program (1.1's dedicated server, the demo's launcher) is read like the plain modules only if its section table shows no SafeDisc sections and its code is plain, else as `Bond.exe` is; it's supplied by the maintainer or fetched from a named mirror, with its address, size and MD5 recorded, and unpacked with Reluva's Wise reader in a scratch folder. Installers are never run | Such files are others' changes to the program, not the game as it was sold, as with Birth of the Federation's unofficial patch |
+| 2026-12-25 | **The Half-Life SDK** isn't read, and nothing remembered of it is used: not its headers, names, structure layouts or the order of its tables' slots. Code that carries it is ruled out too: Xash3D (the original and FWGS's), hlsdk-portable and the SDK's other ports, PrimeXT, OpenAG, nightfire-open and Afterburner's code, ReHLDS, and any write-up that copies out its headers. Names come from the modules' exports, run-time type information and strings, or are Reluva's own. Each slot's meaning comes from its call sites, with the address recorded, as for Elite Force. The models' header layout recalled from the SDK was dropped, and names recalled from Quake are cited or replaced | `game.dll` descends from the SDK's game code (its exports carry the SDK's class names), and the SDK's licence covers Half-Life mods only ([CONTRIBUTING.md](../../../CONTRIBUTING.md)) |
+| 2026-12-25 | **Quake:** id's own GPL releases of Quake and Quake II may be read as documentation of the engine's lineage, and are never copied; a name taken from them is cited | id published them under the GPL; read as documentation they copy nothing into Reluva, and a cited name says where it came from |
+| 2026-12-25 | **Format write-ups** are read as guides, with each one's licence and its commit or date to be recorded in [REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md#sources); every fact is checked against the code or against every retail file, and the code wins. For the maps: the Afterburner wiki's BSP version 42 page (no licence stated, so nothing of it is copied, its record listings included), JBN BSP Lump Tools (GPL-2.0), LibBSP and bsp-decompiler (CC0), and bsp_tool (GPL-3.0, its disagreements dropped until its code has been read directly), all allowed guides so far seen only as summaries; and Wikipedia's old "BSP (file format)" article (CC BY-SA 3.0), for one fact. For `.mds`: the iso9660-forensic crate's comments (version 0.4.0, MIT), which restate libmirage's `image-mds` (GPL-2.0-or-later); libmirage and Aaru may be read the same way, but weren't read directly. The Valve Developer Community's prose pages only. For the `.lwv` lip-sync sounds: Microsoft's LISET documentation (CC BY 4.0) | They're public documentation of the formats ([CONTRIBUTING.md](../../../CONTRIBUTING.md)); checking each fact keeps their mistakes and their code out |
+| 2026-12-25 | **The stand-ins** (DirectShow, Direct3D 8, DirectSound 8, Winsock, OLEAUT32) are written from Microsoft's documentation and SDK headers, and from what the game's own code does ([graphics-audio-plan.md](../../graphics-audio-plan.md)); nothing comes from Wine, ReactOS, dgVoodoo or the DirectShow samples' base classes. RenderD3D.dll's own linked copy of those base classes runs as it is | Those projects' code can't be copied into Reluva's; the documentation and the game's own use are enough |
+| 2026-12-25 | **Privacy and the game's content:** nothing of the game is committed. The repository never names the maintainer's account, install dates, storage or file names: it says "a retail 1.0 install" and "disc 2's image". `INSTALL.LOG` is never quoted | The installer's log names the account that installed the game; the game's files, text and code stay in the player's copy |
+| 2026-12-25 | **Research notes** may hold notes in our own words, addresses, offsets, sizes, counts and hashes, the standard's confidence words, and program strings quoted only to identify the code that uses them. They may not hold disassembly or byte dumps, lists of strings or console variables, the maps' entity data, the contents of menu scripts, titles, sentences or configs, anything of `Bond.exe` beyond its size and cited facts from its headers, imports, resources and `.rdata`, the installer's log, dates or paths from the install, the maintainer's storage, or scratch paths. Survey scripts are committed in a folder of their own in `tools/`, as `tools/botf-re/` is; their outputs aren't | The notes are where the pages' facts come from, so they must be fit to publish: the game's text and code aren't ours to publish |
+| 2026-12-25 | **Confidence words:** a fact found as a string or constant, its use not followed, is *inferred*; one whose use was read is *from the code*. Nothing is "seen, not traced", and [UNCONFIRMED.md](UNCONFIRMED.md)'s heading for it stays empty until recordings of the original exist | Nothing has been run: the standard's "seen" means seen running ([DOCUMENTATION_STANDARD.md](../../DOCUMENTATION_STANDARD.md#sources-and-confidence)) |

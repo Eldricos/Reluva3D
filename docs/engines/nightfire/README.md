@@ -1,14 +1,15 @@
 # The James Bond 007: Nightfire engine
 
-<!-- One or two sentences: what the engine runs, and whether it's meant for
-one game or a family of games (then see docs/DOCUMENTATION_STANDARD.md,
-for its games/ folders). -->
-Engine id `nightfire`, in `src/engines/nightfire/`.
+The engine for one game, Gearbox Software's James Bond 007: Nightfire for
+Windows. It is to run the game's own code, its engine and its two game
+DLLs, in Reluva's x86 emulator, with Reluva itself in the place of the
+game's SafeDisc-wrapped launcher, `Bond.exe`, which it never runs
+([PLAN.md](PLAN.md)). Engine id `nightfire`, in `src/engines/nightfire/`.
 
 ## Games
 
-<!-- A row per game. Releases are recognised by the files in `kVariants`
-(src/engines/nightfire/nightfire.cpp), made with `reluva --hash <files...>`. -->
+Releases are recognised by the files in `kVariants`
+(`src/engines/nightfire/nightfire.cpp`), made with `reluva --hash`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
@@ -16,18 +17,18 @@ Engine id `nightfire`, in `src/engines/nightfire/`.
 
 ## Where it stands
 
-<!-- What works now, in a few lines, kept up to date. Plans, phases and
-dated progress go in PLAN.md (docs/templates/plan.md), not here. -->
-Started from the template: it recognises the game in the folder it was
-installed to, imports it from there and CD 2, and shows an empty screen.
+It recognises the game in the folder it was installed to, imports it
+from there and CD 2, says what an install lacks of CD 2's movies, checks
+its files and offers its readme. It doesn't run the game yet: Run shows
+an empty screen until Escape. What comes next, and the decisions it
+rests on, are in [PLAN.md](PLAN.md).
 
 ## Using it
 
-<!-- What a player needs: which folder to add (or import from a CD), any
-settings, the keys. On an engine for a family of games, where each game's
-README says this, a line pointing to them. -->
 Install the game with its own setup, then add the folder it was installed
-to (the one with `Bond.exe`), or import it from there.
+to (the one with `Bond.exe`), or import it from there. What each file is,
+and what Reluva does with it, is in
+[systems/game-files.md](systems/game-files.md).
 
 - **CD 2's movies.** CD 2 holds only the 35 mission movies, in
   `Nightfire/bond/movies/`. An install without them is added all the
@@ -39,6 +40,9 @@ to (the one with `Bond.exe`), or import it from there.
 - **What the import leaves out:** SafeDisc's four files, the installer's
   uninstaller and its log (`UNWISE.EXE`, `INSTALL.LOG`), and `EA Support/`
   but for its `readme.txt`, which Manual and Documents offers as Readme.
+- **Saves** from the original on Windows aren't in the install, and
+  aren't imported: the game keeps them in the user's local application
+  data ([systems/game-files.md](systems/game-files.md#where-the-game-writes)).
 - **Not read:** disc 1, and images as `.mds` and `.mdf`
   ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#not-supported)).
 
@@ -46,23 +50,17 @@ to (the one with `Bond.exe`), or import it from there.
 
 | Page | What's in it |
 |---|---|
-| This page | The games, where the engine stands, how to use it |
+| This page | The game, where the engine stands, how to use it |
+| [PLAN.md](PLAN.md) | The plan, its phases, and the decisions taken |
 | `formats/` | A page per file format, as it's worked out |
-| `systems/` | A page per part of how the game behaves (scripts, dialogue, saves, AI...) |
+| [systems/](systems/) | How the game behaves: [game-files.md](systems/game-files.md) (what the install and CD 2 hold, what Reluva needs and copies, and where the game writes) |
 | `research/` | Working notes: address maps, raw findings, notes on recordings |
-| [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
+| [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original, and what it doesn't support |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
 | [TESTING.md](TESTING.md) | The tests, and what to check by hand |
 | [REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md) | How it was worked out, and the tools |
 
-<!-- Link each folder once it has pages, and list its pages. The layout is
-described in docs/DOCUMENTATION_STANDARD.md; page templates are in
-docs/templates/. -->
-
 ## Code
-
-<!-- Where things are in src/engines/nightfire/. Keep files by topic in
-subfolders as it grows (the game's formats, its pages, its game logic). -->
 
 | Path | What |
 |---|---|
@@ -81,9 +79,11 @@ subfolders as it grows (the game's formats, its pages, its game logic). -->
 
 ## Terms
 
-<!-- Words of the engine's own (its formats, its parts, the original's
-names for them) that its pages use without explaining: a line each, in a
-few words, with a link to the page that says more. Delete this section if
-there are none. -->
-
-- **<term>:** <what it is, in a few words>.
+- **`Bond.exe`:** the game's launcher, wrapped by SafeDisc 2; Reluva
+  never runs it ([systems/game-files.md](systems/game-files.md#the-install)).
+- **`assets.007`:** the game's archive, in `bond/`, which holds most of
+  its data.
+- **The game folder:** `bond/`, beside the program's modules: the
+  archive, the two game DLLs, the movies and the music.
+- **The mission movies:** the 35 cut scenes of the missions, on CD 2 and
+  in a full install's `bond/movies/`.

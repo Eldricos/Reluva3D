@@ -1,0 +1,265 @@
+# James Bond 007: Nightfire: the game's files
+
+> **Status:** partial · **Code:** `src/engines/nightfire/nightfire.cpp`, `src/engines/nightfire/import.cpp` · **Checked against:** a retail 1.0 install, disc 2's image, and the game's plain modules · **Confidence:** the files confirmed; what they do and what the game writes from the code unless marked
+
+## Overview
+
+What the installed game and its CD 2 hold, which of those files Reluva
+needs, leaves alone or copies, and where the game writes once it runs:
+its saves and settings outside the install, its logs inside it.
+
+## How it works
+
+### The install
+
+The setup (Wise) copies the game into one folder. A retail 1.0 install
+holds 125 files, 1,198,112,925 bytes:
+
+| Group | Files | Bytes |
+|---|---:|---:|
+| The program's modules, the game's two DLLs, `Bond.exe`, `gamespy.ico` | 20 | 7,465,919 |
+| SafeDisc's files | 4 | 1,111,392 |
+| The installer's uninstaller and log | 2 | 167,862 |
+| `EA Support/` | 8 | 2,282,097 |
+| `bond/assets.007` | 1 | 484,612,793 |
+| The front-end movies (the logos and the intro) | 6 | 38,356,494 |
+| The mission movies, also on CD 2 | 35 | 629,323,508 |
+| The music | 49 | 34,792,860 |
+
+| File | What |
+|---|---|
+| `Bond.exe` | The launcher, wrapped by SafeDisc 2: its section table has SafeDisc's `stxt774` and `stxt371`, so its code is taken to be encrypted *(inferred)*. It makes the window, starts the renderer, the menus and the engine, and runs the frame loop *(inferred)* |
+| `engine.dll` | The engine. Its only export, `Sys_EngineAPI`, hands its caller a table of the engine's entries. Its version resource names Gearbox Software, "Gearbox Software hw", 1.0.0.1 |
+| `RenderD3D.dll` | The renderer, on Direct3D 8 |
+| `GUI.dll` | The menus: it reads the menu scripts through the engine's files |
+| `Audio.dll`, `AudioFilterOgg.dll`, `AudioFilterWav.dll` | Sound on DirectSound 8, and its Ogg Vorbis and WAV decoders |
+| `Platform.dll`, `Containers.dll`, `Streams.dll` | Gearbox's runtime: memory, files, threads, lists and streams; `Streams.dll` reads the archive |
+| `zlib.dll`, `ogg.dll`, `vorbis.dll`, `vorbisfile.dll` | Third-party libraries, as their names say |
+| `msvcrt.dll` | Microsoft's C runtime, 6.00.8797.0, which `vorbis.dll` and `vorbisfile.dll` import *(confirmed)* |
+| `d3dx8d.dll`, `GbxRuntime.dll` | Not loaded: no module imports them or names them, `Bond.exe`'s readable strings included *(inferred)* |
+| `gamespy.ico` | An icon |
+| `Secdrv.sys`, `DrvMgt.dll`, `00000000.016`, `00000000.256` | SafeDisc's driver, its DLL and its two data files |
+| `UNWISE.EXE`, `INSTALL.LOG` | The setup's uninstaller and its log, which names the account that installed the game |
+| `EA Support/` | EA's registration, system information and uninstall programs, EA's own help file, DirectX's licence, and the game's readme, `readme.txt` |
+| `bond/dlls/game.dll` | The game's server side: its rules, weapons, gadgets, AI and missions |
+| `bond/cl_dlls/client.dll` | The game's client side: its screen display, input, prediction and effects |
+| `bond/assets.007` | The game's archive: 8,395 files, its maps, models, textures, sounds, menu scripts, fonts and configs among them |
+| `bond/movies/*.avi` | 41 movies, Intel Indeo 5: the 6 front-end ones, and the 35 mission ones (m1 has 6, m2 4, m3 5, m4 6, m5 2, m6 to m9 3 each) |
+| `bond/sound/music/mission/` | 49 Ogg Vorbis tracks, in a folder for each mission's setting and one for the menus |
+
+- **Loose files in `bond/` win over the archive:** engine.dll's file
+  opener tries its search paths first, and the archive only when none
+  of them has the file (0x43040a15–0x43040ab7). The archive's own
+  `movies` folder is empty, and it holds no music.
+- **A player's own files** can live in `bond/` too: the readme's
+  dedicated server guide keeps a server's settings and map list there.
+- **The readme** says the release is version 1.0. engine.dll says so too:
+  it reports 1.0.0.0 unless a `sierra.inf` beside it names another patch
+  version (0x43057ea0), and a retail 1.0 install has none.
+
+The files the release is recognised by ([In Reluva](#in-reluva)):
+
+| File | Size | MD5 of the first 5,000 bytes |
+|---|---:|---|
+| `engine.dll` | 1,273,856 | `3a4b749e458ab7be25e2229c323cfe2e` |
+| `bond/dlls/game.dll` | 1,560,576 | `37935962d917807a817bf4b92e231b8c` |
+| `bond/cl_dlls/client.dll` | 708,608 | `48ac138394fdf7fb26b135cc2924605e` |
+| `bond/assets.007` | 484,612,793 | `dcde817196271f1afeb8f282e3eec64e` |
+
+### CD 2
+
+Disc 2's image is a plain data CD: one Mode 1 track of 307,496 sectors
+of 2,048 bytes, with ISO 9660 and Joliet file systems. Its `.mds`
+descriptor has no subchannel or physical-mark data, so its `.mdf` is, in
+effect, an `.iso`. The primary file system's names are cut to 8.3
+(`NIGHTF~1`); only Joliet's are the real ones.
+
+| File | Size | What |
+|---|---:|---|
+| `Nightfire/bond/movies/*.avi` | 629,323,508 | The 35 mission movies, byte for byte the installed copies, in the install's own layout below a `Nightfire` folder |
+| `00000001.TMP`, `00000002.TMP` | 2,048 and 317,440 | SafeDisc's |
+| `autorun.inf`, `bond.ico` | 101 and 3,262 | The disc's autorun entry and its icon |
+
+An install may leave the mission movies on CD 2: the readme's minimum
+disc space, 675 MB, is too little for them beside the rest of the game
+*(inferred)*. `Bond.exe`'s readable data names the movies below the
+install, a CD drive's path to them, and a prompt for CD 2, so it looks
+for them in the install, then on CD 2, and asks for the disc when
+they're in neither *(inferred)*.
+
+### CD 1
+
+Disc 1 holds the setup and, by the readme, DirectX 8.1b's installer.
+What else it holds, and how, isn't recorded on these pages.
+
+### Where the game writes
+
+**Its own folder.** engine.dll asks Windows for the user's local
+application data folder (`SHGetFolderPathA`, with the flag that makes
+it), adds `Gearbox Software\Nightfire\` and the game folder's name,
+makes the folders, and adds the result to its search paths
+(0x43040ee0–0x430410c5). It keeps the path at 0x43481c28, which
+0x430410d0 returns. The game folder is `bond` *(inferred)*. On
+Windows XP that's
+`C:\Documents and Settings\<user>\Local Settings\Application Data\Gearbox Software\Nightfire\bond\`,
+and on later Windows `%LOCALAPPDATA%\Gearbox Software\Nightfire\bond\`
+*(inferred)*. Into it go:
+
+- **`config.cfg`,** the settings and key bindings, written by the
+  engine's entry for it (0x430707a0, into 0x43057240) and by nothing
+  else. The launcher calls it on the way out *(inferred)*.
+- **The saves,** `.sav` files in its `SAVE\` (0x4305a900), each starting
+  with `JSAV` (the reader, 0x4305b0ce).
+- **The menus' settings,** as `SAVE\<name>.gui` (0x430a5089).
+- **Screenshots,** as `Snapshot<number>.png`, the first number not yet
+  used (0x43052360).
+
+So an install folder holds no saves, and copying one brings none.
+
+**The install's game folder,** `bond/`, which the engine joins from its
+base folder and the game folder's name (0x43040f59–0x43040f9b):
+
+- **`qconsole.log`,** the console's text, when the engine was started
+  with `-condebug` (0x430434b4, 0x430438fa).
+- **`logs/L<month><day><number>.log`** (0x43082960), a server's logs
+  *(inferred)*.
+- **`banned.cfg` and `listip.cfg`** (0x43088600, 0x43088a40), a
+  server's bans *(inferred)*.
+- **`status.log`,** added to (0x430598ec).
+- **`maps/graphs/<map>.nod`,** a map's AI node graph, which game.dll
+  writes when it builds one (game.dll 0x42087aaa); when it does
+  hasn't been followed.
+
+**The current folder,** which the launcher sets to the install
+*(inferred)*:
+
+- **`MemHunkReport.txt`** (0x43099a20) and
+  **`RuntimeMemoryReport_<number>.txt`** (0x430591c2), the engine's memory
+  reports, the first added to and the second under the first number not
+  yet used.
+- **`hwinfo.txt`,** which RenderD3D.dll adds to (RenderD3D.dll
+  0x44001410); what calls it hasn't been followed.
+
+**Elsewhere:** `c:\hllog.txt`, which engine.dll's logging routine adds
+to when it's given no other file (0x43041780); `status.log` is written
+through the same routine.
+
+**The registry:**
+
+- **`HKCU\Software\Gearbox Software\Nightfire`:** the engine's video
+  menu writes the display settings there, `DisplayWidth`,
+  `DisplayHeight`, `DisplayDepth`, `DisplayRefreshRate`,
+  `DisplayMultisampleCount` and `DisplayVSYNC` (0x430a1a51–0x430a1b1c),
+  and no plain module reads them. `Bond.exe`'s readable data names them,
+  so the launcher reads them before it opens the display *(inferred)*.
+- **`HKLM\SOFTWARE\GEARBOX\NIGHTFIRE`:** the engine reads its `region`,
+  tests it for `EN` (0x4309ffe0), and keeps the answer (0x430a0070);
+  where the answer is used hasn't been followed.
+
+## In Reluva
+
+### Recognising it
+
+- **The English 1.0 release** is recognised by the four files in
+  [The install](#the-install)'s last table, each by its size and the MD5
+  of its first 5,000 bytes, in `kVariants`
+  (`src/engines/nightfire/nightfire.cpp`). The library then shows it as
+  version 1.0, in English.
+- **Any other release** (1.1, another language, an English release
+  with other files, an install changed by a community patch) is found
+  by those four files' names alone, as "James Bond 007: Nightfire (unknown release)",
+  with no version or language.
+- **`Bond.exe` is no key:** SafeDisc wraps it, so Reluva takes no
+  signature of it, and an official patch's launcher may differ from
+  1.0's. A folder without it is still
+  found; one without any of the four isn't.
+- **Not found:** the game a folder further down, `bond/`'s files laid
+  out at the top, and CD 2 or a copy of it. Names match in any letter
+  case, folders' too.
+- **Its icon** is `Bond.exe`'s, from its resource section, which
+  SafeDisc leaves plain; engine.dll's serves a copy without `Bond.exe`.
+
+### Importing it
+
+*Import Game...* (and `reluva-tool import`) copies the game into a folder
+of its own:
+
+- **Where it looks:** the folder chosen (or a file's folder), the
+  folders directly in it, then the `.iso` and cue-sheet images in any of
+  them. So the install and CD 2 can sit side by side.
+- **The install** is a folder Reluva recognises. It's copied whole
+  except SafeDisc's four files, `UNWISE.EXE`, `INSTALL.LOG`, and
+  everything in `EA Support/` but its `readme.txt`, which stays at the
+  same path. The unused DLLs and `msvcrt.dll` are copied too. A second install adds
+  only the files the first lacks, and the release is the first's.
+- **CD 2,** as a copy of its files or as an image read by its Joliet
+  names, gives each mission movie the plan lacks, into `bond/movies/`
+  spelled as the install spells it. Its SafeDisc, autorun and icon files
+  are left. The folder an install named `Nightfire` sits in isn't taken
+  for CD 2: its `Nightfire/bond/` has the archive beside the movies.
+- **Without the install** the plan is incomplete, and says to install
+  the game with its own setup and add that folder: Reluva doesn't install
+  from the CDs. When the install is found but nothing of its `bond/`
+  could be read (`engine.dll` is in the plan, the archive isn't), the
+  plan says the game's `bond` folder couldn't be read, rather than
+  asking for the install again, and is incomplete.
+  *Add CD 2 or Installed Game...* adds the other part; anything that is
+  neither is refused, and so is a part already in the plan.
+- **An `.mds` and `.mdf` pair** isn't taken, from its folder or as the
+  file: Reluva reads `.iso` and cue-sheet images only
+  ([cd-images.md](../../../common/cd-images.md)).
+- **Saves** aren't brought, as the install holds none.
+
+### In the launcher
+
+- **Missing Content,** under Installation in the details panel, says how
+  many of the 35 mission movies aren't in `bond/movies/` (by name, in
+  any case), that they're on CD 2, and how to add them. The game is
+  added without them: they're cut scenes, and whether it plays on without
+  them isn't known ([UNCONFIRMED.md](../UNCONFIRMED.md#guessed)).
+- **Manual and Documents** offers `EA Support/readme.txt` as Readme, in
+  an added install and an imported one alike.
+- **Verify Game Files** checks the four files the release is recognised
+  by. A missing one is named. One that isn't 1.0's makes the copy count
+  as an unknown release, whose files are checked by name alone, so it
+  isn't named as damaged. It doesn't look inside `bond/assets.007` yet.
+
+### What it writes
+
+Reluva doesn't run the game yet, so nothing is written. Everything the
+game writes, in the install or elsewhere, is to go under the save
+folder Reluva keeps for the game ([PLAN.md](../PLAN.md#phases)).
+
+## Sources and checks
+
+- **Where the facts come from:**
+  - listings, sizes and hashes of a retail 1.0 install's files and of
+    disc 2's image, and a walk of every entry of the install's archive;
+  - the readme, `EA Support/readme.txt`;
+  - engine.dll's, game.dll's and RenderD3D.dll's code, at the addresses
+    given (at the modules' preferred bases), and every module's import
+    table and version resource;
+  - of `Bond.exe`, its headers, import table, resource section and the
+    readable strings of its unencrypted `.rdata` only, with its size but
+    no hash.
+- **How it was checked:**
+  - `reluva --hash` gives the table's hashes, and `reluva --detect`
+    recognises the install as the 1.0 release, opening only its four
+    files;
+  - disc 2's movies were compared byte for byte with the install's;
+  - `reluva-tool import` planned the install alone, a copy without its
+    mission movies, and that copy with disc 2's files and with its image
+    read as an `.iso`, whose 35 movies came out byte for byte;
+  - `nightfire.unit.detection`, `nightfire.unit.import` and
+    `nightfire.engine` test the rules in [In Reluva](#in-reluva) on
+    made-up files ([TESTING.md](../TESTING.md)).
+
+## Open questions
+
+- What the HKLM `region` changes, and whether this release is the US or
+  the European English one ([UNCONFIRMED.md](../UNCONFIRMED.md#inferred)).
+- Whether the game plays on without the mission movies, or stops to ask
+  for CD 2.
+- When game.dll rebuilds a node graph, and what makes RenderD3D.dll
+  write `hwinfo.txt`.
+- What disc 1 holds, and how.

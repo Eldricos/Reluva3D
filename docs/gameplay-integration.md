@@ -2185,7 +2185,7 @@ and the games that still need one, are in
     among the game's files, run from the CD or an install. It names
     `reluva-tool cue-rip`.
   - **James Bond 007: Nightfire:** an install may leave the 35 mission
-    movies on CD 2 ([README.md](engines/nightfire/README.md#using-it)).
+    movies on CD 2 ([game-files.md](engines/nightfire/systems/game-files.md#in-the-launcher)).
     Missing when any of them isn't in the install's `bond/movies`, by
     name in any case. It says how many, and to copy them from the CD or
     import again with CD 2. Tested by nightfire.unit.import's "missing
@@ -2268,7 +2268,7 @@ be recorded where an install has it, not guessed.
   - **James Bond 007: Nightfire:** `EA Support/readme.txt`, which the
     setup installs and the import keeps at the same path, by a listing
     of a retail 1.0 install
-    ([README.md](engines/nightfire/README.md#using-it)).
+    ([game-files.md](engines/nightfire/systems/game-files.md#the-install)).
     The rest of `EA Support/` is EA's, not the game's, and isn't copied.
 - **Not added, and why:**
   - **LEGO Island's `W95TECHS.HLP`:** on the CD only, Mindscape's
@@ -2323,7 +2323,7 @@ into a mixed-case install makes one folder, not two, and drops the CD's
   `bond/movies/`. Without the install the plan is incomplete; one
   without all the mission movies says how many are missing. Its button
   is *Add CD 2 or Installed Game...*
-  ([README.md](engines/nightfire/README.md#using-it)).
+  ([game-files.md](engines/nightfire/systems/game-files.md#importing-it)).
 - **Not added: The Fallen.** Which of its files are on the CD only, and
   where, isn't recorded, so there's nothing to copy that wouldn't be a
   guess.

@@ -54,5 +54,5 @@ big-endian UCS-2, up to 64 characters.
 
 - Ultimate Yahtzee [imports CD images and plays their tracks](../engines/yahtzee/systems/audio.md).
 - The Crystal Key [imports its CDs](../engines/ishell/games/crystalkey/README.md#using-it) by their long names.
-- James Bond 007: Nightfire [imports CD 2's movies](../engines/nightfire/README.md#using-it)
+- James Bond 007: Nightfire [imports CD 2's movies](../engines/nightfire/systems/game-files.md#importing-it)
   from its image by their long names.

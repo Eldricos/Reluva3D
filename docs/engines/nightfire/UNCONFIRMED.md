@@ -2,12 +2,21 @@
 
 What Reluva does that hasn't been checked against the running original.
 
-<!-- Each item: what Reluva does, what it rests on, and what would settle
-it (a recording, a screenshot, a trace), with a link to its page. -->
-
 ## Read from the code, not seen running
 
-None yet.
+- **The saves are outside the install.** engine.dll keeps its saves,
+  `config.cfg` and the menus' settings in the user's local application
+  data, under `Gearbox Software\Nightfire\` (engine.dll
+  0x43040ee0–0x430410c5, 0x4305a900), so an install holds none, and the
+  import brings none
+  ([systems/game-files.md](systems/game-files.md#where-the-game-writes)).
+  Settled by finding the saves of the original, run on Windows.
+- **The CD key.** For network play the engine asks its launcher for a CD
+  key, into a 256-byte buffer (engine.dll 0x430316f7), hashes it with
+  MD5 and sends the hash to the server, which may refuse it. Reluva is to
+  pass only the key the player types, or nothing
+  ([PLAN.md](PLAN.md#decisions)); what an empty answer does is under
+  [Guessed](#guessed).
 
 ## Seen running, not traced in the code
 
@@ -20,6 +29,30 @@ None yet.
   beside the rest of a full install, 569 MB; no such install has been
   seen. Missing Content says so for one, and the import adds them from
   CD 2 ([README.md](README.md#using-it)).
+- **The region.** engine.dll reads `region` from
+  `HKLM\SOFTWARE\GEARBOX\NIGHTFIRE` and tests it for `EN` (0x4309ffe0),
+  keeping the answer (0x430a0070), but where the answer is used hasn't
+  been followed, so what another value changes isn't known. Reluva is to
+  seed the registry with `EN` alone, taking it as the English release's
+  own, since the code tests for it and the release is English
+  ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#not-supported)). Settled by
+  following the uses of what 0x430a0070 keeps.
+- **US or European English.** Patch 1.1's published notes treat the US
+  and the European copies differently (an ammunition limit for the US
+  one: [MI6-HQ](https://www.mi6-hq.com/sections/articles/gaming_nightfire_patch1?id=0110)),
+  so the two English releases differ. Which of the two the retail 1.0
+  install studied here is isn't known: its EA help file is named for US
+  English (`en-us_eahelp.hlp`), which points to the US one. Reluva
+  calls it English 1.0, either way. Settled by the other English
+  release's files: if their signatures differ, it gets its own entry in
+  detection ([systems/game-files.md](systems/game-files.md#recognising-it)).
+- **The display settings.** No plain module reads the `Display*` values
+  the video menu writes to `HKCU\Software\Gearbox Software\Nightfire`;
+  `Bond.exe`'s readable data names them, so the launcher reads them and
+  opens the display with them. Reluva, in the launcher's place, is to do
+  the same ([systems/game-files.md](systems/game-files.md#where-the-game-writes)).
+  Settled by changing them in the original and seeing the display
+  change.
 
 ## Guessed
 
@@ -31,6 +64,13 @@ None yet.
   prompt, has been looked at. Settled by running the original with the
   movies taken out of an install; if it stops, Discs Needed takes Missing
   Content's place.
+- **An empty CD key.** Without a key from the player, Reluva is to give
+  the engine's request nothing, taking it that the engine then goes on
+  as it would with none typed: single player unaffected, and only a
+  server that checks keys refusing it. What the engine does with an
+  empty answer hasn't been followed from its request (engine.dll
+  0x430316f7). Settled by following it, and by trying a listen server
+  and a dedicated one with no key.
 
 ## Settled
 

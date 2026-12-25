@@ -3,15 +3,18 @@
 Where Reluva knowingly differs from the original game. What may differ but
 hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
-<!-- Each item: what the original does, what Reluva does, and why, with a
-link to the page that has the details. Say whether a setting gives back
-the original's way. -->
-
 ## By choice
 
-<!-- Deliberate: conveniences, and what the original can't do on today's
-systems (a CD check, a mode the hardware no longer has). -->
-None yet.
+- **No SafeDisc, no CD check, no CD 2 prompt.** The original's launcher,
+  `Bond.exe`, is wrapped by SafeDisc 2, which won't start the game
+  without its CD and SafeDisc's driver; and the launcher asks for CD 2
+  when the mission movies aren't installed *(inferred)*. Reluva never runs
+  `Bond.exe`: it is to start the game's own unprotected DLLs itself, and
+  it reads every file from the game's folder. An install without the
+  mission movies is added all the same, and Missing Content says how many
+  are missing, where the original would ask for CD 2
+  ([systems/game-files.md](systems/game-files.md#cd-2),
+  [PLAN.md](PLAN.md#decisions)).
 
 ## Bugs fixed
 
@@ -20,18 +23,64 @@ None yet.
 
 ## Not yet as the original
 
-<!-- Known gaps: behaviour not done yet, or done differently for now. -->
-Reluva doesn't run the game yet: it recognises and imports it.
+- **Reluva doesn't run the game yet:** it recognises and imports it, and
+  Run shows an empty screen until Escape ([PLAN.md](PLAN.md#phases)).
+  So Continue Game, pausing by hand and the shared frame cap aren't
+  offered, each with the reason that Reluva doesn't run the game's own
+  program yet. There are no Game Controls, and the game's own controls
+  are *Not reviewed*.
+- **Verify Game Files** checks only the four files the release is
+  recognised by, not what's inside `bond/assets.007`. A missing one is
+  named, but one that isn't 1.0's isn't: it makes the copy count as an
+  unknown release, whose files are checked by name alone.
 
 ### Not supported
 
-- **Importing from disc 1:** no image of it has been seen, so what it
-  holds, and how, isn't known, and Reluva doesn't run its setup. Install
-  the game with its own setup, then import that folder.
-- **CD 2's image as an `.mds` and `.mdf`:** Reluva doesn't read that
-  pair yet, so the import doesn't take it, from its folder or as the file.
-  A copy of CD 2's files, an `.iso` or a cue sheet is taken instead.
+What the original had, or the launcher offers other games, that
+Nightfire doesn't have in Reluva, and why:
+
+- **Releases but English 1.0:** the other English release (US or
+  European, whichever this one isn't), other languages, 1.1 until its
+  files have been recorded, and installs changed
+  by community patches (the unofficial 5.9x patch, community sites'
+  rebuilt programs) are found by their files' names, as an unknown
+  release, and are to be run as the player's own copy, with no claim.
+  Verify Game Files checks their files by name alone, and their modules
+  aren't read ([systems/game-files.md](systems/game-files.md#recognising-it)).
+- **Disc 1:** what it holds, and how, isn't recorded on these pages, and
+  Reluva doesn't run its setup. Install the game with its own setup,
+  then add or import that folder.
+- **CD 2's image as an `.mds` and `.mdf`:** Reluva doesn't read that pair
+  yet, so the import doesn't take it, from its folder or as the file. A
+  copy of CD 2's files, an `.iso` or a cue sheet is taken instead.
 - **Patches:** the import offers none; the 1.1 patch hasn't been seen.
+- **Saves from the original on Windows** aren't imported: the game keeps
+  them in the user's local application data, not in its install
+  ([systems/game-files.md](systems/game-files.md#where-the-game-writes)).
+- **EA's support programs** (`EA Support/` but its readme) aren't copied
+  or offered: they're EA's registration, system information and help,
+  not the game's.
+- **The CD key:** Reluva passes the engine only a key the player types in,
+  never one it makes up, and never changes the engine's or a server's
+  check of it. Play against copies of the original isn't promised until
+  it has been tried with a real key ([PLAN.md](PLAN.md#decisions)).
+- **GameSpy's server list:** the game's Internet listing went with
+  GameSpy's servers; only network play by the LAN browser and by direct
+  connection is planned.
+- **Multicast spectating:** Reluva's Winsock refuses the socket option
+  that joins a multicast group
+  ([winsock.md](../../common/x86/winsock.md)); the game is to go on
+  without it.
+- **The dedicated server's console run by another program,** by the
+  launcher's `-HFILE`, `-HPARENT` and `-HCHILD` switches *(inferred)*.
+- **Pasting into the game's console:** Reluva's stand-in is to answer
+  its clipboard calls with an empty clipboard.
+- **Antialiasing:** the display's probe for it is to answer "none".
+- **A `region` other than `EN`:** the registry is to be seeded with
+  `EN` alone ([UNCONFIRMED.md](UNCONFIRMED.md#inferred)).
+- **macOS and ARM,** where only Reluva's x86 interpreter runs: the game
+  isn't expected to run there at speed
+  ([jit.md](../../common/x86/jit.md)).
 
 ## Additions outside the game
 
