@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/types.h"
+#include "engines/tilepuzzle/game/medals.h"
 #include "engines/tilepuzzle/game/tiles.h"
 #include "image/image.h"
 
@@ -163,6 +164,8 @@ public:
     void draw(Surface &out, Tile tile, int x, int y) const;
     /** Draws the top `rows` rows of a tile, lowered to where the tile's bottom would be: something half under water. */
     void drawSunk(Surface &out, Tile tile, int rows, int x, int y) const;
+    /** Draws every second pixel of a tile, in pale colours. */
+    void drawGhost(Surface &out, Tile tile, int x, int y) const;
     /** Draws a tile of a link colour (tiles.h): its magenta in that colour, its pink in the bright one. */
     void drawLinked(Surface &out, Tile tile, int linkColor, int x, int y) const;
     /** Draws a roller's tile turned on by `shift` pixels the way it goes. */
@@ -182,5 +185,10 @@ public:
 private:
     std::array<TilePixels, size_t(Tile::kCount)> _tiles;
 };
+
+/** A medal's width and height in pixels; it's no tile, and the same in every game. */
+constexpr int kMedalSize = 9;
+/** Draws a medal with its top left at (x, y); nothing for kNone. */
+void drawMedal(Surface &out, Medal medal, int x, int y);
 
 } // namespace reluva::tilepuzzle

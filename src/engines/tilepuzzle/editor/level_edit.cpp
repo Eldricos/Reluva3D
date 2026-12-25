@@ -224,11 +224,13 @@ void LevelEdit::shift(Direction d) {
             _level.copyCell((x + stepX(d) + w) % w, (y + stepY(d) + h) % h, from, x, y);
 }
 
-void LevelEdit::setDetails(const std::string &title, const std::string &hint, int gemsNeeded, int timeLimit) {
+void LevelEdit::setDetails(const std::string &title, const std::string &hint, int gemsNeeded, int timeLimit,
+                           const MedalMoves &medals) {
     _level.title = title;
     _level.hint = hint;
     _level.gemsNeeded = gemsNeeded;
     _level.timeLimit = timeLimit;
+    _level.medals = medals;
 }
 
 } // namespace reluva::tilepuzzle

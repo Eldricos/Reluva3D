@@ -20,6 +20,19 @@ constexpr int kMinLevelSize = 3;
 constexpr int kMaxLevelSize = 128;
 ///@}
 
+/** The most moves a win can take for each medal; all 0 to go by the level's solution (game/medals.h). */
+struct MedalMoves {
+    int gold = 0;
+    int silver = 0;
+    int bronze = 0;
+    /** Equal when all three are. */
+    bool operator==(const MedalMoves &) const = default;
+};
+/** Reads three numbers, gold's first and each at least the one before; false if it isn't that. */
+bool parseMedals(std::string_view text, MedalMoves &out);
+/** The three as text, "30 36 45". */
+std::string medalText(const MedalMoves &medals);
+
 /**
  * A level as it's designed: its size, two layers of cells, and its texts.
  * World (game/world.h) plays it. Its file is described in
@@ -68,9 +81,10 @@ public:
     bool operator==(const Level &) const = default;
 
     std::string title = "Untitled";
-    std::string hint;     // what a sign without a message of its own says
-    int gemsNeeded = -1;  // -1: all of them
-    int timeLimit = 0;    // seconds; 0 for none
+    std::string hint;    // what a sign without a message of its own says
+    int gemsNeeded = -1; // -1: all of them
+    int timeLimit = 0;   // seconds; 0 for none
+    MedalMoves medals;
     std::string solution; // the moves that beat it (game/solution.h), empty if nobody has
 
 private:

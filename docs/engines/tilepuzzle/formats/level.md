@@ -50,6 +50,7 @@ solution: R50
 | `hint:` | What the level's signs say, but for those with a message of their own |
 | `gems:` | How many gems open the exit, or `all` |
 | `time:` | The time limit in seconds; 0 for none |
+| `medals:` | The most moves for gold, silver and bronze, as `30 36 45`; may be left out ([play.md](../systems/play.md#medals)) |
 | `size:` | The width and height in cells, 3 to 128 each; before the grids |
 | `ground:` | The next lines, one for each row, are the ground |
 | `colors:` | The next lines are the link colours, after the ground; may be left out |

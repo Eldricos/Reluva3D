@@ -322,6 +322,9 @@ constexpr const char *kGolemRight =
     "..7f77557777...." "..77775d777777.." "..77775577.888.."
     "..7777777......." "...777.777......" "...777.777......"
     "...8888.8888....";
+constexpr const char *kMedal = // 9 by 9
+    "..00000.." ".0XXXXY0." "0XXYYXXY0" "0XYXXXXY0" "0XYXXXXY0"
+    "0XXXXXXY0" "0XXXXXYY0" ".0YYYYY0." "..00000..";
 // clang-format on
 
 } // namespace reluva::tilepuzzle::pictures

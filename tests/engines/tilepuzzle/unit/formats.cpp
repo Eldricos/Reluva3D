@@ -34,6 +34,7 @@ void testLevelRoundTrip() {
         level.setThing(1 + i, 2, defaultThing(ThingKind(i)));
     for (int c = 0; c < kLinkColors; ++c)
         level.setGround(40 + c, 1, Ground::kPlate, c);
+    level.medals = {30, 36, 45};
     level.setThing(40, 2, {ThingKind::kGolem, Direction::kLeft, 4});
     level.setGround(50, 1, Ground::kSign);
     level.setGround(51, 1, Ground::kSign);
@@ -113,6 +114,10 @@ void testLevelErrors() {
     CHECK(levelError(whole + "spider 1 1 up\nbeetle 1 1 up\n").ends_with("on another thing"));
     CHECK(levelError(whole + "snake 1 1 up\n").ends_with("a snake looks left or right"));
     CHECK(levelError(whole + "spider 1 1\n").starts_with("line 11: a creature is written"));
+
+    CHECK(levelError(start + "medals: 3 4 4\n" + whole.substr(start.size())).empty());
+    for (const char *bad : {"3 4", "3 4 5 6", "0 4 5", "4 3 5", "a b c", ""})
+        CHECK(levelError(start + "medals: " + bad + "\n").starts_with("line 2: \"medals:\" is the most moves"));
 
     CHECK(levelError(whole + "golem 1 1 up cyan\n").empty());
     CHECK(levelError(whole + "golem 1 1 up pink\n").starts_with("line 11: only a golem has a colour"));
@@ -252,14 +257,46 @@ void testTiles(const fs::path &tmp) {
 }
 
 void testProgress(const fs::path &tmp) {
+    // Straight on, or by a longer way.
+    const Level level = test::levelOf({"######", "#@..X#", "#....#", "######"});
+    const std::string direct = "R30";
+    const std::string late = "W60R30";
+    const std::string round = "D10R30U10";
     Pack pack;
-    pack.levels = {{"a.txt", Level()}, {"with a space.txt", Level()}, {"c.txt", Level()}};
+    pack.levels = {{"a.txt", level}, {"with a space.txt", level}, {"c.txt", level}};
     Progress progress(tmp / "saves");
-    CHECK(progress.next(pack) == 0 && progress.best("a.txt") == -1);
-    CHECK(!progress.won("a.txt", 600) && !progress.won("a.txt", 700) && !progress.won("with a space.txt", 90));
+    CHECK(progress.next(pack) == 0 && progress.best("a.txt").ticks == -1 && progress.best("a.txt").moves == -1);
+    CHECK(!progress.won("a.txt", level, late) && !progress.won("a.txt", level, round));
+    CHECK(!progress.won("with a space.txt", level, direct));
+    CHECK(!progress.won("c.txt", level, "R20") && progress.best("c.txt").ticks == -1); // no win at all
+
+    // The fastest win and the one with the fewest moves are kept apart; the run is the latter's.
     Progress again(tmp / "saves");
-    CHECK(again.best("a.txt") == 600 && again.best("with a space.txt") == 90 && again.next(pack) == 2);
+    const Progress::Best best = again.best("a.txt");
+    CHECK(best.ticks == 50 && best.moves == 3 && best.run == late);
+    CHECK(again.best("with a space.txt").run == direct && again.next(pack) == 2);
+    CHECK(!again.won("a.txt", level, direct));
+    CHECK(again.best("a.txt").ticks == 30 && again.best("a.txt").moves == 3 && again.best("a.txt").run == direct);
+    CHECK(!again.won("a.txt", level, late) && again.best("a.txt").run == direct);
+
+    // The level has changed since, and the way that was the best is shut.
+    Level changed = level;
+    changed.setGround(2, 1, Ground::kWall);
+    CHECK(!again.won("a.txt", changed, round));
+    CHECK(again.best("a.txt").ticks == 50 && again.best("a.txt").moves == 5 && again.best("a.txt").run == round);
+
+    // From before moves were kept; what makes no sense is left out.
+    CHECK(!writeTextFile(tmp / "saves" / "progress.txt", "600 a.txt\nnonsense\n90 with a space.txt\n"));
+    Progress old(tmp / "saves");
+    CHECK(old.best("a.txt").ticks == 600 && old.best("a.txt").moves == -1 && old.best("a.txt").run.empty());
+    CHECK(old.best("with a space.txt").ticks == 90 && old.next(pack) == 2);
+    CHECK(!old.won("a.txt", level, late));
+    const Progress updated(tmp / "saves");
+    CHECK(updated.best("a.txt").ticks == 90 && updated.best("a.txt").moves == 3);
+    CHECK(updated.best("with a space.txt").ticks == 90 && updated.best("with a space.txt").moves == -1);
+
     CHECK(timeText(600) == "0:10" && timeText(65 * 60) == "1:05");
+    CHECK(movesText(1) == "1 move" && movesText(12) == "12 moves");
 }
 
 } // namespace

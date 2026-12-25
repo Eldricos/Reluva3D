@@ -55,4 +55,18 @@ bool Playthrough::rewind() {
     return true;
 }
 
+Replay::Replay(const Level &level, const std::string &run) : _world(level) {
+    (void)Recording::parse(run, _run); // one that can't be read is an empty one
+}
+
+std::vector<Mover> playerPath(const Level &level, const std::string &run) {
+    Replay replay(level, run);
+    std::vector<Mover> path{replay.world().player()};
+    for (int left = proveRun(level, run).ticks; left > 0; --left) {
+        replay.tick();
+        path.push_back(replay.world().player());
+    }
+    return path;
+}
+
 } // namespace reluva::tilepuzzle

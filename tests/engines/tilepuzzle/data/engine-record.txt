@@ -2,9 +2,9 @@
 # Written by `reluva-tests tilepuzzle.engine --update`; review its diff before committing.
 screen.title: 320x200 ec3dd51887ee7f4b
 screen.editor: 640x480 7b7551924c16f87e
-screen.setup: 640x480 a3e8ad3d0fd067f5
+screen.setup: 640x480 cabad72bede5caad
 screen.drawn: 640x480 5921d33b5b4eedb1
-screen.beaten: 320x200 8065525d25bf5564
+screen.beaten: 320x200 dedf5923fb6399eb
 screen.proven: 640x480 5f420629cc20b5e7
 screen.title again: 320x200 837aa410c82123cb
 editor.ended: well
@@ -12,18 +12,21 @@ editor.questions: 0
 editor.title: Reluva - Test Game
 level.title: Untitled One
 level.size: 12x8
-level.file: 30956df64bbf548f
+level.file: d1a71aefd31d27d4
 level.sign: To the right!
-level.solution: W3R70
+level.solution: W4R70
 level.solved: yes
 screen.levels: 320x200 9c5e11356d60cc36
-screen.intro: 320x200 d1f4fbc1cf2f3d22
-screen.paused: 320x200 51938d33186ba09b
-screen.rewound: 320x200 835da367cdd92cb7
-screen.won: 320x200 027300745186f0fb
-screen.levels again: 320x200 0907d93bf02d4fc0
+screen.intro: 320x200 513b04e9e8e45874
+screen.paused: 320x200 a92a985617a541a7
+screen.rewound: 320x200 ee94175e0728d5a7
+screen.won: 320x200 3aa19a1ef0e0fa93
+screen.levels again: 320x200 ae4ec35e1a47e13c
 game.ended: well
-game.best: 78
+game.best: 78 ticks, 7 moves, W8R70
+screen.best run: 320x200 4be08a9a5010fada
+screen.replay: 320x200 c19aca7081fb7b77
+screen.race: 320x200 c245339f8f32742e
 screen.not saved: 640x480 0091ae436f3b7cdd
 screen.title after leaving: 320x200 837aa410c82123cb
 left.questions: 0

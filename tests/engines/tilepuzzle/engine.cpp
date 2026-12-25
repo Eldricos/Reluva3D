@@ -153,7 +153,7 @@ void engineTest(const std::filesystem::path &tmp) {
         player.look("editor");
         player.press(key::kF1 + 1);
         player.type(" One");
-        for (int i = 0; i < 4; ++i)
+        for (int i = 0; i < 5; ++i)
             player.press(key::kTab);
         for (int i = 0; i < 2; ++i)
             player.press(key::kBackspace);
@@ -228,7 +228,26 @@ void engineTest(const std::filesystem::path &tmp) {
         player.press(key::kReturn, 0);
         player.look("levels again");
         rec.add("game.ended", engine->create(player, target)->run().ok ? "well" : "badly");
-        rec.add("game.best", Progress(target.savePath).best(pack.levels[0].file));
+        const Progress::Best best = Progress(target.savePath).best(pack.levels[0].file);
+        rec.add("game.best", std::to_string(best.ticks) + " ticks, " + movesText(best.moves) + ", " + best.run);
+    }
+
+    // Its best run, watched and raced against.
+    {
+        Player player(rec);
+        player.press(key::kReturn);
+        player.press(key::kReturn);
+        player.press(key::kDown);
+        player.press(key::kDown);
+        player.look("best run");
+        player.press(key::kReturn, 500);
+        player.look("replay");
+        player.press(key::kReturn);
+        player.press(key::kDown);
+        player.press(key::kReturn, 1000);
+        player.press(key::kRight, 200);
+        player.look("race");
+        (void)engine->create(player, target)->run();
     }
 
     // Leaving the editor with a change: it asks, and the answer goes no further than that.

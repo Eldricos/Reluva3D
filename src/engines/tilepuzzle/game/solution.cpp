@@ -79,15 +79,19 @@ Direction Recording::next(Place &at) const {
     return r.held;
 }
 
-Proof prove(const Level &level) {
+Proof proveRun(const Level &level, const std::string &run) {
     Recording moves;
-    if (level.solution.empty() || Recording::parse(level.solution, moves))
+    if (run.empty() || Recording::parse(run, moves))
         return {};
     World world(level);
     Recording::Place at;
     for (int i = moves.ticks() + kTicksAfter; i > 0 && world.status() == Status::kPlaying; --i)
         world.tick(moves.next(at));
-    return {world.status() == Status::kWon, world.ticks()};
+    return {world.status() == Status::kWon, world.ticks(), world.moves()};
+}
+
+Proof prove(const Level &level) {
+    return proveRun(level, level.solution);
 }
 
 } // namespace reluva::tilepuzzle

@@ -6,6 +6,7 @@
 
 #include "engines/tilepuzzle/formats/pack.h"
 #include "engines/tilepuzzle/game/check.h"
+#include "engines/tilepuzzle/game/medals.h"
 #include "engines/tilepuzzle/game/playthrough.h"
 #include "engines/tilepuzzle/game/solution.h"
 #include "engines/tilepuzzle/game/solver.h"
@@ -104,6 +105,40 @@ void testProof() {
     CHECK(!prove(level).solved);
 }
 
+void testMedals() {
+    Level level = levelOf({"########", "#@....X#", "########"});
+    CHECK(medalMoves(level) == MedalMoves{} && medalFor({}, 3) == Medal::kNone && medalFor({}, 0) == Medal::kNone);
+    level.solution = "R20W5R30";
+    CHECK(prove(level).moves == 5);
+    CHECK(medalMoves(level) == MedalMoves({5, 6, 8}));
+    level.medals = {10, 20, 30};
+    CHECK(medalMoves(level) == level.medals);
+    CHECK(medalFor(level.medals, 10) == Medal::kGold && medalFor(level.medals, 11) == Medal::kSilver);
+    CHECK(medalFor(level.medals, 30) == Medal::kBronze && medalFor(level.medals, 31) == Medal::kNone);
+    CHECK(medalFor(level.medals, -1) == Medal::kNone);
+
+    // Being carried is no move, nor is pushing against a wall.
+    level = levelOf({"########", "#@==>>X#", "########"});
+    level.solution = "U20R60";
+    CHECK(prove(level).solved && prove(level).moves == 1);
+}
+
+void testReplay() {
+    Level level = levelOf({"########", "#@t##tX#", "########"});
+    const std::string run = "W3R10W2R12";
+    const std::vector<Mover> path = playerPath(level, run);
+    CHECK(proveRun(level, run).solved && int(path.size()) == proveRun(level, run).ticks + 1);
+    CHECK(path[0].x == 1 && path[3].x == 1 && path[4].x == 2 && path[4].left == 9 && path[13].x == 5 &&
+          path.back().x == 6);
+    Replay replay(level, run);
+    for (const Mover &m : path) {
+        CHECK(replay.world().player().x == m.x && replay.world().player().left == m.left);
+        replay.tick();
+    }
+    CHECK(replay.world().status() == Status::kWon);
+    CHECK(playerPath(level, "").size() == 1 && playerPath(level, "nonsense").size() == 1);
+}
+
 void testSolver() {
     const auto beaten = [](Level level) {
         const SolverResult result = solve(level, 50000);
@@ -148,6 +183,8 @@ static const reluva::test::Suite kSuite("tilepuzzle.unit.solutions",
                                             {"reading", [](const auto &) { testReading(); }},
                                             {"rewind", [](const auto &) { testRewind(); }},
                                             {"proof", [](const auto &) { testProof(); }},
+                                            {"medals", [](const auto &) { testMedals(); }},
+                                            {"replay", [](const auto &) { testReplay(); }},
                                             {"solver", [](const auto &) { testSolver(); }},
                                             {"starter game", [](const auto &) { testStarterGame(); }},
                                         });

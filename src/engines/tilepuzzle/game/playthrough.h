@@ -6,6 +6,7 @@
 #include "engines/tilepuzzle/game/solution.h"
 #include "engines/tilepuzzle/game/world.h"
 
+#include <string>
 #include <vector>
 
 namespace reluva::tilepuzzle {
@@ -40,5 +41,24 @@ private:
     std::vector<World> _keyframes; // the first is the start
     int _interval;                 // ticks from one to the next
 };
+
+/** A recording that beats its level, to be watched. */
+class Replay {
+public:
+    /** The level at its start. */
+    Replay(const Level &level, const std::string &run);
+    /** Goes on by one tick. */
+    void tick() { _world.tick(_run.next(_at)); }
+    /** The level as it stands. */
+    const World &world() const { return _world; }
+
+private:
+    World _world;
+    Recording _run;
+    Recording::Place _at;
+};
+
+/** Where a recording has the player after each tick, the start first: what a ghost follows. */
+std::vector<Mover> playerPath(const Level &level, const std::string &run);
 
 } // namespace reluva::tilepuzzle

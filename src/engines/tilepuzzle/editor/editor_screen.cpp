@@ -547,6 +547,8 @@ private:
             {"Gems to open", l.gemsNeeded < 0 ? "" : std::to_string(l.gemsNeeded),
              "How many gems open the exit. Empty: every one in the level.", true},
             {"Time limit", l.timeLimit == 0 ? "" : std::to_string(l.timeLimit), "In seconds. Empty: none.", true},
+            {"Medals", l.medals.gold == 0 ? "" : medalText(l.medals),
+             "The most moves for gold, silver and bronze: 30 36 45. Empty: from its solution."},
             {"Width", std::to_string(l.width()), "In cells, 3 to 128. They come or go at the right, inside its wall.",
              true},
             {"Height", std::to_string(l.height()),
@@ -562,13 +564,16 @@ private:
             if ((!f[2].text.empty() && !parseNumber(f[2].text, gems)) ||
                 (!f[3].text.empty() && !parseNumber(f[3].text, time)))
                 return "That number is too large.";
-            if (!parseNumber(f[4].text, w) || !parseNumber(f[5].text, h) || std::min(w, h) < kMinLevelSize ||
+            MedalMoves medals;
+            if (!f[4].text.empty() && !parseMedals(f[4].text, medals))
+                return "The medals are three numbers of moves, the fewest first.";
+            if (!parseNumber(f[5].text, w) || !parseNumber(f[6].text, h) || std::min(w, h) < kMinLevelSize ||
                 std::max(w, h) > kMaxLevelSize)
                 return "The width and height are 3 to 128.";
-            c.pack.title = f[6].text;
-            c.pack.author = f[7].text;
+            c.pack.title = f[7].text;
+            c.pack.author = f[8].text;
             change(c, [&](LevelEdit &edit) {
-                edit.setDetails(f[0].text, f[1].text, gems, time);
+                edit.setDetails(f[0].text, f[1].text, gems, time, medals);
                 edit.resize(w, h);
             });
             return {};
@@ -746,7 +751,7 @@ private:
                 text += " (and " + std::to_string(_problems.size() - 1) + " more)";
             color = _problems.front().fatal ? ega::kRed : ega::kBrown;
         } else if (text.empty() && _proof.solved) {
-            text = "Can be beaten: its solution takes " + timeText(_proof.ticks) + ".";
+            text = "Can be beaten: its solution takes " + movesText(_proof.moves) + ", " + timeText(_proof.ticks) + ".";
             color = ega::kGreen;
         } else if (text.empty()) {
             text = level().solution.empty() ? "Not beaten yet: play it with F5."

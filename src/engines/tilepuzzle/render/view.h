@@ -27,6 +27,8 @@ struct View {
 Point placeOf(const Mover &mover);
 /** The game as it stands; `clock` (in ticks) moves the water and the like. */
 void drawWorld(Surface &out, const Art &art, const World &world, const View &view, int clock);
+/** Another run's player, over the game: thin and pale. */
+void drawGhost(Surface &out, const Art &art, const Mover &player, const View &view);
 /** A level as it's designed. */
 void drawLevel(Surface &out, const Art &art, const Level &level, const View &view);
 

@@ -4,45 +4,95 @@
 #include "engines/tilepuzzle/ui/progress.h"
 
 #include "engines/tilepuzzle/formats/text_file.h"
+#include "engines/tilepuzzle/game/solution.h"
 #include "engines/tilepuzzle/game/world.h"
 
+#include <algorithm>
 #include <cstdio>
+#include <string_view>
 
 namespace reluva::tilepuzzle {
+
+namespace {
+
+constexpr std::string_view kFirstLine = "tilepuzzle progress 2";
+constexpr std::string_view kUnknown = "-";
+
+// Takes the first word off a line.
+std::string_view takeWord(std::string_view &line) {
+    const size_t end = std::min(line.find(' '), line.size());
+    const std::string_view word = line.substr(0, end);
+    line.remove_prefix(std::min(end + 1, line.size()));
+    return word;
+}
+
+} // namespace
 
 Progress::Progress(const std::filesystem::path &folder) : _file(folder / "progress.txt") {
     std::string text;
     if (readTextFile(_file, text))
         return;
     LineReader in(text);
-    // "<ticks> <level's file>": the file may have spaces in its name.
+    // "<ticks> <moves> <run> <level's file>": the file may have spaces in
+    // its name. Without the first line, it's from before moves were kept.
+    bool old = true;
     while (in.next()) {
-        const size_t space = in.line().find(' ');
-        int ticks = 0;
-        if (space != std::string_view::npos && parseNumber(in.line().substr(0, space), ticks))
-            _best[std::string(in.line().substr(space + 1))] = ticks;
+        std::string_view line = in.line();
+        if (line == kFirstLine) {
+            old = false;
+            continue;
+        }
+        Best best;
+        if (!parseNumber(takeWord(line), best.ticks))
+            continue;
+        if (!old) {
+            if (const std::string_view moves = takeWord(line); !parseNumber(moves, best.moves) && moves != kUnknown)
+                continue;
+            if (const std::string_view run = takeWord(line); run != kUnknown)
+                best.run = run;
+        }
+        if (!line.empty())
+            _best[std::string(line)] = best;
     }
 }
 
-int Progress::best(const std::string &file) const {
+Progress::Best Progress::best(const std::string &file) const {
     const auto at = _best.find(file);
-    return at == _best.end() ? -1 : at->second;
+    return at == _best.end() ? Best{} : at->second;
 }
 
-Error Progress::won(const std::string &file, int ticks) {
-    const int before = best(file);
-    if (before >= 0 && before <= ticks)
+Error Progress::won(const std::string &file, const Level &level, const std::string &run) {
+    const Proof win = proveRun(level, run);
+    if (!win.solved)
         return Error::success();
-    _best[file] = ticks;
-    std::string text;
-    for (const auto &[name, time] : _best)
-        text += std::to_string(time) + " " + name + "\n";
+    Best best = this->best(file);
+    if (!best.run.empty() && !proveRun(level, best.run).solved)
+        best = {};
+    bool better = false;
+    const int fastestRun = best.run.empty() ? -1 : proveRun(level, best.run).ticks;
+    if (best.moves < 0 || win.moves < best.moves || (win.moves == best.moves && win.ticks < fastestRun)) {
+        best.moves = win.moves;
+        best.run = run;
+        better = true;
+    }
+    if (best.ticks < 0 || win.ticks < best.ticks) {
+        best.ticks = win.ticks;
+        better = true;
+    }
+    if (!better)
+        return Error::success();
+    _best[file] = best;
+    std::string text(kFirstLine);
+    text += '\n';
+    for (const auto &[name, b] : _best)
+        text += std::to_string(b.ticks) + " " + (b.moves < 0 ? std::string(kUnknown) : std::to_string(b.moves)) + " " +
+                (b.run.empty() ? std::string(kUnknown) : b.run) + " " + name + "\n";
     return writeTextFile(_file, text);
 }
 
 size_t Progress::next(const Pack &pack) const {
     for (size_t i = 0; i < pack.levels.size(); ++i)
-        if (best(pack.levels[i].file) < 0)
+        if (best(pack.levels[i].file).ticks < 0)
             return i;
     return 0;
 }
@@ -52,6 +102,10 @@ std::string timeText(int ticks) {
     char text[24];
     std::snprintf(text, sizeof text, "%d:%02d", seconds / 60, seconds % 60);
     return text;
+}
+
+std::string movesText(int moves) {
+    return std::to_string(moves) + (moves == 1 ? " move" : " moves");
 }
 
 } // namespace reluva::tilepuzzle

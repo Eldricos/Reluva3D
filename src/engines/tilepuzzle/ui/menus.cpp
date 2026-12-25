@@ -4,11 +4,13 @@
 #include "engines/tilepuzzle/ui/menus.h"
 
 #include "engines/tilepuzzle/editor/editor_screen.h"
+#include "engines/tilepuzzle/game/medals.h"
 #include "engines/tilepuzzle/render/text.h"
 #include "engines/tilepuzzle/ui/play_screen.h"
 
 #include <algorithm>
 #include <iterator>
+#include <vector>
 
 namespace reluva::tilepuzzle {
 
@@ -91,6 +93,9 @@ private:
 class LevelScreen : public Screen {
 public:
     void shown(Context &ctx) override {
+        if (_medals.empty())
+            for (const Pack::Entry &e : ctx.pack.levels)
+                _medals.push_back(medalMoves(e.level));
         _menu.setCount(int(ctx.pack.levels.size()));
         _menu.pick(int(ctx.progress.next(ctx.pack)));
     }
@@ -116,15 +121,20 @@ public:
             const Pack::Entry &e = ctx.pack.levels[size_t(i)];
             const Rect r = _menu.row(i);
             const bool picked = i == _menu.picked();
-            const int best = ctx.progress.best(e.file);
+            const Progress::Best best = ctx.progress.best(e.file);
             if (picked)
                 draw::fillRect(out, r.left, r.top, r.width(), r.height(), ega::kBlue);
-            const uint8_t color = picked ? ega::kWhite : best >= 0 ? ega::kGrey : ega::kLightCyan;
+            const uint8_t color = picked ? ega::kWhite : best.ticks >= 0 ? ega::kGrey : ega::kLightCyan;
             text::draw(out, r.left + 4, r.top + 1, std::to_string(i + 1), color);
-            text::draw(out, r.left + 28, r.top + 1, text::fitted(e.level.title, r.width() - 80), color);
-            if (best >= 0) {
-                const std::string time = timeText(best);
-                text::draw(out, r.right - 6 - text::width(time), r.top + 1, time, ega::kLightGreen);
+            text::draw(out, r.left + 28, r.top + 1, text::fitted(e.level.title, r.width() - 130), color);
+            if (best.ticks < 0)
+                continue;
+            const std::string time = timeText(best.ticks);
+            text::draw(out, r.right - 6 - text::width(time), r.top + 1, time, ega::kLightGreen);
+            drawMedal(out, medalFor(_medals[size_t(i)], best.moves), r.right - 84, r.top + 1);
+            if (best.moves >= 0) {
+                const std::string moves = std::to_string(best.moves);
+                text::draw(out, r.right - 46 - text::width(moves), r.top + 1, moves, ega::kLightGreen);
             }
         }
     }
@@ -133,6 +143,7 @@ private:
     void play(Context &ctx) { ctx.push(makePlayScreen(ctx, size_t(_menu.picked()))); }
 
     Menu _menu{{24, 38, 296, 38 + 11 * kRowHeight}, kRowHeight};
+    std::vector<MedalMoves> _medals; // each level's
     int _clock = 0;
 };
 

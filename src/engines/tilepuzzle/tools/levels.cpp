@@ -72,7 +72,7 @@ int cmdCheck(int argc, char **argv) {
     int bad = 0;
     for (const Pack::Entry &e : pack.levels) {
         const Proof proof = prove(e.level);
-        const std::string state = proof.solved               ? "beaten in " + timeText(proof.ticks)
+        const std::string state = proof.solved ? "beaten in " + timeText(proof.ticks) + ", " + movesText(proof.moves)
                                   : e.level.solution.empty() ? "NOT BEATEN YET"
                                                              : "ITS SOLUTION DOESN'T WORK";
         std::printf("%-32s %-28s %s\n", e.file.c_str(), e.level.title.c_str(), state.c_str());

@@ -79,7 +79,8 @@ public:
     /** Moves everything by one cell; what goes over the edge comes back on the other side. */
     void shift(Direction d);
     /** Changes its title, hint and the rest. */
-    void setDetails(const std::string &title, const std::string &hint, int gemsNeeded, int timeLimit);
+    void setDetails(const std::string &title, const std::string &hint, int gemsNeeded, int timeLimit,
+                    const MedalMoves &medals);
     /** Keeps the moves that beat it: not a stroke, so undoing a change leaves them. */
     void setSolution(const std::string &solution) { _level.solution = solution; }
 

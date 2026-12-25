@@ -5,7 +5,8 @@
 ## Overview
 
 What the game does around the [rules](rules.md) while a level is played:
-going back a move.
+going back a move, medals, and the player's best run, to be watched or raced
+against.
 
 ## How it works
 
@@ -24,7 +25,55 @@ a teleporter isn't a move of its own, nor is pushing against something that
 doesn't give.
 
 A win counts as if the moves taken back had never been made: they aren't in the
-recording.
+recording, nor in the count of moves.
+
+### Medals
+
+A win in few enough moves gets a gold, silver or bronze medal, however long it
+took. A level can say how many moves each may take
+([level.md](../formats/level.md)). If it doesn't, they go by its solution: as
+many moves for gold, a fifth more for silver and a half more for bronze, both
+rounded up. A level without either has no medals.
+
+The card at a level's start says what the next medal takes, and the list of
+levels shows the best one won, the fewest moves and the best time.
+
+### The best run
+
+The game keeps the moves of the win with the fewest, or of the faster of two
+with as many. From the card at the level's start it can be
+
+- **watched:** it's played back, faster while a way is held, until *Select* or
+  *Menu*;
+- **raced:** a pale copy of the player goes along as they did then. It touches
+  nothing, and goes back in time when the player does.
+
+The run just won can be watched from the card at the end.
+
+### What's kept
+
+`progress.txt` in the game's save folder: a first line `tilepuzzle progress 2`,
+then a line for each level beaten.
+
+```text
+tilepuzzle progress 2
+205 16 D10W1R20W37R50D10R66W1D10 levels/small-room.txt
+```
+
+| Field | What |
+|---|---|
+| `205` | The fastest win, in ticks |
+| `16` | The fewest moves of a win |
+| `D10W1...` | That win's moves, written as a [solution](../formats/level.md#the-solution) is |
+| `levels/...` | The level's file, to the end of the line |
+
+The fastest win and the one with the fewest moves needn't be the same. Files
+without the first line are from before moves were counted, and have only the
+time and the level; once they're written again, a `-` stands for what isn't
+known.
+
+A level can change after it has been won. If the best run doesn't beat it any
+more, it isn't offered, and the next win takes the place of all that was kept.
 
 ## In Reluva
 
@@ -33,10 +82,16 @@ have nothing random in them, so it goes back by playing the recording again.
 To be quick about it, it starts from the last of up to 64 copies of the level
 kept on the way, two seconds apart at first and further in a long game.
 
+`Replay` plays a recording back, and `playerPath` has where its player is on
+each tick, for the ghost. `medalMoves` and `medalFor` (`game/medals.h`) give
+the medals, and `Progress` (`ui/progress.h`) keeps the rest.
+
 ## Sources and checks
 
 - **Where the facts come from:** all of it is this engine's own.
 - **How it was checked:** `tilepuzzle.unit.solutions` goes back through games
   with every kind of move, after a loss, and through one of 1,500 moves, and
-  compares each stop with how the level was; `tilepuzzle.engine` does it with
-  the keys.
+  compares each stop with how the level was. It also checks medals, replays
+  and the ghost's path; `tilepuzzle.unit.formats` checks what's kept, old
+  files and changed levels among it. `tilepuzzle.engine` goes back, watches
+  and races with the keys.

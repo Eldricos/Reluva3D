@@ -51,12 +51,15 @@ private:
     std::vector<Run> _runs;
 };
 
-/** Whether a level's solution beats it, and how long it takes. */
+/** Whether a recording beats a level, how long it takes, and in how many moves (World::moves). */
 struct Proof {
     bool solved = false;
     int ticks = 0;
+    int moves = 0;
 };
-/** Plays a level's solution through, to the end and a few seconds on. */
+/** Plays a recording through on a level, to the end and a few seconds on. */
+Proof proveRun(const Level &level, const std::string &run);
+/** The same with the level's own solution. */
 Proof prove(const Level &level);
 
 } // namespace reluva::tilepuzzle

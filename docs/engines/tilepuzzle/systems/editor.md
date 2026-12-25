@@ -46,7 +46,7 @@ the levels, to add, copy, move and take away.
 
 ### Setting a level up
 
-F2 holds its title, hint, gems, time limit and size, and the game's title and
+F2 holds its title, hint, gems, time limit, [medals](play.md#medals) and size, and the game's title and
 author. When the size changes, cells come or go at the right and the bottom,
 and a wall along those edges stays at the edge.
 

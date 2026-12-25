@@ -164,6 +164,20 @@ int Level::count(ThingKind kind) const {
     return int(std::count_if(_things.begin(), _things.end(), [kind](const Thing &t) { return t.kind == kind; }));
 }
 
+bool parseMedals(std::string_view text, MedalMoves &out) {
+    const std::vector<std::string_view> words = splitWords(text);
+    MedalMoves m;
+    if (words.size() != 3 || !parseNumber(words[0], m.gold) || !parseNumber(words[1], m.silver) ||
+        !parseNumber(words[2], m.bronze) || m.gold == 0 || m.gold > m.silver || m.silver > m.bronze)
+        return false;
+    out = m;
+    return true;
+}
+
+std::string medalText(const MedalMoves &medals) {
+    return std::to_string(medals.gold) + " " + std::to_string(medals.silver) + " " + std::to_string(medals.bronze);
+}
+
 Error parseLevel(std::string_view text, Level &out) {
     LineReader in(text);
     if (!in.next() || (in.line() != kFirstLine && in.line() != kOldFirstLine))
@@ -213,6 +227,9 @@ Error parseLevel(std::string_view text, Level &out) {
         } else if (key == "time") {
             if (!parseNumber(value, level.timeLimit))
                 return in.fail("\"time:\" is a number of seconds");
+        } else if (key == "medals") {
+            if (!parseMedals(value, level.medals))
+                return in.fail("\"medals:\" is the most moves for gold, silver and bronze, the fewest first");
         } else if (key == "size") {
             const std::vector<std::string_view> words = splitWords(value);
             int w = 0;
@@ -278,6 +295,8 @@ std::string writeLevel(const Level &level) {
     out += "\nhint: " + level.hint;
     out += "\ngems: " + (level.gemsNeeded < 0 ? std::string("all") : std::to_string(level.gemsNeeded));
     out += "\ntime: " + std::to_string(level.timeLimit);
+    if (level.medals.gold > 0)
+        out += "\nmedals: " + medalText(level.medals);
     out += "\nsize: " + std::to_string(level.width()) + " " + std::to_string(level.height());
     out += "\nground:\n";
     std::string colors;

@@ -3,6 +3,7 @@
 
 #include "engines/tilepuzzle/ui/play_screen.h"
 
+#include "engines/tilepuzzle/game/medals.h"
 #include "engines/tilepuzzle/game/playthrough.h"
 #include "engines/tilepuzzle/render/text.h"
 #include "engines/tilepuzzle/render/view.h"
@@ -18,9 +19,43 @@ namespace {
 constexpr int kStatusHeight = 24;
 constexpr int kCardLines = 23; // from the card's top to its first line
 constexpr int kCardLineHeight = 13;
-constexpr const char *kPauseItems[] = {"Go on", "Restart", "Leave"};
 // Long enough to see what happened before a key held down goes on.
 constexpr int kTicksBeforeNext = kTicksPerSecond / 2;
+// A replay goes this much faster while a way is held.
+constexpr int kFastReplay = 4;
+
+// What a card offers.
+enum class Choice { kPlay, kRace, kWatchBest, kGoOn, kRestart, kLeave, kRewind, kNext, kWatchThis };
+const char *choiceText(Choice choice) {
+    switch (choice) {
+    case Choice::kPlay:
+        return "Play";
+    case Choice::kRace:
+        return "Race your best run";
+    case Choice::kWatchBest:
+        return "Watch your best run";
+    case Choice::kGoOn:
+        return "Go on";
+    case Choice::kRestart:
+        return "Start again";
+    case Choice::kRewind:
+        return "Take back a move";
+    case Choice::kNext:
+        return "Next level";
+    case Choice::kWatchThis:
+        return "Watch this run";
+    default:
+        return "Leave";
+    }
+}
+
+struct Card {
+    std::string heading;
+    std::vector<std::string> lines;
+    std::vector<Choice> choices;
+    uint8_t fill = ega::kBlue;
+    Medal medal = Medal::kNone;
+};
 
 const char *deathText(Death death) {
     switch (death) {
@@ -42,19 +77,24 @@ const char *deathText(Death death) {
 class PlayScreen : public Screen {
 public:
     // With no index, a test of `level` for the editor.
-    PlayScreen(const Level &level, std::optional<size_t> index, std::function<void(const std::string &)> won)
-        : _level(level), _index(index), _onWon(std::move(won)), _game(level),
-          _state(index ? State::kIntro : State::kPlaying) {}
+    PlayScreen(const Level &level, std::optional<size_t> index, Progress::Best best,
+               std::function<void(const std::string &)> won)
+        : _level(level), _index(index), _onWon(std::move(won)), _medals(index ? medalMoves(level) : MedalMoves{}),
+          _best(std::move(best)), _game(level), _state(index ? State::kIntro : State::kPlaying) {
+        checkBestRun();
+    }
 
     void event(Context &ctx, const Event &event) override {
-        if (_state == State::kPaused && (event.type == EventType::kMouseMove || event.type == EventType::kMouseDown)) {
-            const int item = (event.mouseY - cardArea(std::size(kPauseItems)).top - kCardLines) / kCardLineHeight;
-            if (event.mouseY < cardArea(std::size(kPauseItems)).top + kCardLines || item >= int(std::size(kPauseItems)))
-                return;
-            _pauseItem = item;
+        const bool click = event.type == EventType::kMouseDown && event.button == MouseButton::kLeft;
+        if (isCard() && (click || event.type == EventType::kMouseMove)) {
+            const Card c = card();
+            const int top = cardArea(c).top + kCardLines + int(c.lines.size()) * kCardLineHeight;
+            const int item = event.mouseY < top ? -1 : (event.mouseY - top) / kCardLineHeight;
+            if (item >= 0 && item < int(c.choices.size()))
+                _picked = item;
         }
         // A click goes on wherever the select control does.
-        if (event.type == EventType::kMouseDown && event.button == MouseButton::kLeft)
+        if (click)
             select(ctx);
         // Coming back to a game that had gone on without its player would be unfair.
         if (event.type == EventType::kFocusLost && _state == State::kPlaying)
@@ -66,24 +106,18 @@ public:
         _inState += ticks;
         if (controls.restart() && _state != State::kIntro)
             return restart();
-        if (controls.rewind() && (_state == State::kPlaying || _state == State::kRewound || _state == State::kDied) &&
-            _game.rewind()) {
-            ctx.sounds.rewind();
-            _tapped = Direction::kNone;
-            return enter(State::kRewound);
-        }
+        if (controls.rewind() && (_state == State::kPlaying || _state == State::kRewound || _state == State::kDied))
+            return rewind(ctx);
         if (controls.menu())
             return menu(ctx);
         if (controls.select())
             return select(ctx);
-        if (_state == State::kPaused && stepY(controls.repeated()) != 0) {
-            constexpr int kItems = int(std::size(kPauseItems));
-            _pauseItem = (_pauseItem + stepY(controls.repeated()) + kItems) % kItems;
-            ctx.sounds.tick();
-        }
-        // Moving is as good as a key to start with. After going back, it's
-        // for the player to say when time goes on.
-        if ((_state == State::kIntro || _state == State::kRewound) && controls.pressed() != Direction::kNone)
+        if (_state == State::kWatching)
+            return watch(controls, ticks);
+        if (isCard())
+            pick(ctx, controls);
+        // After going back, it's for the player to say when time goes on.
+        if (_state == State::kRewound && controls.pressed() != Direction::kNone)
             enter(State::kPlaying);
         if (_state == State::kPlaying)
             play(ctx, controls, ticks);
@@ -91,25 +125,32 @@ public:
 
     void draw(const Context &ctx, Surface &out) const override {
         draw::fill(out, ega::kBlack);
+        const World &world = shown();
         const Rect area(0, 0, out.w, out.h - kStatusHeight);
-        const Point at = placeOf(world().player());
+        const Point at = placeOf(world.player());
         const View view =
-            View::around(area, world().width(), world().height(), {at.x + kTileSize / 2, at.y + kTileSize / 2});
-        drawWorld(out, ctx.art, world(), view, _clock);
+            View::around(area, world.width(), world.height(), {at.x + kTileSize / 2, at.y + kTileSize / 2});
+        drawWorld(out, ctx.art, world, view, _clock);
+        if (_state != State::kWatching && size_t(world.ticks()) < _ghost.size())
+            drawGhost(out, ctx.art, _ghost[size_t(world.ticks())], view);
         drawStatus(ctx, out);
-        const Mover &p = world().player();
-        const bool inPlay = _state == State::kPlaying || _state == State::kRewound;
-        if (inPlay && p.left == 0 && world().ground(p.x, p.y) == Ground::kSign)
-            drawSign(out, view.origin.y + at.y < area.height() / 2);
-        else if (!inPlay)
+        const Mover &p = world.player();
+        if (isCard())
             drawCard(out);
+        else if (p.left == 0 && world.ground(p.x, p.y) == Ground::kSign)
+            drawSign(out, view.origin.y + at.y < area.height() / 2);
     }
 
 private:
-    enum class State { kIntro, kPlaying, kRewound, kPaused, kDied, kWon };
+    enum class State { kIntro, kPlaying, kRewound, kPaused, kDied, kWon, kWatching };
 
-    Rect cardArea(size_t lines) const {
-        const int half = (kCardLines + 7 + int(lines) * kCardLineHeight) / 2;
+    bool isCard() const { return _state != State::kPlaying && _state != State::kRewound && _state != State::kWatching; }
+
+    // Whether the game has only just ended.
+    bool tooSoon() const { return (_state == State::kDied || _state == State::kWon) && _inState < kTicksBeforeNext; }
+
+    Rect cardArea(const Card &card) const {
+        const int half = (kCardLines + 7 + int(card.lines.size() + card.choices.size()) * kCardLineHeight) / 2;
         const int middle = (height() - kStatusHeight) / 2;
         return {48, middle - half, width() - 48, middle + half};
     }
@@ -117,116 +158,179 @@ private:
     void enter(State state) {
         _state = state;
         _inState = 0;
+        _picked = 0;
     }
 
     void restart() {
         _game = Playthrough(_level);
+        if (!_ghost.empty())
+            _ghost = playerPath(_level, _best.run); // it may be a better one by now
         _tapped = Direction::kNone;
         enter(State::kPlaying);
+    }
+
+    void rewind(Context &ctx) {
+        if (!_game.rewind())
+            return;
+        ctx.sounds.rewind();
+        _tapped = Direction::kNone;
+        enter(State::kRewound);
     }
 
     void menu(Context &ctx) {
         if (_state == State::kPlaying || _state == State::kRewound) {
             _pausedIn = _state;
-            _pauseItem = 0;
             enter(State::kPaused);
         } else if (_state == State::kPaused) {
             enter(_pausedIn);
+        } else if (_state == State::kWatching) {
+            enter(_watchedIn);
         } else {
             ctx.pop();
         }
     }
 
+    void pick(Context &ctx, const Controls &controls) {
+        const int choices = int(card().choices.size());
+        // Moving is as good as a key to start with, where it doesn't pick anything.
+        const Direction way = controls.pressed();
+        if (_state == State::kIntro && way != Direction::kNone && (choices == 1 || stepY(way) == 0))
+            return enter(State::kPlaying);
+        // A key still held from the game picks nothing, and nor does one just after it.
+        if (choices < 2 || stepY(way) == 0 || tooSoon())
+            return;
+        _picked = (_picked + stepY(way) + choices) % choices;
+        ctx.sounds.tick();
+    }
+
     void select(Context &ctx) {
-        switch (_state) {
-        case State::kIntro:
-        case State::kRewound:
-            enter(State::kPlaying);
-            break;
-        case State::kPaused:
-            if (_pauseItem == 0)
-                enter(_pausedIn);
-            else if (_pauseItem == 1)
-                restart();
-            else
-                ctx.pop();
-            break;
-        case State::kDied:
-            if (_inState >= kTicksBeforeNext)
-                restart();
-            break;
-        case State::kWon:
-            if (_inState < kTicksBeforeNext)
-                break;
+        if (_state == State::kRewound)
+            return enter(State::kPlaying);
+        if (_state == State::kWatching)
+            return enter(_watchedIn);
+        if (!isCard() || tooSoon())
+            return;
+        switch (card().choices[size_t(_picked)]) {
+        case Choice::kPlay:
+            _ghost.clear();
+            return enter(State::kPlaying);
+        case Choice::kRace:
+            _ghost = playerPath(_level, _best.run);
+            return enter(State::kPlaying);
+        case Choice::kWatchBest:
+            return startWatching(_best.run);
+        case Choice::kWatchThis:
+            return startWatching(_game.recording().text());
+        case Choice::kGoOn:
+            return enter(_pausedIn);
+        case Choice::kRestart:
+            return restart();
+        case Choice::kRewind:
+            return rewind(ctx);
+        case Choice::kNext:
             ctx.pop();
-            if (_index && *_index + 1 < ctx.pack.levels.size())
-                ctx.push(makePlayScreen(ctx, *_index + 1));
-            break;
+            return ctx.push(makePlayScreen(ctx, *_index + 1));
         default:
-            break;
+            return ctx.pop();
         }
+    }
+
+    void startWatching(const std::string &run) {
+        _watchedIn = _state;
+        _replay.emplace(_level, run);
+        enter(State::kWatching);
+    }
+
+    void watch(const Controls &controls, int ticks) {
+        if (_replay->world().status() == Status::kPlaying)
+            _inState = 0;
+        else if (_inState >= 2 * kTicksBeforeNext)
+            return enter(_watchedIn);
+        for (int i = controls.held() == Direction::kNone ? ticks : ticks * kFastReplay; i > 0; --i)
+            _replay->tick();
+    }
+
+    // The level may have changed since its best run.
+    void checkBestRun() {
+        if (!proveRun(_level, _best.run).solved)
+            _best.run.clear();
     }
 
     void play(Context &ctx, const Controls &controls, int ticks) {
         // A tap during a step counts for the next one, however short it was.
         if (controls.pressed() != Direction::kNone)
             _tapped = controls.pressed();
-        for (int i = 0; i < ticks && world().status() == Status::kPlaying; ++i) {
+        for (int i = 0; i < ticks && _game.world().status() == Status::kPlaying; ++i) {
             // What's held matters only when the player can set off: keeping it
             // the same in between keeps the recording short.
-            if (world().ready()) {
+            if (_game.world().ready()) {
                 _holding = _tapped != Direction::kNone ? _tapped : controls.held();
                 _tapped = Direction::kNone;
             }
             _game.tick(_holding);
-            ctx.sounds.play(world().happened());
+            ctx.sounds.play(_game.world().happened());
         }
-        if (world().status() == Status::kDied) {
+        if (_game.world().status() == Status::kDied)
             enter(State::kDied);
-        } else if (world().status() == Status::kWon) {
-            enter(State::kWon);
-            if (_onWon)
-                _onWon(_game.recording().text());
-            if (_index)
-                _saved = ctx.progress.won(ctx.pack.levels[*_index].file, world().ticks());
-        }
+        else if (_game.world().status() == Status::kWon)
+            win(ctx);
+    }
+
+    void win(Context &ctx) {
+        enter(State::kWon);
+        const std::string run = _game.recording().text();
+        if (_onWon)
+            _onWon(run);
+        if (!_index)
+            return;
+        const std::string &file = ctx.pack.levels[*_index].file;
+        _before = _best;
+        _saved = ctx.progress.won(file, _level, run);
+        _best = ctx.progress.best(file);
+        _isLast = *_index + 1 == ctx.pack.levels.size();
     }
 
     void drawStatus(const Context &ctx, Surface &out) const {
+        const World &world = shown();
         const int top = out.h - kStatusHeight;
         draw::fillRect(out, 0, top, out.w, kStatusHeight, ega::kBlue);
         draw::fillRect(out, 0, top, out.w, 1, ega::kLightBlue);
         ctx.art.draw(out, Tile::kGem1, 4, top + 5);
-        const std::string gems = world().exitOpen() ? "Exit open" : std::to_string(world().gemsLeft());
-        text::draw(out, 24, top + 8, gems, world().exitOpen() ? ega::kLightGreen : ega::kWhite);
+        const std::string gems = world.exitOpen() ? "Exit open" : std::to_string(world.gemsLeft());
+        text::draw(out, 24, top + 8, gems, world.exitOpen() ? ega::kLightGreen : ega::kWhite);
         int left = 88;
         for (int c = 0; c < kKeyColors; ++c) {
-            if (world().keys(c) == 0)
+            if (world.keys(c) == 0)
                 continue;
             ctx.art.draw(out, Tile(int(Tile::kKeyRed) + c), left, top + 5);
-            if (world().keys(c) > 1)
-                text::draw(out, left + 18, top + 8, std::to_string(world().keys(c)), ega::kWhite);
+            if (world.keys(c) > 1)
+                text::draw(out, left + 18, top + 8, std::to_string(world.keys(c)), ega::kWhite);
             left += 28;
         }
         for (int k = int(ThingKind::kSpikedBoots); k <= int(ThingKind::kHeavyBoots); ++k)
-            if (world().wears(ThingKind(k))) {
+            if (world.wears(ThingKind(k))) {
                 ctx.art.draw(out, Art::thingTile({ThingKind(k), Direction::kNone}), left, top + 5);
                 left += 18;
             }
         // The seconds still to come are rounded up: 0:00 is the end.
-        const bool limited = world().ticksLeft() >= 0;
-        const std::string time = timeText(limited ? world().ticksLeft() + kTicksPerSecond - 1 : world().ticks());
-        const bool hurry = limited && world().ticksLeft() < 10 * kTicksPerSecond;
-        text::draw(out, out.w - 6 - text::width(time), top + 8, time, hurry ? ega::kLightRed : ega::kWhite);
-        const int right = out.w - 44;
-        const bool rewound = _state == State::kRewound;
-        const std::string title = text::fitted(rewound ? "Move to go on" : _level.title, right - left);
-        text::draw(out, right - text::width(title), top + 8, title, rewound ? ega::kYellow : ega::kLightCyan);
+        const bool limited = world.ticksLeft() >= 0;
+        const std::string time = timeText(limited ? world.ticksLeft() + kTicksPerSecond - 1 : world.ticks());
+        const bool hurry = limited && world.ticksLeft() < 10 * kTicksPerSecond;
+        text::draw(out, out.w - 6 - text::width(time), top + 3, time, hurry ? ega::kLightRed : ega::kWhite);
+        const std::string moves = movesText(world.moves());
+        text::draw(out, out.w - 6 - text::width(moves), top + 13, moves, ega::kGrey);
+        // Room for 9999 moves, so that the title stays where it is.
+        const int right = out.w - 6 - text::width("9999 moves") - 10;
+        const std::string message = _state == State::kRewound    ? "Move to go on"
+                                    : _state == State::kWatching ? "Replay"
+                                                                 : "";
+        const std::string title = text::fitted(message.empty() ? _level.title : message, right - left);
+        text::draw(out, right - text::width(title), top + 8, title, message.empty() ? ega::kLightCyan : ega::kYellow);
     }
 
     // At the bottom if the player is near the top, so as not to cover them.
     void drawSign(Surface &out, bool low) const {
-        const std::string message = _level.signText(world().player().x, world().player().y);
+        const std::string message = _level.signText(shown().player().x, shown().player().y);
         const std::vector<std::string> lines = text::wrapped(message.empty() ? "The sign is blank." : message, 46);
         const int height = int(lines.size()) * text::kLineHeight + 14;
         const int top = low ? out.h - kStatusHeight - 6 - height : 6;
@@ -236,60 +340,112 @@ private:
             text::draw(out, r.left + 10, r.top + 8 + int(i) * text::kLineHeight, lines[i], ega::kWhite);
     }
 
-    void drawCard(Surface &out) const {
-        std::string heading;
-        std::vector<std::string> lines;
-        uint8_t fill = ega::kBlue;
+    static std::string bestText(const Progress::Best &best) {
+        return "Best: " + (best.moves < 0 ? "" : movesText(best.moves) + ", ") + timeText(best.ticks);
+    }
+
+    // With none, what the next one takes.
+    void addMedalLine(std::vector<std::string> &lines, Medal has) const {
+        if (_medals.gold == 0 || has == Medal::kGold)
+            return;
+        const Medal next = Medal(int(has) + 1);
+        const int most = next == Medal::kGold ? _medals.gold : next == Medal::kSilver ? _medals.silver : _medals.bronze;
+        lines.push_back(std::string(medalName(next)) + " takes " + movesText(most) + " or fewer");
+    }
+
+    Card card() const {
+        Card c;
         switch (_state) {
         case State::kIntro:
-            heading = "Level " + std::to_string(*_index + 1);
-            lines = text::wrapped(_level.title, 34);
+            c.heading = "Level " + std::to_string(*_index + 1);
+            c.lines = text::wrapped(_level.title, 34);
             if (_level.gemsToOpen() > 0)
-                lines.push_back("Gems to find: " + std::to_string(_level.gemsToOpen()));
+                c.lines.push_back("Gems to find: " + std::to_string(_level.gemsToOpen()));
             if (_level.timeLimit > 0)
-                lines.push_back("Time: " + timeText(_level.timeLimit * kTicksPerSecond));
+                c.lines.push_back("Time: " + timeText(_level.timeLimit * kTicksPerSecond));
+            if (_best.ticks >= 0)
+                c.lines.push_back(bestText(_best));
+            c.medal = medalFor(_medals, _best.moves);
+            addMedalLine(c.lines, c.medal);
+            c.choices = {Choice::kPlay};
+            if (!_best.run.empty())
+                c.choices.insert(c.choices.end(), {Choice::kRace, Choice::kWatchBest});
             break;
         case State::kPaused:
-            heading = "Paused";
-            lines.assign(std::begin(kPauseItems), std::end(kPauseItems));
+            c.heading = "Paused";
+            c.choices = {Choice::kGoOn, Choice::kRestart, Choice::kLeave};
             break;
         case State::kDied:
-            heading = deathText(world().death());
-            lines = {"Rewind to take back a move", "Select to try again"};
-            fill = ega::kRed;
+            c.heading = deathText(_game.world().death());
+            c.choices = {Choice::kRewind, Choice::kRestart, Choice::kLeave};
+            c.fill = ega::kRed;
             break;
         default:
-            heading = "Level complete!";
-            lines = {"Time: " + timeText(world().ticks())};
-            if (!_index)
-                lines.push_back(_onWon ? "Kept as the level's solution" : "Back to the editor");
-            else if (_saved)
-                lines.push_back("Your progress can't be saved");
-            fill = ega::kGreen;
+            c.heading = "Level complete!";
+            c.lines = {movesText(_game.world().moves()) + ", " + timeText(_game.world().ticks())};
+            if (_index && _before.ticks >= 0)
+                c.lines.push_back(bestText(_before) + " before");
+            c.medal = medalFor(_medals, _game.world().moves());
+            if (c.medal != Medal::kNone)
+                c.lines.push_back(std::string(medalName(c.medal)) + " medal");
+            addMedalLine(c.lines, c.medal);
+            if (!_index && _onWon)
+                c.lines.push_back("Kept as the level's solution");
+            if (_saved)
+                c.lines.push_back("Your progress can't be saved");
+            c.choices = {Choice::kLeave, Choice::kWatchThis, Choice::kRestart};
+            if (_index && !_isLast)
+                c.choices.insert(c.choices.begin(), Choice::kNext);
+            c.fill = ega::kGreen;
             break;
         }
-        const Rect r = cardArea(lines.size());
-        text::panel(out, r, fill, ega::kWhite);
-        text::drawCentred(out, out.w / 2, r.top + 8, heading, ega::kYellow);
-        for (size_t i = 0; i < lines.size(); ++i) {
-            const bool picked = _state != State::kPaused || int(i) == _pauseItem;
-            const int y = r.top + kCardLines + int(i) * kCardLineHeight;
-            text::drawCentred(out, out.w / 2, y, lines[i], picked ? ega::kWhite : ega::kLightBlue);
+        return c;
+    }
+
+    void drawCard(Surface &out) const {
+        const Card c = card();
+        const Rect r = cardArea(c);
+        text::panel(out, r, c.fill, ega::kWhite);
+        text::drawCentred(out, out.w / 2, r.top + 8, c.heading, ega::kYellow);
+        if (c.medal != Medal::kNone) {
+            const int beside = text::width(c.heading) / 2 + 6;
+            drawMedal(out, c.medal, out.w / 2 + beside, r.top + 7);
+            drawMedal(out, c.medal, out.w / 2 - beside - kMedalSize, r.top + 7);
+        }
+        int y = r.top + kCardLines;
+        for (const std::string &line : c.lines) {
+            text::drawCentred(out, out.w / 2, y, line, ega::kWhite);
+            y += kCardLineHeight;
+        }
+        for (size_t i = 0; i < c.choices.size(); ++i) {
+            const bool picked = int(i) == _picked;
+            if (picked)
+                draw::fillRect(out, r.left + 6, y - 2, r.width() - 12, kCardLineHeight - 1, ega::kBlack);
+            text::drawCentred(out, out.w / 2, y, choiceText(c.choices[i]), picked ? ega::kYellow : ega::kLightCyan);
+            y += kCardLineHeight;
         }
     }
 
-    const World &world() const { return _game.world(); }
+    // The game, or the replay being watched.
+    const World &shown() const { return _state == State::kWatching ? _replay->world() : _game.world(); }
 
     const Level _level;
     const std::optional<size_t> _index;
     const std::function<void(const std::string &)> _onWon;
+    const MedalMoves _medals;
+    Progress::Best _best;
+    Progress::Best _before; // the last win
+    bool _isLast = false;   // of the game's levels, once it's won
     Playthrough _game;
     State _state;
     State _pausedIn = State::kPlaying;
+    std::optional<Replay> _replay;
+    State _watchedIn = State::kIntro;
+    std::vector<Mover> _ghost; // where the best run's player is on each tick; empty without a race
     Error _saved;
     Direction _tapped = Direction::kNone;
     Direction _holding = Direction::kNone;
-    int _pauseItem = 0;
+    int _picked = 0; // on the card
     int _inState = 0;
     int _clock = 0;
 };
@@ -297,11 +453,12 @@ private:
 } // namespace
 
 std::unique_ptr<Screen> makePlayScreen(const Context &ctx, size_t index) {
-    return std::make_unique<PlayScreen>(ctx.pack.levels[index].level, index, nullptr);
+    const Pack::Entry &e = ctx.pack.levels[index];
+    return std::make_unique<PlayScreen>(e.level, index, ctx.progress.best(e.file), nullptr);
 }
 
 std::unique_ptr<Screen> makeTestScreen(const Level &level, std::function<void(const std::string &)> won) {
-    return std::make_unique<PlayScreen>(level, std::nullopt, std::move(won));
+    return std::make_unique<PlayScreen>(level, std::nullopt, Progress::Best{}, std::move(won));
 }
 
 } // namespace reluva::tilepuzzle

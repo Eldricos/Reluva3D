@@ -313,6 +313,14 @@ void Art::drawSunk(Surface &out, Tile tile, int rows, int x, int y) const {
                 out.row(y + v)[x + u] = c;
 }
 
+void Art::drawGhost(Surface &out, Tile tile, int x, int y) const {
+    const TilePixels &p = _tiles[size_t(tile)];
+    for (int v = std::max(0, -y); v < std::min(kTileSize, out.h - y); ++v)
+        for (int u = std::max(0, -x); u < std::min(kTileSize, out.w - x); ++u)
+            if (const uint8_t c = p[size_t(v * kTileSize + u)]; c != kClear && (u + v) % 2 == 0)
+                out.row(y + v)[x + u] = c == ega::kBlack ? ega::kDarkGrey : c < 8 ? ega::kCyan : ega::kWhite;
+}
+
 void Art::drawLinked(Surface &out, Tile tile, int linkColor, int x, int y) const {
     const TilePixels &p = _tiles[size_t(tile)];
     for (int v = std::max(0, -y); v < std::min(kTileSize, out.h - y); ++v)
@@ -400,6 +408,18 @@ Tile Art::groundTile(Ground ground) {
     };
     static_assert(std::size(kTiles) == size_t(Ground::kCount));
     return kTiles[size_t(ground)];
+}
+
+void drawMedal(Surface &out, Medal medal, int x, int y) {
+    if (medal == Medal::kNone)
+        return;
+    const Colors colors = medal == Medal::kGold     ? Colors{ega::kYellow, ega::kBrown}
+                          : medal == Medal::kSilver ? Colors{ega::kWhite, ega::kDarkGrey}
+                                                    : Colors{ega::kBrown, ega::kRed};
+    for (int v = std::max(0, -y); v < std::min(kMedalSize, out.h - y); ++v)
+        for (int u = std::max(0, -x); u < std::min(kMedalSize, out.w - x); ++u)
+            if (const char c = pictures::kMedal[v * kMedalSize + u]; c != '.')
+                out.row(y + v)[x + u] = c == 'X' ? colors.x : c == 'Y' ? colors.y : ega::kBlack;
 }
 
 } // namespace reluva::tilepuzzle

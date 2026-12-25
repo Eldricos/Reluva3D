@@ -57,10 +57,7 @@ void drawGround(Surface &out, const Art &art, const World &world, int x, int y, 
         art.draw(out, tile, px, py);
 }
 
-Tile playerTile(const World &world) {
-    const Mover &p = world.player();
-    if (world.status() == Status::kDied)
-        return Tile::kPlayerDead;
+Tile playerTile(const Mover &p) {
     // A foot forward for the first half of each step, the other every second cell.
     const bool stride = p.left > p.total / 2;
     const bool other = p.facing == Direction::kLeft || p.facing == Direction::kRight ? stride : ((p.x + p.y) % 2) != 0;
@@ -104,13 +101,14 @@ void drawWorld(Surface &out, const Art &art, const World &world, const View &vie
     };
     const Mover &p = world.player();
     const Point at = placeOf(p);
+    const Tile player = world.status() == Status::kDied ? Tile::kPlayerDead : playerTile(p);
     // Under water from the waist down, in the cell that's drawn nearest.
     const bool halfway = p.left * 2 > p.total;
     if (world.ground(halfway ? p.fromX : p.x, halfway ? p.fromY : p.y) == Ground::kWater &&
         world.wears(ThingKind::kFlippers))
-        art.drawSunk(out, playerTile(world), 11, view.origin.x + at.x, view.origin.y + at.y);
+        art.drawSunk(out, player, 11, view.origin.x + at.x, view.origin.y + at.y);
     else if (world.death() != Death::kDrowned && world.death() != Death::kFell)
-        drawMover(p, playerTile(world));
+        drawMover(p, player);
     for (const Mover &m : world.movers()) {
         if (m.gone)
             continue;
@@ -138,6 +136,11 @@ void drawWorld(Surface &out, const Art &art, const World &world, const View &vie
                 if (world.inside(x, y))
                     art.draw(out, b.left * 2 > kBlastTicks ? Tile::kBlast1 : Tile::kBlast2,
                              view.origin.x + x * kTileSize, view.origin.y + y * kTileSize);
+}
+
+void drawGhost(Surface &out, const Art &art, const Mover &player, const View &view) {
+    const Point at = placeOf(player);
+    art.drawGhost(out, playerTile(player), view.origin.x + at.x, view.origin.y + at.y);
 }
 
 void drawLevel(Surface &out, const Art &art, const Level &level, const View &view) {

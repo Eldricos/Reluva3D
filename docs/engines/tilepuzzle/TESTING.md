@@ -12,7 +12,7 @@
 | `tilepuzzle.unit.rules` | Each rule on [rules.md](systems/rules.md), in a small level of its own |
 | `tilepuzzle.unit.formats` | Levels, games, tiles and progress written and read back, what's said of files with mistakes, damaged files, finding and verifying a game |
 | `tilepuzzle.unit.editing` | The editor's changes to a level, undoing them, and what it finds wrong with one |
-| `tilepuzzle.unit.solutions` | Recorded solutions, going back a move at a time, the solver, and that every level of the starter game can be beaten |
+| `tilepuzzle.unit.solutions` | Recorded solutions, going back a move at a time, replays, medals, the solver, and that every level of the starter game can be beaten |
 
 ### The basic engine test
 
@@ -39,8 +39,8 @@ None: there are no original files. The starter game is checked by
 2. Play *First Steps* to its end. Walk with the arrows, then with W A S D;
    stand on the sign; pause and restart from the menu. Drown, and hold
    *Rewind*.
-3. Leave, start again: the level shows its best time, and the next one
-   is picked.
+3. Leave, start again: the level shows its medal, moves and best time, and the
+   next one is picked. Play it again: watch the best run, then race it.
 4. In *The Temple*, walk to each side: the view follows, and stops at the
    level's edges.
 5. In the editor, make a new level (F3, N), draw a room, put in a creature
