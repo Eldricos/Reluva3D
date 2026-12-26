@@ -83,6 +83,31 @@ struct Tuning {
     bool operator==(const Tuning &) const = default;
 };
 
+/**
+ * How the view follows the player (docs/engines/platformer/systems/physics.md#the-view):
+ * distances in pixels, times in ticks, places in the view in percent of
+ * its width or height. A game can change any of them in its game.ini's [view].
+ */
+struct ViewTuning {
+    int lead = 48;      // how far ahead of the player, the way they face, the view keeps in its middle
+    int leadTurn = 24;  // the ticks they face the other way before it looks that way
+    int leadSpeed = 3;  // the most a tick the lead, and the falling lead, move: eased, an eighth of the way
+    int zone = 20;      // the width of the view's middle, where the point ahead is kept, in percent
+    int standAt = 60;   // where the feet settle, standing, from the view's top in percent
+    int settle = 6;     // standing, the view moves a settle'th of the way there each tick, a pixel at least
+    int top = 20;       // the least, in percent, between the head and the view's top
+    int bottom = 15;    // the least, in percent, between the feet and the view's bottom
+    int fastFall = 32;  // falling at least this fast, in units a tick, the view leads down
+    int fallShows = 64; // until this much shows below the feet
+    int lookAfter = 20; // the ticks up or down is held before the view looks that way
+    int lookUp = 64;
+    int lookDown = 72;
+    int lookSpeed = 3; // the pixels a tick looking moves the view
+
+    /** Equal when every field is. */
+    bool operator==(const ViewTuning &) const = default;
+};
+
 /** What a difficulty changes: a game's game.ini's [easy], [normal] or [hard]. */
 struct SkillTuning {
     int extraLives = 0;     // added to game.ini's lives at a new game's start, at least 1 left
@@ -118,8 +143,9 @@ struct Project {
     int itemsBonus = 0;     // points at a level's end for every item in it collected; 0: none
     int demoWait = 20;      // seconds on the title screen before a demo plays; 0: none
     Tuning tuning;
+    ViewTuning view;
     std::array<SkillTuning, 3> skills = kSkillDefaults; // by Skill
-    UnusedLines unused; // [game]'s and [player]'s keys and the sections the engine doesn't know
+    UnusedLines unused; // [game]'s, [player]'s and [view]'s keys and the sections the engine doesn't know
 
     /** Equal when every field is. */
     bool operator==(const Project &) const = default;
@@ -137,7 +163,8 @@ inline const SkillTuning &skillTuning(const Project &project, int skill) {
 bool isProjectText(std::string_view text);
 
 /**
- * Reads a game.ini; other keys of [game] and [player], and other sections,
+ * Reads a game.ini; other keys of [game], [player], [view] and the
+ * difficulties' sections, and other sections,
  * are kept in Project::unused. @return An error naming the line at fault.
  */
 Error parseProject(std::string_view text, Project &out);

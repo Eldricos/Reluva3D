@@ -18,10 +18,6 @@ constexpr int kDrop = 4 * kUnit;
 constexpr int kWalkMargin = kPlayerHalfWidth + kUnit;
 // The hands, below the top of the head.
 constexpr int kHands = 4 * kUnit;
-// Held this long, up or down moves the view.
-constexpr int kLookAfter = 20;
-constexpr int kLookUp = 64; // pixels
-constexpr int kLookDown = 72;
 constexpr int kShootShow = 10;
 constexpr int kShootEvery = 14;
 constexpr int kClimbTicks = 24;
@@ -107,19 +103,20 @@ void World::tickPlayer(const Controls &in) {
         p.jumpBuffer = 0;
 
     // The view follows up and down held: standing still, on a pole, or from a ledge (down only: up climbs).
+    const ViewTuning &view = _project->view;
     int lookTarget = 0;
     const bool still = (p.state == PlayerState::kGround && want == 0) || p.state == PlayerState::kPole ||
                        p.state == PlayerState::kHang;
     if (still && in.up != in.down) {
         p.lookTicks = in.up ? std::min(p.lookTicks, 0) - 1 : std::max(p.lookTicks, 0) + 1;
-        if (p.lookTicks <= -kLookAfter)
-            lookTarget = -kLookUp;
-        if (p.lookTicks >= kLookAfter)
-            lookTarget = kLookDown;
+        if (p.lookTicks <= -view.lookAfter)
+            lookTarget = -view.lookUp;
+        if (p.lookTicks >= view.lookAfter)
+            lookTarget = view.lookDown;
     } else {
         p.lookTicks = 0;
     }
-    p.look = toward(p.look, lookTarget, 3);
+    p.look = toward(p.look, lookTarget, view.lookSpeed);
 
     if (p.state != PlayerState::kDead && p.y - kPlayerHeight > _level.height * kTileUnits) {
         p.fell = true;
@@ -416,7 +413,7 @@ bool World::tryGrabLedge(int want, int oldTop) {
 void World::tickHang(const Controls &in, int want) {
     Player &p = _player;
     // Down lets go once it's let up, unless it was held long enough to look down: then the player still hangs.
-    const bool tapped = !in.down && p.lookTicks > 0 && p.lookTicks < kLookAfter;
+    const bool tapped = !in.down && p.lookTicks > 0 && p.lookTicks < _project->view.lookAfter;
     if (tapped || want == -p.dir) {
         p.state = PlayerState::kAir;
         p.noGrab = 20;

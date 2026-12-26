@@ -293,6 +293,8 @@ public:
     const Level &level() const { return _level; }
     /** Its file's name. */
     const std::string &file() const { return _file; }
+    /** The game it's of. */
+    const Project &project() const { return *_project; }
     /** The things in it, the player apart; those no longer there aren't `alive`. */
     const std::vector<Actor> &actors() const { return _actors; }
     /** The player. */

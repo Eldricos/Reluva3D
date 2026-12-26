@@ -48,7 +48,8 @@ the title in it. The engine runs any number of them.
   grabbing ledges, slopes, ice, conveyors, springs, water to swim in,
   tiles a shot or the pogo stick breaks, planks and platforms stood on and dropped
   through, looking up and down, and a view that looks ahead and below a
-  fall ([physics.md](systems/physics.md)).
+  fall, each of its numbers the game's own to change
+  ([physics.md](systems/physics.md)).
 - **The level editor:** both planes of tiles and the objects, drawn with
   a pencil, a box or a fill, brushes of several tiles, regions of both
   planes and their objects copied, cut, pasted (into another level too)

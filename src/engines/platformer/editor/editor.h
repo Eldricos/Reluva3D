@@ -733,7 +733,7 @@ private:
     std::string _testNotice;    // said along the trial's foot in place of its keys
     int _testSkill = 1;
     int _backdrop = 0; // the backdrop layer the Level panel shows, by its place in Level::backdrops
-    int _gamePage = 0; // which of the Game panel's settings show: the player's, the tiles', each Skill's, the bonuses
+    int _gamePage = 0; // which page of the Game panel's settings shows, as drawGameProps names them
     uint64_t _testLast = 0;
     uint64_t _testBehind = 0; // sixtieths of a millisecond not yet ticked
 

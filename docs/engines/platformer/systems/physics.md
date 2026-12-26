@@ -36,7 +36,7 @@ down, and they fall. A wall no more than 6 pixels high is a step, not a
 wall.
 
 Held up or down for a third of a second, standing still or on a pole,
-the view moves up 64 pixels or down 72, to see what's there; hanging from
+the view moves up 64 pixels or down 72, 3 pixels a tick, to see what's there; hanging from
 a ledge, down does the same ([the view](#the-view)).
 
 A platform carries the player up only while their head has room: lifted
@@ -188,6 +188,14 @@ All in whole pixels, a step each tick, so that it's the same each time.
 The level's edges stop it, and a level smaller than the view is in its
 middle.
 
+Those are the defaults of game.ini's `[view]`, which can change each:
+the lead and how soon and how quickly it turns, the middle's width,
+where the feet settle and how quickly, the margins at the top and
+bottom, the falling lead, and looking up and down
+([game-ini.md](../formats/game-ini.md#view)). The fractions are taken
+of the view's size in percent, rounded down, so that the defaults
+are the fractions above to the pixel.
+
 ### The world map
 
 On the map the player walks at 20 units a tick, 14 each way on a
@@ -207,7 +215,9 @@ the tiles' collisions, `floorBetween`, `moveAcross` and `moveUp`, in
   were set to make the sample's levels work.
 - **How it was checked:** `platformer.unit.physics` checks each move on
   levels built for it, conveyors, springs, water and breakable tiles
-  among them.
+  among them; its `view numbers` case changes `[view]`'s lead, middle,
+  settling place, falling lead and looking, and finds the view moved as
+  each says.
 
 ## Open questions
 

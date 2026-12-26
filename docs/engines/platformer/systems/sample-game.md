@@ -93,9 +93,17 @@ folder that already has a game.ini is left as it is.
 - **Where the facts come from:** the engine's own design: its levels,
   texts, pictures and tunes are new.
 - **How it was checked:** `platformer.unit.sample` plays each level
-  through at Normal by presses, as a demo has them, to its exit with no
-  life lost and its sky seed taken (the meadow's by the game's own demo,
-  the caves both ways out); walks the map with each set of levels done,
+  through at Easy, Normal and Hard by presses, as a demo has them, to
+  its exit with no life lost and its sky seed taken (the meadow's by the
+  game's own demo, the caves both ways out). Easy's enemies are slower
+  and Hard's quicker, so where Normal's presses meet an enemy at the
+  wrong moment the way waits a moment or shoots it instead: at Easy, the
+  meadow's start waits for its beetle, Moon Base's for its first guard,
+  and Cloud Tops shoots the beetle before the lift; at Hard, the meadow
+  shoots the beetle behind the red door, the caves wait for the beetle
+  by the sky seed, Cloud Tops shoots the island's beetle and the one
+  before the lift, and the grotto waits for its beetle. No level had to
+  change for it; walks the map with each set of levels done,
   to find which entrances are open; and writes the game, finds nothing
   wrong in it by Check (its texts and pictures too), and reads the demo
   and the pictures back. `platformer.unit.formats` checks each level
@@ -106,6 +114,6 @@ folder that already has a game.ini is left as it is.
 
 ## Open questions
 
-- Whether each level can be finished at Easy and Hard, and whether a
-  person finds them fair, as only Normal is played through by the tests
+- Whether a person finds each level fair at each difficulty: the tests
+  play them through at all three, but no person has
   ([UNCONFIRMED.md](../UNCONFIRMED.md#guessed)).

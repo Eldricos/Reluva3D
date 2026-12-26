@@ -635,6 +635,43 @@ void testJumpAllowances(const std::filesystem::path &tmp) {
     CHECK(project.tuning.jumpBuffer == 12);
 }
 
+// The Game panel's Camera page, a page back from the first: its numbers typed and saved to game.ini's [view], each
+// in its range.
+void testViewSettings(const std::filesystem::path &tmp) {
+    Editing e(tmp);
+    Editor &ed = e.ed();
+    const int settingsY = 178;
+    const auto rowY = [](int index) { return 187 + index * 11; };
+    CHECK(ed.step());
+    e.sys.click(kGameButtonX, kToolbarY);
+    CHECK(ed.step());
+    e.sys.click(kPanelRowX, settingsY, MouseButton::kRight);
+    CHECK(ed.step());
+    const auto setRow = [&](int y, const std::string &text) {
+        e.sys.click(kPanelRowX, y);
+        for (int i = 0; i < 6; ++i)
+            e.sys.key(key::kBackspace);
+        e.sys.type(text);
+        e.sys.key(key::kReturn);
+        CHECK(ed.step());
+    };
+    setRow(rowY(12), "201"); // Look Down
+    CHECK(ed.status().find("0 to 200") != std::string::npos);
+    setRow(rowY(12), "90");
+    setRow(rowY(0), "0"); // Lead
+    CHECK(ed.save());
+    Project project;
+    CHECK(!loadProject(tmp / "game", project));
+    ViewTuning expected;
+    expected.lookDown = 90;
+    expected.lead = 0;
+    CHECK(project.view == expected);
+    CHECK(project.tuning == Tuning{});
+    std::string text;
+    CHECK(readText(tmp / "game" / kProjectFile, text));
+    CHECK(text.find("\n[view]\nlead=0\nlook_down=90\n") != std::string::npos);
+}
+
 // Check looks at the whole game; its panel scrolls, and a problem with a place goes there, in another level opening
 // it first, as Open does.
 void testCheckPanel(const std::filesystem::path &tmp) {
@@ -1536,8 +1573,8 @@ void testNewSettings(const std::filesystem::path &tmp) {
     setRow(firstY, "20");
     click(settingsY); // Title
     setRow(firstY, "45");
-    click(settingsY);
-    click(settingsY); // Tiles
+    for (int i = 0; i < 3; ++i)
+        click(settingsY); // Camera, Player, Tiles
     setRow(firstY, "30");
     CHECK(ed.save());
     Project project;
@@ -1570,6 +1607,7 @@ static const reluva::test::Suite
                {"backdrop layers", [](const std::filesystem::path &tmp) { testBackdropLayers(tmp); }},
                {"keeps unused", [](const std::filesystem::path &tmp) { testKeepsUnused(tmp); }},
                {"jump allowances", [](const std::filesystem::path &tmp) { testJumpAllowances(tmp); }},
+               {"view settings", [](const std::filesystem::path &tmp) { testViewSettings(tmp); }},
                {"new settings", [](const std::filesystem::path &tmp) { testNewSettings(tmp); }},
                {"check panel", [](const std::filesystem::path &tmp) { testCheckPanel(tmp); }},
                {"copy and paste", [](const std::filesystem::path &tmp) { testCopyPaste(tmp); }},

@@ -1215,8 +1215,8 @@ void Editor::drawGameProps(int x, int y, int w) {
     });
     y += 4;
     // The rest a page at a time: there isn't room for all.
-    const char *const pages[] = {"Player", "Tiles", "Easy", "Normal", "Hard", "Bonuses", "Title"};
-    constexpr int kPages = 7;
+    const char *const pages[] = {"Player", "Tiles", "Easy", "Normal", "Hard", "Bonuses", "Title", "Camera"};
+    constexpr int kPages = 8;
     const int page = std::clamp(_gamePage, 0, kPages - 1);
     y = row(
         x, y, w, "Settings", pages[page], [this] { _gamePage = (_gamePage + 1) % kPages; },
@@ -1247,6 +1247,33 @@ void Editor::drawGameProps(int x, int y, int w) {
     } else if (page == 6) {
         y = row(x, y, w, "Demo After", p.demoWait > 0 ? std::to_string(p.demoWait) + " s" : "Never",
                 number("Seconds on the title screen before a demo plays (0: never)", &p.demoWait, 0, 3600));
+    } else if (page == 7) {
+        ViewTuning &v = p.view;
+        // As game.ini's [view] has them, with its ranges.
+        const struct {
+            const char *label;
+            int *field;
+            int min;
+            int max;
+            const char *before;
+            const char *unit;
+        } view[] = {{"Lead", &v.lead, 0, 160, "", " px"},
+                    {"Lead Turn", &v.leadTurn, 0, 240, "", " ticks"},
+                    {"Lead Speed", &v.leadSpeed, 1, 32, "", " px a tick"},
+                    {"Middle Zone", &v.zone, 0, 100, "", "%"},
+                    {"Stand At", &v.standAt, 0, 100, "", "%"},
+                    {"Settle", &v.settle, 1, 60, "1/", " a tick"},
+                    {"Head Margin", &v.top, 0, 50, "", "%"},
+                    {"Feet Margin", &v.bottom, 0, 50, "", "%"},
+                    {"Fast Fall", &v.fastFall, 1, 256, "", "/16 px"},
+                    {"Fall Shows", &v.fallShows, 0, 200, "", " px"},
+                    {"Look After", &v.lookAfter, 1, 240, "", " ticks"},
+                    {"Look Up", &v.lookUp, 0, 200, "", " px"},
+                    {"Look Down", &v.lookDown, 0, 200, "", " px"},
+                    {"Look Speed", &v.lookSpeed, 1, 32, "", " px a tick"}};
+        for (const auto &f : view)
+            y = row(x, y, w, f.label, f.before + std::to_string(*f.field) + f.unit,
+                    number(f.label, f.field, f.min, f.max));
     }
     if (page >= 2) {
         if (_projectDirty)

@@ -279,6 +279,12 @@ the pogo stick's, Climb, Slide, the shots') are in
 with them: the levels are to be tried again, and Reach
 ([editor.md](editor.md#reach-and-the-ruler)) shows the new paths at once.
 
+How the view follows is on the Settings row's Camera page, game.ini's
+`[view]` ([game-ini.md](../formats/game-ini.md#view)): a bigger Lead
+shows more ahead, for a quick player; a bigger Fall Shows, more below a
+fall, for levels of long drops; Look Up and Look Down how far up and
+down held move it.
+
 ### 8. Tiles of its own
 
 ```sh

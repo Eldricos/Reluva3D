@@ -224,6 +224,45 @@ void testProjectSkills() {
     CHECK(parseProject("[game]\nengine=platformer\n[player]\nspring=0\n", back));
 }
 
+// The view's numbers in [view]: written only where not the default, after [player], and read back the same; each
+// key's ends taken and a step past them refused; a key of theirs kept.
+void testProjectView() {
+    Project p;
+    p.tuning.jump = 70;
+    p.view.lead = 0;
+    p.view.leadTurn = 240;
+    p.view.zone = 100;
+    p.view.bottom = 50;
+    p.view.lookDown = 120;
+    p.unused.addKey("view", "shake=1");
+    const std::string text = writeProject(p);
+    CHECK(text.find("\n[player]\njump=70\n\n[view]\nlead=0\nlead_turn=240\nzone=100\nbottom=50\nlook_down=120\n"
+                    "shake=1\n") != std::string::npos);
+    Project back;
+    CHECK(!parseProject(text, back));
+    CHECK(back == p);
+    CHECK(writeProject(Project{}).find("[view]") == std::string::npos);
+    const struct {
+        const char *key;
+        int min;
+        int max;
+    } ranges[] = {{"lead", 0, 160},      {"lead_turn", 0, 240},  {"lead_speed", 1, 32},  {"zone", 0, 100},
+                  {"stand_at", 0, 100},  {"settle", 1, 60},      {"top", 0, 50},         {"bottom", 0, 50},
+                  {"fast_fall", 1, 256}, {"fall_shows", 0, 200}, {"look_after", 1, 240}, {"look_up", 0, 200},
+                  {"look_down", 0, 200}, {"look_speed", 1, 32}};
+    for (const auto &r : ranges) {
+        const auto with = [&](int value) {
+            return std::string("[game]\nengine=platformer\n[view]\n") + r.key + "=" + std::to_string(value) + "\n";
+        };
+        CHECK(!parseProject(with(r.min), back));
+        CHECK(!parseProject(with(r.max), back));
+        CHECK(parseProject(with(r.min - 1), back));
+        CHECK(parseProject(with(r.max + 1), back));
+    }
+    const Error err = parseProject("[game]\nengine=platformer\n[view]\nlead=far\n", back);
+    CHECK(err && err.message.find("line 4") != std::string::npos);
+}
+
 void testProgress() {
     Progress p;
     p.name = "Slot \"one\"";
@@ -829,6 +868,7 @@ static const reluva::test::Suite
                {"unused kept", [](const std::filesystem::path &) { testUnusedKept(); }},
                {"project", [](const std::filesystem::path &) { testProject(); }},
                {"project skills", [](const std::filesystem::path &) { testProjectSkills(); }},
+               {"project view", [](const std::filesystem::path &) { testProjectView(); }},
                {"progress", [](const std::filesystem::path &) { testProgress(); }},
                {"preferences", [](const std::filesystem::path &tmp) { testPreferences(tmp); }},
                {"high scores", [](const std::filesystem::path &) { testHighScores(); }},

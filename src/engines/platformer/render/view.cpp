@@ -44,13 +44,6 @@ int floorDiv(int a, int b) {
     return a >= 0 ? a / b : -((-a + b - 1) / b);
 }
 
-// The view looks this far ahead across, once the player has faced the other way this long.
-constexpr int kLead = 3 * kTileSize;
-constexpr int kLeadTurn = 24;
-// Falling at least this fast (units a tick), the view leads down until this much shows below the feet.
-constexpr int kFastFall = 2 * kUnit;
-constexpr int kFallShows = 4 * kTileSize;
-
 // Whether a timed switch or plate shows off for now: blinking while its time runs, quicker in its last second.
 bool blinkedOff(int timer) {
     return timer > 0 && timer / (timer <= kTicksPerSecond ? 4 : 15) % 2 == 1;
@@ -65,9 +58,9 @@ int frameReach(const SpriteFrames &frames) {
     return reach;
 }
 
-// A step of an eased move: an eighth of the way, from 1 to 3 pixels.
-int ease(int value, int target) {
-    const int step = std::clamp(std::abs(target - value) / 8, 1, 3);
+// A step of an eased move: an eighth of the way, from 1 to `most` pixels.
+int ease(int value, int target, int most) {
+    const int step = std::clamp(std::abs(target - value) / 8, 1, most);
     return value < target ? std::min(value + step, target) : std::max(value - step, target);
 }
 
@@ -264,6 +257,7 @@ bool drawSprite(Surface &s, const Art &art, std::string_view name, int x, int y,
 void Camera::follow(const World &world, int viewW, int viewH, bool snap) {
     const Player &p = world.player();
     const Level &level = world.level();
+    const ViewTuning &v = world.project().view;
     const int px = pixels(p.x);
     const int py = pixels(p.y);
     if (p.state == PlayerState::kDead && !snap)
@@ -272,27 +266,29 @@ void Camera::follow(const World &world, int viewW, int viewH, bool snap) {
         x = px - viewW / 2;
         y = py - viewH / 2;
     } else {
-        // Across, a point ahead of the player stays in the middle fifth; up
-        // and down, the view settles on them once they stand, and only a big
+        // Across, a point ahead of the player stays in the middle; up and
+        // down, the view settles on them once they stand, and only a big
         // jump or fall moves it before.
-        const int left = viewW * 2 / 5;
-        const int right = viewW * 3 / 5;
-        // Turning back and forth quicker than kLeadTurn leaves the lead where it is.
+        const int left = viewW * (100 - v.zone) / 200;
+        const int right = viewW * (100 + v.zone) / 200;
+        const int standAt = viewH * v.standAt / 100;
+        const int bottom = viewH * (100 - v.bottom) / 100;
+        // Turning back and forth quicker than leadTurn leaves the lead where it is.
         if (snap || p.dir == leadDir) {
             turned = 0;
-        } else if (++turned >= kLeadTurn) {
+        } else if (++turned >= v.leadTurn) {
             leadDir = p.dir;
             turned = 0;
         }
-        lead = ease(lead, leadDir * kLead);
-        const bool fast = (p.state == PlayerState::kAir || p.state == PlayerState::kPogo) && p.vy >= kFastFall;
-        fall = ease(fall, fast ? std::max(0, viewH * 17 / 20 - (viewH - kFallShows)) : 0);
+        lead = ease(lead, leadDir * v.lead, v.leadSpeed);
+        const bool fast = (p.state == PlayerState::kAir || p.state == PlayerState::kPogo) && p.vy >= v.fastFall;
+        fall = ease(fall, fast ? std::max(0, bottom - (viewH - v.fallShows)) : 0, v.leadSpeed);
         if (snap) {
             leadDir = p.dir;
-            lead = leadDir * kLead;
+            lead = leadDir * v.lead;
             fall = 0;
             x = px + lead - viewW / 2;
-            y = py - viewH * 3 / 5 + p.look;
+            y = py - standAt + p.look;
         }
         const int ahead = px + lead;
         if (ahead < x + left)
@@ -302,16 +298,15 @@ void Camera::follow(const World &world, int viewW, int viewH, bool snap) {
         const bool standing = p.state == PlayerState::kGround || p.state == PlayerState::kPole ||
                               p.state == PlayerState::kHang || p.state == PlayerState::kClimb;
         if (standing) {
-            const int target = py - viewH * 3 / 5 + p.look;
-            const int step = std::max(1, std::abs(target - y) / 6);
+            const int target = py - standAt + p.look;
+            const int step = std::max(1, std::abs(target - y) / v.settle);
             y = y < target ? std::min(y + step, target) : std::max(y - step, target);
         }
         const int head = py - pixels(kPlayerHeight);
-        if (head < y + viewH / 5)
-            y = head - viewH / 5;
-        const int bottom = viewH * 17 / 20 - fall;
-        if (py > y + bottom)
-            y = py - bottom;
+        if (head < y + viewH * v.top / 100)
+            y = head - viewH * v.top / 100;
+        if (py > y + bottom - fall)
+            y = py - (bottom - fall);
     }
     const int levelW = level.width * kTileSize;
     const int levelH = level.height * kTileSize;

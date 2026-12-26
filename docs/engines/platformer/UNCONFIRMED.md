@@ -25,16 +25,16 @@ None.
   (`coyote`, `jump_buffer`) and how far and how quickly the view leads
   ([physics.md](systems/physics.md#the-view)) were set by judgement;
   none has been tuned by a person playing through
-  the sample. A game can change the player's numbers in its game.ini,
-  but not the view's. Settled by a playthrough by hand ([TESTING.md](TESTING.md#a-playthrough-by-hand)).
+  the sample. A game can change the player's numbers and the view's in
+  its game.ini. Settled by a playthrough by hand ([TESTING.md](TESTING.md#a-playthrough-by-hand)).
 - **The new tiles' and difficulties' numbers.** The conveyor's, spring's
   and water's speeds ([physics.md](systems/physics.md#the-numbers)), the
   difficulties' defaults ([game-ini.md](formats/game-ini.md#easy-normal-hard))
   and the enemies' and bonuses' points were chosen by judgement; game.ini
   changes each.
 - **The sample game's difficulty.** Each level is played through at
-  Normal by the tests' scripted presses, but not at Easy or Hard, and
-  none has been finished by a person at each difficulty
+  Easy, Normal and Hard by the tests' scripted presses, but none has
+  been finished by a person at any difficulty
   ([sample-game.md](systems/sample-game.md)).
 - **Options' steps and the key symbols.** The volumes in quarters, the
   game speeds of 85% and 70%, and the key colours' shapes were chosen by

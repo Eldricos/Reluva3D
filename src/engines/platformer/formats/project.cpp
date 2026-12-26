@@ -48,6 +48,30 @@ const TuningKey kTuningKeys[] = {
     {"water_fall", &Tuning::waterFall, 1, 256},
 };
 
+// [view]'s, the same way.
+struct ViewKey {
+    const char *key;
+    int ViewTuning::*field;
+    int min;
+    int max;
+};
+const ViewKey kViewKeys[] = {
+    {"lead", &ViewTuning::lead, 0, 160},
+    {"lead_turn", &ViewTuning::leadTurn, 0, 240},
+    {"lead_speed", &ViewTuning::leadSpeed, 1, 32},
+    {"zone", &ViewTuning::zone, 0, 100},
+    {"stand_at", &ViewTuning::standAt, 0, 100},
+    {"settle", &ViewTuning::settle, 1, 60},
+    {"top", &ViewTuning::top, 0, 50},
+    {"bottom", &ViewTuning::bottom, 0, 50},
+    {"fast_fall", &ViewTuning::fastFall, 1, 256},
+    {"fall_shows", &ViewTuning::fallShows, 0, 200},
+    {"look_after", &ViewTuning::lookAfter, 1, 240},
+    {"look_up", &ViewTuning::lookUp, 0, 200},
+    {"look_down", &ViewTuning::lookDown, 0, 200},
+    {"look_speed", &ViewTuning::lookSpeed, 1, 32},
+};
+
 // [easy]'s, [normal]'s and [hard]'s keys, the same way.
 struct SkillKey {
     const char *key;
@@ -101,7 +125,7 @@ Error parseProject(std::string_view text, Project &out) {
     for (const TextSection &section : sections) {
         // Another's lines are kept as they are, whatever they hold, as a level's are.
         const int skill = skillSection(section.name);
-        if (section.name != "game" && section.name != "player" && skill < 0) {
+        if (section.name != "game" && section.name != "player" && section.name != "view" && skill < 0) {
             p.unused.addSection(section);
             continue;
         }
@@ -158,6 +182,13 @@ Error parseProject(std::string_view text, Project &out) {
                     p.unused.addKey(section.name, section.lines[i]);
                 else
                     good = parseNumber(value, p.tuning.*t->field, t->min, t->max);
+            } else if (section.name == "view") {
+                const auto v = std::find_if(std::begin(kViewKeys), std::end(kViewKeys),
+                                            [&](const ViewKey &k) { return key == k.key; });
+                if (v == std::end(kViewKeys))
+                    p.unused.addKey(section.name, section.lines[i]);
+                else
+                    good = parseNumber(value, p.view.*v->field, v->min, v->max);
             } else {
                 const auto k = std::find_if(std::begin(kSkillKeys), std::end(kSkillKeys),
                                             [&](const SkillKey &k) { return key == k.key; });
@@ -202,6 +233,14 @@ std::string writeProject(const Project &p) {
     player += p.unused.keysOf("player");
     if (!player.empty())
         out += "\n[player]\n" + player;
+    const ViewTuning viewDefaults;
+    std::string view;
+    for (const ViewKey &v : kViewKeys)
+        if (p.view.*v.field != viewDefaults.*v.field)
+            view += text::format("%s=%d\n", v.key, p.view.*v.field);
+    view += p.unused.keysOf("view");
+    if (!view.empty())
+        out += "\n[view]\n" + view;
     for (size_t i = 0; i < p.skills.size(); ++i) {
         std::string skill;
         for (const SkillKey &k : kSkillKeys)

@@ -663,6 +663,59 @@ void testViewFalling() {
     CHECK(view.camera.fall == 0);
 }
 
+// game.ini's [view] moves the view as it says: further ahead and kept to the middle, settled higher, more shown
+// below a fall, and looking down sooner and further.
+void testViewNumbers() {
+    // Tall enough that the level's edges don't stop the view up and down.
+    Level wide;
+    wide.create(80, 40);
+    for (int x = 0; x < wide.width; ++x)
+        for (int y = 30; y < wide.height; ++y)
+            wide.setTile(kFrontPlane, x, y, y == 30 ? tile::kGrass : tile::kDirt);
+    wide.objects.push_back({"start", 40, 29, 1, 1, {}});
+    Viewed ahead(wide);
+    ahead.project.view.lead = 96;
+    ahead.project.view.zone = 0;
+    ahead.project.view.standAt = 50;
+    ahead.camera.follow(ahead.world, Viewed::kViewW, Viewed::kViewH, true);
+    CHECK(ahead.feetX() == Viewed::kViewW / 2 - 96);
+    ahead.run(200, press(&Controls::right));
+    CHECK(ahead.feetX() == Viewed::kViewW / 2 - 96);
+    ahead.run(60);
+    CHECK(ahead.feetY() == Viewed::kViewH / 2);
+
+    Viewed look(wide);
+    look.project.view.lookAfter = 10;
+    look.project.view.lookDown = 40;
+    look.run(10);
+    const int standing = look.feetY();
+    look.run(9, press(&Controls::down));
+    CHECK(look.p().look == 0);
+    look.run(100, press(&Controls::down));
+    CHECK(look.p().look == 40 && look.feetY() == standing - 40);
+
+    Level deep;
+    deep.create(20, 80);
+    for (int x = 0; x < deep.width; ++x) {
+        deep.setTile(kFrontPlane, x, 60, tile::kGrass);
+        if (x < 6)
+            deep.setTile(kFrontPlane, x, 10, tile::kGrass);
+    }
+    deep.objects.push_back({"start", 3, 9, 1, 1, {}});
+    Viewed fall(deep);
+    fall.project.view.fallShows = 6 * kTileSize;
+    fall.run(10);
+    for (int i = 0; i < 200 && fall.p().state == PlayerState::kGround; ++i)
+        fall.run(1, press(&Controls::right));
+    int lowest = 0;
+    for (int i = 0; i < 400 && fall.p().state != PlayerState::kGround; ++i) {
+        fall.run(1);
+        if (fall.p().vy >= fall.project.tuning.maxFall && fall.p().y > 30 * kTileUnits)
+            lowest = std::max(lowest, fall.feetY());
+    }
+    CHECK(lowest == Viewed::kViewH - 6 * kTileSize);
+}
+
 void testFallOut() {
     Level level = flatLevel();
     for (int x = 8; x < 12; ++x)
@@ -884,4 +937,5 @@ static const reluva::test::Suite
                {"breakable", [](const std::filesystem::path &) { testBreakable(); }},
                {"view ahead", [](const std::filesystem::path &) { testViewAhead(); }},
                {"view falling", [](const std::filesystem::path &) { testViewFalling(); }},
+               {"view numbers", [](const std::filesystem::path &) { testViewNumbers(); }},
            });

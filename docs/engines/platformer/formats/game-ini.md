@@ -15,7 +15,7 @@ its name, and lists it by its title. The rest of the game is beside it:
 
 The same text as levels' ([lvl.md](lvl.md#layout)). A file whose `[game]`
 has no `engine=platformer` isn't one of this engine's. Keys of `[game]`,
-`[player]` and the difficulties' sections other than those below, and other sections, whatever
+`[player]`, `[view]` and the difficulties' sections other than those below, and other sections, whatever
 lines they hold, are kept, unused: the editor writes them back as they
 were, the keys after those it knows and the sections at the end.
 Comments and blank lines are not kept: a game.ini the editor saves has
@@ -79,6 +79,32 @@ in units (a sixteenth of a pixel) and ticks (a sixtieth of a second):
 A value out of its range, or not a number, refuses the file, with its line.
 The editor writes only those whose value isn't the default, and no
 `[player]` when none is.
+
+### [view]
+
+How the view follows the player ([physics.md](../systems/physics.md#the-view)):
+distances in pixels, unless the table says otherwise, times in ticks,
+and places in the view in percent of its width or height (320 by 200
+pixels):
+
+| Key | What | Default | Range |
+|---|---|---|---|
+| `lead` | How far ahead of the player, the way they face, the view keeps in its middle | 48 | 0-160 |
+| `lead_turn` | Ticks facing the other way before the view looks that way | 24 | 0-240 |
+| `lead_speed` | The most a tick the lead, and the falling lead, move | 3 | 1-32 |
+| `zone` | The width of the view's middle, where the point ahead is kept, in percent | 20 | 0-100 |
+| `stand_at` | Where the feet settle, standing, from the view's top, in percent | 60 | 0-100 |
+| `settle` | Standing, the view moves this share of the way there each tick: 6 is a sixth | 6 | 1-60 |
+| `top` | The least between the head and the view's top, in percent | 20 | 0-50 |
+| `bottom` | The least between the feet and the view's bottom, in percent | 15 | 0-50 |
+| `fast_fall` | Falling at least this fast, in units a tick, the view leads down | 32 | 1-256 |
+| `fall_shows` | Until this much shows below the feet | 64 | 0-200 |
+| `look_after` | Ticks up or down is held before the view looks that way | 20 | 1-240 |
+| `look_up`, `look_down` | How far the view looks up and down | 64, 72 | 0-200 |
+| `look_speed` | Pixels a tick looking moves the view | 3 | 1-32 |
+
+As for `[player]`, a value out of its range refuses the file; only those
+that aren't the default are written, and no `[view]` when none is.
 
 ### [easy], [normal], [hard]
 
@@ -146,7 +172,7 @@ The launcher's detection and Verify Game Files read it
 
 - **Where the facts come from:** the engine's own design.
 - **How it was checked:** `platformer.unit.formats` writes it and reads
-  it back the same, the difficulties' sections and the bonuses among it,
-  and refuses values out of range; its `story` case reads a plain story as
+  it back the same, the difficulties' sections, `[view]` and the bonuses
+  among it, and refuses values out of range; its `story` case reads a plain story as
   one page, and one with every kind of line, the wrong ones named;
   `platformer.unit.detection` finds games by it.
