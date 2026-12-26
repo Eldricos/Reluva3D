@@ -3,6 +3,7 @@
 
 #include "engines/jedi/game/status_display.h"
 
+#include "engines/jedi/enlarged.h"
 #include "engines/jedi/game/read_file.h"
 
 #include <algorithm>
@@ -96,13 +97,16 @@ StatusDisplay::Ammunition StatusDisplay::ammunitionOf(const Mission &mission) {
 }
 
 // 0x1ad7b
-void StatusDisplay::draw(const Mission &mission, Surface &screen) {
+void StatusDisplay::run(const Mission &mission) {
     const int to = _isShown ? 0 : int(kSteps.size()) - 1;
     _step += _step < to ? 1 : _step > to ? -1 : 0;
-    const int top = kSteps[size_t(_step)];
     update(mission);
-    putOnScreen(_left, screen, 0, top);
-    putOnScreen(_right, screen, kRightAt, top);
+}
+
+void StatusDisplay::draw(const ScreenSize &size, Surface &screen) const {
+    const int top = kSteps[size_t(_step)];
+    putOnScreen(_left, size.scale, screen, 0, top);
+    putOnScreen(_right, size.scale, screen, size.width - kScreenWidth + kRightAt, top);
 }
 
 void StatusDisplay::update(const Mission &mission) {
@@ -169,11 +173,11 @@ void StatusDisplay::write(std::string_view text, const Font &font, Picture &on, 
     }
 }
 
-void StatusDisplay::putOnScreen(const Picture &picture, Surface &screen, int x, int y) {
-    for (int row = 0; row < picture.h && y + row < screen.h; ++row)
-        for (int column = 0; column < picture.w && x + column < screen.w; ++column)
+void StatusDisplay::putOnScreen(const Picture &picture, int scale, Surface &screen, int x, int y) {
+    for (int row = 0; row < picture.h; ++row)
+        for (int column = 0; column < picture.w; ++column)
             if (const uint8_t pixel = picture.at(column, row))
-                screen.row(y + row)[x + column] = pixel;
+                putPixel(screen, scale, x + column, y + row, pixel);
 }
 
 } // namespace reluva::jedi

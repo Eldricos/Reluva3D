@@ -59,7 +59,7 @@ public:
 
     /** One frame's turn, whether it's shown or not. @param seen The walls drawn. */
     void run(const Mission &mission, const Controls &controls, const std::vector<WallPlace> &seen);
-    /** Draws it, if it's shown. */
+    /** Draws it, if it's shown, on a screen of the frame's size. */
     void draw(const Mission &mission, const Frame &frame, Surface &screen) const;
     /** Draws it on a picture of its own, all of which it has. */
     void drawAlone(const Mission &mission, Surface &picture) const;
@@ -80,7 +80,8 @@ private:
         Surface &picture;
         Bounds within; // the first and the last pixels it may have
         Point middle;
-        Fixed cutRow; // the row its middle is taken to be on when lines are cut
+        Fixed cutRow;  // the row its middle is taken to be on when lines are cut
+        int scale = 1; // how large each of its dots is
     };
 
     void drawOn(const Paper &paper, const Mission &mission) const;
@@ -95,6 +96,7 @@ private:
     static void drawLine(const Paper &paper, Point a, Point b, uint8_t color);
     static void drawCircle(const Paper &paper, Point middle, Fixed radius, uint8_t color);
     static void drawDot(const Paper &paper, Point at, uint8_t color);
+    static void drawLargeDot(const Paper &paper, int x, int y, uint8_t color);
 
     std::vector<std::vector<bool>> _seen; // by sector, its walls
     bool _isShown = false;

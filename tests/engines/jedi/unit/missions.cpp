@@ -13,22 +13,12 @@
 
 #include <array>
 #include <cstdlib>
-#include <iterator>
 
 using namespace reluva;
 using namespace reluva::jedi;
 using namespace reluva::test;
 
 namespace {
-
-/** The made-up level with all that a mission needs, one's words and sounds too. */
-std::vector<Packed> makeMission(const MadeUpLevel &made) {
-    std::vector<Packed> files = makeLevel(made);
-    std::ranges::move(makeWords(), std::back_inserter(files));
-    std::ranges::move(makeDisplay(), std::back_inserter(files));
-    files.push_back({"HUM.VOC", makeVoice(0xc0)});
-    return files;
-}
 
 void testWords(const std::filesystem::path &tmp) {
     makeDarkForces(tmp);
@@ -40,7 +30,7 @@ void testWords(const std::filesystem::path &tmp) {
     const auto widthAt = [&words](uint32_t clock) {
         Surface screen;
         screen.create(320, 200, PixelFormat::kCLUT8);
-        words.draw(screen, clock);
+        words.draw(screen, 1, clock);
         int most = 0;
         for (int x = 0; x < screen.w; ++x)
             if (screen.row(10)[x] == kWordsPaint)

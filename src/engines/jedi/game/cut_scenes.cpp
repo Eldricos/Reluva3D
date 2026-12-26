@@ -3,6 +3,8 @@
 
 #include "engines/jedi/game/cut_scenes.h"
 
+#include "engines/jedi/enlarged.h"
+
 #include "audio/fm_synth.h"
 #include "common/events.h"
 #include "common/log.h"
@@ -51,11 +53,11 @@ int ticksOf(int speed) {
 } // namespace
 
 CutScenes::CutScenes(System &system, const GameFiles &files, audio::Mixer *mixer,
-                     audio::MidiPlayer::MakeSynth makeSynth)
+                     audio::MidiPlayer::MakeSynth makeSynth, const ScreenSize &size)
     : _system(system), _files(files), _mixer(mixer),
       _player(std::make_shared<audio::ImusePlayer>(orFm(std::move(makeSynth)))), _music(files, *_player),
-      _sounds(mixer), _started(system.getMillis()) {
-    _surface.create(kScreenWidth, kScreenHeight, PixelFormat::kCLUT8);
+      _sounds(mixer), _size(size), _started(system.getMillis()) {
+    _surface.create(_size.w(), _size.h(), PixelFormat::kCLUT8);
     _player->setSpeed(kImuseSpeed);
     if (_mixer)
         _playerHandle = _mixer->playOutput(_player, audio::SoundType::kMusic);
@@ -175,7 +177,9 @@ void CutScenes::present() {
     Palette palette;
     palette.loadVga(_screen.colors.data());
     _system.setPalette(palette.colors().data(), 0, 256);
-    _surface.pixels = _screen.pixels;
+    const auto &colors = palette.colors();
+    const auto darkest = std::ranges::min_element(colors, {}, [](const Color &c) { return c.r + c.g + c.b; });
+    putInMiddle(_screen.pixels, _size, uint8_t(darkest - colors.begin()), _surface);
     _system.updateScreen(_surface);
 }
 

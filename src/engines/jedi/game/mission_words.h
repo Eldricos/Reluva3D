@@ -25,9 +25,10 @@ public:
     /** Shows some words, over any message, and till any other comes (0x1b825). */
     void show(std::string words, uint32_t clock);
     /** Draws what is shown now, if anything. */
-    void draw(Surface &screen, uint32_t clock);
+    /** @param scale How large each of their pixels is. */
+    void draw(Surface &screen, int scale, uint32_t clock);
     /** Writes some words where they're told to be, for one frame. */
-    void write(Surface &screen, int left, int y, std::string_view words) const;
+    void write(Surface &screen, int scale, int left, int y, std::string_view words) const;
 
 private:
     static constexpr int kLeastPriority = 9;

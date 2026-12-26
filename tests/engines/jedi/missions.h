@@ -9,12 +9,14 @@
 #include "common/text.h"
 #include "engines/jedi/game_files.h"
 #include "engines/jedi/world/mission.h"
+#include "tests/engines/jedi/films.h"
 #include "tests/engines/jedi/install.h"
 #include "tests/engines/jedi/levels.h"
 #include "tests/support/test.h"
 
 #include <algorithm>
 #include <filesystem>
+#include <iterator>
 #include <memory>
 #include <string>
 #include <utility>
@@ -52,6 +54,15 @@ inline Error loadOne(const std::filesystem::path &tmp, const std::vector<Packed>
     if (Error err = files.open(tmp))
         return err;
     return jedi::loadMission(files, "ONE", 1, scene, script);
+}
+
+/** The made-up level with all that a mission needs, one's words and sounds too. */
+inline std::vector<Packed> makeMission(const MadeUpLevel &made) {
+    std::vector<Packed> files = makeLevel(made);
+    std::ranges::move(makeWords(), std::back_inserter(files));
+    std::ranges::move(makeDisplay(), std::back_inserter(files));
+    files.push_back({"HUM.VOC", makeVoice(0xc0)});
+    return files;
 }
 
 /** A mission in the made-up level, by hand. */

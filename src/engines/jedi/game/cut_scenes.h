@@ -34,8 +34,9 @@ public:
     /** The scene the game starts with. */
     static constexpr int kOpening = 10;
 
-    /** Without a mixer there is no sound; without `makeSynth`, the music is the FM synthesizer's. */
-    CutScenes(System &system, const GameFiles &files, audio::Mixer *mixer, audio::MidiPlayer::MakeSynth makeSynth);
+    /** Without a mixer there is no sound; without `makeSynth`, the music is the FM synthesizer's. `size` is the system's screen's. */
+    CutScenes(System &system, const GameFiles &files, audio::Mixer *mixer, audio::MidiPlayer::MakeSynth makeSynth,
+              const ScreenSize &size = {});
     ~CutScenes();
     CutScenes(const CutScenes &) = delete;
     CutScenes &operator=(const CutScenes &) = delete;
@@ -81,6 +82,7 @@ private:
     int _musicVolume = audio::kImuseMaxVolume;
     std::vector<CutScene> _scenes;
     LfdArchive _moreSounds; // the sounds several films have
+    ScreenSize _size;
     Screen _screen;
     Surface _surface; // what the system was last given
     int _current = 0;

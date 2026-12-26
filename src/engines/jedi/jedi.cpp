@@ -16,6 +16,7 @@
 #include "engines/jedi/game/control_list.h"
 #include "engines/jedi/game/control_sync.h"
 #include "engines/jedi/game/cut_scenes.h"
+#include "engines/jedi/game/extras.h"
 #include "engines/jedi/game/front_end.h"
 #include "engines/jedi/game/player_files.h"
 #include "engines/jedi/game_files.h"
@@ -107,7 +108,8 @@ public:
         GameFiles files;
         if (Error err = open(files))
             return err;
-        if (Error err = _sys.initGraphics(kScreenWidth, kScreenHeight, PixelFormat::kCLUT8))
+        const ScreenSize size = screenSizeOf(_target.settings);
+        if (Error err = _sys.initGraphics(size.w(), size.h(), PixelFormat::kCLUT8))
             return err;
         _sys.setWindowTitle("Star Wars: Dark Forces");
         _sys.setMouseCursorVisible(false);
@@ -136,7 +138,8 @@ private:
     }
 
     Error play(const GameFiles &files, audio::Mixer *mixer) {
-        CutScenes scenes(_sys, files, mixer, mixer ? instruments() : audio::MidiPlayer::MakeSynth());
+        CutScenes scenes(_sys, files, mixer, mixer ? instruments() : audio::MidiPlayer::MakeSynth(),
+                         screenSizeOf(_target.settings));
         if (Error err = scenes.open())
             return err;
         bool isBlocked = false;
@@ -276,7 +279,9 @@ public:
                           {},
                           true,
                           "gob"};
-        return {instruments, levels};
+        std::vector<GameOption> options = extraOptions();
+        options.insert(options.end(), {instruments, levels});
+        return options;
     }
 
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {

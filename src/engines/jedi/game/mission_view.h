@@ -28,7 +28,8 @@ namespace reluva::jedi {
  */
 class MissionView {
 public:
-    Error open(const GameFiles &files);
+    /** @param size The screen's, which its pictures are made for. */
+    Error open(const GameFiles &files, const ScreenSize &size = {});
 
     /** Starts on a mission, which has to outlive its pictures. */
     void begin(const Mission &mission, const GameSettings &settings);
@@ -48,8 +49,23 @@ public:
     MissionWords &words() { return _words; }
 
 private:
+    /** A picture before the player's eyes, where it is on the screen, in the original's pixels. */
+    struct InFront {
+        const Picture *picture = nullptr; // for none
+        Fixed x = 0;
+        Fixed y = 0;
+    };
     /** The weapon's pictures, and the mask as it's seen from within. */
-    void drawWeapon(const Mission &mission);
+    struct Worn {
+        InFront weapon;
+        InFront mask;
+    };
+
+    Worn wornOf(const Mission &mission) const;
+    void drawWorn(const Worn &worn);
+    /** What's over the level and the weapon. */
+    void drawDisplays(const Mission &mission);
+    void turnGreen(const Mission &mission);
     void writePlace(const Mission &mission);
     /** Flashes for what hurts or is found, and all green through the goggles (0x5d070). */
     void mixColors(const Mission &mission);
@@ -61,6 +77,7 @@ private:
     Automap _map;
     StatusDisplay _status;
     MissionWords _words;
+    ScreenSize _size;
     Surface _picture;
     PartialPalette _colors;
     bool _hasNewColors = false;

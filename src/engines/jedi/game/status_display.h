@@ -7,6 +7,7 @@
 #include "engines/jedi/formats/bitmap.h"
 #include "engines/jedi/formats/font.h"
 #include "engines/jedi/game_files.h"
+#include "engines/jedi/screen.h"
 #include "engines/jedi/world/mission.h"
 
 #include <array>
@@ -34,7 +35,10 @@ public:
     bool isShown() const { return _isShown; }
 
     /** Draws it as it is in this frame. */
-    void draw(const Mission &mission, Surface &screen);
+    /** Slides it, and takes on how things are, once for each frame of the mission. */
+    void run(const Mission &mission);
+    /** Draws it in the screen's corners. */
+    void draw(const ScreenSize &size, Surface &screen) const;
     /** Its lamps' colours, of 6 bits a channel. */
     static std::array<Color, kLamps> lamps(const Mission &mission);
 
@@ -63,7 +67,7 @@ private:
 
     static void put(const Picture &picture, Picture &on, int x, int y);
     static void write(std::string_view text, const Font &font, Picture &on, int x, int y);
-    static void putOnScreen(const Picture &picture, Surface &screen, int x, int y);
+    static void putOnScreen(const Picture &picture, int scale, Surface &screen, int x, int y);
 
     Picture _left; // with what's written on them
     Picture _right;

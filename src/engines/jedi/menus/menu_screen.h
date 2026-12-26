@@ -62,13 +62,8 @@ public:
     void put(int x, int y, const std::vector<uint8_t> &pixels, int w);
     /** The same part of another. */
     void copy(const Canvas &from, const Area &area);
-    /** All of it anew: a picture of its size, or black for an empty one. */
-    void reset(const std::vector<uint8_t> &backdrop) {
-        if (backdrop.size() == _pixels.size())
-            _pixels = backdrop;
-        else
-            _pixels.assign(_pixels.size(), 0);
-    }
+    /** All of it in one colour. */
+    void clear(uint8_t color) { _pixels.assign(_pixels.size(), color); }
 
     const std::vector<uint8_t> &pixels() const { return _pixels; }
 
@@ -84,12 +79,16 @@ private:
  */
 class MenuScreen {
 public:
-    /** @param bindings The launcher's settings for the game. */
-    MenuScreen(System &system, const GameFiles &files, const std::map<std::string, std::string> &bindings = {})
-        : _system(system), _files(files), _pad(bindings) {}
+    /**
+     * @param bindings The launcher's settings for the game.
+     * @param size The system's screen's, in whose middle menus are shown as large as they fit.
+     */
+    MenuScreen(System &system, const GameFiles &files, const std::map<std::string, std::string> &bindings = {},
+               const ScreenSize &size = {});
 
     /** Reads the menus' files. */
     Error open();
+    const ScreenSize &size() const { return _size; }
 
     const Font &font() const { return _font; }
     /** At least as many as the menu they are for uses. */
@@ -111,18 +110,24 @@ public:
 
     /**
      * The next thing the player did; false if there's none, or they've left.
-     * While the pointer is shown, a controller moves it.
+     * While the pointer is shown, a controller moves it. Where the mouse is and
+     * how far it went are in the original's pixels, whatever the screen's size.
      */
     bool poll(Event &event);
     /** Whether the player has left the game: no menu shows any more. */
     bool left() const { return _left; }
     void leave() { _left = true; }
 
-    /** What's behind every menu from now on, a colour a pixel; empty for black. */
+    /** What's behind every menu from now on, a colour for each of the screen's pixels; empty for black. */
     void setBackdrop(std::vector<uint8_t> pixels) { _backdrop = std::move(pixels); }
-    const std::vector<uint8_t> &backdrop() const { return _backdrop; }
-    /** Shows a menu, if it isn't what's on the screen already. */
+    bool hasBackdrop() const { return !_backdrop.empty(); }
+    /** Shows a menu, or a picture that has the whole screen, if it isn't what's there already. */
+    ///@{
     void present(const std::vector<uint8_t> &pixels);
+    /** Over the backdrop: the menu drawn twice, on two colours, so that what's unlike isn't the menu's. */
+    void present(const std::vector<uint8_t> &onOne, const std::vector<uint8_t> &onOther);
+    void presentWhole(const Surface &picture);
+    ///@}
     /** Lets a little time pass. */
     void wait() { _system.delayMillis(kPollMillis); }
     /** In milliseconds. */
@@ -135,13 +140,17 @@ private:
     Error openPointer(const std::vector<uint8_t> &data);
     /** Whether we draw the pointer, or the system does. */
     void drawPointer(bool isOurs);
+    /** With the pointer, if it's for us to draw. */
+    std::vector<uint8_t> withPointer(const std::vector<uint8_t> &pixels) const;
 
     System &_system;
     const GameFiles &_files;
+    ScreenSize _size;
     Font _font;
     std::array<std::vector<Delta>, size_t(MenuPictures::kCount)> _pictures;
     PartialPalette _menuColors;
     std::array<uint8_t, size_t(MenuColor::kCount)> _colors{};
+    uint8_t _black = 0; // the palette's nearest to it
     MenuPad _pad;
     Cursor _pointer;
     Delta _pointerPicture; // for when it isn't the mouse that moves it

@@ -3,6 +3,8 @@
 
 #include "engines/jedi/game/front_end.h"
 
+#include "engines/jedi/game/extras.h"
+
 #include "common/log.h"
 #include "engines/jedi/menus/agent_menu.h"
 #include "engines/jedi/menus/briefing_menu.h"
@@ -29,7 +31,7 @@ constexpr int kEnding = 1500;
 FrontEnd::FrontEnd(System &system, const GameFiles &files, CutScenes &scenes, PlayerFiles &player, audio::Mixer *mixer,
                    std::map<std::string, std::string> bindings)
     : _system(system), _files(files), _scenes(scenes), _player(player), _mixer(mixer), _bindings(std::move(bindings)),
-      _screen(system, files, _bindings) {
+      _screen(system, files, _bindings, screenSizeOf(_bindings)) {
 }
 
 Error FrontEnd::open() {

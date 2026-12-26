@@ -190,9 +190,15 @@ void Menu::compose(Canvas &canvas) const {
 }
 
 void Menu::show() {
-    _canvas.reset(_screen.backdrop());
-    compose(_canvas);
-    _screen.present(_canvas.pixels());
+    const auto drawnOn = [this](uint8_t color) {
+        _canvas.clear(color);
+        compose(_canvas);
+        return _canvas.pixels();
+    };
+    if (_screen.hasBackdrop())
+        _screen.present(drawnOn(0), drawnOn(0xff));
+    else
+        _screen.present(drawnOn(0));
 }
 
 Question::Question(MenuScreen &screen, About about, const Menu *under)

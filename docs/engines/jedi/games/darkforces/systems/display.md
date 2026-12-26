@@ -108,6 +108,9 @@ Speed mode and slow mode change the pace. The layer is a sector's own, from its
 
 ## In Reluva
 
+- On a larger screen the weapon, the map, the displays and the words are as much larger. On a wider one the status display
+  is in the corners, and the weapon and the mask are where they were from the middle. The assault cannon is
+  at the right edge, as its picture ends there.
 - `MissionView` (`src/engines/jedi/game/mission_view.h`) puts it all together, with
   `StatusDisplay` and `Automap`.
 - `reluva-tool jedi play` and `menus` take pictures of it with `--shots`.

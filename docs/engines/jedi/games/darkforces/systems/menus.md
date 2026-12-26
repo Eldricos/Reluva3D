@@ -180,6 +180,8 @@ in cutscene*, with its name.
   `MenuScreen` (`src/engines/jedi/menus/menu_screen.h`) has their pictures,
   keys and colours.
 - `MenuPad` (`src/engines/jedi/menus/menu_pad.h`) has a controller move the pointer, press and leave.
+- On a larger or wider screen a menu is enlarged as it is, in the middle. In a mission the level stays
+  behind it at its own size (`MenuScreen::present`). Cut scenes are shown the same way.
 - `PlayerFiles` (`src/engines/jedi/game/player_files.h`) reads and writes
   the two files, in Reluva's folder for the game.
 - `reluva-tool jedi menus <install> <action>...` does things in the menus

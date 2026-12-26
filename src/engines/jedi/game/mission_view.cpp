@@ -80,7 +80,8 @@ Error readPicture(const GameFiles &files, const std::string &name, Picture &out)
 
 } // namespace
 
-Error MissionView::open(const GameFiles &files) {
+Error MissionView::open(const GameFiles &files, const ScreenSize &size) {
+    _size = size;
     _weapons.assign(kWeapons.size(), {});
     for (size_t weapon = 0; weapon < kWeapons.size(); ++weapon) {
         for (const WeaponPicture &picture : kWeapons[weapon]) {
@@ -97,7 +98,7 @@ Error MissionView::open(const GameFiles &files) {
 }
 
 void MissionView::begin(const Mission &mission, const GameSettings &settings) {
-    _picture.create(kScreenWidth, kScreenHeight, PixelFormat::kCLUT8);
+    _picture.create(_size.w(), _size.h(), PixelFormat::kCLUT8);
     _renderer.emplace(mission.scene());
     set(settings);
     _map.begin(mission);
@@ -107,7 +108,7 @@ void MissionView::begin(const Mission &mission, const GameSettings &settings) {
 }
 
 void MissionView::set(const GameSettings &settings) {
-    _renderer->set({frameOfSize(settings.screenSize), 1 << settings.graphicDetail, settings.shipDetail});
+    _renderer->set({frameOfSize(settings.screenSize, _size), 1 << settings.graphicDetail, settings.shipDetail});
     const double power = kGammaPowers[size_t(settings.gamma)];
     for (size_t i = 0; i < _brighter.size(); ++i)
         _brighter[i] = uint8_t(maths::pow(double(i) / kFullChannel, power) * kFullChannel);
@@ -119,19 +120,28 @@ void MissionView::draw(Mission &mission, const Automap::Controls &controls) {
     std::ranges::fill(_picture.pixels, uint8_t(0));
     _renderer->draw(mission.camera(), _picture);
     mission.saw(_renderer->drawnObjects());
-    drawWeapon(mission);
+    drawWorn(wornOf(mission));
     _renderer->widenColumns();
+    turnGreen(mission);
+    _map.run(mission, controls, _renderer->drawnWalls());
+    _status.run(mission);
+    drawDisplays(mission);
+}
+
+void MissionView::drawDisplays(const Mission &mission) {
+    _map.draw(mission, _renderer->frame(), _picture);
+    _status.draw(_size, _picture);
+    _words.draw(_picture, _size.scale, mission.clock());
+    if (mission.state().cheats.showsPlace)
+        writePlace(mission);
+}
+
+void MissionView::turnGreen(const Mission &mission) {
     const bool isGreen = mission.state().worn.goggles;
     _unlikeGoggles = isGreen == _isGreen ? 0 : _unlikeGoggles + 1;
     if (_unlikeGoggles >= (isGreen ? kFramesToGreen : kFramesFromGreen))
         _isGreen = isGreen;
     mixColors(mission);
-    _map.run(mission, controls, _renderer->drawnWalls());
-    _map.draw(mission, _renderer->frame(), _picture);
-    _status.draw(mission, _picture);
-    _words.draw(_picture, mission.clock());
-    if (mission.state().cheats.showsPlace)
-        writePlace(mission);
 }
 
 // 0x1bbc2
@@ -144,26 +154,36 @@ void MissionView::writePlace(const Mission &mission) {
     char text[80];
     std::snprintf(text, sizeof(text), "X:%04d Y:%.1f Z:%04d H:%.1f S:%d%%", at.x >> 16, -player.place.y / double(kOne),
                   at.z >> 16, player.height / double(kOne), mission.state().secretsPercent());
-    _words.write(_picture, kLeft, kTop, text);
+    _words.write(_picture, _size.scale, _size.width - kScreenWidth + kLeft, kTop, text);
 }
 
 // 0x8dcd0
-void MissionView::drawWeapon(const Mission &mission) {
+MissionView::Worn MissionView::wornOf(const Mission &mission) const {
+    Worn worn;
     const Weapon &weapon = mission.weapon();
     const Player::Sway step = mission.player().stepSway();
-    const int lower = _renderer->frame().w < kScreenWidth ? kLowerWhenNarrow : 0;
+    const int lower = _renderer->frame().isNarrow() ? kLowerWhenNarrow : 0;
     if (!weapon.isStowed()) {
         const size_t kind = size_t(weapon.kind());
         const size_t picture = size_t(weapon.picture());
         const WeaponPicture &place = kWeapons[kind][picture];
         const Player::Sway lean = mission.player().lean();
         const Player::Sway sway = weapon.isSteady() ? Player::Sway() : step;
-        _renderer->drawInFront(_weapons[kind][picture], fromWhole(place.x + lean.x + sway.x + weapon.offsetX()),
-                               fromWhole(place.y + lean.y + sway.y + weapon.offsetY() + lower), kWeaponDistance);
+        // Its picture ends where the original's screen does, so it stays at the edge of a wider one.
+        const int aside = weapon.kind() == Weapon::kCannon ? (_size.width - kScreenWidth) / 2 : 0;
+        worn.weapon = {&_weapons[kind][picture], fromWhole(place.x + aside + lean.x + sway.x + weapon.offsetX()),
+                       fromWhole(place.y + lean.y + sway.y + weapon.offsetY() + lower)};
     }
     if (mission.state().worn.mask)
-        _renderer->drawInFront(_mask, fromWhole(kMaskX - (step.x >> 3)), fromWhole(kMaskY + (step.y >> 2) + lower),
-                               kMaskDistance);
+        worn.mask = {&_mask, fromWhole(kMaskX - (step.x >> 3)), fromWhole(kMaskY + (step.y >> 2) + lower)};
+    return worn;
+}
+
+void MissionView::drawWorn(const Worn &worn) {
+    if (worn.weapon.picture)
+        _renderer->drawInFront(*worn.weapon.picture, worn.weapon.x, worn.weapon.y, kWeaponDistance);
+    if (worn.mask.picture)
+        _renderer->drawInFront(*worn.mask.picture, worn.mask.x, worn.mask.y, kMaskDistance);
 }
 
 void MissionView::mixColors(const Mission &mission) {

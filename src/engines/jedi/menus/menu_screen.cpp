@@ -3,6 +3,7 @@
 
 #include "engines/jedi/menus/menu_screen.h"
 
+#include "engines/jedi/enlarged.h"
 #include "engines/jedi/formats/archives.h"
 
 #include <algorithm>
@@ -107,6 +108,11 @@ void Canvas::copy(const Canvas &from, const Area &area) {
     }
 }
 
+MenuScreen::MenuScreen(System &system, const GameFiles &files, const std::map<std::string, std::string> &bindings,
+                       const ScreenSize &size)
+    : _system(system), _files(files), _size(size), _pad(bindings) {
+}
+
 Error MenuScreen::open() {
     if (Error err = openPictures())
         return err;
@@ -150,6 +156,7 @@ Error MenuScreen::openPictures() {
             std::ranges::copy(std::array<uint8_t, 4>{c.r, c.g, c.b, 255}, _pointer.pixel(x, run.y));
         }
     }
+    _pointer = cursor::scaled(_pointer, float(_size.scale));
     return Error::success();
 }
 
@@ -180,8 +187,8 @@ void MenuScreen::useColors(const PartialPalette &colors) {
     _system.setPalette(palette.colors().data(), 0, 256);
     _isShown = false;
 
-    for (size_t i = 0; i < std::size(kWantedColors); ++i) {
-        const Color &wanted = kWantedColors[i];
+    const auto nearestTo = [&vga](const Color &wanted) {
+        uint8_t found = 0;
         int nearest = std::numeric_limits<int>::max();
         for (int entry = 0; entry < 256; ++entry) {
             const int r = vga[size_t(entry) * 3] - (wanted.r >> 2);
@@ -190,10 +197,14 @@ void MenuScreen::useColors(const PartialPalette &colors) {
             const int distance = r * r + g * g + b * b;
             if (distance < nearest) {
                 nearest = distance;
-                _colors[i] = uint8_t(entry);
+                found = uint8_t(entry);
             }
         }
-    }
+        return found;
+    };
+    for (size_t i = 0; i < std::size(kWantedColors); ++i)
+        _colors[i] = nearestTo(kWantedColors[i]);
+    _black = nearestTo({});
     _colors[size_t(MenuColor::kMessage)] = kMessageColor;
 }
 
@@ -233,6 +244,10 @@ bool MenuScreen::poll(Event &event) {
         }
         return true;
     }
+    event.mouseX = (event.mouseX - _size.left()) / _size.scale;
+    event.mouseY /= _size.scale;
+    event.moveX /= float(_size.scale);
+    event.moveY /= float(_size.scale);
     if (_hasPointer) {
         _pad.handle(event);
         if (event.type == EventType::kMouseMove)
@@ -244,15 +259,41 @@ bool MenuScreen::poll(Event &event) {
     return !_left;
 }
 
-void MenuScreen::present(const std::vector<uint8_t> &pixels) {
+std::vector<uint8_t> MenuScreen::withPointer(const std::vector<uint8_t> &pixels) const {
     std::vector<uint8_t> all = pixels;
     if (_drawsPointer)
         _pointerPicture.draw(all, kScreenWidth, kScreenHeight, {_pointerX, _pointerY, std::nullopt});
-    if (_isShown && _shown.pixels == all)
+    return all;
+}
+
+void MenuScreen::present(const std::vector<uint8_t> &pixels) {
+    Surface screen;
+    screen.create(_size.w(), _size.h(), PixelFormat::kCLUT8);
+    putInMiddle(withPointer(pixels), _size, _black, screen);
+    presentWhole(screen);
+}
+
+void MenuScreen::present(const std::vector<uint8_t> &onOne, const std::vector<uint8_t> &onOther) {
+    const std::vector<uint8_t> one = withPointer(onOne);
+    const std::vector<uint8_t> other = withPointer(onOther);
+    Surface screen;
+    screen.create(_size.w(), _size.h(), PixelFormat::kCLUT8);
+    std::copy_n(_backdrop.begin(), std::min(_backdrop.size(), screen.pixels.size()), screen.pixels.begin());
+    const int left = (_size.width - kScreenWidth) / 2;
+    for (int y = 0; y < kScreenHeight; ++y) {
+        for (int x = 0; x < kScreenWidth; ++x) {
+            const size_t at = size_t(y) * kScreenWidth + size_t(x);
+            if (one[at] == other[at])
+                putPixel(screen, _size.scale, left + x, y, one[at]);
+        }
+    }
+    presentWhole(screen);
+}
+
+void MenuScreen::presentWhole(const Surface &picture) {
+    if (_isShown && _shown.pixels == picture.pixels)
         return;
-    if (_shown.pixels.empty())
-        _shown.create(kScreenWidth, kScreenHeight, PixelFormat::kCLUT8);
-    _shown.pixels = std::move(all);
+    _shown = picture;
     _isShown = true;
     _system.updateScreen(_shown);
 }

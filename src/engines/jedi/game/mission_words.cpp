@@ -3,6 +3,7 @@
 
 #include "engines/jedi/game/mission_words.h"
 
+#include "engines/jedi/enlarged.h"
 #include "engines/jedi/game/read_file.h"
 
 #include <algorithm>
@@ -44,16 +45,16 @@ void MissionWords::show(std::string words, uint32_t clock) {
     _until = clock + kShortWords;
 }
 
-void MissionWords::draw(Surface &screen, uint32_t clock) {
+void MissionWords::draw(Surface &screen, int scale, uint32_t clock) {
     if (!_shown)
         return;
-    write(screen, kWordsLeft, kWordsTop, _shown->text);
+    write(screen, scale, kWordsLeft, kWordsTop, _shown->text);
     if (clock > _until)
         _shown.reset();
 }
 
 // 0x4dc53
-void MissionWords::write(Surface &screen, int left, int y, std::string_view words) const {
+void MissionWords::write(Surface &screen, int scale, int left, int y, std::string_view words) const {
     int x = left;
     for (const char c : words) {
         if (c == '\n') {
@@ -62,10 +63,10 @@ void MissionWords::write(Surface &screen, int left, int y, std::string_view word
         } else if (c == ' ') {
             x += _font.blankWidth;
         } else if (const Font::Glyph *glyph = _font.find(c)) {
-            for (int row = 0; row < _font.height && y + row < screen.h; ++row)
-                for (int column = 0; column < glyph->w && x + column < screen.w; ++column)
+            for (int row = 0; row < _font.height; ++row)
+                for (int column = 0; column < glyph->w; ++column)
                     if (const uint8_t pixel = glyph->pixels[size_t(row) * size_t(glyph->w) + size_t(column)])
-                        screen.row(y + row)[x + column] = pixel;
+                        putPixel(screen, scale, x + column, y + row, pixel);
             x += glyph->w + _font.gap;
         }
     }

@@ -177,6 +177,22 @@ polygon's colour (`0x59c98`).
 
 ## In Reluva
 
+### Larger and wider
+
+*Picture Size* and *Widescreen* are Reluva's own. At 320 by 200 the drawing is that above, in the original's numbers.
+On any larger or wider screen (`ScreenSize`, `src/engines/jedi/screen.h`) the same drawing is done in floating point
+(`Fine`), as 16 bits of fraction would show as steps in the edges:
+
+- **Size:** 2, 3, 4 or 6 times as many pixels each way. The textures, sprites and light are the game's own, with
+  no smoothing.
+- **Width:** 356 columns for 16:9 and 474 for 21:9, times the size. Heights and the middle are as before, and more is
+  seen at the sides. The original's 320 are 16:10, as its pixels are shown square.
+- **What's cut off in front** is nearer than 1/64 and not 1, or walls beside the player would come apart
+  at the sides of a wide screen.
+- **There's room** for more pieces of wall and openings than in the original, as more are in sight.
+
+### The code
+
 - `loadScene` (`src/engines/jedi/world/scene.h`) puts a level together from its
   files into a `Scene`, and `SceneRenderer` (`src/engines/jedi/world/renderer.h`)
   draws it from a `Camera`.
@@ -190,6 +206,10 @@ polygon's colour (`0x59c98`).
 
 ## Sources and checks
 
+- **Larger and wider:** in 350 views of all levels, 344 were as the original's size at 3 times it but for the edges of
+  things. In the other six the camera was on a wall or within 1 of it. The middle of a wide picture is the ordinary
+  one. Looked for in 2,100 views, places that nothing was drawn on were in 7 of the larger pictures, and in 37 of the
+  original's size. By the tests: `jedi.unit.extras`.
 - **Where the facts come from:** `DARK.EXE` at the addresses given. No other
   rebuild was looked at ([REVERSE_ENGINEERING.md](../REVERSE_ENGINEERING.md#ground-rules)).
 - **How it was checked:** the original's memory was saved in DOSBox at the start

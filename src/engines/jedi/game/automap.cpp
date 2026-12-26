@@ -155,13 +155,17 @@ void Automap::zoom(bool in) {
 }
 
 Automap::Point Automap::onPaper(const Paper &paper, Point place) const {
-    return {(multiply(subtract(place.x, _middle.x), _scale) >> 16) + paper.middle.x,
-            (multiply(subtract(place.y, _middle.y), -_scale) >> 16) + paper.middle.y};
+    if (paper.scale == 1)
+        return {(multiply(subtract(place.x, _middle.x), _scale) >> 16) + paper.middle.x,
+                (multiply(subtract(place.y, _middle.y), -_scale) >> 16) + paper.middle.y};
+    const Fine scale = toDouble(_scale) * paper.scale;
+    return {wholePart(toDouble(subtract(place.x, _middle.x)) * scale) + paper.middle.x,
+            wholePart(toDouble(subtract(place.y, _middle.y)) * -scale) + paper.middle.y};
 }
 
 // 0x1d093
 Automap::Bounds Automap::shownPart(const Paper &paper) const {
-    const auto far = [](int pixels, Fixed scale) { return divide(fromWhole(pixels), scale); };
+    const auto far = [&paper](int pixels, Fixed scale) { return divide(fromWhole(pixels) / paper.scale, scale); };
     const Bounds &within = paper.within;
     return {{add(far(within.least.x - paper.middle.x, _scale), _middle.x),
              add(far(within.most.y - paper.cutRow, -_scale), _middle.y)},
@@ -193,9 +197,11 @@ uint8_t Automap::colorOf(const Mission &mission, const WallPlace &place) {
 
 // 0x1bfbf
 void Automap::draw(const Mission &mission, const Frame &frame, Surface &screen) const {
-    if (_isShown)
-        drawOn({screen, {{frame.left(), frame.top()}, {frame.right(), frame.bottom()}}, {kMiddleX, kMiddleY}, kMiddleY},
-               mission);
+    if (!_isShown)
+        return;
+    const int scale = frame.screen.scale;
+    const Point middle{frame.screen.left() + kMiddleX * scale, kMiddleY * scale};
+    drawOn({screen, {{frame.left(), frame.top()}, {frame.right(), frame.bottom()}}, middle, middle.y, scale}, mission);
 }
 
 // 0x1bff7
@@ -256,7 +262,7 @@ void Automap::drawObject(const Paper &paper, const SceneObject &object) const {
         if (object.radius == 0)
             drawDot(paper, onPaper(paper, at), color);
         else
-            drawCircle(paper, onPaper(paper, at), multiply(object.radius, _scale), color);
+            drawCircle(paper, onPaper(paper, at), multiply(object.radius, _scale) * paper.scale, color);
         return;
     }
     // A triangle that points where it looks.
@@ -279,7 +285,7 @@ void Automap::drawPlayer(const Paper &paper, const Mission &mission) const {
                       add(at.y, multiply(cosine(player.yaw), kWayLength))};
     drawLine(paper, onPaper(paper, at), onPaper(paper, ahead), kPlayerWay);
     if (const Fixed radius = multiply(player.radius, _scale); radius >= kLeastRadius)
-        drawCircle(paper, onPaper(paper, at), radius, kPlayerSize);
+        drawCircle(paper, onPaper(paper, at), radius * paper.scale, kPlayerSize);
     drawDot(paper, onPaper(paper, at), kMiddle);
 }
 
@@ -345,7 +351,7 @@ void Automap::drawLine(const Paper &paper, Point a, Point b, uint8_t color) {
     const int width = std::abs(toX - x);
     const int height = std::abs(toY - y);
     int off = 0;
-    paper.picture.row(y)[x] = color;
+    drawLargeDot(paper, x, y, color);
     while (x != toX || y != toY) {
         const int ifAcross = off + height;
         const int ifDown = off - width;
@@ -356,7 +362,7 @@ void Automap::drawLine(const Paper &paper, Point a, Point b, uint8_t color) {
             off = ifDown;
             y += stepY;
         }
-        paper.picture.row(y)[x] = color;
+        drawLargeDot(paper, x, y, color);
     }
 }
 
@@ -378,7 +384,14 @@ void Automap::drawDot(const Paper &paper, Point at, uint8_t color) {
     const Bounds &within = paper.within;
     if (at.x >= 0 && at.x < paper.picture.w && at.y >= within.least.y && at.y <= within.most.y &&
         at.y < paper.picture.h)
-        paper.picture.row(at.y)[at.x] = color;
+        drawLargeDot(paper, at.x, at.y, color);
+}
+
+void Automap::drawLargeDot(const Paper &paper, int x, int y, uint8_t color) {
+    const int right = std::min(x + paper.scale, paper.picture.w);
+    const int bottom = std::min({y + paper.scale, paper.within.most.y + 1, paper.picture.h});
+    for (int row = y; row < bottom; ++row)
+        std::fill(paper.picture.row(row) + x, paper.picture.row(row) + right, color);
 }
 
 } // namespace reluva::jedi

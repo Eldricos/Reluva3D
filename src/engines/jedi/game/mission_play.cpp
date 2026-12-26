@@ -58,7 +58,7 @@ Error MissionPlay::run(const std::string &level, int number, Difficulty difficul
     LevelScript script;
     if (Error err = loadMission(_files, level, int(difficulty) + 1, scene, script))
         return err;
-    if (Error err = _view.open(_files))
+    if (Error err = _view.open(_files, _screen.size()))
         return err;
     _dataPad.open(_files, level);
     Mission mission(std::move(scene), script, *this, carried);
@@ -240,7 +240,7 @@ MissionPlay::Outcome MissionPlay::play(Mission &mission) {
         _view.draw(mission, onMap);
         if (_view.hasNewColors())
             _screen.useColors(_view.colors());
-        _screen.present(_view.picture().pixels);
+        _screen.presentWhole(_view.picture());
     }
 }
 

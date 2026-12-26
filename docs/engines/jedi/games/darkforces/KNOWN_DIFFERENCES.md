@@ -86,6 +86,11 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 - **Game Controls**, in the launcher, gives any key, button or stick to any control, also those that the original
   fixes. *Look Up or Down* there takes the mouse, which the original's settings name but its code never lets
   through ([jedi-cfg.md](formats/jedi-cfg.md#fourth-part-the-controls)).
+- **Picture Size and Widescreen**, in the game's options, are off at first. With them the
+  levels have finer edges, and more is seen at the sides ([drawing.md](systems/drawing.md#larger-and-wider)). What
+  a mission takes from the picture is taken from these: the map has the walls seen at the sides too, and a shot turns
+  towards an enemy that the last one showed. Only one nearly straight ahead counts there
+  ([fighting.md](systems/fighting.md)), so a wide screen doesn't help.
 - **Continue Game** goes straight to an agent's next mission.
 
 - **Verify Game Files**, in the launcher, tells a file that's missing or
