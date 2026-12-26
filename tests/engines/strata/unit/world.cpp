@@ -343,6 +343,68 @@ void testMonstersWake(const std::filesystem::path &) {
     CHECK(actors[grunt].pos.x < 900);
 }
 
+// The index of the first actor of type `type`.
+size_t firstOf(const Play &p, const char *type) {
+    const auto &actors = p.world->actors();
+    for (size_t i = 1; i < actors.size(); ++i)
+        if (p.things[actors[i].def].name == type)
+            return i;
+    CHECK(false);
+    return 0;
+}
+
+// Seen in `seen`, the player goes to `x`, `y` out of the monster's sight, and it gives chase: whether it reaches
+// sector `goal` in `seconds`.
+bool chases(Play &p, size_t monster, Vec2 seen, Vec2 to, int goal, int seconds) {
+    p.world->god = true;
+    p.at(seen.x, seen.y, kEast);
+    for (int i = 0; i < kTicRate * 3 && p.world->actors()[monster].target != 0; ++i)
+        p.run(1);
+    CHECK(p.world->actors()[monster].target == 0);
+    p.at(to.x, to.y, kEast);
+    for (int i = 0; i < kTicRate * seconds; ++i) {
+        p.run(1);
+        if (p.world->actors()[monster].sector == goal)
+            return true;
+    }
+    return false;
+}
+
+// A monster goes the long way round to a player it can't go straight to: from room B, east and down through D,
+// back along C under the solid gap, and up through a door at F (closed: monsters open doors) into room A.
+//     A    gap    B   D
+//     F           .   D
+//     C  C  C  C  C   D
+void testMonsterRoute(const std::filesystem::path &) {
+    Play p({256}, 0, {thing("player1", 128, 0), thingAt("grunt", 704, 64, 180)});
+    std::string error;
+    const auto room = [&](float x0, float y0, float x1, float y1) {
+        const int s = edit::drawRectangle(p.level, {x0, y0}, {x1, y1}, p.style(), error);
+        CHECK(s != kNone);
+        return s;
+    };
+    room(512, 0, 768, 128);
+    room(768, 0, 896, 384);
+    room(0, 256, 768, 384);
+    edit::makeDoor(p.level, room(0, 128, 128, 256), p.textures);
+    p.level.rebuild();
+    p.start(kStandard);
+    const size_t grunt = firstOf(p, "grunt");
+    CHECK(p.world->actors()[grunt].sector == p.sectorAt(704, 64));
+    CHECK(chases(p, grunt, {600, 64}, {64, 64}, p.sectorAt(64, 64), 30));
+}
+
+// A flyer rises over a ledge higher than both it and its target, to get to it.
+void testFlyerClimbs(const std::filesystem::path &) {
+    Play p({256, 128, 256}, 0, {thing("player1", 128, 0), thing("drone", 580, 180)});
+    for (Sector &s : p.level.sectors)
+        s.ceilZ = 256;
+    p.level.sectors[size_t(p.sectorAt(320, 64))].floorZ = 96;
+    p.start(kStandard);
+    const size_t drone = firstOf(p, "drone");
+    CHECK(chases(p, drone, {450, 64}, {64, 64}, p.sectorAt(64, 64), 20));
+}
+
 // A monster asleep keeps its reaction time for when it wakes.
 void testReaction(const std::filesystem::path &) {
     Play p("map01");
@@ -1028,6 +1090,8 @@ static const reluva::test::Suite
                {"damaging floor", [](const std::filesystem::path &tmp) { testDamagingFloor(tmp); }},
                {"shooting", [](const std::filesystem::path &tmp) { testShooting(tmp); }},
                {"monsters wake", [](const std::filesystem::path &tmp) { testMonstersWake(tmp); }},
+               {"monster route", [](const std::filesystem::path &tmp) { testMonsterRoute(tmp); }},
+               {"flyer climbs", [](const std::filesystem::path &tmp) { testFlyerClimbs(tmp); }},
                {"reaction", [](const std::filesystem::path &tmp) { testReaction(tmp); }},
                {"brute splash", [](const std::filesystem::path &tmp) { testBruteSplash(tmp); }},
                {"knockback", [](const std::filesystem::path &tmp) { testKnockback(tmp); }},

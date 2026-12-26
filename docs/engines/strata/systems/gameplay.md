@@ -156,9 +156,26 @@ A monster waits where it stands until it sees the player in front of it,
 or hears a shot in a sector sound reaches (walls flagged
 `blocksound` stop it); an `ambush` monster waits to see them. It
 attacks from afar no sooner than a third of a second after it wakes,
-unless a hit woke it, and at once on Relentless. Then it chases, going
-round what's in the way, and attacks when it can: close
-if it has a close attack, from afar at times. A hit may make it flinch,
+unless a hit woke it, and at once on Relentless. Then it chases, and
+attacks when it can: close if it has a close attack, from afar at
+times.
+
+A monster after a target in another sector heads for the opening that
+starts the way through the fewest openings to that sector, a little past
+its nearest point, rather than straight at the target; in the same
+sector, it heads straight at it. Each step it tries the eight compass
+ways, the nearest to where it's heading first and shaken a little so
+monsters don't march in step, and goes round what's in the way. A way
+goes through a two-sided wall that isn't `impassable` or
+`blockmonsters`, into a sector with room between floor and ceiling,
+or through a plain door it can open by walking into it (one with no
+key, set off by use), and, unless it flies, up no more than a step
+(24). A flyer rises over a floor ahead higher than it is, if there's
+room above it, waiting at the edge as it rises. The ways are worked out
+from the map as it is, again when a mover changes what an opening
+lets through, and aren't kept in saves: a loaded game goes on as the
+saved one would. This is our own design for the engine; it doesn't come
+from another program. A hit may make it flinch,
 by its pain chance. A monster hurt by another turns on it for a while.
 Barrels explode when shot, hurting what's near. Walls flagged
 `blockmonsters` hold monsters, and their corpses, even when a blast

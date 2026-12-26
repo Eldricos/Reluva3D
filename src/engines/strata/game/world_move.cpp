@@ -253,11 +253,22 @@ void World::zMovement(int actor) {
             a.velZ -= rules::kGravity;
         }
     } else if (a.target != kNone && d.kind == ThingKind::kMonster) {
-        // A flyer keeps to its target's height, give or take.
+        // A flyer keeps to its target's height, give or take, but rises over a floor ahead higher than it is.
         const Actor &t = _actors[size_t(a.target)];
-        const float want = t.z + _catalog[t.def].height * 0.5f - d.height * 0.5f;
+        float want = t.z + _catalog[t.def].height * 0.5f - d.height * 0.5f;
+        bool near = length(t.pos - a.pos) < 1024;
+        if (a.moveDir < 8) {
+            float aheadFloor = 0;
+            float aheadCeil = 0;
+            heightsAt(a, a.pos + direction(float(a.moveDir) * kPi / 4) * (d.radius + d.speed * 4), aheadFloor,
+                      aheadCeil);
+            if (aheadFloor > a.z && aheadFloor + 8 + d.height <= aheadCeil) {
+                want = std::max(want, aheadFloor + 8);
+                near = true;
+            }
+        }
         const float dz = want - a.z;
-        if (length(t.pos - a.pos) < 1024 && std::fabs(dz) > 4)
+        if (near && std::fabs(dz) > 4)
             a.velZ = std::clamp(dz * 0.05f, -d.speed, d.speed);
         else
             a.velZ *= 0.9f;
@@ -293,6 +304,14 @@ bool World::tryWalk(int actor) {
     const Vec2 step = direction(float(a.moveDir) * kPi / 4) * speed;
     if (tryMove(actor, a.pos + step, true))
         return true;
+    // A flyer under a floor it has room to rise above keeps on its way while it rises (zMovement).
+    if (d.flags & defflag::kFlying) {
+        float floorZ = 0;
+        float ceilZ = 0;
+        heightsAt(a, a.pos + direction(float(a.moveDir) * kPi / 4) * (d.radius + d.speed * 4), floorZ, ceilZ);
+        if (floorZ > a.z && floorZ + 8 + d.height <= ceilZ && a.z + d.height < a.ceilZ)
+            return false;
+    }
     tryOpenDoor(actor);
     a.moveCount = 0;
     newChaseDir(actor);

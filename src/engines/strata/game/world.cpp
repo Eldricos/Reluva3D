@@ -789,7 +789,8 @@ void World::sync(Serializer &s) {
     s.syncAsInt(_totalItems, 4);
     s.syncAsInt(_totalSecrets, 4);
 
-    // The map as play has changed it: heights, lights, switches, specials used up.
+    // The map as play has changed it: heights, lights, switches, specials used up. Routes go with the heights.
+    _routes.clear();
     s.syncCount(uint32_t(_level.sectors.size()));
     for (size_t i = 0; i < _level.sectors.size() && !s.err(); ++i) {
         Sector &sec = _level.sectors[i];

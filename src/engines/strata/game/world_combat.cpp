@@ -130,7 +130,13 @@ void World::newChaseDir(int actor) {
         return;
     }
     const ThingDef &d = _catalog[a.def];
-    const float want = angleOf(_actors[size_t(a.target)].pos - a.pos);
+    // Through the openings towards a target in another sector, rather than straight at it through walls.
+    const Actor &t = _actors[size_t(a.target)];
+    Vec2 goal = t.pos;
+    if (a.sector != kNone && t.sector != kNone && a.sector != t.sector)
+        if (const int wi = nextOpening(a.sector, t.sector, (d.flags & defflag::kFlying) != 0); wi != kNone)
+            goal = throughOpening(wi, a.sector, a.pos, d.radius);
+    const float want = angleOf(goal - a.pos);
     // The eight ways, the nearest the target's first, shaken up a little so monsters don't march in step.
     std::array<std::pair<float, int>, 8> ways;
     for (int k = 0; k < 8; ++k) {
@@ -156,6 +162,51 @@ void World::newChaseDir(int actor) {
         }
     a.moveDir = back >= 0 && fits(back) ? back : 8;
     a.moveCount = int(random::below(_rng, 16));
+}
+
+int World::nextOpening(int from, int to, bool flying) {
+    auto [it, made] = _routes.try_emplace({to, flying});
+    std::vector<int> &next = it->second;
+    if (made) {
+        // Outward from the target, the fewest openings first, in the order the sectors list their walls: one
+        // search serves every monster after a target in that sector.
+        next.assign(_level.sectors.size(), kNone);
+        std::vector<char> reached(_level.sectors.size(), 0);
+        std::vector<int> queue{to};
+        reached[size_t(to)] = 1;
+        for (size_t head = 0; head < queue.size(); ++head) {
+            const int s = queue[head];
+            for (int wi : _level.sectors[size_t(s)].walls) {
+                const Wall &w = _level.walls[size_t(wi)];
+                if (!w.twoSided())
+                    continue;
+                const int n = w.other(s);
+                if (reached[size_t(n)] || !routePasses(w, n, flying))
+                    continue;
+                reached[size_t(n)] = 1;
+                next[size_t(n)] = wi;
+                queue.push_back(n);
+            }
+        }
+    }
+    return next[size_t(from)];
+}
+
+Vec2 World::throughOpening(int wall, int from, Vec2 pos, float radius) const {
+    const Wall &w = _level.walls[size_t(wall)];
+    const Vec2 s = _level.start(w);
+    const Vec2 e = _level.end(w);
+    const float len = length(e - s);
+    if (len < 1e-3f)
+        return s;
+    const Vec2 along = (e - s) * (1 / len);
+    // The nearest point of the opening, kept a radius in from its ends so the monster fits through.
+    const float inset = std::min(radius, len * 0.5f);
+    const float t = std::clamp(dot(pos - s, along), inset, len - inset);
+    // The front is on the left, going from start to end.
+    const Vec2 left{-along.y, along.x};
+    const Vec2 into = w.other(from) == w.front ? left : left * -1.0f;
+    return s + along * t + into * (radius + 8);
 }
 
 void World::noiseAlert(int emitter) {

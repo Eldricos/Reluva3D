@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <deque>
 #include <string>
+#include <map>
 #include <utility>
 #include <vector>
 
@@ -313,6 +314,12 @@ private:
     void chase(int actor);
     bool tryWalk(int actor);
     void newChaseDir(int actor);
+    /** Whether a monster (flying or not) gets from sector `from` through opening `wall`, as routes have it. */
+    bool routePasses(const Wall &w, int from, bool flying) const;
+    /** The opening to go through next on the fewest openings from sector `from` to `to`; kNone if none goes. */
+    int nextOpening(int from, int to, bool flying);
+    /** Where to head for, from `pos`, to go through `wall` from sector `from`: a little way past it. */
+    Vec2 throughOpening(int wall, int from, Vec2 pos, float radius) const;
     bool checkMeleeRange(int actor) const;
     bool checkMissileRange(int actor);
     void faceTarget(int actor);
@@ -383,9 +390,12 @@ private:
     std::vector<Mover> _movers;
     std::vector<int> _floorMover; // by sector: a mover's index, or kNone
     std::vector<int> _ceilMover;
-    std::vector<int> _baseLight;     // each sector's light before its effect
-    std::vector<int> _dimLight;      // the light its effect falls to
-    std::vector<int> _noise;         // by sector: when the player's shot was last heard there (time + 1)
+    std::vector<int> _baseLight; // each sector's light before its effect
+    std::vector<int> _dimLight;  // the light its effect falls to
+    std::vector<int> _noise;     // by sector: when the player's shot was last heard there (time + 1)
+    // Routes into a sector, by the target's sector and whether flying: each sector's next opening towards it. Made
+    // as asked for from the map as it is, and dropped when a mover changes what passes, so never saved.
+    std::map<std::pair<int, bool>, std::vector<int>> _routes;
     std::vector<float> _scrollSpeed; // by wall
     std::vector<float> _prevFloorZ;  // by sector, for drawing only: never saved
     std::vector<float> _prevCeilZ;

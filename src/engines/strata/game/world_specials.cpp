@@ -450,6 +450,19 @@ void World::enterSector(int sector) {
     }
 }
 
+bool World::routePasses(const Wall &w, int from, bool flying) const {
+    if (!w.twoSided() || (w.flags & (wallflag::kImpassable | wallflag::kBlockMonsters)))
+        return false;
+    const Sector &a = _level.sectors[size_t(from)];
+    const Sector &b = _level.sectors[size_t(w.other(from))];
+    if (!flying && b.floorZ - a.floorZ > rules::kStepHeight)
+        return false;
+    // A closed door passes if a monster can open it by walking into it (tryOpenDoor's door).
+    const Special &sp = w.special;
+    const bool door = sp && sp.action == Action::kDoor && sp.key == KeyColor::kNone && isUse(sp.trigger);
+    return door || std::min(a.ceilZ, b.ceilZ) > std::max(a.floorZ, b.floorZ);
+}
+
 void World::tryOpenDoor(int actor) {
     const Actor &a = _actors[size_t(actor)];
     const float reach = _catalog[a.def].radius + 8;
@@ -486,6 +499,20 @@ bool World::fitsAfterSectorMove(int sector, bool ceiling, float newHeight, bool 
     Sector &sec = _level.sectors[size_t(sector)];
     float &plane = ceiling ? sec.ceilZ : sec.floorZ;
     const float old = plane;
+    // What passes through the sector's openings, for routes, before and after.
+    const auto passes = [&] {
+        std::vector<char> out;
+        if (!_routes.empty())
+            for (int wi : sec.walls) {
+                const Wall &w = _level.walls[size_t(wi)];
+                if (w.twoSided())
+                    for (const bool flying : {false, true})
+                        out.insert(out.end(),
+                                   {char(routePasses(w, w.front, flying)), char(routePasses(w, w.back, flying))});
+            }
+        return out;
+    };
+    const std::vector<char> before = passes();
     plane = newHeight;
     struct Moved {
         int actor;
@@ -532,6 +559,8 @@ bool World::fitsAfterSectorMove(int sector, bool ceiling, float newHeight, bool 
         if (a.z <= a.floorZ)
             a.flags |= actorflag::kOnFloor;
     }
+    if (passes() != before)
+        _routes.clear();
     return true;
 }
 
