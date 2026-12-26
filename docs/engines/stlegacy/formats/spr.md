@@ -114,7 +114,11 @@ install has no `.mip`.
   sprite node a sprite, node, emitter or decal uses: defined before its
   use, only after, or nowhere loaded. `reluva-tool stlegacy spr <game
   folder> <file>` shows one table.
-- What Reluva doesn't do yet: draw a sprite, or run an animation.
+- The data viewer's Sprites and Fonts pages show each sprite on its
+  texture, and each font's characters
+  ([viewer.md](../systems/viewer.md#fonts)).
+- What Reluva doesn't do yet: run an animation, or draw a sprite in the
+  game.
 
 ## Sources and checks
 

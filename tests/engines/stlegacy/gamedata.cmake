@@ -41,6 +41,10 @@
 #            object's definition found; every model and chunk file, with
 #            the textures, sprite nodes and emitters they name, and each
 #            object definition's model
+#   viewer   the data viewer's pages (stlegacy pages), each in turn: every
+#            item drawn as the viewer draws it on stepping to it, a line
+#            each with what the page shows of it, and how many are shown
+#            and how many not
 #   missions the missions' DLLs in the x86 interpreter, against the game's
 #            objects made up (stlegacy mission): each pair to ScriptInit's
 #            first call into the game; each run on, with every condition,
@@ -121,6 +125,11 @@ elseif(STEP STREQUAL "assets")
     record_run(spr "spr: [0-9]+ read" stlegacy spr "${game_dir}")
     record_run(maps "maps: [0-9]+ read" stlegacy maps "${game_dir}")
     record_run(models "models: [0-9]+ read" stlegacy models "${game_dir}")
+elseif(STEP STREQUAL "viewer")
+    foreach(page Models Chunks Textures Sprites Fonts Sounds Music Movies ODFs Maps)
+        string(TOLOWER "${page}" name)
+        record_run(${name} "${page}: [0-9]+ items" stlegacy pages "${game_dir}" ${name})
+    endforeach()
 elseif(STEP STREQUAL "missions")
     record_run(missions " missions: handshake " stlegacy mission "${game_dir}" all -quiet)
     record_run(trial " missions: handshake " stlegacy mission "${game_dir}" all -quiet -trial -unload)

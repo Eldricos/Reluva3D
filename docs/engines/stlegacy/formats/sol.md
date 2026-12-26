@@ -120,6 +120,8 @@ each) *(inferred)*.
   ([odf.md](odf.md)), and each mission's DLLs; a line each with its
   counts and a checksum, then summaries. `reluva-tool stlegacy maps
   <game folder> <map>` shows one map.
+- The data viewer's Maps page shows each map's objects from above, its
+  slots and settings ([viewer.md](../systems/viewer.md#in-reluva)).
 - Not done yet: the objects' class parts, the teams, the AI's paths.
   Reluva refuses a text-mode map, a description version other than 5,
   and a saved game ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).

@@ -87,6 +87,9 @@ four or more, 7 of two, 69 empty, 13 other.
   `misc/gui_*.cfg` on its own, with the census of values above.
   `reluva-tool stlegacy odf <game folder> <name>` shows one object's
   files and keys.
+- The data viewer's ODFs page shows each object's files and keys, from
+  the pak or the loose files alone
+  ([viewer.md](../systems/viewer.md#in-reluva)).
 - Where the program walks back over the blanks before an `=` with no
   stop, past the line's start on a line of blanks and `=`, Reluva stops
   at the line's start. No game file has such a line.

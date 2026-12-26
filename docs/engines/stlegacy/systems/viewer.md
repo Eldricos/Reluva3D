@@ -1,0 +1,155 @@
+# Star Trek: Legacy: the data viewer
+
+> **Status:** done · **Code:** `src/engines/stlegacy/pages/`, `src/engines/stlegacy/tools/pages.cpp` · **Checked against:** the English releases 1.0, 1.1 and 1.2, every file each page shows; the program's loaders in `Legacy.exe` 1.0 · **Confidence:** from the code unless marked
+
+## Overview
+
+`reluva-viewer` shows the game's files as Reluva's readers see them, a
+page for each kind: the models, the chunk database's pieces, the
+textures, the sprites, the fonts, the sounds, the music, the movies, the
+object definitions and the maps. It isn't part of the game: the game
+never shows its files this way, and nothing in it is the game's own
+drawing. What each page shows is what the readers know of a file, and a
+file they can't read, or one the program would refuse, is listed with
+the reason rather than left out.
+
+## How it works
+
+What the pages follow of the program, each from its loaders:
+
+### Models
+
+- **The node tree.** A node's transform is three axis rows, then its
+  position ([m3d.md](../formats/m3d.md#layout)); a mesh's vertices are
+  in its node's space, and a node's place is its own transform, then its
+  parent's, up to the root. Taken from the models themselves: the
+  nacelles of a ship are placed by nodes with axes of −1, and only
+  drawn through the tree do they sit either side of the hull
+  *(inferred)*.
+- **The axes.** The program sets its views up with Direct3D's
+  left-handed matrices (D3DX's `LookAtLH` and `PerspectiveFovLH`,
+  [running.md](running.md)), y up. A ship's name painted on its hull
+  reads the right way round drawn so *(inferred)*.
+- **The levels of detail** are the children of the node `geometry` named
+  `lod<n>`, and the hardpoints the children of `hardpoints` (0x6d9848).
+- **Texture coordinates** are used as the file has them, not flipped
+  (0x58794e–0x587965); the normals of models before 2.03 are negated as
+  they load (0x587861–0x587889).
+- **A face group's texture** is its diffuse slot's, or, before 1.94, its
+  mesh's first ([m3d.md](../formats/m3d.md#face-groups)), found as the
+  program finds a texture
+  ([game-files.md](game-files.md#reading-the-games-data)).
+- **A chunk geometry file `<name><n>.m3d`** takes its materials from
+  `<name>.m3d` (0x558f44): the viewer takes off the fewest digits from
+  the end that leave the name of a file that exists.
+
+### Fonts
+
+A font is a sprite table `Font*.spr` whose sprite `pagea` names the
+page's texture and its height, with two animations: an offset channel
+`<x>_uv`, a key a character's place on the page, and a width channel
+`<x>_w`, its width. Key *k* is character 32 + *k*, as the files' own
+comments name them ([spr.md](../formats/spr.md)). Each character is
+taken to advance the pen by its width *(guessed)*.
+
+### Sounds and music
+
+The sound effects are the `.wav` files, 16-bit PCM; the music the `.ogg`
+files, Ogg Vorbis. Each is shown with the rows of `dbsound.csv` or
+`dbmusic.csv` whose `FILENAME` is its name, in any case
+([database.md](../formats/database.md)).
+
+## In Reluva
+
+`reluva-viewer <its name in the launcher>`, or `reluva-viewer <the
+install>`. Tab moves between the pages, Esc leaves; on each, Left/Right
+step through the files (PageUp/PageDown by ten, Home/End to the ends).
+The status line says what the readers make of the file:
+
+- **Models:** every `.m3d` but the chunk database's, drawn in 3D through
+  its node tree, each face group with its diffuse texture and one light;
+  `alpha` groups cut out, `additive` ones added. A/D and W/S turn about
+  it, `+` and `-` go nearer and further. L steps through the levels of
+  detail, then all of them; H shows the hardpoints (yellow), sprite
+  nodes (cyan) and emitters (orange); N the node tree, Up/Down a node in
+  it, ringed; T the textures or not. The status gives the version, the
+  counts, the triangles drawn and the textures not found.
+- **Chunks:** every chunk geometry file in `M3D/chunks/`, with its
+  material file: its chunks, each group with its material's texture, and
+  the materials listed. Groups of the program's default material, or of
+  an index past the file's, are counted and drawn untextured.
+- **Textures:** every `.dds`, `.tga`, `.bmp`, `.jpg` and `.png`. M steps
+  through the mip levels, F the faces of a cube or the slices of a
+  volume, A the picture blended over a checkerboard, its colours alone, or its
+  alpha alone.
+- **Sprites:** every sprite of every table, its texture with the
+  sprite's rectangle marked and the sprite enlarged; T jumps to the next
+  table.
+- **Fonts:** each font's page, its characters in rows, and a line of
+  sample text; `+` and `-` its size.
+- **Sounds** and **Music:** each file's waveform and table rows. Space
+  plays or stops it, A plays each as it's picked.
+- **Movies:** every `.bik`, by Reluva's own Bink decoder
+  ([bink.md](../../../common/video/bink.md)). Space plays or stops it with its
+  sound, `.` steps a frame, R goes back to the first.
+- **ODFs:** every object definition by its name, from `db.pak` and the
+  loose files, as the program opens one: the files read, the includes
+  not found, then the keys, the first winning. P shows the loose files
+  alone; Up/Down scroll.
+- **Maps:** every `.sol`: its objects placed from above (x across, z up),
+  coloured by team, and the start slots numbered; beside it the
+  description, the slots, the world's settings, the objects by team and
+  how many of their definitions are found. O lists the objects instead;
+  Up/Down scroll.
+
+`reluva-tool stlegacy pages <game folder> [page...]` steps every page,
+or those named, through every file, a line each of what it shows, then
+the counts; the game-files test's `viewer` step runs it
+([TESTING.md](../TESTING.md#the-game-files-test)). `reluva-tool stlegacy
+page <game folder> <page> [keys...] <out.png>` draws one page after the
+keys given, without a window (`#<n>` picks the *n*th file).
+
+### What each page shows of the game
+
+The same in the three releases:
+
+| Page | Files | Shown | Not shown |
+|---|---|---|---|
+| Models | 308 | 297 | 11: the 8 older than 1.4 and the 3 cut short ([m3d.md](../formats/m3d.md#unsupported)) |
+| Chunks | 598 | 598 | 0; 10,500 groups are of the default material or another file's |
+| Textures | 3,362 | 3,362 | 0 |
+| Sprites | 836 | 834 | 2: `AsteroidChunk` and `FontTrekGen4_30`'s page, whose textures aren't in the install; the program drops such a sprite |
+| Fonts | 23 | 22 | 1: `FontTrekGen4_30`, its page not found |
+| Sounds | 7,794 | 7,794 | 0 |
+| Music | 40 | 40 | 0 |
+| Movies | 37 | 37 | 0 |
+| ODFs | 1,681 | 1,681 | 0 |
+| Maps | 66 | 66 | 0 |
+
+10 of the models shown name a texture that isn't found, drawn without it.
+
+### Not as the game draws them
+
+- The models and chunks are drawn by Reluva's software rasteriser, with
+  their diffuse textures and a light of its own: not the game's effects,
+  their lighting, bump, glow or specular maps, which come with the
+  renderer (phase 7). The BSP trees aren't used.
+- The sprites' animations aren't run, nor the emitters.
+- The maps' objects are drawn as points: their models wait for the
+  renderer.
+
+## Sources and checks
+
+- **Where the facts come from:** the M3D loader in `Legacy.exe` 1.0
+  (0x587861–0x587965), the hardpoints' node (0x6d9848), the chunk
+  material file's name (0x558f44); the fonts' own files; and the game's
+  files drawn.
+- **How it was checked:** every page stepped through every file of 1.0,
+  1.1 and 1.2 (`stlegacy pages`); on 1.0, models, chunks, sprites,
+  fonts, movies, maps and object definitions drawn and looked at; and
+  `stlegacy.engine`, on files made up for it.
+
+## Open questions
+
+- **How the program advances the pen** past a character: its width is
+  taken. Settled by the text drawer's code.

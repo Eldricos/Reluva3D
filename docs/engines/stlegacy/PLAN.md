@@ -199,7 +199,7 @@ Shared code goes on `common/...` branches and pull requests of its own
    host's from the launch (`-host-clock-at`), with `-draws` to see where
    the clicks go; played in the game-files test's `skirmish` step, and
    timed on each release (under [The gate](#the-gate)).
-5. **Readers and the data viewer**, as far as the way chosen needs them,
+5. **Readers and the data viewer** (done, [systems/viewer.md](systems/viewer.md)), as far as the way chosen needs them,
    and for the viewer either way. Shared: an XML reader. The engine's
    own: `db.pak` and ODF (includes, first key wins, the pak over loose
    files), the C-like headers, `config.cfg`, the CSV tables, `.spr`
@@ -234,8 +234,13 @@ Shared code goes on `common/...` branches and pull requests of its own
    refuses, 3 it would read past the end of) and all 895 chunk files,
    their node trees, meshes, levels of detail and hardpoints, the BSP
    trees counted. `reluva-tool stlegacy spr`, `maps` and `models` check
-   every file, in the game-files test's `assets` step. Left: the viewer
-   pages.
+   every file, in the game-files test's `assets` step. Done last, the
+   viewer's pages: models, chunks, textures, sprites, fonts, sounds,
+   music, movies, ODFs and maps, with the shared model display, DDS,
+   sound and Bink decoders (no new decoder was needed); each page opens
+   every file of its kind in each release, all shown but the 11 models,
+   2 sprites and 1 font whose files are missing or refused, in the
+   game-files test's `viewer` step.
 6. **Import from the DVD and the patches**. Shared readers: compound
    files (OLE), Windows Installer tables (`File`, `Component`,
    `Directory`, `Media`, `MsiFileHash`), and Microsoft cabinets, sets

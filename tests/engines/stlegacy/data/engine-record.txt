@@ -16,3 +16,68 @@ imported: ok
 imported.detect: stlegacy Star Trek: Legacy (unknown release) (, windows)
 imported.verify: passes
 run: Reluva can't play Star Trek: Legacy yet: it only recognises the game and imports it.
+viewer.tables: 2
+page.Models.items: 2
+page.Models.shown: 1/2  M3D/F_Ship.M3D  Mad3D_SW 2.06, 3 nodes, 1 meshes, 1 materials, 1 triangles drawn, no levels of detail, 0 hardpoints
+page.Models.not_shown: 2/2  M3D/Old.M3D  version 1.2, older than the program reads
+page.Models.key: changed
+page.Models.after_key: 1/2  M3D/F_Ship.M3D  Mad3D_SW 2.06, 3 nodes, 1 meshes, 1 materials, 1 triangles drawn, no levels of detail, 0 hardpoints, node scene root
+page.Chunks.items: 1
+page.Chunks.shown: 1/1  M3D/chunks/f_ship_root1.m3d  chunk geometry 2.06, 1 chunks, 2 triangles drawn; 1 materials, 2 groups by the default or another file's material
+page.Chunks.key: changed
+page.Chunks.after_key: 1/1  M3D/chunks/f_ship_root1.m3d  chunk geometry 2.06, 1 chunks, 2 triangles drawn; 1 materials, 2 groups by the default or another file's material
+page.Textures.items: 5
+page.Textures.not_shown: 1/5  Textures/DDS/broken.dds  Cannot decode image: Image not of any known type, or corrupt
+page.Textures.shown: 2/5  Textures/DDS/FontTest_8a.dds  DDS 2D RGBA 32-bit 8x8, 1 levels, level 0 (8x8), alpha blended
+page.Textures.shown: 3/5  Textures/DDS/hulltex.dds  DDS 2D RGBA 32-bit 8x8, 1 levels, level 0 (8x8), alpha blended
+page.Textures.shown: 4/5  Textures/DDS/plate.dds  DDS 2D RGBA 32-bit 8x8, 1 levels, level 0 (8x8), alpha blended
+page.Textures.shown: 5/5  Textures/RGB/pic.tga  2x2, alpha blended
+page.Textures.drawn: fa1428b7073ad9e3
+page.Textures.key: changed
+page.Textures.after_key: 2/5  Textures/DDS/FontTest_8a.dds  DDS 2D RGBA 32-bit 8x8, 1 levels, level 0 (8x8), colours 5bc5abf3cd5c1675
+page.Sprites.items: 3
+page.Sprites.shown: 1/3  Sprites/FontTest_8.spr: pagea  FontTest_8a (0,0 0x4 of 8x8), default, 2 animations  texture 8x8
+page.Sprites.shown: 2/3  Sprites/test.spr: hull  hulltex (0,0 4x4 of 8x8), default, 1 animations  texture 8x8
+page.Sprites.not_shown: 3/3  Sprites/test.spr: lost  gone (0,0 4x4 of 8x8), default  texture not found or not read: the program drops the sprite
+page.Sprites.drawn: 8822d2ca05476511
+page.Sprites.key: changed
+page.Sprites.after_key: 2/3  Sprites/test.spr: hull  hulltex (0,0 4x4 of 8x8), default, 1 animations  texture 8x8 cde56c6d6ae0aa8d
+page.Fonts.items: 1
+page.Fonts.shown: 1/1  Sprites/FontTest_8.spr  page FontTest_8a, 3 characters, 4 high  texture 8x8, shown at 1x
+page.Fonts.drawn: 4fadc34b436d9925
+page.Fonts.key: changed
+page.Fonts.after_key: 1/1  Sprites/FontTest_8.spr  page FontTest_8a, 3 characters, 4 high  texture 8x8, shown at 2x bc3baa9528bd681d
+page.Sounds.items: 2
+page.Sounds.not_shown: 1/2  sounds/effects/broken.wav  not a RIFF WAVE file
+page.Sounds.shown: 2/2  sounds/effects/tone.wav  22050 Hz mono, 0.10 s, 2 table rows, no sound output
+page.Sounds.drawn: e05b4293baa2c3e1
+page.Sounds.key: changed
+page.Sounds.after_key: 2/2  sounds/effects/tone.wav  22050 Hz mono, 0.10 s, 2 table rows, no sound output 6bf141ff13b8be17
+page.Music.items: 1
+page.Music.shown: 1/1  sounds/music/tone.ogg  22050 Hz mono, 0.20 s, 1 table rows, no sound output
+page.Music.drawn: a954087de9faad1f
+page.Music.key: changed
+page.Music.after_key: 1/1  sounds/music/tone.ogg  22050 Hz mono, 0.20 s, 1 table rows, no sound output a954087de9faad1f
+page.Movies.items: 2
+page.Movies.not_shown: 1/2  animations/broken.bik  Not a Bink movie
+page.Movies.shown: 2/2  animations/test.bik  Bink i 20x10, 3 frames at 25.000 a second, frame 1, 1 sound track, 22050 Hz mono, no sound output
+page.Movies.drawn: 9dd1d520c747a0c3
+page.Movies.key: changed
+page.Movies.after_key: 2/2  animations/test.bik  Bink i 20x10, 3 frames at 25.000 a second, frame 2, 1 sound track, 22050 Hz mono, no sound output fc2420bb9fdbf155
+page.ODFs.items: 2
+page.ODFs.shown: 1/2  a.odf  loose, 2 records from 2 files, 1 includes not found
+page.ODFs.shown: 2/2  b.odf  loose, 2 records from 1 files, 1 includes not found
+page.ODFs.drawn: 7e96070201ecb1d1
+page.ODFs.key: changed
+page.ODFs.after_key: 1/2  a.odf  loose, 2 records from 2 files, 1 includes not found, the loose files alone 8951ba9f3fda5f6a
+page.Maps.items: 2
+page.Maps.not_shown: 1/2  sol/broken.sol  not a map: no version and BinaryMode lines
+page.Maps.shown: 2/2  sol/made.sol  version 3021, mp-regular, 4 players, game type 0x6, 2 objects, 0 of their definitions found
+page.Maps.drawn: 7fd4f15430727e83
+page.Maps.key: changed
+page.Maps.after_key: 2/2  sol/made.sol  version 3021, mp-regular, 4 players, game type 0x6, 2 objects, 0 of their definitions found 63313771e4279904
+viewer.result: ok
+viewer.window: 1024x768
+viewer.left: by Esc
+viewer.titles: 11
+viewer.title: Reluva - Made up - Models (Left/Right, A/D W/S: turn, +/-: nearer, L: level of detail, H: marks, N: node tree, Up/Down: node, T: textures, Tab: next page)

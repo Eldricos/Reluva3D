@@ -57,6 +57,11 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 - `reluva-tool stlegacy pak`, `odf`, `xml`, `headers`, `config` and
   `tables`, which read and check every file of the game's text-like data
   ([systems/game-files.md](systems/game-files.md#reading-the-games-data)).
+- `reluva-tool stlegacy spr`, `maps` and `models`, which read and check
+  every sprite table, map and model.
+- The data viewer, `reluva-viewer`, and `reluva-tool stlegacy pages` and
+  `page`: the game's files shown a page for each kind, drawn by Reluva,
+  not as the game draws them ([systems/viewer.md](systems/viewer.md)).
 - `reluva-tool stlegacy start`, how far the program's start gets in the
   x86 interpreter, and `reluva-tool stlegacy mission`, the missions' DLLs
   run against the game's objects made up: probes, not play

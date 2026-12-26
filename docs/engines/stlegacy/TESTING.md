@@ -33,6 +33,19 @@ once with the reason. What happens is checked against its record
 (`data/engine-record.txt`). It also runs *Verify Game Files* on that
 install, whole, then without `db.pak`.
 
+Then the data viewer, on a second install made up of one file or two of
+each kind (`tests/engines/stlegacy/fixtures.h` builds the models, chunk
+files, maps and movie, shared with the unit tests): a model and one too
+old, a chunk geometry file with its materials, DDS and TGA textures and
+a broken one, two sprite tables, one a font, a sound, a broken sound and
+a piece of music with their tables' rows, a movie and a broken one, two
+object definitions, one including the other and a file not there, and a
+map and a broken one. Each page draws each file, shown or not and its
+status line recorded, then a key of its own pressed; the flat pages'
+pixels are hashed, the 3D ones' only their status, as they're drawn in
+floating point. Last, the viewer as `reluva-viewer` runs it, through
+`findViewer("stlegacy")`: Tab through every page, then Esc.
+
 ### The launcher's tests
 
 `tests/gui/library_maintenance.cpp` lists the game with the rest: its
@@ -61,6 +74,7 @@ Without the variable or a launcher entry the steps show as skipped.
 | `stlegacy.gamedata.skirmish` | The program played by `tests/engines/stlegacy/data/runs/skirmish.txt` on the start's clock to 9,000,000,000 instructions: the logo movies skipped, the skirmish's match settings, `pccestus.sol` chosen, three hard AI set in the player list, the skirmish launched and played for its first moments, with what it writes going to `build/gamedata/stlegacy/skirmish/save`. No timings are in the record |
 | `stlegacy.gamedata.data` | The text-like data read by Reluva's readers: `db.pak`'s entries, each against the loose file it was made from (`stlegacy pak`); every object definition by name, from the pak and from the loose files alone, and every loose `.odf` and `misc/gui_*.cfg` (`stlegacy odf`); every XML file (`stlegacy xml`); the C-like settings and the database's class headers (`stlegacy headers`); `config.cfg` (`stlegacy config`); the database's tables (`stlegacy tables`). Each record is of hashes and counts, none of the files' text |
 | `stlegacy.gamedata.assets` | The sprite tables, maps and models read by Reluva's readers: every `.spr`, then the program's loads of them, each texture and name they use checked (`stlegacy spr`); every map, each object's definition found and each mission's DLLs (`stlegacy maps`); every model and chunk file, each texture, sprite node, emitter and animation they name, and each object definition's model (`stlegacy models`). Each record is of hashes and counts, none of the files' contents |
+| `stlegacy.gamedata.viewer` | The data viewer's pages (`stlegacy pages`), a record each: every file of its kind drawn as the viewer draws it on stepping to it, a line each of what the page shows of it or why it isn't shown, and the counts of each. Each record is of hashes and counts, none of the files' contents |
 | `stlegacy.gamedata.missions` | The missions' DLLs in the x86 interpreter against the game's objects made up (`stlegacy mission`): every pair to `ScriptInit`'s first call into the game (`missions`); every pair run on, with each condition, action and step called once, then unloaded (`trial`); STL13's every call (`stl13`) |
 
 Each record (`tests/engines/stlegacy/data/gamedata/<release>/`) holds the
@@ -100,7 +114,13 @@ the same in the three releases, whose sprite tables, maps and models are
 the same, and take about a second a release with the files cached: each
 command fails its step if a file doesn't read, but for the models the
 program refuses or would read past the end of, which are counted
-([formats/m3d.md](formats/m3d.md#unsupported)). They change
+([formats/m3d.md](formats/m3d.md#unsupported)). The viewer step's
+records are the same in the three releases, as the assets' are; every
+page opens every file of its kind, all shown but the 11 models, 2
+sprites and 1 font whose files are refused or missing
+([systems/viewer.md](systems/viewer.md#what-each-page-shows-of-the-game)),
+in about 43 seconds a release, most of it the 7,794 sounds and the
+movies decoded. They change
 with what the game's objects made up answer, as they come to do more of
 the game.
 
@@ -129,7 +149,12 @@ the game.
   index one more, and `.tga` looked for before `.dds`; the assets step,
   with a sprite node's name not cut at its `_`; the import
   step and `stlegacy.unit.import`, with `DirectX/` taken out of the
-  import's skip list; the start step, with the line it prints of the
+  import's skip list; `stlegacy.engine`'s viewer, with the font's
+  characters counted from 33, the ODFs' second key winning, and the
+  chunk's material file not looked for; the viewer step and
+  `stlegacy.engine`, with the sounds' table rows matched in their case;
+  the
+  start step, with the line it prints of the
   threads at its stop changed, and with the graphics lines left out; the missions step and
   `stlegacy.unit.missions`, with the bytes `ScriptInterface` +0x1d8 pops
   changed in the interface's table; `stlegacy.unit.start`, with the
@@ -197,7 +222,14 @@ To come with the game's playing. Until then, with the game's own files:
    the 19 pairs and their totals (773 rules, 1,422 subscriptions);
    `all -quiet -trial -unload`, none unbalanced or failed. Nothing in the
    game's folder should change.
-8. In the launcher: *Add Game...*, *Scan for Games* and *Locate Game* on
+8. `reluva-viewer` on the install, each page in turn
+   ([systems/viewer.md](systems/viewer.md#in-reluva)): ships whole, their
+   names reading the right way round, L through their levels of detail
+   and H their hardpoints; a movie played with its sound; a sound and a
+   piece of music played; a font's sample line; a map's objects and
+   slots. `reluva-tool stlegacy pages` on it: the counts in
+   [viewer.md](systems/viewer.md#what-each-page-shows-of-the-game).
+9. In the launcher: *Add Game...*, *Scan for Games* and *Locate Game* on
    the install; *Import Game...* on it and on the DVD; the icon, the
    details panel and *Verify Game Files*; *Start*, which shows the reason
    it can't be played.
@@ -206,6 +238,7 @@ To come with the game's playing. Until then, with the game's own files:
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 26 December 2026 | English 1.0, 1.1, 1.2 | Linux | The data viewer's pages: `stlegacy pages` on each release, every page opening every file of its kind, all shown but the 11 models, 2 sprites and 1 font; on 1.0, `stlegacy page` drawing models, chunks, textures, sprites, fonts, movies, maps and object definitions, looked at. The viewer step's records made, then the whole game-files test, whose nine steps pass on each release. The window and its sound (step 8) weren't tried. Nothing in the game's folders changed |
 | 26 December 2026 | English 1.0, 1.1, 1.2 | Linux | The sprite tables', maps' and models' readers: `stlegacy spr`, `maps` and `models` on each release, every file of each kind read, none failing but the 11 models refused or cut short; the assets step's records made, then the whole game-files test, whose eight steps pass on each release. Nothing in the game's folders changed |
 | 26 December 2026 | English 1.0, 1.1, 1.2 | Linux | The text-like data's readers: `stlegacy pak`, `odf`, `xml`, `headers`, `config` and `tables` on each release, every file of each kind read, none failing; the data step's records made, then the whole game-files test, whose seven steps pass on each release. Nothing in the game's folders changed |
 | 26 December 2026 | English 1.0, 1.1, 1.2 | Linux | With `-host-clock-at` and `-draws`: the busiest skirmish, `pccestus.sol` with three hard AI, by the host's clock from its launch, twice on 1.0 and once on 1.1 and 1.2, to the Admiral's Log; its script on the instruction clock on each release, twice on 1.0, the same both times; the skirmish step's records made, then the whole game-files test, whose six steps pass on each release. Nothing in the game's folders changed |
@@ -217,4 +250,4 @@ To come with the game's playing. Until then, with the game's own files:
 | 25 December 2026 | English 1.0, 1.1, 1.2 | Linux | Steps 5 to 7 again, for [running.md](systems/running.md): media-needs on each release's `Legacy.exe` and `NetworkManager.dll`, and on 1.0's whole install; the start, with `-imports`, `-own msvcp71.dll` and `-own msvcr71.dll -own msvcp71.dll` (with `-log` on 1.0); every mission pair, with `-trial` and with `ScriptInit` run to its end, and STL13 with `-calls all` and `-log`; on 1.0, every pair with `-log -trial -unload`. The counts on that page are from these runs. Nothing in the game's folders changed |
 | 25 December 2026 | English 1.0, 1.1, 1.2 | Linux | Step 7 and the game-files test's missions step, on the 1.0 install and the folders of 1.1 and 1.2 (every pair, with and without the trial; STL13 call by call): nothing in them changed |
 | 25 December 2026 | English 1.0, 1.1, 1.2 | Linux | Step 6 and the game-files test's start step, on the 1.0 install and the folders of 1.1 and 1.2: nothing in them changed |
-| 25 December 2026 | English 1.0, 1.1, 1.2 | Linux | Steps 1 to 4 of [A playthrough by hand](#a-playthrough-by-hand), on a fresh install of the DVD, the DVD's files and image, and folders made of the install with each patch's files laid over it (1.1, 1.2, one with 1.2's `Legacy.exe` alone, one without the English marker: both an unknown release); the 1.0 install imported, 14,489 files and 3,326,444,911 bytes, the same sizes and a sample of 205 files' MD5s as the install; the game-files test on 1.0, 1.1 and 1.2, on a copy of the 1.0 install without `DirectX/`, as an import leaves it, and on the folder with 1.2's `Legacy.exe` alone, with records of its own. The launcher's windows (step 8) weren't tried |
+| 25 December 2026 | English 1.0, 1.1, 1.2 | Linux | Steps 1 to 4 of [A playthrough by hand](#a-playthrough-by-hand), on a fresh install of the DVD, the DVD's files and image, and folders made of the install with each patch's files laid over it (1.1, 1.2, one with 1.2's `Legacy.exe` alone, one without the English marker: both an unknown release); the 1.0 install imported, 14,489 files and 3,326,444,911 bytes, the same sizes and a sample of 205 files' MD5s as the install; the game-files test on 1.0, 1.1 and 1.2, on a copy of the 1.0 install without `DirectX/`, as an import leaves it, and on the folder with 1.2's `Legacy.exe` alone, with records of its own. The launcher's windows (step 9) weren't tried |

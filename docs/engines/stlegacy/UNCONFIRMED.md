@@ -182,6 +182,16 @@ What Reluva does that hasn't been checked against the running original.
   material files are named `<model>_<node>` for a model's node; where
   the program builds the name isn't traced
   ([formats/m3d.md](formats/m3d.md#overview)).
+- **A model's nodes are placed as the viewer places them.** A node's
+  transform taken as its axis rows then its position, a mesh's vertices
+  in its node's space, and Direct3D's y-up left-handed axes: the ships
+  come out whole and their names read the right way round. Settled by
+  the program's drawing of a node
+  ([systems/viewer.md](systems/viewer.md#models)).
+- **Which material file a chunk geometry file takes.** The name less
+  the fewest digits at its end that names a file: every one of the 598
+  finds one, but how the program numbers them isn't traced past 0x558f44
+  ([systems/viewer.md](systems/viewer.md#models)).
 - **What a model's untraced numbers mean.** The lighting materials'
   model and flags, the mesh's last byte, the chunk geometry's header and
   per-chunk number, the chunk material files' last number, and the
@@ -239,6 +249,10 @@ What Reluva does that hasn't been checked against the running original.
   `System`, so the editor keeps its window's font. Whether Windows has a
   face of that name isn't known. Settled by the map editor running on
   Windows ([systems/running.md](systems/running.md#what-the-program-calls)).
+
+- **A font's character advances by its width.** The viewer's sample
+  line is drawn so; the program's text drawer isn't traced. Settled by
+  it ([systems/viewer.md](systems/viewer.md#fonts)).
 
 - **Other editions keep the same file names,** so the German edition and
   Direct2Drive's download are found as an unknown release. Settled by

@@ -203,4 +203,41 @@ inline Bytes makeChunkGeometry() {
     return geometry;
 }
 
+/**
+ * A Bink movie of `frames` frames at 25 a second, 20 x 10, its video data
+ * zeros, with one track of a silent audio block on the first frame.
+ */
+inline std::vector<uint8_t> makeMovie(uint32_t frames) {
+    std::vector<uint8_t> f = {'B', 'I', 'K', 'i'};
+    auto u32 = [&](uint32_t v) {
+        for (int i = 0; i < 4; i++)
+            f.push_back(uint8_t(v >> (8 * i)));
+    };
+    auto u16 = [&](uint16_t v) { f.push_back(uint8_t(v)), f.push_back(uint8_t(v >> 8)); };
+    u32(0), u32(frames), u32(512), u32(frames), u32(20), u32(10), u32(25), u32(1), u32(0), u32(1);
+    u16(0), u16(2);            // the track's largest decoded size
+    u16(22050), u16(1u << 12); // rate; DCT, mono
+    u32(1);                    // its ID
+    const size_t index = f.size();
+    for (uint32_t i = 0; i <= frames; ++i)
+        u32(0);
+    // An audio packet: the 1,920 bytes it decodes to, then a block of
+    // zeros, which is silence.
+    std::vector<uint8_t> block(4 + 32, 0);
+    block[0] = uint8_t(1920 & 0xff), block[1] = uint8_t(1920 >> 8);
+    for (uint32_t i = 0; i < frames; ++i) {
+        const uint32_t at = uint32_t(f.size());
+        for (int b = 0; b < 4; b++)
+            f[index + 4 * i + size_t(b)] = uint8_t((at | (i == 0 ? 1 : 0)) >> (8 * b));
+        const std::vector<uint8_t> packet = i == 0 ? block : std::vector<uint8_t>{};
+        u32(uint32_t(packet.size()));
+        f.insert(f.end(), packet.begin(), packet.end());
+        f.insert(f.end(), 64, 0);
+    }
+    const uint32_t end = uint32_t(f.size());
+    for (int b = 0; b < 4; b++)
+        f[index + 4 * frames + size_t(b)] = uint8_t(end >> (8 * b));
+    return f;
+}
+
 } // namespace reluva::stlegacy::testing

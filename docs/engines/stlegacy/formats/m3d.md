@@ -146,7 +146,10 @@ only kind the loader takes (0x6d9588).
   definition's model; then summaries. `reluva-tool stlegacy models <game
   folder> <model>` shows a model's node tree, meshes and textures, or a
   chunk file's chunks.
-- Not done yet: the BSP trees, drawing a model.
+- The data viewer's Models and Chunks pages draw them, each face group
+  with its diffuse texture, not as the game's effects do
+  ([viewer.md](../systems/viewer.md#models)).
+- Not done yet: the BSP trees, the game's own drawing of a model.
 
 ### Unsupported
 

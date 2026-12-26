@@ -30,11 +30,14 @@ a second or more, and the busiest skirmish there is, four fleets, whose
 battle runs at about 30, below it for much of the time. So [the
 gate](PLAN.md#the-gate) chose a native engine, with the missions' DLLs
 hosted; the hosted program stays as a probe of what the original does.
-The native engine's readers have begun with the text-like data:
-`db.pak`, the object definitions, the XML, the C-like settings,
-`config.cfg` and the sound database all read, every file of each
-release, and files are found as the program finds them
+The native engine's readers are done: `db.pak`, the object definitions,
+the XML, the C-like settings, `config.cfg`, the sound database, the
+sprite tables, the maps and the models all read, every file of each
+release but the 11 models the program refuses or would read past the
+end of, and files are found as the program finds them
 ([systems/game-files.md](systems/game-files.md#reading-the-games-data)).
+The data viewer shows them, a page for each kind, with the textures,
+sounds, music and movies ([systems/viewer.md](systems/viewer.md)).
 
 ## Using it
 
@@ -86,6 +89,11 @@ Then, in the launcher:
   multiplayer is over the network. Joystick events aren't declared, as
   nothing is read yet.
 - **Settings:** none of its own yet, for the game or the engine.
+- **The data viewer:** `reluva-viewer <its name in the launcher>`, or
+  `reluva-viewer <the install>`: its pages, Models, Chunks, Textures,
+  Sprites, Fonts, Sounds, Music, Movies, ODFs and Maps, and their keys,
+  are in [systems/viewer.md](systems/viewer.md#in-reluva). Tab moves
+  between them, Esc leaves.
 
 ## This folder
 
@@ -94,6 +102,7 @@ Then, in the launcher:
 | This page | The game, where the engine stands, how to use it |
 | [PLAN.md](PLAN.md) | The goal, the phases and the decisions |
 | [systems/game-files.md](systems/game-files.md) | The game's files: the install, its releases and how they're told apart, what an import copies |
+| [systems/viewer.md](systems/viewer.md) | The data viewer: its pages, what each shows of the game's files, and what it can't |
 | [systems/running.md](systems/running.md) | The game's own code run in Reluva's x86 interpreter: what it calls that nothing stands in for, how far the program's start gets, the missions' interface |
 | [research/](research/README.md) | Working notes: the first look at the game's files (the program, the missions, the data, graphics, sound and movies, the disc and install, published sources), and what to record on the original |
 | [research/to-record.md](research/to-record.md) | What to record on the original, for a person with Windows and a Direct3D 9 card |
@@ -126,14 +135,15 @@ them is written.
 | `missions/` | The missions' interface as `Legacy.exe` has it (`script_interface`), the game's objects made up (`FakeGame`), and the probe that loads and runs a mission's pair of DLLs (`probeMission`) |
 | `formats/` | The readers of the game's files: `db.pak` (`pak`), object definitions (`odf`), C-like settings (`c_header`, on `c_tokens`), the sound database (`database`), `config.cfg` (`config`), sprite tables (`sprite_table`), maps (`sol`), models (`m3d`) |
 | `game_files.cpp`, `game_files.h` | The install as the program finds its files (`GameFiles`): the file system's order, the item cache's folders, `db.pak` or the loose object definitions, textures and models by name |
-| `tools/` | `reluva-tool stlegacy` commands (`reluva-tool help stlegacy` lists them): `files`, `verify`, `start`, `run` and `mission`; `pak`, `odf`, `xml`, `headers`, `config` and `tables` (`data.cpp`); `spr`, `maps` and `models` (`assets.cpp`), with what the two share in `listing.h` |
+| `pages/` | The data viewer: its pages (`makePages`), what they share (`ViewerData`, `ListPage`, the drawing), and the viewer's `MetaViewer` |
+| `tools/` | `reluva-tool stlegacy` commands (`reluva-tool help stlegacy` lists them): `files`, `verify`, `start`, `run` and `mission`; `pak`, `odf`, `xml`, `headers`, `config` and `tables` (`data.cpp`); `spr`, `maps` and `models` (`assets.cpp`), with what the two share in `listing.h`; `pages` and `page`, the viewer's pages without a window (`pages.cpp`) |
 
 ## Tests
 
 - `reluva-tests stlegacy` runs its unit tests (detection, import, the
   program's start, the missions, the text-like data, and the sprite
   tables, maps and models, on files made in the tests) and its
-  engine test (`tests/engines/stlegacy/`).
+  engine test, with the viewer's pages (`tests/engines/stlegacy/`).
 - Its game-files test, with your own install:
   [TESTING.md](TESTING.md#the-game-files-test).
 - What they cover, and what to check by hand: [TESTING.md](TESTING.md).
