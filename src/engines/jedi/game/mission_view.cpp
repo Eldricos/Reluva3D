@@ -107,9 +107,7 @@ void MissionView::begin(const Mission &mission, const GameSettings &settings) {
 }
 
 void MissionView::set(const GameSettings &settings) {
-    _renderer->setFrame(frameOfSize(settings.screenSize));
-    _renderer->setColumnStep(1 << settings.graphicDetail);
-    _renderer->setModelPlainness(settings.shipDetail);
+    _renderer->set({frameOfSize(settings.screenSize), 1 << settings.graphicDetail, settings.shipDetail});
     const double power = kGammaPowers[size_t(settings.gamma)];
     for (size_t i = 0; i < _brighter.size(); ++i)
         _brighter[i] = uint8_t(maths::pow(double(i) / kFullChannel, power) * kFullChannel);
@@ -160,11 +158,12 @@ void MissionView::drawWeapon(const Mission &mission) {
         const WeaponPicture &place = kWeapons[kind][picture];
         const Player::Sway lean = mission.player().lean();
         const Player::Sway sway = weapon.isSteady() ? Player::Sway() : step;
-        _renderer->drawInFront(_weapons[kind][picture], place.x + lean.x + sway.x + weapon.offsetX(),
-                               place.y + lean.y + sway.y + weapon.offsetY() + lower, kWeaponDistance);
+        _renderer->drawInFront(_weapons[kind][picture], fromWhole(place.x + lean.x + sway.x + weapon.offsetX()),
+                               fromWhole(place.y + lean.y + sway.y + weapon.offsetY() + lower), kWeaponDistance);
     }
     if (mission.state().worn.mask)
-        _renderer->drawInFront(_mask, kMaskX - (step.x >> 3), kMaskY + (step.y >> 2) + lower, kMaskDistance);
+        _renderer->drawInFront(_mask, fromWhole(kMaskX - (step.x >> 3)), fromWhole(kMaskY + (step.y >> 2) + lower),
+                               kMaskDistance);
 }
 
 void MissionView::mixColors(const Mission &mission) {

@@ -5,7 +5,10 @@
 
 #include "engines/jedi/formats/text.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdint>
+#include <type_traits>
 
 namespace reluva::jedi {
 
@@ -53,8 +56,75 @@ constexpr Fixed divide(Fixed a, Fixed b) {
     return quotient == Fixed(quotient) ? Fixed(quotient) : Fixed(uint32_t(dividend));
 }
 
+/**
+ * What pictures larger than the original's are worked out in: the same sums,
+ * without the small errors that would show there, and without an end that
+ * places on a larger screen would run past.
+ */
+using Fine = double;
+
+///@{
+constexpr Fine add(Fine a, Fine b) {
+    return a + b;
+}
+constexpr Fine subtract(Fine a, Fine b) {
+    return a - b;
+}
+constexpr Fine multiply(Fine a, Fine b) {
+    return a * b;
+}
+constexpr Fine divide(Fine a, Fine b) {
+    return b == 0 ? 0 : a / b;
+}
+///@}
+
+/** The whole number below, or for a Fine one past any screen, one that's still past it. */
+///@{
+constexpr int wholePart(Fixed value) {
+    return value >> 16;
+}
+inline int wholePart(Fine value) {
+    constexpr Fine kFar = 1 << 30;
+    return int(std::floor(std::clamp(value, -kFar, kFar)));
+}
+///@}
+inline int toWhole(Fine value) {
+    return wholePart(value + 0.5);
+}
+
+/** One of the game's numbers, or a whole one, as either kind. */
+///@{
+template<typename Number>
+constexpr Number toNumber(Fixed value) {
+    if constexpr (std::is_same_v<Number, Fixed>)
+        return value;
+    else
+        return toDouble(value);
+}
+template<typename Number>
+constexpr Number wholeNumber(int value) {
+    if constexpr (std::is_same_v<Number, Fixed>)
+        return fromWhole(value);
+    else
+        return value;
+}
+///@}
+
+/** Back to one of the game's: of a Fine one past the end, the nearest there is. */
+///@{
+constexpr Fixed toFixed(Fixed value) {
+    return value;
+}
+inline Fixed toFixed(Fine value) {
+    return Fixed(std::floor(std::clamp(value * kOne, -2147483648.0, 2147483647.0)));
+}
+///@}
+
 /** The square root, dropped downwards, as the game works it out in 32 bits: of a negative number it's of no use (0x8a0a4). */
 Fixed squareRoot(Fixed value);
+inline Fine squareRoot(Fine value) {
+    return std::sqrt(value);
+}
 
 /** How long (dx, dz) is; halved first, so that a long one's square fits (0x579bc). */
 Fixed distanceOf(Fixed dx, Fixed dz);
@@ -94,35 +164,60 @@ struct Heading {
 Heading headingOf(Fixed dx, Fixed dz);
 
 /** A place or a direction; y grows downwards. */
-struct Vector3 {
-    Fixed x = 0;
-    Fixed y = 0;
-    Fixed z = 0;
+template<typename Number>
+struct VectorOf {
+    Number x = 0;
+    Number y = 0;
+    Number z = 0;
 
-    Vector3 operator+(const Vector3 &o) const { return {add(x, o.x), add(y, o.y), add(z, o.z)}; }
-    Vector3 operator-(const Vector3 &o) const { return {subtract(x, o.x), subtract(y, o.y), subtract(z, o.z)}; }
+    VectorOf operator+(const VectorOf &o) const { return {add(x, o.x), add(y, o.y), add(z, o.z)}; }
+    VectorOf operator-(const VectorOf &o) const { return {subtract(x, o.x), subtract(y, o.y), subtract(z, o.z)}; }
 };
+using Vector3 = VectorOf<Fixed>;
+
+template<typename Number>
+VectorOf<Number> toNumbers(const Vector3 &v) {
+    return {toNumber<Number>(v.x), toNumber<Number>(v.y), toNumber<Number>(v.z)};
+}
 
 /** The sum of the products of their parts. */
-Fixed dot(const Vector3 &a, const Vector3 &b);
+template<typename Number>
+Number dot(const VectorOf<Number> &a, const VectorOf<Number> &b) {
+    return add(add(multiply(a.x, b.x), multiply(a.y, b.y)), multiply(a.z, b.z));
+}
 
 /** Made 1 long, or 0 if it has no length (0x89e50). */
-Vector3 normalized(const Vector3 &v);
+template<typename Number>
+VectorOf<Number> normalized(const VectorOf<Number> &v) {
+    const Number length = squareRoot(dot(v, v));
+    if (length <= 0)
+        return {};
+    return {divide(v.x, length), divide(v.y, length), divide(v.z, length)};
+}
 
 /** Where a blast throws what is so far from it: 1 long, but for the rounding of doing it in two steps (0x4ba84). */
 Vector3 outward(const Vector3 &v);
 
 /** A turn: what each axis becomes. */
-struct Matrix3 {
-    Vector3 x{kOne, 0, 0};
-    Vector3 y{0, kOne, 0};
-    Vector3 z{0, 0, kOne};
+template<typename Number>
+struct MatrixOf {
+    VectorOf<Number> x{wholeNumber<Number>(1), 0, 0};
+    VectorOf<Number> y{0, wholeNumber<Number>(1), 0};
+    VectorOf<Number> z{0, 0, wholeNumber<Number>(1)};
 
     /** `v` turned. */
-    Vector3 operator*(const Vector3 &v) const;
+    VectorOf<Number> operator*(const VectorOf<Number> &v) const {
+        return {dot({x.x, y.x, z.x}, v), dot({x.y, y.y, z.y}, v), dot({x.z, y.z, z.z}, v)};
+    }
     /** Both turns, `first` before this one. */
-    Matrix3 operator*(const Matrix3 &first) const;
+    MatrixOf operator*(const MatrixOf &first) const { return {*this * first.x, *this * first.y, *this * first.z}; }
 };
+using Matrix3 = MatrixOf<Fixed>;
+
+template<typename Number>
+MatrixOf<Number> toNumbers(const Matrix3 &m) {
+    return {toNumbers<Number>(m.x), toNumbers<Number>(m.y), toNumbers<Number>(m.z)};
+}
 
 /** Turned by these angles (0x89578). */
 Matrix3 rotation(int pitch, int yaw, int roll);

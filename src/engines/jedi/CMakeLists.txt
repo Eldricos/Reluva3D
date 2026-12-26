@@ -86,6 +86,7 @@ reluva_add_engine(jedi
         world/renderer_objects.cpp
         world/renderer_walls.cpp
         world/scene.cpp
+        world/scene_drawer.cpp
         world/scene_loader.cpp
         world/shots.cpp
         world/view.cpp

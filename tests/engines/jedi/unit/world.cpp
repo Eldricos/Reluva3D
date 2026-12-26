@@ -40,9 +40,9 @@ void testNumbers(const std::filesystem::path &) {
     // A quarter of a turn takes what's ahead to the right.
     const Vector3 turned = rotation(0, kQuarterTurn, 0) * Vector3{0, 0, kOne};
     CHECK(turned.x == kOne && turned.y == 0 && turned.z == 0);
-    const Vector3 length = normalized({3 * kOne, 0, 4 * kOne});
+    const Vector3 length = normalized(Vector3{3 * kOne, 0, 4 * kOne});
     CHECK(std::abs(length.x - divide(3 * kOne, 5 * kOne)) <= 1 && length.y == 0);
-    CHECK(normalized({}).x == 0);
+    CHECK(normalized(Vector3{}).x == 0);
 }
 
 void testSorting(const std::filesystem::path &) {
@@ -283,7 +283,7 @@ void testPlainer(const std::filesystem::path &tmp) {
         std::ranges::fill(screen.pixels, kUntouched);
         const Frame frame = frameOfSize(size);
         SceneRenderer renderer(scene);
-        renderer.setFrame(frame);
+        renderer.set({frame});
         renderer.draw(cameraAtStart(scene), screen);
         CHECK(size_t(std::ranges::count(screen.pixels, kUntouched)) ==
               screen.pixels.size() - size_t(frame.w * frame.h));
@@ -295,7 +295,7 @@ void testPlainer(const std::filesystem::path &tmp) {
     }
     for (const int step : {2, 4}) {
         SceneRenderer renderer(scene);
-        renderer.setColumnStep(step);
+        renderer.set({{}, step});
         renderer.draw(cameraAtStart(scene), screen);
         renderer.widenColumns();
         bool areWide = true;

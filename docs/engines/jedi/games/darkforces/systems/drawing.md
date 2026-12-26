@@ -184,7 +184,7 @@ polygon's colour (`0x59c98`).
   player's eyes, and in greys behind the menu.
 - The data viewer's *Views* page goes about in the levels.
 - `reluva-tool jedi frames <install> <level> <place>...` draws one from any
-  place, and tells its checksum.
+  place, and tells its checksum; with `--scale` and `--wide`, a larger or wider one.
 - Where it knowingly differs is in
   [KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md#not-yet-as-the-original).
 

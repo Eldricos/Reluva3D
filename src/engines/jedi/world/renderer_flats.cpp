@@ -3,11 +3,12 @@
 
 // Floors, ceilings and skies.
 
-#include "engines/jedi/world/renderer.h"
+#include "engines/jedi/world/scene_drawer.h"
 
 #include "common/maths.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 
 namespace reluva::jedi {
@@ -30,20 +31,21 @@ constexpr int kPixelsAtATime = 4;
 Fixed skyPixels(const Frame &frame, int column) {
     constexpr double kWholeTurn = 6.283185307;
     constexpr Fixed kPixelsAround = fromWhole(1024);
-    const double angle = maths::atan(double(column - frame.middleX) / (frame.focal() >> 16));
+    const double angle = maths::atan(double(column - frame.middleX) / frame.distance);
     return multiply(int(angle / kWholeTurn * kFullTurn) * 4, kPixelsAround);
 }
 
 } // namespace
 
 // 0x8b2b0, 0x8b7b4
-void SceneRenderer::drawFlat(const SceneSector &sector, Flat flat) {
+template<typename Number>
+void SceneDrawer<Number>::drawFlat(const SceneSector &sector, Flat flat) {
     const bool isFloor = flat == Flat::kFloor;
     const Covering &covering = isFloor ? sector.floor : sector.ceiling;
     const Vector3 &eye = _view->camera().place;
     const FlatPlane plane{textureOf(covering.texture),
-                          subtract(isFloor ? sector.floorHeight : sector.ceilingHeight, eye.y), covering.x, covering.y,
-                          false};
+                          toNumber<Number>(subtract(isFloor ? sector.floorHeight : sector.ceilingHeight, eye.y)),
+                          toNumber<Number>(covering.x), toNumber<Number>(covering.y), false};
     if (!plane.texture)
         return;
     const int last = isFloor ? _window.bottom : _window.lastCeiling;
@@ -53,7 +55,8 @@ void SceneRenderer::drawFlat(const SceneSector &sector, Flat flat) {
 
 // Finds where the row is clear of the walls. Seen from the floor, a wall
 // stops a row that's over its foot; from the ceiling, one under its head.
-void SceneRenderer::drawFlatRow(Flat flat, int row, const FlatPlane &plane) {
+template<typename Number>
+void SceneDrawer<Number>::drawFlatRow(Flat flat, int row, const FlatPlane &plane) {
     const bool isFloor = flat == Flat::kFloor;
     const Row &ends = isFloor ? _floorStarts : _ceilingEnds;
     const auto isPast = [&](const Edge &edge) { return isFloor ? row > edge.bottomMost : row < edge.topLeast; };
@@ -116,7 +119,8 @@ void SceneRenderer::drawFlatRow(Flat flat, int row, const FlatPlane &plane) {
 }
 
 // Cuts a row to the window, whose own rows needn't be level (0x514c0).
-bool SceneRenderer::trim(int row, int &first, int &last) const {
+template<typename Number>
+bool SceneDrawer<Number>::trim(int row, int &first, int &last) const {
     if (first > _window.right || last < _window.left)
         return false;
     first = std::max(first, _window.left);
@@ -131,10 +135,19 @@ bool SceneRenderer::trim(int row, int &first, int &last) const {
     return first <= last;
 }
 
+template<typename Number>
+void SceneDrawer<Number>::drawSpan(int row, int first, int last, const FlatPlane &plane, int turnedAt) {
+    if constexpr (!std::is_same_v<Number, Fixed>)
+        return drawFineSpan(row, first, last, plane);
+    else
+        drawExactSpan(row, first, last, plane, turnedAt);
+}
+
 // 0x7b780, 0x7d58a; seen through, 0x818d5, 0x83bf9
-void SceneRenderer::drawSpan(int row, int first, int last, const FlatPlane &plane, int turnedAt) {
+template<>
+void SceneDrawer<Fixed>::drawExactSpan(int row, int first, int last, const FlatPlane &plane, int turnedAt) {
     const Fixed perRow = _view->perRow(row);
-    const Fixed ahead = multiply(plane.height, _view->frame().focal());
+    const Fixed ahead = multiply(plane.height, _view->distance());
     const Fixed sinHeight = -multiply(plane.height, _view->sinYaw());
     const Fixed cosHeight = -multiply(plane.height, _view->cosYaw());
     const Fixed across = fromWhole(turnedAt - _view->frame().middleX);
@@ -170,8 +183,41 @@ void SceneRenderer::drawSpan(int row, int first, int last, const FlatPlane &plan
         put(first + loose - 1 - i, uint32_t(from + (repeats ? i / 2 : i)));
 }
 
+template<>
+void SceneDrawer<Fine>::drawFineSpan(int row, int first, int last, const FlatPlane &plane) {
+    // The horizon's own row is as far off as half a row from it.
+    const Fine rows = std::max(std::abs(row - _view->middle()), 0.5);
+    const Fine ahead = std::abs(plane.height) * _view->distance() / rows;
+    const Fine perColumn = std::abs(plane.height) / rows;
+    const Fine across = (first - _view->frame().middleX) * perColumn;
+    const Vector3 &eye = _view->camera().place;
+    const Fine z = ahead * _view->cosYaw() + across * _view->sinYaw() + toDouble(eye.z) - plane.z;
+    const Fine x = ahead * _view->sinYaw() - across * _view->cosYaw() - toDouble(eye.x) + plane.x;
+
+    // A whole texture fills a number's 32 bits, so that it goes round by itself.
+    const auto along = [](Fine distance) {
+        const Fine textures = distance * (1 << kFlatShift) / kFlatSize;
+        return uint32_t(uint64_t((textures - std::floor(textures)) * 4294967296.0));
+    };
+    constexpr int kToPixel = 26;
+    uint32_t u = along(z);
+    uint32_t v = along(x);
+    const uint32_t stepU = along(_view->sinYaw() * perColumn);
+    const uint32_t stepV = along(-_view->cosYaw() * perColumn);
+    const std::vector<uint8_t> &pixels = plane.texture->picture.pixels;
+    const uint32_t mask = uint32_t(pixels.size()) - 1;
+    const uint8_t *shades = shadesAt(toFixed(ahead), 0);
+    uint8_t *to = pixelAt(first, row);
+    for (int column = first; column <= last; ++column, ++to, u += stepU, v += stepV) {
+        const uint8_t color = pixels[((v >> kToPixel) * kFlatSize | u >> kToPixel) & mask];
+        if (color != 0 || !plane.seeThrough)
+            *to = shades ? shades[color] : color;
+    }
+}
+
 // 0x8d0e8, 0x8d314, and with Level::kSectorLevelSky 0x8d550, 0x8d770
-void SceneRenderer::drawSky(const SceneSector &sector, Flat flat) {
+template<typename Number>
+void SceneDrawer<Number>::drawSky(const SceneSector &sector, Flat flat) {
     const bool isFloor = flat == Flat::kFloor;
     const bool isLevel = (sector.flags[0] & Level::kSectorLevelSky) != 0;
     if (!isLevel && (isFloor ? _window.firstFloor > _window.bottom : _window.lastCeiling < _window.top))
@@ -185,7 +231,7 @@ void SceneRenderer::drawSky(const SceneSector &sector, Flat flat) {
     const Fixed turned = add(multiply(camera.yaw * 4, _scene.parallaxX), covering.x);
     const Fixed raised = subtract(covering.y, multiply(camera.pitch * 4, _scene.parallaxY));
     const Frame &frame = _view->frame();
-    const Fixed step = frame.unscaled();
+    const Number step = frame.template unscaled<Number>();
     for (int x = _window.left; x <= _window.right; ++x) {
         int top = (*_window.tops)[size_t(x)];
         int bottom = (*_window.bottoms)[size_t(x)];
@@ -200,11 +246,20 @@ void SceneRenderer::drawSky(const SceneSector &sector, Flat flat) {
         drawColumn(x, top, bottom,
                    {&picture.pixels[column * size_t(picture.h)], picture.h, true,
                     subtract(subtract(fromWhole(picture.h - 1 - kScreenHeight / 2),
-                                      multiply(fromWhole(bottom - frame.middleY), step)),
+                                      toFixed(multiply(wholeNumber<Number>(bottom - frame.middleY), step))),
                              raised),
-                    step, false},
+                    toFixed(step), false},
                    nullptr);
     }
 }
+
+template void SceneDrawer<Fixed>::drawFlat(const SceneSector &sector, Flat flat);
+template void SceneDrawer<Fixed>::drawSky(const SceneSector &sector, Flat flat);
+template void SceneDrawer<Fixed>::drawSpan(int row, int first, int last, const FlatPlane &plane, int turnedAt);
+template bool SceneDrawer<Fixed>::trim(int row, int &first, int &last) const;
+template void SceneDrawer<Fine>::drawFlat(const SceneSector &sector, Flat flat);
+template void SceneDrawer<Fine>::drawSky(const SceneSector &sector, Flat flat);
+template void SceneDrawer<Fine>::drawSpan(int row, int first, int last, const FlatPlane &plane, int turnedAt);
+template bool SceneDrawer<Fine>::trim(int row, int &first, int &last) const;
 
 } // namespace reluva::jedi

@@ -6,52 +6,70 @@
 #include "engines/jedi/world/sorting.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <type_traits>
 #include <utility>
 
 namespace reluva::jedi {
 
 namespace {
 
-constexpr Fixed kNearest = kOne;
-constexpr size_t kMostSplits = 40;
+// What is nearer is cut off, or moved. At the edges of a wide view, a wall
+// that the player stands against is nearer than the original's 1.
+template<typename Number>
+constexpr Number kNearest = std::is_same_v<Number, Fixed> ? wholeNumber<Number>(1) : Number(1) / 64;
+template<typename Number>
+constexpr size_t kMostSplits = std::is_same_v<Number, Fixed> ? 40 : 640;
+
+Fixed coarser(Fixed value) {
+    return value >> 4;
+}
+Fine coarser(Fine value) {
+    return value;
+}
 
 // Whether both places are on the same side of the line, with less
 // precision, so that the products fit (0x57b08).
-bool sameSide(PlanPoint a, PlanPoint b, PlanPoint one, PlanPoint other) {
-    const auto across = [&](PlanPoint p) {
-        const Fixed dx = subtract(b.x >> 4, a.x >> 4);
-        const Fixed dz = subtract(b.z >> 4, a.z >> 4);
-        return subtract(multiply(subtract(p.x >> 4, a.x >> 4), dz), multiply(dx, subtract(p.z >> 4, a.z >> 4)));
+template<typename Number>
+bool sameSide(PlanPointOf<Number> a, PlanPointOf<Number> b, PlanPointOf<Number> one, PlanPointOf<Number> other) {
+    const auto across = [&](PlanPointOf<Number> p) {
+        const Number dx = subtract(coarser(b.x), coarser(a.x));
+        const Number dz = subtract(coarser(b.z), coarser(a.z));
+        return subtract(multiply(subtract(coarser(p.x), coarser(a.x)), dz),
+                        multiply(dx, subtract(coarser(p.z), coarser(a.z))));
     };
     return multiply(across(one), across(other)) > 0;
 }
 
 // Whether all that is drawn of the wall would be on the camera's side of a place.
-bool cutsOff(const WallPiece &wall, PlanPoint place) {
-    return !sameSide(wall.from, wall.to, place, {});
+template<typename Number>
+bool cutsOff(const WallPieceOf<Number> &wall, PlanPointOf<Number> place) {
+    return !sameSide(wall.from, wall.to, place, PlanPointOf<Number>());
 }
 
 /** What is left of a wall while it's cut to the view, the camera at 0. */
+template<typename Number>
 struct Cut {
-    PlanPoint from;
-    PlanPoint to;
-    Fixed u = 0;
-    Fixed uEnd = 0;
-    Fixed dx = 0;
-    Fixed dz = 0;
-    Fixed du = 0;
+    PlanPointOf<Number> from;
+    PlanPointOf<Number> to;
+    Number side; // how far the edges of the view are from its middle, for each z
+    Number u = 0;
+    Number uEnd = 0;
+    Number dx = 0;
+    Number dz = 0;
+    Number du = 0;
 
     void measure() {
         dx = subtract(to.x, from.x);
         dz = subtract(to.z, from.z);
     }
-    void moveStart(Fixed part) {
+    void moveStart(Number part) {
         u = add(u, multiply(du, part));
         du = subtract(uEnd, u);
     }
-    void moveEnd(Fixed part) {
+    void moveEnd(Number part) {
         uEnd = add(uEnd, multiply(du, part));
         du = subtract(uEnd, u);
     }
@@ -60,28 +78,36 @@ struct Cut {
 Fixed size(Fixed value) {
     return value < 0 ? Fixed(-uint32_t(value)) : value;
 }
+Fine size(Fine value) {
+    return std::abs(value);
+}
 
-// Where it meets an edge of the view, a line on which x is as far as z.
-Fixed meeting(const Cut &cut, Fixed divisor) {
-    const Fixed product = subtract(multiply(cut.from.x, cut.to.z), multiply(cut.to.x, cut.from.z));
+// How far off it meets an edge of the view.
+template<typename Number>
+Number meeting(const Cut<Number> &cut, Number divisor) {
+    const Number product = subtract(multiply(cut.from.x, cut.to.z), multiply(cut.to.x, cut.from.z));
     return divisor != 0 ? divide(product, divisor) : product;
 }
 
-void cutLeft(Cut &cut) {
-    const Fixed z = meeting(cut, subtract(-cut.dz, cut.dx));
-    const Fixed part = size(cut.dz) > size(cut.dx) ? divide(subtract(z, cut.from.z), cut.dz)
-                                                   : divide(subtract(-z, cut.from.x), cut.dx);
-    cut.from = {-z, z};
+template<typename Number>
+void cutLeft(Cut<Number> &cut) {
+    const Number z = meeting(cut, subtract(-multiply(cut.dz, cut.side), cut.dx));
+    const Number x = -multiply(z, cut.side);
+    const Number part =
+        size(cut.dz) > size(cut.dx) ? divide(subtract(z, cut.from.z), cut.dz) : divide(subtract(x, cut.from.x), cut.dx);
+    cut.from = {x, z};
     if (part != 0)
         cut.moveStart(part);
     cut.measure();
 }
 
-void cutRight(Cut &cut) {
-    const Fixed z = meeting(cut, subtract(cut.dz, cut.dx));
-    const Fixed part =
-        size(cut.dz) > size(cut.dx) ? divide(subtract(z, cut.to.z), cut.dz) : divide(subtract(z, cut.to.x), cut.dx);
-    cut.to = {z, z};
+template<typename Number>
+void cutRight(Cut<Number> &cut) {
+    const Number z = meeting(cut, subtract(multiply(cut.dz, cut.side), cut.dx));
+    const Number x = multiply(z, cut.side);
+    const Number part =
+        size(cut.dz) > size(cut.dx) ? divide(subtract(z, cut.to.z), cut.dz) : divide(subtract(x, cut.to.x), cut.dx);
+    cut.to = {x, z};
     if (part != 0)
         cut.moveEnd(part);
     cut.measure();
@@ -95,51 +121,55 @@ struct TooNear {
 
 // Moves what is nearer than kNearest away to there: along the wall for an
 // end at the edge of the view, along the line of sight for another.
-TooNear pushAway(Cut &cut, bool leftCut, bool rightCut) {
+template<typename Number>
+TooNear pushAway(Cut<Number> &cut, bool leftCut, bool rightCut) {
+    constexpr Number kNear = kNearest<Number>;
     TooNear near;
-    const bool fromNear = cut.from.z < kNearest;
-    const bool toNear = cut.to.z < kNearest;
+    const bool fromNear = cut.from.z < kNear;
+    const bool toNear = cut.to.z < kNear;
     if (fromNear && toNear) {
         near = {leftCut, rightCut};
-        cut.from = {leftCut ? -kOne : divide(cut.from.x, cut.from.z), kNearest};
-        cut.to = {rightCut ? kOne : divide(cut.to.x, cut.to.z), kNearest};
+        cut.from = {leftCut ? -cut.side : divide(cut.from.x, cut.from.z), kNear};
+        cut.to = {rightCut ? cut.side : divide(cut.to.x, cut.to.z), kNear};
         cut.measure();
     } else if (fromNear && leftCut) {
         if (cut.dz != 0) {
-            const Fixed part = divide(subtract(kNearest, cut.from.z), cut.dz);
+            const Number part = divide(subtract(kNear, cut.from.z), cut.dz);
             cut.from.x = add(cut.from.x, multiply(cut.dx, part));
             cut.moveStart(part);
         }
-        cut.from.z = kNearest;
+        cut.from.z = kNear;
         near.from = true;
         cut.measure();
     } else if (fromNear) {
-        cut.from = {divide(cut.from.x, cut.from.z), kNearest};
+        cut.from = {divide(cut.from.x, cut.from.z), kNear};
         cut.measure();
     } else if (toNear && rightCut) {
         if (cut.dz != 0) {
-            const Fixed part = divide(subtract(kNearest, cut.to.z), cut.dz);
+            const Number part = divide(subtract(kNear, cut.to.z), cut.dz);
             cut.to.x = add(cut.to.x, multiply(cut.dx, part));
             cut.moveEnd(part);
         }
-        cut.to.z = kNearest;
+        cut.to.z = kNear;
         near.to = true;
         cut.measure();
     } else if (toNear) {
-        cut.to = {divide(cut.to.x, cut.to.z), kNearest};
+        cut.to = {divide(cut.to.x, cut.to.z), kNear};
         cut.measure();
     }
     return near;
 }
 
 /** How the depths of two walls lie. */
-bool depthsApart(const WallPiece &a, const WallPiece &b) {
+template<typename Number>
+bool depthsApart(const WallPieceOf<Number> &a, const WallPieceOf<Number> &b) {
     return std::max(a.from.z, a.to.z) < std::min(b.from.z, b.to.z) ||
            std::min(a.from.z, a.to.z) > std::max(b.from.z, b.to.z);
 }
 
 // Which of two walls hides the other in the columns both have.
-bool isBefore(const WallPiece &a, const WallPiece &b) {
+template<typename Number>
+bool isBefore(const WallPieceOf<Number> &a, const WallPieceOf<Number> &b) {
     if (depthsApart(a, b))
         return a.from.z < b.from.z;
     if (a.from.z < b.from.z)
@@ -148,8 +178,11 @@ bool isBefore(const WallPiece &a, const WallPiece &b) {
 }
 
 /** The walls sorted out so far. */
+template<typename Number>
 class Pieces {
 public:
+    using WallPiece = WallPieceOf<Number>;
+
     explicit Pieces(size_t limit) : _limit(limit) {}
 
     void add(WallPiece piece);
@@ -166,15 +199,17 @@ private:
 };
 
 // Keeps what `piece` has to the right of `around`; false if there's no room.
-bool Pieces::split(const WallPiece &piece, const WallPiece &around) {
-    if (_splits.size() == kMostSplits)
+template<typename Number>
+bool Pieces<Number>::split(const WallPiece &piece, const WallPiece &around) {
+    if (_splits.size() == kMostSplits<Number>)
         return false;
     _splits.push_back(piece);
     _splits.back().left = around.right + 1;
     return true;
 }
 
-void Pieces::add(WallPiece piece) {
+template<typename Number>
+void Pieces<Number>::add(WallPiece piece) {
     for (size_t i = 0; i < _kept.size();) {
         WallPiece &other = _kept[i];
         ++i;
@@ -224,45 +259,52 @@ void Pieces::add(WallPiece piece) {
         _kept.push_back(piece);
 }
 
-std::vector<WallPiece> Pieces::take() {
+template<typename Number>
+std::vector<WallPieceOf<Number>> Pieces<Number>::take() {
     sortAsOriginal(std::span(_kept), [](const WallPiece &a, const WallPiece &b) { return a.left > b.left; });
     return std::move(_kept);
 }
 
 } // namespace
 
-std::optional<WallPiece> fitWall(const View &view, PlanPoint from, PlanPoint to, Fixed length) {
-    Cut cut{from, to, 0, length, 0, 0, length};
+template<typename Number>
+std::optional<WallPieceOf<Number>> fitWall(const ViewOf<Number> &view, PlanPointOf<Number> from, PlanPointOf<Number> to,
+                                           Number length) {
+    const Number side = view.sideSlope();
+    const auto leftEdge = [side](const PlanPointOf<Number> &p) { return -multiply(p.z, side); };
+    const auto rightEdge = [side](const PlanPointOf<Number> &p) { return multiply(p.z, side); };
+    Cut<Number> cut{from, to, side, 0, length, 0, 0, length};
     cut.measure();
-    if ((from.z < 0 && to.z < 0) || (from.x < -from.z && to.x < -to.z) || (from.x > from.z && to.x > to.z) ||
+    if ((from.z < 0 && to.z < 0) || (from.x < leftEdge(from) && to.x < leftEdge(to)) ||
+        (from.x > rightEdge(from) && to.x > rightEdge(to)) ||
         add(multiply(-from.z, -cut.dx), multiply(-from.x, cut.dz)) < 0)
         return std::nullopt;
-    const bool leftCut = from.x < -from.z;
+    const bool leftCut = from.x < leftEdge(from);
     if (leftCut)
         cutLeft(cut);
-    const bool rightCut = to.x > to.z;
+    const bool rightCut = to.x > rightEdge(to);
     if (rightCut)
         cutRight(cut);
     // Past the camera where the edges meet behind it.
-    if ((cut.from.z < 0 || cut.to.z < 0) && !sameSide(cut.from, cut.to, {}, {0, fromWhole(-100)}))
+    if ((cut.from.z < 0 || cut.to.z < 0) && !sameSide(cut.from, cut.to, {}, {0, wholeNumber<Number>(-100)}))
         return std::nullopt;
     const TooNear near = pushAway(cut, leftCut, rightCut);
 
     const int left = view.frame().left();
     const int right = view.frame().right();
-    WallPiece piece;
+    WallPieceOf<Number> piece;
     piece.from = from;
     piece.to = to;
     piece.fullLeft = toWhole(view.columnOf(cut.from.x, cut.from.z));
     piece.fullRight = toWhole(view.columnOf(cut.to.x, cut.to.z)) - 1;
     if (near.from && piece.fullLeft > left) {
         piece.fullLeft = left;
-        cut.from.x = -kOne;
-        cut.dx = add(cut.to.x, kOne);
+        cut.from.x = -side;
+        cut.dx = add(cut.to.x, side);
     }
     if (near.to && piece.fullRight < right) {
         piece.fullRight = right;
-        cut.dx = subtract(kOne, cut.from.x);
+        cut.dx = subtract(side, cut.from.x);
     }
     if (piece.fullLeft > piece.fullRight || piece.fullLeft > right || piece.fullRight < left)
         return std::nullopt;
@@ -280,9 +322,11 @@ std::optional<WallPiece> fitWall(const View &view, PlanPoint from, PlanPoint to,
     return piece;
 }
 
-std::vector<WallPiece> visiblePieces(const std::vector<WallPiece> &walls, const Opening &opening, size_t limit) {
-    Pieces pieces(limit);
-    const auto place = [&](WallPiece piece) {
+template<typename Number>
+std::vector<WallPieceOf<Number>> visiblePieces(const std::vector<WallPieceOf<Number>> &walls,
+                                               const OpeningOf<Number> &opening, size_t limit) {
+    Pieces<Number> pieces(limit);
+    const auto place = [&](WallPieceOf<Number> piece) {
         // How far off the opening is, is taken from the walls as they're drawn.
         if ((opening.depth > piece.start.z && opening.depth > piece.endZ) || piece.left > opening.right ||
             piece.right < opening.left)
@@ -291,11 +335,19 @@ std::vector<WallPiece> visiblePieces(const std::vector<WallPiece> &walls, const 
         piece.right = std::min(piece.right, opening.right);
         pieces.add(piece);
     };
-    for (const WallPiece &wall : walls)
+    for (const WallPieceOf<Number> &wall : walls)
         place(wall);
     for (size_t i = 0; i < pieces.splits().size(); ++i)
         place(pieces.splits()[i]);
     return pieces.take();
 }
+
+template std::optional<WallPiece> fitWall(const View &view, PlanPoint from, PlanPoint to, Fixed length);
+template std::vector<WallPiece> visiblePieces(const std::vector<WallPiece> &walls, const Opening &opening,
+                                              size_t limit);
+template std::optional<WallPieceOf<Fine>> fitWall(const ViewOf<Fine> &view, PlanPointOf<Fine> from,
+                                                  PlanPointOf<Fine> to, Fine length);
+template std::vector<WallPieceOf<Fine>> visiblePieces(const std::vector<WallPieceOf<Fine>> &walls,
+                                                      const OpeningOf<Fine> &opening, size_t limit);
 
 } // namespace reluva::jedi

@@ -13,11 +13,16 @@
 namespace reluva::jedi {
 
 /** A corner of a polygon, in the view until it's put on the screen. */
-struct PolygonCorner {
-    /** The numbers a corner has. On the screen kX and kY are whole pixels. */
+struct PolygonCornerNumbers {
+    /** The numbers a corner has. On the screen kX and kY are whole pixels, counted as such. */
     enum { kX, kY, kZ, kU, kV, kLight, kNumbers };
+};
+template<typename Number>
+struct PolygonCornerOf : PolygonCornerNumbers {
+    std::array<Number, kNumbers> at{};
 
-    std::array<Fixed, kNumbers> at{};
+    /** Of kX or kY on the screen. */
+    int pixel(size_t which) const { return int(at[which]); }
 };
 
 /** How a polygon is coloured in. */
@@ -29,14 +34,20 @@ struct PolygonLook {
 };
 
 /** Cuts a polygon to what's in view; fewer than 3 corners when nothing is (0x5f934, 0x6052c, 0x61574, 0x62488). */
-std::vector<PolygonCorner> cutToView(const View &view, std::vector<PolygonCorner> corners);
+template<typename Number>
+std::vector<PolygonCornerOf<Number>> cutToView(const ViewOf<Number> &view,
+                                               std::vector<PolygonCornerOf<Number>> corners);
 
 /** Puts its corners on the screen (0x898f8). */
-void putOnScreen(const View &view, std::vector<PolygonCorner> &corners);
+template<typename Number>
+void putOnScreen(const ViewOf<Number> &view, std::vector<PolygonCornerOf<Number>> &corners);
 
 /** Goes along a polygon's edges, one way round from one corner to another, a pixel at a time. */
+template<typename Number>
 class EdgeWalk {
 public:
+    using PolygonCorner = PolygonCornerOf<Number>;
+
     /**
      * @param along Which way its steps go: PolygonCorner::kX or kY.
      * @param last The last corner to come to.
@@ -66,7 +77,7 @@ private:
     bool _divides;
     int _left = 0; // pixels on this edge
     size_t _next = 0;
-    Fixed _across = 0; // the other of kX and kY, with its fraction
+    Number _across = 0; // the other of kX and kY, with its fraction
     PolygonCorner _slope;
 };
 

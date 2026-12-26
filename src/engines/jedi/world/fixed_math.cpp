@@ -108,25 +108,6 @@ int angleOf(Fixed dx, Fixed dz) {
     return (angle >> kToAngle) & (kFullTurn - 1);
 }
 
-Fixed dot(const Vector3 &a, const Vector3 &b) {
-    return add(add(multiply(a.x, b.x), multiply(a.y, b.y)), multiply(a.z, b.z));
-}
-
-Vector3 normalized(const Vector3 &v) {
-    const Fixed length = squareRoot(dot(v, v));
-    if (length <= 0)
-        return {};
-    return {divide(v.x, length), divide(v.y, length), divide(v.z, length)};
-}
-
-Vector3 Matrix3::operator*(const Vector3 &v) const {
-    return {dot({x.x, y.x, z.x}, v), dot({x.y, y.y, z.y}, v), dot({x.z, y.z, z.z}, v)};
-}
-
-Matrix3 Matrix3::operator*(const Matrix3 &first) const {
-    return {*this * first.x, *this * first.y, *this * first.z};
-}
-
 Matrix3 rotation(int pitch, int yaw, int roll) {
     const Fixed sinPitch = sine(pitch);
     const Fixed cosPitch = cosine(pitch);

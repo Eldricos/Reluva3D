@@ -101,7 +101,7 @@ extended. The facts themselves are on their pages, each with its source.
 | `extract <archive> <name> <out>` | Writes one of them out |
 | `formats <game folder> [kind]` | Reads every file of a game's archives, or of one kind, and says what each is; `-q` for the counts alone, `-hash` for a checksum of each kind |
 | `scenes <game folder> [first]` | Plays the cut scenes without a window or waiting, and says when each came on and what it showed; `--shots <folder> <ms>` for a picture every so often, `--wav <file>` for the sound, `--music <file>` for the notes |
-| `frames <game folder> <level> [<place>]...` | Draws a level from places in it, and tells a checksum of each; `--shots <folder>` for the pictures, `--empty` without what stands in it |
+| `frames <game folder> <level> [<place>]...` | Draws a level from places in it, and tells a checksum of each; `--shots <folder>` for the pictures, `--empty` without what stands in it, `--scale <n>` and `--wide <columns>` for larger and wider ones |
 | `menus <game folder> <action>...` | Does things in the menus without a window, and tells a checksum of what's shown |
 | `music <game folder> <mission> <mood>:<ms>...` | Plays a mission's music without a sound, `stalk` or `fight` for so long each, and tells each MIDI message and marker; `--picks <n>,...` for which places to take, `--volume <n>`, `--speed <times>` |
 | `play <game folder> <level> <keys>:<frames>...` | Plays a mission without a window, from what the player's hands do, and tells where they are, what's heard and what's said; `--keys <file>` for keys from a file, `--difficulty <1 to 3>`, `--dice <n>` for where the chance starts, `--armed` for all the weapons, `--machines` and `--objects` for what moves, `--shots <folder>` for pictures |

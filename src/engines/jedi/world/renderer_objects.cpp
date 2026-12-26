@@ -4,7 +4,7 @@
 // What stands in a sector: which of it is in view, in what order it's
 // drawn, and the sprites.
 
-#include "engines/jedi/world/renderer.h"
+#include "engines/jedi/world/scene_drawer.h"
 #include "engines/jedi/world/sorting.h"
 
 #include <algorithm>
@@ -15,7 +15,8 @@ namespace reluva::jedi {
 namespace {
 
 constexpr size_t kMostObjects = 128; // in a sector
-constexpr Fixed kNearest = kOne;
+template<typename Number>
+constexpr Number kNearest = wholeNumber<Number>(1);
 // A sprite is seen from one of 32 sides.
 constexpr int kViewShift = 9;
 // How many of them are kept for the weapon to turn towards (0x4c70e).
@@ -24,41 +25,44 @@ constexpr size_t kMostDrawn = 32;
 } // namespace
 
 // 0x517a0
-bool SceneRenderer::isInView(const SceneObject &object, const Vector3 &place) const {
+template<typename Number>
+bool SceneDrawer<Number>::isInView(const SceneObject &object, const Vector &place) const {
     if (object.kind == SceneObject::Kind::kUnseen || object.isHidden)
         return false;
     if (object.kind != SceneObject::Kind::kModel)
-        return place.z >= kNearest;
-    const Fixed radius = _scene.models[size_t(object.data)].radius;
-    const Fixed far = add(place.z, radius);
-    if (far < kNearest || add(place.x, radius) < -far || subtract(place.x, radius) > far)
+        return place.z >= kNearest<Number>;
+    const Number radius = toNumber<Number>(_scene.models[size_t(object.data)].radius);
+    const Number far = add(place.z, radius);
+    const Number side = multiply(far, _view->sideSlope());
+    if (far < kNearest<Number> || add(place.x, radius) < -side || subtract(place.x, radius) > side)
         return false;
     if (subtract(place.z, radius) <= 0)
         return true;
-    const auto column = [&](Fixed x) {
-        return toWhole(divide(multiply(x, _view->frame().focal()), place.z)) + _view->frame().middleX;
+    const auto column = [&](Number x) {
+        return toWhole(divide(multiply(x, _view->distance()), place.z)) + _view->frame().middleX;
     };
     return column(subtract(place.x, radius)) <= _window.right && column(add(place.x, radius)) >= _window.left;
 }
 
 // 0x5192c
-std::vector<int> SceneRenderer::objectsInOrder(const SceneSector &sector) const {
+template<typename Number>
+std::vector<int> SceneDrawer<Number>::objectsInOrder(const SceneSector &sector) const {
     struct Placed {
         int object;
         bool isModel;
         bool isGround;
-        Fixed z;
-        Fixed distance;
+        Number z;
+        Number distance;
     };
     std::vector<Placed> placed;
     for (const int i : sector.objects) {
         const SceneObject &object = _scene.objects[size_t(i)];
-        const Vector3 place = _view->toView(object.place);
+        const Vector place = _view->toView(object.place);
         if (placed.size() == kMostObjects || !isInView(object, place))
             continue;
         const bool isModel = object.kind == SceneObject::Kind::kModel;
         placed.push_back({i, isModel, isModel && _scene.models[size_t(object.data)].isGround, place.z,
-                          isModel ? squareRoot(dot(place, place)) : 0});
+                          isModel ? squareRoot(dot(place, place)) : Number(0)});
     }
     // The farthest first, models by their distance and the rest by their depth.
     const auto isAfter = [](const Placed &a, const Placed &b) {
@@ -74,7 +78,8 @@ std::vector<int> SceneRenderer::objectsInOrder(const SceneSector &sector) const 
     return order;
 }
 
-void SceneRenderer::drawObjects(const SceneSector &sector) {
+template<typename Number>
+void SceneDrawer<Number>::drawObjects(const SceneSector &sector) {
     const std::vector<int> order = objectsInOrder(sector);
     if (order.empty())
         return;
@@ -104,7 +109,8 @@ void SceneRenderer::drawObjects(const SceneSector &sector) {
 }
 
 // 0x4c2dc
-bool SceneRenderer::drawSprite(const SceneObject &object, const SceneSprite &sprite, const Vector3 &place) {
+template<typename Number>
+bool SceneDrawer<Number>::drawSprite(const SceneObject &object, const SceneSprite &sprite, const Vector &place) {
     if (object.action < 0 || size_t(object.action) >= sprite.actions.size())
         return false;
     const Vector3 toCamera = _view->camera().place - object.place;
@@ -115,41 +121,48 @@ bool SceneRenderer::drawSprite(const SceneObject &object, const SceneSprite &spr
 }
 
 // 0x4c320
-bool SceneRenderer::drawFrame(const SceneObject &object, const SceneSprite &sprite, const SceneFrame &frame,
-                              const Vector3 &place) {
+template<typename Number>
+bool SceneDrawer<Number>::drawFrame(const SceneObject &object, const SceneSprite &sprite, const SceneFrame &frame,
+                                    const Vector &place) {
     const Picture &cell = sprite.cells[size_t(frame.cell)];
-    const Fixed perDepth = divide(kOne, place.z);
-    const auto onScreen = [&](Fixed value) { return multiply(multiply(value, _view->frame().focal()), perDepth); };
-    const Fixed leftX = subtract(place.x, frame.x);
-    const Fixed topY = subtract(place.y, subtract(frame.h, frame.y));
-    const Fixed left = add(fromWhole(_view->frame().middleX), onScreen(leftX));
-    const Fixed right = add(fromWhole(_view->frame().middleX), onScreen(add(leftX, frame.w)));
-    const Fixed top = add(_view->middle(), onScreen(topY));
-    const Fixed bottom = add(_view->middle(), onScreen(add(topY, frame.h)));
+    const Number perDepth = divide(wholeNumber<Number>(1), place.z);
+    const auto onScreen = [&](Number value) { return multiply(multiply(value, _view->distance()), perDepth); };
+    const Number leftX = subtract(place.x, toNumber<Number>(frame.x));
+    const Number topY = subtract(place.y, toNumber<Number>(subtract(frame.h, frame.y)));
+    const Number left = add(wholeNumber<Number>(_view->frame().middleX), onScreen(leftX));
+    const Number right =
+        add(wholeNumber<Number>(_view->frame().middleX), onScreen(add(leftX, toNumber<Number>(frame.w))));
+    const Number top = add(_view->middle(), onScreen(topY));
+    const Number bottom = add(_view->middle(), onScreen(add(topY, toNumber<Number>(frame.h))));
     if (toWhole(left) > _window.right || toWhole(right) < _window.left || toWhole(top) > _window.bottom ||
         toWhole(bottom) < _window.top || toWhole(left) > toWhole(right))
         return false;
 
-    const Fixed stepV = divide(fromWhole(cell.h), add(subtract(bottom, top), kOne));
-    const Fixed stepU = divide(fromWhole(cell.w), add(subtract(right, left), kOne));
+    const Number stepV = divide(wholeNumber<Number>(cell.h), add(subtract(bottom, top), wholeNumber<Number>(1)));
+    const Number stepU = divide(wholeNumber<Number>(cell.w), add(subtract(right, left), wholeNumber<Number>(1)));
     const int first = std::max(toWhole(left), _window.spriteLeft);
     const int last = std::min(toWhole(right), _window.spriteRight);
-    Fixed u = first > toWhole(left) ? multiply(stepU, fromWhole(first - toWhole(left))) : 0;
-    const uint8_t *shades = object.shines ? nullptr : shadesAt(place.z, 0);
+    Number u = first > toWhole(left) ? multiply(stepU, wholeNumber<Number>(first - toWhole(left))) : Number(0);
+    const uint8_t *shades = object.shines ? nullptr : shadesAt(toFixed(place.z), 0);
     bool isDrawn = false;
     for (int x = first; x <= last; ++x, u = add(u, stepU)) {
         if (place.z >= (*_depths)[size_t(x)])
             continue;
         const int from = std::max(toWhole(top), (*_objectTops)[size_t(x)]);
         const int to = std::min(toWhole(bottom), (*_objectBottoms)[size_t(x)]);
-        const int column = frame.flipped ? cell.w - 1 - (u >> 16) : u >> 16;
+        const int column = frame.flipped ? cell.w - 1 - wholePart(u) : wholePart(u);
         if (from > to || column < 0 || column >= cell.w)
             continue;
-        const Fixed v = multiply(fromWhole(toWhole(bottom) - to), stepV);
-        drawColumn(x, from, to, {&cell.pixels[size_t(column) * size_t(cell.h)], cell.h, false, v, stepV, true}, shades);
+        const Number v = multiply(wholeNumber<Number>(toWhole(bottom) - to), stepV);
+        drawColumn(x, from, to,
+                   {&cell.pixels[size_t(column) * size_t(cell.h)], cell.h, false, toFixed(v), toFixed(stepV), true},
+                   shades);
         isDrawn = true;
     }
     return isDrawn;
 }
+
+template void SceneDrawer<Fixed>::drawObjects(const SceneSector &sector);
+template void SceneDrawer<Fine>::drawObjects(const SceneSector &sector);
 
 } // namespace reluva::jedi

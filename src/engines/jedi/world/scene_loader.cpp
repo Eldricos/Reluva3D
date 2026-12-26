@@ -524,7 +524,7 @@ std::vector<Vector3> vertexNormals(const SceneModel &model) {
             ++count;
         }
         const Fixed n = fromWhole(count);
-        normals.push_back(vertex + normalized({divide(sum.x, n), divide(sum.y, n), divide(sum.z, n)}));
+        normals.push_back(vertex + normalized(Vector3{divide(sum.x, n), divide(sum.y, n), divide(sum.z, n)}));
     }
     return normals;
 }
