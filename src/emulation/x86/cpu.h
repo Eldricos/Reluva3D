@@ -81,7 +81,8 @@ struct CpuProfile;
  * built for the Pentium of their day) on any machine: the integer
  * instructions, the x87 floating point unit, and the few system ones such
  * code uses. Its memory is one flat arena from address 0; the first page
- * is left unmapped so that null pointers fault.
+ * is left unmapped so that null pointers fault. DOS programs have
+ * interrupts, ports and segment bases besides (setDos).
  *
  * Native code (the engine's functions, stand-ins for the system's) runs at
  * reserved addresses: a call there runs a C++ function instead, which
@@ -143,11 +144,11 @@ public:
      * writes are noted as instructions' are (noteWrite).
      */
     ///@{
-    uint8_t read8(uint32_t a) const { return valid(a, 1) ? _memory[a] : 0; }
+    uint8_t read8(uint32_t a) const { return valid(a, 1) || liveFirstPage(a, 1) ? _memory[a] : 0; }
     uint16_t read16(uint32_t a) const;
     uint32_t read32(uint32_t a) const;
     void write8(uint32_t a, uint8_t v) {
-        if (valid(a, 1)) {
+        if (valid(a, 1) || liveFirstPage(a, 1)) {
             notePageWrite(a);
             _memory[a] = v;
         }
@@ -308,9 +309,9 @@ public:
      * Asks a run on another thread to stop: it ends with an error ("stopped")
      * at the next instruction. Safe to call from any thread.
      */
-    void requestStop() { _stop.store(true, std::memory_order_relaxed); }
+    void requestStop() { _stop.fetch_or(kStopAsked, std::memory_order_relaxed); }
     /** Lets code run again after requestStop: for a call made once a run has stopped. */
-    void clearStop() { _stop.store(false, std::memory_order_relaxed); }
+    void clearStop() { _stop.fetch_and(uint8_t(~kStopAsked), std::memory_order_relaxed); }
     // Whether instructions run through the decoded-instruction cache (on by
     // default; off runs each from its bytes, as a check).
     bool cacheOn = true;
@@ -509,6 +510,84 @@ public:
      */
     void setStack(uint32_t top) { reg[ESP] = top; }
 
+    // DOS programs (docs/common/x86/cpu.md#dos-programs).
+
+    /** The segment registers, in the instruction set's order: sreg's indexes. */
+    enum SegmentRegister { kEs, kCs, kSs, kDs, kFs, kGs };
+    /** The devices at the processor's I/O ports, which IN, OUT, INS and OUTS reach. */
+    class PortBus {
+    public:
+        virtual ~PortBus() = default;
+        /** What `port` gives, `size` bytes (1, 2 or 4) of it. */
+        virtual uint32_t in(uint16_t port, int size) = 0;
+        virtual void out(uint16_t port, uint32_t value, int size) = 0;
+    };
+    /** Where an interrupt goes that the host's handler leaves: a 32-bit gate (Intel SDM vol. 3, 6.11). */
+    struct Gate {
+        uint16_t selector = 0;
+        uint32_t offset = 0;
+        bool present = false;
+        bool trap = false; // a trap gate's handler keeps IF; an interrupt gate's starts with it clear
+    };
+    /** What a DOS program's processor has that a Windows program's hasn't. */
+    struct Dos {
+        PortBus *ports = nullptr; // not owned; none: every port reads all ones, and writes go nowhere
+        /**
+         * Sees to an interrupt in C++ (INT n, INT3, INTO, INT1, or an external
+         * one), with eip past the instruction: true if it did, false to go
+         * through the vector's gate. It mustn't call back into the program.
+         */
+        std::function<bool(Cpu &cpu, uint8_t vector)> interrupt;
+        /** The vector of the external interrupt the line asks for, as an 8259A answers INTA. */
+        std::function<uint8_t(Cpu &cpu)> acknowledge;
+        /**
+         * The base of the segment `selector` names, for loading a segment
+         * register: false if it names none, and the load faults. None: every
+         * segment's base is 0.
+         */
+        std::function<bool(Cpu &cpu, uint16_t selector, uint32_t &base)> segmentBase;
+        bool firstPage = true; // the first page read and written as any other, not a fault
+    };
+    /**
+     * Runs DOS programs from now on: interrupts, ports, CLI and STI, HLT and
+     * segment bases as the processor has them, where a Windows program's
+     * faults, does nothing or keeps the model flat. Can't be undone.
+     */
+    void setDos(Dos dos);
+    bool dos() const { return _dos != nullptr; }
+    /** Sets the gate of `vector` (setDos first). */
+    void setGate(uint8_t vector, const Gate &gate);
+    /**
+     * Raises or lowers the external interrupt line, as a PIC does: while
+     * it's raised and IF is set, the interrupt is taken between two
+     * instructions (Dos::acknowledge gives its vector). On the processor's
+     * thread, between runs or from a device the program reaches (setDos
+     * first).
+     */
+    void setInterruptLine(bool raised);
+    /**
+     * Takes interrupt `vector` as INT n would, with eip where it returns to:
+     * for a fault's handler (onFault) to give the program its exception.
+     */
+    void enterInterrupt(uint8_t vector);
+    /** A segment register's selector and base, set as a load of it would (setDos first). */
+    void setSegment(int s, uint16_t selector, uint32_t base);
+    uint32_t segmentBase(int s) const { return s == kFs ? fsBase : _segmentBase[size_t(s)]; }
+    /** Whether HLT has stopped the processor until an interrupt is taken. */
+    bool halted() const { return _dos && _dos->halted; }
+    /** Why run() ended. */
+    enum class RunEnd : uint8_t {
+        kSlice,  // its instructions were run
+        kHalted, // HLT, with no interrupt to take
+        kYield,  // a native asked (yield())
+    };
+    /**
+     * Runs from the current state, as resume() does, for `instructions` at
+     * most, or until HLT halts it: for a host that runs its devices between
+     * slices, and raises their interrupts.
+     */
+    Error run(uint64_t instructions, RunEnd &end);
+
 private:
     [[noreturn]] void fault(const std::string &message, FaultKind kind = FaultKind::kNone);
     [[noreturn]] void undefined(const std::string &message) { fault(message, FaultKind::kInstruction); }
@@ -526,11 +605,71 @@ private:
         uint64_t at = _limit ? _limitAt : ~uint64_t(0);
         if (_sliceLength && _nextSlice - 1 < at)
             at = _nextSlice - 1;
+        if (_runEnd && _runEnd < at)
+            at = _runEnd;
         return at;
     }
     bool events();
     void pushSegment(int s);
     void popSegment(int s);
+    // A load of segment register `s`: its selector only in the flat model,
+    // its base too for DOS programs.
+    void loadSegment(int s, uint16_t selector);
+    [[noreturn]] void undefinedOpcode(uint8_t op);
+
+    // DOS programs' state: none for Windows programs.
+    struct DosState {
+        Dos dos;
+        std::array<Gate, 256> gates{};
+        bool line = false;
+        bool halted = false;
+        // executed() just after an STI that set IF, or a load of SS: an
+        // interrupt waits for the instruction after it (Intel SDM vol. 3,
+        // 6.8.3, and STI's page).
+        uint64_t heldAt = ~uint64_t(0);
+    };
+    std::unique_ptr<DosState> _dos;
+    // The bases of ES, CS, SS and DS (FS's is fsBase, GS's here too); any of
+    // the first four non-zero (_based), every instruction is interpreted,
+    // the cache's blocks keeping a flat model.
+    std::array<uint32_t, 6> _segmentBase{};
+    bool _based = false;
+    // run()'s end, in executed() (0: none), and whether it was reached.
+    uint64_t _runEnd = 0;
+    bool _runEnded = false;
+    // The bits of _stop: a stop asked for (requestStop), or something to see
+    // to between two instructions (attend): an interrupt, or a run to leave
+    // the cache's blocks.
+    static constexpr uint8_t kStopAsked = 1;
+    static constexpr uint8_t kAttention = 2;
+    void attend();
+    // Takes the external interrupt if the line is raised and IF set.
+    void takeInterrupt();
+    // Asks for attend() if an interrupt may be taken now.
+    void interruptWindow() {
+        if (_dos->line && (eflags & IF))
+            _stop.fetch_or(kAttention, std::memory_order_relaxed);
+    }
+    void halt();
+    void iret();
+    uint32_t portIn(uint16_t port, int size);
+    void portOut(uint16_t port, uint32_t value, int size);
+    void stringPort(uint8_t op); // INS, OUTS
+    // push() and pop() at SS's base, for the interpreter.
+    void pushStack(uint32_t v) {
+        reg[ESP] -= 4;
+        store(reg[ESP] + _segmentBase[kSs], v, 4);
+    }
+    uint32_t popStack() {
+        const uint32_t v = load(reg[ESP] + _segmentBase[kSs], 4);
+        reg[ESP] += 4;
+        return v;
+    }
+    // An access outside valid(): a fault, but in a DOS program's first page.
+    void outside(uint32_t a, uint32_t size, bool write);
+    bool liveFirstPage(uint32_t a, uint32_t size) const {
+        return _dos && _dos->dos.firstPage && uint64_t(a) + size <= _memory.size();
+    }
     void mmx(uint8_t op); // mmx.cpp: 0f 60-7f and 0f d0-ff
     uint64_t loadQword(uint32_t a) { return load(a, 4) | uint64_t(load(a + 4, 4)) << 32; }
     void storeQword(uint32_t a, uint64_t v) {
@@ -569,7 +708,8 @@ private:
         bool opSize16 = false;
         bool rep = false;
         bool repne = false;
-        uint32_t segment = 0; // a segment override's base (FS)
+        uint32_t segment = 0;    // the memory operand's segment's base: a prefix's, or DS's
+        bool overridden = false; // by a prefix
         bool hasModrm = false;
         uint8_t mod = 0;
         uint8_t regField = 0;
@@ -618,7 +758,7 @@ private:
     uint64_t _executed = 0;
     uint64_t _limit = 0;
     uint64_t _limitAt = 0;
-    std::atomic<bool> _stop{false};
+    std::atomic<uint8_t> _stop{0}; // kStopAsked, kAttention
     // The decoded-instruction cache (cpu_cache.cpp): blocks of
     // instructions, direct-mapped by their first's address.
     friend struct CachedOps;
@@ -785,7 +925,7 @@ private:
 
 RELUVA_FORCE_INLINE uint8_t *Cpu::at(uint32_t a, uint32_t size, bool write) {
     if (!valid(a, size)) [[unlikely]]
-        memoryFault(a, size, write);
+        outside(a, size, write);
     return _memory.data() + a;
 }
 
@@ -876,16 +1016,17 @@ RELUVA_FORCE_INLINE double x87Sum(double result, [[maybe_unused]] double x, [[ma
 #endif
 }
 
+// eip is an offset into CS, whose base is 0 but for DOS programs.
 inline uint32_t Cpu::fetch8() {
-    return load(eip++, 1);
+    return load(_segmentBase[kCs] + eip++, 1);
 }
 inline uint32_t Cpu::fetch16() {
-    const uint32_t v = load(eip, 2);
+    const uint32_t v = load(_segmentBase[kCs] + eip, 2);
     eip += 2;
     return v;
 }
 inline uint32_t Cpu::fetch32() {
-    const uint32_t v = load(eip, 4);
+    const uint32_t v = load(_segmentBase[kCs] + eip, 4);
     eip += 4;
     return v;
 }
@@ -919,19 +1060,23 @@ inline void Cpu::decodeModrm() {
     if (!_d.memoryOperand)
         return;
     uint32_t a = 0;
+    uint32_t base = _d.rm; // the base register (8: none)
     if (_d.rm == 4) {
         const uint32_t sib = fetch8();
         const uint32_t scale = sib >> 6;
         const uint32_t index = (sib >> 3) & 7;
-        const uint32_t base = sib & 7;
+        base = sib & 7;
         if (index != 4)
             a += reg[index] << scale;
-        if (base == 5 && _d.mod == 0)
+        if (base == 5 && _d.mod == 0) {
             a += fetch32();
-        else
+            base = 8;
+        } else {
             a += reg[base];
+        }
     } else if (_d.rm == 5 && _d.mod == 0) {
         a = fetch32();
+        base = 8;
     } else {
         a = reg[_d.rm];
     }
@@ -939,6 +1084,9 @@ inline void Cpu::decodeModrm() {
         a += uint32_t(int32_t(int8_t(fetch8())));
     else if (_d.mod == 2)
         a += fetch32();
+    // Through ESP or EBP it's SS's, unless a prefix says (Intel SDM vol. 1, 3.7.4).
+    if (_based && !_d.overridden && (base == ESP || base == EBP)) [[unlikely]]
+        _d.segment = _segmentBase[kSs];
     _d.address = a + _d.segment;
 }
 

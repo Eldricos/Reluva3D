@@ -505,6 +505,9 @@ void Cpu::runCached(uint32_t returnAddress, uint32_t nativeStart) {
             l.fpuRegs = at(fpu.regs.data()), l.fpuTop = at(&fpu.top), l.fpuTags = at(&fpu.tags);
             l.fpuControl = at(&fpu.control), l.fpuStatus = at(&fpu.status);
             l.fsBase = at(&fsBase), l.memory = _memory.data(), l.pages = _codePages.data(), l.span = _span;
+            l.low = kPageSize;
+            if (_dos && _dos->dos.firstPage) // the first page as any other
+                l.low = 0, l.span = _span + kPageSize;
             l.memoryFault = &Cpu::jitMemoryFault;
             l.executed = at(&_executed), l.countingOps = at(&_counting.ops), l.countingCount = at(&_counting.count);
             l.countingStart = at(&_counting.start);
@@ -537,14 +540,21 @@ void Cpu::runCached(uint32_t returnAddress, uint32_t nativeStart) {
     do {
         if (_codeEpoch >= codeEpochRenewal && _jitDepth == 0) [[unlikely]]
             renewCodeEpoch();
-        if (_stop.load(std::memory_order_relaxed)) { // counted, as step() counts the one it stops at
-            _instructionStart = eip;
-            if (_executed + 1 > end)
-                events();
-            ++_executed;
-            if (_tally)
-                ++_tally->stopped;
-            fault("stopped");
+        if (const uint8_t stop = _stop.load(std::memory_order_relaxed)) {
+            if (stop & kStopAsked) { // counted, as step() counts the one it stops at
+                _instructionStart = eip;
+                if (_executed + 1 > end)
+                    events();
+                ++_executed;
+                if (_tally)
+                    ++_tally->stopped;
+                fault("stopped");
+            }
+            attend();
+            if (_based) // on in the interpreter
+                return;
+            end = _run.end = eventsAt(); // (a step attend took may have reached them)
+            continue;
         }
         const uint32_t pair = slotOf(eip);
         uint8_t &recent = _recent[pair >> 1];

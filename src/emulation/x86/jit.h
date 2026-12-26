@@ -70,6 +70,7 @@ public:
         const uint8_t *memory; // its memory
         const uint8_t *pages;  // a byte per page, nonzero where code was cached
         uint32_t span;         // the memory's size less the first page (Cpu::valid)
+        uint32_t low;          // where that begins: 4096, or 0 for a DOS program's (span then the whole size)
         // Throws the fault for an access outside memory: (cpu, address,
         // size, with kWriting for a store).
         void (*memoryFault)(void *, uint32_t, uint32_t);

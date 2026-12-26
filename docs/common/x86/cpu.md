@@ -20,7 +20,9 @@ for the cache's blocks is [jit.md](jit.md). 16-bit code runs on
   (Windows' thread information block, which
   [the thread's block](windows.md#the-threads-block-and-static-tls) lays out). The segment registers hold their
   selectors and are pushed, popped and moved, but the model is flat. Its memory is one flat arena from
-  address 0 whose first page faults, so null pointers are caught. Faults
+  address 0 whose first page faults, so null pointers are caught. DOS
+  programs get segment bases, a live first page and the rest of
+  [their hooks](#dos-programs). Faults
   (bad memory, division by zero, an instruction not implemented) end the
   call with an error naming the address.
 - **`fpu.cpp`: the x87 floating point unit.** Its registers are doubles:
@@ -282,6 +284,112 @@ runs, or each instruction the Jit calls a handler for rather than
 making it (the Jit's code would have to count them); and the 16-bit
 processor of Windows 3.1's games (`Cpu16`).
 
+### DOS programs
+
+`Cpu::setDos` gives a DOS extender's 32-bit programs what they need of
+the processor and Windows programs never get. It's off unless a host
+sets it, and can't be undone; off, each instruction below does what it
+always did: `INT n`, `INT3`, `HLT`, `IN`, `OUT`, `IRET` and the rest fault
+with the same messages, `CLI` and `STI` do nothing, segment prefixes
+but FS's are ignored, and the first page faults.
+
+- **Interrupts.** `INT n`, `INT3` (vector 3), `INTO` (4, when OF is set)
+  and `INT1` (`F1`, vector 1) go to the host's handler first
+  (`Dos::interrupt`), with the vector and eip past the instruction; it
+  sets the registers and flags as a DOS or DPMI service would. If it
+  says no, or there's none, the interrupt goes through the vector's gate
+  (`Cpu::setGate`: a selector and offset, an interrupt or a trap gate) as
+  protected mode takes one at the same privilege (Intel SDM vol. 3,
+  6.12.1): EFLAGS, CS and EIP pushed, a doubleword each, then TF, NT and
+  RF cleared, and IF too through an interrupt gate. The selector is
+  pushed with its upper half zero *(inferred: the SDM leaves those bits
+  to the processor)*. A vector with neither faults (`kPrivileged`). After
+  the host's handler the code epoch moves on, as after a native, since a
+  DOS service writes memory as it likes (a file read into a buffer).
+  `IRETD` pops EIP, CS and EFLAGS (the SDM's IRET, its return to the same
+  privilege); `IRET` with an operand-size prefix a word each, keeping
+  EFLAGS' upper half. EFLAGS changes as `POPFD` changes it (IF included,
+  IOPL and NT not), as at a privilege no lower than IOPL *(guessed: how
+  a DOS extender sets IOPL for its programs isn't checked)*. A fault's
+  handler (`onFault`) can give the program its exception with
+  `Cpu::enterInterrupt(vector)`, eip at the instruction.
+- **Ports.** `IN` and `OUT` of a byte, word or doubleword, by an
+  immediate port or DX, and `INS` and `OUTS` with `REP` (to ES:EDI; from
+  DS:ESI, or a prefix's segment), go to the host's `Cpu::PortBus`. With
+  none, reads give all ones *(inferred: nothing drives an ISA bus's
+  lines, which are pulled high)*. The I/O permission bitmap and IOPL
+  aren't looked at.
+- **CLI, STI and the external interrupt.** `CLI` clears IF and `STI`
+  sets it; `PUSHFD` and `POPFD` keep IF, as they did. `setInterruptLine`
+  raises or lowers the line, as a PIC drives the processor's INTR: while
+  it's up and IF is set the interrupt is taken between two instructions,
+  its vector from `Dos::acknowledge` (the 8259A's answer to the
+  acknowledge cycle), then as `INT n` is. After an `STI` that sets IF,
+  and after a load of SS, the next instruction runs first (SDM vol. 3,
+  6.8.3, and `STI`'s page); a `POPFD` or `IRETD` that sets IF has no such
+  shadow. Every instruction that changes IF or reaches a device (`STI`,
+  `POPFD`, `IRET`, `OUT`, `INT`) is run from its bytes and ends its
+  block, and raising the line sets a bit in the stop flag, which the
+  cache's loop and the Jit's dispatch read between blocks already; so an
+  interrupt is taken at the next instruction. One raised by a
+  `setSlice` callback part way through a block waits for its end, at
+  most 15 instructions.
+- **HLT** halts the processor until an interrupt is taken, and `run()`
+  returns, saying so (`RunEnd::kHalted`, `Cpu::halted`). The next run
+  takes the interrupt if the line has been raised meanwhile and goes on
+  after the `HLT`, or returns at once without running anything. An
+  interrupt that can be taken at the `HLT` (an `STI; HLT` with the line
+  up) is, without stopping.
+- **Segment bases.** A load of DS, ES, SS, FS or GS (`MOV`, `POP`), and
+  of CS by a gate or `IRET`, takes its base from the host
+  (`Dos::segmentBase`, by the selector; false faults, leaving the
+  register as it was); with none, every base is 0. `Cpu::setSegment`
+  sets one directly. Instructions use them as the processor does (SDM
+  vol. 1, 3.7.4): DS by default, SS for the stack and for operands based
+  on ESP or EBP, ES for a string instruction's destination, CS for
+  fetching, a prefix's where there is one. The cache's blocks and the
+  Jit's code keep a flat model: while ES, CS, SS or DS has a base other
+  than 0, every instruction is interpreted (`Cpu::step`), and a load
+  that makes one so sets the stop flag's bit, so the run leaves the
+  blocks at the next instruction. FS and GS take effect only through
+  their prefixes, so the blocks run on with them: FS's base as ever,
+  GS's in the instructions with its prefix, which run from their bytes.
+  Left out: segments' limits, types and 16-bit size; `LDS`, `LES`,
+  `LSS`, `LFS`, `LGS`; far calls, jumps and returns. Natives read their
+  arguments from the stack as if SS's base were 0, and the bases aren't
+  part of a thread's context (`saveContext`).
+- **The first page** is read and written as any other memory
+  (`Dos::firstPage`, on by default), by instructions and by the host's
+  `read8` to `write32`. `Cpu::valid` still leaves it out; an access
+  there takes `load`'s and `at`'s path for addresses outside, which
+  goes on rather than faulting. The Jit's memory check starts at 0 for
+  it (`Jit::Layout::low`), so made code reads the BIOS data area
+  without going back to the interpreter.
+- **Slices: `Cpu::run(instructions, end)`** runs from the current state,
+  as `resume()` does, for that many instructions at most, counted as
+  `executed()` counts them, exactly on every path; then it returns, with
+  why (`RunEnd::kSlice`, `kHalted`, or `kYield` for a native's
+  `yield()`), and a host runs its devices and raises their interrupts
+  before the next. It's the instruction limit's way out (`Cpu::events`,
+  due at `eventsAt()`): the cache's loop runs a block whole only if it
+  ends within it, and the Jit's dispatch reads the same bound
+  (`Cpu::_run.end`). It needs no `setDos`. Windows programs' slices
+  (`setSlice`) are a callback inside a run, which goes on after it or
+  ends with a fault; they're as they were.
+
+Off, Windows programs run as they did: no native is added (none of this
+uses `addNative`), the Jit's code is the same bytes (the memory check's
+lowest address 4096, as it was), and every message and count is the
+same, which `common.unit.x86_dos` pins with the hooks off. What's left
+is a test of a pointer or a flag in the interpreter at the
+instructions above, the CS base added to each fetch, SS's to the
+interpreter's pushes and pops, and the run's end compared in `step`.
+Counted by callgrind on GCC's build, a loop of 9 instructions (a store,
+a push and pop, a call and return, two run from their bytes) for 10
+million rounds took 0.6% more host instructions in the cache's loop,
+2% fewer as native code (the build's layout), and 10% more one at a
+time, a path only natives' entries, traces and a cache turned off take.
+
 ## Sources and checks
 
 - **Where the facts come from:** Intel's published instruction set
@@ -308,6 +416,19 @@ processor of Windows 3.1's games (`Cpu16`).
   from Intel's reference: the saturation edges, shifts past the width,
   packs and unpacks, the memory forms, the aliasing with the x87, the
   thread context, and CPUID's MMX bit.
+- `tests/common/x86_dos.cpp` (`common.unit.x86_dos`) runs hand-encoded
+  programs one at a time, in the cache's loop and as native code: with
+  the hooks off, the faults and flags as they always were; `INT n` to
+  the host's handler and through interrupt and trap gates back by
+  `IRETD` and a 16-bit `IRET`, `INT3`, `INT1`, `INTO` and an exception
+  given by `enterInterrupt`; `IN`, `OUT`, `INS` and `OUTS` in each size;
+  the external interrupt held by `CLI`, taken after `STI`'s shadow, at
+  once after `POPFD` and after a device raises it, through a gate; `HLT`
+  ending runs until an interrupt, `STI; HLT`, and a halt with IF clear;
+  each segment's base and its prefix, a block loading DS part way, a
+  selector refused; the first page from made code, across its end and
+  by the stack; and `run()`'s slices to the instruction, with and without
+  DOS and with a thread's slice set, the same on every path.
 - `tests/common/cpu_counts.cpp` (`common.unit.cpu_counts`) checks each
   path's exact count for straight-line code, a loop (its body made
   native code on its second run: 24 of its 33 instructions), a full

@@ -392,10 +392,10 @@ const uint8_t *Jit::compile(const Op *ops, int count, uint32_t end, const void *
     Mark marks[64];
     int nFaults = 0;
     int nMarks = 0;
-    // Cpu::valid(eax, size), else the fault: lea ecx, [rax - 4096];
+    // Cpu::valid(eax, size), else the fault: lea ecx, [rax - low];
     // cmp ecx, span - size; ja fault.
     auto check = [&](const Op &o, int size, uint32_t writing) {
-        w.u8(0x8d), w.u8(0x88), w.u32(uint32_t(-4096));
+        w.u8(0x8d), w.u8(0x88), w.u32(0u - L.low);
         w.u8(0x81), w.u8(0xf9), w.u32(L.span - uint32_t(size));
         w.u8(0x0f), w.u8(0x87);
         faults[nFaults++] = {w.rel32(), &o, uint32_t(size) | writing};

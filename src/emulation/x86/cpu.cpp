@@ -113,24 +113,24 @@ Cpu::Cpu(uint32_t memorySize, uint32_t maxNatives)
 Cpu::~Cpu() = default;
 
 uint16_t Cpu::read16(uint32_t a) const {
-    return valid(a, 2) ? uint16_t(_memory[a] | _memory[a + 1] << 8) : 0;
+    return valid(a, 2) || liveFirstPage(a, 2) ? uint16_t(_memory[a] | _memory[a + 1] << 8) : 0;
 }
 uint32_t Cpu::read32(uint32_t a) const {
-    if (!valid(a, 4))
+    if (!valid(a, 4) && !liveFirstPage(a, 4))
         return 0;
     uint32_t v;
     std::memcpy(&v, &_memory[a], 4);
     return v;
 }
 void Cpu::write16(uint32_t a, uint16_t v) {
-    if (valid(a, 2)) {
+    if (valid(a, 2) || liveFirstPage(a, 2)) {
         notePageWrite(a); // and the next page, if it reaches in: marked with this one (build)
         _memory[a] = uint8_t(v);
         _memory[a + 1] = uint8_t(v >> 8);
     }
 }
 void Cpu::write32(uint32_t a, uint32_t v) {
-    if (valid(a, 4)) {
+    if (valid(a, 4) || liveFirstPage(a, 4)) {
         notePageWrite(a);
         std::memcpy(&_memory[a], &v, 4);
     }
@@ -197,25 +197,50 @@ void Cpu::memoryFault(uint32_t a, uint32_t size, bool write) {
 uint32_t Cpu::loadOutside(uint32_t a, int size) {
     if (readableFirstPage && a < kPageSize && a + uint32_t(size) <= kPageSize)
         return 0;
-    memoryFault(a, uint32_t(size), false);
+    outside(a, uint32_t(size), false);
+    uint32_t v = 0;
+    std::memcpy(&v, _memory.data() + a, size_t(size));
+    return v;
+}
+
+void Cpu::outside(uint32_t a, uint32_t size, bool write) {
+    if (!liveFirstPage(a, size))
+        memoryFault(a, size, write);
 }
 
 void Cpu::pushSegment(int s) {
     if (_d.opSize16) {
         reg[ESP] -= 2;
-        store(reg[ESP], sreg[size_t(s)], 2);
+        store(reg[ESP] + _segmentBase[kSs], sreg[size_t(s)], 2);
     } else {
-        push(sreg[size_t(s)]);
+        pushStack(sreg[size_t(s)]);
     }
 }
 
 void Cpu::popSegment(int s) {
-    if (_d.opSize16) {
-        sreg[size_t(s)] = uint16_t(load(reg[ESP], 2));
-        reg[ESP] += 2;
-    } else {
-        sreg[size_t(s)] = uint16_t(pop());
+    const int size = _d.opSize16 ? 2 : 4;
+    // Loaded before ESP moves, so that a selector refused leaves it.
+    loadSegment(s, uint16_t(load(reg[ESP] + _segmentBase[kSs], size)));
+    reg[ESP] += uint32_t(size);
+}
+
+void Cpu::loadSegment(int s, uint16_t selector) {
+    if (!_dos) {
+        sreg[size_t(s)] = selector;
+        return;
     }
+    uint32_t base = 0;
+    if (_dos->dos.segmentBase && !_dos->dos.segmentBase(*this, selector, base))
+        fault("segment selector " + hex(selector) + " names no segment", FaultKind::kPrivileged);
+    setSegment(s, selector, base);
+    if (s == kSs) // as STI's, so that SS and ESP can be loaded together
+        _dos->heldAt = _executed;
+}
+
+void Cpu::undefinedOpcode(uint8_t op) {
+    char buf[8];
+    std::snprintf(buf, sizeof buf, "%02x", op);
+    undefined(std::string("instruction ") + buf + " not implemented");
 }
 
 // What's due at eventsAt(): a thread's slice (another thread may run
@@ -229,6 +254,12 @@ bool Cpu::events() {
             fault(stopMessage);
         _instructionStart = eip;
         sliced = true;
+    }
+    if (_runEnd && _executed + 1 > _runEnd) {
+        _runEnd = 0;
+        _runEnded = true;
+        _yield = true;
+        return true;
     }
     if (_limit && _executed + 1 > _limitAt) {
         ++_executed; // counted, as the instruction a limit stops at always was
@@ -548,11 +579,12 @@ void Cpu::stringOp(uint8_t op) {
     const uint32_t step = (eflags & DF) ? uint32_t(-size) : uint32_t(size);
     const bool repeat = _d.rep || _d.repne;
     const bool compare = op == 0xa6 || op == 0xa7 || op == 0xae || op == 0xaf;
+    const uint32_t es = _segmentBase[kEs]; // EDI's segment, which no prefix changes
     // rep movs and rep stos forward, a run at a time.
     if (repeat && !(eflags & DF) && (op == 0xa4 || op == 0xa5) && reg[ECX]) {
         const uint64_t bytes = uint64_t(reg[ECX]) * uint32_t(size);
         const uint32_t src = reg[ESI] + _d.segment;
-        const uint32_t dst = reg[EDI];
+        const uint32_t dst = reg[EDI] + es;
         if (bytes <= 0xffffffffu && (uint64_t(dst) + bytes <= src || dst < src)) {
             uint8_t *to = atWrite(dst, uint32_t(bytes));
             const uint8_t *from = at(src, uint32_t(bytes));
@@ -566,7 +598,7 @@ void Cpu::stringOp(uint8_t op) {
     if (repeat && !(eflags & DF) && (op == 0xaa || op == 0xab) && reg[ECX]) {
         const uint64_t bytes = uint64_t(reg[ECX]) * uint32_t(size);
         if (bytes <= 0xffffffffu) {
-            uint8_t *to = atWrite(reg[EDI], uint32_t(bytes));
+            uint8_t *to = atWrite(reg[EDI] + es, uint32_t(bytes));
             const uint32_t v = readReg(size, EAX);
             if (size == 1)
                 std::memset(to, int(v & 0xff), size_t(bytes));
@@ -582,19 +614,19 @@ void Cpu::stringOp(uint8_t op) {
         switch (op) {
         case 0xa4:
         case 0xa5: // MOVS
-            store(reg[EDI], load(reg[ESI] + _d.segment, size), size);
+            store(reg[EDI] + es, load(reg[ESI] + _d.segment, size), size);
             reg[ESI] += step;
             reg[EDI] += step;
             break;
         case 0xa6:
         case 0xa7: // CMPS
-            alu(7, load(reg[ESI] + _d.segment, size), load(reg[EDI], size), size);
+            alu(7, load(reg[ESI] + _d.segment, size), load(reg[EDI] + es, size), size);
             reg[ESI] += step;
             reg[EDI] += step;
             break;
         case 0xaa:
         case 0xab: // STOS
-            store(reg[EDI], readReg(size, EAX), size);
+            store(reg[EDI] + es, readReg(size, EAX), size);
             reg[EDI] += step;
             break;
         case 0xac:
@@ -604,7 +636,7 @@ void Cpu::stringOp(uint8_t op) {
             break;
         case 0xae:
         case 0xaf: // SCAS
-            alu(7, readReg(size, EAX), load(reg[EDI], size), size);
+            alu(7, readReg(size, EAX), load(reg[EDI] + es, size), size);
             reg[EDI] += step;
             break;
         }
@@ -847,13 +879,22 @@ void Cpu::step() {
     }
     if (trace)
         trace(*this);
-    if (_executed + 1 > eventsAt()) [[unlikely]]
+    if (_executed + 1 > eventsAt()) [[unlikely]] {
         events();
+        if (_runEnded) // run()'s end, before this instruction
+            return;
+    }
     ++_executed;
-    if (_stop.load(std::memory_order_relaxed)) {
-        if (_tally)
-            ++_tally->stopped;
-        fault("stopped");
+    if (const uint8_t stop = _stop.load(std::memory_order_relaxed)) [[unlikely]] {
+        if (stop & kStopAsked) {
+            if (_tally)
+                ++_tally->stopped;
+            fault("stopped");
+        }
+        // An interrupt may come before it: runUntil comes back for it.
+        --_executed;
+        attend();
+        return;
     }
     if (_tally) [[unlikely]]
         ++_tally->stepped;
@@ -865,6 +906,8 @@ void Cpu::step() {
 // One instruction at eip, decoded from its bytes.
 void Cpu::execute() {
     _d = Decoded{};
+    if (_based) [[unlikely]]
+        _d.segment = _segmentBase[kDs];
     uint8_t op;
     while (true) {
         op = uint8_t(fetch8());
@@ -875,9 +918,13 @@ void Cpu::execute() {
         else if (op == 0xf2)
             _d.repne = true;
         else if (op == 0x64)
-            _d.segment = fsBase;
-        else if (op == 0x26 || op == 0x2e || op == 0x36 || op == 0x3e || op == 0x65 || op == 0xf0)
-            continue; // flat segments; LOCK means nothing here
+            _d.segment = fsBase, _d.overridden = true;
+        else if (op == 0x26 || op == 0x2e || op == 0x36 || op == 0x3e || op == 0x65) {
+            // Flat but for FS, and for DOS programs' segments.
+            if (_dos) [[unlikely]]
+                _d.segment = _segmentBase[size_t(op == 0x65 ? kGs : (op >> 3) & 3)], _d.overridden = true;
+        } else if (op == 0xf0)
+            continue; // LOCK means nothing here
         else if (op == 0x67)
             undefined("16-bit addressing not implemented");
         else
@@ -928,11 +975,11 @@ void Cpu::execute() {
         return;
     }
     if (op >= 0x50 && op <= 0x57) {
-        push(reg[op & 7]);
+        pushStack(reg[op & 7]);
         return;
     }
     if (op >= 0x58 && op <= 0x5f) {
-        reg[op & 7] = pop();
+        reg[op & 7] = popStack();
         return;
     }
     if (op >= 0x70 && op <= 0x7f) { // Jcc rel8
@@ -988,21 +1035,21 @@ void Cpu::execute() {
     case 0x60: { // PUSHAD
         const uint32_t sp = reg[ESP];
         for (int r = 0; r < 8; ++r)
-            push(r == ESP ? sp : reg[size_t(r)]);
+            pushStack(r == ESP ? sp : reg[size_t(r)]);
         return;
     }
     case 0x61: // POPAD
         for (int r = 7; r >= 0; --r) {
-            const uint32_t v = pop();
+            const uint32_t v = popStack();
             if (r != ESP)
                 reg[size_t(r)] = v;
         }
         return;
     case 0x68:
-        push(fetch32());
+        pushStack(fetch32());
         return;
     case 0x6a:
-        push(uint32_t(int32_t(int8_t(fetch8()))));
+        pushStack(uint32_t(int32_t(int8_t(fetch8()))));
         return;
     case 0x69: // IMUL r, r/m, imm
     case 0x6b: {
@@ -1068,7 +1115,7 @@ void Cpu::execute() {
         writeReg(osz, _d.regField, _d.address - _d.segment);
         return;
     case 0x8f: { // POP r/m
-        const uint32_t v = pop();
+        const uint32_t v = popStack();
         decodeModrm();
         writeRm(4, v);
         return;
@@ -1110,7 +1157,7 @@ void Cpu::execute() {
         decodeModrm();
         if (_d.regField > 5 || _d.regField == 1)
             undefined("MOV to segment register " + std::to_string(_d.regField));
-        sreg[_d.regField] = uint16_t(readRm(2));
+        loadSegment(_d.regField, uint16_t(readRm(2)));
         return;
     case 0x98: // CWDE / CBW
         if (osz == 2)
@@ -1127,11 +1174,13 @@ void Cpu::execute() {
     case 0x9b:
         return; // FWAIT
     case 0x9c:
-        push(eflags);
+        pushStack(eflags);
         return; // PUSHFD
     case 0x9d:  // POPFD: the flags a program may change (ID and AC too, which
                 // tell it the processor has CPUID)
-        eflags = (pop() & 0x00240fd5u) | 0x2;
+        eflags = (popStack() & 0x00240fd5u) | 0x2;
+        if (_dos) [[unlikely]]
+            interruptWindow();
         return;
     case 0x9e:
         eflags = (eflags & ~0xd5u) | (((reg[EAX] >> 8) & 0xd5u));
@@ -1183,12 +1232,12 @@ void Cpu::execute() {
     }
     case 0xc2: { // RET imm16
         const uint32_t n = fetch16();
-        eip = pop();
+        eip = popStack();
         reg[ESP] += n;
         return;
     }
     case 0xc3:
-        eip = pop();
+        eip = popStack();
         return;
     case 0xc6:
         decodeModrm();
@@ -1203,19 +1252,71 @@ void Cpu::execute() {
         const uint32_t level = fetch8();
         if (level)
             undefined("ENTER with a nesting level");
-        push(reg[EBP]);
+        pushStack(reg[EBP]);
         reg[EBP] = reg[ESP];
         reg[ESP] -= size;
         return;
     }
     case 0xc9: // LEAVE
         reg[ESP] = reg[EBP];
-        reg[EBP] = pop();
+        reg[EBP] = popStack();
         return;
     case 0xcc:
+        if (_dos) [[unlikely]] {
+            enterInterrupt(3);
+            return;
+        }
         fault("breakpoint (INT3)", FaultKind::kBreakpoint);
-    case 0xcd:
-        fault("software interrupt " + std::to_string(fetch8()));
+    case 0xcd: {
+        const uint32_t vector = fetch8();
+        if (_dos) [[unlikely]] {
+            enterInterrupt(uint8_t(vector));
+            return;
+        }
+        fault("software interrupt " + std::to_string(vector));
+    }
+    case 0xce: // INTO
+        if (!_dos)
+            undefinedOpcode(op);
+        if (eflags & OF)
+            enterInterrupt(4);
+        return;
+    case 0xf1: // INT1
+        if (!_dos)
+            undefinedOpcode(op);
+        enterInterrupt(1);
+        return;
+    case 0xcf: // IRET
+        if (!_dos)
+            undefinedOpcode(op);
+        iret();
+        return;
+    case 0xe4: // IN and OUT: by an immediate port, or DX
+    case 0xe5:
+    case 0xe6:
+    case 0xe7:
+    case 0xec:
+    case 0xed:
+    case 0xee:
+    case 0xef: {
+        if (!_dos)
+            undefinedOpcode(op);
+        const int size = (op & 1) ? osz : 1;
+        const uint16_t port = op < 0xec ? uint16_t(fetch8()) : uint16_t(reg[EDX]);
+        if (op & 2)
+            portOut(port, readReg(size, EAX), size);
+        else
+            writeReg(size, EAX, portIn(port, size));
+        return;
+    }
+    case 0x6c: // INS, OUTS
+    case 0x6d:
+    case 0x6e:
+    case 0x6f:
+        if (!_dos)
+            undefinedOpcode(op);
+        stringPort(op);
+        return;
     case 0xd7:
         writeReg(1, EAX, load(reg[EBX] + (reg[EAX] & 0xff) + _d.segment, 1));
         return; // XLAT
@@ -1237,7 +1338,7 @@ void Cpu::execute() {
     }
     case 0xe8: { // CALL rel32
         const uint32_t rel = fetch32();
-        push(eip);
+        pushStack(eip);
         eip += rel;
         return;
     }
@@ -1248,6 +1349,10 @@ void Cpu::execute() {
         eip += uint32_t(int32_t(int8_t(fetch8())));
         return;
     case 0xf4:
+        if (_dos) [[unlikely]] {
+            halt();
+            return;
+        }
         fault("HLT", FaultKind::kPrivileged);
     case 0xf5:
         eflags ^= CF;
@@ -1266,9 +1371,17 @@ void Cpu::execute() {
     case 0xf9:
         eflags |= CF;
         return;
-    case 0xfa:
+    case 0xfa: // CLI, STI: nothing to do for Windows programs
+        if (_dos) [[unlikely]]
+            eflags &= ~IF;
+        return;
     case 0xfb:
-        return; // CLI, STI: nothing to do
+        if (_dos && !(eflags & IF)) [[unlikely]] {
+            eflags |= IF;
+            _dos->heldAt = _executed;
+            interruptWindow();
+        }
+        return;
     case 0xfc:
         eflags &= ~DF;
         return;
@@ -1296,7 +1409,7 @@ void Cpu::execute() {
         }
         case 2: { // CALL r/m
             const uint32_t target = readRm(4);
-            push(eip);
+            pushStack(eip);
             eip = target;
             return;
         }
@@ -1304,17 +1417,14 @@ void Cpu::execute() {
             eip = readRm(4);
             return; // JMP r/m
         case 6:
-            push(readRm(4));
+            pushStack(readRm(4));
             return; // PUSH r/m
         default:
             undefined("far call or jump not implemented");
         }
     }
-    default: {
-        char buf[8];
-        std::snprintf(buf, sizeof buf, "%02x", op);
-        undefined(std::string("instruction ") + buf + " not implemented");
-    }
+    default:
+        undefinedOpcode(op);
     }
 }
 
@@ -1367,7 +1477,7 @@ void Cpu::runUntil(uint32_t returnAddress) {
     // A thread that yields (a native asked, by Cpu::yield) stops here, with
     // eip where it goes on from: resume() runs it again later.
     while (eip != returnAddress && !_yield) {
-        if (eip >= nativeStart || !cacheOn || trace || watchEnd > watchStart)
+        if (eip >= nativeStart || !cacheOn || trace || watchEnd > watchStart || _based)
             step();
         else
             runCached(returnAddress, nativeStart);
@@ -1529,6 +1639,212 @@ Error Cpu::resume() {
         return Error::fail(f.message);
     }
     return Error::fail("a thread returned to where nothing called it from");
+}
+
+void Cpu::setDos(Dos dos) {
+    if (!_dos)
+        _dos = std::make_unique<DosState>();
+    _dos->dos = std::move(dos);
+    // The Jit's code is made for where memory starts (Jit::Layout::low):
+    // made again from the blocks, made again in their turn.
+    _jit.reset();
+    _blocks.clear();
+    _spare.clear();
+}
+
+void Cpu::setGate(uint8_t vector, const Gate &gate) {
+    _dos->gates[vector] = gate;
+}
+
+void Cpu::setInterruptLine(bool raised) {
+    _dos->line = raised;
+    interruptWindow();
+}
+
+void Cpu::setSegment(int s, uint16_t selector, uint32_t base) {
+    sreg[size_t(s)] = selector;
+    _segmentBase[size_t(s)] = base;
+    if (s == kFs)
+        fsBase = base;
+    const bool based = (_segmentBase[kEs] | _segmentBase[kCs] | _segmentBase[kSs] | _segmentBase[kDs]) != 0;
+    if (based && !_based) // out of the cache's blocks, which keep a flat model
+        _stop.fetch_or(kAttention, std::memory_order_relaxed);
+    _based = based;
+}
+
+// Between two instructions (in step, or between blocks): what kAttention
+// asked to be seen to.
+void Cpu::attend() {
+    _instructionStart = eip; // for a fault taking the interrupt
+    _stop.fetch_and(uint8_t(~kAttention), std::memory_order_relaxed);
+    if (_dos)
+        takeInterrupt();
+}
+
+void Cpu::takeInterrupt() {
+    DosState &d = *_dos;
+    if (!d.line || !(eflags & IF))
+        return;
+    if (_executed == d.heldAt) {
+        // The instruction after STI first: one step, then the interrupt.
+        const uint64_t held = d.heldAt;
+        d.heldAt = ~uint64_t(0);
+        step();
+        if (_runEnded) { // run()'s end came first: still held when it's run
+            d.heldAt = held;
+            return;
+        }
+        if (!d.line || !(eflags & IF) || _yield)
+            return;
+    }
+    if (!d.dos.acknowledge)
+        fault("an external interrupt, with no Dos::acknowledge for its vector");
+    const uint8_t vector = d.dos.acknowledge(*this);
+    d.halted = false;
+    enterInterrupt(vector);
+}
+
+void Cpu::enterInterrupt(uint8_t vector) {
+    DosState &d = *_dos;
+    if (d.dos.interrupt && d.dos.interrupt(*this, vector)) {
+        ++_codeEpoch; // it may have written code: blocks check theirs again
+        return;
+    }
+    const Gate &g = d.gates[vector];
+    if (!g.present)
+        fault("interrupt " + std::to_string(vector) + " has no gate", FaultKind::kPrivileged);
+    uint32_t base = 0;
+    if (d.dos.segmentBase && !d.dos.segmentBase(*this, g.selector, base))
+        fault("interrupt " + std::to_string(vector) + "'s gate names no segment", FaultKind::kPrivileged);
+    // At the same privilege, as a DOS extender's programs take theirs
+    // (Intel SDM vol. 3, 6.12.1): EFLAGS, CS and EIP on the stack, and TF,
+    // NT and RF cleared; IF too, through an interrupt gate.
+    pushStack(eflags);
+    pushStack(sreg[kCs]);
+    pushStack(eip);
+    eflags &= ~(TF | 0x4000u | 0x10000u);
+    if (!g.trap)
+        eflags &= ~IF;
+    setSegment(kCs, g.selector, base);
+    eip = g.offset;
+}
+
+void Cpu::iret() {
+    // As its return to the same privilege (Intel SDM vol. 2, IRET): read
+    // before ESP moves, so that a CS refused leaves the stack.
+    const uint32_t top = reg[ESP] + _segmentBase[kSs];
+    if (_d.opSize16) {
+        const uint32_t to = load(top, 2);
+        const uint16_t cs = uint16_t(load(top + 2, 2));
+        const uint32_t flags = load(top + 4, 2);
+        loadSegment(kCs, cs);
+        reg[ESP] += 6;
+        eip = to;
+        eflags = (eflags & 0xffff0000u) | (flags & 0x0fd5u) | 0x2;
+    } else {
+        const uint32_t to = load(top, 4);
+        const uint16_t cs = uint16_t(load(top + 4, 4));
+        const uint32_t flags = load(top + 8, 4);
+        loadSegment(kCs, cs);
+        reg[ESP] += 12;
+        eip = to;
+        eflags = (flags & 0x00240fd5u) | 0x2; // POPFD's
+    }
+    interruptWindow();
+}
+
+void Cpu::halt() {
+    _dos->halted = true;
+    if (_dos->line && (eflags & IF)) { // taken at once, at the next boundary
+        _stop.fetch_or(kAttention, std::memory_order_relaxed);
+        return;
+    }
+    // The run ends, out of the Jit's code too (its dispatch sees the bit).
+    _yield = true;
+    _stop.fetch_or(kAttention, std::memory_order_relaxed);
+}
+
+uint32_t Cpu::portIn(uint16_t port, int size) {
+    const uint32_t m = mask(size);
+    // Nothing there: the bus floats high (inferred).
+    return _dos->dos.ports ? _dos->dos.ports->in(port, size) & m : m;
+}
+
+void Cpu::portOut(uint16_t port, uint32_t value, int size) {
+    if (_dos->dos.ports)
+        _dos->dos.ports->out(port, value & mask(size), size);
+}
+
+void Cpu::stringPort(uint8_t op) {
+    const int size = (op & 1) ? (_d.opSize16 ? 2 : 4) : 1;
+    const uint32_t step = (eflags & DF) ? uint32_t(-size) : uint32_t(size);
+    const bool repeat = _d.rep || _d.repne;
+    const uint16_t port = uint16_t(reg[EDX]);
+    while (!repeat || reg[ECX]) {
+        if (op < 0x6e) { // INS: to ES:EDI
+            const uint32_t to = reg[EDI] + _segmentBase[kEs];
+            at(to, uint32_t(size), true); // checked before the port's read, which may change it
+            store(to, portIn(port, size), size);
+            reg[EDI] += step;
+        } else { // OUTS: from DS:ESI, or a prefix's segment
+            portOut(port, load(reg[ESI] + _d.segment, size), size);
+            reg[ESI] += step;
+        }
+        if (!repeat)
+            break;
+        --reg[ECX];
+    }
+}
+
+Error Cpu::run(uint64_t instructions, RunEnd &end) {
+    end = RunEnd::kSlice;
+    if (instructions == 0)
+        return Error::success();
+    if (_dos) {
+        // An interrupt that came between runs, or one a halt waits for.
+        _stop.fetch_or(kAttention, std::memory_order_relaxed);
+        if (_dos->halted && !(_dos->line && (eflags & IF))) {
+            end = RunEnd::kHalted;
+            return Error::success();
+        }
+    }
+    const uint32_t never = _nativeBase - kNativeStride; // call()'s return address, which this never reaches
+    if (_depth == 0) {
+        _limitAt = _executed + _limit;
+        faultEip = 0;
+    }
+    struct Slice {
+        Cpu &cpu;
+        Slice(Cpu &c, uint64_t length) : cpu(c) {
+            c._runEnd = c._executed + length;
+            c._runEnded = false;
+        }
+        ~Slice() {
+            cpu._runEnd = 0;
+            cpu._runEnded = false;
+        }
+        Slice(const Slice &) = delete;
+        Slice &operator=(const Slice &) = delete;
+    } slice(*this, instructions);
+    const Entered run(*this, 0xffffffffu); // a stack of its own
+    try {
+        runOn(never);
+        if (_yield) {
+            _yield = false;
+            end = halted() ? RunEnd::kHalted : _runEnded ? RunEnd::kSlice : RunEnd::kYield;
+            return Error::success();
+        }
+    } catch (Yield &) {
+        end = RunEnd::kYield;
+        return Error::success();
+    } catch (Fault &f) {
+        if (faultEip == 0 || _depth == 1) {
+            faultReg = reg;
+            faultEip = _instructionStart;
+        }
+        return Error::fail(f.message);
+    }
+    return Error::fail("a run returned to where nothing called it from");
 }
 
 } // namespace reluva::x86
