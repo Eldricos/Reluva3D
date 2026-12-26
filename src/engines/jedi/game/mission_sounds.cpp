@@ -44,10 +44,10 @@ void MissionSounds::pause(bool on) {
         _mixer->setPaused(playing.handle, on);
 }
 
-int MissionSounds::play(const std::string &name) {
+int MissionSounds::play(const std::string &name, bool loops) {
     Playing playing;
     playing.levels = {audio::kImuseMaxVolume, kMiddlePan};
-    return start(name, playing, false);
+    return start(name, playing, loops);
 }
 
 int MissionSounds::playAt(const std::string &name, const Vector3 &place, bool loops) {
@@ -64,6 +64,15 @@ void MissionSounds::stop(int number) {
         return;
     _mixer->stop(playing->second.handle);
     _playing.erase(playing);
+}
+
+void MissionSounds::move(int number, const Vector3 &place) {
+    const auto playing = _playing.find(number);
+    if (playing == _playing.end())
+        return;
+    playing->second.place = place;
+    playing->second.levels = levelsAt(place);
+    send(playing->second);
 }
 
 void MissionSounds::listenFrom(const Camera &ears) {

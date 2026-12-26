@@ -29,6 +29,7 @@ namespace {
 void testNumbers(const std::filesystem::path &) {
     CHECK(multiply(-1, kHalf) == -1 && multiply(3 * kOne, kHalf) == kOne + kHalf);
     CHECK(divide(-kOne, 3 * kOne) == -0x5555 && divide(kOne, 0) == 0);
+    CHECK(divide(0x4000 * kOne, kHalf) == 0); // too large: what's left in the register it divides from
     CHECK(toWhole(kHalf) == 1 && toWhole(-kHalf) == 0 && toWhole(-kHalf - 1) == -1);
     CHECK(squareRoot(0) == 0 && squareRoot(kOne) == kOne && squareRoot(2 * kOne) == 0x16a09);
     CHECK(sine(0) == 0 && sine(kQuarterTurn) == kOne && sine(3 * kQuarterTurn) == -kOne);

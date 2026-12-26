@@ -36,7 +36,7 @@ private:
 
     /** From the one they're at, one after another. */
     Outcome playMissions(Agent &agent);
-    MissionPlay::Outcome playMission(const Agent &agent);
+    MissionPlay::Outcome playMission(const Agent &agent, Belongings &carried);
     bool brief(Agent &agent);
     bool playScene(int number);
     void keep(const Error &err);

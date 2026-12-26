@@ -32,12 +32,14 @@ public:
     /** Holds them all where they are. */
     void pause(bool on);
 
-    /** @return Its number, for stop(); 0 if it isn't heard. */
+    /** @return Its number, for stop() and move(); 0 if it isn't heard. */
     ///@{
-    int play(const std::string &name);
+    int play(const std::string &name, bool loops = false);
     int playAt(const std::string &name, const Vector3 &place, bool loops);
     ///@}
     void stop(int number);
+    /** Puts one from a place somewhere else. */
+    void move(int number, const Vector3 &place);
 
     /** Hears them from somewhere else: those that go on for long follow. */
     void listenFrom(const Camera &ears);

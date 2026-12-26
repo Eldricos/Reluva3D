@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/types.h"
+#include "engines/jedi/world/collision.h"
 #include "engines/jedi/world/scene.h"
 #include "engines/jedi/world/view.h"
 #include "engines/jedi/world/wall_pieces.h"
@@ -33,6 +34,14 @@ public:
 
     /** Draws on a screen of kScreenWidth by kScreenHeight, whose top and bottom rows it leaves. */
     void draw(const Camera &camera, Surface &screen);
+    /** Draws a picture over the last one, by the light at a distance in it; colour 0 is see-through. */
+    void drawInFront(const Picture &picture, int x, int y, Fixed distance);
+
+    /** What was in the last picture: every wall, by sectors, and the first objects. */
+    ///@{
+    const std::vector<WallPlace> &drawnWalls() const { return _drawnWalls; }
+    const std::vector<int> &drawnObjects() const { return _drawnObjects; }
+    ///@}
 
 private:
     using Row = std::array<int, kScreenWidth>;
@@ -199,13 +208,16 @@ private:
     void drawObjects(const SceneSector &sector);
     bool isInView(const SceneObject &object, const Vector3 &place) const;
     std::vector<int> objectsInOrder(const SceneSector &sector) const;
-    void drawSprite(const SceneObject &object, const SceneSprite &sprite, const Vector3 &place);
-    void drawFrame(const SceneObject &object, const SceneSprite &sprite, const SceneFrame &frame, const Vector3 &place);
+    /** These two, and drawModel, say whether any of it was in the window. */
+    ///@{
+    bool drawSprite(const SceneObject &object, const SceneSprite &sprite, const Vector3 &place);
+    bool drawFrame(const SceneObject &object, const SceneSprite &sprite, const SceneFrame &frame, const Vector3 &place);
+    ///@}
     ///@}
 
     // renderer_models.cpp
     ///@{
-    void drawModel(const SceneObject &object, const SceneModel &model);
+    bool drawModel(const SceneObject &object, const SceneModel &model);
     void drawDots(const std::vector<Vector3> &vertices, uint8_t color);
     void drawPolygon(const std::vector<PolygonCorner> &corners, const PolygonLook &look);
     void drawPolygonColumn(int x, const PolygonLook &look, PolygonCorner &upper, PolygonCorner &lower);
@@ -218,6 +230,8 @@ private:
     /** Which colours to use at a distance (0x50ef8), or nullptr for the picture's own. */
     const uint8_t *shadesAt(Fixed z, int wallLight) const;
     const uint8_t *shadesOf(int level) const;
+    /** How much the light of who's looking gives at a distance. */
+    int beamAt(Fixed z) const;
     void drawColumn(int x, int top, int bottom, const Column &column, const uint8_t *shades);
     uint8_t *pixelAt(int x, int row) { return &_screen->pixels[size_t(row) * size_t(kScreenWidth) + size_t(x)]; }
     const SceneSector &sectorOf(int index) const { return _scene.sectors[size_t(index)]; }
@@ -229,6 +243,8 @@ private:
     Surface *_screen = nullptr;
     std::optional<View> _view;
     std::vector<Seen> _seen;
+    std::vector<WallPlace> _drawnWalls;
+    std::vector<int> _drawnObjects;
     /** How much of what the original has room for is used up. */
     ///@{
     size_t _fitted = 0;

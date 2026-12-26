@@ -56,9 +56,9 @@ Between a line with `SEQ` and one with `SEQEND`, a setting a line, read at
 | `BOSS:` | 18 | Its death moves the elevator named `boss` to its next stop (`mohc`, for the last Dark Trooper) |
 | `EYE:` | 14 | The player sees from it |
 | `MASTER:` | 11 | `OFF` for one that waits for a script |
-| `VUE:`, `VUE_APPEND:`, `PAUSE:` | 25 | The path it moves by, another after it, and once instead of for ever ([vue.md](vue.md)) |
+| `VUE:`, `VUE_APPEND:`, `PAUSE:` | 25 | The path it moves by, another after it, and waiting at the start of each ([vue.md](vue.md#behaviour)) *(confirmed)* |
 | `FLAGS:`, `D_PITCH:`, `D_YAW:`, `D_ROLL:` | 10 | How a model turns by itself |
-| `FRAME_RATE:` | 1 | Of its path |
+| `FRAME_RATE:` | 1 | Of its path *(confirmed)* |
 
 ## In Reluva
 
@@ -69,8 +69,10 @@ Between a line with `SEQ` and one with `SEQEND`, a setting a line, read at
 - `loadScene` (`src/engines/jedi/world/scene.h`) puts them in their sectors, the
   smallest where some overlap (`0x5a044`). It refuses a level with one that isn't
   in its kind's list.
-- `reluva-tool jedi formats <install> o` reads them all. What each setting
-  does comes with phase 7 ([PLAN.md](../PLAN.md#phases)).
+- `reluva-tool jedi formats <install> o` reads them all.
+- What the logics do is in [enemies.md](../systems/enemies.md) and
+  [fighting.md](../systems/fighting.md#items), and which aren't there in
+  [KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md#not-yet-as-the-original).
 
 ## Sources and checks
 

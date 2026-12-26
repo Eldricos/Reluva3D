@@ -6,6 +6,7 @@
 #include "emulation/x86/win32.h"
 
 #include <algorithm>
+#include <utility>
 
 namespace reluva::jedi {
 
@@ -32,6 +33,8 @@ constexpr Action kKeyActions[] = {
     {3, &PlayerControls::back},
     {4, &PlayerControls::run},
     {5, &PlayerControls::slow},
+    {6, &PlayerControls::fire},
+    {7, &PlayerControls::fireSecond},
     {8, &PlayerControls::stepRight},
     {9, &PlayerControls::stepLeft},
     {10, &PlayerControls::stepRight, When::kStrafing},
@@ -43,13 +46,21 @@ constexpr Action kKeyActions[] = {
     {21, &PlayerControls::lookUp},
     {22, &PlayerControls::lookDown},
 };
+constexpr size_t kRunKey = 4;
+constexpr size_t kSlowKey = 5;
 constexpr size_t kStrafeKey = 16;
+
+// The map's, by scan code, whatever the settings say.
+constexpr size_t kLooseMap = 0x29;
+constexpr size_t kZoomIn = 0xd;
+constexpr size_t kZoomOut = 0xc;
+constexpr std::array<size_t, 4> kArrows{0x48, 0x50, 0x4b, 0x4d};
 
 // The words at 0xe630a.
 constexpr Action kButtonActions[] = {
-    {2, &PlayerControls::forward}, {3, &PlayerControls::back},  {5, &PlayerControls::crouch},
-    {6, &PlayerControls::use},     {7, &PlayerControls::jump},  {8, &PlayerControls::lookAhead},
-    {12, &PlayerControls::run},    {13, &PlayerControls::slow},
+    {2, &PlayerControls::forward}, {3, &PlayerControls::back}, {5, &PlayerControls::crouch},
+    {6, &PlayerControls::use},     {7, &PlayerControls::jump}, {8, &PlayerControls::lookAhead},
+    {11, &PlayerControls::fire},   {12, &PlayerControls::run}, {13, &PlayerControls::slow},
 };
 constexpr size_t kMouseTurn = 0;
 constexpr size_t kMouseForward = 1;
@@ -123,7 +134,10 @@ void MissionControls::release() {
     _movedAcross = _movedDown = 0;
 }
 
-PlayerControls MissionControls::take() {
+PlayerControls MissionControls::take(bool areArrowsTheirs) {
+    std::array<bool, 4> arrows{};
+    for (size_t i = 0; i < arrows.size() && !areArrowsTheirs; ++i)
+        arrows[i] = std::exchange(_isDown[kArrows[i]], false);
     PlayerControls controls;
     const bool isStrafing = isKeyDown(kStrafeKey) || isButtonDown(kStrafeButton);
     const auto works = [isStrafing](When when) {
@@ -135,6 +149,8 @@ PlayerControls MissionControls::take() {
     for (const Action &action : kButtonActions)
         if (isButtonDown(action.place))
             controls.*action.control = true;
+    for (size_t i = 0; i < arrows.size() && !areArrowsTheirs; ++i)
+        _isDown[kArrows[i]] = arrows[i];
 
     // 0x2ae00: turning goes by where the mouse is, walking by how fast it goes.
     const int across = takeWhole(_movedAcross);
@@ -149,6 +165,20 @@ PlayerControls MissionControls::take() {
     if (isStrafing)
         controls.mouseStep = speedOf(_buttons[kMouseStep]);
     controls.mouseForward = -speedOf(_buttons[kMouseForward]);
+    return controls;
+}
+
+Automap::Controls MissionControls::mapControls() const {
+    Automap::Controls controls;
+    controls.isLoose = _isDown[kLooseMap];
+    controls.up = _isDown[kArrows[0]];
+    controls.down = _isDown[kArrows[1]];
+    controls.left = _isDown[kArrows[2]];
+    controls.right = _isDown[kArrows[3]];
+    controls.zoomIn = _isDown[kZoomIn];
+    controls.zoomOut = _isDown[kZoomOut];
+    controls.run = isKeyDown(kRunKey);
+    controls.slow = isKeyDown(kSlowKey);
     return controls;
 }
 

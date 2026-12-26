@@ -16,6 +16,7 @@ constexpr size_t kMostPieces = 384;
 constexpr size_t kMostWindows = 40; // seen one through another
 
 constexpr int kUnlit = Colormap::kLevels - 1;
+constexpr int kGogglesLight = 16;
 
 // The camera is as high over the player's feet as the player is tall: 5.8 (0x30b9e).
 constexpr Fixed kEyeHeight = 0x5cccc;
@@ -35,6 +36,8 @@ void SceneRenderer::draw(const Camera &camera, Surface &screen) {
     _screen = &screen;
     _view.emplace(camera);
     _seen.assign(_scene.sectors.size(), {});
+    _drawnWalls.clear();
+    _drawnObjects.clear();
     _fitted = _pieces = _edgesUsed = _doorwaysUsed = 0;
     _layers.resize(kMostWindows + 1);
     _depth = 0;
@@ -64,11 +67,25 @@ void SceneRenderer::draw(const Camera &camera, Surface &screen) {
     drawSector();
 }
 
+// 0x8e230, 0x8e314
+void SceneRenderer::drawInFront(const Picture &picture, int x, int y, Fixed distance) {
+    if (!_view)
+        return;
+    const uint8_t *shades = shadesAt(distance, 0);
+    for (int row = std::max(y, View::kTopRow); row <= std::min(y + picture.h - 1, View::kBottomRow); ++row) {
+        for (int column = std::max(x, 0); column < std::min(x + picture.w, kScreenWidth); ++column) {
+            const uint8_t pixel = picture.at(column - x, row - y);
+            if (pixel != 0)
+                *pixelAt(column, row) = shades ? shades[pixel] : pixel;
+        }
+    }
+}
+
 // 0x506a0
 void SceneRenderer::drawSector() {
     const SceneSector &sector = sectorOf(_window.sector);
     Seen &seen = _seen[size_t(_window.sector)];
-    const int light = sector.light >> 16;
+    const int light = _view->camera().hasGoggles ? kGogglesLight : sector.light >> 16;
     _light = {light, (light >> 1) + (light >> 2) + (light >> 3)};
     _depths = &_layers[_depth].depths;
     if (_depth > 0)
@@ -85,8 +102,10 @@ void SceneRenderer::drawSector() {
     _pieces += pieces.size();
     _edges.clear();
     std::vector<Doorway> doorways;
-    for (const WallPiece &piece : pieces)
+    for (const WallPiece &piece : pieces) {
         drawWall(piece, doorways);
+        _drawnWalls.push_back({_window.sector, piece.wall});
+    }
 
     if (sector.flags[0] & Level::kSectorSky)
         drawSky(sector, Flat::kCeiling);
@@ -215,7 +234,16 @@ const uint8_t *SceneRenderer::shadesAt(Fixed z, int wallLight) const {
     if (_light.own >= kUnlit)
         return nullptr;
     const Fixed far = std::max(z, 0);
-    return shadesOf(std::max(_light.own - (far >> 20) - (far >> 21), _light.least) + wallLight);
+    const int light = std::max(beamAt(far), _light.own);
+    return shadesOf(std::max(light - (far >> 20) - (far >> 21), _light.least) + wallLight);
+}
+
+int SceneRenderer::beamAt(Fixed z) const {
+    const int given = _view->camera().light;
+    if (given <= 0)
+        return 0;
+    const auto &falloff = _scene.colormap.falloff;
+    return std::max(given - falloff[std::min(size_t(std::max(z, 0) >> 14), falloff.size() - 1)], 0);
 }
 
 const Bitmap::Part *SceneRenderer::textureOf(int index, int part) const {

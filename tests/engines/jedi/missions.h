@@ -58,10 +58,13 @@ inline Error loadOne(const std::filesystem::path &tmp, const std::vector<Packed>
 struct Played {
     static constexpr int kTicks = 4; // to a frame
 
-    Played(const std::filesystem::path &tmp, const MadeUpLevel &made) {
+    /** @param more Files besides the level's. */
+    Played(const std::filesystem::path &tmp, const MadeUpLevel &made, const std::vector<Packed> &more = {}) {
         jedi::Scene scene;
         jedi::LevelScript script;
-        const Error err = loadOne(tmp, makeLevel(made), scene, script);
+        std::vector<Packed> files = makeLevel(made);
+        files.insert(files.end(), more.begin(), more.end());
+        const Error err = loadOne(tmp, files, scene, script);
         CHECK(!err);
         mission = std::make_unique<jedi::Mission>(std::move(scene), script, told);
         run(2); // the first don't move anyone

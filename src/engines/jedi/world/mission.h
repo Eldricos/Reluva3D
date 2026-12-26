@@ -3,41 +3,78 @@
 
 #pragma once
 
+#include "engines/jedi/world/actors.h"
+#include "engines/jedi/world/blasts.h"
+#include "engines/jedi/world/flights.h"
+#include "engines/jedi/world/gear.h"
+#include "engines/jedi/world/items.h"
 #include "engines/jedi/world/machinery.h"
 #include "engines/jedi/world/mission_state.h"
+#include "engines/jedi/world/mousebots.h"
 #include "engines/jedi/world/player.h"
 #include "engines/jedi/world/scene.h"
+#include "engines/jedi/world/shots.h"
+#include "engines/jedi/world/stage.h"
+#include "engines/jedi/world/weapon.h"
 
 #include <cstdint>
-#include <random>
+#include <optional>
 #include <string>
 #include <vector>
 
 namespace reluva::jedi {
 
-/** A level being played: its machines, the player in it, and what they pick up. */
+/** A level being played: its machines, the player in it, and all that they meet. */
 class Mission {
 public:
-    /** @param scene With the player's place in it. */
-    Mission(Scene scene, const LevelScript &script, MissionHost &host);
+    /** @param scene With the player's place in it. @param carried What they come with. */
+    Mission(Scene scene, const LevelScript &script, MissionHost &host, const Belongings &carried = Belongings::first());
     Mission(const Mission &) = delete;
     Mission &operator=(const Mission &) = delete;
 
     /** One frame, some clock ticks after the last one. */
     void run(const PlayerControls &controls, int ticks);
+    /** Says which objects were in the frame's picture: the player's shots turn a little towards the enemies there. */
+    void saw(std::vector<int> objects) { _stage.seen = std::move(objects); }
 
     /** Puts the player somewhere else in the level, as if they had walked there. @return Whether that's in it. */
     bool putPlayer(const Vector3 &place, int yaw);
+    /** Takes a weapon in hand, by Weapon's number for it, if the player has it. */
+    void wield(int weapon);
+    /** The random numbers all of it draws from; whoever compares missions sets them. */
+    ///@{
+    const Dice &dice() const { return _stage.dice; }
+    void setDice(const Dice &dice) { _stage.dice = dice; }
+    ///@}
+    /** Has a dead player go on, for one of their lives (0x2f010). @return Whether they can. */
+    bool startAgain();
 
     const Scene &scene() const { return _scene; }
     const MissionState &state() const { return _state; }
+    const Machinery &machinery() const { return _machinery; }
     Player &player() { return _player; }
     const Player &player() const { return _player; }
-    uint32_t clock() const { return _clock; }
+    Weapon &weapon() { return _weapon; }
+    const Weapon &weapon() const { return _weapon; }
+    Gear &gear() { return _gear; }
+    uint32_t clock() const { return _stage.clock; }
+    /** How long the last frame was, at most what's allowed for one. */
+    Fixed seconds() const { return _stage.seconds; }
+    /** Where the player sees from, and by what light. */
+    Camera camera() const;
 
 private:
-    /** 0x31a11 */
-    void take(int object);
+    void prepareObjects();
+    /** Has a thing do what its logic says, or takes away one that can't. */
+    void prepareLogic(int object);
+    std::optional<int> tell(int object, const Notice &notice);
+    /** What the headlight and the weapon give now, of Camera::light's most. */
+    int light() const;
+    void pullTriggers(const PlayerControls &controls);
+    /** What the player asked for with a key, or got from an item that was picked up (0x2e7aa). */
+    void takeNextWeapon();
+    /** Turns what turns by itself (0x8ae8c). */
+    void spin();
     void playAmbience();
 
     /** A level's sound, and how many ticks it's to the next time. */
@@ -51,10 +88,21 @@ private:
     MissionHost &_host;
     MissionState _state;
     Machinery _machinery;
+    Stage _stage;
     Player _player;
+    Animations _animations;
+    Blasts _blasts;
+    Shots _shots;
+    Weapon _weapon;
+    Gear _gear;
+    Items _items;
+    Actors _actors;
+    Mousebots _mousebots;
+    Flights _flights;
+    std::vector<int> _spinning;
     std::vector<Ambience> _ambience;
-    std::mt19937 _random;
-    uint32_t _clock = 0;
+    bool _isFiring = false;
+    bool _isFiringSecond = false;
     uint32_t _nextAmbience = 0;
     uint32_t _nextWord = 0; // of the mission being over
     bool _hasSaidComplete = false;

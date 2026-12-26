@@ -15,21 +15,18 @@ namespace {
 constexpr std::array<uint8_t, 5> kHeader = {'P', 'C', 'F', 0x12, 14}; // the last, how many there can be
 constexpr size_t kNameSize = 0x20;
 
+// What's carried at the start of a mission: a byte for each thing, 0xff for
+// one that's there, and two more; and a number for each supply.
+constexpr size_t kWeapon = size_t(Thing::kCount);
+constexpr size_t kLives = kWeapon + 1;
+constexpr size_t kThingsSize = kLives + 1;
+constexpr size_t kSuppliesSize = size_t(Supply::kCount) * 4;
+
 } // namespace
 
-// 0x18421. The rest of the bytes that aren't 0 are what the first mission
-// is started with, which a later one's end leaves for the next.
+// 0x18421
 Agent::Agent() {
-    constexpr size_t kBelongings = 0x37;
-    constexpr size_t kSupplies = 0x1f7;
-    for (const size_t i : {0, 2, 6})
-        _bytes[kBelongings + i] = 0xff;
-    _bytes[kBelongings + 30] = 1;
-    _bytes[kBelongings + 31] = 3;
-    setNumber(kSupplies, 100);
-    setNumber(kSupplies + 28, 100);
-    setNumber(kSupplies + 32, 100);
-    setNumber(kSupplies + 36, 0x20000);
+    setCarried(1, Belongings::first());
 }
 
 Agent::Agent(std::span<const uint8_t, kSize> bytes) {
@@ -50,12 +47,40 @@ void Agent::start(std::string_view name) {
     std::fill_n(_bytes.begin() + kDifficulty + 1, kMissions, uint8_t(Difficulty::kMedium));
 }
 
-// 0x1999c, 0x1980d. The last one, too, makes the next one reached.
-void Agent::finishMission() {
+// 0x2f678
+Belongings Agent::carried() const {
+    Belongings out;
+    const size_t which = size_t(std::clamp(mission(), 1, kMissions) - 1);
+    const size_t things = kThings + which * kThingsSize;
+    for (size_t i = 0; i < out.things.size(); ++i)
+        out.things[i] = _bytes[things + i] != 0;
+    out.weapon = _bytes[things + kWeapon];
+    out.lives = _bytes[things + kLives];
+    for (size_t i = 0; i < out.supplies.size(); ++i)
+        out.supplies[i] = number(kSupplies + which * kSuppliesSize + i * 4);
+    return out;
+}
+
+// 0x2f504
+void Agent::setCarried(int mission, const Belongings &carried) {
+    const size_t which = size_t(mission - 1);
+    const size_t things = kThings + which * kThingsSize;
+    for (size_t i = 0; i < carried.things.size(); ++i)
+        _bytes[things + i] = carried.things[i] ? 0xff : 0;
+    _bytes[things + kWeapon] = uint8_t(carried.weapon);
+    _bytes[things + kLives] = uint8_t(carried.lives);
+    for (size_t i = 0; i < carried.supplies.size(); ++i)
+        setNumber(kSupplies + which * kSuppliesSize + i * 4, carried.supplies[i]);
+}
+
+// 0x1999c, 0x1980d, 0x184ba. The last one, too, makes the next one reached.
+void Agent::finishMission(const Belongings &carried) {
     const int done = mission();
     _bytes[kDifficulty + size_t(done)] = _bytes[kDifficulty];
     setReached(std::max(reached(), done + 1));
     setMission(std::min(done + 1, kMissions));
+    if (done < kMissions)
+        setCarried(done + 1, carried);
 }
 
 // 0x90312. What the agent had at each mission stays.

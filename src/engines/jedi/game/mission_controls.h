@@ -5,6 +5,7 @@
 
 #include "common/events.h"
 #include "engines/jedi/formats/settings.h"
+#include "engines/jedi/game/automap.h"
 #include "engines/jedi/world/player.h"
 
 #include <array>
@@ -28,8 +29,13 @@ public:
     /** As if they had let go of everything. */
     void release();
 
-    /** What their hands do now, and how far the mouse has gone since the last time. */
-    PlayerControls take();
+    /**
+     * What their hands do now, and how far the mouse has gone since the last time.
+     * @param areArrowsTheirs Not when they move the map.
+     */
+    PlayerControls take(bool areArrowsTheirs = true);
+    /** What they do to the map, if it's shown (0x127c2). */
+    Automap::Controls mapControls() const;
 
 private:
     // What does an action of the mouse's, by its number in the settings.

@@ -9,6 +9,7 @@
 #include <array>
 #include <cstdint>
 #include <deque>
+#include <functional>
 #include <map>
 #include <optional>
 #include <string>
@@ -50,6 +51,7 @@ public:
         kUseFront = 0x10, // and a sector, from inside
         kUseBack = 0x20,  // and a sector, from outside
         kExplode = 0x40,
+        kShoot = 0x100,
         kLand = 0x200,
     };
 
@@ -95,14 +97,26 @@ public:
     /** Puts an object in another sector, and tells both (0x59ec4). */
     void enterSector(int object, int sector);
 
+    /** A move of an object, and what it can get over on its way. */
+    struct Push {
+        int object = -1;
+        Vector3 by;
+        Fixed step = 0;           // up
+        Fixed drop = Stand::kFar; // down
+        Fixed room = 0;           // from floor to ceiling
+        Fixed radius = 0;         // 0 to mind walls only
+    };
     /**
-     * Moves an object seen from above, unless something is in its way
-     * (0x8a590). @return What that is.
+     * Moves an object, unless something is in its way: then it only goes up
+     * or down (0x8a590). @return What that is.
      */
-    std::optional<Obstacle> pushObject(int object, Fixed dx, Fixed dz);
+    std::optional<Obstacle> pushObject(const Push &push);
 
     /** How a sector's machines carry what's on its floor, or on its walkway or in its water (0x35df4). */
     Level::Vertex drift(int sector, bool onFloor) const;
+
+    /** Whether a sector is a door, or anything in it goes up and down, slides or turns (0x1ca4d). */
+    bool canMove(int sector) const;
 
     /** Every so many ticks, a sound. */
     struct Ambience {
@@ -110,6 +124,9 @@ public:
         int period = 0;
     };
     const std::vector<Ambience> &ambience() const { return _ambience; }
+
+    /** Says who hears of it when a sector is told to wake up what waits there. */
+    void onWakeUp(std::function<void(int sector)> wake) { _wake = std::move(wake); }
 
 private:
     enum class Kind {
@@ -311,6 +328,7 @@ private:
     Scene &_scene;
     MissionState &_state;
     MissionHost &_host;
+    std::function<void(int)> _wake;
     std::vector<Elevator> _elevators;
     std::vector<Trigger> _triggers;
     std::vector<Chute> _chutes;

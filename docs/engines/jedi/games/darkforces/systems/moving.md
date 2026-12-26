@@ -4,11 +4,10 @@
 
 ## Overview
 
-How the player walks, crouches, jumps, falls and is stopped, what a floor does to
-them, what they pick up, and how a mission begins and ends, with its words and
-sounds. Weapons, enemies and most items aren't in it: they're phase 7's
-([PLAN.md](../PLAN.md#phases)). What moves in the level is in
-[machinery.md](machinery.md).
+How the player walks, crouches, jumps, falls and is stopped, what does harm to
+them, and how a mission begins and ends, with its words and sounds. Weapons and
+items are in [fighting.md](fighting.md), who's in the way in [enemies.md](enemies.md),
+and what moves in the level in [machinery.md](machinery.md).
 
 Addresses are `DARK.EXE`'s. Lengths are the level's units, of which the
 player is 5.8 high; heights grow downwards.
@@ -92,11 +91,11 @@ The player starts with 100 of health and 100 of shields.
 | A wall with flag `0x2000` | 20 | While they push against it |
 | Being crushed | 10 | With `crush.voc`; the shields count |
 
-Floors, walls and falls take from the health alone. Of a blow or a shot
-(`0x2ecf0`) the shields lose half, then what's left of them says how much goes
+Floors, walls, falls and an enemy's hand (`0x2750c`) take from the health alone. Of a
+shot or an explosion (`0x2ecf0`) the shields lose half, then what's left of them says how much goes
 through: nothing from 50 up, and below that more the less there is, up to all of
 it; then they lose the other half. Only whole ones are kept, so
-that the least harm costs one *(from the code)*.
+that the least harm costs one.
 
 `health1.voc` is heard every half second at most. At 0 the player is dead, with
 `kyledie1.voc` where it wasn't a fall, gas or crushing.
@@ -108,17 +107,6 @@ again (`0x2f010`), three times in a mission; after the third it's over, and
 the briefing comes again. They start with all their health, at the last *safe place* they were in: the
 level's objects of the class `SAFE`, in the sectors flagged so (`0x15704`), or
 where the mission began. The level stays as it was.
-
-### Items
-
-The player takes an item whose box they touch, 1.5 units further than they are
-wide (`0x5af40`). Those that matter without weapons:
-
-| Item | Message | Sound | |
-|---|---|---|---|
-| `RED`, `YELLOW`, `BLUE` | 300 to 302 | `bonus.voc` | The keys |
-| `CLEATS` | 304 | `bonus.voc` | No more slipping |
-| `PLANS`, `PHRIK`, `NAVA`, `DATATAPE`, `DT_WEAPON`, `PILE` | 400, 401, 402, 406, 405, 312 | `complete.voc` | A goal ([gol.md](../formats/gol.md#behaviour)); the sector called `complete` is told |
 
 ### The end
 
@@ -175,9 +163,11 @@ fast it's moved, and is 32 times a push, a held key's too (`0x2ae00`, `0x2bd3e`)
   - The Secret Base from its landing to its end: 5,114 frames, by its keys, doors,
     lifts and switches, with the plans taken and the ship's stop reached.
 
-  `jedi.unit.moving` and `jedi.unit.missions` try each on a level of their own.
-- **Not compared:** the mouse's steps, words and sounds in the running original,
-  and what blows do to the shields. They're from its code.
+  Blows, shots and explosions were compared with the fights
+  ([fighting.md](fighting.md#sources-and-checks)). `jedi.unit.moving` and
+  `jedi.unit.missions` try each on a level of their own.
+- **Not compared:** the mouse's steps, and how loud sounds are, in the running
+  original. They're from its code.
 
 ## Open questions
 

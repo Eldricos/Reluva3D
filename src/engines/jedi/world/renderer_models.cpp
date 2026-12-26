@@ -37,16 +37,16 @@ bool isLitByCorner(Shading shading) {
 } // namespace
 
 // 0x59298
-void SceneRenderer::drawModel(const SceneObject &object, const SceneModel &model) {
+bool SceneRenderer::drawModel(const SceneObject &object, const SceneModel &model) {
     if (model.polygons.empty())
-        return;
+        return false;
     const Matrix3 camera{{_view->cosYaw(), 0, -_view->sinYaw()}, {0, kOne, 0}, {_view->sinYaw(), 0, _view->cosYaw()}};
     const Vector3 place = camera * (object.place - _view->camera().place);
     const Matrix3 turn = camera * object.turn;
     const std::vector<Vector3> vertices = toView(model.vertices, turn, place);
     if (model.dots) {
         drawDots(vertices, uint8_t(model.polygons.front().color));
-        return;
+        return false;
     }
     std::vector<Fixed> lights;
     const std::vector<Vector3> normals = toView(model.normals, turn, place);
@@ -71,6 +71,7 @@ void SceneRenderer::drawModel(const SceneObject &object, const SceneModel &model
     }
     sortAsOriginal(std::span(faces), [](const Face &a, const Face &b) { return a.z < b.z; }); // 0x597e4
 
+    bool isDrawn = false;
     for (const Face &face : faces) {
         const SceneModel::Polygon &polygon = *face.polygon;
         std::vector<PolygonCorner> corners;
@@ -83,6 +84,7 @@ void SceneRenderer::drawModel(const SceneObject &object, const SceneModel &model
         corners = cutToView(*_view, std::move(corners));
         if (corners.size() < 3)
             continue;
+        isDrawn = true;
         putOnScreen(*_view, corners);
         const Bitmap::Part *texture = nullptr;
         if (polygon.texture >= 0 && !model.textures[size_t(polygon.texture)].parts.empty())
@@ -99,6 +101,7 @@ void SceneRenderer::drawModel(const SceneObject &object, const SceneModel &model
         look.shades = faceShades(face.normal, face.z);
         drawPolygon(corners, look);
     }
+    return isDrawn;
 }
 
 // 0x59c98
@@ -127,7 +130,8 @@ Fixed SceneRenderer::cornerLight(const Vector3 &normal, Fixed z) const {
     if (_light.own >= Colormap::kLevels - 1)
         return kFullLight;
     const Fixed far = std::max(z, 0);
-    const Fixed light = std::max(lampLight(normal), fromWhole(_light.own)) - (far >> 21) - (far >> 20);
+    const Fixed light =
+        std::max(lampLight(normal) + fromWhole(beamAt(z)), fromWhole(_light.own)) - (far >> 21) - (far >> 20);
     return std::clamp(std::max(light, _light.least), 0, kFullLight);
 }
 
@@ -139,7 +143,7 @@ const uint8_t *SceneRenderer::faceShades(const Vector3 &normal, Fixed z) const {
     const int lamps = lampLight(normal) >> 16;
     if (lamps >= Colormap::kLevels - 1)
         return nullptr;
-    return shadesOf(std::max(std::max(lamps, _light.own) - (far >> 21) - (far >> 20), _light.least));
+    return shadesOf(std::max(std::max(lamps + beamAt(z), _light.own) - (far >> 21) - (far >> 20), _light.least));
 }
 
 // 0x5e238, 0x5e4d0, 0x5e914, 0x5ec80: in columns, between its upper and

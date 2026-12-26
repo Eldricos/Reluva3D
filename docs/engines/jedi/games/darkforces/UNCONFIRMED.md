@@ -4,19 +4,18 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Read from the code, not seen running
 
-- **What no level's walk showed of the machinery:** what enemies, shots and
-  explosions set off, and settings that no level uses
-  ([machinery.md](systems/machinery.md)). It shows in phase 7.
-- **What blows and shots do** to the shields and the health
-  ([moving.md](systems/moving.md#harm)). It shows in phase 7.
+- **Settings of the machinery that no level uses**
+  ([machinery.md](systems/machinery.md)).
+- **The shots of the bosses and turrets**
+  ([fighting.md](systems/fighting.md#shots)). They show in phase 9.
+- **Esc when the player is dead** starts them again. It may also open the menu in the
+  original ([moving.md](systems/moving.md#dying)). Trying it there would settle it.
 - **The mouse in a mission, the words, and how loud its sounds are**
   ([moving.md](systems/moving.md#how-it-works)): from the code, and not heard or
   seen beside the original. A recording of it played would settle them.
-- **The headlight and shots lighting the walls**
-  ([drawing.md](systems/drawing.md#light)). They show in phase 7.
 - **`QUARTER.VOC` at half its speed:** what follows from every sound playing
   at one rate ([voc.md](formats/voc.md#behaviour)). It isn't one of a cut
-  scene's, so it hasn't been heard. It shows in phase 7.
+  scene's, so it hasn't been heard: it sounds as a super charge ends.
 - **What the cut scenes' files don't use:** the cuts 4 to 11, 15, 16, 18 to
   20, 24 and 25, and their colours 2 and 5
   ([cut-scenes.md](systems/cut-scenes.md#cuts)), four signs of the music's
@@ -24,10 +23,10 @@ What Reluva does that hasn't been checked against the running original.
   `0x80` ([imuse.md](../../../../common/audio/imuse.md)). A film or list made
   for it, played in the original, would settle each.
 - **What an agent carries** and the supplies, by mission
-  ([darkpilo-cfg.md](formats/darkpilo-cfg.md#record)): Reluva writes what the
-  original has for a new agent. It shows in phase 7.
+  ([darkpilo-cfg.md](formats/darkpilo-cfg.md#record)): an agent who has come some
+  way with more than at first, taken from each to the other, would settle it.
 - **The settings no menu has,** and the numbers of the joystick
-  ([jedi-cfg.md](formats/jedi-cfg.md#layout)). They show in phase 7.
+  ([jedi-cfg.md](formats/jedi-cfg.md#layout)).
 - **The search order's place for the archives:** that the GOBs may be on
   the CD ([game-files.md](systems/game-files.md#in-reluva)).
 

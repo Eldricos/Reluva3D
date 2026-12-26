@@ -18,6 +18,7 @@ constexpr std::array<uint8_t, 4> kType = {'C', 'F', 'G', 100};
 constexpr std::array<uint32_t, 4> kPartSizes = {60, 37, 84, 57};
 
 // Where the settings are in the file.
+constexpr size_t kHeadMoves = 21;
 constexpr size_t kStatusDisplay = 25;
 constexpr size_t kGraphicDetail = 29;
 constexpr size_t kShipDetail = 33;
@@ -29,6 +30,7 @@ constexpr size_t kMusicVolume = 48;
 constexpr size_t kMouseSensitivity = 52;
 constexpr size_t kGamma = 56;
 constexpr size_t kSuperShield = 60;
+constexpr size_t kMountsWeapons = 68;
 constexpr size_t kCutSceneSoundVolume = 72;
 constexpr size_t kCutSceneMusicVolume = 76;
 
@@ -80,7 +82,9 @@ std::vector<uint8_t> GameSettings::encode() const {
     put(kCutSceneSoundVolume, cutSceneSoundVolume);
     put(kCutSceneMusicVolume, cutSceneMusicVolume);
     // Yes is all bits in some of them and 1 in others.
+    put(kHeadMoves, headMoves ? -1 : 0);
     put(kStatusDisplay, statusDisplay ? -1 : 0);
+    put(kMountsWeapons, mountsWeapons ? -1 : 0);
     put(kSuperShield, superShield ? 1 : 0);
     out[kJoystick] = joystick ? 0xff : 0;
     out[kMouse] = mouseSensitivity > 0 ? 0xff : 0;
@@ -108,7 +112,9 @@ Error parseSettings(const std::vector<uint8_t> &data, GameSettings &out) {
     out.musicVolume = number(kMusicVolume, GameSettings::kMaxVolume);
     out.cutSceneSoundVolume = number(kCutSceneSoundVolume, GameSettings::kMaxVolume);
     out.cutSceneMusicVolume = number(kCutSceneMusicVolume, GameSettings::kMaxVolume);
+    out.headMoves = readLE32(&data[kHeadMoves]) != 0;
     out.statusDisplay = readLE32(&data[kStatusDisplay]) != 0;
+    out.mountsWeapons = readLE32(&data[kMountsWeapons]) != 0;
     out.superShield = readLE32(&data[kSuperShield]) != 0;
     out.joystick = data[kJoystick] != 0;
     return Error::success();

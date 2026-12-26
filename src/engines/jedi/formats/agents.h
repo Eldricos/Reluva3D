@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/types.h"
+#include "engines/jedi/world/belongings.h"
 
 #include <array>
 #include <cstddef>
@@ -50,8 +51,10 @@ public:
 
     /** Makes it a new agent, at the first mission. */
     void start(std::string_view name);
-    /** Their mission is done, at their difficulty: they go on to the next, if there is one. */
-    void finishMission();
+    /** What they start their mission with. */
+    Belongings carried() const;
+    /** Their mission is done, at their difficulty: they go on to the next, if there is one, with what they have now. */
+    void finishMission(const Belongings &carried);
     /** Makes it nobody again. */
     void remove();
     void setMission(int mission) { setNumber(kMission, mission); }
@@ -65,7 +68,10 @@ private:
     static constexpr size_t kMission = 0x20;
     static constexpr size_t kReached = 0x24;
     static constexpr size_t kDifficulty = 0x28; // and the 14 missions' after it
+    static constexpr size_t kThings = 0x37;     // for each mission, with the weapon in hand and the lives after them
+    static constexpr size_t kSupplies = 0x1f7;
 
+    void setCarried(int mission, const Belongings &carried);
     int number(size_t at) const;
     void setNumber(size_t at, int value);
     Difficulty difficultyAt(size_t at) const;

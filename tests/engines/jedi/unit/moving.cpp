@@ -205,7 +205,7 @@ void testShields(const std::filesystem::path &tmp) {
     Player &player = played.mission->player();
     // Till they're below 50 the shields take all of it.
     player.hit(20 * kOne, true);
-    CHECK(player.shields() == 80 && player.health() == 100 && played.told.sounds.empty());
+    CHECK(player.shields() == 80 && player.health() == 100 && !played.told.heard("health1.voc"));
     const int before = player.shields();
     player.hurt(10 * kOne, false);
     CHECK(player.shields() == before && player.health() == 90);
@@ -227,15 +227,11 @@ void testItems(const std::filesystem::path &tmp) {
     Played played(tmp, made);
     played.hold(&Hands::forward, 60);
     using List = std::vector<std::string>;
-    CHECK(played.told.sounds == List({"bonus.voc", "complete.voc", "bonus.voc"}));
-    CHECK(played.told.messages == std::vector<int>({300, 400, 304}));
+    CHECK(played.told.sounds == List({"bonus.voc", "complete.voc", "bonus.voc", "key.voc"}));
+    CHECK(played.told.messages == std::vector<int>({300, 400, 304, 114}));
     const MissionState &state = played.mission->state();
-    CHECK(state.keys.red && !state.keys.blue && !state.keys.yellow && state.itemGoals[0] && !state.itemGoals[1]);
-    // What Reluva has no use for yet stays.
-    int left = 0;
-    for (const SceneObject &object : played.mission->scene().objects)
-        left += object.item == "SHIELD" && object.sector == 0;
-    CHECK(left == 1);
+    CHECK(state.carried.has(Thing::kRedKey) && !state.carried.has(Thing::kBlueKey) &&
+          !state.carried.has(Thing::kYellowKey) && state.itemGoals[0] && !state.itemGoals[1]);
 }
 
 } // namespace

@@ -79,6 +79,10 @@ constexpr int kTries = 4;
 constexpr uint32_t kBetweenCries = 0x48;
 constexpr uint32_t kBetweenCoughs = 0x123;
 
+constexpr int kStartingShields = 100;
+constexpr uint32_t kSafeTicks = 0x1b4; // after starting again
+constexpr Fixed kMostFlash = 17 * kOne;
+
 constexpr const char *kJumpSound = "jump-1.voc";
 constexpr const char *kLandSound = "land-1.voc";
 constexpr const char *kSplashSound = "swim-in.voc";
@@ -86,6 +90,7 @@ constexpr const char *kFallSound = "fall.voc";
 constexpr const char *kCrushSound = "crush.voc";
 constexpr const char *kChokeSound = "choke.voc";
 constexpr const char *kPainSound = "health1.voc";
+constexpr const char *kShieldSound = "shield1.voc";
 constexpr const char *kDieSound = "kyledie1.voc";
 
 } // namespace
@@ -216,11 +221,12 @@ Fixed Player::atPace(Fixed speed) const {
 
 // 0x2d17c
 void Player::walk() {
+    const int from = object().sector;
     _isInWater = false;
     slowDown(int(std::min<uint32_t>(_clock - _lastClock, kFrictionTicks)));
     ride();
     if (_forward != 0 || _sideways != 0) {
-        if ((_scene.sectors[size_t(object().sector)].flags[0] & kIce) && !_hasCleats) {
+        if ((_scene.sectors[size_t(object().sector)].flags[0] & kIce) && !_state.worn.cleats) {
             _forward = multiply(_forward, kIceForce);
             _sideways = multiply(_sideways, kIceForce);
         }
@@ -256,6 +262,11 @@ void Player::walk() {
             _machinery.enterSector(_state.object, now);
         _state.wallsMoved = false;
     }
+    if (SceneSector &now = _scene.sectors[size_t(object().sector)];
+        object().sector != from && (now.flags[0] & Level::kSectorSecret)) {
+        now.flags[0] &= ~Level::kSectorSecret;
+        ++_state.secretsFound;
+    }
     findSafePlace();
     _state.yaw &= kFullTurn - 1;
     object().yaw = _state.yaw;
@@ -270,7 +281,8 @@ void Player::walk() {
     body.place.y = _state.feet = std::max(std::min(body.place.y, _footing.floor), _footing.ceiling);
     const Fixed most = subtract(body.place.y, _footing.plainCeiling);
     const Fixed least = subtract(body.place.y, _footing.plainFloor - kOverWater);
-    body.height = std::max(std::min(body.height, add(most, _nod)), add(least, _nod));
+    body.height = std::max(std::min(body.height, add(most, _state.nod)), add(least, _state.nod));
+    body.pitch = int16_t(_pitch); // from here on, what's fired goes where they look (0x2e37d)
     _highest = std::max(subtract(_footing.floor, body.place.y), _highest);
 }
 
@@ -279,10 +291,10 @@ void Player::slowDown(int ticks) {
     Fixed left = kOnFloor;
     if (_fallSeen != 0) {
         left = kInAir;
-    } else if ((floor.flags[0] & kIce) && !_hasCleats) {
+    } else if ((floor.flags[0] & kIce) && !_state.worn.cleats) {
         left = kOnIce;
         _runs = false;
-    } else if ((floor.flags[0] & kSnow) || _hasCleats) {
+    } else if ((floor.flags[0] & kSnow) || _state.worn.cleats) {
         left = kOnSnow;
     } else if (floor.secondHeight > 0) {
         _isInWater = true;
@@ -503,13 +515,18 @@ void Player::bend() {
 }
 
 void Player::nod(bool hasMoved) {
-    const bool slips = (floorSector().flags[0] & kIce) && !_hasCleats;
+    _state.nod = _stepAside = 0;
+    if (!_headMoves)
+        return;
+    const bool slips = (floorSector().flags[0] & kIce) && !_state.worn.cleats;
     const Fixed speed = hasMoved && !slips ? roughDistance(_velocity.x, _velocity.z) : 0;
     const Fixed change = eachSecond(kStrideForce);
     _stride += std::clamp(speed - _stride, -change, change);
-    _nod = multiply(multiply(cosine(int16_t(_clock << 7)), kNod), divide(_stride, kWalkSpeed));
+    const Fixed stride = divide(_stride, kWalkSpeed);
+    _state.nod = multiply(multiply(cosine(int16_t(_clock << 7)), kNod), stride);
+    _stepAside = multiply(cosine(int16_t(_clock << 6)), stride) >> 12;
     if (floorSector().secondHeight > 0 && !_carried.isZero())
-        _nod += multiply(cosine(int16_t(_clock << 4)), kSwimNod);
+        _state.nod += multiply(cosine(int16_t(_clock << 4)), kSwimNod);
 }
 
 void Player::sufferFloor() {
@@ -520,13 +537,13 @@ void Player::sufferFloor() {
     constexpr Fixed kStrong = 10 * kOne;
     constexpr Fixed kWall = 20 * kOne;
     const int harm = floorSector().flags[0] & kGas;
-    if (harm == kGas) {
+    if (harm == kGas && !_state.worn.mask) {
         hurt(eachSecond(kWeak), false);
         if (_nextCough == 0)
             _nextCough = _clock + 1; // from the next frame on
     } else {
         _nextCough = 0;
-        if (harm != 0 && _isOnGround)
+        if (harm != 0 && harm != kGas && _isOnGround)
             hurt(eachSecond(harm == kAcid ? kWeak : kStrong), true);
     }
     if (_touched && (_scene.sectors[size_t(_touched->sector)].walls[size_t(_touched->wall)].flags[0] & kHurtingWall))
@@ -536,28 +553,72 @@ void Player::sufferFloor() {
 void Player::hurt(Fixed by, bool loud) {
     if (_state.dead || by == 0)
         return;
-    _health = subtract(_health, by);
-    if (_health < kOne) {
-        _health = 0;
+    Belongings &carried = _state.carried;
+    const Fixed health = subtract(add(fromWhole(carried.count(Supply::kHealth)), _healthPart), by);
+    _state.red = std::clamp(_state.red + by / 2, kOne, kMostFlash);
+    if (health < kOne) {
+        carried.set(Supply::kHealth, 0);
+        _healthPart = 0;
+        constexpr uint32_t kThreeSeconds = 3 * kClockRate;
         _state.dead = true;
+        _state.leftAloneAt = _clock + kThreeSeconds + 1;
         if (loud)
             _host.playSound(kDieSound);
-    } else if (loud && _clock > _nextCry) {
+        return;
+    }
+    carried.set(Supply::kHealth, health >> 16);
+    _healthPart = health & (kOne - 1);
+    if (loud && _clock > _nextCry) {
         _host.playSound(kPainSound);
         _nextCry = _clock + kBetweenCries;
     }
 }
 
 void Player::hit(Fixed by, bool loud) {
-    if (_state.dead || by <= 0)
+    if (_state.dead || by <= 0 || _clock <= _safeUntil || _superShield)
         return;
     constexpr Fixed kEnough = 50 * kOne;
     const Fixed half = by / 2;
-    const Fixed left = std::max(fromWhole(_shields) - half, 0);
+    const Fixed left = std::max(fromWhole(shields()) - half, 0);
     const Fixed through = left < kEnough ? multiply(kOne - divide(left, kEnough), by) : 0;
     // Only whole ones are kept, so the least hit takes one.
-    _shields = std::max(left - half, 0) >> 16;
+    _state.carried.set(Supply::kShields, std::max(left - half, 0) >> 16);
+    if (loud)
+        _host.playSound(kShieldSound);
+    _state.green = std::min(_state.green + 4 * by, kMostFlash);
     hurt(through, loud);
+}
+
+std::optional<int> Player::heed(const Notice &notice) {
+    const SceneObject &body = object();
+    if (notice.kind == Notice::Kind::kHit) {
+        push(notice.push);
+        if (isShielded())
+            return angleOf(subtract(notice.center.x, body.place.x), subtract(notice.center.z, body.place.z)) +
+                   kQuarterTurn - 1;
+        hit(notice.harm, true);
+    } else if (notice.kind == Notice::Kind::kBlast) {
+        const Vector3 head{body.place.x, subtract(body.place.y, body.height), body.place.z};
+        const Vector3 away = outward(head - notice.center);
+        push({multiply(away.x, notice.force), multiply(away.y, notice.force), multiply(away.z, notice.force)});
+        if (!isShielded())
+            hit(notice.isDetonator ? notice.harm / 2 : notice.harm, true);
+    } else if (notice.kind == Notice::Kind::kBlow) {
+        hurt(notice.harm, true);
+    }
+    return std::nullopt;
+}
+
+void Player::push(const Vector3 &by) {
+    _velocity.x = add(_velocity.x, by.x);
+    _velocity.z = add(_velocity.z, by.z);
+    _fall = add(_fall, by.y);
+}
+
+void Player::revive(int shields) {
+    _state.carried.set(Supply::kHealth, Belongings::kFullHealth);
+    _state.carried.set(Supply::kShields, shields);
+    _healthPart = 0;
 }
 
 bool Player::startAgain() {
@@ -573,12 +634,12 @@ bool Player::startAgain() {
     _machinery.enterSector(_state.object, _safe->sector);
     _floorSector = _safe->sector;
     _velocity = _carried = Velocity();
-    _fall = _fallSeen = _highest = _rise = _squat = _landed = _stride = _nod = 0;
+    _fall = _fallSeen = _highest = _rise = _squat = _landed = _stride = _state.nod = 0;
     _pitch = _roll = 0;
     _isOnGround = false;
     _mostSpeed = kWalkSpeed;
-    _health = kFullHealth * kOne;
-    _shields = kStartingShields;
+    revive(kStartingShields);
+    _safeUntil = _clock + kSafeTicks;
     _nextCough = 0;
     return true;
 }
@@ -618,8 +679,9 @@ void Player::use() {
 Camera Player::camera() const {
     const SceneObject &body = object();
     Vector3 place = body.place;
-    place.y = subtract(add(place.y, _nod), body.height);
-    return {place, body.yaw, _pitch, body.sector};
+    place.y = subtract(add(place.y, _state.nod), body.height);
+    // Their head falls to the side by turning, not by tilting the view (0x2e30b).
+    return {place, int16_t(body.yaw + _roll), _pitch, body.sector};
 }
 
 } // namespace reluva::jedi

@@ -41,7 +41,7 @@ public:
 protected:
     void draw(Canvas &canvas) const override;
     void act(int button) override { end(button); }
-    bool pressKey(uint32_t key) override;
+    bool pressKey(uint32_t key, uint16_t mods) override;
     void pressMouse(int x, int y) override;
     void dragMouse(int x) override;
     void releaseMouse() override;
@@ -69,7 +69,7 @@ public:
 protected:
     void draw(Canvas &canvas) const override;
     void act(int /*button*/) override { end(0); }
-    bool pressKey(uint32_t key) override;
+    bool pressKey(uint32_t key, uint16_t mods) override;
     void pressJoystick() override;
 
 private:

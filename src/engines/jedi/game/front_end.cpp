@@ -73,6 +73,7 @@ FrontEnd::Outcome FrontEnd::playMissions(Agent &agent) {
         if (!playScene(mission * kScenesToMission))
             return Outcome::kLeft;
         MissionPlay::Outcome outcome;
+        Belongings carried;
         do {
             const bool accepted = brief(agent);
             keep(_player.writeAgents());
@@ -80,7 +81,8 @@ FrontEnd::Outcome FrontEnd::playMissions(Agent &agent) {
                 return Outcome::kLeft;
             if (!accepted)
                 return Outcome::kBackToAgents;
-            outcome = playMission(agent);
+            carried = agent.carried();
+            outcome = playMission(agent, carried);
         } while (outcome == MissionPlay::Outcome::kDied);
         if (outcome == MissionPlay::Outcome::kLeft)
             return Outcome::kLeft;
@@ -88,7 +90,7 @@ FrontEnd::Outcome FrontEnd::playMissions(Agent &agent) {
             return Outcome::kBackToAgents;
 
         const bool isLast = size_t(mission) >= _missions.size();
-        agent.finishMission();
+        agent.finishMission(carried);
         keep(_player.writeAgents());
         if (!playScene(mission * kScenesToMission + kSceneAfterMission))
             return Outcome::kLeft;
@@ -97,11 +99,11 @@ FrontEnd::Outcome FrontEnd::playMissions(Agent &agent) {
     }
 }
 
-MissionPlay::Outcome FrontEnd::playMission(const Agent &agent) {
+MissionPlay::Outcome FrontEnd::playMission(const Agent &agent, Belongings &carried) {
     const LevelEntry &mission = _missions[size_t(agent.mission()) - 1];
     MissionPlay play(_system, _files, _screen, _mixer, _player);
     auto outcome = MissionPlay::Outcome::kGivenUp;
-    if (const Error err = play.run(mission.file, agent.difficulty(), outcome))
+    if (const Error err = play.run(mission.file, agent.difficulty(), carried, outcome))
         _system.showError("Star Wars: Dark Forces", mission.title + " can't be played.\n\n" + err.message);
     return outcome;
 }

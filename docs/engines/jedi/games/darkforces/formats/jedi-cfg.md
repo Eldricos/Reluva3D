@@ -113,8 +113,9 @@ keys they have at first:
 - `PlayerFiles` keeps it as it does the agents
   ([darkpilo-cfg.md](darkpilo-cfg.md#in-reluva)).
 - The missions go by the keys, the mouse's sensitivity and buttons, and the
-  sound's volume (`src/engines/jedi/game/mission_controls.h`), and the cut scenes by
-  their two volumes. The rest is kept, and does nothing yet
+  sound's volume (`src/engines/jedi/game/mission_controls.h`), whether the status display is
+  there, the head moves and weapons are mounted by themselves, and the cut scenes by
+  their two volumes. The rest is kept, and does nothing
   ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md#not-yet-as-the-original)).
 
 ## Sources and checks

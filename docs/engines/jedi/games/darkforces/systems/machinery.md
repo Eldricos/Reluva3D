@@ -62,6 +62,7 @@ between machines has no event unless it says so, and every machine minds that.
 | `MASTER_ON`, `MASTER_OFF` | Turned on or off, and stopped | Turned on or off |
 | `COMPLETE` n | The mission's goal n is met ([gol.md](../formats/gol.md)); then as `NEXT_STOP` | |
 | `DONE` | | A `SWITCH1` can be used again |
+| `WAKEUP` | What waits on its path in that sector goes on ([vue.md](../formats/vue.md#behaviour)) | |
 | `SET_BITS`, `CLEAR_BITS` w b | Changes bits b of the sector's flags w, or of a wall's; some of the first word's and the third's go for the wall behind too | |
 | `LIGHTS`, to nobody in particular | Every sector's light changes places with its third flags word (`0x17eaf`) | |
 
@@ -183,5 +184,4 @@ again, unevenly by up to half a second each second (`0x1533d`).
   bit over random walks with the time between frames from 2 to 15 ticks, and all
   the way through the Secret Base. `jedi.unit.machinery` tries each kind on a level
   of its own.
-- **Not seen moving there:** what only enemies, shots and explosions set off, and
-  settings no level uses.
+- **Not seen moving there:** settings no level uses.

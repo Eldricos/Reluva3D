@@ -33,14 +33,29 @@ makes an empty record.
 | `0x024` | 4 | The furthest mission reached; 0 for nobody |
 | `0x028` | 1 | The difficulty chosen in the last briefing: 0 easy, 1 medium, 2 hard |
 | `0x029` | 14 | The difficulty each mission was last finished at |
-| `0x037` | 14 × 32 | What the agent carries as each mission starts *(from the code)* |
-| `0x1f7` | 14 × 40 | How much of each supply they have then, as numbers of 4 bytes *(from the code)* |
+| `0x037` | 14 × 32 | What the agent carries as each mission starts: below |
+| `0x1f7` | 14 × 40 | How much of each supply they have then, as numbers of 4 bytes: below |
 | `0x427` | 4 | 0 |
 
 An empty record is zeros, but for the first mission's things: bytes 0, 2 and
 6 of what's carried are 255, 30 is 1 and 31 is 3; the supplies 0, 7 and 8 are
-100, and 9 is `0x20000`. Which weapon or item each is belongs with the
-missions.
+100, and 9 is `0x20000`.
+
+What's carried, a byte each, 255 for one they have *(from the code)*:
+
+| Byte | What |
+|---|---|
+| 0 to 8 | The pistol, the rifle, detonators, the repeater, the mortar, the fusion cutter, mines, the concussion rifle, the assault cannon |
+| 9 to 11 | The red, the yellow and the blue key |
+| 12 to 14 | Goggles, cleats, mask |
+| 15 to 20 | The plans, the phrik metal, the Nava card, the data tapes, one not known, the Dark Trooper weapon |
+| 21 to 29 | The nine code cards |
+| 30 | The weapon in hand, from 0 for the fists |
+| 31 | Lives |
+
+The supplies, in order: energy, power, plasma, detonators, shells, mines, missiles,
+shields, health, and the battery, `0x20000` when full *(from the code)*. The most of each
+is in [fighting.md](../systems/fighting.md#items).
 
 ## Behaviour
 

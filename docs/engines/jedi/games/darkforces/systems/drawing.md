@@ -110,8 +110,13 @@ colours. In less, a colour goes by the level's colormap
 light − z / 16 − z / 32, each cut off to a whole number,
 
 but no less than light / 2 + light / 4 + light / 8. A wall's own light is then
-added. Sprites and floors have none. The player's headlight and shots aren't in
-this yet *(from the code)*.
+added. Sprites and floors have none.
+
+**The headlight, and the weapon as it's fired,** light what's near (`0x2e2c0`). Such a
+light is up to 31, for the headlight 64 times the battery's whole, and 33 to 40 for
+a weapon's flash. At z it's that less the byte of the colormap's last 128 for
+4 × z; where that's more than the sector's light, it takes its place above. The
+brighter of the two counts.
 
 ### What stands in a sector
 
@@ -205,9 +210,6 @@ polygon's colour (`0x59c98`).
 - **On the screen:** the original itself, running in DOSBox at the start of the
   third mission with the menu open, shows the same as Reluva there in every pixel
   but the gun, the status bar and the pointer.
-- **Not checked:** anything that moves.
-
-## Open questions
-
-- Whether the headlight and shots change the light as their code seems to: phase
-  7.
+- **What moves:** pictures taken while the original's own code played, with the
+  headlight, the goggles and shots, are the same in every pixel too
+  ([display.md](display.md#sources-and-checks)).

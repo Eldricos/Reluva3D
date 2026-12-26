@@ -24,8 +24,9 @@ colours are themselves at every strength, in every file, so what's drawn
 in them shines in the dark.
 
 The 128 bytes at the end are used when the headlight is on, or a shot
-lights the player's surroundings: the first for what is nearest, the last
-for the farthest, 0 for the most light and 31 for none *(published)*.
+lights the player's surroundings: one for each quarter of a unit away, the last for all
+that's farther, 0 for the most light and 31 for none
+([drawing.md](../systems/drawing.md#light)).
 
 ## In Reluva
 
@@ -33,8 +34,7 @@ for the farthest, 0 for the most light and 31 for none *(published)*.
 refuses any other size. The data viewer's *Palettes* page shows the colours
 at each strength, the brightest at the top, over the falling light's curve.
 `reluva-tool jedi formats <install> cmp` reads them all. `SceneRenderer`
-(`src/engines/jedi/world/renderer.h`) lights the levels by them, but for the 128
-bytes at the end.
+(`src/engines/jedi/world/renderer.h`) lights the levels by them.
 
 ## Sources and checks
 

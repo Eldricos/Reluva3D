@@ -8,7 +8,7 @@ natively for a family of games: Star Wars: Dark Forces first. Engine id
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| [Star Wars: Dark Forces](games/darkforces/README.md) | `darkforces` | LucasArts, 1995 | DOS | English, 1.0 | Recognised, its files checked and read; its opening, menus and briefings work, and its missions can be walked through, without enemies or weapons yet |
+| [Star Wars: Dark Forces](games/darkforces/README.md) | `darkforces` | LucasArts, 1995 | DOS | English, 1.0 | Recognised, its files checked and read; its opening, menus and briefings work, and its first mission can be played; the later ones lack some enemies, and all of them music |
 
 Outlaws (LucasArts, 1997, Windows) uses a later form of the engine
 *(published)*. It would get a folder in `games/` once a copy has been
@@ -19,8 +19,8 @@ looked at. Jedi Knight, Dark Forces' sequel, runs on another engine,
 
 The launcher finds Dark Forces, shows its details and checks its files, and
 the data viewer shows what's in them. Starting it plays its opening, and then
-its menus and briefings work. Its missions can be walked through, without enemies
-or weapons yet. The way there, in phases, is in [its plan](games/darkforces/PLAN.md).
+its menus and briefings work. Its first mission can be played to its end; the
+later ones lack some of their enemies, and all of them music. The way there, in phases, is in [its plan](games/darkforces/PLAN.md).
 
 ## Using it
 
@@ -46,9 +46,9 @@ game is found to share it
 | `detection.cpp`, `detection.h` | The releases, telling them apart and checking their files |
 | `game_files.cpp`, `game_files.h` | Finding a file as the program does, in folders and archives |
 | `formats/` | A reader for each kind of file ([their pages](games/darkforces/README.md#file-formats)) |
-| `game/` | The game as it plays: what follows what, its missions, cut scenes ([their page](games/darkforces/systems/cut-scenes.md)) and the player's files |
-| `menus/` | The menus and briefings ([their page](games/darkforces/systems/menus.md)) |
-| `world/` | The levels: drawing them ([their page](games/darkforces/systems/drawing.md)), the player in them ([page](games/darkforces/systems/moving.md)) and what moves ([page](games/darkforces/systems/machinery.md)) |
+| `game/` | The game as it plays: what follows what, its missions and what's over their picture ([page](games/darkforces/systems/display.md)), cut scenes ([their page](games/darkforces/systems/cut-scenes.md)) and the player's files |
+| `menus/` | The menus, briefings and data pad ([their page](games/darkforces/systems/menus.md)) |
+| `world/` | The levels: drawing them ([their page](games/darkforces/systems/drawing.md)), the player in them ([page](games/darkforces/systems/moving.md)), weapons ([page](games/darkforces/systems/fighting.md)), enemies ([page](games/darkforces/systems/enemies.md)) and what moves ([page](games/darkforces/systems/machinery.md)) |
 | `pages/` | The data viewer's pages, and what it and `reluva-tool` say of a file |
 | `metadata/` | The games' details in the launcher |
 | `tools/` | `reluva-tool jedi` commands (`reluva-tool help jedi` lists them) |

@@ -75,7 +75,7 @@ void testLockedDoor(const std::filesystem::path &tmp) {
     CHECK(played.told.messages == std::vector<int>({6}));
     played.put(3, 2);
     played.hold(&Hands::stepLeft, 10);
-    CHECK(played.mission->state().keys.red);
+    CHECK(played.mission->state().carried.has(Thing::kRedKey));
     played.put(8, 14);
     played.use();
     played.run(60);
@@ -242,6 +242,50 @@ void testDamagedFiles(const std::filesystem::path &tmp) {
     CHECK(played > 50);
 }
 
+void testFlight(const std::filesystem::path &tmp) {
+    // It waits in the farther room, which the nearer one's machine wakes once it's used.
+    MadeUpLevel made;
+    made.hasLamp = false;
+    made.farFloor = 0;
+    made.farFlags = 0;
+    made.objects = "CLASS: 3D DATA: 0 X: 8.00 Y: 0.00 Z: 24.00 PCH: 0.00 YAW: 0.00 ROL: 0.00 DIFF: 1\nSEQ\n"
+                   "LOGIC: KEY\nVUE: FLY.VUE \"ship\"\nFRAME_RATE: 14\nPAUSE: TRUE\nSEQEND\n";
+    made.count = 1;
+    made.machines =
+        machineOf("near", "CLASS: ELEVATOR CHANGE_LIGHT\nSPEED: 0\nEVENT_MASK: 0\nSTOP: 31 HOLD\nSTOP: 30 HOLD\n"
+                          "MESSAGE: 1 far WAKEUP\n") +
+        triggerOf("near", 0, "CLASS: TRIGGER STANDARD\nEVENT_MASK: 16\nMESSAGE: NEXT_STOP\nCLIENT: near\n");
+    const std::string turned = " 0 -1 0 1 0 0 0 0 1 ";
+    const std::string path = "VERSION 1\nframe 0\ntransform \"other\" 1 0 0 0 1 0 0 0 1 1 1 1\n"
+                             "transform \"ship\" 1 0 0 0 1 0 0 0 1 8 20 2\nframe 1\ntransform \"ship\"" +
+                             turned + "8 14 3\nframe 2\ntransform \"ship\"" + turned + "8 40 4\n";
+    Played played(tmp, made, {{"FLY.VUE", Bytes(path.begin(), path.end())}});
+    CHECK(played.mission->scene().paths.size() == 1);
+    if (played.mission->scene().paths.empty())
+        return;
+    const SceneObject &ship = played.mission->scene().objects[size_t(played.mission->scene().paths[0].object)];
+    const auto isAt = [&ship](int z, int y, int sector) {
+        return ship.place.x == 8 * kOne && ship.place.z == z * kOne && ship.place.y == -y * kOne &&
+               ship.sector == sector;
+    };
+    played.run(40);
+    CHECK(isAt(24, 0, 1));
+    played.put(2, 8, 3 * kQuarterTurn);
+    played.use();
+    played.run(1);
+    // The file's heights are the other way up. Ten ticks go to a step.
+    CHECK(isAt(20, 2, 1));
+    CHECK(std::abs(ship.turn.x.x - kOne) <= 4 && std::abs(ship.turn.y.y - kOne) <= 4);
+    played.run(2);
+    CHECK(isAt(14, 3, 0));
+    CHECK(std::abs(ship.turn.x.x) <= 4 && std::abs(ship.turn.x.z) >= kOne - 4);
+    // Past the last wall it's nowhere; and it waits at the start again.
+    played.run(2);
+    CHECK(isAt(40, 4, -1));
+    played.run(40);
+    CHECK(isAt(40, 4, -1));
+}
+
 } // namespace
 
 static const test::Suite kSuite("jedi.unit.machinery", {{"door", testDoor},
@@ -252,4 +296,5 @@ static const test::Suite kSuite("jedi.unit.machinery", {{"door", testDoor},
                                                         {"walls", testWalls},
                                                         {"conveyor", testConveyor},
                                                         {"chute", testChute},
+                                                        {"flight", testFlight},
                                                         {"damaged files", testDamagedFiles}});

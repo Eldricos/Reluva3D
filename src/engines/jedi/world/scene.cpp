@@ -179,13 +179,64 @@ int Scene::sectorAt(const Vector3 &place) const {
     return found;
 }
 
+// 0x59ec4
 void Scene::moveObject(int object, int sector) {
     SceneObject &moved = objects[size_t(object)];
+    if (moved.sector == sector)
+        return;
     if (moved.sector >= 0)
         std::erase(sectors[size_t(moved.sector)].objects, object);
-    if (sector >= 0)
-        sectors[size_t(sector)].objects.push_back(object);
+    if (sector >= 0) {
+        std::vector<int> &list = sectors[size_t(sector)].objects;
+        int spot = 0;
+        while (size_t(spot) < list.size() && objects[size_t(list[size_t(spot)])].spot == spot)
+            ++spot;
+        list.insert(list.begin() + spot, object);
+        moved.spot = spot;
+    }
     moved.sector = sector;
+}
+
+int Scene::addObject(SceneObject object) {
+    object.sector = -1;
+    if (_freeObjects.empty()) {
+        objects.push_back(std::move(object));
+        return int(objects.size()) - 1;
+    }
+    const int place = _freeObjects.back();
+    _freeObjects.pop_back();
+    objects[size_t(place)] = std::move(object);
+    return place;
+}
+
+void Scene::removeObject(int object) {
+    moveObject(object, -1);
+    objects[size_t(object)] = SceneObject();
+    _freeObjects.push_back(object);
+}
+
+Look Scene::lookOf(std::string_view file) const {
+    const auto look = looks.find(file);
+    return look == looks.end() ? Look() : look->second;
+}
+
+// 0x8a2f4, 0x8a31c, 0x8a3dc
+void Scene::dress(SceneObject &object, const Look &look) const {
+    object.kind = look.kind;
+    object.data = look.data;
+    object.action = object.frame = 0;
+    if (const SceneSprite *sprite = spriteOf(object)) {
+        object.radius = sprite->radius;
+        object.height = sprite->height;
+    }
+}
+
+const SceneSprite *Scene::spriteOf(const SceneObject &object) const {
+    if (object.kind == SceneObject::Kind::kSprite)
+        return &sprites[size_t(object.data)];
+    if (object.kind == SceneObject::Kind::kFrame)
+        return &frames[size_t(object.data)];
+    return nullptr;
 }
 
 } // namespace reluva::jedi

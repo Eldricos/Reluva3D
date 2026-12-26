@@ -132,7 +132,7 @@ void Menu::handleKey(const Event &event) {
     if (event.repeat && now < _nextRepeat)
         return;
     _nextRepeat = now + kFrameMillis;
-    if (pressKey(event.key) || event.repeat || (event.mods & (keymod::kCtrl | keymod::kAlt)))
+    if (pressKey(event.key, event.mods) || event.repeat || (event.mods & (keymod::kCtrl | keymod::kAlt)))
         return;
     for (MenuButton &b : _buttons) {
         if (b.shown && _screen.isKeyOf(event.key, b.number)) {

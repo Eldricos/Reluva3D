@@ -208,7 +208,7 @@ void ConfigurationMenu::apply() {
 }
 
 // 0x90ca5
-bool ConfigurationMenu::pressKey(uint32_t key) {
+bool ConfigurationMenu::pressKey(uint32_t key, uint16_t /*mods*/) {
     if (key == key::kUp || key == key::kDown) {
         _row = (_row + (key == key::kUp ? kRows - 1 : 1)) % kRows;
         return true;
@@ -257,7 +257,7 @@ void JoystickMenu::draw(Canvas &canvas) const {
 }
 
 // HOTKEYS.MSG has no keys for this menu's button.
-bool JoystickMenu::pressKey(uint32_t key) {
+bool JoystickMenu::pressKey(uint32_t key, uint16_t /*mods*/) {
     if (key == key::kSpace)
         pressJoystick();
     else if (key == key::kEscape)

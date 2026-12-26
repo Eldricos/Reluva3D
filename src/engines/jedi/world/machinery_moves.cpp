@@ -53,12 +53,12 @@ Fixed Machinery::tallestIn(int sector) const {
     return tallest;
 }
 
-// Items that nothing needs give way (0x5cf44).
+// Remains, and items that nothing needs, give way (0x5cf44).
 void Machinery::crushIn(int sector) {
     const std::vector<int> objects = _scene.sectors[size_t(sector)].objects;
     for (const int object : objects) {
         const SceneObject &crushed = _scene.objects[size_t(object)];
-        if ((crushed.type & SceneObject::kItem) && !crushed.lasts)
+        if ((crushed.type & SceneObject::kRemains) || ((crushed.type & SceneObject::kItem) && !crushed.lasts))
             _scene.moveObject(object, -1);
     }
 }
@@ -340,7 +340,7 @@ void Machinery::carry(int sector, Fixed dx, Fixed dz, int flags) {
         const int now = _scene.sectorAt(object.place);
         if (now < 0)
             continue;
-        if (now != object.sector && (object.type & (SceneObject::kItem | SceneObject::kPhysical)))
+        if (now != object.sector && (object.type & (SceneObject::kItem | SceneObject::kRemains)))
             object.place.y = _scene.sectors[size_t(now)].footing();
         enterSector(index, now);
     }
@@ -366,25 +366,33 @@ void Machinery::carryAbout(int sector, const Elevator &elevator, int angle) {
 }
 
 void Machinery::slideObject(int object, Fixed dx, Fixed dz) {
-    const std::optional<Obstacle> obstacle = pushObject(object, dx, dz);
+    const SceneObject &moved = _scene.objects[size_t(object)];
+    Push push;
+    push.object = object;
+    push.by = {dx, 0, dz};
+    push.room = add(moved.height, kHalf);
+    push.radius = moved.radius;
+    const std::optional<Obstacle> obstacle = pushObject(push);
     if (!obstacle || obstacle->wall.wall < 0)
         return;
     const Fixed along = add(multiply(dx, obstacle->directionX), multiply(dz, obstacle->directionZ));
-    pushObject(object, multiply(along, obstacle->directionX), multiply(along, obstacle->directionZ));
+    push.by = {multiply(along, obstacle->directionX), 0, multiply(along, obstacle->directionZ)};
+    pushObject(push);
 }
 
-std::optional<Obstacle> Machinery::pushObject(int index, Fixed dx, Fixed dz) {
-    SceneObject &object = _scene.objects[size_t(index)];
-    const Fixed room = add(object.height, kHalf);
+std::optional<Obstacle> Machinery::pushObject(const Push &push) {
+    SceneObject &object = _scene.objects[size_t(push.object)];
+    const Fixed before = object.place.y;
     Stand where;
     where.from = object.place;
-    where.to = {add(object.place.x, dx), add(object.place.z, dz)};
-    where.y = where.step = object.place.y;
-    where.radius = object.radius;
+    where.to = {add(object.place.x, push.by.x), add(object.place.z, push.by.z)};
+    where.y = add(before, push.by.y);
+    where.step = subtract(before, push.step);
+    where.radius = push.radius;
     where.height = object.height;
-    where.top = subtract(object.place.y, room);
-    where.deepest = add(object.place.y, Stand::kFar);
-    where.room = room;
+    where.top = subtract(before, push.room);
+    where.deepest = add(before, push.drop);
+    where.room = push.room;
 
     int sector = object.sector;
     std::vector<WallPlace> crossed;
@@ -395,7 +403,7 @@ std::optional<Obstacle> Machinery::pushObject(int index, Fixed dx, Fixed dz) {
         const bool isOpen =
             Passage::isOpen(wall) && !((object.type & SceneObject::kEnemy) && (wall.flags[2] & Passage::kNotEnemies)) &&
             [&] {
-                const SceneSector::Gap gap = _scene.sectors[size_t(wall.next)].gapAt(object.place.y);
+                const SceneSector::Gap gap = _scene.sectors[size_t(wall.next)].gapAt(before);
                 return gap.floor >= where.step && gap.floor <= where.deepest && gap.ceiling <= where.top;
             }();
         if (!isOpen) {
@@ -406,22 +414,25 @@ std::optional<Obstacle> Machinery::pushObject(int index, Fixed dx, Fixed dz) {
         crossed.push_back({sector, i});
         sector = wall.next;
     }
-    if (!obstacle && object.radius != 0) {
+    bool hasRoom = true;
+    if (!obstacle && push.radius != 0) {
         const Footing footing = Collision(_scene).stand(sector, where);
+        hasRoom = footing.fits;
         if (!footing.fits)
-            obstacle = footing.obstacle ? footing.obstacle : Obstacle();
+            obstacle = footing.obstacle;
     }
-    if (!obstacle) {
-        enterSector(index, sector);
+    if (hasRoom && !obstacle) {
+        enterSector(push.object, sector);
         object.place.x = where.to.x;
         object.place.z = where.to.z;
     }
+    object.place.y = where.y;
     if (object.sector >= 0) {
-        const SceneSector::Gap gap = _scene.sectors[size_t(object.sector)].gapAt(object.place.y);
-        if (subtract(object.place.y, room) <= gap.ceiling)
-            object.place.y = add(gap.ceiling, room);
+        const SceneSector::Gap gap = _scene.sectors[size_t(object.sector)].gapAt(before);
+        if (subtract(where.y, push.room) <= gap.ceiling)
+            object.place.y = add(gap.ceiling, push.room);
         else
-            object.place.y = std::min(object.place.y, gap.floor);
+            object.place.y = std::min(where.y, gap.floor);
     }
     if (obstacle)
         return obstacle;

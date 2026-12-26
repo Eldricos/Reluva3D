@@ -54,8 +54,8 @@ protected:
     virtual void draw(Canvas &canvas) const;
     /** A button was pressed. */
     virtual void act(int button) = 0;
-    /** A key that's no button's, again while it's held; false to leave it to the buttons. */
-    virtual bool pressKey(uint32_t /*key*/) { return false; }
+    /** A key that's no button's, with keymod's bits, again while it's held; false to leave it to the buttons. */
+    virtual bool pressKey(uint32_t /*key*/, uint16_t /*mods*/) { return false; }
     /** Text was typed, one letter to a call. */
     virtual void type(char /*letter*/) {}
     /** The mouse, but for what it does on the buttons. */

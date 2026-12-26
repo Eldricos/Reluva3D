@@ -57,15 +57,18 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## Not yet as the original
 
-- **Nobody else is in the missions.** The enemies, and what else has a mind of its
-  own, are left out, so what only their deaths or keys do can't be come by: a
-  mission whose end needs it can't be won. There are no weapons, music, status
-  display, map or inventory either. Phases 7 to 9 of [PLAN.md](PLAN.md#phases).
-- **Only keys, cleats and the missions' goals can be taken.** Other items lie where
-  they are, and do nothing.
+- **Some enemies aren't in the missions:** the Kell dragons, Boba Fett, the Dark
+  Troopers, the welding arms and the turrets, nor what the generators would make
+  (`KELL`, `BOBA_FETT`, `D_TROOP1` to `3`, `WELDER`, `TURRET`, `GENERATOR`). They're seen
+  where they stand, but do nothing, so a mission that ends with one's death can't
+  be won. The Secret Base has none. Phase 9 of [PLAN.md](PLAN.md#phases).
+- **There's no music in the missions.** Phase 8.
+- **The cheats** aren't there. Phase 9.
 - **Some of the settings do nothing:** the screen's size, the details, the gamma
-  correction, the status display, the shield, and the missions' music. The
-  joystick can't be used in a mission, nor can the mouse look up and down.
+  correction, the super shield, and the missions' music. The joystick can't be used in
+  a mission, nor can the mouse look up and down.
+- **Some keys do nothing:** Pause, Alt with `+` and `-` for the screen's size, and the one for a
+  screenshot.
 - **A *Standard* install isn't found.** The original reads what such an
   install lacks from the CD. The CD's own `DARK` folder is found.
 

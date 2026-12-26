@@ -40,9 +40,17 @@ constexpr Fixed multiply(Fixed a, Fixed b) {
     return Fixed((int64_t(a) * b) >> 16);
 }
 
-/** The quotient, dropped towards 0; 0 for a division by 0, at which the game would stop. */
+/**
+ * The quotient, dropped towards 0; 0 for a division by 0. The processor can't
+ * do one whose result is too large, which the game gets past with the
+ * dividend's low half.
+ */
 constexpr Fixed divide(Fixed a, Fixed b) {
-    return b == 0 ? 0 : Fixed(int64_t(uint64_t(int64_t(a)) << 16) / b);
+    if (b == 0)
+        return 0;
+    const int64_t dividend = int64_t(uint64_t(int64_t(a)) << 16);
+    const int64_t quotient = dividend / b;
+    return quotient == Fixed(quotient) ? Fixed(quotient) : Fixed(uint32_t(dividend));
 }
 
 /** The square root, dropped downwards, as the game works it out in 32 bits: of a negative number it's of no use (0x8a0a4). */
@@ -68,8 +76,22 @@ Fixed cosine(int angle);
 Fixed tangent(int angle);
 ///@}
 
+/** The angle, up to a quarter of a turn, with that sine; half a turn more for one below 0 (0x8a002). */
+int arcsine(Fixed value);
+
 /** Which way (dx, dz) is: 0 along z, a quarter of a turn along x (0x8a10a). */
 int angleOf(Fixed dx, Fixed dz);
+
+/** How far it is from one angle to another, the shorter way round (0x57978). Half a turn and more loses 1. */
+int turnBetween(int from, int to);
+
+/** Which way (dx, dz) is, as a direction 1 long, and how long it is (0x57d3c). */
+struct Heading {
+    Fixed x = 0;
+    Fixed z = 0;
+    Fixed length = 0;
+};
+Heading headingOf(Fixed dx, Fixed dz);
 
 /** A place or a direction; y grows downwards. */
 struct Vector3 {
@@ -87,6 +109,9 @@ Fixed dot(const Vector3 &a, const Vector3 &b);
 /** Made 1 long, or 0 if it has no length (0x89e50). */
 Vector3 normalized(const Vector3 &v);
 
+/** Where a blast throws what is so far from it: 1 long, but for the rounding of doing it in two steps (0x4ba84). */
+Vector3 outward(const Vector3 &v);
+
 /** A turn: what each axis becomes. */
 struct Matrix3 {
     Vector3 x{kOne, 0, 0};
@@ -101,5 +126,8 @@ struct Matrix3 {
 
 /** Turned by these angles (0x89578). */
 Matrix3 rotation(int pitch, int yaw, int roll);
+
+/** From how one who looks that way has it, to the right, down and ahead, to the level's directions (0x896b8, 0x89868). */
+Vector3 fromLook(const Vector3 &v, int pitch, int yaw);
 
 } // namespace reluva::jedi

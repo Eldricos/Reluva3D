@@ -40,7 +40,7 @@ constexpr const char *kUsage =
     "  --shots: where the pictures go; without it only their checksums are told\n"
     "  actions, done one after another, and at the end the game is left:\n"
     "    key:<name>     a key: a letter, or enter, escape, space, tab, backspace, up, down,\n"
-    "                   left, right, pageup or pagedown\n"
+    "                   left, right, pageup, pagedown or f1\n"
     "    up:<name>      a key let go of, for the missions: until then it's held\n"
     "    turn:<steps>   the mouse, by its own steps to the right\n"
     "    type:<text>    typing\n"
@@ -55,7 +55,7 @@ std::optional<uint32_t> keyNamed(const std::string &name) {
     static constexpr std::pair<const char *, uint32_t> kNames[] = {
         {"enter", key::kReturn},  {"escape", key::kEscape},       {"space", key::kSpace}, {"tab", key::kTab},
         {"up", key::kUp},         {"backspace", key::kBackspace}, {"down", key::kDown},   {"left", key::kLeft},
-        {"pageup", key::kPageUp}, {"pagedown", key::kPageDown},   {"right", key::kRight},
+        {"pageup", key::kPageUp}, {"pagedown", key::kPageDown},   {"right", key::kRight}, {"f1", key::kF1},
     };
     for (const auto &[known, code] : kNames)
         if (name == known)

@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "common/types.h"
+#include "engines/jedi/formats/bitmap.h"
+#include "engines/jedi/formats/palettes.h"
+#include "engines/jedi/game/automap.h"
+#include "engines/jedi/game/mission_words.h"
+#include "engines/jedi/game/status_display.h"
+#include "engines/jedi/game_files.h"
+#include "engines/jedi/world/mission.h"
+#include "engines/jedi/world/renderer.h"
+
+#include <optional>
+#include <vector>
+
+namespace reluva::jedi {
+
+/**
+ * All that a mission shows: the level, the weapon in the player's hand, the
+ * map, the status display and the messages, and the colours for them
+ * (docs/engines/jedi/games/darkforces/systems/display.md).
+ */
+class MissionView {
+public:
+    Error open(const GameFiles &files);
+
+    /** Starts on a mission, which has to outlive its pictures. */
+    void begin(const Mission &mission);
+    /** Makes the picture of the frame just played, and tells the mission what was in sight. */
+    void draw(Mission &mission, const Automap::Controls &controls);
+
+    const Surface &picture() const { return _picture; }
+    /** The palette for it. */
+    const PartialPalette &colors() const { return _colors; }
+    /** Whether it isn't the last one's. */
+    bool hasNewColors() const { return _hasNewColors; }
+
+    Automap &map() { return _map; }
+    StatusDisplay &status() { return _status; }
+    MissionWords &words() { return _words; }
+
+private:
+    /** The weapon's pictures, and the mask as it's seen from within. */
+    void drawWeapon(const Mission &mission);
+    /** Flashes for what hurts or is found, and all green through the goggles (0x5d070). */
+    void mixColors(const Mission &mission);
+
+    std::vector<std::vector<Picture>> _weapons; // by Weapon's number, each as Weapon::picture counts them
+    Picture _mask;
+    std::optional<SceneRenderer> _renderer;
+    Automap _map;
+    StatusDisplay _status;
+    MissionWords _words;
+    Surface _picture;
+    PartialPalette _colors;
+    bool _hasNewColors = false;
+    bool _isGreen = false;
+    int _unlikeGoggles = 0; // how many frames the colours have not been as the goggles are
+};
+
+} // namespace reluva::jedi

@@ -108,7 +108,7 @@ void BriefingMenu::act(int button) {
 }
 
 // 0x949f3
-bool BriefingMenu::pressKey(uint32_t key) {
+bool BriefingMenu::pressKey(uint32_t key, uint16_t /*mods*/) {
     if (key == key::kUp || key == key::kDown)
         pressBriefly(button(key == key::kUp ? kUp : kDown));
     else if (key == key::kPageUp || key == key::kPageDown)

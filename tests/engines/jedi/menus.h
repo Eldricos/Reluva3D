@@ -122,6 +122,12 @@ inline void makeMenus(const std::filesystem::path &dir) {
     for (int value = 0; value < 34; ++value)
         settings.push_back({161, 21, 20, 6, uint8_t(100 + value)});
     settings.push_back({160, 20, 1, 9, 38});
+    // The data pad: its frame, around what a page shows; then the buttons.
+    std::vector<Rect> pad = {{0, 0, 320, 200, 32}, {0, 0, 320, 4, 34}};
+    for (int button = 0; button < 14; ++button)
+        for (const int color : {120, 140})
+            pad.push_back({2 + button * 22, 180, 20, 10, uint8_t(color + button)});
+    pad.insert(pad.end(), {{120, 176, 10, 2, 35}, {132, 176, 10, 2, 0}});
     writeBytes(dir / "LFD" / "MENU.LFD",
                makeLfd({{"menu.PLTT", makeMenuColors()},
                         {"font8.FONT", makeMenuFont()},
@@ -151,6 +157,7 @@ inline void makeMenus(const std::filesystem::path &dir) {
                                                         {},
                                                         down(4),
                                                         up(4)})},
+                        {"pda.ANIM", makePictures(pad)},
                         {"okaydlg.ANIM", makePictures({window, down(4), up(4), {70, 50, 60, 60}})}}));
 
     Bytes frame; // around the text, with nothing drawn but its first row

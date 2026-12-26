@@ -17,6 +17,10 @@ struct Camera {
     int yaw = 0;
     int pitch = 0; // up; the picture is only moved, not turned
     int sector = -1;
+    /** The light given off by who's looking, 0 to 31. */
+    int light = 0;
+    /** Whether they see every sector as if it had the same, middling light. */
+    bool hasGoggles = false;
 };
 
 /** A camera's own directions, and how they fall on the screen. */

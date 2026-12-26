@@ -153,7 +153,7 @@ void AgentMenu::removeAgent() {
 }
 
 // 0x90240
-bool AgentMenu::pressKey(uint32_t key) {
+bool AgentMenu::pressKey(uint32_t key, uint16_t /*mods*/) {
     if (key == key::kLeft || key == key::kRight || key == key::kTab) {
         _isChoosingMission = !_isChoosingMission;
         return true;
@@ -221,7 +221,7 @@ void NameDialog::act(int button) {
     end(button == kTakeName ? 1 : 0);
 }
 
-bool NameDialog::pressKey(uint32_t key) {
+bool NameDialog::pressKey(uint32_t key, uint16_t /*mods*/) {
     if (key != key::kBackspace && key != key::kDelete)
         return false;
     if (!_name.empty())

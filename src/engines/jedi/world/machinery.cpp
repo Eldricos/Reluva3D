@@ -123,6 +123,18 @@ void Machinery::remove(size_t elevator) {
     });
 }
 
+bool Machinery::canMove(int sector) const {
+    if (_scene.sectors[size_t(sector)].flags[0] & Level::kSectorDoor)
+        return true;
+    return std::ranges::any_of(_sectorLinks[size_t(sector)], [this](const Link &link) {
+        if (link.kind != Link::Kind::kElevator)
+            return false;
+        const Kind kind = _elevators[link.machine].kind;
+        return kind == Kind::kCeiling || kind == Kind::kFloor || kind == Kind::kMoveWalls || kind == Kind::kTurnWalls ||
+               kind == Kind::kFloorAndCeiling;
+    });
+}
+
 void Machinery::startAt(size_t index, int stop) {
     Elevator &elevator = _elevators[index];
     if (stop >= int(elevator.stops.size()))
@@ -288,6 +300,9 @@ void Machinery::enterSector(int object, int sector) {
     _scene.moveObject(object, sector);
     if ((entering.type & SceneObject::kPlayer) && _state.dead)
         return;
+    // A call with no type is one that nobody made, which isn't meant here: nothing heeds an explosion's picture.
+    if (entering.type == 0)
+        return;
     if (before >= 0)
         tellSector(before, {MachineMessage::kTrigger, kLeave, entering.type, 0, 0});
     if (sector >= 0)
@@ -344,6 +359,8 @@ void Machinery::tell(const Target &to, const Call &call) {
 void Machinery::tellSector(int sector, const Call &call) {
     if (call.message == MachineMessage::kSetBits || call.message == MachineMessage::kClearBits)
         changeBits(_scene.sectors[size_t(sector)].flags, call);
+    if (call.message == MachineMessage::kWakeUp && _wake)
+        _wake(sector);
     const Links links = _sectorLinks[size_t(sector)]; // one may go by what it's told
     for (const Link &link : links)
         if (minds(link.events, call.event) && (call.entity == 0 || (call.entity & link.entities)))
@@ -429,7 +446,8 @@ void Machinery::tellElevator(size_t index, const Call &call) {
     if (elevator.key != Elevator::Key::kNone && call.event != kNoKeyNeeded) {
         if (isEnemy)
             return;
-        const std::array<bool, 3> has = {_state.keys.red, _state.keys.yellow, _state.keys.blue};
+        const std::array<bool, 3> has = {_state.carried.has(Thing::kRedKey), _state.carried.has(Thing::kYellowKey),
+                                         _state.carried.has(Thing::kBlueKey)};
         const int key = int(elevator.key) - int(Elevator::Key::kRed);
         if (!has[size_t(key)]) {
             _host.showMessage(kNeedsKey + key);

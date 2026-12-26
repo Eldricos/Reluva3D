@@ -54,23 +54,44 @@ inline Bytes makeLamp(int size, uint8_t color) {
     return out;
 }
 
+/** A .fnt whose letters are rectangles of one colour. */
+inline Bytes makeFont(int width, int height, int first, int last, uint8_t color) {
+    Bytes font = bytesOf("FNT\x15");
+    put(font, {uint8_t(height), 1, 3, 2, uint8_t(first), uint8_t(last)});
+    font.resize(32);
+    for (int letter = first; letter <= last; ++letter) {
+        font.push_back(uint8_t(width));
+        font.resize(font.size() + size_t(width) * size_t(height), color);
+    }
+    return font;
+}
+
 /** What the words over a mission are made of: letters of one colour, and a few messages. */
 constexpr uint8_t kWordsPaint = 99;
 inline std::vector<Packed> makeWords() {
-    constexpr int kFirst = '!';
-    constexpr int kLast = 'z';
-    constexpr int kWidth = 4;
-    constexpr int kHeight = 6;
-    Bytes font = bytesOf("FNT\x15");
-    put(font, {kHeight, 1, 3, 2, kFirst, kLast});
-    font.resize(32);
-    for (int letter = kFirst; letter <= kLast; ++letter) {
-        font.push_back(kWidth);
-        font.resize(font.size() + size_t(kWidth) * kHeight, kWordsPaint);
-    }
-    return {{"GLOWING.FNT", font},
+    return {{"GLOWING.FNT", makeFont(4, 6, '!', 'z', kWordsPaint)},
             {"TEXT.MSG", bytesOf("MSG 1.0\r\nMSGS 4\r\n300 3: \"red key\"\r\n400 1: \"plans\"\r\n"
                                  "461 0: \"done\"\r\n500 5: \"no matter\"\r\nEND\r\n")}};
+}
+
+/** The colours of what's drawn in front of a mission's picture. */
+enum DisplayColor : uint8_t { kHandPaint = 90, kMaskPaint, kStatusPaint, kLampOnPaint, kLampOffPaint, kDigitPaint };
+/** The weapons' pictures and the status display, which is 40 pixels square on each side. */
+inline std::vector<Packed> makeDisplay() {
+    std::vector<Packed> files = {{"GMASK.BM", makeTexture(4, kMaskPaint)},
+                                 {"STATUSLF.BM", makeTexture(40, kStatusPaint)},
+                                 {"STATUSRT.BM", makeTexture(40, kStatusPaint)},
+                                 {"LIGHTON.BM", makeTexture(4, kLampOnPaint)},
+                                 {"LIGHTOFF.BM", makeTexture(4, kLampOffPaint)}};
+    for (const char *hand :
+         {"RHAND1",   "PUNCH1",   "PUNCH2",   "PUNCH3",   "PISTOL1",  "PISTOL2",  "PISTOL3", "RIFLE1",  "RIFLE2",
+          "THERM1",   "THERM2",   "THERM3",   "AUTOGUN1", "AUTOGUN2", "AUTOGUN3", "FUSION1", "FUSION2", "FUSION3",
+          "FUSION4",  "FUSION5",  "FUSION6",  "MORTAR1",  "MORTAR2",  "MORTAR3",  "MORTAR4", "CLAY1",   "CLAY2",
+          "CONCUSS1", "CONCUSS2", "CONCUSS3", "ASSAULT1", "ASSAULT2", "ASSAULT3", "ASSAULT4"})
+        files.push_back({std::string(hand) + ".BM", makeTexture(8, kHandPaint)});
+    for (const char *font : {"AMONUM.FNT", "SUPERWEP.FNT", "ARMNUM.FNT", "HELNUM.FNT", "MAP-NUMS.FNT"})
+        files.push_back({font, makeFont(3, 5, '0', ':', kDigitPaint)});
+    return files;
 }
 
 /** What a test may change of the made-up level. */

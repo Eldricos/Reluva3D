@@ -31,6 +31,7 @@ enum class MenuPictures {
     kConfiguration,
     kJoystick,
     kMessage,
+    kDataPad,
     kCount,
 };
 
@@ -55,6 +56,8 @@ public:
     void draw(const Delta &picture, int x = 0, int y = 0);
     void fill(const Area &area, uint8_t color);
     void write(int x, int y, std::string_view text, uint8_t color);
+    /** Pixels made elsewhere, `w` to a row. */
+    void put(int x, int y, const std::vector<uint8_t> &pixels, int w);
     /** The same part of another. */
     void copy(const Canvas &from, const Area &area);
     /** All of it anew: a picture of its size, or black for an empty one. */

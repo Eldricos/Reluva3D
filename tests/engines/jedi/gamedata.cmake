@@ -23,11 +23,12 @@
 #            at its top and its end among them (jedi menus)
 #   frames   four places in each level: a checksum of what's drawn there,
 #            which was the original's to the pixel (jedi frames)
-#   play     the Secret Base walked from its landing to its end, without
-#            enemies: a checksum of where the player was after each part and
-#            of what was heard and read, which was the original's to the last
-#            bit (jedi play). What the player's hands do is in
-#            tests/engines/jedi/data/secret-base.keys
+#   play     the Secret Base played from its landing to its end at each
+#            difficulty: a checksum of where the player was after each part,
+#            with what health, shields and random number, and of what was
+#            heard and read, all of which was the original's to the last bit
+#            (jedi play). What the player's hands do is in
+#            tests/engines/jedi/data/secret-base-<difficulty>.keys
 #
 # A command that fails fails the step. The records, in
 # tests/engines/jedi/data/gamedata/<release>/<step>.txt, hold only counts,
@@ -112,10 +113,15 @@ elseif(STEP STREQUAL "frames")
         record_run(${level} "3 +sector +[0-9]+ +[0-9a-f]+" jedi frames "${game_dir}" ${level} ${${level}})
     endforeach()
 elseif(STEP STREQUAL "play")
-    file(READ "${CMAKE_CURRENT_LIST_DIR}/data/secret-base.keys" keys)
-    string(REGEX REPLACE "[ \n]+" ";" keys "${keys}")
-    list(REMOVE_ITEM keys "")
-    record_run(SECBASE "complete" jedi play "${game_dir}" SECBASE ${keys})
+    # The random number that each was won with in the original.
+    foreach(run IN ITEMS "1 easy 0x742389a1" "2 medium 0x21" "3 hard 0x63")
+        separate_arguments(run)
+        list(GET run 0 difficulty)
+        list(GET run 1 name)
+        list(GET run 2 dice)
+        record_run(${name} "complete" jedi play "${game_dir}" SECBASE --difficulty ${difficulty} --dice ${dice} --keys
+                   "${CMAKE_CURRENT_LIST_DIR}/data/secret-base-${name}.keys")
+    endforeach()
 else()
     message(FATAL_ERROR "Unknown step ${STEP}")
 endif()

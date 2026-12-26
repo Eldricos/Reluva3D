@@ -86,6 +86,7 @@ void makeOpening(const std::filesystem::path &dir) {
                     "STOP: 9 COMPLETE\nSEQEND\n";
     std::ranges::move(makeLevel(made), std::back_inserter(files));
     std::ranges::move(makeWords(), std::back_inserter(files));
+    std::ranges::move(makeDisplay(), std::back_inserter(files));
     writeBytes(dir / "DARK.GOB", makeGob(files));
 }
 

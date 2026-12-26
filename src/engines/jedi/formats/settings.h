@@ -36,6 +36,8 @@ struct GameSettings {
     int mouseSensitivity = 5; // 0 without the mouse
     bool joystick = false;
     bool statusDisplay = true;
+    bool headMoves = true;      // the view, up and down with each step
+    bool mountsWeapons = false; // another by itself when one is empty
     bool superShield = false;
     int soundVolume = kMaxVolume;
     int musicVolume = 100;

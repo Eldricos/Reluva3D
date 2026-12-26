@@ -87,6 +87,15 @@ Fixed tangent(int angle) {
     return tables().tangents[size_t(angle & (2 * kQuarterTurn - 1))];
 }
 
+int arcsine(Fixed value) {
+    const auto &quarter = tables().cosines;
+    const Fixed size = std::abs(value);
+    int i = 0;
+    while (i < kQuarterTurn && size < quarter[size_t(i)])
+        ++i;
+    return kQuarterTurn - 1 - i + (value < 0 ? 2 * kQuarterTurn : 0);
+}
+
 int angleOf(Fixed dx, Fixed dz) {
     if (dx == 0 && dz == 0)
         return 0;
@@ -134,6 +143,37 @@ Matrix3 rotation(int pitch, int yaw, int roll) {
            add(multiply(sinRoll, sinYaw), multiply(cosBoth, cosYaw))};
     m.z = {multiply(cosPitch, sinYaw), -sinPitch, multiply(cosPitch, cosYaw)};
     return m;
+}
+
+int turnBetween(int from, int to) {
+    const int turn = (to & (kFullTurn - 1)) - (from & (kFullTurn - 1));
+    if (std::abs(turn) < kFullTurn / 2)
+        return turn;
+    return turn < 0 ? turn + kFullTurn : turn - (kFullTurn - 1);
+}
+
+Heading headingOf(Fixed dx, Fixed dz) {
+    const Fixed length = distanceOf(dx, dz);
+    return {divide(dx, length), divide(dz, length), length};
+}
+
+Vector3 outward(const Vector3 &v) {
+    const Heading level = headingOf(v.x, v.z);
+    const Heading steep = headingOf(level.length, v.y);
+    return {multiply(level.x, steep.x), steep.z, multiply(level.z, steep.x)};
+}
+
+Vector3 fromLook(const Vector3 &v, int pitch, int yaw) {
+    const Fixed sinYaw = sine(-yaw);
+    const Fixed cosYaw = cosine(-yaw);
+    const Fixed sinPitch = sine(-pitch);
+    const Fixed cosPitch = cosine(-pitch);
+    const auto sum = [](Fixed a, Fixed b, Fixed c) { return add(add(a, b), c); };
+    return {sum(multiply(v.x, cosYaw), multiply(v.y, multiply(sinYaw, sinPitch)),
+                multiply(v.z, multiply(-sinYaw, cosPitch))),
+            add(multiply(v.y, cosPitch), multiply(v.z, sinPitch)),
+            sum(multiply(v.x, sinYaw), multiply(v.y, multiply(cosYaw, -sinPitch)),
+                multiply(v.z, multiply(cosPitch, cosYaw)))};
 }
 
 } // namespace reluva::jedi

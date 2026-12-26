@@ -73,6 +73,10 @@ extended. The facts themselves are on their pages, each with its source.
   with the clock moved on by hand and the enemies taken out. Reluva was given the same
   keys and the same time. After each frame the player's numbers, every sector's
   heights, light and vertices, and every switch were compared.
+- **The fights** were compared the same way, with the enemies left in and all of the
+  program's tasks run, from the same chance. Every object was compared too. To win a
+  mission a script played the original, seeing where its enemies were; the
+  keys it pressed were then given to Reluva.
 - **Its music** was compared as the messages the General MIDI driver sends,
   which DOSBox records to a file: note by note, with the instrument, volume
   and pan each had. A driver for FM doesn't show them.
@@ -94,7 +98,7 @@ extended. The facts themselves are on their pages, each with its source.
 | `scenes <game folder> [first]` | Plays the cut scenes without a window or waiting, and says when each came on and what it showed; `--shots <folder> <ms>` for a picture every so often, `--wav <file>` for the sound, `--music <file>` for the notes |
 | `frames <game folder> <level> [<place>]...` | Draws a level from places in it, and tells a checksum of each; `--shots <folder>` for the pictures, `--empty` without what stands in it |
 | `menus <game folder> <action>...` | Does things in the menus without a window, and tells a checksum of what's shown |
-| `play <game folder> <level> <keys>:<frames>...` | Plays a mission without a window, from what the player's hands do, and tells where they are, what's heard and what's said; `--machines` for what moves, `--shots <folder>` for pictures |
+| `play <game folder> <level> <keys>:<frames>...` | Plays a mission without a window, from what the player's hands do, and tells where they are, what's heard and what's said; `--keys <file>` for keys from a file, `--difficulty <1 to 3>`, `--dice <n>` for where the chance starts, `--armed` for all the weapons, `--machines` and `--objects` for what moves, `--shots <folder>` for pictures |
 | `page <game folder> <page> [keys...] <out.png>` | Draws a page of the data viewer after some keys |
 
 ## Working files not included

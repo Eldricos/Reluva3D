@@ -18,12 +18,14 @@ constexpr size_t kMostObjects = 128; // in a sector
 constexpr Fixed kNearest = kOne;
 // A sprite is seen from one of 32 sides.
 constexpr int kViewShift = 9;
+// How many of them are kept for the weapon to turn towards (0x4c70e).
+constexpr size_t kMostDrawn = 32;
 
 } // namespace
 
 // 0x517a0
 bool SceneRenderer::isInView(const SceneObject &object, const Vector3 &place) const {
-    if (object.kind == SceneObject::Kind::kUnseen)
+    if (object.kind == SceneObject::Kind::kUnseen || object.isHidden)
         return false;
     if (object.kind != SceneObject::Kind::kModel)
         return place.z >= kNearest;
@@ -89,28 +91,31 @@ void SceneRenderer::drawObjects(const SceneSector &sector) {
 
     for (const int i : order) {
         const SceneObject &object = _scene.objects[size_t(i)];
+        bool isDrawn = false;
         if (object.kind == SceneObject::Kind::kModel)
-            drawModel(object, _scene.models[size_t(object.data)]);
+            isDrawn = drawModel(object, _scene.models[size_t(object.data)]);
         else if (object.kind == SceneObject::Kind::kFrame)
-            drawSprite(object, _scene.frames[size_t(object.data)], _view->toView(object.place));
+            isDrawn = drawSprite(object, _scene.frames[size_t(object.data)], _view->toView(object.place));
         else
-            drawSprite(object, _scene.sprites[size_t(object.data)], _view->toView(object.place));
+            isDrawn = drawSprite(object, _scene.sprites[size_t(object.data)], _view->toView(object.place));
+        if (isDrawn && _drawnObjects.size() < kMostDrawn)
+            _drawnObjects.push_back(i);
     }
 }
 
 // 0x4c2dc
-void SceneRenderer::drawSprite(const SceneObject &object, const SceneSprite &sprite, const Vector3 &place) {
+bool SceneRenderer::drawSprite(const SceneObject &object, const SceneSprite &sprite, const Vector3 &place) {
     if (object.action < 0 || size_t(object.action) >= sprite.actions.size())
-        return;
+        return false;
     const Vector3 toCamera = _view->camera().place - object.place;
     const int side = ((angleOf(toCamera.x, toCamera.z) - object.yaw) >> kViewShift) & (Sprite::kViews - 1);
     const std::vector<int> &frames = sprite.actions[size_t(object.action)].views[size_t(Sprite::kViews - 1 - side)];
-    if (object.frame >= 0 && size_t(object.frame) < frames.size())
-        drawFrame(object, sprite, sprite.frames[size_t(frames[size_t(object.frame)])], place);
+    return object.frame >= 0 && size_t(object.frame) < frames.size() &&
+           drawFrame(object, sprite, sprite.frames[size_t(frames[size_t(object.frame)])], place);
 }
 
 // 0x4c320
-void SceneRenderer::drawFrame(const SceneObject &object, const SceneSprite &sprite, const SceneFrame &frame,
+bool SceneRenderer::drawFrame(const SceneObject &object, const SceneSprite &sprite, const SceneFrame &frame,
                               const Vector3 &place) {
     const Picture &cell = sprite.cells[size_t(frame.cell)];
     const Fixed perDepth = divide(kOne, place.z);
@@ -123,7 +128,7 @@ void SceneRenderer::drawFrame(const SceneObject &object, const SceneSprite &spri
     const Fixed bottom = add(_view->middle(), onScreen(add(topY, frame.h)));
     if (toWhole(left) > _window.right || toWhole(right) < _window.left || toWhole(top) > _window.bottom ||
         toWhole(bottom) < _window.top || toWhole(left) > toWhole(right))
-        return;
+        return false;
 
     const Fixed stepV = divide(fromWhole(cell.h), add(subtract(bottom, top), kOne));
     const Fixed stepU = divide(fromWhole(cell.w), add(subtract(right, left), kOne));
@@ -131,6 +136,7 @@ void SceneRenderer::drawFrame(const SceneObject &object, const SceneSprite &spri
     const int last = std::min(toWhole(right), _window.spriteRight);
     Fixed u = first > toWhole(left) ? multiply(stepU, fromWhole(first - toWhole(left))) : 0;
     const uint8_t *shades = object.shines ? nullptr : shadesAt(place.z, 0);
+    bool isDrawn = false;
     for (int x = first; x <= last; ++x, u = add(u, stepU)) {
         if (place.z >= (*_depths)[size_t(x)])
             continue;
@@ -141,7 +147,9 @@ void SceneRenderer::drawFrame(const SceneObject &object, const SceneSprite &spri
             continue;
         const Fixed v = multiply(fromWhole(toWhole(bottom) - to), stepV);
         drawColumn(x, from, to, {&cell.pixels[size_t(column) * size_t(cell.h)], cell.h, false, v, stepV, true}, shades);
+        isDrawn = true;
     }
+    return isDrawn;
 }
 
 } // namespace reluva::jedi

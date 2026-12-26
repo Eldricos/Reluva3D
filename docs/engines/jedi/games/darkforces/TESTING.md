@@ -13,6 +13,7 @@
 | `jedi.unit.cut_scenes` | Cuts, every way the picture and the colours change; what stays on the screen; a film's frames, commands and crawling text; sounds, their volumes and the player's, pans, fades and ends; the music's cues; one scene after another, keys, missing archives and lists that go round; a whole scene heard and seen |
 | `jedi.unit.detection` | Recognising the game, by names in capitals or small letters, with and without the added opening scene's files; not taking the demo, or an install without its levels, for it; its title; Verify Game Files on a whole copy, a damaged one, one with a file missing, and one with an archive cut short |
 | `jedi.unit.films` | Films and music files: each as it should come out, cut short at each byte, and damaged |
+| `jedi.unit.fighting` | The chance; each weapon both ways, what it uses and that it's heard, and one that's empty; an enemy woken by a shot, who shoots back, dies and leaves its rifle; each kind that walks or flies against a player who does nothing; barrels, scenery, detonators and mines; items, also those not needed; protection and super charge, and their end; the gear and its battery |
 | `jedi.unit.machinery` | The levels' machines, on one made in the test: doors, with a key and without, and what keeps them open; lifts and who they carry; switches; messages from one to another; walls that slide and turn; conveyors and chutes; and scripts that are damaged, played |
 | `jedi.unit.menus` | Each menu on pictures and keys made up for it: agents made, sorted, chosen and removed, by keys and mouse; a briefing's text, how far it scrolls, and its difficulties; the menu in a mission and its questions; every row of the settings, by keys and mouse, and the joystick's steps; how a message's lines break; pictures that are missing |
 | `jedi.unit.missions` | The keys and the mouse, by the settings; the words over a mission, how long each stays and which gives way; how loud a sound is, and on which side; a mission left, given up, won, and lost with all its lives |
@@ -47,7 +48,7 @@ has it ([DEVELOPMENT.md](../../../../DEVELOPMENT.md#engine-tests)).
 | `jedi.gamedata.formats` | Every file of the kinds Reluva reads, in all the archives, read to its end: how many of each kind, and a checksum of what they hold |
 | `jedi.gamedata.frames` | Four places in each level, chosen among those where the picture was the original's to the pixel: a checksum of each |
 | `jedi.gamedata.menus` | The menus, with an agent made up for it who has come to the last mission: what each shows, and every mission's briefing, at its top and its end |
-| `jedi.gamedata.play` | The Secret Base walked from its landing to its end, as it was in the original: where the player was after each part, and what was heard and read. What the player's hands do is in `tests/engines/jedi/data/secret-base.keys` |
+| `jedi.gamedata.play` | The Secret Base won at each difficulty, as it was in the original: where the player was after each part, and what was heard and read. What the player's hands do is in `tests/engines/jedi/data/secret-base-easy.keys`, `-medium.keys` and `-hard.keys` |
 | `jedi.gamedata.scenes` | The cut scenes from the opening on, and then every other in the list, played at once without a window: when each came on, how long it took and what it showed |
 
 There's no record in the repository yet. A record is kept for a release,
@@ -66,7 +67,7 @@ copy of your own, outside the repository, name a folder for it in
 
 ## A playthrough by hand
 
-The missions can only be walked through yet. In the launcher, with a real copy:
+In the launcher, with a real copy:
 
 - **Add Game...** finds "Star Wars: Dark Forces (1.0, English)", or
   "(unknown release)" for a copy with changed levels; and finds the same
@@ -92,6 +93,12 @@ The missions can only be walked through yet. In the launcher, with a real copy:
 - The first mission can be won: the plans, the red key and the ship have their words
   at the upper left, and after *Mission objectives complete* the menu has *Next
   Mission*, which goes on to the second one's briefing.
+- Enemies wake as they see the player or hear a shot, and shoot. Ctrl fires; 1 to 0, F9 and
+  F10 change weapons; what's left in it is at the lower right, health and shields
+  at the lower left. What the dead leave can be taken.
+- Tab shows the map, with what's been seen so far.
+- F5 lights the way, and its battery goes down.
+- The Secret Base can be won like this at *Easy*, *Med* and *Hard*.
 - A fall from high enough is the end; Space starts again, three times.
 - Esc opens the menu, over the same in greys, and the sounds stop. *Configuration* changes by the arrows and by dragging
   a bar, *Calibrate Joystick* goes through its three steps with Space, and

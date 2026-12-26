@@ -28,7 +28,7 @@ struct PictureFile {
 constexpr PictureFile kPictureFiles[] = {
     {kAgentArchive, "agentmnu.ANIM", 14}, {kAgentArchive, "agentdlg.ANIM", 12}, {kMenuArchive, "escmenu.ANIM", 11},
     {kMenuArchive, "yesno.ANIM", 11},     {kMenuArchive, "config.ANIM", 52},    {kMenuArchive, "joycalib.ANIM", 11},
-    {kMenuArchive, "okaydlg.ANIM", 4},
+    {kMenuArchive, "okaydlg.ANIM", 4},    {kMenuArchive, "pda.ANIM", 32},
 };
 static_assert(std::size(kPictureFiles) == size_t(MenuPictures::kCount));
 
@@ -86,6 +86,15 @@ void Canvas::write(int x, int y, std::string_view text, uint8_t color) {
                 if (glyph->pixels[size_t(row) * size_t(glyph->w) + size_t(column)])
                     fill({x + column, y + row, x + column + 1, y + row + 1}, color);
         x += glyph->w + 1;
+    }
+}
+
+void Canvas::put(int x, int y, const std::vector<uint8_t> &pixels, int w) {
+    for (size_t i = 0; i < pixels.size(); ++i) {
+        const int column = x + int(i) % w;
+        const int row = y + int(i) / w;
+        if (column >= 0 && column < kScreenWidth && row >= 0 && row < kScreenHeight)
+            _pixels[size_t(row) * kScreenWidth + size_t(column)] = pixels[i];
     }
 }
 

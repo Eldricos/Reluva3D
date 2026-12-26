@@ -5,12 +5,11 @@
 // from what the player's hands do and for how long.
 
 #include "devtools/tool.h"
-#include "engines/jedi/game/mission_play.h"
+#include "engines/jedi/game/mission_view.h"
 #include "engines/jedi/game_files.h"
 #include "engines/jedi/pages/describe.h"
 #include "engines/jedi/tools/shots.h"
 #include "engines/jedi/world/mission.h"
-#include "engines/jedi/world/renderer.h"
 
 #include <algorithm>
 #include <cinttypes>
@@ -18,8 +17,11 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -31,33 +33,46 @@ namespace jedi = reluva::jedi;
 
 constexpr const char *kUsage =
     "usage: reluva-tool jedi play <install> <level> [--difficulty <1 to 3>] [--frame <ticks>] [--all]\n"
-    "                             [--machines] [--shots <folder>] <keys>:<frames>...\n"
+    "                             [--machines] [--objects] [--armed] [--dice <number>] [--shots <folder>]\n"
+    "                             [--keys <file>] <keys>:<frames>...\n"
     "  level: its name, such as SECBASE\n"
     "  --frame: how many of the clock's ticks, 145 a second, there are to a frame; 4 otherwise\n"
     "  --all: tells of every frame, not only of the last one of each part\n"
     "  --machines: tells of each sector and wall that moves, and first of them all\n"
-    "  --shots: where a picture goes at the end of each part, named by its number\n"
+    "  --objects: tells of each object that comes, moves or goes, and first of them all\n"
+    "  --armed: with every weapon, and all that there can be for them\n"
+    "  --dice: the random number that the last one drawn is taken to be\n"
+    "  --shots: where a picture goes at the end of each part, named by its number; the\n"
+    "           player's shots then turn towards the enemies seen, as in the game\n"
+    "  --keys: a file with more of what follows, parted by blanks\n"
     "  keys: f forward, b back, l and r turning left and right, L and R stepping aside, s speed, w slow,\n"
-    "        c crouch, j jump, u use, U and D looking up and down, - none; or @x,y,z,yaw, to be put there\n";
+    "        c crouch, j jump, u use, U and D looking up and down, 1 and 2 firing, i and o the\n"
+    "        map nearer and farther, - none; or @x,y,z,yaw, to be put there; or =weapon, by its number, to take it\n"
+    "        in hand; or +act, which is headlight, goggles, mask, cleats, stow, map, layers, up, down or status\n";
 
-bool parseKeys(const std::string &keys, jedi::PlayerControls &out) {
+bool parseKeys(const std::string &keys, jedi::PlayerControls &out, jedi::Automap::Controls &map) {
     struct Key {
         char letter;
         bool jedi::PlayerControls::*control;
     };
     constexpr Key kKeys[] = {
-        {'f', &jedi::PlayerControls::forward},  {'b', &jedi::PlayerControls::back},
-        {'l', &jedi::PlayerControls::turnLeft}, {'r', &jedi::PlayerControls::turnRight},
-        {'L', &jedi::PlayerControls::stepLeft}, {'R', &jedi::PlayerControls::stepRight},
-        {'s', &jedi::PlayerControls::run},      {'w', &jedi::PlayerControls::slow},
-        {'c', &jedi::PlayerControls::crouch},   {'j', &jedi::PlayerControls::jump},
-        {'u', &jedi::PlayerControls::use},      {'U', &jedi::PlayerControls::lookUp},
-        {'D', &jedi::PlayerControls::lookDown},
+        {'f', &jedi::PlayerControls::forward},    {'b', &jedi::PlayerControls::back},
+        {'l', &jedi::PlayerControls::turnLeft},   {'r', &jedi::PlayerControls::turnRight},
+        {'L', &jedi::PlayerControls::stepLeft},   {'R', &jedi::PlayerControls::stepRight},
+        {'s', &jedi::PlayerControls::run},        {'w', &jedi::PlayerControls::slow},
+        {'c', &jedi::PlayerControls::crouch},     {'j', &jedi::PlayerControls::jump},
+        {'u', &jedi::PlayerControls::use},        {'U', &jedi::PlayerControls::lookUp},
+        {'D', &jedi::PlayerControls::lookDown},   {'1', &jedi::PlayerControls::fire},
+        {'2', &jedi::PlayerControls::fireSecond},
     };
     for (const char c : keys) {
         const auto key = std::ranges::find(kKeys, c, &Key::letter);
         if (key != std::end(kKeys))
             out.*key->control = true;
+        else if (c == 'i')
+            map.zoomIn = true;
+        else if (c == 'o')
+            map.zoomOut = true;
         else if (c != '-')
             return false;
     }
@@ -77,12 +92,37 @@ public:
     }
     void showMessage(int number) override {
         std::printf("  message %d\n", number);
-        words.show(number, clock);
+        view.words().show(number, clock);
     }
 
-    jedi::MissionWords words;
+    jedi::MissionView view;
     uint32_t clock = 0;
 };
+
+/** What's done at once, such as switching something on, to what the player has and to what's shown of it. */
+bool act(const std::string &name, jedi::Mission &mission, Teller &teller) {
+    struct Act {
+        const char *name;
+        void (*run)(jedi::Mission &, Teller &);
+    };
+    constexpr Act kActs[] = {
+        {"headlight", [](jedi::Mission &m, Teller &) { m.gear().switchHeadlight(); }},
+        {"goggles", [](jedi::Mission &m, Teller &) { m.gear().switchGoggles(); }},
+        {"mask", [](jedi::Mission &m, Teller &) { m.gear().switchMask(); }},
+        {"cleats", [](jedi::Mission &m, Teller &) { m.gear().switchCleats(); }},
+        {"stow", [](jedi::Mission &m, Teller &) { m.weapon().stow(); }},
+        {"map", [](jedi::Mission &m, Teller &t) { t.view.map().toggle(m); }},
+        {"layers", [](jedi::Mission &, Teller &t) { t.showMessage(t.view.map().toggleLayers()); }},
+        {"up", [](jedi::Mission &, Teller &t) { t.showMessage(t.view.map().changeLayer(1)); }},
+        {"down", [](jedi::Mission &, Teller &t) { t.showMessage(t.view.map().changeLayer(-1)); }},
+        {"status", [](jedi::Mission &, Teller &t) { t.view.status().slide(!t.view.status().isShown()); }},
+    };
+    const auto found = std::ranges::find(kActs, name, [](const Act &one) { return std::string_view(one.name); });
+    if (found == std::end(kActs))
+        return false;
+    found->run(mission, teller);
+    return true;
+}
 
 /** Tells what has changed in a scene's shape: at first, all of it. */
 class Watcher {
@@ -120,11 +160,46 @@ private:
     std::vector<jedi::SceneSector> _before;
 };
 
+/** Tells of a scene's objects that aren't as they were. */
+class ObjectWatcher {
+public:
+    void tell(const jedi::Scene &scene) {
+        _before.resize(scene.objects.size());
+        for (size_t i = 0; i < scene.objects.size(); ++i) {
+            const jedi::SceneObject &object = scene.objects[i];
+            char now[160] = "";
+            if (object.sector >= 0)
+                std::snprintf(now, sizeof(now),
+                              "type %x sector %d at %d %d %d yaw %d action %d frame %d radius %d height %d",
+                              object.type, object.sector, object.place.x, object.place.y, object.place.z, object.yaw,
+                              object.action, object.frame, object.radius, object.height);
+            if (_before[i] != now)
+                std::printf("  object %zu %s\n", i, now[0] ? now : "gone");
+            _before[i] = now;
+        }
+    }
+
+private:
+    std::vector<std::string> _before;
+};
+
+jedi::Belongings armed() {
+    jedi::Belongings all = jedi::Belongings::first();
+    for (auto thing = size_t(jedi::Thing::kPistol); thing <= size_t(jedi::Thing::kCannon); ++thing)
+        all.things[thing] = true;
+    for (auto supply = size_t(jedi::Supply::kEnergy); supply <= size_t(jedi::Supply::kMissiles); ++supply)
+        all.supplies[supply] = jedi::Belongings::kMost[supply];
+    return all;
+}
+
 int cmdPlay(int argc, char **argv) {
     int difficulty = 1;
     int ticks = 4;
     bool tellsAll = false;
     bool tellsMachines = false;
+    bool tellsObjects = false;
+    bool isArmed = false;
+    uint32_t dice = 0;
     std::filesystem::path shots;
     std::vector<std::string> parts;
     for (int i = 4; i < argc; ++i) {
@@ -138,7 +213,20 @@ int cmdPlay(int argc, char **argv) {
             tellsAll = true;
         else if (!std::strcmp(argv[i], "--machines"))
             tellsMachines = true;
-        else
+        else if (!std::strcmp(argv[i], "--objects"))
+            tellsObjects = true;
+        else if (!std::strcmp(argv[i], "--armed"))
+            isArmed = true;
+        else if (!std::strcmp(argv[i], "--dice") && i + 1 < argc)
+            dice = uint32_t(std::strtoul(argv[++i], nullptr, 0));
+        else if (!std::strcmp(argv[i], "--keys") && i + 1 < argc) {
+            std::ifstream file(argv[++i]);
+            if (!file) {
+                std::fprintf(stderr, "can't read %s\n", argv[i]);
+                return 2;
+            }
+            parts.insert(parts.end(), std::istream_iterator<std::string>(file), {});
+        } else
             parts.emplace_back(argv[i]);
     }
     if (argc < 4) {
@@ -157,27 +245,31 @@ int cmdPlay(int argc, char **argv) {
     }
     Teller teller;
     if (!shots.empty())
-        err = teller.words.open(files);
+        err = teller.view.open(files);
     if (err) {
         std::fprintf(stderr, "%s\n", err.message.c_str());
         return 1;
     }
-    jedi::Mission mission(std::move(scene), script, teller);
+    jedi::Mission mission(std::move(scene), script, teller, isArmed ? armed() : jedi::Belongings::first());
+    if (dice != 0)
+        mission.setDice(jedi::Dice(dice));
     Watcher watcher(mission.scene());
+    ObjectWatcher objects;
     const auto tellPlayer = [&mission](const std::string &when) {
         const jedi::SceneObject &body = mission.scene().objects[size_t(mission.state().object)];
-        std::printf("%-6s %u sector %d at %d %d %d yaw %d height %d health %d shields %d%s%s\n", when.c_str(),
-                    mission.clock(), body.sector, body.place.x, body.place.y, body.place.z, body.yaw, body.height,
-                    mission.player().health(), mission.player().shields(), mission.state().dead ? " dead" : "",
+        std::printf("%-6s %u sector %d at %d %d %d yaw %d height %d health %d shields %d weapon %d dice %x%s%s\n",
+                    when.c_str(), mission.clock(), body.sector, body.place.x, body.place.y, body.place.z, body.yaw,
+                    body.height, mission.player().health(), mission.player().shields(), mission.weapon().kind(),
+                    mission.dice().last(), mission.state().dead ? " dead" : "",
                     mission.state().complete ? " complete" : "");
     };
     jedi::ShotSystem system;
-    system.setPalette(mission.scene().palette.colors().data(), 0, 256);
-    jedi::SceneRenderer renderer(mission.scene());
-    reluva::Surface screen;
-    screen.create(jedi::kScreenWidth, jedi::kScreenHeight, reluva::PixelFormat::kCLUT8);
+    if (!shots.empty())
+        teller.view.begin(mission);
     if (tellsMachines)
         watcher.tell(mission.scene());
+    if (tellsObjects)
+        objects.tell(mission.scene());
     for (size_t part = 0; part < parts.size(); ++part) {
         const std::string &text = parts[part];
         double x = 0;
@@ -192,27 +284,41 @@ int cmdPlay(int argc, char **argv) {
             }
             continue;
         }
+        if (text.starts_with('=')) {
+            mission.wield(std::atoi(text.c_str() + 1));
+            continue;
+        }
+        if (text.starts_with('+')) {
+            if (!act(text.substr(1), mission, teller)) {
+                std::fprintf(stderr, "no such act: %s\n%s", text.c_str(), kUsage);
+                return 2;
+            }
+            continue;
+        }
         const size_t colon = text.find(':');
         jedi::PlayerControls controls;
-        if (colon == std::string::npos || !parseKeys(text.substr(0, colon), controls)) {
+        jedi::Automap::Controls mapControls;
+        if (colon == std::string::npos || !parseKeys(text.substr(0, colon), controls, mapControls)) {
             std::fprintf(stderr, "no such keys: %s\n%s", text.c_str(), kUsage);
             return 2;
         }
         for (int left = std::atoi(text.c_str() + colon + 1); left > 0; --left) {
             teller.clock = mission.clock() + uint32_t(ticks);
             mission.run(controls, ticks);
+            if (!shots.empty())
+                teller.view.draw(mission, mapControls);
             if (tellsMachines)
                 watcher.tell(mission.scene());
+            if (tellsObjects)
+                objects.tell(mission.scene());
             if (tellsAll)
                 tellPlayer("");
         }
         tellPlayer(std::to_string(part));
         if (shots.empty())
             continue;
-        std::fill(screen.pixels.begin(), screen.pixels.end(), uint8_t(0));
-        renderer.draw(mission.player().camera(), screen);
-        teller.words.draw(screen, teller.clock);
-        system.updateScreen(screen);
+        system.setPalette(teller.view.colors().colors.data(), 0, 256);
+        system.updateScreen(teller.view.picture());
         jedi::ShotSystem::write(shots / (std::to_string(part) + ".png"), system.picture());
     }
     return 0;
@@ -220,7 +326,7 @@ int cmdPlay(int argc, char **argv) {
 
 const Commands kCommands("jedi", {{"play",
                                    "<install> <level> [--difficulty <1 to 3>] [--frame <ticks>] [--all] [--machines] "
-                                   "[--shots <folder>] <keys>:<frames>...",
+                                   "[--objects] [--armed] [--dice <number>] [--shots <folder>] <keys>:<frames>...",
                                    "play a mission from what the player's hands do", cmdPlay}});
 
 } // namespace

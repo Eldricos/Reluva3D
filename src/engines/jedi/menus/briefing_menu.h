@@ -35,7 +35,7 @@ public:
 protected:
     void draw(Canvas &canvas) const override;
     void act(int button) override;
-    bool pressKey(uint32_t key) override;
+    bool pressKey(uint32_t key, uint16_t mods) override;
     bool looksDown(const MenuButton &button) const override;
 
 private:

@@ -14,7 +14,11 @@
 
 #include <array>
 #include <cstdint>
+#include <deque>
+#include <functional>
+#include <map>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace reluva::jedi {
@@ -80,6 +84,7 @@ struct SceneSector {
     std::string name;
     Fixed light = 0; // up to 31 whole ones; machines may take it past either end
     std::array<int, 3> flags{};
+    int layer = 0; // the map's
     Fixed floorHeight = 0;
     Fixed ceilingHeight = 0;
     Fixed secondHeight = 0; // how far under the floor water goes, or how far over it a walkway is, below 0
@@ -87,7 +92,7 @@ struct SceneSector {
     Covering ceiling;       // the same
     std::vector<Level::Vertex> vertices;
     std::vector<SceneWall> walls;
-    std::vector<int> objects; // in Scene::objects, in the order they came in
+    std::vector<int> objects; // in Scene::objects, by their spots
 
     /** Where what stands or flies in it is stopped: a pit is 100 deeper than it's drawn, an open sky 100 higher. */
     ///@{
@@ -160,11 +165,16 @@ struct SceneObject {
     /** In `type`, as in the game: what others know it by. */
     ///@{
     static constexpr uint32_t kEnemy = 0x1;
+    static constexpr uint32_t kShot = 0x8;
+    static constexpr uint32_t kGoesByPath = 0x40;
     static constexpr uint32_t kItem = 0x80;
-    static constexpr uint32_t kPhysical = 0x200; // a shot or a bomb
+    static constexpr uint32_t kRemains = 0x200; // of an enemy
     static constexpr uint32_t kScenery = 0x100;
     static constexpr uint32_t kGenerator = 0x400; // where enemies come from, itself unseen
     static constexpr uint32_t kMine = 0x2800;
+    static constexpr uint32_t kMineOnly = 0x2000; // the part of it that nothing else has
+    static constexpr uint32_t kThrownMine = 0x10000;
+    static constexpr uint32_t kFlier = 0x1000;
     static constexpr uint32_t kSmart = 0x800; // one that opens doors
     static constexpr uint32_t kPlayer = 0x80000000;
     ///@}
@@ -177,9 +187,11 @@ struct SceneObject {
     int roll = 0;
     int action = 0;
     int frame = 0;
-    bool shines = false; // drawn in full light
-    Matrix3 turn;        // a model's
+    bool shines = false;   // drawn in full light
+    bool isHidden = false; // under water, say
+    Matrix3 turn;          // a model's
     int sector = -1;
+    int spot = 0; // in the sector's list: the first one free when it came in, which another may have left
     uint32_t type = 0;
     bool carried = true; // moves along with what it's on
     bool lasts = false;  // an item that machines can't crush
@@ -188,8 +200,32 @@ struct SceneObject {
     Fixed radius = 0;
     Fixed height = 0;
     ///@}
-    bool isAlive = false; // it fights, or walks about
-    std::string item;     // which one it is or carries, by its logic's name
+    std::string logic; // the last its settings name, but for its item's
+    std::string item;  // which one it is, by its logic's name
+    int itemKind = -1; // the same by the game's own number, for one that a level didn't have
+    bool isAnimated = false;
+    /** How fast it turns by itself, in angle units a second: its pitch, yaw and roll. */
+    std::array<int, 3> spin{};
+    bool isTarget = false; // the player's shots turn a little towards it
+};
+
+/** What an object looks like: its kind, and which of that kind's in the scene. */
+/** The way an object goes, by the .vue files its settings name. */
+struct ScenePath {
+    struct Step {
+        bool isStart = false; // of a file, which has no place
+        Matrix3 turn{};
+        Vector3 place{};
+    };
+    int object = -1;    // in Scene::objects
+    int period = 9;     // ticks to a step
+    bool waits = false; // at each file's start till it's told to go
+    std::vector<Step> steps{};
+};
+
+struct Look {
+    SceneObject::Kind kind = SceneObject::Kind::kUnseen;
+    int data = 0;
 };
 
 /**
@@ -210,12 +246,16 @@ struct Scene {
     std::vector<SceneSprite> sprites;
     std::vector<SceneSprite> frames; // of .fme files
     std::vector<SceneModel> models;
-    std::vector<SceneObject> objects;
+    /** A place in it is free, and unseen, once its object is gone. That adding one moves no other counts. */
+    std::deque<SceneObject> objects;
+    /** What can come into it in play, by the file's name in capitals. */
+    std::map<std::string, Look, std::less<>> looks;
     Palette palette;
     Colormap colormap;
     Fixed parallaxX = 0;
     Fixed parallaxY = 0;
     Start start;
+    std::vector<ScenePath> paths;
     std::vector<Start> safePlaces; // where a player who dies goes on from
 
     /** Works out what depends on a sector's heights, for its walls and those facing them (0x5a834, 0x5a888). */
@@ -226,11 +266,23 @@ struct Scene {
     int sectorAt(const Vector3 &place) const;
     /** Puts an object in a sector's list, taking it out of the one it's in; -1 for none. */
     void moveObject(int object, int sector);
+    /** Puts one in the scene, in no sector yet. @return Its place in `objects`. */
+    int addObject(SceneObject object);
+    /** Takes one out for good. */
+    void removeObject(int object);
+    /** What a file's looks are; unseen if it's not among them. */
+    Look lookOf(std::string_view file) const;
+    /** Gives an object a look, and the room such a one takes. */
+    void dress(SceneObject &object, const Look &look) const;
+    /** Null for an object that's no sprite. */
+    const SceneSprite *spriteOf(const SceneObject &object) const;
 
     /** Works out a wall's direction, span and angle from its ends (0x57d3c, 0x8a10a). */
     static void measureSpan(SceneWall &wall, const SceneSector &own, bool isMoved);
 
 private:
+    std::vector<int> _freeObjects;
+
     void measureWall(SceneWall &wall, const SceneSector &own) const;
 };
 
@@ -243,12 +295,6 @@ Error loadScene(const GameFiles &files, const std::string &level, int difficulty
 
 /** Loads a level as it's played, and what it does. */
 Error loadMission(const GameFiles &files, const std::string &level, int difficulty, Scene &scene, LevelScript &script);
-
-/**
- * Takes out of a scene all that would move of itself, till Reluva can do it.
- * Where an officer had a key, the key lies.
- */
-Error leaveEnemiesOut(const GameFiles &files, Scene &scene);
 
 /** For loadScene: each made from the file as it was read. */
 ///@{

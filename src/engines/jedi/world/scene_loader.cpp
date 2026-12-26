@@ -75,6 +75,7 @@ void takeShape(const Level &level, Scene &out) {
         sector.ceilingHeight = from.ceilingHeight;
         sector.secondHeight = from.secondHeight;
         sector.flags = from.flags;
+        sector.layer = from.layer;
         sector.floor = {from.floor.texture, from.floor.x, from.floor.y};
         sector.ceiling = {from.ceiling.texture, from.ceiling.x, from.ceiling.y};
         sector.vertices = from.vertices;
@@ -107,49 +108,48 @@ void takeShape(const Level &level, Scene &out) {
 struct Logic {
     const char *name;
     uint32_t type;
-    bool isAlive = false;
-    const char *carries = nullptr; // an item
 };
 
 constexpr uint32_t kFighter = SceneObject::kEnemy | SceneObject::kSmart;
 constexpr Fixed kItemHeight = kOne / 4;
 constexpr Fixed kMineHeight = 0x11999; // 1.1
 
-// As the game's memory has them once a mission has started; the bits that
+// As the game's memory has them once a mission has started; most bits that
 // say more of a kind of enemy are left out.
 constexpr Logic kLogics[] = {
     {"PLAYER", SceneObject::kPlayer},
     {"SCENERY", SceneObject::kScenery},
+    {"KEY", SceneObject::kGoesByPath},
     {"BARREL", kFighter},
     {"LAND_MINE", SceneObject::kMine},
     {"GENERATOR", SceneObject::kGenerator},
-    {"MOUSEBOT", kFighter, true},
-    {"TURRET", SceneObject::kEnemy, true},
-    {"WELDER", SceneObject::kEnemy, true},
-    {"REMOTE", SceneObject::kEnemy, true},
-    {"SEWER1", SceneObject::kEnemy, true},
-    {"BOBA_FETT", kFighter, true},
-    {"BOSSK", kFighter, true},
-    {"COMMANDO", kFighter, true},
-    {"D_TROOP1", kFighter, true},
-    {"D_TROOP2", kFighter, true},
-    {"G_GUARD", kFighter, true},
-    {"INT_DROID", kFighter, true},
-    {"I_OFFICER", kFighter, true},
-    {"I_OFFICER1", kFighter, true},
-    {"I_OFFICER2", kFighter, true},
-    {"I_OFFICER3", kFighter, true},
-    {"I_OFFICER4", kFighter, true},
-    {"I_OFFICER5", kFighter, true},
-    {"I_OFFICERR", kFighter, true, "RED"},
-    {"I_OFFICERY", kFighter, true, "YELLOW"},
-    {"I_OFFICERB", kFighter, true, "BLUE"},
-    {"KELL", kFighter, true},
-    {"PROBE_DROID", kFighter, true},
-    {"REE_YEES", kFighter, true},
-    {"REE_YEES2", kFighter, true},
-    {"STORM1", kFighter, true},
-    {"TROOP", kFighter, true},
+    {"MOUSEBOT", kFighter},
+    {"TURRET", SceneObject::kEnemy},
+    {"WELDER", SceneObject::kEnemy},
+    {"REMOTE", SceneObject::kEnemy | SceneObject::kFlier},
+    {"SEWER1", SceneObject::kEnemy},
+    {"BOBA_FETT", kFighter},
+    {"BOSSK", kFighter},
+    {"COMMANDO", kFighter},
+    {"D_TROOP1", kFighter},
+    {"D_TROOP2", kFighter},
+    {"G_GUARD", kFighter},
+    {"INT_DROID", kFighter},
+    {"I_OFFICER", kFighter},
+    {"I_OFFICER1", kFighter},
+    {"I_OFFICER2", kFighter},
+    {"I_OFFICER3", kFighter},
+    {"I_OFFICER4", kFighter},
+    {"I_OFFICER5", kFighter},
+    {"I_OFFICERR", kFighter},
+    {"I_OFFICERY", kFighter},
+    {"I_OFFICERB", kFighter},
+    {"KELL", kFighter},
+    {"PROBE_DROID", kFighter},
+    {"REE_YEES", kFighter},
+    {"REE_YEES2", kFighter},
+    {"STORM1", kFighter},
+    {"TROOP", kFighter},
 };
 
 // Items, and whether machines can't crush them.
@@ -168,29 +168,47 @@ constexpr ItemLogic kItems[] = {
     {"YELLOW"},
 };
 
+// What an object with UPDATE does, in its FLAGS.
+struct Spin {
+    const char *name;
+    int flag;
+};
+constexpr Spin kSpins[] = {{"D_PITCH:", 8}, {"D_YAW:", 0x10}, {"D_ROLL:", 0x20}};
+
 /** Gives an object what its settings say. */
 void takeSettings(const std::vector<Setting> &settings, SceneObject &out) {
     std::optional<Fixed> radius;
     std::optional<Fixed> height;
+    std::array<int, std::size(kSpins)> spin{};
+    int flags = -1;
     for (const Setting &setting : settings) {
         if (setting.values.empty())
             continue;
         std::string word = setting.values.front();
+        // 0x8ac28
+        for (size_t i = 0; i < std::size(kSpins); ++i)
+            if (text::equalsIgnoreCase(setting.name, kSpins[i].name)) {
+                Fixed degrees = 0;
+                LineScan(word).fixed(degrees);
+                spin[i] = int16_t(int64_t(degrees) * kFullTurn / 360 >> 16);
+            }
         const auto isIt = [&word](const auto &logic) { return text::equalsIgnoreCase(logic.name, word); };
         if (text::equalsIgnoreCase(setting.name, "RADIUS:")) {
             LineScan(word).fixed(radius.emplace(0));
         } else if (text::equalsIgnoreCase(setting.name, "HEIGHT:")) {
             LineScan(word).fixed(height.emplace(0));
+        } else if (text::equalsIgnoreCase(setting.name, "FLAGS:")) {
+            LineScan(word).number(flags);
         } else if (text::equalsIgnoreCase(setting.name, "LOGIC:") || text::equalsIgnoreCase(setting.name, "TYPE:")) {
             if (text::equalsIgnoreCase(word, "ITEM") && setting.values.size() > 1)
                 word = setting.values[1];
             if (text::equalsIgnoreCase(word, "UPDATE"))
                 out.carried = false;
+            if (text::equalsIgnoreCase(word, "ANIM"))
+                out.isAnimated = true;
             if (const auto logic = std::ranges::find_if(kLogics, isIt); logic != std::end(kLogics)) {
                 out.type |= logic->type;
-                out.isAlive = logic->isAlive;
-                if (logic->carries)
-                    out.item = logic->carries;
+                out.logic = logic->name;
                 if (logic->type == SceneObject::kMine || logic->type == SceneObject::kGenerator) {
                     out.radius = 0;
                     out.height = logic->type == SceneObject::kMine ? kMineHeight : 0;
@@ -203,6 +221,9 @@ void takeSettings(const std::vector<Setting> &settings, SceneObject &out) {
             }
         }
     }
+    for (size_t i = 0; i < std::size(kSpins); ++i)
+        if (!out.carried && (flags & kSpins[i].flag))
+            out.spin[i] = spin[i];
     out.radius = radius.value_or(out.radius);
     out.height = height.value_or(out.height);
 }
@@ -238,8 +259,63 @@ size_t choicesOf(SceneObject::Kind kind, const Scene &scene) {
     return std::numeric_limits<size_t>::max();
 }
 
+/** Both turns, the second one the other way about, rounded in the game's own order (0x89970). */
+Matrix3 turnBack(const Matrix3 &a, const Matrix3 &b) {
+    const auto row = [&b](const Vector3 &v) { return Vector3{dot(v, b.x), dot(v, b.y), dot(v, b.z)}; };
+    return {row(a.x), row(a.y), row(a.z)};
+}
+
+/** Adds a file's steps for the object of a name, or for all (0x3051a). */
+void addSteps(const Vue &vue, const std::string &name, ScenePath &out) {
+    // The file's heights grow upwards: a quarter of a turn, as near as the
+    // game's own angle for it comes.
+    constexpr Matrix3 kUpright{{kOne, 0, 0}, {0, 1, 1 - kOne}, {0, kOne - 1, 1}};
+    out.steps.push_back({.isStart = true});
+    for (const Vue::Transform &t : vue.transforms) {
+        if (name != "*" && !text::equalsIgnoreCase(t.name, name))
+            continue;
+        const std::array<Fixed, 9> &m = t.turn;
+        const Matrix3 turn{{m[0], m[3], m[6]}, {m[1], m[4], m[7]}, {m[2], m[5], m[8]}};
+        out.steps.push_back(
+            {.turn = turnBack(turnBack(kUpright, turn), kUpright), .place = {t.place[0], -t.place[2], t.place[1]}});
+    }
+}
+
+/** Reads the paths an object's settings name (0x2fe03). */
+void takePath(const GameFiles &files, const std::vector<Setting> &settings, ScenePath &out) {
+    for (const Setting &setting : settings) {
+        const auto is = [&setting](const char *name) { return text::equalsIgnoreCase(setting.name, name); };
+        if (is("PAUSE:")) {
+            out.waits = true;
+            continue;
+        }
+        if (setting.values.empty())
+            continue;
+        const std::string &word = setting.values.front();
+        if (is("FRAME_RATE:")) {
+            float rate = 0;
+            constexpr double kTicks = 145.65; // to a second, here
+            if (LineScan(word).number(rate).ok() && rate > 0)
+                out.period = std::max(int(kTicks / rate), 1);
+        } else if (is("VUE:") || is("VUE_APPEND:")) {
+            Vue vue;
+            std::vector<uint8_t> data;
+            Error err = files.read(word, data);
+            if (!err)
+                err = parseVue(data, vue);
+            if (err) {
+                log::warning("%s: %s", word.c_str(), err.message.c_str());
+                continue;
+            }
+            if (is("VUE:"))
+                out.steps.clear();
+            addSteps(vue, setting.values.size() > 1 ? setting.values[1] : "*", out);
+        }
+    }
+}
+
 // 0x14aaf
-Error placeObjects(const LevelObjects &from, int difficulty, Scene &out) {
+Error placeObjects(const GameFiles &files, const LevelObjects &from, int difficulty, Scene &out) {
     for (const LevelObjects::Object &o : from.objects) {
         const std::optional<SceneObject::Kind> kind = kindOf(o.kind);
         if (kind && size_t(std::max(o.data, 0)) >= choicesOf(*kind, out))
@@ -272,6 +348,12 @@ Error placeObjects(const LevelObjects &from, int difficulty, Scene &out) {
             out.safePlaces.push_back(out.start = {object.place, o.yaw, sector, int(out.objects.size())});
         out.objects.push_back(object);
         out.moveObject(int(out.objects.size()) - 1, sector);
+        if (object.type & SceneObject::kGoesByPath) {
+            ScenePath path{.object = int(out.objects.size()) - 1};
+            takePath(files, o.settings, path);
+            if (std::ranges::any_of(path.steps, [](const ScenePath::Step &step) { return !step.isStart; }))
+                out.paths.push_back(std::move(path));
+        }
     }
     return Error::success();
 }
@@ -301,6 +383,56 @@ Error readObjects(const GameFiles &files, const LevelObjects &objects, Scene &ou
         out.frames.push_back(toSceneSprite(sprite));
     }
     return Error::success();
+}
+
+// What the program itself brings into a mission: shots (0x48584), blasts
+// (0x4b7b0), items (0x30e8a) and a mousebot's remains (0x3a6e4).
+void loadLooks(const GameFiles &files, Scene &scene) {
+    constexpr const char *kModels[] = {"WRBOLT.3DO", "WGBOLT.3DO"};
+    constexpr const char *kStills[] = {
+        "WDET.FME",     "BULLET.FME",   "WMINE.FME",   "WLMINE.FME",  "IDATA.FME",    "IST-GUNI.FME", "IAUTOGUN.FME",
+        "IMORTAR.FME",  "IFUSION.FME",  "ICONCUS.FME", "ICANNON.FME", "IENERGY.FME",  "IPOWER.FME",   "IPLAZMA.FME",
+        "IDET.FME",     "IDETS.FME",    "ISHELL.FME",  "ISHELLS.FME", "IMINE.FME",    "IMINES.FME",   "IMSL.FME",
+        "IMSLS.FME",    "IKEYR.FME",    "IKEYY.FME",   "IKEYB.FME",   "IGOGGLES.FME", "ICLEATS.FME",  "IMASK.FME",
+        "IBATTERY.FME", "DET_CODE.FME", "ICHARGE.FME", "IMEDKIT.FME", "IPILE.FME",    "DEDMOUSE.FME"};
+    constexpr const char *kMoving[] = {
+        "WEMISS.WAX",  "WSHELL.WAX",  "WPLASMA.WAX", "WMSL.WAX",    "WDT3MSL.WAX", "WIDBALL.WAX", "BOBABALL.WAX",
+        "EXPTINY.WAX", "DETEXP.WAX",  "EMISEXP.WAX", "MORTEXP.WAX", "CONCEXP.WAX", "MISSEXP.WAX", "PLASEXP.WAX",
+        "BULLEXP.WAX", "MINEEXP.WAX", "SPLASH.WAX",  "GENEXP.WAX",  "IDPLANS.WAX", "IPHRIK.WAX",  "INAVA.WAX",
+        "IDTGUN.WAX",  "IARMOR.WAX",  "IINVINC.WAX", "IREVIVE.WAX", "ILIFE.WAX"};
+    int missing = 0;
+    const auto read = [&](const char *name, auto parse, auto &out) {
+        std::vector<uint8_t> data;
+        Error err = files.read(name, data);
+        if (!err)
+            err = parse(data, out);
+        missing += err ? 1 : 0;
+        return !err;
+    };
+    for (const char *name : kModels) {
+        Model model;
+        std::vector<Bitmap> textures;
+        if (!read(name, parseModel, model) || readTextures(files, model.textures, textures))
+            continue;
+        scene.looks[name] = {SceneObject::Kind::kModel, int(scene.models.size())};
+        scene.models.push_back(toSceneModel(model, std::move(textures)));
+    }
+    for (const char *name : kStills) {
+        StillSprite sprite;
+        if (!read(name, parseStillSprite, sprite))
+            continue;
+        scene.looks[name] = {SceneObject::Kind::kFrame, int(scene.frames.size())};
+        scene.frames.push_back(toSceneSprite(sprite));
+    }
+    for (const char *name : kMoving) {
+        Sprite sprite;
+        if (!read(name, parseSprite, sprite))
+            continue;
+        scene.looks[name] = {SceneObject::Kind::kSprite, int(scene.sprites.size())};
+        scene.sprites.push_back(toSceneSprite(sprite));
+    }
+    if (missing > 0)
+        log::warning("%d of the pictures of shots, blasts and items can't be read, and won't be seen", missing);
 }
 
 SceneFrame toSceneFrame(const SpriteFrame &from, const Picture &cell) {
@@ -468,44 +600,14 @@ Error loadScene(const GameFiles &files, const std::string &level, int difficulty
     out.parallaxX = shape.parallaxX;
     out.parallaxY = shape.parallaxY;
     takeShape(shape, out);
-    const Error err = placeObjects(objects, difficulty, out);
+    const Error err = placeObjects(files, objects, difficulty, out);
     return err ? Error::fail(level + ".O: " + err.message) : err;
-}
-
-Error leaveEnemiesOut(const GameFiles &files, Scene &scene) {
-    struct Key {
-        const char *item;
-        const char *file;
-    };
-    constexpr Key kKeys[] = {{"RED", "IKEYR.FME"}, {"YELLOW", "IKEYY.FME"}, {"BLUE", "IKEYB.FME"}};
-    for (size_t i = 0; i < scene.objects.size(); ++i) {
-        SceneObject &object = scene.objects[i];
-        if (!object.isAlive)
-            continue;
-        const auto key = std::ranges::find(kKeys, object.item, &Key::item);
-        if (key == std::end(kKeys)) {
-            scene.moveObject(int(i), -1);
-            continue;
-        }
-        StillSprite sprite;
-        if (Error err = readOr(files, key->file, "DEFAULT.FME", parseStillSprite, sprite))
-            return err;
-        object.kind = SceneObject::Kind::kFrame;
-        object.data = int(scene.frames.size());
-        object.type = SceneObject::kItem;
-        object.isAlive = false;
-        scene.frames.push_back(toSceneSprite(sprite));
-        object.radius = scene.frames.back().radius;
-        object.height = kItemHeight;
-    }
-    return Error::success();
 }
 
 Error loadMission(const GameFiles &files, const std::string &level, int difficulty, Scene &scene, LevelScript &script) {
     if (Error err = loadScene(files, level, difficulty, scene))
         return err;
-    if (Error err = leaveEnemiesOut(files, scene))
-        return err;
+    loadLooks(files, scene);
     if (scene.start.object < 0)
         return Error::fail(level + ".O: has no place for the player");
     std::vector<uint8_t> data;

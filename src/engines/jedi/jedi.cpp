@@ -19,7 +19,7 @@ namespace reluva::jedi {
 
 namespace {
 
-constexpr const char *kNotYet = "The missions aren't whole in Reluva yet: they can only be walked through.";
+constexpr const char *kNotYet = "The missions aren't whole in Reluva yet: some enemies and all the music are missing.";
 
 /** The game. */
 class JediEngine : public Engine {

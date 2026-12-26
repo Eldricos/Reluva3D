@@ -90,6 +90,7 @@ void testControls(const std::filesystem::path &) {
 std::vector<Packed> makeMission(const MadeUpLevel &made) {
     std::vector<Packed> files = makeLevel(made);
     std::ranges::move(makeWords(), std::back_inserter(files));
+    std::ranges::move(makeDisplay(), std::back_inserter(files));
     files.push_back({"HUM.VOC", makeVoice(0xc0)});
     return files;
 }
@@ -201,7 +202,8 @@ void play(const std::filesystem::path &dir, const MadeUpLevel &made, MenuPlayer 
     PlayerFiles kept(dir, {});
     audio::Mixer mixer(22050);
     Outcome outcome{};
-    CHECK(!MissionPlay(player, files, screen, &mixer, kept).run("ONE", Difficulty::kMedium, outcome));
+    Belongings carried = Belongings::first();
+    CHECK(!MissionPlay(player, files, screen, &mixer, kept).run("ONE", Difficulty::kMedium, carried, outcome));
     CHECK(outcome == expected && player.idle());
 }
 
