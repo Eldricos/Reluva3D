@@ -12,6 +12,7 @@
 #include "emulation/x86/time_profile.h"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstdlib>
 #include <cstring>
@@ -339,12 +340,20 @@ StartReport probeStart(const std::filesystem::path &gameDir, const StartOptions 
         output.add("message box \"" + caption + "\": " + said);
     };
 
-    // The first frame presented, and when.
+    // The first frame presented, and when; and the mark whose next frame
+    // StartOptions::drawsAtMark is told of.
     std::optional<x86::Direct3d9::Frame> firstFrame;
     uint64_t firstFrameAt = 0;
+    std::string drawsFor;
+    bool drawsDue = false;
     game.direct3d().presented = [&](const x86::Direct3d9::Frame &frame) {
         if (options.input)
             options.input->framePresented();
+        if (drawsDue) {
+            drawsDue = false;
+            options.drawsAtMark(drawsFor,
+                                describeDraws(frame, uint32_t(process.screenWidth), uint32_t(process.screenHeight)));
+        }
         if (!firstFrame) {
             firstFrame = frame;
             firstFrameAt = cpu.executed();
@@ -506,6 +515,10 @@ StartReport probeStart(const std::filesystem::path &gameDir, const StartOptions 
         cpu.setInstructionLimit(options.instructionLimit - cpu.executed());
         return true;
     };
+    // Whether StartOptions::hostClockAt's mark has been reached, and whether
+    // the speed lines have begun again from it.
+    bool clockSwitched = false;
+    bool windowsSwitched = false;
     // The input script, by the program's clock; and when it's had all
     // threads waiting, too, as the clock still moves.
     bool scriptStop = false;
@@ -527,7 +540,20 @@ StartReport probeStart(const std::filesystem::path &gameDir, const StartOptions 
                     return handle;
             return process.mainWindow();
         };
-        options.input->onStep = [&](uint64_t, const std::string &step) { report.steps.push_back(atNow() + step); };
+        options.input->onStep = [&](uint64_t, const std::string &step) {
+            report.steps.push_back(atNow() + step);
+            if (step.rfind("mark ", 0) != 0)
+                return;
+            const std::string mark = step.substr(5);
+            if (options.drawsAtMark) {
+                drawsFor = mark;
+                drawsDue = true;
+            }
+            if (!options.hostClockAt.empty() && mark == options.hostClockAt && !clockSwitched) {
+                game.hostClockFromNow();
+                clockSwitched = true;
+            }
+        };
         process.idleTick = [&, kept = process.idleTick] {
             if (kept)
                 kept();
@@ -552,6 +578,8 @@ StartReport probeStart(const std::filesystem::path &gameDir, const StartOptions 
         return Mark{at, d.frames, d.draws, cpu.executed()};
     };
     Mark windowFrom = markNow(0);
+    Mark switchedAt;
+    x86::TimeProfile::Samples sinceSwitch;
     auto speedLine = [&](const Mark &from, const Mark &to, const x86::TimeProfile::Samples *samples, size_t names) {
         const double seconds = std::max(to.at - from.at, 1e-9);
         const uint64_t frames = to.frames - from.frames;
@@ -571,6 +599,18 @@ StartReport probeStart(const std::filesystem::path &gameDir, const StartOptions 
         if (options.window <= 0)
             return;
         const double now = std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
+        if (clockSwitched && !windowsSwitched) {
+            // What ran by the instruction clock is left out of the windows
+            // from here.
+            windowsSwitched = true;
+            if (profile)
+                allSamples += profile->take();
+            windowFrom = switchedAt = markNow(now);
+            char line[96];
+            std::snprintf(line, sizeof line, "%.1f s: the program's clock goes by this machine's from here", now);
+            report.speed.emplace_back(line);
+            return;
+        }
         if (now - windowFrom.at < options.window)
             return;
         const Mark to = markNow(now);
@@ -578,6 +618,8 @@ StartReport probeStart(const std::filesystem::path &gameDir, const StartOptions 
         if (profile) {
             samples = profile->take();
             allSamples += samples;
+            if (windowsSwitched)
+                sinceSwitch += samples;
         }
         speedLine(windowFrom, to, profile ? &samples : nullptr, 3);
         windowFrom = to;
@@ -610,11 +652,20 @@ StartReport probeStart(const std::filesystem::path &gameDir, const StartOptions 
     if (options.window > 0 || profile) {
         if (profile) {
             profile->stop();
-            allSamples += profile->take();
+            const x86::TimeProfile::Samples last = profile->take();
+            allSamples += last;
+            if (windowsSwitched)
+                sinceSwitch += last;
         }
         report.speed.push_back("in all, " + std::to_string(cpu.executed()) + " instructions:");
         speedLine(Mark{}, markNow(report.seconds), profile ? &allSamples : nullptr, 12);
         report.speed.back().insert(0, "  ");
+        if (windowsSwitched) {
+            report.speed.push_back("by this machine's clock, " +
+                                   std::to_string(cpu.executed() - switchedAt.instructions) + " instructions:");
+            speedLine(switchedAt, markNow(report.seconds), profile ? &sinceSwitch : nullptr, 12);
+            report.speed.back().insert(0, "  ");
+        }
         report.speed.push_back("  every thread waiting: " + std::to_string(process.idleWaits) + " times, " +
                                std::to_string(process.idleMicros / 1000) + " ms");
     }
@@ -670,6 +721,60 @@ StartReport probeStart(const std::filesystem::path &gameDir, const StartOptions 
             at = end == std::string::npos ? threadStates.size() : end + 1;
         }
     return finish();
+}
+
+std::string describeDraws(const x86::Direct3d9::Frame &frame, uint32_t width, uint32_t height) {
+    // The interface lays itself out in 1600 by 1200 whatever the display
+    // (its files' regions), so its places are given so.
+    constexpr double kWide = 1600;
+    constexpr double kHigh = 1200;
+    std::array<uint32_t, 4> viewport{0, 0, width, height};
+    std::string pass;
+    std::string out;
+    int drawn = 0;
+    for (const x86::Direct3d9::Call &call : frame.calls) {
+        if (call.method == "SetViewport" && call.data.size() >= 16) {
+            std::memcpy(viewport.data(), call.data.data(), 16);
+        } else if (call.method == "ID3DXEffect::BeginPass") {
+            pass = call.text;
+        } else if (call.method.rfind("Draw", 0) == 0) {
+            char line[200];
+            // The primitives' count: DrawPrimitive's third word, the
+            // indexed ones' sixth and fourth, DrawPrimitiveUP's second.
+            const size_t countAt = call.method == "DrawPrimitive"            ? 2
+                                   : call.method == "DrawIndexedPrimitive"   ? 5
+                                   : call.method == "DrawIndexedPrimitiveUP" ? 3
+                                                                             : 1;
+            std::snprintf(line, sizeof line, "%d %s, %u primitives", drawn++, call.method.c_str(),
+                          countAt < call.args.size() ? call.args[countAt] : 0);
+            out += line;
+            const uint32_t stride = call.method == "DrawPrimitiveUP" && call.args.size() >= 4 ? call.args[3] : 0;
+            if (stride >= 20 && width && height && call.data.size() >= stride) {
+                double x0 = 1e9;
+                double y0 = 1e9;
+                double x1 = -1e9;
+                double y1 = -1e9;
+                for (size_t at = 0; at + stride <= call.data.size(); at += stride) {
+                    float x = 0;
+                    float y = 0;
+                    std::memcpy(&x, call.data.data() + at, 4);
+                    std::memcpy(&y, call.data.data() + at + 4, 4);
+                    const double sx = (viewport[0] + (double(x) + 1) / 2 * viewport[2]) * kWide / width;
+                    const double sy = (viewport[1] + (1 - double(y)) / 2 * viewport[3]) * kHigh / height;
+                    x0 = std::min(x0, sx);
+                    x1 = std::max(x1, sx);
+                    y0 = std::min(y0, sy);
+                    y1 = std::max(y1, sy);
+                }
+                uint32_t colour = 0;
+                std::memcpy(&colour, call.data.data() + 16, 4);
+                std::snprintf(line, sizeof line, ": %.0f,%.0f to %.0f,%.0f, colour %08x", x0, y0, x1, y1, colour);
+                out += line;
+            }
+            out += (pass.empty() ? "" : "; " + pass) + "\n";
+        }
+    }
+    return out;
 }
 
 std::string describe(const StartReport &report, bool brief) {

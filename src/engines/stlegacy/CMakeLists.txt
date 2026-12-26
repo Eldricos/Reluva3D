@@ -43,4 +43,4 @@ reluva_add_gamedata_test(stlegacy
     GAME stlegacy
     ENV RELUVA_STLEGACY
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release import start run missions)
+    STEPS release import start run skirmish missions)

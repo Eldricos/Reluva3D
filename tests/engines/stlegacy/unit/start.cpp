@@ -15,12 +15,15 @@
 #include "tests/support/test.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
+#include <cstring>
 #include <filesystem>
 #include <functional>
 #include <map>
 #include <string>
 #include <system_error>
+#include <thread>
 #include <vector>
 
 using namespace reluva;
@@ -592,6 +595,60 @@ void testSetUp(const std::filesystem::path &tmp) {
     CHECK(!process.start(exitCode) && exitCode == 3);
 }
 
+// The clock goes over from the instructions' count to the host's, carrying
+// on from where it was.
+void testClockFromNow(const std::filesystem::path &tmp) {
+    GameProcess game(tmp / "game", tmp / "save", {});
+    x86::Win32Process &process = game.process();
+    CHECK(process.milliseconds() == 0);
+    for (int i = 0; i < 5; ++i)
+        process.idleTick();
+    CHECK(process.milliseconds() == 5);
+    game.hostClockFromNow();
+    const uint32_t from = process.milliseconds();
+    CHECK(from >= 5 && from < 1000);
+    // Waiting moves it by the host's time, not a millisecond a tick.
+    const auto began = std::chrono::steady_clock::now();
+    process.idleTick();
+    std::this_thread::sleep_for(std::chrono::milliseconds(30));
+    const auto waited =
+        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - began).count();
+    const uint32_t to = process.milliseconds();
+    CHECK(to >= from + 30 && to <= from + uint32_t(waited) + 1);
+}
+
+// A frame's draws as describeDraws gives them, in the interface's 1600 by
+// 1200 from a viewport of a 1024 by 768 back buffer.
+void testDescribeDraws(const std::filesystem::path &) {
+    x86::Direct3d9::Frame frame;
+    const auto words = [](std::initializer_list<uint32_t> list) {
+        std::vector<uint8_t> out;
+        for (const uint32_t w : list)
+            for (int i = 0; i < 4; ++i)
+                out.push_back(uint8_t(w >> (8 * i)));
+        return out;
+    };
+    const auto bits = [](float f) {
+        uint32_t w = 0;
+        std::memcpy(&w, &f, 4);
+        return w;
+    };
+    frame.calls.push_back({"SetViewport", {0}, words({512, 0, 512, 384, 0, bits(1)}), ""});
+    frame.calls.push_back({"ID3DXEffect::BeginPass", {0}, {}, "effect 26: RenderDiffuseTex.DiffuseTex"});
+    // A quad over the viewport's left half, colour 0x80ff0000; 28 bytes a vertex.
+    std::vector<uint8_t> quad;
+    for (const auto &[x, y] : {std::pair{-1.0f, 1.0f}, {0.0f, 1.0f}, {0.0f, -1.0f}, {-1.0f, -1.0f}}) {
+        const std::vector<uint8_t> v = words({bits(x), bits(y), 0, bits(1), 0x80ff0000u, 0, 0});
+        quad.insert(quad.end(), v.begin(), v.end());
+    }
+    frame.calls.push_back({"DrawPrimitiveUP", {6, 2, 0x1000, 28}, quad, ""});
+    frame.calls.push_back({"DrawIndexedPrimitive", {4, 0, 0, 40, 0, 20}, {}, ""});
+    CHECK(describeDraws(frame, 1024, 768) ==
+          "0 DrawPrimitiveUP, 2 primitives: 800,0 to 1200,600, colour 80ff0000; effect 26: "
+          "RenderDiffuseTex.DiffuseTex\n"
+          "1 DrawIndexedPrimitive, 20 primitives; effect 26: RenderDiffuseTex.DiffuseTex\n");
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("stlegacy.unit.start", {
@@ -603,4 +660,6 @@ static const reluva::test::Suite kSuite("stlegacy.unit.start", {
                                                                    {"the game's own DLLs", testOwnDlls},
                                                                    {"exit", testExit},
                                                                    {"set-up", testSetUp},
+                                                                   {"the clock from now", testClockFromNow},
+                                                                   {"draws described", testDescribeDraws},
                                                                });

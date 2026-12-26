@@ -54,6 +54,15 @@ What Reluva does that hasn't been checked against the running original.
   never; where the movie begins to read the keyboard isn't traced.
   Settled by tracing the movie thread's input
   ([systems/running.md](systems/running.md#running-it-by-a-script)).
+- **The skirmish's map list is in another order by the host's clock.**
+  The same clicks of its arrow gave different maps from run to run, and
+  the same map each time on the instruction clock; what orders it isn't
+  traced. Settled by the code that fills the list traced from where it
+  reads the maps.
+- **No skirmish of more than four fleets.** The skirmish's game types
+  list maps of 4 players only, from the maps' own counts and the code
+  that offers 2 up to them; whether some other setting allows more
+  wasn't looked for. Settled by the original's skirmish screen seen.
 
 ## Inferred
 
@@ -107,8 +116,16 @@ What Reluva does that hasn't been checked against the running original.
   seen ([systems/running.md](systems/running.md#running-it-by-a-script)).
 - **A skirmish launched as its setup screen opens has the player's fleet
   alone.** Only six Federation ships' models were loaded, and the
-  player list's slots start empty. Settled by a frame drawn, or the
-  slots read from the program's memory.
+  player list's slots start empty; with three hard AI set, 13 ships'
+  models, Federation and Klingon, were loaded. Settled by a frame drawn,
+  or the slots read from the program's memory.
+- **A slot's label is drawn two primitives a letter.** Its count fell
+  from 20 to 16 when hard AI was picked, which is how the picks were
+  seen to take. Settled by the text's vertices read, or a frame drawn
+  ([systems/running.md](systems/running.md#running-it-by-a-script)).
+- **What a skirmish's frames go on.** The draws rise as ships break up,
+  by the debris models loaded at those times, and the frame rate is
+  least there. Settled by the draws traced to the objects they're of.
 - **Direct3D moves a full-screen device's window over the display.**
   Microsoft documents `D3DCREATE_NOWINDOWCHANGES` as keeping it from
   changing the focus window, so without the flag it does; the program

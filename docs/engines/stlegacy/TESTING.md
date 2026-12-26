@@ -12,7 +12,7 @@ files):
 |---|---|
 | `stlegacy.unit.detection` | Recognising the game's releases: each by its own signatures alone, a folder half patched or without the English marker as an unknown release, its files in any case, a folder lacking one of the three as not the game; the table; what the launcher says of it (each known release's title and an unknown one's, icon, documents, the reasons for what isn't offered); Verify Game Files naming a missing file |
 | `stlegacy.unit.import` | Importing a made-up install: everything but the top `DirectX/`, in any case, a deeper `directx` folder and a `DirectX.txt` kept; the copy found again, and passing Verify Game Files; an unknown release's warning; the DVD, as files, as an image with its long names in the primary volume (as the one seen has them) and as one with them in Joliet's beside 8.3 ones, waiting for the installed folder, and what *Add Installed Game...* takes and refuses |
-| `stlegacy.unit.start` | The program's start, on a made-up `Legacy.exe` and `NetworkManager.dll` written by the test: the stop at the first call nothing stands in for, in a DLL's start-up, in the program and on a thread it starts, and what it names (the function, who called it, the instructions run); the files, registry values, folders, libraries and windows asked for, a variable set and a line for a debugger; the limits on instructions (in a start-up and in the program, counting those run, not the one stopped at) and seconds; no network (`WSAStartup` refused); Reluva's MSVCP71 loaded first, and counted in the instructions; the game's own `msvcr71.dll` and `msvcp71.dll` loaded in Reluva's place, each after those it imports from whichever order they're given in, Reluva's MSVCP71 after the game's `msvcr71.dll` given alone, and the imports listed with and without them; what can't be set up, and the reason given (no program, no save folder or one in the game's, by its real path, a DLL given that Reluva stands in for or always loads, one missing); and that nothing is written in the game's folder |
+| `stlegacy.unit.start` | The program's start, on a made-up `Legacy.exe` and `NetworkManager.dll` written by the test: the stop at the first call nothing stands in for, in a DLL's start-up, in the program and on a thread it starts, and what it names (the function, who called it, the instructions run); the files, registry values, folders, libraries and windows asked for, a variable set and a line for a debugger; the limits on instructions (in a start-up and in the program, counting those run, not the one stopped at) and seconds; no network (`WSAStartup` refused); Reluva's MSVCP71 loaded first, and counted in the instructions; the game's own `msvcr71.dll` and `msvcp71.dll` loaded in Reluva's place, each after those it imports from whichever order they're given in, Reluva's MSVCP71 after the game's `msvcr71.dll` given alone, and the imports listed with and without them; what can't be set up, and the reason given (no program, no save folder or one in the game's, by its real path, a DLL given that Reluva stands in for or always loads, one missing); and that nothing is written in the game's folder; the program's clock moved to the host's at a moment, carrying on from the instructions' milliseconds and then going by the host's; and a frame's draws told, the interface's placed in its viewport and scaled to 1600 by 1200, with their colours and passes |
 | `stlegacy.unit.missions` | The missions' interface, its table as the game has it (how many bytes each of the 420 slots pops, the two not known, the 25 x87 ones, the two variadic ones, the 29 getters, the classes' tables); the game's objects made up, called by code assembled in the test: ESP back where it was after each kind of method, x87 results taken off the stack (a `hot_float`'s, a timer's, the interface's), the variadic methods' texts formatted and their arguments left to the caller, a `Vector3` returned in the caller's buffer, variables set and got, the world's rules' engine, rules and where they're kept, subscriptions, scripts and steps, the callbacks; a call refused, one whose pops aren't known and one to a method not made up (`IIIE`'s +0x000) stopping the run; a made-up mission pair (the script keeping the interface and its variables, the rules importing them and registering two rules): the handshake, the rules registering, `ScriptInit` stopped at its first call into the game, after one, and run to its end, the log and the summary; the trial, every condition, action and step called and the save callback, what `ScriptInit` made not counted as the actions', and the DLLs unloaded; an action leaving ESP and the x87 stack wrong, caught; a wrong handshake, no `ScriptExtendInterface`, a mission missing or not a DLL; the missions listed in Windows' order, a script without its rules left out |
 
 The known releases are checked by their signatures, given to detection
@@ -56,6 +56,7 @@ Without the variable or a launcher entry the steps show as skipped.
 | `stlegacy.gamedata.import` | What *Import Game...* would copy (`import`, with no destination): every file but `DirectX/`'s, counted against the folder's own |
 | `stlegacy.gamedata.start` | How far the program's start gets in the x86 interpreter (`stlegacy start`), with what it writes going to a folder in the build's (`build/gamedata/stlegacy/start/save`), never the game's |
 | `stlegacy.gamedata.run` | The program played by `tests/engines/stlegacy/data/runs/stl12.txt` on the start's clock of instructions (`stlegacy run -fixed-clock`): the logo movies skipped, the campaign begun from the main menu, STL12 loaded and played for 20 of the program's seconds, with what it writes going to `build/gamedata/stlegacy/run/save`. No timings are in the record |
+| `stlegacy.gamedata.skirmish` | The program played by `tests/engines/stlegacy/data/runs/skirmish.txt` on the start's clock to 9,000,000,000 instructions: the logo movies skipped, the skirmish's match settings, `pccestus.sol` chosen, three hard AI set in the player list, the skirmish launched and played for its first moments, with what it writes going to `build/gamedata/stlegacy/skirmish/save`. No timings are in the record |
 | `stlegacy.gamedata.missions` | The missions' DLLs in the x86 interpreter against the game's objects made up (`stlegacy mission`): every pair to `ScriptInit`'s first call into the game (`missions`); every pair run on, with each condition, action and step called once, then unloaded (`trial`); STL13's every call (`stl13`) |
 
 Each record (`tests/engines/stlegacy/data/gamedata/<release>/`) holds the
@@ -79,7 +80,10 @@ is the step's use. The run step's record says where the script stopped
 it, after 2,396,914,397 instructions in 1.0, in 8 or 9 seconds a
 release; its steps' times are the program's, so the same in each run,
 and the speed and profile lines are left out. A stand-in that changes
-what the program sees on the way changes it. The
+what the program sees on the way changes it. The skirmish step's is the
+same for `data/runs/skirmish.txt` to its limit, 9,000,000,000
+instructions, the skirmish playing, in 43 to 46 seconds a release; its
+`file pccestus.sol` step checks the map the clicks reached. The
 missions' summaries are the same in the three releases, whose mission
 files are the same: the 19 pairs agree on the version (0x54), make 983
 variables (503 `hot_int`, 480 `timer_int`), register 773 rules with
@@ -111,7 +115,8 @@ the game.
   stopped at counted, or the game's own folder taken as a save folder;
   `stlegacy.unit.missions`, with `IIIE`'s +0x000 answered, or the
   trial's scripts counted from the loading; `stlegacy.unit.start`, with
-  the report's graphics line left out; the run step, with the Direct3D 9
+  the report's graphics line left out, with the clock's move to the
+  host's not made, and with the draws' viewport not followed; the run step, with the Direct3D 9
   device's window left its own size, when the clicks don't land and the
   run goes on to its limit in the menu.
 
@@ -158,8 +163,12 @@ To come with the game's playing. Until then, with the game's own files:
    the host's clock, the movies skipped, the main menu at hundreds of
    frames a second, then STL12 loaded and its opening played, its frames
    a second over each 2 seconds, the speed of the machine's own
-   ([running.md](systems/running.md#running-it-by-a-script)). Nothing in
-   the game's folder should change.
+   ([running.md](systems/running.md#running-it-by-a-script)). With
+   `-script tests/engines/stlegacy/data/runs/skirmish.txt -host-clock-at
+   playing -window 10`, the busiest skirmish: on the instruction clock to
+   the launch, `pccestus.sol` with three hard AI, then by the host's, its
+   battle at about 30 frames a second; make its last wait longer to time
+   more of it. Nothing in the game's folder should change.
 7. `reluva-tool stlegacy mission` on the install: STL13's handshake
    (0x54), the rules registering and `ScriptInit` stopped at its first
    call, `ScriptInterface +0x1d8(1, 0)`; `all -quiet`, a line for each of
@@ -175,6 +184,7 @@ To come with the game's playing. Until then, with the game's own files:
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 26 December 2026 | English 1.0, 1.1, 1.2 | Linux | With `-host-clock-at` and `-draws`: the busiest skirmish, `pccestus.sol` with three hard AI, by the host's clock from its launch, twice on 1.0 and once on 1.1 and 1.2, to the Admiral's Log; its script on the instruction clock on each release, twice on 1.0, the same both times; the skirmish step's records made, then the whole game-files test, whose six steps pass on each release. Nothing in the game's folders changed |
 | 26 December 2026 | English 1.0, 1.1, 1.2 | Linux | With `stlegacy run`, the full-screen device's window over the display and MSVCR71's `FILE` numbers: on 1.0 by the host's clock, the movies skipped three times alike, the campaign begun and STL12 played 100 seconds, and a skirmish launched and played 60; the run step's script on each release on the instruction clock, twice on 1.0, the same both times; step 6 on 1.0 against the build before, the same but for those two changes; the start and run steps' records made again, then the whole game-files test, whose five steps pass on each release. Nothing in the game's folders changed |
 | 26 December 2026 | English 1.0, 1.1, 1.2 | Linux | With Direct3D 9's recording device and D3DX9's 12 that need a device: step 6 on each release, twice on 1.0, the same both times, and on 1.0 with `-own msvcr71.dll -own msvcp71.dll` and with `-limit 16000000000`; step 5's media-needs on 1.0's `Legacy.exe`; every effect of each release read by the effect reader; the start step's records made again, at the limit in the main menu, then the whole game-files test, whose four steps pass on each release. Nothing in the game's folders changed |
 | 26 December 2026 | English 1.0, 1.1, 1.2 | Linux | With D3DX9's 11 that need no device and Bink stood in for: step 6, with and without `-own msvcr71.dll -own msvcp71.dll`, and with `-imports`, three times on 1.0; step 5's media-needs on 1.0's `Legacy.exe`; the start step's records made again, at the `exit(0)` after the message box, then the whole game-files test, whose four steps pass on each release. Every one of 1.0's 3,307 `.dds` files read and decoded (`reluva-tool dds`) and its 37 movies decoded (`reluva-tool idtech3 bink-decode`). Nothing in the game's folders changed |

@@ -1,0 +1,80 @@
+# From the start into the busiest skirmish the game offers, pccestus.sol
+# with four fleets, the player's and three hard AI's, for `reluva-tool
+# stlegacy run -script`: with -host-clock-at playing to time it, with
+# -fixed-clock for the game-files test's skirmish step.
+# docs/engines/stlegacy/systems/running.md, Running it, by a script.
+# Places are in the interface's 1600x1200, from ui/xBoxMultiplayer.xml and
+# ui/multiplayer.xml, checked with -draws.
+size 1600x1200
+
+file stl legal pc.bik
+frames 10
+key esc
+file Zenimax.bik
+frames 10
+key esc
+file Paramount.bik
+frames 10
+key esc
+file gamespy.bik
+frames 10
+key esc
+file MadDocSoftware.bik
+frames 10
+key esc
+
+file mainmenu.xml
+wait 2
+frames 30
+mark main menu
+click 800,640
+file xBoxMultiplayer.xml
+frames 400
+mark match settings
+# The map list's right arrow, eight times: the list is in the order its
+# maps were read, the same each time on the instruction clock only.
+click 1289,349
+frames 80
+click 1289,349
+frames 80
+click 1289,349
+frames 80
+click 1289,349
+frames 80
+click 1289,349
+frames 80
+click 1289,349
+frames 80
+click 1289,349
+frames 80
+click 1289,349
+frames 80
+# Create Game: a map other than pccestus.sol waits here to the end.
+click 1200,1020
+file pccestus.sol
+file multiplayer.xml
+frames 300
+mark players
+# Each of slots 2 to 4 (rows 70 high below the player's at 375): its
+# pull-down, then Hard, the last of four tabs 50 high from 70 below it.
+click 350,480
+wait 1
+click 350,690
+wait 1
+click 350,550
+wait 1
+click 350,760
+wait 1
+click 350,620
+wait 1
+click 350,830
+wait 1
+mark slots
+# Launch.
+click 1325,1020
+file hud\hud.xml
+wait 5
+mark playing
+wait 120
+mark two minutes
+stop

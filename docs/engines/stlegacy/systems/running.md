@@ -597,17 +597,48 @@ address is given, else *(confirmed)* by running:
   - Skirmish sets the transport `LocalInstantAction` and the loop
     `MissionSetup`, which makes the `MultiplayerConnection` loop with its
     local flag (0x60c494, 0x5ff180), reading `ui\xBoxMultiplayer.xml`;
-    its match settings' Create Game button is at 1200,1020; then
-    `sol\dmajilon.sol`, the first map, and `ui\multiplayer.xml`'s player
-    list, whose Launch button is at 1325,1020.
-- **Eight fleets aren't set up yet.** The player list's slots
-  (`PlayerEntry`, 70 high, with a pull-down of empty or an AI of three
-  levels) and the number of players (a scroll list of the match
-  settings) were clicked where the files put them, but no AI joined:
-  with nothing drawn to look at, where the clicks went can't be seen, and
-  the list's order (`reverse="true"`) isn't traced. Launched as the
-  screen opens, the skirmish has the player's fleet alone *(inferred:
-  the only ships loaded are six of the Federation's)*.
+    its match settings' Create Game button is at 1200,1020; then the
+    map chosen, and `ui\multiplayer.xml`'s player list, whose Launch
+    button is at 1325,1020.
+  - The match settings are scroll lists, a row 60 high each from 259
+    down (game type, map, number of players, ...), with arrows 100 wide
+    at 539 and 1239 across: the map's right arrow is at 1289,349, the
+    players' at 1289,410, as `-draws` showed *(confirmed)*.
+  - The player list has a row 70 high for each player the map takes,
+    the player's own at the top (375), each AI's slot a pull-down at 100
+    to 600 across. Opened, it shows four tabs 50 high from 70 below the
+    row's top: empty, then easy, medium and hard AI. So slot 2's
+    pull-down is at 350,480 and its hard AI at 350,690; slots 3 and 4 are
+    70 and 140 lower, as `-draws` showed, the pull-down's tabs drawn and
+    then each slot's label changed *(confirmed)*. `reverse="true"` has the
+    list draw its rows last first, the player's last *(seen, not traced)*.
+- **No map takes eight fleets.** The skirmish lists the maps whose game
+  type has the mode's bit (0x6024e1: 2 for deathmatch, 0x10 for co-op
+  wave, 8 for escort, 4 for a mode the skirmish screen doesn't offer,
+  0x1e for all), and fills the number of players with 2 up to the map's
+  own count (0x6027b8, 0x601dce), which the player list then has rows
+  for. A map gives both after its eight teams' records: its game type,
+  its number of players and an identity (`MPDGameType`, `MPNumPlayers`
+  and `MPMapID`, as the setup's writer names them at 0x5ae751)
+  *(from the code)*. Every `dm` and `pc` map, and every co-op wave map,
+  says 4; only `mpcastor` and `mpkantare`, escort maps, say 7, and the
+  skirmish screen offers only deathmatch and co-op wave
+  ([missions.md](../research/missions.md#maps)) *(confirmed)*. So the
+  busiest skirmish is four fleets.
+- **The busiest map** of the deathmatch list, all of whose maps take
+  four, is `pccestus.sol`, with the most objects at the start: 240 (167
+  asteroids, 48 ice asteroids, 16 nebulae, 4 moons, 2 planets, a
+  Federation structure and 2 lights), against `dmterix`'s 237 and
+  `dmajilon`'s 221, by their labels *(confirmed)*. No map of the list
+  has ships at the start: they are the fleets'.
+- **The map list's order** isn't the same from run to run by the host's
+  clock *(confirmed: the same clicks of the arrow gave different maps by
+  the host's clock, and the same one each time on the instruction
+  clock)*; why isn't traced. So
+  `data/runs/skirmish.txt` is played with `-host-clock-at playing`: on
+  the instruction clock, the same each time, up to the skirmish's start,
+  then by the host's. Its eight clicks reach `pccestus.sol` on each
+  release, which its `file` step checks.
 
 What it measured (December 2026, 1.0, Reluva's Release build with the
 JIT on a four-core 2.30 GHz Xeon with 15 GB, on the recording device, so
@@ -629,10 +660,55 @@ and the frame rate falls as the draws rise; the skirmish's fall from 56 to 22
 as its draws grow from 268 to 860, which ships or effects those are
 isn't traced. No call went unbound on any of these routes.
 
+The busiest skirmish, four fleets on `pccestus.sol`
+(`data/runs/skirmish.txt` with `-host-clock-at playing -window 10
+-seconds 1200`, its last wait made 300 seconds), measured later
+(December 2026, Reluva's Release build with the JIT on a four-core 2.60
+GHz Xeon with 15 GB, as `lscpu` names it; the recording device; four
+runs, two on 1.0). Each ran from the skirmish's start until the
+player's fleet was destroyed and the Admiral's Log came up, the AI
+being left to fight it; the windows are 10 seconds of the host's, the
+battle's alone:
+
+| Release, run | The battle | Frames a second: mean, least, most | Windows under 30 | Draws a frame | Own code | Stand-ins | Instructions a second |
+|---|---|---|---|---|---|---|---|
+| 1.0, first | 210 s | 26.4, 17.9, 37.7 | 16 of 21 | 112 to 339 | 77 to 86% | 13 to 22% | 155 to 238 million |
+| 1.0, second | 140 s | 35.5, 25.7, 51.7 | 6 of 14 | 127 to 318 | 76 to 86% | 14 to 23% | 216 to 255 million |
+| 1.1 | 120 s | 31.1, 14.5, 44.8 | 7 of 12 | 128 to 544 | 78 to 87% | 12 to 21% | 209 to 294 million |
+| 1.2 | 230 s | 31.4, 19.0, 42.3 | 11 of 23 | 120 to 453 | 74 to 88% | 12 to 26% | 167 to 284 million |
+
+Waiting was under 1% throughout. Each run loaded the same 13 ships'
+models, 7 of the Federation's and 6 of the Klingons', and the
+captains' voices of both; each began at 38 to 52 frames a second and
+fell as the fleets met, the frame rate least where the draws were most
+(ships breaking up, *(inferred)* from the debris models loaded then).
+The frames took 4.5 to 10 million instructions each, about 30,000 to 70,000 a draw, so here
+too the time is the program's own, and its own frames cost more than
+their draws do: a frame of 140 draws ran at 36 frames a second with the
+interpreter at 162 to 174 million instructions a second. The same
+battle went differently in each run, as the host's clock does, and the
+host's speed varied as much: the second run on 1.0 ran about a fifth
+more instructions a second than the first. Once the Admiral's Log was
+up, 41 draws a frame, the program drew 250 to 380 frames a second. No
+call went unbound.
+
 The game-files test's `run` step plays `tests/engines/stlegacy/data/runs/stl12.txt`
 on the instruction clock: the movies skipped, the campaign begun, STL12
 loaded and played 20 of the program's seconds, about 2.4 billion
-instructions, in 8 or 9 seconds of the host's; the same each time.
+instructions, in 8 or 9 seconds of the host's; the same each time. Its
+`skirmish` step plays `data/runs/skirmish.txt` the same way to 9 billion
+instructions: the skirmish set up, launched and its first moments
+played, in 43 to 46 seconds of the host's on each release, the same
+each time.
+
+`-draws` is how the places above were found: for each of the script's
+marks it writes the next frame's draws to a text file of its own, the
+interface's in its 1600 by 1200 with their colours, and the effect's pass
+of each. The interface's draws are from memory, four vertices each, a
+position in clip space first, placed in the viewport set; its text is
+drawn from vertex buffers, so only its primitives' count is given
+*(seen, not traced)*, two a letter *(inferred)*, which was how
+the slots' labels were seen to change.
 
 ### What this sizes
 
@@ -646,7 +722,9 @@ instructions, in 8 or 9 seconds of the host's; the same each time.
   drawing ([PLAN.md](../PLAN.md#phases), the gate's first measurement)
   on one machine *(confirmed)*. By the host's clock, `stlegacy run`
   measures the menu at about 600 frames a second, STL12's opening at 44
-  or more, and a skirmish of one fleet falling to 22
+  or more, a skirmish of one fleet falling to 22, and the busiest
+  skirmish, four fleets in battle, at 26 to 36 frames a second on the
+  mean of each run, 15 to 52 over 10 seconds
   ([Running it, by a script](#running-it-by-a-script)).
 - **Way A, a native engine:** the missions run in the interpreter as
   they are, against a `ScriptInterface` of Reluva's: all 19 pairs load,
@@ -687,10 +765,14 @@ Not played yet; these are probes, as `reluva-tool stlegacy` commands:
   [REVERSE_ENGINEERING.md](../REVERSE_ENGINEERING.md#the-tools)), and
   `reluva-tool stlegacy run <game folder>` by the host's clock, with
   input from a script, the speed and the profile (`-input`, `-script`,
-  `-seconds`, `-limit`, `-window`, `-fixed-clock`, `-no-profile`,
-  `-full`, `-files`, `-log`, `-calls`; [Running it, by a
-  script](#running-it-by-a-script)). `Options::hostClock` leaves the
-  process on the host's clock.
+  `-seconds`, `-limit`, `-window`, `-fixed-clock`, `-host-clock-at`,
+  `-no-profile`, `-full`, `-files`, `-draws`, `-log`, `-calls`; [Running
+  it, by a script](#running-it-by-a-script)). `Options::hostClock` leaves
+  the process on the host's clock; `GameProcess::hostClockFromNow` moves
+  it there at a moment, its milliseconds carrying on, the date left
+  fixed, and `StartOptions::hostClockAt` at a script's mark, from which
+  the speed lines begin again; `describeDraws` tells a frame's draws, as
+  `-draws` writes them.
 - **`missions/script_interface.{h,cpp}`:** the interface's table as
   `Legacy.exe` has it: what each slot pops, the x87 and variadic slots,
   the getters, the small classes' tables.
@@ -738,9 +820,11 @@ Not played yet; these are probes, as `reluva-tool stlegacy` commands:
   are for: the plan's five are movies, input, the campaign list, a
   scheduler and streamed sound *(inferred)*; 0x45b410 is the movie
   thread, and which the others are isn't traced.
-- How fast the hosted program runs with eight fleets, and with the
-  renderer drawing, the rest of the gate's second question
-  ([PLAN.md](../PLAN.md#the-gate)); and what grows the skirmish's draws from
-  268 to 860 a frame.
-- Which order the skirmish's player list has its slots in, and so where
-  its AI slots are clicked.
+- How fast the hosted program runs with the renderer drawing, the rest
+  of the gate's second question ([PLAN.md](../PLAN.md#the-gate)); what
+  grows the skirmish's draws from 268 to 860 a frame; and what in the
+  program's own code a skirmish's frame spends its 4.5 to 10 million
+  instructions on.
+- Why the skirmish's map list is in another order from run to run by the
+  host's clock; and whether a skirmish of more than four fleets can be
+  set up at all, as no map the skirmish lists takes more.

@@ -192,8 +192,13 @@ Shared code goes on `common/...` branches and pull requests of its own
    its number. On them it skips the logo movies, begins the campaign
    and plays `STL12`, and starts a skirmish
    ([running.md](systems/running.md#running-it-by-a-script)); the
-   measurements are under [The gate](#the-gate). Still to do for the
-   gate: a skirmish of eight fleets.
+   measurements are under [The gate](#the-gate). Then the busiest
+   skirmish: no map the skirmish lists takes more than four players, so
+   four fleets, the player's and three hard AI's, on `pccestus.sol`, set
+   up by a script that steers on the instruction clock and times by the
+   host's from the launch (`-host-clock-at`), with `-draws` to see where
+   the clicks go; played in the game-files test's `skirmish` step, and
+   timed on each release (under [The gate](#the-gate)).
 5. **Readers and the data viewer**, as far as the way chosen needs them,
    and for the viewer either way. Shared: an XML reader. The engine's
    own: `db.pak` and ODF (includes, first key wins, the pak over loose
@@ -273,8 +278,8 @@ on a four-core machine of today:
 
 - the program reaches the main menu and keeps up a smooth 60 frames a
   second there;
-- it loads `STL12` and the busiest skirmish map, eight fleets, and runs
-  them at 30 frames a second or more, with the time its own code takes
+- it loads `STL12` and the busiest skirmish map, eight fleets (the most
+  a map offered by the skirmish takes is four), and runs them at 30 frames a second or more, with the time its own code takes
   measured apart from the stand-ins';
 - the stand-ins it asked for on the way are listed, and none is a
   project larger than the Direct3D 9 device itself.
@@ -301,19 +306,34 @@ choice is made here; the measurements say:
   which has the player's fleet alone *(inferred)*: 56 frames a second
   falling to 22 over its first 50 seconds as its draws grow from 268 to
   860 a frame, 74 to 79% of the time in its own code. Below 30 already,
-  with one fleet. Eight fleets weren't reached: the player list's AI
-  slots were clicked where its files put them, but none joined, and
-  nothing drawn shows where the clicks went.
+  with one fleet.
+- **The busiest skirmish:** eight fleets can't be set up. Each map gives
+  its number of players, and the skirmish offers 2 up to it; every map
+  of the deathmatch and co-op wave lists says 4, and only the two escort
+  maps, which the skirmish doesn't offer, say 7 *(confirmed, from the
+  maps and the code)*. So four: `pccestus.sol`, the deathmatch list's
+  busiest map (240 objects at the start), the player and three hard AI,
+  13 ships' models loaded. Four runs, two on 1.0 and one each on 1.1 and
+  1.2, on a four-core 2.60 GHz Xeon with 15 GB (Release build, JIT,
+  recording device), each from the launch until the player's fleet was
+  destroyed, 120 to 230 seconds of battle: 26.4, 35.5, 31.1 and 31.4
+  frames a second on the mean, 14.5 to 51.7 over 10-second windows, and
+  under 30 in about half the windows (40 of 70); 112 to 544 draws a
+  frame, 74 to 88% of the time in the program's own code, 12 to 26% in
+  the stand-ins *(confirmed)*. About 30 on the mean, below it for much of
+  each battle, with no renderer yet; the two runs on 1.0 differed by a
+  third, as the battle and the host's speed did.
 - **The stand-ins:** nothing went unbound on any of these routes; the
   two fixes needed were small (a window moved, a `FILE`'s number).
   DirectPlay 8 for network play is still to come.
 
 What's uncertain: the program's own code, not the stand-ins, takes three
-quarters of a mission's time (about 21,000 instructions a draw), so
-it's the interpreter's speed on the program's code that the second line
-turns on; a renderer adds its own cost on top of these; one machine and
-one run each; and the eight-fleet map, the gate's busiest case, is
-unmeasured.
+quarters or more of a mission's time (21,000 to 70,000 instructions a
+draw), so it's the interpreter's speed on the program's code that the
+second line turns on; a renderer adds its own cost on top of these; one
+machine, and few runs, by a clock that makes each battle go its own way;
+and eight fleets aren't offered, so four, the busiest case there is, is
+what was measured.
 
 ### Risks
 

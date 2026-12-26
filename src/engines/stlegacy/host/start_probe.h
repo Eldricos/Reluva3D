@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "emulation/x86/directx/d3d9.h"
+
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -47,6 +49,13 @@ struct StartOptions {
     // Told of each file opened as it is, with the program's time and the
     // frames presented by then.
     std::function<void(const std::string &line)> fileLog;
+    // With `input`: the input script's mark of this name has the program's
+    // clock go by this machine's from then on (GameProcess::hostClockFromNow),
+    // and the speed lines begin again there. Empty, none.
+    std::string hostClockAt;
+    // With `input`: told, for each of the script's marks, of the next frame
+    // presented, as describeDraws() has it, with the mark's name.
+    std::function<void(const std::string &mark, const std::string &draws)> drawsAtMark;
 };
 
 /**
@@ -148,5 +157,15 @@ StartReport probeStart(const std::filesystem::path &gameDir, const StartOptions 
  * variables asked for (reluva-tool stlegacy run's).
  */
 std::string describe(const StartReport &report, bool brief = false);
+
+/**
+ * A frame's draws, a line each, to see where the interface puts things
+ * with nothing drawn: the effect's pass, and for one drawn from memory the
+ * rectangle its vertices cover in the interface's 1600 by 1200 and its
+ * first vertex's colour. The interface's vertices begin with a position
+ * in clip space and have their colour at +16 (from the draws recorded),
+ * placed in the viewport set, of a back buffer `width` by `height`.
+ */
+std::string describeDraws(const x86::Direct3d9::Frame &frame, uint32_t width, uint32_t height);
 
 } // namespace reluva::stlegacy

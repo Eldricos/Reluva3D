@@ -12,6 +12,8 @@
 #include "emulation/x86/win32.h"
 #include "emulation/x86/winsock.h"
 
+#include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
@@ -78,6 +80,15 @@ public:
      */
     Error start(uint32_t &exitCode);
 
+    /**
+     * Has the program's clock go by this machine's from now on, its
+     * milliseconds carrying on from the instructions' count, so that a run
+     * can be steered the same way each time and then timed as played. The
+     * date stays fixed. Nothing with Options::hostClock, or once done; from
+     * the thread running the program.
+     */
+    void hostClockFromNow();
+
     /** The processor the program runs on. */
     x86::Cpu &cpu() { return *_cpu; }
     /** Its Direct3D 9, which records what the program draws. */
@@ -112,6 +123,10 @@ private:
     std::unique_ptr<x86::D3dx9> _d3dx9;
     std::unique_ptr<x86::Bink> _bink;
     uint64_t _idleMs = 0;
+    // hostClockFromNow's: the milliseconds then, and when; set before the flag.
+    std::atomic<bool> _hostFrom{false};
+    uint64_t _hostBase = 0;
+    std::chrono::steady_clock::time_point _hostAt;
     std::vector<const x86::Win32Process::Module *> _dlls;
     const x86::Win32Process::Module *_program = nullptr;
     const x86::Win32Process::Module *_cppLibrary = nullptr; // Reluva's MSVCP71

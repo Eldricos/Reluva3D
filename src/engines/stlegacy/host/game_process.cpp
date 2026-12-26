@@ -14,7 +14,9 @@
 #include "emulation/x86/msvcrt.h"
 
 #include <algorithm>
+#include <chrono>
 #include <system_error>
+#include <thread>
 #include <utility>
 
 namespace reluva::stlegacy {
@@ -51,8 +53,19 @@ GameProcess::GameProcess(std::filesystem::path gameDir, std::filesystem::path sa
     _process->useHostThreads();
     _process->setProgram(kProgram, "C:\\");
     if (!_options.hostClock) {
-        _process->milliseconds = [this] { return uint32_t(_cpu->executed() / kInstructionsPerMs + _idleMs); };
-        _process->idleTick = [this] { ++_idleMs; };
+        _process->milliseconds = [this] {
+            if (_hostFrom.load(std::memory_order_acquire))
+                return uint32_t(_hostBase + uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(
+                                                         std::chrono::steady_clock::now() - _hostAt)
+                                                         .count()));
+            return uint32_t(_cpu->executed() / kInstructionsPerMs + _idleMs);
+        };
+        _process->idleTick = [this] {
+            if (_hostFrom.load(std::memory_order_acquire))
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            else
+                ++_idleMs;
+        };
         _process->fixedDate = x86::Win32Process::kTestDate;
     }
     _process->timeStampFromClock();
@@ -191,6 +204,16 @@ Error GameProcess::start(uint32_t &exitCode) {
         if (Error e = _process->attach(*dll))
             return e;
     return _process->run(*_program, exitCode);
+}
+
+void GameProcess::hostClockFromNow() {
+    if (_options.hostClock || _hostFrom.load(std::memory_order_acquire))
+        return;
+    // Its milliseconds go on from where they are, so the program sees no
+    // step back or jump.
+    _hostBase = _cpu->executed() / kInstructionsPerMs + _idleMs;
+    _hostAt = std::chrono::steady_clock::now();
+    _hostFrom.store(true, std::memory_order_release);
 }
 
 std::string GameProcess::fileOf(const x86::Win32Process::Module &module) const {

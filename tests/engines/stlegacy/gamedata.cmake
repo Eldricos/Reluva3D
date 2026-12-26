@@ -26,6 +26,9 @@
 #            skipped, the campaign begun from the main menu, and STL12
 #            loaded and played for 20 of the program's seconds
 #            (data/runs/stl12.txt), with no timings in the record
+#   skirmish the same for the busiest skirmish: pccestus.sol with three
+#            hard AI fleets set up and launched, its first moments played
+#            to 9,000,000,000 instructions (data/runs/skirmish.txt)
 #   missions the missions' DLLs in the x86 interpreter, against the game's
 #            objects made up (stlegacy mission): each pair to ScriptInit's
 #            first call into the game; each run on, with every condition,
@@ -90,6 +93,11 @@ elseif(STEP STREQUAL "run")
     file(REMOVE_RECURSE "${save}")
     record_run(run "(stopped in |ended the process)" stlegacy run "${game_dir}" -save "${save}" -fixed-clock
                -limit 8000000000 -script "${CMAKE_CURRENT_LIST_DIR}/data/runs/stl12.txt")
+elseif(STEP STREQUAL "skirmish")
+    set(save "${OUTPUT}/${STEP}/save")
+    file(REMOVE_RECURSE "${save}")
+    record_run(skirmish "(stopped in |ended the process)" stlegacy run "${game_dir}" -save "${save}" -fixed-clock
+               -limit 9000000000 -script "${CMAKE_CURRENT_LIST_DIR}/data/runs/skirmish.txt")
 elseif(STEP STREQUAL "missions")
     record_run(missions " missions: handshake " stlegacy mission "${game_dir}" all -quiet)
     record_run(trial " missions: handshake " stlegacy mission "${game_dir}" all -quiet -trial -unload)

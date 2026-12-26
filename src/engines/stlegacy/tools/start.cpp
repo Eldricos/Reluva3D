@@ -13,6 +13,7 @@
 #include "engines/stlegacy/host/start_probe.h"
 #include "engines/stlegacy/tools/numbers.h"
 
+#include <cctype>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -106,7 +107,8 @@ void runUsage() {
     std::fprintf(
         stderr,
         "usage: reluva-tool stlegacy run <game folder> [-save folder] [-input steps] [-script file] "
-        "[-seconds s] [-limit instructions] [-window s] [-fixed-clock] [-no-profile] [-full] [-files] [-log] [-calls count]\n");
+        "[-seconds s] [-limit instructions] [-window s] [-fixed-clock] [-host-clock-at mark] [-no-profile] [-full] [-files] "
+        "[-draws folder] [-log] [-calls count]\n");
 }
 
 // Plays Legacy.exe by this machine's clock, headless, with input from a
@@ -125,6 +127,8 @@ int cmdRun(int argc, char **argv) {
     options.instructionLimit = 0;
     std::string steps;
     bool full = false;
+    std::filesystem::path drawsDir;
+    int drawsWritten = 0;
     for (int a = 3; a < argc; ++a) {
         const std::string arg = argv[a];
         const bool value = a + 1 < argc;
@@ -154,6 +158,13 @@ int cmdRun(int argc, char **argv) {
             options.window = 0;
             options.profile = false;
             options.seconds = 0;
+        } else if (arg == "-host-clock-at" && value) {
+            // Steered by the instruction clock, the same way each time, to
+            // that mark, and timed by this machine's from there.
+            options.hostClock = false;
+            options.hostClockAt = argv[++a];
+        } else if (arg == "-draws" && value) {
+            drawsDir = argv[++a];
         } else if (arg == "-no-profile") {
             options.profile = false;
         } else if (arg == "-full") {
@@ -176,6 +187,17 @@ int cmdRun(int argc, char **argv) {
         return 2;
     }
     options.input = &script;
+    if (!drawsDir.empty()) {
+        std::error_code ec;
+        std::filesystem::create_directories(drawsDir, ec);
+        options.drawsAtMark = [&](const std::string &mark, const std::string &draws) {
+            std::string name = std::to_string(++drawsWritten) + "-";
+            for (const char c : mark)
+                name += std::isalnum(static_cast<unsigned char>(c)) || c == '-' ? c : '_';
+            if (!writeFile(drawsDir / (name + ".txt"), std::vector<uint8_t>(draws.begin(), draws.end())))
+                std::fprintf(stderr, "Cannot write %s\n", (drawsDir / (name + ".txt")).string().c_str());
+        };
+    }
     std::filesystem::path made;
     if (options.saveDir.empty()) {
         made = freshFolder(argv[2]);
@@ -212,15 +234,18 @@ const reluva::tool::Commands
                    cmdStart},
                   {"run",
                    "<game folder> [-save folder] [-input steps] [-script file] [-seconds s] [-limit instructions] "
-                   "[-window s] [-fixed-clock] [-no-profile] [-full] [-files] [-log] [-calls count]",
+                   "[-window s] [-fixed-clock] [-host-clock-at mark] [-no-profile] [-full] [-files] [-draws folder] "
+                   "[-log] [-calls count]",
                    "play Legacy.exe in the x86 interpreter by this machine's clock, with no window, the input "
                    "given by a script (-input's steps and -script's file: docs/common/x86/windows.md, Input by a "
                    "script), for -seconds (60) or to the script's stop or -limit instructions: how far it got, "
                    "the frames a second over each -window of seconds (2), and where the time went, the program's "
                    "own code, the stand-ins or waiting (-no-profile, not). -fixed-clock runs it by the "
-                   "start's clock of instructions instead, the same each time, without the speed; -full lists "
-                   "the files, registry and windows asked for too, -files each file as it's opened, and -log and "
-                   "-calls as start's do. Writes go as start's do",
+                   "start's clock of instructions instead, the same each time, without the speed, and "
+                   "-host-clock-at until the script's mark of that name, the speed timed from there; -full lists "
+                   "the files, registry and windows asked for too, -files each file as it's opened, -draws writes "
+                   "to that folder the draws of the frame after each mark (where the interface's rectangles are, "
+                   "in its 1600x1200), and -log and -calls as start's do. Writes go as start's do",
                    cmdRun},
               });
 

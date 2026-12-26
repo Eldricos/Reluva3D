@@ -26,8 +26,9 @@ Direct3D 9 a device that records and draws nothing among them, the
 program's start plays its logo movies and reaches its main menu, and,
 played by a script by the host's clock (`reluva-tool stlegacy run`),
 begins the campaign and plays campaign mission 1's opening at 44 frames
-a second or more, and starts a skirmish, which falls to 22 with one
-fleet: where [the gate](PLAN.md#the-gate) stands.
+a second or more, and the busiest skirmish there is, four fleets, whose
+battle runs at about 30, below it for much of the time: where [the
+gate](PLAN.md#the-gate) stands.
 
 ## Using it
 
