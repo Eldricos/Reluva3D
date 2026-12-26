@@ -24,6 +24,10 @@ None yet.
 
 ## Inferred
 
+- A sound's 13th byte is how many lip shapes it has a second; to
+  settle, by the code that shows the lips
+  ([formats/sounds.md](formats/sounds.md#the-entries)).
+
 - The game acts on the left mouse button, Escape and the letters of a
   typed name, and no other button or key (the arrow keys its films'
   loop polls aside), so those are the controls Game Controls lists;
@@ -36,12 +40,14 @@ None yet.
 
 ## Guessed
 
-- The second number in each `.dat` file is a count of its entries; to
-  settle, by reading the files
-  ([systems/game-files.md](systems/game-files.md#the-cd)).
+- The 11th byte of a sound's header is a volume out of 100; to settle,
+  by the code that reads it
+  ([formats/sounds.md](formats/sounds.md#the-entries)).
 
 ## Settled
 
 <!-- Items confirmed or corrected since: the date, and how. Once the page
 it belongs to says so, an item can go. -->
-None yet.
+| Date | Item | How |
+|---|---|---|
+| December 2026 | The second number in each `.dat` file is its sounds' count | Each file's table read, and the code that reads it (0x43d2d0) ([formats/sounds.md](formats/sounds.md#the-header)) |

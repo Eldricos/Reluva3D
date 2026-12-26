@@ -43,15 +43,10 @@ documents. The `scooby` folder:
 | `BK.001` to `BK.067` | 276 to 12,150,216 each | 56 films, numbered with gaps (none for 012, 019 to 024, 050 to 053) |
 
 The films are Bink's, revision `i` (their first four bytes are `BIKi`).
-The three `.dat` files start with 1 and a number that may be a count of
-their entries (17 in `MUSIC.DAT`, 282 in `SFX.DAT`, 768 in `VOICE.DAT`)
-*(guessed)*. In `VOICE.DAT` and `MUSIC.DAT`, an entry at 0x800 begins
-with a 32-bit number (perhaps its length in bytes), then 22,050, then a
-byte that's 1 in `VOICE.DAT` and 2 in `MUSIC.DAT` (the channels) and
-0x10 (16 bits) *(inferred)*. Their samples are plain 16-bit PCM: the
-voices and the music in a run's recording were found in them, sample for
-sample ([running.md](running.md#how-far-it-gets)). The rest of their
-layout, and the art file's format, are yet to be worked out.
+The three `.dat` files hold the sounds, each with its name, as 16-bit
+PCM, and the voices with their lips
+([../formats/sounds.md](../formats/sounds.md)). The art file's format
+is yet to be worked out.
 
 ### Finding the CD
 
@@ -135,6 +130,6 @@ its films numbered otherwise.
 
 ## Open questions
 
-- What the `.dat` files and the art file hold, and how.
+- What the art file holds, and how.
 - Which releases there are besides the GSP CD, and whether their
   programs differ.

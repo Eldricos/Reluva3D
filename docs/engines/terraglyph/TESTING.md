@@ -13,6 +13,7 @@ files):
 | `terraglyph.unit.detection` | The game found by its files' names as an unknown release, and `Scooby.exe` without `object.ini` (Jinx at the Sphinx's, say) not taken for it |
 | `terraglyph.unit.controls` | The controls Game Controls lists, as the game has them and rebound: the mouse's button and Escape given by the inputs bound to them, a stick moving the pointer, nothing moved by a stick held as the game starts, and keys let go when the window loses focus |
 | `terraglyph.unit.import` | Importing from a copy of the CD, its image, and an install with the CD added: what goes where, what stays behind, and a CD copy without `phantom.cd` taken only as an install; an install without its CD's files refused (Discs Needed); Verify Game Files on a made-up import, whole and with a file missing |
+| `terraglyph.unit.sounds` | A sound file built in the test: its table and names, each sound's header and lips, the samples as written and as the game reads them, where that is with more lips than a block holds, and files refused |
 
 ### The basic engine test
 
@@ -91,6 +92,7 @@ was made in.
 | December 2026 | English, GSP CD | Linux | `reluva-tool terraglyph play -input` on the import: the drawbridge's flags matched, a snack given to Shaggy, and the gang through the fallen door into the town |
 | December 2026 | English, GSP CD | Linux, the launcher on a virtual display (Xvfb) | The library lists the game by its name with `Scooby.exe`'s icon; the details panel shows its record; More's Verify Game Files finds every file whole; Game Controls lists the six controls with their defaults |
 | December 2026 | English, GSP CD | Linux, `reluva` on a virtual display (Xvfb) | Started from the launcher: the logos, the title and the Guest Book; a click on the alphabet's S wrote S, and C typed wrote C. With Click / Drag bound to Space, the mouse's click did nothing and Space wrote S. The save went to the launcher's folder for the game |
+| December 2026 | English, GSP CD | Linux | `reluva-tool terraglyph dat-list` on the three sound files: all 1,067 sounds read; `dat-sound` on Shaggy's voice in the Guest Book, which a recording of a run matched up to where the game stops reading it |
 | December 2026 | English, GSP CD | Linux | Verify Game Files on a copy of the import with `BK.025` taken away and `SFX.DAT` cut short: both named |
 | December 2026 | English, GSP CD | Linux, `reluva` on a virtual display (Xvfb) | F12 in the Guest Book saved its picture to the game's `screenshots` folder. With another window focused, the game was dimmed and its threads held (no time used in 5 s); focused again, it went on, and a click wrote a letter. Quit and *Yes!* in the game went back to the launcher, which showed when it was last played and for how long, more after a second session |
 | December 2026 | English, GSP CD | Linux, the launcher on a virtual display (Xvfb) | Backup Game with a save in the game's folder, the save deleted, then Restore Backup: the save came back the same, and the game's Guest Book listed its player. With the game's folder moved, its entry showed Locate Game, which took the new folder and kept its settings and play history |

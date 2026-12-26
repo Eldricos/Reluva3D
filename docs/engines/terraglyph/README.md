@@ -54,6 +54,7 @@ whole game, and the CD isn't needed afterwards
 |---|---|
 | This page | The game, where the engine stands, how to use it |
 | [PLAN.md](PLAN.md) | The plan, its phases and decisions |
+| `formats/` | [sounds.md](formats/sounds.md): the sound files |
 | `systems/` | [game-files.md](systems/game-files.md): where the game's files are, and how a release is told; [running.md](systems/running.md): the program run in the x86 interpreter, and how far it gets |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
@@ -66,6 +67,7 @@ whole game, and the CD isn't needed afterwards
 |---|---|
 | `terraglyph.cpp` | The `MetaEngine` (name, detection, import, making an `Engine`) and the `Engine` |
 | `detection.cpp` | Recognising the game, and planning its import |
+| `formats/` | Readers of the game's files: `sounds.cpp`, the sound files |
 | `tools/` | `reluva-tool terraglyph` commands (`reluva-tool help terraglyph` lists them) |
 
 ## Tests
