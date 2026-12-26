@@ -1751,13 +1751,18 @@ void Editor::askSaveStamp() {
             message(text::format("A stamp's name is up to %d letters, numbers, - and _", kMaxStampName));
             return;
         }
+        // A stamp's file is found in any case, so a name in another case is that stamp's, saved over under its own.
         const auto names = stampNames(_dir);
-        if (std::find(names.begin(), names.end(), typed) == names.end()) {
+        const auto there = std::find_if(names.begin(), names.end(), [&](const std::string &name) {
+            return text::toLower(name) == text::toLower(typed);
+        });
+        if (there == names.end()) {
             saveAsStamp(typed);
             return;
         }
-        confirm("There's a stamp " + typed + " already. Save over it?",
-                {{"Save Over", [this, typed] { saveAsStamp(typed); }}, {"Cancel", [] {}}});
+        const std::string name = *there;
+        confirm("There's a stamp " + name + " already. Save over it?",
+                {{"Save Over", [this, name] { saveAsStamp(name); }}, {"Cancel", [] {}}});
     });
 }
 

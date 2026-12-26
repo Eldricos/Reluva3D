@@ -225,6 +225,23 @@ bool EditHistory::isSaved(Part part) const {
     return false;
 }
 
+bool EditHistory::hasTileFrom(int first) const {
+    const auto from = [&](uint16_t t) { return int(t) >= first; };
+    const auto has = [&](const Step &step) {
+        for (int p = 0; p < kPlanes; ++p) {
+            for (const TileRun &run : step.runs[size_t(p)])
+                if (from(run.before) || from(run.after))
+                    return true;
+            if (step.whole &&
+                (std::any_of(step.planesBefore[size_t(p)].begin(), step.planesBefore[size_t(p)].end(), from) ||
+                 std::any_of(step.planesAfter[size_t(p)].begin(), step.planesAfter[size_t(p)].end(), from)))
+                return true;
+        }
+        return false;
+    };
+    return std::any_of(_undo.begin(), _undo.end(), has) || std::any_of(_redo.begin(), _redo.end(), has);
+}
+
 void EditHistory::retile(const TileSet &tiles) {
     _tiles = tiles.info;
     _groups = tiles.groups;

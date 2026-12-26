@@ -167,10 +167,10 @@ The box and the Texts panel ([below](#the-games-texts)) are typed alike:
   over, selected and deleted whole.
 - Shift with the arrows, Home, End, PgUp, PgDn, Ctrl+Home or Ctrl+End
   selects as it moves; so does a drag in the lines, or Shift and a click,
-  and a double click selects a word (its letters, digits and `_`, or a
-  run of spaces, or one of the rest). Ctrl+A selects the whole text. What's
+  and a double click selects the word of the character under the mouse
+  (its letters, digits and `_`, or a run of spaces, or one of the rest). Ctrl+A selects the whole text. What's
   selected is drawn on blue, a line break in it as a column past its
-  line's end. A move without Shift drops the selection, Left and Right to
+  line's end (a space hanging past a full line, with it, too). A move without Shift drops the selection, Left and Right to
   its ends.
 - What's typed takes the selection's place; Backspace and Delete take it
   away.
@@ -256,7 +256,7 @@ that any level can paste it, in this session or a later one.
 
 | Keys, or the button | What |
 |---|---|
-| Ctrl+Shift+C, or Save as Stamp (the Region part, the Stamps panel) or Stamp (objects chosen) | Saves the region, or the objects chosen, as Ctrl+C would take them, under a name typed; with nothing chosen, the clipboard. It leaves the clipboard as it was. A name a stamp has already asks before saving over it |
+| Ctrl+Shift+C, or Save as Stamp (the Region part, the Stamps panel) or Stamp (objects chosen) | Saves the region, or the objects chosen, as Ctrl+C would take them, under a name typed; with nothing chosen, the clipboard. It leaves the clipboard as it was. A name a stamp has already, in any case, asks before saving over it, under the name it has |
 | Ctrl+Shift+V, or Stamps (the Region part) | Shows the Stamps panel, and again puts it away |
 
 The Stamps panel lists the stamps by name, each with its size ("8 x
@@ -560,9 +560,11 @@ new row (and given back when it's undone). A game has 4096 tiles at most,
 so a picture that holds them has no room for more. Undo takes the new row
 away while nothing has its tiles: not once `tiles.png` has been saved with
 them, since another level may have them then, nor while the level open, a
-tile's settings (one turning into a new tile among them) or a group has one
-of them; the status line says which, and the step stays to be undone once
-that's taken away. Saved, the new tiles are in `tiles.png`, and the game
+tile's settings (one turning into a new tile among them), a group or the
+level's clipboard has one of them; the status line says which, and the step
+stays to be undone once that's taken away. Nor while a step of the level to
+undo or redo has one, as undoing it would put a tile back that the picture
+hasn't: those tiles stay till the level's opened again. Saved, the new tiles are in `tiles.png`, and the game
 reads them as it reads the others.
 
 ### The game's own enemy types

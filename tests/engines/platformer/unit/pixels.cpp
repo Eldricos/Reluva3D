@@ -6,8 +6,10 @@
 // (docs/engines/platformer/systems/editor.md#the-pixels-panel).
 
 #include "common/stream.h"
+#include "common/text.h"
 #include "engines/platformer/editor/editor.h"
 #include "engines/platformer/editor/pixel_edit.h"
+#include "engines/platformer/formats/stamp.h"
 #include "engines/platformer/formats/text_file.h"
 #include "engines/platformer/render/art.h"
 #include "image/image.h"
@@ -16,6 +18,7 @@
 #include "tests/support/test.h"
 
 #include <algorithm>
+#include <filesystem>
 #include <string>
 #include <utility>
 #include <vector>
@@ -590,6 +593,22 @@ void testAddTiles(const std::filesystem::path &tmp) {
     CHECK(ed.pixelTarget().tile == tile::kStone);
     ed.redoPixels();
     CHECK(ed.tiles().count() == was.count() + across && ed.pixelTarget().tile == first);
+    // Not while the clipboard has one, nor a step to undo or redo, which would put it back in the level.
+    std::filesystem::create_directories(e.target.path / kStampsFolder);
+    CHECK(!writeText(e.target.path / kStampsFolder / "new.txt",
+                     text::format("[stamp]\nwidth=1\nheight=1\n[background]\n0\n[foreground]\n%d\n", first)));
+    CHECK(ed.takeStamp("new"));
+    ed.undoPixels();
+    CHECK(ed.tiles().count() == was.count() + across && ed.status().starts_with("The clipboard has tile"));
+    ed.closePixels();
+    ed.setLayer(Editor::Layer::kFront);
+    ed.setBrush(uint16_t(first));
+    ed.paint(4, 4);
+    ed.undo();
+    CHECK(e.level().tile(kFrontPlane, 4, 4) != first);
+    CHECK(ed.editTilePixels(first));
+    ed.undoPixels();
+    CHECK(ed.tiles().count() == was.count() + across && ed.status().starts_with("A step to undo or redo"));
 
     // Drawn on; put in the level with the palette's brush; then it can't be undone past.
     ed.setPixelColour(kRed);

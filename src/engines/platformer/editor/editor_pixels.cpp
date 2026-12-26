@@ -458,6 +458,16 @@ std::string Editor::newTilesUsed(int first) const {
         for (const uint16_t t : plane)
             if (t >= first)
                 return text::format("The level has tile %d: take it out first, to take the tiles added away", t);
+    // Undone, or pasted, they'd put back a tile the picture hasn't, and the level saved so the game couldn't read.
+    if (_history.hasTileFrom(first))
+        return "A step to undo or redo in the level has one of the tiles added: they stay";
+    if (_clipTiles)
+        for (const auto &plane : _clip.planes)
+            for (const uint16_t t : plane)
+                if (t >= first)
+                    return text::format("The clipboard has tile %d: copy something else first, to take the tiles "
+                                        "added away",
+                                        t);
     for (int t = 0; t < tiles.count(); ++t) {
         const TileInfo &info = tiles.info[size_t(t)];
         if (t >= first && info != TileInfo{})

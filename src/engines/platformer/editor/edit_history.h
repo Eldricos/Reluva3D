@@ -72,6 +72,9 @@ public:
     /** The tiles' settings and groups, read again from their files, as they are now; no step. */
     void retile(const TileSet &tiles);
 
+    /** Whether a step to undo or redo has a tile numbered `first` or more in the level, before it or after. */
+    bool hasTileFrom(int first) const;
+
     /** Whether a change is under way, not taken yet. */
     bool changing() const { return _changing; }
     /** The steps that can be undone, and redone. */

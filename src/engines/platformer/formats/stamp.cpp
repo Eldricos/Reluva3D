@@ -9,6 +9,8 @@
 
 #include <algorithm>
 #include <optional>
+#include <set>
+#include <string>
 
 namespace reluva::platformer {
 
@@ -34,7 +36,11 @@ Error parseStamp(std::string_view text, Stamp &out, int tiles) {
     if (Error err = splitSections(text, sections))
         return err;
     const TextSection *props = nullptr;
+    std::set<std::string> named;
     for (const TextSection &s : sections) {
+        // Read whole or not at all: a second of one would be left out.
+        if (!named.insert(s.name).second)
+            return Error::fail(text::format("line %d: a stamp has [%s] once", s.line, s.name.c_str()));
         if (s.name == "stamp")
             props = &s;
         else if (s.name != "background" && s.name != "foreground" && s.name != "objects")

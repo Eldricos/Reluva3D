@@ -628,6 +628,14 @@ void testTextWrap(const std::filesystem::path &) {
     // A space hanging before a line break makes no empty line of its own.
     TextEdit hanging("abc \nd", true);
     CHECK((hanging.lineStarts(3) == std::vector<size_t>{0, 5}));
+    // After it, before the line break, the cursor is at the line's end, and so is a selection of both.
+    hanging.setCursor(4);
+    hanging.cursorAt(3, line, column);
+    CHECK(line == 0 && column == 3);
+    hanging.select(0, 5);
+    int first = 0;
+    int last = 0;
+    CHECK(hanging.selectedColumns(3, 0, first, last) && first == 0 && last == 4);
     // A word of characters of several bytes is broken between characters.
     TextEdit accents("\xc3\xa9\xc3\xa9\xc3\xa9 \xc3\xa9", true);
     CHECK((accents.lineStarts(2) == std::vector<size_t>{0, 4, 7}));
@@ -782,6 +790,11 @@ void testTextsSelecting(const std::filesystem::path &tmp) {
     e.sys.key('z', keymod::kCtrl);
     CHECK(ed.step());
     CHECK(text().text() == "One two three.\nOne two ");
+    // The word is the one of the character under the mouse, on its right half too, at a word's last letter.
+    const auto [ox, oy] = at(0, 6);
+    e.sys.doubleClick(ox + 4, oy);
+    CHECK(ed.step());
+    CHECK(text().selected() == "two");
     // A click, then Shift and a click; a drag across a line's end.
     const auto [x0, y0] = at(0, 0);
     const auto [x3, y3] = at(0, 3);
@@ -907,6 +920,31 @@ void testBoxSelecting(const std::filesystem::path &tmp) {
     e.sys.key(key::kReturn, keymod::kCtrl);
     CHECK(ed.step());
     CHECK(!ed.typing() && e.level().objects[size_t(sign)].prop("text") == "Hello!X");
+}
+
+// A field on the status line shows its selection, and counts a character of several bytes as one column.
+void testFieldSelecting(const std::filesystem::path &tmp) {
+    Editing e(tmp);
+    Editor &ed = e.ed();
+    e.sys.key('c', keymod::kCtrl | keymod::kShift);
+    CHECK(ed.step());
+    CHECK(ed.typing() && ed.typing()->text().empty());
+    CHECK(e.sys.setClipboardText("ab\xc3\xa9"
+                                 "cd"));
+    e.sys.key('v', keymod::kCtrl);
+    e.sys.key(key::kHome, keymod::kShift);
+    CHECK(ed.step());
+    CHECK(ed.typing()->selected() == "ab\xc3\xa9"
+                                     "cd");
+    // After "Save as the stamp named: ", 6 pixels a column, on the row above the letters.
+    const int tx = 4 + 25 * 6;
+    const int y = 400 - 13 + 1;
+    const Color selected = {48, 80, 160};
+    CHECK(pixel(ed, tx + 4 * 6 + 3, y) == selected && !(pixel(ed, tx + 5 * 6 + 3, y) == selected));
+    e.sys.key(key::kEnd);
+    CHECK(ed.step());
+    const Color cursor = {255, 255, 85};
+    CHECK(pixel(ed, tx + 5 * 6 - 1, y) == cursor && !(pixel(ed, tx + 6 * 6 - 1, y) == cursor));
 }
 
 // A sign's message typed in the box: line breaks kept, a long text whole, saved and read back the same.
@@ -1398,6 +1436,7 @@ static const reluva::test::Suite
                {"text select", [](const std::filesystem::path &tmp) { testTextSelect(tmp); }},
                {"texts selecting", [](const std::filesystem::path &tmp) { testTextsSelecting(tmp); }},
                {"box selecting", [](const std::filesystem::path &tmp) { testBoxSelecting(tmp); }},
+               {"field selecting", [](const std::filesystem::path &tmp) { testFieldSelecting(tmp); }},
                {"message box", [](const std::filesystem::path &tmp) { testMessageBox(tmp); }},
                {"message pages", [](const std::filesystem::path &tmp) { testMessagePages(tmp); }},
                {"media check", [](const std::filesystem::path &tmp) { testMediaCheck(tmp); }},

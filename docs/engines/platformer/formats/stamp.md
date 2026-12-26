@@ -34,8 +34,8 @@ and its objects at their tiles in it. A stamp with `tiles=0` has no
 planes: `[background]` or `[foreground]` in it refuses the file. With
 `tiles=1` both are needed. `[objects]` may be left out, for none. An
 object's names and links are kept as they were in the level it was
-taken from; pasting gives the copies new ones. Another section refuses
-the file.
+taken from; pasting gives the copies new ones. Another section, or one
+of these given twice, refuses the file.
 
 ```ini
 # A stamp of a Reluva platformer game (docs/engines/platformer/formats/stamp.md).
@@ -84,6 +84,6 @@ and `writeLevelParts` (`level.cpp`). `stampProblems`
   a stamp of tiles and one of objects alone and writes them back the
   same, and refuses a file with no `[stamp]`, no height, a key it
   doesn't know, a plane missing, a row too long, planes in a stamp of
-  objects alone, an object outside it and a level's section; its
-  `stamps` saves a region and reads the file back the same, and checks
-  the rest in the editor.
+  objects alone, an object outside it, a level's section and a section
+  given twice; its `stamps` saves a region and reads the file back the
+  same, and checks the rest in the editor.

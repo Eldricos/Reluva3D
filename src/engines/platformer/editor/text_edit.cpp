@@ -316,6 +316,8 @@ void TextEdit::cursorAt(int columns, int &line, int &column) const {
     column = 0;
     for (size_t at = starts[size_t(line)]; at < _cursor; ++at)
         column += following(_text[at]) ? 0 : 1;
+    // After a space hanging past a full line, before its line break, it's at the line's end, not past the columns.
+    column = std::min(column, std::max(1, columns));
 }
 
 void TextEdit::moveTo(int columns, int line, int column, bool extend) {
@@ -352,8 +354,10 @@ bool TextEdit::selectedColumns(int columns, int line, int &first, int &last) con
             n += following(_text[at]) ? 0 : 1;
         return n;
     };
-    first = count(a);
-    last = count(b);
+    // A space hanging past a full line, and the line break after it, are one column past its end.
+    const int most = std::max(1, columns);
+    first = std::min(count(a), most);
+    last = std::min(count(b), most + 1);
     return true;
 }
 

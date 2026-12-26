@@ -356,9 +356,11 @@ void Editor::pointText(TextEdit &t, int columns, int top, int x, int y, const Ev
     // Rounded down, above the box too, so that a drag above it goes up a line.
     const int dy = ev.mouseY - y;
     const int line = top + (dy >= 0 ? dy / kRowH : -((kRowH - 1 - dy) / kRowH));
-    const int column = std::max(0, (ev.mouseX - x + font::kAdvance / 2) / font::kAdvance);
+    // A click goes to the gap nearest it; a double click's word is the one of the character under it.
+    const bool word = !drag && ev.clicks >= 2;
+    const int column = std::max(0, (ev.mouseX - x + (word ? 0 : font::kAdvance / 2)) / font::kAdvance);
     t.moveTo(columns, line, column, drag || (ev.mods & keymod::kShift) != 0);
-    if (!drag && ev.clicks >= 2)
+    if (word)
         t.selectWord();
 }
 

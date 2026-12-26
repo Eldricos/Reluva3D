@@ -926,6 +926,16 @@ void testStamps(const std::filesystem::path &tmp) {
     CHECK(ed.step());
     CHECK(ed.answer("Cancel"));
     CHECK(ed.step());
+    // A name in another case is that stamp's, as its file is found in any case: asked, and saved under its own.
+    e.sys.key('c', keymod::kCtrl | keymod::kShift);
+    e.sys.key('a', keymod::kCtrl);
+    e.sys.type("ROOM");
+    e.sys.key(key::kReturn);
+    CHECK(ed.step());
+    CHECK(ed.answer("Save Over"));
+    CHECK(ed.step());
+    CHECK(ed.status() == "Saved the clipboard as the stamp room");
+    CHECK(ed.stamps() == (std::vector<std::string>{"hall", "room"}));
 
     // Objects alone, chosen on the Objects layer: no tiles in the file.
     ed.setLayer(Editor::Layer::kObjects);
@@ -999,6 +1009,7 @@ void testStampFiles(const std::filesystem::path &) {
              "[stamp]\nwidth=2\nheight=1\ntiles=0\n[foreground]\n0 0\n",                   // tiles, of objects alone
              "[stamp]\nwidth=2\nheight=1\ntiles=0\n[objects]\npoints 2 0\n",               // an object outside it
              "[stamp]\nwidth=2\nheight=1\ntiles=0\n[level]\nname=x\n",                     // a level's section
+             "[stamp]\nwidth=2\nheight=1\ntiles=0\n[objects]\npoints 0 0\n[objects]\npoints 1 0\n", // twice
          }) {
         CHECK(parseStamp(bad, stamp));
         CHECK(stamp == Stamp{});

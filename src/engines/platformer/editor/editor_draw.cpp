@@ -15,7 +15,9 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdint>
 #include <set>
+#include <vector>
 
 namespace reluva::platformer {
 
@@ -2221,18 +2223,39 @@ void Editor::drawStatus() {
         // The text scrolled to keep the cursor in sight, '~' at an end where there's more.
         const std::string label = _field.label + ": ";
         const int columns = std::max(4, (kEditorW - 8) / font::kAdvance - int(label.size()) - 1);
-        const std::string &text = _field.edit.text();
-        const int cursor = int(_field.edit.cursor());
+        // In characters, as the font draws them, not bytes: where each starts.
+        const TextEdit &t = _field.edit;
+        const std::string &text = t.text();
+        std::vector<size_t> starts;
+        for (size_t at = 0; at < text.size(); ++at)
+            if ((uint8_t(text[at]) & 0xc0) != 0x80)
+                starts.push_back(at);
+        const int count = int(starts.size());
+        const auto byteOf = [&](int column) { return column < count ? starts[size_t(column)] : text.size(); };
+        const int one = int(kMaxTyped) + 1;
+        int line = 0;
+        int cursor = 0;
+        t.cursorAt(one, line, cursor);
         _field.top = std::clamp(_field.top, std::max(0, cursor - columns + 2), std::max(0, cursor - 1));
-        std::string shown = text.substr(size_t(_field.top), size_t(columns));
-        if (_field.top > 0)
-            shown[0] = '~';
-        if (_field.top + columns < int(text.size()))
-            shown.back() = '~';
+        const int top = _field.top;
+        std::string shown = text.substr(byteOf(top), byteOf(top + columns) - byteOf(top));
+        if (top + columns < count)
+            shown = shown.substr(0, byteOf(top + columns - 1) - byteOf(top)) + "~";
+        if (top > 0)
+            shown = "~" + shown.substr(byteOf(top + 1) - byteOf(top));
         const int tx = canvas::text(_screen, 4, y + 2, label, kYellow);
+        int first = 0;
+        int last = 0;
+        if (t.selectedColumns(one, 0, first, last)) {
+            first = std::max(first, top) - top;
+            last = std::min(last, top + columns) - top;
+            if (last > first)
+                canvas::fill(_screen, tx + first * font::kAdvance, y + 1, (last - first) * font::kAdvance, kStatusH - 2,
+                             kSelectColour);
+        }
         canvas::text(_screen, tx, y + 2, shown, kTextColour);
         if (_sys.getMillis() / 400 % 2 == 0)
-            canvas::fill(_screen, tx + (cursor - _field.top) * font::kAdvance - 1, y + 1, 1, kStatusH - 2, kYellow);
+            canvas::fill(_screen, tx + (cursor - top) * font::kAdvance - 1, y + 1, 1, kStatusH - 2, kYellow);
         return;
     }
     std::string right = _file + (dirty() ? "*" : "");

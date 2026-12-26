@@ -105,14 +105,15 @@ public:
 
     /** Where each line shown starts in the text, at `columns`: the first at 0; one at least. */
     std::vector<size_t> lineStarts(int columns) const;
-    /** The line shown that the cursor is on, and its column in it, at `columns`. */
+    /** The line shown that the cursor is on, and its column in it, at `columns`: `columns` at most. */
     void cursorAt(int columns, int &line, int &column) const;
     /** The cursor to a line shown and a column of it, at `columns`: to the line's end where it's shorter. */
     void moveTo(int columns, int line, int column, bool extend = false);
     /**
      * The columns of a line shown that the selection covers, at `columns`:
      * from `first` to before `last`, one past the line's characters where
-     * the selection takes its line break too. @return Whether it covers any.
+     * the selection takes its line break too, `last` `columns` + 1 at most.
+     * @return Whether it covers any.
      */
     bool selectedColumns(int columns, int line, int &first, int &last) const;
 
