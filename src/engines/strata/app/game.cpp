@@ -314,6 +314,7 @@ Error Game::startMap(const std::string &name, const Inventory &inventory, bool a
     _audio.stopEffects();
     _audio.music(_content.project, _level->info.music);
     _world->message(_level->info.title.empty() ? name : _level->info.title);
+    _savedAt = _world->time();
     if (autosave && !_testing)
         saveGame(kAutoSave);
     return Error::success();
@@ -417,9 +418,12 @@ void Game::saveGame(const std::string &id) {
     h.skill = _skill;
     h.episode = _episode;
     h.ticks = _world->time();
-    if (Error e = writeSave(_target.savePath, id, h, _startInventory, *_world))
+    if (Error e = writeSave(_target.savePath, id, h, _startInventory, *_world)) {
         _world->message("Not saved: " + e.message);
-    else if (id != kAutoSave)
+        return;
+    }
+    _savedAt = _world->time();
+    if (id != kAutoSave)
         _world->message(id == kQuickSave ? "Quicksaved." : "Game saved.");
 }
 
@@ -457,6 +461,7 @@ Error Game::loadGame(const std::string &id) {
     _heldLook = 0;
     _audio.stopEffects();
     _audio.music(_content.project, _level->info.music);
+    _savedAt = _world->time();
     _world->message("Loaded: " + h.label);
     return Error::success();
 }
@@ -491,6 +496,34 @@ void Game::showMessage(const std::string &title, const std::string &text) {
     m.footer = text;
     m.items.push_back({"OK", [this] { _menus.pop(); }, {}, {}, true});
     _menus.push(std::move(m));
+}
+
+void Game::confirm(const std::string &question, std::function<void()> yes) {
+    Menu m;
+    m.title = "Are You Sure?";
+    m.footer = question;
+    m.items.push_back({"Yes",
+                       [this, yes = std::move(yes)] {
+                           _menus.pop();
+                           yes();
+                       },
+                       {},
+                       {},
+                       true});
+    m.items.push_back({"No", [this] { _menus.pop(); }, {}, {}, true});
+    m.selected = 1;
+    _menus.push(std::move(m));
+}
+
+void Game::unlessUnsaved(bool sinceSave, const std::string &question, std::function<void()> then) {
+    // A few seconds: opening the menu just after a load or a save shouldn't ask.
+    constexpr uint32_t kUnsavedTics = 5 * kTicRate;
+    const bool losing = _world && !_testing && _world->player().health > 0 &&
+                        _world->time() - (sinceSave ? _savedAt : 0) > kUnsavedTics;
+    if (losing)
+        confirm(question, std::move(then));
+    else
+        then();
 }
 
 void Game::openTitleMenu() {
@@ -566,18 +599,27 @@ void Game::openPauseMenu() {
     m.items.push_back({"Options", [this] { openOptions(); }, {}, {}, true});
     m.items.push_back({"Restart the Map",
                        [this] {
-                           if (_testing) {
-                               testPlay(_testLevel, _mapName, _testFrom, _skill);
-                           } else if (Error e = startMap(_mapName, _startInventory, false)) {
-                               showMessage("Can't restart", e.message);
-                           }
+                           unlessUnsaved(false, "Start the map again, losing what you've done on it?", [this] {
+                               if (_testing) {
+                                   testPlay(_testLevel, _mapName, _testFrom, _skill);
+                               } else if (Error e = startMap(_mapName, _startInventory, false)) {
+                                   showMessage("Can't restart", e.message);
+                               }
+                           });
                        },
                        {},
                        {},
                        true});
     m.items.push_back({"Cheats", [this] { openCheats(); }, {}, {}, true});
     if (!_testing)
-        m.items.push_back({"Quit to the Title", [this] { showTitle(); }, {}, {}, true});
+        m.items.push_back({"Quit to the Title",
+                           [this] {
+                               unlessUnsaved(true, "Quit to the title, losing what you've done since the last save?",
+                                             [this] { showTitle(); });
+                           },
+                           {},
+                           {},
+                           true});
     _menus.push(std::move(m));
 }
 
@@ -648,13 +690,23 @@ void Game::openSaveMenu(bool saving) {
         if (!saving && !there && (id == kQuickSave || id == kAutoSave))
             continue;
         m.items.push_back({label,
-                           [this, id, saving] {
+                           [this, id, saving, there, name = h.label] {
                                if (saving) {
-                                   saveGame(id);
-                                   _menus.clear();
-                               } else if (Error e = loadGame(id)) {
-                                   showMessage("Can't load", e.message);
+                                   const auto save = [this, id] {
+                                       saveGame(id);
+                                       _menus.clear();
+                                   };
+                                   if (there)
+                                       confirm("Save over " + name + "?", save);
+                                   else
+                                       save();
+                                   return;
                                }
+                               unlessUnsaved(true, "Load " + name + ", losing what you've done since the last save?",
+                                             [this, id] {
+                                                 if (Error e = loadGame(id))
+                                                     showMessage("Can't load", e.message);
+                                             });
                            },
                            {},
                            {},

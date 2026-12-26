@@ -26,7 +26,17 @@ The title screen shows the first map turning slowly behind the menu:
 Escape in play pauses the game and opens **Resume**, **Save Game**,
 **Load Game**, **Options**, **Restart the Map**, **Cheats** and **Quit
 to the Title**; when playing from the editor, **Back to the Editor**
-instead of loading and quitting. The cheats are **Invulnerable**,
+instead of loading and quitting. Saving over a slot that holds a game
+asks first. So does **Restart the Map**, once the map has been played
+more than five seconds, and loading a game or **Quit to the Title**,
+once more than five seconds have been played since the last save, load
+or start of the map; never while the player lies dead or the map is
+played from the editor. **No** is chosen first. F9's quickload doesn't
+ask: it's a key to be quick.
+
+Dead, the player is told to use or fire to try the map again from its
+start, with what was carried into it, or Escape for the menu, to load a
+game (not when playing from the editor, which has no saves). The cheats are **Invulnerable**,
 **Walk Through Walls**, **Every Weapon and Key**, **Kill Every
 Monster** and **Reveal the Map**.
 

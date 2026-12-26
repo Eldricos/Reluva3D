@@ -190,8 +190,10 @@ void Game::drawHud() {
     if (p.health <= 0 && ps.deadTics > kTicRate) {
         c.fill(0, c.height() / 2 - int(40 * u), c.width(), int(80 * u), {0, 0, 0, 140});
         c.centred(c.width() / 2, c.height() / 2 - int(30 * u), "You are dead", 34 * u, {255, 120, 100, 255}, true);
-        c.centred(c.width() / 2, c.height() / 2 + int(10 * u), "Use or fire to try the map again", 20 * u,
-                  {230, 230, 230, 255});
+        // A test play has no saves to load.
+        const char *line = _testing ? "Use or fire to try the map again"
+                                    : "Use or fire to try the map again, or Escape for the menu to load a game";
+        c.centred(c.width() / 2, c.height() / 2 + int(10 * u), line, 20 * u, {230, 230, 230, 255});
     }
 
     // The bar along the bottom.

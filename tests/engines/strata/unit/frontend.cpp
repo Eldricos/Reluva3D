@@ -606,6 +606,70 @@ void testResumeFromPause(const std::filesystem::path &tmp) {
     CHECK(wrapAngle(resumed.angle - before.angle) >= 0);
 }
 
+// Saving over a used slot asks first, as do Restart after a few seconds on the map, and Load and Quit to the Title
+// after a few seconds since the last save; No, chosen first, changes nothing.
+void testConfirm(const std::filesystem::path &tmp) {
+    Run r(tmp, 60, false);
+    const auto press = [&](uint32_t which, int times = 1) {
+        for (int i = 0; i < times; ++i) {
+            r.key(EventType::kKeyDown, which);
+            r.frames(50);
+            r.key(EventType::kKeyUp, which);
+            r.frames(50);
+        }
+    };
+    // The pause menu's lines: Resume, Save Game, Load Game, Options, Restart the Map, Cheats, Quit to the Title.
+    const auto pauseLine = [&](int line) {
+        press(key::kEscape);
+        CHECK(r.game->menuTitle() == "Paused");
+        press(key::kDown, line);
+        press(key::kReturn);
+    };
+    r.game->world()->god = true;
+    r.frames(100);
+    pauseLine(6);
+    CHECK(r.game->world() == nullptr); // the map just started: nothing to lose
+    CHECK(!r.game->newGame(0, 0));
+    r.game->world()->god = true;
+    r.frames(6000);
+    const uint32_t played = r.game->world()->time();
+    pauseLine(6);
+    CHECK(r.game->menuTitle() == "Are You Sure?");
+    press(key::kReturn); // No
+    CHECK(r.game->menuTitle() == "Paused");
+    CHECK(r.game->world() != nullptr && r.game->world()->time() == played);
+    press(key::kEscape);
+    CHECK(r.game->playing());
+
+    pauseLine(1);
+    CHECK(r.game->menuTitle() == "Save Game");
+    press(key::kReturn); // slot 1, empty: saved at once
+    CHECK(r.game->playing());
+    pauseLine(1);
+    press(key::kReturn);
+    CHECK(r.game->menuTitle() == "Are You Sure?");
+    press(key::kUp);
+    press(key::kReturn); // Yes
+    CHECK(r.game->playing());
+    // Just saved: Load asks nothing, but Restart still would lose the map's play.
+    pauseLine(4);
+    CHECK(r.game->menuTitle() == "Are You Sure?");
+    press(key::kEscape);
+    CHECK(r.game->menuTitle() == "Paused");
+    press(key::kEscape);
+    r.frames(6000);
+    pauseLine(2);
+    CHECK(r.game->menuTitle() == "Load Game");
+    press(key::kReturn);
+    CHECK(r.game->menuTitle() == "Are You Sure?");
+    press(key::kUp);
+    press(key::kReturn);
+    CHECK(r.game->playing());
+    CHECK(r.game->world()->time() < played + 7 * kTicRate);
+    pauseLine(6);
+    CHECK(r.game->world() == nullptr); // just loaded
+}
+
 // The window holds the pointer in play, which the mouse turns, and lets it go in the menus.
 void testMouseHeld(const std::filesystem::path &tmp) {
     Run r(tmp, 60, false);
@@ -633,6 +697,7 @@ static const reluva::test::Suite
                {"disabled line", [](const std::filesystem::path &tmp) { testDisabledLine(tmp); }},
                {"launcher options", [](const std::filesystem::path &tmp) { testLauncherOptions(tmp); }},
                {"brightness", [](const std::filesystem::path &tmp) { testBrightness(tmp); }},
+               {"confirm", [](const std::filesystem::path &tmp) { testConfirm(tmp); }},
                {"tally pace", [](const std::filesystem::path &tmp) { testTallyPace(tmp); }},
                {"carried", [](const std::filesystem::path &tmp) { testCarried(tmp); }},
                {"secret exit", [](const std::filesystem::path &tmp) { testSecretExit(tmp); }},

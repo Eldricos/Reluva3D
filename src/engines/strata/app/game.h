@@ -14,6 +14,7 @@
 #include "engines/strata/game/world.h"
 #include "engines/strata/render/renderer.h"
 
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -64,6 +65,8 @@ public:
     bool playing() const;
     /** The world in play, if one is (for tests). */
     World *world() { return _world.get(); }
+    /** The title of the menu on top, empty with none (for tests). */
+    std::string menuTitle() { return _menus.empty() ? std::string() : _menus.top().title; }
     /**
      * The player's view as it's drawn now, between ticks, turned by the
      * mouse's motion no tick has taken yet; a default one with no world.
@@ -88,6 +91,14 @@ private:
     void openSaveMenu(bool saving);
     void openCheats();
     void showMessage(const std::string &title, const std::string &text);
+    /** A Yes or No menu over the others, No chosen first; Yes takes it away and does `yes`. */
+    void confirm(const std::string &question, std::function<void()> yes);
+    /**
+     * Whether doing `then` would lose play: the player alive and not testing,
+     * and more than a few seconds played since the map started (`sinceSave`
+     * false) or since the last save, load or start (true). Asks first if so.
+     */
+    void unlessUnsaved(bool sinceSave, const std::string &question, std::function<void()> then);
     void updateMouseMode();
     void playSounds();
     void setContext();
@@ -134,6 +145,7 @@ private:
     int _episode = 0;
     int _skill = kStandard;
     Inventory _startInventory;
+    uint32_t _savedAt = 0; // the world's time at the last save, load or start of the map
     bool _testing = false;
     Level _testLevel; // the editor's map, to start it again
     std::optional<Camera> _testFrom;
