@@ -84,6 +84,10 @@ The demonstration sounds the same.
 - `Display`, whose clock everything goes by, gives the speaker its note at
   each tick, and `audio::PcSpeaker` makes the wave of it. It plays by the
   launcher's *Master Volume*.
+- *Small Speaker* in Game Settings, off to begin with, has it sound as
+  through a speaker of a PC's size
+  ([pc-speaker.md](../../../common/audio/pc-speaker.md#a-small-speaker)). The
+  engine's low notes are then mostly clicks.
 - `reluva-tool testdrive screens` prints the notes of a run, and `drive` a
   checksum of them; `play-run` has one for a whole game.
 - On a screen that isn't waiting for a key, Ctrl-Q and Ctrl-S count when

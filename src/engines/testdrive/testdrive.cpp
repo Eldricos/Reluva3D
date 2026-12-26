@@ -27,6 +27,7 @@ namespace {
 
 constexpr const char *kGameId = "testdrive";
 constexpr const char *kTitle = "Test Drive";
+constexpr const char *kSmallSpeaker = "small_speaker";
 
 // Detection reads a program's start and size alone, so a copy whose disk
 // check was altered, as the one these are of, is the same release as one
@@ -63,7 +64,7 @@ public:
         if (Error err = data.open(_dir))
             return err;
         _system.setWindowTitle(kTitle);
-        const auto speaker = std::make_shared<audio::PcSpeaker>(Display::kTicksPerSecond);
+        const auto speaker = std::make_shared<audio::PcSpeaker>(Display::kTicksPerSecond, isOn(kSmallSpeaker));
         audio::Mixer mixer(_system.audioRate());
         mixer.setMasterVolume(_volume);
         mixer.playOutput(speaker, audio::SoundType::kEffects);
@@ -77,6 +78,11 @@ public:
     }
 
 private:
+    bool isOn(const char *setting) const {
+        const auto found = _settings.find(setting);
+        return found != _settings.end() && found->second == "1";
+    }
+
     System &_system;
     std::filesystem::path _dir;
     std::filesystem::path _saves; ///< Where the scores are kept.
@@ -144,6 +150,13 @@ public:
                  "The screens of 1987 made the picture a fifth taller than its pixels are when they're square.",
                  false,
                  {{"", "Original (4:3)"}, {kSquarePixels, "Square Pixels"}},
+                 false,
+                 {}},
+                {kSmallSpeaker,
+                 "Small Speaker",
+                 "Sounds thin, as through the little speaker in a PC, and not as the plain notes it was given.",
+                 false,
+                 {},
                  false,
                  {}}};
     }

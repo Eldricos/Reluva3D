@@ -55,9 +55,10 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## Not yet as the original
 
-- The sound is the wave that the speaker was given. A PC's own, small and in
-  its case, would have made it thinner:
-  [pc-speaker.md](../../common/audio/pc-speaker.md).
+- **The sound** is the wave that the speaker was given. A PC's own, small and
+  in its case, made it thinner, by how much isn't known. *Small Speaker* in
+  Game Settings is an approximation:
+  [pc-speaker.md](../../common/audio/pc-speaker.md#a-small-speaker).
 
 ## Additions outside the game
 
