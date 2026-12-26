@@ -8,6 +8,7 @@
 // and creatures placed by its GIT, each the model its template's table
 // row names. The area page draws one; the areas command loads them all.
 
+#include "engines/odyssey/formats/bwm.h"
 #include "engines/odyssey/formats/gff.h"
 #include "engines/odyssey/formats/talk_table.h"
 #include "engines/odyssey/formats/two_da.h"
@@ -113,6 +114,10 @@ public:
         float far = 0;
     };
     const Fog &fog() const { return _fog; }
+    /** The grass grown on the walkmeshes' grassy faces, one mesh a room, in the area. */
+    const std::vector<WalkmeshMesh> &grass() const { return _grass; }
+    /** Its texture: the ARE's Grass_TexName; 0 if none. */
+    gfx::TextureId grassTexture() const { return _grassTexture; }
     /** How what isn't a room is lit at `p`: the ambient and the four lights that light it most. */
     ObjectLighting lightingAt(const gfx::Vec3 &p) const;
     const std::array<float, 2> &entryFacing() const { return _entryFacing; }
@@ -124,6 +129,7 @@ private:
     std::string cell(const std::string &tableName, int64_t row, const char *column);
     void loadRooms();
     bool addWalkmesh(const std::string &room);
+    void growGrass(const Walkmesh &w, size_t room);
     void loadObjects();
     Placed *place(const std::string &modelName, const std::array<float, 3> &position, float radians);
 
@@ -138,6 +144,12 @@ private:
     std::array<float, 2> _entryFacing{1, 0};
     gfx::Vec3 _ambient{};
     Fog _fog;
+    // The ARE's Grass_ fields.
+    gfx::TextureId _grassTexture = 0;
+    float _grassDensity = 0;
+    float _grassSize = 0;
+    std::array<float, 4> _grassQuarters{}; // LL, LR, UL, UR
+    std::vector<WalkmeshMesh> _grass;
     std::vector<SceneLight> _lights;
     std::vector<std::string> _problems;
     std::map<std::string, std::unique_ptr<SceneModel>> _models; // nullptr if it didn't read

@@ -177,8 +177,21 @@ fog comes after it, and what's past the rooms is cleared to the fog's
 colour *(guessed)*. The renderer's fog goes by the depth along the view
 where the game's programs [go by the distance](#the-gpu-programs), so
 the sides of the view are a little less fogged than the game's. F on
-the area page turns the fog off. Shadows and the fragment program's
-remapping aren't drawn yet.
+the area page turns the fog off.
+
+Grass grows in the 16 areas whose ARE names a `Grass_TexName`, such as
+Dantooine's plains, Kashyyyk's forest floor and Manaan's sea bed: on
+each walkmesh face whose `surfacemat.2da` row has `grass` 1,
+`Grass_Density` upright squares a square metre, `Grass_QuadSize` across
+and high, each turned at random and showing a quarter of the texture,
+picked by `Grass_Prob_LL`, `_LR`, `_UL` and `_UR` (`Area::growGrass`)
+*(guessed)*. It's lit by the area's ambient doubled, as `Grass_Ambient`
+and `Grass_Diffuse` are 0 in every area *(guessed)*, and G turns it off.
+
+Dangly meshes are drawn at rest. In Neverwinter Nights they swing as the
+model moves *(published)*, and a creature standing still is at rest, so
+their sway waits for characters that move. Shadows and the fragment
+program's remapping aren't drawn yet.
 
 ## Sources and checks
 
@@ -204,3 +217,6 @@ remapping aren't drawn yet.
   which byte of the ARE's colours is red.
 - Whether a night area takes its `MoonFog` fields, and what the game
   draws past the rooms in fog.
+- Where the game puts its grass, how many squares, which way each faces
+  and how it lights them; and how a dangly mesh's constraints,
+  displacement, tightness and period make it swing.

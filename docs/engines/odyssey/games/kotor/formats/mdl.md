@@ -376,6 +376,11 @@ row:
 | 20 | f32 | 0.3 in 2,449, the commonest: the period *(published)* |
 | 24 | u32 | Offset of the data right after the constraints, in all |
 
+The constraints run from 0 to 255: 0 somewhere in all but 4 meshes, and
+180 at most in 2,444. 2,444 meshes have the commonest three settings
+together *(seen, not traced)*. That 0 pins a vertex and 255 lets it
+move furthest is how Neverwinter Nights' are painted *(published)*.
+
 ### AABB meshes
 
 4 bytes after the mesh header: the offset of the root of a tree of

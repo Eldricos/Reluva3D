@@ -9,9 +9,12 @@
 
 #include "common/fs.h"
 #include "common/maths.h"
+#include "common/random.h"
 
 #include <algorithm>
+#include <random>
 #include <cctype>
+#include <cmath>
 #include <set>
 #include <system_error>
 
@@ -84,6 +87,15 @@ void Area::load(const std::string &module, gfx::Renderer3D &renderer, TextureCac
         _ambient = rgb(are.root().getInt("DynAmbientColor"));
         // Whether a night area takes the moon's fields isn't traced (guessed).
         const char *const prefix = are.root().getInt("IsNight") ? "Moon" : "Sun";
+        const GFFStruct &top = are.root();
+        const std::string grass = top.getString("Grass_TexName");
+        if (!grass.empty() && _textures) {
+            _grassTexture = _textures->get(grass).id;
+            _grassDensity = top.getFloat("Grass_Density");
+            _grassSize = top.getFloat("Grass_QuadSize");
+            _grassQuarters = {top.getFloat("Grass_Prob_LL"), top.getFloat("Grass_Prob_LR"),
+                              top.getFloat("Grass_Prob_UL"), top.getFloat("Grass_Prob_UR")};
+        }
         if (are.root().getInt((std::string(prefix) + "FogOn").c_str())) {
             _fog.color = rgb(are.root().getInt((std::string(prefix) + "FogColor").c_str()));
             _fog.near = are.root().getFloat((std::string(prefix) + "FogNear").c_str());
@@ -144,6 +156,12 @@ void Area::release() {
         for (const WalkmeshMesh &w : _walkmeshes)
             _renderer->destroyMesh(w.mesh);
     _walkmeshes.clear();
+    if (_renderer)
+        for (const WalkmeshMesh &g : _grass)
+            _renderer->destroyMesh(g.mesh);
+    _grass.clear();
+    _grassTexture = 0;
+    _grassDensity = _grassSize = 0;
     _tables.clear();
     _visibility = Visibility();
     _area.clear();
@@ -286,7 +304,83 @@ bool Area::addWalkmesh(const std::string &room) {
     gfx::MeshId id = 0;
     if (!_renderer->createMesh(vertices, indices, id))
         _walkmeshes.push_back({id, uint32_t(indices.size()), w.faces.size()});
+    growGrass(w, _rooms.size());
     return true;
+}
+
+// How the game places its grass isn't traced (guessed): on each face whose
+// surfacemat.2da row has `grass` 1, Grass_Density upright squares of
+// Grass_QuadSize a square metre, each turned at random and showing one
+// quarter of the texture, picked by the Grass_Prob_ fields. The draws are
+// seeded by the room, so the same grass grows each time.
+void Area::growGrass(const Walkmesh &w, size_t room) {
+    if (!_grassTexture || _grassDensity <= 0 || _grassSize <= 0)
+        return;
+    const TwoDA &surfaces = table("surfacemat");
+    std::mt19937 draws(uint32_t(room) + 1);
+    const float quarterSum = _grassQuarters[0] + _grassQuarters[1] + _grassQuarters[2] + _grassQuarters[3];
+    std::vector<gfx::Vertex> vertices;
+    std::vector<uint32_t> indices;
+    for (size_t f = 0; f < w.faces.size(); ++f) {
+        if (w.materials[f] >= surfaces.rows() || surfaces.cell(w.materials[f], "grass") != "1")
+            continue;
+        const auto &a = w.vertices[w.faces[f][0]];
+        const auto &b = w.vertices[w.faces[f][1]];
+        const auto &c = w.vertices[w.faces[f][2]];
+        const std::array<float, 3> ab{b[0] - a[0], b[1] - a[1], b[2] - a[2]};
+        const std::array<float, 3> ac{c[0] - a[0], c[1] - a[1], c[2] - a[2]};
+        const float cx = ab[1] * ac[2] - ab[2] * ac[1];
+        const float cy = ab[2] * ac[0] - ab[0] * ac[2];
+        const float cz = ab[0] * ac[1] - ab[1] * ac[0];
+        const float area = std::sqrt(cx * cx + cy * cy + cz * cz) / 2;
+        // The whole squares, and one more as likely as what's left over.
+        const float wanted = area * _grassDensity;
+        auto count = uint32_t(wanted);
+        if (random::unit(draws) < wanted - float(count))
+            ++count;
+        for (uint32_t q = 0; q < count; ++q) {
+            float s = random::unit(draws);
+            float t = random::unit(draws);
+            if (s + t > 1) {
+                s = 1 - s;
+                t = 1 - t;
+            }
+            const float turn = random::between(draws, 0.0f, 2 * kPi);
+            float pick = random::unit(draws) * quarterSum;
+            size_t quarter = 0;
+            while (quarter < 3 && pick >= _grassQuarters[quarter]) {
+                pick -= _grassQuarters[quarter];
+                ++quarter;
+            }
+            // Lower quarters are the image's lower half; v runs down it.
+            const float u0 = (quarter & 1) ? 0.5f : 0.0f;
+            const float v0 = (quarter & 2) ? 0.0f : 0.5f;
+            const float half = _grassSize / 2;
+            const float dx = maths::cos(turn) * half;
+            const float dy = maths::sin(turn) * half;
+            const std::array<float, 3> at{a[0] + s * ab[0] + t * ac[0], a[1] + s * ab[1] + t * ac[1],
+                                          a[2] + s * ab[2] + t * ac[2]};
+            const auto first = uint32_t(vertices.size());
+            for (int corner = 0; corner < 4; ++corner) {
+                const float side = (corner & 1) ? 1.0f : -1.0f;
+                const bool top = corner >= 2;
+                gfx::Vertex v{};
+                v.pos[0] = at[0] + side * dx;
+                v.pos[1] = at[1] + side * dy;
+                v.pos[2] = at[2] + (top ? _grassSize : 0.0f);
+                v.normal[2] = 1;
+                v.uv[0] = u0 + ((corner & 1) ? 0.5f : 0.0f);
+                v.uv[1] = v0 + (top ? 0.0f : 0.5f);
+                v.color[0] = v.color[1] = v.color[2] = v.color[3] = 255;
+                vertices.push_back(v);
+            }
+            for (const uint32_t i : {0u, 1u, 3u, 0u, 3u, 2u})
+                indices.push_back(first + i);
+        }
+    }
+    gfx::MeshId id = 0;
+    if (!indices.empty() && !_renderer->createMesh(vertices, indices, id))
+        _grass.push_back({id, uint32_t(indices.size()), indices.size() / 6});
 }
 
 // The doors, placeables and creatures, each by its template: a door's

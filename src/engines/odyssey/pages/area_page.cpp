@@ -76,6 +76,9 @@ public:
             case 'f':
                 _useFog = !_useFog;
                 break;
+            case 'g':
+                _showGrass = !_showGrass;
+                break;
             case 'r':
                 resetCamera();
                 break;
@@ -153,6 +156,23 @@ public:
                     p.head->draw(*_renderer, gfx::multiply(p.place, p.model->nodeMatrix(p.hook)), objectOptions);
                 }
             }
+        if (_showGrass)
+            for (const Area::WalkmeshMesh &g : _scene.grass()) {
+                gfx::DrawCall call;
+                call.mesh = g.mesh;
+                call.indexCount = g.indices;
+                call.texture = _scene.grassTexture();
+                // Lit by the area's ambient, doubled (guessed): the ARE's
+                // Grass_Ambient and Grass_Diffuse are 0 in every area.
+                call.color = {std::min(1.0f, _scene.ambient()[0] * 2), std::min(1.0f, _scene.ambient()[1] * 2),
+                              std::min(1.0f, _scene.ambient()[2] * 2), 1};
+                call.state.cull = gfx::Cull::kNone;
+                call.state.alphaTest = gfx::AlphaTest::kGe128;
+                call.fogColor = roomOptions.fogColor;
+                call.fogNear = roomOptions.fogNear;
+                call.fogFar = roomOptions.fogFar;
+                _renderer->draw(call);
+            }
         if (_showWalkmeshes)
             for (const Area::WalkmeshMesh &w : _scene.walkmeshes()) {
                 gfx::DrawCall call;
@@ -188,6 +208,10 @@ public:
                         (fog.far <= 0 ? "none"
                          : _useFog    ? "on"
                                       : "off") +
+                        ")   G: grass (" +
+                        (_scene.grass().empty() ? "none"
+                         : _showGrass           ? "on"
+                                                : "off") +
                         ")");
         overlay(lines, _scene.error());
     }
@@ -257,6 +281,7 @@ private:
     bool _useVisibility = false;
     Reflections _reflections = Reflections::kOneMinusAlpha;
     bool _useFog = true;
+    bool _showGrass = true;
 };
 
 } // namespace
