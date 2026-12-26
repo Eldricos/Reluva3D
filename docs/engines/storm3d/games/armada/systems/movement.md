@@ -171,7 +171,11 @@ program's group move below has it.
   the Gates of Sto'Vo'Kor's freighters brought 121 loads to 150, and A
   Good Day to Die lost 3 of the player's units to 8 without them
   *(confirmed)*. Spheres are wider than the shapes the program
-  measures, which may be why *(guessed)*.
+  measures, which may be why *(guessed)*. Reluva keeps the queue join
+  without the push: with it alone A Line in the Sand's units stand
+  nearer the program's (129 differences to 139), and A Good Day to
+  Die's player loses only its sensor array, at 858.8, where the
+  program's loses nothing to 1116 *(confirmed)*.
 - **`pathLeadDistance`** (150), from the physics file and kept
   squared (0x4529bb), is how far ahead on its way the point is that a
   ship steers for, and when it goes on to the next leg. The point is

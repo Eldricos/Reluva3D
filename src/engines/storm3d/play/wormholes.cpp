@@ -278,29 +278,36 @@ void MissionView::runWormholes(double seconds) {
     if (_wormholes.empty())
         return;
     const std::vector<MapScene::Unit> &units = _scene.units();
-    // Ships sent in join the queue where the move ends, if that's within
-    // their tooCloseToTurn of its point; sent elsewhere, they're not bound
-    // for it any more (0x426bc0).
+    // Each frame a ship sent in joins the queue once it's within its
+    // tooCloseToTurn of the point, which is found again from where it is,
+    // and otherwise heads on for it; sent elsewhere, it's not bound for it
+    // any more (0x426bc0).
     for (auto it = _boundFor.begin(); it != _boundFor.end();) {
         const size_t unit = it->first;
-        const auto [hole, point] = it->second;
-        const Movement::Ship &ship = _ships[unit];
+        auto &[hole, point] = it->second;
+        Movement::Ship &ship = _ships[unit];
         if (_dead[unit] || _wormholes[hole].gone || (ship.goal && distance(*ship.goal, point) > 0.5f)) {
             _onward.erase(unit);
             it = _boundFor.erase(it);
             continue;
         }
-        if (ship.goal) {
+        const gfx::Vec3 middle = wormholeAt(hole);
+        const float dx = ship.at[0] - middle[0];
+        const float dz = ship.at[2] - middle[2];
+        const float far = std::hypot(dx, dz);
+        if (distance(ship.at, middle) > kQueueReach && far > 0)
+            point = {middle[0] + dx / far * kQueueReach, ship.at[1], middle[2] + dz / far * kQueueReach};
+        else
+            point = ship.at;
+        const float reach = _physics[unit] ? _physics[unit]->turnFrom : 40;
+        if (std::hypot(ship.at[0] - point[0], ship.at[2] - point[2]) <= reach) {
             ++it;
+            enterWormhole(unit, hole);
             continue;
         }
-        const float reach = _physics[unit] ? _physics[unit]->turnFrom : 40;
-        const bool there = std::hypot(ship.at[0] - point[0], ship.at[2] - point[2]) <= reach;
-        it = _boundFor.erase(it);
-        if (there)
-            enterWormhole(unit, hole);
-        else
-            _onward.erase(unit);
+        if (ship.route.empty())
+            ship.goal = point;
+        ++it;
     }
     // Along their curves, faster the nearer the wormhole's middle
     // (0x54df84), whatever the wormholes' state.
