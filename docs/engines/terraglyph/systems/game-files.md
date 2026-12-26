@@ -57,11 +57,12 @@ its `Scooby\` folder (0x43fee0, with the names from 0x42e730 and
 0x42e740). Each file is read from one of two folders:
 
 - **The program's own folder:** `object.ini`, read from the CD's
-  `Scooby` folder when it isn't there (0x40ae67). It also writes its
-  settings to `Scooby.ini` there (0x42e7d5) *(inferred: the folder is
-  the one `object.ini` is tried in first)*. Its saves are not here, but
-  in the player's documents folder
-  ([running.md](running.md#how-far-it-gets)).
+  `Scooby` folder when it isn't there (0x40ae67). It also reads its
+  settings from `Scooby.ini` there (0x42e7d5), `C:\Scooby.ini` in a
+  run's log, but writes none; the CD has none. What it remembers is
+  kept in the registry instead
+  ([running.md](running.md#how-far-it-gets)). Its saves are not here,
+  but in the player's documents folder.
 - **The CD's `Scooby` folder:** the art file, `TGIFILE.ART`, or
   `TGIFILE1.ART` to `TGIFILE5.ART` where it's split (0x433618); the
   films, `BK.001` to `BK.999` (0x437348); the three `.dat` files

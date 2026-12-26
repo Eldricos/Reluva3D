@@ -14,6 +14,8 @@
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <string>
+#include <vector>
 
 namespace reluva::terraglyph {
 
@@ -31,7 +33,8 @@ public:
      * Sets up the process, its drives, and the DirectDraw, DirectSound,
      * DirectInput and waveOut stand-ins; nothing is loaded until load().
      * @param saveDir Where what the program writes goes, and is read back
-     *        from first; empty, it can write nothing.
+     *        from first, its registry values among it; empty, it can write
+     *        nothing and its registry values last only as long as the run.
      * @param mixer Where waveOut plays, outliving the process; with none
      *        there is no waveOut device.
      */
@@ -64,7 +67,11 @@ public:
     x86::DirectSound &directSound() { return *_directSound; }
 
 private:
+    void loadRegistry();
+    void saveRegistry() const;
+
     std::filesystem::path _dir;
+    std::filesystem::path _registryFile;
     std::unique_ptr<x86::Cpu> _cpu;
     std::unique_ptr<x86::Win32Process> _process;
     std::unique_ptr<x86::DirectX> _directX;
@@ -73,6 +80,7 @@ private:
     std::unique_ptr<x86::WaveOut> _waveOut;
     const x86::Win32Process::Module *_bink = nullptr;
     const x86::Win32Process::Module *_exe = nullptr;
+    std::vector<std::string> _registryNames; // in the order first written
 };
 
 } // namespace reluva::terraglyph

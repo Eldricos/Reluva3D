@@ -26,7 +26,7 @@ rooms' objects in `object.ini`, and its films are Bink's
 
 The game is recognised and imported from its CD, an image of the CD, or
 an install with the CD added. The engine runs its own program in
-Reluva's x86 interpreter: its logo and title films, the Guest Book
+Reluva's x86 interpreter: its logo films and title, the Guest Book
 where a player signs in, the choice of how hard, the opening film, and
 the first rooms: the drawbridge, the town, and the castle's hall of
 doors, armoury, throne room, dining room, kitchen and its storage room

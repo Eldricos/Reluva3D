@@ -9,6 +9,7 @@
 #include "common/stream.h"
 
 #include <algorithm>
+#include <fstream>
 #include <system_error>
 
 namespace reluva::terraglyph {
@@ -21,6 +22,11 @@ constexpr uint32_t kFixedDrive = 3; // DRIVE_FIXED
 constexpr uint32_t kCdDrive = 5;    // DRIVE_CDROM, the only kind it looks for its CD on (0x43ff7d)
 constexpr int kScreenWidth = 640;
 constexpr int kScreenHeight = 480;
+// Where it keeps the sound's volumes and whether the films before the
+// title have been seen through (0x4407e0, 0x4408f0): a Windows that has
+// run it keeps them, so a second start lets the logos be skipped.
+constexpr const char *kRegistryKey = "HKEY_LOCAL_MACHINE\\Software\\TerraGlyph\\Scooby";
+constexpr uint32_t kRegSz = 1; // the only type it writes (0x440881)
 
 // The program's own pointer: its base factory (0x4349a0) holds its input
 // manager at +0xc (0x43cb80), whose vtable is 0x45f808, and which keeps
@@ -49,7 +55,17 @@ GameProcess::GameProcess(std::filesystem::path gameDir, std::filesystem::path sa
         std::error_code ec;
         std::filesystem::create_directories(saveDir, ec);
     }
+    if (!saveDir.empty())
+        _registryFile = saveDir / "registry.txt";
     _process->addDrive({'C', _dir, std::move(saveDir), kFixedDrive, "", 0x12345678});
+    loadRegistry();
+    _process->registryWritten = [this](const std::string &key, const std::string &name) {
+        if (fs::toLower(key) != fs::toLower(kRegistryKey))
+            return;
+        if (std::find(_registryNames.begin(), _registryNames.end(), name) == _registryNames.end())
+            _registryNames.push_back(name);
+        saveRegistry();
+    };
     std::string cd(kCdFolder);
     cd.pop_back();
     if (const auto cdDir = fs::findDirectory(_dir, cd))
@@ -88,6 +104,37 @@ Error GameProcess::run(uint32_t &exitCode) {
     if (!_exe)
         return Error::fail(std::string(kProgram) + " isn't loaded");
     return _process->run(*_exe, exitCode);
+}
+
+// The registry file: a value a line, "name=text".
+void GameProcess::loadRegistry() {
+    if (_registryFile.empty())
+        return;
+    std::ifstream f(_registryFile);
+    std::string line;
+    while (std::getline(f, line)) {
+        const size_t equals = line.find('=');
+        if (equals == std::string::npos)
+            continue;
+        const std::string name = line.substr(0, equals);
+        _registryNames.push_back(name);
+        _process->setRegistryString(kRegistryKey, name, line.substr(equals + 1));
+    }
+}
+
+void GameProcess::saveRegistry() const {
+    if (_registryFile.empty())
+        return;
+    std::ofstream f(_registryFile);
+    for (const std::string &name : _registryNames) {
+        uint32_t type = 0;
+        const auto value = _process->registryValue(kRegistryKey, name, &type);
+        if (!value || type != kRegSz)
+            continue;
+        // Up to its NUL, if it was given one.
+        const auto end = std::find(value->begin(), value->end(), uint8_t(0));
+        f << name << '=' << std::string(value->begin(), end) << '\n';
+    }
 }
 
 bool GameProcess::pointTo(int x, int y) {

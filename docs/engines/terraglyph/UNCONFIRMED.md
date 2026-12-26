@@ -7,19 +7,20 @@ it (a recording, a screenshot, a trace), with a link to its page. -->
 
 ## Read from the code, not seen running
 
-None yet.
+- Reluva keeps what the program writes in the registry between runs,
+  in the save folder, so from the second run on the logos can be
+  skipped, as the code has it on Windows; to settle, by a second run on
+  Windows
+  ([systems/running.md](systems/running.md#loading-and-starting)).
 
 ## Seen running, not traced in the code
 
-- Escape skips the title film, and nothing skips the two logo films; to
-  settle, by the films' loop in the code
+- A flag on the drawbridge takes no click for about a second as it
+  turns; to settle, by the room's click handling in the code
   ([systems/running.md](systems/running.md#how-far-it-gets)).
-- TerraGlyph's logo shows a white band across its top as it turns red;
-  to settle, by the film's frames decoded by themselves
-  ([systems/running.md](systems/running.md#open-questions)).
-- The drawbridge's first flag sometimes takes no notice of its first
-  click; to settle, by the room's click handling in the code, or a run
-  logged from the room's start
+- In three of five early runs, the drawbridge's first click on its
+  first flag was lost, and in none of eight since; to settle, by a run
+  logged from the room's start that loses it
   ([systems/running.md](systems/running.md#open-questions)).
 
 ## Inferred
@@ -47,9 +48,14 @@ None yet.
   to settle, by its input handling in the code
   ([systems/running.md](systems/running.md#in-the-launcher)).
 
-- The program writes `Scooby.ini` in its own folder, the one it reads
-  `object.ini` from first; to settle, by the running game
-  ([systems/game-files.md](systems/game-files.md#finding-the-cd)).
+- The clipping at the loudest moments, in the Guest Book, is the game's
+  own levels, a voice at full volume over its music, not Reluva's
+  mixing; to settle, by a recording of the original on a card
+  ([systems/running.md](systems/running.md#how-far-it-gets)).
+
+- The words of the jester's poem, and of the lines past the Guest Book,
+  are as speech recognition heard them; to settle, by listening
+  ([systems/running.md](systems/running.md#how-far-it-gets)).
 
 ## Guessed
 

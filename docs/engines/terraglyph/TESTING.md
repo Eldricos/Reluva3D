@@ -60,7 +60,8 @@ for a folder, the runs answered with a stand-in for `zenity`, the
 program SDL asks, which printed the folder; what the launcher does with
 it is its own. The stand-ins it needed are checked by
 `common.unit.windows` and `common.unit.windows_more`, and the player
-with a folder it can't run by `terraglyph.unit.player`.
+with a folder it can't run, and the registry kept in the save folder, by
+`terraglyph.unit.player`.
 
 ## A playthrough by hand
 
@@ -71,10 +72,10 @@ tool. Signing in as SCOOBY and choosing *Spooky*:
 build/reluva-tool terraglyph play <import folder> -for 110 -save <folder> -shots <folder> -click 47@250,425 -click 48@105,390 -click 49@70,425 -click 50@70,425 -click 51@70,390 -click 52@475,425 -click 55@580,330 -click 75@100,420
 ```
 
-The frames should show The Learning Company's logo, TerraGlyph's, the
-title, the Guest Book with the name spelt, the choice of how hard, and
-then the opening film; the save folder should hold `SCOOBY.sav`
-([systems/running.md](systems/running.md#how-far-it-gets)).
+The frames should show The Learning Company's logo, Warner Bros.',
+TerraGlyph's, the title, the Guest Book with the name spelt, the choice
+of how hard, and then the opening film; the save folder should hold
+`SCOOBY.sav` ([systems/running.md](systems/running.md#how-far-it-gets)).
 
 On past the film, the first room's flags are chosen at random, so play
 it by hand: run with `-for 3000 -input <file>` as well, look at the
@@ -136,3 +137,5 @@ was made in.
 | December 2026 | English, GSP CD | Linux | `reluva-tool terraglyph play` at *Spooky*, a new game that drew the wizard: every puzzle, his four clues and a red herring from the wizard himself, three new questions from Ewan, the wizard accused and unmasked, the credits |
 | December 2026 | English, GSP CD | Linux | `reluva-tool terraglyph play` at *Spooky*, a new game that drew Maria: every puzzle, her four clues and a red herring from Maria herself, three more of Ewan's questions, Maria accused and unmasked, the credits |
 | December 2026 | English, GSP CD | Linux | `reluva-tool terraglyph play -wav` on the import, from the logos to the opening film: voices and music found sample for sample in `VOICE.DAT` and `MUSIC.DAT`, a voice line followed with no slips; the Guest Book's 25 s listened to, and right |
+| December 2026 | English, GSP CD | Linux | `reluva-tool terraglyph play -save` twice on one folder: `registry.txt` written with `FBFTitleMovies=Yes`, and on the second run Escape skipped both logos and the title, the Guest Book by 7 s; with `AbortMovies=On` in a `Scooby.ini` there, Escape skipped the opening film too |
+| December 2026 | English, GSP CD | Linux | `reluva-tool terraglyph play` on eight new games, the drawbridge's first flag clicked once, 0.2 s to 11 s after the room came: it turned each time; a second click a second later did nothing, one two seconds later turned it |

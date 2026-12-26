@@ -25,7 +25,8 @@ std::vector<input::Action> controlActions() {
             {"pointer_down", "Pointer Down", kContext, {"axis:1+", "pad:GamepadDpadDown"}, true},
             // The button the game was played with throughout (running.md).
             {"click", "Click / Drag", kContext, {"mouse:left", "pad:GamepadFaceDown"}, false},
-            // It skips the title film, to the Guest Book (running.md).
+            // It skips a film the room allows to be, and the title to the Guest
+            // Book (running.md).
             {"escape", "Skip Film", kContext, {"key:Escape", "pad:GamepadFaceRight"}, false}};
 }
 

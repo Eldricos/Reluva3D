@@ -39,12 +39,18 @@ In order (the frames with no input):
 2. It opens the art file, `TGIFILE.ART`, after trying `C:\TGIFILE.ART`
    and `D:\Scooby\TGIFILE0.ART`. It then opens `sfx.dat`, `voice.dat`
    and `music.dat`, each tried on C: first.
-3. It plays three films:
+3. It plays three films, then shows the title:
    - `BK.026`, The Learning Company's logo, from frame 13;
-   - `BK.027`, TerraGlyph's logo, from frame 419, after it reads
-     `object.ini`;
-   - `BK.028`, the title, "Scooby-Doo! Phantom of the Knight", from
-     frame 468.
+   - `BK.027`, Warner Bros.' "under license by", from frame 419, after
+     it reads `object.ini`;
+   - `BK.028`, TerraGlyph's logo, from frame 468: its name in black on
+     red, then wiped to white from the top and the bottom, two frames
+     of it at 12 a second, then the name on white;
+   - the title, "Scooby-Doo! Phantom of the Knight", which is no film
+     but a room (`ROOM_Title_Screen`, with `OBJ_TITLE_FRED` and the
+     others), held for 324 frames (0x42650b).
+   Which film is which was seen in the films decoded by FFmpeg as well
+   as in the run.
 4. It shows the Guest Book, where a player signs in: the book, the
    alphabet and digits to spell a name with, *Sign In*, *Quit* and
    *Play*. With Escape pressed at frame 700, it's there by frame 721;
@@ -64,7 +70,11 @@ In order (the frames with no input):
    order blue-green, green-yellow, red-yellow, checks. Which flags fly
    is chosen at random as the room starts, from the program's own
    clock (0x4049af). With the poles' flags made the same as the
-   castle's, the drawbridge comes down. This and what follows were
+   castle's, the drawbridge comes down. A flag takes no click while
+   it's turning, about a second: a second click a second after the
+   first did nothing, one two seconds after turned it. Clicked once,
+   0.2 s to 11 s after the room came, in eight new games, the first
+   flag always turned *(seen, not traced)*. This and what follows were
    checked against a published walkthrough *(published)*.
 8. The fallen door is the way on (`OBJ_P01_TO_P04`, to
    `ROOM_P04_Town`). Clicked, it writes `[Exits]` to the save and has
@@ -120,7 +130,12 @@ In order (the frames with no input):
     knight carrying off a lady in a pointed hat. The big mirror leads
     back to the gallery.
 13. Back in the hall of doors, the jester, clicked, says his poem to
-    Fred and Daphne and joins the suspects (`Suspect3=JESTER`). Only
+    Fred and Daphne and joins the suspects (`Suspect3=JESTER`). The
+    poem is a film, `BK.057`, or `BK.054` when he's met in the royal
+    gallery (0x412b18, 0x41083f): sung, it thanks the gang, and tells
+    them that while the Black Knight moves the throne, "one way down is
+    by the silver man" *(inferred: the films' sound put through speech
+    recognition)*. Only
     then does the red ball lie on the gallery's floor: the gallery
     shows it while it hasn't been found and the jester is among the
     five suspects (0x416b1c, by the names at 0x40a930). Clicked, it
@@ -340,6 +355,17 @@ through the game is the same for all of them.
   ends, the gang are back in the bedroom. Played by a script that
   read the beat off the stack at 0x41ceae and clicked mid-beat, it
   ran to the end of the music; the snacks went from 6 to 7.
+  A snack isn't paid as a row is played: a row played right sets a
+  flag (+0x11d, 0x41cd66), and the snack is paid at the next beat
+  that has no bottle (0x41cac7), or as the next row is finished
+  (0x41cc84), if no click has been wrong since (+0x11c). A wrong click
+  sets that and breaks a glass (0x41ca2d), and is counted as a mistake
+  as the next phrase begins (0x41c7ea). Played again by the same
+  script, with each of these marked as it was reached: a snack at the
+  first phrase's empty beats, so the flag starts set; the flag set
+  again as the first row was played right; then a wrong click in each
+  of the next five phrases. Again one snack, 7 to 8: none was lost,
+  the script's clicks were judged wrong.
 - **Snacks owed** (from the code): a room can want Scooby Snacks
   eaten in it before something opens. Each snack eaten counts
   (0x40b610, 0x40b68e, with `EAT_SNACK`) against the room's need
@@ -394,9 +420,42 @@ through the game is the same for all of them.
   Guest Book, and *Play* go straight to `StartRoom`, with no choice of
   how hard and no opening film.
 
-- **Skipping:** Escape skips the title film, straight to the Guest Book.
-  Neither logo film skips, by Escape, Space or a click, and a click
-  doesn't skip the title either *(seen, not traced)*.
+- **Skipping** (from the code, and played): a film is skipped by any
+  of two of the input manager's keys (5 and 4) and two of its buttons
+  (0 and 1) (0x437245), Escape among them, as it skips once allowed;
+  but only when its room allows it (0x42ed30), which the room decides
+  as the film starts (0x42ea90):
+  - films 26 to 28, the three before the title, and film 0, only once
+    `FBFTitleMovies` is `Yes` in the registry: the program writes it as
+    the title is shown (0x426534), so on the first run they play
+    through, and on later ones they can be skipped;
+  - any other film once it has been seen, by the room's list of the
+    films played (+0x10a), or always if `Scooby.ini` has
+    `AbortMovies` on (`on`, `On`, `ON` or 1, 0x42eb79).
+  The title is skipped to the Guest Book by Escape (0x4263b0), only
+  once Escape has been up in the room (0x474d50, 0x40b8ae), so that
+  one held down from a film doesn't skip it too. Run with the registry
+  kept, Escape three seconds in reached the Guest Book by 7 s, not
+  44 s; with `AbortMovies=On`, it skipped the opening film, and the
+  drawbridge came 34 s in.
+- **Settings and the registry** (from the code, and run):
+  - It reads `[Settings]` from `Scooby.ini` in its own folder
+    (`C:\Scooby.ini`, by 0x4408c0): `Debug`, `Window` (0x4361cf),
+    `ArtDebug`, `BitmapHeapDebug`, `RendererDebug`, `ResourceDebug`,
+    `ResourceHeapDebug` and `SoundStreamDebug`, all `off` or 0
+    unless set; `CheatRoom` (0x408648) and `AltF4` (0x40af83), `Off`
+    unless set; `MedievalStartRoom`, `ROOM_Title_Screen` unless set
+    (0x42e80d); and `AbortMovies`. The CD has no such file, so each
+    holds its default. It writes none: the code that would (0x409d70,
+    0x409ed0) is never called.
+  - It keeps what it remembers in the registry, under
+    `HKEY_LOCAL_MACHINE\Software\TerraGlyph\Scooby` (0x4407e0 writes,
+    0x4408f0 reads): `Sfx`, `Voice` and `Music`, the volumes, 0.95,
+    1.00 and 0.90 unless set (0x408aa0), written from the options
+    (0x421b4e); `FBFTitleMovies`, above; and `FBF`, `Yes` once the
+    game is won, before the credits (0x426312), which it never reads.
+  - It reads DirectX's version, `Software\Microsoft\DirectX`'s
+    `Version`, only to log it (0x4409e2).
 - **Input:** the films' loop polls `GetAsyncKeyState` for the four
   arrow keys (0x43f840, from the table at 0x4702c4), and DirectInput's
   keyboard and mouse.
@@ -418,6 +477,13 @@ through the game is the same for all of them.
   (0x446c20). On a notification's offset exactly, the end is never
   between, and the voice never ends, so the program needs to wake a
   little after the offset is passed, as it would with a card.
+  The streams are for the music and the voices, taken by whichever
+  is free *(inferred)*: in a run from the title to the town, one
+  stream's thread read the title's music, then Shaggy's line at
+  *Play*, then the drawbridge's music, and another the Guest Book's
+  music, then the bagpipes'. The effects are read only on the
+  program's own thread, each sound at once, so they're never streamed.
+  Which sound a read is of was found from where in its file it reads.
 - **What's heard**, from a run recorded with `-wav`, from the logos to
   the opening film: sound throughout, but for 3.7 s between the logos.
   The voices and the music are the files' own samples, at their own
@@ -425,12 +491,25 @@ through the game is the same for all of them.
   by cross-correlation matches at 0.94 to 0.99, the music's left and
   right at the same place, so not swapped. A 5¼ s line of Shaggy's,
   followed a quarter-second at a time, stays on the file's samples
-  exactly, with no sample slipped or repeated as the stream refills its
-  ring. The loudest moments, in the Guest Book, clip at most 9 samples
-  in a second. The films' sound, from Bink's library, isn't in the
+  exactly, with no sample slipped or repeated as the stream refills
+  its ring. The loudest moments, in the Guest Book, clip at most 9
+  samples in a second: those are the game's own levels *(inferred)*.
+  Shaggy's line at *Play* is played at its full volume (found at 0.996
+  of the file's samples), and by itself reaches 30,417 of 32,767; the
+  music under it, at 0.28, takes 18 samples of the second past the
+  top. Reluva adds the buffers and saturates, as DirectSound's own
+  mixer does, with the volume in hundredths of a decibel as it
+  documents. The films' sound, from Bink's library, isn't in the
   `.dat` files and wasn't checked against anything. 25 s of the
-  recording from the Guest Book, its music and voices, was listened to,
-  and sounded right *(confirmed)*.
+  recording from the Guest Book, its music and voices, was listened
+  to, and sounded right *(confirmed)*. What's said past the Guest
+  Book, from a save at the drawbridge on into the town, was put
+  through speech recognition, as were the lines the run read, each by
+  itself: the same words, in the order the lines were read, Shaggy's
+  at *Play* ("Like, groovy, hip, outta sight..."), then, in the town,
+  Fred's, Daphne's and Velma's (`Town.110_1_FRED` to `_3_VELMA`)
+  *(inferred)*. Any line's words can be had the same way, from
+  `VOICE.DAT` by `dat-sound` ([sounds.md](../formats/sounds.md)).
 
 ## In Reluva
 
@@ -441,7 +520,14 @@ through the game is the same for all of them.
   program from its entry point.
 - The program believes it's in `C:\`: drive C: is the game's folder,
   where the program and `object.ini` are. What it writes goes to a save
-  folder, if one is given; otherwise writing isn't allowed.
+  folder, if one is given; otherwise writing isn't allowed. A
+  `Scooby.ini` put in the save folder is read as `C:\Scooby.ini`.
+- **The registry:** what the program writes under
+  `HKEY_LOCAL_MACHINE\Software\TerraGlyph\Scooby` is kept in the save
+  folder's `registry.txt`, a `name=value` a line, and read back as the
+  next run starts (`GameProcess::loadRegistry`), as a Windows that had
+  run it would keep it. So the logos can be skipped from the second
+  run on. With no save folder it lasts only as long as the run.
 - The import's `cd/` folder is drive D:. The drive is a CD (type 5),
   the only kind the program looks for its CD on (0x43ff7d). It finds
   `D:\Phantom.CD` there, and so reads `D:\Scooby\`
@@ -571,31 +657,34 @@ reluva-tool terraglyph play <game folder> -for 110 -save <folder> -shots <folder
     the well and the yellow ball; the rope, the ruby, the throne, the
     gargoyle's fire, the treasury, the final clue, Ewan accused, and
     the credits: the game played to its end;
+  - for the questions answered since: the program's calls logged by
+    `play`'s `-input` file (`log some`, and `at` for an address), with
+    a stand-in's arguments printed by a change to the tool made for the
+    run and not kept, the files and offsets read giving which sound
+    each stream played; runs with the registry kept and with a
+    `Scooby.ini`, and eight new games clicking the first flag; the
+    three logo films decoded by FFmpeg, frame by frame, and every
+    film's sound put through speech recognition (Whisper's small
+    English model), as were the lines a run read and its recording;
+    the recording's samples measured where they clip;
   - the stand-ins' unit tests, `common.unit.windows` and
     `common.unit.windows_more`
     ([windows.md](../../../common/x86/windows.md#sources-and-checks));
   - `terraglyph.unit.player`: a folder it can't run stops it, saying
-    why.
+    why; and what the program writes under its registry key is read
+    back in the next run on the same save folder, and nothing is kept
+    without one.
 
 ## Open questions
 
-- Whether the logo films can't be skipped, or whether the input that
-  skips them doesn't reach the program.
-- A white band across the top of TerraGlyph's logo, as it turns red:
-  whether the film has it *(seen, not traced)*.
-- Which of the four sound streams plays what: the voices and the
-  music are found in the recording, but not which stream each came
-  through.
-- Which settings file it reads, and what else it writes.
-- What the jester's poem says: it's only heard, and the shots don't
-  show it.
-- Why the wizard's game, played to the end, added only one Scooby
-  Snack: whether the clicks were judged late.
-- A click on a pole's flag sometimes does nothing: in three of five
-  runs, the first click of the room's first flag was lost, with the
-  pointer moved there first *(seen, not traced)*. Whether the room
-  takes no clicks while a line is said.
-- What the gang say at each step past the Guest Book: the sound there
-  has been measured, not listened to.
-- Whether the clipping at the loudest moments is the game's own, or
-  Reluva's mixer adding the streams more loudly than a card would.
+- Why the wizard's game judged the script's clicks wrong from its
+  second phrase on: the wrong bottles, or the right ones a beat late.
+  The game finds a beat's bottle in its chart by the beat's bits
+  (0x41c759 to 0x41c785), which may not be the row of eight a phrase
+  the script reads.
+- Why, in three of five earlier runs, the drawbridge's first click on
+  its first flag was lost, when none was in eight runs since. Those
+  runs had watched the opening film through, and had the pointer moved
+  there first.
+- Which key each of the input manager's keys 4 and 5 is: Escape is
+  one of them, as it skips a film, and the other wasn't found.
