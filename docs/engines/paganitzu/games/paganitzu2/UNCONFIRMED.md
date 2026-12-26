@@ -6,22 +6,7 @@ What the files show, and how sure each fact is, is on their own pages
 
 ## Read from the code, not seen running
 
-- **The sounds** ([sounds](../../systems/sounds.md)): their notes and
-  timing haven't been compared with the original's, nor when each is played.
-- **The joystick's buttons** ([menu](../../systems/menu.md#the-joystick)): that
-  the first puts down an amulet. Part 1's were tried.
-- **Two arrows held at once** ([Al](../../systems/al.md#which-way)): the
-  order in which they count.
-- **Most hints' cells** ([rooms'
-  events](../../systems/room-events.md#part-2s-hints)): those of rooms 2 and 8
-  were tried.
-- **An amulet that goes off in Al's dream**
-  ([rooms' events](../../systems/room-events.md#als-dream)): that it kills him
-  there.
-- **A hint found by a dead Al**
-  ([rooms' events](../../systems/room-events.md#part-2s-hints)).
-- **The score at 1,000,000** ([score](../../systems/score-and-lives.md#points)):
-  that it goes back to 0.
+None yet.
 
 ## Seen running, not traced in the code
 
@@ -29,6 +14,9 @@ None yet.
 
 ## Inferred
 
+- **The very short sounds on a real PC**
+  ([sounds](../../systems/sounds.md#against-dosbox)): that a step is a click of
+  1.7 ms there, where DOSBox makes it a beep of up to 55.
 - **The black lines across the dagger**
   ([ending](../../systems/ending.md#part-2s)): that they're a slip of the
   program's. They're drawn as it draws them.
@@ -39,4 +27,10 @@ None yet.
 
 ## Settled
 
-None yet.
+On 26 December 2026, in DOSBox, as the [test
+page](TESTING.md#against-the-original) says:
+
+- **The sounds,** those of the ending and the scene after room 10 too: as read.
+- **Two arrows held at once,** all 20 hints' cells, a hint found by a dead Al,
+  an amulet in his dream, the score at 1,000,000 and the
+  joystick's buttons: as read.

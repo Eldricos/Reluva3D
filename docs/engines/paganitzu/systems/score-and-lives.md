@@ -32,7 +32,7 @@ All but those for rooms and the other world are doubled by [a
 code](menu.md#codes). With it the other world gives 11,000, and from room 20
 23,000.
 
-The score has six digits. At 1,000,000 it goes back to 0 *(from the code)*.
+The score has six digits. At 1,000,000 it goes back to 0.
 
 ### Lives
 
@@ -57,14 +57,20 @@ It starts at 500 and loses 1 every third
 At `0000:6fc3`. As Al leaves, the points are counted from one number down
 and the score up, by 35 at a time while there are that many, then by 1.
 
-For room 20 the program sets out to give 15,000 and the bonus. Taking the
-first 35 from 15,000 borrows once too often from the thousands, so 1,000 more
-are counted: 16,000. Parts 2 and 3 do the same (`0000:93c1` in `paga2.002`,
-`0000:80db` in `paga3.002`).
+For room 20 the program sets out to give 15,000 and the bonus, and gives 16,000.
+As the count passes 10,000 it borrows wrongly: the thousands' digit becomes the
+ten thousands' that are left and 10, where it should be 9 (`0000:71dc`,
+`0000:95ee` in `paga2.002`, `0000:80ea` in `paga3.002`). A digit of 10 or more
+isn't drawn, and leaves the 0 that was there: after 10,030 the box shows 995,
+960 and so on down to 15, and then 9,980.
 
-**Part 3's other world** borrows in the same way (`0000:94a6`): the program sets
-out to give 5,000, twice that with the code, and 20,000 more from room 20.
-Reluva gives what comes of it, in the table above.
+**Part 3's other world** (`0000:94a6`) gives 5,000, or 10,000 with the code.
+From room 20 the ten thousands are 2, for 25,000 or 20,000. The count borrows in
+the same way at 20,000, where it's 2,000 too many, and at 10,000. What comes of
+it is in the table above.
+
+The panel's room number stays that of the room just left until the next one
+starts.
 
 ### The high scores
 
@@ -93,7 +99,8 @@ each, on CGA as well. The [title](title.md#the-title) then opens on the table.
 ## In Reluva
 
 `PartRules::addScore` and `PartRules::countPoints`, with the score a number
-rather than digits. Room 20's extra 1,000 are kept.
+rather than digits. `PartRules::count` keeps the wrong borrowing, and what the
+box shows meanwhile.
 
 `ScoreTable` reads the table, from Reluva's own folder or else the game's, and
 writes it in Reluva's own. `Title::enterScore` has the name typed:
@@ -113,10 +120,12 @@ writes it in Reluva's own. `Title::enterScore` has the name typed:
   left twice: from a score of 0 with 297 of the bonus left, for 16,297, and from
   1,000 with none, for 17,000. In Part 2, gems, keys, an amulet and masks were
   taken, hints found, and a gem taken at 999,960 points and 9 lives ([Part 2's
-  TESTING.md](../games/paganitzu2/TESTING.md#against-the-original)). Its room 20
-  was only read *(from the code)*. In Part 3, gems and a room were counted, and
-  the other world's points only read *(from the code)* ([Part 3's
-  TESTING.md](../games/paganitzu3/TESTING.md#against-the-original)).
+  TESTING.md](../games/paganitzu2/TESTING.md#against-the-original)). In Part 3,
+  gems and a room were counted, and the other world was won from an ordinary
+  room and from room 20, with the code and without ([Part 3's
+  TESTING.md](../games/paganitzu3/TESTING.md#against-the-original)). Room 20's
+  way out was tried in Parts 2 and 3 as well, and a score going past 999,999 in
+  all three. What the box shows as it counts was compared in films.
 - **The high scores:** names were typed in the original, with small letters,
   digits, a blank and Backspace, and its file read. Its screen was filmed and
   Reluva's laid over it: but for the score itself, they differ only in the

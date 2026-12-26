@@ -128,6 +128,26 @@ or falls at another moment, and the letters of a name.
 sideways first where a corner is held, the second button opens the menu, and up
 and down move in it.
 
+**The sounds.** DOSBox recorded its sound in 17 scenes of play, and in the
+ending and as a name is typed. A script measured each note's pitch and length,
+and Reluva's in the same scenes, by the notes it gives the speaker. They're the
+same notes, in the same order, and as long, but for those drawn by lot and [how
+a sound begins after silence](../../systems/sounds.md#against-dosbox). One was
+in the wrong order: a gem's sound came after the fanfare of the life it brought.
+
+**Small things.** What had only been read in the code was tried, each in a
+made-up saved game or one of the game's rooms, and Reluva's screen compared with
+the film: two arrows held at once, the wig (it fell 10 times in 220 seconds of
+walking to and fro), a spider beyond the end of a row, room 19's message (missed
+6 times of 8 in the original and 3 of 8 in Reluva, by the moment of the key),
+the score going past 999,999, the text on Al's hair, codes 642, 643, 822 and
+723, the spikes of room 19, and the title's pages about the game. Three mistakes
+of Reluva's came out, since put right:
+
+- Al was drawn again over room 16's wall once it had crushed him.
+- The box that counts room 20's points began with 16,000, not 15,000.
+- The panel gave the next room's number while a room's points were counted.
+
 **The whole game.** A script searched each room for a way through, by the rules
 alone, and wrote it down as keys. With those, Reluva was played from its start:
 the logos and the story, skipped, the title, the 20 rooms one after another
@@ -138,9 +158,9 @@ wasn't played through: its rules were compared as above.
 ### What the automated checks don't cover
 
 - A known release's hashes, which only the game's own files match.
-- How it sounds, and how it feels to play in a window.
-- The text on Al's hair, after room 20.
-- A real controller in the launcher's Game Controls: only made-up ones were used.
+- How it sounds to a person, and how it feels to play in a window.
+- A real controller in the launcher's Game Controls: only made-up ones were
+  used.
 
 ## A playthrough by hand
 
@@ -189,3 +209,4 @@ With a copy of the part:
 | 25 December 2026 | 1.01 | Linux | [The whole game](#against-the-original), from the title to the ending, by script |
 | 25 December 2026 | 1.01 | Linux | On CGA, [films](#against-the-original) of the story, the title, play and the ending against the original in DOSBox; its joystick |
 | 26 December 2026 | 1.01 | Linux, in a window (Xvfb) | On CGA, from the launcher: a key added for *Right* and for *Down*, and a mouse button for the menu, each used in play; Pause/Break and losing the focus, which dim the screen till the game goes on; fullscreen and back; a screenshot; the window title's language, version and frame rate; frame caps of 30 and 240; a game saved, *Continue Game*; the time played; *Verify Game Files* and *Locate Game...* with a file taken away, and with it back; a backup. By script, not by a person |
+| 26 December 2026 | 1.01 | Linux | [The sounds and small things](#against-the-original) against the original in DOSBox |

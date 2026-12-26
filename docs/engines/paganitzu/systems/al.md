@@ -85,7 +85,7 @@ from then on.
 - **It flies off** as he goes on from the inscription, to cell 28, and lies
   there (48). Al is bald until he takes it.
 - **It falls off again,** once taken: with each step to the right, if the
-  cell behind him is empty, 1 time in 75 *(from the code)*. It stays in the
+  cell behind him is empty, 1 time in 75. It stays in the
   cell behind.
 - **A room started again** has it where it lay.
 - **As he leaves a room** he has it on again, wherever it was.

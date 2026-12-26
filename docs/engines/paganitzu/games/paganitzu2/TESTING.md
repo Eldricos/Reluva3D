@@ -53,6 +53,13 @@ hints, the dream and the 20 rooms' pictures were compared in the same way, or
 where they stand still. What differs is random or falls at another moment: which
 gem sparkles, where the lava's pattern is, the gleam.
 
+**The sounds and small things** were compared as for [Part
+1](../paganitzu1/TESTING.md#against-the-original): the sounds of every scene
+filmed for them, the scene after room 10 and the ending; two arrows held at
+once, all 20 hints, one of them found by a dead Al, an amulet in his dream, the
+score going past 999,999, the points for room 20, each code, and the joystick's
+two buttons. What differed is told there.
+
 **The whole game.** A script searched each room for a way through, by the rules
 alone, and wrote it down as keys
 (`tests/engines/paganitzu/data/part2-keys.txt`). With the same moves, Reluva was
@@ -66,7 +73,7 @@ above.
 ### What the automated checks don't cover
 
 - A known release's hashes, which only the game's own files match.
-- How it sounds, and how it feels to play in a window.
+- How it sounds to a person, and how it feels to play in a window.
 
 ## A playthrough by hand
 
@@ -97,3 +104,4 @@ for its creatures and rooms, and with a copy of this part:
 | 25 December 2026 | 1.02 | Linux | [The whole game](#against-the-original), from the title to the ending, by script |
 | 25 December 2026 | 1.02 | Linux | On CGA, [films](#against-the-original) of the story, the title, play and the ending against the original in DOSBox |
 | 26 December 2026 | 1.02 | Linux, in a window (Xvfb) | On CGA, from the launcher: *Continue Game*, Pause/Break, with vertical sync. By script, not by a person |
+| 26 December 2026 | 1.02 | Linux | [The sounds and small things](#against-the-original) against the original in DOSBox |

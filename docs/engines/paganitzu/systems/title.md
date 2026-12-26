@@ -151,7 +151,7 @@ part has its pictures in is on [their page](../formats/picture-libraries.md).
 | The title's window | 40, 136 | Black, with places of its own for each page |
 | The gleam | Runs over the name | None |
 | Letters | Outlined in black | The same, in the [message's own colour for CGA](../formats/messages.md) |
-| Part 3's walls and worlds, as they change | The colours flash | The background is black and white by turns for half a second (`0000:9135` in `paga3.002`) *(from the code)* |
+| Part 3's walls and worlds, as they change | The colours flash | The background is black and white by turns for half a second (`0000:9135` in `paga3.002`) |
 
 Messages have places of their own for CGA where EGA's wouldn't fit: 291, 296 and
 297 are Part 1's three pages under the title, 73, 78 and 79 Part 2's, and 62, 67
@@ -182,13 +182,11 @@ appears, in order.
 ## Sources and checks
 
 - **Where the facts come from:** each part's `.001` at the addresses above.
-- **How it was checked:** the original was filmed in DOSBox, and Reluva's
-  screen laid over the film's: the logos where they stop, the story's first
-  four pages, the title, its menu, the scores and the four ordering screens are
-  the same, every pixel. See
-  [Part 1's TESTING.md](../games/paganitzu1/TESTING.md#against-the-original).
-- **Not in a film:** the story's last two pages, the two about the game, and
-  the spiral half way. *(from the code)*
+- **How it was checked:** the original was filmed in DOSBox, and Reluva's screen
+  laid over the film's: the logos where they stop, the spiral, all the story's
+  pages, the title, its menu, the scores and the four ordering screens are the
+  same, every pixel. See [Part 1's
+  TESTING.md](../games/paganitzu1/TESTING.md#against-the-original).
 - **Part 2's** was filmed as well: its logos, the whole story, the title, its
   scores and makers, the pages about the game and on ordering, and the name
   typed were all found in Reluva's ([Part 2's

@@ -91,13 +91,13 @@ lit and drawn.
 ### Room 19: the red C
 
 When Al steps onto cell 86, message 91 comes up, once. It's missed if his step
-there began in a pass's first half, as the cell then holds 67. *(from the
-code)*
+there began in a pass's first half, as the cell then holds 67. In the original
+it was missed in 6 tries of 8, by the moment the key was pressed.
 
 ### After room 20: Al's hair
 
 If Al had the wig, or was bald, a text in the program tells that his hair is
-restored, until a key or 15 seconds. *(from the code)*
+restored, until a key or 15 seconds.
 
 ### Part 2's hints
 
@@ -116,7 +116,7 @@ the room's start.
 
 The panel is drawn again after it, but without the bonus, which shows when it
 next falls (`0000:84f2`). A dead Al finds a hint all the same, if he died on its
-cell *(from the code)*.
+cell.
 
 ### Part 2's levers
 
@@ -159,7 +159,9 @@ code)*.
 None happens in [the other world](al.md#the-other-world), and but for those of
 rooms 8, 15 and 20 none while the [curse](al.md#the-curse) lasts. Each message
 stays until a key or 20 seconds, and the statue that speaks it glints
-meanwhile.
+meanwhile: one of its two pictures is drawn as fast as the PC manages, each 1
+time in 40 (`0000:8eb4`). At 8,000 cycles in DOSBox they change about every 30
+ms, and Reluva keeps to that.
 
 | Room | When | What happens |
 |---|---|---|
@@ -222,11 +224,10 @@ page after page.
   original from a made-up saved game, and the game it saved next compared with
   the rules here ([Part 1's
   TESTING.md](../games/paganitzu1/TESTING.md#against-the-original)). In Part 2,
-  every lever of the table, room 3's text, the dream and two hints were set off
-  in both ([Part 2's
-  TESTING.md](../games/paganitzu2/TESTING.md#against-the-original)). The other
-  hints' cells were read from the program *(from the code)*. In Part 3, the
-  events of rooms 13, 14 and 20 were set off in both, and the rooms with
+  every lever of the table, room 3's text, the dream and all 20 hints were set
+  off in both ([Part 2's
+  TESTING.md](../games/paganitzu2/TESTING.md#against-the-original)). In Part 3,
+  the events of rooms 13, 14 and 20 were set off in both, and the rooms with
   messages run ([Part 3's
   TESTING.md](../games/paganitzu3/TESTING.md#against-the-original)).
 

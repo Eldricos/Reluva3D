@@ -46,7 +46,7 @@ of four cells.
 **It kills Al** if he's in its cell or in one of the four next to it, looked
 at after it has turned and before it goes. Turning round (5) it doesn't
 look. In the last and first columns, "next to it" is also the first or last
-of the next row *(from the code)*. Al may therefore cross a spider's path,
+of the next row. Al may therefore cross a spider's path,
 if no spider starts a step while he's beside it.
 
 ### A trapped spider
@@ -204,9 +204,9 @@ All of these are Part 1's.
 
 - **It can hang.** If spikes catch Al from the row right below him, with
   something solid right above him, they catch him again in every half, and
-  the game never looks at the keys. Seen in a made-up room. The rooms' own
-  spikes all have two empty cells above, so it would take a boulder
-  *(inferred)*.
+  the game never looks at the keys. Seen in room 19: with the boulder in cell
+  157 pushed to 159, Al steps to 175, above the spikes in 191. Nothing solid can
+  be brought to that place in rooms 10, 11 and 13 *(inferred)*.
 - **A spider in the top or bottom row** isn't kept in the room: the first three
   tests look past its edge, at other variables. One that leaves stops the game
   with an error, seen in made-up rooms. The rooms' walls keep them in, but for
