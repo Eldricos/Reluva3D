@@ -145,7 +145,7 @@ Shared code goes on `common/...` branches and pull requests of its own
      written only when a network game goes out of sync
      ([program.md](research/program.md#the-sync-log)), so it is asked for
      only from a LAN game of two PCs.
-4. **The hosted spike and [the gate](#the-gate)** (under way): `Legacy.exe` in
+4. **The hosted spike and [the gate](#the-gate)** (done; the gate chose A): `Legacy.exe` in
    the x86 interpreter, with Windows stood in for as far as it asks. Done:
    MSVCP71, built as Reluva's own DLL as MSVCP60 is
    ([msvcp71.md](../../common/x86/msvcp71.md)), for the 145 functions the
@@ -228,8 +228,8 @@ Shared code goes on `common/...` branches and pull requests of its own
    as Reluva's own shaders from what the shipped HLSL computes: first the
    techniques the lowest Graphics Detail picks, then the rest, and the
    effects 1.2 replaces in their 1.2 form as well.
-8. **The game**, by the way the gate chose:
-   - **B, hosted:** the Direct3D 9 stand-in drawing through phase 7. Its
+8. **The game**, by the way the gate chose (A):
+   - **B, hosted** (not chosen): the Direct3D 9 stand-in drawing through phase 7. Its
      sound goes through DirectSound 3D on the mixer, and its input comes
      from DirectInput 8 keys, mouse and pad. Its saves go in the player's
      save folder (`My Documents\STLSave`), with its settings
@@ -335,6 +335,16 @@ machine, and few runs, by a clock that makes each battle go its own way;
 and eight fleets aren't offered, so four, the busiest case there is, is
 what was measured.
 
+**The choice** (December 2026): A, a native engine with the missions
+hosted. The busiest skirmish there is falls under the second line's 30
+frames a second for much of its battle on the recording device, and
+three quarters or more of that time is the program's own code under the
+interpreter, which a renderer only adds to. Phase 3's mission host is
+grown into the one the missions run on, and phase 8 is A's. The hosted
+program stays as a probe: `reluva-tool stlegacy run` and the game-files
+test's steps keep measuring and answering what the program does, as the
+native engine's reference.
+
 ### Risks
 
 - **Speed under the interpreter (B).** Nothing as recent as 2006 has been
@@ -410,3 +420,4 @@ what was measured.
 | December 2026 | What only the original running can show is asked for in [a list](research/to-record.md), and none of what comes back is committed | The game's pictures, sound and saves are its own ([CONTRIBUTING.md](../../../CONTRIBUTING.md)); what they show is written into these pages |
 | December 2026 | Phase 3's probes are `reluva-tool stlegacy start` and `reluva-tool stlegacy mission`; `run` is kept for phase 4's hosted program | A probe stops at the first call nothing stands in for, or answers the missions with a made-up game; `run` is to play, and to say how far and how fast |
 | December 2026 | The start probe's `-own` loads the game's own copy of a DLL in Reluva's place, to see what comes after the first call nothing stands in for; the hosted game never does | The decision to stand in for the Microsoft DLLs holds for play; the probe's runs on the game's C runtimes sized phase 4 past MSVCP71 ([running.md](systems/running.md#past-msvcp71-on-the-games-own-runtimes)) |
+| December 2026 | The gate chose A: a native engine, the missions' DLLs hosted through a native `ScriptInterface`; the hosted program is kept as a probe and reference, not as the way to play | The busiest skirmish (four fleets, the most a skirmish map takes) ran at 26 to 36 frames a second on the mean, under 30 in 40 of 70 ten-second windows, with nothing drawn, and 74 to 88% of the time was the program's own code ([The gate](#the-gate)). The menu and `STL12`'s opening met their lines |

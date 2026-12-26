@@ -21,14 +21,15 @@ the game's files is done, and the plan made from it
 ([PLAN.md](PLAN.md)). The probes are done
 ([systems/running.md](systems/running.md)): in Reluva's x86 interpreter,
 all 19 missions' DLLs load and run their start against the game's side
-made up. The hosted spike is under way: with the stand-ins of phase 4,
+made up. The hosted spike is done: with the stand-ins of phase 4,
 Direct3D 9 a device that records and draws nothing among them, the
 program's start plays its logo movies and reaches its main menu, and,
 played by a script by the host's clock (`reluva-tool stlegacy run`),
 begins the campaign and plays campaign mission 1's opening at 44 frames
 a second or more, and the busiest skirmish there is, four fleets, whose
-battle runs at about 30, below it for much of the time: where [the
-gate](PLAN.md#the-gate) stands.
+battle runs at about 30, below it for much of the time. So [the
+gate](PLAN.md#the-gate) chose a native engine, with the missions' DLLs
+hosted; the hosted program stays as a probe of what the original does.
 
 ## Using it
 
