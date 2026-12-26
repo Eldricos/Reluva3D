@@ -55,6 +55,7 @@ public:
         int animation = -1;         // what it plays, or -1 for its rest pose
         SceneModel *head = nullptr; // a creature's, on `hook`
         int hook = -1;
+        ObjectLighting lighting;
     };
     /** A room's walkmesh as a see-through mesh. */
     struct WalkmeshMesh {
@@ -101,6 +102,12 @@ public:
      * module.ifo's Mod_Entry_X to Z and Mod_Entry_Dir_X and Y.
      */
     const gfx::Vec3 &entry() const { return _entry; }
+    /** The rooms' lights, in the area. */
+    const std::vector<SceneLight> &lights() const { return _lights; }
+    /** The ARE's DynAmbientColor: the light on what has no lightmap. */
+    const gfx::Vec3 &ambient() const { return _ambient; }
+    /** How what isn't a room is lit at `p`: the ambient and the four lights that light it most. */
+    ObjectLighting lightingAt(const gfx::Vec3 &p) const;
     const std::array<float, 2> &entryFacing() const { return _entryFacing; }
 
 private:
@@ -122,6 +129,8 @@ private:
     std::string _error;
     gfx::Vec3 _entry{};
     std::array<float, 2> _entryFacing{1, 0};
+    gfx::Vec3 _ambient{};
+    std::vector<SceneLight> _lights;
     std::vector<std::string> _problems;
     std::map<std::string, std::unique_ptr<SceneModel>> _models; // nullptr if it didn't read
     std::map<std::string, std::unique_ptr<TwoDA>> _tables;

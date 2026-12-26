@@ -113,6 +113,24 @@ the share isn't the alpha. By one minus the alpha, about a tenth on this
 floor, and with no reflection, the two views look alike: which of those
 the game does is open.
 
+### What lights a door
+
+The program imports `glLightfv`, `glLightModelfv` and `glMaterialfv`
+from OpenGL, but no instruction reads their import slots
+(`0x99a798` to `0x99a914` hold OpenGL's; the first read is `0x99a918`),
+and no `push` hands them `GL_AMBIENT`, `GL_DIFFUSE`, `GL_POSITION` or an
+attenuation: how it reaches them, or whether it lights on its own, isn't
+traced *(from the code)*.
+
+In the same screenshot, the door `dor_lhr01`, whose texture `lhr_dor01`
+is a dark grey (83 of 255 on average, its light panels about 110 to
+134), shows its light panels at about 112: lit nearly to white. The
+rooms' lights near it are white, of radius 2 to 12, and every object in
+the module is within the radius of one to four of them *(seen, not
+traced)*. None of those lights is marked as affecting dynamic objects
+([mdl.md](../formats/mdl.md#lights)), so that mark isn't what lets a
+light reach a door *(seen, not traced)*.
+
 ## In Reluva
 
 The data viewer (`src/engines/odyssey/pages/scene.cpp`) draws rooms
@@ -133,7 +151,19 @@ the game's *(guessed)*.
 
 The area page starts where the player comes in, at module.ifo's
 `Mod_Entry_X` to `Mod_Entry_Z` facing `Mod_Entry_Dir_X` and `_Y`, at a
-person's eyes, 1.7 above *(guessed)*; B looks down from above. Shadows,
+person's eyes, 1.7 above *(guessed)*; B looks down from above.
+
+Doors, placeables and creatures, which have no lightmaps, are lit by
+the area: the ARE's `DynAmbientColor`, red in its low byte as in
+Neverwinter Nights' areas *(published)*, and the four of the rooms'
+lights that light most a point a metre above where each stands, by
+colour times multiplier and by `1 - (d / radius)²`; an ambient-only
+light adds to the ambient instead (`Area::lightingAt`) *(guessed)*. A
+light hardly fades inside its radius: so drawn, the
+[door](#what-lights-a-door) comes to about 100 where the screenshot has
+112, against 45 by the renderer's plain fall-off *(guessed)*. The
+door's grey comes out a little blue where the screenshot's is neutral,
+by either byte order for the ambient, so the colour stays open. Shadows,
 the fog and the fragment program's remapping aren't drawn yet.
 
 ## Sources and checks
@@ -141,8 +171,9 @@ the fog and the fragment program's remapping aren't drawn yet.
 - **Where the facts come from:** `swkotor.exe` of US 1.0: its GPU
   programs' text at the addresses given, and the cube map upload at
   `0x423f57` to `0x4241aa`.
-- **How it was checked:** read only, but for a reflection's share, which
-  was compared with a person's screenshot of the original.
+- **How it was checked:** read only, but for a reflection's share and a
+  door's light, which were compared with a person's screenshot of the
+  original.
 
 ## Open questions
 
@@ -154,3 +185,6 @@ the fog and the fragment program's remapping aren't drawn yet.
   skin, would tell them apart.
 - What `c[90]` to `c[92]` hold: which way the cube map turns with the
   view.
+- How the program lights doors, placeables and creatures: through which
+  calls, by which of the rooms' lights, and fading how with distance;
+  which byte of `DynAmbientColor` is red.

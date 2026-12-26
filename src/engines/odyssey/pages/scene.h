@@ -90,6 +90,21 @@ inline const char *reflectionsName(Reflections r) {
     return r == Reflections::kOff ? "off" : r == Reflections::kAlpha ? "by alpha" : "by one minus alpha";
 }
 
+/** A light of a model's, as its rest pose and placing put it. */
+struct SceneLight {
+    gfx::Vec3 position{};
+    gfx::Vec3 color{}; // times its multiplier
+    float radius = 0;
+    bool ambientOnly = false;
+};
+
+/** How a model without lightmaps is lit: an ambient, and up to four lights. */
+struct ObjectLighting {
+    gfx::Vec3 ambient{};
+    std::array<gfx::VertexLight, 4> lights{};
+    int count = 0;
+};
+
 /** What a model's draw shows. */
 struct DrawOptions {
     bool textures = true;
@@ -103,6 +118,7 @@ struct DrawOptions {
     // Lit by a light from above and in front, for models without
     // lightmaps; rooms are drawn with their own.
     bool lit = true;
+    const ObjectLighting *lighting = nullptr; // with `lit`, in place of that light
 };
 
 /**
@@ -153,6 +169,8 @@ public:
     gfx::Mat4 nodeMatrix(int node) const;
     /** The rest pose's box: least then greatest corner; zero for no meshes. */
     const std::array<gfx::Vec3, 2> &bounds() const { return _bounds; }
+    /** Its lights, where `place` and its rest pose put them. */
+    std::vector<SceneLight> lights(const gfx::Mat4 &place) const;
     /** Meshes, faces and vertices it draws. */
     std::array<size_t, 3> counts() const;
 

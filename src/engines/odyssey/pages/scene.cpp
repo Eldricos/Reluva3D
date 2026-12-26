@@ -477,6 +477,35 @@ void SceneModel::skin(Mesh &mesh) {
         (void)_renderer->setMeshVertices(mesh.id, out);
 }
 
+std::vector<SceneLight> SceneModel::lights(const gfx::Mat4 &place) const {
+    std::vector<SceneLight> out;
+    const std::vector<MDLNode> &nodes = _model.nodes();
+    for (size_t i = 0; i < nodes.size() && i < _rest.size(); ++i) {
+        const MDLNode &n = nodes[i];
+        if (!n.light)
+            continue;
+        SceneLight l;
+        const gfx::Mat4 at = gfx::multiply(place, _rest[i]);
+        l.position = {at[12], at[13], at[14]};
+        float multiplier = 1;
+        for (const MDLController &c : n.controllers) {
+            if (c.values.empty())
+                continue;
+            if (c.type == kMDLLightColor && c.values.size() >= 3)
+                l.color = {c.values[0], c.values[1], c.values[2]};
+            else if (c.type == kMDLLightRadius)
+                l.radius = c.values[0];
+            else if (c.type == kMDLLightMultiplier)
+                multiplier = c.values[0];
+        }
+        for (float &v : l.color)
+            v *= multiplier;
+        l.ambientOnly = n.light->ambientOnly;
+        out.push_back(l);
+    }
+    return out;
+}
+
 gfx::Mat4 SceneModel::nodeMatrix(int node) const {
     return node >= 0 && size_t(node) < _posed.size() ? _posed[size_t(node)] : gfx::identity();
 }
@@ -519,7 +548,16 @@ void SceneModel::draw(gfx::Renderer3D &renderer, const gfx::Mat4 &place, const D
                 call.color = {m.diffuse[0], m.diffuse[1], m.diffuse[2], m.alpha};
             else
                 call.color[3] = m.alpha;
-            if (options.lit && !lightmapped) {
+            gfx::Shading lit;
+            if (options.lit && !lightmapped && options.lighting && !m.aabb) {
+                const ObjectLighting &l = *options.lighting;
+                lit.ambientTop = lit.ambientBottom = l.ambient;
+                lit.lights = l.lights;
+                lit.lightCount = l.count;
+                lit.mostLight = 1;
+                lit.cutOut = blend == TextureBlend::kAlpha ? 1.0f / 255 : 0;
+                call.shading = &lit;
+            } else if (options.lit && !lightmapped) {
                 call.rgbSource = gfx::ColorSource::kLighting;
                 call.ambientLight = {0.45f, 0.45f, 0.45f};
                 call.directedLight = {0.65f, 0.65f, 0.65f};

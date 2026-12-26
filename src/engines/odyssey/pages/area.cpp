@@ -76,9 +76,54 @@ void Area::load(const std::string &module, gfx::Renderer3D &renderer, TextureCac
             _name = n.substrings[0].text;
         else if (_talk && n.strRef < _talk->size())
             _name = std::string(_talk->entry(n.strRef).text);
+        // Red in the low byte, as in Neverwinter Nights' areas (published).
+        const auto c = uint32_t(are.root().getInt("DynAmbientColor"));
+        _ambient = {float(c & 0xff) / 255, float((c >> 8) & 0xff) / 255, float((c >> 16) & 0xff) / 255};
     }
     loadRooms();
     loadObjects();
+    for (Placed &p : _placed)
+        // At about a person's middle, above where it stands (guessed).
+        p.lighting = lightingAt({p.place[12], p.place[13], p.place[14] + 1});
+}
+
+// Which lights the game gives an object, and how it ranks them, aren't
+// traced: any of the rooms', those that light it most where it stands, a
+// light marked ambient-only adding to the ambient (guessed). No room
+// light of the Endar Spire's is marked as affecting dynamic objects, so
+// that mark isn't what lets one light them (drawing.md).
+ObjectLighting Area::lightingAt(const gfx::Vec3 &p) const {
+    ObjectLighting out;
+    out.ambient = _ambient;
+    std::vector<std::pair<float, const SceneLight *>> ranked;
+    for (const SceneLight &l : _lights) {
+        if (l.radius <= 0)
+            continue;
+        const float d2 = (l.position[0] - p[0]) * (l.position[0] - p[0]) +
+                         (l.position[1] - p[1]) * (l.position[1] - p[1]) +
+                         (l.position[2] - p[2]) * (l.position[2] - p[2]);
+        const float near = 1 - d2 / (l.radius * l.radius);
+        if (near <= 0)
+            continue;
+        if (l.ambientOnly) {
+            for (size_t k = 0; k < 3; ++k)
+                out.ambient[k] += l.color[k] * near;
+            continue;
+        }
+        ranked.emplace_back(near * (l.color[0] + l.color[1] + l.color[2]), &l);
+    }
+    std::stable_sort(ranked.begin(), ranked.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
+    for (const auto &[strength, l] : ranked) {
+        if (out.count == int(out.lights.size()))
+            break;
+        gfx::VertexLight &v = out.lights[size_t(out.count++)];
+        v.position = l->position;
+        // Hardly fading inside its radius, as the original's doors show
+        // (guessed); the renderer fades a light as 1 - (d / radius)^2.
+        v.radius = l->radius * 4;
+        v.color = l->color;
+    }
+    return out;
 }
 
 void Area::release() {
@@ -96,6 +141,8 @@ void Area::release() {
     _error.clear();
     _entry = {};
     _entryFacing = {1, 0};
+    _ambient = {};
+    _lights.clear();
     _problems.clear();
 }
 
@@ -185,6 +232,8 @@ void Area::loadRooms() {
         r.position = p.position;
         r.model = model(p.model);
         if (r.model) {
+            for (const SceneLight &l : r.model->lights(placement(p.position, 0.0f)))
+                _lights.push_back(l);
             const auto &b = r.model->bounds();
             for (size_t k = 0; k < 3; ++k) {
                 r.box[0][k] = b[0][k] + p.position[k];
@@ -295,7 +344,7 @@ Area::Placed *Area::place(const std::string &modelName, const std::array<float, 
     SceneModel *m = model(modelName);
     if (!m)
         return nullptr;
-    _placed.push_back({m, placement(position, radians), -1, nullptr, -1});
+    _placed.push_back({m, placement(position, radians), -1, nullptr, -1, {}});
     return &_placed.back();
 }
 

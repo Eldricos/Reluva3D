@@ -34,6 +34,10 @@ constexpr uint32_t kMDLOrientation = 20;
 constexpr uint32_t kMDLScale = 36;
 constexpr uint32_t kMDLSelfIllumination = 100;
 constexpr uint32_t kMDLAlpha = 132; // Torlack's alpha is 128; what 132 does is open
+// A light's.
+constexpr uint32_t kMDLLightColor = 76;
+constexpr uint32_t kMDLLightRadius = 88;
+constexpr uint32_t kMDLLightMultiplier = 140;
 ///@}
 
 /**

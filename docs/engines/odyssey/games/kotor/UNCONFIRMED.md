@@ -98,6 +98,9 @@ rest.
   screenshot of the original, the Endar Spire's bunk-room floor shows
   none of the patches that would give it
   ([drawing.md](systems/drawing.md#a-reflections-share)).
+- **A door is lit nearly to white by the rooms' lights**, though none of
+  them is marked as affecting dynamic objects
+  ([drawing.md](systems/drawing.md#what-lights-a-door)).
 
 ## Inferred
 
@@ -258,6 +261,10 @@ rest.
   its alpha, the cube map's directions the world's, a normal map's green along the
   game's v; the viewer's M key shows the other share to compare with
   pictures of the original
+  ([drawing.md](systems/drawing.md#in-reluva)).
+- **How a door, placeable or creature is lit:** the area's
+  `DynAmbientColor`, red in the low byte, and the four room lights that
+  light it most, hardly fading inside their radius
   ([drawing.md](systems/drawing.md#in-reluva)).
 - **The letter tables' 28 letters are a to z and two marks**
   ([ltr.md](formats/ltr.md)).

@@ -129,6 +129,7 @@ public:
         if (_showObjects)
             for (const Area::Placed &p : _scene.placed()) {
                 p.model->pose(p.animation, _time);
+                objectOptions.lighting = &p.lighting;
                 p.model->draw(*_renderer, p.place, objectOptions);
                 if (p.head) {
                     p.head->pose(p.head->findAnimation("pause1"), _time);

@@ -419,6 +419,11 @@ Nights' lights *(published)*. Each node's data starts at 92 or later.
 | 84 | u32 | Generates a flare | 0 in all, the 61 with flares too |
 | 88 | u32 | Fading | 0 or 1 |
 
+In the rooms of the Endar Spire's first area, `end_m01aa`, every light's
+dynamic type is 1 or 2 and none affects dynamic objects; their
+priorities run 1 to 5 *(seen, not traced)*. The lights' colour, radius
+and multiplier are their controllers 76, 88 and 140.
+
 ### Emitters
 
 The emitter's header ends at 224 in all 9,442: its first array's data
