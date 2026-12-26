@@ -15,17 +15,18 @@ Each phase ends with something that runs, is tested and is committed.
 2. **Detection and import** (done): `kVariants` keyed on `Scooby.exe`
    and `object.ini`; *Import Game...* from the CD, its image or an
    install with the CD ([systems/game-files.md](systems/game-files.md)).
-3. **The program hosted** (under way): `Scooby.exe` run in the x86
-   interpreter, with Bink's own library loaded beside it and `cd/` as its
-   CD drive ([systems/running.md](systems/running.md)). Done: every
+3. **The program hosted** (done): `Scooby.exe` run in the x86
+   interpreter, with Bink's own library loaded beside it and `cd/` as
+   its CD drive ([systems/running.md](systems/running.md)): every
    function the two import stood in for; the engine's player (its
    thread, its frames shown, the pointer and input, pause, sound
    through the mixer); a run tool and a play tool, which can be played
-   by hand as it runs. It signs in, and the first room's puzzle is
-   solved, and a save loads. Its sound is recorded, checked against
-   the game's files, and sounds right. It has been played
-   through to its ending and credits at all three levels. A wrong accusation ends it too. With each of the
-   other four the culprit, too.
+   by hand as it runs; and the registry the program writes, kept
+   between runs. It has been played through to its ending and credits
+   at all three levels, and with each of the five culprits; a wrong
+   accusation ends it too. Its sound is recorded, checked against the
+   game's files, and sounds right. What's left open is listed on the
+   page.
 4. **The launcher's checklist** (done but for a controller): every item of
    [launcher-integration.md](../../launcher-integration.md#checklist)
    done or explained. Done: the game's details, its icon and name,
