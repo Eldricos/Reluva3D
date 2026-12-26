@@ -3438,9 +3438,9 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
     destroyed by 23,160, and USS Ryan left by the west edge *(confirmed)*.
     Hailed after that, the pulsar answered on the second hail: "I can
     hardly believe it, but we just received a communication from a
-    star. Primary mission objective accomplished" *(confirmed)*. So
-    the contact seems to wait on the Federation ships being gone
-    *(inferred)*. The battle then ended at 4:50 on "Given the mixed
+    star. Primary mission objective accomplished" *(confirmed)*. It
+    doesn't wait on them being gone: played later, it came with both
+    still about (below). The battle then ended at 4:50 on "Given the mixed
     outcome, it's hard to say where we stand", 75 prestige and 75
     bonus *(confirmed)*.
   - The pilot's hail of the pulsar from 170 out didn't steer. The
@@ -3598,8 +3598,9 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
       chased afterwards (never reached before it left), the debriefing
       said "The Federation got the secret. That's bad. Furthermore, you
       also failed in your duty to defeat the Federation ships", 0
-      prestige. So the Federation ships leave once badly damaged,
-      rather than being destroyed *(inferred)*.
+      prestige. Ryan's going at 32,204, inside the map, was most likely
+      its destruction, as Clark's was when it went at 33,979 the same
+      way (debris shown) in the winning play below *(inferred)*.
     - DEMAND SURRENDER asked of Clark at 0.18, from 3.2 at 32,750 with
       Ryan untouched, was refused: "A most illogical and... annoying
       suggestion. You raise serious doubts about ISC claims of
@@ -3631,15 +3632,61 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
       and went at 29,497 or 30,064, as the warships do. Clark then got
       away, at 0.89 or 0.40.
 
-    Not won outright: the demand needs the whole Federation side,
+    Not won by surrender: the demand needs the whole Federation side,
     the transport included once it changes sides, at about 0.2 on
-    average, and each ship leaves once worn low. One piloted ship can
-    keep one of them in reach, not three.
+    average, and one piloted ship can't wear all three down together.
   - More ships wouldn't help *(confirmed)*: with Acceptor targeted
     (`-target`), the communications panel offers nothing, and with
     Clark targeted only HAIL and DEMAND SURRENDER, so there's no order
     to send the wingmen at it. Wingmen fight only hostile ships, and
     Clark stayed at relation 4 down to 0.12.
+  - **Won** with a player's guide's plan: the secret first, the
+    transport kept from the Federation, both Federation ships
+    destroyed, then the pulsar hailed *(confirmed)*. From a fresh
+    battle snapshot of `save-T1` at 16,850 (the same clicks):
+    - Sevrin hailed from close in (`-pilot 16900 -hail-within 3
+      'Dr. Sevrin'`), clicked from range 0.1 at 24,066: "Congratulations!
+      You've managed to beat a freighter in combat", and the secret by
+      24,400. Snapshot at 24,450.
+    - Ryan tractored first, while it was still making for the
+      transport (`-capture 'USS Ryan' -tow-fire -deliver Pulsar -speed
+      24460 12`): held from 26,034, at 0.58 by 29,786, and gone at
+      32,634 at 0.17 inside the map, its wreck shown. The transport was
+      destroyed in the fight at 28,898, still Sevrin's (relation 3):
+      "Transport destroyed. The Federation should learn to be more
+      careful". The Federation never beamed aboard, so the "scrambling
+      to leave" line never came.
+    - Clark, running west at 8, was out of reach at a cap of 8 (range
+      39 to 50,000). Tractored instead, with the cap only from 34,800
+      (`-capture 'USS Clark' -tow-fire -deliver Pulsar -speed 34800
+      12`), after REPEL at (98, 406) let Ryan's beam go: held from
+      35,495 and gone at 41,012 at 0.14. "All Federation ships have
+      been defeated. Secondary mission objective accomplished".
+    - The pulsar hailed from 5.0 at 48,506 (`-via 450 30 -hail-within
+      5 Pulsar`): "Hmm... That crackling sound is untranslatable...
+      it's extraordinary". The battle ended at 49,180: "Congratulations
+      on your success... And yet you did it, you succeeded in a great,
+      historic achievement", at 18:45, 300 prestige and 175 bonus.
+  - How the rest of it played *(confirmed)*:
+    - From the snapshot with the secret, one hail of the pulsar from
+      within 5 brought "I can hardly believe it, but we just received a
+      communication from a star. Primary mission objective
+      accomplished", with both Federation ships still about. Hails
+      after that gave only the failed answers.
+    - Towing the transport off the east edge, as the guide says, took
+      Bold with it: past x 1,200 at about 33,700, then far out at speed
+      0, unable to come back. REPEL near the edge only let go of the
+      transport; it stopped where it was.
+    - Ryan tractored only once it was running north was caught at the
+      north edge (y 1,155), and Bold's way carried them both out.
+    - The transport attacked outright took to 29,093, or to 43,120 after
+      it was towed east, and the Federation boarded it first both
+      times.
+    - Reading the script: hailing the pulsar within range with the
+      secret (0x10002480) plays the crackling line once and sets a
+      timer of 15.0 (0x3eb), whose handler plays the contact; a hail
+      after that plays one of three failed sounds, chosen by
+      0x100154a0 between two message numbers *(from the code)*.
 - **A Thief In The Night** (`ISC_X4M1BThief`), named in another copy,
   the Federation's mission from the other side: four unmanned ISC
   transports, each by an ISC Defense Platform, and two Hydran ships
