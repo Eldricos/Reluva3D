@@ -8,6 +8,7 @@
 #include "engines/jedi/formats/palettes.h"
 #include "engines/jedi/formats/settings.h"
 #include "engines/jedi/game/automap.h"
+#include "engines/jedi/game/in_between.h"
 #include "engines/jedi/game/mission_words.h"
 #include "engines/jedi/game/status_display.h"
 #include "engines/jedi/game_files.h"
@@ -32,11 +33,22 @@ public:
     Error open(const GameFiles &files, const ScreenSize &size = {});
 
     /** Starts on a mission, which has to outlive its pictures. */
-    void begin(const Mission &mission, const GameSettings &settings);
+    void begin(const Mission &mission, const GameSettings &settings, bool isSmooth = false);
     /** Takes on how large and how detailed the picture is to be, and how bright. */
     void set(const GameSettings &settings);
     /** Makes the picture of the frame just played, and tells the mission what was in sight. */
     void draw(Mission &mission, const Automap::Controls &controls);
+
+    /**
+     * Instead of draw(), for more pictures than the mission has frames, once
+     * begin() was told so: takes on the frame just played, then draws as
+     * often as is wanted.
+     */
+    ///@{
+    void take(const Mission &mission, const Automap::Controls &controls);
+    /** @param part How far from the frame before to that one, from 0 to 1. */
+    void drawBetween(Mission &mission, double part);
+    ///@}
 
     const Surface &picture() const { return _picture; }
     /** The palette for it. */
@@ -72,6 +84,9 @@ private:
 
     std::vector<std::vector<Picture>> _weapons; // by Weapon's number, each as Weapon::picture counts them
     Picture _mask;
+    std::optional<InBetween> _between; // for more pictures than frames
+    Worn _wornBefore;
+    Worn _worn;
     std::optional<SceneRenderer> _renderer;
     std::array<uint8_t, 64> _brighter{}; // what each strength of a channel is shown as
     Automap _map;

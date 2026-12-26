@@ -9,6 +9,7 @@ namespace {
 
 constexpr const char *kPictureSize = "picture_size";
 constexpr const char *kWidescreen = "widescreen";
+constexpr const char *kFrameRate = "frame_rate";
 
 /** As wide as such a screen is for its 200 rows. */
 struct Width {
@@ -45,7 +46,16 @@ std::vector<GameOption> extraOptions() {
                     {{"off", "Off (16:10)"}, {"16:9", "16:9"}, {"21:9", "21:9"}},
                     false,
                     ""};
-    return {size, wide};
+    GameOption rate{kFrameRate,
+                    "Frame Rate",
+                    "As the game: up to 73 frames a second. Or pictures between those, as many as the display shows "
+                    "with VSync on, for smoother movement; what's shown is then a 70th of a second later. The game "
+                    "itself runs the same.",
+                    true,
+                    {{"game", "As the Game (Up To 73)"}, {"display", "As the Display"}},
+                    false,
+                    ""};
+    return {size, wide, rate};
 }
 
 ScreenSize screenSizeOf(const std::map<std::string, std::string> &settings) {
@@ -59,6 +69,10 @@ ScreenSize screenSizeOf(const std::map<std::string, std::string> &settings) {
         if (shape == width.value)
             size.width = width.pixels;
     return size;
+}
+
+bool isSmooth(const std::map<std::string, std::string> &settings) {
+    return valueOf(settings, kFrameRate) == "display";
 }
 
 } // namespace reluva::jedi

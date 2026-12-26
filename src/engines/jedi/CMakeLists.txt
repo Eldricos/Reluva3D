@@ -35,6 +35,7 @@ reluva_add_engine(jedi
         game/film_player.cpp
         game/film_sounds.cpp
         game/front_end.cpp
+        game/in_between.cpp
         game/joystick.cpp
         game/mission_controls.cpp
         game/mission_music.cpp

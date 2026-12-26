@@ -97,9 +97,14 @@ Error MissionView::open(const GameFiles &files, const ScreenSize &size) {
     return _words.open(files);
 }
 
-void MissionView::begin(const Mission &mission, const GameSettings &settings) {
+void MissionView::begin(const Mission &mission, const GameSettings &settings, bool isSmooth) {
     _picture.create(_size.w(), _size.h(), PixelFormat::kCLUT8);
-    _renderer.emplace(mission.scene());
+    _renderer.reset();
+    _between.reset();
+    if (isSmooth)
+        _between.emplace(mission);
+    _renderer.emplace(isSmooth ? _between->scene() : mission.scene());
+    _wornBefore = _worn = {};
     set(settings);
     _map.begin(mission);
     _isGreen = false;
@@ -125,6 +130,29 @@ void MissionView::draw(Mission &mission, const Automap::Controls &controls) {
     turnGreen(mission);
     _map.run(mission, controls, _renderer->drawnWalls());
     _status.run(mission);
+    drawDisplays(mission);
+}
+
+void MissionView::take(const Mission &mission, const Automap::Controls &controls) {
+    _between->take(mission);
+    _wornBefore = std::exchange(_worn, wornOf(mission));
+    turnGreen(mission);
+    _map.run(mission, controls, _renderer->drawnWalls());
+    _status.run(mission);
+}
+
+void MissionView::drawBetween(Mission &mission, double part) {
+    std::ranges::fill(_picture.pixels, uint8_t(0));
+    _between->moveTo(part);
+    _renderer->draw(_between->camera(), _picture);
+    mission.saw(_renderer->drawnObjects());
+    const auto onItsWay = [part](const InFront &from, const InFront &to) {
+        if (from.picture != to.picture)
+            return to;
+        return InFront{to.picture, InBetween::between(from.x, to.x, part), InBetween::between(from.y, to.y, part)};
+    };
+    drawWorn({onItsWay(_wornBefore.weapon, _worn.weapon), onItsWay(_wornBefore.mask, _worn.mask)});
+    _renderer->widenColumns();
     drawDisplays(mission);
 }
 

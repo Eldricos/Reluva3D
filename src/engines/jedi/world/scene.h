@@ -100,6 +100,8 @@ struct SceneSector {
     Fixed solidFloor() const;
     Fixed solidCeiling() const;
     ///@}
+    /** Whether a place is in it as seen from above, or on a wall of it. */
+    bool has(const Level::Vertex &place) const;
     /** Its walkway, the bottom of its water, or else its floor (0x5ab0a). */
     Fixed footing() const;
 

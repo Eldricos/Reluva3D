@@ -293,10 +293,11 @@ public:
         caps.nativeControls = NativeControls::kSynced;
         caps.joystickEventMode = JoystickEventMode::kRaw;
         caps.manualPause = true;
-        // From frames of 2 ticks, the shortest the original makes, to slower ones
-        // than these, both play the same (systems/moving.md).
+        // The game's frames are never shorter than 2 ticks, 73 a second, and
+        // play the same as slow as these (systems/moving.md); more pictures
+        // are only between them.
         caps.minimumSafeFps = 15;
-        caps.maximumSafeFps = 73;
+        caps.maximumSafeFps = 360;
         return caps;
     }
 

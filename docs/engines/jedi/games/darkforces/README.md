@@ -41,6 +41,7 @@ listing is, is in
   ([music.md](systems/music.md)).
 - The game's cheats work ([cheats.md](systems/cheats.md)), and so do levels made by players.
 - The game's settings all count, and its keys can be changed in the launcher.
+- Pictures can be larger, wider and more than the original's, if the player wants.
 - No person has played it through yet ([TESTING.md](TESTING.md#last-checked)). What comes next is in
   [PLAN.md](PLAN.md).
 
@@ -89,6 +90,9 @@ edition's folder.
   display, and F6 for whether the head moves.
 - **The picture's size** is one of ten, in *Configuration* or with Alt+`-` and Alt+`=`. As in the original it isn't the
   largest at first.
+- **Sharper pictures, a wide screen, smoother movement:** *Picture Size*, *Widescreen* and *Frame Rate* in the game's
+  options. All are as the original at first. Sizes over 3x want a fast processor, as it does the drawing. With *Frame
+  Rate* as the display, turn VSync on, or set *Maximum FPS*.
 - **Other keys, or a controller:** *Game Controls* in the launcher gives any input to any control. A controller
   works in the menus at once. In a mission it's the game's joystick, once *Configuration* has *Joystick* on; or it
   does what *Game Controls* says, with that on or off.

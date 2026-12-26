@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// What the Jedi engine can do beyond the original: larger and wider pictures.
+// What the Jedi engine can do beyond the original: larger and wider
+// pictures, and more of them than the game has frames.
 
 #include "audio/fm_synth.h"
 #include "audio/imuse.h"
 #include "engines/jedi/enlarged.h"
 #include "engines/jedi/game/cut_scenes.h"
 #include "engines/jedi/game/extras.h"
+#include "engines/jedi/game/in_between.h"
 #include "engines/jedi/game/mission_play.h"
 #include "engines/jedi/menus/agent_menu.h"
 #include "engines/jedi/world/renderer.h"
@@ -37,10 +39,11 @@ void testOptions(const std::filesystem::path &) {
         first[option.key] = option.choices.front().first;
     }
     for (const Settings &settings : {Settings(), first, Settings{{"picture_size", "0"}, {"widescreen", "wide"}}})
-        CHECK(screenSizeOf(settings).isOriginal());
+        CHECK(screenSizeOf(settings).isOriginal() && !isSmooth(settings));
     const ScreenSize size = screenSizeOf({{"picture_size", "6"}, {"widescreen", "16:9"}});
     CHECK(size.w() == 2136 && size.h() == 1200 && size.left() == 108);
     CHECK(screenSizeOf({{"widescreen", "21:9"}}).w() == 474);
+    CHECK(isSmooth({{"frame_rate", "display"}}));
 }
 
 /** A picture of a level on some screen. */
@@ -198,8 +201,54 @@ void testCutScene(const std::filesystem::path &tmp) {
         CHECK(system.last.pixels[36] == 1 && system.last.pixels[37] == 1 && system.last.pixels[38] != 1);
 }
 
-/** A mission walked through on some screen. */
-void walk(const std::filesystem::path &dir, const Settings &settings, MenuPlayer &player) {
+void testInBetween(const std::filesystem::path &tmp) {
+    CHECK(InBetween::between(0, 100, 0.25) == 25 && InBetween::between(100, -100, 1) == -100);
+    CHECK(InBetween::between(-0x7fffffff, 0x7fffffff, 0.5) == 0);
+
+    MadeUpLevel made;
+    made.machines =
+        "ITEM: SECTOR NAME: far\nSEQ\nCLASS: ELEVATOR MOVE_FLOOR\nSPEED: 8\nSTOP: -2 0\nSTOP: -6 HOLD\nSEQEND\n";
+    Played played(tmp, made);
+    const Mission &mission = *played.mission;
+    InBetween between(mission);
+    bool hasMoved = false;
+    bool hasRisen = false;
+    played.hands.forward = true;
+    for (int frame = 0; frame < 60; ++frame) {
+        const Camera before = mission.camera();
+        const Fixed floor = mission.scene().sectors[1].floorHeight;
+        played.run(1);
+        between.take(mission);
+        const Camera after = mission.camera();
+        const Fixed there = mission.scene().sectors[1].floorHeight;
+        between.moveTo(0);
+        CHECK(between.camera().place.z == before.place.z && between.scene().sectors[1].floorHeight == floor);
+        between.moveTo(0.5);
+        CHECK(std::abs(2 * between.camera().place.z - before.place.z - after.place.z) <= 1);
+        CHECK(std::abs(2 * between.scene().sectors[1].floorHeight - floor - there) <= 1);
+        hasMoved = hasMoved || before.place.z != after.place.z;
+        hasRisen = hasRisen || floor != there;
+        // It's always in the sector it's said to be in.
+        const Camera &camera = between.camera();
+        CHECK(between.scene().sectors[size_t(camera.sector)].has({camera.place.x, camera.place.z}));
+        between.moveTo(1);
+        CHECK(between.camera().place.z == after.place.z && between.camera().sector == after.sector);
+        CHECK(between.scene().sectors[1].floorHeight == there);
+    }
+    CHECK(hasMoved && hasRisen && mission.camera().sector == 1);
+
+    // Nobody glides to a place they're put in.
+    played.hands.forward = false;
+    const Fixed from = mission.camera().place.z;
+    CHECK(played.mission->putPlayer({8 * kOne, 0, 2 * kOne}, 0));
+    played.run(1);
+    between.take(mission);
+    between.moveTo(0.5);
+    CHECK(from > 23 * kOne && between.camera().place.z == mission.camera().place.z);
+}
+
+/** A mission walked through on some screen. @return How many pictures there were. */
+int walk(const std::filesystem::path &dir, const Settings &settings, MenuPlayer &player) {
     makeDarkForces(dir);
     makeMenus(dir);
     writeBytes(dir / "DARK.GOB", makeGob(makeMission({})));
@@ -215,14 +264,25 @@ void walk(const std::filesystem::path &dir, const Settings &settings, MenuPlayer
     CHECK(!MissionPlay(player, files, screen, nullptr, music, kept, cheats, settings)
                .run("ONE", 1, Difficulty::kMedium, carried, outcome));
     CHECK(outcome == MissionPlay::Outcome::kGivenUp && player.idle());
+    return player.frames();
 }
 
 void testPlaying(const std::filesystem::path &tmp) {
+    const auto player = [](MenuPlayer &who) {
+        who.wait(300).press({key::kUp}).wait(500).release({key::kUp}).press({key::kEscape, 'a', 'y'});
+    };
+    MenuPlayer plain;
+    player(plain);
+    const int frames = walk(tmp / "plain", {}, plain);
+    MenuPlayer smooth;
+    player(smooth);
+    CHECK(walk(tmp / "smooth", {{"frame_rate", "display"}}, smooth) > 2 * frames);
+
     // The displays are in the corners of a wide screen, the weapon in its middle.
     MenuPlayer wide;
     wide.wait(300).look([&] { CHECK(wide.at(4, 340) == kStatusPaint && wide.at((18 + 170) * 2, 290) == kHandPaint); });
-    wide.press({key::kEscape, 'a', 'y'});
-    walk(tmp / "wide", {{"picture_size", "2"}, {"widescreen", "16:9"}}, wide);
+    player(wide);
+    walk(tmp / "wide", {{"frame_rate", "display"}, {"picture_size", "2"}, {"widescreen", "16:9"}}, wide);
 }
 
 } // namespace
@@ -233,4 +293,5 @@ static const test::Suite kSuite("jedi.unit.extras", {{"options", testOptions},
                                                      {"middle", testMiddle},
                                                      {"menus", testMenus},
                                                      {"cut scene", testCutScene},
+                                                     {"in between", testInBetween},
                                                      {"playing", testPlaying}});

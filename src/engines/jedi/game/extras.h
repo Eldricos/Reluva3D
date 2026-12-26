@@ -15,7 +15,12 @@ namespace reluva::jedi {
 /** What the launcher offers that the original can't do, each as the original until the player chooses it. */
 std::vector<GameOption> extraOptions();
 
-/** How large and how wide a screen the player chose to have the game on. */
+/** What the player chose of them. */
+///@{
+/** How large and how wide a screen the game is shown on. */
 ScreenSize screenSizeOf(const std::map<std::string, std::string> &settings);
+/** Whether pictures are drawn as often as they can be shown, also between the game's own frames. */
+bool isSmooth(const std::map<std::string, std::string> &settings);
+///@}
 
 } // namespace reluva::jedi

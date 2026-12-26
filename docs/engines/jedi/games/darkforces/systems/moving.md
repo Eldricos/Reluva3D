@@ -174,6 +174,20 @@ down.
 
 ## In Reluva
 
+### More pictures than frames
+
+*Frame Rate* is Reluva's own, and as the game at first. As the display, pictures are also drawn between the game's
+frames (`InBetween`, `src/engines/jedi/game/in_between.h`). The frames themselves are run as before, by the same
+clock. Only what goes by the last picture, the map and which enemy a shot turns towards, can be a moment's difference.
+
+- **What's shown** is how it was 2 ticks ago, the shortest a frame can be. That's always between the last two
+  frames, so nothing has to be guessed. It's a 70th of a second later than it would be.
+- **What moves in between:** the player's eyes; floors, ceilings, walls and their textures; whatever stands or flies, and
+  how models are turned; and the weapon. Sprites change their pictures, and light and the displays change, once a frame.
+- **What goes farther than 20 in a frame** is put there at once, as by a chute.
+
+### The code
+
 - `Mission` (`src/engines/jedi/world/mission.h`) runs a level: its `Player`,
   `Collision` and `Machinery`, from a `PlayerControls`, what the hands do.
 - `MissionPlay` (`src/engines/jedi/game/mission_play.h`) puts it on the screen, with
@@ -183,6 +197,8 @@ down.
 
 ## Sources and checks
 
+- **More pictures than frames:** in 500 frames of the Secret Base, drawn once in between, each frame's last picture was
+  that without, to the pixel, and the player's way was the same. By the tests: `jedi.unit.extras`.
 - **Where the facts come from:** `DARK.EXE` at the addresses given, and the
   levels.
 - **How it was checked:** the original's own code was run in a processor emulator

@@ -3,6 +3,7 @@
 
 #include "engines/jedi/game/mission_play.h"
 
+#include "engines/jedi/game/extras.h"
 #include "engines/jedi/menus/mission_menu.h"
 
 #include <algorithm>
@@ -49,7 +50,7 @@ MissionPlay::MissionPlay(System &system, const GameFiles &files, MenuScreen &scr
                          audio::ImusePlayer &musicPlayer, PlayerFiles &player, Cheats &cheats,
                          const std::map<std::string, std::string> &bindings)
     : _system(system), _files(files), _screen(screen), _musicPlayer(musicPlayer), _player(player), _cheats(cheats),
-      _controls(bindings), _sounds(mixer, files) {
+      _controls(bindings), _sounds(mixer, files), _isSmooth(isSmooth(bindings)) {
 }
 
 Error MissionPlay::run(const std::string &level, int number, Difficulty difficulty, Belongings &carried,
@@ -64,7 +65,7 @@ Error MissionPlay::run(const std::string &level, int number, Difficulty difficul
     Mission mission(std::move(scene), script, *this, carried);
     _music.emplace(_musicPlayer, _files, number);
     mission.setCheats(_cheats);
-    _view.begin(mission, _player.settings);
+    _view.begin(mission, _player.settings, _isSmooth);
     applySettings(mission);
     _music->setMood(MissionMood::kStalk);
     _view.status().show(_player.settings.statusDisplay);
@@ -182,6 +183,8 @@ void MissionPlay::cheat(Cheat cheat, Mission &mission) {
 // 0x10bd1
 MissionPlay::Outcome MissionPlay::play(Mission &mission) {
     uint64_t started = _screen.now(); // when the clock was at 0, had it never stood still
+    int length = kLeastTicks;         // of the last frame
+    uint64_t lastShown = 0;
     while (true) {
         bool asksMenu = false;
         bool opensDataPad = false;
@@ -227,21 +230,41 @@ MissionPlay::Outcome MissionPlay::play(Mission &mission) {
             started += _screen.now() - opened;
         }
 
-        const auto clock = uint32_t(double(_screen.now() - started) * kTicksPerMilli);
-        if (clock < _clock + kLeastTicks) {
-            _screen.wait();
-            continue;
+        const double time = double(_screen.now() - started) * kTicksPerMilli;
+        const auto clock = uint32_t(time);
+        const bool isDue = clock >= _clock + kLeastTicks;
+        if (isDue) {
+            length = int(clock - _clock);
+            _clock = clock;
+            runFrame(mission, length);
         }
-        const int ticks = int(clock - _clock);
-        _clock = clock;
-        const Automap::Controls onMap = _controls.mapControls();
-        mission.run(_controls.take(!_view.map().isShown() || !onMap.isLoose), ticks);
-        _sounds.listenFrom(mission.camera());
-        _view.draw(mission, onMap);
-        if (_view.hasNewColors())
-            _screen.useColors(_view.colors());
-        _screen.presentWhole(_view.picture());
+        const uint64_t now = _screen.now();
+        if (_isSmooth && _clock > 0 && now != lastShown) {
+            // Everything is shown as it was the shortest frame ago, which is
+            // always between the last two.
+            lastShown = now;
+            _view.drawBetween(mission, std::clamp(1 - (_clock + kLeastTicks - time) / length, 0.0, 1.0));
+            _screen.presentWhole(_view.picture());
+        } else if (_isSmooth) {
+            _system.delayMillis(1);
+        } else if (isDue) {
+            _screen.presentWhole(_view.picture());
+        } else {
+            _screen.wait();
+        }
     }
+}
+
+void MissionPlay::runFrame(Mission &mission, int ticks) {
+    const Automap::Controls onMap = _controls.mapControls();
+    mission.run(_controls.take(!_view.map().isShown() || !onMap.isLoose), ticks);
+    _sounds.listenFrom(mission.camera());
+    if (_isSmooth)
+        _view.take(mission, onMap);
+    else
+        _view.draw(mission, onMap);
+    if (_view.hasNewColors())
+        _screen.useColors(_view.colors());
 }
 
 void MissionPlay::takeScreen() {

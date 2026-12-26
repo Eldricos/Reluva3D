@@ -61,6 +61,8 @@ private:
     void setMood(MissionMood mood) override { _music->setMood(mood); }
 
     Outcome play(Mission &mission);
+    /** Has the mission run for some ticks, up to `_clock`. */
+    void runFrame(Mission &mission, int ticks);
     /** Has the mission go by the settings. */
     void applySettings(Mission &mission);
     void keepSettings();
@@ -94,6 +96,7 @@ private:
     std::optional<MissionMusic> _music; // while a mission runs
     MissionView _view;
     DataPadPictures _dataPad;
+    bool _isSmooth;      // whether there are more pictures than frames
     uint32_t _clock = 0; // of the frame being made
     bool _changedSettings = false;
 };

@@ -124,9 +124,10 @@ its facts on their own pages.
 10. **The launcher's checklist** (done but for a person's playthrough): what was left of the settings and keys, the
     joystick, a *Standard* install, and each item below.
     *Done when* `TESTING.md` records the playthrough.
-11. **Beyond the original,** each a setting, off at first: larger pictures
-    and widescreen on the graphics card, and higher frame rates. The mouse
-    can look up and down already, by *Game Controls*.
+11. **Beyond the original** (done), each a setting, off at first: larger pictures
+    and widescreen ([drawing.md](systems/drawing.md#larger-and-wider)), and higher frame
+    rates ([moving.md](systems/moving.md#more-pictures-than-frames)). The mouse
+    can look up and down by *Game Controls*. With all of them off, every picture is as it was.
 
 Phases 5 to 7 are the largest part of the work. The levels only name each kind of
 enemy, and how it behaves is all in `DARK.EXE`.
@@ -158,8 +159,8 @@ choice. The rest are as the page says.
 | Continue Game | Every agent's next mission. The game saves only between missions |
 | The game's own controls | `kSynced`: the keys and the mouse's buttons that `INSTALL.EXE` sets, in `JEDI.CFG` ([jedi-cfg.md](formats/jedi-cfg.md#in-reluva)) |
 | Joystick | A controller stands in for it ([moving.md](systems/moving.md#the-joystick)), read as it is, not by its events: `kRaw` |
-| Manual pause, frame rate | Pause offered: all time is `System::getMillis`', and what's held is let go of after it. 15 to 73 frames a second offered: the original makes none shorter than 2 ticks, and the two were the same with frames of 2 to 15 |
-| Options | *Music Instruments*, as SimAnt has, and *Your Own Levels* |
+| Manual pause, frame rate | Pause offered: all time is `System::getMillis`', and what's held is let go of after it. 15 to 360 frames a second offered. The game itself has 73 at most, as the original makes no frame shorter than 2 ticks, and the two were the same with frames of 2 to 15; more pictures than that are only drawn between its frames, with *Frame Rate* |
+| Options | *Picture Size*, *Widescreen* and *Frame Rate*, each as the original at first; *Music Instruments*, as SimAnt has, and *Your Own Levels* |
 
 ### What's needed
 

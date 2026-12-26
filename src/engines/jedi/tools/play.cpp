@@ -35,7 +35,7 @@ namespace jedi = reluva::jedi;
 constexpr const char *kUsage =
     "usage: reluva-tool jedi play <install> <level> [--difficulty <1 to 3>] [--frame <ticks>] [--all]\n"
     "                             [--machines] [--objects] [--armed] [--dice <number>] [--shots <folder>]\n"
-    "                             [--scale <1 to 16>] [--wide <columns>]\n"
+    "                             [--scale <1 to 16>] [--wide <columns>] [--between <pictures>]\n"
     "                             [--gob <file>] [--keys <file>] <keys>:<frames>...\n"
     "  level: its name, such as SECBASE\n"
     "  --frame: how many of the clock's ticks, 145 a second, there are to a frame; 4 otherwise\n"
@@ -48,6 +48,8 @@ constexpr const char *kUsage =
     "           player's shots then turn towards the enemies seen, as in the game\n"
     "  --scale: how many times as large as 320 by 200 the pictures are\n"
     "  --wide: how many columns the screen has, 320 as the original's\n"
+    "  --between: how many more pictures there are on the way to each frame, all of which are then\n"
+    "             written, as between-<number>\n"
     "  --gob: the player's own levels, which come before the game's\n"
     "  --keys: a file with more of what follows, parted by blanks\n"
     "  keys: f forward, b back, l and r turning left and right, L and R stepping aside, s speed, w slow,\n"
@@ -221,6 +223,7 @@ int cmdPlay(int argc, char **argv) {
     int difficulty = 1;
     int ticks = 4;
     jedi::ScreenSize on;
+    int between = 0;
     bool tellsAll = false;
     bool tellsMachines = false;
     bool tellsObjects = false;
@@ -240,6 +243,8 @@ int cmdPlay(int argc, char **argv) {
             on.scale = std::clamp(std::atoi(argv[++i]), 1, 16);
         else if (!std::strcmp(argv[i], "--wide") && i + 1 < argc)
             on.width = std::clamp(std::atoi(argv[++i]), jedi::kScreenWidth, 4 * jedi::kScreenWidth) & ~1;
+        else if (!std::strcmp(argv[i], "--between") && i + 1 < argc)
+            between = std::clamp(std::atoi(argv[++i]), 0, 100);
         else if (!std::strcmp(argv[i], "--gob") && i + 1 < argc)
             places.playerGob = argv[++i];
         else if (!std::strcmp(argv[i], "--all"))
@@ -300,12 +305,22 @@ int cmdPlay(int argc, char **argv) {
     if (!shots.empty()) {
         jedi::GameSettings settings;
         settings.screenSize = 0; // the whole screen, which isn't what the game starts with
-        teller.view.begin(mission, settings);
+        teller.view.begin(mission, settings, between > 0);
     }
     const auto show = [&](const std::string &name) {
         system.setPalette(teller.view.colors().colors.data(), 0, 256);
         system.updateScreen(teller.view.picture());
         jedi::ShotSystem::write(shots / (name + ".png"), system.picture());
+    };
+    int drawn = 0;
+    const auto draw = [&](const jedi::Automap::Controls &mapControls) {
+        if (between == 0)
+            return teller.view.draw(mission, mapControls);
+        teller.view.take(mission, mapControls);
+        for (int i = 1; i <= between + 1; ++i, ++drawn) {
+            teller.view.drawBetween(mission, double(i) / (between + 1));
+            show("between-" + std::to_string(drawn));
+        }
     };
     if (tellsMachines)
         watcher.tell(mission.scene());
@@ -359,7 +374,7 @@ int cmdPlay(int argc, char **argv) {
             teller.clock = mission.clock() + uint32_t(ticks);
             mission.run(controls, ticks);
             if (!shots.empty())
-                teller.view.draw(mission, mapControls);
+                draw(mapControls);
             if (tellsMachines)
                 watcher.tell(mission.scene());
             if (tellsObjects)

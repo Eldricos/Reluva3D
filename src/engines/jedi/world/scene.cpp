@@ -70,6 +70,10 @@ bool isWithin(const SceneSector &sector, Fixed x, Fixed z) {
 
 } // namespace
 
+bool SceneSector::has(const Level::Vertex &place) const {
+    return !walls.empty() && isWithin(*this, place.x, place.z);
+}
+
 // 0x5a888
 void Scene::measureWall(SceneWall &wall, const SceneSector &own) const {
     const auto pixels = [](Fixed top, Fixed bottom) { return Fixed(uint32_t(subtract(bottom, top)) * kWallPixels); };
