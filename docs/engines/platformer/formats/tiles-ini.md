@@ -16,7 +16,8 @@ read ([art.md](../systems/art.md)). Up to 4096 tiles.
 
 Any PNG, its width and height multiples of 16 (what's left over is
 unused). Tile 0 is always empty, whatever the picture has there. A pixel
-whose alpha is under 128 is clear.
+whose alpha is under 128 is clear, and one of 128 or more is drawn as it
+is: nothing is drawn half see-through.
 
 ### tiles.ini
 
@@ -162,8 +163,9 @@ letters as `TileCondition`, and Check's problems with them from
 The editor sets each tile's settings and groups and saves `tiles.ini`, then reads
 it back as the game will; for a game using the engine's tiles it saves
 them as `tiles.png` first, so that the settings go with the tiles they're
-for. Its Pixels panel draws a tile's picture and saves `tiles.png`
-([editor.md](../systems/editor.md#the-pixels-panel)). A `tiles.png` or
+for. Its Pixels panel draws a tile's picture and saves `tiles.png`,
+and adds rows of clear tiles to it, `tiles.ini` left as it was
+([editor.md](../systems/editor.md#adding-tiles)). A `tiles.png` or
 `tiles.ini` it couldn't read is saved over only once the maker says to
 ([editor.md](../systems/editor.md#tiles)). Saving `tiles.ini`, it keeps
 its comments with the tile's line, group or section they come before

@@ -37,6 +37,7 @@ const Color kYellow = {255, 255, 85};
 const Color kWhite = {255, 255, 255};
 const Color kBlack = {0, 0, 0};
 const Color kRed = {255, 96, 96};
+const Color kSelectColour = {48, 80, 160}; // behind text selected
 
 // A rule's neighbours as a 3 x 3 grid, row by row, its place in the middle (0).
 constexpr uint8_t kRuleCells[9] = {
@@ -2039,8 +2040,8 @@ void Editor::drawHelp() {
         "F5             Try the level (Shift+F5: from the mouse)",
         "Esc            Back; then leave the editor",
         "",
-        "Pixels: D pencil, F fill, P pick, H handle, [ ] the",
-        "tile or frame before or after; Esc back to the level.",
+        "Pixels: D pencil F fill P pick H handle L line B box",
+        "O ellipse (Shift: filled) S select T turn, [ ] step.",
         "The back plane is scenery; the front plane is what the",
         "player stands on, and its tiles' settings say how.",
     };
@@ -2084,13 +2085,14 @@ void Editor::drawTextBox() {
     const TextEdit &t = _field.edit;
     canvas::text(_screen, x + 8, y + 6, clip(_field.label, kBoxColumns * font::kAdvance), kYellow);
     canvas::text(_screen, x + 8, y + h - kRowH - 4,
-                 text::format("%d of %d characters. Enter: new line; Ctrl+Enter: done; Esc: cancel",
+                 text::format("%d of %d characters. Enter: new line; Ctrl+Enter: done; Esc: cancel; Ctrl+F: find",
                               int(t.text().size()), int(kMaxTyped)),
                  kLabelColour);
     // The lines typed, scrolled to keep the cursor in sight.
-    const int textX = x + 8;
-    const int textY = y + 6 + 2 * kRowH;
-    const int rows = (h - 5 * kRowH) / kRowH;
+    const Region area = boxText();
+    const int textX = area.x;
+    const int textY = area.y;
+    const int rows = boxRows();
     const std::vector<size_t> starts = t.lineStarts(kBoxColumns);
     int line = 0;
     int column = 0;
@@ -2104,6 +2106,7 @@ void Editor::drawTextBox() {
         if (!shown.empty() && shown.back() == '\n')
             shown.pop_back();
         const int ly = textY + (i - _field.top) * kRowH;
+        drawSelected(t, kBoxColumns, i, textX, ly);
         canvas::text(_screen, textX, ly, shown, kWhite);
         // A line that ends in a line break says so, faintly.
         if (to > from && t.text()[to - 1] == '\n')
@@ -2132,9 +2135,43 @@ void Editor::drawTextBox() {
         canvas::text(_screen, previewX + 6, textY + 7 + int(i) * font::kLineHeight, shown[i], kWhite);
 }
 
+void Editor::drawSelected(const TextEdit &t, int columns, int line, int x, int y) {
+    int first = 0;
+    int last = 0;
+    if (t.selectedColumns(columns, line, first, last))
+        canvas::fill(_screen, x + first * font::kAdvance, y - 1, (last - first) * font::kAdvance, kRowH, kSelectColour);
+}
+
+Editor::Region Editor::boxText() const {
+    // In the box drawTextBox draws over the level and the panel, below its label.
+    return {12, kMapTop + 8 + 2 * kRowH, kBoxColumns * font::kAdvance, boxRows() * kRowH};
+}
+
+int Editor::boxRows() const {
+    return (kMapH - 4 - 5 * kRowH) / kRowH;
+}
+
 void Editor::drawStatus() {
     const int y = kEditorH - kStatusH;
     canvas::fill(_screen, 0, y, kEditorW, kStatusH, kPanelColour);
+    if (_finding && findIn()) {
+        const int tx = canvas::text(_screen, 4, y + 2, "Find: ", kYellow);
+        const std::string &text = _findEdit.text();
+        int first = 0;
+        int last = 0;
+        if (_findEdit.selectedColumns(int(kMaxTyped) + 1, 0, first, last))
+            canvas::fill(_screen, tx + first * font::kAdvance, y + 1, (last - first) * font::kAdvance, kStatusH - 2,
+                         kSelectColour);
+        const int end = canvas::text(_screen, tx, y + 2, text, kTextColour);
+        canvas::text(_screen, std::max(end + 12, 300), y + 2, "Enter or F3: next; Shift: the one before; Esc: done",
+                     kLabelColour);
+        int line = 0;
+        int column = 0;
+        _findEdit.cursorAt(int(kMaxTyped) + 1, line, column);
+        if (_sys.getMillis() / 400 % 2 == 0)
+            canvas::fill(_screen, tx + column * font::kAdvance - 1, y + 1, 1, kStatusH - 2, kYellow);
+        return;
+    }
     if (_field.active && !_field.box) {
         // The text scrolled to keep the cursor in sight, '~' at an end where there's more.
         const std::string label = _field.label + ": ";

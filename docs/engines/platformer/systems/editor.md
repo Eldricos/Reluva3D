@@ -123,6 +123,37 @@ wrapped at 40 characters, page by page of 14 lines
 ([front-end.md](front-end.md#playing)). A text has up to 4096
 characters; spaces at its ends are trimmed.
 
+The box and the Texts panel ([below](#the-games-texts)) are typed alike:
+
+- A line is broken after the last space that fits, a space just past its
+  end hanging on it; a word longer than a line is broken where it fills
+  it. A UTF-8 character of several bytes is one column, and is moved
+  over, selected and deleted whole.
+- Shift with the arrows, Home, End, PgUp, PgDn, Ctrl+Home or Ctrl+End
+  selects as it moves; so does a drag in the lines, or Shift and a click,
+  and a double click selects a word (its letters, digits and `_`, or a
+  run of spaces, or one of the rest). Ctrl+A selects the whole text. What's
+  selected is drawn on blue, a line break in it as a column past its
+  line's end. A move without Shift drops the selection, Left and Right to
+  its ends.
+- What's typed takes the selection's place; Backspace and Delete take it
+  away.
+- Ctrl+C copies the selection, Ctrl+X cuts it and Ctrl+V pastes, on the
+  system's clipboard, so that text goes to and from other programs; the
+  editor keeps what was copied too, for a system without one. Pasted,
+  `\r\n` and `\r` are line breaks, a tab is a space, a line break is a
+  space in a text of one line, a whole UTF-8 character of several bytes is
+  kept and bytes that aren't one are left out.
+- Ctrl+F looks for text, typed on the status line (what's selected,
+  first): Enter or F3 finds the next, Shift with either the one before,
+  letters in either case, going round from the other end with the status
+  line saying so; Esc puts it away. F3 and Shift+F3 go on finding it in the
+  text.
+
+These keys are the text's while it's typed, the level's Ctrl+C, Ctrl+X and
+Ctrl+V among them; a field of one line on the status line has all but
+finding.
+
 Shift and a click on an object adds it to those chosen, or takes it out
 (Shift and a drag still sizes an area); Shift and a drag from where
 there's no object draws a box, and adds every object whose tile, its top
@@ -362,22 +393,57 @@ animation's frames in turn, six a second.
 On the right: the tile or frame, `[` and `]` (or the row, left and
 right) going to the one before or after, round all the tiles but 0 or all
 the frames either art has; the tools, Pencil (D), Fill (F), Pick (P) and,
-for a frame, Handle (H); Flip, which turns the picture round left to
-right, its handle with it; Undo and Redo. The palette is clear first,
-then the engine's 16 colours and its skin tone, then the colours the
-picture has, the most used first. Drawing With is the colour, typed as
-`#rrggbb` (empty for clear), and Red, Green and Blue each step it by 17,
-left-click up and right-click down, so that the EGA's colours are on
-the steps. A frame has Size, typed as its width and height (1 to 512
-each; made bigger, the new pixels are clear, its top left where it was)
-and Handle, typed or put with the Handle tool, which a click or a drag
-puts on the pixel under the mouse, inside the frame or out.
+for a frame, Handle (H), then Line (L), Box (B), Ellipse (O) and Select
+(S); Filled, which the Box and the Ellipse draw with their insides (Shift+B
+and Shift+O choose them so, B and O without); Flip, which turns the
+selection, or the whole picture, round left to right, and Turn (T), a
+quarter round clockwise; Clear (or Delete, with a selection); Copy and
+Paste; Undo and Redo; for a tile, Add Tiles ([below](#adding-tiles)). The
+palette is clear first, then the engine's 16 colours and its skin tone,
+then the colours the picture has, the most used first. Drawing With is the
+colour, typed as `#rrggbb` (empty for clear), and Red, Green and Blue each
+step it by 17, left-click up and right-click down, so that the EGA's
+colours are on the steps. A frame has Size, typed as its width and height
+(1 to 512 each; made bigger, the new pixels are clear, its top left where
+it was) and Handle, typed or put with the Handle tool, which a click or a
+drag puts on the pixel under the mouse, inside the frame or out.
+
+A colour is drawn whole or is clear: the game draws a pixel whose alpha is
+128 or more as it is and the rest not at all, in tiles and frames alike
+([tiles-ini.md](../formats/tiles-ini.md#tilespng)), so the panel has no
+colours half see-through; a pixel of a picture made elsewhere keeps its
+alpha till it's drawn over.
 
 The Pencil draws the colour on each pixel the mouse is dragged over,
 however quickly; Fill gives the colour to the pixels of the one clicked's
 colour joined to it across and down, every clear pixel counting as one
-colour; Pick takes a pixel's colour. The right button draws clear, with
-the Pencil and Fill. A click and what it's held for, a flip, a size or a
+colour; Pick takes a pixel's colour. Line, Box and Ellipse are dragged
+from a pixel to another: the shape is drawn as the mouse moves, from the
+picture as it was when the button went down, and stays at the picture's
+edge when the mouse goes past it. A line is the same pixels whichever end
+it's drawn from; a box and an ellipse are drawn in the box whose corners
+are the two pixels, the ellipse touching its sides, worked out in whole
+numbers, so that the same drag always draws the same pixels. The right
+button draws clear, with all but Pick and Select.
+
+Select is dragged as a box over the pixels; the right button or Esc drops
+it, and Ctrl+A selects them all. The selection is framed in yellow, and
+kept as the panel goes to another tile or frame, cut to its size. Flip,
+Turn, Clear, Ctrl+C and Ctrl+X take the selection where there is one, and
+the whole picture where there isn't. Ctrl+C copies it, Ctrl+X too, leaving
+it clear; Ctrl+V pastes what was copied with its top left on the pixel
+under the mouse, or, with the mouse off the picture, on the selection's
+top left, or the picture's, its clear pixels too, cut off at the edges;
+what's pasted is then the selection. What was copied stays while the
+editor is open, so a tile's picture, or a part, goes into another tile or
+a frame; it's the editor's own, not the system's clipboard. A selection
+turned goes round its top left, its height becoming its width; the whole
+of a frame turned is as wide as it was high, its handle going round with
+it, and goes where it fits in sprites.png when it's saved, as a frame
+made another size does.
+
+A click and what it's held for, a shape dragged, a flip, a turn, a paste,
+a cut, a clear, tiles added, a size or a
 handle typed is one step of the panel's own undo, which Ctrl+Z and
 Ctrl+Y (and the toolbar's Undo and Redo) are while the panel is open: the
 level's history is left as it is. Undo goes back to the tile or frame
@@ -395,7 +461,8 @@ game.ini, the sprites first:
   `tiles.png` of its own gets the engine's tiles written out, with the
   tile drawn, and `tiles.ini` with their settings and groups, as saving
   the tiles' settings does ([below](#tiles)); a game with its own keeps
-  its `tiles.ini` as it is, unless the settings changed too.
+  its `tiles.ini` as it is, unless the settings changed too. Tiles added
+  make it taller, and stay through the sprites' save before it.
 - **A frame**: `sprites.png`, the game's own frames, and `sprites.ini`
   if it doesn't say where each is already. A frame of the engine's goes
   into the game's sheet, as it is drawn, alone: the game's other frames
@@ -414,8 +481,26 @@ says so and it stays to be saved again. A `tiles.png`, `tiles.ini`,
 `sprites.png` or `sprites.ini` the editor couldn't read is saved over
 only once the maker says to, asked as each save comes to it (Save Over
 or Don't Save); the level is saved either way. Leaving with pictures not
-saved asks, as with any change. Esc, Done, or a panel's, layer's or
+saved asks, as with any change. Esc (once the selection's dropped), Done, or a panel's, layer's or
 tool's button on the toolbar goes back to the level.
+
+#### Adding tiles
+
+Add Tiles makes `tiles.png` a row of tiles taller, as many as the picture
+is wide (16, for the engine's), numbered on from the last, all clear, and
+opens the first to draw; the panel says how many tiles there are now. The
+new tiles have no settings, the others keep theirs, and `tiles.ini` and its
+groups are as they were: they're the palette's at once, to paint with and
+to give settings and groups like any other. A picture whose height isn't
+a multiple of 16 has the pixels below its last whole row cleared for the
+new row (and given back when it's undone). A game has 4096 tiles at most,
+so a picture that holds them has no room for more. Undo takes the new row
+away while nothing has its tiles: not once `tiles.png` has been saved with
+them, since another level may have them then, nor while the level open, a
+tile's settings (one turning into a new tile among them) or a group has one
+of them; the status line says which, and the step stays to be undone once
+that's taken away. Saved, the new tiles are in `tiles.png`, and the game
+reads them as it reads the others.
 
 ### The game's own enemy types
 
@@ -451,9 +536,10 @@ levels; Check names them.
 T, or Story, Ending, Readme at the Game panel's foot, puts the game's
 `story.txt`, `ending.txt` and `readme.txt` in place of the level, one at
 a time, chosen by the buttons at the panel's top (a `*` on one changed
-and not saved). The text is typed in a box 74 characters wide (a UTF-8 character of
-several bytes is one), lines longer than that run on below; the arrows, Home, End, PgUp and PgDn, and
-Ctrl+Home and Ctrl+End move the cursor, as a click or drag in the box
+and not saved). The text is typed in a box 74 characters wide, its
+lines broken at words, and selected, copied, pasted and searched, as the
+sign's box is ([above](#typing)); the arrows, Home, End, PgUp and PgDn, and
+Ctrl+Home and Ctrl+End move the cursor, as a click in the box
 does, and the wheel moves it three lines. Lines of `[page]` and
 `[picture ...]` are drawn in another colour. Under the box, the story and
 the ending are drawn as the game shows them, at its own size, with the
@@ -477,7 +563,8 @@ text's markup and pictures, line by line, and whether `title.png` and
 
 Ctrl+Z and Ctrl+Y (or Ctrl+Shift+Z) undo and redo the text's own
 changes, up to 200 a text, letters typed together, or deleted together,
-one step; the level's history isn't touched. Ctrl+S saves the texts
+one step; a paste, a cut and a selection deleted are a step each, and what's
+typed over a selection begins one. The level's history isn't touched. Ctrl+S saves the texts
 changed with the level, and leaving with one changed asks first, as for
 the level. Esc goes back to the level. A file over 1 MiB, or one that
 can't be read, isn't opened: the status line says so, and it's left as
@@ -604,13 +691,18 @@ and writes it with `saveLevel`; trying a level runs the game's own `World`,
 and a demo recorded is written with `writeDemo`.
 `reachPaths` (`src/engines/platformer/editor/reach.cpp`) runs a copy of
 the `World` for each path; `TextEdit` (`text_edit.cpp`) is the text
-being typed with its cursor; `level_files.cpp` finds and changes the
+being typed with its cursor, its selection, its lines broken at words and
+its search; the clipboard is the system's (`System::setClipboardText`
+and `clipboardText`, in `src/common/system.h`, SDL's in the SDL backend,
+one of its own in `HeadlessSystem`); `level_files.cpp` finds and changes the
 names of a level in levels, game.ini and saved games. `autotile`
 (`autotile.cpp`) works out what painting with a group changes, from the
 level as it is, without changing it, so that the editor can tell the
 history before it does. `pixel_edit.cpp` holds the picture operations,
-`putFrame` and the Pixels panel's history, `PixelHistory`, which keeps
-each step's tile or frame whole, as they're small; `editor_pixels.cpp`
+the shapes (`pixels::line`, `box` and `ellipse`, the last after A. Zingl's
+integer method for an ellipse in any box), `putFrame` and the Pixels
+panel's history, `PixelHistory`, which keeps each step's tile or frame
+whole, as they're small, and for tiles added the height `tiles.png` had; `editor_pixels.cpp`
 is the panel. `editor_texts.cpp` is the game's texts, its preview drawn
 by the front end's own `drawTitleScreen` and `drawTextScreen`
 (`src/engines/platformer/frontend/game.cpp`).

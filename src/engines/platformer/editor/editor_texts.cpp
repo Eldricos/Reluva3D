@@ -169,7 +169,7 @@ std::vector<std::string> Editor::textProblems() const {
     return storyProblems(_dir, _art, _texts[size_t(_textShown)].edit.text());
 }
 
-void Editor::changeText(int run, const std::function<void(TextEdit &)> &change) {
+void Editor::changeText(int run, const std::function<void(TextEdit &)> &change, bool fresh) {
     TextFile &f = shownText();
     if (!f.readable)
         return;
@@ -177,7 +177,7 @@ void Editor::changeText(int run, const std::function<void(TextEdit &)> &change) 
     change(f.edit);
     if (f.edit.text() == before.first)
         return;
-    if (run == 0 || run != f.run || f.undo.empty()) {
+    if (fresh || run == 0 || run != f.run || f.undo.empty()) {
         f.undo.push_back(before);
         if (f.undo.size() > kUndoSteps)
             f.undo.erase(f.undo.begin());
@@ -188,7 +188,7 @@ void Editor::changeText(int run, const std::function<void(TextEdit &)> &change) 
 }
 
 void Editor::textType(const std::string &typed) {
-    changeText(1, [&](TextEdit &t) { t.insert(typed); });
+    changeText(1, [&](TextEdit &t) { t.insert(typed); }, shownText().edit.selecting());
 }
 
 void Editor::undoText() {
@@ -201,8 +201,7 @@ void Editor::undoText() {
     const auto [text, cursor] = f.undo.back();
     f.undo.pop_back();
     f.edit = TextEdit(text, true, kMaxGameText);
-    while (f.edit.cursor() > cursor)
-        f.edit.left();
+    f.edit.setCursor(cursor);
     f.run = 0;
     textCursorMoved();
 }
@@ -217,8 +216,7 @@ void Editor::redoText() {
     const auto [text, cursor] = f.redo.back();
     f.redo.pop_back();
     f.edit = TextEdit(text, true, kMaxGameText);
-    while (f.edit.cursor() > cursor)
-        f.edit.left();
+    f.edit.setCursor(cursor);
     f.run = 0;
     textCursorMoved();
 }
@@ -243,11 +241,11 @@ bool Editor::textKey(const Event &ev) {
     TextEdit &t = f.edit;
     const bool ctrl = (ev.mods & keymod::kCtrl) != 0;
     const bool shift = (ev.mods & keymod::kShift) != 0;
-    const auto moved = [&] {
+    if (moveKey(t, ev, kTextsColumns, textRows() - 1)) {
         f.run = 0;
         textCursorMoved();
         return true;
-    };
+    }
     if (ctrl) {
         switch (ev.key) {
         case 's':
@@ -258,12 +256,24 @@ bool Editor::textKey(const Event &ev) {
         case 'y':
             redoText();
             return true;
-        case key::kHome:
-            t.start();
-            return moved();
-        case key::kEnd:
-            t.end();
-            return moved();
+        case 'c':
+            copyText(t.selected());
+            return true;
+        case 'x':
+            // A cut, or a paste, is a step of its own to undo.
+            if (t.selecting()) {
+                copyText(t.selected());
+                changeText(0, [](TextEdit &e) { e.cut(); });
+            }
+            return true;
+        case 'v': {
+            const std::string pasted = pastedText();
+            changeText(0, [&](TextEdit &e) { e.paste(pasted); });
+            return true;
+        }
+        case 'f':
+            openFind();
+            return true;
         default:
             return true;
         }
@@ -272,6 +282,9 @@ bool Editor::textKey(const Event &ev) {
     case key::kF1:
     case key::kF1 + 4: // F5
         return false;
+    case key::kF1 + 2: // F3
+        findNext(shift);
+        return true;
     case key::kEscape:
         _panel = Panel::kPalette;
         message("");
@@ -281,49 +294,160 @@ bool Editor::textKey(const Event &ev) {
         changeText(0, [](TextEdit &e) { e.insert("\n"); });
         return true;
     case key::kBackspace:
-        changeText(2, [](TextEdit &e) { e.backspace(); });
-        return true;
     case key::kDelete:
-        changeText(2, [](TextEdit &e) { e.erase(); });
+        // A selection deleted is a step of its own; characters deleted one after another go together.
+        changeText(t.selecting() ? 0 : 2, [&](TextEdit &e) { ev.key == key::kBackspace ? e.backspace() : e.erase(); });
         return true;
-    case key::kLeft:
-        t.left();
-        return moved();
-    case key::kRight:
-        t.right();
-        return moved();
-    case key::kUp:
-        t.up(kTextsColumns);
-        return moved();
-    case key::kDown:
-        t.down(kTextsColumns);
-        return moved();
-    case key::kHome:
-        t.home(kTextsColumns);
-        return moved();
-    case key::kEnd:
-        t.lineEnd(kTextsColumns);
-        return moved();
-    case key::kPageUp:
-    case key::kPageDown:
-        for (int i = 0; i < textRows() - 1; ++i)
-            ev.key == key::kPageUp ? t.up(kTextsColumns) : t.down(kTextsColumns);
-        return moved();
     default:
         // The rest are typed, and come as text; none is the level's while the text takes them.
         return true;
     }
 }
 
-void Editor::textMouse(int sx, int sy) {
+void Editor::textMouse(const Event &ev, bool drag) {
     TextFile &f = shownText();
-    if (sx < kBoxX - 3 || sx >= kBoxX + kTextsColumns * font::kAdvance + 3 || sy < (kMapTop + kBoxTop) ||
-        sy >= (kMapTop + kBoxTop) + textRows() * kRowH)
+    const int y = kMapTop + kBoxTop;
+    if (!drag && (ev.mouseX < kBoxX - 3 || ev.mouseX >= kBoxX + kTextsColumns * font::kAdvance + 3 || ev.mouseY < y ||
+                  ev.mouseY >= y + textRows() * kRowH))
         return;
-    f.edit.moveTo(kTextsColumns, f.top + (sy - (kMapTop + kBoxTop)) / kRowH,
-                  (sx - kBoxX + font::kAdvance / 2) / font::kAdvance);
+    pointText(f.edit, kTextsColumns, f.top, kBoxX, y, ev, drag);
     f.run = 0;
     textCursorMoved();
+}
+
+bool Editor::moveKey(TextEdit &t, const Event &ev, int columns, int rows) {
+    const bool ctrl = (ev.mods & keymod::kCtrl) != 0;
+    const bool shift = (ev.mods & keymod::kShift) != 0;
+    switch (ev.key) {
+    case 'a':
+        if (!ctrl)
+            return false;
+        t.selectAll();
+        return true;
+    case key::kLeft:
+        t.left(shift);
+        return true;
+    case key::kRight:
+        t.right(shift);
+        return true;
+    case key::kUp:
+        t.up(columns, shift);
+        return true;
+    case key::kDown:
+        t.down(columns, shift);
+        return true;
+    case key::kHome:
+        ctrl ? t.start(shift) : t.home(columns, shift);
+        return true;
+    case key::kEnd:
+        ctrl ? t.end(shift) : t.lineEnd(columns, shift);
+        return true;
+    case key::kPageUp:
+    case key::kPageDown:
+        for (int i = 0; i < std::max(1, rows); ++i)
+            ev.key == key::kPageUp ? t.up(columns, shift) : t.down(columns, shift);
+        return true;
+    default:
+        return false;
+    }
+}
+
+void Editor::pointText(TextEdit &t, int columns, int top, int x, int y, const Event &ev, bool drag) {
+    // Rounded down, above the box too, so that a drag above it goes up a line.
+    const int dy = ev.mouseY - y;
+    const int line = top + (dy >= 0 ? dy / kRowH : -((kRowH - 1 - dy) / kRowH));
+    const int column = std::max(0, (ev.mouseX - x + font::kAdvance / 2) / font::kAdvance);
+    t.moveTo(columns, line, column, drag || (ev.mods & keymod::kShift) != 0);
+    if (!drag && ev.clicks >= 2)
+        t.selectWord();
+}
+
+void Editor::copyText(const std::string &text) {
+    if (text.empty()) {
+        message("Nothing is selected to copy");
+        return;
+    }
+    // Kept here as well, for a system whose clipboard is gone or that has none.
+    _textClip = text;
+    _sys.setClipboardText(text);
+}
+
+std::string Editor::pastedText() {
+    std::string text;
+    if (!_sys.clipboardText(text))
+        text = _textClip;
+    return text;
+}
+
+TextEdit *Editor::findIn() {
+    if (_field.active)
+        return _field.box ? &_field.edit : nullptr;
+    return _panel == Panel::kTexts ? &shownText().edit : nullptr;
+}
+
+void Editor::openFind() {
+    if (!findIn())
+        return;
+    // What's selected, a line of it, is what's looked for first.
+    TextEdit *in = findIn();
+    std::string what = in->selecting() ? in->selected() : _findText;
+    what = what.substr(0, what.find('\n'));
+    _findEdit = TextEdit(what, false, 200);
+    _findEdit.selectAll();
+    _finding = true;
+    syncTextInput();
+}
+
+void Editor::findKey(const Event &ev) {
+    const bool shift = (ev.mods & keymod::kShift) != 0;
+    const bool ctrl = (ev.mods & keymod::kCtrl) != 0;
+    switch (ev.key) {
+    case key::kReturn:
+    case key::kKpEnter:
+    case key::kF1 + 2: // F3
+        _findText = _findEdit.text();
+        findNext(shift);
+        return;
+    case key::kEscape:
+        _finding = false;
+        syncTextInput();
+        message("");
+        return;
+    case key::kBackspace:
+        _findEdit.backspace();
+        return;
+    case key::kDelete:
+        _findEdit.erase();
+        return;
+    default:
+        break;
+    }
+    if (ctrl && ev.key == 'v')
+        _findEdit.paste(pastedText());
+    else if (ctrl && ev.key == 'c')
+        copyText(_findEdit.selected());
+    else
+        moveKey(_findEdit, ev, int(kMaxTyped) + 1, 1);
+}
+
+void Editor::findNext(bool back) {
+    TextEdit *in = findIn();
+    if (!in)
+        return;
+    if (_findText.empty()) {
+        openFind();
+        return;
+    }
+    bool wrapped = false;
+    if (!in->find(_findText, back, &wrapped)) {
+        message("\"" + _findText + "\" isn't in the text");
+        return;
+    }
+    if (!_field.active) {
+        shownText().run = 0;
+        textCursorMoved();
+    }
+    message(wrapped ? "Found, going round from the " + std::string(back ? "end" : "start") : std::string("Found"));
 }
 
 bool Editor::textProblemAt(const Problem &problem, GameText &which, int &line) const {
@@ -343,7 +467,7 @@ bool Editor::textProblemAt(const Problem &problem, GameText &which, int &line) c
 }
 
 void Editor::syncTextInput() {
-    const bool on = !_test && (_field.active || _panel == Panel::kTexts);
+    const bool on = !_test && (_field.active || _panel == Panel::kTexts || _finding);
     if (on != _textInput) {
         _sys.setTextInput(on);
         _textInput = on;
@@ -379,6 +503,7 @@ void Editor::drawTexts() {
         const size_t begins = from == 0 ? 0 : t.text().rfind('\n', from - 1) + 1;
         const size_t ends = std::min(t.text().find('\n', begins), t.text().size());
         const bool markup = _textShown != GameText::kReadme && markupLine(t.text().substr(begins, ends - begins));
+        drawSelected(t, kTextsColumns, i, kBoxX, (kMapTop + kBoxTop) + (i - f.top) * kRowH);
         canvas::text(_screen, kBoxX, (kMapTop + kBoxTop) + (i - f.top) * kRowH, shown, markup ? kMarkup : kWhite);
     }
     if (_sys.getMillis() / 400 % 2 == 0)

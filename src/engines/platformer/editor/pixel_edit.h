@@ -41,6 +41,20 @@ bool put(image::Image &img, int x, int y, Rgba colour);
 int fill(image::Image &img, int x, int y, Rgba colour);
 /** Turns the picture round left to right. */
 void mirror(image::Image &img);
+/** Turns the picture a quarter round clockwise: `w` x `h` becomes `h` x `w`. */
+void turn(image::Image &img);
+/**
+ * Shapes of whole pixels, from (x0, y0) to (x1, y1), each end's pixel in
+ * them, clipped to the picture; the same for the same ends whichever is
+ * first. A box or an ellipse is drawn within the box those two pixels are
+ * the corners of; `filled`, its inside too.
+ * @return Whether a pixel changed.
+ */
+///@{
+bool line(image::Image &img, int x0, int y0, int x1, int y1, Rgba colour);
+bool box(image::Image &img, int x0, int y0, int x1, int y1, Rgba colour, bool filled);
+bool ellipse(image::Image &img, int x0, int y0, int x1, int y1, Rgba colour, bool filled);
+///@}
 /** A `w` x `h` part of the picture from (x, y); clear where it's past the picture. */
 image::Image cut(const image::Image &img, int x, int y, int w, int h);
 /** Copies `from` into `into` with its top left at (x, y), clipped, its clear pixels too. */
@@ -92,6 +106,12 @@ struct PixelState {
     int handleX = 0;
     int handleY = 0;
     bool own = true; // a frame: the game's own, not the engine's
+    // A step that made tiles.png taller (undone, or redone): its height to go back to, in pixels, 0 for any other
+    // step; what was below its last whole row of tiles, which the new row cleared; and how many times the tiles had
+    // been saved, since a save lets other levels use the new tiles.
+    int tilesHeight = 0;
+    image::Image tilesBelow;
+    int tileSaves = 0;
 };
 
 /**

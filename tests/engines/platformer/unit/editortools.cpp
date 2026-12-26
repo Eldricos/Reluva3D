@@ -385,8 +385,10 @@ void testTextEdit(const std::filesystem::path &) {
     CHECK(one.text() == "elp!xl");
 
     // Columns count characters, as the font draws them: "é" is one, though two bytes.
-    TextEdit accents("\xc3\xa9t\xc3\xa9 ab", true);
-    CHECK((accents.lineStarts(3) == std::vector<size_t>{0, 5, 8}));
+    TextEdit accents("\xc3\xa9t\xc3\xa9\xc3\xa9"
+                     "ab",
+                     true);
+    CHECK((accents.lineStarts(3) == std::vector<size_t>{0, 5, 9}));
     int accentLine = 0;
     int accentColumn = 0;
     accents.cursorAt(3, accentLine, accentColumn);
@@ -453,6 +455,309 @@ void testTextEdit(const std::filesystem::path &) {
     TextEdit at("\xc3\xa9\xc3\xa9\n", true);
     at.moveTo(10, 0, 1);
     CHECK(at.cursor() == 2);
+}
+
+// Lines shown are broken after the last space that fits, a space just past the end hanging on; a word longer than a
+// line where it fills it.
+void testTextWrap(const std::filesystem::path &) {
+    TextEdit words("one two three", true);
+    CHECK((words.lineStarts(8) == std::vector<size_t>{0, 8}));
+    CHECK((words.lineStarts(7) == std::vector<size_t>{0, 8}));
+    CHECK((words.lineStarts(5) == std::vector<size_t>{0, 4, 8, 13}));
+    CHECK((words.lineStarts(40) == std::vector<size_t>{0}));
+    // End goes to before the space a line's broken at.
+    words.start();
+    words.lineEnd(8);
+    CHECK(words.cursor() == 7);
+    words.down(8);
+    int line = 0;
+    int column = 0;
+    words.cursorAt(8, line, column);
+    CHECK(line == 1 && column == 5);
+    TextEdit longWord("abcdefghij kl", true);
+    CHECK((longWord.lineStarts(4) == std::vector<size_t>{0, 4, 8, 11}));
+    // A space hanging before a line break makes no empty line of its own.
+    TextEdit hanging("abc \nd", true);
+    CHECK((hanging.lineStarts(3) == std::vector<size_t>{0, 5}));
+    // A word of characters of several bytes is broken between characters.
+    TextEdit accents("\xc3\xa9\xc3\xa9\xc3\xa9 \xc3\xa9", true);
+    CHECK((accents.lineStarts(2) == std::vector<size_t>{0, 4, 7}));
+}
+
+// Selecting with the moves, typing and deleting over it, cutting and pasting, a word, and finding.
+void testTextSelect(const std::filesystem::path &) {
+    TextEdit t("Hello world", true);
+    CHECK(!t.selecting());
+    for (int i = 0; i < 5; ++i)
+        t.left(true);
+    CHECK(t.selecting() && t.selected() == "world" && (t.selection() == std::pair<size_t, size_t>{6, 11}));
+    t.insert("there");
+    CHECK(t.text() == "Hello there" && !t.selecting() && t.cursor() == 11);
+    t.home(40, true);
+    CHECK(t.selected() == "Hello there");
+    // Nothing that can be typed leaves the selection as it is.
+    t.insert("\t");
+    CHECK(t.selected() == "Hello there");
+    // A move without Shift drops it, to its side.
+    t.left();
+    CHECK(!t.selecting() && t.cursor() == 0);
+    t.end(true);
+    t.right();
+    CHECK(!t.selecting() && t.cursor() == 11);
+    t.selectAll();
+    t.backspace();
+    CHECK(t.text().empty() && t.cursor() == 0);
+
+    // Characters of several bytes are selected whole, and counted as one column each.
+    TextEdit u("a\xc3\xa9"
+               "b",
+               true);
+    u.start();
+    u.right(true);
+    u.right(true);
+    CHECK(u.selected() == "a\xc3\xa9");
+    int first = 0;
+    int last = 0;
+    CHECK(u.selectedColumns(10, 0, first, last) && first == 0 && last == 2);
+    u.select(2, 4); // inside "é": kept between characters
+    CHECK((u.selection() == std::pair<size_t, size_t>{1, 4}));
+    CHECK(u.cut() == "\xc3\xa9"
+                     "b" &&
+          u.text() == "a");
+    // A selection that takes a line break covers a column past its line.
+    TextEdit n("ab\ncd", true);
+    n.select(1, 4);
+    CHECK(n.selectedColumns(10, 0, first, last) && first == 1 && last == 3);
+    CHECK(n.selectedColumns(10, 1, first, last) && first == 0 && last == 1);
+    n.erase();
+    CHECK(n.text() == "ad" && n.cursor() == 1);
+
+    // Pasted: \r\n a line break, a tab a space, a bad byte left out, a character of several kept; one line makes a
+    // line break a space.
+    TextEdit lines("", true);
+    lines.paste("a\r\nb\tc\xff\xc3\xa9\rd");
+    CHECK(lines.text() == "a\nb c\xc3\xa9\nd");
+    TextEdit one("", false);
+    one.paste("a\r\nb\n");
+    CHECK(one.text() == "a b ");
+    TextEdit most("", true, 4);
+    most.paste("ab\xc3\xa9\xc3\xa9");
+    CHECK(most.text() == "ab\xc3\xa9");
+    // Pasted over a selection, in its place.
+    lines.select(2, 5);
+    lines.paste("X");
+    CHECK(lines.text() == "a\nX\xc3\xa9\nd");
+
+    // A double click's word: letters and digits, spaces, or one of the rest.
+    TextEdit w("foo, bar_1  baz", true);
+    w.setCursor(6);
+    w.selectWord();
+    CHECK(w.selected() == "bar_1");
+    w.setCursor(11);
+    w.selectWord();
+    CHECK(w.selected() == "  ");
+    w.setCursor(3);
+    w.selectWord();
+    CHECK(w.selected() == ",");
+    w.end();
+    w.selectWord();
+    CHECK(w.selected() == "baz");
+
+    // Found in either case, going round at the end, and back.
+    TextEdit f("Abc abc ABC", true);
+    f.start();
+    bool wrapped = true;
+    CHECK(f.find("abc", false, &wrapped) && !wrapped && (f.selection() == std::pair<size_t, size_t>{0, 3}));
+    CHECK(f.find("abc", false) && (f.selection() == std::pair<size_t, size_t>{4, 7}));
+    CHECK(f.find("abc", false) && (f.selection() == std::pair<size_t, size_t>{8, 11}));
+    CHECK(f.find("abc", false, &wrapped) && wrapped && (f.selection() == std::pair<size_t, size_t>{0, 3}));
+    CHECK(f.find("abc", true, &wrapped) && wrapped && (f.selection() == std::pair<size_t, size_t>{8, 11}));
+    CHECK(f.find("abc", true, &wrapped) && !wrapped && (f.selection() == std::pair<size_t, size_t>{4, 7}));
+    CHECK(!f.find("abd", false) && (f.selection() == std::pair<size_t, size_t>{4, 7}));
+    CHECK(!f.find("", false) && !f.find("Abc abc ABC!", false));
+}
+
+// The Texts panel: Shift and the keys, the mouse, a double click and Ctrl+A select; Ctrl+C, X and V copy, cut and
+// paste through the system's clipboard, each paste or cut a step to undo; Ctrl+F and F3 find.
+void testTextsSelecting(const std::filesystem::path &tmp) {
+    CHECK(!writeNewGame(tmp / "game", "Texts", false));
+    Editing e(tmp, true);
+    Editor &ed = e.ed();
+    const std::string story = ed.gameText(Editor::GameText::kStory).text();
+    const auto text = [&]() -> const TextEdit & { return ed.gameText(Editor::GameText::kStory); };
+    // A place in the box, by its line and column.
+    const auto at = [](int line, int column) { return std::pair<int, int>{8 + column * 6, 36 + line * 11 + 5}; };
+    CHECK(ed.editText(Editor::GameText::kStory));
+    e.sys.key('a', keymod::kCtrl);
+    e.sys.type("One two three.");
+    CHECK(ed.step());
+    CHECK(text().text() == "One two three.");
+    // Typed over everything, and taken back, in one step.
+    e.sys.key('z', keymod::kCtrl);
+    CHECK(ed.step());
+    CHECK(text().text() == story);
+    e.sys.key('y', keymod::kCtrl);
+    e.sys.key(key::kHome, keymod::kShift);
+    e.sys.key('c', keymod::kCtrl);
+    CHECK(ed.step());
+    CHECK(text().selected() == "One two three." && e.sys.clipboard() == "One two three.");
+    CHECK(ed.clipboard().width == 0); // not the level's
+    e.sys.key(key::kEnd);
+    e.sys.key(key::kReturn);
+    e.sys.key('v', keymod::kCtrl);
+    CHECK(ed.step());
+    CHECK(text().text() == "One two three.\nOne two three.");
+    e.sys.key('z', keymod::kCtrl);
+    CHECK(ed.step());
+    CHECK(text().text() == "One two three.\n");
+    e.sys.key('y', keymod::kCtrl);
+    for (int i = 0; i < 6; ++i)
+        e.sys.key(key::kLeft, keymod::kShift);
+    e.sys.key('x', keymod::kCtrl);
+    CHECK(ed.step());
+    CHECK(text().text() == "One two three.\nOne two " && e.sys.clipboard() == "three.");
+    e.sys.key('z', keymod::kCtrl);
+    CHECK(ed.step());
+    CHECK(text().text() == "One two three.\nOne two three.");
+    e.sys.key('y', keymod::kCtrl);
+
+    // A double click takes a word, and what's typed takes its place, one step with what's typed after.
+    const auto [wx, wy] = at(0, 5);
+    e.sys.doubleClick(wx, wy);
+    CHECK(ed.step());
+    CHECK(text().selected() == "two");
+    e.sys.type("2");
+    e.sys.type("2");
+    CHECK(ed.step());
+    CHECK(text().text() == "One 22 three.\nOne two ");
+    e.sys.key('z', keymod::kCtrl);
+    CHECK(ed.step());
+    CHECK(text().text() == "One two three.\nOne two ");
+    // A click, then Shift and a click; a drag across a line's end.
+    const auto [x0, y0] = at(0, 0);
+    const auto [x3, y3] = at(0, 3);
+    e.sys.click(x0, y0);
+    e.sys.click(x3, y3, MouseButton::kLeft, keymod::kShift);
+    CHECK(ed.step());
+    CHECK(text().selected() == "One");
+    const auto [dx0, dy0] = at(0, 8);
+    const auto [dx1, dy1] = at(1, 3);
+    e.sys.drag(dx0, dy0, dx1, dy1);
+    CHECK(ed.step());
+    CHECK(text().selected() == "three.\nOne");
+    e.sys.key(key::kDelete);
+    CHECK(ed.step());
+    CHECK(text().text() == "One two  two ");
+    e.sys.key('z', keymod::kCtrl);
+    CHECK(ed.step());
+    CHECK(text().text() == "One two three.\nOne two ");
+
+    // Found with Ctrl+F, typed on the status line; F3 the next, going round, Shift+F3 the one before.
+    e.sys.key('a', keymod::kCtrl);
+    e.sys.type("Alpha beta alpha Beta");
+    e.sys.key(key::kHome, keymod::kCtrl);
+    e.sys.key('f', keymod::kCtrl);
+    CHECK(ed.step());
+    CHECK(ed.finding() && ed.finding()->text().empty());
+    e.sys.type("alpha");
+    e.sys.key(key::kReturn);
+    CHECK(ed.step());
+    CHECK(text().text() == "Alpha beta alpha Beta" && text().selected() == "Alpha" && text().cursor() == 5);
+    e.sys.key(key::kF1 + 2);
+    CHECK(ed.step());
+    CHECK(text().cursor() == 16 && ed.status() == "Found");
+    e.sys.key(key::kF1 + 2);
+    CHECK(ed.step());
+    CHECK(text().cursor() == 5 && ed.status() == "Found, going round from the start");
+    e.sys.key(key::kF1 + 2, keymod::kShift);
+    CHECK(ed.step());
+    CHECK(text().cursor() == 16 && ed.status() == "Found, going round from the end");
+    // Esc puts the search away, the text still shown; F3 goes on finding what was looked for.
+    e.sys.key(key::kEscape);
+    CHECK(ed.step());
+    CHECK(!ed.finding() && ed.editingTexts());
+    e.sys.key(key::kF1 + 2);
+    CHECK(ed.step());
+    CHECK(text().cursor() == 5);
+    // Opened again on a selection, that's what's looked for.
+    e.sys.key(key::kRight);
+    e.sys.key(key::kRight);
+    e.sys.key(key::kRight, keymod::kShift);
+    e.sys.key(key::kRight, keymod::kShift);
+    e.sys.key(key::kRight, keymod::kShift);
+    e.sys.key(key::kRight, keymod::kShift);
+    e.sys.key('f', keymod::kCtrl);
+    CHECK(ed.step());
+    CHECK(ed.finding() && ed.finding()->text() == "beta");
+    e.sys.key(key::kReturn);
+    CHECK(ed.step());
+    CHECK(text().cursor() == 21);
+    e.sys.key(key::kBackspace);
+    e.sys.type("zzz");
+    e.sys.key(key::kReturn);
+    CHECK(ed.step());
+    CHECK(ed.status() == "\"zzz\" isn't in the text" && text().cursor() == 21);
+    e.sys.key(key::kEscape);
+
+    // Without a clipboard of the system's, the editor keeps what's copied itself.
+    e.sys.noClipboard = true;
+    e.sys.key('a', keymod::kCtrl);
+    e.sys.key('c', keymod::kCtrl);
+    e.sys.key(key::kEnd, keymod::kCtrl);
+    e.sys.key('v', keymod::kCtrl);
+    CHECK(ed.step());
+    CHECK(text().text() == "Alpha beta alpha BetaAlpha beta alpha Beta");
+}
+
+// The sign's box selects, copies, pastes and finds as the Texts panel does; a click in it keeps it open.
+void testBoxSelecting(const std::filesystem::path &tmp) {
+    Editing e(tmp);
+    Editor &ed = e.ed();
+    const int sign = ed.placeObject("sign", 5, 11);
+    CHECK(sign >= 0);
+    ed.setLayer(Editor::Layer::kObjects);
+    ed.chooseObject(sign);
+    const auto inLevel = std::count_if(objectSpecs().begin(), objectSpecs().end(), [](const ObjectSpec &spec) {
+        return spec.where != Where::kMap && spec.type != std::string_view("enemy");
+    });
+    CHECK(ed.step());
+    e.sys.click(kPanelRowX, 69 + int((inLevel + 8) / 9) * 25 + 5);
+    CHECK(ed.step());
+    CHECK(ed.typing() && ed.typing()->text() == "Hello!");
+    const Level levelClip = ed.clipboard();
+    e.sys.key('a', keymod::kCtrl);
+    e.sys.key('x', keymod::kCtrl);
+    CHECK(ed.step());
+    CHECK(ed.typing() && ed.typing()->text().empty() && e.sys.clipboard() == "Hello!");
+    e.sys.key('v', keymod::kCtrl);
+    e.sys.key('v', keymod::kCtrl);
+    CHECK(ed.step());
+    CHECK(ed.typing()->text() == "Hello!Hello!" && ed.clipboard() == levelClip);
+    // In the box's lines, at 6 pixels a column from x 12 and 11 a line from y 50.
+    e.sys.click(12 + 6 * 6, 55);
+    e.sys.key(key::kEnd, keymod::kShift);
+    CHECK(ed.step());
+    CHECK(ed.typing() && ed.typing()->selected() == "Hello!");
+    e.sys.type("X");
+    CHECK(ed.step());
+    CHECK(ed.typing()->text() == "Hello!X");
+    e.sys.drag(12, 55, 12 + 4 * 6, 55);
+    CHECK(ed.step());
+    CHECK(ed.typing() && ed.typing()->selected() == "Hell");
+    e.sys.key('f', keymod::kCtrl);
+    CHECK(ed.step());
+    CHECK(ed.finding() && ed.finding()->text() == "Hell");
+    e.sys.key(key::kBackspace);
+    e.sys.type("o!x");
+    e.sys.key(key::kReturn);
+    CHECK(ed.step());
+    CHECK(ed.typing()->selected() == "o!X");
+    e.sys.key(key::kEscape);
+    CHECK(ed.step());
+    CHECK(ed.typing() && !ed.finding());
+    e.sys.key(key::kReturn, keymod::kCtrl);
+    CHECK(ed.step());
+    CHECK(!ed.typing() && e.level().objects[size_t(sign)].prop("text") == "Hello!X");
 }
 
 // A sign's message typed in the box: line breaks kept, a long text whole, saved and read back the same.
@@ -938,6 +1243,10 @@ static const reluva::test::Suite
                {"reach in the editor", [](const std::filesystem::path &tmp) { testReachInEditor(tmp); }},
                {"ruler", [](const std::filesystem::path &tmp) { testRuler(tmp); }},
                {"text edit", [](const std::filesystem::path &tmp) { testTextEdit(tmp); }},
+               {"text wrap", [](const std::filesystem::path &tmp) { testTextWrap(tmp); }},
+               {"text select", [](const std::filesystem::path &tmp) { testTextSelect(tmp); }},
+               {"texts selecting", [](const std::filesystem::path &tmp) { testTextsSelecting(tmp); }},
+               {"box selecting", [](const std::filesystem::path &tmp) { testBoxSelecting(tmp); }},
                {"message box", [](const std::filesystem::path &tmp) { testMessageBox(tmp); }},
                {"message pages", [](const std::filesystem::path &tmp) { testMessagePages(tmp); }},
                {"media check", [](const std::filesystem::path &tmp) { testMediaCheck(tmp); }},

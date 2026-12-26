@@ -32,6 +32,15 @@ public:
         ++_cursorChanges;
     }
     bool pollEvent(Event &) override { return false; }
+    // A clipboard of its own, so that what's copied in a run can be pasted in it.
+    bool setClipboardText(const std::string &text) override {
+        _clipboard = text;
+        return true;
+    }
+    bool clipboardText(std::string &out) override {
+        out = _clipboard;
+        return true;
+    }
     uint64_t getMillis() const override { return _millis; }
     void delayMillis(uint32_t ms) override { _millis += ms; }
     Error startAudio(AudioCallback) override { return Error::fail("no sound output"); }
@@ -63,6 +72,7 @@ private:
     int _frames = 0;
     uint64_t _millis = 0;
     std::string _title;
+    std::string _clipboard;
     Cursor _cursor;
     bool _cursorVisible = true;
     int _cursorChanges = 0;

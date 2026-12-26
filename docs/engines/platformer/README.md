@@ -64,9 +64,11 @@ the title in it. The engine runs any number of them.
   groups that pick a ground's top, edges and ends by their neighbours as
   they're painted (whether each is the group's, a tile, another group's,
   solid or empty), the engine's own grounds, poles, lava and water among
-  them; and a tile's or a sprite frame's pixels drawn, with its own undo,
-  saved as the game's tiles.png or sprites.png; the story, the ending
-  and the readme typed beside a preview drawn as the game shows them;
+  them; and a tile's or a sprite frame's pixels drawn, with lines, shapes,
+  a selection copied between them and its own undo, saved as the game's
+  tiles.png, made taller for new tiles, or sprites.png; the story, the
+  ending and the readme typed, selected, copied, pasted and searched beside
+  a preview drawn as the game shows them;
   and a trial recorded as a demo for the title screen
   ([editor.md](systems/editor.md)).
 - **Sound:** sound effects of the engine's own or the game's (WAV, Ogg
@@ -132,7 +134,7 @@ step by step, from an empty folder to one to share.
 | `formats/` | The files: `level`, `project` (game.ini), `tileset` (tiles.ini, sprites.ini), `save` (saved games, high scores), `story` (story.txt and ending.txt in pages), `demo` (demos), `text_file` (what they share) |
 | `game/` | The game's rules: `world` (a level or map being played), `world_state` (it as text, for a game saved in a level), `player`, `actors` (everything else in it), `objects` (the object types and their settings) |
 | `frontend/` | `game` (the screens and menus, saves, high scores, Options), `demo` (a demo played on the title screen, and the engine's own player) and `controls` (the launcher's bindings, and their names for the Controls page) |
-| `editor/` | The level editor: `editor` (editing, files, trying a level), `editor_draw` (its screen), `edit_history` (undo and redo), `reach` (where a jump goes, by the game's physics), `text_edit` (text typed, with a cursor), `level_files` (a level's names in the game, renamed), `autotile` (painting with tile groups), `pixel_edit` (pictures drawn pixel by pixel, and frames put in a sheet), `editor_pixels` (the Pixels panel) and `editor_texts` (the story, the ending and the readme) |
+| `editor/` | The level editor: `editor` (editing, files, trying a level), `editor_draw` (its screen), `edit_history` (undo and redo), `reach` (where a jump goes, by the game's physics), `text_edit` (text typed, with a cursor, a selection and lines broken at words), `level_files` (a level's names in the game, renamed), `autotile` (painting with tile groups), `pixel_edit` (pictures drawn pixel by pixel, and frames put in a sheet), `editor_pixels` (the Pixels panel) and `editor_texts` (the story, the ending and the readme) |
 | `render/` | `canvas` (drawing into the screen), `art` (the engine's own tiles and sprites, drawn in code), `view` (the camera, the world and its backdrop layers, and the score box) |
 | `audio/` | `sound`: the engine's own sound effects, and playing a game's sounds and music |
 | `sample/` | The sample game: `sample_game` (its levels, game.ini, texts and demo) and `music` (its tunes, written as MIDI files) |

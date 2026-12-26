@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdlib>
 #include <map>
 #include <set>
 #include <tuple>
@@ -75,6 +76,127 @@ void mirror(image::Image &img) {
     for (int y = 0; y < img.h; ++y)
         for (int x = 0; x < img.w / 2; ++x)
             std::swap_ranges(img.pixel(x, y), img.pixel(x, y) + 4, img.pixel(img.w - 1 - x, y));
+}
+
+void turn(image::Image &img) {
+    image::Image out;
+    out.w = img.h;
+    out.h = img.w;
+    out.rgba.assign(img.rgba.size(), 0);
+    // Its left column becomes the top row, read from the bottom up.
+    for (int y = 0; y < img.h; ++y)
+        for (int x = 0; x < img.w; ++x)
+            put(out, img.h - 1 - y, x, at(img, x, y));
+    img = std::move(out);
+}
+
+bool line(image::Image &img, int x0, int y0, int x1, int y1, Rgba colour) {
+    // Bresenham's, always from the end further up and left, so that a line is the same pixels both ways.
+    if (std::pair(y1, x1) < std::pair(y0, x0)) {
+        std::swap(x0, x1);
+        std::swap(y0, y1);
+    }
+    const int spanX = std::abs(x1 - x0);
+    const int spanY = -std::abs(y1 - y0);
+    int error = spanX + spanY;
+    bool changed = false;
+    for (int x = x0, y = y0;;) {
+        changed = put(img, x, y, colour) || changed;
+        if (x == x1 && y == y1)
+            break;
+        const int twice = 2 * error;
+        if (twice >= spanY) {
+            error += spanY;
+            x += x1 > x ? 1 : -1;
+        }
+        if (twice <= spanX) {
+            error += spanX;
+            y += y1 > y ? 1 : -1;
+        }
+    }
+    return changed;
+}
+
+bool box(image::Image &img, int x0, int y0, int x1, int y1, Rgba colour, bool filled) {
+    const int left = std::min(x0, x1);
+    const int right = std::max(x0, x1);
+    const int top = std::min(y0, y1);
+    const int bottom = std::max(y0, y1);
+    bool changed = false;
+    for (int y = top; y <= bottom; ++y)
+        for (int x = left; x <= right; ++x)
+            if (filled || y == top || y == bottom || x == left || x == right)
+                changed = put(img, x, y, colour) || changed;
+    return changed;
+}
+
+bool ellipse(image::Image &img, int x0, int y0, int x1, int y1, Rgba colour, bool filled) {
+    int left = std::min(x0, x1);
+    int right = std::max(x0, x1);
+    const int top = std::min(y0, y1);
+    const int bottom = std::max(y0, y1);
+    const int boxLeft = left;
+    const int wide = right - left + 1;
+    // Its outline, from the middles of its top and bottom outwards, a quarter mirrored into each corner: the
+    // midpoint method for an ellipse in any box of whole pixels, its error kept in integers (A. Zingl, "A
+    // Rasterizing Algorithm for Drawing Curves", 2012), so that an odd width or height is as exact as an even.
+    const int64_t a = right - left;
+    const int64_t b = bottom - top;
+    const int64_t odd = b & 1;
+    int64_t stepX = 4 * (1 - a) * b * b;
+    int64_t stepY = 4 * (odd + 1) * a * a;
+    int64_t error = stepX + stepY + odd * a * a;
+    int lower = top + int((b + 1) / 2);
+    int upper = lower - int(odd);
+    const int64_t growX = 8 * b * b;
+    const int64_t growY = 8 * a * a;
+    std::vector<uint8_t> outline(size_t(wide) * size_t(b + 1), 0);
+    const auto mark = [&](int x, int y) {
+        if (y >= top && y <= bottom && x >= boxLeft && x < boxLeft + wide)
+            outline[size_t(y - top) * size_t(wide) + size_t(x - boxLeft)] = 1;
+    };
+    do {
+        mark(right, lower);
+        mark(left, lower);
+        mark(left, upper);
+        mark(right, upper);
+        const int64_t twice = 2 * error;
+        if (twice <= stepY) {
+            ++lower;
+            --upper;
+            stepY += growY;
+            error += stepY;
+        }
+        if (twice >= stepX || 2 * error > stepY) {
+            ++left;
+            --right;
+            stepX += growX;
+            error += stepX;
+        }
+    } while (left <= right);
+    // One so narrow that it stopped early: its ends, up and down to the box's top and bottom.
+    while (lower - upper <= b) {
+        mark(left - 1, lower);
+        mark(right + 1, lower++);
+        mark(left - 1, upper);
+        mark(right + 1, upper--);
+    }
+    bool changed = false;
+    for (int y = top; y <= bottom; ++y) {
+        const uint8_t *row = &outline[size_t(y - top) * size_t(wide)];
+        int from = wide;
+        int to = -1;
+        for (int i = 0; i < wide; ++i)
+            if (row[i]) {
+                from = std::min(from, i);
+                to = i;
+            }
+        // Filled, every row from its leftmost pixel of the outline to its rightmost.
+        for (int i = from; i <= to; ++i)
+            if (filled || row[i])
+                changed = put(img, boxLeft + i, y, colour) || changed;
+    }
+    return changed;
 }
 
 image::Image cut(const image::Image &img, int x, int y, int w, int h) {

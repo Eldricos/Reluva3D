@@ -167,6 +167,11 @@ public:
     const std::optional<Region> &ruler() const { return _rulerLine; }
     /** The text being typed, its cursor and its kind, while a field is open; null when none is. */
     const TextEdit *typing() const { return _field.active ? &_field.edit : nullptr; }
+    /**
+     * What's typed to find, on the status line, while Ctrl+F's search of
+     * the sign's box or the Texts panel's text is open; null when it isn't.
+     */
+    const TextEdit *finding() const { return _finding ? &_findEdit : nullptr; }
 
     /** What the mouse and keys do, for the tests too; tile positions are the level's. */
     ///@{
@@ -294,7 +299,7 @@ public:
     ///@}
 
     /** What the Pixels panel's left button does on the picture. */
-    enum class PixelTool { kPencil, kFill, kPicker, kHandle };
+    enum class PixelTool { kPencil, kFill, kPicker, kHandle, kLine, kBox, kEllipse, kSelect };
     /**
      * The Pixels panel: a tile's or a sprite frame's picture drawn over the
      * level, zoomed, pixel by pixel. What's drawn is in the game's art at
@@ -332,8 +337,55 @@ public:
      * press and what it's held for is one step to undo.
      */
     void pixelClick(int px, int py, bool right, bool first);
-    /** Turns the picture round left to right, a step of its own. */
+    /** Whether the Box and the Ellipse draw their insides too. */
+    ///@{
+    bool pixelFilled() const { return _pixFilled; }
+    void setPixelFilled(bool filled) { _pixFilled = filled; }
+    ///@}
+    /**
+     * The pixels chosen with the Select tool, kept on the picture: what
+     * Flip, Turn, copying and Delete take, the whole picture where there's
+     * none. It stays as the panel goes to another tile or frame.
+     */
+    ///@{
+    const std::optional<Region> &pixelSelection() const { return _pixSelection; }
+    void selectPixels(const Region &region);
+    void dropPixelSelection() { _pixSelection.reset(); }
+    ///@}
+    /**
+     * Ctrl+C, X and V: the selection, or the whole picture, copied (cut
+     * leaving it clear), and pasted with its top left at the pixel under the
+     * mouse, else the selection's, else the picture's, clear pixels and all,
+     * clipped; what's pasted is then the selection. Kept while the editor's
+     * open, from tile to tile and frame to frame.
+     */
+    ///@{
+    void copyPixels();
+    void cutPixels();
+    void pastePixels();
+    const image::Image &pixelClip() const { return _pixClip; }
+    ///@}
+    /** Makes the selection, or the whole picture, clear: a step of its own. */
+    void clearPixels();
+    /**
+     * Turns the selection, or the picture, round left to right (Flip), or a
+     * quarter round clockwise (Turn), each a step of its own. The whole of a
+     * frame turned is its height wide; its handle goes round with it.
+     */
+    ///@{
     void flipPixels();
+    void turnPixels();
+    ///@}
+    /**
+     * Adds a row of tiles to tiles.png, all clear, after the last: as many
+     * as it is wide, up to the 4096 tiles a game has, and opens the first.
+     * Their settings are none; the other tiles, tiles.ini and its groups are
+     * as they were. A step of the panel's undo, which can't go back past it
+     * once the tiles are saved, nor while the level, a tile's settings or a
+     * group has one of them.
+     * @return Whether it was made taller.
+     */
+    bool addTiles();
     /** Makes a frame's picture another size, its top left kept, the rest clear: false for a tile, or no size. */
     bool resizeFrame(int w, int h);
     /** Moves a frame's handle, from its top left. */
@@ -532,6 +584,23 @@ private:
                   bool box = false);
     void fieldKey(const Event &ev);
     void endField();
+    // Typing's keys for any text (editor_texts.cpp): those that move the cursor, Shift selecting as it goes, and
+    // Ctrl+A; whether it was one. `rows`: what PgUp and PgDn move.
+    bool moveKey(TextEdit &t, const Event &ev, int columns, int rows);
+    // A click or drag over a text's box, its first line shown at (x, y): the cursor there, Shift or a drag
+    // selecting to it, a double click the word.
+    void pointText(TextEdit &t, int columns, int top, int x, int y, const Event &ev, bool drag);
+    void copyText(const std::string &text);
+    std::string pastedText();
+    // Ctrl+F's search: the text it's in (the box's, or the Texts panel's), and finding the next or the one before.
+    TextEdit *findIn();
+    void openFind();
+    void findKey(const Event &ev);
+    void findNext(bool back);
+    Region boxText() const; // where the sign's box's lines are, in the screen's pixels
+    int boxRows() const;    // how many of them it shows
+    // Behind a line of a text drawn at (x, y), what's selected of it.
+    void drawSelected(const TextEdit &t, int columns, int line, int x, int y);
     void message(const std::string &text) { _status = text; }
 
     // The Pixels panel (editor_pixels.cpp).
@@ -544,6 +613,9 @@ private:
     void pixelsChanged();    // what's drawn put into the art, and marked to save
     void stepPixels(int by); // to the next tile or frame
     bool pixelKey(const Event &ev);
+    void setTilesHeight(const PixelState &state); // tiles.png as tall as a step that grew it had it
+    std::string newTilesUsed(int first) const;    // why a growth can't be undone, the tiles from `first` in use
+    bool selectionOr(Region &out) const;          // the selection on the picture, else the whole of it
     bool toPixel(int sx, int sy, int &px, int &py) const;
     void pixelMouse(int sx, int sy, bool right, bool first);
     void drawPixels();
@@ -566,12 +638,13 @@ private:
     void readTexts();
     bool saveTexts();
     bool textKey(const Event &ev); // whether it was the text's
-    // A change to the text shown, an undo step of its own unless it goes on a run of the same `run`.
-    void changeText(int run, const std::function<void(TextEdit &)> &change);
+    // A change to the text shown, an undo step of its own unless it goes on a run of the same `run` (and isn't
+    // `fresh`: what's typed over a selection begins a run).
+    void changeText(int run, const std::function<void(TextEdit &)> &change, bool fresh = false);
     void textType(const std::string &typed);
     void undoText();
     void redoText();
-    void textMouse(int sx, int sy);
+    void textMouse(const Event &ev, bool drag);
     void textCursorMoved(); // the preview follows the cursor
     void insertTextLine(const std::string &line);
     void drawTexts();
@@ -693,6 +766,13 @@ private:
     PixelTool _pixTool = PixelTool::kPencil;
     Rgba _pixColour = {255, 255, 255, 255};
     PixelHistory _pixHistory;
+    bool _pixFilled = false;
+    std::optional<Region> _pixSelection;
+    image::Image _pixClip;
+    image::Image _pixBefore; // a shape's picture as it was before it, drawn on afresh as the mouse moves
+    int _pixFromX = 0;       // and where it's dragged from
+    int _pixFromY = 0;
+    int _tileSaves = 0;      // how many times the tiles have been saved
     bool _pixStroke = false; // the stroke's step is kept
     int _pixLastX = -1;      // the pixel it was last on
     int _pixLastY = -1;
@@ -707,6 +787,11 @@ private:
 
     std::vector<Button> _buttons; // as last drawn
     Field _field;
+    bool _boxDrag = false; // a drag selecting in the sign's box
+    std::string _textClip; // what was copied of a text, for a system with no clipboard
+    bool _finding = false; // Ctrl+F's search typed on the status line
+    TextEdit _findEdit;    // what's typed to find
+    std::string _findText; // what was last looked for, for F3
     bool _help = false;
     std::string _confirmText;
     std::vector<Choice> _choices;

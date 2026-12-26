@@ -218,7 +218,9 @@ void Editor::handle(const Event &ev) {
         key(ev);
         break;
     case EventType::kTextInput:
-        if (_field.active)
+        if (_finding && findIn())
+            _findEdit.insert(ev.text);
+        else if (_field.active)
             _field.edit.insert(ev.text);
         else if (_panel == Panel::kTexts && _choices.empty() && !_help)
             textType(ev.text);
@@ -231,6 +233,14 @@ void Editor::handle(const Event &ev) {
 void Editor::key(const Event &ev) {
     const bool ctrl = (ev.mods & keymod::kCtrl) != 0;
     const bool shift = (ev.mods & keymod::kShift) != 0;
+    if (_finding && !findIn()) {
+        _finding = false;
+        syncTextInput();
+    }
+    if (_finding) {
+        findKey(ev);
+        return;
+    }
     if (_field.active) {
         fieldKey(ev);
         return;
@@ -410,6 +420,12 @@ void Editor::mouseDown(const Event &ev) {
     _mouseX = ev.mouseX;
     _mouseY = ev.mouseY;
     const bool right = ev.button == MouseButton::kRight;
+    if (_field.active && _field.box && ev.button == MouseButton::kLeft && boxText().contains(_mouseX, _mouseY)) {
+        const Region box = boxText();
+        _boxDrag = true;
+        pointText(_field.edit, kBoxColumns, _field.top, box.x, box.y, ev, false);
+        return;
+    }
     if (_field.active) {
         endField();
         message("");
@@ -440,7 +456,7 @@ void Editor::mouseDown(const Event &ev) {
         // Over the text, a click puts the cursor there; the level isn't shown, nor edited.
         if (ev.button == MouseButton::kLeft) {
             _leftDown = true;
-            textMouse(_mouseX, _mouseY);
+            textMouse(ev, false);
         }
         return;
     }
@@ -494,6 +510,11 @@ void Editor::mouseMove(const Event &ev) {
     const int dy = ev.mouseY - _mouseY;
     _mouseX = ev.mouseX;
     _mouseY = ev.mouseY;
+    if (_boxDrag && _field.active && _field.box) {
+        const Region box = boxText();
+        pointText(_field.edit, kBoxColumns, _field.top, box.x, box.y, ev, true);
+        return;
+    }
     if (_panel == Panel::kPixels) {
         if (_leftDown || _rightDown)
             pixelMouse(_mouseX, _mouseY, _rightDown, false);
@@ -501,7 +522,7 @@ void Editor::mouseMove(const Event &ev) {
     }
     if (_panel == Panel::kTexts) {
         if (_leftDown)
-            textMouse(_mouseX, _mouseY);
+            textMouse(ev, true);
         return;
     }
     if (_middleDown) {
@@ -570,6 +591,8 @@ void Editor::mouseUp(const Event &ev) {
         _middleDown = false;
         return;
     }
+    if (std::exchange(_boxDrag, false))
+        return;
     if (_panel == Panel::kPixels || _panel == Panel::kTexts) {
         _leftDown = _rightDown = false;
         _pixStroke = false;
@@ -1802,10 +1825,13 @@ bool Editor::saveTiles() {
     }
     // The engine's tiles are copied into the game to keep settings of the game's own with them; drawn on, the
     // picture's saved.
-    if ((!_art.ownTiles() || _tilePixelsDirty) &&
-        !writeFile(_dir / "tiles.png", image::encodePng(_art.tiles().image))) {
-        message("Couldn't save tiles.png");
-        return false;
+    if (!_art.ownTiles() || _tilePixelsDirty) {
+        if (!writeFile(_dir / "tiles.png", image::encodePng(_art.tiles().image))) {
+            message("Couldn't save tiles.png");
+            return false;
+        }
+        // Once it's written, other levels may be given its tiles.
+        ++_tileSaves;
     }
     if (_tilesDirty || !_art.ownTiles()) {
         const std::string text = writeTileInfo(_art.tiles().info, _art.tiles().groups);
@@ -1870,6 +1896,9 @@ bool Editor::readArtBack(bool tilesSaved, bool spritesSaved) {
     const SpriteSheet keptSprites = _art.ownSprites();
     _artProblems = _art.load(_dir);
     TileSet &tiles = _art.tiles();
+    // Tiles added and not saved yet stay, with their settings, for the tiles' save to write.
+    if (_tilePixelsDirty && !tilesSaved && (kept.image.w != tiles.image.w || kept.image.h != tiles.image.h))
+        tiles = kept;
     const size_t both = std::min(kept.info.size(), tiles.info.size());
     bool same = true;
     if (tilesSaved) {
@@ -2481,6 +2510,7 @@ void Editor::typeInto(const std::string &label, const std::string &text,
     _field.active = true;
     _field.box = box;
     _field.top = 0;
+    _finding = false;
     syncTextInput();
     if (box)
         message("Enter starts a new line; Ctrl+Enter takes the text, Esc leaves it as it was");
@@ -2491,6 +2521,20 @@ void Editor::fieldKey(const Event &ev) {
     // A field on the status line is one line, however long.
     const int columns = _field.box ? kBoxColumns : int(kMaxTyped) + 1;
     const bool ctrl = (ev.mods & keymod::kCtrl) != 0;
+    const bool shift = (ev.mods & keymod::kShift) != 0;
+    if (moveKey(t, ev, columns, _field.box ? boxRows() - 1 : 1))
+        return;
+    if (ctrl) {
+        if (ev.key == 'c' || ev.key == 'x') {
+            copyText(t.selected());
+            if (ev.key == 'x')
+                t.cut();
+        } else if (ev.key == 'v') {
+            t.paste(pastedText());
+        } else if (ev.key == 'f' && _field.box) {
+            openFind();
+        }
+    }
     switch (ev.key) {
     case key::kReturn:
     case key::kKpEnter:
@@ -2504,6 +2548,10 @@ void Editor::fieldKey(const Event &ev) {
             commit(text);
         }
         break;
+    case key::kF1 + 2: // F3
+        if (_field.box)
+            findNext(shift);
+        break;
     case key::kEscape:
         endField();
         message("");
@@ -2514,30 +2562,6 @@ void Editor::fieldKey(const Event &ev) {
     case key::kDelete:
         t.erase();
         break;
-    case key::kLeft:
-        t.left();
-        break;
-    case key::kRight:
-        t.right();
-        break;
-    case key::kHome:
-        if (ctrl)
-            t.start();
-        else
-            t.home(columns);
-        break;
-    case key::kEnd:
-        if (ctrl)
-            t.end();
-        else
-            t.lineEnd(columns);
-        break;
-    case key::kUp:
-        t.up(columns);
-        break;
-    case key::kDown:
-        t.down(columns);
-        break;
     default:
         break;
     }
@@ -2545,6 +2569,7 @@ void Editor::fieldKey(const Event &ev) {
 
 void Editor::endField() {
     _field.active = false;
+    _finding = _boxDrag = false;
     syncTextInput();
 }
 

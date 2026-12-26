@@ -26,6 +26,19 @@ public:
     std::deque<Event> events;
     std::string quitAsked; // the last question confirmQuit asked
     bool quitLeaves = true;
+    bool noClipboard = false; // as a system without one
+    bool setClipboardText(const std::string &text) override {
+        return !noClipboard && HeadlessSystem::setClipboardText(text);
+    }
+    bool clipboardText(std::string &out) override {
+        out.clear();
+        return !noClipboard && HeadlessSystem::clipboardText(out);
+    }
+    std::string clipboard() {
+        std::string text;
+        clipboardText(text);
+        return text;
+    }
     bool confirmQuit(const std::string &text, bool, const std::string &) override {
         quitAsked = text;
         return quitLeaves;
@@ -59,6 +72,13 @@ public:
         mouse(EventType::kMouseMove, x, y);
         mouse(EventType::kMouseDown, x, y, button, mods);
         mouse(EventType::kMouseUp, x, y, button, mods);
+    }
+    void doubleClick(int x, int y) {
+        click(x, y);
+        mouse(EventType::kMouseDown, x, y);
+        events.back().clicks = 2;
+        mouse(EventType::kMouseUp, x, y);
+        events.back().clicks = 2;
     }
     void drag(int x0, int y0, int x1, int y1, uint16_t mods = 0) {
         mouse(EventType::kMouseMove, x0, y0);

@@ -63,16 +63,21 @@ Not applicable: there is no original.
   broken by shots alone ([physics.md](systems/physics.md#the-pogo-stick)).
 - **One player only;** no two-player mode.
 - **The editor draws pixels, not whole pictures.** Its Pixels panel draws
-  one tile or sprite frame at a time with a pencil, a fill and a picker,
-  and turns it round; it has no lines, shapes, copying between tiles,
-  see-through colours but clear, nor more tiles added to `tiles.png`:
-  those are for another program
+  one tile or sprite frame at a time, with a pencil, a fill, a picker,
+  lines, boxes and ellipses, a selection copied, pasted, flipped and
+  turned, and rows of tiles added to `tiles.png`. It has no layers, no
+  zoom to choose, no brushes wider than a pixel, no curves but ellipses,
+  no dragging a selection to move it, no pictures brought in from other
+  programs, no new frames but the engine's and the enemy types', and no
+  colours half see-through, which the game doesn't draw: those are for
+  another program
   ([editor.md](systems/editor.md#the-pixels-panel)).
 - **The game's texts are typed, not word-processed.** The editor's box
-  for `story.txt`, `ending.txt` and `readme.txt` has no selecting,
-  copying, pasting or finding, and runs a long line on at 74 characters,
-  not at a word; the preview under it wraps as the game does
-  ([editor.md](systems/editor.md#the-games-texts)).
+  for `story.txt`, `ending.txt` and `readme.txt`, like a sign's, selects,
+  copies, pastes, finds and breaks its lines at words, but has no
+  replacing, no finding by whole word or case, no dragging of a
+  selection, and no styles; the preview under it shows the text as the
+  game does ([editor.md](systems/editor.md#typing)).
 - **Tile groups look one tile round.** A rule asks of the eight places
   next to a place, whether each is the group's, a tile, another group's,
   solid or empty; never of a place two away, nor the other plane

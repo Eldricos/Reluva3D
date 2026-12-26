@@ -343,9 +343,11 @@ screen, and the main menu's Level Editor opens it again.
 
 Or draw in the editor itself: Draw Pixels, under a tile's settings (or
 I), puts the tile over the level, 16 times its size, with a pencil, a
-fill, a colour picker, the engine's colours and the tile's own, and its
-own undo; the Art panel's Draw Pixels does the same for a sprite frame,
-with its animation playing beside it. Save writes `tiles.png`, or
+fill, a colour picker, lines, boxes and ellipses, a selection to copy,
+paste, flip and turn from tile to tile, the engine's colours and the
+tile's own, and its own undo; Add Tiles there gives the game a row of new
+tiles to draw. The Art panel's Draw Pixels does the same for a sprite
+frame, with its animation playing beside it. Save writes `tiles.png`, or
 `sprites.png` and `sprites.ini` with the frame drawn, the engine's
 tiles copied in first for a game without its own
 ([editor.md](editor.md#the-pixels-panel)).

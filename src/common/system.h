@@ -110,6 +110,23 @@ public:
     /** Whether typed text arrives as TextInput events (off by default). */
     virtual void setTextInput(bool on) { (void)on; }
     /**
+     * Puts UTF-8 text on the system's clipboard, for this program or another
+     * to paste. @return False when there's no clipboard to put it on.
+     */
+    virtual bool setClipboardText(const std::string &text) {
+        (void)text;
+        return false;
+    }
+    /**
+     * The UTF-8 text on the system's clipboard. @return False when there's no
+     * clipboard: `out` is left empty, and the caller may keep a clipboard of
+     * its own. An empty clipboard is true, with nothing in `out`.
+     */
+    virtual bool clipboardText(std::string &out) {
+        out.clear();
+        return false;
+    }
+    /**
      * Whether the system's mouse pointer shows over the game (for games
      * that draw their own).
      */

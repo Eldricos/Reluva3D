@@ -16,6 +16,9 @@
 #include "tests/support/test.h"
 
 #include <algorithm>
+#include <string>
+#include <utility>
+#include <vector>
 
 using namespace reluva;
 using namespace reluva::platformer;
@@ -359,10 +362,301 @@ void testUnreadable(const std::filesystem::path &tmp) {
 
 } // namespace
 
+// A picture's pixels as rows of '#' where they aren't clear.
+std::vector<std::string> shape(const image::Image &img) {
+    std::vector<std::string> rows;
+    for (int y = 0; y < img.h; ++y) {
+        std::string row;
+        for (int x = 0; x < img.w; ++x)
+            row += pixels::at(img, x, y).clear() ? '.' : '#';
+        rows.push_back(row);
+    }
+    return rows;
+}
+
+int drawn(const image::Image &img) {
+    int n = 0;
+    for (int y = 0; y < img.h; ++y)
+        for (int x = 0; x < img.w; ++x)
+            n += pixels::at(img, x, y).clear() ? 0 : 1;
+    return n;
+}
+
+// Lines, boxes and ellipses of whole pixels, the same whichever end is first; a picture turned a quarter round.
+void testShapes() {
+    image::Image one = picture(9, 6, Rgba{});
+    image::Image two = picture(9, 6, Rgba{});
+    CHECK(pixels::line(one, 1, 1, 8, 4, kRed) && pixels::line(two, 8, 4, 1, 1, kRed));
+    CHECK(one.rgba == two.rgba && drawn(one) == 8);
+    CHECK(pixels::at(one, 1, 1) == kRed && pixels::at(one, 8, 4) == kRed);
+    CHECK(!pixels::line(one, 1, 1, 8, 4, kRed));
+    // Clipped to the picture.
+    CHECK(pixels::line(one, -5, 0, 20, 0, kBlue) && drawn(one) == 8 + 9);
+
+    image::Image box = picture(6, 5, Rgba{});
+    CHECK(pixels::box(box, 4, 3, 1, 0, kRed, false));
+    CHECK(drawn(box) == 12 && pixels::at(box, 2, 1).clear() && pixels::at(box, 1, 0) == kRed);
+    CHECK(pixels::box(box, 1, 0, 4, 3, kRed, true) && drawn(box) == 16);
+    CHECK(pixels::box(box, -2, -2, 0, 0, kBlue, true) && pixels::at(box, 0, 0) == kBlue);
+
+    // An ellipse touches its box's sides; an odd or even width or height alike.
+    const auto ellipse = [](int w, int h, bool filled) {
+        image::Image img = picture(w, h, Rgba{});
+        pixels::ellipse(img, w - 1, h - 1, 0, 0, kRed, filled);
+        return shape(img);
+    };
+    CHECK(ellipse(5, 5, false) == std::vector<std::string>({".###.", "#...#", "#...#", "#...#", ".###."}));
+    CHECK(ellipse(8, 3, false) == std::vector<std::string>({"..####..", "##....##", "..####.."}));
+    CHECK(ellipse(2, 4, false) == std::vector<std::string>({"##", "##", "##", "##"}));
+    CHECK(ellipse(1, 1, false) == std::vector<std::string>({"#"}));
+    CHECK(ellipse(7, 4, true) == std::vector<std::string>({".#####.", "#######", "#######", ".#####."}));
+    const std::vector<std::string> big = ellipse(12, 9, false);
+    const std::vector<std::string> bigFilled = ellipse(12, 9, true);
+    for (size_t y = 0; y < big.size(); ++y) {
+        // As it is turned round either way, and filled from its left to its right.
+        CHECK(big[y] == std::string(big[y].rbegin(), big[y].rend()) && big[y] == big[big.size() - 1 - y]);
+        const size_t from = big[y].find('#');
+        const size_t to = big[y].rfind('#');
+        CHECK(from != std::string::npos && bigFilled[y] == std::string(from, '.') + std::string(to - from + 1, '#') +
+                                                               std::string(big[y].size() - 1 - to, '.'));
+    }
+    CHECK(big.front()[0] == '.' && big[4][0] == '#' && big[4][11] == '#' && big.front()[6] == '#');
+
+    // Turned: its top left goes to the top right; four turns are none.
+    image::Image t = picture(3, 2, kRed);
+    pixels::put(t, 0, 0, kBlue);
+    const image::Image was = t;
+    pixels::turn(t);
+    CHECK(t.w == 2 && t.h == 3 && pixels::at(t, 1, 0) == kBlue && pixels::at(t, 0, 0) == kRed);
+    pixels::turn(t);
+    pixels::turn(t);
+    pixels::turn(t);
+    CHECK(t.w == was.w && t.h == was.h && t.rgba == was.rgba);
+}
+
+// Line, Box, Ellipse and Select dragged on the picture; the selection copied, pasted on another tile, turned and
+// flipped, and cleared; each a step of the panel's undo.
+void testPixelTools(const std::filesystem::path &tmp) {
+    Editing e(tmp);
+    Editor &ed = e.ed();
+    CHECK(ed.editTilePixels(tile::kStone));
+    CHECK(ed.step());
+    // Ctrl+A and Delete make it clear; Esc drops the selection first, then the panel.
+    e.sys.key('a', keymod::kCtrl);
+    e.sys.key(key::kDelete);
+    CHECK(ed.step());
+    CHECK(drawn(ed.pixels()) == 0 && ed.pixelSelection());
+    e.sys.key(key::kEscape);
+    CHECK(ed.step());
+    CHECK(!ed.pixelSelection() && ed.drawingPixels());
+    ed.setPixelColour(kRed);
+    const auto drag = [&](std::vector<std::pair<int, int>> through, MouseButton button = MouseButton::kLeft) {
+        const auto [x0, y0] = onScreen(ed, through.front().first, through.front().second);
+        e.sys.mouse(EventType::kMouseMove, x0, y0);
+        e.sys.mouse(EventType::kMouseDown, x0, y0, button);
+        for (const auto &[px, py] : through) {
+            const auto [sx, sy] = onScreen(ed, px, py);
+            e.sys.mouse(EventType::kMouseMove, sx, sy);
+        }
+        const auto [x1, y1] = onScreen(ed, through.back().first, through.back().second);
+        e.sys.mouse(EventType::kMouseUp, x1, y1, button);
+        CHECK(ed.step());
+    };
+
+    // A line follows the mouse: what it was drawn as on the way isn't left; one step.
+    e.sys.key('l');
+    CHECK(ed.step());
+    CHECK(ed.pixelTool() == Editor::PixelTool::kLine);
+    size_t steps = ed.pixelHistory().undoSteps();
+    drag({{1, 1}, {10, 1}, {10, 8}});
+    image::Image expect = picture(16, 16, Rgba{});
+    pixels::line(expect, 1, 1, 10, 8, kRed);
+    CHECK(ed.pixels().rgba == expect.rgba && ed.pixelHistory().undoSteps() == steps + 1);
+    // Past the picture's edge, it stops at it.
+    drag({{12, 2}, {40, 2}});
+    pixels::line(expect, 12, 2, 15, 2, kRed);
+    CHECK(ed.pixels().rgba == expect.rgba);
+    // Shift+B a filled box, O an ellipse; the right button draws clear.
+    e.sys.key('b', keymod::kShift);
+    CHECK(ed.step());
+    CHECK(ed.pixelTool() == Editor::PixelTool::kBox && ed.pixelFilled());
+    drag({{2, 10}, {5, 12}});
+    pixels::box(expect, 2, 10, 5, 12, kRed, true);
+    CHECK(ed.pixels().rgba == expect.rgba);
+    e.sys.key('o');
+    CHECK(ed.step());
+    CHECK(ed.pixelTool() == Editor::PixelTool::kEllipse && !ed.pixelFilled());
+    drag({{8, 9}, {14, 15}});
+    pixels::ellipse(expect, 8, 9, 14, 15, kRed, false);
+    CHECK(ed.pixels().rgba == expect.rgba);
+    drag({{2, 10}, {3, 11}}, MouseButton::kRight);
+    pixels::ellipse(expect, 2, 10, 3, 11, Rgba{}, false);
+    CHECK(ed.pixels().rgba == expect.rgba);
+    CHECK(tilePixel(ed.tiles().image, tile::kStone, 1, 1) == kRed && ed.tilePixelsDirty());
+
+    // Selected, copied and pasted at the mouse on the next tile, where it's then the selection.
+    e.sys.key('s');
+    CHECK(ed.step());
+    drag({{3, 1}, {1, 2}});
+    CHECK(ed.pixelSelection() && *ed.pixelSelection() == (Editor::Region{1, 1, 3, 2}));
+    e.sys.key('c', keymod::kCtrl);
+    CHECK(ed.step());
+    CHECK(ed.pixelClip().w == 3 && ed.pixelClip().h == 2 &&
+          ed.pixelClip().rgba == pixels::cut(expect, 1, 1, 3, 2).rgba);
+    e.sys.key(']');
+    CHECK(ed.step());
+    const int next = ed.pixelTarget().tile;
+    CHECK(next == tile::kStone + 1);
+    const image::Image nextWas = ed.pixels();
+    steps = ed.pixelHistory().undoSteps();
+    const auto [mx, my] = onScreen(ed, 6, 6);
+    e.sys.mouse(EventType::kMouseMove, mx, my);
+    e.sys.key('v', keymod::kCtrl);
+    CHECK(ed.step());
+    CHECK(pixels::cut(ed.pixels(), 6, 6, 3, 2).rgba == ed.pixelClip().rgba);
+    CHECK(*ed.pixelSelection() == (Editor::Region{6, 6, 3, 2}) && ed.pixelHistory().undoSteps() == steps + 1);
+    CHECK(tilePixel(ed.tiles().image, next, 6, 6) == pixels::at(ed.pixelClip(), 0, 0));
+    // Turned a quarter round, about its top left, and flipped: the selection alone.
+    image::Image part = ed.pixelClip();
+    pixels::turn(part);
+    e.sys.key('t');
+    CHECK(ed.step());
+    CHECK(*ed.pixelSelection() == (Editor::Region{6, 6, 2, 3}) &&
+          pixels::cut(ed.pixels(), 6, 6, 2, 3).rgba == part.rgba);
+    CHECK(pixels::cut(ed.pixels(), 0, 0, 6, 16).rgba == pixels::cut(nextWas, 0, 0, 6, 16).rgba);
+    pixels::mirror(part);
+    ed.flipPixels();
+    CHECK(pixels::cut(ed.pixels(), 6, 6, 2, 3).rgba == part.rgba);
+    // Ctrl+X takes it away, leaving it clear; undone a step at a time, back past the paste.
+    e.sys.key('x', keymod::kCtrl);
+    CHECK(ed.step());
+    CHECK(drawn(pixels::cut(ed.pixels(), 6, 6, 2, 3)) == 0 && ed.pixelClip().rgba == part.rgba);
+    for (int i = 0; i < 4; ++i)
+        ed.undoPixels();
+    CHECK(ed.pixelTarget().tile == next && ed.pixels().rgba == nextWas.rgba);
+
+    // The whole of a tile, nothing selected, into another, the mouse off the picture: at its top left.
+    ed.dropPixelSelection();
+    e.sys.key('[');
+    CHECK(ed.step());
+    CHECK(ed.pixelTarget().tile == tile::kStone);
+    e.sys.key('c', keymod::kCtrl);
+    e.sys.key(']');
+    e.sys.mouse(EventType::kMouseMove, 600, 300);
+    e.sys.key('v', keymod::kCtrl);
+    CHECK(ed.step());
+    CHECK(ed.pixelTarget().tile == next && ed.pixels().rgba == expect.rgba);
+
+    // The whole of a frame turned is its height wide, its handle going round with it.
+    CHECK(ed.editFramePixels("walker0"));
+    ed.dropPixelSelection();
+    const image::Image frame = ed.pixels();
+    const auto [hx, hy] = ed.pixelHandle();
+    ed.turnPixels();
+    CHECK(ed.pixels().w == frame.h && ed.pixels().h == frame.w && ed.pixelHandle() == std::pair(frame.h - hy, hx));
+    const image::Image *image = nullptr;
+    const SpriteFrame *f = ed.art().frame("walker0", &image);
+    CHECK(f && f->w == frame.h && f->h == frame.w);
+    // Pasted into a frame, a tile's picture is clipped to it.
+    e.sys.mouse(EventType::kMouseMove, 600, 300);
+    e.sys.key('v', keymod::kCtrl);
+    CHECK(ed.step());
+    CHECK(ed.pixels().w == frame.h && pixels::at(ed.pixels(), 1, 1) == kRed);
+    ed.undoPixels();
+    ed.undoPixels();
+    CHECK(ed.pixels().rgba == frame.rgba && ed.pixelHandle() == std::pair(hx, hy));
+}
+
+// Tiles added to tiles.png: a row of clear tiles, their settings none, the rest as it was; the palette has them, a
+// level has them, they're saved and read back as the game reads them; undone, while nothing has them.
+void testAddTiles(const std::filesystem::path &tmp) {
+    Editing e(tmp);
+    Editor &ed = e.ed();
+    const TileSet was = ed.tiles();
+    const int across = was.image.w / kTileSize;
+    const int first = across * (was.image.h / kTileSize);
+    CHECK(first == was.count());
+    CHECK(ed.editTilePixels(tile::kStone));
+    CHECK(!ed.editFramePixels("no.such.frame"));
+    CHECK(ed.addTiles());
+    CHECK(ed.tiles().count() == was.count() + across && ed.tiles().image.h == was.image.h + kTileSize);
+    CHECK(ed.pixelTarget().tile == first && drawn(ed.pixels()) == 0);
+    CHECK(pixels::cut(ed.tiles().image, 0, 0, was.image.w, was.image.h).rgba == was.image.rgba);
+    CHECK(ed.tiles().groups == was.groups && std::equal(was.info.begin(), was.info.end(), ed.tiles().info.begin()));
+    CHECK(ed.tiles().info.back() == TileInfo{} && ed.tilePixelsDirty());
+    // Undone and redone, before anything has them.
+    ed.undoPixels();
+    CHECK(ed.tiles().count() == was.count() && ed.tiles().image.rgba == was.image.rgba);
+    CHECK(ed.pixelTarget().tile == tile::kStone);
+    ed.redoPixels();
+    CHECK(ed.tiles().count() == was.count() + across && ed.pixelTarget().tile == first);
+
+    // Drawn on; put in the level with the palette's brush; then it can't be undone past.
+    ed.setPixelColour(kRed);
+    ed.pixelClick(3, 4, false, true);
+    CHECK(tilePixel(ed.tiles().image, first, 3, 4) == kRed);
+    ed.closePixels();
+    ed.setLayer(Editor::Layer::kFront);
+    ed.setBrush(uint16_t(first));
+    ed.paint(2, 2);
+    CHECK(e.level().tile(kFrontPlane, 2, 2) == first);
+    CHECK(ed.editTilePixels(first));
+    ed.undoPixels();
+    CHECK(drawn(ed.pixels()) == 0);
+    ed.undoPixels();
+    CHECK(ed.tiles().count() == was.count() + across && ed.status().starts_with("The level has tile"));
+    ed.redoPixels();
+    // A frame drawn too, so that the sprites are saved first and read back, the tiles added kept for theirs.
+    CHECK(ed.editFramePixels("walker0"));
+    ed.pixelClick(0, 0, false, true);
+
+    // Saved, and read back as the game reads them.
+    CHECK(ed.save());
+    CHECK(!ed.dirty());
+    const image::Image png = readPng(e.target.path / "tiles.png");
+    CHECK(png.w == was.image.w && png.h == was.image.h + kTileSize);
+    Art art;
+    CHECK(art.load(e.target.path).empty());
+    CHECK(art.tiles().count() == was.count() + across && tilePixel(art.tiles().image, first, 3, 4) == kRed);
+    CHECK(art.tiles().groups == was.groups);
+    Level saved;
+    const std::filesystem::path level = e.target.path / kLevelsFolder / "level1.lvl";
+    CHECK(!loadLevel(level, saved, art.tiles().count()) && saved.tile(kFrontPlane, 2, 2) == first);
+    CHECK(loadLevel(level, saved, was.count())); // a game without them couldn't have it
+    // Saved, they stay, as another level may have them now.
+    ed.setBrush(0);
+    ed.paint(2, 2);
+    CHECK(e.level().tile(kFrontPlane, 2, 2) == 0);
+    CHECK(ed.editTilePixels(first));
+    for (int i = 0; i < 3; ++i)
+        ed.undoPixels(); // the frame, the tile, then the tiles added
+    CHECK(ed.tiles().count() == was.count() + across && ed.status().starts_with("The tiles added are saved"));
+
+    // Added again in an editor opened afresh: tiles.ini, the game's own now, is left as it is.
+    std::string ini;
+    CHECK(readText(e.target.path / "tiles.ini", ini));
+    CHECK(!writeText(e.target.path / "tiles.ini", "# kept\n" + ini));
+    Editing afresh(tmp, true);
+    CHECK(afresh.ed().tiles().count() == was.count() + across);
+    CHECK(afresh.ed().editTilePixels(1) && afresh.ed().addTiles());
+    CHECK(afresh.ed().save());
+    CHECK(readText(e.target.path / "tiles.ini", ini) && ini.starts_with("# kept\n"));
+    CHECK(readPng(e.target.path / "tiles.png").h == was.image.h + 2 * kTileSize);
+
+    // A tiles.png of 4096 tiles has no room for more.
+    CHECK(writeFile(e.target.path / "tiles.png", image::encodePng(picture(256, 4096, kBlue))));
+    Editing full(tmp, true);
+    CHECK(full.ed().tiles().count() == kMaxTiles);
+    CHECK(full.ed().editTilePixels(1) && !full.ed().addTiles() && full.ed().tiles().count() == kMaxTiles);
+}
+
 static const reluva::test::Suite
     kSuite("platformer.unit.pixels",
            {
                {"operations", [](const std::filesystem::path &) { testOperations(); }},
+               {"shapes", [](const std::filesystem::path &) { testShapes(); }},
+               {"pixel tools", [](const std::filesystem::path &tmp) { testPixelTools(tmp); }},
+               {"add tiles", [](const std::filesystem::path &tmp) { testAddTiles(tmp); }},
                {"tile pixels", [](const std::filesystem::path &tmp) { testTilePixels(tmp); }},
                {"frame pixels", [](const std::filesystem::path &tmp) { testFramePixels(tmp); }},
                {"unreadable files", [](const std::filesystem::path &tmp) { testUnreadable(tmp); }},

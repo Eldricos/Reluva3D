@@ -13,6 +13,8 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <optional>
+#include <utility>
 
 namespace reluva::platformer {
 
@@ -76,6 +78,23 @@ std::vector<std::string> allFrames(const Art &art) {
     for (const FrameGroup &g : frameGroups(builtinSprites().frames, art.ownFrames()))
         names.insert(names.end(), g.frames.begin(), g.frames.end());
     return names;
+}
+
+// The tools that are dragged from a pixel to another, and drawn from the picture as it was at the press.
+bool dragged(Editor::PixelTool tool) {
+    return tool == Editor::PixelTool::kLine || tool == Editor::PixelTool::kBox || tool == Editor::PixelTool::kEllipse ||
+           tool == Editor::PixelTool::kSelect;
+}
+
+// Where two regions meet; none when they don't.
+std::optional<Editor::Region> meet(const Editor::Region &a, const Editor::Region &b) {
+    const int x0 = std::max(a.x, b.x);
+    const int y0 = std::max(a.y, b.y);
+    const int x1 = std::min(a.x + a.w, b.x + b.w);
+    const int y1 = std::min(a.y + a.h, b.y + b.h);
+    if (x1 <= x0 || y1 <= y0)
+        return std::nullopt;
+    return Editor::Region{x0, y0, x1 - x0, y1 - y0};
 }
 
 } // namespace
@@ -199,6 +218,48 @@ void Editor::pixelClick(int px, int py, bool right, bool first) {
         _pixStroke = false;
         _pixLastX = _pixLastY = -1;
     }
+    if (dragged(_pixTool)) {
+        // Kept on the picture as the mouse goes past its edge; begun only on it.
+        if (first && (px < 0 || py < 0 || px >= _pixels.w || py >= _pixels.h))
+            return;
+        if (!first && _pixLastX < 0)
+            return;
+        px = std::clamp(px, 0, std::max(0, _pixels.w - 1));
+        py = std::clamp(py, 0, std::max(0, _pixels.h - 1));
+        if (first) {
+            _pixFromX = px;
+            _pixFromY = py;
+            _pixBefore = _pixels;
+        }
+        _pixLastX = px;
+        _pixLastY = py;
+        if (_pixTool == PixelTool::kSelect) {
+            if (right)
+                _pixSelection.reset();
+            else
+                selectPixels({std::min(_pixFromX, px), std::min(_pixFromY, py), std::abs(px - _pixFromX) + 1,
+                              std::abs(py - _pixFromY) + 1});
+            return;
+        }
+        // Drawn afresh on the picture as it was at the press, each time the mouse moves, till it's let go.
+        image::Image drawn = _pixBefore;
+        const Rgba colour = right ? Rgba{} : _pixColour;
+        if (_pixTool == PixelTool::kLine)
+            pixels::line(drawn, _pixFromX, _pixFromY, px, py, colour);
+        else if (_pixTool == PixelTool::kBox)
+            pixels::box(drawn, _pixFromX, _pixFromY, px, py, colour, _pixFilled);
+        else
+            pixels::ellipse(drawn, _pixFromX, _pixFromY, px, py, colour, _pixFilled);
+        if (drawn.rgba == _pixels.rgba)
+            return;
+        PixelState before = pixelState();
+        before.pixels = _pixBefore;
+        _pixels = std::move(drawn);
+        if (!std::exchange(_pixStroke, true))
+            _pixHistory.done(std::move(before));
+        pixelsChanged();
+        return;
+    }
     if (px < 0 || py < 0 || px >= _pixels.w || py >= _pixels.h)
         return;
     if (_pixTool == PixelTool::kPicker) {
@@ -216,26 +277,8 @@ void Editor::pixelClick(int px, int py, bool right, bool first) {
     if (_pixTool == PixelTool::kFill) {
         changed = first && pixels::fill(_pixels, px, py, colour) > 0;
     } else {
-        // Each pixel of the line from the last one (Bresenham's), as a quick mouse passes some by.
-        int x = _pixLastX < 0 ? px : _pixLastX;
-        int y = _pixLastX < 0 ? py : _pixLastY;
-        const int spanX = std::abs(px - x);
-        const int spanY = -std::abs(py - y);
-        int error = spanX + spanY;
-        for (;;) {
-            changed = pixels::put(_pixels, x, y, colour) || changed;
-            if (x == px && y == py)
-                break;
-            const int twice = 2 * error;
-            if (twice >= spanY) {
-                error += spanY;
-                x += px > x ? 1 : -1;
-            }
-            if (twice <= spanX) {
-                error += spanX;
-                y += py > y ? 1 : -1;
-            }
-        }
+        // Each pixel of the line from the last one, as a quick mouse passes some by.
+        changed = pixels::line(_pixels, _pixLastX < 0 ? px : _pixLastX, _pixLastX < 0 ? py : _pixLastY, px, py, colour);
     }
     _pixLastX = px;
     _pixLastY = py;
@@ -246,13 +289,195 @@ void Editor::pixelClick(int px, int py, bool right, bool first) {
     pixelsChanged();
 }
 
+void Editor::selectPixels(const Region &region) {
+    _pixSelection = meet(region, {0, 0, _pixels.w, _pixels.h});
+    if (_pixSelection)
+        message(text::format("Selected %d x %d from %d, %d", _pixSelection->w, _pixSelection->h, _pixSelection->x,
+                             _pixSelection->y));
+}
+
+bool Editor::selectionOr(Region &out) const {
+    const Region whole = {0, 0, _pixels.w, _pixels.h};
+    const std::optional<Region> on = _pixSelection ? meet(*_pixSelection, whole) : std::nullopt;
+    out = on ? *on : whole;
+    return on.has_value();
+}
+
+void Editor::copyPixels() {
+    Region r;
+    selectionOr(r);
+    _pixClip = pixels::cut(_pixels, r.x, r.y, r.w, r.h);
+    message(text::format("Copied %d x %d pixels; Ctrl+V pastes them at the mouse", r.w, r.h));
+}
+
+void Editor::cutPixels() {
+    copyPixels();
+    clearPixels();
+}
+
+void Editor::clearPixels() {
+    Region r;
+    selectionOr(r);
+    PixelState before = pixelState();
+    pixels::paste(_pixels, pixels::cut({}, 0, 0, r.w, r.h), r.x, r.y);
+    if (_pixels.rgba == before.pixels.rgba)
+        return;
+    _pixHistory.done(std::move(before));
+    pixelsChanged();
+}
+
+void Editor::pastePixels() {
+    if (_pixClip.w <= 0 || _pixClip.h <= 0) {
+        message("Nothing has been copied: Ctrl+C copies the selection, or the whole picture");
+        return;
+    }
+    int x = 0;
+    int y = 0;
+    if (!toPixel(_mouseX, _mouseY, x, y) && _pixSelection) {
+        x = _pixSelection->x;
+        y = _pixSelection->y;
+    }
+    PixelState before = pixelState();
+    pixels::paste(_pixels, _pixClip, x, y);
+    selectPixels({x, y, _pixClip.w, _pixClip.h});
+    if (_pixels.rgba == before.pixels.rgba)
+        return;
+    _pixHistory.done(std::move(before));
+    pixelsChanged();
+    message(text::format("Pasted %d x %d pixels at %d, %d", _pixClip.w, _pixClip.h, x, y));
+}
+
 void Editor::flipPixels() {
+    Region r;
+    if (selectionOr(r)) {
+        PixelState before = pixelState();
+        image::Image part = pixels::cut(_pixels, r.x, r.y, r.w, r.h);
+        pixels::mirror(part);
+        pixels::paste(_pixels, part, r.x, r.y);
+        if (_pixels.rgba == before.pixels.rgba)
+            return;
+        _pixHistory.done(std::move(before));
+        pixelsChanged();
+        message("The selection turned round left to right");
+        return;
+    }
     _pixHistory.done(pixelState());
     pixels::mirror(_pixels);
     // Turned round, the handle's on the same pixel of it.
     _pixHandleX = _pixels.w - _pixHandleX;
     pixelsChanged();
     message("Turned round left to right");
+}
+
+void Editor::turnPixels() {
+    Region r;
+    if (selectionOr(r)) {
+        // Turned about its top left, what goes past the picture's edge cut off.
+        PixelState before = pixelState();
+        image::Image part = pixels::cut(_pixels, r.x, r.y, r.w, r.h);
+        pixels::turn(part);
+        pixels::paste(_pixels, pixels::cut({}, 0, 0, r.w, r.h), r.x, r.y);
+        pixels::paste(_pixels, part, r.x, r.y);
+        _pixSelection = meet({r.x, r.y, part.w, part.h}, {0, 0, _pixels.w, _pixels.h});
+        if (_pixels.rgba == before.pixels.rgba)
+            return;
+        _pixHistory.done(std::move(before));
+        pixelsChanged();
+        message("The selection turned a quarter round");
+        return;
+    }
+    _pixHistory.done(pixelState());
+    const int high = _pixels.h;
+    pixels::turn(_pixels);
+    // The handle, a point between pixels, goes round with them.
+    const int handleX = _pixHandleX;
+    _pixHandleX = high - _pixHandleY;
+    _pixHandleY = handleX;
+    pixelsChanged();
+    message(_pixTarget.frame && _pixels.w != _pixels.h
+                ? text::format("Turned a quarter round: the frame is %d x %d", _pixels.w, _pixels.h)
+                : std::string("Turned a quarter round"));
+}
+
+bool Editor::addTiles() {
+    if (_pixTarget.frame) {
+        message("Tiles are added while drawing a tile");
+        return false;
+    }
+    TileSet &tiles = _art.tiles();
+    const int across = tiles.image.w / kTileSize;
+    const int rows = tiles.image.h / kTileSize;
+    if (across < 1 || across * (rows + 1) > kMaxTiles) {
+        message(text::format("A game has %d tiles at most: tiles.png has no room for another row", kMaxTiles));
+        return false;
+    }
+    PixelState before = pixelState();
+    before.tilesHeight = tiles.image.h;
+    before.tilesBelow = pixels::cut(tiles.image, 0, rows * kTileSize, tiles.image.w, tiles.image.h - rows * kTileSize);
+    before.tileSaves = _tileSaves;
+    PixelState grown;
+    grown.tilesHeight = (rows + 1) * kTileSize;
+    setTilesHeight(grown);
+    _pixHistory.done(std::move(before));
+    const int first = across * rows;
+    editTilePixels(first);
+    message(text::format("Tiles %d to %d added, empty, in a new row of tiles.png; drawing tile %d", first,
+                         first + across - 1, first));
+    return true;
+}
+
+void Editor::setTilesHeight(const PixelState &state) {
+    TileSet &tiles = _art.tiles();
+    const int high = state.tilesHeight;
+    if (high <= 0 || high == tiles.image.h)
+        return;
+    // The whole rows of tiles both heights have are kept; below them, a row added is clear, and one taken away
+    // gives back what was there before it.
+    const int whole = std::min(tiles.image.h, high) / kTileSize * kTileSize;
+    image::Image img = pixels::cut(tiles.image, 0, 0, tiles.image.w, high);
+    pixels::paste(img, pixels::cut({}, 0, 0, img.w, high - whole), 0, whole);
+    if (high < tiles.image.h)
+        pixels::paste(img, state.tilesBelow, 0, whole);
+    tiles.image = std::move(img);
+    tiles.info.resize(size_t(tilesInImage(tiles.image.w, tiles.image.h)));
+    // Nothing of the editor's names a tile the picture hasn't.
+    for (uint16_t &t : _brush)
+        if (t >= tiles.count())
+            t = 0;
+    _tileShown = std::min(_tileShown, tiles.count() - 1);
+    _history.retile(tiles);
+    _tilePixelsDirty = true;
+    ++_revision;
+    computeTileColours();
+}
+
+std::string Editor::newTilesUsed(int first) const {
+    const TileSet &tiles = _art.tiles();
+    for (const auto &plane : _level.planes)
+        for (const uint16_t t : plane)
+            if (t >= first)
+                return text::format("The level has tile %d: take it out first, to take the tiles added away", t);
+    for (int t = 0; t < tiles.count(); ++t) {
+        const TileInfo &info = tiles.info[size_t(t)];
+        if (t >= first && info != TileInfo{})
+            return text::format("Tile %d has settings: set it back first, to take the tiles added away", t);
+        if (info.animNext >= first)
+            return text::format("Tile %d turns into tile %d: set it back first, to take the tiles added away", t,
+                                info.animNext);
+    }
+    const auto anyNew = [&](const std::vector<uint16_t> &list) {
+        return std::any_of(list.begin(), list.end(), [&](uint16_t t) { return t >= first; });
+    };
+    for (const TileGroup &g : tiles.groups) {
+        bool has = anyNew(g.joins);
+        for (const TileRule &r : g.rules)
+            has = has || anyNew(r.tiles);
+        for (const TileCondition &c : g.conditions)
+            has = has || anyNew(c.tiles);
+        if (has)
+            return "The group " + g.name + " has one of the tiles added: take it out first, to take them away";
+    }
+    return {};
 }
 
 bool Editor::resizeFrame(int w, int h) {
@@ -287,6 +512,26 @@ void Editor::undoPixels() {
         message("Nothing to undo in the Pixels panel");
         return;
     }
+    if (next->tilesHeight > 0) {
+        if (next->tileSaves != _tileSaves) {
+            message("The tiles added are saved, and other levels may have them: they stay");
+            return;
+        }
+        const int first = tilesInImage(_art.tiles().image.w, next->tilesHeight);
+        if (const std::string why = newTilesUsed(first); !why.empty()) {
+            message(why);
+            return;
+        }
+        // Redone, it shows the first tile added again.
+        PixelState now = stateOf({false, first, {}});
+        now.tilesHeight = _art.tiles().image.h;
+        const PixelState back = _pixHistory.undo(std::move(now));
+        setTilesHeight(back);
+        setPixelState(stateOf(back.target));
+        _pixStroke = false;
+        message("Undone: the tiles added are taken away");
+        return;
+    }
     PixelState now = next->target == _pixTarget ? pixelState() : stateOf(next->target);
     const PixelState back = _pixHistory.undo(std::move(now));
     setPixelState(back);
@@ -308,6 +553,20 @@ void Editor::redoPixels() {
     const PixelState *next = _pixHistory.nextRedo();
     if (!next) {
         message("Nothing to redo in the Pixels panel");
+        return;
+    }
+    if (next->tilesHeight > 0) {
+        const TileSet &tiles = _art.tiles();
+        const int whole = tiles.image.h / kTileSize * kTileSize;
+        PixelState now = pixelState();
+        now.tilesHeight = tiles.image.h;
+        now.tilesBelow = pixels::cut(tiles.image, 0, whole, tiles.image.w, tiles.image.h - whole);
+        now.tileSaves = _tileSaves;
+        const PixelState on = _pixHistory.redo(std::move(now));
+        setTilesHeight(on);
+        setPixelState(stateOf(on.target));
+        _pixStroke = false;
+        message("Redone: the tiles are added again");
         return;
     }
     PixelState now = next->target == _pixTarget ? pixelState() : stateOf(next->target);
@@ -368,10 +627,17 @@ void Editor::pixelMouse(int sx, int sy, bool right, bool first) {
         setFrameHandle(px, py);
         return;
     }
+    if (dragged(_pixTool) && !first) {
+        // Followed past the picture's edge, as pixelClick keeps it on the picture.
+        const Region box = pixelBox();
+        const int z = pixelZoom();
+        pixelClick((sx - box.x + z * 1024) / z - 1024, (sy - box.y + z * 1024) / z - 1024, right, false);
+        return;
+    }
     if (toPixel(sx, sy, px, py))
         pixelClick(px, py, right, first);
     else if (first)
-        _pixStroke = false;
+        pixelClick(-1, -1, right, true);
 }
 
 bool Editor::pixelKey(const Event &ev) {
@@ -382,12 +648,42 @@ bool Editor::pixelKey(const Event &ev) {
             shift ? redoPixels() : undoPixels();
         else if (ev.key == 'y')
             redoPixels();
-        // Ctrl+S saves as it does anywhere; the rest are the level's.
+        else if (ev.key == 'c')
+            copyPixels();
+        else if (ev.key == 'x')
+            cutPixels();
+        else if (ev.key == 'v')
+            pastePixels();
+        else if (ev.key == 'a')
+            selectPixels({0, 0, _pixels.w, _pixels.h});
+        // Ctrl+S saves as it does anywhere; the rest are the panel's, not the level's.
         return ev.key != 's';
     }
     switch (ev.key) {
     case key::kEscape:
-        closePixels();
+        // A selection goes first, then the panel.
+        if (_pixSelection)
+            _pixSelection.reset();
+        else
+            closePixels();
+        break;
+    case key::kDelete:
+        if (_pixSelection)
+            clearPixels();
+        break;
+    case 'l':
+        setPixelTool(PixelTool::kLine);
+        break;
+    case 'b':
+    case 'o':
+        setPixelTool(ev.key == 'b' ? PixelTool::kBox : PixelTool::kEllipse);
+        _pixFilled = shift;
+        break;
+    case 's':
+        setPixelTool(PixelTool::kSelect);
+        break;
+    case 't':
+        turnPixels();
         break;
     case 'd':
         setPixelTool(PixelTool::kPencil);
@@ -436,6 +732,12 @@ void Editor::drawPixels() {
         const int hy = box.y + _pixHandleY * z;
         canvas::fill(_screen, hx - 6, hy, 13, 1, kRed);
         canvas::fill(_screen, hx, hy - 6, 1, 13, kRed);
+    }
+    Region chosen;
+    if (selectionOr(chosen)) {
+        canvas::frame(_screen, box.x + chosen.x * z - 1, box.y + chosen.y * z - 1, chosen.w * z + 2, chosen.h * z + 2,
+                      kBlack);
+        canvas::frame(_screen, box.x + chosen.x * z, box.y + chosen.y * z, chosen.w * z, chosen.h * z, kYellow);
     }
     int px = 0;
     int py = 0;
@@ -500,22 +802,32 @@ void Editor::drawPixelPanel(int x, int y, int w, int h) {
     const struct {
         const char *label;
         PixelTool tool;
-    } tools[] = {{"Pencil", PixelTool::kPencil},
-                 {"Fill", PixelTool::kFill},
-                 {"Pick", PixelTool::kPicker},
-                 {"Handle", PixelTool::kHandle}};
+    } tools[] = {{"Pencil", PixelTool::kPencil},   {"Fill", PixelTool::kFill},    {"Pick", PixelTool::kPicker},
+                 {"Handle", PixelTool::kHandle},   {"Line", PixelTool::kLine},    {"Box", PixelTool::kBox},
+                 {"Ellipse", PixelTool::kEllipse}, {"Select", PixelTool::kSelect}};
     int bx = x;
     for (const auto &t : tools) {
         if (t.tool == PixelTool::kHandle && !_pixTarget.frame)
             continue;
+        // A row of the drawing tools, then one of the shapes.
+        if (t.tool == PixelTool::kLine) {
+            bx = x;
+            y += kRowH + 5;
+        }
         const int bw = canvas::textWidth(t.label) + 6;
         button(bx, y, bw, t.label, _pixTool == t.tool, [this, tool = t.tool] { setPixelTool(tool); });
         bx += bw + 2;
     }
     y += kRowH + 5;
-    button(x, y, 34, "Flip", false, [this] { flipPixels(); });
-    button(x + 36, y, 40, "Undo", false, [this] { undoPixels(); });
-    button(x + 78, y, 40, "Redo", false, [this] { redoPixels(); });
+    button(x, y, 46, "Filled", _pixFilled, [this] { _pixFilled = !_pixFilled; });
+    button(x + 48, y, 34, "Flip", false, [this] { flipPixels(); });
+    button(x + 84, y, 34, "Turn", false, [this] { turnPixels(); });
+    button(x + 120, y, 40, "Clear", false, [this] { clearPixels(); });
+    y += kRowH + 5;
+    button(x, y, 34, "Copy", false, [this] { copyPixels(); });
+    button(x + 36, y, 40, "Paste", false, [this] { pastePixels(); });
+    button(x + 78, y, 34, "Undo", false, [this] { undoPixels(); });
+    button(x + 114, y, 34, "Redo", false, [this] { redoPixels(); });
     y += kRowH + 7;
 
     // The palette: clear and the engine's colours; then the picture's own, the most used first.
@@ -599,6 +911,11 @@ void Editor::drawPixelPanel(int x, int y, int w, int h) {
                      });
         });
         y += 4;
+    }
+    if (!_pixTarget.frame) {
+        button(x, y, 76, "Add Tiles", false, [this] { addTiles(); });
+        canvas::text(_screen, x + 82, y + 1, text::format("%d now", _art.tiles().count()), kLabelColour);
+        y += kRowH + 6;
     }
     const int by = std::max(y, foot - 2 * (kRowH + 5));
     button(x, by, 50, "Save", false, [this] { save(); });
