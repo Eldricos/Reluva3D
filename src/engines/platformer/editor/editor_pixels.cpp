@@ -88,9 +88,18 @@ bool Editor::editTilePixels(int tile) {
     return openPixels({false, tile, {}});
 }
 
+std::string Editor::enemyFrameBase(const std::string &frame) const {
+    for (const EnemyType &type : _project.enemies) {
+        const std::string &sprite = type.spriteName();
+        if (frame == sprite + "0" || frame == sprite + "1" || frame == sprite + ".stun")
+            return enemyIcon(type, _art);
+    }
+    return {};
+}
+
 bool Editor::editFramePixels(const std::string &frame) {
     const image::Image *image = nullptr;
-    if (!_art.frame(frame, &image)) {
+    if (!_art.frame(frame, &image) && enemyFrameBase(frame).empty()) {
         message("There's no sprite frame " + frame + " to draw");
         return false;
     }
@@ -138,7 +147,11 @@ PixelState Editor::stateOf(const PixelTarget &target) const {
     }
     state.own = _art.ownFrame(target.name);
     const image::Image *image = nullptr;
-    if (const SpriteFrame *f = _art.frame(target.name, &image)) {
+    // A game's enemy type's frame it hasn't yet starts as the engine's enemy it looks like.
+    const SpriteFrame *f = _art.frame(target.name, &image);
+    if (!f)
+        f = _art.frame(enemyFrameBase(target.name), &image);
+    if (f) {
         state.pixels = pixels::cut(*image, f->x, f->y, f->w, f->h);
         state.handleX = f->handleX;
         state.handleY = f->handleY;

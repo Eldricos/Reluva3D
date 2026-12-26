@@ -7,6 +7,7 @@
 #include "engines/platformer/formats/text_file.h"
 
 #include <array>
+#include <cstdint>
 #include <filesystem>
 #include <string>
 #include <string_view>
@@ -124,6 +125,128 @@ struct SkillTuning {
 constexpr std::array<SkillTuning, 3> kSkillDefaults = {SkillTuning{2, 5, 75, 0, 150}, SkillTuning{},
                                                        SkillTuning{0, 0, 125, 0, 75}};
 
+/** How an enemy type gets about: the engine's own enemies' ways, one to a type. */
+enum class EnemyMove : uint8_t {
+    kWalk,   // to and fro, as the walker
+    kHop,    // hops at the player, as the hopper, moving across only in the air
+    kFly,    // to and fro in waves, as the flyer
+    kCharge, // walks, and charges at a player it sees ahead, as the charger
+    kDrop,   // hangs from its ceiling and drops on a player below, as the dropper
+    kFixed,  // stays put, as the shooter
+};
+/** How many there are. */
+constexpr int kEnemyMoves = 6;
+/** Each EnemyMove's name in game.ini, in its order. */
+extern const char *const kEnemyMoveNames[kEnemyMoves];
+
+/** Which way an enemy type's darts go. */
+enum class EnemyAim : uint8_t {
+    kAhead,  // the way it faces
+    kPlayer, // across, to the player's side
+    kUp,
+    kDown,
+};
+/** How many there are, and their names in game.ini. */
+///@{
+constexpr int kEnemyAims = 4;
+extern const char *const kEnemyAimNames[kEnemyAims];
+///@}
+
+/** The engine's own enemies, whose art a game's own type can be drawn with: their objects' types. */
+///@{
+constexpr int kEnemyLooks = 7;
+extern const char *const kEnemyLookNames[kEnemyLooks];
+///@}
+
+/**
+ * An enemy a game makes from the engine's parts, in its game.ini's
+ * `[enemy <name>]` (docs/engines/platformer/formats/game-ini.md#enemy-types):
+ * placed in a level as an `enemy` object with `kind=<name>`. Speeds are in
+ * units (16ths of a pixel) a tick, times in ticks, reaches in tiles. Which
+ * parts count depends on `move`; the defaults are those of the engine's
+ * enemy that moves so (enemyDefaults).
+ */
+struct EnemyType {
+    std::string name;  // letters, digits, '-' and '_', up to 32 (enemyTypeName)
+    std::string label; // in the editor; empty: the name
+    EnemyMove move = EnemyMove::kWalk;
+    int speed = 8;           // across: walking, in a hop, flying; 0 stays put
+    bool edges = true;       // walking, it turns at an edge rather than walk off
+    bool gravity = true;     // a walker, charger or fixed one falls; without, it stays at its height
+    int hop = 0;             // a hop's speed up, at least; 0: a walker doesn't hop
+    int hopRandom = 0;       // up to this less one more, picked each hop
+    int hopEvery = 30;       // ticks on the ground between hops, at least
+    int hopEveryRandom = 40; // up to this less one more, picked each hop
+    int hopNear = 0;         // a walker hops only with the player this many tiles across or nearer; 0: wherever
+    int wave = 12;           // a flyer's waves up and down, in pixels
+    int waveTicks = 90;      // and how long one takes
+    int follow = 10;         // its middle height drifts towards a player this many tiles across or nearer; 0: never
+    int sight = 8;           // a charger sees the player this many tiles ahead
+    int chargeSpeed = 32;
+    int chargeTicks = 120; // the longest a charge lasts
+    int dropAcross = 2;    // a dropper drops on a player under 2 tiles across from it
+    int dropDown = 10;     // and under 10 below
+    int dropWait = 60;     // where it lands, before it climbs back
+    int climb = 16;        // its speed back up
+    int shots = 1;         // to stun it; 0: never stunned
+    int pause = 0;         // ticks a shot that doesn't stun it stops it for; 0: none
+    bool harms = true;     // touching it kills the player
+    bool stomp = false;    // landed on from above on the pogo stick, it takes a shot
+    int points = 100;      // for stunning it
+    bool boss = false;     // its shots left show as a bar
+    int shoot = 0;         // ticks between its darts; 0: none
+    int shootRange = 0;    // it fires only with the player this many tiles across or nearer; 0: wherever
+    EnemyAim aim = EnemyAim::kAhead;
+    int dartSpeed = 48;
+    int width = 12; // its body, in pixels: what's touched, shot and stood on
+    int height = 14;
+    std::string sprite;              // its frames in sprites.ini start with this; empty: the name
+    int looks = 0;                   // the engine's enemy it's drawn as without frames of its own, in kEnemyLookNames
+    std::vector<std::string> unused; // its lines of keys the engine doesn't know, kept
+
+    /** Its frames' names' start: `sprite`, else the name. */
+    const std::string &spriteName() const { return sprite.empty() ? name : sprite; }
+    /** Its name in the editor: `label`, else the name. */
+    const std::string &shownName() const { return label.empty() ? name : label; }
+    /** Equal when every field is. */
+    bool operator==(const EnemyType &) const = default;
+};
+
+/** A type's parts as the engine's enemy that moves so has them, named `name`: what game.ini leaves out. */
+EnemyType enemyDefaults(EnemyMove move, const std::string &name = {});
+
+/** Whether a name can be an enemy type's: 1 to 32 letters, digits, '-' and '_'. */
+bool enemyTypeName(std::string_view name);
+
+/**
+ * An enemy type's part, as game.ini names it: for the editor, which sets
+ * each by its key, and for Check, which says which do nothing.
+ */
+struct EnemyPart {
+    const char *key;
+    const char *label;
+    std::vector<const char *> choices; // empty: a number from min to max
+    int min = 0;
+    int max = 0;
+    const char *unit = "";      // after a number, as the editor shows it
+    const char *zero = nullptr; // what 0 means, where it isn't a number like the rest: "Never"
+};
+/** Every part but the name, label and sprite, in game.ini's order. */
+const std::vector<EnemyPart> &enemyParts();
+/** A part's value as game.ini writes it: a number, or one of its choices. */
+std::string enemyPartValue(const EnemyType &type, const char *key);
+/** Sets a part from what game.ini would say. @return false for a key it hasn't, or a value the part can't have. */
+bool setEnemyPart(EnemyType &type, const char *key, const std::string &value);
+/** Whether the part does anything for a type with its other parts as they are: a flyer's waves, not a walker's. */
+bool enemyPartUsed(const EnemyType &type, const char *key);
+
+/**
+ * What's wrong with a type that game.ini can still hold: parts set that
+ * do nothing for the way it moves, or that undo each other, and keys it
+ * doesn't know, a sentence each, starting "The enemy type <name>".
+ */
+std::vector<std::string> enemyTypeProblems(const EnemyType &type);
+
 /** A game made with the engine: its game.ini (docs/engines/platformer/formats/game-ini.md). */
 struct Project {
     std::string title = "Untitled Game";
@@ -145,6 +268,7 @@ struct Project {
     Tuning tuning;
     ViewTuning view;
     std::array<SkillTuning, 3> skills = kSkillDefaults; // by Skill
+    std::vector<EnemyType> enemies;                     // the game's own, in game.ini's order
     UnusedLines unused; // [game]'s, [player]'s and [view]'s keys and the sections the engine doesn't know
 
     /** Equal when every field is. */
@@ -156,6 +280,9 @@ inline const SkillTuning &skillTuning(const Project &project, int skill) {
     return project.skills[skill >= 0 && skill < 3 ? size_t(skill) : 1];
 }
 
+/** The place of the game's enemy type of that name in Project::enemies; -1 for none. */
+int enemyTypeIndex(const Project &project, std::string_view name);
+
 /**
  * Whether `text` is a game.ini of this engine's: a [game] section saying
  * `engine=platformer`. Read for every folder the launcher looks in.
@@ -164,8 +291,9 @@ bool isProjectText(std::string_view text);
 
 /**
  * Reads a game.ini; other keys of [game], [player], [view] and the
- * difficulties' sections, and other sections,
- * are kept in Project::unused. @return An error naming the line at fault.
+ * difficulties' sections, and other sections, are kept in Project::unused,
+ * and an [enemy]'s keys the engine doesn't know in its EnemyType::unused.
+ * @return An error naming the line at fault.
  */
 Error parseProject(std::string_view text, Project &out);
 

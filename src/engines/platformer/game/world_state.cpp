@@ -169,7 +169,7 @@ struct Reader {
     static bool read(const std::string &text, int64_t &out) { return parseInt(text, out, 0, int64_t(1) << 50); }
     static bool read(const std::string &text, ActorType &out) {
         int64_t n = 0;
-        if (!parseInt(text, n, 0, int(ActorType::kSecret)))
+        if (!parseInt(text, n, 0, int(ActorType::kEnemy)))
             return false;
         out = ActorType(n);
         return true;
@@ -411,6 +411,8 @@ bool World::loadState(const std::vector<std::string> &lines) {
             if (a.type != was.type || a.object != was.object || a.areaW != was.areaW || a.areaH != was.areaH)
                 return false;
             if ((a.type == ActorType::kDoor || a.type == ActorType::kHolder) && (a.kind < -1 || a.kind >= kKeyColors))
+                return false;
+            if (a.type == ActorType::kEnemy && a.kind != was.kind)
                 return false;
         } else if (a.object != -1 || !madeInPlay(a.type) || a.areaW != 0 || a.areaH != 0 || !a.saved.empty() ||
                    (a.type == ActorType::kPiece &&

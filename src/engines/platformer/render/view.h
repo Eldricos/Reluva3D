@@ -52,6 +52,17 @@ public:
     /** Each of unknownFrames() as a sentence for Check, with the engine's frame it's nearest, if one is near. */
     std::vector<std::string> frameProblems() const;
     /**
+     * The game's own enemy types, whose frames are the game's to name
+     * (enemyFrame): not unknown, and those missing a problem for Check.
+     */
+    void setEnemyTypes(const std::vector<EnemyType> &types) { _enemies = types; }
+    /**
+     * The frames the game's enemy types want and the game hasn't, as
+     * sentences for Check: a type's first, when it names its sprite, and a
+     * stunned one's, once it has a first.
+     */
+    std::vector<std::string> enemyFrameProblems() const;
+    /**
      * The farthest any frame, the game's or the engine's, reaches from its
      * handle, in pixels: how far outside the view a thing can be and still
      * show in it.
@@ -81,6 +92,7 @@ private:
     std::string _tilesProblem;
     std::string _spritesProblem;
     std::filesystem::path _dir;
+    std::vector<EnemyType> _enemies;
     mutable std::map<std::string, image::Image> _backdrops;
 };
 
@@ -130,8 +142,17 @@ struct Camera {
     void follow(const World &world, int viewW, int viewH, bool snap);
 };
 
-/** The sprite frame an actor is drawn with now; empty for one that isn't drawn. */
+/** The sprite frame an actor is drawn with now; empty for one that isn't drawn, or a game's enemy (enemyFrame). */
 std::string_view actorFrame(const Actor &a, uint64_t ticks);
+/**
+ * The frame one of the game's enemies is drawn with now: its sprite's
+ * `0` and `1` in turn, and `.stun` stunned, each the `0` where the game
+ * hasn't it; where it hasn't even that, the frame of the engine's enemy
+ * the type looks like, as that enemy would be drawn doing the same.
+ */
+std::string enemyFrame(const Actor &a, const EnemyType &type, const Art &art, uint64_t ticks);
+/** The frame the editor shows a type with: its sprite's first, else its look's. */
+std::string enemyIcon(const EnemyType &type, const Art &art);
 /** The sprite frame the player is drawn with now; empty when not drawn. */
 std::string playerFrame(const Player &p);
 

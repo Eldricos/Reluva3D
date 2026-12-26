@@ -15,7 +15,7 @@ its name, and lists it by its title. The rest of the game is beside it:
 
 The same text as levels' ([lvl.md](lvl.md#layout)). A file whose `[game]`
 has no `engine=platformer` isn't one of this engine's. Keys of `[game]`,
-`[player]`, `[view]` and the difficulties' sections other than those below, and other sections, whatever
+`[player]`, `[view]`, the difficulties' and the enemy types' sections other than those below, and other sections, whatever
 lines they hold, are kept, unused: the editor writes them back as they
 were, the keys after those it knows and the sections at the end.
 Comments and blank lines are not kept: a game.ini the editor saves has
@@ -124,6 +124,83 @@ range refuses the file; only those that aren't the default are written,
 and a section only when one is, or it holds a key the engine doesn't
 know.
 
+### Enemy types
+
+A game makes enemies of its own, beyond the engine's seven
+([objects.md](../systems/objects.md#a-games-own-enemies)), one to an
+`[enemy <name>]` section: a name of 1 to 32 letters, digits, `-` and
+`_`, which the levels' `enemy` objects give as their `kind`. Each takes
+one of the engine's ways of getting about, `move`, and the parts that go
+with it; whatever it leaves out is as the engine's enemy that moves so
+has it, so `[enemy blob]` with nothing in it is the walker, and with
+`move=hop` alone the hopper. Speeds are in units (a sixteenth of a pixel)
+a tick, times in ticks, reaches in tiles across from its middle:
+
+| Key | What | Default | Range |
+|---|---|---|---|
+| `label` | What the editor calls it | Its name | Any text |
+| `move` | `walk`, as the walker; `hop`, at the player, moving across only in the air, as the hopper; `fly`, to and fro in waves, as the flyer; `charge`, walking, and charging at a player seen ahead, as the charger; `drop`, from its ceiling on a player below, as the dropper; `fixed`, staying put, as the shooter | `walk` | |
+| `speed` | Across: walking, in a hop, flying; 0 stays put (not `drop`, `fixed`) | walk, charge 8; hop 16; fly 10 | 0-256 |
+| `edges` | `turn` at an edge, or `fall` off it, walking (`walk`, `charge`, with gravity) | `turn` | |
+| `gravity` | `off`: it keeps to its height, walking over gaps, turning only at walls (`walk`, `charge`, `fixed`) | `on`; `fixed` `off` | |
+| `hop` | A hop's speed up; for a walker, 0 is none (`walk`, `hop`) | walk 0; hop 36 | 0-512 |
+| `hop_random` | A number below this, picked each hop, added to `hop` | walk 0; hop 16 | 0-512 |
+| `hop_every`, `hop_every_random` | Ticks on the ground before the next hop, and a number below the second picked and added; the first hop is `hop_every` after it's placed | 30, 40 | 1-6000, 0-6000 |
+| `hop_near` | It hops only with the player within this many tiles across; 0: wherever they are (`hop` hops, and a walker with a `hop`) | 0 | 0-64 |
+| `wave`, `wave_ticks` | A flyer's waves up and down, in pixels, and how long one takes | 12, 90 | 0-64, 2-6000 |
+| `follow` | A flyer's middle height drifts towards a player this many tiles across or nearer, 2 units a tick; 0: never | 10 | 0-64 |
+| `sight` | A charger charges at a player up to this many tiles ahead, at its height (within 2 tiles) | 8 | 1-64 |
+| `charge_speed`, `charge_ticks` | The charge's speed, and the longest it lasts | 32, 120 | 1-256, 1-6000 |
+| `drop_across`, `drop_down` | A dropper drops on a player under these many tiles across from it and below it | 2, 10 | 1-16, 1-64 |
+| `drop_wait`, `climb` | Ticks where it lands, then its speed climbing back | 60, 16 | 0-6000, 1-256 |
+| `shots` | Shots to stun it; 0: never, a shot only stops on it | 1; charge 2; fixed 0 | 0-50 |
+| `pause` | Ticks each shot that doesn't stun it stops it, as the guard; 0: none | 0 | 0-6000 |
+| `touch` | `harm`: touching it, not stunned, kills the player; `safe`: it doesn't | `harm`; fixed `safe` | |
+| `stomp` | `on`: landed on from above on the pogo stick, it takes a shot ([objects.md](../systems/objects.md#enemies)) | `off` | |
+| `points` | For stunning it | walk 100; hop, fly, drop 200; charge 500; fixed 0 | 0-100000 |
+| `boss` | `on`: its shots left show as a bar while it's in view | `off` | |
+| `shoot` | Ticks between its darts, as a shooter's interval, the difficulty's `dart_interval` applied; 0: none. The first is that long after it's placed | 0; fixed 120 | 0-6000 |
+| `shoot_range` | It fires only with the player this many tiles across or nearer; 0: wherever they are | 0 | 0-64 |
+| `aim` | Its darts' way: `ahead`, the way it faces; `player`, across to the player's side (one that's `fixed` turns to face it); `up`; `down` | `ahead` | |
+| `dart_speed` | Its darts' speed | 48 | 1-256 |
+| `width`, `height` | Its body, in pixels: what's touched, shot and stood on; its feet on the bottom of its tile, in its middle (a dropper's top at its tile's top) | 12 x 14; fly, drop 12 high; charge 16; fixed 16 x 16 | 2-64 |
+| `sprite` | Its frames in sprites.ini are this and `0`, `1` and `.stun` ([sprites-ini.md](sprites-ini.md)) | Its name | A file name as the game takes them |
+| `looks` | The engine's enemy it's drawn as where sprites.ini hasn't its frames: `walker`, `hopper`, `flyer`, `charger`, `dropper`, `guard`, `shooter` | Its move's | |
+
+```ini
+[enemy puffer]
+label=Cloud Puffer
+move=fly
+speed=0
+wave=6
+wave_ticks=150
+follow=0
+shots=2
+points=500
+shoot=150
+shoot_range=9
+aim=player
+dart_speed=32
+looks=dropper
+```
+
+The engine's own enemies are made of the same parts: the walker, the
+hopper, the flyer, the charger, the dropper and the shooter are each
+`move` alone; the guard is `move=walk`, `speed=10`, `shots=0`,
+`pause=40`, `height=22`, `looks=guard`.
+
+A value out of its range, a choice that isn't one of its own, a `sprite`
+named otherwise, a name a type can't have, or a second section of one
+name refuses the file, with its line. A key the engine doesn't know is
+kept, written back after the rest; Check names it. Check also names a
+part that does nothing as the type is (`wave` for a walker, `aim` for
+one that doesn't shoot, `points` for one never stunned, a walker's
+`hop` without gravity), and a type that neither harms the player nor can
+be stunned ([objects.md](../systems/objects.md#checking-a-game)). The
+sections are written after the difficulties', in their order, each
+`label` first, then `move`, then the parts that aren't the move's
+default, in the table's order, then `sprite`.
+
 ### Story and ending
 
 `story.txt` (the main menu's Story) and `ending.txt` (shown when the
@@ -160,7 +237,8 @@ line, one in brackets too, is text. The level editor edits both, and
 
 ## In Reluva
 
-`parseProject` and `writeProject` (`src/engines/platformer/formats/project.cpp`);
+`parseProject` and `writeProject` (`src/engines/platformer/formats/project.cpp`),
+an enemy type an `EnemyType` there, its defaults `enemyDefaults`;
 `parseStory` (`src/engines/platformer/formats/story.cpp`) for the story
 and the ending.
 The launcher's detection and Verify Game Files read it
@@ -175,4 +253,7 @@ The launcher's detection and Verify Game Files read it
   it back the same, the difficulties' sections, `[view]` and the bonuses
   among it, and refuses values out of range; its `story` case reads a plain story as
   one page, and one with every kind of line, the wrong ones named;
-  `platformer.unit.detection` finds games by it.
+  `platformer.unit.detection` finds games by it;
+  `platformer.unit.enemies` reads and writes enemy types, every part's
+  every choice and each number's ends, keys kept, and refuses bad values
+  with their lines.

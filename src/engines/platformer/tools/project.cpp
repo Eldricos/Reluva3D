@@ -104,6 +104,7 @@ int cmdCheck(int argc, char **argv) {
     if (!loadGame(dir, project))
         return 1;
     Art art;
+    art.setEnemyTypes(project.enemies);
     int problems = 0;
     for (const std::string &problem : art.load(dir)) {
         std::printf("art: %s\n", problem.c_str());
@@ -144,6 +145,7 @@ int cmdRender(int argc, char **argv) {
         return 1;
     Art art;
     art.load(dir);
+    art.setEnemyTypes(project.enemies);
     const auto levels = fs::findDirectory(dir, kLevelsFolder);
     const auto file = levels ? fs::findFile(*levels, argv[3]) : std::nullopt;
     Level level;

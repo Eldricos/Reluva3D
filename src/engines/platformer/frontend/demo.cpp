@@ -14,7 +14,7 @@ namespace reluva::platformer {
 namespace {
 
 bool isEnemy(const Actor &a) {
-    return a.alive && a.state != kStunned && a.type >= ActorType::kWalker && a.type <= ActorType::kShooter;
+    return a.alive && a.state != kStunned && isEnemyType(a.type);
 }
 
 // The engine's player's ways: a jump held this long reaches its height, and a shot waits this long for the next.

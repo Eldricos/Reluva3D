@@ -34,7 +34,7 @@ Error splitSections(std::string_view text, std::vector<TextSection> &out, size_t
         if (line.front() == '[') {
             if (line.back() != ']' || line.size() < 3)
                 return Error::fail(text::format("line %d: a section's name is in [brackets]", number));
-            out.push_back({line.substr(1, line.size() - 2), {}, {}});
+            out.push_back({line.substr(1, line.size() - 2), {}, {}, number});
             continue;
         }
         if (out.empty())

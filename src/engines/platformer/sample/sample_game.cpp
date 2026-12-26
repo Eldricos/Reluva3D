@@ -537,6 +537,8 @@ Level clouds() {
     b.object("goal", 105, 16);
     b.object("charger", 103, 22, {{"skill", "normal"}});
     b.tall("exit", 110, 22);
+    // Over the platform's way across, puffing darts at a player in reach.
+    b.object("enemy", 55, 19, {{"kind", "puffer"}});
     return b.finish("Cloud Tops", {85, 85, 255}, "meadow.mid");
 }
 
@@ -571,6 +573,8 @@ Level grotto() {
     b.items("points", 52, 56, 16, 2, {{"value", "2000"}});
     b.object("life", 57, 16);
     b.tall("exit", 60, 16);
+    // On the floor under the ledges, leaping at a player near it.
+    b.object("enemy", 24, 16, {{"kind", "leaper"}, {"dir", "right"}});
     return b.finish("Crystal Grotto", {0, 0, 0}, "caves.mid");
 }
 
@@ -802,6 +806,34 @@ Project sampleProject(const std::string &title) {
     p.titleMusic = "title.mid";
     p.mapMusic = "map.mid";
     p.itemsBonus = 2000;
+    // Two of the game's own enemies, made of the engine's parts (systems/sample-game.md#its-own-enemies).
+    EnemyType puffer = enemyDefaults(EnemyMove::kFly, "puffer");
+    puffer.label = "Cloud Puffer";
+    puffer.speed = 0; // it hovers, waving, where it's put
+    puffer.wave = 6;
+    puffer.waveTicks = 150;
+    puffer.follow = 0;
+    puffer.shots = 2;
+    puffer.points = 500;
+    puffer.shoot = 150;
+    puffer.aim = EnemyAim::kPlayer;
+    puffer.shootRange = 9;
+    puffer.dartSpeed = 32;
+    puffer.looks = 4; // a dropper's sack of a body, out of its cave
+    p.enemies.push_back(puffer);
+    EnemyType leaper = enemyDefaults(EnemyMove::kWalk, "leaper");
+    leaper.label = "Grotto Leaper";
+    leaper.speed = 6;
+    leaper.hop = 44;
+    leaper.hopRandom = 8;
+    leaper.hopEvery = 50;
+    leaper.hopEveryRandom = 30;
+    leaper.hopNear = 5;
+    leaper.stomp = true;
+    leaper.points = 300;
+    leaper.height = 16;
+    leaper.looks = 3; // a charger's horned beast
+    p.enemies.push_back(leaper);
     return p;
 }
 

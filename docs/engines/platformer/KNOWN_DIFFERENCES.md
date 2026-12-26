@@ -51,9 +51,13 @@ Not applicable: there is no original.
 - **No scripted cut scenes.** The story and ending are pages of text
   and still pictures, turned by the player; nothing in them moves
   ([front-end.md](systems/front-end.md#the-story-and-the-ending)).
-- **No custom enemy types.** A game chooses from the engine's seven kinds
-  of enemy and sets their numbers; it can't add behaviour of its own
-  ([objects.md](systems/objects.md#enemies)).
+- **A game's own enemies are made of the engine's parts.** A game makes
+  enemy types of its own from the seven kinds' ways of moving and their
+  numbers, shooting, stunning and looks; it can't add behaviour none of
+  them has (climbing walls, swimming, a path of its own, splitting,
+  carrying the player), move one way at one time and another at another,
+  nor give one a sound of its own
+  ([objects.md](systems/objects.md#a-games-own-enemies)).
 - **Springs and water are the player's only.** Enemies walk over a
   spring and move in water as in air; conveyors carry them
   ([physics.md](systems/physics.md#water)).

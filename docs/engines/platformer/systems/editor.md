@@ -99,6 +99,13 @@ are counted, and the editor asks whether to change them too (Change
 Them or Leave Them); changed, those levels are written at once, and
 undo takes back only the map's own change.
 
+The game's own enemy types ([objects.md](objects.md#a-games-own-enemies))
+are listed after the Enemies, each by its icon with a small yellow mark
+in its corner; one placed is an `enemy` object of that type, its
+properties headed by the type's name. Its Type row clicks through the
+game's types; its Shots, Points, Pogo Stuns and Health Bar show the
+type's value, in grey, until set, and set back to it by clearing.
+
 #### Typing
 
 A number or a line of text is typed on the status line: the arrows,
@@ -192,7 +199,7 @@ a step of its own to undo.
 | Button | Panel |
 |---|---|
 | Level | The level's file, name, kind, width and height (with buttons to add or take away rows and columns at each side), music, sky colour, backdrop, next level and whether it wins the game, a level's par in seconds, its backdrop layers ([below](#backdrop-layers)), and the difficulty to try it at |
-| Game | Game.ini: title, author, first level, lives, extra life, drops for a life, shots, goal count and name, title and map music, whether the main menu has the editor, then a page of settings chosen by its Settings row: the player's numbers (Player); the conveyors', springs' and water's (Tiles), each shown with its unit, speeds in 16ths of a pixel a tick, the rest in ticks; each difficulty's extra lives and shots, enemy speed, shots to stun and dart interval (Easy, Normal, Hard); the level's end's bonuses (Bonuses); and the seconds on the title screen before a demo, Demo After (Title); and how the view follows the player, `[view]`'s numbers each with its unit (Camera, a page back from Player) ([game-ini.md](../formats/game-ini.md)); at its foot, Story, Ending, Readme (T) opens the game's texts ([below](#the-games-texts)) |
+| Game | Game.ini: title, author, first level, lives, extra life, drops for a life, shots, goal count and name, title and map music, whether the main menu has the editor, then a page of settings chosen by its Settings row: the player's numbers (Player); the conveyors', springs' and water's (Tiles), each shown with its unit, speeds in 16ths of a pixel a tick, the rest in ticks; each difficulty's extra lives and shots, enemy speed, shots to stun and dart interval (Easy, Normal, Hard); the level's end's bonuses (Bonuses); and the seconds on the title screen before a demo, Demo After (Title); and how the view follows the player, `[view]`'s numbers each with its unit (Camera, a page back from Player) ([game-ini.md](../formats/game-ini.md)); and the game's own enemy types (Enemies, the last, [below](#the-games-own-enemy-types)); at its foot, Story, Ending, Readme (T) opens the game's texts ([below](#the-games-texts)) |
 | Open | The game's levels, to open (Ctrl+O), and New Level, New Map, Save As; Rename, Duplicate and Delete for the level right-clicked, or the one open ([below](#renaming-duplicating-and-deleting-levels)) |
 | Check | What's wrong with the game: each level, the level open as it is, game.ini as it is, the art and sounds, and the files whose names the game can't use ([objects.md](objects.md#checking-a-game)) |
 | Help | The keys (F1) |
@@ -400,6 +407,35 @@ or Don't Save); the level is saved either way. Leaving with pictures not
 saved asks, as with any change. Esc, Done, or a panel's, layer's or
 tool's button on the toolbar goes back to the level.
 
+### The game's own enemy types
+
+The Game panel's last page, Enemies, makes the game's own enemy types
+([game-ini.md](../formats/game-ini.md#enemy-types)). Enemy Type shows
+one, clicked to the next (the right button back); New asks for a name (up to 32 letters, digits, `-` and `_`, not one
+the game has) and makes a walker of it, and Delete takes the one shown
+away. Its Parts row chooses which of its rows are shown:
+
+- Moving: how it moves (Moves) and the numbers that go with it, each
+  with its unit; only those its move uses are shown, so a walker's hop
+  timings appear once its Hop isn't 0;
+- Fighting: shots to stun, the pause a shot gives, touch, Pogo Stuns,
+  Points and Health Bar, the last three only for one that can be
+  stunned;
+- Shooting: the ticks between darts and, once it shoots, its range, aim
+  and dart speed;
+- Looks: its Label in the editor, its Sprite and the engine's enemy it's
+  drawn as without frames of its own (Looks), its body's size, and
+  Frame 0, Frame 1 and Stunned, which open its frames in the Pixels
+  panel ([below](#the-pixels-panel)), begun from its look's where the
+  game hasn't them.
+
+Moves changed keeps what was set and changes what was the old move's
+default to the new one's, so a walker made a flyer is the flyer. A
+number is typed, Enter taking it; a value out of its range is refused,
+as game.ini would. Each change is a step to undo, and Save writes
+game.ini with the types. A type taken away leaves its objects in the
+levels; Check names them.
+
 ### The game's texts
 
 T, or Story, Ending, Readme at the Game panel's foot, puts the game's
@@ -531,6 +567,10 @@ each step's tile or frame whole, as they're small; `editor_pixels.cpp`
 is the panel. `editor_texts.cpp` is the game's texts, its preview drawn
 by the front end's own `drawTitleScreen` and `drawTextScreen`
 (`src/engines/platformer/frontend/game.cpp`).
+The enemy types' page is `drawEnemyTypes` (`editor_draw.cpp`), its
+changes `addEnemyType`, `setEnemyTypePart` and `deleteEnemyType`
+(`editor.cpp`), the rows made from `enemyParts()`
+(`src/engines/platformer/formats/project.cpp`).
 `EditHistory` (`src/engines/platformer/editor/edit_history.cpp`) is undo
 and redo. The editor tells it before each change; it keeps a copy of the
 level, the tiles' settings and game.ini as the last step left them, and
@@ -564,4 +604,7 @@ the next step.
   panel) types, undoes and saves the story through the keys, follows its
   pages, goes from Check to a problem's line and asks before leaving, and
   the engine test (texts preview) checks the preview is the game's own
-  screen, pixel for pixel.
+  screen, pixel for pixel; `platformer.unit.enemies` makes, changes,
+  undoes, saves and deletes an enemy type on the Enemies page, by the
+  calls and the mouse, places one from the Objects list, and draws its
+  frame.

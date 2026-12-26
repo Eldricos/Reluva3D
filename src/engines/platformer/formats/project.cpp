@@ -95,7 +95,359 @@ int skillSection(const std::string &name) {
     return -1;
 }
 
+// An enemy type's number parts and the fields they set.
+struct EnemyNumber {
+    const char *key;
+    int EnemyType::*field;
+};
+const EnemyNumber kEnemyNumbers[] = {
+    {"speed", &EnemyType::speed},
+    {"hop", &EnemyType::hop},
+    {"hop_random", &EnemyType::hopRandom},
+    {"hop_every", &EnemyType::hopEvery},
+    {"hop_every_random", &EnemyType::hopEveryRandom},
+    {"hop_near", &EnemyType::hopNear},
+    {"wave", &EnemyType::wave},
+    {"wave_ticks", &EnemyType::waveTicks},
+    {"follow", &EnemyType::follow},
+    {"sight", &EnemyType::sight},
+    {"charge_speed", &EnemyType::chargeSpeed},
+    {"charge_ticks", &EnemyType::chargeTicks},
+    {"drop_across", &EnemyType::dropAcross},
+    {"drop_down", &EnemyType::dropDown},
+    {"drop_wait", &EnemyType::dropWait},
+    {"climb", &EnemyType::climb},
+    {"shots", &EnemyType::shots},
+    {"pause", &EnemyType::pause},
+    {"points", &EnemyType::points},
+    {"shoot", &EnemyType::shoot},
+    {"shoot_range", &EnemyType::shootRange},
+    {"dart_speed", &EnemyType::dartSpeed},
+    {"width", &EnemyType::width},
+    {"height", &EnemyType::height},
+};
+
+// Its on-or-off parts: the first choice is false.
+struct EnemyFlag {
+    const char *key;
+    bool EnemyType::*field;
+};
+const EnemyFlag kEnemyFlags[] = {
+    {"edges", &EnemyType::edges}, {"gravity", &EnemyType::gravity}, {"touch", &EnemyType::harms},
+    {"stomp", &EnemyType::stomp}, {"boss", &EnemyType::boss},
+};
+
+const EnemyPart *findEnemyPart(std::string_view key) {
+    for (const EnemyPart &part : enemyParts())
+        if (key == part.key)
+            return &part;
+    return nullptr;
+}
+
+int choiceIndex(const EnemyPart &part, const std::string &value) {
+    for (size_t i = 0; i < part.choices.size(); ++i)
+        if (value == part.choices[i])
+            return int(i);
+    return -1;
+}
+
+const char *const kEnemyPrefix = "enemy";
+
+// Whether a section is an [enemy <name>], and the name it gives.
+bool enemySection(const std::string &section, std::string &name) {
+    if (!section.starts_with(kEnemyPrefix) || (section.size() > 5 && section[5] != ' ' && section[5] != '\t'))
+        return false;
+    name = text::trim(section.substr(5));
+    return true;
+}
+
+// What a walker, a hopper and the rest do, for Check: "for one that walks".
+const char *const kMoveVerbs[kEnemyMoves] = {"walks", "hops", "flies", "charges", "drops", "stays put"};
+
 } // namespace
+
+const char *const kEnemyMoveNames[kEnemyMoves] = {"walk", "hop", "fly", "charge", "drop", "fixed"};
+const char *const kEnemyAimNames[kEnemyAims] = {"ahead", "player", "up", "down"};
+const char *const kEnemyLookNames[kEnemyLooks] = {"walker",  "hopper", "flyer",  "charger",
+                                                  "dropper", "guard",  "shooter"};
+
+EnemyType enemyDefaults(EnemyMove move, const std::string &name) {
+    EnemyType t;
+    t.name = name;
+    t.move = move;
+    switch (move) {
+    case EnemyMove::kWalk:
+        break;
+    case EnemyMove::kHop:
+        t.speed = 16;
+        t.hop = 36;
+        t.hopRandom = 16;
+        t.points = 200;
+        t.looks = 1;
+        break;
+    case EnemyMove::kFly:
+        t.speed = 10;
+        t.height = 12;
+        t.points = 200;
+        t.looks = 2;
+        break;
+    case EnemyMove::kCharge:
+        t.height = 16;
+        t.shots = 2;
+        t.points = 500;
+        t.looks = 3;
+        break;
+    case EnemyMove::kDrop:
+        t.speed = 0;
+        t.height = 12;
+        t.points = 200;
+        t.looks = 4;
+        break;
+    case EnemyMove::kFixed:
+        // As the shooter: a tile's size, fixed in the wall, harmless and never stunned.
+        t.speed = 0;
+        t.gravity = false;
+        t.shots = 0;
+        t.harms = false;
+        t.points = 0;
+        t.shoot = 120;
+        t.width = 16;
+        t.height = 16;
+        t.looks = 6;
+        break;
+    }
+    return t;
+}
+
+bool enemyTypeName(std::string_view name) {
+    return !name.empty() && name.size() <= 32 && std::all_of(name.begin(), name.end(), [](char c) {
+        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_';
+    });
+}
+
+const std::vector<EnemyPart> &enemyParts() {
+    static const std::vector<EnemyPart> kParts = {
+        {"move", "Moves", {"walk", "hop", "fly", "charge", "drop", "fixed"}},
+        {"speed", "Speed", {}, 0, 256, " /16 px"},
+        {"edges", "At Edges", {"fall", "turn"}},
+        {"gravity", "Gravity", {"off", "on"}},
+        {"hop", "Hop", {}, 0, 512, " /16 px", "None"},
+        {"hop_random", "Hop Random", {}, 0, 512, " /16 px"},
+        {"hop_every", "Hop Every", {}, 1, 6000, " ticks"},
+        {"hop_every_random", "Every Random", {}, 0, 6000, " ticks"},
+        {"hop_near", "Hop Near", {}, 0, 64, " tiles", "Anywhere"},
+        {"wave", "Wave", {}, 0, 64, " px"},
+        {"wave_ticks", "Wave Ticks", {}, 2, 6000, " ticks"},
+        {"follow", "Follows", {}, 0, 64, " tiles", "Never"},
+        {"sight", "Sight", {}, 1, 64, " tiles"},
+        {"charge_speed", "Charge Speed", {}, 1, 256, " /16 px"},
+        {"charge_ticks", "Charge Ticks", {}, 1, 6000, " ticks"},
+        {"drop_across", "Drop Across", {}, 1, 16, " tiles"},
+        {"drop_down", "Drop Down", {}, 1, 64, " tiles"},
+        {"drop_wait", "Drop Wait", {}, 0, 6000, " ticks"},
+        {"climb", "Climb", {}, 1, 256, " /16 px"},
+        {"shots", "Shots to Stun", {}, 0, 50, "", "Never"},
+        {"pause", "Shot Pauses", {}, 0, 6000, " ticks", "None"},
+        {"touch", "Touch", {"safe", "harm"}},
+        {"stomp", "Pogo Stuns", {"off", "on"}},
+        {"points", "Points", {}, 0, 100000, ""},
+        {"boss", "Health Bar", {"off", "on"}},
+        {"shoot", "Shoots Every", {}, 0, 6000, " ticks", "Never"},
+        {"shoot_range", "Shoot Range", {}, 0, 64, " tiles", "Anywhere"},
+        {"aim", "Fires", {"ahead", "player", "up", "down"}},
+        {"dart_speed", "Dart Speed", {}, 1, 256, " /16 px"},
+        {"width", "Width", {}, 2, 64, " px"},
+        {"height", "Height", {}, 2, 64, " px"},
+        {"looks", "Looks Like", {"walker", "hopper", "flyer", "charger", "dropper", "guard", "shooter"}},
+    };
+    return kParts;
+}
+
+std::string enemyPartValue(const EnemyType &type, const char *key) {
+    const std::string_view k = key;
+    if (k == "move")
+        return kEnemyMoveNames[int(type.move)];
+    if (k == "aim")
+        return kEnemyAimNames[int(type.aim)];
+    if (k == "looks")
+        return kEnemyLookNames[std::clamp(type.looks, 0, kEnemyLooks - 1)];
+    for (const EnemyFlag &f : kEnemyFlags)
+        if (k == f.key)
+            return findEnemyPart(k)->choices[type.*f.field ? 1 : 0];
+    for (const EnemyNumber &n : kEnemyNumbers)
+        if (k == n.key)
+            return std::to_string(type.*n.field);
+    return {};
+}
+
+bool setEnemyPart(EnemyType &type, const char *key, const std::string &value) {
+    const EnemyPart *part = findEnemyPart(key);
+    if (!part)
+        return false;
+    if (part->choices.empty()) {
+        int n = 0;
+        if (!parseNumber(value, n, part->min, part->max))
+            return false;
+        for (const EnemyNumber &number : kEnemyNumbers)
+            if (std::string_view(key) == number.key)
+                type.*number.field = n;
+        return true;
+    }
+    const int choice = choiceIndex(*part, value);
+    if (choice < 0)
+        return false;
+    const std::string_view k = key;
+    if (k == "move")
+        type.move = EnemyMove(choice);
+    else if (k == "aim")
+        type.aim = EnemyAim(choice);
+    else if (k == "looks")
+        type.looks = choice;
+    for (const EnemyFlag &f : kEnemyFlags)
+        if (k == f.key)
+            type.*f.field = choice == 1;
+    return true;
+}
+
+bool enemyPartUsed(const EnemyType &t, const char *key) {
+    const std::string_view k = key;
+    const EnemyMove m = t.move;
+    const bool walks = m == EnemyMove::kWalk || m == EnemyMove::kCharge;
+    // A walker hops only off the ground, which it never reaches without gravity.
+    const bool hops = m == EnemyMove::kHop || (m == EnemyMove::kWalk && t.gravity && t.hop > 0);
+    if (k == "speed")
+        return m != EnemyMove::kDrop && m != EnemyMove::kFixed;
+    if (k == "edges")
+        return walks && t.gravity;
+    if (k == "gravity")
+        return walks || m == EnemyMove::kFixed;
+    if (k == "hop")
+        return m == EnemyMove::kHop || (m == EnemyMove::kWalk && t.gravity);
+    if (k == "hop_random" || k == "hop_every" || k == "hop_every_random" || k == "hop_near")
+        return hops;
+    if (k == "wave" || k == "wave_ticks" || k == "follow")
+        return m == EnemyMove::kFly;
+    if (k == "sight" || k == "charge_speed" || k == "charge_ticks")
+        return m == EnemyMove::kCharge;
+    if (k == "drop_across" || k == "drop_down" || k == "drop_wait" || k == "climb")
+        return m == EnemyMove::kDrop;
+    if (k == "stomp" || k == "points" || k == "boss")
+        return t.shots > 0;
+    if (k == "shoot_range" || k == "aim" || k == "dart_speed")
+        return t.shoot > 0;
+    return true;
+}
+
+std::vector<std::string> enemyTypeProblems(const EnemyType &t) {
+    std::vector<std::string> problems;
+    const std::string the = "The enemy type " + t.name;
+    const EnemyType defaults = enemyDefaults(t.move);
+    for (const EnemyPart &part : enemyParts()) {
+        if (enemyPartUsed(t, part.key) || enemyPartValue(t, part.key) == enemyPartValue(defaults, part.key))
+            continue;
+        const std::string k = part.key;
+        std::string why;
+        if (k == "stomp" || k == "points" || k == "boss")
+            why = "for one never stunned (shots=0)";
+        else if (k == "shoot_range" || k == "aim" || k == "dart_speed")
+            why = "for one that doesn't shoot (shoot=0)";
+        else if (t.move == EnemyMove::kWalk && (k == "hop" || k == "edges") && !t.gravity)
+            why = "without gravity: it's never on the ground";
+        else if (t.move == EnemyMove::kWalk && k.starts_with("hop"))
+            why = "for a walker that doesn't hop (hop=0)";
+        else if (k == "edges")
+            why = "without gravity: it's never on the ground";
+        else
+            why = std::string("for one that ") + kMoveVerbs[int(t.move)];
+        problems.push_back(the + " sets " + k + ", which does nothing " + why);
+    }
+    if (t.shots == 0 && !t.harms && t.shoot == 0)
+        problems.push_back(the + " neither harms the player nor can be stunned, so it does nothing");
+    std::vector<std::string> keys = {"label", "sprite"};
+    for (const EnemyPart &part : enemyParts())
+        keys.push_back(part.key);
+    for (const std::string &line : t.unused) {
+        std::string key;
+        std::string value;
+        keyValue(line, key, value);
+        const std::string near = nearestName(key, keys);
+        problems.push_back(the + " has no part called " + key + (near.empty() ? std::string() : " (" + near + "?)"));
+    }
+    return problems;
+}
+
+namespace {
+
+// An [enemy <name>]: its move first, for the defaults the rest change.
+Error parseEnemy(const TextSection &section, const std::string &name, Project &p) {
+    if (!enemyTypeName(name))
+        return Error::fail(
+            text::format("line %d: an enemy type's name is up to 32 letters, digits, - and _: [enemy %s]", section.line,
+                         name.c_str()));
+    if (enemyTypeIndex(p, name) >= 0)
+        return Error::fail(text::format("line %d: a second [enemy %s]", section.line, name.c_str()));
+    EnemyMove move = EnemyMove::kWalk;
+    for (size_t i = 0; i < section.lines.size(); ++i) {
+        std::string key;
+        std::string value;
+        if (keyValue(section.lines[i], key, value) && key == "move") {
+            EnemyType moved;
+            if (!setEnemyPart(moved, "move", value))
+                return Error::fail(
+                    text::format("line %d: \"%s\" isn't a value move can have", section.lineNumbers[i], value.c_str()));
+            move = moved.move;
+        }
+    }
+    EnemyType t = enemyDefaults(move, name);
+    for (size_t i = 0; i < section.lines.size(); ++i) {
+        const int line = section.lineNumbers[i];
+        std::string key;
+        std::string value;
+        if (!keyValue(section.lines[i], key, value))
+            return Error::fail(text::format("line %d: a setting is key=value", line));
+        bool good = true;
+        if (key == "label")
+            t.label = value;
+        else if (key == "sprite")
+            good = (t.sprite = value).empty() || plainFileName(value);
+        else if (findEnemyPart(key))
+            good = setEnemyPart(t, key.c_str(), value);
+        else
+            t.unused.push_back(section.lines[i]);
+        if (!good)
+            return Error::fail(
+                text::format("line %d: \"%s\" isn't a value %s can have", line, value.c_str(), key.c_str()));
+    }
+    p.enemies.push_back(std::move(t));
+    return Error::success();
+}
+
+std::string writeEnemy(const EnemyType &t) {
+    std::string out = "\n[enemy " + t.name + "]\n";
+    if (!t.label.empty())
+        out += "label=" + t.label + "\n";
+    out += std::string("move=") + kEnemyMoveNames[int(t.move)] + "\n";
+    const EnemyType defaults = enemyDefaults(t.move);
+    for (const EnemyPart &part : enemyParts()) {
+        const std::string value = enemyPartValue(t, part.key);
+        if (std::string_view(part.key) != "move" && value != enemyPartValue(defaults, part.key))
+            out += std::string(part.key) + "=" + value + "\n";
+    }
+    if (!t.sprite.empty())
+        out += "sprite=" + t.sprite + "\n";
+    for (const std::string &line : t.unused)
+        out += line + "\n";
+    return out;
+}
+
+} // namespace
+
+int enemyTypeIndex(const Project &project, std::string_view name) {
+    for (size_t i = 0; i < project.enemies.size(); ++i)
+        if (project.enemies[i].name == name)
+            return int(i);
+    return -1;
+}
 
 bool isProjectText(std::string_view text) {
     std::vector<TextSection> sections;
@@ -125,6 +477,11 @@ Error parseProject(std::string_view text, Project &out) {
     for (const TextSection &section : sections) {
         // Another's lines are kept as they are, whatever they hold, as a level's are.
         const int skill = skillSection(section.name);
+        if (std::string name; enemySection(section.name, name)) {
+            if (Error err = parseEnemy(section, name, p))
+                return err;
+            continue;
+        }
         if (section.name != "game" && section.name != "player" && section.name != "view" && skill < 0) {
             p.unused.addSection(section);
             continue;
@@ -250,6 +607,8 @@ std::string writeProject(const Project &p) {
         if (!skill.empty())
             out += std::string("\n[") + kSkillSections[i] + "]\n" + skill;
     }
+    for (const EnemyType &t : p.enemies)
+        out += writeEnemy(t);
     return out + p.unused.writeSections();
 }
 

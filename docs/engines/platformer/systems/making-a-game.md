@@ -285,6 +285,31 @@ shows more ahead, for a quick player; a bigger Fall Shows, more below a
 fall, for levels of long drops; Look Up and Look Down how far up and
 down held move it.
 
+#### An enemy of its own
+
+The Game panel's Settings row, clicked round to Enemies, makes enemy
+types of the game's own ([objects.md](objects.md#a-games-own-enemies)).
+New asks for its name and makes it, a walker; its Moves row picks how it gets
+about (Hop, Fly, Charge, Drop, Fixed), and the rows under it are the
+numbers that go with that way, Parts going on to its fighting (shots to
+stun, a shot's pause, touch, stomp, points, health bar), its shooting,
+and its looks (its name in the editor, its sprite, the engine's enemy
+it's drawn as). For a beetle that leaps at the player:
+
+- Moves: Walk; Hop 44, Hop Near 5: it walks, and hops when the player
+  is within 5 tiles;
+- Parts, Fighting: Pogo Stuns On, Points 300;
+- Parts, Looks: Looks Charger.
+
+It's then in the Objects layer's list, at the foot of the Enemies, with
+a small yellow mark: placed, it's an `enemy` object whose Type is its
+name. Its row in the properties sets what the type leaves to it: which
+way it faces, and shots, points, Pogo Stuns and Health Bar of its own.
+F5 tries it at once; Save writes the type into game.ini as an
+`[enemy <name>]` section ([game-ini.md](../formats/game-ini.md#enemy-types)).
+Its looks' Frame 0, Frame 1 and Stunned buttons draw its own frames in
+the Pixels panel, begun from those it looks like.
+
 ### 8. Tiles of its own
 
 ```sh

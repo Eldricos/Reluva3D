@@ -450,8 +450,10 @@ void testMessageBox(const std::filesystem::path &tmp) {
     CHECK(sign >= 0);
     ed.setLayer(Editor::Layer::kObjects);
     ed.chooseObject(sign);
-    const auto inLevel = std::count_if(objectSpecs().begin(), objectSpecs().end(),
-                                       [](const ObjectSpec &spec) { return spec.where != Where::kMap; });
+    const auto inLevel = std::count_if(objectSpecs().begin(), objectSpecs().end(), [](const ObjectSpec &spec) {
+        // A game's enemy is placed by its type, from buttons of their own.
+        return spec.where != Where::kMap && spec.type != std::string_view("enemy");
+    });
     const int firstRowY = 69 + int((inLevel + 8) / 9) * 25 + 5;
     CHECK(ed.step());
     e.sys.click(kPanelRowX, firstRowY);

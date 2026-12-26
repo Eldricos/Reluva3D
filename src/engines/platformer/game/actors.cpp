@@ -32,21 +32,6 @@ std::string goalName(const std::string &file, const LevelObject &o) {
     return file + "#" + std::to_string(o.x) + "," + std::to_string(o.y);
 }
 
-bool isEnemy(ActorType type) {
-    switch (type) {
-    case ActorType::kWalker:
-    case ActorType::kHopper:
-    case ActorType::kFlyer:
-    case ActorType::kCharger:
-    case ActorType::kDropper:
-    case ActorType::kGuard:
-    case ActorType::kShooter:
-        return true;
-    default:
-        return false;
-    }
-}
-
 } // namespace
 
 void World::spawn(const LevelObject &o, int index, const std::set<std::string> &done) {
@@ -126,6 +111,31 @@ void World::spawn(const LevelObject &o, int index, const std::set<std::string> &
         a.state = kHanging;
     } else if (type == "guard") {
         enemy(ActorType::kGuard, 6, 22);
+    } else if (type == "enemy") {
+        const int kind = enemyTypeIndex(*_project, objectProp(o, "kind"));
+        if (kind < 0)
+            return; // checkGame names it
+        const EnemyType &t = _project->enemies[size_t(kind)];
+        a.health = std::max(1, objectNumber(o, "shots", std::max(1, t.shots)));
+        enemy(ActorType::kEnemy, 0, 0);
+        a.kind = kind;
+        a.halfWidth = t.width * kUnit / 2;
+        a.height = t.height * kUnit;
+        // Unset on the object, a property is its type's; never stunned, it gives nothing for being shot.
+        const std::string stomp = objectProp(o, "stomp");
+        const std::string boss = objectProp(o, "boss");
+        a.stomp = t.shots > 0 && (stomp.empty() ? t.stomp : stomp == "on");
+        a.boss = t.shots > 0 && (boss.empty() ? t.boss : boss == "on");
+        a.points = t.shots > 0 ? std::max(0, objectNumber(o, "points", t.points)) : 0;
+        if (t.move == EnemyMove::kHop || t.move == EnemyMove::kWalk)
+            a.timer = t.hopEvery;
+        if (t.move == EnemyMove::kDrop) {
+            a.y = top + a.height;
+            a.homeY = a.y;
+            a.state = kHanging;
+        }
+        if (t.shoot > 0)
+            a.value = std::max(1, t.shoot * skillTuning(*_project, _skill).dartInterval / 100);
     } else if (type == "shooter") {
         a.type = ActorType::kShooter;
         Direction d;
@@ -331,7 +341,7 @@ bool World::standsOn(const Actor &plate) const {
     if (_player.state == PlayerState::kGround && _player.box().overlaps(box))
         return true;
     for (const Actor &e : _actors)
-        if (e.alive && e.state == kStunned && e.ground && isEnemy(e.type) && e.box().overlaps(box))
+        if (e.alive && e.state == kStunned && e.ground && isEnemyType(e.type) && e.box().overlaps(box))
             return true;
     return false;
 }
@@ -408,7 +418,7 @@ void World::tickActor(size_t index) {
         tickPlate(a);
         break;
     default:
-        if (isEnemy(a.type)) {
+        if (isEnemyType(a.type)) {
             tickEnemy(a);
             // Fallen out of the level before it was stunned, it's beaten all the same: else what it works never would be.
             if (!a.alive && a.state != kStunned)
@@ -485,8 +495,89 @@ int World::enemySpeed(int speed) const {
     return std::max(1, speed * skillTuning(*_project, _skill).enemySpeed / 100);
 }
 
-void World::tickEnemy(Actor &a) {
+void World::hopPart(Actor &a, int up, int upRandom, int every, int everyRandom, bool face) {
+    if (--a.timer > 0)
+        return;
+    if (face)
+        a.dir = _player.x < a.x ? -1 : 1;
+    a.vy = -up - (upRandom > 0 ? int(below(uint32_t(upRandom))) : 0);
+    a.timer = every + (everyRandom > 0 ? int(below(uint32_t(everyRandom))) : 0);
+    a.ground = false;
+}
+
+void World::flyPart(Actor &a, int speed, int follow, int period, int amplitude) {
+    // Waves along, its middle height drifting towards a player nearby.
     const Player &p = _player;
+    if (moveAcross(a.x, a.y, a.halfWidth, a.height, a.dir * speed, 0))
+        a.dir = -a.dir;
+    if (std::abs(p.x - a.x) < follow * kTileUnits)
+        a.homeY += p.y - kPlayerHeight / 2 > a.homeY ? 2 : -2;
+    const int y = a.homeY + wave(_ticks + uint64_t(a.homeX), period, amplitude * kUnit);
+    int moved = a.y;
+    if (y < a.y) {
+        if (moveUp(a.x, moved, a.halfWidth, a.height, y - a.y))
+            a.homeY += 2;
+    } else if (floorBetween(a.x, a.halfWidth, a.y, y) < 0) {
+        moved = y;
+    } else {
+        a.homeY -= 2;
+    }
+    a.y = moved;
+}
+
+void World::chargePart(Actor &a, int speed, bool turnAtEdges, int sight, int chargeSpeed, int chargeTicks) {
+    const Player &p = _player;
+    if (a.state == kCharging) {
+        if (walk(a, chargeSpeed, turnAtEdges) || --a.timer <= 0)
+            a.state = kMoving;
+        return;
+    }
+    if (speed > 0)
+        walk(a, speed, turnAtEdges);
+    const int ahead = (p.x - a.x) * a.dir;
+    if (p.state != PlayerState::kDead && ahead > 0 && ahead < sight * kTileUnits &&
+        std::abs(p.y - a.y) < 2 * kTileUnits) {
+        a.state = kCharging;
+        a.timer = chargeTicks;
+    }
+}
+
+void World::dropPart(Actor &a, int across, int down, int wait, int climb) {
+    const Player &p = _player;
+    switch (a.state) {
+    case kHanging:
+        if (p.state != PlayerState::kDead && std::abs(p.x - a.x) < across * kTileUnits && p.y > a.y &&
+            p.y - a.y < down * kTileUnits) {
+            a.state = kDropping;
+            a.ground = false;
+        }
+        break;
+    case kDropping:
+        fall(a);
+        if (a.ground) {
+            a.state = kLanded;
+            a.timer = wait;
+        }
+        break;
+    case kLanded:
+        // On a platform, it rides it or falls off.
+        fall(a);
+        if (--a.timer <= 0) {
+            a.state = kRising;
+            a.ground = false;
+        }
+        break;
+    case kRising:
+        a.y = std::max(a.y - climb, a.homeY);
+        if (a.y == a.homeY)
+            a.state = kHanging;
+        break;
+    default:
+        break;
+    }
+}
+
+void World::tickEnemy(Actor &a) {
     if (a.state == kStunned) {
         fall(a);
         return;
@@ -506,115 +597,132 @@ void World::tickEnemy(Actor &a) {
         fall(a);
         break;
     case ActorType::kHopper:
-        if (a.ground) {
-            if (--a.timer <= 0) {
-                a.dir = p.x < a.x ? -1 : 1;
-                a.vy = -36 - int(below(16));
-                a.timer = 30 + int(below(40));
-                a.ground = false;
-            }
-        } else {
+        if (a.ground)
+            hopPart(a, 36, 16, 30, 40, true);
+        else
             walk(a, enemySpeed(16), false);
-        }
         fall(a);
         break;
-    case ActorType::kFlyer: {
-        // Waves along, its middle height drifting towards a player nearby.
-        if (moveAcross(a.x, a.y, a.halfWidth, a.height, a.dir * enemySpeed(10), 0))
-            a.dir = -a.dir;
-        if (std::abs(p.x - a.x) < 10 * kTileUnits)
-            a.homeY += p.y - kPlayerHeight / 2 > a.homeY ? 2 : -2;
-        const int y = a.homeY + wave(_ticks + uint64_t(a.homeX), 90, 12 * kUnit);
-        int moved = a.y;
-        if (y < a.y) {
-            if (moveUp(a.x, moved, a.halfWidth, a.height, y - a.y))
-                a.homeY += 2;
-        } else if (floorBetween(a.x, a.halfWidth, a.y, y) < 0) {
-            moved = y;
-        } else {
-            a.homeY -= 2;
-        }
-        a.y = moved;
+    case ActorType::kFlyer:
+        flyPart(a, enemySpeed(10), 10, 90, 12);
         break;
-    }
     case ActorType::kCharger:
-        if (a.state == kCharging) {
-            if (walk(a, enemySpeed(32), true) || --a.timer <= 0)
-                a.state = kMoving;
-        } else {
-            walk(a, enemySpeed(8), true);
-            const int ahead = (p.x - a.x) * a.dir;
-            if (p.state != PlayerState::kDead && ahead > 0 && ahead < 8 * kTileUnits &&
-                std::abs(p.y - a.y) < 2 * kTileUnits) {
-                a.state = kCharging;
-                a.timer = 120;
-            }
-        }
+        chargePart(a, enemySpeed(8), true, 8, enemySpeed(32), 120);
         fall(a);
         break;
     case ActorType::kDropper:
-        switch (a.state) {
-        case kHanging:
-            if (p.state != PlayerState::kDead && std::abs(p.x - a.x) < 2 * kTileUnits && p.y > a.y &&
-                p.y - a.y < 10 * kTileUnits) {
-                a.state = kDropping;
-                a.ground = false;
-            }
-            break;
-        case kDropping:
-            fall(a);
-            if (a.ground) {
-                a.state = kLanded;
-                a.timer = 60;
-            }
-            break;
-        case kLanded:
-            // On a platform, it rides it or falls off.
-            fall(a);
-            if (--a.timer <= 0) {
-                a.state = kRising;
-                a.ground = false;
-            }
-            break;
-        case kRising:
-            a.y = std::max(a.y - kUnit, a.homeY);
-            if (a.y == a.homeY)
-                a.state = kHanging;
-            break;
-        default:
-            break;
-        }
+        dropPart(a, 2, 10, 60, kUnit);
         break;
     case ActorType::kShooter:
         if (--a.timer <= 0) {
             a.timer = a.value;
-            fireDart(a);
+            fireDart(a, a.dx, a.dy, kDartSpeed);
         }
+        break;
+    case ActorType::kEnemy:
+        if (const EnemyType *type = gameEnemy(a))
+            tickGameEnemy(a, *type);
         break;
     default:
         break;
     }
 }
 
-void World::fireDart(const Actor &s) {
+const EnemyType *World::gameEnemy(const Actor &a) const {
+    const std::vector<EnemyType> &types = _project->enemies;
+    return a.type == ActorType::kEnemy && a.kind >= 0 && size_t(a.kind) < types.size() ? &types[size_t(a.kind)]
+                                                                                       : nullptr;
+}
+
+void World::tickGameEnemy(Actor &a, const EnemyType &t) {
+    const Player &p = _player;
+    const bool falls =
+        t.move == EnemyMove::kHop ||
+        (t.gravity && (t.move == EnemyMove::kWalk || t.move == EnemyMove::kCharge || t.move == EnemyMove::kFixed));
+    // Stopped by a shot it falls still, as the guard does, but does nothing else.
+    if (a.speed > 0) {
+        --a.speed;
+        if (falls)
+            fall(a);
+        return;
+    }
+    const auto near = [&](int tiles) { return tiles == 0 || std::abs(p.x - a.x) <= tiles * kTileUnits; };
+    const int speed = t.speed > 0 ? enemySpeed(t.speed) : 0;
+    switch (t.move) {
+    case EnemyMove::kWalk:
+        // At a speed of 0 it would turn at every tick at an edge.
+        if (speed > 0)
+            walk(a, speed, t.edges);
+        if (t.hop > 0 && t.gravity && a.ground && near(t.hopNear))
+            hopPart(a, t.hop, t.hopRandom, t.hopEvery, t.hopEveryRandom, false);
+        break;
+    case EnemyMove::kHop:
+        if (!a.ground)
+            walk(a, speed, false);
+        else if (near(t.hopNear))
+            hopPart(a, t.hop, t.hopRandom, t.hopEvery, t.hopEveryRandom, true);
+        break;
+    case EnemyMove::kFly:
+        flyPart(a, speed, t.follow, t.waveTicks, t.wave);
+        break;
+    case EnemyMove::kCharge:
+        chargePart(a, speed, t.edges, t.sight, enemySpeed(t.chargeSpeed), t.chargeTicks);
+        break;
+    case EnemyMove::kDrop:
+        dropPart(a, t.dropAcross, t.dropDown, t.dropWait, t.climb);
+        break;
+    case EnemyMove::kFixed:
+        break;
+    }
+    if (falls)
+        fall(a);
+    if (t.shoot <= 0 || --a.value > 0)
+        return;
+    a.value = std::max(1, t.shoot * skillTuning(*_project, _skill).dartInterval / 100);
+    if (!near(t.shootRange))
+        return;
+    int dx = 0;
+    int dy = 0;
+    switch (t.aim) {
+    case EnemyAim::kAhead:
+        dx = a.dir;
+        break;
+    case EnemyAim::kPlayer:
+        dx = p.x < a.x ? -1 : 1;
+        // One that stays put turns to it; one that moves keeps its way.
+        if (t.move == EnemyMove::kFixed)
+            a.dir = dx;
+        break;
+    case EnemyAim::kUp:
+        dy = -1;
+        break;
+    case EnemyAim::kDown:
+        dy = 1;
+        break;
+    }
+    fireDart(a, dx, dy, t.dartSpeed);
+}
+
+void World::fireDart(const Actor &s, int dx, int dy, int speed) {
+    // From the middle of its side, or its top or foot: for the shooter, a tile's.
     Actor dart;
     dart.type = ActorType::kDart;
-    dart.dx = s.dx;
-    dart.dy = s.dy;
-    dart.vx = s.dx * kDartSpeed;
-    dart.vy = s.dy * kDartSpeed;
-    dart.dir = s.dx > 0 ? 1 : -1;
+    dart.dx = dx;
+    dart.dy = dy;
+    dart.vx = dx * speed;
+    dart.vy = dy * speed;
+    dart.dir = dx > 0 ? 1 : -1;
     dart.timer = kDartTicks;
-    if (s.dy == 0) {
+    if (dy == 0) {
         dart.halfWidth = 4 * kUnit;
         dart.height = 4 * kUnit;
-        dart.x = s.x + s.dx * (kTileUnits / 2 + dart.halfWidth);
-        dart.y = s.y - kTileUnits / 2 + dart.height / 2;
+        dart.x = s.x + dx * (s.halfWidth + dart.halfWidth);
+        dart.y = s.y - s.height / 2 + dart.height / 2;
     } else {
         dart.halfWidth = 2 * kUnit;
         dart.height = 8 * kUnit;
         dart.x = s.x;
-        dart.y = s.dy < 0 ? s.y - kTileUnits : s.y + dart.height;
+        dart.y = dy < 0 ? s.y - s.height : s.y + dart.height;
     }
     add(dart);
 }
@@ -649,7 +757,7 @@ void World::tickShot(Actor &a) {
                     workSwitch(e);
                     hit = true;
                 } else {
-                    hit = isEnemy(e.type) && hitEnemy(e);
+                    hit = isEnemyType(e.type) && hitEnemy(e);
                 }
                 if (hit)
                     break;
@@ -735,11 +843,17 @@ bool World::hitEnemy(Actor &e) {
         e.timer = 40;
         return true;
     }
+    if (const EnemyType *t = gameEnemy(e); t && (t->shots == 0 || e.health > 1)) {
+        e.speed = std::max(e.speed, t->pause);
+        if (t->shots == 0)
+            return true;
+    }
     if (--e.health > 0) {
         sound(Sfx::kStun);
         return true;
     }
     e.state = kStunned;
+    e.speed = 0;
     e.vy = -24;
     e.ground = false;
     sound(Sfx::kStun);
@@ -754,7 +868,7 @@ void World::beaten(const Actor &enemy) {
         return;
     // Enemies with one target are fought together: it's worked as the last of them is beaten.
     for (const Actor &other : _actors)
-        if (&other != &enemy && other.alive && other.state != kStunned && isEnemy(other.type) &&
+        if (&other != &enemy && other.alive && other.state != kStunned && isEnemyType(other.type) &&
             other.target == enemy.target)
             return;
     work(enemy.target);

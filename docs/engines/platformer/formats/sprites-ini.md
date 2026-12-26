@@ -58,6 +58,13 @@ pixels, the farther outside the view each thing is looked at to see
 whether it's drawn
 ([art.md](../systems/art.md#whats-drawn)).
 
+A game's own enemy type ([game-ini.md](game-ini.md#enemy-types)) is
+drawn with the frames of its `sprite` (its name if it names none) and
+`0` and `1`, in turn, and `.stun` stunned: `[enemy puffer]`'s are
+`puffer0`, `puffer1` and `puffer.stun`. Without `0` it's drawn as the
+engine's enemy its `looks` names; without `1`, as `0` throughout; without
+`.stun`, stunned as `0`.
+
 A frame with a name the engine never draws is read, but never shown;
 Check names it, with the name meant when one is a letter or two from it
 ([objects.md](../systems/objects.md#checking-a-game)), and the editor's

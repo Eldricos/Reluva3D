@@ -21,6 +21,7 @@ struct TextSection {
     std::string name;
     std::vector<std::string> lines;
     std::vector<int> lineNumbers; // each line's in the file, from 1, for messages
+    int line = 0;                 // its [name]'s
 };
 
 /**

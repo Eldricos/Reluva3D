@@ -383,6 +383,7 @@ Error Game::open() {
         return e;
     for (const std::string &problem : _art.load(_dir))
         log::warning("Platformer: %s; the engine's own art is used for it", problem.c_str());
+    _art.setEnemyTypes(_project.enemies);
     loadPreferences(_target.savePath, _prefs);
     applyPreferences();
     _hasStory = !text::trim(readGameText("story.txt")).empty();

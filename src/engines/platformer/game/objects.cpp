@@ -174,6 +174,24 @@ std::vector<ObjectSpec> makeSpecs() {
          "guard0",
          "Walks to and fro and can't be stunned: shots only stop it a moment",
          {facingProp(), skillProp()}},
+        {"enemy",
+         "Game's Enemy",
+         "Enemies",
+         Where::kLevel,
+         false,
+         1,
+         1,
+         "",
+         "One of the enemy types the game makes of the engine's parts, in game.ini",
+         {{"kind", "Type", PropKind::kText, ""},
+          facingProp(),
+          // Unset, each is the type's own.
+          {"shots", "Shots to Stun", PropKind::kNumber, "", {}, 1, 50},
+          {"points", "Points", PropKind::kNumber, "", {}, 0, 100000},
+          {"stomp", "Pogo Stuns", PropKind::kChoice, "", {"off", "on"}},
+          {"target", "Target", PropKind::kLink, ""},
+          {"boss", "Health Bar", PropKind::kChoice, "", {"off", "on"}},
+          skillProp()}},
         {"shooter",
          "Shooter",
          "Enemies",
@@ -339,7 +357,8 @@ std::vector<ObjectSpec> makeSpecs() {
 
 // The enemies a shot stuns, which can work a target once stunned.
 bool stunnable(const std::string &type) {
-    return type == "walker" || type == "hopper" || type == "flyer" || type == "charger" || type == "dropper";
+    return type == "walker" || type == "hopper" || type == "flyer" || type == "charger" || type == "dropper" ||
+           type == "enemy";
 }
 
 // Whether a value is one a property can have: a choice among its own, a number in its range; any for the rest.
@@ -368,6 +387,33 @@ std::string switchProblem(const LevelObject &object, const ObjectSpec &spec, con
         return std::string("The ") + spec.label + at +
                " opens its Door for good: a door can't shut again, but a Bridge's tiles can come back";
     return {};
+}
+
+// What's wrong with a game's enemy, which only the game knows: a type it hasn't, properties its type doesn't take.
+std::vector<std::string> enemyObjectProblems(const Project &project, const LevelObject &object) {
+    const std::string kind = objectProp(object, "kind");
+    const std::string at = " at " + std::to_string(object.x) + "," + std::to_string(object.y);
+    if (kind.empty())
+        return {};
+    const int index = enemyTypeIndex(project, kind);
+    if (index < 0) {
+        std::vector<std::string> names;
+        for (const EnemyType &type : project.enemies)
+            names.push_back(type.name);
+        const std::string near = nearestName(kind, names);
+        return {"The Game's Enemy" + at + " is of the type " + kind +
+                ", which game.ini doesn't make, so it isn't in the level" +
+                (near.empty() ? std::string() : " (" + near + "?)")};
+    }
+    const EnemyType &type = project.enemies[size_t(index)];
+    std::vector<std::string> problems;
+    if (type.shots == 0)
+        for (const char *key : {"shots", "points", "stomp", "boss"})
+            if (object.props.count(key))
+                problems.push_back("The " + type.shownName() + at + " sets " +
+                                   findPropSpec(*findObjectSpec("enemy"), key)->label +
+                                   ", which does nothing: its type is never stunned");
+    return problems;
 }
 
 } // namespace
@@ -536,10 +582,12 @@ std::vector<Problem> checkLevel(const Level &level, const std::function<bool(con
                 index);
         for (const PropSpec &prop : spec->props) {
             const std::string value = object.prop(prop.key);
-            if (object.props.count(prop.key) && !allowed(prop, value))
+            if (object.props.count(prop.key) && !allowed(prop, value)) {
+                const std::string used = objectProp(object, prop.key);
                 add(the + " can't have " + prop.label + " \"" + value + "\": the game uses " +
-                        objectProp(object, prop.key),
+                        (used.empty() ? std::string("its type's") : used),
                     index);
+            }
             if (prop.kind == PropKind::kLink && !value.empty() && !ids.count(value))
                 add(the + "'s target " + value + " isn't there", index);
             // An enemy need work nothing, and a teleporter's way may be one way.
@@ -561,6 +609,8 @@ std::vector<Problem> checkLevel(const Level &level, const std::function<bool(con
                 if (!markName(needs[n]) && !levelExists(needs[n]))
                     add(the + " needs " + needs[n] + ", which isn't a level in the game", index);
         }
+        if (object.type == "enemy" && objectProp(object, "kind").empty())
+            add(the + " has no Type: it isn't in the level", index);
         if (const std::string mark = objectProp(object, "mark");
             object.type == "exit" && !mark.empty() && !markName(mark))
             add(the + " marks " + mark +
@@ -618,6 +668,10 @@ std::vector<Problem> checkGame(const Project &project, const std::vector<std::pa
     for (const auto &[what, file] : {std::pair{"title", &project.titleMusic}, {"map", &project.mapMusic}})
         if (!file->empty() && !has(kMusicFolder, *file))
             problems.push_back({{}, std::string("game.ini: the ") + what + " music, " + *file + ", isn't in music/"});
+
+    for (const EnemyType &type : project.enemies)
+        for (std::string &problem : enemyTypeProblems(type))
+            problems.push_back({{}, "game.ini: " + problem});
 
     // What exits mark done, and the goal items and levels a gate can count.
     std::set<std::string> marks;
@@ -684,6 +738,9 @@ std::vector<Problem> checkGame(const Project &project, const std::vector<std::pa
         wins = wins || (level.kind == LevelKind::kLevel && level.final);
         for (size_t i = 0; i < level.objects.size(); ++i) {
             const LevelObject &object = level.objects[i];
+            if (object.type == "enemy")
+                for (std::string &problem : enemyObjectProblems(project, object))
+                    add(std::move(problem), int(i));
             const std::string the = std::string("The ") + (object.type == "gate" ? "Gate" : "Exit Door") + " at " +
                                     std::to_string(object.x) + "," + std::to_string(object.y);
             if (const std::string arrive = objectProp(object, "arrive"); object.type == "exit" && !arrive.empty()) {

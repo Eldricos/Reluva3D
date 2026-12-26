@@ -101,6 +101,55 @@ seconds at most.
 The speeds here are Normal's; a difficulty can change them, as above.
 Walking enemies standing on a conveyor are carried by it as well.
 
+#### A game's own enemies
+
+A game makes enemy types of its own in game.ini, each from the parts the
+engine's seven are made of: a way of moving (walking, hopping at the
+player, flying in waves, charging, dropping from a ceiling, or staying
+put), its numbers, and whether it shoots, harms on touch, takes a stomp
+or shows a health bar
+([game-ini.md](../formats/game-ini.md#enemy-types)). The parts go
+together: a walker that hops when the player comes near, a flyer that
+fires at the player, a charger that can't be stunned and pauses at each
+shot, a walker without gravity that floats along at its height. Each is
+placed as an `enemy` object, the Game's Enemy in the editor, its type
+named by `kind`:
+
+| Type | What | Properties |
+|---|---|---|
+| `enemy` | One of game.ini's types, which `kind` names; an object whose type game.ini hasn't isn't in the level | `kind`; `dir`; `shots`, `points`, `stomp` and `boss`, each its type's unless set; `target`; `skill` |
+
+It is what its type's parts make it, as the engine's enemy that moves so
+does, its numbers the type's: a walker whose `hop` isn't 0 hops, as a
+hopper does (every `hop_every` ticks and a number below
+`hop_every_random`) but straight up, still walking, and with `hop_near`
+only with the player that near across; a hopper with `hop_near` sits
+still until the player comes so near. A stunned one falls and lies
+there, with stars, as the engine's do, whether it had gravity or not;
+one with `shots=0` is never stunned, a shot only stopping it its `pause`
+ticks if it has one, and is worth no points, nor takes a stomp or shows
+a bar. One that shoots fires a dart, as a shooter does, from its middle
+the way its `aim` says (towards the player, across, takes the player's
+side as the dart is fired), each `shoot` ticks, a difficulty's
+`dart_interval` applied, and only with the player within `shoot_range`
+tiles across, if it has one; a shot that pauses it pauses its darts as
+well as its moving, though it still falls. The difficulty's `enemy_speed` applies to its speed across,
+and `extra_shots` to its shots, as to the engine's. With `touch=safe` it
+doesn't harm the player.
+
+Drawn, it has its own frames where the game's sprites.ini has them, its
+`sprite` and `0` and `1`, turned in turn every 8 ticks, and `.stun`
+stunned ([sprites-ini.md](../formats/sprites-ini.md)); without them it's
+drawn as the engine's enemy its `looks` names, so a type the game hasn't
+drawn still shows where it is.
+
+What a game's own type can't do: anything the seven's parts don't
+(climbing walls, swimming, splitting in two, carrying the player, a
+path of its own, a dart that falls or turns); more than one way of
+moving at a time, or one at one time and another at another; a sound of
+its own. A dropper's hang and a charger's charge come with their moves,
+not as parts of another.
+
 ### Platforms
 
 | Type | What | Properties |
@@ -196,6 +245,10 @@ around, and what would keep it from being finished. In a level:
 
 - no Player Start or more than one, two objects with one name, a type
   the engine hasn't, an object of a map in a level or of a level in a map;
+- a Game's Enemy with no `kind`, or one whose `kind` game.ini doesn't
+  make (and the nearest it does, one or two letters off), which isn't in
+  the level; and one whose type is never stunned that sets `shots`,
+  `points`, `stomp` or `boss`, which do nothing;
 - a target that isn't there or isn't set (an enemy's may be unset), a switch, plate, holder or enemy
   whose target isn't something it can switch, and a timed switch or a
   plate whose target is a door, which opens for good;
@@ -227,6 +280,10 @@ around, and what would keep it from being finished. In a level:
 In the game as a whole:
 
 - the start level, or game.ini's title or map music, isn't there;
+- an enemy type's part that does nothing as the type is, a key it
+  doesn't know (and the part it's nearest), and a type that neither
+  harms the player nor can be stunned
+  ([game-ini.md](../formats/game-ini.md#enemy-types));
 - `goal_count` is more than the goal items of all the levels together;
 - in a game with a world map (one reached from the start level, by
   `next`, a map's entrances or exits' `to`), a level finished goes back
@@ -241,7 +298,11 @@ In the game as a whole:
   game can't use them ([lvl.md](../formats/lvl.md#overview)), and a level
   that can't be read;
 - the art and sounds the engine passes over: a frame in sprites.ini the
-  engine never draws ([sprites-ini.md](../formats/sprites-ini.md)), a file
+  engine never draws ([sprites-ini.md](../formats/sprites-ini.md)); a
+  game's own enemy type that names its `sprite` but whose `0` frame
+  sprites.ini hasn't, so it's drawn as its look, and one with its own
+  frames but no `.stun` that can be stunned, so it's shown stunned as
+  its `0`; a file
   in `sounds/` that isn't a kind the engine plays, isn't named as one of
   the engine's sounds, is passed over for another of its name, or can't
   be played ([sound.md](sound.md)), and a file in `music/` that isn't a
@@ -264,7 +325,11 @@ sounds are the game's own, of how many the engine has.
 The types and their properties are `objectSpecs()` (`src/engines/platformer/game/objects.cpp`),
 which the editor's panels are made from; `World::spawn` turns each into
 what moves in play, and `World::tickActor` moves it
-(`src/engines/platformer/game/actors.cpp`). Check is `checkLevel` for a
+(`src/engines/platformer/game/actors.cpp`): a game's own enemy by
+`tickGameEnemy`, from the same part functions as the engine's seven
+(`hopPart`, `flyPart`, `chargePart`, `dropPart`, `fireDart`), each
+built-in enemy calling them with its own numbers, so that it moves as
+it did before there were parts. Check is `checkLevel` for a
 level, `checkGame` for a game's levels and game.ini, and
 `checkGameFolder` for a game's folder, which the editor and
 `reluva-tool platformer check` both use (`src/engines/platformer/game/objects.cpp`),
@@ -279,4 +344,10 @@ with `mediaProblems` for the art and sounds
   bar, secret areas and each difficulty's settings among them; `platformer.unit.formats` checks that the
   sample passes Check, and each of Check's problems in a level or a game
   built to have it; `platformer.unit.worldmap` checks gates' needs, exits'
-  marks and arrivals, and what Check says of them.
+  marks and arrivals, and what Check says of them;
+  `platformer.unit.enemies` checks the game's own enemy types: each
+  move and part in a level built for it, parts together, each
+  built-in's numbers as a type of its own moving tick for tick as the
+  built-in does, overrides by the object, a level saved mid-play and
+  played on the same, Check's problems, and drawing with and without
+  the game's frames.

@@ -198,7 +198,13 @@ public:
     void paint(int tx, int ty);
     void fill(int tx, int ty, bool erase = false);
     void rectangle(int x0, int y0, int x1, int y1, bool erase = false);
-    /** @return The object's index; -1 if it can't go there. */
+    /** What placeObject takes for one of game.ini's enemy types: this, then its name. */
+    static constexpr const char *kPlaceEnemy = "enemy:";
+    /**
+     * Places an object of a type, or of one of game.ini's enemy types by
+     * kPlaceEnemy and its name, as an `enemy` object of that kind.
+     * @return The object's index; -1 if it can't go there.
+     */
     int placeObject(const std::string &type, int tx, int ty);
     void deleteObject(int index);
     /** An empty value, or the type's own, takes the property out. */
@@ -237,6 +243,22 @@ public:
      * @return Whether anything was pasted.
      */
     bool paste(int tx, int ty);
+    /**
+     * Game.ini's enemy types, as the Game panel's Enemies page makes and
+     * changes them: each a change to undo, saved with game.ini.
+     */
+    ///@{
+    /** A new type that walks, as the walker does; false, said why, for a name it can't have or one taken. */
+    bool addEnemyType(const std::string &name);
+    /** Takes a type out; the levels' enemies of it are left for Check to show. */
+    void deleteEnemyType(int index);
+    /**
+     * Sets a part as game.ini would have it. Changing how it moves, the
+     * parts left at the old way's defaults take the new way's.
+     * @return false for a part it hasn't, or a value the part can't have.
+     */
+    bool setEnemyTypePart(int index, const char *key, const std::string &value);
+    ///@}
     void resizeLevel(int w, int h, int dx, int dy);
     void undo();
     void redo();
@@ -515,6 +537,8 @@ private:
     bool openPixels(const PixelTarget &target);
     PixelState pixelState() const;                       // what's drawn now, as undo keeps it
     PixelState stateOf(const PixelTarget &target) const; // as the art has it
+    // The frame a game's enemy type's frame the art hasn't is begun from: its look's; empty for any other frame.
+    std::string enemyFrameBase(const std::string &frame) const;
     void setPixelState(const PixelState &state);
     void pixelsChanged();    // what's drawn put into the art, and marked to save
     void stepPixels(int by); // to the next tile or frame
@@ -577,6 +601,7 @@ private:
     void drawLevelProps(int x, int y, int w);
     int drawBackdropProps(int x, int y, int w, int layer);
     void drawGameProps(int x, int y, int w);
+    int drawEnemyTypes(int x, int y, int w); // the Game panel's Enemies page
     void drawOpen(int x, int y, int w, int h);
     void drawCheck(int x, int y, int w, int h);
     void drawView(int x, int y, int w);
@@ -732,8 +757,10 @@ private:
     std::vector<uint8_t> _demo; // a tick each, DemoPress bits
     std::string _testNotice;    // said along the trial's foot in place of its keys
     int _testSkill = 1;
-    int _backdrop = 0; // the backdrop layer the Level panel shows, by its place in Level::backdrops
-    int _gamePage = 0; // which page of the Game panel's settings shows, as drawGameProps names them
+    int _backdrop = 0;   // the backdrop layer the Level panel shows, by its place in Level::backdrops
+    int _gamePage = 0;   // which page of the Game panel's settings shows, as drawGameProps names them
+    int _enemyShown = 0; // the Enemies page's type, by its place in game.ini's
+    int _enemyPage = 0;  // and its page of parts, as drawEnemyTypes names them
     uint64_t _testLast = 0;
     uint64_t _testBehind = 0; // sixtieths of a millisecond not yet ticked
 

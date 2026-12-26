@@ -1054,7 +1054,17 @@ void Editor::pickBrush(int x0, int y0, int x1, int y1) {
                                    : text::format("Picked %d x %d tiles", _brushW, _brushH));
 }
 
-int Editor::placeObject(const std::string &type, int tx, int ty) {
+int Editor::placeObject(const std::string &placing, int tx, int ty) {
+    std::string type = placing;
+    std::string kind;
+    if (placing.starts_with(kPlaceEnemy)) {
+        type = "enemy";
+        kind = placing.substr(std::string_view(kPlaceEnemy).size());
+        if (enemyTypeIndex(_project, kind) < 0) {
+            message("game.ini has no enemy type " + kind);
+            return -1;
+        }
+    }
     const ObjectSpec *spec = findObjectSpec(type);
     if (!spec || !_level.inside(tx, ty))
         return -1;
@@ -1082,6 +1092,8 @@ int Editor::placeObject(const std::string &type, int tx, int ty) {
     o.y = std::clamp(ty - (h - 1), 0, std::max(0, _level.height - h));
     if (findPropSpec(*spec, "id"))
         o.props["id"] = nextId(type);
+    if (!kind.empty())
+        o.props["kind"] = kind;
     edit();
     if (type == "start") {
         for (size_t i = 0; i < _level.objects.size(); ++i)
@@ -1093,8 +1105,58 @@ int Editor::placeObject(const std::string &type, int tx, int ty) {
             }
     }
     _level.objects.push_back(o);
-    message(spec->help);
+    message(kind.empty() ? std::string(spec->help)
+                         : _project.enemies[size_t(enemyTypeIndex(_project, kind))].shownName() +
+                               ": one of the game's own enemy types (Game panel, Enemies)");
     return int(_level.objects.size()) - 1;
+}
+
+bool Editor::addEnemyType(const std::string &name) {
+    if (!enemyTypeName(name)) {
+        message("An enemy type's name is up to 32 letters, digits, - and _");
+        return false;
+    }
+    if (enemyTypeIndex(_project, name) >= 0) {
+        message("The game has an enemy type called " + name + " already");
+        return false;
+    }
+    edit(Part::kGame);
+    _project.enemies.push_back(enemyDefaults(EnemyMove::kWalk, name));
+    _enemyShown = int(_project.enemies.size()) - 1;
+    message("Made the enemy type " + name + ": it walks, as the Walker does, till its parts are changed");
+    return true;
+}
+
+void Editor::deleteEnemyType(int index) {
+    if (index < 0 || size_t(index) >= _project.enemies.size())
+        return;
+    edit(Part::kGame);
+    const std::string name = _project.enemies[size_t(index)].name;
+    _project.enemies.erase(_project.enemies.begin() + index);
+    message("Deleted the enemy type " + name + "; levels' enemies of it are left, for Check to show");
+}
+
+bool Editor::setEnemyTypePart(int index, const char *key, const std::string &value) {
+    if (index < 0 || size_t(index) >= _project.enemies.size())
+        return false;
+    EnemyType type = _project.enemies[size_t(index)];
+    const EnemyMove was = type.move;
+    if (!setEnemyPart(type, key, value))
+        return false;
+    if (type.move != was) {
+        // As game.ini would read with its move changed: what it leaves out is the new way's.
+        const EnemyType from = enemyDefaults(was);
+        const EnemyType to = enemyDefaults(type.move);
+        for (const EnemyPart &part : enemyParts())
+            if (std::string_view(part.key) != "move" &&
+                enemyPartValue(type, part.key) == enemyPartValue(from, part.key))
+                setEnemyPart(type, part.key, enemyPartValue(to, part.key));
+    }
+    if (type == _project.enemies[size_t(index)])
+        return true;
+    edit(Part::kGame);
+    _project.enemies[size_t(index)] = std::move(type);
+    return true;
 }
 
 void Editor::deleteObject(int index) {
@@ -2218,6 +2280,7 @@ void Editor::showPanel(Panel panel) {
 }
 
 void Editor::checkNow() {
+    _art.setEnemyTypes(_project.enemies);
     _problems = checkGameFolder(_dir, _project, _art.tiles().count(), _file, &_level);
     for (const std::string &problem : _artProblems)
         _problems.push_back({{}, problem});

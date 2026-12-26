@@ -84,7 +84,13 @@ enum class ActorType : uint8_t {
     kGate,
     kTeleport,
     kSecret,
+    kEnemy, // one of the game's own enemy types: Actor::kind is its place in Project::enemies
 };
+
+/** Whether it's an enemy: the engine's own, or one of the game's types. */
+inline bool isEnemyType(ActorType type) {
+    return (type >= ActorType::kWalker && type <= ActorType::kShooter) || type == ActorType::kEnemy;
+}
 
 /** What works a switch: bits of an ActorType::kSwitch's Actor::kind. */
 enum SwitchBy : uint8_t { kByUp = 1, kByShot = 2 };
@@ -125,14 +131,14 @@ struct Actor {
     int points = 0;    // given for stunning an enemy
     bool boss = false; // an enemy whose health shows as a bar over the play
     int kind = -1;     // an item's ItemKind; a door's or holder's colour (-1 none); a switch's SwitchBy bits; a piece's
-                       // quarter of its tile
+                       // quarter of its tile; a game's enemy's type
     int value = 0;     // an item's points, shots or colour; a shooter's or zapper's interval; a switch's or plate's
-                       // ticks; a piece's tile
+                       // ticks; a piece's tile; a game's enemy's ticks to its next dart
     int homeX = 0;     // where it started, for those that go back
     int homeY = 0;
     int dx = 0; // a platform's or shooter's way
     int dy = 0;
-    int speed = 0;
+    int speed = 0;  // a platform's; a zapper's ticks off; a game's enemy's ticks left stopped by a shot
     bool on = true; // a switch, a plate pressed, a bridge, a platform moving, a zapper working, a door closed, a
                     // map's entrance not done, a secret not found
     bool alive = true;
@@ -411,6 +417,13 @@ private:
     void spawn(const LevelObject &object, int index, const std::set<std::string> &done);
     void tickActor(size_t index);
     void tickEnemy(Actor &a);
+    void tickGameEnemy(Actor &a, const EnemyType &type);
+    // The parts enemies are made of: the engine's own and the game's types alike.
+    void hopPart(Actor &a, int up, int upRandom, int every, int everyRandom, bool face);
+    void flyPart(Actor &a, int speed, int follow, int period, int wave);
+    void chargePart(Actor &a, int speed, bool turnAtEdges, int sight, int chargeSpeed, int chargeTicks);
+    void dropPart(Actor &a, int across, int down, int wait, int climb);
+    const EnemyType *gameEnemy(const Actor &a) const;
     void tickPlatform(Actor &a, int index);
     void tickShot(Actor &a);
     bool walk(Actor &a, int speed, bool turnAtEdges) const;
@@ -437,7 +450,7 @@ private:
     void tickTime(int left);
     void setBridge(Actor &a, bool on);
     void openArea(Actor &a);
-    void fireDart(const Actor &shooter);
+    void fireDart(const Actor &shooter, int dx, int dy, int speed);
     Actor *findById(const std::string &id);
     void add(const Actor &a) { _spawned.push_back(a); }
     void sound(Sfx sfx) { _sounds.push_back(sfx); }

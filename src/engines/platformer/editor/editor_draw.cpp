@@ -67,7 +67,8 @@ std::string clip(const std::string &text, int width) {
 }
 
 // The sprite frame the editor shows an object with, and where its handle goes, in the level's pixels.
-std::string objectIcon(const LevelObject &o, const ObjectSpec &spec, int &px, int &py) {
+std::string objectIcon(const LevelObject &o, const ObjectSpec &spec, const Project &project, const Art &art, int &px,
+                       int &py) {
     int w = 0;
     int h = 0;
     objectSize(o, w, h);
@@ -82,6 +83,8 @@ std::string objectIcon(const LevelObject &o, const ObjectSpec &spec, int &px, in
         icon = "holder." + objectProp(o, "color");
     else if (o.type == "shooter" && (objectProp(o, "dir") == "up" || objectProp(o, "dir") == "down"))
         icon = "shooter." + objectProp(o, "dir");
+    else if (const int kind = enemyTypeIndex(project, objectProp(o, "kind")); o.type == "enemy" && kind >= 0)
+        icon = enemyIcon(project.enemies[size_t(kind)], art);
     if (o.type == "platform" || o.type == "fallplat")
         py = o.y * kTileSize + kTileSize / 2;
     else if (o.type == "points" || o.type == "drop" || o.type == "life" || o.type == "ammo" || o.type == "key" ||
@@ -146,6 +149,7 @@ int Editor::row(int x, int y, int w, const std::string &label, const std::string
 
 void Editor::draw() {
     _buttons.clear();
+    _art.setEnemyTypes(_project.enemies);
     canvas::fill(_screen, 0, 0, _screen.w, _screen.h, kBackground);
     if (_panel == Panel::kPixels)
         drawPixels();
@@ -261,7 +265,7 @@ void Editor::drawMap() {
                 continue;
             int px = 0;
             int py = 0;
-            const std::string icon = spec ? objectIcon(o, *spec, px, py) : std::string();
+            const std::string icon = spec ? objectIcon(o, *spec, _project, _art, px, py) : std::string();
             const bool flip = spec && findPropSpec(*spec, "dir") && objectProp(o, "dir") == "left";
             if (!icon.empty() && drawSprite(m, _art, icon, ox + toScreen(px), oy + toScreen(py), flip, z, shrink)) {
                 // Not zoomed out, where they'd be too small to read.
@@ -671,7 +675,9 @@ int Editor::drawObjectTypes(int x, int y, int w) {
     std::string placingLabel;
     std::string placingHelp;
     for (const ObjectSpec &spec : objectSpecs()) {
-        if ((spec.where == Where::kLevel && map) || (spec.where == Where::kMap && !map))
+        // A game's enemy is placed by its type, each a button of its own after these.
+        if ((spec.where == Where::kLevel && map) || (spec.where == Where::kMap && !map) ||
+            spec.type == std::string_view("enemy"))
             continue;
         const int cx = x + (n % kTypeColumns) * kTypeW;
         const int cy = y + (n / kTypeColumns) * kTypeH;
@@ -692,6 +698,34 @@ int Editor::drawObjectTypes(int x, int y, int w) {
                             kTypeH - 1,
                             [this, type = std::string(spec.type), help = spec.help] {
                                 _placing = type;
+                                _picking = false;
+                                message(help);
+                            },
+                            {}});
+    }
+    for (size_t i = 0; i < _project.enemies.size() && !map; ++i) {
+        const EnemyType &type = _project.enemies[i];
+        const int cx = x + (n % kTypeColumns) * kTypeW;
+        const int cy = y + (n / kTypeColumns) * kTypeH;
+        ++n;
+        const std::string placing = kPlaceEnemy + type.name;
+        const bool on = _placing == placing;
+        canvas::fill(_screen, cx, cy, kTypeW - 1, kTypeH - 1, on ? kButtonOn : kButtonColour);
+        if (!drawSprite(_screen, _art, enemyIcon(type, _art), cx + kTypeW / 2, cy + kTypeH - 3))
+            canvas::text(_screen, cx + 3, cy + 8, type.shownName().substr(0, 2), kTextColour);
+        // Marked as the game's own, apart from the engine's enemies drawn alike.
+        canvas::fill(_screen, cx + kTypeW - 4, cy + 1, 2, 2, kYellow);
+        const std::string help = type.shownName() + ": one of the game's own enemy types (Game panel, Enemies)";
+        if (on) {
+            placingLabel = type.shownName();
+            placingHelp = help;
+        }
+        _buttons.push_back({cx,
+                            cy,
+                            kTypeW - 1,
+                            kTypeH - 1,
+                            [this, placing, help] {
+                                _placing = placing;
                                 _picking = false;
                                 message(help);
                             },
@@ -722,7 +756,11 @@ void Editor::drawObjectProps(int x, int y, int w) {
     const int index = _chosen.front();
     const LevelObject &o = _level.objects[size_t(index)];
     const ObjectSpec *spec = findObjectSpec(o.type);
-    canvas::text(_screen, x, y, clip(spec ? spec->label : o.type, w - 70), kYellow);
+    const int ownKind = o.type == "enemy" ? enemyTypeIndex(_project, objectProp(o, "kind")) : -1;
+    const std::string title = ownKind >= 0 ? _project.enemies[size_t(ownKind)].shownName()
+                              : spec       ? spec->label
+                                           : o.type;
+    canvas::text(_screen, x, y, clip(title, w - 70), kYellow);
     canvas::text(_screen, x + w - 60, y, text::format("%d, %d", o.x, o.y), kLabelColour);
     y += kRowH + 2;
     if (!spec) {
@@ -753,6 +791,31 @@ void Editor::drawObjectProps(int x, int y, int w) {
             shown = "-";
         std::function<void()> left;
         std::function<void()> right;
+        // A game's enemy: its type one of game.ini's, the properties not set its type's.
+        const int kind = o.type == "enemy" ? enemyTypeIndex(_project, objectProp(o, "kind")) : -1;
+        if (o.type == "enemy" && key == "kind") {
+            std::vector<std::string> names;
+            for (const EnemyType &type : _project.enemies)
+                names.push_back(type.name);
+            shown = kind >= 0 ? _project.enemies[size_t(kind)].shownName() : value.empty() ? "None" : value + "?";
+            if (!names.empty()) {
+                const int count = int(names.size());
+                left = [this, index, key, names, kind, count] {
+                    setProp(index, key, names[size_t((kind + 1) % count)]);
+                };
+                right = [this, index, key, names, kind, count] {
+                    setProp(index, key, names[size_t(kind < 0 ? count - 1 : (kind - 1 + count) % count)]);
+                };
+            }
+            y = row(x, y, w, prop.label, shown, left, right);
+            continue;
+        }
+        if (kind >= 0 && value.empty()) {
+            const EnemyType &type = _project.enemies[size_t(kind)];
+            shown = key == "shots" && type.shots == 0 ? "Never" : enemyPartValue(type, key.c_str());
+            if (shown.empty())
+                shown = "-";
+        }
         switch (prop.kind) {
         case PropKind::kNumber:
             left = [this, index, key, value, min = prop.min, max = prop.max, label = std::string(prop.label)] {
@@ -1215,8 +1278,8 @@ void Editor::drawGameProps(int x, int y, int w) {
     });
     y += 4;
     // The rest a page at a time: there isn't room for all.
-    const char *const pages[] = {"Player", "Tiles", "Easy", "Normal", "Hard", "Bonuses", "Title", "Camera"};
-    constexpr int kPages = 8;
+    const char *const pages[] = {"Player", "Tiles", "Easy", "Normal", "Hard", "Bonuses", "Title", "Camera", "Enemies"};
+    constexpr int kPages = 9;
     const int page = std::clamp(_gamePage, 0, kPages - 1);
     y = row(
         x, y, w, "Settings", pages[page], [this] { _gamePage = (_gamePage + 1) % kPages; },
@@ -1274,6 +1337,8 @@ void Editor::drawGameProps(int x, int y, int w) {
         for (const auto &f : view)
             y = row(x, y, w, f.label, f.before + std::to_string(*f.field) + f.unit,
                     number(f.label, f.field, f.min, f.max));
+    } else if (page == 8) {
+        y = drawEnemyTypes(x, y, w);
     }
     if (page >= 2) {
         if (_projectDirty)
@@ -1312,6 +1377,114 @@ void Editor::drawGameProps(int x, int y, int w) {
         rows(player);
     if (_projectDirty)
         canvas::text(_screen, x, y + 4, "Save (Ctrl+S) writes game.ini too.", kLabelColour);
+}
+
+int Editor::drawEnemyTypes(int x, int y, int w) {
+    std::vector<EnemyType> &types = _project.enemies;
+    const int count = int(types.size());
+    _enemyShown = std::clamp(_enemyShown, 0, std::max(0, count - 1));
+    y = row(
+        x, y, w, "Enemy Type", count == 0 ? "None made" : types[size_t(_enemyShown)].name,
+        [this, count] { _enemyShown = count == 0 ? 0 : (_enemyShown + 1) % count; },
+        [this, count] { _enemyShown = count == 0 ? 0 : (_enemyShown + count - 1) % count; });
+    y += 1;
+    button(x, y, 40, "New", false, [this] {
+        typeInto("Name of the new enemy type (letters, digits, - and _)", "",
+                 [this](const std::string &t) { addEnemyType(t); });
+    });
+    if (count > 0)
+        button(x + 44, y, 50, "Delete", false, [this] { deleteEnemyType(_enemyShown); });
+    y += kRowH + 5;
+    if (count == 0) {
+        for (const std::string &line : wrapText("A type of the game's own is made of the engine's enemies' parts, "
+                                                "and placed from the Objects layer's list.",
+                                                w / font::kAdvance)) {
+            canvas::text(_screen, x, y, line, kLabelColour);
+            y += kRowH;
+        }
+        return y;
+    }
+    const int shown = _enemyShown;
+    const EnemyType &type = types[size_t(shown)];
+    const char *const pages[] = {"Moving", "Fighting", "Shooting", "Looks"};
+    constexpr int kPages = 4;
+    const int page = std::clamp(_enemyPage, 0, kPages - 1);
+    y = row(
+        x, y, w, "Parts", pages[page], [this] { _enemyPage = (_enemyPage + 1) % kPages; },
+        [this] { _enemyPage = (_enemyPage + kPages - 1) % kPages; });
+    // Each page's parts, those that do nothing for the type as it is left out.
+    const std::vector<const char *> keys[kPages] = {{"move", "speed", "edges", "gravity", "hop", "hop_random",
+                                                     "hop_every", "hop_every_random", "hop_near", "wave", "wave_ticks",
+                                                     "follow", "sight", "charge_speed", "charge_ticks", "drop_across",
+                                                     "drop_down", "drop_wait", "climb"},
+                                                    {"shots", "pause", "touch", "stomp", "points", "boss"},
+                                                    {"shoot", "shoot_range", "aim", "dart_speed"},
+                                                    {"width", "height", "looks"}};
+    if (page == 3) {
+        y = row(x, y, w, "Label", type.label.empty() ? "(" + type.name + ")" : type.label, [this, shown] {
+            typeInto("What the editor calls it (empty: its name)", _project.enemies[size_t(shown)].label,
+                     [this, shown](const std::string &t) {
+                         if (t == _project.enemies[size_t(shown)].label)
+                             return;
+                         edit(Part::kGame);
+                         _project.enemies[size_t(shown)].label = t;
+                     });
+        });
+        y = row(x, y, w, "Sprite", type.sprite.empty() ? "(" + type.name + ")" : type.sprite, [this, shown] {
+            typeInto("Its frames' names in sprites.ini start with (empty: its name)",
+                     _project.enemies[size_t(shown)].sprite, [this, shown](const std::string &t) {
+                         if (!t.empty() && !plainFileName(t)) {
+                             message("A sprite's name is letters, digits, -, _ and dots");
+                             return;
+                         }
+                         if (t == _project.enemies[size_t(shown)].sprite)
+                             return;
+                         edit(Part::kGame);
+                         _project.enemies[size_t(shown)].sprite = t;
+                     });
+        });
+        // Its frames drawn in the Pixels panel, begun from its look's where the game hasn't them.
+        y += 2;
+        const std::string sprite = type.spriteName();
+        button(x, y, 52, "Frame 0", false, [this, sprite] { editFramePixels(sprite + "0"); });
+        button(x + 56, y, 52, "Frame 1", false, [this, sprite] { editFramePixels(sprite + "1"); });
+        button(x + 112, y, 52, "Stunned", false, [this, sprite] { editFramePixels(sprite + ".stun"); });
+        y += kRowH + 5;
+    }
+    for (const char *key : keys[page]) {
+        if (!enemyPartUsed(type, key))
+            continue;
+        const auto part = std::find_if(enemyParts().begin(), enemyParts().end(),
+                                       [&](const EnemyPart &p) { return std::string_view(p.key) == key; });
+        const std::string value = enemyPartValue(type, key);
+        std::function<void()> left;
+        std::function<void()> right;
+        if (part->choices.empty()) {
+            left = [this, shown, key, value, label = std::string(part->label), min = part->min, max = part->max] {
+                typeInto(label + text::format(" (%d to %d)", min, max), value,
+                         [this, shown, key, min, max](const std::string &t) {
+                             if (!setEnemyTypePart(shown, key, t))
+                                 message(text::format("A number from %d to %d", min, max));
+                         });
+            };
+        } else {
+            const std::vector<const char *> &choices = part->choices;
+            const auto at = std::find_if(choices.begin(), choices.end(), [&](const char *c) { return value == c; });
+            const int i = int(at - choices.begin());
+            const int n = int(choices.size());
+            left = [this, shown, key, next = std::string(choices[size_t((i + 1) % n)])] {
+                setEnemyTypePart(shown, key, next);
+            };
+            right = [this, shown, key, next = std::string(choices[size_t((i + n - 1) % n)])] {
+                setEnemyTypePart(shown, key, next);
+            };
+        }
+        std::string shown = value;
+        if (part->choices.empty())
+            shown = value == "0" && part->zero ? part->zero : value + part->unit;
+        y = row(x, y, w, part->label, shown, left, right);
+    }
+    return y;
 }
 
 void Editor::drawOpen(int x, int y, int w, int h) {

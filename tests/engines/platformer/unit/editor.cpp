@@ -645,8 +645,11 @@ void testViewSettings(const std::filesystem::path &tmp) {
     CHECK(ed.step());
     e.sys.click(kGameButtonX, kToolbarY);
     CHECK(ed.step());
-    e.sys.click(kPanelRowX, settingsY, MouseButton::kRight);
-    CHECK(ed.step());
+    // Back past Enemies, the last, to Camera.
+    for (int i = 0; i < 2; ++i) {
+        e.sys.click(kPanelRowX, settingsY, MouseButton::kRight);
+        CHECK(ed.step());
+    }
     const auto setRow = [&](int y, const std::string &text) {
         e.sys.click(kPanelRowX, y);
         for (int i = 0; i < 6; ++i)
@@ -1169,8 +1172,10 @@ void testChooseObjects(const std::filesystem::path &tmp) {
     // In the panel, the rows the walkers share; their Facing clicked, set on each, and mixed set alike.
     for (size_t i = 0; i < walkers.size(); ++i)
         ed.chooseObject(walkers[i], i > 0);
-    const auto inLevel = std::count_if(objectSpecs().begin(), objectSpecs().end(),
-                                       [](const ObjectSpec &spec) { return spec.where != Where::kMap; });
+    const auto inLevel = std::count_if(objectSpecs().begin(), objectSpecs().end(), [](const ObjectSpec &spec) {
+        // A game's enemy is placed by its type, from buttons of their own.
+        return spec.where != Where::kMap && spec.type != std::string_view("enemy");
+    });
     // Below the level's object types, 9 a row of 25 pixels: the heading, then the first row.
     const int firstRowY = 69 + int((inLevel + 8) / 9) * 25 + 5;
     CHECK(ed.step());
@@ -1573,8 +1578,8 @@ void testNewSettings(const std::filesystem::path &tmp) {
     setRow(firstY, "20");
     click(settingsY); // Title
     setRow(firstY, "45");
-    for (int i = 0; i < 3; ++i)
-        click(settingsY); // Camera, Player, Tiles
+    for (int i = 0; i < 4; ++i)
+        click(settingsY); // Camera, Enemies, Player, Tiles
     setRow(firstY, "30");
     CHECK(ed.save());
     Project project;

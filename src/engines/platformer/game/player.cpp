@@ -654,7 +654,10 @@ void World::touch(const Controls &in) {
         case ActorType::kCharger:
         case ActorType::kDropper:
         case ActorType::kGuard:
-            if (a.state == kStunned || (a.type == ActorType::kDropper && a.state == kHanging) ||
+        case ActorType::kEnemy: {
+            const EnemyType *own = gameEnemy(a);
+            const bool drops = a.type == ActorType::kDropper || (own && own->move == EnemyMove::kDrop);
+            if (a.state == kStunned || (drops && a.state == kHanging) || (a.type == ActorType::kEnemy && !own) ||
                 !hurt.overlaps(a.box()))
                 break;
             if (a.stomp && stomping && feetBefore <= a.y - a.height / 2) {
@@ -663,11 +666,12 @@ void World::touch(const Controls &in) {
                 bounceFrom = bounceFrom < 0 ? top : std::min(bounceFrom, top);
                 break;
             }
-            if (!safe) {
+            if (!safe && (!own || own->harms)) {
                 kill();
                 return;
             }
             break;
+        }
         case ActorType::kDart:
             if (!safe && hurt.overlaps(a.box())) {
                 kill();

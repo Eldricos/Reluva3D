@@ -131,10 +131,31 @@ void Art::setOwnSprites(SpriteSheet sprites) {
 
 std::vector<std::string> Art::unknownFrames() const {
     std::vector<std::string> unknown;
+    const auto ofAType = [&](const std::string &name) {
+        return std::any_of(_enemies.begin(), _enemies.end(), [&](const EnemyType &t) {
+            const std::string &s = t.spriteName();
+            return name == s + "0" || name == s + "1" || name == s + ".stun";
+        });
+    };
     for (const auto &[name, f] : _sprites.frames)
-        if (!builtinSprites().find(name))
+        if (!builtinSprites().find(name) && !ofAType(name))
             unknown.push_back(name);
     return unknown;
+}
+
+std::vector<std::string> Art::enemyFrameProblems() const {
+    std::vector<std::string> problems;
+    for (const EnemyType &t : _enemies) {
+        const std::string &s = t.spriteName();
+        // Without a sprite named, a type drawn as one of the engine's enemies is as its maker meant.
+        if (!ownFrame(s + "0") && !t.sprite.empty())
+            problems.push_back("The enemy type " + t.name + " names its sprite " + s + ", but sprites.ini has no " + s +
+                               "0, so it's drawn as a " + kEnemyLookNames[std::clamp(t.looks, 0, kEnemyLooks - 1)]);
+        else if (ownFrame(s + "0") && t.shots > 0 && !ownFrame(s + ".stun"))
+            problems.push_back("The enemy type " + t.name + " has no frame " + s + ".stun in sprites.ini, so it's " +
+                               "shown stunned as " + s + "0");
+    }
+    return problems;
 }
 
 std::vector<std::string> Art::frameProblems() const {
@@ -165,6 +186,8 @@ std::vector<std::string> storyProblems(const std::filesystem::path &gameDir, con
 std::vector<std::string> mediaProblems(const std::filesystem::path &gameDir, const Art &art,
                                        const std::map<std::string, std::string> *texts) {
     std::vector<std::string> problems = art.frameProblems();
+    for (std::string &problem : art.enemyFrameProblems())
+        problems.push_back(std::move(problem));
     for (std::string &problem : soundFileProblems(gameDir))
         problems.push_back(std::move(problem));
     for (const char *name : {"story.txt", "ending.txt"}) {
@@ -433,6 +456,32 @@ std::string_view actorFrame(const Actor &a, uint64_t ticks) {
     }
 }
 
+std::string enemyFrame(const Actor &a, const EnemyType &type, const Art &art, uint64_t ticks) {
+    const std::string &sprite = type.spriteName();
+    const std::string first = sprite + "0";
+    if (art.ownFrame(first)) {
+        const std::string other = a.state == kStunned ? sprite + ".stun" : ticks / 8 % 2 ? sprite + "1" : first;
+        return art.ownFrame(other) ? other : first;
+    }
+    Actor look = a;
+    look.type = ActorType(int(ActorType::kWalker) + std::clamp(type.looks, 0, kEnemyLooks - 1));
+    if (look.type == ActorType::kGuard && a.speed > 0)
+        look.state = kPaused;
+    look.dy = type.shoot > 0 && type.aim == EnemyAim::kUp ? -1 : type.shoot > 0 && type.aim == EnemyAim::kDown ? 1 : 0;
+    return std::string(actorFrame(look, ticks));
+}
+
+std::string enemyIcon(const EnemyType &type, const Art &art) {
+    const std::string first = type.spriteName() + "0";
+    if (art.ownFrame(first))
+        return first;
+    const std::string look = kEnemyLookNames[std::clamp(type.looks, 0, kEnemyLooks - 1)];
+    if (look == "shooter" && type.shoot > 0 && (type.aim == EnemyAim::kUp || type.aim == EnemyAim::kDown))
+        return type.aim == EnemyAim::kUp ? "shooter.up" : "shooter.down";
+    const ObjectSpec *spec = findObjectSpec(look);
+    return spec ? spec->icon : "";
+}
+
 std::string playerFrame(const Player &p) {
     const auto two = [&](const char *base, int count) { return std::string(base) + char('0' + count % 2); };
     switch (p.state) {
@@ -543,8 +592,12 @@ void drawKeySymbol(Surface &s, int colour, int cx, int cy, bool hollow) {
         }
 }
 
-void drawActor(Surface &s, const Art &art, const Actor &a, uint64_t ticks, int camX, int camY, bool keySymbols) {
-    std::string_view name = actorFrame(a, ticks);
+void drawActor(Surface &s, const Art &art, const Project &project, const Actor &a, uint64_t ticks, int camX, int camY,
+               bool keySymbols) {
+    std::string own;
+    if (a.type == ActorType::kEnemy && a.kind >= 0 && size_t(a.kind) < project.enemies.size())
+        own = enemyFrame(a, project.enemies[size_t(a.kind)], art, ticks);
+    std::string_view name = a.type == ActorType::kEnemy ? std::string_view(own) : actorFrame(a, ticks);
     if (name.empty())
         return;
     // A game with its own empty holder, but none for the colour, has it for every colour.
@@ -565,7 +618,7 @@ void drawActor(Surface &s, const Art &art, const Actor &a, uint64_t ticks, int c
     canvas::picture(s, *image, f->x, f->y, f->w, f->h, left, top, flip);
     if (a.state == kStunned &&
         (a.type == ActorType::kWalker || a.type == ActorType::kHopper || a.type == ActorType::kFlyer ||
-         a.type == ActorType::kCharger || a.type == ActorType::kDropper))
+         a.type == ActorType::kCharger || a.type == ActorType::kDropper || a.type == ActorType::kEnemy))
         drawSprite(s, art, kStarFrames[ticks / 6 % 3], pixels(a.x) - camX, pixels(a.y - a.height) - camY - 1);
     // The engine's own gems and holders have their symbols drawn in.
     const bool key = a.type == ActorType::kItem && ItemKind(a.kind) == ItemKind::kKey;
@@ -643,7 +696,7 @@ void drawWorld(Surface &s, const World &world, const Art &art, const Camera &cam
     const auto &actors = world.actors();
     for (const Actor &a : actors)
         if (a.alive && drawnBehind(a.type) && inView(a))
-            drawActor(s, art, a, ticks, camera.x, camera.y, keySymbols);
+            drawActor(s, art, world.project(), a, ticks, camera.x, camera.y, keySymbols);
     // A beam's zigzag goes a few pixels past its box.
     for (const Actor &a : actors)
         if (a.alive && a.type == ActorType::kZapper && world.zapperLit(a)) {
@@ -653,7 +706,7 @@ void drawWorld(Surface &s, const World &world, const Art &art, const Camera &cam
         }
     for (const Actor &a : actors)
         if (a.alive && !drawnBehind(a.type) && a.type != ActorType::kZap && a.type != ActorType::kPopup && inView(a))
-            drawActor(s, art, a, ticks, camera.x, camera.y, keySymbols);
+            drawActor(s, art, world.project(), a, ticks, camera.x, camera.y, keySymbols);
 
     const Player &p = world.player();
     const std::string frame = playerFrame(p);
@@ -681,7 +734,7 @@ void drawWorld(Surface &s, const World &world, const Art &art, const Camera &cam
                 }
         }
         if (a.type == ActorType::kZap && inView(a))
-            drawActor(s, art, a, ticks, camera.x, camera.y, keySymbols);
+            drawActor(s, art, world.project(), a, ticks, camera.x, camera.y, keySymbols);
         if (a.type == ActorType::kPiece && a.value > 0 && a.value < tiles.count() && inView(a)) {
             const int across = std::max(1, tiles.image.w / kTileSize);
             const int half = kTileSize / 2;
