@@ -10,7 +10,8 @@ Status: the first phase (T1 to T7, Orient Express in Latin-script
 languages) accepted by the owner on 2026-12-24; the second (T8 to T14,
 the five other games whose text Reluva draws) on 2026-12-25; the third
 (T15 to T20, subtitles over the game and the text the hosted and
-emulated games' own programs draw) on 2026-12-26.
+emulated games' own programs draw) on 2026-12-26. The fourth (other
+scripts, Cyrillic and Greek first) planned: T21 to T26.
 
 ## What it is
 
@@ -1585,6 +1586,54 @@ Not seen or not done:
   their levels, past the first cut scenes: not played to.
 - No shot for Elite Force comes from its own renderer: the picture is
   put back together from the list, which is what the steps check.
+
+### The fourth phase: other scripts
+
+Planned 2026-12-26, after the third phase was accepted: the plan's last
+step since T1, *then other scripts*. First the ones written left to
+right whose letters stand alone, Cyrillic and Greek: each fits an 8-bit
+code page (Windows-1251, Windows-1253) as the games' Windows-1252 does,
+and needs no shaping. Every game done so far, and the subtitles over
+them, the same way: the pack written in UTF-8 as now, the game given
+its text in the code page it reads, with a font that has the letters.
+
+21. **T21, audit**: for each game done, how its text would carry
+    another script: where its bytes become letters (Reluva's TrueType
+    drawing, a bitmap font indexed by byte, the program's own); whether
+    each font, and each program, can hold a code page other than
+    Windows-1252, measured where the program draws; which fonts a
+    pack can lay over the game's, as a mod's files; and which of the
+    overlay's system fonts have the letters. Every count checked again
+    by a second reader.
+22. **T22, shared**: a pack's script and code page, said in its
+    language; the text converted to it where the game reads it; the
+    check of what the code page and the fonts lack in that script; a
+    made-up pack in Cyrillic and in Greek, as `-made-up` is for Latin
+    letters, test words only. Two leftovers of the third phase that every
+    pack meets: a shared profile carries its subtitles setting, and the
+    launcher's progress counts the subtitles' lines.
+23. **T23, fonts a pack brings**: a pack's own fonts, bitmap or
+    TrueType, used in place of the game's where the game's lack the
+    letters; their letters checked as the game's are. None committed:
+    the tests' fonts made in the test.
+24. **T24, the games Reluva draws**: Orient Express, And Then There Were
+    None, Generations, Clue, The Fallen and Harbinger, and the
+    subtitles over them, with the made-up packs.
+25. **T25, the programs that draw their own**: Jedi Knight's, Mysteries
+    of the Sith's and Elite Force's text in the code page and fonts the
+    pack brings, where T21 finds the program can show them.
+26. **T26, acceptance with the real games**: each game's text and
+    subtitles seen on screen with a made-up pack in each script, with
+    shots.
+
+Questions for the owner, with what the plan takes if not told
+otherwise: Cyrillic and Greek first; right-to-left scripts (Hebrew,
+Arabic, which needs its letters joined) and Chinese, Japanese and
+Korean (thousands of letters, two bytes each, lines broken without
+spaces) a later phase with an audit of their own; a game whose fonts or
+program can't hold another script named as such, not forced; and the
+third phase's other gaps (Elite Force's cut-scene lines, Harbinger's
+crew calls and movies, the games with no adapter yet) after this phase.
 
 ### Decisions
 
