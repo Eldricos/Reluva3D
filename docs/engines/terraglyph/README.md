@@ -10,7 +10,7 @@ TerraGlyph's is found to share the program's engine
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| Scooby-Doo! Phantom of the Knight | `phantom` | The Learning Company, 2000 | Windows | English (by `Scooby.exe` and `object.ini`); others by file names, as "unknown release" | Recognised and imported; runs, from signing in through the first rooms of the castle; saves load |
+| Scooby-Doo! Phantom of the Knight | `phantom` | The Learning Company, 2000 | Windows | English (by `Scooby.exe` and `object.ini`); others by file names, as "unknown release" | Recognised and imported; runs from the logos to the credits, at each level and with each culprit; saves load; in the launcher with its details, Discs Needed, Verify Game Files and Game Controls |
 
 The game is the first of the series that Jinx at the Sphinx belongs to,
 but not on the same engine. Jinx's program is built on ImageBuilder

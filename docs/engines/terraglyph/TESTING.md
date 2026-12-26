@@ -32,12 +32,14 @@ The program needs the game's files, so nothing of its play is checked
 automatically, nor Verify Game Files on the release's own files.
 The launcher's own checks of the game, in `gui.unit.library_maintenance`,
 take its details, its icon, its name, its controls' group and its
-reasons for what it doesn't offer. In the launcher's window, these are
-yet to be checked by hand: Locate Game, adding an install without its
-CD, F12 screenshots, Backup and Restore of its saves, the window losing
-focus, the controls from a controller, and the play statistics after a
-session. The library's entry, the details panel, Verify Game Files,
-Game Controls and a click rebound to a key have been tried (below). The stand-ins it needed are checked by
+reasons for what it doesn't offer. In the launcher's window, every
+item but one has been tried by hand (below): the controls from a
+controller are yet to be, as the virtual display had none, and the
+container no `uinput` to make one; `terraglyph.unit.controls` checks a
+stick moving the pointer, on made-up input. Where the launcher asks
+for a folder, the runs answered with a stand-in for `zenity`, the
+program SDL asks, which printed the folder; what the launcher does with
+it is its own. The stand-ins it needed are checked by
 `common.unit.windows` and `common.unit.windows_more`, and the player
 with a folder it can't run by `terraglyph.unit.player`.
 
@@ -90,6 +92,9 @@ was made in.
 | December 2026 | English, GSP CD | Linux, the launcher on a virtual display (Xvfb) | The library lists the game by its name with `Scooby.exe`'s icon; the details panel shows its record; More's Verify Game Files finds every file whole; Game Controls lists the six controls with their defaults |
 | December 2026 | English, GSP CD | Linux, `reluva` on a virtual display (Xvfb) | Started from the launcher: the logos, the title and the Guest Book; a click on the alphabet's S wrote S, and C typed wrote C. With Click / Drag bound to Space, the mouse's click did nothing and Space wrote S. The save went to the launcher's folder for the game |
 | December 2026 | English, GSP CD | Linux | Verify Game Files on a copy of the import with `BK.025` taken away and `SFX.DAT` cut short: both named |
+| December 2026 | English, GSP CD | Linux, `reluva` on a virtual display (Xvfb) | F12 in the Guest Book saved its picture to the game's `screenshots` folder. With another window focused, the game was dimmed and its threads held (no time used in 5 s); focused again, it went on, and a click wrote a letter. Quit and *Yes!* in the game went back to the launcher, which showed when it was last played and for how long, more after a second session |
+| December 2026 | English, GSP CD | Linux, the launcher on a virtual display (Xvfb) | Backup Game with a save in the game's folder, the save deleted, then Restore Backup: the save came back the same, and the game's Guest Book listed its player. With the game's folder moved, its entry showed Locate Game, which took the new folder and kept its settings and play history |
+| December 2026 | English, GSP CD | Linux, the launcher on a virtual display (Xvfb) | Add Game on a folder with only the program, `binkw32.dll` and `object.ini`: Discs Needed, with the engine's reason. Add Disc with the CD's copy imported the game, 66 files of 516 MB, as a second entry, whose Verify Game Files found every file whole |
 | December 2026 | English, GSP CD | Linux | `reluva-tool terraglyph play -input` on the import: on from the town into the hall of doors, the armoury (the duster taken), the throne room (given to Jane) and the dining room; then a new run on that save, SCOOBY picked and *Play*, straight to the throne room |
 | December 2026 | English, GSP CD | Linux | `reluva-tool terraglyph play -input` on the throne room's save: on to the dining room, Maria's trays balanced (each dish let go above its tray), Maria added to the suspects, `MariaPuzzle=Yes` saved |
 | December 2026 | English, GSP CD | Linux | `reluva-tool terraglyph play -every 100 -input` on the dining room's save: the cheeseburger, two rounds of the snack game (8 snacks), Ewan's three questions, the storage room's shield and screwdriver, and its door opened |

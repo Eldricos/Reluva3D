@@ -26,17 +26,18 @@ Each phase ends with something that runs, is tested and is committed.
    the game's files, and sounds right. It has been played
    through to its ending and credits at all three levels. A wrong accusation ends it too. With each of the
    other four the culprit, too.
-4. **The launcher's checklist** (under way): every item of
+4. **The launcher's checklist** (done but for a controller): every item of
    [launcher-integration.md](../../launcher-integration.md#checklist)
    done or explained. Done: the game's details, its icon and name,
    Verify Game Files, Discs Needed, Game Controls, its controls' group,
    the reasons for Continue Game, Pause/Break and the frame cap, and the
    launcher's tests. Checked by hand in the launcher: the library's
    entry, the details, Verify Game Files, Game Controls, the game
-   started, a click and a key, and a click rebound to Space. Yet to be
-   checked by hand: Locate Game, an install without its CD, F12
-   screenshots, Backup and Restore, leaving the window, a controller,
-   and the play statistics.
+   started, a click and a key, a click rebound to Space, F12
+   screenshots, leaving the window, the play statistics, Backup and
+   Restore, Locate Game, and an install without its CD (Discs Needed,
+   then the CD added). Yet to be checked by hand: a controller, which
+   the machine it was checked on hadn't.
 5. **The formats**: the `.dat` files, the art file, `object.ini` and the
    strings, each with a page in `formats/`, for a data viewer.
 
