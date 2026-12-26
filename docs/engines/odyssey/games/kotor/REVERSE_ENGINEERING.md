@@ -232,7 +232,8 @@ and 0x73871c to 0x7389a8.
 0x784b80 to 0x78e828), 26 NVIDIA vertex programs (`!!VP1.0`, 0x78fc40
 to 0x7981d8) and one ARB fragment program (`!!ARBfp1.0`, 0x784998). 20
 of the vertex programs (8 ARB, 12 NVIDIA) index their constants by a
-register, as skinning does *(inferred)*.
+register, as skinning does *(inferred)*. What each does is in
+[drawing.md](systems/drawing.md#the-gpu-programs).
 
 #### The readers and the lookup
 
@@ -256,6 +257,11 @@ has the lookup in full.
   `.wmfgm` were disassembled linearly with GNU objdump, and each count of
   calls checked again by a scan of the bytes for the same encodings. The
   encrypted pages were left out of both.
+- **The GPU programs** were cut from `.data` at each `!!ARBvp1.0`,
+  `!!ARBfp1.0` and `!!VP1.0` to the NUL after it, and read as written;
+  the code that uploads a cube map was found from the cube map targets'
+  numbers (0x8515 on) among the instructions
+  ([drawing.md](systems/drawing.md)).
 - **The game's own code** was followed from the strings it uses (a
   signature, a folder's alias, a file's name) to the code that refers to
   them, and on through its calls. The order of search was read so from

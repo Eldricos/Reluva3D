@@ -1,0 +1,128 @@
+# Knights of the Old Republic: drawing
+
+> **Status:** partial · **Code:** `src/engines/odyssey/pages/scene.cpp`, `src/graphics/gfx3d.h` · **Checked against:** the code only · **Confidence:** from the code unless marked
+
+## Overview
+
+The game draws with OpenGL 1.x and its extensions of the time. Rooms are
+lightmapped; characters are skinned; shiny surfaces reflect a cube map,
+some through a normal map; shadows are stencil volumes; fog is by distance
+from the eye. Much of the vertex work is done by GPU programs that
+`swkotor.exe` carries as text, which say what each kind of mesh does at
+its vertices.
+
+## How it works
+
+### The OpenGL extensions
+
+The program tests 29 extensions at start-up
+([OpenGL's extensions](../REVERSE_ENGINEERING.md#opengls-extensions)),
+among them the vertex programs of ARB and NVIDIA; NVIDIA's register
+combiners and texture shaders and ATI's fragment shaders, for how
+textures combine on each maker's cards; cube maps; the DXT textures;
+two-sided stencil, for shadow volumes; and fog coordinates. How it picks
+among them isn't traced.
+
+### The GPU programs
+
+45 programs lie as text in `swkotor.exe`'s `.data`, from `0x784998` to
+`0x7988ab`, each ended by a NUL ([the vertex
+programs](../REVERSE_ENGINEERING.md#the-vertex-programs)): one fragment
+program (`!!ARBfp1.0`), 18 vertex programs for `GL_ARB_vertex_program`
+(`!!ARBvp1.0`) and 26 for `GL_NV_vertex_program` (`!!VP1.0`), each of
+those 26 with a comment naming its kind. The ARB programs do the same
+work as NV ones, with the matrices from OpenGL's state instead of the
+constants, step for step *(inferred)*. The NV programs use these
+constants:
+
+| Constants | What they hold |
+|---|---|
+| `c[0]` to `c[3]` | The model, view and projection matrix, a row each |
+| `c[8]` to `c[11]` | The model and view matrix (to eye space) |
+| `c[12]` to `c[15]`, `c[17]` | Each program's own: a light's place, the eye's, attenuation, a constant colour |
+| `c[16]` | `z`: what a bone number is scaled by; `w`: 1 |
+| `c[18]` on | The bones: three rows each (the ARB programs take 51 rows, 17 bones) |
+| `c[20]` to `c[22]` | The shadow and fog programs': a light, lengths, a plane |
+| `c[90]` to `c[92]` | Rows turning a direction in eye space to the cube map's |
+
+What the programs do, by the kind each names:
+
+- **Skinned animations** (10 NV programs, and the 8 ARB ones with bones): each vertex has four weights and
+  four bone numbers, the numbers in its secondary colour, each times
+  `c[16].z` to give its first row. The place, and where a mesh is
+  bump-mapped its tangent, bitangent and normal (texture coordinates 4 to
+  6), are each the weights' sum of the bones' rows times them. Skins are
+  done on the card, not by the processor.
+- **Bumpy-shiny** (`0x78fc40`): the tangent, bitangent and normal are
+  taken to eye space, then by `c[90]` to `c[92]`, as three rows of
+  texture coordinates 1 to 3, with the vector from the eye in their
+  fourth parts. That's the form `GL_NV_texture_shader`'s reflection into a
+  cube map through a normal map takes, so the cube map is reflected off
+  the normal map's normal, turned by `c[90]` to `c[92]` *(inferred)*. The
+  colour is the constant `c[15].x`.
+- **Light and half-angle vectors in tangent space** (4 programs,
+  `0x790d40` to `0x7918e8`): the direction to a point light (`c[12]`) and
+  the half-angle vector with the eye (`c[13]`), each in the vertex's
+  tangent frame, for a per-pixel light on a normal map; the light fades as
+  1 / (`c[14]` . (1, d, d²)), d the distance.
+- **Standard** (8 programs, two of them skinned as above): the place
+  and the texture coordinates, passed on; some with fog factors of their own, linear between
+  `c[17].x` and `c[17].y`, or a light's coordinates in a projected texture
+  (`0x797cb0`).
+- **Fog output** (`0x7922d0`): a colour `c[21]` by how far along the fog
+  is, linear between `c[20].x` and `c[20].y` and clamped by `c[22]`, for
+  a pass of fog drawn over what's there.
+- **Shadow** (`0x791f20`, and the directional one at `0x797fa8`): the
+  vertices of a shadow volume, those marked in their first texture
+  coordinate pushed away from a light (`c[20]`) by the lengths in `c[21]`,
+  and stopped at a plane (`c[22]`).
+- **Bumped out** (`0x797a88`, and the ARB one at `0x78e400`): the place
+  pushed out along the normal by `c[12].x`, in one colour, `c[12].w`: a
+  shell over a mesh *(inferred)*.
+
+Every program but those for shadows gives the fog coordinate as the
+distance from the eye, not the depth along the view, so fog is round the
+eye.
+
+The fragment program (`0x784998`) reads a rectangle texture and looks
+each of its red, green and blue up in a 1D texture of its own, adding the
+three: a remapping of each colour, for the whole frame *(inferred)*.
+
+### Cube maps
+
+In `swkotor.exe`: `0x423f57`. A compressed cube map's faces go to
+OpenGL as they're stored, the first to `GL_TEXTURE_CUBE_MAP_POSITIVE_X`
+and each after to the next target (`0x4241a0`): +x, −x, +y, −y, +z, −z,
+each face's rows from its first texture coordinate t of 0, as OpenGL
+takes them. All 189 of the game's are DXT5
+([cube maps](../formats/tpc.md#cube-maps)). An uncompressed one's first
+two faces swap (the table at `0x784b50`: 1, 0, 2, 3, 4, 5), but the game
+has none. Which way up the world is in a cube map's faces, before
+`c[90]` to `c[92]` turn it, isn't traced: the game's cube maps are near
+alike all round, and don't show it.
+
+## In Reluva
+
+The data viewer draws rooms lightmapped, skins on the processor (from the
+same bones and weights), and textures with `envmaptexture` or
+`bumpyshinytexture` opaque, without their reflection. The shared renderer
+has cube maps and their reflection, off a normal map too
+(`Renderer3D::createCubeTexture`, `gfx::Shading::reflection`), for the
+game's materials to use. Shadows, the fog and the fragment program's
+remapping aren't drawn yet.
+
+## Sources and checks
+
+- **Where the facts come from:** `swkotor.exe` of US 1.0: its GPU
+  programs' text at the addresses given, and the cube map upload at
+  `0x423f57` to `0x4241aa`.
+- **How it was checked:** read only; nothing here has been seen running.
+
+## Open questions
+
+- Which programs and combiners the game picks on each card, and how a
+  texture's TXI chooses them.
+- How the reflection and the texture combine on the card: added, or mixed
+  by the texture's alpha.
+- What `c[90]` to `c[92]` hold: which way the cube map turns with the
+  view.

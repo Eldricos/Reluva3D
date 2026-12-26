@@ -70,6 +70,7 @@ the four CDs' files gives the install, file for file
 | [formats/vis.md](formats/vis.md) | Which rooms can be seen from which |
 | [formats/sounds.md](formats/sounds.md) | Voices, music and sounds, and the three forms their files take |
 | [formats/movies.md](formats/movies.md) | The Bink films |
+| [systems/drawing.md](systems/drawing.md) | How the game draws: its GPU programs, cube maps, fog and shadows |
 | [PLAN.md](PLAN.md) | The plan, its phases and decisions |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |

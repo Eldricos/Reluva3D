@@ -266,7 +266,7 @@ area to begin with.
    1,554 walkmeshes, 124 layouts and 112 visibility files reads; every
    one of the 117 modules' areas loads, with all 2,953 of the models it
    names; and all 17,193 sounds and 63 films decode.
-5. **Drawing as the game does:** the additions to
+5. **Drawing as the game does** (started): the additions to
    `src/graphics/gfx3d.h` as a `common/` branch of their own, with the
    render check (cube maps, bump and shine, skinning); then the game's
    materials: lightmapped rooms, skinned and dangling meshes, emitters,
@@ -405,3 +405,6 @@ is to hand; then Knights of the Old Republic II, and Jade Empire.
 | December 2026 | The viewer's creatures are drawn with `appearance.2da`'s model for their body variation, the head from `heads.2da` on `headhook`, facing their orientation's way, playing `pause1` | How the game picks a creature's body and head and turns it isn't traced; it's enough to see an area by *(guessed)* |
 | December 2026 | The viewer draws every face from both sides, and skins on the processor | The game's culling isn't traced; phase 5 draws as the game does, and the viewer only has to show what's there |
 | December 2026 | The gate's area check (`odyssey areas`) loads every area through the page's own code, with a renderer that only counts | So the game-files test needs no window or graphics card, and checks what the page shows |
+| December 2026 | The renderer's cube maps, their reflection and lightmapped shaded draws are on `common/gfx3d-odyssey`, made on top of `common/gfx3d-shading` | Bumpy-shiny textures need the shading branch's normal maps; stacked, it's merged after that branch, and nothing is copied ([drawing.md](systems/drawing.md)) |
+| December 2026 | Skins stay on the processor, though the game does them on the card | The renderer replaces a mesh's vertices already (`setMeshVertices`); four weights a vertex as the game's programs take them give the same places either way ([drawing.md](systems/drawing.md#the-gpu-programs)) |
+| December 2026 | The gate's pictures of the original are screenshots a person takes of the running game, at places the viewer's pictures are taken from too | The original can't run here (SecuROM and the Play Disc); the screenshots are compared with, not committed |

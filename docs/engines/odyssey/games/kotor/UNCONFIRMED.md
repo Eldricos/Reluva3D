@@ -212,6 +212,11 @@ None yet.
   strings and its `[Alias]` section
   ([files.md](formats/files.md#what-the-game-writes)). A save made by
   the original would settle the saves.
+- **Bumpy-shiny textures reflect their cube map off the normal map's
+  normal**, by the form the program's bumpy-shiny vertex program gives
+  its texture coordinates; the ARB vertex programs do the NV ones' work;
+  the fragment program remaps the frame's colours; the bumped-out program
+  draws a shell over a mesh ([drawing.md](systems/drawing.md#the-gpu-programs)).
 
 ## Guessed
 
