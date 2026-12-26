@@ -59,7 +59,9 @@ ctest --test-dir out\build\x64-release -L gamedata -R nfs2se
 | `drive` | `nfs2sen.exe` on the same clock as `host`, a knockout's first round at Proving Grounds (2 laps, 9 cars) driven to its end by the road driver (`-roaddrive`; [research/road-driver.md](research/road-driver.md)): each lap's place and the finishing place, its end state and its last frame: about four minutes |
 
 The records, `tests/engines/nfs/data/gamedata/nfs2se-en-windows/`, are
-the US CD's English install's, made on Linux and the same on Windows.
+the US CD's English install's, made on Linux in December 2026 with Reluva's
+own maths functions, the same on every system
+([maths.md](../../../../common/maths.md)).
 Its file listing has 1,809 files, among them the set-up's `patch.exe`
 (RTPatch's updater, copied from the CD's `UTILITY/PATCH.BIN`), which
 virus scanners may flag: a copy without it fails the `survey` step. On the instruction clock
@@ -144,6 +146,7 @@ What a person has to check, by hand or on real machines:
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 26 December 2026 | US CD and an install from it | Linux | The game-files test: `release`, `survey` and `formats` passing on the install with `patch.exe` (1,809 files); `host`, `host_glide` and `drive` made again, each run's instructions, last frame and the drive's laps and places as recorded, the end state's checksum alone different (stand-ins added for other games among the memory it covers) |
 | December 2026 | US CD and an install from it | Linux | On the host (`-keysfile`): Shift Up set to Q in the game's *setup*, the game left by *exit*; the `config.dat` it wrote (684 bytes, Shift Up's record changed), the install's own `nfs2` alone till then; the load/save menu's tournaments and replays ([systems/host.md](systems/host.md#controls-and-what-it-saves)) |
 | 28 November 2026 | US CD and an install from it | Windows 10 | `nfs.nfs2se.gamedata` passed, its records as in the repository (the DirectX key, file reads taking a disk's time, the road driver's latest) |
 | November 2026 | US CD and an install from it | Linux | The host delivering input before the main thread's functions only: 63 Downs and Enter on two copies on the real clock, none lost (4 of 64 before); late connects on the serial link, 15-25 s apart, all to the lobby with the copies started 3 s apart; a software and a 3dfx copy linked and racing; the game-files host records made again ([research/network-play.md](research/network-play.md)) |

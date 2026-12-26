@@ -84,10 +84,10 @@ The records, in `tests/engines/legoisland/data/gamedata/english-1.0/`,
 hold only checksums, counts and summary lines. The `island` run's clock
 follows the instructions run, and its threads take turns by them, so it
 repeats exactly on one machine (two runs: the same instructions, state,
-frames and save files). The records of the steps before `act2` were made
-in December 2026 with Reluva's own maths functions, the same on every system
-([maths.md](../../common/maths.md)), from an import of the CD. Acts 2 and 3's
-are older, from a tester's saves, and may differ until made again with them.
+frames and save files). The records were made in December 2026 with
+Reluva's own maths functions, the same on every system
+([maths.md](../../common/maths.md)), from an import of the CD; Acts 2 and
+3's from the tester's saves whose checksums begin their records.
 The state is a checksum of all the processor's memory, Reluva's own stand-ins
 in it, so code added for another game can change it with nothing else
 moving: keep a baseline of your own before making changes
@@ -209,7 +209,7 @@ engine, by a tester), or *to try*.
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
-| 26 December 2026 | English 1.0, imported from the CD | Linux | The game-files steps before `act2` made again with Reluva's own maths functions: each run's instructions, frames and saves as recorded, but the state's checksum (Reluva's stand-ins for other games' engines, since the records were made, among the memory it covers) and the `players` step's quit, 120 instructions later. Acts 2 and 3 not run (no tester's saves here) |
+| 26 December 2026 | English 1.0, imported from the CD | Linux | The game-files steps before `act2` made again with Reluva's own maths functions: each run's instructions, frames and saves as recorded, but the state's checksum (Reluva's stand-ins for other games' engines, since the records were made, among the memory it covers) and the `players` step's quit, 120 instructions later. Acts 2 and 3's made again from the tester's saves the old records were made from (their checksums the same): instructions and saves as recorded, the state's checksum alone different |
 | December 2026 | English 1.0 | Linux | The CD imported: its readme copied beside the program; `reluva-tool legoisland verify` on the import, all 30 files whole, then an archive cut short and another's header overwritten, each named, and an install alone missing the CD's 25. The program paused and let go on five times through `Player::pause`, as the focus pause does: each acknowledged at once, no frame shown in 1.5 s paused, play going on after. Every game-files step passing again |
 | December 2026 | English 1.0 | Linux | The island, the race car's build room and Acts 2 and 3 with every stand-in call logged: no fog, decals, material or sort modes or texture colour keys asked for, so nothing of Retained Mode left unchecked there. The sky against the recording: the game's own default (`backgroundcolor` "set 56 54 68") gives exactly the colour drawn; the recording's sky, bluer, is a changed setting |
 | December 2026 | English 1.0 | A tester's machine | Played in the engine: Act 2's bricks' chirps again, after the 3D sound's rolloff was fixed: much better, the near and far ones told apart |
