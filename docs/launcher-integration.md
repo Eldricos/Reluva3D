@@ -424,8 +424,12 @@ and why each game has its value in
   old.
 - **`boundTogether`:** inputs the game can't tell apart (an arrow and its
   keypad digit), bound and removed together.
-- **`exclusive`, `conflictContext`, `conflictGroup`:** which actions may
-  not share an input, and which may on purpose.
+- **`exclusive`, `conflictContext`, `conflictGroup`,
+  `conflictOpposites`:** which actions may not share an input, and which
+  may on purpose. Those of one group may, but for its opposites: in Test
+  Drive, Home accelerates and steers left, but nothing both accelerates
+  and brakes. Actions that work in every context, as sound on and off,
+  have `input::kEveryContext`.
 
 Tokens are `key:W`, `key:Ctrl+F`, `mouse:left`, `wheel:up`, `motion:x`,
 `pad:GamepadFaceDown`, `axis:0-`, `axis:5+`, `clutch:1`, `physical:N`,

@@ -116,7 +116,10 @@ std::vector<std::string> boundWith(const Action &action, const std::string &toke
 bool actionsConflict(const Action &a, const Action &b) {
     const auto &ac = a.conflictContext.empty() ? a.context : a.conflictContext;
     const auto &bc = b.conflictContext.empty() ? b.context : b.conflictContext;
-    return ac == bc && (a.conflictGroup.empty() || a.conflictGroup != b.conflictGroup);
+    if (ac != bc && ac != kEveryContext && bc != kEveryContext)
+        return false;
+    const bool arePartners = !a.conflictGroup.empty() && a.conflictGroup == b.conflictGroup;
+    return !arePartners || (!a.conflictOpposites.empty() && a.conflictOpposites == b.conflictOpposites);
 }
 
 std::vector<std::string> bindings(const std::string &s) {

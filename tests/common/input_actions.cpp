@@ -1241,6 +1241,24 @@ void testConflictScopes() {
     CHECK(input::actionsConflict(left, brake));
     CHECK(!input::actionsConflict(left, menu));
     CHECK(input::actionsConflict(brake, steering));
+
+    // Partners share an input, but not with their opposites.
+    const auto direction = [](const char *id, const char *opposites) {
+        input::Action action{id, id, "driving", {}};
+        action.conflictGroup = "directions";
+        action.conflictOpposites = opposites;
+        return action;
+    };
+    const input::Action accelerate = direction("accelerate", "pedals");
+    CHECK(input::actionsConflict(accelerate, direction("brake", "pedals")));
+    CHECK(!input::actionsConflict(accelerate, direction("left", "steering")));
+    CHECK(!input::actionsConflict(accelerate, direction("lean", "")));
+
+    // What works in every context conflicts with them all.
+    input::Action mute{"mute", "Mute", "sound", {}};
+    CHECK(!input::actionsConflict(mute, menu));
+    mute.conflictContext = input::kEveryContext;
+    CHECK(input::actionsConflict(mute, menu) && input::actionsConflict(left, mute));
 }
 
 void testExclusiveClaimChain() {

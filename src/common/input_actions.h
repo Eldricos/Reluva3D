@@ -28,10 +28,14 @@ struct Action {
     bool oneBinding = false;          ///< The game takes one input for it: a new binding replaces the old.
     /** Inputs the game can't tell apart (an arrow and its keypad digit): bound and removed together. */
     std::vector<std::vector<std::string>> boundTogether = {};
+    /** Those of a conflictGroup with the same one still can't share: accelerating and braking, say. */
+    std::string conflictOpposites = {};
 };
 
 /** The inputs `token` is bound with for `action`, itself first; just itself if it has no group. */
 std::vector<std::string> boundWith(const Action &action, const std::string &token);
+/** The conflictContext of actions that work in every context. */
+inline constexpr const char *kEveryContext = "*";
 /** Whether actions share a conflict scope and are not intentional partners. */
 bool actionsConflict(const Action &a, const Action &b);
 /** Decode alternatives separated by semicolons; an empty override is unbound. */
