@@ -11,7 +11,9 @@
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
+#include <iterator>
 #include <memory>
+#include <string>
 #include <vector>
 
 using namespace reluva::audio;
@@ -52,6 +54,13 @@ Event jumpTo(uint32_t tick, int id, int track, int measure, int beat = 1, int be
             0,
             {0x7d, 1, uint8_t(id), uint8_t(track), uint8_t(measure >> 7), uint8_t(measure & 127), uint8_t(beat),
              uint8_t(beatTick >> 7), uint8_t(beatTick & 127), uint8_t(sustain), 0xf7}};
+}
+
+Event marker(uint32_t tick, const std::string &text) {
+    Event out{tick, MidiTrack::kSystemExclusive, 0, 0, {0x7d, 3}};
+    out.body.insert(out.body.end(), text.begin(), text.end());
+    out.body.insert(out.body.end(), {0, 0xf7});
+    return out;
 }
 
 std::shared_ptr<MidiTracks> music(std::vector<std::vector<Event>> tracks, uint32_t ticks) {
@@ -120,14 +129,27 @@ void testPedalAndBend() {
                               control(400, 64, 0),
                               {500, 0xe0, 0, 0x60, {}},
                               control(600, 16, 12),
-                              control(700, 16, 0)}},
+                              {650, 0xe0, 0, 0x60, {}},
+                              control(700, 16, 13)}},
                             960));
     p.passTicks(450);
     // Held by the pedal, struck again, and let go of with it.
     CHECK((p.take(0x80) == std::vector<Message>{{200, 0x80, 60, 0}, {400, 0x80, 60, 0}}));
     p.passTicks(300);
-    // Half way up of 2 semitones, then of 12, on a wheel that reaches 16.
-    CHECK((p.take(0xe0) == std::vector<Message>{{500, 0xe0, 0, 0x44}, {600, 0xe0, 0, 0x58}, {700, 0xe0, 0, 0x40}}));
+    // Half way up of 2 semitones, then of 12, on a wheel that reaches 16;
+    // another range puts it back, one that's too large changes nothing.
+    CHECK((p.take(0xe0) == std::vector<Message>{{500, 0xe0, 0, 0x44}, {600, 0xe0, 0, 0x40}, {650, 0xe0, 0, 0x58}}));
+
+    // With no range at all, it's the volume that's bent: half way to the loudest, and to silence.
+    Player q;
+    q.sequencer.start(music(
+        {{program(0, 5), control(0, 7, 63), control(100, 16, 0), {200, 0xe0, 0, 0x60, {}}, {300, 0xe0, 0, 0x20, {}}}},
+        960));
+    q.passTicks(10);
+    q.sent.clear();
+    q.passTicks(400);
+    CHECK((q.take(0xb0) == std::vector<Message>{{100, 0xb0, 7, 63}, {200, 0xb0, 7, 95}, {300, 0xb0, 7, 31}}));
+    CHECK(q.take(0xe0).empty());
 }
 
 void testJumps() {
@@ -320,6 +342,49 @@ private:
     int _notes = 0;
 };
 
+void testHandOver() {
+    // One piece strikes a note each quarter; at its marker the other starts, on the same channel.
+    const auto first =
+        music({{program(0, 5), note(0, 60, 100), marker(kQuarter, "go on"), note(kQuarter, 62, 100),
+                marker(kQuarter + 10, "too late"), program(kQuarter + 10, 7, 1), note(2 * kQuarter, 64, 100)}},
+              kMeasure);
+    const auto second =
+        music({{program(0, 6), note(0, 70, 100), program(20, 8, 1), marker(30, "there"), marker(40, "back")},
+               {note(5, 72, 100)}},
+              kMeasure);
+    Player p;
+    std::vector<std::string> told;
+    p.sequencer.onMarker([&](const std::string &text) {
+        told.push_back(text);
+        if (text == "go on")
+            p.sequencer.handOver(second, 15);
+        else if (text == "back")
+            CHECK(p.sequencer.jump({2, 1, 1, 0}, true));
+    });
+    p.sequencer.start(first);
+    p.passTicks(kQuarter + 200);
+    CHECK((told == std::vector<std::string>{"go on", "there", "back"}));
+    CHECK(p.sequencer.place().track == 2);
+    const std::vector<Message> sent = p.take();
+    const auto sentOf = [&](int kind) {
+        std::vector<Message> out;
+        std::ranges::copy_if(sent, std::back_inserter(out),
+                             [kind](const Message &m) { return (m.status & 0xf0) == kind; });
+        return out;
+    };
+    // The old one's part got a channel of its own, which is the new one's part's too.
+    CHECK((sentOf(0xc0) ==
+           std::vector<Message>{{0, 0xc0, 5, 0}, {480, 0xc0, 6, 0}, {490, 0xc1, 7, 0}, {500, 0xc1, 8, 0}}));
+    CHECK((sentOf(0x90) ==
+           std::vector<Message>{{0, 0x90, 60, 102}, {480, 0x90, 62, 102}, {480, 0x90, 70, 102}, {525, 0x90, 72, 102}}));
+    // A quarter of a second is 240 of these ticks: the first ends then, before its next note.
+    p.passTicks(300);
+    CHECK((p.take() == std::vector<Message>{{720, 0x80, 60, 0}, {720, 0x80, 62, 0}}));
+    CHECK(p.sequencer.playing());
+    p.sequencer.stop();
+    CHECK((p.take(0x80) == std::vector<Message>{{980, 0x80, 72, 0}}) && !p.sequencer.playing());
+}
+
 void testPlayer() {
     ImusePlayer player([](int rate) { return std::make_unique<NoteSynth>(rate); });
     std::vector<int16_t> out(2000);
@@ -347,5 +412,6 @@ static const reluva::test::Suite
                {"uneven time", [](const std::filesystem::path &) { testUnevenTime(); }},
                {"volumes", [](const std::filesystem::path &) { testVolumes(); }},
                {"fade", [](const std::filesystem::path &) { testFade(); }},
+               {"hand over", [](const std::filesystem::path &) { testHandOver(); }},
                {"player", [](const std::filesystem::path &) { testPlayer(); }},
            });

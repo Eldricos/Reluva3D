@@ -7,14 +7,15 @@ from one place to another as the game goes on. Its files are
 [MIDI](midi.md) of format 2, a track a piece, with messages of iMUSE's own
 among the notes. Played by `src/audio/imuse.cpp`: `ImuseSequencer` sends a
 synthesizer's messages in time, to anything; `ImusePlayer` plays them
-through the mixer on any `MidiSynth`.
+through the mixer on any `MidiSynth`. What one piece of music does is in
+`src/audio/imuse_piece.cpp`.
 
 What's here is what Star Wars: Dark Forces' version does, of 1995. Other
 games have others.
 
 ## What Reluva supports
 
-- One track at a time, from its start or any other place, going on to where
+- One track of a file at a time, from its start or any other place, going on to where
   its jumps lead; places counted in tracks, measures, beats and ticks.
 - Jumps taken always, or only when the game asks (*hooks*), with notes that
   go on past them.
@@ -22,10 +23,13 @@ games have others.
 - Programs, volume, pan, modulation, the pedal, and bends with a range of
   their own, for 16 parts; the synthesizer's channels given to parts as
   they need them.
+- A second file in place of the first, which goes on for a while beside it.
+- Markers with a text, told to the game as the music comes to them; there it can jump, or
+  start another file.
 - Twelve notes at once, and which of them gives way to another.
 
-Left out are markers, by which a game can wait for a place in the music:
-they're read and passed over.
+Left out are markers with a number, which are read and passed over, and more
+than two pieces of music at once.
 
 ## How it works
 
@@ -63,9 +67,18 @@ that they go on, works out from the track they're in how long each has left
 parts keep their settings, and the tempo and the measures are read again up
 to the new place.
 
+**Markers** (`0x17ac8`). A game can ask to be told when the music comes to a marker, to a
+certain one or to any, once each time it asks (`0x116ff`). What it does then happens at once,
+in the middle of the track.
+
 **Parts and channels.** A part of the file plays the drums until it's given
 a program, and then has a channel to itself, the lowest free. Dark Forces'
 files never give channel 10 one.
+
+**Two pieces** can sound at once, and the game can have them share their parts
+(`0x13113`): the same part of both has the same channel then, with the settings it was last told,
+and each piece ends its own notes. That way one takes over from the other without the
+synthesizer being set up again.
 
 **Volumes** run from 0 to 127. All music's is multiplied by the fade's plus
 1 and divided by 128, and the result by the part's plus 1 in the same way. A
@@ -101,8 +114,8 @@ to 16, and the bends are worked out for that.
 ## Sources and checks
 
 - **Confidence:** from the code; confirmed for which notes Dark Forces' cut
-  scenes play, how long, and their instruments, velocities, volumes and
-  pans.
+  scenes play, how long, and their instruments, velocities,
+  volumes and pans.
 - **Where the facts come from:** `IMUSE.ENG` and `GMIDI.MDR`, read in a
   disassembler; and Dark Forces' 55 files.
 - **Checked against the original:** its MIDI messages recorded in DOSBox as
@@ -110,8 +123,8 @@ to 16, and the bends are worked out for that.
   ([Dark Forces' cut scenes](../../engines/jedi/games/darkforces/systems/cut-scenes.md#sources-and-checks)).
 - **Checked** by `common.unit.imuse`: notes, the pedal and bends, jumps and
   hooks, tempos and measures, notes that go on past a jump, notes that give
-  way, volumes, fades,
-  time passing in uneven steps, and the player.
+  way, volumes, fades, time passing in uneven steps, one piece taking over
+  from another at a marker, and the player.
 
 ## Used by
 
