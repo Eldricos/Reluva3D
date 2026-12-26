@@ -1161,8 +1161,9 @@ fields, and there was no saved game of the program's to check one on.
   the destroyer keeps the west *(confirmed)*. At the impulse speed
   Reluva's four are still all at their curves' ends before the move,
   and the battleship takes the west slot as at the top speed: what
-  turns it is the destroyer's slide past its curve's end, which
-  Reluva doesn't have ([wormholes](wormholes.md)) *(confirmed)*. The other
+  turns it is the destroyer pushed on past its curve's end by the
+  battleship and cruiser still coming out behind it, which Reluva's
+  ships don't do ([wormholes](wormholes.md)) *(confirmed)*. The other
   missions' reruns with it, cut short at 829 to 1239 seconds where
   they ran 14 at once on four processors, part from the run before
   within 30 to 120 seconds, mostly by their freighters; Federation 2

@@ -143,6 +143,20 @@ program's group move below has it.
   way back, was held at 81.10 from its moon's middle, its 24.5 and the
   moon's 56.6, from 22.8 to 26.8 seconds, its velocity turning with its
   nose all the while, and climbed from 13 to 28 *(confirmed)*.
+- **Into another ship** a ship is pushed back too, by the same
+  search: for a unit (+0xbc 0x8) the two are tested (0x460f10), first
+  by their spheres (+0x60), within 1.5 times the two together, then by
+  their shapes along the line between their middles (0x460e70), and the
+  way apart found is shared by their speeds, each moved by its own
+  speed's part of it, half each when both are still (below 0.01);
+  a ship on a wormhole's curve (+0x67c) isn't moved, the other taking
+  it all. The push is tipped 0.3 up for the higher of the two, 0.3
+  down for the lower (0x4616f5 to 0x46191b) *(from the code)*. A Line
+  in the Sand's Borg destroyer, off the transwarp gate's curve while
+  the battleship and cruiser were still on theirs, was pushed 17 and 8
+  in the frame it came off, and on and up each frame after, 35 across
+  and 37 up in a second ([wormholes](wormholes.md)) *(confirmed)*.
+  Reluva doesn't push ships apart.
 - **`pathLeadDistance`** (150), from the physics file and kept
   squared (0x4529bb), is how far ahead on its way the point is that a
   ship steers for, and when it goes on to the next leg. The point is

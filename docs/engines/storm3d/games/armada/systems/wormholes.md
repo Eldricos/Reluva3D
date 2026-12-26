@@ -101,13 +101,17 @@ install open from 0.7 to 2.5 in 2 seconds.
   95 out, where Reluva's stop at (3741, 3628) and (3732, 3603). The end
   is 100 along the ship's direction in three dimensions, so a ship
   climbing out ends nearer than 100 across the plane (0x54d3f0) *(from
-  the code)*. Each frame sets only the ship's place and facing
-  (0x54c700, through its +0x14), and the speeds at its +0x138 read
-  nothing on the way. Yet 1.3 seconds past its end the destroyer was 35
-  further on, risen from 38 to 76, with 14 forward and 13 sideways at
-  +0x138 and +0x140, braking; it rose to 85 and was back at 38 by 418.
-  Where that speed comes from isn't traced; Reluva leaves the curve's
-  end at rest *(confirmed)*.
+  the code)*. What moves it on is the ships behind: a ship on its curve
+  gives no way to one off it, which takes the whole push
+  ([movement](movement.md)). The destroyer, off its
+  curve at 405.3, was put 17 and 8 further on in that frame by the
+  battleship and cruiser still coming out across it, their spheres
+  of 44.5 and 31.4 at 46.5 and 37.2 from its own of 16.3, and pushed
+  on and up
+  by the battleship each frame after, 151 from the gate's middle by
+  405.5 and 167 by 406.4, rising from 38 to 76, its speeds nothing
+  till it moved off at 405.6 *(confirmed)*. Reluva's ships don't push
+  each other, and so stop at their curves' ends.
 - **Closing:** an open wormhole whose queues and its partner's are all
   empty plays `closeSound` and closes, with its partner (0x451a80).
 
