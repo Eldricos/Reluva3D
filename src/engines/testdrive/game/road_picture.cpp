@@ -3,6 +3,8 @@
 
 #include "engines/testdrive/game/road_picture.h"
 
+#include "engines/testdrive/game/moment.h"
+
 #include <algorithm>
 #include <cstdint>
 #include <cstdlib>
@@ -40,14 +42,14 @@ constexpr int kNearestRow = 118;
 constexpr std::array<std::string_view, 5> kCarSizeNames = {"0", "4", "1", "2", "3"};
 
 // How large something is drawn, of 32, by how wide the road is there.
-int sizeAt(int slice) {
-    return std::min(RoadSight::halfWidth(slice) >> 4, kLargest);
+int sizeAt(const RoadSight &ahead, int slice) {
+    return std::min(ahead.halfWidth(slice) >> 4, kLargest);
 }
 
 // A thing behind is as large as one two slices further on is ahead, halved.
-int mirrorSizeAt(int slice) {
+int mirrorSizeAt(const RoadSight &behind, int slice) {
     constexpr int kFurther = 2;
-    return std::min(RoadSight::halfWidth(slice + kFurther) >> 5, kLargest);
+    return std::min(behind.halfWidth(slice + kFurther) >> 5, kLargest);
 }
 
 // Cars have five sizes of their own, the smallest 0.
@@ -116,8 +118,10 @@ void paintGround(Canvas &canvas, RoadSight &sight, int rows, int left, int down)
 }
 
 // Where the police car is between the middle and the edge of its lane, of 16. In 16 bits without a sign.
-int policeAt(const RoadSlice &slice, int across) {
+int policeAt(const RoadSlice &slice, int across, bool isSmooth) {
     constexpr int kLane = 16;
+    if (isSmooth)
+        return (slice.edges.right + slice.centre) / 2 - across * (slice.edges.right - slice.centre) / kMomentLane;
     const int half = uint16_t(slice.edges.right + slice.centre) / 2;
     return half - uint16_t(across * (slice.edges.right - slice.centre)) / kLane;
 }
@@ -128,9 +132,9 @@ bool isPoliceThere(const DrivingState &state) {
 
 } // namespace
 
-RoadPicture::RoadPicture(const GameData &data)
-    : _data(data), _canvas(kWidth, kBottom + 1, kLineColor), _ahead(data.program, RoadSight::Way::kAhead),
-      _behind(data.program, RoadSight::Way::kBehind) {
+RoadPicture::RoadPicture(const GameData &data, bool isSmooth)
+    : _data(data), _isSmooth(isSmooth), _canvas(kWidth, kBottom + 1, kLineColor),
+      _ahead(data.program, RoadSight::Way::kAhead), _behind(data.program, RoadSight::Way::kBehind) {
 }
 
 // By 0x4792, whose names are at DS:0xb16, 0xceb and 0xdb4.
@@ -215,10 +219,47 @@ void RoadPicture::sendPolice() {
     _policeSlice = kSentTo;
 }
 
+void RoadPicture::look(const DrivingState &state) {
+    for (RoadSight *sight : {&_ahead, &_behind})
+        if (_isSmooth)
+            sight->lookBetween(state);
+        else
+            sight->look(state);
+}
+
+// Which slice a car is drawn at, by the original; the police by another
+// rule than the rest. Between steps it's where it is, between that slice and
+// the nearer one.
+std::optional<RoadPicture::Spot> RoadPicture::spotAt(const RoadSight &sight, const DrivingState &state, Point place,
+                                                     int n, bool isPolice) const {
+    const bool isBehind = &sight == &_behind;
+    const int away = isBehind ? state.place - place.x : place.x - state.place;
+    if (!_isSmooth) {
+        const int further = (state.into - place.y) * (isBehind != isPolice ? -1 : 1);
+        if (!(away == n ? further <= 0 : away + 1 == n && further > 0))
+            return {};
+        const RoadSlice &road = sight.slices[size_t(n)];
+        const bool isNearest = !isBehind && n == 1;
+        return Spot{road, n, isNearest ? kNearestRow : road.row, isNearest};
+    }
+    constexpr int kStretch = Driving::kStretch;
+    const int at = away * kStretch + (isBehind ? place.y : kStretch - place.y);
+    if (at <= (n - 1) * kStretch || at > n * kStretch)
+        return {};
+    const int near = at - (isBehind ? state.into : kStretch - state.into); // from us
+    Spot spot{sight.between(n, double(n * kStretch - at) / kStretch), 0, 0, !isBehind && n == 1};
+    spot.size = std::clamp((near + kStretch / 2) / kStretch, 1, RoadSight::kSlices - 1);
+    spot.row = spot.road.row;
+    // The original has the nearest lower than the road is there.
+    constexpr int kLower = 4;
+    if (!isBehind && near < 2 * kStretch)
+        spot.row += kLower * (2 * kStretch - near) / kStretch;
+    return spot;
+}
+
 // By the loop's 0x1e25 to 0x1e44.
 void RoadPicture::draw(const DrivingState &state) {
-    _ahead.look(state);
-    _behind.look(state);
+    look(state);
     drawView(state);
     drawMirror(state);
     drawFrame(state);
@@ -226,6 +267,8 @@ void RoadPicture::draw(const DrivingState &state) {
 
 // By 0x392c.
 void RoadPicture::drawCracks(const DrivingState &state, size_t moment) {
+    if (moment == 0 && _isSmooth)
+        look(state);
     if (moment == 0)
         drawView(state);
     _canvas.setWindow({0, kTop, kWidth, kBottom});
@@ -261,6 +304,13 @@ void RoadPicture::drawGround() {
     paintGround(_canvas, _ahead, kBottom, 0, 0);
 }
 
+// Down to where a car is seen: to its wheels, or to the hill before it, whose row is `hill`.
+int RoadPicture::bottomOf(const Spot &spot, int hill) {
+    if (spot.isNearest)
+        return kBottom;
+    return spot.road.row < hill ? spot.row : hill;
+}
+
 // By 0x28c5.
 void RoadPicture::drawThings(const DrivingState &state) {
     constexpr int kCliffPast = 32;
@@ -273,11 +323,12 @@ void RoadPicture::drawThings(const DrivingState &state) {
     const auto isSeen = [&](int x) { return x >= 0 && x < right; };
     for (int n = 1; n < _ahead.end; ++n, ++stretch) {
         const RoadSlice &slice = _ahead.slices[size_t(n)];
-        const int size = sizeAt(n);
+        const int size = sizeAt(_ahead, n);
         const size_t step = size_t(size / kSizeStep);
         const auto add = [&](const OutlinedShape &what, Point at) {
             _sprites.push_back({what, nullptr, at, right, bottom});
         };
+        const int hill = bottom;
         if (n == _ahead.cliffSlice)
             right = hiddenFrom(_ahead.cliff, kCliffPast);
         if (slice.row < bottom) {
@@ -309,21 +360,19 @@ void RoadPicture::drawThings(const DrivingState &state) {
 
         for (size_t i = 0; i < kCarKinds; ++i) {
             const RoadThing &car = state.things[i];
-            const int away = car.place - state.place;
-            if (car.place == 0 || !(away == n ? state.into <= car.into : away + 1 == n && state.into > car.into))
+            const std::optional<Spot> spot = spotAt(_ahead, state, {car.place, car.into}, n, false);
+            if (car.place == 0 || !spot)
                 continue;
-            const int lane = i < DrivingState::kSameWay ? slice.edges.left : slice.edges.right;
-            const int x = (slice.centre + lane) >> 1;
+            const int lane = i < DrivingState::kSameWay ? spot->road.edges.left : spot->road.edges.right;
+            const int x = (spot->road.centre + lane) >> 1;
             if (!isSeen(x))
                 continue;
-            add(_cars[size_t(car.kind) % kCarKinds][carSizeAt(n)], {x, n == 1 ? kNearestRow : slice.row});
-            if (n == 1)
-                _sprites.back().bottom = kBottom;
+            add(_cars[size_t(car.kind) % kCarKinds][carSizeAt(spot->size)], {x, spot->row});
+            _sprites.back().bottom = bottomOf(*spot, hill);
         }
-        const int police = state.policePlace - state.place;
-        if (isPoliceThere(state) &&
-            (police == n ? state.into >= state.policeInto : police + 1 == n && state.into < state.policeInto))
-            addPolice(state, slice, n, {0, 0, right, bottom}, false);
+        if (const std::optional<Spot> spot = spotAt(_ahead, state, {state.policePlace, state.policeInto}, n, true);
+            spot && isPoliceThere(state))
+            addPolice(state, *spot, {0, 0, right, bottomOf(*spot, hill)}, false);
 
         // One that's part of the way into its stretch is a car, moved there by mistake (Driving::dropFirstCar).
         const RoadThing &obstacle = state.things[DrivingState::kObstacle];
@@ -362,17 +411,17 @@ void RoadPicture::drawCarsOnHorizon(const DrivingState &state, int right, int bo
 
 // By 0x2b9e and 0x3200. While it's within a slice of where it last changed
 // its size, it keeps that, so that it doesn't flicker between two.
-void RoadPicture::addPolice(const DrivingState &state, const RoadSlice &slice, int n, const Rect &window, bool mirror) {
-    const int x = policeAt(slice, state.policeAcross);
+void RoadPicture::addPolice(const DrivingState &state, const Spot &spot, const Rect &window, bool mirror) {
+    const int x = policeAt(spot.road, state.policeAcross, _isSmooth);
     if (x > window.right)
         return;
-    if (state.police == Police::kPassing || std::abs(_policeSlice - n) > 1)
-        _policeSlice = n;
+    if (state.police == Police::kPassing || std::abs(_policeSlice - spot.size) > 1)
+        _policeSlice = spot.size;
     const size_t size = mirror ? mirrorCarSizeAt(_policeSlice) : carSizeAt(_policeSlice);
-    const bool isNearest = !mirror && n == 1;
-    const Point at(x, isNearest ? kNearestRow : slice.row);
-    const int bottom = isNearest ? kBottom : window.bottom;
-    const auto add = [&](const OutlinedShape &what) { _sprites.push_back({what, nullptr, at, window.right, bottom}); };
+    const Point at(x, spot.row);
+    const auto add = [&](const OutlinedShape &what) {
+        _sprites.push_back({what, nullptr, at, window.right, window.bottom});
+    };
     if (!mirror && size == kCarSizes - 1)
         add(_policeNearest);
     if (state.time % (kLightsBlink * 2) < kLightsBlink)
@@ -422,11 +471,12 @@ void RoadPicture::drawMirrorThings(const DrivingState &state) {
     const auto isSeen = [&](int x) { return x >= kMirrorView.left && x < right; };
     for (int n = 1; n < _behind.end; ++n, --stretch) {
         const RoadSlice &slice = _behind.slices[size_t(n)];
-        const int size = mirrorSizeAt(n);
+        const int size = mirrorSizeAt(_behind, n);
         const size_t step = size_t(size / kSizeStep);
         const auto add = [&](const OutlinedShape &what, Point at) {
             _sprites.push_back({what, nullptr, at, right, bottom});
         };
+        const int hill = bottom;
         if (n == _behind.cliffSlice)
             right = hiddenFrom(_behind.cliff, kCliffPast);
         if (slice.row < bottom) {
@@ -448,19 +498,21 @@ void RoadPicture::drawMirrorThings(const DrivingState &state) {
 
         for (size_t i = 0; i < kCarKinds; ++i) {
             const RoadThing &car = state.things[i];
-            const int away = state.place - car.place;
-            if (car.place == 0 || !(away == n ? state.into >= car.into : away + 1 == n && state.into < car.into))
+            const std::optional<Spot> spot = spotAt(_behind, state, {car.place, car.into}, n, false);
+            if (car.place == 0 || !spot)
                 continue;
             const bool wasOncoming = i < DrivingState::kSameWay;
-            const int lane = wasOncoming ? slice.edges.left : slice.edges.right;
-            const int x = (slice.centre + lane) >> 1;
-            if (x >= 0 && x < right)
-                add(_cars[size_t(car.kind + (wasOncoming ? 5 : -5)) % kCarKinds][mirrorCarSizeAt(n)], {x, slice.row});
+            const int lane = wasOncoming ? spot->road.edges.left : spot->road.edges.right;
+            const int x = (spot->road.centre + lane) >> 1;
+            if (x < 0 || x >= right)
+                continue;
+            add(_cars[size_t(car.kind + (wasOncoming ? 5 : -5)) % kCarKinds][mirrorCarSizeAt(spot->size)],
+                {x, spot->row});
+            _sprites.back().bottom = bottomOf(*spot, hill);
         }
-        const int police = state.place - state.policePlace;
-        if (isPoliceThere(state) &&
-            (police == n ? state.into <= state.policeInto : police + 1 == n && state.into > state.policeInto))
-            addPolice(state, slice, n, {0, 0, right, bottom}, true);
+        if (const std::optional<Spot> spot = spotAt(_behind, state, {state.policePlace, state.policeInto}, n, true);
+            spot && isPoliceThere(state))
+            addPolice(state, *spot, {0, 0, right, bottomOf(*spot, hill)}, true);
         if (n == _behind.cliffSlice && _behind.cliff >= kMirrorView.left && _behind.cliff < kWidth)
             add(_mirrorCliff, {_behind.cliff, std::min(_behind.cliffRow, kCliffLowest)});
     }

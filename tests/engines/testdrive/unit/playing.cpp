@@ -21,6 +21,7 @@
 #include <filesystem>
 #include <functional>
 #include <initializer_list>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -196,7 +197,8 @@ GameData makeGame(const std::filesystem::path &dir, bool hasBend) {
 
 /** One stage driven, and how it ended. */
 struct Drive {
-    Drive(PlayingSystem &system, const GameData &data) : display(system, data), driver(display, data) {}
+    Drive(PlayingSystem &system, const GameData &data, bool isSmooth = false)
+        : display(system, data), driver(display, data, isSmooth) {}
     Error run(const StageStart &start) {
         const Error err = display.open();
         return err ? err : driver.drive(start, end);
@@ -234,6 +236,21 @@ void testStages(const std::filesystem::path &tmp) {
         // 12.5 pictures a second, though one that stays is shown 4 times.
         CHECK(std::abs(int(system.getMillis()) - drive.end.steps * 80) < 10000);
     }
+}
+
+// The road drawn between the steps too: many more pictures, of the same drive.
+void testSmooth(const std::filesystem::path &tmp) {
+    const GameData data = makeGame(tmp, true);
+    const auto demonstrate = [&](bool isSmooth) {
+        PlayingSystem system([](PlayingSystem &) {});
+        Drive drive(system, data, isSmooth);
+        CHECK(!drive.run({0, 0, true, 5}));
+        return std::tuple(drive.end.steps, drive.end.stretches, system.getMillis(), system.frames());
+    };
+    const auto [steps, stretches, millis, frames] = demonstrate(false);
+    const auto [smoothSteps, smoothStretches, smoothMillis, smoothFrames] = demonstrate(true);
+    CHECK(smoothSteps == steps && smoothStretches == stretches && smoothMillis == millis);
+    CHECK(smoothFrames > frames * 2);
 }
 
 void testDemonstration(const std::filesystem::path &tmp) {
@@ -336,6 +353,7 @@ static const test::Suite kSuite("testdrive.unit.playing",
                                  {"other keys", [](const std::filesystem::path &) { testOtherKeys(); }},
                                  {"stages", [](const std::filesystem::path &tmp) { testStages(tmp); }},
                                  {"demonstration", [](const std::filesystem::path &tmp) { testDemonstration(tmp); }},
+                                 {"smooth", [](const std::filesystem::path &tmp) { testSmooth(tmp); }},
                                  {"wrecks", [](const std::filesystem::path &tmp) { testWrecks(tmp); }},
                                  {"pause", [](const std::filesystem::path &tmp) { testPause(tmp); }},
                                  {"no picture", [](const std::filesystem::path &tmp) { testNoPicture(tmp); }}});

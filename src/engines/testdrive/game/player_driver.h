@@ -22,8 +22,11 @@ namespace reluva::testdrive {
 /** Drives the stages by what the player does. */
 class PlayerDriver : public StageDriver {
 public:
-    /** `display` and `data` have to outlive this. */
-    PlayerDriver(Display &display, const GameData &data);
+    /**
+     * `display` and `data` have to outlive this.
+     * @param isSmooth The road is drawn at every tick, and not only at the steps.
+     */
+    PlayerDriver(Display &display, const GameData &data, bool isSmooth = false);
 
     Error drive(const StageStart &start, StageEnd &end) override;
 

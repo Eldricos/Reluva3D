@@ -7,6 +7,7 @@
 
 #include "engines/testdrive/game/canvas.h"
 #include "engines/testdrive/game/driving.h"
+#include "engines/testdrive/game/moment.h"
 #include "engines/testdrive/game/road_sight.h"
 #include "tests/support/test.h"
 
@@ -174,7 +175,7 @@ void testRoad() {
         CHECK(slice.edges.outerLeft <= slice.edges.left && slice.edges.left < slice.edges.right);
         CHECK(slice.edges.right <= slice.edges.outerRight);
         CHECK(i == 1 || slice.row <= flat.ahead.slices[size_t(i - 1)].row);
-        CHECK(i == 1 || RoadSight::halfWidth(i) <= RoadSight::halfWidth(i - 1));
+        CHECK(i == 1 || flat.ahead.halfWidth(i) <= flat.ahead.halfWidth(i - 1));
     }
     // It goes straight away from us, and narrows all the way up.
     for (int row = flat.ahead.horizon + 1; row < RoadSight::kRows; ++row) {
@@ -194,6 +195,102 @@ void testRoad() {
     // Past its end the road's kind 0, which here is flat.
     const Seen ends({.slope = 8}, 60);
     CHECK(ends.ahead.slices[39].y < up.ahead.slices[39].y || ends.ahead.end < up.ahead.end);
+}
+
+// Between two steps everything goes on evenly, and gets to where the next one has it.
+void testMoments() {
+    constexpr int kParts = Driving::kTicksPerStep;
+    DrivingState before;
+    before.place = 50;
+    before.into = 10;
+    before.stretchCount = 200;
+    before.things[DrivingState::kOncoming] = {60, 20, 3, 0};
+    before.things[DrivingState::kSameWay] = {52, 5, 7, 0};
+    before.things[DrivingState::kObstacle] = {50, 0, 1, 2};
+    before.police = Police::kPassing;
+    before.policePlace = 49;
+    before.policeInto = 10;
+    before.policeAcross = 8;
+    DrivingState after = before;
+    after.place = 51;
+    after.into = 30; // 70 further
+    after.stretchCount = 201;
+    after.things[DrivingState::kOncoming].into = 0;
+    // Another came in before it in the list.
+    after.things[DrivingState::kOncoming + 1] = after.things[DrivingState::kOncoming];
+    after.things[DrivingState::kOncoming] = {105, 0, 4, 0};
+    after.things[DrivingState::kSameWay] = {53, 45, 7, 0};
+    after.things[DrivingState::kObstacle] = {};
+    after.policePlace = 50;
+    after.policeInto = 30;
+    after.policeAcross = 9;
+
+    const auto along = [](int place, int into) { return (place + 1) * Driving::kStretch - into; };
+    const auto at = [&](const DrivingState &state, size_t thing) {
+        return along(state.things[thing].place, state.things[thing].into);
+    };
+    for (int part = 0; part <= kParts; ++part) {
+        const DrivingState moment = momentBetween(before, after, part, kParts);
+        CHECK(along(moment.place, moment.into) == along(50, 10) + 70 * part / kParts);
+        CHECK(moment.stretchCount == 200 + moment.place - 50 && moment.into > 0);
+        // What comes towards us counts down as it does.
+        CHECK(at(moment, DrivingState::kOncoming + 1) == 60 * 90 + 20 - 20 * part / kParts);
+        CHECK(at(moment, DrivingState::kOncoming) == 105 * 90);
+        CHECK(at(moment, DrivingState::kSameWay) == along(52, 5) + 50 * part / kParts);
+        CHECK(moment.things[DrivingState::kObstacle].place == 50);
+        CHECK(along(moment.policePlace, moment.policeInto) == along(49, 10) + 70 * part / kParts);
+        CHECK(moment.policeAcross == (kMomentLane / 16) * 8 + kMomentLane / 16 * part / kParts);
+    }
+    // One that has hit us is where we are, whichever way it came.
+    after.outcome = Outcome::kWrecked;
+    after.things[DrivingState::kOncoming + 1] = {52, 30, 3, 0};
+    const DrivingState hit = momentBetween(before, after, 1, 1);
+    CHECK(at(hit, DrivingState::kOncoming + 1) - along(hit.place, hit.into) == Driving::kStretch);
+}
+
+// Going along a road, nothing on it jumps, least of all from one stretch to the next.
+void testMovingRoad() {
+    constexpr int kStretch = Driving::kStretch;
+    Program program;
+    program.roadKinds[1] = {.curve = 6, .slope = 3};
+    program.roadKinds[2] = {.curve = -9, .slope = -2};
+    program.roads[0].assign(200, 0);
+    for (size_t i = 60; i < 140; ++i)
+        program.roads[0][i] = i < 90 ? 1 : 2;
+    RoadSight ahead(program, RoadSight::Way::kAhead);
+    RoadSight behind(program, RoadSight::Way::kBehind);
+    const auto lookFrom = [&](int along) {
+        DrivingState state;
+        state.across = -100;
+        state.place = along / kStretch;
+        state.into = kStretch - along % kStretch;
+        ahead.lookBetween(state);
+        behind.lookBetween(state);
+    };
+    for (int along = 50 * kStretch; along < 130 * kStretch; along += 9) {
+        lookFrom(along);
+        const RoadSight aheadBefore = ahead;
+        const RoadSight behindBefore = behind;
+        lookFrom(along + 9);
+        const int passed = (along + 9) / kStretch - along / kStretch;
+        const auto isNear = [](const RoadSlice &a, const RoadSlice &b, int within) {
+            return std::abs(a.row - b.row) <= within && std::abs(a.centre - b.centre) <= within;
+        };
+        for (int n = 4; n < std::min(ahead.end, aheadBefore.end) - 1; ++n)
+            CHECK(isNear(ahead.slices[size_t(n)], aheadBefore.slices[size_t(n + passed)], 6));
+        for (int n = 4; n < std::min(behind.end, behindBefore.end) - 1; ++n)
+            CHECK(isNear(behind.slices[size_t(n + passed)], behindBefore.slices[size_t(n)], 3));
+        CHECK(std::abs(ahead.horizon - aheadBefore.horizon) <= 2);
+        // Where the cliff hides all of it, they're as they come.
+        for (int row = ahead.horizon; ahead.cliff >= 0 && row < RoadSight::kRows; ++row) {
+            const RoadEdges &edges = ahead.rows[size_t(row)];
+            CHECK(edges.outerLeft <= edges.left && edges.left <= edges.right && edges.right <= edges.outerRight);
+        }
+    }
+    // Between two slices it's between them.
+    const RoadSlice middle = ahead.between(6, 0.5);
+    CHECK(middle.row <= ahead.slices[5].row && middle.row >= ahead.slices[6].row);
+    CHECK(ahead.between(6, 0).centre == ahead.slices[6].centre && ahead.between(6, 1).row == ahead.slices[5].row);
 }
 
 // What the screens but the road's do with the picture.
@@ -259,4 +356,6 @@ static const test::Suite kSuite("testdrive.unit.drawing",
                                  {"text's places", [](const std::filesystem::path &) { testTextPlaces(); }},
                                  {"moves", [](const std::filesystem::path &) { testMoves(); }},
                                  {"dissolve", [](const std::filesystem::path &) { testDissolve(); }},
+                                 {"moments", [](const std::filesystem::path &) { testMoments(); }},
+                                 {"moving road", [](const std::filesystem::path &) { testMovingRoad(); }},
                                  {"road", [](const std::filesystem::path &) { testRoad(); }}});

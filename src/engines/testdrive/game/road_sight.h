@@ -52,16 +52,20 @@ public:
     void reset() { end = 0; }
     /** Looks along the road from where the car is. */
     void look(const DrivingState &state);
+    /** The same for a moment between two steps (momentBetween), in fractions, and without the step before. */
+    void lookBetween(const DrivingState &moment);
 
-    /** How wide the road is at a slice, from its middle to an edge, in quarters of a pixel. */
-    static int halfWidth(int slice);
+    /** How wide the road is ahead at a slice, from its middle to an edge, in quarters of a pixel. */
+    int halfWidth(int slice) const;
+    /** The road between a slice and the one that's nearer, `back` of the way to that. */
+    RoadSlice between(int slice, double back) const;
 
-    std::array<RoadSlice, kSlices> slices;
-    std::array<RoadEdges, kRows> rows; ///< From the horizon down.
-    int end = 0;                       ///< The slice after the last one in sight.
-    int horizon = 0;                   ///< The highest row the road gets to.
-    int horizonSlice = 0;              ///< The slice that's there.
-    int cliff = 0;                     ///< Where the cliff that hides the road starts across the screen.
+    std::array<RoadSlice, kSlices> slices; ///< For a moment between two steps, 0 is what's just gone by.
+    std::array<RoadEdges, kRows> rows;     ///< From the horizon down.
+    int end = 0;                           ///< The slice after the last one in sight.
+    int horizon = 0;                       ///< The highest row the road gets to.
+    int horizonSlice = 0;                  ///< The slice that's there.
+    int cliff = 0;                         ///< Where the cliff that hides the road starts across the screen.
     int cliffRow = 0;
     int cliffSlice = 0; ///< The slice that's at it, or 0 if none is.
     /**
@@ -78,14 +82,19 @@ private:
     static const Lens kWindscreen;
     static const Lens kMirror;
 
+    void startLooking();
+    double distanceOf(int slice) const;
     int rowOf(const RoadSlice &slice, int distance) const;
+    int rowAt(double x, double y, double distance) const;
     int columnOf(int x, int distance) const;
     void placeEdges(RoadSlice &slice, int distance, int halfWidth) const;
     void limitSight(int slice, bool &hidden);
     void fillRows(int firstChanged);
+    void fillRowsBetween();
 
     const Program &_program;
     const Lens &_lens;
+    double _part = 0; ///< How much of a stretch the slices are nearer than at a step.
 };
 
 } // namespace reluva::testdrive

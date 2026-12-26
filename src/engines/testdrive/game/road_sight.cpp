@@ -82,10 +82,20 @@ int divide(int64_t value, int by) {
     return by == 0 ? kMost : int(std::min<int64_t>(value / by, kMost));
 }
 
-int distanceOf(int slice) {
+constexpr int kLength = 15; // a stretch's
+constexpr int kEyes = -12;
+constexpr int kFurthestTurn = 75 * kDegree;
+constexpr int kNearest = 5; // however little is in sight, it's as far as here
+constexpr int kBehindUs = 2;
+
+int distanceAtStep(int slice) {
     constexpr int kFirst = 49;
-    constexpr int kStretch = 15;
-    return kFirst + (slice - 1) * kStretch;
+    return kFirst + (slice - 1) * kLength;
+}
+
+// How far a stretch goes up or to the side, by its angle in 1/256ths of a degree.
+double riseBetween(double angle) {
+    return kLength * maths::sin(angle / kDegree * std::numbers::pi / 180);
 }
 
 /** An edge of the road between two slices, followed from the far one down (0x3a37). */
@@ -171,7 +181,11 @@ RoadSight::RoadSight(const Program &program, Way way)
     : _program(program), _lens(way == Way::kBehind ? kMirror : kWindscreen) {
 }
 
-int RoadSight::halfWidth(int slice) {
+double RoadSight::distanceOf(int slice) const {
+    return distanceAtStep(slice) - _part * kLength;
+}
+
+int RoadSight::halfWidth(int slice) const {
     return rounded(40500.0 / distanceOf(slice));
 }
 
@@ -226,21 +240,22 @@ void RoadSight::limitSight(int slice, bool &hidden) {
     hidden = true;
 }
 
-// By 0x2054 and 0x2478.
-void RoadSight::look(const DrivingState &state) {
-    constexpr int kEyes = -12;
-    constexpr int kFurthestTurn = 75 * kDegree;
-    constexpr int kNearest = 5; // however little is in sight, it's as far as here
-    constexpr int kBehindUs = 2;
-    const int endBefore = end;
-    int firstChanged = 0;
-    bool hidden = false;
+void RoadSight::startLooking() {
     horizon = _lens.bottom;
     cliff = kRight + 1;
     cliffRow = _lens.bottom;
     cliffSlice = 0;
     bend = kRight + 1;
     bendRow = _lens.bendRow;
+}
+
+// By 0x2054 and 0x2478.
+void RoadSight::look(const DrivingState &state) {
+    const int endBefore = end;
+    int firstChanged = 0;
+    bool hidden = false;
+    _part = 0;
+    startLooking();
 
     const std::vector<uint8_t> &road = _program.roads[state.stage];
     const int way = _lens.behind ? -1 : 1;
@@ -265,7 +280,7 @@ void RoadSight::look(const DrivingState &state) {
         slice.x = x;
         slice.y = y;
         slice.object = uint8_t(kind.object);
-        const int distance = distanceOf(n);
+        const int distance = distanceAtStep(n);
         slice.row = rowOf(slice, distance);
         if (slice.row < horizon) {
             horizon = slice.row;
@@ -282,6 +297,127 @@ void RoadSight::look(const DrivingState &state) {
     end = n;
     if (firstChanged != 0)
         fillRows(firstChanged);
+}
+
+// As rowOf, without the original's tables.
+int RoadSight::rowAt(double x, double y, double distance) const {
+    constexpr double kMost = 69;
+    constexpr double kScale = 180;
+    const int down = int(std::min(kScale * std::abs(y) / maths::hypot(x, distance), kMost));
+    const int row = y < 0 ? down : -down;
+    return _lens.behind ? std::clamp(row >> 2, 0, _lens.bottom) + _lens.horizon : row + _lens.horizon;
+}
+
+// As a car goes through a stretch, that leaves the sums of the slopes and
+// the curves bit by bit. At its end they're what look() has for the next.
+// Behind it's the other way round, from the next stretch back.
+void RoadSight::lookBetween(const DrivingState &moment) {
+    constexpr int kStretch = Driving::kStretch;
+    bool hidden = false;
+    startLooking();
+    const std::vector<uint8_t> &road = _program.roads[moment.stage];
+    const int way = _lens.behind ? -1 : 1;
+    _part = double(_lens.behind ? moment.into : kStretch - moment.into) / kStretch;
+    int place = _lens.behind ? moment.place + 1 - kBehindUs : moment.place;
+    const auto put = [&](int n, double x, double y) {
+        RoadSlice &slice = slices[size_t(n)];
+        const double distance = distanceOf(n);
+        slice.row = rowAt(x, y, distance);
+        const double across = std::clamp(x * _lens.across / distance, -double(_lens.furthest), double(_lens.furthest));
+        const double centre = _lens.middle + across;
+        const double half = 40500 / distance / (_lens.behind ? 2 : 1);
+        const auto column = [](double quarters) { return int(quarters + 0x10000) / 4 - 0x4000; };
+        slice.centre = column(centre);
+        slice.edges = {column(centre - half * 5 / 4), column(centre - half), column(centre + half),
+                       column(centre + half * 5 / 4)};
+    };
+
+    double slope = 0;
+    double angle = moment.view * way;
+    double x = moment.across / 8.0;
+    double y = kEyes;
+    double slopeBehind = 0; // what's gone of the first stretch's
+    double curveBehind = 0;
+    int n = 1;
+    for (; n < _lens.slices && (!hidden || n < kNearest); ++n) {
+        const RoadKind &kind = _program.roadKinds[size_t(place) < road.size() ? road[size_t(place)] : 0];
+        place += way;
+        slope += kind.slope * 4;
+        angle = std::clamp(angle + kind.curve * 64, -double(kFurthestTurn), double(kFurthestTurn));
+        if (n == 1) {
+            slopeBehind = slope * _part;
+            curveBehind = kind.curve * 64 * _part;
+        }
+        const double up = riseBetween(slope - slopeBehind);
+        const double aside = 2 * riseBetween(angle - curveBehind);
+        if (n == 1)
+            put(0, x - _part * aside, y - _part * up);
+        const double length = n == 1 ? 1 - _part : 1;
+        x += length * aside;
+        y += length * up;
+        put(n, x, y);
+
+        RoadSlice &slice = slices[size_t(n)];
+        const RoadSlice &nearer = slices[size_t(n) - 1];
+        slice.object = uint8_t(kind.object);
+        if (slice.row < horizon) {
+            horizon = slice.row;
+            horizonSlice = n;
+        }
+        limitSight(n, hidden);
+    }
+    end = n;
+    fillRowsBetween();
+}
+
+// Straight lines on the road are straight on the screen, so its rows go by
+// where they are between the two slices, and what's in between by distance.
+RoadSlice RoadSight::between(int slice, double back) const {
+    const RoadSlice &far = slices[size_t(slice)];
+    const RoadSlice &near = slices[size_t(slice) - 1];
+    const double ofNear = back * distanceOf(slice - 1);
+    const double ofFar = (1 - back) * distanceOf(slice);
+    const auto mix = [&](int nearAt, int farAt) { return int((nearAt * ofNear + farAt * ofFar) / (ofNear + ofFar)); };
+    RoadSlice out = far;
+    out.row = mix(near.row, far.row);
+    out.centre = mix(near.centre, far.centre);
+    for (int RoadEdges::*const edge :
+         {&RoadEdges::outerLeft, &RoadEdges::left, &RoadEdges::right, &RoadEdges::outerRight})
+        out.edges.*edge = mix(near.edges.*edge, far.edges.*edge);
+    return out;
+}
+
+// As fillRows, but every row, and without the mistakes that the original's
+// way of following a line makes, which would flicker here.
+void RoadSight::fillRowsBetween() {
+    constexpr int kPastCliff = 6;
+    int near = 0;
+    int bottom = _lens.bottom;
+    for (int n = 1; n < end && bottom != horizon; ++n) {
+        const RoadSlice &from = slices[size_t(n)];
+        if (from.row >= bottom) {
+            if (bottom == _lens.bottom)
+                near = n;
+            continue;
+        }
+        const RoadSlice &to = slices[size_t(near)];
+        const int right = n >= cliffSlice ? cliff + kPastCliff : kRight + 1;
+        const int height = std::max(to.row - from.row, 1);
+        for (int row = from.row; row < bottom; ++row) {
+            const int down = std::min(row - from.row, height);
+            for (int RoadEdges::*const edge :
+                 {&RoadEdges::outerLeft, &RoadEdges::left, &RoadEdges::right, &RoadEdges::outerRight}) {
+                // Rounded down below 0 too, so that no edge gets past another.
+                constexpr int kAboveZero = 0x4000;
+                const int sum =
+                    (from.edges.*edge + kAboveZero) * (height - down) + (to.edges.*edge + kAboveZero) * down;
+                const int at = sum / height - kAboveZero;
+                rows[size_t(row)].*edge = at < _lens.left ? _lens.left : std::min(at, right);
+            }
+        }
+        near = n;
+        bottom = from.row;
+    }
 }
 
 // By 0x22da and 0x2714. The rows down to the last slice that's as it was are

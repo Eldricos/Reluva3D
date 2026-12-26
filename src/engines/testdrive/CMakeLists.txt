@@ -26,6 +26,7 @@ reluva_add_engine(testdrive
         game/gas_station.cpp
         game/intro.cpp
         game/leaving_car.cpp
+        game/moment.cpp
         game/name_entry.cpp
         game/player_driver.cpp
         game/player_input.cpp

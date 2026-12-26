@@ -22,8 +22,11 @@ public:
     static constexpr int kWidth = 320;
     static constexpr int kHeight = 200;
 
-    /** `data` has to outlive this. */
-    explicit DrivingScreen(const GameData &data);
+    /**
+     * `data` has to outlive this.
+     * @param isSmooth The road goes on between two steps: then drawBetween has to be called there.
+     */
+    explicit DrivingScreen(const GameData &data, bool isSmooth = false);
 
     /** A stage's start, in one of GameData::cars. Fails if the car or the road lacks a picture. */
     Error start(size_t car, const DrivingState &state);
@@ -31,6 +34,8 @@ public:
     void startCar(const DrivingState &state);
     /** After a step; none can be left out. */
     void draw(const DrivingState &state);
+    /** So many ticks after a step, from 1 to Driving::kTicksPerStep - 1. Does nothing if it isn't smooth. */
+    void drawBetween(int ticks);
     /** The windscreen after a wreck, at each moment from 0 to Program::kCracks - 1 in turn. */
     void drawCracks(const DrivingState &state, size_t moment);
     /** What's said when there are no cars left. */
@@ -45,8 +50,12 @@ public:
     const Canvas &canvas() const { return _canvas; }
 
 private:
+    void drawRoad(int part);
     void showRoad();
 
+    const bool _isSmooth;
+    DrivingState _before; ///< The step before the last one.
+    DrivingState _last;
     Canvas _canvas;
     RoadPicture _road;
     Dashboard _dashboard;

@@ -27,6 +27,7 @@ namespace {
 
 constexpr const char *kGameId = "testdrive";
 constexpr const char *kTitle = "Test Drive";
+constexpr const char *kSmoothDriving = "smooth_driving";
 constexpr const char *kSmallSpeaker = "small_speaker";
 
 // Detection reads a program's start and size alone, so a copy whose disk
@@ -70,7 +71,7 @@ public:
         mixer.playOutput(speaker, audio::SoundType::kEffects);
         const bool isHeard = !audio::startMixerOutput(_system, mixer);
         Display display(_system, data, [&](const audio::SpeakerTone &tone) { speaker->step(tone); }, _settings);
-        PlayerDriver driver(display, data);
+        PlayerDriver driver(display, data, isOn(kSmoothDriving));
         const Error err = Game(display, data, driver, _saves).run();
         if (isHeard)
             _system.stopAudio();
@@ -131,7 +132,8 @@ public:
         if (gameId != kGameId)
             return caps;
         caps.resumeRestriction = "The game has no saved games.";
-        caps.fpsRestriction = "The game draws 12.5 pictures a second, as many as its driving has steps.";
+        caps.fpsRestriction =
+            "The game draws 12.5 pictures a second, as many as its driving has steps, or up to 100 with Smooth Driving.";
         caps.actionBindings = true;
         caps.nativeControls = NativeControls::kLauncherOnly;
         caps.joystickEventMode = JoystickEventMode::kRaw;
@@ -150,6 +152,14 @@ public:
                  "The screens of 1987 made the picture a fifth taller than its pixels are when they're square.",
                  false,
                  {{"", "Original (4:3)"}, {kSquarePixels, "Square Pixels"}},
+                 false,
+                 {}},
+                {kSmoothDriving,
+                 "Smooth Driving",
+                 "The road moves up to 100 times a second, not 12.5 as in the original. What you see is then up to\n"
+                 "a twelfth of a second later. The driving itself is the same.",
+                 false,
+                 {},
                  false,
                  {}},
                 {kSmallSpeaker,

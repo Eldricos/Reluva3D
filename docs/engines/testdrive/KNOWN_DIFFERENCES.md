@@ -66,6 +66,8 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   were fixed: [controls.md](systems/controls.md#in-reluva).
 - A racing wheel that the car's wheel follows, and an H-pattern shifter that
   sends the gear lever straight to its gear.
+- *Smooth Driving* draws the road between the driving's steps too, if that's
+  chosen: [road-drawing.md](systems/road-drawing.md#smooth-driving).
 - *Picture Shape* shows the pixels square, if that's chosen. Otherwise the
   picture is 4 by 3, a fifth taller, as on the screens of the time.
 - *Manual Pause* (Pause/Break), which stops everything, on any screen.

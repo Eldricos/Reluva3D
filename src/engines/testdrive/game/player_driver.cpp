@@ -8,8 +8,8 @@
 
 namespace reluva::testdrive {
 
-PlayerDriver::PlayerDriver(Display &display, const GameData &data)
-    : _display(display), _data(data), _driving(data.program), _screen(data) {
+PlayerDriver::PlayerDriver(Display &display, const GameData &data, bool isSmooth)
+    : _display(display), _data(data), _driving(data.program), _screen(data, isSmooth) {
 }
 
 // By 0x1dc0.
@@ -52,8 +52,11 @@ StageEnd::Way PlayerDriver::driveOn() {
             ;
         const bool isStep = _driving.tick(controls());
         _display.sound().follow(state);
-        if (!isStep)
+        if (!isStep) {
+            _screen.drawBetween(int(state.ticks % Driving::kTicksPerStep));
+            show();
             continue;
+        }
         _keys.endStep();
         _screen.draw(state);
         if (Dashboard::isRadarNear(state))

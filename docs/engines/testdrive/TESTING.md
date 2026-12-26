@@ -10,11 +10,11 @@ game's files):
 | Suite | What it checks |
 |---|---|
 | `testdrive.unit.detection` | Recognising a made-up install, and not the CGA disk's, nor one whose program hasn't the game's roads; Verify Game Files naming what's missing, damaged or cut short |
-| `testdrive.unit.drawing` | Shapes, lines and letters on the screen, with what the original gets wrong at the left edge, and where the road is: level, climbing, bending, and past its end |
+| `testdrive.unit.drawing` | Shapes, lines and letters on the screen, with what the original gets wrong at the left edge, and where the road is: level, climbing, bending, and past its end; between two steps, that nothing jumps |
 | `testdrive.unit.driving` | The driving, on roads and with a car made in the test: the clock, gears, a blown engine, curves and skids, traffic, the radar and the police to a ticket, the road's end, the next car, the demonstration, and the original's mistakes that are kept |
 | `testdrive.unit.formats` | Reading pictures, the list of cars, cars, their pages' animations, tunes and scores, and refusing damaged ones; writing scores, and which get a place |
 | `testdrive.unit.input` | The controls: that each has a default and none clash, bound to other keys, the mouse and a joystick's events; a pad, a wheel, and a shifter with its clutch; a stage by the pad alone and one by a wheel; the lever from every gear to every other, turned back on the way; the screens by the pad |
-| `testdrive.unit.playing` | The keys while driving; and the made-up install's drives, a picture a step: a stage to its end, the dealership, cars wrecked to *Game Over*, a demonstration, a pause, Esc, and a file that lacks a shape |
+| `testdrive.unit.playing` | The keys while driving; that *Smooth Driving* is the same drive; and the made-up install's drives, a picture a step: a stage to its end, the dealership, cars wrecked to *Game Over*, a demonstration, a pause, Esc, and a file that lacks a shape |
 | `testdrive.unit.program` | Finding the program's roads, words, letters, colours, notes, random numbers, and what's drawn along the road, wherever they are, and not in a program without them |
 | `testdrive.unit.sound` | Tunes tick by tick: lengths, gaps, repeats, one behind another, stopped, cut and turned off; a drive's engine, tyres and radar detector; the sound keys and pauses, on a screen and in a drive |
 | `testdrive.unit.screens` | The picture's shape; waits, a pause and the keys on the screens; a name being typed; the points; and the way round, left alone, played to the score table, driven too slowly, and left |

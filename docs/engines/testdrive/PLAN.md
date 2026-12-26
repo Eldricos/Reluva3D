@@ -93,7 +93,7 @@ The checklist's items, as they stand for this game:
 | Driving devices | Done: wheel, pedals and H-pattern shifter ([controls.md](systems/controls.md#in-reluva)) |
 | Continue Game | Done: explained, as the game has no saves |
 | Pause | Done: everything goes by one clock, which stops |
-| Frame rate | Not offered, and explained: the driving has 12.5 pictures a second, fewer than any cap, so a cap would change nothing in it |
+| Frame rate | Not offered, and explained: the driving has 12.5 pictures a second, fewer than any cap, so a cap would change nothing in it (with *Smooth Driving*, up to 100) |
 
 Done when: each item is done or its reason written. Checking them by hand,
 with real devices, is part of the next.
@@ -122,4 +122,4 @@ Left, for a person:
 | December 2026 | EGA only | It's the best-looking version, and the only one in the files. CGA and Hercules need `TDCGA.EXE` and its pictures |
 | December 2026 | Keys count while they're held | The original had only the keyboard's repeat, with its wait after the first press. A known difference, by choice |
 | December 2026 | The original's mistakes in drawing are kept, where a drive comes to them and they show something | The pictures can then be compared whole, pixel by pixel. Two that draw rubbish aren't ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md)) |
-| December 2026 | The driving stays at 12.5 steps a second | Changing it would change the game. Showing smooth movement between steps can be an option later, off by default |
+| December 2026 | The driving stays at 12.5 steps a second | Changing it would change the game. *Smooth Driving* shows the movement between steps, and is off by default |

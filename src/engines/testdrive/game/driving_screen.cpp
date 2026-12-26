@@ -3,10 +3,14 @@
 
 #include "engines/testdrive/game/driving_screen.h"
 
+#include "engines/testdrive/game/moment.h"
+
+#include <utility>
+
 namespace reluva::testdrive {
 
-DrivingScreen::DrivingScreen(const GameData &data)
-    : _canvas(kWidth, kHeight), _road(data), _dashboard(data), _data(data) {
+DrivingScreen::DrivingScreen(const GameData &data, bool isSmooth)
+    : _isSmooth(isSmooth), _canvas(kWidth, kHeight), _road(data, isSmooth), _dashboard(data), _data(data) {
 }
 
 // By 0x1dc0.
@@ -29,6 +33,7 @@ Error DrivingScreen::start(size_t car, const DrivingState &state) {
 
 void DrivingScreen::startCar(const DrivingState &state) {
     _road.reset();
+    _last = state;
     draw(state);
 }
 
@@ -36,17 +41,28 @@ void DrivingScreen::startCar(const DrivingState &state) {
 // step comes by the timer while the original is drawing, and there's no
 // more of that after it (0x1e69).
 void DrivingScreen::draw(const DrivingState &state) {
+    _before = std::exchange(_last, state);
     if (state.policeSent)
         _road.sendPolice();
-    if (state.outcome == Outcome::kDriving || state.outcome == Outcome::kRoadEnd) {
-        _road.draw(state);
-        showRoad();
-    }
+    drawRoad(1);
     _dashboard.draw(_canvas, state);
 }
 
+void DrivingScreen::drawBetween(int ticks) {
+    if (_isSmooth)
+        drawRoad(ticks + 1);
+}
+
+// The road is seen to come to where the last step took it as the next one is due.
+void DrivingScreen::drawRoad(int part) {
+    if (_last.outcome != Outcome::kDriving && _last.outcome != Outcome::kRoadEnd)
+        return;
+    _road.draw(_isSmooth ? momentBetween(_before, _last, part, Driving::kTicksPerStep) : _last);
+    showRoad();
+}
+
 void DrivingScreen::drawCracks(const DrivingState &state, size_t moment) {
-    _road.drawCracks(state, moment);
+    _road.drawCracks(_isSmooth ? momentBetween(state, state, 1, 1) : state, moment);
     showRoad();
 }
 

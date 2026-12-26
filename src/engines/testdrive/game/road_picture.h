@@ -16,6 +16,7 @@
 
 #include <array>
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -28,8 +29,11 @@ public:
     static constexpr int kTop = 19;
     static constexpr int kBottom = RoadSight::kRows;
 
-    /** `data` has to outlive this. */
-    explicit RoadPicture(const GameData &data);
+    /**
+     * `data` has to outlive this.
+     * @param isSmooth What's drawn are moments between two steps (momentBetween), and not steps.
+     */
+    explicit RoadPicture(const GameData &data, bool isSmooth = false);
 
     /** Finds the shapes for the road and for a car's mirror. */
     Error load(size_t car);
@@ -37,11 +41,12 @@ public:
     void reset();
     /** The police car sets off after us, whether that step is drawn or not. */
     void sendPolice();
-    /** The view after a step. */
+    /** The view after a step, or at a moment. */
     void draw(const DrivingState &state);
     /**
-     * After a wreck, the view as it was last looked at, with the cracks of
-     * one moment more, from 0 to Program::kCracks - 1 in turn.
+     * After a wreck, the view as it was last looked at (between steps, as
+     * it is), with the cracks of one moment more, from 0 to
+     * Program::kCracks - 1 in turn.
      */
     void drawCracks(const DrivingState &state, size_t moment);
 
@@ -70,6 +75,18 @@ private:
         int bottom; ///< And a hill.
     };
 
+    /** A car's or the police's place on the road. */
+    struct Spot {
+        RoadSlice road;
+        int size;       ///< The slice that it's as large as at.
+        int row;        ///< Of its wheels.
+        bool isNearest; ///< Nothing on the road hides it.
+    };
+
+    void look(const DrivingState &state);
+    std::optional<Spot> spotAt(const RoadSight &sight, const DrivingState &state, Point place, int n,
+                               bool isPolice) const;
+    static int bottomOf(const Spot &spot, int hill);
     void drawView(const DrivingState &state);
     void drawSky();
     void drawGround();
@@ -80,9 +97,10 @@ private:
     void drawMirrorThings(const DrivingState &state);
     void drawFrame(const DrivingState &state);
     void drawSprites(const Rect &window, int down);
-    void addPolice(const DrivingState &state, const RoadSlice &slice, int n, const Rect &window, bool mirror);
+    void addPolice(const DrivingState &state, const Spot &spot, const Rect &window, bool mirror);
 
     const GameData &_data;
+    const bool _isSmooth;
     Canvas _canvas;
     RoadSight _ahead;
     RoadSight _behind;

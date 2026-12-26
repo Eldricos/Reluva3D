@@ -1,6 +1,6 @@
 # Test Drive: drawing the road
 
-> **Status:** done · **Code:** `src/engines/testdrive/game/{canvas,road_sight,road_picture,driving_screen,player_driver}.cpp` · **Checked against:** the original's drawing run alone, picture by picture · **Confidence:** confirmed unless marked
+> **Status:** done · **Code:** `src/engines/testdrive/game/{canvas,road_sight,road_picture,driving_screen,moment,player_driver}.cpp` · **Checked against:** the original's drawing run alone, picture by picture · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -158,19 +158,45 @@ another the drive is over (`0x38eb`).
 | `RoadSight` | Where the road is, ahead or behind |
 | `RoadPicture` | The view and the mirror |
 | `DrivingScreen` | The whole screen: the view, the [dashboard](dashboard.md), the cracks, *Game Over* and the dealership |
+| `momentBetween` | How a drive looks between two steps, for *Smooth Driving* |
 | `PlayerDriver` | A stage, with the clock, the keys and the waits |
 
 What it draws is the original's, pixel for pixel, with these differences
 ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)):
 
 - It draws once a step, 12.5 times a second, as there's nothing new to draw
-  between two.
+  between two, but for [Smooth Driving](#smooth-driving).
 - The windscreen's seven moments take a step each.
 - An obstacle whose place a car has taken isn't drawn.
 
 The tables of sines are worked out; the marks, the cracks and the texts are
 read from the player's program. `reluva-tool testdrive drive-picture` writes
 the screen at a line of a script.
+
+### Smooth Driving
+
+An option of Reluva's own, off to begin with. The original's road moves by
+whole stretches, 12.5 times a second at the most. With this it's drawn at
+each of the timer's 100 ticks a second, as often as the computer's screen can
+show it. Only the drawing changes: the driving has the same steps, and with
+the same keys it's the same drive.
+
+- **What's shown** goes from the last step but one to the last, and gets
+  there as the next is due. So it's up to 70 ms behind the driving. The
+  sounds and the instruments aren't.
+- **The road** is nearer by the part of a stretch that the car has gone
+  through, and that stretch's slope and curve go out of the sums bit by bit.
+  At its end the view is the one the original has for the next.
+- **Where the car points and is across the road** the original works out as
+  it gets to a stretch. Here it goes there evenly.
+- **The cars** are where they are between two stretches. One that's passed is
+  put six stretches behind us at once, and here goes there within the step.
+  What comes towards us counts its way through a stretch the other way
+  round, which the original's drawing doesn't mind, so there they're up to a
+  stretch off.
+- **Sizes** are the original's few, so a car or a sign still grows at once.
+- The original's mistakes in following the road's edges, and the fractions
+  that its tables leave out, aren't there: they'd flicker.
 
 ## Sources and checks
 
@@ -179,6 +205,11 @@ the screen at a line of a script.
 - **How it was checked:** the original's drawing and Reluva's were given the
   same drives, and the whole screen compared after every step
   ([REVERSE_ENGINEERING.md](../REVERSE_ENGINEERING.md#the-pictures-compared)).
+
+- **Smooth Driving** has no original to compare with. The view was put beside
+  the exact one, and 20 drives over the five stages (523,512 pictures) were
+  searched for pictures that change by more than twice as much as those
+  round them. What's left of those are mostly cars changing size.
 
 ## Open questions
 
