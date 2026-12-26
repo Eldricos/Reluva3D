@@ -121,9 +121,14 @@ const std::vector<input::Action> &PlayerInput::actions() {
             action.defaultBindings = control.defaults;
             action.analogue = std::string_view(control.id) == kSteer;
             action.exclusive = true;
-            // Home and the like are two of these at once.
-            if (isDirection(control.act))
+            // Home and the like are two of these at once, but never two opposites.
+            if (isDirection(control.act)) {
+                const bool isPedal = control.act == Act::kAccelerate || control.act == Act::kBrake;
                 action.conflictGroup = "directions";
+                action.conflictOpposites = isPedal ? "pedals" : "steering";
+            }
+            if (std::string_view(control.context) == kSound)
+                action.conflictContext = input::kEveryContext;
             out.push_back(std::move(action));
         }
         return out;

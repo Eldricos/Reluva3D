@@ -81,6 +81,9 @@ and the pad's are Reluva's own:
 
 The buttons are named as on an Xbox pad. How it goes:
 
+- **An input has one control,** but for the directions: one can accelerate or
+  brake and steer too, as Home does. Game Controls refuses the rest, and says
+  which control has it.
 - **The directions** count for as long as they're held, by whatever holds
   them, and two at once. One let go before the next step counts for that step.
 - **A gear up or down** counts once each time it's pressed, for one step, as a

@@ -16,6 +16,7 @@
 #include "tests/engines/testdrive/install.h"
 #include "tests/support/test.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdlib>
 #include <deque>
@@ -82,6 +83,26 @@ void testDeclared() {
                     for (const std::string &its : other.defaultBindings)
                         CHECK(!input::bindingsConflict(token, its));
     }
+}
+
+// Which controls Game Controls lets have the same input.
+void testShared() {
+    const auto conflict = [](const char *a, const char *b) {
+        const auto find = [](const std::string &key) {
+            const auto &actions = PlayerInput::actions();
+            return *std::ranges::find(actions, "binding." + key, input::bindingKey);
+        };
+        return input::actionsConflict(find(a), find(b));
+    };
+    CHECK(conflict("driving.accelerate", "driving.brake") && conflict("driving.steer_left", "driving.steer_right"));
+    CHECK(conflict("driving.steer", "driving.steer_left") && conflict("driving.brake", "driving.gear_up"));
+    CHECK(!conflict("driving.accelerate", "driving.steer_left") && !conflict("driving.steer_right", "driving.brake"));
+    CHECK(!conflict("driving.accelerate", "screens.down"));
+    CHECK(conflict("sound.off", "driving.pause") && conflict("screens.yes", "sound.on"));
+    // Where the settings have it all the same, the first has it.
+    PlayerInput input(Settings{{"binding.driving.accelerate", "key:W"}, {"binding.driving.brake", "key:W"}});
+    input.setPlace(Place::kDriving);
+    CHECK(actOf(input, 'w') == Act::kAccelerate);
 }
 
 void testRemapping() {
@@ -394,6 +415,7 @@ void testScreensByPad(const std::filesystem::path &tmp) {
 
 static const test::Suite kSuite("testdrive.unit.input",
                                 {{"declared", [](const std::filesystem::path &) { testDeclared(); }},
+                                 {"shared inputs", [](const std::filesystem::path &) { testShared(); }},
                                  {"remapping", [](const std::filesystem::path &) { testRemapping(); }},
                                  {"pad", [](const std::filesystem::path &) { testPad(); }},
                                  {"wheel", [](const std::filesystem::path &) { testWheel(); }},
