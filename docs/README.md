@@ -101,6 +101,8 @@ Laid out as `src/common/` is, a page per component:
   readmes, shown as web pages.
 - **[x-files.md](common/x-files.md):** DirectX's model files (`.x`), as
   text and as binary.
+- **[xml.md](common/xml.md):** XML documents, in UTF-8 or a Windows code
+  page, read into a tree.
 - **[crypto.md](common/crypto.md):** encryption for network play: X25519
   key agreement and ChaCha20-Poly1305.
 - **[meeting-server.md](common/meeting-server.md):** a meeting server
